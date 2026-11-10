@@ -142,6 +142,33 @@ class MpTest(unittest.TestCase):
             sleeper.kill()
             sleeper.wait()
 
+    def fresh(self, port):
+        return ["--scene", "M1", "--list", "bare", "--fresh",
+                "--port", str(port), "--out", str(self.tmp / "runs")]
+
+    def test_fresh_rejects_save_and_M2(self):
+        r = self.run_mp(self.fresh(free_port()) + ["--save", "Multiplayer/demo", "--dry-run"])
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("--fresh and --save are exclusive", r.stderr)
+        r = self.run_mp(["--scene", "M2", "--list", "bare", "--fresh", "--dry-run"])
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("--fresh applies to M1 only", r.stderr)
+
+    def test_fresh_keeps_bench_save(self):
+        src = (self.save / "map.bin").read_bytes()
+        r = self.run_mp(self.fresh(free_port()), env=self.env(
+            MP_SERVER_CMD=str(self.server_ok),
+            MP_CLIENT_CMD=str(self.client_ok)), timeout=40)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("fresh world kept", r.stdout)
+        self.assertIn("--save Multiplayer/fresh-pzbutter-bench-", r.stdout)
+        benches = list((self.z / "Saves" / "Multiplayer").glob("fresh-pzbutter-bench-*"))
+        self.assertEqual(len(benches), 1, "fresh bench save must be kept")
+        self.assertIn("fresh-pzbutter-bench-", str(
+            list((self.z / "Server").glob("fresh-pzbutter-bench-*"))))
+        self.assertEqual(src, self.save.joinpath("map.bin").read_bytes(),
+                         "fresh run touched the existing save")
+
 
 if __name__ == "__main__":
     unittest.main()
