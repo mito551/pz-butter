@@ -566,8 +566,8 @@ final class DeliveryTest {
     }
 
     // passed in game (Task 13) and switched on by the user: on when the key is missing, but never without the master
-    static final java.util.Set<String> ON_BY_DEFAULT = java.util.Set.of("limiterSleep", "inputLatch", "keyboardFresh", "frameStartGate",
-        "reflexSleep", "vsyncAdaptive");
+    static final java.util.Set<String> ON_BY_DEFAULT = java.util.Set.of("limiterSleep", "keyboardFresh", "frameStartGate",
+        "vsyncAdaptive");   // inputLatch and reflexSleep measured worse than off (S6, 2026-11-12)
 
     // gpuMaxFrames defaults to 2 (user, 2026-10-21), and like every feature never acts without the master switch
     static void gpuQueueDefault() {
@@ -588,7 +588,7 @@ final class DeliveryTest {
         Settings.load(write("enabled=false\nlimiterSleep=true\n"));
         assert !Settings.flag("limiterSleep");
         Settings.load(write("enabled=true\nlimiterSleep=false\n"));
-        assert !Settings.flag("limiterSleep") && Settings.flag("inputLatch");
+        assert !Settings.flag("limiterSleep") && Settings.flag("keyboardFresh");
     }
 
     // an old file (only enabled/frameLog): every current key appears with its comment; the values load

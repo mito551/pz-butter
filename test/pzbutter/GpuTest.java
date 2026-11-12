@@ -95,7 +95,7 @@ final class GpuTest {
                 "vboSizeClasses=off", "vboSizeClassMinKb=64", "smartTextureRelease=false", "bakeNoSync=false",
                 "bakeNoSyncCheck=false", "bakeBudgetGpu=false", "gpuStats=false"})
             assert t.contains("\n" + k + "\n") : k;
-        assert t.indexOf("\nentityTiming=false\n") < t.indexOf("\npersistentVbo=false\n") && t.indexOf("\ngpuStats=false\n") < t.indexOf("\ninputLatch=true\n");
+        assert t.indexOf("\nentityTiming=false\n") < t.indexOf("\npersistentVbo=false\n") && t.indexOf("\ngpuStats=false\n") < t.indexOf("\ninputLatch=false\n");
         assert t.contains("# persistentVboFrameSync: acts only with persistentVbo");
     }
 

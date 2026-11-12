@@ -636,7 +636,7 @@ final class StreamTest {
         String t = "";
         try { t = java.nio.file.Files.readString(f.toPath()); }
         catch (java.io.IOException e) { throw new RuntimeException(e); }
-        assert t.contains("\nvehicleAnimIdleSkip=false\n") : t;
+        assert t.contains("\nvehicleAnimIdleSkip=true\n") : t;
     }
 
     static void masterSwitchOffDisablesStreamKeys() throws Exception {

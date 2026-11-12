@@ -50,7 +50,7 @@ public final class Settings {
       + "# gpuMaxFrames: at most this many frames queued for the GPU (0: off). Acts only when the GPU falls behind.\n"
       + "gpuMaxFrames=2\n"
       + "# reflexSleep: each frame measures its queue wait and the next starts that much later.\n"
-      + "reflexSleep=true\n"
+      + "reflexSleep=false\n"
       + "# reflexBoost: NVIDIA's prefer-maximum-performance while in a world.\n"
       + "reflexBoost=false\n"
       + "# reflexCapFps: with vsync, the cap (0: auto, refresh - refresh^2/3600).\n"
@@ -259,15 +259,15 @@ public final class Settings {
       + "# zombieSimLodSteps: with zombieSimLodTiles, how many extra steps, each at twice the previous distance (1 to 3).\n"
       + "zombieSimLodSteps=1\n"
       + "# playerLosFast: the player's sight pass checks \"seen this one before\" with a set instead of searching a list; the same answers.\n"
-      + "playerLosFast=false\n"
+      + "playerLosFast=true\n"
       + "# zombieCullSortFast: the sort that picks which zombies get 3D models works each zombie's score out once; the same order.\n"
-      + "zombieCullSortFast=false\n"
+      + "zombieCullSortFast=true\n"
       + "# statsNoBox: character stat reads skip a throwaway object per read; the same values.\n"
       + "statsNoBox=false\n"
       + "# zombieFovAwareness: a zombie's sight test rejects targets outside a 90 degree cone around its facing. Changes which zombies notice the player, so it is off by default.\n"
       + "zombieFovAwareness=false\n"
       + "# zombieVocalSet: the vocal manager tracks its emitters in a working set and updates only those, not the whole list.\n"
-      + "zombieVocalSet=false\n"
+      + "zombieVocalSet=true\n"
       + "# indexedHotLoops: the named hot loops (a state machine's update tier, meta-chunk zone lookups, stencil square tests) iterate arrays and lists with an index instead of a stream or iterator. The same answers, no throwaway objects.\n"
       + "indexedHotLoops=false\n"
       + "# modReadAhead: while the join scans the mods, spare daemon threads read (and discard) the four media subtrees the animation checksum and script load will read, so the OS file cache is warm when the game reads them for real. Stops at 1.5 GB read.\n"
@@ -283,10 +283,10 @@ public final class Settings {
       + "# devCensus: diagnostic for the zombie-update work; counts, in play, which game calls a calm zombie's update reaches (Zomboid/pzbutter/census.out once a minute). Needs the preload (one restart). Off by default.\n"
       + "devCensus=false\n"
       + "# zombieAnimDistantSkip: zombies farther than zombieAnimDistantTiles from every player refill their bone matrices one frame in zombieAnimDistantEvery (staggered), so the time in between is not spent.\n"
-      + "zombieAnimDistantSkip=false\n"
+      + "zombieAnimDistantSkip=true\n"
       + "zombieAnimDistantTiles=50\n"
       + "zombieAnimDistantEvery=4\n"
-      + "zombieBoneSkipOffscreen=false\n"
+      + "zombieBoneSkipOffscreen=true\n"
       + "zombieBoneSkipOffscreenEvery=8\n"
       + "#\n"
       + "# Dev (analysis). Off by default.\n"
@@ -373,7 +373,7 @@ public final class Settings {
       + "#\n"
       + "# Input.\n"
       + "# inputLatch: a fresh input poll when the frame starts.\n"
-      + "inputLatch=true\n"
+      + "inputLatch=false\n"
       + "# keyboardFresh: the keyboard is read from the poll this frame swapped in.\n"
       + "keyboardFresh=true\n"
       + "# frameStartGate: wait for the render thread before reading input.\n"
@@ -414,7 +414,7 @@ public final class Settings {
       + "gloveBoxFix=false\n"
       + "#\n"
       + "# vehicleAnimIdleSkip: parked car parts skip unchanged animation updates.\n"
-      + "vehicleAnimIdleSkip=false\n"+ "#\n"
+      + "vehicleAnimIdleSkip=true\n"+ "#\n"
 + "# Chunk hand-off pacing (Plan 10a).\n"
 + "# chunkHandoffDivisor: joins per frame capped by 1 + queued/divisor (0 = off).\n"
 + "chunkHandoffDivisor=0\n"
@@ -723,8 +723,8 @@ public final class Settings {
 
     /** A feature switch: never on without the master switch; a missing key takes its default. */
     /** Features that passed their in-game check and default to on (still only with the master switch). */
-    static final java.util.Set<String> ON_BY_DEFAULT = java.util.Set.of("limiterSleep", "inputLatch", "keyboardFresh", "frameStartGate",
-        "reflexSleep", "vsyncAdaptive", "luaBudget", "nullModelGuard", "doorToggleNpeGuard", "zombieDropItemsGuard",
+    static final java.util.Set<String> ON_BY_DEFAULT = java.util.Set.of("limiterSleep", "keyboardFresh", "frameStartGate",
+        "vsyncAdaptive", "luaBudget", "nullModelGuard", "doorToggleNpeGuard", "zombieDropItemsGuard",
         "kahluaPoolDoublePut",
         "chatIconsRace",
         "findItemOnce",
@@ -738,7 +738,9 @@ public final class Settings {
         "wake", "handoffRecalcFast",
         "loaderCpuFixes", "scriptParserFast", "modWatchAsync", "texCompress",   // Plans 10b, 11b, 11d, 11e: on after their in-game checks
         "containerSendGuard",   // Plan 15: stock drops these calls anyway
-        "handlerCensus", "windSwayAutoTreeDetail");   // Plan 17
+        "handlerCensus", "windSwayAutoTreeDetail",
+        // S6 frame log, 4 runs per arm (vs the same set without them): p99 -0.8 ms, p99.9 -2.6 ms, 1% low +4.9 fps, load +0.8 s
+        "playerLosFast", "zombieCullSortFast", "zombieVocalSet", "zombieAnimDistantSkip", "zombieBoneSkipOffscreen", "vehicleAnimIdleSkip");   // Plan 17
 
     /**
      * Lookup memo: each key's parsed value, filled on first read after a load and cleared by every load that parses and

@@ -70,10 +70,12 @@ final class ZombieTest {
     }
 
     static final String[] PLAN8_FLAGS = {"zeroFacingFix", "playerLosFast", "zombieCullSortFast", "statsNoBox", "entityTiming", "zombieFovAwareness", "zombieVocalSet"};
+    // on by default since 2026-11-12 (S6 frame log)
+    static final java.util.Set<String> PLAN8_ON = java.util.Set.of("playerLosFast", "zombieCullSortFast", "zombieVocalSet");
 
     static void plan8KeysDefaults() {
         Settings.load(SelfTest.write(Settings.render(new java.util.Properties()).replace("\nenabled=false\n", "\nenabled=true\n")));
-        for (String k : PLAN8_FLAGS) assert !Settings.flag(k) : k;
+        for (String k : PLAN8_FLAGS) assert Settings.flag(k) == PLAN8_ON.contains(k) : k;
         assert Settings.num("numberZombiesBlended", -1, -1, 99) == 0 && Settings.num("zombieLodFixed3d", -1, -1, 999) == 0;
         assert Settings.num("zombieModelAddBudgetUs", -1, -1, 99999) == 0 && Settings.num("zombieSimLodTiles", -1, -1, 999) == 0;
         assert Settings.num("zombieSimLodSteps", -1, -1, 9) == 1;
@@ -82,10 +84,10 @@ final class ZombieTest {
     static void settingsTemplateHasPlan8Keys() {
         String t = Settings.render(new java.util.Properties());
         for (String k : new String[] {"zeroFacingFix=false", "numberZombiesBlended=0", "zombieLodFixed3d=0", "zombieModelAddBudgetUs=0",
-                "zombieSimLodTiles=0", "zombieSimLodSteps=1", "playerLosFast=false", "zombieCullSortFast=false", "statsNoBox=false",
-                "entityTiming=false", "zombieFovAwareness=false", "zombieVocalSet=false"})
+                "zombieSimLodTiles=0", "zombieSimLodSteps=1", "playerLosFast=true", "zombieCullSortFast=true", "statsNoBox=false",
+                "entityTiming=false", "zombieFovAwareness=false", "zombieVocalSet=true"})
             assert t.contains("\n" + k + "\n") : k;
-        assert t.indexOf("\nbloodRebakeCoalesceMs=250\n") < t.indexOf("\nzeroFacingFix=false\n") && t.indexOf("\nentityTiming=false\n") < t.indexOf("\ninputLatch=true\n");
+        assert t.indexOf("\nbloodRebakeCoalesceMs=250\n") < t.indexOf("\nzeroFacingFix=false\n") && t.indexOf("\nentityTiming=false\n") < t.indexOf("\ninputLatch=false\n");
         for (String k : new String[] {"zombieLodFixed3d", "zombieModelAddBudgetUs", "zombieSimLodTiles"})
             assert t.contains("# " + k + ": changes the simulation") : k;
     }
@@ -611,7 +613,7 @@ final class ZombieTest {
             @SuppressWarnings("rawtypes") java.util.Comparator game = (java.util.Comparator) k.newInstance();
             CullSort.bind(game);
             assert CullSort.stock == game && CullSort.score != null;
-            Settings.load(SelfTest.write("enabled=true\n"));
+            Settings.load(SelfTest.write("enabled=true\nzombieCullSortFast=false\n"));
             CullSort.resetForTest();
             CullSort.init();
             assert !CullSort.guard.on && CullSort.scoreClass == null;
@@ -931,9 +933,11 @@ final class ZombieTest {
     // the frame-end shim: off does nothing; a key on switches the line on through init; only the game thread ticks
     static void zombieStatsFrameEnd() {
         ZombieStats.resetForTest(); ZombieLod.resetForTest(); CullSort.resetForTest(); FacingFix.resetForTest(); EntityTiming.resetForTest();
+        Settings.load(SelfTest.write("enabled=true\nplayerLosFast=false\nzombieCullSortFast=false\n"));
         java.util.List<String> got = new java.util.ArrayList<>();
         ZombieStats.out = got::add;
         ZombiePatches.onFrameEnd();
+        ZombiePatches.losGuard.on = false; CullSort.guard.on = false; AnimSkip.distGuard.on = false; AnimSkip.offGuard.on = false;   // these default on now
         ZombieStats.init();
         assert !ZombieStats.guard.on;
         ZombieLod.capGuard.on = true;
@@ -972,7 +976,7 @@ final class ZombieTest {
         assert !FacingFix.guard.on && !ZombiePatches.losGuard.on && !CullSort.guard.on && !ZombieMisc.statsGuard.on 
             && !EntityTiming.guard.on && !ZombieLod.blendGuard.on && !ZombieLod.capGuard.on && !ZombieLod.budgetGuard.on && !ZombieLod.simGuard.on
             && !ZombieStats.guard.on;
-        Settings.load(SelfTest.write("enabled=true\n"));
+        Settings.load(SelfTest.write("enabled=true\nplayerLosFast=false\nzombieCullSortFast=false\nzombieAnimDistantSkip=false\nzombieBoneSkipOffscreen=false\n"));
         ZombiePatches.init();
         assert !ZombieStats.guard.on;
         assert !EntityTiming.guard.on && EntityTiming.log == null;
@@ -1057,7 +1061,7 @@ final class ZombieTest {
         java.lang.reflect.Field updateMs = hh(ZombiePatches.class, "fUpdateMs");
         java.lang.reflect.Field owCharc = hh(ZombiePatches.class, "fOwCharacter");
         Settings.load(SelfTest.write("enabled=true\n"));
-        assert !Settings.flag("zombieVocalSet");
+        assert Settings.flag("zombieVocalSet");
         boolean oldGuard = ZombiePatches.vocalsGuard.on;
         var oldSeam = ZombiePatches.VOCALS_QUALIFY;
         try {
