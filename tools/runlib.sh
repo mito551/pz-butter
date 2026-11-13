@@ -84,3 +84,24 @@ port_pids() {
         | cut -d= -f2 \
         | sort -u
 }
+
+# --- Proton (the Windows build under Steam Play) -----------------------------------------------------------------------
+# No projectzomboid.sh: Steam starts ProjectZomboid64.exe, which reads vmArgs from ProjectZomboid64.json beside it; the game's
+# profile folder (Zomboid) lives in the prefix; ZombieBuddy loads from its Workshop mod, so there is no -javaagent.
+pz_detect_proton() { [[ ! -x "$PZ_DIR/projectzomboid.sh" && -f "$PZ_DIR/ProjectZomboid64.exe" ]]; }
+pz_prefix_z() { echo "$(cd "$PZ_DIR/../.." && pwd)/compatdata/108600/pfx/drive_c/users/steamuser/Zomboid"; }
+# the game process: PROTON=1 matches the wine process of the exe, else the native one
+pz_pids() { if (( ${PROTON:-0} )); then pgrep -f '^S:.*ProjectZomboid64\.exe'; else pgrep -x ProjectZomboid6; fi; }
+# a Linux path as the Windows JVM sees it (wine maps / to Z:)
+pz_winpath() { printf 'Z:%s' "${1//\//\\}"; }
+# pz_json_add FILE ARG...: appends JVM arguments to vmArgs (a later duplicate of a -X flag wins in the JVM)
+pz_json_add() {
+    local f="$1"; shift
+    python3 - "$f" "$@" <<'PY'
+import json, sys
+f, args = sys.argv[1], sys.argv[2:]
+d = json.load(open(f))
+d["vmArgs"] = d.get("vmArgs", []) + args
+json.dump(d, open(f, "w"), indent="\t")
+PY
+}

@@ -16,6 +16,8 @@ GAME_DIR="$PZ_DIR"
 if [[ ! -f "$GAME_DIR/start-server.sh" && -f "$PZ_DIR/projectzomboid/start-server.sh" ]]; then
     GAME_DIR="$PZ_DIR/projectzomboid"
 fi
+PROTON=0
+if pz_detect_proton; then PROTON=1; Z="${Z:-$(pz_prefix_z)}"; fi
 Z="${Z:-$HOME/Zomboid}"
 
 SCENE="M1"
@@ -78,7 +80,7 @@ if [[ -n "$IN_USE" ]]; then
 fi
 
 if [[ "$MP_SKIP_PRECHECK" != "1" ]]; then
-    if pgrep -x ProjectZomboid6 >/dev/null 2>&1 || pgrep -f 'zombie/network/GameServer' >/dev/null 2>&1; then
+    if pz_pids >/dev/null 2>&1 || pgrep -f 'zombie/network/GameServer' >/dev/null 2>&1; then
         die "a game or server process is already running"
     fi
     pgrep -x steam >/dev/null 2>&1 || die "Steam is not running"
@@ -278,6 +280,9 @@ fi
 SERVER_ARGS=("${SERVER_JVM[@]}" "${SERVER_JFR[@]}" "${SERVER_APP[@]}")
 
 CLIENT_CMD=("$PZ_DIR/projectzomboid.sh" -javaagent:ZombieBuddy.jar -Dzomboid.steam=${MP_CLIENT_STEAM:-1})   # no-Steam mode hangs the main-menu video
+if (( PROTON )); then   # Steam starts the exe; JVM flags would go through ProjectZomboid64.json (not wired for MP yet), so steam=1 as the json has it
+    CLIENT_CMD=(steam -applaunch 108600)
+fi
 CLIENT_ARGS=(--)   # everything after -- is a game argument; before it the JVM would reject -connect
 if [[ -n "${MP_CLIENT_JOIN_ARGS:-}" ]]; then
     read -r -a JOIN <<< "$MP_CLIENT_JOIN_ARGS"; CLIENT_ARGS+=("${JOIN[@]}")
@@ -366,7 +371,7 @@ snmp_sample "$RUN/snmp.start"
 # projectzomboid.sh returns at once and leaves the game running: wait for the game process itself (as run.sh does)
 GAME_PID=""
 for _ in $(seq 1 120); do
-    GAME_PID="$(pgrep -x ProjectZomboid6 | head -1)"
+    GAME_PID="$(pz_pids | head -1)"
     [[ -n "$GAME_PID" ]] && break
     sleep 1
 done

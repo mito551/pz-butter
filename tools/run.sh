@@ -8,6 +8,8 @@ TOOLS="$SCRIPT_DIR"
 # shellcheck source=tools/runlib.sh
 source "$TOOLS/runlib.sh"
 PZ_DIR="${PZ_DIR:-/home/mitori/Sonic/SteamLibrary/steamapps/common/ProjectZomboid}"
+PROTON=0
+if pz_detect_proton; then PROTON=1; Z="${Z:-$(pz_prefix_z)}"; fi
 Z="${Z:-$HOME/Zomboid}"
 
 SCENE=""
@@ -113,7 +115,7 @@ if (( DRY )); then echo "[build] jar-equality check: OK"; fi
 
 # step 1
 echo "[step1] checking game process"
-if pgrep -x ProjectZomboid6 >/dev/null 2>&1; then
+if pz_pids >/dev/null 2>&1; then
     if (( DRY )); then echo "[step1] a game process is running (would refuse in real run)"; else echo "refusing: a game process is running"; exit 1; fi
 fi
 # the launcher JSON sets -Dzomboid.steam=1: without Steam the game quits at once (SteamAPI_Init failed), whatever the list
@@ -145,6 +147,7 @@ restore_files() {
     [[ -f "$BAK/done" ]] || return 0
     [[ "$_RESTORED" -eq 0 ]] || return 0
     _RESTORED=1
+    [[ -f "$BAK/ProjectZomboid64.json" ]] && cp -p "$BAK/ProjectZomboid64.json" "$PZ_DIR/ProjectZomboid64.json" 2>/dev/null
     for f in default.txt options.ini PZButter.properties latestSave.ini; do
         if [[ -f "$BAK/$f" ]]; then
             if [[ "$f" == "default.txt" ]]; then
@@ -372,10 +375,17 @@ else
     LAUNCH_LINE="${TRACE_PREFIX}$PZ_DIR/projectzomboid.sh -javaagent:ZombieBuddy.jar $JVM_STR --"
 fi
 
+if (( PROTON )); then
+    (( MANGO || APITRACE || PERF )) && die "--mango, --apitrace and --perf are not supported on Proton yet"
+    # Windows JVM: wine paths, no perf map (Linux only); the args go into ProjectZomboid64.json at launch
+    JVM_STR="${JVM_EXTRA:+$JVM_EXTRA }-XX:StartFlightRecording=settings=$(pz_winpath "$JFC"),filename=$(pz_winpath "$RUN_DIR/game.jfr"),dumponexit=true -Xlog:gc*,safepoint:file=$(pz_winpath "$RUN_DIR/gc.log"):time,uptime,tags"
+    LAUNCH_LINE="steam -applaunch 108600 (ProjectZomboid64.json vmArgs += $JVM_STR)"
+fi
 echo "[step7] jvm: $JVM_STR"
 
 # ZombieBuddy jar hash
 ZB_GAME_JAR="$PZ_DIR/projectzomboid/ZombieBuddy.jar"
+(( PROTON )) && ZB_GAME_JAR="$PZ_DIR/ZombieBuddy.jar"
 if [[ ! -f "$ZB_GAME_JAR" ]]; then
     if (( DRY )); then echo "[step7] warning: ZombieBuddy.jar not found at $ZB_GAME_JAR"; else die "ZombieBuddy.jar not found at $ZB_GAME_JAR"; fi
 fi
@@ -442,7 +452,12 @@ if (( MANGO )); then
     export MANGOHUD_CONFIG="output_folder=$RUN_DIR,autostart_log=1,log_interval=0"
 fi
 cd "$Z" 2>/dev/null || true
-if (( APITRACE )); then
+if (( PROTON )); then
+    cp -p "$PZ_DIR/ProjectZomboid64.json" "$BAK/ProjectZomboid64.json" || die "ProjectZomboid64.json backup failed"
+    # shellcheck disable=SC2086
+    pz_json_add "$PZ_DIR/ProjectZomboid64.json" $JVM_STR || die "ProjectZomboid64.json patch failed"
+    steam -applaunch 108600 > "$RUN_DIR/stdout.txt" 2>&1 &
+elif (( APITRACE )); then
     if (( MANGO )); then
         apitrace trace --api=gl --output="$RUN_DIR/game.trace" mangohud "$PZ_DIR/projectzomboid.sh" -javaagent:ZombieBuddy.jar $JVM_STR -- > "$RUN_DIR/stdout.txt" 2>&1 &
     else
@@ -456,8 +471,8 @@ fi
 GAME_PID=$!
 GAME_STARTED=1
 GAME_PID_ACTUAL=""
-for i in $(seq 1 120); do
-    GAME_PID_ACTUAL="$(pgrep -x ProjectZomboid6 | head -1)"
+for i in $(seq 1 180); do
+    GAME_PID_ACTUAL="$(pz_pids | head -1)"
     [[ -n "$GAME_PID_ACTUAL" ]] && break
     sleep 1
 done
@@ -499,7 +514,7 @@ while kill -0 "$GAME_PID_ACTUAL" 2>/dev/null; do
         # the next run refuses while a game process exists: wait until it is really gone
         for _ in $(seq 30); do kill -0 "$GAME_PID_ACTUAL" 2>/dev/null || break; sleep 1; done
         kill -0 "$GAME_PID_ACTUAL" 2>/dev/null && { echo "[step9] still running after 30 s; SIGKILL"; kill -9 "$GAME_PID_ACTUAL" 2>/dev/null || true; }
-        for _ in $(seq 30); do pgrep -x ProjectZomboid6 >/dev/null 2>&1 || break; sleep 1; done
+        for _ in $(seq 30); do pz_pids >/dev/null 2>&1 || break; sleep 1; done
         TIMED_OUT=1
         break
     fi
