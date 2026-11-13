@@ -658,6 +658,23 @@ final class GpuTest {
         r.used(7); r.used(-1); assert r.answer(0x8B8D) == NoSync.UniformCache.MISS;                  // not a program: the record is lost
     }
 
+    static void programRecordDistrustsRejectedUse() {
+        NoSync.resetForTest(); NoSync.guard.on = true;
+        Thread was = PresentLog.renderThread; PresentLog.renderThread = Thread.currentThread();
+        try {
+            int[] driver = {0};
+            NoSync.driverIntegerForTest = pn -> driver[0];
+            driver[0] = 4; GpuPatches.onUseProgram(4);                       // accepted: the record keeps it
+            assert NoSync.programs.answer(0x8B8D) == 4;
+            GpuPatches.onUseProgram(9);                                      // the driver kept 4: 9 was rejected, the record is lost
+            assert NoSync.programs.answer(0x8B8D) == NoSync.UniformCache.MISS;
+            driver[0] = 9; GpuPatches.onUseProgram(9);                       // a later accepted use is a record again
+            assert NoSync.programs.answer(0x8B8D) == 9;
+            GpuPatches.onProgramGone(9);                                     // relinked or deleted while current: forgotten
+            assert NoSync.programs.answer(0x8B8D) == NoSync.UniformCache.MISS;
+        } finally { PresentLog.renderThread = was; NoSync.resetForTest(); }
+    }
+
     static void checkCounterCadence() {
         NoSync.CheckCounter c = new NoSync.CheckCounter();
         int due = 0; for (int i = 0; i < 1024; i++) if (c.due()) due++;
@@ -676,7 +693,7 @@ final class GpuTest {
             NoSync.framebuffers.add(31); NoSync.renderbuffers.add(41);
             assert GpuPatches.onGenFramebuffer() && GpuPatches.onGenFramebufferExit(0) == 31;
             assert GpuPatches.onGenRenderbuffer() && GpuPatches.onGenRenderbufferExit(0) == 41 && NoSync.namesPooled == 3;
-            GpuPatches.onUseProgram(12);
+            NoSync.driverIntegerForTest = pn -> 12; GpuPatches.onUseProgram(12);
             assert GpuPatches.onGetInteger(0x8B8D) && GpuPatches.onGetIntegerExit(0x8B8D, 0) == 12;
             assert !GpuPatches.onGetInteger(0x0BA2) && GpuPatches.onGetIntegerExit(0x0BA2, 9) == 9;
             assert !GpuPatches.onUniform(12, "WOffset") && GpuPatches.onUniformExit(12, "WOffset", 4) == 4;
@@ -736,7 +753,7 @@ final class GpuTest {
         NoSync.driverIntegerForTest = pname -> 99;              // the seam the check uses instead of GL11C in tests
         Thread was = PresentLog.renderThread; PresentLog.renderThread = Thread.currentThread();
         try {
-            GpuPatches.onUseProgram(12);
+            NoSync.programs.used(12);                               // seeded: the first-use check would already catch the 99
             for (int i = 0; i < 256; i++) { GpuPatches.onGetInteger(0x8B8D); GpuPatches.onGetIntegerExit(0x8B8D, 0); }
             assert NoSync.checker.mismatches == 1 && NoSync.programs.current == 99;            // corrected to the driver's answer
             NoSync.driverIntegerForTest = pname -> 99;

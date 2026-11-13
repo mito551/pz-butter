@@ -331,14 +331,22 @@ public final class GpuPatches {
     /** GL20.glLinkProgram / glDeleteProgram exit: the program's remembered locations are no longer valid. */
     public static void onProgramGone(int program) {
         if (!NoSync.guard.on || !glThread()) return;
-        try { NoSync.uniforms.drop(program); }
+        try { NoSync.uniforms.drop(program); NoSync.programs.gone(program); }
         catch (Throwable t) { NoSync.guard.fail(t); }
     }
 
     /** GL20.glUseProgram exit. */
     public static void onUseProgram(int program) {
         if (!NoSync.guard.on || !glThread()) return;
-        NoSync.programs.used(program);
+        try {
+            NoSync.programs.used(program);
+            // the first use of each program is asked of the driver: a rejected glUseProgram leaves the old program bound
+            if (program > 0 && NoSync.programs.confirmed.add(program)
+                    && NoSync.driverIntegerForTest.applyAsInt(NoSync.CURRENT_PROGRAM) != program) {
+                NoSync.programs.confirmed.remove(program);
+                NoSync.programs.forget();
+            }
+        } catch (Throwable t) { NoSync.guard.fail(t); }
     }
 
     /** GL11.glGetInteger entry: GL_CURRENT_PROGRAM from the record when it is known. */

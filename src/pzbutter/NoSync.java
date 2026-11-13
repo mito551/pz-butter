@@ -109,6 +109,12 @@ final class NoSync {
         /** The current program for GL_CURRENT_PROGRAM when known, else MISS (ask the driver; other pnames too). */
         int answer(int pname) { return pname == CURRENT_PROGRAM && current >= 0 ? current : UniformCache.MISS; }
         void forget() { current = UNKNOWN; }
+
+        /** Programs whose first glUseProgram was checked against the driver: a use the driver rejected (an error leaves the old program bound) must not become the record. */
+        final java.util.HashSet<Integer> confirmed = new java.util.HashSet<>();
+
+        /** The program is linked again or deleted: its confirmation is void, and the record too when it is the current one. */
+        void gone(int program) { confirmed.remove(program); if (current == program) current = UNKNOWN; }
     }
 
     /** bakeNoSyncCheck's cadence and its log budget. */
@@ -186,7 +192,7 @@ final class NoSync {
         guard.on = false;
         check = false;
         textures.clear(); framebuffers.clear(); renderbuffers.clear();
-        shapes.clear(); uniforms.clear(); programs.forget(); checker.clear();
+        shapes.clear(); uniforms.clear(); programs.forget(); programs.confirmed.clear(); checker.clear();
         namesPooled = fboAnswered = uniformsAnswered = programAnswered = asked = 0;
         pendingKind = K_NONE; pendingInt = 0;
         driverIntegerForTest = NoSync::driverInteger;
