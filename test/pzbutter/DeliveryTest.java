@@ -418,14 +418,13 @@ final class DeliveryTest {
 
     // the previous frame (7) is already on screen: no wait
     static void gateSwapDone() {
-        assert InputLatch.gateWaitNs(20_000_000L, 7, 7, 10_000_000L, P120) == 0;
-        assert InputLatch.gateWaitNs(20_000_000L, 8, 7, 10_000_000L, P120) == 0;
+        assert InputLatch.gateWaitNs(20_000_000L, false, 10_000_000L, P120) == 0;
     }
 
     // frame 7 not shown yet: wait, but never past one period after frame 7 started
     static void gateBounded() {
-        assert InputLatch.gateWaitNs(12_000_000L, 6, 7, 10_000_000L, P120) == 10_000_000L + P120 - 12_000_000L;
-        assert InputLatch.gateWaitNs(30_000_000L, 6, 7, 10_000_000L, P120) == 0;
+        assert InputLatch.gateWaitNs(12_000_000L, true, 10_000_000L, P120) == 10_000_000L + P120 - 12_000_000L;
+        assert InputLatch.gateWaitNs(30_000_000L, true, 10_000_000L, P120) == 0;
     }
 
     // nobody wakes it: back within the timeout (plus scheduling slack)

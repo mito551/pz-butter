@@ -7,7 +7,7 @@ package pzbutter;
  * inputLatch: while the render thread is idle (waiting for a frame or holding a swap), the game thread asks it for a
  * fresh pump and re-poll before swapping the input caches and waits for it, bounded; a drawing render thread is not asked.
  * keyboardFresh: GameKeyboard.update swaps first and reads the new state, as the mouse already does.
- * frameStartGate: a frame starts only once the previous frame is on screen, bounded by one period.
+ * frameStartGate: a frame starts only once the render thread has taken the previous frame (the game's ready slot is empty), bounded by one period.
  */
 final class InputLatch {
     static final Guard guard = new Guard("input latch");
@@ -69,9 +69,9 @@ final class InputLatch {
         return -1;
     }
 
-    /** ns to wait at the start of a frame until frame wantFrame is on screen; never past one period after it started. */
-    static long gateWaitNs(long now, long lastPresented, long wantFrame, long prevFrameStartNs, long periodNs) {
-        if (lastPresented >= wantFrame) return 0;
+    /** ns to wait at the start of a frame while the game's ready slot is still full; never past one period after the previous frame started. */
+    static long gateWaitNs(long now, boolean readySlotTaken, long prevFrameStartNs, long periodNs) {
+        if (!readySlotTaken) return 0;
         return Math.max(0, prevFrameStartNs + periodNs - now);
     }
 

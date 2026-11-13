@@ -87,17 +87,34 @@ public final class DeliveryPatches {
         return ok;
     }
 
+    private static VarHandle rendererStates;
+    private static boolean gateBound;
+
+    /** Binds SpriteRenderer.states; a failure switches only the gate off. */
+    private static boolean bindGate() {
+        if (!gateBound) {
+            gateBound = true;
+            rendererStates = Game.field(SpriteRenderer.class, "states", zombie.core.sprite.SpriteRendererStates.class);
+            if (rendererStates == null) { InputLatch.gate = false; System.out.println("[PZButter] frameStartGate off: states field not found"); }
+        }
+        return rendererStates != null;
+    }
+
+    private static boolean readySlotTaken() {
+        return ((zombie.core.sprite.SpriteRendererStates) rendererStates.get(SpriteRenderer.instance)).getReady() != null;
+    }
+
     /** frameStep entry, before FrameClock.enter (game thread): frameStartGate. */
     public static void onFrameGate() {
         if (!InputLatch.guard.on || !InputLatch.gate) return;
         try {
             long want = FrameClock.frameNo, prevStart = FrameClock.frameStartNs;
-            if (want <= 0 || prevStart == 0) return;
+            if (want <= 0 || prevStart == 0 || !bindGate()) return;
             int fps = PerformanceSettings.getLockFPS();
             long period = PerformanceSettings.instance.isFramerateUncapped() || fps <= 0
                 ? Math.min(Parker.MAX_NS, (long) (FrameClock.intervalMs * 1e6)) : 1_000_000_000L / fps;
             long w;
-            while ((w = InputLatch.gateWaitNs(System.nanoTime(), PresentLog.lastPresentedFrameNo, want, prevStart, period)) > 0)
+            while ((w = InputLatch.gateWaitNs(System.nanoTime(), readySlotTaken(), prevStart, period)) > 0)
                 InputLatch.waitShown.park(w);
         } catch (Throwable t) { InputLatch.guard.fail(t); }
     }
@@ -265,7 +282,7 @@ public final class DeliveryPatches {
     }
 
     /** SpriteRenderer / RenderThread notifyRenderStateQueue exit (any thread). */
-    public static void onRenderNotify() { RenderIdle.wake(); }
+    public static void onRenderNotify() { RenderIdle.wake(); InputLatch.waitShown.wake(); }
 
     /** Display.swapBuffers entry (render thread): GPU queue limit, the hold, then the swap timing. */
     public static void onSwapStart() {
