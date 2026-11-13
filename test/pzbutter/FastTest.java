@@ -15,6 +15,7 @@ final class FastTest {
         sleepRewriteKeepsShape();
         lightSwitchGetsOneField();
         lightSwitchCodec();
+        lightSwitchRetransformKeepsField();
     }
 
     static class Mid extends zombie.characters.ecs.ECSComponent {}
@@ -108,6 +109,15 @@ final class FastTest {
     static void lightSwitchCodec() {
         assert LightChecks.decodeAnswer(LightChecks.encode(100, true)) && !LightChecks.decodeAnswer(LightChecks.encode(100, false));
         assert LightChecks.decodeFrame(LightChecks.encode(100, true)) == 100 && LightChecks.encode(0, false) != 0;
+    }
+
+    static class HasField { public transient long pzb$elec; }
+
+    // a retransform must re-add the field the live class already has (the JVM rejects a schema change), and add none otherwise
+    static void lightSwitchRetransformKeepsField() {
+        assert FastTransform.addsSwitchField(null);
+        assert FastTransform.addsSwitchField(HasField.class);
+        assert !FastTransform.addsSwitchField(Object.class);
     }
 
     static byte[] bytes(String res) {

@@ -32,7 +32,7 @@ final class FastTransform implements ClassFileTransformer {
             byte[] out = null;
             if (className.equals(ECS) && Settings.flag("ecsLookupFast")) { key = "ecsLookupFast"; out = ecs(bytes, l); }
             else if (className.equals(PLAYER) && Settings.flag("sleepCheckMemo")) { key = "sleepCheckMemo"; out = sleep(bytes, l); }
-            else if (className.equals(SWITCH) && redefining == null && Settings.num("lightSwitchCheckFrames", 0, 0, 120) > 0) { key = "lightSwitchCheckFrames"; out = lightSwitch(bytes, l); }
+            else if (className.equals(SWITCH) && addsSwitchField(redefining) && Settings.num("lightSwitchCheckFrames", 0, 0, 120) > 0) { key = "lightSwitchCheckFrames"; out = lightSwitch(bytes, l); }
             else if (className.equals(PROFILER) && Settings.flag("profilerThreadMemo")) { key = "profilerThreadMemo"; out = profiler(bytes, l); }
             if (key != null) status.put(key, out != null ? "on" : "failed: method not found");
             return out;
@@ -122,6 +122,12 @@ final class FastTransform implements ClassFileTransformer {
         };
         return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("allPlayersAsleep") && x.methodType().equalsString("()Z"), ct));
+    }
+
+    /** First definition: add the field. Retransform: only when the live class has it (the JVM rejects a schema change). */
+    static boolean addsSwitchField(Class<?> redefining) {
+        if (redefining == null) return true;
+        try { redefining.getDeclaredField("pzb$elec"); return true; } catch (NoSuchFieldException e) { return false; }
     }
 
     static byte[] lightSwitch(byte[] classFile, ClassLoader loader) {
