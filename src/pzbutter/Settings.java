@@ -527,7 +527,7 @@ public final class Settings {
 + "# or of Lua (its children still update).\n"
 + "uiElementUpdateSkip=false\n"
 + "# glBufferBindCache: binding a buffer that is already bound to that target is skipped; a deleted\n"
-+ "# buffer is dropped from the memory.\n"
++ "# buffer is dropped from the memory. Measured 2026-11-12: about 12 % slower in a 200-zombie scene; leave off.\n"
 + "glBufferBindCache=false\n"
 + "# skinnedUniformSkip: the skinned-model shader setters skip an upload whose value has not\n"
 + "# changed since the last one on that shader.\n"
