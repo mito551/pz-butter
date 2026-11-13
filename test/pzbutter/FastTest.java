@@ -9,6 +9,8 @@ final class FastTest {
         ecsRewritesOnlyGetECSClass();
         ignoresOtherClasses();
         unknownShapeUntouched();
+        profilerMemoPerThread();
+        profilerRewritesOneCall();
     }
 
     static class Mid extends zombie.characters.ecs.ECSComponent {}
@@ -41,6 +43,26 @@ final class FastTest {
 
     static void unknownShapeUntouched() {   // the right package but another class: the name check leaves it alone
         assert FastTransform.ecs(bytes("zombie/characters/ecs/ECSEntity.class"), ClassLoader.getSystemClassLoader()) == null;
+    }
+
+    static void profilerMemoPerThread() throws Exception {
+        ProfilerFast.resetForTest();
+        ThreadLocal<Object> tl = ThreadLocal.withInitial(Object::new);
+        Object[] seen = new Object[3];
+        Thread main = new Thread(() -> { seen[0] = ProfilerFast.get(tl); seen[1] = ProfilerFast.get(tl); tl.set(new Object()); seen[2] = ProfilerFast.get(tl); }, "MainThread");
+        main.start(); main.join();
+        assert seen[0] != null && seen[0] == seen[1] && seen[2] == seen[0];   // remembered: a later set() is not seen (the game never sets it)
+        assert ProfilerFast.get(tl) != seen[0];                                 // another thread gets its own
+        ProfilerFast.resetForTest();
+    }
+
+    static void profilerRewritesOneCall() {
+        byte[] tr = FastTransform.profiler(bytes("zombie/GameProfiler.class"), ClassLoader.getSystemClassLoader());
+        assert tr != null;
+        String code = java.lang.classfile.ClassFile.of().parse(tr).methods().stream()
+            .filter(m -> m.methodName().equalsString("getInstance")).findFirst().orElseThrow().code().orElseThrow().toDebugString();
+        assert code.contains("pzbutter/ProfilerFast") && !code.contains("INVOKEVIRTUAL") : code;
+        assert FastTransform.profiler(bytes("java/lang/Object.class"), ClassLoader.getSystemClassLoader()) == null;
     }
 
     static byte[] bytes(String res) {

@@ -415,6 +415,8 @@ public final class Settings {
       + "texCompress=true\n"
       + "# ecsLookupFast: the component class lookup is remembered per class. Microbenchmark: only ~10 % faster; leave off. Needs a restart.\n"
       + "ecsLookupFast=false\n"
+      + "# profilerThreadMemo: the game thread's profiler instance is remembered instead of looked up per call. Needs a restart.\n"
+      + "profilerThreadMemo=false\n"
       + "#\n"
       + "# Vehicles (Plan 10).\n"
       + "# gloveBoxFix: a vehicle whose GloveBox part has no item container no longer throws when adding a key.\n"

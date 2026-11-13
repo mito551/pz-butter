@@ -20,7 +20,7 @@ final class FastTransform implements ClassFileTransformer {
     /** Per key: "on", "off" or "failed: <reason>". */
     static final Map<String, String> status = new ConcurrentHashMap<>();
 
-    private static final String ECS = "zombie/characters/ecs/ECSComponent";
+    private static final String ECS = "zombie/characters/ecs/ECSComponent", PROFILER = "zombie/GameProfiler";
 
     FastTransform() {}
 
@@ -31,6 +31,7 @@ final class FastTransform implements ClassFileTransformer {
             ClassLoader l = loader == null ? ClassLoader.getSystemClassLoader() : loader;
             byte[] out = null;
             if (className.equals(ECS) && Settings.flag("ecsLookupFast")) { key = "ecsLookupFast"; out = ecs(bytes, l); }
+            else if (className.equals(PROFILER) && Settings.flag("profilerThreadMemo")) { key = "profilerThreadMemo"; out = profiler(bytes, l); }
             if (key != null) status.put(key, out != null ? "on" : "failed: method not found");
             return out;
         } catch (Throwable t) {
@@ -40,16 +41,21 @@ final class FastTransform implements ClassFileTransformer {
         }
     }
 
+    /** Key, class: the rewrites install() knows. */
+    private static final String[][] TARGETS = {{"ecsLookupFast", ECS}, {"profilerThreadMemo", PROFILER}};
+
     /** Registers the transformer when a key is on and retransforms target classes that loaded before premain. */
     static void install(java.lang.instrument.Instrumentation inst, Set<String> loaded) {
-        boolean ecs = Settings.flag("ecsLookupFast");
-        status.put("ecsLookupFast", ecs ? "waiting" : "off");
-        if (!ecs || inst == null) return;
+        boolean any = false;
+        for (String[] t : TARGETS) { boolean on = Settings.flag(t[0]); status.put(t[0], on ? "waiting" : "off"); any |= on; }
+        if (!any || inst == null) return;
         try { inst.addTransformer(new FastTransform(), true); }
-        catch (Throwable t) { status.put("ecsLookupFast", "failed: " + t); return; }
-        if (loaded.contains(ECS.replace('/', '.'))) {
-            try { inst.retransformClasses(Class.forName(ECS.replace('/', '.'), false, ClassLoader.getSystemClassLoader())); }
-            catch (Throwable t) { status.put("ecsLookupFast", "failed: loaded before premain"); }
+        catch (Throwable t) { for (String[] k : TARGETS) if (Settings.flag(k[0])) status.put(k[0], "failed: " + t); return; }
+        for (String[] k : TARGETS) {
+            String dotted = k[1].replace('/', '.');
+            if (!Settings.flag(k[0]) || !loaded.contains(dotted)) continue;
+            try { inst.retransformClasses(Class.forName(dotted, false, ClassLoader.getSystemClassLoader())); }
+            catch (Throwable t) { status.put(k[0], "failed: loaded before premain"); }
         }
     }
 
@@ -70,5 +76,26 @@ final class FastTransform implements ClassFileTransformer {
         };
         return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             mm -> mm.methodName().equalsString(name) && mm.methodType().equalsString(desc), ct));
+    }
+
+    static byte[] profiler(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(PROFILER)) return null;
+        var mm = m.methods().stream().filter(x -> x.methodName().equalsString("getInstance") && x.methodType().equalsString("()Lzombie/GameProfiler;")).findFirst().orElse(null);
+        if (mm == null || mm.code().isEmpty()) return null;
+        long calls = mm.code().get().elementList().stream().filter(FastTransform::isThreadLocalGet).count();
+        if (calls != 1) return null;
+        CodeTransform ct = (cb, e) -> {
+            if (isThreadLocalGet(e)) cb.invokestatic(ClassDesc.of("pzbutter.ProfilerFast"), "get",
+                MethodTypeDesc.of(ConstantDescs.CD_Object, ClassDesc.of("java.lang.ThreadLocal")));
+            else cb.with(e);
+        };
+        return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+            x -> x.methodName().equalsString("getInstance") && x.methodType().equalsString("()Lzombie/GameProfiler;"), ct));
+    }
+
+    private static boolean isThreadLocalGet(CodeElement e) {
+        return e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.opcode() == java.lang.classfile.Opcode.INVOKEVIRTUAL
+            && i.owner().asInternalName().equals("java/lang/ThreadLocal") && i.name().equalsString("get") && i.type().equalsString("()Ljava/lang/Object;");
     }
 }
