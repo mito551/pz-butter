@@ -124,7 +124,7 @@ public final class DeliveryPatches {
     public static void onInputSwap() {
         if (!InputLatch.guard.on || !InputLatch.latch) return;
         try {
-            if (!InputLatch.request(FrameClock.frameNo)) return;
+            if (!InputLatch.wantPoll(FrameClock.frameNo)) return;
             SpriteRenderer.instance.notifyRenderStateQueue();   // wakes a render thread waiting for a frame
             SwapHold.wakeForRequest();                          // or one sitting in the swap hold
             int fps = PerformanceSettings.getLockFPS();
@@ -193,7 +193,10 @@ public final class DeliveryPatches {
     }
 
     /** SpriteRenderer.acquireStateForRendering exit (render thread), with the state it returns. */
+    public static void onAcquireEnter() { InputLatch.renderIdle(true); }
+
     public static void onAcquire(Object state) {
+        if (state != null) InputLatch.renderIdle(false);   // null: still waiting for a frame, so still idle
         if (state == null) {
             if (RenderIdle.guard.on) try { RenderIdle.park(RenderIdle.WAIT_NS); } catch (Throwable t) { RenderIdle.guard.fail(t); }
             return;
@@ -472,6 +475,9 @@ public final class DeliveryPatches {
 
     @Patch(className = "zombie.core.SpriteRenderer", methodName = "acquireStateForRendering")
     public static class Acquire {
+        @Patch.OnEnter
+        public static void enter() { onAcquireEnter(); }
+
         @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
         public static void exit(@Patch.Return Object state) { onAcquire(state); }
     }

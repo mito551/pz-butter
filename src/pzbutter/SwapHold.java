@@ -55,6 +55,12 @@ final class SwapHold {
 
     /** Park (in a loop, serving input requests), then spin the last 0.2 ms, until ns have passed. */
     static void waitPrecise(long ns) {
+        boolean was = InputLatch.renderIdle;
+        InputLatch.renderIdle(true);
+        try { waitPrecise0(ns); } finally { InputLatch.renderIdle(was); }
+    }
+
+    private static void waitPrecise0(long ns) {
         long deadline = System.nanoTime() + Math.min(ns, Parker.MAX_NS);
         for (;;) {
             Runnable r = serveDuringWait;

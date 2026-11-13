@@ -67,6 +67,8 @@ final class DeliveryTest {
         capNotSavedToOptions();
         latchWaitScaled();
         latchServedDuringHold();
+        latchSkipsBusyRender();
+        latchWaitEndsWhenRenderLeavesIdle();
         aimHoldUiCaptured();
         vrrProbeOffThread();
         inputAgeMeasuredWithLog();
@@ -110,6 +112,34 @@ final class DeliveryTest {
     }
 
     // review I3: a request made while the render thread sits in the swap hold is served from the hold
+    // Plan 24 Task 1: a drawing render thread is never asked, and nothing is left pending
+    static void latchSkipsBusyRender() {
+        boolean idleWas = InputLatch.renderIdle;
+        InputLatch.renderIdle(false);
+        assert !InputLatch.wantPoll(Long.MAX_VALUE - 3) && !InputLatch.pending();
+        InputLatch.renderIdle(true);
+        assert InputLatch.wantPoll(Long.MAX_VALUE - 3) && InputLatch.pending();
+        assert !InputLatch.wantPoll(Long.MAX_VALUE - 3);   // once per frame
+        InputLatch.markServed();
+        InputLatch.renderIdle(idleWas);
+    }
+
+    // Plan 24 Task 1: the render thread starts drawing before it served: the wait ends at once
+    static void latchWaitEndsWhenRenderLeavesIdle() {
+        boolean idleWas = InputLatch.renderIdle;
+        InputLatch.renderIdle(true);
+        assert InputLatch.wantPoll(Long.MAX_VALUE - 4);
+        Thread render = new Thread(() -> { SelfTest.sleep(2); InputLatch.renderIdle(false); });
+        render.start();
+        long t0 = System.nanoTime();
+        InputLatch.awaitServed(200_000_000L);
+        long took = System.nanoTime() - t0;
+        try { render.join(); } catch (InterruptedException e) { throw new RuntimeException(e); }
+        InputLatch.markServed();
+        InputLatch.renderIdle(idleWas);
+        assert took < 50_000_000L : took;
+    }
+
     static void latchServedDuringHold() {
         boolean latchWas = InputLatch.latch, guardWas = InputLatch.guard.on;
         InputLatch.latch = true; InputLatch.guard.on = true;

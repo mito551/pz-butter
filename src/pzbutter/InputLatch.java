@@ -4,8 +4,8 @@ package pzbutter;
  * Input timing (SPEC 3.8). The render thread polls keyboard and mouse once after each hand-off (first poll wins),
  * and GLFW's key state only changes when events are pumped, after each swap; the game reads that state at the
  * end of its next frame.
- * inputLatch: before the game thread swaps the input caches, it asks the render thread for a fresh pump and
- * re-poll (merged, so presses and wheel steps since the swap are kept) and waits for it, bounded.
+ * inputLatch: while the render thread is idle (waiting for a frame or holding a swap), the game thread asks it for a
+ * fresh pump and re-poll before swapping the input caches and waits for it, bounded; a drawing render thread is not asked.
  * keyboardFresh: GameKeyboard.update swaps first and reads the new state, as the mouse already does.
  * frameStartGate: a frame starts only once the previous frame is on screen, bounded by one period.
  */
@@ -13,6 +13,7 @@ final class InputLatch {
     static final Guard guard = new Guard("input latch");
     static final long WAIT_MAX_NS = 2_000_000L;
     static volatile boolean latch, fresh, gate;
+    static volatile boolean renderIdle;   // the render thread is waiting for a frame or holding a swap: it can serve a poll
 
     private static volatile long requested, served;
     private static long requestedForFrame = -1;
@@ -74,6 +75,15 @@ final class InputLatch {
         return Math.max(0, prevFrameStartNs + periodNs - now);
     }
 
+    /** Render thread: idle (can serve a request) or drawing. Leaving idle ends the game thread's wait. */
+    static void renderIdle(boolean idle) {
+        renderIdle = idle;
+        if (!idle) waitServed.wake();
+    }
+
+    /** Game thread: ask only an idle render thread. */
+    static boolean wantPoll(long frameNo) { return renderIdle && request(frameNo); }
+
     /** Game thread: ask for a fresh poll once per frame. True when this call made the request. */
     static boolean request(long frameNo) {
         if (requestedForFrame == frameNo) return false;
@@ -89,7 +99,7 @@ final class InputLatch {
     static void awaitServed(long maxNs) {
         long deadline = System.nanoTime() + maxNs;
         long want = requested;
-        while (served < want) {
+        while (served < want && renderIdle) {
             long left = deadline - System.nanoTime();
             if (left <= 0) return;
             waitServed.park(left);
