@@ -119,8 +119,37 @@ final class LightChecks {
     // does not override equals).
     private static final WeakHashMap<Object, long[]> switches = new WeakHashMap<>();
 
+    // With FastTransform's field on the switch, the answer and its frame share one long; 0 means never stored.
+    private static volatile boolean elecBound;
+    private static java.lang.invoke.VarHandle elec;
+
+    static long encode(long frame, boolean answer) { return frame * 2 + (answer ? 1 : 0) + 2; }
+    static long decodeFrame(long v) { return (v - 2) >> 1; }
+    static boolean decodeAnswer(long v) { return ((v - 2) & 1) != 0; }
+
+    private static java.lang.invoke.VarHandle elec() {
+        if (!elecBound) { elec = Game.field(zombie.iso.objects.IsoLightSwitch.class, "pzb$elec", long.class); elecBound = true; }
+        return elec;
+    }
+
     /** The stored answer when it is younger than ttl frames, else null (ask again). */
-    static synchronized Boolean switchMemo(Object sw, long frame, int ttl) {
+    static Boolean switchMemo(Object sw, long frame, int ttl) {
+        var h = elec();
+        if (h == null || !(sw instanceof zombie.iso.objects.IsoLightSwitch s)) return mapMemo(sw, frame, ttl);
+        long v = (long) h.get(s);
+        if (v == 0) return null;
+        long age = frame - decodeFrame(v);
+        if (age < 0 || age >= ttl) return null;
+        return decodeAnswer(v) ? Boolean.TRUE : Boolean.FALSE;
+    }
+
+    static void switchStore(Object sw, long frame, boolean answer) {
+        var h = elec();
+        if (h == null || !(sw instanceof zombie.iso.objects.IsoLightSwitch s)) { mapStore(sw, frame, answer); return; }
+        h.set(s, encode(frame, answer));
+    }
+
+    private static synchronized Boolean mapMemo(Object sw, long frame, int ttl) {
         long[] e = switches.get(sw);
         if (e == null) return null;
         long age = frame - e[0];
@@ -128,7 +157,7 @@ final class LightChecks {
         return e[1] != 0 ? Boolean.TRUE : Boolean.FALSE;
     }
 
-    static synchronized void switchStore(Object sw, long frame, boolean answer) {
+    private static synchronized void mapStore(Object sw, long frame, boolean answer) {
         switches.put(sw, new long[] {frame, answer ? 1 : 0});
     }
 

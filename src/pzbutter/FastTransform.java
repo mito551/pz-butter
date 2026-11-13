@@ -20,7 +20,7 @@ final class FastTransform implements ClassFileTransformer {
     /** Per key: "on", "off" or "failed: <reason>". */
     static final Map<String, String> status = new ConcurrentHashMap<>();
 
-    private static final String ECS = "zombie/characters/ecs/ECSComponent", PROFILER = "zombie/GameProfiler", PLAYER = "zombie/characters/IsoPlayer";
+    private static final String ECS = "zombie/characters/ecs/ECSComponent", PROFILER = "zombie/GameProfiler", PLAYER = "zombie/characters/IsoPlayer", SWITCH = "zombie/iso/objects/IsoLightSwitch";
 
     FastTransform() {}
 
@@ -32,6 +32,7 @@ final class FastTransform implements ClassFileTransformer {
             byte[] out = null;
             if (className.equals(ECS) && Settings.flag("ecsLookupFast")) { key = "ecsLookupFast"; out = ecs(bytes, l); }
             else if (className.equals(PLAYER) && Settings.flag("sleepCheckMemo")) { key = "sleepCheckMemo"; out = sleep(bytes, l); }
+            else if (className.equals(SWITCH) && redefining == null && Settings.num("lightSwitchCheckFrames", 0, 0, 120) > 0) { key = "lightSwitchCheckFrames"; out = lightSwitch(bytes, l); }
             else if (className.equals(PROFILER) && Settings.flag("profilerThreadMemo")) { key = "profilerThreadMemo"; out = profiler(bytes, l); }
             if (key != null) status.put(key, out != null ? "on" : "failed: method not found");
             return out;
@@ -49,9 +50,12 @@ final class FastTransform implements ClassFileTransformer {
     static void install(java.lang.instrument.Instrumentation inst, Set<String> loaded) {
         boolean any = false;
         for (String[] t : TARGETS) { boolean on = Settings.flag(t[0]); status.put(t[0], on ? "waiting" : "off"); any |= on; }
-        if (!any || inst == null) return;
+        boolean sw = Settings.num("lightSwitchCheckFrames", 0, 0, 120) > 0;
+        status.put("lightSwitchCheckFrames", sw ? "waiting" : "off");
+        if (sw && loaded.contains(SWITCH.replace('/', '.'))) { status.put("lightSwitchCheckFrames", "failed: loaded before premain"); sw = false; }   // a field can only be added at first definition
+        if (!(any || sw) || inst == null) return;
         try { inst.addTransformer(new FastTransform(), true); }
-        catch (Throwable t) { for (String[] k : TARGETS) if (Settings.flag(k[0])) status.put(k[0], "failed: " + t); return; }
+        catch (Throwable t) { for (String[] k : TARGETS) if (Settings.flag(k[0])) status.put(k[0], "failed: " + t); if (sw) status.put("lightSwitchCheckFrames", "failed: " + t); return; }
         for (String[] k : TARGETS) {
             String dotted = k[1].replace('/', '.');
             if (!Settings.flag(k[0]) || !loaded.contains(dotted)) continue;
@@ -118,5 +122,12 @@ final class FastTransform implements ClassFileTransformer {
         };
         return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("allPlayersAsleep") && x.methodType().equalsString("()Z"), ct));
+    }
+
+    static byte[] lightSwitch(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(SWITCH) || m.fields().stream().anyMatch(f -> f.fieldName().equalsString("pzb$elec"))) return null;
+        return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.endHandler(cb ->
+            cb.withField("pzb$elec", ConstantDescs.CD_long, ClassFile.ACC_PUBLIC | ClassFile.ACC_TRANSIENT | ClassFile.ACC_SYNTHETIC)));
     }
 }

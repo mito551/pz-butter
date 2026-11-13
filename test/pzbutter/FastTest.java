@@ -13,6 +13,8 @@ final class FastTest {
         profilerRewritesOneCall();
         sleepMemoOncePerFrame();
         sleepRewriteKeepsShape();
+        lightSwitchGetsOneField();
+        lightSwitchCodec();
     }
 
     static class Mid extends zombie.characters.ecs.ECSComponent {}
@@ -90,6 +92,22 @@ final class FastTest {
         assert a.methods().size() == b.methods().size() && a.fields().size() == b.fields().size();
         String code = b.methods().stream().filter(m -> m.methodName().equalsString("allPlayersAsleep")).findFirst().orElseThrow().code().orElseThrow().toDebugString();
         assert code.contains("SleepMemo") && code.contains("cached") && code.contains("store") : code;
+    }
+
+    static void lightSwitchGetsOneField() {
+        byte[] orig = bytes("zombie/iso/objects/IsoLightSwitch.class");
+        byte[] tr = FastTransform.lightSwitch(orig, ClassLoader.getSystemClassLoader());
+        assert tr != null;
+        var a = java.lang.classfile.ClassFile.of().parse(orig); var b = java.lang.classfile.ClassFile.of().parse(tr);
+        assert b.fields().size() == a.fields().size() + 1 && a.methods().size() == b.methods().size();
+        assert b.fields().stream().anyMatch(f -> f.fieldName().equalsString("pzb$elec") && f.fieldType().equalsString("J"));
+        assert FastTransform.lightSwitch(tr, ClassLoader.getSystemClassLoader()) == null;   // already has the field
+        assert FastTransform.lightSwitch(bytes("java/lang/Object.class"), ClassLoader.getSystemClassLoader()) == null;
+    }
+
+    static void lightSwitchCodec() {
+        assert LightChecks.decodeAnswer(LightChecks.encode(100, true)) && !LightChecks.decodeAnswer(LightChecks.encode(100, false));
+        assert LightChecks.decodeFrame(LightChecks.encode(100, true)) == 100 && LightChecks.encode(0, false) != 0;
     }
 
     static byte[] bytes(String res) {
