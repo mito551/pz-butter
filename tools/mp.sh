@@ -102,7 +102,7 @@ BAK="$RUN/.backup"
 mkdir -p "$RUN/client" "$RUN/server" "$BAK" || die "cannot create $RUN"
 
 SERVER_NAME="${SAVE_NAME}-pzbutter-bench-${STAMP}"
-export MP_BENCH_NAME="$SERVER_NAME" MP_BENCH_PORT="$PORT"   # for MP_SERVER_CMD wrappers
+export Z MP_BENCH_NAME="$SERVER_NAME" MP_BENCH_PORT="$PORT"   # for MP_SERVER_CMD wrappers
 BENCH_SAVE="$Z/Saves/Multiplayer/$SERVER_NAME"
 BENCH_INI="$Z/Server/$SERVER_NAME.ini"
 FIFO="$RUN/server/in"
