@@ -413,6 +413,8 @@ public final class Settings {
       + "modWatchAsync=true\n"
       + "# texCompress: textures are BC3-encoded on the file pool instead of compressed on the render thread. Acts only with the game's texture compression on, where the driver compresses to S3TC itself. Needs one restart after a change.\n"
       + "texCompress=true\n"
+      + "# ecsLookupFast: the component class lookup is remembered per class. Microbenchmark: only ~10 % faster; leave off. Needs a restart.\n"
+      + "ecsLookupFast=false\n"
       + "#\n"
       + "# Vehicles (Plan 10).\n"
       + "# gloveBoxFix: a vehicle whose GloveBox part has no item container no longer throws when adding a key.\n"

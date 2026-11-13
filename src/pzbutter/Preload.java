@@ -158,6 +158,10 @@ final class Preload {
                     } catch (Throwable ignored) {}
                 }
             }
+            if (Settings.enabled) {
+                try { FastTransform.install(inst, loaded); }
+                catch (Throwable t) { try { System.out.println("[PZButter] fastTransform install " + t); } catch (Throwable ignored) {} }
+            }
             var list = WorkerList.load(gameRevision());
             var d = decide(gameRevision(), list, Settings.num("frameThreads", 0, 0, 32), Settings.flag("luaWorkerGate"),
                     Settings.enabled, ManagementFactory.getRuntimeMXBean().getInputArguments(), inst != null, loaded);

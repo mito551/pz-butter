@@ -13,5 +13,6 @@ trap 'rm -rf "$O"' EXIT
 
 mapfile -t SRC < <(find "$R/src" -name '*.java')
 "$JDK/bin/javac" --release 25 -cp "$CP" -d "$O" "${SRC[@]}" "$HERE"/bench/pzbutter/*.java
-if [[ -n "${2:-}" ]]; then "$JDK/bin/java" -cp "$O:$CP" pzbutter.DeliveryBench "$2"
+if [[ "${2:-}" == ecs ]]; then "$JDK/bin/java" -cp "$O:$CP" pzbutter.EcsBench
+elif [[ -n "${2:-}" ]]; then "$JDK/bin/java" -cp "$O:$CP" pzbutter.DeliveryBench "$2"
 else "$JDK/bin/java" -cp "$O:$CP" pzbutter.FrameBench; fi

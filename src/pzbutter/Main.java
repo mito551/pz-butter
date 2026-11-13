@@ -34,6 +34,7 @@ public class Main {
         AimHold.init();
         System.out.println("[PZButter] " + Settings.VERSION + ", enabled=" + Settings.enabled);
         System.out.println("[PZButter] workers: " + Preload.status());
+        if (!FastTransform.status.isEmpty() && !FastTransform.status.values().stream().allMatch("off"::equals)) System.out.println("[PZButter] fast: " + FastTransform.status);
         if (Settings.flag("devCensus")) System.out.println("[PZButter] census: " + Census.status());
         LuaBudget.init();
         LuaFast.init();
