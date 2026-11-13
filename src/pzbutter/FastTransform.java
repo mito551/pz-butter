@@ -20,7 +20,7 @@ final class FastTransform implements ClassFileTransformer {
     /** Per key: "on", "off" or "failed: <reason>". */
     static final Map<String, String> status = new ConcurrentHashMap<>();
 
-    private static final String ECS = "zombie/characters/ecs/ECSComponent", PROFILER = "zombie/GameProfiler";
+    private static final String ECS = "zombie/characters/ecs/ECSComponent", PROFILER = "zombie/GameProfiler", PLAYER = "zombie/characters/IsoPlayer";
 
     FastTransform() {}
 
@@ -31,6 +31,7 @@ final class FastTransform implements ClassFileTransformer {
             ClassLoader l = loader == null ? ClassLoader.getSystemClassLoader() : loader;
             byte[] out = null;
             if (className.equals(ECS) && Settings.flag("ecsLookupFast")) { key = "ecsLookupFast"; out = ecs(bytes, l); }
+            else if (className.equals(PLAYER) && Settings.flag("sleepCheckMemo")) { key = "sleepCheckMemo"; out = sleep(bytes, l); }
             else if (className.equals(PROFILER) && Settings.flag("profilerThreadMemo")) { key = "profilerThreadMemo"; out = profiler(bytes, l); }
             if (key != null) status.put(key, out != null ? "on" : "failed: method not found");
             return out;
@@ -42,7 +43,7 @@ final class FastTransform implements ClassFileTransformer {
     }
 
     /** Key, class: the rewrites install() knows. */
-    private static final String[][] TARGETS = {{"ecsLookupFast", ECS}, {"profilerThreadMemo", PROFILER}};
+    private static final String[][] TARGETS = {{"ecsLookupFast", ECS}, {"profilerThreadMemo", PROFILER}, {"sleepCheckMemo", PLAYER}};
 
     /** Registers the transformer when a key is on and retransforms target classes that loaded before premain. */
     static void install(java.lang.instrument.Instrumentation inst, Set<String> loaded) {
@@ -97,5 +98,25 @@ final class FastTransform implements ClassFileTransformer {
     private static boolean isThreadLocalGet(CodeElement e) {
         return e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.opcode() == java.lang.classfile.Opcode.INVOKEVIRTUAL
             && i.owner().asInternalName().equals("java/lang/ThreadLocal") && i.name().equalsString("get") && i.type().equalsString("()Ljava/lang/Object;");
+    }
+
+    static byte[] sleep(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(PLAYER)) return null;
+        if (m.methods().stream().noneMatch(x -> x.methodName().equalsString("allPlayersAsleep") && x.methodType().equalsString("()Z"))) return null;
+        ClassDesc memo = ClassDesc.of("pzbutter.SleepMemo");
+        CodeTransform ct = new CodeTransform() {
+            @Override public void atStart(CodeBuilder cb) {
+                java.lang.classfile.Label ask = cb.newLabel();
+                cb.invokestatic(memo, "cached", MethodTypeDesc.of(ConstantDescs.CD_int)).dup().iflt(ask).ireturn().labelBinding(ask).pop();
+            }
+            @Override public void accept(CodeBuilder cb, CodeElement e) {
+                if (e instanceof java.lang.classfile.instruction.ReturnInstruction r && r.opcode() == java.lang.classfile.Opcode.IRETURN)
+                    cb.dup().invokestatic(memo, "store", MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_boolean));
+                cb.with(e);
+            }
+        };
+        return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+            x -> x.methodName().equalsString("allPlayersAsleep") && x.methodType().equalsString("()Z"), ct));
     }
 }

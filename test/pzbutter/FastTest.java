@@ -11,6 +11,8 @@ final class FastTest {
         unknownShapeUntouched();
         profilerMemoPerThread();
         profilerRewritesOneCall();
+        sleepMemoOncePerFrame();
+        sleepRewriteKeepsShape();
     }
 
     static class Mid extends zombie.characters.ecs.ECSComponent {}
@@ -63,6 +65,31 @@ final class FastTest {
             .filter(m -> m.methodName().equalsString("getInstance")).findFirst().orElseThrow().code().orElseThrow().toDebugString();
         assert code.contains("pzbutter/ProfilerFast") && !code.contains("INVOKEVIRTUAL") : code;
         assert FastTransform.profiler(bytes("java/lang/Object.class"), ClassLoader.getSystemClassLoader()) == null;
+    }
+
+    static void sleepMemoOncePerFrame() {
+        boolean onWas = FrameClock.on; long noWas = FrameClock.frameNo;
+        FrameClock.on = true; FrameClock.frameNo = 500;
+        assert SleepMemo.cached() == -1;
+        SleepMemo.store(true);
+        assert SleepMemo.cached() == 1;
+        FrameClock.frameNo = 501;
+        assert SleepMemo.cached() == -1;          // a new frame asks again
+        SleepMemo.store(false);
+        assert SleepMemo.cached() == 0;
+        FrameClock.on = false;
+        assert SleepMemo.cached() == -1;          // no frame clock: always stock
+        FrameClock.on = onWas; FrameClock.frameNo = noWas;
+    }
+
+    static void sleepRewriteKeepsShape() {
+        byte[] orig = bytes("zombie/characters/IsoPlayer.class");
+        byte[] tr = FastTransform.sleep(orig, ClassLoader.getSystemClassLoader());
+        assert tr != null;
+        var a = java.lang.classfile.ClassFile.of().parse(orig); var b = java.lang.classfile.ClassFile.of().parse(tr);
+        assert a.methods().size() == b.methods().size() && a.fields().size() == b.fields().size();
+        String code = b.methods().stream().filter(m -> m.methodName().equalsString("allPlayersAsleep")).findFirst().orElseThrow().code().orElseThrow().toDebugString();
+        assert code.contains("SleepMemo") && code.contains("cached") && code.contains("store") : code;
     }
 
     static byte[] bytes(String res) {

@@ -417,6 +417,8 @@ public final class Settings {
       + "ecsLookupFast=false\n"
       + "# profilerThreadMemo: the game thread's profiler instance is remembered instead of looked up per call. Needs a restart.\n"
       + "profilerThreadMemo=false\n"
+      + "# sleepCheckMemo: \"all players asleep\" is worked out once per frame. Needs a restart.\n"
+      + "sleepCheckMemo=false\n"
       + "#\n"
       + "# Vehicles (Plan 10).\n"
       + "# gloveBoxFix: a vehicle whose GloveBox part has no item container no longer throws when adding a key.\n"
