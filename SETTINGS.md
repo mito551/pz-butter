@@ -263,6 +263,7 @@ These keys act only on a multiplayer client; on a server they stay off.
 | `devSceneQuit` | Dev. Quit to desktop 3 s after `scene.end`. Needs devScene. Off by default. |
 | `devNewSave` | Dev. With `devAutoContinue`, creates a new Sandbox world with this name on the active mod list instead of pressing Continue: default sandbox settings, an unemployed character with no traits. `tools/newsave.sh NAME` sets it for one launch. Empty (off) by default. |
 | `devNewSaveAt` | Dev. Where `devNewSave`'s player starts, `x,y,z` in squares. Default `13652,3136,0`, the spot the earlier full test saves used. |
+| `devJoin` | Dev. With `devAutoContinue`, joins the server `host:port:user:password` from the main menu instead of pressing Continue, and creates a character (random, default profession) if the account has none. Used by `tools/mp.sh`. Default empty (off). |
 | `devPopulation` | Dev. Zombies spawned once at settle start. Needs devScene. Off by default. |
 | `devRoute` | Dev. Square offsets for `devScene=walk`, `dx,dy;dx,dy;...` (default empty: walk acts like stand). Needs devScene. |
 | `devDriveCar` | Dev. Vehicle script for `devScene=drive` (default `Base.CarNormal`). Needs devScene. |

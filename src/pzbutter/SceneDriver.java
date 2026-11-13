@@ -77,6 +77,9 @@ public final class SceneDriver {
     /** devNewSave: the name of a new Sandbox world to create on the main menu instead of pressing Continue ("" = off). */
     private static volatile String newSave = "";
     private static volatile String newSaveAt = "13652,3136,0";
+    /** devJoin: host:port:user:password of a server to join from the main menu instead of pressing Continue ("" = off). */
+    private static volatile String join = "";
+    private static boolean joinStarted, joinDone;
 
     static void init() {
         guard.on = Settings.enabled && !"off".equalsIgnoreCase(Settings.text("devScene", "off"));
@@ -89,6 +92,7 @@ public final class SceneDriver {
         if (autoContinue) System.out.println("[PZButter] devAutoContinue: presses Continue and Click to Start once");
         newSave = Settings.enabled ? Settings.text("devNewSave", "").trim() : "";
         newSaveAt = Settings.text("devNewSaveAt", "13652,3136,0").trim();
+        join = Settings.enabled ? Settings.text("devJoin", "").trim() : "";
         if (!newSave.isEmpty() && autoContinue)
             System.out.println("[PZButter] devNewSave: creates Sandbox world " + newSave + " at " + newSaveAt + " instead of Continue");
         if (!guard.on) return;
@@ -398,6 +402,7 @@ public final class SceneDriver {
      */
     public static void autoContinueTick() {
         if (!autoContinue) return;
+        if (joinStarted && !joinDone) { joinTick(); return; }
         if (autoContinued) return;
         if (!autoGuard.on) return;
         if (Thread.currentThread() != FrameClock.mainThread) return;
@@ -410,6 +415,19 @@ public final class SceneDriver {
             if (inst instanceof se.krka.kahlua.vm.KahluaTable it) {
                 Object d = it.rawget("delay");
                 if (d instanceof Number n && n.doubleValue() > 0) return;
+            }
+            if (!join.isEmpty()) {
+                Object jf = zombie.Lua.LuaManager.env.rawget("PZButterDevJoin");
+                autoContinued = true;
+                if (jf == null) { System.out.println("[PZButter] devJoin off: PZButterDevJoin not loaded"); return; }
+                DevMarks.writeAt("menu.ready", System.currentTimeMillis());
+                joinStarted = true;
+                Object[] r = zombie.Lua.LuaManager.caller.pcall(zombie.Lua.LuaManager.thread, jf, join);
+                if (r == null || r.length == 0 || !Boolean.TRUE.equals(r[0])) {
+                    System.out.println("[PZButter] devJoin: failed: " + (r != null && r.length > 1 ? r[1] : "no result"));
+                    joinDone = true;
+                }
+                return;
             }
             if (!newSave.isEmpty()) {
                 // a fresh save on the active mod list, through vanilla's own new-game calls (DevNewSave.lua)
@@ -441,6 +459,17 @@ public final class SceneDriver {
                 System.out.println("[PZButter] devAutoContinue: continueLatestSave failed: " + (r != null && r.length > 1 ? r[1] : "no result"));
             autoContinued = true;
         } catch (Throwable t) { autoGuard.fail(t); }
+    }
+
+    /** After devJoin starts: the Lua tick clicks through the menus every frame until the world runs. */
+    private static void joinTick() {
+        if (Thread.currentThread() != FrameClock.mainThread) return;
+        try {
+            Object tf = zombie.Lua.LuaManager.env.rawget("PZButterDevJoinTick");
+            if (tf == null) { joinDone = true; return; }
+            Object[] r = zombie.Lua.LuaManager.caller.pcall(zombie.Lua.LuaManager.thread, tf);
+            if (r != null && r.length > 1 && Boolean.TRUE.equals(r[0]) && Boolean.TRUE.equals(r[1])) joinDone = true;
+        } catch (Throwable t) { autoGuard.fail(t); joinDone = true; }
     }
 
     private static Path marksFileForWrite() {

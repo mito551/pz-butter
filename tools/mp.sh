@@ -100,6 +100,7 @@ BAK="$RUN/.backup"
 mkdir -p "$RUN/client" "$RUN/server" "$BAK" || die "cannot create $RUN"
 
 SERVER_NAME="${SAVE_NAME}-pzbutter-bench-${STAMP}"
+export MP_BENCH_NAME="$SERVER_NAME" MP_BENCH_PORT="$PORT"   # for MP_SERVER_CMD wrappers
 BENCH_SAVE="$Z/Saves/Multiplayer/$SERVER_NAME"
 BENCH_INI="$Z/Server/$SERVER_NAME.ini"
 FIFO="$RUN/server/in"
@@ -164,6 +165,8 @@ backup_file "$Z/PZButter.properties" "$BAK" PZButter.properties
 CHOSEN_LIST="$RUN/client-default.txt"
 if [[ "$LIST" == "bare" ]]; then
     printf 'mod = ZombieBuddy,\nmod = PZButter,\n' > "$CHOSEN_LIST" || die "cannot write $CHOSEN_LIST"
+    # the client loads whatever default.txt lists (restored on exit): without this it loads the whole installed list
+    printf 'VERSION = 1,\n\nmods\n{\n    mod = ZombieBuddy,\n    mod = PZButter,\n}\n\nmaps\n{\n}\n' > "$CLIENT_MOD_LIST" || die "cannot write $CLIENT_MOD_LIST"
 else
     [[ -f "$CLIENT_MOD_LIST" ]] || die "no client mod list at $CLIENT_MOD_LIST"
     cp "$CLIENT_MOD_LIST" "$CHOSEN_LIST" || die "cannot copy client mod list"
@@ -222,6 +225,8 @@ devSceneSec=90"
     echo "devMark=true"
     echo "serverTickLog=true"
     echo "netStats=true"
+    # the game has no join command line; PZ Butter's devJoin drives the menu
+    [[ "$SCENE" == "M1" && -z "${MP_CLIENT_JOIN_ARGS:-}" ]] && echo "devJoin=${MP_SERVER_HOST:-127.0.0.1}:$PORT:admin:$ADMIN_PASS"
     printf '%s\n' "$SCENE_PROPS"
     if [[ -n "$PROPS" ]]; then
         printf '%s\n' "$PROPS" | tr ',' '\n'
@@ -238,7 +243,7 @@ SERVER_JVM=(
     --enable-native-access=ALL-UNNAMED
     --add-exports=java.base/jdk.internal.misc=ALL-UNNAMED
     -Xms2048m -Xmx2048m -XX:+UseZGC
-    -Dzomboid.steam=0 -Dzomboid.znetlog=1
+    -Dzomboid.steam=${MP_SERVER_STEAM:-0} -Dzomboid.znetlog=1   # Steam mode on the server would close the client: one game per Steam account
     -Djava.library.path=./:./natives/
     -XX:-OmitStackTraceInFastThrow
     -Djava.security.egd=file:/dev/urandom
@@ -247,7 +252,7 @@ SERVER_JVM=(
 )
 SERVER_APP=(
     zombie/network/GameServer
-    -coop
+    ${MP_SERVER_COOP:+-coop}   # -coop makes the server wait for a host player to allow every join
     -servername "$SERVER_NAME"
     -adminusername admin
     -adminpassword "$ADMIN_PASS"
@@ -272,14 +277,11 @@ PY
 fi
 SERVER_ARGS=("${SERVER_JVM[@]}" "${SERVER_JFR[@]}" "${SERVER_APP[@]}")
 
-CLIENT_CMD=("$PZ_DIR/projectzomboid.sh" -javaagent:ZombieBuddy.jar -Dzomboid.steam=1)
-CLIENT_ARGS=()
+CLIENT_CMD=("$PZ_DIR/projectzomboid.sh" -javaagent:ZombieBuddy.jar -Dzomboid.steam=${MP_CLIENT_STEAM:-1})   # no-Steam mode hangs the main-menu video
+CLIENT_ARGS=(--)   # everything after -- is a game argument; before it the JVM would reject -connect
 if [[ -n "${MP_CLIENT_JOIN_ARGS:-}" ]]; then
-    read -r -a CLIENT_ARGS <<< "$MP_CLIENT_JOIN_ARGS"
-elif [[ "$SCENE" == "M1" ]]; then
-    CLIENT_ARGS=(-connect 127.0.0.1 -port "$PORT" -password "$ADMIN_PASS")
+    read -r -a JOIN <<< "$MP_CLIENT_JOIN_ARGS"; CLIENT_ARGS+=("${JOIN[@]}")
 fi
-CLIENT_ARGS+=(--)
 
 if [[ -n "${MP_SERVER_CMD:-}" ]]; then
     SERVER_CMD=("$MP_SERVER_CMD")
@@ -334,7 +336,7 @@ if [[ "$SCENE" == "M1" ]]; then
     echo "[mp] waiting for server ready"
     deadline=$((SECONDS + TIMEOUT))
     while (( SECONDS < deadline )); do
-        if grep -q '\*\*\* SERVER STARTED \*\*\*\*' "$RUN/server/console.txt" 2>/dev/null; then
+        if grep -q -e '\*\*\* SERVER STARTED \*\*\*\*' -e 'UI_ServerStatus_Started' "$RUN/server/console.txt" 2>/dev/null; then
             SERVER_READY=1
             break
         fi
@@ -356,7 +358,7 @@ if [[ "$SCENE" == "M2" ]]; then
 fi
 echo "[mp] client: $CLIENT_LINE"
 (
-    cd "$GAME_DIR" || exit 1
+    cd "$Z" || exit 1   # run.sh starts the game from the profile folder; from the install folder the fonts fail to load
     exec timeout --foreground "$TIMEOUT" "${CLIENT_CMD[@]}" "${CLIENT_ARGS[@]}"
 ) > "$RUN/client/console.txt" 2>&1 &
 CLIENT_PID=$!
@@ -382,10 +384,11 @@ rm -f "$FIFO"
 
 # recordings: the client's frame log and marks, the server's tick log
 for f in frames.out marks.out; do
-    [[ -f "$Z/pzbutter/$f" ]] && cp "$Z/pzbutter/$f" "$RUN/client/$f" 2>/dev/null || true
+    [[ "$Z/pzbutter/$f" -nt "$RUN/run.opts" ]] && cp "$Z/pzbutter/$f" "$RUN/client/$f" 2>/dev/null || echo "[mp] no fresh $f from the client" >&2
 done
+[[ -f "$RUN/client/frames.out" ]] || { echo "mp.sh: the client wrote no frame log (it did not start or join)" >&2; rc=1; }
 for f in ticks.out hitches.out; do
-    [[ -f "$Z/pzbutter/$f" ]] && cp "$Z/pzbutter/$f" "$RUN/server/$f" 2>/dev/null || true
+    [[ "$Z/pzbutter/$f" -nt "$RUN/run.opts" ]] && cp "$Z/pzbutter/$f" "$RUN/server/$f" 2>/dev/null || true
 done
 [[ -f "$Z/pzbutter/net.out" ]] && cp "$Z/pzbutter/net.out" "$RUN/client/net.out" 2>/dev/null || true
 [[ -f "$Z/pzbutter/net-server.out" ]] && cp "$Z/pzbutter/net-server.out" "$RUN/server/net.out" 2>/dev/null || true
