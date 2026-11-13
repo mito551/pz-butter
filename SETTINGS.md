@@ -7,6 +7,7 @@ The mod creates `~/Zomboid/PZButter.properties` on first start and reads it once
 | Key | What it does |
 |---|---|
 | `enabled` | Master switch. While it is `false`, the mod does nothing and the game runs stock. |
+| `defaultsRev` | Written by PZ Butter; do not edit. Lets a changed default reach an existing file once. |
 | `frameLog` | Writes one line per frame to `~/Zomboid/pzbutter/frames.out`. |
 | `uiTiming` | Diagnostic: once a minute, the UI's time per frame and the 15 slowest windows to the console (and `~/Zomboid/pzbutter/ui.out` with `frameLog`). |
 | `uiCensus` | Diagnostic, needs `uiTiming`: per window, what each render reads and calls, and how often it read the same values as its previous render (stable fraction and stable ms/s), and the same for the panels inside each window (reusable ms/s). Printed with the `uiTiming` report. |
@@ -153,7 +154,7 @@ The mod creates `~/Zomboid/PZButter.properties` on first start and reads it once
 | `borderlessFullscreen` | Make the borderless window a fullscreen window at the desktop mode (`auto` with VRR). Off by default. |
 | `vsyncAdaptive` | Use swap interval -1, so a late frame tears instead of waiting a refresh. On by default. |
 | `gpuMaxFrames` | At most this many frames queued for the GPU (`0` = off). Acts only when the GPU falls behind (default `2`). |
-| `reflexSleep` | Measure each frame's queue wait and start the next frame that much later. On by default. |
+| `reflexSleep` | Measure each frame's queue wait and start the next frame that much later. Off by default: it costs about 2.5 % fps in a horde (2026-11-12). |
 | `reflexBoost` | Use NVIDIA's prefer-maximum-performance mode while in a world. Off by default. |
 | `reflexCapFps` | With vsync: the frame cap (`0` = automatic, refresh minus refresh squared over 3600). |
 | `vblankLock` | With vsync: start frames a measured time before vblank (X11 and NVIDIA only). Off by default. |

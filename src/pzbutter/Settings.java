@@ -17,6 +17,8 @@ public final class Settings {
       + "#\n"
       + "# enabled: master switch. When false every feature below stays off and the game runs stock.\n"
       + "enabled=true\n"
+      + "# defaultsRev: written by PZ Butter; do not edit.\n"
+      + "defaultsRev=1\n"
       + "#\n"
       + "# frameLog: one line per frame in Zomboid/pzbutter/frames.out:\n"
       + "#   <epoch ms> <frame no> <ms since the last frame started> <ms in the frame step> <its main-thread CPU ms>\n"
@@ -640,6 +642,7 @@ public final class Settings {
             p.load(new java.io.ByteArrayInputStream(bytes, bom, bytes.length - bom));   // a UTF-8 mark (Notepad) is not a key
             props = p;
             flagMemo.clear(); numMemo.clear(); textMemo.clear(); modeMemo.clear();
+            applyDefaultResets(p);
             upgrade(f, p);
             enabled = bool(p, "enabled", true);
             frameLog = bool(p, "frameLog", false);
@@ -661,6 +664,19 @@ public final class Settings {
      * default), then any keys this version doesn't know, as they were. A one-time .bak keeps the original.
      * Nothing is written when the file is already current. A failure here leaves the file and the loaded values alone.
      */
+    /** Keys whose default changed in revision N: a file older than N loses its stored value once. */
+    static final java.util.Map<Integer, java.util.List<String>> DEFAULT_RESETS = java.util.Map.of(1, java.util.List.of("reflexSleep"));
+
+    static void applyDefaultResets(Properties p) {
+        int have = 0, top = 0;
+        try { have = Integer.parseInt(p.getProperty("defaultsRev", "0").trim()); } catch (NumberFormatException e) { }
+        for (var e : DEFAULT_RESETS.entrySet()) {
+            top = Math.max(top, e.getKey());
+            if (e.getKey() > have) for (String k : e.getValue()) p.remove(k);
+        }
+        p.setProperty("defaultsRev", Integer.toString(Math.max(top, have)));
+    }
+
     static void upgrade(File f, Properties p) {
         try {
             String text = render(p);

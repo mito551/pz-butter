@@ -16,6 +16,7 @@ final class DeliveryTest {
         settingsUpgradeKeepsEscapes();
         settingsBomIgnored();
         settingsDefaultsOn();
+        defaultsRevResetsOnce();
         gpuQueueDefault();
         settingsNumClamped();
         settingsModeMasterOff();
@@ -610,6 +611,18 @@ final class DeliveryTest {
         Settings.load(write("enabled=true\ngpuMaxFrames=0\n"));
         GpuQueue.init();
         assert !GpuQueue.guard.on;
+    }
+
+    // Plan 24 Task 2: a file from before defaultsRev loses reflexSleep=true once; a later user choice stays
+    static void defaultsRevResetsOnce() {
+        java.io.File f = write("enabled=true\nreflexSleep=true\n");
+        Settings.load(f);
+        assert !Settings.flag("reflexSleep");
+        assert readAll(f).contains("defaultsRev=1") && readAll(f).contains("reflexSleep=false");
+        try { java.nio.file.Files.writeString(f.toPath(), readAll(f).replace("reflexSleep=false", "reflexSleep=true"), java.nio.charset.StandardCharsets.ISO_8859_1); }
+        catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
+        Settings.load(f);
+        assert Settings.flag("reflexSleep");
     }
 
     static void settingsDefaultsOn() {
