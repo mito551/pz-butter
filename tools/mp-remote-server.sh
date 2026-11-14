@@ -13,6 +13,8 @@ RZ="${MP_REMOTE_Z:-Zomboid}"                                   # relative to the
 RG="${MP_REMOTE_GAME:-.local/share/Steam/steamapps/common/Project Zomboid Dedicated Server}"   # the Linux Dedicated Server app (380870)
 RCLIENT="${MP_REMOTE_CLIENT:-.local/share/Steam/steamapps/common/ProjectZomboid/projectzomboid}"   # where the laptop keeps ZombieBuddy.jar
 STEAM="${MP_SERVER_STEAM:-1}"
+# the java on the remote outlives a killed ssh and keeps the UDP ports: stop this server by its name when the wrapper ends
+trap 'ssh -o BatchMode=yes "$H" "pkill -f \"servername $N -admin\"" >/dev/null 2>&1' EXIT
 ssh -o BatchMode=yes "$H" "bash -c 'mkdir -p ~/$RZ/Saves/Multiplayer ~/$RZ/Server ~/$RZ/mods ~/$RZ/pzbutter'" || exit 1
 rsync -a "$Z/Saves/Multiplayer/$N/" "$H:$RZ/Saves/Multiplayer/$N/" || exit 1
 rsync -a "$Z/Server/$N.ini" "$H:$RZ/Server/" || exit 1

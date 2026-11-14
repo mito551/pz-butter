@@ -24,10 +24,31 @@ end
 
 -- true once the world is running
 function PZButterDevJoinTick()
+    -- the connect reloads the mods and with them this file: the phase starts over as idle, so a client that is connecting resumes it
+    if phase == "idle" and isClient and isClient() then
+        phase = "connecting"
+        print("[PZButter] devJoin: Lua reloaded by the connect, resuming")
+    end
     if phase == "idle" or phase == "done" then return phase == "done" end
     if getPlayer() then phase = "done"; print("[PZButter] devJoin: in game"); return true end
     waited = waited + 1
     local ms = MainScreen.instance
+    if waited % 180 == 1 and ms then
+        local vis = {}
+        for k, v in pairs(ms) do
+            if type(v) == "table" and visible(v) then vis[#vis + 1] = tostring(k) end
+        end
+        table.sort(vis)
+        print("[PZButter] devJoin: waited " .. waited .. " frames, phase " .. phase .. ", visible: " .. table.concat(vis, ","))
+    end
+    -- a server with several spawn regions asks for one before character creation: the first, as a player would click it
+    local mss = MapSpawnSelect and MapSpawnSelect.instance
+    if phase == "connecting" and visible(mss) and mss.listbox and mss.listbox.items and #mss.listbox.items > 0 then
+        print("[PZButter] devJoin: spawn region screen, first region, next")
+        mss.listbox.selected = 1
+        mss:onOptionMouseDown({ internal = "NEXT" }, 0, 0)
+        return false
+    end
     if phase == "connecting" and ms then
         local cp, cm = ms.charCreationProfession, ms.charCreationMain
         if visible(cp) then
