@@ -6,6 +6,10 @@ import java.lang.classfile.ClassTransform;
 import java.lang.classfile.CodeBuilder;
 import java.lang.classfile.CodeElement;
 import java.lang.classfile.CodeTransform;
+import java.lang.classfile.Label;
+import java.lang.classfile.MethodModel;
+import java.lang.classfile.Opcode;
+import java.lang.classfile.instruction.InvokeInstruction;
 import java.lang.constant.ClassDesc;
 import java.lang.constant.ConstantDescs;
 import java.lang.constant.MethodTypeDesc;
@@ -20,7 +24,7 @@ final class FastTransform implements ClassFileTransformer {
     /** Per key: "on", "off" or "failed: <reason>". */
     static final Map<String, String> status = new ConcurrentHashMap<>();
 
-    private static final String ECS = "zombie/characters/ecs/ECSComponent", PROFILER = "zombie/GameProfiler", PLAYER = "zombie/characters/IsoPlayer", SWITCH = "zombie/iso/objects/IsoLightSwitch";
+    private static final String ECS = "zombie/characters/ecs/ECSComponent", PROFILER = "zombie/GameProfiler", PLAYER = "zombie/characters/IsoPlayer", SWITCH = "zombie/iso/objects/IsoLightSwitch", ANIM = "zombie/core/skinnedmodel/animation/AnimationPlayer";
 
     FastTransform() {}
 
@@ -33,6 +37,7 @@ final class FastTransform implements ClassFileTransformer {
             if (className.equals(ECS) && Settings.flag("ecsLookupFast")) { key = "ecsLookupFast"; out = ecs(bytes, l); }
             else if (className.equals(PLAYER) && Settings.flag("sleepCheckMemo")) { key = "sleepCheckMemo"; out = sleep(bytes, l); }
             else if (className.equals(SWITCH) && addsSwitchField(redefining) && Settings.num("lightSwitchCheckFrames", 0, 0, 120) > 0) { key = "lightSwitchCheckFrames"; out = lightSwitch(bytes, l); }
+            else if (className.equals(ANIM) && addsAnimField(redefining) && Settings.flag("animBonesParallel")) { key = "animBonesParallel"; out = anim(bytes, l); }
             else if (className.equals(PROFILER) && Settings.flag("profilerThreadMemo")) { key = "profilerThreadMemo"; out = profiler(bytes, l); }
             if (key != null) status.put(key, out != null ? "on" : "failed: method not found");
             return out;
@@ -53,9 +58,12 @@ final class FastTransform implements ClassFileTransformer {
         boolean sw = Settings.num("lightSwitchCheckFrames", 0, 0, 120) > 0;
         status.put("lightSwitchCheckFrames", sw ? "waiting" : "off");
         if (sw && loaded.contains(SWITCH.replace('/', '.'))) { status.put("lightSwitchCheckFrames", "failed: loaded before premain"); sw = false; }   // a field can only be added at first definition
-        if (!(any || sw) || inst == null) return;
+        boolean animOn = Settings.flag("animBonesParallel");
+        status.put("animBonesParallel", animOn ? "waiting" : "off");
+        if (animOn && loaded.contains(ANIM.replace('/', '.'))) { status.put("animBonesParallel", "failed: loaded before premain"); animOn = false; }   // a field can only be added at first definition
+        if (!(any || sw || animOn) || inst == null) return;
         try { inst.addTransformer(new FastTransform(), true); }
-        catch (Throwable t) { for (String[] k : TARGETS) if (Settings.flag(k[0])) status.put(k[0], "failed: " + t); if (sw) status.put("lightSwitchCheckFrames", "failed: " + t); return; }
+        catch (Throwable t) { for (String[] k : TARGETS) if (Settings.flag(k[0])) status.put(k[0], "failed: " + t); if (sw) status.put("lightSwitchCheckFrames", "failed: " + t); if (animOn) status.put("animBonesParallel", "failed: " + t); return; }
         for (String[] k : TARGETS) {
             String dotted = k[1].replace('/', '.');
             if (!Settings.flag(k[0]) || !loaded.contains(dotted)) continue;
@@ -130,10 +138,64 @@ final class FastTransform implements ClassFileTransformer {
         try { redefining.getDeclaredField("pzb$elec"); return true; } catch (NoSuchFieldException e) { return false; }
     }
 
+    static boolean addsAnimField(Class<?> redefining) {
+        if (redefining == null) return true;
+        try { redefining.getDeclaredField("pzb$pending"); return true; } catch (NoSuchFieldException e) { return false; }
+    }
+
     static byte[] lightSwitch(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
         if (!m.thisClass().asInternalName().equals(SWITCH) || m.fields().stream().anyMatch(f -> f.fieldName().equalsString("pzb$elec"))) return null;
         return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.endHandler(cb ->
             cb.withField("pzb$elec", ConstantDescs.CD_long, ClassFile.ACC_PUBLIC | ClassFile.ACC_TRANSIENT | ClassFile.ACC_SYNTHETIC)));
+    }
+
+    private static boolean isBoneCall(CodeElement e) {
+        return e instanceof InvokeInstruction i && i.opcode() == Opcode.INVOKEVIRTUAL
+            && i.owner().asInternalName().equals(ANIM) && i.name().equalsString("updateAnimation_StandardAnimation") && i.type().equalsString("(F)V");
+    }
+
+    static byte[] anim(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(ANIM) || m.fields().stream().anyMatch(f -> f.fieldName().equalsString("pzb$pending"))) return null;
+        if (m.methods().stream().noneMatch(x -> x.methodName().equalsString("updateAnimation_StandardAnimation") && x.methodType().equalsString("(F)V"))) return null;
+        MethodModel internal = m.methods().stream().filter(x -> x.methodName().equalsString("updateInternal") && x.methodType().equalsString("(F)V")).findFirst().orElse(null);
+        if (internal == null || internal.code().isEmpty()) return null;
+        long calls = internal.code().get().elementList().stream().filter(FastTransform::isBoneCall).count();
+        if (calls != 1) return null;
+        ClassDesc ap = ClassDesc.of("zombie.core.skinnedmodel.animation.AnimationPlayer"), batch = ClassDesc.of("pzbutter.AnimBatch");
+        MethodTypeDesc standard = MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_float);
+        CodeTransform defer = (cb, e) -> {
+            if (!isBoneCall(e)) { cb.with(e); return; }
+            Label done = cb.newLabel();
+            cb.invokestatic(batch, "defer", MethodTypeDesc.of(ConstantDescs.CD_boolean, ConstantDescs.CD_Object, ConstantDescs.CD_float))
+                .ifne(done).aload(0).fload(1).with(e).labelBinding(done);
+        };
+        CodeTransform guard = new CodeTransform() {
+            @Override public void atStart(CodeBuilder cb) {
+                Label go = cb.newLabel();
+                cb.aload(0).getfield(ap, "pzb$pending", ConstantDescs.CD_boolean).ifeq(go).aload(0)
+                    .invokestatic(batch, "touch", MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_Object)).labelBinding(go);
+            }
+            @Override public void accept(CodeBuilder cb, CodeElement e) { cb.with(e); }
+        };
+        ClassTransform bodies = ClassTransform.transformingMethodBodies(
+            x -> x.methodName().equalsString("updateInternal") && x.methodType().equalsString("(F)V"), defer);
+        ClassTransform guards = ClassTransform.transformingMethodBodies(x -> {
+            int f = x.flags().flagsMask();
+            String n = x.methodName().stringValue();
+            return (f & (ClassFile.ACC_STATIC | ClassFile.ACC_PRIVATE | ClassFile.ACC_ABSTRACT | ClassFile.ACC_NATIVE)) == 0
+                && !n.equals("<init>") && !n.equals("getIsoGameCharacter") && !n.equals("releaseRagdollController") && !n.equals("pzb$bones");
+        }, guard);
+        ClassTransform members = ClassTransform.endHandler(cb -> {
+            cb.withField("pzb$pending", ConstantDescs.CD_boolean, ClassFile.ACC_PUBLIC | ClassFile.ACC_TRANSIENT | ClassFile.ACC_SYNTHETIC);
+            cb.withField("pzb$dt", ConstantDescs.CD_float, ClassFile.ACC_PUBLIC | ClassFile.ACC_TRANSIENT | ClassFile.ACC_SYNTHETIC);
+            cb.withMethodBody("pzb$bones", standard, ClassFile.ACC_PUBLIC | ClassFile.ACC_SYNTHETIC,
+                code -> code.aload(0).fload(1).invokevirtual(ap, "updateAnimation_StandardAnimation", standard).return_());
+        });
+        ClassFile cf = WorkerTransform.classFile(loader);
+        byte[] out = cf.transformClass(m, bodies.andThen(members));
+        // Separate pass: a second method-body transform in the same chain would restore the original updateInternal.
+        return cf.transformClass(cf.parse(out), guards);
     }
 }

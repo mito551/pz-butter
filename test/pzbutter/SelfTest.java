@@ -69,6 +69,7 @@ public final class SelfTest {
         SpikeTest.run();
         ChunkShimTest.run();
         FastTest.run();
+        AnimTest.run();
         BoostTest.run();
         CpuTest.run();
         ZombieTest.run();
