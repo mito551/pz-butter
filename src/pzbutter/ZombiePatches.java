@@ -432,14 +432,14 @@ public final class ZombiePatches {
 
     /** MovingObjectUpdateScheduler.postupdate: movement commit and animation of every due object. */
     @Patch(className = "zombie.MovingObjectUpdateScheduler", methodName = "postupdate")
-    @Uses({"entityTiming"})
+    @Uses({"entityTiming", "animBonesParallel"})
     @On(Threads.Kind.MAIN)
     public static class SchedPost {
         @Patch.OnEnter
-        public static void enter() { ZombiePatches.onSchedEnter(EntityTiming.POSTUPDATE); }
+        public static void enter() { ZombiePatches.onSchedEnter(EntityTiming.POSTUPDATE); AnimBatch.begin(); }
 
         @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
-        public static void exit() { ZombiePatches.onSchedExit(EntityTiming.POSTUPDATE); }
+        public static void exit() { AnimBatch.flush(); ZombiePatches.onSchedExit(EntityTiming.POSTUPDATE); }
     }
 
     // ---- zombieAnimDistantSkip: far zombies refill bone matrices one update in N, staggered ----

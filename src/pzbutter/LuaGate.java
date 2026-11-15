@@ -339,6 +339,7 @@ final class LuaGate {
             long elapsed = now - lastStatNs;
             lastStatNs = now;
             if (gatedCalls != lastCalls || strays != lastStrays) System.out.println(statLine(elapsed));
+            if (AnimBatch.deferred > 0) Log.say(AnimBatch.status());
         }
     }
 

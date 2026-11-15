@@ -1,8 +1,13 @@
 package pzbutter;
 
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodType;
+import java.lang.invoke.VarHandle;
 import java.util.Arrays;
 import java.util.Locale;
 import java.util.concurrent.ConcurrentLinkedQueue;
+
+import zombie.core.skinnedmodel.animation.AnimationPlayer;
 
 public final class AnimBatch {
     /** How AnimBatch reaches one player. The real one uses handles on AnimationPlayer; tests use a fake. */
@@ -18,6 +23,7 @@ public final class AnimBatch {
 
     static final Guard guard = new Guard("animBonesParallel");
     static volatile Access access;
+    private static boolean want;
     static long deferred, forced, batches;
 
     private static Object[] queue = new Object[256];
@@ -28,9 +34,43 @@ public final class AnimBatch {
 
     private record Failure(Object p, Throwable t) {}
 
-    static void begin() {
-        owner = Thread.currentThread();
-        collecting = guard.on && access != null && FrameBatch.guard.on;
+    static void init() {
+        want = Settings.enabled && Settings.flag("animBonesParallel");
+        guard.on = want;
+        access = null;
+    }
+
+    private static void bind() {
+        Class<AnimationPlayer> ap = AnimationPlayer.class;
+        VarHandle pending = Game.field(ap, "pzb$pending", boolean.class);
+        VarHandle dt = Game.field(ap, "pzb$dt", float.class);
+        MethodHandle bones = Game.method(ap, "pzb$bones", MethodType.methodType(void.class, float.class));
+        if (pending == null || dt == null || bones == null) {
+            guard.fail(new IllegalStateException("animBonesParallel: no pzb$ members"));
+            return;
+        }
+        access = new Access() {
+            public boolean eligible(Object p) {
+                AnimationPlayer a = (AnimationPlayer) p;
+                return a.parentPlayer == null && a.getRagdollController() == null && !a.isRecording()
+                    && a.getIsoGameCharacter() instanceof zombie.characters.IsoZombie;
+            }
+            public boolean pending(Object p) { return (boolean) pending.get((AnimationPlayer) p); }
+            public void pending(Object p, boolean v) { pending.set((AnimationPlayer) p, v); }
+            public float dt(Object p) { return (float) dt.get((AnimationPlayer) p); }
+            public void dt(Object p, float v) { dt.set((AnimationPlayer) p, v); }
+            public void bones(Object p, float dt) throws Throwable { bones.invoke((AnimationPlayer) p, dt); }
+            public void failed(Object p, Throwable t) { zombie.core.logger.ExceptionLogger.logException(t); }
+        };
+    }
+
+    /** MovingObjectUpdateScheduler.postupdate entry, game thread. Never throws: it runs in advice. */
+    public static void begin() {
+        try {
+            if (want && access == null && "on".equals(FastTransform.status.get("animBonesParallel"))) bind();
+            owner = Thread.currentThread();
+            collecting = guard.on && access != null && FrameBatch.guard.on;
+        } catch (Throwable t) { collecting = false; guard.fail(t); }
     }
 
     public static boolean defer(Object p, float dt) {
@@ -79,7 +119,7 @@ public final class AnimBatch {
         }
     }
 
-    static void flush() {
+    public static void flush() {
         collecting = false;
         if (count == 0) return;
         batches++;
@@ -98,7 +138,7 @@ public final class AnimBatch {
     }
 
     static String status() {
-        return String.format(Locale.ROOT, "[PZButter] animBonesParallel: %d deferred, %d forced early, %d batches", deferred, forced, batches);
+        return String.format(Locale.ROOT, "animBonesParallel: %d deferred, %d forced early, %d batches", deferred, forced, batches);
     }
 
     static void resetForTest() {
