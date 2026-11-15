@@ -13,6 +13,13 @@ final class AnimTest {
         guardOnEveryOpenMethod();
         ignoresOtherClasses();
         unknownShapeUntouched();
+        deferOutsideWindowRunsStock();
+        deferWithoutPoolRunsStock();
+        deferQueuesAndFlushRunsOnce();
+        touchForcesOnce();
+        touchOffGameThreadIsNoOp();
+        taskErrorReported();
+        flushRunsEachOnceOnThePool();
     }
 
     static ClassModel rewritten() {
@@ -57,5 +64,118 @@ final class AnimTest {
     static void unknownShapeUntouched() {   // already rewritten once: the probe field is there
         byte[] once = FastTransform.anim(FastTest.bytes(AP + ".class"), ClassLoader.getSystemClassLoader());
         assert FastTransform.anim(once, ClassLoader.getSystemClassLoader()) == null;
+    }
+
+    /** A stand-in player: counts its bone-math runs. */
+    static final class Fake {
+        boolean pending, eligible = true, boom; float dt, ranDt; final java.util.concurrent.atomic.AtomicInteger runs = new java.util.concurrent.atomic.AtomicInteger();
+        volatile Thread ranOn;
+    }
+
+    static final java.util.List<Object> failures = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+
+    static final AnimBatch.Access FAKE = new AnimBatch.Access() {
+        public boolean eligible(Object p) { return ((Fake) p).eligible; }
+        public boolean pending(Object p) { return ((Fake) p).pending; }
+        public void pending(Object p, boolean v) { ((Fake) p).pending = v; }
+        public float dt(Object p) { return ((Fake) p).dt; }
+        public void dt(Object p, float v) { ((Fake) p).dt = v; }
+        public void bones(Object p, float dt) { Fake f = (Fake) p; if (f.boom) throw new IllegalStateException("boom"); f.ranDt = dt; f.ranOn = Thread.currentThread(); f.runs.incrementAndGet(); }
+        public void failed(Object p, Throwable t) { failures.add(p); }
+    };
+
+    /** Fresh state with the fake bound; pool = true pretends the pool runs. */
+    static void setUp(boolean pool) {
+        AnimBatch.resetForTest();
+        failures.clear();
+        AnimBatch.access = FAKE;
+        AnimBatch.guard.on = true;
+        FrameBatch.guard.on = pool;
+    }
+
+    static void tearDown() { AnimBatch.resetForTest(); AnimBatch.access = null; AnimBatch.guard.on = false; FrameBatch.guard.on = false; }
+
+    static void deferOutsideWindowRunsStock() {
+        setUp(true);
+        Fake f = new Fake();
+        assert !AnimBatch.defer(f, 0.5f) && !f.pending;          // no begin(): not collecting
+        tearDown();
+    }
+
+    static void deferWithoutPoolRunsStock() {
+        setUp(false);
+        AnimBatch.begin();
+        Fake f = new Fake();
+        assert !AnimBatch.defer(f, 0.5f) && !f.pending;
+        AnimBatch.flush();
+        tearDown();
+    }
+
+    static void deferQueuesAndFlushRunsOnce() {
+        setUp(true);
+        AnimBatch.begin();
+        Fake f = new Fake(), no = new Fake();
+        no.eligible = false;
+        assert AnimBatch.defer(f, 0.5f) && f.pending && f.runs.get() == 0;
+        assert !AnimBatch.defer(no, 0.5f) && !no.pending;
+        AnimBatch.flush();
+        assert f.runs.get() == 1 && f.ranDt == 0.5f && !f.pending && AnimBatch.deferred == 1 && AnimBatch.batches == 1;
+        AnimBatch.flush();                                         // empty: nothing happens
+        assert f.runs.get() == 1 && AnimBatch.batches == 1;
+        assert !AnimBatch.defer(f, 0.5f);                          // the window closed with flush
+        tearDown();
+    }
+
+    static void touchForcesOnce() {
+        setUp(true);
+        AnimBatch.begin();
+        Fake f = new Fake();
+        assert AnimBatch.defer(f, 0.25f);
+        AnimBatch.touch(f);
+        assert f.runs.get() == 1 && f.ranDt == 0.25f && !f.pending && AnimBatch.forced == 1;
+        AnimBatch.touch(f);                                        // not pending: nothing
+        assert AnimBatch.defer(f, 0.75f);                          // deferred again in the same loop
+        assert AnimBatch.defer(f, 1.0f) && f.runs.get() == 2 && f.ranDt == 0.75f;   // already pending: the old one runs first
+        AnimBatch.flush();
+        assert f.runs.get() == 3 && f.ranDt == 1.0f;
+        tearDown();
+    }
+
+    static void touchOffGameThreadIsNoOp() throws Exception {
+        setUp(true);
+        AnimBatch.begin();
+        Fake f = new Fake();
+        assert AnimBatch.defer(f, 0.5f);
+        Thread other = new Thread(() -> AnimBatch.touch(f));
+        other.start(); other.join();
+        assert f.runs.get() == 0 && f.pending;
+        AnimBatch.flush();
+        assert f.runs.get() == 1;
+        tearDown();
+    }
+
+    static void taskErrorReported() {
+        setUp(true);
+        AnimBatch.begin();
+        Fake good = new Fake(), bad = new Fake(), good2 = new Fake();
+        bad.boom = true;
+        assert AnimBatch.defer(good, 0.5f) && AnimBatch.defer(bad, 0.5f) && AnimBatch.defer(good2, 0.5f);
+        AnimBatch.flush();
+        assert good.runs.get() == 1 && good2.runs.get() == 1 && failures.size() == 1 && failures.get(0) == bad;
+        assert AnimBatch.guard.on;                                 // a game error is not our failure
+        tearDown();
+    }
+
+    static void flushRunsEachOnceOnThePool() throws Exception {
+        setUp(true);
+        LuaGate.resetForTest(); LuaGate.guard.on = true; LuaGate.claim();
+        FrameBatch.start(4);                                       // sets FrameBatch.guard.on itself when the pool runs
+        try {
+            AnimBatch.begin();
+            Fake[] fs = new Fake[1000];
+            for (int i = 0; i < fs.length; i++) { fs[i] = new Fake(); assert AnimBatch.defer(fs[i], i); }
+            AnimBatch.flush();
+            for (int i = 0; i < fs.length; i++) assert fs[i].runs.get() == 1 && fs[i].ranDt == i && !fs[i].pending : i;
+        } finally { FrameBatch.stopForTest(); tearDown(); LuaGate.resetForTest(); }
     }
 }
