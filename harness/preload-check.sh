@@ -4,15 +4,15 @@
 # Never starts the game; the scratch user.home keeps ~/Zomboid and ~/.zombie_buddy untouched.
 set -euo pipefail
 JDK="${JDK:-/usr/lib/jvm/java-25-openjdk}"
-PZ_GAME="${PZ_GAME:-/home/mitori/Sonic/SteamLibrary/steamapps/common/ProjectZomboid/projectzomboid}"
+PZ_GAME="${PZ_GAME:-/home/mitori/Sonic/SteamLibrary/steamapps/common/ProjectZomboid}"
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 MOD="$HERE/build/mod/PZButter/42"
 T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
 mkdir -p "$T/zb" "$T/home/Zomboid" "$T/cls"
 
-"$JDK/bin/javac" --release 25 -cp "$MOD/media/java/client/PZButter.jar" -d "$T/cls" "$HERE/test/pzbutter/PreloadProbe.java"
+"$JDK/bin/javac" --release 25 -cp "$MOD/media/java/common/PZButter.jar" -d "$T/cls" "$HERE/test/pzbutter/PreloadProbe.java"
 cat > "$T/zb/config.json" <<J
-{"preload_mods":{"PZButter":{"infPath":"$MOD/mod.info","jarPath":"$MOD/media/java/client/PZButter.jar"}}}
+{"preload_mods":{"PZButter":{"infPath":"$MOD/mod.info","jarPath":"$MOD/media/java/common/PZButter.jar"}}}
 J
 
 fail() { echo "preload check FAILED: $1" >&2; echo "$OUT" >&2; exit 1; }
@@ -20,7 +20,7 @@ fail() { echo "preload check FAILED: $1" >&2; echo "$OUT" >&2; exit 1; }
 run() {   # run <frameThreads> <expect state> <expect reason> <expect markers: all|none> [jvm args...]
     local ft="$1" st="$2" why="$3" mk="$4"; shift 4
     printf 'enabled=true\nluaWorkerGate=true\nframeThreads=%s\n' "$ft" > "$T/home/Zomboid/PZButter.properties"
-    OUT="$("$PZ_GAME/jre64/bin/java" "$@" -Duser.home="$T/home" \
+    OUT="$("$JDK/bin/java" "$@" -Duser.home="$T/home" \
         -javaagent:"$PZ_GAME/ZombieBuddy.jar=policy=allow-all,allow_unsigned_mods=true,config_dir=$T/zb" \
         -cp "$T/cls:$PZ_GAME/projectzomboid.jar" pzbutter.PreloadProbe 2>&1)" || fail "run frameThreads=$ft: probe exited non-zero"
     grep -qx "state=$st" <<<"$OUT" || fail "run frameThreads=$ft: state is not $st"
@@ -41,7 +41,7 @@ grep -qx "fail.marker=false" <<<"$OUT" || fail "forced throw: a listed class loa
 
 # devCensus run: install the census even with no worker pool (frameThreads=0).
 printf 'enabled=true\nluaWorkerGate=true\ndevCensus=true\nframeThreads=0\n' > "$T/home/Zomboid/PZButter.properties"
-OUT="$("$PZ_GAME/jre64/bin/java" "$@" -Duser.home="$T/home" \
+OUT="$("$JDK/bin/java" "$@" -Duser.home="$T/home" \
     -javaagent:"$PZ_GAME/ZombieBuddy.jar=policy=allow-all,allow_unsigned_mods=true,config_dir=$T/zb" \
     -cp "$T/cls:$PZ_GAME/projectzomboid.jar" pzbutter.PreloadProbe 2>&1)" || fail "run devCensus: probe exited non-zero"
 censusLine="$(sed -n 's/^census=//p' <<<"$OUT")"

@@ -24,6 +24,8 @@ final class Preload {
     static volatile State state = State.NEEDS_RESTART;
     static volatile String reason = "";
     static volatile boolean ran;
+    /** True only while premain runs; Side must not resolve game fields before the worker transform is installed. */
+    static volatile boolean running;
 
     /** The first failing check is the reason. jvmArgs and loadedClassNames are never null. */
     static Decision decide(String gameRevision, WorkerList list, int frameThreads, boolean luaWorkerGate, boolean enabled,
@@ -75,6 +77,7 @@ final class Preload {
     static synchronized void premain(String[] args) {
         if (ran) return;
         ran = true;
+        running = true;
         DevAudit.report("premain");
         try {
             Settings.load();
@@ -171,6 +174,8 @@ final class Preload {
             install(inst, list);
         } catch (Throwable t) {
             reason = "premain: " + t; state = State.OFF;
+        } finally {
+            running = false;
         }
     }
 

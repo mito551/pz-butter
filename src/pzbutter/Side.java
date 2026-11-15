@@ -37,12 +37,14 @@ public final class Side {
     /** True in a dedicated or hosted server process. */
     public static boolean server() {
         if (testSet) return testServer;
+        if (Preload.running) return false;   // resolving GameServer/GameClient fields loads worker-listed types
         return read(serverHandle());
     }
 
     /** True in a multiplayer client process (connected or not); false on a server and in single player. */
     public static boolean mpClient() {
         if (testSet) return testMpClient;
+        if (Preload.running) return false;   // resolving GameServer/GameClient fields loads worker-listed types
         return read(clientHandle());
     }
 
