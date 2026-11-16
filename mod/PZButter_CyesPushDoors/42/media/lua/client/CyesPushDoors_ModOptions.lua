@@ -1,5 +1,5 @@
--- CPD_Perf build of CyesPushDoors_ModOptions.lua: refreshFeedbackBinding is throttled in
--- game (every 4 frames); in the menus it still runs every frame. Regenerate with
+-- CPD_Perf build of CyesPushDoors_ModOptions.lua: refreshFeedbackBinding runs only while the
+-- game's options screen is visible (or while a shortcut capture is going on). Regenerate with
 -- tools/build_cpd.py after every update of Cye's Push Doors.
 
 require "CyesPushDoors/Settings"
@@ -781,12 +781,10 @@ end
 if Events.OnGameBoot then Events.OnGameBoot.Add(onGameBoot) end
 if Events.OnMainMenuEnter then Events.OnMainMenuEnter.Add(onMainMenuEnter) end
 if Events.OnGameStart then Events.OnGameStart.Add(onGameStart) end
-local feedbackFrame = 0
 local function throttledFeedbackBinding()
-    local inGame = getPlayer and getPlayer() ~= nil
-    if inGame then
-        feedbackFrame = feedbackFrame + 1
-        if feedbackFrame % 4 ~= 0 then return end
+    if not forcedOpeningCaptureGuard then
+        local mo = MainOptions and MainOptions.instance
+        if mo and mo.javaObject and not mo:getIsVisible() then return end
     end
     refreshFeedbackBinding()
 end
