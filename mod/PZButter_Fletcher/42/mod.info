@@ -1,0 +1,6 @@
+name=PZ Butter fix: Fletcher
+id=PZButter_Fletcher
+versionMin=42.21
+require=\Fletcher,\PZButter
+description=Load-after patch for Fletcher: Archery Overhaul. Its per-square handler runs only on squares that hold world items, using PZ Butter's shared square mask. Needs PZ Butter.
+loadModAfter=Fletcher
