@@ -247,7 +247,7 @@ public final class LuaBudget {
     private static void report(long now) {
         lastReportNs = now;
         StringBuilder sb = new StringBuilder(Log.PREFIX + "luaBudget: last 60s: skipping active in " + overFrames + "/" + frames
-            + " frames, main-thread work " + String.format(Locale.ROOT, "%.1f", emaMs) + " ms.");
+            + " frames, main-thread work " + Fmt.f1(emaMs) + " ms.");
         for (Rule r : rules) {
             sb.append(" ").append(r.needle).append(": skipped ").append(r.skipped).append("/").append(r.eligible).append(";");
             r.eligible = r.skipped = 0;

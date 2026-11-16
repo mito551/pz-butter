@@ -56,7 +56,21 @@ public final class ArchTest {
         check(java.nio.file.Files.readString(f.toPath()).equals("a\nb\nc\n"), "appendWrites");
     }
 
+    static void fmtValues() {
+        check(Fmt.ms(1_500_000).equals("1.500"), "ms");
+        check(Fmt.f1(2.25).equals("2.3"), "f1 " + Fmt.f1(2.25));
+        check(Fmt.toMs(2_000_000) == 2.0, "toMs");
+    }
+
+    static void fmtIgnoresDefaultLocale() {
+        Locale old = Locale.getDefault();
+        Locale.setDefault(Locale.GERMANY);
+        try { check(Fmt.ms(1_500_000).equals("1.500"), "fmtIgnoresDefaultLocale"); } finally { Locale.setDefault(old); }
+    }
+
     public static void run() throws Exception {
+        fmtValues();
+        fmtIgnoresDefaultLocale();
         appendWrites();
         dirsPaths();
         logSay();

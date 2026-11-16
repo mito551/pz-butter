@@ -62,7 +62,7 @@ final class GpuStats {
         if (vbo) b.append(d[SAVED]).append(" saved, ").append(d[WAITS]).append(" waits, ").append(d[STALLS]).append(" stalls, slots ").append(PersistentVbo.slotCount);
         else b.append('-');
         b.append("; uploads ");
-        if (up) b.append(d[UPLOADS]).append(" (").append(String.format(Locale.ROOT, "%.1f", d[BYTES] / 1048576.0)).append(" MiB, ")
+        if (up) b.append(d[UPLOADS]).append(" (").append(Fmt.f1(d[BYTES] / 1048576.0)).append(" MiB, ")
             .append(d[REALLOCS]).append(" storage changes, ").append(d[PASSED]).append(" left to stock)");
         else b.append('-');
         b.append("; textures returned ");
@@ -75,7 +75,7 @@ final class GpuStats {
         if (ns) b.append("fbo ").append(d[FBO]).append(" uniform ").append(d[UNIFORM]).append(" shader ").append(d[SHADER]).append(" (").append(d[MISMATCH]).append(" mismatches)");
         else b.append('-');
         b.append("; gpu ");
-        if (gpu && d[SAMPLES] > 0) b.append(String.format(Locale.ROOT, "%.1f", ms / d[SAMPLES])).append(" ms");
+        if (gpu && d[SAMPLES] > 0) b.append(Fmt.f1(ms / d[SAMPLES])).append(" ms");
         else b.append('-');
         return b.toString();
     }
