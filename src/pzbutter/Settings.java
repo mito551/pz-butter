@@ -12,7 +12,7 @@ import java.util.Properties;
 public final class Settings {
     static final String VERSION = "0.2";
 
-    private static final String DEFAULTS =
+    static final String DEFAULTS =
         "# PZ Butter. Read at game start.\n"
       + "#\n"
       + "# enabled: master switch. When false every feature below stays off and the game runs stock.\n"

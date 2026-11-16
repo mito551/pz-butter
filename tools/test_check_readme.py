@@ -31,6 +31,11 @@ class CheckReadmeTest(unittest.TestCase):
             "| `enabled` | a |\n\n### Dev keys\n\n| `devCensus` | c |\n| `devScene` | d |\n")
         self.assertEqual(check_readme.missing(keys, readme)[0], {"frameLog"})
 
+    def test_optionsStrayName(self):
+        keys = check_readme.settings_keys(self.SETTINGS)
+        lua = 'local KEYS = {\n\t"frameLog",\n\t"gone",\n}\n'
+        self.assertEqual(check_readme.options_names(lua) - keys, {"gone"})
+
     def test_staleRow(self):
         keys = check_readme.settings_keys(self.SETTINGS)
         readme = self.readme(

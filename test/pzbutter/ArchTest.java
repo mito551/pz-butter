@@ -155,7 +155,32 @@ public final class ArchTest {
         Settings.load(SelfTest.write("enabled=true\n"));
     }
 
+    /** Side-tagged for Plan 15, no template entry on this branch. */
+    static final java.util.Set<String> RESERVED = java.util.Set.of(
+        "serverPathfinding", "serverSqliteAsyncSave", "serverUdpBuffers", "vehicleZoneKey");
+
+    static void keySetsOnlyNameTemplateKeys() {
+        java.util.Set<String> t = new java.util.HashSet<>();
+        for (String line : Settings.DEFAULTS.split("\n")) {
+            int eq = line.indexOf('=');
+            if (!line.startsWith("#") && eq > 0) t.add(line.substring(0, eq));
+        }
+        java.util.function.BiConsumer<String, java.util.Collection<String>> sub = (what, ks) -> {
+            for (String k : ks) check(t.contains(k), what + " names a key the template lacks: " + k);
+        };
+        sub.accept("ON_BY_DEFAULT", Settings.ON_BY_DEFAULT);
+        sub.accept("STOCK_ON", Settings.STOCK_ON);
+        sub.accept("BOOLEAN_KEYS", Settings.BOOLEAN_KEYS);
+        for (String[] ks : ModCompat.KEYS.values()) for (String k : ks) if (!k.startsWith("mod:")) sub.accept("ModCompat.KEYS", java.util.List.of(k));
+        java.util.Set<String> sides = new java.util.HashSet<>(Side.serverKeys());
+        sides.addAll(Side.bothKeys());
+        sides.removeAll(RESERVED);
+        sub.accept("Side", sides);
+        for (String r : RESERVED) check(!t.contains(r), "RESERVED key now in the template, shrink RESERVED: " + r);
+    }
+
     public static void run() throws Exception {
+        keySetsOnlyNameTemplateKeys();
         forcedAnswers();
         onTripOnce();
         onTripNotWhenOff();

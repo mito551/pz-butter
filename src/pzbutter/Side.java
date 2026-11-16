@@ -22,6 +22,10 @@ public final class Side {
             "enabled", "frameLog", "modCompat", "loaderCpuFixes", "scriptParserFast", "modWatchAsync",
             "handlerCensus");
 
+    static java.util.Set<String> serverKeys() { return SERVER; }
+
+    static java.util.Set<String> bothKeys() { return BOTH; }
+
     private static final java.util.Set<String> told = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     private static volatile boolean testSet, testServer, testMpClient;

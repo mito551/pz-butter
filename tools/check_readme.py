@@ -15,6 +15,12 @@ def settings_keys(source):
     return {m.group(1) for m in (KEY.match(line) for line in source.splitlines()) if m}
 
 
+def options_names(lua):
+    """The names in the options page's KEYS list."""
+    m = re.search(r"local KEYS = \{(.*?)\n\}", lua, re.S)
+    return set(re.findall(r'"([A-Za-z0-9_]+)"', m.group(1))) if m else set()
+
+
 def readme_rows(readme):
     """key -> is the row under a Dev heading, within the Settings section."""
     rows = {}
@@ -55,6 +61,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--settings", default=here + "/src/pzbutter/Settings.java")
     ap.add_argument("--readme", default=here + "/SETTINGS.md")
+    ap.add_argument("--options", help="Options.lua: every name in its KEYS list must be a settings key")
     args = ap.parse_args(argv)
     with open(args.settings) as f:
         keys = settings_keys(f.read())
@@ -68,6 +75,12 @@ def main(argv=None):
     if stale:
         ok = False
         print("README rows without a settings key: " + ", ".join(sorted(stale)))
+    if args.options:
+        with open(args.options) as f:
+            stray = options_names(f.read()) - keys
+        if stray:
+            ok = False
+            print("options page names without a settings key: " + ", ".join(sorted(stray)))
     if ok:
         print("readme: %d settings keys, all covered" % len(keys))
     return 0 if ok else 1
