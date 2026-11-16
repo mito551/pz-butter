@@ -12,10 +12,77 @@ final class GlTest {
         countsFromTwoThreads();
         namesMatch();
         glHoldersDeclared();
+        shadowHitMiss();
+        textureUnits();
+        bufferTargets();
+        uniformPerProgram();
+        invalidateMakesMiss();
+        blendNeverCounted();
+    }
+
+    static final int TEX0 = 0x84C0, TEX_2D = 0x0DE1, ARRAY = 0x8892, ELEMENT = 0x8893;
+
+    static long hits() { return GlCounts.C[GlCounts.STATE_HIT]; }
+
+    static long misses() { return GlCounts.C[GlCounts.STATE_MISS]; }
+
+    static void shadowHitMiss() {
+        GlShadow.invalidate();
+        long h = hits(), m = misses();
+        GlShadow.program(3); GlShadow.program(3); GlShadow.program(4);
+        check(hits() - h == 1 && misses() - m == 2, "program hit/miss");
+    }
+
+    static void textureUnits() {
+        GlShadow.invalidate();
+        GlShadow.activeTexture(TEX0 + 2);
+        long h = hits(), m = misses(), t = GlCounts.C[GlCounts.TEX_BIND_2];
+        GlShadow.texture(TEX_2D, 9); GlShadow.texture(TEX_2D, 9);
+        check(GlCounts.C[GlCounts.TEX_BIND_2] - t == 2 && hits() - h == 1 && misses() - m == 1, "unit 2 binds");
+        GlShadow.activeTexture(TEX0 + 3);
+        m = misses();
+        GlShadow.texture(TEX_2D, 9);
+        check(misses() - m == 1, "same id on unit 3 is a miss");
+        long hi = GlCounts.C[GlCounts.TEX_BIND_HIGH];
+        GlShadow.activeTexture(TEX0 + 9);
+        GlShadow.texture(TEX_2D, 1);
+        check(GlCounts.C[GlCounts.TEX_BIND_HIGH] - hi == 1, "unit 9 counts high");
+    }
+
+    static void bufferTargets() {
+        GlShadow.invalidate();
+        long m = misses();
+        GlShadow.buffer(ARRAY, 5); GlShadow.buffer(ELEMENT, 5);
+        check(misses() - m == 2, "two targets, two misses");
+    }
+
+    static void uniformPerProgram() {
+        GlShadow.invalidate();
+        GlShadow.program(1);
+        long h = hits(), m = misses();
+        GlShadow.uniform(5, 1f, 0, 0, 0, 1); GlShadow.uniform(5, 1f, 0, 0, 0, 1);
+        check(hits() - h == 1 && misses() - m == 1, "uniform hit/miss");
+        GlShadow.program(2);
+        m = misses();
+        GlShadow.uniform(5, 1f, 0, 0, 0, 1);
+        check(misses() - m == 1, "other program misses");
+    }
+
+    static void invalidateMakesMiss() {
+        GlShadow.invalidate();
+        long m = misses();
+        GlShadow.program(3); GlShadow.invalidate(); GlShadow.program(3);
+        check(misses() - m == 2, "invalidate");
+    }
+
+    static void blendNeverCounted() {
+        long h = hits(), m = misses();
+        GlShadow.blendFunc(1, 2); GlShadow.blendFunc(1, 2); GlShadow.blendFunc(3, 4);
+        check(hits() == h && misses() == m, "blend is tracked, never counted");
     }
 
     /** The holders the 24a ledger lists for Task 3: one per overload the game calls. */
-    static final int HOLDERS = 28;
+    static final int HOLDERS = 38;
 
     static void glHoldersDeclared() {
         int n = 0;

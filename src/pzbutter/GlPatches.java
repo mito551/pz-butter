@@ -11,11 +11,70 @@ import me.zed_0xff.zombie_buddy.Patch;
 public final class GlPatches {
     private GlPatches() {}
 
+    // ---- shadow shims: render thread only (the shadow is the context owner's state); each carries its own try ----
+
+    public static void onActiveTexture(int unit) {
+        try { GlCounts.C[GlCounts.ACTIVE_TEXTURE]++; if (Threads.render()) GlShadow.activeTexture(unit); } catch (Throwable t) { GlCounts.guard.fail(t); }
+    }
+
+    public static void onBindTexture(int target, int id) {
+        try { if (Threads.render()) GlShadow.texture(target, id); } catch (Throwable t) { GlCounts.guard.fail(t); }
+    }
+
+    public static void onBindBuffer(int target, int id) {
+        try { GlCounts.C[GlCounts.BUFFER_BIND]++; if (Threads.render()) GlShadow.buffer(target, id); } catch (Throwable t) { GlCounts.guard.fail(t); }
+    }
+
+    public static void onBindFramebuffer(int target, int id) {
+        try { GlCounts.C[GlCounts.FBO_BIND]++; if (Threads.render()) GlShadow.framebuffer(target, id); } catch (Throwable t) { GlCounts.guard.fail(t); }
+    }
+
+    public static void onViewport(int x, int y, int w, int h) {
+        try { GlCounts.C[GlCounts.VIEWPORT]++; if (Threads.render()) GlShadow.viewport(x, y, w, h); } catch (Throwable t) { GlCounts.guard.fail(t); }
+    }
+
+    public static void onScissor(int x, int y, int w, int h) {
+        try { GlCounts.C[GlCounts.SCISSOR]++; if (Threads.render()) GlShadow.scissor(x, y, w, h); } catch (Throwable t) { GlCounts.guard.fail(t); }
+    }
+
+    public static void onAlphaFunc(int func, float ref) {
+        try { if (Threads.render()) GlShadow.alphaFunc(func, ref); } catch (Throwable t) { GlCounts.guard.fail(t); }
+    }
+
+    public static void onDepthFunc(int func) {
+        try { if (Threads.render()) GlShadow.depthFunc(func); } catch (Throwable t) { GlCounts.guard.fail(t); }
+    }
+
+    public static void onDepthMask(boolean on) {
+        try { if (Threads.render()) GlShadow.depthMask(on); } catch (Throwable t) { GlCounts.guard.fail(t); }
+    }
+
+    public static void onBlendFunc(int s, int d) {
+        try { if (Threads.render()) GlShadow.blendFunc(s, d); } catch (Throwable t) { GlCounts.guard.fail(t); }
+    }
+
+    public static void onProgram(int id) {
+        try { if (Threads.render()) GlShadow.program(id); } catch (Throwable t) { GlCounts.guard.fail(t); }
+    }
+
+    public static void onUniformF(int loc, float a, float b, float c, float d, int n) {
+        try { if (Threads.render()) GlShadow.uniform(loc, a, b, c, d, n); } catch (Throwable t) { GlCounts.guard.fail(t); }
+    }
+
+    public static void onUniformI(int loc, int a, int b, int c, int d, int n) {
+        try { if (Threads.render()) GlShadow.uniformI(loc, a, b, c, d, n); } catch (Throwable t) { GlCounts.guard.fail(t); }
+    }
+
+    /** A program link or a context reset: every shadowed value is unknown until set again. Render thread. */
+    public static void onInvalidate() {
+        try { if (Threads.render()) GlShadow.invalidate(); } catch (Throwable t) { GlCounts.guard.fail(t); }
+    }
+
     @Patch(className = "org.lwjgl.opengl.GL13", methodName = "glActiveTexture", strictMatch = true)
     public static class ActiveTexture {
         @Patch.OnEnter
         public static void enter(@Patch.Argument(0) int a0) {
-            if (GlCounts.guard.on) { GlCounts.C[GlCounts.ACTIVE_TEXTURE]++; }
+            if (GlCounts.guard.on) GlPatches.onActiveTexture(a0);
         }
     }
 
@@ -63,7 +122,7 @@ public final class GlPatches {
     public static class Uniform1i {
         @Patch.OnEnter
         public static void enter(@Patch.Argument(0) int a0, @Patch.Argument(1) int a1) {
-            if (GlCounts.guard.on) { GlCounts.C[GlCounts.UNIFORM_CALLS]++; GlCounts.C[GlCounts.UNIFORM_FLOATS] += 1; }
+            if (GlCounts.guard.on) { GlCounts.C[GlCounts.UNIFORM_CALLS]++; GlCounts.C[GlCounts.UNIFORM_FLOATS] += 1; GlPatches.onUniformI(a0, a1, 0, 0, 0, 1); }
         }
     }
 
@@ -71,7 +130,7 @@ public final class GlPatches {
     public static class Uniform1f {
         @Patch.OnEnter
         public static void enter(@Patch.Argument(0) int a0, @Patch.Argument(1) float a1) {
-            if (GlCounts.guard.on) { GlCounts.C[GlCounts.UNIFORM_CALLS]++; GlCounts.C[GlCounts.UNIFORM_FLOATS] += 1; }
+            if (GlCounts.guard.on) { GlCounts.C[GlCounts.UNIFORM_CALLS]++; GlCounts.C[GlCounts.UNIFORM_FLOATS] += 1; GlPatches.onUniformF(a0, a1, 0f, 0f, 0f, 1); }
         }
     }
 
@@ -79,7 +138,7 @@ public final class GlPatches {
     public static class Uniform2f {
         @Patch.OnEnter
         public static void enter(@Patch.Argument(0) int a0, @Patch.Argument(1) float a1, @Patch.Argument(2) float a2) {
-            if (GlCounts.guard.on) { GlCounts.C[GlCounts.UNIFORM_CALLS]++; GlCounts.C[GlCounts.UNIFORM_FLOATS] += 2; }
+            if (GlCounts.guard.on) { GlCounts.C[GlCounts.UNIFORM_CALLS]++; GlCounts.C[GlCounts.UNIFORM_FLOATS] += 2; GlPatches.onUniformF(a0, a1, a2, 0f, 0f, 2); }
         }
     }
 
@@ -87,7 +146,7 @@ public final class GlPatches {
     public static class Uniform3f {
         @Patch.OnEnter
         public static void enter(@Patch.Argument(0) int a0, @Patch.Argument(1) float a1, @Patch.Argument(2) float a2, @Patch.Argument(3) float a3) {
-            if (GlCounts.guard.on) { GlCounts.C[GlCounts.UNIFORM_CALLS]++; GlCounts.C[GlCounts.UNIFORM_FLOATS] += 3; }
+            if (GlCounts.guard.on) { GlCounts.C[GlCounts.UNIFORM_CALLS]++; GlCounts.C[GlCounts.UNIFORM_FLOATS] += 3; GlPatches.onUniformF(a0, a1, a2, a3, 0f, 3); }
         }
     }
 
@@ -95,7 +154,7 @@ public final class GlPatches {
     public static class Uniform4f {
         @Patch.OnEnter
         public static void enter(@Patch.Argument(0) int a0, @Patch.Argument(1) float a1, @Patch.Argument(2) float a2, @Patch.Argument(3) float a3, @Patch.Argument(4) float a4) {
-            if (GlCounts.guard.on) { GlCounts.C[GlCounts.UNIFORM_CALLS]++; GlCounts.C[GlCounts.UNIFORM_FLOATS] += 4; }
+            if (GlCounts.guard.on) { GlCounts.C[GlCounts.UNIFORM_CALLS]++; GlCounts.C[GlCounts.UNIFORM_FLOATS] += 4; GlPatches.onUniformF(a0, a1, a2, a3, a4, 4); }
         }
     }
 
@@ -103,7 +162,7 @@ public final class GlPatches {
     public static class Uniform2i {
         @Patch.OnEnter
         public static void enter(@Patch.Argument(0) int a0, @Patch.Argument(1) int a1, @Patch.Argument(2) int a2) {
-            if (GlCounts.guard.on) { GlCounts.C[GlCounts.UNIFORM_CALLS]++; GlCounts.C[GlCounts.UNIFORM_FLOATS] += 2; }
+            if (GlCounts.guard.on) { GlCounts.C[GlCounts.UNIFORM_CALLS]++; GlCounts.C[GlCounts.UNIFORM_FLOATS] += 2; GlPatches.onUniformI(a0, a1, a2, 0, 0, 2); }
         }
     }
 
@@ -111,7 +170,7 @@ public final class GlPatches {
     public static class Uniform3i {
         @Patch.OnEnter
         public static void enter(@Patch.Argument(0) int a0, @Patch.Argument(1) int a1, @Patch.Argument(2) int a2, @Patch.Argument(3) int a3) {
-            if (GlCounts.guard.on) { GlCounts.C[GlCounts.UNIFORM_CALLS]++; GlCounts.C[GlCounts.UNIFORM_FLOATS] += 3; }
+            if (GlCounts.guard.on) { GlCounts.C[GlCounts.UNIFORM_CALLS]++; GlCounts.C[GlCounts.UNIFORM_FLOATS] += 3; GlPatches.onUniformI(a0, a1, a2, a3, 0, 3); }
         }
     }
 
@@ -119,7 +178,7 @@ public final class GlPatches {
     public static class Uniform4i {
         @Patch.OnEnter
         public static void enter(@Patch.Argument(0) int a0, @Patch.Argument(1) int a1, @Patch.Argument(2) int a2, @Patch.Argument(3) int a3, @Patch.Argument(4) int a4) {
-            if (GlCounts.guard.on) { GlCounts.C[GlCounts.UNIFORM_CALLS]++; GlCounts.C[GlCounts.UNIFORM_FLOATS] += 4; }
+            if (GlCounts.guard.on) { GlCounts.C[GlCounts.UNIFORM_CALLS]++; GlCounts.C[GlCounts.UNIFORM_FLOATS] += 4; GlPatches.onUniformI(a0, a1, a2, a3, a4, 4); }
         }
     }
 
@@ -232,6 +291,86 @@ public final class GlPatches {
         @Patch.OnEnter
         public static void enter(@Patch.Argument(0) int a0, @Patch.Argument(1) long a1, @Patch.Argument(2) long a2, @Patch.Argument(3) int a3, @Patch.Argument(4) java.nio.ByteBuffer a4) {
             if (GlCounts.guard.on) { GlCounts.C[GlCounts.MAP_CALLS]++; GlCounts.C[GlCounts.MAP_BYTES] += a2; }
+        }
+    }
+
+    @Patch(className = "org.lwjgl.opengl.GL11", methodName = "glBindTexture", strictMatch = true)
+    public static class BindTexture {
+        @Patch.OnEnter
+        public static void enter(@Patch.Argument(0) int a0, @Patch.Argument(1) int a1) {
+            if (GlCounts.guard.on) GlPatches.onBindTexture(a0, a1);
+        }
+    }
+
+    @Patch(className = "org.lwjgl.opengl.GL15", methodName = "glBindBuffer", strictMatch = true)
+    public static class BindBuffer {
+        @Patch.OnEnter
+        public static void enter(@Patch.Argument(0) int a0, @Patch.Argument(1) int a1) {
+            if (GlCounts.guard.on) GlPatches.onBindBuffer(a0, a1);
+        }
+    }
+
+    @Patch(className = "org.lwjgl.opengl.GL30C", methodName = "glBindFramebuffer", strictMatch = true)
+    public static class BindFramebuffer {
+        @Patch.OnEnter
+        public static void enter(@Patch.Argument(0) int a0, @Patch.Argument(1) int a1) {
+            if (GlCounts.guard.on) GlPatches.onBindFramebuffer(a0, a1);
+        }
+    }
+
+    @Patch(className = "org.lwjgl.opengl.GL11", methodName = "glViewport", strictMatch = true)
+    public static class Viewport {
+        @Patch.OnEnter
+        public static void enter(@Patch.Argument(0) int a0, @Patch.Argument(1) int a1, @Patch.Argument(2) int a2, @Patch.Argument(3) int a3) {
+            if (GlCounts.guard.on) GlPatches.onViewport(a0, a1, a2, a3);
+        }
+    }
+
+    @Patch(className = "org.lwjgl.opengl.GL11", methodName = "glScissor", strictMatch = true)
+    public static class Scissor {
+        @Patch.OnEnter
+        public static void enter(@Patch.Argument(0) int a0, @Patch.Argument(1) int a1, @Patch.Argument(2) int a2, @Patch.Argument(3) int a3) {
+            if (GlCounts.guard.on) GlPatches.onScissor(a0, a1, a2, a3);
+        }
+    }
+
+    @Patch(className = "org.lwjgl.opengl.GL11", methodName = "glAlphaFunc", strictMatch = true)
+    public static class AlphaFunc {
+        @Patch.OnEnter
+        public static void enter(@Patch.Argument(0) int a0, @Patch.Argument(1) float a1) {
+            if (GlCounts.guard.on) GlPatches.onAlphaFunc(a0, a1);
+        }
+    }
+
+    @Patch(className = "org.lwjgl.opengl.GL11", methodName = "glDepthFunc", strictMatch = true)
+    public static class DepthFunc {
+        @Patch.OnEnter
+        public static void enter(@Patch.Argument(0) int a0) {
+            if (GlCounts.guard.on) GlPatches.onDepthFunc(a0);
+        }
+    }
+
+    @Patch(className = "org.lwjgl.opengl.GL11", methodName = "glDepthMask", strictMatch = true)
+    public static class DepthMask {
+        @Patch.OnEnter
+        public static void enter(@Patch.Argument(0) boolean a0) {
+            if (GlCounts.guard.on) GlPatches.onDepthMask(a0);
+        }
+    }
+
+    @Patch(className = "org.lwjgl.opengl.GL11", methodName = "glBlendFunc", strictMatch = true)
+    public static class BlendFunc {
+        @Patch.OnEnter
+        public static void enter(@Patch.Argument(0) int a0, @Patch.Argument(1) int a1) {
+            if (GlCounts.guard.on) GlPatches.onBlendFunc(a0, a1);
+        }
+    }
+
+    @Patch(className = "org.lwjgl.opengl.GL20", methodName = "glLinkProgram", strictMatch = true)
+    public static class LinkProgram {
+        @Patch.OnExit(suppress = Throwable.class)
+        public static void exit(@Patch.Argument(0) int a0) {
+            if (GlCounts.guard.on) GlPatches.onInvalidate();
         }
     }
 }

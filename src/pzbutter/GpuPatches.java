@@ -344,7 +344,7 @@ public final class GpuPatches {
 
     /** GL20.glUseProgram exit. */
     public static void onUseProgram(int program) {
-        if (GlCounts.guard.on) GlCounts.C[GlCounts.PROGRAM]++;
+        if (GlCounts.guard.on) { GlCounts.C[GlCounts.PROGRAM]++; GlPatches.onProgram(program); }
         if (!NoSync.guard.on || !glThread()) return;
         try {
             NoSync.programs.used(program);

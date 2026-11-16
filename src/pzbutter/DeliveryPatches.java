@@ -318,7 +318,7 @@ public final class DeliveryPatches {
     /** Display.swapBuffers exit (render thread). */
     public static void onSwapEnd() {
         if (!Threads.render()) return;
-        if (GlCounts.guard.on) try { GlCounts.swap(); } catch (Throwable t) { GlCounts.guard.fail(t); }
+        if (GlCounts.guard.on) try { GlCounts.swap(); GlShadow.invalidate(); } catch (Throwable t) { GlCounts.guard.fail(t); }
         if (PresentLog.guard.on) try { PresentLog.swapEnd(); } catch (Throwable t) { PresentLog.guard.fail(t); }
         if (Reflex.sleepGuard.on) Reflex.onSwap(PresentLog.lastSwapNs);
         if (VblankLock.guard.on) VblankLock.smoothedSwapNs = Reflex.ewma(VblankLock.smoothedSwapNs, PresentLog.lastSwapNs);
@@ -443,6 +443,7 @@ public final class DeliveryPatches {
 
     /** Display.setDisplayModeAndFullscreenInternal exit (render thread). */
     public static void onDisplayModeSet(boolean fullscreen) {
+        if (GlCounts.guard.on) GlPatches.onInvalidate();
         if (!Vrr.guard.on) return;
         Vrr.fullscreenWindowApplied = false;
         applyFullscreenWindow(fullscreen);
@@ -641,7 +642,7 @@ public final class DeliveryPatches {
     }
 
     @Patch(className = "org.lwjglx.opengl.Display", methodName = "setDisplayModeAndFullscreenInternal")
-    @Uses({"borderlessFullscreen"})
+    @Uses({"borderlessFullscreen", "glCounters"})
     public static class DisplayModeSet {
         @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
         public static void exit(@Patch.Argument(1) boolean fullscreen) { onDisplayModeSet(fullscreen); }

@@ -1,13 +1,19 @@
 fmod.fmod.FMODManager	init	()V
 fmod.fmod.FMODSoundEmitter	addSound	(Lzombie/audio/GameSoundClip;FLzombie/iso/IsoObject;)Lfmod/fmod/FMODSoundEmitter$Sound;
 fmod.javafmod	FMOD_Studio_System_CreateEventInstance	(J)J
+org.lwjgl.opengl.GL11	glAlphaFunc	(IF)V
 org.lwjgl.opengl.GL11	glBindTexture	(II)V
+org.lwjgl.opengl.GL11	glBlendFunc	(II)V
 org.lwjgl.opengl.GL11	glDeleteTextures	(I)V|(Ljava/nio/IntBuffer;)V|([I)V
+org.lwjgl.opengl.GL11	glDepthFunc	(I)V
+org.lwjgl.opengl.GL11	glDepthMask	(Z)V
 org.lwjgl.opengl.GL11	glDrawArrays	(III)V
 org.lwjgl.opengl.GL11	glDrawElements	(IIIJ)V|(IILjava/nio/ByteBuffer;)V|(ILjava/nio/ByteBuffer;)V|(ILjava/nio/IntBuffer;)V|(ILjava/nio/ShortBuffer;)V
 org.lwjgl.opengl.GL11	glGenTextures	()I|(Ljava/nio/IntBuffer;)V|([I)V
 org.lwjgl.opengl.GL11	glGetInteger	(I)I
+org.lwjgl.opengl.GL11	glScissor	(IIII)V
 org.lwjgl.opengl.GL11	glTexParameteri	(III)V
+org.lwjgl.opengl.GL11	glViewport	(IIII)V
 org.lwjgl.opengl.GL12	glDrawRangeElements	(IIIIIJ)V|(IIIILjava/nio/ByteBuffer;)V|(IIILjava/nio/ByteBuffer;)V|(IIILjava/nio/IntBuffer;)V|(IIILjava/nio/ShortBuffer;)V
 org.lwjgl.opengl.GL13	glActiveTexture	(I)V
 org.lwjgl.opengl.GL15	glBindBuffer	(II)V
@@ -35,6 +41,7 @@ org.lwjgl.opengl.GL20	glUniformMatrix3fv	(IZLjava/nio/FloatBuffer;)V|(IZ[F)V
 org.lwjgl.opengl.GL20	glUniformMatrix4fv	(IZLjava/nio/FloatBuffer;)V|(IZ[F)V
 org.lwjgl.opengl.GL20	glUseProgram	(I)V
 org.lwjgl.opengl.GL30	glMapBufferRange	(IJJI)Ljava/nio/ByteBuffer;|(IJJILjava/nio/ByteBuffer;)Ljava/nio/ByteBuffer;
+org.lwjgl.opengl.GL30C	glBindFramebuffer	(II)V
 org.lwjgl.opengl.GL31	glDrawArraysInstanced	(IIII)V
 org.lwjgl.opengl.GL31	glDrawElementsInstanced	(IIIJI)V|(IILjava/nio/ByteBuffer;I)V|(ILjava/nio/ByteBuffer;I)V|(ILjava/nio/IntBuffer;I)V|(ILjava/nio/ShortBuffer;I)V
 org.lwjglx.opengl.Display	isFullscreen	()Z
