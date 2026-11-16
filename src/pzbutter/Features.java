@@ -68,6 +68,7 @@ final class Features {
         row("GpuPatches.initBindCache", GpuPatches::initBindCache),
         row("GpuPatches.initUc", GpuPatches::initUc),
         row("GpuPatches.initTc2", GpuPatches::initTc2),
+        row("GlCounts", GlCounts::init),
         row("LoadFixes", LoadFixes::init),
         row("ModScanPatches", ModScanPatches::init),
         row("ModReadAhead", ModReadAhead::init),

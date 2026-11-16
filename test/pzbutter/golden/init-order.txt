@@ -54,6 +54,7 @@ GpuPatches
 GpuPatches.initBindCache
 GpuPatches.initUc
 GpuPatches.initTc2
+GlCounts
 LoadFixes
 ModScanPatches
 ModReadAhead

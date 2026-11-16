@@ -205,6 +205,7 @@ final class Keys {
         r.key("lightVisionOnce", FLAG, "false", CLIENT, false, "lightVisionOnce: the lighting pass asks every square's line-of-sight answer once per chunk update instead of asking the same squares and directions again through each diagonal check.");
         r.key("bakeBudgetGpu", FLAG, "false", CLIENT, false, "bakeBudgetGpu: with bakeBudgetAdaptive, the bake budget also counts the GPU's time for the frame (GPU timestamps read three frames later, never waited for).");
         r.key("gpuStats", FLAG, "false", CLIENT, false, "gpuStats: diagnostic; once a minute, what the Plan 9 keys did goes to the console (and gpu.out with frameLog).");
+        r.key("glCounters", FLAG, "false", CLIENT, false, "glCounters: counts GL calls per frame for the minute line; a diagnostic.");
         r.free("#\n# Input.");
         r.key("inputLatch", FLAG, "false", CLIENT, false, "inputLatch: a fresh input poll when the frame starts.");
         r.key("keyboardFresh", FLAG, "true", CLIENT, false, "keyboardFresh: the keyboard is read from the poll this frame swapped in.");

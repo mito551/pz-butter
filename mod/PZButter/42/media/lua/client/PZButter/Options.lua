@@ -56,6 +56,7 @@ local KEYS = {
 	"gloveBoxFix",
 	"gpuPstate",
 	"gpuStats",
+	"glCounters",
 	"handoffRecalcFast",
 	"hearingHoist",
 	"indexedHotLoops",

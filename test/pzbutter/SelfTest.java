@@ -93,6 +93,7 @@ public final class SelfTest {
         VehTrackTest.run();
         ArchTest.run();
         HookShapeTest.run();
+        GlTest.run();
         delete(DIR);
         System.out.println("ok");
     }
