@@ -1,10 +1,9 @@
 -- PZ Butter fix for SMB Steps: SMB-1. smbStepsNetSend (OnPlayerUpdate) and smbStepsNetApply (OnTick) return at once unless
 -- the game is a multiplayer client, which cannot change during a session. In single player they come off their events.
 local BUILT_FOR = "0.5.0"
-local done = false
 Events.OnGameStart.Add(function()
-    if done then return end
-    done = true
+    if PZB_SMB_NetDone then return end
+    PZB_SMB_NetDone = true
     if isClient() then return end
     if type(smbStepsNetSend) ~= "function" or type(smbStepsNetApply) ~= "function" then
         print("[PZButter_SMBSteps] net handlers off (functions changed)")

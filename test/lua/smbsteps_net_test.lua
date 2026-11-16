@@ -8,6 +8,7 @@ local function setup(client, noApply)
     function isClient() return client end
     smbStepsNetSend = function() end
     smbStepsNetApply = (not noApply) and function() end or nil
+    PZB_SMB_NetDone = nil
     Stubs.prints = {}
     dofile(F)
 end
