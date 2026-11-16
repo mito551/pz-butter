@@ -1,40 +1,49 @@
--- PZ Butter shared LoadGridsquare prefilter (modopt plan 03, QoLC-1). Other mods register handlers with a mask
--- instead of Events.LoadGridsquare directly, so the expensive body only runs on squares that can possibly matter.
+-- PZ Butter shared LoadGridsquare prefilter (G3). Other mods register handlers with a mask instead of
+-- Events.LoadGridsquare directly. One Java call per square (pzbSquareMask) answers which kinds of thing lie on it, and a
+-- handler runs only when its mask shares a bit with the answer. Without the Java global every handler runs for every square.
 PZButterSquares = PZButterSquares or {
     MASK_DOOR = 1,
     MASK_WINDOW = 2,
     MASK_VEHICLE = 4,
+    MASK_WORLD_ITEMS = 8,
+    MASK_SPECIAL = 16,
+    MASK_ALL = 31,
     handlers = {},
     registered = false,
 }
 
 local S = PZButterSquares
+local BITS = { 1, 2, 4, 8, 16 }
+
+-- true when masks a and b share a bit (no bit library in Kahlua)
+local function shares(a, b)
+    for i = 1, #BITS do
+        local v = BITS[i]
+        if a % (2 * v) >= v and b % (2 * v) >= v then return true end
+    end
+    return false
+end
+S.shares = shares
+
+local function onSquare(square)
+    if not square then return end
+    local m = S.MASK_ALL
+    if pzbSquareMask then m = pzbSquareMask(square) end
+    local hs = S.handlers
+    for i = 1, #hs do
+        local h = hs[i]
+        if shares(h.mask, m) then pcall(h.fn, square) end
+    end
+end
 
 function S.add(mask, fn)
     if type(fn) ~= "function" then return false end
-    table.insert(S.handlers, { mask = mask or 0, fn = fn })
+    -- a nil or non-number mask means "every square"
+    if type(mask) ~= "number" then mask = S.MASK_ALL end
+    S.handlers[#S.handlers + 1] = { mask = mask, fn = fn }
     if not S.registered then
         S.registered = true
-        Events.LoadGridsquare.Add(function(square)
-            if not square then return end
-            local door = false
-            local window = false
-            local vehicle = square.getVehicleContainer and square:getVehicleContainer() ~= nil
-            pcall(function()
-                if square.HasDoor then door = square:HasDoor(true) == true end
-            end)
-            pcall(function()
-                if square.hasWindowOrWindowFrame then window = square:hasWindowOrWindowFrame() == true
-                elseif square.hasWindowFrame then window = square:hasWindowFrame() == true end
-            end)
-            for _, h in ipairs(S.handlers) do
-                local run = false
-                if h.mask and S.MASK_DOOR and (h.mask % 2) ~= 0 then run = run or door end
-                if h.mask and S.MASK_WINDOW and (math.floor(h.mask / 2) % 2) ~= 0 then run = run or window end
-                if h.mask and S.MASK_VEHICLE and (math.floor(h.mask / 4) % 2) ~= 0 then run = run or vehicle end
-                if run then pcall(h.fn, square) end
-            end
-        end)
+        Events.LoadGridsquare.Add(onSquare)
     end
     return true
 end
