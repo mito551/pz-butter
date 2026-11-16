@@ -215,7 +215,47 @@ public final class ArchTest {
         Settings.forced("mod:PZButter_KI5");
     }
 
+    static void featuresOrder() throws Exception {
+        java.util.List<String> names = new java.util.ArrayList<>();
+        for (Features.Feature f : Features.ALL) names.add(f.name());
+        check(names.equals(java.util.Arrays.asList(golden("init-order.txt").split("\n"))), "featuresOrder");
+    }
+
+    static void featuresAfter() {
+        check(Features.ALL.get(0).name().equals("ModCompat"), "first row");
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (Features.Feature f : Features.ALL) {
+            for (String a : f.after()) check(seen.contains(a), f.name() + " is after " + a + " which is not earlier");
+            seen.add(f.name());
+        }
+    }
+
+    static void featureInitThrowsGuardOff() {
+        Guard already = new Guard("already");
+        already.on = true;
+        Guard fresh = new Guard("fresh");
+        boolean[] third = {false};
+        String out = capture(() -> Features.start(java.util.List.of(
+            new Features.Feature("first", () -> { }),
+            new Features.Feature("second", () -> { fresh.on = true; throw new IllegalStateException("x"); }),
+            new Features.Feature("third", () -> third[0] = true))));
+        check(third[0], "third ran");
+        check(!fresh.on && already.on, "guards");
+        check(out.equals("[PZButter] second: init failed: java.lang.IllegalStateException: x" + System.lineSeparator()), "line: " + out);
+        already.on = false;
+    }
+
+    static void featureRunOk() {
+        Guard g = new Guard("ok");
+        check(Features.run("ok", () -> g.on = true) && g.on, "featureRunOk");
+        g.on = false;
+    }
+
     public static void run() throws Exception {
+        featuresOrder();
+        featuresAfter();
+        featureInitThrowsGuardOff();
+        featureRunOk();
         templateGolden();
         upgradeGolden();
         keysDerivedSets();

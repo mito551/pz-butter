@@ -15,7 +15,7 @@ public final class VehiclePatches {
     private VehiclePatches() {}
 
     public static void init() {
-        VehicleFixes.init();
+        Features.run("VehicleFixes", VehicleFixes::init);
     }
 
     /** BaseVehicle.addKeyToGloveBox entry: true skips the body (no container to add into). */

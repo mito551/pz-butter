@@ -8,7 +8,7 @@ public final class CameraPatches {
     private CameraPatches() {}
 
     public static void init() {
-        CameraPixels.init();
+        Features.run("CameraPixels", CameraPixels::init);
     }
 
     static boolean bound;

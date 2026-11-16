@@ -7,7 +7,7 @@ import me.zed_0xff.zombie_buddy.Patch;
 public final class ClockPatches {
     private ClockPatches() {}
 
-    public static void init() { FrameGrid.init(); }
+    public static void init() { Features.run("FrameGrid", FrameGrid::init); }
 
     private static VarHandle lockFpsField, uncappedField, vsyncField;
     private static boolean capsBound;

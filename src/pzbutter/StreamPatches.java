@@ -9,8 +9,8 @@ public final class StreamPatches {
     public static final Guard hotsaveGuard = new Guard("hotsaveIntervalSec");
 
     public static void init() {
-        ChunkPacer.init();
-        StreamWake.init();
+        Features.run("ChunkPacer", ChunkPacer::init);
+        Features.run("StreamWake", StreamWake::init);
         try {
             int sec = Settings.num("hotsaveIntervalSec", 0, 0, 600);
             hotsaveGuard.on = Settings.enabled && sec > 0;

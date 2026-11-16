@@ -13,17 +13,17 @@ public final class ZombiePatches {
     private ZombiePatches() {}
 
     public static void init() {
-        FacingFix.init();
-        ZombieLod.init();
+        Features.run("FacingFix", FacingFix::init);
+        Features.run("ZombieLod", ZombieLod::init);
         losGuard.on = Settings.flag("playerLosFast");
         fovGuard.on = Settings.flag("zombieFovAwareness");
         vocalsGuard.on = Settings.flag("zombieVocalSet");
         hotLoopsGuard.on = Settings.flag("indexedHotLoops");
-        CullSort.init();
-        ZombieMisc.init();
-        EntityTiming.init();
-        ZombieStats.init();
-        AnimSkip.init();
+        Features.run("CullSort", CullSort::init);
+        Features.run("ZombieMisc", ZombieMisc::init);
+        Features.run("EntityTiming", EntityTiming::init);
+        Features.run("ZombieStats", ZombieStats::init);
+        Features.run("AnimSkip", AnimSkip::init);
     }
 
     /** IsoGameCharacter.setForwardDirection(float, float) entry: true skips the body (the character keeps its facing). */

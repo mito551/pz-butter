@@ -11,13 +11,13 @@ public final class GpuPatches {
     private GpuPatches() {}
 
     public static void init() {
-        SmartRelease.init();
-        BatchSize.init();
-        UploadSizer.init();
-        PersistentVbo.init();
-        NoSync.init();
-        GpuTimer.init();
-        GpuStats.init();
+        Features.run("SmartRelease", SmartRelease::init);
+        Features.run("BatchSize", BatchSize::init);
+        Features.run("UploadSizer", UploadSizer::init);
+        Features.run("PersistentVbo", PersistentVbo::init);
+        Features.run("NoSync", NoSync::init);
+        Features.run("GpuTimer", GpuTimer::init);
+        Features.run("GpuStats", GpuStats::init);
         initSpriteReuse();
     }
 

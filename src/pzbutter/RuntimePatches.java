@@ -6,7 +6,7 @@ public final class RuntimePatches {
     private RuntimePatches() {}
 
     public static void init() {
-        RuntimeFixes.init();
+        Features.run("RuntimeFixes", RuntimeFixes::init);
     }
 
     /** BaseLib.collectgarbage entry: true skips the body (stock's System.gc() path). */
