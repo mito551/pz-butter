@@ -3,11 +3,10 @@
 require "ImmersiveSnow/ISnow_VehicleSnow"
 
 local SLEEP_RUN, STRIDE = 120, 8
-local done = false
 
 Events.OnGameStart.Add(function()
-    if done then return end
     local VS = ISnow and ISnow.VehicleSnow
+    if VS and VS.pzbStride then return end
     local entry
     for _, h in ipairs(ISnow and ISnow.handlers or {}) do
         if h.event == "OnTickEvenPaused" and h.module == "VehicleSnow" then entry = h end
@@ -16,7 +15,7 @@ Events.OnGameStart.Add(function()
         print("[PZButter_ImmersiveSnow] vehicle stride off (handler or counter not found)")
         return
     end
-    done = true
+    VS.pzbStride = true
     local orig, asleepTicks = entry.fn, VS.asleepTicks
     local last, run, frame = asleepTicks(), 0, 0
 
