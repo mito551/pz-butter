@@ -89,9 +89,9 @@ public final class ServerPatches {
     public static class ProcessItems {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This IsoCell self, @Patch.Argument(0) ArrayList<InventoryItem> list) {
-            if (!Settings.flag("processItemsMerge") || zombie.network.GameClient.client
-                || list == null || !ServerFixes.batch(list.size())) return false;
             try {
+                if (!Settings.flag("processItemsMerge") || zombie.network.GameClient.client
+                    || list == null || !ServerFixes.batch(list.size())) return false;
                 ServerFixes.mergeProcessItems(self.getProcessItems(), list, self.getProcessItemsRemove());
                 return true;
             } catch (Throwable t) {

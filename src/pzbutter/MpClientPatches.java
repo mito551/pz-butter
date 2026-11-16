@@ -34,14 +34,20 @@ public final class MpClientPatches {
     }
 
     /** parked car arrives before its chunk: keep the bytes instead of losing the update. */
+    public static void onVehicleAnswer(ByteBufferReader r) {
+        try {
+            int start = r.position();
+            RANGE.set(new int[] {start, r.limit()});
+            MpClient.beforeAnswer(body(r, start, r.limit()), System.currentTimeMillis());
+        } catch (Throwable t) { MpClient.guard.fail(t); }
+    }
+
     @Patch(className = "zombie.network.packets.vehicle.VehicleFullUpdatePacket", methodName = "parse")
     @Uses({"vehicleEarlyParse"})
     public static class VehicleAnswer {
         @Patch.OnEnter
         public static void enter(@Patch.Argument(0) ByteBufferReader r) {
-            int start = r.position();
-            RANGE.set(new int[] {start, r.limit()});
-            MpClient.beforeAnswer(body(r, start, r.limit()), System.currentTimeMillis());
+            onVehicleAnswer(r);
         }
 
         @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)

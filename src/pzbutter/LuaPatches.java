@@ -21,8 +21,8 @@ public final class LuaPatches {
 
     /** Event.trigger entry / exit (main thread): which event the handlers below belong to. */
     public static void onTriggerEnter(Object event) {
-        LuaBudget.eventEnter(event);
-        if (LuaTiming.guard.on) LuaTiming.eventEnter(event);
+        try { LuaBudget.eventEnter(event); } catch (Throwable t) { LuaBudget.guard.fail(t); }
+        if (LuaTiming.guard.on) try { LuaTiming.eventEnter(event); } catch (Throwable t) { LuaTiming.guard.fail(t); }
     }
 
     public static void onTriggerExit() {
@@ -108,7 +108,7 @@ public final class LuaPatches {
             return v != NOT_FAST;
         }
 
-        @Patch.OnExit
+        @Patch.OnExit(suppress = Throwable.class)
         public static void exit(@Patch.This Object self, @Patch.Argument(0) Object key, @Patch.Return(readOnly = false) Object ret,
                                 @Patch.Local("v") Object v) {
             if (v != NOT_FAST) ret = v;

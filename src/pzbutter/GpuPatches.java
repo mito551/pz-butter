@@ -165,7 +165,7 @@ public final class GpuPatches {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self) { return GpuPatches.onMapEnter(self); }
 
-        @Patch.OnExit
+        @Patch.OnExit(suppress = Throwable.class)
         public static void exit(@Patch.Return(readOnly = false) java.nio.ByteBuffer ret) { ret = GpuPatches.onMapExit(ret); }
     }
 
@@ -175,14 +175,14 @@ public final class GpuPatches {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self) { return GpuPatches.onUnmapEnter(self); }
 
-        @Patch.OnExit
+        @Patch.OnExit(suppress = Throwable.class)
         public static void exit(@Patch.Return(readOnly = false) boolean ret) { ret = GpuPatches.onUnmapExit(ret); }
     }
 
     @Patch(className = "zombie.core.SpriteRenderer$RingBuffer", methodName = "render")
     @Uses({"persistentVbo", "gpuStats"})
     public static class RingRender {
-        @Patch.OnExit
+        @Patch.OnExit(suppress = Throwable.class)
         public static void exit(@Patch.This Object self) { GpuPatches.onRingRendered(self); }
     }
 
@@ -358,10 +358,12 @@ public final class GpuPatches {
     /** GL11.glGetInteger entry: GL_CURRENT_PROGRAM from the record when it is known. */
     public static boolean onGetInteger(int pname) {
         if (!NoSync.guard.on || !glThread()) return false;
-        int a = NoSync.programs.answer(pname);
-        if (a == NoSync.UniformCache.MISS) return false;
-        NoSync.programAnswered++;
-        return pend(NoSync.K_INTEGER, a);
+        try {
+            int a = NoSync.programs.answer(pname);
+            if (a == NoSync.UniformCache.MISS) return false;
+            NoSync.programAnswered++;
+            return pend(NoSync.K_INTEGER, a);
+        } catch (Throwable t) { NoSync.guard.fail(t); return false; }
     }
 
     public static int onGetIntegerExit(int pname, int ret) {
@@ -387,7 +389,7 @@ public final class GpuPatches {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter() { return GpuPatches.onGenTexture(); }
 
-        @Patch.OnExit
+        @Patch.OnExit(suppress = Throwable.class)
         public static void exit(@Patch.Return(readOnly = false) int ret) { ret = GpuPatches.onGenTextureExit(ret); }
     }
 
@@ -397,7 +399,7 @@ public final class GpuPatches {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter() { return GpuPatches.onGenFramebuffer(); }
 
-        @Patch.OnExit
+        @Patch.OnExit(suppress = Throwable.class)
         public static void exit(@Patch.Return(readOnly = false) int ret) { ret = GpuPatches.onGenFramebufferExit(ret); }
     }
 
@@ -407,7 +409,7 @@ public final class GpuPatches {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter() { return GpuPatches.onGenRenderbuffer(); }
 
-        @Patch.OnExit
+        @Patch.OnExit(suppress = Throwable.class)
         public static void exit(@Patch.Return(readOnly = false) int ret) { ret = GpuPatches.onGenRenderbufferExit(ret); }
     }
 
@@ -430,7 +432,7 @@ public final class GpuPatches {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter() { return GpuPatches.onFboStatus(); }
 
-        @Patch.OnExit
+        @Patch.OnExit(suppress = Throwable.class)
         public static void exit(@Patch.Return(readOnly = false) int ret) { ret = GpuPatches.onFboStatusExit(ret); }
     }
 
@@ -441,7 +443,7 @@ public final class GpuPatches {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(0) int program, @Patch.Argument(1) CharSequence name) { return GpuPatches.onUniform(program, name); }
 
-        @Patch.OnExit
+        @Patch.OnExit(suppress = Throwable.class)
         public static void exit(@Patch.Argument(0) int program, @Patch.Argument(1) CharSequence name, @Patch.Return(readOnly = false) int ret) {
             ret = GpuPatches.onUniformExit(program, name, ret);
         }
@@ -450,21 +452,21 @@ public final class GpuPatches {
     @Patch(className = "org.lwjgl.opengl.GL20", methodName = "glLinkProgram")
     @Uses({"bakeNoSync", "bakeNoSyncCheck", "gpuStats"})
     public static class LinkProgram {
-        @Patch.OnExit
+        @Patch.OnExit(suppress = Throwable.class)
         public static void exit(@Patch.Argument(0) int program) { GpuPatches.onProgramGone(program); }
     }
 
     @Patch(className = "org.lwjgl.opengl.GL20", methodName = "glDeleteProgram")
     @Uses({"bakeNoSync", "bakeNoSyncCheck", "gpuStats"})
     public static class DeleteProgram {
-        @Patch.OnExit
+        @Patch.OnExit(suppress = Throwable.class)
         public static void exit(@Patch.Argument(0) int program) { GpuPatches.onProgramGone(program); }
     }
 
     @Patch(className = "org.lwjgl.opengl.GL20", methodName = "glUseProgram")
     @Uses({"bakeNoSync", "bakeNoSyncCheck", "gpuStats"})
     public static class UseProgram {
-        @Patch.OnExit
+        @Patch.OnExit(suppress = Throwable.class)
         public static void exit(@Patch.Argument(0) int program) { GpuPatches.onUseProgram(program); }
     }
 
@@ -474,7 +476,7 @@ public final class GpuPatches {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(0) int pname) { return GpuPatches.onGetInteger(pname); }
 
-        @Patch.OnExit
+        @Patch.OnExit(suppress = Throwable.class)
         public static void exit(@Patch.Argument(0) int pname, @Patch.Return(readOnly = false) int ret) { ret = GpuPatches.onGetIntegerExit(pname, ret); }
     }
 

@@ -32,7 +32,7 @@ public final class RuntimePatches {
 
     /** Display.sync entry: true skips the body (we park ourselves). */
     public static boolean onSync(int fps) {
-        if (Cores.guard.on) Cores.pinOnce();
+        if (Cores.guard.on) try { Cores.pinOnce(); } catch (Throwable t) { Cores.guard.fail(t); }
         if (!RuntimeFixes.lightGuard.on) return false;
         if (!RuntimeFixes.lightStockSeen) {
             if (fps <= 0) return false;

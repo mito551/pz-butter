@@ -91,7 +91,7 @@ public final class ZombiePatches {
      * (game thread, a key on).
      */
     public static void onCullEnter() {
-        if (CullSort.guard.on) CullSort.begin();
+        if (CullSort.guard.on) try { CullSort.begin(); } catch (Throwable t) { CullSort.guard.fail(t); }
         boolean timing = EntityTiming.guard.on;
         if (!timing && !ZombieLod.blendGuard.on && !ZombieLod.capGuard.on && !ZombieLod.budgetGuard.on) return;
         if (!Threads.main()) return;
@@ -334,7 +334,7 @@ public final class ZombiePatches {
             return r >= 0;
         }
 
-        @Patch.OnExit
+        @Patch.OnExit(suppress = Throwable.class)
         public static void exit(@Patch.Return(readOnly = false) float ret, @Patch.Local("r") long r) {
             if (r >= 0) ret = Float.intBitsToFloat((int) r);
         }

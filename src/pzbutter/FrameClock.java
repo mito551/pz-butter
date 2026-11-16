@@ -41,7 +41,7 @@ public final class FrameClock {
     }
 
     public static void enter() {
-        if (Cores.guard.on) Cores.pinOnce();
+        if (Cores.guard.on) try { Cores.pinOnce(); } catch (Throwable t) { Cores.guard.fail(t); }
         if (!on) return;
         try {
             Thread t = Thread.currentThread();

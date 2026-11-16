@@ -318,7 +318,7 @@ public final class SoundPatches {
     @Patch(className = "fmod.fmod.FMODManager", methodName = "init")
     @Uses({"audioLimiter"})
     public static class LimiterInit {
-        @Patch.OnExit
+        @Patch.OnExit(suppress = Throwable.class)
         public static void exit() { onFmodInit(); }
     }
 }

@@ -517,7 +517,7 @@ final class UiRetain {
 
     // cleanup (abort() runs) on every failure, so this is not a Guard trip action
     static void fail(Throwable t) {
-        abort();
+        try { abort(); } catch (Throwable ignored) { }
         guard.fail(t);
         check.fail(t);
         any = guard.on || check.on;

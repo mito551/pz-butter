@@ -14,16 +14,22 @@ import zombie.vehicles.VehiclePart;
 public final class ThirdPartyPatches {
     private ThirdPartyPatches() {}
 
-    @Patch(className = "zombie.vehicles.BaseVehicle", methodName = "transmitPartModData")
-    public static class PartModData {
-        @Patch.OnEnter(skipOn = true)
-        public static boolean enter(@Patch.This BaseVehicle self, @Patch.Argument(0) VehiclePart part) {
+    public static boolean onPartModData(BaseVehicle self, VehiclePart part) {
+        try {
             if (self == null || part == null) return false;
             long id = self.getId();
             int index = part.getIndex();
             if (ThirdParty.partModGate(id, index, System.currentTimeMillis())) return false;
             ThirdParty.notePart(id, index, self, part);
             return true;
+        } catch (Throwable t) { ThirdParty.guard.fail(t); return false; }
+    }
+
+    @Patch(className = "zombie.vehicles.BaseVehicle", methodName = "transmitPartModData")
+    public static class PartModData {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.This BaseVehicle self, @Patch.Argument(0) VehiclePart part) {
+            return onPartModData(self, part);
         }
     }
 }

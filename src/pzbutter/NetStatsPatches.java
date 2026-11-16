@@ -45,7 +45,7 @@ public final class NetStatsPatches {
     public static void sent(UdpConnection c) {
         PacketType type = SENDING.get();
         if (type == null) return;
-        NetStats.out(type, position(c));
+        try { NetStats.out(type, position(c)); } catch (Throwable t) { NetStats.fail(t); }
     }
 
     static int position(UdpConnection c) {
@@ -60,7 +60,7 @@ public final class NetStatsPatches {
     }
 
     public static void received(ZomboidNetData d) {
-        if (d != null) NetStats.in(d.type, d.length);
+        try { if (d != null) NetStats.in(d.type, d.length); } catch (Throwable t) { NetStats.fail(t); }
     }
 
     @Patch(className = "zombie.network.PacketTypes$PacketType", methodName = "send")

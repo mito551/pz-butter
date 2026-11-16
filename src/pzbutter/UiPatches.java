@@ -109,7 +109,7 @@ public final class UiPatches {
 
     /** UIManager.render entry: one UI frame starts. */
     public static void onUiRenderEnter() {
-        if (UiRetain.any) UiRetain.frameStart();
+        if (UiRetain.any) try { UiRetain.frameStart(); } catch (Throwable t) { UiRetain.fail(t); }
         if (!UiTiming.guard.on) return;
         try { UiTiming.uiEnter(); } catch (Throwable t) { UiTiming.guard.fail(t); }
     }
@@ -159,7 +159,7 @@ public final class UiPatches {
             try { UiCensus.noteCall(UiCensus.methodName(caller)); } catch (Throwable t) { UiCensus.guard.fail(t); }
         }
         if (UiRetain.noting) { try { UiRetain.noteCall(caller, self, args); } catch (Throwable t) { UiRetain.fail(t); } }
-        if (UiRetain.any) UiRetain.callTrackEnter(self);
+        if (UiRetain.any) try { UiRetain.callTrackEnter(self); } catch (Throwable t) { UiRetain.fail(t); }
     }
 
     /** MethodCaller.call exit, also when it threw. */
@@ -173,7 +173,7 @@ public final class UiPatches {
     /** ReturnValues.push entry: a Java answer for Lua. An array is the varargs overload, which pushes each element itself. */
     public static void onJavaAnswer(Object answer) {
         if (UiRetain.noting) { try { UiRetain.noteAnswer(answer); } catch (Throwable t) { UiRetain.fail(t); } }
-        if (UiRetain.any) UiRetain.callTrackAnswer();
+        if (UiRetain.any) try { UiRetain.callTrackAnswer(); } catch (Throwable t) { UiRetain.fail(t); }
         if (!UiCensus.active() || answer instanceof Object[]) return;
         try { UiCensus.noteRead(UiCensus.currentCall(), answer); } catch (Throwable t) { UiCensus.guard.fail(t); }
     }

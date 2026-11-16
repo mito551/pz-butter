@@ -152,9 +152,11 @@ public final class DeliveryPatches {
 
     /** RenderThread.flushInvokeQueue entry (render thread, every loop pass and every wake while waiting). */
     public static void onRenderFlush() {
-        if (Cores.guard.on) Cores.pinOnce();
-        if (!InputLatch.guard.on || !InputLatch.latch || !InputLatch.pending()) return;
-        serveInputRequest();
+        if (Cores.guard.on) try { Cores.pinOnce(); } catch (Throwable t) { Cores.guard.fail(t); }
+        try {
+            if (!InputLatch.guard.on || !InputLatch.latch || !InputLatch.pending()) return;
+            serveInputRequest();
+        } catch (Throwable t) { InputLatch.guard.fail(t); }
     }
 
     /** Render thread: pump events and re-poll keyboard and mouse (merged), then mark the request served. */
@@ -195,12 +197,12 @@ public final class DeliveryPatches {
     }
 
     /** MainThread.invokeOnMainThread / invokeQueryOnMainThread / queueInvokeOnMainThread entry (any thread). */
-    public static void onMainQueue() { LimiterSleep.wake(); }
+    public static void onMainQueue() { try { LimiterSleep.wake(); } catch (Throwable t) { LimiterSleep.guard.fail(t); } }
 
     /** IngameState.enter exit / exit entry (game thread): reflexBoost. */
     public static void onWorldEnter() { Reflex.enterWorld(); }
 
-    public static void onWorldExit() { Reflex.exitWorld(); }
+    public static void onWorldExit() { try { Reflex.exitWorld(); } catch (Throwable t) { Reflex.boostGuard.fail(t); } }
 
     /** SpriteRenderer.pushFrameDown entry (game thread). */
     public static void onPush() {
@@ -210,7 +212,7 @@ public final class DeliveryPatches {
     }
 
     /** SpriteRenderer.acquireStateForRendering exit (render thread), with the state it returns. */
-    public static void onAcquireEnter() { InputLatch.renderIdle(true); }
+    public static void onAcquireEnter() { try { InputLatch.renderIdle(true); } catch (Throwable t) { InputLatch.guard.fail(t); } }
 
     public static void onAcquire(Object state) {
         if (state != null) InputLatch.renderIdle(false);   // null: still waiting for a frame, so still idle
@@ -282,7 +284,10 @@ public final class DeliveryPatches {
     }
 
     /** SpriteRenderer / RenderThread notifyRenderStateQueue exit (any thread). */
-    public static void onRenderNotify() { RenderIdle.wake(); InputLatch.waitShown.wake(); }
+    public static void onRenderNotify() {
+        try { RenderIdle.wake(); } catch (Throwable t) { RenderIdle.guard.fail(t); }
+        try { InputLatch.waitShown.wake(); } catch (Throwable t) { InputLatch.guard.fail(t); }
+    }
 
     /** Display.swapBuffers entry (render thread): GPU queue limit, the hold, then the swap timing. */
     public static void onSwapStart() {
