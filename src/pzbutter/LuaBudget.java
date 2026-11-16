@@ -98,7 +98,7 @@ public final class LuaBudget {
         return true;
     }
 
-    public static void init() { init(new File(System.getProperty("user.home"), "Zomboid/LuaBudget.properties")); }
+    public static void init() { init(new File(Dirs.zomboid(), "LuaBudget.properties")); }
 
     static void init(File f) {
         enabled = false;

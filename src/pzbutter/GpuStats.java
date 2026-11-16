@@ -99,7 +99,7 @@ final class GpuStats {
     }
 
     private static void appendToFile(String l) {
-        File f = new File(System.getProperty("user.home"), "Zomboid/pzbutter/gpu.out");
+        File f = Dirs.out("gpu.out");
         f.getParentFile().mkdirs();
         try (FileWriter w = new FileWriter(f, true)) {
             w.write(System.currentTimeMillis() + " " + l + "\n");

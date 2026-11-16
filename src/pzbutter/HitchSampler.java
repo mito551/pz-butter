@@ -122,7 +122,7 @@ final class HitchSampler {
                 + " lua=" + LuaTiming.currentFunction()
                 + " main=" + mainFrames;
             Path f = hitchesPath;
-            if (f == null) f = new File(System.getProperty("user.home"), "Zomboid/pzbutter/hitches.out").toPath();
+            if (f == null) f = Dirs.out("hitches.out").toPath();
             Files.createDirectories(f.getParent());
             try (FileWriter w = new FileWriter(f.toFile(), true)) { w.write(line + "\n"); }
         } catch (Throwable t) { ServerTick.luaGuard.fail(t); }
@@ -191,7 +191,7 @@ final class HitchSampler {
                 + " main=" + mainFrames
                 + " render=" + renderFrames;
             Path f = hitchesPath;
-            if (f == null) f = new File(System.getProperty("user.home"), "Zomboid/pzbutter/hitches.out").toPath();
+            if (f == null) f = Dirs.out("hitches.out").toPath();
             Files.createDirectories(f.getParent());
             try (FileWriter w = new FileWriter(f.toFile(), true)) { w.write(line + "\n"); }
         } catch (Throwable t) { guard.fail(t); }

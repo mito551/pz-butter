@@ -113,7 +113,7 @@ public final class SpikeContext {
     private static void write(long epochMs, long frameNo, double ms, String context) {
         try {
             Path f = spikesPath;
-            if (f == null) f = new File(System.getProperty("user.home"), "Zomboid/pzbutter/spikes.out").toPath();
+            if (f == null) f = Dirs.out("spikes.out").toPath();
             Files.createDirectories(f.getParent());
             try (FileWriter w = new FileWriter(f.toFile(), true)) {
                 w.write(epochMs + " " + frameNo + " " + Math.round(ms) + " " + context + "\n");

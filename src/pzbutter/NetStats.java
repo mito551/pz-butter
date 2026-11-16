@@ -44,8 +44,7 @@ public final class NetStats {
             prevOutPackets = new long[n];
             prevInBytes = new long[n];
             prevOutBytes = new long[n];
-            log = new LogSink(new File(new File(System.getProperty("user.home"), "Zomboid/pzbutter"),
-                side.equals("server") ? "net-server.out" : "net.out"), logLimit);
+            log = new LogSink(Dirs.out(side.equals("server") ? "net-server.out" : "net.out"), logLimit);
             Thread t = new Thread(NetStats::loop, "PZButter net");
             t.setDaemon(true);
             thread = t;

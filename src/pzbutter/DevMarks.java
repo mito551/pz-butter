@@ -47,7 +47,7 @@ public final class DevMarks {
     }
 
     public static void write(String name, String note) {
-        Path marks = new File(System.getProperty("user.home"), "Zomboid/pzbutter/marks.out").toPath();
+        Path marks = Dirs.out("marks.out").toPath();
         write(marks, line(name, System.currentTimeMillis(), note));
     }
 
@@ -65,7 +65,7 @@ public final class DevMarks {
 
     /** The marks file the scene driver writes to when no seam is set, in one place. */
     public static Path defaultMarksFile() {
-        return new File(System.getProperty("user.home"), "Zomboid/pzbutter/marks.out").toPath();
+        return Dirs.out("marks.out").toPath();
     }
 
     /** Package-private seam: appends one line to {@code file}. */

@@ -151,7 +151,7 @@ final class LuaTiming {
         List<String> lines = reportLines(stats.values(), now - windowStartNs);
         for (String l : lines) System.out.println(l);
         if (Settings.frameLog) {
-            try (FileWriter w = new FileWriter(new File(System.getProperty("user.home"), "Zomboid/pzbutter/lua.out"), true)) {
+            try (FileWriter w = new FileWriter(Dirs.out("lua.out"), true)) {
                 w.write("# " + System.currentTimeMillis() + "\n");
                 for (String l : lines) w.write(l + "\n");
             } catch (Throwable t) { guard.fail(t); }

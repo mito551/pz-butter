@@ -119,7 +119,7 @@ final class StallProbe {
     private static void write(String line) {
         try {
             Path f = stallsPath;
-            if (f == null) f = new File(System.getProperty("user.home"), "Zomboid/pzbutter/stalls.out").toPath();
+            if (f == null) f = Dirs.out("stalls.out").toPath();
             Files.createDirectories(f.getParent());
             try (FileWriter w = new FileWriter(f.toFile(), true)) { w.write(line + "\n"); }
         } catch (Throwable t) { guard.fail(t); }

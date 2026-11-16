@@ -9,6 +9,7 @@ CP="$PZ_GAME/projectzomboid.jar:$PZ_GAME/ZombieBuddy.jar${PZ_EXTRA_CP:+:$PZ_EXTR
 
 # Plan 23: one owner for the console prefix
 if grep -rn '"\[PZButter\]' "$HERE/src" --include='*.java' | grep -v '/Log.java:'; then echo "use Log" >&2; exit 1; fi
+if grep -rn '"Zomboid/' "$HERE/src" --include='*.java' | grep -v '/Dirs.java:'; then echo "use Dirs" >&2; exit 1; fi
 rm -rf "$B/classes" "$B/test-classes" "$B/mod"
 mapfile -t SRC < <(find "$HERE/src" -name '*.java')
 "$JDK/bin/javac" --release 25 -cp "$CP" -d "$B/classes" "${SRC[@]}"
@@ -34,6 +35,7 @@ WORKSHOP="${PZ_GAME%/common/*}/workshop/content/108600"   # full-file overrides 
 
 printf 'ZB-Preload: true\n' > "$B/MANIFEST.MF"
 "$JDK/bin/jar" --create --file "$B/PZButter.jar" --manifest "$B/MANIFEST.MF" -C "$B/classes" .
+for c in Dirs Log; do "$JDK/bin/jar" tf "$B/PZButter.jar" | grep -qx "pzbutter/$c.class" || { echo "PZButter.jar lacks $c (Preload needs it)" >&2; exit 1; }; done
 cp -r "$HERE/mod" "$B/mod"
 mkdir -p "$B/mod/PZButter/42/media/java/common"
 cp "$B/PZButter.jar" "$B/mod/PZButter/42/media/java/common/"

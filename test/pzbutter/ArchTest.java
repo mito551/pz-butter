@@ -40,7 +40,16 @@ public final class ArchTest {
         check(!g.on, "guard off");
     }
 
+    static void dirsPaths() {
+        check(Dirs.out("frames.out").getPath().endsWith("Zomboid/pzbutter/frames.out"), "out");
+        check(Dirs.state("preload.log").getPath().endsWith("Zomboid/PZButter/preload.log"), "state");
+        check(Dirs.settings().getPath().endsWith("Zomboid/PZButter.properties"), "settings");
+        check(!Dirs.out("x").getParentFile().equals(Dirs.state("x").getParentFile()), "two dirs");
+        check(Dirs.out("").getPath().endsWith("Zomboid/pzbutter"), "out dir");
+    }
+
     public static void run() {
+        dirsPaths();
         logSay();
         logLine();
         logFmtIgnoresDefaultLocale();

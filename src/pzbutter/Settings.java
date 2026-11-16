@@ -622,7 +622,7 @@ public final class Settings {
         BOOLEAN_DEFAULTS = java.util.Collections.unmodifiableMap(dflt);
     }
 
-    public static void load() { load(new File(System.getProperty("user.home"), "Zomboid/PZButter.properties")); }
+    public static void load() { load(Dirs.settings()); }
 
     /**
      * Parses the file once per distinct content: loading the same bytes again (premain, then Main) keeps the parsed

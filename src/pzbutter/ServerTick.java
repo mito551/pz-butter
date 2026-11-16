@@ -46,7 +46,7 @@ public final class ServerTick {
         try {
             on = Settings.flag("serverTickLog");
             if (on) {
-                openLog(new File(System.getProperty("user.home"), "Zomboid/pzbutter/ticks.out"));
+                openLog(Dirs.out("ticks.out"));
                 try {
                     Runtime.getRuntime().addShutdownHook(new Thread(ServerTick::stop, "PZButter tick flush"));
                 } catch (Throwable t) { fail(t); }   // already shutting down: stop() still runs on exit

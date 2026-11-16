@@ -41,7 +41,7 @@ final class EntityTiming {
         closeLog();
         if (guard.on && Settings.frameLog) {
             try {
-                log = new LogSink(new File(System.getProperty("user.home"), "Zomboid/pzbutter/entity.out"), FrameClock.logLimit);
+                log = new LogSink(Dirs.out("entity.out"), FrameClock.logLimit);
             } catch (Throwable t) {
                 log = null;
                 Log.say("entity.out not opened: " + t);

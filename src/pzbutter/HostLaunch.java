@@ -1,5 +1,6 @@
 package pzbutter;
 
+import java.io.File;
 import java.lang.management.ManagementFactory;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -166,7 +167,7 @@ public final class HostLaunch {
     }
 
     public static Path userFile() {
-        return Path.of(System.getProperty("user.home", "."), "Zomboid", "PZButter-host.args");
+        return new File(Dirs.zomboid(), "PZButter-host.args").toPath();
     }
 
     private static Path merged(List<String> agents, List<String> user) throws java.io.IOException {

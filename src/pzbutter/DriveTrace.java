@@ -69,7 +69,7 @@ public final class DriveTrace {
             LogSink s = log;
             if (s == null) {
                 try {
-                    File f = new File(System.getProperty("user.home"), "Zomboid/PZButter/drivetrace.csv");
+                    File f = Dirs.state("drivetrace.csv");
                     s = new LogSink(f, FrameClock.logLimit);
                     log = s;
                     long e = System.currentTimeMillis();

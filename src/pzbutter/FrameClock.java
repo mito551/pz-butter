@@ -35,7 +35,7 @@ public final class FrameClock {
     static void init() {
         try {
             on = Settings.enabled;
-            if (on && Settings.frameLog) openLog(new File(System.getProperty("user.home"), "Zomboid/pzbutter/frames.out"));
+            if (on && Settings.frameLog) openLog(Dirs.out("frames.out"));
         } catch (Throwable t) { fail(t); }
     }
 
