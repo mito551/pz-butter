@@ -60,7 +60,7 @@ final class Reflex {
             Integer m = parseMode(run("-q", "[gpu:0]/GPUPowerMizerMode", "-t"));
             if (m == null) {
                 boostGuard.on = false;
-                System.out.println("[PZButter] reflexBoost off: nvidia-settings can't read GPUPowerMizerMode");
+                Log.say("reflexBoost off: nvidia-settings can't read GPUPowerMizerMode");
                 return;
             }
             savedMode = m;

@@ -90,7 +90,7 @@ public final class FrameClock {
             log = new LogSink(f, logLimit);
         } catch (Throwable t) {
             log = null;
-            System.out.println("[PZButter] frame log not opened: " + t);
+            Log.say("frame log not opened: " + t);
         }
     }
 
@@ -112,7 +112,7 @@ public final class FrameClock {
             if (++failures >= 5) {
                 on = false;
                 closeLog();
-                System.out.println("[PZButter] frame clock off after repeated failures: " + t);
+                Log.say("frame clock off after repeated failures: " + t);
             }
         } catch (Throwable ignored) { }
     }

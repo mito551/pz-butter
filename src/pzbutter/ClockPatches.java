@@ -20,7 +20,7 @@ public final class ClockPatches {
         vsyncField = Game.staticField(org.lwjglx.opengl.Display.class, "vsyncEnabled", boolean.class);
         boolean ok = lockFpsField != null && uncappedField != null && vsyncField != null;
         if (!ok) {
-            System.out.println("[PZButter] frameClockSmooth off: cap inputs cannot be bound");
+            Log.say("frameClockSmooth off: cap inputs cannot be bound");
             FrameGrid.guard.on = false;
         }
         return ok;

@@ -91,6 +91,7 @@ public final class SelfTest {
         ThirdPartyTest.run();
         PreloadSafetyTest.run();
         VehTrackTest.run();
+        ArchTest.run();
         delete(DIR);
         System.out.println("ok");
     }

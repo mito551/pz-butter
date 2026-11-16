@@ -29,12 +29,12 @@ final class TexTransform implements ClassFileTransformer {
             if (out == null) { transformState = false; if (transformReason.isEmpty()) transformReason = "generateHwId not found"; }
             // TextureID loads before ZombieBuddy's patches and is retransformed for the generateHwId holder: this transformer is
             // retransform-capable, so it runs again there (after ZombieBuddy's, on its output)
-            System.out.println("[PZButter] texTransform: TextureID " + (out != null ? "rewritten" : "untouched: " + transformReason) + (redefining != null ? " (retransform)" : " (load)"));
+            Log.say("texTransform: TextureID " + (out != null ? "rewritten" : "untouched: " + transformReason) + (redefining != null ? " (retransform)" : " (load)"));
             return out;
         } catch (Throwable t) {
             transformState = false;
             transformReason = String.valueOf(t);
-            try { System.out.println("[PZButter] texTransform " + t); } catch (Throwable ignored) {}
+            try { Log.say("texTransform " + t); } catch (Throwable ignored) {}
             return null;
         }
     }

@@ -49,7 +49,7 @@ public final class Side {
     public static boolean allowed(String key) {
         boolean server = server();
         boolean ok = SERVER.contains(key) ? server : BOTH.contains(key) || !server;
-        if (!ok && told.add(key)) System.out.println("[PZButter] " + key + ": off (" + (server ? "server" : "client") + ")");
+        if (!ok && told.add(key)) Log.say(key + ": off (" + (server ? "server" : "client") + ")");
         return ok;
     }
 

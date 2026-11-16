@@ -68,7 +68,7 @@ public final class GpuPstate {
         try { dev = findCard(drmRoot); } catch (Throwable t) { dev = null; }
         if (dev == null) {
             guard.on = false;
-            System.out.println("[PZButter] gpuPstate off: no amdgpu card (no pp_dpm_sclk / power_dpm_force_performance_level)");
+            Log.say("gpuPstate off: no amdgpu card (no pp_dpm_sclk / power_dpm_force_performance_level)");
             restored.set(false);
             return;
         }
@@ -77,7 +77,7 @@ public final class GpuPstate {
         if (!Files.isWritable(sclk) || !Files.isWritable(power)) {
             guard.on = false;
             writable = false;
-            System.out.println("[PZButter] gpuPstate off: sysfs files not writable at " + dev + " (udev rule untested here: ACTION==\"add\", SUBSYSTEM==\"drm\", KERNEL==\"card[0-9]\", DRIVERS==\"amdgpu\", RUN+=\"/bin/chgrp video ...\")");
+            Log.say("gpuPstate off: sysfs files not writable at " + dev + " (udev rule untested here: ACTION==\"add\", SUBSYSTEM==\"drm\", KERNEL==\"card[0-9]\", DRIVERS==\"amdgpu\", RUN+=\"/bin/chgrp video ...\")");
             restored.set(false);
             return;
         }
@@ -90,7 +90,7 @@ public final class GpuPstate {
         if (orig == null || !orig.trim().equalsIgnoreCase("auto")) {
             guard.on = false;
             originalLevel = orig;
-            System.out.println("[PZButter] gpuPstate off: power level is not auto (" + (orig == null ? "unreadable" : orig) + ")");
+            Log.say("gpuPstate off: power level is not auto (" + (orig == null ? "unreadable" : orig) + ")");
             restored.set(false);
             return;
         }
@@ -108,7 +108,7 @@ public final class GpuPstate {
         try {
             Runtime.getRuntime().addShutdownHook(new Thread(GpuPstate::restore, "PZButter gpuPstate restore"));
         } catch (Throwable ignored) { }
-        System.out.println("[PZButter] gpuPstate on");
+        Log.say("gpuPstate on");
     }
 
     private static void resetRuntime() {
@@ -211,7 +211,7 @@ public final class GpuPstate {
         Path p0 = powerPath;
         if (p0 != null) {
             try { Files.writeString(p0, "manual"); }
-            catch (Throwable t) { guard.on = false; System.out.println("[PZButter] gpuPstate off: " + t); restore(); return; }
+            catch (Throwable t) { guard.on = false; Log.say("gpuPstate off: " + t); restore(); return; }
         }
         long lastSamples = GpuTimer.samples;
         int stale = 0;
@@ -227,7 +227,7 @@ public final class GpuPstate {
             if (Thread.interrupted()) { Thread.currentThread().interrupt(); break; }
             try {
                 if (!GpuTimer.guard.on) {
-                    restore(); guard.on = false; System.out.println("[PZButter] gpuPstate off: no GPU time samples"); break;
+                    restore(); guard.on = false; Log.say("gpuPstate off: no GPU time samples"); break;
                 }
                 long sc = GpuTimer.samples;
                 if (sc == lastSamples) stale++; else { stale = 0; lastSamples = sc; }
@@ -271,7 +271,7 @@ public final class GpuPstate {
                 }
             } catch (Throwable t) {
                 guard.on = false;
-                System.out.println("[PZButter] gpuPstate off: " + t);
+                Log.say("gpuPstate off: " + t);
                 restore();
                 break;
             }

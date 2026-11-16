@@ -46,7 +46,7 @@ final class CullSort {
                 return;
             }
         } catch (Throwable ignored) { }
-        System.out.println("[PZButter] zombieCullSortFast: no IsoWorld score comparator, off");
+        Log.say("zombieCullSortFast: no IsoWorld score comparator, off");
     }
 
     /** Binds the score function to the game's comparator instance (first sight of it). */
@@ -158,7 +158,7 @@ final class CullSort {
         if (Thread.currentThread() != FrameClock.mainThread) return NO_ANSWER;
         if (stock == null) {
             bind((Comparator<?>) self);
-            System.out.println("[PZButter] zombieCullSortFast: bound to the game's cull comparator");
+            Log.say("zombieCullSortFast: bound to the game's cull comparator");
         }
         Memo m = memo;
         m.s = score;

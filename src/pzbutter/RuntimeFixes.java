@@ -60,7 +60,7 @@ public final class RuntimeFixes {
         minuteStartNs = nowNs;
         long delta = gcSkipped - minuteBaseline;
         minuteBaseline = gcSkipped;
-        if (delta > 0) System.out.printf("[PZButter] luaGcNoop: %d forced collections skipped%n", delta);
+        if (delta > 0) Log.fmt("luaGcNoop: %d forced collections skipped", delta);
         return delta > 0 ? delta : 0;
     }
 

@@ -28,7 +28,7 @@ final class UploadSizer {
         int kb = Integer.highestOneBit(Settings.num("vboSizeClassMinKb", 64, 4, 4096));
         minBytes = kb * 1024L;
         guard.on = mode != OFF;
-        if (guard.on) System.out.println("[PZButter] vboSizeClasses " + (mode == ORPHAN ? "orphan" : "subdata") + ", size classes from " + kb + " KB");
+        if (guard.on) Log.say("vboSizeClasses " + (mode == ORPHAN ? "orphan" : "subdata") + ", size classes from " + kb + " KB");
     }
 
     /** The storage size for a batch of n bytes: min up to min, else the next power of two, n itself when that overflows. */
@@ -96,7 +96,7 @@ final class UploadSizer {
         if (typeH == null || usageH == null || idH == null) {
             mode = OFF;
             guard.on = false;
-            System.out.println("[PZButter] vboSizeClasses off: cannot reach GLVertexBufferObject fields");
+            Log.say("vboSizeClasses off: cannot reach GLVertexBufferObject fields");
             return false;
         }
         return true;
@@ -132,7 +132,7 @@ final class UploadSizer {
         if (lag.add(now - t0, now)) {
             mode = OFF;
             guard.on = false;
-            System.out.println("[PZButter] vboSizeClasses: uploads took " + Math.round(lag.lastPerSec / 1e6) + " ms per second here, back to the game's upload for this session");
+            Log.say("vboSizeClasses: uploads took " + Math.round(lag.lastPerSec / 1e6) + " ms per second here, back to the game's upload for this session");
         }
         return true;
     }

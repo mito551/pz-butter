@@ -49,7 +49,7 @@ public final class MapPatches {
         viewLinear = Math.abs(xc - (xa + xb - x0)) < 0.01 && Math.abs(yc - (ya + yb - y0)) < 0.01;
         if (!viewLinear && MapFast.memo) {
             MapFast.memo = false;
-            System.out.println("[PZButter] mapStreetMemo off: the map projection is not linear");
+            Log.say("mapStreetMemo off: the map projection is not linear");
         }
         return viewLinear;
     }

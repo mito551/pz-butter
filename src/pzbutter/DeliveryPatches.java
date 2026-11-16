@@ -95,7 +95,7 @@ public final class DeliveryPatches {
         if (!gateBound) {
             gateBound = true;
             rendererStates = Game.field(SpriteRenderer.class, "states", zombie.core.sprite.SpriteRendererStates.class);
-            if (rendererStates == null) { InputLatch.gate = false; System.out.println("[PZButter] frameStartGate off: states field not found"); }
+            if (rendererStates == null) { InputLatch.gate = false; Log.say("frameStartGate off: states field not found"); }
         }
         return rendererStates != null;
     }
@@ -334,7 +334,7 @@ public final class DeliveryPatches {
                 boolean ext = dpy != 0 && GL.createCapabilitiesGLX(dpy).GLX_NV_delay_before_swap;
                 if (!VblankLock.available(ext, platform, GLFW.GLFW_PLATFORM_X11)) {
                     VblankLock.guard.on = false;
-                    System.out.println("[PZButter] vblankLock off: needs GLFW on X11 and GLX_NV_delay_before_swap");
+                    Log.say("vblankLock off: needs GLFW on X11 and GLX_NV_delay_before_swap");
                     return;
                 }
                 glxDisplay = dpy;
@@ -394,7 +394,7 @@ public final class DeliveryPatches {
         if (!Caps.guard.on || !Caps.adaptive) return;
         try {
             boolean tear = GLFW.glfwExtensionSupported("GLX_EXT_swap_control_tear") || GLFW.glfwExtensionSupported("WGL_EXT_swap_control_tear");
-            if (enabled && !tear) System.out.println("[PZButter] vsyncAdaptive: no swap_control_tear, swap interval stays 1");
+            if (enabled && !tear) Log.say("vsyncAdaptive: no swap_control_tear, swap interval stays 1");
             if (Caps.swapInterval(enabled, true, tear) == -1) GLFW.glfwSwapInterval(-1);
         } catch (Throwable t) { Caps.guard.fail(t); }
     }
@@ -452,7 +452,7 @@ public final class DeliveryPatches {
             GLFW.glfwSetWindowAttrib(Display.getWindow(), GLFW.GLFW_AUTO_ICONIFY, GLFW.GLFW_FALSE);
             GLFW.glfwSetWindowMonitor(Display.getWindow(), m, 0, 0, v.width(), v.height(), v.refreshRate());
             Vrr.fullscreenWindowApplied = true;
-            System.out.println("[PZButter] borderlessFullscreen: fullscreen window at " + v.width() + "x" + v.height() + "@" + v.refreshRate());
+            Log.say("borderlessFullscreen: fullscreen window at " + v.width() + "x" + v.height() + "@" + v.refreshRate());
         } catch (Throwable t) { Vrr.guard.fail(t); }
     }
 

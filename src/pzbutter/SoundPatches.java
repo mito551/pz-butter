@@ -291,7 +291,7 @@ public final class SoundPatches {
             if (!fmodUp(Core.soundDisabled, FMODManager.instance.channelGroupInGameNonBankSounds)) return;
             long master = fmod.javafmod.FMOD_System_GetMasterChannelGroup();
             if (master != 0) AudioLimiter.install(master);
-        } catch (Throwable t) { System.out.println("[PZButter] audioLimiter: " + t); }
+        } catch (Throwable t) { Log.say("audioLimiter: " + t); }
     }
 
     @Patch(className = "fmod.javafmod", methodName = "FMOD_Studio_System_CreateEventInstance")

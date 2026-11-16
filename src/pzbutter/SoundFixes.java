@@ -193,7 +193,7 @@ final class SoundFixes {
         SoundPatches.nullGuard.on = Settings.flag("fmodNullHandleFix");
         if (Settings.flag("corpseFliesCap")) {
             try { applyCorpseCap(); }
-            catch (Throwable t) { System.out.println("[PZButter] corpseFliesCap not applied: " + t); }
+            catch (Throwable t) { Log.say("corpseFliesCap not applied: " + t); }
         }
     }
 }

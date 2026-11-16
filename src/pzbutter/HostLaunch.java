@@ -149,12 +149,12 @@ public final class HostLaunch {
             List<String> agents = zb ? agentArgs(client) : List.of();
             if (zb && agents.isEmpty() && hasZbAgent(client) && !toldTrust) {
                 toldTrust = true;
-                System.out.println("[PZButter] hostZombieBuddy: off (no headless trust)");
+                Log.say("hostZombieBuddy: off (no headless trust)");
             }
             Path file = userFile();
             List<String> user = jvm && file != null ? userLines(file, Runtime.getRuntime().maxMemory()).orElse(List.of()) : List.of();
             if (agents.isEmpty() && user.isEmpty()) {
-                if (jvm) System.out.println("[PZButter] hostJvmArgs: off (no " + file + ")");
+                if (jvm) Log.say("hostJvmArgs: off (no " + file + ")");
                 return null;
             }
             if (agents.isEmpty()) return "@" + file.toAbsolutePath();

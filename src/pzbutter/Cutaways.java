@@ -94,7 +94,7 @@ final class Cutaways {
             isHorizontal = Game.method(cwClass, "isHorizontal", MethodType.methodType(boolean.class));
             outOfRange = Game.staticField(pirClass, "False", pirClass).get();
         } catch (Throwable t) {
-            System.out.println("[PZButter] cutaway members not found: " + t);
+            Log.say("cutaway members not found: " + t);
             return false;
         }
         ready = perPlayer != null && pointsOfInterest != null && lastResults != null && resultsNorth != null

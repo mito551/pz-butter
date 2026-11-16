@@ -36,7 +36,7 @@ final class GpuQueue {
             GLCapabilities c = GL.getCapabilities();
             if (!c.OpenGL32 && !c.GL_ARB_sync) {
                 guard.on = false;
-                System.out.println("[PZButter] gpuMaxFrames off: no GL sync objects");
+                Log.say("gpuMaxFrames off: no GL sync objects");
                 return;
             }
             fences = new long[maxFrames + 1];

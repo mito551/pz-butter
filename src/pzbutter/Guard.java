@@ -14,7 +14,7 @@ public final class Guard {
                 synchronized (this) {
                     if (!on) return;
                     on = false;
-                    System.out.println("[PZButter] " + name + " off after repeated failures: " + t);
+                    Log.say(name + " off after repeated failures: " + t);
                 }
             }
         } catch (Throwable ignored) { }

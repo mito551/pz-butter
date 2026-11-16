@@ -59,7 +59,7 @@ final class ZbAccess {
             int n = 0;
             for (Class<?> c : batch) {
                 try { inst.retransformClasses(c); n++; }
-                catch (Throwable t) { System.out.println("[PZButter] patches: retransform " + c.getName() + " failed: " + t); }
+                catch (Throwable t) { Log.say("patches: retransform " + c.getName() + " failed: " + t); }
             }
             return n;
         }
@@ -75,9 +75,9 @@ final class ZbAccess {
             long t0 = System.nanoTime();
             int n = retransform(inst);
             secondPass = false;
-            System.out.println("[PZButter] patches: re-applied to " + n + " more classes at the first frame (" + (System.nanoTime() - t0) / 1_000_000 + " ms)");
+            Log.say("patches: re-applied to " + n + " more classes at the first frame (" + (System.nanoTime() - t0) / 1_000_000 + " ms)");
         } catch (Throwable t) {
-            System.out.println("[PZButter] patches: second pass failed: " + t);
+            Log.say("patches: second pass failed: " + t);
         }
     }
 

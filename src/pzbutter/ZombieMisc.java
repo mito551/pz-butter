@@ -29,7 +29,7 @@ final class ZombieMisc {
         statsGuard.on = Settings.flag("statsNoBox");
         if (statsGuard.on && StatsMap.H == null) {
             statsGuard.on = false;
-            System.out.println("[PZButter] statsNoBox off: Stats.stats not found");
+            Log.say("statsNoBox off: Stats.stats not found");
         }
     }
 

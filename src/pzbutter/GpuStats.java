@@ -58,7 +58,7 @@ final class GpuStats {
         boolean rel = SmartRelease.guard.on || cur[RELEASED] != 0 || cur[SKIPPED] != 0;
         boolean ns = NoSync.guard.on || cur[NAMES] + cur[FBO] + cur[UNIFORM] + cur[SHADER] != 0;
         boolean gpu = GpuTimer.guard.on || cur[SAMPLES] != 0;
-        StringBuilder b = new StringBuilder("[PZButter] gpu: maps ");
+        StringBuilder b = new StringBuilder(Log.PREFIX + "gpu: maps ");
         if (vbo) b.append(d[SAVED]).append(" saved, ").append(d[WAITS]).append(" waits, ").append(d[STALLS]).append(" stalls, slots ").append(PersistentVbo.slotCount);
         else b.append('-');
         b.append("; uploads ");

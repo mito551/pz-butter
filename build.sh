@@ -7,6 +7,8 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 B="$HERE/build"
 CP="$PZ_GAME/projectzomboid.jar:$PZ_GAME/ZombieBuddy.jar${PZ_EXTRA_CP:+:$PZ_EXTRA_CP}"   # PZ_EXTRA_CP: more game jars (CI)
 
+# Plan 23: one owner for the console prefix
+if grep -rn '"\[PZButter\]' "$HERE/src" --include='*.java' | grep -v '/Log.java:'; then echo "use Log" >&2; exit 1; fi
 rm -rf "$B/classes" "$B/test-classes" "$B/mod"
 mapfile -t SRC < <(find "$HERE/src" -name '*.java')
 "$JDK/bin/javac" --release 25 -cp "$CP" -d "$B/classes" "${SRC[@]}"

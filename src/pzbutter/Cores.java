@@ -87,8 +87,8 @@ public final class Cores {
         }
         performanceCores = cpus;
         boolean asked = Settings.raw("corePlacement") != null && !Settings.raw("corePlacement").trim().equalsIgnoreCase("off");
-        if (guard.on) System.out.println("[PZButter] corePlacement: on (performance cores " + format(cpus) + ")");
-        else if (!(reason.equals("disabled") && !asked)) System.out.println("[PZButter] corePlacement: off (" + (cpus == null && reason.equals("disabled") ? "disabled" : reason) + ")");
+        if (guard.on) Log.say("corePlacement: on (performance cores " + format(cpus) + ")");
+        else if (!(reason.equals("disabled") && !asked)) Log.say("corePlacement: off (" + (cpus == null && reason.equals("disabled") ? "disabled" : reason) + ")");
 
         // workerQosMac
         workerQos = -1;
@@ -102,11 +102,11 @@ public final class Cores {
             if (mac) {
                 workerQos = q;
                 qosGuard.on = true;
-                System.out.println("[PZButter] workerQosMac: " + qosVal.trim());
+                Log.say("workerQosMac: " + qosVal.trim());
             } else {
                 qosGuard.on = false;
                 if (!qosVal.trim().equalsIgnoreCase("off"))
-                    System.out.println("[PZButter] workerQosMac off: not macOS");
+                    Log.say("workerQosMac off: not macOS");
             }
         } else {
             qosGuard.on = false;
@@ -119,7 +119,7 @@ public final class Cores {
         if (!guard.on || performanceCores == null) return;
         if (!pinSelf(performanceCores)) {
             guard.on = false;
-            System.out.println("[PZButter] corePlacement: off (pin failed)");
+            Log.say("corePlacement: off (pin failed)");
         }
     }
 
@@ -354,7 +354,7 @@ public final class Cores {
             if (h == null) {
                 workerQos = -1;
                 qosGuard.on = false;
-                System.out.println("[PZButter] workerQosMac off: native function not found");
+                Log.say("workerQosMac off: native function not found");
                 return false;
             }
             int rc = (int) h.invokeExact(qos, 0);
@@ -362,7 +362,7 @@ public final class Cores {
         } catch (Throwable t) {
             workerQos = -1;
             qosGuard.on = false;
-            System.out.println("[PZButter] workerQosMac off: " + t);
+            Log.say("workerQosMac off: " + t);
             return false;
         }
     }

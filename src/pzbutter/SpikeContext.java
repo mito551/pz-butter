@@ -137,7 +137,7 @@ public final class SpikeContext {
 
     static String summary() {
         int n = driving + moving + chunk + menu + uncat;
-        return "[PZButter] spikes: " + n + " (driving " + driving + ", moving " + moving + ", chunk " + chunk
+        return Log.PREFIX + "spikes: " + n + " (driving " + driving + ", moving " + moving + ", chunk " + chunk
             + ", menu " + menu + ", uncat " + uncat + "), streamBurst " + streamBurst;
     }
 

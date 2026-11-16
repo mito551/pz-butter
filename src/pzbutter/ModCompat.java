@@ -473,7 +473,7 @@ Map.entry("LoadPatches.WaitFileTask", k("textureBufferMb")),
         for (Class<?> outer : OUTERS)
             for (Class<?> c : outer.getDeclaredClasses()) {
                 try { out.addAll(scanClass(classBytes(c), outer.getSimpleName() + "." + c.getSimpleName())); }
-                catch (IOException | RuntimeException | LinkageError e) { System.out.println("[PZButter] modCompat: cannot read " + c.getName() + ": " + e); }
+                catch (IOException | RuntimeException | LinkageError e) { Log.say("modCompat: cannot read " + c.getName() + ": " + e); }
             }
         return out;
     }
@@ -524,13 +524,13 @@ Map.entry("LoadPatches.WaitFileTask", k("textureBufferMb")),
             String[] held = KEYS.get(c[0]);
             if (held == null) held = new String[0];
             String who = c[3].equals("ours") ? "PZ Butter replaces" : c[3].equals("theirs") ? "the other mod replaces" : "both replace";
-            lines.add("[PZButter] modCompat: " + c[2] + " patches " + c[1] + " (" + who + " the game method); PZ Butter " + c[0] + ": "
+            lines.add(Log.PREFIX + "modCompat: " + c[2] + " patches " + c[1] + " (" + who + " the game method); PZ Butter " + c[0] + ": "
                 + (held.length == 0 ? "no key" : String.join(", ", held)));
             keys.addAll(List.of(held));
         }
         lines.forEach(log);
         if (!mode.equals("auto")) return Set.of();
-        if (!keys.isEmpty()) log.accept("[PZButter] modCompat: switched off " + String.join(", ", keys) + " (modCompat=auto)");
+        if (!keys.isEmpty()) log.accept(Log.PREFIX + "modCompat: switched off " + String.join(", ", keys) + " (modCompat=auto)");
         return keys;
     }
 
@@ -554,7 +554,7 @@ Map.entry("LoadPatches.WaitFileTask", k("textureBufferMb")),
             VarHandle status = MethodHandles.privateLookupIn(loader, MethodHandles.lookup()).findStaticVarHandle(loader, "g_jarLoadStatus", Map.class);
             return jarsFrom((Map<?, ?>) status.get(), ownJar());
         } catch (Throwable t) {
-            System.out.println("[PZButter] modCompat: no ZombieBuddy jar list");
+            Log.say("modCompat: no ZombieBuddy jar list");
             return null;
         }
     }
@@ -609,14 +609,14 @@ Map.entry("LoadPatches.WaitFileTask", k("textureBufferMb")),
             List<Target> theirs = new ArrayList<>();
             for (Path p : jars) {
                 try { theirs.addAll(scanJar(p)); }
-                catch (Throwable t) { System.out.println("[PZButter] modCompat: cannot scan " + p.getFileName() + ": " + t); }
+                catch (Throwable t) { Log.say("modCompat: cannot scan " + p.getFileName() + ": " + t); }
             }
             Set<String> off = apply(m, ours(), theirs, System.out::println);
             Settings.forcedOff.addAll(off);
-            System.out.println("[PZButter] modCompat=" + m + ": " + jars.size() + " other Java mod" + (jars.size() == 1 ? "" : "s") + " scanned"
+            Log.say("modCompat=" + m + ": " + jars.size() + " other Java mod" + (jars.size() == 1 ? "" : "s") + " scanned"
                 + (off.isEmpty() ? "" : ", " + off.size() + " key" + (off.size() == 1 ? "" : "s") + " switched off"));
         } catch (Throwable t) {
-            System.out.println("[PZButter] modCompat failed: " + t);
+            Log.say("modCompat failed: " + t);
         }
     }
 }

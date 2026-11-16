@@ -167,15 +167,15 @@ final class UiTiming {
         sorted.sort((a, b) -> Long.compare(b.inclNs, a.inclNs));
         List<String> out = new ArrayList<>();
         double seconds = Math.max(1e-9, elapsedNs / 1e9);
-        out.add(String.format(Locale.ROOT, "[PZButter] ui: total %7.3f ms/s  %6.3f ms/frame  %d frames",
+        out.add(String.format(Locale.ROOT, Log.PREFIX + "ui: total %7.3f ms/s  %6.3f ms/frame  %d frames",
             uiNs / 1e6 / seconds, uiNs / 1e6 / Math.max(1, frames), frames));
         long windowNs = 0;
         for (Stat s : all) windowNs += s.inclNs;
-        out.add(String.format(Locale.ROOT, "[PZButter] ui: rest  %7.3f ms/s  (total minus every window, incl. Java windows that skip super.render)",
+        out.add(String.format(Locale.ROOT, Log.PREFIX + "ui: rest  %7.3f ms/s  (total minus every window, incl. Java windows that skip super.render)",
             Math.max(0, uiNs - windowNs) / 1e6 / seconds));
         for (int i = 0; i < Math.min(15, sorted.size()); i++) {
             Stat s = sorted.get(i);
-            out.add(String.format(Locale.ROOT, "[PZButter] ui: %7.3f ms/s  self %7.3f  %5d renders  %4d draws/render  %s",
+            out.add(String.format(Locale.ROOT, Log.PREFIX + "ui: %7.3f ms/s  self %7.3f  %5d renders  %4d draws/render  %s",
                 s.inclNs / 1e6 / seconds, s.selfNs / 1e6 / seconds, s.renders, s.draws / Math.max(1, s.renders), s.name));
         }
         return out;

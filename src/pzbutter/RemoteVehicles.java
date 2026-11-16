@@ -101,7 +101,7 @@ public final class RemoteVehicles {
             probe = 1;
         } catch (Throwable t) {
             probe = -1;
-            System.out.println("[PZButter] remote vehicles: off, this game build does not match (" + t + "); vanilla vehicle sync is used");
+            Log.say("remote vehicles: off, this game build does not match (" + t + "); vanilla vehicle sync is used");
         }
     }
 
@@ -134,15 +134,15 @@ public final class RemoteVehicles {
             returned = selfTestGet.get(vi, out, eng);
             pass = returned && Math.abs(out[0] - 1234.5f) < 1e-3f && Math.abs(out[1] - 0.25f) < 1e-3f && Math.abs(out[2] - 678.75f) < 1e-3f;
         } catch (Throwable t) {
-            System.out.println("[PZButter] remote vehicles: self-test threw " + t);
+            Log.say("remote vehicles: self-test threw " + t);
         } finally {
             selfTesting = false;
             if (vi != null) TRACKS.remove(vi);
         }
         selfTest = pass ? 1 : -1;
-        if (pass) System.out.println("[PZButter] remote vehicles: self-test passed (returned true at "
+        if (pass) Log.say("remote vehicles: self-test passed (returned true at "
             + out[0] + "," + out[1] + "," + out[2] + "); vehicleRemoteSmooth on");
-        else System.out.println("[PZButter] vehicleRemoteSmooth: off, the self-test failed (returned " + returned + " at "
+        else Log.say("vehicleRemoteSmooth: off, the self-test failed (returned " + returned + " at "
             + out[0] + "," + out[1] + "," + out[2] + "); remote vehicles stay on vanilla interpolation");
     }
 
@@ -265,7 +265,7 @@ public final class RemoteVehicles {
         long all = Math.max(1, interp + pred + hold + start);
         if (n > 0 || echoes > 0 || retimed > 0) {
             System.out.println(String.format(java.util.Locale.ROOT,
-                "[PZButter] vehicles: %d drawn, delay avg %.0f max %.0f ms, interp/pred/hold %d/%d/%d %%, snaps %d, teleports %d, echoes %d, sends retimed %d",
+                Log.PREFIX + "vehicles: %d drawn, delay avg %.0f max %.0f ms, interp/pred/hold %d/%d/%d %%, snaps %d, teleports %d, echoes %d, sends retimed %d",
                 n, n > 0 ? sum / n : 0, max, 100 * interp / all, 100 * pred / all, 100 * hold / all, snaps, teleports, echoes, retimed));
         }
         echoes = 0;

@@ -198,7 +198,7 @@ public final class GpuPatches {
 
     private static void mismatch(String what, int record, int driver) {
         if (NoSync.checker.log())
-            System.out.println("[PZButter] bakeNoSync: the " + what + " record said " + record + ", the driver " + driver);
+            Log.say("bakeNoSync: the " + what + " record said " + record + ", the driver " + driver);
     }
 
     /** GL11.glGenTextures()I entry: true hands out a pooled name and skips the driver. */

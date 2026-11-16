@@ -264,7 +264,7 @@ public final class TexCompress {
                         fallbackMismatchCount.incrementAndGet();
                         // ponytail: an earlier level already went up compressed, so this texture now mixes formats. onGenerateEnter's
                         // path check should make this unreachable; if the log ever shows it, encode-or-skip a whole texture at enter.
-                        if (currentCompressed && !mixedLogged) { mixedLogged = true; System.out.println("[PZButter] texCompress: level " + level + " fell back after a compressed level (mixed formats in one texture)"); }
+                        if (currentCompressed && !mixedLogged) { mixedLogged = true; Log.say("texCompress: level " + level + " fell back after a compressed level (mixed formats in one texture)"); }
                     } else {
                         // glGetError after the first compressed upload, and after the first one below 4x4 (a stricter driver may refuse those)
                         boolean small = w < 4 || h < 4, check = !firstCompressedDone || (small && !smallChecked);
@@ -277,7 +277,7 @@ public final class TexCompress {
                             firstCompressedDone = true;
                             if (small) smallChecked = true;
                             if (err != 0) {
-                                System.out.println("[PZButter] texCompress off: glCompressedTexImage2D (" + w + "x" + h + ") gave GL error 0x" + Integer.toHexString(err));
+                                Log.say("texCompress off: glCompressedTexImage2D (" + w + "x" + h + ") gave GL error 0x" + Integer.toHexString(err));
                                 guard.on = false;
                                 current = null;
                                 stock = true;   // this level again the stock way, so the texture is complete
@@ -319,7 +319,7 @@ public final class TexCompress {
         if (printed || !(guard.on || encodedCount.get() > 0)) return;
         printed = true;
         String err = !firstCompressedDone ? "n/a" : firstCompressedError == 0 ? "clean" : "0x" + Integer.toHexString(firstCompressedError);
-        System.out.println("[PZButter] texCompress: " + encodedCount.get() + " encoded, " + compressedCount.get() + " compressed uploads, fallbacks: path "
+        Log.say("texCompress: " + encodedCount.get() + " encoded, " + compressedCount.get() + " compressed uploads, fallbacks: path "
             + fallbackPathCount.get() + ", format " + fallbackFormatCount.get() + ", mismatch " + fallbackMismatchCount.get() + ", no entry "
             + fallbackNoEntryCount.get() + "; glGetError " + err + (s3tc ? "" : "; off: " + offReason)
             + (probedFormat != 0 ? "; driver format 0x" + Integer.toHexString(probedFormat) : "") + "; " + calls + " texImage2D calls, rewrite "

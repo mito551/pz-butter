@@ -5,14 +5,14 @@ public class Main {
         DevAudit.report("main");
         java.util.Set<String> mods = ZbAccess.modSet();
         if (mods != null && !Preload.inModList(mods)) {
-            System.out.println("[PZButter] not in the active mod list; nothing is switched on");
+            Log.say("not in the active mod list; nothing is switched on");
             return;
         }
         Settings.load();
         if (Settings.enabled) {
             long t0 = System.nanoTime();
             int n = ZbAccess.retransformLoadedTargets();
-            System.out.println("[PZButter] patches: " + (n < 0 ? "no ZombieBuddy Instrumentation, early classes may stay unpatched"
+            Log.say("patches: " + (n < 0 ? "no ZombieBuddy Instrumentation, early classes may stay unpatched"
                 : "re-applied to " + n + " classes loaded before ZombieBuddy patched them (" + (System.nanoTime() - t0) / 1_000_000 + " ms)"));
         }
         ModCompat.init();   // before any feature init reads its key: modCompat=auto answers stock for the keys it switches off
@@ -32,10 +32,10 @@ public class Main {
         VblankLock.init();
         CursorLatch.init();
         AimHold.init();
-        System.out.println("[PZButter] " + Settings.VERSION + ", enabled=" + Settings.enabled);
-        System.out.println("[PZButter] workers: " + Preload.status());
-        if (!FastTransform.status.isEmpty() && !FastTransform.status.values().stream().allMatch("off"::equals)) System.out.println("[PZButter] fast: " + FastTransform.status);
-        if (Settings.flag("devCensus")) System.out.println("[PZButter] census: " + Census.status());
+        Log.say("" + Settings.VERSION + ", enabled=" + Settings.enabled);
+        Log.say("workers: " + Preload.status());
+        if (!FastTransform.status.isEmpty() && !FastTransform.status.values().stream().allMatch("off"::equals)) Log.say("fast: " + FastTransform.status);
+        if (Settings.flag("devCensus")) Log.say("census: " + Census.status());
         LuaBudget.init();
         LuaFast.init();
         LuaTiming.init();

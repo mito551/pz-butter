@@ -41,7 +41,7 @@ public final class FileKnobs {
                 fileInflight = resolveInflight(Settings.num("fileInflight", -1, -1, 256), cores);
             }
             guard.on = textureBufferMb > 0 || fileThreads > 0 || fileInflight > 0;
-            if (guard.on) System.out.println("[PZButter] filePipeline (world load only): buffer " + (textureBufferMb > 0 ? textureBufferMb + " MB" : "stock")
+            if (guard.on) Log.say("filePipeline (world load only): buffer " + (textureBufferMb > 0 ? textureBufferMb + " MB" : "stock")
                 + ", in flight " + (fileInflight > 0 ? fileInflight + (FileTransform.transformState ? "" : " (rewrite off: " + FileTransform.transformReason + ")") : "stock")
                 + ", pool " + (fileThreads > 0 ? fileThreads : "stock"));
         } catch (Throwable t) { guard.fail(t); textureBufferMb = 0; fileThreads = 0; fileInflight = 0; guard.on = false; }
@@ -62,7 +62,7 @@ public final class FileKnobs {
             inLoad = true;
             if (fileThreads > 0) {
                 String line = resize(zombie.GameWindow.fileSystem, fileThreads);
-                if (line != null && !poolPrinted) { poolPrinted = true; System.out.println("[PZButter] " + line); }
+                if (line != null && !poolPrinted) { poolPrinted = true; Log.say("" + line); }
             }
         } catch (Throwable t) { guard.fail(t); }
     }

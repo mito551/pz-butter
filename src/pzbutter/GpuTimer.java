@@ -70,7 +70,7 @@ final class GpuTimer {
         java.util.Arrays.fill(ended, false);
         if (guard.on) {
             String why = bakeMode ? (Settings.flag("gpuPstate") ? "bakeBudgetGpu and gpuPstate" : "bakeBudgetGpu") : "gpuPstate";
-            System.out.println("[PZButter] " + why + " on: GPU frame time from timestamp queries");
+            Log.say("" + why + " on: GPU frame time from timestamp queries");
         }
     }
 
@@ -85,7 +85,7 @@ final class GpuTimer {
         if (ids == null) {
             if (!q.capable()) {
                 guard.on = false;
-                System.out.println("[PZButter] bakeBudgetGpu: this driver has no timestamp queries (OpenGL 3.3 or GL_ARB_timer_query), key off");
+                Log.say("bakeBudgetGpu: this driver has no timestamp queries (OpenGL 3.3 or GL_ARB_timer_query), key off");
                 return;
             }
             ids = q.gen(RING * 2);

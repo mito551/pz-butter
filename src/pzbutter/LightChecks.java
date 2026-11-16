@@ -50,7 +50,7 @@ final class LightChecks {
             updateTick = Game.field(LightingJNI.JNILighting.class, "updateTick", int.class);
             playerIndex = Game.field(LightingJNI.JNILighting.class, "playerIndex", int.class);
         } catch (Throwable t) {
-            System.out.println("[PZButter] lighting handles not found: " + t);
+            Log.say("lighting handles not found: " + t);
         }
     }
 

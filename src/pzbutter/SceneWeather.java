@@ -43,7 +43,7 @@ public final class SceneWeather {
             // the game's own single-player debug path (ISAdmPanelWeather "TriggerStorm"); false when a
             // weather period already runs, which the console line then reports
             if (!cm.triggerCustomWeatherStage(zombie.iso.weather.WeatherPeriod.STAGE_STORM, 4.0f))
-                System.out.println("[PZButter] devSceneWeather: storm not started (a weather period is already running)");
+                Log.say("devSceneWeather: storm not started (a weather period is already running)");
         }
 
         public void setHour(int hour) {

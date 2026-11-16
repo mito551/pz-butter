@@ -49,7 +49,7 @@ final class FacingFix {
         kept++;
         if (lines < 3) {
             lines++;
-            System.out.println("[PZButter] zeroFacingFix: zero-length facing kept (from " + caller() + ")");
+            Log.say("zeroFacingFix: zero-length facing kept (from " + caller() + ")");
         }
     }
 

@@ -40,7 +40,7 @@ final class PresentLog {
             FrameStamps.guard.on = true;
         } catch (Throwable t) {
             close();
-            System.out.println("[PZButter] delivery logs not opened: " + t);
+            Log.say("delivery logs not opened: " + t);
         }
     }
 

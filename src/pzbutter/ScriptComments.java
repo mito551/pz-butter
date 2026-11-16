@@ -30,7 +30,7 @@ public final class ScriptComments {
     public static void printSummaryOnce() {
         if (!guard.on || printed) return;
         printed = true;
-        System.out.println("[PZButter] scriptParserFast: " + large + " large inputs, " + (largeNs / 1_000_000) + " ms");
+        Log.say("scriptParserFast: " + large + " large inputs, " + (largeNs / 1_000_000) + " ms");
     }
 
     static void resetForTest() {

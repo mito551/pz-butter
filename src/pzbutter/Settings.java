@@ -661,7 +661,7 @@ public final class Settings {
             clearMemo();
             props = new Properties();
             loadedFile = null;
-            System.out.println("[PZButter] settings failed, all features off: " + t);
+            Log.say("settings failed, all features off: " + t);
         }
     }
 
@@ -694,7 +694,7 @@ public final class Settings {
             Files.write(tmp, text.getBytes(StandardCharsets.ISO_8859_1));
             Files.move(tmp, f.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
         } catch (Throwable t) {
-            System.out.println("[PZButter] settings file not upgraded: " + t);
+            Log.say("settings file not upgraded: " + t);
         }
     }
 
@@ -906,7 +906,7 @@ public final class Settings {
             upgrade(f, props);
             return v;
         }
-        System.out.println("[PZButter] page: " + key + "=" + value + " rejected, keeping the old value");
+        Log.say("page: " + key + "=" + value + " rejected, keeping the old value");
         String old = uiBoolean(key);
         return old == null ? "false" : old;
     }

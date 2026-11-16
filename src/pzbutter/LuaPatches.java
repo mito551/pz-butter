@@ -194,7 +194,7 @@ public final class LuaPatches {
             t.rawset("gpu", GpuOverTarget.luaHolder);
             t.rawset("windSwayAutoTreeDetail", Settings.flag("windSwayAutoTreeDetail"));
             zombie.Lua.LuaManager.env.rawset("PZButter", t);
-        } catch (Throwable x) { System.out.println("[PZButter] Lua settings table not set: " + x); }
+        } catch (Throwable x) { Log.say("Lua settings table not set: " + x); }
     }
 
     @Patch(className = "zombie.Lua.LuaManager", methodName = "LoadDirBase")

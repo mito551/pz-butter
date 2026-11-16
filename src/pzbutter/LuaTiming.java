@@ -124,7 +124,7 @@ final class LuaTiming {
         for (Stat s : stats.values()) if (s.frameStamp == frame && s.frameNs > 0) top.add(s);
         if (top.isEmpty()) return;
         top.sort((a, b) -> Long.compare(b.frameNs, a.frameNs));
-        StringBuilder sb = new StringBuilder("[PZButter] lua slow frame ").append(Math.round(ms)).append(" ms:");
+        StringBuilder sb = new StringBuilder(Log.PREFIX + "lua slow frame ").append(Math.round(ms)).append(" ms:");
         for (int i = 0; i < Math.min(5, top.size()); i++) {
             Stat s = top.get(i);
             sb.append(String.format(Locale.ROOT, " %s:%d %.1f ms;", s.file, s.line, s.frameNs / 1e6));
@@ -168,7 +168,7 @@ final class LuaTiming {
         double seconds = Math.max(1e-9, elapsedNs / 1e9);
         for (int i = 0; i < Math.min(10, sorted.size()); i++) {
             Stat s = sorted.get(i);
-            out.add(String.format(Locale.ROOT, "[PZButter] lua: %7.3f ms/s  %-16s %6d calls  %s:%d",
+            out.add(String.format(Locale.ROOT, Log.PREFIX + "lua: %7.3f ms/s  %-16s %6d calls  %s:%d",
                 s.ns / 1e6 / seconds, s.event, s.calls, s.file, s.line));
         }
         return out;

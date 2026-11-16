@@ -131,7 +131,7 @@ public final class StreamPatches {
         if (veh) {
             long checked = VehicleFixes.animChecked;
             long skipped = VehicleFixes.animSkipped;
-            if (checked > 0) System.out.println("[PZButter] vehicle parts: " + skipped + " of " + checked + " parked-part updates skipped");
+            if (checked > 0) Log.say("vehicle parts: " + skipped + " of " + checked + " parked-part updates skipped");
             long f = FrameClock.frameNo;
             VehicleFixes.animStates.entrySet().removeIf(e -> f - e.getValue().seen > 1800);
             VehicleFixes.animChecked = 0;
@@ -142,7 +142,7 @@ public final class StreamPatches {
             long s = RecalcMemo.recalcSkipped;
             RecalcMemo.recalcRun = 0;
             RecalcMemo.recalcSkipped = 0;
-            if (r + s > 0) System.out.println("[PZButter] handoff recalc: " + r + " run, " + s + " skipped");
+            if (r + s > 0) Log.say("handoff recalc: " + r + " run, " + s + " skipped");
         }
         if (stream) {
             long n = StreamWake.latencyCount;
@@ -151,13 +151,13 @@ public final class StreamPatches {
             StreamWake.latencyCount = 0;
             StreamWake.latencySumNs = 0;
             StreamWake.latencyMaxNs = 0;
-            if (n > 0) System.out.println("[PZButter] stream latency: mean " + (sum / n / 1000L) + " us, max " + (max / 1000L) + " us (" + n + " pickups)");
+            if (n > 0) Log.say("stream latency: mean " + (sum / n / 1000L) + " us, max " + (max / 1000L) + " us (" + n + " pickups)");
         }
         if (StreamWake.guard.on) {
             long sl = StreamWake.sleeps, w = StreamWake.woken;
             StreamWake.sleeps = 0;
             StreamWake.woken = 0;
-            System.out.println("[PZButter] wake: " + sl + " streamer sleeps, " + w + " ended early by a queued job" + (StreamWake.transformState ? "" : " (transform off: " + StreamWake.transformReason + ")"));
+            Log.say("wake: " + sl + " streamer sleeps, " + w + " ended early by a queued job" + (StreamWake.transformState ? "" : " (transform off: " + StreamWake.transformReason + ")"));
         }
     }
 }

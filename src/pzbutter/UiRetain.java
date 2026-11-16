@@ -103,7 +103,7 @@ final class UiRetain {
     static void init() {
         boolean want = Settings.flag("uiRetained");
         if (want && !Settings.flag("uiVerify")) {
-            System.out.println("[PZButter] uiRetained needs uiVerify=true; uiRetained off");
+            Log.say("uiRetained needs uiVerify=true; uiRetained off");
             want = false;
         }
         boolean diag = Settings.flag("uiRetainCheck");
@@ -111,7 +111,7 @@ final class UiRetain {
         modsToo = Settings.flag("uiRetainedMods");
         boolean ready = true;
         if (want || diag) ready = F.STENCIL != null && F.CLIPPED != null && F.METHOD != null && F.OWNER != null && F.HAS_SELF != null;
-        if (!ready) System.out.println("[PZButter] uiRetained: game members missing; off");
+        if (!ready) Log.say("uiRetained: game members missing; off");
         guard.on = want && ready;
         check.on = diag && ready;
         any = guard.on || check.on;
@@ -806,13 +806,13 @@ final class UiRetain {
             int from = r.bounds[4 * i], to = r.bounds[4 * i + 1];
             if (was != null && !UiSlice.sameAs(was, s, from, to)) {
                 differs = true;
-                if (c[1] == 0) for (String line : mismatches(was, s, from, to, 5)) System.out.println("[PZButter] uiRetainCheck " + name + ": piece " + i + " " + line);
+                if (c[1] == 0) for (String line : mismatches(was, s, from, to, 5)) Log.say("uiRetainCheck " + name + ": piece " + i + " " + line);
                 break;
             }
         }
         if (differs) c[1]++;
         if (c[0] >= 100 && c[0] % 100 == 0 || c[0] == 1) {
-            System.out.println("[PZButter] uiRetainCheck " + name + ": would replay " + c[0] + " times, draw list differed " + c[1]);
+            Log.say("uiRetainCheck " + name + ": would replay " + c[0] + " times, draw list differed " + c[1]);
         }
     }
 
@@ -874,10 +874,10 @@ final class UiRetain {
         int[] c = checks.computeIfAbsent(name, k -> new int[2]);
         c[0]++;
         if (!UiSlice.sameAs(was, s, from, to)) {
-            if (c[1]++ == 0) for (String line : mismatches(was, s, from, to, 5)) System.out.println("[PZButter] uiRetainCheck " + name + ": " + line);
+            if (c[1]++ == 0) for (String line : mismatches(was, s, from, to, 5)) Log.say("uiRetainCheck " + name + ": " + line);
         }
         if (c[0] >= 100 && c[0] % 100 == 0 || c[0] == 1) {
-            System.out.println("[PZButter] uiRetainCheck " + name + ": would replay " + c[0] + " times, draw list differed " + c[1]);
+            Log.say("uiRetainCheck " + name + ": would replay " + c[0] + " times, draw list differed " + c[1]);
         }
     }
 
@@ -953,7 +953,7 @@ final class UiRetain {
         rec.volatileSeen = true;
         if (check.on && root instanceof UIElement e) {
             int[] n = writeLogs.computeIfAbsent(UiTiming.nameOf(e), k -> new int[1]);
-            if (n[0]++ < 5) System.out.println("[PZButter] uiRetainCheck " + UiTiming.nameOf(e) + ": render writes key " + key);
+            if (n[0]++ < 5) Log.say("uiRetainCheck " + UiTiming.nameOf(e) + ": render writes key " + key);
         }
     }
 

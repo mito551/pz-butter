@@ -29,7 +29,7 @@ public final class DevPatches {
             if (SceneDrive.watched == null || SceneDrive.watched != self) return;
             try {
                 SceneDrive.watched = null;
-                System.out.println("[PZButter] devScene drive: car removed from world by:");
+                Log.say("devScene drive: car removed from world by:");
                 new Throwable().printStackTrace(System.out);
             } catch (Throwable t) { SceneDriver.guard.fail(t); }
         }
@@ -56,7 +56,7 @@ public final class DevPatches {
             if (speed != 0 || pauseTraces >= 3 || !SceneDriver.sceneSet() || !SceneDriver.guard.on) return;
             try {
                 pauseTraces++;
-                StringBuilder sb = new StringBuilder("[PZButter] devScene: speed 0 set by:");
+                StringBuilder sb = new StringBuilder(Log.PREFIX + "devScene: speed 0 set by:");
                 String[] lua = zombie.Lua.LuaManager.getLuaStackTraceStrings(zombie.Lua.LuaManager.thread.getCurrentCoroutine());
                 if (lua != null) for (String l : lua) sb.append("\n  lua ").append(l);
                 StackTraceElement[] java = new Throwable().getStackTrace();

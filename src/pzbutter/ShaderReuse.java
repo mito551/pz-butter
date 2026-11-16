@@ -91,7 +91,7 @@ public final class ShaderReuse {
     public static void printSummaryOnce() {
         if (!guard.on || printed) return;
         printed = true;
-        System.out.println("[PZButter] shaderCache: " + reused + " reused, " + sent + " built by stock; render queue at load end: " + renderBacklog());
+        Log.say("shaderCache: " + reused + " reused, " + sent + " built by stock; render queue at load end: " + renderBacklog());
     }
 
     private static java.lang.invoke.VarHandle queueH;

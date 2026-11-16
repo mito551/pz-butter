@@ -31,12 +31,12 @@ final class FileTransform implements ClassFileTransformer {
             byte[] out = transform(bytes, loader == null ? ClassLoader.getSystemClassLoader() : loader);
             if (out == null) { transformState = false; transformReason = "updateAsyncTransactions not found"; }
             else { transformState = true; transformReason = ""; }
-            System.out.println("[PZButter] fileTransform: FileSystemImpl " + (out != null ? "rewritten" : "untouched: " + transformReason) + (redefining != null ? " (retransform)" : " (load)"));
+            Log.say("fileTransform: FileSystemImpl " + (out != null ? "rewritten" : "untouched: " + transformReason) + (redefining != null ? " (retransform)" : " (load)"));
             return out;
         } catch (Throwable t) {
             transformState = false;
             transformReason = String.valueOf(t);
-            try { System.out.println("[PZButter] fileTransform " + t); } catch (Throwable ignored) {}
+            try { Log.say("fileTransform " + t); } catch (Throwable ignored) {}
             return null;
         }
     }

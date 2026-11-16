@@ -28,10 +28,10 @@ public final class DevMarks {
         key = org.lwjglx.input.Keyboard.getKeyIndex(name);
         if (key == org.lwjglx.input.Keyboard.KEY_NONE) {
             guard.on = false;
-            System.out.println("[PZButter] devMark: unknown key " + name);
+            Log.say("devMark: unknown key " + name);
             return;
         }
-        System.out.println("[PZButter] devMark: " + name + " writes window marks to pzbutter/marks.out");
+        Log.say("devMark: " + name + " writes window marks to pzbutter/marks.out");
     }
 
     public static String nextName(int press) {

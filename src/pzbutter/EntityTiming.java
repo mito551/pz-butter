@@ -44,7 +44,7 @@ final class EntityTiming {
                 log = new LogSink(new File(System.getProperty("user.home"), "Zomboid/pzbutter/entity.out"), FrameClock.logLimit);
             } catch (Throwable t) {
                 log = null;
-                System.out.println("[PZButter] entity.out not opened: " + t);
+                Log.say("entity.out not opened: " + t);
             }
         }
     }
@@ -97,7 +97,7 @@ final class EntityTiming {
             try {
                 if (count > 0) {
                     System.out.println(minuteLine(count, zombiesSum / (double) count, zombiesMax, smp, count));
-                    if (dropped > 0) System.out.println("[PZButter] entityTiming: " + dropped + " frames past " + CAPACITY + " a minute not sampled");
+                    if (dropped > 0) Log.say("entityTiming: " + dropped + " frames past " + CAPACITY + " a minute not sampled");
                 }
             } catch (Throwable t) { guard.fail(t); }
             count = 0;
@@ -113,7 +113,7 @@ final class EntityTiming {
      */
     static String minuteLine(int frames, double zombiesAvg, int zombiesMax, long[][] samples, int count) {
         StringBuilder b = new StringBuilder(256);
-        b.append("[PZButter] entityTiming: ").append(frames).append(" frames, zombies ").append(String.format(Locale.ROOT, "%.1f", zombiesAvg))
+        b.append(Log.PREFIX + "entityTiming: ").append(frames).append(" frames, zombies ").append(String.format(Locale.ROOT, "%.1f", zombiesAvg))
             .append('/').append(zombiesMax).append("; ms p50/p95/max:");
         for (int p = 0; p < PHASES; p++) {
             long[] a = Arrays.copyOf(samples[p], count);

@@ -257,7 +257,7 @@ public final class ZombiePatches {
             java.util.Stack<zombie.iso.IsoMovingObject> s = p.getLastSpotted();
             if (s != null && !(s instanceof SpottedStack)) {
                 p.setLastSpotted(new SpottedStack<>(s));
-                if (losSwaps++ < 8) System.out.println("[PZButter] playerLosFast: player " + p.getPlayerNum() + " swapped");
+                if (losSwaps++ < 8) Log.say("playerLosFast: player " + p.getPlayerNum() + " swapped");
             }
         } catch (Throwable t) { losGuard.fail(t); }
     }
@@ -389,7 +389,7 @@ public final class ZombiePatches {
         }
         if (stream) {   // the streaming minute lines (Plan 10): their own gate, not entityTiming's or zombieStats'
             try { StreamPatches.tick(now); }
-            catch (Throwable t) { System.out.println("[PZButter] stream stats failed: " + t); }
+            catch (Throwable t) { Log.say("stream stats failed: " + t); }
         }
     }
 

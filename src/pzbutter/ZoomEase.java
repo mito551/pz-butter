@@ -33,7 +33,7 @@ final class ZoomEase {
         zoom = Game.field(MultiTextureFBO2.class, "zoom", float[].class);
         targetZoom = Game.field(MultiTextureFBO2.class, "targetZoom", float[].class);
         if (zoom == null || targetZoom == null) {
-            System.out.println("[PZButter] zoomEaseMs off: MultiTextureFBO2 zoom handles not found");
+            Log.say("zoomEaseMs off: MultiTextureFBO2 zoom handles not found");
             return;
         }
         ChunkPatches.zoomGuard.on = true;

@@ -179,7 +179,7 @@ final class LuaFiles {
 
     static synchronized void flushAll() { writeAll(); }
 
-    static String statLine() { return "[PZButter] luaFileWriteThrottle: " + heldOpens + " opens held, " + diskWrites + " disk writes"; }
+    static String statLine() { return Log.PREFIX + "luaFileWriteThrottle: " + heldOpens + " opens held, " + diskWrites + " disk writes"; }
 
     static synchronized void resetForTest() {
         entries.clear();

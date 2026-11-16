@@ -38,7 +38,7 @@ final class FastTransform implements ClassFileTransformer {
             return out;
         } catch (Throwable t) {
             if (key != null) status.put(key, "failed: " + t);
-            try { System.out.println("[PZButter] fastTransform " + className + " " + t); } catch (Throwable ignored) {}
+            try { Log.say("fastTransform " + className + " " + t); } catch (Throwable ignored) {}
             return null;
         }
     }

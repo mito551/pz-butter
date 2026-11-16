@@ -34,7 +34,7 @@ final class Game {
     }
 
     private static <T> T missing(Class<?> owner, String name, Throwable t) {
-        System.out.println("[PZButter] no member " + owner.getName() + "." + name + ": " + t);
+        Log.say("no member " + owner.getName() + "." + name + ": " + t);
         return null;
     }
 }

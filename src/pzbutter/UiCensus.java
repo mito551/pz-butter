@@ -99,7 +99,7 @@ final class UiCensus {
     static void init() {
         boolean on = Settings.flag("uiCensus");
         if (on && !UiTiming.guard.on) {
-            System.out.println("[PZButter] uiCensus needs uiTiming=true; uiCensus off");
+            Log.say("uiCensus needs uiTiming=true; uiCensus off");
             on = false;
         }
         guard.on = on;
@@ -338,7 +338,7 @@ final class UiCensus {
             double incl = inclNs(timing, s) / 1e6 / seconds;
             double stable = s.stable / renders;
             out.add(String.format(Locale.ROOT,
-                "[PZButter] census: %7.3f ms/s  stable %5.1f%% = %7.3f ms/s  reusable %7.3f ms/s  volatile %5.1f%%  "
+                Log.PREFIX + "census: %7.3f ms/s  stable %5.1f%% = %7.3f ms/s  reusable %7.3f ms/s  volatile %5.1f%%  "
                     + "%5d renders  reads %6.1f  calls %5.1f (time %.1f random %.1f mouse %.1f other %.1f)  "
                     + "iterations %.1f  icons %.1f  entries %.1f  %s",
                 incl, 100 * stable, incl * stable, s.reusableNs / 1e6 / seconds, 100.0 * s.volatileRenders / renders,
@@ -350,7 +350,7 @@ final class UiCensus {
         kids.sort((a, b) -> Long.compare(b.inclNs, a.inclNs));
         for (int i = 0; i < Math.min(MAX_LINES, kids.size()); i++) {
             ChildStat c = kids.get(i);
-            out.add(String.format(Locale.ROOT, "[PZButter] census child: %8.3f ms/s  stable %5.1f%%  %s",
+            out.add(String.format(Locale.ROOT, Log.PREFIX + "census child: %8.3f ms/s  stable %5.1f%%  %s",
                 c.inclNs / 1e6 / seconds, 100.0 * c.stable / Math.max(1, c.renders), c.key));
         }
         return out;

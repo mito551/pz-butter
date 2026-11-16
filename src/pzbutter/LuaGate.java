@@ -85,7 +85,7 @@ final class LuaGate {
         luaThreads = () -> new KahluaThread[] {zombie.Lua.LuaManager.thread, zombie.Lua.LuaManager.debugthread};
         if (gameThreadSlot == null) {
             guard.on = false;
-            System.out.println("[PZButter] luaWorkerGate: no GameWindow.gameThread, off");
+            Log.say("luaWorkerGate: no GameWindow.gameThread, off");
         }
     }
 
@@ -238,7 +238,7 @@ final class LuaGate {
                 if (warnNow) {
                     warnNow = false;
                     if (w != null) w.warned = true; else holderWarned = true;
-                    System.out.println("[PZButter] luaWorkerGate: " + self.getName() + (w != null ? " waited 2 s for the game thread" : " waited 2 s for a frame worker"));
+                    Log.say("luaWorkerGate: " + self.getName() + (w != null ? " waited 2 s for the game thread" : " waited 2 s for a frame worker"));
                 }
             }
         } finally {
@@ -350,7 +350,7 @@ final class LuaGate {
         synchronized (M) { names = String.join(", ", strayNames); strayNames.clear(); }
         long calls = gatedCalls - lastCalls, wait = waitNs - lastWaitNs, st = strays - lastStrays, max = maxWaitNs;
         lastCalls = gatedCalls; lastWaitNs = waitNs; lastStrays = strays; maxWaitNs = 0;
-        return String.format(Locale.ROOT, "[PZButter] luaWorkerGate: in %.0f s: %d gated calls, %.3f ms waited (max %.3f), %d stray off-thread Lua calls [%s]",
+        return String.format(Locale.ROOT, Log.PREFIX + "luaWorkerGate: in %.0f s: %d gated calls, %.3f ms waited (max %.3f), %d stray off-thread Lua calls [%s]",
             elapsedNs / 1e9, calls, wait / 1e6, max / 1e6, st, names);
     }
 

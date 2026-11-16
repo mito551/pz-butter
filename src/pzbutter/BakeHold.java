@@ -257,7 +257,7 @@ final class BakeHold {
             yoffH = Game.field(FBORenderChunkManager.class, "yoff", float.class);
         }
         ChunkPatches.holdGuard.on = want && LightChecks.hasChunkHandles() && xoffH != null && yoffH != null;
-        if (want && !ChunkPatches.holdGuard.on) System.out.println("[PZButter] bakeScheduler off: game members not found");
+        if (want && !ChunkPatches.holdGuard.on) Log.say("bakeScheduler off: game members not found");
     }
 
     /**
