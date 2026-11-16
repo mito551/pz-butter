@@ -37,10 +37,6 @@ public final class GlPatches {
         try { GlCounts.C[GlCounts.SCISSOR]++; if (Threads.render()) GlShadow.scissor(x, y, w, h); } catch (Throwable t) { GlCounts.guard.fail(t); }
     }
 
-    public static void onAlphaFunc(int func, float ref) {
-        try { if (Threads.render()) GlShadow.alphaFunc(func, ref); } catch (Throwable t) { GlCounts.guard.fail(t); }
-    }
-
     public static void onDepthFunc(int func) {
         try { if (Threads.render()) GlShadow.depthFunc(func); } catch (Throwable t) { GlCounts.guard.fail(t); }
     }
@@ -314,7 +310,7 @@ public final class GlPatches {
         }
     }
 
-    @Patch(className = "org.lwjgl.opengl.GL30C", methodName = "glBindFramebuffer", strictMatch = true)
+    @Patch(className = "org.lwjgl.opengl.GL30", methodName = "glBindFramebuffer", strictMatch = true)
     public static class BindFramebuffer {
         @Patch.OnEnter
         public static void enter(@Patch.Argument(0) int a0, @Patch.Argument(1) int a1) {
@@ -335,14 +331,6 @@ public final class GlPatches {
         @Patch.OnEnter
         public static void enter(@Patch.Argument(0) int a0, @Patch.Argument(1) int a1, @Patch.Argument(2) int a2, @Patch.Argument(3) int a3) {
             if (GlCounts.guard.on) GlPatches.onScissor(a0, a1, a2, a3);
-        }
-    }
-
-    @Patch(className = "org.lwjgl.opengl.GL11", methodName = "glAlphaFunc", strictMatch = true)
-    public static class AlphaFunc {
-        @Patch.OnEnter
-        public static void enter(@Patch.Argument(0) int a0, @Patch.Argument(1) float a1) {
-            if (GlCounts.guard.on) GlPatches.onAlphaFunc(a0, a1);
         }
     }
 

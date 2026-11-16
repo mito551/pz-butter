@@ -66,7 +66,6 @@ EnumPatches.TryParse	enumParseCache
 EnumPatches.WalkParse	enumParseCache
 EnumPatches.ZombieParse	enumParseCache
 GlPatches.ActiveTexture	glCounters
-GlPatches.AlphaFunc	glCounters
 GlPatches.BindBuffer	glCounters
 GlPatches.BindFramebuffer	glCounters
 GlPatches.BindTexture	glCounters

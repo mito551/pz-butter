@@ -22,6 +22,20 @@ final class GlTest {
         respecImmutable();
         deleteClearsOwner();
         glLine();
+        noNativeGlTargets();
+    }
+
+    /** ByteBuddy cannot advise a native method: a holder on one is silently dead (24a review). */
+    static void noNativeGlTargets() throws Exception {
+        for (Class<?> h : GlPatches.class.getDeclaredClasses()) {
+            me.zed_0xff.zombie_buddy.Patch p = h.getAnnotation(me.zed_0xff.zombie_buddy.Patch.class);
+            if (p == null || !p.className().startsWith("org.lwjgl.")) continue;
+            java.lang.reflect.Method[] hm = h.getDeclaredMethods();
+            int arity = hm[0].getParameterCount();
+            for (java.lang.reflect.Method m : Class.forName(p.className()).getDeclaredMethods())
+                if (m.getName().equals(p.methodName()) && m.getParameterCount() == arity)
+                    check(!java.lang.reflect.Modifier.isNative(m.getModifiers()), h.getSimpleName() + " targets native " + m);
+        }
     }
 
     static void glLine() {
@@ -118,7 +132,7 @@ final class GlTest {
     }
 
     /** The holders the 24a ledger lists for Task 3: one per overload the game calls. */
-    static final int HOLDERS = 39;
+    static final int HOLDERS = 38;
 
     static void glHoldersDeclared() {
         int n = 0;
