@@ -203,6 +203,7 @@ These mods stay as they are. For each one there is a local fix mod, a separate m
 | Authentic Z | Authentic Peach | [2335368829](https://steamcommunity.com/sharedfiles/filedetails/?id=2335368829) | in development | `PZButter_AuthenticZ` (from `AZ_Perf`): glowstick ground-light scanning moved to Java |
 | Better Generator Info | Eurymachus | [3576056135](https://steamcommunity.com/sharedfiles/filedetails/?id=3576056135) | in development | `PZButter_BetterGeneratorInfo` (from `BGI_Perf`) |
 | Expanded Storage | Bing | [3777973578](https://steamcommunity.com/sharedfiles/filedetails/?id=3777973578) | in development | `PZButter_ExpandedStorage` (from `ExpandedStorageZB`): container capacity overrides in Java |
+| Size Matters | sweed | [3821185516](https://steamcommunity.com/sharedfiles/filedetails/?id=3821185516) | in development | `PZButter_SizeMatter`: skips the body-assignment handlers for zombies whose assignment is settled (needs PZ Butter; single player; built for 0.4.3.1) |
 | Sunflower's Ultimate Character Overhaul | - | not on the Workshop now | paused: target unavailable | `PZButter_SunflowersUltimateCharacterOverhaul` |
 | Viewpoint Extended Support | - | not on the Workshop now | paused: target unavailable | `PZButter_ViewpointExtendedSupport`; returns with the next Viewpoint version |
 | Viewpoint Living Props | - | not on the Workshop now | paused: target unavailable | `PZButter_ViewpointLivingProps`; returns with the next Viewpoint version |
