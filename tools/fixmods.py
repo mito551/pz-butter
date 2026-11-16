@@ -26,7 +26,8 @@ GUARD = re.compile(r"^\s*if\s+not\s+\(?\s*PZButter\b.*\breturn\b", re.M)
 # reverts those changes. With --install, check() reports absent lines and compares the installed
 # file with upstream/<override>.sha256 so deletions and reordering are visible too. A target that
 # is not installed under --install is simply unchecked today.
-OVERRIDES = {"PZButter_XensEnhancedGUI": {"client/XEG/XEG_QuickAccess.lua": "XensEnhancedGUI"}}
+OVERRIDES = {"PZButter_XensEnhancedGUI": {"client/XEG/XEG_QuickAccess.lua": "XensEnhancedGUI",
+                                "client/XEG/XEG_Hud.lua": "XensEnhancedGUI"}}
 
 
 def _ids(value):
@@ -144,6 +145,15 @@ def check(mod_dir, packaged=False, install_root=None):
         for sub in ("tools", "upstream"):
             if os.path.isdir(os.path.join(mod_dir, sub)) or os.path.isdir(os.path.join(mod_dir, "42", sub)):
                 problems.append("packaged copy has %s/" % sub)
+    if mod_id in OVERRIDES:
+        found = False
+        for base, _, files in os.walk(os.path.join(mod_dir, "42", "media", "lua")):
+            for name in files:
+                if name.endswith(".lua"):
+                    with open(os.path.join(base, name), encoding="utf-8", errors="replace") as f:
+                        found |= "local BUILT_FOR =" in f.read()
+        if not found:
+            problems.append("has file overrides but no `local BUILT_FOR =` version check in its Lua")
     problems += override_problems(mod_dir, os.path.basename(os.path.normpath(mod_dir)), install_root)
     return problems
 
