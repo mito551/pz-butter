@@ -1,0 +1,74 @@
+-- PZ Butter fix for Xen's Enhanced GUI: cursor (XEG-7, XEG-8)
+require "XEG/XEG_Cursor"
+
+local C = XEG.Cursor
+if C.pzbDone then return end
+C.pzbDone = true
+
+-- XEG-7: hwSync keeps the raw numbers of the last key and skips string.format when all 11 are equal.
+function C.hwSync(J, inGame)
+    local busy = inGame and C.playerBusy() or false
+    C.advance(busy)
+    local frame = busy and (math.floor(C.phase) % 6 + 1) or 0
+    local s = C.size()
+    local fill, tick, base = C.colours()
+    local now = getTimestampMs()
+    local k = C.pzbRaw
+    if C.hwKey and k and C.hwAt and now - C.hwAt < 2000
+        and k[1] == s and k[2] == fill.r and k[3] == fill.g and k[4] == fill.b
+        and k[5] == tick.r and k[6] == tick.g and k[7] == tick.b
+        and k[8] == base.r and k[9] == base.g and k[10] == base.b and k[11] == frame then return end
+    local key = string.format("%d|%.3f,%.3f,%.3f|%.3f,%.3f,%.3f|%.3f,%.3f,%.3f|%d", s, fill.r, fill.g, fill.b,
+        tick.r, tick.g, tick.b, base.r, base.g, base.b, frame)
+    if not k then k = {} C.pzbRaw = k end
+    k[1], k[2], k[3], k[4], k[5], k[6], k[7], k[8], k[9], k[10], k[11] =
+        s, fill.r, fill.g, fill.b, tick.r, tick.g, tick.b, base.r, base.g, base.b, frame
+    if key == C.hwKey and C.hwAt and now - C.hwAt < 2000 then return end
+    C.hwKey, C.hwAt = key, now
+    local ok, err = pcall(J.show, s, fill.r, fill.g, fill.b, tick.r, tick.g, tick.b, base.r, base.g, base.b, frame)
+    if ok then
+        if not C.hwOn then print("[XEG] Cursor: using the hardware cursor.") end
+        C.hwOn = true
+    else
+        C.hwBroken = true
+        print("[XEG] Cursor: hardware cursor call failed, drawing it instead: " .. tostring(err))
+    end
+end
+
+-- XEG-8: enabled/hardware/drawnOk answer from a 16-frame memo; fixed bail-outs stay immediate.
+-- ponytail: option/gamepad changes show up to 16 frames late; shorten STRIDE if that is noticed.
+local STRIDE = 16
+local n = 0
+local tick0 = C.tick
+function C.tick(inGame)
+    n = n + 1
+    return tick0(inGame)
+end
+
+local enabled0, hardware0, drawnOk0 = C.enabled, C.hardware, C.drawnOk
+local eAt, eV, hAt, hHave, hV, dAt, dHave, dV
+
+function C.enabled()
+    if C.errors >= 3 then return false end
+    if eAt and n - eAt < STRIDE then return eV end
+    eV = enabled0()
+    eAt = n
+    return eV
+end
+
+function C.hardware()
+    if C.hwBroken then return nil end
+    if hHave and n - hAt < STRIDE then return hV end
+    hV = hardware0()
+    hAt, hHave = n, true
+    return hV
+end
+
+function C.drawnOk()
+    if dHave and n - dAt < STRIDE then return dV end
+    dV = drawnOk0()
+    dAt, dHave = n, true
+    return dV
+end
+print("[PZButter_XensEnhancedGUI] cursor key on")
+print("[PZButter_XensEnhancedGUI] cursor slow checks on")
