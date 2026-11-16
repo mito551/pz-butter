@@ -4,6 +4,11 @@
 - Do not launch the game for smoke runs without asking first; only run it when the user confirms the PC is unattended.
 - In the README, list every mod this project covers or is inspired by, and use the words "inspire" and "cover", not "(re-)implement".
 - Enable a feature by default when it is a clear win (even ~2%); decide other features by testing FPS, load time, and stability tradeoffs.
+- Treat pz-42.22 as the target branch; apply patches to pz-42.21 only by backporting or cherry-picking them from pz-42.22.
+- Build pz-42.21 through GitHub Actions rather than locally, and autosign jars on build like the main pzbutter project.
+- Include all mods in the Workshop item except those whose license explicitly forbids redistribution; do not exclude mods otherwise.
+- Use the Proton version of the game for all testing from now on, including stock and PZO runs, and re-run earlier tests on it.
+- Develop on the pz-42.22 branch, then carry changes to the 42.21 branch excluding 42.22-only changes; ship one version compatible with both.
 <!-- end claude-reflect -->
 
 ## Low-probability variants (hot path)
