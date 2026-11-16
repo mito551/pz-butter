@@ -21,6 +21,17 @@ final class GlTest {
         firstOwnerWins();
         respecImmutable();
         deleteClearsOwner();
+        glLine();
+    }
+
+    static void glLine() {
+        long[] prev = new long[GlCounts.N], now = new long[GlCounts.N];
+        now[GlCounts.DRAW_ELEMENTS] = 6000;
+        now[GlCounts.BUFDATA_BYTES] = 120_000_000L;
+        now[GlCounts.STATE_HIT] = 3; now[GlCounts.STATE_MISS] = 1;
+        String l = GlStats.line(now, prev, 600, 60.0);
+        check(l.contains("10.0 draws/frame") && l.contains("uploads 2.0 MB/s"), l);
+        check(l.contains("state hits 75.0 % of 0.0/frame") || l.contains("state hits 75.0 %"), l);
     }
 
     static void firstOwnerWins() {
