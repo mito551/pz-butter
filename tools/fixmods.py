@@ -151,9 +151,9 @@ def check(mod_dir, packaged=False, install_root=None):
             for name in files:
                 if name.endswith(".lua"):
                     with open(os.path.join(base, name), encoding="utf-8", errors="replace") as f:
-                        found |= "BUILT_FOR" in f.read()
+                        found |= "local BUILT_FOR =" in f.read()
         if not found:
-            problems.append("has file overrides but no BUILT_FOR version check in its Lua")
+            problems.append("has file overrides but no `local BUILT_FOR =` version check in its Lua")
     problems += override_problems(mod_dir, os.path.basename(os.path.normpath(mod_dir)), install_root)
     return problems
 
