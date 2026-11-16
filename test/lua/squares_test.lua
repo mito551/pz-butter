@@ -30,7 +30,10 @@ assert(run(31) == "items,door,both", "all bits, registration order")
 S = setup(true); log = {}
 S.add(S.MASK_ALL, function() error("boom") end)
 S.add(S.MASK_ALL, function() log[#log + 1] = "after" end)
-fire({ mask = 1 }); assert(log[1] == "after", "throwing handler isolated")
+fire({ mask = 1 }); fire({ mask = 1 }); assert(log[1] == "after", "throwing handler isolated")
+local errs = 0
+for _, l in ipairs(Stubs.prints) do if l:find("square handler error", 1, true) then errs = errs + 1 end end
+assert(errs == 1, "first error printed once")
 
 -- missing global: everything runs
 S = setup(false); log = {}

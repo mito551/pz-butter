@@ -3,7 +3,7 @@ if not PZButter then return end
 -- items; the shared square mask (one Java call for all mods) answers that before Lua is entered.
 Events.OnGameStart.Add(function()
     local C, S = PZButter.Census, PZButterSquares
-    if not (C and S and S.add and Fletcher and Fletcher.onSquareLoaded) then print("[PZButter_Fletcher] squares off (needs PZ Butter)") return end
+    if not (C and S and S.add and Fletcher and Fletcher.onSquareLoaded) then print("[PZButter_Fletcher] squares off (needs PZ Butter handlerCensus)") return end
     if PZButter.fletcherSquares then return end
     C.finish()
     local orig = C.route("LoadGridsquare", function(e)

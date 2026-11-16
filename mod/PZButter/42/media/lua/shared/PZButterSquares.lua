@@ -32,7 +32,10 @@ local function onSquare(square)
     local hs = S.handlers
     for i = 1, #hs do
         local h = hs[i]
-        if shares(h.mask, m) then pcall(h.fn, square) end
+        if shares(h.mask, m) then
+            local ok, err = pcall(h.fn, square)
+            if not ok and not h.failed then h.failed = true print("[PZButter] square handler error: " .. tostring(err)) end
+        end
     end
 end
 
