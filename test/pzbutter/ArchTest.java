@@ -251,7 +251,38 @@ public final class ArchTest {
         g.on = false;
     }
 
+    /** Own-vs-own overlaps, as PatchTable.report prints them (filled from the first real run). */
+    static final java.util.Set<String> EXPECTED_OVERLAPS = java.util.Set.of(
+        "patches: overlap se.krka.kahlua.integration.expose.caller.MethodCaller.call: LuaPatches.CallInvoker + UiPatches.JavaCall (one)",
+        "patches: overlap zombie.ui.UIElement.update: UiPatches.ElementUpdate + UiPatches.Update (one)");
+
+    static void patchTableOverlaps() {
+        java.util.List<String> lines = PatchTable.report();
+        java.util.Set<String> got = new java.util.TreeSet<>();
+        for (String l : lines) if (l.startsWith("patches: overlap ")) got.add(l);
+        check(got.equals(new java.util.TreeSet<>(EXPECTED_OVERLAPS)), "overlaps differ, got:\n" + String.join("\n", got));
+    }
+
+    static void patchTableCount() {
+        java.util.List<String> lines = PatchTable.report();
+        String last = lines.get(lines.size() - 1);
+        check(last.matches("patches: \\d+ targets, \\d+ overlaps"), "count line: " + last);
+        check(last.startsWith("patches: " + ModCompat.ours().size() + " targets"), "N: " + last);
+    }
+
+    static void patchTableCost() {
+        ModCompat.resetOursForTest();
+        long t0 = System.nanoTime();
+        ModCompat.ours();
+        long ms = (System.nanoTime() - t0) / 1_000_000;
+        System.out.println("[test] ModCompat.ours() cold: " + ms + " ms");
+        check(ms < 250, "ours() cold took " + ms + " ms");
+    }
+
     public static void run() throws Exception {
+        patchTableOverlaps();
+        patchTableCount();
+        patchTableCost();
         featuresOrder();
         featuresAfter();
         featureInitThrowsGuardOff();

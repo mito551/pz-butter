@@ -468,7 +468,18 @@ Map.entry("LoadPatches.WaitFileTask", k("textureBufferMb")),
     }
 
     /** PZ Butter's own holders, from the class files of the nested classes of OUTERS. */
+    private static volatile List<Target> oursMemo;
+
+    static void resetOursForTest() { oursMemo = null; }
+
+    /** Computed once: the holder scan reads about 300 class files. */
     static List<Target> ours() {
+        List<Target> m = oursMemo;
+        if (m == null) oursMemo = m = List.copyOf(scanOurs());
+        return m;
+    }
+
+    private static List<Target> scanOurs() {
         List<Target> out = new ArrayList<>();
         for (Class<?> outer : OUTERS)
             for (Class<?> c : outer.getDeclaredClasses()) {

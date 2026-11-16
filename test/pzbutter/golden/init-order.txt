@@ -1,4 +1,5 @@
 ModCompat
+PatchTable
 FrameClock
 SpikeContext
 PresentLog
