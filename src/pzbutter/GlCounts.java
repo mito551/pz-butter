@@ -5,45 +5,45 @@ package pzbutter;
  * and the running totals at swap. Increments are not atomic by design (OWN rule 4): the GL context has one owner at a time
  * and a rare lost increment on a hand-off is accepted.
  */
-final class GlCounts {
-    static final Guard guard = new Guard("glCounters");
+public final class GlCounts {
+    public static final Guard guard = new Guard("glCounters");
 
-    static final int DRAW_ARRAYS = 0;
-    static final int DRAW_ELEMENTS = 1;
-    static final int DRAW_OTHER = 2;
-    static final int VERTICES = 3;
-    static final int PROGRAM = 4;
-    static final int TEX_BIND_0 = 5;
-    static final int TEX_BIND_1 = 6;
-    static final int TEX_BIND_2 = 7;
-    static final int TEX_BIND_3 = 8;
-    static final int TEX_BIND_4 = 9;
-    static final int TEX_BIND_5 = 10;
-    static final int TEX_BIND_6 = 11;
-    static final int TEX_BIND_7 = 12;
-    static final int TEX_BIND_HIGH = 13;
-    static final int ACTIVE_TEXTURE = 14;
-    static final int BUFFER_BIND = 15;
-    static final int UNIFORM_CALLS = 16;
-    static final int UNIFORM_FLOATS = 17;
-    static final int BUFDATA_CALLS = 18;
-    static final int BUFDATA_BYTES = 19;
-    static final int SUBDATA_CALLS = 20;
-    static final int SUBDATA_BYTES = 21;
-    static final int MAP_CALLS = 22;
-    static final int MAP_BYTES = 23;
-    static final int FBO_BIND = 24;
-    static final int VIEWPORT = 25;
-    static final int SCISSOR = 26;
-    static final int STATE_HIT = 27;
-    static final int STATE_MISS = 28;
-    static final int RESPEC_IMMUTABLE = 29;
-    static final int N = 30;
+    public static final int DRAW_ARRAYS = 0;
+    public static final int DRAW_ELEMENTS = 1;
+    public static final int DRAW_OTHER = 2;
+    public static final int VERTICES = 3;
+    public static final int PROGRAM = 4;
+    public static final int TEX_BIND_0 = 5;
+    public static final int TEX_BIND_1 = 6;
+    public static final int TEX_BIND_2 = 7;
+    public static final int TEX_BIND_3 = 8;
+    public static final int TEX_BIND_4 = 9;
+    public static final int TEX_BIND_5 = 10;
+    public static final int TEX_BIND_6 = 11;
+    public static final int TEX_BIND_7 = 12;
+    public static final int TEX_BIND_HIGH = 13;
+    public static final int ACTIVE_TEXTURE = 14;
+    public static final int BUFFER_BIND = 15;
+    public static final int UNIFORM_CALLS = 16;
+    public static final int UNIFORM_FLOATS = 17;
+    public static final int BUFDATA_CALLS = 18;
+    public static final int BUFDATA_BYTES = 19;
+    public static final int SUBDATA_CALLS = 20;
+    public static final int SUBDATA_BYTES = 21;
+    public static final int MAP_CALLS = 22;
+    public static final int MAP_BYTES = 23;
+    public static final int FBO_BIND = 24;
+    public static final int VIEWPORT = 25;
+    public static final int SCISSOR = 26;
+    public static final int STATE_HIT = 27;
+    public static final int STATE_MISS = 28;
+    public static final int RESPEC_IMMUTABLE = 29;
+    public static final int N = 30;
 
     static final String[] NAMES = {"drawArrays", "drawElements", "drawOther", "vertices", "program", "texBind0", "texBind1", "texBind2", "texBind3", "texBind4", "texBind5", "texBind6", "texBind7", "texBindHigh", "activeTexture", "bufferBind", "uniformCalls", "uniformFloats", "bufdataCalls", "bufdataBytes", "subdataCalls", "subdataBytes", "mapCalls", "mapBytes", "fboBind", "viewport", "scissor", "stateHit", "stateMiss", "respecImmutable"};
 
     /** The live counters. */
-    static final long[] C = new long[N];
+    public static final long[] C = new long[N];
 
     /** One publication: the frame's deltas and the totals at the same moment. Never written after it is published. */
     private record Snap(long[] last, long[] total) {}

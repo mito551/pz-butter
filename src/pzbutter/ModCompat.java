@@ -54,7 +54,7 @@ final class ModCompat {
         VehiclePatches.class, StreamPatches.class, LoadPatches.class, RuntimePatches.class, DevPatches.class, CameraPatches.class, ClockPatches.class,
         ServerPatches.class, HostPatches.class, MpClientPatches.class, NetStatsPatches.class, ThirdPartyPatches.class,
         DistributionInsertPatches.class, ModelPatches.class, ModScanPatches.class, ViewpointPatches.class, LightingPatches.class,
-        CpuPatches.class};
+        CpuPatches.class, GlPatches.class};
 
     private static final String PATCH = "Lme/zed_0xff/zombie_buddy/Patch;";
     private static final String ON_ENTER = "Lme/zed_0xff/zombie_buddy/Patch$OnEnter;";

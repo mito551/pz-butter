@@ -11,6 +11,22 @@ final class GlTest {
         swapPublishesWhole();
         countsFromTwoThreads();
         namesMatch();
+        glHoldersDeclared();
+    }
+
+    /** The holders the 24a ledger lists for Task 3: one per overload the game calls. */
+    static final int HOLDERS = 28;
+
+    static void glHoldersDeclared() {
+        int n = 0;
+        for (Class<?> c : GlPatches.class.getDeclaredClasses()) {
+            if (!c.isAnnotationPresent(me.zed_0xff.zombie_buddy.Patch.class)) continue;
+            n++;
+            check(Threads.of(c) == Threads.Kind.ANY, c + " thread");
+            check(java.util.Arrays.equals(ModCompat.keysOf(c), new String[] {"glCounters"}), c + " keys");
+        }
+        check(n == HOLDERS, "holder count " + n);
+        check(java.util.Arrays.asList(ModCompat.OUTERS).contains(GlPatches.class), "GlPatches in OUTERS");
     }
 
     static void countsAndSwap() {

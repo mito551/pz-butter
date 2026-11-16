@@ -163,6 +163,7 @@ final class HookShapeTest {
         if (o.equals("java/lang/System") && (n.equals("nanoTime") || n.equals("currentTimeMillis"))) return true;
         if (o.matches("java/lang/(Boolean|Byte|Short|Integer|Long|Float|Double|Character)") && (n.endsWith("Value") || n.equals("valueOf") && !inv.type().stringValue().startsWith("(Ljava/lang/String"))) return true;   // boxing
         if (o.equals("java/lang/Thread") && n.equals("currentThread")) return true;
+        if (o.startsWith("java/nio/") && n.equals("remaining")) return true;   // a counting advice reads the buffer it was handed
         if (o.equals("java/lang/ThreadLocal") && (n.equals("get") || n.equals("set") || n.equals("remove"))) return true;
         if (o.equals("java/lang/String") && (n.equals("valueOf") || n.equals("contains")) || o.equals("java/lang/Throwable") && n.equals("getMessage")) return true;   // total on the values the shims pass
         return o.equals("pzbutter/Guard") || o.equals("pzbutter/Log") || o.equals("pzbutter/Threads") && (n.equals("main") || n.equals("render"));
