@@ -26,8 +26,15 @@ GUARD = re.compile(r"^\s*if\s+not\s+\(?\s*PZButter\b.*\breturn\b", re.M)
 # reverts those changes. With --install, check() reports absent lines and compares the installed
 # file with upstream/<override>.sha256 so deletions and reordering are visible too. A target that
 # is not installed under --install is simply unchecked today.
-OVERRIDES = {"PZButter_XensEnhancedGUI": {"client/XEG/XEG_QuickAccess.lua": "XensEnhancedGUI",
-                                "client/XEG/XEG_Hud.lua": "XensEnhancedGUI"}}
+OVERRIDES = {
+    "PZButter_XensEnhancedGUI": {"client/XEG/XEG_QuickAccess.lua": "XensEnhancedGUI",
+                                 "client/XEG/XEG_Hud.lua": "XensEnhancedGUI"},
+    "PZButter_EvolvingTraitsWorld": {rel: "Evolving Traits World" for rel in (
+        "client/ETW_Moodles.lua", "client/ETW_ServerCommands.lua", "client/TraitsLogic/ETW_GymRatClient.lua",
+        "client/TraitsLogic/ETW_NearbyZombieScanner.lua", "server/TraitsLogic/ETW_Alcoholic.lua",
+        "server/TraitsLogic/ETW_EventsOrchestrator.lua", "shared/ETW_CombinedTraitFunctions.lua")},
+    "PZButter_QoLCompendium": {"client/qolc_immersive_overlays.lua": "QoLCompendium"},
+}
 
 
 def _ids(value):
