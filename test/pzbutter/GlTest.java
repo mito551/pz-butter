@@ -18,6 +18,31 @@ final class GlTest {
         uniformPerProgram();
         invalidateMakesMiss();
         blendNeverCounted();
+        firstOwnerWins();
+        respecImmutable();
+        deleteClearsOwner();
+    }
+
+    static void firstOwnerWins() {
+        GlBuffers.deleted(7);
+        check(GlBuffers.own(7, GlBuffers.PERSISTENT), "first owner");
+        check(!GlBuffers.own(7, GlBuffers.SUBDATA), "second strategy refused");
+        check(GlBuffers.owner(7) == GlBuffers.PERSISTENT && GlBuffers.immutable(7), "owner and immutable");
+    }
+
+    static void respecImmutable() {
+        GlBuffers.deleted(8);
+        long r = GlCounts.C[GlCounts.RESPEC_IMMUTABLE];
+        check(!GlBuffers.respec(7), "immutable refuses");
+        check(GlCounts.C[GlCounts.RESPEC_IMMUTABLE] == r + 1, "counted");
+        check(GlBuffers.respec(8), "unowned id may respec");
+    }
+
+    static void deleteClearsOwner() {
+        GlBuffers.deleted(7);
+        check(GlBuffers.owner(7) == GlBuffers.STOCK && !GlBuffers.immutable(7), "cleared");
+        check(GlBuffers.own(7, GlBuffers.SUBDATA), "reused name is free");
+        GlBuffers.deleted(7);
     }
 
     static final int TEX0 = 0x84C0, TEX_2D = 0x0DE1, ARRAY = 0x8892, ELEMENT = 0x8893;
@@ -82,7 +107,7 @@ final class GlTest {
     }
 
     /** The holders the 24a ledger lists for Task 3: one per overload the game calls. */
-    static final int HOLDERS = 38;
+    static final int HOLDERS = 39;
 
     static void glHoldersDeclared() {
         int n = 0;
@@ -90,7 +115,8 @@ final class GlTest {
             if (!c.isAnnotationPresent(me.zed_0xff.zombie_buddy.Patch.class)) continue;
             n++;
             check(Threads.of(c) == Threads.Kind.ANY, c + " thread");
-            check(java.util.Arrays.equals(ModCompat.keysOf(c), new String[] {"glCounters"}), c + " keys");
+            String[] want = c == GlPatches.DeleteBuffers.class ? new String[] {"persistentVbo", "vboSizeClasses"} : new String[] {"glCounters"};
+            check(java.util.Arrays.equals(ModCompat.keysOf(c), want), c + " keys");
         }
         check(n == HOLDERS, "holder count " + n);
         check(java.util.Arrays.asList(ModCompat.OUTERS).contains(GlPatches.class), "GlPatches in OUTERS");

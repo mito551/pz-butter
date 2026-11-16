@@ -116,6 +116,7 @@ final class UploadSizer {
         long cls = sizeClass(n, minBytes);
         long[] st = state.get(vbo);
         int d = decide(st != null, st != null && st[1] != id, st == null ? 0 : st[0], n, cls, mode);
+        if (!GlBuffers.own(id, GlBuffers.SUBDATA) || d != SUB && !GlBuffers.respec(id)) { passed++; return false; }   // another feature owns this buffer
         if (d == ALLOC) {
             gl.alloc(type, cls, usage);
             if (st == null) { st = new long[2]; state.put(vbo, st); }

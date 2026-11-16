@@ -65,6 +65,10 @@ public final class GlPatches {
         try { if (Threads.render()) GlShadow.uniformI(loc, a, b, c, d, n); } catch (Throwable t) { GlCounts.guard.fail(t); }
     }
 
+    public static void onDeleteBuffer(int id) {
+        try { GlBuffers.deleted(id); } catch (Throwable t) { GlCounts.guard.fail(t); }
+    }
+
     /** A program link or a context reset: every shadowed value is unknown until set again. Render thread. */
     public static void onInvalidate() {
         try { if (Threads.render()) GlShadow.invalidate(); } catch (Throwable t) { GlCounts.guard.fail(t); }
@@ -372,5 +376,13 @@ public final class GlPatches {
         public static void exit(@Patch.Argument(0) int a0) {
             if (GlCounts.guard.on) GlPatches.onInvalidate();
         }
+    }
+
+    /** Ownership must follow every delete, so this holder is on whenever either upload feature is. */
+    @Patch(className = "org.lwjgl.opengl.GL15", methodName = "glDeleteBuffers", strictMatch = true)
+    @Uses({"persistentVbo", "vboSizeClasses"})
+    public static class DeleteBuffers {
+        @Patch.OnEnter
+        public static void enter(@Patch.Argument(0) int a0) { GlPatches.onDeleteBuffer(a0); }
     }
 }

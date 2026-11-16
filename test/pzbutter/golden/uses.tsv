@@ -76,6 +76,7 @@ GlPatches.BufferDataFloats	glCounters
 GlPatches.BufferDataSize	glCounters
 GlPatches.BufferSubDataBytes	glCounters
 GlPatches.BufferSubDataFloats	glCounters
+GlPatches.DeleteBuffers	persistentVbo,vboSizeClasses
 GlPatches.DepthFunc	glCounters
 GlPatches.DepthMask	glCounters
 GlPatches.DrawArrays	glCounters
