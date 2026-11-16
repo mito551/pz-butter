@@ -204,6 +204,7 @@ These mods stay as they are. For each one there is a local fix mod, a separate m
 | Better Generator Info | Eurymachus | [3576056135](https://steamcommunity.com/sharedfiles/filedetails/?id=3576056135) | in development | `PZButter_BetterGeneratorInfo` (from `BGI_Perf`) |
 | Expanded Storage | Bing | [3777973578](https://steamcommunity.com/sharedfiles/filedetails/?id=3777973578) | in development | `PZButter_ExpandedStorage` (from `ExpandedStorageZB`): container capacity overrides in Java |
 | Super Gore (by Mr.DOCS) | Mr.DOCS | [3833349401](https://steamcommunity.com/sharedfiles/filedetails/?id=3833349401) | in development | `PZButter_SuperGore`: intact zombies skip the dismemberment check; with PZ Butter, its server zombie handler and two `LoadGridsquare` handlers skip zombies and squares with nothing to do. Single player only |
+| REVIVAL | Jaxe | [3338664412](https://steamcommunity.com/sharedfiles/filedetails/?id=3338664412) | in development | `PZButter_Revival`: its per-zombie handler runs as one Java call (needs PZ Butter and the ZombieBuddy jar) |
 | Sunflower's Ultimate Character Overhaul | - | not on the Workshop now | paused: target unavailable | `PZButter_SunflowersUltimateCharacterOverhaul` |
 | Viewpoint Extended Support | - | not on the Workshop now | paused: target unavailable | `PZButter_ViewpointExtendedSupport`; returns with the next Viewpoint version |
 | Viewpoint Living Props | - | not on the Workshop now | paused: target unavailable | `PZButter_ViewpointLivingProps`; returns with the next Viewpoint version |
