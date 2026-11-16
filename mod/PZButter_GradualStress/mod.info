@@ -1,0 +1,9 @@
+name=PZ Butter fix: Gradual Stress
+id=PZButter_GradualStress
+versionMin=42.21
+require=\GradualStress,\ZombieBuddy
+ZBVersionMin=2.3.0
+javaJarFile=media/java/client/GSFix.jar
+javaPkgName=gsfix
+description=Load-after patch for Gradual Stress. Runs its per-update stress arithmetic as one Java call; the original Lua runs when the jar is not loaded or the call fails.
+loadModAfter=GradualStress
