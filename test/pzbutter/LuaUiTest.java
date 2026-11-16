@@ -11,6 +11,7 @@ final class LuaUiTest {
         emptyClosureOnlyBareReturn();
         timingTopTen();
         rawgetFastSame();
+        rawgetIntRoundTrip();
         rawgetHookMatchesStock();
         internWalksTree();
         staggerEveryWindowWithin100ms();
@@ -171,6 +172,19 @@ final class LuaUiTest {
     // one get(): a stored value is returned; a missing key says MISS, so the caller asks the metatable as stock
     // does (stock: !containsKey && metatable != null -> metatable.rawget(key)). rawset(k, null) removes the key,
     // so a null value means missing.
+    // OWN 7.4: t[1] = "a" reads back "a" through the patched path and through stock rawget(int)
+    static void rawgetIntRoundTrip() {
+        se.krka.kahlua.j2se.KahluaTableImpl t = new se.krka.kahlua.j2se.KahluaTableImpl(new java.util.HashMap<>());
+        t.rawset(1.0, "a");
+        boolean was = LuaFast.rawgetFast, guard = LuaPatches.rawgetGuard.on;
+        LuaFast.rawgetFast = LuaPatches.rawgetGuard.on = true;
+        try {
+            Object fast = LuaPatches.rawgetFast(t, 1.0);
+            assert (fast == LuaPatches.NOT_FAST ? t.rawget((Object) 1.0) : fast).equals("a");
+            assert "a".equals(t.rawget(1));
+        } finally { LuaFast.rawgetFast = was; LuaPatches.rawgetGuard.on = guard; }
+    }
+
     static void rawgetFastSame() {
         java.util.HashMap<Object, Object> m = new java.util.HashMap<>();
         m.put("a", 1.0);

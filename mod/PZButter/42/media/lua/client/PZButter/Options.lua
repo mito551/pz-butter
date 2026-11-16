@@ -57,6 +57,7 @@ local KEYS = {
 	"gpuPstate",
 	"gpuStats",
 	"glCounters",
+	"patchTable",
 	"handoffRecalcFast",
 	"hearingHoist",
 	"indexedHotLoops",

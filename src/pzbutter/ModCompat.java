@@ -317,6 +317,11 @@ final class ModCompat {
     }
 
     /** Main, before any feature init: scan, report, and for auto answer stock for the keys of the holders involved. */
+    private static volatile List<Target> theirsMemo = List.of();
+
+    /** The other mods' targets modCompat found at init; empty with modCompat=off. */
+    static List<Target> theirs() { return theirsMemo; }
+
     static void init() {
         String m = mode();
         if (m.equals("off")) return;
@@ -328,6 +333,7 @@ final class ModCompat {
                 try { theirs.addAll(scanJar(p)); }
                 catch (Throwable t) { Log.say("modCompat: cannot scan " + p.getFileName() + ": " + t); }
             }
+            theirsMemo = List.copyOf(theirs);
             Set<String> off = apply(m, ours(), theirs, System.out::println);
             Settings.force(off);
             Log.say("modCompat=" + m + ": " + jars.size() + " other Java mod" + (jars.size() == 1 ? "" : "s") + " scanned"

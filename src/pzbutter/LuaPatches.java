@@ -100,7 +100,8 @@ public final class LuaPatches {
         try { UiCensus.noteIterate(); } catch (Throwable t) { UiCensus.guard.fail(t); }
     }
 
-    @Patch(className = "se.krka.kahlua.j2se.KahluaTableImpl", methodName = "rawget")
+    /** rawget(Object) only: strictMatch keeps the advice off rawget(int), where it would bind a boxed key (OWN 7.4). */
+    @Patch(className = "se.krka.kahlua.j2se.KahluaTableImpl", methodName = "rawget", strictMatch = true)
     @Uses({"luaRawgetFast", "uiCensus", "uiRetained", "uiRetainCheck"})
     @On(Threads.Kind.MAIN)
     public static class Rawget {

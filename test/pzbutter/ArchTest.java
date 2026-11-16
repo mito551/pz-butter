@@ -204,7 +204,7 @@ public final class ArchTest {
             "serverPrewarm", "serverClassPrewarm", "vehicleZoneKey", "serverCellSpread", "serverNioPool", "serverUdpBuffers",
             "serverPathfinding", "serverSqliteAsyncSave")), "Side SERVER");
         check(Side.bothKeys().equals(java.util.Set.of("enabled", "frameLog", "modCompat", "loaderCpuFixes", "scriptParserFast",
-            "modWatchAsync", "handlerCensus")), "Side BOTH");
+            "modWatchAsync", "handlerCensus", "patchTable")), "Side BOTH");
     }
 
     static void everyReadKeyIsDeclared() {
@@ -267,7 +267,7 @@ public final class ArchTest {
     static void patchTableCount() {
         java.util.List<String> lines = PatchTable.report();
         String last = lines.get(lines.size() - 1);
-        check(last.matches("patches: \\d+ targets, \\d+ overlaps"), "count line: " + last);
+        check(last.matches("patches: \\d+ targets \\(\\d+ on, \\d+ off, \\d+ yielded, \\d+ foreign\\), \\d+ overlaps"), "count line: " + last);
         check(last.startsWith("patches: " + ModCompat.ours().size() + " targets"), "N: " + last);
     }
 
@@ -372,7 +372,42 @@ public final class ArchTest {
         check(LogSink.block("# 1", java.util.List.of("a", "b")).equals("# 1\na\nb"), "block");
     }
 
+    static void stateRules() {
+        Settings.load(SelfTest.write("enabled=true\ninputLatch=true\nkeyboardFresh=false\n"));
+        ModCompat.Target on = new ModCompat.Target("a.B", "m", true, "H.On", "skip", "inputLatch");
+        ModCompat.Target off = new ModCompat.Target("a.B", "n", false, "H.Off", "enter", "reflexSleep");
+        ModCompat.Target yielded = new ModCompat.Target("a.B", "o", false, "H.Yielded", "enter", "frameStartGate");
+        ModCompat.Target foreign = new ModCompat.Target("c.D", "p", true, "H.Foreign", "skip", "driveTrace");
+        ModCompat.Target theirs = new ModCompat.Target("c.D", "p", true, "x.jar");
+        Settings.force(java.util.List.of("frameStartGate"));
+        java.util.List<ModCompat.Target> none = java.util.List.of();
+        check(PatchTable.state(on, none).equals("on"), "on " + PatchTable.state(on, none));
+        check(PatchTable.state(off, none).equals("off"), "off");
+        check(PatchTable.state(yielded, none).equals("yielded"), "yielded");
+        check(PatchTable.state(foreign, java.util.List.of(theirs)).equals("foreign"), "foreign");
+        Settings.load(SelfTest.write("enabled=true\n"));
+    }
+
+    static void tableLineFormat() {
+        Settings.load(SelfTest.write("enabled=true\ninputLatch=true\n"));
+        ModCompat.Target t = new ModCompat.Target("zombie.Foo", "bar", true, "H.X", "skip", "inputLatch");
+        check(PatchTable.table(java.util.List.of(t), java.util.List.of()).equals(java.util.List.of("patch: zombie.Foo.bar | skip | inputLatch | on")), "line");
+        Settings.load(SelfTest.write("enabled=true\n"));
+    }
+
+    static void rawgetOnlyObjectOverload() throws Exception {
+        ModCompat.Target t = target("LuaPatches.Rawget");
+        check(t.className().equals("se.krka.kahlua.j2se.KahluaTableImpl") && t.methodName().equals("rawget"), "target " + t);
+        me.zed_0xff.zombie_buddy.Patch p = LuaPatches.Rawget.class.getAnnotation(me.zed_0xff.zombie_buddy.Patch.class);
+        check(p.strictMatch(), "rawget holder must set strictMatch (rawget(int) is another overload)");
+        java.lang.reflect.Method enter = LuaPatches.Rawget.class.getMethod("enter", Object.class, Object.class, Object.class);
+        check(enter.getParameterTypes()[1] == Object.class, "argument 0 binds as Object");
+    }
+
     public static void run() throws Exception {
+        stateRules();
+        tableLineFormat();
+        rawgetOnlyObjectOverload();
         chunkPacerLineIgnoresLocale();
         emptyBlockHasNoBlankLine();
         armReadsItsKey();
