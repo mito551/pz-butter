@@ -22,6 +22,10 @@ public final class Dump {
                 java.util.Collections.sort(lines);
                 for (String l : lines) System.out.println(l);
             }
+            case "keys" -> {
+                for (Keys.Key k : Keys.BY_NAME.values())
+                    if (k.doc() != null) System.out.println(k.name() + "\t" + k.type() + "\t" + k.dflt() + "\t" + k.side() + "\t" + k.stockOn());
+            }
             case "upgrade" -> {
                 File f = File.createTempFile("pzb", ".properties");
                 Files.copy(new File(a[1]).toPath(), f.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);

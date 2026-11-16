@@ -874,7 +874,7 @@ final class UiRetainTest {
 
     static void retainSettingsAndInit() {
         Settings.load(SelfTest.write("enabled=true\nuiRetainExclude=A,B\n"));
-        assert Settings.text("uiRetainExclude", "x").equals("A,B") && Settings.text("nope", "d").equals("d");
+        assert Settings.text("uiRetainExclude", "x").equals("A,B") && Settings.text("zoomEase", "d").equals("d");
         assert Settings.flag("uiVerify") && Settings.flag("uiRetainedMods") && !Settings.flag("uiRetained") && !Settings.flag("uiRetainCheck");
         UiRetain.init();
         assert !UiRetain.guard.on && !UiRetain.check.on;

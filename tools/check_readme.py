@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check that every Settings key has a row in SETTINGS.md (the README's settings reference), and every row a key."""
+"""Check that every Keys declaration has a row in SETTINGS.md (the README's settings reference), and every row a key."""
 
 import argparse
 import os
@@ -11,8 +11,9 @@ ROW = re.compile(r"^\|\s*`([A-Za-z0-9_]+)`\s*\|")
 HEADING = re.compile(r"^(#{1,3})\s+(.*)$")
 
 
-def settings_keys(source):
-    return {m.group(1) for m in (KEY.match(line) for line in source.splitlines()) if m}
+def settings_keys(tsv):
+    """The key names of Dump keys: one line per template key, the name first."""
+    return {line.split("\t")[0] for line in tsv.splitlines() if line.strip()}
 
 
 def options_names(lua):
@@ -59,11 +60,11 @@ def missing(keys, readme):
 def main(argv=None):
     here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     ap = argparse.ArgumentParser()
-    ap.add_argument("--settings", default=here + "/src/pzbutter/Settings.java")
+    ap.add_argument("--keys", required=True, help="Dump keys output (TSV, name first)")
     ap.add_argument("--readme", default=here + "/SETTINGS.md")
     ap.add_argument("--options", help="Options.lua: every name in its KEYS list must be a settings key")
     args = ap.parse_args(argv)
-    with open(args.settings) as f:
+    with open(args.keys) as f:
         keys = settings_keys(f.read())
     with open(args.readme) as f:
         readme = f.read()

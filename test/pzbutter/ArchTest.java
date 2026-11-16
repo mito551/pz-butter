@@ -155,10 +155,6 @@ public final class ArchTest {
         Settings.load(SelfTest.write("enabled=true\n"));
     }
 
-    /** Side-tagged for Plan 15, no template entry on this branch. */
-    static final java.util.Set<String> RESERVED = java.util.Set.of(
-        "serverPathfinding", "serverSqliteAsyncSave", "serverUdpBuffers", "vehicleZoneKey");
-
     static void keySetsOnlyNameTemplateKeys() {
         java.util.Set<String> t = new java.util.HashSet<>();
         for (String line : Settings.DEFAULTS.split("\n")) {
@@ -174,12 +170,56 @@ public final class ArchTest {
         for (String[] ks : ModCompat.KEYS.values()) for (String k : ks) if (!k.startsWith("mod:")) sub.accept("ModCompat.KEYS", java.util.List.of(k));
         java.util.Set<String> sides = new java.util.HashSet<>(Side.serverKeys());
         sides.addAll(Side.bothKeys());
-        sides.removeAll(RESERVED);
+        java.util.Set<String> reserved = new java.util.HashSet<>();
+        for (Keys.Key k : Keys.BY_NAME.values()) if (k.doc() == null) reserved.add(k.name());
+        sides.removeAll(reserved);
         sub.accept("Side", sides);
-        for (String r : RESERVED) check(!t.contains(r), "RESERVED key now in the template, shrink RESERVED: " + r);
+        for (String r : reserved) check(!t.contains(r), "RESERVED key now in the template, shrink RESERVED: " + r);
+    }
+
+    static String golden(String name) throws Exception {
+        try (java.io.InputStream in = SelfTest.class.getResourceAsStream("golden/" + name)) {
+            return new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        }
+    }
+
+    static void templateGolden() throws Exception {
+        check(Keys.template().equals(golden("defaults.properties")), "templateGolden");
+    }
+
+    static void upgradeGolden() throws Exception {
+        java.io.File f = SelfTest.write(golden("upgrade-in.properties"));
+        Settings.load(f);
+        check(java.nio.file.Files.readString(f.toPath()).equals(golden("upgrade-out.properties")), "upgradeGolden");
+        Settings.load(SelfTest.write("enabled=true\n"));
+    }
+
+    static void keysDerivedSets() {
+        java.util.Set<String> on = new java.util.TreeSet<>();
+        for (Keys.Key k : Keys.BY_NAME.values()) if (k.type() == Keys.Type.FLAG && k.dflt().equals("true")) on.add(k.name());
+        on.remove("enabled");
+        check(on.equals(new java.util.TreeSet<>(Settings.ON_BY_DEFAULT)), "ON_BY_DEFAULT derived");
+        check(Settings.STOCK_ON.equals(java.util.Set.of("driveTreeCutaway", "glassTilesPerFrame", "translucentLightsPerFrame")), "STOCK_ON");
+        check(Side.serverKeys().equals(java.util.Set.of("serverTickLog", "serverLuaSample", "containerSendGuard", "processItemsMerge",
+            "serverPrewarm", "serverClassPrewarm", "vehicleZoneKey", "serverCellSpread", "serverNioPool", "serverUdpBuffers",
+            "serverPathfinding", "serverSqliteAsyncSave")), "Side SERVER");
+        check(Side.bothKeys().equals(java.util.Set.of("enabled", "frameLog", "modCompat", "loaderCpuFixes", "scriptParserFast",
+            "modWatchAsync", "handlerCensus")), "Side BOTH");
+    }
+
+    static void everyReadKeyIsDeclared() {
+        Settings.load(SelfTest.write("enabled=true\n"));
+        boolean threw = false;
+        try { Settings.flag("noSuchKey"); } catch (AssertionError e) { threw = true; }
+        check(threw, "undeclared key must assert under -ea");
+        Settings.forced("mod:PZButter_KI5");
     }
 
     public static void run() throws Exception {
+        templateGolden();
+        upgradeGolden();
+        keysDerivedSets();
+        everyReadKeyIsDeclared();
         keySetsOnlyNameTemplateKeys();
         forcedAnswers();
         onTripOnce();

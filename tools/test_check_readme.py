@@ -8,12 +8,7 @@ import check_readme
 
 
 class CheckReadmeTest(unittest.TestCase):
-    SETTINGS = '''private static final String DEFAULTS =
-      + "enabled=false\\n"
-      + "# comment\\n"
-      + "frameLog=false\\n"
-      + "devCensus=false\\n"
-      + "devScene=off\\n";'''
+    SETTINGS = "enabled\tFLAG\ttrue\tBOTH\tfalse\nframeLog\tFLAG\tfalse\tBOTH\tfalse\ndevCensus\tFLAG\tfalse\tCLIENT\tfalse\ndevScene\tMODE\toff\tCLIENT\tfalse\n"
 
     def readme(self, body):
         return "## Settings\n\n| Key | What it does |\n|---|---|\n" + body + "\n## Mods\n"
