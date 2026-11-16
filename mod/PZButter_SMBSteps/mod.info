@@ -1,0 +1,6 @@
+name=PZ Butter fix: SMB Steps
+id=PZButter_SMBSteps
+versionMin=42.21
+require=\SMB_steps
+description=Load-after patch for SMB Steps. Takes SMB Steps' two network handlers off their events in single player.
+loadModAfter=SMB_steps
