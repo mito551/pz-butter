@@ -1,5 +1,6 @@
 --[[
-    IS_Perf: load-after patch for ImmersiveSnow. Currently changes nothing.
+    IS_Perf: load-after patch for ImmersiveSnow. This file changes nothing; the patches are PZB_IS_DecalPark.lua (decal
+    renderers parked while every decal buffer is empty) and PZB_IS_VehicleStride.lua (vehicle snow called every 8th frame while asleep).
 
     It used to move every ISnow.listen handler of OnTick, OnTickEvenPaused, OnPlayerUpdate,
     OnPostRender and RenderOpaqueObjectsInWorld behind one listener per event, calling each
