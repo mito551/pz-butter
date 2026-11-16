@@ -31,6 +31,11 @@ final class LogSink implements Closeable {
         ch = open();
     }
 
+    /** A header line and the lines under it, joined by newline; no trailing blank line when there are none. */
+    static String block(String header, java.util.List<String> lines) {
+        return lines.isEmpty() ? header : header + "\n" + String.join("\n", lines);
+    }
+
     /** Appends text and one newline, platform charset, creating the parent directory. No rotation. */
     static void append(File f, String text) throws IOException {
         File p = f.getAbsoluteFile().getParentFile();

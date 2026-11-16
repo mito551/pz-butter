@@ -359,7 +359,21 @@ public final class ArchTest {
         check(threw, "armRejectsNonKey");
     }
 
+    static void chunkPacerLineIgnoresLocale() {
+        Locale old = Locale.getDefault();
+        Locale.setDefault(Locale.GERMANY);
+        try { check(ChunkPacer.drain().contains("mean 0.00 ms"), "chunkPacerLineIgnoresLocale: " + ChunkPacer.drain()); }
+        finally { Locale.setDefault(old); }
+    }
+
+    static void emptyBlockHasNoBlankLine() {
+        check(LogSink.block("# 1", java.util.List.of()).equals("# 1"), "empty block");
+        check(LogSink.block("# 1", java.util.List.of("a", "b")).equals("# 1\na\nb"), "block");
+    }
+
     public static void run() throws Exception {
+        chunkPacerLineIgnoresLocale();
+        emptyBlockHasNoBlankLine();
         armReadsItsKey();
         armRejectsNonKey();
         deliveryWrongThreadIsNoop();
