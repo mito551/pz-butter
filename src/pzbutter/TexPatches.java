@@ -12,6 +12,7 @@ import me.zed_0xff.zombie_buddy.Patch;
  * collector scans an ordered snapshot instead of the live table (chatIconsRace).
  */
 @Uses({"chatIconsRace"})
+@On(Threads.Kind.ANY)
 public final class TexPatches {
     private TexPatches() {}
 

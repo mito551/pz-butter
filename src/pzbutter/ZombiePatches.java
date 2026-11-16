@@ -9,6 +9,7 @@ import me.zed_0xff.zombie_buddy.Patch;
  * public members: each holder's advice is one call into a public static shim here, which catches its own Throwable into the
  * feature's Guard. Every shim acts only on the game thread (except the pure ones: the facing and stats shims run on any) and returns at its first static read while its key is off.
  */
+@On(Threads.Kind.ANY)
 public final class ZombiePatches {
     private ZombiePatches() {}
 
@@ -173,6 +174,7 @@ public final class ZombiePatches {
 
     @Patch(className = "zombie.iso.IsoWorld", methodName = "sceneCullZombies")
     @Uses({"numberZombiesBlended", "zombieLodFixed3d", "zombieModelAddBudgetUs", "entityTiming", "zombieCullSortFast"})
+    @On(Threads.Kind.MAIN)
     public static class SceneCull {
         @Patch.OnEnter
         public static void enter() { ZombiePatches.onCullEnter(); }
@@ -228,6 +230,7 @@ public final class ZombiePatches {
     /** The private classifier; no onThrowable, so its own exception passes unchanged. */
     @Patch(className = "zombie.MovingObjectUpdateScheduler", methodName = "getUpdateSchedulerSimulationLevelForObject")
     @Uses({"zombieSimLodTiles", "zombieSimLodSteps"})
+    @On(Threads.Kind.MAIN)
     public static class SimLevel {
         @Patch.OnExit
         public static void exit(@Patch.This Object s, @Patch.Argument(0) Object obj,
@@ -278,6 +281,7 @@ public final class ZombiePatches {
     /** IsoAnimal declares its own updateLOS, so only IsoPlayer's body is instrumented. */
     @Patch(className = "zombie.characters.IsoPlayer", methodName = "updateLOS")
     @Uses({"playerLosFast", "entityTiming"})
+    @On(Threads.Kind.MAIN)
     public static class UpdateLos {
         @Patch.OnEnter
         public static void enter(@Patch.This Object self) { ZombiePatches.onLosEnter(self); }
@@ -301,6 +305,7 @@ public final class ZombiePatches {
     /** Both compare overloads (the typed one and the bridge); every other comparator and every call outside a cull runs stock. */
     @Patch(className = "zombie.iso.IsoWorld$CompScoreToPlayer", methodName = "compare")
     @Uses({"zombieCullSortFast"})
+    @On(Threads.Kind.MAIN)
     public static class CullSortCompare {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self, @Patch.Argument(0) Object a, @Patch.Argument(1) Object b,
@@ -404,6 +409,7 @@ public final class ZombiePatches {
     /** MovingObjectUpdateScheduler.startFrame: sorts every object into its update tier (the classify phase). */
     @Patch(className = "zombie.MovingObjectUpdateScheduler", methodName = "startFrame")
     @Uses({"entityTiming"})
+    @On(Threads.Kind.MAIN)
     public static class SchedStart {
         @Patch.OnEnter
         public static void enter() { ZombiePatches.onSchedEnter(EntityTiming.CLASSIFY); }
@@ -415,6 +421,7 @@ public final class ZombiePatches {
     /** MovingObjectUpdateScheduler.update: the four-step update of every due object. */
     @Patch(className = "zombie.MovingObjectUpdateScheduler", methodName = "update")
     @Uses({"entityTiming"})
+    @On(Threads.Kind.MAIN)
     public static class SchedUpdate {
         @Patch.OnEnter
         public static void enter() { ZombiePatches.onSchedEnter(EntityTiming.UPDATE); }
@@ -426,6 +433,7 @@ public final class ZombiePatches {
     /** MovingObjectUpdateScheduler.postupdate: movement commit and animation of every due object. */
     @Patch(className = "zombie.MovingObjectUpdateScheduler", methodName = "postupdate")
     @Uses({"entityTiming"})
+    @On(Threads.Kind.MAIN)
     public static class SchedPost {
         @Patch.OnEnter
         public static void enter() { ZombiePatches.onSchedEnter(EntityTiming.POSTUPDATE); }
@@ -538,6 +546,7 @@ public final class ZombiePatches {
 
     @Patch(className = "zombie.core.skinnedmodel.animation.AnimationPlayer", methodName = "updateAnimation_StandardAnimation")
     @Uses({"zombieAnimDistantSkip", "zombieBoneSkipOffscreen"})
+    @On(Threads.Kind.MAIN)
     public static class AnimStandard {
         @Patch.OnEnter
         public static void enter(@Patch.This Object self) { ZombiePatches.onAnimEnter(self, FrameClock.frameNo); }

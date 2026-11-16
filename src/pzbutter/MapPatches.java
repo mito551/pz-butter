@@ -22,6 +22,7 @@ import zombie.worldMap.streets.WorldMapStreetsV1;
  * World map hooks (MapFast), one holder per game method; each advice is one call to a public static method here
  * (advice is inlined into the game class, so it may only reach public members).
  */
+@On(Threads.Kind.ANY)
 public final class MapPatches {
     private MapPatches() {}
 

@@ -10,6 +10,7 @@ import me.zed_0xff.zombie_buddy.Patch;
  * otherwise 1 ms. lowerCpuMode = 0 / anything unreadable = stock.
  */
 @Uses({"lowerCpuMode"})
+@On(Threads.Kind.ANY)
 public final class CpuPatches {
     public static final Guard guard = new Guard("lowerCpuMode");
 

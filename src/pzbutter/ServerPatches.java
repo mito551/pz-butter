@@ -21,6 +21,7 @@ import zombie.iso.IsoCell;
  *   3554  goto 2822, sleep after the tick
  * </pre>
  */
+@On(Threads.Kind.ANY)
 public final class ServerPatches {
     private ServerPatches() {}
 

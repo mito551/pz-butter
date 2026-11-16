@@ -1,6 +1,7 @@
 package pzbutter;
 
 /** Plan 13 dev hooks (devMark, devScene, ...). */
+@On(Threads.Kind.ANY)
 public final class DevPatches {
     private DevPatches() {}
 

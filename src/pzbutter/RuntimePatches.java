@@ -2,6 +2,7 @@ package pzbutter;
 
 import me.zed_0xff.zombie_buddy.Patch;
 
+@On(Threads.Kind.ANY)
 public final class RuntimePatches {
     private RuntimePatches() {}
 

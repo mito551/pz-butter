@@ -15,6 +15,7 @@ import zombie.network.ZomboidNetData;
  * main loop.
  */
 @Uses({"netStats"})
+@On(Threads.Kind.ANY)
 public final class NetStatsPatches {
     private NetStatsPatches() {}
 

@@ -13,6 +13,7 @@ import fmod.fmod.FMODManager;
  * Sound hooks (Plan 4), one holder per game method; each advice is one call to a public static method here
  * (advice is inlined into the game class, so it may only reach public members).
  */
+@On(Threads.Kind.ANY)
 public final class SoundPatches {
     private SoundPatches() {}
 

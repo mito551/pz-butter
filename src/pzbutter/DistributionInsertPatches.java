@@ -4,6 +4,7 @@ import me.zed_0xff.zombie_buddy.Patch;
 
 /** Advice hook for LTPE-3 virtual insertion: runs after the game parses item distributions. */
 @Uses({"ltpeVirtualInsertion"})
+@On(Threads.Kind.ANY)
 public final class DistributionInsertPatches {
     private DistributionInsertPatches() {}
 

@@ -12,6 +12,7 @@ import me.zed_0xff.zombie_buddy.Patch;
  * (advice is inlined into the game class, so it may only reach public members). Methods that already have a Plan 5a
  * holder keep it in WorldPatches and get the new advice composed in.
  */
+@On(Threads.Kind.ANY)
 public final class ChunkPatches {
     private ChunkPatches() {}
 

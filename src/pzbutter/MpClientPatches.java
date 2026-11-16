@@ -15,6 +15,7 @@ import zombie.vehicles.VehicleInterpolation;
 import zombie.vehicles.VehicleManager;
 
 /** Game seams for the MP client rows of Plan 15. */
+@On(Threads.Kind.ANY)
 public final class MpClientPatches {
 
     private MpClientPatches() {}

@@ -11,6 +11,7 @@ import zombie.ui.UIManager;
  * UI hooks, one holder per game method; each advice is one call to a public static method here
  * (advice is inlined into the game class, so it may only reach public members).
  */
+@On(Threads.Kind.ANY)
 public final class UiPatches {
     private UiPatches() {}
 
@@ -72,6 +73,7 @@ public final class UiPatches {
 
     @Patch(className = "zombie.ui.TextManager", methodName = "MeasureStringX")
     @Uses({"textWidthCache"})
+    @On(Threads.Kind.MAIN)
     public static class MeasureX {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self, @Patch.Argument(0) Object font, @Patch.Argument(1) String text,
@@ -207,6 +209,7 @@ public final class UiPatches {
 
     @Patch(className = "se.krka.kahlua.integration.expose.caller.MethodCaller", methodName = "call")
     @Uses({"uiCensus", "uiRetained", "uiRetainCheck"})
+    @On(Threads.Kind.MAIN)
     public static class JavaCall {
         @Patch.OnEnter
         public static void enter(@Patch.This Object caller, @Patch.Argument(0) Object self, @Patch.Argument(2) Object args) {
@@ -219,6 +222,7 @@ public final class UiPatches {
 
     @Patch(className = "se.krka.kahlua.integration.expose.ReturnValues", methodName = "push")
     @Uses({"uiCensus", "uiRetained", "uiRetainCheck"})
+    @On(Threads.Kind.MAIN)
     public static class JavaAnswer {
         @Patch.OnEnter
         public static void enter(@Patch.Argument(0) Object answer) { onJavaAnswer(answer); }
@@ -226,6 +230,7 @@ public final class UiPatches {
 
     @Patch(className = "se.krka.kahlua.stdlib.OsLib", methodName = "call")
     @Uses({"uiCensus", "uiRetained", "uiRetainCheck"})
+    @On(Threads.Kind.MAIN)
     public static class OsCall {
         @Patch.OnEnter
         public static void enter() { onVolatileCall(); }
@@ -233,6 +238,7 @@ public final class UiPatches {
 
     @Patch(className = "se.krka.kahlua.stdlib.RandomLib", methodName = "call")
     @Uses({"uiCensus", "uiRetained", "uiRetainCheck"})
+    @On(Threads.Kind.MAIN)
     public static class RandomCall {
         @Patch.OnEnter
         public static void enter() { onVolatileCall(); }
@@ -240,6 +246,7 @@ public final class UiPatches {
 
     @Patch(className = "zombie.ui.UIElement", methodName = "DrawItemIcon")
     @Uses({"uiCensus", "uiRetained", "uiRetainCheck"})
+    @On(Threads.Kind.MAIN)
     public static class ItemIcon {
         @Patch.OnEnter
         public static void enter(@Patch.Argument(0) Object item) { onItemIcon(item); }
@@ -247,6 +254,7 @@ public final class UiPatches {
 
     @Patch(className = "zombie.ui.UIManager", methodName = "render")
     @Uses({"uiTiming", "uiRetained", "uiRetainCheck"})
+    @On(Threads.Kind.MAIN)
     public static class UiRender {
         @Patch.OnEnter
         public static void enter() { onUiRenderEnter(); }
@@ -257,6 +265,7 @@ public final class UiPatches {
 
     @Patch(className = "zombie.ui.UIElement", methodName = "render")
     @Uses({"uiTiming", "uiCensus", "uiRetained", "uiRetainCheck"})
+    @On(Threads.Kind.MAIN)
     public static class ElementRender {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object element, @Patch.Local("r") Object r) {
@@ -272,6 +281,7 @@ public final class UiPatches {
 
     @Patch(className = "zombie.core.logger.ExceptionLogger", methodName = "logException")
     @Uses({"uiRetained", "uiRetainCheck"})
+    @On(Threads.Kind.MAIN)
     public static class LuaError {
         @Patch.OnEnter
         public static void enter() { onLuaError(); }

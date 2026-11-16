@@ -12,6 +12,7 @@ import zombie.scripting.objects.ScriptModule;
  * Script engine hooks. ScriptManager.FindItem's module loop never targets the iterated module
  * (only the pre-loop module), so its result cannot differ from the pre-loop one.
  */
+@On(Threads.Kind.ANY)
 public final class ScriptPatches {
     private ScriptPatches() {}
 

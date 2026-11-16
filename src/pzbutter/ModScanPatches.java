@@ -24,6 +24,7 @@ import java.util.Map;
  * root (a link or junction, a {@code %} or non-ASCII name, a {@code .}/{@code ..} segment, a trailing {@code .} or space, an
  * unreadable folder) is handed back to the game's code whole.
  */
+@On(Threads.Kind.ANY)
 public final class ModScanPatches {
     private ModScanPatches() {}
 

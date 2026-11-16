@@ -12,6 +12,7 @@ import me.zed_0xff.zombie_buddy.Patch;
  * {@code Enum.valueOf} or a linear scan; same answer for a name that exists and for one that does not.
  */
 @Uses({"enumParseCache"})
+@On(Threads.Kind.ANY)
 public final class EnumPatches {
     private EnumPatches() {}
 

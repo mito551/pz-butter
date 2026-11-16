@@ -15,6 +15,7 @@ import me.zed_0xff.zombie_buddy.Patch;
  * load and nothing runs.
  */
 @Uses({"viewpointPartsSum"})
+@On(Threads.Kind.ANY)
 public final class ViewpointPatches {
     /** Slot order = the seven snapshot calls inside FP.captureWorld, same keys as the SPEC. */
     static final String[] LIGHT_NAMES = {

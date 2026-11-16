@@ -30,6 +30,7 @@ import zombie.input.MouseStateCache;
  * (ZombieBuddy gives no order between separate advices on one method). ZombieBuddy inlines advice into the
  * game class, so each advice is one call to a public static method here; those do the work and catch Throwable.
  */
+@On(Threads.Kind.ANY)
 public final class DeliveryPatches {
     private DeliveryPatches() {}
 
@@ -654,6 +655,7 @@ public final class DeliveryPatches {
 
     @Patch(className = "org.lwjglx.opengl.Display", methodName = "swapBuffers")
     @Uses({"gpuMaxFrames", "presentPacing", "vblankLock", "frameStartGate", "reflexSleep", "vrrCap", "vsyncAdaptive", "vrr", "borderlessFullscreen", "persistentVbo", "bakeNoSync", "bakeBudgetGpu", "gpuPstate"})
+    @On(Threads.Kind.RENDER)
     public static class Swap {
         @Patch.OnEnter
         public static void enter() { onSwapStart(); }

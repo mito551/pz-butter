@@ -7,6 +7,7 @@ import me.zed_0xff.zombie_buddy.Patch;
  * members: each holder's advice is one call into a public static shim here, which catches its own Throwable into the feature's Guard.
  * Every shim returns at its first static read while its key is off.
  */
+@On(Threads.Kind.ANY)
 public final class GpuPatches {
     private GpuPatches() {}
 

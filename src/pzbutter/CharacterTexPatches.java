@@ -18,6 +18,7 @@ import zombie.core.textures.TextureCombinerShaderParam;
  * re-run the same short stock bodies with the cached string.
  */
 @Uses({"characterTexturePaths"})
+@On(Threads.Kind.ANY)
 public final class CharacterTexPatches {
     private CharacterTexPatches() {}
 

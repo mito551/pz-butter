@@ -11,6 +11,7 @@ import zombie.core.skinnedmodel.animation.AnimationTrack;
  * members: each holder's advice is one call into a public static shim here, which catches its own Throwable into the
  * feature's Guard.
  */
+@On(Threads.Kind.ANY)
 public final class VehiclePatches {
     private VehiclePatches() {}
 

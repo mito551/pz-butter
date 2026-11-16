@@ -4,6 +4,7 @@ import java.lang.invoke.VarHandle;
 import me.zed_0xff.zombie_buddy.Patch;
 
 /** PlayerCamera.update holder (game thread: IsoPlayer.updateInternal2 1035, IsoCamera.updateAll). */
+@On(Threads.Kind.ANY)
 public final class CameraPatches {
     private CameraPatches() {}
 

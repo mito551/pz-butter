@@ -3,10 +3,12 @@ package pzbutter;
 import me.zed_0xff.zombie_buddy.Patch;
 
 @Uses({"luaWorkerGate", "luaFileWriteThrottle", "logDedupe", "luaBudget", "luaTiming", "frameStartGate", "presentPacing", "reflexSleep", "bakeScheduler", "lightSwitchCheckFrames", "gridStackInterval", "roofHideDebounceFrames", "soundTickHz", "mapStreetMemo", "mapStreetCache", "textWidthCache", "uiTiming", "uiCensus", "uiRetained", "uiRetainCheck", "entityTiming", "spikeContext", "spikeThresholdMs", "spikeContextWindowMs", "hitchSampler", "stallProbe"})
+@On(Threads.Kind.ANY)
 public final class Patches {
     private Patches() {}
 
     @Patch(className = "zombie.GameWindow", methodName = "frameStep")
+    @On(Threads.Kind.MAIN)
     public static class Frame {
         @Patch.OnEnter
         public static void enter() { LuaPatches.onFrameYield(); DeliveryPatches.onFrameGate(); FrameClock.enter(); DeliveryPatches.onFrameStarted(); LuaBudget.frameStart(); }

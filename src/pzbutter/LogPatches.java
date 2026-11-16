@@ -7,6 +7,7 @@ import me.zed_0xff.zombie_buddy.Patch;
  * so it reaches only public members). A skipped line costs nothing further, not even the caller-prefix stack walk.
  * quietLog rides the same funnels: a message on its noise-prefix list is dropped (the game already worked around that path).
  */
+@On(Threads.Kind.ANY)
 public final class LogPatches {
     private LogPatches() {}
 

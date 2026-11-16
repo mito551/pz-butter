@@ -11,6 +11,7 @@ import zombie.vehicles.VehiclePart;
  * is not lost. All other callers go straight to the game.
  */
 @Uses({"mod:PZButter_KI5"})
+@On(Threads.Kind.ANY)
 public final class ThirdPartyPatches {
     private ThirdPartyPatches() {}
 

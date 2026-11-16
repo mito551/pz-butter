@@ -3,6 +3,7 @@ package pzbutter;
 import me.zed_0xff.zombie_buddy.Patch;
 
 /** Plan 11 world-load hooks: one holder per game method; each advice calls one public static shim here. */
+@On(Threads.Kind.ANY)
 public final class LoadPatches {
     private LoadPatches() {}
 

@@ -329,7 +329,23 @@ public final class ArchTest {
         }
     }
 
+    static void deliveryWrongThreadIsNoop() throws Exception {
+        Thread old = PresentLog.renderThread;
+        boolean guardWas = PresentLog.guard.on;
+        Thread other = new Thread(() -> { try { Thread.sleep(2000); } catch (InterruptedException e) { } });
+        other.setDaemon(true);
+        other.start();
+        try {
+            PresentLog.renderThread = other;
+            PresentLog.guard.on = true;
+            long before = PresentLog.lastSwapNs;
+            DeliveryPatches.onSwapEnd();   // called from the test thread: not the render thread
+            check(PresentLog.lastSwapNs == before, "deliveryWrongThreadIsNoop");
+        } finally { PresentLog.renderThread = old; PresentLog.guard.on = guardWas; other.interrupt(); }
+    }
+
     public static void run() throws Exception {
+        deliveryWrongThreadIsNoop();
         targetModes();
         usesMatchGolden();
         outersCoverEveryPatchFile();

@@ -16,6 +16,7 @@ import zombie.core.Core;
  * Lua-side hooks, one holder per game method; each advice is one call to a public static method here
  * (advice is inlined into the game class, so it may only reach public members).
  */
+@On(Threads.Kind.ANY)
 public final class LuaPatches {
     private LuaPatches() {}
 
@@ -101,6 +102,7 @@ public final class LuaPatches {
 
     @Patch(className = "se.krka.kahlua.j2se.KahluaTableImpl", methodName = "rawget")
     @Uses({"luaRawgetFast", "uiCensus", "uiRetained", "uiRetainCheck"})
+    @On(Threads.Kind.MAIN)
     public static class Rawget {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self, @Patch.Argument(0) Object key, @Patch.Local("v") Object v) {
@@ -124,6 +126,7 @@ public final class LuaPatches {
 
     @Patch(className = "se.krka.kahlua.j2se.KahluaTableImpl", methodName = "rawset")
     @Uses({"uiRetained", "uiRetainCheck"})
+    @On(Threads.Kind.MAIN)
     public static class Rawset {
         @Patch.OnEnter
         public static void enter(@Patch.This Object self, @Patch.Argument(0) Object key, @Patch.Argument(1) Object value) {
@@ -133,6 +136,7 @@ public final class LuaPatches {
 
     @Patch(className = "se.krka.kahlua.j2se.KahluaTableImpl", methodName = "iterator")
     @Uses({"uiCensus", "uiRetained", "uiRetainCheck"})
+    @On(Threads.Kind.MAIN)
     public static class Iterate {
         @Patch.OnEnter
         public static void enter() { onIterate(); }
@@ -211,6 +215,7 @@ public final class LuaPatches {
 
     @Patch(className = "zombie.Lua.Event", methodName = "trigger")
     @Uses({"luaBudget", "luaTiming"})
+    @On(Threads.Kind.MAIN)
     public static class Trigger {
         @Patch.OnEnter
         public static void enter(@Patch.This Object event) { onTriggerEnter(event); }
@@ -254,6 +259,7 @@ public final class LuaPatches {
     // every overload: (thread, fn, arg) ... (thread, fn, Object[]); the third argument is typed Object for all
     @Patch(className = "se.krka.kahlua.integration.LuaCaller", methodName = "protectedCallVoid")
     @Uses({"luaBudget", "luaSkipEmpty", "luaTiming", "luaWorkerGate"})
+    @On(Threads.Kind.MAIN)
     public static class Call {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(0) Object kt, @Patch.Argument(1) Object fn, @Patch.Argument(2) Object a2,

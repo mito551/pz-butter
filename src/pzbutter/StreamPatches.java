@@ -3,6 +3,7 @@ package pzbutter;
 import me.zed_0xff.zombie_buddy.Patch;
 import me.zed_0xff.zombie_buddy.Patch.OnExit;
 
+@On(Threads.Kind.ANY)
 public final class StreamPatches {
     private StreamPatches() {}
 

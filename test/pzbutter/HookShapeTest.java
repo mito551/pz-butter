@@ -41,6 +41,30 @@ final class HookShapeTest {
     static void run() throws Exception {
         selfChecks();
         hookShapes();
+        everyHolderDeclaresThread();
+        threadDeclarationsHold();
+    }
+
+    static void everyHolderDeclaresThread() {
+        for (Class<?> outer : ModCompat.OUTERS)
+            for (Class<?> c : outer.getDeclaredClasses())
+                if (c.isAnnotationPresent(me.zed_0xff.zombie_buddy.Patch.class) && Threads.of(c) == null)
+                    throw new AssertionError(outer.getSimpleName() + "." + c.getSimpleName() + " declares no thread (@On)");
+    }
+
+    /** A holder declared MAIN or RENDER reaches a Threads call of its kind (a check or an assert). */
+    static void threadDeclarationsHold() {
+        List<String> bad = new ArrayList<>();
+        for (Class<?> outer : ModCompat.OUTERS)
+            for (Class<?> c : outer.getDeclaredClasses()) {
+                if (!c.isAnnotationPresent(me.zed_0xff.zombie_buddy.Patch.class)) continue;
+                Threads.Kind k = Threads.of(c);
+                if (k == null || k == Threads.Kind.ANY) continue;
+                Set<String> calls = threadCalls(bytesOf(c.getName().replace('.', '/')), HookShapeTest::bytesOf);
+                boolean ok = k == Threads.Kind.MAIN ? calls.contains("main") || calls.contains("assertMain") : calls.contains("render") || calls.contains("assertRender");
+                if (!ok) bad.add(outer.getSimpleName() + "." + c.getSimpleName() + " is " + k + " but reaches " + calls);
+            }
+        if (!bad.isEmpty()) throw new AssertionError("thread declarations without a check:\n" + String.join("\n", bad));
     }
 
     static void hookShapes() throws Exception {
@@ -164,6 +188,32 @@ final class HookShapeTest {
             if (!covered) out.add(new Open(inv));
         }
         return out;
+    }
+
+    /** The Threads.main/render/assertMain/assertRender calls an advice reaches: its own body and pzbutter static callees, any depth. */
+    static java.util.Set<String> threadCalls(byte[] holder, Function<String, byte[]> loader) {
+        java.util.Set<String> out = new TreeSet<>();
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        ClassModel cm = ClassFile.of().parse(holder);
+        for (MethodModel mm : cm.methods()) if (adviceAnnotation(mm) != null) collectThreads(mm, loader, seen, out);
+        return out;
+    }
+
+    private static void collectThreads(MethodModel mm, Function<String, byte[]> loader, java.util.Set<String> seen, java.util.Set<String> out) {
+        CodeModel code = mm.code().orElse(null);
+        if (code == null) return;
+        for (CodeElement e : code.elementList()) {
+            if (!(e instanceof InvokeInstruction inv)) continue;
+            String owner = inv.owner().asInternalName(), name = inv.name().stringValue();
+            if (owner.equals("pzbutter/Threads") && (name.equals("main") || name.equals("render") || name.equals("assertMain") || name.equals("assertRender"))) out.add(name);
+            if (inv.opcode() != java.lang.classfile.Opcode.INVOKESTATIC || !owner.startsWith("pzbutter/")) continue;
+            String key = owner + "." + name + inv.type().stringValue();
+            if (!seen.add(key)) continue;
+            byte[] b = loader.apply(owner);
+            if (b == null) continue;
+            for (MethodModel m : ClassFile.of().parse(b).methods())
+                if (m.methodName().equals(inv.name()) && m.methodType().equals(inv.type())) collectThreads(m, loader, seen, out);
+        }
     }
 
     // ---- self-checks on synthetic classes ----

@@ -13,6 +13,7 @@ import me.zed_0xff.zombie_buddy.Patch;
  * in a per-thread memo, keyed by the square object itself (never its value),
  * alive only while that one {@code updateChunk} runs. */
 @Uses({"lightVisionOnce"})
+@On(Threads.Kind.ANY)
 public final class LightingPatches {
 
     public static final Guard guard = new Guard("lightVisionOnce");

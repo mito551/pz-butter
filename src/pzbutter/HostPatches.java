@@ -8,6 +8,7 @@ import me.zed_0xff.zombie_buddy.Patch;
  * string, inserted after -Xms/-Xmx.
  */
 @Uses({"hostJvmArgs", "hostZombieBuddy"})
+@On(Threads.Kind.ANY)
 public final class HostPatches {
 
     private HostPatches() {}

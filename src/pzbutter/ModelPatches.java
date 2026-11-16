@@ -12,6 +12,7 @@ import zombie.core.skinnedmodel.model.ModelInstance;
  * Viewpoint turns its 3D view off for the session. The loop gets a copy of the list without null-model instances,
  * only when there is one. Runs on the render thread.
  */
+@On(Threads.Kind.ANY)
 public final class ModelPatches {
     public static final Guard guard = new Guard("nullModelGuard");
 
