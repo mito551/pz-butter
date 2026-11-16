@@ -24,6 +24,9 @@ local EVENT_NAMES = {
     "OnFETick",
     "OnPreUIDraw",
     "OnPostUIDraw",
+    -- takeover only (Super Gore fix mod): routed handlers are the ones registered once at load
+    "OnZombieUpdate",
+    "LoadGridsquare",
 }
 
 local state = {}

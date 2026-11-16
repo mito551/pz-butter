@@ -57,6 +57,12 @@ assert(Census.runtime("OnTick") == 1, "runtime add counted")
 assert(#Census.list("OnTick") == 2, "runtime add not in the load-phase list")
 assert(Census.route("OnTick", function(e) return e.fn == fnE end) == nil, "runtime add not routed")
 
+-- Zombie and square events are census events too (takeover by fix mods); the census was finished above, so
+-- a new census instance is not needed: load-phase adds are exercised in the Super Gore tests with a stub route.
+assert(Census.list("OnZombieUpdate") ~= nil and Census.list("LoadGridsquare") ~= nil, "zombie and square events known")
+Events.LoadGridsquare.Add(function() end)
+assert(Census.runtime("LoadGridsquare") == 1, "LoadGridsquare wrapped")
+
 -- Fix.once is true once, then false.
 assert(Fix.once("x") == true, "once first")
 assert(Fix.once("x") == false, "once second")
