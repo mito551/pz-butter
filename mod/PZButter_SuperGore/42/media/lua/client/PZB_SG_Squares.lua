@@ -24,10 +24,16 @@ Events.OnGameStart.Add(function()
     local first, second = debris, blood
     if (rank.blood or 0) < (rank.debris or 0) then first, second = blood, debris end
     PZButter.sgSquares = true
-    Events.LoadGridsquare.Add(function(sq)
-        local wos = sq:getWorldObjects()
-        if wos and wos:size() == 0 then return end
-        first(sq); second(sq)
-    end)
+    local S = PZButterSquares
+    if S and S.add and pzbSquareMask then
+        -- the shared square mask answers "any world item?" for all mods in one Java call
+        S.add(S.MASK_WORLD_ITEMS, function(sq) first(sq); second(sq) end)
+    else
+        Events.LoadGridsquare.Add(function(sq)
+            local wos = sq:getWorldObjects()
+            if wos and wos:size() == 0 then return end
+            first(sq); second(sq)
+        end)
+    end
     print("[PZButter_SuperGore] squares on")
 end)

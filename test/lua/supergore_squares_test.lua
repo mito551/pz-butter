@@ -51,4 +51,11 @@ fire(sq(1)); assert(e.order[1] == "blood" and e.order[2] == "debris", "keeps cen
 e = setup({ D })
 assert(printed("squares off") and #Events.LoadGridsquare.cbs == 1, "onlyOneRouted: put back")
 fire(sq(0)); assert(#e.order == 1, "restored handler is the original")
+-- with the shared mask present the two handlers are registered through it, nothing of our own on the event
+PZButterSquares = { MASK_WORLD_ITEMS = 8, added = {}, add = function(m, f) PZButterSquares.added[#PZButterSquares.added + 1] = { m, f } return true end }
+pzbSquareMask = function() return 0 end
+e = setup({ D, B })
+assert(#Events.LoadGridsquare.cbs == 0 and #PZButterSquares.added == 1 and PZButterSquares.added[1][1] == 8, "maskPath")
+PZButterSquares.added[1][2](sq(1)); assert(e.order[1] == "debris" and e.order[2] == "blood", "maskPath calls both in order")
+PZButterSquares, pzbSquareMask = nil, nil
 Stubs.realPrint("ok")
