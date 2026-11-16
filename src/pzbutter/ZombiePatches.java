@@ -92,7 +92,7 @@ public final class ZombiePatches {
         if (CullSort.guard.on) CullSort.begin();
         boolean timing = EntityTiming.guard.on;
         if (!timing && !ZombieLod.blendGuard.on && !ZombieLod.capGuard.on && !ZombieLod.budgetGuard.on) return;
-        if (Thread.currentThread() != FrameClock.mainThread) return;
+        if (!Threads.main()) return;
         if (timing) {
             try { EntityTiming.begin(EntityTiming.CULL, System.nanoTime()); }
             catch (Throwable t) { EntityTiming.guard.fail(t); }
@@ -113,7 +113,7 @@ public final class ZombiePatches {
         }
         if (EntityTiming.guard.on) {
             try {
-                if (Thread.currentThread() == FrameClock.mainThread) EntityTiming.end(EntityTiming.CULL, System.nanoTime());
+                if (Threads.main()) EntityTiming.end(EntityTiming.CULL, System.nanoTime());
             } catch (Throwable t) { EntityTiming.guard.fail(t); }
         }
     }
@@ -200,7 +200,7 @@ public final class ZombiePatches {
     public static zombie.UpdateSchedulerSimulationLevel onSimLevel(Object scheduler, Object obj, zombie.UpdateSchedulerSimulationLevel ret) {
         if (!ZombieLod.simGuard.on || ret == null) return ret;
         try {
-            if (Thread.currentThread() != FrameClock.mainThread) return ret;
+            if (!Threads.main()) return ret;
             if (ret == zombie.UpdateSchedulerSimulationLevel.SIXTEENTH) return ret;
             if (!((zombie.MovingObjectUpdateScheduler) scheduler).isEnabled() || zombie.network.GameServer.server) return ret;
             zombie.iso.IsoMovingObject o = (zombie.iso.IsoMovingObject) obj;
@@ -247,12 +247,12 @@ public final class ZombiePatches {
         if (!losGuard.on && !timing) return;
         if (timing) {
             try {
-                if (Thread.currentThread() == FrameClock.mainThread) EntityTiming.begin(EntityTiming.SIGHT, System.nanoTime());
+                if (Threads.main()) EntityTiming.begin(EntityTiming.SIGHT, System.nanoTime());
             } catch (Throwable t) { EntityTiming.guard.fail(t); }
         }
         if (!losGuard.on) return;
         try {
-            if (Thread.currentThread() != FrameClock.mainThread) return;
+            if (!Threads.main()) return;
             zombie.characters.IsoPlayer p = (zombie.characters.IsoPlayer) player;
             java.util.Stack<zombie.iso.IsoMovingObject> s = p.getLastSpotted();
             if (s != null && !(s instanceof SpottedStack)) {
@@ -266,7 +266,7 @@ public final class ZombiePatches {
     public static void onLosExit() {
         if (!EntityTiming.guard.on) return;
         try {
-            if (Thread.currentThread() == FrameClock.mainThread) EntityTiming.end(EntityTiming.SIGHT, System.nanoTime());
+            if (Threads.main()) EntityTiming.end(EntityTiming.SIGHT, System.nanoTime());
         } catch (Throwable t) { EntityTiming.guard.fail(t); }
     }
 
@@ -338,7 +338,7 @@ public final class ZombiePatches {
     public static void onSchedEnter(int phase) {
         if (!EntityTiming.guard.on) return;
         try {
-            if (Thread.currentThread() == FrameClock.mainThread) EntityTiming.begin(phase, System.nanoTime());
+            if (Threads.main()) EntityTiming.begin(phase, System.nanoTime());
         } catch (Throwable t) { EntityTiming.guard.fail(t); }
     }
 
@@ -346,7 +346,7 @@ public final class ZombiePatches {
     public static void onSchedExit(int phase) {
         if (!EntityTiming.guard.on) return;
         try {
-            if (Thread.currentThread() != FrameClock.mainThread) return;
+            if (!Threads.main()) return;
             EntityTiming.end(phase, System.nanoTime());
             if (phase == EntityTiming.CLASSIFY) EntityTiming.zombies(zombieCount());
         } catch (Throwable t) { EntityTiming.guard.fail(t); }
@@ -369,7 +369,7 @@ public final class ZombiePatches {
         if (SceneDriver.sceneSet()) SceneDriver.tick(System.currentTimeMillis());
         if (SceneDriver.autoContinue()) SceneDriver.autoContinueTick();
         if (RuntimeFixes.gcGuard.on) {
-            if (Thread.currentThread() == FrameClock.mainThread) {
+            if (Threads.main()) {
                 try { RuntimeFixes.tick(System.nanoTime()); }
                 catch (Throwable t) { RuntimeFixes.gcGuard.fail(t); }
             }
@@ -377,7 +377,7 @@ public final class ZombiePatches {
         boolean timing = EntityTiming.guard.on;
         boolean stream = ChunkPacer.guard.on || VehicleFixes.animGuard.on || RecalcMemo.guard.on || StreamWake.timing || StreamWake.guard.on;
         if (!timing && !ZombieStats.guard.on && !stream) return;
-        if (Thread.currentThread() != FrameClock.mainThread) return;
+        if (!Threads.main()) return;
         long now = System.nanoTime();
         if (timing) {
             try { EntityTiming.frameEnd(now, System.currentTimeMillis(), FrameClock.frameNo); }
@@ -429,7 +429,7 @@ public final class ZombiePatches {
     public static void onAnimEnter(Object self, long frameNo) {
         AnimSkip.skipping = false;
         if (!AnimSkip.distGuard.on && !AnimSkip.offGuard.on) return;
-        if (Thread.currentThread() != FrameClock.mainThread) return;
+        if (!Threads.main()) return;
         // track whether the off-screen guard was the trigger, for failure attribution
         boolean offTriggered = false;
         try {

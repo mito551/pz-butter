@@ -134,7 +134,7 @@ final class CullSort {
 
     /** IsoWorld.sceneCullZombies entry (game thread, key on): opens the table. */
     static void begin() {
-        if (!guard.on || Thread.currentThread() != FrameClock.mainThread) return;
+        if (!guard.on || !Threads.main()) return;
         memo.clear();
         active = true;
     }
@@ -155,7 +155,7 @@ final class CullSort {
 
     static int compare(Object self, Object a, Object b) throws Throwable {
         if (!active || !guard.on || self == null || self.getClass() != scoreClass) return NO_ANSWER;
-        if (Thread.currentThread() != FrameClock.mainThread) return NO_ANSWER;
+        if (!Threads.main()) return NO_ANSWER;
         if (stock == null) {
             bind((Comparator<?>) self);
             Log.say("zombieCullSortFast: bound to the game's cull comparator");

@@ -106,22 +106,21 @@ final class UiCensus {
         if (on) for (String c : TARGETS) Main.classPresent(c);
     }
 
-    private static boolean mainThread() { return Thread.currentThread() == FrameClock.mainThread; }
 
     /** The hooks' first check: the feature is on and this is the main thread. */
-    static boolean active() { return guard.on && mainThread(); }
+    static boolean active() { return guard.on && Threads.main(); }
 
     // ---- events (main thread) ----
 
     /** An element's render starts. It is named as uiTiming names it (a window, or a panel inside one). */
     static void elementEnter(Object element) {
-        if (!mainThread()) return;
+        if (!Threads.main()) return;
         elementEnterNamed(element, UiTiming.nameOf(element));
     }
 
     /** The same with the name given by the caller (tests). */
     static void elementEnterNamed(Object element, String name) {
-        if (!mainThread()) return;
+        if (!Threads.main()) return;
         depth++;
         if (depth <= MAX_DEPTH) frames[depth - 1].open(element, name, UiTiming.clock.getAsLong());
         frames[0].entries++;
@@ -132,7 +131,7 @@ final class UiCensus {
      * reusable time (its whole time when stable, else what its panels could reuse). Then it goes to its window or parent.
      */
     static void elementExit(Object element) {
-        if (!mainThread() || depth == 0) return;
+        if (!Threads.main() || depth == 0) return;
         if (depth > MAX_DEPTH) { depth--; return; }   // untracked level: nothing to check
         int i = depth - 1;
         while (i >= 0 && frames[i].element != element) i--;
@@ -153,7 +152,7 @@ final class UiCensus {
 
     /** A Java method called from Lua starts. */
     static void noteCall(String methodName) {
-        if (!mainThread()) return;
+        if (!Threads.main()) return;
         if (callDepth < MAX_DEPTH) callNames[callDepth] = methodName;
         callDepth++;
         if (depth == 0) return;
@@ -165,7 +164,7 @@ final class UiCensus {
     }
 
     static void callExit() {
-        if (mainThread() && callDepth > 0) callDepth--;
+        if (Threads.main() && callDepth > 0) callDepth--;
     }
 
     /**
@@ -173,7 +172,7 @@ final class UiCensus {
      * call (key is that call's name, identical to currentCall()). A mouse answer counts only inside the element.
      */
     static void noteRead(Object key, Object value) {
-        if (!mainThread() || key == null || depth == 0) return;
+        if (!Threads.main() || key == null || depth == 0) return;
         Frame f = top();
         if (key == currentCall() && kind((String) key) == MOUSE && !mouseInside(f.element)) return;
         f.hash = mix(f.hash, key, value);
@@ -182,7 +181,7 @@ final class UiCensus {
 
     /** A table iteration: the render is live. */
     static void noteIterate() {
-        if (!mainThread() || depth == 0) return;
+        if (!Threads.main() || depth == 0) return;
         Frame f = top();
         f.iterations++;
         f.volatileSeen = true;
@@ -190,12 +189,12 @@ final class UiCensus {
 
     /** A call that reads the clock or random numbers (os.*, math.random): the render is live. */
     static void noteVolatile() {
-        if (!mainThread() || depth == 0) return;
+        if (!Threads.main() || depth == 0) return;
         top().volatileSeen = true;
     }
 
     static void noteItemIcon() {
-        if (!mainThread() || depth == 0) return;
+        if (!Threads.main() || depth == 0) return;
         top().itemIcons++;
     }
 

@@ -79,7 +79,7 @@ public final class DevMarks {
 
     public static void poll() {
         if (!guard.on) return;
-        if (Thread.currentThread() != FrameClock.mainThread) return;
+        if (!Threads.main()) return;
         try {
             keyboardReads++;
             if (zombie.input.GameKeyboard.isKeyPressed(key)) {

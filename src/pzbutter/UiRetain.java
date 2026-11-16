@@ -514,7 +514,6 @@ final class UiRetain {
 
     // ---- render hooks (main thread) ----
 
-    private static boolean main() { return Thread.currentThread() == FrameClock.mainThread; }
 
     static void fail(Throwable t) {
         abort();
@@ -542,7 +541,7 @@ final class UiRetain {
 
     /** UIElement.render entry. True: the window was replayed and the stock render must be skipped. */
     static boolean onRenderEnter(UIElement e) {
-        if (!any || !main()) return false;
+        if (!any || !Threads.main()) return false;
         try {
             if (children) return enterChild(e);
             if (root != null) {
@@ -556,7 +555,7 @@ final class UiRetain {
 
     /** UIElement.render exit, for a render that was not replayed. threw: the render ended with an exception. */
     static void onRenderExit(UIElement e, boolean threw) {
-        if (!main()) return;
+        if (!Threads.main()) return;
         try {
             if (children) { exitChild(e, threw); return; }
             if (root == null) return;
@@ -902,13 +901,13 @@ final class UiRetain {
 
     /** A Lua table read by the open window. */
     static void noteRead(Object table, Object key, Object value) {
-        if (!noting || suspended || !main()) return;
+        if (!noting || suspended || !Threads.main()) return;
         rec.reads.add(table, key, value);
     }
 
     /** A Java method called from Lua starts. A getter is kept with a copy of its arguments (Kahlua reuses the array). */
     static void noteCall(Object caller, Object self, Object args) {
-        if (!noting || suspended || !main()) return;
+        if (!noting || suspended || !Threads.main()) return;
         Call c = null;
         CallInfo ci = info(caller);
         if (ci == null || caller instanceof AbstractCaller ac && ac.needsMultipleReturnValues()) rec.volatileSeen = true;   // cannot tell what it is, or it answers with several values
@@ -925,12 +924,12 @@ final class UiRetain {
     }
 
     static void callExit() {
-        if (noting && callDepth > 0 && main()) callDepth--;
+        if (noting && callDepth > 0 && Threads.main()) callDepth--;
     }
 
     /** A Java answer for Lua: the answer of the innermost open getter. */
     static void noteAnswer(Object value) {
-        if (!noting || suspended || callDepth == 0 || !main()) return;
+        if (!noting || suspended || callDepth == 0 || !Threads.main()) return;
         Call c = pending[Math.min(callDepth, pending.length) - 1];
         if (c == MOUSE_CALL) return;
         if (c == null) { rec.volatileSeen = true; return; }   // an answer nobody can check again
@@ -944,7 +943,7 @@ final class UiRetain {
 
     /** A Lua table write by the open window: one that changes what the table holds makes the window live. */
     static void noteWrite(Object table, Object key, Object value) {
-        if (!noting || suspended || !main()) return;
+        if (!noting || suspended || !Threads.main()) return;
         suspended = true;
         boolean same;
         try { same = same(((KahluaTable) table).rawget(key), value); }
@@ -959,18 +958,18 @@ final class UiRetain {
 
     /** The window reads the clock, random numbers or iterates a table: it is live. */
     static void noteVolatile() {
-        if (!noting || suspended || !main()) return;
+        if (!noting || suspended || !Threads.main()) return;
         rec.volatileSeen = true;
     }
 
     static void noteItemIcon(Object item) {
-        if (!noting || suspended || item == null || !main()) return;
+        if (!noting || suspended || item == null || !Threads.main()) return;
         rec.addIcon(new Icon((InventoryItem) item));
     }
 
     /** Lua logged an exception: whatever this render drew is not kept. */
     static void noteError() {
-        if (!noting || suspended || !main()) return;
+        if (!noting || suspended || !Threads.main()) return;
         rec.errorSeen = true;
     }
 
@@ -984,18 +983,18 @@ final class UiRetain {
     private static final boolean[] trackAnswered = new boolean[64];
 
     static void callTrackEnter(Object self) {
-        if (!any || !main()) return;
+        if (!any || !Threads.main()) return;
         if (trackDepth < trackSelf.length) { trackSelf[trackDepth] = self; trackAnswered[trackDepth] = false; }
         trackDepth++;
     }
 
     static void callTrackAnswer() {
-        if (!any || !main() || trackDepth == 0 || trackDepth > trackAnswered.length) return;
+        if (!any || !Threads.main() || trackDepth == 0 || trackDepth > trackAnswered.length) return;
         trackAnswered[trackDepth - 1] = true;
     }
 
     static void callTrackExit() {
-        if (!any || !main() || trackDepth == 0) return;
+        if (!any || !Threads.main() || trackDepth == 0) return;
         trackDepth--;
         if (trackDepth >= trackSelf.length || trackAnswered[trackDepth]) return;   // a getter (answered) or beyond the table
         Object self = trackSelf[trackDepth];

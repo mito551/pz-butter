@@ -48,31 +48,30 @@ final class LuaTiming {
         curFrame = 1;
     }
 
-    private static boolean mainThread() { return Thread.currentThread() == FrameClock.mainThread; }
 
     static void eventEnter(Object event) {
-        if (!mainThread()) return;
+        if (!Threads.main()) return;
         noteFrame();
         if (eventDepth < MAX_DEPTH) events[eventDepth] = event;
         eventDepth++;
     }
 
     static void eventExit() {
-        if (!mainThread() || eventDepth == 0) return;
+        if (!Threads.main() || eventDepth == 0) return;
         eventDepth--;
         if (eventDepth < MAX_DEPTH) events[eventDepth] = null;
     }
 
     /** A call starts; a skipped call is pushed too (without timing), so every exit pops one. */
     static void callEnter(Object fn, boolean skipped) {
-        if (!mainThread()) return;
+        if (!Threads.main()) return;
         noteFrame();
         if (depth < MAX_DEPTH) { fns[depth] = skipped ? null : fn; starts[depth] = System.nanoTime(); }
         depth++;
     }
 
     static void callExit() {
-        if (!mainThread() || depth == 0) return;
+        if (!Threads.main() || depth == 0) return;
         depth--;
         if (depth >= MAX_DEPTH) return;
         Object fn = fns[depth];

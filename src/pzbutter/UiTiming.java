@@ -50,35 +50,34 @@ final class UiTiming {
 
     static void init() { guard.on = Settings.flag("uiTiming"); }
 
-    private static boolean mainThread() { return Thread.currentThread() == FrameClock.mainThread; }
 
     static void uiEnter() {
-        if (!mainThread()) return;
+        if (!Threads.main()) return;
         uiStartNs = clock.getAsLong();
         uiOpen = true;
     }
 
     static void uiExit() {
-        if (!mainThread() || !uiOpen) return;
+        if (!Threads.main() || !uiOpen) return;
         uiOpen = false;
         uiNs += clock.getAsLong() - uiStartNs;
         frames++;
     }
 
     static void elementEnter(Object element, int draws) {
-        if (!mainThread()) return;
+        if (!Threads.main()) return;
         push(depth == 0 ? nameOf(element) : null, draws);
     }
 
     /** The name given by the caller (tests); a child's name is ignored, it counts only inside its window. */
     static void elementEnterNamed(Object element, String name, int draws) {
-        if (!mainThread()) return;
+        if (!Threads.main()) return;
         if (depth == 0) names.put(element, name);
         push(depth == 0 ? name : null, draws);
     }
 
     static void elementExit(int draws) {
-        if (!mainThread() || depth == 0) return;
+        if (!Threads.main() || depth == 0) return;
         depth--;
         if (depth >= MAX_DEPTH) return;
         long now = clock.getAsLong();

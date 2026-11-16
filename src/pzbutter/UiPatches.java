@@ -46,7 +46,7 @@ public final class UiPatches {
 
     /** TextManager.MeasureStringX entry: the cached width, or null to measure. */
     public static Object cachedWidth(Object textManager, Object font, String text) {
-        if (!TextWidths.on || !widthGuard.on || text == null || Thread.currentThread() != FrameClock.mainThread) return null;
+        if (!TextWidths.on || !widthGuard.on || text == null || !Threads.main()) return null;
         try {
             Object f = ((TextManager) textManager).getFontFromEnum((UIFont) font);
             return f == null ? null : TextWidths.get(f, text);
@@ -55,7 +55,7 @@ public final class UiPatches {
 
     /** TextManager.MeasureStringX exit after a real measurement: keep it, unless a font is still loading. */
     public static void storeWidth(Object textManager, Object font, String text, int width) {
-        if (!TextWidths.on || !widthGuard.on || text == null || Thread.currentThread() != FrameClock.mainThread) return;
+        if (!TextWidths.on || !widthGuard.on || text == null || !Threads.main()) return;
         try {
             TextManager tm = (TextManager) textManager;
             if (tm.isAnyFontLoading()) return;

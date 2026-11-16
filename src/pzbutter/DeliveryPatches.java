@@ -311,7 +311,7 @@ public final class DeliveryPatches {
 
     /** Display.swapBuffers exit (render thread). */
     public static void onSwapEnd() {
-        if (Thread.currentThread() != PresentLog.renderThread) return;
+        if (!Threads.render()) return;
         if (PresentLog.guard.on) try { PresentLog.swapEnd(); } catch (Throwable t) { PresentLog.guard.fail(t); }
         if (Reflex.sleepGuard.on) Reflex.onSwap(PresentLog.lastSwapNs);
         if (VblankLock.guard.on) VblankLock.smoothedSwapNs = Reflex.ewma(VblankLock.smoothedSwapNs, PresentLog.lastSwapNs);

@@ -231,7 +231,7 @@ public final class SceneDriver {
     public static void tick(long nowMs) {
         if (!sceneSet) return;
         if (!worldReady) return;
-        if (Thread.currentThread() != FrameClock.mainThread) return;
+        if (!Threads.main()) return;
         if (!guard.on) {
             if (phase == Phase.SETTLE || phase == Phase.WINDOW) end("devScene off after failures", nowMs);
             fireQuitIfNeeded(nowMs);
@@ -405,7 +405,7 @@ public final class SceneDriver {
         if (joinStarted && !joinDone) { joinTick(); return; }
         if (autoContinued) return;
         if (!autoGuard.on) return;
-        if (Thread.currentThread() != FrameClock.mainThread) return;
+        if (!Threads.main()) return;
         try {
             Object ms = zombie.Lua.LuaManager.env.rawget("MainScreen");
             se.krka.kahlua.vm.KahluaTable t = ms instanceof se.krka.kahlua.vm.KahluaTable k ? k : null;
@@ -463,7 +463,7 @@ public final class SceneDriver {
 
     /** After devJoin starts: the Lua tick clicks through the menus every frame until the world runs. */
     private static void joinTick() {
-        if (Thread.currentThread() != FrameClock.mainThread) return;
+        if (!Threads.main()) return;
         try {
             Object tf = zombie.Lua.LuaManager.env.rawget("PZButterDevJoinTick");
             if (tf == null) { joinDone = true; return; }

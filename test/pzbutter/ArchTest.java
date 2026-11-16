@@ -68,7 +68,43 @@ public final class ArchTest {
         try { check(Fmt.ms(1_500_000).equals("1.500"), "fmtIgnoresDefaultLocale"); } finally { Locale.setDefault(old); }
     }
 
+    static void threadsMain() throws Exception {
+        Thread old = FrameClock.mainThread;
+        try {
+            FrameClock.mainThread = Thread.currentThread();
+            check(Threads.main(), "main true");
+            boolean[] other = {true};
+            Thread t = new Thread(() -> other[0] = Threads.main());
+            t.start(); t.join();
+            check(!other[0], "main false elsewhere");
+        } finally { FrameClock.mainThread = old; }
+    }
+
+    static void threadsUnset() {
+        Thread old = FrameClock.mainThread;
+        try {
+            FrameClock.mainThread = null;
+            check(!Threads.main(), "unset main false");
+            Threads.assertMain("x");
+        } finally { FrameClock.mainThread = old; }
+    }
+
+    static void threadsAssert() throws Exception {
+        Thread old = FrameClock.mainThread;
+        Thread other = new Thread(() -> { try { Thread.sleep(2000); } catch (InterruptedException e) { } });
+        other.setDaemon(true);
+        other.start();
+        try {
+            FrameClock.mainThread = other;
+            try { Threads.assertMain("x"); check(false, "no throw"); }
+            catch (AssertionError e) { check(e.getMessage() != null && e.getMessage().contains("x"), "message"); }
+        } finally { FrameClock.mainThread = old; other.interrupt(); }
+    }
+
     public static void run() throws Exception {
+        threadsMain();
+        threadsUnset();
+        threadsAssert();
         fmtValues();
         fmtIgnoresDefaultLocale();
         appendWrites();
