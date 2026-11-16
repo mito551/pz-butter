@@ -5,7 +5,7 @@ local PATCH = "mod/PZButter_XensEnhancedGUI/42/media/lua/client/XEG/PZB_XEG_Curs
 local clock = 1000
 function getTimestampMs() return clock end
 function require() end
-XEG = { Config = { get = function() return true end },
+XEG = { version = "9.9.9", Config = { get = function() return true end },
     T = { accent = {r=.1,g=.2,b=.3}, text = {r=.4,g=.5,b=.6}, base = {r=0,g=0,b=0} } }
 Mouse = { isCursorVisible = function() return true end, setCursorVisible = function() end }
 local core = { getOptionUIFBO = function() return false end, getOptionUIRenderFPS = function() return 60 end,
@@ -26,6 +26,9 @@ local sf = string.format
 string.format = function(...) formats = formats + 1 return sf(...) end
 
 dofile(PATCH)
+local warned = false
+for _, l in ipairs(Stubs.prints) do if l:find("WARNING: built for XEG 1.1.2, installed is 9.9.9", 1, true) then warned = true end end
+assert(warned, "G4 version warning")
 assert(C.hwSync ~= orig.hwSync, "patch not installed")
 local shows = 0
 local J = { show = function() shows = shows + 1 end }

@@ -5,6 +5,13 @@ local C = XEG.Cursor
 if C.pzbDone then return end
 C.pzbDone = true
 
+-- G4: XEG_QuickAccess.lua and XEG_Hud.lua of this mod are copies of XEG 1.1.2 files. A warning cannot undo them.
+local BUILT_FOR = "1.1.2"
+if XEG.version ~= BUILT_FOR then
+    print("[PZButter_XensEnhancedGUI] WARNING: built for XEG " .. BUILT_FOR .. ", installed is " .. tostring(XEG.version)
+        .. "; its file overrides replace newer XEG code. Disable PZButter_XensEnhancedGUI until it is rebuilt.")
+end
+
 -- XEG-7: hwSync keeps the raw numbers of the last key and skips string.format when all 11 are equal.
 function C.hwSync(J, inGame)
     local busy = inGame and C.playerBusy() or false
