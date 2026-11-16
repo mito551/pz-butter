@@ -312,7 +312,25 @@ public final class ArchTest {
         }
     }
 
+    static ModCompat.Target target(String where) {
+        for (ModCompat.Target t : ModCompat.ours()) if (t.where().equals(where)) return t;
+        throw new AssertionError("no target " + where);
+    }
+
+    static void targetModes() {
+        ModCompat.Target skip = target("ZombiePatches.ForwardDirection");
+        check(skip.mode().equals("skip") && skip.replaces(), "ForwardDirection " + skip);
+        ModCompat.Target exit = target("DeliveryPatches.SpriteNotify");
+        check(exit.mode().equals("exit") && !exit.replaces(), "SpriteNotify " + exit);
+        java.util.Set<String> modes = java.util.Set.of("replace", "skip", "enter", "exit", "enter+exit");
+        for (ModCompat.Target t : ModCompat.ours()) {
+            check(modes.contains(t.mode()), "mode of " + t);
+            check(!t.owner().isEmpty(), "owner of " + t);
+        }
+    }
+
     public static void run() throws Exception {
+        targetModes();
         usesMatchGolden();
         outersCoverEveryPatchFile();
         patchTableOverlaps();

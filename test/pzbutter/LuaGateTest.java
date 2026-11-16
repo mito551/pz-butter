@@ -1230,8 +1230,8 @@ final class LuaGateTest {
         }
         java.util.List<ModCompat.Target> t = ModCompat.scanJar(jar);
         assert t.size() == 2 : t;                                                   // LuaFast has no @Patch
-        assert t.contains(new ModCompat.Target("se.krka.kahlua.integration.LuaCaller", "protectedCallVoid", true, "other.jar"));
-        assert t.contains(new ModCompat.Target("zombie.Lua.Event", "trigger", false, "other.jar"));
+        assert has(t, "se.krka.kahlua.integration.LuaCaller", "protectedCallVoid", true, "other.jar");
+        assert has(t, "zombie.Lua.Event", "trigger", false, "other.jar");
     }
 
     @me.zed_0xff.zombie_buddy.Patch(className = "a.B", methodName = "m")
@@ -1269,8 +1269,8 @@ final class LuaGateTest {
             cb -> cb.with(java.lang.classfile.attribute.RuntimeVisibleAnnotationsAttribute.of(java.lang.classfile.Annotation.of(patch,
                 java.lang.classfile.AnnotationElement.ofString("className", "a.B"), java.lang.classfile.AnnotationElement.ofString("methodName", "m"),
                 java.lang.classfile.AnnotationElement.ofBoolean("isAdvice", isAdvice)))));
-        assert ModCompat.scanClass(fake.apply(false), "f").equals(java.util.List.of(new ModCompat.Target("a.B", "m", true, "f")));
-        assert ModCompat.scanClass(fake.apply(true), "f").equals(java.util.List.of(new ModCompat.Target("a.B", "m", false, "f")));
+        assert has(ModCompat.scanClass(fake.apply(false), "f"), "a.B", "m", true, "f");
+        assert has(ModCompat.scanClass(fake.apply(true), "f"), "a.B", "m", false, "f");
         assert ModCompat.scanClass(classBytes(LuaFast.class), "f").isEmpty() && ModCompat.scanClass(new byte[] {1, 2}, "f").isEmpty();
     }
 
@@ -1364,6 +1364,13 @@ final class LuaGateTest {
 
     // ---- Task 10: holder keys table, report and auto ----
 
+    /** A target with these four fields is in the list (the mode and owner come from the scan). */
+    static boolean has(java.util.List<ModCompat.Target> l, String cls, String method, boolean replaces, String where) {
+        for (ModCompat.Target t : l)
+            if (t.className().equals(cls) && t.methodName().equals(method) && t.replaces() == replaces && t.where().equals(where)) return true;
+        return false;
+    }
+
     static void keysTableCoversEveryHolder() throws Exception {
         String template = Settings.render(new java.util.Properties());
         java.util.Set<String> holders = new java.util.HashSet<>();
@@ -1451,9 +1458,9 @@ final class LuaGateTest {
     static void oursReadsEveryHolder() {
         java.util.List<ModCompat.Target> ours = ModCompat.ours();
         assert ours.size() == ModCompat.KEYS.size() : ours.size() + " vs " + ModCompat.KEYS.size();
-        assert ours.contains(new ModCompat.Target("se.krka.kahlua.integration.LuaCaller", "protectedCallVoid", true, "LuaPatches.Call"));
-        assert ours.contains(new ModCompat.Target("zombie.Lua.Event", "trigger", false, "LuaPatches.Trigger"));
-        assert ours.contains(new ModCompat.Target("zombie.GameWindow", "frameStep", false, "Patches.Frame"));
+        assert has(ours, "se.krka.kahlua.integration.LuaCaller", "protectedCallVoid", true, "LuaPatches.Call");
+        assert has(ours, "zombie.Lua.Event", "trigger", false, "LuaPatches.Trigger");
+        assert has(ours, "zombie.GameWindow", "frameStep", false, "Patches.Frame");
         for (ModCompat.Target t : ours) assert ModCompat.KEYS.containsKey(t.where()) : t;
     }
 

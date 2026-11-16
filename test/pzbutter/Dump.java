@@ -26,6 +26,13 @@ public final class Dump {
                 for (Keys.Key k : Keys.BY_NAME.values())
                     if (k.doc() != null) System.out.println(k.name() + "\t" + k.type() + "\t" + k.dflt() + "\t" + k.side() + "\t" + k.stockOn());
             }
+            case "targets" -> {
+                List<String> lines = new ArrayList<>();
+                for (ModCompat.Target t : ModCompat.ours())
+                    lines.add(t.where() + "\t" + t.className() + "\t" + t.methodName() + "\t" + t.mode() + "\t" + t.replaces() + "\t" + t.owner());
+                java.util.Collections.sort(lines);
+                for (String l : lines) System.out.println(l);
+            }
             case "upgrade" -> {
                 File f = File.createTempFile("pzb", ".properties");
                 Files.copy(new File(a[1]).toPath(), f.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);

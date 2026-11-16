@@ -38,7 +38,13 @@ final class ModCompat {
     private ModCompat() {}
 
     /** A @Patch class: the game class and method pattern it targets; where = the jar file name, or Outer.Holder for ours. */
-    record Target(String className, String methodName, boolean replaces, String where) {}
+    /**
+     * mode: replace (isAdvice false), skip (an OnEnter with skipOn), else enter, exit or enter+exit. owner: the settings keys of an
+     * own holder, joined by commas; "" for another mod's jar.
+     */
+    record Target(String className, String methodName, boolean replaces, String where, String mode, String owner) {
+        Target(String className, String methodName, boolean replaces, String where) { this(className, methodName, replaces, where, replaces ? "replace" : "enter", ""); }
+    }
 
     /** The classes whose nested classes are PZ Butter's holders. */
     static final Class<?>[] OUTERS = {Patches.class, DeliveryPatches.class, LuaPatches.class, ScriptPatches.class, EnumPatches.class, UiPatches.class, MapPatches.class,
@@ -52,6 +58,7 @@ final class ModCompat {
 
     private static final String PATCH = "Lme/zed_0xff/zombie_buddy/Patch;";
     private static final String ON_ENTER = "Lme/zed_0xff/zombie_buddy/Patch$OnEnter;";
+    private static final String ON_EXIT = "Lme/zed_0xff/zombie_buddy/Patch$OnExit;";
     private static final String RETURN = "Lme/zed_0xff/zombie_buddy/Patch$Return;";
     private static final String ARGUMENT = "Lme/zed_0xff/zombie_buddy/Patch$Argument;";
     private static final String THIS = "Lme/zed_0xff/zombie_buddy/Patch$This;";
@@ -93,7 +100,7 @@ final class ModCompat {
         if (classFile == null || indexOf(classFile, PATCH_ASCII) < 0) return List.of();   // most classes: skip the parse
         ClassModel cm = ClassFile.of().parse(classFile);
         String cls = null, method = null;
-        boolean replaces = false, patched = false;
+        boolean replaces = false, patched = false, advice = true, skips = false, enters = false, exits = false;
         for (Attribute<?> a : cm.attributes()) {
             if (!(a instanceof RuntimeVisibleAnnotationsAttribute rva)) continue;
             for (Annotation an : rva.annotations()) {
@@ -103,7 +110,7 @@ final class ModCompat {
                     String n = e.name().stringValue();
                     if (n.equals("className") && e.value() instanceof AnnotationValue.OfString s) cls = s.stringValue();
                     else if (n.equals("methodName") && e.value() instanceof AnnotationValue.OfString s) method = s.stringValue();
-                    else if (n.equals("isAdvice") && e.value() instanceof AnnotationValue.OfBoolean b && !b.booleanValue()) replaces = true;
+                    else if (n.equals("isAdvice") && e.value() instanceof AnnotationValue.OfBoolean b && !b.booleanValue()) { replaces = true; advice = false; }
                 }
             }
         }
@@ -111,8 +118,13 @@ final class ModCompat {
         for (MethodModel mm : cm.methods()) {
             for (Attribute<?> a : mm.attributes()) {
                 if (a instanceof RuntimeVisibleAnnotationsAttribute rva) {
-                    for (Annotation an : rva.annotations())
-                        if (an.className().stringValue().equals(ON_ENTER) && flagIs(an, "skipOn", true, false)) replaces = true;
+                    for (Annotation an : rva.annotations()) {
+                        String cn = an.className().stringValue();
+                        if (cn.equals(ON_ENTER)) {
+                            enters = true;
+                            if (flagIs(an, "skipOn", true, false)) { replaces = true; skips = true; }
+                        } else if (cn.equals(ON_EXIT)) exits = true;
+                    }
                 } else if (a instanceof RuntimeVisibleParameterAnnotationsAttribute rpa) {
                     for (List<Annotation> one : rpa.parameterAnnotations())
                         for (Annotation an : one) {
@@ -122,7 +134,8 @@ final class ModCompat {
                 }
             }
         }
-        return List.of(new Target(cls, method, replaces, where));
+        String mode = !advice ? "replace" : skips ? "skip" : enters && exits ? "enter+exit" : exits ? "exit" : "enter";
+        return List.of(new Target(cls, method, replaces, where, mode, ""));
     }
 
     /** True when the annotation's boolean element has the wanted value; dflt is the element's declared default. */
@@ -172,7 +185,11 @@ final class ModCompat {
         List<Target> out = new ArrayList<>();
         for (Class<?> outer : OUTERS)
             for (Class<?> c : outer.getDeclaredClasses()) {
-                try { out.addAll(scanClass(classBytes(c), outer.getSimpleName() + "." + c.getSimpleName())); }
+                try {
+                    String owner = String.join(",", keysOf(c));
+                    for (Target t : scanClass(classBytes(c), outer.getSimpleName() + "." + c.getSimpleName()))
+                        out.add(new Target(t.className(), t.methodName(), t.replaces(), t.where(), t.mode(), owner));
+                }
                 catch (IOException | RuntimeException | LinkageError e) { Log.say("modCompat: cannot read " + c.getName() + ": " + e); }
             }
         return out;
