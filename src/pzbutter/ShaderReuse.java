@@ -43,7 +43,7 @@ public final class ShaderReuse {
     }
 
     static void init() {
-        guard.on = Settings.flag("shaderCache");
+        guard.arm();
         if (guard.on && !bind()) guard.on = false;
     }
 

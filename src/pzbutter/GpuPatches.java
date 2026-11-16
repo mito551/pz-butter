@@ -609,7 +609,7 @@ public final class GpuPatches {
 
     static void initUc() {
         try {
-            ucGuard.on = Settings.flag("uniformCache");
+            ucGuard.arm();
             if (!ucGuard.on) ucClear();
         } catch (Throwable t) {
             ucGuard.fail(t);
@@ -722,7 +722,7 @@ public final class GpuPatches {
 
     static void initTc2() {
         try {
-            tcGuard.on = Settings.flag("texParamCache");
+            tcGuard.arm();
             if (!tcGuard.on) tcClearAll();
         } catch (Throwable t) {
             tcGuard.fail(t);
@@ -835,7 +835,7 @@ public final class GpuPatches {
 
     static void initSpriteReuse() {
         try {
-            spriteReuseGuard.on = Settings.flag("spriteDrawReuse");
+            spriteReuseGuard.arm();
         } catch (Throwable t) {
             spriteReuseGuard.fail(t);
         }

@@ -79,7 +79,7 @@ final class LuaGate {
     private static long lastStatNs, lastCalls, lastWaitNs, lastStrays;
 
     static void init() {
-        guard.on = Settings.flag("luaWorkerGate");
+        guard.arm();
         if (!guard.on) return;
         gameThreadSlot = Game.staticField(zombie.GameWindow.class, "gameThread", Thread.class);
         luaThreads = () -> new KahluaThread[] {zombie.Lua.LuaManager.thread, zombie.Lua.LuaManager.debugthread};

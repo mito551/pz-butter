@@ -23,7 +23,7 @@ public final class TexPatches {
 
     static void init() {
         try {
-            guard.on = Settings.flag("chatIconsRace");
+            guard.arm();
         } catch (Throwable t) {
             guard.fail(t);
         }

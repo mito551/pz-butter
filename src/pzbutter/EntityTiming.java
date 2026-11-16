@@ -37,7 +37,7 @@ final class EntityTiming {
     private static boolean started;
 
     static void init() {
-        guard.on = Settings.flag("entityTiming");
+        guard.arm();
         closeLog();
         if (guard.on && Settings.frameLog) {
             try {

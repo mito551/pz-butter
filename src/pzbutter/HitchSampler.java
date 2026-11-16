@@ -34,7 +34,7 @@ final class HitchSampler {
     private static volatile double medianMs;
 
     static void init() {
-        guard.on = Settings.flag("hitchSampler");
+        guard.arm();
         if (!guard.on) return;
         Thread t = new Thread(HitchSampler::loop, "PZButter hitch");
         t.setDaemon(true);

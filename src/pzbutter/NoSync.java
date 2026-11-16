@@ -27,7 +27,7 @@ final class NoSync {
     static boolean check;
 
     static void init() {
-        guard.on = Settings.flag("bakeNoSync");
+        guard.arm();
         check = guard.on && Settings.flag("bakeNoSyncCheck");
         if (guard.on) Log.say("bakeNoSync on" + (check ? ", checking every 256th answer against the driver" : ""));
     }

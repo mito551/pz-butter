@@ -429,7 +429,7 @@ public final class LuaPatches {
 
     static void initPoolPut() {
         try {
-            poolGuard.on = Settings.flag("kahluaPoolDoublePut");
+            poolGuard.arm();
         } catch (Throwable t) {
             poolGuard.fail(t);
         }
@@ -475,7 +475,7 @@ public final class LuaPatches {
 
     static void initBodyLoc() {
         try {
-            bodyLocGuard.on = Settings.flag("bodyLocationOnce");
+            bodyLocGuard.arm();
         } catch (Throwable t) {
             bodyLocGuard.fail(t);
         }
@@ -530,7 +530,7 @@ public final class LuaPatches {
 
     static void initWalk() {
         try {
-            walkGuard.on = Settings.flag("luaListWalk");
+            walkGuard.arm();
         } catch (Throwable t) {
             walkGuard.fail(t);
         }
@@ -587,7 +587,7 @@ public final class LuaPatches {
 
     static void initBp() {
         try {
-            bpGuard.on = Settings.flag("luaBreakpointSkip");
+            bpGuard.arm();
         } catch (Throwable t) {
             bpGuard.fail(t);
         }
@@ -713,7 +713,7 @@ public final class LuaPatches {
 
     static void initTa() {
         try {
-            taGuard.on = Settings.flag("kahluaTableAlloc");
+            taGuard.arm();
         } catch (Throwable t) {
             taGuard.fail(t);
         }
@@ -752,7 +752,7 @@ public final class LuaPatches {
 
     static void initLi() {
         try {
-            liGuard.on = Settings.flag("luaRequireIndex");
+            liGuard.arm();
         } catch (Throwable t) {
             liGuard.fail(t);
         }
@@ -809,7 +809,7 @@ public final class LuaPatches {
 
     static void initInv() {
         try {
-            invGuard.on = Settings.flag("luaCallInvoker");
+            invGuard.arm();
         } catch (Throwable t) {
             invGuard.fail(t);
         }

@@ -135,7 +135,7 @@ public final class WorldPatches {
 
     static void initDoorNpe() {
         try {
-            doorGuard.on = Settings.flag("doorToggleNpeGuard");
+            doorGuard.arm();
         } catch (Throwable t) {
             doorGuard.fail(t);
         }

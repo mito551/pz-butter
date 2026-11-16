@@ -62,7 +62,7 @@ public final class Cores {
 
     static void init(Path sysRoot) {
         if (sysRoot == null) sysRoot = Paths.get("/sys");
-        guard.on = Settings.flag("corePlacement");
+        guard.arm();
         BitSet cpus = null;
         String reason = "disabled";
         String os = System.getProperty("os.name", "").toLowerCase();

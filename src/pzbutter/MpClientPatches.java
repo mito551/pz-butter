@@ -193,7 +193,7 @@ public final class MpClientPatches {
     public static final Guard dropGuard = new Guard("zombieDropItemsGuard");
 
     static void initDropItems() {
-        try { dropGuard.on = Settings.flag("zombieDropItemsGuard"); }
+        try { dropGuard.arm(); }
         catch (Throwable t) { dropGuard.fail(t); }
     }
 

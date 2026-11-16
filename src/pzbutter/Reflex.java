@@ -19,8 +19,8 @@ final class Reflex {
     private Reflex() {}
 
     static void init() {
-        sleepGuard.on = Settings.flag("reflexSleep");
-        boostGuard.on = Settings.flag("reflexBoost");
+        sleepGuard.arm();
+        boostGuard.arm();
         if (sleepGuard.on) PresentLog.guard.on = true;
         if (boostGuard.on) Runtime.getRuntime().addShutdownHook(new Thread(Reflex::restoreNow, "PZButter reflexBoost restore"));
     }

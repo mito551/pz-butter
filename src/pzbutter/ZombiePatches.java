@@ -16,10 +16,10 @@ public final class ZombiePatches {
     public static void init() {
         Features.run("FacingFix", FacingFix::init);
         Features.run("ZombieLod", ZombieLod::init);
-        losGuard.on = Settings.flag("playerLosFast");
-        fovGuard.on = Settings.flag("zombieFovAwareness");
-        vocalsGuard.on = Settings.flag("zombieVocalSet");
-        hotLoopsGuard.on = Settings.flag("indexedHotLoops");
+        losGuard.arm();
+        fovGuard.arm();
+        vocalsGuard.arm();
+        hotLoopsGuard.arm();
         Features.run("CullSort", CullSort::init);
         Features.run("ZombieMisc", ZombieMisc::init);
         Features.run("EntityTiming", EntityTiming::init);

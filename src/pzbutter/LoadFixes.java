@@ -16,8 +16,8 @@ public final class LoadFixes {
     public static final Guard noLoadFadeGuard = new Guard("noLoadFade");
 
     static void init() {
-        idGuard.on = Settings.flag("skipIdChecks");
-        noLoadFadeGuard.on = Settings.flag("noLoadFade");
+        idGuard.arm();
+        noLoadFadeGuard.arm();
     }
 
     /** True when the walk is skipped: the game is not in debug. */

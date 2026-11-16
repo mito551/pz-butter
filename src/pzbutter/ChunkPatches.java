@@ -271,7 +271,7 @@ public final class ChunkPatches {
 
     static void initChunkZExtents() {
         try {
-            extentsGuard.on = Settings.flag("chunkZExtentsFast");
+            extentsGuard.arm();
         } catch (Throwable t) {
             extentsGuard.fail(t);
         }
@@ -318,7 +318,7 @@ public final class ChunkPatches {
 
     static void initFboChunkMisc() {
         try {
-            fboGuard.on = Settings.flag("fboChunkMisc");
+            fboGuard.arm();
         } catch (Throwable t) {
             fboGuard.fail(t);
         }
@@ -378,7 +378,7 @@ public final class ChunkPatches {
 
     static void initHotLoops() {
         try {
-            hotLoopsGuard.on = Settings.flag("indexedHotLoops");
+            hotLoopsGuard.arm();
         } catch (Throwable t) {
             hotLoopsGuard.fail(t);
         }

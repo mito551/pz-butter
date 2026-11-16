@@ -27,7 +27,7 @@ public final class LightingPatches {
 
     static void init() {
         try {
-            guard.on = Settings.flag("lightVisionOnce");
+            guard.arm();
         } catch (Throwable t) {
             guard.fail(t);
         }

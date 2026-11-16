@@ -20,7 +20,7 @@ public final class EnumPatches {
 
     static void init() {
         try {
-            guard.on = Settings.flag("enumParseCache");
+            guard.arm();
         } catch (Throwable t) {
             guard.fail(t);
         }

@@ -40,7 +40,7 @@ public final class SpikeContext {
     private static double curKmh;
 
     static void init() {
-        guard.on = Settings.flag("spikeContext");
+        guard.arm();
         thresholdMs = Settings.num("spikeThresholdMs", 50, 1, 10_000);
         windowMs = Settings.num("spikeContextWindowMs", 750, 0, 60_000);
     }

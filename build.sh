@@ -26,6 +26,7 @@ TEST_HOME="$(mktemp -d -t pzbutter-home.XXXXXX)"
 "$HERE"/tools/test_lua.sh
 "$JDK/bin/java" -Duser.home="$TEST_HOME" -cp "$B/test-classes:$CP" pzbutter.Dump keys > "$B/keys.tsv"
 "$JDK/bin/java" -Duser.home="$TEST_HOME" -cp "$B/test-classes:$CP" pzbutter.Dump targets > "$B/targets.tsv"
+python3 "$HERE/tools/check_arm.py"
 python3 "$HERE/tools/check_readme.py" --keys "$B/keys.tsv" --options "$HERE/mod/PZButter/42/media/lua/client/PZButter/Options.lua"
 # fix mods (Plan 17): every mod/PZButter_<Target>, shipped or not, must pass the package rules
 mapfile -t FIXMODS < <(find "$HERE/mod" -mindepth 1 -maxdepth 1 -type d -name 'PZButter_*' | sort)

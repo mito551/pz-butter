@@ -26,7 +26,7 @@ public final class CharacterTexPatches {
 
     static void init() {
         try {
-            guard.on = Settings.flag("characterTexturePaths");
+            guard.arm();
         } catch (Throwable t) {
             guard.fail(t);
         }

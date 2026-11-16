@@ -42,7 +42,7 @@ public final class ViewpointPatches {
 
     static void init() {
         try {
-            guard.on = Settings.flag("viewpointPartsSum");
+            guard.arm();
         } catch (Throwable t) {
             guard.fail(t);
         }

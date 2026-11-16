@@ -32,8 +32,8 @@ public final class ModScanPatches {
 
     static void init() {
         try {
-            guard.on = Settings.flag("modScanWalk");
-            floorGuard.on = Settings.flag("modFloorPackCompress");
+            guard.arm();
+            floorGuard.arm();
         } catch (Throwable t) {
             guard.fail(t);
         }

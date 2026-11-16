@@ -42,7 +42,7 @@ final class TranslucentBake {
     static boolean glassPerFrame, lightsPerFrame;
 
     static void init() {
-        ChunkPatches.translucentGuard.on = Settings.flag("translucentTilesInChunkTexture");
+        ChunkPatches.translucentGuard.arm();
         glassPerFrame = Settings.flag("glassTilesPerFrame");
         lightsPerFrame = Settings.flag("translucentLightsPerFrame");
         spriteBits.clear();

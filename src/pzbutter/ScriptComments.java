@@ -17,7 +17,7 @@ public final class ScriptComments {
     public static final Guard guard = new Guard("scriptParserFast");
 
     static void init() {
-        guard.on = Settings.flag("scriptParserFast");
+        guard.arm();
     }
 
     static int large;

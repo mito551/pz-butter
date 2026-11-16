@@ -35,7 +35,7 @@ public final class VehicleZones {
     }
 
     static void init() {
-        guard.on = Settings.flag("loaderCpuFixes");
+        guard.arm();
     }
 
     static void resetForTest() {

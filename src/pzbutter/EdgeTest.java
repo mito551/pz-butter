@@ -80,6 +80,6 @@ final class EdgeTest {
 
     /** Init: the holder on isBlockedTo is on only with edgeTestFast. */
     static void init() {
-        ChunkPatches.edgeGuard.on = Settings.flag("edgeTestFast");
+        ChunkPatches.edgeGuard.arm();
     }
 }

@@ -21,7 +21,7 @@ final class FacingFix {
     private static long drained;
 
     static void init() {
-        guard.on = Settings.flag("zeroFacingFix");
+        guard.arm();
     }
 
     /**

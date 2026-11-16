@@ -43,7 +43,7 @@ final class LuaTiming {
     private LuaTiming() {}
 
     static void init() {
-        guard.on = Settings.flag("luaTiming");
+        guard.arm();
         lastSeenFrameNo = FrameClock.frameNo;
         curFrame = 1;
     }

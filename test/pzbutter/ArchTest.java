@@ -344,7 +344,24 @@ public final class ArchTest {
         } finally { PresentLog.renderThread = old; PresentLog.guard.on = guardWas; other.interrupt(); }
     }
 
+    static void armReadsItsKey() {
+        Settings.load(SelfTest.write("enabled=true\ncursorLatch=true\n"));
+        Guard g = new Guard("cursorLatch");
+        check(g.arm() && g.on, "arm reads the key");
+        Settings.force(java.util.List.of("cursorLatch"));
+        check(!g.arm() && !g.on, "arm after force");
+        Settings.load(SelfTest.write("enabled=true\n"));
+    }
+
+    static void armRejectsNonKey() {
+        boolean threw = false;
+        try { new Guard("frame caps").arm(); } catch (AssertionError e) { threw = true; }
+        check(threw, "armRejectsNonKey");
+    }
+
     public static void run() throws Exception {
+        armReadsItsKey();
+        armRejectsNonKey();
         deliveryWrongThreadIsNoop();
         targetModes();
         usesMatchGolden();

@@ -57,7 +57,7 @@ public final class GpuPstate {
     }
 
     public static void init(Path inRoot) {
-        guard.on = Settings.flag("gpuPstate");
+        guard.arm();
         resetRuntime();
         if (!guard.on) {
             restored.set(false);

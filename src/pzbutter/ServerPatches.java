@@ -112,7 +112,7 @@ public final class ServerPatches {
 
     public static void initNioPool() {
         try {
-            nioGuard.on = Settings.flag("serverNioPool");
+            nioGuard.arm();
         } catch (Throwable t) {
             nioGuard.fail(t);
         }

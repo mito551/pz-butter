@@ -20,7 +20,7 @@ public final class WindowPump {
 
     public static void init() {
         try {
-            guard.on = Settings.flag("windowPump");
+            guard.arm();
         } catch (Throwable t) { guard.fail(t); return; }
         if (guard.on && windows() && jnaPresent()) start();
     }

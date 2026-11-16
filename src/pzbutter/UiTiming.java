@@ -48,7 +48,7 @@ final class UiTiming {
 
     private UiTiming() {}
 
-    static void init() { guard.on = Settings.flag("uiTiming"); }
+    static void init() { guard.arm(); }
 
 
     static void uiEnter() {

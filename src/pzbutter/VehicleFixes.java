@@ -38,8 +38,8 @@ final class VehicleFixes {
     }
 
     static void init() {
-        gloveGuard.on = Settings.flag("gloveBoxFix");
-        animGuard.on = Settings.flag("vehicleAnimIdleSkip");
+        gloveGuard.arm();
+        animGuard.arm();
     }
 
     /** True iff the part exists but has no container: the only case stock would throw. Pure. */

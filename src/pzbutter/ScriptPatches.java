@@ -20,7 +20,7 @@ public final class ScriptPatches {
 
     static void initOnce() {
         try {
-            onceGuard.on = Settings.flag("findItemOnce");
+            onceGuard.arm();
         } catch (Throwable t) {
             onceGuard.fail(t);
         }
@@ -67,7 +67,7 @@ public final class ScriptPatches {
 
     static void initKept() {
         try {
-            keptGuard.on = Settings.flag("findItemKept");
+            keptGuard.arm();
         } catch (Throwable t) {
             keptGuard.fail(t);
         }
@@ -117,7 +117,7 @@ public final class ScriptPatches {
 
     static void initMiss() {
         try {
-            missGuard.on = Settings.flag("findItemMiss");
+            missGuard.arm();
         } catch (Throwable t) {
             missGuard.fail(t);
         }

@@ -28,7 +28,7 @@ final class GpuStats {
     private static boolean started;
 
     static void init() {
-        guard.on = Settings.flag("gpuStats");
+        guard.arm();
         started = false;
         last = new long[N];
         lastSumMs = 0;

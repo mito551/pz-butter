@@ -36,7 +36,7 @@ public final class LogPatches {
 
     static void initQuiet() {
         try {
-            quietGuard.on = Settings.flag("quietLog");
+            quietGuard.arm();
         } catch (Throwable t) {
             quietGuard.fail(t);
         }
@@ -136,7 +136,7 @@ public final class LogPatches {
 
     static void initErrorBox() {
         try {
-            boxGuard.on = Settings.flag("errorBoxOff");
+            boxGuard.arm();
         } catch (Throwable t) {
             boxGuard.fail(t);
         }

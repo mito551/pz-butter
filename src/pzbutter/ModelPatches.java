@@ -20,7 +20,7 @@ public final class ModelPatches {
 
     static void init() {
         try {
-            guard.on = Settings.flag("nullModelGuard");
+            guard.arm();
         } catch (Throwable t) {
             guard.fail(t);
         }
@@ -69,7 +69,7 @@ public final class ModelPatches {
 
     static void initAnimFolder() {
         try {
-            animFolderGuard.on = Settings.flag("animFolderMissing");
+            animFolderGuard.arm();
         } catch (Throwable t) {
             animFolderGuard.fail(t);
         }
@@ -113,7 +113,7 @@ public final class ModelPatches {
 
     static void initAnimScope() {
         try {
-            scopeGuard.on = Settings.flag("animFolderScope");
+            scopeGuard.arm();
         } catch (Throwable t) {
             scopeGuard.fail(t);
         }
@@ -201,7 +201,7 @@ public final class ModelPatches {
 
     static void initSkinnedUniform() {
         try {
-            suGuard.on = Settings.flag("skinnedUniformSkip");
+            suGuard.arm();
             if (!suGuard.on) suLast.clear();
         } catch (Throwable t) {
             suGuard.fail(t);
@@ -339,7 +339,7 @@ public final class ModelPatches {
 
     static void initMask() {
         try {
-            maskGuard.on = Settings.flag("characterMaskLookup");
+            maskGuard.arm();
         } catch (Throwable t) {
             maskGuard.fail(t);
         }
@@ -415,7 +415,7 @@ public final class ModelPatches {
 
     static void initPath() {
         try {
-            pathGuard.on = Settings.flag("modelPathCache");
+            pathGuard.arm();
         } catch (Throwable t) {
             pathGuard.fail(t);
         }
@@ -477,7 +477,7 @@ public final class ModelPatches {
 
     static void initATP() {
         try {
-            atpGuard.on = Settings.flag("animTransformPool");
+            atpGuard.arm();
         } catch (Throwable t) {
             atpGuard.fail(t);
         }

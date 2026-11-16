@@ -24,7 +24,7 @@ final class CursorLatch {
     private CursorLatch() {}
 
     static void init() {
-        guard.on = Settings.flag("cursorLatch");
+        guard.arm();
         if (guard.on) FrameStamps.guard.on = true;
     }
 

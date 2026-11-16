@@ -31,7 +31,7 @@ final class StallProbe {
     }
 
     static void init() {
-        guard.on = Settings.flag("stallProbe");
+        guard.arm();
         if (!guard.on) return;
         Thread t = new Thread(StallProbe::loop, "PZButter stall");
         t.setDaemon(true);

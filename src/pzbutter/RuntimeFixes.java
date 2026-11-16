@@ -32,8 +32,8 @@ public final class RuntimeFixes {
     private static volatile long minuteBaseline;
 
     static void init() {
-        gcGuard.on = Settings.flag("luaGcNoop");
-        lightGuard.on = Settings.flag("lightingSyncPark");
+        gcGuard.arm();
+        lightGuard.arm();
         gcSkipped = 0;
         minuteStarted = false;
         minuteBaseline = 0;

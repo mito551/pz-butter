@@ -13,7 +13,7 @@ final class LimiterSleep {
 
     private LimiterSleep() {}
 
-    static void init() { guard.on = Settings.flag("limiterSleep"); }
+    static void init() { guard.arm(); }
 
     static boolean active(boolean uncapped, int lockFps) { return !uncapped && lockFps > 0; }
 

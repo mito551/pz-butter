@@ -22,7 +22,7 @@ public final class DevMarks {
 
     static void init() {
         markJvmStart();
-        guard.on = Settings.flag("devMark");
+        guard.arm();
         if (!guard.on) return;
         String name = Settings.text("devMarkKey", "F9");
         key = org.lwjglx.input.Keyboard.getKeyIndex(name);

@@ -49,7 +49,7 @@ final class LogDedupe {
 
     private static final AtomicReference<Window> cur = new AtomicReference<>();
 
-    static void init() { guard.on = Settings.flag("logDedupe"); }
+    static void init() { guard.arm(); }
 
     /** {@code true}: skip the line. */
     static boolean drop(Object stream, int severity, Object msg, Object[] args, long nowNs) {

@@ -321,7 +321,7 @@ public final class UiPatches {
 
     static void initPlain() {
         try {
-            plainGuard.on = Settings.flag("translatorPlainText");
+            plainGuard.arm();
         } catch (Throwable t) {
             plainGuard.fail(t);
         }
@@ -366,7 +366,7 @@ public final class UiPatches {
 
     static void initSkip() {
         try {
-            skipGuard.on = Settings.flag("uiElementUpdateSkip");
+            skipGuard.arm();
         } catch (Throwable t) {
             skipGuard.fail(t);
         }
