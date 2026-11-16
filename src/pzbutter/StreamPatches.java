@@ -28,6 +28,7 @@ public final class StreamPatches {
     }
 
     @Patch(className = "zombie.iso.IsoChunkMap", methodName = "updateInternal")
+    @Uses({"chunkHandoffDivisor", "chunkHandoffFrameBudgetUs"})
     public static class ChunkUpdate {
         @Patch.OnEnter
         public static void enter() { ChunkPacer.enter(); }
@@ -37,6 +38,7 @@ public final class StreamPatches {
     }
 
     @Patch(className = "zombie.iso.IsoChunk", methodName = "doLoadGridsquare")
+    @Uses({"chunkHandoffDivisor", "chunkHandoffFrameBudgetUs"})
     public static class Join {
         @Patch.OnEnter
         public static void enter() { ChunkPacer.joinStart(); }
@@ -46,6 +48,7 @@ public final class StreamPatches {
     }
 
     @Patch(className = "zombie.iso.IsoChunk", methodName = "loadInMainThread")
+    @Uses({"handoffRecalcFast"})
     public static class RecalcMemoWindow {
         @Patch.OnEnter
         public static void enter() { RecalcMemo.enter(); }
@@ -55,6 +58,7 @@ public final class StreamPatches {
     }
 
     @Patch(className = "zombie.iso.IsoGridSquare", methodName = "RecalcProperties")
+    @Uses({"handoffRecalcFast"})
     public static class RecalcProperties {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self) {
@@ -69,24 +73,28 @@ public final class StreamPatches {
     }
 
     @Patch(className = "zombie.iso.WorldStreamer", methodName = "addJob")
+    @Uses({"wake", "streamTiming"})
     public static class WakeJobAdded {
         @Patch.OnExit
         public static void exit() { try { StreamWake.jobAdded(); } catch (Throwable t) { StreamWake.guard.fail(t); } }
     }
 
     @Patch(className = "zombie.iso.WorldStreamer", methodName = "DoChunkAlways")
+    @Uses({"streamTiming"})
     public static class WakePickup {
         @Patch.OnEnter
         public static void enter() { try { StreamWake.pickup(); } catch (Throwable t) { StreamWake.guard.fail(t); } }
     }
 
     @Patch(className = "zombie.util.CappedConcurrentQueue", methodName = "poll")
+    @Uses({"chunkHandoffDivisor", "chunkHandoffFrameBudgetUs"})
     public static class Poll {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object queue) { return ChunkPacer.onPoll(queue); }
     }
 
     @Patch(className = "zombie.iso.IsoChunkMap", methodName = "<init>")
+    @Uses({"hotsaveIntervalSec"})
     public static class HotSaveInit {
         @Patch.OnExit
         public static void exit(@Patch.This Object self) { onHotSaveInit(self); }

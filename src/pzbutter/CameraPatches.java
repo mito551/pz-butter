@@ -18,6 +18,7 @@ public final class CameraPatches {
     private static final long[] lastNs = new long[4];   // per playerIndex: split screen updates up to four cameras a frame
 
     @Patch(className = "zombie.iso.PlayerCamera", methodName = "update")
+    @Uses({"driveLookSmooth", "cameraScreenPixels", "driveTrace"})
     public static class Update {
         @Patch.OnEnter
         public static void enter(@Patch.This Object self) { CameraPatches.onEnter(self); }
@@ -27,6 +28,7 @@ public final class CameraPatches {
     }
 
     @Patch(className = "zombie.iso.PlayerCamera", methodName = "returnToCenter")
+    @Uses({"driveLookSmooth"})
     public static class Center {
         @Patch.OnEnter
         public static void enter() { CameraPatches.onCenter(); }

@@ -12,6 +12,7 @@ import me.zed_0xff.zombie_buddy.Patch;
  * special objects, so inside one call the answer is stable: keep each answer
  * in a per-thread memo, keyed by the square object itself (never its value),
  * alive only while that one {@code updateChunk} runs. */
+@Uses({"lightVisionOnce"})
 public final class LightingPatches {
 
     public static final Guard guard = new Guard("lightVisionOnce");

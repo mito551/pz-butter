@@ -163,36 +163,42 @@ public final class SoundPatches {
     }
 
     @Patch(className = "zombie.audio.FMODParameter", methodName = "update")
+    @Uses({"soundTickHz"})
     public static class ParameterUpdate {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter() { return skipTick(); }
     }
 
     @Patch(className = "zombie.audio.ObjectAmbientEmitters", methodName = "update")
+    @Uses({"soundTickHz"})
     public static class ObjectEmittersUpdate {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter() { return skipTick(); }
     }
 
     @Patch(className = "zombie.audio.FMODAmbientWalls", methodName = "update")
+    @Uses({"soundTickHz"})
     public static class AmbientWallsUpdate {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter() { return skipTick(); }
     }
 
     @Patch(className = "zombie.characters.IsoGameCharacter", methodName = "updateEmitter")
+    @Uses({"soundTickHz", "emitterIdleSkip"})
     public static class EmitterIdle {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self) { return skipEmitter(self); }
     }
 
     @Patch(className = "zombie.WorldSoundManager", methodName = "update")
+    @Uses({"worldSoundCleanupFast"})
     public static class WorldUpdate {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter() { return onWorldUpdate(); }
     }
 
     @Patch(className = "zombie.WorldSoundManager", methodName = "getBiggestSoundZomb")
+    @Uses({"hearingHoist"})
     public static class BiggestSoundZomb {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(0) int x, @Patch.Argument(1) int y, @Patch.Argument(2) int z,
@@ -209,6 +215,7 @@ public final class SoundPatches {
     }
 
     @Patch(className = "zombie.iso.FishSchoolManager", methodName = "addSoundNoise")
+    @Uses({"worldSoundFast"})
     public static class FishNoise {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(0) int x, @Patch.Argument(1) int y, @Patch.Argument(2) int r) {
@@ -217,6 +224,7 @@ public final class SoundPatches {
     }
 
     @Patch(className = "zombie.audio.parameters.ParameterZone", methodName = "calculateCurrentValue")
+    @Uses({"soundZoneCache"})
     public static class ZoneValue {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self, @Patch.Local("v") Object v) {
@@ -233,24 +241,28 @@ public final class SoundPatches {
     }
 
     @Patch(className = "zombie.iso.IsoMetaGrid", methodName = "addZone")
+    @Uses({"soundZoneCache"})
     public static class ZoneAdded {
         @Patch.OnExit
         public static void exit() { onZonesChanged(); }
     }
 
     @Patch(className = "zombie.iso.IsoMetaGrid", methodName = "removeZone")
+    @Uses({"soundZoneCache"})
     public static class ZoneRemoved {
         @Patch.OnExit
         public static void exit() { onZonesChanged(); }
     }
 
     @Patch(className = "zombie.AmbientStreamManager", methodName = "checkHaveElectricity")
+    @Uses({"electricityLevelRange"})
     public static class Electricity {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter() { return onCheckHaveElectricity(); }
     }
 
     @Patch(className = "zombie.FliesSound$ChunkLevelData", methodName = "update")
+    @Uses({"fliesToggleFix"})
     public static class FliesUpdate {
         @Patch.OnEnter
         public static void enter() { onFliesEnter(); }
@@ -260,6 +272,7 @@ public final class SoundPatches {
     }
 
     @Patch(className = "zombie.iso.IsoGridSquare", methodName = "setHasFlies")
+    @Uses({"fliesToggleFix"})
     public static class FliesSet {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self, @Patch.Argument(0) boolean value) {
@@ -268,6 +281,7 @@ public final class SoundPatches {
     }
 
     @Patch(className = "fmod.fmod.FMODSoundEmitter", methodName = "addSound")
+    @Uses({"fmodNullHandleFix"})
     public static class AddSound {
         @Patch.OnEnter
         public static void enter() { onAddSoundEnter(); }
@@ -295,12 +309,14 @@ public final class SoundPatches {
     }
 
     @Patch(className = "fmod.javafmod", methodName = "FMOD_Studio_System_CreateEventInstance")
+    @Uses({"fmodNullHandleFix"})
     public static class EventInstance {
         @Patch.OnExit
         public static void exit(@Patch.Return(readOnly = false) long ret) { ret = onEventInstance(ret); }
     }
 
     @Patch(className = "fmod.fmod.FMODManager", methodName = "init")
+    @Uses({"audioLimiter"})
     public static class LimiterInit {
         @Patch.OnExit
         public static void exit() { onFmodInit(); }

@@ -22,6 +22,7 @@ public final class RuntimePatches {
     }
 
     @Patch(className = "se.krka.kahlua.stdlib.BaseLib", methodName = "collectgarbage")
+    @Uses({"luaGcNoop"})
     public static class CollectGarbage {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(0) Object frame, @Patch.Argument(1) int nArguments) {
@@ -48,6 +49,7 @@ public final class RuntimePatches {
     }
 
     @Patch(className = "org.lwjglx.opengl.Display", methodName = "sync")
+    @Uses({"lightingSyncPark", "corePlacement"})
     public static class LightSync {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(0) int fps) {

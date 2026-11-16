@@ -106,6 +106,7 @@ public final class LogPatches {
 
     /** {@code writeln(PrintStream, LogSeverity, Object, Object...)}: every println of a DebugLogStream ends here. */
     @Patch(className = "zombie.debug.DebugLogStream", methodName = "writeln")
+    @Uses({"logDedupe", "quietLog"})
     public static class Writeln {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self, @Patch.Argument(1) zombie.debug.LogSeverity sev,
@@ -119,6 +120,7 @@ public final class LogPatches {
      * Argument 3 is false for {@code warnOnce} and {@code debugOnceln} (stock keeps its own once-set): those pass through untouched.
      */
     @Patch(className = "zombie.debug.DebugLogStream", methodName = "writeWithCallerPrefixln")
+    @Uses({"logDedupe", "quietLog"})
     public static class PrefixLine {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self, @Patch.Argument(1) zombie.debug.LogSeverity sev,
@@ -140,6 +142,7 @@ public final class LogPatches {
     }
 
     @Patch(className = "zombie.core.logger.ExceptionLogger", methodName = "render")
+    @Uses({"errorBoxOff"})
     public static class ErrorBox {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter() {

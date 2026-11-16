@@ -279,7 +279,42 @@ public final class ArchTest {
         check(ms < 250, "ours() cold took " + ms + " ms");
     }
 
+    static void usesMatchGolden() throws Exception {
+        java.util.Map<String, java.util.Set<String>> want = new java.util.HashMap<>();
+        for (String line : golden("uses.tsv").split("\n")) {
+            String[] p = line.split("\t");
+            want.put(p[0], new java.util.HashSet<>(java.util.Arrays.asList(p[1].split(","))));
+        }
+        java.util.Map<String, java.util.Set<String>> got = new java.util.HashMap<>();
+        ModCompat.KEYS.forEach((h, ks) -> got.put(h, new java.util.HashSet<>(java.util.Arrays.asList(ks))));
+        check(got.equals(want), "usesMatchGolden: " + got.keySet().stream().filter(k -> !got.get(k).equals(want.get(k))).toList()
+            + " / missing " + want.keySet().stream().filter(k -> !got.containsKey(k)).toList());
+        // keysOf reads the holder's own @Uses, else its outer's
+        for (Class<?> outer : ModCompat.OUTERS)
+            for (Class<?> c : outer.getDeclaredClasses())
+                if (c.isAnnotationPresent(me.zed_0xff.zombie_buddy.Patch.class))
+                    check(java.util.Arrays.equals(ModCompat.keysOf(c), ModCompat.KEYS.get(outer.getSimpleName() + "." + c.getSimpleName())), "keysOf " + c);
+    }
+
+    static void outersCoverEveryPatchFile() throws Exception {
+        java.nio.file.Path dir = java.nio.file.Path.of(ModCompat.class.getResource("ModCompat.class").toURI()).getParent();
+        java.util.Set<Class<?>> outers = new java.util.HashSet<>(java.util.Arrays.asList(ModCompat.OUTERS));
+        try (java.util.stream.Stream<java.nio.file.Path> files = java.nio.file.Files.list(dir)) {
+            for (java.nio.file.Path f : (Iterable<java.nio.file.Path>) files::iterator) {
+                String n = f.getFileName().toString();
+                if (!n.endsWith(".class") || n.contains("$")) continue;
+                if (!java.nio.file.Files.exists(java.nio.file.Path.of("src/pzbutter/" + n.replace(".class", ".java")))) continue;   // test classes share the directory
+                Class<?> c = Class.forName("pzbutter." + n.substring(0, n.length() - 6), false, ModCompat.class.getClassLoader());
+                for (Class<?> nested : c.getDeclaredClasses())
+                    if (nested.isAnnotationPresent(me.zed_0xff.zombie_buddy.Patch.class))
+                        check(outers.contains(c), n + " has a @Patch holder but is not in ModCompat.OUTERS");
+            }
+        }
+    }
+
     public static void run() throws Exception {
+        usesMatchGolden();
+        outersCoverEveryPatchFile();
         patchTableOverlaps();
         patchTableCount();
         patchTableCost();

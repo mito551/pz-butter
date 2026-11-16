@@ -4,6 +4,7 @@ import java.lang.invoke.VarHandle;
 import me.zed_0xff.zombie_buddy.Patch;
 
 /** frameClockSmooth (Plan 10b Task 6): FPSTracking.frameStep sets GameTime.fpsMultiplier = 60 / instant fps (112-119, cap 5.0 at 128-139). */
+@Uses({"frameClockSmooth"})
 public final class ClockPatches {
     private ClockPatches() {}
 

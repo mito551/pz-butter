@@ -14,6 +14,7 @@ import zombie.network.ZomboidNetData;
  * position. Receives are counted where the game hands a decoded packet to the
  * main loop.
  */
+@Uses({"netStats"})
 public final class NetStatsPatches {
     private NetStatsPatches() {}
 

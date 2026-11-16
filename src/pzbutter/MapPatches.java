@@ -162,6 +162,7 @@ public final class MapPatches {
     // ---- holders ----
 
     @Patch(className = "zombie.worldMap.streets.WorldMapStreet", methodName = "getLength")
+    @Uses({"mapStreetMemo"})
     public static class Length {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self, @Patch.Argument(0) Object map, @Patch.Local("v") Object v) {
@@ -178,6 +179,7 @@ public final class MapPatches {
     }
 
     @Patch(className = "zombie.worldMap.streets.WorldMapStreet", methodName = "getTranslatedText")
+    @Uses({"mapStreetMemo"})
     public static class Name {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self, @Patch.Local("v") String v) {
@@ -193,12 +195,14 @@ public final class MapPatches {
     }
 
     @Patch(className = "zombie.worldMap.streets.WorldMapStreets", methodName = "render")
+    @Uses({"mapStreetMemo"})
     public static class StreetsRender {
         @Patch.OnEnter
         public static void enter() { onStreetsRender(); }
     }
 
     @Patch(className = "zombie.worldMap.streets.WorldMapStreets", methodName = "lambda$render$0")
+    @Uses({"mapStreetMemo"})
     public static class Compare {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self, @Patch.Argument(0) Object a, @Patch.Argument(1) Object b,
@@ -214,6 +218,7 @@ public final class MapPatches {
     }
 
     @Patch(className = "zombie.worldMap.streets.StreetRenderData", methodName = "init")
+    @Uses({"mapStreetCache"})
     public static class StreetInit {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self, @Patch.Argument(0) Object map, @Patch.Argument(1) Object renderer) {
@@ -222,6 +227,7 @@ public final class MapPatches {
     }
 
     @Patch(className = "zombie.worldMap.WorldMapVisited", methodName = "updateTextureData")
+    @Uses({"mapVisitedFast"})
     public static class Visited {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self, @Patch.Argument(0) ByteBuffer buf, @Patch.Argument(1) int width,

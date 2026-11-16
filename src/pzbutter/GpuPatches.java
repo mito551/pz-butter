@@ -36,6 +36,7 @@ public final class GpuPatches {
     }
 
     @Patch(className = "zombie.core.VBO.GLVertexBufferObject", methodName = "bufferData")
+    @Uses({"vboSizeClasses", "gpuStats"})
     public static class BufferData {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self, @Patch.Argument(0) java.nio.ByteBuffer data) { return GpuPatches.onBufferData(self, data); }
@@ -49,6 +50,7 @@ public final class GpuPatches {
     }
 
     @Patch(className = "zombie.core.textures.SmartTexture", methodName = "calculate")
+    @Uses({"smartTextureRelease", "gpuStats"})
     public static class SmartCalculate {
         @Patch.OnEnter
         public static void enter(@Patch.This Object self) { GpuPatches.onSmartCalculate(self); }
@@ -65,6 +67,7 @@ public final class GpuPatches {
     }
 
     @Patch(className = "zombie.core.opengl.VBORenderer", methodName = "setFormat")
+    @Uses({"vboBatchKb"})
     public static class VboFormat {
         @Patch.OnExit
         public static void exit(@Patch.This Object self) { GpuPatches.onVboFormat(self); }
@@ -157,6 +160,7 @@ public final class GpuPatches {
 
     /** map() with no argument only (strictMatch with no @Argument, research Surprise 4): map(int) has no caller and stays the game's. */
     @Patch(className = "zombie.core.VBO.GLVertexBufferObject", methodName = "map", strictMatch = true)
+    @Uses({"persistentVbo", "gpuStats"})
     public static class VboMap {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self) { return GpuPatches.onMapEnter(self); }
@@ -166,6 +170,7 @@ public final class GpuPatches {
     }
 
     @Patch(className = "zombie.core.VBO.GLVertexBufferObject", methodName = "unmap")
+    @Uses({"persistentVbo", "gpuStats"})
     public static class VboUnmap {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self) { return GpuPatches.onUnmapEnter(self); }
@@ -175,6 +180,7 @@ public final class GpuPatches {
     }
 
     @Patch(className = "zombie.core.SpriteRenderer$RingBuffer", methodName = "render")
+    @Uses({"persistentVbo", "gpuStats"})
     public static class RingRender {
         @Patch.OnExit
         public static void exit(@Patch.This Object self) { GpuPatches.onRingRendered(self); }
@@ -376,6 +382,7 @@ public final class GpuPatches {
     }
 
     @Patch(className = "org.lwjgl.opengl.GL11", methodName = "glGenTextures", strictMatch = true)
+    @Uses({"bakeNoSync", "bakeNoSyncCheck", "gpuStats"})
     public static class GenTextures {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter() { return GpuPatches.onGenTexture(); }
@@ -385,6 +392,7 @@ public final class GpuPatches {
     }
 
     @Patch(className = "zombie.core.textures.GLFramebufferObject30", methodName = "glGenFramebuffers")
+    @Uses({"bakeNoSync", "bakeNoSyncCheck", "gpuStats"})
     public static class GenFramebuffers {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter() { return GpuPatches.onGenFramebuffer(); }
@@ -394,6 +402,7 @@ public final class GpuPatches {
     }
 
     @Patch(className = "zombie.core.textures.GLFramebufferObject30", methodName = "glGenRenderbuffers")
+    @Uses({"bakeNoSync", "bakeNoSyncCheck", "gpuStats"})
     public static class GenRenderbuffers {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter() { return GpuPatches.onGenRenderbuffer(); }
@@ -404,6 +413,7 @@ public final class GpuPatches {
 
     /** Private (ITexture colour, ITexture depth, boolean depthRenderbuffer)V. */
     @Patch(className = "zombie.core.textures.TextureFBO", methodName = "initInternal")
+    @Uses({"bakeNoSync", "bakeNoSyncCheck", "gpuStats"})
     public static class FboInit {
         @Patch.OnEnter
         public static void enter(@Patch.Argument(0) Object color, @Patch.Argument(1) Object depth, @Patch.Argument(2) boolean depthRb) {
@@ -415,6 +425,7 @@ public final class GpuPatches {
     }
 
     @Patch(className = "zombie.core.textures.GLFramebufferObject30", methodName = "glCheckFramebufferStatus")
+    @Uses({"bakeNoSync", "bakeNoSyncCheck", "gpuStats"})
     public static class FboStatus {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter() { return GpuPatches.onFboStatus(); }
@@ -425,6 +436,7 @@ public final class GpuPatches {
 
     /** The (int, CharSequence) overload only: the (int, ByteBuffer) one is not assignable to the bound CharSequence. */
     @Patch(className = "org.lwjgl.opengl.GL20", methodName = "glGetUniformLocation")
+    @Uses({"bakeNoSync", "bakeNoSyncCheck", "gpuStats"})
     public static class UniformLocation {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(0) int program, @Patch.Argument(1) CharSequence name) { return GpuPatches.onUniform(program, name); }
@@ -436,24 +448,28 @@ public final class GpuPatches {
     }
 
     @Patch(className = "org.lwjgl.opengl.GL20", methodName = "glLinkProgram")
+    @Uses({"bakeNoSync", "bakeNoSyncCheck", "gpuStats"})
     public static class LinkProgram {
         @Patch.OnExit
         public static void exit(@Patch.Argument(0) int program) { GpuPatches.onProgramGone(program); }
     }
 
     @Patch(className = "org.lwjgl.opengl.GL20", methodName = "glDeleteProgram")
+    @Uses({"bakeNoSync", "bakeNoSyncCheck", "gpuStats"})
     public static class DeleteProgram {
         @Patch.OnExit
         public static void exit(@Patch.Argument(0) int program) { GpuPatches.onProgramGone(program); }
     }
 
     @Patch(className = "org.lwjgl.opengl.GL20", methodName = "glUseProgram")
+    @Uses({"bakeNoSync", "bakeNoSyncCheck", "gpuStats"})
     public static class UseProgram {
         @Patch.OnExit
         public static void exit(@Patch.Argument(0) int program) { GpuPatches.onUseProgram(program); }
     }
 
     @Patch(className = "org.lwjgl.opengl.GL11", methodName = "glGetInteger")
+    @Uses({"bakeNoSync", "bakeNoSyncCheck", "gpuStats"})
     public static class GetInteger {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(0) int pname) { return GpuPatches.onGetInteger(pname); }
@@ -519,6 +535,7 @@ public final class GpuPatches {
     }
 
     @Patch(className = "org.lwjgl.opengl.GL15", methodName = "glBindBuffer")
+    @Uses({"glBufferBindCache"})
     public static class Gl15Bind {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(0) int target, @Patch.Argument(1) int buffer) {
@@ -527,6 +544,7 @@ public final class GpuPatches {
     }
 
     @Patch(className = "org.lwjgl.opengl.GL15", methodName = "glDeleteBuffers", strictMatch = true)
+    @Uses({"glBufferBindCache"})
     public static class Gl15Delete {
         @Patch.OnEnter
         public static void enter(@Patch.Argument(0) int buffer) {
@@ -544,6 +562,7 @@ public final class GpuPatches {
     // would find the first one's record and skip the real bind (the buffer never gets bound).
 
     @Patch(className = "zombie.core.VBO.GLBufferObject15", methodName = "glDeleteBuffers", strictMatch = true)
+    @Uses({"glBufferBindCache"})
     public static class Vbo15Delete {
         @Patch.OnEnter
         public static void enter(@Patch.This Object self, @Patch.Argument(0) int buffer) {
@@ -558,6 +577,7 @@ public final class GpuPatches {
     }
 
     @Patch(className = "zombie.core.VBO.GLBufferObjectARB", methodName = "glBindBuffer")
+    @Uses({"glBufferBindCache"})
     public static class VboArbBind {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self, @Patch.Argument(0) int target, @Patch.Argument(1) int buffer) {
@@ -566,6 +586,7 @@ public final class GpuPatches {
     }
 
     @Patch(className = "zombie.core.VBO.GLBufferObjectARB", methodName = "glDeleteBuffers", strictMatch = true)
+    @Uses({"glBufferBindCache"})
     public static class VboArbDelete {
         @Patch.OnEnter
         public static void enter(@Patch.This Object self, @Patch.Argument(0) int buffer) {
@@ -634,6 +655,7 @@ public final class GpuPatches {
     }
 
     @Patch(className = "org.lwjgl.opengl.GL20", methodName = "glUseProgram")
+    @Uses({"uniformCache"})
     public static class UcUse {
         @Patch.OnEnter
         public static void enter(@Patch.Argument(0) int program) {
@@ -682,6 +704,7 @@ public final class GpuPatches {
     }
 
     @Patch(className = "zombie.core.opengl.ShaderUniformSetter", methodName = "invoke")
+    @Uses({"uniformCache"})
     public static class UcInvoke {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self) {
@@ -760,6 +783,7 @@ public final class GpuPatches {
     }
 
     @Patch(className = "org.lwjgl.opengl.GL11", methodName = "glBindTexture")
+    @Uses({"texParamCache"})
     public static class TcBind {
         @Patch.OnEnter
         public static void enter(@Patch.Argument(0) int target, @Patch.Argument(1) int name) {
@@ -768,6 +792,7 @@ public final class GpuPatches {
     }
 
     @Patch(className = "org.lwjgl.opengl.GL11", methodName = "glTexParameteri")
+    @Uses({"texParamCache"})
     public static class TcParam {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(0) int target, @Patch.Argument(1) int pname, @Patch.Argument(2) int value) {
@@ -776,6 +801,7 @@ public final class GpuPatches {
     }
 
     @Patch(className = "zombie.IndieGL", methodName = "glTexParameteriActual")
+    @Uses({"texParamCache"})
     public static class TcParamIndie {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(0) int target, @Patch.Argument(1) int pname, @Patch.Argument(2) int value) {
@@ -784,6 +810,7 @@ public final class GpuPatches {
     }
 
     @Patch(className = "org.lwjgl.opengl.GL11", methodName = "glDeleteTextures", strictMatch = true)
+    @Uses({"texParamCache"})
     public static class TcDelete {
         @Patch.OnEnter
         public static void enter(@Patch.Argument(0) int name) {
@@ -848,6 +875,7 @@ public final class GpuPatches {
     }
 
     @Patch(className = "zombie.core.sprite.GenericSpriteRenderState", methodName = "releaseUnusedSprites")
+    @Uses({"spriteDrawReuse"})
     public static class SpriteReuse {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object state) {

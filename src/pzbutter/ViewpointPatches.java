@@ -14,6 +14,7 @@ import me.zed_0xff.zombie_buddy.Patch;
  * weave when the Viewpoint mod is installed; without it none of the target classes
  * load and nothing runs.
  */
+@Uses({"viewpointPartsSum"})
 public final class ViewpointPatches {
     /** Slot order = the seven snapshot calls inside FP.captureWorld, same keys as the SPEC. */
     static final String[] LIGHT_NAMES = {

@@ -167,6 +167,7 @@ public final class ModScanPatches {
     // ---- holders ----
 
     @Patch(className = "zombie.ZomboidFileSystem", methodName = "loadMod")
+    @Uses({"modScanWalk"})
     public static class ModScan {
         @Patch.OnEnter
         public static void enter() { ModScanPatches.loadModEnter(); }
@@ -176,6 +177,7 @@ public final class ModScanPatches {
     }
 
     @Patch(className = "zombie.ZomboidFileSystem", methodName = "searchFolders")
+    @Uses({"modScanWalk", "modReadAhead"})
     public static class WalkFolders {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self, @Patch.Argument(0) File dir) {
@@ -191,6 +193,7 @@ public final class ModScanPatches {
     }
 
     @Patch(className = "zombie.ZomboidFileSystem", methodName = "getRelativeFile", strictMatch = true)
+    @Uses({"modScanWalk"})
     public static class RelAnswer {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(0) URI uri, @Patch.Argument(1) String s, @Patch.Local("r") String r) {
@@ -235,6 +238,7 @@ public final class ModScanPatches {
     }
 
     @Patch(className = "zombie.gameStates.ChooseGameInfo$Mod", methodName = "addPack")
+    @Uses({"modFloorPackCompress"})
     public static class FloorPack {
         @Patch.OnEnter
         public static void enter(@Patch.Argument(0) String name, @Patch.Argument(value = 1, readOnly = false) int flags) {

@@ -143,6 +143,7 @@ public final class ScriptPatches {
     }
 
     @Patch(className = "zombie.scripting.ScriptManager", methodName = "FindItem", strictMatch = true)
+    @Uses({"findItemOnce", "findItemKept"})
     public static class FindItemOnce {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self, @Patch.Argument(0) String name,
@@ -167,6 +168,7 @@ public final class ScriptPatches {
     }
 
     @Patch(className = "zombie.scripting.ScriptManager", methodName = "Reset")
+    @Uses({"findItemKept"})
     public static class SmReset {
         @Patch.OnEnter
         public static void enter() { bumpGen(); }
@@ -175,6 +177,7 @@ public final class ScriptPatches {
     }
 
     @Patch(className = "zombie.scripting.ScriptManager", methodName = "ParseScript")
+    @Uses({"findItemKept"})
     public static class SmParseScript {
         @Patch.OnEnter
         public static void enter() { bumpGen(); }
@@ -183,6 +186,7 @@ public final class ScriptPatches {
     }
 
     @Patch(className = "zombie.scripting.objects.ScriptModule", methodName = "Reset")
+    @Uses({"findItemKept"})
     public static class ModReset {
         @Patch.OnEnter
         public static void enter() { bumpGen(); }
@@ -191,6 +195,7 @@ public final class ScriptPatches {
     }
 
     @Patch(className = "zombie.scripting.objects.ScriptModule", methodName = "Load")
+    @Uses({"findItemKept"})
     public static class ModLoad {
         @Patch.OnEnter
         public static void enter() { bumpGen(); }
@@ -199,6 +204,7 @@ public final class ScriptPatches {
     }
 
     @Patch(className = "zombie.scripting.ScriptBucket", methodName = "reset")
+    @Uses({"findItemKept"})
     public static class BucketReset {
         @Patch.OnEnter
         public static void enter() { bumpGen(); }
@@ -207,6 +213,7 @@ public final class ScriptPatches {
     }
 
     @Patch(className = "zombie.scripting.ScriptBucket", methodName = "LoadScripts")
+    @Uses({"findItemKept"})
     public static class BucketLoadScripts {
         @Patch.OnEnter
         public static void enter() { bumpGen(); }
@@ -215,6 +222,7 @@ public final class ScriptPatches {
     }
 
     @Patch(className = "zombie.scripting.ScriptBucketCollection", methodName = "reset")
+    @Uses({"findItemKept"})
     public static class CollReset {
         @Patch.OnEnter
         public static void enter() { bumpGen(); }
@@ -223,6 +231,7 @@ public final class ScriptPatches {
     }
 
     @Patch(className = "zombie.scripting.ScriptBucketCollection", methodName = "LoadScripts")
+    @Uses({"findItemKept"})
     public static class CollLoadScripts {
         @Patch.OnEnter
         public static void enter() { bumpGen(); }
