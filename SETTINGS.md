@@ -228,7 +228,7 @@ These keys act only on a multiplayer client; on a server they stay off.
 | `luaCallInvoker` | Java methods Lua has called 64 times run through a MethodHandle instead of reflection; the arguments, return values and the logged-throw behaviour stay the same. Off by default. |
 | `translatorPlainText` | Translations with no percent sign and no arguments are returned as is; the formatter (and its allocation) only runs for texts that use it. Off by default. |
 | `uiElementUpdateSkip` | An invisible UI element with no children runs no update tick of its own or of Lua (its children still update). Off by default. |
-| `glBufferBindCache` | Binding a buffer that is already bound to that target is skipped; a deleted buffer is dropped from the memory. Off by default. Measured 2026-11-12: about 12 % slower in a 200-zombie scene; leave off. |
+| `glBufferBindCache` | Ignored (dead code). The bind cache faulted the GPU with persistentVbo on (Xid 13, 2026-11-16) and measured about 12 % slower; it is parked until the bind it skips wrongly is found. |
 | `skinnedUniformSkip` | The skinned-model shader setters skip an upload whose value has not changed since the last one on that shader. Off by default. |
 | `uniformCache` | A 1f or 1i uniform that already holds the same value on the program skips its upload; binding a program clears the memory. Off by default. |
 | `texParamCache` | Texture filters and wrap modes are re-sent only when they change for that texture. Off by default. |

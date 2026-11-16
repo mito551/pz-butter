@@ -477,8 +477,13 @@ public final class GpuPatches {
 
     static void initBindCache() {
         try {
-            bcGuard.on = Settings.flag("glBufferBindCache");
-            if (!bcGuard.on) bound.clear();
+            // TODO(glBufferBindCache): dead code for now, the setting is ignored. With persistentVbo on, the cache made the stock
+            // renderer fault the GPU (Xid 13, Shader Program Header error, run 2026-11-16 13:53; same session with the cache off was clean
+            // for 12 minutes). Find the bind it wrongly skips (suspect: GL30.glBindBufferBase in ShaderBuffer changes the generic binding
+            // without passing the hook), verify with a debug check that queries the real binding on each skip, then re-enable the key.
+            // PZO has no bind cache, and ours measured about 12 % slower, so it may never come back.
+            bcGuard.on = false;
+            bound.clear();
         } catch (Throwable t) {
             bcGuard.fail(t);
         }

@@ -53,7 +53,6 @@ local KEYS = {
 	"characterMaskLookup",
 	"characterTexturePaths",
 	"glassTilesPerFrame",
-	"glBufferBindCache",
 	"gloveBoxFix",
 	"gpuPstate",
 	"gpuStats",
