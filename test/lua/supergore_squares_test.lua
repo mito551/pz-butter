@@ -15,7 +15,7 @@ local function setup(reg)
     local env = { order = {} }
     local fns, list = {}, {}
     for _, r in ipairs(reg) do
-        local f = function(sq) env.order[#env.order + 1] = r.name end
+        local f = function(sq) env.order[#env.order + 1] = r.name; if r.throws then error("boom") end end
         fns[r.file] = f
         list[#list + 1] = { file = r.file, fn = f }
         Events.LoadGridsquare.Add(f)
@@ -51,6 +51,14 @@ fire(sq(1)); assert(e.order[1] == "blood" and e.order[2] == "debris", "keeps cen
 e = setup({ D })
 assert(printed("squares off") and #Events.LoadGridsquare.cbs == 1, "onlyOneRouted: put back")
 fire(sq(0)); assert(#e.order == 1, "restored handler is the original")
+-- one failing handler does not skip the other, and its first error is printed once
+e = setup({ { name = "debris", file = D.file, throws = true }, B })
+fire(sq(1)); fire(sq(1))
+assert(#e.order == 4 and e.order[2] == "blood", "errorIsolation")
+local n = 0
+for _, l in ipairs(Stubs.prints) do if l:find("square handler error", 1, true) then n = n + 1 end end
+assert(n == 1, "first error printed once")
+
 -- with the shared mask present the two handlers are registered through it, nothing of our own on the event
 PZButterSquares = { MASK_WORLD_ITEMS = 8, added = {}, add = function(m, f) PZButterSquares.added[#PZButterSquares.added + 1] = { m, f } return true end }
 pzbSquareMask = function() return 0 end

@@ -63,5 +63,5 @@ local cbs = Events.OnZombieUpdate.cbs
 assert(#cbs == 2 and cbs[1] == PZB_SG.gate and cbs[2] == PZB_SG.mpGate, "orderRestored")
 
 e = setup({ noPZB = true })
-assert(printed("mp gate off (needs PZ Butter)") and #Events.OnZombieUpdate.cbs == 2, "noPZButterOff")
+assert(printed("mp gate off (needs PZ Butter handlerCensus)") and #Events.OnZombieUpdate.cbs == 2, "noPZButterOff")
 Stubs.realPrint("ok")

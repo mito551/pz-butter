@@ -2,7 +2,7 @@
 Events.OnGameStart.Add(function()
     local S = PZB_SG
     if isClient() or isServer() then print("[PZButter_SuperGore] mp gate off (multiplayer)") return end
-    if not (PZButter and PZButter.Census) or not S then print("[PZButter_SuperGore] mp gate off (needs PZ Butter)") return end
+    if not (PZButter and PZButter.Census) or not S then print("[PZButter_SuperGore] mp gate off (needs PZ Butter handlerCensus)") return end
     if S.mpGateOn then return end
     PZButter.Census.finish()
     local orig = PZButter.Census.route("OnZombieUpdate", function(e)
