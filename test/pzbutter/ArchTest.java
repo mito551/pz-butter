@@ -141,7 +141,22 @@ public final class ArchTest {
         check(Guard.ALL.contains(g), "guardRegistered");
     }
 
+    static void forcedAnswers() {
+        java.io.File f = SelfTest.write("enabled=true\ninputLatch=true\ngpuMaxFrames=3\nglassTilesPerFrame=false\nvrr=on\ncorePlacement=p\n");
+        Settings.force(java.util.List.of("inputLatch", "gpuMaxFrames", "glassTilesPerFrame", "vrr", "corePlacement"));
+        check(Settings.forced("inputLatch") && !Settings.flag("inputLatch"), "forced flag");
+        check(Settings.flag("glassTilesPerFrame"), "stock-on");
+        check(Settings.num("gpuMaxFrames", 0, 0, 8) == 0, "num");
+        check(Settings.mode("vrr").equals("off"), "mode");
+        check(Settings.text("corePlacement", "d").equals("d"), "text");
+        check(!Settings.forced("frameLog"), "not forced");
+        Settings.load(f);
+        check(!Settings.forced("inputLatch"), "load clears");
+        Settings.load(SelfTest.write("enabled=true\n"));
+    }
+
     public static void run() throws Exception {
+        forcedAnswers();
         onTripOnce();
         onTripNotWhenOff();
         onTripThrowsIsSwallowed();

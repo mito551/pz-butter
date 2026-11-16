@@ -45,7 +45,7 @@ public final class ThirdParty {
         Boolean t = testOn;
         if (t != null) return t;
         // PZButter_KI5 is the switch: on while that fix mod is enabled, unless modCompat=auto switched it off; client only
-        return !Side.server() && active("PZButter_KI5") && !Settings.forcedOff.contains("mod:PZButter_KI5");
+        return !Side.server() && active("PZButter_KI5") && !Settings.forced("mod:PZButter_KI5");
     }
 
     public static void beginEvery() {

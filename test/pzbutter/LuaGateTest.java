@@ -1318,22 +1318,22 @@ final class LuaGateTest {
     static void forcedOffAnswersStock() {
         Settings.load(SelfTest.write("enabled=true\nlimiterSleep=true\nsoundTickHz=60\npresentPacing=on\nzoomEase=0.1,0.2,0.3,0.4\n"));
         assert Settings.flag("limiterSleep") && Settings.num("soundTickHz", 0, 0, 1000) == 60 && Settings.mode("presentPacing").equals("on");
-        Settings.forcedOff.addAll(java.util.Set.of("limiterSleep", "soundTickHz", "presentPacing", "zoomEase"));
+        Settings.force(java.util.Set.of("limiterSleep", "soundTickHz", "presentPacing", "zoomEase"));
         assert !Settings.flag("limiterSleep") && Settings.num("soundTickHz", 0, 0, 1000) == 0 && Settings.mode("presentPacing").equals("off");
         assert Settings.text("zoomEase", "0.25,0.1,0.25,1.0").equals("0.25,0.1,0.25,1.0");
         assert Settings.flag("luaBudget");                                         // keys not forced answer as before
         Settings.load(SelfTest.write("enabled=true\nlimiterSleep=true\n"));
-        assert Settings.forcedOff.isEmpty() && Settings.flag("limiterSleep");
+        assert Settings.forcedSnapshot().isEmpty() && Settings.flag("limiterSleep");
     }
 
     /** A switch whose stock value is true answers true when forced off (false would be the deviation), and still false without the master switch. */
     static void forcedOffStockTrueKeys() {
         Settings.load(SelfTest.write("enabled=true\ndriveTreeCutaway=false\nglassTilesPerFrame=false\ntranslucentLightsPerFrame=false\n"));
         assert !Settings.flag("driveTreeCutaway") && !Settings.flag("glassTilesPerFrame");
-        Settings.forcedOff.addAll(java.util.Set.of("driveTreeCutaway", "glassTilesPerFrame", "translucentLightsPerFrame"));
+        Settings.force(java.util.Set.of("driveTreeCutaway", "glassTilesPerFrame", "translucentLightsPerFrame"));
         assert Settings.flag("driveTreeCutaway") && Settings.flag("glassTilesPerFrame") && Settings.flag("translucentLightsPerFrame");
         Settings.load(SelfTest.write("enabled=false\n"));
-        Settings.forcedOff.add("driveTreeCutaway");
+        Settings.force(java.util.List.of("driveTreeCutaway"));
         assert !Settings.flag("driveTreeCutaway");
         Settings.load(SelfTest.write("enabled=true\n"));
     }
@@ -1405,16 +1405,16 @@ final class LuaGateTest {
             if (!v.equals("true") && !v.equals("false")) values.add(k);
         }
         assert values.equals(VALUE_KEYS) : "a number or mode key joined or left the table, add its stock check: " + values;
-        Settings.forcedOff.addAll(all);
+        Settings.force(all);
         for (String k : all) if (!VALUE_KEYS.contains(k)) assert !Settings.flag(k) == !Settings.STOCK_ON.contains(k) : k;
         // the numbers and modes, through the features' own init, with values in the file that are not stock
         Settings.load(SelfTest.write("enabled=true\naimHoldMs=999\ncutawayRadius=9\ngridStackInterval=9\nroofHideDebounceFrames=9\nzoomEaseMs=9\n"
             + "bakeMipLevels=9\ntreeBakeMaxChunksPerSec=9\nsoundTickHz=9\nlightSwitchCheckFrames=9\nlightingFps=9\npresentPacing=on\nvrr=on\nborderlessFullscreen=on\n"
             + "numberZombiesBlended=9\nzombieLodFixed3d=99\nzombieModelAddBudgetUs=9\nzombieSimLodTiles=9\nzombieSimLodSteps=3\nvboBatchKb=512\nvboSizeClasses=orphan\npersistentVbo=true\nbakeNoSync=true\nbakeNoSyncCheck=true\nbakeBudgetGpu=true\nbakeBudgetAdaptive=true\ntextureBufferMb=256\nspikeThresholdMs=999\nspikeContextWindowMs=999\nvehicleSendMs=33\nlowerCpuMode=9\n"));
-        Settings.forcedOff.addAll(VALUE_KEYS);
-        Settings.forcedOff.add("bakeNoSync"); Settings.forcedOff.add("bakeNoSyncCheck");
-        Settings.forcedOff.add("bakeBudgetGpu");
-        Settings.forcedOff.add("persistentVbo");                                   // a switch, forced like the table's others (load cleared them)
+        Settings.force(VALUE_KEYS);
+        Settings.force(java.util.List.of("bakeNoSync")); Settings.force(java.util.List.of("bakeNoSyncCheck"));
+        Settings.force(java.util.List.of("bakeBudgetGpu"));
+        Settings.force(java.util.List.of("persistentVbo"));                                   // a switch, forced like the table's others (load cleared them)
         AimHold.init(); Cutaways.init(); GridGate.init(); ZoomEase.init(); BakeMisc.init(); ChunkTrees.init(); SoundTick.init();
         LightChecks.init(); SwapHold.init(); Vrr.init(); ZombieLod.init(); BatchSize.init(); UploadSizer.init(); PersistentVbo.init(); NoSync.init(); GpuTimer.init();
         StreamPatches.init(); ChunkPacer.init(); Cores.init(); SceneDriver.init(); FileKnobs.init(); SpikeContext.init(); CpuPatches.init();
@@ -1495,7 +1495,7 @@ final class LuaGateTest {
     static void autoFeedsSettings() {
         Settings.load(SelfTest.write("enabled=true\nluaTiming=true\nluaSkipEmpty=true\nlimiterSleep=true\n"));
         assert Settings.flag("luaTiming") && Settings.flag("luaSkipEmpty");
-        Settings.forcedOff.addAll(ModCompat.apply("auto", ModCompat.ours(),
+        Settings.force(ModCompat.apply("auto", ModCompat.ours(),
             java.util.List.of(new ModCompat.Target("se.krka.kahlua.integration.LuaCaller", "protectedCallVoid", true, "other.jar")), s -> { }));
         assert !Settings.flag("luaTiming") && !Settings.flag("luaSkipEmpty") && !Settings.flag("luaBudget") && !Settings.flag("luaWorkerGate");
         assert Settings.flag("limiterSleep") && Settings.enabled;                   // unrelated keys and the master switch stay
@@ -1513,10 +1513,10 @@ final class LuaGateTest {
             System.setOut(new java.io.PrintStream(cap, true));
             Settings.load(SelfTest.write("enabled=true\n"));
             ModCompat.init();
-            assert cap.size() == 0 && Settings.forcedOff.isEmpty();
+            assert cap.size() == 0 && Settings.forcedSnapshot().isEmpty();
             Settings.load(SelfTest.write("enabled=true\nmodCompat=auto\n"));
             ModCompat.init();                                                       // headless: ZB's list is empty, nothing to scan, nothing forced
-            assert Settings.forcedOff.isEmpty();
+            assert Settings.forcedSnapshot().isEmpty();
             assert cap.toString().contains("modCompat=auto: 0 other Java mods scanned") : cap;
         } finally { System.setOut(out); Settings.load(SelfTest.write("enabled=true\n")); }
     }
@@ -1526,7 +1526,7 @@ final class LuaGateTest {
         Settings.load(SelfTest.write("enabled=true\n"));
         GpuQueue.init();
         assert GpuQueue.guard.on;
-        Settings.forcedOff.add("gpuMaxFrames");
+        Settings.force(java.util.List.of("gpuMaxFrames"));
         GpuQueue.init();
         assert !GpuQueue.guard.on;
         Settings.load(SelfTest.write("enabled=true\n"));

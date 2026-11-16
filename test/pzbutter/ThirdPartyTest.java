@@ -35,9 +35,9 @@ public final class ThirdPartyTest {
         Side.forTest(false, false);
         ThirdParty.modIds = () -> java.util.List.of("PZButter", "PZButter_KI5");
         assert ThirdParty.on() : "on while the fix mod is enabled";
-        Settings.forcedOff.add("mod:PZButter_KI5");
+        Settings.force(java.util.List.of("mod:PZButter_KI5"));
         assert !ThirdParty.on() : "modCompat=auto switched it off";
-        Settings.forcedOff.remove("mod:PZButter_KI5");
+        Settings.unforce("mod:PZButter_KI5");
         ThirdParty.resetActive();
         ThirdParty.modIds = () -> java.util.List.of("PZButter");
         assert !ThirdParty.on() : "off while the fix mod is not enabled";

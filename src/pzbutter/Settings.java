@@ -590,7 +590,24 @@ public final class Settings {
     private static volatile File file;   // the loaded file's path: the page's writes go back there (setFromUi)
 
     /** Keys modCompat=auto switched off (ModCompat.init, after load): they answer the stock value whatever the file says. Cleared by load. */
-    static final java.util.Set<String> forcedOff = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private static final java.util.Set<String> forcedOff = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    public static boolean forced(String key) { return forcedOff.contains(key); }
+
+    /** ModCompat's write: these keys answer stock until the next load. */
+    static void force(java.util.Collection<String> keys) { forcedOff.addAll(keys); }
+
+    /** Test seams. */
+    static void unforce(String key) { forcedOff.remove(key); }
+    static java.util.Set<String> forcedSnapshot() { return new java.util.HashSet<>(forcedOff); }
+
+    private enum Gate { OFF, STOCK, LIVE }
+
+    /** OFF when the side does not allow the key, STOCK when it is forced off, else LIVE. */
+    private static Gate gate(String key) {
+        if (!Side.allowed(key)) return Gate.OFF;
+        return forcedOff.contains(key) ? Gate.STOCK : Gate.LIVE;
+    }
 
     /** What modProfile sets, whatever the file says for these keys (SPEC 3.10). */
     static final java.util.Map<String, String> PERFORMANCE = java.util.Map.of("modCompat", "report", "uiRetainedMods", "true");
@@ -799,9 +816,10 @@ public final class Settings {
 
     public static boolean flag(String key) {
         if (!enabled) return false;
-        if (!Side.allowed(key)) return false;   // side tags live in Side.SERVER / Side.BOTH
+        Gate g = gate(key);   // side tags live in Side.SERVER / Side.BOTH
+        if (g == Gate.OFF) return false;
         if (REVISION_GATED.contains(key) && !revisionVerified()) return false;
-        if (forcedOff.contains(key)) return STOCK_ON.contains(key);
+        if (g == Gate.STOCK) return STOCK_ON.contains(key);
         Object c = flagMemo.get(key);
         if (c == null) flagMemo.put(key, c = bool(raw(key), ON_BY_DEFAULT.contains(key)));
         return (Boolean) c;
@@ -827,10 +845,11 @@ public final class Settings {
 
     /** A number key, clamped to [min, max]; the default when missing or unreadable. */
     public static int num(String key, int dflt, int min, int max) {
-        if (!Side.allowed(key)) return dflt;
+        Gate g = gate(key);
+        if (g == Gate.OFF) return dflt;
         if (REVISION_GATED.contains(key) && !revisionVerified()) return dflt;
         int n = dflt;
-        if (!forcedOff.contains(key)) {
+        if (g == Gate.LIVE) {
             Object c = numMemo.get(key);
             if (c == null) numMemo.put(key, c = parseNum(raw(key)));
             if (c != ABSENT) n = (Integer) c;
@@ -845,7 +864,7 @@ public final class Settings {
 
     /** A text key; the default when missing. */
     public static String text(String key, String dflt) {
-        if (!Side.allowed(key) || forcedOff.contains(key)) return dflt;
+        if (gate(key) != Gate.LIVE) return dflt;
         if (REVISION_GATED.contains(key) && !revisionVerified()) return dflt;
         Object c = textMemo.get(key);
         if (c == null) textMemo.put(key, c = parseText(raw(key)));
@@ -856,7 +875,7 @@ public final class Settings {
 
     /** "off", "on" or "auto"; "off" when the master switch is off or the value is unreadable. */
     public static String mode(String key) {
-        if (!enabled || forcedOff.contains(key) || !Side.allowed(key)) return "off";
+        if (!enabled || gate(key) != Gate.LIVE) return "off";
         if (REVISION_GATED.contains(key) && !revisionVerified()) return "off";
         Object c = modeMemo.get(key);
         if (c == null) modeMemo.put(key, c = parseMode(raw(key)));
@@ -886,7 +905,7 @@ public final class Settings {
     /** A boolean key's effective value as "true"/"false" (profile overrides and stock-on forced-offs included); null when the key is not boolean. */
     static String uiBoolean(String key) {
         if (key == null || !BOOLEAN_KEYS.contains(key)) return null;
-        if (forcedOff.contains(key)) return Boolean.toString(STOCK_ON.contains(key));
+        if (forced(key)) return Boolean.toString(STOCK_ON.contains(key));
         String raw = raw(key);
         return Boolean.toString(bool(raw, Boolean.parseBoolean(BOOLEAN_DEFAULTS.get(key))));
     }

@@ -170,7 +170,7 @@ public final class SelfTest {
         assert Settings.flag("uiRetained") && Settings.num("bakeFrameBudget", 8, 1, 64) == 5;
         Settings.load(f);   // same bytes: same answers
         assert Settings.flag("uiRetained") && Settings.num("bakeFrameBudget", 8, 1, 64) == 5;
-        Settings.forcedOff.add("uiRetained");   // ModCompat changes forcedOff after a load
+        Settings.force(java.util.List.of("uiRetained"));   // ModCompat changes forcedOff after a load
         assert !Settings.flag("uiRetained");
         Settings.load(f);   // a load clears forcedOff; the same bytes still give the value
         assert Settings.flag("uiRetained");

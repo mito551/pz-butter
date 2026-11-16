@@ -612,7 +612,7 @@ Map.entry("LoadPatches.WaitFileTask", k("textureBufferMb")),
                 catch (Throwable t) { Log.say("modCompat: cannot scan " + p.getFileName() + ": " + t); }
             }
             Set<String> off = apply(m, ours(), theirs, System.out::println);
-            Settings.forcedOff.addAll(off);
+            Settings.force(off);
             Log.say("modCompat=" + m + ": " + jars.size() + " other Java mod" + (jars.size() == 1 ? "" : "s") + " scanned"
                 + (off.isEmpty() ? "" : ", " + off.size() + " key" + (off.size() == 1 ? "" : "s") + " switched off"));
         } catch (Throwable t) {
