@@ -1,0 +1,35 @@
+package pzbutter;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.List;
+
+/** Prints what the Plan 23 golden files pin. Usage: Dump defaults | uses | upgrade FILE. */
+public final class Dump {
+    public static void main(String[] a) throws Exception {
+        switch (a[0]) {
+            case "defaults" -> {
+                File f = File.createTempFile("pzb", ".properties");
+                f.delete();
+                Settings.load(f);
+                System.out.print(Files.readString(f.toPath()));
+                f.delete();
+            }
+            case "uses" -> {
+                List<String> lines = new ArrayList<>();
+                ModCompat.KEYS.forEach((h, ks) -> lines.add(h + "\t" + String.join(",", ks)));
+                java.util.Collections.sort(lines);
+                for (String l : lines) System.out.println(l);
+            }
+            case "upgrade" -> {
+                File f = File.createTempFile("pzb", ".properties");
+                Files.copy(new File(a[1]).toPath(), f.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                Settings.load(f);
+                System.out.print(Files.readString(f.toPath()));
+                f.delete();
+            }
+            default -> throw new IllegalArgumentException(a[0]);
+        }
+    }
+}
