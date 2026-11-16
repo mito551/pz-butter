@@ -101,7 +101,52 @@ public final class ArchTest {
         } finally { FrameClock.mainThread = old; other.interrupt(); }
     }
 
+    static void onTripOnce() {
+        int[] n = {0};
+        Guard g = new Guard("t1", () -> n[0]++);
+        g.on = true;
+        capture(() -> { for (int i = 0; i < 7; i++) g.fail(new RuntimeException("e")); });
+        check(n[0] == 1 && !g.on, "onTripOnce " + n[0]);
+    }
+
+    static void onTripNotWhenOff() {
+        int[] n = {0};
+        Guard g = new Guard("t2", () -> n[0]++);
+        capture(() -> { for (int i = 0; i < 7; i++) g.fail(new RuntimeException("e")); });
+        check(n[0] == 0, "onTripNotWhenOff");
+    }
+
+    static void onTripThrowsIsSwallowed() {
+        Guard g = new Guard("t3", () -> { throw new Error("bad"); });
+        g.on = true;
+        capture(() -> { for (int i = 0; i < 5; i++) g.fail(new RuntimeException("e")); });
+        check(!g.on, "onTripThrowsIsSwallowed");
+    }
+
+    static void rearmCountsAgain() {
+        Guard g = new Guard("t4");
+        g.on = true;
+        capture(() -> {
+            for (int i = 0; i < 4; i++) g.fail(new RuntimeException("e"));
+            g.rearm();
+            for (int i = 0; i < 4; i++) g.fail(new RuntimeException("e"));
+        });
+        check(g.on, "still on");
+        capture(() -> g.fail(new RuntimeException("e")));
+        check(!g.on, "rearmCountsAgain off");
+    }
+
+    static void guardRegistered() {
+        Guard g = new Guard("t5");
+        check(Guard.ALL.contains(g), "guardRegistered");
+    }
+
     public static void run() throws Exception {
+        onTripOnce();
+        onTripNotWhenOff();
+        onTripThrowsIsSwallowed();
+        rearmCountsAgain();
+        guardRegistered();
         threadsMain();
         threadsUnset();
         threadsAssert();

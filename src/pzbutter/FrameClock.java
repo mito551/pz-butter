@@ -24,7 +24,7 @@ public final class FrameClock {
 
     private static long startNs, startCpu, prevStartNs;
     private static boolean armed, havePrev;
-    private static int failures;
+    static final Guard guard = new Guard("frame clock", () -> { on = false; closeLog(); });
 
     private FrameClock() {}
 
@@ -35,8 +35,9 @@ public final class FrameClock {
     static void init() {
         try {
             on = Settings.enabled;
+            guard.on = on;
             if (on && Settings.frameLog) openLog(Dirs.out("frames.out"));
-        } catch (Throwable t) { fail(t); }
+        } catch (Throwable t) { guard.fail(t); }
     }
 
     public static void enter() {
@@ -50,7 +51,7 @@ public final class FrameClock {
             armed = true;
             frameStartNs = startNs = System.nanoTime();
             if (CPU) startCpu = MX.getCurrentThreadCpuTime();
-        } catch (Throwable t) { fail(t); }
+        } catch (Throwable t) { guard.fail(t); }
     }
 
     public static void exit() {
@@ -64,7 +65,7 @@ public final class FrameClock {
             prevStartNs = startNs;
             havePrev = true;
             end(interval, step, cpu);
-        } catch (Throwable t) { fail(t); }
+        } catch (Throwable t) { guard.fail(t); }
     }
 
     static void end(long intervalNs, long stepNs, long cpuNs) {
@@ -81,7 +82,7 @@ public final class FrameClock {
                 s.begin(now).num(frameNo).ms(intervalNs).ms(stepNs).ms(cpuNs).end(now);
             }
             GpuOverTarget.tick();
-        } catch (Throwable t) { fail(t); }
+        } catch (Throwable t) { guard.fail(t); }
     }
 
     static void openLog(File f) {
@@ -98,7 +99,7 @@ public final class FrameClock {
         try {
             LogSink s = log;
             if (s != null) s.flushBuf();
-        } catch (Throwable t) { fail(t); }
+        } catch (Throwable t) { guard.fail(t); }
     }
 
     private static void closeLog() {
@@ -107,13 +108,4 @@ public final class FrameClock {
         if (s != null) try { s.close(); } catch (Throwable ignored) { }
     }
 
-    private static void fail(Throwable t) {
-        try {
-            if (++failures >= 5) {
-                on = false;
-                closeLog();
-                Log.say("frame clock off after repeated failures: " + t);
-            }
-        } catch (Throwable ignored) { }
-    }
 }

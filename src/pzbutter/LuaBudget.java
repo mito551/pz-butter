@@ -83,7 +83,7 @@ public final class LuaBudget {
     private static Field nameField;
     private static long frameNo, frames, overFrames, lastReportNs, startCpu;
     private static double emaMs;
-    static final Guard guard = new Guard("luaBudget");
+    static final Guard guard = new Guard("luaBudget", () -> enabled = false);
     private static ThreadMXBean cpuBean;
 
     private LuaBudget() {}
@@ -162,7 +162,7 @@ public final class LuaBudget {
             mainThread = Thread.currentThread();
             frameNo++;
             startCpu = cpuNow();
-        } catch (Throwable t) { fail(t); }
+        } catch (Throwable t) { guard.fail(t); }
     }
 
     public static void frameEnd() {
@@ -181,7 +181,7 @@ public final class LuaBudget {
             frames++;
             if (any) overFrames++;
             if (now - lastReportNs > 60_000_000_000L) report(now);
-        } catch (Throwable t) { fail(t); }
+        } catch (Throwable t) { guard.fail(t); }
     }
 
     public static void eventEnter(Object event) {
@@ -218,7 +218,7 @@ public final class LuaBudget {
             }
             r.skipped++;
             return true;
-        } catch (Throwable t) { fail(t); return false; }
+        } catch (Throwable t) { guard.fail(t); return false; }
     }
 
     // The game's classes are newer than the JDK this was built with, so they are read by reflection.
@@ -256,8 +256,4 @@ public final class LuaBudget {
         frames = overFrames = 0;
     }
 
-    private static void fail(Throwable t) {
-        guard.fail(t);
-        if (!guard.on) enabled = false;
-    }
 }

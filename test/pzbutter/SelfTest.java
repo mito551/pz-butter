@@ -332,6 +332,7 @@ public final class SelfTest {
     // writer closed under it: IOExceptions -> clock off after 5 failures, nothing thrown
     static void frameFailureDisables() throws RuntimeException {
         FrameClock.openLog(tmp("fail/frames.out"));
+        FrameClock.guard.on = true;   // the trip is the guard's: the test sets the clock on directly, so arm the guard too
         try { FrameClock.log.close(); } catch (IOException e) { throw new RuntimeException(e); }
         for (int i = 0; i < 5; i++) FrameClock.end(1_000_000L, 1_000_000L, 1_000_000L);
         assert !FrameClock.on;

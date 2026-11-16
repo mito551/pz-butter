@@ -140,6 +140,7 @@ public final class NetStats {
         inPackets = outPackets = inBytes = outBytes = null;
     }
 
+    // cleanup (stop() runs) on every failure, so this is not a Guard trip action
     static void fail(Throwable t) {
         guard.fail(t);
         stop();

@@ -515,6 +515,7 @@ final class UiRetain {
     // ---- render hooks (main thread) ----
 
 
+    // cleanup (abort() runs) on every failure, so this is not a Guard trip action
     static void fail(Throwable t) {
         abort();
         guard.fail(t);
