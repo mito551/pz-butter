@@ -71,11 +71,7 @@ public final class DevMarks {
     /** Package-private seam: appends one line to {@code file}. */
     static void write(Path file, String text) {
         try {
-            if (file.getParent() != null) Files.createDirectories(file.getParent());
-            try (FileWriter w = new FileWriter(file.toFile(), true)) {
-                w.write(text);
-                w.write("\n");
-            }
+            LogSink.append(file.toFile(), text);
         } catch (Throwable t) {
             guard.fail(t);
         }

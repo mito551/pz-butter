@@ -48,7 +48,16 @@ public final class ArchTest {
         check(Dirs.out("").getPath().endsWith("Zomboid/pzbutter"), "out dir");
     }
 
-    public static void run() {
+    static void appendWrites() throws Exception {
+        java.nio.file.Path d = java.nio.file.Files.createTempDirectory("pzbapp");
+        java.io.File f = new java.io.File(new java.io.File(d.toFile(), "sub"), "x.out");
+        LogSink.append(f, "a");
+        LogSink.append(f, "b\nc");
+        check(java.nio.file.Files.readString(f.toPath()).equals("a\nb\nc\n"), "appendWrites");
+    }
+
+    public static void run() throws Exception {
+        appendWrites();
         dirsPaths();
         logSay();
         logLine();

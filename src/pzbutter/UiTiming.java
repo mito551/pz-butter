@@ -150,10 +150,8 @@ final class UiTiming {
         if (UiCensus.guard.on) lines.addAll(UiCensus.report(stats, now - windowStartNs));
         for (String l : lines) System.out.println(l);
         if (Settings.frameLog) {
-            try (FileWriter w = new FileWriter(Dirs.out("ui.out"), true)) {
-                w.write("# " + System.currentTimeMillis() + "\n");
-                for (String l : lines) w.write(l + "\n");
-            } catch (Throwable t) { guard.fail(t); }
+            try { LogSink.append(Dirs.out("ui.out"), "# " + System.currentTimeMillis() + "\n" + String.join("\n", lines)); }
+            catch (Throwable t) { guard.fail(t); }
         }
         stats.clear();
         uiNs = 0;

@@ -123,8 +123,7 @@ final class HitchSampler {
                 + " main=" + mainFrames;
             Path f = hitchesPath;
             if (f == null) f = Dirs.out("hitches.out").toPath();
-            Files.createDirectories(f.getParent());
-            try (FileWriter w = new FileWriter(f.toFile(), true)) { w.write(line + "\n"); }
+            LogSink.append(f.toFile(), line);
         } catch (Throwable t) { ServerTick.luaGuard.fail(t); }
     }
 
@@ -192,8 +191,7 @@ final class HitchSampler {
                 + " render=" + renderFrames;
             Path f = hitchesPath;
             if (f == null) f = Dirs.out("hitches.out").toPath();
-            Files.createDirectories(f.getParent());
-            try (FileWriter w = new FileWriter(f.toFile(), true)) { w.write(line + "\n"); }
+            LogSink.append(f.toFile(), line);
         } catch (Throwable t) { guard.fail(t); }
     }
 

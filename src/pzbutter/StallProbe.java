@@ -120,8 +120,7 @@ final class StallProbe {
         try {
             Path f = stallsPath;
             if (f == null) f = Dirs.out("stalls.out").toPath();
-            Files.createDirectories(f.getParent());
-            try (FileWriter w = new FileWriter(f.toFile(), true)) { w.write(line + "\n"); }
+            LogSink.append(f.toFile(), line);
         } catch (Throwable t) { guard.fail(t); }
     }
 }

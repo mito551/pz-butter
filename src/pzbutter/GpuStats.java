@@ -99,11 +99,8 @@ final class GpuStats {
     }
 
     private static void appendToFile(String l) {
-        File f = Dirs.out("gpu.out");
-        f.getParentFile().mkdirs();
-        try (FileWriter w = new FileWriter(f, true)) {
-            w.write(System.currentTimeMillis() + " " + l + "\n");
-        } catch (Throwable t) { guard.fail(t); }
+        try { LogSink.append(Dirs.out("gpu.out"), System.currentTimeMillis() + " " + l); }
+        catch (Throwable t) { guard.fail(t); }
     }
 
     static void resetForTest() {

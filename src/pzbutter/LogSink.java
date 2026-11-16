@@ -31,6 +31,16 @@ final class LogSink implements Closeable {
         ch = open();
     }
 
+    /** Appends text and one newline, platform charset, creating the parent directory. No rotation. */
+    static void append(File f, String text) throws IOException {
+        File p = f.getAbsoluteFile().getParentFile();
+        if (p != null) p.mkdirs();
+        try (java.io.FileWriter w = new java.io.FileWriter(f, true)) {
+            w.write(text);
+            w.write("\n");
+        }
+    }
+
     private FileChannel open() throws IOException {
         return FileChannel.open(file.toPath(), StandardOpenOption.CREATE, StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING);
     }

@@ -114,10 +114,7 @@ public final class SpikeContext {
         try {
             Path f = spikesPath;
             if (f == null) f = Dirs.out("spikes.out").toPath();
-            Files.createDirectories(f.getParent());
-            try (FileWriter w = new FileWriter(f.toFile(), true)) {
-                w.write(epochMs + " " + frameNo + " " + Math.round(ms) + " " + context + "\n");
-            }
+            LogSink.append(f.toFile(), epochMs + " " + frameNo + " " + Math.round(ms) + " " + context);
         } catch (Throwable t) { guard.fail(t); }
     }
 
