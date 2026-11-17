@@ -197,6 +197,15 @@ public final class LuaPatches {
                     return 1;
                 }
             });
+            // the stock value of a boolean key (what a fresh file holds), for the options page's tooltips
+            t.rawset("settingDefault", new JavaFunction() {
+                public int call(LuaCallFrame frame, int n) {
+                    Object key = n > 0 ? frame.get(0) : null;
+                    Keys.Key k = key instanceof String s ? Keys.BY_NAME.get(s) : null;
+                    frame.push(k != null && "true".equals(k.dflt()));
+                    return 1;
+                }
+            });
             t.rawset("setFromUi", new JavaFunction() {
                 public int call(LuaCallFrame frame, int n) {
                     Object key = n > 0 ? frame.get(0) : null;

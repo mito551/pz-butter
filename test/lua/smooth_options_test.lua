@@ -4,19 +4,23 @@ local created, boxes = {}, {}
 PZAPI = { ModOptions = { create = function(_, id, title)
     created.id, created.title = id, title
     return { addTickBox = function(_, key, label, default, tip)
-        local box = { key = key, default = default }
+        local box = { key = key, label = label, default = default, tip = tip }
         boxes[#boxes + 1] = box
         return box
     end }
 end } }
 local accept = false
-PZButter = { setting = function() return true end, setFromUi = function() return accept end }
+PZButter = { setting = function() return true end, setFromUi = function() return accept end,
+    settingDefault = function(key) return key ~= "smoothTsarsLib" end }
 dofile(root .. "/mod/PZButter_Mods/42/media/lua/client/PZButter_Mods/Options.lua")
 
 assert(created.id == "PZButter_Mods" and created.title == "Butter Smooth Mods", "page id/title")
 local keys = {}
 for _, b in ipairs(boxes) do keys[#keys + 1] = b.key end
 assert(table.concat(keys, ",") == "smoothDamnLib,smoothKi5,smoothTsarsLib", "ids: " .. table.concat(keys, ","))
+assert(boxes[1].label == "DamnLib spawn index", "human name: " .. boxes[1].label)
+assert(boxes[3].tip:find("Default: off.", 1, true), "default in tooltip: " .. boxes[3].tip)
+assert(boxes[1].tip:find("Default: on.", 1, true), "default in tooltip: " .. boxes[1].tip)
 
 local selected
 local box = boxes[1]

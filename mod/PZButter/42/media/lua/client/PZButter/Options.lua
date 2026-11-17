@@ -1,10 +1,10 @@
--- Options page (Plan 19 Task 6): the boolean keys of the README's main Settings table, alphabetical.
+-- Options page (Plan 19 Task 6): the boolean keys of the README's main Settings table.
 -- The values live in Zomboid/PZButter.properties: read from Java at page registration (PZButter.setting),
 -- written through it on Accept (PZButter.setFromUi); ModOptions.ini, which the game saves anyway, is never the
 -- source. A write the key rejects keeps the old value and the tickbox goes back to it. Every change applies
 -- at the next game start.
 local api = PZAPI and PZAPI.ModOptions
-if not api or not PZButter or not PZButter.setting or not PZButter.setFromUi then return end
+if not api or not PZButter or not PZButter.setting or not PZButter.setFromUi or not PZButter.settingDefault then return end
 
 local KEYS = {
 	"animFolderMissing",
@@ -53,6 +53,7 @@ local KEYS = {
 	"characterMaskLookup",
 	"characterTexturePaths",
 	"glassTilesPerFrame",
+	"glBufferBindCache",
 	"gloveBoxFix",
 	"gpuPstate",
 	"gpuStats",
@@ -147,9 +148,166 @@ local KEYS = {
 	"zombieVocalSet",
 }
 
-local opts = PZAPI.ModOptions:create("PZButter", "Butter Smooth Frames")
+-- The name each tick box shows, and what it does. The default is added from Java (settingDefault), so it stays correct.
+local TEXT = {
+	animFolderMissing = { "Skip missing animation folders", "Mods without an animation folder no longer log an error for it." },
+	animFolderScope = { "Scan animation folders only where listed", "Each animation state folder is scanned only in mods that list that state. Fewer scans at startup." },
+	animTransformPool = { "Reuse model transform objects", "Reuses the 3D transform objects used for model and skin sizing instead of creating new ones." },
+	workshopAutoInstall = { "Auto-confirm Workshop downloads when joining", "On a multiplayer join, presses the install button on the Workshop confirm screen once the items show their details. Only when no error showed and the downloads stay under 3 GB. Holding Esc keeps the screen open." },
+	audioLimiter = { "Audio peak limiter", "Holds loud sound peaks under a ceiling. This changes what you hear." },
+	audioLimiterStereoFold = { "Limit the stereo mix", "With stereo output, the limiter works on the combined stereo sound. Needs the audio peak limiter." },
+	bakeBudgetAdaptive = { "Adaptive redraw budget", "The per-frame budget for chunk texture redraws shrinks after a long frame and grows back when frames are quick. Needs the redraw scheduler." },
+	bakeBudgetGpu = { "Count GPU time in redraw budget", "The adaptive redraw budget also counts the GPU's time for each frame. Needs the adaptive redraw budget." },
+	bakeNoSync = { "Skip some graphics driver checks", "Reuses texture and buffer names from a pool and answers some state checks without asking the graphics driver. Saves time per frame." },
+	bakeNoSyncCheck = { "Check the skipped driver answers", "Diagnostic for the option above: every 256th answer is checked against the driver, and any mismatch is logged." },
+	bakeScheduler = { "Spread chunk texture redraws over frames", "Redraws of map chunk textures are spread across frames within a budget. A waiting chunk keeps its last picture. New chunks and object changes are drawn at once." },
+	bloodFadeFix = { "Fix blood fade-out", "Blood pushed out of a chunk's 1,000 splats disappears at the next redraw instead of fading over hundreds of redraws." },
+	cameraScreenPixels = { "Camera moves in whole screen pixels", "When zoomed in, models, trees, shadows and overlays move in whole screen pixels. The ground stays on whole offscreen pixels." },
+	chunkZExtentsFast = { "Faster chunk height scan", "The chunk height scan visits only the cells that can hold a chunk. Same result, less work." },
+	corpseFliesCap = { "Cap flies on corpse piles", "Counts the flies around a corpse pile up to 12. This also lowers corpse sickness next to piles above 12." },
+	cursorLatch = { "Move cursor just before drawing", "Moves the cursor to its newest position just before each frame is drawn." },
+	idleBakeBoost = { "Extra redraw budget while standing still", "While you stand still and redraws are waiting, the frame's redraw budget grows until the waiting stops, you act, or 45 seconds pass. Then it rests for 30 seconds." },
+	cutawayFast = { "Faster wall cutaway", "Clean chunks reuse their stored wall cutaway masks instead of testing every square again." },
+	cutawayInvalidateChanged = { "Redraw only changed cutaway chunks", "Only chunks where a wall's cutaway actually changed are redrawn, so fewer chunks rebuild." },
+	cutawayVisitPrefilter = { "Skip walls that cannot cut away", "Walls that cannot cut away are skipped before their squares are checked, so the cutaway pass costs less." },
+	doorToggleNpeGuard = { "Fix error when zombies open doors", "Stops an error when a zombie opens or closes a door. The door still changes state and syncs as before." },
+	driveLookSmooth = { "Smooth camera look-ahead while driving", "While driving, aiming or panning, the camera look-ahead moves smoothly with elapsed time, above the frame rate the game assumes. Models and shadows follow in fractional pixels; the ground stays on whole pixels." },
+	driveTrace = { "Driving trace log", "Diagnostic. Writes a CSV row per frame with car, player and camera values while you drive." },
+	driveTreeCutaway = { "Trees near the car: game's rule", "While driving, trees near the car turn see-through. On: the game's own rule. Off: the rule from Build 42.20." },
+	edgeTestFast = { "Faster wall-blocked check", "The check for whether a wall, window or door blocks the way is written out directly. Same answers, less work per zombie." },
+	electricityLevelRange = { "Faster power check", "The power check scans only the height range of loaded chunks. Same result, less work." },
+	emitterIdleSkip = { "Skip sounds from silent zombies", "A silent zombie skips its sound parameters and emitter updates." },
+	enabled = { "Mod on or off", "The master switch. When off, every feature is off and the game runs as stock." },
+	entityTiming = { "Zombie update timing log", "Diagnostic. Once a minute, logs how long each zombie update phase takes per frame. Writes entity.out when frame logging is on." },
+	enumParseCache = { "Faster enum name lookups", "Looks up enum names from a hash map instead of exception-based or linear searches. Used in parsing and network messages. Same answers." },
+	errorBoxOff = { "Hide the red error counter", "Hides the red on-screen error counter. Errors are still written to the log." },
+	fboChunkMisc = { "Faster chunk object checks", "Checks on a square's objects scan their lists without a callback for each item. Same result." },
+	findItemKept = { "Remember item lookups", "Keeps the result of each item-name lookup until the game changes its item scripts again." },
+	findItemMiss = { "Remember failed item lookups", "A name with no matching item is remembered until the game reloads its scripts, so it is not searched again." },
+	findItemOnce = { "Stop repeating failed item lookups", "Fixes a game bug where a missing item was searched once per module. It is now searched once." },
+	fliesToggleFix = { "Fix redraw hitch near corpse piles", "Walking between chunks next to an unchanged corpse pile no longer redraws that chunk, which removes a hitch." },
+	fmodNullHandleFix = { "Fix sound crash when sound slots are full", "When the sound system is out of event slots, the sound is dropped instead of crashing the game." },
+	fogEarlyZ = { "Faster fog drawing", "Hidden fog is rejected before the costly fog shader runs. It looks the same." },
+	frameClockSmooth = { "Smooth game clock steps", "Each frame's simulated time is a whole number of frame periods, and the remainder carries over. Changes simulation timing slightly." },
+	frameLog = { "Log every frame", "Writes one line per frame to Zomboid/pzbutter/frames.out with its timings. Adds disk writes, so use it only when measuring." },
+	frameStartGate = { "Wait for render before reading input", "Waits for the render thread to finish before reading input at the start of a frame." },
+	bodyLocationOnce = { "Faster clothing body-location lookup", "The body-location name is resolved once per call instead of once per clothing item. Same result." },
+	chatIconsRace = { "Safe chat icon list (multiplayer)", "Reads a snapshot of the game's shared texture table under its lock, instead of scanning the live table while it changes." },
+	characterMaskLookup = { "Faster body-part mask lookups", "Mask part counts and lookups use a table made once, instead of copying constants on every call." },
+	characterTexturePaths = { "Cache clothing texture paths", "Texture overlay paths are built once per body part instead of on every call." },
+	glassTilesPerFrame = { "Draw glass tiles every frame", "With the translucent tiles option, glass stays drawn every frame, so characters behind it stay visible." },
+	glBufferBindCache = { "Buffer bind cache (no effect)", "Has no effect: the setting is ignored. Kept so existing settings files still load. Measured about 12 % slower, and with persistent GPU buffers it faulted the GPU." },
+	gloveBoxFix = { "Fix glove box error", "A vehicle whose glove box has no item container no longer errors when a key is added." },
+	gpuPstate = { "Steady AMD GPU clock (Linux)", "AMD GPUs on Linux only. Keeps the GPU clock at a steady level based on each frame's GPU time. Needs a udev rule that makes the clock files writable." },
+	gpuStats = { "GPU timing log", "Diagnostic. Once a minute, logs what the sprite buffer and GPU options did. Writes gpu.out when frame logging is on." },
+	handoffRecalcFast = { "Faster chunk join", "A joining chunk's squares recalculate their properties once per join." },
+	hearingHoist = { "Faster zombie sound choice", "Zombies pick the loudest sound they hear with less repeated work. The same sound is chosen." },
+	indexedHotLoops = { "Faster hot loops", "Some frequently run loops use index access instead of streams or iterators. Same results, fewer temporary objects." },
+	inputLatch = { "Read input when a frame starts", "Polls the keyboard and mouse fresh when each frame starts." },
+	invTooltipCache = { "Cache inventory tooltip sizing", "Remembers the size of inventory tooltips for 250 ms while measuring them. Drawing stays live." },
+	kahluaPoolDoublePut = { "Fix Lua call error reporting", "Fixes a bug where a failed Lua-to-Java call returned its arguments to the pool twice. Two calls could then share one object and fail far from the real error." },
+	kahluaTableAlloc = { "Pre-sized Lua tables", "New Lua tables are created with room for their usual contents, so they grow less often. Iteration order is unchanged." },
+	keyboardFresh = { "Use the latest keyboard state", "The keyboard is read from the poll done for this frame." },
+	lightInfoOncePerFrame = { "Cache clean-square light", "A clean square's light is read once per lighting update instead of on every query. Lookups cost less." },
+	lightingSyncPark = { "Lighting thread sleeps between updates", "The lighting thread sleeps until its next update instead of spinning." },
+	lightVisionOnce = { "Line-of-sight check once per lighting update", "The lighting pass checks each square's line of sight once per chunk update, instead of repeating it for the diagonals." },
+	limiterSleep = { "Sleep-based frame limiter", "The frame limiter sleeps until 0.2 ms before the frame is due, instead of spinning the CPU." },
+	loaderCpuFixes = { "Faster vehicle zone loading", "Vehicle zones are checked for duplicates in one pass. Debug text is built only when vehicle debugging is on." },
+	logDedupe = { "Drop repeated log lines", "A line printed again within 3 seconds is dropped and counted, and one summary line is printed every 3 seconds. Changes the log." },
+	luaBreakpointSkip = { "Skip debugger checks when idle", "Lua debugger breakpoint checks return at once while no breakpoint is set. The debugger still works once one is set." },
+	luaBudget = { "Merged LuaBudget", "The merged LuaBudget mod. Its rules are in Zomboid/LuaBudget.properties. With no rules, it does nothing." },
+	luaCallInvoker = { "Faster repeated Lua-to-Java calls", "Java methods called from Lua many times use a faster call path. Arguments, return values and error logging stay the same." },
+	luaFileWriteThrottle = { "Batch repeated mod file writes", "Mod files rewritten often, such as heartbeat, ping and temp-log files, are held in memory and written later. Changes when files reach the disk." },
+	luaGcNoop = { "Ignore forced Lua garbage collection", "A mod's request for a full Lua garbage collection is ignored, so it no longer causes a pause." },
+	luaInternConstants = { "Faster Lua string lookups", "Constant strings in loaded Lua code are shared, so table lookups compare them faster." },
+	luaListWalk = { "Faster media folder listing", "Builds the mod media folder lists with one walk instead of one system query per entry. Same list and order." },
+	luaRequireIndex = { "Faster Lua require check", "The list of loaded Lua requires is checked with a hash that is rebuilt when the list changes." },
+	luaRawgetFast = { "Single-lookup Lua table reads", "Lua table reads do one hash lookup instead of two. Measured slower than stock, so it stays off." },
+	luaSkipEmpty = { "Skip empty Lua functions", "Lua functions with an empty body are not called." },
+	luaTiming = { "Lua handler timing log", "Diagnostic. Once a minute, logs the ten slowest Lua event handlers. Writes lua.out when frame logging is on." },
+	luaWorkerGate = { "Lua gate for frame workers", "Lua called from the frame workers waits its turn and runs on the game thread. Changes nothing until the workers need it." },
+	mapStreetCache = { "Reuse map street labels", "The street label layout is reused while the map view stays the same." },
+	mapStreetMemo = { "Remember map street names", "Street lengths and names are kept for each map view and language." },
+	mapVisitedFast = { "Faster explored-map drawing", "The explored-area map texture is built one row at a time." },
+	modFloorPackCompress = { "Keep compressed mod floor textures", "With texture compression on, mod floor packs keep their compression, so they use less video memory. Startup takes longer while they compress." },
+	modReadAhead = { "Preload mod files during a join", "While a join scans the mods, spare threads read the mod media folders ahead of the game, so files load faster. Stops after 1.5 GB is read." },
+	modelPathCache = { "Cache model file paths", "Model file names are looked up from a cache after the first time." },
+	modScanWalk = { "Faster mod file scan", "Mod file lists are built with one directory walk per mod folder. Folders with links or unusual names keep the game's method. Same list and order." },
+	modWatchAsync = { "Watch mod folders in the background", "Mod media folders are watched from a background thread, so the game no longer scans them at startup." },
+	noLoadFade = { "Skip the fade after loading", "No 350 ms fade to black between loading and the first frame. Not used on the first new game of a session." },
+	nullModelGuard = { "Fix NPC model crash", "A model that is not loaded yet, such as a new NPC's, is skipped for one pass instead of stopping the 3D view for the session." },
+	occlusionGrantedOnly = { "Ignore waiting textures in building occlusion", "The hidden-behind-buildings check ignores textures waiting for this frame. Needs the redraw scheduler." },
+	occlusionSkipLightingOnly = { "Rebuild wall occlusion less often", "The wall occlusion grid is rebuilt only when something other than light changes." },
+	persistentVbo = { "Persistent GPU buffers (OpenGL 4.4)", "Sprite and puddle buffers keep persistent GPU memory instead of creating new storage for each batch. Needs OpenGL 4.4." },
+	persistentVboFrameSync = { "One GPU fence per frame", "Used with persistent GPU buffers. One fence per frame decides when storage can be written again. Off means one fence per batch." },
+	playerLosFast = { "Faster player sight check", "The player's sight pass uses a set to check squares it has already seen. Same answers." },
+	puddleEarlyZ = { "Faster puddle drawing", "Hidden wet ground is rejected before the costly shader runs. It looks the same." },
+	quietLog = { "Quieter log", "Hides known harmless game messages that PZ Butter already works around. Other lines print as before." },
+	rightDoubleTap = { "Double right-tap opens the menu", "A quick double right-click opens the context menu. A held right press still aims." },
+	rainSplashesFast = { "Faster rain splashes", "Rain splashes skip idle squares. Same odds, less work per frame." },
+	reflexBoost = { "NVIDIA maximum performance mode", "Sets NVIDIA's prefer-maximum-performance power mode while you are in a world." },
+	reflexSleep = { "Pace frames by queue wait", "Each frame measures how long it waited in the queue, and the next frame starts that much later." },
+	renderIdleWait = { "Render thread waits instead of spinning", "The render thread waits for the next frame instead of looping while it has nothing to do." },
+	scriptParserFast = { "Faster script parsing", "Script comments are removed in one pass. Same result." },
+	shaderCache = { "Reuse built shaders", "A model whose shader is already built uses it without waiting for the render thread." },
+	skinnedUniformSkip = { "Skip unchanged skinned-model uploads", "Shader values for skinned models are not sent again when they have not changed." },
+	uniformCache = { "Skip unchanged shader values", "A shader value already set to the same number is not sent again. Binding a shader clears the memory." },
+	skipIdChecks = { "Skip save ID checks", "The building and room ID checks on each continued save run only in debug mode. They only write mismatches to the debug log." },
+	smartTextureRelease = { "Free old character textures", "When a character's or item's combined texture is rebuilt, the old texture returns to the pool instead of staying in video memory." },
+	soundZoneCache = { "Reuse ambient sound levels", "Ambient zone sound levels are reused while you stay on one square." },
+	spriteDrawReuse = { "Reuse sprite draw objects (experimental)", "Reuses sprite draw objects instead of creating new ones. A reused object keeps the values from its last use." },
+	statsNoBox = { "Cheaper character stat reads", "Reading character stats no longer creates a temporary object each time. Same values." },
+	streamTiming = { "Chunk streamer timing log", "Diagnostic. Records how long chunks wait from being queued to being picked up." },
+	texCompress = { "Compress textures on load", "Textures are compressed (BC3) on a background thread instead of the render thread. Only applies when the game's texture compression is on." },
+	texParamCache = { "Skip repeated texture settings", "Texture filters and wrap modes are sent only when they change." },
+	textWidthCache = { "Remember text widths", "Measured text widths are kept, so context menus do not re-measure every option each time they open." },
+	translucentLightsPerFrame = { "Draw lit fixtures every frame", "With the translucent tiles option, lit fixtures stay drawn every frame, so they do not show through floors." },
+	translucentTilesInChunkTexture = { "Bake fences and signs into chunk textures", "Fences, railings, signs and wall decorations are drawn into the chunk textures instead of every frame." },
+	treesInChunkTexture = { "Bake trees into chunk textures", "Trees that are not fading or being cut away are drawn into the chunk textures instead of every frame." },
+	uiCensus = { "UI window read statistics log", "Diagnostic. With the UI timing log on, also counts what each window reads per frame and how often the values repeat." },
+	uiElementUpdateSkip = { "Skip hidden UI elements", "Invisible UI elements with no children skip their own and Lua update ticks. Their children still update." },
+	uiLuaFast = { "Faster inventory list", "The inventory item list skips its second drawing pass when nothing is being dragged." },
+	uiRetainCheck = { "UI reuse check log", "Diagnostic. Never reuses a window. Compares each window with what would have been reused and logs any difference." },
+	uiRetained = { "Reuse unchanged UI windows", "A window that read nothing new since its last frame is drawn from its saved draw list." },
+	uiRetainedChildren = { "Reuse unchanged UI panels", "Panels inside a redrawn window are reused when nothing they read has changed. Works with reused windows or the check option." },
+	uiRetainedMods = { "Reuse mod UI windows", "Mod windows are reused too. Off: only the game's own windows are reused." },
+	uiTickStagger = { "Spread UI updates across frames", "Each window runs its ten-per-second Lua update in its own time slot, instead of all in one frame." },
+	uiTiming = { "UI timing log", "Diagnostic. Once a minute, logs the UI's time per frame and the 15 slowest windows to the console and ui.out." },
+	uiVerify = { "Verify reused UI windows", "Checks everything a window read before reusing it. Reused windows need this." },
+	vblankLock = { "Start frames just before vblank", "With vsync, frames start a measured time before the screen refresh. Tested on X11 with NVIDIA." },
+	vehicleAnimIdleSkip = { "Skip idle car animations", "Parked car parts skip animation updates when nothing has changed." },
+	viewpointPartsSum = { "Viewpoint render timing log", "Diagnostic for the Viewpoint mod. Once a minute, logs the time each of its 12 render parts takes per frame." },
+	vrrCap = { "Cap frame rate to the monitor (VRR)", "With variable refresh rate on, a frame rate that is uncapped or too high is limited to a value based on the monitor's refresh rate." },
+	vsyncAdaptive = { "Adaptive vsync", "When a frame is late, it tears instead of waiting a full refresh." },
+	wake = { "Wake the chunk streamer on demand", "The chunk streamer wakes when a chunk job is queued, instead of sleeping through it." },
+	weatherMaskIdleSkip = { "Skip the weather mask when there is no weather", "The weather mask is not drawn when there are no clouds, fog or rain, and none are fading out." },
+	windowPump = { "Keep the window responsive during long joins (Windows)", "Windows only. During a long join, a background thread keeps the window responding so it does not show Not Responding. Close requests are ignored during that wait, which stops after 6 minutes. Not yet tested on Windows; Linux and macOS have no effect." },
+	worldSoundCleanupFast = { "Faster world sound cleanup", "World sounds are cleaned up with fewer chunk scans per frame. The same sounds are heard." },
+	worldSoundFast = { "Faster fish scare check", "Fish scaring is worked out once per game minute for each sound position, so repeated sounds cost less." },
+	zeroFacingFix = { "Fix zero-length facing error", "A character told to face a zero-length direction keeps its facing, instead of the game stopping with an error." },
+	zombieCullSortFast = { "Faster zombie model selection", "The sort that picks which zombies get 3D models computes each zombie's score once. Same order." },
+	zombieDropItemsGuard = { "Fix zombie item drop error", "A zombie dropping items no longer sends a network message that errors for zombies." },
+	zombieFovAwareness = { "Zombies need line of sight to notice you", "Zombies ignore targets outside a 90-degree cone in front of them. This changes which zombies notice you." },
+	zombieVocalSet = { "Faster zombie sound updates", "Vocal sounds are tracked in a working set, and only that set is updated instead of the whole list." },
+}
+
+-- Each tooltip: what it does, its default, then when the change applies.
+local function tooltip(key, text, tail)
+	local default = PZButter.settingDefault(key) and "on" or "off"
+	return text .. " Default: " .. default .. ". " .. tail
+end
+
+local rows = {}
 for _, key in ipairs(KEYS) do
-	local option = opts:addTickBox(key, key, false, "Restart to apply.")
+	local t = TEXT[key] or { key, key }   -- a key without a name shows its own id
+	rows[#rows + 1] = { key = key, label = t[1], tip = tooltip(key, t[2] or key, "Restart to apply.") }
+end
+table.sort(rows, function(a, b) return a.label < b.label end)
+
+local opts = PZAPI.ModOptions:create("PZButter", "Butter Smooth Frames")
+for _, row in ipairs(rows) do
+	local key = row.key
+	local option = opts:addTickBox(key, row.label, PZButter.setting(key), row.tip)
 	option.onChangeApply = function(self, v)
 		local applied = PZButter.setFromUi(key, v and "true" or "false")   -- a boolean back from Java
 		if applied ~= v and self.element ~= nil then
