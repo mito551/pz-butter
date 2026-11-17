@@ -89,6 +89,7 @@ public final class SelfTest {
         NetStatsTest.run();
         CellSpreadTest.run();
         ThirdPartyTest.run();
+        TargetsTest.run();
         PreloadSafetyTest.run();
         VehTrackTest.run();
         ArchTest.run();

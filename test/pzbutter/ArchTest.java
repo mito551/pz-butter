@@ -204,7 +204,7 @@ public final class ArchTest {
             "serverPrewarm", "serverClassPrewarm", "vehicleZoneKey", "serverCellSpread", "serverNioPool", "serverUdpBuffers",
             "serverPathfinding", "serverSqliteAsyncSave")), "Side SERVER");
         check(Side.bothKeys().equals(java.util.Set.of("enabled", "frameLog", "modCompat", "loaderCpuFixes", "scriptParserFast",
-            "modWatchAsync", "handlerCensus")), "Side BOTH");
+            "modWatchAsync", "handlerCensus", "smoothDamnLib")), "Side BOTH");
     }
 
     static void everyReadKeyIsDeclared() {
@@ -212,7 +212,7 @@ public final class ArchTest {
         boolean threw = false;
         try { Settings.flag("noSuchKey"); } catch (AssertionError e) { threw = true; }
         check(threw, "undeclared key must assert under -ea");
-        Settings.forced("mod:PZButter_KI5");
+        Settings.forced("smoothKi5");
     }
 
     static void featuresOrder() throws Exception {

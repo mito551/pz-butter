@@ -80,6 +80,9 @@ final class Keys {
         r.key("uiLuaFast", FLAG, "true", CLIENT, false, "uiLuaFast: the inventory item list skips its second drawing pass when nothing is dragged.");
         r.key("modOptionsFast", FLAG, "false", CLIENT, false, "modOptionsFast: during a Lua (re)load, PZAPI.ModOptions.load reads ModOptions.ini once instead of once per mod (about 2 s at boot); stock load() returns at the main menu.");
         r.key("windSwayAutoTreeDetail", FLAG, "true", CLIENT, false, "windSwayAutoTreeDetail: auto-tune WindSway tree detail from PZ Butter's GPU timer (PZButter_WindSway WS-2).");
+        r.key("smoothDamnLib", FLAG, "true", BOTH, false, "smoothDamnLib: Butter Smooth Mods keeps a square index for damnlib's spawn check (needs PZButter_Mods and damnlib).");
+        r.key("smoothKi5", FLAG, "true", CLIENT, false, "smoothKi5: Butter Smooth Mods runs the KI5 vehicle mods' per-frame handlers from one dispatcher (needs PZButter_Mods and damnlib).");
+        r.key("smoothTsarsLib", FLAG, "false", CLIENT, false, "smoothTsarsLib: Butter Smooth Mods removes tsarslib's per-tick poll outside multiplayer (needs PZButter_Mods and tsarslib). Off until a measured gain; an enabled PZButter_TsarsLib turns it on.");
         r.key("ltpeVirtualInsertion", FLAG, "false", CLIENT, false, "ltpeVirtualInsertion: LTPE-3 core variant inserts oats into parsed distribution data instead of mutating the Lua tables. Off by default; mutually exclusive with the LTPE fix mods in practice.");
         r.key("textWidthCache", FLAG, "true", CLIENT, false, "textWidthCache: measured text widths are kept (context menus re-measure every option on every opening).");
         r.free("#\n# World map.");

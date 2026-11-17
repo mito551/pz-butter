@@ -160,9 +160,16 @@ public final class LuaPatches {
 
     static volatile boolean uiLuaFast, modOptionsFast;
 
+    /** PZButter.smooth: one boolean per Butter Smooth Mods target (Targets), read by each module when its file loads. */
+    static KahluaTableImpl smoothTable() {
+        KahluaTableImpl smooth = new KahluaTableImpl(new java.util.HashMap<>());
+        for (Targets.Target x : Targets.Target.values()) smooth.rawset(Targets.luaKey(x), Targets.enabled(x));
+        return smooth;
+    }
+
     /** LuaManager.LoadDirBase entry (the Lua environment exists, the Lua files are about to load). */
     public static void onLuaLoad() {
-        ThirdParty.resetActive();   // a Lua load can follow a change of the mod list
+        Targets.recompute();   // a Lua load can follow a change of the mod list
         try {
             // the game runs LoadDirBase more than once per session in the same Lua env: keep the table, so what the
             // first load put in it (PZButter.Census, PZButter.Ki5) survives; a new table made Ki5.lua see no Census
@@ -202,8 +209,17 @@ public final class LuaPatches {
             });
             t.rawset("gpu", GpuOverTarget.luaHolder);
             t.rawset("windSwayAutoTreeDetail", Settings.flag("windSwayAutoTreeDetail"));
+            t.rawset("smooth", smoothTable());
             zombie.Lua.LuaManager.env.rawset("PZButter", t);
         } catch (Throwable x) { Log.say("Lua settings table not set: " + x); }
+    }
+
+    /** ZomboidFileSystem.loadMods, both overloads (the dedicated server calls the List one): the mod list is final at exit. */
+    @Patch(className = "zombie.ZomboidFileSystem", methodName = "loadMods")
+    @Uses({"smoothDamnLib", "smoothKi5", "smoothTsarsLib"})
+    public static class LoadMods {
+        @Patch.OnExit
+        public static void exit() { Targets.onLoadMods(); }
     }
 
     @Patch(className = "zombie.Lua.LuaManager", methodName = "LoadDirBase")

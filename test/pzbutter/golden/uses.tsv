@@ -237,7 +237,7 @@ StreamPatches.WakePickup	streamTiming
 TexPatches.CollectIcons	chatIconsRace
 TexPatches.PacksChanged	chatIconsRace
 TexPatches.SetShared	chatIconsRace
-ThirdPartyPatches.PartModData	mod:PZButter_KI5
+ThirdPartyPatches.PartModData	smoothKi5
 UiPatches.ElementRender	uiTiming,uiCensus,uiRetained,uiRetainCheck
 UiPatches.ElementUpdate	uiElementUpdateSkip
 UiPatches.FontsInit	textWidthCache,uiRetained,uiRetainCheck,mapStreetMemo,mapStreetCache
@@ -298,3 +298,4 @@ ZombiePatches.StatsGet	statsNoBox
 ZombiePatches.UpdateLos	playerLosFast,entityTiming
 ZombiePatches.VocalsAdd	zombieVocalSet
 ZombiePatches.VocalsTick	zombieVocalSet
+LuaPatches.LoadMods	smoothDamnLib,smoothKi5,smoothTsarsLib

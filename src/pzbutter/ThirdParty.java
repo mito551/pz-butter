@@ -41,11 +41,18 @@ public final class ThirdParty {
 
     static void resetActive() { activeIds = null; }
 
+    /** The mod list or a switch may have changed (ResetLua): drop the vehicle references and the held state. */
+    static void clearForReload() {
+        try {
+            everyDepth = 0;
+            allowed.clear();
+            pending.clear();
+        } catch (Throwable t) { guard.fail(t); }
+    }
+
     static boolean on() {
         Boolean t = testOn;
-        if (t != null) return t;
-        // PZButter_KI5 is the switch: on while that fix mod is enabled, unless modCompat=auto switched it off; client only
-        return !Side.server() && active("PZButter_KI5") && !Settings.forced("mod:PZButter_KI5");
+        return t != null ? t : Targets.ki5;
     }
 
     public static void beginEvery() {
@@ -104,6 +111,10 @@ public final class ThirdParty {
 
     static int pendingForTest() {
         return pending.size();
+    }
+
+    static int allowedForTest() {
+        return allowed.size();
     }
 
     static void resetForTest() {
