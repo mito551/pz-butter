@@ -1,7 +1,7 @@
 id=PZButter_TsarsLib
-name=Butter Smooth for TsarsLib
-description=TsarsLib counts every tick to poll the server for other players' animation state, which it only does on a multiplayer client. Outside a multiplayer client this takes that handler off OnTick; on a client it changes nothing. Enabling this mod is its switch. Needs PZ Butter.
+name=Butter Smooth for TsarsLib (moved into Butter Smooth Mods)
+description=Kept so saved mod lists and servers still load. It turns on the TsarsLib module in Butter Smooth Mods. You can remove it and enable Butter Smooth Mods instead.
 modversion=0.1
 versionMin=42.21
-require=\PZButter,\tsarslib
-loadModAfter=PZButter,tsarslib
+require=\PZButter_Mods,\tsarslib
+loadModAfter=tsarslib

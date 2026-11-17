@@ -1,6 +1,6 @@
--- Plan 17 Task 3: PZButter_TsarsLib (poll) fix mod. The DamnLib half moved to damn_module_test.lua.
+-- Butter Smooth Mods: TsarsLib module (the poll).
 local here = debug.getinfo(1, "S").source:sub(2)
-local root = here:gsub("[/\\]?test/lua/tsar_damn_test.lua$", "")
+local root = here:gsub("[/\\]?test/lua/tsar_module_test.lua$", "")
 if root == "" then root = "." end
 
 dofile(root .. "/test/lua/stubs.lua")
@@ -18,7 +18,14 @@ Stubs.setSource(tsarFn, "/mods/modA/tsarlibModDataRequest.lua", 9)
 Events.OnTick.Add(tsarFn)
 local client = false
 function isClient() return client end
-local tsarFile = root .. "/mod/PZButter_TsarsLib/42/media/lua/client/PZButter_TsarsLib/Tsar.lua"
+local tsarFile = root .. "/mod/PZButter_Mods/42/media/lua/client/PZButter_Mods/Tsar.lua"
+-- flag off: the module does nothing at all
+PZButter.smooth = { tsarslib = false }
+local startsBefore = #Events.OnGameStart.callbacks
+dofile(tsarFile)
+assert(PZButter.Tsar == nil and #Events.OnGameStart.callbacks == startsBefore, "flag off: nothing registered")
+assert(Stubs.count("OnTick", tsarFn) == 1, "flag off: the tsarslib handler is untouched")
+PZButter.smooth = { tsarslib = true }
 dofile(tsarFile)
 assert(Stubs.count("OnTick", tsarFn) == 1, "Tsar.lua took the handler over before OnGameStart")
 local ticksBefore = #Events.OnTick.callbacks
@@ -33,4 +40,4 @@ Events.OnTick.Add(tsarFn)
 PZButter.Tsar.install()
 assert(Stubs.count("OnTick", tsarFn) == 1, "multiplayer client: the poll must stay")
 
-Stubs.realPrint("tsar_damn_test: ok")
+Stubs.realPrint("tsar_module_test: ok")

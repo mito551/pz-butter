@@ -1,10 +1,10 @@
--- PZButter_TsarsLib (fix mod): enabling the mod is the switch.
+-- Butter Smooth Mods: TsarsLib module (switch: smoothTsarsLib; the old PZButter_TsarsLib mod, now a shim, opts in).
 -- tsarslib's tsarlibModDataRequest.lua counts every tick and, every 100th, asks the server for
 -- "tsaranimations" - but only `if isClient()`. That table is the per-player animation state the
 -- other clients need (server/Animations/AMC_ModData.lua), so on a multiplayer client the poll must
 -- keep its pace and is left alone. Anywhere else the handler can never send anything: it is taken
 -- off OnTick and nothing replaces it.
-if not PZButter then return end
+if not (PZButter and PZButter.smooth and PZButter.smooth.tsarslib) then return end
 if isServer and isServer() then return end
 if not PZButter.Census then print("[PZButter_TsarsLib] off (needs handlerCensus=true in PZButter.properties)") return end
 if _G.PZButterTsarInstalled then return end
