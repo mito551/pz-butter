@@ -147,7 +147,7 @@ local KEYS = {
 	"zombieVocalSet",
 }
 
-local opts = PZAPI.ModOptions:create("PZButter", "PZ Butter")
+local opts = PZAPI.ModOptions:create("PZButter", "Butter Smooth Frames")
 for _, key in ipairs(KEYS) do
 	local option = opts:addTickBox(key, key, false, "Restart to apply.")
 	option.onChangeApply = function(self, v)

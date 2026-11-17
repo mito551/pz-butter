@@ -1,4 +1,4 @@
-name=PZ Butter fix: ImmersiveSnow (from IS_Perf)
+name=Butter Smooth for ImmersiveSnow (no changes; safe to remove)
 id=PZButter_ImmersiveSnow
 versionMin=42.18
 require=\ImmersiveSnow

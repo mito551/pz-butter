@@ -10,7 +10,7 @@ class VdfTest(unittest.TestCase):
 
     def run_cli(self, ident):
         d = tempfile.mkdtemp()
-        for n, t in (("t", "[B42] Butter Frames"), ("d", '[b]Hi[/b] "q"\nline2')):
+        for n, t in (("t", "[B42] Butter Smooth Frames"), ("d", '[b]Hi[/b] "q"\nline2')):
             with open(os.path.join(d, n), "w") as f:
                 f.write(t)
         with open(os.path.join(d, "p.png"), "w") as f:

@@ -1,4 +1,4 @@
-name=PZ Butter fix: Wind Sway
+name=Butter Smooth for Wind Sway
 id=PZButter_WindSway
 versionMin=42.21
 require=\ZombieBuddy,\WindSway

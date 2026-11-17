@@ -1,14 +1,14 @@
-# Butter Frames
+# Butter Smooth Frames
 
-Butter Frames is a Project Zomboid Build 42 mod that aims for smoother frames. It is Java code, loaded by [ZombieBuddy](https://github.com/zed-0xff/ZombieBuddy) and patching the game at runtime. 
+Butter Smooth Frames is a Project Zomboid Build 42 mod that aims for smoother frames. It is Java code, loaded by [ZombieBuddy](https://github.com/zed-0xff/ZombieBuddy) and patching the game at runtime. 
 
-Butter Frames covers the work of many performance mods in one: sound, lighting, wall cutaways, weather, zombie updates, vehicles, UI redraws, texture memory and loading. Every feature has its own switch.
+Butter Smooth Frames covers the work of many performance mods in one: sound, lighting, wall cutaways, weather, zombie updates, vehicles, UI redraws, texture memory and loading. Every feature has its own switch.
 
-Two groups of mods are listed below: [mods that inspire Butter Frames](#mods-that-inspire-butter-frames) and [mods that get optimizations](#mods-that-get-optimizations).
+Two groups of mods are listed below: [mods that inspire Butter Smooth Frames](#mods-that-inspire-butter-smooth-frames) and [mods that get optimizations](#mods-that-get-optimizations).
 
-## Vanilla vs PZ Optimization vs Butter Frames
+## Vanilla vs PZ Optimization vs Butter Smooth Frames
 
-| Scene | Metric | Vanilla | PZ Optimization | Butter Frames |
+| Scene | Metric | Vanilla | PZ Optimization | Butter Smooth Frames |
 |---|---|---|---|---|
 | S3 (town walk) | p50 frame ms | TBD | TBD | TBD |
 | S3 (town walk) | p99 frame ms | TBD | TBD | TBD |
@@ -38,17 +38,17 @@ Every setting is listed in [SETTINGS.md](SETTINGS.md).
 
 ## For mod authors
 
-If Butter Frames patches your mod or - god forbid - contains your code - please let me know and I will remove it. I would gladly share any code that optimizes your mods so that you can integrate on your side, and remove it from my mod. 
+If Butter Smooth Frames patches your mod or - god forbid - contains your code - please let me know and I will remove it. I would gladly share any code that optimizes your mods so that you can integrate on your side, and remove it from my mod. 
 
 ## FAQ
 
-**Do I need anything besides ZombieBuddy?** No. Butter Frames is a Java preload mod that ZombieBuddy loads. On the first start ZombieBuddy asks you to approve it; approve it and trust the author, since ZombieBuddy registers a preload only for a signed, trusted author.
+**Do I need anything besides ZombieBuddy?** No. Butter Smooth Frames is a Java preload mod that ZombieBuddy loads. On the first start ZombieBuddy asks you to approve it; approve it and trust the author, since ZombieBuddy registers a preload only for a signed, trusted author.
 
 **What does it change in the game?** It patches game methods in memory; no game files are modified. Most features return the same result with less work. The ones that change what you see or hear (for example `audioLimiter`, `lightingFps`, `cutawayRadius`) say so in [SETTINGS.md](SETTINGS.md).
 
 **How do I turn one feature off?** Set its key to `false` in `~/Zomboid/PZButter.properties` (read once at start), or use Options > Mods. `enabled=false` turns everything off and the game runs stock.
 
-**Can I run it with PZ Optimization, Tempo or another optimizer?** You can, but their patches can overlap. Set `modCompat=report` to list the overlaps in the console; `auto` switches off the overlapping Butter Frames patch.
+**Can I run it with PZ Optimization, Tempo or another optimizer?** You can, but their patches can overlap. Set `modCompat=report` to list the overlaps in the console; `auto` switches off the overlapping Butter Smooth Frames patch.
 
 **How are the numbers measured?** Every frame is timed (`frames.out`) and each feature is judged by an A/B run of a scripted scene, comparing p50, p99 and 1% low frame times plus boot and load time, not by feel. A feature is on by default only if it is a clear win or the tradeoff holds up in testing.
 
@@ -58,13 +58,13 @@ If Butter Frames patches your mod or - god forbid - contains your code - please 
 
 ## How it works
 
-- **Loading.** Butter Frames is a ZombieBuddy preload mod: a Java jar whose patches are applied to the game's classes in memory at start. No game code is copied, modified on disk or decompiled into the jar.
+- **Loading.** Butter Smooth Frames is a ZombieBuddy preload mod: a Java jar whose patches are applied to the game's classes in memory at start. No game code is copied, modified on disk or decompiled into the jar.
 - **Patches.** Each feature is a small patch on one game method or a few. It either skips work whose result cannot have changed, does the same work with fewer calls, or spreads work over frames under a time budget. A feature that changes output is documented as such in [Settings](#settings).
 - **Switches.** Every feature has a key in `~/Zomboid/PZButter.properties`, read once at start, and a page in Options > Mods. A feature that is off leaves the game's own behaviour in place.
 - **Lua.** Mod Lua is timed per function. A Lua time budget (`LuaBudget`) can throttle callers that overrun, a retained-UI layer redraws windows from a recorded draw list when nothing they read has changed, and mod file writes can be batched.
 - **Frames.** Frame work is measured every frame (`frames.out`), so a change is judged on frame-time percentiles from a scripted run, not on how the game feels.
 - **Checks.** Each feature must pass the self-tests (`./build.sh`) and an A/B run in the game before it is switched on by default.
-- **Compatibility.** `modCompat` finds other Java mods that patch the same game method and can switch the overlapping Butter Frames patch off.
+- **Compatibility.** `modCompat` finds other Java mods that patch the same game method and can switch the overlapping Butter Smooth Frames patch off.
 
 ## Requirements
 
@@ -92,7 +92,7 @@ This builds the mod, runs the self-tests, and copies the mod to `~/Zomboid/mods/
 
 Every key, its default and what it changes is listed in [SETTINGS.md](SETTINGS.md). The notes below apply to all of them.
 
-Butter Frames is a ZombieBuddy preload mod. On the first start, ZombieBuddy asks you to approve it; approve it and also choose to trust its author, since ZombieBuddy registers a preload only for a signed jar whose author is trusted. The first start after installing or updating Butter Frames runs without the preload, so workers are off until one restart. A game update switches workers off (status `revision X != list Y`) until Butter Frames is updated. Unticking Butter Frames in the mod list makes it print `[PZButter] not in the active mod list; nothing is switched on` and turn nothing on; ZombieBuddy still keeps it as a preload, so its jar keeps loading at start with every feature off, and to remove it completely you delete or unsubscribe the mod, which lets ZombieBuddy drop a preload whose jar is gone. The console status lines are: `[PZButter] workers: active (...)` means the transform and pool are on; `... needs a restart` means the settings ask for workers but the preload did not run this start; `... off (<reason>)` means workers are off for that reason.
+Butter Smooth Frames is a ZombieBuddy preload mod. On the first start, ZombieBuddy asks you to approve it; approve it and also choose to trust its author, since ZombieBuddy registers a preload only for a signed jar whose author is trusted. The first start after installing or updating Butter Smooth Frames runs without the preload, so workers are off until one restart. A game update switches workers off (status `revision X != list Y`) until Butter Smooth Frames is updated. Unticking Butter Smooth Frames in the mod list makes it print `[PZButter] not in the active mod list; nothing is switched on` and turn nothing on; ZombieBuddy still keeps it as a preload, so its jar keeps loading at start with every feature off, and to remove it completely you delete or unsubscribe the mod, which lets ZombieBuddy drop a preload whose jar is gone. The console status lines are: `[PZButter] workers: active (...)` means the transform and pool are on; `... needs a restart` means the settings ask for workers but the preload did not run this start; `... off (<reason>)` means workers are off for that reason.
 
 With any of `zeroFacingFix`, `numberZombiesBlended`, `zombieLodFixed3d`, `zombieModelAddBudgetUs`, `playerLosFast` or `zombieCullSortFast` on, the console gets one `[PZButter] zombies:` line a minute when any of them did something: culls and grants counted, zombies the 3D cap and the model budget turned into sprites (`capped`, `deferred`), sorts done and score misses, sight-list swaps and rebuilds, and zero-length facings kept. `zombieCullSortFast` and `playerLosFast` also log one line when they start working (`bound`, `player N swapped`).
 
@@ -117,9 +117,9 @@ Values can be `true`/`false`, `yes`/`no`, `on`/`off` or `1`/`0`. If the file can
 
 **CI.** Every push builds the mod and runs the self-tests on GitHub Actions; it can also be started by hand (Actions → Build → Run workflow). **Releases.** Bump `modversion` in `mod/PZButter/42/mod.info`, then push a commit to `main` whose message contains `[build]`. GitHub Actions downloads the free Project Zomboid dedicated server (cached) to compile against, builds the mod, runs the self-tests, and publishes a release `v<modversion>` with `PZButter-<modversion>.zip`. Only the newest commit of a push is checked. If that version already has a release, the run fails.
 
-## Fix mods for other mods
+## Butter Smooth Mods
 
-Fixes for other mods ship in the same Workshop item as separate mods, one per target mod, named `PZButter_<Target>`. Enabling one switches its fix on; there is no setting for it. Each one requires its target mod, so it cannot be enabled without it. A fix that gets cheaper through Butter Frames's own hooks also requires Butter Frames; the others work on their own. | Fix mod | Target | Needs Butter Frames | What it does |
+Fixes for other mods ship in the same Workshop item as separate mods, one per target mod, named `PZButter_<Target>`. Enabling one switches its fix on; there is no setting for it. Each one requires its target mod, so it cannot be enabled without it. A fix that gets cheaper through Butter Smooth Frames's own hooks also requires Butter Smooth Frames; the others work on their own. | Fix mod | Target | Needs Butter Smooth Frames | What it does |
 |---|---|---|---|
 | `PZButter_KI5` | damnlib (the KI5 vehicles) | yes: it takes handlers over through `handlerCensus` | Runs the recognised `OnPlayerUpdate` handlers of KI5 vehicles and the other mods `tools/ki5scan.py` lists from one dispatcher at the end. On foot, handlers whose work needs a vehicle are skipped; a sync-only handler runs at most every 100 ms while the vehicle, type and seat stay the same. While an every-frame handler runs, one `BaseVehicle.transmitPartModData` call per vehicle part passes per 100 ms, and the last state is sent afterwards. A multiplayer client only. |
 | `PZButter_TsarsLib` | tsarslib | yes: only `handlerCensus` can take out its local `OnTick` handler | tsarslib counts every tick and, every 100th, asks the server for the other players' animation state, but only on a multiplayer client. Outside a multiplayer client the handler can never send anything, so this takes it off `OnTick`. On a multiplayer client it changes nothing: the poll is what keeps other players' vehicle animations current. The saving is one empty Lua call per tick. |
@@ -130,7 +130,7 @@ Fixes for other mods ship in the same Workshop item as separate mods, one per ta
 
 ## Recommended JVM flags (optional)
 
-**Recommended:** `-XX:-UseZGC -XX:+UseG1GC -XX:MaxGCPauseMillis=5` (G1 with a 5 ms pause target instead of the bundled JRE's ZGC). In one session of 3 runs per arm (S6, 200 zombies, ZombieBuddy and Butter Frames only, 2026-11-05) it gave p99 17.0 ms against 20.4 ms, p50 9.6 against 10.8 ms and the 1 % low 51 against 40 fps, and the world loaded in 19 s against 34 s; boot was the same. The p99, p50 and load ranges did not overlap, and an earlier session pointed the same way.
+**Recommended:** `-XX:-UseZGC -XX:+UseG1GC -XX:MaxGCPauseMillis=5` (G1 with a 5 ms pause target instead of the bundled JRE's ZGC). In one session of 3 runs per arm (S6, 200 zombies, ZombieBuddy and Butter Smooth Frames only, 2026-11-05) it gave p99 17.0 ms against 20.4 ms, p50 9.6 against 10.8 ms and the 1 % low 51 against 40 fps, and the world loaded in 19 s against 34 s; boot was the same. The p99, p50 and load ranges did not overlap, and an earlier session pointed the same way.
 
 Measured and not recommended:
 
@@ -144,9 +144,9 @@ Boot times on a machine that is already swapping vary by a minute or more, whate
 
 If you want to try flags yourself, put them in the Steam launch options before `--`, or in `vmArgs` in the launcher JSON. A game update can change the bundled JRE, so recheck any flag after an update.
 
-## Mods that inspire Butter Frames
+## Mods that inspire Butter Smooth Frames
 
-Butter Frames is inspired by the mods below and aims to cover what they do, in one mod. It is a clean-room project: it contains none of their code. It is written from behaviour descriptions of each mod and from the game's own bytecode.
+Butter Smooth Frames is inspired by the mods below and aims to cover what they do, in one mod. It is a clean-room project: it contains none of their code. It is written from behaviour descriptions of each mod and from the game's own bytecode.
 
 | Mod | Author | Licence | Workshop |
 |---|---|---|---|
@@ -170,9 +170,9 @@ Butter Frames is inspired by the mods below and aims to cover what they do, in o
 | ZPH Hotfix Pack [B42.20 MP] (ZPHFixes) | ZomboiderPH | not stated | [3806264950](https://steamcommunity.com/sharedfiles/filedetails/?id=3806264950) |
 | SmoothRide MP [B42] | druid (druidqwerty) | MIT ([source](https://github.com/druidqwerty/SmoothRide)) | [3827367565](https://steamcommunity.com/sharedfiles/filedetails/?id=3827367565) |
 | Viewpoint GPU Fix | not stated | not stated | [3828842183](https://steamcommunity.com/sharedfiles/filedetails/?id=3828842183) |
-| Lua Budget | mito551 | not stated | not on the Workshop; merged into Butter Frames (its rules stay in `Zomboid/LuaBudget.properties`; remove the LuaBudget mod from the mod list) |
+| Lua Budget | mito551 | not stated | not on the Workshop; merged into Butter Smooth Frames (its rules stay in `Zomboid/LuaBudget.properties`; remove the LuaBudget mod from the mod list) |
 
-The table lists what the project aims to cover; not everything each mod does is covered yet. The Viewpoint add-ons above need the Viewpoint mod itself ([3809306528](https://steamcommunity.com/sharedfiles/filedetails/?id=3809306528)). Butter Frames covers what the add-ons do, not Viewpoint.
+The table lists what the project aims to cover; not everything each mod does is covered yet. The Viewpoint add-ons above need the Viewpoint mod itself ([3809306528](https://steamcommunity.com/sharedfiles/filedetails/?id=3809306528)). Butter Smooth Frames covers what the add-ons do, not Viewpoint.
 
 ## Mods that get optimizations
 
@@ -208,14 +208,14 @@ These mods stay as they are. For each one there is a local fix mod, a separate m
 
 ## License
 
-Butter Frames is free software under the GNU General Public License, version 3 (see `LICENSE`). You may use, change and share it. If you distribute it, or a work based on it, the whole work must be released under the same license, with its source.
+Butter Smooth Frames is free software under the GNU General Public License, version 3 (see `LICENSE`). You may use, change and share it. If you distribute it, or a work based on it, the whole work must be released under the same license, with its source.
 
-The GPL's copyleft covers Butter Frames and works based on it. It does not reach:
+The GPL's copyleft covers Butter Smooth Frames and works based on it. It does not reach:
 - **Project Zomboid itself.** The game and its code are not covered.
 - **ZombieBuddy.** It stays under its own license.
 - **Optimized Mods / Perf modules.** If there's optimized code from a different mod that re-implements some logic, it's up to the original mod author to decide what they allow or not allow to do with their code.
-- **Other mods installed alongside Butter Frames**, for example in a modpack. They stay under their own licenses, unless they copy or adapt Butter Frames's code.
+- **Other mods installed alongside Butter Smooth Frames**, for example in a modpack. They stay under their own licenses, unless they copy or adapt Butter Smooth Frames's code.
 
-As a copyright holder, I grant permission to combine Butter Frames with, and run it inside, all three of the above.
+As a copyright holder, I grant permission to combine Butter Smooth Frames with, and run it inside, all three of the above.
 
 Credit is appreciated but not required beyond what the GPL asks.

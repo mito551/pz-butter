@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write the steamcmd workshop_build_item file for Butter Frames.
+"""Write the steamcmd workshop_build_item file for Butter Smooth Frames.
 
   workshop_vdf.py --id ID --content DIR --preview FILE --title-file F --desc-file F --note TEXT --out FILE [--appid N]
 

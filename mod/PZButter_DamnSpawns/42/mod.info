@@ -1,4 +1,4 @@
-name=PZ Butter fix: DAMN Library spawns (from DAMNSpawnsPerf)
+name=Butter Smooth for DAMN Library spawns
 id=PZButter_DamnSpawns
 versionMin=42.20
 require=\damnlib,\ZombieBuddy

@@ -1,4 +1,4 @@
-name=PZ Butter fix: ViewpointExtendedSupport (from VES_Perf)
+name=Butter Smooth for ViewpointExtendedSupport
 id=PZButter_ViewpointExtendedSupport
 versionMin=42.20
 require=\ZombieBuddy,\Viewpoint,\ViewpointExtendedSupport

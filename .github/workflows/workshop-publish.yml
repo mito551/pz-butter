@@ -1,4 +1,4 @@
-# Workshop publish: rebuild Butter Frames from the newest commit against the newest Project Zomboid build and
+# Workshop publish: rebuild Butter Smooth Frames from the newest commit against the newest Project Zomboid build and
 # update the existing Workshop item. OFF for now: it only runs by hand (Actions > Workshop publish > Run workflow).
 #
 # What a run does

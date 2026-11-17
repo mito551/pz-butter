@@ -1,5 +1,5 @@
 id=PZButter_DamnLib
-name=PZ Butter: DamnLib square index
+name=Butter Smooth for DamnLib
 description=DamnLib checks every loaded square against its spawn locations. This answers squares with no location from an index, and calls DamnLib only for the others. Enabling this mod is its switch. Works without PZ Butter.
 modversion=0.1
 versionMin=42.21

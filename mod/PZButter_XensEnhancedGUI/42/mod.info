@@ -1,4 +1,4 @@
-name=PZ Butter fix: Xen's Enhanced GUI
+name=Butter Smooth for Xen's Enhanced GUI
 id=PZButter_XensEnhancedGUI
 versionMin=42.21
 require=\ZombieBuddy,\XensEnhancedGUI
