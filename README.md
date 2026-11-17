@@ -119,7 +119,7 @@ Values can be `true`/`false`, `yes`/`no`, `on`/`off` or `1`/`0`. If the file can
 
 ## Butter Smooth Mods
 
-`PZButter_Mods` ("Butter Smooth Mods") holds the fixes that wrap another mod's Lua at run time, one module per target. It requires ZombieBuddy and Butter Smooth Frames. A module runs only when its target mod is enabled and its switch is on (Options > Mods > Butter Smooth Mods, or the key in `Zomboid/PZButter.properties`). The switch applies at the next game start or mod-list change. The old `PZButter_<Target>` mods of the modules below stay as empty shims that require `PZButter_Mods`, so saved mod lists and servers keep working; enabling the shim also turns its module on.
+`PZButter_Mods` ("Butter Smooth Mods") holds the fixes that wrap another mod's Lua at run time, one module per target. It requires ZombieBuddy and Butter Smooth Frames. A module loads when its target mod is enabled, with no tickbox. Its key in `Zomboid/PZButter.properties` can still turn it off; `smoothDamnLib` and `smoothKi5` are on by default, `smoothTsarsLib` is off. Changes apply at the next game start or mod-list change. The old `PZButter_<Target>` mods of the modules below stay as empty shims that require `PZButter_Mods`, so saved mod lists and servers keep working; enabling the shim also turns its module on.
 
 | Module | Target | Key | Default | Side | What it does |
 |---|---|---|---|---|---|
