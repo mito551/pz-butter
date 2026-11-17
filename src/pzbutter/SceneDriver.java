@@ -201,7 +201,10 @@ public final class SceneDriver {
             f.setAccessible(true);
             f.setBoolean(p, true);
         }
-        Log.say("devScene: player invincible " + p.isInvincible());
+        // invincible alone did not keep the player alive: the S4 and S8 walks ended "player dead" about 50 s in (2026-11-17), so god mode
+        // too; the two-argument form sets it without the role capability a single-player game may lack
+        try { p.setGodMod(true, true); } catch (Throwable t) { Log.say("devScene: god mode " + t); }
+        Log.say("devScene: player invincible " + p.isInvincible() + ", god mode " + p.isGodMod());
     }
 
     /**
