@@ -86,7 +86,8 @@ public final class Cores {
             } catch (Throwable t) { reason = t.toString(); guard.on = false; }
         }
         performanceCores = cpus;
-        boolean asked = Settings.raw("corePlacement") != null && !Settings.raw("corePlacement").trim().equalsIgnoreCase("off");
+        String cp = Settings.raw("corePlacement");
+        boolean asked = cp != null && !cp.trim().equalsIgnoreCase("false") && !cp.trim().equalsIgnoreCase("off");
         if (guard.on) Log.say("corePlacement: on (performance cores " + format(cpus) + ")");
         else if (!(reason.equals("disabled") && !asked)) Log.say("corePlacement: off (" + (cpus == null && reason.equals("disabled") ? "disabled" : reason) + ")");
 

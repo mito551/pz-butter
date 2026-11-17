@@ -69,7 +69,7 @@ final class Keys {
         r.free("#\n# Runtime.");
         r.key("luaGcNoop", FLAG, "false", CLIENT, false, "luaGcNoop: a mod's collectgarbage no longer forces a full collection. Off by default.");
         r.key("lightingSyncPark", FLAG, "false", CLIENT, false, "lightingSyncPark: the lighting thread parks to its next update instead of yield-spinning. Off by default.");
-        r.key("corePlacement", MODE, "off", CLIENT, false, "corePlacement: latency threads on performance cores on hybrid CPUs. Values: off | on. Off by default.");
+        r.key("corePlacement", FLAG, "false", CLIENT, false, "corePlacement: latency threads on performance cores on hybrid CPUs. Off by default.");
         r.key("gpuPstate", FLAG, "false", CLIENT, false, "gpuPstate: AMD on Linux: a steady GPU clock level from each frame's GPU time. Off by default.");
         r.key("workerQosMac", TEXT, "off", CLIENT, false, "workerQosMac: macOS QoS class for the frame workers. Off by default.");
         r.free("#\n# Mod compatibility.");

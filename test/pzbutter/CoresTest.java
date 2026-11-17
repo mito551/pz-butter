@@ -92,7 +92,7 @@ final class CoresTest {
         Files.writeString(root.resolve("devices/cpu_core/cpus"), "0-15\n");
         Files.createDirectories(root.resolve("devices/cpu_atom"));
         Files.writeString(root.resolve("devices/cpu_atom/cpus"), "16-23\n");
-        Settings.load(SelfTest.write("enabled=true\ncorePlacement=on\n"));
+        Settings.load(SelfTest.write("enabled=true\ncorePlacement=true\n"));
         Cores.resetForTest();
         java.io.PrintStream old = System.out;
         java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
@@ -115,7 +115,7 @@ final class CoresTest {
             Files.createDirectories(d);
             Files.writeString(d.resolve("cpu_capacity"), "1024\n");
         }
-        Settings.load(SelfTest.write("enabled=true\ncorePlacement=on\n"));
+        Settings.load(SelfTest.write("enabled=true\ncorePlacement=true\n"));
         Cores.resetForTest();
         java.io.PrintStream old = System.out;
         java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
@@ -157,7 +157,7 @@ final class CoresTest {
 
     static void coresNativeLookupsOff() {
         // with key off, no native lookup (already covered); with not-hybrid but key on, detection returns null before pinning; no native lookup
-        Settings.load(SelfTest.write("enabled=true\ncorePlacement=on\n"));
+        Settings.load(SelfTest.write("enabled=true\ncorePlacement=true\n"));
         Cores.resetForTest();
         Cores.init();
         assert Cores.nativeLookups == 0;
