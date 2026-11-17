@@ -81,7 +81,8 @@ public final class LogPatches {
 
     /** Where a summary goes; a test swaps it (the game's writeln formats through classes that need a running game). */
     interface Sink { void write(zombie.debug.DebugLogStream d, java.io.PrintStream ps, zombie.debug.LogSeverity v, String text) throws Throwable; }
-    static Sink sink = (d, ps, v, text) -> WriteHandle.H.invokeExact(d, ps, v, (Object) text, (Object[]) new Object[0]);
+    // a block body: as a bare expression javac types invokeExact's result as Object, and the handle (returning void) throws WrongMethodTypeException
+    static Sink sink = (d, ps, v, text) -> { WriteHandle.H.invokeExact(d, ps, v, (Object) text, (Object[]) new Object[0]); };
 
     static boolean writelnBound() { return WriteHandle.H != null; }
 
