@@ -10,6 +10,12 @@ final class WorldTest {
         fpsAppliedOnlyAboveZero();
         switchMemoExpires();
         plan5aKeysOffByDefault();
+        puddleFragDepthRemoved();
+        puddleVertexDepthSet();
+        fogEditsPair();
+        shaderEditsOffOrOtherFileUntouched();
+        shaderEditUnexpectedTextLeftStock();
+        fragmentKeptUntilVertexIsOurs();
         gridGateRunsOnDirtyOrMove();
         debounceFlipsAfterN();
         debounceIgnoresShortFlicker();
@@ -172,6 +178,58 @@ final class WorldTest {
             assert !Settings.flag(k) : k;
         for (String k : new String[] {"lightSwitchCheckFrames", "lightingFps", "gridStackInterval", "roofHideDebounceFrames", "cutawayRadius"})
             assert Settings.num(k, 0, 0, 1000) == 0 : k;
+    }
+
+    static final String PUD_VERT = "void main(){ gl_Position = ModelViewProjection * vec4(vertex.xy, 0, 1);\n vDepth = aFragDepth; }";
+
+    static void puddleFragDepthRemoved() {
+        ShaderEdits.resetForTest(true, false);
+        ShaderEdits.edit("media/shaders/puddles_common.vert.glsl", PUD_VERT);
+        String src = "void puddlesMain(){ x();\n    gl_FragDepth = vDepth;\n}\nvoid b(){ gl_FragDepth = vDepth; }\n";
+        String out = ShaderEdits.edit("media/shaders/puddles_common.frag.glsl", src);
+        assert !out.contains("gl_FragDepth") && out.contains("x();") : out;
+    }
+
+    static void puddleVertexDepthSet() {
+        ShaderEdits.resetForTest(true, false);
+        String out = ShaderEdits.edit("media/shaders/puddles_common.vert.glsl", PUD_VERT);
+        assert out.indexOf("gl_Position.z = aFragDepth * 2.0 - 1.0;") > out.indexOf("gl_Position =") : out;
+        assert out.contains("vDepth = aFragDepth;");
+    }
+
+    static void fogEditsPair() {
+        ShaderEdits.resetForTest(false, true);
+        String vert = "void main(){\n\tgl_Position = ModelViewProjection * vec4(aPosition.xyz, 1);\n\tvDepth = aDepth;\n}";
+        String v = ShaderEdits.edit("fog.vert", vert);
+        assert v.contains("gl_Position.z = aDepth * 2.0 - 1.0;") : v;
+        String f = ShaderEdits.edit("media/shaders/fog.frag", "if (a) { gl_FragDepth = vDepth; return; }\n    gl_FragDepth = vDepth;\n    gl_FragColor = c;");
+        assert !f.contains("gl_FragDepth") && f.contains("gl_FragColor = c;") && f.contains("return;") : f;
+    }
+
+    static void shaderEditsOffOrOtherFileUntouched() {
+        ShaderEdits.resetForTest(false, false);
+        String src = "gl_FragDepth = vDepth;";
+        assert ShaderEdits.edit("media/shaders/puddles_common.frag.glsl", src).equals(src);
+        assert ShaderEdits.edit("media/shaders/puddles_common.vert.glsl", PUD_VERT).equals(PUD_VERT);
+        ShaderEdits.resetForTest(true, true);
+        assert ShaderEdits.edit("media/shaders/water_hq.frag", src).equals(src);
+        assert ShaderEdits.edit(null, src) == src;
+    }
+
+    static void shaderEditUnexpectedTextLeftStock() {
+        ShaderEdits.resetForTest(true, false);
+        String src = "void main(){}";
+        assert ShaderEdits.edit("media/shaders/puddles_common.vert.glsl", src).equals(src);
+        ShaderEdits.edit("media/shaders/puddles_common.vert.glsl", PUD_VERT);   // vertex stage ours now
+        assert ShaderEdits.edit("media/shaders/puddles_common.frag.glsl", src).equals(src);   // no depth write to remove
+    }
+
+    // a fragment stage seen before its vertex stage keeps the depth write: removing it alone would leave the depth wrong
+    static void fragmentKeptUntilVertexIsOurs() {
+        ShaderEdits.resetForTest(true, true);
+        String src = "gl_FragDepth = vDepth;";
+        assert ShaderEdits.edit("media/shaders/puddles_common.frag.glsl", src).equals(src);
+        assert ShaderEdits.edit("fog.frag", src).equals(src);
     }
 
     // the buildings-in-front scan runs on the first frame, after interval frames, or when the camera square, facing or dirty flag changes

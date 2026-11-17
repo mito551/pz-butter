@@ -141,6 +141,16 @@ public final class WorldPatches {
         }
     }
 
+    /** ShaderUnit.preProcessShaderFile exit: the file's text, includes already inlined, goes through ShaderEdits (early-Z for puddles and fog). */
+    @Patch(className = "zombie.core.opengl.ShaderUnit", methodName = "preProcessShaderFile")
+    @Uses({"puddleEarlyZ", "fogEarlyZ"})
+    public static class ShaderSource {
+        @Patch.OnExit
+        public static void exit(@Patch.Argument(0) String fileName, @Patch.Return(readOnly = false) String ret) {
+            ret = ShaderEdits.edit(fileName, ret);
+        }
+    }
+
     @Patch(className = "zombie.iso.objects.IsoDoor", methodName = "ToggleDoorActual")
     @Uses({"doorToggleNpeGuard"})
     public static class DoorNpe {

@@ -299,3 +299,4 @@ ZombiePatches.UpdateLos	playerLosFast,entityTiming
 ZombiePatches.VocalsAdd	zombieVocalSet
 ZombiePatches.VocalsTick	zombieVocalSet
 LuaPatches.LoadMods	smoothDamnLib,smoothKi5,smoothTsarsLib
+WorldPatches.ShaderSource	puddleEarlyZ,fogEarlyZ

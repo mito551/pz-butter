@@ -74,6 +74,7 @@ final class Features {
         row("GpuPstate", GpuPstate::init),
         row("ModWatch", ModWatch::init),
         row("ShaderReuse", ShaderReuse::init),
+        row("ShaderEdits", ShaderEdits::init),
         row("ModelPatches", ModelPatches::init),
         row("ModelPatches.initAnimFolder", ModelPatches::initAnimFolder),
         row("ModelPatches.initAnimScope", ModelPatches::initAnimScope),
