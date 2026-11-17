@@ -10,8 +10,17 @@ function getTimestampMs() return now end
 print = function() end
 local combo = 1   -- High
 WindSway = { syncToJava = function() end, treeDetailOpt = { getValue = function() return combo end } }
-ModJava = { setTreeDetail = function(level) sets[#sets + 1] = level end }
+-- the game provides only the Kahlua global WindSwayMod; ModJava is a local inside WindSway_Options
+WindSwayMod = { setTreeDetail = function(level) sets[#sets + 1] = level end }
 local file = root .. "/mod/PZButter_WindSway/42/media/lua/client/PZButter_WindSway_WS2.lua"
+
+-- a global ModJava alone (what the old code needed, never present in game) must not be enough
+local saved = WindSwayMod
+WindSwayMod = nil; ModJava = saved
+PZButter = { gpu = { overTarget = false }, windSwayAutoTreeDetail = true }
+dofile(file); for _, f in ipairs(starts) do f() end
+assert(#ticks == 0, "WS-2 must not depend on a global ModJava")
+WindSwayMod = saved; ModJava = nil; PZButter = nil; starts = {}
 
 -- no PZ Butter: no per-tick handler at all
 dofile(file); for _, f in ipairs(starts) do f() end

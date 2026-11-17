@@ -7,7 +7,7 @@
 local function ready()
     return WindSway and type(WindSway.syncToJava) == "function"
        and WindSway.treeDetailOpt and WindSway.treeDetailOpt.getValue
-       and ModJava and ModJava.setTreeDetail
+       and WindSwayMod and WindSwayMod.setTreeDetail
        and PZButter and PZButter.gpu and PZButter.gpu.overTarget ~= nil
 end
 
@@ -27,7 +27,7 @@ end
 
 local function stepTo(javaLevel, why)
     appliedJava = javaLevel
-    ModJava.setTreeDetail(javaLevel)
+    WindSwayMod.setTreeDetail(javaLevel)
     print("[PZButter_WindSway] " .. why)
 end
 
