@@ -1,8 +1,8 @@
 -- KI5 handler bundle: one OnPlayerUpdate dispatcher for recognised vehicle handlers.
 -- The table is data from tools/ki5scan.py; this file never parses mod code.
--- PZButter_KI5 (fix mod): enabling the mod is the switch. Every exit says why: the 2026-11-05 A/B ran with no
+-- Butter Smooth Mods: KI5 module (switch: smoothKi5; the old PZButter_KI5 mod, now a shim, opts in). Every exit says why: the 2026-11-05 A/B ran with no
 -- line at all and measured nothing.
-if not PZButter then return end
+if not (PZButter and PZButter.smooth and PZButter.smooth.ki5) then return end
 if not PZButter.Census then print("[PZButter_KI5] off (needs handlerCensus=true in PZButter.properties)") return end
 if isServer and isServer() then return end
 if _G.PZButterKi5Installed then return end

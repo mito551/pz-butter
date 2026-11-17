@@ -39,7 +39,7 @@ public final class Targets {
     public static String luaKey(Target t) { return t.lua; }
 
     /**
-     * on = target mod active AND (PZButter_Mods active OR the old fix mod active) AND the key (Settings.flag: master
+     * on = target mod active AND PZButter_Mods active AND the key (Settings.flag: master
      * switch, side, modCompat). The old fix mod being active also turns it on whatever the key says: that mod was the switch (disable it to turn the module off).
      */
     static synchronized void recompute() {
@@ -63,7 +63,7 @@ public final class Targets {
     private static boolean eval(Target t) {
         if (!ThirdParty.active(t.modId)) return false;
         boolean legacy = ThirdParty.active(t.legacyId);
-        if (!legacy && !ThirdParty.active("PZButter_Mods")) return false;   // legacy term goes when the shims require PZButter_Mods
+        if (!ThirdParty.active("PZButter_Mods")) return false;   // the old fix mods are shims that require it
         if (Settings.flag(t.key)) return true;
         return legacy && Settings.enabled && !Settings.forced(t.key) && Side.allowed(t.key);
     }

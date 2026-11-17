@@ -63,7 +63,7 @@ public final class TargetsTest {
         assert !Targets.tsarsLib : "the master switch still wins";
         fresh("");
         list("tsarslib", "PZButter_TsarsLib");
-        assert Targets.tsarsLib : "old id alone still works (shim not yet requiring PZButter_Mods)";
+        assert !Targets.tsarsLib : "the shim requires PZButter_Mods; without it nothing runs";
     }
 
     static void serverSide() {

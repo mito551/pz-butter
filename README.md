@@ -124,13 +124,13 @@ Values can be `true`/`false`, `yes`/`no`, `on`/`off` or `1`/`0`. If the file can
 | Module | Target | Key | Default | Side | What it does |
 |---|---|---|---|---|---|
 | DamnLib | damnlib | `smoothDamnLib` | on | client and server | damnlib checks every loaded square against its spawn locations. This keeps an index of those locations and answers a square with none at once; the rest still go to damnlib. A new location marks the index stale. It stays off when another mod already wrapped the check. |
+| KI5 vehicle mods | damnlib (the KI5 vehicles) | `smoothKi5` | on | client | Runs the recognised `OnPlayerUpdate` handlers of KI5 vehicles and the other mods `tools/ki5scan.py` lists from one dispatcher at the end. On foot, handlers whose work needs a vehicle are skipped; a sync-only handler runs at most every 100 ms while the vehicle, type and seat stay the same. While an every-frame handler runs, one `BaseVehicle.transmitPartModData` call per vehicle part passes per 100 ms, and the last state is sent afterwards. Needs `handlerCensus`. |
 | TsarsLib | tsarslib | `smoothTsarsLib` | off (no measured gain yet) | client | tsarslib counts every tick and, every 100th, asks the server for the other players' animation state, but only on a multiplayer client. Outside a multiplayer client the handler can never send anything, so this takes it off `OnTick`. On a multiplayer client it changes nothing: the poll is what keeps other players' vehicle animations current. The saving is one empty Lua call per tick. |
 
 Fixes for other mods that are still separate mods ship in the same Workshop item, one per target mod, named `PZButter_<Target>`. Enabling one switches its fix on; there is no setting for it. Each one requires its target mod, so it cannot be enabled without it.
 
 | Fix mod | Target | Needs Butter Smooth Frames | What it does |
 |---|---|---|---|
-| `PZButter_KI5` | damnlib (the KI5 vehicles) | yes: it takes handlers over through `handlerCensus` | Runs the recognised `OnPlayerUpdate` handlers of KI5 vehicles and the other mods `tools/ki5scan.py` lists from one dispatcher at the end. On foot, handlers whose work needs a vehicle are skipped; a sync-only handler runs at most every 100 ms while the vehicle, type and seat stay the same. While an every-frame handler runs, one `BaseVehicle.transmitPartModData` call per vehicle part passes per 100 ms, and the last state is sent afterwards. A multiplayer client only. |
 | `PZButter_LongTermPreservationExtended_Index` | Long Term Preservation Extended | no | Superseded, changes nothing. Its index-based mirroring added oat seed and sheaf entries to bag lists that LTPE itself does not, and it rebuilt the index on every call, which made it as slow as LTPE's own code (53 ms against 54.5 ms on a synthetic tree; `PZButter_LongTermPreservationExtended` takes 12 to 14 ms). Use `PZButter_LongTermPreservationExtended`. |
 
 `mod/UNSHIPPED` lists fix mods that are kept in the repository but not packed or installed: fixes paused as "target unavailable" or "no measured gain" (see the status list under 'Mods that get optimizations').
@@ -194,7 +194,7 @@ These mods stay as they are. For each one there is a local fix mod, a separate m
 |---|---|---|---|---|
 | that DAMN Library | KI5, bikinihorst | [3171167894](https://steamcommunity.com/sharedfiles/filedetails/?id=3171167894) | ships | square index (Butter Smooth Mods, DamnLib module) |
 | that DAMN Library (forced vehicle spawns) | KI5, bikinihorst | [3171167894](https://steamcommunity.com/sharedfiles/filedetails/?id=3171167894) | in development | `PZButter_DamnSpawns` (from `DAMNSpawnsPerf`): one native call per streamed square instead of a Lua scan |
-| KI5 vehicle mods | KI5 | several; see DAMN Library | ships | `PZButter_KI5` runs their `OnPlayerUpdate` handlers together |
+| KI5 vehicle mods | KI5 | several; see DAMN Library | ships | Butter Smooth Mods (KI5 module) runs their `OnPlayerUpdate` handlers together |
 | Immersive Snow | elu | [3810071828](https://steamcommunity.com/sharedfiles/filedetails/?id=3810071828) | paused: no measured gain | `PZButter_ImmersiveSnow` |
 | Companion Dogs | Björn, Freylith | [3740052292](https://steamcommunity.com/sharedfiles/filedetails/?id=3740052292) | paused: no measured gain | `PZButter_CompanionDogs` |
 | Cye's Push Doors! | Cye's | [3780683663](https://steamcommunity.com/sharedfiles/filedetails/?id=3780683663) | paused: no measured gain | `PZButter_CyesPushDoors` |
