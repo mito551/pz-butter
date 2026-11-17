@@ -119,6 +119,17 @@ def claim_copy_problems(mod_dir, core_claim=None):
     return problems
 
 
+def is_shim(mod_dir):
+    """A data-only mod kept for old mod lists: no version folder has media/ (Butter Smooth Mods holds the code)."""
+    try:
+        for name in os.listdir(mod_dir):
+            if os.path.isdir(os.path.join(mod_dir, name, "media")):
+                return False
+    except OSError:
+        return False
+    return True
+
+
 def check(mod_dir, packaged=False, install_root=None):
     problems = []
     info_path = os.path.join(mod_dir, "42", "mod.info")
@@ -214,6 +225,8 @@ def main(argv):
         for jar in shipped_jars(argv[1], argv[2]):
             print(jar)
         return
+    if argv[:1] == ["--is-shim"]:
+        return 0 if len(argv) == 2 and is_shim(argv[1]) else 1
     if argv[:1] == ["--shipped"]:
         for d in shipped(argv[1]):
             print(d)

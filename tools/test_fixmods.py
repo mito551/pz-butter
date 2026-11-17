@@ -58,6 +58,17 @@ class PackageRulesTest(unittest.TestCase):
         d = make_mod(self.root, "PZButter_Mods", "require=\\ZombieBuddy,\\PZButter\nloadModAfter=PZButter,damnlib,tsarslib\n")
         self.assertEqual(fixmods.check(d), [])
 
+    def test_shimRequiresMods(self):
+        d = make_mod(self.root, "PZButter_DamnLib",
+                     "require=\\PZButter_Mods,\\damnlib\nloadModAfter=damnlib\n")
+        self.assertEqual(fixmods.check(d), [])
+        self.assertTrue(fixmods.is_shim(d))
+
+    def test_modWithLuaIsNoShim(self):
+        d = make_mod(self.root, "PZButter_CompanionDogs", "require=\\CompanionDogs\nloadModAfter=CompanionDogs\n",
+                     {"client/X.lua": "print(1)\n"})
+        self.assertFalse(fixmods.is_shim(d))
+
     def test_requireWithoutTarget(self):
         d = make_mod(self.root, "PZButter_CompanionDogs",
                      "require=\\ZombieBuddy\nloadModAfter=CompanionDogs\n")
