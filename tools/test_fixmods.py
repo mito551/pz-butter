@@ -33,6 +33,31 @@ class PackageRulesTest(unittest.TestCase):
                      {"client/X.lua": "print(1)\n"})
         self.assertEqual(fixmods.check(d), [])
 
+    def _core_claim(self, text):
+        p = os.path.join(self.root, "PZButter", "42", "media", "lua", "shared", "PZBClaim.lua")
+        os.makedirs(os.path.dirname(p))
+        with open(p, "w") as f:
+            f.write(text)
+        return p
+
+    def test_claimCopyMustMatchCore(self):
+        core = self._core_claim("claim v1\n")
+        d = make_mod(self.root, "PZButter_CompanionDogs", "require=\\CompanionDogs\nloadModAfter=CompanionDogs\n",
+                     {"shared/PZBClaim.lua": "claim v0\n"})
+        self.assertEqual(len(fixmods.claim_copy_problems(d, core)), 1)
+        self.assertTrue(any("PZBClaim.lua" in p for p in fixmods.check(d)))
+
+    def test_claimCopyIdenticalPasses(self):
+        core = self._core_claim("claim v1\n")
+        d = make_mod(self.root, "PZButter_CompanionDogs", "require=\\CompanionDogs\nloadModAfter=CompanionDogs\n",
+                     {"shared/PZBClaim.lua": "claim v1\n"})
+        self.assertEqual(fixmods.claim_copy_problems(d, core), [])
+        self.assertEqual(fixmods.check(d), [])
+
+    def test_modsMultiTargetNeedsNoTargetRequire(self):
+        d = make_mod(self.root, "PZButter_Mods", "require=\\ZombieBuddy,\\PZButter\nloadModAfter=PZButter,damnlib,tsarslib\n")
+        self.assertEqual(fixmods.check(d), [])
+
     def test_requireWithoutTarget(self):
         d = make_mod(self.root, "PZButter_CompanionDogs",
                      "require=\\ZombieBuddy\nloadModAfter=CompanionDogs\n")
@@ -63,7 +88,7 @@ class PackageRulesTest(unittest.TestCase):
         self.assertIn("javaJarFile= without require=\\ZombieBuddy", problems)
 
     def test_multiTargetUsesLoadModAfterOnly(self):
-        d = make_mod(self.root, "PZButter_VehicleRadio", "loadModAfter=RadioA,RadioB\n")
+        d = make_mod(self.root, "PZButter_Mods", "loadModAfter=RadioA,RadioB\n")
         self.assertEqual(fixmods.check(d), [])
 
     def test_unshippedList(self):

@@ -17,7 +17,7 @@ import os
 import re
 import sys
 
-MULTI_TARGET = {"PZButter_VehicleRadio"}
+MULTI_TARGET = {"PZButter_Mods"}
 NOT_TARGETS = {"ZombieBuddy", "PZButter"}
 GUARD = re.compile(r"^\s*if\s+not\s+\(?\s*PZButter\b.*\breturn\b", re.M)
 
@@ -98,6 +98,27 @@ def override_problems(mod_dir, mod_id, install_root):
     return problems
 
 
+def claim_copy_problems(mod_dir, core_claim=None):
+    """Every PZBClaim.lua in a fix mod must equal the core's bytes: the engine loads one file per path."""
+    if core_claim is None:
+        core_claim = os.path.join(os.path.dirname(os.path.normpath(mod_dir)), "PZButter", "42", "media", "lua",
+                                  "shared", "PZBClaim.lua")
+    if not os.path.isfile(core_claim):
+        return []
+    with open(core_claim, "rb") as f:
+        want = f.read()
+    problems = []
+    for base, _, files in os.walk(mod_dir):
+        for name in files:
+            if name != "PZBClaim.lua":
+                continue
+            p = os.path.join(base, name)
+            with open(p, "rb") as f:
+                if f.read() != want:
+                    problems.append("%s differs from the core PZBClaim.lua" % os.path.relpath(p, mod_dir))
+    return problems
+
+
 def check(mod_dir, packaged=False, install_root=None):
     problems = []
     info_path = os.path.join(mod_dir, "42", "mod.info")
@@ -144,6 +165,7 @@ def check(mod_dir, packaged=False, install_root=None):
         for sub in ("tools", "upstream"):
             if os.path.isdir(os.path.join(mod_dir, sub)) or os.path.isdir(os.path.join(mod_dir, "42", sub)):
                 problems.append("packaged copy has %s/" % sub)
+    problems += claim_copy_problems(mod_dir)
     problems += override_problems(mod_dir, os.path.basename(os.path.normpath(mod_dir)), install_root)
     return problems
 
