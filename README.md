@@ -133,7 +133,7 @@ Fixes for other mods that are still separate mods ship in the same Workshop item
 |---|---|---|---|
 | `PZButter_LongTermPreservationExtended_Index` | Long Term Preservation Extended | no | Superseded, changes nothing. Its index-based mirroring added oat seed and sheaf entries to bag lists that LTPE itself does not, and it rebuilt the index on every call, which made it as slow as LTPE's own code (53 ms against 54.5 ms on a synthetic tree; `PZButter_LongTermPreservationExtended` takes 12 to 14 ms). Use `PZButter_LongTermPreservationExtended`. |
 
-`mod/UNSHIPPED` lists fix mods that are kept in the repository but not packed or installed: fixes paused as "target unavailable" or "no measured gain" (see the status list under 'Mods that get optimizations').
+`mod/UNSHIPPED` lists fix mods that are kept in the repository but not packed or installed: `PZButter_DamnSpawns` (damnlib's licence forbids redistributing a modified copy) and `PZButter_ProjectALifeNPCs` (shelved; the target is unverified). Every other fix mod ships, paused ones included (see the status list under 'Mods that get optimizations').
 
 ## Recommended JVM flags (optional)
 
@@ -195,18 +195,18 @@ These mods stay as they are. For each one there is a local fix mod, a separate m
 | that DAMN Library | KI5, bikinihorst | [3171167894](https://steamcommunity.com/sharedfiles/filedetails/?id=3171167894) | ships | square index (Butter Smooth Mods, DamnLib module) |
 | that DAMN Library (forced vehicle spawns) | KI5, bikinihorst | [3171167894](https://steamcommunity.com/sharedfiles/filedetails/?id=3171167894) | in development | `PZButter_DamnSpawns` (from `DAMNSpawnsPerf`): one native call per streamed square instead of a Lua scan |
 | KI5 vehicle mods | KI5 | several; see DAMN Library | ships | Butter Smooth Mods (KI5 module) runs their `OnPlayerUpdate` handlers together |
-| Immersive Snow | elu | [3810071828](https://steamcommunity.com/sharedfiles/filedetails/?id=3810071828) | paused: no measured gain | `PZButter_ImmersiveSnow` |
+| Immersive Snow | elu | [3810071828](https://steamcommunity.com/sharedfiles/filedetails/?id=3810071828) | no changes; safe to remove | `PZButter_ImmersiveSnow` (nothing to move: merging its handlers measured slower; the mod stays for old mod lists and goes in the next release) |
 | Companion Dogs | Björn, Freylith | [3740052292](https://steamcommunity.com/sharedfiles/filedetails/?id=3740052292) | paused: no measured gain | `PZButter_CompanionDogs` |
 | Cye's Push Doors! | Cye's | [3780683663](https://steamcommunity.com/sharedfiles/filedetails/?id=3780683663) | paused: no measured gain | `PZButter_CyesPushDoors` |
 | Evolving Traits World | MusicManiac | [2914075159](https://steamcommunity.com/sharedfiles/filedetails/?id=2914075159) | paused: no measured gain | `PZButter_EvolvingTraitsWorld` |
 | Whose Key Is This? | [MLT]뉴비 까마귀 | [3784348098](https://steamcommunity.com/sharedfiles/filedetails/?id=3784348098) | paused: no measured gain | `PZButter_WhoseKeyIsThis` |
-| Tsar's Common Library B42 | iBrRus, Tchernobill | [3402491515](https://steamcommunity.com/sharedfiles/filedetails/?id=3402491515) | paused: no measured gain | `PZButter_TsarsLib` |
+| Tsar's Common Library B42 | iBrRus, Tchernobill | [3402491515](https://steamcommunity.com/sharedfiles/filedetails/?id=3402491515) | paused: no measured gain | Butter Smooth Mods (TsarsLib module, off by default); `PZButter_TsarsLib` is its shim |
 | Wind Sway | armaku | [3782670683](https://steamcommunity.com/sharedfiles/filedetails/?id=3782670683) | in development | `PZButter_WindSway` |
 | Xen's Enhanced GUI | Xen | [3819012597](https://steamcommunity.com/sharedfiles/filedetails/?id=3819012597) | in development | `PZButter_XensEnhancedGUI` |
 | QoL Compendium | Aspct | [3781012462](https://steamcommunity.com/sharedfiles/filedetails/?id=3781012462) | in development | `PZButter_QoLCompendium` |
-| Project Viewpoint QOL | KodeMan | [3811256204](https://steamcommunity.com/sharedfiles/filedetails/?id=3811256204) | in development | `PZButter_ProjectViewpointQOLLegacy` |
+| Project Viewpoint QOL | KodeMan | [3811256204](https://steamcommunity.com/sharedfiles/filedetails/?id=3811256204) | no changes; safe to remove | `PZButter_ProjectViewpointQOLLegacy` (a placeholder; goes in the next release) |
 | Long Term Preservation Extended | [NKD] SyCO PRiNCESS | [3597673472](https://steamcommunity.com/sharedfiles/filedetails/?id=3597673472) | in development | `PZButter_LongTermPreservationExtended` and `_Index` |
-| Project A-Life NPCs | Vice, Link | [3803984183](https://steamcommunity.com/sharedfiles/filedetails/?id=3803984183) | in development | `PZButter_ProjectALifeNPCs`: skips per-zombie engine calls for zombies without mod data and thins out timer-gated per-frame handlers; one tick box per patch |
+| Project A-Life NPCs | Vice, Link | [3803984183](https://steamcommunity.com/sharedfiles/filedetails/?id=3803984183) | shelved, not shipped | `PZButter_ProjectALifeNPCs`: skips per-zombie engine calls for zombies without mod data and thins out timer-gated per-frame handlers; one tick box per patch |
 | Authentic Z | Authentic Peach | [2335368829](https://steamcommunity.com/sharedfiles/filedetails/?id=2335368829) | in development | `PZButter_AuthenticZ` (from `AZ_Perf`): glowstick ground-light scanning moved to Java |
 | Better Generator Info | Eurymachus | [3576056135](https://steamcommunity.com/sharedfiles/filedetails/?id=3576056135) | in development | `PZButter_BetterGeneratorInfo` (from `BGI_Perf`) |
 | Expanded Storage | Bing | [3777973578](https://steamcommunity.com/sharedfiles/filedetails/?id=3777973578) | in development | `PZButter_ExpandedStorage` (from `ExpandedStorageZB`): container capacity overrides in Java |

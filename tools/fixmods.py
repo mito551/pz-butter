@@ -120,8 +120,10 @@ def claim_copy_problems(mod_dir, core_claim=None):
 
 
 def is_shim(mod_dir):
-    """A data-only mod kept for old mod lists: no version folder has media/ (Butter Smooth Mods holds the code)."""
+    """A data-only mod kept for old mod lists: it requires PZButter_Mods and no version folder has media/."""
     try:
+        if "PZButter_Mods" not in _ids(read_info(os.path.join(mod_dir, "42", "mod.info")).get("require", "")):
+            return False
         for name in os.listdir(mod_dir):
             if os.path.isdir(os.path.join(mod_dir, name, "media")):
                 return False
