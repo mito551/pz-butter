@@ -65,6 +65,10 @@ final class GpuTest {
         bakeNoSyncCheckLogsMismatch();
         bakeNoSyncCheckCorrectsUniformAndStatus();
         noSyncStalePendingIsNotTaken();
+        stateRecordAnswersBindingsAndViewport();
+        stateRecordFollowsTargetsAndDeletes();
+        stateCheckCorrectsViewportAndBinding();
+        stateOffOrNeedsNoSyncTouchesNothing();
         noSyncInitReadsKeys();
         noSyncHoldersTargetStock();
         gpuTimerReadsThreeFramesLate();
@@ -79,7 +83,7 @@ final class GpuTest {
         gpuStatsInitReadsKey();
     }
 
-    static final String[] PLAN9_FLAGS = {"persistentVbo", "smartTextureRelease", "bakeNoSync", "bakeNoSyncCheck", "bakeBudgetGpu", "gpuStats"};
+    static final String[] PLAN9_FLAGS = {"persistentVbo", "smartTextureRelease", "bakeNoSync", "bakeNoSyncCheck", "bakeNoSyncState", "bakeBudgetGpu", "gpuStats"};
 
     static void plan9KeysDefaults() {
         Settings.load(SelfTest.write(Settings.render(new java.util.Properties()).replace("\nenabled=false\n", "\nenabled=true\n")));
@@ -778,6 +782,91 @@ final class GpuTest {
             assert GpuPatches.onFboStatus() && GpuPatches.onFboStatusExit(0) == 0x8CD6;         // the driver's answer wins, the shape is forgotten
             assert !NoSync.shapes.complete(k) && NoSync.checker.mismatches == 2;
             NoSync.shapes.exit();
+        } finally { PresentLog.renderThread = was; NoSync.resetForTest(); }
+    }
+
+    static void stateOn() { NoSync.resetForTest(); NoSync.guard.on = true; NoSync.stateGuard.on = true; }
+
+    static void stateRecordAnswersBindingsAndViewport() {
+        stateOn();
+        Thread was = PresentLog.renderThread; PresentLog.renderThread = Thread.currentThread();
+        try {
+            assert !GpuPatches.onGetInteger(NoSync.StateRecord.DRAW_BINDING);                    // unknown until the game binds
+            int[] v = new int[4];
+            assert !GpuPatches.onGetIntegerv(NoSync.StateRecord.VIEWPORT, v);
+            GpuPatches.onBindFramebuffer(NoSync.StateRecord.FRAMEBUFFER, 7);                        // both bindings
+            GpuPatches.onViewport(1, 2, 640, 480);
+            assert GpuPatches.onGetInteger(NoSync.StateRecord.DRAW_BINDING) && GpuPatches.onGetIntegerExit(NoSync.StateRecord.DRAW_BINDING, 0) == 7;
+            assert GpuPatches.onGetInteger(NoSync.StateRecord.READ_BINDING) && GpuPatches.onGetIntegerExit(NoSync.StateRecord.READ_BINDING, 0) == 7;
+            assert GpuPatches.onGetIntegerv(NoSync.StateRecord.VIEWPORT, v) && java.util.Arrays.equals(v, new int[] {1, 2, 640, 480});
+            assert !GpuPatches.onGetIntegerv(0x0BA3, v);                                          // another pname goes to the driver
+            assert !GpuPatches.onGetIntegerv(NoSync.StateRecord.VIEWPORT, new int[2]);            // too small for the answer
+            assert NoSync.stateAnswered == 3;
+        } finally { PresentLog.renderThread = was; NoSync.resetForTest(); }
+    }
+
+    static void stateRecordFollowsTargetsAndDeletes() {
+        stateOn();
+        Thread was = PresentLog.renderThread; PresentLog.renderThread = Thread.currentThread();
+        try {
+            GpuPatches.onBindFramebuffer(NoSync.StateRecord.FRAMEBUFFER, 5);
+            GpuPatches.onBindFramebuffer(NoSync.StateRecord.DRAW, 9);                              // draw moves, read stays
+            assert NoSync.state.draw == 9 && NoSync.state.read == 5;
+            GpuPatches.onBindFramebuffer(NoSync.StateRecord.READ, 0);
+            assert NoSync.state.draw == 9 && NoSync.state.read == 0;                               // 0 is the default framebuffer, a record
+            GpuPatches.onBindFramebuffer(0x1234, 3);                                               // an unknown target: lost
+            assert NoSync.state.draw == NoSync.StateRecord.UNKNOWN && NoSync.state.read == NoSync.StateRecord.UNKNOWN;
+            GpuPatches.onBindFramebuffer(NoSync.StateRecord.FRAMEBUFFER, 4);
+            GpuPatches.onDeleteFramebuffers();                                                     // a delete may unbind: lost
+            assert !GpuPatches.onGetInteger(NoSync.StateRecord.DRAW_BINDING);
+            GpuPatches.onViewport(0, 0, 8, 8);
+            GpuPatches.onDeleteFramebuffers();
+            assert NoSync.state.viewportKnown;                                                     // the viewport is not tied to a framebuffer
+            GpuPatches.onBindFramebuffer(NoSync.StateRecord.FRAMEBUFFER, -1);
+            assert NoSync.state.draw == NoSync.StateRecord.UNKNOWN;
+        } finally { PresentLog.renderThread = was; NoSync.resetForTest(); }
+    }
+
+    static void stateCheckCorrectsViewportAndBinding() {
+        stateOn(); NoSync.check = true;
+        NoSync.driverViewportForTest = out -> { out[0] = 9; out[1] = 9; out[2] = 9; out[3] = 9; };
+        NoSync.driverIntegerForTest = pname -> 11;
+        Thread was = PresentLog.renderThread; PresentLog.renderThread = Thread.currentThread();
+        try {
+            GpuPatches.onViewport(0, 0, 100, 100);
+            int[] v = new int[4];
+            for (int i = 0; i < 255; i++) NoSync.checker.due();
+            assert GpuPatches.onGetIntegerv(NoSync.StateRecord.VIEWPORT, v) && java.util.Arrays.equals(v, new int[] {9, 9, 9, 9});
+            assert NoSync.state.viewport[2] == 9 && NoSync.checker.mismatches == 1;               // the driver's answer wins and the record follows
+            GpuPatches.onBindFramebuffer(NoSync.StateRecord.FRAMEBUFFER, 2);
+            for (int i = 0; i < 255; i++) NoSync.checker.due();
+            assert GpuPatches.onGetInteger(NoSync.StateRecord.DRAW_BINDING) && GpuPatches.onGetIntegerExit(NoSync.StateRecord.DRAW_BINDING, 0) == 11;
+            assert NoSync.state.draw == 11 && NoSync.checker.mismatches == 2;
+        } finally { PresentLog.renderThread = was; NoSync.resetForTest(); }
+    }
+
+    static void stateOffOrNeedsNoSyncTouchesNothing() {
+        NoSync.resetForTest();
+        Thread was = PresentLog.renderThread; PresentLog.renderThread = Thread.currentThread();
+        try {
+            GpuPatches.onBindFramebuffer(NoSync.StateRecord.FRAMEBUFFER, 5); GpuPatches.onViewport(1, 1, 1, 1);
+            assert NoSync.state.draw == NoSync.StateRecord.UNKNOWN && !NoSync.state.viewportKnown;   // both off: nothing recorded
+            NoSync.stateGuard.on = true;                                                           // state on, bakeNoSync off
+            GpuPatches.onBindFramebuffer(NoSync.StateRecord.FRAMEBUFFER, 5); GpuPatches.onViewport(1, 1, 1, 1);
+            assert NoSync.state.draw == NoSync.StateRecord.UNKNOWN && !NoSync.state.viewportKnown;
+            assert !GpuPatches.onGetIntegerv(NoSync.StateRecord.VIEWPORT, new int[4]);
+            // another thread's calls are not the render thread's state
+            NoSync.guard.on = true;
+            Thread other = new Thread(() -> GpuPatches.onBindFramebuffer(NoSync.StateRecord.FRAMEBUFFER, 8));
+            other.start(); try { other.join(5000); } catch (InterruptedException e) { throw new AssertionError(e); }
+            assert NoSync.state.draw == NoSync.StateRecord.UNKNOWN;
+            // init: the state key needs bakeNoSync
+            Settings.load(SelfTest.write("enabled=true\nbakeNoSyncState=true\n"));
+            NoSync.init();
+            assert !NoSync.stateGuard.on;
+            Settings.load(SelfTest.write("enabled=true\nbakeNoSync=true\nbakeNoSyncState=true\n"));
+            NoSync.init();
+            assert NoSync.guard.on && NoSync.stateGuard.on;
         } finally { PresentLog.renderThread = was; NoSync.resetForTest(); }
     }
 
