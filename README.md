@@ -119,11 +119,18 @@ Values can be `true`/`false`, `yes`/`no`, `on`/`off` or `1`/`0`. If the file can
 
 ## Butter Smooth Mods
 
-Fixes for other mods ship in the same Workshop item as separate mods, one per target mod, named `PZButter_<Target>`. Enabling one switches its fix on; there is no setting for it. Each one requires its target mod, so it cannot be enabled without it. A fix that gets cheaper through Butter Smooth Frames's own hooks also requires Butter Smooth Frames; the others work on their own. | Fix mod | Target | Needs Butter Smooth Frames | What it does |
+`PZButter_Mods` ("Butter Smooth Mods") holds the fixes that wrap another mod's Lua at run time, one module per target. It requires ZombieBuddy and Butter Smooth Frames. A module runs only when its target mod is enabled and its switch is on (Options > Mods > Butter Smooth Mods, or the key in `Zomboid/PZButter.properties`). The switch applies at the next game start or mod-list change. The old `PZButter_<Target>` mods of the modules below stay as empty shims that require `PZButter_Mods`, so saved mod lists and servers keep working; enabling the shim also turns its module on.
+
+| Module | Target | Key | Default | Side | What it does |
+|---|---|---|---|---|---|
+| DamnLib | damnlib | `smoothDamnLib` | on | client and server | damnlib checks every loaded square against its spawn locations. This keeps an index of those locations and answers a square with none at once; the rest still go to damnlib. A new location marks the index stale. It stays off when another mod already wrapped the check. |
+
+Fixes for other mods that are still separate mods ship in the same Workshop item, one per target mod, named `PZButter_<Target>`. Enabling one switches its fix on; there is no setting for it. Each one requires its target mod, so it cannot be enabled without it.
+
+| Fix mod | Target | Needs Butter Smooth Frames | What it does |
 |---|---|---|---|
 | `PZButter_KI5` | damnlib (the KI5 vehicles) | yes: it takes handlers over through `handlerCensus` | Runs the recognised `OnPlayerUpdate` handlers of KI5 vehicles and the other mods `tools/ki5scan.py` lists from one dispatcher at the end. On foot, handlers whose work needs a vehicle are skipped; a sync-only handler runs at most every 100 ms while the vehicle, type and seat stay the same. While an every-frame handler runs, one `BaseVehicle.transmitPartModData` call per vehicle part passes per 100 ms, and the last state is sent afterwards. A multiplayer client only. |
 | `PZButter_TsarsLib` | tsarslib | yes: only `handlerCensus` can take out its local `OnTick` handler | tsarslib counts every tick and, every 100th, asks the server for the other players' animation state, but only on a multiplayer client. Outside a multiplayer client the handler can never send anything, so this takes it off `OnTick`. On a multiplayer client it changes nothing: the poll is what keeps other players' vehicle animations current. The saving is one empty Lua call per tick. |
-| `PZButter_DamnLib` | damnlib | no | damnlib checks every loaded square against its spawn locations. This keeps an index of those locations and answers a square with none at once; the rest still go to damnlib. A new location marks the index stale. It stays off when another mod already wrapped the check. |
 | `PZButter_LongTermPreservationExtended_Index` | Long Term Preservation Extended | no | Superseded, changes nothing. Its index-based mirroring added oat seed and sheaf entries to bag lists that LTPE itself does not, and it rebuilt the index on every call, which made it as slow as LTPE's own code (53 ms against 54.5 ms on a synthetic tree; `PZButter_LongTermPreservationExtended` takes 12 to 14 ms). Use `PZButter_LongTermPreservationExtended`. |
 
 `mod/UNSHIPPED` lists fix mods that are kept in the repository but not packed or installed: fixes paused as "target unavailable" or "no measured gain" (see the status list under 'Mods that get optimizations').

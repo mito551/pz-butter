@@ -1,7 +1,7 @@
 id=PZButter_DamnLib
-name=Butter Smooth for DamnLib
-description=DamnLib checks every loaded square against its spawn locations. This answers squares with no location from an index, and calls DamnLib only for the others. Enabling this mod is its switch. Works without PZ Butter.
+name=Butter Smooth for DamnLib (moved into Butter Smooth Mods)
+description=Kept so saved mod lists and servers still load. It turns on the DamnLib module in Butter Smooth Mods. You can remove it and enable Butter Smooth Mods instead.
 modversion=0.1
 versionMin=42.21
-require=\damnlib
+require=\PZButter_Mods,\damnlib
 loadModAfter=damnlib

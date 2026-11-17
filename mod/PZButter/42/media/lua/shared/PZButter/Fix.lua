@@ -22,6 +22,12 @@ local function same_file(actual, expected)
     return actual == expected or actual:sub(-(#expected + 1)) == "/" .. expected
 end
 
+-- The file a closure was loaded from (lower case, forward slashes), or nil.
+function Fix.origin(fn)
+    local ok, file = pcall(getFilenameOfClosure, fn)
+    return ok and normalize(file) or nil
+end
+
 function Fix.once(id)
     local seen = _G.PZButterFixOnce
     if not seen then
