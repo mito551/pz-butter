@@ -52,6 +52,7 @@ public final class SelfTest {
         UiRetainTest.run();
         SoundTest.run();
         WorldTest.run();
+        JvmJsonTest.run();
         ChunkTest.run();
         ModelTest.run();
         NetTest.run();

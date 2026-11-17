@@ -79,6 +79,7 @@ final class Preload {
         try {
             Settings.load();
             ModWatch.preInit();   // the boot's mod-folder walk (getAllModFolders) runs before Main
+            JvmJson.apply();      // writes the launcher file for the next start; this JVM keeps its flags
             var inst = ZbAccess.instrumentation();
             var loaded = new HashSet<String>();
             if (inst != null) for (Class<?> c : inst.getAllLoadedClasses()) loaded.add(c.getName());   // before anything else loads
