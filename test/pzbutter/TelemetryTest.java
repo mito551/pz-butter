@@ -32,6 +32,56 @@ final class TelemetryTest {
         gapCounts();
         gapLine();
         gcPauseStreamStarts();
+        levelParse();
+        minuteLine();
+        minuteNoFrames();
+        csvRowMatchesHeader();
+        csvRotatesWithHeader();
+    }
+
+    static Telemetry.Minute minute(FrameWindow.Stats f, double gpu) {
+        return new Telemetry.Minute(1000, f, new FrameGap.Read(f.frames(), 2, 120, 0, 0), 5.2, 4.1, gpu, gpu, 1234.5, 2.0,
+            new AllocGc.Minute(new long[] {60_000_000L, 30_000_000L, 0}, 3, 21, 1, 150, 12), 60.0, new HostMem.Sample(2_000_000, -1, 5_000_000, 120, -1),
+            1500, 4096, "limited", "main 0.31 submit 0.25 gpu n/a", null);
+    }
+
+    static void levelParse() {
+        check(Telemetry.parseLevel("off") == 0 && Telemetry.parseLevel("light") == 1 && Telemetry.parseLevel("full") == 2 && Telemetry.parseLevel("deep") == 3
+            && Telemetry.parseLevel("LIGHT") == 1 && Telemetry.parseLevel("x") == 0, "levelParse");
+    }
+
+    static void minuteLine() {
+        String l = Telemetry.line(minute(new FrameWindow.Stats(3600, 16.7, 16.6, 17.5, 20.1, 40, 25.0), Double.NaN));
+        String want = "telemetry: 3600 frames p50 16.6 p95 17.5 p99 20.1 1%low 25.0 ms | main 5.2 submit 4.1 gpu n/a/n/a ms | 1234.5 draws/frame uploads 2.0 MB/s"
+            + " | alloc main 1.0 render 0.5 light 0.0 MB/s | gc 3 pauses 21 ms (worst 12), 1 concurrent | limited (main 0.31 submit 0.25 gpu n/a)";
+        check(l.equals(want), l);
+    }
+
+    static void minuteNoFrames() {
+        double nan = Double.NaN;
+        String l = Telemetry.line(minute(new FrameWindow.Stats(0, nan, nan, nan, nan, nan, nan), nan));
+        check(l.startsWith("telemetry: 0 frames") && !l.contains("NaN"), l);
+    }
+
+    static void csvRowMatchesHeader() {
+        Locale old = Locale.getDefault();
+        Locale.setDefault(Locale.GERMANY);
+        try {
+            String row = Telemetry.csvRow(minute(new FrameWindow.Stats(3600, 16.7, 16.6, 17.5, 20.1, 40, 25.0), Double.NaN));
+            String[] f = row.split(",", -1), h = Telemetry.CSV_HEADER.split(",", -1);
+            check(f.length == h.length, f.length + " vs " + h.length + " " + row);
+            check(f[java.util.Arrays.asList(h).indexOf("p50_ms")].equals("16.600"), "dot " + row);
+            check(f[java.util.Arrays.asList(h).indexOf("swap_kb")].isEmpty() && f[java.util.Arrays.asList(h).indexOf("commit_left_mb")].isEmpty(), "-1 is empty");
+            check(f[java.util.Arrays.asList(h).indexOf("gpu_p50_ms")].isEmpty(), "NaN is empty");
+        } finally { Locale.setDefault(old); }
+    }
+
+    static void csvRotatesWithHeader() throws Exception {
+        java.io.File f = new java.io.File(java.nio.file.Files.createTempDirectory("pzbtel").toFile(), "telemetry.csv");
+        String row = Telemetry.csvRow(minute(new FrameWindow.Stats(3600, 16.7, 16.6, 17.5, 20.1, 40, 25.0), 5.0));
+        for (int i = 0; i < 12_000 && !new java.io.File(f.getPath() + ".1").exists(); i++) Telemetry.writeCsv(f, row);
+        check(new java.io.File(f.getPath() + ".1").exists(), "rotated");
+        check(java.nio.file.Files.readAllLines(f.toPath()).get(0).equals(Telemetry.CSV_HEADER), "new file starts with the header");
     }
 
     /** Threads 1..n with the given CPU percentages over a 1 s wall interval. */

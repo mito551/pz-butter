@@ -209,6 +209,8 @@ final class Keys {
         r.key("patchTable", FLAG, "false", BOTH, false, "patchTable: print one line per PZ Butter patch target at startup (class.method, mode, owner keys, on/off/yielded/foreign); a diagnostic.");
         r.key("gcPauseStream", FLAG, "false", CLIENT, false, "gcPauseStream: prints a line for every garbage collector pause of 25 ms or more (JFR stream, needs jdk.jfr in the runtime); a diagnostic.");
         r.key("telemetryLevel", TEXT, "off", CLIENT, false, "telemetryLevel: once a minute one console line (and telemetry.csv) says whether the game is CPU- or GPU-bound, what each thread allocated, what the GC did and the host memory. off, light, full or deep; light and above switch glCounters on. A diagnostic.");
+        r.key("telemetryBoundPct", NUM, "90", CLIENT, false, "telemetryBoundPct: the telemetry minute calls the game main-, render- or GPU-bound when that stage takes at least this percent of the frame interval.");
+        r.key("telemetryFreePct", NUM, "70", CLIENT, false, "telemetryFreePct: a stage counts as free (so the frame is limited by the cap or vsync) when it takes less than this percent of the frame interval.");
         r.free("#\n# Input.");
         r.key("inputLatch", FLAG, "false", CLIENT, false, "inputLatch: a fresh input poll when the frame starts.");
         r.key("keyboardFresh", FLAG, "true", CLIENT, false, "keyboardFresh: the keyboard is read from the poll this frame swapped in.");
