@@ -444,6 +444,7 @@ public final class DeliveryPatches {
     /** Display.setDisplayModeAndFullscreenInternal exit (render thread). */
     public static void onDisplayModeSet(boolean fullscreen) {
         if (GlCounts.guard.on) GlPatches.onInvalidate();
+        if (GpuTimer.guard.on) try { GpuTimer.reset(); } catch (Throwable t) { GpuTimer.guard.fail(t); }
         if (!Vrr.guard.on) return;
         Vrr.fullscreenWindowApplied = false;
         applyFullscreenWindow(fullscreen);
@@ -642,7 +643,7 @@ public final class DeliveryPatches {
     }
 
     @Patch(className = "org.lwjglx.opengl.Display", methodName = "setDisplayModeAndFullscreenInternal")
-    @Uses({"borderlessFullscreen", "glCounters"})
+    @Uses({"borderlessFullscreen", "glCounters", "bakeBudgetGpu", "telemetryLevel"})
     public static class DisplayModeSet {
         @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
         public static void exit(@Patch.Argument(1) boolean fullscreen) { onDisplayModeSet(fullscreen); }

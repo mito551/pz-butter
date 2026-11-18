@@ -47,6 +47,45 @@ final class GpuTimer {
 
     static Queries q = new LwjglQueries();
 
+    // ---- level full: two more marks between the existing pair (OWN 2.3); the pair itself stays exactly as bakeBudgetGpu uses it ----
+    static final int TOP = 0, AFTER_BAKE = 1, BEFORE_UI = 2, BEFORE_SWAP = 3;
+    /** Set by Telemetry at level full, before the first frame: the middle marks are generated and stamped only then. */
+    static volatile boolean segmentsOn;
+    private static final boolean[][] midStamped = new boolean[RING][2];
+    private static final double[] segMs = {Double.NaN, Double.NaN, Double.NaN};
+    private static volatile double spanMs = Double.NaN;
+    private static long unavailable;
+
+    /** The three segment times (TOP-AFTER_BAKE, AFTER_BAKE-BEFORE_UI, BEFORE_UI-BEFORE_SWAP) of the last frame read; NaN where a mark was not stamped. */
+    static double[] lastSegmentsMs() { return segMs.clone(); }
+
+    static double lastSpanMs() { return spanMs; }
+
+    /** Frames whose results the driver had not finished when they were due. */
+    static long unavailable() { return unavailable; }
+
+    /** Render thread. Stamps AFTER_BAKE or BEFORE_UI for the frame in flight; TOP and BEFORE_SWAP are the frameBegin/frameEnd pair. */
+    static void mark(int which) {
+        if (!segmentsOn || !inFrame || ids == null || ids.length < RING * 4 || which != AFTER_BAKE && which != BEFORE_UI) return;
+        int s = slot(frameNo), k = which == AFTER_BAKE ? 0 : 1;
+        q.stamp(ids[RING * 2 + 2 * s + k]);
+        midStamped[s][k] = true;
+    }
+
+    private static void readSegments(int s) {
+        long top = q.value(ids[2 * s]), swap = q.value(ids[2 * s + 1]);
+        long a = Long.MIN_VALUE, u = Long.MIN_VALUE;
+        if (ids.length >= RING * 4) {
+            if (midStamped[s][0] && q.available(ids[RING * 2 + 2 * s])) a = q.value(ids[RING * 2 + 2 * s]);
+            if (midStamped[s][1] && q.available(ids[RING * 2 + 2 * s + 1])) u = q.value(ids[RING * 2 + 2 * s + 1]);
+        }
+        boolean ha = a != Long.MIN_VALUE, hu = u != Long.MIN_VALUE;
+        segMs[0] = ha ? (a - top) / 1e6 : Double.NaN;
+        segMs[1] = ha && hu ? (u - a) / 1e6 : Double.NaN;
+        segMs[2] = hu ? (swap - u) / 1e6 : (ha ? (swap - a) / 1e6 : Double.NaN);
+        spanMs = (swap - top) / 1e6;
+    }
+
     private static int[] ids;                                  // 2 per slot: begin, end
     private static final long[] slotFrame = {-1, -1, -1, -1};  // the frame whose stamps a slot holds
     private static final boolean[] begun = new boolean[RING], ended = new boolean[RING];
@@ -88,7 +127,7 @@ final class GpuTimer {
                 Log.say("bakeBudgetGpu: this driver has no timestamp queries (OpenGL 3.3 or GL_ARB_timer_query), key off");
                 return;
             }
-            ids = q.gen(RING * 2);
+            ids = q.gen(segmentsOn ? RING * 4 : RING * 2);
         }
         long old = readable(frameNo);
         if (old >= 0) {
@@ -96,11 +135,12 @@ final class GpuTimer {
             if (slotFrame[s] == old && begun[s] && ended[s]) {
                 if (q.available(ids[2 * s]) && q.available(ids[2 * s + 1])) {
                     long b = q.value(ids[2 * s]), e = q.value(ids[2 * s + 1]);
-                    if (e >= b) { double ms = (e - b) / 1e6; lastGpuMs = ms; sumMs += ms; samples++; }
+                    if (e >= b) { double ms = (e - b) / 1e6; lastGpuMs = ms; sumMs += ms; samples++; if (segmentsOn) readSegments(s); }
                     else skipped++;
-                } else skipped++;
+                } else { skipped++; unavailable++; }
             } else skipped++;
             begun[s] = false;
+            midStamped[s][0] = midStamped[s][1] = false;
             ended[s] = false;
         }
         int s = slot(frameNo);
@@ -121,6 +161,16 @@ final class GpuTimer {
         frameNo++;
     }
 
+    /** Context loss: the query names are gone with it; the next frameBegin generates new ones. */
+    static void reset() {
+        ids = null;
+        inFrame = false;
+        java.util.Arrays.fill(slotFrame, -1);
+        java.util.Arrays.fill(begun, false);
+        java.util.Arrays.fill(ended, false);
+        for (boolean[] m : midStamped) m[0] = m[1] = false;
+    }
+
     /** The load the bake budget reacts to: the larger of the game thread's step and the GPU's frame time, once there is one. */
     static double loadMs(double stepMs) {
         double g = lastGpuMs;
@@ -139,7 +189,11 @@ final class GpuTimer {
         frameNo = 0;
         inFrame = false;
         lastGpuMs = -1;
-        samples = skipped = 0;
+        samples = skipped = unavailable = 0;
+        segmentsOn = false;
+        spanMs = Double.NaN;
+        java.util.Arrays.fill(segMs, Double.NaN);
+        for (boolean[] m : midStamped) m[0] = m[1] = false;
         sumMs = 0;
         java.util.Arrays.fill(slotFrame, -1);
         java.util.Arrays.fill(begun, false);

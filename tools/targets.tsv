@@ -131,6 +131,7 @@ zombie.core.Core	setOptionUIFBO	(Z)V
 zombie.core.PerformanceSettings	getLockFPS	()I
 zombie.core.PerformanceSettings	isFramerateUncapped	()Z
 zombie.core.SpriteRenderer	acquireStateForRendering	(Ljava/util/function/BooleanSupplier;)Lzombie/core/sprite/SpriteRenderState;
+zombie.core.SpriteRenderer	buildStateUIDrawBuffer	(Lzombie/core/sprite/SpriteRenderState;)V
 zombie.core.SpriteRenderer	notifyRenderStateQueue	()V
 zombie.core.SpriteRenderer	postRender	()V
 zombie.core.SpriteRenderer	pushFrameDown	()V
