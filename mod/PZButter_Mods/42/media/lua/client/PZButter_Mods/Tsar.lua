@@ -1,4 +1,4 @@
--- Butter Smooth Mods: TsarsLib module (switch: smoothTsarsLib; the old PZButter_TsarsLib mod, now a shim, opts in).
+-- Butter Smooth Mods: TsarsLib module (runs when tsarslib is enabled; PZButter.smooth.tsarslib comes from Java).
 -- tsarslib's tsarlibModDataRequest.lua counts every tick and, every 100th, asks the server for
 -- "tsaranimations" - but only `if isClient()`. That table is the per-player animation state the
 -- other clients need (server/Animations/AMC_ModData.lua), so on a multiplayer client the poll must

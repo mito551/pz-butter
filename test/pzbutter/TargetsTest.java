@@ -9,7 +9,7 @@ public final class TargetsTest {
     public static void run() {
         flipBothWays();
         needsModsMod();
-        legacyOptIn();
+        noSwitch();
         serverSide();
         forcedOff();
         unreadableList();
@@ -25,7 +25,7 @@ public final class TargetsTest {
     private static void reset() {
         ThirdParty.resetForTest();
         Targets.resetForTest();
-        Settings.unforce("smoothKi5");
+        Settings.unforce(Targets.KI5_COMPAT);
         Side.resetForTest();
     }
 
@@ -52,22 +52,21 @@ public final class TargetsTest {
         assert !Targets.damnLib && !Targets.ki5 : "no PZButter_Mods, no module";
     }
 
-    static void legacyOptIn() {
+    /** No key: a module runs whenever its target and PZButter_Mods are enabled; the master switch still wins. */
+    static void noSwitch() {
         fresh("");
         list("PZButter_Mods", "tsarslib");
-        assert !Targets.tsarsLib : "default off";
-        list("PZButter_Mods", "tsarslib", "PZButter_TsarsLib");
-        assert Targets.tsarsLib : "old id active: opts in";
+        assert Targets.tsarsLib : "on whenever tsarslib is enabled";
         fresh("enabled=false\n");
-        list("PZButter_Mods", "tsarslib", "PZButter_TsarsLib");
-        assert !Targets.tsarsLib : "the master switch still wins";
+        list("PZButter_Mods", "tsarslib", "damnlib");
+        assert !Targets.tsarsLib && !Targets.damnLib && !Targets.ki5 : "the master switch wins";
         fresh("");
         list("tsarslib", "PZButter_TsarsLib");
-        assert !Targets.tsarsLib : "the shim requires PZButter_Mods; without it nothing runs";
+        assert !Targets.tsarsLib : "an old id alone does nothing (its shim requires PZButter_Mods)";
     }
 
     static void serverSide() {
-        fresh("smoothTsarsLib=true\n");
+        fresh("");
         Side.forTest(true, false);
         list("PZButter_Mods", "damnlib", "tsarslib");
         assert !Targets.ki5 && !Targets.tsarsLib && Targets.damnLib : "client-only modules stay off on a server";
@@ -75,9 +74,12 @@ public final class TargetsTest {
 
     static void forcedOff() {
         fresh("");
-        Settings.force(List.of("smoothKi5"));
+        Settings.force(List.of(Targets.KI5_COMPAT));
         list("PZButter_Mods", "damnlib");
         assert !Targets.ki5 && Targets.damnLib : "modCompat=auto switched KI5 off";
+        Settings.force(List.of("mod:PZButter_Mods.list"));
+        list("PZButter_Mods", "damnlib", "tsarslib");
+        assert Targets.damnLib && Targets.tsarsLib : "an overlap on the loadMods hook switches nothing off";
     }
 
     static void unreadableList() {
@@ -92,6 +94,6 @@ public final class TargetsTest {
         list("PZButter_Mods", "damnlib");
         se.krka.kahlua.j2se.KahluaTableImpl t = LuaPatches.smoothTable();
         assert t.rawget("ki5") == Boolean.TRUE && t.rawget("damnlib") == Boolean.TRUE : "published on";
-        assert t.rawget("tsarslib") == Boolean.FALSE : "published off";
+        assert t.rawget("tsarslib") == Boolean.FALSE : "published off (tsarslib not enabled)";
     }
 }

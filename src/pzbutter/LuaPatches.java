@@ -225,7 +225,7 @@ public final class LuaPatches {
 
     /** ZomboidFileSystem.loadMods, both overloads (the dedicated server calls the List one): the mod list is final at exit. */
     @Patch(className = "zombie.ZomboidFileSystem", methodName = "loadMods")
-    @Uses({"smoothDamnLib", "smoothKi5", "smoothTsarsLib"})
+    @Uses({"mod:PZButter_Mods.list"})   // read-only OnExit: an overlap must not switch the modules off, so nothing reads this key
     public static class LoadMods {
         @Patch.OnExit
         public static void exit() { Targets.onLoadMods(); }

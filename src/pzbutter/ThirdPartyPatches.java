@@ -10,7 +10,7 @@ import zombie.vehicles.VehiclePart;
  * is remembered and sent once the handler window closes, so the last state
  * is not lost. All other callers go straight to the game.
  */
-@Uses({"smoothKi5"})
+@Uses({Targets.KI5_COMPAT})
 @On(Threads.Kind.ANY)
 public final class ThirdPartyPatches {
     private ThirdPartyPatches() {}

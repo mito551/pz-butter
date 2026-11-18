@@ -126,7 +126,7 @@ do
     assert(Stubs.count("OnPlayerUpdate", PZButter.Ki5.dispatch) == 1, "one OnPlayerUpdate dispatcher")
 end
 
--- flagOffNoModule: smoothKi5 false in the new env: the file does nothing
+-- flagOffNoModule: PZButter.smooth.ki5 false in the new env (damnlib not enabled): the file does nothing
 do
     local savedFlag, savedSmooth = _G.PZButterKi5Installed, PZButter.smooth
     _G.PZButterKi5Installed, PZButter.smooth = nil, { ki5 = false }

@@ -8,21 +8,25 @@ package pzbutter;
 public final class Targets {
     static final Guard guard = new Guard("Butter Smooth Mods targets");
 
-    /** modId: the mod patched; legacyId: the old fix mod (a data-only shim now); key: its switch; lua: its name in PZButter.smooth. */
+    /** modId: the mod patched; clientOnly: off in a server process; lua: its name in PZButter.smooth. No settings key:
+     *  a module runs whenever its target is enabled (mod patches have no switches). */
     public enum Target {
-        DAMNLIB("damnlib", "PZButter_DamnLib", "smoothDamnLib", "damnlib"),
-        KI5("damnlib", "PZButter_KI5", "smoothKi5", "ki5"),
-        TSARSLIB("tsarslib", "PZButter_TsarsLib", "smoothTsarsLib", "tsarslib");
+        DAMNLIB("damnlib", false, "damnlib"),
+        KI5("damnlib", true, "ki5"),
+        TSARSLIB("tsarslib", true, "tsarslib");
 
-        final String modId, legacyId, key, lua;
+        final String modId, lua;
+        final boolean clientOnly;
 
-        Target(String modId, String legacyId, String key, String lua) {
+        Target(String modId, boolean clientOnly, String lua) {
             this.modId = modId;
-            this.legacyId = legacyId;
-            this.key = key;
+            this.clientOnly = clientOnly;
             this.lua = lua;
         }
     }
+
+    /** modCompat=auto forces this off when another Java mod patches BaseVehicle.transmitPartModData (ThirdPartyPatches). */
+    static final String KI5_COMPAT = "mod:PZButter_Mods.ki5";
 
     public static volatile boolean damnLib, ki5, tsarsLib;
 
@@ -38,10 +42,7 @@ public final class Targets {
 
     public static String luaKey(Target t) { return t.lua; }
 
-    /**
-     * on = target mod active AND PZButter_Mods active AND the key (Settings.flag: master
-     * switch, side, modCompat). The old fix mod being active also turns it on whatever the key says: that mod was the switch (disable it to turn the module off).
-     */
+    /** on = target mod active AND PZButter_Mods active AND the master switch AND the side (client-only modules stay off on a server). */
     static synchronized void recompute() {
         ThirdParty.resetActive();
         boolean d = false, k = false, s = false;
@@ -61,11 +62,9 @@ public final class Targets {
     }
 
     private static boolean eval(Target t) {
-        if (!ThirdParty.active(t.modId)) return false;
-        boolean legacy = ThirdParty.active(t.legacyId);
-        if (!ThirdParty.active("PZButter_Mods")) return false;   // the old fix mods are shims that require it
-        if (Settings.flag(t.key)) return true;
-        return legacy && Settings.enabled && !Settings.forced(t.key) && Side.allowed(t.key);
+        if (!Settings.enabled || !ThirdParty.active(t.modId) || !ThirdParty.active("PZButter_Mods")) return false;
+        if (t.clientOnly && Side.server()) return false;
+        return t != Target.KI5 || !Settings.forced(KI5_COMPAT);
     }
 
     /** ZomboidFileSystem.loadMods exit: the mod list is final. */
