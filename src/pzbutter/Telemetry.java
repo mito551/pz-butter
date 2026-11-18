@@ -115,6 +115,20 @@ final class Telemetry {
 
     // ---- the worker ----
 
+    /** True when jdk.jfr is present and telemetry is on; the frame step then asks TelemetryEvents whether a recording wants the events. */
+    static volatile boolean jfr;
+
+    /** Main thread, once per frame, only when {@link #jfr}. The JFR classes load on the first call. */
+    static void jfrFrame(long frameNo, double intervalMs, double mainMs) {
+        if (!TelemetryEvents.enabled()) return;
+        long[] d = GlCounts.last();
+        long tex = 0;
+        for (int i = GlCounts.TEX_BIND_0; i <= GlCounts.TEX_BIND_HIGH; i++) tex += d[i];
+        TelemetryEvents.frame(frameNo, intervalMs, mainMs, GpuTimer.lastSegmentsMs(), GpuTimer.lastSpanMs(),
+            new long[] {d[GlCounts.DRAW_ARRAYS] + d[GlCounts.DRAW_ELEMENTS] + d[GlCounts.DRAW_OTHER], d[GlCounts.VERTICES], d[GlCounts.PROGRAM], tex,
+                d[GlCounts.BUFDATA_BYTES] + d[GlCounts.SUBDATA_BYTES]});
+    }
+
     private static Thread worker;
     private static final double[] steps = new double[40], renders = new double[40], gpus = new double[40];
     private static int nSteps, nRenders, nGpus;
@@ -131,6 +145,7 @@ final class Telemetry {
         if (level == 0) return;
         GlCounts.guard.on = true;   // light and above need the GL counters
         AllocGc.init();
+        try { Class.forName("jdk.jfr.Event"); jfr = true; } catch (Throwable t) { jfr = false; }
         if (level >= 2) {
             GpuTimer.segmentsOn = true;
             GpuTimer.guard.on = true;

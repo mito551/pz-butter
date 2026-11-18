@@ -37,6 +37,25 @@ final class TelemetryTest {
         minuteNoFrames();
         csvRowMatchesHeader();
         csvRotatesWithHeader();
+        jfrEventsRecorded();
+    }
+
+    static void jfrEventsRecorded() throws Exception {
+        java.nio.file.Path dump = java.nio.file.Files.createTempFile("pzbjfr", ".jfr");
+        try (jdk.jfr.Recording r = new jdk.jfr.Recording()) {
+            r.enable("pzbutter.Frame");
+            r.enable("pzbutter.GpuSegments");
+            r.enable("pzbutter.GlCounters");
+            r.start();
+            TelemetryEvents.frame(1, 16.5, 5.5, new double[] {1, 2, 3}, 6, new long[] {10, 20, 3, 4, 5000});
+            TelemetryEvents.frame(2, 17.5, 6.5, new double[] {1, 2, 3}, 6, new long[] {10, 20, 3, 4, 5000});
+            r.stop();
+            r.dump(dump);
+        }
+        java.util.List<jdk.jfr.consumer.RecordedEvent> ev = jdk.jfr.consumer.RecordingFile.readAllEvents(dump);
+        long frames = ev.stream().filter(e -> e.getEventType().getName().equals("pzbutter.Frame")).count();
+        check(frames == 2, "two frame events " + frames);
+        check(ev.stream().anyMatch(e -> e.getEventType().getName().equals("pzbutter.Frame") && e.getDouble("intervalMs") == 17.5 && e.getLong("frameNo") == 2), "interval value");
     }
 
     static Telemetry.Minute minute(FrameWindow.Stats f, double gpu) {

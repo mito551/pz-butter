@@ -85,6 +85,7 @@ public final class FrameClock {
             FrameWindow.add(intervalNs);
             AllocGc.frameEnd();
             FrameGap.add(intervalNs, System.currentTimeMillis());
+            if (Telemetry.jfr) Telemetry.jfrFrame(frameNo, intervalMs, stepMs);
         } catch (Throwable t) { guard.fail(t); }
     }
 
