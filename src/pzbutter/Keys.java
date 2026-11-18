@@ -207,6 +207,7 @@ final class Keys {
         r.key("gpuStats", FLAG, "false", CLIENT, false, "gpuStats: diagnostic; once a minute, what the Plan 9 keys did goes to the console (and gpu.out with frameLog).");
         r.key("glCounters", FLAG, "false", CLIENT, false, "glCounters: counts GL calls per frame for the minute line; a diagnostic.");
         r.key("patchTable", FLAG, "false", BOTH, false, "patchTable: print one line per PZ Butter patch target at startup (class.method, mode, owner keys, on/off/yielded/foreign); a diagnostic.");
+        r.key("telemetryLevel", TEXT, "off", CLIENT, false, "telemetryLevel: once a minute one console line (and telemetry.csv) says whether the game is CPU- or GPU-bound, what each thread allocated, what the GC did and the host memory. off, light, full or deep; light and above switch glCounters on. A diagnostic.");
         r.free("#\n# Input.");
         r.key("inputLatch", FLAG, "false", CLIENT, false, "inputLatch: a fresh input poll when the frame starts.");
         r.key("keyboardFresh", FLAG, "true", CLIENT, false, "keyboardFresh: the keyboard is read from the poll this frame swapped in.");

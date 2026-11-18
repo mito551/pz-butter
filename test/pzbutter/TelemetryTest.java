@@ -16,6 +16,42 @@ final class TelemetryTest {
         windowDiscards();
         windowWraps();
         windowIdle();
+        allocDelta();
+        gcKinds();
+        gcDrainClears();
+        gcListenerLive();
+    }
+
+    static void allocDelta() {
+        AllocGc.resetForTest();
+        AllocGc.watch(AllocGc.MAIN, Thread.currentThread());
+        AllocGc.frameEnd();
+        long[] keep = new long[500_000];   // 4 MB
+        AllocGc.frameEnd();
+        check(keep.length == 500_000 && AllocGc.drainMinute().allocBytes()[AllocGc.MAIN] >= 4_000_000, "allocDelta");
+    }
+
+    static void gcKinds() {
+        AllocGc.resetForTest();
+        AllocGc.onGc(new AllocGc.GcEvent("ZGC Pauses", "end of GC pause", "x", 0, 3));
+        AllocGc.onGc(new AllocGc.GcEvent("ZGC Cycles", "end of GC cycle", "x", 0, 120));
+        AllocGc.onGc(new AllocGc.GcEvent("G1 Young Generation", "end of minor GC", "x", 0, 8));
+        AllocGc.Minute m = AllocGc.drainMinute();
+        check(m.pauses() == 2 && m.pauseMs() == 11 && m.concurrent() == 1 && m.concurrentMs() == 120 && m.worstPauseMs() == 8, "gcKinds " + m);
+    }
+
+    static void gcDrainClears() {
+        AllocGc.Minute m = AllocGc.drainMinute();
+        check(m.pauses() == 0 && m.pauseMs() == 0 && m.concurrent() == 0 && m.worstPauseMs() == 0 && m.allocBytes()[0] == 0, "gcDrainClears");
+    }
+
+    static void gcListenerLive() throws Exception {
+        AllocGc.resetForTest();
+        AllocGc.init();
+        if (!AllocGc.gcAvailable) { System.out.println("[test] gcListenerLive: no GC notifications on this JVM, skipped"); return; }
+        System.gc();
+        Thread.sleep(200);
+        check(!AllocGc.eventsBetween(0, Long.MAX_VALUE).isEmpty(), "gcListenerLive");
     }
 
     static void windowPercentiles() {
