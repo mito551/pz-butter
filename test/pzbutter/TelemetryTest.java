@@ -20,6 +20,24 @@ final class TelemetryTest {
         gcKinds();
         gcDrainClears();
         gcListenerLive();
+        classRules();
+        classWithoutGpu();
+    }
+
+    static void classRules() {
+        double nan = Double.NaN;
+        check(FrameClass.of(16.7, 15.5, 3, 4, nan, 90, 70).equals("main"), "main");
+        check(FrameClass.of(16.7, 5, 15.2, 4, nan, 90, 70).equals("render"), "render");
+        check(FrameClass.of(16.7, 5, 6, 15.5, nan, 90, 70).equals("gpu"), "gpu");
+        check(FrameClass.of(16.7, 5, 12, 15.5, nan, 90, 70).equals("mixed"), "mixed");
+        check(FrameClass.of(16.7, 5, 4, 6, 16.67, 90, 70).equals("limited"), "limited");
+        check(FrameClass.of(16.7, 5, 4, 6, nan, 90, 70).equals("mixed"), "limited needs a cap");
+    }
+
+    static void classWithoutGpu() {
+        check(FrameClass.of(16.7, 5, 4, Double.NaN, 16.67, 90, 70).equals("limited"), "limited without gpu");
+        check(FrameClass.ratios(16.7, 5, 4, Double.NaN, 16.67, 90, 70).endsWith("gpu n/a"), FrameClass.ratios(16.7, 5, 4, Double.NaN, 16.67, 90, 70));
+        check(FrameClass.ratios(16.7, 8.35, 4.175, 0, 16.67, 90, 70).startsWith("main 0.50 submit 0.25 gpu 0.00"), "two decimals");
     }
 
     static void allocDelta() {
