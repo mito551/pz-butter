@@ -94,6 +94,7 @@ public final class SelfTest {
         ArchTest.run();
         HookShapeTest.run();
         GlTest.run();
+        TelemetryTest.run();
         delete(DIR);
         System.out.println("ok");
     }
