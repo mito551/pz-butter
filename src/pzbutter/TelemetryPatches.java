@@ -13,16 +13,19 @@ public final class TelemetryPatches {
         try { AllocGc.watch(AllocGc.LIGHTING, Thread.currentThread()); } catch (Throwable t) { AllocGc.guard.fail(t); }
     }
 
-    /** SpriteRenderer.buildStateUIDrawBuffer entry, render thread: the BEFORE_UI mark (the UI state's draw buffer is built first in postRender). */
-    public static void onUiBuild() {
+    /**
+     * SpriteRenderer.buildStateDrawBuffer entry, render thread: the BEFORE_UI mark. postRender builds the UI state's draw buffer first and
+     * the world's second, so this entry is the UI/world boundary: segments 1 and 2 stay n/a, segment 3 is the world pass (its bakes included).
+     */
+    public static void onWorldBuild() {
         try { if (GpuTimer.segmentsOn && Threads.render()) GpuTimer.mark(GpuTimer.BEFORE_UI); } catch (Throwable t) { GpuTimer.guard.fail(t); }
     }
 
-    @Patch(className = "zombie.core.SpriteRenderer", methodName = "buildStateUIDrawBuffer")
+    @Patch(className = "zombie.core.SpriteRenderer", methodName = "buildStateDrawBuffer")
     @On(Threads.Kind.RENDER)
-    public static class UiBuild {
+    public static class WorldBuild {
         @Patch.OnEnter
-        public static void enter() { onUiBuild(); }
+        public static void enter() { onWorldBuild(); }
     }
 
     @Patch(className = "zombie.iso.LightingThread", methodName = "runInner")

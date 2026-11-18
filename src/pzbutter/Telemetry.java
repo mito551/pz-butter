@@ -132,7 +132,7 @@ final class Telemetry {
     private static Thread worker;
     private static final double[] steps = new double[40], renders = new double[40], gpus = new double[40];
     private static int nSteps, nRenders, nGpus;
-    private static long prevFrames, prevRenderCpu;
+    private static long prevFrames;
     private static long[] prevGl = new long[GlCounts.N];
     private static HostMem.Sample host = new HostMem.Sample(-1, -1, -1, -1, -1);
     private static boolean commitLow;
@@ -142,19 +142,60 @@ final class Telemetry {
     static void init() {
         level = Settings.enabled ? parseLevel(Settings.text("telemetryLevel", "off")) : 0;
         guard.on = level > 0;
+        GcPauses.start();   // the key alone is enough; level full also asks for it
         if (level == 0) return;
-        GlCounts.guard.on = true;   // light and above need the GL counters
+        if (!Settings.forced("glCounters")) GlCounts.guard.on = true;   // light and above need the GL counters, unless modCompat yielded them
         AllocGc.init();
         try { Class.forName("jdk.jfr.Event"); jfr = true; } catch (Throwable t) { jfr = false; }
-        if (level >= 2) {
+        if (level >= 2 && !Settings.forced("bakeBudgetGpu")) {
             GpuTimer.segmentsOn = true;
             GpuTimer.guard.on = true;
-            GcPauses.start();
         }
         Log.say("telemetry level " + (level == 1 ? "light" : level == 2 ? "full" : "deep"));
         worker = new Thread(Telemetry::loop, "PZ Butter telemetry");
         worker.setDaemon(true);
         worker.start();
+    }
+
+    /** Test seam and shutdown: ends the worker. */
+    static void stop() {
+        Thread w = worker;
+        worker = null;
+        if (w != null) w.interrupt();
+        guard.on = false;
+        level = 0;
+        jfr = false;
+    }
+
+    /** The main thread's CPU time for the frame: its wall time also counts the wait for the render thread (pushFrameDown), which would make every minute look main-bound. */
+    static double mainSample() { return FrameClock.cpuMs; }
+
+    // Render thread: wall time from postRender entry to swap entry, summed; the worker takes the mean since its last take.
+    private static long submitStartNs;
+    private static volatile long submitSumNs, submitN;
+    private static long takenSumNs, takenN;
+
+    static void postRender() { submitStartNs = System.nanoTime(); }
+
+    static void swapBegin() { if (submitStartNs != 0) { noteSubmit(submitStartNs, System.nanoTime()); submitStartNs = 0; } }
+
+    static void noteSubmit(long startNs, long endNs) {
+        if (endNs < startNs) return;
+        submitSumNs += endNs - startNs;   // single writer: the render thread
+        submitN++;
+    }
+
+    /** Worker: mean submit ms since the last call, NaN when no frame was submitted. */
+    static synchronized double takeSubmitMs() {
+        long s = submitSumNs, n = submitN;
+        long ds = s - takenSumNs, dn = n - takenN;
+        takenSumNs = s; takenN = n;
+        return dn <= 0 ? Double.NaN : ds / 1e6 / dn;
+    }
+
+    /** The minute's frame statistics with the frame count from the gap counter (the ring caps at 8192). */
+    static FrameWindow.Stats withCount(FrameWindow.Stats s, long frames) {
+        return new FrameWindow.Stats((int) Math.min(Integer.MAX_VALUE, frames), s.avgMs(), s.p50Ms(), s.p95Ms(), s.p99Ms(), s.worstMs(), s.low1Ms());
     }
 
     private static void loop() {
@@ -184,15 +225,10 @@ final class Telemetry {
             long frames = FrameWindow.count();
             long df = frames - prevFrames;
             prevFrames = frames;
-            if (nSteps < steps.length && FrameClock.stepMs > 0) steps[nSteps++] = FrameClock.stepMs;
-            Thread r = PresentLog.renderThread;
-            java.lang.management.ThreadMXBean mx = java.lang.management.ManagementFactory.getThreadMXBean();
-            if (r != null && df > 0 && mx.isThreadCpuTimeSupported() && nRenders < renders.length) {
-                long cpu = mx.getThreadCpuTime(r.threadId());
-                if (prevRenderCpu > 0 && cpu >= prevRenderCpu) renders[nRenders++] = (cpu - prevRenderCpu) / 1e6 / df;
-                prevRenderCpu = cpu;
-            }
-            if (level >= 2 && GpuTimer.lastGpuMs >= 0 && nGpus < gpus.length) gpus[nGpus++] = GpuTimer.lastGpuMs;
+            if (nSteps < steps.length && df > 0 && mainSample() > 0) steps[nSteps++] = mainSample();
+            double sub = takeSubmitMs();
+            if (!Double.isNaN(sub) && nRenders < renders.length) renders[nRenders++] = sub;
+            if (GpuTimer.guard.on && GpuTimer.lastGpuMs >= 0 && nGpus < gpus.length) gpus[nGpus++] = GpuTimer.lastGpuMs;
             if (level >= 2) threads = ThreadCpu.sample();
         } catch (Throwable t) { guard.fail(t); }
     }
@@ -220,6 +256,7 @@ final class Telemetry {
             minuteStartNs = now;
             FrameGap.Read gaps = FrameGap.readAndReset();
             FrameWindow.Stats fs = FrameWindow.last((int) Math.min(gaps.frames(), FrameWindow.RING));
+            if (fs.frames() > 0) fs = withCount(fs, gaps.frames());
             long[] gl = GlCounts.total();
             double frames = Math.max(1, gaps.frames());
             long draws = gl[GlCounts.DRAW_ARRAYS] + gl[GlCounts.DRAW_ELEMENTS] + gl[GlCounts.DRAW_OTHER]

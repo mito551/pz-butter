@@ -82,11 +82,13 @@ public final class FrameClock {
                 s.begin(now).num(frameNo).ms(intervalNs).ms(stepNs).ms(cpuNs).end(now);
             }
             GpuOverTarget.tick();
+        } catch (Throwable t) { guard.fail(t); }
+        try {   // telemetry has its own guard: its faults must not switch the frame clock off
             FrameWindow.add(intervalNs);
             AllocGc.frameEnd();
             FrameGap.add(intervalNs, System.currentTimeMillis());
-            if (Telemetry.jfr) Telemetry.jfrFrame(frameNo, intervalMs, stepMs);
-        } catch (Throwable t) { guard.fail(t); }
+            if (Telemetry.jfr) Telemetry.jfrFrame(frameNo, intervalMs, cpuMs);
+        } catch (Throwable t) { Telemetry.guard.fail(t); }
     }
 
     static void openLog(File f) {

@@ -6,7 +6,10 @@ final class GcPauses {
 
     private static volatile Object stream;
 
+    static boolean running() { return stream != null; }
+
     static boolean start() {
+        if (stream != null) return true;
         if (!Settings.flag("gcPauseStream") && Telemetry.level < 2) return false;   // the key, or telemetryLevel full
         try {
             Class.forName("jdk.jfr.consumer.RecordingStream");

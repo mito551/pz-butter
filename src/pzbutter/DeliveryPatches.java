@@ -228,6 +228,7 @@ public final class DeliveryPatches {
 
     /** SpriteRenderer.postRender entry (render thread): the cursor move. */
     public static void onPostRenderStart() {
+        if (Telemetry.guard.on) try { Telemetry.postRender(); } catch (Throwable t) { Telemetry.guard.fail(t); }
         GpuPatches.onRenderFrameStart();
         if (CursorLatch.guard.on) moveCursor();
     }
@@ -295,6 +296,7 @@ public final class DeliveryPatches {
         Thread me = Thread.currentThread();
         if (PresentLog.renderThread == null) PresentLog.renderThread = me;
         else if (PresentLog.renderThread != me) return;
+        if (Telemetry.guard.on) try { Telemetry.swapBegin(); } catch (Throwable t) { Telemetry.guard.fail(t); }
         GpuPatches.onSwapBegin();
         if (GpuQueue.guard.on) try { GpuQueue.beforeSwap(); } catch (Throwable t) { GpuQueue.guard.fail(t); }
         if (SwapHold.guard.on) holdSwap();

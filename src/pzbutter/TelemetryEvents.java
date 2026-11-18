@@ -1,5 +1,6 @@
 package pzbutter;
 
+import jdk.jfr.Enabled;
 import jdk.jfr.Event;
 import jdk.jfr.Label;
 import jdk.jfr.Name;
@@ -13,6 +14,7 @@ final class TelemetryEvents {
 
     @Name("pzbutter.Frame")
     @Label("PZ Butter frame")
+    @Enabled(false)
     static final class FrameEvent extends Event {
         @Label("Frame number") long frameNo;
         @Label("Interval (ms)") double intervalMs;
@@ -21,6 +23,7 @@ final class TelemetryEvents {
 
     @Name("pzbutter.GpuSegments")
     @Label("PZ Butter GPU segments")
+    @Enabled(false)
     static final class SegmentsEvent extends Event {
         @Label("Segment 1 (ms)") double seg1Ms;
         @Label("Segment 2 (ms)") double seg2Ms;
@@ -30,6 +33,7 @@ final class TelemetryEvents {
 
     @Name("pzbutter.GlCounters")
     @Label("PZ Butter GL counters")
+    @Enabled(false)
     static final class GlEvent extends Event {
         @Label("Draw calls") long draws;
         @Label("Vertices") long vertices;

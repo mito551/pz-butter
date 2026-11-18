@@ -38,6 +38,65 @@ final class TelemetryTest {
         csvRowMatchesHeader();
         csvRotatesWithHeader();
         jfrEventsRecorded();
+        mainIsCpuNotWall();
+        gcPauseStreamAloneStarts();
+        forcedOffGuardsStayOff();
+        submitIsWallBetweenPostRenderAndSwap();
+        eventsOffWithoutRecording();
+        frameCountNotCapped();
+    }
+
+    static void mainIsCpuNotWall() {
+        double c = FrameClock.cpuMs, s = FrameClock.stepMs;
+        FrameClock.cpuMs = 3; FrameClock.stepMs = 16;
+        try { check(Telemetry.mainSample() == 3, "main sample is the thread's CPU, not the step's wall time"); }
+        finally { FrameClock.cpuMs = c; FrameClock.stepMs = s; }
+    }
+
+    static void gcPauseStreamAloneStarts() {
+        Settings.load(SelfTest.write("enabled=true\ngcPauseStream=true\n"));
+        Telemetry.init();   // telemetryLevel off
+        boolean on = GcPauses.running();
+        GcPauses.stop();
+        Settings.load(SelfTest.write("enabled=true\n"));
+        check(on, "gcPauseStream=true starts the stream with telemetryLevel off");
+    }
+
+    static void forcedOffGuardsStayOff() {
+        Settings.load(SelfTest.write("enabled=true\ntelemetryLevel=full\n"));
+        Settings.force(java.util.List.of("glCounters", "bakeBudgetGpu"));
+        boolean gl = GlCounts.guard.on, gt = GpuTimer.guard.on;
+        GlCounts.guard.on = false; GpuTimer.guard.on = false;
+        Telemetry.init();
+        boolean glAfter = GlCounts.guard.on, gtAfter = GpuTimer.guard.on;
+        Telemetry.stop();
+        GcPauses.stop();
+        GlCounts.guard.on = gl; GpuTimer.guard.on = gt; GpuTimer.segmentsOn = false;
+        Settings.load(SelfTest.write("enabled=true\n"));
+        check(!glAfter && !gtAfter, "telemetry must not switch on a guard modCompat forced off: " + glAfter + " " + gtAfter);
+    }
+
+    static void submitIsWallBetweenPostRenderAndSwap() {
+        Telemetry.takeSubmitMs();
+        Telemetry.noteSubmit(1_000L, 1_000L + 4 * MS);
+        Telemetry.noteSubmit(10_000L, 10_000L + 6 * MS);
+        check(Telemetry.takeSubmitMs() == 5.0, "mean of the two frames");
+        check(Double.isNaN(Telemetry.takeSubmitMs()), "nothing new is NaN");
+    }
+
+    static void eventsOffWithoutRecording() throws Exception {
+        check(!TelemetryEvents.enabled(), "no recording, no events");
+        try (jdk.jfr.Recording r = new jdk.jfr.Recording()) {
+            r.enable("jdk.GCPhasePause");
+            r.start();
+            check(!TelemetryEvents.enabled(), "another event type does not enable ours");
+            r.stop();
+        }
+    }
+
+    static void frameCountNotCapped() {
+        FrameWindow.Stats s = new FrameWindow.Stats(8192, 7, 7, 7, 7, 7, 7);
+        check(Telemetry.withCount(s, 8640).frames() == 8640 && Telemetry.withCount(s, 8640).p50Ms() == 7, "count from the gap counter");
     }
 
     static void jfrEventsRecorded() throws Exception {

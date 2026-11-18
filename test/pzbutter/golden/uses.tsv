@@ -273,7 +273,7 @@ StreamPatches.RecalcProperties	handoffRecalcFast
 StreamPatches.WakeJobAdded	wake,streamTiming
 StreamPatches.WakePickup	streamTiming
 TelemetryPatches.LightingRun	telemetryLevel
-TelemetryPatches.UiBuild	telemetryLevel
+TelemetryPatches.WorldBuild	telemetryLevel
 TexPatches.CollectIcons	chatIconsRace
 TexPatches.PacksChanged	chatIconsRace
 TexPatches.SetShared	chatIconsRace
