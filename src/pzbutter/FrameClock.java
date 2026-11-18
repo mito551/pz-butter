@@ -84,6 +84,7 @@ public final class FrameClock {
             GpuOverTarget.tick();
             FrameWindow.add(intervalNs);
             AllocGc.frameEnd();
+            FrameGap.add(intervalNs, System.currentTimeMillis());
         } catch (Throwable t) { guard.fail(t); }
     }
 

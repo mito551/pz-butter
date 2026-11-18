@@ -108,12 +108,8 @@ final class StallProbe {
     }
 
     private static long memAvailableKb() {
-        try {
-            for (String l : Files.readAllLines(Paths.get("/proc/meminfo"))) {
-                if (l.startsWith("MemAvailable:")) return Long.parseLong(l.replaceAll("\\D", ""));
-            }
-        } catch (Throwable ignored) { /* n/a */ }
-        return -1;
+        try { return HostMem.parseMeminfo(Files.readString(Paths.get("/proc/meminfo"))); }
+        catch (Throwable ignored) { return -1; /* n/a */ }
     }
 
     private static void write(String line) {

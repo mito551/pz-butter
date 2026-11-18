@@ -22,6 +22,88 @@ final class TelemetryTest {
         gcListenerLive();
         classRules();
         classWithoutGpu();
+        threadCpuTop();
+        threadCpuNames();
+        threadCpuIdle();
+        threadCpuPrunes();
+        hostParse();
+        hostGarbage();
+        hostWindows();
+        gapCounts();
+        gapLine();
+        gcPauseStreamStarts();
+    }
+
+    /** Threads 1..n with the given CPU percentages over a 1 s wall interval. */
+    static String top(double[] pct, String[] names, java.util.Map<Long, Long> prev) {
+        long[] ids = new long[pct.length], now = new long[pct.length];
+        for (int i = 0; i < pct.length; i++) { ids[i] = i + 1; now[i] = (long) (pct[i] / 100.0 * 1_000_000_000L); prev.putIfAbsent(ids[i], 0L); }
+        return ThreadCpu.top(ids, names, now, prev, 1_000_000_000L);
+    }
+
+    static void threadCpuTop() {
+        String t = top(new double[] {90, 40, 10, 2, 0.2}, new String[] {"A", "B", "C", "D", "E"}, new java.util.HashMap<>());
+        check(t.equals("A=90% | B=40% | C=10% | D=2%"), t);
+    }
+
+    static void threadCpuNames() {
+        check(top(new double[] {50}, new String[] {"Lighting Thread"}, new java.util.HashMap<>()).equals("Lighting=50%"), "Thread suffix");
+        check(top(new double[] {50}, new String[] {"abcdefghijklmnopqrst"}, new java.util.HashMap<>()).equals("abcdefghijklmn=50%"), "cut to 14");
+    }
+
+    static void threadCpuIdle() {
+        check(top(new double[] {0.1, 0.2}, new String[] {"A", "B"}, new java.util.HashMap<>()).equals("threads=all idle"), "idle");
+    }
+
+    static void threadCpuPrunes() {
+        java.util.Map<Long, Long> prev = new java.util.HashMap<>();
+        prev.put(99L, 5L);
+        top(new double[] {10}, new String[] {"A"}, prev);
+        check(!prev.containsKey(99L) && prev.containsKey(1L), "prunes");
+    }
+
+    static void hostParse() {
+        check(HostMem.parseStatus("Name:\tjava\nVmRSS:\t 1234567 kB\nVmSwap:\t 42 kB\n", "VmRSS") == 1234567, "rss");
+        check(HostMem.parseStatus("VmRSS:\t 1 kB\nVmSwap:\t 42 kB\n", "VmSwap") == 42, "swap");
+        check(HostMem.parseMeminfo("MemTotal: 100 kB\nMemAvailable:   8765 kB\n") == 8765, "avail");
+        check(HostMem.parsePsi("some avg10=0.12 avg60=0.05 avg300=0.01 total=1\nfull avg10=0.00 avg60=0 avg300=0 total=0\n") == 120, "psi");
+    }
+
+    static void hostGarbage() {
+        check(HostMem.parseStatus("", "VmRSS") == -1 && HostMem.parseStatus("Name: x\n", "VmRSS") == -1 && HostMem.parseStatus("VmRSS: x kB\n", "VmRSS") == -1, "status garbage");
+        check(HostMem.parseMeminfo("") == -1 && HostMem.parseMeminfo("MemAvailable: x kB") == -1, "meminfo garbage");
+        check(HostMem.parsePsi("") == -1 && HostMem.parsePsi("some avg10=x") == -1, "psi garbage");
+    }
+
+    static void hostWindows() {
+        String w = HostMem.warn(new HostMem.Sample(-1, -1, -1, -1, 1200), false);
+        check(w != null && w.startsWith("low OS commit: 1200 MiB"), "low " + w);
+        check(HostMem.warn(new HostMem.Sample(-1, -1, -1, -1, 2000), true) == null, "hysteresis");
+        String r = HostMem.warn(new HostMem.Sample(-1, -1, -1, -1, 2600), true);
+        check(r != null && r.startsWith("OS commit recovered"), "recovered " + r);
+    }
+
+    static void gapCounts() {
+        FrameGap.readAndReset();
+        FrameGap.add(16 * MS, 1000); FrameGap.add(120 * MS, 2000); FrameGap.add(700 * MS, 10_000); FrameGap.add(16 * MS, 11_000);
+        FrameGap.Read r = FrameGap.readAndReset();
+        check(r.frames() == 4 && r.over100() == 2 && r.maxMs() == 700 && r.gapMs() == 700 && r.gapEndEpochMs() == 10_000, "gap " + r);
+        FrameGap.Read z = FrameGap.readAndReset();
+        check(z.frames() == 0 && z.over100() == 0 && z.maxMs() == 0 && z.gapEndEpochMs() == 0, "second read");
+    }
+
+    static void gapLine() {
+        check(FrameGap.line(new FrameGap.Read(4, 2, 700, 10_000, 700)).equals("frame gap start_ms=9300 duration_ms=700"), "line");
+        check(FrameGap.line(new FrameGap.Read(4, 2, 120, 0, 0)) == null, "no gap");
+    }
+
+    static void gcPauseStreamStarts() {
+        Settings.load(SelfTest.write("enabled=true\ngcPauseStream=true\n"));
+        boolean started = GcPauses.start();
+        System.gc();
+        GcPauses.stop();
+        Settings.load(SelfTest.write("enabled=true\n"));
+        check(started, "stream starts on the test JVM");
     }
 
     static void classRules() {
