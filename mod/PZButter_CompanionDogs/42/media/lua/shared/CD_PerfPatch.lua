@@ -83,7 +83,51 @@ end
 ---------------------------------------------------------------------------
 
 if PIN_PERF_OFF then
-    CD.evAdd = function(ev, fn, _key) ev.Add(fn) end
+    if cfg.timing then
+        -- CD-7 measurement build: time every handler that registers through
+        -- CD.evAdd and print the top 10 keys by total and by max every 60 s.
+        -- The shipped default stays the plain registration below; an error in
+        -- a handler propagates and is simply not recorded.
+        local totals, maxes, counts = {}, {}, {}
+        local lastReport = getTimestampMs()
+        local function report()
+            local keys = {}
+            for k in pairs(totals) do keys[#keys + 1] = k end
+            table.sort(keys, function(a, b) return totals[a] > totals[b] end)
+            for i = 1, math.min(10, #keys) do
+                local k = keys[i]
+                print(("[PZButter_CompanionDogs] timing %d/%dms %s max=%dms n=%d")
+                    :format(i, totals[k], k, maxes[k], counts[k]))
+            end
+            table.sort(keys, function(a, b) return maxes[a] > maxes[b] end)
+            for i = 1, math.min(10, #keys) do
+                local k = keys[i]
+                print(("[PZButter_CompanionDogs] timing by max: %d/%dms %s total=%dms n=%d")
+                    :format(i, maxes[k], k, totals[k], counts[k]))
+            end
+        end
+        CD.evAdd = function(ev, fn, key)
+            key = key or "?"
+            ev.Add(function(...)
+                local t = getTimestampMs()
+                fn(...)
+                local dt = getTimestampMs() - t
+                totals[key] = (totals[key] or 0) + dt
+                if not maxes[key] or dt > maxes[key] then maxes[key] = dt end
+                counts[key] = (counts[key] or 0) + 1
+            end)
+        end
+        Events.OnTick.Add(function()
+            local now = getTimestampMs()
+            if now - lastReport >= 60000 then
+                lastReport = now
+                report()
+            end
+        end)
+        print("[PZButter_CompanionDogs] evAdd timing on")
+    else
+        CD.evAdd = function(ev, fn, _key) ev.Add(fn) end
+    end
 end
 
 ---------------------------------------------------------------------------
