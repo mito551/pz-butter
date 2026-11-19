@@ -9,16 +9,20 @@ final class AnimSkipTest {
         cadenceSpreadsDistinctObjects();
         cadenceEveryOneNeverSkips();
         distantThreshold();
-        eligibleFalseInputs();
+        busyInputs();
+        newModelNeverSkips();
+        cadenceFollowsOwnUpdates();
         skipSetCoversMatrixCallsOnly();
+        multiTrackKeepsDeferredMovement();
         flagClearedOnThrow();
         offIsStock();
+        exitClearsOnlyItsOwnPlayer();
+        statsLineWithOnlyAnimKeys();
         offscreenOnlyWhenNotOnScreen();
         offscreenAndDistantCompose();
     }
 
     static void cadenceStaggered() {
-        for (int every = 4, e = 0; e < 1; e++) {}
         int every = 4;
         // each id has exactly 4 non-skip frames out of 16
         for (int id = 0; id < 8; id++) {
@@ -58,12 +62,41 @@ final class AnimSkipTest {
         assert AnimSkip.distant(30, 41, 50) : "over 50";
     }
 
-    static void eligibleFalseInputs() {
-        assert AnimSkip.eligible(true, false, false, false);
-        assert !AnimSkip.eligible(false, false, false, false);
-        assert !AnimSkip.eligible(true, true, false, false);
-        assert !AnimSkip.eligible(true, false, true, false);
-        assert !AnimSkip.eligible(true, false, false, true);
+    // the busy rule: each input alone forces a rebuild; attached items are a count (the game always gives a zombie
+    // an AttachedItems list, so a null check made every zombie busy and the feature did nothing)
+    static void busyInputs() {
+        int far = Integer.MAX_VALUE;
+        assert !AnimSkip.busy(false, 0, 0, false, false, far, 4);
+        assert AnimSkip.busy(true, 0, 0, false, false, far, 4);
+        assert AnimSkip.busy(false, 1, 0, false, false, far, 4);
+        assert AnimSkip.busy(false, 0, 1, false, false, far, 4);
+        assert AnimSkip.busy(false, 0, 0, true, false, far, 4);
+        assert AnimSkip.busy(false, 0, 0, false, true, far, 4);
+    }
+
+    // a model that came back (zombie re-entering view) rebuilds until it has run for more than one cadence
+    static void newModelNeverSkips() {
+        assert AnimSkip.busy(false, 0, 0, false, false, 0, 8);
+        assert AnimSkip.busy(false, 0, 0, false, false, 8, 8);
+        assert !AnimSkip.busy(false, 0, 0, false, false, 9, 8);
+    }
+
+    // a zombie on a reduced tier updates only on frames f = bucket (mod m) with perObjectMultiplier m;
+    // it must rebuild exactly once per `every` of its own updates, never freeze, never rebuild every time
+    static void cadenceFollowsOwnUpdates() {
+        for (int m : new int[] {1, 2, 4, 8, 16})
+            for (int every : new int[] {2, 4, 8})
+                for (int bucket = 0; bucket < m; bucket++)
+                    for (int id = 0; id < 9; id++) {
+                        int rebuilds = 0, calls = 0;
+                        for (long f = 1000; calls < every * 6; f++) {
+                            if (f % m != bucket) continue;
+                            calls++;
+                            if (!AnimSkip.cadenceSkip(id, AnimSkip.ownTick(f, m), every)) rebuilds++;
+                        }
+                        assert rebuilds == 6 : "m " + m + " every " + every + " bucket " + bucket + " id " + id + " rebuilds " + rebuilds;
+                    }
+        assert AnimSkip.ownTick(17, 0f) == 17 && AnimSkip.ownTick(17, 0.5f) == 17 : "multiplier below 1 counts as 1";
     }
 
     static void skipSetCoversMatrixCallsOnly() throws Exception {
@@ -76,7 +109,7 @@ final class AnimSkipTest {
             got.add(p.methodName());
         }
         java.util.Set<String> want = java.util.Set.of(
-            "updateMultiTrackBoneTransforms", "copyBoneTransformsFromParentPlayer", "updateTwistBone",
+            "updateMultiTrackBoneTransforms", "updateTwistBone",
             "applyBoneReParenting", "updateModelTransforms", "UpdateSkinTransforms");
         assert got.equals(want) : got;
         assert !got.contains("DoAngles") && !got.contains("calculateDeferredMovement");
@@ -95,12 +128,51 @@ final class AnimSkipTest {
         assert ok;
     }
 
+    // skipping the multi-track fill must still refresh the live track entries deferred movement reads
+    static void multiTrackKeepsDeferredMovement() throws Exception {
+        byte[] b;
+        try (java.io.InputStream in = ZombiePatches.class.getResourceAsStream("ZombiePatches.class")) { b = in.readAllBytes(); }
+        String pool = new String(b, java.nio.charset.StandardCharsets.ISO_8859_1);
+        assert pool.contains("updateMultiTrackBoneTransforms_DeferredMovementOnly");
+        AnimSkip.skipFor = null;
+        assert !ZombiePatches.onMultiTrackBones(new Object()) : "not the skipped player: full fill";
+    }
+
+    // both keys off: the enter decides nothing and writes nothing
     static void offIsStock() {
-        AnimSkip.distGuard.on = false;
-        AnimSkip.skipping = true;
-        ZombiePatches.onAnimExit();
-        assert !AnimSkip.skipping;
-        AnimSkip.distGuard.on = false;
+        boolean d = AnimSkip.distGuard.on, o = AnimSkip.offGuard.on;
+        try {
+            AnimSkip.distGuard.on = false; AnimSkip.offGuard.on = false;
+            AnimSkip.skipFor = null;
+            ZombiePatches.onAnimEnter(new Object(), 3);
+            assert AnimSkip.skipFor == null;
+        } finally { AnimSkip.distGuard.on = d; AnimSkip.offGuard.on = o; }
+    }
+
+    // the exit ends only its own player's decision; inner holders answer only for that player
+    static void exitClearsOnlyItsOwnPlayer() throws Exception {
+        Object a = new Object(), other = new Object();
+        AnimSkip.skipFor = a;
+        ZombiePatches.onAnimExit(other);
+        assert AnimSkip.skipFor == a;
+        assert ZombiePatches.AnimTwist.enter(a) && !ZombiePatches.AnimTwist.enter(other);
+        ZombiePatches.onAnimExit(a);
+        assert AnimSkip.skipFor == null;
+        assert !ZombiePatches.AnimTwist.enter(a);
+    }
+
+    // AnimSkip's guards must be armed before ZombieStats reads them, or its minute line never prints with only these keys
+    static void statsLineWithOnlyAnimKeys() {
+        boolean d = AnimSkip.distGuard.on, o = AnimSkip.offGuard.on;
+        try {
+            Settings.load(SelfTest.write("enabled=true\ndefaultsRev=2\nplayerLosFast=false\nzombieCullSortFast=false\nzombieAnimDistantSkip=true\nzombieBoneSkipOffscreen=false\n"));
+            ZombiePatches.init();
+            assert ZombieStats.guard.on : "anim keys alone switch the minute line on";
+        } finally {
+            Settings.load(SelfTest.write("enabled=true\n"));
+            ZombieStats.resetForTest();
+            AnimSkip.distGuard.on = d; AnimSkip.offGuard.on = o;
+        }
     }
 
     static void offscreenOnlyWhenNotOnScreen() {

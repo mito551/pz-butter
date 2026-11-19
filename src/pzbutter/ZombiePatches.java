@@ -23,8 +23,8 @@ public final class ZombiePatches {
         Features.run("CullSort", CullSort::init);
         Features.run("ZombieMisc", ZombieMisc::init);
         Features.run("EntityTiming", EntityTiming::init);
+        Features.run("AnimSkip", AnimSkip::init);       // before ZombieStats: it reads the AnimSkip guards
         Features.run("ZombieStats", ZombieStats::init);
-        Features.run("AnimSkip", AnimSkip::init);
     }
 
     /** IsoGameCharacter.setForwardDirection(float, float) entry: true skips the body (the character keeps its facing). */
@@ -442,106 +442,92 @@ public final class ZombiePatches {
         public static void exit() { ZombiePatches.onSchedExit(EntityTiming.POSTUPDATE); }
     }
 
-    // ---- zombieAnimDistantSkip: far zombies refill bone matrices one frame in N, staggered ----
+    // ---- zombieAnimDistantSkip: far zombies refill bone matrices one update in N, staggered ----
 
-    /** AnimationPlayer.updateAnimation_StandardAnimation entry: decides per call whether this player's matrix fill is skipped. */
+    /** AnimationPlayer.updateAnimation_StandardAnimation entry (game thread): decides whether this player's matrix fill is skipped. */
     public static void onAnimEnter(Object self, long frameNo) {
-        AnimSkip.skipping = false;
         if (!AnimSkip.distGuard.on && !AnimSkip.offGuard.on) return;
         if (!Threads.main()) return;
-        // track whether the off-screen guard was the trigger, for failure attribution
-        boolean offTriggered = false;
+        boolean offTriggered = false;   // which guard to blame on a failure
         try {
             zombie.core.skinnedmodel.animation.AnimationPlayer ap =
                 (zombie.core.skinnedmodel.animation.AnimationPlayer) self;
-            zombie.characters.IsoGameCharacter c = ap.getIsoGameCharacter();
-            boolean isZombie = c instanceof zombie.characters.IsoZombie;
-            boolean needFirst = ap.isBoneTransformsNeedFirstFrame();
-            boolean hasParent = ap.parentPlayer != null;
-            int id = 0;
-            float dx = 0, dy = 0;
-            boolean distantCond = false;
-            boolean onScreen = true;
+            AnimSkip.skipFor = null;
+            if (ap.parentPlayer != null || ap.isBoneTransformsNeedFirstFrame()) return;
+            if (!(ap.getIsoGameCharacter() instanceof zombie.characters.IsoZombie z)) return;
             int localPlayers = zombie.characters.IsoPlayer.numPlayers;
-            if (isZombie) {
-                zombie.characters.IsoZombie z = (zombie.characters.IsoZombie) c;
-                id = System.identityHashCode(z) & 0x7fffffff;
-                // off-screen condition (cheap) first; only with one local player
-                boolean offscreenCond = AnimSkip.offGuard.on && localPlayers == 1;
-                if (offscreenCond) {
-                    try { onScreen = c.isOnScreen(); } catch (Throwable t) { onScreen = true; }
-                    offscreenCond = !onScreen;
-                    offTriggered = offscreenCond;
-                }
-                // nearest-player loop + distant() only when the distant guard is on
-                if (AnimSkip.distGuard.on) {
-                    zombie.characters.IsoPlayer[] ps = zombie.characters.IsoPlayer.players;
-                    int n = localPlayers;
-                    float best = Float.MAX_VALUE;
-                    zombie.characters.IsoPlayer nearest = null;
-                    for (int i = 0; i < n; i++) {
-                        zombie.characters.IsoPlayer p = (ps == null || i >= ps.length) ? null : ps[i];
-                        if (p == null) continue;
-                        float ddx = z.getX() - p.getX();
-                        float ddy = z.getY() - p.getY();
-                        float d2 = ddx * ddx + ddy * ddy;
-                        if (d2 < best) { best = d2; nearest = p; }
-                    }
-                    if (nearest != null) {
-                        dx = z.getX() - nearest.getX();
-                        dy = z.getY() - nearest.getY();
-                    }
-                    distantCond = AnimSkip.distant(dx, dy, AnimSkip.distTiles);
-                }
-                int every = AnimSkip.every(AnimSkip.distGuard.on, AnimSkip.offGuard.on, distantCond, onScreen, localPlayers, AnimSkip.distEvery, AnimSkip.offEvery);
-                if (every == 0) return;
-                // busy predicates only if a condition can apply
-                if (!(distantCond || (AnimSkip.offGuard.on && localPlayers == 1 && !onScreen))) return;
-                boolean ragdoll = false, dead = false, fakeDead = false, onFloor = false, knocked = false, attacking = false,
-                    crawling = false, onFire = false, inVehicle = false, hasTarget = false, thumping = false, gr = false, grl = false;
-                boolean busyFailed = false;
-                try { ragdoll = z.isRagdoll(); } catch (Throwable t) { ragdoll = true; busyFailed = true; }
-                try { dead = z.isDead(); } catch (Throwable t) { dead = true; busyFailed = true; }
-                try { fakeDead = z.isFakeDead(); } catch (Throwable t) { fakeDead = true; busyFailed = true; }
-                try { onFloor = z.isOnFloor(); } catch (Throwable t) { onFloor = true; busyFailed = true; }
-                try { knocked = z.isKnockedDown(); } catch (Throwable t) { knocked = true; busyFailed = true; }
-                try { attacking = z.isAttacking(); } catch (Throwable t) { attacking = true; busyFailed = true; }
-                try { crawling = z.isCrawling(); } catch (Throwable t) { crawling = true; busyFailed = true; }
-                try { onFire = z.isOnFire(); } catch (Throwable t) { onFire = true; busyFailed = true; }
-                try { inVehicle = z.getVehicle() != null; } catch (Throwable t) { inVehicle = true; busyFailed = true; }
-                try { hasTarget = z.getTarget() != null; } catch (Throwable t) { hasTarget = true; busyFailed = true; }
-                try { thumping = z.getThumpTarget() != null; } catch (Throwable t) { thumping = true; busyFailed = true; }
-                try {
-                    zombie.core.skinnedmodel.IGrappleable g = z.getGrappleable();
-                    if (g != null) { gr = g.isGrappling(); grl = g.isBeingGrappled(); }
-                } catch (Throwable t) { gr = true; grl = true; busyFailed = true; }
-                int hitTime = 0;
-                try { hitTime = z.getHitTime(); } catch (Throwable t) { hitTime = 1; busyFailed = true; }
-                boolean attached = false;
-                try { attached = z.getAttachedItems() != null; } catch (Throwable t) { attached = true; busyFailed = true; }
-                boolean held = false;
-                try { held = z.getPrimaryHandItem() != null; } catch (Throwable t) { held = true; busyFailed = true; }
-                boolean busy = ragdoll || dead || fakeDead || onFloor || knocked || attacking || crawling || onFire
-                    || inVehicle || hasTarget || thumping || gr || grl || hitTime > 0 || attached || held || busyFailed;
-                if (busy) return;
+            boolean onScreen = true;
+            if (AnimSkip.offGuard.on && localPlayers == 1) {
+                try { onScreen = z.isOnScreen(); } catch (Throwable t) { onScreen = true; }
+                offTriggered = !onScreen;
             }
-            if (!isZombie || needFirst || hasParent) return;
-            int every = AnimSkip.every(AnimSkip.distGuard.on, AnimSkip.offGuard.on, distantCond, onScreen, localPlayers, AnimSkip.distEvery, AnimSkip.offEvery);
+            boolean distant = false;
+            if (AnimSkip.distGuard.on) {
+                zombie.characters.IsoPlayer[] ps = zombie.characters.IsoPlayer.players;
+                float best = Float.MAX_VALUE;
+                boolean found = false;
+                for (int i = 0; i < localPlayers && ps != null && i < ps.length; i++) {
+                    zombie.characters.IsoPlayer p = ps[i];
+                    if (p == null) continue;
+                    float dx = z.getX() - p.getX(), dy = z.getY() - p.getY();
+                    float d2 = dx * dx + dy * dy;
+                    if (d2 < best) best = d2;
+                    found = true;
+                }
+                distant = found && AnimSkip.distantSq(best, AnimSkip.distTiles);
+            }
+            int every = AnimSkip.every(AnimSkip.distGuard.on, AnimSkip.offGuard.on, distant, onScreen, localPlayers, AnimSkip.distEvery, AnimSkip.offEvery);
             if (every == 0) return;
-            AnimSkip.skipping = AnimSkip.cadenceSkip(id, frameNo, every);
-            if (AnimSkip.skipping) AnimSkip.skipped++;
+            if (AnimSkip.busy(stateBusy(z), hitTime(z), attachedItems(z), held(z), aimedAt(z), modelFrames(z), every)) return;
+            int id = System.identityHashCode(z) & 0x7fffffff;
+            long tick = AnimSkip.ownTick(frameNo, zombie.GameTime.getInstance().perObjectMultiplier);
+            if (AnimSkip.cadenceSkip(id, tick, every)) { AnimSkip.skipFor = ap; AnimSkip.skipped++; }
             else AnimSkip.rebuilt++;
         } catch (Throwable t) {
-            AnimSkip.skipping = false;
+            AnimSkip.skipFor = null;
             if (offTriggered) AnimSkip.offGuard.fail(t);
             else if (AnimSkip.distGuard.on) AnimSkip.distGuard.fail(t);
             else AnimSkip.offGuard.fail(t);
         }
     }
 
-    /** Clears the flag on exit (also on a throw). */
-    public static void onAnimExit() {
-        AnimSkip.skipping = false;
+    // busy inputs; a getter that throws counts as busy (the zombie rebuilds)
+    private static boolean stateBusy(zombie.characters.IsoZombie z) {
+        try {
+            if (z.isRagdoll() || z.isDead() || z.isFakeDead() || z.isOnFloor() || z.isKnockedDown() || z.isAttacking()
+                || z.isCrawling() || z.isOnFire() || z.getVehicle() != null || z.getTarget() != null || z.getThumpTarget() != null) return true;
+            zombie.core.skinnedmodel.IGrappleable g = z.getGrappleable();
+            return g != null && (g.isGrappling() || g.isBeingGrappled());
+        } catch (Throwable t) { return true; }
+    }
+
+    private static int hitTime(zombie.characters.IsoZombie z) {
+        try { return z.getHitTime(); } catch (Throwable t) { return 1; }
+    }
+
+    private static int attachedItems(zombie.characters.IsoZombie z) {
+        try { zombie.characters.AttachedItems.AttachedItems a = z.getAttachedItems(); return a == null ? 0 : a.size(); }
+        catch (Throwable t) { return 1; }
+    }
+
+    private static boolean held(zombie.characters.IsoZombie z) {
+        try { return z.getPrimaryHandItem() != null; } catch (Throwable t) { return true; }
+    }
+
+    private static boolean aimedAt(zombie.characters.IsoZombie z) {
+        try { return z.getBallisticsTarget() != null; } catch (Throwable t) { return true; }
+    }
+
+    private static int modelFrames(zombie.characters.IsoZombie z) {
+        try {
+            zombie.iso.sprite.IsoSprite s = z.legsSprite;
+            return s == null || s.modelSlot == null ? Integer.MAX_VALUE : s.modelSlot.framesSinceStart;
+        } catch (Throwable t) { return 0; }
+    }
+
+    /** updateAnimation_StandardAnimation exit, also on a throw: the decision ends with the call. Off: one field read, no write. */
+    public static void onAnimExit(Object self) {
+        if (AnimSkip.skipFor == self) AnimSkip.skipFor = null;
     }
 
     @Patch(className = "zombie.core.skinnedmodel.animation.AnimationPlayer", methodName = "updateAnimation_StandardAnimation")
@@ -552,32 +538,39 @@ public final class ZombiePatches {
         public static void enter(@Patch.This Object self) { ZombiePatches.onAnimEnter(self, FrameClock.frameNo); }
 
         @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
-        public static void exit() { ZombiePatches.onAnimExit(); }
+        public static void exit(@Patch.This Object self) { ZombiePatches.onAnimExit(self); }
+    }
+
+    /**
+     * The multi-track fill also refreshes the live track entries and blend weights that deferred movement reads, so a
+     * skipped fill runs the game's own deferred-movement-only update instead (what stock does for model-less zombies).
+     * If that throws, the full fill runs.
+     */
+    public static boolean onMultiTrackBones(Object self) {
+        if (self != AnimSkip.skipFor) return false;
+        try { ((zombie.core.skinnedmodel.animation.AnimationPlayer) self).updateMultiTrackBoneTransforms_DeferredMovementOnly(); return true; }
+        catch (Throwable t) { AnimSkip.skipFor = null; AnimSkip.distGuard.fail(t); return false; }
     }
 
     @Patch(className = "zombie.core.skinnedmodel.animation.AnimationPlayer", methodName = "updateMultiTrackBoneTransforms")
     @Uses({"zombieAnimDistantSkip", "zombieBoneSkipOffscreen"})
-    public static class AnimMultiTrackBones { @Patch.OnEnter(skipOn = true) public static boolean enter() { return AnimSkip.skipping; } }
-
-    @Patch(className = "zombie.core.skinnedmodel.animation.AnimationPlayer", methodName = "copyBoneTransformsFromParentPlayer")
-    @Uses({"zombieAnimDistantSkip", "zombieBoneSkipOffscreen"})
-    public static class AnimCopyParent { @Patch.OnEnter(skipOn = true) public static boolean enter() { return AnimSkip.skipping; } }
+    public static class AnimMultiTrackBones { @Patch.OnEnter(skipOn = true) public static boolean enter(@Patch.This Object self) { return ZombiePatches.onMultiTrackBones(self); } }
 
     @Patch(className = "zombie.core.skinnedmodel.animation.AnimationPlayer", methodName = "updateTwistBone")
     @Uses({"zombieAnimDistantSkip", "zombieBoneSkipOffscreen"})
-    public static class AnimTwist { @Patch.OnEnter(skipOn = true) public static boolean enter() { return AnimSkip.skipping; } }
+    public static class AnimTwist { @Patch.OnEnter(skipOn = true) public static boolean enter(@Patch.This Object self) { return self == AnimSkip.skipFor; } }
 
     @Patch(className = "zombie.core.skinnedmodel.animation.AnimationPlayer", methodName = "applyBoneReParenting")
     @Uses({"zombieAnimDistantSkip", "zombieBoneSkipOffscreen"})
-    public static class AnimReParent { @Patch.OnEnter(skipOn = true) public static boolean enter() { return AnimSkip.skipping; } }
+    public static class AnimReParent { @Patch.OnEnter(skipOn = true) public static boolean enter(@Patch.This Object self) { return self == AnimSkip.skipFor; } }
 
     @Patch(className = "zombie.core.skinnedmodel.animation.AnimationPlayer", methodName = "updateModelTransforms")
     @Uses({"zombieAnimDistantSkip", "zombieBoneSkipOffscreen"})
-    public static class AnimModelTransforms { @Patch.OnEnter(skipOn = true) public static boolean enter() { return AnimSkip.skipping; } }
+    public static class AnimModelTransforms { @Patch.OnEnter(skipOn = true) public static boolean enter(@Patch.This Object self) { return self == AnimSkip.skipFor; } }
 
     @Patch(className = "zombie.core.skinnedmodel.animation.AnimationPlayer", methodName = "UpdateSkinTransforms")
     @Uses({"zombieAnimDistantSkip", "zombieBoneSkipOffscreen"})
-    public static class AnimSkinTransforms { @Patch.OnEnter(skipOn = true) public static boolean enter() { return AnimSkip.skipping; } }
+    public static class AnimSkinTransforms { @Patch.OnEnter(skipOn = true) public static boolean enter(@Patch.This Object self) { return self == AnimSkip.skipFor; } }
 
     // ---- zombieVocalSet: vocal emitters tracked in a working set ----
 

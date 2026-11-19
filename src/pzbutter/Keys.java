@@ -28,7 +28,7 @@ final class Keys {
         Reg r = new Reg(l, m);
         r.free("# PZ Butter. Read at game start.\n#");
         r.key("enabled", FLAG, "true", BOTH, false, "enabled: master switch. When false every feature below stays off and the game runs stock.");
-        r.key("defaultsRev", NUM, "1", CLIENT, false, "defaultsRev: written by PZ Butter; do not edit.");
+        r.key("defaultsRev", NUM, "2", CLIENT, false, "defaultsRev: written by PZ Butter; do not edit.");
         r.free("#");
         r.key("frameLog", FLAG, "false", BOTH, false, "frameLog: one line per frame in Zomboid/pzbutter/frames.out:\n  <epoch ms> <frame no> <ms since the last frame started> <ms in the frame step> <its main-thread CPU ms>\nand per presented frame in present.out, per second in threads.out.");
         r.free("#\n# Frame delivery. Modes take off, on or auto. limiterSleep, the three input keys, reflexSleep and\n# vsyncAdaptive are on by default: they were tested in game. Everything else stays off until you switch it on.");
@@ -160,10 +160,10 @@ final class Keys {
         r.key("entityTiming", FLAG, "false", CLIENT, false, "entityTiming: diagnostic; once a minute, the time per frame of the zombie update phases goes to the console (and entity.out with frameLog).");
         r.key("frameThreads", NUM, "0", CLIENT, false, "frameThreads: width of PZ Butter's frame worker pool for the zombie update on workers. Needs luaWorkerGate and one restart after it changes (0 or 1 = no pool, no class changes). Max 32.");
         r.key("devCensus", FLAG, "false", CLIENT, false, "devCensus: diagnostic for the zombie-update work; counts, in play, which game calls a calm zombie's update reaches (Zomboid/pzbutter/census.out once a minute). Needs the preload (one restart). Off by default.");
-        r.key("zombieAnimDistantSkip", FLAG, "true", CLIENT, false, "zombieAnimDistantSkip: zombies farther than zombieAnimDistantTiles from every player refill their bone matrices one frame in zombieAnimDistantEvery (staggered), so the time in between is not spent.");
+        r.key("zombieAnimDistantSkip", FLAG, "false", CLIENT, false, "zombieAnimDistantSkip: zombies farther than zombieAnimDistantTiles from every player refill their bone matrices on one of every zombieAnimDistantEvery of their own updates (staggered); movement, events and the animation clock stay stock. A busy zombie (fighting, aimed at, holding or carrying items, its model new) always refills. Changes what you see. Off until the in-game check.");
         r.key("zombieAnimDistantTiles", NUM, "50", CLIENT, false, "");
         r.key("zombieAnimDistantEvery", NUM, "4", CLIENT, false, "");
-        r.key("zombieBoneSkipOffscreen", FLAG, "true", CLIENT, false, "");
+        r.key("zombieBoneSkipOffscreen", FLAG, "false", CLIENT, false, "zombieBoneSkipOffscreen: with one local player (split screen: off), zombies off screen refill their bone matrices on one of every zombieBoneSkipOffscreenEvery of their own updates; rules as zombieAnimDistantSkip. Off until the in-game check.");
         r.key("zombieBoneSkipOffscreenEvery", NUM, "8", CLIENT, false, "");
         r.free("#\n# Dev (analysis). Off by default.");
         r.key("devMark", FLAG, "false", CLIENT, false, "devMark: a key writes window marks to Zomboid/pzbutter/marks.out (next to frames.out).");

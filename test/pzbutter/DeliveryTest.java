@@ -17,6 +17,7 @@ final class DeliveryTest {
         settingsBomIgnored();
         settingsDefaultsOn();
         defaultsRevResetsOnce();
+        defaultsRev2ResetsAnimSkip();
         gpuQueueDefault();
         settingsNumClamped();
         settingsModeMasterOff();
@@ -613,11 +614,20 @@ final class DeliveryTest {
         java.io.File f = write("enabled=true\nreflexSleep=true\n");
         Settings.load(f);
         assert !Settings.flag("reflexSleep");
-        assert readAll(f).contains("defaultsRev=1") && readAll(f).contains("reflexSleep=false");
+        assert readAll(f).contains("defaultsRev=2") && readAll(f).contains("reflexSleep=false");
         try { java.nio.file.Files.writeString(f.toPath(), readAll(f).replace("reflexSleep=false", "reflexSleep=true"), java.nio.charset.StandardCharsets.ISO_8859_1); }
         catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
         Settings.load(f);
         assert Settings.flag("reflexSleep");
+    }
+
+    // defaultsRev 2: a file at rev 1 loses zombieAnimDistantSkip/zombieBoneSkipOffscreen=true once (inert-but-on default)
+    static void defaultsRev2ResetsAnimSkip() {
+        java.io.File f = write("enabled=true\ndefaultsRev=1\nreflexSleep=true\nzombieAnimDistantSkip=true\nzombieBoneSkipOffscreen=true\n");
+        Settings.load(f);
+        assert !Settings.flag("zombieAnimDistantSkip") && !Settings.flag("zombieBoneSkipOffscreen");
+        assert Settings.flag("reflexSleep") : "rev 1 resets are not repeated";
+        assert readAll(f).contains("defaultsRev=2");
     }
 
     static void settingsDefaultsOn() {

@@ -107,7 +107,8 @@ public final class Settings {
      * Nothing is written when the file is already current. A failure here leaves the file and the loaded values alone.
      */
     /** Keys whose default changed in revision N: a file older than N loses its stored value once. */
-    static final java.util.Map<Integer, java.util.List<String>> DEFAULT_RESETS = java.util.Map.of(1, java.util.List.of("reflexSleep"));
+    static final java.util.Map<Integer, java.util.List<String>> DEFAULT_RESETS = java.util.Map.of(1, java.util.List.of("reflexSleep"),
+        2, java.util.List.of("zombieAnimDistantSkip", "zombieBoneSkipOffscreen"));   // 2026-11-19: on by mistake while inert; off until measured
 
     static void applyDefaultResets(Properties p) {
         int have = 0, top = 0;
