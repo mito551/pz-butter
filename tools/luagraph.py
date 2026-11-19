@@ -320,32 +320,32 @@ def lua_dirs(root, ident):
 
 
 def resolve_mod(ident, workshop, local):
-    """The folder a mod id lives in, or None."""
+    """The folder a mod id lives in, or None. A Workshop item is <workshop>/<numeric id>/mods/<Name>/; a local mod is <local>/<Name>/."""
     for base in (workshop, local):
         if not base or not os.path.isdir(base):
             continue
         cand = os.path.join(base, ident)
         if os.path.isdir(cand):
             return cand
-        # a Workshop item's folder is the id itself; a local mod is the folder whose mod.info has the id
-        try:
-            entries = sorted(os.listdir(base))
-        except OSError:
-            continue
-        for e in entries:
-            full = os.path.join(base, e)
-            if not os.path.isdir(full):
+        for root, dirnames, files in os.walk(base):
+            depth = root[len(base):].count(os.sep)
+            if depth > 5:
+                dirnames[:] = []
                 continue
-            for sub in ('', '42', 'common'):
-                info = os.path.join(full, sub, 'mod.info') if sub else os.path.join(full, 'mod.info')
-                if os.path.isfile(info):
-                    try:
-                        with open(info, encoding='utf-8', errors='replace') as f:
-                            for line in f:
-                                if line.strip().lower().startswith('id=') and line.split('=', 1)[1].strip() == ident:
-                                    return full
-                    except OSError:
-                        pass
+            dirnames.sort()
+            if 'mod.info' in files and _info_id(os.path.join(root, 'mod.info')) == ident:
+                return root
+    return None
+
+
+def _info_id(path):
+    try:
+        with open(path, encoding='utf-8', errors='replace') as f:
+            for line in f:
+                if line.strip().lower().startswith('id='):
+                    return line.split('=', 1)[1].strip()
+    except OSError:
+        pass
     return None
 
 
