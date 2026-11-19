@@ -911,7 +911,9 @@ local function inTheWay(v, x, y, heading, dir, kmh)
     local n = ZombieGrid.collect(x, y, reach + 1, scratch)
     for i = 1, n do
         local z = scratch[i]
-        if not z:isDead() and abs(z:getX() - x) < reach + 1 and abs(z:getY() - y) < reach + 1 then
+        if not z:isDead() then
+            -- PZ Butter: LW-1 - variant B: the coarse box re-check is gone; ahead()'s window is a
+            -- rotation of the same constraint, so it rejects everything the box rejected
             local along = ahead(v, x, y, fx, fz, reach, hw, z)
             if along then
                 if Body.isBody(z) or OtherPersons.is(z) then return true end
