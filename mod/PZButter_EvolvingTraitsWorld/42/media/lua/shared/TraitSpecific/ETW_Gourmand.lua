@@ -3,6 +3,8 @@ local ETW_CommonFunctions = require("ETW_CommonFunctions")
 local ETW_PerfTick = require("ETW_PerfTick") -- PZ Butter: ETW-3 (plan 16): the minute lane
 
 local FILENAME = "TraitSpecific/ETW_Gourmand.lua"
+-- PZ Butter: ETW-4 (plan 16): the candidate filter is used in updateGourmandFoods below; one install line per the fix-mod rules.
+print(etwGourmandCandidates and "[PZButter_EvolvingTraitsWorld] ETW-4 on" or "[PZButter_EvolvingTraitsWorld] ETW-4 off (ETWPerf.jar not loaded or outdated)")
 if
 	not ETW_CommonFunctions.gameModeSafeguard(
 		FILENAME,
@@ -240,7 +242,10 @@ local function updateGourmandFoods(players)
 		end
 	end
 
-	local processItems = getCell():getProcessItems()
+	-- PZ Butter: ETW-4 (plan 16): with the jar, walk only the candidates (Food that is heating, cookable
+	-- or already marked); the body below is unchanged and re-tests everything, so the result is identical.
+	-- nil (jar missing or Java error) falls back to the full list, upstream behavior.
+	local processItems = etwGourmandCandidates and etwGourmandCandidates(getCell()) or getCell():getProcessItems()
 	for i = 0, processItems:size() - 1 do
 		local item = processItems:get(i)
 		if instanceof(item, "Food") then

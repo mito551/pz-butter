@@ -53,6 +53,7 @@ end
 
 -- the routed fns are the files' own minute bodies
 processItemsSeen = false
+etwGourmandCandidates = function(cell) return cell:getProcessItems() end -- jar present: the filtered list
 minuteRouted[1]() -- gourmand's everyOneMinute: SP -> local player -> (empty) process items
 assert(processItemsSeen, "the routed gourmand handler walks the process items")
 
