@@ -143,7 +143,7 @@ final class Telemetry {
         level = Settings.enabled ? parseLevel(Settings.text("telemetryLevel", "off")) : 0;
         guard.on = level > 0;
         GcPauses.start();   // the key alone is enough; level full also asks for it
-        if (level == 0) return;
+        if (level == 0 && !Settings.flag("stallCapture")) return;
         if (!Settings.forced("glCounters")) GlCounts.guard.on = true;   // light and above need the GL counters, unless modCompat yielded them
         AllocGc.init();
         try { Class.forName("jdk.jfr.Event"); jfr = true; } catch (Throwable t) { jfr = false; }
@@ -151,7 +151,7 @@ final class Telemetry {
             GpuTimer.segmentsOn = true;
             GpuTimer.guard.on = true;
         }
-        Log.say("telemetry level " + (level == 1 ? "light" : level == 2 ? "full" : "deep"));
+        if (level > 0) Log.say("telemetry level " + (level == 1 ? "light" : level == 2 ? "full" : "deep"));
         worker = new Thread(Telemetry::loop, "PZ Butter telemetry");
         worker.setDaemon(true);
         worker.start();
@@ -252,6 +252,7 @@ final class Telemetry {
     }
 
     private static void emit() {
+        if (level == 0) return;
         try {
             long now = System.nanoTime();
             double seconds = (now - minuteStartNs) / 1e9;
