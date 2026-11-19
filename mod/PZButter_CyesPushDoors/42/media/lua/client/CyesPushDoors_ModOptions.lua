@@ -1,5 +1,7 @@
 -- CPD_Perf build of CyesPushDoors_ModOptions.lua: refreshFeedbackBinding runs only while the
--- game's options screen is visible (or while a shortcut capture is going on). Regenerate with
+-- game's options screen is visible (or while a shortcut capture is going on), and with the
+-- MainOptions class present it is registered on OnPreUIDraw only for that time too (CPD-10:
+-- every show/hide ends in setVisible on the one MainOptions instance). Regenerate with
 -- tools/build_cpd.py after every update of Cye's Push Doors.
 
 require "CyesPushDoors/Settings"
@@ -789,8 +791,33 @@ local function throttledFeedbackBinding()
     refreshFeedbackBinding()
 end
 
-if Events.OnPreUIDraw then
+-- CPD-10: register the handler only while the screen is shown or a capture runs.
+-- throttledFeedbackBinding keeps CPD-5's visibility test as the safety net, so a stale
+-- registration costs one dispatch, and without the MainOptions class the handler stays
+-- registered (the CPD-5 behaviour).
+local pzbHandlerOn = false
+local function pzbSyncRegistration(shown)
+    if shown or forcedOpeningCaptureGuard then
+        if not pzbHandlerOn then
+            Events.OnPreUIDraw.Add(throttledFeedbackBinding)
+            pzbHandlerOn = true
+        end
+    elseif pzbHandlerOn then
+        Events.OnPreUIDraw.Remove(throttledFeedbackBinding)
+        pzbHandlerOn = false
+    end
+end
+
+if Events.OnPreUIDraw and MainOptions and type(MainOptions.setVisible) == "function" then
+    local pzbInheritedSetVisible = MainOptions.setVisible
+    function MainOptions:setVisible(visible, ...)
+        pzbInheritedSetVisible(self, visible, ...)
+        pzbSyncRegistration(visible == true)
+    end
+    print("[PZButter_CyesPushDoors] CPD-10 on")
+elseif Events.OnPreUIDraw then
     Events.OnPreUIDraw.Add(throttledFeedbackBinding)
+    print("[PZButter_CyesPushDoors] CPD-10 off (no MainOptions class)")
 elseif Events.OnTick then
     Events.OnTick.Add(refreshFeedbackBinding)
 end
