@@ -144,9 +144,11 @@ final class Telemetry {
         guard.on = level > 0;
         GcPauses.start();   // the key alone is enough; level full also asks for it
         if (level == 0 && !Settings.flag("stallCapture")) return;
-        if (!Settings.forced("glCounters")) GlCounts.guard.on = true;   // light and above need the GL counters, unless modCompat yielded them
-        AllocGc.init();
-        try { Class.forName("jdk.jfr.Event"); jfr = true; } catch (Throwable t) { jfr = false; }
+        if (level > 0) {
+            if (!Settings.forced("glCounters")) GlCounts.guard.on = true;   // light and above need the GL counters, unless modCompat yielded them
+            AllocGc.init();
+            try { Class.forName("jdk.jfr.Event"); jfr = true; } catch (Throwable t) { jfr = false; }
+        }
         if (level >= 2 && !Settings.forced("bakeBudgetGpu")) {
             GpuTimer.segmentsOn = true;
             GpuTimer.guard.on = true;

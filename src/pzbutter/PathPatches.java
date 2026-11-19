@@ -17,12 +17,13 @@ public final class PathPatches {
 
         @Patch.OnEnter
         public static void enter() {
-            if (Spans.guard.on) startNs = System.nanoTime();
+            if (!Threads.main() || !Spans.guard.on) return;
+            startNs = System.nanoTime();
         }
 
         @Patch.OnExit(suppress = Throwable.class, onThrowable = Throwable.class)
         public static void exit() {
-            if (!Spans.guard.on || startNs == 0) return;
+            if (!Threads.main() || !Spans.guard.on || startNs == 0) return;
             try {
                 Spans.add(Spans.PATHFIND, startNs, System.nanoTime());
             } catch (Throwable t) {

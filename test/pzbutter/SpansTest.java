@@ -22,6 +22,9 @@ final class SpansTest {
         luaLabel();
         entityPhases();
         uploadThreshold();
+        overflowReachesFrame();
+        spikeUsesInterval();
+        contextLabelOnSpike();
         shouldDumpRule();
         slotRotation();
         stallDumpWrites();
@@ -106,6 +109,62 @@ final class SpansTest {
         } finally {
             Spans.guard.on = false;
             Spans.resetForTest();
+        }
+    }
+
+    static void overflowReachesFrame() {
+        Spans.resetForTest();
+        SpikeAttribution.resetForTest();
+        Spans.guard.on = true;
+        SpikeAttribution.thresholdsForTest(0, 1, 0);
+        try {
+            long ms = 1_000_000L;
+            for (int i = 0; i < 300; i++) Spans.add(Spans.CHUNK, i * ms, i * ms + ms);
+            SpikeAttribution.frame(0, 400 * ms, 1_000, 1);
+            double chunk = SpikeAttribution.lastForTest().byCategory()[Spans.CHUNK];
+            check(chunk > 299.0 && chunk < 301.0, "overflow still attributed: " + chunk);
+        } finally {
+            Spans.guard.on = false;
+            Spans.resetForTest();
+            SpikeAttribution.resetForTest();
+        }
+    }
+
+    static void spikeUsesInterval() {
+        Spans.resetForTest();
+        SpikeAttribution.resetForTest();
+        Spans.guard.on = true;
+        SpikeAttribution.thresholdsForTest(0, 50, 3);
+        try {
+            long ms = 1_000_000L;
+            SpikeAttribution.frame(0, 30 * ms, 100 * ms, 1_000, 1);
+            check(SpikeAttribution.lastForTest().spike(), "interval 100 ms is a spike");
+            SpikeAttribution.frame(0, 80 * ms, 40 * ms, 1_000, 2);
+            check(!SpikeAttribution.lastForTest().spike(), "interval 40 ms is not a spike");
+        } finally {
+            Spans.guard.on = false;
+            Spans.resetForTest();
+            SpikeAttribution.resetForTest();
+        }
+    }
+
+    static void contextLabelOnSpike() {
+        Spans.resetForTest();
+        SpikeAttribution.resetForTest();
+        Spans.guard.on = true;
+        SpikeAttribution.thresholdsForTest(0, 1, 0);
+        try {
+            long ms = 1_000_000L;
+            Spans.add(Spans.UI, 10 * ms, 60 * ms);
+            Spans.label(Spans.CONTEXT, "chunk");
+            SpikeAttribution.frame(0, 100 * ms, 1_000, 1);
+            List<String> lines = SpikeAttribution.linesForTest();
+            check(!lines.isEmpty() && lines.get(lines.size() - 1).contains("; context chunk"),
+                    "spike line names the context: " + lines);
+        } finally {
+            Spans.guard.on = false;
+            Spans.resetForTest();
+            SpikeAttribution.resetForTest();
         }
     }
 

@@ -45,6 +45,11 @@ final class SpikeAttribution {
 
     /** Main thread, every frame. Ends the frame's span collection. */
     static void frame(long startNs, long endNs, long epochMs, long frameNo) {
+        frame(startNs, endNs, endNs - startNs, epochMs, frameNo);
+    }
+
+    /** intervalNs is the gap between frames; the spike decision uses it, the unexplained share uses the frame. */
+    static void frame(long startNs, long endNs, long intervalNs, long epochMs, long frameNo) {
         Spans.FrameView view = Spans.frameView();
         Spans.resetFrame();
         try {
@@ -68,6 +73,7 @@ final class SpikeAttribution {
                 long overlap = overlap(startNs, endNs, view.starts()[i], view.ends()[i]);
                 if (overlap > 0) byCategory[view.categories()[i]] += overlap / 1e6;
             }
+            for (int c = 0; c < Spans.N; c++) byCategory[c] += view.overflowNs()[c] / 1e6;
 
             List<Spans.Span> next = new ArrayList<>(carry.size() + 8);
             for (Spans.Span s : carry) {
@@ -100,7 +106,7 @@ final class SpikeAttribution {
                     : medianOverride;
             int floor = floorOverride >= 0 ? floorOverride : Settings.num("spikeThresholdMs", 50, 1, 10_000);
             int factor = factorOverride >= 0 ? factorOverride : Settings.num("spikeMedianFactor", 3, 1, 10);
-            boolean spike = isSpike(frameMs, median, floor, factor);
+            boolean spike = isSpike(intervalNs / 1e6, median, floor, factor);
 
             int[] top = new int[TOP];
             double[] topMs = new double[TOP];
@@ -122,13 +128,16 @@ final class SpikeAttribution {
                 if (top[0] >= 0) minuteTopCause[top[0]]++;
                 if (linesThisMinute < LINES_PER_MINUTE) {
                     linesThisMinute++;
-                    emit(spikeLine(frameNo, frameMs, top, topMs, topLabels, unexplained));
+                    String context = labels[Spans.CONTEXT];
+                    String line = spikeLine(frameNo, frameMs, top, topMs, topLabels, unexplained);
+                    if (context != null) line += "; context " + context;
+                    emit(line);
                 }
             } else {
                 last = new Result(frameNo, frameMs, top, topMs, topLabels, byCategory, Math.max(0, frameMs), false);
             }
         } catch (Throwable t) {
-            SpikeAttribution.resetForTest();
+            Spans.guard.fail(t);
         }
     }
 

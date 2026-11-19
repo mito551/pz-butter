@@ -102,7 +102,7 @@ public final class FrameClock {
                         }
                     }
                 }
-                SpikeAttribution.frame(frameStartNs, frameStartNs + stepNs, now, frameNo);
+                SpikeAttribution.frame(frameStartNs, frameStartNs + stepNs, intervalNs, now, frameNo);
             }
             if (Telemetry.jfr) Telemetry.jfrFrame(frameNo, intervalMs, cpuMs);
         } catch (Throwable t) { Telemetry.guard.fail(t); }
