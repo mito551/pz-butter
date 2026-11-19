@@ -18,6 +18,15 @@ public final class AnimSkip {
      */
     public static Object skipFor;
 
+    /**
+     * Game thread only, animBonesParallel: AnimBatch.defer made this player's decision for its current update
+     * (decidedSkip). A skipped update is not deferred, and onAnimEnter takes the decision instead of making a second
+     * one; a deferred player (decided: rebuild) that a touch forces early takes it the same way. Cleared at each
+     * batch's begin and flush, so it never outlives the post-update loop.
+     */
+    public static Object decidedFor;
+    public static boolean decidedSkip;
+
     /** Counts since start (or last reset). */
     public static volatile long skipped, rebuilt;
 

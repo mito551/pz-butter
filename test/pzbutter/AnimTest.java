@@ -16,6 +16,7 @@ final class AnimTest {
         deferOutsideWindowRunsStock();
         deferWithoutPoolRunsStock();
         deferQueuesAndFlushRunsOnce();
+        skippedUpdateNotDeferred();
         touchForcesOnce();
         touchOffGameThreadIsNoOp();
         taskErrorReported();
@@ -68,7 +69,7 @@ final class AnimTest {
 
     /** A stand-in player: counts its bone-math runs. */
     static final class Fake {
-        boolean pending, eligible = true, boom; float dt, ranDt; final java.util.concurrent.atomic.AtomicInteger runs = new java.util.concurrent.atomic.AtomicInteger();
+        boolean pending, eligible = true, boom, skip; float dt, ranDt; final java.util.concurrent.atomic.AtomicInteger runs = new java.util.concurrent.atomic.AtomicInteger();
         volatile Thread ranOn;
     }
 
@@ -83,6 +84,7 @@ final class AnimTest {
         public void dt(Object p, float v) { ((Fake) p).dt = v; }
         public void bones(Object p, float dt) { Fake f = (Fake) p; if (f.boom) throw new IllegalStateException("boom"); f.ranDt = dt; f.ranOn = Thread.currentThread(); f.runs.incrementAndGet(); }
         public void failed(Object p, Throwable t) { failures.add(p); }
+        public boolean skipsThisUpdate(Object p) { return ((Fake) p).skip; }
     };
 
     /** Fresh state with the fake bound; pool = true pretends the pool runs. */
@@ -124,6 +126,20 @@ final class AnimTest {
         AnimBatch.flush();                                         // empty: nothing happens
         assert f.runs.get() == 1 && AnimBatch.batches == 1;
         assert !AnimBatch.defer(f, 0.5f);                          // the window closed with flush
+        tearDown();
+    }
+
+    /** An update the 8c-a anim skip thins out stays on the game thread with its skip; only full rebuilds are deferred. */
+    static void skippedUpdateNotDeferred() {
+        setUp(true);
+        AnimBatch.begin();
+        Fake f = new Fake();
+        f.skip = true;
+        assert !AnimBatch.defer(f, 0.5f) && !f.pending && AnimBatch.deferred == 0;
+        f.skip = false;
+        assert AnimBatch.defer(f, 0.5f) && f.pending;
+        AnimBatch.flush();
+        assert f.runs.get() == 1;
         tearDown();
     }
 

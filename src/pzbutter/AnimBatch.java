@@ -21,6 +21,8 @@ public final class AnimBatch {
         void dt(Object p, float v);
         void bones(Object p, float dt) throws Throwable;
         void failed(Object p, Throwable t);
+        /** The 8c-a anim skip's decision for this update, recorded for onAnimEnter; false with those keys off. */
+        boolean skipsThisUpdate(Object p);
     }
 
     static final Guard guard = new Guard("animBonesParallel");
@@ -64,6 +66,13 @@ public final class AnimBatch {
             public void dt(Object p, float v) { dt.set((AnimationPlayer) p, v); }
             public void bones(Object p, float dt) throws Throwable { bones.invoke((AnimationPlayer) p, dt); }
             public void failed(Object p, Throwable t) { zombie.core.logger.ExceptionLogger.logException(t); }
+            public boolean skipsThisUpdate(Object p) {
+                if (!AnimSkip.distGuard.on && !AnimSkip.offGuard.on) return false;
+                boolean skip = ZombiePatches.decideSkip(p, FrameClock.frameNo);
+                AnimSkip.decidedFor = p;
+                AnimSkip.decidedSkip = skip;
+                return skip;
+            }
         };
     }
 
@@ -72,6 +81,7 @@ public final class AnimBatch {
         try {
             if (want && access == null && "on".equals(FastTransform.status.get("animBonesParallel"))) bind();
             owner = Thread.currentThread();
+            AnimSkip.decidedFor = null;
             collecting = guard.on && access != null && FrameBatch.guard.on;
         } catch (Throwable t) { collecting = false; guard.fail(t); }
     }
@@ -82,6 +92,9 @@ public final class AnimBatch {
         try {
             if (!a.eligible(p)) return false;
             if (a.pending(p)) touch(p);
+            // an update the anim skip thins out is cheap: it stays on the game thread, where its skip applies, and a
+            // worker only ever runs a full rebuild (the skip's decision is made on the game thread, which can read it)
+            if (a.skipsThisUpdate(p)) return false;
             a.dt(p, dt);
             a.pending(p, true);
             if (count == queue.length) queue = Arrays.copyOf(queue, count * 2);
@@ -123,6 +136,7 @@ public final class AnimBatch {
 
     public static void flush() {
         collecting = false;
+        AnimSkip.decidedFor = null;
         if (count == 0) return;
         batches++;
         Throwable problem = null;
