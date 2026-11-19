@@ -271,6 +271,7 @@ These keys act only on a multiplayer client; on a server they stay off.
 | `stallProbe` | Diagnostic. A sleeper outside the game threads writes one line to `Zomboid/pzbutter/stalls.out` when a 2 ms sleep returns 50 ms or more late: how late, safepoint count/time deltas, GC collection deltas per collector, major page-fault delta and `MemAvailable`. Off by default. |
 | `devAutoContinue` | Dev. On the main menu, presses Continue once per process. Off by default. |
 | `devScene` | Dev. `off`/`stand`/`walk`/`drive` scene driver that writes scene.start and scene.end marks; needs a scene. Off by default. |
+| `devSceneSettle` | Dev. `fixed` or `auto`: auto starts the scene when frame time is stable and chunks have loaded, with a 60 s timeout (default `fixed`); needs devScene. |
 | `devSceneSettleSec` | Dev. Seconds after world ready before `scene.start` (default 20); needs devScene. |
 | `devSceneSec` | Dev. Seconds from `scene.start` to `scene.end` (default 60); needs devScene. |
 | `devSceneQuit` | Dev. Quit to desktop 3 s after `scene.end`. Needs devScene. Off by default. |

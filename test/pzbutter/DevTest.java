@@ -11,6 +11,9 @@ final class DevTest {
         markLine();
         markWriteAppends();
         devOffNothing();
+        settleStable();
+        settleSequence();
+        settleTimeout();
         defaultsHaveKeys();
         scenePhases();
         sceneMarksOnce();
@@ -74,6 +77,26 @@ final class DevTest {
         assert DevMarks.keyboardReads == 0;
         Settings.load(SelfTest.write("enabled=false\n"));
         DevMarks.resetForTest();
+    }
+
+    static void settleStable() {
+        FrameWindow.Stats ok = new FrameWindow.Stats(60, 16, 16, 17, 20, 25, 30);
+        assert Settle.stable(ok);
+        assert !Settle.stable(new FrameWindow.Stats(60, 16, 16, 17, 30, 40, 50));
+        assert !Settle.stable(new FrameWindow.Stats(10, 16, 16, 17, 18, 20, 21));
+    }
+
+    static void settleSequence() {
+        for (int s = 1; s <= 4; s++) assert Settle.step(true, true, s, s) == Settle.WAIT : s;
+        assert Settle.step(true, true, 5, 5) == Settle.SETTLED;
+        assert Settle.step(true, true, 0, 6) == Settle.WAIT; // one unstable second restarts the count
+        assert Settle.step(true, true, 5, 11) == Settle.SETTLED;
+        assert Settle.step(false, true, 5, 12) == Settle.WAIT; // chunks still loading
+    }
+
+    static void settleTimeout() {
+        assert Settle.step(false, false, 0, 60) == Settle.TIMEOUT;
+        assert Settle.step(false, false, 0, 59) == Settle.WAIT;
     }
 
     static void defaultsHaveKeys() {
