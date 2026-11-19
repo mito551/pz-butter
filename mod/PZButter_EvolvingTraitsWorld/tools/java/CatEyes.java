@@ -8,11 +8,9 @@ import zombie.iso.IsoCell;
 import zombie.iso.IsoGridSquare;
 
 /**
- * ETW-2 (plan 16): the Cat Eyes 61x61 square walk in Java. Mirrors catEyes in the target's
- * ETW_ByTimeClient.lua exactly: one getSquare per offset through the same double overload the
- * Lua global uses, isCanSee(playerNum) as the visibility test, then the per-square darkness
- * nightStrength * (1 - light) * 0.01 * room * eagle in doubles, in that left-to-right order.
- * Never throws: any error returns null and the Lua side runs its original loop.
+ * ETW-2 (plan 16), variant A: the Cat Eyes 61x61 square walk in Java, y-outer/x-inner order,
+ * square fetch through hoisted integer base coordinates. Same per-square arithmetic as the
+ * target's catEyes (doubles, left-to-right); never throws, null -> the Lua loop.
  */
 public final class CatEyes {
     private CatEyes() {}
@@ -33,8 +31,8 @@ public final class CatEyes {
 
     public static Result sum(Grid g, int radius, double nightStrength, int playerNum, boolean playerInside, boolean hasEagleEyed) {
         Result r = new Result();
-        for (int dx = -radius; dx <= radius; dx++) {
-            for (int dy = -radius; dy <= radius; dy++) {
+        for (int dy = -radius; dy <= radius; dy++) {
+            for (int dx = -radius; dx <= radius; dx++) {
                 Object sq = g.at(dx, dy);
                 if (sq == null || !g.visible(sq, playerNum)) continue;
                 double penalty = 1.0 - g.light(sq, playerNum);
@@ -47,17 +45,17 @@ public final class CatEyes {
         return r;
     }
 
-    /** The live grid: the same square lookups the Lua loop makes. */
+    /** The live grid: floored base coordinates hoisted out of the loop. */
     private static final class RealGrid implements Grid {
         private final IsoCell cell;
-        private final double px, py, pz;
+        private final int baseX, baseY, z;
         RealGrid(IsoPlayer player) {
             this.cell = player.getCell();
-            this.px = player.getX();
-            this.py = player.getY();
-            this.pz = player.getZ();
+            this.baseX = (int) Math.floor(player.getX());
+            this.baseY = (int) Math.floor(player.getY());
+            this.z = (int) Math.floor(player.getZ());
         }
-        public Object at(int dx, int dy) { return cell.getGridSquare(px + dx, py + dy, pz); }
+        public Object at(int dx, int dy) { return cell.getGridSquare(baseX + dx, baseY + dy, z); }
         public boolean visible(Object sq, int playerNum) { return ((IsoGridSquare) sq).isCanSee(playerNum); }
         public float light(Object sq, int playerNum) { return ((IsoGridSquare) sq).getLightLevel(playerNum); }
         public boolean room(Object sq) { return ((IsoGridSquare) sq).isInARoom(); }
@@ -75,7 +73,7 @@ public final class CatEyes {
             out.rawset("visible", Double.valueOf(r.visible));
             return out;
         } catch (Throwable t) {
-            return null; // -> the Lua side runs its original loop
+            return null;
         }
     }
 }
