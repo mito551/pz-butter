@@ -34,6 +34,7 @@ final class GovernorTest {
         journalDirtyRestores();
         journalWriteIsAtomic();
         journalGarbage();
+        journalSameValuesNotRewritten();
     }
 
     static boolean near(double a, double b) { return Math.abs(a - b) < 0.01; }
@@ -284,6 +285,20 @@ final class GovernorTest {
         Quality.resetForTest(null);
         j.delete();
         FrameWindow.resetForTest();
+    }
+
+    /** SSD wear: a tier change or a menu visit with the same values and dirtiness writes nothing. */
+    static void journalSameValuesNotRewritten() throws Exception {
+        java.io.File f = java.io.File.createTempFile("pzb-journal", ".properties");
+        try {
+            QualityOptions.Values v = new QualityOptions.Values(5, 1, 0, true);
+            QualityJournal.writeIfChanged(f, v, true);
+            check(f.setLastModified(1000), "mtime settable");
+            QualityJournal.writeIfChanged(f, v, true);
+            check(f.lastModified() == 1000, "same values and dirtiness: not rewritten");
+            QualityJournal.writeIfChanged(f, v, false);
+            check(f.lastModified() != 1000 && QualityJournal.readDirty(f) == null, "a change of dirtiness is written");
+        } finally { f.delete(); }
     }
 
     static void journalRoundTrip() throws Exception {

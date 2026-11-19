@@ -1,7 +1,5 @@
 package pzbutter;
 
-
-
 /**
  * The vanilla quality options behind a seam (Plan 24g). Targets are a pure function of the baseline and the tier; the tracker
  * remembers what the governor last wrote so a restore never reverts the player's own edit.

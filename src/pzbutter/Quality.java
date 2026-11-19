@@ -69,15 +69,21 @@ public final class Quality {
                 QualityJournal.write(journal, tracker.baseline(), false);
                 Log.say("quality: the last session's settings are back");
             }
-            state.tier = 0;
-            state.down = 0;
-            state.up = 0;
-            state.holdUntilMs = 0;
-            lastTier = 0;
-            worldStartMs = System.nanoTime() / 1_000_000;
-            nextRunMs = worldStartMs + INTERVAL_MS;
+            startTiers(System.nanoTime() / 1_000_000);
             viewpoint = QualityOptions.viewpointActive(ThirdParty.modIds.get());
         } catch (Throwable t) { guard.fail(t); }
+    }
+
+    /** A new world starts at tier 0 with no memory of the last world's failed tier. */
+    private static void startTiers(long nowMs) {
+        state.tier = 0;
+        state.down = 0;
+        state.up = 0;
+        state.holdUntilMs = 0;
+        state.failedTier = -1;
+        lastTier = 0;
+        worldStartMs = nowMs;
+        nextRunMs = nowMs + INTERVAL_MS;
     }
 
     /** Every frame on the game thread: one compare on the fast path. */
@@ -97,7 +103,6 @@ public final class Quality {
         FrameWindow.Stats fs = FrameWindow.last(300);
         if (fs.frames() == 0) return;
         double budget = Governor.budgetMs(targetFps, Caps.refreshHz, capFps());
-        String cls = FrameClass.of(fs.p50Ms(), Double.NaN, Double.NaN, Double.NaN, budget, 90, 70);
         int tier = Governor.step(state, fs.p95Ms(), fs.p99Ms(), budget, now);
         if (tier == lastTier) return;
         int was = lastTier;
@@ -107,8 +112,8 @@ public final class Quality {
         lastTier = tier;
         tracker.apply(game, QualityOptions.target(tracker.baseline(), tier, viewpoint, scaleBlood, 3, 2));
         viewpointTier(tier);
-        Log.fmt("quality: tier %d -> %d (p95 %s ms, p99 %s ms, budget %s ms, %s)",
-            was, tier, Fmt.f1(fs.p95Ms()), Fmt.f1(fs.p99Ms()), Fmt.f1(budget), cls);
+        Log.fmt("quality: tier %d -> %d (p95 %s ms, p99 %s ms, budget %s ms)",
+            was, tier, Fmt.f1(fs.p95Ms()), Fmt.f1(fs.p99Ms()), Fmt.f1(budget));
     }
 
     /** Back at the main menu, or on exit: the player's values come back. Public: called from the menu path and the shutdown hook. */
@@ -116,7 +121,7 @@ public final class Quality {
         try {
             if (game == null || tracker == null) return;
             if (lastTier > 0) tracker.restore(game);
-            if (journal != null) QualityJournal.write(journal, tracker.baseline(), false);
+            if (journal != null) QualityJournal.writeIfChanged(journal, tracker.baseline(), false);
             lastTier = 0;
         } catch (Throwable t) { /* exit path: nothing to gain from counting */ }
     }
@@ -129,7 +134,7 @@ public final class Quality {
 
     private static void journalDirty(boolean dirty) {
         try {
-            if (journal != null) QualityJournal.write(journal, tracker.baseline(), dirty);
+            if (journal != null) QualityJournal.writeIfChanged(journal, tracker.baseline(), dirty);
         } catch (Throwable t) { guard.fail(t); }
     }
 
@@ -183,14 +188,7 @@ public final class Quality {
         if (game == null) return;
         tracker = new QualityOptions.Tracker();
         tracker.capture(game);
-        state.tier = 0;
-        state.down = 0;
-        state.up = 0;
-        state.holdUntilMs = 0;
-        state.failedTier = -1;
-        lastTier = 0;
-        worldStartMs = nowMs;
-        nextRunMs = nowMs + INTERVAL_MS;
+        startTiers(nowMs);
     }
 
     static void onFrameForTest(long nowMs) {

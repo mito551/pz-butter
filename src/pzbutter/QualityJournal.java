@@ -15,6 +15,16 @@ final class QualityJournal {
 
     static final String SCHEMA = "1";
 
+    private static QualityOptions.Values lastValues;
+    private static Boolean lastDirty;
+    private static File lastFile;
+
+    /** {@link #write} unless this file already holds exactly these values: a tier change or a menu visit rewrites nothing. */
+    static synchronized void writeIfChanged(File f, QualityOptions.Values v, boolean dirty) throws IOException {
+        if (f.equals(lastFile) && v.equals(lastValues) && Boolean.valueOf(dirty).equals(lastDirty) && f.isFile()) return;
+        write(f, v, dirty);
+    }
+
     /** Writes the file through a temp file and an atomic move: a crash mid-write leaves the old file intact. */
     static void write(File f, QualityOptions.Values v, boolean dirty) throws IOException {
         File tmp = new File(f.getPath() + ".tmp");
@@ -31,6 +41,7 @@ final class QualityJournal {
             p.store(out, "PZ Butter quality baseline");
         }
         Files.move(tmp.toPath(), f.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+        synchronized (QualityJournal.class) { lastFile = f; lastValues = v; lastDirty = dirty; }
     }
 
     /** The stored baseline when the file is dirty and this schema's, else null. Never throws. */
