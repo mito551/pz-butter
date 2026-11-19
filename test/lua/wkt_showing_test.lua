@@ -31,7 +31,7 @@ SandboxVars = { WhoseKeyIsThis = {} }
 local SB = SandboxVars.WhoseKeyIsThis
 
 local WORKSHOP = os.getenv("PZ_WORKSHOP")
-    or "/home/mitori/.local/share/Steam/steamapps/workshop/content/108600"
+    or (os.getenv("HOME") .. "/.steam/steam/steamapps/workshop/content/108600")
 dofile(WORKSHOP .. "/3784348098/mods/WhoseKeyIsThis/42/media/lua/shared/WKT_Shared.lua")
 
 -- shape the rest of the target that PerfPatch expects (loaded for real elsewhere)
@@ -124,5 +124,13 @@ for _, line in ipairs(Stubs.prints) do
     if line == "[PZButter_WhoseKeyIsThis] WKT-11 on" then onLines = onLines + 1 end
 end
 assert(onLines == 1, "install line: " .. tostring(onLines))
+
+-- WKT.showing missing: WKT-11 is off, and the patches after it in the file still install
+WKT.PerfPatched = nil
+WKT.showing = nil
+local groundGet = function() end
+WKT.Ground.get = groundGet
+dofile(root .. "/mod/PZButter_WhoseKeyIsThis/42/media/lua/client/WKT_PerfPatch.lua")
+assert(WKT.Ground.get ~= groundGet, "patches after WKT-11 must install when WKT.showing is missing")
 
 Stubs.realPrint("wkt_showing_test ok")

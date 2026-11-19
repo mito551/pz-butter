@@ -88,20 +88,19 @@ end
 -- next clearMopt. The `what` tables are the mod's own constants.
 local origShowing = WKT.showing
 if type(origShowing) ~= "function" then
+    -- no return here: the patches below this one must still install
     print("[PZButter_WhoseKeyIsThis] WKT-11 off (WKT.showing missing; WKT_Shared.lua changed)")
-    return
+else
+    function WKT.showing(what)
+        if what == nil then return false end
+        local v = showMemo[what]
+        if v ~= nil then return v end
+        v = origShowing(what) == true
+        showMemo[what] = v
+        return v
+    end
+    print("[PZButter_WhoseKeyIsThis] WKT-11 on")
 end
-
-function WKT.showing(what)
-    if what == nil then return false end
-    local v = showMemo[what]
-    if v ~= nil then return v end
-    v = origShowing(what) == true
-    showMemo[what] = v
-    return v
-end
-
-print("[PZButter_WhoseKeyIsThis] WKT-11 on")
 
 -- OnTickEvenPaused fires every frame, paused or not, so options changed from
 -- the pause menu apply at once
