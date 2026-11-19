@@ -127,10 +127,12 @@ class OverrideFreshnessTest(unittest.TestCase):
         with open(p, "w") as f:
             f.write(hashlib.sha256(text.encode()).hexdigest() + "\n")
 
-    def override(self):
+    def override(self, quick="lineA\nlineB\n-- PZ Butter: edit\n", built_for=True):
+        lua = {"client/XEG/XEG_QuickAccess.lua": quick, "client/XEG/XEG_Hud.lua": "hud\n"}
+        if built_for:
+            lua["client/XEG/PZB_XEG.lua"] = 'local BUILT_FOR = "1.1.2"\n'
         return make_mod(self.root, "PZButter_XensEnhancedGUI",
-                        "require=\\ZombieBuddy,\\XensEnhancedGUI\nloadModAfter=XensEnhancedGUI\n",
-                        {"client/XEG/XEG_QuickAccess.lua": "lineA\nlineB\n-- PZ Butter: edit\n"})
+                        "require=\\ZombieBuddy,\\XensEnhancedGUI\nloadModAfter=XensEnhancedGUI\n", lua)
 
     def test_staleOverrideFlagged(self):
         self.target("lineA\nlineB\nnew upstream line\n")
@@ -161,11 +163,14 @@ class OverrideFreshnessTest(unittest.TestCase):
         self.assertEqual(fixmods.check(d, install_root=self.install), [])
 
     def test_targetNotInstalledSkipped(self):
-        d = make_mod(self.root, "PZButter_XensEnhancedGUI",
-                     "require=\\ZombieBuddy,\\XensEnhancedGUI\nloadModAfter=XensEnhancedGUI\n",
-                     {"client/XEG/XEG_QuickAccess.lua": "lineA\n"})
+        d = self.override(quick="lineA\n")
         self.assertEqual(fixmods.check(d, install_root=self.install), [])
         self.assertEqual(fixmods.check(d, install_root=None), [])  # no --install: unchecked
+
+    def test_missingBuiltForFlagged(self):
+        d = self.override(built_for=False)
+        self.assertEqual([p for p in fixmods.check(d) if "BUILT_FOR" in p],
+                         ["has file overrides but no `local BUILT_FOR =` version check in its Lua"])
 
 
 class AddModTest(unittest.TestCase):
