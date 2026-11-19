@@ -1000,12 +1000,43 @@ end
 -- Idle gate: with no dog loaded (CD.dogReg.dogs empty) these only walk their own per-dog
 -- tables, which then hold nothing live; stale entries are cleaned when a dog loads again.
 -- SKIP: processAnimClears, tickFenceHops, tickFenceSteer, tickFollowSteer, tickFenceLandPush, tickLandGlide, tickCareWatch, tickFallGuard, tickGunGuard, tickCompanionFire, tickDenseSync
--- NEVER: tickMountedDogs (mounted dogs may be outside the animal list), tickCarriedGuard (carried dogs are found by id), tickNetAuthority (holds must expire), maintainFollowers + maintainCombat + tickFollowStream + tickLandStream (together they drop dogs that left and tell clients to stop streaming them), teleportbring, eachPlayerSlice (its ghost scan finds unregistered dogs), everything on the COMPANION_TICK_INTERVAL beat
+-- NEVER: tickMountedDogs (mounted dogs may be outside the animal list), tickCarriedGuard (carried dogs are found by id), tickNetAuthority (holds must expire), maintainFollowers + maintainCombat + tickFollowStream + tickLandStream (together they drop dogs that left and tell clients to stop streaming them), eachPlayerSlice (its ghost scan finds unregistered dogs), everything on the COMPANION_TICK_INTERVAL beat
+--
+-- CD-11 tick stride (CD_PerfPatchConfig.tickStride = false switches it off):
+--   bringActiveOnTeleport runs every 4th tick per player, and passes through when the
+--   player's tile changed or a bring can be pending. TELEPORT_BRING_TRIES counts calls,
+--   not time (Presence.lua), so the pending window is mirrored here: armed by any tile
+--   change, one tick per pass-through, CD.TELEPORT_BRING_TRIES long. The real window
+--   always ends first, so a pending bring is never strided; a dog left behind by a
+--   teleport starts its catch-up up to 3 ticks later (accepted by the plan).
+--   tickHostile runs every 2nd tick while no hostile record is active; an engaged dog
+--   must step every tick, so skip-candidate ticks scan hdSet (early break) and pass
+--   through as soon as one record is not dormant.
+--   tickFallGuard runs every 2nd tick and never on the slow-lane tick, so its
+--   ownerCache handling stays as it was.
 
 local counter = 0
 local followCounter = 0
+local strideN = 0                       -- one tick counter shared by all three strides
+local brTX, brTY, brPend = {}, {}, {}   -- per player: last tile, mirrored pending window
+local function bringStrided(p)
+    local px, py = math.floor(p:getX()), math.floor(p:getY())
+    if brTX[p] ~= px or brTY[p] ~= py then
+        brTX[p], brTY[p] = px, py
+        brPend[p] = CD.TELEPORT_BRING_TRIES
+        return CD.bringActiveOnTeleport(p)
+    end
+    local pend = brPend[p]
+    if pend then
+        brPend[p] = (pend > 1) and (pend - 1) or nil
+        return CD.bringActiveOnTeleport(p)
+    end
+    if strideN % 4 == 1 then return CD.bringActiveOnTeleport(p) end
+end
 local function companionTick()
     local t0 = CD.PERF_DEBUG and getTimestampMs() or nil
+    local strided = cfgOn("tickStride")
+    strideN = strideN + 1
     CD.zseq = (CD.zseq or 0) + 1
     CD._regCounter = (CD._regCounter or 0) + 1
     if CD._regCounter >= CD.DOG_REG_TICKS then
@@ -1026,11 +1057,17 @@ local function companionTick()
     CD.pz("srv.landstream", CD.tickLandStream)
     if busy then
         CD.pz("srv.carewatch", CD.tickCareWatch)
-        CD.pz("srv.fallguard", CD.tickFallGuard)
+        if not strided or (strideN % 2 == 1 and counter < CD.COMPANION_TICK_INTERVAL - 1) then
+            CD.pz("srv.fallguard", CD.tickFallGuard)
+        end
         CD.pz("srv.gunguard", CD.tickGunGuard)
         CD.pz("srv.fire", CD.tickCompanionFire)
     end
-    CD.pz("srv.teleportbring", eachOnlinePlayer, CD.bringActiveOnTeleport)
+    if strided then
+        CD.pz("srv.teleportbring", eachOnlinePlayer, bringStrided)
+    else
+        CD.pz("srv.teleportbring", eachOnlinePlayer, CD.bringActiveOnTeleport)
+    end
     followCounter = followCounter + 1
     if followCounter >= CD.FOLLOW_TICK_INTERVAL then
         followCounter = 0
@@ -1038,6 +1075,17 @@ local function companionTick()
         CD.pz("srv.combatmaint", CD.maintainCombat)
         CD.pz("srv.carriedguard", CD.tickCarriedGuard)
     end
+    if not strided or strideN % 2 == 1 then
+        CD.pz("srv.hd.tick", CD.tickHostile)
+    elseif next(CD.hdSet or {}) ~= nil then
+        for _, rec in pairs(CD.hdSet) do
+            if rec.st ~= "dormant" then
+                CD.pz("srv.hd.tick", CD.tickHostile)
+                break
+            end
+        end
+    end
+    CD.pz("srv.hd.down", CD.hdTickDowned)
     CD.pz("srv.netauth", CD.tickNetAuthority)
     if busy then CD.pz("srv.densesync", CD.tickDenseSync) end
     CD.pz("srv.followstream", CD.tickFollowStream)
@@ -1067,6 +1115,11 @@ local function companionTick()
     CD.pz("srv.reapclones", CD.reapClonesCellWide)
     CD.pz("srv.caretaker", CD.tickCareDogs, worldMinutes())
     CD.perfSample(t0)
+end
+if cfgOn("tickStride") then
+    print("[PZButter_CompanionDogs] CD-11 tick stride on")
+else
+    print("[PZButter_CompanionDogs] CD-11 tick stride off (CD_PerfPatchConfig.tickStride = false)")
 end
 
 if not isClient() then
