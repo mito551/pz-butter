@@ -1,6 +1,6 @@
 -- Plan 13 VLP-2: one native look per square (PZB_VLP_Squares).
 local here = debug.getinfo(1, "S").source:sub(2)
-local root = here:gsub("/test/lua/.*$", "")
+local root = here:match("^(.*)/test/lua/") or "."
 dofile(root .. "/test/lua/stubs.lua")
 
 local PATCH = root .. "/mod/PZButter_ViewpointLivingProps/42/media/lua/client/PZB_VLP_Squares.lua"
