@@ -86,7 +86,7 @@ public final class FrameClock {
         try {   // telemetry has its own guard: its faults must not switch the frame clock off
             FrameWindow.add(intervalNs);
             AllocGc.frameEnd();
-            FrameGap.add(intervalNs, System.currentTimeMillis());
+            if (Telemetry.guard.on) FrameGap.add(intervalNs, System.currentTimeMillis());
             if (Telemetry.jfr) Telemetry.jfrFrame(frameNo, intervalMs, cpuMs);
         } catch (Throwable t) { Telemetry.guard.fail(t); }
     }

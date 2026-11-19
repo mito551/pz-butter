@@ -269,7 +269,7 @@ final class Telemetry {
             int bound = Settings.num("telemetryBoundPct", 90, 50, 100), free = Settings.num("telemetryFreePct", 70, 10, 100);
             double cap = capMs();
             String cls = fs.frames() == 0 ? "idle" : FrameClass.of(fs.p50Ms(), main, submit, gp50, cap, bound, free);
-            String ratios = fs.frames() == 0 ? "n/a" : FrameClass.ratios(fs.p50Ms(), main, submit, gp50, cap, bound, free);
+            String ratios = fs.frames() == 0 ? "n/a" : FrameClass.ratios(fs.p50Ms(), main, submit, gp50);
             Runtime rt = Runtime.getRuntime();
             Minute m = new Minute(System.currentTimeMillis(), fs, gaps, main, submit, gp50, gp95, draws / frames, up / 1e6 / Math.max(1e-9, seconds),
                 AllocGc.drainMinute(), seconds, host, (rt.totalMemory() - rt.freeMemory()) >> 20, rt.maxMemory() >> 20, cls, ratios, level >= 2 ? threads : null);
