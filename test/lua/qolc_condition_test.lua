@@ -1,5 +1,5 @@
 dofile("test/lua/stubs.lua")
-local TARGET = (os.getenv("PZ_WORKSHOP") or "/home/mitori/.steam/steam/steamapps/workshop/content/108600")
+local TARGET = (os.getenv("PZ_WORKSHOP") or "/home/mitori/.local/share/Steam/steamapps/workshop/content/108600")
     .. "/3781012462/mods/QoLCompendium/42/media/lua/client/qolc_weapon_condition.lua"
 local PATCH = "mod/PZButter_QoLCompendium/42/media/lua/client/PZB_QoLC_Condition.lua"
 function require() end
