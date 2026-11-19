@@ -34,7 +34,7 @@ Events = {}
 local names = {
     "OnTick", "OnTickEvenPaused", "OnPlayerUpdate", "OnRenderTick",
     "OnRenderUpdate", "OnFETick", "OnPreUIDraw", "OnPostUIDraw",
-    "OnGameStart", "OnGameBoot",
+    "OnGameStart", "OnGameBoot", "LoadGridsquare",
 }
 for _, name in ipairs(names) do
     local callbacks = {}
