@@ -279,6 +279,102 @@ end''')
     return HOOK_HEADER.replace("@VERSION@", built_version())
 
 
+FORCED_HEADER = '''--[[
+    CPD_Perf build of CyesPushDoors/ForcedOpening.lua. Same behaviour, far fewer key polls.
+    It replaces the original at the same path because inputDown/chord are file-local.
+    Regenerate with tools/build_cpd.py after every update of Cye's Push Doors.
+
+      CPD-8  with a keyboard chord, updateForcedOpeningInput polls only from one chord key
+             press (OnKeyStartPressed, left/right halves of a modifier both match) to the
+             release of the chord, instead of every tick. Mouse chords keep the original
+             per-tick polling. A capture, a capture cancel, a chord load and a rebind each
+             re-arm one polling pass, so keys already held when the chord changes are seen.
+]]
+
+do
+    local m = getModInfoByID and getModInfoByID("CyesPushDoors")
+    local v = m and m:getModVersion()
+    if v and v ~= "@VERSION@" then
+        print("[CPD_Perf] WARNING: Cye's Push Doors is " .. tostring(v) .. ", this override was built from @VERSION@; regenerate CPD_Perf with tools/build_cpd.py")
+    end
+end
+
+'''
+
+
+def forced(rep, between):
+    rep('''local chordLatched = false
+local chordButtonOption = nil''', '''local chordLatched = false
+local chordPollUntilRelease = true
+local chordButtonOption = nil''')
+    rep('''    local bothDown = inputDown(chord.first) and inputDown(chord.second)
+    if not bothDown then
+        chordLatched = false
+        return
+    end
+    if chordLatched then return end''', '''    -- PZ Butter: CPD-8 -- a keyboard chord needs polling only from one key press to its
+    -- release; onChordKeyStart (OnKeyStartPressed) raises the flag, the release clears it
+    if not chordPollUntilRelease
+            and chord.first.kind == "key" and chord.second.kind == "key" then
+        return
+    end
+
+    local bothDown = inputDown(chord.first) and inputDown(chord.second)
+    if not bothDown then
+        chordLatched = false
+        chordPollUntilRelease = false
+        return
+    end
+    if chordLatched then return end''')
+    rep('''local function captureKeyFromMenus(keyCode)
+    if not captureActive then return end''', '''-- PZ Butter: CPD-8 -- match a key press against a chord part; inputDown accepts either
+-- half of a modifier, so the match does too
+local function chordKeyMatches(part, keyCode)
+    if part.kind ~= "key" then return false end
+    local code = tonumber(part.code)
+    if code == nil then return false end
+    if keyCode == code then return true end
+    for i = 1, #MODIFIER_KEY_PAIRS do
+        local pair = MODIFIER_KEY_PAIRS[i]
+        if code == pair.left or code == pair.right then
+            return keyCode == pair.left or keyCode == pair.right
+        end
+    end
+    return false
+end
+
+local function onChordKeyStart(keyCode)
+    if captureActive then return end
+    keyCode = tonumber(keyCode)
+    if keyCode == nil then return end
+    if chordKeyMatches(chord.first, keyCode) or chordKeyMatches(chord.second, keyCode) then
+        chordPollUntilRelease = true
+    end
+end
+
+local function captureKeyFromMenus(keyCode)
+    if not captureActive then return end''')
+    rep('''if Events and Events.OnKeyStartPressed then
+    Events.OnKeyStartPressed.Add(captureKeyFromMenus)
+end''', '''if Events and Events.OnKeyStartPressed then
+    Events.OnKeyStartPressed.Add(captureKeyFromMenus)
+    Events.OnKeyStartPressed.Add(onChordKeyStart)
+end''')
+    rep('    if loadedChord then chord = loadedChord end',
+        '    if loadedChord then chord = loadedChord; chordPollUntilRelease = true end')
+    rep('''    chord = captured
+    captureActive = false''', '''    chord = captured
+    chordPollUntilRelease = true
+    captureActive = false''')
+    rep('''    if not captureActive then return false end
+    captureActive = false
+    captureStartedAt = 0''', '''    if not captureActive then return false end
+    captureActive = false
+    chordPollUntilRelease = true
+    captureStartedAt = 0''')
+    return FORCED_HEADER.replace("@VERSION@", built_version())
+
+
 def server(rep, between):
     rep('''local function onTick()
     CPD.updatePendingZombieDamage()
@@ -327,5 +423,6 @@ elseif Events.OnTick then''')
 
 
 edit("shared/CyesPushDoors/Hook.lua", hook)
+edit("client/CyesPushDoors/ForcedOpening.lua", forced)
 edit("server/CyesPushDoors_Server.lua", server)
 edit("client/CyesPushDoors_ModOptions.lua", options)
