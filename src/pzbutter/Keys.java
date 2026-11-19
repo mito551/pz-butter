@@ -228,6 +228,7 @@ final class Keys {
         r.key("skipIdChecks", FLAG, "false", CLIENT, false, "skipIdChecks: the building and room ID consistency walks on every continued save run only in debug (they only report mismatches to the debug log).");
         r.key("noLoadFade", FLAG, "false", CLIENT, false, "noLoadFade: no 350 ms fade to black between the finished load and the first game frame (not on the first new game of a session).");
         r.key("shaderCache", FLAG, "false", CLIENT, false, "shaderCache: a model whose shader is already built takes it without a render-thread round trip.");
+        r.key("lotReadFast", FLAG, "false", CLIENT, false, "lotReadFast: lot files' integers are read from the file buffer already in memory; same values, fewer calls.");
         r.key("nullModelGuard", FLAG, "true", CLIENT, false, "nullModelGuard: a model slot whose model is not loaded yet (a freshly spawned NPC) is skipped for one pass instead of stopping the render loop and killing the character's 3D view for the session.");
         r.key("doorToggleNpeGuard", FLAG, "true", CLIENT, false, "doorToggleNpeGuard: a zombie toggling a door no longer throws in the music-intensity call that ends ToggleDoorActual; the toggle and its sync already happened.");
         r.key("loaderCpuFixes", FLAG, "true", BOTH, false, "loaderCpuFixes: vehicle zones are de-duplicated in one pass (debug string built only when vehicle debug is on).");

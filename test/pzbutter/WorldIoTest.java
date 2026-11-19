@@ -17,6 +17,50 @@ final class WorldIoTest {
         sentinelCannotCollide();
         straddleFallsBack();
         eofFromStock();
+        takeAdvancesLikeStock();
+        plainFileFallsBack();
+        bindFailureIsOff();
+        guardOffIsStock();
+    }
+
+    // the whole file read as a mix of fast reads and stock fallback must equal a stock-only read, position for position
+    static void takeAdvancesLikeStock() throws Exception {
+        File f = write(randomBytes(40_000, 7L));
+        LotRead.guard.on = true;
+        try (RandomAccessFile fast = new BufferedRandomAccessFile(f, "r", 64);      // a small window, so reads straddle constantly
+             RandomAccessFile stock = new BufferedRandomAccessFile(f, "r", 64)) {
+            for (int i = 0; i < 10_000; i++) {
+                long s = i % 2 == 0 ? IsoLot.readInt(stock) : IsoLot.readShort(stock);
+                long v = i % 2 == 0 ? LotRead.take32(fast) : LotRead.take16(fast);
+                if (v == LotRead.NONE) v = i % 2 == 0 ? IsoLot.readInt(fast) : IsoLot.readShort(fast);
+                if (v != s) throw new AssertionError("value " + i + ": stock " + s + ", fast " + v);
+                if (fast.getFilePointer() != stock.getFilePointer())
+                    throw new AssertionError("position " + i + ": stock " + stock.getFilePointer() + ", fast " + fast.getFilePointer());
+            }
+        } finally { LotRead.guard.on = false; }
+    }
+
+    static void plainFileFallsBack() throws Exception {
+        LotRead.guard.on = true;
+        try (RandomAccessFile raf = new RandomAccessFile(write(randomBytes(64, 3L)), "r")) {
+            long before = raf.getFilePointer();
+            if (LotRead.take32(raf) != LotRead.NONE) throw new AssertionError("a plain file took a fast read");
+            if (raf.getFilePointer() != before) throw new AssertionError("the plain file moved");
+        } finally { LotRead.guard.on = false; }
+    }
+
+    static void bindFailureIsOff() {
+        if (LotRead.bind(WorldIoTest.class)) throw new AssertionError("bound the fields of a class that has none");
+        if (LotRead.bind(null)) throw new AssertionError("bound null");
+    }
+
+    static void guardOffIsStock() throws Exception {
+        LotRead.guard.on = false;
+        try (RandomAccessFile raf = new BufferedRandomAccessFile(write(randomBytes(64, 4L)), "r", 32)) {
+            long before = raf.getFilePointer();
+            if (LotRead.take32(raf) != LotRead.NONE) throw new AssertionError("took a read with the key off");
+            if (raf.getFilePointer() != before) throw new AssertionError("the position moved with the key off");
+        }
     }
 
     private static byte[] randomBytes(int n, long seed) {

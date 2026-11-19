@@ -227,6 +227,8 @@ zombie.iso.IsoGridSquare	RecalcProperties	()V
 zombie.iso.IsoGridSquare	isBlockedTo	(Lzombie/iso/IsoGridSquare;)Z|(Lzombie/iso/IsoGridSquare;Lzombie/iso/IsoGridSquare$GetSquare;)Z
 zombie.iso.IsoGridSquare	setHasFlies	(Z)V
 zombie.iso.IsoGridSquare	testVisionAdjacent	(IIIZZ)Lzombie/iso/LosUtil$TestResults;
+zombie.iso.IsoLot	readInt	(Ljava/io/RandomAccessFile;)I
+zombie.iso.IsoLot	readShort	(Ljava/io/RandomAccessFile;)I
 zombie.iso.IsoMetaChunk	doesHaveForaging	()Z
 zombie.iso.IsoMetaChunk	doesHaveZone	(Ljava/lang/String;)Z
 zombie.iso.IsoMetaGrid	addZone	(Lzombie/iso/zones/Zone;)V
