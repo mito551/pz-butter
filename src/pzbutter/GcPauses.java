@@ -33,10 +33,12 @@ final class GcPauses {
             } catch (Throwable t) { Log.say("gc pause stream off: " + t); stop(); }
         });
         rs.onError(t -> { Log.say("gc pause stream off: " + t); stop(); });
-        Thread th = new Thread(rs::start, "PZ Butter GC pauses");
+        Thread th = new Thread(() -> {   // a stop() before the thread runs closes rs, and start() then throws
+            try { rs.start(); } catch (Throwable t) { if (stream == rs) { Log.say("gc pause stream off: " + t); stop(); } }
+        }, "PZ Butter GC pauses");
         th.setDaemon(true);
-        th.start();
         stream = rs;
+        th.start();
         return true;
     }
 
