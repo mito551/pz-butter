@@ -20,7 +20,8 @@ final class FastTransform implements ClassFileTransformer {
     /** Per key: "on", "off" or "failed: <reason>". */
     static final Map<String, String> status = new ConcurrentHashMap<>();
 
-    private static final String ECS = "zombie/characters/ecs/ECSComponent", PROFILER = "zombie/GameProfiler", PLAYER = "zombie/characters/IsoPlayer", SWITCH = "zombie/iso/objects/IsoLightSwitch";
+    private static final String ECS = "zombie/characters/ecs/ECSComponent", PROFILER = "zombie/GameProfiler", PLAYER = "zombie/characters/IsoPlayer", SWITCH = "zombie/iso/objects/IsoLightSwitch",
+        PUDDLE = "zombie/iso/IsoPuddles$RenderData", DEPTH = "zombie/iso/IsoDepthHelper";
 
     FastTransform() {}
 
@@ -34,6 +35,7 @@ final class FastTransform implements ClassFileTransformer {
             else if (className.equals(PLAYER) && Settings.flag("sleepCheckMemo")) { key = "sleepCheckMemo"; out = sleep(bytes, l); }
             else if (className.equals(SWITCH) && addsSwitchField(redefining) && Settings.num("lightSwitchCheckFrames", 0, 0, 120) > 0) { key = "lightSwitchCheckFrames"; out = lightSwitch(bytes, l); }
             else if (className.equals(PROFILER) && Settings.flag("profilerThreadMemo")) { key = "profilerThreadMemo"; out = profiler(bytes, l); }
+            else if (className.equals(PUDDLE) && Settings.flag("puddleDepthFast")) { key = "puddleDepthFast"; out = puddle(bytes, l); }
             if (key != null) status.put(key, out != null ? "on" : "failed: method not found");
             return out;
         } catch (Throwable t) {
@@ -44,7 +46,7 @@ final class FastTransform implements ClassFileTransformer {
     }
 
     /** Key, class: the rewrites install() knows. */
-    private static final String[][] TARGETS = {{"ecsLookupFast", ECS}, {"profilerThreadMemo", PROFILER}, {"sleepCheckMemo", PLAYER}};
+    private static final String[][] TARGETS = {{"ecsLookupFast", ECS}, {"profilerThreadMemo", PROFILER}, {"sleepCheckMemo", PLAYER}, {"puddleDepthFast", PUDDLE}};
 
     /** Registers the transformer when a key is on and retransforms target classes that loaded before premain. */
     static void install(java.lang.instrument.Instrumentation inst, Set<String> loaded) {
@@ -122,6 +124,47 @@ final class FastTransform implements ClassFileTransformer {
         };
         return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("allPlayersAsleep") && x.methodType().equalsString("()Z"), ct));
+    }
+
+    /** Plan 27: addSquare's two IsoDepthHelper call + depthStart read pairs become one call each. */
+    static byte[] puddle(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(PUDDLE)) return null;
+        String desc = "(ILzombie/iso/IsoPuddlesGeometry;Lzombie/tileDepth/TileSeamManager$Tiles;)V";
+        var mm = m.methods().stream().filter(x -> x.methodName().equalsString("addSquare") && x.methodType().equalsString(desc)).findFirst().orElse(null);
+        if (mm == null || mm.code().isEmpty()) return null;
+        java.util.List<CodeElement> els = mm.code().get().elementList();
+        int square = -1, chunk = -1, squareField = -1, chunkField = -1;
+        for (int i = 0; i < els.size(); i++) {
+            if (!(els.get(i) instanceof java.lang.classfile.instruction.InvokeInstruction inv) || inv.opcode() != java.lang.classfile.Opcode.INVOKESTATIC) continue;
+            boolean isSquare = inv.owner().asInternalName().equals(DEPTH) && inv.name().equalsString("getSquareDepthData") && inv.type().equalsString("(IIFFF)Lzombie/iso/IsoDepthHelper$Results;");
+            boolean isChunk = inv.owner().asInternalName().equals(DEPTH) && inv.name().equalsString("getChunkDepthData") && inv.type().equalsString("(IIIII)Lzombie/iso/IsoDepthHelper$Results;");
+            if (!isSquare && !isChunk) continue;
+            int j = i + 1;
+            while (j < els.size() && !(els.get(j) instanceof java.lang.classfile.Instruction)) j++;   // labels and line numbers pass through
+            if (j >= els.size() || !isDepthStart(els.get(j))) return null;
+            if (isSquare) { if (square != -1) return null; square = i; squareField = j; }
+            else { if (chunk != -1) return null; chunk = i; chunkField = j; }
+        }
+        if (square == -1 || chunk == -1) return null;
+        int sq = square, sqf = squareField, ch = chunk, chf = chunkField;
+        ClassDesc helper = ClassDesc.of("pzbutter.PuddleDepth");
+        MethodTypeDesc sqDesc = MethodTypeDesc.of(ConstantDescs.CD_float, ConstantDescs.CD_int, ConstantDescs.CD_int, ConstantDescs.CD_float, ConstantDescs.CD_float, ConstantDescs.CD_float);
+        MethodTypeDesc chDesc = MethodTypeDesc.of(ConstantDescs.CD_float, ConstantDescs.CD_int, ConstantDescs.CD_int, ConstantDescs.CD_int, ConstantDescs.CD_int, ConstantDescs.CD_int);
+        int[] at = {0};
+        CodeTransform ct = (cb, e) -> {
+            int i = at[0]++;
+            if (i == sq) cb.invokestatic(helper, "square", sqDesc);
+            else if (i == ch) cb.invokestatic(helper, "chunk", chDesc);
+            else if (i != sqf && i != chf) cb.with(e);
+        };
+        return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+            x -> x.methodName().equalsString("addSquare") && x.methodType().equalsString(desc), ct));
+    }
+
+    private static boolean isDepthStart(CodeElement e) {
+        return e instanceof java.lang.classfile.instruction.FieldInstruction f && f.opcode() == java.lang.classfile.Opcode.GETFIELD
+            && f.owner().asInternalName().equals(DEPTH + "$Results") && f.name().equalsString("depthStart") && f.type().equalsString("F");
     }
 
     /** First definition: add the field. Retransform: only when the live class has it (the JVM rejects a schema change). */

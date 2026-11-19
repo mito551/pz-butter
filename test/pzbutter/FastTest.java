@@ -18,6 +18,9 @@ final class FastTest {
         lightSwitchRetransformKeepsField();
         puddleChunkMatchesStock();
         puddleSquareMatchesStock();
+        puddleRewritesTwoCalls();
+        puddleIgnoresOtherClasses();
+        puddleUnknownShapeUntouched();
     }
 
     static class Mid extends zombie.characters.ecs.ECSComponent {}
@@ -144,6 +147,45 @@ final class FastTest {
             float stock = zombie.iso.IsoDepthHelper.getSquareDepthData(camX, camY, x, y, z).depthStart;
             assert Float.floatToRawIntBits(PuddleDepth.square(camX, camY, x, y, z)) == Float.floatToRawIntBits(stock) : camX + " " + camY + " " + x + " " + y + " " + z;
         }
+    }
+
+    // Plan 27 Task 2
+    static final String PUDDLE_RD = "zombie/iso/IsoPuddles$RenderData";
+
+    static void puddleRewritesTwoCalls() {
+        byte[] orig = bytes(PUDDLE_RD + ".class");
+        byte[] tr = FastTransform.puddle(orig, ClassLoader.getSystemClassLoader());
+        assert tr != null;
+        var a = java.lang.classfile.ClassFile.of().parse(orig); var b = java.lang.classfile.ClassFile.of().parse(tr);
+        assert a.methods().size() == b.methods().size() && a.fields().size() == b.fields().size();
+        java.util.List<String> calls = invokes(b);
+        assert calls.contains("pzbutter/PuddleDepth.square(IIFFF)F") && calls.contains("pzbutter/PuddleDepth.chunk(IIIII)F") : calls;
+        assert calls.stream().noneMatch(x -> x.startsWith("zombie/iso/IsoDepthHelper.")) : calls;
+        assert a.methods().size() == b.methods().size() && instructionCount(a) - instructionCount(b) == 2 : "two instructions fewer, nothing else";
+    }
+
+    /** The invokestatic calls addSquare makes, as owner.name+descriptor. */
+    static java.util.List<String> invokes(java.lang.classfile.ClassModel m) {
+        return m.methods().stream().filter(x -> x.methodName().equalsString("addSquare")).findFirst().orElseThrow()
+            .code().orElseThrow().elementList().stream()
+            .filter(e -> e instanceof java.lang.classfile.instruction.InvokeInstruction)
+            .map(e -> { var i = (java.lang.classfile.instruction.InvokeInstruction) e; return i.owner().asInternalName() + "." + i.name().stringValue() + i.type().stringValue(); })
+            .toList();
+    }
+
+    static long instructionCount(java.lang.classfile.ClassModel m) {
+        return m.methods().stream().filter(x -> x.methodName().equalsString("addSquare")).findFirst().orElseThrow()
+            .code().orElseThrow().elementList().stream().filter(e -> e instanceof java.lang.classfile.Instruction).count();
+    }
+
+    static void puddleIgnoresOtherClasses() {
+        assert FastTransform.puddle(bytes("java/lang/Object.class"), ClassLoader.getSystemClassLoader()) == null;
+        assert FastTransform.puddle(bytes("zombie/iso/IsoPuddles.class"), ClassLoader.getSystemClassLoader()) == null;
+    }
+
+    static void puddleUnknownShapeUntouched() {   // already rewritten: the two calls are gone
+        byte[] once = FastTransform.puddle(bytes(PUDDLE_RD + ".class"), ClassLoader.getSystemClassLoader());
+        assert FastTransform.puddle(once, ClassLoader.getSystemClassLoader()) == null;
     }
 
     static byte[] bytes(String res) {
