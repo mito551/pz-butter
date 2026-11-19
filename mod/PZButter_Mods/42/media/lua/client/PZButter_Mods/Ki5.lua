@@ -10,8 +10,9 @@ _G.PZButterKi5Installed = true
 
 local Ki5 = {}
 PZButter.Ki5 = Ki5
--- read at install: "Ki5.lua" loads before "ki5table.lua" (byte order puts K before k)
+-- read at install: "Ki5.lua" loads before "ki5table.lua" and "ki5names.lua" (byte order puts K before k)
 local rows = {}
+local names = {}
 local syncMs = 100   -- shortest gap between two sync calls while the vehicle, type and seat stay the same
 Ki5.now = getTimestampMs
 
@@ -141,21 +142,51 @@ function Ki5.dispatch(player)
     end
 end
 
+-- the function a name row points at, when its owner global holds it; else nil
+local function owned(row)
+    local t = _G[row.owner]
+    if type(t) ~= "table" then return nil end
+    local fn = t[row.fn]
+    if type(fn) ~= "function" then return nil end
+    return fn
+end
+
+local function add(row, fn)
+    local h = {row = row, fn = fn}
+    handlers[#handlers + 1] = h
+    by_name[row.name] = h
+    if row.kind == "every" then anyEvery = true end
+end
+
+local started = false
+function Ki5.start()
+    if started then return end
+    started = true
+    Events.OnPlayerUpdate.Add(Ki5.dispatch)
+end
+
 -- Census.route answers only after the census has finished, at OnGameStart; this file loads before that, so the
 -- handlers are taken over then (finish is idempotent, so the order of the two OnGameStart handlers does not matter)
 function Ki5.install()
     PZButter.Census.finish()
     rows = PZButter.Ki5Table or {}
+    names = PZButter.Ki5Names or {}
     for _, row in ipairs(rows) do
         -- an "unchecked" row is no verified vehicle handler; taking it over (the resolve below)
         -- would change other mods' stock behaviour (pausing a foreign handler on its errors)
         if row.kind ~= "unchecked" then
             local fn = resolve(row)
+            if fn then add(row, fn) end
+        end
+    end
+    -- rows by name (ki5names.lua): an owner table and function name, not a census line, so a
+    -- KI5PerfPatch-style takeover is recognised even after it removed them from the event
+    for _, row in ipairs(names) do
+        if not by_name[row.name] then
+            local fn = owned(row)
             if fn then
-                local h = {row = row, fn = fn}
-                handlers[#handlers + 1] = h
-                by_name[row.name] = h
-                if row.kind == "every" then anyEvery = true end
+                fn = PZButter.Census.route("OnPlayerUpdate", function(e) return e.fn == fn end)
+                if fn then add(row, fn) end
             end
         end
     end
@@ -180,7 +211,7 @@ function Ki5.install()
         if shown == 0 then print("[PZButter_KI5] no census entry is in any row's file") end
         return
     end
-    Events.OnPlayerUpdate.Add(Ki5.dispatch)
+    Ki5.start()
     print("[PZButter_KI5] " .. #handlers .. " handler(s)")
 end
 Events.OnGameStart.Add(Ki5.install)
