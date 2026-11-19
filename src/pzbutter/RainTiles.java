@@ -105,11 +105,11 @@ final class RainTiles {
 
     static final Guard guard = new Guard("rainTiles");
 
-    /** The cell grid one packing produced, for one drawer; armed until that drawer has drawn once. */
-    static final class Cells {
-        volatile boolean armed;
-        int nx, ny, startX, startY, w, h, screenW, screenH;
-    }
+    /**
+     * The cell grid one packing produced, for one drawer, until that drawer has drawn once. Immutable and handed over by
+     * put/remove: the game thread packs the next frame while the render thread may still be drawing this one.
+     */
+    record Cells(int nx, int ny, int startX, int startY, int w, int h, int screenW, int screenH) {}
 
     static final ConcurrentHashMap<Object, Cells> cells = new ConcurrentHashMap<>();
 
@@ -117,10 +117,7 @@ final class RainTiles {
     static long frames, copies;
 
     static void arm(Object drawer, int[] grid, int w, int h, int screenW, int screenH) {
-        Cells c = cells.computeIfAbsent(drawer, k -> new Cells());
-        c.nx = grid[0]; c.ny = grid[1]; c.startX = grid[2]; c.startY = grid[3];
-        c.w = w; c.h = h; c.screenW = screenW; c.screenH = screenH;
-        c.armed = true;
+        cells.put(drawer, new Cells(grid[0], grid[1], grid[2], grid[3], w, h, screenW, screenH));
     }
 
     private static long lastLineNs;
@@ -135,18 +132,10 @@ final class RainTiles {
         if (frames > 0) { Log.say(status()); frames = 0; copies = 0; }
     }
 
-    static void disarm(Object drawer) {
-        Cells c = cells.get(drawer);
-        if (c != null) c.armed = false;
-    }
+    static void disarm(Object drawer) { cells.remove(drawer); }
 
-    /** The drawer's grid and clears its armed flag; null when nothing was packed for it. */
-    static Cells take(Object drawer) {
-        Cells c = cells.get(drawer);
-        if (c == null || !c.armed) return null;
-        c.armed = false;
-        return c;
-    }
+    /** The drawer's grid, removed so it is used once; null when nothing was packed for it. */
+    static Cells take(Object drawer) { return cells.remove(drawer); }
 
     static void init() {
         guard.on = guard.arm();
@@ -194,14 +183,14 @@ final class RainTiles {
         ByteBuffer b = (ByteBuffer) drawerBuffer.get(drawer);
         int end = b.limit();
         if (end == 0) return;
-        int[] g = {c.nx, c.ny, c.startX, c.startY};
+        int[] g = {c.nx(), c.ny(), c.startX(), c.startY()};
         b.limit(b.capacity());
         int write = end;
         for (gnu.trove.list.array.TIntArrayList list : (gnu.trove.list.array.TIntArrayList[]) drawerLists.get(drawer)) {
             int n = list.size();
             for (int j = 0; j < n; j++) {
-                b = ensure(b, write, write + (c.nx + 1) * (c.ny + 1) * BYTES);
-                write = expandEntry(b, list.get(j), write, g, c.w, c.h, c.screenW, c.screenH, list::add);
+                b = ensure(b, write, write + (c.nx() + 1) * (c.ny() + 1) * BYTES);
+                write = expandEntry(b, list.get(j), write, g, c.w(), c.h(), c.screenW(), c.screenH(), list::add);
             }
         }
         b.position(0);

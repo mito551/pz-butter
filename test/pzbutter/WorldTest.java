@@ -160,7 +160,7 @@ final class WorldTest {
             assert RainTiles.take(drawer) == null;
             RainTiles.arm(drawer, new int[] {5, 4, -100, -482}, 512, 256, 1920, 1080);
             RainTiles.Cells c = RainTiles.take(drawer);
-            assert c != null && c.nx == 5 && c.ny == 4 && c.startX == -100 && c.startY == -482 && c.w == 512 && c.h == 256 && c.screenW == 1920 && c.screenH == 1080;
+            assert c != null && c.equals(new RainTiles.Cells(5, 4, -100, -482, 512, 256, 1920, 1080));
             assert RainTiles.take(drawer) == null;                 // used once
             RainTiles.arm(drawer, new int[] {5, 4, 0, 0}, 512, 256, 1920, 1080);
             RainTiles.startFrame(drawer);                          // the frame ended without a draw
