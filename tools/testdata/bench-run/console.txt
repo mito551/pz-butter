@@ -1,0 +1,1 @@
+[PZButter] run: revision 42.22, java 25.0.1, gc G1 Young Generation G1 Old Generation, heap max 4096 MB, os Linux 6.12, gpu Mesa Intel Xe (TGL GT2), 1920x1080

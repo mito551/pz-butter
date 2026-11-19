@@ -306,6 +306,7 @@ public final class SceneDriver {
                 if (action != null) try { action.stop(); } catch (Throwable t) { guard.fail(t); }
                 try { VirtualKeys.releaseAll(); } catch (Throwable t) { guard.fail(t); }
                 Path f = marksFileForWrite();
+                DevMarks.write(f, DevMarks.line("measure.end", nowMs, null));
                 DevMarks.write(f, DevMarks.line("scene.end", nowMs, null));
                 scheduleQuit(nowMs);
                 fireQuitIfNeeded(nowMs);
@@ -325,6 +326,7 @@ public final class SceneDriver {
         windowStartMs = nowMs;
         try { unpause("scene start"); } catch (Throwable t) { guard.fail(t); }
         Path f = marksFileForWrite();
+        DevMarks.write(f, DevMarks.line("measure.start", nowMs, null));
         DevMarks.write(f, DevMarks.line("scene.start", nowMs, null));
         if (action != null) try { action.start(); } catch (Throwable t) { guard.fail(t); }
     }
@@ -429,6 +431,7 @@ public final class SceneDriver {
             try { VirtualKeys.releaseAll(); } catch (Throwable t) { guard.fail(t); }
             phase = Phase.DONE;
             Path f = marksFileForWrite();
+            DevMarks.write(f, DevMarks.line("measure.end", nowMs, "failed: " + reason));
             DevMarks.write(f, DevMarks.line("scene.end", nowMs, "failed: " + reason));
             scheduleQuit(nowMs);
         } catch (Throwable t) { guard.fail(t); }

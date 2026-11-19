@@ -133,9 +133,11 @@ final class DevTest {
         SceneDriver.tick(1_000 + 20_000); // window -> start
         SceneDriver.tick(1_000 + 80_000); // done -> end
         java.util.List<String> lines = java.nio.file.Files.readAllLines(f);
-        assert lines.size() == 2 : lines;
-        assert lines.get(0).startsWith("mark scene.start ") : lines.get(0);
-        assert lines.get(1).startsWith("mark scene.end ") : lines.get(1);
+        assert lines.size() == 4 : lines;
+        assert lines.get(0).startsWith("mark measure.start ") : lines.get(0);
+        assert lines.get(1).startsWith("mark scene.start ") : lines.get(1);
+        assert lines.get(2).startsWith("mark measure.end ") : lines.get(2);
+        assert lines.get(3).startsWith("mark scene.end ") : lines.get(3);
         Settings.load(SelfTest.write("enabled=true\n"));
         SceneDriver.resetForTest();
     }
@@ -163,7 +165,7 @@ final class DevTest {
         SceneDriver.tick(1_000 + 20_000); // window
         SceneDriver.end("player dead");
         int before = java.nio.file.Files.exists(f) ? java.nio.file.Files.readAllLines(f).size() : 0;
-        assert before == 2 : before;
+        assert before == 4 : before;
         SceneDriver.tick(1_000 + 80_000); // DONE now writes nothing
         int after = java.nio.file.Files.readAllLines(f).size();
         assert after == before : after;
@@ -188,11 +190,15 @@ final class DevTest {
         SceneDriver.tick(2000 + 20_000);
         SceneDriver.tick(2000 + 80_000);
         java.util.List<String> lines = java.nio.file.Files.readAllLines(f);
-        assert lines.size() == 4 : lines;
-        assert lines.get(0).startsWith("mark scene.start ") : lines.get(0);
-        assert lines.get(1).startsWith("mark scene.end ") : lines.get(1);
-        assert lines.get(2).startsWith("mark scene.start ") : lines.get(2);
+        assert lines.size() == 8 : lines;
+        assert lines.get(0).startsWith("mark measure.start ") : lines.get(0);
+        assert lines.get(1).startsWith("mark scene.start ") : lines.get(1);
+        assert lines.get(2).startsWith("mark measure.end ") : lines.get(2);
         assert lines.get(3).startsWith("mark scene.end ") : lines.get(3);
+        assert lines.get(4).startsWith("mark measure.start ") : lines.get(4);
+        assert lines.get(5).startsWith("mark scene.start ") : lines.get(5);
+        assert lines.get(6).startsWith("mark measure.end ") : lines.get(6);
+        assert lines.get(7).startsWith("mark scene.end ") : lines.get(7);
         // no quit from the first scene fires after the reset
         SceneDriver.tick(1000 + 80_000 + 3_000);
         assert quits[0] == 0 : quits[0];
@@ -217,15 +223,16 @@ final class DevTest {
         assert !SceneDriver.guard.on;
         SceneDriver.tick(22_000);
         java.util.List<String> lines = Files.readAllLines(f);
-        assert lines.size() == 2 : lines;
-        assert lines.get(1).startsWith("mark scene.end 22000 failed: ") : lines.get(1);
+        assert lines.size() == 4 : lines;
+        assert lines.get(2).startsWith("mark measure.end 22000 failed: ") : lines.get(2);
+        assert lines.get(3).startsWith("mark scene.end 22000 failed: ") : lines.get(3);
         assert VirtualKeys.heldCount == 0 : VirtualKeys.heldCount;
         SceneDriver.tick(24_999);
         assert quits[0] == 0 : quits[0];
         SceneDriver.tick(25_000);
         assert quits[0] == 1 : quits[0];
         SceneDriver.tick(30_000);
-        assert Files.readAllLines(f).size() == 2;
+        assert Files.readAllLines(f).size() == 4;
         Settings.load(SelfTest.write("enabled=true\n"));
         SceneDriver.resetForTest();
     }
@@ -331,11 +338,11 @@ final class DevTest {
         SceneDriver.tick(1_000 + 20_016); // fail 1: skip to the next waypoint
         SceneDriver.tick(1_000 + 20_032); // fail 2
         java.util.List<String> lines = java.nio.file.Files.readAllLines(f);
-        assert lines.size() == 1 : lines;
+        assert lines.size() == 2 : lines;
         SceneDriver.tick(1_000 + 20_048); // fail 3 in a row: end
         lines = java.nio.file.Files.readAllLines(f);
-        assert lines.size() == 2 : lines;
-        assert lines.get(1).contains("failed: path failed") : lines.get(1);
+        assert lines.size() == 4 : lines;
+        assert lines.get(3).contains("failed: path failed") : lines.get(3);
         Settings.load(SelfTest.write("enabled=true\n"));
         SceneDriver.resetForTest();
     }
@@ -397,10 +404,10 @@ final class DevTest {
         }
         // the first 10 s of a leg are the pathfinder's: no stuck verdict yet
         java.util.List<String> lines = java.nio.file.Files.readAllLines(f);
-        assert lines.size() == 1 : lines;
+        assert lines.size() == 2 : lines;
         for (long now = 31_000; now <= 34_200; now += 100) SceneDriver.tick(now);
         lines = java.nio.file.Files.readAllLines(f);
-        assert lines.get(1).contains("failed: stuck") : lines.get(1);
+        assert lines.get(3).contains("failed: stuck") : lines.get(3);
         Settings.load(SelfTest.write("enabled=true\n"));
         SceneDriver.resetForTest();
         // walking 1.5 tiles per second never gets stuck; the scene ends normally
@@ -499,8 +506,8 @@ final class DevTest {
         SceneDriver.tick(1_000);
         SceneDriver.tick(1_000 + 20_000);
         java.util.List<String> lines = java.nio.file.Files.readAllLines(f);
-        assert lines.size() == 1 : lines;
-        assert lines.get(0).startsWith("mark scene.end ") : lines.get(0);
+        assert lines.size() == 2 : lines;
+        assert lines.get(1).startsWith("mark scene.end ") : lines.get(1);
         Settings.load(SelfTest.write("enabled=true\n"));
         SceneDriver.resetForTest();
     }
