@@ -227,7 +227,7 @@ final class Keys {
         r.key("texCompress", FLAG, "true", CLIENT, false, "texCompress: textures are BC3-encoded on the file pool instead of compressed on the render thread. Acts only with the game's texture compression on, where the driver compresses to S3TC itself. Needs one restart after a change.");
         r.key("ecsLookupFast", FLAG, "false", CLIENT, false, "ecsLookupFast: the component class lookup is remembered per class. Microbenchmark: only ~10 % faster; leave off. Needs a restart.");
         r.key("profilerThreadMemo", FLAG, "false", CLIENT, false, "profilerThreadMemo: the game thread's profiler instance is remembered instead of looked up per call. Needs a restart.");
-        r.key("puddleDepthFast", FLAG, "false", CLIENT, false, "puddleDepthFast: puddle vertices get their depth from plain arithmetic instead of eight thread-local lookups per square; the same values. Needs a restart.");
+        r.key("puddleDepthFast", FLAG, "true", CLIENT, false, "puddleDepthFast: puddle vertices get their depth from plain arithmetic instead of eight thread-local lookups per square; the same values. Needs a restart.");
         r.key("sleepCheckMemo", FLAG, "false", CLIENT, false, "sleepCheckMemo: \"all players asleep\" is worked out once per frame. Needs a restart.");
         r.free("#\n# Vehicles.");
         r.key("gloveBoxFix", FLAG, "false", CLIENT, false, "gloveBoxFix: a vehicle whose GloveBox part has no item container no longer throws when adding a key.");
