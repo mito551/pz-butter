@@ -3,6 +3,7 @@ PatchTable
 FrameClock
 SpikeContext
 Spans
+StallCapture
 PresentLog
 LimiterSleep
 CpuPatches

@@ -17,6 +17,7 @@ final class Features {
         row("FrameClock", FrameClock::init),
         row("SpikeContext", SpikeContext::init),
         row("Spans", Spans::init),
+        row("StallCapture", StallCapture::init),
         row("PresentLog", PresentLog::init),
         row("LimiterSleep", LimiterSleep::init),
         row("CpuPatches", CpuPatches::init),

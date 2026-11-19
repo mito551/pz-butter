@@ -7,7 +7,7 @@ import java.util.concurrent.CountDownLatch;
 final class SpansTest {
     private SpansTest() {}
 
-    static void run() {
+    static void run() throws Exception {
         spanStored();
         spanOverflowMerges();
         offThreadArrives();
@@ -22,6 +22,10 @@ final class SpansTest {
         luaLabel();
         entityPhases();
         uploadThreshold();
+        shouldDumpRule();
+        slotRotation();
+        stallDumpWrites();
+        stallDumpFailure();
     }
 
     static void gcBecomesSpan() {
@@ -290,6 +294,50 @@ final class SpansTest {
             Spans.guard.on = false;
             Spans.resetForTest();
         }
+    }
+
+
+    static void shouldDumpRule() {
+        assert StallCapture.shouldDump(1200, 100_000, 0);
+        assert !StallCapture.shouldDump(900, 100_000, 0);
+        assert !StallCapture.shouldDump(1200, 100_000, 70_000);
+    }
+
+    static void slotRotation() {
+        int s = -1;
+        int[] want = {0, 1, 2, 3, 0};
+        for (int w : want) {
+            s = StallCapture.nextSlot(s);
+            check(s == w, "slot " + s);
+        }
+    }
+
+    static void stallDumpWrites() throws Exception {
+        java.nio.file.Path home = java.nio.file.Path.of(System.getProperty("user.home"));
+        java.nio.file.Path settings = home.resolve("PZButter.properties");
+        java.nio.file.Files.writeString(settings, "stallCapture=true\n");
+        Settings.load(settings.toFile());
+        java.nio.file.Path dir = java.nio.file.Files.createTempDirectory("stall");
+        try {
+            check(StallCapture.start(), "recording starts");
+            sleep(300);
+            String line = StallCapture.dump(dir, System.currentTimeMillis(), 1200);
+            check(line.startsWith("stall profile end_ms="), line);
+            java.nio.file.Path f = dir.resolve("stall-0.jfr");
+            check(java.nio.file.Files.size(f) > 0, "dump is not empty");
+            try (var files = java.nio.file.Files.list(dir)) {
+                check(files.noneMatch(p -> p.getFileName().toString().endsWith(".tmp")), "no temp file left");
+            }
+        } finally {
+            StallCapture.stop();
+        }
+    }
+
+    static void stallDumpFailure() throws Exception {
+        java.nio.file.Path file = java.nio.file.Files.createTempFile("stall-not-a-dir", ".bin");
+        String line = StallCapture.dump(file, System.currentTimeMillis(), 1200);
+        check(line.startsWith("stall profile unavailable:"), line);
+        check(java.nio.file.Files.exists(file), "the file is left alone");
     }
 
     private static void check(boolean ok, String what) {

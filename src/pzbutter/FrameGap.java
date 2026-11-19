@@ -15,6 +15,10 @@ final class FrameGap {
         if (intervalNs >= 500_000_000L && intervalNs > gapNs) { gapNs = intervalNs; gapEnd = endEpochMs; }
     }
 
+    static synchronized Read peek() {
+        return new Read(frames, over100, maxNs / 1e6, gapEnd, gapNs / 1e6);
+    }
+
     static synchronized Read readAndReset() {
         Read r = new Read(frames, over100, maxNs / 1e6, gapEnd, gapNs / 1e6);
         frames = over100 = maxNs = gapEnd = gapNs = 0;

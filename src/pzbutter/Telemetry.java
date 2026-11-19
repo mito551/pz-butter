@@ -230,6 +230,8 @@ final class Telemetry {
             if (!Double.isNaN(sub) && nRenders < renders.length) renders[nRenders++] = sub;
             if (GpuTimer.guard.on && GpuTimer.lastGpuMs >= 0 && nGpus < gpus.length) gpus[nGpus++] = GpuTimer.lastGpuMs;
             if (level >= 2) threads = ThreadCpu.sample();
+            FrameGap.Read g = FrameGap.peek();
+            if (g.gapEndEpochMs() != 0) StallCapture.offer(g.gapEndEpochMs(), g.gapMs());
         } catch (Throwable t) { guard.fail(t); }
     }
 
