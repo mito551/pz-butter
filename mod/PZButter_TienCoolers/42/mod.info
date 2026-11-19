@@ -1,0 +1,6 @@
+name=PZ Butter fix: Tien's Coolers
+id=PZButter_TienCoolers
+versionMin=42.21
+require=\TienCoolers
+description=Load-after patch for Tien's Coolers. Item classification is memoized per full type and ModData is read only when an item already has some, so walks over plain items stop creating empty saved tables.
+loadModAfter=TienCoolers
