@@ -46,6 +46,7 @@ local HANDLERS = {
     "reclaimKennelFromGlobal", "recoverStashedDogs", "recoverOfflineStashes",
     "recoverCarriedDogs", "recoverTraileredDogs", "reapClonesCellWide", "tickCareDogs",
     "reconcileOwnerPresence", "tickHostile", "hdTickDowned",
+    "kennelBuryTombstones",
 }
 for _, h in ipairs(HANDLERS) do CD[h] = function() end end
 CD.bringCalls = {}

@@ -8,8 +8,8 @@
 +do
 +    local m = getModInfoByID and getModInfoByID("CompanionDogs")
 +    local v = m and m:getModVersion()
-+    if v and v ~= "0.7.4" then
-+        print("[CD_Perf] WARNING: Companion Dogs is " .. tostring(v) .. ", this override was built from 0.7.4; regenerate CD_Perf with tools/build_cd.py")
++    if v and v ~= "0.9.0" then
++        print("[CD_Perf] WARNING: Companion Dogs is " .. tostring(v) .. ", this override was built from 0.9.0; regenerate CD_Perf with tools/build_cd.py")
 +    end
 +end
 +
@@ -22,8 +22,8 @@
  
  local function worldMinutes()
      return getGameTime():getWorldAgeHours() * 60
-@@ -981,10 +997,46 @@
-     return n
+@@ -1094,10 +1110,46 @@
+     end
  end
  
 +-- Idle gate: with no dog loaded (CD.dogReg.dogs empty) these only walk their own per-dog
@@ -69,7 +69,7 @@
      CD.zseq = (CD.zseq or 0) + 1
      CD._regCounter = (CD._regCounter or 0) + 1
      if CD._regCounter >= CD.DOG_REG_TICKS then
-@@ -992,19 +1044,30 @@
+@@ -1105,19 +1157,30 @@
          CD._regTickDriven = true
          CD.pz("srv.dogreg", CD.rebuildDogRegIfChanged)
      end
@@ -111,10 +111,11 @@
      followCounter = followCounter + 1
      if followCounter >= CD.FOLLOW_TICK_INTERVAL then
          followCounter = 0
-@@ -1012,8 +1075,19 @@
+@@ -1125,10 +1188,19 @@
          CD.pz("srv.combatmaint", CD.maintainCombat)
          CD.pz("srv.carriedguard", CD.tickCarriedGuard)
      end
+-    CD.pz("srv.hd.tick", CD.tickHostile)
 +    if not strided or strideN % 2 == 1 then
 +        CD.pz("srv.hd.tick", CD.tickHostile)
 +    elseif next(CD.hdSet or {}) ~= nil then
@@ -125,14 +126,14 @@
 +            end
 +        end
 +    end
-+    CD.pz("srv.hd.down", CD.hdTickDowned)
+     CD.pz("srv.hd.down", CD.hdTickDowned)
      CD.pz("srv.netauth", CD.tickNetAuthority)
 -    CD.pz("srv.densesync", CD.tickDenseSync)
 +    if busy then CD.pz("srv.densesync", CD.tickDenseSync) end
      CD.pz("srv.followstream", CD.tickFollowStream)
      CD.pz("srv.companion", CD.eachPlayerSlice, CD.processNearbyDogs, CD.reapPhantomCompanions)
      counter = counter + 1
-@@ -1042,6 +1116,11 @@
+@@ -1159,6 +1231,11 @@
      CD.pz("srv.caretaker", CD.tickCareDogs, worldMinutes())
      CD.perfSample(t0)
  end

@@ -5,8 +5,8 @@
 do
     local m = getModInfoByID and getModInfoByID("CompanionDogs")
     local v = m and m:getModVersion()
-    if v and v ~= "0.7.4" then
-        print("[CD_Perf] WARNING: Companion Dogs is " .. tostring(v) .. ", this override was built from 0.7.4; regenerate CD_Perf with tools/build_cd.py")
+    if v and v ~= "0.9.0" then
+        print("[CD_Perf] WARNING: Companion Dogs is " .. tostring(v) .. ", this override was built from 0.9.0; regenerate CD_Perf with tools/build_cd.py")
     end
 end
 
@@ -393,7 +393,7 @@ CD.tryTrickGoto = function(animal, owner, d)
     local spot = d.gotoSpot
     if not spot then return false end
     local now = CD.worldMinutes()
-    local id = animal:getOnlineID()
+    local id = CD.animKey(animal)
     CD.followMaintainDogs[id] = nil
     CD.combatMaintainDogs[id] = nil
     CD.combatTarget[id] = nil
@@ -642,7 +642,7 @@ CD.scanSniffTarget = function(animal, ftype, radius)
     local ax, ay, az = math.floor(animal:getX()), math.floor(animal:getY()), math.floor(animal:getZ())
     local R = math.ceil(radius or CD.TRICK_SNIFF_RADIUS)
     local budget = CD.TRICK_SNIFF_CONTAINER_BUDGET
-    local id = animal:getOnlineID()
+    local id = CD.animKey(animal)
 
     local slack = (CD._sniffTickCap or CD.TRICK_SNIFF_TICK_QUOTA) - (CD._sniffTickSquares or 0)
     if slack <= 0 then
@@ -1416,7 +1416,7 @@ function CD.tryHunt(animal, owner, d, viaDistract)
         CD.setInCombat(animal, d, false)
         d.retreating = false
     end
-    CD.combatTarget[animal:getOnlineID()] = nil
+    CD.combatTarget[CD.animKey(animal)] = nil
 
     if not d.huntAlerted then
         d.huntAlerted = true

@@ -8,21 +8,22 @@
 +do
 +    local m = getModInfoByID and getModInfoByID("CompanionDogs")
 +    local v = m and m:getModVersion()
-+    if v and v ~= "0.7.4" then
-+        print("[CD_Perf] WARNING: Companion Dogs is " .. tostring(v) .. ", this override was built from 0.7.4; regenerate CD_Perf with tools/build_cd.py")
++    if v and v ~= "0.9.0" then
++        print("[CD_Perf] WARNING: Companion Dogs is " .. tostring(v) .. ", this override was built from 0.9.0; regenerate CD_Perf with tools/build_cd.py")
 +    end
 +end
 +
  CompanionDogs = CompanionDogs or {}
  local CD = CompanionDogs
  
-@@ -56,26 +68,7 @@
+@@ -82,25 +94,13 @@
          return out
      end
  
 -    local cell = getCell()
 -    if not cell then return {} end
 -    local list = {}
+     local owner = CD.getOwnerPlayer(animal)
 -    CD.perfCount(perfKey or "sq.zombies", (2 * R + 1) * (2 * R + 1))
 -    for dx = -R, R do
 -        for dy = -R, R do
@@ -32,15 +33,18 @@
 -                if mo then
 -                    for i = 0, mo:size() - 1 do
 -                        local o = mo:get(i)
--                        if isThreatZombie(o) then
+-                        if isCombatThreat(o, owner) then
 -                            list[#list + 1] = o
 -                        end
 -                    end
 -                end
 -            end
--        end
--    end
-+    local list = CD.PerfNear.zombies(animal, cx, cy, z, R)
++    local list = CD.PerfNear.zombies(animal, cx, cy, z, R, function(o) return isCombatThreat(o, owner) end)
++    for o in pairs(CD.hdSet or {}) do
++        if not instanceof(o, "IsoZombie") and o:isExistInTheWorld() and math.floor(o:getZ()) == z
++                and math.abs(math.floor(o:getX()) - cx) <= R and math.abs(math.floor(o:getY()) - cy) <= R
++                and isCombatThreat(o, owner) then
++            list[#list + 1] = o
+         end
+     end
      CD.zbox[id] = { seq = CD.zseq, cx = cx, cy = cy, z = z, R = R, list = list }
-     return list
- end
