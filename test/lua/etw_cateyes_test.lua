@@ -19,7 +19,7 @@ local function event(name)
         Add = function(fn) cbs[#cbs + 1] = fn end,
         Remove = function(fn) for i = #cbs, 1, -1 do if cbs[i] == fn then table.remove(cbs, i) end end end,
         fire = function(...) for i = 1, #cbs do cbs[i](...) end end,
-        count = function(fn) local n = 0 for _, f in ipairs(cbs) do if f == fn then n = n + 1 end end return n end,
+        n = function() return #cbs end,
     }
     return ev[name]
 end
@@ -81,7 +81,7 @@ end
 local override = root .. "/mod/PZButter_EvolvingTraitsWorld/42/media/lua/client/ETW_ByTimeClient.lua"
 assert(dofile(override) == nil, "the override is a copy of the target file, which returns nothing")
 ev.OnCreatePlayer.fire(0, player) -- registers catEyes (through the minute lane when ETW-3 is in)
-assert(ev.EveryOneMinute.count() == 1, "catEyes registered on the minute (via the ETW_PerfTick fallback)")
+assert(ev.EveryOneMinute.n() == 1, "catEyes registered on the minute (via the ETW_PerfTick fallback)")
 
 -- 1. no jar: the original loop over the stub grid. 13 visible squares, each
 --    0.5 * (1 - 0.10000000149011612) * 0.01 * 1 * 1, summed in the loop's own order.
