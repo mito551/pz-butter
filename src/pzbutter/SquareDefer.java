@@ -50,7 +50,7 @@ public final class SquareDefer {
     static SquareScheduler sched = new SquareScheduler();
     static Object dispatching, lastChunk;
     static SquareQueue.Bucket lastBucket;
-    static boolean inGame, smoothing, deferring, onArrival, wasOnArrival, tripped;
+    static boolean inGame, smoothing, deferring, onArrival, wasOnArrival, tripped, lmdLogged;
 
     // counters for the minute line
     static long arrivals, arrived, deferred, ran, moved, stale, dropped, maxDepth;
@@ -82,7 +82,7 @@ public final class SquareDefer {
     public static void onEvent1(String event) {
         try {
             if ("OnGameStart".equals(event) || "OnServerStarted".equals(event)) enterWorld();
-            else if ("OnMainMenuEnter".equals(event)) mainMenu();
+            else if ("OnMainMenuEnter".equals(event)) { rearm(); mainMenu(); }
         } catch (Throwable t) { guard.fail(t); }
     }
 
@@ -293,7 +293,7 @@ public final class SquareDefer {
         if (blockedByLmd) {
             deferring = false;
             q.clear();
-            Log.say("squareDefer: Let Me Drive! is on, so its own smoothing keeps the squares");
+            if (guard.on && !lmdLogged) { lmdLogged = true; Log.say("squareDefer off: Let Me Drive! is on and already does this"); }
             return;
         }
         long before = clock.getAsLong();
@@ -318,7 +318,7 @@ public final class SquareDefer {
         sched = new SquareScheduler();
         inGame = false;
         smoothing = deferring = false;
-        onArrival = wasOnArrival = tripped = false;
+        onArrival = wasOnArrival = tripped = lmdLogged = false;
         dispatching = lastChunk = null;
         lastBucket = null;
         arrivals = arrived = deferred = ran = moved = stale = dropped = 0;
@@ -332,10 +332,62 @@ public final class SquareDefer {
 
     private static void onTrip() { tripped = true; }
 
-    /** Reads the settings and arms the gate; Task 4 calls this from init, and the guard calls it on a trip. */
+    /** Reads the settings and arms the gate; init calls this from the Features row, and a main menu again. */
     static void rearm() {
+        maxBudgetMs = Settings.num("squareDeferBudgetMs", 4, 1, 8);
+        minFpsSetting = Settings.num("squareDeferMinFps", 0, 0, 244);
+        deferOnFoot = Settings.flag("squareDeferOnFoot");
+        timing = Settings.flag("squareDeferTiming");
         guard.arm();
         smoothing = guard.on && !blockedByLmd;
         deferring = smoothing && inGame;
+    }
+
+    /** The engine, behind the World seam. */
+    static final class GameWorld extends World {
+        @Override boolean ownerThread() {
+            se.krka.kahlua.vm.KahluaThread t = zombie.Lua.LuaManager.thread;
+            return t == null || t.debugOwnerThread == null || t.debugOwnerThread == Thread.currentThread();
+        }
+        @Override Object chunkOf(Object square) { return ((zombie.iso.IsoGridSquare) square).getChunk(); }
+        @Override int sx(Object square) { return ((zombie.iso.IsoGridSquare) square).getX(); }
+        @Override int sy(Object square) { return ((zombie.iso.IsoGridSquare) square).getY(); }
+        @Override boolean hasGenerator(Object square) { return ((zombie.iso.IsoGridSquare) square).getGenerator() != null; }
+        @Override int cwx(Object chunk) { return ((zombie.iso.IsoChunk) chunk).wx; }
+        @Override int cwy(Object chunk) { return ((zombie.iso.IsoChunk) chunk).wy; }
+        @Override Object loadedChunk(int wx, int wy) {
+            zombie.iso.IsoWorld w = zombie.iso.IsoWorld.instance;
+            zombie.iso.IsoCell c = w == null ? null : w.getCell();
+            return c == null ? null : c.getChunkForGridSquare(wx * 8, wy * 8, 0);
+        }
+        @Override boolean hasPlayer() {
+            return !zombie.network.GameServer.server && zombie.characters.IsoPlayer.players[0] != null;
+        }
+        @Override double px() { return zombie.characters.IsoPlayer.players[0].getX(); }
+        @Override double py() { return zombie.characters.IsoPlayer.players[0].getY(); }
+        @Override boolean inVehicle() {
+            zombie.characters.IsoPlayer p = zombie.characters.IsoPlayer.players[0];
+            return p != null && p.getVehicle() != null;
+        }
+        @Override boolean paused() { return zombie.GameTime.isGamePaused(); }
+        @Override int gameFpsCap() {
+            if (zombie.network.GameServer.server) return 0;
+            zombie.core.PerformanceSettings s = zombie.core.PerformanceSettings.instance;
+            return s == null || s.isFramerateUncapped() ? 0 : zombie.core.PerformanceSettings.getLockFPS();
+        }
+        @Override void dispatch(String event, Object item) {
+            if (item == null) zombie.Lua.LuaEventManager.triggerEvent(event);
+            else zombie.Lua.LuaEventManager.triggerEvent(event, item);
+        }
+    }
+
+    /** Features.ALL row. */
+    static void init() {
+        try {
+            world = new GameWorld();
+            lmdActive = () -> ThirdParty.active("LetMeDrive");
+            rearm();
+            mainMenu();
+        } catch (Throwable t) { guard.fail(t); }
     }
 }

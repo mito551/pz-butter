@@ -114,4 +114,5 @@ RemoteVehicles
 SoundPatches.onFmodInit
 LuaPatches.flags
 DistributionInsert
+SquareDefer
 ViewpointPatches
