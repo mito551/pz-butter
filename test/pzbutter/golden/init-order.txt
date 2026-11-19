@@ -2,6 +2,7 @@ ModCompat
 PatchTable
 FrameClock
 SpikeContext
+Spans
 PresentLog
 LimiterSleep
 CpuPatches

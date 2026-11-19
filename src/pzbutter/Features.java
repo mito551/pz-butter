@@ -16,6 +16,7 @@ final class Features {
         row("PatchTable", PatchTable::init),
         row("FrameClock", FrameClock::init),
         row("SpikeContext", SpikeContext::init),
+        row("Spans", Spans::init),
         row("PresentLog", PresentLog::init),
         row("LimiterSleep", LimiterSleep::init),
         row("CpuPatches", CpuPatches::init),
