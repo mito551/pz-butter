@@ -21,6 +21,7 @@ public final class SquareDeferTest {
         exitFlush();
         deferOnFootTrue();
         enterWorldDrainsAll();
+        entryFlushRunsNestedInline();
         mainMenuClears();
         arrivalGateHolds();
         tripFlushesAndPasses();
@@ -277,6 +278,23 @@ public final class SquareDeferTest {
         assert SquareDefer.q.depth == 0 : "the starting area is drained on entry, depth " + SquareDefer.q.depth;
         assert fake.ran.size() == 500 : "all 500 ran, got " + fake.ran.size();
         assert SquareDefer.inGame : "and the world is in game";
+    }
+
+    /** The unlimited entry flush has no per-pass chunk check: a square a handler loads there runs inline, not queued into the same pass. */
+    static void entryFlushRunsNestedInline() {
+        reset();
+        SquareDefer.smoothing = SquareDefer.deferring = true;
+        Ch c = chunk(0, 0);
+        SquareDefer.onEvent("LoadGridsquare", square("first", 0, 0, c));
+        int[] nested = {0, 0};   // loaded, deferred
+        fake.onDispatch = () -> {
+            if (nested[0] >= 1000) return;   // a self-feeding chain, capped so a regression fails instead of hanging
+            nested[0]++;
+            if (SquareDefer.onEvent("LoadGridsquare", square("n" + nested[0], nested[0] % 8, 0, c))) nested[1]++;
+        };
+        SquareDefer.onEvent1("OnGameStart");
+        assert nested[0] == 1 && nested[1] == 0 : "the nested square ran inline, loaded " + nested[0] + ", deferred " + nested[1];
+        assert SquareDefer.q.depth == 0 && SquareDefer.deferring : "nothing left queued, and deferral is back on after the flush";
     }
 
     static void mainMenuClears() {

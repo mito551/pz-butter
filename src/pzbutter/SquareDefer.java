@@ -92,7 +92,12 @@ public final class SquareDefer {
     }
 
     private static void flushAll() {
+        // squares a handler loads during an unlimited pass run inline: queued, they would join the same pass, which has
+        // no per-pass chunk check, and a handler chain could keep it going forever
+        boolean was = deferring;
+        deferring = false;
         try { drain(UNLIMITED); } catch (Throwable t) { guard.fail(t); }
+        finally { deferring = was; }
         q.clear();
     }
 
@@ -164,7 +169,6 @@ public final class SquareDefer {
         boolean flushing = !smoothing && inGame && q.depth > 0;
         boolean drainMode = smoothing && !onArrival;
         deferring = drainMode;
-
 
         int minFps = minFpsSetting > 0 ? minFpsSetting : world.gameFpsCap();
         double budget = sched.budget(world.paused(), inGame, frameMs, (int) Math.min(arrivals, Integer.MAX_VALUE),

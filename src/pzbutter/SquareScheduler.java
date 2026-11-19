@@ -5,7 +5,7 @@ package pzbutter;
  * game's own headroom, steps down fast and up slow, and folds the queue while the world is paused or fresh.
  */
 final class SquareScheduler {
-    /** Frames per floor bucket: the shortest native frame over the last two minutes sets the ceiling. */
+    /** Frames per floor bucket: the shortest native frame over the last two buckets (about two seconds at 60 fps) sets the ceiling. */
     static final int BUCKET_FRAMES = 60;
     /** ms over the target that counts as a slow frame. */
     static final double OVERSHOOT_MS = 1.5;
@@ -55,20 +55,12 @@ final class SquareScheduler {
         return budget;
     }
 
-    /** The three-frame typical: the minimum of the present samples, so one slow frame lowers the budget once. */
+    /** The three-frame typical: the minimum of the present samples, so a lone slow frame does not lower the budget; three in a row do. */
     double typical() {
         double t = Double.POSITIVE_INFINITY;
         if (!Double.isNaN(f1) && f1 < t) t = f1;
         if (!Double.isNaN(f2) && f2 < t) t = f2;
         if (!Double.isNaN(f3) && f3 < t) t = f3;
         return t;
-    }
-
-    void reset() {
-        budget = 0;
-        minA = Double.POSITIVE_INFINITY;
-        minB = Double.POSITIVE_INFINITY;
-        count = 0;
-        f1 = f2 = f3 = Double.NaN;
     }
 }
