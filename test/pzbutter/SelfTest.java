@@ -92,6 +92,7 @@ public final class SelfTest {
         TargetsTest.run();
         SquareQueueTest.run();
         SquareSchedulerTest.run();
+        SquareDeferTest.run();
         PreloadSafetyTest.run();
         VehTrackTest.run();
         ArchTest.run();

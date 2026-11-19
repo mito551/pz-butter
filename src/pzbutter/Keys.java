@@ -228,6 +228,11 @@ final class Keys {
         r.key("ecsLookupFast", FLAG, "false", CLIENT, false, "ecsLookupFast: the component class lookup is remembered per class. Microbenchmark: only ~10 % faster; leave off. Needs a restart.");
         r.key("profilerThreadMemo", FLAG, "false", CLIENT, false, "profilerThreadMemo: the game thread's profiler instance is remembered instead of looked up per call. Needs a restart.");
         r.key("puddleDepthFast", FLAG, "true", CLIENT, false, "puddleDepthFast: puddle vertices get their depth from plain arithmetic instead of eight thread-local lookups per square; the same values. Needs a restart.");
+        r.key("squareDefer", FLAG, "false", BOTH, false, "squareDefer: other mods' chunk and square handlers run a little later, nearest chunk first, under a small per-frame budget, so a fast drive does not turn a run of fresh chunks into one long tick.");
+        r.key("squareDeferBudgetMs", NUM, "4", BOTH, false, "squareDeferBudgetMs: the most time per frame the deferred handlers may take, 1-8 ms. The drain lowers it by itself while the frames are slow.");
+        r.key("squareDeferMinFps", NUM, "0", BOTH, false, "squareDeferMinFps: the frame rate the drain may work down to; 0 follows the game's own frame cap.");
+        r.key("squareDeferOnFoot", FLAG, "true", BOTH, false, "squareDeferOnFoot: also defer the handlers while on foot. Off runs them as they arrive when the player is not driving.");
+        r.key("squareDeferTiming", FLAG, "false", BOTH, false, "squareDeferTiming: a line a minute with the deferred squares, the drain and the stalls.");
         r.key("sleepCheckMemo", FLAG, "false", CLIENT, false, "sleepCheckMemo: \"all players asleep\" is worked out once per frame. Needs a restart.");
         r.free("#\n# Vehicles.");
         r.key("gloveBoxFix", FLAG, "false", CLIENT, false, "gloveBoxFix: a vehicle whose GloveBox part has no item container no longer throws when adding a key.");

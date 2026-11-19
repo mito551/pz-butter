@@ -1,0 +1,341 @@
+package pzbutter;
+
+import java.util.function.BooleanSupplier;
+import java.util.function.LongSupplier;
+
+/**
+ * SquareDefer: other mods' LoadGridsquare and LoadChunk handlers run a little later, nearest chunk first, under a
+ * per-frame budget, so a fast drive does not turn every freshly loaded chunk into one long tick.
+ */
+public final class SquareDefer {
+    public static final Guard guard = new Guard("squareDefer", SquareDefer::onTrip);
+
+    static final int ARRIVAL_GATE = 256, PICK_N = 16, CLOCK_EVERY = 8, SWEEP_SLICE = 64;
+    static final double HEADING_BONUS = 4000, EXIT_FLUSH_TILES = 24, MAX_TICK_BUDGET_MS = 16;
+    static final long DISCONTINUITY_NS = 5_000_000_000L, SWEEP_WINDOW_NS = 10_000_000_000L;
+    static final long STALL_NS = 33_000_000L, FREEZE_NS = 300_000_000L;
+    static final long UNLIMITED = Long.MAX_VALUE;
+
+    /** The engine, behind a seam so the gate logic can be tested without it. */
+    static abstract class World {
+        abstract boolean ownerThread();
+        abstract Object chunkOf(Object square);
+        abstract int sx(Object square);
+        abstract int sy(Object square);
+        abstract boolean hasGenerator(Object square);
+        abstract int cwx(Object chunk);
+        abstract int cwy(Object chunk);
+        /** The chunk the cell holds for that chunk's grid square; null when it has unloaded. */
+        abstract Object loadedChunk(int wx, int wy);
+        abstract boolean hasPlayer();
+        abstract double px();
+        abstract double py();
+        abstract boolean inVehicle();
+        abstract boolean paused();
+        /** The game's frame cap, or 0 on a server or when the frame rate is uncapped. */
+        abstract int gameFpsCap();
+        abstract void dispatch(String event, Object item);
+    }
+
+    static World world;
+    static BooleanSupplier lmdActive = () -> false;
+    static LongSupplier clock = System::nanoTime;
+
+    // config, written by Task 4's init/rearm from Settings
+    static boolean deferOnFoot = true, blockedByLmd, timing;
+    static double maxBudgetMs = 4;
+    static int minFpsSetting = 0;
+
+    static SquareQueue q = new SquareQueue();
+    static SquareScheduler sched = new SquareScheduler();
+    static Object dispatching, lastChunk;
+    static SquareQueue.Bucket lastBucket;
+    static boolean inGame, smoothing, deferring, onArrival, wasOnArrival, tripped;
+
+    // counters for the minute line
+    static long arrivals, arrived, deferred, ran, moved, stale, dropped, maxDepth;
+    static double lastDrainMs, longestDrainNs, budgetSumMs;
+    static long ticks, stalls, stallsWithArrivals, freezes;
+    static double lastTick, lastPx, lastPy, headingX, headingY;
+    static long windowStart, sweepLeft;
+
+    private static long[] cand = new long[PICK_N];
+    private static long lastDrainNs;
+    private static final SquareQueue.Dead DEAD = (wx, wy) -> world == null || world.loadedChunk(wx, wy) == null;
+
+    private SquareDefer() {}
+
+    /** True = skip the original handler. */
+    public static boolean onEvent(String event, Object arg) {
+        if (!guard.on || world == null) return passthrough(event);
+        switch (event) {
+            case "LoadGridsquare": return onSquare(arg);
+            case "LoadChunk": return onChunk(arg);
+            case "OnTick":
+                try { onTick(); } catch (Throwable t) { guard.fail(t); }
+                return false;
+            default: return false;
+        }
+    }
+
+    /** The world-level events: the drain on entry, the reset on the main menu. */
+    public static void onEvent1(String event) {
+        try {
+            if ("OnGameStart".equals(event) || "OnServerStarted".equals(event)) enterWorld();
+            else if ("OnMainMenuEnter".equals(event)) mainMenu();
+        } catch (Throwable t) { guard.fail(t); }
+    }
+
+    /** While the gate is off, a queue left behind still has to run: one draining tick and it is gone. */
+    private static boolean passthrough(String event) {
+        if ("OnTick".equals(event) && q.depth > 0 && world != null && world.ownerThread()) flushAll();
+        return false;
+    }
+
+    private static void flushAll() {
+        try { drain(UNLIMITED); } catch (Throwable t) { guard.fail(t); }
+        q.clear();
+    }
+
+    private static boolean onSquare(Object square) {
+        arrivals++;
+        arrived++;
+        Object chunk = world.chunkOf(square);
+        if (!world.ownerThread() || !deferring || square == dispatching || world.hasGenerator(square)) return false;
+        SquareQueue.Bucket b;
+        if (chunk == lastChunk && lastBucket != null && q.pushTo(lastBucket, square)) {
+            b = lastBucket;
+        } else {
+            b = q.bucketAt(Math.floorDiv(world.sx(square), 8), Math.floorDiv(world.sy(square), 8));
+            if (!q.pushTo(b, square)) return false;
+            lastChunk = chunk;
+            lastBucket = b;
+        }
+        deferred++;
+        if (q.depth > maxDepth) maxDepth = q.depth;
+        return true;
+    }
+
+    private static boolean onChunk(Object chunk) {
+        if (!deferring || !world.ownerThread() || chunk == dispatching) return false;
+        q.pushTail(chunk, world.cwx(chunk), world.cwy(chunk));
+        deferred++;
+        if (q.depth > maxDepth) maxDepth = q.depth;
+        return true;
+    }
+
+    private static void onTick() {
+        long now = clock.getAsLong();
+        lastChunk = null;   // chunk objects are pooled: a cached bucket is only good within one frame
+        double frameMs = Double.NaN;
+        double gap = lastTick == 0 ? -1 : (now - lastTick) / 1e6;
+        if (gap >= 0 && gap * 1e6 < DISCONTINUITY_NS) {
+            frameMs = gap;
+            sched.observe(frameMs - lastDrainMs);
+            if (inGame) {
+                if (frameMs * 1e6 >= STALL_NS) stash();
+                if (frameMs * 1e6 >= FREEZE_NS) freezes++;
+            }
+        }
+        lastTick = now;
+
+        boolean hasPlayer = world.hasPlayer();
+        double px = 0, py = 0, hx = 0, hy = 0;
+        if (hasPlayer) {
+            px = world.px();
+            py = world.py();
+            double dx = px - lastPx, dy = py - lastPy;
+            double len = Math.sqrt(dx * dx + dy * dy);
+            if (gap >= 0 && len >= 0.1) { hx = dx / len; hy = dy / len; }
+            lastPx = px;
+            lastPy = py;
+        }
+        headingX = hx;
+        headingY = hy;
+
+        boolean vehicle = world.inVehicle();
+        boolean was = onArrival;
+        // On foot with deferral off for foot traffic, the squares run as they arrive: the player is not moving fast
+        // enough for them to bunch up, and the walk is where a mod expects its handler to have run already.
+        onArrival = smoothing && inGame && !deferOnFoot && hasPlayer && !vehicle;
+        boolean flushNear = onArrival && !was && q.depth > 0;
+        boolean flushing = !smoothing && inGame && q.depth > 0;
+        boolean drainMode = smoothing && !onArrival;
+        deferring = drainMode;
+        wasOnArrival = onArrival;
+
+        int minFps = minFpsSetting > 0 ? minFpsSetting : world.gameFpsCap();
+        double budget = sched.budget(world.paused(), inGame, frameMs, (int) Math.min(arrivals, Integer.MAX_VALUE),
+                minFps, maxBudgetMs, ARRIVAL_GATE);
+        budget = Math.min(budget, MAX_TICK_BUDGET_MS);
+        budgetSumMs += budget;
+        ticks++;
+        arrivals = 0;
+        lastDrainMs = 0;
+
+        if (flushNear) flushNear(px, py);
+        if (flushing || (drainMode && budget > 0 && q.depth > 0)) {
+            long before = clock.getAsLong();
+            int n = drain((long) (budget * 1e6));
+            lastDrainMs = (clock.getAsLong() - before) / 1e6;
+            if (lastDrainMs * 1e6 > longestDrainNs) longestDrainNs = lastDrainMs * 1e6;
+            if (n > 0 && lastDrainMs * 1e6 > STALL_NS) stash();
+        }
+
+        if (inGame) {
+            if (now - windowStart >= SWEEP_WINDOW_NS) {
+                windowStart = now;
+                sweepLeft = q.n;
+            }
+            if (sweepLeft > 0) {
+                dropped += q.sweepStep(DEAD, (int) Math.min(sweepLeft, q.n), SWEEP_SLICE);
+                sweepLeft = q.sweepNext;
+            }
+        }
+    }
+
+    private static void stash() { stalls++; if (arrivals > 0) stallsWithArrivals++; }
+
+    /** Drains every bucket whose chunk centre is within the exit-flush radius of the player, with no budget. */
+    private static void flushNear(double px, double py) {
+        if (near.length < Math.max(1, q.n)) near = new long[Math.max(16, q.n * 2)];
+        int n = q.nearKeys(px, py, EXIT_FLUSH_TILES, near);
+        for (int i = 0; i < n; i++) {
+            SquareQueue.Bucket b = q.get(near[i]);
+            if (b == null) continue;
+            Object live = world.loadedChunk(b.wx, b.wy);
+            if (live == null) { dropped += q.dropBucket(near[i]); continue; }
+            drainBucket(b, live, true, 0);
+        }
+    }
+
+    private static long[] near = new long[16], done = new long[PICK_N];
+    private static int doneN;
+
+    /**
+     * Pops and dispatches this bucket's live items, stopping on a spent budget. A square whose chunk changed object
+     * was recycled into a chunk that has already loaded, and a tail whose chunk is gone is stale: neither runs.
+     */
+    private static int drainBucket(SquareQueue.Bucket b, Object live, boolean unlimited, long end) {
+        int n = 0, since = 0;
+        while (true) {
+            Object item = q.popFrom(b);
+            if (item == null) return n;
+            boolean tail = q.lastPopTail;
+            if (tail ? item != live : world.chunkOf(item) != live) {
+                if (tail) stale++; else moved++;
+                continue;
+            }
+            dispatching = item;
+            try { world.dispatch(tail ? "LoadChunk" : "LoadGridsquare", item); }
+            finally { dispatching = null; }
+            n++;
+            ran++;
+            if (!unlimited && ++since >= CLOCK_EVERY) {
+                since = 0;
+                if (clock.getAsLong() >= end) return n;
+            }
+        }
+    }
+
+    /** One draining pass: up to PICK_N nearest chunks at a time, stopping when the budget is spent. */
+    static int drain(long budgetNs) {
+        if (q.depth == 0 || world == null) return 0;
+        boolean unlimited = budgetNs == UNLIMITED;
+        long end = unlimited ? Long.MAX_VALUE : clock.getAsLong() + budgetNs;
+        boolean hasPlayer = world.hasPlayer();
+        double px = hasPlayer ? world.px() : 0, py = hasPlayer ? world.py() : 0;
+        int nc = 0, ci = 0, dispatched = 0;
+        doneN = 0;
+        while (q.depth > 0) {
+            if (!unlimited && clock.getAsLong() >= end) break;
+            if (ci >= nc) {
+                if (hasPlayer) {
+                    nc = q.pickN(px, py, headingX, headingY, HEADING_BONUS, cand, PICK_N);
+                } else {
+                    long k = q.anyKey();
+                    nc = k == SquareQueue.NONE ? 0 : 1;
+                    if (nc == 1) cand[0] = k;
+                }
+                if (nc == 0) break;
+                // a handler may load squares of a chunk this pass has already drained: those wait for the next frame,
+                // so one frame's work stays bounded and a chain of handlers cannot feed itself forever
+                if (!unlimited) {
+                    int kept = 0;
+                    for (int i = 0; i < nc; i++) if (!seen(cand[i])) cand[kept++] = cand[i];
+                    nc = kept;
+                }
+                ci = 0;
+                if (nc == 0) break;
+            }
+            long key = cand[ci++];
+            SquareQueue.Bucket b = q.get(key);
+            if (b == null) continue;
+            Object live = world.loadedChunk(b.wx, b.wy);
+            if (live == null) { dropped += q.dropBucket(key); continue; }
+            dispatched += drainBucket(b, live, unlimited, end);
+            if (!unlimited && clock.getAsLong() >= end) break;
+        }
+        return dispatched;
+    }
+
+    /** True when this pass already drained that chunk; records it otherwise. */
+    private static boolean seen(long key) {
+        for (int i = 0; i < doneN; i++) if (done[i] == key) return true;
+        if (doneN == done.length) done = java.util.Arrays.copyOf(done, doneN * 2);
+        done[doneN++] = key;
+        return false;
+    }
+
+    /** The world has just loaded: everything queued during the load runs now, where there is no frame to spoil. */
+    private static void enterWorld() {
+        blockedByLmd = lmdActive.getAsBoolean();
+        if (blockedByLmd) {
+            deferring = false;
+            q.clear();
+            Log.say("squareDefer: Let Me Drive! is on, so its own smoothing keeps the squares");
+            return;
+        }
+        long before = clock.getAsLong();
+        int n = q.depth;
+        flushAll();
+        inGame = true;
+        smoothing = guard.on && !blockedByLmd;
+        deferring = smoothing;
+        onArrival = wasOnArrival = false;
+        lastTick = 0;
+        arrivals = 0;
+        lastPx = lastPy = 0;
+        headingX = headingY = 0;
+        windowStart = 0;
+        sweepLeft = 0;
+        Log.say("squareDefer: starting area " + n + " squares in " + Fmt.f1((clock.getAsLong() - before) / 1e6) + " ms");
+    }
+
+    static void mainMenu() {
+        q.clear();
+        q = new SquareQueue();
+        sched = new SquareScheduler();
+        inGame = false;
+        smoothing = deferring = false;
+        onArrival = wasOnArrival = tripped = false;
+        dispatching = lastChunk = null;
+        lastBucket = null;
+        arrivals = arrived = deferred = ran = moved = stale = dropped = 0;
+        maxDepth = 0;
+        lastDrainMs = longestDrainNs = budgetSumMs = 0;
+        ticks = stalls = stallsWithArrivals = freezes = 0;
+        lastTick = lastPx = lastPy = headingX = headingY = 0;
+        windowStart = sweepLeft = 0;
+        guard.rearm();
+    }
+
+    private static void onTrip() { tripped = true; }
+
+    /** Reads the settings and arms the gate; Task 4 calls this from init, and the guard calls it on a trip. */
+    static void rearm() {
+        guard.arm();
+        smoothing = guard.on && !blockedByLmd;
+        deferring = smoothing && inGame;
+    }
+}
