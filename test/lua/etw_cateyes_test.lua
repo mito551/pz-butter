@@ -109,4 +109,15 @@ modData.CatEyesCounter = 0
 ev.EveryOneMinute.fire()
 assert(modData.CatEyesCounter == luaSum, "nil from Java falls back to the Lua loop")
 
+-- 4. gaining Cat Eyes takes catEyes off the minute lane it was registered on (jar present)
+local lane = {}
+etwPerfMinuteRegister = function(fn) lane[#lane + 1] = fn end
+etwPerfMinuteUnregister = function(fn) for i = #lane, 1, -1 do if lane[i] == fn then table.remove(lane, i) end end end
+ev.OnCreatePlayer.fire(0, player)
+assert(#lane == 1, "catEyes on the lane")
+package.loaded.ETW_CommonFunctions.processTraitChange = function() return true end
+modData.CatEyesCounter = SandboxVars.EvolvingTraitsWorld.CatEyesCounter
+lane[1]()
+assert(#lane == 0, "catEyes still on the minute lane after the trait was gained")
+
 print("etw_cateyes_test: ok")

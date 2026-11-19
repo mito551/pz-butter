@@ -103,7 +103,7 @@ local function applyCatEyesProgress(player, progressIncrease, isKill)
 		positiveTrait = true,
 		gainingTrait = true,
 	}) then
-		Events.EveryOneMinute.Remove(catEyes) -- PZ Butter: ETW-3: minute lane instead of the event
+		ETW_PerfTick.unregisterMinute(catEyes) -- PZ Butter: ETW-3: off the minute lane it was registered on
 	end
 end
 
