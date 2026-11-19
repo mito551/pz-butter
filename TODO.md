@@ -10,12 +10,12 @@
 - [ ] Decide by the 2 % rule of Plan 24 Task 5. A win in either setting with no loss in the other and a clean look test → `rainTiles` goes on by default (template, `ON_BY_DEFAULT`, the test's key lists, `SETTINGS.md`). Otherwise it stays off. If the game thread gained but fps did not move, the render thread is the limit in rain: record that, it is the entry condition for stage 2.
 - [ ] Write the table and the decision into `docs/plans/2026-11-15-plan-26-progress.md` (private docs worktree).
 
-### Plan 27 — puddleDepthFast (`plan-27-puddle-depth` @402d630)
+### Plan 27 — puddleDepthFast (`plan-27-puddle-depth` @3143d25)
 
 - [ ] In-game check owed per the plan's ledger: drive and walk through puddles with the key on and off, at zoom 1 and the widest zoom, in rain and after it; puddle edges, depth fade and reflections must look identical. Any difference → the key goes back off.
-- [ ] Confirm the 17 % bench win shows as no regression in the frame log (puddle rendering is a small share of a frame; a flat frame log is expected and fine).
+- [ ] Confirm the ~15 % bench win shows as no regression in the frame log (puddle rendering is a small share of a frame; a flat frame log is expected and fine).
 
-### Plan 28 — squareDefer (`plan-28-square-defer` @597abcf), checks (a)–(f)
+### Plan 28 — squareDefer (`plan-28-square-defer` @ad749bb), checks (a)–(f)
 
 - [ ] **(a) Single player:** a fast drive on a long road with the full mod list. The frame log shows fewer frames over 33 ms than with `squareDefer=false`, and with `squareDeferTiming=true` the queue depth rises and drains.
 - [ ] **(b)** Step out with a backlog; open the world map with a backlog.
@@ -30,10 +30,10 @@
 Command Code credits are exhausted, so no reviewer subagent can run on that provider. Reviews are dispatched on the same model as this session instead.
 
 - [ ] Plan 26 phase review — `plan-26/.superpowers/sdd/2026-11-15-pz-butter-plan-26-rain-tiles/review-ff73953..0c6723d.diff`
-- [x] Plan 27 phase review — `plan-27/.superpowers/sdd/2026-11-15-pz-butter-plan-27-puddle-depth/review-ea570fa..402d630.diff`
+- [x] Plan 27 phase review — `plan-27/.superpowers/sdd/2026-11-15-pz-butter-plan-27-puddle-depth/review-ea570fa..402d630.diff` (fixes 3143d25)
 - [x] Plan 28 phase review — `plan-28/.superpowers/sdd/2026-11-18-pz-butter-plan-28-square-defer/review-402d630..7a22782.diff` (plus 597abcf, the enterWorld invariant commit)
 - [x] 24f world-io — `plan-24f/.superpowers/sdd/2026-11-10-pz-butter-plan-24f-world-io/review-0c6b78f..a20976d.diff`
-- [ ] 24g quality-governor — `plan-24g/.superpowers/sdd/2026-11-10-pz-butter-plan-24g-quality-governor/review-a20976d..69fb54a.diff`
+- [x] 24g quality-governor — `plan-24g/.superpowers/sdd/2026-11-10-pz-butter-plan-24g-quality-governor/review-a20976d..69fb54a.diff` (fixes 800d861)
 - [x] 24c+24d spike-spans + bench — `plan-24b/.superpowers/sdd/2026-11-10-pz-butter-plan-24d-bench/review-189d603..82281a6.diff`
 
 ## 24c+24d review follow-ups (diagnostics only — no gameplay effect)
