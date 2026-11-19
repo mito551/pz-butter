@@ -39,6 +39,7 @@ final class WorldTest {
         rainHiddenEverywhere();
         rainBufferGrows();
         rainExpansionMatchesDirectPack();
+        rainGridDisarmedAtFrameStart();
     }
 
     // Plan 26 Task 1 (rainTiles)
@@ -110,6 +111,21 @@ final class WorldTest {
         for (int p : pos) if (b.getFloat(p + 44) != 0f) got.add(java.util.Arrays.toString(rainRead(b, p)));
         java.util.Collections.sort(want); java.util.Collections.sort(got);
         assert want.equals(got) : want.size() + " vs " + got.size();
+    }
+
+    // Plan 26 Task 2: a grid is used once, and a new frame drops an unused one
+    static void rainGridDisarmedAtFrameStart() {
+        try {
+            Object drawer = new Object();
+            assert RainTiles.take(drawer) == null;
+            RainTiles.arm(drawer, new int[] {5, 4, -100, -482}, 512, 256, 1920, 1080);
+            RainTiles.Cells c = RainTiles.take(drawer);
+            assert c != null && c.nx == 5 && c.ny == 4 && c.startX == -100 && c.startY == -482 && c.w == 512 && c.h == 256 && c.screenW == 1920 && c.screenH == 1080;
+            assert RainTiles.take(drawer) == null;                 // used once
+            RainTiles.arm(drawer, new int[] {5, 4, 0, 0}, 512, 256, 1920, 1080);
+            RainTiles.startFrame(drawer);                          // the frame ended without a draw
+            assert RainTiles.take(drawer) == null;
+        } finally { RainTiles.cells.clear(); }
     }
 
     // stock's int-shifted store: square i sets bit (i & 31) of an int, which sign-extends into the long
@@ -245,7 +261,7 @@ final class WorldTest {
     static void plan5aKeysOffByDefault() {
         Settings.load(SelfTest.write("enabled=true\n"));
         for (String k : new String[] {"occlusionSkipLightingOnly", "lightInfoOncePerFrame", "cutawayInvalidateChanged", "cutawayVisitPrefilter",
-                                      "cutawayFast", "rainSplashesFast", "weatherMaskIdleSkip", "puddleEarlyZ", "fogEarlyZ"})
+                                      "cutawayFast", "rainSplashesFast", "rainTiles", "weatherMaskIdleSkip", "puddleEarlyZ", "fogEarlyZ"})
             assert !Settings.flag(k) : k;
         for (String k : new String[] {"lightSwitchCheckFrames", "lightingFps", "gridStackInterval", "roofHideDebounceFrames", "cutawayRadius"})
             assert Settings.num(k, 0, 0, 1000) == 0 : k;

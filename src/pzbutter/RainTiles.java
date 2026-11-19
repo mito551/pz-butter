@@ -1,7 +1,9 @@
 package pzbutter;
 
+import java.lang.invoke.VarHandle;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.util.concurrent.ConcurrentHashMap;
 
 /** Plan 26 stage 1: the game thread packs each rain or snow particle once, and the render thread
  *  copies it to every cell where it is on screen. Pure math here; the hooks are in Task 2. */
@@ -65,4 +67,103 @@ final class RainTiles {
         if (first) b.putFloat(pos + 44, 0f);   // nowhere on screen: draw nothing
         return writePos;
     }
+
+    // ---------------------------------------------------------------- hooks (Task 2)
+
+    static final Guard guard = new Guard("rainTiles");
+
+    /** The cell grid one packing produced, for one drawer; armed until that drawer has drawn once. */
+    static final class Cells {
+        volatile boolean armed;
+        int nx, ny, startX, startY, w, h, screenW, screenH;
+    }
+
+    static final ConcurrentHashMap<Object, Cells> cells = new ConcurrentHashMap<>();
+
+    static VarHandle rectId, rectParticles, alpha, fxInstance, fxDebugBounds, drawerBuffer, drawerLists;
+    static long frames, copies;
+
+    static void arm(Object drawer, int[] grid, int w, int h, int screenW, int screenH) {
+        Cells c = cells.computeIfAbsent(drawer, k -> new Cells());
+        c.nx = grid[0]; c.ny = grid[1]; c.startX = grid[2]; c.startY = grid[3];
+        c.w = w; c.h = h; c.screenW = screenW; c.screenH = screenH;
+        c.armed = true;
+    }
+
+    /** Game thread: a new frame for this drawer starts; an unused grid is dropped. */
+    static void startFrame(Object drawer) { disarm(drawer); }
+
+    static void disarm(Object drawer) {
+        Cells c = cells.get(drawer);
+        if (c != null) c.armed = false;
+    }
+
+    /** The drawer's grid and clears its armed flag; null when nothing was packed for it. */
+    static Cells take(Object drawer) {
+        Cells c = cells.get(drawer);
+        if (c == null || !c.armed) return null;
+        c.armed = false;
+        return c;
+    }
+
+    static void init() {
+        guard.on = guard.arm();
+        if (!guard.on) return;
+        if (!Main.classPresent("zombie.iso.weather.fx.ParticleRectangle") || !Main.classPresent("zombie.iso.weather.fx.WeatherParticleDrawer")) {
+            guard.on = false;
+            Log.say("rainTiles off: the particle classes are not there");
+            return;
+        }
+        rectId = Game.field(zombie.iso.weather.fx.ParticleRectangle.class, "id", int.class);
+        rectParticles = Game.field(zombie.iso.weather.fx.ParticleRectangle.class, "particles", zombie.iso.weather.fx.WeatherParticle[].class);
+        alpha = Game.field(zombie.iso.weather.fx.WeatherParticle.class, "renderAlpha", float.class);
+        fxInstance = Game.staticField(zombie.iso.weather.fx.IsoWeatherFX.class, "instance", zombie.iso.weather.fx.IsoWeatherFX.class);
+        fxDebugBounds = Game.staticField(zombie.iso.weather.fx.IsoWeatherFX.class, "debugBounds", boolean.class);
+        drawerBuffer = Game.field(zombie.iso.weather.fx.WeatherParticleDrawer.class, "particleBuffer", ByteBuffer.class);
+        drawerLists = Game.field(zombie.iso.weather.fx.WeatherParticleDrawer.class, "particlesByTexture", gnu.trove.list.array.TIntArrayList[].class);
+        for (var h : new VarHandle[] {rectId, rectParticles, alpha, fxInstance, fxDebugBounds, drawerBuffer, drawerLists})
+            if (h == null) { guard.on = false; Log.say("rainTiles off: a game member was not found"); return; }
+    }
+
+    /** Game thread: pack the particles at origin and remember the grid; true skips stock's cell loop. */
+    static boolean pack(zombie.iso.weather.fx.ParticleRectangle rect) {
+        if (!zombie.core.PerformanceSettings.fboRenderChunk) return false;
+        if ((boolean) fxDebugBounds.get()) return false;
+        if (fxInstance.get() == null) return false;
+        int id = (int) rectId.get(rect);
+        if (id != zombie.iso.weather.fx.IsoWeatherFX.rainId && id != zombie.iso.weather.fx.IsoWeatherFX.snowId) return false;
+        var fs = zombie.iso.IsoCamera.frameState;
+        int[] g = grid(fs.offscreenWidth, fs.offscreenHeight, rect.getWidth(), rect.getHeight(), fs.offX, fs.offY);
+        zombie.core.SpriteRenderer.instance.StartShader(0, fs.playerIndex);
+        for (zombie.iso.weather.fx.WeatherParticle p : (zombie.iso.weather.fx.WeatherParticle[]) rectParticles.get(rect))
+            if ((float) alpha.get(p) > 0f) p.render(0f, 0f);
+        arm(((zombie.iso.weather.fx.IsoWeatherFX) fxInstance.get()).getDrawer(id), g, rect.getWidth(), rect.getHeight(), fs.offscreenWidth, fs.offscreenHeight);
+        return true;
+    }
+
+    /** Render thread: expand the packed template into every cell where each particle is on screen. */
+    static void draw(Object drawer) {
+        Cells c = take(drawer);
+        if (c == null) return;
+        ByteBuffer b = (ByteBuffer) drawerBuffer.get(drawer);
+        int end = b.limit();
+        if (end == 0) return;
+        int[] g = {c.nx, c.ny, c.startX, c.startY};
+        b.limit(b.capacity());
+        int write = end;
+        for (gnu.trove.list.array.TIntArrayList list : (gnu.trove.list.array.TIntArrayList[]) drawerLists.get(drawer)) {
+            int n = list.size();
+            for (int j = 0; j < n; j++) {
+                b = ensure(b, write, write + (c.nx + 1) * (c.ny + 1) * BYTES);
+                write = expandEntry(b, list.get(j), write, g, c.w, c.h, c.screenW, c.screenH, list::add);
+            }
+        }
+        b.position(0);
+        b.limit(write);
+        if (b != drawerBuffer.get(drawer)) drawerBuffer.set(drawer, b);
+        frames++;
+        copies += (write - end) / BYTES;
+    }
+
+    static String status() { return String.format(java.util.Locale.ROOT, "rainTiles: %d draws, %d copies made on the render thread", frames, copies); }
 }

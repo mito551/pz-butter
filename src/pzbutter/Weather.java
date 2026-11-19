@@ -35,6 +35,7 @@ final class Weather {
             Main.classPresent("zombie.iso.weather.fx.WeatherFxMask");
             fxInstance = Game.staticField(IsoWeatherFX.class, "instance", IsoWeatherFX.class);
         }
+        RainTiles.init();
     }
 
     /**

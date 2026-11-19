@@ -126,6 +126,7 @@ LuaPatches.HasData	luaBreakpointSkip
 LuaPatches.HasReadData	luaBreakpointSkip
 LuaPatches.Iterate	uiCensus,uiRetained,uiRetainCheck
 LuaPatches.ListWalk	luaListWalk
+LuaPatches.LoadMods	mod:PZButter_Mods.list
 LuaPatches.LoadStream	luaInternConstants
 LuaPatches.LoadString	luaInternConstants
 LuaPatches.LoadedIndex	luaRequireIndex
@@ -274,7 +275,10 @@ WorldPatches.DoorNpe	doorToggleNpeGuard
 WorldPatches.IngameEnter	lightingFps
 WorldPatches.LightInfoStamp	lightInfoOncePerFrame
 WorldPatches.OccluderReplay	cutawayFast
+WorldPatches.RainDraw	rainTiles
+WorldPatches.RainRect	rainTiles
 WorldPatches.RainSplashes	rainSplashesFast
+WorldPatches.RainStart	rainTiles
 WorldPatches.SwitchPower	lightSwitchCheckFrames
 WorldPatches.WeatherMask	weatherMaskIdleSkip
 ZombiePatches.AnimCopyParent	zombieAnimDistantSkip,zombieBoneSkipOffscreen
@@ -298,4 +302,3 @@ ZombiePatches.StatsGet	statsNoBox
 ZombiePatches.UpdateLos	playerLosFast,entityTiming
 ZombiePatches.VocalsAdd	zombieVocalSet
 ZombiePatches.VocalsTick	zombieVocalSet
-LuaPatches.LoadMods	mod:PZButter_Mods.list

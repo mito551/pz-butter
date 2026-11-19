@@ -111,6 +111,7 @@ final class Keys {
         r.key("cutawayRadius", NUM, "0", CLIENT, false, "cutawayRadius: cutaway wall checks only reach chunks this close to you (0 = stock; 6); only far zoomed-out views change.");
         r.key("cutawayFast", FLAG, "false", CLIENT, false, "cutawayFast: clean chunks reuse their stored cutaway occluder masks instead of testing every square again.");
         r.key("rainSplashesFast", FLAG, "false", CLIENT, false, "rainSplashesFast: rain splashes start by skipping idle squares with a local random generator; the same odds, with less work per frame.");
+        r.key("rainTiles", FLAG, "false", CLIENT, false, "rainTiles: rain and snow particles are packed once per frame; the copies for the other screen cells are made on the render thread.");
         r.key("weatherMaskIdleSkip", FLAG, "false", CLIENT, false, "weatherMaskIdleSkip: with no clouds, fog or precipitation active (and none fading out), the weather mask is not drawn.");
         r.key("puddleEarlyZ", FLAG, "false", CLIENT, false, "puddleEarlyZ: puddles take their depth from the vertex, so hidden wet ground is rejected before the costly shader; the look is the same.");
         r.key("fogEarlyZ", FLAG, "false", CLIENT, false, "fogEarlyZ: fog takes its depth from the vertex, so hidden fog is rejected before the costly shader; the look is the same.");
