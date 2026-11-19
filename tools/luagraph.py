@@ -15,7 +15,6 @@ KEYWORDS = {
     'nil', 'not', 'or', 'repeat', 'return', 'then', 'true', 'until', 'while',
 }
 
-NAME_START = re.compile(r'[A-Za-z_]')
 NAME = re.compile(r'[A-Za-z_][A-Za-z0-9_]*')
 NUMBER = re.compile(r'0[xX][0-9a-fA-F]+|[0-9]+\.?[0-9]*([eE][-+]?[0-9]+)?|\.[0-9]+([eE][-+]?[0-9]+)?')
 
@@ -113,7 +112,8 @@ def facts(text):
     writes, reads, events, requires, calls = set(), set(), set(), [], set()
     scopes = [set()]
     pending_header = False      # a for/while header is open, so its `do` does not push a block
-    depth = 0                   # () and [] nesting: a name inside is not a statement start
+    local_function = None       # the name `local function` introduced: a local, not a global write
+    brace = 0                   # open `{`: a name inside a table constructor is a key, not a statement
 
     def is_local(name):
         return any(name in s for s in scopes)
@@ -147,9 +147,11 @@ def facts(text):
             elif value == 'local':
                 j = i + 1
                 if j < n and toks[j][0] == 'keyword' and toks[j][1] == 'function':
+                    # `local function f` names a local; leave `function` to the loop so it pushes
+                    # the body's scope and registers its parameters. Do not advance i here.
                     if j + 1 < n and toks[j + 1][0] == 'name':
                         local(toks[j + 1][1])
-                    i += 1
+                        local_function = toks[j + 1][1]
                 else:
                     while j < n:
                         k, v, _ = toks[j]
@@ -158,8 +160,6 @@ def facts(text):
                         elif not (k == 'op' and v == ','):
                             break
                         j += 1
-            elif value == 'for':
-                pass
             if value == 'for':
                 # for i = 1, n / for k, v in pairs(t)
                 j = i + 1
@@ -170,12 +170,17 @@ def facts(text):
                     else:
                         break
             if value == 'function':
-                # parameters of a named or anonymous function
+                # parameters of a named or anonymous function; `X:y()` gets an implicit `self`
                 j = i + 1
+                implicit_self = False
                 while j < n and (toks[j][0] == 'name' or (toks[j][0] == 'op' and toks[j][1] in '.:')):
+                    if toks[j][0] == 'op' and toks[j][1] == ':':
+                        implicit_self = True
                     j += 1
                 if j < n and toks[j][0] == 'op' and toks[j][1] == '(':
                     j += 1
+                    if implicit_self:
+                        local('self')
                     while j < n and toks[j][0] == 'name':
                         local(toks[j][1])
                         j += 1
@@ -187,10 +192,12 @@ def facts(text):
             continue
 
         if kind == 'op':
-            if value in '([':
-                depth += 1
-            elif value in ')]':
-                depth = max(0, depth - 1)
+            # Only `{` suppresses: `()` and `[]` may hold a function body whose statements are real
+            # (Events.OnTick.Add(function() MYGLOBAL = 1 end)); `{` always opens a table constructor.
+            if value == '{':
+                brace += 1
+            elif value == '}':
+                brace = max(0, brace - 1)
             i += 1
             continue
 
@@ -200,7 +207,6 @@ def facts(text):
 
         # a name here
         after_dot = prev is not None and prev[0] == 'op' and prev[1] in '.:'
-        field_of_new = nxt is not None and nxt[0] == 'op' and nxt[1] in '.:' and not after_dot
 
         if value == 'require' and not is_local('require'):
             j = i + 1
@@ -224,11 +230,14 @@ def facts(text):
         defined_by_function = prev is not None and prev[0] == 'keyword' and prev[1] == 'function'
 
         if defined_by_function:
-            writes.add(value)
+            if value == local_function:
+                local_function = None
+            else:
+                writes.add(value)
             i += 1
             continue
 
-        statement_start = _statement_start(toks, i, depth)
+        statement_start = _statement_start(toks, i, brace)
         assignment = _assignment_base(toks, i)
 
         if assignment is not None and statement_start and not is_local(assignment):
@@ -236,7 +245,7 @@ def facts(text):
         elif is_local(value):
             pass
         else:
-            key_of_table = depth > 0 and nxt is not None and nxt[0] == 'op' and nxt[1] == '='
+            key_of_table = brace > 0 and nxt is not None and nxt[0] == 'op' and nxt[1] == '='
             if not key_of_table:
                 reads.add(value)
                 if nxt is not None and nxt[0] == 'op' and nxt[1] == '(':
@@ -252,15 +261,19 @@ def facts(text):
     }
 
 
-def _statement_start(toks, i, depth):
+def _statement_start(toks, i, brace):
     """True when the name at i begins a statement (not a table key or an expression)."""
+    if brace > 0:
+        return False
     if i == 0:
         return True
     prev = toks[i - 1]
     _, _, line = toks[i]
-    if prev[2] < line and depth == 0:
+    if prev[2] < line:
         return True
-    if prev[0] == 'op' and prev[1] == ';':
+    if prev[0] == 'op' and prev[1] in (';', ')', '}'):
+        # nothing follows a closed call or table constructor inside an expression, so a name here
+        # starts a statement (`function f() X = 1 end`, `local t = {} X = 1`)
         return True
     return prev[0] == 'keyword' and prev[1] in ('then', 'do', 'else', 'end', 'repeat')
 
@@ -309,7 +322,7 @@ class UnionFind:
             self.parent[rb] = ra
 
 
-def lua_dirs(root, ident):
+def lua_dirs(root):
     """Every media/lua folder the game would load for build 42 under a mod folder."""
     out = []
     for dirpath, dirnames, _ in os.walk(root):
@@ -317,6 +330,28 @@ def lua_dirs(root, ident):
             out.append(dirpath)
         dirnames.sort()
     return out
+
+
+def _mod_root(folder):
+    """The mod's root: the <Name> folder under its mods/ directory. A mod.info may sit in a version
+    subfolder (AMGeneralTankerFunctionality/42.20/mod.info) while its Lua lives in common/media/lua."""
+    path = folder
+    while True:
+        parent = os.path.dirname(path)
+        if not parent or parent == path:
+            return folder
+        if os.path.basename(parent) == 'mods':
+            return path
+        path = parent
+
+
+def workshop_id(folder):
+    """The numeric Workshop item id a mod folder sits under, or None for a local mod."""
+    parts = [x for x in os.path.realpath(folder).replace('\\', '/').split('/') if x]
+    for part in reversed(parts):
+        if part.isdigit() and len(part) >= 9:
+            return part
+    return None
 
 
 def resolve_mod(ident, workshop, local):
@@ -334,7 +369,7 @@ def resolve_mod(ident, workshop, local):
                 continue
             dirnames.sort()
             if 'mod.info' in files and _info_id(os.path.join(root, 'mod.info')) == ident:
-                return root
+                return _mod_root(root)
     return None
 
 
@@ -447,10 +482,22 @@ def run(argv):
 
     credits = set() if a.include_credited else credited_ids(a.credits)
     ids = active_ids(a.mods)
-    skipped = len([i for i in ids if i in credits])
-    wanted = [i for i in ids if i not in credits]
+    folders, missing = {}, []
+    for ident in ids:
+        folder = resolve_mod(ident, a.workshop, a.local)
+        if folder:
+            folders[ident] = folder
+        else:
+            missing.append(ident)
+    # The clean room is per Workshop item: default.txt lists mod names, CREDITS.md lists numeric ids,
+    # so the comparison must go through the folder a name resolves to.
+    credited = {i: workshop_id(f) in credits for i, f in folders.items()} if credits else {}
+    skipped = sum(1 for v in credited.values() if v)
+    wanted = [i for i in folders if not credited.get(i)]
 
-    vanilla_dirs = lua_dirs(a.vanilla, 'vanilla') or [a.vanilla]
+    vanilla_dirs = lua_dirs(a.vanilla)
+    if not vanilla_dirs:
+        raise SystemExit('luagraph: no media/lua under --vanilla %s; the vanilla separation would be empty' % a.vanilla)
     vanilla_files, vanilla_unparsed = scan_files(vanilla_dirs)
     vanilla_writes = set()
     for _, f in vanilla_files:
@@ -460,10 +507,8 @@ def run(argv):
     paths_to_mod = {}
     unparsed = vanilla_unparsed
     for ident in wanted:
-        folder = resolve_mod(ident, a.workshop, a.local)
-        if not folder:
-            continue
-        files, bad = scan_files(lua_dirs(folder, ident))
+        folder = folders[ident]
+        files, bad = scan_files(lua_dirs(folder))
         unparsed += bad
         w, r, e, req = set(), set(), set(), []
         for path, f in files:
@@ -522,26 +567,33 @@ def run(argv):
     uf = UnionFind()
     for m in mods:
         uf.find(m)
-    cross = 0
     for (x, y), w in weights.items():
         if w >= a.min_weight:
             uf.union(x, y)
-    for (x, y), w in weights.items():
-        if w < a.min_weight:
-            cross += 1
+    cross = sum(1 for (x, y) in weights if uf.find(x) != uf.find(y))
 
     groups = {}
     for m in mods:
         groups.setdefault(uf.find(m), []).append(m)
     costs = read_costs(a.costs)
+    cost_key = {}
+    for m in mods:
+        for p in mod_paths[m]:
+            cost_key.setdefault(_path_key(p), []).append(p)
     clusters = []
     for root, members in sorted(groups.items(), key=lambda kv: (-len(kv[1]), kv[1])):
         members = sorted(members)
         ms = 0.0
+        seen_cost = set()
         for m in members:
             for p in mod_paths[m]:
+                if p in seen_cost:
+                    continue
+                seen_cost.add(p)
                 v = costs.get(_path_key(p))
-                if v:
+                # two mods may ship the same relative path, and one lua.out line matches both;
+                # charge it once per path key, not once per mod
+                if v and cost_key[_path_key(p)][0] == p:
                     ms += v
         events = {}
         for m in members:
@@ -555,9 +607,12 @@ def run(argv):
         })
 
     total_files = sum(mod_files.values())
-    largest = clusters[0]['files'] / total_files if total_files else 0.0
+    biggest = max(clusters, key=lambda c: c['files']) if clusters else None
+    largest = biggest['files'] / total_files if total_files else 0.0
     if clusters and largest > 0.5:
         verdict = 'drop'
+    elif a.costs and not costs:
+        verdict = 'needs costs'          # the hand-off file was there but no line parsed; not a result
     elif a.costs and not any(c['ms_per_s'] >= 60.0 for c in clusters):
         verdict = 'drop'
     elif not a.costs:
@@ -567,6 +622,7 @@ def run(argv):
 
     result = {
         'mods': len(mods),
+        'missing': sorted(missing),
         'skipped': skipped,
         'unparsed': unparsed,
         'clusters': clusters,
@@ -587,11 +643,17 @@ def run(argv):
 
 
 def report(r, min_weight):
-    out = ['mods: %d scanned, %d skipped (credited), %d files unparsed'
-           % (r['mods'], r['skipped'], r['unparsed'])]
+    out = ['mods: %d scanned, %d skipped (credited), %d missing, %d files unparsed'
+           % (r['mods'], r['skipped'], len(r.get('missing', [])), r['unparsed'])]
     largest = max((len(c['mods']) for c in r['clusters']), default=0)
-    out.append('clusters: %d; largest %d mods; %d cross-cluster edges at min-weight %d'
-               % (len(r['clusters']), largest, r['cross_edges'], min_weight))
+    files = max((c['files'] for c in r['clusters']), default=0)
+    total = sum(c['files'] for c in r['clusters'])
+    out.append('clusters: %d; largest %d mods; largest cluster %d of %d files; %d cross-cluster edges at min-weight %d'
+               % (len(r['clusters']), largest, files, total, r['cross_edges'], min_weight))
+    vr = r.get('vanilla_reads') or {}
+    if vr:
+        out.append('vanilla reads: %d of %d mods read a name only vanilla writes'
+                   % (sum(1 for n in vr.values() if n), len(vr)))
     for c in r['clusters']:
         ev = ', '.join('%s %d' % kv for kv in c['events'].items()) or 'none'
         cost = '  %.1f ms/s' % c['ms_per_s'] if c['ms_per_s'] else ''

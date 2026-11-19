@@ -61,6 +61,7 @@ class Layout:
         self.vanilla = os.path.join(self.root, 'vanilla')
         os.makedirs(self.workshop)
         os.makedirs(self.vanilla)
+        self.vanilla_file('client/vanilla.lua', 'Vanilla = 1')
         self.credits = os.path.join(self.root, 'CREDITS.md')
 
     def mod(self, ident, files, workshop=True):
@@ -75,7 +76,7 @@ class Layout:
         return lua
 
     def vanilla_file(self, path, text):
-        full = os.path.join(self.vanilla, path)
+        full = os.path.join(self.vanilla, 'media', 'lua', path)
         os.makedirs(os.path.dirname(full), exist_ok=True)
         with open(full, 'w') as f:
             f.write(text)
@@ -164,6 +165,61 @@ class GraphTest(unittest.TestCase):
         r = self.lay.scan(['A', '999999999'])
         self.assertEqual(r['skipped'], 1)
         self.assertEqual(r['mods'], 1)
+
+    def test_credits_skipped_by_workshop_folder(self):
+        # default.txt lists mod names, CREDITS.md numeric ids: the skip must go through the folder
+        self.lay.mod('A', {'client/a.lua': 'AOnly = 1'})
+        self.lay.mod('222222222', {'client/x.lua': 'Foo = 1'})
+        # a local mod listed by name, credited under another item id
+        self.lay.mod('Amber', {'client/y.lua': 'Bar = 1'}, workshop=False)
+        os.symlink(os.path.join(self.lay.workshop, '222222222'),
+                   os.path.join(self.lay.root, 'local', '222222222'), target_is_directory=True)
+        with open(self.lay.credits, 'w') as f:
+            f.write('| 222222222 | Some Mod | credited |\n')
+        r = self.lay.scan(['A', '222222222'])
+        self.assertEqual(r['skipped'], 1)
+        self.assertEqual(r['mods'], 1)
+
+    def test_missing_mods_counted(self):
+        self.lay.mod('A', {'client/a.lua': 'AOnly = 1'})
+        r = self.lay.scan(['A', 'NoSuchMod'])
+        self.assertEqual(r['missing'], ['NoSuchMod'])
+
+    def test_version_folder_resolves_to_mod_root(self):
+        # a mod.info in 42.20/ while the Lua is in common/media/lua
+        base = os.path.join(self.lay.workshop, '333333333', 'mods', 'Versioned')
+        os.makedirs(os.path.join(base, '42.20'))
+        with open(os.path.join(base, '42.20', 'mod.info'), 'w') as f:
+            f.write('id=Versioned\n')
+        lua = os.path.join(base, 'common', 'media', 'lua', 'client')
+        os.makedirs(lua)
+        with open(os.path.join(lua, 'v.lua'), 'w') as f:
+            f.write('VersionedOnly = 1\n')
+        r = self.lay.scan(['Versioned'])
+        self.assertEqual(r['mod_writes']['Versioned'], ['VersionedOnly'])
+
+    def test_cross_edges_are_between_final_clusters(self):
+        # two mods that share nothing must not be joined, and the count must be a measurement
+        self.lay.mod('A', {'client/a.lua': 'AOnly = 1'})
+        self.lay.mod('B', {'client/b.lua': 'BOnly = 1'})
+        r = self.lay.scan(['A', 'B'])
+        self.assertEqual(r['cross_edges'], 0)
+        self.assertEqual(len(r['clusters']), 2)
+
+    def test_empty_vanilla_is_refused(self):
+        # a --vanilla path with no media/lua would silently drop the vanilla separation
+        self.lay.mod('A', {'client/a.lua': 'AOnly = 1'})
+        empty = os.path.join(self.lay.root, 'empty')
+        os.makedirs(empty)
+        with self.assertRaises(SystemExit):
+            luagraph.run(['--mods', self.lay.mods_file(['A']), '--workshop', self.lay.workshop,
+                          '--local', os.path.join(self.lay.root, 'local'), '--vanilla', empty])
+
+    def test_missing_costs_file_is_not_a_drop(self):
+        self.lay.mod('A', {'client/a.lua': 'AOnly = 1'})
+        self.lay.mod('B', {'client/b.lua': 'BOnly = 1'})
+        r = self.lay.scan(['A', 'B'], costs=os.path.join(self.lay.root, 'nope.out'))
+        self.assertEqual(r['verdict'], 'needs costs')
 
     def test_verdict_drop_single_cluster(self):
         for i in ('A', 'B', 'C', 'D', 'E'):
