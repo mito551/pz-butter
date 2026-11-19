@@ -44,6 +44,44 @@ final class DevTest {
         stormAndHourSetOnce();
         hourOutOfRangeIgnored();
         weatherAppliedOnce();
+        panParse();
+        panInterpolates();
+        panDrivesCamera();
+    }
+
+    static void panParse() {
+        java.util.List<double[]> path = ScenePan.parse("# route\n0 0 1 0\n10 0 2 5\n20 4 1 3\n");
+        assert path.size() == 3 : path.size();
+        assert path.get(2)[0] == 20 && path.get(2)[3] == 3 : java.util.Arrays.toString(path.get(2));
+        try {
+            ScenePan.parse("0 0 1 0\n1 1\n");
+            assert false : "bad line accepted";
+        } catch (IllegalArgumentException e) {
+            assert e.getMessage().contains("line 2") : e.getMessage();
+        }
+    }
+
+    static void panInterpolates() {
+        java.util.List<double[]> path = ScenePan.parse("0 0 1 0\n10 0 2 5\n");
+        double[] p = ScenePan.at(path, 2.5);
+        assert Math.abs(p[0] - 5) < 1e-9 && Math.abs(p[2] - 1.5) < 1e-9 : java.util.Arrays.toString(p);
+        p = ScenePan.at(path, 9);
+        assert Math.abs(p[0] - 10) < 1e-9 && Math.abs(p[2] - 2) < 1e-9 : java.util.Arrays.toString(p);
+        p = ScenePan.at(path, 99);
+        assert Math.abs(p[0] - 10) < 1e-9 : java.util.Arrays.toString(p);
+    }
+
+    static void panDrivesCamera() {
+        java.util.List<double[]> path = ScenePan.parse("0 0 1 0\n10 0 2 5\n");
+        final java.util.List<double[]> seen = new java.util.ArrayList<>();
+        ScenePan pan = new ScenePan(path, (x, y, zoom) -> seen.add(new double[] {x, y, zoom}));
+        pan.startAt(1_000);
+        pan.frame(1_000);
+        pan.frame(3_500);
+        pan.frame(6_000);
+        assert seen.size() == 3 : seen.size();
+        assert Math.abs(seen.get(1)[0] - 5) < 1e-9 && Math.abs(seen.get(1)[2] - 1.5) < 1e-9 : java.util.Arrays.toString(seen.get(1));
+        assert Math.abs(seen.get(2)[0] - 10) < 1e-9 : java.util.Arrays.toString(seen.get(2));
     }
 
     static void markNames() {

@@ -106,6 +106,7 @@ public final class SceneDriver {
         String scene = Settings.text("devScene", "off");
         if ("walk".equalsIgnoreCase(scene)) action = new SceneWalk();
         else if ("drive".equalsIgnoreCase(scene)) action = new SceneDrive();
+        else if ("pan".equalsIgnoreCase(scene)) action = new ScenePan();
     }
 
     public static Phase phase() { return phase; }
