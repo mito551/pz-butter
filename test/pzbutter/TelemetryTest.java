@@ -246,8 +246,8 @@ final class TelemetryTest {
 
     static void classWithoutGpu() {
         check(FrameClass.of(16.7, 5, 4, Double.NaN, 16.67, 90, 70).equals("limited"), "limited without gpu");
-        check(FrameClass.ratios(16.7, 5, 4, Double.NaN, 16.67, 90, 70).endsWith("gpu n/a"), FrameClass.ratios(16.7, 5, 4, Double.NaN, 16.67, 90, 70));
-        check(FrameClass.ratios(16.7, 8.35, 4.175, 0, 16.67, 90, 70).startsWith("main 0.50 submit 0.25 gpu 0.00"), "two decimals");
+        check(FrameClass.ratios(16.7, 5, 4, Double.NaN).endsWith("gpu n/a"), FrameClass.ratios(16.7, 5, 4, Double.NaN));
+        check(FrameClass.ratios(16.7, 8.35, 4.175, 0).startsWith("main 0.50 submit 0.25 gpu 0.00"), "two decimals");
     }
 
     static void allocDelta() {

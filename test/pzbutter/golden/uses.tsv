@@ -31,7 +31,7 @@ CpuPatches.RenderPass	lowerCpuMode
 DeliveryPatches.Acquire	renderIdleWait,frameStartGate,presentPacing,cursorLatch
 DeliveryPatches.ContextWake	renderIdleWait
 DeliveryPatches.CursorRecord	cursorLatch
-DeliveryPatches.DisplayModeSet	borderlessFullscreen,glCounters,bakeBudgetGpu,telemetryLevel
+DeliveryPatches.DisplayModeSet	borderlessFullscreen,glCounters
 DeliveryPatches.InvokeWake	limiterSleep,reflexSleep
 DeliveryPatches.IsFullscreen	borderlessFullscreen
 DeliveryPatches.KeyboardPolled	inputLatch,keyboardFresh,frameStartGate

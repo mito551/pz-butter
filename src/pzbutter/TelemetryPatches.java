@@ -10,7 +10,7 @@ public final class TelemetryPatches {
 
     /** The lighting thread's run loop: its allocation is read from the main thread's frame end. */
     public static void onLightingRun() {
-        try { AllocGc.watch(AllocGc.LIGHTING, Thread.currentThread()); } catch (Throwable t) { AllocGc.guard.fail(t); }
+        try { AllocGc.watch(AllocGc.LIGHTING, Thread.currentThread()); } catch (Throwable t) { Telemetry.guard.fail(t); }
         if (Spans.guard.on) lightStartNs = System.nanoTime();
     }
 

@@ -15,7 +15,6 @@ final class AllocGc {
     private AllocGc() {}
 
     static final int MAIN = 0, RENDER = 1, LIGHTING = 2, SLOTS = 3;
-    static final Guard guard = new Guard("telemetryLevel");
     static volatile boolean allocAvailable, gcAvailable;
 
     record GcEvent(String collector, String action, String cause, long startEpochMs, long durationMs) {}
@@ -25,7 +24,8 @@ final class AllocGc {
     private static com.sun.management.ThreadMXBean mx;
     private static final long[] ids = {-1, -1, -1};
     private static final long[] lastBytes = new long[SLOTS];
-    private static final long[] sum = new long[SLOTS];   // written by the main thread, read by drainMinute
+    private static final long[] total = new long[SLOTS];     // running totals: the main thread writes, drainMinute reads, nothing resets them
+    private static final long[] drained = new long[SLOTS];   // the totals at the last drainMinute
     private static final ConcurrentLinkedQueue<GcEvent> queue = new ConcurrentLinkedQueue<>();
     private static final GcEvent[] recent = new GcEvent[256];
     private static int recentN;   // worker thread only (drainMinute and eventsBetween both run there or in tests)
@@ -81,7 +81,7 @@ final class AllocGc {
             long b = m.getThreadAllocatedBytes(id);
             if (b < 0) continue;
             long last = lastBytes[i];
-            if (last != 0 && b >= last) sum[i] += b - last;
+            if (last != 0 && b >= last) total[i] += b - last;
             lastBytes[i] = b;
         }
     }
@@ -96,7 +96,7 @@ final class AllocGc {
     /** Sums and clears the minute: allocation per slot and the GC events that arrived. */
     static synchronized Minute drainMinute() {
         long[] a = new long[SLOTS];
-        for (int i = 0; i < SLOTS; i++) { a[i] = sum[i]; sum[i] = 0; }
+        for (int i = 0; i < SLOTS; i++) { long t = total[i]; a[i] = t - drained[i]; drained[i] = t; }
         int pauses = 0, conc = 0;
         long pauseMs = 0, concMs = 0, worst = 0;
         for (GcEvent e; (e = queue.poll()) != null; ) {
@@ -116,7 +116,8 @@ final class AllocGc {
     }
 
     static synchronized void resetForTest() {
-        java.util.Arrays.fill(sum, 0);
+        java.util.Arrays.fill(total, 0);
+        java.util.Arrays.fill(drained, 0);
         java.util.Arrays.fill(lastBytes, 0);
         java.util.Arrays.fill(ids, -1);
         queue.clear();
