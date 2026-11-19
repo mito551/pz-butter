@@ -88,7 +88,7 @@ local function pass()
 end
 
 for _ = 1, WARMUP do
-    for i = 1, 3 do ZLIST[i].onFloor = false; ZLIST[i].dead = false end end
+    for i = 1, 3 do ZLIST[i].onFloor = false; ZLIST[i].dead = false end
     pass()
 end
 local times = {}
