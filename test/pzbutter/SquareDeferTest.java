@@ -264,7 +264,9 @@ public final class SquareDeferTest {
 
     static void enterWorldDrainsAll() {
         reset();
-        SquareDefer.deferring = true;          // squares arrive during the load, before the world is entered
+        // rearm() leaves the gate armed while no world is in game, so the load's squares queue and enterWorld drains
+        // them; this is that armed state (the test cannot call rearm(), which reads the settings file)
+        SquareDefer.smoothing = SquareDefer.deferring = true;
         Ch c = chunk(0, 0);
         for (int i = 0; i < 500; i++) {
             Sq s = square("s" + i, i % 8, i / 8, c);

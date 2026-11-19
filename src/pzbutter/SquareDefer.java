@@ -50,7 +50,7 @@ public final class SquareDefer {
     static SquareScheduler sched = new SquareScheduler();
     static Object dispatching, lastChunk;
     static SquareQueue.Bucket lastBucket;
-    static boolean inGame, smoothing, deferring, onArrival, wasOnArrival, tripped, lmdLogged;
+    static boolean inGame, smoothing, deferring, onArrival, tripped, lmdLogged;
 
     // counters for the minute line
     static long arrivals, arrived, deferred, ran, moved, stale, dropped, maxDepth;
@@ -60,7 +60,6 @@ public final class SquareDefer {
     static long windowStart, sweepLeft;
 
     private static long[] cand = new long[PICK_N];
-    private static long lastDrainNs;
     private static final SquareQueue.Dead DEAD = (wx, wy) -> world == null || world.loadedChunk(wx, wy) == null;
 
     private SquareDefer() {}
@@ -88,7 +87,7 @@ public final class SquareDefer {
 
     /** While the gate is off, a queue left behind still has to run: one draining tick and it is gone. */
     private static boolean passthrough(String event) {
-        if ("OnTick".equals(event) && q.depth > 0 && world != null && world.ownerThread()) flushAll();
+        if (q.depth > 0 && "OnTick".equals(event) && world != null && world.ownerThread()) flushAll();
         return false;
     }
 
@@ -98,10 +97,13 @@ public final class SquareDefer {
     }
 
     private static boolean onSquare(Object square) {
+        // the owner thread first: another thread's arrival must not touch the counters onTick zeroes, and the replay
+        // would otherwise count the same square twice
+        if (!world.ownerThread()) return false;
         arrivals++;
         arrived++;
         Object chunk = world.chunkOf(square);
-        if (!world.ownerThread() || !deferring || square == dispatching || world.hasGenerator(square)) return false;
+        if (!deferring || square == dispatching || world.hasGenerator(square)) return false;
         SquareQueue.Bucket b;
         if (chunk == lastChunk && lastBucket != null && q.pushTo(lastBucket, square)) {
             b = lastBucket;
@@ -162,7 +164,7 @@ public final class SquareDefer {
         boolean flushing = !smoothing && inGame && q.depth > 0;
         boolean drainMode = smoothing && !onArrival;
         deferring = drainMode;
-        wasOnArrival = onArrival;
+
 
         int minFps = minFpsSetting > 0 ? minFpsSetting : world.gameFpsCap();
         double budget = sched.budget(world.paused(), inGame, frameMs, (int) Math.min(arrivals, Integer.MAX_VALUE),
@@ -173,13 +175,14 @@ public final class SquareDefer {
         arrivals = 0;
         lastDrainMs = 0;
 
-        if (flushNear) flushNear(px, py);
-        if (flushing || (drainMode && budget > 0 && q.depth > 0)) {
+        if (flushNear || flushing || (drainMode && budget > 0 && q.depth > 0)) {
             long before = clock.getAsLong();
-            int n = drain((long) (budget * 1e6));
+            if (flushNear) flushNear(px, py);
+            if (flushing || (drainMode && budget > 0 && q.depth > 0)) drain((long) (budget * 1e6));
+            // the exit flush is work this frame did too, so it is charged to the drain and not to the native frame;
+            // a drain this long also shows up as a stall in the next frame's gap, so it is not counted twice here
             lastDrainMs = (clock.getAsLong() - before) / 1e6;
             if (lastDrainMs * 1e6 > longestDrainNs) longestDrainNs = lastDrainMs * 1e6;
-            if (n > 0 && lastDrainMs * 1e6 > STALL_NS) stash();
         }
 
         if (inGame) {
@@ -208,13 +211,13 @@ public final class SquareDefer {
             + ", moved " + moved + ", stale " + stale + ", dropped " + dropped
             + ", depth " + q.depth + " (max " + maxDepth + "), longest drain " + Fmt.f1(longestDrainNs / 1e6) + " ms"
             + ", avg budget " + Fmt.f1(ticks == 0 ? 0 : budgetSumMs / ticks) + " ms"
-            + ", stalls " + stalls + " (with arrivals " + stallsWithArrivals + ")";
+            + ", stalls " + stalls + " (with arrivals " + stallsWithArrivals + "), freezes " + freezes;
         lastReport = line;
         Log.say(line);
         arrived = deferred = ran = moved = stale = dropped = 0;
         maxDepth = 0;
         longestDrainNs = budgetSumMs = 0;
-        ticks = stalls = stallsWithArrivals = 0;
+        ticks = stalls = stallsWithArrivals = freezes = 0;
     }
 
     private static void stash() { stalls++; if (arrivals > 0) stallsWithArrivals++; }
@@ -326,7 +329,7 @@ public final class SquareDefer {
         inGame = true;
         smoothing = guard.on && !blockedByLmd;
         deferring = smoothing;
-        onArrival = wasOnArrival = false;
+        onArrival = false;
         lastTick = 0;
         arrivals = 0;
         lastPx = lastPy = 0;
@@ -341,8 +344,7 @@ public final class SquareDefer {
         q = new SquareQueue();
         sched = new SquareScheduler();
         inGame = false;
-        smoothing = deferring = false;
-        onArrival = wasOnArrival = tripped = lmdLogged = false;
+        onArrival = tripped = lmdLogged = false;
         dispatching = lastChunk = null;
         lastBucket = null;
         arrivals = arrived = deferred = ran = moved = stale = dropped = 0;
@@ -366,7 +368,7 @@ public final class SquareDefer {
         timing = Settings.flag("squareDeferTiming");
         guard.arm();
         smoothing = guard.on && !blockedByLmd;
-        deferring = smoothing && inGame;
+        deferring = smoothing;   // armed before a world is entered, so the load's burst queues and enterWorld drains it
     }
 
     /** The engine, behind the World seam. */
@@ -401,10 +403,7 @@ public final class SquareDefer {
             zombie.core.PerformanceSettings s = zombie.core.PerformanceSettings.instance;
             return s == null || s.isFramerateUncapped() ? 0 : zombie.core.PerformanceSettings.getLockFPS();
         }
-        @Override void dispatch(String event, Object item) {
-            if (item == null) zombie.Lua.LuaEventManager.triggerEvent(event);
-            else zombie.Lua.LuaEventManager.triggerEvent(event, item);
-        }
+        @Override void dispatch(String event, Object item) { zombie.Lua.LuaEventManager.triggerEvent(event, item); }
     }
 
     /** Features.ALL row. */
