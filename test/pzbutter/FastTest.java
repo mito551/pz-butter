@@ -16,6 +16,8 @@ final class FastTest {
         lightSwitchGetsOneField();
         lightSwitchCodec();
         lightSwitchRetransformKeepsField();
+        puddleChunkMatchesStock();
+        puddleSquareMatchesStock();
     }
 
     static class Mid extends zombie.characters.ecs.ECSComponent {}
@@ -118,6 +120,30 @@ final class FastTest {
         assert FastTransform.addsSwitchField(null);
         assert FastTransform.addsSwitchField(HasField.class);
         assert !FastTransform.addsSwitchField(Object.class);
+    }
+
+    // Plan 27 Task 1: the same floats as the game's own helper
+    static void puddleChunkMatchesStock() {
+        java.util.SplittableRandom r = new java.util.SplittableRandom(27);
+        for (int i = 0; i < 20_000; i++) {
+            int a = r.nextInt(-3000, 3000), b = r.nextInt(-3000, 3000);
+            int c = i % 2 == 0 ? a + r.nextInt(-30, 31) : r.nextInt(-3000, 3000), d = i % 2 == 0 ? b + r.nextInt(-30, 31) : r.nextInt(-3000, 3000);
+            int level = r.nextInt(-32, 32);
+            float stock = zombie.iso.IsoDepthHelper.getChunkDepthData(a, b, c, d, level).depthStart;
+            assert Float.floatToRawIntBits(PuddleDepth.chunk(a, b, c, d, level)) == Float.floatToRawIntBits(stock) : a + " " + b + " " + c + " " + d + " " + level;
+        }
+        assert PuddleDepth.chunk(10, 20, 11, 19, 0) == 0.23093668f;
+    }
+
+    static void puddleSquareMatchesStock() {
+        java.util.SplittableRandom r = new java.util.SplittableRandom(2727);
+        for (int i = 0; i < 20_000; i++) {
+            int camX = r.nextInt(-24000, 24000), camY = r.nextInt(-24000, 24000);
+            float x = camX + (float) r.nextDouble(-120, 120), y = camY + (float) r.nextDouble(-120, 120);
+            float z = i % 3 == 0 ? r.nextInt(-32, 32) : (float) r.nextDouble(-32, 32);
+            float stock = zombie.iso.IsoDepthHelper.getSquareDepthData(camX, camY, x, y, z).depthStart;
+            assert Float.floatToRawIntBits(PuddleDepth.square(camX, camY, x, y, z)) == Float.floatToRawIntBits(stock) : camX + " " + camY + " " + x + " " + y + " " + z;
+        }
     }
 
     static byte[] bytes(String res) {
