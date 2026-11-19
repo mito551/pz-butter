@@ -15,6 +15,7 @@
                              save, the admin commands or the Kennel UI say
       N2  evAdd              plain Event.Add, no per-handler wrapper closure
       N3  pz/pzd/perf*       straight passthroughs / no-ops
+      CD-6                  getCurrentUserSteamID read once per process
 
     To profile again: set PIN_PERF_OFF = false, or disable this mod.
 ]]
@@ -161,5 +162,30 @@ if cfg.dataMemo ~= false then
         local key = origOwnerKey(player)
         keyOf[player], keyFrame[player] = key, frame
         return key
+    end
+end
+
+---------------------------------------------------------------------------
+-- CD-6: the local Steam ID cannot change while the game runs, so the JNI
+-- global is read once per process. State.lua:53 and Presence.lua:485 look
+-- the name up in the global table at call time, so replacing the global
+-- reaches both (and every other caller gets the same value faster).
+-- nil and "" (Steam not up yet, non-Steam build) are never cached.
+---------------------------------------------------------------------------
+
+do
+    local origSid = rawget(_G, "getCurrentUserSteamID")
+    if type(origSid) == "function" then
+        local cached
+        local function memoSid()
+            if cached ~= nil then return cached end
+            local sid = origSid()
+            if sid ~= nil and sid ~= "" then cached = sid end
+            return sid
+        end
+        _G.getCurrentUserSteamID = memoSid
+        print("[PZButter_CompanionDogs] Steam ID memo on")
+    else
+        print("[PZButter_CompanionDogs] Steam ID memo off (getCurrentUserSteamID is not a function)")
     end
 end
