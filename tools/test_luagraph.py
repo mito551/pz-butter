@@ -52,5 +52,143 @@ class FactTest(unittest.TestCase):
         self.assertNotIn('getSquare', f['reads'])
 
 
+class Layout:
+    """A temp tree: workshop/<id>/mods/<name>/42/media/lua/... and vanilla/..."""
+
+    def __init__(self):
+        self.root = tempfile.mkdtemp()
+        self.workshop = os.path.join(self.root, 'workshop')
+        self.vanilla = os.path.join(self.root, 'vanilla')
+        os.makedirs(self.workshop)
+        os.makedirs(self.vanilla)
+        self.credits = os.path.join(self.root, 'CREDITS.md')
+
+    def mod(self, ident, files, workshop=True):
+        """files: {'client/a.lua': 'text'}. Returns the mod's media/lua folder."""
+        base = os.path.join(self.workshop, ident) if workshop else os.path.join(self.root, 'local', ident)
+        lua = os.path.join(base, '42', 'media', 'lua')
+        for path, text in files.items():
+            full = os.path.join(lua, path)
+            os.makedirs(os.path.dirname(full), exist_ok=True)
+            with open(full, 'w') as f:
+                f.write(text)
+        return lua
+
+    def vanilla_file(self, path, text):
+        full = os.path.join(self.vanilla, path)
+        os.makedirs(os.path.dirname(full), exist_ok=True)
+        with open(full, 'w') as f:
+            f.write(text)
+
+    def mods_file(self, ids):
+        p = os.path.join(self.root, 'active.txt')
+        with open(p, 'w') as f:
+            f.write('VERSION = 1,\n\nmods\n{\n')
+            for i in ids:
+                f.write('    mod = %s,\n' % i)
+            f.write('}\n')
+        return p
+
+    def write(self, name, text):
+        p = os.path.join(self.root, name)
+        with open(p, 'w') as f:
+            f.write(text)
+        return p
+
+    def scan(self, ids, costs=None, credits=True):
+        args = ['--mods', self.mods_file(ids), '--workshop', self.workshop,
+                '--local', os.path.join(self.root, 'local'), '--vanilla', self.vanilla]
+        if credits:
+            args += ['--credits', self.credits]
+        if costs:
+            args += ['--costs', costs]
+        return luagraph.run(args)[0]
+
+    def close(self):
+        shutil.rmtree(self.root, ignore_errors=True)
+
+
+class GraphTest(unittest.TestCase):
+    def setUp(self):
+        self.lay = Layout()
+        self.addCleanup(self.lay.close)
+
+    def test_read_edge(self):
+        self.lay.mod('A', {'client/a.lua': 'Foo = 1'})
+        self.lay.mod('B', {'client/b.lua': 'print(Foo)'})
+        r = self.lay.scan(['A', 'B'])
+        self.assertEqual(len(r['clusters']), 1)
+        self.assertEqual(r['clusters'][0]['mods'], ['A', 'B'])
+
+    def test_independent_mods(self):
+        self.lay.mod('A', {'client/a.lua': 'OnlyA = 1\nprint(OnlyA)'})
+        self.lay.mod('B', {'client/b.lua': 'OnlyB = 1\nprint(OnlyB)'})
+        r = self.lay.scan(['A', 'B'])
+        self.assertEqual(len(r['clusters']), 2)
+        self.assertEqual(r['cross_edges'], 0)
+
+    def test_vanilla_names_do_not_merge(self):
+        self.lay.mod('A', {'client/a.lua': 'local p = ISPanel:derive("X")'})
+        self.lay.mod('B', {'client/b.lua': 'local q = ISPanel:derive("Y")'})
+        self.lay.vanilla_file('shared/ISPanel.lua', 'ISPanel = {}\nfunction ISPanel:derive(n) end')
+        r = self.lay.scan(['A', 'B'])
+        self.assertEqual(len(r['clusters']), 2)
+        self.assertEqual(r['vanilla_reads']['A'], 1)
+        self.assertEqual(r['vanilla_reads']['B'], 1)
+
+    def test_shared_write(self):
+        self.lay.mod('A', {'client/a.lua': 'Config = {a = 1}'})
+        self.lay.mod('B', {'client/b.lua': 'Config = {b = 2}'})
+        r = self.lay.scan(['A', 'B'])
+        self.assertEqual(len(r['clusters']), 1)
+        self.assertIn('Config', r['shared_writes'])
+        self.assertEqual(sorted(r['shared_writes']['Config']), ['A', 'B'])
+
+    def test_require_edge(self):
+        self.lay.mod('A', {'client/a.lua': 'require "BStuff/util"'})
+        self.lay.mod('B', {'client/BStuff/util.lua': 'return {}'})
+        r = self.lay.scan(['A', 'B'])
+        self.assertEqual(len(r['clusters']), 1)
+
+    def test_unparsed_listed(self):
+        self.lay.mod('A', {'client/a.lua': 'Bad = 1', 'client/b.lua': 'x = [[ unterminated'})
+        r = self.lay.scan(['A'])
+        self.assertEqual(r['unparsed'], 1)
+        self.assertIn('Bad', r['mod_writes']['A'])
+
+    def test_credits_skipped(self):
+        self.lay.mod('A', {'client/a.lua': 'AOnly = 1'})
+        self.lay.mod('999999999', {'client/x.lua': 'Foo = 1'})
+        with open(self.lay.credits, 'w') as f:
+            f.write('| 999999999 | Some Mod | credited |\n')
+        r = self.lay.scan(['A', '999999999'])
+        self.assertEqual(r['skipped'], 1)
+        self.assertEqual(r['mods'], 1)
+
+    def test_verdict_drop_single_cluster(self):
+        for i in ('A', 'B', 'C', 'D', 'E'):
+            prev = chr(ord(i) - 1) if i != 'A' else None
+            text = 'G%s = 1\n' % i + ('print(G%s)\n' % prev if prev else '')
+            self.lay.mod(i, {'client/%s.lua' % i.lower(): text})
+        r = self.lay.scan(['A', 'B', 'C', 'D', 'E'])
+        self.assertEqual(r['verdict'], 'drop')
+
+    def test_verdict_needs_costs(self):
+        self.lay.mod('A', {'client/a.lua': 'AOnly = 1'})
+        self.lay.mod('B', {'client/b.lua': 'BOnly = 1'})
+        r = self.lay.scan(['A', 'B'])
+        self.assertEqual(r['verdict'], 'needs costs')
+
+    def test_costs_sum(self):
+        self.lay.mod('A', {'client/a.lua': 'AOnly = 1\nprint(AOnly)'})
+        self.lay.mod('B', {'client/b.lua': 'BOnly = 1\nprint(BOnly)'})
+        costs = self.lay.write('lua.out', '# t\n[PZButter]lua:   4.000 ms/s  OnTick   10 calls  /x/mod-A/client/a.lua:1\n'
+                                       '[PZButter]lua:   1.500 ms/s  OnTick    2 calls  /x/mod-B/client/b.lua:1\n')
+        r = self.lay.scan(['A', 'B'], costs=costs)
+        by_mods = {tuple(sorted(c['mods'])): c for c in r['clusters']}
+        self.assertAlmostEqual(by_mods[('A',)]['ms_per_s'], 4.0)
+        self.assertAlmostEqual(by_mods[('B',)]['ms_per_s'], 1.5)
+
+
 if __name__ == '__main__':
     unittest.main()
