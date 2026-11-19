@@ -1,7 +1,7 @@
 if not PZButter then return end
--- PZ Butter fix for Size Matters 0.4.3.1: SM-1. The A-Life assign handler and the morph handler are replaced by one gate that
+-- PZ Butter fix for Size Matters 0.4.3.4: SM-1. The A-Life assign handler and the morph handler are replaced by one gate that
 -- skips a zombie once two consecutive real runs changed nothing. Single player only.
-local BUILT_FOR = "0.4.3.1"
+local BUILT_FOR = "0.4.3.4"
 
 Events.OnGameStart.Add(function()
     local C = PZButter.Census
