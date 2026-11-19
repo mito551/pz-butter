@@ -10,9 +10,10 @@ spread) and p99 does not get worse.
 """
 
 import argparse
-import glob
 import json
 import os
+import glob
+import sys
 import statistics
 import sys
 
@@ -33,7 +34,14 @@ def _load(paths):
     runs = []
     for p in paths:
         with open(p) as f:
-            runs.append(json.load(f))
+            r = json.load(f)
+        # A run that never closed its measure window is not a measurement: the driver writes the reason into the
+        # end mark, and a run that died early would otherwise look like a short but fast window.
+        if r.get("complete") is False:
+            print("compare: %s did not finish its window (%s); ignoring it"
+                  % (p, r.get("failure") or "no end mark"), file=sys.stderr)
+            continue
+        runs.append(r)
     return runs
 
 

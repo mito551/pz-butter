@@ -154,6 +154,15 @@ public final class SceneDriver {
         autoContinue = false;
     }
 
+    /**
+     * The phase the auto settle asks for. It stays in SETTLE until the settle itself starts the window: before that
+     * {@code windowStartMs} is still 0, and comparing against it would end the scene one tick after it settled.
+     */
+    static Phase autoPhase(boolean autoSettled, long windowStartMs, long nowMs, double sceneSec) {
+        if (!autoSettled || windowStartMs == 0) return Phase.SETTLE;
+        return nowMs - windowStartMs < (long) sceneSec * 1000L ? Phase.WINDOW : Phase.DONE;
+    }
+
     public static Phase phaseAt(long sinceReadyMs, int settleSec, int sceneSec) {
         long settleMs = (long) settleSec * 1000L;
         long endMs = settleMs + (long) sceneSec * 1000L;
@@ -257,8 +266,7 @@ public final class SceneDriver {
             if (since < 0) since = 0;
             Phase next;
             if (settleAuto) {
-                if (!autoSettled) next = Phase.SETTLE;
-                else next = nowMs - windowStartMs < (long) sceneSec * 1000L ? Phase.WINDOW : Phase.DONE;
+                next = autoPhase(autoSettled, windowStartMs, nowMs, sceneSec);
             } else {
                 next = phaseAt(since, settleSec, sceneSec);
             }

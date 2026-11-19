@@ -50,8 +50,18 @@ def _window(marks):
             if m[0] == name + ".end":
                 end = m[1]
                 break
+        if end is None:
+            continue          # a run that never closed its window is not a window
         return marks[start][1], end
     return None, None
+
+
+def _failure(marks):
+    """The reason a run ended early, when the driver wrote one into a window's end mark."""
+    for m in marks:
+        if m[0] in ("measure.end", "scene.end") and len(m) > 2 and m[2] and "failed" in m[2]:
+            return m[2]
+    return None
 
 
 def frame_stats(rows, start, end):
@@ -196,7 +206,9 @@ def _note_value(marks, name, key):
 def build(run_dir, label, definition):
     marks = frames.read_marks(_read_lines(os.path.join(run_dir, "marks.out")))
     start, end = _window(marks)
+    failure = _failure(marks)
     rows = _read_frames(os.path.join(run_dir, "frames.out"))
+    complete = start is not None and failure is None
     if start is None and rows:
         start, end = rows[0][0], rows[-1][0]
     text = _read_text(os.path.join(run_dir, "console.txt")) or _read_text(os.path.join(run_dir, "game-stdout.log"))
@@ -207,6 +219,8 @@ def build(run_dir, label, definition):
         "frames": frame_stats(rows, start, end),
         "telemetry": telemetry(os.path.join(run_dir, "telemetry.csv"), start, end),
         "settled": None if settled is None else settled == "true",
+        "complete": complete,
+        "failure": failure,
         "label": label,
         "settingsHash": settings_hash(os.path.join(run_dir, "PZButter.properties"), set(sw)),
         "modListHash": mod_list_hash(os.path.join(run_dir, "run.opts")),
