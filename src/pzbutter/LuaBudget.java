@@ -8,8 +8,10 @@ import java.lang.management.ThreadMXBean;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Locale;
 import java.util.Properties;
 import java.util.Set;
@@ -25,6 +27,8 @@ import java.util.WeakHashMap;
  */
 public final class LuaBudget {
     static final class Rule {
+        /** The folder name of the mod a shipped rule belongs to (what a handler path contains), or null for a user rule. */
+        String modDir;
         final String needle;       // lower-case, '/' separated part of the Lua file path
         final int every;           // run a handler (or entity) once every N frames while over
         final String[] events;
@@ -76,19 +80,6 @@ public final class LuaBudget {
       + "#\n"
       + "# rule.1=wkt_pointer.lua|3|OnTick\n"
       + "# rule.2=ViewpointExtendedSupport.lua|2|OnTick|30\n";
-
-    private static final String SHIPPED_HEADER =
-        "# Shipped Lua budget rules. One per line; '#' starts a comment. Takes effect at game start.\n"
-      + "#\n"
-      + "# <mod id>|<part of the Lua file path>|<events>|<minimum interval, ms of game time>|<note>\n"
-      + "#   mod id: the rule only exists while that mod is enabled, and only matches its own Lua files.\n"
-      + "#   interval 0: skip under frame pressure every other frame, like a user rule with every=2.\n"
-      + "#   interval > 0: a call runs at most once per that much game time, frame pressure or not.\n"
-      + "#     Game time runs faster than the real clock (60x at the default day length).\n"
-      + "#   events: comma separated, only OnTick, OnTickEvenPaused, OnPlayerUpdate, OnZombieUpdate.\n"
-      + "#\n"
-      + "# Each rule needs a checklist entry in SETTINGS.md before it ships: what it refreshes, and why\n"
-      + "# skipping it cannot change what the player gets.\n";
 
     static volatile boolean enabled;
     /** The old LuaBudget mod's class; two copies would compound their skips. */
@@ -163,6 +154,27 @@ public final class LuaBudget {
         }
     }
 
+    /** mod id -> the folder name its Lua paths contain; empty when the filesystem cannot say (then rules stay off). */
+    private static Map<String, String> modDirs() {
+        Map<String, String> out = new HashMap<>();
+        try {
+            for (String id : ThirdParty.modIds.get()) {
+                if (id == null) continue;
+                String clean = id.startsWith("\\") ? id.substring(1) : id;
+                String dir = zombie.ZomboidFileSystem.instance.getModDir(clean);
+                if (dir != null && !dir.isEmpty()) out.put(clean, dir.replace('\\', '/'));
+            }
+        } catch (Throwable t) { guard.fail(t); }
+        return out;
+    }
+
+    /** True when the handler path lies under the given mod folder. */
+    private static boolean underMod(String path, String modDir) {
+        String norm = path.replace('\\', '/');
+        String d = modDir.replace('\\', '/').replaceAll("^/+|/+$", "");
+        return norm.contains("/" + d + "/") || norm.startsWith(d + "/");
+    }
+
     /** A user rule wins over a shipped rule that would match the same files. */
     private static boolean userMatches(List<Rule> user, Rule shipped) {
         for (Rule u : user) if (u.needle.contains(shipped.needle) || shipped.needle.contains(u.needle)) return true;
@@ -178,7 +190,7 @@ public final class LuaBudget {
         Set<String> ids = new HashSet<>();
         try { for (String id : ThirdParty.modIds.get()) if (id != null) ids.add(id.startsWith("\\") ? id.substring(1) : id); }
         catch (Throwable t) { ids = Set.of(); }   // not readable yet: no shipped rules this session
-        shippedRules = parseShipped(text, ids);
+        shippedRules = parseShipped(text, ids, modDirs());   // init logs the errors
         return shippedRules;
     }
 
@@ -198,6 +210,11 @@ public final class LuaBudget {
 
     /** The shipped rules for {@code activeMods}; a malformed line is one error naming its line number. */
     static Shipped parseShipped(String text, Set<String> activeMods) {
+        return parseShipped(text, activeMods, Map.of());
+    }
+
+    /** The shipped rules for {@code activeMods} (id -> folder); a malformed line is one error naming its line number. */
+    static Shipped parseShipped(String text, Set<String> activeMods, Map<String, String> dirs) {
         List<Rule> out = new ArrayList<>();
         List<String> errors = new ArrayList<>();
         String[] lines = text.split("\n", -1);
@@ -216,7 +233,11 @@ public final class LuaBudget {
                 long interval = Long.parseLong(p[3].trim());
                 if (interval < 0) throw new IllegalArgumentException("interval must be 0 or more");
                 if (!activeMods.contains(modId)) continue;
-                out.add(new Rule(needle, 2, events, 40, modId, interval));
+                Rule rule = new Rule(needle, 2, events, 40, modId, interval);
+                // A handler path carries the mod's folder, not its id, so a rule without a folder can never match.
+                rule.modDir = dirs.get(modId);
+                if (rule.modDir == null) { errors.add("rules line " + (i + 1) + ": no folder for mod " + modId); continue; }
+                out.add(rule);
             } catch (Exception e) {
                 errors.add("rules line " + (i + 1) + ": " + e.getMessage());
             }
@@ -249,6 +270,7 @@ public final class LuaBudget {
         try {
             zombie.GameTime gt = zombie.GameTime.instance;
             if (gt == null) return gameMs;
+            // shortcut: getWorldAgeHours() is float math, so a quiet sub-second rule rounds to seconds late in a long save (under-throttle, the safe direction); upgrade to getMinutesStamp plus a frame-integrated remainder only if a rule needs second precision past a few in-game years
             double hours = gt.getWorldAgeHours();
             return hours > 0 ? (long) (hours * 3_600_000.0) : gameMs;
         } catch (Throwable t) { return gameMs; }
@@ -256,10 +278,14 @@ public final class LuaBudget {
 
     /** A test seam: the given shipped text and mod list become the rules in force. */
     static void loadShippedForTest(String text, Set<String> mods) {
+        loadShippedForTest(text, mods, Map.of());
+    }
+
+    static void loadShippedForTest(String text, Set<String> mods, Map<String, String> dirs) {
         resetForTest();
         shippedText = text;
         shippedLoaded = true;
-        shippedRules = parseShipped(text, mods);
+        shippedRules = parseShipped(text, mods, dirs);
         rules = new ArrayList<>(shippedRules.rules());
     }
 
@@ -371,7 +397,7 @@ public final class LuaBudget {
         String norm = raw.replace('\\', '/');
         String path = norm.toLowerCase(Locale.ROOT);
         for (Rule r : rules) {
-            if (r.modId != null && !r.modId.equals(LuaAdvice.modOf(norm))) continue;
+            if (r.modDir != null && !underMod(norm, r.modDir)) continue;
             if (path.contains(r.needle)) return r;
         }
         return null;

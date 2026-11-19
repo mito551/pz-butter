@@ -31,7 +31,7 @@ CpuPatches.RenderPass	lowerCpuMode
 DeliveryPatches.Acquire	renderIdleWait,frameStartGate,presentPacing,cursorLatch
 DeliveryPatches.ContextWake	renderIdleWait
 DeliveryPatches.CursorRecord	cursorLatch
-DeliveryPatches.DisplayModeSet	borderlessFullscreen,glCounters,bakeBudgetGpu,telemetryLevel
+DeliveryPatches.DisplayModeSet	borderlessFullscreen,glCounters
 DeliveryPatches.InvokeWake	limiterSleep,reflexSleep
 DeliveryPatches.IsFullscreen	borderlessFullscreen
 DeliveryPatches.KeyboardPolled	inputLatch,keyboardFresh,frameStartGate
@@ -156,7 +156,7 @@ LogPatches.ErrorBox	errorBoxOff
 LogPatches.PrefixLine	logDedupe,quietLog
 LogPatches.Writeln	logDedupe,quietLog
 LuaPatches.BodyLocation	bodyLocationOnce
-LuaPatches.Call	luaBudget,luaSkipEmpty,luaTiming,luaWorkerGate
+LuaPatches.Call	luaBudget,luaSkipEmpty,luaTiming,luaWorkerGate,luaAdvise
 LuaPatches.CallInvoker	luaCallInvoker
 LuaPatches.DebugBp	luaBreakpointSkip
 LuaPatches.FileInput	luaFileWriteThrottle
@@ -182,7 +182,7 @@ LuaPatches.Rawset	uiRetained,uiRetainCheck
 LuaPatches.SetLocalVar	luaBreakpointSkip
 LuaPatches.TableAlloc	kahluaTableAlloc
 LuaPatches.ToggleRead	luaBreakpointSkip
-LuaPatches.Trigger	luaBudget,luaTiming
+LuaPatches.Trigger	luaBudget,luaTiming,luaAdvise
 LuaPatches.TriggerEvent	luaWorkerGate
 LuaPatches.TriggerHook	luaWorkerGate
 MapPatches.Compare	mapStreetMemo
@@ -233,7 +233,7 @@ Patches.Frame	luaWorkerGate,luaFileWriteThrottle,logDedupe,luaBudget,luaBoundary
 PathPatches.BehaviorUpdate	spikeSpans
 PathPatches.NativeSearch	spikeSpans
 RuntimePatches.CollectGarbage	luaGcNoop
-RuntimePatches.LightSync	lightingSyncPark,corePlacement
+RuntimePatches.LightSync	lightingSyncPark,corePlacement,spikeSpans
 ScriptPatches.BucketLoadScripts	findItemKept
 ScriptPatches.BucketReset	findItemKept
 ScriptPatches.CollLoadScripts	findItemKept

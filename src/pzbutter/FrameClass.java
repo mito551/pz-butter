@@ -20,7 +20,7 @@ final class FrameClass {
         return Double.isNaN(v) || intervalMs <= 0 ? "n/a" : String.format(Locale.ROOT, "%.2f", v / intervalMs);
     }
 
-    static String ratios(double intervalMs, double mainMs, double submitMs, double gpuMs, double capMs, int boundPct, int freePct) {
+    static String ratios(double intervalMs, double mainMs, double submitMs, double gpuMs) {
         return "main " + r(mainMs, intervalMs) + " submit " + r(submitMs, intervalMs) + " gpu " + r(gpuMs, intervalMs);
     }
 }

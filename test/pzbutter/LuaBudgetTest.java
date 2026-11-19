@@ -30,7 +30,13 @@ public final class LuaBudgetTest {
 
     /** A running budget on this thread: these shipped rules, on, inside one frame and one event. */
     static void arm(String shipped, java.util.Set<String> mods) {
-        LuaBudget.loadShippedForTest(shipped, mods);
+        java.util.Map<String, String> dirs = new java.util.HashMap<>();
+        for (String m : mods) dirs.put(m, m);
+        arm(shipped, mods, dirs);
+    }
+
+    static void arm(String shipped, java.util.Set<String> mods, java.util.Map<String, String> dirs) {
+        LuaBudget.loadShippedForTest(shipped, mods, dirs);
         LuaBudget.enabled = true;
         LuaBudget.oldModChecked = true;
         LuaBudget.frameStart();
@@ -43,7 +49,8 @@ public final class LuaBudgetTest {
 
     // two good lines and one with three fields: two rules, one error naming line 3
     static void shippedParse() {
-        LuaBudget.Shipped s = LuaBudget.parseShipped(SHIPPED, java.util.Set.of("WindSway", "Other"));
+        LuaBudget.Shipped s = LuaBudget.parseShipped(SHIPPED, java.util.Set.of("WindSway", "Other"),
+                java.util.Map.of("WindSway", "WindSway", "Other", "Other"));
         assert s.rules().size() == 2 : "rules: " + s.rules().size();
         assert s.errors().size() == 1 && s.errors().get(0).contains("line 3") : "errors: " + s.errors();
         LuaBudget.Rule r = s.rules().get(0);
@@ -53,8 +60,14 @@ public final class LuaBudgetTest {
 
     // a shipped rule only exists for its own active mod, and only matches paths under that mod
     static void shippedRuleNeedsItsMod() {
-        assert LuaBudget.parseShipped(SHIPPED, java.util.Set.of("Other")).rules().size() == 1;
+        assert LuaBudget.parseShipped(SHIPPED, java.util.Set.of("Other"), java.util.Map.of("Other", "Other")).rules().size() == 1;
         assert LuaBudget.parseShipped(SHIPPED, java.util.Set.of()).rules().isEmpty();
+        // a handler path carries the mod's folder, not its id, so the rule must bind to the folder
+        LuaBudget.Shipped d = LuaBudget.parseShipped(SHIPPED, java.util.Set.of("WindSway"), java.util.Map.of("WindSway", "WindSway-42"));
+        assert d.rules().size() == 1 && d.rules().get(0).modDir.equals("WindSway-42") : "folder binding: " + d.rules();
+        // an active mod the filesystem cannot locate gets a line, not a rule that can never match
+        LuaBudget.Shipped noDir = LuaBudget.parseShipped(SHIPPED, java.util.Set.of("WindSway"), java.util.Map.of());
+        assert noDir.rules().isEmpty() && !noDir.errors().isEmpty() : "no folder must be reported";
 
         arm(SHIPPED, java.util.Set.of("WindSway"));
         long[] t = {0};
@@ -115,7 +128,7 @@ public final class LuaBudgetTest {
         LuaBudget.rules = new java.util.ArrayList<>(java.util.List.of(LuaBudget.parse("/ws.lua|3|OnTick", 40)));
         LuaBudget.shippedText = SHIPPED;
         LuaBudget.shippedLoaded = true;
-        LuaBudget.shippedRules = LuaBudget.parseShipped(SHIPPED, java.util.Set.of("WindSway"));
+        LuaBudget.shippedRules = LuaBudget.parseShipped(SHIPPED, java.util.Set.of("WindSway"), java.util.Map.of("WindSway", "WindSway"));
         LuaBudget.enabled = true;
         LuaBudget.oldModChecked = true;
         LuaBudget.frameStart();
