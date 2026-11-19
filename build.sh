@@ -2,7 +2,7 @@
 # Build PZButter.jar and the mod folder into build/. --install copies the mod into ~/Zomboid/mods/PZButter.
 set -euo pipefail
 JDK="${JDK:-/usr/lib/jvm/java-25-openjdk}"
-PZ_GAME="${PZ_GAME:-/home/mitori/Sonic/SteamLibrary/steamapps/common/ProjectZomboid}"   # Windows layout: the jars sit in the game root
+PZ_GAME="${PZ_GAME:-/home/mitori/.steam/steam/steamapps/common/ProjectZomboid}"   # Windows layout: the jars sit in the game root
 HERE="$(cd "$(dirname "$0")" && pwd)"
 B="$HERE/build"
 CP="$PZ_GAME/projectzomboid.jar:$PZ_GAME/ZombieBuddy.jar${PZ_EXTRA_CP:+:$PZ_EXTRA_CP}"   # PZ_EXTRA_CP: more game jars (CI)
