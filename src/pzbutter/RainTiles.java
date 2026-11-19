@@ -32,41 +32,68 @@ final class RainTiles {
         return g;
     }
 
-    /** Writes entry pos at every cell where it is on screen, the first one in place. Returns the new write position. */
+    /** Visible cells are the product of two index intervals, so only those are visited. */
     static int expandEntry(ByteBuffer b, int pos, int writePos, int[] grid, int w, int h, int screenW, int screenH,
                            java.util.function.IntConsumer added) {
-        float x1 = b.getFloat(pos), y1 = b.getFloat(pos + 4);
-        float x2 = b.getFloat(pos + 8), y2 = b.getFloat(pos + 12);
-        float x3 = b.getFloat(pos + 16), y3 = b.getFloat(pos + 20);
-        float x4 = b.getFloat(pos + 24), y4 = b.getFloat(pos + 28);
-        float r = b.getFloat(pos + 32), g = b.getFloat(pos + 36), bl = b.getFloat(pos + 40), a = b.getFloat(pos + 44);
-        float minX = Math.min(Math.min(x1, x2), Math.min(x3, x4));
-        float maxX = Math.max(Math.max(x1, x2), Math.max(x3, x4));
-        float minY = Math.min(Math.min(y1, y2), Math.min(y3, y4));
-        float maxY = Math.max(Math.max(y1, y2), Math.max(y3, y4));
-
-        int nx = grid[0], ny = grid[1], startX = grid[2], startY = grid[3];
-        boolean first = true;
-        for (int iy = -1; iy < ny; iy++) {
-            float oy = startY + iy * h;
-            if (minY + oy >= screenH || maxY + oy <= 0) continue;
-            for (int ix = -1; ix < nx; ix++) {
-                float ox = startX + ix * w;
-                if (minX + ox >= screenW || maxX + ox <= 0) continue;
-                int at;
-                if (first) { at = pos; first = false; }
-                else { at = writePos; added.accept(at); writePos += BYTES; }
-                b.putFloat(at, x1 + ox);      b.putFloat(at + 4, y1 + oy);
-                b.putFloat(at + 8, x2 + ox);  b.putFloat(at + 12, y2 + oy);
-                b.putFloat(at + 16, x3 + ox); b.putFloat(at + 20, y3 + oy);
-                b.putFloat(at + 24, x4 + ox); b.putFloat(at + 28, y4 + oy);
-                b.putFloat(at + 32, r);       b.putFloat(at + 36, g);
-                b.putFloat(at + 40, bl);      b.putFloat(at + 44, a);
+        float x1 = b.getFloat(pos), y1 = b.getFloat(pos + 4), x2 = b.getFloat(pos + 8), y2 = b.getFloat(pos + 12);
+        float x3 = b.getFloat(pos + 16), y3 = b.getFloat(pos + 20), x4 = b.getFloat(pos + 24), y4 = b.getFloat(pos + 28);
+        float minX = Math.min(Math.min(x1, x3), Math.min(x2, x4));
+        float maxX = Math.max(Math.max(x1, x3), Math.max(x2, x4));
+        float minY = Math.min(Math.min(y1, y3), Math.min(y2, y4));
+        float maxY = Math.max(Math.max(y1, y3), Math.max(y2, y4));
+        int nx = grid[0], ny = grid[1], sx = grid[2], sy = grid[3];
+        int ixLo = loIndex(nx, sx, minX, maxX, w, screenW), ixHi = hiIndex(nx, sx, minX, maxX, w, screenW);
+        int iyLo = loIndex(ny, sy, minY, maxY, h, screenH), iyHi = hiIndex(ny, sy, minY, maxY, h, screenH);
+        if (ixLo > ixHi || iyLo > iyHi) {                          // nothing on screen at all
+            b.putFloat(pos + 44, 0f);
+            return writePos;
+        }
+        float[] s = scratch;
+        s[8] = b.getFloat(pos + 32); s[9] = b.getFloat(pos + 36);
+        s[10] = b.getFloat(pos + 40); s[11] = b.getFloat(pos + 44);
+        // the first visible cell in enumeration order is (ixLo, iyLo), written in place at pos
+        int ox = sx + ixLo * w;
+        s[0] = x1 + ox; s[1] = y1 + (sy + iyLo * h); s[2] = x2 + ox; s[3] = y2 + (sy + iyLo * h);
+        s[4] = x3 + ox; s[5] = y3 + (sy + iyLo * h); s[6] = x4 + ox; s[7] = y4 + (sy + iyLo * h);
+        put12(b, pos, s);
+        for (int iy = iyLo; iy <= iyHi; iy++) {
+            int oy = sy + iy * h;
+            int first = iy == iyLo ? ixLo + 1 : ixLo;
+            for (int ix = first; ix <= ixHi; ix++) {
+                int oxx = sx + ix * w;
+                s[0] = x1 + oxx; s[1] = y1 + oy; s[2] = x2 + oxx; s[3] = y2 + oy;
+                s[4] = x3 + oxx; s[5] = y3 + oy; s[6] = x4 + oxx; s[7] = y4 + oy;
+                put12(b, writePos, s);
+                added.accept(writePos);
+                writePos += BYTES;
             }
         }
-        if (first) b.putFloat(pos + 44, 0f);   // nowhere on screen: draw nothing
         return writePos;
     }
+
+    private static final float[] scratch = new float[12];
+
+    private static void put12(ByteBuffer b, int p, float[] s) {
+        b.putFloat(p, s[0]); b.putFloat(p + 4, s[1]); b.putFloat(p + 8, s[2]); b.putFloat(p + 12, s[3]);
+        b.putFloat(p + 16, s[4]); b.putFloat(p + 20, s[5]); b.putFloat(p + 24, s[6]); b.putFloat(p + 28, s[7]);
+        b.putFloat(p + 32, s[8]); b.putFloat(p + 36, s[9]); b.putFloat(p + 40, s[10]); b.putFloat(p + 44, s[11]);
+    }
+
+    /** Visible cells: each axis' visible indices are contiguous, so scan up for the low end and down for the high end. */
+    private static int loIndex(int n, int start, float min, float max, int step, int screen) {
+        for (int i = -1; i < n; i++) if (vis(min, max, start + i * step, screen)) return i;
+        return n;
+    }
+
+    private static int hiIndex(int n, int start, float min, float max, int step, int screen) {
+        for (int i = n - 1; i >= -1; i--) if (vis(min, max, start + i * step, screen)) return i;
+        return -2;
+    }
+
+    private static boolean vis(float min, float max, int o, int screen) {
+        return min + o < screen && max + o > 0;
+    }
+
 
     // ---------------------------------------------------------------- hooks (Task 2)
 
