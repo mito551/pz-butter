@@ -912,8 +912,10 @@ local function inTheWay(v, x, y, heading, dir, kmh)
     for i = 1, n do
         local z = scratch[i]
         if not z:isDead() then
-            -- PZ Butter: LW-1 - variant B: the coarse box re-check is gone; ahead()'s window is a
-            -- rotation of the same constraint, so it rejects everything the box rejected
+            -- PZ Butter: LW-1 - variant B: the coarse box re-check is gone. ahead() accepts only
+            -- points within sqrt(reach^2 + (hw + WAY_SIDE)^2) of the car, which stays inside the box
+            -- (reach + 1 per axis) while (hw + WAY_SIDE)^2 < 2 * reach + 1; reach >= hl + WAY_AHEAD
+            -- makes that hold for every vehicle shape the game has
             local along = ahead(v, x, y, fx, fz, reach, hw, z)
             if along then
                 if Body.isBody(z) or OtherPersons.is(z) then return true end
