@@ -219,6 +219,20 @@ public final class LuaPatches {
             t.rawset("gpu", GpuOverTarget.luaHolder);
             t.rawset("windSwayAutoTreeDetail", Settings.flag("windSwayAutoTreeDetail"));
             t.rawset("smooth", smoothTable());
+            // KP-2: findCallback(eventName, fileSuffix) -> closure|nil, sha256hex|nil
+            t.rawset("findCallback", new JavaFunction() {
+                public int call(LuaCallFrame frame, int n) {
+                    try {
+                        Object ev = n > 0 ? frame.get(0) : null;
+                        Object suffix = n > 1 ? frame.get(1) : null;
+                        if (!(ev instanceof String) || !(suffix instanceof String)) { frame.push(null); frame.push(null); return 2; }
+                        se.krka.kahlua.vm.LuaClosure c = Callbacks.find((String) ev, (String) suffix);
+                        frame.push(c);
+                        frame.push(c == null ? null : Callbacks.sha256(c.prototype.filename));
+                        return 2;
+                    } catch (Throwable x) { frame.push(null); frame.push(null); return 2; }
+                }
+            });
             zombie.Lua.LuaManager.env.rawset("PZButter", t);
         } catch (Throwable x) { Log.say("Lua settings table not set: " + x); }
     }

@@ -91,6 +91,7 @@ public final class SelfTest {
         ThirdPartyTest.run();
         TargetsTest.run();
         TsarThrottleTest.run();
+        CallbacksTest.run();
         PreloadSafetyTest.run();
         VehTrackTest.run();
         ArchTest.run();
