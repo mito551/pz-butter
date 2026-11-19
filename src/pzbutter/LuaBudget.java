@@ -154,7 +154,6 @@ public final class LuaBudget {
         }
     }
 
-    /** A user rule wins over a shipped rule that would match the same files. */
     /** mod id -> the folder name its Lua paths contain; empty when the filesystem cannot say (then rules stay off). */
     private static Map<String, String> modDirs() {
         Map<String, String> out = new HashMap<>();
@@ -176,6 +175,7 @@ public final class LuaBudget {
         return norm.contains("/" + d + "/") || norm.startsWith(d + "/");
     }
 
+    /** A user rule wins over a shipped rule that would match the same files. */
     private static boolean userMatches(List<Rule> user, Rule shipped) {
         for (Rule u : user) if (u.needle.contains(shipped.needle) || shipped.needle.contains(u.needle)) return true;
         return false;
@@ -190,8 +190,7 @@ public final class LuaBudget {
         Set<String> ids = new HashSet<>();
         try { for (String id : ThirdParty.modIds.get()) if (id != null) ids.add(id.startsWith("\\") ? id.substring(1) : id); }
         catch (Throwable t) { ids = Set.of(); }   // not readable yet: no shipped rules this session
-        shippedRules = parseShipped(text, ids, modDirs());
-        if (!shippedRules.errors().isEmpty()) for (String e : shippedRules.errors()) Log.say("luaBudget: " + e);
+        shippedRules = parseShipped(text, ids, modDirs());   // init logs the errors
         return shippedRules;
     }
 

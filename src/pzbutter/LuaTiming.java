@@ -265,7 +265,7 @@ final class LuaTiming {
                 catch (Throwable t) { guard.fail(t); }
             }
         }
-        if (Settings.flag("luaAdvise")) {
+        if (advise) {
             try {
                 int budget = Settings.num("luaAdviseMs", 5, 1, 100);
                 for (String l : LuaAdvice.advise(stats.values(), seconds, budget, advised)) Log.say(l);
