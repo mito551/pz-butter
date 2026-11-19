@@ -42,6 +42,7 @@ local function freshGlobals(collision)
     TRIP_LOG = {}
     MD_LOG = {}
     getTimestampMs = function() return TICKNO * 33 end
+    getGameTime = function() return { getWorldAgeHours = function() return TICKNO / 108000.0 end } end
     instanceof = function(o, class) return class == "IsoZombie" end
     getWorldSoundManager = function() return nil end
 end
