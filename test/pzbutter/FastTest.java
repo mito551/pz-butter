@@ -21,6 +21,8 @@ final class FastTest {
         puddleRewritesTwoCalls();
         puddleIgnoresOtherClasses();
         puddleUnknownShapeUntouched();
+        puddleLabelBetweenUntouched();
+        puddleOtherShapeUntouched();
     }
 
     static class Mid extends zombie.characters.ecs.ECSComponent {}
@@ -186,6 +188,75 @@ final class FastTest {
     static void puddleUnknownShapeUntouched() {   // already rewritten: the two calls are gone
         byte[] once = FastTransform.puddle(bytes(PUDDLE_RD + ".class"), ClassLoader.getSystemClassLoader());
         assert FastTransform.puddle(once, ClassLoader.getSystemClassLoader()) == null;
+    }
+
+    /** A Label inside the three bytes the rewrite deletes would take a branch target with it. */
+    static void puddleLabelBetweenUntouched() {
+        assert FastTransform.puddle(labelledPuddle(), ClassLoader.getSystemClassLoader()) == null
+                : "a label in the deleted bytes refuses the rewrite";
+    }
+
+    /** The call not followed by a depthStart read is some other use of the helper: leave the class stock. */
+    static void puddleOtherShapeUntouched() {
+        var cf = java.lang.classfile.ClassFile.of();
+        var puddle = java.lang.constant.ClassDesc.of("zombie.iso.IsoPuddles$RenderData");
+        var helper = java.lang.constant.ClassDesc.of("zombie.iso.IsoDepthHelper");
+        var results = java.lang.constant.ClassDesc.of("zombie.iso.IsoDepthHelper$Results");
+        var geom = java.lang.constant.ClassDesc.of("zombie.iso.IsoPuddlesGeometry");
+        var tiles = java.lang.constant.ClassDesc.of("zombie.tileDepth.TileSeamManager$Tiles");
+        var i = java.lang.constant.ConstantDescs.CD_int;
+        var f = java.lang.constant.ConstantDescs.CD_float;
+        var sq = java.lang.constant.MethodTypeDesc.of(results, i, i, f, f, f);
+        var ch = java.lang.constant.MethodTypeDesc.of(results, i, i, i, i, i);
+        var body = java.lang.constant.MethodTypeDesc.of(java.lang.constant.ConstantDescs.CD_void, i, geom, tiles);
+        byte[] built = cf.build(puddle, cb -> cb.withMethod("addSquare", body, java.lang.classfile.ClassFile.ACC_PUBLIC,
+            mb -> mb.withCode(cob -> {
+                cob.iconst_0().iconst_0().fconst_0().fconst_0().fconst_0();
+                cob.invokestatic(helper, "getSquareDepthData", sq);
+                cob.pop();                          // the results are thrown away, not read for depthStart
+                cob.iconst_0().iconst_0().iconst_0().iconst_0().iconst_0();
+                cob.invokestatic(helper, "getChunkDepthData", ch);
+                cob.pop();
+                cob.return_();
+            })));
+        assert FastTransform.puddle(built, ClassLoader.getSystemClassLoader()) == null : "an unknown shape stays stock";
+    }
+
+    static byte[] labelledPuddle() {
+        var cf = java.lang.classfile.ClassFile.of();
+        var puddle = java.lang.constant.ClassDesc.of("zombie.iso.IsoPuddles$RenderData");
+        var helper = java.lang.constant.ClassDesc.of("zombie.iso.IsoDepthHelper");
+        var results = java.lang.constant.ClassDesc.of("zombie.iso.IsoDepthHelper$Results");
+        var geom = java.lang.constant.ClassDesc.of("zombie.iso.IsoPuddlesGeometry");
+        var tiles = java.lang.constant.ClassDesc.of("zombie.tileDepth.TileSeamManager$Tiles");
+        var i = java.lang.constant.ConstantDescs.CD_int;
+        var f = java.lang.constant.ConstantDescs.CD_float;
+        var sq = java.lang.constant.MethodTypeDesc.of(results, i, i, f, f, f);
+        var ch = java.lang.constant.MethodTypeDesc.of(results, i, i, i, i, i);
+        var body = java.lang.constant.MethodTypeDesc.of(java.lang.constant.ConstantDescs.CD_void, i, geom, tiles);
+        return cf.build(puddle, cb -> cb.withMethod("addSquare", body, java.lang.classfile.ClassFile.ACC_PUBLIC,
+            mb -> mb.withCode(cob -> {
+                var tryStart = cob.newLabel();
+                var tryEnd = cob.newLabel();
+                var handler = cob.newLabel();
+                cob.iconst_0().iconst_0().fconst_0().fconst_0().fconst_0();
+                cob.invokestatic(helper, "getSquareDepthData", sq);
+                // the writer keeps a label the exception table names, and this one sits exactly in the three bytes
+                // the rewrite deletes: a try-region start is a place the rewrite must not swallow
+                cob.exceptionCatch(tryStart, tryEnd, handler, java.lang.constant.ConstantDescs.CD_Throwable);
+                cob.labelBinding(tryStart);
+                cob.getfield(results, "depthStart", f);
+                cob.pop();
+                cob.labelBinding(tryEnd);
+                cob.iconst_0().iconst_0().iconst_0().iconst_0().iconst_0();
+                cob.invokestatic(helper, "getChunkDepthData", ch);
+                cob.getfield(results, "depthStart", f);
+                cob.pop();
+                cob.return_();
+                cob.labelBinding(handler);
+                cob.pop();
+                cob.return_();
+            })));
     }
 
     static byte[] bytes(String res) {
