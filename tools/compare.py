@@ -10,11 +10,11 @@ spread) and p99 does not get worse.
 """
 
 import argparse
-import glob
 import json
 import os
-import statistics
+import glob
 import sys
+import statistics
 
 FRAME_METRICS = ("p50", "p95", "p99", "low1")
 
@@ -33,7 +33,14 @@ def _load(paths):
     runs = []
     for p in paths:
         with open(p) as f:
-            runs.append(json.load(f))
+            r = json.load(f)
+        # A run that never closed its measure window is not a measurement: the driver writes the reason into the
+        # end mark, and a run that died early would otherwise look like a short but fast window.
+        if r.get("complete") is False:
+            print("compare: %s did not finish its window (%s); ignoring it"
+                  % (p, r.get("failure") or "no end mark"), file=sys.stderr)
+            continue
+        runs.append(r)
     return runs
 
 
@@ -147,6 +154,8 @@ def main(argv=None):
         raise SystemExit(2)
     if a.vs:
         cand_runs = _load(_expand(a.vs))
+        if not cand_runs:
+            raise SystemExit(2)   # every candidate was incomplete: no verdict, not a silent pass
         base_label = _groups(base_runs)[0][0]
         candidates = _groups(cand_runs)
     else:

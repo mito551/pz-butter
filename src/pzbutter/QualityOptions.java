@@ -1,7 +1,5 @@
 package pzbutter;
 
-
-
 /**
  * The vanilla quality options behind a seam (Plan 24g). Targets are a pure function of the baseline and the tier; the tracker
  * remembers what the governor last wrote so a restore never reverts the player's own edit.
@@ -80,11 +78,12 @@ final class QualityOptions {
             if (rest) {
                 blood = liveBlood; puddles = livePuddles; skybox = liveSkybox; refl = liveRefl;
             } else {
-                blood = liveBlood > lastWritten.blood() ? liveBlood : baseline.blood();
-                // the game's higher puddle/skybox number is the cheaper picture, so a lower number is the better one
-                puddles = livePuddles < lastWritten.puddles() ? livePuddles : baseline.puddles();
-                skybox = liveSkybox < lastWritten.skybox() ? liveSkybox : baseline.skybox();
-                refl = liveRefl && !lastWritten.reflections() ? true : baseline.reflections();
+                // Anything the game holds that we did not write is the player's edit (or the game's own change), in
+                // either direction: lastWritten is the read-back of our own write, so a difference is never our pen.
+                blood = liveBlood != lastWritten.blood() ? liveBlood : baseline.blood();
+                puddles = livePuddles != lastWritten.puddles() ? livePuddles : baseline.puddles();
+                skybox = liveSkybox != lastWritten.skybox() ? liveSkybox : baseline.skybox();
+                refl = liveRefl != lastWritten.reflections() ? liveRefl : baseline.reflections();
             }
             baseline = new Values(blood, puddles, skybox, refl);
             // the game now holds the live values; the next apply must compare against those, not against what it wrote

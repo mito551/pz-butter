@@ -281,7 +281,7 @@ zombie.network.packets.INetworkPacket	send	(Lzombie/characters/IsoPlayer;Lzombie
 zombie.network.packets.vehicle.VehicleFullUpdatePacket	parse	(Lzombie/core/network/ByteBufferReader;Lzombie/network/IConnection;)V
 zombie.network.packets.vehicle.VehicleUpdatePacket	parse	(Lzombie/core/network/ByteBufferReader;Lzombie/network/IConnection;)V
 zombie.pathfind.PathFindBehavior2	update	()Lzombie/pathfind/PathFindBehavior2$BehaviorResult;|(F)Lzombie/pathfind/PathFindBehavior2$BehaviorResult;
-zombie.pathfind.nativeCode.PathfindNativeThread	runInner	()V
+zombie.pathfind.nativeCode.PathfindNativeThread	updateThread	()V
 zombie.popman.PoolCaps	updateServerCaps	()V
 zombie.scripting.ScriptBucket	LoadScripts	(Lzombie/scripting/ScriptLoadMode;)V
 zombie.scripting.ScriptBucket	reset	()V

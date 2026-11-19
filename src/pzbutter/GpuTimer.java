@@ -161,16 +161,6 @@ final class GpuTimer {
         frameNo++;
     }
 
-    /** Context loss: the query names are gone with it; the next frameBegin generates new ones. */
-    static void reset() {
-        ids = null;
-        inFrame = false;
-        java.util.Arrays.fill(slotFrame, -1);
-        java.util.Arrays.fill(begun, false);
-        java.util.Arrays.fill(ended, false);
-        for (boolean[] m : midStamped) m[0] = m[1] = false;
-    }
-
     /** The load the bake budget reacts to: the larger of the game thread's step and the GPU's frame time, once there is one. */
     static double loadMs(double stepMs) {
         double g = lastGpuMs;

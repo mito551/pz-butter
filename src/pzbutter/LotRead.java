@@ -21,6 +21,9 @@ public final class LotRead {
 
     public static final Guard guard = new Guard("lotReadFast");
 
+    /** Fast reads taken since boot: the tests assert this is not zero, so an inert feature cannot pass. */
+    static long fastTakes;
+
     /** The buffered file's own fields; null when a name is gone, which leaves the guard off. */
     private static final class Fields {
         static final VarHandle BUFFER = Game.field(BufferedRandomAccessFile.class, "buffer", byte[].class);
@@ -29,14 +32,14 @@ public final class LotRead {
     }
 
     static void init() {
-        boolean bound;
-        try { bound = Fields.BUFFER != null && Fields.BUF_POS != null && Fields.BUF_END != null; }
-        catch (Throwable t) { bound = false; }
+        // the key first: with it off the field names are never looked up, so Game.field logs nothing at boot
+        if (!Settings.flag("lotReadFast")) { guard.on = false; return; }
+        boolean bound = bind(BufferedRandomAccessFile.class);
         guard.on = bound && guard.arm();
-        if (!guard.on && Settings.flag("lotReadFast")) Log.say("lotReadFast: the file buffer did not bind; lot reads stay stock");
+        if (!guard.on) Log.say("lotReadFast: the file buffer did not bind; lot reads stay stock");
     }
 
-    /** Binds the three fields; false leaves the guard off. Tests call it with a name that does not exist. */
+    /** The one binding path, used by init and by the tests; false leaves the guard off. */
     static boolean bind(Class<?> buffered) {
         try {
             return Game.field(buffered, "buffer", byte[].class) != null
@@ -80,17 +83,21 @@ public final class LotRead {
 
     /** readInt entry: true skips stock with the value taken. */
     public static boolean onReadInt(RandomAccessFile f) {
+        long[] cell = TAKEN.get();
+        cell[0] = NONE;   // anything an exit never delivered is dead: a later call must not hand it back
         long v = take32(f);
         if (v == NONE) return false;
-        TAKEN.get()[0] = v;
+        cell[0] = v;
         return true;
     }
 
     /** readShort entry: true skips stock with the value taken. */
     public static boolean onReadShort(RandomAccessFile f) {
+        long[] cell = TAKEN.get();
+        cell[0] = NONE;
         long v = take16(f);
         if (v == NONE) return false;
-        TAKEN.get()[0] = v;
+        cell[0] = v;
         return true;
     }
 
@@ -113,6 +120,7 @@ public final class LotRead {
             long v = n == 4 ? int32(buf, pos, end) : int16(buf, pos, end);
             if (v == NONE) return NONE;
             Fields.BUF_POS.set(bf, pos + n);
+            fastTakes++;
             return v;
         } catch (Throwable t) { guard.fail(t); return NONE; }
     }

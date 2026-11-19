@@ -67,11 +67,11 @@ public final class Spans {
         Ring r = mine.get();
         long claim = r.claim;
         int i = (int) (claim & RING_MASK);
-        r.claim = claim + 1;
         if (r.pub.get(i) != 0L) {   // previous lap not drained yet
             dropped.incrementAndGet();
             return;
         }
+        r.claim = claim + 1;        // only after the slot is free: advancing first leaves a hole the drainer stops at
         r.cat[i] = category;
         r.start[i] = startNs;
         r.end[i] = endNs;
@@ -79,7 +79,7 @@ public final class Spans {
     }
 
     public static void label(int category, String label) {
-        if (guard.on) labels[category] = label;
+        if (guard.on && category >= 0 && category < labels.length) labels[category] = label;
     }
 
     static String labelOf(int category) { return labels[category]; }

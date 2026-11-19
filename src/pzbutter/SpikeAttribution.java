@@ -101,12 +101,12 @@ final class SpikeAttribution {
             droppedSum += view.dropped() - lastDropped;
             lastDropped = view.dropped();
 
-            double median = Double.isNaN(medianOverride)
-                    ? FrameWindow.last(300).p50Ms()
-                    : medianOverride;
             int floor = floorOverride >= 0 ? floorOverride : Settings.num("spikeThresholdMs", 50, 1, 10_000);
             int factor = factorOverride >= 0 ? factorOverride : Settings.num("spikeMedianFactor", 3, 1, 10);
-            boolean spike = isSpike(intervalNs / 1e6, median, floor, factor);
+            double intervalMs = intervalNs / 1e6;
+            // the median (a copy and sort of 300 frames) only once the frame is past the floor: below it no median makes a spike
+            boolean spike = intervalMs > floor
+                    && isSpike(intervalMs, Double.isNaN(medianOverride) ? FrameWindow.last(300).p50Ms() : medianOverride, floor, factor);
 
             int[] top = new int[TOP];
             double[] topMs = new double[TOP];

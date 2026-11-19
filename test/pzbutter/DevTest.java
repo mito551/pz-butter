@@ -16,6 +16,7 @@ final class DevTest {
         settleTimeout();
         defaultsHaveKeys();
         scenePhases();
+        autoPhaseWaitsForItsWindow();
         sceneMarksOnce();
         sceneUnsetIdle();
         sceneEndEarly();
@@ -158,6 +159,15 @@ final class DevTest {
         assert SceneDriver.phaseAt(20_000, 20, 60) == SceneDriver.Phase.WINDOW;
         assert SceneDriver.phaseAt(79_999, 20, 60) == SceneDriver.Phase.WINDOW;
         assert SceneDriver.phaseAt(80_000, 20, 60) == SceneDriver.Phase.DONE;
+    }
+
+    /** The auto settle must not end the scene while its own window has not started yet. */
+    static void autoPhaseWaitsForItsWindow() {
+        assert SceneDriver.autoPhase(false, 0, 5_000, 60) == SceneDriver.Phase.SETTLE;
+        assert SceneDriver.autoPhase(true, 0, 5_000, 60) == SceneDriver.Phase.SETTLE      // settled, window not started
+                : "a settled scene with no window start yet stays in the settle";
+        assert SceneDriver.autoPhase(true, 1_000, 60_999, 60) == SceneDriver.Phase.WINDOW;
+        assert SceneDriver.autoPhase(true, 1_000, 61_000, 60) == SceneDriver.Phase.DONE;
     }
 
     static void sceneMarksOnce() throws Exception {

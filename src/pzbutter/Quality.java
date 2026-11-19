@@ -9,13 +9,13 @@ import java.io.File;
 public final class Quality {
     private Quality() {}
 
-    public static final Guard guard = new Guard("qualityGovernor");
+    public static final Guard guard = new Guard("qualityGovernor", Quality::onTripRestore);
 
-    private static final long GRACE_MS = 10_000;
     private static final long INTERVAL_MS = 1000;
 
     static QualityOptions.Game game;          // the real Core, or a fake in tests; null keeps the governor asleep
     private static QualityOptions.Tracker tracker;
+    private static QualityOptions.Values pending;   // a dirty journal's baseline, written once the game has read its own
     private static final Governor.State state = new Governor.State();
     private static long worldStartMs = -1;
     private static long nextRunMs;
@@ -34,20 +34,22 @@ public final class Quality {
         game = new CoreGame();
         tracker = new QualityOptions.Tracker();
         viewpoint = QualityOptions.viewpointActive(ThirdParty.modIds.get());
-        QualityOptions.Values dirty = QualityJournal.readDirty(journal);
-        if (dirty != null) recover(game, journal, dirty);
+        // Not here: this runs at premain, before Core.loadOptions() has read the player's file, so a write now lands on
+        // a default Core and is overwritten. The journal is kept and applied when the world starts.
+        pending = QualityJournal.readDirty(journal);
         Runtime.getRuntime().addShutdownHook(new Thread(Quality::onMainMenu, "PZ Butter quality restore"));
         Log.say("qualityGovernor on: target " + targetFps + " fps, " + (viewpoint ? "Viewpoint active, blood only" : "four vanilla options")
-            + (dirty != null ? ", the last session's settings restored" : ""));
+            + (pending != null ? ", a crash left the settings reduced; they come back when a world loads" : ""));
     }
 
-    /** Writes the journal's baseline to the game and marks the journal clean. Public for the advice-free start path. */
+    /** Writes a journal baseline to the game, then makes it the tracked baseline and marks the journal clean. */
     static void recover(QualityOptions.Game g, File f, QualityOptions.Values dirty) {
         try {
             if (tracker == null) tracker = new QualityOptions.Tracker();
             tracker.capture(g);
             tracker.apply(g, dirty);
-            QualityJournal.write(f, dirty, false);
+            tracker.capture(g);
+            QualityJournal.write(f, tracker.baseline(), false);
         } catch (Throwable t) { guard.fail(t); }
     }
 
@@ -57,12 +59,31 @@ public final class Quality {
         try {
             tracker = new QualityOptions.Tracker();
             tracker.capture(game);
-            state.tier = 0;
-            lastTier = 0;
-            worldStartMs = System.nanoTime() / 1_000_000;
-            nextRunMs = worldStartMs + INTERVAL_MS;
+            // A session that crashed while reduced left the journal dirty and the options reduced in options.ini:
+            // put the player's baseline back now that the game has read its own file, then make it the baseline so
+            // the reduced values are never captured as the player's choice.
+            if (pending != null) {
+                tracker.apply(game, pending);
+                tracker.capture(game);
+                pending = null;
+                QualityJournal.write(journal, tracker.baseline(), false);
+                Log.say("quality: the last session's settings are back");
+            }
+            startTiers(System.nanoTime() / 1_000_000);
             viewpoint = QualityOptions.viewpointActive(ThirdParty.modIds.get());
         } catch (Throwable t) { guard.fail(t); }
+    }
+
+    /** A new world starts at tier 0 with no memory of the last world's failed tier. */
+    private static void startTiers(long nowMs) {
+        state.tier = 0;
+        state.down = 0;
+        state.up = 0;
+        state.holdUntilMs = 0;
+        state.failedTier = -1;
+        lastTier = 0;
+        worldStartMs = nowMs;
+        nextRunMs = nowMs + INTERVAL_MS;
     }
 
     /** Every frame on the game thread: one compare on the fast path. */
@@ -82,15 +103,17 @@ public final class Quality {
         FrameWindow.Stats fs = FrameWindow.last(300);
         if (fs.frames() == 0) return;
         double budget = Governor.budgetMs(targetFps, Caps.refreshHz, capFps());
-        String cls = FrameClass.of(fs.p50Ms(), Double.NaN, Double.NaN, Double.NaN, budget, 90, 70);
-        int tier = Governor.step(state, fs.p95Ms(), fs.p99Ms(), budget, cls, now);
+        int tier = Governor.step(state, fs.p95Ms(), fs.p99Ms(), budget, now);
         if (tier == lastTier) return;
-        tracker.apply(game, QualityOptions.target(tracker.baseline(), tier, viewpoint, scaleBlood, 3, 2));
+        int was = lastTier;
+        // Dirty and recorded before the options move: a throw between these lines must not leave lastTier saying 0
+        // with the player's options already reduced, because onMainMenu only restores when lastTier > 0.
         journalDirty(tier > 0);
-        viewpointTier(tier);
-        Log.fmt("quality: tier %d -> %d (p95 %s ms, p99 %s ms, budget %s ms, %s)",
-            lastTier, tier, Fmt.f1(fs.p95Ms()), Fmt.f1(fs.p99Ms()), Fmt.f1(budget), cls);
         lastTier = tier;
+        tracker.apply(game, QualityOptions.target(tracker.baseline(), tier, viewpoint, scaleBlood, 3, 2));
+        viewpointTier(tier);
+        Log.fmt("quality: tier %d -> %d (p95 %s ms, p99 %s ms, budget %s ms)",
+            was, tier, Fmt.f1(fs.p95Ms()), Fmt.f1(fs.p99Ms()), Fmt.f1(budget));
     }
 
     /** Back at the main menu, or on exit: the player's values come back. Public: called from the menu path and the shutdown hook. */
@@ -98,17 +121,20 @@ public final class Quality {
         try {
             if (game == null || tracker == null) return;
             if (lastTier > 0) tracker.restore(game);
-            if (journal != null) QualityJournal.write(journal, tracker.baseline(), false);
+            if (journal != null) QualityJournal.writeIfChanged(journal, tracker.baseline(), false);
             lastTier = 0;
         } catch (Throwable t) { /* exit path: nothing to gain from counting */ }
     }
+
+    /** The gate tripped while the options may be reduced: put the player's values back before it goes quiet. */
+    private static void onTripRestore() { onMainMenu(); }
 
     /** Plan 21 fills this with the Viewpoint knob table; called on every tier change. */
     static void viewpointTier(int tier) { }
 
     private static void journalDirty(boolean dirty) {
         try {
-            if (journal != null) QualityJournal.write(journal, tracker.baseline(), dirty);
+            if (journal != null) QualityJournal.writeIfChanged(journal, tracker.baseline(), dirty);
         } catch (Throwable t) { guard.fail(t); }
     }
 
@@ -141,7 +167,9 @@ public final class Quality {
         state.down = 0;
         state.up = 0;
         state.holdUntilMs = 0;
+        state.failedTier = -1;
         lastTier = 0;
+        pending = null;
         worldStartMs = -1;
         nextRunMs = 0;
         journal = null;
@@ -160,13 +188,7 @@ public final class Quality {
         if (game == null) return;
         tracker = new QualityOptions.Tracker();
         tracker.capture(game);
-        state.tier = 0;
-        state.down = 0;
-        state.up = 0;
-        state.holdUntilMs = 0;
-        lastTier = 0;
-        worldStartMs = nowMs;
-        nextRunMs = nowMs + INTERVAL_MS;
+        startTiers(nowMs);
     }
 
     static void onFrameForTest(long nowMs) {

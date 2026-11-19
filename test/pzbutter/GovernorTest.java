@@ -11,7 +11,7 @@ final class GovernorTest {
         upAfterThreeWindows();
         recoversAtExactBudget();
         middleBandResets();
-        mainBoundDoesNotStepDown();
+        adjacentTiersDoNotAlternate();
         tierFiveIsFloor();
         tierZeroIsCeiling();
         shouldRunRules();
@@ -23,7 +23,7 @@ final class GovernorTest {
         exactRestore();
         readBackStopsFalseAdoption();
         adoptAtRest();
-        adoptWhileReducedOnlyUpward();
+        adoptWhileReducedBothWays();
         restoreKeepsFreshEdit();
         fastPathCheap();
         disabledDoesNothing();
@@ -34,6 +34,7 @@ final class GovernorTest {
         journalDirtyRestores();
         journalWriteIsAtomic();
         journalGarbage();
+        journalSameValuesNotRewritten();
     }
 
     static boolean near(double a, double b) { return Math.abs(a - b) < 0.01; }
@@ -48,62 +49,66 @@ final class GovernorTest {
     static void downAfterTwoWindows() {
         Governor.State s = new Governor.State();
         long now = 0;
-        int t1 = Governor.step(s, 20.5, 20.5, 16.67, "gpu", now);
+        int t1 = Governor.step(s, 20.5, 20.5, 16.67, now);
         check(t1 == 0, "one window does not step down");
-        int t2 = Governor.step(s, 20.5, 20.5, 16.67, "gpu", now + 1000);
+        int t2 = Governor.step(s, 20.5, 20.5, 16.67, now + 1000);
         check(t2 == 1, "two windows step down one tier");
     }
 
     static void hitchGuardJumpsTwo() {
         Governor.State s = new Governor.State();
-        int t = Governor.step(s, 22, 100, 16.67, "gpu", 0);
+        int t = Governor.step(s, 22, 100, 16.67, 0);
         check(t == 2, "a hitch jumps two tiers, got " + t);
-        check(Governor.step(s, 22, 100, 16.67, "gpu", 500) == 2, "the hold keeps it there");
+        check(Governor.step(s, 22, 100, 16.67, 500) == 2, "the hold keeps it there");
     }
 
     static void upAfterThreeWindows() {
         Governor.State s = new Governor.State();
         s.tier = 2;
         long now = 0;
-        Governor.step(s, 16.0, 16.0, 16.67, "gpu", now);
-        Governor.step(s, 16.0, 16.0, 16.67, "gpu", now + 1000);
+        Governor.step(s, 16.0, 16.0, 16.67, now);
+        Governor.step(s, 16.0, 16.0, 16.67, now + 1000);
         check(s.tier == 2, "two up windows hold the tier");
-        check(Governor.step(s, 16.0, 16.0, 16.67, "gpu", now + 2000) == 1, "three up windows step up one");
+        check(Governor.step(s, 16.0, 16.0, 16.67, now + 2000) == 1, "three up windows step up one");
     }
 
     static void recoversAtExactBudget() {
         Governor.State s = new Governor.State();
         s.tier = 3;
-        for (int i = 0; i < 12; i++) Governor.step(s, 16.67, 17, 16.67, "gpu", i * 4000L);
+        for (int i = 0; i < 12; i++) Governor.step(s, 16.67, 17, 16.67, i * 4000L);
         check(s.tier == 0, "an exact budget recovers to 0, got " + s.tier);
     }
 
     static void middleBandResets() {
         Governor.State s = new Governor.State();
         s.tier = 2;
-        Governor.step(s, 18.5, 18.5, 16.67, "gpu", 0);
+        Governor.step(s, 18.5, 18.5, 16.67, 0);
         check(s.tier == 2 && s.down == 0 && s.up == 0, "the middle band holds and clears both counters");
     }
 
-    static void mainBoundDoesNotStepDown() {
+    /** A tier that already failed must not be re-entered on a merely comfortable window, or the picture flips forever. */
+    static void adjacentTiersDoNotAlternate() {
         Governor.State s = new Governor.State();
-        for (int i = 0; i < 5; i++) Governor.step(s, 25, 25, 16.67, "main", i * 5000L);
-        check(s.tier == 0, "a main-bound frame does not step down, got " + s.tier);
-        Governor.State g = new Governor.State();
-        for (int i = 0; i < 2; i++) Governor.step(g, 25, 25, 16.67, "gpu", i * 5000L);
-        check(g.tier == 1, "a gpu-bound frame does, got " + g.tier);
+        long now = 0;
+        for (int i = 0; i < 2; i++) { Governor.step(s, 20.5, 20.5, 16.67, now); now += 4000; }
+        check(s.tier == 1, "two slow windows step down, got " + s.tier);
+        check(s.failedTier == 0, "and remember the tier that failed, got " + s.failedTier);
+        for (int i = 0; i < 20; i++) { Governor.step(s, 15.5, 15.5, 16.67, now); now += 4000; }
+        check(s.tier == 1, "15.5 ms is comfortable but not 0.92x of 16.67, so it stays, got " + s.tier);
+        for (int i = 0; i < 7; i++) { Governor.step(s, 14, 14, 16.67, now); now += 4000; }
+        check(s.tier == 0, "a clear margin climbs back, got " + s.tier);
     }
 
     static void tierFiveIsFloor() {
         Governor.State s = new Governor.State();
         s.tier = 5;
-        for (int i = 0; i < 6; i++) Governor.step(s, 40, 200, 16.67, "gpu", i * 5000L);
+        for (int i = 0; i < 6; i++) Governor.step(s, 40, 200, 16.67, i * 5000L);
         check(s.tier == 5, "tier 5 is the floor");
     }
 
     static void tierZeroIsCeiling() {
         Governor.State s = new Governor.State();
-        for (int i = 0; i < 30; i++) Governor.step(s, 10, 10, 16.67, "gpu", i * 5000L);
+        for (int i = 0; i < 30; i++) Governor.step(s, 10, 10, 16.67, i * 5000L);
         check(s.tier == 0, "tier 0 is the ceiling");
     }
 
@@ -120,7 +125,7 @@ final class GovernorTest {
         long now = 0;
         for (int i = 0; i < 60; i++) {
             double v = i < 30 ? 30 : 14;
-            int t = Governor.step(s, v, v, 16.67, "gpu", now += 1000);
+            int t = Governor.step(s, v, v, 16.67, now += 1000);
             check(t >= 0 && t <= 5, "a tier never leaves 0-5");
         }
         check(s.tier == 0, "the trace ends recovered, got " + s.tier);
@@ -182,7 +187,7 @@ final class GovernorTest {
         check(tr.baseline().puddles() == 2, "at rest the player's edit is the new baseline");
     }
 
-    static void adoptWhileReducedOnlyUpward() {
+    static void adoptWhileReducedBothWays() {
         FakeGame g = new FakeGame(new QualityOptions.Values(20, 1, 1, true));
         QualityOptions.Tracker tr = new QualityOptions.Tracker();
         tr.capture(g);
@@ -192,7 +197,7 @@ final class GovernorTest {
         check(tr.baseline().puddles() == 0, "a move toward higher quality becomes the baseline, got " + tr.baseline().puddles());
         g.puddles(3);                                                            // then the cheapest puddles
         tr.adopt(g);
-        check(tr.baseline().puddles() == 0, "a move toward lower quality is ignored while reduced, got " + tr.baseline().puddles());
+        check(tr.baseline().puddles() == 3, "an edit toward lower quality is the player's choice too, got " + tr.baseline().puddles());
     }
 
     static void restoreKeepsFreshEdit() {
@@ -280,6 +285,20 @@ final class GovernorTest {
         Quality.resetForTest(null);
         j.delete();
         FrameWindow.resetForTest();
+    }
+
+    /** SSD wear: a tier change or a menu visit with the same values and dirtiness writes nothing. */
+    static void journalSameValuesNotRewritten() throws Exception {
+        java.io.File f = java.io.File.createTempFile("pzb-journal", ".properties");
+        try {
+            QualityOptions.Values v = new QualityOptions.Values(5, 1, 0, true);
+            QualityJournal.writeIfChanged(f, v, true);
+            check(f.setLastModified(1000), "mtime settable");
+            QualityJournal.writeIfChanged(f, v, true);
+            check(f.lastModified() == 1000, "same values and dirtiness: not rewritten");
+            QualityJournal.writeIfChanged(f, v, false);
+            check(f.lastModified() != 1000 && QualityJournal.readDirty(f) == null, "a change of dirtiness is written");
+        } finally { f.delete(); }
     }
 
     static void journalRoundTrip() throws Exception {

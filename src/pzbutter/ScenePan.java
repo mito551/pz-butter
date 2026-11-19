@@ -16,6 +16,7 @@ public final class ScenePan implements SceneDriver.Action {
     private final List<double[]> path;
     private final Camera camera;
     private long startMs;
+    private boolean writeFailed;   // one line, not one per frame
 
     /** Settings constructor used by SceneDriver. */
     public ScenePan() {
@@ -90,7 +91,7 @@ public final class ScenePan implements SceneDriver.Action {
     void apply(double seconds) {
         if (path.isEmpty()) return;
         double[] p = at(path, seconds);
-        try { camera.set(p[0], p[1], p[2]); } catch (Throwable t) { Log.say("pan: camera write failed: " + t); }
+        try { camera.set(p[0], p[1], p[2]); } catch (Throwable t) { if (!writeFailed) { writeFailed = true; Log.say("pan: camera write failed: " + t); } }
     }
 
     @Override public void stop() { }

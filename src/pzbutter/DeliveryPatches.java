@@ -331,7 +331,7 @@ public final class DeliveryPatches {
         if (Reflex.sleepGuard.on) Reflex.onSwap(PresentLog.lastSwapNs);
         if (VblankLock.guard.on) VblankLock.smoothedSwapNs = Reflex.ewma(VblankLock.smoothedSwapNs, PresentLog.lastSwapNs);
         if (GpuQueue.guard.on) try { GpuQueue.afterSwap(); } catch (Throwable t) { GpuQueue.guard.fail(t); }
-        if (Caps.guard.on || Vrr.guard.on) updateRefresh();
+        if (Caps.guard.on || Vrr.guard.on || Quality.guard.on) updateRefresh();   // the governor's budget needs it too
         GpuPatches.onSwapDone();
     }
 
@@ -452,7 +452,6 @@ public final class DeliveryPatches {
     /** Display.setDisplayModeAndFullscreenInternal exit (render thread). */
     public static void onDisplayModeSet(boolean fullscreen) {
         if (GlCounts.guard.on) GlPatches.onInvalidate();
-        if (GpuTimer.guard.on) try { GpuTimer.reset(); } catch (Throwable t) { GpuTimer.guard.fail(t); }
         if (!Vrr.guard.on) return;
         Vrr.fullscreenWindowApplied = false;
         applyFullscreenWindow(fullscreen);
@@ -651,7 +650,7 @@ public final class DeliveryPatches {
     }
 
     @Patch(className = "org.lwjglx.opengl.Display", methodName = "setDisplayModeAndFullscreenInternal")
-    @Uses({"borderlessFullscreen", "glCounters", "bakeBudgetGpu", "telemetryLevel"})
+    @Uses({"borderlessFullscreen", "glCounters"})
     public static class DisplayModeSet {
         @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
         public static void exit(@Patch.Argument(1) boolean fullscreen) { onDisplayModeSet(fullscreen); }
