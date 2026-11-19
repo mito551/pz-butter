@@ -19,6 +19,7 @@ final class TelemetryTest {
         allocDelta();
         gcKinds();
         gcDrainClears();
+        gcLookupKeepsMinute();
         gcListenerLive();
         classRules();
         classWithoutGpu();
@@ -266,6 +267,15 @@ final class TelemetryTest {
         AllocGc.onGc(new AllocGc.GcEvent("G1 Young Generation", "end of minor GC", "x", 0, 8));
         AllocGc.Minute m = AllocGc.drainMinute();
         check(m.pauses() == 2 && m.pauseMs() == 11 && m.concurrent() == 1 && m.concurrentMs() == 120 && m.worstPauseMs() == 8, "gcKinds " + m);
+    }
+
+    /** The spike lookup drains the queue every frame; the minute must still count what it took, and a pause begun before the window overlaps it. */
+    static void gcLookupKeepsMinute() {
+        AllocGc.resetForTest();
+        AllocGc.onGc(new AllocGc.GcEvent("G1 Young Generation", "end of minor GC", "x", 1_000, 30));
+        check(AllocGc.eventsBetween(1_010, 1_050).size() == 1, "a pause begun before the window overlaps it");
+        AllocGc.Minute m = AllocGc.drainMinute();
+        check(m.pauses() == 1 && m.pauseMs() == 30, "gcLookupKeepsMinute " + m);
     }
 
     static void gcDrainClears() {

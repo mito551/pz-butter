@@ -84,25 +84,35 @@ final class AllocGc {
         return e.action().contains("end of minor GC") || e.action().contains("end of major GC") || e.collector().contains("Pauses");
     }
 
-    /** Sums and clears the minute: allocation per slot and the GC events that arrived. */
-    static synchronized Minute drainMinute() {
-        long[] a = new long[SLOTS];
-        for (int i = 0; i < SLOTS; i++) { long t = total[i]; a[i] = t - drained[i]; drained[i] = t; }
-        int pauses = 0, conc = 0;
-        long pauseMs = 0, concMs = 0, worst = 0;
+    // the minute's GC sums, filled by take() from whichever caller drains the queue first
+    private static int pauses, conc;
+    private static long pauseMs, concMs, worst;
+
+    /** Moves the queued events into the minute's sums and the recent ring. Callers hold the class lock. */
+    private static void take() {
         for (GcEvent e; (e = queue.poll()) != null; ) {
             if (isPause(e)) { pauses++; pauseMs += e.durationMs(); worst = Math.max(worst, e.durationMs()); }
             else { conc++; concMs += e.durationMs(); }
             recent[recentN++ & 255] = e;
         }
-        return new Minute(a, pauses, pauseMs, conc, concMs, worst);
     }
 
-    /** The last 256 events, for 24c's gc span. Drains the queue first. */
+    /** Sums and clears the minute: allocation per slot and the GC events that arrived. */
+    static synchronized Minute drainMinute() {
+        long[] a = new long[SLOTS];
+        for (int i = 0; i < SLOTS; i++) { long t = total[i]; a[i] = t - drained[i]; drained[i] = t; }
+        take();
+        Minute m = new Minute(a, pauses, pauseMs, conc, concMs, worst);
+        pauses = conc = 0;
+        pauseMs = concMs = worst = 0;
+        return m;
+    }
+
+    /** The recent events (up to 256) that overlap [startEpochMs, endEpochMs], for 24c's gc span. Their minute counts stay for drainMinute. */
     static synchronized List<GcEvent> eventsBetween(long startEpochMs, long endEpochMs) {
-        for (GcEvent e; (e = queue.poll()) != null; ) recent[recentN++ & 255] = e;
+        take();
         List<GcEvent> out = new ArrayList<>();
-        for (GcEvent e : recent) if (e != null && e.startEpochMs() >= startEpochMs && e.startEpochMs() <= endEpochMs) out.add(e);
+        for (GcEvent e : recent) if (e != null && e.startEpochMs() <= endEpochMs && e.startEpochMs() + e.durationMs() >= startEpochMs) out.add(e);
         return out;
     }
 
@@ -114,6 +124,8 @@ final class AllocGc {
         queue.clear();
         java.util.Arrays.fill(recent, null);
         recentN = 0;
+        pauses = conc = 0;
+        pauseMs = concMs = worst = 0;
         if (mx == null) init();
     }
 }
