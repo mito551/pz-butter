@@ -29,20 +29,27 @@ public final class LuaBudget {
         final int every;           // run a handler (or entity) once every N frames while over
         final String[] events;
         final double budgetMs;
-        boolean over;
+        final String modId;        // a shipped rule's mod; null for a user rule
+        final long intervalMs;     // > 0: skip until this much game time has passed (no frame pressure needed)
+        boolean over, off;
         long flippedNs;
         long eligible, skipped;
-        Rule(String needle, int every, String[] events, double fps) {
+        Rule(String needle, int every, String[] events, double fps, String modId, long intervalMs) {
             this.needle = needle; this.every = every; this.events = events; this.budgetMs = 1000.0 / fps;
+            this.modId = modId; this.intervalMs = intervalMs;
         }
         boolean allows(String ev) { return ev != null && Arrays.asList(events).contains(ev); }
     }
 
+    /** `parseShipped`: the rules whose mod is active, and one line per malformed line. */
+    record Shipped(List<Rule> rules, List<String> errors) {}
+
     /** Per handler closure. Holds no reference to the closure, so the weak key can be collected. */
     static final class State {
         final Rule rule;                                  // null = handler isn't covered by any rule
-        long lastFrame;
+        long lastFrame, lastMs = Long.MIN_VALUE;
         final WeakHashMap<Object, long[]> entities = new WeakHashMap<>(); // per zombie/player
+        final WeakHashMap<Object, Long> entityMs = new WeakHashMap<>();   // interval rules: per zombie/player
         State(Rule rule, long frame) { this.rule = rule; this.lastFrame = frame - (rule == null ? 0 : rule.every); }
     }
 
@@ -70,13 +77,35 @@ public final class LuaBudget {
       + "# rule.1=wkt_pointer.lua|3|OnTick\n"
       + "# rule.2=ViewpointExtendedSupport.lua|2|OnTick|30\n";
 
-    private static volatile boolean enabled;
+    private static final String SHIPPED_HEADER =
+        "# Shipped Lua budget rules. One per line; '#' starts a comment. Takes effect at game start.\n"
+      + "#\n"
+      + "# <mod id>|<part of the Lua file path>|<events>|<minimum interval, ms of game time>|<note>\n"
+      + "#   mod id: the rule only exists while that mod is enabled, and only matches its own Lua files.\n"
+      + "#   interval 0: skip under frame pressure every other frame, like a user rule with every=2.\n"
+      + "#   interval > 0: a call runs at most once per that much game time, frame pressure or not.\n"
+      + "#     Game time runs faster than the real clock (60x at the default day length).\n"
+      + "#   events: comma separated, only OnTick, OnTickEvenPaused, OnPlayerUpdate, OnZombieUpdate.\n"
+      + "#\n"
+      + "# Each rule needs a checklist entry in SETTINGS.md before it ships: what it refreshes, and why\n"
+      + "# skipping it cannot change what the player gets.\n";
+
+    static volatile boolean enabled;
     /** The old LuaBudget mod's class; two copies would compound their skips. */
     static String oldMod = "luabudget.Budget";
     /** ZombieBuddy may add the old mod's jar after init; Lua events only start once every mod's Java is in. */
-    private static volatile boolean oldModChecked;
+    static volatile boolean oldModChecked;
     private static volatile Thread mainThread;
-    private static List<Rule> rules = new ArrayList<>();
+    static List<Rule> rules = new ArrayList<>();
+    /** The shipped rules' text: null until read (or set by a test); read once per session. */
+    static String shippedText;
+    static boolean shippedLoaded;
+    static Shipped shippedRules;
+    /** The game clock, read once per frame: ms of the game day (of 86,400,000). A test seam. */
+    static volatile long gameMs;
+    static java.util.function.LongSupplier clock = () -> gameMs;
+    /** The Lua file path of a handler closure; null for anything that isn't one. A test seam. */
+    static java.util.function.Function<Object, String> pathOf = LuaBudget::reflectedPath;
     private static final WeakHashMap<Object, State> states = new WeakHashMap<>();
     private static final Object[] eventStack = new Object[16];
     private static int depth;
@@ -121,14 +150,78 @@ public final class LuaBudget {
                 ThreadMXBean b = ManagementFactory.getThreadMXBean();
                 if (b.isCurrentThreadCpuTimeSupported()) cpuBean = b;
             } catch (Throwable t) { cpuBean = null; }
-            rules = loaded;
+            Shipped shipped = shipped();
+            rules = new ArrayList<>(loaded);
+            for (Rule r : shipped.rules()) if (!userMatches(loaded, r)) rules.add(r);
             enabled = !rules.isEmpty();
-            Log.say("luaBudget: target " + fps + " fps, " + rules.size() + " rule(s)"
+            Log.say("luaBudget: target " + fps + " fps, " + loaded.size() + " rule(s), " + shipped.rules().size() + " shipped"
                 + (enabled ? "" : ", idle") + (cpuBean == null ? ", no CPU timer, using wall time" : ""));
+            for (String e : shipped.errors()) Log.say("luaBudget: " + e);
         } catch (Throwable t) {
             enabled = false;
             Log.say("luaBudget: config failed, disabled: " + t);
         }
+    }
+
+    /** A user rule wins over a shipped rule that would match the same files. */
+    private static boolean userMatches(List<Rule> user, Rule shipped) {
+        for (Rule u : user) if (u.needle.contains(shipped.needle) || shipped.needle.contains(u.needle)) return true;
+        return false;
+    }
+
+    /** The shipped rules for the mods that are on; read once per session. */
+    static Shipped shipped() {
+        if (shippedLoaded) return shippedRules;
+        shippedLoaded = true;
+        String text = shippedText;
+        if (text == null) { text = readShipped(); shippedText = text; }
+        Set<String> ids = new HashSet<>();
+        try { for (String id : ThirdParty.modIds.get()) if (id != null) ids.add(id.startsWith("\\") ? id.substring(1) : id); }
+        catch (Throwable t) { ids = Set.of(); }   // not readable yet: no shipped rules this session
+        shippedRules = parseShipped(text, ids);
+        return shippedRules;
+    }
+
+    /** The rules file in the mod folder beside the jar, else the copy inside it; "" when neither is readable. */
+    private static String readShipped() {
+        try {
+            java.nio.file.Path jar = ModCompat.ownJar();
+            if (jar != null && java.nio.file.Files.isRegularFile(jar)) {
+                java.nio.file.Path f = jar.getParent().getParent().getParent().resolve("pzbutter/lua-rules.txt");
+                if (java.nio.file.Files.isRegularFile(f)) return java.nio.file.Files.readString(f);
+            }
+        } catch (Throwable t) { /* fall through to the jar's copy */ }
+        try (java.io.InputStream in = LuaBudget.class.getResourceAsStream("/pzbutter/lua-rules.txt")) {
+            return in == null ? "" : new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        } catch (Throwable t) { return ""; }
+    }
+
+    /** The shipped rules for {@code activeMods}; a malformed line is one error naming its line number. */
+    static Shipped parseShipped(String text, Set<String> activeMods) {
+        List<Rule> out = new ArrayList<>();
+        List<String> errors = new ArrayList<>();
+        String[] lines = text.split("\n", -1);
+        for (int i = 0; i < lines.length; i++) {
+            String line = lines[i].trim();
+            if (line.isEmpty() || line.startsWith("#")) continue;
+            try {
+                String[] p = line.split("\\|", 5);
+                if (p.length < 4) throw new IllegalArgumentException("needs mod|path|events|interval");
+                String modId = p[0].trim();
+                if (modId.isEmpty()) throw new IllegalArgumentException("empty mod id");
+                String needle = p[1].trim().replace('\\', '/').toLowerCase(Locale.ROOT);
+                if (needle.isEmpty()) throw new IllegalArgumentException("empty path");
+                String[] events = Arrays.stream(p[2].split(",")).map(String::trim).toArray(String[]::new);
+                for (String e : events) if (!ALLOWED.contains(e)) throw new IllegalArgumentException("event " + e + " can't be skipped");
+                long interval = Long.parseLong(p[3].trim());
+                if (interval < 0) throw new IllegalArgumentException("interval must be 0 or more");
+                if (!activeMods.contains(modId)) continue;
+                out.add(new Rule(needle, 2, events, 40, modId, interval));
+            } catch (Exception e) {
+                errors.add("rules line " + (i + 1) + ": " + e.getMessage());
+            }
+        }
+        return new Shipped(out, errors);
     }
 
     private static double fps(String s, double dflt) {
@@ -148,7 +241,33 @@ public final class LuaBudget {
         String[] events = Arrays.stream(parts[2].split(",")).map(String::trim).toArray(String[]::new);
         for (String e : events) if (!ALLOWED.contains(e)) throw new IllegalArgumentException("event " + e + " can't be skipped");
         double fps = parts.length > 3 ? fps(parts[3], defaultFps) : defaultFps;
-        return new Rule(needle, every, events, fps);
+        return new Rule(needle, every, events, fps, null, 0);
+    }
+
+    /** The game's world clock in ms, monotonic and standing still while paused; once per frame. */
+    private static long readGameMs() {
+        try {
+            zombie.GameTime gt = zombie.GameTime.instance;
+            if (gt == null) return gameMs;
+            double hours = gt.getWorldAgeHours();
+            return hours > 0 ? (long) (hours * 3_600_000.0) : gameMs;
+        } catch (Throwable t) { return gameMs; }
+    }
+
+    /** A test seam: the given shipped text and mod list become the rules in force. */
+    static void loadShippedForTest(String text, Set<String> mods) {
+        resetForTest();
+        shippedText = text;
+        shippedLoaded = true;
+        shippedRules = parseShipped(text, mods);
+        rules = new ArrayList<>(shippedRules.rules());
+    }
+
+    static void resetForTest() {
+        enabled = false; mainThread = null; rules = new ArrayList<>(); states.clear();
+        depth = 0; frameNo = frames = overFrames = lastReportNs = startCpu = 0; emaMs = 0;
+        gameMs = 0; clock = () -> gameMs; pathOf = LuaBudget::reflectedPath;
+        shippedText = null; shippedLoaded = false; shippedRules = null;
     }
 
     private static long cpuNow() {
@@ -162,6 +281,7 @@ public final class LuaBudget {
             mainThread = Thread.currentThread();
             frameNo++;
             startCpu = cpuNow();
+            gameMs = readGameMs();   // one clock read per frame, for the interval rules
         } catch (Throwable t) { guard.fail(t); }
     }
 
@@ -200,15 +320,18 @@ public final class LuaBudget {
         if (!enabled) return false;
         if (!oldModChecked) { oldModChecked = true; if (oldModPresent()) return false; }
         if (depth == 0 || Thread.currentThread() != mainThread) return false;
+        State s = states.get(fn);
+        if (s == null) { s = new State(lookup(fn), frameNo); states.put(fn, s); }
+        Rule r = s.rule;
+        if (r == null || r.off) return false;
+        String ev;
+        try { ev = eventName(); } catch (Throwable t) { guard.fail(t); return false; }
+        if (!r.allows(ev)) return false;
         try {
-            State s = states.get(fn);
-            if (s == null) { s = new State(lookup(fn), frameNo); states.put(fn, s); }
-            Rule r = s.rule;
-            if (r == null || !r.over) return false;
-            String ev = eventName();
-            if (!r.allows(ev)) return false;
-            r.eligible++;
             Object entity = ENTITY_EVENTS.contains(ev) && args != null && args.length > 0 ? args[0] : null;
+            if (r.intervalMs > 0) return interval(r, s, entity);
+            if (!r.over) return false;
+            r.eligible++;
             long[] last = null;
             if (entity != null) { last = s.entities.get(entity); if (last == null) { last = new long[] { frameNo - r.every }; s.entities.put(entity, last); } }
             long prev = last != null ? last[0] : s.lastFrame;
@@ -218,18 +341,50 @@ public final class LuaBudget {
             }
             r.skipped++;
             return true;
-        } catch (Throwable t) { guard.fail(t); return false; }
+        } catch (Throwable t) {
+            // A rule that cannot decide turns itself off rather than deciding wrongly; one line names it.
+            r.off = true;
+            Log.say("luaBudget: rule " + (r.modId != null ? r.modId + " " + r.needle : r.needle) + " off after an error: " + t);
+            return false;
+        }
+    }
+
+    /** An interval rule: run at most once per intervalMs of game time, whatever the frame rate. */
+    private static boolean interval(Rule r, State s, Object entity) {
+        r.eligible++;
+        long now = clock.getAsLong();
+        Long prev = entity != null ? s.entityMs.get(entity) : (s.lastMs == Long.MIN_VALUE ? null : s.lastMs);
+        if (prev == null || now < prev || now - prev >= r.intervalMs) {
+            if (entity != null) s.entityMs.put(entity, now); else s.lastMs = now;
+            return false;
+        }
+        r.skipped++;
+        return true;
     }
 
     // The game's classes are newer than the JDK this was built with, so they are read by reflection.
     // Closures are looked up once and cached; the event name only when a rule already matched.
-    private static Rule lookup(Object fn) throws ReflectiveOperationException {
-        if (!fn.getClass().getName().equals("se.krka.kahlua.vm.LuaClosure")) return null;
-        Object p = fn.getClass().getField("prototype").get(fn);
-        if (p == null) return null;
-        String path = (str(p, "filename") + "|" + str(p, "file")).replace('\\', '/').toLowerCase(Locale.ROOT);
-        for (Rule r : rules) if (path.contains(r.needle)) return r;
+    private static Rule lookup(Object fn) {
+        String raw;
+        try { raw = pathOf.apply(fn); } catch (Throwable t) { guard.fail(t); return null; }
+        if (raw == null) return null;
+        String norm = raw.replace('\\', '/');
+        String path = norm.toLowerCase(Locale.ROOT);
+        for (Rule r : rules) {
+            if (r.modId != null && !r.modId.equals(LuaAdvice.modOf(norm))) continue;
+            if (path.contains(r.needle)) return r;
+        }
         return null;
+    }
+
+    /** The file path of a Lua handler closure, or null for anything else. */
+    private static String reflectedPath(Object fn) {
+        try {
+            if (!fn.getClass().getName().equals("se.krka.kahlua.vm.LuaClosure")) return null;
+            Object p = fn.getClass().getField("prototype").get(fn);
+            if (p == null) return null;
+            return str(p, "filename") + "|" + str(p, "file");
+        } catch (ReflectiveOperationException e) { return null; }
     }
 
     private static String str(Object o, String field) throws ReflectiveOperationException {

@@ -19,6 +19,8 @@ cp "$HERE"/src/pzbutter/workers-*.txt "$B/classes/pzbutter/"
 cp "$HERE"/src/pzbutter/workers-*.txt "$B/test-classes/pzbutter/"
 cp "$HERE"/src/pzbutter/census-*.txt "$B/classes/pzbutter/"
 cp "$HERE"/src/pzbutter/census-*.txt "$B/test-classes/pzbutter/"
+cp "$HERE"/mod/PZButter/42/media/pzbutter/lua-rules.txt "$B/classes/pzbutter/"
+cp "$HERE"/mod/PZButter/42/media/pzbutter/lua-rules.txt "$B/test-classes/pzbutter/"
 mkdir -p "$B/test-classes/pzbutter/golden" && cp "$HERE"/test/pzbutter/golden/* "$B/test-classes/pzbutter/golden/"
 # tests get their own home: SceneDriver/DevMarks tests wrote 21 world.ready marks into a live run's ~/Zomboid/pzbutter/marks.out
 TEST_HOME="$(mktemp -d -t pzbutter-home.XXXXXX)"
