@@ -168,19 +168,8 @@ end
 -- KI5PerfPatch on the mod list? Its dispatcher keeps its own copy of every handler, so taking one
 -- over now would run it twice; the module defers to the first tick instead (Ki5.takeover).
 local function ki5PerfActive()
-    local ok, ids = pcall(getActivatedMods)
-    if not ok or ids == nil then return false end
-    local okN, n = pcall(function() return ids:size() end)
-    local list = {}
-    if okN and type(n) == "number" then
-        for i = 0, n - 1 do list[#list + 1] = ids:get(i) end
-    elseif type(ids) == "table" then
-        list = ids
-    end
-    for _, id in ipairs(list) do
-        if id == "KI5PerfPatch" then return true end
-    end
-    return false
+    local ok, yes = pcall(function() return getActivatedMods():contains("KI5PerfPatch") end)
+    return ok and yes == true
 end
 
 -- One OnTick after both mods' installs: replace KI5PerfPatch's dispatcher (a known file) and take

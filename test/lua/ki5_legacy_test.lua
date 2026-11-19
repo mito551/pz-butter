@@ -11,7 +11,8 @@ PZButter.smooth = { ki5 = true }   -- PZButter.smooth is published by Java befor
 -- the mod list carries KI5PerfPatch
 getActivatedMods = function()
     local ids = { "modA", "modB", "KI5PerfPatch" }
-    return { size = function(self) return #ids end, get = function(self, i) return ids[i + 1] end }
+    return { size = function(self) return #ids end, get = function(self, i) return ids[i + 1] end,
+        contains = function(self, x) for _, v in ipairs(ids) do if v == x then return true end end return false end }
 end
 
 local runs = {rr = 0}

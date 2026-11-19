@@ -14,7 +14,8 @@ function isServer() return false end
 -- shaped like the game's java.util.List: size()/get(i), not a Lua table
 function getActivatedMods()
     local ids = { "modA", "modB" }
-    return { size = function(self) return #ids end, get = function(self, i) return ids[i + 1] end }
+    return { size = function(self) return #ids end, get = function(self, i) return ids[i + 1] end,
+        contains = function(self, x) for _, v in ipairs(ids) do if v == x then return true end end return false end }
 end
 function getModInfoByID(id)
     if id ~= "modA" and id ~= "modB" then return nil end
