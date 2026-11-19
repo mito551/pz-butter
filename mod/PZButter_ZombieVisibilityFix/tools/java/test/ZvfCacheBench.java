@@ -22,22 +22,13 @@ import java.util.function.LongPredicate;
 public final class ZvfCacheBench {
     private ZvfCacheBench() {}
 
-    /** The contract every candidate implements; -1 is never a stored value (stored flags are 0..4). */
-    public interface CacheMap {
-        void put(long key, int value);
-        int get(long key);                       // Integer.MIN_VALUE = absent
-        boolean remove(long key);                // true when it was there
-        int size();
-        void clear();
-        int removeNotMatching(LongPredicate keep);   // removes entries keep.test(key) == false
-    }
-
     /** The shipped first version: the boxed HashMap the plan names. */
     public static final class BoxedMap implements CacheMap {
         private final Map<Long, Integer> map = new HashMap<>();
 
         @Override public void put(long key, int value) { map.put(key, value); }
         @Override public int get(long key) { Integer v = map.get(key); return v != null ? v : Integer.MIN_VALUE; }
+        @Override public boolean containsKey(long key) { return map.containsKey(key); }
         @Override public boolean remove(long key) { return map.remove(key) != null; }
         @Override public int size() { return map.size(); }
         @Override public void clear() { map.clear(); }

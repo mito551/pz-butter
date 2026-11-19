@@ -9,7 +9,7 @@ import java.util.function.LongPredicate;
  * 2/3 filled. Keys are never 0 (the tile key carries a 2^52 offset), so 0 marks an empty
  * slot and Long.MIN_VALUE a tombstone.
  */
-public final class LongIntMap implements ZvfCacheBench.CacheMap {
+public final class LongIntMap implements CacheMap {
     private static final long EMPTY = 0L;
     private static final long DELETED = Long.MIN_VALUE;
     private static final int MIN_CAP = 16;
@@ -86,6 +86,11 @@ public final class LongIntMap implements ZvfCacheBench.CacheMap {
     public int get(long key) {
         int i = find(key);
         return i >= 0 ? vals[i] : Integer.MIN_VALUE;
+    }
+
+    @Override
+    public boolean containsKey(long key) {
+        return find(key) >= 0;
     }
 
     @Override

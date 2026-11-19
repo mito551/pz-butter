@@ -1,9 +1,5 @@
 package zvffix;
 
-import java.util.HashMap;
-import java.util.Iterator;
-import java.util.Map;
-
 import zombie.iso.IsoCell;
 import zombie.iso.IsoChunkMap;
 import zombie.iso.IsoDirections;
@@ -22,8 +18,8 @@ import zombie.core.properties.PropertyContainer;
 public final class Tiles implements Rays.TileSource {
     Tiles() {}
 
-    // ponytail: boxed HashMap; a primitive long map (the game ships none) if the variants round shows it matters.
-    private final Map<Long, Integer> cache = new HashMap<>();
+    // the variants round (tools/PROGRESS.md) replaced the boxed HashMap with this primitive map
+    private final LongIntMap cache = new LongIntMap();
     private int tileCacheCount = 0;
     private boolean tileCacheAdded = false;
     private final long[] doorTiles = new long[256];
@@ -106,7 +102,7 @@ public final class Tiles implements Rays.TileSource {
         }
 
         for (int i = 0; i < doorTilesCount; i++) {
-            if (cache.remove(doorTiles[i]) != null) tileCacheCount--;
+            if (cache.remove(doorTiles[i])) tileCacheCount--;
         }
 
         doorTilesCount = 0;
@@ -119,13 +115,13 @@ public final class Tiles implements Rays.TileSource {
 
         long key = Num.key(sqr.getX(), sqr.getY(), sqr.getZ());
 
-        if (cache.remove(key) != null) tileCacheCount--;
+        if (cache.remove(key)) tileCacheCount--;
 
         long keyEast = key + 0x20000000L;
-        if (cache.remove(keyEast) != null) tileCacheCount--;
+        if (cache.remove(keyEast)) tileCacheCount--;
 
         long keySouth = key + 0x40L;
-        if (cache.remove(keySouth) != null) tileCacheCount--;
+        if (cache.remove(keySouth)) tileCacheCount--;
     }
 
     int count() {
@@ -148,16 +144,14 @@ public final class Tiles implements Rays.TileSource {
         long maxX = ((long) cm.getWorldXMaxTiles() + 0x800001L) * 0x20000000L;
         long maxY = ((long) cm.getWorldYMaxTiles() + 0x400001L) * 0x40L;
 
-        Iterator<Map.Entry<Long, Integer>> it = cache.entrySet().iterator();
-        while (it.hasNext()) {
-            long key = it.next().getKey();
+        int removed = cache.removeNotMatching(key -> {
             if (key >= minX && key < maxX) {
                 double r = Num.luaMod(key, 0x20000000L);   // the Lua's %, not Java's
-                if (r >= minY && r < maxY) continue;
+                return !(r >= minY && r < maxY);
             }
-            it.remove();
-            tileCacheCount--;
-        }
+            return true;
+        });
+        tileCacheCount -= removed;
     }
 
     /** The cache half of the mod's _cleancache. */

@@ -43,6 +43,37 @@ is what its variants round will vary.
 
 ## Tasks
 
-- [ ] Task 1 — golden vectors + Num/Cone/Rays
-- [ ] Task 2 — Tiles + Vis
-- [ ] Task 3 — Lua side
+- [x] Task 1 — golden vectors + Num/Cone/Rays (9f5812f)
+- [x] Task 2 — Tiles + Vis (c3afd54)
+- [x] Task 3 — Lua side (b490b09)
+
+## Variants round (the one offline-benchmarkable open point: the Tiles cache map)
+
+Scope note: `Vis.zvfZombie` needs game objects and recorded inputs (controller step 4);
+its open points are inventoried above for that round. `Rays.subtile` has no open point
+left (the interface and the statement port fix the walk), so its round is skipped.
+Subagent spawning was available but disproportionate for a single data-structure point;
+the caller's fallback (self-implemented variants, sequentially) was used.
+
+Bench: `tools/java/test/ZvfCacheBench.java` (committed first, 4598354), scenarios fixed
+before the variants: build = 16,000 puts; walk = 2,000,000 gets (hot path);
+trim = one pass removing ~30%. Warm-up plus 7 recorded rounds, median; identical seeded
+operation sequences; a HashMap oracle asserts every get, the trim count and the survivors.
+
+Verbatim medians (this machine, serial runs):
+
+| Candidate (target p) | round | build | walk | trim |
+|---|---|---|---|---|
+| BoxedMap (mine, p80) | 1 | 1812us | 104774us | 1183us |
+| BoxedMap | 2 | 1030us | 100780us | 747us |
+| LongIntMap (A, ~p27) | 1 | 709us | 50417us | 133us |
+| LongIntMap (A) | 2 | 739us | 47443us | 133us |
+| SortedLongIntMap (B, ~p8) | 1 | 12530us | 157142us | 59us |
+| SortedLongIntMap (B) | 2 | 12355us | 165118us | 61us |
+
+Decision: variant A (LongIntMap) replaces the boxed HashMap — faster in every scenario
+in both rounds (walk 51.9%/52.9%, build 60.9%/28.3%, trim 88.8%/82.2%), oracle-clean,
+so the ≥5%-on-two-consecutive-rounds rule is met with no slower scenario. Wired into
+Tiles (9575073 + follow-up). Variant B wins only the trim; slower everywhere else, so
+it is discarded with its branch. Both variant branches (zvf-varA merged, zvf-varB
+deleted) followed VARIANT.md-first commits.
