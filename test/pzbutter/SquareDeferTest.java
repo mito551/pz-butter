@@ -26,6 +26,7 @@ public final class SquareDeferTest {
         tripFlushesAndPasses();
         sweepDropsUnloaded();
         lmdBlocks();
+        timingLine();
         reset();
     }
 
@@ -331,6 +332,25 @@ public final class SquareDeferTest {
         for (int i = 0; i < 4; i++) tick();
         assert SquareDefer.dropped == 100 : "the sweep drops the 100 unloaded chunks, got " + SquareDefer.dropped;
         assert SquareDefer.q.n == 100 : "and keeps the loaded ones, n " + SquareDefer.q.n;
+    }
+
+    static void timingLine() {
+        world();
+        SquareDefer.timing = true;
+        prime();
+        tick();   // the first tick only starts the minute
+        Ch c = chunk(0, 0);
+        for (int i = 0; i < 4; i++) SquareDefer.onEvent("LoadGridsquare", square("s" + i, i, 0, c));
+        now += 6_000_000_000L;
+        tick();
+        assert SquareDefer.ran == 4 : "the four squares ran, got " + SquareDefer.ran;
+        now += 61_000_000_000L;
+        tick();
+        String line = SquareDefer.lastReport;
+        assert line != null : "a minute has passed, so the line is due";
+        assert line.startsWith("squareDefer: last 60s: arrived 4, deferred 4, ran 4") : "line: " + line;
+        assert line.contains("dropped 0") && line.contains("longest drain") : "line: " + line;
+        SquareDefer.timing = false;
     }
 
     static void lmdBlocks() {

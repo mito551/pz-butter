@@ -192,6 +192,29 @@ public final class SquareDefer {
                 sweepLeft = q.sweepNext;
             }
         }
+        if (timing) maybeReport(now);
+    }
+
+    /** The last minute line, kept for the test. */
+    static String lastReport;
+    private static long reportStart;
+
+    /** Once a minute, the counters of the window just gone, then zero them. */
+    private static void maybeReport(long now) {
+        if (reportStart == 0) { reportStart = now; return; }
+        if (now - reportStart < 60_000_000_000L) return;
+        reportStart = now;
+        String line = "squareDefer: last 60s: arrived " + arrived + ", deferred " + deferred + ", ran " + ran
+            + ", moved " + moved + ", stale " + stale + ", dropped " + dropped
+            + ", depth " + q.depth + " (max " + maxDepth + "), longest drain " + Fmt.f1(longestDrainNs / 1e6) + " ms"
+            + ", avg budget " + Fmt.f1(ticks == 0 ? 0 : budgetSumMs / ticks) + " ms"
+            + ", stalls " + stalls + " (with arrivals " + stallsWithArrivals + ")";
+        lastReport = line;
+        Log.say(line);
+        arrived = deferred = ran = moved = stale = dropped = 0;
+        maxDepth = 0;
+        longestDrainNs = budgetSumMs = 0;
+        ticks = stalls = stallsWithArrivals = 0;
     }
 
     private static void stash() { stalls++; if (arrivals > 0) stallsWithArrivals++; }
@@ -327,6 +350,8 @@ public final class SquareDefer {
         ticks = stalls = stallsWithArrivals = freezes = 0;
         lastTick = lastPx = lastPy = headingX = headingY = 0;
         windowStart = sweepLeft = 0;
+        reportStart = 0;
+        lastReport = null;
         guard.rearm();
     }
 
