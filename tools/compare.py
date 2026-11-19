@@ -15,7 +15,6 @@ import os
 import glob
 import sys
 import statistics
-import sys
 
 FRAME_METRICS = ("p50", "p95", "p99", "low1")
 
@@ -155,6 +154,8 @@ def main(argv=None):
         raise SystemExit(2)
     if a.vs:
         cand_runs = _load(_expand(a.vs))
+        if not cand_runs:
+            raise SystemExit(2)   # every candidate was incomplete: no verdict, not a silent pass
         base_label = _groups(base_runs)[0][0]
         candidates = _groups(cand_runs)
     else:
