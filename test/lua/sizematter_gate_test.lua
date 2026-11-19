@@ -16,7 +16,7 @@ local function setup(o)
     Events.OnGameStart, Events.OnZombieUpdate, Events.OnTick = mkEvent(), mkEvent(), mkEvent()
     function isClient() return o.mp or false end
     function isServer() return false end
-    function getModInfoByID() return { getModVersion = function() return o.version or "0.4.3.1" end } end
+    function getModInfoByID() return { getModVersion = function() return o.version or "0.4.3.4" end } end
     SandboxVars = { ViewpointSizeMatters = { ZombiesEnabled = true, ZombieMaxBodyShape = 3 } }
     local env = { log = {}, prof = false, md = {}, id = 5, female = false }
     env.mutate = nil
@@ -43,6 +43,9 @@ local function setup(o)
     return env
 end
 
+-- the gate samples the sandbox options every 60th tick
+local function sampleTick() for _ = 1, 60 do fire(Events.OnTick) end end
+
 local e = setup()
 assert(printed("zombie gate on"))
 assert(e.call() == 2 and e.call() == 2 and e.call() == 0, "twoRunsThenSkip")
@@ -58,24 +61,24 @@ e = setup(); e.call(); e.call(); e.md.ProjectALifeOwned = true
 assert(e.call() == 2 and e.call() == 2, "alifeFlagNeverSkips")
 
 e = setup(); e.call(); e.call(); assert(e.call() == 0)
-SandboxVars.ViewpointSizeMatters.ZombieMaxBodyShape = 4; fire(Events.OnTick)
+SandboxVars.ViewpointSizeMatters.ZombieMaxBodyShape = 4; sampleTick()
 assert(e.call() == 2, "sandboxChangeRuns")
-e = setup(); e.call(); e.call(); SandboxVars.ViewpointSizeMatters = { ZombiesEnabled = true }; fire(Events.OnTick)
+e = setup(); e.call(); e.call(); SandboxVars.ViewpointSizeMatters = { ZombiesEnabled = true }; sampleTick()
 assert(e.call() == 2, "sandboxTableReplacedRuns")
 
 e = setup(); local k = 0
 e.mutate = function(md) if k < 2 then k = k + 1; md.VSM_BodyShape = "s" .. k end end
 assert(e.call() == 2 and e.call() == 2 and e.call() == 2 and e.call() == 0, "mutatingOriginalDelaysStamp")
 
-e = setup(); e.prof = true; fire(Events.OnTick)
+e = setup(); e.prof = true; sampleTick()
 e.md.VSM_MorphZombieToken = "5:M"
 for _ = 1, 5 do assert(e.call() == 2, "professionWaitingNeverStamps") end
 e.md.VSM_ProfessionMorphToken = "5:M"
 assert(e.call() == 2 and e.call() == 2 and e.call() == 0, "skip after the token matches")
-e = setup(); e.prof = true; fire(Events.OnTick); e.md.VSM_ZombieProfile = "1:5:x"
+e = setup(); e.prof = true; sampleTick(); e.md.VSM_ZombieProfile = "1:5:x"
 assert(e.call() == 2 and e.call() == 2 and e.call() == 0, "poolModeIgnoresProfession")
 
-e = setup({ version = "0.4.4" }); assert(printed("zombie gate off") and #Events.OnZombieUpdate.cbs == 2, "wrongVersionOff")
+e = setup({ version = "0.4.3.5" }); assert(printed("zombie gate off") and #Events.OnZombieUpdate.cbs == 2, "wrongVersionOff")
 e = setup({ mp = true }); assert(printed("off (multiplayer)") and #Events.OnZombieUpdate.cbs == 2, "multiplayerOff")
 e = setup({ noPZB = true }); assert(#Events.OnZombieUpdate.cbs == 2, "noPZButterOff")
 e = setup({ oneMissing = true }); assert(printed("handler not found") and #Events.OnZombieUpdate.cbs == 2, "oneRouteMissingRestores")
