@@ -238,6 +238,7 @@ TexPatches.CollectIcons	chatIconsRace
 TexPatches.PacksChanged	chatIconsRace
 TexPatches.SetShared	chatIconsRace
 ThirdPartyPatches.PartModData	mod:PZButter_Mods.ki5
+TsarPatches.ModDataRequest	mod:PZButter_Mods.tsarslib
 UiPatches.ElementRender	uiTiming,uiCensus,uiRetained,uiRetainCheck
 UiPatches.ElementUpdate	uiElementUpdateSkip
 UiPatches.FontsInit	textWidthCache,uiRetained,uiRetainCheck,mapStreetMemo,mapStreetCache

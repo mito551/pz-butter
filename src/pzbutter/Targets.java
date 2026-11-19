@@ -59,6 +59,7 @@ public final class Targets {
         tsarsLib = s;
         // ponytail: cleared on every call (about 5 per Lua reset) rather than diffed; the maps are tiny and the call is cold.
         ThirdParty.clearForReload();
+        TsarThrottle.reset();
     }
 
     private static boolean eval(Target t) {

@@ -90,6 +90,7 @@ public final class SelfTest {
         CellSpreadTest.run();
         ThirdPartyTest.run();
         TargetsTest.run();
+        TsarThrottleTest.run();
         PreloadSafetyTest.run();
         VehTrackTest.run();
         ArchTest.run();
