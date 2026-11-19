@@ -7,7 +7,10 @@ if PZB_QoLC_ConditionDone then return end
 PZB_QoLC_ConditionDone = true
 
 local orig = QolcConditionFraction
-if type(orig) ~= "function" then return end
+if type(orig) ~= "function" then
+    print("[PZButter_QoLCompendium] condition memo off (QolcConditionFraction not found)")
+    return
+end
 
 local STRIDE, FLUSH = 8, 4000
 local NIL = {}   -- stored for an item that has no condition
