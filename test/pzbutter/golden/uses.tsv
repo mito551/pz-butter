@@ -154,7 +154,7 @@ LogPatches.ErrorBox	errorBoxOff
 LogPatches.PrefixLine	logDedupe,quietLog
 LogPatches.Writeln	logDedupe,quietLog
 LuaPatches.BodyLocation	bodyLocationOnce
-LuaPatches.Call	luaBudget,luaSkipEmpty,luaTiming,luaWorkerGate
+LuaPatches.Call	luaBudget,luaSkipEmpty,luaTiming,luaWorkerGate,luaAdvise
 LuaPatches.CallInvoker	luaCallInvoker
 LuaPatches.DebugBp	luaBreakpointSkip
 LuaPatches.FileInput	luaFileWriteThrottle
@@ -180,7 +180,7 @@ LuaPatches.Rawset	uiRetained,uiRetainCheck
 LuaPatches.SetLocalVar	luaBreakpointSkip
 LuaPatches.TableAlloc	kahluaTableAlloc
 LuaPatches.ToggleRead	luaBreakpointSkip
-LuaPatches.Trigger	luaBudget,luaTiming
+LuaPatches.Trigger	luaBudget,luaTiming,luaAdvise
 LuaPatches.TriggerEvent	luaWorkerGate
 LuaPatches.TriggerHook	luaWorkerGate
 MapPatches.Compare	mapStreetMemo

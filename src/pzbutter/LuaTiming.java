@@ -45,17 +45,21 @@ final class LuaTiming {
     private static long lastSeenFrameNo = -1, curFrame = 1, lastSlowPrintMs;
     private static long spanFrameNo = -1, bestSpanNs;
     private static int samples, reads, sampledCalls;
+    /** The bean answered -1 in this window: the machine cannot report per-thread allocation, so say n/a, not 0. */
+    private static boolean allocUnavailable;
     private static java.util.function.LongSupplier allocReader = AllocGc::allocated;
+    /** luaAdvise, cached: reading the key costs a couple of hundred nanoseconds and this runs per Lua call. */
+    private static volatile boolean advise;
 
     static boolean on() {
-        if (guard.on || Spans.guard.on) return true;
-        try { return Settings.flag("luaAdvise"); } catch (Throwable t) { return false; }
+        return guard.on || Spans.guard.on || advise;
     }
 
     private LuaTiming() {}
 
     static void init() {
         guard.arm();
+        try { advise = Settings.flag("luaAdvise"); } catch (Throwable t) { guard.fail(t); }
         lastSeenFrameNo = FrameClock.frameNo;
         curFrame = 1;
     }
@@ -88,6 +92,7 @@ final class LuaTiming {
                 allocSampled[d] = sample;
                 if (sample) {
                     allocStarts[d] = allocReader.getAsLong();
+                    if (allocStarts[d] < 0) allocUnavailable = true;
                     reads++;
                     sampledCalls++;
                 }
@@ -109,6 +114,7 @@ final class LuaTiming {
         long allocBytes = 0;
         if (sampled) {
             long after = allocReader.getAsLong();
+            if (after < 0) allocUnavailable = true;
             reads++;
             long before = allocStarts[depth];
             if (before >= 0 && after >= before) allocBytes = (after - before) * 16;
@@ -185,17 +191,27 @@ final class LuaTiming {
         System.out.println(sb);
     }
 
-    /** The running Lua handler (deepest non-skipped call), as file:line; "-" outside Lua. */
-    static String currentFunction() {
+    /** The running Lua handler's closure (deepest non-skipped call), or null outside Lua. No allocation: callers may sit on a hot path. */
+    static Object currentClosure() {
         for (int i = Math.min(depth, MAX_DEPTH) - 1; i >= 0; i--) {
-            Object fn = fns[i];
-            if (fn instanceof LuaClosure c && c.prototype != null) {
-                Prototype p = c.prototype;
-                String file = p.filename != null ? p.filename : p.file != null ? p.file : "?";
-                return file + ":" + (p.lines != null && p.lines.length > 0 ? p.lines[0] : 0);
-            }
+            if (fns[i] instanceof LuaClosure c && c.prototype != null) return c;
+        }
+        return null;
+    }
+
+    /** file:line of a closure from currentClosure(); "-" when there is none. Report time only: it allocates a String. */
+    static String functionName(Object closure) {
+        if (closure instanceof LuaClosure c && c.prototype != null) {
+            Prototype p = c.prototype;
+            String file = p.filename != null ? p.filename : p.file != null ? p.file : "?";
+            return file + ":" + (p.lines != null && p.lines.length > 0 ? p.lines[0] : 0);
         }
         return "-";
+    }
+
+    /** The running Lua handler as file:line; "-" outside Lua. Report time only: it allocates. */
+    static String currentFunction() {
+        return functionName(currentClosure());
     }
 
     static void resetSlowPrintForTest() { lastSlowPrintMs = 0; }
@@ -204,6 +220,7 @@ final class LuaTiming {
     static void allocReaderForTest(java.util.function.LongSupplier r) {
         allocReader = r == null ? AllocGc::allocated : r;
         reads = 0;
+        allocUnavailable = false;
         samples = 0;
         sampledCalls = 0;
     }
@@ -268,7 +285,9 @@ final class LuaTiming {
             Stat s = sorted.get(i);
             String line = String.format(Locale.ROOT, Log.PREFIX + "lua: %7.3f ms/s  %-16s %6d calls  %s:%d",
                 s.ns / 1e6 / seconds, s.event, s.calls, s.file, s.line);
-            if (Telemetry.level >= 3) line += String.format(Locale.ROOT, "  %.2f MB/s", s.allocBytes / 1048576.0 / seconds);
+            if (Telemetry.level >= 3) {
+                line += allocUnavailable ? "  n/a" : String.format(Locale.ROOT, "  %.2f MB/s", s.allocBytes / 1048576.0 / seconds);
+            }
             out.add(line);
         }
         return out;
