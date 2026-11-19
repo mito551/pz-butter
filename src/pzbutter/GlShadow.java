@@ -10,7 +10,7 @@ final class GlShadow {
     private static final int UNKNOWN = Integer.MIN_VALUE;
     private static final int TEXTURE0 = 0x84C0, UNITS = 16, SLOTS = 4096, MASK = SLOTS - 1;
 
-    private static int program = UNKNOWN, unit = UNKNOWN, depthFunc = UNKNOWN, depthMask = UNKNOWN, alphaFunc = UNKNOWN, alphaRef = UNKNOWN;
+    private static int program = UNKNOWN, unit = UNKNOWN, depthFunc = UNKNOWN, depthMask = UNKNOWN;
     private static int blendS = UNKNOWN, blendD = UNKNOWN;
     private static final int[][] tex = new int[UNITS][5];
     private static final int[] buf = new int[4], fbo = new int[3];
@@ -25,7 +25,7 @@ final class GlShadow {
     private static void count(boolean hit) { GlCounts.C[hit ? GlCounts.STATE_HIT : GlCounts.STATE_MISS]++; }
 
     static void invalidate() {
-        program = unit = depthFunc = depthMask = alphaFunc = alphaRef = blendS = blendD = UNKNOWN;
+        program = unit = depthFunc = depthMask = blendS = blendD = UNKNOWN;
         for (int[] t : tex) java.util.Arrays.fill(t, UNKNOWN);
         java.util.Arrays.fill(buf, UNKNOWN);
         java.util.Arrays.fill(fbo, UNKNOWN);
@@ -71,12 +71,6 @@ final class GlShadow {
     static void viewport(int x, int y, int w, int h) { rect(view, x, y, w, h); }
 
     static void scissor(int x, int y, int w, int h) { rect(scis, x, y, w, h); }
-
-    static void alphaFunc(int func, float ref) {
-        int r = Float.floatToRawIntBits(ref);
-        count(alphaFunc == func && alphaRef == r);
-        alphaFunc = func; alphaRef = r;
-    }
 
     static void depthFunc(int func) { count(depthFunc == func); depthFunc = func; }
 

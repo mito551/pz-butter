@@ -19,13 +19,14 @@ public final class LuaBoundary {
     private static final int[] frameCalls = new int[SLOTS];
     private static final int[] frameStamp = new int[SLOTS];
     private static final boolean[] inTop = new boolean[SLOTS];
-    private static final String[] handler = new String[SLOTS];
+    /** The Lua closure that called, not its formatted name: formatting here would allocate on a hot path. */
+    private static final Object[] handler = new Object[SLOTS];
 
     private static final int[] touched = new int[SLOTS];
     private static int touchedCount;
     private static int frameNo = 1;
 
-    private static long otherCalls, otherRepeats;
+    private static long otherCalls;
     private static long minuteMs, lastReportMs;
 
     private LuaBoundary() {}
@@ -51,7 +52,7 @@ public final class LuaBoundary {
                 if (touchedCount < SLOTS) touched[touchedCount++] = i;
             }
             frameCalls[i]++;
-            if (inTop[i]) handler[i] = LuaTiming.currentFunction();
+            if (inTop[i]) handler[i] = LuaTiming.currentClosure();   // a reference, not a String: this is a hot path
         } catch (Throwable t) { guard.fail(t); }
     }
 
@@ -101,7 +102,7 @@ public final class LuaBoundary {
         for (int n = 0; n < Math.min(topN, idx.size()); n++) {
             int i = idx.get(n);
             String name = methodName(key[i]);
-            String from = handler[i];
+            String from = handler[i] == null ? null : LuaTiming.functionName(handler[i]);
             out.add("lua->java: " + Fmt.f1(minuteCalls[i] / seconds) + " calls/s, " + Fmt.f1(minuteRepeats[i] / seconds)
                 + " repeated within a frame: " + name + (from != null ? " (" + from + ")" : ""));
             inTop[i] = true;
@@ -110,7 +111,6 @@ public final class LuaBoundary {
         if (otherCalls > 0) out.add("lua->java: " + otherCalls + " other");
         for (int i = 0; i < SLOTS; i++) { minuteCalls[i] = 0; minuteRepeats[i] = 0; handler[i] = null; }
         otherCalls = 0;
-        otherRepeats = 0;
         return out;
     }
 
@@ -143,7 +143,7 @@ public final class LuaBoundary {
         java.util.Arrays.fill(inTop, false);
         java.util.Arrays.fill(handler, null);
         touchedCount = 0;
-        otherCalls = otherRepeats = 0;
+        otherCalls = 0;
         minuteMs = lastReportMs = 0;
         frameNo = 1;
         guard.on = false;

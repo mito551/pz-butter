@@ -27,6 +27,7 @@ final class WorldIoTest {
     static void takeAdvancesLikeStock() throws Exception {
         File f = write(randomBytes(40_000, 7L));
         LotRead.guard.on = true;
+        long takesBefore = LotRead.fastTakes;
         try (RandomAccessFile fast = new BufferedRandomAccessFile(f, "r", 64);      // a small window, so reads straddle constantly
              RandomAccessFile stock = new BufferedRandomAccessFile(f, "r", 64)) {
             for (int i = 0; i < 10_000; i++) {
@@ -37,6 +38,9 @@ final class WorldIoTest {
                 if (fast.getFilePointer() != stock.getFilePointer())
                     throw new AssertionError("position " + i + ": stock " + stock.getFilePointer() + ", fast " + fast.getFilePointer());
             }
+            // an inert feature would pass every value check above by falling back on every read
+            if (LotRead.fastTakes - takesBefore < 5_000)
+                throw new AssertionError("only " + (LotRead.fastTakes - takesBefore) + " fast reads took");
         } finally { LotRead.guard.on = false; }
     }
 

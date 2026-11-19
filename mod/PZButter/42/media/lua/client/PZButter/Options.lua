@@ -83,6 +83,8 @@ local KEYS = {
 	"luaRawgetFast",
 	"luaSkipEmpty",
 	"luaTiming",
+	"luaAdvise",
+	"luaAdviseMs",
 	"luaWorkerGate",
 	"mapStreetCache",
 	"mapStreetMemo",

@@ -12,6 +12,7 @@ final class SpansTest {
         spanOverflowMerges();
         offThreadArrives();
         offRingFull();
+        offRingCatchesUpAfterADrop();
         isSpikeRule();
         overlapSplit();
         unexplainedUsesUnion();
@@ -349,6 +350,27 @@ final class SpansTest {
         try {
             for (int i = 0; i < 2000; i++) Spans.addOff(Spans.LIGHTING, i, i + 1L);
             check(Spans.droppedForTest() == 976, "976 dropped: " + Spans.droppedForTest());
+        } finally {
+            Spans.guard.on = false;
+            Spans.resetForTest();
+        }
+    }
+
+    /**
+     * A full ring then a drain then more spans: the drain cursor is back at slot 0, so the next span must land
+     * there. A dropped span that still advanced the claim would move the producer past the cursor and the drainer
+     * would stop at the hole, losing every later span for a whole lap.
+     */
+    static void offRingCatchesUpAfterADrop() {
+        Spans.resetForTest();
+        Spans.guard.on = true;
+        try {
+            for (int i = 0; i < 1024; i++) Spans.addOff(Spans.LIGHTING, i, i + 1L);
+            for (int i = 0; i < 100; i++) Spans.addOff(Spans.LIGHTING, i, i + 1L);   // full: dropped
+            check(Spans.droppedForTest() == 100, "100 dropped: " + Spans.droppedForTest());
+            check(Spans.drainOff().size() == 1024, "the first lap drains");
+            for (int i = 0; i < 8; i++) Spans.addOff(Spans.LIGHTING, i, i + 1L);
+            check(Spans.drainOff().size() == 8, "the drainer follows the producer after a drop");
         } finally {
             Spans.guard.on = false;
             Spans.resetForTest();

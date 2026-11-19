@@ -221,6 +221,11 @@ final class Telemetry {
 
     private static void tick() {
         try {
+            if (level == 0) {   // the worker runs for stallCapture alone: no minute will reset the gap, so take it here
+                FrameGap.Read g = FrameGap.readAndReset();
+                if (g.gapEndEpochMs() != 0) StallCapture.offer(g.gapEndEpochMs(), g.gapMs());
+                return;
+            }
             host = HostMem.sample();
             String w = HostMem.warn(host, commitLow);
             if (w != null) { commitLow = !commitLow; Log.say(w); }
@@ -274,7 +279,7 @@ final class Telemetry {
             int bound = Settings.num("telemetryBoundPct", 90, 50, 100), free = Settings.num("telemetryFreePct", 70, 10, 100);
             double cap = capMs();
             String cls = fs.frames() == 0 ? "idle" : FrameClass.of(fs.p50Ms(), main, submit, gp50, cap, bound, free);
-            String ratios = fs.frames() == 0 ? "n/a" : FrameClass.ratios(fs.p50Ms(), main, submit, gp50, cap, bound, free);
+            String ratios = fs.frames() == 0 ? "n/a" : FrameClass.ratios(fs.p50Ms(), main, submit, gp50);
             Runtime rt = Runtime.getRuntime();
             Minute m = new Minute(System.currentTimeMillis(), fs, gaps, main, submit, gp50, gp95, draws / frames, up / 1e6 / Math.max(1e-9, seconds),
                 AllocGc.drainMinute(), seconds, host, (rt.totalMemory() - rt.freeMemory()) >> 20, rt.maxMemory() >> 20, cls, ratios, level >= 2 ? threads : null);

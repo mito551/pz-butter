@@ -34,7 +34,8 @@ public final class PathPatches {
         }
     }
 
-    @Patch(className = "zombie.pathfind.nativeCode.PathfindNativeThread", methodName = "runInner")
+    /** updateThread, not runInner: runInner also holds the thread's wait() for the next request, which is idle time. */
+    @Patch(className = "zombie.pathfind.nativeCode.PathfindNativeThread", methodName = "updateThread")
     @Uses("spikeSpans")
     public static class NativeSearch {
         public static long startNs;
