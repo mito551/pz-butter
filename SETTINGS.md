@@ -170,6 +170,8 @@ The mod creates `~/Zomboid/PZButter.properties` on first start and reads it once
 | `luaBudget` | The merged LuaBudget mod. Its rules stay in `Zomboid/LuaBudget.properties`; with no rules it has no effect. On by default. |
 | `luaSkipEmpty` | Do not call Lua functions with an empty body (`function() end`). On by default. |
 | `luaTiming` | Diagnostic. Once a minute, the ten slowest Lua event handlers go to the console, and to `lua.out` with `frameLog`. Off by default. |
+| `luaAdvise` | Names Lua handlers over `luaAdviseMs` per second once per session, with advice only: nothing is throttled. Off by default. |
+| `luaAdviseMs` | The threshold for `luaAdvise`, in ms per second (default `5`, range 1-100). |
 | `luaRawgetFast` | Lua table reads do one hash lookup instead of two. Measured slower than stock, so off by default. |
 | `luaInternConstants` | Intern the string constants of loaded Lua, so table lookups match by identity first. On by default. |
 | `uiTickStagger` | Run each window's ten-per-second Lua update in its own slot instead of all in one frame. On by default. |

@@ -48,6 +48,7 @@ public final class SelfTest {
         GridObjectsTest.run();
         GameFieldsTest.run();
         LuaBudgetTest.run();
+        LuaAdviceTest.run();
         LuaUiTest.run();
         UiRetainTest.run();
         SoundTest.run();

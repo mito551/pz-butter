@@ -33,6 +33,7 @@ final class LuaTiming {
     }
 
     private static final IdentityHashMap<Prototype, Stat> stats = new IdentityHashMap<>();
+    private static final java.util.Set<String> advised = new java.util.HashSet<>();
     private static final Object[] fns = new Object[MAX_DEPTH];
     private static final long[] starts = new long[MAX_DEPTH];
     private static final Object[] events = new Object[MAX_DEPTH];
@@ -41,7 +42,10 @@ final class LuaTiming {
     private static long lastSeenFrameNo = -1, curFrame = 1, lastSlowPrintMs;
     private static long spanFrameNo = -1, bestSpanNs;
 
-    static boolean on() { return guard.on || Spans.guard.on; }
+    static boolean on() {
+        if (guard.on || Spans.guard.on) return true;
+        try { return Settings.flag("luaAdvise"); } catch (Throwable t) { return false; }
+    }
 
     private LuaTiming() {}
 
@@ -166,11 +170,20 @@ final class LuaTiming {
     static void resetSlowPrintForTest() { lastSlowPrintMs = 0; }
 
     private static void report(long now) {
-        List<String> lines = reportLines(stats.values(), now - windowStartNs);
-        for (String l : lines) System.out.println(l);
-        if (Settings.frameLog) {
-            try { LogSink.append(Dirs.out("lua.out"), LogSink.block("# " + System.currentTimeMillis(), lines)); }
-            catch (Throwable t) { guard.fail(t); }
+        double seconds = Math.max(1e-9, (now - windowStartNs) / 1e9);
+        if (guard.on) {
+            List<String> lines = reportLines(stats.values(), now - windowStartNs);
+            for (String l : lines) System.out.println(l);
+            if (Settings.frameLog) {
+                try { LogSink.append(Dirs.out("lua.out"), LogSink.block("# " + System.currentTimeMillis(), lines)); }
+                catch (Throwable t) { guard.fail(t); }
+            }
+        }
+        if (Settings.flag("luaAdvise")) {
+            try {
+                int budget = Settings.num("luaAdviseMs", 5, 1, 100);
+                for (String l : LuaAdvice.advise(stats.values(), seconds, budget, advised)) Log.say(l);
+            } catch (Throwable t) { guard.fail(t); }
         }
         stats.clear();
         windowStartNs = now;
