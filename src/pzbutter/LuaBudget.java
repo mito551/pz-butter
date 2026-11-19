@@ -271,6 +271,7 @@ public final class LuaBudget {
         try {
             zombie.GameTime gt = zombie.GameTime.instance;
             if (gt == null) return gameMs;
+            // shortcut: getWorldAgeHours() is float math, so a quiet sub-second rule rounds to seconds late in a long save (under-throttle, the safe direction); upgrade to getMinutesStamp plus a frame-integrated remainder only if a rule needs second precision past a few in-game years
             double hours = gt.getWorldAgeHours();
             return hours > 0 ? (long) (hours * 3_600_000.0) : gameMs;
         } catch (Throwable t) { return gameMs; }

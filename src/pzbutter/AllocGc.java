@@ -70,7 +70,8 @@ final class AllocGc {
     }
 
     /** Main thread, frame end. One read per watched slot, no allocation. */
-    static void frameEnd() {        com.sun.management.ThreadMXBean m = mx;
+    static void frameEnd() {
+        com.sun.management.ThreadMXBean m = mx;
         if (m == null) return;   // the level check: init runs only at telemetryLevel light or above
         if (ids[MAIN] < 0) ids[MAIN] = Thread.currentThread().threadId();
         if (ids[RENDER] < 0) { Thread r = PresentLog.renderThread; if (r != null) ids[RENDER] = r.threadId(); }
