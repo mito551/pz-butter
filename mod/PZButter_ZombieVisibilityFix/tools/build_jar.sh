@@ -16,4 +16,5 @@ if [ "$1" = "test" ]; then
     javac --release 25 -cp "$OUT:$PZ/projectzomboid.jar:$PZ/ZombieBuddy.jar" -d "$OUT" $TESTS
     java -ea -cp "$OUT:$PZ/projectzomboid.jar:$PZ/ZombieBuddy.jar" NumTest
     java -ea -cp "$OUT:$PZ/projectzomboid.jar:$PZ/ZombieBuddy.jar" GoldenTest
+    java -ea -cp "$OUT:$PZ/projectzomboid.jar:$PZ/ZombieBuddy.jar" VisTest
 fi
