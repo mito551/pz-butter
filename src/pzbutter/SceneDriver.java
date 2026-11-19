@@ -74,6 +74,7 @@ public final class SceneDriver {
     private static int sceneSec = 60;
     private static boolean settleAuto;
     private static boolean autoSettled;
+    private static long autoStartAtMs;
     private static long windowStartMs;
     private static long lastSettleCheckMs;
     private static long stableSec;
@@ -145,6 +146,7 @@ public final class SceneDriver {
         sceneSec = 60;
         settleAuto = false;
         autoSettled = false;
+        autoStartAtMs = 0;
         windowStartMs = 0;
         lastSettleCheckMs = 0;
         stableSec = 0;
@@ -334,6 +336,7 @@ public final class SceneDriver {
 
     /** One decision a second while devSceneSettle=auto; returns true when the window may start. */
     private static boolean autoSettleTick(long nowMs) {
+        if (autoStartAtMs > 0) return nowMs >= autoStartAtMs;
         if (lastSettleCheckMs == 0) lastSettleCheckMs = nowMs;
         if (nowMs - lastSettleCheckMs < 1000) return false;
         lastSettleCheckMs = nowMs;
@@ -345,7 +348,10 @@ public final class SceneDriver {
         if (r == Settle.WAIT) return false;
         autoSettled = true;
         DevMarks.write("settle.done", "settled=" + (r == Settle.SETTLED) + " after=" + Math.round(waited));
-        return true;
+        // a car spawned and entered on the same game frame is refused by enter(); give prepare a tick
+        prepareAction(nowMs);
+        autoStartAtMs = nowMs + 1000;
+        return false;
     }
 
     public static int[][] parseRoute(String s) {

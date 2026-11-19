@@ -88,6 +88,7 @@ public final class ScenePan implements SceneDriver.Action {
     @Override public void frame(long nowMs) { apply((nowMs - startMs) / 1000.0); }
 
     void apply(double seconds) {
+        if (path.isEmpty()) return;
         double[] p = at(path, seconds);
         try { camera.set(p[0], p[1], p[2]); } catch (Throwable t) { Log.say("pan: camera write failed: " + t); }
     }
@@ -96,13 +97,19 @@ public final class ScenePan implements SceneDriver.Action {
 
     /** The game's camera: the player's camera offsets and zoom, written directly. */
     static final class GameCamera implements Camera {
+        private static boolean logged;
+
+        private static void unbound() {
+            if (!logged) { logged = true; Log.say("pan: camera not bound"); }
+        }
+
         @Override public void set(double x, double y, double zoom) {
             zombie.characters.IsoPlayer p = zombie.characters.IsoPlayer.getInstance();
-            if (p == null) { Log.say("pan: camera not bound"); return; }
+            if (p == null) { unbound(); return; }
             int n = p.getPlayerNum();
             if (zombie.iso.IsoCamera.cameras == null || n < 0 || n >= zombie.iso.IsoCamera.cameras.length
                     || zombie.iso.IsoCamera.cameras[n] == null) {
-                Log.say("pan: camera not bound");
+                unbound();
                 return;
             }
             zombie.iso.PlayerCamera c = zombie.iso.IsoCamera.cameras[n];
