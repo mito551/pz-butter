@@ -155,6 +155,12 @@ def check(mod_dir, packaged=False, install_root=None):
         problems.append("javaJarFile= without require=\\ZombieBuddy")
     if "PZButter" in require:
         for base, _, files in os.walk(mod_dir):
+            parts = os.path.relpath(base, mod_dir).split(os.sep)
+            # tools/ and upstream/ are reference-only and never shipped (the
+            # packaged check already demands they be absent from a package);
+            # the guard applies to shipped Lua only.
+            if parts[0] in ("tools", "upstream") or parts[:2] in (("42", "tools"), ("42", "upstream")):
+                continue
             for name in files:
                 if not name.endswith(".lua"):
                     continue
