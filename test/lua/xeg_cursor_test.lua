@@ -1,6 +1,12 @@
-dofile("test/lua/stubs.lua")
-local XEGDIR = "/home/mitori/Sonic/SteamLibrary/steamapps/workshop/content/108600/3819012597/mods/XensEnhancedGUI/42/media/lua/client/XEG/"
+local XEGDIR = (os.getenv("PZ_WORKSHOP") or "/home/mitori/.local/share/Steam/steamapps/workshop/content/108600")
+    .. "/3819012597/mods/XensEnhancedGUI/42/media/lua/client/XEG/"
 local PATCH = "mod/PZButter_XensEnhancedGUI/42/media/lua/client/XEG/PZB_XEG_Cursor.lua"
+
+local probe = io.open(XEGDIR .. "XEG_Cursor.lua")
+if not probe then print("xeg_cursor_test: skipped (original not installed)") return end
+probe:close()
+
+dofile("test/lua/stubs.lua")
 
 local clock = 1000
 function getTimestampMs() return clock end
