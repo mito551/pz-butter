@@ -221,6 +221,11 @@ final class Telemetry {
 
     private static void tick() {
         try {
+            if (level == 0) {   // the worker runs for stallCapture alone: no minute will reset the gap, so take it here
+                FrameGap.Read g = FrameGap.readAndReset();
+                if (g.gapEndEpochMs() != 0) StallCapture.offer(g.gapEndEpochMs(), g.gapMs());
+                return;
+            }
             host = HostMem.sample();
             String w = HostMem.warn(host, commitLow);
             if (w != null) { commitLow = !commitLow; Log.say(w); }

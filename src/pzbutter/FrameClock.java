@@ -87,7 +87,7 @@ public final class FrameClock {
         try {   // telemetry has its own guard: its faults must not switch the frame clock off
             FrameWindow.add(intervalNs);
             AllocGc.frameEnd();
-            if (Telemetry.guard.on) FrameGap.add(intervalNs, System.currentTimeMillis());
+            if (Telemetry.guard.on || StallCapture.guard.on) FrameGap.add(intervalNs, System.currentTimeMillis());
             if (Spans.guard.on) {
                 long now = System.currentTimeMillis();
                 long minute = now / 60_000L;
