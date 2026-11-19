@@ -1,8 +1,11 @@
 -- Fallback-path check for ETW_PerfTick (no Java globals). Run: luajit tools/test/perftick_check.lua 42/media/lua/shared/ETW_PerfTick.lua
-local ticks = {}
+local ticks, minuteAdded = {}, {}
 Events = { OnTick = {
 	Add = function(fn) ticks[#ticks + 1] = fn end,
 	Remove = function(fn) for i = #ticks, 1, -1 do if ticks[i] == fn then table.remove(ticks, i) end end end,
+}, EveryOneMinute = {
+	Add = function(fn) minuteAdded[#minuteAdded + 1] = fn end,
+	Remove = function(fn) for i = #minuteAdded, 1, -1 do if minuteAdded[i] == fn then table.remove(minuteAdded, i) end end end,
 } }
 local localPlayer = { name = "p0" }
 getPlayer = function() return localPlayer end
@@ -27,4 +30,24 @@ etwPerfTickRegister = function(id, fn, gate) calls[#calls + 1] = id .. ":" .. ga
 etwPerfTickUnregister = function(id) calls[#calls + 1] = "-" .. id end
 T.register("x", print); T.unregister("x")
 assert(table.concat(calls, ",") == "x:always,-x" and #ticks == 0)
+
+-- ETW-3 minute lane: without globals, registerMinute keeps upstream behavior (EveryOneMinute)
+local m1, m2 = function() end, function() end
+T.registerMinute(m1)
+T.registerMinute(m1) -- registerMinute registers once
+assert(#minuteAdded == 1)
+T.registerMinute(m2)
+assert(#minuteAdded == 2 and minuteAdded[2] == m2)
+T.unregisterMinute(m1)
+assert(#minuteAdded == 1 and minuteAdded[1] == m2)
+T.unregisterMinute(m1) -- unknown fn: no error
+assert(#minuteAdded == 1)
+-- with globals: the lane goes to Java, Events untouched
+local reg = {}
+etwPerfMinuteRegister = function(fn) reg[#reg + 1] = fn end
+etwPerfMinuteUnregister = function(fn) for i = #reg, 1, -1 do if reg[i] == fn then table.remove(reg, i) end end end
+T.registerMinute(m1)
+assert(#minuteAdded == 1 and reg[1] == m1)
+T.unregisterMinute(m1)
+assert(#reg == 0)
 print("ok")

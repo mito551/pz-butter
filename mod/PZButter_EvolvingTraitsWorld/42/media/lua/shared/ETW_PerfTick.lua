@@ -51,4 +51,30 @@ function ETW_PerfTick.unregister(id)
 	end
 end
 
+---ETW-3: minute-lane registration. With ETWPerf.jar the handler runs on the ticks following the
+---minute rollover, one lane entry per tick, instead of in the minute's own frame; without the
+---jar it keeps the target's exact upstream behavior (plain Events.EveryOneMinute).
+---@param fn function
+function ETW_PerfTick.registerMinute(fn)
+	if etwPerfMinuteRegister then
+		etwPerfMinuteRegister(fn)
+		return
+	end
+	ETW_PerfTick.unregisterMinute(fn)
+	Events.EveryOneMinute.Add(fn)
+end
+
+---ETW-3: minute-lane removal; without the jar it is the target's own Events.Remove.
+---@param fn function
+function ETW_PerfTick.unregisterMinute(fn)
+	if etwPerfMinuteUnregister then
+		etwPerfMinuteUnregister(fn)
+		return
+	end
+	Events.EveryOneMinute.Remove(fn)
+end
+
+-- PZ Butter: ETW-3 (plan 16): one line when the lane installs, one when it stays off.
+print(etwPerfMinuteRegister and "[PZButter_EvolvingTraitsWorld] ETW-3 on" or "[PZButter_EvolvingTraitsWorld] ETW-3 off (ETWPerf.jar not loaded or outdated)")
+
 return ETW_PerfTick

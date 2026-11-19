@@ -40,9 +40,22 @@ public final class Tick {
     private static Object env;
     private static boolean warned;
 
+    // ETW-3: the minute lane. EveryOneMinute handlers registered here do not run in the minute's
+    // own frame: each following tick runs one of them, and a new minute restarts the lane.
+    private static final ArrayList<Object> minuteFns = new ArrayList<>();
+    private static int minuteCursor;
+    private static boolean minuteDue;
+    private static long lastMinuteStamp;
+
+    private static void clearLane() {
+        minuteFns.clear();
+        minuteCursor = 0;
+        minuteDue = false;
+    }
+
     @LuaMethod(name = "etwPerfTickRegister", global = true)
     public static void register(String id, Object fn, String gate, Object traits) {
-        if (env != LuaManager.env) { byId.clear(); env = LuaManager.env; }
+        if (env != LuaManager.env) { byId.clear(); clearLane(); env = LuaManager.env; }
         byId.remove(id);
         byId.put(id, new Handler(fn, parseGate(gate), toTraits(traits)));
         handlers = byId.values().toArray(new Handler[0]);
@@ -53,6 +66,55 @@ public final class Tick {
         if (byId.remove(id) != null) handlers = byId.values().toArray(new Handler[0]);
     }
 
+    /** ETW-3: register an Events.EveryOneMinute handler on the lane (once per function). */
+    @LuaMethod(name = "etwPerfMinuteRegister", global = true)
+    public static void registerMinute(Object fn) {
+        if (env != LuaManager.env) { byId.clear(); handlers = new Handler[0]; clearLane(); env = LuaManager.env; }
+        if (fn != null && !minuteFns.contains(fn)) minuteFns.add(fn);
+    }
+
+    /** ETW-3: take a handler off the lane; a mid-drain removal must skip nobody. */
+    @LuaMethod(name = "etwPerfMinuteUnregister", global = true)
+    public static void unregisterMinute(Object fn) {
+        int i = minuteFns.indexOf(fn);
+        if (i < 0) return;
+        minuteFns.remove(i);
+        if (i < minuteCursor) minuteCursor--;
+    }
+
+    /** ETW-3: a game-minute boundary was observed; the lane restarts, one handler per following tick. */
+    public static void minuteRolled() {
+        minuteDue = true;
+        minuteCursor = 0;
+    }
+
+    /** ETW-3: the handler to call this tick, or null; advancing the lane is this method's own job. */
+    public static Object nextMinuteFn() {
+        if (!minuteDue) return null;
+        if (minuteFns.isEmpty()) { minuteDue = false; minuteCursor = 0; return null; }
+        if (minuteCursor >= minuteFns.size()) minuteCursor = 0;
+        Object fn = minuteFns.get(minuteCursor++);
+        if (minuteCursor >= minuteFns.size()) { minuteDue = false; minuteCursor = 0; }
+        return fn;
+    }
+
+    /**
+     * ETW-3: the game fires EveryOneMinute inside GameTime.update exactly when minutesStamp moved
+     * (previousMinuteStamp != minutesStamp, bytecode 42.22). Watching the stamp at update's exit
+     * marks the lane due on the same condition, without touching the event list.
+     */
+    @Patch(className = "zombie.GameTime", methodName = "update")
+    public static class MinutePatch {
+        @Patch.OnExit
+        public static void exit() {
+            zombie.GameTime gt = zombie.GameTime.getInstance();
+            long stamp = gt == null ? lastMinuteStamp : gt.getMinutesStamp();
+            boolean rolled = stamp != lastMinuteStamp;
+            lastMinuteStamp = stamp;
+            if (rolled) minuteRolled();
+        }
+    }
+
     @Patch(className = "zombie.gameStates.IngameState", methodName = "onTick")
     public static class OnTickPatch {
         @Patch.OnExit
@@ -60,9 +122,17 @@ public final class Tick {
     }
 
     public static void run() {
+        if (env != LuaManager.env) { byId.clear(); handlers = new Handler[0]; clearLane(); return; }
+        Object fn = nextMinuteFn();
+        if (fn != null) {
+            try {
+                call(fn, null);
+            } catch (Throwable t) {
+                if (!warned) { warned = true; System.out.println("[ETW_Perf] tick handler failed: " + t); }
+            }
+        }
         Handler[] hs = handlers;
         if (hs.length == 0) return;
-        if (env != LuaManager.env) { byId.clear(); handlers = new Handler[0]; return; }
         ArrayList<IsoPlayer> online = null;
         IsoPlayer local = null;
         boolean localResolved = false;
