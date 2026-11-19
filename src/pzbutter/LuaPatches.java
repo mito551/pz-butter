@@ -23,12 +23,12 @@ public final class LuaPatches {
     /** Event.trigger entry / exit (main thread): which event the handlers below belong to. */
     public static void onTriggerEnter(Object event) {
         try { LuaBudget.eventEnter(event); } catch (Throwable t) { LuaBudget.guard.fail(t); }
-        if (LuaTiming.guard.on) try { LuaTiming.eventEnter(event); } catch (Throwable t) { LuaTiming.guard.fail(t); }
+        if (LuaTiming.on()) try { LuaTiming.eventEnter(event); } catch (Throwable t) { LuaTiming.guard.fail(t); }
     }
 
     public static void onTriggerExit() {
         LuaBudget.eventExit();
-        if (LuaTiming.guard.on) LuaTiming.eventExit();
+        if (LuaTiming.on()) LuaTiming.eventExit();
     }
 
     /** LuaCaller.protectedCallVoid entry (all overloads): true skips the call. a2 is the third argument. */
@@ -37,14 +37,14 @@ public final class LuaPatches {
         try {
             if (LuaFast.skipEmpty && fn instanceof LuaClosure c && LuaFast.isEmpty(c.prototype)) skip = true;
             else if (a2 instanceof Object[] args) skip = LuaBudget.shouldSkip(fn, args);
-            if (LuaTiming.guard.on) LuaTiming.callEnter(fn, skip);
+            if (LuaTiming.on()) LuaTiming.callEnter(fn, skip);
         } catch (Throwable t) { LuaTiming.guard.fail(t); }
         return skip;
     }
 
     /** LuaCaller.protectedCallVoid exit (always runs, also after a skip). */
     public static void onCallExit() {
-        if (!LuaTiming.guard.on) return;
+        if (!LuaTiming.on()) return;
         try { LuaTiming.callExit(); } catch (Throwable t) { LuaTiming.guard.fail(t); }
     }
 

@@ -50,6 +50,7 @@ final class UiTiming {
 
     static void init() { guard.arm(); }
 
+    static boolean on() { return guard.on || Spans.guard.on; }
 
     static void uiEnter() {
         if (!Threads.main()) return;
@@ -60,7 +61,9 @@ final class UiTiming {
     static void uiExit() {
         if (!Threads.main() || !uiOpen) return;
         uiOpen = false;
-        uiNs += clock.getAsLong() - uiStartNs;
+        long now = clock.getAsLong();
+        if (Spans.guard.on) Spans.add(Spans.UI, uiStartNs, now);
+        uiNs += now - uiStartNs;
         frames++;
     }
 

@@ -1,119 +1,110 @@
 package pzbutter;
 
-import java.lang.invoke.MethodHandles;
-import java.lang.invoke.VarHandle;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicLongArray;
 
-/** Named time spans: 256 per frame on the main thread, plus a lock-free 1024 ring for other threads. */
-final class Spans {
-    static final Guard guard = new Guard("spikeSpans");
+/**
+ * Frame-local time spans. The main thread packs up to 256 spans per frame into one {@code long[]} of
+ * stride-3 triples; each producer thread owns a 1024-slot ring drained by the main thread.
+ */
+public final class Spans {
+    public static final Guard guard = new Guard("spikeSpans");
 
-    static final int GC = 0, CHUNK = 1, LIGHTING = 2, SHADER = 3, TEXTURE = 4, GL_UPLOAD = 5, MODEL = 6,
+    public static final int GC = 0, CHUNK = 1, LIGHTING = 2, SHADER = 3, TEXTURE = 4, GL_UPLOAD = 5, MODEL = 6,
             LUA = 7, UI = 8, CONTEXT = 9, ENTITY = 10, PATHFIND = 11, CONTAINER = 12, SAVE = 13, N = 14;
-    static final String[] NAMES = {"gc", "chunk-finish", "lighting", "shader", "texture", "gl-upload", "model",
+    public static final String[] NAMES = {"gc", "chunk-finish", "lighting", "shader", "texture", "gl-upload", "model",
             "lua", "ui", "context", "entity", "pathfind", "container", "save"};
 
-    private static final int MAX = 256;
-    private static final int RING = 1024, RMASK = RING - 1;
+    private static final int FRAME_CAP = 256;
+    private static final int RING_CAP = 1024;
+    private static final int RING_MASK = RING_CAP - 1;
 
-    // packed triples: category, startNs, endNs
-    private static final long[] main = new long[MAX * 3];
+    // main thread: (category, start, end) triples, stride 3
+    private static final long[] frame = new long[FRAME_CAP * 3];
     private static int count;
+    private static int overflow;
     private static final long[] overflowNs = new long[N];
     private static final int[] overflowCounts = new int[N];
-    private static int overflow;
     private static final String[] labels = new String[N];
 
-    // ring: seq == index means free, index + 1 means published, index + RING means drained
-    private static final long[] seq = new long[RING];
-    private static final int[] ringCategory = new int[RING];
-    private static final long[] ringStart = new long[RING];
-    private static final long[] ringEnd = new long[RING];
-    private static final AtomicLong claim = new AtomicLong();
     private static final AtomicLong dropped = new AtomicLong();
-    private static long drainPos;
-    private static final VarHandle SEQ = MethodHandles.arrayElementVarHandle(long[].class);
+
+    private static final CopyOnWriteArrayList<Ring> rings = new CopyOnWriteArrayList<>();
+    private static final ThreadLocal<Ring> mine = ThreadLocal.withInitial(() -> {
+        Ring r = new Ring();
+        rings.add(r);
+        return r;
+    });
 
     private Spans() {}
 
-    static void init() { resetForTest(); }
+    static void init() {}
 
-    static long begin() {
-        return guard.on ? System.nanoTime() : 0L;
-    }
+    public static long begin() { return guard.on ? System.nanoTime() : 0L; }
 
-    static void add(int category, long startNs, long endNs) {
+    public static void add(int category, long startNs, long endNs) {
         if (!guard.on) return;
-        try {
-            addMain(category, startNs, endNs);
-        } catch (Throwable ignored) { }
-    }
-
-    private static void addMain(int category, long startNs, long endNs) {
-        if (category < 0 || category >= N) return;
-        int c = count;
-        if (c < MAX) {
-            int at = c * 3;
-            main[at] = category;
-            main[at + 1] = startNs;
-            main[at + 2] = endNs;
-            count = c + 1;
+        int i = count;
+        if (i < FRAME_CAP) {
+            int b = i * 3;
+            frame[b] = category;
+            frame[b + 1] = startNs;
+            frame[b + 2] = endNs;
+            count = i + 1;
         } else {
-            overflowNs[category] += endNs - startNs;
-            overflowCounts[category]++;
             overflow++;
+            overflowCounts[category]++;
+            overflowNs[category] += endNs - startNs;
         }
     }
 
-    static void addOff(int category, long startNs, long endNs) {
+    public static void addOff(int category, long startNs, long endNs) {
         if (!guard.on) return;
-        try {
-            if (category < 0 || category >= N) return;
-            long i;
-            int slot;
-            while (true) {
-                i = claim.get();
-                slot = (int) i & RMASK;
-                if ((long) SEQ.getAcquire(seq, slot) != i) {   // slot still holds the previous lap
-                    dropped.incrementAndGet();
-                    return;
-                }
-                if (claim.compareAndSet(i, i + 1)) break;
-            }
-            ringCategory[slot] = category;
-            ringStart[slot] = startNs;
-            ringEnd[slot] = endNs;
-            SEQ.setRelease(seq, slot, i + 1);
-        } catch (Throwable ignored) { }
+        Ring r = mine.get();
+        long claim = r.claim;
+        int i = (int) (claim & RING_MASK);
+        r.claim = claim + 1;
+        if (r.pub.get(i) != 0L) {   // previous lap not drained yet
+            dropped.incrementAndGet();
+            return;
+        }
+        r.cat[i] = category;
+        r.start[i] = startNs;
+        r.end[i] = endNs;
+        r.pub.set(i, 1L);
     }
 
-    static void label(int category, String label) {
-        if (!guard.on) return;
-        if (category < 0 || category >= N) return;
-        labels[category] = label;
+    public static void label(int category, String label) {
+        if (guard.on) labels[category] = label;
     }
 
+    static String labelOf(int category) { return labels[category]; }
+
+    /** Render thread: a render frame that uploaded more than 4 MiB. */
+    public static void upload(long bytes, long startNs, long endNs) {
+        if (guard.on && bytes > 4L * 1024 * 1024) addOff(GL_UPLOAD, startNs, endNs);
+    }
+
+    /** Main thread: walks each producer ring from its drain cursor until the first unpublished slot. */
     static List<Span> drainOff() {
         if (!guard.on) return List.of();
-        long end = claim.get();
-        long pos = drainPos;
         ArrayList<Span> out = null;
-        long hole = -1L;
-        for (long i = pos; i < end; i++) {
-            int slot = (int) i & RMASK;
-            long s = (long) SEQ.getAcquire(seq, slot);
-            if (s == i + 1) {
+        for (Ring r : rings) {
+            int h = r.head;
+            for (;;) {
+                int i = h & RING_MASK;
+                if (r.pub.get(i) == 0L) break;
                 if (out == null) out = new ArrayList<>();
-                out.add(new Span(ringCategory[slot], ringStart[slot], ringEnd[slot]));
-                SEQ.setRelease(seq, slot, i + RING);
-            } else if (s == i && hole < 0) {
-                hole = i;   // claimed, not yet published: skip it, come back next drain
+                out.add(new Span(r.cat[i], r.start[i], r.end[i]));
+                r.pub.set(i, 0L);
+                h++;
             }
+            r.head = h;
         }
-        drainPos = hole >= 0 ? hole : end;
         return out == null ? List.of() : out;
     }
 
@@ -125,43 +116,45 @@ final class Spans {
         Arrays.fill(labels, null);
     }
 
-    static String labelOf(int category) {
-        return category < 0 || category >= N ? null : labels[category];
-    }
-
     static FrameView frameView() {
         int n = count;
-        int[] categories = new int[n];
+        int[] cats = new int[n];
         long[] starts = new long[n];
         long[] ends = new long[n];
         for (int i = 0; i < n; i++) {
-            int at = i * 3;
-            categories[i] = (int) main[at];
-            starts[i] = main[at + 1];
-            ends[i] = main[at + 2];
+            int b = i * 3;
+            cats[i] = (int) frame[b];
+            starts[i] = frame[b + 1];
+            ends[i] = frame[b + 2];
         }
-        return new FrameView(n, categories, starts, ends, overflow, overflowNs.clone(),
-                overflowCounts.clone(), dropped.get(), labels.clone());
+        return new FrameView(n, cats, starts, ends, overflow, overflowNs.clone(), overflowCounts.clone(),
+                dropped.get(), labels.clone());
     }
 
-    static long droppedForTest() {
-        return dropped.get();
-    }
+    static long droppedForTest() { return dropped.get(); }
 
     static void resetForTest() {
-        count = 0;
-        overflow = 0;
-        Arrays.fill(overflowNs, 0L);
-        Arrays.fill(overflowCounts, 0);
-        Arrays.fill(labels, null);
-        Arrays.fill(main, 0L);
-        claim.set(0L);
-        drainPos = 0L;
+        resetFrame();
         dropped.set(0L);
-        for (int i = 0; i < RING; i++) seq[i] = i;
+        for (Ring r : rings) {
+            for (int i = 0; i < RING_CAP; i++) r.pub.set(i, 0L);
+            r.claim = 0L;
+            r.head = 0;
+        }
+    }
+
+    /** One producer thread's ring: {@code claim} owner-written, {@code head} drainer-written, flag per slot. */
+    private static final class Ring {
+        final int[] cat = new int[RING_CAP];
+        final long[] start = new long[RING_CAP];
+        final long[] end = new long[RING_CAP];
+        final AtomicLongArray pub = new AtomicLongArray(RING_CAP);
+        long claim;
+        int head;
     }
 
     record Span(int category, long startNs, long endNs) {}
+
     record FrameView(int count, int[] categories, long[] starts, long[] ends, int overflow,
                      long[] overflowNs, int[] overflowCounts, long dropped, String[] labels) {}
 }

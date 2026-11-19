@@ -149,9 +149,11 @@ zombie.core.opengl.RenderThread	acquireContextReentrant	()V
 zombie.core.opengl.RenderThread	flushInvokeQueue	()V
 zombie.core.opengl.RenderThread	notifyRenderStateQueue	()V
 zombie.core.opengl.RenderThread	renderStep	()Z
+zombie.core.opengl.ShaderProgram	compile	()V
 zombie.core.opengl.ShaderUniformSetter	invoke	()V
 zombie.core.opengl.VBORenderer	setFormat	(Lzombie/core/skinnedmodel/model/VertexBufferObject$VertexFormat;)V
 zombie.core.raknet.UdpConnection	endPacket	()V|(IIB)V|(Ljava/nio/ByteBuffer;IIBLjava/util/concurrent/locks/Lock;)V
+zombie.core.skinnedmodel.ModelManager	addNewSlot	(Lzombie/characters/IsoGameCharacter;)Lzombie/core/skinnedmodel/ModelManager$ModelSlot;
 zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator	searchFolders	(Ljava/net/URI;Ljava/nio/file/Path;)Ljava/util/List;
 zombie.core.skinnedmodel.advancedanimation.AnimatedModel	processModelFileName	(Ljava/lang/String;)Ljava/lang/String;
 zombie.core.skinnedmodel.animation.AnimationPlayer	Update	()V|(F)V
@@ -210,6 +212,7 @@ zombie.input.Mouse	isRightDelay	()Z
 zombie.input.Mouse	renderCursorTexture	()V
 zombie.input.MouseStateCache	swap	()V
 zombie.inventory.ItemPickerJava	Parse	()V
+zombie.iso.ChunkSaveWorker	WriteQueuedSave	(Lzombie/iso/ChunkSaveWorker$QueuedSave;)V
 zombie.iso.FishSchoolManager	addSoundNoise	(III)V
 zombie.iso.IsoCell	addToProcessItems	(Ljava/util/ArrayList;)V|(Lzombie/inventory/InventoryItem;)V
 zombie.iso.IsoCell	isInStencil	(FF)Z
@@ -275,6 +278,8 @@ zombie.network.ZomboidNetDataPool	getLong	(I)Lzombie/network/ZomboidNetData;
 zombie.network.packets.INetworkPacket	send	(Lzombie/characters/IsoPlayer;Lzombie/network/PacketTypes$PacketType;[Ljava/lang/Object;)V|(Lzombie/network/IConnection;Lzombie/network/PacketTypes$PacketType;[Ljava/lang/Object;)V|(Lzombie/network/PacketTypes$PacketType;[Ljava/lang/Object;)V
 zombie.network.packets.vehicle.VehicleFullUpdatePacket	parse	(Lzombie/core/network/ByteBufferReader;Lzombie/network/IConnection;)V
 zombie.network.packets.vehicle.VehicleUpdatePacket	parse	(Lzombie/core/network/ByteBufferReader;Lzombie/network/IConnection;)V
+zombie.pathfind.PathFindBehavior2	update	()Lzombie/pathfind/PathFindBehavior2$BehaviorResult;|(F)Lzombie/pathfind/PathFindBehavior2$BehaviorResult;
+zombie.pathfind.nativeCode.PathfindNativeThread	runInner	()V
 zombie.popman.PoolCaps	updateServerCaps	()V
 zombie.scripting.ScriptBucket	LoadScripts	(Lzombie/scripting/ScriptLoadMode;)V
 zombie.scripting.ScriptBucket	reset	()V

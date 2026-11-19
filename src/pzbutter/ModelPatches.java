@@ -61,6 +61,30 @@ public final class ModelPatches {
         }
     }
 
+    /** spikeSpans: a model slot is built once per character; that build is the cost the model category names. */
+    @Patch(className = "zombie.core.skinnedmodel.ModelManager", methodName = "addNewSlot")
+    @Uses("spikeSpans")
+    public static class SlotInit {
+        public static long startNs;
+
+        @Patch.OnEnter
+        public static void enter() {
+            if (Spans.guard.on) startNs = System.nanoTime();
+        }
+
+        @Patch.OnExit(suppress = Throwable.class, onThrowable = Throwable.class)
+        public static void exit() {
+            if (!Spans.guard.on || startNs == 0) return;
+            try {
+                Spans.addOff(Spans.MODEL, startNs, System.nanoTime());
+            } catch (Throwable t) {
+                Spans.guard.fail(t);
+            } finally {
+                startNs = 0;
+            }
+        }
+    }
+
     // animFolderMissing (SPEC 6.x): AdvancedAnimator.searchFolders walkFileTree's each mod's AnimSets and
     // actiongroups folders; a missing folder throws NoSuchFileException that the callers catch and log with a
     // stack. A folder that does not exist has no .xml files, so hand back an empty list instead of the walk.

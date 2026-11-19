@@ -83,6 +83,14 @@ final class SpikeAttribution {
             carry.clear();
             carry.addAll(next);
 
+            long frameStartEpoch = epochMs - Math.round(frameMs);
+            for (AllocGc.GcEvent e : AllocGc.eventsBetween(frameStartEpoch, epochMs)) {
+                if (!AllocGc.isPause(e)) continue;
+                long a = Math.max(frameStartEpoch, e.startEpochMs());
+                long b = Math.min(epochMs, e.startEpochMs() + e.durationMs());
+                if (b > a) byCategory[Spans.GC] += b - a;
+            }
+
             overflowed += view.overflow();
             droppedSum += view.dropped() - lastDropped;
             lastDropped = view.dropped();

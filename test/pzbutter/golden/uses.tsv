@@ -49,7 +49,7 @@ DeliveryPatches.RenderNotify	renderIdleWait
 DeliveryPatches.RightDelay	aimHoldMs
 DeliveryPatches.SpriteNotify	renderIdleWait
 DeliveryPatches.Step	limiterSleep,reflexSleep
-DeliveryPatches.Swap	gpuMaxFrames,presentPacing,vblankLock,frameStartGate,reflexSleep,vrrCap,vsyncAdaptive,vrr,borderlessFullscreen,persistentVbo,bakeNoSync,bakeBudgetGpu,gpuPstate,glCounters,telemetryLevel
+DeliveryPatches.Swap	gpuMaxFrames,presentPacing,vblankLock,frameStartGate,reflexSleep,vrrCap,vsyncAdaptive,vrr,borderlessFullscreen,persistentVbo,bakeNoSync,bakeBudgetGpu,gpuPstate,glCounters,telemetryLevel,spikeSpans
 DeliveryPatches.Uncapped	vrrCap,reflexSleep,vsyncAdaptive
 DeliveryPatches.Vsync	vsyncAdaptive
 DeliveryPatches.WorldEnter	reflexBoost
@@ -87,6 +87,7 @@ GlPatches.LinkProgram	glCounters
 GlPatches.MapBuffer	glCounters
 GlPatches.MapBufferRange	glCounters
 GlPatches.Scissor	glCounters
+GlPatches.ShaderCompile	spikeSpans
 GlPatches.Uniform1f	glCounters
 GlPatches.Uniform1fvArr	glCounters
 GlPatches.Uniform1i	glCounters
@@ -147,7 +148,7 @@ LoadPatches.GameLoadingEnter	textureBufferMb
 LoadPatches.GameLoadingExit	noLoadFade,shaderCache,scriptParserFast,textureBufferMb
 LoadPatches.ImageDataDispose	texCompress
 LoadPatches.StripComments	scriptParserFast
-LoadPatches.TextureIDGenerateHwId	texCompress
+LoadPatches.TextureIDGenerateHwId	texCompress,spikeSpans
 LoadPatches.WaitFileTask	textureBufferMb
 LogPatches.ErrorBox	errorBoxOff
 LogPatches.PrefixLine	logDedupe,quietLog
@@ -201,6 +202,7 @@ ModelPatches.MaskFromInt	characterMaskLookup
 ModelPatches.NullModel	nullModelGuard
 ModelPatches.PopModelPath	modelPathCache
 ModelPatches.SkinDataPool	animTransformPool
+ModelPatches.SlotInit	spikeSpans
 ModelPatches.SuAlpha	skinnedUniformSkip
 ModelPatches.SuAmbient	skinnedUniformSkip
 ModelPatches.SuDepthBias	skinnedUniformSkip
@@ -226,6 +228,8 @@ NetStatsPatches.PacketSend	netStats
 NetStatsPatches.PacketSent	netStats
 NetStatsPatches.ServerReceive	netStats
 Patches.Frame	luaWorkerGate,luaFileWriteThrottle,logDedupe,luaBudget,luaTiming,frameStartGate,presentPacing,reflexSleep,bakeScheduler,lightSwitchCheckFrames,gridStackInterval,roofHideDebounceFrames,soundTickHz,mapStreetMemo,mapStreetCache,textWidthCache,uiTiming,uiCensus,uiRetained,uiRetainCheck,entityTiming,spikeContext,spikeThresholdMs,spikeContextWindowMs,hitchSampler,stallProbe
+PathPatches.BehaviorUpdate	spikeSpans
+PathPatches.NativeSearch	spikeSpans
 RuntimePatches.CollectGarbage	luaGcNoop
 RuntimePatches.LightSync	lightingSyncPark,corePlacement
 ScriptPatches.BucketLoadScripts	findItemKept
@@ -264,16 +268,17 @@ SoundPatches.WorldUpdate	worldSoundCleanupFast
 SoundPatches.ZoneAdded	soundZoneCache
 SoundPatches.ZoneRemoved	soundZoneCache
 SoundPatches.ZoneValue	soundZoneCache
-StreamPatches.ChunkUpdate	chunkHandoffDivisor,chunkHandoffFrameBudgetUs
+StreamPatches.ChunkSave	spikeSpans
+StreamPatches.ChunkUpdate	chunkHandoffDivisor,chunkHandoffFrameBudgetUs,spikeSpans
 StreamPatches.HotSaveInit	hotsaveIntervalSec
-StreamPatches.Join	chunkHandoffDivisor,chunkHandoffFrameBudgetUs
+StreamPatches.Join	chunkHandoffDivisor,chunkHandoffFrameBudgetUs,spikeSpans
 StreamPatches.Poll	chunkHandoffDivisor,chunkHandoffFrameBudgetUs
 StreamPatches.RecalcMemoWindow	handoffRecalcFast
 StreamPatches.RecalcProperties	handoffRecalcFast
 StreamPatches.WakeJobAdded	wake,streamTiming
 StreamPatches.WakePickup	streamTiming
-TelemetryPatches.LightingRun	telemetryLevel
-TelemetryPatches.WorldBuild	telemetryLevel
+TelemetryPatches.LightingRun	telemetryLevel,spikeSpans
+TelemetryPatches.WorldBuild	telemetryLevel,spikeSpans
 TexPatches.CollectIcons	chatIconsRace
 TexPatches.PacksChanged	chatIconsRace
 TexPatches.SetShared	chatIconsRace

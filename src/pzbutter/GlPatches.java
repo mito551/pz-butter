@@ -373,4 +373,28 @@ public final class GlPatches {
         @Patch.OnEnter
         public static void enter(@Patch.Argument(0) int a0) { GlPatches.onDeleteBuffer(a0); }
     }
+
+    private static long shaderStartNs;
+
+    public static void onShaderEnter() {
+        try { if (Spans.guard.on) shaderStartNs = System.nanoTime(); } catch (Throwable t) { Spans.guard.fail(t); }
+    }
+
+    public static void onShaderExit() {
+        try {
+            long s = shaderStartNs;
+            shaderStartNs = 0;
+            if (s != 0) Spans.addOff(Spans.SHADER, s, System.nanoTime());
+        } catch (Throwable t) { Spans.guard.fail(t); }
+    }
+
+    @Patch(className = "zombie.core.opengl.ShaderProgram", methodName = "compile")
+    @Uses("spikeSpans")
+    public static class ShaderCompile {
+        @Patch.OnEnter
+        public static void enter() { GlPatches.onShaderEnter(); }
+
+        @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
+        public static void exit() { GlPatches.onShaderExit(); }
+    }
 }

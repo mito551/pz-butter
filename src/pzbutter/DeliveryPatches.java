@@ -321,6 +321,11 @@ public final class DeliveryPatches {
     public static void onSwapEnd() {
         if (!Threads.render()) return;
         if (GlCounts.guard.on) try { GlCounts.swap(); GlStats.tick(); GlShadow.invalidate(); } catch (Throwable t) { GlCounts.guard.fail(t); }
+        if (Spans.guard.on) try {
+            long[] c = GlCounts.last();
+            long bytes = c[GlCounts.BUFDATA_BYTES] + c[GlCounts.SUBDATA_BYTES] + c[GlCounts.MAP_BYTES];
+            Spans.upload(bytes, FrameStamps.renderFrameStartNs, System.nanoTime());
+        } catch (Throwable t) { Spans.guard.fail(t); }
         if (Telemetry.guard.on) try { Telemetry.onSwap(); } catch (Throwable t) { Telemetry.guard.fail(t); }
         if (PresentLog.guard.on) try { PresentLog.swapEnd(); } catch (Throwable t) { PresentLog.guard.fail(t); }
         if (Reflex.sleepGuard.on) Reflex.onSwap(PresentLog.lastSwapNs);
@@ -660,7 +665,7 @@ public final class DeliveryPatches {
     }
 
     @Patch(className = "org.lwjglx.opengl.Display", methodName = "swapBuffers")
-    @Uses({"gpuMaxFrames", "presentPacing", "vblankLock", "frameStartGate", "reflexSleep", "vrrCap", "vsyncAdaptive", "vrr", "borderlessFullscreen", "persistentVbo", "bakeNoSync", "bakeBudgetGpu", "gpuPstate", "glCounters", "telemetryLevel"})
+    @Uses({"gpuMaxFrames", "presentPacing", "vblankLock", "frameStartGate", "reflexSleep", "vrrCap", "vsyncAdaptive", "vrr", "borderlessFullscreen", "persistentVbo", "bakeNoSync", "bakeBudgetGpu", "gpuPstate", "glCounters", "telemetryLevel", "spikeSpans"})
     @On(Threads.Kind.RENDER)
     public static class Swap {
         @Patch.OnEnter

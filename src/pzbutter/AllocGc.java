@@ -80,7 +80,7 @@ final class AllocGc {
     /** Listener side. */
     static void onGc(GcEvent e) { queue.add(e); }
 
-    private static boolean isPause(GcEvent e) {
+    static boolean isPause(GcEvent e) {
         return e.action().contains("end of minor GC") || e.action().contains("end of major GC") || e.collector().contains("Pauses");
     }
 

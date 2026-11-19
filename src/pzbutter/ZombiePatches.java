@@ -93,7 +93,7 @@ public final class ZombiePatches {
      */
     public static void onCullEnter() {
         if (CullSort.guard.on) try { CullSort.begin(); } catch (Throwable t) { CullSort.guard.fail(t); }
-        boolean timing = EntityTiming.guard.on;
+        boolean timing = EntityTiming.on();
         if (!timing && !ZombieLod.blendGuard.on && !ZombieLod.capGuard.on && !ZombieLod.budgetGuard.on) return;
         if (!Threads.main()) return;
         if (timing) {
@@ -114,7 +114,7 @@ public final class ZombiePatches {
                 if (Thread.currentThread() == ZombieLod.cullThread) ZombieLod.exitCull();
             } catch (Throwable t) { ZombieLod.cullGuard().fail(t); }
         }
-        if (EntityTiming.guard.on) {
+        if (EntityTiming.on()) {
             try {
                 if (Threads.main()) EntityTiming.end(EntityTiming.CULL, System.nanoTime());
             } catch (Throwable t) { EntityTiming.guard.fail(t); }
@@ -251,7 +251,7 @@ public final class ZombiePatches {
      * once per player (the getter returns the new one; a Java mod holding the old object sees a list that no longer changes).
      */
     public static void onLosEnter(Object player) {
-        boolean timing = EntityTiming.guard.on;
+        boolean timing = EntityTiming.on();
         if (!losGuard.on && !timing) return;
         if (timing) {
             try {
@@ -272,7 +272,7 @@ public final class ZombiePatches {
 
     /** IsoPlayer.updateLOS exit (also on a throw): ends the sight clock (entityTiming). */
     public static void onLosExit() {
-        if (!EntityTiming.guard.on) return;
+        if (!EntityTiming.on()) return;
         try {
             if (Threads.main()) EntityTiming.end(EntityTiming.SIGHT, System.nanoTime());
         } catch (Throwable t) { EntityTiming.guard.fail(t); }
@@ -349,7 +349,7 @@ public final class ZombiePatches {
 
     /** A scheduler phase starts (0 classify, 1 update, 2 postupdate). Game thread only. */
     public static void onSchedEnter(int phase) {
-        if (!EntityTiming.guard.on) return;
+        if (!EntityTiming.on()) return;
         try {
             if (Threads.main()) EntityTiming.begin(phase, System.nanoTime());
         } catch (Throwable t) { EntityTiming.guard.fail(t); }
@@ -357,7 +357,7 @@ public final class ZombiePatches {
 
     /** A scheduler phase ends; the classify phase also reads the frame's zombie count (after its clock stopped). */
     public static void onSchedExit(int phase) {
-        if (!EntityTiming.guard.on) return;
+        if (!EntityTiming.on()) return;
         try {
             if (!Threads.main()) return;
             EntityTiming.end(phase, System.nanoTime());
@@ -387,7 +387,7 @@ public final class ZombiePatches {
                 catch (Throwable t) { RuntimeFixes.gcGuard.fail(t); }
             }
         }
-        boolean timing = EntityTiming.guard.on;
+        boolean timing = EntityTiming.on();
         boolean stream = ChunkPacer.guard.on || VehicleFixes.animGuard.on || RecalcMemo.guard.on || StreamWake.timing || StreamWake.guard.on;
         if (!timing && !ZombieStats.guard.on && !stream) return;
         if (!Threads.main()) return;

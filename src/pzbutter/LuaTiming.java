@@ -39,6 +39,9 @@ final class LuaTiming {
     private static int depth, eventDepth;
     private static long windowStartNs;
     private static long lastSeenFrameNo = -1, curFrame = 1, lastSlowPrintMs;
+    private static long spanFrameNo = -1, bestSpanNs;
+
+    static boolean on() { return guard.on || Spans.guard.on; }
 
     private LuaTiming() {}
 
@@ -77,7 +80,23 @@ final class LuaTiming {
         Object fn = fns[depth];
         fns[depth] = null;
         long now = System.nanoTime();
-        if (fn instanceof LuaClosure c && c.prototype != null) record(c.prototype, now - starts[depth]);
+        long ns = now - starts[depth];
+        if (fn instanceof LuaClosure c && c.prototype != null) {
+            record(c.prototype, ns);
+            if (Spans.guard.on) {
+                Spans.add(Spans.LUA, starts[depth], now);
+                if (FrameClock.frameNo != spanFrameNo) {
+                    spanFrameNo = FrameClock.frameNo;
+                    bestSpanNs = 0;
+                }
+                if (ns >= bestSpanNs) {
+                    bestSpanNs = ns;
+                    Prototype p = c.prototype;
+                    String file = p.filename != null ? p.filename : p.file != null ? p.file : "?";
+                    Spans.label(Spans.LUA, file + ":" + (p.lines != null && p.lines.length > 0 ? p.lines[0] : 0));
+                }
+            }
+        }
         if (windowStartNs == 0) windowStartNs = now;
         else if (now - windowStartNs >= WINDOW_NS && depth == 0) report(now);
     }

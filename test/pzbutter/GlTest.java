@@ -131,8 +131,8 @@ final class GlTest {
         check(hits() == h && misses() == m, "blend is tracked, never counted");
     }
 
-    /** The holders the 24a ledger lists for Task 3: one per overload the game calls. */
-    static final int HOLDERS = 38;
+    /** The holders the 24a ledger lists for Task 3 plus 24c's ShaderCompile. */
+    static final int HOLDERS = 39;
 
     static void glHoldersDeclared() {
         int n = 0;
@@ -140,7 +140,9 @@ final class GlTest {
             if (!c.isAnnotationPresent(me.zed_0xff.zombie_buddy.Patch.class)) continue;
             n++;
             check(Threads.of(c) == Threads.Kind.ANY, c + " thread");
-            String[] want = c == GlPatches.DeleteBuffers.class ? new String[] {"persistentVbo", "vboSizeClasses"} : new String[] {"glCounters"};
+            String[] want = c == GlPatches.DeleteBuffers.class ? new String[] {"persistentVbo", "vboSizeClasses"}
+                    : c == GlPatches.ShaderCompile.class ? new String[] {"spikeSpans"}
+                    : new String[] {"glCounters"};
             check(java.util.Arrays.equals(ModCompat.keysOf(c), want), c + " keys");
         }
         check(n == HOLDERS, "holder count " + n);

@@ -198,7 +198,7 @@ public final class LoadPatches {
     }
 
     @Patch(className = "zombie.core.textures.TextureID", methodName = "generateHwId")
-    @Uses({"texCompress"})
+    @Uses({"texCompress", "spikeSpans"})
     public static class TextureIDGenerateHwId {
         @Patch.OnEnter
         public static void enter(@Patch.This Object self, @Patch.Argument(0) boolean arg) {

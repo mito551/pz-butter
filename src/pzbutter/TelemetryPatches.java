@@ -3,7 +3,7 @@ package pzbutter;
 import me.zed_0xff.zombie_buddy.Patch;
 
 /** Plan 24b hooks that only register a thread with a telemetry reader. */
-@Uses({"telemetryLevel"})
+@Uses({"telemetryLevel", "spikeSpans"})
 @On(Threads.Kind.ANY)
 public final class TelemetryPatches {
     private TelemetryPatches() {}
@@ -11,6 +11,15 @@ public final class TelemetryPatches {
     /** The lighting thread's run loop: its allocation is read from the main thread's frame end. */
     public static void onLightingRun() {
         try { AllocGc.watch(AllocGc.LIGHTING, Thread.currentThread()); } catch (Throwable t) { AllocGc.guard.fail(t); }
+        if (Spans.guard.on) lightStartNs = System.nanoTime();
+    }
+
+    private static long lightStartNs;
+
+    public static void onLightingDone() {
+        try { if (Spans.guard.on && lightStartNs != 0) Spans.addOff(Spans.LIGHTING, lightStartNs, System.nanoTime()); }
+        catch (Throwable t) { Spans.guard.fail(t); }
+        lightStartNs = 0;
     }
 
     /**
@@ -32,5 +41,8 @@ public final class TelemetryPatches {
     public static class LightingRun {
         @Patch.OnEnter
         public static void enter() { onLightingRun(); }
+
+        @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
+        public static void exit() { onLightingDone(); }
     }
 }

@@ -18,6 +18,108 @@ final class SpansTest {
         topThreeOrder();
         spikeRateLimit();
         spikeLineFormat();
+        gcBecomesSpan();
+        luaLabel();
+        entityPhases();
+        uploadThreshold();
+    }
+
+    static void gcBecomesSpan() {
+        Spans.resetForTest();
+        SpikeAttribution.resetForTest();
+        AllocGc.resetForTest();
+        Spans.guard.on = true;
+        SpikeAttribution.thresholdsForTest(0, 1, 0);
+        try {
+            AllocGc.onGc(new AllocGc.GcEvent("G1", "end of minor GC", "Allocation Failure", 1_050, 30));
+            SpikeAttribution.frame(0, 100_000_000L, 1_100, 1);
+            double gc = SpikeAttribution.lastForTest().byCategory()[Spans.GC];
+            check(gc > 29.5 && gc < 30.5, "gc 30 ms: " + gc);
+        } finally {
+            Spans.guard.on = false;
+            Spans.resetForTest();
+            SpikeAttribution.resetForTest();
+            AllocGc.resetForTest();
+        }
+    }
+
+    static void luaLabel() {
+        Spans.resetForTest();
+        SpikeAttribution.resetForTest();
+        Spans.guard.on = true;
+        SpikeAttribution.thresholdsForTest(0, 1, 0);
+        Thread main = FrameClock.mainThread;
+        FrameClock.mainThread = Thread.currentThread();
+        try {
+            long t0 = System.nanoTime();
+            LuaTiming.callEnter(closure("a.lua", 10), false);
+            sleep(5);
+            LuaTiming.callExit();
+            LuaTiming.callEnter(closure("b.lua", 7), false);
+            sleep(20);
+            LuaTiming.callExit();
+            long t1 = System.nanoTime();
+            SpikeAttribution.frame(t0 - 1_000_000L, t1 + 1_000_000L, 1_100, 1);
+            SpikeAttribution.Result r = SpikeAttribution.lastForTest();
+            double lua = r.byCategory()[Spans.LUA];
+            check(lua >= 24 && lua < 45, "lua total: " + lua);
+            check("b.lua:7".equals(r.topLabels()[0]), "longest handler label: " + r.topLabels()[0]);
+        } finally {
+            FrameClock.mainThread = main;
+            Spans.guard.on = false;
+            Spans.resetForTest();
+            SpikeAttribution.resetForTest();
+        }
+    }
+
+    static void entityPhases() {
+        Spans.resetForTest();
+        EntityTiming.resetForTest();
+        Spans.guard.on = true;
+        try {
+            EntityTiming.begin(EntityTiming.UPDATE, 1_000L);
+            EntityTiming.end(EntityTiming.UPDATE, 13_000_000L);
+            Spans.FrameView v = Spans.frameView();
+            check(v.count() == 1 && v.categories()[0] == Spans.ENTITY, "one entity span");
+            check(v.ends()[0] - v.starts()[0] == 12_999_000L, "12 ms span");
+        } finally {
+            Spans.guard.on = false;
+            Spans.resetForTest();
+            EntityTiming.resetForTest();
+        }
+    }
+
+    static void uploadThreshold() {
+        Spans.resetForTest();
+        Spans.guard.on = true;
+        try {
+            Spans.upload(3L * 1024 * 1024, 0, 10);
+            check(Spans.drainOff().isEmpty(), "3 MiB is under the threshold");
+            Spans.upload(5L * 1024 * 1024, 0, 10);
+            List<Spans.Span> spans = Spans.drainOff();
+            check(spans.size() == 1 && spans.get(0).category() == Spans.GL_UPLOAD
+                    && spans.get(0).startNs() == 0 && spans.get(0).endNs() == 10, "5 MiB span");
+        } finally {
+            Spans.guard.on = false;
+            Spans.resetForTest();
+        }
+    }
+
+    private static Object closure(String file, int line) {
+        se.krka.kahlua.vm.Prototype p = new se.krka.kahlua.vm.Prototype();
+        p.filename = file;
+        p.file = file;
+        p.lines = new int[] {line};
+        return new se.krka.kahlua.vm.LuaClosure(p,
+                new se.krka.kahlua.j2se.KahluaTableImpl(new java.util.HashMap<>()));
+    }
+
+    private static void sleep(long ms) {
+        try {
+            Thread.sleep(ms);
+        } catch (InterruptedException e) {
+            throw new AssertionError(e);
+        }
     }
 
     static void isSpikeRule() {

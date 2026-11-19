@@ -87,6 +87,7 @@ public final class ChunkPacer {
             if (s != 0) {
                 joinStartNs = 0;
                 long dur = System.nanoTime() - s;
+                if (Spans.guard.on) Spans.add(Spans.CHUNK, s, s + dur);
                 if (meanJoinNs == 0) meanJoinNs = dur;
                 else meanJoinNs = (meanJoinNs * 15 + dur) / 16;
                 finishedThisFrame++;

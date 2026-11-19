@@ -54,6 +54,11 @@ public final class SpikeContext {
                 if ((curMoving || curKmh > 1) && epochMs - lastChunkMs <= windowMs) streamBurst++;
             } else {
                 String context = classify(curMoving, curKmh, epochMs - lastChunkMs, epochMs - lastMenuMs, windowMs);
+                if (Spans.guard.on) {
+                    long nowNs = System.nanoTime();
+                    Spans.add(Spans.CONTEXT, nowNs, nowNs);
+                    Spans.label(Spans.CONTEXT, context);
+                }
                 switch (context) {
                     case "driving" -> driving++;
                     case "moving" -> moving++;
