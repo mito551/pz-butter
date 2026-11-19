@@ -36,6 +36,7 @@ final class WorldTest {
         // Plan 26 (rainTiles)
         rainGridMatchesStockMath();
         rainExpandCopiesPerVisibleCell();
+        rainRotatedStreakCullsLikeStock();
         rainHiddenEverywhere();
         rainBufferGrows();
         rainExpansionMatchesDirectPack();
@@ -51,6 +52,37 @@ final class WorldTest {
     }
 
     static float[] rainQuad(float x, float y) { return new float[] {x, y, x + 10, y, x + 10, y + 20, x, y + 20, 0.1f, 0.2f, 0.3f, 0.4f}; }
+
+    /** A qw x qh quad turned about its centre: what the game packs for an angled rain streak. */
+    static float[] rainQuadAbout(float cx, float cy, float qw, float qh, float a) {
+        float cos = (float) Math.cos(a), sin = (float) Math.sin(a);
+        float[] dx = {-qw / 2, qw / 2, qw / 2, -qw / 2}, dy = {-qh / 2, -qh / 2, qh / 2, qh / 2};
+        float[] q = new float[12];
+        for (int i = 0; i < 4; i++) {
+            q[i * 2] = cx + dx[i] * cos - dy[i] * sin;
+            q[i * 2 + 1] = cy + dx[i] * sin + dy[i] * cos;
+        }
+        q[8] = 0.1f; q[9] = 0.2f; q[10] = 0.3f; q[11] = 0.4f;
+        return q;
+    }
+
+    /** The unrotated rectangle stock culls on, rebuilt from a packed quad the way expandEntry does. */
+    static float[] stockRect(float[] q) {
+        float cx = (q[0] + q[2] + q[4] + q[6]) / 4f, cy = (q[1] + q[3] + q[5] + q[7]) / 4f;
+        float hw = (float) (0.5 * Math.hypot(q[2] - q[0], q[3] - q[1]));
+        float hh = (float) (0.5 * Math.hypot(q[4] - q[2], q[5] - q[3]));
+        return new float[] {cx - hw, cx + hw, cy - hh, cy + hh};
+    }
+
+    /** An angled streak is culled on its one-pixel column, not on the box its turned body sweeps. */
+    static void rainRotatedStreakCullsLikeStock() {
+        java.nio.ByteBuffer b = rainBuf(4096, rainQuadAbout(-5f, 50f, 1f, 20f, (float) (Math.PI / 4)));
+        java.util.ArrayList<Integer> added = new java.util.ArrayList<>();
+        int end = RainTiles.expandEntry(b, 0, 48, new int[] {2, 2, 0, 0}, 100, 100, 200, 200, added::add);
+        // the column is x in [-5.5, -4.5]: on screen only through the cell at origin 100, so two copies over y, and the
+        // swept box the old predicate used would have covered four
+        assert end == 96 && added.equals(java.util.List.of(48)) : "end " + end + " added " + added;
+    }
 
     static float[] rainRead(java.nio.ByteBuffer b, int pos) {
         float[] f = new float[12];
@@ -96,13 +128,21 @@ final class WorldTest {
         int w = 64, h = 48, sw = 300, sh = 200;
         int[] grid = RainTiles.grid(sw, sh, w, h, 37.5f, -11f);
         float[][] quads = new float[50][];
-        for (int i = 0; i < quads.length; i++) quads[i] = rainQuad(r.nextInt(w), r.nextInt(h));
+        for (int i = 0; i < quads.length; i++)
+            quads[i] = i % 2 == 0 ? rainQuad(r.nextInt(w), r.nextInt(h))
+                    : rainQuadAbout(r.nextFloat() * w, r.nextFloat() * h, 1f, 20f, (float) (r.nextDouble() * Math.PI));
         java.util.ArrayList<String> want = new java.util.ArrayList<>(), got = new java.util.ArrayList<>();
-        for (float[] q : quads)
+        for (float[] q : quads) {
+            float[] rect = stockRect(q);
             for (int iy = -1; iy < grid[1]; iy++) for (int ix = -1; ix < grid[0]; ix++) {
                 float ox = grid[2] + ix * w, oy = grid[3] + iy * h;
-                if (q[0] + ox < sw && q[0] + 10 + ox > 0 && q[1] + oy < sh && q[1] + 20 + oy > 0) want.add(java.util.Arrays.toString(rainQuad(q[0] + ox, q[1] + oy)));
+                if (rect[0] + ox < sw && rect[1] + ox > 0 && rect[2] + oy < sh && rect[3] + oy > 0) {
+                    float[] moved = q.clone();
+                    for (int k = 0; k < 8; k += 2) { moved[k] += ox; moved[k + 1] += oy; }
+                    want.add(java.util.Arrays.toString(moved));
+                }
             }
+        }
         java.nio.ByteBuffer b = rainBuf(1 << 20, quads);
         java.util.ArrayList<Integer> pos = new java.util.ArrayList<>();
         for (int i = 0; i < quads.length; i++) pos.add(i * 48);

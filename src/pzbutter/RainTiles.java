@@ -2,7 +2,6 @@ package pzbutter;
 
 import java.lang.invoke.VarHandle;
 import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
 import java.util.concurrent.ConcurrentHashMap;
 
 /** Plan 26 stage 1: the game thread packs each rain or snow particle once, and the render thread
@@ -22,10 +21,12 @@ final class RainTiles {
         return new int[] {nx, ny, -shiftX, -shiftY};
     }
 
-    /** b when it is big enough, else a heap buffer of max(need, 2 * capacity) with [0, end) copied. */
+    /** b when it is big enough, else a heap buffer of max(need, 2 * capacity) with [0, end) copied.
+     *  Like stock, the buffer only grows: the bound is one quad per packed particle per visible cell, a few hundred
+     *  KB at the game's 512 px cell and 1024 particles, so it is not capped. */
     static ByteBuffer ensure(ByteBuffer b, int end, int need) {
         if (b.capacity() >= need) { b.position(0); b.limit(b.capacity()); return b; }
-        ByteBuffer g = ByteBuffer.allocate(Math.max(need, 2 * b.capacity())).order(b.order() == null ? ByteOrder.nativeOrder() : b.order());
+        ByteBuffer g = ByteBuffer.allocate(Math.max(need, 2 * b.capacity())).order(b.order());
         for (int i = 0; i < end; i++) g.put(i, b.get(i));
         g.position(0);
         g.limit(g.capacity());
@@ -37,10 +38,14 @@ final class RainTiles {
                            java.util.function.IntConsumer added) {
         float x1 = b.getFloat(pos), y1 = b.getFloat(pos + 4), x2 = b.getFloat(pos + 8), y2 = b.getFloat(pos + 12);
         float x3 = b.getFloat(pos + 16), y3 = b.getFloat(pos + 20), x4 = b.getFloat(pos + 24), y4 = b.getFloat(pos + 28);
-        float minX = Math.min(Math.min(x1, x3), Math.min(x2, x4));
-        float maxX = Math.max(Math.max(x1, x3), Math.max(x2, x4));
-        float minY = Math.min(Math.min(y1, y3), Math.min(y2, y4));
-        float maxY = Math.max(Math.max(y1, y3), Math.max(y2, y4));
+        // Stock culls on the UNROTATED base rectangle (WeatherParticle.isOnScreen reads bounds + oWidth/oHeight), and
+        // the packed quad is that rectangle turned about its centre. Rebuild the rectangle from the centre and the two
+        // edge lengths: a streak whose one-pixel column is just off screen is then culled exactly where stock culls it,
+        // instead of being kept because its angled body reaches into the screen.
+        float cx = (x1 + x2 + x3 + x4) / 4f, cy = (y1 + y2 + y3 + y4) / 4f;
+        float hw = (float) (0.5 * Math.hypot(x2 - x1, y2 - y1));
+        float hh = (float) (0.5 * Math.hypot(x3 - x2, y3 - y2));
+        float minX = cx - hw, maxX = cx + hw, minY = cy - hh, maxY = cy + hh;
         int nx = grid[0], ny = grid[1], sx = grid[2], sy = grid[3];
         int ixLo = loIndex(nx, sx, minX, maxX, w, screenW), ixHi = hiIndex(nx, sx, minX, maxX, w, screenW);
         int iyLo = loIndex(ny, sy, minY, maxY, h, screenH), iyHi = hiIndex(ny, sy, minY, maxY, h, screenH);
@@ -71,6 +76,7 @@ final class RainTiles {
         return writePos;
     }
 
+    /** Render thread only: expandEntry is the sole caller, so one scratch array is enough. */
     private static final float[] scratch = new float[12];
 
     private static void put12(ByteBuffer b, int p, float[] s) {
@@ -171,8 +177,12 @@ final class RainTiles {
         var fs = zombie.iso.IsoCamera.frameState;
         int[] g = grid(fs.offscreenWidth, fs.offscreenHeight, rect.getWidth(), rect.getHeight(), fs.offX, fs.offY);
         zombie.core.SpriteRenderer.instance.StartShader(0, fs.playerIndex);
+        int packed = 0;
         for (zombie.iso.weather.fx.WeatherParticle p : (zombie.iso.weather.fx.WeatherParticle[]) rectParticles.get(rect))
-            if ((float) alpha.get(p) > 0f) p.render(0f, 0f);
+            if ((float) alpha.get(p) > 0f) { p.render(0f, 0f); packed++; }
+        // nothing to expand: leave the frame to stock, whose cell loop draws nothing when every alpha is zero, rather
+        // than arming a grid whose buffer holds no template
+        if (packed == 0) return false;
         arm(((zombie.iso.weather.fx.IsoWeatherFX) fxInstance.get()).getDrawer(id), g, rect.getWidth(), rect.getHeight(), fs.offscreenWidth, fs.offscreenHeight);
         return true;
     }
