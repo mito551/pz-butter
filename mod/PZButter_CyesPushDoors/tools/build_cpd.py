@@ -376,23 +376,63 @@ end''')
 
 
 def server(rep, between):
+    # CPD-7 variant B: a combined counter of non-empty file-local queues, kept exact by
+    # cpdSet at every write; the two Core-owned tables stay as pairs-probes.
+    rep('local lastPlayerStrengthSnapshotAt = 0', '''local lastPlayerStrengthSnapshotAt = 0
+
+-- PZ Butter: CPD-7 (variant B) -- cpdFilledQueues counts the non-empty file-local queues;
+-- cpdSet maintains it at every write (nil/non-nil transition). The two Core-owned tables
+-- stay probed here: their writes live in Core.lua, outside this override.
+local cpdFilledQueues = 0
+local function cpdSet(t, key, value)
+    if (t[key] == nil) == (value == nil) then
+        t[key] = value
+        return
+    end
+    if value == nil then cpdFilledQueues = cpdFilledQueues - 1 else cpdFilledQueues = cpdFilledQueues + 1 end
+    t[key] = value
+end''')
+    rep('pendingDoors[doorKey] = nil', 'cpdSet(pendingDoors, doorKey, nil)', 4)
+    rep('doorCooldowns[doorKey] = now', 'cpdSet(doorCooldowns, doorKey, now)', 4)
+    rep('pendingDoors[key] = nil', 'cpdSet(pendingDoors, key, nil)', 2)
+    rep('pendingDoors[key] = pending', 'cpdSet(pendingDoors, key, pending)')
+    rep('doorCooldowns[key] = now', 'cpdSet(doorCooldowns, key, now)')
+    rep('doorCooldowns[key] = nil', 'cpdSet(doorCooldowns, key, nil)')
+    rep('forcedOpeningCooldowns[key] = nil', 'cpdSet(forcedOpeningCooldowns, key, nil)')
+    rep('forcedOpeningCooldowns[pKey] = now', 'cpdSet(forcedOpeningCooldowns, pKey, now)')
+    rep('playerStrengthDoorLocks[key] = nil', 'cpdSet(playerStrengthDoorLocks, key, nil)', 2)
+    rep('playerStrengthDoorLocks[lockKey] = nil', 'cpdSet(playerStrengthDoorLocks, lockKey, nil)')
+    rep('''playerStrengthDoorLocks[playerStrengthDoorLockKey(player, door)] = {
+        desiredOpen = canonicalOpen,
+        expiresAt = now + playerStrengthDoorLockDurationMs(),
+        player = player,
+        door = door,
+        doorKey = doorKey,
+        transition = transition,
+    }''', '''cpdSet(playerStrengthDoorLocks, playerStrengthDoorLockKey(player, door), {
+        desiredOpen = canonicalOpen,
+        expiresAt = now + playerStrengthDoorLockDurationMs(),
+        player = player,
+        door = door,
+        doorKey = doorKey,
+        transition = transition,
+    })''')
+    rep('playerStrengthSnapshotRequests[key] = nil', 'cpdSet(playerStrengthSnapshotRequests, key, nil)')
+    rep('playerStrengthSnapshotRequests[key] = now', 'cpdSet(playerStrengthSnapshotRequests, key, now)')
+    rep('playerStrengthReadyClients[key] = true', 'cpdSet(playerStrengthReadyClients, key, true)', 2)
+    rep('if online[key] ~= true then playerStrengthReadyClients[key] = nil end',
+        'if online[key] ~= true then cpdSet(playerStrengthReadyClients, key, nil) end')
     rep('''local function onTick()
     CPD.updatePendingZombieDamage()
     processPendingDoors()
-end''', '''-- PZ Butter: CPD-7 -- no next() in Kahlua, the empty test is a one-step pairs loop
-local function cpdQueueEmpty(t)
-    for _ in pairs(t) do return false end
-    return true
-end
-
-local function onTick()
-    -- PZ Butter: CPD-7 -- skip the tick while every queue is empty (see the header);
-    -- an entry added by any command or by the game reopens the gate on the next tick
-    if cpdQueueEmpty(pendingDoors) and cpdQueueEmpty(doorCooldowns)
-            and cpdQueueEmpty(forcedOpeningCooldowns) and cpdQueueEmpty(playerStrengthDoorLocks)
-            and cpdQueueEmpty(playerStrengthSnapshotRequests) and cpdQueueEmpty(playerStrengthReadyClients)
-            and cpdQueueEmpty(CPD._pendingZombieDamage) and cpdQueueEmpty(CPD._pendingZombieNetworkVerify) then
-        return
+end''', '''local function onTick()
+    -- PZ Butter: CPD-7 (variant B) -- one integer compare while the file-local queues are
+    -- empty, plus a probe of the two Core-owned tables
+    if cpdFilledQueues == 0 then
+        local idle = true
+        for _ in pairs(CPD._pendingZombieDamage) do idle = false end
+        if idle then for _ in pairs(CPD._pendingZombieNetworkVerify) do idle = false end end
+        if idle then return end
     end
     CPD.updatePendingZombieDamage()
     processPendingDoors()

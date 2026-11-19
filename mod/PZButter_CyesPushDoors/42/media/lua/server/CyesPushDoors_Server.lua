@@ -36,6 +36,19 @@ local playerStrengthSnapshotRequests = {}
 local playerStrengthReadyClients = {}
 local lastPlayerStrengthSnapshotAt = 0
 
+-- PZ Butter: CPD-7 (variant B) -- cpdFilledQueues counts the non-empty file-local queues;
+-- cpdSet maintains it at every write (nil/non-nil transition). The two Core-owned tables
+-- stay probed here: their writes live in Core.lua, outside this override.
+local cpdFilledQueues = 0
+local function cpdSet(t, key, value)
+    if (t[key] == nil) == (value == nil) then
+        t[key] = value
+        return
+    end
+    if value == nil then cpdFilledQueues = cpdFilledQueues - 1 else cpdFilledQueues = cpdFilledQueues + 1 end
+    t[key] = value
+end
+
 local function nowMs()
     if getTimestampMs then return getTimestampMs() end
     return math.floor(os.time() * 1000)
@@ -71,7 +84,7 @@ local function clearPlayerStrengthDoorLocksForDoor(door)
     local doorKey = tostring(CPD.getDoorWorldKey(door))
     for key, lock in pairs(playerStrengthDoorLocks) do
         if lock and tostring(lock.doorKey) == doorKey then
-            playerStrengthDoorLocks[key] = nil
+            cpdSet(playerStrengthDoorLocks, key, nil)
         end
     end
 end
@@ -160,7 +173,7 @@ local function sendPlayerStrengthSnapshotsToReadyClients()
         end
     end
     for key in pairs(playerStrengthReadyClients) do
-        if online[key] ~= true then playerStrengthReadyClients[key] = nil end
+        if online[key] ~= true then cpdSet(playerStrengthReadyClients, key, nil) end
     end
 end
 
@@ -220,7 +233,7 @@ local function restoreActivePlayerStrengthDoorLock(player, door, transition)
     local lock = playerStrengthDoorLocks[lockKey]
     if not lock then return false end
     if (tonumber(lock.expiresAt) or 0) <= now then
-        playerStrengthDoorLocks[lockKey] = nil
+        cpdSet(playerStrengthDoorLocks, lockKey, nil)
         return false
     end
 
@@ -230,8 +243,8 @@ local function restoreActivePlayerStrengthDoorLock(player, door, transition)
     lock.door = door
     lock.doorKey = doorKey
     lock.transition = transition
-    pendingDoors[doorKey] = nil
-    doorCooldowns[doorKey] = now
+    cpdSet(pendingDoors, doorKey, nil)
+    cpdSet(doorCooldowns, doorKey, now)
     local restored = CPD.restoreDoorAfterPlayerStrengthBlock(
         player,
         door,
@@ -271,16 +284,16 @@ local function enforcePlayerStrengthInteractionBlock(
 
     local now = nowMs()
     local doorKey = CPD.getDoorWorldKey(door)
-    playerStrengthDoorLocks[playerStrengthDoorLockKey(player, door)] = {
+    cpdSet(playerStrengthDoorLocks, playerStrengthDoorLockKey(player, door), {
         desiredOpen = canonicalOpen,
         expiresAt = now + playerStrengthDoorLockDurationMs(),
         player = player,
         door = door,
         doorKey = doorKey,
         transition = transition,
-    }
-    pendingDoors[doorKey] = nil
-    doorCooldowns[doorKey] = now
+    })
+    cpdSet(pendingDoors, doorKey, nil)
+    cpdSet(doorCooldowns, doorKey, now)
     CPD.mpDebug("SERVER_EARLY_PLAYER_STRENGTH_BLOCK",
         "player=" .. tostring(player and player:getUsername()) ..
         " key=" .. tostring(doorKey) ..
@@ -310,7 +323,7 @@ local function queueDoorReport(player, args, door)
             hasInteraction = false,
             candidates = {},
         }
-        pendingDoors[key] = pending
+        cpdSet(pendingDoors, key, pending)
     else
         pending.lastAt = now
     end
@@ -403,7 +416,7 @@ local function resolvePendingDoor(key, pending)
             return false, "state-wait"
         end
 
-        pendingDoors[key] = nil
+        cpdSet(pendingDoors, key, nil)
         CPD.mpDebug("SERVER_RESOLVE_DROP",
             "no valid candidate key=" .. tostring(key) ..
             " interaction=" .. tostring(pending.hasInteraction == true) ..
@@ -411,8 +424,8 @@ local function resolvePendingDoor(key, pending)
         return false, "invalid"
     end
 
-    pendingDoors[key] = nil
-    doorCooldowns[key] = now
+    cpdSet(pendingDoors, key, nil)
+    cpdSet(doorCooldowns, key, now)
 
     local preferred = CPD.findPreferredImpactSquare(best.args, bestDoor)
     local transition = best.args.transition or (CPD.isGarageDoor(bestDoor) and "close" or "open")
@@ -458,17 +471,17 @@ local function processPendingDoors()
 
     for key, last in pairs(doorCooldowns) do
         if (now - last) > 5000 then
-            doorCooldowns[key] = nil
+            cpdSet(doorCooldowns, key, nil)
         end
     end
     for key, last in pairs(forcedOpeningCooldowns) do
         if (now - last) > 5000 then
-            forcedOpeningCooldowns[key] = nil
+            cpdSet(forcedOpeningCooldowns, key, nil)
         end
     end
     for key, lock in pairs(playerStrengthDoorLocks) do
         if (tonumber(lock and lock.expiresAt) or 0) <= now then
-            playerStrengthDoorLocks[key] = nil
+            cpdSet(playerStrengthDoorLocks, key, nil)
         elseif lock.door and lock.player and isAttachedServerDoor(lock.door) then
             local current = CPD.getLogicalDoorOpenState(lock.door)
             if current ~= (lock.desiredOpen == true) then
@@ -479,8 +492,8 @@ local function processPendingDoors()
                     lock.desiredOpen
                 )
                 local doorKey = CPD.getDoorWorldKey(lock.door)
-                pendingDoors[doorKey] = nil
-                doorCooldowns[doorKey] = now
+                cpdSet(pendingDoors, doorKey, nil)
+                cpdSet(doorCooldowns, doorKey, now)
                 CPD.mpDebug("SERVER_PLAYER_STRENGTH_LOCK_RECONCILE",
                     "key=" .. tostring(doorKey) ..
                     " canonicalOpen=" .. tostring(lock.desiredOpen) ..
@@ -490,7 +503,7 @@ local function processPendingDoors()
     end
     for key, last in pairs(playerStrengthSnapshotRequests) do
         if (now - last) > 5000 then
-            playerStrengthSnapshotRequests[key] = nil
+            cpdSet(playerStrengthSnapshotRequests, key, nil)
         end
     end
 
@@ -510,7 +523,7 @@ local function onClientCommand(module, command, player, args)
     if command == "clientReady" then
         if not player then return end
         local key = playerKey(player)
-        playerStrengthReadyClients[key] = true
+        cpdSet(playerStrengthReadyClients, key, true)
         local clientProtocol = tonumber(args and args.protocol) or 1
         local serverProtocol = tonumber(C.NETWORK_PROTOCOL) or 1
         if clientProtocol ~= serverProtocol and sendServerCommand then
@@ -531,13 +544,13 @@ local function onClientCommand(module, command, player, args)
         if not CPD.isEligiblePlayerTarget(player) then return end
         local now = nowMs()
         local key = playerKey(player)
-        playerStrengthReadyClients[key] = true
+        cpdSet(playerStrengthReadyClients, key, true)
         local cooldown = math.max(
             100,
             tonumber(C.PLAYER_STRENGTH_SNAPSHOT_REQUEST_COOLDOWN_MS) or 250
         )
         if now - (tonumber(playerStrengthSnapshotRequests[key]) or 0) >= cooldown then
-            playerStrengthSnapshotRequests[key] = now
+            cpdSet(playerStrengthSnapshotRequests, key, now)
             CPD.mpDebug("PLAYER_STRENGTH_SNAPSHOT_REQUEST",
                 "player=" .. tostring(player and player:getUsername()))
             sendPlayerStrengthSnapshot(player)
@@ -589,10 +602,10 @@ local function onClientCommand(module, command, player, args)
             return
         end
 
-        forcedOpeningCooldowns[pKey] = now
-        pendingDoors[doorKey] = nil
+        cpdSet(forcedOpeningCooldowns, pKey, now)
+        cpdSet(pendingDoors, doorKey, nil)
         clearPlayerStrengthDoorLocksForDoor(door)
-        doorCooldowns[doorKey] = now
+        cpdSet(doorCooldowns, doorKey, now)
         local ok, success, reason = pcall(
             CPD.resolveForcedDoorOpening,
             player,
@@ -712,20 +725,14 @@ end
 
 Events.OnClientCommand.Add(onClientCommand)
 
--- PZ Butter: CPD-7 -- no next() in Kahlua, the empty test is a one-step pairs loop
-local function cpdQueueEmpty(t)
-    for _ in pairs(t) do return false end
-    return true
-end
-
 local function onTick()
-    -- PZ Butter: CPD-7 -- skip the tick while every queue is empty (see the header);
-    -- an entry added by any command or by the game reopens the gate on the next tick
-    if cpdQueueEmpty(pendingDoors) and cpdQueueEmpty(doorCooldowns)
-            and cpdQueueEmpty(forcedOpeningCooldowns) and cpdQueueEmpty(playerStrengthDoorLocks)
-            and cpdQueueEmpty(playerStrengthSnapshotRequests) and cpdQueueEmpty(playerStrengthReadyClients)
-            and cpdQueueEmpty(CPD._pendingZombieDamage) and cpdQueueEmpty(CPD._pendingZombieNetworkVerify) then
-        return
+    -- PZ Butter: CPD-7 (variant B) -- one integer compare while the file-local queues are
+    -- empty, plus a probe of the two Core-owned tables
+    if cpdFilledQueues == 0 then
+        local idle = true
+        for _ in pairs(CPD._pendingZombieDamage) do idle = false end
+        if idle then for _ in pairs(CPD._pendingZombieNetworkVerify) do idle = false end end
+        if idle then return end
     end
     CPD.updatePendingZombieDamage()
     processPendingDoors()
