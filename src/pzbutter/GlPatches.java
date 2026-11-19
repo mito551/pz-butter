@@ -218,7 +218,7 @@ public final class GlPatches {
     public static class Uniform1ivArr {
         @Patch.OnEnter
         public static void enter(@Patch.Argument(0) int a0, @Patch.Argument(1) int[] a1) {
-            if (GlCounts.guard.on) { GlCounts.C[GlCounts.UNIFORM_CALLS]++; }
+            if (GlCounts.guard.on) { GlCounts.C[GlCounts.UNIFORM_CALLS]++; GlCounts.C[GlCounts.UNIFORM_FLOATS] += a1.length; }
         }
     }
 
