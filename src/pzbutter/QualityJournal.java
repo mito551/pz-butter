@@ -18,6 +18,8 @@ final class QualityJournal {
     /** Writes the file through a temp file and an atomic move: a crash mid-write leaves the old file intact. */
     static void write(File f, QualityOptions.Values v, boolean dirty) throws IOException {
         File tmp = new File(f.getPath() + ".tmp");
+        File parent = f.getParentFile();   // ~/Zomboid/PZButter exists only if something else made it first
+        if (parent != null && !parent.isDirectory()) parent.mkdirs();
         Properties p = new Properties();
         p.setProperty("schema", SCHEMA);
         p.setProperty("dirty", Boolean.toString(dirty));
