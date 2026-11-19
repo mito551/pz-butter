@@ -12,6 +12,114 @@ final class SpansTest {
         spanOverflowMerges();
         offThreadArrives();
         offRingFull();
+        isSpikeRule();
+        overlapSplit();
+        unexplainedUsesUnion();
+        topThreeOrder();
+        spikeRateLimit();
+        spikeLineFormat();
+    }
+
+    static void isSpikeRule() {
+        check(SpikeAttribution.isSpike(30, 8, 25, 3), "30 over max(25, 24)");
+        check(!SpikeAttribution.isSpike(26, 10, 25, 3), "26 under max(25, 30)");
+        check(!SpikeAttribution.isSpike(24, 5, 25, 3), "24 under the floor");
+    }
+
+    static void overlapSplit() {
+        Spans.resetForTest();
+        SpikeAttribution.resetForTest();
+        Spans.guard.on = true;
+        SpikeAttribution.thresholdsForTest(0, 1, 0);
+        try {
+            long ms = 1_000_000L;
+            Spans.addOff(Spans.LIGHTING, 50 * ms, 150 * ms);
+            SpikeAttribution.frame(0, 100 * ms, 1_000, 1);
+            double first = SpikeAttribution.lastForTest().byCategory()[Spans.LIGHTING];
+            SpikeAttribution.frame(100 * ms, 200 * ms, 1_100, 2);
+            double second = SpikeAttribution.lastForTest().byCategory()[Spans.LIGHTING];
+            check(Math.abs(first - 50.0) < 0.01, "first frame gets 50 ms: " + first);
+            check(Math.abs(second - 50.0) < 0.01, "second frame gets 50 ms: " + second);
+        } finally {
+            Spans.guard.on = false;
+            Spans.resetForTest();
+            SpikeAttribution.resetForTest();
+        }
+    }
+
+    static void unexplainedUsesUnion() {
+        Spans.resetForTest();
+        SpikeAttribution.resetForTest();
+        Spans.guard.on = true;
+        SpikeAttribution.thresholdsForTest(0, 1, 0);
+        try {
+            long ms = 1_000_000L;
+            Spans.add(Spans.UI, 10 * ms, 60 * ms);
+            Spans.add(Spans.LUA, 20 * ms, 40 * ms);
+            SpikeAttribution.frame(0, 100 * ms, 1_000, 1);
+            SpikeAttribution.Result r = SpikeAttribution.lastForTest();
+            check(Math.abs(r.unexplainedMs() - 50.0) < 0.01, "unexplained 50: " + r.unexplainedMs());
+            check(Math.abs(r.byCategory()[Spans.UI] - 50.0) < 0.01, "ui 50");
+            check(Math.abs(r.byCategory()[Spans.LUA] - 20.0) < 0.01, "lua 20, not double counted");
+        } finally {
+            Spans.guard.on = false;
+            Spans.resetForTest();
+            SpikeAttribution.resetForTest();
+        }
+    }
+
+    static void topThreeOrder() {
+        Spans.resetForTest();
+        SpikeAttribution.resetForTest();
+        Spans.guard.on = true;
+        SpikeAttribution.thresholdsForTest(0, 1, 0);
+        try {
+            long ms = 1_000_000L;
+            Spans.add(Spans.GC, 0, 40 * ms);
+            Spans.add(Spans.CHUNK, 40 * ms, 70 * ms);
+            Spans.add(Spans.LIGHTING, 70 * ms, 90 * ms);
+            Spans.add(Spans.SHADER, 90 * ms, 100 * ms);
+            SpikeAttribution.frame(0, 100 * ms, 1_000, 1);
+            int[] top = SpikeAttribution.lastForTest().top();
+            check(top.length == 3 && top[0] == Spans.GC && top[1] == Spans.CHUNK
+                    && top[2] == Spans.LIGHTING, "top three by time");
+        } finally {
+            Spans.guard.on = false;
+            Spans.resetForTest();
+            SpikeAttribution.resetForTest();
+        }
+    }
+
+    static void spikeRateLimit() {
+        Spans.resetForTest();
+        SpikeAttribution.resetForTest();
+        Spans.guard.on = true;
+        SpikeAttribution.thresholdsForTest(0, 1, 0);
+        try {
+            long ms = 1_000_000L;
+            for (int i = 0; i < 100; i++) {
+                Spans.resetFrame();
+                Spans.add(Spans.UI, 0, 10 * ms);
+                SpikeAttribution.frame(0, 10 * ms, 1_000L + i * 100, i + 1);
+            }
+            check(SpikeAttribution.linesForTest().size() == 30,
+                    "30 spike lines: " + SpikeAttribution.linesForTest().size());
+            List<String> minute = SpikeAttribution.minuteLines();
+            check(!minute.isEmpty() && minute.get(0).startsWith("spikes: 100"),
+                    "minute counts all 100: " + minute.get(0));
+        } finally {
+            Spans.guard.on = false;
+            Spans.resetForTest();
+            SpikeAttribution.resetForTest();
+        }
+    }
+
+    static void spikeLineFormat() {
+        String line = SpikeAttribution.spikeLine(42, 120.0,
+                new int[] {Spans.LUA, Spans.UI}, new double[] {30.0, 20.0},
+                new String[] {"events/OnTick.lua:10", null}, 70.0);
+        check(line.equals("spike 42 120.0 ms: lua 30.0 (events/OnTick.lua:10), ui 20.0; "
+                + "unexplained 70.0 (58.3 %)"), "spike line: " + line);
     }
 
     static void spanStored() {

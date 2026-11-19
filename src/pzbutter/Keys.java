@@ -170,6 +170,7 @@ final class Keys {
         r.key("devMarkKey", TEXT, "F9", CLIENT, false, "devMarkKey: the key name (resolved with org.lwjglx.input.Keyboard.getKeyIndex).");
         r.key("spikeContext", FLAG, "false", CLIENT, false, "spikeContext: diagnostic for the frame log. Each frame over spikeThresholdMs is classified by what the player was doing\nand appended to Zomboid/pzbutter/spikes.out; once a minute the counts go to the console.");
         r.key("spikeThresholdMs", NUM, "50", CLIENT, false, "spikeThresholdMs: with spikeContext, a frame longer than this many ms is a spike (default 50).");
+        r.key("spikeMedianFactor", NUM, "3", CLIENT, false, "spikeMedianFactor: with spikeSpans, a frame is a spike above max(spikeThresholdMs, this factor x the recent median frame time) (default 3).");
         r.key("spikeContextWindowMs", NUM, "750", CLIENT, false, "spikeContextWindowMs: with spikeContext, a chunk load or a context menu this many ms before a spike names it (default 750).");
         r.key("spikeSpans", FLAG, "false", CLIENT, false, "spikeSpans: diagnostic. Named time spans are collected for each frame so a spike names its top three causes; needs a restart while the game runs. Off by default.");
         r.key("hitchSampler", FLAG, "false", CLIENT, false, "hitchSampler: diagnostic for the frame log. A watchdog outside the frame samples the game and render threads while a\nframe runs far past its recent median, and writes one line per hitch to Zomboid/pzbutter/hitches.out.");

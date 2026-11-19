@@ -18,6 +18,7 @@ public final class FrameClock {
 
     static long logLimit = 50L << 20;
     static LogSink log;   // nullable; close() declares IOException
+    private static long attrMinute = Long.MIN_VALUE;
 
     private static final ThreadMXBean MX = mx();
     private static final boolean CPU = MX != null && MX.isCurrentThreadCpuTimeSupported() && MX.isThreadCpuTimeEnabled();
@@ -87,6 +88,22 @@ public final class FrameClock {
             FrameWindow.add(intervalNs);
             AllocGc.frameEnd();
             FrameGap.add(intervalNs, System.currentTimeMillis());
+            if (Spans.guard.on) {
+                long now = System.currentTimeMillis();
+                long minute = now / 60_000L;
+                if (minute != attrMinute) {
+                    attrMinute = minute;
+                    for (String line : SpikeAttribution.minuteLines()) {
+                        Log.say(line);
+                        if (Settings.frameLog) {
+                            java.nio.file.Path f = SpikeContext.spikesPath;
+                            if (f == null) f = Dirs.out("spikes.out").toPath();
+                            LogSink.append(f.toFile(), now + " " + line);
+                        }
+                    }
+                }
+                SpikeAttribution.frame(frameStartNs, frameStartNs + stepNs, now, frameNo);
+            }
             if (Telemetry.jfr) Telemetry.jfrFrame(frameNo, intervalMs, cpuMs);
         } catch (Throwable t) { Telemetry.guard.fail(t); }
     }
