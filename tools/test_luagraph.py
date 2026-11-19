@@ -30,6 +30,14 @@ class FactTest(unittest.TestCase):
         f = luagraph.facts('A = 1\nB.c = 2\nfunction D.e() end\nfunction F:g() end\nfunction H() end')
         self.assertEqual(f['writes'], {'A', 'B', 'D', 'F', 'H'})
 
+    def test_multiple_assignment(self):
+        f = luagraph.facts('A, B.c, D[1] = 1, 2, 3\nlocal e\ne, G = 1, 2\nif x == y then end')
+        self.assertEqual(f['writes'], {'A', 'B', 'D', 'G'})
+        self.assertNotIn('A', f['reads'])
+        self.assertIn('x', f['reads'])
+        h = luagraph.facts('local x\nY = 1')
+        self.assertEqual(h['writes'], {'Y'})
+
     def test_local_shadowing(self):
         f = luagraph.facts('local Events = {} ; Events.OnTick.Add(f)')
         self.assertEqual(f['events'], set())

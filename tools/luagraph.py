@@ -6,6 +6,7 @@ Reads Lua source only to collect names: globals written and read, events registe
 so the tokenizer knows 5.1 (no goto, no integer division, no <const>).
 """
 
+import functools
 import os
 import re
 import sys
@@ -153,13 +154,13 @@ def facts(text):
                         local(toks[j + 1][1])
                         local_function = toks[j + 1][1]
                 else:
-                    while j < n:
-                        k, v, _ = toks[j]
-                        if k == 'name':
-                            local(v)
-                        elif not (k == 'op' and v == ','):
+                    # `local a, b`: names separated by commas; a name not after a comma starts the next statement
+                    while j < n and toks[j][0] == 'name':
+                        local(toks[j][1])
+                        if j + 1 < n and toks[j + 1][0] == 'op' and toks[j + 1][1] == ',':
+                            j += 2
+                        else:
                             break
-                        j += 1
             if value == 'for':
                 # for i = 1, n / for k, v in pairs(t)
                 j = i + 1
@@ -238,10 +239,14 @@ def facts(text):
             continue
 
         statement_start = _statement_start(toks, i, brace)
-        assignment = _assignment_base(toks, i)
+        targets = _assignment_targets(toks, i) if statement_start else None
 
-        if assignment is not None and statement_start and not is_local(assignment):
-            writes.add(assignment)
+        if targets:
+            # `A, b.c, D[1] = ...`: every target's base is written unless it is a local; the names after the
+            # first are visited later as reads, and the final `reads - writes` drops them again
+            for t in targets:
+                if not is_local(t):
+                    writes.add(t)
         elif is_local(value):
             pass
         else:
@@ -278,27 +283,42 @@ def _statement_start(toks, i, brace):
     return prev[0] == 'keyword' and prev[1] in ('then', 'do', 'else', 'end', 'repeat')
 
 
-def _assignment_base(toks, i):
-    """The global name a write at i assigns to (X in `X = ...`, `X.y = ...`, `X[1] = ...`), else None."""
-    j = i + 1
+def _target_end(toks, j):
+    """The index after one assignment target starting at the name j (`X`, `X.y`, `X[1].z`)."""
     n = len(toks)
-    while j < n and toks[j][0] == 'op' and toks[j][1] in '.:':
-        j += 2
-    while j < n and toks[j][0] == 'op' and toks[j][1] == '[':
-        level = 0
-        while j < n:
-            if toks[j][0] == 'op' and toks[j][1] == '[':
-                level += 1
-            elif toks[j][0] == 'op' and toks[j][1] == ']':
-                level -= 1
-                if level == 0:
-                    j += 1
-                    break
-            j += 1
-        while j < n and toks[j][0] == 'op' and toks[j][1] in '.:':
+    j += 1
+    while j < n:
+        if toks[j][0] == 'op' and toks[j][1] in '.:':
             j += 2
-    if j < n and toks[j][0] == 'op' and toks[j][1] == '=':
-        return toks[i][1]
+        elif toks[j][0] == 'op' and toks[j][1] == '[':
+            level = 0
+            while j < n:
+                if toks[j][0] == 'op' and toks[j][1] == '[':
+                    level += 1
+                elif toks[j][0] == 'op' and toks[j][1] == ']':
+                    level -= 1
+                    if level == 0:
+                        j += 1
+                        break
+                j += 1
+        else:
+            return j
+    return j
+
+
+def _assignment_targets(toks, i):
+    """The base names of `X = ...`, `X.y = ...`, `X[1] = ...` and `X, Y.z = ...` starting at i, else None."""
+    n = len(toks)
+    bases, j = [], i
+    while j < n and toks[j][0] == 'name':
+        bases.append(toks[j][1])
+        j = _target_end(toks, j)
+        if j < n and toks[j][0] == 'op' and toks[j][1] == ',':
+            j += 1
+            continue
+        if j < n and toks[j][0] == 'op' and toks[j][1] == '=' and not (j + 1 < n and toks[j + 1][1] == '='):
+            return bases
+        return None
     return None
 
 
@@ -354,6 +374,23 @@ def workshop_id(folder):
     return None
 
 
+@functools.lru_cache(maxsize=None)
+def _info_index(base):
+    """{mod.info id: mod root} for every mod.info up to five folders under base; the first one found wins. One walk per base."""
+    index = {}
+    for root, dirnames, files in os.walk(base):
+        depth = root[len(base):].count(os.sep)
+        if depth > 5:
+            dirnames[:] = []
+            continue
+        dirnames.sort()
+        if 'mod.info' in files:
+            ident = _info_id(os.path.join(root, 'mod.info'))
+            if ident is not None:
+                index.setdefault(ident, _mod_root(root))
+    return index
+
+
 def resolve_mod(ident, workshop, local):
     """The folder a mod id lives in, or None. A Workshop item is <workshop>/<numeric id>/mods/<Name>/; a local mod is <local>/<Name>/."""
     for base in (workshop, local):
@@ -362,14 +399,9 @@ def resolve_mod(ident, workshop, local):
         cand = os.path.join(base, ident)
         if os.path.isdir(cand):
             return cand
-        for root, dirnames, files in os.walk(base):
-            depth = root[len(base):].count(os.sep)
-            if depth > 5:
-                dirnames[:] = []
-                continue
-            dirnames.sort()
-            if 'mod.info' in files and _info_id(os.path.join(root, 'mod.info')) == ident:
-                return _mod_root(root)
+        found = _info_index(base).get(ident)
+        if found:
+            return found
     return None
 
 
