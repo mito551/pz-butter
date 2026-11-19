@@ -2,7 +2,7 @@
 set -euo pipefail
 
 MOD_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-PZ="/home/mitori/Sonic/SteamLibrary/steamapps/common/ProjectZomboid/projectzomboid"
+PZ=${PZ:-/home/mitori/Sonic/SteamLibrary/steamapps/common/ProjectZomboid/projectzomboid}
 SRC="$MOD_DIR/tools/java"
 OUT="$MOD_DIR/tools/.build_classes"
 JAR_DIR="$MOD_DIR/42/media/java/client"
@@ -21,6 +21,7 @@ if [ "${1:-}" = "test" ]; then
     mkdir -p "$TEST_OUT"
     javac --release 25 -cp "$OUT:$CP" -d "$TEST_OUT" $(find "$SRC/test" -name '*.java' | sort)
     java -ea -cp "$TEST_OUT:$OUT:$CP" SeenBufferTest
+    java -ea -cp "$TEST_OUT:$OUT:$CP" CarriedTest
     rm -rf "$TEST_OUT"
 fi
 
