@@ -41,7 +41,7 @@ function CF.processItem(item, isCold, depth)
     local ft = item:getFullType()
     local kind = kindMemo[ft]
     if kind == nil then
-        if CF.CoolerBags[ft] then
+        if CF.CoolerBags[ft] == true then   -- CF.isCoolerBag compares with true
             kind = "cooler"
         elseif CF.IceSources[ft] then
             kind = "ice"
