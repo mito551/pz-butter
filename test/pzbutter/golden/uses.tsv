@@ -227,7 +227,7 @@ NetStatsPatches.ClientReceive	netStats
 NetStatsPatches.PacketSend	netStats
 NetStatsPatches.PacketSent	netStats
 NetStatsPatches.ServerReceive	netStats
-Patches.Frame	luaWorkerGate,luaFileWriteThrottle,logDedupe,luaBudget,luaTiming,frameStartGate,presentPacing,reflexSleep,bakeScheduler,lightSwitchCheckFrames,gridStackInterval,roofHideDebounceFrames,soundTickHz,mapStreetMemo,mapStreetCache,textWidthCache,uiTiming,uiCensus,uiRetained,uiRetainCheck,entityTiming,spikeContext,spikeThresholdMs,spikeContextWindowMs,hitchSampler,stallProbe
+Patches.Frame	luaWorkerGate,luaFileWriteThrottle,logDedupe,luaBudget,luaBoundary,luaTiming,frameStartGate,presentPacing,reflexSleep,bakeScheduler,lightSwitchCheckFrames,gridStackInterval,roofHideDebounceFrames,soundTickHz,mapStreetMemo,mapStreetCache,textWidthCache,uiTiming,uiCensus,uiRetained,uiRetainCheck,entityTiming,spikeContext,spikeThresholdMs,spikeContextWindowMs,hitchSampler,stallProbe
 PathPatches.BehaviorUpdate	spikeSpans
 PathPatches.NativeSearch	spikeSpans
 RuntimePatches.CollectGarbage	luaGcNoop
@@ -288,7 +288,7 @@ UiPatches.ElementUpdate	uiElementUpdateSkip
 UiPatches.FontsInit	textWidthCache,uiRetained,uiRetainCheck,mapStreetMemo,mapStreetCache
 UiPatches.ItemIcon	uiCensus,uiRetained,uiRetainCheck
 UiPatches.JavaAnswer	uiCensus,uiRetained,uiRetainCheck
-UiPatches.JavaCall	uiCensus,uiRetained,uiRetainCheck
+UiPatches.JavaCall	uiCensus,uiRetained,uiRetainCheck,luaBoundary
 UiPatches.LuaError	uiRetained,uiRetainCheck
 UiPatches.MeasureX	textWidthCache
 UiPatches.OptionFbo	uiRetained,uiRetainCheck

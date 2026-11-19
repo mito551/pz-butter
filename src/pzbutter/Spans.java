@@ -42,7 +42,7 @@ public final class Spans {
 
     private Spans() {}
 
-    static void init() {}
+    static void init() { guard.arm(); }
 
     public static long begin() { return guard.on ? System.nanoTime() : 0L; }
 

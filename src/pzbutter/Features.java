@@ -72,6 +72,7 @@ final class Features {
         row("GpuPatches.initTc2", GpuPatches::initTc2),
         row("GlCounts", GlCounts::init),
         row("Telemetry", Telemetry::init),
+        row("LuaBoundary", LuaBoundary::init, "Telemetry"),
         row("LoadFixes", LoadFixes::init),
         row("ModScanPatches", ModScanPatches::init),
         row("ModReadAhead", ModReadAhead::init),

@@ -58,6 +58,7 @@ GpuPatches.initUc
 GpuPatches.initTc2
 GlCounts
 Telemetry
+LuaBoundary
 LoadFixes
 ModScanPatches
 ModReadAhead

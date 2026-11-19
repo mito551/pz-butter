@@ -53,6 +53,7 @@ final class Keys {
         r.key("luaTiming", FLAG, "false", CLIENT, false, "luaTiming: once a minute, the ten slowest Lua event handlers to the console (and lua.out with frameLog).");
         r.key("luaAdvise", FLAG, "false", CLIENT, false, "luaAdvise: once a minute, name each Lua handler that costs more than luaAdviseMs ms per second of Lua time, once per session (advice only).");
         r.key("luaAdviseMs", NUM, "5", CLIENT, false, "luaAdviseMs: with luaAdvise, a handler over this many ms of Lua time per second is named (1-100, default 5).");
+        r.key("luaBoundary", FLAG, "false", CLIENT, false, "luaBoundary: diagnostic at telemetryLevel=deep. Counts every Java method called from Lua, and how often the same one is called twice in a frame, once a minute. Off by default.");
         r.key("uiTiming", FLAG, "false", CLIENT, false, "uiTiming: once a minute, the UI's time per frame and the 15 slowest windows go to the console and ui.out (diagnostic).");
         r.key("uiCensus", FLAG, "false", CLIENT, false, "uiCensus: diagnostic; with uiTiming on, also counts what each UI window reads per frame and how often it read the same values twice in a row (Plan 3c).");
         r.key("uiRetained", FLAG, "false", CLIENT, false, "uiRetained: a window that read nothing new since its last frame is drawn from its recorded draw list.");
