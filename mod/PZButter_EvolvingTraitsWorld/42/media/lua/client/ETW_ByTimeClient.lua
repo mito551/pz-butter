@@ -1,5 +1,6 @@
 local ETW_CommonFunctions = require("ETW_CommonFunctions")
 local ETW_CommonLogicChecks = require("ETW_CommonLogicChecks")
+local ETW_PerfTick = require("ETW_PerfTick") -- PZ Butter: ETW-3 (plan 16): the minute lane
 
 ---@type EvolvingTraitsWorldSandboxVars
 local SBvars = SandboxVars.EvolvingTraitsWorld
@@ -102,7 +103,7 @@ local function applyCatEyesProgress(player, progressIncrease, isKill)
 		positiveTrait = true,
 		gainingTrait = true,
 	}) then
-		Events.EveryOneMinute.Remove(catEyes)
+		Events.EveryOneMinute.Remove(catEyes) -- PZ Butter: ETW-3: minute lane instead of the event
 	end
 end
 
@@ -226,11 +227,13 @@ end
 ---@param playerIndex number
 ---@param player IsoPlayer
 local function initializeEventsETW(playerIndex, player)
-	Events.EveryOneMinute.Remove(catEyes)
-	Events.EveryOneMinute.Remove(olympian)
+	-- PZ Butter: ETW-3 (plan 16): catEyes and olympian go through the minute lane (ETW_PerfTick),
+	-- which spreads them over the ticks after the rollover; same registration lifecycle otherwise.
+	ETW_PerfTick.unregisterMinute(catEyes)
+	ETW_PerfTick.unregisterMinute(olympian)
 	Events.OnZombieDead.Remove(catEyesKill)
 	if ETW_CommonLogicChecks.CatEyesShouldExecute(player) then
-		Events.EveryOneMinute.Add(catEyes)
+		ETW_PerfTick.registerMinute(catEyes)
 		Events.OnZombieDead.Add(catEyesKill)
 	end
 	if
@@ -238,14 +241,15 @@ local function initializeEventsETW(playerIndex, player)
 		and SBvars.DisableAllDynamicTraits ~= true
 		and ETW_CommonLogicChecks.OlympianShouldExecute(player)
 	then
-		Events.EveryOneMinute.Add(olympian)
+		ETW_PerfTick.registerMinute(olympian) -- PZ Butter: ETW-3: minute lane
 	end
 end
 
 ---@param character IsoPlayer
 local function clearEventsETW(character)
-	Events.EveryOneMinute.Remove(catEyes)
-	Events.EveryOneMinute.Remove(olympian)
+	-- PZ Butter: ETW-3 (plan 16): the same removals, on the minute lane.
+	ETW_PerfTick.unregisterMinute(catEyes)
+	ETW_PerfTick.unregisterMinute(olympian)
 	Events.OnZombieDead.Remove(catEyesKill)
 	logETW("ETW Logger | System: clearEventsETW in " .. FILENAME)
 end
