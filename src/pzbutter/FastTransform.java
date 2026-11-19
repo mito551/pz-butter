@@ -141,8 +141,12 @@ final class FastTransform implements ClassFileTransformer {
             boolean isChunk = inv.owner().asInternalName().equals(DEPTH) && inv.name().equalsString("getChunkDepthData") && inv.type().equalsString("(IIIII)Lzombie/iso/IsoDepthHelper$Results;");
             if (!isSquare && !isChunk) continue;
             int j = i + 1;
-            while (j < els.size() && !(els.get(j) instanceof java.lang.classfile.Instruction)) j++;   // labels and line numbers pass through
-            if (j >= els.size() || !isDepthStart(els.get(j))) return null;
+            // only line numbers pass through: a Label is a PseudoInstruction too, and one in the three bytes the
+            // rewrite deletes could be a branch target, which would take the class out of verification
+            while (j < els.size() && els.get(j) instanceof java.lang.classfile.PseudoInstruction p
+                    && !(p instanceof java.lang.classfile.Label)) j++;
+            if (j >= els.size() || els.get(j) instanceof java.lang.classfile.Label) return null;
+            if (!isDepthStart(els.get(j))) return null;
             if (isSquare) { if (square != -1) return null; square = i; squareField = j; }
             else { if (chunk != -1) return null; chunk = i; chunkField = j; }
         }

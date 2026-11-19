@@ -227,7 +227,7 @@ final class Keys {
         r.key("texCompress", FLAG, "true", CLIENT, false, "texCompress: textures are BC3-encoded on the file pool instead of compressed on the render thread. Acts only with the game's texture compression on, where the driver compresses to S3TC itself. Needs one restart after a change.");
         r.key("ecsLookupFast", FLAG, "false", CLIENT, false, "ecsLookupFast: the component class lookup is remembered per class. Microbenchmark: only ~10 % faster; leave off. Needs a restart.");
         r.key("profilerThreadMemo", FLAG, "false", CLIENT, false, "profilerThreadMemo: the game thread's profiler instance is remembered instead of looked up per call. Needs a restart.");
-        r.key("puddleDepthFast", FLAG, "true", CLIENT, false, "puddleDepthFast: puddle vertices get their depth from plain arithmetic instead of eight thread-local lookups per square; the same values. Needs a restart.");
+        r.key("puddleDepthFast", FLAG, "false", CLIENT, false, "puddleDepthFast: puddle vertices get their depth from plain arithmetic instead of up to eight thread-local lookups per square; the same values. Needs a restart.");
         r.key("squareDefer", FLAG, "false", BOTH, false, "squareDefer: other mods' chunk and square handlers run a little later, nearest chunk first, under a small per-frame budget, so a fast drive does not turn a run of fresh chunks into one long tick.");
         r.key("squareDeferBudgetMs", NUM, "4", BOTH, false, "squareDeferBudgetMs: the most time per frame the deferred handlers may take, 1-8 ms. The drain lowers it by itself while the frames are slow.");
         r.key("squareDeferMinFps", NUM, "0", BOTH, false, "squareDeferMinFps: the frame rate the drain may work down to; 0 follows the game's own frame cap.");
