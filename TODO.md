@@ -2,7 +2,7 @@
 
 ## In-game checks (need the PC unattended — not run yet)
 
-### Plan 26 — rainTiles (`plan-26-rain-tiles` @0c6723d), Task 4
+### Plan 26 — rainTiles (`plan-26-rain-tiles` @7508e82), Task 4
 
 - [ ] Arms: `off=""`, `on="rainTiles=true"`.
 - [ ] Console: the `on` arm prints the `[PZButter] rainTiles:` minute line with a rising copy count, and no `[PZButter] rainTiles failed`.
@@ -29,7 +29,7 @@
 
 Command Code credits are exhausted, so no reviewer subagent can run on that provider. Reviews are dispatched on the same model as this session instead.
 
-- [ ] Plan 26 phase review — `plan-26/.superpowers/sdd/2026-11-15-pz-butter-plan-26-rain-tiles/review-ff73953..0c6723d.diff`
+- [x] Plan 26 phase review — `plan-26/.superpowers/sdd/2026-11-15-pz-butter-plan-26-rain-tiles/review-ff73953..0c6723d.diff` (fixes 7508e82)
 - [x] Plan 27 phase review — `plan-27/.superpowers/sdd/2026-11-15-pz-butter-plan-27-puddle-depth/review-ea570fa..402d630.diff` (fixes 3143d25)
 - [x] Plan 28 phase review — `plan-28/.superpowers/sdd/2026-11-18-pz-butter-plan-28-square-defer/review-402d630..7a22782.diff` (plus 597abcf, the enterWorld invariant commit)
 - [x] 24f world-io — `plan-24f/.superpowers/sdd/2026-11-10-pz-butter-plan-24f-world-io/review-0c6b78f..a20976d.diff`
