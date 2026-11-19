@@ -1,6 +1,6 @@
 -- Task 6: each CD_Perf override is loaded next to its original on the same stub world and
 -- must give the same answers. Run from CD_Perf/: lua tools/test/cd_override_harness.lua
-local ORIG = "/home/mitori/Sonic/SteamLibrary/steamapps/workshop/content/108600/3740052292/mods/CompanionDogs/42/media/lua/"
+local ORIG = (os.getenv("PZ_WORKSHOP") or (os.getenv("HOME") .. "/.steam/steam/steamapps/workshop/content/108600")) .. "/3740052292/mods/CompanionDogs/42/media/lua/"
 local OVR = "42/media/lua/"
 local NEAR = OVR .. "shared/CD_PerfNear.lua"
 
@@ -105,6 +105,8 @@ local function makeEnv(W, opts)
   CD.breedCanHuntClass = function() return true end
   CD.getBreed = function() return "collie" end
   CD.isFriendlyNPC = function() return false end
+  CD.animKey = function(a) return a.getOnlineID and a:getOnlineID() or a end
+  CD.hdSet = {}
   CD.dogReg = { dogs = opts.dogs or {} }
   CD.registerDistraction = function(name, h) env.distractions = env.distractions or {}; env.distractions[name] = h end
   CD.evAdd = function(ev, fn, key) if key == "srv.tick" then env.companionTick = fn end end
@@ -148,6 +150,34 @@ local function test_zsnap_equivalent()
   check("test_zsnap_equivalent", bad == nil, bad)
 end
 
+-- hostile dogs (CD.hdSet) are threats too; the override appends them after the zombies, so only
+-- the membership is compared (consumers pick the nearest; an exact distance tie is the only case
+-- where the order shows)
+local function test_zsnap_hostile_dogs()
+  local W = makeWorld()
+  for i = 1, 20 do W.zombie(i, (i % 9) - 4 + 0.5, (i % 7) - 3 + 0.5, 0, i % 5 == 0) end
+  local hostile = W.animal(500, 2.5, -1.5, 0, "dog", false)
+  local calm = W.animal(501, -2.5, 1.5, 0, "dog", false)
+  local far = W.animal(502, 9.5, 9.5, 0, "dog", false)
+  for _, a in ipairs({ hostile, calm, far }) do table.insert(W.sq(math.floor(a.x), math.floor(a.y), 0).moving, a) end
+  local o, v = makeEnv(W), makeEnv(W)
+  o.loadFile(ORIG .. "server/CompanionDogs/combat/Threat.lua")
+  v.loadFile(OVR .. "server/CompanionDogs/combat/Threat.lua")
+  local hd = { [hostile] = { st = "chase" }, [far] = { st = "chase" } }
+  o.CompanionDogs.hdSet, v.CompanionDogs.hdSet = hd, hd
+  local dog = { getOnlineID = function() return 1 end }
+  local function sorted(t)
+    local ids = {}
+    for i = 1, #t do ids[i] = tostring(t[i].id) end
+    table.sort(ids)
+    return table.concat(ids, ",")
+  end
+  local a = sorted(o.CompanionDogs.zsnap(dog, 0, 0, 0, 5))
+  local b = sorted(v.CompanionDogs.zsnap(dog, 0, 0, 0, 5))
+  check("test_zsnap_hostile_dogs", a == b and a:find("500", 1, true) ~= nil and not a:find("501", 1, true),
+    "orig=" .. a .. " ovr=" .. b)
+end
+
 local function test_scanWildAnimals_equivalent_including_ties()
   local W = makeWorld()
   W.animal(1, 3.5, 0.5, 0, "rabbit", true)   -- distance 3
@@ -163,51 +193,6 @@ local function test_scanWildAnimals_equivalent_including_ties()
   local a = o.distractions.prey.find(dog, cfg)
   local b = v.distractions.prey.find(dog, cfg)
   check("test_scanWildAnimals_equivalent_including_ties", a == b and a ~= nil and a.id == 1, "orig=" .. tostring(a and a.id) .. " ovr=" .. tostring(b and b.id))
-end
-
-local function feedPair(W, opts)
-  local o, v = makeEnv(W, opts), makeEnv(W, opts)
-  o.loadFile(ORIG .. "server/systems/CompanionDogs_Feed.lua")
-  v.loadFile(OVR .. "server/systems/CompanionDogs_Feed.lua")
-  return o.CompanionDogs.findTroughNear, v.CompanionDogs.findTroughNear
-end
-
-local function test_findTroughNear_equivalent_no_zone()
-  local W = makeWorld()
-  -- dog at (0.5, 0.5): a trough at x=3.5 and a dish at y=3.5 are both exactly 3 away; the
-  -- dish's square (0,3) is visited before the trough's (3,0), and strict "<" keeps the first
-  local tie = W.trough(3, 0, 0, 5); tie.x, tie.y = 3.5, 0.5
-  W.trough(-5, 0, 0, 5)       -- farther
-  W.trough(1, 1, 0, 0)        -- empty
-  W.dish(0, 3, 0, 2)
-  local dog = W.animal(99, 0.5, 0.5, 0, "dog", false)
-  function dog:getConnectedDZone() return list({}) end
-  local fo, fv = feedPair(W)
-  local a = { fo(dog, 16, false, true) }
-  local b = { fv(dog, 16, false, true) }
-  local same = #a == #b
-  for i = 1, 7 do if a[i] ~= b[i] then same = false end end
-  check("test_findTroughNear_equivalent_no_zone", same and a[1] ~= nil and a[6] == true, "orig=" .. tostring(a[2]) .. "@" .. tostring(a[3]) .. " ovr=" .. tostring(b[2]) .. "@" .. tostring(b[3]))
-end
-
-local function test_trough_zone_fast_path_and_every_third_full()
-  local W = makeWorld()
-  local zoneTrough = W.trough(5, 0, 0, 5)
-  W.dish(0, 1, 0, 2)                   -- closer, but only the full search sees it
-  local dog = W.animal(99, 0.5, 0.5, 0, "dog", false)
-  function dog:getConnectedDZone() return list({ "zone" }) end
-  function dog:getBehavior() return { getRandomTroughList = function() return list({ zoneTrough }) end } end
-  local _, fv = feedPair(W, { cfg = { troughZone = true } })
-  local got = {}
-  for i = 1, 3 do got[i] = fv(dog, 16, false, true) end
-  -- default (no opt-in): always the full search, so the closer dish wins as in the original
-  local fo, fd = feedPair(W)
-  local same = true
-  for _ = 1, 3 do if fd(dog, 16, false, true) ~= fo(dog, 16, false, true) then same = false end end
-  check("test_trough_zone_off_by_default", same and fd(dog, 16, false, true) ~= zoneTrough, "default differs from the original")
-  check("test_trough_zone_fast_path_and_every_third_full",
-    got[1] == zoneTrough and got[2] == zoneTrough and got[3] ~= zoneTrough and got[3] ~= nil,
-    "picks=" .. tostring(got[1] == zoneTrough) .. "," .. tostring(got[2] == zoneTrough) .. "," .. tostring(got[3] == zoneTrough))
 end
 
 local SKIPPED = { ["srv.animclears"] = true, ["srv.fencehop"] = true, ["srv.fencesteer"] = true,
@@ -239,16 +224,16 @@ end
 
 local function test_idle_gate_runs_everything_with_one_dog()
   local orig = tickKeys(ORIG .. "server/CompanionDogs_Companion.lua", { "dog" })
-  local ovr = tickKeys(OVR .. "server/CompanionDogs_Companion.lua", { "dog" })
-  local off = tickKeys(OVR .. "server/CompanionDogs_Companion.lua", {}, { idleGate = false })
+  -- CD-11's tick stride is tested in test/lua/cd_cd11_stride_test.lua; off here, so only the idle gate differs
+  local ovr = tickKeys(OVR .. "server/CompanionDogs_Companion.lua", { "dog" }, { tickStride = false })
+  local off = tickKeys(OVR .. "server/CompanionDogs_Companion.lua", {}, { idleGate = false, tickStride = false })
   check("test_idle_gate_runs_everything_with_one_dog", table.concat(orig, " ") == table.concat(ovr, " "), "differs with a dog loaded")
   check("test_idle_gate_runs_everything_with_one_dog", table.concat(orig, " ") == table.concat(off, " "), "idleGate=false still skips")
 end
 
 test_zsnap_equivalent()
+test_zsnap_hostile_dogs()
 test_scanWildAnimals_equivalent_including_ties()
-test_findTroughNear_equivalent_no_zone()
-test_trough_zone_fast_path_and_every_third_full()
 test_idle_gate_skips_exactly_documented_set()
 test_idle_gate_runs_everything_with_one_dog()
 

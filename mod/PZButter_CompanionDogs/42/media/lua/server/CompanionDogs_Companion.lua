@@ -5,8 +5,8 @@
 do
     local m = getModInfoByID and getModInfoByID("CompanionDogs")
     local v = m and m:getModVersion()
-    if v and v ~= "0.7.4" then
-        print("[CD_Perf] WARNING: Companion Dogs is " .. tostring(v) .. ", this override was built from 0.7.4; regenerate CD_Perf with tools/build_cd.py")
+    if v and v ~= "0.9.0" then
+        print("[CD_Perf] WARNING: Companion Dogs is " .. tostring(v) .. ", this override was built from 0.9.0; regenerate CD_Perf with tools/build_cd.py")
     end
 end
 
@@ -122,7 +122,7 @@ CD.branchLast = CD.branchLast or {}
 ---@param name string
 CD.branch = function(animal, d, name)
     if not CD.DEBUG_BRANCH then return end
-    local id = animal:getOnlineID()
+    local id = CD.animKey(animal)
     local now = getTimestampMs()
     local last = CD.branchLast[id]
     if last and last.name == name then
@@ -146,7 +146,7 @@ local dbgQuietLast = {}
 ---@param reason string|nil
 CD.logPathQuiet = function(animal, tag, x, y, reason)
     if not CD.DEBUG_PATH then return end
-    local id = animal:getOnlineID()
+    local id = CD.animKey(animal)
     local now = getTimestampMs()
     if dbgQuietLast[id] and (now - dbgQuietLast[id]) < CD.DEBUG_PATH_QUIET_MS then return end
     dbgQuietLast[id] = now
@@ -162,7 +162,7 @@ end
 ---@param reason string|nil
 CD.logPath = function(animal, tag, x, y, reason)
     if not CD.DEBUG_PATH then return end
-    local id = animal:getOnlineID()
+    local id = CD.animKey(animal)
     local now = getTimestampMs()
     local dt = dbgPathLast[id] and (now - dbgPathLast[id]) or -1
     dbgPathLast[id] = now
@@ -215,6 +215,18 @@ CD.followMaintainDogs = followMaintainDogs
 local combatMaintainDogs = {}
 CD.combatMaintainDogs = combatMaintainDogs
 
+-- Cao ativo que anda fora de follow e de combate (posto, tigela, caca, truque). Sem esta fila ele so
+-- chega ao client pelo pacote nativo, a cada 800 ms. O seq poda o arrendamento de quem deixou de ser o ativo.
+local moveStreamDogs, moveStreamSeq = {}, {}
+CD.moveStreamDogs, CD.moveStreamSeq = moveStreamDogs, moveStreamSeq
+
+local function streamMove(animal)
+    if not isServer() then return end
+    local id = CD.animKey(animal)
+    moveStreamDogs[id] = animal
+    moveStreamSeq[id] = CD.zseq
+end
+
 local trailerRecords = {}
 CD.trailerRecords = trailerRecords
 
@@ -252,7 +264,7 @@ do
         local ate = h >= force
         local drank = t >= force
         if not (ate and drank) then
-            local id = a:getOnlineID()
+            local id = CD.animKey(a)
             if id ~= -1 then
                 local now = getGameTime():getWorldAgeHours()
                 local nxt = nextRoll[id]
@@ -275,7 +287,7 @@ do
         if ate then CD.pulseEatAnim(a, nil, "auto-feed")
         elseif drank then CD.pulseDrinkAnim(a, nil, "auto-feed") end
     end
-    ---@param present table set of the online IDs still loaded; the others lose their roll timer
+    ---@param present table set of the CD.animKey of the dogs still loaded; the others lose their roll timer
     function CD.strayScavengePrune(present)
         for id in pairs(nextRoll) do
             if not present[id] then
@@ -319,14 +331,38 @@ CD.bumpCanonical = bumpCanonical
 function CD.stampActiveSnapshotState(player, animal, state)
     if not player or not animal then return end
     if CD.data(animal).companionToken ~= CD.playerData(player).token then return end
-    local snap = activeDogSnapshot[player:getOnlineID()]
+    local snap = activeDogSnapshot[CD.playerKey(player)]
     if snap and snap.data then
         snap.data.state = state
     end
 end
 
-local function reapDogState(id)
-    if id == nil then return end
+-- Quem conduz o cao: posse do client, glide, manutencao de follow e combate, alvo. E o que precisa
+-- sair quando o cao troca de dono; as pendencias de animacao ficam, senao a variavel de comer ligada
+-- na doma nunca desliga.
+---@param animal IsoAnimal
+local function reapDogControl(animal)
+    local id = CD.animKey(animal)
+    local oid = animal:getOnlineID()
+    landGlide[id] = nil
+    combatTarget[id] = nil
+    mountedDogs[id] = nil
+    followMaintainDogs[id] = nil
+    combatMaintainDogs[id] = nil
+    moveStreamDogs[id] = nil
+    moveStreamSeq[id] = nil
+    CD.followSteering[oid] = nil
+    if CD.netAuthHeldMap[oid] then
+        CD.netAuthRevoke(oid, "dono")
+    end
+    fenceHopping[id] = nil
+end
+CD.reapDogControl = reapDogControl
+
+---@param animal IsoAnimal
+local function reapDogState(animal)
+    local id = CD.animKey(animal)
+    local oid = animal:getOnlineID()
     landGlide[id] = nil
     local e = CD.pendingClears.eat[id]
     if e and e.sound then
@@ -349,8 +385,10 @@ local function reapDogState(id)
     mountedDogs[id] = nil
     followMaintainDogs[id] = nil
     combatMaintainDogs[id] = nil
-    if CD.netAuthHeldMap[id] then
-        CD.netAuthRevoke(id, "reap")
+    moveStreamDogs[id] = nil
+    moveStreamSeq[id] = nil
+    if CD.netAuthHeldMap[oid] then
+        CD.netAuthRevoke(oid, "reap")
     end
     fenceHopping[id] = nil
     CD.actMs[id] = nil
@@ -360,6 +398,41 @@ local function reapDogState(id)
     CD.sentinelWasAlarm[id] = nil
 end
 CD.reapDogState = reapDogState
+
+-- So o reapDogState limpa estas tabelas, e o animal que sai do mundo pela engine (chunk descarregado,
+-- vira-lata que some) nunca passa por ele: a chave ficava para sempre, uma por animal que ja passou perto
+-- de alguem. No servidor a chave e o onlineID e o getAnimal diz se o dono dela ainda esta no mundo; em
+-- SP a chave e o animalID e a poda nao roda. mountedDogs fica de fora: cao embarcado sai do mundo e volta.
+local GONE_TABLES = { "lastAttackVar", "idleVarNext", "lastIdleVar", "restState", "restPose", "calmSince",
+    "restBeat", "fireBaseline", "fireSafeTile", "gunGuarded", "gunGuardUntil", "actMs", "zbox",
+    "combatUnreach", "sniffCursor", "sentinelWasAlarm", "followSteering", "landGlide", "combatTarget",
+    "combatMaintainDogs", "moveStreamDogs", "moveStreamSeq", "fenceHopping" }
+local PRUNE_GONE_MS = 60000
+local pruneGoneNextMs = 0
+
+---@param force boolean|nil skip the once-a-minute throttle
+local function pruneGoneDogs(force)
+    if not isServer() then return end
+    local now = getTimestampMs()
+    if not force and now < pruneGoneNextMs then return end
+    pruneGoneNextMs = now + PRUNE_GONE_MS
+    local n = 0
+    for i = 1, #GONE_TABLES do
+        local t = CD[GONE_TABLES[i]]
+        for k in pairs(t) do
+            -- o mapa de onlineID da engine pode seguir devolvendo o animal que ja saiu do square
+            local a = type(k) == "number" and getAnimal(k) or nil
+            if type(k) == "number" and (a == nil or not a:isExistInTheWorld()) then
+                t[k] = nil
+                n = n + 1
+            end
+        end
+    end
+    if n > 0 then
+        CD.perfCount("prune.gone", n)
+    end
+end
+CD.pruneGoneDogs = pruneGoneDogs
 
 CD.setNeed, CD.emitSound, CD.emitAnim, CD.emitStopSound = setNeed, emitSound, CD.emitAnim, emitStopSound
 CD.holdStill, CD.moveTo, CD.combatTarget = holdStill, moveTo, combatTarget
@@ -389,16 +462,33 @@ local function companionGuards(animal, owner)
     local d = CD.data(animal)
 
     if d.fenceHop then
-        local hid = animal:getOnlineID()
-        if combatMaintainDogs[hid] then combatMaintainDogs[hid] = animal
-        else followMaintainDogs[hid] = animal end
-        animal:setIsInvincible(true)
-        CD.branch(animal, d, "pulo de cerca")
-        return true
+        local hid = CD.animKey(animal)
+        -- Pulo sem passo (registro perdido, ou save no meio do pulo) prendia o cao aqui para sempre:
+        -- sem embarcar, sem lutar. Mesmo limite do cuidador.
+        local st = d.fenceHop.startMs
+        if fenceHopping[hid] and not (st and (getTimestampMs() - st) > CD.FENCE_HOP_DURATION_MS + 1000) then
+            if combatMaintainDogs[hid] then combatMaintainDogs[hid] = animal
+            else followMaintainDogs[hid] = animal end
+            animal:setIsInvincible(true)
+            CD.branch(animal, d, "pulo de cerca")
+            return true
+        end
+        CD.clearClimbVars(animal)
     end
 
-    followMaintainDogs[animal:getOnlineID()] = nil
-    combatMaintainDogs[animal:getOnlineID()] = nil
+    followMaintainDogs[CD.animKey(animal)] = nil
+    combatMaintainDogs[CD.animKey(animal)] = nil
+    moveStreamDogs[CD.animKey(animal)] = nil
+
+    local glide = landGlide[CD.animKey(animal)]
+    -- Corrida encerrada fora do chargeStep deixaria a marcha ligada.
+    if d.chargeGait and not (glide and glide.charge) then
+        CD.endChargeGait(animal, d)
+    end
+    if glide and glide.charge then
+        CD.branch(animal, d, "investida")
+        return true
+    end
 
     if d.careMode then
         CD.branch(animal, d, "cuidador de fazenda (outro loop)")
@@ -414,6 +504,8 @@ local function companionGuards(animal, owner)
 
     if CD.upkeepEnabled() then
         CD.pzd("dog.upkeep", CD.updateUpkeep, animal, owner, d)
+        -- O permadeath ja limpou o canil; o espelho logo abaixo recriaria a ficha do morto.
+        if animal:isDead() then return true end
     end
 
     CD.pzd("dog.colliecalm", CD.collieCalmPass, animal, d)
@@ -437,7 +529,7 @@ local function companionMountedStash(animal, owner, d, mounted)
             d.mounted = true
             CD.transmit(animal)
         end
-        mountedDogs[animal:getOnlineID()] = animal
+        mountedDogs[CD.animKey(animal)] = animal
         if owner and not CD.playerData(owner).stash then
             CD.writeStashRecord(animal, owner)
         end
@@ -454,11 +546,13 @@ local function companionStayPass(animal, owner, d, id, state, protecting)
             and CD.pzd("dog.hunt", CD.tryHunt, animal, owner, d) then
             CD.branch(animal, d, "caca autonoma (em Ficar)")
             CD.standUp(animal)
+            streamMove(animal)
             return true
         end
         if CD.pzd("dog.distract", CD.tryDistract, animal, owner, d) then
             CD.branch(animal, d, "distraido (em Ficar)")
             CD.standUp(animal)
+            streamMove(animal)
             return true
         end
         CD.branch(animal, d, "parado (Ficar)")
@@ -582,26 +676,20 @@ local function combatEngage(animal, owner, d, id, engageZ, commanded, guarding)
         end
         if engageZ then
             if gap > CD.STRIKE_DIST or blocked then
-                d.combatHold = nil
-                if animal then
-                    local run = CD.mayRunFrom(d)
-                    animal:setVariable("animalSpeed", run and CD.runAnimSpeed() or CD.walkAnimSpeed())
-                    animal:setVariable("animalRunning", run)
-                    -- Primeira entrada no node de corrida da perseguicao: e aqui que a escala e
-                    -- lida. Sem carimbar antes, o cao larga na escala cheia que o upkeep deixou e
-                    -- o maintainer so consegue corrigir na proxima parada.
-                    CD.applyGaitScale(animal, CD.combatRunScale(), nil, d)
-                    letMove(animal)
-                    CD.pathStatEmit(animal, "combate")
-                    animal:pathToCharacter(engageZ)
-                    forcePathfind(animal)
-                end
+                -- Pelo memo do maintainer: pathTo a cada passada cancelava o A* em voo e o cao parava seco.
+                local z = engageZ
+                CD.combatDriveTile(animal, d, math.floor(z:getX()), math.floor(z:getY()), math.floor(z:getZ()),
+                    function()
+                        CD.pathStatEmit(animal, "combate")
+                        animal:pathToCharacter(z)
+                    end)
             else
                 animal:setVariable("animalRunning", false)
                 animal:setVariable("animalSpeed", 0)
                 animal:stopAllMovementNow()
                 d.combatHold = true
                 holdStill(animal)
+                d.combatPathTile, d.combatPathMs, d.combatStallMs = nil, nil, nil
                 CD.strikeExchange(animal, engageZ)
             end
             d.combatMode = "approach"
@@ -639,7 +727,7 @@ local function combatPass(animal, owner, d, id, canFight, guarding, realGuard)
         end
         if engageZ then
             local invalid = true
-            if CD.isThreatZombie(engageZ) then
+            if CD.isCombatThreat(engageZ, owner) then
                 local gone = engageZ:isDead() or not CD.inWorldNow(engageZ)
                 if realGuard and not commanded then
                     local gx, gy = d.guardX or animal:getX(), d.guardY or animal:getY()
@@ -673,7 +761,7 @@ local function combatPass(animal, owner, d, id, canFight, guarding, realGuard)
                     CD.notifyOwner(owner, "notarget", { name = d.name, breed = CD.getBreed(animal) })
                 end
             elseif not commanded and nearest and not CD.vetLame(d)
-                and (guarding or defend or (not d.standDown and (CD.combatInitiative() or ownerFighting))) then
+                and (guarding or defend or (not d.standDown and CD.combatInitiative())) then
                 if realGuard then
                     local inPost = false
                     if animal and nearest then
@@ -699,6 +787,7 @@ local function combatPass(animal, owner, d, id, canFight, guarding, realGuard)
             if engageZ then
                 combatTarget[id] = engageZ
                 d.cstall = nil
+                d.combatPathTile = nil
             end
         end
 
@@ -722,10 +811,12 @@ local function companionGuardPost(animal, owner, d, state, realGuard, protecting
     if realGuard then
         CD.branch(animal, d, "guarda-posto")
         returnToAnchor(animal, d)
+        streamMove(animal)
     elseif protecting then
         CD.branch(animal, d, "auto-protecao")
         if ownerStill then
             returnToAnchor(animal, d, d.protectX, d.protectY, d.protectZ)
+            streamMove(animal)
         elseif state == CD.STATE_STAY then
             holdStill(animal)
         else
@@ -740,8 +831,8 @@ end
 local function refuseCombat(animal, owner, d, why)
     CD.branch(animal, d, why)
     d.alertTier = nil
-    CD.setInCombat(animal, d, false)
-    d.retreating = false
+    -- Alvo e inscricao no mantenedor tambem saem: o mantenedor roda todo tick e levaria o cao de volta ao zumbi entre as passadas.
+    CD.stopCombat(animal, d)
     CD.warnRefusalInCombat(animal, owner, d)
     CD.standUp(animal)
     if CD.getState(animal) ~= CD.STATE_STAY then
@@ -756,11 +847,12 @@ local function updateCompanion(animal, owner)
     if handled then return end
 
     local mounted = CD.isMounted(owner)
-    local id = animal:getOnlineID()
+    local id = CD.animKey(animal)
     animal:setIsInvincible(true)
 
     if d.breedTarget then
         CD.branch(animal, d, "indo cruzar")
+        streamMove(animal)
         return
     end
 
@@ -772,7 +864,7 @@ local function updateCompanion(animal, owner)
 
     if not mounted then
         CD.ensureUidData(d)
-        activeDogSnapshot[owner:getOnlineID()] = {
+        activeDogSnapshot[CD.playerKey(owner)] = {
             type = animal:getAnimalType(),
             female = animal:isFemale(),
             age = animal:getAge(),
@@ -792,19 +884,21 @@ local function updateCompanion(animal, owner)
     if CD.pzd("dog.autofeed", CD.tryAutoFeed, animal, owner, d) then
         CD.branch(animal, d, "auto-comer")
         CD.standUp(animal)
+        streamMove(animal)
         return
     end
 
     if CD.isDisloyal(animal) then
         CD.branch(animal, d, "desleal")
         d.alertTier = nil
-        CD.setInCombat(animal, d, false)
+        CD.stopCombat(animal, d)
         CD.standUp(animal)
         CD.warnRefusalInCombat(animal, owner, d)
         return
     end
 
-    if CD.getStress(animal) >= CD.breedPanicThreshold(animal) then
+    -- A saida e conferida aqui e nao so no upkeep: carinho e comida acalmam na hora.
+    if CD.updatePanicLatch(animal, d) then
         d.standDown = true
         refuseCombat(animal, owner, d, "panico")
         return
@@ -822,7 +916,7 @@ local function updateCompanion(animal, owner)
         and d.protectUntilMin and worldMinutes() < d.protectUntilMin
     local ownerStill = false
     if protecting then
-        local oid = owner:getOnlineID()
+        local oid = CD.playerKey(owner)
         local ox, oy = owner:getX(), owner:getY()
         local nowMs = getTimestampMs()
         local oms = CD.ownerMoveState[oid]
@@ -853,6 +947,7 @@ local function updateCompanion(animal, owner)
     if CD.pzd("dog.trickgoto", CD.tryTrickGoto, animal, owner, d) then
         CD.branch(animal, d, "truque-ir-ate")
         CD.standUp(animal)
+        streamMove(animal)
         return
     end
 
@@ -893,16 +988,19 @@ local function updateCompanion(animal, owner)
         if hunted then
             CD.branch(animal, d, "caca")
             CD.standUp(animal)
+            streamMove(animal)
             return
         end
         if CD.pzd("dog.distract", CD.tryDistract, animal, owner, d) then
             CD.branch(animal, d, "distraido")
             CD.standUp(animal)
+            streamMove(animal)
             return
         end
         if CD.pzd("dog.sniffpoint", CD.trySniffPoint, animal, owner, d) then
             CD.branch(animal, d, "truque-farejar")
             CD.standUp(animal)
+            streamMove(animal)
             return
         end
     end
@@ -915,6 +1013,9 @@ CD.updateCompanion = updateCompanion
 ---@param player IsoPlayer|nil
 CD.reclaimKennelFromGlobal = function(player)
     if not player then return end
+    if CD.kennelBuryTombstones(player) then
+        player:transmitModData()
+    end
     local recs = CD.kennelGlobalGet(CD.ownerKey(player))
     if type(recs) ~= "table" then return end
     local pd = CD.playerData(player)
@@ -997,15 +1098,58 @@ function CD.eachPlayerSlice(fn, fn2)
     return n
 end
 
+-- Cada dono renova a cada COMPANION_TICK_INTERVAL ticks; quem passou de duas voltas deixou de ser o ativo.
+local function pruneMoveStream()
+    local ttl = CD.COMPANION_TICK_INTERVAL * 2
+    local now = CD.zseq
+    for id in pairs(moveStreamDogs) do
+        if now - (moveStreamSeq[id] or 0) > ttl then
+            moveStreamDogs[id] = nil
+            moveStreamSeq[id] = nil
+        end
+    end
+end
+
 -- Idle gate: with no dog loaded (CD.dogReg.dogs empty) these only walk their own per-dog
 -- tables, which then hold nothing live; stale entries are cleaned when a dog loads again.
 -- SKIP: processAnimClears, tickFenceHops, tickFenceSteer, tickFollowSteer, tickFenceLandPush, tickLandGlide, tickCareWatch, tickFallGuard, tickGunGuard, tickCompanionFire, tickDenseSync
--- NEVER: tickMountedDogs (mounted dogs may be outside the animal list), tickCarriedGuard (carried dogs are found by id), tickNetAuthority (holds must expire), maintainFollowers + maintainCombat + tickFollowStream + tickLandStream (together they drop dogs that left and tell clients to stop streaming them), teleportbring, eachPlayerSlice (its ghost scan finds unregistered dogs), everything on the COMPANION_TICK_INTERVAL beat
+-- NEVER: tickMountedDogs (mounted dogs may be outside the animal list), tickCarriedGuard (carried dogs are found by id), tickNetAuthority (holds must expire), maintainFollowers + maintainCombat + tickFollowStream + tickLandStream (together they drop dogs that left and tell clients to stop streaming them), eachPlayerSlice (its ghost scan finds unregistered dogs), everything on the COMPANION_TICK_INTERVAL beat
+--
+-- CD-11 tick stride (CD_PerfPatchConfig.tickStride = false switches it off):
+--   bringActiveOnTeleport runs every 4th tick per player, and passes through when the
+--   player's tile changed or a bring can be pending. TELEPORT_BRING_TRIES counts calls,
+--   not time (Presence.lua), so the pending window is mirrored here: armed by any tile
+--   change, one tick per pass-through, CD.TELEPORT_BRING_TRIES long. The real window
+--   always ends first, so a pending bring is never strided; a dog left behind by a
+--   teleport starts its catch-up up to 3 ticks later (accepted by the plan).
+--   tickHostile runs every 2nd tick while no hostile record is active; an engaged dog
+--   must step every tick, so skip-candidate ticks scan hdSet (early break) and pass
+--   through as soon as one record is not dormant.
+--   tickFallGuard runs every 2nd tick and never on the slow-lane tick, so its
+--   ownerCache handling stays as it was.
 
 local counter = 0
 local followCounter = 0
+local strideN = 0                       -- one tick counter shared by all three strides
+local brTX, brTY, brPend = {}, {}, {}   -- per player: last tile, mirrored pending window
+local function bringStrided(p)
+    local px, py = math.floor(p:getX()), math.floor(p:getY())
+    if brTX[p] ~= px or brTY[p] ~= py then
+        brTX[p], brTY[p] = px, py
+        brPend[p] = CD.TELEPORT_BRING_TRIES
+        return CD.bringActiveOnTeleport(p)
+    end
+    local pend = brPend[p]
+    if pend then
+        brPend[p] = (pend > 1) and (pend - 1) or nil
+        return CD.bringActiveOnTeleport(p)
+    end
+    if strideN % 4 == 1 then return CD.bringActiveOnTeleport(p) end
+end
 local function companionTick()
     local t0 = CD.PERF_DEBUG and getTimestampMs() or nil
+    local strided = cfgOn("tickStride")
+    strideN = strideN + 1
     CD.zseq = (CD.zseq or 0) + 1
     CD._regCounter = (CD._regCounter or 0) + 1
     if CD._regCounter >= CD.DOG_REG_TICKS then
@@ -1026,11 +1170,17 @@ local function companionTick()
     CD.pz("srv.landstream", CD.tickLandStream)
     if busy then
         CD.pz("srv.carewatch", CD.tickCareWatch)
-        CD.pz("srv.fallguard", CD.tickFallGuard)
+        if not strided or (strideN % 2 == 1 and counter < CD.COMPANION_TICK_INTERVAL - 1) then
+            CD.pz("srv.fallguard", CD.tickFallGuard)
+        end
         CD.pz("srv.gunguard", CD.tickGunGuard)
         CD.pz("srv.fire", CD.tickCompanionFire)
     end
-    CD.pz("srv.teleportbring", eachOnlinePlayer, CD.bringActiveOnTeleport)
+    if strided then
+        CD.pz("srv.teleportbring", eachOnlinePlayer, bringStrided)
+    else
+        CD.pz("srv.teleportbring", eachOnlinePlayer, CD.bringActiveOnTeleport)
+    end
     followCounter = followCounter + 1
     if followCounter >= CD.FOLLOW_TICK_INTERVAL then
         followCounter = 0
@@ -1038,6 +1188,17 @@ local function companionTick()
         CD.pz("srv.combatmaint", CD.maintainCombat)
         CD.pz("srv.carriedguard", CD.tickCarriedGuard)
     end
+    if not strided or strideN % 2 == 1 then
+        CD.pz("srv.hd.tick", CD.tickHostile)
+    elseif next(CD.hdSet or {}) ~= nil then
+        for _, rec in pairs(CD.hdSet) do
+            if rec.st ~= "dormant" then
+                CD.pz("srv.hd.tick", CD.tickHostile)
+                break
+            end
+        end
+    end
+    CD.pz("srv.hd.down", CD.hdTickDowned)
     CD.pz("srv.netauth", CD.tickNetAuthority)
     if busy then CD.pz("srv.densesync", CD.tickDenseSync) end
     CD.pz("srv.followstream", CD.tickFollowStream)
@@ -1048,6 +1209,7 @@ local function companionTick()
         return
     end
     counter = 0
+    pruneMoveStream()
     CD.pz("srv.zdmgsweep", CD.zdmgSweep)
     CD.pz("srv.invincible", CD.tickCompanionInvincible)
     CD.pz("srv.vet", CD.tickVet)
@@ -1056,6 +1218,7 @@ local function companionTick()
     CD.pz("srv.passivebreed", CD.tickPassiveBreeding)
     CD.pz("srv.maturation", CD.tickMaturation)
     CD.pz("srv.prunefire", CD.pruneFireState)
+    CD.pz("srv.prunegone", pruneGoneDogs)
     CD.pz("srv.adoptorphans", CD.tickAdoptOrphans)
     CD.pz("srv.repairowner", CD.repairOwnership)
     CD.pz("srv.splitidentity", CD.repairSplitIdentity)
@@ -1067,6 +1230,11 @@ local function companionTick()
     CD.pz("srv.reapclones", CD.reapClonesCellWide)
     CD.pz("srv.caretaker", CD.tickCareDogs, worldMinutes())
     CD.perfSample(t0)
+end
+if cfgOn("tickStride") then
+    print("[PZButter_CompanionDogs] CD-11 tick stride on")
+else
+    print("[PZButter_CompanionDogs] CD-11 tick stride off (CD_PerfPatchConfig.tickStride = false)")
 end
 
 if not isClient() then
