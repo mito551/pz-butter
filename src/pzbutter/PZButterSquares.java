@@ -46,6 +46,7 @@ public final class PZButterSquares {
      */
     @LuaMethod(name = "pzbSquareMask", global = true)
     public static int mask(IsoGridSquare square) {
+        if (!on) return ALL;   // PZ Butter off: no filtering, every handler runs
         try {
             List<IsoObject> special = square.getSpecialObjects();
             int ns = special == null ? 0 : special.size();
