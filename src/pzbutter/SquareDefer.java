@@ -313,15 +313,16 @@ public final class SquareDefer {
     /** The world has just loaded: everything queued during the load runs now, where there is no frame to spoil. */
     private static void enterWorld() {
         blockedByLmd = lmdActive.getAsBoolean();
-        if (blockedByLmd) {
-            deferring = false;
-            q.clear();
-            if (guard.on && !lmdLogged) { lmdLogged = true; Log.say("squareDefer off: Let Me Drive! is on and already does this"); }
-            return;
-        }
         long before = clock.getAsLong();
         int n = q.depth;
-        flushAll();
+        if (blockedByLmd) {
+            q.clear();
+            if (guard.on && !lmdLogged) { lmdLogged = true; Log.say("squareDefer off: Let Me Drive! is on and already does this"); }
+        } else {
+            flushAll();
+        }
+        // inGame and the resets below happen either way: onTick recomputes `deferring` from `smoothing`, so a blocked
+        // world that left smoothing set would quietly start deferring again on the first tick.
         inGame = true;
         smoothing = guard.on && !blockedByLmd;
         deferring = smoothing;
@@ -332,7 +333,7 @@ public final class SquareDefer {
         headingX = headingY = 0;
         windowStart = 0;
         sweepLeft = 0;
-        Log.say("squareDefer: starting area " + n + " squares in " + Fmt.f1((clock.getAsLong() - before) / 1e6) + " ms");
+        if (!blockedByLmd) Log.say("squareDefer: starting area " + n + " squares in " + Fmt.f1((clock.getAsLong() - before) / 1e6) + " ms");
     }
 
     static void mainMenu() {

@@ -359,6 +359,12 @@ public final class SquareDeferTest {
         SquareDefer.onEvent1("OnGameStart");
         assert !SquareDefer.onEvent("LoadGridsquare", square("s", 0, 0, chunk(0, 0))) : "Let Me Drive! defers for us";
         assert SquareDefer.q.depth == 0 : "and nothing is queued";
+        // a tick recomputes deferring from smoothing, so the blocked world must not leave smoothing set
+        prime();
+        for (int i = 0; i < 3; i++) tick();
+        assert !SquareDefer.smoothing && !SquareDefer.deferring : "the tick keeps it off, smoothing " + SquareDefer.smoothing;
+        assert !SquareDefer.onEvent("LoadGridsquare", square("s2", 1, 0, chunk(0, 0))) : "and a later square still goes straight through";
+        assert SquareDefer.q.depth == 0 : "with nothing queued, depth " + SquareDefer.q.depth;
         SquareDefer.lmdActive = () -> false;
     }
 }
