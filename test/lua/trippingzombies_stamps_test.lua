@@ -189,4 +189,16 @@ local mb = bumpSeq(MINE)
 assert(#ob >= 2, "bump trips happened, got " .. #ob)
 assert(same(ob, mb), "bump trips block on the cooldown and open again at the same ticks")
 
+-- the four counters a save made before TZ-1 carries are dropped on the zombie's first scan
+freshGlobals(false)
+loadFile(MINE)
+fire("OnGameStart")
+local old = makeZombie(7)
+old.md.tzCooldown, old.md.tzNextBump, old.md.tzNextScan, old.md.tzNextRoll = 3, 4, 5, 6
+TICKNO = 1
+fire("OnTick")
+fire("OnZombieUpdate", old)
+assert(old.md.tzCooldown == nil and old.md.tzNextBump == nil and old.md.tzNextScan == nil
+    and old.md.tzNextRoll == nil, "pre-TZ-1 counters left in the zombie's ModData")
+
 Stubs.realPrint("ok")

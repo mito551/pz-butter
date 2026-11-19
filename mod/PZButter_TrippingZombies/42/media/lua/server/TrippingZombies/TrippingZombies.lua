@@ -2472,6 +2472,10 @@ local function onZombieUpdate(zombie)
 
         -- the forward carry is gone; drop its state from older saves and pooled zombies
         if md.tzDive ~= nil then md.tzDive, md.tzDiveX, md.tzDiveY = nil, nil, nil end
+        -- PZ Butter: TZ-1 - the four counters now live in the stamp tables; drop them from saves too
+        if md.tzCooldown ~= nil or md.tzNextBump ~= nil or md.tzNextScan ~= nil or md.tzNextRoll ~= nil then
+            md.tzCooldown, md.tzNextBump, md.tzNextScan, md.tzNextRoll = nil, nil, nil, nil
+        end
 
         unstickFromVehicle(zombie, md, zombie)
 
