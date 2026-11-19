@@ -1,6 +1,6 @@
 -- Plan 10, VES-5: pre-filtered UI list handed to the Viewpoint Extended Support tick.
 local here = debug.getinfo(1, "S").source:sub(2)
-local root = here:gsub("/test/lua/.*$", "")
+local root = here:match("^(.*)/test/lua/") or "."
 local PATCH = root .. "/mod/PZButter_ViewpointExtendedSupport/42/media/lua/client/PZB_VES_UiFilter.lua"
 
 local version = "0.4.57"
