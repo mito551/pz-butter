@@ -60,9 +60,17 @@ final class AllocGc {
 
     static void watch(int slot, Thread t) { if (slot >= 0 && slot < SLOTS && t != null) ids[slot] = t.threadId(); }
 
-    /** Main thread, frame end. One read per watched slot, no allocation. */
-    static void frameEnd() {
+    /** Bytes the current thread has allocated so far, or -1 when the bean is absent. */
+    static long allocated() {
         com.sun.management.ThreadMXBean m = mx;
+        if (m == null) { init(); m = mx; }
+        if (m == null) return -1;
+        try { return m.getThreadAllocatedBytes(Thread.currentThread().threadId()); }
+        catch (Throwable t) { return -1; }
+    }
+
+    /** Main thread, frame end. One read per watched slot, no allocation. */
+    static void frameEnd() {        com.sun.management.ThreadMXBean m = mx;
         if (m == null) return;   // the level check: init runs only at telemetryLevel light or above
         if (ids[MAIN] < 0) ids[MAIN] = Thread.currentThread().threadId();
         if (ids[RENDER] < 0) { Thread r = PresentLog.renderThread; if (r != null) ids[RENDER] = r.threadId(); }

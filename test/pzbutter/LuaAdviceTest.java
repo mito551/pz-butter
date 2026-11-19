@@ -20,6 +20,83 @@ public final class LuaAdviceTest {
         boundaryFrames();
         boundaryTableFull();
         boundaryReport();
+        allocSampledOneIn16();
+        allocNestedOnce();
+        allocOffBelowDeep();
+    }
+
+    // ---- allocation per handler at level deep ----
+
+    private static Object closure(String file, int line) {
+        se.krka.kahlua.vm.Prototype p = new se.krka.kahlua.vm.Prototype();
+        p.filename = file;
+        p.file = file;
+        p.lines = new int[] {line};
+        return new se.krka.kahlua.vm.LuaClosure(p,
+                new se.krka.kahlua.j2se.KahluaTableImpl(new java.util.HashMap<>()));
+    }
+
+    /** Runs {@code body} as the main thread, restores the thread and the level after. */
+    private static void asMain(int level, Runnable body) {
+        Thread mt = FrameClock.mainThread;
+        int old = Telemetry.level;
+        FrameClock.mainThread = Thread.currentThread();
+        Telemetry.level = level;
+        try { body.run(); } finally {
+            FrameClock.mainThread = mt;
+            Telemetry.level = old;
+            LuaTiming.resetForTest();
+        }
+    }
+
+    static void allocSampledOneIn16() {
+        long[] allocated = {0};
+        asMain(3, () -> {
+            LuaTiming.allocReaderForTest(() -> allocated[0]);
+            Object fn = closure("media/lua/client/A.lua", 10);
+            for (int i = 0; i < 32; i++) {
+                LuaTiming.callEnter(fn, false);
+                allocated[0] += 1 << 20;
+                LuaTiming.callExit();
+            }
+            long est = LuaTiming.allocBytesForTest(fn);
+            assert est >= (16L << 20) && est <= (48L << 20) : est;
+            assert LuaTiming.sampledForTest() == 2 : LuaTiming.sampledForTest();
+            assert LuaTiming.reportLines(java.util.List.of(LuaTiming.statForTest(fn)), 60_000_000_000L)
+                    .get(0).endsWith(" MB/s") : "the deep report names MB/s";
+        });
+    }
+
+    static void allocNestedOnce() {
+        long[] allocated = {0};
+        asMain(3, () -> {
+            LuaTiming.allocReaderForTest(() -> allocated[0]);
+            Object outer = closure("media/lua/client/O.lua", 1);
+            Object inner = closure("media/lua/client/I.lua", 2);
+            for (int i = 0; i < 16; i++) {
+                LuaTiming.callEnter(outer, false);
+                allocated[0] += 1 << 20;
+                LuaTiming.callEnter(inner, false);
+                allocated[0] += 1 << 20;
+                LuaTiming.callExit();
+                LuaTiming.callExit();
+            }
+            assert LuaTiming.readsForTest() == 2 : LuaTiming.readsForTest();
+        });
+    }
+
+    static void allocOffBelowDeep() {
+        long[] allocated = {0};
+        asMain(2, () -> {
+            LuaTiming.allocReaderForTest(() -> allocated[0]);
+            Object fn = closure("media/lua/client/B.lua", 3);
+            for (int i = 0; i < 32; i++) {
+                LuaTiming.callEnter(fn, false);
+                allocated[0] += 1 << 20;
+                LuaTiming.callExit();
+            }
+            assert LuaTiming.readsForTest() == 0 : LuaTiming.readsForTest();
+        });
     }
 
     // ---- LuaBoundary ----
