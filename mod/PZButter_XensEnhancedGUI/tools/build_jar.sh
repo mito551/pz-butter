@@ -2,7 +2,7 @@
 # Builds 42/media/java/client/XEGFix.jar from tools/java (main sources + optional test).
 set -e
 cd "$(dirname "$0")/.."
-PZ=${PZ:-/home/mitori/Sonic/SteamLibrary/steamapps/common/ProjectZomboid}
+PZ=${PZ:-/home/mitori/.local/share/Steam/steamapps/common/ProjectZomboid}
 OUT=$(mktemp -d)
 trap 'rm -rf "$OUT"' EXIT
 

@@ -1,6 +1,12 @@
-dofile("test/lua/stubs.lua")
-local ORIG = "/home/mitori/Sonic/SteamLibrary/steamapps/workshop/content/108600/3819012597/mods/XensEnhancedGUI/42/media/lua/client/XEG/XEG_Hud.lua"
+local ORIG = (os.getenv("PZ_WORKSHOP") or "/home/mitori/.local/share/Steam/steamapps/workshop/content/108600")
+    .. "/3819012597/mods/XensEnhancedGUI/42/media/lua/client/XEG/XEG_Hud.lua"
 local OVER = "mod/PZButter_XensEnhancedGUI/42/media/lua/client/XEG/XEG_Hud.lua"
+
+local probe = io.open(ORIG)
+if not probe then print("xeg_hud_corners_test: skipped (original not installed)") return end
+probe:close()
+
+dofile("test/lua/stubs.lua")
 
 -- corners is a file-local: cut it (and the SHIM table above it) out of the file text and run it alone
 local function load_corners(path)
