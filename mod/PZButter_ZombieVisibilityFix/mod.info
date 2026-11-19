@@ -1,0 +1,9 @@
+name=Butter Smooth for ZombieVisibilityFix
+id=PZButter_ZombieVisibilityFix
+versionMin=42.22
+require=\ZombieBuddy,\ZombieVisibilityFix
+ZBVersionMin=2.3.0
+javaJarFile=media/java/client/ZVFFix.jar
+javaPkgName=zvffix
+description=Load-after patch for Zombie Visibility Fix. Replaces its per-zombie OnZombieUpdate walk with one Java call (zvfZombie) holding the same tile cache, view cone, stair fade and jump-scare logic; the stagger timer stays in Lua. Falls back to the original on any target update, in debug mode, or after repeated Java errors.
+loadModAfter=ZombieVisibilityFix
