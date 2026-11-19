@@ -129,7 +129,7 @@ def main(argv=None):
         run_dir = match.group(1).strip()
         out = run_dir + ".json"
         json_cmd = [sys.executable, os.path.join(TOOLS, "benchjson.py"), run_dir,
-                    "--label", label, "--definition", os.path.basename(path)]
+                    "--label", label, "--definition", path]
         with open(out, "wb") as f:
             subprocess.run(json_cmd, stdout=f, check=True)
 

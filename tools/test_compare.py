@@ -74,6 +74,13 @@ class CompareTest(unittest.TestCase):
         _, out, _ = self.run_main(*base, "--vs", *cand)
         self.assertIn("noise", out)
 
+    def test_overlap_blocks_improvement(self):
+        base = [self.write("b%d.json" % i, v) for i, v in enumerate([9.8, 10.3, 10.0])]
+        cand = [self.write("c%d.json" % i, v) for i, v in enumerate([8.0, 9.9, 8.5], 1)]
+        _, out, _ = self.run_main(*base, "--vs", *cand)
+        self.assertIn("noise", out)
+        self.assertIn("verdict: no change", out)
+
     def test_hash_mismatch_warns(self):
         base = self.write("b.json", 10.0, mods="one")
         cand = self.write("c.json", 10.0, mods="two")

@@ -88,6 +88,8 @@ def _delta(base, cand):
 def _verdict(base, cand):
     if "p50" not in base or "p50" not in cand:
         return "no change", ""
+    if _overlap(base["p50"], cand["p50"]):
+        return "no change", "noise"
     p50 = _delta(base["p50"][0], cand["p50"][0])
     spread = 0.0
     if base["p50"][0] > 0:

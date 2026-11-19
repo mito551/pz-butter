@@ -88,6 +88,20 @@ class BenchJsonTest(unittest.TestCase):
         _, out2, _ = self.run_main(self.run_dir, "--label", "walk")
         self.assertEqual(out1, out2)
 
+    def test_empty_window_exits(self):
+        self.frames([(5000 + i, i, 10.0) for i in range(20)])
+        code, _, err = self.run_main(self.run_dir, "--label", "walk")
+        self.assertEqual(code, 2)
+        self.assertIn("no frames", err)
+
+    def test_switch_ignored_in_hash(self):
+        self.write("PZButter.properties", "enabled=true\nframeLog=true\n")
+        _, out, _ = self.run_main(self.run_dir, "--label", "walk", "--definition", self.definition)
+        with_switch = json.loads(out)["settingsHash"]
+        self.write("PZButter.properties", "enabled=true\n")
+        _, out, _ = self.run_main(self.run_dir, "--label", "walk", "--definition", self.definition)
+        self.assertEqual(json.loads(out)["settingsHash"], with_switch)
+
 
 if __name__ == "__main__":
     unittest.main()

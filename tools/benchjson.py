@@ -141,14 +141,15 @@ def _digest(text):
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
-def settings_hash(path):
+def settings_hash(path, skip=()):
     try:
         with open(path) as f:
             lines = [line.strip() for line in f]
     except OSError:
         return None
-    lines = sorted(line for line in lines if line and not line.startswith("#") and not line.startswith("!"))
-    return _digest("\n".join(lines))
+    lines = [line for line in lines if line and not line.startswith("#") and not line.startswith("!")]
+    lines = [line for line in lines if line.split("=", 1)[0].strip() not in skip]
+    return _digest("\n".join(sorted(lines)))
 
 
 def mod_list_hash(path):
@@ -200,15 +201,16 @@ def build(run_dir, label, definition):
         start, end = rows[0][0], rows[-1][0]
     text = _read_text(os.path.join(run_dir, "console.txt")) or _read_text(os.path.join(run_dir, "game-stdout.log"))
     settled = _note_value(marks, "settle.done", "settled")
+    sw = switches(definition)
     return {
         "header": header(text),
         "frames": frame_stats(rows, start, end),
         "telemetry": telemetry(os.path.join(run_dir, "telemetry.csv"), start, end),
         "settled": None if settled is None else settled == "true",
         "label": label,
-        "settingsHash": settings_hash(os.path.join(run_dir, "PZButter.properties")),
+        "settingsHash": settings_hash(os.path.join(run_dir, "PZButter.properties"), set(sw)),
         "modListHash": mod_list_hash(os.path.join(run_dir, "run.opts")),
-        "switches": switches(definition),
+        "switches": sw,
         "definition": os.path.basename(definition) if definition else None,
     }
 
@@ -235,7 +237,11 @@ def main(argv=None):
     p.add_argument("--label", required=True)
     p.add_argument("--definition")
     a = p.parse_args(argv)
-    sys.stdout.write(json.dumps(build(a.run_dir, a.label, a.definition), sort_keys=True, indent=2) + "\n")
+    data = build(a.run_dir, a.label, a.definition)
+    if data["frames"]["n"] == 0:
+        sys.stderr.write("benchjson: no frames in the measure window\n")
+        raise SystemExit(2)
+    sys.stdout.write(json.dumps(data, sort_keys=True, indent=2) + "\n")
 
 
 if __name__ == "__main__":
