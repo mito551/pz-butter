@@ -1,6 +1,6 @@
 -- Plan 17: handler census and the shared fix helper.
 local here = debug.getinfo(1, "S").source:sub(2)
-local root = here:gsub("/test/lua/.*$", "")
+local root = here:match("^(.*)/test/lua/") or "."
 dofile(root .. "/test/lua/stubs.lua")
 dofile(root .. "/mod/PZButter/42/media/lua/shared/PZButter/HandlerCensus.lua")
 dofile(root .. "/mod/PZButter/42/media/lua/shared/PZButter/Fix.lua")

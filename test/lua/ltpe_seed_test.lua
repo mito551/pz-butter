@@ -5,7 +5,7 @@ if root == "" then root = "." end
 -- The LTPE seed-loot override must leave every distribution with the same entries (item,
 -- weight, count) as the original's ten walks. Compared against the installed original; skipped
 -- when it is not installed.
-local ORIGINAL = (os.getenv("PZ_WORKSHOP") or "/home/mitori/Sonic/SteamLibrary/steamapps/workshop/content/108600")
+local ORIGINAL = (os.getenv("PZ_WORKSHOP") or (os.getenv("HOME") .. "/.steam/steam/steamapps/workshop/content/108600"))
     .. "/3597673472/mods/LongTermPreservationExtended/42.20/media/lua/server/items/LTPESeedPacketLoot.lua"
 local probe = io.open(ORIGINAL)
 if not probe then print("ltpe_seed_test: skipped (original not installed)") return end

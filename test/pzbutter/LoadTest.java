@@ -499,7 +499,10 @@ final class LoadTest {
 
     static void stripCommentsMatchesStock() {
         ScriptComments.guard.on = true;
-        java.nio.file.Path root = java.nio.file.Paths.get("/home/mitori/Sonic/SteamLibrary/steamapps/common/ProjectZomboid/projectzomboid/media/scripts");
+        // the game root (Windows layout under Proton: media/ beside the jars); PZ_GAME as in build.sh
+        String game = System.getenv("PZ_GAME") != null ? System.getenv("PZ_GAME")
+            : System.getenv("HOME") + "/.steam/steam/steamapps/common/ProjectZomboid";   // user.home is a temp dir in build.sh
+        java.nio.file.Path root = java.nio.file.Paths.get(game, "media", "scripts");
         if (!java.nio.file.Files.isDirectory(root)) { System.out.println("[test] stripComments vs stock: no game media here, skipped"); return; }   // CI has the jars only
         java.util.concurrent.atomic.AtomicInteger count = new java.util.concurrent.atomic.AtomicInteger();
         try (java.util.stream.Stream<java.nio.file.Path> w = java.nio.file.Files.walk(root)) {
@@ -513,8 +516,7 @@ final class LoadTest {
         } catch (java.io.IOException e) { throw new RuntimeException(e); }
         assert count.get() > 0;
         try {   // the one large commented file the boot spends its time on (TileGeometryFile.parseFile)
-            String geo = java.nio.file.Files.readString(java.nio.file.Paths.get(
-                "/home/mitori/Sonic/SteamLibrary/steamapps/common/ProjectZomboid/projectzomboid/media/tileGeometry.txt"));
+            String geo = java.nio.file.Files.readString(java.nio.file.Paths.get(game, "media", "tileGeometry.txt"));
             assert geo.length() >= LoadPatches.STRIP_MIN_CHARS;
             assert ScriptComments.strip(geo).equals(zombie.scripting.ScriptParser.stripComments(geo)) : "tileGeometry.txt";
             assert LoadPatches.onScriptComments(geo) != null;          // large: ours
