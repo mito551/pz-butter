@@ -589,55 +589,11 @@ local function onLoadGridsquare(square)
     end
 end
 
--- PZ Butter: BI-1 - the per-chunk form of onLoadGridsquare (kept above, unregistered, for the parity
--- check). The game fires LoadChunk once at the end of the same load that fired LoadGridsquare per
--- square (IsoChunk.doLoadGridsquare: 886 per square, 1734 per chunk), so 64 x levels handler calls
--- per chunk become one. The rooms of the chunk come from the meta grid in a single Java call; a
--- room's rect can overhang a chunk it has no square in, so a room counts only when one of its own
--- squares is loaded here - the walk stops at the first hit, and a room fully inside its chunk finds
--- one on the first rect square (rects are the room's real floor; the roomDef check covers holes).
----@param chunk IsoChunk
----@param roomDef RoomDef
----@return boolean
----@nodiscard
-local function roomHasLoadedSquareInChunk(chunk, roomDef)
-    local x0, y0 = chunk.wx * CHUNK_SIZE, chunk.wy * CHUNK_SIZE
-    local z = roomDef:getZ()
-    local ranges = {}
-    local rects = roomDef:getRects()
-    if rects and rects:size() > 0 then
-        for rectIndex = 0, rects:size() - 1 do
-            local rect = rects:get(rectIndex)
-            ranges[#ranges + 1] = {
-                math.max(rect:getX(), x0), math.max(rect:getY(), y0),
-                math.min(rect:getX() + rect:getW() - 1, x0 + CHUNK_SIZE - 1),
-                math.min(rect:getY() + rect:getH() - 1, y0 + CHUNK_SIZE - 1),
-            }
-        end
-    else
-        ranges[1] = {
-            math.max(roomDef:getX(), x0), math.max(roomDef:getY(), y0),
-            math.min(roomDef:getX2(), x0 + CHUNK_SIZE - 1),
-            math.min(roomDef:getY2(), y0 + CHUNK_SIZE - 1),
-        }
-    end
-    for r = 1, #ranges do
-        local minX, minY, maxX, maxY = ranges[r][1], ranges[r][2], ranges[r][3], ranges[r][4]
-        for y = minY, maxY do
-            for x = minX, maxX do
-                local square = chunk:getGridSquare(x - x0, y - y0, z)
-                if square then
-                    local room = square:getRoom()
-                    if room and room:getRoomDef() == roomDef then
-                        return true
-                    end
-                end
-            end
-        end
-    end
-    return false
-end
-
+-- PZ Butter: BI-1 - the per-chunk form of onLoadGridsquare (kept above, unregistered). The game fires
+-- LoadChunk once at the end of the same load that fired LoadGridsquare per square (IsoChunk.doLoadGridsquare:
+-- 886 per square, 1734 per chunk), so 64 x levels handler calls per chunk become one. The rooms come from the
+-- meta grid in a single Java call; its rect filter already returns exactly the rooms whose floor reaches into
+-- this chunk, so no per-room square check is needed.
 ---@param chunk IsoChunk
 ---@return nil
 local function onLoadChunk(chunk)
@@ -647,25 +603,22 @@ local function onLoadChunk(chunk)
 
     local chunkX = chunk.wx
     local chunkY = chunk.wy
-    local x0 = chunkX * CHUNK_SIZE
-    local y0 = chunkY * CHUNK_SIZE
 
-    -- PZ Butter: BI-1 - one reused list; the meta grid appends the room defs whose rect intersects
-    -- the chunk footprint (any level).
+    -- PZ Butter: BI-1 - one reused buffer, copied into a Lua array for the loop
     roomsBuffer = roomsBuffer or ArrayList.new()
     roomsBuffer:clear()
-    getWorld():getMetaGrid():getRoomsIntersecting(x0, y0, CHUNK_SIZE, CHUNK_SIZE, roomsBuffer)
-
-    local chunkIsNew = chunk:isNewChunk()
-    local seen = {}
+    getWorld():getMetaGrid():getRoomsIntersecting(chunkX * CHUNK_SIZE, chunkY * CHUNK_SIZE, CHUNK_SIZE, CHUNK_SIZE, roomsBuffer)
+    local roomList = {}
     for i = 0, roomsBuffer:size() - 1 do
         local roomDef = roomsBuffer:get(i)
-        local roomId = roomDef and roomDef:getID() or nil
-        if roomId and not seen[roomId] and roomHasLoadedSquareInChunk(chunk, roomDef) then
-            seen[roomId] = true
-            for s = 1, #specs do
-                evaluate(specs[s], roomDef, chunkX, chunkY, chunkIsNew)
-            end
+        if roomDef then roomList[#roomList + 1] = roomDef end
+    end
+
+    local chunkIsNew = chunk:isNewChunk()
+    for r = 1, #roomList do
+        local roomDef = roomList[r]
+        for s = 1, #specs do
+            evaluate(specs[s], roomDef, chunkX, chunkY, chunkIsNew)
         end
     end
 end
