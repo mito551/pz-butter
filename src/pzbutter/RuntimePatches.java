@@ -50,11 +50,16 @@ public final class RuntimePatches {
     }
 
     @Patch(className = "org.lwjglx.opengl.Display", methodName = "sync")
-    @Uses({"lightingSyncPark", "corePlacement"})
+    @Uses({"lightingSyncPark", "corePlacement", "spikeSpans"})
     public static class LightSync {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(0) int fps) {
             return RuntimePatches.onSync(fps);
+        }
+
+        @Patch.OnExit(suppress = Throwable.class)
+        public static void exit() {
+            if (Spans.guard.on) TelemetryPatches.onSyncExit();
         }
     }
 }

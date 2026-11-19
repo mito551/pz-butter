@@ -231,7 +231,7 @@ Patches.Frame	luaWorkerGate,luaFileWriteThrottle,logDedupe,luaBudget,luaBoundary
 PathPatches.BehaviorUpdate	spikeSpans
 PathPatches.NativeSearch	spikeSpans
 RuntimePatches.CollectGarbage	luaGcNoop
-RuntimePatches.LightSync	lightingSyncPark,corePlacement
+RuntimePatches.LightSync	lightingSyncPark,corePlacement,spikeSpans
 ScriptPatches.BucketLoadScripts	findItemKept
 ScriptPatches.BucketReset	findItemKept
 ScriptPatches.CollLoadScripts	findItemKept

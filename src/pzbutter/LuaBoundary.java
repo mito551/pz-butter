@@ -26,8 +26,7 @@ public final class LuaBoundary {
     private static int touchedCount;
     private static int frameNo = 1;
 
-    private static long otherCalls, otherRepeats;
-    private static long frameStampOverflow, frameCallsOverflow;
+    private static long otherCalls;
     private static long minuteMs, lastReportMs;
 
     private LuaBoundary() {}
@@ -45,7 +44,7 @@ public final class LuaBoundary {
         try {
             if (!Threads.main()) return;
             int i = slot(caller);
-            if (i < 0) { otherCalls++; if (frameStampOverflow != frameNo) { frameStampOverflow = frameNo; otherRepeats += Math.max(0, frameCallsOverflow - 1); frameCallsOverflow = 0; } frameCallsOverflow++; return; }
+            if (i < 0) { otherCalls++; return; }
             minuteCalls[i]++;
             if (frameStamp[i] != frameNo) {
                 frameStamp[i] = frameNo;
@@ -112,9 +111,6 @@ public final class LuaBoundary {
         if (otherCalls > 0) out.add("lua->java: " + otherCalls + " other");
         for (int i = 0; i < SLOTS; i++) { minuteCalls[i] = 0; minuteRepeats[i] = 0; handler[i] = null; }
         otherCalls = 0;
-        otherRepeats = 0;
-        frameStampOverflow = 0;
-        frameCallsOverflow = 0;
         return out;
     }
 
@@ -147,9 +143,7 @@ public final class LuaBoundary {
         java.util.Arrays.fill(inTop, false);
         java.util.Arrays.fill(handler, null);
         touchedCount = 0;
-        otherCalls = otherRepeats = 0;
-        frameStampOverflow = 0;
-        frameCallsOverflow = 0;
+        otherCalls = 0;
         minuteMs = lastReportMs = 0;
         frameNo = 1;
         guard.on = false;
