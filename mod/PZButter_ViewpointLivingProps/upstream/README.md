@@ -1,7 +1,8 @@
 # Viewpoint Living Props: performance contributions (VLP_Perf)
 
-Upstream (workshop 3816442251, modversion 1.0.3): only ViewpointLivingPropsClocks.lua is kept in
-upstream/lua/client, unchanged, as the base the override is diffed against.
+Upstream (workshop 3816442251, modversion 1.0.3): the reviewed original of the overridden file
+is recorded in upstream/client/ViewpointLivingPropsClocks.lua.sha256 (the file itself is not kept;
+compare a new upstream copy against that checksum).
 
 Only ViewpointLivingPropsClocks.lua is overridden: upstream plus a 250 ms per-clock cache of the
 Viewpoint on-screen check (`onScreenCached`). The earlier map+array rewrites of the other modules
