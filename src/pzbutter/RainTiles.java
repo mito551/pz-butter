@@ -90,8 +90,17 @@ final class RainTiles {
         c.armed = true;
     }
 
+    private static long lastLineNs;
+
     /** Game thread: a new frame for this drawer starts; an unused grid is dropped. */
-    static void startFrame(Object drawer) { disarm(drawer); }
+    static void startFrame(Object drawer) {
+        disarm(drawer);
+        long now = System.nanoTime();
+        if (lastLineNs == 0) { lastLineNs = now; return; }
+        if (now - lastLineNs < 60_000_000_000L) return;
+        lastLineNs = now;
+        if (frames > 0) { Log.say(status()); frames = 0; copies = 0; }
+    }
 
     static void disarm(Object drawer) {
         Cells c = cells.get(drawer);
