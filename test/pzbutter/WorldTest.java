@@ -33,6 +33,83 @@ final class WorldTest {
         splashActiveAdvancesAndResets();
         splashResetOnStop();
         maskIdleOnlyWithoutWeather();
+        // Plan 26 (rainTiles)
+        rainGridMatchesStockMath();
+        rainExpandCopiesPerVisibleCell();
+        rainHiddenEverywhere();
+        rainBufferGrows();
+        rainExpansionMatchesDirectPack();
+    }
+
+    // Plan 26 Task 1 (rainTiles)
+    static java.nio.ByteBuffer rainBuf(int capacity, float[]... entries) {
+        java.nio.ByteBuffer b = java.nio.ByteBuffer.allocate(capacity);
+        for (float[] e : entries) for (float f : e) b.putFloat(f);
+        b.clear();
+        return b;
+    }
+
+    static float[] rainQuad(float x, float y) { return new float[] {x, y, x + 10, y, x + 10, y + 20, x, y + 20, 0.1f, 0.2f, 0.3f, 0.4f}; }
+
+    static float[] rainRead(java.nio.ByteBuffer b, int pos) {
+        float[] f = new float[12];
+        for (int k = 0; k < 12; k++) f[k] = b.getFloat(pos + 4 * k);
+        return f;
+    }
+
+    static void rainGridMatchesStockMath() {
+        assert java.util.Arrays.equals(RainTiles.grid(1920, 1080, 512, 512, 100.7f, -30.2f), new int[] {5, 4, -100, -482});
+        assert java.util.Arrays.equals(RainTiles.grid(1920, 1080, 512, 512, 0f, 0f), new int[] {5, 4, 0, 0});
+        assert java.util.Arrays.equals(RainTiles.grid(500, 500, 512, 512, 600f, -600f), new int[] {2, 2, -88, -424});   // 500/512 is 0 before the ceil
+    }
+
+    static void rainExpandCopiesPerVisibleCell() {
+        java.nio.ByteBuffer b = rainBuf(4096, rainQuad(10, 10));
+        java.util.ArrayList<Integer> added = new java.util.ArrayList<>();
+        // cells at origins -100, 0, 100 on each axis; screen 200x200: the four cells with origin 0 or 100 are visible
+        int end = RainTiles.expandEntry(b, 0, 48, new int[] {2, 2, 0, 0}, 100, 100, 200, 200, added::add);
+        assert end == 48 + 3 * 48 && added.equals(java.util.List.of(48, 96, 144));
+        assert java.util.Arrays.equals(rainRead(b, 0), rainQuad(10, 10));            // first visible cell is origin (0, 0): in place
+        assert java.util.Arrays.equals(rainRead(b, 48), rainQuad(110, 10));
+        assert java.util.Arrays.equals(rainRead(b, 96), rainQuad(10, 110));
+        assert java.util.Arrays.equals(rainRead(b, 144), rainQuad(110, 110));
+    }
+
+    static void rainHiddenEverywhere() {
+        java.nio.ByteBuffer b = rainBuf(4096, rainQuad(5000, 5000));
+        int end = RainTiles.expandEntry(b, 0, 48, new int[] {2, 2, 0, 0}, 100, 100, 200, 200, p -> { throw new AssertionError(p); });
+        assert end == 48 && b.getFloat(44) == 0f && b.getFloat(0) == 5000f;
+    }
+
+    static void rainBufferGrows() {
+        java.nio.ByteBuffer b = rainBuf(96, rainQuad(1, 2), rainQuad(3, 4)).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        assert RainTiles.ensure(b, 96, 96) == b;
+        java.nio.ByteBuffer g = RainTiles.ensure(b, 96, 97);
+        assert g != b && g.capacity() == 192 && g.order() == java.nio.ByteOrder.LITTLE_ENDIAN && g.position() == 0 && g.limit() == 192;
+        for (int i = 0; i < 96; i++) assert g.get(i) == b.get(i) : i;
+        assert RainTiles.ensure(b, 96, 1000).capacity() == 1000;
+    }
+
+    static void rainExpansionMatchesDirectPack() {
+        java.util.SplittableRandom r = new java.util.SplittableRandom(26);
+        int w = 64, h = 48, sw = 300, sh = 200;
+        int[] grid = RainTiles.grid(sw, sh, w, h, 37.5f, -11f);
+        float[][] quads = new float[50][];
+        for (int i = 0; i < quads.length; i++) quads[i] = rainQuad(r.nextInt(w), r.nextInt(h));
+        java.util.ArrayList<String> want = new java.util.ArrayList<>(), got = new java.util.ArrayList<>();
+        for (float[] q : quads)
+            for (int iy = -1; iy < grid[1]; iy++) for (int ix = -1; ix < grid[0]; ix++) {
+                float ox = grid[2] + ix * w, oy = grid[3] + iy * h;
+                if (q[0] + ox < sw && q[0] + 10 + ox > 0 && q[1] + oy < sh && q[1] + 20 + oy > 0) want.add(java.util.Arrays.toString(rainQuad(q[0] + ox, q[1] + oy)));
+            }
+        java.nio.ByteBuffer b = rainBuf(1 << 20, quads);
+        java.util.ArrayList<Integer> pos = new java.util.ArrayList<>();
+        for (int i = 0; i < quads.length; i++) pos.add(i * 48);
+        int end = quads.length * 48;
+        for (int i = 0; i < quads.length; i++) end = RainTiles.expandEntry(b, i * 48, end, grid, w, h, sw, sh, pos::add);
+        for (int p : pos) if (b.getFloat(p + 44) != 0f) got.add(java.util.Arrays.toString(rainRead(b, p)));
+        java.util.Collections.sort(want); java.util.Collections.sort(got);
+        assert want.equals(got) : want.size() + " vs " + got.size();
     }
 
     // stock's int-shifted store: square i sets bit (i & 31) of an int, which sign-extends into the long
