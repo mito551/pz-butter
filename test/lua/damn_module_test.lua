@@ -109,4 +109,82 @@ do
     run(env, FIX); run(env, MODULE); run(env, MODULE)
     assert(#env.Events.OnGameStart.fns == 1, "double dofile registers once")
 end
+
+-- KP-5 Tier B: the Java index is fed and bound through the PZButter.damn* globals (fakes here)
+local function fakeJava(env, bindOk)
+    local rec = { fed = {}, clears = 0, binds = 0 }
+    env.PZButter.damnClear = function() rec.fed = {} ; rec.clears = rec.clears + 1 end
+    env.PZButter.damnAdd = function(x, y) rec.fed[#rec.fed + 1] = x .. "," .. y end
+    env.PZButter.damnBind = function() rec.binds = rec.binds + 1; return bindOk, bindOk and "bound" or "no handler" end
+    return rec
+end
+
+-- a successful install feeds every location and binds
+do
+    local env = newEnv(true)
+    local rec = fakeJava(env, true)
+    run(env, FIX); run(env, MODULE)
+    local d = makeDamn(env)
+    fire(env, "OnGameStart")
+    assert(d.spawns.checkSquare == env.PZButterDamnLib.check, "wrapped")
+    assert(#rec.fed == 1 and rec.fed[1] == "10,20", "the Java index holds byLocation")
+    assert(rec.binds >= 1, "damnBind was called")
+    local onLine
+    for _, l in ipairs(Stubs.prints) do if l:find("native square skip on", 1, true) then onLine = true end end
+    assert(onLine, "a print says the native square skip is on")
+end
+
+-- a location added at run time reaches the Java index at once
+do
+    local env = newEnv(true)
+    local rec = fakeJava(env, true)
+    run(env, FIX); run(env, MODULE)
+    local d = makeDamn(env)
+    fire(env, "OnGameStart")
+    d.spawns:addInternal("s", 30, 40)
+    local has
+    for _, s in ipairs(rec.fed) do if s == "30,40" then has = true end end
+    assert(has, "a runtime add feeds the Java index")
+    assert(d.spawns.checkSquare(d.spawns, sq(30, 40)) == false and d.checks == 1, "Tier A still answers the new location")
+end
+
+-- Java declines the bind: one line says why, Tier A behaves as before
+do
+    local env = newEnv(true)
+    local rec = fakeJava(env, false)
+    run(env, FIX); run(env, MODULE)
+    local d = makeDamn(env)
+    fire(env, "OnGameStart")
+    local offLine
+    for _, l in ipairs(Stubs.prints) do if l:find("native square skip off (no handler)", 1, true) then offLine = true end end
+    assert(offLine, "a print says why the native square skip is off")
+    local wrapper = d.spawns.checkSquare
+    assert(wrapper(d.spawns, sq(1, 2)) == true and d.checks == 0, "Tier A: a miss does not reach the original")
+    assert(wrapper(d.spawns, sq(10, 20)) == false and d.checks == 1, "Tier A: a hit still reaches the original")
+end
+
+-- a byLocation key that is not x_y: the index is cleared and nothing is fed after that clear
+do
+    local env = newEnv(true)
+    local rec = fakeJava(env, true)
+    run(env, FIX); run(env, MODULE)
+    local d = makeDamn(env)
+    fire(env, "OnGameStart")
+    assert(#rec.fed == 1, "fed before the bad key")
+    d.spawns.byLocation["10_20"] = nil
+    d.spawns.byLocation["1.5_2"] = {}
+    env.PZButterDamnLib.feed()
+    assert(rec.clears >= 2, "the bad key cleared the Java index")
+    assert(#rec.fed == 0, "no square was fed after that clear")
+end
+
+-- Java absent (the PZButter.damn* globals nil): install still succeeds and nothing errors
+do
+    local env = newEnv(true)
+    run(env, FIX); run(env, MODULE)
+    local d = makeDamn(env); local c = d.spawns.checkSquare
+    fire(env, "OnGameStart")
+    assert(d.spawns.checkSquare ~= c and d.spawns.checkSquare == env.PZButterDamnLib.check, "install succeeds with Java absent")
+    assert(env.PZButterDamnLib.feed() == nil, "feed without Java returns at once")
+end
 Stubs.realPrint("damn_module_test: ok")
