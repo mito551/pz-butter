@@ -78,6 +78,7 @@ final class AnimTest {
         public boolean eligible(Object p) { return ((Fake) p).eligible; }
         public boolean pending(Object p) { return ((Fake) p).pending; }
         public void pending(Object p, boolean v) { ((Fake) p).pending = v; }
+        public boolean claim(Object p) { Fake f = (Fake) p; synchronized (f) { if (!f.pending) return false; f.pending = false; return true; } }
         public float dt(Object p) { return ((Fake) p).dt; }
         public void dt(Object p, float v) { ((Fake) p).dt = v; }
         public void bones(Object p, float dt) { Fake f = (Fake) p; if (f.boom) throw new IllegalStateException("boom"); f.ranDt = dt; f.ranOn = Thread.currentThread(); f.runs.incrementAndGet(); }

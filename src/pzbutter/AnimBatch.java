@@ -15,6 +15,8 @@ public final class AnimBatch {
         boolean eligible(Object p);
         boolean pending(Object p);
         void pending(Object p, boolean v);
+        /** pending true -> false atomically; true when this caller won it. A player re-deferred in one window sits in the queue twice. */
+        boolean claim(Object p);
         float dt(Object p);
         void dt(Object p, float v);
         void bones(Object p, float dt) throws Throwable;
@@ -57,6 +59,7 @@ public final class AnimBatch {
             }
             public boolean pending(Object p) { return (boolean) pending.get((AnimationPlayer) p); }
             public void pending(Object p, boolean v) { pending.set((AnimationPlayer) p, v); }
+            public boolean claim(Object p) { return pending.compareAndSet((AnimationPlayer) p, true, false); }
             public float dt(Object p) { return (float) dt.get((AnimationPlayer) p); }
             public void dt(Object p, float v) { dt.set((AnimationPlayer) p, v); }
             public void bones(Object p, float dt) throws Throwable { bones.invoke((AnimationPlayer) p, dt); }
@@ -111,8 +114,7 @@ public final class AnimBatch {
     private static void runOne(Object p) {
         try {
             Access a = access;
-            if (a == null || !a.pending(p)) return;
-            a.pending(p, false);
+            if (a == null || !a.claim(p)) return;   // two queue entries for one player: only one worker runs it
             a.bones(p, a.dt(p));
         } catch (Throwable t) {
             errors.add(new Failure(p, t));
