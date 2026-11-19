@@ -203,7 +203,7 @@ public final class DeliveryPatches {
     /** IngameState.enter exit / exit entry (game thread): reflexBoost. */
     public static void onWorldEnter() { Reflex.enterWorld(); }
 
-    public static void onWorldExit() { try { Reflex.exitWorld(); } catch (Throwable t) { Reflex.boostGuard.fail(t); } }
+    public static void onWorldExit() { try { Reflex.exitWorld(); } catch (Throwable t) { Reflex.boostGuard.fail(t); } Quality.onMainMenu(); }
 
     /** SpriteRenderer.pushFrameDown entry (game thread). */
     public static void onPush() {
@@ -613,7 +613,7 @@ public final class DeliveryPatches {
     }
 
     @Patch(className = "zombie.gameStates.IngameState", methodName = "exit")
-    @Uses({"reflexBoost"})
+    @Uses({"reflexBoost", "qualityGovernor"})
     public static class WorldExit {
         @Patch.OnEnter
         public static void enter() { onWorldExit(); }

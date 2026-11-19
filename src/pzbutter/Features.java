@@ -75,6 +75,7 @@ final class Features {
         row("LuaBoundary", LuaBoundary::init, "Telemetry"),
         row("LoadFixes", LoadFixes::init),
         row("LotRead", LotRead::init),
+        row("Quality", Quality::init, "Telemetry"),
         row("ModScanPatches", ModScanPatches::init),
         row("ModReadAhead", ModReadAhead::init),
         row("GpuPstate", GpuPstate::init),
