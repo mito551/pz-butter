@@ -2,7 +2,7 @@
 # Task 2 checks: ground override equivalence, build asserts, upstream patch applies.
 set -u
 cd "$(dirname "$0")/../.."
-ORIG=/home/mitori/Sonic/SteamLibrary/steamapps/workshop/content/108600/3784348098/mods/WhoseKeyIsThis/42/media/lua
+ORIG=${PZ_WORKSHOP:-$HOME/.steam/steam/steamapps/workshop/content/108600}/3784348098/mods/WhoseKeyIsThis/42/media/lua
 FAIL=0
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT

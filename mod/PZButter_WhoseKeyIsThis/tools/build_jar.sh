@@ -2,7 +2,7 @@
 set -euo pipefail
 
 MOD_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-PZ=${PZ:-/home/mitori/Sonic/SteamLibrary/steamapps/common/ProjectZomboid/projectzomboid}
+PZ=${PZ:-$HOME/.steam/steam/steamapps/common/ProjectZomboid}
 SRC="$MOD_DIR/tools/java"
 OUT="$MOD_DIR/tools/.build_classes"
 JAR_DIR="$MOD_DIR/42/media/java/client"
