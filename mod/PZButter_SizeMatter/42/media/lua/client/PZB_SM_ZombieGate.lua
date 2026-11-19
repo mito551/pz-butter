@@ -46,7 +46,11 @@ Events.OnGameStart.Add(function()
         for _, k in ipairs(keys) do parts[#parts + 1] = k .. "=" .. tostring(sv[k]) end
         return table.concat(parts, "|")
     end
-    local function onTick()
+    -- sandbox options change rarely: sampled once at install and then every 60th tick, not every tick
+    -- (the signature sorts and joins every Zombie*/NPC* option). ponytail: a change is seen up to a
+    -- second late; sample more often if that ever shows.
+    local SAMPLE, ticks = 60, 0
+    local function sample()
         local sig = signature()
         if sig ~= lastSig then
             if lastSig ~= nil then gen = gen + 1 end
@@ -55,8 +59,11 @@ Events.OnGameStart.Add(function()
         local ok, P = pcall(require, "VSMZombieProfession")
         prof = ok and type(P) == "table" and P.enabled and P.enabled() == true or false
     end
-    onTick()
-    Events.OnTick.Add(onTick)
+    sample()
+    Events.OnTick.Add(function()
+        ticks = ticks + 1
+        if ticks % SAMPLE == 0 then sample() end
+    end)
 
     local function gate(z)
         local md = z:getModData()
