@@ -177,6 +177,31 @@ end
 '''
 
 
+SERVER_HEADER = '''--[[
+    CPD_Perf build of CyesPushDoors_Server.lua. Same behaviour, no idle work per tick.
+    It replaces the original at the same path because the pending-door queues are file-local.
+    Regenerate with tools/build_cpd.py after every update of Cye's Push Doors.
+
+      CPD-7  onTick returns at once while every queue it walks is empty: with nothing
+             pending the original only read the clock, walked empty tables and built a
+             strength snapshot no ready client received. Queues: pendingDoors,
+             doorCooldowns, forcedOpeningCooldowns, playerStrengthDoorLocks,
+             playerStrengthSnapshotRequests, playerStrengthReadyClients (file-local),
+             CPD._pendingZombieDamage and CPD._pendingZombieNetworkVerify (Core).
+             Any entry added by a command or by the game reopens the gate next tick.
+]]
+
+do
+    local m = getModInfoByID and getModInfoByID("CyesPushDoors")
+    local v = m and m:getModVersion()
+    if v and v ~= "@VERSION@" then
+        print("[CPD_Perf] WARNING: Cye's Push Doors is " .. tostring(v) .. ", this override was built from @VERSION@; regenerate CPD_Perf with tools/build_cpd.py")
+    end
+end
+
+'''
+
+
 def built_version():
     for line in open(os.path.join(SRC, "..", "..", "mod.info"), encoding="utf-8"):
         if line.startswith("modversion="):
@@ -254,6 +279,31 @@ end''')
     return HOOK_HEADER.replace("@VERSION@", built_version())
 
 
+def server(rep, between):
+    rep('''local function onTick()
+    CPD.updatePendingZombieDamage()
+    processPendingDoors()
+end''', '''-- PZ Butter: CPD-7 -- no next() in Kahlua, the empty test is a one-step pairs loop
+local function cpdQueueEmpty(t)
+    for _ in pairs(t) do return false end
+    return true
+end
+
+local function onTick()
+    -- PZ Butter: CPD-7 -- skip the tick while every queue is empty (see the header);
+    -- an entry added by any command or by the game reopens the gate on the next tick
+    if cpdQueueEmpty(pendingDoors) and cpdQueueEmpty(doorCooldowns)
+            and cpdQueueEmpty(forcedOpeningCooldowns) and cpdQueueEmpty(playerStrengthDoorLocks)
+            and cpdQueueEmpty(playerStrengthSnapshotRequests) and cpdQueueEmpty(playerStrengthReadyClients)
+            and cpdQueueEmpty(CPD._pendingZombieDamage) and cpdQueueEmpty(CPD._pendingZombieNetworkVerify) then
+        return
+    end
+    CPD.updatePendingZombieDamage()
+    processPendingDoors()
+end''')
+    return SERVER_HEADER.replace("@VERSION@", built_version())
+
+
 def options(rep, between):
     header = '''-- CPD_Perf build of CyesPushDoors_ModOptions.lua: refreshFeedbackBinding runs only while the
 -- game's options screen is visible (or while a shortcut capture is going on). Regenerate with
@@ -277,4 +327,5 @@ elseif Events.OnTick then''')
 
 
 edit("shared/CyesPushDoors/Hook.lua", hook)
+edit("server/CyesPushDoors_Server.lua", server)
 edit("client/CyesPushDoors_ModOptions.lua", options)
