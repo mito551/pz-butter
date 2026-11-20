@@ -42,7 +42,7 @@ local HANDLERS = {
     "tickDenseSync", "tickFollowStream", "eachPlayerSlice", "processNearbyDogs",
     "reapPhantomCompanions", "zdmgSweep", "tickCompanionInvincible", "tickVet",
     "tickBreedingApproach", "tickGestation", "tickPassiveBreeding", "tickMaturation",
-    "pruneFireState", "tickAdoptOrphans", "repairOwnership", "repairSplitIdentity",
+    "pruneFireState", "tickAdoptOrphans", "healOwnerRenames", "purgeDeadRecords", "repairOwnership", "repairSplitIdentity",
     "reclaimKennelFromGlobal", "recoverStashedDogs", "recoverOfflineStashes",
     "recoverCarriedDogs", "recoverTraileredDogs", "reapClonesCellWide", "tickCareDogs",
     "reconcileOwnerPresence", "tickHostile", "hdTickDowned",
