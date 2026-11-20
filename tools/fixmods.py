@@ -26,6 +26,9 @@ GUARD = re.compile(r"^\s*if\s+not\s+\(?\s*PZButter\b.*\breturn\b", re.M)
 # reverts those changes. With --install, check() reports absent lines and compares the installed
 # file with upstream/<override>.sha256 so deletions and reordering are visible too. A target that
 # is not installed under --install is simply unchecked today.
+# Line-preserving (additive) overrides only: the absent-lines drift check treats every edited-out
+# target line as staleness, so editing overrides (PZButter_TrippingZombies, _LivingWorld: their
+# edits remove lines) are not listed; their upstream/<rel>.sha256 still freezes the reviewed base.
 OVERRIDES = {
     "PZButter_XensEnhancedGUI": {"client/XEG/XEG_QuickAccess.lua": "XensEnhancedGUI",
                                  "client/XEG/XEG_Hud.lua": "XensEnhancedGUI"},
