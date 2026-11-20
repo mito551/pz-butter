@@ -45,7 +45,8 @@ public final class Tick {
     private static final ArrayList<Object> minuteFns = new ArrayList<>();
     private static int minuteCursor;
     private static boolean minuteDue;
-    private static long lastMinuteStamp;
+    // public: MinutePatch.exit is inlined into zombie.GameTime, which may not read a private field
+    public static long lastMinuteStamp;
 
     private static void clearLane() {
         minuteFns.clear();

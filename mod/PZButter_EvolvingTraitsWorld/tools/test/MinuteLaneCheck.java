@@ -8,6 +8,10 @@ import etw.perf.Tick;
  */
 public class MinuteLaneCheck {
     public static void main(String[] args) {
+        // advice bodies are inlined into game classes: every field they touch must be public
+        try {
+            assert java.lang.reflect.Modifier.isPublic(Tick.class.getDeclaredField("lastMinuteStamp").getModifiers());
+        } catch (NoSuchFieldException e) { throw new AssertionError(e); }
         Object a = new Object(), b = new Object(), c = new Object();
         Tick.registerMinute(a); Tick.registerMinute(b); Tick.registerMinute(c);
 
