@@ -74,6 +74,7 @@ public final class SelfTest {
         BootDirsTest.run();
         BootDirPatchesTest.run();
         ZbScanTest.run();
+        ZbsKeysTest.run();
         BoostTest.run();
         CpuTest.run();
         ZombieTest.run();
