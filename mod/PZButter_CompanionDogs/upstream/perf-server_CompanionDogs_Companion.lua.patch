@@ -8,8 +8,8 @@
 +do
 +    local m = getModInfoByID and getModInfoByID("CompanionDogs")
 +    local v = m and m:getModVersion()
-+    if v and v ~= "0.9.0" then
-+        print("[CD_Perf] WARNING: Companion Dogs is " .. tostring(v) .. ", this override was built from 0.9.0; regenerate CD_Perf with tools/build_cd.py")
++    if v and v ~= "0.9.1" then
++        print("[CD_Perf] WARNING: Companion Dogs is " .. tostring(v) .. ", this override was built from 0.9.1; regenerate CD_Perf with tools/build_cd.py")
 +    end
 +end
 +
@@ -22,7 +22,7 @@
  
  local function worldMinutes()
      return getGameTime():getWorldAgeHours() * 60
-@@ -1094,10 +1110,46 @@
+@@ -1111,10 +1127,46 @@
      end
  end
  
@@ -69,7 +69,7 @@
      CD.zseq = (CD.zseq or 0) + 1
      CD._regCounter = (CD._regCounter or 0) + 1
      if CD._regCounter >= CD.DOG_REG_TICKS then
-@@ -1105,19 +1157,30 @@
+@@ -1122,19 +1174,30 @@
          CD._regTickDriven = true
          CD.pz("srv.dogreg", CD.rebuildDogRegIfChanged)
      end
@@ -111,7 +111,7 @@
      followCounter = followCounter + 1
      if followCounter >= CD.FOLLOW_TICK_INTERVAL then
          followCounter = 0
-@@ -1125,10 +1188,19 @@
+@@ -1142,10 +1205,19 @@
          CD.pz("srv.combatmaint", CD.maintainCombat)
          CD.pz("srv.carriedguard", CD.tickCarriedGuard)
      end
@@ -133,7 +133,7 @@
      CD.pz("srv.followstream", CD.tickFollowStream)
      CD.pz("srv.companion", CD.eachPlayerSlice, CD.processNearbyDogs, CD.reapPhantomCompanions)
      counter = counter + 1
-@@ -1159,6 +1231,11 @@
+@@ -1177,6 +1249,11 @@
      CD.pz("srv.caretaker", CD.tickCareDogs, worldMinutes())
      CD.perfSample(t0)
  end
