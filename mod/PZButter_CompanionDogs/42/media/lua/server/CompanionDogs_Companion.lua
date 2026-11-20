@@ -5,8 +5,8 @@
 do
     local m = getModInfoByID and getModInfoByID("CompanionDogs")
     local v = m and m:getModVersion()
-    if v and v ~= "0.9.0" then
-        print("[CD_Perf] WARNING: Companion Dogs is " .. tostring(v) .. ", this override was built from 0.9.0; regenerate CD_Perf with tools/build_cd.py")
+    if v and v ~= "0.9.1" then
+        print("[CD_Perf] WARNING: Companion Dogs is " .. tostring(v) .. ", this override was built from 0.9.1; regenerate CD_Perf with tools/build_cd.py")
     end
 end
 
@@ -1009,28 +1009,45 @@ local function updateCompanion(animal, owner)
 end
 CD.updateCompanion = updateCompanion
 
----Restores missing kennel records and companion slots from the world store copy under the player's key.
+---Clears the records of dead dogs from the player, then restores missing kennel records and companion slots from the world store copy under the player's key.
 ---@param player IsoPlayer|nil
 CD.reclaimKennelFromGlobal = function(player)
     if not player then return end
-    if CD.kennelBuryTombstones(player) then
-        player:transmitModData()
+    local changed = CD.kennelBuryTombstones(player)
+    -- Toda passada, nao so a primeira: copia velha do personagem que chegar depois traz a ficha de volta.
+    if CD.purgeDeadRecords(player) then
+        changed = true
     end
-    local recs = CD.kennelGlobalGet(CD.ownerKey(player))
-    if type(recs) ~= "table" then return end
-    local pd = CD.playerData(player)
-    pd.kennel = pd.kennel or {}
-    pd.companions = pd.companions or {}
-    local changed, n = false, 0
-    for tok, snap in pairs(recs) do
-        if pd.kennel[tok] == nil and type(snap) == "table" then
-            pd.kennel[tok] = CD.deepCopy(snap)
-            changed = true
-            n = n + 1
+    local key = CD.ownerKey(player)
+    local recs = CD.kennelGlobalGet(key)
+    if type(recs) == "table" then
+        local pd = CD.playerData(player)
+        pd.kennel = pd.kennel or {}
+        pd.companions = pd.companions or {}
+        local dead = nil
+        for tok, snap in pairs(recs) do
+            if type(snap) == "table" and CD.isUidDead(snap.uid, player) then
+                dead = dead or {}
+                dead[#dead + 1] = tok
+            else
+                if pd.kennel[tok] == nil and type(snap) == "table" then
+                    if CD.TOMB_DEBUG then
+                        CD.log(string.format("[CD-TOMB] reclaim do global para %s tok=%s uid=%s",
+                            tostring(player:getUsername()), tostring(tok), tostring(snap.uid)))
+                    end
+                    pd.kennel[tok] = CD.deepCopy(snap)
+                    changed = true
+                end
+                if not pd.companions[tok] then
+                    pd.companions[tok] = true
+                    changed = true
+                end
+            end
         end
-        if not pd.companions[tok] then
-            pd.companions[tok] = true
-            changed = true
+        if dead then
+            for i = 1, #dead do
+                CD.kennelGlobalDrop(key, dead[i])
+            end
         end
     end
     if changed then
@@ -1220,6 +1237,7 @@ local function companionTick()
     CD.pz("srv.prunefire", CD.pruneFireState)
     CD.pz("srv.prunegone", pruneGoneDogs)
     CD.pz("srv.adoptorphans", CD.tickAdoptOrphans)
+    CD.pz("srv.ownerrename", CD.healOwnerRenames)
     CD.pz("srv.repairowner", CD.repairOwnership)
     CD.pz("srv.splitidentity", CD.repairSplitIdentity)
     CD.pz("srv.reclaimkennel", eachOnlinePlayer, CD.reclaimKennelFromGlobal)
