@@ -1,3 +1,6 @@
+BootDirPatches.LoadModsMark	bootSampler
+BootDirPatches.LuaLoadMark	bootSampler
+BootDirPatches.WorldEnterMark	bootSampler
 CameraPatches.Center	driveLookSmooth
 CameraPatches.Update	driveLookSmooth,cameraScreenPixels,driveTrace
 CensusPatches.FrameStep	devCensus
@@ -126,6 +129,7 @@ LuaPatches.HasData	luaBreakpointSkip
 LuaPatches.HasReadData	luaBreakpointSkip
 LuaPatches.Iterate	uiCensus,uiRetained,uiRetainCheck
 LuaPatches.ListWalk	luaListWalk
+LuaPatches.LoadMods	mod:PZButter_Mods.list
 LuaPatches.LoadStream	luaInternConstants
 LuaPatches.LoadString	luaInternConstants
 LuaPatches.LoadedIndex	luaRequireIndex
@@ -297,4 +301,3 @@ ZombiePatches.StatsGet	statsNoBox
 ZombiePatches.UpdateLos	playerLosFast,entityTiming
 ZombiePatches.VocalsAdd	zombieVocalSet
 ZombiePatches.VocalsTick	zombieVocalSet
-LuaPatches.LoadMods	mod:PZButter_Mods.list

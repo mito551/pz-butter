@@ -53,7 +53,7 @@ final class ModCompat {
         SoundPatches.class, WorldPatches.class, ChunkPatches.class, LogPatches.class, ZombiePatches.class, GpuPatches.class, CensusPatches.class,
         VehiclePatches.class, StreamPatches.class, LoadPatches.class, RuntimePatches.class, DevPatches.class, CameraPatches.class, ClockPatches.class,
         ServerPatches.class, HostPatches.class, MpClientPatches.class, NetStatsPatches.class, ThirdPartyPatches.class,
-        DistributionInsertPatches.class, ModelPatches.class, ModScanPatches.class, ViewpointPatches.class, LightingPatches.class,
+        DistributionInsertPatches.class, ModelPatches.class, ModScanPatches.class, BootDirPatches.class, ViewpointPatches.class, LightingPatches.class,
         CpuPatches.class};
 
     private static final String PATCH = "Lme/zed_0xff/zombie_buddy/Patch;";

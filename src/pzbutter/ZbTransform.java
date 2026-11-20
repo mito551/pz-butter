@@ -35,7 +35,13 @@ final class ZbTransform implements ClassFileTransformer {
 
     private static final ClassDesc HOOKS = ClassDesc.of("pzbutter.ZbHooks");
     static final List<Site> SITES = List.of(
-        new Site("me.zed_0xff.zombie_buddy.Loader", "loadMods", "(Ljava/util/List;)V", "zbSeamProbe", HOOKS, "loadModsEnter"));
+        new Site("me.zed_0xff.zombie_buddy.Loader", "loadMods", "(Ljava/util/List;)V", "zbSeamProbe|bootSampler", HOOKS, "loadModsEnter"));
+
+    /** A site key may name several settings keys joined by '|'; any one that is on arms the site. */
+    static boolean armed(String key) {
+        for (String k : key.split("\\|")) if (Settings.flag(k)) return true;
+        return false;
+    }
 
     private final List<Site> sites;
 
@@ -48,7 +54,7 @@ final class ZbTransform implements ClassFileTransformer {
         for (Site s : sites) {
             if (!s.cls().replace('.', '/').equals(className)) continue;
             try {
-                if (!Settings.flag(s.key())) continue;
+                if (!armed(s.key())) continue;
                 byte[] r = prefix(out, loader, s);
                 status.put(s.id(), r != null ? "on" : "failed: method not found");
                 if (r != null) { out = r; changed = true; }
@@ -101,10 +107,10 @@ final class ZbTransform implements ClassFileTransformer {
     /** Adds the transformer when a site's key is on, then retransforms the site classes that are already loaded, in one batch. */
     static void install(Instrumentation inst) {
         boolean any = false;
-        for (Site s : SITES) { boolean on = Settings.flag(s.key()); status.put(s.id(), on ? "waiting" : "off"); any |= on; }
+        for (Site s : SITES) { boolean on = armed(s.key()); status.put(s.id(), on ? "waiting" : "off"); any |= on; }
         if (!any || inst == null) return;
         try { inst.addTransformer(new ZbTransform(SITES), true); }
-        catch (Throwable t) { for (Site s : SITES) if (Settings.flag(s.key())) status.put(s.id(), "failed: " + t); return; }
+        catch (Throwable t) { for (Site s : SITES) if (armed(s.key())) status.put(s.id(), "failed: " + t); return; }
         List<String> names = SITES.stream().map(Site::cls).distinct().toList();
         List<Class<?>> todo = new ArrayList<>();
         boolean[] loaded = new boolean[SITES.size()], modifiable = new boolean[SITES.size()];
@@ -115,10 +121,10 @@ final class ZbTransform implements ClassFileTransformer {
             if (mod) todo.add(c);
         }
         try { if (!todo.isEmpty()) inst.retransformClasses(todo.toArray(new Class<?>[0])); }
-        catch (Throwable t) { for (Site s : SITES) if (Settings.flag(s.key())) status.put(s.id(), "failed: " + t); }
+        catch (Throwable t) { for (Site s : SITES) if (armed(s.key())) status.put(s.id(), "failed: " + t); }
         for (int i = 0; i < SITES.size(); i++) {
             Site s = SITES.get(i);
-            if (!Settings.flag(s.key())) continue;
+            if (!armed(s.key())) continue;
             try { Log.say("zb seam " + s.id() + ": loaded=" + loaded[i] + " modifiable=" + modifiable[i] + " status=" + status.get(s.id())); } catch (Throwable ignored) {}
         }
     }

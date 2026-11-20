@@ -172,6 +172,7 @@ final class Keys {
         r.key("spikeThresholdMs", NUM, "50", CLIENT, false, "spikeThresholdMs: with spikeContext, a frame longer than this many ms is a spike (default 50).");
         r.key("spikeContextWindowMs", NUM, "750", CLIENT, false, "spikeContextWindowMs: with spikeContext, a chunk load or a context menu this many ms before a spike names it (default 750).");
         r.key("hitchSampler", FLAG, "false", CLIENT, false, "hitchSampler: diagnostic for the frame log. A watchdog outside the frame samples the game and render threads while a\nframe runs far past its recent median, and writes one line per hitch to Zomboid/pzbutter/hitches.out.");
+        r.key("bootSampler", FLAG, "false", CLIENT, false, "bootSampler: diagnostic. From premain until the world's first frame (at most 900 s), the main thread's stack is read every 50 ms and written to\nZomboid/pzbutter/bootstacks.out.");
         r.key("zbSeamProbe", FLAG, "false", CLIENT, false, "zbSeamProbe: diagnostic, removed after Plan 30 Task 1. Arms the ZombieBuddy seam on Loader.loadMods and logs one probe line.");
         r.key("netStats", FLAG, "false", CLIENT, false, "netStats: diagnostic. Per-packet-type counts and bytes once a second in Zomboid/pzbutter/net.out (client) or net-server.out (server).");
         r.key("stallProbe", FLAG, "false", CLIENT, false, "stallProbe: diagnostic. A sleeper outside the game threads writes Zomboid/pzbutter/stalls.out when a 2 ms sleep returns\n50 ms or more late, with safepoint, GC and page-fault deltas.");

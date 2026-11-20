@@ -70,6 +70,7 @@ public final class SelfTest {
         ChunkShimTest.run();
         FastTest.run();
         ZbTransformTest.run();
+        BootSamplerTest.run();
         BoostTest.run();
         CpuTest.run();
         ZombieTest.run();

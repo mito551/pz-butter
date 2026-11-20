@@ -18,6 +18,7 @@ final class ZbTransformTest {
         otherShapeUntouched();
         keyOffUntouched();
         otherClassUntouched();
+        alternativeKeyArms();
     }
 
     static byte[] bytes(String cls) throws Exception {
@@ -64,5 +65,12 @@ final class ZbTransformTest {
         Settings.load(SelfTest.write("enabled=true\nzbSeamProbe=true\n"));
         var t = new ZbTransform(List.of(site(CP, "zbSeamProbe")));
         assert t.transform(null, ClassLoader.getSystemClassLoader(), "java/lang/String", null, null, new byte[0]) == null;
+    }
+
+    static void alternativeKeyArms() throws Exception {
+        Settings.load(SelfTest.write("enabled=true\nbootSampler=true\n"));
+        assert ZbTransform.armed("zbSeamProbe|bootSampler") && !ZbTransform.armed("zbSeamProbe");
+        Settings.load(SelfTest.write("enabled=true\n"));
+        assert !ZbTransform.armed("zbSeamProbe|bootSampler");
     }
 }

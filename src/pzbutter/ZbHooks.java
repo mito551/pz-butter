@@ -13,7 +13,8 @@ public final class ZbHooks {
     public static boolean loadModsEnter(List<String> ids) {
         try {
             loadModsAt = System.currentTimeMillis();
-            Log.say("zb loadMods enter (" + (ids == null ? -1 : ids.size()) + " ids)");
+            BootSampler.mark("zb.loadMods");
+            if (Settings.flag("zbSeamProbe")) Log.say("zb loadMods enter (" + (ids == null ? -1 : ids.size()) + " ids)");
         } catch (Throwable ignored) {}
         return false;
     }
