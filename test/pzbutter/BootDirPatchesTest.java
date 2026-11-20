@@ -1,0 +1,188 @@
+package pzbutter;
+
+import java.io.File;
+import java.lang.reflect.Field;
+import java.net.URI;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.List;
+
+/** Plan 30 Task 4: the game's folder questions answered from BootDirs equal the stock answers. */
+final class BootDirPatchesTest {
+    private BootDirPatchesTest() {}
+
+    static void run() throws Exception {
+        searchFoldersParityOutsideLoadMod();
+        relParityAllCallers();
+        luaListParity();
+        canonicalFileParity();
+        fileAfterWalkTakesStock();
+        startWalkOnce();
+        keyOffIsStock();
+        System.out.println("[BootDirPatchesTest] ok");
+    }
+
+    /** Lowercase names throughout, so the game's lowercased queries name real paths on a case-sensitive system. */
+    static File tree() throws Exception {
+        File base = Files.createTempDirectory("pzbdp").toFile();
+        for (String r : new String[] {"a", "b"}) {
+            File root = new File(base, "mods/" + r);
+            for (String d : new String[] {"media/lua/client/deep", "media/lua/server", "media/maps/x/sub", "media/textures"}) new File(root, d).mkdirs();
+            for (String f : new String[] {"mod.info", "media/lua/client/one.lua", "media/lua/client/Two.LUA", "media/lua/client/deep/three.lua", "media/lua/server/srv.lua",
+                    "media/maps/x/map.info", "media/maps/x/sub/s.bin", "media/textures/t.png"})
+                Files.writeString(new File(root, f).toPath(), r);
+        }
+        return base;
+    }
+
+    static List<File> roots(File base) { return List.of(new File(base, "mods/a"), new File(base, "mods/b")); }
+
+    static void on(boolean bootDirCache) throws Exception {
+        Settings.load(SelfTest.write("enabled=true\n" + (bootDirCache ? "bootDirCache=true\n" : "")));
+        BootDirs.guard.arm();
+        ModScanPatches.init();
+    }
+
+    static void begin(File base) throws Exception {
+        on(true);
+        BootDirs.sep = File.separatorChar;
+        BootDirs.start(roots(base), 2);
+        assert BootDirs.awaitAll(5000);
+    }
+
+    static void finish() throws Exception { BootDirs.end("test"); on(false); }
+
+    static Object bareFs() throws Exception {
+        return ModScanTest.unsafe().allocateInstance(zombie.ZomboidFileSystem.class);
+    }
+
+    static void searchFoldersParityOutsideLoadMod() throws Exception {
+        File base = tree();
+        begin(base);
+        try {
+            zombie.ZomboidFileSystem self = (zombie.ZomboidFileSystem) bareFs();
+            Field f = zombie.ZomboidFileSystem.class.getDeclaredField("loadList");
+            f.setAccessible(true);
+            List<String> loadList = new ArrayList<>();
+            f.set(self, loadList);
+            File root = new File(base, "mods/a");
+            assert !ModScanPatches.loadModActive;
+            assert ModScanPatches.searchFolders(self, root) : "the table answers outside loadMod too";
+            List<String> want = ModScanTest.oracle(root);
+            assert loadList.equals(want) : loadList + " vs " + want;
+            assert ModScanPatches.relFor(null, "x") == null;
+            assert !ModScanPatches.searchFolders(self, base) : "a folder above every root is stock";
+        } finally { finish(); }
+    }
+
+    static void relParityAllCallers() throws Exception {
+        File base = tree();
+        begin(base);
+        try {
+            File root = new File(base, "mods/a");
+            URI uriBase = new File(root.getPath()).toURI();
+            int n = 0;
+            for (String s : ModScanTest.oracle(root)) {
+                for (String q : new String[] {s, s + "/"}) {
+                    String r = ModScanPatches.relFor(uriBase, q);
+                    if (r == null) continue;   // stock answers: fine, but the clean tree must hit
+                    assert r.equals(new ModScanTestBare().rel(uriBase, q)) : q + " " + r;
+                    n++;
+                }
+            }
+            assert n >= 8 : "every caller outside the loadMod window is answered: " + n;
+            assert ModScanPatches.relFor(uriBase, new File(base, "elsewhere/x.lua").getPath()) == null : "not under a walked root";
+        } finally { finish(); }
+    }
+
+    static final class ModScanTestBare {
+        String rel(URI b, String s) throws Exception { return ((zombie.ZomboidFileSystem) bareFs()).getRelativeFile(b, s); }
+    }
+
+    static void luaListParity() throws Exception {
+        java.lang.reflect.Field instF = zombie.ZomboidFileSystem.class.getDeclaredField("instance");
+        sun.misc.Unsafe u = ModScanTest.unsafe();
+        u.putObject(u.staticFieldBase(instF), u.staticFieldOffset(instF), bareFs());
+        File base = tree();
+        File dir = new File(base, "mods/a/media/lua");
+        zombie.Lua.LuaManager.loadList = new ArrayList<>();
+        zombie.Lua.LuaManager.searchFolders(dir.toURI(), dir);
+        List<String> stock = new ArrayList<>(zombie.Lua.LuaManager.loadList);
+        assert stock.size() == 4 : stock;
+
+        begin(base);
+        try {
+            zombie.Lua.LuaManager.loadList = new ArrayList<>();
+            LuaPatches.walkFolders(dir.toURI(), dir, zombie.Lua.LuaManager.loadList);
+            assert zombie.Lua.LuaManager.loadList.equals(stock) : "walkFolders over the table: " + zombie.Lua.LuaManager.loadList + " vs " + stock;
+            List<String> only = new ArrayList<>();
+            assert LuaPatches.tableWalkFolders(dir.toURI(), dir, only) && only.equals(stock) : "table-only walk: " + only;
+            assert !LuaPatches.tableWalkFolders(dir.toURI(), base, new ArrayList<>()) : "above every root is stock";
+        } finally { finish(); }
+    }
+
+    static void canonicalFileParity() throws Exception {
+        File base = tree();
+        begin(base);
+        try {
+            zombie.ZomboidFileSystem bare = (zombie.ZomboidFileSystem) bareFs();
+            File media = new File(base, "mods/a/media");
+            for (String name : new String[] {"MEDIA", "lua", "LUA", "nothere"}) {
+                File dir = name.equalsIgnoreCase("media") ? new File(base, "mods/a") : media;
+                File got = BootDirPatches.canonical(dir, name);
+                assert got != null && got.getPath().equals(bare.getCanonicalFile(dir, name).getPath()) : name + " " + got;
+            }
+            File file = new File(base, "mods/a/mod.info");
+            assert BootDirPatches.canonical(file, "x").getPath().equals(bare.getCanonicalFile(file, "x").getPath()) : "a file as dir";
+            assert BootDirPatches.canonical(base, "mods") == null : "above every root is stock";
+        } finally { finish(); }
+    }
+
+    /** Accepted limit: until end() a non-verify call returns the walked list; the one-in-64 verify call sees the file. */
+    static void fileAfterWalkTakesStock() throws Exception {
+        File base = tree();
+        begin(base);
+        try {
+            File dir = new File(base, "mods/a/media/lua/server");
+            Files.writeString(new File(dir, "late.lua").toPath(), "x");
+            for (int i = 1; i < 64; i++) assert BootDirs.list(dir).length == 1 : "the walk predates late.lua";
+            String[] last = BootDirs.list(dir);   // the 64th answer asks the OS
+            assert last.length == 2 && BootDirs.differ() == 1 : last.length;
+        } finally { finish(); }
+    }
+
+    static void startWalkOnce() throws Exception {
+        File base = tree();
+        on(true);
+        BootDirs.sep = File.separatorChar;
+        try {
+            var seen = new ArrayList<String>();
+            BootDirPatches.modDir = id -> { seen.add(id); return id.equals("gone") ? null : new File(base, "mods/" + id).getPath(); };
+            BootDirPatches.startWalk(List.of("a", "gone", "b"), false);
+            assert BootDirs.active() && BootDirs.awaitAll(5000);
+            assert BootDirs.list(new File(base, "mods/a/media")) != null && BootDirs.list(new File(base, "mods/b/media")) != null;
+            BootDirPatches.startWalk(List.of("a"), false);   // the second entry point is ignored: no restart
+            assert seen.size() == 3 : seen;
+            assert BootDirs.list(new File(base, "mods/b/media")) != null : "the first walk is still there";
+        } finally { BootDirPatches.modDir = BootDirPatches.STOCK_MOD_DIR; finish(); }
+    }
+
+    static void keyOffIsStock() throws Exception {
+        File base = tree();
+        on(false);
+        BootDirPatches.startWalk(List.of("a"), false);
+        assert !BootDirs.active() : "nothing starts with the key off";
+        BootDirs.start(roots(base), 1);   // even a table that exists is not asked while the guard is off
+        assert BootDirs.awaitAll(5000);
+        try {
+            zombie.ZomboidFileSystem self = (zombie.ZomboidFileSystem) bareFs();
+            Field f = zombie.ZomboidFileSystem.class.getDeclaredField("loadList");
+            f.setAccessible(true);
+            f.set(self, new ArrayList<String>());
+            assert !ModScanPatches.searchFolders(self, new File(base, "mods/a")) : "stock";
+            assert ModScanPatches.relFor(new File(base, "mods/a").toURI(), new File(base, "mods/a/mod.info").getPath()) == null;
+            assert BootDirPatches.canonical(new File(base, "mods/a"), "media") == null;
+            assert !LuaPatches.tableWalkFolders(new File(base, "mods/a").toURI(), new File(base, "mods/a"), new ArrayList<>());
+        } finally { BootDirs.end(null); }
+    }
+}

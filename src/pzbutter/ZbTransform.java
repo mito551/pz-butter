@@ -35,7 +35,7 @@ final class ZbTransform implements ClassFileTransformer {
 
     private static final ClassDesc HOOKS = ClassDesc.of("pzbutter.ZbHooks");
     static final List<Site> SITES = List.of(
-        new Site("me.zed_0xff.zombie_buddy.Loader", "loadMods", "(Ljava/util/List;)V", "zbSeamProbe|bootSampler", HOOKS, "loadModsEnter"));
+        new Site("me.zed_0xff.zombie_buddy.Loader", "loadMods", "(Ljava/util/List;)V", "zbSeamProbe|bootSampler|bootDirCache", HOOKS, "loadModsEnter"));
 
     /** A site key may name several settings keys joined by '|'; any one that is on arms the site. */
     static boolean armed(String key) {

@@ -47,6 +47,9 @@ public final class BootDirs {
     private static ExecutorService pool;
     private static final AtomicLong answers = new AtomicLong(), verified = new AtomicLong(), differ = new AtomicLong();
 
+    /** True while a table exists (between start and end). */
+    public static boolean active() { return roots != null; }
+
     static long differ() { return differ.get(); }
     static long verified() { return verified.get(); }
 
@@ -168,6 +171,7 @@ public final class BootDirs {
     /** The folder's names in stock order, or null: take stock. */
     public static String[] list(File dir) {
         try {
+            if (!guard.on) return null;
             String p = abs(dir);
             if (p == null) return null;
             String k = key(p);
@@ -189,7 +193,7 @@ public final class BootDirs {
     /** 1 / 0, or -1: take stock. */
     public static int isDir(String absPath) {
         try {
-            if (absPath == null || !new File(absPath).isAbsolute()) return -1;
+            if (!guard.on || absPath == null || !new File(absPath).isAbsolute()) return -1;
             String k = key(absPath);
             Table t = tableFor(k);
             if (t == null) return -1;

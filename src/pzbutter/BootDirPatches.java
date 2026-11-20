@@ -2,29 +2,144 @@ package pzbutter;
 
 import me.zed_0xff.zombie_buddy.Patch;
 
-/** Plan 30: boot-wait hooks. Task 2 only places bootSampler's marks; Task 4 adds the bootDirCache holders. */
+import java.io.File;
+import java.lang.reflect.Field;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Function;
+
+/** Plan 30: boot-wait hooks. bootSampler's marks and listhash dev check; bootDirCache's start, end and getCanonicalFile answer. */
 @On(Threads.Kind.ANY)
 public final class BootDirPatches {
     private BootDirPatches() {}
 
-    @Patch(className = "zombie.ZomboidFileSystem", methodName = "loadMods")
-    @Uses({"bootSampler"})
-    public static class LoadModsMark {
-        @Patch.OnEnter
-        public static void enter() { BootSampler.mark("game.loadMods"); }
+    // ---- bootDirCache: start, answer, end ----
+
+    static final Function<String, String> STOCK_MOD_DIR = id -> zombie.ZomboidFileSystem.instance.getModDir(id);
+    /** Test seam: the folder of a mod id. */
+    static volatile Function<String, String> modDir = STOCK_MOD_DIR;
+
+    /**
+     * Starts the walk of every resolved mod root; the first caller wins (ZombieBuddy's loadMods entry or the game's).
+     * {@code allResolve}: ZombieBuddy's entry may come before the mod folders are known, so it starts only when every id resolves.
+     */
+    public static void startWalk(List<String> ids, boolean allResolve) {
+        try {
+            if (!BootDirs.guard.on || BootDirs.active() || ids == null) return;
+            List<File> roots = new ArrayList<>();
+            for (String id : ids) {
+                String d = modDir.apply(id);
+                if (d != null) roots.add(new File(d));
+            }
+            if (roots.isEmpty() || (allResolve && roots.size() < ids.size())) return;
+            BootDirs.start(roots, Math.max(1, Math.min(4, Runtime.getRuntime().availableProcessors() / 2)));
+            Log.say("bootDirCache: walking " + roots.size() + " of " + ids.size() + " mod folders (" + (allResolve ? "zb" : "game") + " entry)");
+        } catch (Throwable t) { BootDirs.guard.fail(t); }
     }
+
+    /** ZomboidFileSystem.getCanonicalFile(File, String) from the table, the game's way; null: take stock. */
+    public static File canonical(File dir, String name) {
+        try {
+            if (!BootDirs.guard.on || dir == null || name == null) return null;
+            int d = BootDirs.isDir(dir.getAbsolutePath());
+            if (d < 0) return null;
+            if (d == 0) return new File(dir, name);
+            String[] names = BootDirs.list(dir);
+            if (names == null) return null;
+            for (String n : names) if (n.equalsIgnoreCase(name)) return new File(dir, n);
+            return new File(dir, name);
+        } catch (Throwable t) { BootDirs.guard.fail(t); return null; }
+    }
+
+    @Patch(className = "zombie.ZomboidFileSystem", methodName = "loadMods")
+    @Uses({"bootSampler", "bootDirCache"})
+    public static class LoadModsStart {
+        @Patch.OnEnter
+        public static void enter(@Patch.Argument(0) Object ids) {
+            BootSampler.mark("game.loadMods");
+            if (ids instanceof List<?> l) {
+                @SuppressWarnings("unchecked") List<String> mods = (List<String>) l;
+                BootDirPatches.startWalk(mods, false);
+            }
+        }
+    }
+
+    @Patch(className = "zombie.ZomboidFileSystem", methodName = "getCanonicalFile", strictMatch = true)
+    @Uses({"bootDirCache"})
+    public static class CanonicalAnswer {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.Argument(0) File dir, @Patch.Argument(1) String name, @Patch.Local("r") File r) {
+            r = BootDirPatches.canonical(dir, name);
+            return r != null;
+        }
+
+        @Patch.OnExit
+        public static void exit(@Patch.Return(readOnly = false) File ret, @Patch.Local("r") File r) {
+            if (r != null) ret = r;
+        }
+    }
+
+    // ---- marks and the bootSampler dev check ----
 
     @Patch(className = "zombie.Lua.LuaManager", methodName = "LoadDirBase")
     @Uses({"bootSampler"})
     public static class LuaLoadMark {
         @Patch.OnEnter
         public static void enter() { BootSampler.mark("lua.loadDirBase"); }
+
+        @Patch.OnExit
+        public static void exit() { BootDirPatches.luaHash(); }
     }
 
     @Patch(className = "zombie.gameStates.IngameState", methodName = "enter")
-    @Uses({"bootSampler"})
-    public static class WorldEnterMark {
+    @Uses({"bootSampler", "bootDirCache"})
+    public static class WorldEnter {
         @Patch.OnEnter
-        public static void enter() { BootSampler.mark("world.enter"); }
+        public static void enter() {
+            try {
+                BootSampler.mark("world.enter");
+                BootDirs.end("world");
+            } catch (Throwable t) { BootDirs.guard.fail(t); }
+        }
+    }
+
+    @Patch(className = "zombie.ZomboidFileSystem", methodName = "loadMod")
+    @Uses({"bootSampler"})
+    public static class LoadModHash {
+        @Patch.OnExit
+        public static void exit(@Patch.This Object self, @Patch.Argument(0) String id) { BootDirPatches.listHash(self, id); }
+    }
+
+    private static Field loadListField;
+    private static int hashedUpTo;
+
+    /** Dev check: sha256 of the loadList entries this mod added (list order), one log line per mod. Only with bootSampler on. */
+    public static void listHash(Object self, String id) {
+        try {
+            if (!BootSampler.guard.on) return;
+            if (loadListField == null) { loadListField = self.getClass().getDeclaredField("loadList"); loadListField.setAccessible(true); }
+            List<?> list = (List<?>) loadListField.get(self);
+            if (list == null) return;
+            if (list.size() < hashedUpTo) hashedUpTo = 0;   // ponytail: assumes the list only grows during boot; a reset hashes from 0
+            Log.say("listhash " + id + " " + sha(list.subList(hashedUpTo, list.size())));
+            hashedUpTo = list.size();
+        } catch (Throwable t) { BootSampler.guard.fail(t); }
+    }
+
+    /** Dev check: sha256 of LuaManager.loadList at LoadDirBase exit. Only with bootSampler on. */
+    public static void luaHash() {
+        try {
+            if (!BootSampler.guard.on || zombie.Lua.LuaManager.loadList == null) return;
+            Log.say("luahash " + sha(zombie.Lua.LuaManager.loadList));
+        } catch (Throwable t) { BootSampler.guard.fail(t); }
+    }
+
+    static String sha(List<?> list) throws Exception {
+        var md = java.security.MessageDigest.getInstance("SHA-256");
+        for (int i = 0; i < list.size(); i++) {
+            if (i > 0) md.update((byte) '\n');
+            md.update(String.valueOf(list.get(i)).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        }
+        return java.util.HexFormat.of().formatHex(md.digest());
     }
 }

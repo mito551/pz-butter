@@ -1,6 +1,8 @@
-BootDirPatches.LoadModsMark	bootSampler
+BootDirPatches.CanonicalAnswer	bootDirCache
+BootDirPatches.LoadModHash	bootSampler
+BootDirPatches.LoadModsStart	bootSampler,bootDirCache
 BootDirPatches.LuaLoadMark	bootSampler
-BootDirPatches.WorldEnterMark	bootSampler
+BootDirPatches.WorldEnter	bootSampler,bootDirCache
 CameraPatches.Center	driveLookSmooth
 CameraPatches.Update	driveLookSmooth,cameraScreenPixels,driveTrace
 CensusPatches.FrameStep	devCensus
@@ -128,7 +130,7 @@ LuaPatches.FileWriter	luaFileWriteThrottle
 LuaPatches.HasData	luaBreakpointSkip
 LuaPatches.HasReadData	luaBreakpointSkip
 LuaPatches.Iterate	uiCensus,uiRetained,uiRetainCheck
-LuaPatches.ListWalk	luaListWalk
+LuaPatches.ListWalk	luaListWalk,bootDirCache
 LuaPatches.LoadMods	mod:PZButter_Mods.list
 LuaPatches.LoadStream	luaInternConstants
 LuaPatches.LoadString	luaInternConstants
@@ -156,8 +158,8 @@ MapPatches.StreetsRender	mapStreetMemo
 MapPatches.Visited	mapVisitedFast
 ModScanPatches.FloorPack	modFloorPackCompress
 ModScanPatches.ModScan	modScanWalk
-ModScanPatches.RelAnswer	modScanWalk
-ModScanPatches.WalkFolders	modScanWalk,modReadAhead
+ModScanPatches.RelAnswer	modScanWalk,bootDirCache
+ModScanPatches.WalkFolders	modScanWalk,modReadAhead,bootDirCache
 ModelPatches.AnimFolder	animFolderMissing
 ModelPatches.AnimModelPath	modelPathCache
 ModelPatches.AnimScope	animFolderScope

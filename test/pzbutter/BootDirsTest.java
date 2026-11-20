@@ -46,12 +46,13 @@ final class BootDirsTest {
     }
 
     static void begin(File base, char sep) throws Exception {
+        BootDirs.guard.on = true;
         BootDirs.sep = sep;
         BootDirs.start(roots(base), 2);
         assert BootDirs.awaitAll(5000);
     }
 
-    static void finish() { BootDirs.end("test"); BootDirs.sep = File.separatorChar; BootDirs.holdWalk = null; }
+    static void finish() { BootDirs.end("test"); BootDirs.guard.on = false; BootDirs.sep = File.separatorChar; BootDirs.holdWalk = null; }
 
     static void listParity() throws Exception {
         File base = tree(base());
@@ -131,6 +132,7 @@ final class BootDirsTest {
         File base = tree(base());
         var latch = new java.util.concurrent.CountDownLatch(1);
         BootDirs.holdWalk = latch;
+        BootDirs.guard.on = true;
         BootDirs.sep = File.separatorChar;
         BootDirs.start(roots(base), 1);
         try {
