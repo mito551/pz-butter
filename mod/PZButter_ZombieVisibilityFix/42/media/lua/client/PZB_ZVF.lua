@@ -45,7 +45,7 @@ local aimingOnly     -- AIMING_ONLY
 local interval       -- STAGGER_INTERVAL
 local now = 0        -- current_time
 local wentDown = 0   -- ply_zWentDown
-local chunks        -- newchunks
+local chunks = false  -- newchunks (a Java boolean parameter: nil would throw in zvfTick)
 local stagger, seed = {}, 0    -- staggerZombies, staggerZombiesSeed
 
 local lastSent = {}                     -- the eight zvfOptions values, sent only on change
