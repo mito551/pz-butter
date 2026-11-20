@@ -1,9 +1,0 @@
-name=Butter Smooth for Viewpoint (pack paths)
-id=PZButter_ViewpointPackPath
-versionMin=42.20
-require=\Viewpoint,\ZombieBuddy
-ZBVersionMin=2.3.0
-javaJarFile=media/java/client/VPPPerf.jar
-javaPkgName=vpp.perf
-description=Load-after performance build of Viewpoint: a model pack's resolved path is remembered, so the same file is not looked up on disk again on every call.
-loadModAfter=Viewpoint

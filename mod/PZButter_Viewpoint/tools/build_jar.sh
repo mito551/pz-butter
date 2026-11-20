@@ -6,12 +6,12 @@ PZ_GAME="${PZ_GAME:-$HOME/.steam/steam/steamapps/common/ProjectZomboid}"
 SRC="$MOD_DIR/tools/java"
 OUT="$MOD_DIR/tools/.build_classes"
 JAR_DIR="$MOD_DIR/42/media/java/client"
-JAR="$JAR_DIR/VPPPerf.jar"
+JAR="$JAR_DIR/VPPerf.jar"
 CP="$PZ_GAME/projectzomboid.jar:$PZ_GAME/ZombieBuddy.jar"   # Viewpoint is patched by class name: its jar is not needed to compile
 
 rm -rf "$OUT"
 mkdir -p "$OUT" "$JAR_DIR"
-javac --release 25 -cp "$CP" -d "$OUT" $(find "$SRC/vpp" -name '*.java' | sort)
+javac --release 25 -cp "$CP" -d "$OUT" $(find "$SRC/vp" -name '*.java' | sort)
 
 if [ "${1:-}" = "test" ]; then
     TEST_OUT="$MOD_DIR/tools/.test_classes"

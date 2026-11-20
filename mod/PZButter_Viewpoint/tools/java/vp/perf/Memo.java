@@ -1,4 +1,4 @@
-package vpp.perf;
+package vp.perf;
 
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
