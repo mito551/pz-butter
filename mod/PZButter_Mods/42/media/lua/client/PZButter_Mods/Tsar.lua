@@ -1,9 +1,9 @@
 -- Butter Smooth Mods: TsarsLib module (runs when tsarslib is enabled; PZButter.smooth.tsarslib comes from Java).
 -- tsarslib's tsarlibModDataRequest.lua counts every tick and, every 100th, asks the server for
--- "tsaranimations" - but only `if isClient()`. That table is the per-player animation state the
--- other clients need (server/Animations/AMC_ModData.lua), so on a multiplayer client the poll must
--- keep its pace and is left alone. Anywhere else the handler can never send anything: it is taken
--- off OnTick and nothing replaces it.
+-- "tsaranimations" - but only `if isClient()`. No Lua reads that table on the client (checked
+-- 2026-11-18), so on a multiplayer client Java (TsarThrottle) lets one request through per
+-- 5 minutes. Anywhere else the handler can never send anything: it is taken off OnTick and
+-- nothing replaces it.
 if not (PZButter and PZButter.smooth and PZButter.smooth.tsarslib) then return end
 if isServer and isServer() then return end
 if not PZButter.Census then print("[PZButter_TsarsLib] off (needs handlerCensus=true in PZButter.properties)") return end
@@ -21,7 +21,7 @@ end
 -- Census.route answers only after the census has finished (OnGameStart); this file loads before that
 function Tsar.install()
     if isClient() then
-        print("[PZButter_TsarsLib] off (multiplayer client: the animation poll is needed as it is)")
+        print("[PZButter_TsarsLib] on (multiplayer client): tsaranimations requests limited to one per 5 minutes")
         return
     end
     PZButter.Census.finish()

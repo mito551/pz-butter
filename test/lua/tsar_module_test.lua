@@ -37,7 +37,10 @@ assert(requests == 0, "single player: no request, as in the original")
 
 client = true
 Events.OnTick.Add(tsarFn)
+local printsBefore = #Stubs.prints
 PZButter.Tsar.install()
 assert(Stubs.count("OnTick", tsarFn) == 1, "multiplayer client: the poll must stay")
+assert(Stubs.prints[printsBefore + 1] == "[PZButter_TsarsLib] on (multiplayer client): tsaranimations requests limited to one per 5 minutes",
+    "multiplayer client: one line says Java throttles the requests")
 
 Stubs.realPrint("tsar_module_test: ok")

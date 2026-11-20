@@ -10,8 +10,9 @@ _G.PZButterKi5Installed = true
 
 local Ki5 = {}
 PZButter.Ki5 = Ki5
--- read at install: "Ki5.lua" loads before "ki5table.lua" (byte order puts K before k)
+-- read at install: "Ki5.lua" loads before "ki5table.lua" and "ki5names.lua" (byte order puts K before k)
 local rows = {}
+local names = {}
 local syncMs = 100   -- shortest gap between two sync calls while the vehicle, type and seat stay the same
 Ki5.now = getTimestampMs
 
@@ -141,25 +142,96 @@ function Ki5.dispatch(player)
     end
 end
 
+-- the function a name row points at, when its owner global holds it; else nil
+local function owned(row)
+    local t = _G[row.owner]
+    if type(t) ~= "table" then return nil end
+    local fn = t[row.fn]
+    if type(fn) ~= "function" then return nil end
+    return fn
+end
+
+local function add(row, fn)
+    local h = {row = row, fn = fn}
+    handlers[#handlers + 1] = h
+    by_name[row.name] = h
+    if row.kind == "every" then anyEvery = true end
+end
+
+local started = false
+function Ki5.start()
+    if started then return end
+    started = true
+    Events.OnPlayerUpdate.Add(Ki5.dispatch)
+end
+
+-- KI5PerfPatch on the mod list? Its dispatcher keeps its own copy of every handler, so taking one
+-- over now would run it twice; the module defers to the first tick instead (Ki5.takeover).
+local function ki5PerfActive()
+    local ok, yes = pcall(function() return getActivatedMods():contains("KI5PerfPatch") end)
+    return ok and yes == true
+end
+
+-- One OnTick after both mods' installs: replace KI5PerfPatch's dispatcher (a known file) and take
+-- over the handlers it had removed, so they run under our dispatcher with our throttles.
+function Ki5.takeover()
+    Events.OnTick.Remove(Ki5.takeover)
+    local fn, sha
+    if PZButter.findCallback then fn, sha = PZButter.findCallback("OnPlayerUpdate", "ki5perfpatch_vehicleupdates.lua") end
+    if not fn then print("[PZButter_KI5] KI5PerfPatch: no dispatcher found, nothing taken over") return end
+    if not (PZButter.Ki5PerfKnown or {})[sha] then
+        print("[PZButter_KI5] KI5PerfPatch file " .. tostring(sha) .. " not known: its handlers stay with its dispatcher")
+        return
+    end
+    Events.OnPlayerUpdate.Remove(fn)
+    local n = 0
+    for _, row in ipairs(names) do
+        if not by_name[row.name] then
+            local f = owned(row)
+            if f then add(row, f); n = n + 1 end
+        end
+    end
+    for k in pairs(plans) do plans[k] = nil end   -- chains were built without the new handlers
+    if #handlers > 0 then Ki5.start() end
+    print("[PZButter_KI5] KI5PerfPatch's dispatcher replaced, " .. n .. " handler(s) taken over")
+end
+
 -- Census.route answers only after the census has finished, at OnGameStart; this file loads before that, so the
 -- handlers are taken over then (finish is idempotent, so the order of the two OnGameStart handlers does not matter)
 function Ki5.install()
     PZButter.Census.finish()
     rows = PZButter.Ki5Table or {}
+    names = PZButter.Ki5Names or {}
+    local defer = ki5PerfActive()
+    local named = {}
+    for _, row in ipairs(names) do named[row.name] = true end
     for _, row in ipairs(rows) do
         -- an "unchecked" row is no verified vehicle handler; taking it over (the resolve below)
         -- would change other mods' stock behaviour (pausing a foreign handler on its errors)
-        if row.kind ~= "unchecked" then
+        if row.kind ~= "unchecked" and not (defer and named[row.name]) then
             local fn = resolve(row)
-            if fn then
-                local h = {row = row, fn = fn}
-                handlers[#handlers + 1] = h
-                by_name[row.name] = h
-                if row.kind == "every" then anyEvery = true end
+            if fn then add(row, fn) end
+        end
+    end
+    -- rows by name (ki5names.lua): an owner table and function name, not a census line. Skipped in
+    -- defer mode: those handlers are KI5PerfPatch's dispatcher's to run until the first tick.
+    if not defer then
+        for _, row in ipairs(names) do
+            if not by_name[row.name] then
+                local fn = owned(row)
+                if fn then
+                    fn = PZButter.Census.route("OnPlayerUpdate", function(e) return e.fn == fn end)
+                    if fn then add(row, fn) end
+                end
             end
         end
     end
+    if defer then Events.OnTick.Add(Ki5.takeover) end
     if #handlers == 0 then
+        if defer then
+            print("[PZButter_KI5] waiting for KI5PerfPatch's dispatcher (first tick)")
+            return
+        end
         local entries = PZButter.Census.list("OnPlayerUpdate")
         print("[PZButter_KI5] off (no recognised handlers; " .. #rows .. " rows, "
             .. #entries .. " OnPlayerUpdate handlers in the census)")
@@ -180,7 +252,7 @@ function Ki5.install()
         if shown == 0 then print("[PZButter_KI5] no census entry is in any row's file") end
         return
     end
-    Events.OnPlayerUpdate.Add(Ki5.dispatch)
+    Ki5.start()
     print("[PZButter_KI5] " .. #handlers .. " handler(s)")
 end
 Events.OnGameStart.Add(Ki5.install)

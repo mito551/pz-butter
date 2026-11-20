@@ -36,7 +36,7 @@ public final class LuaPatches {
         boolean skip = false;
         try {
             if (LuaFast.skipEmpty && fn instanceof LuaClosure c && LuaFast.isEmpty(c.prototype)) skip = true;
-            else if (a2 instanceof Object[] args) skip = LuaBudget.shouldSkip(fn, args);
+            else if (a2 instanceof Object[] args) skip = DamnGate.skip(fn, args) || LuaBudget.shouldSkip(fn, args);
             if (LuaTiming.guard.on) LuaTiming.callEnter(fn, skip);
         } catch (Throwable t) { LuaTiming.guard.fail(t); }
         return skip;
@@ -219,6 +219,50 @@ public final class LuaPatches {
             t.rawset("gpu", GpuOverTarget.luaHolder);
             t.rawset("windSwayAutoTreeDetail", Settings.flag("windSwayAutoTreeDetail"));
             t.rawset("smooth", smoothTable());
+            // KP-2: findCallback(eventName, fileSuffix) -> closure|nil, sha256hex|nil
+            t.rawset("findCallback", new JavaFunction() {
+                public int call(LuaCallFrame frame, int n) {
+                    try {
+                        Object ev = n > 0 ? frame.get(0) : null;
+                        Object suffix = n > 1 ? frame.get(1) : null;
+                        if (!(ev instanceof String) || !(suffix instanceof String)) { frame.push(null); frame.push(null); return 2; }
+                        se.krka.kahlua.vm.LuaClosure c = Callbacks.find((String) ev, (String) suffix);
+                        frame.push(c);
+                        frame.push(c == null ? null : Callbacks.sha256(c.prototype.filename));
+                        return 2;
+                    } catch (Throwable x) { frame.push(null); frame.push(null); return 2; }
+                }
+            });
+            // KP-5: DamnLib's Tier B — feed the spawn index and bind damnlib's LoadGridsquare handler
+            t.rawset("damnClear", new JavaFunction() {
+                public int call(LuaCallFrame frame, int n) {
+                    try { DamnGate.clear(); } catch (Throwable x) { }
+                    return 0;
+                }
+            });
+            t.rawset("damnAdd", new JavaFunction() {
+                public int call(LuaCallFrame frame, int n) {
+                    try {
+                        Object a = n > 0 ? frame.get(0) : null;
+                        Object b = n > 1 ? frame.get(1) : null;
+                        if (a instanceof Number xa && b instanceof Number yb) DamnGate.add(xa.intValue(), yb.intValue());
+                    } catch (Throwable x) { }
+                    return 0;
+                }
+            });
+            t.rawset("damnBind", new JavaFunction() {
+                public int call(LuaCallFrame frame, int n) {
+                    try {
+                        se.krka.kahlua.vm.LuaClosure c = Callbacks.find("LoadGridsquare", "damn_spawns.lua");
+                        if (c == null) { frame.push(false); frame.push("no handler"); return 2; }
+                        String sha = Callbacks.sha256(c.prototype.filename);
+                        if (!DamnGate.KNOWN_SHA.equals(sha)) { frame.push(false); frame.push("unknown file " + sha); return 2; }
+                        DamnGate.bind(c);
+                        frame.push(true); frame.push("bound");
+                        return 2;
+                    } catch (Throwable x) { frame.push(false); frame.push("error"); return 2; }
+                }
+            });
             zombie.Lua.LuaManager.env.rawset("PZButter", t);
         } catch (Throwable x) { Log.say("Lua settings table not set: " + x); }
     }
@@ -283,7 +327,7 @@ public final class LuaPatches {
 
     // every overload: (thread, fn, arg) ... (thread, fn, Object[]); the third argument is typed Object for all
     @Patch(className = "se.krka.kahlua.integration.LuaCaller", methodName = "protectedCallVoid")
-    @Uses({"luaBudget", "luaSkipEmpty", "luaTiming", "luaWorkerGate"})
+    @Uses({"luaBudget", "luaSkipEmpty", "luaTiming", "luaWorkerGate", "mod:PZButter_Mods.damnlib"})
     @On(Threads.Kind.MAIN)
     public static class Call {
         @Patch.OnEnter(skipOn = true)
