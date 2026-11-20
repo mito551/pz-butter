@@ -67,6 +67,7 @@ local function fresh(preSetup)
             rec[name] = rec[name] or {}
             local log = rec[name]
             log[#log + 1] = { ... }
+            if name == "zvfTick" then assert(type(select(2, ...)) == "boolean", "zvfTick wants a boolean chunks flag, Kahlua passes nil as null") end
             return rec.ret[name]
         end
         rec[name] = nil
