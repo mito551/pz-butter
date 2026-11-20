@@ -174,6 +174,7 @@ final class Keys {
         r.key("hitchSampler", FLAG, "false", CLIENT, false, "hitchSampler: diagnostic for the frame log. A watchdog outside the frame samples the game and render threads while a\nframe runs far past its recent median, and writes one line per hitch to Zomboid/pzbutter/hitches.out.");
         r.key("bootSampler", FLAG, "false", CLIENT, false, "bootSampler: diagnostic. From premain until the world's first frame (at most 900 s), the main thread's stack is read every 50 ms and written to\nZomboid/pzbutter/bootstacks.out.");
         r.key("zbSeamProbe", FLAG, "false", CLIENT, false, "zbSeamProbe: diagnostic, removed after Plan 30 Task 1. Arms the ZombieBuddy seam on Loader.loadMods and logs one probe line.");
+        r.key("zbScanCache", FLAG, "false", CLIENT, false, "zbScanCache: ZombieBuddy's per-mod class scans are kept on disk, keyed by the SHA-256 of the scanned jars, the package and ZombieBuddy's own jar.\nA hit loads the same classes by name in the same order and repeats the same Lua exposures. Signature checks are untouched.");
         r.key("netStats", FLAG, "false", CLIENT, false, "netStats: diagnostic. Per-packet-type counts and bytes once a second in Zomboid/pzbutter/net.out (client) or net-server.out (server).");
         r.key("stallProbe", FLAG, "false", CLIENT, false, "stallProbe: diagnostic. A sleeper outside the game threads writes Zomboid/pzbutter/stalls.out when a 2 ms sleep returns\n50 ms or more late, with safepoint, GC and page-fault deltas.");
         r.free("#\n# Dev scene driver. Off by default.");

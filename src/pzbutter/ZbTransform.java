@@ -33,9 +33,13 @@ final class ZbTransform implements ClassFileTransformer {
         String id() { return cls.substring(cls.lastIndexOf('.') + 1) + "." + method; }
     }
 
-    private static final ClassDesc HOOKS = ClassDesc.of("pzbutter.ZbHooks");
+    private static final ClassDesc HOOKS = ClassDesc.of("pzbutter.ZbHooks"), SCAN = ClassDesc.of("pzbutter.ZbScan");
+    private static final String PE = "me.zed_0xff.zombie_buddy.PatchEngine", EX = "me.zed_0xff.zombie_buddy.Exposer";
     static final List<Site> SITES = List.of(
-        new Site("me.zed_0xff.zombie_buddy.Loader", "loadMods", "(Ljava/util/List;)V", "zbSeamProbe|bootSampler|bootDirCache", HOOKS, "loadModsEnter"));
+        new Site("me.zed_0xff.zombie_buddy.Loader", "loadMods", "(Ljava/util/List;)V", "zbSeamProbe|bootSampler|bootDirCache", HOOKS, "loadModsEnter"),
+        new Site(PE, "collectPatches", "(Ljava/lang/String;Ljava/lang/ClassLoader;)Ljava/util/List;", "zbScanCache", SCAN, "patches"),
+        new Site(EX, "exposeClass", "(Ljava/lang/Class;Ljava/lang/String;)V", "zbScanCache", SCAN, "onExpose"),
+        new Site(EX, "addClassWithGlobalLuaMethod", "(Ljava/lang/Class;)V", "zbScanCache", SCAN, "onGlobal"));
 
     /** A site key may name several settings keys joined by '|'; any one that is on arms the site. */
     static boolean armed(String key) {
@@ -107,6 +111,7 @@ final class ZbTransform implements ClassFileTransformer {
     /** Adds the transformer when a site's key is on, then retransforms the site classes that are already loaded, in one batch. */
     static void install(Instrumentation inst) {
         boolean any = false;
+        try { ZbScan.guard.arm(); } catch (Throwable t) { Log.say("zbScanCache arm " + t); }
         for (Site s : SITES) { boolean on = armed(s.key()); status.put(s.id(), on ? "waiting" : "off"); any |= on; }
         if (!any || inst == null) return;
         try { inst.addTransformer(new ZbTransform(SITES), true); }

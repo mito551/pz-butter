@@ -73,6 +73,7 @@ public final class SelfTest {
         BootSamplerTest.run();
         BootDirsTest.run();
         BootDirPatchesTest.run();
+        ZbScanTest.run();
         BoostTest.run();
         CpuTest.run();
         ZombieTest.run();
