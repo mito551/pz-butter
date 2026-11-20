@@ -27,7 +27,7 @@ final class PresentLog {
     }
 
     static void init() {
-        if (Settings.enabled && Settings.frameLog) openLogs(new File(System.getProperty("user.home"), "Zomboid/pzbutter"));
+        if (Settings.enabled && Settings.frameLog) openLogs(Dirs.out(""));
         if (Settings.flag("frameStartGate")) { guard.on = true; FrameStamps.guard.on = true; }   // swap timing without the log
     }
 
@@ -40,7 +40,7 @@ final class PresentLog {
             FrameStamps.guard.on = true;
         } catch (Throwable t) {
             close();
-            System.out.println("[PZButter] delivery logs not opened: " + t);
+            Log.say("delivery logs not opened: " + t);
         }
     }
 

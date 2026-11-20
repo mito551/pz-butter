@@ -31,7 +31,7 @@ final class StallProbe {
     }
 
     static void init() {
-        guard.on = Settings.flag("stallProbe");
+        guard.arm();
         if (!guard.on) return;
         Thread t = new Thread(StallProbe::loop, "PZButter stall");
         t.setDaemon(true);
@@ -119,9 +119,8 @@ final class StallProbe {
     private static void write(String line) {
         try {
             Path f = stallsPath;
-            if (f == null) f = new File(System.getProperty("user.home"), "Zomboid/pzbutter/stalls.out").toPath();
-            Files.createDirectories(f.getParent());
-            try (FileWriter w = new FileWriter(f.toFile(), true)) { w.write(line + "\n"); }
+            if (f == null) f = Dirs.out("stalls.out").toPath();
+            LogSink.append(f.toFile(), line);
         } catch (Throwable t) { guard.fail(t); }
     }
 }

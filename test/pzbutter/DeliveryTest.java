@@ -589,15 +589,11 @@ final class DeliveryTest {
         Settings.load(f);
         Settings.load(write(readAll(f).replace("enabled=false", "enabled=true")));
         assert Settings.enabled;
-        for (String k : FLAGS) assert Settings.flag(k) == ON_BY_DEFAULT.contains(k) : k;
+        for (String k : FLAGS) assert Settings.flag(k) == Settings.ON_BY_DEFAULT.contains(k) : k;
         for (String k : MODES) assert Settings.mode(k).equals("off") : k;
         assert Settings.num("presentPacingMaxPct", -1, 0, 1000) == 100 && Settings.num("aimHoldMs", -1, 0, 5000) == 150;
         assert readAll(f).contains("frameStartGate=true") && readAll(f).contains("vrrCap=false") && readAll(f).contains("gpuMaxFrames=2");
     }
-
-    // passed in game (Task 13) and switched on by the user: on when the key is missing, but never without the master
-    static final java.util.Set<String> ON_BY_DEFAULT = java.util.Set.of("limiterSleep", "keyboardFresh", "frameStartGate",
-        "vsyncAdaptive");   // inputLatch and reflexSleep measured worse than off (S6, 2026-11-12)
 
     // gpuMaxFrames defaults to 2 (user, 2026-10-21), and like every feature never acts without the master switch
     static void gpuQueueDefault() {
@@ -626,7 +622,7 @@ final class DeliveryTest {
 
     static void settingsDefaultsOn() {
         Settings.load(write("enabled=true\n"));
-        for (String k : FLAGS) assert Settings.flag(k) == ON_BY_DEFAULT.contains(k) : k;
+        for (String k : FLAGS) assert Settings.flag(k) == Settings.ON_BY_DEFAULT.contains(k) : k;
         Settings.load(write("enabled=false\nlimiterSleep=true\n"));
         assert !Settings.flag("limiterSleep");
         Settings.load(write("enabled=true\nlimiterSleep=false\n"));
@@ -711,7 +707,7 @@ final class DeliveryTest {
         Settings.load(write("enabled=true\npresentPacingMaxPct=9999\ngpuMaxFrames=abc\n"));
         assert Settings.num("presentPacingMaxPct", 100, 10, 1000) == 1000;
         assert Settings.num("gpuMaxFrames", 0, 0, 8) == 0;
-        assert Settings.num("missingKey", 7, 0, 8) == 7;
+        assert Settings.num("soundTickHz", 7, 0, 8) == 7;
     }
 
     // master switch off: every feature reads as off, whatever its own key says

@@ -70,7 +70,7 @@ final class AudioLimiter {
         if (!claim()) return;
         Path lib = findLibrary(System.getProperty("java.library.path"), System.getProperty("os.name"));
         if (lib == null) {
-            System.out.println("[PZButter] audioLimiter: libfmod not found on java.library.path");
+            Log.say("audioLimiter: libfmod not found on java.library.path");
             return;
         }
         if (fmod == null) fmod = new Fmod(Linker.nativeLinker(), SymbolLookup.libraryLookup(lib, Arena.global()));
@@ -104,13 +104,13 @@ final class AudioLimiter {
             }
 
             if (!ok("FMOD_ChannelGroup_AddDSP", (int) f.addDsp.invokeExact(cg, 0, dsp))) return;
-            System.out.println("[PZButter] audioLimiter: on, ceiling " + ceilingDb + " dB, stereo fold " + foldState);
+            Log.say("audioLimiter: on, ceiling " + ceilingDb + " dB, stereo fold " + foldState);
         }
     }
 
     private static boolean ok(String call, int result) {
         if (result == 0) return true;
-        System.out.println("[PZButter] audioLimiter: " + call + " failed (" + result + ")");
+        Log.say("audioLimiter: " + call + " failed (" + result + ")");
         return false;
     }
 

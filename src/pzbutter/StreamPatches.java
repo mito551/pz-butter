@@ -3,14 +3,15 @@ package pzbutter;
 import me.zed_0xff.zombie_buddy.Patch;
 import me.zed_0xff.zombie_buddy.Patch.OnExit;
 
+@On(Threads.Kind.ANY)
 public final class StreamPatches {
     private StreamPatches() {}
 
     public static final Guard hotsaveGuard = new Guard("hotsaveIntervalSec");
 
     public static void init() {
-        ChunkPacer.init();
-        StreamWake.init();
+        Features.run("ChunkPacer", ChunkPacer::init);
+        Features.run("StreamWake", StreamWake::init);
         try {
             int sec = Settings.num("hotsaveIntervalSec", 0, 0, 600);
             hotsaveGuard.on = Settings.enabled && sec > 0;
@@ -28,6 +29,7 @@ public final class StreamPatches {
     }
 
     @Patch(className = "zombie.iso.IsoChunkMap", methodName = "updateInternal")
+    @Uses({"chunkHandoffDivisor", "chunkHandoffFrameBudgetUs"})
     public static class ChunkUpdate {
         @Patch.OnEnter
         public static void enter() { ChunkPacer.enter(); }
@@ -37,6 +39,7 @@ public final class StreamPatches {
     }
 
     @Patch(className = "zombie.iso.IsoChunk", methodName = "doLoadGridsquare")
+    @Uses({"chunkHandoffDivisor", "chunkHandoffFrameBudgetUs"})
     public static class Join {
         @Patch.OnEnter
         public static void enter() { ChunkPacer.joinStart(); }
@@ -46,6 +49,7 @@ public final class StreamPatches {
     }
 
     @Patch(className = "zombie.iso.IsoChunk", methodName = "loadInMainThread")
+    @Uses({"handoffRecalcFast"})
     public static class RecalcMemoWindow {
         @Patch.OnEnter
         public static void enter() { RecalcMemo.enter(); }
@@ -55,6 +59,7 @@ public final class StreamPatches {
     }
 
     @Patch(className = "zombie.iso.IsoGridSquare", methodName = "RecalcProperties")
+    @Uses({"handoffRecalcFast"})
     public static class RecalcProperties {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self) {
@@ -69,24 +74,28 @@ public final class StreamPatches {
     }
 
     @Patch(className = "zombie.iso.WorldStreamer", methodName = "addJob")
+    @Uses({"wake", "streamTiming"})
     public static class WakeJobAdded {
         @Patch.OnExit
         public static void exit() { try { StreamWake.jobAdded(); } catch (Throwable t) { StreamWake.guard.fail(t); } }
     }
 
     @Patch(className = "zombie.iso.WorldStreamer", methodName = "DoChunkAlways")
+    @Uses({"streamTiming"})
     public static class WakePickup {
         @Patch.OnEnter
         public static void enter() { try { StreamWake.pickup(); } catch (Throwable t) { StreamWake.guard.fail(t); } }
     }
 
     @Patch(className = "zombie.util.CappedConcurrentQueue", methodName = "poll")
+    @Uses({"chunkHandoffDivisor", "chunkHandoffFrameBudgetUs"})
     public static class Poll {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object queue) { return ChunkPacer.onPoll(queue); }
     }
 
     @Patch(className = "zombie.iso.IsoChunkMap", methodName = "<init>")
+    @Uses({"hotsaveIntervalSec"})
     public static class HotSaveInit {
         @Patch.OnExit
         public static void exit(@Patch.This Object self) { onHotSaveInit(self); }
@@ -131,7 +140,7 @@ public final class StreamPatches {
         if (veh) {
             long checked = VehicleFixes.animChecked;
             long skipped = VehicleFixes.animSkipped;
-            if (checked > 0) System.out.println("[PZButter] vehicle parts: " + skipped + " of " + checked + " parked-part updates skipped");
+            if (checked > 0) Log.say("vehicle parts: " + skipped + " of " + checked + " parked-part updates skipped");
             long f = FrameClock.frameNo;
             VehicleFixes.animStates.entrySet().removeIf(e -> f - e.getValue().seen > 1800);
             VehicleFixes.animChecked = 0;
@@ -142,7 +151,7 @@ public final class StreamPatches {
             long s = RecalcMemo.recalcSkipped;
             RecalcMemo.recalcRun = 0;
             RecalcMemo.recalcSkipped = 0;
-            if (r + s > 0) System.out.println("[PZButter] handoff recalc: " + r + " run, " + s + " skipped");
+            if (r + s > 0) Log.say("handoff recalc: " + r + " run, " + s + " skipped");
         }
         if (stream) {
             long n = StreamWake.latencyCount;
@@ -151,13 +160,13 @@ public final class StreamPatches {
             StreamWake.latencyCount = 0;
             StreamWake.latencySumNs = 0;
             StreamWake.latencyMaxNs = 0;
-            if (n > 0) System.out.println("[PZButter] stream latency: mean " + (sum / n / 1000L) + " us, max " + (max / 1000L) + " us (" + n + " pickups)");
+            if (n > 0) Log.say("stream latency: mean " + (sum / n / 1000L) + " us, max " + (max / 1000L) + " us (" + n + " pickups)");
         }
         if (StreamWake.guard.on) {
             long sl = StreamWake.sleeps, w = StreamWake.woken;
             StreamWake.sleeps = 0;
             StreamWake.woken = 0;
-            System.out.println("[PZButter] wake: " + sl + " streamer sleeps, " + w + " ended early by a queued job" + (StreamWake.transformState ? "" : " (transform off: " + StreamWake.transformReason + ")"));
+            Log.say("wake: " + sl + " streamer sleeps, " + w + " ended early by a queued job" + (StreamWake.transformState ? "" : " (transform off: " + StreamWake.transformReason + ")"));
         }
     }
 }

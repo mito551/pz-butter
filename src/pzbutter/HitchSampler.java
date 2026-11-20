@@ -34,7 +34,7 @@ final class HitchSampler {
     private static volatile double medianMs;
 
     static void init() {
-        guard.on = Settings.flag("hitchSampler");
+        guard.arm();
         if (!guard.on) return;
         Thread t = new Thread(HitchSampler::loop, "PZButter hitch");
         t.setDaemon(true);
@@ -122,9 +122,8 @@ final class HitchSampler {
                 + " lua=" + LuaTiming.currentFunction()
                 + " main=" + mainFrames;
             Path f = hitchesPath;
-            if (f == null) f = new File(System.getProperty("user.home"), "Zomboid/pzbutter/hitches.out").toPath();
-            Files.createDirectories(f.getParent());
-            try (FileWriter w = new FileWriter(f.toFile(), true)) { w.write(line + "\n"); }
+            if (f == null) f = Dirs.out("hitches.out").toPath();
+            LogSink.append(f.toFile(), line);
         } catch (Throwable t) { ServerTick.luaGuard.fail(t); }
     }
 
@@ -191,9 +190,8 @@ final class HitchSampler {
                 + " main=" + mainFrames
                 + " render=" + renderFrames;
             Path f = hitchesPath;
-            if (f == null) f = new File(System.getProperty("user.home"), "Zomboid/pzbutter/hitches.out").toPath();
-            Files.createDirectories(f.getParent());
-            try (FileWriter w = new FileWriter(f.toFile(), true)) { w.write(line + "\n"); }
+            if (f == null) f = Dirs.out("hitches.out").toPath();
+            LogSink.append(f.toFile(), line);
         } catch (Throwable t) { guard.fail(t); }
     }
 

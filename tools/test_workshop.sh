@@ -31,9 +31,9 @@ else
     cat "$TMP/signed.log"
 fi
 if [[ -f "$TMP/out/PZButter/preview.png" && -f "$TMP/out/PZButter/workshop.txt" ]]; then ok previewAndText; else bad previewAndText; fi
-grep -q '^title=\[B42\] Butter Frames (Comprehensive' "$TMP/out/PZButter/workshop.txt" && ok title || bad title
+grep -q '^title=\[B42\] Butter Smooth Frames (Comprehensive' "$TMP/out/PZButter/workshop.txt" && ok title || bad title
 grep -q '^tags=Build 42;Misc$' "$TMP/out/PZButter/workshop.txt" && ok tags || bad tags
-grep -q '^description=Butter Frames is' "$TMP/out/PZButter/workshop.txt" && ok description || bad description
+grep -q '^description=Butter Smooth Frames is' "$TMP/out/PZButter/workshop.txt" && ok description || bad description
 [[ ! -e "$TMP/out/PZButter/Contents/mods/PZButter/common/.keep" ]] && ok noKeep || bad noKeep
 [[ ! -e "$TMP/out/PZButter/Contents/mods/PZButter/42/test-notes.txt" ]] && ok noTestFiles || bad noTestFiles
 [[ -f "$TMP/out/PZButter/Contents/mods/PZButter/42/media/java/common/PZButter.jar.zbs" ]] && ok signatureKept || bad signatureKept
@@ -45,11 +45,16 @@ printf 'id=PZButter_CompanionDogs\nrequire=\\CompanionDogs\nloadModAfter=Compani
 mkdir -p "$TMP/build/mod/PZButter_VES/42"
 printf 'id=PZButter_VES\nrequire=\\VES\nloadModAfter=VES\n' > "$TMP/build/mod/PZButter_VES/42/mod.info"
 echo "PZButter_VES" > "$TMP/build/mod/UNSHIPPED"
+mkdir -p "$TMP/build/mod/PZButter_Mods/42/media/lua" "$TMP/build/mod/PZButter_OldShim/42"
+printf 'id=PZButter_OldShim\nrequire=\\PZButter_Mods,\\VES\nloadModAfter=VES\n' > "$TMP/build/mod/PZButter_OldShim/42/mod.info"
+printf 'id=PZButter_Mods\nrequire=\\ZombieBuddy,\\PZButter\nloadModAfter=PZButter,damnlib\n' > "$TMP/build/mod/PZButter_Mods/42/mod.info"
 PZ_BUILD_MOD="$BUILD" "$TOOLS/workshop.sh" "$TMP/out" >"$TMP/fix.log" 2>&1
 if [[ $? -eq 0 && -f "$TMP/out/PZButter/Contents/mods/PZButter_CompanionDogs/42/mod.info" ]]; then ok fixModPacked; else bad fixModPacked; cat "$TMP/fix.log"; fi
 [[ ! -e "$TMP/out/PZButter/Contents/mods/PZButter_CompanionDogs/upstream" ]] && ok fixModNoUpstream || bad fixModNoUpstream
 [[ ! -e "$TMP/out/PZButter/Contents/mods/PZButter_VES" ]] && ok unshippedLeftOut || bad unshippedLeftOut
 grep -q 'PZButter_CompanionDogs (standalone)' "$TMP/out/PZButter/workshop.txt" && ok fixModListed || bad fixModListed
+grep -q 'PZButter_Mods (needs PZ Butter)' "$TMP/out/PZButter/workshop.txt" && ok modsListed || bad modsListed
+grep -q 'PZButter_OldShim (moved into Butter Smooth Mods)' "$TMP/out/PZButter/workshop.txt" && ok shimListed || bad shimListed
 
 BUILD2="$TMP/build2/mod/PZButter"
 make_build "$BUILD2" no

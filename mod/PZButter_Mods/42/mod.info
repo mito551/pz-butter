@@ -1,0 +1,7 @@
+id=PZButter_Mods
+name=Butter Smooth Mods
+description=Performance patches for other mods, one module per target. A module runs whenever its target mod is enabled and stays inactive when it is absent.
+modversion=0.1
+versionMin=42.21
+require=\ZombieBuddy,\PZButter
+loadModAfter=PZButter,damnlib,tsarslib

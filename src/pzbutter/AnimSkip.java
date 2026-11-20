@@ -24,10 +24,10 @@ public final class AnimSkip {
     public static volatile int offEvery = 8;
 
     public static void init() {
-        distGuard.on = Settings.flag("zombieAnimDistantSkip");
+        distGuard.arm();
         distTiles = Settings.num("zombieAnimDistantTiles", 50, 1, 10000);
         distEvery = Settings.num("zombieAnimDistantEvery", 4, 1, 1000);
-        offGuard.on = Settings.flag("zombieBoneSkipOffscreen");
+        offGuard.arm();
         offEvery = Settings.num("zombieBoneSkipOffscreenEvery", 8, 1, 1000);
     }
 

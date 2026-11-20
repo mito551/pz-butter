@@ -32,7 +32,7 @@ final class SmartRelease {
     /** Old results given back, and old results left in the pool (already there). */
     static long released, skipped;
 
-    static void init() { guard.on = Settings.flag("smartTextureRelease"); }
+    static void init() { guard.arm(); }
 
     /** TextureCombiner.getFBO(II), private: the pool entry of one size, or null. */
     private static MethodHandle getFBO;

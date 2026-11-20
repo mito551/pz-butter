@@ -11,6 +11,7 @@ import zombie.ui.UIManager;
  * UI hooks, one holder per game method; each advice is one call to a public static method here
  * (advice is inlined into the game class, so it may only reach public members).
  */
+@On(Threads.Kind.ANY)
 public final class UiPatches {
     private UiPatches() {}
 
@@ -46,7 +47,7 @@ public final class UiPatches {
 
     /** TextManager.MeasureStringX entry: the cached width, or null to measure. */
     public static Object cachedWidth(Object textManager, Object font, String text) {
-        if (!TextWidths.on || !widthGuard.on || text == null || Thread.currentThread() != FrameClock.mainThread) return null;
+        if (!TextWidths.on || !widthGuard.on || text == null || !Threads.main()) return null;
         try {
             Object f = ((TextManager) textManager).getFontFromEnum((UIFont) font);
             return f == null ? null : TextWidths.get(f, text);
@@ -55,7 +56,7 @@ public final class UiPatches {
 
     /** TextManager.MeasureStringX exit after a real measurement: keep it, unless a font is still loading. */
     public static void storeWidth(Object textManager, Object font, String text, int width) {
-        if (!TextWidths.on || !widthGuard.on || text == null || Thread.currentThread() != FrameClock.mainThread) return;
+        if (!TextWidths.on || !widthGuard.on || text == null || !Threads.main()) return;
         try {
             TextManager tm = (TextManager) textManager;
             if (tm.isAnyFontLoading()) return;
@@ -71,6 +72,8 @@ public final class UiPatches {
     public static void onFontsLoaded() { fontsLoaded++; TextWidths.clear(); UiRetain.bumpEpoch(); }
 
     @Patch(className = "zombie.ui.TextManager", methodName = "MeasureStringX")
+    @Uses({"textWidthCache"})
+    @On(Threads.Kind.MAIN)
     public static class MeasureX {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self, @Patch.Argument(0) Object font, @Patch.Argument(1) String text,
@@ -88,12 +91,14 @@ public final class UiPatches {
     }
 
     @Patch(className = "zombie.ui.TextManager", methodName = "Init")
+    @Uses({"textWidthCache", "uiRetained", "uiRetainCheck", "mapStreetMemo", "mapStreetCache"})
     public static class FontsInit {
         @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
         public static void exit() { onFontsLoaded(); }
     }
 
     @Patch(className = "zombie.ui.UIElement", methodName = "update")
+    @Uses({"uiTickStagger"})
     public static class Update {
         @Patch.OnEnter
         public static void enter(@Patch.This Object element) { onUpdateEnter(element); }
@@ -106,7 +111,7 @@ public final class UiPatches {
 
     /** UIManager.render entry: one UI frame starts. */
     public static void onUiRenderEnter() {
-        if (UiRetain.any) UiRetain.frameStart();
+        if (UiRetain.any) try { UiRetain.frameStart(); } catch (Throwable t) { UiRetain.fail(t); }
         if (!UiTiming.guard.on) return;
         try { UiTiming.uiEnter(); } catch (Throwable t) { UiTiming.guard.fail(t); }
     }
@@ -156,7 +161,7 @@ public final class UiPatches {
             try { UiCensus.noteCall(UiCensus.methodName(caller)); } catch (Throwable t) { UiCensus.guard.fail(t); }
         }
         if (UiRetain.noting) { try { UiRetain.noteCall(caller, self, args); } catch (Throwable t) { UiRetain.fail(t); } }
-        if (UiRetain.any) UiRetain.callTrackEnter(self);
+        if (UiRetain.any) try { UiRetain.callTrackEnter(self); } catch (Throwable t) { UiRetain.fail(t); }
     }
 
     /** MethodCaller.call exit, also when it threw. */
@@ -170,7 +175,7 @@ public final class UiPatches {
     /** ReturnValues.push entry: a Java answer for Lua. An array is the varargs overload, which pushes each element itself. */
     public static void onJavaAnswer(Object answer) {
         if (UiRetain.noting) { try { UiRetain.noteAnswer(answer); } catch (Throwable t) { UiRetain.fail(t); } }
-        if (UiRetain.any) UiRetain.callTrackAnswer();
+        if (UiRetain.any) try { UiRetain.callTrackAnswer(); } catch (Throwable t) { UiRetain.fail(t); }
         if (!UiCensus.active() || answer instanceof Object[]) return;
         try { UiCensus.noteRead(UiCensus.currentCall(), answer); } catch (Throwable t) { UiCensus.guard.fail(t); }
     }
@@ -203,6 +208,8 @@ public final class UiPatches {
     public static void onResize() { UiRetain.onResize(); }
 
     @Patch(className = "se.krka.kahlua.integration.expose.caller.MethodCaller", methodName = "call")
+    @Uses({"uiCensus", "uiRetained", "uiRetainCheck"})
+    @On(Threads.Kind.MAIN)
     public static class JavaCall {
         @Patch.OnEnter
         public static void enter(@Patch.This Object caller, @Patch.Argument(0) Object self, @Patch.Argument(2) Object args) {
@@ -214,30 +221,40 @@ public final class UiPatches {
     }
 
     @Patch(className = "se.krka.kahlua.integration.expose.ReturnValues", methodName = "push")
+    @Uses({"uiCensus", "uiRetained", "uiRetainCheck"})
+    @On(Threads.Kind.MAIN)
     public static class JavaAnswer {
         @Patch.OnEnter
         public static void enter(@Patch.Argument(0) Object answer) { onJavaAnswer(answer); }
     }
 
     @Patch(className = "se.krka.kahlua.stdlib.OsLib", methodName = "call")
+    @Uses({"uiCensus", "uiRetained", "uiRetainCheck"})
+    @On(Threads.Kind.MAIN)
     public static class OsCall {
         @Patch.OnEnter
         public static void enter() { onVolatileCall(); }
     }
 
     @Patch(className = "se.krka.kahlua.stdlib.RandomLib", methodName = "call")
+    @Uses({"uiCensus", "uiRetained", "uiRetainCheck"})
+    @On(Threads.Kind.MAIN)
     public static class RandomCall {
         @Patch.OnEnter
         public static void enter() { onVolatileCall(); }
     }
 
     @Patch(className = "zombie.ui.UIElement", methodName = "DrawItemIcon")
+    @Uses({"uiCensus", "uiRetained", "uiRetainCheck"})
+    @On(Threads.Kind.MAIN)
     public static class ItemIcon {
         @Patch.OnEnter
         public static void enter(@Patch.Argument(0) Object item) { onItemIcon(item); }
     }
 
     @Patch(className = "zombie.ui.UIManager", methodName = "render")
+    @Uses({"uiTiming", "uiRetained", "uiRetainCheck"})
+    @On(Threads.Kind.MAIN)
     public static class UiRender {
         @Patch.OnEnter
         public static void enter() { onUiRenderEnter(); }
@@ -247,6 +264,8 @@ public final class UiPatches {
     }
 
     @Patch(className = "zombie.ui.UIElement", methodName = "render")
+    @Uses({"uiTiming", "uiCensus", "uiRetained", "uiRetainCheck"})
+    @On(Threads.Kind.MAIN)
     public static class ElementRender {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object element, @Patch.Local("r") Object r) {
@@ -261,30 +280,36 @@ public final class UiPatches {
     }
 
     @Patch(className = "zombie.core.logger.ExceptionLogger", methodName = "logException")
+    @Uses({"uiRetained", "uiRetainCheck"})
+    @On(Threads.Kind.MAIN)
     public static class LuaError {
         @Patch.OnEnter
         public static void enter() { onLuaError(); }
     }
 
     @Patch(className = "zombie.ui.UIManager", methodName = "resize")
+    @Uses({"uiRetained", "uiRetainCheck"})
     public static class Resize {
         @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
         public static void exit() { onResize(); }
     }
 
     @Patch(className = "zombie.core.textures.Texture", methodName = "destroy")
+    @Uses({"uiRetained", "uiRetainCheck"})
     public static class TexDestroy {
         @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
         public static void exit() { onEpochEvent(); }
     }
 
     @Patch(className = "zombie.core.textures.Texture", methodName = "reload")
+    @Uses({"uiRetained", "uiRetainCheck"})
     public static class TexReload {
         @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
         public static void exit() { onEpochEvent(); }
     }
 
     @Patch(className = "zombie.core.Core", methodName = "setOptionUIFBO")
+    @Uses({"uiRetained", "uiRetainCheck"})
     public static class OptionFbo {
         @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
         public static void exit() { onEpochEvent(); }
@@ -296,7 +321,7 @@ public final class UiPatches {
 
     static void initPlain() {
         try {
-            plainGuard.on = Settings.flag("translatorPlainText");
+            plainGuard.arm();
         } catch (Throwable t) {
             plainGuard.fail(t);
         }
@@ -314,6 +339,7 @@ public final class UiPatches {
     }
 
     @Patch(className = "zombie.core.Translator", methodName = "reportMissingArgumentsFromPastAbuse")
+    @Uses({"translatorPlainText"})
     public static class PlainText {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(1) String text, @Patch.Argument(2) Object[] args, @Patch.Local("r") Object r) {
@@ -340,7 +366,7 @@ public final class UiPatches {
 
     static void initSkip() {
         try {
-            skipGuard.on = Settings.flag("uiElementUpdateSkip");
+            skipGuard.arm();
         } catch (Throwable t) {
             skipGuard.fail(t);
         }
@@ -357,6 +383,7 @@ public final class UiPatches {
     }
 
     @Patch(className = "zombie.ui.UIElement", methodName = "update")
+    @Uses({"uiElementUpdateSkip"})
     public static class ElementUpdate {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This zombie.ui.UIElement self) {

@@ -1,6 +1,6 @@
-name=PZ Butter fix: Project Viewpoint QOL Legacy
+name=Butter Smooth for Project Viewpoint QOL Legacy (no changes; safe to remove)
 id=PZButter_ProjectViewpointQOLLegacy
 versionMin=42.21
 require=\ZombieBuddy,\ProjectViewpointQOLLegacy0.1.6
-description=Placeholder for a Project Viewpoint QOL Legacy patch: ships only PZ Butter's shared claim protocol and changes nothing yet.
+description=Placeholder for a Project Viewpoint QOL Legacy patch. Changes nothing; safe to remove.
 loadModAfter=ProjectViewpointQOLLegacy0.1.6

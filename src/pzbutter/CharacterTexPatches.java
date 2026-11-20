@@ -17,6 +17,8 @@ import zombie.core.textures.TextureCombinerShaderParam;
  * strings per call; we build each once per (mask array identity, part index) and
  * re-run the same short stock bodies with the cached string.
  */
+@Uses({"characterTexturePaths"})
+@On(Threads.Kind.ANY)
 public final class CharacterTexPatches {
     private CharacterTexPatches() {}
 
@@ -24,7 +26,7 @@ public final class CharacterTexPatches {
 
     static void init() {
         try {
-            guard.on = Settings.flag("characterTexturePaths");
+            guard.arm();
         } catch (Throwable t) {
             guard.fail(t);
         }

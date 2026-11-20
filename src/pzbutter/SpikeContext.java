@@ -40,7 +40,7 @@ public final class SpikeContext {
     private static double curKmh;
 
     static void init() {
-        guard.on = Settings.flag("spikeContext");
+        guard.arm();
         thresholdMs = Settings.num("spikeThresholdMs", 50, 1, 10_000);
         windowMs = Settings.num("spikeContextWindowMs", 750, 0, 60_000);
     }
@@ -113,11 +113,8 @@ public final class SpikeContext {
     private static void write(long epochMs, long frameNo, double ms, String context) {
         try {
             Path f = spikesPath;
-            if (f == null) f = new File(System.getProperty("user.home"), "Zomboid/pzbutter/spikes.out").toPath();
-            Files.createDirectories(f.getParent());
-            try (FileWriter w = new FileWriter(f.toFile(), true)) {
-                w.write(epochMs + " " + frameNo + " " + Math.round(ms) + " " + context + "\n");
-            }
+            if (f == null) f = Dirs.out("spikes.out").toPath();
+            LogSink.append(f.toFile(), epochMs + " " + frameNo + " " + Math.round(ms) + " " + context);
         } catch (Throwable t) { guard.fail(t); }
     }
 
@@ -137,7 +134,7 @@ public final class SpikeContext {
 
     static String summary() {
         int n = driving + moving + chunk + menu + uncat;
-        return "[PZButter] spikes: " + n + " (driving " + driving + ", moving " + moving + ", chunk " + chunk
+        return Log.PREFIX + "spikes: " + n + " (driving " + driving + ", moving " + moving + ", chunk " + chunk
             + ", menu " + menu + ", uncat " + uncat + "), streamBurst " + streamBurst;
     }
 

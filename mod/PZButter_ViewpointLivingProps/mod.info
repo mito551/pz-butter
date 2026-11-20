@@ -1,4 +1,4 @@
-name=PZ Butter fix: ViewpointLivingProps (from VLP_Perf)
+name=Butter Smooth for ViewpointLivingProps
 id=PZButter_ViewpointLivingProps
 versionMin=42.20
 require=\Viewpoint,\ViewpointLivingProps

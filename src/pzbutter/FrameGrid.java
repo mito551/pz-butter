@@ -95,7 +95,7 @@ public final class FrameGrid {
         nextMinuteNs = nowNs + 60_000_000_000L;
         int n = ringCount;
         System.out.println(String.format(java.util.Locale.ROOT,
-            "[PZButter] frame clock: %d frames snapped, %d left stock below the cap, frame-to-frame change p90 %.1f %% stock vs %.1f %% snapped, max carry %.2f ms (%s grid %.2f ms)",
+            Log.PREFIX + "frame clock: %d frames snapped, %d left stock below the cap, frame-to-frame change p90 %.1f %% stock vs %.1f %% snapped, max carry %.2f ms (%s grid %.2f ms)",
             snapped - belowCap, belowCap, 100 * p90(stockRel, n), 100 * p90(snapRel, n), maxCarryMs, lastQuantized ? "vsync" : "cap", lastPeriodNs / 1e6));
         snapped = 0;
         belowCap = 0;

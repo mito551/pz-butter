@@ -28,23 +28,23 @@ final class DevAudit {
         if (mode == null) return;
         try {
             Instrumentation inst = ZbAccess.instrumentation();
-            if (inst == null) { System.out.println("[PZButter] patchAudit " + where + ": no ZombieBuddy Instrumentation"); return; }
+            if (inst == null) { Log.say("patchAudit " + where + ": no ZombieBuddy Instrumentation"); return; }
             var loaded = new HashMap<String, Class<?>>();
             for (Class<?> c : inst.getAllLoadedClasses()) loaded.put(c.getName(), c);
             for (String name : CLASSES) {
                 Class<?> c = loaded.get(name);
-                System.out.println("[PZButter] patchAudit " + where + ": " + name + " loaded=" + (c != null)
+                Log.say("patchAudit " + where + ": " + name + " loaded=" + (c != null)
                     + (c == null ? "" : " modifiable=" + inst.isModifiableClass(c) + " loader=" + c.getClassLoader()));
             }
             if (!"retransform".equals(mode) || !"main".equals(where)) return;
             for (String name : CLASSES) {
                 Class<?> c = loaded.get(name);
                 if (c == null || !inst.isModifiableClass(c)) continue;
-                try { inst.retransformClasses(c); System.out.println("[PZButter] patchAudit retransform " + name + ": ok"); }
-                catch (Throwable t) { System.out.println("[PZButter] patchAudit retransform " + name + ": " + t); }
+                try { inst.retransformClasses(c); Log.say("patchAudit retransform " + name + ": ok"); }
+                catch (Throwable t) { Log.say("patchAudit retransform " + name + ": " + t); }
             }
         } catch (Throwable t) {
-            System.out.println("[PZButter] patchAudit " + where + ": " + t);
+            Log.say("patchAudit " + where + ": " + t);
         }
     }
 }

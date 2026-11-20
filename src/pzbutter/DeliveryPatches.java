@@ -30,6 +30,7 @@ import zombie.input.MouseStateCache;
  * (ZombieBuddy gives no order between separate advices on one method). ZombieBuddy inlines advice into the
  * game class, so each advice is one call to a public static method here; those do the work and catch Throwable.
  */
+@On(Threads.Kind.ANY)
 public final class DeliveryPatches {
     private DeliveryPatches() {}
 
@@ -95,7 +96,7 @@ public final class DeliveryPatches {
         if (!gateBound) {
             gateBound = true;
             rendererStates = Game.field(SpriteRenderer.class, "states", zombie.core.sprite.SpriteRendererStates.class);
-            if (rendererStates == null) { InputLatch.gate = false; System.out.println("[PZButter] frameStartGate off: states field not found"); }
+            if (rendererStates == null) { InputLatch.gate = false; Log.say("frameStartGate off: states field not found"); }
         }
         return rendererStates != null;
     }
@@ -152,9 +153,11 @@ public final class DeliveryPatches {
 
     /** RenderThread.flushInvokeQueue entry (render thread, every loop pass and every wake while waiting). */
     public static void onRenderFlush() {
-        if (Cores.guard.on) Cores.pinOnce();
-        if (!InputLatch.guard.on || !InputLatch.latch || !InputLatch.pending()) return;
-        serveInputRequest();
+        if (Cores.guard.on) try { Cores.pinOnce(); } catch (Throwable t) { Cores.guard.fail(t); }
+        try {
+            if (!InputLatch.guard.on || !InputLatch.latch || !InputLatch.pending()) return;
+            serveInputRequest();
+        } catch (Throwable t) { InputLatch.guard.fail(t); }
     }
 
     /** Render thread: pump events and re-poll keyboard and mouse (merged), then mark the request served. */
@@ -195,12 +198,12 @@ public final class DeliveryPatches {
     }
 
     /** MainThread.invokeOnMainThread / invokeQueryOnMainThread / queueInvokeOnMainThread entry (any thread). */
-    public static void onMainQueue() { LimiterSleep.wake(); }
+    public static void onMainQueue() { try { LimiterSleep.wake(); } catch (Throwable t) { LimiterSleep.guard.fail(t); } }
 
     /** IngameState.enter exit / exit entry (game thread): reflexBoost. */
     public static void onWorldEnter() { Reflex.enterWorld(); }
 
-    public static void onWorldExit() { Reflex.exitWorld(); }
+    public static void onWorldExit() { try { Reflex.exitWorld(); } catch (Throwable t) { Reflex.boostGuard.fail(t); } }
 
     /** SpriteRenderer.pushFrameDown entry (game thread). */
     public static void onPush() {
@@ -210,7 +213,7 @@ public final class DeliveryPatches {
     }
 
     /** SpriteRenderer.acquireStateForRendering exit (render thread), with the state it returns. */
-    public static void onAcquireEnter() { InputLatch.renderIdle(true); }
+    public static void onAcquireEnter() { try { InputLatch.renderIdle(true); } catch (Throwable t) { InputLatch.guard.fail(t); } }
 
     public static void onAcquire(Object state) {
         if (state != null) InputLatch.renderIdle(false);   // null: still waiting for a frame, so still idle
@@ -282,7 +285,10 @@ public final class DeliveryPatches {
     }
 
     /** SpriteRenderer / RenderThread notifyRenderStateQueue exit (any thread). */
-    public static void onRenderNotify() { RenderIdle.wake(); InputLatch.waitShown.wake(); }
+    public static void onRenderNotify() {
+        try { RenderIdle.wake(); } catch (Throwable t) { RenderIdle.guard.fail(t); }
+        try { InputLatch.waitShown.wake(); } catch (Throwable t) { InputLatch.guard.fail(t); }
+    }
 
     /** Display.swapBuffers entry (render thread): GPU queue limit, the hold, then the swap timing. */
     public static void onSwapStart() {
@@ -311,7 +317,7 @@ public final class DeliveryPatches {
 
     /** Display.swapBuffers exit (render thread). */
     public static void onSwapEnd() {
-        if (Thread.currentThread() != PresentLog.renderThread) return;
+        if (!Threads.render()) return;
         if (PresentLog.guard.on) try { PresentLog.swapEnd(); } catch (Throwable t) { PresentLog.guard.fail(t); }
         if (Reflex.sleepGuard.on) Reflex.onSwap(PresentLog.lastSwapNs);
         if (VblankLock.guard.on) VblankLock.smoothedSwapNs = Reflex.ewma(VblankLock.smoothedSwapNs, PresentLog.lastSwapNs);
@@ -334,7 +340,7 @@ public final class DeliveryPatches {
                 boolean ext = dpy != 0 && GL.createCapabilitiesGLX(dpy).GLX_NV_delay_before_swap;
                 if (!VblankLock.available(ext, platform, GLFW.GLFW_PLATFORM_X11)) {
                     VblankLock.guard.on = false;
-                    System.out.println("[PZButter] vblankLock off: needs GLFW on X11 and GLX_NV_delay_before_swap");
+                    Log.say("vblankLock off: needs GLFW on X11 and GLX_NV_delay_before_swap");
                     return;
                 }
                 glxDisplay = dpy;
@@ -394,7 +400,7 @@ public final class DeliveryPatches {
         if (!Caps.guard.on || !Caps.adaptive) return;
         try {
             boolean tear = GLFW.glfwExtensionSupported("GLX_EXT_swap_control_tear") || GLFW.glfwExtensionSupported("WGL_EXT_swap_control_tear");
-            if (enabled && !tear) System.out.println("[PZButter] vsyncAdaptive: no swap_control_tear, swap interval stays 1");
+            if (enabled && !tear) Log.say("vsyncAdaptive: no swap_control_tear, swap interval stays 1");
             if (Caps.swapInterval(enabled, true, tear) == -1) GLFW.glfwSwapInterval(-1);
         } catch (Throwable t) { Caps.guard.fail(t); }
     }
@@ -452,7 +458,7 @@ public final class DeliveryPatches {
             GLFW.glfwSetWindowAttrib(Display.getWindow(), GLFW.GLFW_AUTO_ICONIFY, GLFW.GLFW_FALSE);
             GLFW.glfwSetWindowMonitor(Display.getWindow(), m, 0, 0, v.width(), v.height(), v.refreshRate());
             Vrr.fullscreenWindowApplied = true;
-            System.out.println("[PZButter] borderlessFullscreen: fullscreen window at " + v.width() + "x" + v.height() + "@" + v.refreshRate());
+            Log.say("borderlessFullscreen: fullscreen window at " + v.width() + "x" + v.height() + "@" + v.refreshRate());
         } catch (Throwable t) { Vrr.guard.fail(t); }
     }
 
@@ -460,6 +466,7 @@ public final class DeliveryPatches {
     public static boolean reportFullscreen(boolean stock) { return stock && !Vrr.fullscreenWindowApplied; }
 
     @Patch(className = "zombie.GameWindow", methodName = "mainThreadStep")
+    @Uses({"limiterSleep", "reflexSleep"})
     public static class Step {
         @Patch.OnEnter
         public static void enter() { onMainThreadStep(); }
@@ -467,30 +474,35 @@ public final class DeliveryPatches {
 
     // anything queued for the main thread wakes the limiter, so callers that wait for it are not held a frame
     @Patch(className = "zombie.MainThread", methodName = "invokeOnMainThread")
+    @Uses({"limiterSleep", "reflexSleep"})
     public static class InvokeWake {
         @Patch.OnEnter
         public static void enter() { onMainQueue(); }
     }
 
     @Patch(className = "zombie.MainThread", methodName = "invokeQueryOnMainThread")
+    @Uses({"limiterSleep", "reflexSleep"})
     public static class QueryWake {
         @Patch.OnEnter
         public static void enter() { onMainQueue(); }
     }
 
     @Patch(className = "zombie.MainThread", methodName = "queueInvokeOnMainThread")
+    @Uses({"limiterSleep", "reflexSleep"})
     public static class QueueWake {
         @Patch.OnEnter
         public static void enter() { onMainQueue(); }
     }
 
     @Patch(className = "zombie.core.SpriteRenderer", methodName = "pushFrameDown")
+    @Uses({"frameStartGate", "presentPacing", "cursorLatch"})
     public static class Push {
         @Patch.OnEnter
         public static void enter() { onPush(); }
     }
 
     @Patch(className = "zombie.core.SpriteRenderer", methodName = "acquireStateForRendering")
+    @Uses({"renderIdleWait", "frameStartGate", "presentPacing", "cursorLatch"})
     public static class Acquire {
         @Patch.OnEnter
         public static void enter() { onAcquireEnter(); }
@@ -500,36 +512,42 @@ public final class DeliveryPatches {
     }
 
     @Patch(className = "zombie.input.GameKeyboard", methodName = "update")
+    @Uses({"inputLatch", "keyboardFresh", "frameStartGate"})
     public static class KeyboardUpdate {
         @Patch.OnEnter
         public static void enter() { onKeyboardUpdate(); }
     }
 
     @Patch(className = "zombie.input.KeyboardStateCache", methodName = "swap")
+    @Uses({"inputLatch"})
     public static class KeyboardSwap {
         @Patch.OnEnter
         public static void enter() { onInputSwap(); }
     }
 
     @Patch(className = "zombie.input.MouseStateCache", methodName = "swap")
+    @Uses({"inputLatch"})
     public static class MouseSwap {
         @Patch.OnEnter
         public static void enter() { onInputSwap(); }
     }
 
     @Patch(className = "zombie.core.opengl.RenderThread", methodName = "flushInvokeQueue")
+    @Uses({"inputLatch"})
     public static class RenderFlush {
         @Patch.OnEnter
         public static void enter() { onRenderFlush(); }
     }
 
     @Patch(className = "zombie.input.KeyboardState", methodName = "poll")
+    @Uses({"inputLatch", "keyboardFresh", "frameStartGate"})
     public static class KeyboardPolled {
         @Patch.OnEnter
         public static void enter(@Patch.This Object state) { onKeyboardPolled(state); }
     }
 
     @Patch(className = "zombie.input.Mouse", methodName = "renderCursorTexture")
+    @Uses({"cursorLatch"})
     public static class CursorRecord {
         @Patch.OnEnter
         public static void enter() { onCursorRecordStart(); }
@@ -539,12 +557,14 @@ public final class DeliveryPatches {
     }
 
     @Patch(className = "zombie.input.Mouse", methodName = "isRightDelay")
+    @Uses({"aimHoldMs"})
     public static class RightDelay {
         @Patch.OnExit
         public static void exit(@Patch.Return(readOnly = false) boolean ret) { ret = aimDelay(ret); }
     }
 
     @Patch(className = "zombie.core.SpriteRenderer", methodName = "postRender")
+    @Uses({"cursorLatch", "bakeBudgetGpu", "gpuPstate"})
     public static class PostRender {
         @Patch.OnEnter
         public static void enter() { onPostRenderStart(); }
@@ -552,12 +572,14 @@ public final class DeliveryPatches {
 
     // the game's own wake-up for a waiting render thread also ends renderIdleWait's park
     @Patch(className = "zombie.core.SpriteRenderer", methodName = "notifyRenderStateQueue")
+    @Uses({"renderIdleWait"})
     public static class SpriteNotify {
         @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
         public static void exit() { onRenderNotify(); }
     }
 
     @Patch(className = "zombie.core.opengl.RenderThread", methodName = "notifyRenderStateQueue")
+    @Uses({"renderIdleWait"})
     public static class RenderNotify {
         @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
         public static void exit() { onRenderNotify(); }
@@ -566,24 +588,28 @@ public final class DeliveryPatches {
     // a thread that wants the GL context waits for RenderThread.m_contextLock, which renderIdleWait's park
     // holds; waking the park first lets the render thread finish its pass and release the lock, as the spin does
     @Patch(className = "zombie.core.opengl.RenderThread", methodName = "acquireContextReentrant")
+    @Uses({"renderIdleWait"})
     public static class ContextWake {
         @Patch.OnEnter
         public static void enter() { onRenderNotify(); }
     }
 
     @Patch(className = "zombie.gameStates.IngameState", methodName = "enter")
+    @Uses({"reflexBoost"})
     public static class WorldEnter {
         @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
         public static void exit() { onWorldEnter(); }
     }
 
     @Patch(className = "zombie.gameStates.IngameState", methodName = "exit")
+    @Uses({"reflexBoost"})
     public static class WorldExit {
         @Patch.OnEnter
         public static void enter() { onWorldExit(); }
     }
 
     @Patch(className = "zombie.core.Core", methodName = "addFakeOptionsForWriting")
+    @Uses({"vrrCap", "reflexSleep", "vsyncAdaptive"})
     public static class OptionsWrite {
         @Patch.OnEnter
         public static void enter() { onOptionsWriteStart(); }
@@ -593,36 +619,43 @@ public final class DeliveryPatches {
     }
 
     @Patch(className = "zombie.core.PerformanceSettings", methodName = "getLockFPS")
+    @Uses({"vrrCap", "reflexSleep", "vsyncAdaptive"})
     public static class LockFps {
         @Patch.OnExit
         public static void exit(@Patch.Return(readOnly = false) int ret) { ret = capLockFps(ret); }
     }
 
     @Patch(className = "zombie.core.PerformanceSettings", methodName = "isFramerateUncapped")
+    @Uses({"vrrCap", "reflexSleep", "vsyncAdaptive"})
     public static class Uncapped {
         @Patch.OnExit
         public static void exit(@Patch.Return(readOnly = false) boolean ret) { ret = capUncapped(ret); }
     }
 
     @Patch(className = "org.lwjglx.opengl.Display", methodName = "setVSyncEnabled")
+    @Uses({"vsyncAdaptive"})
     public static class Vsync {
         @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
         public static void exit(@Patch.Argument(0) boolean enabled) { onVsyncSet(enabled); }
     }
 
     @Patch(className = "org.lwjglx.opengl.Display", methodName = "setDisplayModeAndFullscreenInternal")
+    @Uses({"borderlessFullscreen"})
     public static class DisplayModeSet {
         @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
         public static void exit(@Patch.Argument(1) boolean fullscreen) { onDisplayModeSet(fullscreen); }
     }
 
     @Patch(className = "org.lwjglx.opengl.Display", methodName = "isFullscreen")
+    @Uses({"borderlessFullscreen"})
     public static class IsFullscreen {
         @Patch.OnExit
         public static void exit(@Patch.Return(readOnly = false) boolean ret) { ret = reportFullscreen(ret); }
     }
 
     @Patch(className = "org.lwjglx.opengl.Display", methodName = "swapBuffers")
+    @Uses({"gpuMaxFrames", "presentPacing", "vblankLock", "frameStartGate", "reflexSleep", "vrrCap", "vsyncAdaptive", "vrr", "borderlessFullscreen", "persistentVbo", "bakeNoSync", "bakeBudgetGpu", "gpuPstate"})
+    @On(Threads.Kind.RENDER)
     public static class Swap {
         @Patch.OnEnter
         public static void enter() { onSwapStart(); }

@@ -54,7 +54,7 @@ final class Cutaways {
         prefilter = Settings.flag("cutawayVisitPrefilter");
         radius = Settings.num("cutawayRadius", 0, 0, 64);
         WorldPatches.cutawayGuard.on = Settings.enabled && (changedOnly || prefilter || radius > 0) && resolveHandles();
-        WorldPatches.fastGuard.on = Settings.flag("cutawayFast");
+        WorldPatches.fastGuard.arm();
     }
 
     /** Resolves every game member the visit reaches. False when one is missing, so stock runs. */
@@ -94,7 +94,7 @@ final class Cutaways {
             isHorizontal = Game.method(cwClass, "isHorizontal", MethodType.methodType(boolean.class));
             outOfRange = Game.staticField(pirClass, "False", pirClass).get();
         } catch (Throwable t) {
-            System.out.println("[PZButter] cutaway members not found: " + t);
+            Log.say("cutaway members not found: " + t);
             return false;
         }
         ready = perPlayer != null && pointsOfInterest != null && lastResults != null && resultsNorth != null

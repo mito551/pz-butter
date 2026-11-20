@@ -67,7 +67,7 @@ public final class ModWatch {
             bound = true;
             registerH = Game.method(zombie.DebugFileWatcher.class, "registerDir", MethodType.methodType(void.class, Path.class));
             watcherH = Game.field(zombie.DebugFileWatcher.class, "watcher", java.nio.file.WatchService.class);
-            if (registerH == null || watcherH == null) { guard.on = false; System.out.println("[PZButter] modWatchAsync off: DebugFileWatcher members not found"); }
+            if (registerH == null || watcherH == null) { guard.on = false; Log.say("modWatchAsync off: DebugFileWatcher members not found"); }
         }
         return registerH != null && watcherH != null;
     }
@@ -128,7 +128,7 @@ public final class ModWatch {
     public static void printSummaryOnce() {
         if (!guard.on || printed || roots == 0) return;
         printed = true;
-        System.out.println("[PZButter] modWatchAsync: " + roots + " mod media trees, " + dirs + " directories, " + busyNs / 1_000_000 + " ms on the worker");
+        Log.say("modWatchAsync: " + roots + " mod media trees, " + dirs + " directories, " + busyNs / 1_000_000 + " ms on the worker");
     }
 
     /** One stock registerDirRecursive on this thread; returns the directories registered. */
@@ -149,9 +149,9 @@ public final class ModWatch {
         } catch (IOException e) {
             lock.lock();
             try { onIOException.run(); } finally { lock.unlock(); }   // as stock: an unreadable tree stops all watching
-            System.out.println("[PZButter] modWatchAsync: " + e + " in " + path + ": the game's file watching stops, as it would without PZ Butter");
+            Log.say("modWatchAsync: " + e + " in " + path + ": the game's file watching stops, as it would without PZ Butter");
         } catch (Throwable t) {
-            System.out.println("[PZButter] modWatchAsync: " + t + " in " + path);
+            Log.say("modWatchAsync: " + t + " in " + path);
             guard.fail(t);
         }
         return n[0];

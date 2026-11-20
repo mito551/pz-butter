@@ -9,21 +9,22 @@ import me.zed_0xff.zombie_buddy.Patch;
  * public members: each holder's advice is one call into a public static shim here, which catches its own Throwable into the
  * feature's Guard. Every shim acts only on the game thread (except the pure ones: the facing and stats shims run on any) and returns at its first static read while its key is off.
  */
+@On(Threads.Kind.ANY)
 public final class ZombiePatches {
     private ZombiePatches() {}
 
     public static void init() {
-        FacingFix.init();
-        ZombieLod.init();
-        losGuard.on = Settings.flag("playerLosFast");
-        fovGuard.on = Settings.flag("zombieFovAwareness");
-        vocalsGuard.on = Settings.flag("zombieVocalSet");
-        hotLoopsGuard.on = Settings.flag("indexedHotLoops");
-        CullSort.init();
-        ZombieMisc.init();
-        EntityTiming.init();
-        ZombieStats.init();
-        AnimSkip.init();
+        Features.run("FacingFix", FacingFix::init);
+        Features.run("ZombieLod", ZombieLod::init);
+        losGuard.arm();
+        fovGuard.arm();
+        vocalsGuard.arm();
+        hotLoopsGuard.arm();
+        Features.run("CullSort", CullSort::init);
+        Features.run("ZombieMisc", ZombieMisc::init);
+        Features.run("EntityTiming", EntityTiming::init);
+        Features.run("ZombieStats", ZombieStats::init);
+        Features.run("AnimSkip", AnimSkip::init);
     }
 
     /** IsoGameCharacter.setForwardDirection(float, float) entry: true skips the body (the character keeps its facing). */
@@ -34,6 +35,7 @@ public final class ZombiePatches {
 
     /** Binds the float pair, so the (float, float) overload only; the Vector2 overload calls it and needs no hook of its own. */
     @Patch(className = "zombie.characters.IsoGameCharacter", methodName = "setForwardDirection")
+    @Uses({"zeroFacingFix"})
     public static class ForwardDirection {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(0) float x, @Patch.Argument(1) float y) { return ZombiePatches.onForward(x, y); }
@@ -77,6 +79,7 @@ public final class ZombiePatches {
 
     /** The sight-test dispatcher (one signature; spottedNew/spottedOld ride behind it, so every caller is gated alike). */
     @Patch(className = "zombie.characters.IsoZombie", methodName = "spotted")
+    @Uses({"zombieFovAwareness"})
     public static class FovGate {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self, @Patch.Argument(0) Object target) { return ZombiePatches.onSpotted(self, target); }
@@ -89,10 +92,10 @@ public final class ZombiePatches {
      * (game thread, a key on).
      */
     public static void onCullEnter() {
-        if (CullSort.guard.on) CullSort.begin();
+        if (CullSort.guard.on) try { CullSort.begin(); } catch (Throwable t) { CullSort.guard.fail(t); }
         boolean timing = EntityTiming.guard.on;
         if (!timing && !ZombieLod.blendGuard.on && !ZombieLod.capGuard.on && !ZombieLod.budgetGuard.on) return;
-        if (Thread.currentThread() != FrameClock.mainThread) return;
+        if (!Threads.main()) return;
         if (timing) {
             try { EntityTiming.begin(EntityTiming.CULL, System.nanoTime()); }
             catch (Throwable t) { EntityTiming.guard.fail(t); }
@@ -113,7 +116,7 @@ public final class ZombiePatches {
         }
         if (EntityTiming.guard.on) {
             try {
-                if (Thread.currentThread() == FrameClock.mainThread) EntityTiming.end(EntityTiming.CULL, System.nanoTime());
+                if (Threads.main()) EntityTiming.end(EntityTiming.CULL, System.nanoTime());
             } catch (Throwable t) { EntityTiming.guard.fail(t); }
         }
     }
@@ -170,6 +173,8 @@ public final class ZombiePatches {
     }
 
     @Patch(className = "zombie.iso.IsoWorld", methodName = "sceneCullZombies")
+    @Uses({"numberZombiesBlended", "zombieLodFixed3d", "zombieModelAddBudgetUs", "entityTiming", "zombieCullSortFast"})
+    @On(Threads.Kind.MAIN)
     public static class SceneCull {
         @Patch.OnEnter
         public static void enter() { ZombiePatches.onCullEnter(); }
@@ -180,6 +185,7 @@ public final class ZombiePatches {
 
     /** The only overload; IsoMovingObject.setSceneCulled is a different class and is not hooked. */
     @Patch(className = "zombie.characters.IsoGameCharacter", methodName = "setSceneCulled")
+    @Uses({"zombieLodFixed3d", "zombieModelAddBudgetUs"})
     public static class SceneCulled {
         @Patch.OnEnter
         public static void enter(@Patch.This Object self, @Patch.Argument(value = 0, readOnly = false) boolean culled) {
@@ -200,7 +206,7 @@ public final class ZombiePatches {
     public static zombie.UpdateSchedulerSimulationLevel onSimLevel(Object scheduler, Object obj, zombie.UpdateSchedulerSimulationLevel ret) {
         if (!ZombieLod.simGuard.on || ret == null) return ret;
         try {
-            if (Thread.currentThread() != FrameClock.mainThread) return ret;
+            if (!Threads.main()) return ret;
             if (ret == zombie.UpdateSchedulerSimulationLevel.SIXTEENTH) return ret;
             if (!((zombie.MovingObjectUpdateScheduler) scheduler).isEnabled() || zombie.network.GameServer.server) return ret;
             zombie.iso.IsoMovingObject o = (zombie.iso.IsoMovingObject) obj;
@@ -223,6 +229,8 @@ public final class ZombiePatches {
 
     /** The private classifier; no onThrowable, so its own exception passes unchanged. */
     @Patch(className = "zombie.MovingObjectUpdateScheduler", methodName = "getUpdateSchedulerSimulationLevelForObject")
+    @Uses({"zombieSimLodTiles", "zombieSimLodSteps"})
+    @On(Threads.Kind.MAIN)
     public static class SimLevel {
         @Patch.OnExit
         public static void exit(@Patch.This Object s, @Patch.Argument(0) Object obj,
@@ -247,17 +255,17 @@ public final class ZombiePatches {
         if (!losGuard.on && !timing) return;
         if (timing) {
             try {
-                if (Thread.currentThread() == FrameClock.mainThread) EntityTiming.begin(EntityTiming.SIGHT, System.nanoTime());
+                if (Threads.main()) EntityTiming.begin(EntityTiming.SIGHT, System.nanoTime());
             } catch (Throwable t) { EntityTiming.guard.fail(t); }
         }
         if (!losGuard.on) return;
         try {
-            if (Thread.currentThread() != FrameClock.mainThread) return;
+            if (!Threads.main()) return;
             zombie.characters.IsoPlayer p = (zombie.characters.IsoPlayer) player;
             java.util.Stack<zombie.iso.IsoMovingObject> s = p.getLastSpotted();
             if (s != null && !(s instanceof SpottedStack)) {
                 p.setLastSpotted(new SpottedStack<>(s));
-                if (losSwaps++ < 8) System.out.println("[PZButter] playerLosFast: player " + p.getPlayerNum() + " swapped");
+                if (losSwaps++ < 8) Log.say("playerLosFast: player " + p.getPlayerNum() + " swapped");
             }
         } catch (Throwable t) { losGuard.fail(t); }
     }
@@ -266,12 +274,14 @@ public final class ZombiePatches {
     public static void onLosExit() {
         if (!EntityTiming.guard.on) return;
         try {
-            if (Thread.currentThread() == FrameClock.mainThread) EntityTiming.end(EntityTiming.SIGHT, System.nanoTime());
+            if (Threads.main()) EntityTiming.end(EntityTiming.SIGHT, System.nanoTime());
         } catch (Throwable t) { EntityTiming.guard.fail(t); }
     }
 
     /** IsoAnimal declares its own updateLOS, so only IsoPlayer's body is instrumented. */
     @Patch(className = "zombie.characters.IsoPlayer", methodName = "updateLOS")
+    @Uses({"playerLosFast", "entityTiming"})
+    @On(Threads.Kind.MAIN)
     public static class UpdateLos {
         @Patch.OnEnter
         public static void enter(@Patch.This Object self) { ZombiePatches.onLosEnter(self); }
@@ -294,6 +304,8 @@ public final class ZombiePatches {
 
     /** Both compare overloads (the typed one and the bridge); every other comparator and every call outside a cull runs stock. */
     @Patch(className = "zombie.iso.IsoWorld$CompScoreToPlayer", methodName = "compare")
+    @Uses({"zombieCullSortFast"})
+    @On(Threads.Kind.MAIN)
     public static class CullSortCompare {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self, @Patch.Argument(0) Object a, @Patch.Argument(1) Object b,
@@ -319,6 +331,7 @@ public final class ZombiePatches {
 
     /** The only overload. The answer rides in a long local (bit 32 set) so nothing is boxed. */
     @Patch(className = "zombie.characters.Stats", methodName = "get")
+    @Uses({"statsNoBox"})
     public static class StatsGet {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self, @Patch.Argument(0) Object stat, @Patch.Local("r") long r) {
@@ -326,7 +339,7 @@ public final class ZombiePatches {
             return r >= 0;
         }
 
-        @Patch.OnExit
+        @Patch.OnExit(suppress = Throwable.class)
         public static void exit(@Patch.Return(readOnly = false) float ret, @Patch.Local("r") long r) {
             if (r >= 0) ret = Float.intBitsToFloat((int) r);
         }
@@ -338,7 +351,7 @@ public final class ZombiePatches {
     public static void onSchedEnter(int phase) {
         if (!EntityTiming.guard.on) return;
         try {
-            if (Thread.currentThread() == FrameClock.mainThread) EntityTiming.begin(phase, System.nanoTime());
+            if (Threads.main()) EntityTiming.begin(phase, System.nanoTime());
         } catch (Throwable t) { EntityTiming.guard.fail(t); }
     }
 
@@ -346,7 +359,7 @@ public final class ZombiePatches {
     public static void onSchedExit(int phase) {
         if (!EntityTiming.guard.on) return;
         try {
-            if (Thread.currentThread() != FrameClock.mainThread) return;
+            if (!Threads.main()) return;
             EntityTiming.end(phase, System.nanoTime());
             if (phase == EntityTiming.CLASSIFY) EntityTiming.zombies(zombieCount());
         } catch (Throwable t) { EntityTiming.guard.fail(t); }
@@ -369,7 +382,7 @@ public final class ZombiePatches {
         if (SceneDriver.sceneSet()) SceneDriver.tick(System.currentTimeMillis());
         if (SceneDriver.autoContinue()) SceneDriver.autoContinueTick();
         if (RuntimeFixes.gcGuard.on) {
-            if (Thread.currentThread() == FrameClock.mainThread) {
+            if (Threads.main()) {
                 try { RuntimeFixes.tick(System.nanoTime()); }
                 catch (Throwable t) { RuntimeFixes.gcGuard.fail(t); }
             }
@@ -377,7 +390,7 @@ public final class ZombiePatches {
         boolean timing = EntityTiming.guard.on;
         boolean stream = ChunkPacer.guard.on || VehicleFixes.animGuard.on || RecalcMemo.guard.on || StreamWake.timing || StreamWake.guard.on;
         if (!timing && !ZombieStats.guard.on && !stream) return;
-        if (Thread.currentThread() != FrameClock.mainThread) return;
+        if (!Threads.main()) return;
         long now = System.nanoTime();
         if (timing) {
             try { EntityTiming.frameEnd(now, System.currentTimeMillis(), FrameClock.frameNo); }
@@ -389,12 +402,14 @@ public final class ZombiePatches {
         }
         if (stream) {   // the streaming minute lines (Plan 10): their own gate, not entityTiming's or zombieStats'
             try { StreamPatches.tick(now); }
-            catch (Throwable t) { System.out.println("[PZButter] stream stats failed: " + t); }
+            catch (Throwable t) { Log.say("stream stats failed: " + t); }
         }
     }
 
     /** MovingObjectUpdateScheduler.startFrame: sorts every object into its update tier (the classify phase). */
     @Patch(className = "zombie.MovingObjectUpdateScheduler", methodName = "startFrame")
+    @Uses({"entityTiming"})
+    @On(Threads.Kind.MAIN)
     public static class SchedStart {
         @Patch.OnEnter
         public static void enter() { ZombiePatches.onSchedEnter(EntityTiming.CLASSIFY); }
@@ -405,6 +420,8 @@ public final class ZombiePatches {
 
     /** MovingObjectUpdateScheduler.update: the four-step update of every due object. */
     @Patch(className = "zombie.MovingObjectUpdateScheduler", methodName = "update")
+    @Uses({"entityTiming"})
+    @On(Threads.Kind.MAIN)
     public static class SchedUpdate {
         @Patch.OnEnter
         public static void enter() { ZombiePatches.onSchedEnter(EntityTiming.UPDATE); }
@@ -415,6 +432,8 @@ public final class ZombiePatches {
 
     /** MovingObjectUpdateScheduler.postupdate: movement commit and animation of every due object. */
     @Patch(className = "zombie.MovingObjectUpdateScheduler", methodName = "postupdate")
+    @Uses({"entityTiming"})
+    @On(Threads.Kind.MAIN)
     public static class SchedPost {
         @Patch.OnEnter
         public static void enter() { ZombiePatches.onSchedEnter(EntityTiming.POSTUPDATE); }
@@ -429,7 +448,7 @@ public final class ZombiePatches {
     public static void onAnimEnter(Object self, long frameNo) {
         AnimSkip.skipping = false;
         if (!AnimSkip.distGuard.on && !AnimSkip.offGuard.on) return;
-        if (Thread.currentThread() != FrameClock.mainThread) return;
+        if (!Threads.main()) return;
         // track whether the off-screen guard was the trigger, for failure attribution
         boolean offTriggered = false;
         try {
@@ -526,6 +545,8 @@ public final class ZombiePatches {
     }
 
     @Patch(className = "zombie.core.skinnedmodel.animation.AnimationPlayer", methodName = "updateAnimation_StandardAnimation")
+    @Uses({"zombieAnimDistantSkip", "zombieBoneSkipOffscreen"})
+    @On(Threads.Kind.MAIN)
     public static class AnimStandard {
         @Patch.OnEnter
         public static void enter(@Patch.This Object self) { ZombiePatches.onAnimEnter(self, FrameClock.frameNo); }
@@ -535,21 +556,27 @@ public final class ZombiePatches {
     }
 
     @Patch(className = "zombie.core.skinnedmodel.animation.AnimationPlayer", methodName = "updateMultiTrackBoneTransforms")
+    @Uses({"zombieAnimDistantSkip", "zombieBoneSkipOffscreen"})
     public static class AnimMultiTrackBones { @Patch.OnEnter(skipOn = true) public static boolean enter() { return AnimSkip.skipping; } }
 
     @Patch(className = "zombie.core.skinnedmodel.animation.AnimationPlayer", methodName = "copyBoneTransformsFromParentPlayer")
+    @Uses({"zombieAnimDistantSkip", "zombieBoneSkipOffscreen"})
     public static class AnimCopyParent { @Patch.OnEnter(skipOn = true) public static boolean enter() { return AnimSkip.skipping; } }
 
     @Patch(className = "zombie.core.skinnedmodel.animation.AnimationPlayer", methodName = "updateTwistBone")
+    @Uses({"zombieAnimDistantSkip", "zombieBoneSkipOffscreen"})
     public static class AnimTwist { @Patch.OnEnter(skipOn = true) public static boolean enter() { return AnimSkip.skipping; } }
 
     @Patch(className = "zombie.core.skinnedmodel.animation.AnimationPlayer", methodName = "applyBoneReParenting")
+    @Uses({"zombieAnimDistantSkip", "zombieBoneSkipOffscreen"})
     public static class AnimReParent { @Patch.OnEnter(skipOn = true) public static boolean enter() { return AnimSkip.skipping; } }
 
     @Patch(className = "zombie.core.skinnedmodel.animation.AnimationPlayer", methodName = "updateModelTransforms")
+    @Uses({"zombieAnimDistantSkip", "zombieBoneSkipOffscreen"})
     public static class AnimModelTransforms { @Patch.OnEnter(skipOn = true) public static boolean enter() { return AnimSkip.skipping; } }
 
     @Patch(className = "zombie.core.skinnedmodel.animation.AnimationPlayer", methodName = "UpdateSkinTransforms")
+    @Uses({"zombieAnimDistantSkip", "zombieBoneSkipOffscreen"})
     public static class AnimSkinTransforms { @Patch.OnEnter(skipOn = true) public static boolean enter() { return AnimSkip.skipping; } }
 
     // ---- zombieVocalSet: vocal emitters tracked in a working set ----
@@ -616,6 +643,7 @@ public final class ZombiePatches {
     }
 
     @Patch(className = "zombie.characters.ZombieVocalsManager", methodName = "addCharacter")
+    @Uses({"zombieVocalSet"})
     public static class VocalsAdd {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self, @Patch.Argument(0) zombie.characters.IsoZombie c) {
@@ -626,6 +654,7 @@ public final class ZombiePatches {
     }
 
     @Patch(className = "zombie.characters.ZombieVocalsManager", methodName = "update")
+    @Uses({"zombieVocalSet"})
     public static class VocalsTick {
         @Patch.OnEnter
         public static void enter(@Patch.This Object self) {
@@ -670,6 +699,7 @@ public final class ZombiePatches {
     }
 
     @Patch(className = "zombie.ai.StateMachine", methodName = "getMinimumSimulationLevel")
+    @Uses({"indexedHotLoops"})
     public static class HotSimLevel {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self, @Patch.Local("r") Object r) {

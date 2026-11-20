@@ -91,7 +91,7 @@ public final class ServerFixes {
             if (anims) prewarmAnimations();
             if (classes) prewarmClasses();
         } catch (Throwable t) {
-            System.out.println("[PZButter] server prewarm failed: " + t);
+            Log.say("server prewarm failed: " + t);
         }
     }
 
@@ -105,7 +105,7 @@ public final class ServerFixes {
             ArrayList<AnimalDefinitions> defs = AnimalDefinitions.getAnimalDefsArray();
             if (defs != null) for (AnimalDefinitions d : defs) if (d != null && d.animset != null && !d.animset.isEmpty()) names.add(d.animset);
         } catch (Throwable t) {
-            System.out.println("[PZButter] serverPrewarm: no animal definitions: " + t);
+            Log.say("serverPrewarm: no animal definitions: " + t);
         }
         return new ArrayList<>(names);
     }
@@ -121,10 +121,10 @@ public final class ServerFixes {
                 zombie.characters.action.ActionGroup.getActionGroup(n);
                 ok++;
             } catch (Throwable t) {
-                System.out.println("[PZButter] serverPrewarm: " + n + " failed: " + t);
+                Log.say("serverPrewarm: " + n + " failed: " + t);
             }
         }
-        System.out.println("[PZButter] serverPrewarm: " + ok + "/" + names.size() + " animsets in "
+        Log.say("serverPrewarm: " + ok + "/" + names.size() + " animsets in "
             + (System.nanoTime() - t0) / 1_000_000 + " ms, heap +" + Math.max(0, usedHeap() - heap) / (1024 * 1024) + " MB");
     }
 
@@ -145,7 +145,7 @@ public final class ServerFixes {
                 ok++;
             } catch (Throwable ignored) { }
         }
-        System.out.println("[PZButter] serverClassPrewarm: " + ok + "/" + names.size() + " classes in "
+        Log.say("serverClassPrewarm: " + ok + "/" + names.size() + " classes in "
             + (System.nanoTime() - t0) / 1_000_000 + " ms, heap +" + Math.max(0, usedHeap() - heap) / (1024 * 1024) + " MB");
     }
 

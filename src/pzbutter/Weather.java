@@ -28,8 +28,8 @@ final class Weather {
     private static VarHandle fxInstance;
 
     static void init() {
-        WorldPatches.splashGuard.on = Settings.flag("rainSplashesFast");
-        WorldPatches.maskGuard.on = Settings.flag("weatherMaskIdleSkip");
+        WorldPatches.splashGuard.arm();
+        WorldPatches.maskGuard.arm();
         if (WorldPatches.splashGuard.on) Main.classPresent("zombie.iso.IsoChunkLevel");
         if (WorldPatches.maskGuard.on) {
             Main.classPresent("zombie.iso.weather.fx.WeatherFxMask");

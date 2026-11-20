@@ -34,7 +34,7 @@ final class WakeTransform implements ClassFileTransformer {
         } catch (Throwable t) {
             StreamWake.transformState = false;
             StreamWake.transformReason = String.valueOf(t);
-            try { System.out.println("[PZButter] wakeTransform " + t); } catch (Throwable ignored) {}
+            try { Log.say("wakeTransform " + t); } catch (Throwable ignored) {}
             return null;
         }
     }

@@ -93,7 +93,7 @@ final class Vrr {
             try {
                 int[][] o = prober.get();
                 Boolean v = o == null ? null : pick(o, monitorRect[2], monitorRect[3], refreshHz);
-                if (v != probed) System.out.println("[PZButter] vrr: " + (v == null ? "unknown" : v ? "active" : "not active")
+                if (v != probed) Log.say("vrr: " + (v == null ? "unknown" : v ? "active" : "not active")
                     + " (" + describe(o, monitorRect[2], monitorRect[3], refreshHz) + ")");
                 probed = v;
             } catch (Throwable e) {

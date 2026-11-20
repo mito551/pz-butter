@@ -1,4 +1,4 @@
-name=PZ Butter fix: WhoseKeyIsThis (from WKT_Perf)
+name=Butter Smooth for WhoseKeyIsThis
 id=PZButter_WhoseKeyIsThis
 versionMin=42.0.0
 require=\ZombieBuddy,\WhoseKeyIsThis

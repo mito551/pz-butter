@@ -37,7 +37,7 @@ public final class DriveTrace {
         gameTimeInstanceH = Game.staticField(zombie.GameTime.class, "instance", zombie.GameTime.class);
         worldSimInstanceH = Game.staticField(zombie.core.physics.WorldSimulation.class, "instance", zombie.core.physics.WorldSimulation.class);
         if (xfH == null || vehicleH == null || gameTimeInstanceH == null || worldSimInstanceH == null) {
-            System.out.println("[PZButter] driveTrace disabled: missing handle");
+            Log.say("driveTrace disabled: missing handle");
             guard.on = false;
             return false;
         }
@@ -69,7 +69,7 @@ public final class DriveTrace {
             LogSink s = log;
             if (s == null) {
                 try {
-                    File f = new File(System.getProperty("user.home"), "Zomboid/PZButter/drivetrace.csv");
+                    File f = Dirs.state("drivetrace.csv");
                     s = new LogSink(f, FrameClock.logLimit);
                     log = s;
                     long e = System.currentTimeMillis();

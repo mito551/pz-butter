@@ -98,7 +98,7 @@ public final class SceneWalk implements SceneDriver.Action {
         try {
             route = SceneDriver.parseRoute(Settings.text("devRoute", ""));
             if (route == null || route.length == 0) {
-                System.out.println("[PZButter] devScene walk: no devRoute, standing");
+                Log.say("devScene walk: no devRoute, standing");
                 hasRoute = false;
                 return;
             }
@@ -136,7 +136,7 @@ public final class SceneWalk implements SceneDriver.Action {
                 }
                 if (r == Result.FAILED) {
                     fails++;
-                    System.out.println(String.format(java.util.Locale.ROOT, "[PZButter] devScene walk: path failed at %.1f,%.1f to %d,%d, leg %d/%d to %d,%d (%d in a row)%s",
+                    System.out.println(String.format(java.util.Locale.ROOT, Log.PREFIX + "devScene walk: path failed at %.1f,%.1f to %d,%d, leg %d/%d to %d,%d (%d in a row)%s",
                         walker.x(), walker.y(), lastX, lastY, index + 1, route.length, originX + route[index][0], originY + route[index][1], fails,
                         walker.where(lastX, lastY, originZ)));
                     if (fails >= MAX_FAILS) { SceneDriver.end("path failed"); return; }
@@ -169,7 +169,7 @@ public final class SceneWalk implements SceneDriver.Action {
         if (gap < STUCK_WINDOW_MS) return;
         double moved = Math.hypot(x - stuckX, y - stuckY);
         if (stuck(moved, gap)) {
-            System.out.println(String.format(java.util.Locale.ROOT, "[PZButter] devScene walk: stuck at %.1f,%.1f, leg %d/%d to %d,%d, moved %.2f tiles in %d ms",
+            System.out.println(String.format(java.util.Locale.ROOT, Log.PREFIX + "devScene walk: stuck at %.1f,%.1f, leg %d/%d to %d,%d, moved %.2f tiles in %d ms",
                 x, y, index + 1, route.length, originX + route[index][0], originY + route[index][1], moved, gap)
                 + walker.state() + walker.where(lastX, lastY, originZ));
             SceneDriver.end("stuck");

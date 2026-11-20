@@ -16,13 +16,14 @@ import zombie.core.Core;
  * Lua-side hooks, one holder per game method; each advice is one call to a public static method here
  * (advice is inlined into the game class, so it may only reach public members).
  */
+@On(Threads.Kind.ANY)
 public final class LuaPatches {
     private LuaPatches() {}
 
     /** Event.trigger entry / exit (main thread): which event the handlers below belong to. */
     public static void onTriggerEnter(Object event) {
-        LuaBudget.eventEnter(event);
-        if (LuaTiming.guard.on) LuaTiming.eventEnter(event);
+        try { LuaBudget.eventEnter(event); } catch (Throwable t) { LuaBudget.guard.fail(t); }
+        if (LuaTiming.guard.on) try { LuaTiming.eventEnter(event); } catch (Throwable t) { LuaTiming.guard.fail(t); }
     }
 
     public static void onTriggerExit() {
@@ -100,6 +101,8 @@ public final class LuaPatches {
     }
 
     @Patch(className = "se.krka.kahlua.j2se.KahluaTableImpl", methodName = "rawget")
+    @Uses({"luaRawgetFast", "uiCensus", "uiRetained", "uiRetainCheck"})
+    @On(Threads.Kind.MAIN)
     public static class Rawget {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self, @Patch.Argument(0) Object key, @Patch.Local("v") Object v) {
@@ -107,7 +110,7 @@ public final class LuaPatches {
             return v != NOT_FAST;
         }
 
-        @Patch.OnExit
+        @Patch.OnExit(suppress = Throwable.class)
         public static void exit(@Patch.This Object self, @Patch.Argument(0) Object key, @Patch.Return(readOnly = false) Object ret,
                                 @Patch.Local("v") Object v) {
             if (v != NOT_FAST) ret = v;
@@ -122,6 +125,8 @@ public final class LuaPatches {
     }
 
     @Patch(className = "se.krka.kahlua.j2se.KahluaTableImpl", methodName = "rawset")
+    @Uses({"uiRetained", "uiRetainCheck"})
+    @On(Threads.Kind.MAIN)
     public static class Rawset {
         @Patch.OnEnter
         public static void enter(@Patch.This Object self, @Patch.Argument(0) Object key, @Patch.Argument(1) Object value) {
@@ -130,18 +135,22 @@ public final class LuaPatches {
     }
 
     @Patch(className = "se.krka.kahlua.j2se.KahluaTableImpl", methodName = "iterator")
+    @Uses({"uiCensus", "uiRetained", "uiRetainCheck"})
+    @On(Threads.Kind.MAIN)
     public static class Iterate {
         @Patch.OnEnter
         public static void enter() { onIterate(); }
     }
 
     @Patch(className = "se.krka.kahlua.luaj.compiler.LuaCompiler", methodName = "loadis")
+    @Uses({"luaInternConstants"})
     public static class LoadStream {
         @Patch.OnExit
         public static void exit(@Patch.Return Object closure) { onCompiled(closure); }
     }
 
     @Patch(className = "se.krka.kahlua.luaj.compiler.LuaCompiler", methodName = "loadstring")
+    @Uses({"luaInternConstants"})
     public static class LoadString {
         @Patch.OnExit
         public static void exit(@Patch.Return Object closure) { onCompiled(closure); }
@@ -151,9 +160,16 @@ public final class LuaPatches {
 
     static volatile boolean uiLuaFast, modOptionsFast;
 
+    /** PZButter.smooth: one boolean per Butter Smooth Mods target (Targets), read by each module when its file loads. */
+    static KahluaTableImpl smoothTable() {
+        KahluaTableImpl smooth = new KahluaTableImpl(new java.util.HashMap<>());
+        for (Targets.Target x : Targets.Target.values()) smooth.rawset(Targets.luaKey(x), Targets.enabled(x));
+        return smooth;
+    }
+
     /** LuaManager.LoadDirBase entry (the Lua environment exists, the Lua files are about to load). */
     public static void onLuaLoad() {
-        ThirdParty.resetActive();   // a Lua load can follow a change of the mod list
+        Targets.recompute();   // a Lua load can follow a change of the mod list
         try {
             // the game runs LoadDirBase more than once per session in the same Lua env: keep the table, so what the
             // first load put in it (PZButter.Census, PZButter.Ki5) survives; a new table made Ki5.lua see no Census
@@ -181,6 +197,15 @@ public final class LuaPatches {
                     return 1;
                 }
             });
+            // the stock value of a boolean key (what a fresh file holds), for the options page's tooltips
+            t.rawset("settingDefault", new JavaFunction() {
+                public int call(LuaCallFrame frame, int n) {
+                    Object key = n > 0 ? frame.get(0) : null;
+                    Keys.Key k = key instanceof String s ? Keys.BY_NAME.get(s) : null;
+                    frame.push(k != null && "true".equals(k.dflt()));
+                    return 1;
+                }
+            });
             t.rawset("setFromUi", new JavaFunction() {
                 public int call(LuaCallFrame frame, int n) {
                     Object key = n > 0 ? frame.get(0) : null;
@@ -193,17 +218,29 @@ public final class LuaPatches {
             });
             t.rawset("gpu", GpuOverTarget.luaHolder);
             t.rawset("windSwayAutoTreeDetail", Settings.flag("windSwayAutoTreeDetail"));
+            t.rawset("smooth", smoothTable());
             zombie.Lua.LuaManager.env.rawset("PZButter", t);
-        } catch (Throwable x) { System.out.println("[PZButter] Lua settings table not set: " + x); }
+        } catch (Throwable x) { Log.say("Lua settings table not set: " + x); }
+    }
+
+    /** ZomboidFileSystem.loadMods, both overloads (the dedicated server calls the List one): the mod list is final at exit. */
+    @Patch(className = "zombie.ZomboidFileSystem", methodName = "loadMods")
+    @Uses({"mod:PZButter_Mods.list"})   // read-only OnExit: an overlap must not switch the modules off, so nothing reads this key
+    public static class LoadMods {
+        @Patch.OnExit
+        public static void exit() { Targets.onLoadMods(); }
     }
 
     @Patch(className = "zombie.Lua.LuaManager", methodName = "LoadDirBase")
+    @Uses({"uiLuaFast"})
     public static class LuaLoad {
         @Patch.OnEnter
         public static void enter() { onLuaLoad(); }
     }
 
     @Patch(className = "zombie.Lua.Event", methodName = "trigger")
+    @Uses({"luaBudget", "luaTiming"})
+    @On(Threads.Kind.MAIN)
     public static class Trigger {
         @Patch.OnEnter
         public static void enter(@Patch.This Object event) { onTriggerEnter(event); }
@@ -246,6 +283,8 @@ public final class LuaPatches {
 
     // every overload: (thread, fn, arg) ... (thread, fn, Object[]); the third argument is typed Object for all
     @Patch(className = "se.krka.kahlua.integration.LuaCaller", methodName = "protectedCallVoid")
+    @Uses({"luaBudget", "luaSkipEmpty", "luaTiming", "luaWorkerGate"})
+    @On(Threads.Kind.MAIN)
     public static class Call {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(0) Object kt, @Patch.Argument(1) Object fn, @Patch.Argument(2) Object a2,
@@ -262,6 +301,7 @@ public final class LuaPatches {
     }
 
     @Patch(className = "se.krka.kahlua.integration.LuaCaller", methodName = "pcallvoid")
+    @Uses({"luaSkipEmpty", "luaWorkerGate"})
     public static class Pcall {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(0) Object kt, @Patch.Argument(1) Object fn, @Patch.Local("g") boolean g) {
@@ -275,6 +315,7 @@ public final class LuaPatches {
 
     // the other LuaCaller names and the two static entries: gate only, bound to Object so every overload matches
     @Patch(className = "se.krka.kahlua.integration.LuaCaller", methodName = "pcallBoolean")
+    @Uses({"luaWorkerGate"})
     public static class PcallBoolean {
         @Patch.OnEnter
         public static void enter(@Patch.Argument(0) Object kt, @Patch.Local("g") boolean g) { g = gateEnter(kt); }
@@ -284,6 +325,7 @@ public final class LuaPatches {
     }
 
     @Patch(className = "se.krka.kahlua.integration.LuaCaller", methodName = "pcall")
+    @Uses({"luaWorkerGate"})
     public static class PcallReturn {
         @Patch.OnEnter
         public static void enter(@Patch.Argument(0) Object kt, @Patch.Local("g") boolean g) { g = gateEnter(kt); }
@@ -293,6 +335,7 @@ public final class LuaPatches {
     }
 
     @Patch(className = "se.krka.kahlua.integration.LuaCaller", methodName = "protectedCallBoolean")
+    @Uses({"luaWorkerGate"})
     public static class ProtectedBoolean {
         @Patch.OnEnter
         public static void enter(@Patch.Argument(0) Object kt, @Patch.Local("g") boolean g) { g = gateEnter(kt); }
@@ -302,6 +345,7 @@ public final class LuaPatches {
     }
 
     @Patch(className = "se.krka.kahlua.integration.LuaCaller", methodName = "protectedCall")
+    @Uses({"luaWorkerGate"})
     public static class ProtectedCall {
         @Patch.OnEnter
         public static void enter(@Patch.Argument(0) Object kt, @Patch.Local("g") boolean g) { g = gateEnter(kt); }
@@ -311,6 +355,7 @@ public final class LuaPatches {
     }
 
     @Patch(className = "zombie.Lua.LuaEventManager", methodName = "triggerEvent")
+    @Uses({"luaWorkerGate"})
     public static class TriggerEvent {
         @Patch.OnEnter
         public static void enter(@Patch.Argument(0) String event, @Patch.Local("g") boolean g) {
@@ -324,6 +369,7 @@ public final class LuaPatches {
     }
 
     @Patch(className = "zombie.Lua.LuaHookManager", methodName = "TriggerHook")
+    @Uses({"luaWorkerGate"})
     public static class TriggerHook {
         @Patch.OnEnter
         public static void enter(@Patch.Local("g") boolean g) { g = gateEnter(null); }
@@ -361,6 +407,7 @@ public final class LuaPatches {
     }
 
     @Patch(className = "zombie.Lua.LuaManager$GlobalObject", methodName = "getFileWriter")
+    @Uses({"luaFileWriteThrottle"})
     public static class FileWriter {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(0) String name, @Patch.Argument(1) boolean create, @Patch.Argument(2) boolean append,
@@ -379,18 +426,21 @@ public final class LuaPatches {
     }
 
     @Patch(className = "zombie.Lua.LuaManager$GlobalObject", methodName = "getFileReader")
+    @Uses({"luaFileWriteThrottle"})
     public static class FileReader {
         @Patch.OnEnter
         public static void enter(@Patch.Argument(0) String name) { onFileRead(name); }
     }
 
     @Patch(className = "zombie.Lua.LuaManager$GlobalObject", methodName = "getFileInput")
+    @Uses({"luaFileWriteThrottle"})
     public static class FileInput {
         @Patch.OnEnter
         public static void enter(@Patch.Argument(0) String name) { onFileRead(name); }
     }
 
     @Patch(className = "zombie.Lua.LuaManager$GlobalObject", methodName = "getFileOutput")
+    @Uses({"luaFileWriteThrottle"})
     public static class FileOutput {
         @Patch.OnEnter
         public static void enter(@Patch.Argument(0) String name) { onFileRead(name); }
@@ -404,7 +454,7 @@ public final class LuaPatches {
 
     static void initPoolPut() {
         try {
-            poolGuard.on = Settings.flag("kahluaPoolDoublePut");
+            poolGuard.arm();
         } catch (Throwable t) {
             poolGuard.fail(t);
         }
@@ -429,6 +479,7 @@ public final class LuaPatches {
     }
 
     @Patch(className = "se.krka.kahlua.integration.expose.MethodArguments", methodName = "put")
+    @Uses({"kahluaPoolDoublePut"})
     public static class PoolPut {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(0) MethodArguments args) {
@@ -449,7 +500,7 @@ public final class LuaPatches {
 
     static void initBodyLoc() {
         try {
-            bodyLocGuard.on = Settings.flag("bodyLocationOnce");
+            bodyLocGuard.arm();
         } catch (Throwable t) {
             bodyLocGuard.fail(t);
         }
@@ -477,6 +528,7 @@ public final class LuaPatches {
     }
 
     @Patch(className = "zombie.Lua.LuaManager$GlobalObject", methodName = "getAllItemsForBodyLocation")
+    @Uses({"bodyLocationOnce"})
     public static class BodyLocation {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(0) String location, @Patch.Local("r") se.krka.kahlua.vm.KahluaTable r) {
@@ -503,7 +555,7 @@ public final class LuaPatches {
 
     static void initWalk() {
         try {
-            walkGuard.on = Settings.flag("luaListWalk");
+            walkGuard.arm();
         } catch (Throwable t) {
             walkGuard.fail(t);
         }
@@ -535,6 +587,7 @@ public final class LuaPatches {
     }
 
     @Patch(className = "zombie.Lua.LuaManager", methodName = "searchFolders")
+    @Uses({"luaListWalk"})
     public static class ListWalk {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(0) java.net.URI uri, @Patch.Argument(1) java.io.File dir) {
@@ -559,7 +612,7 @@ public final class LuaPatches {
 
     static void initBp() {
         try {
-            bpGuard.on = Settings.flag("luaBreakpointSkip");
+            bpGuard.arm();
         } catch (Throwable t) {
             bpGuard.fail(t);
         }
@@ -617,6 +670,7 @@ public final class LuaPatches {
     }
 
     @Patch(className = "se.krka.kahlua.vm.KahluaThread", methodName = "hasDataBreakpoint")
+    @Uses({"luaBreakpointSkip"})
     public static class HasData {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self, @Patch.Local("r") Object r) {
@@ -631,6 +685,7 @@ public final class LuaPatches {
     }
 
     @Patch(className = "se.krka.kahlua.vm.KahluaThread", methodName = "hasReadDataBreakpoint")
+    @Uses({"luaBreakpointSkip"})
     public static class HasReadData {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self, @Patch.Local("r") Object r) {
@@ -645,6 +700,7 @@ public final class LuaPatches {
     }
 
     @Patch(className = "se.krka.kahlua.vm.KahluaThread", methodName = "toggleBreakOnRead")
+    @Uses({"luaBreakpointSkip"})
     public static class ToggleRead {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self) {
@@ -653,6 +709,7 @@ public final class LuaPatches {
     }
 
     @Patch(className = "se.krka.kahlua.vm.KahluaThread", methodName = "setLocalVarToStack")
+    @Uses({"luaBreakpointSkip"})
     public static class SetLocalVar {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self) {
@@ -661,6 +718,7 @@ public final class LuaPatches {
     }
 
     @Patch(className = "zombie.ui.UIManager", methodName = "debugBreakpoint")
+    @Uses({"luaBreakpointSkip"})
     public static class DebugBp {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter() {
@@ -680,7 +738,7 @@ public final class LuaPatches {
 
     static void initTa() {
         try {
-            taGuard.on = Settings.flag("kahluaTableAlloc");
+            taGuard.arm();
         } catch (Throwable t) {
             taGuard.fail(t);
         }
@@ -692,6 +750,7 @@ public final class LuaPatches {
     }
 
     @Patch(className = "se.krka.kahlua.j2se.J2SEPlatform", methodName = "newTable")
+    @Uses({"kahluaTableAlloc"})
     public static class TableAlloc {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Local("r") Object r) {
@@ -718,7 +777,7 @@ public final class LuaPatches {
 
     static void initLi() {
         try {
-            liGuard.on = Settings.flag("luaRequireIndex");
+            liGuard.arm();
         } catch (Throwable t) {
             liGuard.fail(t);
         }
@@ -760,6 +819,7 @@ public final class LuaPatches {
     }
 
     @Patch(className = "zombie.Lua.LuaManager", methodName = "init")
+    @Uses({"luaRequireIndex"})
     public static class LoadedIndex {
         @Patch.OnExit
         public static void exit() {
@@ -774,7 +834,7 @@ public final class LuaPatches {
 
     static void initInv() {
         try {
-            invGuard.on = Settings.flag("luaCallInvoker");
+            invGuard.arm();
         } catch (Throwable t) {
             invGuard.fail(t);
         }
@@ -895,6 +955,7 @@ public final class LuaPatches {
     }
 
     @Patch(className = "se.krka.kahlua.integration.expose.caller.MethodCaller", methodName = "call")
+    @Uses({"luaCallInvoker"})
     public static class CallInvoker {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This se.krka.kahlua.integration.expose.caller.MethodCaller mc, @Patch.Argument(0) Object self,

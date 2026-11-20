@@ -31,8 +31,8 @@ final class LightChecks {
     private static VarHandle square, updateTick, playerIndex;
 
     static void init() {
-        WorldPatches.occlusionGuard.on = Settings.flag("occlusionSkipLightingOnly");
-        WorldPatches.infoGuard.on = Settings.flag("lightInfoOncePerFrame");
+        WorldPatches.occlusionGuard.arm();
+        WorldPatches.infoGuard.arm();
         switchTtl = Settings.num("lightSwitchCheckFrames", 0, 0, 120);
         WorldPatches.switchGuard.on = Settings.enabled && switchTtl > 0;
         lightingFps = Settings.num("lightingFps", 0, 0, 120);
@@ -50,7 +50,7 @@ final class LightChecks {
             updateTick = Game.field(LightingJNI.JNILighting.class, "updateTick", int.class);
             playerIndex = Game.field(LightingJNI.JNILighting.class, "playerIndex", int.class);
         } catch (Throwable t) {
-            System.out.println("[PZButter] lighting handles not found: " + t);
+            Log.say("lighting handles not found: " + t);
         }
     }
 

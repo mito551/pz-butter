@@ -19,8 +19,8 @@ final class Reflex {
     private Reflex() {}
 
     static void init() {
-        sleepGuard.on = Settings.flag("reflexSleep");
-        boostGuard.on = Settings.flag("reflexBoost");
+        sleepGuard.arm();
+        boostGuard.arm();
         if (sleepGuard.on) PresentLog.guard.on = true;
         if (boostGuard.on) Runtime.getRuntime().addShutdownHook(new Thread(Reflex::restoreNow, "PZButter reflexBoost restore"));
     }
@@ -60,7 +60,7 @@ final class Reflex {
             Integer m = parseMode(run("-q", "[gpu:0]/GPUPowerMizerMode", "-t"));
             if (m == null) {
                 boostGuard.on = false;
-                System.out.println("[PZButter] reflexBoost off: nvidia-settings can't read GPUPowerMizerMode");
+                Log.say("reflexBoost off: nvidia-settings can't read GPUPowerMizerMode");
                 return;
             }
             savedMode = m;

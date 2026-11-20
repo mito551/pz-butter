@@ -7,6 +7,9 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 B="$HERE/build"
 CP="$PZ_GAME/projectzomboid.jar:$PZ_GAME/ZombieBuddy.jar${PZ_EXTRA_CP:+:$PZ_EXTRA_CP}"   # PZ_EXTRA_CP: more game jars (CI)
 
+# Plan 23: one owner for the console prefix
+if grep -rn '"\[PZButter\]' "$HERE/src" --include='*.java' | grep -v '/Log.java:'; then echo "use Log" >&2; exit 1; fi
+if grep -rn '"Zomboid/' "$HERE/src" --include='*.java' | grep -v '/Dirs.java:'; then echo "use Dirs" >&2; exit 1; fi
 rm -rf "$B/classes" "$B/test-classes" "$B/mod"
 mapfile -t SRC < <(find "$HERE/src" -name '*.java')
 "$JDK/bin/javac" --release 25 -cp "$CP" -d "$B/classes" "${SRC[@]}"
@@ -16,11 +19,15 @@ cp "$HERE"/src/pzbutter/workers-*.txt "$B/classes/pzbutter/"
 cp "$HERE"/src/pzbutter/workers-*.txt "$B/test-classes/pzbutter/"
 cp "$HERE"/src/pzbutter/census-*.txt "$B/classes/pzbutter/"
 cp "$HERE"/src/pzbutter/census-*.txt "$B/test-classes/pzbutter/"
+mkdir -p "$B/test-classes/pzbutter/golden" && cp "$HERE"/test/pzbutter/golden/* "$B/test-classes/pzbutter/golden/"
 # tests get their own home: SceneDriver/DevMarks tests wrote 21 world.ready marks into a live run's ~/Zomboid/pzbutter/marks.out
 TEST_HOME="$(mktemp -d -t pzbutter-home.XXXXXX)"
 "$JDK/bin/java" -ea -Duser.home="$TEST_HOME" -cp "$B/test-classes:$CP" pzbutter.SelfTest
 "$HERE"/tools/test_lua.sh
-python3 "$HERE/tools/check_readme.py"
+"$JDK/bin/java" -Duser.home="$TEST_HOME" -cp "$B/test-classes:$CP" pzbutter.Dump keys > "$B/keys.tsv"
+"$JDK/bin/java" -Duser.home="$TEST_HOME" -cp "$B/test-classes:$CP" pzbutter.Dump targets > "$B/targets.tsv"
+python3 "$HERE/tools/check_arm.py"
+python3 "$HERE/tools/check_readme.py" --keys "$B/keys.tsv" --options "$HERE/mod/PZButter/42/media/lua/client/PZButter/Options.lua"
 # fix mods (Plan 17): every mod/PZButter_<Target>, shipped or not, must pass the package rules
 mapfile -t FIXMODS < <(find "$HERE/mod" -mindepth 1 -maxdepth 1 -type d -name 'PZButter_*' | sort)
 INSTALL_ARGS=()
@@ -31,6 +38,7 @@ WORKSHOP="${PZ_GAME%/common/*}/workshop/content/108600"   # full-file overrides 
 
 printf 'ZB-Preload: true\n' > "$B/MANIFEST.MF"
 "$JDK/bin/jar" --create --file "$B/PZButter.jar" --manifest "$B/MANIFEST.MF" -C "$B/classes" .
+for c in Dirs Log; do "$JDK/bin/jar" tf "$B/PZButter.jar" | grep -qx "pzbutter/$c.class" || { echo "PZButter.jar lacks $c (Preload needs it)" >&2; exit 1; }; done
 cp -r "$HERE/mod" "$B/mod"
 mkdir -p "$B/mod/PZButter/42/media/java/common"
 cp "$B/PZButter.jar" "$B/mod/PZButter/42/media/java/common/"

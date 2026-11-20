@@ -83,7 +83,7 @@ public final class LuaBudget {
     private static Field nameField;
     private static long frameNo, frames, overFrames, lastReportNs, startCpu;
     private static double emaMs;
-    static final Guard guard = new Guard("luaBudget");
+    static final Guard guard = new Guard("luaBudget", () -> enabled = false);
     private static ThreadMXBean cpuBean;
 
     private LuaBudget() {}
@@ -94,11 +94,11 @@ public final class LuaBudget {
     private static boolean oldModPresent() {
         if (!Main.classPresent(oldMod)) return false;
         enabled = false;
-        System.out.println("[PZButter] luaBudget off: the LuaBudget mod is also loaded; remove it from the mod list");
+        Log.say("luaBudget off: the LuaBudget mod is also loaded; remove it from the mod list");
         return true;
     }
 
-    public static void init() { init(new File(System.getProperty("user.home"), "Zomboid/LuaBudget.properties")); }
+    public static void init() { init(new File(Dirs.zomboid(), "LuaBudget.properties")); }
 
     static void init(File f) {
         enabled = false;
@@ -115,7 +115,7 @@ public final class LuaBudget {
             for (String k : new TreeSet<>(p.stringPropertyNames())) {
                 if (!k.startsWith("rule.")) continue;
                 try { loaded.add(parse(p.getProperty(k), fps)); }
-                catch (Exception e) { System.out.println("[PZButter] luaBudget: ignoring " + k + ": " + e.getMessage()); }
+                catch (Exception e) { Log.say("luaBudget: ignoring " + k + ": " + e.getMessage()); }
             }
             try {
                 ThreadMXBean b = ManagementFactory.getThreadMXBean();
@@ -123,11 +123,11 @@ public final class LuaBudget {
             } catch (Throwable t) { cpuBean = null; }
             rules = loaded;
             enabled = !rules.isEmpty();
-            System.out.println("[PZButter] luaBudget: target " + fps + " fps, " + rules.size() + " rule(s)"
+            Log.say("luaBudget: target " + fps + " fps, " + rules.size() + " rule(s)"
                 + (enabled ? "" : ", idle") + (cpuBean == null ? ", no CPU timer, using wall time" : ""));
         } catch (Throwable t) {
             enabled = false;
-            System.out.println("[PZButter] luaBudget: config failed, disabled: " + t);
+            Log.say("luaBudget: config failed, disabled: " + t);
         }
     }
 
@@ -162,7 +162,7 @@ public final class LuaBudget {
             mainThread = Thread.currentThread();
             frameNo++;
             startCpu = cpuNow();
-        } catch (Throwable t) { fail(t); }
+        } catch (Throwable t) { guard.fail(t); }
     }
 
     public static void frameEnd() {
@@ -181,7 +181,7 @@ public final class LuaBudget {
             frames++;
             if (any) overFrames++;
             if (now - lastReportNs > 60_000_000_000L) report(now);
-        } catch (Throwable t) { fail(t); }
+        } catch (Throwable t) { guard.fail(t); }
     }
 
     public static void eventEnter(Object event) {
@@ -218,7 +218,7 @@ public final class LuaBudget {
             }
             r.skipped++;
             return true;
-        } catch (Throwable t) { fail(t); return false; }
+        } catch (Throwable t) { guard.fail(t); return false; }
     }
 
     // The game's classes are newer than the JDK this was built with, so they are read by reflection.
@@ -246,8 +246,8 @@ public final class LuaBudget {
 
     private static void report(long now) {
         lastReportNs = now;
-        StringBuilder sb = new StringBuilder("[PZButter] luaBudget: last 60s: skipping active in " + overFrames + "/" + frames
-            + " frames, main-thread work " + String.format(Locale.ROOT, "%.1f", emaMs) + " ms.");
+        StringBuilder sb = new StringBuilder(Log.PREFIX + "luaBudget: last 60s: skipping active in " + overFrames + "/" + frames
+            + " frames, main-thread work " + Fmt.f1(emaMs) + " ms.");
         for (Rule r : rules) {
             sb.append(" ").append(r.needle).append(": skipped ").append(r.skipped).append("/").append(r.eligible).append(";");
             r.eligible = r.skipped = 0;
@@ -256,8 +256,4 @@ public final class LuaBudget {
         frames = overFrames = 0;
     }
 
-    private static void fail(Throwable t) {
-        guard.fail(t);
-        if (!guard.on) enabled = false;
-    }
 }

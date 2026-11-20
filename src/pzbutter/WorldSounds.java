@@ -33,9 +33,9 @@ final class WorldSounds {
     private static long fishMinute = Long.MIN_VALUE;
 
     static void init() {
-        SoundPatches.cleanupGuard.on = Settings.flag("worldSoundCleanupFast");
-        SoundPatches.hearingGuard.on = Settings.flag("hearingHoist");
-        SoundPatches.fishGuard.on = Settings.flag("worldSoundFast");
+        SoundPatches.cleanupGuard.arm();
+        SoundPatches.hearingGuard.arm();
+        SoundPatches.fishGuard.arm();
     }
 
     /** Test hook: a fresh state. */

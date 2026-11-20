@@ -43,36 +43,35 @@ final class LuaTiming {
     private LuaTiming() {}
 
     static void init() {
-        guard.on = Settings.flag("luaTiming");
+        guard.arm();
         lastSeenFrameNo = FrameClock.frameNo;
         curFrame = 1;
     }
 
-    private static boolean mainThread() { return Thread.currentThread() == FrameClock.mainThread; }
 
     static void eventEnter(Object event) {
-        if (!mainThread()) return;
+        if (!Threads.main()) return;
         noteFrame();
         if (eventDepth < MAX_DEPTH) events[eventDepth] = event;
         eventDepth++;
     }
 
     static void eventExit() {
-        if (!mainThread() || eventDepth == 0) return;
+        if (!Threads.main() || eventDepth == 0) return;
         eventDepth--;
         if (eventDepth < MAX_DEPTH) events[eventDepth] = null;
     }
 
     /** A call starts; a skipped call is pushed too (without timing), so every exit pops one. */
     static void callEnter(Object fn, boolean skipped) {
-        if (!mainThread()) return;
+        if (!Threads.main()) return;
         noteFrame();
         if (depth < MAX_DEPTH) { fns[depth] = skipped ? null : fn; starts[depth] = System.nanoTime(); }
         depth++;
     }
 
     static void callExit() {
-        if (!mainThread() || depth == 0) return;
+        if (!Threads.main() || depth == 0) return;
         depth--;
         if (depth >= MAX_DEPTH) return;
         Object fn = fns[depth];
@@ -124,7 +123,7 @@ final class LuaTiming {
         for (Stat s : stats.values()) if (s.frameStamp == frame && s.frameNs > 0) top.add(s);
         if (top.isEmpty()) return;
         top.sort((a, b) -> Long.compare(b.frameNs, a.frameNs));
-        StringBuilder sb = new StringBuilder("[PZButter] lua slow frame ").append(Math.round(ms)).append(" ms:");
+        StringBuilder sb = new StringBuilder(Log.PREFIX + "lua slow frame ").append(Math.round(ms)).append(" ms:");
         for (int i = 0; i < Math.min(5, top.size()); i++) {
             Stat s = top.get(i);
             sb.append(String.format(Locale.ROOT, " %s:%d %.1f ms;", s.file, s.line, s.frameNs / 1e6));
@@ -151,10 +150,8 @@ final class LuaTiming {
         List<String> lines = reportLines(stats.values(), now - windowStartNs);
         for (String l : lines) System.out.println(l);
         if (Settings.frameLog) {
-            try (FileWriter w = new FileWriter(new File(System.getProperty("user.home"), "Zomboid/pzbutter/lua.out"), true)) {
-                w.write("# " + System.currentTimeMillis() + "\n");
-                for (String l : lines) w.write(l + "\n");
-            } catch (Throwable t) { guard.fail(t); }
+            try { LogSink.append(Dirs.out("lua.out"), LogSink.block("# " + System.currentTimeMillis(), lines)); }
+            catch (Throwable t) { guard.fail(t); }
         }
         stats.clear();
         windowStartNs = now;
@@ -168,7 +165,7 @@ final class LuaTiming {
         double seconds = Math.max(1e-9, elapsedNs / 1e9);
         for (int i = 0; i < Math.min(10, sorted.size()); i++) {
             Stat s = sorted.get(i);
-            out.add(String.format(Locale.ROOT, "[PZButter] lua: %7.3f ms/s  %-16s %6d calls  %s:%d",
+            out.add(String.format(Locale.ROOT, Log.PREFIX + "lua: %7.3f ms/s  %-16s %6d calls  %s:%d",
                 s.ns / 1e6 / seconds, s.event, s.calls, s.file, s.line));
         }
         return out;

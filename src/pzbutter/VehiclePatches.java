@@ -11,11 +11,12 @@ import zombie.core.skinnedmodel.animation.AnimationTrack;
  * members: each holder's advice is one call into a public static shim here, which catches its own Throwable into the
  * feature's Guard.
  */
+@On(Threads.Kind.ANY)
 public final class VehiclePatches {
     private VehiclePatches() {}
 
     public static void init() {
-        VehicleFixes.init();
+        Features.run("VehicleFixes", VehicleFixes::init);
     }
 
     /** BaseVehicle.addKeyToGloveBox entry: true skips the body (no container to add into). */
@@ -81,6 +82,7 @@ public final class VehiclePatches {
     }
 
     @Patch(className = "zombie.vehicles.BaseVehicle", methodName = "addKeyToGloveBox")
+    @Uses({"gloveBoxFix"})
     public static class GloveBox {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object vehicle) {
@@ -89,6 +91,7 @@ public final class VehiclePatches {
     }
 
     @Patch(className = "zombie.vehicles.BaseVehicle", methodName = "updateAnimationPlayer")
+    @Uses({"vehicleAnimIdleSkip"})
     public static class UpdateAnimationPlayer {
         @Patch.OnEnter
         public static void enter(Object player, Object part) {
@@ -102,6 +105,7 @@ public final class VehiclePatches {
     }
 
     @Patch(className = "zombie.core.skinnedmodel.animation.AnimationPlayer", methodName = "Update")
+    @Uses({"vehicleAnimIdleSkip"})
     public static class AnimationUpdate {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(float dt, @Patch.This Object player) {

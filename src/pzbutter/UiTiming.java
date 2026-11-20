@@ -48,37 +48,36 @@ final class UiTiming {
 
     private UiTiming() {}
 
-    static void init() { guard.on = Settings.flag("uiTiming"); }
+    static void init() { guard.arm(); }
 
-    private static boolean mainThread() { return Thread.currentThread() == FrameClock.mainThread; }
 
     static void uiEnter() {
-        if (!mainThread()) return;
+        if (!Threads.main()) return;
         uiStartNs = clock.getAsLong();
         uiOpen = true;
     }
 
     static void uiExit() {
-        if (!mainThread() || !uiOpen) return;
+        if (!Threads.main() || !uiOpen) return;
         uiOpen = false;
         uiNs += clock.getAsLong() - uiStartNs;
         frames++;
     }
 
     static void elementEnter(Object element, int draws) {
-        if (!mainThread()) return;
+        if (!Threads.main()) return;
         push(depth == 0 ? nameOf(element) : null, draws);
     }
 
     /** The name given by the caller (tests); a child's name is ignored, it counts only inside its window. */
     static void elementEnterNamed(Object element, String name, int draws) {
-        if (!mainThread()) return;
+        if (!Threads.main()) return;
         if (depth == 0) names.put(element, name);
         push(depth == 0 ? name : null, draws);
     }
 
     static void elementExit(int draws) {
-        if (!mainThread() || depth == 0) return;
+        if (!Threads.main() || depth == 0) return;
         depth--;
         if (depth >= MAX_DEPTH) return;
         long now = clock.getAsLong();
@@ -150,10 +149,8 @@ final class UiTiming {
         if (UiCensus.guard.on) lines.addAll(UiCensus.report(stats, now - windowStartNs));
         for (String l : lines) System.out.println(l);
         if (Settings.frameLog) {
-            try (FileWriter w = new FileWriter(new File(System.getProperty("user.home"), "Zomboid/pzbutter/ui.out"), true)) {
-                w.write("# " + System.currentTimeMillis() + "\n");
-                for (String l : lines) w.write(l + "\n");
-            } catch (Throwable t) { guard.fail(t); }
+            try { LogSink.append(Dirs.out("ui.out"), LogSink.block("# " + System.currentTimeMillis(), lines)); }
+            catch (Throwable t) { guard.fail(t); }
         }
         stats.clear();
         uiNs = 0;
@@ -167,15 +164,15 @@ final class UiTiming {
         sorted.sort((a, b) -> Long.compare(b.inclNs, a.inclNs));
         List<String> out = new ArrayList<>();
         double seconds = Math.max(1e-9, elapsedNs / 1e9);
-        out.add(String.format(Locale.ROOT, "[PZButter] ui: total %7.3f ms/s  %6.3f ms/frame  %d frames",
+        out.add(String.format(Locale.ROOT, Log.PREFIX + "ui: total %7.3f ms/s  %6.3f ms/frame  %d frames",
             uiNs / 1e6 / seconds, uiNs / 1e6 / Math.max(1, frames), frames));
         long windowNs = 0;
         for (Stat s : all) windowNs += s.inclNs;
-        out.add(String.format(Locale.ROOT, "[PZButter] ui: rest  %7.3f ms/s  (total minus every window, incl. Java windows that skip super.render)",
+        out.add(String.format(Locale.ROOT, Log.PREFIX + "ui: rest  %7.3f ms/s  (total minus every window, incl. Java windows that skip super.render)",
             Math.max(0, uiNs - windowNs) / 1e6 / seconds));
         for (int i = 0; i < Math.min(15, sorted.size()); i++) {
             Stat s = sorted.get(i);
-            out.add(String.format(Locale.ROOT, "[PZButter] ui: %7.3f ms/s  self %7.3f  %5d renders  %4d draws/render  %s",
+            out.add(String.format(Locale.ROOT, Log.PREFIX + "ui: %7.3f ms/s  self %7.3f  %5d renders  %4d draws/render  %s",
                 s.inclNs / 1e6 / seconds, s.selfNs / 1e6 / seconds, s.renders, s.draws / Math.max(1, s.renders), s.name));
         }
         return out;

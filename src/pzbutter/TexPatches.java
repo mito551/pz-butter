@@ -11,6 +11,8 @@ import me.zed_0xff.zombie_buddy.Patch;
  * Texture-table race hooks: the collector and the game's texture-table writers share one lock, and the
  * collector scans an ordered snapshot instead of the live table (chatIconsRace).
  */
+@Uses({"chatIconsRace"})
+@On(Threads.Kind.ANY)
 public final class TexPatches {
     private TexPatches() {}
 
@@ -21,7 +23,7 @@ public final class TexPatches {
 
     static void init() {
         try {
-            guard.on = Settings.flag("chatIconsRace");
+            guard.arm();
         } catch (Throwable t) {
             guard.fail(t);
         }

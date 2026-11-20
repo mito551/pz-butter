@@ -56,7 +56,7 @@ final class LuaFiles {
     private static long statHeld;
 
     static void init() {
-        guard.on = Settings.flag("luaFileWriteThrottle");
+        guard.arm();
         cacheDir = zombie.Lua.LuaManager::getLuaCacheDir;
         if (guard.on) Runtime.getRuntime().addShutdownHook(new Thread(LuaFiles::flushAll, "PZButter-luafiles"));
     }
@@ -179,7 +179,7 @@ final class LuaFiles {
 
     static synchronized void flushAll() { writeAll(); }
 
-    static String statLine() { return "[PZButter] luaFileWriteThrottle: " + heldOpens + " opens held, " + diskWrites + " disk writes"; }
+    static String statLine() { return Log.PREFIX + "luaFileWriteThrottle: " + heldOpens + " opens held, " + diskWrites + " disk writes"; }
 
     static synchronized void resetForTest() {
         entries.clear();

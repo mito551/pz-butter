@@ -22,7 +22,7 @@ public final class Census {
     static long minuteStartNs;
     static boolean started;
 
-    static File dir = new File(System.getProperty("user.home"), "Zomboid/pzbutter");
+    static File dir = Dirs.out("");
     static Function<Object, Calm.Facts> facts = Calm::of;
 
     /** Set when Census.install throws (including a premain-time failure); cleared on reset. */

@@ -1,4 +1,4 @@
-name=PZ Butter fix: Expanded Storage (from ExpandedStorageZB)
+name=Butter Smooth for Expanded Storage
 id=PZButter_ExpandedStorage
 description=Java-backed container capacity overrides for Expanded Storage sprites via ZombieBuddy. Replaces the per-square Lua scan with game-code hooks; the Lua path stays as a fallback.
 modversion=0.2.0

@@ -147,7 +147,7 @@ final class PersistentVbo {
         static {
             Class<?> rc = null;
             try { rc = Class.forName("zombie.core.SpriteRenderer$RingBuffer"); }
-            catch (Throwable t) { System.out.println("[PZButter] persistentVbo: " + t); }
+            catch (Throwable t) { Log.say("persistentVbo: " + t); }
             RING = rc == null ? null : Game.staticField(zombie.core.SpriteRenderer.class, "ringBuffer", rc);
             NUM = rc == null ? null : Game.field(rc, "numBuffers", int.class);
             BUF = rc == null ? null : Game.field(rc, "bufferSize", long.class);
@@ -160,10 +160,10 @@ final class PersistentVbo {
     }
 
     static void init() {
-        guard.on = Settings.flag("persistentVbo");
+        guard.arm();
         frameSync = Settings.flag("persistentVboFrameSync");
         wantSlots = Settings.num("persistentVboSlots", 4, 1, 8);
-        if (guard.on) System.out.println("[PZButter] persistentVbo on: up to " + wantSlots + " storages per buffer, a fence per " + (frameSync ? "frame" : "batch"));
+        if (guard.on) Log.say("persistentVbo on: up to " + wantSlots + " storages per buffer, a fence per " + (frameSync ? "frame" : "batch"));
     }
 
     // ---- map / unmap ----
@@ -232,14 +232,14 @@ final class PersistentVbo {
 
     private static Ring off(String why) {
         guard.on = false;
-        System.out.println("[PZButter] persistentVbo off: " + why);
+        Log.say("persistentVbo off: " + why);
         return null;
     }
 
     private static void decideSlots() {
         if (ringBytes < 0) ringBytes = readRingBytes();
         slotCount = SlotRing.slots(wantSlots, ringBytes, SlotRing.BUDGET);
-        System.out.println("[PZButter] persistentVbo: " + slotCount + " storages per buffer (" + (ringBytes >> 10) + " KB a storage across the rings, "
+        Log.say("persistentVbo: " + slotCount + " storages per buffer (" + (ringBytes >> 10) + " KB a storage across the rings, "
             + ((slotCount * ringBytes) >> 20) + " MB in all)");
     }
 
@@ -298,11 +298,11 @@ final class PersistentVbo {
             long dt = System.nanoTime() - t0;
             if (dt > SLOW_NS && !loggedSlow) {
                 loggedSlow = true;
-                System.out.println("[PZButter] persistentVbo: waited over 1 s for the GPU to finish with a buffer");
+                Log.say("persistentVbo: waited over 1 s for the GPU to finish with a buffer");
             }
             if (dt > giveUpNs) {
                 guard.on = false;
-                System.out.println("[PZButter] persistentVbo off: the GPU did not finish with a buffer in 2 s");
+                Log.say("persistentVbo off: the GPU did not finish with a buffer in 2 s");
                 throw new IllegalStateException("fence wait timed out");
             }
         }
@@ -373,7 +373,7 @@ final class PersistentVbo {
     /** The GL context is another one now: the names, mappings and fences of the old one are gone. Every buffer gets a fresh name in the new one at its next map(). */
     private static void contextLost() {
         guard.on = false;
-        System.out.println("[PZButter] persistentVbo off: the GL context changed");
+        Log.say("persistentVbo off: the GL context changed");
         for (Ring r : rings.values()) if (!r.gone) { r.lost = true; r.detached = true; }
         detachedAll = true;
         frames = new SlotRing.FenceRing();

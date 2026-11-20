@@ -22,16 +22,16 @@ public final class DevMarks {
 
     static void init() {
         markJvmStart();
-        guard.on = Settings.flag("devMark");
+        guard.arm();
         if (!guard.on) return;
         String name = Settings.text("devMarkKey", "F9");
         key = org.lwjglx.input.Keyboard.getKeyIndex(name);
         if (key == org.lwjglx.input.Keyboard.KEY_NONE) {
             guard.on = false;
-            System.out.println("[PZButter] devMark: unknown key " + name);
+            Log.say("devMark: unknown key " + name);
             return;
         }
-        System.out.println("[PZButter] devMark: " + name + " writes window marks to pzbutter/marks.out");
+        Log.say("devMark: " + name + " writes window marks to pzbutter/marks.out");
     }
 
     public static String nextName(int press) {
@@ -47,7 +47,7 @@ public final class DevMarks {
     }
 
     public static void write(String name, String note) {
-        Path marks = new File(System.getProperty("user.home"), "Zomboid/pzbutter/marks.out").toPath();
+        Path marks = Dirs.out("marks.out").toPath();
         write(marks, line(name, System.currentTimeMillis(), note));
     }
 
@@ -65,17 +65,13 @@ public final class DevMarks {
 
     /** The marks file the scene driver writes to when no seam is set, in one place. */
     public static Path defaultMarksFile() {
-        return new File(System.getProperty("user.home"), "Zomboid/pzbutter/marks.out").toPath();
+        return Dirs.out("marks.out").toPath();
     }
 
     /** Package-private seam: appends one line to {@code file}. */
     static void write(Path file, String text) {
         try {
-            if (file.getParent() != null) Files.createDirectories(file.getParent());
-            try (FileWriter w = new FileWriter(file.toFile(), true)) {
-                w.write(text);
-                w.write("\n");
-            }
+            LogSink.append(file.toFile(), text);
         } catch (Throwable t) {
             guard.fail(t);
         }
@@ -83,7 +79,7 @@ public final class DevMarks {
 
     public static void poll() {
         if (!guard.on) return;
-        if (Thread.currentThread() != FrameClock.mainThread) return;
+        if (!Threads.main()) return;
         try {
             keyboardReads++;
             if (zombie.input.GameKeyboard.isKeyPressed(key)) {

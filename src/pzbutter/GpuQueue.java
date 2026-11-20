@@ -21,7 +21,7 @@ final class GpuQueue {
 
     static void init() {
         maxFrames = Settings.num("gpuMaxFrames", 2, 0, 8);
-        guard.on = Settings.enabled && maxFrames > 0 && !Settings.forcedOff.contains("gpuMaxFrames");   // number keys don't check the master switch themselves; forced off (modCompat=auto) answers the default 2, which is on
+        guard.on = Settings.enabled && maxFrames > 0 && !Settings.forced("gpuMaxFrames");   // number keys don't check the master switch themselves; forced off (modCompat=auto) answers the default 2, which is on
     }
 
     /** The swap whose fence swap k waits for, or -1. */
@@ -36,7 +36,7 @@ final class GpuQueue {
             GLCapabilities c = GL.getCapabilities();
             if (!c.OpenGL32 && !c.GL_ARB_sync) {
                 guard.on = false;
-                System.out.println("[PZButter] gpuMaxFrames off: no GL sync objects");
+                Log.say("gpuMaxFrames off: no GL sync objects");
                 return;
             }
             fences = new long[maxFrames + 1];

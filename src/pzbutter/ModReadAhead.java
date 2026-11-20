@@ -23,7 +23,7 @@ public final class ModReadAhead {
     public static final Guard guard = new Guard("modReadAhead");
 
     static void init() {
-        try { guard.on = Settings.flag("modReadAhead"); } catch (Throwable t) { guard.fail(t); }
+        try { guard.arm(); } catch (Throwable t) { guard.fail(t); }
     }
 
     /** SPEC 1026: 1.5 GB. Volatile so the test can pin the gate; every read re-reads it. */

@@ -132,7 +132,7 @@ public final class ChunkPacer {
         long j = joins, m = meanJoinNs, fh = framesHeld;
         int q = maxQueueDepth;
         joins = 0; framesHeld = 0; maxQueueDepth = 0;
-        return String.format("[PZButter] chunk pacing: %d joins (mean %.2f ms), %d frames held, max queue %d", j, m / 1e6, fh, q);
+        return String.format(java.util.Locale.ROOT, Log.PREFIX + "chunk pacing: %d joins (mean %.2f ms), %d frames held, max queue %d", j, m / 1e6, fh, q);
     }
 
     static void resetForTest() {

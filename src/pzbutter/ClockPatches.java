@@ -4,10 +4,12 @@ import java.lang.invoke.VarHandle;
 import me.zed_0xff.zombie_buddy.Patch;
 
 /** frameClockSmooth (Plan 10b Task 6): FPSTracking.frameStep sets GameTime.fpsMultiplier = 60 / instant fps (112-119, cap 5.0 at 128-139). */
+@Uses({"frameClockSmooth"})
+@On(Threads.Kind.ANY)
 public final class ClockPatches {
     private ClockPatches() {}
 
-    public static void init() { FrameGrid.init(); }
+    public static void init() { Features.run("FrameGrid", FrameGrid::init); }
 
     private static VarHandle lockFpsField, uncappedField, vsyncField;
     private static boolean capsBound;
@@ -20,7 +22,7 @@ public final class ClockPatches {
         vsyncField = Game.staticField(org.lwjglx.opengl.Display.class, "vsyncEnabled", boolean.class);
         boolean ok = lockFpsField != null && uncappedField != null && vsyncField != null;
         if (!ok) {
-            System.out.println("[PZButter] frameClockSmooth off: cap inputs cannot be bound");
+            Log.say("frameClockSmooth off: cap inputs cannot be bound");
             FrameGrid.guard.on = false;
         }
         return ok;

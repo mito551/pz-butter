@@ -28,7 +28,7 @@ final class GpuStats {
     private static boolean started;
 
     static void init() {
-        guard.on = Settings.flag("gpuStats");
+        guard.arm();
         started = false;
         last = new long[N];
         lastSumMs = 0;
@@ -58,11 +58,11 @@ final class GpuStats {
         boolean rel = SmartRelease.guard.on || cur[RELEASED] != 0 || cur[SKIPPED] != 0;
         boolean ns = NoSync.guard.on || cur[NAMES] + cur[FBO] + cur[UNIFORM] + cur[SHADER] != 0;
         boolean gpu = GpuTimer.guard.on || cur[SAMPLES] != 0;
-        StringBuilder b = new StringBuilder("[PZButter] gpu: maps ");
+        StringBuilder b = new StringBuilder(Log.PREFIX + "gpu: maps ");
         if (vbo) b.append(d[SAVED]).append(" saved, ").append(d[WAITS]).append(" waits, ").append(d[STALLS]).append(" stalls, slots ").append(PersistentVbo.slotCount);
         else b.append('-');
         b.append("; uploads ");
-        if (up) b.append(d[UPLOADS]).append(" (").append(String.format(Locale.ROOT, "%.1f", d[BYTES] / 1048576.0)).append(" MiB, ")
+        if (up) b.append(d[UPLOADS]).append(" (").append(Fmt.f1(d[BYTES] / 1048576.0)).append(" MiB, ")
             .append(d[REALLOCS]).append(" storage changes, ").append(d[PASSED]).append(" left to stock)");
         else b.append('-');
         b.append("; textures returned ");
@@ -75,7 +75,7 @@ final class GpuStats {
         if (ns) b.append("fbo ").append(d[FBO]).append(" uniform ").append(d[UNIFORM]).append(" shader ").append(d[SHADER]).append(" (").append(d[MISMATCH]).append(" mismatches)");
         else b.append('-');
         b.append("; gpu ");
-        if (gpu && d[SAMPLES] > 0) b.append(String.format(Locale.ROOT, "%.1f", ms / d[SAMPLES])).append(" ms");
+        if (gpu && d[SAMPLES] > 0) b.append(Fmt.f1(ms / d[SAMPLES])).append(" ms");
         else b.append('-');
         return b.toString();
     }
@@ -99,11 +99,8 @@ final class GpuStats {
     }
 
     private static void appendToFile(String l) {
-        File f = new File(System.getProperty("user.home"), "Zomboid/pzbutter/gpu.out");
-        f.getParentFile().mkdirs();
-        try (FileWriter w = new FileWriter(f, true)) {
-            w.write(System.currentTimeMillis() + " " + l + "\n");
-        } catch (Throwable t) { guard.fail(t); }
+        try { LogSink.append(Dirs.out("gpu.out"), System.currentTimeMillis() + " " + l); }
+        catch (Throwable t) { guard.fail(t); }
     }
 
     static void resetForTest() {

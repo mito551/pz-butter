@@ -13,7 +13,7 @@ final class VblankLock {
     private VblankLock() {}
 
     static void init() {
-        guard.on = Settings.flag("vblankLock");
+        guard.arm();
         if (guard.on) PresentLog.guard.on = true;
     }
 

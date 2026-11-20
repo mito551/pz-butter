@@ -7,6 +7,8 @@ import me.zed_0xff.zombie_buddy.Patch;
  * the single reachable slot for an extra argument is the getGarbageCollector()
  * string, inserted after -Xms/-Xmx.
  */
+@Uses({"hostJvmArgs", "hostZombieBuddy"})
+@On(Threads.Kind.ANY)
 public final class HostPatches {
 
     private HostPatches() {}

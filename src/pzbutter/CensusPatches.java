@@ -2,6 +2,8 @@ package pzbutter;
 
 import me.zed_0xff.zombie_buddy.Patch;
 
+@Uses({"devCensus"})
+@On(Threads.Kind.ANY)
 public final class CensusPatches {
     private CensusPatches() {}
 

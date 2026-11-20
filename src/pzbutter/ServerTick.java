@@ -15,7 +15,7 @@ import java.lang.management.ThreadMXBean;
  * Closed on GameServer.startServer exit, GameServer.close and a JVM shutdown hook (Ctrl-C).
  */
 public final class ServerTick {
-    static final Guard guard = new Guard("serverTickLog");
+    static final Guard guard = new Guard("serverTickLog", () -> { on = false; log = null; });
     static final Guard luaGuard = new Guard("serverLuaSample");
 
     public static volatile boolean on;
@@ -32,7 +32,7 @@ public final class ServerTick {
     private static final boolean CPU = MX != null && MX.isCurrentThreadCpuTimeSupported();
 
     private static long prevStartNs, netNs = -1, luaNs, luaStartNs, cpuStartNs;
-    private static int luaDepth, failures;
+    private static int luaDepth;
     private static boolean running;   // between begin() and end(), on the server thread
 
     private static final int WINDOW = 4096;
@@ -45,17 +45,18 @@ public final class ServerTick {
     static void init() {
         try {
             on = Settings.flag("serverTickLog");
+            guard.on = on;
             if (on) {
-                openLog(new File(System.getProperty("user.home"), "Zomboid/pzbutter/ticks.out"));
+                openLog(Dirs.out("ticks.out"));
                 try {
                     Runtime.getRuntime().addShutdownHook(new Thread(ServerTick::stop, "PZButter tick flush"));
-                } catch (Throwable t) { fail(t); }   // already shutting down: stop() still runs on exit
+                } catch (Throwable t) { guard.fail(t); }   // already shutting down: stop() still runs on exit
             }
             if (Settings.flag("serverLuaSample")) {
                 luaGuard.on = true;
                 HitchSampler.initServer(Thread.currentThread());
             }
-        } catch (Throwable t) { fail(t); }
+        } catch (Throwable t) { guard.fail(t); }
     }
 
     /** Tick start: PoolCaps.updateServerCaps, the first server call after the loop's nanoTime. */
@@ -74,7 +75,7 @@ public final class ServerTick {
             luaDepth = 0;
             cpuStartNs = cpuNs;
             prevStartNs = prevStartNs == 0 ? nowNs : prevStartNs;   // first tick: interval 0 until the next begin
-        } catch (Throwable t) { fail(t); }
+        } catch (Throwable t) { guard.fail(t); }
     }
 
     /** ServerMap.preupdate entry: network work (and the rest before the world update) is over. */
@@ -82,12 +83,12 @@ public final class ServerTick {
 
     static void netDoneAt(long nowNs) {
         if ((!on && !luaGuard.on) || !running) return;
-        try { netNs = Math.max(0, nowNs - tickStartNs); } catch (Throwable t) { fail(t); }
+        try { netNs = Math.max(0, nowNs - tickStartNs); } catch (Throwable t) { guard.fail(t); }
     }
 
     public static void luaEnter() {
         if ((!on && !luaGuard.on) || !running) return;
-        try { if (luaDepth++ == 0) luaStartNs = System.nanoTime(); } catch (Throwable t) { fail(t); }
+        try { if (luaDepth++ == 0) luaStartNs = System.nanoTime(); } catch (Throwable t) { guard.fail(t); }
     }
 
     public static void luaExit() {
@@ -95,7 +96,7 @@ public final class ServerTick {
         try {
             if (luaDepth <= 0) return;
             if (--luaDepth == 0) luaNs += Math.max(0, System.nanoTime() - luaStartNs);
-        } catch (Throwable t) { fail(t); }
+        } catch (Throwable t) { guard.fail(t); }
     }
 
     /** Tick end: WorldMapVisitedServer.update exit, just before the game's own frame probe closes. */
@@ -128,7 +129,7 @@ public final class ServerTick {
                 }
                 s.end(epoch);
             }
-            if (on) minute(tickNs);        } catch (Throwable t) { fail(t); }
+            if (on) minute(tickNs);        } catch (Throwable t) { guard.fail(t); }
     }
 
     /** One line a minute: ticks seen, median, 99th percentile and worst, all in whole ms. */
@@ -153,16 +154,17 @@ public final class ServerTick {
         LogSink s = log;
         log = null;
         on = false;
+        guard.on = false;
         luaGuard.on = false;
         running = false;
         if (s == null) return;
-        try { s.close(); } catch (Throwable t) { fail(t); }
+        try { s.close(); } catch (Throwable t) { guard.fail(t); }
     }
 
     static void flush() {
         LogSink s = log;
         if (s == null) return;
-        try { s.flushBuf(); } catch (Throwable t) { fail(t); }
+        try { s.flushBuf(); } catch (Throwable t) { guard.fail(t); }
     }
 
     /** Test seam: forget every tick statistic and close nothing (the caller closes). */
@@ -185,11 +187,12 @@ public final class ServerTick {
             log = new LogSink(f, logLimit);
             if (old != null) try { old.close(); } catch (Throwable ignored) {}
             on = true;
-            failures = 0;
+            guard.on = true;
+            guard.rearm();
         } catch (Throwable t) {
             log = null;
             on = false;
-            fail(t);
+            guard.fail(t);
         }
     }
 
@@ -205,8 +208,4 @@ public final class ServerTick {
         } catch (Throwable t) { return null; }
     }
 
-    private static void fail(Throwable t) {
-        if (++failures >= 5) { on = false; log = null; }
-        guard.fail(t);
-    }
 }

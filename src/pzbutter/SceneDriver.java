@@ -52,7 +52,7 @@ public final class SceneDriver {
             try {
                 java.util.ArrayList<?> spawned = zombie.Lua.LuaManager.GlobalObject.addZombiesInOutfit(x, y, z, count, null, 50);
                 int n = spawned == null ? count : spawned.size();
-                System.out.println("[PZButter] devPopulation: spawned " + n + " at " + x + "," + y + "," + z);
+                Log.say("devPopulation: spawned " + n + " at " + x + "," + y + "," + z);
                 return true;
             } catch (Throwable t) { guard.fail(t); return false; }
         }
@@ -89,14 +89,14 @@ public final class SceneDriver {
         sceneSec = Math.max(1, Settings.num("devSceneSec", 60, 0, 86400));
         autoContinue = Settings.flag("devAutoContinue");
         autoGuard.on = autoContinue;
-        if (autoContinue) System.out.println("[PZButter] devAutoContinue: presses Continue and Click to Start once");
+        if (autoContinue) Log.say("devAutoContinue: presses Continue and Click to Start once");
         newSave = Settings.enabled ? Settings.text("devNewSave", "").trim() : "";
         newSaveAt = Settings.text("devNewSaveAt", "13652,3136,0").trim();
         join = Settings.enabled ? Settings.text("devJoin", "").trim() : "";
         if (!newSave.isEmpty() && autoContinue)
-            System.out.println("[PZButter] devNewSave: creates Sandbox world " + newSave + " at " + newSaveAt + " instead of Continue");
+            Log.say("devNewSave: creates Sandbox world " + newSave + " at " + newSaveAt + " instead of Continue");
         if (!guard.on) return;
-        System.out.println("[PZButter] devScene: " + Settings.text("devScene", "off") + " settle=" + settleSec + " scene=" + sceneSec);
+        Log.say("devScene: " + Settings.text("devScene", "off") + " settle=" + settleSec + " scene=" + sceneSec);
         String scene = Settings.text("devScene", "off");
         if ("walk".equalsIgnoreCase(scene)) action = new SceneWalk();
         else if ("drive".equalsIgnoreCase(scene)) action = new SceneDrive();
@@ -201,7 +201,7 @@ public final class SceneDriver {
             f.setAccessible(true);
             f.setBoolean(p, true);
         }
-        System.out.println("[PZButter] devScene: player invincible " + p.isInvincible());
+        Log.say("devScene: player invincible " + p.isInvincible());
     }
 
     /**
@@ -214,7 +214,7 @@ public final class SceneDriver {
         zombie.ui.SpeedControls sc = zombie.ui.UIManager.getSpeedControls();
         if (sc == null || sc.getCurrentGameSpeed() != 0) return;
         sc.SetCurrentGameSpeed(1);
-        System.out.println("[PZButter] devScene: game was paused at " + when + "; speed set to 1");
+        Log.say("devScene: game was paused at " + when + "; speed set to 1");
     }
 
     private static void applyWeatherOnce() {
@@ -225,13 +225,13 @@ public final class SceneDriver {
         try { hour = Integer.parseInt(Settings.text("devHour", "-1").trim()); }
         catch (NumberFormatException e) { hour = -1; }
         String t = SceneWeather.apply(kind, hour, SceneWeather.weather);
-        if (!t.isEmpty()) System.out.println("[PZButter] devScene: weather " + t);
+        if (!t.isEmpty()) Log.say("devScene: weather " + t);
     }
 
     public static void tick(long nowMs) {
         if (!sceneSet) return;
         if (!worldReady) return;
-        if (Thread.currentThread() != FrameClock.mainThread) return;
+        if (!Threads.main()) return;
         if (!guard.on) {
             if (phase == Phase.SETTLE || phase == Phase.WINDOW) end("devScene off after failures", nowMs);
             fireQuitIfNeeded(nowMs);
@@ -314,7 +314,7 @@ public final class SceneDriver {
             if (p.isEmpty()) continue;
             String[] nums = p.split(",", -1);
             if (nums.length != 2) {
-                System.out.println("[PZButter] devScene walk: bad devRoute: " + s);
+                Log.say("devScene walk: bad devRoute: " + s);
                 return null;
             }
             try {
@@ -322,7 +322,7 @@ public final class SceneDriver {
                 int y = Integer.parseInt(nums[1].trim());
                 out.add(new int[] {x, y});
             } catch (NumberFormatException e) {
-                System.out.println("[PZButter] devScene walk: bad devRoute: " + s);
+                Log.say("devScene walk: bad devRoute: " + s);
                 return null;
             }
         }
@@ -343,7 +343,7 @@ public final class SceneDriver {
         Spawner s = resolveSpawner();
         int[] c; // centre = the player's square
         try { c = s.centre(); } catch (Throwable t) { guard.fail(t); return; }
-        if (c == null) { System.out.println("[PZButter] devPopulation: no player, nothing spawned"); return; }
+        if (c == null) { Log.say("devPopulation: no player, nothing spawned"); return; }
         int cz = c[2];
         int[][] pts = ringPoints(count, 10, 16, c[0], c[1]);
         boolean failed = false;
@@ -355,7 +355,7 @@ public final class SceneDriver {
             } catch (Throwable t) { guard.fail(t); failed = true; break; }
         }
         if (failed) { SceneDriver.end("population spawn failed"); return; }
-        System.out.println("[PZButter] devPopulation: spawned " + populationSpawnCount + " zombies");
+        Log.say("devPopulation: spawned " + populationSpawnCount + " zombies");
     }
 
     public static int[][] ringPoints(int count, int perPoint, int radius, int cx, int cy) {
@@ -405,7 +405,7 @@ public final class SceneDriver {
         if (joinStarted && !joinDone) { joinTick(); return; }
         if (autoContinued) return;
         if (!autoGuard.on) return;
-        if (Thread.currentThread() != FrameClock.mainThread) return;
+        if (!Threads.main()) return;
         try {
             Object ms = zombie.Lua.LuaManager.env.rawget("MainScreen");
             se.krka.kahlua.vm.KahluaTable t = ms instanceof se.krka.kahlua.vm.KahluaTable k ? k : null;
@@ -419,12 +419,12 @@ public final class SceneDriver {
             if (!join.isEmpty()) {
                 Object jf = zombie.Lua.LuaManager.env.rawget("PZButterDevJoin");
                 autoContinued = true;
-                if (jf == null) { System.out.println("[PZButter] devJoin off: PZButterDevJoin not loaded"); return; }
+                if (jf == null) { Log.say("devJoin off: PZButterDevJoin not loaded"); return; }
                 DevMarks.writeAt("menu.ready", System.currentTimeMillis());
                 joinStarted = true;
                 Object[] r = zombie.Lua.LuaManager.caller.pcall(zombie.Lua.LuaManager.thread, jf, join);
                 if (r == null || r.length == 0 || !Boolean.TRUE.equals(r[0])) {
-                    System.out.println("[PZButter] devJoin: failed: " + (r != null && r.length > 1 ? r[1] : "no result"));
+                    Log.say("devJoin: failed: " + (r != null && r.length > 1 ? r[1] : "no result"));
                     joinDone = true;
                 }
                 return;
@@ -433,37 +433,37 @@ public final class SceneDriver {
                 // a fresh save on the active mod list, through vanilla's own new-game calls (DevNewSave.lua)
                 Object nf = zombie.Lua.LuaManager.env.rawget("PZButterDevNewSave");
                 autoContinued = true;
-                if (nf == null) { System.out.println("[PZButter] devNewSave off: PZButterDevNewSave not loaded"); return; }
+                if (nf == null) { Log.say("devNewSave off: PZButterDevNewSave not loaded"); return; }
                 DevMarks.writeAt("menu.ready", System.currentTimeMillis());
                 Object[] r = zombie.Lua.LuaManager.caller.pcall(zombie.Lua.LuaManager.thread, nf, newSave, newSaveAt);
                 if (r == null || r.length == 0 || !Boolean.TRUE.equals(r[0]))
-                    System.out.println("[PZButter] devNewSave: failed: " + (r != null && r.length > 1 ? r[1] : "no result"));
+                    Log.say("devNewSave: failed: " + (r != null && r.length > 1 ? r[1] : "no result"));
                 return;
             }
             Object fn = t.rawget("continueLatestSave");
             Object mode = t.rawget("latestSaveGameMode");
             Object world = t.rawget("latestSaveWorld");
             if (mode == null || world == null) {
-                System.out.println("[PZButter] devAutoContinue: no latest save");
+                Log.say("devAutoContinue: no latest save");
                 autoContinued = true;
                 return;
             }
             if (fn == null) {
-                System.out.println("[PZButter] devAutoContinue off: MainScreen.continueLatestSave not found");
+                Log.say("devAutoContinue off: MainScreen.continueLatestSave not found");
                 autoContinued = true;
                 return;
             }
             DevMarks.writeAt("menu.ready", System.currentTimeMillis());
             Object[] r = zombie.Lua.LuaManager.caller.pcall(zombie.Lua.LuaManager.thread, fn, mode, world);
             if (r == null || r.length == 0 || !Boolean.TRUE.equals(r[0]))
-                System.out.println("[PZButter] devAutoContinue: continueLatestSave failed: " + (r != null && r.length > 1 ? r[1] : "no result"));
+                Log.say("devAutoContinue: continueLatestSave failed: " + (r != null && r.length > 1 ? r[1] : "no result"));
             autoContinued = true;
         } catch (Throwable t) { autoGuard.fail(t); }
     }
 
     /** After devJoin starts: the Lua tick clicks through the menus every frame until the world runs. */
     private static void joinTick() {
-        if (Thread.currentThread() != FrameClock.mainThread) return;
+        if (!Threads.main()) return;
         try {
             Object tf = zombie.Lua.LuaManager.env.rawget("PZButterDevJoinTick");
             if (tf == null) { joinDone = true; return; }

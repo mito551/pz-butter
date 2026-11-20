@@ -37,14 +37,14 @@ final class EntityTiming {
     private static boolean started;
 
     static void init() {
-        guard.on = Settings.flag("entityTiming");
+        guard.arm();
         closeLog();
         if (guard.on && Settings.frameLog) {
             try {
-                log = new LogSink(new File(System.getProperty("user.home"), "Zomboid/pzbutter/entity.out"), FrameClock.logLimit);
+                log = new LogSink(Dirs.out("entity.out"), FrameClock.logLimit);
             } catch (Throwable t) {
                 log = null;
-                System.out.println("[PZButter] entity.out not opened: " + t);
+                Log.say("entity.out not opened: " + t);
             }
         }
     }
@@ -97,7 +97,7 @@ final class EntityTiming {
             try {
                 if (count > 0) {
                     System.out.println(minuteLine(count, zombiesSum / (double) count, zombiesMax, smp, count));
-                    if (dropped > 0) System.out.println("[PZButter] entityTiming: " + dropped + " frames past " + CAPACITY + " a minute not sampled");
+                    if (dropped > 0) Log.say("entityTiming: " + dropped + " frames past " + CAPACITY + " a minute not sampled");
                 }
             } catch (Throwable t) { guard.fail(t); }
             count = 0;
@@ -113,14 +113,14 @@ final class EntityTiming {
      */
     static String minuteLine(int frames, double zombiesAvg, int zombiesMax, long[][] samples, int count) {
         StringBuilder b = new StringBuilder(256);
-        b.append("[PZButter] entityTiming: ").append(frames).append(" frames, zombies ").append(String.format(Locale.ROOT, "%.1f", zombiesAvg))
+        b.append(Log.PREFIX + "entityTiming: ").append(frames).append(" frames, zombies ").append(Fmt.f1(zombiesAvg))
             .append('/').append(zombiesMax).append("; ms p50/p95/max:");
         for (int p = 0; p < PHASES; p++) {
             long[] a = Arrays.copyOf(samples[p], count);
             Arrays.sort(a);
             b.append(p == 0 ? " " : ", ").append(NAMES[p]);
             if (count == 0) { b.append(" 0.000/0.000/0.000"); continue; }
-            b.append(' ').append(ms(a[rank(50, count)])).append('/').append(ms(a[rank(95, count)])).append('/').append(ms(a[count - 1]));
+            b.append(' ').append(Fmt.ms(a[rank(50, count)])).append('/').append(Fmt.ms(a[rank(95, count)])).append('/').append(Fmt.ms(a[count - 1]));
         }
         return b.toString();
     }
@@ -128,7 +128,6 @@ final class EntityTiming {
     /** Index of the nearest-rank percentile: ceil(pct * n / 100) - 1. */
     private static int rank(int pct, int n) { return (pct * n + 99) / 100 - 1; }
 
-    private static String ms(long ns) { return String.format(Locale.ROOT, "%.3f", ns / 1e6); }
 
     /** The frame's sum so far for a phase (test accessor). */
     static long frameTotal(int phase) { return total[phase]; }

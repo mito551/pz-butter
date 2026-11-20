@@ -11,16 +11,20 @@ import java.lang.invoke.VarHandle;
  */
 public final class Side {
     /** Keys that only make sense in the server process. */
-    private static final java.util.Set<String> SERVER = java.util.Set.of(
-            "serverTickLog", "serverLuaSample",
-            "containerSendGuard", "processItemsMerge",
-            "serverPrewarm", "serverClassPrewarm", "vehicleZoneKey", "serverCellSpread",
-            "serverNioPool", "serverUdpBuffers", "serverPathfinding", "serverSqliteAsyncSave");
+    private static final java.util.Set<String> SERVER = of(Keys.Where.SERVER);
 
     /** Keys that run on both sides: the master switch, the frame log and the loader fixes. */
-    private static final java.util.Set<String> BOTH = java.util.Set.of(
-            "enabled", "frameLog", "modCompat", "loaderCpuFixes", "scriptParserFast", "modWatchAsync",
-            "handlerCensus");
+    private static final java.util.Set<String> BOTH = of(Keys.Where.BOTH);
+
+    private static java.util.Set<String> of(Keys.Where w) {
+        java.util.Set<String> r = new java.util.HashSet<>();
+        for (Keys.Key k : Keys.BY_NAME.values()) if (k.side() == w) r.add(k.name());
+        return java.util.Collections.unmodifiableSet(r);
+    }
+
+    static java.util.Set<String> serverKeys() { return SERVER; }
+
+    static java.util.Set<String> bothKeys() { return BOTH; }
 
     private static final java.util.Set<String> told = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
@@ -49,7 +53,7 @@ public final class Side {
     public static boolean allowed(String key) {
         boolean server = server();
         boolean ok = SERVER.contains(key) ? server : BOTH.contains(key) || !server;
-        if (!ok && told.add(key)) System.out.println("[PZButter] " + key + ": off (" + (server ? "server" : "client") + ")");
+        if (!ok && told.add(key)) Log.say(key + ": off (" + (server ? "server" : "client") + ")");
         return ok;
     }
 

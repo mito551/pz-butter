@@ -1,4 +1,4 @@
-name=PZ Butter fix: CyesPushDoors (from CPD_Perf)
+name=Butter Smooth for CyesPushDoors
 id=PZButter_CyesPushDoors
 versionMin=42.20
 require=\CyesPushDoors,\ZombieBuddy

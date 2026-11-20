@@ -38,7 +38,7 @@ public final class StreamWake {
         try {
             guard.on = Settings.enabled && Settings.flag("wake");
             timing = Settings.enabled && Settings.flag("streamTiming");
-            if (guard.on) System.out.println("[PZButter] wake: transform " + (transformState ? "active" : "off (" + transformReason + ")"));
+            if (guard.on) Log.say("wake: transform " + (transformState ? "active" : "off (" + transformReason + ")"));
         } catch (Throwable t) { guard.fail(t); guard.on = false; timing = false; }
     }
 

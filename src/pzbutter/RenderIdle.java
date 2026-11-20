@@ -13,7 +13,7 @@ final class RenderIdle {
 
     private RenderIdle() {}
 
-    static void init() { guard.on = Settings.flag("renderIdleWait"); }
+    static void init() { guard.arm(); }
 
     static void park(long ns) { parker.park(ns); }
 

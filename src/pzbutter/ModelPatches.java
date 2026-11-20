@@ -12,6 +12,7 @@ import zombie.core.skinnedmodel.model.ModelInstance;
  * Viewpoint turns its 3D view off for the session. The loop gets a copy of the list without null-model instances,
  * only when there is one. Runs on the render thread.
  */
+@On(Threads.Kind.ANY)
 public final class ModelPatches {
     public static final Guard guard = new Guard("nullModelGuard");
 
@@ -19,7 +20,7 @@ public final class ModelPatches {
 
     static void init() {
         try {
-            guard.on = Settings.flag("nullModelGuard");
+            guard.arm();
         } catch (Throwable t) {
             guard.fail(t);
         }
@@ -46,6 +47,7 @@ public final class ModelPatches {
     }
 
     @Patch(className = "zombie.core.skinnedmodel.model.ModelSlotRenderData", methodName = "initModelInst")
+    @Uses({"nullModelGuard"})
     public static class NullModel {
         @Patch.OnEnter
         public static void enter(@Patch.Argument(value = 0, readOnly = false) ArrayList insts) {
@@ -67,7 +69,7 @@ public final class ModelPatches {
 
     static void initAnimFolder() {
         try {
-            animFolderGuard.on = Settings.flag("animFolderMissing");
+            animFolderGuard.arm();
         } catch (Throwable t) {
             animFolderGuard.fail(t);
         }
@@ -84,6 +86,7 @@ public final class ModelPatches {
     }
 
     @Patch(className = "zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator", methodName = "searchFolders")
+    @Uses({"animFolderMissing"})
     public static class AnimFolder {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(1) java.nio.file.Path dir, @Patch.Local("r") Object r) {
@@ -110,7 +113,7 @@ public final class ModelPatches {
 
     static void initAnimScope() {
         try {
-            scopeGuard.on = Settings.flag("animFolderScope");
+            scopeGuard.arm();
         } catch (Throwable t) {
             scopeGuard.fail(t);
         }
@@ -170,6 +173,7 @@ public final class ModelPatches {
     }
 
     @Patch(className = "zombie.ZomboidFileSystem", methodName = "walkGameAndModFilesInternal")
+    @Uses({"animFolderScope"})
     public static class AnimScope {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(final @Patch.Argument(0) File root, @Patch.Argument(1) String rel,
@@ -197,7 +201,7 @@ public final class ModelPatches {
 
     static void initSkinnedUniform() {
         try {
-            suGuard.on = Settings.flag("skinnedUniformSkip");
+            suGuard.arm();
             if (!suGuard.on) suLast.clear();
         } catch (Throwable t) {
             suGuard.fail(t);
@@ -249,6 +253,7 @@ public final class ModelPatches {
     }
 
     @Patch(className = "zombie.core.skinnedmodel.shader.Shader", methodName = "setAlpha")
+    @Uses({"skinnedUniformSkip"})
     public static class SuAlpha {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object s, @Patch.Argument(0) float v) {
@@ -257,6 +262,7 @@ public final class ModelPatches {
     }
 
     @Patch(className = "zombie.core.skinnedmodel.shader.Shader", methodName = "setScale")
+    @Uses({"skinnedUniformSkip"})
     public static class SuScale {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object s, @Patch.Argument(0) float v) {
@@ -265,6 +271,7 @@ public final class ModelPatches {
     }
 
     @Patch(className = "zombie.core.skinnedmodel.shader.Shader", methodName = "setDepthBias")
+    @Uses({"skinnedUniformSkip"})
     public static class SuDepthBias {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object s, @Patch.Argument(0) float v) {
@@ -273,6 +280,7 @@ public final class ModelPatches {
     }
 
     @Patch(className = "zombie.core.skinnedmodel.shader.Shader", methodName = "setTargetDepth")
+    @Uses({"skinnedUniformSkip"})
     public static class SuTargetDepth {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object s, @Patch.Argument(0) float v) {
@@ -281,6 +289,7 @@ public final class ModelPatches {
     }
 
     @Patch(className = "zombie.core.skinnedmodel.shader.Shader", methodName = "setHueShift")
+    @Uses({"skinnedUniformSkip"})
     public static class SuHue {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object s, @Patch.Argument(0) float v) {
@@ -289,6 +298,7 @@ public final class ModelPatches {
     }
 
     @Patch(className = "zombie.core.skinnedmodel.shader.Shader", methodName = "setLightingAmount")
+    @Uses({"skinnedUniformSkip"})
     public static class SuLightAmt {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object s, @Patch.Argument(0) float v) {
@@ -297,6 +307,7 @@ public final class ModelPatches {
     }
 
     @Patch(className = "zombie.core.skinnedmodel.shader.Shader", methodName = "setTextureRustA")
+    @Uses({"skinnedUniformSkip"})
     public static class SuRust {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object s, @Patch.Argument(0) float v) {
@@ -305,6 +316,7 @@ public final class ModelPatches {
     }
 
     @Patch(className = "zombie.core.skinnedmodel.shader.Shader", methodName = "setAmbient", strictMatch = true)
+    @Uses({"skinnedUniformSkip"})
     public static class SuAmbient {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object s, @Patch.Argument(0) float a, @Patch.Argument(1) float b, @Patch.Argument(2) float c) {
@@ -313,6 +325,7 @@ public final class ModelPatches {
     }
 
     @Patch(className = "zombie.core.skinnedmodel.shader.Shader", methodName = "setTint", strictMatch = true)
+    @Uses({"skinnedUniformSkip"})
     public static class SuTint {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object s, @Patch.Argument(0) float a, @Patch.Argument(1) float b, @Patch.Argument(2) float c) {
@@ -326,7 +339,7 @@ public final class ModelPatches {
 
     static void initMask() {
         try {
-            maskGuard.on = Settings.flag("characterMaskLookup");
+            maskGuard.arm();
         } catch (Throwable t) {
             maskGuard.fail(t);
         }
@@ -354,6 +367,7 @@ public final class ModelPatches {
     }
 
     @Patch(className = "zombie.core.skinnedmodel.model.CharacterMask$Part", methodName = "count")
+    @Uses({"characterMaskLookup"})
     public static class MaskCount {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Local("r") Object r) {
@@ -374,6 +388,7 @@ public final class ModelPatches {
     }
 
     @Patch(className = "zombie.core.skinnedmodel.model.CharacterMask$Part", methodName = "fromInt")
+    @Uses({"characterMaskLookup"})
     public static class MaskFromInt {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(0) int i, @Patch.Local("r") Object r) {
@@ -400,7 +415,7 @@ public final class ModelPatches {
 
     static void initPath() {
         try {
-            pathGuard.on = Settings.flag("modelPathCache");
+            pathGuard.arm();
         } catch (Throwable t) {
             pathGuard.fail(t);
         }
@@ -415,6 +430,7 @@ public final class ModelPatches {
     }
 
     @Patch(className = "zombie.core.skinnedmodel.advancedanimation.AnimatedModel", methodName = "processModelFileName")
+    @Uses({"modelPathCache"})
     public static class AnimModelPath {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(0) String s, @Patch.Local("r") Object r) {
@@ -435,6 +451,7 @@ public final class ModelPatches {
     }
 
     @Patch(className = "zombie.core.skinnedmodel.population.PopTemplateManager", methodName = "processModelFileName")
+    @Uses({"modelPathCache"})
     public static class PopModelPath {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(0) String s, @Patch.Local("r") Object r) {
@@ -460,7 +477,7 @@ public final class ModelPatches {
 
     static void initATP() {
         try {
-            atpGuard.on = Settings.flag("animTransformPool");
+            atpGuard.arm();
         } catch (Throwable t) {
             atpGuard.fail(t);
         }
@@ -586,6 +603,7 @@ public final class ModelPatches {
     }
 
     @Patch(className = "zombie.core.skinnedmodel.animation.AnimationPlayer", methodName = "initSkinningData")
+    @Uses({"animTransformPool"})
     public static class AnimSkinning {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self) {
@@ -601,6 +619,7 @@ public final class ModelPatches {
     }
 
     @Patch(className = "zombie.core.skinnedmodel.animation.AnimationPlayer$SkinTransformData", methodName = "setSkinnedTo")
+    @Uses({"animTransformPool"})
     public static class SkinDataPool {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self, @Patch.Argument(0) zombie.core.skinnedmodel.model.SkinningData sd) {

@@ -1,4 +1,4 @@
-name=PZ Butter fix: Better Generator Info (from BGI_Perf)
+name=Butter Smooth for Better Generator Info
 id=PZButter_BetterGeneratorInfo
 versionMin=42.20
 require=\BetterGeneratorInfo,\ZombieBuddy

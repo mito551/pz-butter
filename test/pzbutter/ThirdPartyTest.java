@@ -9,7 +9,7 @@ public final class ThirdPartyTest {
         gateOff();
         flushOnEndEvery();
         activeReadsList();
-        onFollowsTheFixMod();
+        clearedOnReload();
         ThirdParty.resetForTest();
     }
 
@@ -29,23 +29,25 @@ public final class ThirdPartyTest {
         assert !ThirdParty.active("PZButter_KI5") : "an unreadable list means not active";
     }
 
-    /** The throttle is on while PZButter_KI5 is enabled, off when it is not or when modCompat=auto forced it off. */
-    static void onFollowsTheFixMod() {
+    /** The throttle follows Targets.ki5; a reload clears the vehicle references it holds. */
+    static void clearedOnReload() {
         ThirdParty.resetForTest();
+        Targets.resetForTest();
+        Settings.load(SelfTest.write("enabled=true\n"));
         Side.forTest(false, false);
-        ThirdParty.modIds = () -> java.util.List.of("PZButter", "PZButter_KI5");
-        assert ThirdParty.on() : "on while the fix mod is enabled";
-        Settings.forcedOff.add("mod:PZButter_KI5");
-        assert !ThirdParty.on() : "modCompat=auto switched it off";
-        Settings.forcedOff.remove("mod:PZButter_KI5");
-        ThirdParty.resetActive();
-        ThirdParty.modIds = () -> java.util.List.of("PZButter");
-        assert !ThirdParty.on() : "off while the fix mod is not enabled";
-        Side.forTest(true, false);
-        ThirdParty.resetActive();
-        ThirdParty.modIds = () -> java.util.List.of("PZButter", "PZButter_KI5");
-        assert !ThirdParty.on() : "off on a server";
+        ThirdParty.modIds = () -> java.util.List.of("PZButter_Mods", "damnlib");
+        Targets.recompute();
+        assert ThirdParty.on() : "on while KI5 is a target";
+        ThirdParty.beginEvery();
+        assert ThirdParty.partModGate(1, 2, 1_000);
+        ThirdParty.notePart(1, 2, null, null);
+        assert ThirdParty.allowedForTest() == 1 && ThirdParty.pendingForTest() == 1 : "state held";
+        ThirdParty.modIds = () -> java.util.List.of("PZButter_Mods");
+        Targets.recompute();
+        assert !ThirdParty.on() : "off once damnlib is gone";
+        assert ThirdParty.allowedForTest() == 0 && ThirdParty.pendingForTest() == 0 : "no state survives the reload";
         Side.resetForTest();
+        Targets.resetForTest();
     }
 
     static void gateWindow() {

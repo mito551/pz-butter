@@ -1,9 +1,6 @@
-name=PZ Butter fix: ViewpointExtendedSupport (from VES_Perf)
+name=Butter Smooth for ViewpointExtendedSupport
 id=PZButter_ViewpointExtendedSupport
 versionMin=42.20
-require=\ZombieBuddy,\Viewpoint,\ViewpointExtendedSupport
-ZBVersionMin=2.3.0
-javaJarFile=media/java/client/VESPerf.jar
-javaPkgName=ves.perf
-description=Withdrawn until ported: the performance build of ViewpointExtendedSupport.lua was generated from Viewpoint Extended Support 0.4.46 and would revert the changes up to 0.4.56. Changes nothing at present.
+require=\ZombieBuddy,\Viewpoint,\ViewpointExtendedSupport,\PZButter
+description=Viewpoint Extended Support's per-tick window search looks at the few windows it cares about instead of every UI element. Switches itself off on any other version than 0.4.57.
 loadModAfter=ViewpointExtendedSupport

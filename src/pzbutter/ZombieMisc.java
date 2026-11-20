@@ -26,10 +26,10 @@ final class ZombieMisc {
     private static final Float ABSENT = Float.valueOf(Float.NaN);
 
     static void init() {
-        statsGuard.on = Settings.flag("statsNoBox");
+        statsGuard.arm();
         if (statsGuard.on && StatsMap.H == null) {
             statsGuard.on = false;
-            System.out.println("[PZButter] statsNoBox off: Stats.stats not found");
+            Log.say("statsNoBox off: Stats.stats not found");
         }
     }
 

@@ -47,7 +47,7 @@ flush()
 
 out = []
 # The README intro is the first paragraph after the title.
-intro = [p for p in paras if p.lower().startswith(("pz butter is", "butter frames is"))][:1]
+intro = [p for p in paras if p.lower().startswith(("pz butter is", "butter smooth frames is"))][:1]
 # The optional flags section is prose only; no flags are recommended yet.
 flags = [p for p in paras if "jvm flag" in p.lower() or "no flag is recommended" in p.lower()][:1]
 for p in intro + flags:
@@ -55,7 +55,7 @@ for p in intro + flags:
     if p:
         out.append("description=" + p)
 if not out:
-    out.append("description=Butter Frames: smoother frames for Project Zomboid Build 42.")
+    out.append("description=Butter Smooth Frames: smoother frames for Project Zomboid Build 42.")
 for i, line in enumerate(out):
     if i and line != "description=":
         print("description=")
@@ -78,7 +78,8 @@ while IFS= read -r fm; do
     rm -rf -- "$DEST/Contents/mods/$id/tools" "$DEST/Contents/mods/$id/upstream" "$DEST/Contents/mods/$id/42/tools" "$DEST/Contents/mods/$id/42/upstream"
     find "$DEST/Contents/mods/$id" \( -name '.keep' -o -name '.DS_Store' -o -name '*.tmp' -o -name 'test-*' -o -name '.pzbutter-build' \) -delete
     python3 "$TOOLS/fixmods.py" --packaged "$DEST/Contents/mods/$id" || die "$id fails the fix-mod rules"
-    if grep -Eq '^require=.*\\PZButter(,|$)' "$fm/42/mod.info"; then need=" (needs PZ Butter)"; else need=" (standalone)"; fi
+    if python3 "$TOOLS/fixmods.py" --is-shim "$fm"; then need=" (moved into Butter Smooth Mods)"
+    elif grep -Eq '^require=.*\\PZButter(,|$)' "$fm/42/mod.info"; then need=" (needs PZ Butter)"; else need=" (standalone)"; fi
     FIX_NOTE="${FIX_NOTE:+$FIX_NOTE, }$id$need"
 done < <(python3 "$TOOLS/fixmods.py" --shipped "$(dirname "$SRC")")
 if [[ -n "$FIX_NOTE" ]]; then

@@ -136,7 +136,7 @@ public final class SceneDrive implements SceneDriver.Action {
         if (nowMs - spawnedMs < 500 || driver.alive(vehicle)) return; // a new car joins the cell at the end of its first frame
         goneReported = true;
         if (!(vehicle instanceof zombie.vehicles.BaseVehicle v)) return;
-        System.out.println("[PZButter] devScene drive: car gone " + (nowMs - spawnedMs) + " ms after spawn: square " + v.getSquare()
+        Log.say("devScene drive: car gone " + (nowMs - spawnedMs) + " ms after spawn: square " + v.getSquare()
             + ", chunk " + v.getChunk() + ", in cell " + (v.getCell() != null && v.getCell().getVehicles().contains(v))
             + ", removedFromWorld " + (REMOVED == null ? "?" : (boolean) REMOVED.get(v)) + ", at " + v.getX() + "," + v.getY() + "," + v.getZ()
             + ", player at " + (player == null ? null : player.getX() + "," + player.getY()));
@@ -165,7 +165,7 @@ public final class SceneDrive implements SceneDriver.Action {
             try {
                 if (!driver.engineRunning(vehicle) || driver.speed(vehicle) <= 1f) {
                     if (vehicle instanceof zombie.vehicles.BaseVehicle v)
-                        System.out.println("[PZButter] devScene drive: car not moving: engine " + v.getEngineState() + " running " + v.isEngineRunning()
+                        Log.say("devScene drive: car not moving: engine " + v.getEngineState() + " running " + v.isEngineRunning()
                             + ", hotwired " + v.isHotwired() + ", speed " + v.getCurrentSpeedKmHour() + ", player's vehicle is it " + (player != null && player.getVehicle() == v)
                             + ", driver " + (player != null && v.isDriver(player)) + ", keyboard " + v.isKeyboardControlled() + ", keys held " + VirtualKeys.heldCount
                             + " (forward code " + fwdCode + " held " + VirtualKeys.held(fwdCode) + ")");
@@ -213,7 +213,7 @@ public final class SceneDrive implements SceneDriver.Action {
 
     @Override
     public void stop() {
-        if (speedN > 0) System.out.printf("[PZButter] devScene drive: speed after 5 s: min %.1f mean %.1f max %.1f km/h over %d frames (target %d)%n",
+        if (speedN > 0) Log.fmt("devScene drive: speed after 5 s: min %.1f mean %.1f max %.1f km/h over %d frames (target %d)",
             speedMin, speedSum / speedN, speedMax, speedN, targetKmh);
         try { driver.holdForward(false); driver.holdLeft(false); driver.holdRight(false); }
         catch (Throwable t) { SceneDriver.guard.fail(t); }
@@ -228,7 +228,7 @@ public final class SceneDrive implements SceneDriver.Action {
                 zombie.iso.IsoDirections facing = player.getDir();
                 zombie.iso.IsoCell cell = player.getCell();
                 if (cell == null && zombie.iso.IsoWorld.instance != null) cell = zombie.iso.IsoWorld.instance.getCell();
-                if (cell == null) { System.out.println("[PZButter] devScene drive: no cell"); return null; }
+                if (cell == null) { Log.say("devScene drive: no cell"); return null; }
                 int sx = (int) Math.floor(player.getX());
                 int sy = (int) Math.floor(player.getY());
                 int sz = (int) Math.floor(player.getZ());
@@ -249,13 +249,13 @@ public final class SceneDrive implements SceneDriver.Action {
                         // a debug spawn has random missing parts (the seat, the battery...); the game's Trailer3 scenarios repair() it
                         v.repair();
                         watched = v;
-                        System.out.println("[PZButter] devScene drive: " + car + " placed " + dist + " tiles " + d + " of the player after " + tries + " tries");
+                        Log.say("devScene drive: " + car + " placed " + dist + " tiles " + d + " of the player after " + tries + " tries");
                         return v;
                     }
                 }
-                System.out.println("[PZButter] devScene drive: no free spot for " + car + " within 10 tiles (" + tries + " tries)");
+                Log.say("devScene drive: no free spot for " + car + " within 10 tiles (" + tries + " tries)");
                 return null;
-            } catch (Throwable t) { System.out.println("[PZButter] devScene drive: spawn: " + t); SceneDriver.guard.fail(t); return null; }
+            } catch (Throwable t) { Log.say("devScene drive: spawn: " + t); SceneDriver.guard.fail(t); return null; }
         }
         public boolean enter(Object vehicle, zombie.characters.IsoPlayer player) {
             try {
@@ -265,13 +265,13 @@ public final class SceneDrive implements SceneDriver.Action {
                 if (!ok) {
                     zombie.vehicles.BaseVehicle v = (zombie.vehicles.BaseVehicle) vehicle;
                     zombie.vehicles.VehiclePart seat = v.getPartForSeatContainer(0);
-                    System.out.println("[PZButter] devScene drive: enter(0, player) returned false; seat part " + seat
+                    Log.say("devScene drive: enter(0, player) returned false; seat part " + seat
                         + ", seat item " + (seat == null ? null : seat.getInventoryItem())
                         + ", outside position " + v.getPassengerPosition(0, "outside")
                         + ", player in vehicle " + player.getVehicle() + ", seats " + v.getMaxPassengers());
                 }
                 return ok;
-            } catch (Throwable t) { System.out.println("[PZButter] devScene drive: enter: " + t); SceneDriver.guard.fail(t); return false; }
+            } catch (Throwable t) { Log.say("devScene drive: enter: " + t); SceneDriver.guard.fail(t); return false; }
         }
         public void hotwire(Object vehicle) {
             try { ((zombie.vehicles.BaseVehicle) vehicle).setHotwired(true); }
@@ -279,7 +279,7 @@ public final class SceneDrive implements SceneDriver.Action {
         }
         public boolean startEngine(Object vehicle) {
             try { ((zombie.vehicles.BaseVehicle) vehicle).tryStartEngine(); return true; }
-            catch (Throwable t) { System.out.println("[PZButter] devScene drive: start: " + t); SceneDriver.guard.fail(t); return false; }
+            catch (Throwable t) { Log.say("devScene drive: start: " + t); SceneDriver.guard.fail(t); return false; }
         }
         public boolean engineRunning(Object vehicle) {
             try { return ((zombie.vehicles.BaseVehicle) vehicle).isEngineRunning(); }

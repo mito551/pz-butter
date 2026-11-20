@@ -49,7 +49,7 @@ final class ZombieStats {
 
     /** The log line for a minute's counts (differences, in snapshot order). */
     static String line(long[] d) {
-        return "[PZButter] zombies: culls " + d[CULLS] + ", grants " + d[GRANTS] + ", capped " + d[CAPPED] + ", deferred " + d[DEFERRED]
+        return Log.PREFIX + "zombies: culls " + d[CULLS] + ", grants " + d[GRANTS] + ", capped " + d[CAPPED] + ", deferred " + d[DEFERRED]
             + ", sorts " + d[SORTS] + "/misses " + d[MISSES] + ", los swaps " + d[SWAPS] + "/rebuilds " + d[REBUILDS]
             + ", facing kept " + d[KEPT];
     }
@@ -76,7 +76,7 @@ final class ZombieStats {
         long animSkipped = AnimSkip.skipped;
         long animTotal = animSkipped + AnimSkip.rebuilt;
         if (animTotal > 0) {
-            out.accept(String.format(java.util.Locale.ROOT, "[PZButter] anim skip: %d of %d zombie matrix updates skipped", animSkipped, animTotal));
+            out.accept(String.format(java.util.Locale.ROOT, Log.PREFIX + "anim skip: %d of %d zombie matrix updates skipped", animSkipped, animTotal));
             AnimSkip.skipped = 0;
             AnimSkip.rebuilt = 0;
         }

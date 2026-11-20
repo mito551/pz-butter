@@ -8,12 +8,7 @@ import check_readme
 
 
 class CheckReadmeTest(unittest.TestCase):
-    SETTINGS = '''private static final String DEFAULTS =
-      + "enabled=false\\n"
-      + "# comment\\n"
-      + "frameLog=false\\n"
-      + "devCensus=false\\n"
-      + "devScene=off\\n";'''
+    SETTINGS = "enabled\tFLAG\ttrue\tBOTH\tfalse\nframeLog\tFLAG\tfalse\tBOTH\tfalse\ndevCensus\tFLAG\tfalse\tCLIENT\tfalse\ndevScene\tMODE\toff\tCLIENT\tfalse\n"
 
     def readme(self, body):
         return "## Settings\n\n| Key | What it does |\n|---|---|\n" + body + "\n## Mods\n"
@@ -30,6 +25,11 @@ class CheckReadmeTest(unittest.TestCase):
         readme = self.readme(
             "| `enabled` | a |\n\n### Dev keys\n\n| `devCensus` | c |\n| `devScene` | d |\n")
         self.assertEqual(check_readme.missing(keys, readme)[0], {"frameLog"})
+
+    def test_optionsStrayName(self):
+        keys = check_readme.settings_keys(self.SETTINGS)
+        lua = 'local KEYS = {\n\t"frameLog",\n\t"gone",\n}\n'
+        self.assertEqual(check_readme.options_names(lua) - keys, {"gone"})
 
     def test_staleRow(self):
         keys = check_readme.settings_keys(self.SETTINGS)

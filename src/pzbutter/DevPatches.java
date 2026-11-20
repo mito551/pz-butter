@@ -1,10 +1,12 @@
 package pzbutter;
 
 /** Plan 13 dev hooks (devMark, devScene, ...). */
+@On(Threads.Kind.ANY)
 public final class DevPatches {
     private DevPatches() {}
 
     @me.zed_0xff.zombie_buddy.Patch(className = "zombie.gameStates.IngameState", methodName = "enter")
+    @Uses({"devScene"})
     public static class IngameEnter {
         @me.zed_0xff.zombie_buddy.Patch.OnEnter
         public static void enter() {
@@ -14,6 +16,7 @@ public final class DevPatches {
     }
 
     @me.zed_0xff.zombie_buddy.Patch(className = "zombie.gameStates.IngameState", methodName = "exit")
+    @Uses({"devScene"})
     public static class IngameExit {
         @me.zed_0xff.zombie_buddy.Patch.OnEnter
         public static void enter() {
@@ -23,19 +26,21 @@ public final class DevPatches {
 
     /** Diagnostic: who removes the drive scene's car from the world (prints one stack trace for that car only). */
     @me.zed_0xff.zombie_buddy.Patch(className = "zombie.vehicles.BaseVehicle", methodName = "removeFromWorld")
+    @Uses({"devScene"})
     public static class VehicleRemoved {
         @me.zed_0xff.zombie_buddy.Patch.OnEnter
         public static void enter(@me.zed_0xff.zombie_buddy.Patch.This Object self) {
             if (SceneDrive.watched == null || SceneDrive.watched != self) return;
             try {
                 SceneDrive.watched = null;
-                System.out.println("[PZButter] devScene drive: car removed from world by:");
+                Log.say("devScene drive: car removed from world by:");
                 new Throwable().printStackTrace(System.out);
             } catch (Throwable t) { SceneDriver.guard.fail(t); }
         }
     }
 
     @me.zed_0xff.zombie_buddy.Patch(className = "zombie.gameStates.GameLoadingState", methodName = "update")
+    @Uses({"devAutoContinue"})
     public static class GameLoadingUpdate {
         @me.zed_0xff.zombie_buddy.Patch.OnEnter
         public static void enter(@me.zed_0xff.zombie_buddy.Patch.This Object self) {
@@ -50,13 +55,14 @@ public final class DevPatches {
      */
     public static int pauseTraces;
     @me.zed_0xff.zombie_buddy.Patch(className = "zombie.ui.SpeedControls", methodName = "SetCurrentGameSpeed")
+    @Uses({"devScene"})
     public static class SpeedSet {
         @me.zed_0xff.zombie_buddy.Patch.OnEnter
         public static void enter(@me.zed_0xff.zombie_buddy.Patch.Argument(0) int speed) {
             if (speed != 0 || pauseTraces >= 3 || !SceneDriver.sceneSet() || !SceneDriver.guard.on) return;
             try {
                 pauseTraces++;
-                StringBuilder sb = new StringBuilder("[PZButter] devScene: speed 0 set by:");
+                StringBuilder sb = new StringBuilder(Log.PREFIX + "devScene: speed 0 set by:");
                 String[] lua = zombie.Lua.LuaManager.getLuaStackTraceStrings(zombie.Lua.LuaManager.thread.getCurrentCoroutine());
                 if (lua != null) for (String l : lua) sb.append("\n  lua ").append(l);
                 StackTraceElement[] java = new Throwable().getStackTrace();
@@ -68,6 +74,7 @@ public final class DevPatches {
 
     /** isKeyDown(int) only: strictMatch makes ZombieBuddy match the advice's argument list exactly (as GpuPatches.GenTextures relies on). */
     @me.zed_0xff.zombie_buddy.Patch(className = "zombie.input.GameKeyboard", methodName = "isKeyDown", strictMatch = true)
+    @Uses({"devScene"})
     public static class KeyDown {
         @me.zed_0xff.zombie_buddy.Patch.OnExit
         public static void exit(@me.zed_0xff.zombie_buddy.Patch.Argument(0) int key,

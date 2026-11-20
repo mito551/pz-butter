@@ -200,6 +200,6 @@ public final class Scratch {
     private static void warn(Entry e, Throwable t) {
         if (e == null || e.warned) return;
         e.warned = true;
-        try { System.out.println("[PZButter] scratch " + e.owner + "." + e.field + ": " + t); } catch (Throwable ignored) {}
+        try { Log.say("scratch " + e.owner + "." + e.field + ": " + t); } catch (Throwable ignored) {}
     }
 }

@@ -11,6 +11,8 @@ import me.zed_0xff.zombie_buddy.Patch;
  * family answer from hash maps of the enum names / field values instead of a throw-caught
  * {@code Enum.valueOf} or a linear scan; same answer for a name that exists and for one that does not.
  */
+@Uses({"enumParseCache"})
+@On(Threads.Kind.ANY)
 public final class EnumPatches {
     private EnumPatches() {}
 
@@ -18,7 +20,7 @@ public final class EnumPatches {
 
     static void init() {
         try {
-            guard.on = Settings.flag("enumParseCache");
+            guard.arm();
         } catch (Throwable t) {
             guard.fail(t);
         }

@@ -3,6 +3,7 @@ package pzbutter;
 import me.zed_0xff.zombie_buddy.Patch;
 
 /** Plan 11 world-load hooks: one holder per game method; each advice calls one public static shim here. */
+@On(Threads.Kind.ANY)
 public final class LoadPatches {
     private LoadPatches() {}
 
@@ -21,24 +22,28 @@ public final class LoadPatches {
     }
 
     @Patch(className = "zombie.buildingRooms.BuildingRoomsEditor", methodName = "checkBuildingAndRoomIDs")
+    @Uses({"skipIdChecks"})
     public static class CheckBuildingAndRoomIDs {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter() { return LoadPatches.onIdCheck(); }
     }
 
     @Patch(className = "zombie.ui.ScreenFader", methodName = "startFadeToBlack")
+    @Uses({"noLoadFade"})
     public static class FadeToBlack {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter() { return LoadPatches.onLoadFade(); }
     }
 
     @Patch(className = "zombie.gameStates.GameLoadingState", methodName = "enter")
+    @Uses({"textureBufferMb"})
     public static class GameLoadingEnter {
         @Patch.OnEnter
         public static void enter() { try { FileKnobs.onLoadEnter(); } catch (Throwable t) { FileKnobs.guard.fail(t); } }
     }
 
     @Patch(className = "zombie.gameStates.GameLoadingState", methodName = "exit")
+    @Uses({"noLoadFade", "shaderCache", "scriptParserFast", "textureBufferMb"})
     public static class GameLoadingExit {
         @Patch.OnEnter
         public static void enter() { LoadFixes.loadExitEnter(); }
@@ -54,12 +59,14 @@ public final class LoadPatches {
     }
 
     @Patch(className = "zombie.core.textures.TextureIDAssetManager", methodName = "waitFileTask")
+    @Uses({"textureBufferMb"})
     public static class WaitFileTask {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter() { return LoadPatches.onWaitFileTask(); }
     }
 
     @Patch(className = "zombie.core.skinnedmodel.model.Model", methodName = "CreateShader")
+    @Uses({"shaderCache"})
     public static class CreateShader {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self, @Patch.Argument(0) String name) {
@@ -91,6 +98,7 @@ public final class LoadPatches {
     }
 
     @Patch(className = "zombie.iso.IsoMetaGrid", methodName = "checkVehiclesZones")
+    @Uses({"loaderCpuFixes"})
     public static class CheckVehiclesZones {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self) {
@@ -113,6 +121,7 @@ public final class LoadPatches {
     }
 
     @Patch(className = "zombie.scripting.ScriptParser", methodName = "stripComments")
+    @Uses({"scriptParserFast"})
     public static class StripComments {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(0) String s, @Patch.Local("v") Object v) {
@@ -130,6 +139,7 @@ public final class LoadPatches {
 
     /** DebugFileWatcher maps: take the shared lock only while modWatchAsync is on. */
     @Patch(className = "zombie.DebugFileWatcher", methodName = "registerDir")
+    @Uses({"modWatchAsync"})
     public static class DFWRegisterDir {
         @Patch.OnEnter
         public static void enter(@Patch.Local("locked") boolean locked) { try { locked = ModWatch.lockEnter(); } catch (Throwable t) { locked = false; } }
@@ -138,6 +148,7 @@ public final class LoadPatches {
     }
 
     @Patch(className = "zombie.DebugFileWatcher", methodName = "update")
+    @Uses({"modWatchAsync"})
     public static class DFWUpdate {
         @Patch.OnEnter
         public static void enter(@Patch.Local("locked") boolean locked) { try { locked = ModWatch.lockEnter(); } catch (Throwable t) { locked = false; } }
@@ -147,6 +158,7 @@ public final class LoadPatches {
 
     /** addDirectoryRecurse: hand the path to the background worker when the key is on. */
     @Patch(className = "zombie.DebugFileWatcher", methodName = "addDirectoryRecurse")
+    @Uses({"modWatchAsync"})
     public static class DFWAddDirectoryRecurse {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(0) String path) {
@@ -156,6 +168,7 @@ public final class LoadPatches {
     }
 
     @Patch(className = "zombie.asset.FileTask_LoadPackImage", methodName = "call")
+    @Uses({"texCompress"})
     public static class FileTaskLoadPackImageCall {
         @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
         public static void exit(@Patch.Return Object ret, @Patch.This Object self) {
@@ -165,6 +178,7 @@ public final class LoadPatches {
     }
 
     @Patch(className = "zombie.asset.FileTask_LoadImageData", methodName = "call")
+    @Uses({"texCompress"})
     public static class FileTaskLoadImageDataCall {
         @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
         public static void exit(@Patch.Return Object ret) {
@@ -174,6 +188,7 @@ public final class LoadPatches {
     }
 
     @Patch(className = "zombie.core.textures.ImageData", methodName = "dispose")
+    @Uses({"texCompress"})
     public static class ImageDataDispose {
         @Patch.OnEnter
         public static void enter(@Patch.This Object self) {
@@ -183,6 +198,7 @@ public final class LoadPatches {
     }
 
     @Patch(className = "zombie.core.textures.TextureID", methodName = "generateHwId")
+    @Uses({"texCompress"})
     public static class TextureIDGenerateHwId {
         @Patch.OnEnter
         public static void enter(@Patch.This Object self, @Patch.Argument(0) boolean arg) {

@@ -32,8 +32,8 @@ public final class RuntimeFixes {
     private static volatile long minuteBaseline;
 
     static void init() {
-        gcGuard.on = Settings.flag("luaGcNoop");
-        lightGuard.on = Settings.flag("lightingSyncPark");
+        gcGuard.arm();
+        lightGuard.arm();
         gcSkipped = 0;
         minuteStarted = false;
         minuteBaseline = 0;
@@ -60,7 +60,7 @@ public final class RuntimeFixes {
         minuteStartNs = nowNs;
         long delta = gcSkipped - minuteBaseline;
         minuteBaseline = gcSkipped;
-        if (delta > 0) System.out.printf("[PZButter] luaGcNoop: %d forced collections skipped%n", delta);
+        if (delta > 0) Log.fmt("luaGcNoop: %d forced collections skipped", delta);
         return delta > 0 ? delta : 0;
     }
 

@@ -1,0 +1,413 @@
+package pzbutter;
+
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
+import java.util.Locale;
+
+/** Plan 23: the architecture owners (Log, Dirs, Fmt, Threads, Keys, Features, PatchTable). */
+public final class ArchTest {
+    private ArchTest() {}
+
+    static void check(boolean ok, String what) { if (!ok) throw new AssertionError(what); }
+
+    static String capture(Runnable r) {
+        PrintStream old = System.out;
+        ByteArrayOutputStream b = new ByteArrayOutputStream();
+        System.setOut(new PrintStream(b, true));
+        try { r.run(); } finally { System.setOut(old); }
+        return b.toString();
+    }
+
+    static void logSay() {
+        check(capture(() -> Log.say("x")).equals("[PZButter] x" + System.lineSeparator()), "logSay");
+    }
+
+    static void logLine() { check(Log.line("a b").equals("[PZButter] a b"), "logLine"); }
+
+    static void logFmtIgnoresDefaultLocale() {
+        Locale old = Locale.getDefault();
+        Locale.setDefault(Locale.GERMANY);
+        try {
+            check(capture(() -> Log.fmt("%.1f ms", 1.5)).equals("[PZButter] 1.5 ms" + System.lineSeparator()), "logFmtIgnoresDefaultLocale");
+        } finally { Locale.setDefault(old); }
+    }
+
+    static void guardTripLine() {
+        Guard g = new Guard("demo");
+        g.on = true;
+        String out = capture(() -> { for (int i = 0; i < 5; i++) g.fail(new RuntimeException("boom")); });
+        check(out.equals("[PZButter] demo off after repeated failures: java.lang.RuntimeException: boom" + System.lineSeparator()), "guardTripLine: " + out);
+        check(!g.on, "guard off");
+    }
+
+    static void dirsPaths() {
+        check(Dirs.out("frames.out").getPath().endsWith("Zomboid/pzbutter/frames.out"), "out");
+        check(Dirs.state("preload.log").getPath().endsWith("Zomboid/PZButter/preload.log"), "state");
+        check(Dirs.settings().getPath().endsWith("Zomboid/PZButter.properties"), "settings");
+        check(!Dirs.out("x").getParentFile().equals(Dirs.state("x").getParentFile()), "two dirs");
+        check(Dirs.out("").getPath().endsWith("Zomboid/pzbutter"), "out dir");
+    }
+
+    static void appendWrites() throws Exception {
+        java.nio.file.Path d = java.nio.file.Files.createTempDirectory("pzbapp");
+        java.io.File f = new java.io.File(new java.io.File(d.toFile(), "sub"), "x.out");
+        LogSink.append(f, "a");
+        LogSink.append(f, "b\nc");
+        check(java.nio.file.Files.readString(f.toPath()).equals("a\nb\nc\n"), "appendWrites");
+    }
+
+    static void fmtValues() {
+        check(Fmt.ms(1_500_000).equals("1.500"), "ms");
+        check(Fmt.f1(2.25).equals("2.3"), "f1 " + Fmt.f1(2.25));
+        check(Fmt.toMs(2_000_000) == 2.0, "toMs");
+    }
+
+    static void fmtIgnoresDefaultLocale() {
+        Locale old = Locale.getDefault();
+        Locale.setDefault(Locale.GERMANY);
+        try { check(Fmt.ms(1_500_000).equals("1.500"), "fmtIgnoresDefaultLocale"); } finally { Locale.setDefault(old); }
+    }
+
+    static void threadsMain() throws Exception {
+        Thread old = FrameClock.mainThread;
+        try {
+            FrameClock.mainThread = Thread.currentThread();
+            check(Threads.main(), "main true");
+            boolean[] other = {true};
+            Thread t = new Thread(() -> other[0] = Threads.main());
+            t.start(); t.join();
+            check(!other[0], "main false elsewhere");
+        } finally { FrameClock.mainThread = old; }
+    }
+
+    static void threadsUnset() {
+        Thread old = FrameClock.mainThread;
+        try {
+            FrameClock.mainThread = null;
+            check(!Threads.main(), "unset main false");
+            Threads.assertMain("x");
+        } finally { FrameClock.mainThread = old; }
+    }
+
+    static void threadsAssert() throws Exception {
+        Thread old = FrameClock.mainThread;
+        Thread other = new Thread(() -> { try { Thread.sleep(2000); } catch (InterruptedException e) { } });
+        other.setDaemon(true);
+        other.start();
+        try {
+            FrameClock.mainThread = other;
+            try { Threads.assertMain("x"); check(false, "no throw"); }
+            catch (AssertionError e) { check(e.getMessage() != null && e.getMessage().contains("x"), "message"); }
+        } finally { FrameClock.mainThread = old; other.interrupt(); }
+    }
+
+    static void onTripOnce() {
+        int[] n = {0};
+        Guard g = new Guard("t1", () -> n[0]++);
+        g.on = true;
+        capture(() -> { for (int i = 0; i < 7; i++) g.fail(new RuntimeException("e")); });
+        check(n[0] == 1 && !g.on, "onTripOnce " + n[0]);
+    }
+
+    static void onTripNotWhenOff() {
+        int[] n = {0};
+        Guard g = new Guard("t2", () -> n[0]++);
+        capture(() -> { for (int i = 0; i < 7; i++) g.fail(new RuntimeException("e")); });
+        check(n[0] == 0, "onTripNotWhenOff");
+    }
+
+    static void onTripThrowsIsSwallowed() {
+        Guard g = new Guard("t3", () -> { throw new Error("bad"); });
+        g.on = true;
+        capture(() -> { for (int i = 0; i < 5; i++) g.fail(new RuntimeException("e")); });
+        check(!g.on, "onTripThrowsIsSwallowed");
+    }
+
+    static void rearmCountsAgain() {
+        Guard g = new Guard("t4");
+        g.on = true;
+        capture(() -> {
+            for (int i = 0; i < 4; i++) g.fail(new RuntimeException("e"));
+            g.rearm();
+            for (int i = 0; i < 4; i++) g.fail(new RuntimeException("e"));
+        });
+        check(g.on, "still on");
+        capture(() -> g.fail(new RuntimeException("e")));
+        check(!g.on, "rearmCountsAgain off");
+    }
+
+    static void guardRegistered() {
+        Guard g = new Guard("t5");
+        check(Guard.ALL.contains(g), "guardRegistered");
+    }
+
+    static void forcedAnswers() {
+        java.io.File f = SelfTest.write("enabled=true\ninputLatch=true\ngpuMaxFrames=3\nglassTilesPerFrame=false\nvrr=on\ncorePlacement=p\n");
+        Settings.force(java.util.List.of("inputLatch", "gpuMaxFrames", "glassTilesPerFrame", "vrr", "corePlacement"));
+        check(Settings.forced("inputLatch") && !Settings.flag("inputLatch"), "forced flag");
+        check(Settings.flag("glassTilesPerFrame"), "stock-on");
+        check(Settings.num("gpuMaxFrames", 0, 0, 8) == 0, "num");
+        check(Settings.mode("vrr").equals("off"), "mode");
+        check(Settings.text("corePlacement", "d").equals("d"), "text");
+        check(!Settings.forced("frameLog"), "not forced");
+        Settings.load(f);
+        check(!Settings.forced("inputLatch"), "load clears");
+        Settings.load(SelfTest.write("enabled=true\n"));
+    }
+
+    static void keySetsOnlyNameTemplateKeys() {
+        java.util.Set<String> t = new java.util.HashSet<>();
+        for (String line : Settings.DEFAULTS.split("\n")) {
+            int eq = line.indexOf('=');
+            if (!line.startsWith("#") && eq > 0) t.add(line.substring(0, eq));
+        }
+        java.util.function.BiConsumer<String, java.util.Collection<String>> sub = (what, ks) -> {
+            for (String k : ks) check(t.contains(k), what + " names a key the template lacks: " + k);
+        };
+        sub.accept("ON_BY_DEFAULT", Settings.ON_BY_DEFAULT);
+        sub.accept("STOCK_ON", Settings.STOCK_ON);
+        sub.accept("BOOLEAN_KEYS", Settings.BOOLEAN_KEYS);
+        for (String[] ks : ModCompat.KEYS.values()) for (String k : ks) if (!k.startsWith("mod:")) sub.accept("ModCompat.KEYS", java.util.List.of(k));
+        java.util.Set<String> sides = new java.util.HashSet<>(Side.serverKeys());
+        sides.addAll(Side.bothKeys());
+        java.util.Set<String> reserved = new java.util.HashSet<>();
+        for (Keys.Key k : Keys.BY_NAME.values()) if (k.doc() == null) reserved.add(k.name());
+        sides.removeAll(reserved);
+        sub.accept("Side", sides);
+        for (String r : reserved) check(!t.contains(r), "RESERVED key now in the template, shrink RESERVED: " + r);
+    }
+
+    static String golden(String name) throws Exception {
+        try (java.io.InputStream in = SelfTest.class.getResourceAsStream("golden/" + name)) {
+            return new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        }
+    }
+
+    static void templateGolden() throws Exception {
+        check(Keys.template().equals(golden("defaults.properties")), "templateGolden");
+    }
+
+    static void upgradeGolden() throws Exception {
+        java.io.File f = SelfTest.write(golden("upgrade-in.properties"));
+        Settings.load(f);
+        check(java.nio.file.Files.readString(f.toPath()).equals(golden("upgrade-out.properties")), "upgradeGolden");
+        Settings.load(SelfTest.write("enabled=true\n"));
+    }
+
+    static void keysDerivedSets() {
+        java.util.Set<String> on = new java.util.TreeSet<>();
+        for (Keys.Key k : Keys.BY_NAME.values()) if (k.type() == Keys.Type.FLAG && k.dflt().equals("true")) on.add(k.name());
+        on.remove("enabled");
+        check(on.equals(new java.util.TreeSet<>(Settings.ON_BY_DEFAULT)), "ON_BY_DEFAULT derived");
+        check(Settings.STOCK_ON.equals(java.util.Set.of("driveTreeCutaway", "glassTilesPerFrame", "translucentLightsPerFrame")), "STOCK_ON");
+        check(Side.serverKeys().equals(java.util.Set.of("serverTickLog", "serverLuaSample", "containerSendGuard", "processItemsMerge",
+            "serverPrewarm", "serverClassPrewarm", "vehicleZoneKey", "serverCellSpread", "serverNioPool", "serverUdpBuffers",
+            "serverPathfinding", "serverSqliteAsyncSave")), "Side SERVER");
+        check(Side.bothKeys().equals(java.util.Set.of("enabled", "frameLog", "modCompat", "loaderCpuFixes", "scriptParserFast",
+            "modWatchAsync", "handlerCensus")), "Side BOTH");
+    }
+
+    static void everyReadKeyIsDeclared() {
+        Settings.load(SelfTest.write("enabled=true\n"));
+        boolean threw = false;
+        try { Settings.flag("noSuchKey"); } catch (AssertionError e) { threw = true; }
+        check(threw, "undeclared key must assert under -ea");
+        Settings.forced(Targets.KI5_COMPAT);
+    }
+
+    static void featuresOrder() throws Exception {
+        java.util.List<String> names = new java.util.ArrayList<>();
+        for (Features.Feature f : Features.ALL) names.add(f.name());
+        check(names.equals(java.util.Arrays.asList(golden("init-order.txt").split("\n"))), "featuresOrder");
+    }
+
+    static void featuresAfter() {
+        check(Features.ALL.get(0).name().equals("ModCompat"), "first row");
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (Features.Feature f : Features.ALL) {
+            for (String a : f.after()) check(seen.contains(a), f.name() + " is after " + a + " which is not earlier");
+            seen.add(f.name());
+        }
+    }
+
+    static void featureInitThrowsGuardOff() {
+        Guard already = new Guard("already");
+        already.on = true;
+        Guard fresh = new Guard("fresh");
+        boolean[] third = {false};
+        String out = capture(() -> Features.start(java.util.List.of(
+            new Features.Feature("first", () -> { }),
+            new Features.Feature("second", () -> { fresh.on = true; throw new IllegalStateException("x"); }),
+            new Features.Feature("third", () -> third[0] = true))));
+        check(third[0], "third ran");
+        check(!fresh.on && already.on, "guards");
+        check(out.equals("[PZButter] second: init failed: java.lang.IllegalStateException: x" + System.lineSeparator()), "line: " + out);
+        already.on = false;
+    }
+
+    static void featureRunOk() {
+        Guard g = new Guard("ok");
+        check(Features.run("ok", () -> g.on = true) && g.on, "featureRunOk");
+        g.on = false;
+    }
+
+    /** Own-vs-own overlaps, as PatchTable.report prints them (filled from the first real run). */
+    static final java.util.Set<String> EXPECTED_OVERLAPS = java.util.Set.of(
+        "patches: overlap se.krka.kahlua.integration.expose.caller.MethodCaller.call: LuaPatches.CallInvoker + UiPatches.JavaCall (one)",
+        "patches: overlap zombie.ui.UIElement.update: UiPatches.ElementUpdate + UiPatches.Update (one)");
+
+    static void patchTableOverlaps() {
+        java.util.List<String> lines = PatchTable.report();
+        java.util.Set<String> got = new java.util.TreeSet<>();
+        for (String l : lines) if (l.startsWith("patches: overlap ")) got.add(l);
+        check(got.equals(new java.util.TreeSet<>(EXPECTED_OVERLAPS)), "overlaps differ, got:\n" + String.join("\n", got));
+    }
+
+    static void patchTableCount() {
+        java.util.List<String> lines = PatchTable.report();
+        String last = lines.get(lines.size() - 1);
+        check(last.matches("patches: \\d+ targets, \\d+ overlaps"), "count line: " + last);
+        check(last.startsWith("patches: " + ModCompat.ours().size() + " targets"), "N: " + last);
+    }
+
+    static void patchTableCost() {
+        ModCompat.resetOursForTest();
+        long t0 = System.nanoTime();
+        ModCompat.ours();
+        long ms = (System.nanoTime() - t0) / 1_000_000;
+        System.out.println("[test] ModCompat.ours() cold: " + ms + " ms");
+        check(ms < 250, "ours() cold took " + ms + " ms");
+    }
+
+    static void usesMatchGolden() throws Exception {
+        java.util.Map<String, java.util.Set<String>> want = new java.util.HashMap<>();
+        for (String line : golden("uses.tsv").split("\n")) {
+            String[] p = line.split("\t");
+            want.put(p[0], new java.util.HashSet<>(java.util.Arrays.asList(p[1].split(","))));
+        }
+        java.util.Map<String, java.util.Set<String>> got = new java.util.HashMap<>();
+        ModCompat.KEYS.forEach((h, ks) -> got.put(h, new java.util.HashSet<>(java.util.Arrays.asList(ks))));
+        check(got.equals(want), "usesMatchGolden: " + got.keySet().stream().filter(k -> !got.get(k).equals(want.get(k))).toList()
+            + " / missing " + want.keySet().stream().filter(k -> !got.containsKey(k)).toList());
+        // keysOf reads the holder's own @Uses, else its outer's
+        for (Class<?> outer : ModCompat.OUTERS)
+            for (Class<?> c : outer.getDeclaredClasses())
+                if (c.isAnnotationPresent(me.zed_0xff.zombie_buddy.Patch.class))
+                    check(java.util.Arrays.equals(ModCompat.keysOf(c), ModCompat.KEYS.get(outer.getSimpleName() + "." + c.getSimpleName())), "keysOf " + c);
+    }
+
+    static void outersCoverEveryPatchFile() throws Exception {
+        java.nio.file.Path dir = java.nio.file.Path.of(ModCompat.class.getResource("ModCompat.class").toURI()).getParent();
+        java.util.Set<Class<?>> outers = new java.util.HashSet<>(java.util.Arrays.asList(ModCompat.OUTERS));
+        try (java.util.stream.Stream<java.nio.file.Path> files = java.nio.file.Files.list(dir)) {
+            for (java.nio.file.Path f : (Iterable<java.nio.file.Path>) files::iterator) {
+                String n = f.getFileName().toString();
+                if (!n.endsWith(".class") || n.contains("$")) continue;
+                if (!java.nio.file.Files.exists(java.nio.file.Path.of("src/pzbutter/" + n.replace(".class", ".java")))) continue;   // test classes share the directory
+                Class<?> c = Class.forName("pzbutter." + n.substring(0, n.length() - 6), false, ModCompat.class.getClassLoader());
+                for (Class<?> nested : c.getDeclaredClasses())
+                    if (nested.isAnnotationPresent(me.zed_0xff.zombie_buddy.Patch.class))
+                        check(outers.contains(c), n + " has a @Patch holder but is not in ModCompat.OUTERS");
+            }
+        }
+    }
+
+    static ModCompat.Target target(String where) {
+        for (ModCompat.Target t : ModCompat.ours()) if (t.where().equals(where)) return t;
+        throw new AssertionError("no target " + where);
+    }
+
+    static void targetModes() {
+        ModCompat.Target skip = target("ZombiePatches.ForwardDirection");
+        check(skip.mode().equals("skip") && skip.replaces(), "ForwardDirection " + skip);
+        ModCompat.Target exit = target("DeliveryPatches.SpriteNotify");
+        check(exit.mode().equals("exit") && !exit.replaces(), "SpriteNotify " + exit);
+        java.util.Set<String> modes = java.util.Set.of("replace", "skip", "enter", "exit", "enter+exit");
+        for (ModCompat.Target t : ModCompat.ours()) {
+            check(modes.contains(t.mode()), "mode of " + t);
+            check(!t.owner().isEmpty(), "owner of " + t);
+        }
+    }
+
+    static void deliveryWrongThreadIsNoop() throws Exception {
+        Thread old = PresentLog.renderThread;
+        boolean guardWas = PresentLog.guard.on;
+        Thread other = new Thread(() -> { try { Thread.sleep(2000); } catch (InterruptedException e) { } });
+        other.setDaemon(true);
+        other.start();
+        try {
+            PresentLog.renderThread = other;
+            PresentLog.guard.on = true;
+            long before = PresentLog.lastSwapNs;
+            DeliveryPatches.onSwapEnd();   // called from the test thread: not the render thread
+            check(PresentLog.lastSwapNs == before, "deliveryWrongThreadIsNoop");
+        } finally { PresentLog.renderThread = old; PresentLog.guard.on = guardWas; other.interrupt(); }
+    }
+
+    static void armReadsItsKey() {
+        Settings.load(SelfTest.write("enabled=true\ncursorLatch=true\n"));
+        Guard g = new Guard("cursorLatch");
+        check(g.arm() && g.on, "arm reads the key");
+        Settings.force(java.util.List.of("cursorLatch"));
+        check(!g.arm() && !g.on, "arm after force");
+        Settings.load(SelfTest.write("enabled=true\n"));
+    }
+
+    static void armRejectsNonKey() {
+        boolean threw = false;
+        try { new Guard("frame caps").arm(); } catch (AssertionError e) { threw = true; }
+        check(threw, "armRejectsNonKey");
+    }
+
+    static void chunkPacerLineIgnoresLocale() {
+        Locale old = Locale.getDefault();
+        Locale.setDefault(Locale.GERMANY);
+        try { check(ChunkPacer.drain().contains("mean 0.00 ms"), "chunkPacerLineIgnoresLocale: " + ChunkPacer.drain()); }
+        finally { Locale.setDefault(old); }
+    }
+
+    static void emptyBlockHasNoBlankLine() {
+        check(LogSink.block("# 1", java.util.List.of()).equals("# 1"), "empty block");
+        check(LogSink.block("# 1", java.util.List.of("a", "b")).equals("# 1\na\nb"), "block");
+    }
+
+    public static void run() throws Exception {
+        chunkPacerLineIgnoresLocale();
+        emptyBlockHasNoBlankLine();
+        armReadsItsKey();
+        armRejectsNonKey();
+        deliveryWrongThreadIsNoop();
+        targetModes();
+        usesMatchGolden();
+        outersCoverEveryPatchFile();
+        patchTableOverlaps();
+        patchTableCount();
+        patchTableCost();
+        featuresOrder();
+        featuresAfter();
+        featureInitThrowsGuardOff();
+        featureRunOk();
+        templateGolden();
+        upgradeGolden();
+        keysDerivedSets();
+        everyReadKeyIsDeclared();
+        keySetsOnlyNameTemplateKeys();
+        forcedAnswers();
+        onTripOnce();
+        onTripNotWhenOff();
+        onTripThrowsIsSwallowed();
+        rearmCountsAgain();
+        guardRegistered();
+        threadsMain();
+        threadsUnset();
+        threadsAssert();
+        fmtValues();
+        fmtIgnoresDefaultLocale();
+        appendWrites();
+        dirsPaths();
+        logSay();
+        logLine();
+        logFmtIgnoresDefaultLocale();
+        guardTripLine();
+    }
+}

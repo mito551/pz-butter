@@ -17,7 +17,7 @@ import os
 import re
 import sys
 
-MULTI_TARGET = {"PZButter_VehicleRadio"}
+MULTI_TARGET = {"PZButter_Mods"}
 NOT_TARGETS = {"ZombieBuddy", "PZButter"}
 GUARD = re.compile(r"^\s*if\s+not\s+\(?\s*PZButter\b.*\breturn\b", re.M)
 
@@ -106,6 +106,40 @@ def override_problems(mod_dir, mod_id, install_root):
     return problems
 
 
+def claim_copy_problems(mod_dir, core_claim=None):
+    """Every PZBClaim.lua in a fix mod must equal the core's bytes: the engine loads one file per path."""
+    if core_claim is None:
+        core_claim = os.path.join(os.path.dirname(os.path.normpath(mod_dir)), "PZButter", "42", "media", "lua",
+                                  "shared", "PZBClaim.lua")
+    if not os.path.isfile(core_claim):
+        return []
+    with open(core_claim, "rb") as f:
+        want = f.read()
+    problems = []
+    for base, _, files in os.walk(mod_dir):
+        for name in files:
+            if name != "PZBClaim.lua":
+                continue
+            p = os.path.join(base, name)
+            with open(p, "rb") as f:
+                if f.read() != want:
+                    problems.append("%s differs from the core PZBClaim.lua" % os.path.relpath(p, mod_dir))
+    return problems
+
+
+def is_shim(mod_dir):
+    """A data-only mod kept for old mod lists: it requires PZButter_Mods and no version folder has media/."""
+    try:
+        if "PZButter_Mods" not in _ids(read_info(os.path.join(mod_dir, "42", "mod.info")).get("require", "")):
+            return False
+        for name in os.listdir(mod_dir):
+            if os.path.isdir(os.path.join(mod_dir, name, "media")):
+                return False
+    except OSError:
+        return False
+    return True
+
+
 def check(mod_dir, packaged=False, install_root=None):
     problems = []
     info_path = os.path.join(mod_dir, "42", "mod.info")
@@ -129,6 +163,12 @@ def check(mod_dir, packaged=False, install_root=None):
         problems.append("javaJarFile= without require=\\ZombieBuddy")
     if "PZButter" in require:
         for base, _, files in os.walk(mod_dir):
+            parts = os.path.relpath(base, mod_dir).split(os.sep)
+            # tools/ and upstream/ are reference-only and never shipped (the
+            # packaged check already demands they be absent from a package);
+            # the guard applies to shipped Lua only.
+            if parts[0] in ("tools", "upstream") or parts[:2] in (("42", "tools"), ("42", "upstream")):
+                continue
             for name in files:
                 if not name.endswith(".lua"):
                     continue
@@ -161,6 +201,7 @@ def check(mod_dir, packaged=False, install_root=None):
                         found |= "local BUILT_FOR =" in f.read()
         if not found:
             problems.append("has file overrides but no `local BUILT_FOR =` version check in its Lua")
+    problems += claim_copy_problems(mod_dir)
     problems += override_problems(mod_dir, os.path.basename(os.path.normpath(mod_dir)), install_root)
     return problems
 
@@ -209,6 +250,8 @@ def main(argv):
         for jar in shipped_jars(argv[1], argv[2]):
             print(jar)
         return
+    if argv[:1] == ["--is-shim"]:
+        return 0 if len(argv) == 2 and is_shim(argv[1]) else 1
     if argv[:1] == ["--shipped"]:
         for d in shipped(argv[1]):
             print(d)

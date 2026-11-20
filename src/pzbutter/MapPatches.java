@@ -22,6 +22,7 @@ import zombie.worldMap.streets.WorldMapStreetsV1;
  * World map hooks (MapFast), one holder per game method; each advice is one call to a public static method here
  * (advice is inlined into the game class, so it may only reach public members).
  */
+@On(Threads.Kind.ANY)
 public final class MapPatches {
     private MapPatches() {}
 
@@ -49,7 +50,7 @@ public final class MapPatches {
         viewLinear = Math.abs(xc - (xa + xb - x0)) < 0.01 && Math.abs(yc - (ya + yb - y0)) < 0.01;
         if (!viewLinear && MapFast.memo) {
             MapFast.memo = false;
-            System.out.println("[PZButter] mapStreetMemo off: the map projection is not linear");
+            Log.say("mapStreetMemo off: the map projection is not linear");
         }
         return viewLinear;
     }
@@ -162,6 +163,7 @@ public final class MapPatches {
     // ---- holders ----
 
     @Patch(className = "zombie.worldMap.streets.WorldMapStreet", methodName = "getLength")
+    @Uses({"mapStreetMemo"})
     public static class Length {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self, @Patch.Argument(0) Object map, @Patch.Local("v") Object v) {
@@ -178,6 +180,7 @@ public final class MapPatches {
     }
 
     @Patch(className = "zombie.worldMap.streets.WorldMapStreet", methodName = "getTranslatedText")
+    @Uses({"mapStreetMemo"})
     public static class Name {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self, @Patch.Local("v") String v) {
@@ -193,12 +196,14 @@ public final class MapPatches {
     }
 
     @Patch(className = "zombie.worldMap.streets.WorldMapStreets", methodName = "render")
+    @Uses({"mapStreetMemo"})
     public static class StreetsRender {
         @Patch.OnEnter
         public static void enter() { onStreetsRender(); }
     }
 
     @Patch(className = "zombie.worldMap.streets.WorldMapStreets", methodName = "lambda$render$0")
+    @Uses({"mapStreetMemo"})
     public static class Compare {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self, @Patch.Argument(0) Object a, @Patch.Argument(1) Object b,
@@ -214,6 +219,7 @@ public final class MapPatches {
     }
 
     @Patch(className = "zombie.worldMap.streets.StreetRenderData", methodName = "init")
+    @Uses({"mapStreetCache"})
     public static class StreetInit {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self, @Patch.Argument(0) Object map, @Patch.Argument(1) Object renderer) {
@@ -222,6 +228,7 @@ public final class MapPatches {
     }
 
     @Patch(className = "zombie.worldMap.WorldMapVisited", methodName = "updateTextureData")
+    @Uses({"mapVisitedFast"})
     public static class Visited {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self, @Patch.Argument(0) ByteBuffer buf, @Patch.Argument(1) int width,

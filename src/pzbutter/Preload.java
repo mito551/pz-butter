@@ -15,6 +15,8 @@ import java.util.Set;
 final class Preload {
     private Preload() {}
 
+    static LogSink log() throws java.io.IOException { return new LogSink(Dirs.state("preload.log"), 1 << 20); }
+
     enum State { ACTIVE, NEEDS_RESTART, OFF }
 
     record Decision(boolean install, String reason) {}
@@ -88,7 +90,7 @@ final class Preload {
             }
             if (Settings.enabled && Settings.flag("wake")) {
                 if (loaded.contains("zombie.iso.WorldStreamer")) {
-                    try (var log = new LogSink(new File(System.getProperty("user.home"), "Zomboid/PZButter/preload.log"), 1 << 20)) {
+                    try (var log = Preload.log()) {
                         log.begin(System.currentTimeMillis()).text("wake skipped WorldStreamer loaded before premain").end(System.currentTimeMillis());
                         log.flushBuf();
                     } catch (Throwable ignored) {}
@@ -98,14 +100,14 @@ final class Preload {
                     try {
                         inst.addTransformer(new WakeTransform(), false);
                         // transformState is set by WakeTransform when WorldStreamer actually loads/rewrites
-                        try (var log = new LogSink(new File(System.getProperty("user.home"), "Zomboid/PZButter/preload.log"), 1 << 20)) {
+                        try (var log = Preload.log()) {
                             log.begin(System.currentTimeMillis()).text("wake transform installed").end(System.currentTimeMillis());
                             log.flushBuf();
                         } catch (Throwable ignored) {}
                     } catch (Throwable t) {
                         StreamWake.transformState = false;
                         StreamWake.transformReason = String.valueOf(t);
-                        try (var log = new LogSink(new File(System.getProperty("user.home"), "Zomboid/PZButter/preload.log"), 1 << 20)) {
+                        try (var log = Preload.log()) {
                             log.begin(System.currentTimeMillis()).text("wakeTransform " + t).end(System.currentTimeMillis());
                             log.flushBuf();
                         } catch (Throwable ignored) {}
@@ -114,7 +116,7 @@ final class Preload {
             }
             if (Settings.enabled && FileKnobs.resolveInflight(Settings.num("fileInflight", -1, -1, 256), Runtime.getRuntime().availableProcessors()) > 0) {
                 if (loaded.contains("zombie.fileSystem.FileSystemImpl")) {
-                    try (var log = new LogSink(new File(System.getProperty("user.home"), "Zomboid/PZButter/preload.log"), 1 << 20)) {
+                    try (var log = Preload.log()) {
                         log.begin(System.currentTimeMillis()).text("fileInflight skipped FileSystemImpl loaded before premain").end(System.currentTimeMillis());
                         log.flushBuf();
                     } catch (Throwable ignored) {}
@@ -125,14 +127,14 @@ final class Preload {
                         inst.addTransformer(new FileTransform(), false);
                         FileTransform.transformState = false;   // set by the transform itself when it rewrites the class
                         FileTransform.transformReason = "FileSystemImpl not rewritten (loaded before the transformer?)";
-                        try (var log = new LogSink(new File(System.getProperty("user.home"), "Zomboid/PZButter/preload.log"), 1 << 20)) {
+                        try (var log = Preload.log()) {
                             log.begin(System.currentTimeMillis()).text("fileInflight transform installed").end(System.currentTimeMillis());
                             log.flushBuf();
                         } catch (Throwable ignored) {}
                     } catch (Throwable t) {
                         FileTransform.transformState = false;
                         FileTransform.transformReason = String.valueOf(t);
-                        try (var log = new LogSink(new File(System.getProperty("user.home"), "Zomboid/PZButter/preload.log"), 1 << 20)) {
+                        try (var log = Preload.log()) {
                             log.begin(System.currentTimeMillis()).text("fileInflight transform " + t).end(System.currentTimeMillis());
                             log.flushBuf();
                         } catch (Throwable ignored) {}
@@ -145,14 +147,14 @@ final class Preload {
                     TexTransform.transformState = false;   // set by the transform itself when it rewrites the class (at load, or on ZombieBuddy's retransform when TextureID loaded first)
                     TexTransform.transformReason = "TextureID not rewritten yet";
                     inst.addTransformer(new TexTransform(), true);
-                    try (var log = new LogSink(new File(System.getProperty("user.home"), "Zomboid/PZButter/preload.log"), 1 << 20)) {
+                    try (var log = Preload.log()) {
                         log.begin(System.currentTimeMillis()).text("texCompress transform registered").end(System.currentTimeMillis());
                         log.flushBuf();
                     } catch (Throwable ignored) {}
                 } catch (Throwable t) {
                     TexTransform.transformState = false;
                     TexTransform.transformReason = String.valueOf(t);
-                    try (var log = new LogSink(new File(System.getProperty("user.home"), "Zomboid/PZButter/preload.log"), 1 << 20)) {
+                    try (var log = Preload.log()) {
                         log.begin(System.currentTimeMillis()).text("texCompress transform " + t).end(System.currentTimeMillis());
                         log.flushBuf();
                     } catch (Throwable ignored) {}
@@ -160,7 +162,7 @@ final class Preload {
             }
             if (Settings.enabled) {
                 try { FastTransform.install(inst, loaded); }
-                catch (Throwable t) { try { System.out.println("[PZButter] fastTransform install " + t); } catch (Throwable ignored) {} }
+                catch (Throwable t) { try { Log.say("fastTransform install " + t); } catch (Throwable ignored) {} }
             }
             var list = WorkerList.load(gameRevision());
             var d = decide(gameRevision(), list, Settings.num("frameThreads", 0, 0, 32), Settings.flag("luaWorkerGate"),
@@ -177,7 +179,7 @@ final class Preload {
         WorkerTransform t = null;
         try {
             Scratch.init(list);
-            var log = new LogSink(new File(System.getProperty("user.home"), "Zomboid/PZButter/preload.log"), 1 << 20);
+            var log = Preload.log();
             t = new WorkerTransform(list, log);
             var warm = resource(list.classes().get(0));   // warm-up: load the transformer's own classes first (a missing class fails at forName)
             if (warm != null) WorkerTransform.transform(warm, list);
