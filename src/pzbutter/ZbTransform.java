@@ -27,6 +27,8 @@ import java.util.concurrent.ConcurrentHashMap;
 final class ZbTransform implements ClassFileTransformer {
     /** Per site id ({@code Class.method}): "on", "off", "waiting" or "failed: <reason>". */
     static final Map<String, String> status = new ConcurrentHashMap<>();
+    /** The probe lines install() could not log at premain. */
+    static final java.util.List<String> probe = new java.util.concurrent.CopyOnWriteArrayList<>();
 
     /** {@code key} is the settings key that switches the site on; {@code desc} is the method descriptor. */
     record Site(String cls, String method, String desc, String key, ClassDesc hook, String hookName) {
@@ -134,7 +136,7 @@ final class ZbTransform implements ClassFileTransformer {
         for (int i = 0; i < SITES.size(); i++) {
             Site s = SITES.get(i);
             if (!armed(s.key())) continue;
-            try { Log.say("zb seam " + s.id() + ": loaded=" + loaded[i] + " modifiable=" + modifiable[i] + " status=" + status.get(s.id())); } catch (Throwable ignored) {}
+            probe.add("zb seam " + s.id() + ": loaded=" + loaded[i] + " modifiable=" + modifiable[i] + " status=" + status.get(s.id()));   // Log is not up at premain: ZbHooks.loadModsEnter prints these
         }
     }
 }

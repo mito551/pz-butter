@@ -7,6 +7,24 @@ final class BootSamplerTest {
     static void run() throws Exception {
         linesParse();
         framesCapped();
+        followsMarkThread();
+    }
+
+    /** The loading runs on another thread than premain's: the sample target moves to the thread that places a mark. */
+    static void followsMarkThread() throws Exception {
+        Thread main = Thread.currentThread();
+        var sw = new java.io.StringWriter();
+        BootSampler.openForTest(sw, main);
+        assert BootSampler.target() == main;
+        Thread other = new Thread(() -> BootSampler.mark("game.loadMods"), "loader");
+        other.start();
+        other.join();
+        assert BootSampler.target() == other : "target follows the marking thread";
+        BootSampler.mark("lua.loadDirBase");   // placed from main again
+        assert BootSampler.target() == main;
+        assert sw.toString().contains("m ") && sw.toString().contains("game.loadMods");
+        BootSampler.mark("world.enter");   // stops
+        assert BootSampler.stoppedForTest();
     }
 
     static StackTraceElement f(String cls, String m) { return new StackTraceElement(cls, m, null, -1); }

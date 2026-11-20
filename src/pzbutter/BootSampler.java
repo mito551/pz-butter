@@ -21,6 +21,7 @@ public final class BootSampler {
     private static final Object LOCK = new Object();
     private static BufferedWriter out;
     private static volatile boolean stopped = true;
+    private static volatile Thread target;
     private static long t0;
     private static final java.util.Set<String> marked = new java.util.HashSet<>();
 
@@ -47,7 +48,8 @@ public final class BootSampler {
                 stopped = false;
             }
             mark("premain");
-            Thread t = new Thread(() -> loop(main), "PZButter bootSampler");
+            target = main;
+            Thread t = new Thread(BootSampler::loop, "PZButter bootSampler");
             t.setDaemon(true);
             t.setPriority(Thread.MAX_PRIORITY);
             t.start();
@@ -56,11 +58,11 @@ public final class BootSampler {
 
     private static long ms() { return (System.nanoTime() - t0) / 1_000_000; }
 
-    private static void loop(Thread main) {
+    private static void loop() {
         try {
             while (!stopped && ms() < MAX_MS) {
                 Thread.sleep(PERIOD_MS);
-                StackTraceElement[] st = main.getStackTrace();
+                StackTraceElement[] st = target.getStackTrace();
                 synchronized (LOCK) {
                     if (stopped) break;
                     out.write(sampleLine(ms(), st));
@@ -76,7 +78,9 @@ public final class BootSampler {
         if (stopped) return;
         try {
             synchronized (LOCK) {
-                if (stopped || !marked.add(name)) return;
+                if (stopped) return;
+                if (name.equals("premain") || target == null) { /* start() sets the target */ } else target = Thread.currentThread();   // the loading runs on whichever thread reaches the next mark
+                if (!marked.add(name)) return;
                 out.write(markLine(ms(), name));
                 out.newLine();
                 out.flush();
@@ -91,6 +95,21 @@ public final class BootSampler {
             stopped = true;
             try { if (out != null) { out.flush(); out.close(); } } catch (IOException ignored) {}
             out = null;
+        }
+    }
+
+    static Thread target() { return target; }
+
+    static boolean stoppedForTest() { return stopped; }
+
+    /** Tests: a sampler with no thread, writing to w. */
+    static void openForTest(java.io.Writer w, Thread main) {
+        synchronized (LOCK) {
+            out = new BufferedWriter(w);
+            t0 = System.nanoTime();
+            stopped = false;
+            target = main;
+            marked.clear();
         }
     }
 }
