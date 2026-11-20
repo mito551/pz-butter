@@ -1,4 +1,5 @@
 -- VLP_Perf override of ViewpointLivingProps 1.0.3. A newer original is shadowed by this copy.
+if not PZButter then return end
 do
     local m = getModInfoByID and getModInfoByID("ViewpointLivingProps")
     local v = m and m:getModVersion()
