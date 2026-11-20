@@ -1,3 +1,4 @@
+next = nil  -- the game's Kahlua has no next(); keep the test honest
 -- CD-11: stride three per-tick server functions while idle.
 --   bringActiveOnTeleport: every 4th tick; passes through on a tile change or while a
 --     bring is pending (TELEPORT_BRING_TRIES counts calls, Presence.lua, so the pending

@@ -1207,7 +1207,7 @@ local function companionTick()
     end
     if not strided or strideN % 2 == 1 then
         CD.pz("srv.hd.tick", CD.tickHostile)
-    elseif next(CD.hdSet or {}) ~= nil then
+    elseif CD.hdSet then  -- Kahlua has no next(); an empty set makes the loop below a no-op
         for _, rec in pairs(CD.hdSet) do
             if rec.st ~= "dormant" then
                 CD.pz("srv.hd.tick", CD.tickHostile)
