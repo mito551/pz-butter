@@ -22,6 +22,15 @@ if [ "${1:-}" = "test" ]; then
     rm -rf "$TEST_OUT"
 fi
 
+if [ "${1:-}" = "bench" ]; then
+    TEST_OUT="$MOD_DIR/tools/.test_classes"
+    rm -rf "$TEST_OUT"; mkdir -p "$TEST_OUT"
+    javac --release 25 -cp "$OUT:$CP" -d "$TEST_OUT" "$SRC/test/MemoBench.java"
+    java -cp "$TEST_OUT:$OUT:$CP" MemoBench
+    rm -rf "$TEST_OUT" "$OUT"
+    exit 0
+fi
+
 (cd "$OUT" && jar cf "$JAR" .)
 rm -rf "$OUT"
 echo "built $JAR"
