@@ -99,6 +99,7 @@ public final class SelfTest {
         HookShapeTest.run();
         GlTest.run();
         TelemetryTest.run();
+        GovernorTest.run();
         delete(DIR);
         System.out.println("ok");
     }

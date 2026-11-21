@@ -110,6 +110,8 @@ local KEYS = {
 	"reflexSleep",
 	"renderIdleWait",
 	"scriptParserFast",
+	"qualityGovernor",
+	"qualityScaleBlood",
 	"shaderCache",
 	"skinnedUniformSkip",
 	"uniformCache",

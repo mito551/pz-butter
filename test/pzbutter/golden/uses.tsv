@@ -53,7 +53,7 @@ DeliveryPatches.Swap	gpuMaxFrames,presentPacing,vblankLock,frameStartGate,reflex
 DeliveryPatches.Uncapped	vrrCap,reflexSleep,vsyncAdaptive
 DeliveryPatches.Vsync	vsyncAdaptive
 DeliveryPatches.WorldEnter	reflexBoost
-DeliveryPatches.WorldExit	reflexBoost
+DeliveryPatches.WorldExit	reflexBoost,qualityGovernor
 DevPatches.GameLoadingUpdate	devAutoContinue
 DevPatches.IngameEnter	devScene
 DevPatches.IngameExit	devScene
@@ -145,7 +145,7 @@ LoadPatches.FadeToBlack	noLoadFade
 LoadPatches.FileTaskLoadImageDataCall	texCompress
 LoadPatches.FileTaskLoadPackImageCall	texCompress
 LoadPatches.GameLoadingEnter	textureBufferMb
-LoadPatches.GameLoadingExit	noLoadFade,shaderCache,scriptParserFast,textureBufferMb
+LoadPatches.GameLoadingExit	noLoadFade,shaderCache,scriptParserFast,textureBufferMb,qualityGovernor
 LoadPatches.ImageDataDispose	texCompress
 LoadPatches.LotReadInt	lotReadFast
 LoadPatches.LotReadShort	lotReadFast
@@ -229,7 +229,7 @@ NetStatsPatches.ClientReceive	netStats
 NetStatsPatches.PacketSend	netStats
 NetStatsPatches.PacketSent	netStats
 NetStatsPatches.ServerReceive	netStats
-Patches.Frame	luaWorkerGate,luaFileWriteThrottle,logDedupe,luaBudget,luaBoundary,luaTiming,frameStartGate,presentPacing,reflexSleep,bakeScheduler,lightSwitchCheckFrames,gridStackInterval,roofHideDebounceFrames,soundTickHz,mapStreetMemo,mapStreetCache,textWidthCache,uiTiming,uiCensus,uiRetained,uiRetainCheck,entityTiming,spikeContext,spikeThresholdMs,spikeContextWindowMs,hitchSampler,stallProbe
+Patches.Frame	luaWorkerGate,luaFileWriteThrottle,logDedupe,luaBudget,luaBoundary,luaTiming,frameStartGate,presentPacing,reflexSleep,bakeScheduler,lightSwitchCheckFrames,gridStackInterval,roofHideDebounceFrames,soundTickHz,mapStreetMemo,mapStreetCache,textWidthCache,uiTiming,uiCensus,uiRetained,uiRetainCheck,entityTiming,spikeContext,spikeThresholdMs,spikeContextWindowMs,hitchSampler,stallProbe,qualityGovernor
 PathPatches.BehaviorUpdate	spikeSpans
 PathPatches.NativeSearch	spikeSpans
 RuntimePatches.CollectGarbage	luaGcNoop

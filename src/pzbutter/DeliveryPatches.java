@@ -203,7 +203,7 @@ public final class DeliveryPatches {
     /** IngameState.enter exit / exit entry (game thread): reflexBoost. */
     public static void onWorldEnter() { Reflex.enterWorld(); }
 
-    public static void onWorldExit() { try { Reflex.exitWorld(); } catch (Throwable t) { Reflex.boostGuard.fail(t); } }
+    public static void onWorldExit() { try { Reflex.exitWorld(); } catch (Throwable t) { Reflex.boostGuard.fail(t); } Quality.onMainMenu(); }
 
     /** SpriteRenderer.pushFrameDown entry (game thread). */
     public static void onPush() {
@@ -331,7 +331,7 @@ public final class DeliveryPatches {
         if (Reflex.sleepGuard.on) Reflex.onSwap(PresentLog.lastSwapNs);
         if (VblankLock.guard.on) VblankLock.smoothedSwapNs = Reflex.ewma(VblankLock.smoothedSwapNs, PresentLog.lastSwapNs);
         if (GpuQueue.guard.on) try { GpuQueue.afterSwap(); } catch (Throwable t) { GpuQueue.guard.fail(t); }
-        if (Caps.guard.on || Vrr.guard.on) updateRefresh();
+        if (Caps.guard.on || Vrr.guard.on || Quality.guard.on) updateRefresh();   // the governor's budget needs it too
         GpuPatches.onSwapDone();
     }
 
@@ -612,7 +612,7 @@ public final class DeliveryPatches {
     }
 
     @Patch(className = "zombie.gameStates.IngameState", methodName = "exit")
-    @Uses({"reflexBoost"})
+    @Uses({"reflexBoost", "qualityGovernor"})
     public static class WorldExit {
         @Patch.OnEnter
         public static void enter() { onWorldExit(); }

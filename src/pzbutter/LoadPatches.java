@@ -43,13 +43,13 @@ public final class LoadPatches {
     }
 
     @Patch(className = "zombie.gameStates.GameLoadingState", methodName = "exit")
-    @Uses({"noLoadFade", "shaderCache", "scriptParserFast", "textureBufferMb"})
+    @Uses({"noLoadFade", "shaderCache", "scriptParserFast", "textureBufferMb", "qualityGovernor"})
     public static class GameLoadingExit {
         @Patch.OnEnter
         public static void enter() { LoadFixes.loadExitEnter(); }
 
         @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
-        public static void exit() { LoadFixes.loadExitLeave(); FileKnobs.onLoadExit(); ShaderReuse.printSummaryOnce(); ScriptComments.printSummaryOnce(); ModWatch.printSummaryOnce(); TexCompress.printSummaryOnce(); }
+        public static void exit() { LoadFixes.loadExitLeave(); FileKnobs.onLoadExit(); Quality.onWorldStart(); ShaderReuse.printSummaryOnce(); ScriptComments.printSummaryOnce(); ModWatch.printSummaryOnce(); TexCompress.printSummaryOnce(); }
     }
 
     /** TextureIDAssetManager.waitFileTask entry: true skips stock wait. */
