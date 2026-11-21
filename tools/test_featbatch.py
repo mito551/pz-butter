@@ -88,3 +88,21 @@ class FeatBatch(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ZbPzo(unittest.TestCase):
+    def test_pzo_removed_and_restored(self):
+        import json, tempfile
+        d = tempfile.mkdtemp()
+        p = os.path.join(d, "config.json")
+        orig = json.dumps({"preload_mods": {"PZOptPreloader": {"x": 1}, "PZButter": {"y": 2}}, "z": 3}, indent=2)
+        open(p, "w").write(orig)
+        with fb.zb_without_pzo(p):
+            cfg = json.load(open(p))
+            self.assertNotIn("PZOptPreloader", cfg["preload_mods"])
+            self.assertIn("PZButter", cfg["preload_mods"])
+        self.assertEqual(open(p).read(), orig)
+        with self.assertRaises(RuntimeError):
+            with fb.zb_without_pzo(p):
+                raise RuntimeError("boom")
+        self.assertEqual(open(p).read(), orig)

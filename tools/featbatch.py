@@ -192,6 +192,34 @@ def xid_count(since):
         return -1
 
 
+ZB_CFG = os.path.join(os.path.expanduser("~"), ".steam/steam/steamapps/compatdata/108600/pfx/drive_c/users/steamuser/.zombie_buddy/config.json")
+
+
+class zb_without_pzo:
+    """ZombieBuddy preloads PZOptPreloader whenever its config lists it, whatever the mod list says; a feature run must not
+    have it. The config is restored on exit, whatever happens. Task 9's PZO arm does not use featbatch."""
+
+    def __init__(self, path=ZB_CFG):
+        self.path, self.saved = path, None
+
+    def __enter__(self):
+        try:
+            self.saved = open(self.path).read()
+        except OSError:
+            return self
+        cfg = json.loads(self.saved)
+        if cfg.get("preload_mods", {}).pop("PZOptPreloader", None) is not None:
+            json.dump(cfg, open(self.path, "w"), indent=2)
+            print("[featbatch] PZOptPreloader taken out of the ZombieBuddy preload list (restored at exit)")
+        return self
+
+    def __exit__(self, *exc):
+        if self.saved is not None:
+            open(self.path, "w").write(self.saved)
+            print("[featbatch] ZombieBuddy config restored")
+        return False
+
+
 def row_by_id(rows, rid):
     for r in rows:
         if r["id"] == rid:
@@ -217,6 +245,13 @@ def run_args_for(row, arm, scene, list_name, fps):
 
 
 def execute(a, rows, sched, meta):
+    if not a.dry_run:
+        with zb_without_pzo():
+            return _execute(a, rows, sched, meta)
+    return _execute(a, rows, sched, meta)
+
+
+def _execute(a, rows, sched, meta):
     data = {"meta": meta, "runs": []}
     if os.path.exists(a.json):
         try:
