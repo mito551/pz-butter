@@ -38,7 +38,7 @@ final class BootDirPatchesTest {
     static List<File> roots(File base) { return List.of(new File(base, "mods/a"), new File(base, "mods/b")); }
 
     static void on(boolean bootDirCache) throws Exception {
-        Settings.load(SelfTest.write("enabled=true\n" + (bootDirCache ? "bootDirCache=true\n" : "")));
+        Settings.load(SelfTest.write("enabled=true\ndefaultsRev=3\nbootDirCache=" + bootDirCache + "\n"));
         BootDirs.guard.arm();
         ModScanPatches.init();
     }

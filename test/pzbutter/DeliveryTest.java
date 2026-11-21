@@ -18,6 +18,7 @@ final class DeliveryTest {
         settingsDefaultsOn();
         defaultsRevResetsOnce();
         defaultsRev2ResetsAnimSkip();
+        defaultsRev3EnablesBootDirCache();
         gpuQueueDefault();
         settingsNumClamped();
         settingsModeMasterOff();
@@ -614,7 +615,7 @@ final class DeliveryTest {
         java.io.File f = write("enabled=true\nreflexSleep=true\n");
         Settings.load(f);
         assert !Settings.flag("reflexSleep");
-        assert readAll(f).contains("defaultsRev=2") && readAll(f).contains("reflexSleep=false");
+        assert readAll(f).contains("defaultsRev=3") && readAll(f).contains("reflexSleep=false");
         try { java.nio.file.Files.writeString(f.toPath(), readAll(f).replace("reflexSleep=false", "reflexSleep=true"), java.nio.charset.StandardCharsets.ISO_8859_1); }
         catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
         Settings.load(f);
@@ -627,7 +628,20 @@ final class DeliveryTest {
         Settings.load(f);
         assert !Settings.flag("zombieAnimDistantSkip") && !Settings.flag("zombieBoneSkipOffscreen");
         assert Settings.flag("reflexSleep") : "rev 1 resets are not repeated";
-        assert readAll(f).contains("defaultsRev=2");
+        assert readAll(f).contains("defaultsRev=3");
+    }
+
+    // defaultsRev 3 (2026-11-21): bootDirCache is on by default (boot A/B: -8 %); a file at rev 2 stores the old default false and loses it once
+    static void defaultsRev3EnablesBootDirCache() {
+        java.io.File f = write("enabled=true\ndefaultsRev=2\nbootDirCache=false\n");
+        Settings.load(f);
+        assert Settings.flag("bootDirCache") : "the stored old default is dropped once";
+        try { java.nio.file.Files.writeString(f.toPath(), readAll(f).replace("bootDirCache=true", "bootDirCache=false"), java.nio.charset.StandardCharsets.ISO_8859_1); }
+        catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
+        Settings.load(f);
+        assert !Settings.flag("bootDirCache") : "a later user choice stays";
+        Settings.load(write("enabled=true\n"));
+        assert Settings.flag("bootDirCache") : "a fresh file has it on";
     }
 
     static void settingsDefaultsOn() {
