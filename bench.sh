@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Microbenchmarks. Usage: ./bench.sh [repo dir whose src/ is measured] [parker|stamps|learner|widths|rawget|uislice|readset]
 # With no unit: the frame clock's per-frame cost (FrameBench).
-# Units: parker | stamps | learner | widths | rawget | soundgate | cutaway | splash | edge | plan | gate | luagate | replay | luafiles | dedupe | scenecull | simlod | spotted | cullsort | statsget | vbosize | vboslots | glrecord | scratch | batch | calm | latch | recalcmemo | bc3 | animskip (DeliveryBench).
+# Units: parker | stamps | learner | widths | rawget | soundgate | cutaway | splash | edge | plan | gate | luagate | replay | luafiles | dedupe | scenecull | simlod | spotted | cullsort | globals | statsget | vbosize | vboslots | glrecord | scratch | batch | calm | latch | recalcmemo | bc3 | animskip (DeliveryBench).
 set -euo pipefail
 JDK="${JDK:-/usr/lib/jvm/java-25-openjdk}"
-PZ_GAME="${PZ_GAME:-/home/mitori/Sonic/SteamLibrary/steamapps/common/ProjectZomboid/projectzomboid}"
+PZ_GAME="${PZ_GAME:-/home/mitori/.steam/steam/steamapps/common/ProjectZomboid}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 R="$(cd "${1:-$HERE}" && pwd)"
 CP="$PZ_GAME/projectzomboid.jar:$PZ_GAME/ZombieBuddy.jar"
@@ -12,6 +12,10 @@ O="$(mktemp -d)"
 trap 'rm -rf "$O"' EXIT
 
 mapfile -t SRC < <(find "$R/src" -name '*.java')
+if [[ "${2:-}" == globals ]]; then   # Plan 29: standalone (DeliveryBench does not compile on every branch)
+    "$JDK/bin/javac" --release 25 -cp "$CP" -d "$O" "${SRC[@]}" "$HERE"/bench/pzbutter/LuaGlobalsBench.java
+    "$JDK/bin/java" -cp "$O:$CP" pzbutter.LuaGlobalsBench; exit
+fi
 "$JDK/bin/javac" --release 25 -cp "$CP" -d "$O" "${SRC[@]}" "$HERE"/bench/pzbutter/*.java
 if [[ "${2:-}" == ecs ]]; then "$JDK/bin/java" -cp "$O:$CP" pzbutter.EcsBench
 elif [[ -n "${2:-}" ]]; then "$JDK/bin/java" -cp "$O:$CP" pzbutter.DeliveryBench "$2"

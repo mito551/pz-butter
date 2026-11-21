@@ -77,6 +77,7 @@ final class Keys {
         r.key("modCompat", MODE, "off", BOTH, false, "modCompat: other Java mods that patch a game method PZ Butter replaces, or replace one PZ Butter patches. off; report (list them at start); auto (also switch those PZ Butter features off).");
         r.free("#\n# UI.");
         r.key("uiTickStagger", FLAG, "true", CLIENT, false, "uiTickStagger: each window runs its 10-per-second Lua update in its own slot instead of all in one frame.");
+        r.key("luaFastGlobals", FLAG, "false", BOTH, false, "luaFastGlobals: getGameTime(), getPlayer(), getCore() and the other singleton getters (and GameTime.getInstance()) called from Lua skip the reflective invoker. Same objects as stock.");
         r.key("uiLuaFast", FLAG, "true", CLIENT, false, "uiLuaFast: the inventory item list skips its second drawing pass when nothing is dragged.");
         r.key("modOptionsFast", FLAG, "false", CLIENT, false, "modOptionsFast: during a Lua (re)load, PZAPI.ModOptions.load reads ModOptions.ini once instead of once per mod (about 2 s at boot); stock load() returns at the main menu.");
         r.key("windSwayAutoTreeDetail", FLAG, "true", CLIENT, false, "windSwayAutoTreeDetail: auto-tune WindSway tree detail from PZ Butter's GPU timer (PZButter_WindSway WS-2).");

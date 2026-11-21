@@ -113,5 +113,6 @@ AudioLimiter
 RemoteVehicles
 SoundPatches.onFmodInit
 LuaPatches.flags
+LuaGlobals
 DistributionInsert
 ViewpointPatches

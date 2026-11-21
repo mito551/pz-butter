@@ -204,7 +204,7 @@ public final class ArchTest {
             "serverPrewarm", "serverClassPrewarm", "vehicleZoneKey", "serverCellSpread", "serverNioPool", "serverUdpBuffers",
             "serverPathfinding", "serverSqliteAsyncSave")), "Side SERVER");
         check(Side.bothKeys().equals(java.util.Set.of("enabled", "frameLog", "modCompat", "loaderCpuFixes", "scriptParserFast",
-            "modWatchAsync", "handlerCensus")), "Side BOTH");
+            "modWatchAsync", "handlerCensus", "luaFastGlobals")), "Side BOTH");
     }
 
     static void everyReadKeyIsDeclared() {
