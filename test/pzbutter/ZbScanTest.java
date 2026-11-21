@@ -22,6 +22,7 @@ final class ZbScanTest {
         zbHashChangeMisses();
         keyOff();
         loaderGivenIsStock();
+        hitLoadsEveryClassOfThePackage();
         prefixSitesVerify();
     }
 
@@ -46,12 +47,13 @@ final class ZbScanTest {
         final Path jar;
         final URLClassLoader loader;
         final List<String> events = new ArrayList<>();
+        final List<String> loaded = new ArrayList<>();   // every class name the loader was asked for
         int calls;
         List<String> returns = List.of("t.p.C", "t.p.A");
 
         Rig(String... classes) throws Exception {
             jar = jar(classes);
-            loader = new URLClassLoader(new URL[] { jar.toUri().toURL() }, null);
+            loader = counting();
             ZbScan.classpath = () -> List.of(jar);
             String sha = "zb-" + System.nanoTime();   // a store of its own per scenario
             ZbScan.zbSha = () -> sha;
@@ -65,6 +67,16 @@ final class ZbScanTest {
                 List<Class<?>> out = new ArrayList<>();
                 for (String n : returns) out.add(load(n));
                 return out;
+            };
+        }
+
+        /** A loader of the jar that records every name it is asked for (the JVM does not ask again for a class a loader already loaded). */
+        URLClassLoader counting() throws Exception {
+            return new URLClassLoader(new URL[] { jar.toUri().toURL() }, null) {
+                @Override public Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
+                    loaded.add(name);
+                    return super.loadClass(name, resolve);
+                }
             };
         }
 
@@ -110,7 +122,7 @@ final class ZbScanTest {
         try {
             r.patches();
             String key = ZbScan.keyOf("t.p");
-            ZbScan.write(key, new ZbScan.Entry(List.of("t.p.Z"), List.of(), List.of()));
+            ZbScan.write(key, new ZbScan.Entry(List.of("t.p.Z"), List.of(), List.of(), List.of()));
             r.returns = List.of("t.p.A");
             var out = r.patches();
             assert r.calls == 2 && out.size() == 1 && out.get(0).getName().equals("t.p.A") : "a missing class falls back to the scan";
@@ -158,6 +170,21 @@ final class ZbScanTest {
         try {
             assert ZbScan.patches("t.p", r.loader) == null && r.calls == 0;
             assert Dirs.out("zbscan").list() == null || !new java.io.File(Dirs.out("zbscan"), ZbScan.keyOf("t.p") + ".txt").exists();
+        } finally { r.close(); }
+    }
+
+    /** Stock loads every class of the package (not only the patch classes): game superclasses come in early, in one thread. A hit does the same. */
+    static void hitLoadsEveryClassOfThePackage() throws Exception {
+        Rig r = on("t.p.A", "t.p.B", "t.p.C", "t.q.Other");
+        try {
+            r.patches();   // miss: records the package's classes from the jar
+            URLClassLoader fresh = r.counting();
+            ZbScan.hitLoader = () -> fresh;
+            r.loaded.clear();
+            r.patches();   // hit
+            assert r.calls == 1;
+            for (String n : List.of("t.p.A", "t.p.B", "t.p.C")) assert r.loaded.contains(n) : n + " " + r.loaded;
+            assert !r.loaded.contains("t.q.Other") : "another package is not loaded";
         } finally { r.close(); }
     }
 

@@ -31,8 +31,8 @@ public final class ZbScan {
 
     static final Guard guard = new Guard("zbScanCache");
 
-    /** The scan's result: patch class names in order, (class, Lua name) of each exposeClass call, classes of each addClassWithGlobalLuaMethod call. */
-    record Entry(List<String> patches, List<String[]> lua, List<String> globals) {}
+    /** The scan's result: patch class names in order, (class, Lua name) of each exposeClass call, classes of each addClassWithGlobalLuaMethod call, every class of the package. */
+    record Entry(List<String> patches, List<String[]> lua, List<String> globals, List<String> all) {}
 
     // Seams: the real ZombieBuddy by default; the test swaps them.
     static volatile Supplier<List<Path>> classpath = ZbScan::realClasspath;
@@ -67,7 +67,7 @@ public final class ZbScan {
             if (hit != null) { hits.incrementAndGet(); return hit; }
         } catch (Throwable t) { fail(t); return null; }
         misses.incrementAndGet();
-        Entry cap = new Entry(new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
+        Entry cap = new Entry(new ArrayList<>(), new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
         List<Class<?>> res;
         inner.set(true);
         capture.set(cap);
@@ -76,7 +76,7 @@ public final class ZbScan {
         try {
             List<String> names = new ArrayList<>();
             for (Class<?> c : res) names.add(c.getName());
-            write(key, new Entry(names, cap.lua(), cap.globals()));
+            write(key, new Entry(names, cap.lua(), cap.globals(), packageClasses(pkg)));
         } catch (Throwable t) { fail(t); }
         return res;
     }
@@ -114,6 +114,9 @@ public final class ZbScan {
         for (Class<?> c : globals) {
             try { globalFn.accept(c); } catch (Throwable t) { say("addClassWithGlobalLuaMethod " + c.getName() + ": " + t); }
         }
+        for (String n : e.all()) {   // stock's last loop loads every class of the package; a failure there is swallowed
+            try { Class.forName(n, false, loader); } catch (Throwable ignored) { }
+        }
         return patches;
     }
 
@@ -146,10 +149,11 @@ public final class ZbScan {
     static void write(String key, Entry e) throws IOException {
         File f = file(key);
         f.getParentFile().mkdirs();
-        StringBuilder sb = new StringBuilder("v1\n");
+        StringBuilder sb = new StringBuilder("v2\n");
         for (String n : e.patches()) sb.append("P\t").append(n).append('\n');
         for (String[] l : e.lua()) sb.append("L\t").append(l[0]).append('\t').append(l[1]).append('\n');
         for (String n : e.globals()) sb.append("G\t").append(n).append('\n');
+        for (String n : e.all()) sb.append("A\t").append(n).append('\n');
         Path tmp = Files.createTempFile(f.getParentFile().toPath(), "zbs", ".tmp");
         Files.writeString(tmp, sb.toString(), StandardCharsets.UTF_8);
         Files.move(tmp, f.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
@@ -161,19 +165,36 @@ public final class ZbScan {
             File f = file(key);
             if (!f.isFile()) return null;
             List<String> lines = Files.readAllLines(f.toPath(), StandardCharsets.UTF_8);
-            if (lines.isEmpty() || !lines.get(0).equals("v1")) return null;
-            Entry e = new Entry(new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
+            if (lines.isEmpty() || !lines.get(0).equals("v2")) return null;
+            Entry e = new Entry(new ArrayList<>(), new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
             for (String l : lines.subList(1, lines.size())) {
                 String[] p = l.split("\t", -1);
                 switch (p[0]) {
                     case "P" -> e.patches().add(p[1]);
                     case "L" -> e.lua().add(new String[] {p[1], p[2]});
                     case "G" -> e.globals().add(p[1]);
+                    case "A" -> e.all().add(p[1]);
                     default -> { return null; }
                 }
             }
             return e;
         } catch (Throwable t) { return null; }
+    }
+
+    /** Every class directly in the package (not its sub-packages), from the classpath jars in order: what ClassGraph's getAllClasses gives collectPatches' last loop. */
+    static List<String> packageClasses(String pkg) throws IOException {
+        String dir = pkg.replace('.', '/') + "/";
+        java.util.LinkedHashSet<String> out = new java.util.LinkedHashSet<>();
+        for (Path j : classpath.get()) {
+            try (java.util.zip.ZipFile z = new java.util.zip.ZipFile(j.toFile())) {
+                var en = z.entries();
+                while (en.hasMoreElements()) {
+                    String n = en.nextElement().getName();
+                    if (n.startsWith(dir) && n.endsWith(".class") && n.indexOf('/', dir.length()) < 0) out.add(n.substring(0, n.length() - 6).replace('/', '.'));
+                }
+            }
+        }
+        return new ArrayList<>(out);
     }
 
     // ---- the real ZombieBuddy ----
