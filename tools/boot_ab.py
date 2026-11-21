@@ -14,6 +14,8 @@ WINDOWS = ["premain>game.loadMods", "game.loadMods>zb.loadMods", "zb.loadMods>lu
 
 def marks(path):
     m = {}
+    if not os.path.exists(path):   # a run still in progress
+        return m
     for line in open(path):
         if line.startswith("m "):
             _, ms, name = line.split()
@@ -53,6 +55,8 @@ def summarize(root):
             per["total"].append(m["world.enter"] / 1000)
             hs.append(hashes(os.path.join(r, "console.txt")))
             d += differ(os.path.join(r, "console.txt"))
+        if len(runs) == failed:   # nothing finished yet (or every run died): no row
+            continue
         arms[arm] = {"windows": {w: round(statistics.median(v), 3) for w, v in per.items()}, "runs": len(runs) - failed, "failed": failed, "hashes": hs, "differ": d}
     base = arms.get("off")
     for a in arms.values():

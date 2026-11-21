@@ -19,6 +19,17 @@ final class ZbTransformTest {
         keyOffUntouched();
         otherClassUntouched();
         alternativeKeyArms();
+        guardsArmedAtPremain();
+    }
+
+    /** bootDirCache must be armed before the game's loadMods entry (about 20 s in), long before PZ Butter's Main arms the other guards. */
+    static void guardsArmedAtPremain() throws Exception {
+        Settings.load(SelfTest.write("enabled=true\nbootDirCache=true\n"));
+        BootDirs.guard.on = false;
+        ZbTransform.install(null);
+        assert BootDirs.guard.on : "install() arms the bootDirCache guard";
+        BootDirs.guard.on = false;
+        Settings.load(SelfTest.write("enabled=true\n"));
     }
 
     static byte[] bytes(String cls) throws Exception {
