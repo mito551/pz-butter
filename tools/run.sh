@@ -228,6 +228,12 @@ case "$SCENE" in
         ;;
 esac
 
+# the drive scene takes its route from the ":S5" line of the same save when --props has none (optional: no line, no route)
+if [[ "$SCENE" == S5 ]] && ! printf '%s\n' "${PROPS_ENTRIES[@]}" | grep -q '^devRoute='; then
+    ROUTE_LINE="$(grep -v '^#' "$TOOLS/routes.txt" 2>/dev/null | grep -m1 "^[[:space:]]*$MODE/$SAVE_NAME:S5[[:space:]]" | awk '{print $2}')"
+    [[ -z "$ROUTE_LINE" ]] || add_prop_entry "$ROUTE_LINE"
+fi
+
 PROPS_LINE="${PROPS_ENTRIES[*]}"
 
 # default timeout (unless provided or S7)
