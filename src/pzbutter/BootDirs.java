@@ -1,0 +1,249 @@
+package pzbutter;
+
+import java.io.File;
+import java.net.URI;
+import java.nio.file.DirectoryStream;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
+
+/**
+ * bootDirCache's table (Plan 30 Task 3, spec 6.11.1): per boot, worker threads list every folder of each mod root once.
+ * list / isDir / uri answer from it, or return null / -1 meaning "take the game's code". Same lists, same order, same
+ * strings; any odd case (see {@link ModScanPatches#okName}, links, junctions, a root still being walked) is stock.
+ * One answer in 64 also asks the OS and counts differences; on a difference the OS answer is returned.
+ */
+public final class BootDirs {
+    private BootDirs() {}
+
+    public static final Guard guard = new Guard("bootDirCache");
+
+    record Entry(String name, boolean dir) {}
+
+    /** One root's folders: key = path (separators unified, lowercased when sep is a backslash), value = entries in stream order. */
+    static final class Table {
+        final Map<String, Entry[]> dirs = new HashMap<>();
+        boolean tainted;
+    }
+
+    /** Test seams. sep: File.separatorChar; holdWalk: a walk waits on it before completing. */
+    static volatile char sep = File.separatorChar;
+    static volatile CountDownLatch holdWalk;
+
+    private static volatile TreeMap<String, CompletableFuture<Table>> roots;   // index key -> table; null = no table
+    private static ExecutorService pool;
+    private static final AtomicLong answers = new AtomicLong(), verified = new AtomicLong(), differ = new AtomicLong();
+
+    /** True while a table exists (between start and end). */
+    public static boolean active() { return roots != null; }
+
+    static long differ() { return differ.get(); }
+    static long verified() { return verified.get(); }
+
+    // ---- keys ----
+
+    /** The path as a table key: no trailing slash, '/' separators, ASCII-lowercased on a backslash system. */
+    private static String key(String abs) {
+        String p = sep == '\\' ? abs.replace('\\', '/') : abs;
+        while (p.length() > 1 && p.endsWith("/")) p = p.substring(0, p.length() - 1);
+        if (sep != '\\') return p;
+        char[] c = p.toCharArray();
+        for (int i = 0; i < c.length; i++) if (c[i] >= 'A' && c[i] <= 'Z') c[i] += 32;
+        return new String(c);
+    }
+
+    private static String abs(File f) { return f.isAbsolute() ? f.getPath() : null; }
+
+    // ---- start / end ----
+
+    /** One walk per root, in list order, on {@code threads} daemon min-priority workers. */
+    public static void start(List<File> rootDirs, int threads) {
+        try {
+            end(null);
+            TreeMap<String, CompletableFuture<Table>> idx = new TreeMap<>();
+            ExecutorService ex = Executors.newFixedThreadPool(Math.max(1, threads), r -> {
+                Thread t = new Thread(r, "PZButter bootDirs");
+                t.setDaemon(true);
+                t.setPriority(Thread.MIN_PRIORITY);
+                return t;
+            });
+            answers.set(0); verified.set(0); differ.set(0);
+            for (File r : rootDirs) {
+                String p = abs(r);
+                if (p == null) continue;
+                String k = key(p);
+                if (idx.containsKey(k)) continue;
+                idx.put(k, CompletableFuture.supplyAsync(() -> walk(p, k), ex));
+            }
+            synchronized (BootDirs.class) { pool = ex; roots = idx; }
+        } catch (Throwable t) { guard.fail(t); }
+    }
+
+    /** Drops the table. With a reason it logs the counts; null drops silently (a restart). */
+    public static void end(String why) {
+        ExecutorService ex;
+        synchronized (BootDirs.class) { ex = pool; pool = null; roots = null; }
+        if (ex != null) ex.shutdownNow();
+        if (why != null && (ex != null || answers.get() > 0)) {
+            try { Log.say("bootDirCache: " + answers.get() + " answers, " + verified.get() + " verified, " + differ.get() + " differ (" + why + ")"); } catch (Throwable ignored) {}
+            answers.set(0); verified.set(0); differ.set(0);   // a second end has nothing to report
+        }
+    }
+
+    /** Tests: true when every walk has finished. */
+    static boolean awaitAll(long ms) {
+        var idx = roots;
+        if (idx == null) return false;
+        try { CompletableFuture.allOf(idx.values().toArray(new CompletableFuture<?>[0])).get(ms, TimeUnit.MILLISECONDS); return true; }
+        catch (Throwable t) { return false; }
+    }
+
+    // ---- the walk ----
+
+    private static Table walk(String rootPath, String rootKey) {
+        Table t = new Table();
+        try {
+            var latch = holdWalk;
+            if (latch != null) latch.await();
+            ArrayList<Path> todo = new ArrayList<>();
+            Path root = Path.of(rootPath);
+            BasicFileAttributes ra = Files.readAttributes(root, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+            if (!ra.isDirectory() || ra.isSymbolicLink() || ra.isOther()) { t.tainted = true; return t; }
+            todo.add(root);
+            for (int i = 0; i < todo.size(); i++) {
+                Path dir = todo.get(i);
+                String dk = dir.equals(root) ? rootKey : rootKey + "/" + key(root.relativize(dir).toString().replace('\\', '/'));
+                ArrayList<Entry> es = new ArrayList<>();
+                java.util.HashSet<String> names = new java.util.HashSet<>();
+                try (DirectoryStream<Path> ds = Files.newDirectoryStream(dir)) {
+                    for (Path e : ds) {
+                        BasicFileAttributes a = Files.readAttributes(e, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+                        if (a.isSymbolicLink() || a.isOther() || !ModScanPatches.okName(e.getFileName())) { t.tainted = true; return t; }
+                        if (!names.add(key(e.getFileName().toString()))) { t.tainted = true; return t; }   // two names that fold to one key (Wine: Media beside media): the table cannot tell them apart
+                        es.add(new Entry(e.getFileName().toString(), a.isDirectory()));
+                        if (a.isDirectory()) todo.add(e);
+                    }
+                }
+                if (t.dirs.put(dk, es.toArray(new Entry[0])) != null) { t.tainted = true; return t; }
+            }
+        } catch (Throwable x) { t.tainted = true; t.dirs.clear(); }
+        return t;
+    }
+
+    // ---- lookup ----
+
+    /** The finished, clean table holding this key's root, else null (stock). Never blocks. */
+    private static Table tableFor(String k) {
+        var idx = roots;
+        if (idx == null) return null;
+        for (String r = idx.floorKey(k); r != null; r = idx.lowerKey(r)) {
+            if (k.equals(r) || k.startsWith(r + "/")) {
+                var f = idx.get(r);
+                if (!f.isDone() || f.isCompletedExceptionally()) return null;
+                Table t = f.getNow(null);
+                return t == null || t.tainted ? null : t;
+            }
+        }
+        return null;
+    }
+
+    /** True when the path lies under a root (finished or not). Tests only. */
+    static boolean under(File f) {
+        String p = abs(f);
+        var idx = roots;
+        if (p == null || idx == null) return false;
+        String k = key(p);
+        for (String r : idx.keySet()) if (k.equals(r) || k.startsWith(r + "/")) return true;
+        return false;
+    }
+
+    private static boolean verifyNow() { return answers.incrementAndGet() % 64 == 0; }
+
+    /** The folder's names in stock order, or null: take stock. */
+    public static String[] list(File dir) {
+        try {
+            if (!guard.on) return null;
+            String p = abs(dir);
+            if (p == null) return null;
+            String k = key(p);
+            Table t = tableFor(k);
+            if (t == null) return null;
+            Entry[] es = t.dirs.get(k);
+            if (es == null) return null;
+            String[] out = new String[es.length];
+            for (int i = 0; i < es.length; i++) out[i] = es[i].name();
+            if (verifyNow()) {
+                verified.incrementAndGet();
+                String[] os = dir.list();
+                if (!Arrays.equals(os, out)) { differ.incrementAndGet(); return os == null ? null : os; }
+            }
+            return out;
+        } catch (Throwable x) { guard.fail(x); return null; }
+    }
+
+    private static boolean okNameStr(String name) {
+        try { return ModScanPatches.okName(Path.of(name)); } catch (java.nio.file.InvalidPathException e) { return false; }
+    }
+
+    /** 1 / 0, or -1: take stock. */
+    public static int isDir(String absPath) {
+        try {
+            if (!guard.on || absPath == null || !new File(absPath).isAbsolute()) return -1;
+            String k = key(absPath);
+            Table t = tableFor(k);
+            if (t == null) return -1;
+            int r;
+            if (t.dirs.containsKey(k)) r = 1;
+            else {
+                int slash = k.lastIndexOf('/');
+                Entry[] parent = slash > 0 ? t.dirs.get(k.substring(0, slash)) : null;
+                if (parent == null) return -1;
+                String name = k.substring(slash + 1);
+                r = -1;
+                for (Entry e : parent) if (key(e.name()).equals(name)) { r = e.dir() ? 1 : 0; break; }
+                if (r < 0) {
+                    if (sep != '\\' || !okNameStr(name)) return -1;   // no exact entry on a case-sensitive system, or a name Windows would strip or resolve: stock
+                    r = 0;
+                }
+            }
+            if (verifyNow()) {
+                verified.incrementAndGet();
+                int os = new File(absPath).isDirectory() ? 1 : 0;
+                if (os != r) { differ.incrementAndGet(); return os; }
+            }
+            return r;
+        } catch (Throwable x) { guard.fail(x); return -1; }
+    }
+
+    /** The exact string of {@code new File(absPath).toURI()}, or null: take stock. */
+    public static String uri(String absPath) {
+        try {
+            int d = isDir(absPath);
+            if (d < 0) return null;
+            return uriString(new File(absPath).getPath(), d);
+        } catch (Throwable x) { return null; }
+    }
+
+    /** File.toURI(): separators to '/', a leading '/', a trailing '/' for a folder, "//" more when the result starts with "//" (UNC). */
+    static String uriString(String path, int d) throws java.net.URISyntaxException {
+        String p = path;
+        if (sep != '/') p = p.replace(sep, '/');
+        if (!p.startsWith("/")) p = "/" + p;
+        if (!p.endsWith("/") && d == 1) p += "/";
+        if (p.startsWith("//")) p = "//" + p;
+        return new URI("file", null, p, null).toString();
+    }
+}

@@ -566,15 +566,17 @@ public final class LuaPatches {
 
     /** Same list and order as stock searchFolders; symlink/junction entries walk the game's code. */
     public static java.util.List<String> walkFolders(java.net.URI uri, java.io.File dir, java.util.List<String> out) throws Exception {
-        if (dir.isDirectory()) {
-            String[] names = dir.list();
+        int d = BootDirs.isDir(dir.getAbsolutePath());   // bootDirCache: a clean walked root answers; -1 asks the OS
+        if (d >= 0 ? d == 1 : dir.isDirectory()) {
+            String[] names = BootDirs.list(dir);
+            if (names == null) names = dir.list();
             if (names == null) return out;
             String base = dir.getAbsolutePath();
             java.nio.file.Path basePath = dir.toPath();
             for (String name : names) {
                 java.nio.file.Path childPath = basePath.resolve(name);
                 java.io.File child = new java.io.File(base + java.io.File.separator + name);
-                if (java.nio.file.Files.isSymbolicLink(childPath)) zombie.Lua.LuaManager.searchFolders(uri, child);
+                if (BootDirs.isDir(child.getAbsolutePath()) < 0 && java.nio.file.Files.isSymbolicLink(childPath)) zombie.Lua.LuaManager.searchFolders(uri, child);   // a walked root holds no links
                 else walkFolders(uri, child, out);
             }
         } else if (dir.getAbsolutePath().toLowerCase().endsWith(".lua")) {
@@ -584,22 +586,47 @@ public final class LuaPatches {
         return out;
     }
 
+    /** bootDirCache only: the same list with no OS call; false (nothing added) when any node is not answered by the table. */
+    public static boolean tableWalkFolders(java.net.URI uri, java.io.File dir, java.util.List<String> out) {
+        try {
+            java.util.List<String> tmp = new ArrayList<>();
+            if (!tableRec(uri, dir, tmp)) return false;
+            out.addAll(tmp);
+            return true;
+        } catch (Throwable t) { BootDirs.guard.fail(t); return false; }
+    }
+
+    private static boolean tableRec(java.net.URI uri, java.io.File f, java.util.List<String> out) {
+        String abs = f.getAbsolutePath();
+        int d = BootDirs.isDir(abs);
+        if (d < 0) return false;
+        if (d == 1) {
+            String[] names = BootDirs.list(f);
+            if (names == null) return false;
+            for (String name : names) if (!tableRec(uri, new java.io.File(abs + java.io.File.separator + name), out)) return false;
+        } else if (abs.toLowerCase().endsWith(".lua")) {
+            out.add(zombie.ZomboidFileSystem.instance.getRelativeFile(uri, abs).toLowerCase(java.util.Locale.ENGLISH));
+        }
+        return true;
+    }
+
     /** True when the path or an ancestor resolves elsewhere (junction chain keeps the game's code). */
     public static boolean walkTainted(java.io.File f) throws Exception {
         return !f.getCanonicalFile().getAbsolutePath().equals(f.getAbsolutePath());
     }
 
     @Patch(className = "zombie.Lua.LuaManager", methodName = "searchFolders")
-    @Uses({"luaListWalk"})
+    @Uses({"luaListWalk", "bootDirCache"})
     public static class ListWalk {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(0) java.net.URI uri, @Patch.Argument(1) java.io.File dir) {
-            if (!walkGuard.on) return false;
+            if (!walkGuard.on && !BootDirs.guard.on) return false;
             try {
                 if (uri == null || dir == null || zombie.Lua.LuaManager.loadList == null) return false;
                 if (walkTainted(dir)) return false;
                 java.util.List<String> out = new ArrayList<>();
-                walkFolders(uri, dir, out);
+                if (walkGuard.on) walkFolders(uri, dir, out);
+                else if (!tableWalkFolders(uri, dir, out)) return false;
                 zombie.Lua.LuaManager.loadList.addAll(out);
                 return true;
             } catch (Throwable t) {

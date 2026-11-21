@@ -34,6 +34,7 @@ public final class ModScanPatches {
         try {
             guard.arm();
             floorGuard.arm();
+            BootDirs.guard.arm();
         } catch (Throwable t) {
             guard.fail(t);
         }
@@ -59,19 +60,35 @@ public final class ModScanPatches {
 
     /** True when the walk answered the whole root; false sends stock in. Other calls stay stock: the window is loadMod only. */
     public static boolean searchFolders(Object self, File dir) {
-        if (!loadModActive || dir == null) return false;
-        List<String> els = walkList(dir);
+        if (dir == null) return false;
+        boolean window = loadModActive;
+        if (!window && !BootDirs.guard.on) return false;
+        List<String> els = null;
+        if (BootDirs.guard.on) {
+            try { els = tableList(dir); } catch (Throwable t) { BootDirs.guard.fail(t); }   // the default-on row trips its own guard
+        }
+        if (els == null && window) els = walkList(dir);   // outside the loadMod window only the table answers
         if (els == null) return false;
-        URI base = new File(dir.getPath().toLowerCase(Locale.ENGLISH)).toURI();
-        relMap = buildRels(els, base);
-        activeBase = base;
+        if (window) {
+            URI base = toUri(dir.getPath().toLowerCase(Locale.ENGLISH));
+            relMap = buildRels(els, base);
+            activeBase = base;
+        }
         return append(self, els);
     }
 
     /** The walked answer for getRelativeFile(URI, String); null sends stock in (also every out-of-window or foreign-URI caller). */
     public static String relFor(URI uri, String s) {
-        if (!loadModActive || uri == null || !uri.equals(activeBase) || relMap == null) return null;
-        return relMap.get(s);
+        if (uri == null || s == null) return null;
+        if (loadModActive && uri.equals(activeBase) && relMap != null) {
+            String r = relMap.get(s);
+            if (r != null) return r;
+        }
+        if (!BootDirs.guard.on) return null;
+        try {
+            String u = BootDirs.uri(new File(s).getAbsolutePath().toLowerCase(Locale.ENGLISH));   // the game's File.toURI of the lowercased path
+            return u == null ? null : relOf(uri, URI.create(u), s);
+        } catch (Throwable t) { BootDirs.guard.fail(t); return null; }
     }
 
     // ---- the walk ----
@@ -111,6 +128,31 @@ public final class ModScanPatches {
         }
     }
 
+    /** The same list from the BootDirs table (pre-order, stream order); null when any node is not answered by it. */
+    static List<String> tableList(File root) {
+        List<String> out = new ArrayList<>();
+        return tableRec(root, out) ? out : null;
+    }
+
+    private static boolean tableRec(File file, List<String> out) {
+        String abs = file.getAbsolutePath();
+        int d = BootDirs.isDir(abs);
+        if (d < 0) return false;
+        if (d == 0) { out.add(norm(abs)); return true; }
+        String el = norm(abs);
+        if (el.contains("media/maps/")) out.add(el);
+        String[] names = BootDirs.list(file);
+        if (names == null) return false;
+        for (String name : names) if (!tableRec(new File(abs + File.separator + name), out)) return false;
+        return true;
+    }
+
+    /** {@code new File(path).toURI()}, from the table when it knows the path (same string), else the OS. */
+    static URI toUri(String path) {
+        String u = BootDirs.guard.on ? BootDirs.uri(new File(path).getAbsolutePath()) : null;
+        return u != null ? URI.create(u) : new File(path).toURI();
+    }
+
     static String norm(String abs) {
         return abs.replace("\\", "/").replace("./", "");
     }
@@ -130,7 +172,10 @@ public final class ModScanPatches {
     // ---- rel arithmetic, byte-for-byte the game's getRelativeFile(URI, String) ----
 
     static String relCalc(URI base, String s) {
-        URI child = new File(new File(s).getAbsolutePath().toLowerCase(Locale.ENGLISH)).toURI();
+        return relOf(base, toUri(new File(s).getAbsolutePath().toLowerCase(Locale.ENGLISH)), s);
+    }
+
+    static String relOf(URI base, URI child, String s) {
         URI rel = base.relativize(child);
         if (rel.equals(child)) return s;
         String path = rel.getPath();
@@ -178,12 +223,12 @@ public final class ModScanPatches {
     }
 
     @Patch(className = "zombie.ZomboidFileSystem", methodName = "searchFolders")
-    @Uses({"modScanWalk", "modReadAhead"})
+    @Uses({"modScanWalk", "modReadAhead", "bootDirCache"})
     public static class WalkFolders {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self, @Patch.Argument(0) File dir) {
             ModReadAhead.warm(dir);
-            if (!ModScanPatches.guard.on) return false;
+            if (!ModScanPatches.guard.on && !BootDirs.guard.on) return false;
             try {
                 return ModScanPatches.searchFolders(self, dir);
             } catch (Throwable t) {
@@ -194,11 +239,11 @@ public final class ModScanPatches {
     }
 
     @Patch(className = "zombie.ZomboidFileSystem", methodName = "getRelativeFile", strictMatch = true)
-    @Uses({"modScanWalk"})
+    @Uses({"modScanWalk", "bootDirCache"})
     public static class RelAnswer {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(0) URI uri, @Patch.Argument(1) String s, @Patch.Local("r") String r) {
-            if (!ModScanPatches.guard.on) return false;
+            if (!ModScanPatches.guard.on && !BootDirs.guard.on) return false;
             try {
                 r = ModScanPatches.relFor(uri, s);
                 return r != null;

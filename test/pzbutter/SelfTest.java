@@ -74,6 +74,12 @@ public final class SelfTest {
         ChunkShimTest.run();
         FastTest.run();
         AnimTest.run();
+        ZbTransformTest.run();
+        BootSamplerTest.run();
+        BootDirsTest.run();
+        BootDirPatchesTest.run();
+        ZbScanTest.run();
+        ZbsKeysTest.run();
         BoostTest.run();
         CpuTest.run();
         ZombieTest.run();

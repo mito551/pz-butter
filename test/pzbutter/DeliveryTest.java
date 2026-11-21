@@ -18,6 +18,7 @@ final class DeliveryTest {
         settingsDefaultsOn();
         defaultsRevResetsOnce();
         defaultsRev2ResetsAnimSkip();
+        bootDirCacheIsOffByDefault();
         gpuQueueDefault();
         settingsNumClamped();
         settingsModeMasterOff();
@@ -628,6 +629,14 @@ final class DeliveryTest {
         assert !Settings.flag("zombieAnimDistantSkip") && !Settings.flag("zombieBoneSkipOffscreen");
         assert Settings.flag("reflexSleep") : "rev 1 resets are not repeated";
         assert readAll(f).contains("defaultsRev=2");
+    }
+
+    // bootDirCache stays off by default (2026-11-21 boot A/B after the review fixes: -1.9 % of the start, inside the run-to-run spread of about 3 %; the rule needs 2 % clear)
+    static void bootDirCacheIsOffByDefault() {
+        Settings.load(write("enabled=true\n"));
+        assert !Settings.flag("bootDirCache") && !Settings.ON_BY_DEFAULT.contains("bootDirCache");
+        Settings.load(write("enabled=true\nbootDirCache=true\n"));
+        assert Settings.flag("bootDirCache") : "a user can turn it on";
     }
 
     static void settingsDefaultsOn() {

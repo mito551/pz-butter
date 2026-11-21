@@ -1,0 +1,85 @@
+#!/usr/bin/env python3
+"""Plan 30 Task 8: boot A/B summary. DIR holds one folder per arm, each with run folders that hold bootstacks.out and console.txt
+(`tools/boot-ab.sh` makes them; arms named cold-* are warm-up runs and are not counted).
+Per arm: the median wall seconds of each window between marks and of the whole boot, the change against the arm named `off`,
+whether the `listhash` / `luahash` lines equal the off arm's, and the verify `differ` count from the `bootDirCache:` log line.
+Usage: boot_ab.py DIR"""
+import os
+import re
+import statistics
+import sys
+
+WINDOWS = ["premain>game.loadMods", "game.loadMods>zb.loadMods", "zb.loadMods>lua.loadDirBase", "lua.loadDirBase>world.enter"]
+
+
+def marks(path):
+    m = {}
+    if not os.path.exists(path):   # a run still in progress
+        return m
+    for line in open(path):
+        if line.startswith("m "):
+            _, ms, name = line.split()
+            m[name] = int(ms)
+    return m
+
+
+def hashes(path):
+    return [re.sub(r"^.*\[PZButter\] ", "", l.rstrip("\n")) for l in open(path, errors="replace") if re.search(r"\[PZButter\] (listhash|luahash) ", l)]
+
+
+def differ(path):
+    n = 0
+    for l in open(path, errors="replace"):
+        m = re.search(r"bootDirCache: \d+ answers, \d+ verified, (\d+) differ", l)
+        if m:
+            n += int(m.group(1))
+    return n
+
+
+def summarize(root):
+    arms = {}
+    for arm in sorted(os.listdir(root)):
+        if arm.startswith("cold-") or not os.path.isdir(os.path.join(root, arm)):
+            continue
+        runs = sorted(os.path.join(root, arm, r) for r in os.listdir(os.path.join(root, arm)))
+        per = {w: [] for w in WINDOWS + ["total"]}
+        hs, d, failed = [], 0, 0
+        for r in runs:
+            m = marks(os.path.join(r, "bootstacks.out"))
+            if "world.enter" not in m:   # the game died before the world: counted, not averaged
+                failed += 1
+                continue
+            names = ["premain", "game.loadMods", "zb.loadMods", "lua.loadDirBase", "world.enter"]
+            for i, w in enumerate(WINDOWS):
+                per[w].append((m[names[i + 1]] - m[names[i]]) / 1000)
+            per["total"].append(m["world.enter"] / 1000)
+            hs.append(hashes(os.path.join(r, "console.txt")))
+            d += differ(os.path.join(r, "console.txt"))
+        if len(runs) == failed:   # nothing finished yet (or every run died): no row
+            continue
+        arms[arm] = {"windows": {w: round(statistics.median(v), 3) for w, v in per.items()}, "runs": len(runs) - failed, "failed": failed, "hashes": hs, "differ": d}
+    base = arms.get("off")
+    for a in arms.values():
+        a["delta"], a["pct"] = {}, {}
+        ids = {l.split()[1] for l in base["hashes"][0] if l.startswith("listhash ")} if base and base["hashes"] else set()
+        # an arm that adds a mod has that mod's listhash line too: compare only the mods the stock arm has (and luahash)
+        keep = lambda h: [l for l in h if not l.startswith("listhash ") or l.split()[1] in ids]
+        a["parity"] = base is not None and bool(base["hashes"]) and all(keep(h) == base["hashes"][0] for h in a["hashes"])
+        if base:
+            for w, v in a["windows"].items():
+                a["delta"][w] = round(v - base["windows"][w], 3)
+                a["pct"][w] = round(100 * (v - base["windows"][w]) / base["windows"][w], 1) if base["windows"][w] else 0.0
+    return arms
+
+
+def report(root):
+    res = summarize(root)
+    cols = WINDOWS + ["total"]
+    print("arm".ljust(8), "runs", *[c.split(">")[-1][:14].rjust(15) for c in cols], " parity differ failed")
+    for arm, a in res.items():
+        cells = [f"{a['windows'][c]:7.1f} {a['pct'].get(c, 0):+5.1f}%" for c in cols]
+        print(arm.ljust(8), str(a["runs"]).rjust(4), *cells, "  ", "ok" if a["parity"] else "DIFF", "  ", a["differ"], "  ", a["failed"])
+
+
+if __name__ == "__main__":
+    report(sys.argv[1])

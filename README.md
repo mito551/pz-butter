@@ -96,6 +96,8 @@ Butter Smooth Frames is a ZombieBuddy preload mod. On the first start, ZombieBud
 
 With any of `zeroFacingFix`, `numberZombiesBlended`, `zombieLodFixed3d`, `zombieModelAddBudgetUs`, `playerLosFast` or `zombieCullSortFast` on, the console gets one `[PZButter] zombies:` line a minute when any of them did something: culls and grants counted, zombies the 3D cap and the model budget turned into sprites (`capped`, `deferred`), sorts done and score misses, sight-list swaps and rebuilds, and zero-length facings kept. `zombieCullSortFast` and `playerLosFast` also log one line when they start working (`bound`, `player N swapped`).
 
+The boot rows (`bootDirCache`, `zbScanCache`, `zbsFetchParallel`, `zbsKeyCacheHours`) cut waits in the game's file system and in ZombieBuddy. All four are off by default, and `zbScanCache` cannot be turned on at all (it crashes the boot). `zbsKeyCacheHours` keeps the signature keys an author's Steam page listed for at most that many hours (6 at most). Every jar's signature is still checked at every start, but a key an author removes stays trusted for up to that long. Leave it at 0 if that matters to you.
+
 Each line of `frames.out` has five fields:
 
 ```
@@ -203,6 +205,7 @@ These mods stay as they are. For each one there is a local fix mod, a separate m
 | Immersive Snow | elu | [3810071828](https://steamcommunity.com/sharedfiles/filedetails/?id=3810071828) | no changes; safe to remove | `PZButter_ImmersiveSnow` (nothing to move: merging its handlers measured slower; the mod stays for old mod lists and goes in the next release) |
 | Companion Dogs | Björn, Freylith | [3740052292](https://steamcommunity.com/sharedfiles/filedetails/?id=3740052292) | paused: no measured gain | `PZButter_CompanionDogs` |
 | Cye's Push Doors! | Cye's | [3780683663](https://steamcommunity.com/sharedfiles/filedetails/?id=3780683663) | paused: no measured gain | `PZButter_CyesPushDoors` |
+| Viewpoint | - | [3809306528](https://steamcommunity.com/sharedfiles/filedetails/?id=3809306528) | ships | `PZButter_Viewpoint` (the one Viewpoint mod; starts with pack paths): a model pack's resolved path is remembered instead of looked up on disk on every call; needs Viewpoint, inactive without it |
 | Evolving Traits World | MusicManiac | [2914075159](https://steamcommunity.com/sharedfiles/filedetails/?id=2914075159) | paused: no measured gain | `PZButter_EvolvingTraitsWorld` |
 | Whose Key Is This? | [MLT]뉴비 까마귀 | [3784348098](https://steamcommunity.com/sharedfiles/filedetails/?id=3784348098) | paused: no measured gain | `PZButter_WhoseKeyIsThis` |
 | Tsar's Common Library B42 | iBrRus, Tchernobill | [3402491515](https://steamcommunity.com/sharedfiles/filedetails/?id=3402491515) | paused: no measured gain | Butter Smooth Mods (TsarsLib module); `PZButter_TsarsLib` is its shim |
