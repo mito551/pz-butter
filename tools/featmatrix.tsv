@@ -1,0 +1,237 @@
+# featmatrix.tsv: one row per feature or mod patch; columns id kind keys_on parents class scenes list save pzo notes. Validate: python3 tools/featmatrix.py
+id	kind	keys_on	parents	class	scenes	list	save	pzo	notes
+frameLog	diag	frameLog=true		diagnostic / dev	S3	bare	Sandbox/pzb-test-bare	none	on in every measured run (run.sh adds it); smoke: frames.out appears
+limiterSleep	perf	limiterSleep=true		frame pacing / delivery	S3,S6	bare	Sandbox/pzb-test-bare	none	default on; capped pass Task 7
+lowerCpuMode	perf	lowerCpuMode=1		frame pacing / delivery	GAP:acts only while the window is behind or the game paused; no scene does either	bare	Sandbox/pzb-test-bare	none	
+renderIdleWait	perf	renderIdleWait=true		frame pacing / delivery	S3,S6	bare	Sandbox/pzb-test-bare	none	capped pass Task 7
+presentPacing	perf	presentPacing=on		frame pacing / delivery	S3,S6	bare	Sandbox/pzb-test-bare	none	sub-keys: presentPacingMaxPct presentPacingMarginPct; capped pass Task 7
+vrr	platform	vrr=on		frame pacing / delivery	GAP:needs a VRR display; none confirmed on the test rig	bare	Sandbox/pzb-test-bare	none	sub-keys: vrrCap
+borderlessFullscreen	platform	borderlessFullscreen=on		frame pacing / delivery	GAP:changes the window mode (needs VRR; unattended run must not change the window)	bare	Sandbox/pzb-test-bare	none	
+vsyncAdaptive	perf	vsyncAdaptive=true		frame pacing / delivery	S3,S6	bare	Sandbox/pzb-test-bare	none	default on; only acts with vsync: Task 7 S3v/S6v
+gpuMaxFrames	perf	gpuMaxFrames=2		frame pacing / delivery	S3,S6	bare	Sandbox/pzb-test-bare	none	default 2 (PZO 0); acts when the GPU falls behind
+reflexSleep	perf	reflexSleep=true		frame pacing / delivery	S3,S6	bare	Sandbox/pzb-test-bare	none	capped pass Task 7; 2026-11-12 S6 bisect: ~2.5% loss uncapped
+reflexBoost	platform	reflexBoost=true		frame pacing / delivery	S3,S6	bare	Sandbox/pzb-test-bare	none	NVIDIA only; may be a no-op under Proton
+vblankLock	platform	vblankLock=true		frame pacing / delivery	GAP:X11 + NVIDIA + vsync only; Proton window system differs; vsync pass is Task 7	bare	Sandbox/pzb-test-bare	none	sub-keys: reflexCapFps; try in S3v if Task 7 allows
+luaBudget	perf	luaBudget=true		Lua runtime / general game thread	GAP:no rules file in the test setup, so no effect (LuaBudget.properties rules needed)	bare	Sandbox/pzb-test-bare	none	
+luaSkipEmpty	perf	luaSkipEmpty=true		Lua runtime / general game thread	S3,S6	bare	Sandbox/pzb-test-bare	luaEventSkipEmpty	default on
+luaTiming	diag	luaTiming=true		diagnostic / dev	S3	bare	Sandbox/pzb-test-bare	none	smoke: lua.out
+luaAdvise	diag	luaAdvise=true		diagnostic / dev	S3	bare	Sandbox/pzb-test-bare	none	sub-keys: luaAdviseMs; smoke: console advice line
+luaBoundary	diag	luaBoundary=true	telemetryLevel=deep	diagnostic / dev	S3	bare	Sandbox/pzb-test-bare	none	smoke
+uiTiming	diag	uiTiming=true		diagnostic / dev	S9	bare	Sandbox/pzb-test-bare	none	smoke: ui.out; also used in both arms of S9
+uiCensus	diag	uiCensus=true	uiTiming=true	diagnostic / dev	S9	bare	Sandbox/pzb-test-bare	none	smoke
+uiRetained	perf	uiRetained=true	uiVerify=true	UI windows, Lua UI	S9	bare	Sandbox/pzb-test-bare	uiRetained	sub-keys: uiVerify uiRetainedMods uiRetainExclude; Plan 3c check owed (Task 4a)
+uiRetainedChildren	perf	uiRetainedChildren=true	uiRetained=true uiVerify=true	UI windows, Lua UI	S9	bare	Sandbox/pzb-test-bare	uiRetainedChildren	Plan 3c
+uiRetainCheck	diag	uiRetainCheck=true uiRetainedChildren=true uiTiming=true		diagnostic / dev	S9	bare	Sandbox/pzb-test-bare	none	shadow check: zero mismatches (Task 4a)
+luaRawgetFast	perf	luaRawgetFast=true		Lua runtime / general game thread	S3,S6	bare	Sandbox/pzb-test-bare	single-lookup rawget	measured slower than stock before
+luaInternConstants	perf	luaInternConstants=true		Lua runtime / general game thread	S3,S6	bare	Sandbox/pzb-test-bare	none	default on
+luaWorkerGate	perf	luaWorkerGate=true		Lua runtime / general game thread	S3,S6	bare	Sandbox/pzb-test-bare	luaWorkerGate	enabler for worker features; Plan 7 check (Task 4a)
+luaFileWriteThrottle	ux	luaFileWriteThrottle=true		user-facing change	S3	bare	Sandbox/pzb-test-bare	none	changes when mod files reach disk; needs a probe Lua mod (Task 4a); subjective gap
+quietLog	ux	quietLog=true		user-facing change	S3	bare	Sandbox/pzb-test-bare	none	log content only; smoke run, check log lines
+errorBoxOff	ux	errorBoxOff=true		user-facing change	S3	bare	Sandbox/pzb-test-bare	none	UI change; smoke + subjective gap
+logDedupe	ux	logDedupe=true		user-facing change	S3	bare	Sandbox/pzb-test-bare	none	Plan 7 check (Task 4a)
+luaGcNoop	perf	luaGcNoop=true		Lua runtime / general game thread	GAP:no mod in the bare list calls collectgarbage; the hook never fires	bare	Sandbox/pzb-test-bare	none	
+lightingSyncPark	perf	lightingSyncPark=true		GPU buffers, draw submission	S3,S6	bare	Sandbox/pzb-test-bare	none	lighting thread parks instead of yield-spinning; read as CPU/idle
+corePlacement	platform	corePlacement=true		platform not present here	GAP:hybrid CPU only; the rig CPU is not hybrid	bare	Sandbox/pzb-test-bare	none	
+gpuPstate	platform	gpuPstate=true		platform not present here	GAP:AMD sysfs on Linux only	bare	Sandbox/pzb-test-bare	none	
+workerQosMac	platform	workerQosMac=on		platform not present here	GAP:macOS only	bare	Sandbox/pzb-test-bare	none	
+modProfile	ux	modProfile=performance		user-facing change	S3	bare	Sandbox/pzb-test-bare	none	meta setting; Plan 7 S3 arm (Task 4a); measure on the full list too
+modCompat	fix	modCompat=report		fix / guard (no perf intent)	GAP:needs another Java mod that patches the same method	bare	Sandbox/pzb-test-bare	none	
+uiTickStagger	perf	uiTickStagger=true		UI windows, Lua UI	S9	bare	Sandbox/pzb-test-bare	none	default on
+luaFastGlobals	perf	luaFastGlobals=true		Lua runtime / general game thread	S3,S6	bare	Sandbox/pzb-test-bare	none	Plan 29: S3 full list and S6, luaTiming in both arms (Task 4 step 4b)
+uiLuaFast	perf	uiLuaFast=true		UI windows, Lua UI	S9	bare	Sandbox/pzb-test-bare	none	default on
+modOptionsFast	perf	modOptionsFast=true		boot / load / asset pipeline	S2	bare	Sandbox/pzb-test-bare	none	Plan 29 step 4b: full list, 3 boots per arm
+windSwayAutoTreeDetail	fix	windSwayAutoTreeDetail=true		fix / guard (no perf intent)	GAP:WindSway is unshipped (mod/UNSHIPPED)	bare	Sandbox/pzb-test-bare	none	
+ltpeVirtualInsertion	fix	ltpeVirtualInsertion=true		fix / guard (no perf intent)	GAP:LTPE is unshipped (mod/UNSHIPPED)	bare	Sandbox/pzb-test-bare	none	
+textWidthCache	perf	textWidthCache=true		UI windows, Lua UI	S9	bare	Sandbox/pzb-test-bare	none	default on; context menu opens
+mapStreetMemo	perf	mapStreetMemo=true		world map	S10	bare	Sandbox/pzb-test-bare	mapStreetMemo	default on
+mapStreetCache	perf	mapStreetCache=true		world map	S10	bare	Sandbox/pzb-test-bare	mapStreetCache	default on
+mapVisitedFast	perf	mapVisitedFast=true		world map	S10	bare	Sandbox/pzb-test-bare	mapVisitedFast	default on
+soundTickHz	perf	soundTickHz=60		sound	S6,S8	bare	Sandbox/pzb-test-bare	soundTickHz	
+emitterIdleSkip	perf	emitterIdleSkip=true		sound	S6,S8	bare	Sandbox/pzb-test-bare	emitterIdleSkip	
+worldSoundCleanupFast	perf	worldSoundCleanupFast=true		sound	S6,S8	bare	Sandbox/pzb-test-bare	worldSoundCleanupFast	
+hearingHoist	perf	hearingHoist=true		sound	S6	bare	Sandbox/pzb-test-bare	hearingHoist	
+worldSoundFast	perf	worldSoundFast=true		sound	S6,S8	bare	Sandbox/pzb-test-bare	worldSoundFast	
+soundZoneCache	perf	soundZoneCache=true		sound	S6,S8	bare	Sandbox/pzb-test-bare	soundZoneCache	
+electricityLevelRange	perf	electricityLevelRange=true		sound	S6,S3	bare	Sandbox/pzb-test-bare	electricityLevelRange	power check scan range
+fliesToggleFix	fix	fliesToggleFix=true		fix / guard (no perf intent)	S6	bare	Sandbox/pzb-test-bare	fliesToggleFix	Plan 4 check (Task 4a): patch line setHasFlies
+fmodNullHandleFix	fix	fmodNullHandleFix=true		fix / guard (no perf intent)	GAP:no scene exhausts FMOD event slots	bare	Sandbox/pzb-test-bare	none	
+corpseFliesCap	ux	corpseFliesCap=true		user-facing change	S6	bare	Sandbox/pzb-test-bare	none	changes corpse sickness next to piles; smoke + subjective gap
+audioLimiter	ux	audioLimiter=true		user-facing change	S6	bare	Sandbox/pzb-test-bare	none	sub-keys: audioLimiterCeilingDb audioLimiterStereoFold; Plan 4 check (Task 4a): `audioLimiter: on` once; subjective gap
+occlusionSkipLightingOnly	perf	occlusionSkipLightingOnly=true		lighting, weather, rain, fog, puddles	S8	bare	Sandbox/pzb-test-bare	occlusionSkipLightingOnly	
+lightInfoOncePerFrame	perf	lightInfoOncePerFrame=true		lighting, weather, rain, fog, puddles	S8,S3	bare	Sandbox/pzb-test-bare	lightInfoOncePerFrame	
+lightSwitchCheckFrames	perf	lightSwitchCheckFrames=15		lighting, weather, rain, fog, puddles	S4	bare	Sandbox/pzb-test-bare	lightSwitchCheckFrames	S4 has light switches in view; Plan 5a check (Task 4a)
+lightingFps	ux	lightingFps=30		user-facing change	S8	bare	Sandbox/pzb-test-bare	none	changes lighting smoothness; subjective gap
+gridStackInterval	perf	gridStackInterval=8		chunk textures, bakes, cutaway, trees	S4	bare	Sandbox/pzb-test-bare	gridStackInterval	
+roofHideDebounceFrames	perf	roofHideDebounceFrames=8		chunk textures, bakes, cutaway, trees	S4	bare	Sandbox/pzb-test-bare	none	
+cutawayInvalidateChanged	perf	cutawayInvalidateChanged=true		chunk textures, bakes, cutaway, trees	S4,S5	bare	Sandbox/pzb-test-bare	cutawayInvalidateChanged	
+cutawayVisitPrefilter	perf	cutawayVisitPrefilter=true		chunk textures, bakes, cutaway, trees	S4,S5	bare	Sandbox/pzb-test-bare	cutawayVisitPrefilter	
+cutawayRadius	perf	cutawayRadius=6		chunk textures, bakes, cutaway, trees	S4,S5	bare	Sandbox/pzb-test-bare	cutawayRadius	
+cutawayFast	perf	cutawayFast=true		chunk textures, bakes, cutaway, trees	S4,S5	bare	Sandbox/pzb-test-bare	cutawayFast	
+rainSplashesFast	perf	rainSplashesFast=true		lighting, weather, rain, fog, puddles	S8	bare	Sandbox/pzb-test-bare	rainSplashesFast	
+rainTiles	perf	rainTiles=true		lighting, weather, rain, fog, puddles	S8	bare	Sandbox/pzb-test-bare	rainTiles	
+weatherMaskIdleSkip	perf	weatherMaskIdleSkip=true		lighting, weather, rain, fog, puddles	S8,S3	bare	Sandbox/pzb-test-bare	weatherMaskIdleSkip	clear sky case in S3
+puddleEarlyZ	perf	puddleEarlyZ=true		lighting, weather, rain, fog, puddles	S8	bare	Sandbox/pzb-test-bare	puddleEarlyZ	
+fogEarlyZ	perf	fogEarlyZ=true		lighting, weather, rain, fog, puddles	S8	bare	Sandbox/pzb-test-bare	none	storm may bring no fog: check the scene's weather line
+puddleDepthFast	perf	puddleDepthFast=true		lighting, weather, rain, fog, puddles	S8	bare	Sandbox/pzb-test-bare	none	default on
+treesInChunkTexture	perf	treesInChunkTexture=true treeBakeMaxChunksPerSec=8		chunk textures, bakes, cutaway, trees	S4,S5	bare	Sandbox/pzb-test-bare	treesInChunkTexture	sub-keys: treeBakeMaxChunksPerSec driveTreeCutaway; Plan 6 check; user visual verdict before a default (Plan 24 rule)
+translucentTilesInChunkTexture	perf	translucentTilesInChunkTexture=true		chunk textures, bakes, cutaway, trees	S4,S5	bare	Sandbox/pzb-test-bare	translucentTilesInChunkTexture	sub-keys: glassTilesPerFrame translucentLightsPerFrame; Plan 6 check; user visual verdict before a default
+edgeTestFast	perf	edgeTestFast=true		chunk textures, bakes, cutaway, trees	S4,S5	bare	Sandbox/pzb-test-bare	edgeTestFast	
+bloodFadeFix	fix	bloodFadeFix=true		fix / guard (no perf intent)	S6	bare	Sandbox/pzb-test-bare	none	blood past the 1,000-splat limit; trigger rare: no-new-errors smoke
+bakeMipLevels	perf	bakeMipLevels=3		chunk textures, bakes, cutaway, trees	S4,S5	bare	Sandbox/pzb-test-bare	bakeMipLevels	
+zoomEaseMs	ux	zoomEaseMs=300		user-facing change	S4	bare	Sandbox/pzb-test-bare	zoomEaseMs	sub-keys: zoomEase; zoom curve; scripted wheel input absent: smoke + subjective gap
+bakeScheduler	perf	bakeScheduler=true		chunk textures, bakes, cutaway, trees	S4,S5	bare	Sandbox/pzb-test-bare	bakeScheduler	sub-keys: bakeFrameBudget rebakeBudget rebakeMaxFrames lightingRebakeBudget lightingRebakeMaxFrames lightingRebakeMs lightingStrongDelta lightingStrongBudget lightingStrongFrameMs lightingGlobalDeltaPct bloodRebakeCoalesceMs; children below tested with it on
+bakeBudgetAdaptive	perf	bakeBudgetAdaptive=true	bakeScheduler=true	chunk textures, bakes, cutaway, trees	S4,S5	bare	Sandbox/pzb-test-bare	bakeBudgetAdaptive	
+occlusionGrantedOnly	perf	occlusionGrantedOnly=true	bakeScheduler=true	chunk textures, bakes, cutaway, trees	S4,S5	bare	Sandbox/pzb-test-bare	occlusionGrantedOnly	
+idleBakeBoost	perf	idleBakeBoost=true	bakeScheduler=true	chunk textures, bakes, cutaway, trees	S3,S4	bare	Sandbox/pzb-test-bare	none	acts while the player stands still with bakes waiting
+bakeBudgetGpu	perf	bakeBudgetGpu=true	bakeScheduler=true bakeBudgetAdaptive=true	chunk textures, bakes, cutaway, trees	S4,S5	bare	Sandbox/pzb-test-bare	bakeBudgetGpu	
+zeroFacingFix	fix	zeroFacingFix=true		fix / guard (no perf intent)	S6	bare	Sandbox/pzb-test-bare	none	Plan 8a check; trigger may not occur: no-new-errors smoke
+numberZombiesBlended	perf	numberZombiesBlended=10		zombie simulation, zombie render, animation	S6	bare	Sandbox/pzb-test-bare	none	changes animation blend count; Plan 8a arm C
+zombieLodFixed3d	perf	zombieLodFixed3d=300		zombie simulation, zombie render, animation	S6	bare	Sandbox/pzb-test-bare	none	changes the simulation; Plan 8a arm C
+zombieModelAddBudgetUs	perf	zombieModelAddBudgetUs=500		zombie simulation, zombie render, animation	S6	bare	Sandbox/pzb-test-bare	zombieModelAddBudgetUs	Plan 8a arm D
+zombieSimLodTiles	perf	zombieSimLodTiles=20		zombie simulation, zombie render, animation	S6	bare	Sandbox/pzb-test-bare	none	sub-keys: zombieSimLodSteps; changes the simulation; Plan 8a arm E
+playerLosFast	perf	playerLosFast=true		zombie simulation, zombie render, animation	S6	bare	Sandbox/pzb-test-bare	playerLosFast	default on
+zombieCullSortFast	perf	zombieCullSortFast=true		zombie simulation, zombie render, animation	S6	bare	Sandbox/pzb-test-bare	zombieCullSortFast	default on
+statsNoBox	perf	statsNoBox=true		zombie simulation, zombie render, animation	S6	bare	Sandbox/pzb-test-bare	statsNoBox	drop unless it cuts GC (Plan 8a)
+zombieFovAwareness	perf	zombieFovAwareness=true		zombie simulation, zombie render, animation	S6	bare	Sandbox/pzb-test-bare	none	changes zombie behaviour
+zombieVocalSet	perf	zombieVocalSet=true		zombie simulation, zombie render, animation	S6	bare	Sandbox/pzb-test-bare	none	default on
+indexedHotLoops	perf	indexedHotLoops=true		zombie simulation, zombie render, animation	S6,S4	bare	Sandbox/pzb-test-bare	none	
+animBonesParallel	perf	animBonesParallel=true frameThreads=4	luaWorkerGate=true	zombie simulation, zombie render, animation	S6	bare	Sandbox/pzb-test-bare	animBonesParallel	sub-keys: frameThreads; needs luaWorkerGate and frameThreads
+zombieAnimDistantSkip	perf	zombieAnimDistantSkip=true		zombie simulation, zombie render, animation	S6,S4	bare	Sandbox/pzb-test-bare	zombieAnimDistantSkip	sub-keys: zombieAnimDistantTiles zombieAnimDistantEvery; Plan 8c-a check (Task 4a); PZO spec PZO-zombieAnimDistantSkip.md
+zombieBoneSkipOffscreen	perf	zombieBoneSkipOffscreen=true		zombie simulation, zombie render, animation	S6,S4	bare	Sandbox/pzb-test-bare	none	sub-keys: zombieBoneSkipOffscreenEvery; Plan 8c-a check; delete if it skips almost nothing
+entityTiming	diag	entityTiming=true		diagnostic / dev	S6	bare	Sandbox/pzb-test-bare	none	smoke: zombies: minute line
+spikeContext	diag	spikeContext=true		diagnostic / dev	S3	bare	Sandbox/pzb-test-bare	none	sub-keys: spikeThresholdMs spikeContextWindowMs; smoke
+spikeSpans	diag	spikeSpans=true	spikeContext=true	diagnostic / dev	S3	bare	Sandbox/pzb-test-bare	none	sub-keys: spikeMedianFactor; smoke
+stallCapture	diag	stallCapture=true		diagnostic / dev	S3	bare	Sandbox/pzb-test-bare	none	smoke: JFR file
+hitchSampler	diag	hitchSampler=true		diagnostic / dev	S3	bare	Sandbox/pzb-test-bare	none	smoke
+bootSampler	diag	bootSampler=true		diagnostic / dev	S2	bare	Sandbox/pzb-test-bare	none	smoke
+zbScanCache	diag	zbScanCache=true		diagnostic / dev	GAP:key is ignored by design (a hit crashes the boot on the full list)	bare	Sandbox/pzb-test-bare	none	
+zbsFetchParallel	perf	zbsFetchParallel=true		boot / load / asset pipeline	S2	bare	Sandbox/pzb-test-bare	none	reads author keys from Steam at boot; network dependent: record the noise
+zbsKeyCacheHours	perf	zbsKeyCacheHours=6		boot / load / asset pipeline	S2	bare	Sandbox/pzb-test-bare	none	
+netStats	diag	netStats=true		diagnostic / dev	S12	bare	Sandbox/pzb-test-bare	none	smoke: net.out
+stallProbe	diag	stallProbe=true		diagnostic / dev	S3	bare	Sandbox/pzb-test-bare	none	smoke: stalls.out
+inputLatch	perf	inputLatch=true		frame pacing / delivery	S3,S6	bare	Sandbox/pzb-test-bare	none	Task 4b: reproduce, fix or delete
+keyboardFresh	perf	keyboardFresh=true		frame pacing / delivery	S3,S6	bare	Sandbox/pzb-test-bare	keyboardFresh	default on
+frameStartGate	perf	frameStartGate=true		frame pacing / delivery	S3,S6	bare	Sandbox/pzb-test-bare	none	default on; stricter wait than PZO's
+cursorLatch	perf	cursorLatch=true		frame pacing / delivery	S3,S6	bare	Sandbox/pzb-test-bare	none	capped pass Task 7
+aimHoldMs	ux	aimHoldMs=150		user-facing change	S3	bare	Sandbox/pzb-test-bare	none	user-facing input timing; no aiming in any scene: subjective gap
+skipIdChecks	perf	skipIdChecks=true		boot / load / asset pipeline	S2	bare	Sandbox/pzb-test-bare	none	Plan 10a/11a (Task 4a)
+noLoadFade	perf	noLoadFade=true		boot / load / asset pipeline	S2	bare	Sandbox/pzb-test-bare	noLoadingScreen	Plan 10a/11a
+shaderCache	perf	shaderCache=true		boot / load / asset pipeline	S2,S6	bare	Sandbox/pzb-test-bare	none	
+lotReadFast	perf	lotReadFast=true		boot / load / asset pipeline	S2,S4	bare	Sandbox/pzb-test-bare	none	
+qualityGovernor	perf	qualityGovernor=true qualityTargetFps=144		frame pacing / delivery	S6	bare	Sandbox/pzb-test-bare	none	sub-keys: qualityTargetFps qualityScaleBlood; target set above the uncapped fps so it acts; lowers visuals by design
+nullModelGuard	fix	nullModelGuard=true		fix / guard (no perf intent)	S6	bare	Sandbox/pzb-test-bare	none	default on
+doorToggleNpeGuard	fix	doorToggleNpeGuard=true		fix / guard (no perf intent)	S6	bare	Sandbox/pzb-test-bare	none	default on; trigger needs a zombie toggling a door
+loaderCpuFixes	perf	loaderCpuFixes=true		boot / load / asset pipeline	S2	bare	Sandbox/pzb-test-bare	none	default on
+scriptParserFast	perf	scriptParserFast=true		boot / load / asset pipeline	S2	bare	Sandbox/pzb-test-bare	none	default on
+textureBufferMb	perf	textureBufferMb=-1		boot / load / asset pipeline	S2	bare	Sandbox/pzb-test-bare	none	-1 = auto, the default
+fileThreads	perf	fileThreads=-1		boot / load / asset pipeline	S2	bare	Sandbox/pzb-test-bare	none	-1 = auto, the default
+fileInflight	perf	fileInflight=-1		boot / load / asset pipeline	S2	bare	Sandbox/pzb-test-bare	none	-1 = auto, the default
+modWatchAsync	perf	modWatchAsync=true		boot / load / asset pipeline	S2	bare	Sandbox/pzb-test-bare	none	default on
+texCompress	perf	texCompress=true		boot / load / asset pipeline	S2	bare	Sandbox/pzb-test-bare	texCompressGpu	default on; acts only with the game's texture-compression option on: set it in options.ini for both arms
+ecsLookupFast	perf	ecsLookupFast=true		zombie simulation, zombie render, animation	S6	bare	Sandbox/pzb-test-bare	ecsLookupFast	microbenchmark ~10%; off
+profilerThreadMemo	perf	profilerThreadMemo=true		Lua runtime / general game thread	S3,S6	bare	Sandbox/pzb-test-bare	profilerThreadMemo	needs a restart
+squareDefer	perf	squareDefer=true		chunk streaming, handoff	GAP:defers other mods' chunk/square handlers; the bare list has none (use the full list later)	bare	Sandbox/pzb-test-bare	none	sub-keys: squareDeferBudgetMs squareDeferMinFps squareDeferOnFoot
+squareDeferTiming	diag	squareDeferTiming=true	squareDefer=true	diagnostic / dev	GAP:needs squareDefer, which has no handlers on the bare list	bare	Sandbox/pzb-test-bare	none	
+sleepCheckMemo	perf	sleepCheckMemo=true		zombie simulation, zombie render, animation	S3,S6	bare	Sandbox/pzb-test-bare	sleepCheckMemo	needs a restart
+gloveBoxFix	fix	gloveBoxFix=true		fix / guard (no perf intent)	GAP:trigger is a vehicle whose GloveBox part has no container; the driven car has one	bare	Sandbox/pzb-test-bare	none	Plan 10b check
+vehicleAnimIdleSkip	perf	vehicleAnimIdleSkip=true		chunk streaming, handoff	S5	bare	Sandbox/pzb-test-bare	none	default on
+chunkHandoffDivisor	perf	chunkHandoffDivisor=8 chunkHandoffFrameBudgetUs=1500		chunk streaming, handoff	S4,S5	bare	Sandbox/pzb-test-bare	chunkHandoffDivisor	sub-keys: chunkHandoffFrameBudgetUs; Plan 10a check: no pop-in beyond stock
+handoffRecalcFast	perf	handoffRecalcFast=true		chunk streaming, handoff	S4,S5	bare	Sandbox/pzb-test-bare	handoffRecalcFast	default on
+driveLookSmooth	ux	driveLookSmooth=true		user-facing change	S5	bare	Sandbox/pzb-test-bare	driveLookSmooth	smoothness; user visual verdict, subjective gap
+cameraScreenPixels	ux	cameraScreenPixels=true		user-facing change	S5	bare	Sandbox/pzb-test-bare	cameraScreenPixels	smoothness; user visual verdict, subjective gap
+wake	perf	wake=true		chunk streaming, handoff	S4,S5	bare	Sandbox/pzb-test-bare	wake	default on; needs the signed preload
+streamTiming	diag	streamTiming=true		diagnostic / dev	S4	bare	Sandbox/pzb-test-bare	none	smoke
+driveTrace	diag	driveTrace=true		diagnostic / dev	S5	bare	Sandbox/pzb-test-bare	none	smoke: CSV; the Task 2 check run
+frameClockSmooth	ux	frameClockSmooth=true		user-facing change	S3	bare	Sandbox/pzb-test-bare	none	changes simulated time per frame; user visual verdict, subjective gap
+hotsaveIntervalSec	perf	hotsaveIntervalSec=30		chunk streaming, handoff	S5	bare	Sandbox/pzb-test-bare	hotsaveIntervalSec	crash can lose 30 s; Plan 10b safety check before any default
+handlerCensus	diag	handlerCensus=true		diagnostic / dev	S3	bare	Sandbox/pzb-test-bare	none	default on; smoke: census file
+serverTickLog	diag	serverTickLog=true		diagnostic / dev	S12	bare	Sandbox/pzb-test-bare	none	smoke: ticks.out
+serverLuaSample	diag	serverLuaSample=true		diagnostic / dev	S12	bare	Sandbox/pzb-test-bare	none	smoke
+containerSendGuard	perf	containerSendGuard=true		server	S12	bare	Sandbox/pzb-test-bare	none	default on
+processItemsMerge	perf	processItemsMerge=true		server	S12	bare	Sandbox/pzb-test-bare	none	
+serverPrewarm	perf	serverPrewarm=true		server	S12	bare	Sandbox/pzb-test-bare	none	
+serverClassPrewarm	perf	serverClassPrewarm=true		server	S12	bare	Sandbox/pzb-test-bare	none	
+serverCellSpread	perf	serverCellSpread=true		server	S12	bare	Sandbox/pzb-test-bare	none	
+serverNioPool	perf	serverNioPool=true		server	S12	bare	Sandbox/pzb-test-bare	none	
+hostZombieBuddy	platform	hostZombieBuddy=true		multiplayer client	GAP:needs a game hosted from the menu; the rig uses a dedicated laptop server	bare	Sandbox/pzb-test-bare	none	
+hostJvmArgs	platform	hostJvmArgs=true		multiplayer client	GAP:needs a game hosted from the menu	bare	Sandbox/pzb-test-bare	none	
+vehicleEarlyParse	perf	vehicleEarlyParse=on		multiplayer client	S12	bare	Sandbox/pzb-test-bare	none	also verify mode (no placement)
+chunkRefill	perf	chunkRefill=true		multiplayer client	S12	bare	Sandbox/pzb-test-bare	none	
+vehicleSendMs	perf	vehicleSendMs=16 vehicleRemoteSmooth=true		multiplayer client	S12	bare	Sandbox/pzb-test-bare	none	sub-keys: vehicleRemoteSmooth; covers SmoothRide; needs a second driver in MP: may be a GAP
+zombieDropItemsGuard	fix	zombieDropItemsGuard=true		fix / guard (no perf intent)	GAP:MP-only trigger (PlayerDropHeldItems from a zombie) and the S12 horde depends on Plan 14 Q5	bare	Sandbox/pzb-test-bare	none	
+kahluaPoolDoublePut	fix	kahluaPoolDoublePut=true		fix / guard (no perf intent)	GAP:trigger is a failed Lua-to-Java call; no scene forces it	bare	Sandbox/pzb-test-bare	none	
+chatIconsRace	fix	chatIconsRace=true		fix / guard (no perf intent)	S12	bare	Sandbox/pzb-test-bare	none	multiplayer race, smoke only
+characterTexturePaths	perf	characterTexturePaths=true		zombie simulation, zombie render, animation	S6	bare	Sandbox/pzb-test-bare	none	
+characterMaskLookup	perf	characterMaskLookup=true		zombie simulation, zombie render, animation	S6	bare	Sandbox/pzb-test-bare	none	
+modelPathCache	perf	modelPathCache=true		zombie simulation, zombie render, animation	S6	bare	Sandbox/pzb-test-bare	none	
+animTransformPool	perf	animTransformPool=true		zombie simulation, zombie render, animation	S6	bare	Sandbox/pzb-test-bare	none	
+bodyLocationOnce	perf	bodyLocationOnce=true		UI windows, Lua UI	S9	bare	Sandbox/pzb-test-bare	none	Lua getAllItemsForBodyLocation
+findItemOnce	perf	findItemOnce=true		Lua runtime / general game thread	S3,S6	bare	Sandbox/pzb-test-bare	none	default on
+findItemKept	perf	findItemKept=true		Lua runtime / general game thread	S3,S6	bare	Sandbox/pzb-test-bare	none	
+findItemMiss	perf	findItemMiss=true		Lua runtime / general game thread	S3,S6	bare	Sandbox/pzb-test-bare	none	
+luaBreakpointSkip	perf	luaBreakpointSkip=true		Lua runtime / general game thread	S3,S6	bare	Sandbox/pzb-test-bare	none	
+kahluaTableAlloc	perf	kahluaTableAlloc=true		Lua runtime / general game thread	S3,S6	bare	Sandbox/pzb-test-bare	none	
+luaRequireIndex	perf	luaRequireIndex=true		boot / load / asset pipeline	S2	bare	Sandbox/pzb-test-bare	none	
+luaCallInvoker	perf	luaCallInvoker=true		Lua runtime / general game thread	S3,S6	bare	Sandbox/pzb-test-bare	luaJavaFast	
+translatorPlainText	perf	translatorPlainText=true		UI windows, Lua UI	S9	bare	Sandbox/pzb-test-bare	none	
+uiElementUpdateSkip	perf	uiElementUpdateSkip=true		UI windows, Lua UI	S9	bare	Sandbox/pzb-test-bare	none	
+glBufferBindCache	perf	glBufferBindCache=true		GPU buffers, draw submission	GAP:key is ignored by design (the cache made the stock renderer fault the GPU)	bare	Sandbox/pzb-test-bare	none	
+skinnedUniformSkip	perf	skinnedUniformSkip=true		GPU buffers, draw submission	S3,S5,S6	bare	Sandbox/pzb-test-bare	none	
+uniformCache	perf	uniformCache=true		GPU buffers, draw submission	S3,S5,S6	bare	Sandbox/pzb-test-bare	none	
+texParamCache	perf	texParamCache=true		GPU buffers, draw submission	S3,S5,S6	bare	Sandbox/pzb-test-bare	none	
+chunkZExtentsFast	perf	chunkZExtentsFast=true		chunk streaming, handoff	S4,S5	bare	Sandbox/pzb-test-bare	none	default on
+enumParseCache	perf	enumParseCache=true		Lua runtime / general game thread	S3,S6	bare	Sandbox/pzb-test-bare	none	
+animFolderMissing	perf	animFolderMissing=true		boot / load / asset pipeline	S2	bare	Sandbox/pzb-test-bare	none	default on
+animFolderScope	perf	animFolderScope=true		boot / load / asset pipeline	S2	bare	Sandbox/pzb-test-bare	none	
+workshopAutoInstall	ux	workshopAutoInstall=true		user-facing change	GAP:presses a Steam multiplayer-join confirm screen; the rig does not go through it	bare	Sandbox/pzb-test-bare	none	
+rightDoubleTap	ux	rightDoubleTap=true		user-facing change	S9	bare	Sandbox/pzb-test-bare	none	default on; smoke + subjective gap
+invTooltipCache	perf	invTooltipCache=true		UI windows, Lua UI	S9	bare	Sandbox/pzb-test-bare	none	tooltip hover: the S9 driver may not hover; check uiTiming
+luaListWalk	perf	luaListWalk=true		boot / load / asset pipeline	S2	bare	Sandbox/pzb-test-bare	none	
+modScanWalk	perf	modScanWalk=true		boot / load / asset pipeline	S2	bare	Sandbox/pzb-test-bare	none	
+bootDirCache	perf	bootDirCache=true		boot / load / asset pipeline	S2	bare	Sandbox/pzb-test-bare	none	
+modReadAhead	perf	modReadAhead=true		boot / load / asset pipeline	S2	bare	Sandbox/pzb-test-bare	none	join-time scan; also touches the first load
+modFloorPackCompress	perf	modFloorPackCompress=true		boot / load / asset pipeline	S2	bare	Sandbox/pzb-test-bare	none	needs the game's texture-compression option on
+windowPump	platform	windowPump=true		platform not present here	GAP:Windows only	bare	Sandbox/pzb-test-bare	none	
+persistentVbo	perf	persistentVbo=true		GPU buffers, draw submission	S3,S5,S6	bare	Sandbox/pzb-test-bare	persistentVbo	sub-keys: persistentVboSlots persistentVboFrameSync; faulted on Proton before: Xid check mandatory
+vboBatchKb	perf	vboBatchKb=1024		GPU buffers, draw submission	S3,S5,S6	bare	Sandbox/pzb-test-bare	vboBatchKb	
+vboSizeClasses	perf	vboSizeClasses=orphan vboBatchKb=1024		GPU buffers, draw submission	S3,S5,S6	bare	Sandbox/pzb-test-bare	none	sub-keys: vboSizeClassMinKb; also arm `subdata`
+smartTextureRelease	perf	smartTextureRelease=true		GPU buffers, draw submission	S6	bare	Sandbox/pzb-test-bare	none	10 min fight with clothing changes, VRAM sampled (Task 4a)
+bakeNoSync	perf	bakeNoSync=true		GPU buffers, draw submission	S3,S5,S6	bare	Sandbox/pzb-test-bare	none	pair with bakeNoSyncCheck zero mismatches (Task 4a)
+bakeNoSyncCheck	diag	bakeNoSync=true bakeNoSyncCheck=true		diagnostic / dev	S5	bare	Sandbox/pzb-test-bare	none	zero mismatches
+spriteDrawReuse	perf	spriteDrawReuse=true		GPU buffers, draw submission	S3,S5,S6	bare	Sandbox/pzb-test-bare	none	
+fboChunkMisc	perf	fboChunkMisc=true		chunk textures, bakes, cutaway, trees	S4,S5	bare	Sandbox/pzb-test-bare	none	
+viewpointPartsSum	diag	viewpointPartsSum=true		diagnostic / dev	GAP:diagnostic for the Viewpoint mod, which is not on the bare list	bare	Sandbox/pzb-test-bare	none	
+lightVisionOnce	perf	lightVisionOnce=true		lighting, weather, rain, fog, puddles	S8,S3	bare	Sandbox/pzb-test-bare	none	
+gpuStats	diag	gpuStats=true		diagnostic / dev	S3	bare	Sandbox/pzb-test-bare	none	smoke: gpu.out
+glCounters	diag	glCounters=true		diagnostic / dev	S3	bare	Sandbox/pzb-test-bare	none	smoke
+patchTable	diag	patchTable=true		diagnostic / dev	S3	bare	Sandbox/pzb-test-bare	none	smoke: patch lines
+gcPauseStream	diag	gcPauseStream=true		diagnostic / dev	S3	bare	Sandbox/pzb-test-bare	none	smoke
+telemetryLevel	diag	telemetryLevel=light		diagnostic / dev	S3	bare	Sandbox/pzb-test-bare	none	sub-keys: telemetryBoundPct telemetryFreePct; smoke: telemetry.csv
+mod:PZButter_AuthenticZ	mod			mod optimization	S3	Authentic Z - Current,PZButter_AuthenticZ	Sandbox/pzb-test-PZButter_AuthenticZ	none	glowstick ground-light scan + hotbar visibility; a glowstick on the ground may be absent: check handler calls
+mod:PZButter_BetterGeneratorInfo	mod			mod optimization	S4	BetterGeneratorInfo,PZButter_BetterGeneratorInfo	Sandbox/pzb-test-PZButter_BetterGeneratorInfo	none	electricity check / edge rebuilds; no generator in a fresh save: likely void
+mod:PZButter_DamnLib	mod			mod optimization	GAP:shim that only turns on the DamnLib module; measured as mods:DamnLib	damnlib,PZButter_DamnLib	Sandbox/pzb-test-PZButter_DamnLib	none	
+mod:PZButter_ExpandedStorage	mod			mod optimization	S4	ExpandedStorage,PZButter_ExpandedStorage	Sandbox/pzb-test-PZButter_ExpandedStorage	none	per-square container capacity scan
+mod:PZButter_Fletcher	mod			mod optimization	S4,S5	Fletcher,PZButter_Fletcher	Sandbox/pzb-test-PZButter_Fletcher	none	per-square handler
+mod:PZButter_GradualStress	mod			mod optimization	S3	GradualStress,PZButter_GradualStress	Sandbox/pzb-test-PZButter_GradualStress	none	per-update stress arithmetic
+mod:PZButter_HybridCombatOverhaul	mod			mod optimization	S3	HybridCombatOverhaul,PZButter_HybridCombatOverhaul	Sandbox/pzb-test-PZButter_HybridCombatOverhaul	none	projectile lists per tick
+mod:PZButter_ImmersiveSnow	mod			mod optimization	GAP:shelved by the user 2026-11-19 (list only, no runs)	ImmersiveSnow,PZButter_ImmersiveSnow	Sandbox/pzb-test-PZButter_ImmersiveSnow	none	
+mod:PZButter_KI5	mod			mod optimization	GAP:shim that only turns on the KI5 module; measured as mods:Ki5	damnlib,PZButter_KI5	Sandbox/pzb-test-PZButter_KI5	none	
+mod:PZButter_LivingWorld	mod			mod optimization	S6	LivingWorld,PZButter_LivingWorld	Sandbox/pzb-test-PZButter_LivingWorld	none	NPC driver zombie search; needs NPC drivers on the map
+mod:PZButter_Mods	mod			mod optimization	GAP:container of the mods: modules; measured per module	PZButter_Mods	Sandbox/pzb-test-PZButter_Mods	none	
+mod:PZButter_ProjectFullHD	mod			mod optimization	S4,S5	ProjectFullHD,PZButter_ProjectFullHD	Sandbox/pzb-test-PZButter_ProjectFullHD	none	per-square handler (True 3D Items)
+mod:PZButter_ProjectViewpointQOLLegacy	mod			mod optimization	GAP:placeholder patch that changes nothing	ProjectViewpointQOLLegacy0.1.6,PZButter_ProjectViewpointQOLLegacy	Sandbox/pzb-test-PZButter_ProjectViewpointQOLLegacy	none	
+mod:PZButter_QoLCompendium	mod			mod optimization	S3	QoLCompendium,PZButter_QoLCompendium	Sandbox/pzb-test-PZButter_QoLCompendium	none	overlay moodle sampling; always-on HUD
+mod:PZButter_Revival	mod			mod optimization	S6	JaxeRevival,PZButter_Revival	Sandbox/pzb-test-PZButter_Revival	none	per-zombie update handler
+mod:PZButter_SizeMatter	mod			mod optimization	S6	SizeMatter,PZButter_SizeMatter	Sandbox/pzb-test-PZButter_SizeMatter	none	zombie body assignment
+mod:PZButter_SMBSteps	mod			mod optimization	S3	SMB_steps,PZButter_SMBSteps	Sandbox/pzb-test-PZButter_SMBSteps	none	network handlers off in single player; likely no frame effect
+mod:PZButter_SuperGore	mod			mod optimization	S6,S4	Super_Gore_by_mrdocs,PZButter_SuperGore	Sandbox/pzb-test-PZButter_SuperGore	none	zombie dismemberment handler + LoadGridsquare
+mod:PZButter_TienCoolers	mod			mod optimization	S9	TienCoolers,PZButter_TienCoolers	Sandbox/pzb-test-PZButter_TienCoolers	none	item classification on container walks
+mod:PZButter_TrippingZombies	mod			mod optimization	S6	TrippingZombies,PZButter_TrippingZombies	Sandbox/pzb-test-PZButter_TrippingZombies	none	per-zombie ModData per tick
+mod:PZButter_Viewpoint	mod			mod optimization	S6	Viewpoint,PZButter_Viewpoint	Sandbox/pzb-test-PZButter_Viewpoint	none	model pack path lookup
+mod:PZButter_ViewpointExtendedSupport	mod			mod optimization	S3	Viewpoint,ViewpointExtendedSupport,PZButter_ViewpointExtendedSupport	Sandbox/pzb-test-PZButter_ViewpointExtendedSupport	none	per-tick window search
+mod:PZButter_ViewpointLivingProps	mod			mod optimization	S3,S4	Viewpoint,ViewpointLivingProps,PZButter_ViewpointLivingProps	Sandbox/pzb-test-PZButter_ViewpointLivingProps	none	clock check + per-square campfire skip
+mod:PZButter_XensEnhancedGUI	mod			mod optimization	S3,S9	XensEnhancedGUI,PZButter_XensEnhancedGUI	Sandbox/pzb-test-PZButter_XensEnhancedGUI	none	hotbar key wrapper, cursor checks
+mod:PZButter_ZombieVisibilityFix	mod			mod optimization	S6	ZombieVisibilityFix,PZButter_ZombieVisibilityFix	Sandbox/pzb-test-PZButter_ZombieVisibilityFix	none	per-zombie OnZombieUpdate walk
+mods:Ki5	mod			mod optimization	S5	damnlib,PZButter_Mods	Sandbox/pzb-test-Ki5	none	KI5 vehicle handlers on OnPlayerUpdate; needs handlerCensus=true (default); off arm = Butter Smooth Mods removed
+mods:DamnLib	mod			mod optimization	S4	damnlib,PZButter_Mods	Sandbox/pzb-test-DamnLib	none	spawn-location index on LoadGridsquare
+mods:Tsar	mod			mod optimization	GAP:held for 1.0 (no gain, mod/UNSHIPPED TsarsLib); MP client only	tsarslib,PZButter_Mods	Sandbox/pzb-test-Tsar	none	
