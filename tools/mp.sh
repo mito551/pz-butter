@@ -23,6 +23,7 @@ Z="${Z:-$HOME/Zomboid}"
 SCENE="M1"
 LIST=""
 SAVE=""
+FRESH=0
 PROPS=""
 DRY=0
 TIMEOUT=600
@@ -35,8 +36,10 @@ MP_SKIP_PRECHECK="${MP_SKIP_PRECHECK:-0}"
 usage() {
     cat >&2 <<'US'
 usage: tools/mp.sh --scene M1|M2 --list bare|full --save Multiplayer/NAME
-                   [--client-save-list PATH] [--props "k=v,..."]
+                   [--fresh] [--client-save-list PATH] [--props "k=v,..."]
                    [--port N] [--timeout SEC] [--out DIR] [--dry-run]
+  --fresh: instead of --save. The server generates a fresh world; the bench save
+           and its ini are kept, and the printed name is the next runs' --save.
 US
     exit 2
 }
@@ -48,6 +51,7 @@ while [[ $# -gt 0 ]]; do
         --save) SAVE="$2"; shift 2 ;;
         --client-save-list) CLIENT_MOD_LIST="$2"; shift 2 ;;
         --props) PROPS="$2"; shift 2 ;;
+        --fresh) FRESH=1; shift ;;
         --port) PORT="$2"; shift 2 ;;
         --timeout) TIMEOUT="$2"; shift 2 ;;
         --out) OUT="$2"; shift 2 ;;
@@ -59,15 +63,22 @@ done
 
 [[ "$SCENE" == "M1" || "$SCENE" == "M2" ]] || { echo "scene must be M1 or M2" >&2; exit 2; }
 [[ "$LIST" == "bare" || "$LIST" == "full" ]] || { echo "list must be bare or full" >&2; exit 2; }
-[[ -n "$SAVE" ]] || usage
-[[ "$SAVE" == Multiplayer/* && "${SAVE#Multiplayer/}" != */* && -n "${SAVE#Multiplayer/}" ]] \
-    || { echo "save must be Multiplayer/NAME" >&2; exit 2; }
 [[ "$PORT" =~ ^[0-9]+$ ]] || { echo "port must be a number" >&2; exit 2; }
 [[ "$TIMEOUT" =~ ^[0-9]+$ ]] || { echo "timeout must be seconds" >&2; exit 2; }
 
-SAVE_NAME="${SAVE#Multiplayer/}"
-SRC_SAVE="$Z/Saves/$SAVE"
-[[ -d "$SRC_SAVE" ]] || die "no save at $SRC_SAVE (--save Multiplayer/NAME)"
+if (( FRESH )); then
+    [[ -z "$SAVE" ]] || { echo "--fresh and --save are exclusive" >&2; exit 2; }
+    [[ "$SCENE" == "M1" ]] || { echo "--fresh applies to M1 only" >&2; exit 2; }
+    SAVE_NAME="${MP_FRESH_NAME:-fresh}"
+    SRC_SAVE=""
+else
+    [[ -n "$SAVE" ]] || usage
+    [[ "$SAVE" == Multiplayer/* && "${SAVE#Multiplayer/}" != */* && -n "${SAVE#Multiplayer/}" ]] \
+        || { echo "save must be Multiplayer/NAME" >&2; exit 2; }
+    SAVE_NAME="${SAVE#Multiplayer/}"
+    SRC_SAVE="$Z/Saves/$SAVE"
+    [[ -d "$SRC_SAVE" ]] || die "no save at $SRC_SAVE (--save Multiplayer/NAME)"
+fi
 CLIENT_MOD_LIST="${CLIENT_MOD_LIST:-$Z/mods/default.txt}"
 
 # --- refusals: before anything is written -----------------------------------
@@ -153,8 +164,8 @@ cleanup() {
     [[ -n "$FIFO" ]] && rm -f "$FIFO"
     [[ -n "$BAK" ]] && restore_file "$CLIENT_MOD_LIST" "$BAK" default.txt
     [[ -n "$BAK" ]] && restore_file "$Z/PZButter.properties" "$BAK" PZButter.properties
-    (( BENCH_CREATED )) && rm -rf "$BENCH_SAVE"
-    (( INI_CREATED )) && rm -f "$BENCH_INI"
+    (( BENCH_CREATED )) && (( ! FRESH )) && rm -rf "$BENCH_SAVE"
+    (( INI_CREATED )) && (( ! FRESH )) && rm -f "$BENCH_INI"
     exit "$rc"
 }
 trap cleanup EXIT INT TERM
@@ -303,7 +314,7 @@ CLIENT_LINE="${CLIENT_CMD[*]} ${CLIENT_ARGS[*]}"
 {
     echo "scene=$SCENE"
     echo "list=$LIST"
-    echo "save=$SAVE"
+    echo "save=${SAVE:-fresh}"
     echo "server_name=$SERVER_NAME"
     echo "port=$PORT"
     echo "mods=$CHOSEN_N"
@@ -324,8 +335,12 @@ fi
 # --- server ------------------------------------------------------------------
 
 if [[ "$SCENE" == "M1" ]]; then
-    manifest_write "$SRC_SAVE" "$RUN/source.manifest.json" || die "manifest write failed"
-    cp -a "$SRC_SAVE" "$BENCH_SAVE" || die "cannot copy $SRC_SAVE to $BENCH_SAVE"
+    if (( FRESH )); then
+        mkdir -p "$BENCH_SAVE" || die "cannot create $BENCH_SAVE"
+    else
+        manifest_write "$SRC_SAVE" "$RUN/source.manifest.json" || die "manifest write failed"
+        cp -a "$SRC_SAVE" "$BENCH_SAVE" || die "cannot copy $SRC_SAVE to $BENCH_SAVE"
+    fi
     BENCH_CREATED=1
 
     mkfifo "$FIFO" || die "cannot create $FIFO"
@@ -423,12 +438,12 @@ done
 
 restore_file "$CLIENT_MOD_LIST" "$BAK" default.txt
 restore_file "$Z/PZButter.properties" "$BAK" PZButter.properties
-(( BENCH_CREATED )) && rm -rf "$BENCH_SAVE"
-(( INI_CREATED )) && rm -f "$BENCH_INI"
+if (( BENCH_CREATED )) && (( ! FRESH )); then rm -rf "$BENCH_SAVE"; fi
+if (( INI_CREATED )) && (( ! FRESH )); then rm -f "$BENCH_INI"; fi
 BENCH_CREATED=0
 INI_CREATED=0
 
-if [[ "$SCENE" == "M1" ]]; then
+if [[ "$SCENE" == "M1" ]] && (( ! FRESH )); then
     manifest_check "$SRC_SAVE" "$RUN/source.manifest.json"
     MRC=$?
     (( MRC == 0 )) || die "source save changed during the run (manifest check failed)"
@@ -436,4 +451,7 @@ fi
 
 echo "end=$(date +%s)" >> "$RUN/run.opts"
 echo "[mp] done: $RUN"
+if (( FRESH )); then
+    echo "[mp] fresh world kept; reuse it with: --save Multiplayer/$SERVER_NAME"
+fi
 exit "$rc"
