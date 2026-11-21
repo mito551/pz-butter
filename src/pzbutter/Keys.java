@@ -28,7 +28,7 @@ final class Keys {
         Reg r = new Reg(l, m);
         r.free("# PZ Butter. Read at game start.\n#");
         r.key("enabled", FLAG, "true", BOTH, false, "enabled: master switch. When false every feature below stays off and the game runs stock.");
-        r.key("defaultsRev", NUM, "3", CLIENT, false, "defaultsRev: written by PZ Butter; do not edit.");
+        r.key("defaultsRev", NUM, "2", CLIENT, false, "defaultsRev: written by PZ Butter; do not edit.");
         r.free("#");
         r.key("frameLog", FLAG, "false", BOTH, false, "frameLog: one line per frame in Zomboid/pzbutter/frames.out:\n  <epoch ms> <frame no> <ms since the last frame started> <ms in the frame step> <its main-thread CPU ms>\nand per presented frame in present.out, per second in threads.out.");
         r.free("#\n# Frame delivery. Modes take off, on or auto. limiterSleep, the three input keys, reflexSleep and\n# vsyncAdaptive are on by default: they were tested in game. Everything else stays off until you switch it on.");
@@ -295,7 +295,7 @@ final class Keys {
         r.key("invTooltipCache", FLAG, "false", CLIENT, false, "invTooltipCache: the inventory tooltip's measure pass is answered from a 250 ms cache; the\ndraw pass stays live. Off until the tooltip re-layout is needed.");
         r.key("luaListWalk", FLAG, "false", CLIENT, false, "luaListWalk: media/lua folder lists are built with one walk instead of one OS canonical-path\nquery per folder entry; junction-tainted trees keep the game's code. Same list and order.");
         r.key("modScanWalk", FLAG, "false", CLIENT, false, "modScanWalk: inside loadMod the file list and the relative paths come from one directory walk per\nroot; a root with a link, junction, %, non-ASCII, trailing-dot/space or dot-segment name keeps the\ngame's code. Same list, order and strings.");
-        r.key("bootDirCache", FLAG, "true", CLIENT, false, "bootDirCache: during boot, worker threads list every active mod folder once and the game's folder, path and attribute questions are answered from that list.\nPaths with links, junctions, %, non-ASCII, trailing dot or space take the game's code. Same lists, order and strings. Ends when the world loads.");
+        r.key("bootDirCache", FLAG, "false", CLIENT, false, "bootDirCache: during boot, worker threads list every active mod folder once and the game's folder, path and attribute questions are answered from that list.\nPaths with links, junctions, %, non-ASCII, trailing dot or space take the game's code. Same lists, order and strings. Ends when the world loads.");
         r.key("serverCellSpread", FLAG, "false", SERVER, false, "serverCellSpread (server): spread a cell's second-stage load over ticks inside a per-tick budget (at least one chunk per tick); keeps a 120 ms floor near a player.");
         r.key("serverNioPool", FLAG, "false", SERVER, false, "serverNioPool (server): oversized network packets (>2048 bytes) come back around in a small pool of direct buffers instead of one allocation per packet; the game's own pool covers the common sizes already.");
         r.free("#");
