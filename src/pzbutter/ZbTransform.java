@@ -39,7 +39,7 @@ final class ZbTransform implements ClassFileTransformer {
     private static final String PE = "me.zed_0xff.zombie_buddy.PatchEngine", EX = "me.zed_0xff.zombie_buddy.Exposer", ZV = "me.zed_0xff.zombie_buddy.ZBSVerifier", LD = "me.zed_0xff.zombie_buddy.Loader";
     private static final String SID = "Lme/zed_0xff/zombie_buddy/SteamWorkshop$SteamID64;";
     static final List<Site> SITES = List.of(
-        new Site("me.zed_0xff.zombie_buddy.Loader", "loadMods", "(Ljava/util/List;)V", "zbSeamProbe|bootSampler|bootDirCache", HOOKS, "loadModsEnter"),
+        new Site("me.zed_0xff.zombie_buddy.Loader", "loadMods", "(Ljava/util/List;)V", "bootSampler|bootDirCache", HOOKS, "loadModsEnter"),
         new Site(PE, "collectPatches", "(Ljava/lang/String;Ljava/lang/ClassLoader;)Ljava/util/List;", "zbScanCache", SCAN, "patches"),
         new Site(EX, "exposeClass", "(Ljava/lang/Class;Ljava/lang/String;)V", "zbScanCache", SCAN, "onExpose"),
         new Site(EX, "addClassWithGlobalLuaMethod", "(Ljava/lang/Class;)V", "zbScanCache", SCAN, "onGlobal"),
