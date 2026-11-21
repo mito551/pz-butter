@@ -9,7 +9,7 @@ PZButter = { setting = function() return false end, setFromUi = function() retur
     settingDefault = function(key) return key == "enabled" or key == "limiterSleep" end }
 dofile(root .. "/mod/PZButter/42/media/lua/client/PZButter/Options.lua")
 
-assert(#boxes == 139, "tick box count: " .. #boxes)
+assert(#boxes == 144, "tick box count: " .. #boxes)
 local names, seen = {}, {}
 for _, b in ipairs(boxes) do
     assert(b.label ~= b.key, "no human name for " .. b.key)

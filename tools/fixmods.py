@@ -26,30 +26,17 @@ GUARD = re.compile(r"^\s*if\s+not\s+\(?\s*PZButter\b.*\breturn\b", re.M)
 # reverts those changes. With --install, check() compares every installed
 # file with upstream/<override>.sha256 so deletions and reordering are visible too. A target that
 # is not installed under --install is simply unchecked today.
+# Line-preserving (additive) overrides only: the absent-lines drift check treats every edited-out
+# target line as staleness, so editing overrides (PZButter_TrippingZombies, _LivingWorld: their
+# edits remove lines) are not listed; their upstream/<rel>.sha256 still freezes the reviewed base.
 OVERRIDES = {
-    "PZButter_AuthenticZ": {r: "Authentic Z - Current" for r in (
-        "client/AuthenticZ_GlowstickGround.lua", "client/AuthenticZ_GroundItemSpawner.lua",
-        "client/AuthenticZ_HotbarVisibility.lua", "server/AuthenticZ_Glowstick.lua")},
-    "PZButter_BetterGeneratorInfo": {r: "Better Generator Info" for r in (
-        "client/BGI.lua", "client/BGI/BGI_FuelGauge.lua", "client/BGI/BGI_Helpers.lua", "client/BGI/BGI_Options.lua",
-        "client/BGI/BGI_PowerRange.lua", "client/BGI/BGI_PreviewRange.lua")},
-    "PZButter_CompanionDogs": {r: "CompanionDogs" for r in (
-        "server/CompanionDogs_Companion.lua", "server/CompanionDogs/combat/Threat.lua",
-        "server/systems/CompanionDogs_Feed.lua", "server/systems/CompanionDogs_Hunting.lua")},
-    "PZButter_CyesPushDoors": {r: "CyesPushDoors" for r in (
-        "client/CyesPushDoors_ModOptions.lua", "shared/CyesPushDoors/Hook.lua")},
-    "PZButter_DamnSpawns": {"server/DAMN_Spawns.lua": "damnlib"},
-    "PZButter_EvolvingTraitsWorld": {r: "Evolving Traits World" for r in (
+    "PZButter_XensEnhancedGUI": {"client/XEG/XEG_QuickAccess.lua": "XensEnhancedGUI",
+                                 "client/XEG/XEG_Hud.lua": "XensEnhancedGUI"},
+    "PZButter_EvolvingTraitsWorld": {rel: "Evolving Traits World" for rel in (
         "client/ETW_Moodles.lua", "client/ETW_ServerCommands.lua", "client/TraitsLogic/ETW_GymRatClient.lua",
         "client/TraitsLogic/ETW_NearbyZombieScanner.lua", "server/TraitsLogic/ETW_Alcoholic.lua",
         "server/TraitsLogic/ETW_EventsOrchestrator.lua", "shared/ETW_CombinedTraitFunctions.lua")},
-    "PZButter_ExpandedStorage": {"shared/ExpandedStorage/ExpandedStorage.lua": "ExpandedStorage"},
-    "PZButter_LongTermPreservationExtended": {"server/items/LTPESeedPacketLoot.lua": "LongTermPreservationExtended"},
     "PZButter_QoLCompendium": {"client/qolc_immersive_overlays.lua": "QoLCompendium"},
-    "PZButter_ViewpointLivingProps": {"client/ViewpointLivingPropsClocks.lua": "ViewpointLivingProps"},
-    "PZButter_WhoseKeyIsThis": {r: "WhoseKeyIsThis" for r in ("client/WKT_GroundKeys.lua", "client/WKT_InventoryMark.lua")},
-    "PZButter_WindSway": {"client/WindSway_Options.lua": "WindSway"},
-    "PZButter_XensEnhancedGUI": {"client/XEG/XEG_QuickAccess.lua": "XensEnhancedGUI", "client/XEG/XEG_Hud.lua": "XensEnhancedGUI"},
 }
 
 
