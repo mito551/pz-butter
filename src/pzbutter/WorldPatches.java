@@ -279,4 +279,50 @@ public final class WorldPatches {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter() { return onMaskEnter(); }
     }
+
+    // Plan 26 (rainTiles)
+
+    static final Guard rainGuard = RainTiles.guard;
+
+    /** ParticleRectangle.render entry: true skips stock's cell loop (the particles were packed once). */
+    public static boolean onRainRect(zombie.iso.weather.fx.ParticleRectangle self) {
+        if (!rainGuard.on) return false;
+        try { return RainTiles.pack(self); }
+        catch (Throwable t) { rainGuard.fail(t); return false; }
+    }
+
+    /** WeatherParticleDrawer.startFrame entry: a new frame drops a grid nobody used. */
+    public static void onRainStart(Object self) {
+        if (!rainGuard.on) return;
+        try { RainTiles.startFrame(self); }
+        catch (Throwable t) { rainGuard.fail(t); }
+    }
+
+    /** WeatherParticleDrawer.render entry (render thread): expand the packed template. */
+    public static void onRainDraw(Object self) {
+        if (!rainGuard.on) return;
+        try { RainTiles.draw(self); }
+        catch (Throwable t) { rainGuard.fail(t); }
+    }
+
+    @Patch(className = "zombie.iso.weather.fx.ParticleRectangle", methodName = "render")
+    @Uses({"rainTiles"})
+    public static class RainRect {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.This zombie.iso.weather.fx.ParticleRectangle self) { return onRainRect(self); }
+    }
+
+    @Patch(className = "zombie.iso.weather.fx.WeatherParticleDrawer", methodName = "startFrame")
+    @Uses({"rainTiles"})
+    public static class RainStart {
+        @Patch.OnEnter
+        public static void enter(@Patch.This Object self) { onRainStart(self); }
+    }
+
+    @Patch(className = "zombie.iso.weather.fx.WeatherParticleDrawer", methodName = "render")
+    @Uses({"rainTiles"})
+    public static class RainDraw {
+        @Patch.OnEnter
+        public static void enter(@Patch.This Object self) { onRainDraw(self); }
+    }
 }

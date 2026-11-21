@@ -33,6 +33,139 @@ final class WorldTest {
         splashActiveAdvancesAndResets();
         splashResetOnStop();
         maskIdleOnlyWithoutWeather();
+        // Plan 26 (rainTiles)
+        rainGridMatchesStockMath();
+        rainExpandCopiesPerVisibleCell();
+        rainRotatedStreakCullsLikeStock();
+        rainHiddenEverywhere();
+        rainBufferGrows();
+        rainExpansionMatchesDirectPack();
+        rainGridDisarmedAtFrameStart();
+    }
+
+    // Plan 26 Task 1 (rainTiles)
+    static java.nio.ByteBuffer rainBuf(int capacity, float[]... entries) {
+        java.nio.ByteBuffer b = java.nio.ByteBuffer.allocate(capacity);
+        for (float[] e : entries) for (float f : e) b.putFloat(f);
+        b.clear();
+        return b;
+    }
+
+    static float[] rainQuad(float x, float y) { return new float[] {x, y, x + 10, y, x + 10, y + 20, x, y + 20, 0.1f, 0.2f, 0.3f, 0.4f}; }
+
+    /** A qw x qh quad turned about its centre: what the game packs for an angled rain streak. */
+    static float[] rainQuadAbout(float cx, float cy, float qw, float qh, float a) {
+        float cos = (float) Math.cos(a), sin = (float) Math.sin(a);
+        float[] dx = {-qw / 2, qw / 2, qw / 2, -qw / 2}, dy = {-qh / 2, -qh / 2, qh / 2, qh / 2};
+        float[] q = new float[12];
+        for (int i = 0; i < 4; i++) {
+            q[i * 2] = cx + dx[i] * cos - dy[i] * sin;
+            q[i * 2 + 1] = cy + dx[i] * sin + dy[i] * cos;
+        }
+        q[8] = 0.1f; q[9] = 0.2f; q[10] = 0.3f; q[11] = 0.4f;
+        return q;
+    }
+
+    /** The unrotated rectangle stock culls on, rebuilt from a packed quad the way expandEntry does. */
+    static float[] stockRect(float[] q) {
+        float cx = (q[0] + q[2] + q[4] + q[6]) / 4f, cy = (q[1] + q[3] + q[5] + q[7]) / 4f;
+        float hw = (float) (0.5 * Math.hypot(q[2] - q[0], q[3] - q[1]));
+        float hh = (float) (0.5 * Math.hypot(q[4] - q[2], q[5] - q[3]));
+        return new float[] {cx - hw, cx + hw, cy - hh, cy + hh};
+    }
+
+    /** An angled streak is culled on its one-pixel column, not on the box its turned body sweeps. */
+    static void rainRotatedStreakCullsLikeStock() {
+        java.nio.ByteBuffer b = rainBuf(4096, rainQuadAbout(-5f, 50f, 1f, 20f, (float) (Math.PI / 4)));
+        java.util.ArrayList<Integer> added = new java.util.ArrayList<>();
+        int end = RainTiles.expandEntry(b, 0, 48, new int[] {2, 2, 0, 0}, 100, 100, 200, 200, added::add);
+        // the column is x in [-5.5, -4.5]: on screen only through the cell at origin 100, so two copies over y, and the
+        // swept box the old predicate used would have covered four
+        assert end == 96 && added.equals(java.util.List.of(48)) : "end " + end + " added " + added;
+    }
+
+    static float[] rainRead(java.nio.ByteBuffer b, int pos) {
+        float[] f = new float[12];
+        for (int k = 0; k < 12; k++) f[k] = b.getFloat(pos + 4 * k);
+        return f;
+    }
+
+    static void rainGridMatchesStockMath() {
+        assert java.util.Arrays.equals(RainTiles.grid(1920, 1080, 512, 512, 100.7f, -30.2f), new int[] {5, 4, -100, -482});
+        assert java.util.Arrays.equals(RainTiles.grid(1920, 1080, 512, 512, 0f, 0f), new int[] {5, 4, 0, 0});
+        assert java.util.Arrays.equals(RainTiles.grid(500, 500, 512, 512, 600f, -600f), new int[] {2, 2, -88, -424});   // 500/512 is 0 before the ceil
+    }
+
+    static void rainExpandCopiesPerVisibleCell() {
+        java.nio.ByteBuffer b = rainBuf(4096, rainQuad(10, 10));
+        java.util.ArrayList<Integer> added = new java.util.ArrayList<>();
+        // cells at origins -100, 0, 100 on each axis; screen 200x200: the four cells with origin 0 or 100 are visible
+        int end = RainTiles.expandEntry(b, 0, 48, new int[] {2, 2, 0, 0}, 100, 100, 200, 200, added::add);
+        assert end == 48 + 3 * 48 && added.equals(java.util.List.of(48, 96, 144));
+        assert java.util.Arrays.equals(rainRead(b, 0), rainQuad(10, 10));            // first visible cell is origin (0, 0): in place
+        assert java.util.Arrays.equals(rainRead(b, 48), rainQuad(110, 10));
+        assert java.util.Arrays.equals(rainRead(b, 96), rainQuad(10, 110));
+        assert java.util.Arrays.equals(rainRead(b, 144), rainQuad(110, 110));
+    }
+
+    static void rainHiddenEverywhere() {
+        java.nio.ByteBuffer b = rainBuf(4096, rainQuad(5000, 5000));
+        int end = RainTiles.expandEntry(b, 0, 48, new int[] {2, 2, 0, 0}, 100, 100, 200, 200, p -> { throw new AssertionError(p); });
+        assert end == 48 && b.getFloat(44) == 0f && b.getFloat(0) == 5000f;
+    }
+
+    static void rainBufferGrows() {
+        java.nio.ByteBuffer b = rainBuf(96, rainQuad(1, 2), rainQuad(3, 4)).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        assert RainTiles.ensure(b, 96, 96) == b;
+        java.nio.ByteBuffer g = RainTiles.ensure(b, 96, 97);
+        assert g != b && g.capacity() == 192 && g.order() == java.nio.ByteOrder.LITTLE_ENDIAN && g.position() == 0 && g.limit() == 192;
+        for (int i = 0; i < 96; i++) assert g.get(i) == b.get(i) : i;
+        assert RainTiles.ensure(b, 96, 1000).capacity() == 1000;
+    }
+
+    static void rainExpansionMatchesDirectPack() {
+        java.util.SplittableRandom r = new java.util.SplittableRandom(26);
+        int w = 64, h = 48, sw = 300, sh = 200;
+        int[] grid = RainTiles.grid(sw, sh, w, h, 37.5f, -11f);
+        float[][] quads = new float[50][];
+        for (int i = 0; i < quads.length; i++)
+            quads[i] = i % 2 == 0 ? rainQuad(r.nextInt(w), r.nextInt(h))
+                    : rainQuadAbout(r.nextFloat() * w, r.nextFloat() * h, 1f, 20f, (float) (r.nextDouble() * Math.PI));
+        java.util.ArrayList<String> want = new java.util.ArrayList<>(), got = new java.util.ArrayList<>();
+        for (float[] q : quads) {
+            float[] rect = stockRect(q);
+            for (int iy = -1; iy < grid[1]; iy++) for (int ix = -1; ix < grid[0]; ix++) {
+                float ox = grid[2] + ix * w, oy = grid[3] + iy * h;
+                if (rect[0] + ox < sw && rect[1] + ox > 0 && rect[2] + oy < sh && rect[3] + oy > 0) {
+                    float[] moved = q.clone();
+                    for (int k = 0; k < 8; k += 2) { moved[k] += ox; moved[k + 1] += oy; }
+                    want.add(java.util.Arrays.toString(moved));
+                }
+            }
+        }
+        java.nio.ByteBuffer b = rainBuf(1 << 20, quads);
+        java.util.ArrayList<Integer> pos = new java.util.ArrayList<>();
+        for (int i = 0; i < quads.length; i++) pos.add(i * 48);
+        int end = quads.length * 48;
+        for (int i = 0; i < quads.length; i++) end = RainTiles.expandEntry(b, i * 48, end, grid, w, h, sw, sh, pos::add);
+        for (int p : pos) if (b.getFloat(p + 44) != 0f) got.add(java.util.Arrays.toString(rainRead(b, p)));
+        java.util.Collections.sort(want); java.util.Collections.sort(got);
+        assert want.equals(got) : want.size() + " vs " + got.size();
+    }
+
+    // Plan 26 Task 2: a grid is used once, and a new frame drops an unused one
+    static void rainGridDisarmedAtFrameStart() {
+        try {
+            Object drawer = new Object();
+            assert RainTiles.take(drawer) == null;
+            RainTiles.arm(drawer, new int[] {5, 4, -100, -482}, 512, 256, 1920, 1080);
+            RainTiles.Cells c = RainTiles.take(drawer);
+            assert c != null && c.equals(new RainTiles.Cells(5, 4, -100, -482, 512, 256, 1920, 1080));
+            assert RainTiles.take(drawer) == null;                 // used once
+            RainTiles.arm(drawer, new int[] {5, 4, 0, 0}, 512, 256, 1920, 1080);
+            RainTiles.startFrame(drawer);                          // the frame ended without a draw
+            assert RainTiles.take(drawer) == null;
+        } finally { RainTiles.cells.clear(); }
     }
 
     // stock's int-shifted store: square i sets bit (i & 31) of an int, which sign-extends into the long
@@ -168,7 +301,7 @@ final class WorldTest {
     static void plan5aKeysOffByDefault() {
         Settings.load(SelfTest.write("enabled=true\n"));
         for (String k : new String[] {"occlusionSkipLightingOnly", "lightInfoOncePerFrame", "cutawayInvalidateChanged", "cutawayVisitPrefilter",
-                                      "cutawayFast", "rainSplashesFast", "weatherMaskIdleSkip", "puddleEarlyZ", "fogEarlyZ"})
+                                      "cutawayFast", "rainSplashesFast", "rainTiles", "weatherMaskIdleSkip", "puddleEarlyZ", "fogEarlyZ"})
             assert !Settings.flag(k) : k;
         for (String k : new String[] {"lightSwitchCheckFrames", "lightingFps", "gridStackInterval", "roofHideDebounceFrames", "cutawayRadius"})
             assert Settings.num(k, 0, 0, 1000) == 0 : k;
