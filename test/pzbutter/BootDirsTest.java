@@ -23,6 +23,20 @@ final class BootDirsTest {
         caseCollisionTaintsRoot();
         oddNameBesideListedFolderIsStock();
         uriKeepsTheUncPrefix();
+        endLogsOnce();
+    }
+
+    /** Ending twice (the menu, then the world) logs the counts once: the second end has no table and no answers. */
+    static void endLogsOnce() throws Exception {
+        File base = tree(base());
+        begin(base, File.separatorChar);
+        BootDirs.list(new File(base, "Mods/A/media"));
+        var old = System.out;
+        var buf = new java.io.ByteArrayOutputStream();
+        System.setOut(new java.io.PrintStream(buf, true));
+        try { BootDirs.end("menu"); BootDirs.end("world"); } finally { System.setOut(old); BootDirs.guard.on = false; BootDirs.sep = File.separatorChar; BootDirs.holdWalk = null; }
+        String out = buf.toString();
+        assert out.contains("(menu)") && !out.contains("(world)") : out;
     }
 
     /** Wine shows two names that differ only in case (a mod built on Linux): the table cannot tell them apart, so the root is stock. */

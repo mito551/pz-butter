@@ -32,6 +32,7 @@ public final class BootDirPatches {
                 if (allResolve) return;
                 BootDirs.end(null);
             }
+            lastIds = List.copyOf(ids);
             List<File> roots = new ArrayList<>();
             for (String id : ids) {
                 String d = modDir.apply(id);
@@ -41,6 +42,18 @@ public final class BootDirPatches {
             BootDirs.start(roots, Math.max(1, Math.min(4, Runtime.getRuntime().availableProcessors() / 2)));
             Log.say("bootDirCache: walking " + roots.size() + " of " + ids.size() + " mod folders (" + (allResolve ? "zb" : "game") + " entry)");
         } catch (Throwable t) { BootDirs.guard.fail(t); }
+    }
+
+    /** The list of the last game loadMods entry: the Lua load walks it afresh. */
+    static volatile List<String> lastIds;
+
+    /**
+     * LuaManager.LoadDirBase entry: the table ended at the main menu and a world load does not call loadMods again, so walk the last list
+     * afresh now. The folder questions of the Lua load are then answered from the disk as it is at this moment.
+     */
+    public static void onLuaLoad() {
+        List<String> ids = lastIds;
+        if (ids != null) startWalk(ids, false);
     }
 
     /** ZomboidFileSystem.getCanonicalFile(File, String) from the table, the game's way; null: take stock. */
@@ -88,10 +101,13 @@ public final class BootDirPatches {
     // ---- marks and the bootSampler dev check ----
 
     @Patch(className = "zombie.Lua.LuaManager", methodName = "LoadDirBase")
-    @Uses({"bootSampler"})
+    @Uses({"bootSampler", "bootDirCache"})
     public static class LuaLoadMark {
         @Patch.OnEnter
-        public static void enter() { BootSampler.mark("lua.loadDirBase"); }
+        public static void enter() {
+            BootSampler.mark("lua.loadDirBase");
+            try { BootDirPatches.onLuaLoad(); } catch (Throwable t) { BootDirs.guard.fail(t); }
+        }
 
         @Patch.OnExit
         public static void exit() { BootDirPatches.luaHash(); }

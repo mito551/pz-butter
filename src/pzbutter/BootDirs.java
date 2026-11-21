@@ -97,8 +97,10 @@ public final class BootDirs {
         ExecutorService ex;
         synchronized (BootDirs.class) { ex = pool; pool = null; roots = null; }
         if (ex != null) ex.shutdownNow();
-        if (why != null && (ex != null || answers.get() > 0))
+        if (why != null && (ex != null || answers.get() > 0)) {
             try { Log.say("bootDirCache: " + answers.get() + " answers, " + verified.get() + " verified, " + differ.get() + " differ (" + why + ")"); } catch (Throwable ignored) {}
+            answers.set(0); verified.set(0); differ.set(0);   // a second end has nothing to report
+        }
     }
 
     /** Tests: true when every walk has finished. */

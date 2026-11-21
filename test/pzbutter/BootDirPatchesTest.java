@@ -21,6 +21,7 @@ final class BootDirPatchesTest {
         serverNeverStarts();
         needsPzButterInTheList();
         mainMenuEndsTable();
+        luaLoadWalksAfresh();
         tableFailureCountsOnItsOwnGuard();
         keyOffIsStock();
         System.out.println("[BootDirPatchesTest] ok");
@@ -210,6 +211,34 @@ final class BootDirPatchesTest {
             BootDirPatches.onMainMenu();
             assert !BootDirs.active() && BootDirs.list(new File(base, "mods/a/media")) == null;
         } finally { finish(); }
+    }
+
+    /**
+     * The world load does not call loadMods again, but the table ended at the main menu: the Lua load (LuaManager.LoadDirBase) starts a fresh
+     * walk of the last list, so its folder questions are answered from the disk as it is now, not from the boot-time walk.
+     */
+    static void luaLoadWalksAfresh() throws Exception {
+        File base = tree();
+        on(true);
+        BootDirs.sep = File.separatorChar;
+        try {
+            BootDirPatches.modDir = id -> new File(base, "mods/" + id).getPath();
+            BootDirPatches.lastIds = null;
+            BootDirPatches.onLuaLoad();
+            assert !BootDirs.active() : "no list yet: nothing to walk";
+            BootDirPatches.startWalk(List.of("PZButter", "a"), false);
+            assert BootDirs.awaitAll(5000);
+            BootDirPatches.onMainMenu();
+            assert !BootDirs.active();
+            Files.writeString(new File(base, "mods/a/media/lua/server/later.lua").toPath(), "x");
+            BootDirPatches.onLuaLoad();
+            assert BootDirs.active() && BootDirs.awaitAll(5000);
+            assert java.util.Arrays.asList(BootDirs.list(new File(base, "mods/a/media/lua/server"))).contains("later.lua") : "a fresh walk";
+            Side.forTest(true, false);
+            BootDirPatches.onMainMenu();
+            BootDirPatches.onLuaLoad();
+            assert !BootDirs.active() : "never on a server";
+        } finally { Side.forTest(false, false); BootDirPatches.modDir = BootDirPatches.STOCK_MOD_DIR; finish(); }
     }
 
     /** A failure in the table route is counted on bootDirCache's own guard, so the default-on row can trip itself. */
