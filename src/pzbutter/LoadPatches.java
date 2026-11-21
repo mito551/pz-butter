@@ -211,4 +211,26 @@ public final class LoadPatches {
             catch (Throwable t) { TexCompress.guard.fail(t); }
         }
     }
+
+    // ---- lotReadFast: the value is taken in the shim and handed back at the exit, since the stock method has no local table to bind.
+
+    @Patch(className = "zombie.iso.IsoLot", methodName = "readInt")
+    @Uses({"lotReadFast"})
+    public static class LotReadInt {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.Argument(0) java.io.RandomAccessFile f) { return LotRead.onReadInt(f); }
+
+        @Patch.OnExit(suppress = Throwable.class)
+        public static void exit(@Patch.Return(readOnly = false) int ret) { ret = LotRead.onTakenExit(ret); }
+    }
+
+    @Patch(className = "zombie.iso.IsoLot", methodName = "readShort")
+    @Uses({"lotReadFast"})
+    public static class LotReadShort {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.Argument(0) java.io.RandomAccessFile f) { return LotRead.onReadShort(f); }
+
+        @Patch.OnExit(suppress = Throwable.class)
+        public static void exit(@Patch.Return(readOnly = false) int ret) { ret = LotRead.onTakenExit(ret); }
+    }
 }

@@ -60,6 +60,7 @@ GlCounts
 Telemetry
 LuaBoundary
 LoadFixes
+LotRead
 ModScanPatches
 ModReadAhead
 GpuPstate
