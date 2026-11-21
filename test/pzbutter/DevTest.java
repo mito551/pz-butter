@@ -11,8 +11,12 @@ final class DevTest {
         markLine();
         markWriteAppends();
         devOffNothing();
+        settleStable();
+        settleSequence();
+        settleTimeout();
         defaultsHaveKeys();
         scenePhases();
+        autoPhaseWaitsForItsWindow();
         sceneMarksOnce();
         sceneUnsetIdle();
         sceneEndEarly();
@@ -41,6 +45,44 @@ final class DevTest {
         stormAndHourSetOnce();
         hourOutOfRangeIgnored();
         weatherAppliedOnce();
+        panParse();
+        panInterpolates();
+        panDrivesCamera();
+    }
+
+    static void panParse() {
+        java.util.List<double[]> path = ScenePan.parse("# route\n0 0 1 0\n10 0 2 5\n20 4 1 3\n");
+        assert path.size() == 3 : path.size();
+        assert path.get(2)[0] == 20 && path.get(2)[3] == 3 : java.util.Arrays.toString(path.get(2));
+        try {
+            ScenePan.parse("0 0 1 0\n1 1\n");
+            assert false : "bad line accepted";
+        } catch (IllegalArgumentException e) {
+            assert e.getMessage().contains("line 2") : e.getMessage();
+        }
+    }
+
+    static void panInterpolates() {
+        java.util.List<double[]> path = ScenePan.parse("0 0 1 0\n10 0 2 5\n");
+        double[] p = ScenePan.at(path, 2.5);
+        assert Math.abs(p[0] - 5) < 1e-9 && Math.abs(p[2] - 1.5) < 1e-9 : java.util.Arrays.toString(p);
+        p = ScenePan.at(path, 9);
+        assert Math.abs(p[0] - 10) < 1e-9 && Math.abs(p[2] - 2) < 1e-9 : java.util.Arrays.toString(p);
+        p = ScenePan.at(path, 99);
+        assert Math.abs(p[0] - 10) < 1e-9 : java.util.Arrays.toString(p);
+    }
+
+    static void panDrivesCamera() {
+        java.util.List<double[]> path = ScenePan.parse("0 0 1 0\n10 0 2 5\n");
+        final java.util.List<double[]> seen = new java.util.ArrayList<>();
+        ScenePan pan = new ScenePan(path, (x, y, zoom) -> seen.add(new double[] {x, y, zoom}));
+        pan.startAt(1_000);
+        pan.frame(1_000);
+        pan.frame(3_500);
+        pan.frame(6_000);
+        assert seen.size() == 3 : seen.size();
+        assert Math.abs(seen.get(1)[0] - 5) < 1e-9 && Math.abs(seen.get(1)[2] - 1.5) < 1e-9 : java.util.Arrays.toString(seen.get(1));
+        assert Math.abs(seen.get(2)[0] - 10) < 1e-9 : java.util.Arrays.toString(seen.get(2));
     }
 
     static void markNames() {
@@ -76,6 +118,26 @@ final class DevTest {
         DevMarks.resetForTest();
     }
 
+    static void settleStable() {
+        FrameWindow.Stats ok = new FrameWindow.Stats(60, 16, 16, 17, 20, 25, 30);
+        assert Settle.stable(ok);
+        assert !Settle.stable(new FrameWindow.Stats(60, 16, 16, 17, 30, 40, 50));
+        assert !Settle.stable(new FrameWindow.Stats(10, 16, 16, 17, 18, 20, 21));
+    }
+
+    static void settleSequence() {
+        for (int s = 1; s <= 4; s++) assert Settle.step(true, true, s, s) == Settle.WAIT : s;
+        assert Settle.step(true, true, 5, 5) == Settle.SETTLED;
+        assert Settle.step(true, true, 0, 6) == Settle.WAIT; // one unstable second restarts the count
+        assert Settle.step(true, true, 5, 11) == Settle.SETTLED;
+        assert Settle.step(false, true, 5, 12) == Settle.WAIT; // chunks still loading
+    }
+
+    static void settleTimeout() {
+        assert Settle.step(false, false, 0, 60) == Settle.TIMEOUT;
+        assert Settle.step(false, false, 0, 59) == Settle.WAIT;
+    }
+
     static void defaultsHaveKeys() {
         String t = Settings.render(new java.util.Properties());
         assert t.contains("\ndevMark=false\n") : t;
@@ -99,6 +161,15 @@ final class DevTest {
         assert SceneDriver.phaseAt(80_000, 20, 60) == SceneDriver.Phase.DONE;
     }
 
+    /** The auto settle must not end the scene while its own window has not started yet. */
+    static void autoPhaseWaitsForItsWindow() {
+        assert SceneDriver.autoPhase(false, 0, 5_000, 60) == SceneDriver.Phase.SETTLE;
+        assert SceneDriver.autoPhase(true, 0, 5_000, 60) == SceneDriver.Phase.SETTLE      // settled, window not started
+                : "a settled scene with no window start yet stays in the settle";
+        assert SceneDriver.autoPhase(true, 1_000, 60_999, 60) == SceneDriver.Phase.WINDOW;
+        assert SceneDriver.autoPhase(true, 1_000, 61_000, 60) == SceneDriver.Phase.DONE;
+    }
+
     static void sceneMarksOnce() throws Exception {
         Settings.load(SelfTest.write("enabled=true\ndevScene=stand\n"));
         SceneDriver.resetForTest();
@@ -110,9 +181,11 @@ final class DevTest {
         SceneDriver.tick(1_000 + 20_000); // window -> start
         SceneDriver.tick(1_000 + 80_000); // done -> end
         java.util.List<String> lines = java.nio.file.Files.readAllLines(f);
-        assert lines.size() == 2 : lines;
-        assert lines.get(0).startsWith("mark scene.start ") : lines.get(0);
-        assert lines.get(1).startsWith("mark scene.end ") : lines.get(1);
+        assert lines.size() == 4 : lines;
+        assert lines.get(0).startsWith("mark measure.start ") : lines.get(0);
+        assert lines.get(1).startsWith("mark scene.start ") : lines.get(1);
+        assert lines.get(2).startsWith("mark measure.end ") : lines.get(2);
+        assert lines.get(3).startsWith("mark scene.end ") : lines.get(3);
         Settings.load(SelfTest.write("enabled=true\n"));
         SceneDriver.resetForTest();
     }
@@ -140,7 +213,7 @@ final class DevTest {
         SceneDriver.tick(1_000 + 20_000); // window
         SceneDriver.end("player dead");
         int before = java.nio.file.Files.exists(f) ? java.nio.file.Files.readAllLines(f).size() : 0;
-        assert before == 2 : before;
+        assert before == 4 : before;
         SceneDriver.tick(1_000 + 80_000); // DONE now writes nothing
         int after = java.nio.file.Files.readAllLines(f).size();
         assert after == before : after;
@@ -165,11 +238,15 @@ final class DevTest {
         SceneDriver.tick(2000 + 20_000);
         SceneDriver.tick(2000 + 80_000);
         java.util.List<String> lines = java.nio.file.Files.readAllLines(f);
-        assert lines.size() == 4 : lines;
-        assert lines.get(0).startsWith("mark scene.start ") : lines.get(0);
-        assert lines.get(1).startsWith("mark scene.end ") : lines.get(1);
-        assert lines.get(2).startsWith("mark scene.start ") : lines.get(2);
+        assert lines.size() == 8 : lines;
+        assert lines.get(0).startsWith("mark measure.start ") : lines.get(0);
+        assert lines.get(1).startsWith("mark scene.start ") : lines.get(1);
+        assert lines.get(2).startsWith("mark measure.end ") : lines.get(2);
         assert lines.get(3).startsWith("mark scene.end ") : lines.get(3);
+        assert lines.get(4).startsWith("mark measure.start ") : lines.get(4);
+        assert lines.get(5).startsWith("mark scene.start ") : lines.get(5);
+        assert lines.get(6).startsWith("mark measure.end ") : lines.get(6);
+        assert lines.get(7).startsWith("mark scene.end ") : lines.get(7);
         // no quit from the first scene fires after the reset
         SceneDriver.tick(1000 + 80_000 + 3_000);
         assert quits[0] == 0 : quits[0];
@@ -194,15 +271,16 @@ final class DevTest {
         assert !SceneDriver.guard.on;
         SceneDriver.tick(22_000);
         java.util.List<String> lines = Files.readAllLines(f);
-        assert lines.size() == 2 : lines;
-        assert lines.get(1).startsWith("mark scene.end 22000 failed: ") : lines.get(1);
+        assert lines.size() == 4 : lines;
+        assert lines.get(2).startsWith("mark measure.end 22000 failed: ") : lines.get(2);
+        assert lines.get(3).startsWith("mark scene.end 22000 failed: ") : lines.get(3);
         assert VirtualKeys.heldCount == 0 : VirtualKeys.heldCount;
         SceneDriver.tick(24_999);
         assert quits[0] == 0 : quits[0];
         SceneDriver.tick(25_000);
         assert quits[0] == 1 : quits[0];
         SceneDriver.tick(30_000);
-        assert Files.readAllLines(f).size() == 2;
+        assert Files.readAllLines(f).size() == 4;
         Settings.load(SelfTest.write("enabled=true\n"));
         SceneDriver.resetForTest();
     }
@@ -308,11 +386,11 @@ final class DevTest {
         SceneDriver.tick(1_000 + 20_016); // fail 1: skip to the next waypoint
         SceneDriver.tick(1_000 + 20_032); // fail 2
         java.util.List<String> lines = java.nio.file.Files.readAllLines(f);
-        assert lines.size() == 1 : lines;
+        assert lines.size() == 2 : lines;
         SceneDriver.tick(1_000 + 20_048); // fail 3 in a row: end
         lines = java.nio.file.Files.readAllLines(f);
-        assert lines.size() == 2 : lines;
-        assert lines.get(1).contains("failed: path failed") : lines.get(1);
+        assert lines.size() == 4 : lines;
+        assert lines.get(3).contains("failed: path failed") : lines.get(3);
         Settings.load(SelfTest.write("enabled=true\n"));
         SceneDriver.resetForTest();
     }
@@ -374,10 +452,10 @@ final class DevTest {
         }
         // the first 10 s of a leg are the pathfinder's: no stuck verdict yet
         java.util.List<String> lines = java.nio.file.Files.readAllLines(f);
-        assert lines.size() == 1 : lines;
+        assert lines.size() == 2 : lines;
         for (long now = 31_000; now <= 34_200; now += 100) SceneDriver.tick(now);
         lines = java.nio.file.Files.readAllLines(f);
-        assert lines.get(1).contains("failed: stuck") : lines.get(1);
+        assert lines.get(3).contains("failed: stuck") : lines.get(3);
         Settings.load(SelfTest.write("enabled=true\n"));
         SceneDriver.resetForTest();
         // walking 1.5 tiles per second never gets stuck; the scene ends normally
@@ -476,8 +554,8 @@ final class DevTest {
         SceneDriver.tick(1_000);
         SceneDriver.tick(1_000 + 20_000);
         java.util.List<String> lines = java.nio.file.Files.readAllLines(f);
-        assert lines.size() == 1 : lines;
-        assert lines.get(0).startsWith("mark scene.end ") : lines.get(0);
+        assert lines.size() == 2 : lines;
+        assert lines.get(1).startsWith("mark scene.end ") : lines.get(1);
         Settings.load(SelfTest.write("enabled=true\n"));
         SceneDriver.resetForTest();
     }

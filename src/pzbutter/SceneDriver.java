@@ -72,6 +72,12 @@ public final class SceneDriver {
     private static volatile long quitAtMs;
     private static int settleSec = 20;
     private static int sceneSec = 60;
+    private static boolean settleAuto;
+    private static boolean autoSettled;
+    private static long autoStartAtMs;
+    private static long windowStartMs;
+    private static long lastSettleCheckMs;
+    private static long stableSec;
     private static volatile boolean autoContinue;
     private static volatile boolean autoContinued;
     /** devNewSave: the name of a new Sandbox world to create on the main menu instead of pressing Continue ("" = off). */
@@ -87,6 +93,7 @@ public final class SceneDriver {
         devSceneQuit = Settings.flag("devSceneQuit");
         settleSec = Settings.num("devSceneSettleSec", 20, 0, 86400);
         sceneSec = Math.max(1, Settings.num("devSceneSec", 60, 0, 86400));
+        settleAuto = "auto".equalsIgnoreCase(Settings.text("devSceneSettle", "fixed"));
         autoContinue = Settings.flag("devAutoContinue");
         autoGuard.on = autoContinue;
         if (autoContinue) Log.say("devAutoContinue: presses Continue and Click to Start once");
@@ -100,6 +107,7 @@ public final class SceneDriver {
         String scene = Settings.text("devScene", "off");
         if ("walk".equalsIgnoreCase(scene)) action = new SceneWalk();
         else if ("drive".equalsIgnoreCase(scene)) action = new SceneDrive();
+        else if ("pan".equalsIgnoreCase(scene)) action = new ScenePan();
     }
 
     public static Phase phase() { return phase; }
@@ -136,8 +144,23 @@ public final class SceneDriver {
         quit = null;
         settleSec = 20;
         sceneSec = 60;
+        settleAuto = false;
+        autoSettled = false;
+        autoStartAtMs = 0;
+        windowStartMs = 0;
+        lastSettleCheckMs = 0;
+        stableSec = 0;
         devSceneQuit = false;
         autoContinue = false;
+    }
+
+    /**
+     * The phase the auto settle asks for. It stays in SETTLE until the settle itself starts the window: before that
+     * {@code windowStartMs} is still 0, and comparing against it would end the scene one tick after it settled.
+     */
+    static Phase autoPhase(boolean autoSettled, long windowStartMs, long nowMs, double sceneSec) {
+        if (!autoSettled || windowStartMs == 0) return Phase.SETTLE;
+        return nowMs - windowStartMs < (long) sceneSec * 1000L ? Phase.WINDOW : Phase.DONE;
     }
 
     public static Phase phaseAt(long sinceReadyMs, int settleSec, int sceneSec) {
@@ -241,14 +264,23 @@ public final class SceneDriver {
             if (readyMs == 0) readyMs = nowMs;
             long since = nowMs - readyMs;
             if (since < 0) since = 0;
-            Phase next = phaseAt(since, settleSec, sceneSec);
+            Phase next;
+            if (settleAuto) {
+                next = autoPhase(autoSettled, windowStartMs, nowMs, sceneSec);
+            } else {
+                next = phaseAt(since, settleSec, sceneSec);
+            }
             if (next == phase) {
                 // a mod's pause lands after the settle start (Pause on Start: tick 5 after OnGameStart); the settle
                 // must run the world, or the mods' warm-up lands in the scene window
                 if (phase == Phase.SETTLE) try { unpause("settle"); } catch (Throwable t) { guard.fail(t); }
                 // the action prepares halfway through the settle: a car spawned on the first in-game frame
                 // lands in a chunk the game drops a moment later (BaseVehicle.update: chunk.refs empty)
-                if (phase == Phase.SETTLE && !prepared && since >= (long) settleSec * 500L) {
+                if (phase == Phase.SETTLE && settleAuto && autoSettleTick(nowMs)) {
+                    startWindow(nowMs);
+                    fireQuitIfNeeded(nowMs);
+                    return;
+                } else if (!settleAuto && phase == Phase.SETTLE && !prepared && since >= (long) settleSec * 500L) {
                     prepareAction(nowMs);
                     if (phase == Phase.DONE) { fireQuitIfNeeded(nowMs); return; }
                 } else if (phase == Phase.SETTLE && prepared && action != null) {
@@ -276,15 +308,7 @@ public final class SceneDriver {
                     settleStart();
                     if (phase == Phase.DONE) { fireQuitIfNeeded(nowMs); return; }
                 }
-                if (!prepared) {
-                    prepareAction(nowMs);
-                    if (phase == Phase.DONE) { fireQuitIfNeeded(nowMs); return; }
-                }
-                phase = Phase.WINDOW;
-                try { unpause("scene start"); } catch (Throwable t) { guard.fail(t); }
-                Path f = marksFileForWrite();
-                DevMarks.write(f, DevMarks.line("scene.start", nowMs, null));
-                if (action != null) try { action.start(); } catch (Throwable t) { guard.fail(t); }
+                startWindow(nowMs);
                 fireQuitIfNeeded(nowMs);
                 return;
             }
@@ -293,6 +317,7 @@ public final class SceneDriver {
                 if (action != null) try { action.stop(); } catch (Throwable t) { guard.fail(t); }
                 try { VirtualKeys.releaseAll(); } catch (Throwable t) { guard.fail(t); }
                 Path f = marksFileForWrite();
+                DevMarks.write(f, DevMarks.line("measure.end", nowMs, null));
                 DevMarks.write(f, DevMarks.line("scene.end", nowMs, null));
                 scheduleQuit(nowMs);
                 fireQuitIfNeeded(nowMs);
@@ -301,6 +326,40 @@ public final class SceneDriver {
             phase = next;
             fireQuitIfNeeded(nowMs);
         } catch (Throwable t) { guard.fail(t); }
+    }
+
+    private static void startWindow(long nowMs) {
+        if (!prepared) {
+            prepareAction(nowMs);
+            if (phase == Phase.DONE) return;
+        }
+        phase = Phase.WINDOW;
+        windowStartMs = nowMs;
+        try { unpause("scene start"); } catch (Throwable t) { guard.fail(t); }
+        Path f = marksFileForWrite();
+        DevMarks.write(f, DevMarks.line("measure.start", nowMs, null));
+        DevMarks.write(f, DevMarks.line("scene.start", nowMs, null));
+        if (action != null) try { action.start(); } catch (Throwable t) { guard.fail(t); }
+    }
+
+    /** One decision a second while devSceneSettle=auto; returns true when the window may start. */
+    private static boolean autoSettleTick(long nowMs) {
+        if (autoStartAtMs > 0) return nowMs >= autoStartAtMs;
+        if (lastSettleCheckMs == 0) lastSettleCheckMs = nowMs;
+        if (nowMs - lastSettleCheckMs < 1000) return false;
+        lastSettleCheckMs = nowMs;
+        boolean stable = Settle.stable(FrameWindow.last(300));
+        boolean empty = ChunkPacer.queueEmpty();
+        stableSec = stable && empty ? stableSec + 1 : 0;
+        double waited = (nowMs - readyMs) / 1000.0;
+        int r = Settle.step(empty, stable, stableSec, waited);
+        if (r == Settle.WAIT) return false;
+        autoSettled = true;
+        DevMarks.write("settle.done", "settled=" + (r == Settle.SETTLED) + " after=" + Math.round(waited));
+        // a car spawned and entered on the same game frame is refused by enter(); give prepare a tick
+        prepareAction(nowMs);
+        autoStartAtMs = nowMs + 1000;
+        return false;
     }
 
     public static int[][] parseRoute(String s) {
@@ -387,6 +446,7 @@ public final class SceneDriver {
             try { VirtualKeys.releaseAll(); } catch (Throwable t) { guard.fail(t); }
             phase = Phase.DONE;
             Path f = marksFileForWrite();
+            DevMarks.write(f, DevMarks.line("measure.end", nowMs, "failed: " + reason));
             DevMarks.write(f, DevMarks.line("scene.end", nowMs, "failed: " + reason));
             scheduleQuit(nowMs);
         } catch (Throwable t) { guard.fail(t); }

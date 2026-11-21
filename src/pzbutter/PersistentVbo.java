@@ -207,6 +207,7 @@ final class PersistentVbo {
                 names[made++] = name;
                 gl.bind(type, name);
                 gl.storage(type, size);
+                GlBuffers.own(name, GlBuffers.PERSISTENT);   // a fresh name: nothing owns it yet
                 ByteBuffer b = gl.mapPersistent(type, size);
                 if (b == null) throw new IllegalStateException("glMapBufferRange returned nothing");
                 bufs[mapped++] = b.order(ByteOrder.nativeOrder());

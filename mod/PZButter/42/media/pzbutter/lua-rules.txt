@@ -1,0 +1,14 @@
+# Shipped Lua budget rules. One per line; '#' starts a comment. Takes effect at game start.
+#
+# <mod id>|<part of the Lua file path>|<events>|<minimum interval, ms of game time>|<note>
+#   mod id: the rule only exists while that mod is enabled, and only matches its own Lua files.
+#   interval 0: skip under frame pressure every other frame, like a user rule with every=2.
+#   interval > 0: a call runs at most once per that much game time, frame pressure or not.
+#     Game time runs faster than the real clock (60x at the default day length).
+#   events: comma separated, only OnTick, OnTickEvenPaused, OnPlayerUpdate, OnZombieUpdate.
+#
+# Each rule needs a checklist entry in SETTINGS.md before it ships: what it refreshes, and why
+# skipping it cannot change what the player gets.
+#
+# No rules ship yet. A candidate needs: a handler that only refreshes (never accumulates), a
+# measured cost worth the delay, and a play test that shows no difference.

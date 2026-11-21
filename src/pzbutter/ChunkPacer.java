@@ -25,6 +25,8 @@ public final class ChunkPacer {
     public static volatile long joins;
     public static volatile long framesHeld;
     public static volatile int maxQueueDepth;
+    /** Last observed queue depth (0 when the pacing hooks are off or never polled). */
+    public static volatile int lastQueueDepth;
 
     private static volatile long joinStartNs;
     private static volatile long queueDepthFrame = -1L;
@@ -48,6 +50,11 @@ public final class ChunkPacer {
         boolean divisorHolds = divisor > 0 && finishedThisFrame >= 1 + queued / divisor;
         boolean budgetHolds = budgetNs > 0 && sinceFrameStartNs <= 1_000_000_000L && sinceFrameStartNs + meanJoinNs > budgetNs;
         return divisorHolds || budgetHolds;
+    }
+
+    /** True when nothing waits in the hand-off queue; with the pacing hooks off there is no queue data. */
+    public static boolean queueEmpty() {
+        return !guard.on || lastQueueDepth <= 0;
     }
 
     public static void enter() {
@@ -87,6 +94,7 @@ public final class ChunkPacer {
             if (s != 0) {
                 joinStartNs = 0;
                 long dur = System.nanoTime() - s;
+                if (Spans.guard.on) Spans.add(Spans.CHUNK, s, s + dur);
                 if (meanJoinNs == 0) meanJoinNs = dur;
                 else meanJoinNs = (meanJoinNs * 15 + dur) / 16;
                 finishedThisFrame++;
@@ -107,6 +115,7 @@ public final class ChunkPacer {
             if (queue instanceof CappedConcurrentQueue) {
                 queued = ((CappedConcurrentQueue) queue).size();
             }
+            lastQueueDepth = queued;
             if (FrameClock.frameNo != queueDepthFrame) {
                 queueDepthFrame = FrameClock.frameNo;
                 if (queued > maxQueueDepth) maxQueueDepth = queued;

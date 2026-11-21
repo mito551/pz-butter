@@ -27,23 +27,39 @@ final class LuaTiming {
         final int line;
         final String event;
         long ns, calls;
+        long allocBytes;
         long frameStamp = -1, frameNs;
 
         Stat(String file, int line, String event) { this.file = file; this.line = line; this.event = event; }
     }
 
     private static final IdentityHashMap<Prototype, Stat> stats = new IdentityHashMap<>();
+    private static final java.util.Set<String> advised = new java.util.HashSet<>();
     private static final Object[] fns = new Object[MAX_DEPTH];
     private static final long[] starts = new long[MAX_DEPTH];
+    private static final long[] allocStarts = new long[MAX_DEPTH];
+    private static final boolean[] allocSampled = new boolean[MAX_DEPTH];
     private static final Object[] events = new Object[MAX_DEPTH];
     private static int depth, eventDepth;
     private static long windowStartNs;
     private static long lastSeenFrameNo = -1, curFrame = 1, lastSlowPrintMs;
+    private static long spanFrameNo = -1, bestSpanNs;
+    private static int samples, reads, sampledCalls;
+    /** The bean answered -1 in this window: the machine cannot report per-thread allocation, so say n/a, not 0. */
+    private static boolean allocUnavailable;
+    private static java.util.function.LongSupplier allocReader = AllocGc::allocated;
+    /** luaAdvise, cached: reading the key costs a couple of hundred nanoseconds and this runs per Lua call. */
+    private static volatile boolean advise;
+
+    static boolean on() {
+        return guard.on || Spans.guard.on || advise;
+    }
 
     private LuaTiming() {}
 
     static void init() {
         guard.arm();
+        try { advise = Settings.flag("luaAdvise"); } catch (Throwable t) { guard.fail(t); }
         lastSeenFrameNo = FrameClock.frameNo;
         curFrame = 1;
     }
@@ -66,8 +82,25 @@ final class LuaTiming {
     static void callEnter(Object fn, boolean skipped) {
         if (!Threads.main()) return;
         noteFrame();
-        if (depth < MAX_DEPTH) { fns[depth] = skipped ? null : fn; starts[depth] = System.nanoTime(); }
-        depth++;
+        int d = depth;
+        if (d < MAX_DEPTH) {
+            fns[d] = skipped ? null : fn;
+            starts[d] = System.nanoTime();
+            // One call in 16 is sampled for allocation; a nested call is never sampled, so its bytes are not counted twice.
+            if (!skipped && Telemetry.level >= 3 && d == 0) {
+                boolean sample = (samples++ & 15) == 0;
+                allocSampled[d] = sample;
+                if (sample) {
+                    allocStarts[d] = allocReader.getAsLong();
+                    if (allocStarts[d] < 0) allocUnavailable = true;
+                    reads++;
+                    sampledCalls++;
+                }
+            } else {
+                allocSampled[d] = false;
+            }
+        }
+        depth = d + 1;
     }
 
     static void callExit() {
@@ -76,13 +109,39 @@ final class LuaTiming {
         if (depth >= MAX_DEPTH) return;
         Object fn = fns[depth];
         fns[depth] = null;
+        boolean sampled = allocSampled[depth];
+        allocSampled[depth] = false;
+        long allocBytes = 0;
+        if (sampled) {
+            long after = allocReader.getAsLong();
+            if (after < 0) allocUnavailable = true;
+            reads++;
+            long before = allocStarts[depth];
+            if (before >= 0 && after >= before) allocBytes = (after - before) * 16;
+        }
         long now = System.nanoTime();
-        if (fn instanceof LuaClosure c && c.prototype != null) record(c.prototype, now - starts[depth]);
+        long ns = now - starts[depth];
+        if (fn instanceof LuaClosure c && c.prototype != null) {
+            record(c.prototype, ns, allocBytes);
+            if (Spans.guard.on) {
+                Spans.add(Spans.LUA, starts[depth], now);
+                if (FrameClock.frameNo != spanFrameNo) {
+                    spanFrameNo = FrameClock.frameNo;
+                    bestSpanNs = 0;
+                }
+                if (ns >= bestSpanNs) {
+                    bestSpanNs = ns;
+                    Prototype p = c.prototype;
+                    String file = p.filename != null ? p.filename : p.file != null ? p.file : "?";
+                    Spans.label(Spans.LUA, file + ":" + (p.lines != null && p.lines.length > 0 ? p.lines[0] : 0));
+                }
+            }
+        }
         if (windowStartNs == 0) windowStartNs = now;
         else if (now - windowStartNs >= WINDOW_NS && depth == 0) report(now);
     }
 
-    private static void record(Prototype p, long ns) {
+    private static void record(Prototype p, long ns, long allocBytes) {
         Stat s = stats.get(p);
         if (s == null) {
             Object ev = eventDepth > 0 && eventDepth <= MAX_DEPTH ? events[eventDepth - 1] : null;
@@ -92,6 +151,7 @@ final class LuaTiming {
         }
         s.ns += ns;
         s.calls++;
+        s.allocBytes += allocBytes;
         long frame = curFrame;
         if (s.frameStamp != frame) {
             s.frameStamp = frame;
@@ -131,27 +191,85 @@ final class LuaTiming {
         System.out.println(sb);
     }
 
-    /** The running Lua handler (deepest non-skipped call), as file:line; "-" outside Lua. */
-    static String currentFunction() {
+    /** The running Lua handler's closure (deepest non-skipped call), or null outside Lua. No allocation: callers may sit on a hot path. */
+    static Object currentClosure() {
         for (int i = Math.min(depth, MAX_DEPTH) - 1; i >= 0; i--) {
-            Object fn = fns[i];
-            if (fn instanceof LuaClosure c && c.prototype != null) {
-                Prototype p = c.prototype;
-                String file = p.filename != null ? p.filename : p.file != null ? p.file : "?";
-                return file + ":" + (p.lines != null && p.lines.length > 0 ? p.lines[0] : 0);
-            }
+            if (fns[i] instanceof LuaClosure c && c.prototype != null) return c;
+        }
+        return null;
+    }
+
+    /** file:line of a closure from currentClosure(); "-" when there is none. Report time only: it allocates a String. */
+    static String functionName(Object closure) {
+        if (closure instanceof LuaClosure c && c.prototype != null) {
+            Prototype p = c.prototype;
+            String file = p.filename != null ? p.filename : p.file != null ? p.file : "?";
+            return file + ":" + (p.lines != null && p.lines.length > 0 ? p.lines[0] : 0);
         }
         return "-";
     }
 
+    /** The running Lua handler as file:line; "-" outside Lua. Report time only: it allocates. */
+    static String currentFunction() {
+        return functionName(currentClosure());
+    }
+
     static void resetSlowPrintForTest() { lastSlowPrintMs = 0; }
 
+    /** Test seams: the reader, how often it read, how many calls were sampled, and one handler's totals. */
+    static void allocReaderForTest(java.util.function.LongSupplier r) {
+        allocReader = r == null ? AllocGc::allocated : r;
+        reads = 0;
+        allocUnavailable = false;
+        samples = 0;
+        sampledCalls = 0;
+    }
+
+    static int readsForTest() { return reads; }
+
+    static int sampledForTest() { return sampledCalls; }
+
+    static long allocBytesForTest(Object closure) {
+        if (closure instanceof LuaClosure c && c.prototype != null) {
+            Stat s = stats.get(c.prototype);
+            return s == null ? 0 : s.allocBytes;
+        }
+        return 0;
+    }
+
+    static Stat statForTest(Object closure) {
+        if (closure instanceof LuaClosure c && c.prototype != null) {
+            Stat s = stats.get(c.prototype);
+            if (s != null) return s;
+        }
+        return new Stat("?", 0, "-");
+    }
+
+    static void resetForTest() {
+        depth = 0;
+        eventDepth = 0;
+        stats.clear();
+        windowStartNs = 0;
+        java.util.Arrays.fill(fns, null);
+        java.util.Arrays.fill(allocSampled, false);
+        allocReaderForTest(null);
+    }
+
     private static void report(long now) {
-        List<String> lines = reportLines(stats.values(), now - windowStartNs);
-        for (String l : lines) System.out.println(l);
-        if (Settings.frameLog) {
-            try { LogSink.append(Dirs.out("lua.out"), LogSink.block("# " + System.currentTimeMillis(), lines)); }
-            catch (Throwable t) { guard.fail(t); }
+        double seconds = Math.max(1e-9, (now - windowStartNs) / 1e9);
+        if (guard.on) {
+            List<String> lines = reportLines(stats.values(), now - windowStartNs);
+            for (String l : lines) System.out.println(l);
+            if (Settings.frameLog) {
+                try { LogSink.append(Dirs.out("lua.out"), LogSink.block("# " + System.currentTimeMillis(), lines)); }
+                catch (Throwable t) { guard.fail(t); }
+            }
+        }
+        if (advise) {
+            try {
+                int budget = Settings.num("luaAdviseMs", 5, 1, 100);
+                for (String l : LuaAdvice.advise(stats.values(), seconds, budget, advised)) Log.say(l);
+            } catch (Throwable t) { guard.fail(t); }
         }
         stats.clear();
         windowStartNs = now;
@@ -165,8 +283,12 @@ final class LuaTiming {
         double seconds = Math.max(1e-9, elapsedNs / 1e9);
         for (int i = 0; i < Math.min(10, sorted.size()); i++) {
             Stat s = sorted.get(i);
-            out.add(String.format(Locale.ROOT, Log.PREFIX + "lua: %7.3f ms/s  %-16s %6d calls  %s:%d",
-                s.ns / 1e6 / seconds, s.event, s.calls, s.file, s.line));
+            String line = String.format(Locale.ROOT, Log.PREFIX + "lua: %7.3f ms/s  %-16s %6d calls  %s:%d",
+                s.ns / 1e6 / seconds, s.event, s.calls, s.file, s.line);
+            if (Telemetry.level >= 3) {
+                line += allocUnavailable ? "  n/a" : String.format(Locale.ROOT, "  %.2f MB/s", s.allocBytes / 1048576.0 / seconds);
+            }
+            out.add(line);
         }
         return out;
     }

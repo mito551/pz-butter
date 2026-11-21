@@ -228,6 +228,7 @@ public final class DeliveryPatches {
 
     /** SpriteRenderer.postRender entry (render thread): the cursor move. */
     public static void onPostRenderStart() {
+        if (Telemetry.guard.on) try { Telemetry.postRender(); } catch (Throwable t) { Telemetry.guard.fail(t); }
         GpuPatches.onRenderFrameStart();
         if (CursorLatch.guard.on) moveCursor();
     }
@@ -295,6 +296,7 @@ public final class DeliveryPatches {
         Thread me = Thread.currentThread();
         if (PresentLog.renderThread == null) PresentLog.renderThread = me;
         else if (PresentLog.renderThread != me) return;
+        if (Telemetry.guard.on) try { Telemetry.swapBegin(); } catch (Throwable t) { Telemetry.guard.fail(t); }
         GpuPatches.onSwapBegin();
         if (GpuQueue.guard.on) try { GpuQueue.beforeSwap(); } catch (Throwable t) { GpuQueue.guard.fail(t); }
         if (SwapHold.guard.on) holdSwap();
@@ -318,6 +320,13 @@ public final class DeliveryPatches {
     /** Display.swapBuffers exit (render thread). */
     public static void onSwapEnd() {
         if (!Threads.render()) return;
+        if (GlCounts.guard.on) try { GlCounts.swap(); GlStats.tick(); GlShadow.invalidate(); } catch (Throwable t) { GlCounts.guard.fail(t); }
+        if (Spans.guard.on) try {
+            long[] c = GlCounts.last();
+            long bytes = c[GlCounts.BUFDATA_BYTES] + c[GlCounts.SUBDATA_BYTES] + c[GlCounts.MAP_BYTES];
+            Spans.upload(bytes, FrameStamps.renderFrameStartNs, System.nanoTime());
+        } catch (Throwable t) { Spans.guard.fail(t); }
+        if (Telemetry.guard.on) try { Telemetry.onSwap(); } catch (Throwable t) { Telemetry.guard.fail(t); }
         if (PresentLog.guard.on) try { PresentLog.swapEnd(); } catch (Throwable t) { PresentLog.guard.fail(t); }
         if (Reflex.sleepGuard.on) Reflex.onSwap(PresentLog.lastSwapNs);
         if (VblankLock.guard.on) VblankLock.smoothedSwapNs = Reflex.ewma(VblankLock.smoothedSwapNs, PresentLog.lastSwapNs);
@@ -442,6 +451,7 @@ public final class DeliveryPatches {
 
     /** Display.setDisplayModeAndFullscreenInternal exit (render thread). */
     public static void onDisplayModeSet(boolean fullscreen) {
+        if (GlCounts.guard.on) GlPatches.onInvalidate();
         if (!Vrr.guard.on) return;
         Vrr.fullscreenWindowApplied = false;
         applyFullscreenWindow(fullscreen);
@@ -640,7 +650,7 @@ public final class DeliveryPatches {
     }
 
     @Patch(className = "org.lwjglx.opengl.Display", methodName = "setDisplayModeAndFullscreenInternal")
-    @Uses({"borderlessFullscreen"})
+    @Uses({"borderlessFullscreen", "glCounters"})
     public static class DisplayModeSet {
         @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
         public static void exit(@Patch.Argument(1) boolean fullscreen) { onDisplayModeSet(fullscreen); }
@@ -654,7 +664,7 @@ public final class DeliveryPatches {
     }
 
     @Patch(className = "org.lwjglx.opengl.Display", methodName = "swapBuffers")
-    @Uses({"gpuMaxFrames", "presentPacing", "vblankLock", "frameStartGate", "reflexSleep", "vrrCap", "vsyncAdaptive", "vrr", "borderlessFullscreen", "persistentVbo", "bakeNoSync", "bakeBudgetGpu", "gpuPstate"})
+    @Uses({"gpuMaxFrames", "presentPacing", "vblankLock", "frameStartGate", "reflexSleep", "vrrCap", "vsyncAdaptive", "vrr", "borderlessFullscreen", "persistentVbo", "bakeNoSync", "bakeBudgetGpu", "gpuPstate", "glCounters", "telemetryLevel", "spikeSpans"})
     @On(Threads.Kind.RENDER)
     public static class Swap {
         @Patch.OnEnter

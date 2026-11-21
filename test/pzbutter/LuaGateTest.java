@@ -1394,7 +1394,7 @@ final class LuaGateTest {
         "gridStackInterval", "lightSwitchCheckFrames", "lightingFps", "presentPacing", "roofHideDebounceFrames", "soundTickHz", "treeBakeMaxChunksPerSec", "vrr", "zoomEaseMs",
         "numberZombiesBlended", "zombieLodFixed3d", "zombieModelAddBudgetUs", "zombieSimLodTiles", "zombieSimLodSteps", "vboBatchKb", "vboSizeClasses",
         "hotsaveIntervalSec", "chunkHandoffDivisor", "chunkHandoffFrameBudgetUs", "textureBufferMb", "spikeThresholdMs", "spikeContextWindowMs",
-        "vehicleEarlyParse", "vehicleSendMs", "lowerCpuMode");
+        "vehicleEarlyParse", "vehicleSendMs", "lowerCpuMode", "telemetryLevel");
 
     /**
      * Forced off answers stock for every key of the table: a switch is false (true for the stock-true ones), and each number or mode key

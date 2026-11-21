@@ -48,6 +48,7 @@ public final class SelfTest {
         GridObjectsTest.run();
         GameFieldsTest.run();
         LuaBudgetTest.run();
+        LuaAdviceTest.run();
         LuaUiTest.run();
         UiRetainTest.run();
         SoundTest.run();
@@ -67,6 +68,7 @@ public final class SelfTest {
         LuaGateTest.run();
         DevTest.run();
         SpikeTest.run();
+        SpansTest.run();
         ChunkShimTest.run();
         FastTest.run();
         BoostTest.run();
@@ -94,6 +96,8 @@ public final class SelfTest {
         VehTrackTest.run();
         ArchTest.run();
         HookShapeTest.run();
+        GlTest.run();
+        TelemetryTest.run();
         delete(DIR);
         System.out.println("ok");
     }

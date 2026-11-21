@@ -30,6 +30,8 @@ public final class TexCompress {
     /** Whether a level of {@link #current} already went up compressed (the mixed-format check). */
     private static boolean currentCompressed;
     private static boolean firstCompressedDone, smallChecked, mixedLogged;
+    /** Start of the current generateHwId, for a texture span; render thread only. */
+    private static long spanStartNs;
     private static int firstCompressedError;
     /** texImage2D calls (render thread): zero with uploads happening means the rewrite is not in the running class. */
     static int calls;
@@ -187,6 +189,7 @@ public final class TexCompress {
      * takes now: flags = assetParams.flags, or useCompressionOption ? 4 : 0 without params (37-65); mips = 64 && !16 && arg (105-126).
      */
     public static void onGenerateEnter(Object textureId, boolean arg) {
+        if (Spans.guard.on) spanStartNs = System.nanoTime();
         current = null;
         currentCompressed = false;
         if (!s3tcKnown) {
@@ -244,7 +247,13 @@ public final class TexCompress {
     private static void drainErrors() { for (int k = 0; k < 8 && gl.getError() != 0; k++) { } }
 
     /** OnExit of generateHwId (also on a throw). */
-    public static void onGenerateExit() { current = null; currentCompressed = false; }
+    public static void onGenerateExit() {
+        long start = spanStartNs;
+        spanStartNs = 0;
+        if (start != 0) Spans.addOff(Spans.TEXTURE, start, System.nanoTime());
+        current = null;
+        currentCompressed = false;
+    }
 
     /**
      * Stands in for generateHwId's GL11.glTexImage2D calls (TexTransform). Compressed only for the current entry's level with the

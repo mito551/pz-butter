@@ -68,6 +68,9 @@ final class GpuTest {
         noSyncInitReadsKeys();
         noSyncHoldersTargetStock();
         gpuTimerReadsThreeFramesLate();
+        segments();
+        segmentMissing();
+        notReadyCounts();
         gpuTimerSkipsUnavailable();
         gpuLoadFeedsBudget();
         gpuTimerIncompleteAndNotCapable();
@@ -850,6 +853,46 @@ final class GpuTest {
         public boolean available(int id) { return ready.contains(id); }
         public long value(int id) { return v.get(id); }
         public int[] gen(int n) { int[] a = new int[n]; for (int i = 0; i < n; i++) a[i] = 10 + i; return a; }
+    }
+
+    static final long MS = 1_000_000L;
+
+    /** One frame with stamps at the given ms (top, afterBake or -1, beforeUi or -1, swap), then three more frames so it becomes readable. */
+    static FakeQueries oneFrame(long top, long bake, long ui, long swap) {
+        GpuTimer.resetForTest(); FakeQueries q = new FakeQueries(); GpuTimer.q = q; GpuTimer.guard.on = true; GpuTimer.segmentsOn = true;
+        q.clock = top * MS; GpuTimer.frameBegin();
+        if (bake >= 0) { q.clock = bake * MS; GpuTimer.mark(GpuTimer.AFTER_BAKE); }
+        if (ui >= 0) { q.clock = ui * MS; GpuTimer.mark(GpuTimer.BEFORE_UI); }
+        q.clock = swap * MS; GpuTimer.frameEnd();
+        for (int f = 1; f < 3; f++) { q.clock = (swap + f * 10) * MS; GpuTimer.frameBegin(); GpuTimer.frameEnd(); }
+        q.ready.addAll(q.v.keySet());
+        q.clock = 100 * MS; GpuTimer.frameBegin();   // frame 3 reads frame 0
+        return q;
+    }
+
+    static void segments() {
+        oneFrame(0, 2, 5, 9);
+        double[] s = GpuTimer.lastSegmentsMs();
+        assert s[0] == 2 && s[1] == 3 && s[2] == 4 && GpuTimer.lastSpanMs() == 9 : java.util.Arrays.toString(s) + " " + GpuTimer.lastSpanMs();
+        assert GpuTimer.lastGpuMs == 9;   // the pair is untouched
+        GpuTimer.resetForTest();
+    }
+
+    static void segmentMissing() {
+        oneFrame(0, -1, 5, 9);
+        double[] s = GpuTimer.lastSegmentsMs();
+        assert Double.isNaN(s[0]) && Double.isNaN(s[1]) && s[2] == 4 && GpuTimer.lastSpanMs() == 9 : java.util.Arrays.toString(s);
+        GpuTimer.resetForTest();
+    }
+
+    static void notReadyCounts() {
+        FakeQueries q = oneFrame(0, 2, 5, 9);   // read once
+        double[] before = GpuTimer.lastSegmentsMs();
+        long u = GpuTimer.unavailable();
+        q.ready.clear();   // frame 1 is next to be read and the driver is not done
+        GpuTimer.frameEnd(); q.clock = 300 * MS; GpuTimer.frameBegin();
+        assert GpuTimer.unavailable() == u + 1 && java.util.Arrays.equals(GpuTimer.lastSegmentsMs(), before) : GpuTimer.unavailable() + " " + u;
+        GpuTimer.resetForTest();
     }
 
     static void gpuTimerReadsThreeFramesLate() {

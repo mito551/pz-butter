@@ -1,0 +1,6 @@
+mark world.ready 900
+mark settle.done 1000 settled=true after=12
+mark scene.start 1000
+mark measure.start 1000
+mark measure.end 4000
+mark scene.end 4000

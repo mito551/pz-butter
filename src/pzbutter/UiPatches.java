@@ -112,13 +112,13 @@ public final class UiPatches {
     /** UIManager.render entry: one UI frame starts. */
     public static void onUiRenderEnter() {
         if (UiRetain.any) try { UiRetain.frameStart(); } catch (Throwable t) { UiRetain.fail(t); }
-        if (!UiTiming.guard.on) return;
+        if (!UiTiming.on()) return;
         try { UiTiming.uiEnter(); } catch (Throwable t) { UiTiming.guard.fail(t); }
     }
 
     /** UIManager.render exit, also when it threw. */
     public static void onUiRenderExit() {
-        if (!UiTiming.guard.on) return;
+        if (!UiTiming.on()) return;
         try { UiTiming.uiExit(); } catch (Throwable t) { UiTiming.guard.fail(t); }
     }
 
@@ -129,7 +129,7 @@ public final class UiPatches {
      */
     public static Object onElementRenderEnter(Object element) {
         Object replayed = null;
-        if (UiTiming.guard.on) { try { UiTiming.elementEnter(element, drawCount()); } catch (Throwable t) { UiTiming.guard.fail(t); } }
+        if (UiTiming.on()) { try { UiTiming.elementEnter(element, drawCount()); } catch (Throwable t) { UiTiming.guard.fail(t); } }
         if (UiRetain.any) {
             try { if (UiRetain.onRenderEnter((UIElement) element)) replayed = Boolean.TRUE; } catch (Throwable t) { UiRetain.fail(t); }
         }
@@ -143,7 +143,7 @@ public final class UiPatches {
             try { UiRetain.onRenderExit((UIElement) element, thrown != null); } catch (Throwable t) { UiRetain.fail(t); }
         }
         if (UiCensus.guard.on) { try { UiCensus.elementExit(element); } catch (Throwable t) { UiCensus.guard.fail(t); } }
-        if (!UiTiming.guard.on) return;
+        if (!UiTiming.on()) return;
         try { UiTiming.elementExit(drawCount()); } catch (Throwable t) { UiTiming.guard.fail(t); }
     }
 
@@ -162,6 +162,7 @@ public final class UiPatches {
         }
         if (UiRetain.noting) { try { UiRetain.noteCall(caller, self, args); } catch (Throwable t) { UiRetain.fail(t); } }
         if (UiRetain.any) try { UiRetain.callTrackEnter(self); } catch (Throwable t) { UiRetain.fail(t); }
+        if (LuaBoundary.guard.on) LuaBoundary.count(caller);
     }
 
     /** MethodCaller.call exit, also when it threw. */
@@ -208,7 +209,7 @@ public final class UiPatches {
     public static void onResize() { UiRetain.onResize(); }
 
     @Patch(className = "se.krka.kahlua.integration.expose.caller.MethodCaller", methodName = "call")
-    @Uses({"uiCensus", "uiRetained", "uiRetainCheck"})
+    @Uses({"uiCensus", "uiRetained", "uiRetainCheck", "luaBoundary"})
     @On(Threads.Kind.MAIN)
     public static class JavaCall {
         @Patch.OnEnter

@@ -23,12 +23,12 @@ public final class LuaPatches {
     /** Event.trigger entry / exit (main thread): which event the handlers below belong to. */
     public static void onTriggerEnter(Object event) {
         try { LuaBudget.eventEnter(event); } catch (Throwable t) { LuaBudget.guard.fail(t); }
-        if (LuaTiming.guard.on) try { LuaTiming.eventEnter(event); } catch (Throwable t) { LuaTiming.guard.fail(t); }
+        if (LuaTiming.on()) try { LuaTiming.eventEnter(event); } catch (Throwable t) { LuaTiming.guard.fail(t); }
     }
 
     public static void onTriggerExit() {
         LuaBudget.eventExit();
-        if (LuaTiming.guard.on) LuaTiming.eventExit();
+        if (LuaTiming.on()) LuaTiming.eventExit();
     }
 
     /** LuaCaller.protectedCallVoid entry (all overloads): true skips the call. a2 is the third argument. */
@@ -37,14 +37,14 @@ public final class LuaPatches {
         try {
             if (LuaFast.skipEmpty && fn instanceof LuaClosure c && LuaFast.isEmpty(c.prototype)) skip = true;
             else if (a2 instanceof Object[] args) skip = LuaBudget.shouldSkip(fn, args);
-            if (LuaTiming.guard.on) LuaTiming.callEnter(fn, skip);
+            if (LuaTiming.on()) LuaTiming.callEnter(fn, skip);
         } catch (Throwable t) { LuaTiming.guard.fail(t); }
         return skip;
     }
 
     /** LuaCaller.protectedCallVoid exit (always runs, also after a skip). */
     public static void onCallExit() {
-        if (!LuaTiming.guard.on) return;
+        if (!LuaTiming.on()) return;
         try { LuaTiming.callExit(); } catch (Throwable t) { LuaTiming.guard.fail(t); }
     }
 
@@ -100,7 +100,8 @@ public final class LuaPatches {
         try { UiCensus.noteIterate(); } catch (Throwable t) { UiCensus.guard.fail(t); }
     }
 
-    @Patch(className = "se.krka.kahlua.j2se.KahluaTableImpl", methodName = "rawget")
+    /** rawget(Object) only: strictMatch keeps the advice off rawget(int), where it would bind a boxed key (OWN 7.4). */
+    @Patch(className = "se.krka.kahlua.j2se.KahluaTableImpl", methodName = "rawget", strictMatch = true)
     @Uses({"luaRawgetFast", "uiCensus", "uiRetained", "uiRetainCheck"})
     @On(Threads.Kind.MAIN)
     public static class Rawget {
@@ -239,7 +240,7 @@ public final class LuaPatches {
     }
 
     @Patch(className = "zombie.Lua.Event", methodName = "trigger")
-    @Uses({"luaBudget", "luaTiming"})
+    @Uses({"luaBudget", "luaTiming", "luaAdvise"})
     @On(Threads.Kind.MAIN)
     public static class Trigger {
         @Patch.OnEnter
@@ -283,7 +284,7 @@ public final class LuaPatches {
 
     // every overload: (thread, fn, arg) ... (thread, fn, Object[]); the third argument is typed Object for all
     @Patch(className = "se.krka.kahlua.integration.LuaCaller", methodName = "protectedCallVoid")
-    @Uses({"luaBudget", "luaSkipEmpty", "luaTiming", "luaWorkerGate"})
+    @Uses({"luaBudget", "luaSkipEmpty", "luaTiming", "luaWorkerGate", "luaAdvise"})
     @On(Threads.Kind.MAIN)
     public static class Call {
         @Patch.OnEnter(skipOn = true)

@@ -344,6 +344,7 @@ public final class GpuPatches {
 
     /** GL20.glUseProgram exit. */
     public static void onUseProgram(int program) {
+        if (GlCounts.guard.on) { GlCounts.C[GlCounts.PROGRAM]++; GlPatches.onProgram(program); }
         if (!NoSync.guard.on || !glThread()) return;
         try {
             NoSync.programs.used(program);
@@ -465,7 +466,7 @@ public final class GpuPatches {
     }
 
     @Patch(className = "org.lwjgl.opengl.GL20", methodName = "glUseProgram")
-    @Uses({"bakeNoSync", "bakeNoSyncCheck", "gpuStats"})
+    @Uses({"bakeNoSync", "bakeNoSyncCheck", "gpuStats", "glCounters"})
     public static class UseProgram {
         @Patch.OnExit(suppress = Throwable.class)
         public static void exit(@Patch.Argument(0) int program) { GpuPatches.onUseProgram(program); }

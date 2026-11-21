@@ -29,7 +29,7 @@ public final class StreamPatches {
     }
 
     @Patch(className = "zombie.iso.IsoChunkMap", methodName = "updateInternal")
-    @Uses({"chunkHandoffDivisor", "chunkHandoffFrameBudgetUs"})
+    @Uses({"chunkHandoffDivisor", "chunkHandoffFrameBudgetUs", "spikeSpans"})
     public static class ChunkUpdate {
         @Patch.OnEnter
         public static void enter() { ChunkPacer.enter(); }
@@ -39,7 +39,7 @@ public final class StreamPatches {
     }
 
     @Patch(className = "zombie.iso.IsoChunk", methodName = "doLoadGridsquare")
-    @Uses({"chunkHandoffDivisor", "chunkHandoffFrameBudgetUs"})
+    @Uses({"chunkHandoffDivisor", "chunkHandoffFrameBudgetUs", "spikeSpans"})
     public static class Join {
         @Patch.OnEnter
         public static void enter() { ChunkPacer.joinStart(); }
@@ -92,6 +92,30 @@ public final class StreamPatches {
     public static class Poll {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object queue) { return ChunkPacer.onPoll(queue); }
+    }
+
+    /** spikeSpans: one queued chunk write on the save thread; the wait it causes shows up in the next frame. */
+    @Patch(className = "zombie.iso.ChunkSaveWorker", methodName = "WriteQueuedSave")
+    @Uses("spikeSpans")
+    public static class ChunkSave {
+        public static long startNs;
+
+        @Patch.OnEnter
+        public static void enter() {
+            if (Spans.guard.on) startNs = System.nanoTime();
+        }
+
+        @OnExit(suppress = Throwable.class, onThrowable = Throwable.class)
+        public static void exit() {
+            if (!Spans.guard.on || startNs == 0) return;
+            try {
+                Spans.addOff(Spans.SAVE, startNs, System.nanoTime());
+            } catch (Throwable t) {
+                Spans.guard.fail(t);
+            } finally {
+                startNs = 0;
+            }
+        }
     }
 
     @Patch(className = "zombie.iso.IsoChunkMap", methodName = "<init>")

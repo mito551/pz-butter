@@ -16,6 +16,8 @@ final class EntityTiming {
 
     static final Guard guard = new Guard("entityTiming");
 
+    static boolean on() { return guard.on || Spans.guard.on; }
+
     static final int CLASSIFY = 0, UPDATE = 1, POSTUPDATE = 2, CULL = 3, SIGHT = 4, PHASES = 5;
     static final String[] NAMES = {"classify", "update", "postupdate", "cull", "sight"};
 
@@ -58,7 +60,10 @@ final class EntityTiming {
     /** A phase ends; an end without its begin (the key went on inside the call) is ignored. */
     static void end(int phase, long now) {
         if (depth[phase] <= 0) return;
-        if (--depth[phase] == 0) total[phase] += now - begun[phase];
+        if (--depth[phase] == 0) {
+            total[phase] += now - begun[phase];
+            if (Spans.guard.on) Spans.add(Spans.ENTITY, begun[phase], now);
+        }
     }
 
     /** The frame's zombie count (the cell's list, read when the classify phase ends). */

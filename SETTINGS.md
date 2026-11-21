@@ -146,6 +146,12 @@ The mod creates `~/Zomboid/PZButter.properties` on first start and reads it once
 | `lightVisionOnce` | The lighting pass asks every square's line-of-sight answer once per chunk update instead of asking the same squares and directions again through each diagonal check. Off by default. |
 | `bakeBudgetGpu` | With `bakeBudgetAdaptive`: the bake budget also counts the GPU's time for the frame, from GPU timestamps read three frames later. It never waits for the GPU. Off by default. |
 | `gpuStats` | Diagnostic. Once a minute the console gets what the Plan 9 keys did: mappings saved, storage waits, uploads and storage changes, textures given back, names from the pool, answers from the records, GPU time per frame. With `frameLog`, the same as one line a minute in `Zomboid/pzbutter/gpu.out`. Off by default. |
+| `glCounters` | Diagnostic. Counts what the game asks the GL driver to do each frame (draw calls, vertices, program switches, texture binds, uniform calls, buffer uploads, redundant state calls) in per-thread-free counters published at each swap; the minute line `gl:` prints them. Adds one flag read per GL entry point when on; no GL call is skipped or changed. |
+| `patchTable` | Diagnostic. Prints one line per PZ Butter patch target at startup: `patch: <class>.<method> \| <mode> \| <owner keys> \| <state>`, state `on`, `off`, `yielded` (modCompat switched the owner key off) or `foreign` (another jar replaces the same method). The count line `patches: ...` always prints. |
+| `telemetryBoundPct` | Default 90. The telemetry minute calls the game main-, render- or GPU-bound when that stage takes at least this percent of the frame interval. |
+| `telemetryFreePct` | Default 70. A stage counts as free, so the frame is limited by the cap or vsync, when it takes less than this percent of the frame interval. |
+| `gcPauseStream` | Diagnostic. Prints `gc pause start_ms=<epoch> end_ms=<epoch> duration_ms=<d> gc_id=<id> name=<name>` for every garbage collector pause of 25 ms or more, from a JFR stream (needs `jdk.jfr` in the Java runtime; prints `gc pause stream off: <reason>` and stops otherwise). |
+| `telemetryLevel` | Diagnostic. `off`, `light`, `full` or `deep`. Once a minute one console line and a row of `telemetry.csv` say whether the game is main-, render-, GPU-bound, frame-limited or mixed, the frame time percentiles, what each thread allocated, what the garbage collector did and the host memory. `light` also switches `glCounters` on; `full` adds per-segment GPU time, per-thread CPU and the GC pause stream; `deep` adds what the spike and handler diagnostics register. |
 | `limiterSleep` | The frame limiter sleeps until 0.2 ms before the frame instead of spinning. On by default. |
 | `lowerCpuMode` | Sleeps after each main, lighting and render pass while the window is behind or the game is paused: 1 = paused or behind, 2 = paused and behind, 3 = always (frame cap by sleeping), 4 = never. Off by default. |
 | `renderIdleWait` | The render thread waits for the next frame instead of spinning. Off by default. |
@@ -164,6 +170,9 @@ The mod creates `~/Zomboid/PZButter.properties` on first start and reads it once
 | `luaBudget` | The merged LuaBudget mod. Its rules stay in `Zomboid/LuaBudget.properties`; with no rules it has no effect. On by default. |
 | `luaSkipEmpty` | Do not call Lua functions with an empty body (`function() end`). On by default. |
 | `luaTiming` | Diagnostic. Once a minute, the ten slowest Lua event handlers go to the console, and to `lua.out` with `frameLog`. Off by default. |
+| `luaAdvise` | Names Lua handlers over `luaAdviseMs` per second once per session, with advice only: nothing is throttled. Off by default. |
+| `luaAdviseMs` | The threshold for `luaAdvise`, in ms per second (default `5`, range 1-100). |
+| `luaBoundary` | Diagnostic at `telemetryLevel=deep`: counts every Java method Lua calls, and how often the same one is called twice in a frame (once a minute). Off by default. |
 | `luaRawgetFast` | Lua table reads do one hash lookup instead of two. Measured slower than stock, so off by default. |
 | `luaInternConstants` | Intern the string constants of loaded Lua, so table lookups match by identity first. On by default. |
 | `uiTickStagger` | Run each window's ten-per-second Lua update in its own slot instead of all in one frame. On by default. |
@@ -257,11 +266,15 @@ These keys act only on a multiplayer client; on a server they stay off.
 | `spikeContext` | Diagnostic for the frame log. Each frame over `spikeThresholdMs` is classified by what the player was doing (driving, moving, chunk, menu, uncat) and appended to `Zomboid/pzbutter/spikes.out`; once a minute the counts go to the console (`[PZButter] spikes: ...`). Off by default. |
 | `spikeThresholdMs` | Dev. With `spikeContext`, a frame longer than this many ms is a spike (default `50`). |
 | `spikeContextWindowMs` | Dev. With `spikeContext`, a chunk load or a context menu this many ms before a spike names it (default `750`). |
+| `spikeSpans` | Diagnostic. Named time spans are collected for each frame so a spike names its top three causes; needs a restart while the game runs. Off by default. |
+| `spikeMedianFactor` | With `spikeSpans`, a frame is a spike above `max(spikeThresholdMs, this factor x the recent median frame time)` (default `3`). |
+| `stallCapture` | Diagnostic. A rolling JFR recording keeps the last 45 s of stacks, so a stall of a second or more dumps a profile to `Zomboid/pzbutter/stall` (`stall-0..3.jfr`). Off by default. |
 | `hitchSampler` | Diagnostic for the frame log. A watchdog outside the frame samples the game and render threads while a frame runs far past its recent median, and writes one line per hitch (`frame ms`, main frames, LuaTiming's current function, whether the game thread waits for the render thread, the render thread's deepest frames) to `Zomboid/pzbutter/hitches.out`. Off by default. |
 | `netStats` | Diagnostic. Writes per-packet-type counts and bytes once a second to `Zomboid/pzbutter/net.out` on a client and `net-server.out` on a server. Off by default. |
 | `stallProbe` | Diagnostic. A sleeper outside the game threads writes one line to `Zomboid/pzbutter/stalls.out` when a 2 ms sleep returns 50 ms or more late: how late, safepoint count/time deltas, GC collection deltas per collector, major page-fault delta and `MemAvailable`. Off by default. |
 | `devAutoContinue` | Dev. On the main menu, presses Continue once per process. Off by default. |
 | `devScene` | Dev. `off`/`stand`/`walk`/`drive` scene driver that writes scene.start and scene.end marks; needs a scene. Off by default. |
+| `devSceneSettle` | Dev. `fixed` or `auto`: auto starts the scene when frame time is stable and chunks have loaded, with a 60 s timeout (default `fixed`); needs devScene. |
 | `devSceneSettleSec` | Dev. Seconds after world ready before `scene.start` (default 20); needs devScene. |
 | `devSceneSec` | Dev. Seconds from `scene.start` to `scene.end` (default 60); needs devScene. |
 | `devSceneQuit` | Dev. Quit to desktop 3 s after `scene.end`. Needs devScene. Off by default. |
