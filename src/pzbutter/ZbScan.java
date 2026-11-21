@@ -40,9 +40,17 @@ public final class ZbScan {
     static volatile BiConsumer<Class<?>, String> exposeFn = ZbScan::realExpose;
     static volatile Consumer<Class<?>> globalFn = ZbScan::realGlobal;
     static volatile BiFunction<String, ClassLoader, List<Class<?>>> original = ZbScan::realOriginal;
+    static volatile Supplier<ClassLoader> hitLoader = ZbScan::realHitLoader;
 
     private static final ThreadLocal<Boolean> inner = ThreadLocal.withInitial(() -> false);
     private static final ThreadLocal<Entry> capture = new ThreadLocal<>();
+    private static final java.util.concurrent.atomic.AtomicInteger hits = new java.util.concurrent.atomic.AtomicInteger(), misses = new java.util.concurrent.atomic.AtomicInteger();
+
+    /** One log line at world entry: how many scans came from the cache. */
+    public static void report() {
+        if (hits.get() + misses.get() > 0) say(hits.get() + " scans from the cache, " + misses.get() + " scanned");
+    }
+
     private static final ConcurrentHashMap<String, String> shaMemo = new ConcurrentHashMap<>();
     private static volatile String realZbShaMemo;
 
@@ -53,11 +61,12 @@ public final class ZbScan {
         if (inner.get()) return null;
         String key;
         try {
-            if (!guard.on || pkg == null || loader == null) return null;
+            if (!guard.on || pkg == null || loader != null) return null;   // only the classpath scan (null loader) is keyed
             key = keyOf(pkg);
-            List<Class<?>> hit = tryHit(key, loader);
-            if (hit != null) return hit;
-        } catch (Throwable t) { guard.fail(t); return null; }
+            List<Class<?>> hit = tryHit(key, hitLoader.get());
+            if (hit != null) { hits.incrementAndGet(); return hit; }
+        } catch (Throwable t) { fail(t); return null; }
+        misses.incrementAndGet();
         Entry cap = new Entry(new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
         List<Class<?>> res;
         inner.set(true);
@@ -68,7 +77,7 @@ public final class ZbScan {
             List<String> names = new ArrayList<>();
             for (Class<?> c : res) names.add(c.getName());
             write(key, new Entry(names, cap.lua(), cap.globals()));
-        } catch (Throwable t) { guard.fail(t); }
+        } catch (Throwable t) { fail(t); }
         return res;
     }
 
@@ -107,6 +116,9 @@ public final class ZbScan {
         }
         return patches;
     }
+
+    /** Every failure is logged once with its cause (the guard only speaks at the 5th). */
+    private static void fail(Throwable t) { say("failure: " + t); guard.fail(t); }
 
     private static void say(String s) { try { Log.say("zbScanCache: " + s); } catch (Throwable ignored) {} }
 
@@ -178,6 +190,12 @@ public final class ZbScan {
             if (known != null) for (Path p : known) if (!cp.contains(p)) cp.add(p);
             return cp;
         } catch (Exception e) { throw new IllegalStateException(e); }
+    }
+
+    /** The loader ClassGraph's loadClass tries first with no override: the context loader, else the system one (ZB puts mod jars on it). */
+    static ClassLoader realHitLoader() {
+        ClassLoader c = Thread.currentThread().getContextClassLoader();
+        return c != null ? c : ClassLoader.getSystemClassLoader();
     }
 
     static String realZbSha() {

@@ -15,6 +15,7 @@ public final class ZbHooks {
             loadModsAt = System.currentTimeMillis();
             BootSampler.mark("zb.loadMods");
             BootDirPatches.startWalk(ids, true);
+            if (Settings.flag("zbSeamProbe") || Settings.flag("bootSampler")) Log.say("zb seam status " + new java.util.TreeMap<>(ZbTransform.status));
             if (Settings.flag("zbSeamProbe")) {
                 for (String l : ZbTransform.probe) Log.say(l);
                 Log.say("zb loadMods enter (" + (ids == null ? -1 : ids.size()) + " ids)");

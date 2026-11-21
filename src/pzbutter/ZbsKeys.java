@@ -45,6 +45,15 @@ public final class ZbsKeys {
     static volatile Supplier<File> cacheFile = () -> Dirs.state("zbskeys.txt");
     static volatile Supplier<String> zbSha = ZbScan::realZbSha;
 
+    private static final java.util.concurrent.atomic.AtomicInteger live = new java.util.concurrent.atomic.AtomicInteger(), failed = new java.util.concurrent.atomic.AtomicInteger(),
+        fromCache = new java.util.concurrent.atomic.AtomicInteger(), prefetchedN = new java.util.concurrent.atomic.AtomicInteger();
+
+    /** One log line at world entry. */
+    public static void report() {
+        if (live.get() + failed.get() + fromCache.get() + prefetchedN.get() > 0)
+            try { Log.say("zbs keys: " + prefetchedN.get() + " authors prefetched, " + live.get() + " pages read, " + failed.get() + " failed, " + fromCache.get() + " from the cache"); } catch (Throwable ignored) {}
+    }
+
     private record Cached(long at, List<String> keys) {}
 
     private static final ThreadLocal<Boolean> inFetch = ThreadLocal.withInitial(() -> false), inVerify = ThreadLocal.withInitial(() -> false), inContext = ThreadLocal.withInitial(() -> false);
@@ -76,7 +85,7 @@ public final class ZbsKeys {
                 if (f != null) {
                     try { return f.get(); } catch (ExecutionException failed) { /* the live fetch below raises what stock would */ }
                 }
-            } catch (Throwable t) { par.fail(t); }
+            } catch (Throwable t) { fail(par, t); }
         }
         return live(k, sid);
     }
@@ -89,7 +98,7 @@ public final class ZbsKeys {
         String served = servedFromCache.get();
         servedFromCache.remove();
         if (served == null || isPass.test(r)) return r;
-        try { drop(served); forceLive.add(served); } catch (Throwable t) { cache.fail(t); return r; }
+        try { drop(served); forceLive.add(served); } catch (Throwable t) { fail(cache, t); return r; }
         return call(jar, zbs, s, sid, known);
     }
 
@@ -106,8 +115,13 @@ public final class ZbsKeys {
         inContext.set(true);
         try { ctx = realContext(items); }
         finally { inContext.set(false); }
-        try { prefetch(sidsOf(ctx)); } catch (Throwable t) { par.fail(t); }
+        try { prefetch(sidsOf(ctx)); } catch (Throwable t) { fail(par, t); }
         return ctx;
+    }
+
+    private static void fail(Guard g, Throwable t) {
+        try { Log.say("zbs keys failure: " + t); } catch (Throwable ignored) {}
+        g.fail(t);
     }
 
     // ---- fetch, prefetch, cache ----
@@ -117,8 +131,12 @@ public final class ZbsKeys {
         inFetch.set(true);
         try {
             List<String> r = fetcher.fetch(sid);
+            live.incrementAndGet();
             store(k, r);
             return r;
+        } catch (Exception e) {
+            failed.incrementAndGet();
+            throw e;
         } finally { inFetch.set(false); }
     }
 
@@ -133,6 +151,7 @@ public final class ZbsKeys {
         for (Object sid : sids) {
             String k = sid.toString();
             if (fresh(k) != null) continue;
+            prefetchedN.incrementAndGet();
             prefetched.computeIfAbsent(k, x -> CompletableFuture.supplyAsync(() -> {
                 try { return live(k, sid); }
                 catch (Exception e) { throw new java.util.concurrent.CompletionException(e); }
@@ -171,7 +190,7 @@ public final class ZbsKeys {
 
     private static List<String> fromCache(String k) {
         List<String> c = fresh(k);
-        if (c != null) servedFromCache.set(k);
+        if (c != null) { servedFromCache.set(k); fromCache.incrementAndGet(); }
         return c;
     }
 

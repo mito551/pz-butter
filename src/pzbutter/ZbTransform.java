@@ -49,7 +49,10 @@ final class ZbTransform implements ClassFileTransformer {
 
     /** A site key may name several settings keys joined by '|'; any one that is on arms the site. */
     static boolean armed(String key) {
-        for (String k : key.split("\\|")) if (Settings.flag(k)) return true;
+        for (String k : key.split("\\|")) {
+            var def = Keys.BY_NAME.get(k);
+            if (def != null && def.type() == Keys.Type.NUM ? Settings.num(k, 0, 0, Integer.MAX_VALUE) > 0 : Settings.flag(k)) return true;   // a number key arms the site when above 0
+        }
         return false;
     }
 

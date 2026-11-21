@@ -21,6 +21,7 @@ final class ZbScanTest {
         jarChangeMisses();
         zbHashChangeMisses();
         keyOff();
+        loaderGivenIsStock();
         prefixSitesVerify();
     }
 
@@ -56,6 +57,7 @@ final class ZbScanTest {
             ZbScan.zbSha = () -> sha;
             ZbScan.exposeFn = (c, n) -> events.add("expose " + c.getName() + " " + n);
             ZbScan.globalFn = c -> events.add("global " + c.getName());
+            ZbScan.hitLoader = () -> loader;
             ZbScan.original = (pkg, l) -> {
                 calls++;
                 ZbScan.onExpose(load("t.p.B"), "LuaB");   // what the stock scan does through the exposeClass site
@@ -70,7 +72,7 @@ final class ZbScanTest {
             try { return Class.forName(n, false, loader); } catch (ClassNotFoundException e) { throw new RuntimeException(e); }
         }
 
-        @SuppressWarnings("unchecked") List<Class<?>> patches() { return (List<Class<?>>) ZbScan.patches("t.p", loader); }
+        @SuppressWarnings("unchecked") List<Class<?>> patches() { return (List<Class<?>>) ZbScan.patches("t.p", null); }   // ZombieBuddy passes a null loader: the classpath scan
 
         void close() throws Exception {
             loader.close();
@@ -79,6 +81,7 @@ final class ZbScanTest {
             ZbScan.exposeFn = ZbScan::realExpose;
             ZbScan.globalFn = ZbScan::realGlobal;
             ZbScan.original = ZbScan::realOriginal;
+            ZbScan.hitLoader = ZbScan::realHitLoader;
             Settings.load(SelfTest.write("enabled=true\n"));
             ZbScan.guard.arm();
         }
@@ -142,10 +145,19 @@ final class ZbScanTest {
             Settings.load(SelfTest.write("enabled=true\n"));
             ZbScan.guard.arm();
             int files = Dirs.out("zbscan").list() == null ? 0 : Dirs.out("zbscan").list().length;
-            assert ZbScan.patches("t.p", r.loader) == null : "off: the original runs";
+            assert ZbScan.patches("t.p", null) == null : "off: the original runs";
             assert r.calls == 0;
             String[] after = Dirs.out("zbscan").list();
             assert (after == null ? 0 : after.length) == files : "no disk touched";
+        } finally { r.close(); }
+    }
+
+    /** A given loader scans that loader's own URLs, which the key does not cover: stock, nothing read or written. */
+    static void loaderGivenIsStock() throws Exception {
+        Rig r = on("t.p.A", "t.p.B", "t.p.C");
+        try {
+            assert ZbScan.patches("t.p", r.loader) == null && r.calls == 0;
+            assert Dirs.out("zbscan").list() == null || !new java.io.File(Dirs.out("zbscan"), ZbScan.keyOf("t.p") + ".txt").exists();
         } finally { r.close(); }
     }
 

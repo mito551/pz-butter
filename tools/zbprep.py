@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Prepare ZombieBuddy for a measured run of this checkout's build (user-approved 2026-11-20).
-  zbprep.py on ID...   back up config.json (and mod_approvals.json) once, drop PZOptPreloader from preload_mods,
+  zbprep.py on ID...   back up config.json (and mod_approvals.json) once, drop PZOptPreloader from preload_mods, register PZButter there,
                        and approve the installed jar of each mod ID (PZButter, PZButter_Viewpoint, ...) by its SHA-256
   zbprep.py off        restore config.json from the backup (approvals stay: they are hashes of our own builds)
 PZ_DIR defaults to the Steam library under ~/.steam."""
@@ -26,6 +26,9 @@ def on(ids):
             shutil.copy2(p, p + ".p30.bak")
     c = json.load(open(CFG))
     c["preload_mods"].pop("PZOptPreloader", None)
+    if "PZButter" in ids:   # a first registration only takes effect on the next start: write it so the first run already has PZ Butter
+        base = "C:\\users\\steamuser\\Zomboid\\mods\\PZButter\\42\\"
+        c["preload_mods"].setdefault("PZButter", {"infPath": base + "mod.info", "jarPath": base + "media\\java\\common\\PZButter.jar"})
     json.dump(c, open(CFG, "w"), indent=2)
     a = json.load(open(APPR))
     have = {(e["id"], e.get("jar_hash")) for e in a["mods"]}

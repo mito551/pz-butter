@@ -25,7 +25,7 @@ one() {   # arm outdir
     local arm="$1" dir="$2"
     echo "[ab] $(date +%T) start $arm -> $dir"
     # shellcheck disable=SC2086
-    tools/run.sh --scene S2 --list full --save "$SAVE" --add-mod PZButter --remove-mod PZOptPreloader ${MODS[$arm]:-} \
+    tools/run.sh --scene S2 --list full --save "$SAVE" --add-mod PZButter --remove-mod PZOptPreloader --remove-mod SizeMatter --remove-mod PZButter_SizeMatter ${MODS[$arm]:-} \
         --props "${PROPS[$arm]}" --timeout 1800 --out "$dir" > "$OUT/log-$arm-$(date +%H%M%S).txt" 2>&1
     local rc=$?
     echo "[ab] $(date +%T) done $arm rc=$rc"

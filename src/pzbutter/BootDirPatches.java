@@ -92,12 +92,14 @@ public final class BootDirPatches {
     }
 
     @Patch(className = "zombie.gameStates.IngameState", methodName = "enter")
-    @Uses({"bootSampler", "bootDirCache"})
+    @Uses({"bootSampler", "bootDirCache"})   // the two reports only read counters
     public static class WorldEnter {
         @Patch.OnEnter
         public static void enter() {
             try {
                 BootSampler.mark("world.enter");
+                ZbScan.report();
+                ZbsKeys.report();
                 BootDirs.end("world");
             } catch (Throwable t) { BootDirs.guard.fail(t); }
         }
