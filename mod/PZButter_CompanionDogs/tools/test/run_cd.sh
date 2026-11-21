@@ -2,7 +2,7 @@
 # Task 6 checks: override equivalence, build asserts, upstream patches apply. Run from anywhere.
 set -u
 cd "$(dirname "$0")/../.."
-ORIG=/home/mitori/Sonic/SteamLibrary/steamapps/workshop/content/108600/3740052292/mods/CompanionDogs/42/media/lua
+ORIG=${PZ_WORKSHOP:-$HOME/.steam/steam/steamapps/workshop/content/108600}/3740052292/mods/CompanionDogs/42/media/lua
 FAIL=0
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
@@ -34,7 +34,7 @@ for p in upstream/perf-*.patch; do
 done
 
 luac -p 42/media/lua/server/CompanionDogs/combat/Threat.lua 42/media/lua/server/systems/CompanionDogs_Hunting.lua \
-  42/media/lua/server/systems/CompanionDogs_Feed.lua 42/media/lua/server/CompanionDogs_Companion.lua \
+  42/media/lua/server/CompanionDogs_Companion.lua \
   42/media/lua/shared/CD_PerfNear.lua || FAIL=1
 
 if [ "$FAIL" -ne 0 ]; then echo "FAILURES"; exit 1; fi

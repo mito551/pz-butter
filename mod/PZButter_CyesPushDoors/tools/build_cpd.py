@@ -177,6 +177,31 @@ end
 '''
 
 
+SERVER_HEADER = '''--[[
+    CPD_Perf build of CyesPushDoors_Server.lua. Same behaviour, no idle work per tick.
+    It replaces the original at the same path because the pending-door queues are file-local.
+    Regenerate with tools/build_cpd.py after every update of Cye's Push Doors.
+
+      CPD-7  onTick returns at once while every queue it walks is empty: with nothing
+             pending the original only read the clock, walked empty tables and built a
+             strength snapshot no ready client received. Queues: pendingDoors,
+             doorCooldowns, forcedOpeningCooldowns, playerStrengthDoorLocks,
+             playerStrengthSnapshotRequests, playerStrengthReadyClients (file-local),
+             CPD._pendingZombieDamage and CPD._pendingZombieNetworkVerify (Core).
+             Any entry added by a command or by the game reopens the gate next tick.
+]]
+
+do
+    local m = getModInfoByID and getModInfoByID("CyesPushDoors")
+    local v = m and m:getModVersion()
+    if v and v ~= "@VERSION@" then
+        print("[CPD_Perf] WARNING: Cye's Push Doors is " .. tostring(v) .. ", this override was built from @VERSION@; regenerate CPD_Perf with tools/build_cpd.py")
+    end
+end
+
+'''
+
+
 def built_version():
     for line in open(os.path.join(SRC, "..", "..", "mod.info"), encoding="utf-8"):
         if line.startswith("modversion="):
@@ -254,29 +279,217 @@ end''')
     return HOOK_HEADER.replace("@VERSION@", built_version())
 
 
+FORCED_HEADER = '''--[[
+    CPD_Perf build of CyesPushDoors/ForcedOpening.lua. Same behaviour, far fewer key polls.
+    It replaces the original at the same path because inputDown/chord are file-local.
+    Regenerate with tools/build_cpd.py after every update of Cye's Push Doors.
+
+      CPD-8  with a keyboard chord, updateForcedOpeningInput polls only from one chord key
+             press (OnKeyStartPressed, left/right halves of a modifier both match) to the
+             release of the chord, instead of every tick. Mouse chords keep the original
+             per-tick polling. A capture, a capture cancel, a chord load and a rebind each
+             re-arm one polling pass, so keys already held when the chord changes are seen.
+]]
+
+do
+    local m = getModInfoByID and getModInfoByID("CyesPushDoors")
+    local v = m and m:getModVersion()
+    if v and v ~= "@VERSION@" then
+        print("[CPD_Perf] WARNING: Cye's Push Doors is " .. tostring(v) .. ", this override was built from @VERSION@; regenerate CPD_Perf with tools/build_cpd.py")
+    end
+end
+
+'''
+
+
+def forced(rep, between):
+    rep('''local chordLatched = false
+local chordButtonOption = nil''', '''local chordLatched = false
+local chordPollUntilRelease = true
+local chordButtonOption = nil''')
+    rep('''    local bothDown = inputDown(chord.first) and inputDown(chord.second)
+    if not bothDown then
+        chordLatched = false
+        return
+    end
+    if chordLatched then return end''', '''    -- PZ Butter: CPD-8 -- a keyboard chord needs polling only from one key press to its
+    -- release; onChordKeyStart (OnKeyStartPressed) raises the flag, the release clears it
+    if not chordPollUntilRelease
+            and chord.first.kind == "key" and chord.second.kind == "key" then
+        return
+    end
+
+    local bothDown = inputDown(chord.first) and inputDown(chord.second)
+    if not bothDown then
+        chordLatched = false
+        chordPollUntilRelease = false
+        return
+    end
+    if chordLatched then return end''')
+    rep('''local function captureKeyFromMenus(keyCode)
+    if not captureActive then return end''', '''-- PZ Butter: CPD-8 -- match a key press against a chord part; inputDown accepts either
+-- half of a modifier, so the match does too
+local function chordKeyMatches(part, keyCode)
+    if part.kind ~= "key" then return false end
+    local code = tonumber(part.code)
+    if code == nil then return false end
+    if keyCode == code then return true end
+    for i = 1, #MODIFIER_KEY_PAIRS do
+        local pair = MODIFIER_KEY_PAIRS[i]
+        if code == pair.left or code == pair.right then
+            return keyCode == pair.left or keyCode == pair.right
+        end
+    end
+    return false
+end
+
+local function onChordKeyStart(keyCode)
+    if captureActive then return end
+    keyCode = tonumber(keyCode)
+    if keyCode == nil then return end
+    if chordKeyMatches(chord.first, keyCode) or chordKeyMatches(chord.second, keyCode) then
+        chordPollUntilRelease = true
+    end
+end
+
+local function captureKeyFromMenus(keyCode)
+    if not captureActive then return end''')
+    rep('''if Events and Events.OnKeyStartPressed then
+    Events.OnKeyStartPressed.Add(captureKeyFromMenus)
+end''', '''if Events and Events.OnKeyStartPressed then
+    Events.OnKeyStartPressed.Add(captureKeyFromMenus)
+    Events.OnKeyStartPressed.Add(onChordKeyStart)
+end''')
+    rep('    if loadedChord then chord = loadedChord end',
+        '    if loadedChord then chord = loadedChord; chordPollUntilRelease = true end')
+    rep('''    chord = captured
+    captureActive = false''', '''    chord = captured
+    chordPollUntilRelease = true
+    captureActive = false''')
+    rep('''    if not captureActive then return false end
+    captureActive = false
+    captureStartedAt = 0''', '''    if not captureActive then return false end
+    captureActive = false
+    chordPollUntilRelease = true
+    captureStartedAt = 0''')
+    return FORCED_HEADER.replace("@VERSION@", built_version())
+
+
+def server(rep, between):
+    # CPD-7 variant B: a combined counter of non-empty file-local queues, kept exact by
+    # cpdSet at every write; the two Core-owned tables stay as pairs-probes.
+    rep('local lastPlayerStrengthSnapshotAt = 0', '''local lastPlayerStrengthSnapshotAt = 0
+
+-- PZ Butter: CPD-7 (variant B) -- cpdFilledQueues counts the non-empty file-local queues;
+-- cpdSet maintains it at every write (nil/non-nil transition). The two Core-owned tables
+-- stay probed here: their writes live in Core.lua, outside this override.
+local cpdFilledQueues = 0
+local function cpdSet(t, key, value)
+    if (t[key] == nil) == (value == nil) then
+        t[key] = value
+        return
+    end
+    if value == nil then cpdFilledQueues = cpdFilledQueues - 1 else cpdFilledQueues = cpdFilledQueues + 1 end
+    t[key] = value
+end''')
+    rep('pendingDoors[doorKey] = nil', 'cpdSet(pendingDoors, doorKey, nil)', 4)
+    rep('doorCooldowns[doorKey] = now', 'cpdSet(doorCooldowns, doorKey, now)', 4)
+    rep('pendingDoors[key] = nil', 'cpdSet(pendingDoors, key, nil)', 2)
+    rep('pendingDoors[key] = pending', 'cpdSet(pendingDoors, key, pending)')
+    rep('doorCooldowns[key] = now', 'cpdSet(doorCooldowns, key, now)')
+    rep('doorCooldowns[key] = nil', 'cpdSet(doorCooldowns, key, nil)')
+    rep('forcedOpeningCooldowns[key] = nil', 'cpdSet(forcedOpeningCooldowns, key, nil)')
+    rep('forcedOpeningCooldowns[pKey] = now', 'cpdSet(forcedOpeningCooldowns, pKey, now)')
+    rep('playerStrengthDoorLocks[key] = nil', 'cpdSet(playerStrengthDoorLocks, key, nil)', 2)
+    rep('playerStrengthDoorLocks[lockKey] = nil', 'cpdSet(playerStrengthDoorLocks, lockKey, nil)')
+    rep('''playerStrengthDoorLocks[playerStrengthDoorLockKey(player, door)] = {
+        desiredOpen = canonicalOpen,
+        expiresAt = now + playerStrengthDoorLockDurationMs(),
+        player = player,
+        door = door,
+        doorKey = doorKey,
+        transition = transition,
+    }''', '''cpdSet(playerStrengthDoorLocks, playerStrengthDoorLockKey(player, door), {
+        desiredOpen = canonicalOpen,
+        expiresAt = now + playerStrengthDoorLockDurationMs(),
+        player = player,
+        door = door,
+        doorKey = doorKey,
+        transition = transition,
+    })''')
+    rep('playerStrengthSnapshotRequests[key] = nil', 'cpdSet(playerStrengthSnapshotRequests, key, nil)')
+    rep('playerStrengthSnapshotRequests[key] = now', 'cpdSet(playerStrengthSnapshotRequests, key, now)')
+    rep('playerStrengthReadyClients[key] = true', 'cpdSet(playerStrengthReadyClients, key, true)', 2)
+    rep('if online[key] ~= true then playerStrengthReadyClients[key] = nil end',
+        'if online[key] ~= true then cpdSet(playerStrengthReadyClients, key, nil) end')
+    rep('''local function onTick()
+    CPD.updatePendingZombieDamage()
+    processPendingDoors()
+end''', '''local function onTick()
+    -- PZ Butter: CPD-7 (variant B) -- one integer compare while the file-local queues are
+    -- empty, plus a probe of the two Core-owned tables
+    if cpdFilledQueues == 0 then
+        local idle = true
+        for _ in pairs(CPD._pendingZombieDamage) do idle = false end
+        if idle then for _ in pairs(CPD._pendingZombieNetworkVerify) do idle = false end end
+        if idle then return end
+    end
+    CPD.updatePendingZombieDamage()
+    processPendingDoors()
+end''')
+    return SERVER_HEADER.replace("@VERSION@", built_version())
+
+
 def options(rep, between):
-    header = '''-- CPD_Perf build of CyesPushDoors_ModOptions.lua: refreshFeedbackBinding is throttled in
--- game (every 4 frames); in the menus it still runs every frame. Regenerate with
+    header = '''-- CPD_Perf build of CyesPushDoors_ModOptions.lua: refreshFeedbackBinding runs only while the
+-- game's options screen is visible (or while a shortcut capture is going on), and with the
+-- MainOptions class present it is registered on OnPreUIDraw only for that time too (CPD-10:
+-- every show/hide ends in setVisible on the one MainOptions instance). Regenerate with
 -- tools/build_cpd.py after every update of Cye's Push Doors.
 
 '''
     rep('''if Events.OnPreUIDraw then
     Events.OnPreUIDraw.Add(refreshFeedbackBinding)
-elseif Events.OnTick then''', '''local feedbackFrame = 0
-local function throttledFeedbackBinding()
-    local inGame = getPlayer and getPlayer() ~= nil
-    if inGame then
-        feedbackFrame = feedbackFrame + 1
-        if feedbackFrame % 4 ~= 0 then return end
+elseif Events.OnTick then''', '''local function throttledFeedbackBinding()
+    if not forcedOpeningCaptureGuard then
+        local mo = MainOptions and MainOptions.instance
+        if mo and mo.javaObject and not mo:getIsVisible() then return end
     end
     refreshFeedbackBinding()
 end
 
-if Events.OnPreUIDraw then
+-- CPD-10: register the handler only while the screen is shown or a capture runs.
+-- throttledFeedbackBinding keeps CPD-5's visibility test as the safety net, so a stale
+-- registration costs one dispatch, and without the MainOptions class the handler stays
+-- registered (the CPD-5 behaviour).
+local pzbHandlerOn = false
+local function pzbSyncRegistration(shown)
+    if shown or forcedOpeningCaptureGuard then
+        if not pzbHandlerOn then
+            Events.OnPreUIDraw.Add(throttledFeedbackBinding)
+            pzbHandlerOn = true
+        end
+    elseif pzbHandlerOn then
+        Events.OnPreUIDraw.Remove(throttledFeedbackBinding)
+        pzbHandlerOn = false
+    end
+end
+
+if Events.OnPreUIDraw and MainOptions and type(MainOptions.setVisible) == "function" then
+    local pzbInheritedSetVisible = MainOptions.setVisible
+    function MainOptions:setVisible(visible, ...)
+        pzbInheritedSetVisible(self, visible, ...)
+        pzbSyncRegistration(visible == true)
+    end
+    print("[PZButter_CyesPushDoors] CPD-10 on")
+elseif Events.OnPreUIDraw then
     Events.OnPreUIDraw.Add(throttledFeedbackBinding)
+    print("[PZButter_CyesPushDoors] CPD-10 off (no MainOptions class)")
 elseif Events.OnTick then''')
     return header
 
 
 edit("shared/CyesPushDoors/Hook.lua", hook)
+edit("client/CyesPushDoors/ForcedOpening.lua", forced)
+edit("server/CyesPushDoors_Server.lua", server)
 edit("client/CyesPushDoors_ModOptions.lua", options)

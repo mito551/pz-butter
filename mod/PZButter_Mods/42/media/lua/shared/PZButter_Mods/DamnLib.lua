@@ -41,7 +41,30 @@ end
 function Damn.add(self, ...)
     local result = { originalAdd(self, ...) }
     dirty = true
+    Damn.feed()
     return unpack(result)
+end
+
+-- KP-5 Tier B: keep Java's copy of the spawn index current and (re)bind damnlib's square handler.
+-- Prints only when the outcome changes, so repeated installs stay quiet.
+local lastSkipLine
+function Damn.feed()
+    if not PZButter.damnAdd then return end
+    local spawns = DAMN and DAMN.Spawns
+    if not spawns or spawns.checkSquare ~= Damn.check then
+        PZButter.damnClear()   -- the skip is safe only around our own check
+        return
+    end
+    PZButter.damnClear()
+    for key in pairs(byLocation or {}) do
+        local x, y = string.match(key, "^(-?%d+)_(-?%d+)$")
+        if not x then return end   -- the index stays empty and unbound
+        PZButter.damnAdd(tonumber(x), tonumber(y))
+    end
+    local ok, why = PZButter.damnBind()
+    local line = ok and "[PZButter_DamnLib] native square skip on"
+        or "[PZButter_DamnLib] native square skip off (" .. tostring(why) .. ")"
+    if line ~= lastSkipLine then print(line) lastSkipLine = line end
 end
 
 -- Returns true when both functions are ours afterwards, false and untouched otherwise. A function that is already our
@@ -56,6 +79,7 @@ function Damn.install()
     local wrapped = false
     if spawns.checkSquare ~= Damn.check then
         local file = PZButter.Fix.origin(spawns.checkSquare)
+        -- never wrap another mod's wrapper of checkSquare: it may already call Damn.check (endless recursion)
         if not (file and file:match("/damn_spawns%.lua$")) then
             print("[PZButter_DamnLib] off (not DAMN_Spawns.lua)")
             return false
@@ -80,6 +104,7 @@ function Damn.install()
         for _ in pairs(spawns.byLocation or {}) do n = n + 1 end   -- x_y keys: # would read 0
         print("[PZButter_DamnLib] on, " .. n .. " locations")
     end
+    Damn.feed()
     return true
 end
 

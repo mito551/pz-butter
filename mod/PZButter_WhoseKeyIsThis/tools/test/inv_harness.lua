@@ -1,6 +1,6 @@
-local ORIG = "/home/mitori/Sonic/SteamLibrary/steamapps/workshop/content/108600/3784348098/mods/WhoseKeyIsThis/42/media/lua/client/WKT_InventoryMark.lua"
+local ORIG = (os.getenv("PZ_WORKSHOP") or (os.getenv("HOME") .. "/.steam/steam/steamapps/workshop/content/108600")) .. "/3784348098/mods/WhoseKeyIsThis/42/media/lua/client/WKT_InventoryMark.lua"
 local OVR = "42/media/lua/client/WKT_InventoryMark.lua"
-local PERF = "/home/mitori/Zomboid/mods/WKT_Perf/42/media/lua/client/WKT_PerfPatch.lua"
+local PERF = "42/media/lua/client/WKT_PerfPatch.lua"   -- run from the mod folder (run_inv.sh does)
 
 local results, failures = {}, 0
 local function check(name, ok, detail)
@@ -132,7 +132,7 @@ local function test_star_equivalent_and_cached()
 end
 
 -- original functions, read from the installed WKT_Shared.lua (not copied)
-local SHARED = "/home/mitori/Sonic/SteamLibrary/steamapps/workshop/content/108600/3784348098/mods/WhoseKeyIsThis/42/media/lua/shared/WKT_Shared.lua"
+local SHARED = (os.getenv("PZ_WORKSHOP") or (os.getenv("HOME") .. "/.steam/steam/steamapps/workshop/content/108600")) .. "/3784348098/mods/WhoseKeyIsThis/42/media/lua/shared/WKT_Shared.lua"
 local function sharedChunk(from, to)
   local f = assert(io.open(SHARED)); local src = f:read("*a"):gsub("\r\n", "\n"); f:close()
   local a = assert(src:find(from, 1, true), from)

@@ -12,6 +12,8 @@
           the list with a new table every frame)
       U1  iso->screen is affine at a fixed height, so the projection is
           measured three times per frame and everything else is arithmetic
+      WKT-11  WKT.showing answers from a memo cleared wherever N1 clears
+           its mopt cache; sandbox rules do not change mid-session
 
     The original file keeps its locals (arrowStandoff, aimPoint,
     drawGroundArrow, animatedLabelPos), which a patch cannot reach, so
@@ -65,9 +67,11 @@ local MOPT_TTL_MS = 500
 
 local origMopt = WKT.mopt
 local moptValue, moptDefault, moptHas = {}, {}, {}
+local showMemo = {}
 
 local function clearMopt()
     moptValue, moptDefault, moptHas = {}, {}, {}
+    showMemo = {}
 end
 
 function WKT.mopt(id, default)
@@ -77,6 +81,25 @@ function WKT.mopt(id, default)
     local value = origMopt(id, default)
     moptValue[id], moptDefault[id], moptHas[id] = value, default, true
     return value
+end
+
+-- WKT-11: showing(what) is opt(what.rule) and mopt(what.option); with N1
+-- both answers live in tables, so the whole thing is remembered until the
+-- next clearMopt. The `what` tables are the mod's own constants.
+local origShowing = WKT.showing
+if type(origShowing) ~= "function" then
+    -- no return here: the patches below this one must still install
+    print("[PZButter_WhoseKeyIsThis] WKT-11 off (WKT.showing missing; WKT_Shared.lua changed)")
+else
+    function WKT.showing(what)
+        if what == nil then return false end
+        local v = showMemo[what]
+        if v ~= nil then return v end
+        v = origShowing(what) == true
+        showMemo[what] = v
+        return v
+    end
+    print("[PZButter_WhoseKeyIsThis] WKT-11 on")
 end
 
 -- OnTickEvenPaused fires every frame, paused or not, so options changed from

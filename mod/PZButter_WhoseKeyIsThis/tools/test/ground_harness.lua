@@ -1,6 +1,6 @@
 -- Task 2: the WKT_Perf ground-key override next to the original, on the same stub world.
 -- Run from WKT_Perf/: lua tools/test/ground_harness.lua
-local ORIG = "/home/mitori/Sonic/SteamLibrary/steamapps/workshop/content/108600/3784348098/mods/WhoseKeyIsThis/42/media/lua/client/WKT_GroundKeys.lua"
+local ORIG = (os.getenv("PZ_WORKSHOP") or (os.getenv("HOME") .. "/.steam/steam/steamapps/workshop/content/108600")) .. "/3784348098/mods/WhoseKeyIsThis/42/media/lua/client/WKT_GroundKeys.lua"
 local OVR = "42/media/lua/client/WKT_GroundKeys.lua"
 
 local results, failures = {}, 0

@@ -74,10 +74,25 @@ end
 
 '''
 
+# The window's zombies come from CD.PerfNear, filtered with the original's owner-aware test; hostile dogs
+# (CD.hdSet) are not zombies, so they are added from that set with the same window test.
+THREAT_SCAN = '''    local owner = CD.getOwnerPlayer(animal)
+    local list = CD.PerfNear.zombies(animal, cx, cy, z, R, function(o) return isCombatThreat(o, owner) end)
+    for o in pairs(CD.hdSet or {}) do
+        if not instanceof(o, "IsoZombie") and o:isExistInTheWorld() and math.floor(o:getZ()) == z
+                and math.abs(math.floor(o:getX()) - cx) <= R and math.abs(math.floor(o:getY()) - cy) <= R
+                and isCombatThreat(o, owner) then
+            list[#list + 1] = o
+        end
+    end
+'''
+
+
 def threat(rep, between):
-    between('    local cell = getCell()\n    if not cell then return {} end\n    local list = {}\n    CD.perfCount(perfKey or "sq.zombies", (2 * R + 1) * (2 * R + 1))\n    for dx = -R, R do',
+    between('    local cell = getCell()\n    if not cell then return {} end\n    local list = {}\n    local owner = CD.getOwnerPlayer(animal)\n'
+            '    CD.perfCount(perfKey or "sq.zombies", (2 * R + 1) * (2 * R + 1))\n    for dx = -R, R do',
             '    CD.zbox[id] = { seq = CD.zseq, cx = cx, cy = cy, z = z, R = R, list = list }',
-            '    local list = CD.PerfNear.zombies(animal, cx, cy, z, R)\n')
+            THREAT_SCAN)
     return HOOK_HEADER.replace("@VERSION@", built_version())
 
 
@@ -108,108 +123,46 @@ def hunting(rep, between):
     return HOOK_HEADER.replace("@VERSION@", built_version())
 
 
-FINDTROUGH = '''local troughZoneCalls = {}
-
-local function cfgIs(key)
-    local c = rawget(_G, "CD_PerfPatchConfig")
-    return type(c) == "table" and c[key] == true
-end
-
-local function findTroughNear(animal, radius, wantFood, wantWater)
-    local cell = getCell()
-    if not cell then return nil end
-    local breedKey = CD.getBreed(animal)
-    local ax = math.floor(animal:getX())
-    local ay = math.floor(animal:getY())
-    local az = math.floor(animal:getZ())
-    local R = math.ceil(radius)
-    local id = animal:getOnlineID()
-    local calls = (troughZoneCalls[id] or 0) + 1
-    troughZoneCalls[id] = calls
-    -- ranch fast path, off unless CD_PerfPatchConfig.troughZone == true: the engine's own list
-    -- of the troughs in the dog's animal zones. It can pick a zone trough over a closer dish
-    -- (every 3rd search per dog still does the full one), and the search is already throttled.
-    local dzones = cfgIs("troughZone") and calls % 3 ~= 0 and animal:getConnectedDZone()
-    if dzones and dzones:size() > 0 then
-        local list = animal:getBehavior():getRandomTroughList()
-        local best, bestKind, bestDist = nil, nil, radius + 1
-        local bx, by, bz
-        for i = 0, list:size() - 1 do
-            local o = list:get(i)
-            if math.floor(o:getZ()) == az then
-                local kind
-                if wantFood and troughHasFood(o, breedKey) then kind = "food"
-                elseif wantWater and troughHasWater(o) then kind = "water" end
-                if kind then
-                    local dist = CD.dist2D(animal, o)
-                    if dist <= radius and dist < bestDist then
-                        best, bestKind, bestDist = o, kind, dist
-                        bx, by, bz = o:getX(), o:getY(), o:getZ()
-                    end
-                end
-            end
-        end
-        if best then return best, bestKind, bx, by, bz, false, nil end
-    end
-
-    -- troughs and dishes in the original's visiting order (square by square, troughs first),
-    -- so equal distances resolve the same way
-    local items = CD.PerfNear.feed(animal, R)
-    local best, bestKind, bestDist, bestDish, bestItem = nil, nil, radius + 1, false, nil
-    local bx, by, bz
-    for i = 1, #items do
-        local o = items[i]
-        if instanceof(o, "IsoFeedingTrough") then
-            local kind
-            if wantFood and troughHasFood(o, breedKey) then kind = "food"
-            elseif wantWater and troughHasWater(o) then kind = "water" end
-            if kind then
-                local dist = CD.dist2D(animal, o)
-                if dist <= radius and dist < bestDist then
-                    best, bestKind, bestDist, bestDish, bestItem = o, kind, dist, false, nil
-                    bx, by, bz = o:getX(), o:getY(), o:getZ()
-                end
-            end
-        else
-            local item = o:getItem()
-            if item and CD.isDishType(item:getFullType()) then
-                local kind
-                if wantFood and dishStock(item, "food") > 0 then kind = "food"
-                elseif wantWater and dishStock(item, "water") > 0 then kind = "water" end
-                if kind then
-                    local dist = CD.dist2D(animal, o)
-                    if dist <= radius and dist < bestDist then
-                        local sq = o:getSquare()
-                        best, bestKind, bestDist, bestDish, bestItem = o, kind, dist, true, item
-                        bx, by, bz = sq:getX(), sq:getY(), sq:getZ()
-                    end
-                end
-            end
-        end
-    end
-    if best then return best, bestKind, bx, by, bz, bestDish, bestItem end
-    return nil
-end
-
-'''
-
-
-def feed(rep, between):
-    between('local function findTroughNear(animal, radius, wantFood, wantWater)',
-            'local function walkToFeedTile',
-            FINDTROUGH + '\n')
-    return HOOK_HEADER.replace("@VERSION@", built_version())
-
-
 COMPANION_TICK = '''-- Idle gate: with no dog loaded (CD.dogReg.dogs empty) these only walk their own per-dog
 -- tables, which then hold nothing live; stale entries are cleaned when a dog loads again.
 -- SKIP: processAnimClears, tickFenceHops, tickFenceSteer, tickFollowSteer, tickFenceLandPush, tickLandGlide, tickCareWatch, tickFallGuard, tickGunGuard, tickCompanionFire, tickDenseSync
--- NEVER: tickMountedDogs (mounted dogs may be outside the animal list), tickCarriedGuard (carried dogs are found by id), tickNetAuthority (holds must expire), maintainFollowers + maintainCombat + tickFollowStream + tickLandStream (together they drop dogs that left and tell clients to stop streaming them), teleportbring, eachPlayerSlice (its ghost scan finds unregistered dogs), everything on the COMPANION_TICK_INTERVAL beat
+-- NEVER: tickMountedDogs (mounted dogs may be outside the animal list), tickCarriedGuard (carried dogs are found by id), tickNetAuthority (holds must expire), maintainFollowers + maintainCombat + tickFollowStream + tickLandStream (together they drop dogs that left and tell clients to stop streaming them), eachPlayerSlice (its ghost scan finds unregistered dogs), everything on the COMPANION_TICK_INTERVAL beat
+--
+-- CD-11 tick stride (CD_PerfPatchConfig.tickStride = false switches it off):
+--   bringActiveOnTeleport runs every 4th tick per player, and passes through when the
+--   player's tile changed or a bring can be pending. TELEPORT_BRING_TRIES counts calls,
+--   not time (Presence.lua), so the pending window is mirrored here: armed by any tile
+--   change, one tick per pass-through, CD.TELEPORT_BRING_TRIES long. The real window
+--   always ends first, so a pending bring is never strided; a dog left behind by a
+--   teleport starts its catch-up up to 3 ticks later (accepted by the plan).
+--   tickHostile runs every 2nd tick while no hostile record is active; an engaged dog
+--   must step every tick, so skip-candidate ticks scan hdSet (early break) and pass
+--   through as soon as one record is not dormant.
+--   tickFallGuard runs every 2nd tick and never on the slow-lane tick, so its
+--   ownerCache handling stays as it was.
 
 local counter = 0
 local followCounter = 0
+local strideN = 0                       -- one tick counter shared by all three strides
+local brTX, brTY, brPend = {}, {}, {}   -- per player: last tile, mirrored pending window
+local function bringStrided(p)
+    local px, py = math.floor(p:getX()), math.floor(p:getY())
+    if brTX[p] ~= px or brTY[p] ~= py then
+        brTX[p], brTY[p] = px, py
+        brPend[p] = CD.TELEPORT_BRING_TRIES
+        return CD.bringActiveOnTeleport(p)
+    end
+    local pend = brPend[p]
+    if pend then
+        brPend[p] = (pend > 1) and (pend - 1) or nil
+        return CD.bringActiveOnTeleport(p)
+    end
+    if strideN % 4 == 1 then return CD.bringActiveOnTeleport(p) end
+end
 local function companionTick()
     local t0 = CD.PERF_DEBUG and getTimestampMs() or nil
+    local strided = cfgOn("tickStride")
+    strideN = strideN + 1
     CD.zseq = (CD.zseq or 0) + 1
     CD._regCounter = (CD._regCounter or 0) + 1
     if CD._regCounter >= CD.DOG_REG_TICKS then
@@ -230,11 +183,17 @@ local function companionTick()
     CD.pz("srv.landstream", CD.tickLandStream)
     if busy then
         CD.pz("srv.carewatch", CD.tickCareWatch)
-        CD.pz("srv.fallguard", CD.tickFallGuard)
+        if not strided or (strideN % 2 == 1 and counter < CD.COMPANION_TICK_INTERVAL - 1) then
+            CD.pz("srv.fallguard", CD.tickFallGuard)
+        end
         CD.pz("srv.gunguard", CD.tickGunGuard)
         CD.pz("srv.fire", CD.tickCompanionFire)
     end
-    CD.pz("srv.teleportbring", eachOnlinePlayer, CD.bringActiveOnTeleport)
+    if strided then
+        CD.pz("srv.teleportbring", eachOnlinePlayer, bringStrided)
+    else
+        CD.pz("srv.teleportbring", eachOnlinePlayer, CD.bringActiveOnTeleport)
+    end
     followCounter = followCounter + 1
     if followCounter >= CD.FOLLOW_TICK_INTERVAL then
         followCounter = 0
@@ -242,6 +201,17 @@ local function companionTick()
         CD.pz("srv.combatmaint", CD.maintainCombat)
         CD.pz("srv.carriedguard", CD.tickCarriedGuard)
     end
+    if not strided or strideN % 2 == 1 then
+        CD.pz("srv.hd.tick", CD.tickHostile)
+    elseif CD.hdSet then  -- Kahlua has no next(); an empty set makes the loop below a no-op
+        for _, rec in pairs(CD.hdSet) do
+            if rec.st ~= "dormant" then
+                CD.pz("srv.hd.tick", CD.tickHostile)
+                break
+            end
+        end
+    end
+    CD.pz("srv.hd.down", CD.hdTickDowned)
     CD.pz("srv.netauth", CD.tickNetAuthority)
     if busy then CD.pz("srv.densesync", CD.tickDenseSync) end
     CD.pz("srv.followstream", CD.tickFollowStream)
@@ -252,6 +222,7 @@ local function companionTick()
         return
     end
     counter = 0
+    pruneMoveStream()
     CD.pz("srv.zdmgsweep", CD.zdmgSweep)
     CD.pz("srv.invincible", CD.tickCompanionInvincible)
     CD.pz("srv.vet", CD.tickVet)
@@ -260,7 +231,9 @@ local function companionTick()
     CD.pz("srv.passivebreed", CD.tickPassiveBreeding)
     CD.pz("srv.maturation", CD.tickMaturation)
     CD.pz("srv.prunefire", CD.pruneFireState)
+    CD.pz("srv.prunegone", pruneGoneDogs)
     CD.pz("srv.adoptorphans", CD.tickAdoptOrphans)
+    CD.pz("srv.ownerrename", CD.healOwnerRenames)
     CD.pz("srv.repairowner", CD.repairOwnership)
     CD.pz("srv.splitidentity", CD.repairSplitIdentity)
     CD.pz("srv.reclaimkennel", eachOnlinePlayer, CD.reclaimKennelFromGlobal)
@@ -271,6 +244,11 @@ local function companionTick()
     CD.pz("srv.reapclones", CD.reapClonesCellWide)
     CD.pz("srv.caretaker", CD.tickCareDogs, worldMinutes())
     CD.perfSample(t0)
+end
+if cfgOn("tickStride") then
+    print("[PZButter_CompanionDogs] CD-11 tick stride on")
+else
+    print("[PZButter_CompanionDogs] CD-11 tick stride off (CD_PerfPatchConfig.tickStride = false)")
 end
 '''
 
@@ -287,5 +265,4 @@ def companion(rep, between):
 
 edit("server/CompanionDogs/combat/Threat.lua", threat)
 edit("server/systems/CompanionDogs_Hunting.lua", hunting)
-edit("server/systems/CompanionDogs_Feed.lua", feed)
 edit("server/CompanionDogs_Companion.lua", companion)

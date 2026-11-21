@@ -2,5 +2,5 @@ name=Butter Smooth for ImmersiveSnow (no changes; safe to remove)
 id=PZButter_ImmersiveSnow
 versionMin=42.18
 require=\ImmersiveSnow
-description=Load-after performance patch for ImmersiveSnow. Changes nothing at present: merging its tick handlers measured slower than the engine's own dispatch and was removed.
+description=Load-after performance patch for ImmersiveSnow. Parks its decal renderers while every decal buffer is empty and calls vehicle snow every 8th frame while it sleeps. (Merging its tick handlers measured slower than the engine's own dispatch and was removed.)
 loadModAfter=ImmersiveSnow

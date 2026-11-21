@@ -49,7 +49,7 @@ OVERRIDES = {
     "PZButter_ViewpointLivingProps": {"client/ViewpointLivingPropsClocks.lua": "ViewpointLivingProps"},
     "PZButter_WhoseKeyIsThis": {r: "WhoseKeyIsThis" for r in ("client/WKT_GroundKeys.lua", "client/WKT_InventoryMark.lua")},
     "PZButter_WindSway": {"client/WindSway_Options.lua": "WindSway"},
-    "PZButter_XensEnhancedGUI": {"client/XEG/XEG_QuickAccess.lua": "XensEnhancedGUI"},
+    "PZButter_XensEnhancedGUI": {"client/XEG/XEG_QuickAccess.lua": "XensEnhancedGUI", "client/XEG/XEG_Hud.lua": "XensEnhancedGUI"},
 }
 
 
@@ -169,6 +169,12 @@ def check(mod_dir, packaged=False, install_root=None):
         problems.append("javaJarFile= without require=\\ZombieBuddy")
     if "PZButter" in require:
         for base, _, files in os.walk(mod_dir):
+            parts = os.path.relpath(base, mod_dir).split(os.sep)
+            # tools/ and upstream/ are reference-only and never shipped (the
+            # packaged check already demands they be absent from a package);
+            # the guard applies to shipped Lua only.
+            if parts[0] in ("tools", "upstream") or parts[:2] in (("42", "tools"), ("42", "upstream")):
+                continue
             for name in files:
                 if not name.endswith(".lua"):
                     continue
@@ -192,6 +198,15 @@ def check(mod_dir, packaged=False, install_root=None):
         for sub in ("tools", "upstream"):
             if os.path.isdir(os.path.join(mod_dir, sub)) or os.path.isdir(os.path.join(mod_dir, "42", sub)):
                 problems.append("packaged copy has %s/" % sub)
+    if mod_id in OVERRIDES:
+        found = False
+        for base, _, files in os.walk(os.path.join(mod_dir, "42", "media", "lua")):
+            for name in files:
+                if name.endswith(".lua"):
+                    with open(os.path.join(base, name), encoding="utf-8", errors="replace") as f:
+                        found |= "local BUILT_FOR =" in f.read()
+        if not found:
+            problems.append("has file overrides but no `local BUILT_FOR =` version check in its Lua")
     problems += claim_copy_problems(mod_dir)
     problems += override_problems(mod_dir, os.path.basename(os.path.normpath(mod_dir)), install_root)
     return problems

@@ -8,8 +8,8 @@
 +do
 +    local m = getModInfoByID and getModInfoByID("CompanionDogs")
 +    local v = m and m:getModVersion()
-+    if v and v ~= "0.7.4" then
-+        print("[CD_Perf] WARNING: Companion Dogs is " .. tostring(v) .. ", this override was built from 0.7.4; regenerate CD_Perf with tools/build_cd.py")
++    if v and v ~= "0.9.1" then
++        print("[CD_Perf] WARNING: Companion Dogs is " .. tostring(v) .. ", this override was built from 0.9.1; regenerate CD_Perf with tools/build_cd.py")
 +    end
 +end
 +

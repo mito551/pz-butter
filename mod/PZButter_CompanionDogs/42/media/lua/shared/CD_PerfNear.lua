@@ -233,11 +233,12 @@ local function inBox(o, cx, cy, z, R)
         and math.abs(math.floor(o:getX()) - cx) <= R and math.abs(math.floor(o:getY()) - cy) <= R
 end
 
-local function liveZombies(list, cx, cy, z, R)
+local function liveZombies(list, cx, cy, z, R, keep)
+    keep = keep or CD.isThreatZombie
     local out = {}
     for i = 1, #list do
         local o = list[i]
-        if inBox(o, cx, cy, z, R) and o:isExistInTheWorld() and CD.isThreatZombie(o) then
+        if inBox(o, cx, cy, z, R) and o:isExistInTheWorld() and keep(o) then
             out[#out + 1] = o
         end
     end
@@ -273,8 +274,9 @@ end
 -- public
 ---------------------------------------------------------------------------
 
---- Threat zombies whose tile is in [cx-R, cx+R] x [cy-R, cy+R] on floor z.
-function M.zombies(dog, cx, cy, z, R)
+--- Threat zombies whose tile is in [cx-R, cx+R] x [cy-R, cy+R] on floor z. keep(o) replaces the
+--- default threat test (CD.isThreatZombie) when given.
+function M.zombies(dog, cx, cy, z, R, keep)
     cx, cy, z, R = math.floor(cx), math.floor(cy), math.floor(z), math.ceil(R)
     lastQuery[dog] = getTimestampMs()
     if cfgOn("perception") and type(cdWatch) == "function" then
@@ -284,7 +286,7 @@ function M.zombies(dog, cx, cy, z, R)
             local ok, rec = pcall(cdSpottedZombies, dog)
             if ok and type(rec) == "table" and type(rec.ageMs) == "number"
                     and rec.ageMs <= PERCEPTION_AGE_MS and #rec < PERCEPTION_CAP then
-                return liveZombies(rec, cx, cy, z, R)
+                return liveZombies(rec, cx, cy, z, R, keep)
             end
         end
     end
@@ -292,10 +294,10 @@ function M.zombies(dog, cx, cy, z, R)
         local ok, res = pcall(cdNear, cx, cy, z, R, true, false, false, nil)
         if ok and type(res) == "table" and res.zombies then
             safetyLast[dog] = getTimestampMs()
-            return liveZombies(res.zombies, cx, cy, z, R)
+            return liveZombies(res.zombies, cx, cy, z, R, keep)
         end
     end
-    return liveZombies(source(dog, "zombies", cx, cy, z, R).zombies, cx, cy, z, R)
+    return liveZombies(source(dog, "zombies", cx, cy, z, R).zombies, cx, cy, z, R, keep)
 end
 
 --- Animals whose tile is within R of the dog's tile (box), on its floor, in square order.

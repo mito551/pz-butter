@@ -1,0 +1,9 @@
+name=PZ Butter fix: REVIVAL by Jaxe
+id=PZButter_Revival
+versionMin=42.21
+require=\JaxeRevival,\ZombieBuddy,\PZButter
+ZBVersionMin=2.3.0
+javaJarFile=media/java/client/RevivalFix.jar
+javaPkgName=revivalfix
+description=Load-after patch for REVIVAL by Jaxe. Runs its per-zombie update handler as one Java call. Needs PZ Butter and the ZombieBuddy jar.
+loadModAfter=JaxeRevival

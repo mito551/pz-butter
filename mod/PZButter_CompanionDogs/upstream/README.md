@@ -1,6 +1,6 @@
 # Companion Dogs: performance contributions
 
-Independent changes, written against Companion Dogs 0.7.4 (42.18+).
+Independent changes, written against Companion Dogs 0.9.1 (42.18+).
 
 ## Merged event handlers (U1): withdrawn
 
@@ -24,12 +24,13 @@ parses afterwards.
 Apply from the mod's `42/media/lua` folder: `patch -p1 < perf-<file>.patch`. They depend on
 `shared/CD_PerfNear.lua` (from CD_Perf) being added to the mod as well.
 
-- `Threat.lua`: `CD.zsnap`'s square loop asks `CD.PerfNear.zombies` instead.
+- `Threat.lua`: `CD.zsnap`'s square loop asks `CD.PerfNear.zombies` instead, with the original's
+  owner-aware `isCombatThreat` as the filter; hostile dogs (`CD.hdSet`) in the window are appended
+  after the zombies. Consumers keep the nearest, so the order only shows on an exact distance tie.
 - `Hunting.lua`: `scanWildAnimals` loops over `CD.PerfNear.animals` instead of every square in
   a 33x33 to 49x49 box; same prey filter and tie rule.
-- `Feed.lua`: `findTroughNear` uses `CD.PerfNear.feed`; dogs in a ranch zone first check the
-  engine's own trough list (`getBehavior():getRandomTroughList()`), with a full search every 3rd
-  call so a closer dish is still found.
+- `Feed.lua`: no longer changed. 0.9.0 searches in throttled rings itself (`feedScanStep`) and adopts
+  dishes while it scans; the 0.7.4 replacement of `findTroughNear` would drop both.
 - `Companion.lua`: idle gate. With no dog loaded, the 14 per-tick systems that only walk their own
   per-dog tables are skipped; the comment above `companionTick` lists them and why the rest stay.
 

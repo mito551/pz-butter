@@ -1,0 +1,6 @@
+name=PZ Butter fix: Bicycle!
+id=PZButter_Bicycle
+versionMin=42.21
+require=\BicycleMod
+description=Load-after patch for Bicycle!. Spawn decisions run once per loaded chunk (vanilla LoadChunk) instead of once per square; identical spawn rule.
+loadModAfter=BicycleMod

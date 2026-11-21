@@ -1,0 +1,6 @@
+name=PZ Butter fix: Living World
+id=PZButter_LivingWorld
+versionMin=42.21
+require=\LivingWorld
+description=Load-after patch for Living World. NPC drivers look for zombies in the mod's own spatial grid instead of walking the whole zombie list every tick, and the grid only refreshes on its 250 ms schedule.
+loadModAfter=LivingWorld

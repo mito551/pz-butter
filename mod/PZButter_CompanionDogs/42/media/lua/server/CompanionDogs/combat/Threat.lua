@@ -5,8 +5,8 @@
 do
     local m = getModInfoByID and getModInfoByID("CompanionDogs")
     local v = m and m:getModVersion()
-    if v and v ~= "0.7.4" then
-        print("[CD_Perf] WARNING: Companion Dogs is " .. tostring(v) .. ", this override was built from 0.7.4; regenerate CD_Perf with tools/build_cd.py")
+    if v and v ~= "0.9.1" then
+        print("[CD_Perf] WARNING: Companion Dogs is " .. tostring(v) .. ", this override was built from 0.9.1; regenerate CD_Perf with tools/build_cd.py")
     end
 end
 
@@ -17,12 +17,38 @@ local function worldMinutes()
     return getGameTime():getWorldAgeHours() * 60
 end
 
-local function isThreatZombie(o)
+---@param o IsoMovingObject|nil
+---@param owner IsoPlayer|nil the dog's owner, passed to the CD.npcChecks
+---@return boolean
+---@nodiscard
+local function isThreatZombie(o, owner)
     if not instanceof(o, "IsoZombie") or o:isDead() then return false end
-    if CD.isFriendlyNPC(o) then return false end
+    if CD.isFriendlyNPC(o, owner) then return false end
     local grappleOnly = o:isReanimatedForGrappleOnly()
     local fake = o:isFakeDead() or o:getVariableBoolean("bfakedead")
     return not grappleOnly and not fake
+end
+
+---Zombie threat or a hostile dog under the hostile AI.
+---@param o IsoMovingObject|nil
+---@param owner IsoPlayer|nil the dog's owner, passed to the CD.npcChecks
+---@return boolean
+---@nodiscard
+local function isCombatThreat(o, owner)
+    if isThreatZombie(o, owner) then return true end
+    local hd = CD.hdSet
+    return hd ~= nil and hd[o] ~= nil and not o:isDead()
+end
+
+---Who the threat is going after: the hostile dog's target or the zombie's.
+---@param o IsoMovingObject
+---@return IsoGameCharacter|nil
+---@nodiscard
+function CD.threatTargetOf(o)
+    local rec = CD.hdSet and CD.hdSet[o]
+    if rec then return rec.tgt end
+    if instanceof(o, "IsoZombie") then return o:getTarget() end
+    return nil
 end
 
 -- getSquare() ~= nil nao prova que o zumbi existe a remoçao só o tira de movingObjects e nunca
@@ -53,7 +79,7 @@ CD.zseq = CD.zseq or 0
 ---@param perfKey string|nil
 ---@return IsoZombie[]
 function CD.zsnap(animal, cx, cy, z, R, perfKey)
-    local id = animal:getOnlineID()
+    local id = CD.animKey(animal)
     local m = CD.zbox[id]
     if m and m.seq == CD.zseq and m.z == z
         and math.abs(cx - m.cx) + R <= m.R and math.abs(cy - m.cy) + R <= m.R then
@@ -68,7 +94,15 @@ function CD.zsnap(animal, cx, cy, z, R, perfKey)
         return out
     end
 
-    local list = CD.PerfNear.zombies(animal, cx, cy, z, R)
+    local owner = CD.getOwnerPlayer(animal)
+    local list = CD.PerfNear.zombies(animal, cx, cy, z, R, function(o) return isCombatThreat(o, owner) end)
+    for o in pairs(CD.hdSet or {}) do
+        if not instanceof(o, "IsoZombie") and o:isExistInTheWorld() and math.floor(o:getZ()) == z
+                and math.abs(math.floor(o:getX()) - cx) <= R and math.abs(math.floor(o:getY()) - cy) <= R
+                and isCombatThreat(o, owner) then
+            list[#list + 1] = o
+        end
+    end
     CD.zbox[id] = { seq = CD.zseq, cx = cx, cy = cy, z = z, R = R, list = list }
     return list
 end
@@ -115,7 +149,7 @@ local function pathBlocked(fromObj, toObj)
     end
     return blocked
 end
-CD.isThreatZombie, CD.pathBlocked = isThreatZombie, pathBlocked
+CD.isThreatZombie, CD.isCombatThreat, CD.pathBlocked = isThreatZombie, isCombatThreat, pathBlocked
 
 local SCAN_LOS_CAP = 8
 local function scanZombies(animal, radius, owner, ref, allowNil, detourMult)
@@ -135,9 +169,12 @@ local function scanZombies(animal, radius, owner, ref, allowNil, detourMult)
         end
     end
     local region, regionTried
-    local unr = CD.combatUnreach[animal:getOnlineID()]
+    local unr = CD.combatUnreach[CD.animKey(animal)]
     local unrNow = unr and getTimestampMs() or 0
     local cands, count, threatensUs = {}, 0, false
+    -- Alcateia do dono: lobo selvagem que nao esta atras de ninguem nao e alvo, senao o cao o provocaria.
+    local truce = owner ~= nil and CD.ownerBoostOn(owner, "packbond")
+    local hdSet = CD.hdSet
     local zlist = CD.zsnap(animal, cx, cy, az, Rwin, "sq.zombies")
     for zi = 1, #zlist do
         local o = zlist[zi]
@@ -146,13 +183,15 @@ local function scanZombies(animal, radius, owner, ref, allowNil, detourMult)
             unr[o] = nil
             coolUntil = nil
         end
-        if not coolUntil then
+        local hd = truce and hdSet[o]
+        local packMate = hd and hd.wolf and hd.tgt == nil
+        if not coolUntil and not packMate then
             local dDog = CD.dist2D(animal, o)
             local dRef = ref and CD.dist2D(ref, o) or dDog
             if dDog <= radius or (ownerSide and dRef <= radius) then
                 local tgtOwner, tgtDog = false, false
-                if instanceof(o, "IsoZombie") then
-                    local t = o:getTarget()
+                local t = CD.threatTargetOf(o)
+                if t ~= nil then
                     if owner and t == owner then
                         tgtOwner = true
                     end

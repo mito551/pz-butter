@@ -1,3 +1,7 @@
+Reference only, not shipped. Since VES-5 the fix mod overrides no file: 42/media/lua/client/PZB_VES_UiFilter.lua
+filters the UI list the target's tick walks and switches itself off on any other version. What follows is the old
+full-file override (VESPerf.jar deleted), kept in case a port is wanted.
+
 Regenerate after Viewpoint Extended Support updates (asserts fail loudly if the original changed):
   python3 build_ves.py "<workshop>/.../ViewpointExtendedSupport.lua" ../42/media/lua/client/ViewpointExtendedSupport.lua
 Equivalence test (needs `npm i fengari`): node test/run.js <orig.lua> <patched.lua> test/ves_harness.lua

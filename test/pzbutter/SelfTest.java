@@ -104,6 +104,9 @@ public final class SelfTest {
         SquareQueueTest.run();
         SquareSchedulerTest.run();
         SquareDeferTest.run();
+        TsarThrottleTest.run();
+        CallbacksTest.run();
+        DamnGateTest.run();
         PreloadSafetyTest.run();
         VehTrackTest.run();
         ArchTest.run();
