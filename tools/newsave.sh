@@ -13,6 +13,8 @@ TOOLS="$SCRIPT_DIR"
 source "$TOOLS/runlib.sh"
 PZ_DIR="${PZ_DIR:-/home/mitori/.steam/steam/steamapps/common/ProjectZomboid}"
 WORKSHOP="${WORKSHOP:-$(dirname "$(dirname "$PZ_DIR")")/workshop/content/108600}"
+PROTON=0
+if pz_detect_proton; then PROTON=1; Z="${Z:-$(pz_prefix_z)}"; fi
 Z="${Z:-$HOME/Zomboid}"
 
 NAME=""; AT="13652,3136,0"; TIMEOUT=900; DRY=0
@@ -64,7 +66,7 @@ BUILD_JAR="$REPO_ROOT/build/mod/PZButter/42/media/java/common/PZButter.jar"
 INSTALLED_JAR="$Z/mods/PZButter/42/media/java/common/PZButter.jar"
 [[ -f "$BUILD_JAR" && -f "$INSTALLED_JAR" ]] || die "build or installed jar missing (./build.sh --install)"
 [[ "$(sha256sum < "$BUILD_JAR")" == "$(sha256sum < "$INSTALLED_JAR")" ]] || die "the installed jar is not this build (./build.sh --install)"
-pgrep -x ProjectZomboid6 >/dev/null 2>&1 && die "a game process is running"
+[[ -n "$(pz_pids)" ]] && die "a game process is running"
 pgrep -x steam >/dev/null 2>&1 || die "steam is not running"
 
 DIR="$Z/pzbutter-runs/$(run_stamp)-newsave-$NAME"
@@ -79,7 +81,7 @@ devSceneSec=10
 devSceneQuit=true"
 if (( DRY )); then
     echo "+ would write PZButter.properties:"; echo "$PROPS" | sed 's/^/    /'
-    echo "+ would launch $PZ_DIR/projectzomboid.sh and wait up to $TIMEOUT s; log in $DIR"
+    echo "+ would launch the game (Proton: steam -applaunch 108600) and wait up to $TIMEOUT s; log in $DIR"
     exit 0
 fi
 
@@ -96,9 +98,20 @@ echo "$PROPS" > "$Z/PZButter.properties" || die "properties write failed"
 
 echo "[newsave] launching for Sandbox/$NAME at $AT"
 cd "$Z" 2>/dev/null || true
-"$PZ_DIR/projectzomboid.sh" -javaagent:ZombieBuddy.jar -- > "$DIR/stdout.txt" 2>&1 &
+# a shell outside the desktop session (ssh, an agent) has no display: use the session's Xwayland :0 (as run.sh does)
+if [[ -z ${DISPLAY:-} ]]; then
+    export DISPLAY=:0
+    for a in /run/user/$(id -u)/.mutter-Xwaylandauth.*; do [[ -f $a ]] && export XAUTHORITY=$a; done
+fi
+[[ -z ${WAYLAND_DISPLAY:-} && -S /run/user/$(id -u)/wayland-0 ]] && export WAYLAND_DISPLAY=wayland-0
+command -v wl-copy >/dev/null 2>&1 && printf ' ' | timeout 5 wl-copy 2>/dev/null   # a remote clipboard owner hangs the game at start
+if (( PROTON )); then
+    steam -applaunch 108600 > "$DIR/stdout.txt" 2>&1 &
+else
+    "$PZ_DIR/projectzomboid.sh" -javaagent:ZombieBuddy.jar -- > "$DIR/stdout.txt" 2>&1 &
+fi
 PID=""
-for _ in $(seq 120); do PID="$(pgrep -x ProjectZomboid6 | head -1)"; [[ -n "$PID" ]] && break; sleep 1; done
+for _ in $(seq 180); do PID="$(pz_pids | head -1)"; [[ -n "$PID" ]] && break; sleep 1; done
 [[ -n "$PID" ]] || die "no game process started; see $DIR/stdout.txt"
 DEADLINE=$(( $(date +%s) + TIMEOUT ))
 while kill -0 "$PID" 2>/dev/null; do

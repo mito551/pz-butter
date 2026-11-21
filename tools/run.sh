@@ -53,9 +53,9 @@ while [[ $# -gt 0 ]]; do
 done
 
 if [[ -z "$SCENE" || -z "$LIST" || -z "$SAVE" ]]; then
-    echo "usage: run.sh --scene NAME --list bare|full --save MODE/SAVE [--props \"k=v ...\"] [--perf] [--mangohud] [--apitrace] [--renderer nvidia|zink] [--jfr-period MS] [--out DIR] [--fps uncapped|N|vsync] [--dry-run] [--timeout SEC] [--jvm \"...\"] [--add-mod ID]... [--remove-mod ID]..."; exit 2
+    echo "usage: run.sh --scene NAME --list bare|full|save --save MODE/SAVE [--props \"k=v ...\"] [--perf] [--mangohud] [--apitrace] [--renderer nvidia|zink] [--jfr-period MS] [--out DIR] [--fps uncapped|N|vsync] [--dry-run] [--timeout SEC] [--jvm \"...\"] [--add-mod ID]... [--remove-mod ID]..."; exit 2
 fi
-if [[ "$LIST" != "bare" && "$LIST" != "full" ]]; then echo "list must be bare or full"; exit 2; fi
+if [[ "$LIST" != "bare" && "$LIST" != "full" && "$LIST" != "save" ]]; then echo "list must be bare, full or save"; exit 2; fi
 
 case "$FPS" in uncapped|vsync) ;; *[!0-9]*|"") echo "--fps must be uncapped, vsync or a number"; exit 2 ;; *) ;; esac
 
@@ -284,6 +284,13 @@ if [[ "$LIST" == "bare" ]]; then
     else
         printf 'VERSION = 1,\n\nmods\n{\n    mod = ZombieBuddy,\n    mod = PZButter,\n}\n\nmaps\n{\n}\n' > "$Z/mods/default.txt" || die "mod list write failed"
     fi
+elif [[ "$LIST" == "save" ]]; then
+    # the list is the save's own: a per-target test save carries target + requirements + patch mod
+    if (( DRY )); then
+        echo "+ default.txt := $SRC_SAVE/mods.txt (dry-run: skipped)"
+    else
+        cp "$SRC_SAVE/mods.txt" "$Z/mods/default.txt" || die "mod list copy from the save failed"
+    fi
 else
     echo "[step5] leaving default.txt as the user has it"
 fi
@@ -294,6 +301,8 @@ fi
 # I2 mods.txt compare
 if [[ "$LIST" == "bare" ]]; then
     CHOSEN_IDS="PZButter,ZombieBuddy"
+elif [[ "$LIST" == "save" ]]; then
+    CHOSEN_IDS="$(mod_ids "$SRC_SAVE/mods.txt")"
 else
     if [[ -f "$BAK/default.txt" ]]; then CHOSEN_IDS="$(mod_ids "$BAK/default.txt")"; else CHOSEN_IDS="$(mod_ids "$Z/mods/default.txt")"; fi
 fi
