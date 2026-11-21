@@ -26,17 +26,28 @@ GUARD = re.compile(r"^\s*if\s+not\s+\(?\s*PZButter\b.*\breturn\b", re.M)
 # reverts those changes. With --install, check() compares every installed
 # file with upstream/<override>.sha256 so deletions and reordering are visible too. A target that
 # is not installed under --install is simply unchecked today.
-# Line-preserving (additive) overrides only: the absent-lines drift check treats every edited-out
-# target line as staleness, so editing overrides (PZButter_TrippingZombies, _LivingWorld: their
-# edits remove lines) are not listed; their upstream/<rel>.sha256 still freezes the reviewed base.
+# Full-file overrides. CompanionDogs is not listed: modopt-07 was rebuilt for 0.9.1, its upstream checksums are stale (TODO 4.4b).
 OVERRIDES = {
-    "PZButter_XensEnhancedGUI": {"client/XEG/XEG_QuickAccess.lua": "XensEnhancedGUI",
-                                 "client/XEG/XEG_Hud.lua": "XensEnhancedGUI"},
-    "PZButter_EvolvingTraitsWorld": {rel: "Evolving Traits World" for rel in (
+    "PZButter_AuthenticZ": {r: "Authentic Z - Current" for r in (
+        "client/AuthenticZ_GlowstickGround.lua", "client/AuthenticZ_GroundItemSpawner.lua",
+        "client/AuthenticZ_HotbarVisibility.lua", "server/AuthenticZ_Glowstick.lua")},
+    "PZButter_BetterGeneratorInfo": {r: "Better Generator Info" for r in (
+        "client/BGI.lua", "client/BGI/BGI_FuelGauge.lua", "client/BGI/BGI_Helpers.lua", "client/BGI/BGI_Options.lua",
+        "client/BGI/BGI_PowerRange.lua", "client/BGI/BGI_PreviewRange.lua")},
+    "PZButter_CyesPushDoors": {r: "CyesPushDoors" for r in (
+        "client/CyesPushDoors_ModOptions.lua", "shared/CyesPushDoors/Hook.lua")},
+    "PZButter_DamnSpawns": {"server/DAMN_Spawns.lua": "damnlib"},
+    "PZButter_EvolvingTraitsWorld": {r: "Evolving Traits World" for r in (
         "client/ETW_Moodles.lua", "client/ETW_ServerCommands.lua", "client/TraitsLogic/ETW_GymRatClient.lua",
         "client/TraitsLogic/ETW_NearbyZombieScanner.lua", "server/TraitsLogic/ETW_Alcoholic.lua",
         "server/TraitsLogic/ETW_EventsOrchestrator.lua", "shared/ETW_CombinedTraitFunctions.lua")},
+    "PZButter_ExpandedStorage": {"shared/ExpandedStorage/ExpandedStorage.lua": "ExpandedStorage"},
+    "PZButter_LongTermPreservationExtended": {"server/items/LTPESeedPacketLoot.lua": "LongTermPreservationExtended"},
     "PZButter_QoLCompendium": {"client/qolc_immersive_overlays.lua": "QoLCompendium"},
+    "PZButter_ViewpointLivingProps": {"client/ViewpointLivingPropsClocks.lua": "ViewpointLivingProps"},
+    "PZButter_WhoseKeyIsThis": {r: "WhoseKeyIsThis" for r in ("client/WKT_GroundKeys.lua", "client/WKT_InventoryMark.lua")},
+    "PZButter_WindSway": {"client/WindSway_Options.lua": "WindSway"},
+    "PZButter_XensEnhancedGUI": {"client/XEG/XEG_QuickAccess.lua": "XensEnhancedGUI", "client/XEG/XEG_Hud.lua": "XensEnhancedGUI"},
 }
 
 
@@ -185,7 +196,8 @@ def check(mod_dir, packaged=False, install_root=None):
         for sub in ("tools", "upstream"):
             if os.path.isdir(os.path.join(mod_dir, sub)) or os.path.isdir(os.path.join(mod_dir, "42", sub)):
                 problems.append("packaged copy has %s/" % sub)
-    if mod_id in OVERRIDES:
+    if mod_id in OVERRIDES and not all(os.path.isfile(os.path.join(mod_dir, "upstream", *rel.split("/")) + ".sha256")
+                                       for rel in OVERRIDES[mod_id]):   # a hash-reviewed override is checked by its hash
         found = False
         for base, _, files in os.walk(os.path.join(mod_dir, "42", "media", "lua")):
             for name in files:

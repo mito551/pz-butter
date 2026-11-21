@@ -242,6 +242,16 @@ class OverrideFreshnessTest(unittest.TestCase):
         self.assertEqual([p for p in fixmods.check(d) if "BUILT_FOR" in p],
                          ["has file overrides but no `local BUILT_FOR =` version check in its Lua"])
 
+    def test_hashReviewedOverrideNeedsNoBuiltFor(self):
+        self.target("lineA\nlineB\n")
+        d = self.override(built_for=False)
+        self.reviewed(d, "lineA\nlineB\n")
+        hud = os.path.join(d, "upstream", "client", "XEG", "XEG_Hud.lua.sha256")
+        with open(hud, "w") as f:
+            f.write(hashlib.sha256(b"hud\n").hexdigest() + "\n")
+        self.assertEqual([p for p in fixmods.check(d, install_root=self.install) if "BUILT_FOR" in p], [],
+                         "a full-file override whose every file has a reviewed hash is checked by the hash, not by BUILT_FOR")
+
 
 class AddModTest(unittest.TestCase):
     """runlib.sh add_mod: run.sh --add-mod edits default.txt and the bench save's mods.txt with it."""
