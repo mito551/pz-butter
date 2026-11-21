@@ -156,7 +156,7 @@ final class BootDirPatchesTest {
         } finally { finish(); }
     }
 
-    /** The game's own loadMods entry always walks afresh (the lists may have changed since the last walk); ZombieBuddy's entry never restarts a live table. */
+    /** A live table is never restarted inside a phase (the game calls loadMods several times in one boot); a phase ends at the main menu, so the next entry walks afresh. */
     static void startWalkRules() throws Exception {
         File base = tree();
         on(true);
@@ -172,7 +172,10 @@ final class BootDirPatchesTest {
             assert BootDirs.list(new File(base, "mods/b/media")) != null : "the first walk is still there";
             File late = new File(base, "mods/a/media/lua/server/late.lua");
             Files.writeString(late.toPath(), "x");
-            BootDirPatches.startWalk(List.of("PZButter", "a"), false);   // the game's entry again (a mods apply, a world load): a fresh walk
+            BootDirPatches.startWalk(List.of("PZButter", "a"), false);   // the game calls loadMods several times in one boot: the live table stays
+            assert BootDirs.list(new File(base, "mods/b/media")) != null && seen.size() == 4 : "no restart inside a phase";
+            BootDirPatches.onMainMenu();   // a phase ends at the main menu: the next entry (a mods apply, a download) walks afresh
+            BootDirPatches.startWalk(List.of("PZButter", "a"), false);
             assert BootDirs.awaitAll(5000);
             assert BootDirs.list(new File(base, "mods/b/media")) == null : "b is not in the new list";
             assert java.util.Arrays.asList(BootDirs.list(new File(base, "mods/a/media/lua/server"))).contains("late.lua") : "the new file is seen";

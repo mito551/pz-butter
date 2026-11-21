@@ -20,18 +20,15 @@ public final class BootDirPatches {
     static volatile Function<String, String> modDir = STOCK_MOD_DIR;
 
     /**
-     * Starts the walk of every resolved mod root. The game's own loadMods entry ({@code allResolve == false}) always walks afresh: the
-     * list may have changed since the last walk (a mods apply, a download, another save). ZombieBuddy's entry ({@code true}) never
-     * restarts a live table, and starts one only when every id resolves (it may come before the mod folders are known).
+     * Starts the walk of every resolved mod root, unless a table is live: it stays for the phase (the game calls loadMods several times
+     * in one boot) and ends at the main menu, so the next entry (a mods apply, a download, another save) walks afresh. ZombieBuddy's
+     * entry ({@code allResolve == true}) starts one only when every id resolves (it may come before the mod folders are known).
      * Never on a server (client-only row) and never when PZ Butter is not in the list (its Main would exit early and never end the table).
      */
     public static void startWalk(List<String> ids, boolean allResolve) {
         try {
             if (!BootDirs.guard.on || ids == null || Side.server() || !ids.contains("PZButter")) return;
-            if (BootDirs.active()) {
-                if (allResolve) return;
-                BootDirs.end(null);
-            }
+            if (BootDirs.active()) return;   // the game calls loadMods several times in one boot; a phase ends at the main menu (onMainMenu)
             lastIds = List.copyOf(ids);
             List<File> roots = new ArrayList<>();
             for (String id : ids) {
