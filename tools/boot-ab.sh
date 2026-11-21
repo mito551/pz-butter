@@ -30,15 +30,15 @@ one() {   # arm outdir
     echo "[ab] $(date +%T) done $arm rc=$rc"
 }
 
-# SKIP_COLD=1 and ARMS_REP1="zk vp all" resume a batch whose first arms are already done
+# SKIP_COLD=1 and ARMS_REP1="zk vp all" resume a batch whose first arms are already done; ARMS="off bd all" and COLD_ARMS="all" pick the arms
 if [[ -z "${SKIP_COLD:-}" ]]; then
-    for arm in zk all; do
+    for arm in ${COLD_ARMS:-zk all}; do
         rm -rf "$Z/pzbutter/zbscan" "$Z/pzbutter/zbskeys.txt"
         one "$arm" "$OUT/cold-$arm"
     done
 fi
 for rep in $(seq "$REPS"); do
-    arms="off bd zk vp all"
+    arms="${ARMS:-off bd zk vp all}"
     [[ $rep == 1 && -n "${ARMS_REP1:-}" ]] && arms="$ARMS_REP1"
     for arm in $arms; do one "$arm" "$OUT/$arm"; done
 done
