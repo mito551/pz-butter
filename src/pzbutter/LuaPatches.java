@@ -221,6 +221,7 @@ public final class LuaPatches {
             t.rawset("windSwayAutoTreeDetail", Settings.flag("windSwayAutoTreeDetail"));
             t.rawset("smooth", smoothTable());
             zombie.Lua.LuaManager.env.rawset("PZButter", t);
+            LuaGlobals.install(zombie.Lua.LuaManager.env);   // before any Lua file runs; each global is replaced only while it is the stock invoker
         } catch (Throwable x) { Log.say("Lua settings table not set: " + x); }
     }
 
@@ -233,7 +234,7 @@ public final class LuaPatches {
     }
 
     @Patch(className = "zombie.Lua.LuaManager", methodName = "LoadDirBase")
-    @Uses({"uiLuaFast"})
+    @Uses({"uiLuaFast", "luaFastGlobals"})
     public static class LuaLoad {
         @Patch.OnEnter
         public static void enter() { onLuaLoad(); }

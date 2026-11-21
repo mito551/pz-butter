@@ -135,6 +135,7 @@ final class Features {
         row("RemoteVehicles", RemoteVehicles::init),
         row("SoundPatches.onFmodInit", SoundPatches::onFmodInit),
         row("LuaPatches.flags", () -> { LuaPatches.uiLuaFast = Settings.flag("uiLuaFast"); LuaPatches.modOptionsFast = Settings.flag("modOptionsFast"); }),
+        row("LuaGlobals", LuaGlobals::init),
         row("DistributionInsert", DistributionInsert::init),
         row("SquareDefer", SquareDefer::init),
         row("ViewpointPatches", ViewpointPatches::init));

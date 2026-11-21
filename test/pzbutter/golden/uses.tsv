@@ -171,7 +171,7 @@ LuaPatches.LoadMods	mod:PZButter_Mods.list
 LuaPatches.LoadStream	luaInternConstants
 LuaPatches.LoadString	luaInternConstants
 LuaPatches.LoadedIndex	luaRequireIndex
-LuaPatches.LuaLoad	uiLuaFast
+LuaPatches.LuaLoad	uiLuaFast,luaFastGlobals
 LuaPatches.Pcall	luaSkipEmpty,luaWorkerGate
 LuaPatches.PcallBoolean	luaWorkerGate
 LuaPatches.PcallReturn	luaWorkerGate

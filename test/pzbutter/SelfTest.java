@@ -67,6 +67,7 @@ public final class SelfTest {
         ViewpointTest.run();
         LightTest.run();
         LuaGateTest.run();
+        LuaGlobalsTest.run();
         DevTest.run();
         SpikeTest.run();
         SpansTest.run();

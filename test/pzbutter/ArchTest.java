@@ -205,7 +205,7 @@ public final class ArchTest {
             "serverPathfinding", "serverSqliteAsyncSave")), "Side SERVER");
         check(Side.bothKeys().equals(java.util.Set.of("enabled", "frameLog", "modCompat", "loaderCpuFixes", "scriptParserFast",
             "modWatchAsync", "handlerCensus", "patchTable", "squareDefer", "squareDeferBudgetMs", "squareDeferMinFps",
-            "squareDeferOnFoot", "squareDeferTiming")), "Side BOTH");
+            "squareDeferOnFoot", "squareDeferTiming", "luaFastGlobals")), "Side BOTH");
     }
 
     static void everyReadKeyIsDeclared() {
