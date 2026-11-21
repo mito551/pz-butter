@@ -46,6 +46,8 @@ public final class Settings {
 
     /** Switches whose stock value is true (they only add a PZ Butter deviation when false): forced off means true. */
     static final java.util.Set<String> STOCK_ON = keysWhere(Keys.Key::stockOn);
+    /** Keys that stay off whatever the file says: zbScanCache, a cache hit crashes the boot (a ZombieBuddy defect, Plan 30 findings 3). Delete when ZombieBuddy is fixed. */
+    static final java.util.Set<String> KNOWN_UNSAFE = java.util.Set.of("zbScanCache");
 
     private Settings() {}
 
@@ -224,7 +226,7 @@ public final class Settings {
     }
 
     public static boolean flag(String key) {
-        if (!enabled) return false;
+        if (!enabled || KNOWN_UNSAFE.contains(key)) return false;
         Gate g = gate(key);   // side tags live in Side.SERVER / Side.BOTH
         if (g == Gate.OFF) return false;
         if (REVISION_GATED.contains(key) && !revisionVerified()) return false;

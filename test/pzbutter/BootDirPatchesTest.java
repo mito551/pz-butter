@@ -17,7 +17,11 @@ final class BootDirPatchesTest {
         luaListParity();
         canonicalFileParity();
         fileAfterWalkTakesStock();
-        startWalkOnce();
+        startWalkRules();
+        serverNeverStarts();
+        needsPzButterInTheList();
+        mainMenuEndsTable();
+        tableFailureCountsOnItsOwnGuard();
         keyOffIsStock();
         System.out.println("[BootDirPatchesTest] ok");
     }
@@ -151,20 +155,76 @@ final class BootDirPatchesTest {
         } finally { finish(); }
     }
 
-    static void startWalkOnce() throws Exception {
+    /** The game's own loadMods entry always walks afresh (the lists may have changed since the last walk); ZombieBuddy's entry never restarts a live table. */
+    static void startWalkRules() throws Exception {
         File base = tree();
         on(true);
         BootDirs.sep = File.separatorChar;
         try {
             var seen = new ArrayList<String>();
             BootDirPatches.modDir = id -> { seen.add(id); return id.equals("gone") ? null : new File(base, "mods/" + id).getPath(); };
-            BootDirPatches.startWalk(List.of("a", "gone", "b"), false);
+            BootDirPatches.startWalk(List.of("PZButter", "a", "gone", "b"), false);
             assert BootDirs.active() && BootDirs.awaitAll(5000);
             assert BootDirs.list(new File(base, "mods/a/media")) != null && BootDirs.list(new File(base, "mods/b/media")) != null;
-            BootDirPatches.startWalk(List.of("a"), false);   // the second entry point is ignored: no restart
-            assert seen.size() == 3 : seen;
+            BootDirPatches.startWalk(List.of("PZButter", "a"), true);   // ZombieBuddy's entry: a table is live, no restart
+            assert seen.size() == 4 : seen;
             assert BootDirs.list(new File(base, "mods/b/media")) != null : "the first walk is still there";
+            File late = new File(base, "mods/a/media/lua/server/late.lua");
+            Files.writeString(late.toPath(), "x");
+            BootDirPatches.startWalk(List.of("PZButter", "a"), false);   // the game's entry again (a mods apply, a world load): a fresh walk
+            assert BootDirs.awaitAll(5000);
+            assert BootDirs.list(new File(base, "mods/b/media")) == null : "b is not in the new list";
+            assert java.util.Arrays.asList(BootDirs.list(new File(base, "mods/a/media/lua/server"))).contains("late.lua") : "the new file is seen";
         } finally { BootDirPatches.modDir = BootDirPatches.STOCK_MOD_DIR; finish(); }
+    }
+
+    /** A dedicated server asks too, before PZ Butter's Main re-arms the client-only guard: the walk never starts there. */
+    static void serverNeverStarts() throws Exception {
+        File base = tree();
+        on(true);
+        try {
+            Side.forTest(true, false);
+            BootDirPatches.modDir = id -> new File(base, "mods/" + id).getPath();
+            BootDirPatches.startWalk(List.of("PZButter", "a"), false);
+            assert !BootDirs.active() : "no table on a server";
+        } finally { Side.forTest(false, false); BootDirPatches.modDir = BootDirPatches.STOCK_MOD_DIR; finish(); }
+    }
+
+    /** PZ Butter preloaded but not in the active list: its Main exits early and never ends the table, so none starts. */
+    static void needsPzButterInTheList() throws Exception {
+        File base = tree();
+        on(true);
+        try {
+            BootDirPatches.modDir = id -> new File(base, "mods/" + id).getPath();
+            BootDirPatches.startWalk(List.of("a", "b"), false);
+            assert !BootDirs.active() : "PZButter is not in the list";
+        } finally { BootDirPatches.modDir = BootDirPatches.STOCK_MOD_DIR; finish(); }
+    }
+
+    /** The table ends at the main menu: nothing is answered from a boot-time walk while the user changes mods or joins a server. */
+    static void mainMenuEndsTable() throws Exception {
+        File base = tree();
+        begin(base);
+        try {
+            assert BootDirs.active();
+            BootDirPatches.onMainMenu();
+            assert !BootDirs.active() && BootDirs.list(new File(base, "mods/a/media")) == null;
+        } finally { finish(); }
+    }
+
+    /** A failure in the table route is counted on bootDirCache's own guard, so the default-on row can trip itself. */
+    static void tableFailureCountsOnItsOwnGuard() throws Exception {
+        File base = tree();
+        begin(base);
+        try {
+            File bad = new File(new File(base, "mods/a").getPath()) { @Override public String getAbsolutePath() { throw new IllegalStateException("boom"); } };
+            zombie.ZomboidFileSystem self = (zombie.ZomboidFileSystem) bareFs();
+            Field f = zombie.ZomboidFileSystem.class.getDeclaredField("loadList");
+            f.setAccessible(true);
+            f.set(self, new ArrayList<String>());
+            for (int i = 0; i < 5; i++) assert !ModScanPatches.searchFolders(self, bad) : "a failing table is stock";
+            assert !BootDirs.guard.on : "five failures switch bootDirCache off";
+        } finally { BootDirs.guard.rearm(); finish(); }
     }
 
     static void keyOffIsStock() throws Exception {

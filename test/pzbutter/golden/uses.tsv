@@ -2,6 +2,7 @@ BootDirPatches.CanonicalAnswer	bootDirCache
 BootDirPatches.LoadModHash	bootSampler
 BootDirPatches.LoadModsStart	bootSampler,bootDirCache
 BootDirPatches.LuaLoadMark	bootSampler
+BootDirPatches.MainMenu	bootDirCache
 BootDirPatches.WorldEnter	bootSampler,bootDirCache
 CameraPatches.Center	driveLookSmooth
 CameraPatches.Update	driveLookSmooth,cameraScreenPixels,driveTrace

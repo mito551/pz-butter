@@ -70,6 +70,7 @@ final class ZbTransform implements ClassFileTransformer {
                 if (!armed(s.key())) continue;
                 byte[] r = prefix(out, loader, s);
                 status.put(s.id(), r != null ? "on" : "failed: method not found");
+                if (r == null) Log.say("zbTransform " + s.id() + ": failed: method not found (ZombieBuddy changed shape; the class is left as it is)");
                 if (r != null) { out = r; changed = true; }
             } catch (Throwable t) {
                 status.put(s.id(), "failed: " + t);

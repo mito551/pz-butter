@@ -96,7 +96,7 @@ Butter Smooth Frames is a ZombieBuddy preload mod. On the first start, ZombieBud
 
 With any of `zeroFacingFix`, `numberZombiesBlended`, `zombieLodFixed3d`, `zombieModelAddBudgetUs`, `playerLosFast` or `zombieCullSortFast` on, the console gets one `[PZButter] zombies:` line a minute when any of them did something: culls and grants counted, zombies the 3D cap and the model budget turned into sprites (`capped`, `deferred`), sorts done and score misses, sight-list swaps and rebuilds, and zero-length facings kept. `zombieCullSortFast` and `playerLosFast` also log one line when they start working (`bound`, `player N swapped`).
 
-The boot rows (`bootDirCache`, `zbScanCache`, `zbsFetchParallel`, `zbsKeyCacheHours`) cut waits in the game's file system and in ZombieBuddy; all four are off by default. `zbsKeyCacheHours` keeps the signature keys an author's Steam page listed for at most that many hours (6 at most). Every jar's signature is still checked at every start, but a key an author removes stays trusted for up to that long. Leave it at 0 if that matters to you.
+The boot rows (`bootDirCache`, `zbScanCache`, `zbsFetchParallel`, `zbsKeyCacheHours`) cut waits in the game's file system and in ZombieBuddy. `bootDirCache` is on by default; the other three are off (`zbScanCache` cannot be turned on: it crashes the boot). `zbsKeyCacheHours` keeps the signature keys an author's Steam page listed for at most that many hours (6 at most). Every jar's signature is still checked at every start, but a key an author removes stays trusted for up to that long. Leave it at 0 if that matters to you.
 
 Each line of `frames.out` has five fields:
 

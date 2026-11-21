@@ -22,6 +22,10 @@ final class ZbsKeysTest {
         prefetchEmptyFallsBackLive();
         prefetchFailureRetriesWithBackoff();
         failedCheckRefetchesPrefetched();
+        storeFailureDoesNotFailTheFetch();
+        retryOnlyOn429();
+        prefetchFailureIsRethrown();
+        futureEntryIsNotFresh();
         checkAlwaysRuns();
         sidsOfSkipsKnownAuthors();
         prefixSitesVerify();
@@ -218,6 +222,55 @@ final class ZbsKeysTest {
             ZbsKeys.prefetch(List.of("1"));
             assert r.verify("1").equals("PASS") : "a prefetched list that fails is checked again against a live one";
             assert n.get() == 2;
+        } finally { r.close(); }
+    }
+
+    /** A cache that cannot be written is not a failed fetch: the page that was read is used. */
+    static void storeFailureDoesNotFailTheFetch() throws Exception {
+        Rig r = new Rig(3);
+        try {
+            File dir = java.nio.file.Files.createTempDirectory("zbskeys-dir").toFile();
+            ZbsKeys.cacheFile = () -> dir;   // a directory: the atomic move onto it fails
+            r.steam.put("1", List.of("good"));
+            assert r.verify("1").equals("PASS") : "the fetched keys were used";
+            assert r.fetches.get() == 1 : "no retry for a write failure: " + r.fetches.get();
+        } finally { r.close(); }
+    }
+
+    /** Only Steam's rate limit is worth waiting for; a timeout or a 404 is tried once, as in stock. */
+    static void retryOnlyOn429() throws Exception {
+        Rig r = new Rig(0);
+        try {
+            ZbsKeys.pauseMs = 1;
+            AtomicInteger n = new AtomicInteger();
+            ZbsKeys.fetcher = sid -> { n.incrementAndGet(); throw new java.io.IOException("Connect timed out"); };
+            try { hook("s1"); assert false; } catch (java.io.IOException expected) { }
+            assert n.get() == 1 : "one attempt: " + n.get();
+        } finally { ZbsKeys.pauseMs = 1000; r.close(); }
+    }
+
+    /** A prefetch that failed already tried (with its retries): its cause reaches ZombieBuddy, no second full fetch. */
+    static void prefetchFailureIsRethrown() throws Exception {
+        Rig r = new Rig(0);
+        try {
+            AtomicInteger n = new AtomicInteger();
+            ZbsKeys.fetcher = sid -> { n.incrementAndGet(); throw new java.io.IOException("boom"); };
+            ZbsKeys.prefetch(List.of("s1"));
+            try { hook("s1"); assert false; } catch (java.io.IOException e) { assert e.getMessage().equals("boom"); }
+            assert n.get() == 1 : "no second fetch: " + n.get();
+        } finally { r.close(); }
+    }
+
+    /** An entry stamped in the future (a clock that was wrong) is not trusted past the cap. */
+    static void futureEntryIsNotFresh() throws Exception {
+        Rig r = new Rig(3);
+        try {
+            r.steam.put("1", List.of("good"));
+            ZbsKeys.seed("1", List.of("good"));   // stamped now
+            r.boot();
+            r.clock -= 10 * 3_600_000L;   // the clock was corrected: the entry is 10 hours in the future
+            r.verify("1");
+            assert r.fetches.get() == 1 : "a future entry goes live: " + r.fetches.get();
         } finally { r.close(); }
     }
 

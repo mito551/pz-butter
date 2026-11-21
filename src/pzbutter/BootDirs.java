@@ -125,15 +125,17 @@ public final class BootDirs {
                 Path dir = todo.get(i);
                 String dk = dir.equals(root) ? rootKey : rootKey + "/" + key(root.relativize(dir).toString().replace('\\', '/'));
                 ArrayList<Entry> es = new ArrayList<>();
+                java.util.HashSet<String> names = new java.util.HashSet<>();
                 try (DirectoryStream<Path> ds = Files.newDirectoryStream(dir)) {
                     for (Path e : ds) {
                         BasicFileAttributes a = Files.readAttributes(e, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
                         if (a.isSymbolicLink() || a.isOther() || !ModScanPatches.okName(e.getFileName())) { t.tainted = true; return t; }
+                        if (!names.add(key(e.getFileName().toString()))) { t.tainted = true; return t; }   // two names that fold to one key (Wine: Media beside media): the table cannot tell them apart
                         es.add(new Entry(e.getFileName().toString(), a.isDirectory()));
                         if (a.isDirectory()) todo.add(e);
                     }
                 }
-                t.dirs.put(dk, es.toArray(new Entry[0]));
+                if (t.dirs.put(dk, es.toArray(new Entry[0])) != null) { t.tainted = true; return t; }
             }
         } catch (Throwable x) { t.tainted = true; t.dirs.clear(); }
         return t;
@@ -190,6 +192,10 @@ public final class BootDirs {
         } catch (Throwable x) { guard.fail(x); return null; }
     }
 
+    private static boolean okNameStr(String name) {
+        try { return ModScanPatches.okName(Path.of(name)); } catch (java.nio.file.InvalidPathException e) { return false; }
+    }
+
     /** 1 / 0, or -1: take stock. */
     public static int isDir(String absPath) {
         try {
@@ -207,7 +213,7 @@ public final class BootDirs {
                 r = -1;
                 for (Entry e : parent) if (key(e.name()).equals(name)) { r = e.dir() ? 1 : 0; break; }
                 if (r < 0) {
-                    if (sep != '\\') return -1;   // no exact entry on a case-sensitive system: stock
+                    if (sep != '\\' || !okNameStr(name)) return -1;   // no exact entry on a case-sensitive system, or a name Windows would strip or resolve: stock
                     r = 0;
                 }
             }
@@ -225,11 +231,17 @@ public final class BootDirs {
         try {
             int d = isDir(absPath);
             if (d < 0) return null;
-            String p = new File(absPath).getPath();
-            if (sep != '/') p = p.replace(sep, '/');
-            if (!p.startsWith("/")) p = "/" + p;
-            if (!p.endsWith("/") && d == 1) p += "/";
-            return new URI("file", null, p, null).toString();
+            return uriString(new File(absPath).getPath(), d);
         } catch (Throwable x) { return null; }
+    }
+
+    /** File.toURI(): separators to '/', a leading '/', a trailing '/' for a folder, "//" more when the result starts with "//" (UNC). */
+    static String uriString(String path, int d) throws java.net.URISyntaxException {
+        String p = path;
+        if (sep != '/') p = p.replace(sep, '/');
+        if (!p.startsWith("/")) p = "/" + p;
+        if (!p.endsWith("/") && d == 1) p += "/";
+        if (p.startsWith("//")) p = "//" + p;
+        return new URI("file", null, p, null).toString();
     }
 }

@@ -78,6 +78,7 @@ public final class ZbsKeys {
     public static Object fetch(Object sid) throws Throwable {
         if (inFetch.get() || sid == null || !(par.on || cache.on)) return null;
         String k = sid.toString();
+        Throwable prefetchFailure = null;
         if (!forceLive.remove(k)) {
             try {
                 List<String> c = fromCache(k);
@@ -87,10 +88,15 @@ public final class ZbsKeys {
                     try {
                         List<String> got = f.get();
                         if (got != null && !got.isEmpty()) { servedFromCache.set(k); return got; }   // not live on this thread: a failed check asks again
-                    } catch (ExecutionException failed) { /* the live fetch below raises what stock would */ }
+                    } catch (ExecutionException failed) {
+                        // the prefetch already tried (with its retries): its cause is what stock would have thrown, no second full fetch
+                        Throwable cause = failed.getCause();
+                        prefetchFailure = cause instanceof java.util.concurrent.CompletionException ce && ce.getCause() != null ? ce.getCause() : cause;
+                    }
                 }
             } catch (Throwable t) { fail(par, t); }
         }
+        if (prefetchFailure != null) throw prefetchFailure;
         return live(k, sid);
     }
 
@@ -138,15 +144,17 @@ public final class ZbsKeys {
                 try {
                     List<String> r = fetcher.fetch(sid);
                     live.incrementAndGet();
-                    store(k, r);
+                    try { store(k, r); } catch (Throwable t) { fail(cache, t); }   // a cache that cannot be written is not a failed fetch
                     return r;
                 } catch (Exception e) {
-                    if (attempt >= 2) { failed.incrementAndGet(); throw e; }   // a burst can draw HTTP 429: wait, then ask again
+                    if (attempt >= 2 || !rateLimited(e)) { failed.incrementAndGet(); throw e; }   // only Steam's HTTP 429 is worth a pause; anything else is tried once, as in stock
                     try { Thread.sleep(pauseMs * (attempt + 1)); } catch (InterruptedException ie) { Thread.currentThread().interrupt(); failed.incrementAndGet(); throw e; }
                 }
             }
         } finally { inFetch.set(false); }
     }
+
+    private static boolean rateLimited(Exception e) { return e.getMessage() != null && e.getMessage().contains("429"); }
 
     /** Starts every author's fetch, at most POOL at a time; a fresh cache entry is not fetched. */
     static void prefetch(Collection<Object> sids) {
@@ -193,7 +201,9 @@ public final class ZbsKeys {
         long life = hours() * 3_600_000L;
         Cached c;
         synchronized (ZbsKeys.class) { c = load().get(k); }
-        return c != null && now.get() - c.at() <= life ? c.keys() : null;
+        if (c == null) return null;
+        long age = now.get() - c.at();
+        return age >= 0 && age <= life ? c.keys() : null;   // an entry stamped in the future (a clock that was wrong) is not trusted
     }
 
     private static List<String> fromCache(String k) {

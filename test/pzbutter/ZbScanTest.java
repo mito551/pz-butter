@@ -23,6 +23,7 @@ final class ZbScanTest {
         keyOff();
         loaderGivenIsStock();
         hitLoadsEveryClassOfThePackage();
+        zbScanCacheCannotBeEnabled();
         prefixSitesVerify();
     }
 
@@ -101,7 +102,7 @@ final class ZbScanTest {
 
     static Rig on(String... classes) throws Exception {
         Settings.load(SelfTest.write("enabled=true\nzbScanCache=true\n"));
-        assert ZbScan.guard.arm();
+        ZbScan.guard.on = true;   // the key itself is forced off (see zbScanCacheCannotBeEnabled): the tests switch the guard
         return new Rig(classes);
     }
 
@@ -188,16 +189,25 @@ final class ZbScanTest {
         } finally { r.close(); }
     }
 
-    static void prefixSitesVerify() throws Exception {
+    /** A cache hit crashes the boot (a ZombieBuddy defect): whatever the file says, the row stays off. */
+    static void zbScanCacheCannotBeEnabled() throws Exception {
         Settings.load(SelfTest.write("enabled=true\nzbScanCache=true\n"));
+        assert !Settings.flag("zbScanCache") && !ZbScan.guard.arm() && !ZbTransform.armed("zbScanCache");
+        Settings.load(SelfTest.write("enabled=true\n"));
+    }
+
+    static void prefixSitesVerify() throws Exception {
+        Settings.load(SelfTest.write("enabled=true\nbootSampler=true\n"));   // the zbScanCache key cannot arm a site any more: the same sites under an armed key
         int n = 0;
         for (ZbTransform.Site s : ZbTransform.SITES) {
-            if (!s.key().contains("zbScanCache")) continue;
+            if (!s.key().equals("zbScanCache")) continue;
+            var armed = new ZbTransform.Site(s.cls(), s.method(), s.desc(), "bootSampler", s.hook(), s.hookName());
             String cls = s.cls().replace('.', '/');
-            byte[] out = new ZbTransform(List.of(s)).transform(null, ClassLoader.getSystemClassLoader(), cls, null, null, ZbTransformTest.bytes(cls));
+            byte[] out = new ZbTransform(List.of(armed)).transform(null, ClassLoader.getSystemClassLoader(), cls, null, null, ZbTransformTest.bytes(cls));
             assert out != null && ClassFile.of().verify(out).isEmpty() : s.id() + " " + ZbTransform.status;
             n++;
         }
         assert n == 3 : n;
+        Settings.load(SelfTest.write("enabled=true\n"));
     }
 }

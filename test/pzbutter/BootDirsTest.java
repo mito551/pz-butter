@@ -20,6 +20,40 @@ final class BootDirsTest {
         notUnderRootIsStock();
         verifyCountsDiffer();
         endDrops();
+        caseCollisionTaintsRoot();
+        oddNameBesideListedFolderIsStock();
+        uriKeepsTheUncPrefix();
+    }
+
+    /** Wine shows two names that differ only in case (a mod built on Linux): the table cannot tell them apart, so the root is stock. */
+    static void caseCollisionTaintsRoot() throws Exception {
+        File base = tree(base());
+        new File(base, "Mods/A/media/Lua").mkdirs();   // beside media/lua
+        Files.writeString(new File(base, "Mods/B/mod.INFO").toPath(), "x");   // beside mod.info
+        begin(base, '\\');
+        try {
+            assert BootDirs.isDir(new File(base, "Mods/A/media/lua").getAbsolutePath().toLowerCase()) == -1 : "folder collision";
+            assert BootDirs.list(new File(base, "Mods/A/media")) == null;
+            assert BootDirs.isDir(new File(base, "Mods/B/mod.info").getAbsolutePath().toLowerCase()) == -1 : "file collision";
+            assert BootDirs.isDir(new File(base, "Mods/C/media/lua").getAbsolutePath().toLowerCase()) == 1 : "a clean root still answers";
+        } finally { finish(); }
+    }
+
+    /** Windows strips a trailing dot or space and resolves ".": the table must not call such a name "not there". */
+    static void oddNameBesideListedFolderIsStock() throws Exception {
+        File base = tree(base());
+        begin(base, '\\');
+        try {
+            String dir = new File(base, "Mods/A/media").getAbsolutePath().toLowerCase();
+            assert BootDirs.isDir(dir + "/lua") == 1;
+            assert BootDirs.isDir(dir + "/lua.") == -1 && BootDirs.isDir(dir + "/lua ") == -1 && BootDirs.isDir(dir + "/.") == -1 : "odd names take stock";
+        } finally { finish(); }
+    }
+
+    /** File.toURI prefixes "//" when the slashified path starts with "//" (a UNC path). */
+    static void uriKeepsTheUncPrefix() throws Exception {
+        assert BootDirs.uriString("//srv/share/dir", 1).equals(new java.net.URI("file", null, "////srv/share/dir/", null).toString());
+        assert BootDirs.uriString("/tmp/x y", 0).equals(new java.net.URI("file", null, "/tmp/x y", null).toString());
     }
 
     /** Three mod roots under a fresh temp dir: media/lua/{client,server}, media/maps/x, mod.info. */

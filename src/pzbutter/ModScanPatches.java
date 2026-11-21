@@ -63,7 +63,10 @@ public final class ModScanPatches {
         if (dir == null) return false;
         boolean window = loadModActive;
         if (!window && !BootDirs.guard.on) return false;
-        List<String> els = BootDirs.guard.on ? tableList(dir) : null;
+        List<String> els = null;
+        if (BootDirs.guard.on) {
+            try { els = tableList(dir); } catch (Throwable t) { BootDirs.guard.fail(t); }   // the default-on row trips its own guard
+        }
         if (els == null && window) els = walkList(dir);   // outside the loadMod window only the table answers
         if (els == null) return false;
         if (window) {
@@ -82,8 +85,10 @@ public final class ModScanPatches {
             if (r != null) return r;
         }
         if (!BootDirs.guard.on) return null;
-        String u = BootDirs.uri(new File(s).getAbsolutePath().toLowerCase(Locale.ENGLISH));   // the game's File.toURI of the lowercased path
-        return u == null ? null : relOf(uri, URI.create(u), s);
+        try {
+            String u = BootDirs.uri(new File(s).getAbsolutePath().toLowerCase(Locale.ENGLISH));   // the game's File.toURI of the lowercased path
+            return u == null ? null : relOf(uri, URI.create(u), s);
+        } catch (Throwable t) { BootDirs.guard.fail(t); return null; }
     }
 
     // ---- the walk ----

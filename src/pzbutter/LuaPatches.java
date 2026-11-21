@@ -585,10 +585,12 @@ public final class LuaPatches {
 
     /** bootDirCache only: the same list with no OS call; false (nothing added) when any node is not answered by the table. */
     public static boolean tableWalkFolders(java.net.URI uri, java.io.File dir, java.util.List<String> out) {
-        java.util.List<String> tmp = new ArrayList<>();
-        if (!tableRec(uri, dir, tmp)) return false;
-        out.addAll(tmp);
-        return true;
+        try {
+            java.util.List<String> tmp = new ArrayList<>();
+            if (!tableRec(uri, dir, tmp)) return false;
+            out.addAll(tmp);
+            return true;
+        } catch (Throwable t) { BootDirs.guard.fail(t); return false; }
     }
 
     private static boolean tableRec(java.net.URI uri, java.io.File f, java.util.List<String> out) {

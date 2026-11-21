@@ -20,12 +20,18 @@ public final class BootDirPatches {
     static volatile Function<String, String> modDir = STOCK_MOD_DIR;
 
     /**
-     * Starts the walk of every resolved mod root; the first caller wins (ZombieBuddy's loadMods entry or the game's).
-     * {@code allResolve}: ZombieBuddy's entry may come before the mod folders are known, so it starts only when every id resolves.
+     * Starts the walk of every resolved mod root. The game's own loadMods entry ({@code allResolve == false}) always walks afresh: the
+     * list may have changed since the last walk (a mods apply, a download, another save). ZombieBuddy's entry ({@code true}) never
+     * restarts a live table, and starts one only when every id resolves (it may come before the mod folders are known).
+     * Never on a server (client-only row) and never when PZ Butter is not in the list (its Main would exit early and never end the table).
      */
     public static void startWalk(List<String> ids, boolean allResolve) {
         try {
-            if (!BootDirs.guard.on || BootDirs.active() || ids == null) return;
+            if (!BootDirs.guard.on || ids == null || Side.server() || !ids.contains("PZButter")) return;
+            if (BootDirs.active()) {
+                if (allResolve) return;
+                BootDirs.end(null);
+            }
             List<File> roots = new ArrayList<>();
             for (String id : ids) {
                 String d = modDir.apply(id);
@@ -89,6 +95,18 @@ public final class BootDirPatches {
 
         @Patch.OnExit
         public static void exit() { BootDirPatches.luaHash(); }
+    }
+
+    /** The table ends at the main menu: nothing is answered from an older walk while the user changes mods or joins a server. */
+    public static void onMainMenu() { BootDirs.end("menu"); }
+
+    @Patch(className = "zombie.gameStates.MainScreenState", methodName = "enter")
+    @Uses({"bootDirCache"})
+    public static class MainMenu {
+        @Patch.OnEnter
+        public static void enter() {
+            try { BootDirPatches.onMainMenu(); } catch (Throwable t) { BootDirs.guard.fail(t); }
+        }
     }
 
     @Patch(className = "zombie.gameStates.IngameState", methodName = "enter")

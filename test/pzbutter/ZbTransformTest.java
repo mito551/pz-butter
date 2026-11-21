@@ -20,6 +20,19 @@ final class ZbTransformTest {
         otherClassUntouched();
         alternativeKeyArms();
         guardsArmedAtPremain();
+        failedShapeIsLogged();
+    }
+
+    /** A ZombieBuddy that changed shape leaves the class alone and says so in the log (not only in the status map). */
+    static void failedShapeIsLogged() throws Exception {
+        Settings.load(SelfTest.write("enabled=true\nbootSampler=true\n"));
+        var old = System.out;
+        var buf = new java.io.ByteArrayOutputStream();
+        System.setOut(new java.io.PrintStream(buf, true));
+        try { new ZbTransform(List.of(site("(Ljava/lang/String;)V", "bootSampler"))).transform(null, ClassLoader.getSystemClassLoader(), PE, null, null, bytes(PE)); }
+        finally { System.setOut(old); }
+        assert buf.toString().contains("failed: method not found") && buf.toString().contains("[PZButter]") : buf;
+        Settings.load(SelfTest.write("enabled=true\n"));
     }
 
     /** bootDirCache must be armed before the game's loadMods entry (about 20 s in), long before PZ Butter's Main arms the other guards. */
