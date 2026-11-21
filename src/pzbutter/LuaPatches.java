@@ -356,12 +356,13 @@ public final class LuaPatches {
     }
 
     @Patch(className = "zombie.Lua.LuaEventManager", methodName = "triggerEvent")
-    @Uses({"luaWorkerGate"})
+    @Uses({"luaWorkerGate", "squareDefer"})
     public static class TriggerEvent {
         @Patch.OnEnter
         public static void enter(@Patch.Argument(0) String event, @Patch.Local("g") boolean g) {
             ServerTick.luaEnter();
             SpikeContext.noteEvent(event);
+            SquareDefer.onEvent1(event);
             g = gateEnterEvent();
         }
 

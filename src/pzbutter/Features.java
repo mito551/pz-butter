@@ -136,6 +136,7 @@ final class Features {
         row("SoundPatches.onFmodInit", SoundPatches::onFmodInit),
         row("LuaPatches.flags", () -> { LuaPatches.uiLuaFast = Settings.flag("uiLuaFast"); LuaPatches.modOptionsFast = Settings.flag("modOptionsFast"); }),
         row("DistributionInsert", DistributionInsert::init),
+        row("SquareDefer", SquareDefer::init),
         row("ViewpointPatches", ViewpointPatches::init));
 
     /** Runs one init; on a Throwable logs one line and switches off every guard this call turned on. */

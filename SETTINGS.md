@@ -130,6 +130,11 @@ The mod creates `~/Zomboid/PZButter.properties` on first start and reads it once
 | `ecsLookupFast` | The game looks up a component's class root with a superclass walk on every component access; this remembers the answer per class. Off by default: a microbenchmark (2026-11-13) found it only about 10 % faster than the stock walk (3.87 ns against 4.29 ns), under the 20 % bar. Needs a restart. |
 | `profilerThreadMemo` | The game thread's profiler instance is remembered instead of looked up in a thread-local on every call. Off by default until measured. Needs a restart. |
 | `puddleDepthFast` | Puddle vertices get their depth without thread-local lookups. The same values, about 17 % less time per square in the microbenchmark (2026-11-19). On by default. Needs a restart. |
+| `squareDefer` | Other mods' square and chunk handlers run a little later, nearest chunk first, under a small per-frame budget, so a fast drive does not turn a run of fresh chunks into one long tick. The squares still run, just spread over the next few frames. Off by default. With Let Me Drive! enabled it stays off: that mod smooths the same handlers itself. |
+| `squareDeferBudgetMs` | The most time per frame the deferred handlers may take, 1-8 ms. The drain lowers it by itself while the frames are slow. 4 ms by default. |
+| `squareDeferMinFps` | The frame rate the drain may work down to, 0-244. 0 follows the game's own frame cap. |
+| `squareDeferOnFoot` | Also defer the handlers while on foot. Off runs them as they arrive when the player is not driving. On by default. |
+| `squareDeferTiming` | A line a minute with the deferred squares, the drain and the stalls. Off by default. |
 | `sleepCheckMemo` | "All players asleep" is worked out once per frame instead of on every call. Off by default until measured. Needs a restart. |
 | `frameThreads` | Width of Butter Smooth Frames's frame worker pool for the zombie update on workers. Needs `luaWorkerGate`, and one restart after it changes. `0` or `1`: no pool, no class changes. Max `32`. Nothing uses the pool yet in this version. Off by default (`0`). |
 | `animBonesParallel` | The zombies' bone math runs on the frame workers at the end of the post-update loop instead of on the game thread inside it. Needs `luaWorkerGate`, `frameThreads` of 2 or more, and a restart. Off by default. |

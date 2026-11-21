@@ -184,7 +184,7 @@ LuaPatches.SetLocalVar	luaBreakpointSkip
 LuaPatches.TableAlloc	kahluaTableAlloc
 LuaPatches.ToggleRead	luaBreakpointSkip
 LuaPatches.Trigger	luaBudget,luaTiming,luaAdvise
-LuaPatches.TriggerEvent	luaWorkerGate
+LuaPatches.TriggerEvent	luaWorkerGate,squareDefer
 LuaPatches.TriggerHook	luaWorkerGate
 MapPatches.Compare	mapStreetMemo
 MapPatches.Length	mapStreetMemo
@@ -271,6 +271,7 @@ SoundPatches.WorldUpdate	worldSoundCleanupFast
 SoundPatches.ZoneAdded	soundZoneCache
 SoundPatches.ZoneRemoved	soundZoneCache
 SoundPatches.ZoneValue	soundZoneCache
+SquareDeferPatches.Event2	squareDefer
 StreamPatches.ChunkSave	spikeSpans
 StreamPatches.ChunkUpdate	chunkHandoffDivisor,chunkHandoffFrameBudgetUs,spikeSpans
 StreamPatches.HotSaveInit	hotsaveIntervalSec

@@ -204,7 +204,8 @@ public final class ArchTest {
             "serverPrewarm", "serverClassPrewarm", "vehicleZoneKey", "serverCellSpread", "serverNioPool", "serverUdpBuffers",
             "serverPathfinding", "serverSqliteAsyncSave")), "Side SERVER");
         check(Side.bothKeys().equals(java.util.Set.of("enabled", "frameLog", "modCompat", "loaderCpuFixes", "scriptParserFast",
-            "modWatchAsync", "handlerCensus", "patchTable")), "Side BOTH");
+            "modWatchAsync", "handlerCensus", "patchTable", "squareDefer", "squareDeferBudgetMs", "squareDeferMinFps",
+            "squareDeferOnFoot", "squareDeferTiming")), "Side BOTH");
     }
 
     static void everyReadKeyIsDeclared() {
@@ -255,7 +256,8 @@ public final class ArchTest {
     static final java.util.Set<String> EXPECTED_OVERLAPS = java.util.Set.of(
         "patches: overlap org.lwjgl.opengl.GL15.glBindBuffer: GlPatches.BindBuffer + GpuPatches.Gl15Bind (one)",
         "patches: overlap se.krka.kahlua.integration.expose.caller.MethodCaller.call: LuaPatches.CallInvoker + UiPatches.JavaCall (one)",
-        "patches: overlap zombie.ui.UIElement.update: UiPatches.ElementUpdate + UiPatches.Update (one)");
+        "patches: overlap zombie.ui.UIElement.update: UiPatches.ElementUpdate + UiPatches.Update (one)",
+        "patches: overlap zombie.Lua.LuaEventManager.triggerEvent: LuaPatches.TriggerEvent + SquareDeferPatches.Event2 (one)");
 
     static void patchTableOverlaps() {
         java.util.List<String> lines = PatchTable.report();

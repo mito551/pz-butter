@@ -30,7 +30,7 @@ Two groups of mods are listed below: [mods that inspire Butter Smooth Frames](#m
 - Vehicles and driving: idle animation skip, chunk handoff, smooth driving look, glove box fix
 - Frame pacing: frame clock smoothing, input latency, zoom ease
 - UI: windows that did not change are drawn from a recorded draw list; tooltips always run live
-- Lua: a per-frame Lua time budget, throttled mod file writes, log de-duplication
+- Lua: a per-frame Lua time budget, throttled mod file writes, log de-duplication; other mods' square and chunk handlers run a little later, nearest first (`squareDefer`, which covers Let Me Drive!'s smoothing; its GC shield is covered by `luaGcNoop`, and its speed limit, zoom cap and handler shedding are not covered)
 - Memory: texture release, persistent vertex buffers, steady VRAM uploads
 - Boot and loading: mod options loading
 
@@ -181,6 +181,7 @@ Butter Smooth Frames is inspired by the mods below and aims to cover what they d
 | SmoothRide MP [B42] | druid (druidqwerty) | MIT ([source](https://github.com/druidqwerty/SmoothRide)) | [3827367565](https://steamcommunity.com/sharedfiles/filedetails/?id=3827367565) |
 | Viewpoint GPU Fix | not stated | not stated | [3828842183](https://steamcommunity.com/sharedfiles/filedetails/?id=3828842183) |
 | Viewpoint Multi-Core Optimizer | not stated | not stated | [3834648035](https://steamcommunity.com/sharedfiles/filedetails/?id=3834648035) |
+| Let Me Drive! | under | not stated | [3805307651](https://steamcommunity.com/sharedfiles/filedetails/?id=3805307651) |
 | Lua Budget | mito551 | not stated | not on the Workshop; merged into Butter Smooth Frames (its rules stay in `Zomboid/LuaBudget.properties`; remove the LuaBudget mod from the mod list) |
 
 The table lists what the project aims to cover; not everything each mod does is covered yet. The Viewpoint add-ons above need the Viewpoint mod itself ([3809306528](https://steamcommunity.com/sharedfiles/filedetails/?id=3809306528)). Butter Smooth Frames covers what the add-ons do, not Viewpoint.
