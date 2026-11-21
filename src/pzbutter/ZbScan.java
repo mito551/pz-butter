@@ -61,7 +61,7 @@ public final class ZbScan {
         if (inner.get()) return null;
         String key;
         try {
-            if (!guard.on || pkg == null || loader != null) return null;   // only the classpath scan (null loader) is keyed
+            if (!guard.on || pkg == null || loader != null ) return null;   // only the classpath scan (null loader) is keyed
             key = keyOf(pkg);
             List<Class<?>> hit = tryHit(key, hitLoader.get());
             if (hit != null) { hits.incrementAndGet(); return hit; }
