@@ -20,6 +20,26 @@ print(",".join(sorted(set(ids))))
 PY
 }
 
+# pz_ini_set FILE K=V...: set each key in a key=value file (Windows line ends kept), appending a key that is absent.
+pz_ini_set() {
+    python3 - "$@" <<'PY'
+import re, sys
+path, kvs = sys.argv[1], sys.argv[2:]
+raw = open(path, newline="").read()
+eol = "\r\n" if "\r\n" in raw else "\n"
+lines = raw.split(eol)
+for kv in kvs:
+    k, v = kv.split("=", 1)
+    for i, l in enumerate(lines):
+        if re.match(re.escape(k) + r"\s*=", l):
+            lines[i] = f"{k}={v}"
+            break
+    else:
+        lines.insert(len(lines) - 1 if lines and lines[-1] == "" else len(lines), f"{k}={v}")
+open(path, "w", newline="").write(eol.join(lines))
+PY
+}
+
 # Add "mod = ID," to a default.txt / mods.txt list (inside its mods { } block when there is one). No-op if listed.
 add_mod() {
     python3 - "$1" "$2" <<'PY'

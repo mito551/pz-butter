@@ -189,7 +189,7 @@ final class Keys {
         r.key("stallProbe", FLAG, "false", CLIENT, false, "stallProbe: diagnostic. A sleeper outside the game threads writes Zomboid/pzbutter/stalls.out when a 2 ms sleep returns\n50 ms or more late, with safepoint, GC and page-fault deltas.");
         r.free("#\n# Dev scene driver. Off by default.");
         r.key("devAutoContinue", FLAG, "false", CLIENT, false, "devAutoContinue: on the main menu, press Continue once per process.");
-        r.key("devScene", TEXT, "off", CLIENT, false, "devScene: off | stand | walk | drive. stand keeps the clock only.");
+        r.key("devScene", TEXT, "off", CLIENT, false, "devScene: off | stand | walk | drive | ui | map. stand keeps the clock only; ui cycles inventory, crafting, character info and a context menu every 5 s; map opens the world map and pans and zooms it.");
         r.key("devSceneSettle", TEXT, "fixed", CLIENT, false, "devSceneSettle: fixed | auto. auto starts the scene when the frame time is stable and chunks have loaded, with a 60 s timeout (needs devScene).");
         r.key("devSceneSettleSec", NUM, "20", CLIENT, false, "devSceneSettleSec: seconds after world ready before scene.start (needs devScene).");
         r.key("devSceneSec", NUM, "60", CLIENT, false, "devSceneSec: seconds from scene.start to scene.end (needs devScene).");

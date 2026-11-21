@@ -25,6 +25,7 @@ OUT="${HOME}/Zomboid/pzbutter-runs"
 DRY=0
 TIMEOUT=""
 TIMEOUT_SET=0
+FPS="uncapped"
 JVM_EXTRA=""
 ADD_MODS=()
 REMOVE_MODS=()
@@ -42,6 +43,7 @@ while [[ $# -gt 0 ]]; do
         --jfr-period) JFR_PERIOD="$2"; shift 2 ;;
         --out) OUT="$2"; shift 2 ;;
         --dry-run) DRY=1; shift ;;
+        --fps) FPS="$2"; shift 2 ;;
         --timeout) TIMEOUT="$2"; TIMEOUT_SET=1; shift 2 ;;
         --jvm) JVM_EXTRA="$2"; shift 2 ;;
         --add-mod) ADD_MODS+=("$2"); shift 2 ;;
@@ -51,9 +53,18 @@ while [[ $# -gt 0 ]]; do
 done
 
 if [[ -z "$SCENE" || -z "$LIST" || -z "$SAVE" ]]; then
-    echo "usage: run.sh --scene NAME --list bare|full --save MODE/SAVE [--props \"k=v ...\"] [--perf] [--mangohud] [--apitrace] [--renderer nvidia|zink] [--jfr-period MS] [--out DIR] [--dry-run] [--timeout SEC] [--jvm \"...\"] [--add-mod ID]... [--remove-mod ID]..."; exit 2
+    echo "usage: run.sh --scene NAME --list bare|full --save MODE/SAVE [--props \"k=v ...\"] [--perf] [--mangohud] [--apitrace] [--renderer nvidia|zink] [--jfr-period MS] [--out DIR] [--fps uncapped|N|vsync] [--dry-run] [--timeout SEC] [--jvm \"...\"] [--add-mod ID]... [--remove-mod ID]..."; exit 2
 fi
 if [[ "$LIST" != "bare" && "$LIST" != "full" ]]; then echo "list must be bare or full"; exit 2; fi
+
+case "$FPS" in uncapped|vsync) ;; *[!0-9]*|"") echo "--fps must be uncapped, vsync or a number"; exit 2 ;; *) ;; esac
+
+case "$FPS" in
+    uncapped) FPS_EDITS="uncappedFPS=true vsync=false" ;;
+    vsync) FPS_EDITS="uncappedFPS=false vsync=true" ;;
+    *) FPS_EDITS="frameRate=$FPS uncappedFPS=false vsync=false" ;;
+esac
+echo "[fps] options.ini: $FPS_EDITS"
 
 # scene presets
 case "$SCENE" in
@@ -64,6 +75,8 @@ case "$SCENE" in
     S6) SCENE_PROPS="devScene=stand devPopulation=200 devSceneSec=60" ;;
     S7) SCENE_PROPS="devScene=off devMark=true" ;;
     S8) SCENE_PROPS="devScene=walk devSceneSec=60 devWeather=storm devHour=22" ;;
+    S9) SCENE_PROPS="devScene=ui devSceneSec=60" ;;
+    S10) SCENE_PROPS="devScene=map devSceneSec=60" ;;
     *) echo "unknown scene: $SCENE"; exit 2 ;;
 esac
 
@@ -335,6 +348,13 @@ else
 fi
 if (( ! DRY )); then
     cp "$Z/PZButter.properties" "$RUN_DIR/PZButter.properties" || die "properties copy failed"
+fi
+
+# step 6b: frame cap for this run (options.ini is backed up above and restored by the trap)
+if (( ! DRY )); then
+    [[ -f "$Z/options.ini" ]] || die "no $Z/options.ini to edit (--fps)"
+    pz_ini_set "$Z/options.ini" $FPS_EDITS || die "options.ini edit failed"
+    cp "$Z/options.ini" "$RUN_DIR/options.used.ini" || die "options copy failed"
 fi
 
 # step7 jvm options
