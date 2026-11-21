@@ -77,8 +77,11 @@ public final class LuaGlobals {
 
     /** Called from the Lua load entry, after the PZButter table is set: with the key on, replaces the stock invokers. */
     public static void install(KahluaTable env) {
-        try { install(env, guard.on); } catch (Throwable t) { guard.fail(t); }
+        try { install(env, wanted()); } catch (Throwable t) { guard.fail(t); }
     }
+
+    /** On, and not while UiRetain or UiCensus record the Lua-to-Java calls (they hook the invoker, which a Getter skips). */
+    static boolean wanted() { return guard.on && !Settings.flag("uiRetained") && !Settings.flag("uiCensus"); }
 
     /**
      * Replaces each listed global, and each listed static method of an exposed class table, with a {@link Getter}, only while it is
@@ -109,7 +112,10 @@ public final class LuaGlobals {
 
         @Override public int call(LuaCallFrame frame, int n) {
             if (n > 0) return stock.call(frame, n);
-            frame.push(read.get());
+            Object v;
+            try { v = read.get(); }
+            catch (Throwable t) { return stock.call(frame, 0); }   // stock catches, logs and returns no values
+            frame.push(v);
             return 1;
         }
     }

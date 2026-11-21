@@ -57,7 +57,7 @@ end
 -- a fresh Lua environment: [shared file, then vanilla] with the key on or off; nil = vanilla alone
 local function fresh(fast)
     PZAPI = nil; PZButterModOptions = nil; reads = 0
-    PZButter.modOptionsMenuFn, PZButter.modOptionsGameFn = nil, nil
+    PZButter.modOptionsMenuFn, PZButter.modOptionsGameFn, PZButter.modOptionsSeen = nil, nil, nil
     Events.OnMainMenuEnter = { Add = function(fn) Stubs.menuEnter = fn end, Remove = function(fn) if Stubs.menuEnter == fn then Stubs.menuEnter = nil end end }
     Events.OnGameStart = { Add = function(fn) Stubs.gameStart = fn end, Remove = function(fn) if Stubs.gameStart == fn then Stubs.gameStart = nil end end }
     Stubs.menuEnter, Stubs.gameStart = nil, nil
@@ -140,6 +140,29 @@ vanilla()
 register(PZAPI.ModOptions)
 PZAPI.ModOptions:load()
 assert(PZButterModOptions.calls == 1 and PZButterModOptions.reads == 1, "the wrapper counts after a reload")
+
+
+-- saveClearsCache: a save() between two load() calls writes new values; the next load must read them (stock re-reads)
+getFileWriter = function() return { write = function() end, close = function() end } end
+mo = fresh(true)
+register(mo)
+mo:load()
+assert(PZButterModOptions.reads == 1)
+mo:save()
+mo:load()
+assert(PZButterModOptions.reads == 2, "save() drops the cached ini lines, reads=" .. PZButterModOptions.reads)
+
+-- serverUntouched: on a dedicated server the shared file leaves PZAPI alone
+function isServer() return true end
+PZAPI = nil; PZButter.modOptionsSeen = nil
+dofile(SHARED)
+assert(PZAPI == nil, "no PZAPI created on a server")
+function isServer() return false end
+
+-- firstLoadKeepsEarlierModOptions: a ModOptions an earlier shared file made is not wiped on the first load
+PZAPI = { ModOptions = { marker = 1 } }; PZButter.modOptionsSeen = nil
+dofile(SHARED)
+assert(PZAPI.ModOptions.marker == 1, "the first load does not wipe an existing PZAPI.ModOptions")
 
 -- parity against the vanilla load: same values and OtherOptions after the same sequence
 local function sequence(mo)

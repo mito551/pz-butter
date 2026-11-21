@@ -87,17 +87,24 @@ end
 
 -- the install: the first assignment of PZAPI.ModOptions, then the first of its load, are caught; both metatables remove
 -- themselves, so any later assignment (a mod replacing load) is plain and wins
-PZAPI = PZAPI or {}
-do
+-- (not on a dedicated server: vanilla never defines PZAPI there)
+if not isServer() then
+    PZAPI = PZAPI or {}
     if getmetatable(PZAPI) == nil then
-        rawset(PZAPI, "ModOptions", nil)   -- a Lua reload: vanilla's assignment must reach __newindex again
+        -- a Lua reload: vanilla's assignment must reach __newindex again (PZButter outlives a reload, so it knows)
+        if PZButter.modOptionsSeen then rawset(PZAPI, "ModOptions", nil) end
+        PZButter.modOptionsSeen = true
         setmetatable(PZAPI, { __newindex = function(t, k, v)
             rawset(t, k, v)
             if k ~= "ModOptions" then return end
             setmetatable(t, nil)
             if type(v) ~= "table" then return end
             setmetatable(v, { __newindex = function(mo, key, val)
-                if key == "load" and type(val) == "function" then
+                if key == "save" and type(val) == "function" then
+                    -- save() writes new values to the ini: the next load() must read them, as stock does (vanilla defines save before load)
+                    local save = val
+                    val = function(...) lines = nil; return save(...) end
+                elseif key == "load" and type(val) == "function" then
                     setmetatable(mo, nil)
                     val = PZButter.modOptionsWrap(val)
                 end

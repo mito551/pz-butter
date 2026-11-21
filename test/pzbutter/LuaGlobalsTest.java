@@ -28,6 +28,8 @@ final class LuaGlobalsTest {
         offIsStock();
         laterAssignmentWins();
         installTwiceKeepsStock();
+        wantedYieldsToUiRetain();
+        readFailureFallsBackToStock();
     }
 
     /** Env with the stock invokers of every row of GLOBALS and CLASS_STATICS, exposed the way the game's exposer does. */
@@ -152,5 +154,29 @@ final class LuaGlobalsTest {
         LuaGlobals.install(e.env, true);
         assert e.env.rawget("getGameTime") == first : "a second install changes nothing";
         assert first instanceof LuaGlobals.Getter g && g.stock() == stock : "the Getter keeps the stock function";
+    }
+
+    /** UiRetain and UiCensus record each Lua-to-Java call through the invoker: with either on, the Getters stay out of the way. */
+    static void wantedYieldsToUiRetain() {
+        try {
+            Settings.load(SelfTest.write("enabled=true\nluaFastGlobals=true\n"));
+            LuaGlobals.guard.arm();
+            assert LuaGlobals.wanted() : "key on, no ui recording: wanted";
+            Settings.load(SelfTest.write("enabled=true\nluaFastGlobals=true\nuiRetained=true\n"));
+            LuaGlobals.guard.arm();
+            assert !LuaGlobals.wanted() : "uiRetained on: not wanted";
+            Settings.load(SelfTest.write("enabled=true\nluaFastGlobals=true\nuiCensus=true\n"));
+            LuaGlobals.guard.arm();
+            assert !LuaGlobals.wanted() : "uiCensus on: not wanted";
+        } finally { Settings.load(SelfTest.write("enabled=true\n")); LuaGlobals.guard.arm(); }
+    }
+
+    /** A read that throws (a game class that cannot initialise) goes to the stock function, which logs and answers like stock. */
+    static void readFailureFallsBackToStock() throws Exception {
+        Env e = new Env();
+        JavaFunction stock = (frame, n) -> { frame.push(7.0); return 1; };
+        e.env.rawset("probe", new LuaGlobals.Getter(stock, () -> { throw new IllegalStateException("class init"); }));
+        Object r = e.call("return probe()");
+        assert r instanceof Double d && d == 7.0 : "stock answer after a failed read: " + r;
     }
 }
