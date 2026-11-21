@@ -59,6 +59,12 @@ class Ab(unittest.TestCase):
             run(r, "bd", 0, marks(1000, 2000, 3000, 4000), hashes=("listhash a OTHER", "luahash h2"))
             self.assertFalse(boot_ab.summarize(r)["bd"]["parity"])
 
+    def test_added_mod_lines_do_not_break_parity(self):
+        with tempfile.TemporaryDirectory() as r:
+            run(r, "off", 0, marks(1000, 2000, 3000, 4000))
+            run(r, "vp", 0, marks(1000, 2000, 3000, 4000), hashes=("listhash a h1", "listhash PZButter_Viewpoint hX", "luahash h2"))
+            self.assertTrue(boot_ab.summarize(r)["vp"]["parity"])
+
     def test_differ_counted(self):
         with tempfile.TemporaryDirectory() as r:
             run(r, "off", 0, marks(1000, 2000, 3000, 4000))

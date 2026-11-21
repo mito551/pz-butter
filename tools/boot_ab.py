@@ -61,7 +61,10 @@ def summarize(root):
     base = arms.get("off")
     for a in arms.values():
         a["delta"], a["pct"] = {}, {}
-        a["parity"] = base is not None and all(h == base["hashes"][0] for h in a["hashes"])
+        ids = {l.split()[1] for l in base["hashes"][0] if l.startswith("listhash ")} if base and base["hashes"] else set()
+        # an arm that adds a mod has that mod's listhash line too: compare only the mods the stock arm has (and luahash)
+        keep = lambda h: [l for l in h if not l.startswith("listhash ") or l.split()[1] in ids]
+        a["parity"] = base is not None and bool(base["hashes"]) and all(keep(h) == base["hashes"][0] for h in a["hashes"])
         if base:
             for w, v in a["windows"].items():
                 a["delta"][w] = round(v - base["windows"][w], 3)
