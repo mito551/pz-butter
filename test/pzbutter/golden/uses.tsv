@@ -336,7 +336,7 @@ ZombiePatches.FovGate	zombieFovAwareness
 ZombiePatches.HotSimLevel	indexedHotLoops
 ZombiePatches.SceneCull	numberZombiesBlended,zombieLodFixed3d,zombieModelAddBudgetUs,entityTiming,zombieCullSortFast
 ZombiePatches.SceneCulled	zombieLodFixed3d,zombieModelAddBudgetUs
-ZombiePatches.SchedPost	entityTiming
+ZombiePatches.SchedPost	entityTiming,animBonesParallel
 ZombiePatches.SchedStart	entityTiming
 ZombiePatches.SchedUpdate	entityTiming
 ZombiePatches.SimLevel	zombieSimLodTiles,zombieSimLodSteps

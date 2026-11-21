@@ -7,6 +7,9 @@ import java.util.Set;
 final class WorkerTest {
     private WorkerTest() {}
 
+    static final zombie.core.skinnedmodel.animation.Keyframe KEYFRAME = new zombie.core.skinnedmodel.animation.Keyframe(
+        new org.lwjgl.util.vector.Vector3f(), new org.lwjgl.util.vector.Quaternion(), new org.lwjgl.util.vector.Vector3f());
+
     static void run() throws Exception {
         workersResourceInJar();
         preloadDecideOrder();
@@ -33,6 +36,8 @@ final class WorkerTest {
         scratchGivesEachWorkerItsCopy();
         scratchKeepsOriginalForOtherThreads();
         scratchCopiesArrays();
+        scratchCopiesKeyframeValues();
+        animationKeyframesAreScratch();
         scratchProbeReportsUncopyable();
         scratchUnresolvableOwner();
         freshGivesEachWorkerItsOwnInstance();
@@ -243,6 +248,27 @@ final class WorkerTest {
             Class<?> plain = loaderFor(WorkerTestSynth.classA()).loadClass("t.A");   // the control: untransformed shares L and must fail
             assert raceSum(plain, false) > 0;
         } finally { Scratch.loader = ClassLoader.getSystemClassLoader(); }
+    }
+
+    static void scratchCopiesKeyframeValues() throws Exception {
+        Scratch.init(WorkerList.parse("revision r1\nscratch 0 pzbutter/WorkerTest KEYFRAME Lzombie/core/skinnedmodel/animation/Keyframe;\n"));
+        Scratch.loader = ClassLoader.getSystemClassLoader();
+        zombie.core.skinnedmodel.animation.Keyframe[] seen = new zombie.core.skinnedmodel.animation.Keyframe[1];
+        Thread w = LuaGate.worker(() -> seen[0] = (zombie.core.skinnedmodel.animation.Keyframe) Scratch.get(0), "w");
+        w.start(); w.join(5000);
+        assert seen[0] != null && seen[0] != KEYFRAME;
+        assert seen[0].position != KEYFRAME.position;
+        assert seen[0].rotation != KEYFRAME.rotation;
+        assert seen[0].scale != KEYFRAME.scale;
+    }
+
+    static void animationKeyframesAreScratch() {
+        WorkerList list = WorkerList.load(Preload.gameRevision());
+        String desc = "Lzombie/core/skinnedmodel/animation/Keyframe;";
+        assert list.scratchIndex("zombie/core/skinnedmodel/animation/AnimationPlayer$L_updateBoneAnimationTransform", "key", desc) >= 0;
+        assert list.scratchIndex("zombie/core/skinnedmodel/animation/AnimationTrack$L_updateDeferredValues", "keyFrame", desc) >= 0;
+        assert list.scratchIndex("zombie/core/skinnedmodel/animation/AnimationTrack$L_updateDeferredValues", "prevKeyFrame", desc) >= 0;
+        assert list.scratchIndex("zombie/core/skinnedmodel/animation/ModelTransformSampler$L_updateBoneAnimationTransform", "key", desc) >= 0;
     }
 
     static void scratchKeepsOriginalForOtherThreads() throws Exception {

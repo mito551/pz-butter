@@ -432,14 +432,14 @@ public final class ZombiePatches {
 
     /** MovingObjectUpdateScheduler.postupdate: movement commit and animation of every due object. */
     @Patch(className = "zombie.MovingObjectUpdateScheduler", methodName = "postupdate")
-    @Uses({"entityTiming"})
+    @Uses({"entityTiming", "animBonesParallel"})
     @On(Threads.Kind.MAIN)
     public static class SchedPost {
         @Patch.OnEnter
-        public static void enter() { ZombiePatches.onSchedEnter(EntityTiming.POSTUPDATE); }
+        public static void enter() { ZombiePatches.onSchedEnter(EntityTiming.POSTUPDATE); AnimBatch.begin(); }
 
         @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
-        public static void exit() { ZombiePatches.onSchedExit(EntityTiming.POSTUPDATE); }
+        public static void exit() { AnimBatch.flush(); ZombiePatches.onSchedExit(EntityTiming.POSTUPDATE); }
     }
 
     // ---- zombieAnimDistantSkip: far zombies refill bone matrices one update in N, staggered ----
@@ -448,13 +448,22 @@ public final class ZombiePatches {
     public static void onAnimEnter(Object self, long frameNo) {
         if (!AnimSkip.distGuard.on && !AnimSkip.offGuard.on) return;
         if (!Threads.main()) return;
+        if (self == AnimSkip.decidedFor) {   // animBonesParallel decided this update in AnimBatch.defer: use it, count it once
+            AnimSkip.skipFor = AnimSkip.decidedSkip ? self : null;
+            AnimSkip.decidedFor = null;
+            return;
+        }
+        AnimSkip.skipFor = decideSkip(self, frameNo) ? self : null;
+    }
+
+    /** Whether this update of this player skips its matrix fill, with the counters. Game thread; false on any failure. */
+    static boolean decideSkip(Object self, long frameNo) {
         boolean offTriggered = false;   // which guard to blame on a failure
         try {
             zombie.core.skinnedmodel.animation.AnimationPlayer ap =
                 (zombie.core.skinnedmodel.animation.AnimationPlayer) self;
-            AnimSkip.skipFor = null;
-            if (ap.parentPlayer != null || ap.isBoneTransformsNeedFirstFrame()) return;
-            if (!(ap.getIsoGameCharacter() instanceof zombie.characters.IsoZombie z)) return;
+            if (ap.parentPlayer != null || ap.isBoneTransformsNeedFirstFrame()) return false;
+            if (!(ap.getIsoGameCharacter() instanceof zombie.characters.IsoZombie z)) return false;
             int localPlayers = zombie.characters.IsoPlayer.numPlayers;
             boolean onScreen = true;
             if (AnimSkip.offGuard.on && localPlayers == 1) {
@@ -477,17 +486,18 @@ public final class ZombiePatches {
                 distant = found && AnimSkip.distantSq(best, AnimSkip.distTiles);
             }
             int every = AnimSkip.every(AnimSkip.distGuard.on, AnimSkip.offGuard.on, distant, onScreen, localPlayers, AnimSkip.distEvery, AnimSkip.offEvery);
-            if (every == 0) return;
-            if (AnimSkip.busy(stateBusy(z), hitTime(z), attachedItems(z), held(z), aimedAt(z), modelFrames(z), every)) return;
+            if (every == 0) return false;
+            if (AnimSkip.busy(stateBusy(z), hitTime(z), attachedItems(z), held(z), aimedAt(z), modelFrames(z), every)) return false;
             int id = System.identityHashCode(z) & 0x7fffffff;
             long tick = AnimSkip.ownTick(frameNo, zombie.GameTime.getInstance().perObjectMultiplier);
-            if (AnimSkip.cadenceSkip(id, tick, every)) { AnimSkip.skipFor = ap; AnimSkip.skipped++; }
-            else AnimSkip.rebuilt++;
+            if (AnimSkip.cadenceSkip(id, tick, every)) { AnimSkip.skipped++; return true; }
+            AnimSkip.rebuilt++;
+            return false;
         } catch (Throwable t) {
-            AnimSkip.skipFor = null;
             if (offTriggered) AnimSkip.offGuard.fail(t);
             else if (AnimSkip.distGuard.on) AnimSkip.distGuard.fail(t);
             else AnimSkip.offGuard.fail(t);
+            return false;
         }
     }
 

@@ -57,6 +57,7 @@ final class Features {
         row("ScriptPatches.initKept", ScriptPatches::initKept),
         row("ScriptPatches.initMiss", ScriptPatches::initMiss),
         row("FrameBatch", FrameBatch::init),
+        row("AnimBatch", AnimBatch::init),
         row("LuaFiles", LuaFiles::init),
         row("LogDedupe", LogDedupe::init),
         row("LogPatches.initQuiet", LogPatches::initQuiet),

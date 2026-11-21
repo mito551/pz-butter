@@ -188,7 +188,14 @@ public final class Scratch {
             for (Field f : t.getDeclaredFields()) {
                 if (Modifier.isStatic(f.getModifiers())) continue;
                 f.setAccessible(true);
-                f.set(r, f.get(o));
+                Object v = f.get(o);
+                if (v != null) {
+                    String n = v.getClass().getName();
+                    // Keyframe and similar value holders must not share their mutable vectors.
+                    if (n.startsWith("org.lwjgl.util.vector.") || n.startsWith("org.joml.")
+                            || n.equals("zombie.iso.Vector2") || n.equals("zombie.iso.Vector3")) v = makeCopy(v);
+                }
+                f.set(r, v);
             }
         return r;
     }

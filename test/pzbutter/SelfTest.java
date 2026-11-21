@@ -72,6 +72,7 @@ public final class SelfTest {
         SpansTest.run();
         ChunkShimTest.run();
         FastTest.run();
+        AnimTest.run();
         BoostTest.run();
         CpuTest.run();
         ZombieTest.run();

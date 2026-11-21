@@ -17,6 +17,7 @@ final class AnimSkipTest {
         flagClearedOnThrow();
         offIsStock();
         exitClearsOnlyItsOwnPlayer();
+        enterTakesDecisionFromDefer();
         statsLineWithOnlyAnimKeys();
         offscreenOnlyWhenNotOnScreen();
         offscreenAndDistantCompose();
@@ -147,6 +148,25 @@ final class AnimSkipTest {
             ZombiePatches.onAnimEnter(new Object(), 3);
             assert AnimSkip.skipFor == null;
         } finally { AnimSkip.distGuard.on = d; AnimSkip.offGuard.on = o; }
+    }
+
+    // animBonesParallel decided this update in AnimBatch.defer: the enter takes that decision once and makes none of its own
+    static void enterTakesDecisionFromDefer() {
+        boolean d = AnimSkip.distGuard.on;
+        Thread m = FrameClock.mainThread;
+        long skipped = AnimSkip.skipped, rebuilt = AnimSkip.rebuilt;
+        try {
+            AnimSkip.distGuard.on = true;
+            FrameClock.mainThread = Thread.currentThread();
+            Object a = new Object();   // not an AnimationPlayer: a fresh decision would fail, so a pass proves none was made
+            AnimSkip.decidedFor = a; AnimSkip.decidedSkip = true;
+            ZombiePatches.onAnimEnter(a, 3);
+            assert AnimSkip.skipFor == a && AnimSkip.decidedFor == null;
+            AnimSkip.decidedFor = a; AnimSkip.decidedSkip = false;
+            ZombiePatches.onAnimEnter(a, 3);
+            assert AnimSkip.skipFor == null && AnimSkip.decidedFor == null;
+            assert AnimSkip.skipped == skipped && AnimSkip.rebuilt == rebuilt : "counted once, in defer";
+        } finally { AnimSkip.distGuard.on = d; FrameClock.mainThread = m; AnimSkip.skipFor = null; AnimSkip.decidedFor = null; }
     }
 
     // the exit ends only its own player's decision; inner holders answer only for that player
