@@ -64,6 +64,8 @@ public final class Targets {
     private static boolean eval(Target t) {
         if (!Settings.enabled || !ThirdParty.active(t.modId) || !ThirdParty.active("PZButter_Mods")) return false;
         if (t.clientOnly && Side.server()) return false;
+        // Held for 1.0 (user 2026-11-19): the 2026-11-08 A/B showed no gain; it returns after a refinery round shows one.
+        if (t == Target.TSARSLIB) return false;
         return t != Target.KI5 || !Settings.forced(KI5_COMPAT);
     }
 

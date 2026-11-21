@@ -55,8 +55,10 @@ public final class TargetsTest {
     /** No key: a module runs whenever its target and PZButter_Mods are enabled; the master switch still wins. */
     static void noSwitch() {
         fresh("");
+        list("PZButter_Mods", "damnlib");
+        assert Targets.damnLib : "on whenever damnlib is enabled";
         list("PZButter_Mods", "tsarslib");
-        assert Targets.tsarsLib : "on whenever tsarslib is enabled";
+        assert !Targets.tsarsLib : "TsarsLib is held for 1.0 (no measured gain)";
         fresh("enabled=false\n");
         list("PZButter_Mods", "tsarslib", "damnlib");
         assert !Targets.tsarsLib && !Targets.damnLib && !Targets.ki5 : "the master switch wins";
@@ -78,8 +80,8 @@ public final class TargetsTest {
         list("PZButter_Mods", "damnlib");
         assert !Targets.ki5 && Targets.damnLib : "modCompat=auto switched KI5 off";
         Settings.force(List.of("mod:PZButter_Mods.list"));
-        list("PZButter_Mods", "damnlib", "tsarslib");
-        assert Targets.damnLib && Targets.tsarsLib : "an overlap on the loadMods hook switches nothing off";
+        list("PZButter_Mods", "damnlib");
+        assert Targets.damnLib : "an overlap on the loadMods hook switches nothing off";
     }
 
     static void unreadableList() {

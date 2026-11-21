@@ -11,7 +11,7 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 TOOLS="$SCRIPT_DIR"
 # shellcheck source=tools/runlib.sh
 source "$TOOLS/runlib.sh"
-PZ_DIR="${PZ_DIR:-/home/mitori/Sonic/SteamLibrary/steamapps/common/ProjectZomboid}"
+PZ_DIR="${PZ_DIR:-/home/mitori/.steam/steam/steamapps/common/ProjectZomboid}"
 WORKSHOP="${WORKSHOP:-$(dirname "$(dirname "$PZ_DIR")")/workshop/content/108600}"
 Z="${Z:-$HOME/Zomboid}"
 

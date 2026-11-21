@@ -30,7 +30,7 @@ import coverage
 import frames
 
 MODS_LOCAL = os.path.expanduser("~/Zomboid/mods")
-MODS_WORKSHOP = "/home/mitori/Sonic/SteamLibrary/steamapps/workshop/content/108600"
+MODS_WORKSHOP = "/home/mitori/.steam/steam/steamapps/workshop/content/108600"
 JFR = shutil.which("jfr") or "/usr/lib/jvm/java-25-openjdk/bin/jfr"
 
 # JNI stub classes (Task 1 item 6): class prefix -> native library.

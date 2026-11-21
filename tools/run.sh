@@ -7,7 +7,7 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 TOOLS="$SCRIPT_DIR"
 # shellcheck source=tools/runlib.sh
 source "$TOOLS/runlib.sh"
-PZ_DIR="${PZ_DIR:-/home/mitori/Sonic/SteamLibrary/steamapps/common/ProjectZomboid}"
+PZ_DIR="${PZ_DIR:-/home/mitori/.steam/steam/steamapps/common/ProjectZomboid}"
 PROTON=0
 if pz_detect_proton; then PROTON=1; Z="${Z:-$(pz_prefix_z)}"; fi
 Z="${Z:-$HOME/Zomboid}"
@@ -302,7 +302,8 @@ fi
 # step 5b: A/B of a fix mod (Plan 17) is "list" against "list plus the fix mod" on the same save. After I2, so I2
 # still compares the user's own list with the save. The trap restores default.txt; the bench copy is per run.
 for m in "${ADD_MODS[@]}"; do
-    [[ -d "$Z/mods/$m" ]] || die "--add-mod $m: not installed in $Z/mods (./build.sh --install installs the fix mods)"
+    # a Workshop mod (PZO's PZOptPreloader) lives under steamapps/workshop, not in Zomboid/mods
+    [[ -d "$Z/mods/$m" ]] || compgen -G "$PZ_DIR/../../workshop/content/108600/*/mods/$m" >/dev/null || die "--add-mod $m: not installed in $Z/mods or the Workshop folder (./build.sh --install installs the fix mods)"
     if (( DRY )); then
         echo "+ add mod $m to $Z/mods/default.txt and $BENCH_SAVE/mods.txt (dry-run: skipped)"
     else

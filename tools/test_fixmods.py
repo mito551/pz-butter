@@ -168,13 +168,47 @@ class OverrideFreshnessTest(unittest.TestCase):
                         "require=\\ZombieBuddy,\\XensEnhancedGUI\nloadModAfter=XensEnhancedGUI\n",
                         {"client/XEG/XEG_QuickAccess.lua": "lineA\nlineB\n-- PZ Butter: edit\n"})
 
+    def _installed(self, folder, version, rel="client/X.lua"):
+        d = os.path.join(self.install, "1/mods", folder, version, "media", "lua", os.path.dirname(rel))
+        os.makedirs(d)
+        with open(os.path.join(d, os.path.basename(rel)), "w") as f:
+            f.write("x\n")
+
+    def test_versionDirTargetFound(self):
+        self._installed("WindSway", "42.20")
+        self.assertIsNotNone(fixmods.installed_target_files(self.install, "WindSway", "client/X.lua"))
+
+    def test_spaceInTargetFolder(self):
+        self._installed("Authentic Z - Current", "42")
+        self.assertIsNotNone(fixmods.installed_target_files(self.install, "Authentic Z - Current", "client/X.lua"))
+
+    def test_rootMediaTargetFound(self):
+        self._installed("damnlib", "")
+        self.assertIsNotNone(fixmods.installed_target_files(self.install, "damnlib", "client/X.lua"))
+
+    def test_otherFolderNotMatched(self):
+        self._installed("WindSwayExtra", "42")
+        self.assertIsNone(fixmods.installed_target_files(self.install, "WindSway", "client/X.lua"))
+
+    def test_oneChecksumPerVersionFolder(self):
+        a = self.target("lineA\n")
+        b = os.path.join(self.install, "123/mods/XensEnhancedGUI", "42.20", "media", "lua", "client", "XEG")
+        os.makedirs(b)
+        with open(os.path.join(b, "XEG_QuickAccess.lua"), "w") as f:
+            f.write("lineA\n\n")
+        d = self.override()
+        self.reviewed(d, "lineA\n")
+        with open(os.path.join(d, "upstream/client/XEG/XEG_QuickAccess.lua.sha256"), "a") as f:
+            f.write(hashlib.sha256(b"lineA\n\n").hexdigest() + "\n")
+        self.assertEqual([p for p in fixmods.check(d, install_root=self.install) if "checksum" in p or "differs" in p], [])
+
     def test_staleOverrideFlagged(self):
         self.target("lineA\nlineB\nnew upstream line\n")
         d = self.override()
         self.reviewed(d, "lineA\nlineB\n")
         problems = [p for p in fixmods.check(d, install_root=self.install) if "stale" in p]
         self.assertEqual(len(problems), 1)
-        self.assertIn("1 line(s) absent", problems[0])
+        self.assertIn("differs from the reviewed upstream", problems[0])
 
     def test_deletedUpstreamLineFlagged(self):
         self.target("lineA\n")

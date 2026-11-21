@@ -1,4 +1,6 @@
 <!-- claude-reflect: learned rules (saved from the band; edit freely) -->
+Project history, decisions and open questions up to 2026-11-07: read `docs/MAP.md` first. Finished docs from before 2026-11-08 live in `~/Projects/coding/pz-butter-docs-archive/` (same relative paths; `.superpowers/sdd/` → `sdd/`).
+
 ## Learned rules
 - Implement features only from SPEC.md and the game's bytecode; never read or copy pzopt source code (clean-room requirement).
 - Do not launch the game for smoke runs without asking first; only run it when the user confirms the PC is unattended.
@@ -6,9 +8,12 @@
 - Enable a feature by default when it is a clear win (even ~2%); decide other features by testing FPS, load time, and stability tradeoffs.
 - Treat pz-42.22 as the target branch; apply patches to pz-42.21 only by backporting or cherry-picking them from pz-42.22.
 - Build pz-42.21 through GitHub Actions rather than locally, and autosign jars on build like the main pzbutter project.
-- Include all mods in the Workshop item except those whose license explicitly forbids redistribution; do not exclude mods otherwise.
+- Include all mods in the Workshop item except those whose license explicitly forbids redistribution, and (for 1.0) fix mods whose A/B showed no gain; those stay in mod/UNSHIPPED until a refinery round measures a gain.
 - Use the Proton version of the game for all testing from now on, including stock and PZO runs, and re-run earlier tests on it.
 - Develop on the pz-42.22 branch, then carry changes to the 42.21 branch excluding 42.22-only changes; ship one version compatible with both.
+- Do not add tickboxes for mod patches; they load automatically when their mod is detected and stay inactive if the mod is absent.
+- Ship a fix as a separate mod whenever possible; edit the target mod in place only when a separate mod cannot work.
+- ABSOLUTELY check off things that were done in TODO.md and add open points to it that are absent
 <!-- end claude-reflect -->
 
 ## Low-probability variants (hot path)

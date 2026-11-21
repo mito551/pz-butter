@@ -125,7 +125,7 @@ Values can be `true`/`false`, `yes`/`no`, `on`/`off` or `1`/`0`. If the file can
 |---|---|---|---|
 | DamnLib | damnlib | client and server | damnlib checks every loaded square against its spawn locations. This keeps an index of those locations and answers a square with none at once; the rest still go to damnlib. A new location marks the index stale. It stays off when another mod already wrapped the check. |
 | KI5 vehicle mods | damnlib (the KI5 vehicles) | client | Runs the recognised `OnPlayerUpdate` handlers of KI5 vehicles and the other mods `tools/ki5scan.py` lists from one dispatcher at the end. On foot, handlers whose work needs a vehicle are skipped; a sync-only handler runs at most every 100 ms while the vehicle, type and seat stay the same. While an every-frame handler runs, one `BaseVehicle.transmitPartModData` call per vehicle part passes per 100 ms, and the last state is sent afterwards. Needs `handlerCensus`. |
-| TsarsLib | tsarslib | client | tsarslib counts every tick and, every 100th, asks the server for the other players' animation state, but only on a multiplayer client. Outside a multiplayer client the handler can never send anything, so this takes it off `OnTick`. On a multiplayer client it changes nothing: the poll is what keeps other players' vehicle animations current. The saving is one empty Lua call per tick. |
+| TsarsLib | tsarslib | client | tsarslib counts every tick and, every 100th, asks the server for the other players' animation state, but only on a multiplayer client. Outside a multiplayer client the handler can never send anything, so this takes it off `OnTick`. On a multiplayer client it changes nothing: the poll is what keeps other players' vehicle animations current. The saving is one empty Lua call per tick. Held for 1.0: no measured gain yet. |
 
 Fixes for other mods that are still separate mods ship in the same Workshop item, one per target mod, named `PZButter_<Target>`. Enabling one switches its fix on; there is no setting for it. Each one requires its target mod, so it cannot be enabled without it.
 
@@ -133,7 +133,7 @@ Fixes for other mods that are still separate mods ship in the same Workshop item
 |---|---|---|---|
 | `PZButter_LongTermPreservationExtended_Index` | Long Term Preservation Extended | no | Superseded, changes nothing. Its index-based mirroring added oat seed and sheaf entries to bag lists that LTPE itself does not, and it rebuilt the index on every call, which made it as slow as LTPE's own code (53 ms against 54.5 ms on a synthetic tree; `PZButter_LongTermPreservationExtended` takes 12 to 14 ms). Use `PZButter_LongTermPreservationExtended`. |
 
-`mod/UNSHIPPED` lists fix mods that are kept in the repository but not packed or installed: `PZButter_DamnSpawns` (damnlib's licence forbids redistributing a modified copy) and `PZButter_ProjectALifeNPCs` (shelved; the target is unverified). Every other fix mod ships, paused ones included (see the status list under 'Mods that get optimizations').
+`mod/UNSHIPPED` lists fix mods that are kept in the repository but not packed or installed: `PZButter_DamnSpawns` (damnlib's licence forbids redistributing a modified copy), `PZButter_ProjectALifeNPCs` (shelved; the target is unverified) and, for 1.0, every fix mod marked "paused: no measured gain" (see the status list under 'Mods that get optimizations').
 
 ## Recommended JVM flags (optional)
 
@@ -177,6 +177,7 @@ Butter Smooth Frames is inspired by the mods below and aims to cover what they d
 | ZPH Hotfix Pack [B42.20 MP] (ZPHFixes) | ZomboiderPH | not stated | [3806264950](https://steamcommunity.com/sharedfiles/filedetails/?id=3806264950) |
 | SmoothRide MP [B42] | druid (druidqwerty) | MIT ([source](https://github.com/druidqwerty/SmoothRide)) | [3827367565](https://steamcommunity.com/sharedfiles/filedetails/?id=3827367565) |
 | Viewpoint GPU Fix | not stated | not stated | [3828842183](https://steamcommunity.com/sharedfiles/filedetails/?id=3828842183) |
+| Viewpoint Multi-Core Optimizer | not stated | not stated | [3834648035](https://steamcommunity.com/sharedfiles/filedetails/?id=3834648035) |
 | Lua Budget | mito551 | not stated | not on the Workshop; merged into Butter Smooth Frames (its rules stay in `Zomboid/LuaBudget.properties`; remove the LuaBudget mod from the mod list) |
 
 The table lists what the project aims to cover; not everything each mod does is covered yet. The Viewpoint add-ons above need the Viewpoint mod itself ([3809306528](https://steamcommunity.com/sharedfiles/filedetails/?id=3809306528)). Butter Smooth Frames covers what the add-ons do, not Viewpoint.
@@ -187,7 +188,7 @@ These mods stay as they are. For each one there is a local fix mod, a separate m
 
 - **ships**: measured gain, part of 1.0.
 - **in development**: built or started, not yet measured.
-- **paused: no measured gain**: the 2026-11 A/B runs (full mod list, 3 runs per arm) showed p99 within noise, so it is held back until a scene shows a gain.
+- **paused: no measured gain**: the 2026-11 A/B runs (full mod list, 3 runs per arm) showed p99 within noise, so it is not in 1.0; it returns once a refinement round measures a gain.
 - **paused: target unavailable**: the target mod is gone from the Workshop for now.
 
 | Mod | Author | Workshop | Status | Fix mod |
@@ -201,11 +202,11 @@ These mods stay as they are. For each one there is a local fix mod, a separate m
 | Evolving Traits World | MusicManiac | [2914075159](https://steamcommunity.com/sharedfiles/filedetails/?id=2914075159) | paused: no measured gain | `PZButter_EvolvingTraitsWorld` |
 | Whose Key Is This? | [MLT]뉴비 까마귀 | [3784348098](https://steamcommunity.com/sharedfiles/filedetails/?id=3784348098) | paused: no measured gain | `PZButter_WhoseKeyIsThis` |
 | Tsar's Common Library B42 | iBrRus, Tchernobill | [3402491515](https://steamcommunity.com/sharedfiles/filedetails/?id=3402491515) | paused: no measured gain | Butter Smooth Mods (TsarsLib module); `PZButter_TsarsLib` is its shim |
-| Wind Sway | armaku | [3782670683](https://steamcommunity.com/sharedfiles/filedetails/?id=3782670683) | in development | `PZButter_WindSway` |
+| Wind Sway | armaku | [3782670683](https://steamcommunity.com/sharedfiles/filedetails/?id=3782670683) | paused: no measured gain | `PZButter_WindSway` |
 | Xen's Enhanced GUI | Xen | [3819012597](https://steamcommunity.com/sharedfiles/filedetails/?id=3819012597) | in development | `PZButter_XensEnhancedGUI` |
 | QoL Compendium | Aspct | [3781012462](https://steamcommunity.com/sharedfiles/filedetails/?id=3781012462) | in development | `PZButter_QoLCompendium` |
 | Project Viewpoint QOL | KodeMan | [3811256204](https://steamcommunity.com/sharedfiles/filedetails/?id=3811256204) | no changes; safe to remove | `PZButter_ProjectViewpointQOLLegacy` (a placeholder; goes in the next release) |
-| Long Term Preservation Extended | [NKD] SyCO PRiNCESS | [3597673472](https://steamcommunity.com/sharedfiles/filedetails/?id=3597673472) | in development | `PZButter_LongTermPreservationExtended` and `_Index` |
+| Long Term Preservation Extended | [NKD] SyCO PRiNCESS | [3597673472](https://steamcommunity.com/sharedfiles/filedetails/?id=3597673472) | paused: no measured gain | `PZButter_LongTermPreservationExtended` and `_Index` |
 | Project A-Life NPCs | Vice, Link | [3803984183](https://steamcommunity.com/sharedfiles/filedetails/?id=3803984183) | shelved, not shipped | `PZButter_ProjectALifeNPCs`: skips per-zombie engine calls for zombies without mod data and thins out timer-gated per-frame handlers; one tick box per patch |
 | Authentic Z | Authentic Peach | [2335368829](https://steamcommunity.com/sharedfiles/filedetails/?id=2335368829) | in development | `PZButter_AuthenticZ` (from `AZ_Perf`): glowstick ground-light scanning moved to Java |
 | Better Generator Info | Eurymachus | [3576056135](https://steamcommunity.com/sharedfiles/filedetails/?id=3576056135) | in development | `PZButter_BetterGeneratorInfo` (from `BGI_Perf`) |

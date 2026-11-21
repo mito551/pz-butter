@@ -23,10 +23,34 @@ GUARD = re.compile(r"^\s*if\s+not\s+\(?\s*PZButter\b.*\breturn\b", re.M)
 
 # Full-file overrides: fix mod id -> {override path under 42/media/lua/: target mod folder name}.
 # A copy drifts when the target mod updates its file (Plan 18 B-D8-9): the copy then silently
-# reverts those changes. With --install, check() reports absent lines and compares the installed
+# reverts those changes. With --install, check() compares every installed
 # file with upstream/<override>.sha256 so deletions and reordering are visible too. A target that
 # is not installed under --install is simply unchecked today.
-OVERRIDES = {"PZButter_XensEnhancedGUI": {"client/XEG/XEG_QuickAccess.lua": "XensEnhancedGUI"}}
+OVERRIDES = {
+    "PZButter_AuthenticZ": {r: "Authentic Z - Current" for r in (
+        "client/AuthenticZ_GlowstickGround.lua", "client/AuthenticZ_GroundItemSpawner.lua",
+        "client/AuthenticZ_HotbarVisibility.lua", "server/AuthenticZ_Glowstick.lua")},
+    "PZButter_BetterGeneratorInfo": {r: "Better Generator Info" for r in (
+        "client/BGI.lua", "client/BGI/BGI_FuelGauge.lua", "client/BGI/BGI_Helpers.lua", "client/BGI/BGI_Options.lua",
+        "client/BGI/BGI_PowerRange.lua", "client/BGI/BGI_PreviewRange.lua")},
+    "PZButter_CompanionDogs": {r: "CompanionDogs" for r in (
+        "server/CompanionDogs_Companion.lua", "server/CompanionDogs/combat/Threat.lua",
+        "server/systems/CompanionDogs_Feed.lua", "server/systems/CompanionDogs_Hunting.lua")},
+    "PZButter_CyesPushDoors": {r: "CyesPushDoors" for r in (
+        "client/CyesPushDoors_ModOptions.lua", "shared/CyesPushDoors/Hook.lua")},
+    "PZButter_DamnSpawns": {"server/DAMN_Spawns.lua": "damnlib"},
+    "PZButter_EvolvingTraitsWorld": {r: "Evolving Traits World" for r in (
+        "client/ETW_Moodles.lua", "client/ETW_ServerCommands.lua", "client/TraitsLogic/ETW_GymRatClient.lua",
+        "client/TraitsLogic/ETW_NearbyZombieScanner.lua", "server/TraitsLogic/ETW_Alcoholic.lua",
+        "server/TraitsLogic/ETW_EventsOrchestrator.lua", "shared/ETW_CombinedTraitFunctions.lua")},
+    "PZButter_ExpandedStorage": {"shared/ExpandedStorage/ExpandedStorage.lua": "ExpandedStorage"},
+    "PZButter_LongTermPreservationExtended": {"server/items/LTPESeedPacketLoot.lua": "LongTermPreservationExtended"},
+    "PZButter_QoLCompendium": {"client/qolc_immersive_overlays.lua": "QoLCompendium"},
+    "PZButter_ViewpointLivingProps": {"client/ViewpointLivingPropsClocks.lua": "ViewpointLivingProps"},
+    "PZButter_WhoseKeyIsThis": {r: "WhoseKeyIsThis" for r in ("client/WKT_GroundKeys.lua", "client/WKT_InventoryMark.lua")},
+    "PZButter_WindSway": {"client/WindSway_Options.lua": "WindSway"},
+    "PZButter_XensEnhancedGUI": {"client/XEG/XEG_QuickAccess.lua": "XensEnhancedGUI"},
+}
 
 
 def _ids(value):
@@ -43,22 +67,19 @@ def read_info(path):
     return info
 
 
-def installed_target_lines(install_root, target, rel):
-    """Lines of the installed target's copy of the override file; None when not installed."""
-    suffix = os.path.join(target, "42", "media", "lua", *rel.split("/"))
+def installed_target_files(install_root, target, rel):
+    """Paths of the installed target's copies of the override file; None when not installed.
+
+    A copy lives at <target>/{42,42.*,common,}/media/lua/<rel>; the target folder name may hold spaces.
+    """
+    name, rdir = os.path.basename(rel), os.path.dirname(rel)
+    tail = re.compile(r"(?:^|/)%s/(?:(?:42[^/]*|common)/)?media/lua%s$"
+                      % (re.escape(target), "/" + re.escape(rdir) if rdir else ""))
     found = []
     for dirpath, dirs, files in os.walk(install_root):
-        if "PZButter" in dirpath or not dirpath.endswith(os.path.dirname(suffix)):
-            continue
-        if os.path.basename(suffix) in files:
-            found.append(os.path.join(dirpath, os.path.basename(suffix)))
-    if not found:
-        return None
-    lines = set()
-    for p in found:
-        with open(p, encoding="utf-8", errors="replace") as f:
-            lines |= {l.strip() for l in f if l.strip()}
-    return found, lines
+        if name in files and "PZButter" not in dirpath and tail.search(dirpath.replace(os.sep, "/")):
+            found.append(os.path.join(dirpath, name))
+    return found or None
 
 
 def override_problems(mod_dir, mod_id, install_root):
@@ -70,28 +91,21 @@ def override_problems(mod_dir, mod_id, install_root):
         if not os.path.isfile(override):
             problems.append("override %s is missing (declared in OVERRIDES)" % rel)
             continue
-        got = installed_target_lines(install_root, target, rel)
-        if got is None:
-            continue
-        installed, lines = got
-        with open(override, encoding="utf-8", errors="replace") as f:
-            ours = {l.strip() for l in f if l.strip()}
-        stale = lines - ours
-        if stale:
-            head = " | ".join(sorted(stale)[:3])
-            problems.append("override %s is stale: installed %s has %d line(s) absent from the copy "
-                            "(rebase the copy): %s" % (rel, target, len(stale), head))
+        installed = installed_target_files(install_root, target, rel)
+        if installed is None:
             continue
         checksum_path = os.path.join(mod_dir, "upstream", *rel.split("/")) + ".sha256"
         if not os.path.isfile(checksum_path):
             problems.append("override %s has no reviewed upstream checksum" % rel)
             continue
-        with open(checksum_path, encoding="ascii") as f:
-            expected = f.read().split()[0]
+        # The reviewed hash is the authority: an override may rewrite its file as heavily as it needs to, so a
+        # line that upstream has and the copy lacks is no drift. Any installed copy that differs from a reviewed one is.
+        with open(checksum_path, encoding="ascii") as f:   # one reviewed hash per line: a target may ship one copy per version folder
+            expected = {l.split()[0] for l in f if l.strip()}
         changed = False
         for p in installed:
             with open(p, "rb") as f:
-                changed |= hashlib.sha256(f.read()).hexdigest() != expected
+                changed |= hashlib.sha256(f.read()).hexdigest() not in expected
         if changed:
             problems.append("override %s is stale: installed %s differs from the reviewed upstream "
                             "(rebase the copy and checksum)" % (rel, target))

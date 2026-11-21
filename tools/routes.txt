@@ -3,3 +3,5 @@
 # anchors are wiki-known street lots on the main strip (north-south road, x~10627-10649):
 # cafe/Acorn Plaza (10649,9928), Sunstar Motel (10629,9816), Fossoil (10632,9760), Knox Bank (10627,9694).
 Outbreak/2026-10-21_21-17-26 devRoute=-68,-62;-88,-174;-85,-230;-90,-296;-85,-230;-88,-174
+# Sandbox/pzb-bare-4222: start square unknown; a short straight out-and-back east (SceneWalk stuck detection ends a blocked walk)
+Sandbox/pzb-bare-4222 devRoute=20,0;40,0;20,0;0,0
