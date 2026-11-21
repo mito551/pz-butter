@@ -32,7 +32,7 @@ one() {   # arm outdir
 }
 
 for arm in zs zk all; do
-    rm -rf "$Z/pzbutter/zbscan" "$Z/PZButter/zbskeys.txt"
+    rm -rf "$Z/pzbutter/zbscan" "$Z/pzbutter/zbskeys.txt"
     one "$arm" "$OUT/cold-$arm"
 done
 for rep in $(seq "$REPS"); do
