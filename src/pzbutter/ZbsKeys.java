@@ -32,7 +32,8 @@ public final class ZbsKeys {
     private ZbsKeys() {}
 
     static final Guard par = new Guard("zbsFetchParallel"), cache = new Guard("zbsKeyCacheHours");
-    static final int POOL = 8, MAX_HOURS = 6;
+    static final int POOL = 4, MAX_HOURS = 6;   // 8 at once drew HTTP 429 from Steam
+    static volatile long pauseMs = 1000;   // test seam: the pause before a failed fetch is tried again
 
     interface Fetcher { List<String> fetch(Object sid) throws Exception; }
     interface Verifier { Object verify(Path jar, Path zbs, String s, Object sid, Map<?, ?> known) throws Throwable; }
@@ -83,7 +84,10 @@ public final class ZbsKeys {
                 if (c != null) return c;
                 var f = par.on ? prefetched.get(k) : null;
                 if (f != null) {
-                    try { return f.get(); } catch (ExecutionException failed) { /* the live fetch below raises what stock would */ }
+                    try {
+                        List<String> got = f.get();
+                        if (got != null && !got.isEmpty()) { servedFromCache.set(k); return got; }   // not live on this thread: a failed check asks again
+                    } catch (ExecutionException failed) { /* the live fetch below raises what stock would */ }
                 }
             } catch (Throwable t) { fail(par, t); }
         }
@@ -92,7 +96,7 @@ public final class ZbsKeys {
 
     /** Site ZBSVerifier.verify(5 args): the original once; a failure against cached keys is verified again against a live list. */
     public static Object verify(Path jar, Path zbs, String s, Object sid, Map<?, ?> known) throws Throwable {
-        if (inVerify.get() || !cache.on) return null;
+        if (inVerify.get() || !(cache.on || par.on)) return null;
         servedFromCache.remove();
         Object r = call(jar, zbs, s, sid, known);
         String served = servedFromCache.get();
@@ -130,13 +134,17 @@ public final class ZbsKeys {
     private static List<String> live(String k, Object sid) throws Exception {
         inFetch.set(true);
         try {
-            List<String> r = fetcher.fetch(sid);
-            live.incrementAndGet();
-            store(k, r);
-            return r;
-        } catch (Exception e) {
-            failed.incrementAndGet();
-            throw e;
+            for (int attempt = 0; ; attempt++) {
+                try {
+                    List<String> r = fetcher.fetch(sid);
+                    live.incrementAndGet();
+                    store(k, r);
+                    return r;
+                } catch (Exception e) {
+                    if (attempt >= 2) { failed.incrementAndGet(); throw e; }   // a burst can draw HTTP 429: wait, then ask again
+                    try { Thread.sleep(pauseMs * (attempt + 1)); } catch (InterruptedException ie) { Thread.currentThread().interrupt(); failed.incrementAndGet(); throw e; }
+                }
+            }
         } finally { inFetch.set(false); }
     }
 

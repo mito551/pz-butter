@@ -41,16 +41,19 @@ def summarize(root):
             continue
         runs = sorted(os.path.join(root, arm, r) for r in os.listdir(os.path.join(root, arm)))
         per = {w: [] for w in WINDOWS + ["total"]}
-        hs, d = [], 0
+        hs, d, failed = [], 0, 0
         for r in runs:
             m = marks(os.path.join(r, "bootstacks.out"))
+            if "world.enter" not in m:   # the game died before the world: counted, not averaged
+                failed += 1
+                continue
             names = ["premain", "game.loadMods", "zb.loadMods", "lua.loadDirBase", "world.enter"]
             for i, w in enumerate(WINDOWS):
                 per[w].append((m[names[i + 1]] - m[names[i]]) / 1000)
             per["total"].append(m["world.enter"] / 1000)
             hs.append(hashes(os.path.join(r, "console.txt")))
             d += differ(os.path.join(r, "console.txt"))
-        arms[arm] = {"windows": {w: round(statistics.median(v), 3) for w, v in per.items()}, "runs": len(runs), "hashes": hs, "differ": d}
+        arms[arm] = {"windows": {w: round(statistics.median(v), 3) for w, v in per.items()}, "runs": len(runs) - failed, "failed": failed, "hashes": hs, "differ": d}
     base = arms.get("off")
     for a in arms.values():
         a["delta"], a["pct"] = {}, {}
@@ -65,10 +68,10 @@ def summarize(root):
 def report(root):
     res = summarize(root)
     cols = WINDOWS + ["total"]
-    print("arm".ljust(8), "runs", *[c.split(">")[-1][:14].rjust(15) for c in cols], " parity differ")
+    print("arm".ljust(8), "runs", *[c.split(">")[-1][:14].rjust(15) for c in cols], " parity differ failed")
     for arm, a in res.items():
         cells = [f"{a['windows'][c]:7.1f} {a['pct'].get(c, 0):+5.1f}%" for c in cols]
-        print(arm.ljust(8), str(a["runs"]).rjust(4), *cells, "  ", "ok" if a["parity"] else "DIFF", "  ", a["differ"])
+        print(arm.ljust(8), str(a["runs"]).rjust(4), *cells, "  ", "ok" if a["parity"] else "DIFF", "  ", a["differ"], "  ", a["failed"])
 
 
 if __name__ == "__main__":

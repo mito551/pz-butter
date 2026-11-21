@@ -44,6 +44,15 @@ class Ab(unittest.TestCase):
             self.assertEqual(zs["differ"], 0)
             self.assertNotIn("cold-zs", res)
 
+    def test_failed_run_is_counted_not_averaged(self):
+        with tempfile.TemporaryDirectory() as r:
+            run(r, "off", 0, marks(1000, 2000, 3000, 4000))
+            run(r, "zs", 0, marks(1000, 2000, 3000, 4000))
+            run(r, "zs", 1, [(0, "premain"), (900, "game.loadMods")])   # the game died before the world
+            res = boot_ab.summarize(r)
+            self.assertEqual(res["zs"]["runs"], 1)
+            self.assertEqual(res["zs"]["failed"], 1)
+
     def test_parity_breaks_on_other_hash(self):
         with tempfile.TemporaryDirectory() as r:
             run(r, "off", 0, marks(1000, 2000, 3000, 4000))

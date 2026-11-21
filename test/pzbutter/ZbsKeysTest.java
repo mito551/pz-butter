@@ -19,6 +19,9 @@ final class ZbsKeysTest {
         liveFailureNotRetried();
         zbHashChangeDropsKeys();
         parallelSameKeys();
+        prefetchEmptyFallsBackLive();
+        prefetchFailureRetriesWithBackoff();
+        failedCheckRefetchesPrefetched();
         checkAlwaysRuns();
         sidsOfSkipsKnownAuthors();
         prefixSitesVerify();
@@ -177,6 +180,44 @@ final class ZbsKeysTest {
             ZbsKeys.prefetch(sids);
             for (Object sid : sids) assert cast(hook(sid)).equals(r.steam.get(sid.toString())) : sid;
             assert max.get() > 1 && max.get() <= 8 : "fetches overlap but stay within 8: " + max.get();
+        } finally { r.close(); }
+    }
+
+    /** A page that came back with no key (an error page behind a 200) is a failed fetch: the live fetch decides. */
+    static void prefetchEmptyFallsBackLive() throws Exception {
+        Rig r = new Rig(0);
+        try {
+            AtomicInteger n = new AtomicInteger();
+            ZbsKeys.fetcher = sid -> n.incrementAndGet() == 1 ? List.of() : List.of("good");
+            ZbsKeys.prefetch(List.of("s1"));
+            assert cast(hook("s1")).equals(List.of("good")) : "empty prefetch -> live fetch";
+            assert n.get() == 2;
+        } finally { r.close(); }
+    }
+
+    /** Steam answers a burst with HTTP 429: a failed fetch is tried again after a pause before the failure is passed on. */
+    static void prefetchFailureRetriesWithBackoff() throws Exception {
+        Rig r = new Rig(0);
+        try {
+            ZbsKeys.pauseMs = 1;
+            AtomicInteger n = new AtomicInteger();
+            ZbsKeys.fetcher = sid -> { if (n.incrementAndGet() <= 2) throw new java.io.IOException("HTTP 429"); return List.of("good"); };
+            assert cast(hook("s1")).equals(List.of("good")) : "two 429s, then the page";
+            assert n.get() == 3;
+            n.set(-100);
+            try { hook("s2"); assert false : "a failure that does not go away reaches ZombieBuddy"; } catch (java.io.IOException expected) { }
+        } finally { ZbsKeys.pauseMs = 1000; r.close(); }
+    }
+
+    /** Keys that came from the prefetch are not trusted to fail alone either: one live fetch, then the second verdict. */
+    static void failedCheckRefetchesPrefetched() throws Exception {
+        Rig r = new Rig(0);
+        try {
+            AtomicInteger n = new AtomicInteger();
+            ZbsKeys.fetcher = sid -> n.incrementAndGet() == 1 ? List.of("bad") : List.of("good");
+            ZbsKeys.prefetch(List.of("1"));
+            assert r.verify("1").equals("PASS") : "a prefetched list that fails is checked again against a live one";
+            assert n.get() == 2;
         } finally { r.close(); }
     }
 

@@ -44,7 +44,7 @@ final class ZbTransform implements ClassFileTransformer {
         new Site(EX, "exposeClass", "(Ljava/lang/Class;Ljava/lang/String;)V", "zbScanCache", SCAN, "onExpose"),
         new Site(EX, "addClassWithGlobalLuaMethod", "(Ljava/lang/Class;)V", "zbScanCache", SCAN, "onGlobal"),
         new Site(ZV, "fetchJavaModZBSHexesFromSteam", "(" + SID + ")Ljava/util/List;", "zbsFetchParallel|zbsKeyCacheHours", KEYS, "fetch"),
-        new Site(ZV, "verify", "(Ljava/nio/file/Path;Ljava/nio/file/Path;Ljava/lang/String;" + SID + "Ljava/util/Map;)Lme/zed_0xff/zombie_buddy/ZBSVerifier$Verification;", "zbsKeyCacheHours", KEYS, "verify"),
+        new Site(ZV, "verify", "(Ljava/nio/file/Path;Ljava/nio/file/Path;Ljava/lang/String;" + SID + "Ljava/util/Map;)Lme/zed_0xff/zombie_buddy/ZBSVerifier$Verification;", "zbsFetchParallel|zbsKeyCacheHours", KEYS, "verify"),
         new Site(LD, "loadZBSContext", "(Ljava/lang/Iterable;)Lme/zed_0xff/zombie_buddy/Loader$ZBSContext;", "zbsFetchParallel", KEYS, "context"));
 
     /** A site key may name several settings keys joined by '|'; any one that is on arms the site. */
