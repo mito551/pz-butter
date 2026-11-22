@@ -46,6 +46,7 @@ final class Rewrites {
         ALL.add(new R("actionConditionFast", ZombieRewrites.COND, false, ZombieRewrites::condOperand));
         ALL.add(new R("separateEdgeCache", "zombie/iso/IsoMovingObject", false, ZombieRewrites::separateEdges));
         ALL.add(new R("worldgenPatternCache", StreamRewrites.WGU, false, StreamRewrites::canPlace));
+        ALL.add(new R("zoneEdgePrefilter", StreamRewrites.ZONE, false, StreamRewrites::zoneEdges));
         ALL.add(new R("propIdCache", "zombie/core/properties/PropertyContainer", false, ZombieRewrites::propId));
     }
 

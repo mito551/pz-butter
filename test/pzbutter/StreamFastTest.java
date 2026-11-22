@@ -10,6 +10,47 @@ final class StreamFastTest {
         canPlaceSameAsStock();
         canPlaceThreadSafe();
         canPlaceRewrite();
+        zoneEdgeSameAsStock();
+        zoneEdgeRewrite();
+    }
+
+    /** Zone's edge arithmetic (stock), from its bytecode: does the segment hit the edge p-q? */
+    static boolean stockHit(float x0, float y0, float x1, float y1, float px, float py, float qx, float qy) {
+        var v = new zombie.iso.Vector2();
+        v.set(x1 - x0, y1 - y0);
+        float len = v.getLength();
+        v.normalize();
+        float dx = v.x, dy = v.y;
+        float ax = x0 - px, ay = y0 - py, bx = qx - px, by = qy - py;
+        float inv = 1.0f / (by * dx - bx * dy);
+        float t = (bx * ay - by * ax) * inv;
+        if (t >= 0.0f && t <= len) {
+            float u = (ay * dx - ax * dy) * inv;
+            return u >= 0.0f && u <= 1.0f;
+        }
+        return false;
+    }
+
+    static void zoneEdgeSameAsStock() {
+        var r = new java.util.Random(5);
+        int pre = 0;
+        for (int i = 0; i < 960_000; i++) {
+            float s = r.nextBoolean() ? 300f : 8000f;   // chunk sides and zone edges at map scale, near and far
+            float x0 = r.nextInt(12000), y0 = r.nextInt(12000), x1 = r.nextBoolean() ? x0 + 8 : x0, y1 = x1 == x0 ? y0 + 8 : y0;
+            float px = x0 + (r.nextFloat() - 0.5f) * s, py = y0 + (r.nextFloat() - 0.5f) * s, qx = x0 + (r.nextFloat() - 0.5f) * s, qy = y0 + (r.nextFloat() - 0.5f) * s;
+            boolean want = stockHit(x0, y0, x1, y1, px, py, qx, qy);
+            boolean got = !StreamFast.edgeOutside(x0, y0, x1, y1, px, py, qx, qy) && stockHit(x0, y0, x1, y1, px, py, qx, qy);
+            assert want == got : x0 + "," + y0 + " " + x1 + "," + y1 + " edge " + px + "," + py + " " + qx + "," + qy;
+            if (StreamFast.edgeOutside(x0, y0, x1, y1, px, py, qx, qy)) pre++;
+        }
+        assert pre > 100_000 : "the prefilter skips real work: " + pre;
+    }
+
+    static void zoneEdgeRewrite() {
+        byte[] orig = FastTest.bytes(StreamRewrites.ZONE + ".class");
+        byte[] tr = StreamRewrites.zoneEdges(orig, ClassLoader.getSystemClassLoader());
+        assert tr != null && ZombieMemoTest.verified(tr);
+        assert StreamRewrites.zoneEdges(FastTest.bytes("zombie/characters/IsoZombie.class"), ClassLoader.getSystemClassLoader()) == null;
     }
 
     /** The stock loop of WorldGenUtils.canPlace, from its bytecode. */

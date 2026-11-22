@@ -2,6 +2,7 @@ package pzbutter;
 
 import java.lang.classfile.ClassFile;
 import java.lang.classfile.ClassModel;
+import java.lang.classfile.ClassTransform;
 import java.lang.constant.ClassDesc;
 import java.lang.constant.ConstantDescs;
 import java.lang.constant.MethodTypeDesc;
@@ -11,6 +12,45 @@ final class StreamRewrites {
     private StreamRewrites() {}
 
     static final String WGU = "zombie/iso/worldgen/WorldGenUtils";
+
+    static final String ZONE = "zombie/iso/zones/Zone";
+
+    /**
+     * D10 zoneEdgePrefilter: in Zone.lineSegmentIntersects and polylineOutlineSegmentIntersects, an edge whose bounding box (plus a tile) misses
+     * the tested segment's skips the intersection arithmetic. Stock fall-through stays.
+     */
+    static byte[] zoneEdges(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(ZONE)) return null;
+        ClassDesc sf = ClassDesc.of("pzbutter.StreamFast");
+        MethodTypeDesc t8 = MethodTypeDesc.of(ConstantDescs.CD_boolean, ConstantDescs.CD_float, ConstantDescs.CD_float, ConstantDescs.CD_float, ConstantDescs.CD_float,
+            ConstantDescs.CD_float, ConstantDescs.CD_float, ConstantDescs.CD_float, ConstantDescs.CD_float);
+        int[] seen = {0};
+        // {first edge point slot (x), last slot of the edge, loop counter slot}
+        java.util.function.Function<int[], java.lang.classfile.CodeTransform> mk = s -> new java.lang.classfile.CodeTransform() {
+            java.lang.classfile.Label skip;
+            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) {
+                if (e instanceof java.lang.classfile.instruction.IncrementInstruction i && i.slot() == s[2] && i.constant() == 2 && skip != null) cb.labelBinding(skip);
+                cb.with(e);
+                if (e instanceof java.lang.classfile.instruction.StoreInstruction st && st.slot() == s[1] && st.typeKind() == java.lang.classfile.TypeKind.FLOAT && skip == null) {
+                    skip = cb.newLabel();
+                    seen[0]++;
+                    cb.fload(1).fload(2).fload(3).fload(4).fload(s[0]).fload(s[0] + 1).fload(s[0] + 2).fload(s[0] + 3)
+                        .invokestatic(sf, "edgeOutside", t8).ifne(skip);
+                }
+            }
+        };
+        ClassTransform body = (cb, e) -> {
+            if (e instanceof java.lang.classfile.MethodModel mm && mm.code().isPresent() && mm.methodType().equalsString("(FFFF)Z")) {
+                String n = mm.methodName().stringValue();
+                int[] s = n.equals("lineSegmentIntersects") ? new int[] {9, 12, 8} : n.equals("polylineOutlineSegmentIntersects") ? new int[] {10, 13, 9} : null;
+                if (s != null) { cb.transformMethod(mm, java.lang.classfile.MethodTransform.transformingCode(mk.apply(s))); return; }
+            }
+            cb.with(e);
+        };
+        byte[] out = WorkerTransform.classFile(loader).transformClass(m, body);
+        return seen[0] == 2 ? out : null;
+    }
 
     /** D8 worldgenPatternCache: canPlace(List, String) answers from StreamFast.canPlace. */
     static byte[] canPlace(byte[] classFile, ClassLoader loader) {

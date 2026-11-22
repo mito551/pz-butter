@@ -377,6 +377,7 @@ final class Keys {
         r.key("luaZombieWriters", TEXT, "learn", CLIENT, false, "luaZombieWriters: with luaZombieLod, learn (a handler seen changing a zombie keeps full rate for a while) or off.");
         r.free("#\n# World streaming and load (inspired by PZO). Same results as stock; off until a frame-log A/B sets a default.");
         r.key("worldgenPatternCache", FLAG, "false", CLIENT, false, "worldgenPatternCache: the world generator's floor placement rules compile each pattern once instead of on every check.");
+        r.key("zoneEdgePrefilter", FLAG, "false", CLIENT, false, "zoneEdgePrefilter: when map zones are tested against a chunk's sides, polygon edges far from the tested side skip the intersection arithmetic.");
         r.reserved("serverPathfinding", SERVER);
         r.reserved("serverSqliteAsyncSave", SERVER);
         r.reserved("serverUdpBuffers", SERVER);

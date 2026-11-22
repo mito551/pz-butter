@@ -8,6 +8,14 @@ import java.util.regex.Pattern;
 public final class StreamFast {
     private StreamFast() {}
 
+    // ---- D10 zoneEdgePrefilter ----
+
+    /** An edge whose box (grown by a tile) misses the segment's box cannot be hit: Zone's edge arithmetic is skipped for it. */
+    public static boolean edgeOutside(float x0, float y0, float x1, float y1, float px, float py, float qx, float qy) {
+        return Math.max(x0, x1) + 1.0f < Math.min(px, qx) || Math.min(x0, x1) - 1.0f > Math.max(px, qx)
+            || Math.max(y0, y1) + 1.0f < Math.min(py, qy) || Math.min(y0, y1) - 1.0f > Math.max(py, qy);
+    }
+
     // ---- D8 worldgenPatternCache ----
 
     private static final ConcurrentHashMap<String, Pattern> GLOBS = new ConcurrentHashMap<>();
