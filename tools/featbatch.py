@@ -279,7 +279,15 @@ def _execute(a, rows, sched, meta):
             print(" ".join(shlex.quote(x) for x in argv))
             continue
         since = time.strftime("%Y-%m-%d %H:%M:%S")
-        run_dir = ab.run_once(RUN_SH, a.scene, list_name, save, props, a.out, " ".join(shlex.quote(x) for x in extra))
+        for attempt in range(3):   # steam -applaunch sometimes starts no game (seen twice in 95 runs): wait and retry
+            try:
+                run_dir = ab.run_once(RUN_SH, a.scene, list_name, save, props, a.out, " ".join(shlex.quote(x) for x in extra))
+                break
+            except SystemExit as e:
+                print("run failed (%s), attempt %d/3" % (e, attempt + 1))
+                if attempt == 2:
+                    raise
+                time.sleep(90)
         try:
             console = open(os.path.join(run_dir, "console.txt"), errors="replace").read()
         except OSError:
