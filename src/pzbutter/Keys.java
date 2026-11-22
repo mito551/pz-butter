@@ -359,6 +359,7 @@ final class Keys {
         r.key("propertySurfaceNoAlloc", FLAG, "false", CLIENT, false, "propertySurfaceNoAlloc: a tile property container works out its surface values by walking the map's arrays directly instead of through a lambda it allocates per call.");
         r.key("chunkMapFast", FLAG, "false", CLIENT, false, "chunkMapFast: the chunk map's height-range recompute loops over the grid width on each axis instead of the chunk array length (width squared).");
         r.key("actionConditionFast", FLAG, "false", CLIENT, false, "actionConditionFast: an action-condition operand that is a boolean or int animation variable is read through its typed getter instead of being printed to a string and parsed back.");
+        r.key("separateEdgeCache", FLAG, "false", CLIENT, false, "separateEdgeCache: the 'is the neighbouring square blocked' answers the push-apart pass asks are kept for the frame, so zombies sharing a square ask the grid once.");
         r.reserved("serverPathfinding", SERVER);
         r.reserved("serverSqliteAsyncSave", SERVER);
         r.reserved("serverUdpBuffers", SERVER);

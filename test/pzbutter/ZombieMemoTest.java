@@ -48,6 +48,7 @@ final class ZombieMemoTest {
         zExtentsWidthLoopSame();
         typedMatchesParse();
         condRewrite();
+        sepBlockedPerFrame();
         isLocalSpTrue();
         isLocalMpInert();
     }
@@ -558,5 +559,19 @@ final class ZombieMemoTest {
         assert tr != null && verified(tr);
         assert count(tr, "pzbutter/ZombiePatches.operand") == 1;
         assert ZombieRewrites.condOperand(FastTest.bytes("zombie/characters/IsoZombie.class"), ClassLoader.getSystemClassLoader()) == null;
+    }
+
+    static void sepBlockedPerFrame() {
+        int s = ZombieMemo.edgeSlot(1, 2, 0, 1, 3, 0);
+        assert s == ZombieMemo.edgeSlot(1, 2, 0, 1, 3, 0) && s >= 0 && s < ZombieMemo.Edges.SIZE : "stable slot in range";
+        java.util.Set<Integer> slots = new java.util.HashSet<>();
+        for (int x = 0; x < 40; x++) for (int y = 0; y < 40; y++) slots.add(ZombieMemo.edgeSlot(x, y, 0, x + 1, y, 0));
+        assert slots.size() > 900 : "1600 neighbouring pairs spread over the table: " + slots.size();
+        byte[] orig = FastTest.bytes("zombie/iso/IsoMovingObject.class");
+        byte[] tr = ZombieRewrites.separateEdges(orig, ClassLoader.getSystemClassLoader());
+        assert tr != null && verified(tr);
+        assert count(tr, "pzbutter/ZombiePatches.blockedTo") == 1 && count(tr, "zombie/iso/IsoGridSquare.isBlockedTo") == count(orig, "zombie/iso/IsoGridSquare.isBlockedTo") - 1;
+        assert ZombieRewrites.separateEdges(tr, ClassLoader.getSystemClassLoader()) == null : "already rewritten";
+        assert ZombieRewrites.separateEdges(FastTest.bytes("zombie/characters/IsoZombie.class"), ClassLoader.getSystemClassLoader()) == null;
     }
 }

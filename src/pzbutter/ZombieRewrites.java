@@ -650,6 +650,26 @@ final class ZombieRewrites {
             x -> x.methodName().equalsString("calculateZExtentsForChunkMap"), ct));
     }
 
+    /**
+     * B16 (edge cache half): IsoMovingObject.separate()'s one IsoGridSquare.isBlockedTo(IsoGridSquare) call becomes ZombiePatches.blockedTo
+     * (same stack, static). Not built: the spec's zombie-specialised separate body (separateFast) and the per-square stamped fields.
+     */
+    static byte[] separateEdges(byte[] classFile, ClassLoader loader) {
+        ClassModel m = java.lang.classfile.ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals("zombie/iso/IsoMovingObject")) return null;
+        java.util.function.Predicate<java.lang.classfile.CodeElement> blocked = e -> e instanceof InvokeInstruction i && i.opcode() == java.lang.classfile.Opcode.INVOKEVIRTUAL
+            && i.owner().asInternalName().equals("zombie/iso/IsoGridSquare") && i.name().equalsString("isBlockedTo") && i.type().equalsString("(Lzombie/iso/IsoGridSquare;)Z");
+        var mm = m.methods().stream().filter(x -> x.methodName().equalsString("separate") && x.methodType().equalsString("()V")).findFirst().orElse(null);
+        if (mm == null || mm.code().isEmpty() || mm.code().get().elementList().stream().filter(blocked).count() != 1) return null;
+        ClassDesc sq = ClassDesc.of("zombie.iso.IsoGridSquare");
+        CodeTransform ct = (cb, e) -> {
+            if (!blocked.test(e)) { cb.with(e); return; }
+            cb.invokestatic(ClassDesc.of("pzbutter.ZombiePatches"), "blockedTo", MethodTypeDesc.of(ConstantDescs.CD_boolean, sq, sq));
+        };
+        return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+            x -> x.methodName().equalsString("separate"), ct));
+    }
+
     static final String COND = "zombie/characters/action/conditions/CharacterVariableCondition";
 
     /**

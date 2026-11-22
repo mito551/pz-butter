@@ -875,4 +875,25 @@ public final class ZombiePatches {
             return null;
         } catch (Throwable e) { ZombieMemo.condGuard.fail(e); return null; }
     }
+
+    // ---- separateEdgeCache (B16) ----
+
+    /**
+     * IsoMovingObject.separate's `current.isBlockedTo(sq)` (the rewrite calls this instead): the answer for a square pair is kept for the
+     * frame, so the zombies sharing a square ask the grid once. A door or wall that changes later in the same frame shows one frame late.
+     * Game thread only; any other thread, or any failure, asks the grid.
+     */
+    public static boolean blockedTo(zombie.iso.IsoGridSquare a, zombie.iso.IsoGridSquare b) {
+        if (!ZombieMemo.edgeGuard.on || a == null || b == null) return a.isBlockedTo(b);
+        try {
+            if (!Threads.main()) return a.isBlockedTo(b);
+            long frame = zombie.MovingObjectUpdateScheduler.instance.getFrameCounter();
+            ZombieMemo.Edges e = ZombieMemo.EDGES;
+            int i = ZombieMemo.edgeSlot(a.getX(), a.getY(), a.getZ(), b.getX(), b.getY(), b.getZ());
+            if (e.frame[i] == frame && e.a[i] == a && e.b[i] == b) return e.blocked[i];
+            boolean r = a.isBlockedTo(b);
+            e.frame[i] = frame; e.a[i] = a; e.b[i] = b; e.blocked[i] = r;
+            return r;
+        } catch (Throwable t) { ZombieMemo.edgeGuard.fail(t); return a.isBlockedTo(b); }
+    }
 }

@@ -8,7 +8,7 @@ public final class ZombieMemo {
 
     static final Guard isLocalGuard = new Guard("isLocalFast");
 
-    static void init() { isLocalGuard.arm(); paramGuard.arm(); renderGuard.arm(); propGuard.arm(); statsGuard.arm(); nearGuard.arm(); vehicleGuard.arm(); condGuard.arm(); }
+    static void init() { isLocalGuard.arm(); paramGuard.arm(); renderGuard.arm(); propGuard.arm(); statsGuard.arm(); nearGuard.arm(); vehicleGuard.arm(); condGuard.arm(); edgeGuard.arm(); }
 
     // ---- actionGroupCache (B1) ----
 
@@ -344,6 +344,25 @@ public final class ZombieMemo {
     public static Object handleGet(String name) { return name == null ? null : HANDLES.get(name); }
 
     public static void handleStore(Object handle, String name) { if (handle != null && name != null) HANDLES.putIfAbsent(name, handle); }
+
+    // ---- separateEdgeCache (B16) ----
+
+    static final Guard edgeGuard = new Guard("separateEdgeCache");
+
+    /** Direct-mapped table of square-to-square "blocked" answers for one frame. Game thread only; a slot is valid only for its frame and its two squares. */
+    static final class Edges {
+        static final int SIZE = 4096;
+        final Object[] a = new Object[SIZE], b = new Object[SIZE];
+        final long[] frame = new long[SIZE];
+        final boolean[] blocked = new boolean[SIZE];
+    }
+
+    static final Edges EDGES = new Edges();
+
+    static int edgeSlot(int ax, int ay, int az, int bx, int by, int bz) {
+        int h = ax * 73856093 ^ ay * 19349663 ^ az * 83492791 ^ bx * 2654435 ^ by * 40503 ^ bz * 7919;
+        return (h ^ (h >>> 15)) & (Edges.SIZE - 1);
+    }
 
     // ---- actionConditionFast (B20) ----
 
