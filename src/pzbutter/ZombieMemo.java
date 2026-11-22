@@ -8,7 +8,7 @@ public final class ZombieMemo {
 
     static final Guard isLocalGuard = new Guard("isLocalFast");
 
-    static void init() { isLocalGuard.arm(); }
+    static void init() { isLocalGuard.arm(); paramGuard.arm(); }
 
     // ---- actionGroupCache (B1) ----
 
@@ -31,4 +31,11 @@ public final class ZombieMemo {
 
     /** 1 = answer true (single player: no NetworkComponent, the stock default is true), -1 = run stock. */
     public static int isLocalAnswer(boolean client, boolean server) { return client || server ? -1 : 1; }
+
+    // ---- emitterParamSkip (B10) ----
+
+    static final Guard paramGuard = new Guard("emitterParamSkip");
+
+    /** The sound parameters are recomputed when the sound tick is due, a sound waits to start, or the emitter is not clear. */
+    static boolean paramsDue(boolean tickDue, boolean hasToStart, boolean emitterClear) { return tickDue || hasToStart || !emitterClear; }
 }

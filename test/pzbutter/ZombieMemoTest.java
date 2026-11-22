@@ -8,6 +8,8 @@ final class ZombieMemoTest {
         actionGroupNullNotCached();
         actionGroupOtherNamePassesThrough();
         actionGroupRewritesEverySite();
+        paramsDueTable();
+        emitterParamsRewrite();
         isLocalSpTrue();
         isLocalMpInert();
     }
@@ -60,5 +62,22 @@ final class ZombieMemoTest {
 
     static void isLocalMpInert() {
         assert ZombieMemo.isLocalAnswer(true, false) == -1 && ZombieMemo.isLocalAnswer(false, true) == -1 && ZombieMemo.isLocalAnswer(true, true) == -1;
+    }
+
+    static void paramsDueTable() {
+        for (int b = 0; b < 8; b++) {
+            boolean tick = (b & 1) != 0, start = (b & 2) != 0, clear = (b & 4) != 0;
+            assert ZombieMemo.paramsDue(tick, start, clear) == (tick || start || !clear) : b;
+        }
+        assert !ZombieMemo.paramsDue(false, false, true) : "the one skip row";
+    }
+
+    static void emitterParamsRewrite() {
+        byte[] orig = FastTest.bytes("zombie/characters/IsoGameCharacter.class");
+        byte[] tr = ZombieRewrites.emitterParams(orig, ClassLoader.getSystemClassLoader());
+        assert tr != null && count(tr, "zombie/audio/FMODParameterList.update") == count(orig, "zombie/audio/FMODParameterList.update") - 1 : "one site swapped";
+        assert count(tr, "pzbutter/ZombiePatches.onParams") == 1;
+        assert ZombieRewrites.emitterParams(tr, ClassLoader.getSystemClassLoader()) == null : "already rewritten";
+        assert ZombieRewrites.emitterParams(FastTest.bytes("zombie/characters/IsoZombie.class"), ClassLoader.getSystemClassLoader()) == null;
     }
 }

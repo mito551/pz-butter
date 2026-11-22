@@ -21,6 +21,7 @@ final class Rewrites {
 
     static {
         ALL.add(new R("actionGroupCache", "zombie/characters/IsoZombie", false, ZombieRewrites::actionGroup));
+        ALL.add(new R("emitterParamSkip", "zombie/characters/IsoGameCharacter", false, ZombieRewrites::emitterParams));
     }
 
     static List<R> forClass(String cls) {

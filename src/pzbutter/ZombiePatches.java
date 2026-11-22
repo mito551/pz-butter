@@ -747,4 +747,13 @@ public final class ZombiePatches {
             if (v) ret = true;
         }
     }
+
+    /** updateEmitter's parameter-list update (call site rewritten by FastTransform): runs it unless nothing could use the values. */
+    public static void onParams(zombie.audio.FMODParameterList list, zombie.characters.IsoGameCharacter c) {
+        if (!ZombieMemo.paramGuard.on) { list.update(); return; }
+        try {
+            zombie.characters.BaseCharacterSoundEmitter e = c.emitter;
+            if (e == null || ZombieMemo.paramsDue(!SoundPatches.skipTick(), e.hasSoundsToStart(), e.isClear())) list.update();
+        } catch (Throwable t) { ZombieMemo.paramGuard.fail(t); list.update(); }
+    }
 }

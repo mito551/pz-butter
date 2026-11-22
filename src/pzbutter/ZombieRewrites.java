@@ -33,4 +33,24 @@ final class ZombieRewrites {
         };
         return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(ct));
     }
+
+    private static boolean isParamUpdate(java.lang.classfile.CodeElement e) {
+        return e instanceof InvokeInstruction i && i.opcode() == java.lang.classfile.Opcode.INVOKEVIRTUAL
+            && i.owner().asInternalName().equals("zombie/audio/FMODParameterList") && i.name().equalsString("update") && i.type().equalsString("()V");
+    }
+
+    /** B10: updateEmitter's parameter-list update becomes ZombiePatches.onParams(list, this); the rest of the body is stock. */
+    static byte[] emitterParams(byte[] classFile, ClassLoader loader) {
+        ClassModel m = java.lang.classfile.ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals("zombie/characters/IsoGameCharacter")) return null;
+        var mm = m.methods().stream().filter(x -> x.methodName().equalsString("updateEmitter") && x.methodType().equalsString("()V")).findFirst().orElse(null);
+        if (mm == null || mm.code().isEmpty() || mm.code().get().elementList().stream().filter(ZombieRewrites::isParamUpdate).count() != 1) return null;
+        ClassDesc list = ClassDesc.of("zombie.audio.FMODParameterList"), chr = ClassDesc.of("zombie.characters.IsoGameCharacter");
+        CodeTransform ct = (cb, e) -> {
+            if (!isParamUpdate(e)) { cb.with(e); return; }
+            cb.aload(0).invokestatic(ClassDesc.of("pzbutter.ZombiePatches"), "onParams", MethodTypeDesc.of(ConstantDescs.CD_void, list, chr));
+        };
+        return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+            x -> x.methodName().equalsString("updateEmitter") && x.methodType().equalsString("()V"), ct));
+    }
 }
