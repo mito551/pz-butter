@@ -1,8 +1,11 @@
 package pzbutter;
 
 final class LuaVmTest {
-    static void run() {
+    static void run() throws Exception {
         stringFastNoPoolUse();
+        patternRewriteShape();
+        patternParityCorpus();
+        patternBackrefStock();
     }
 
     private static java.util.List<String> calls(byte[] cls, String method) {
@@ -24,5 +27,108 @@ final class LuaVmTest {
         assert calls(tr, "allocMatchState").equals(calls(orig, "allocMatchState")) : "match states stay pooled";
         assert calls(tr, "release").equals(calls(orig, "release")) : "release untouched";
         assert LuaRewrites.stringFast(FastTest.bytes("zombie/characters/IsoZombie.class"), ClassLoader.getSystemClassLoader()) == null;
+    }
+
+    // ---- C2 luaPatternFast ----
+
+    static void patternRewriteShape() {
+        byte[] orig = FastTest.bytes(LuaRewrites.STRINGLIB + ".class");
+        byte[] tr = LuaRewrites.patternFast(orig, ClassLoader.getSystemClassLoader());
+        assert tr != null && ZombieMemoTest.verified(tr) : "fails the verifier";
+        String lp = "pzbutter/LuaPattern";
+        assert calls(tr, "findAux").subList(0, 1).equals(java.util.List.of(lp + ".find")) : "outer find asks before the pool: " + calls(tr, "findAux");
+        assert calls(tr, "gsub").subList(0, 1).equals(java.util.List.of(lp + ".gsub")) : calls(tr, "gsub");
+        assert LuaRewrites.patternFast(FastTest.bytes("zombie/characters/IsoZombie.class"), ClassLoader.getSystemClassLoader()) == null;
+        // inner overloads are told apart by descriptor: each of the four methods got exactly one call
+        var m = java.lang.classfile.ClassFile.of().parse(tr);
+        long asks = m.methods().stream().filter(x -> x.code().isPresent()).flatMap(x -> x.code().get().elementList().stream())
+            .filter(e -> e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.owner().asInternalName().equals(lp)).count();
+        assert asks == 4 : "four hook calls: " + asks;
+    }
+
+    private static final String[] PIECES = {"a", "b", "c", ".", "%a", "%d", "%s", "%w", "%p", "%u", "%l", "%c", "%x", "%z", "%A", "%S", "%W", "[abc]", "[^abc]",
+        "[a-c]", "[%d_]", "[%a-]", "[]]", "[^]]", "(", ")", "()", "*", "+", "-", "?", "^", "$", "%b()", "%bab", "%f[%w]", "%f[%W]", "%%", "%.", "[", "]", "%", "\0", "x", "_", " ",
+        "[a-", "[%", "%f", "%b", "%b(", "é", "[é-ü]"};
+    private static final String[] SUBJECTS = {"", "a", "abc", "hello world 123", "aaa", "(a(b)c)", "the quick, brown fox.", "a\0b", "x_y-z", "  pad  ", "AbC dEf", "]]a[", "é-ü", "ab ba", "123.456", "a.b.c", "%d", "((()))"};
+
+    private static se.krka.kahlua.vm.JavaFunction fast(String kind, boolean on) {
+        return (cf, n) -> {
+            int r = kind.equals("gsub") ? LuaPattern.gsub(cf, true) : LuaPattern.find(cf, kind.equals("find"), true);
+            if (r < 0) throw new RuntimeException("declined " + kind);
+            return r;
+        };
+    }
+
+    private static String show(Object[] r) {
+        if (r == null) return "null";
+        if (r.length > 0 && Boolean.FALSE.equals(r[0])) return ("error " + r[1]).replaceAll(" in (gsub|find|match|pzbutter\\S+) ", " in F ");
+        return java.util.Arrays.deepToString(r);
+    }
+
+    static void patternParityCorpus() throws Exception {
+        var pf = se.krka.kahlua.j2se.J2SEPlatform.getInstance();
+        var env = pf.newTable();
+        se.krka.kahlua.stdlib.StringLib.register(pf, env);
+        var kt = new se.krka.kahlua.vm.KahluaThread(pf, env);
+        kt.debugOwnerThread = Thread.currentThread();
+        var str = (se.krka.kahlua.vm.KahluaTable) env.rawget("string");
+        var fns = new java.util.HashMap<String, Object>();
+        for (String k : new String[] {"find", "match", "gsub"}) fns.put(k, str.rawget(k));
+        var tbl = pf.newTable();
+        tbl.rawset("a", "A"); tbl.rawset("é", 7.0); tbl.rawset("abc", "<abc>");
+        Object upper = (se.krka.kahlua.vm.JavaFunction) (cf, n) -> cf.push(String.valueOf(cf.get(0)).toUpperCase());
+        Object[] repls = {"<%0>", "%1", "x", "%", "%%", "[%2]", tbl, upper, 5.0};
+        var rnd = new java.util.Random(31);
+        java.util.List<String> pats = new java.util.ArrayList<>();
+        for (String a : PIECES) pats.add(a);
+        for (String a : PIECES) for (String b : PIECES) pats.add(a + b);
+        for (int i = 0; i < 4000; i++) { var sb = new StringBuilder(); for (int k = 1 + rnd.nextInt(5); k > 0; k--) sb.append(PIECES[rnd.nextInt(PIECES.length)]); pats.add(sb.toString()); }
+        int[] compared = {0}, errors = {0};
+        for (boolean single : new boolean[] {false, true}) {
+            LuaPattern.single = single;
+            for (String p : pats) {
+                if (!LuaPattern.applies(p)) continue;
+                for (String s : SUBJECTS) {
+                    for (String kind : new String[] {"find", "match"}) {
+                        for (Object[] args : new Object[][] {{s, p}, {s, p, 2.0}, {s, p, -2.0}, {s, p, 99.0}, {s, p, 1.0, true}}) {
+                            same(kt, fns.get(kind), fast(kind, true), args, kind, compared, errors);
+                        }
+                    }
+                    Object r = repls[rnd.nextInt(repls.length)];
+                    same(kt, fns.get("gsub"), fast("gsub", true), new Object[] {s, p, r}, "gsub", compared, errors);
+                    same(kt, fns.get("gsub"), fast("gsub", true), new Object[] {s, p, r, 1.0}, "gsub", compared, errors);
+                }
+            }
+        }
+        LuaPattern.single = false;
+        assert compared[0] >= 2000 : "corpus size " + compared[0];
+        assert errors[0] > 50 : "error cases are part of the corpus: " + errors[0];
+    }
+
+    private static void same(se.krka.kahlua.vm.KahluaThread kt, Object stock, Object fast, Object[] args, String kind, int[] compared, int[] errors) {
+        LuaPattern.on = true; LuaPattern.noPool = true;
+        String what = java.util.Arrays.deepToString(args);
+        String a = show(kt.pcall(stock, args.clone())), b = show(kt.pcall(fast, args.clone()));
+        compared[0]++;
+        if (a.startsWith("error")) errors[0]++;
+        assert a.equals(b) : kind + what + "\n stock: " + a + "\n fast:  " + b;
+    }
+
+    static void patternBackrefStock() {
+        assert !LuaPattern.applies("(a)%1") && !LuaPattern.applies("%%%2") && !LuaPattern.applies("%٣");
+        assert LuaPattern.applies("%a+%%") && LuaPattern.applies("100%") && LuaPattern.applies("[%1]") == false : "a '%' before a digit anywhere goes to stock";
+        LuaPattern.on = false;
+        var pf = se.krka.kahlua.j2se.J2SEPlatform.getInstance();
+        var env = pf.newTable();
+        se.krka.kahlua.stdlib.StringLib.register(pf, env);
+        var kt = new se.krka.kahlua.vm.KahluaThread(pf, env);
+        kt.debugOwnerThread = Thread.currentThread();
+        var f = fast("find", true);
+        var r = kt.pcall(f, new Object[] {"abab", "(ab)%1"});
+        assert Boolean.FALSE.equals(r[0]) : "off key: the hook declines (the test function turns -1 into an error): " + show(r);
+        LuaPattern.on = true; LuaPattern.noPool = true;
+        r = kt.pcall(f, new Object[] {"abab", "(ab)%1"});
+        assert Boolean.FALSE.equals(r[0]) : "a back-reference declines: " + show(r);
+        LuaPattern.on = false;
     }
 }

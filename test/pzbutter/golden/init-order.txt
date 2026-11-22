@@ -24,6 +24,7 @@ AimHold
 status
 LuaBudget
 LuaFast
+LuaPattern
 LuaTiming
 HitchSampler
 ServerTick

@@ -2,6 +2,7 @@ package pzbutter;
 
 import java.lang.classfile.ClassFile;
 import java.lang.classfile.ClassModel;
+import java.lang.classfile.ClassTransform;
 import java.lang.constant.ClassDesc;
 import java.lang.constant.ConstantDescs;
 import java.lang.constant.MethodTypeDesc;
@@ -23,5 +24,48 @@ final class LuaRewrites {
         return FastTransform.replaceBody(m, loader, "allocStringPointer", "()Lse/krka/kahlua/stdlib/StringLib$StringPointer;",
             cb -> cb.new_(sp).dup().invokespecial(sp, "<init>", MethodTypeDesc.of(ConstantDescs.CD_void)).astore(1)
                 .aload(1).aload(0).putfield(sp, "allocations", al).aload(1).areturn());
+    }
+
+    static final String STRINGLIB = "se/krka/kahlua/stdlib/StringLib";
+    private static final String FRAME = "Lse/krka/kahlua/vm/LuaCallFrame;", ALLOC = "Lse/krka/kahlua/stdlib/StringLib$Allocations;";
+
+    /**
+     * C2 luaPatternFast: findAux, findAuxInner and both gsub start by asking LuaPattern, which answers the call (result count, results
+     * already pushed) or returns -1 for the stock body. Outer methods skip the pooled Allocations; inner ones run after the pool.
+     */
+    static byte[] patternFast(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(STRINGLIB)) return null;
+        // name + descriptor -> {slot of the call frame, slot of the find flag (-1: gsub), outer}
+        java.util.Map<String, int[]> sites = java.util.Map.of(
+            "findAux(" + FRAME + "Z)I", new int[] {0, 1, 1},
+            "findAuxInner(" + ALLOC + FRAME + "Z)I", new int[] {1, 2, 0},
+            "gsub(" + FRAME + "I)I", new int[] {0, -1, 1},
+            "gsub(" + ALLOC + FRAME + "I)I", new int[] {1, -1, 0});
+        if (m.methods().stream().filter(x -> sites.containsKey(x.methodName().stringValue() + x.methodType().stringValue())).count() != sites.size()) return null;
+        ClassDesc pat = ClassDesc.of("pzbutter.LuaPattern"), frame = ClassDesc.of("se.krka.kahlua.vm.LuaCallFrame");
+        ClassTransform body = (cb, e) -> {
+            if (e instanceof java.lang.classfile.MethodModel mm && mm.code().isPresent()) {
+                int[] s = sites.get(mm.methodName().stringValue() + mm.methodType().stringValue());
+                if (s != null) {
+                    cb.transformMethod(mm, java.lang.classfile.MethodTransform.transformingCode(new java.lang.classfile.CodeTransform() {
+                        @Override public void atStart(java.lang.classfile.CodeBuilder b) {
+                            java.lang.classfile.Label stock = b.newLabel();
+                            b.aload(s[0]);
+                            if (s[1] >= 0) b.iload(s[1]);
+                            b.loadConstant(s[2]);
+                            b.invokestatic(pat, s[1] >= 0 ? "find" : "gsub", s[1] >= 0
+                                ? MethodTypeDesc.of(ConstantDescs.CD_int, frame, ConstantDescs.CD_boolean, ConstantDescs.CD_boolean)
+                                : MethodTypeDesc.of(ConstantDescs.CD_int, frame, ConstantDescs.CD_boolean))
+                                .dup().iflt(stock).ireturn().labelBinding(stock).pop();
+                        }
+                        @Override public void accept(java.lang.classfile.CodeBuilder b, java.lang.classfile.CodeElement el) { b.with(el); }
+                    }));
+                    return;
+                }
+            }
+            cb.with(e);
+        };
+        return WorkerTransform.classFile(loader).transformClass(m, body);
     }
 }

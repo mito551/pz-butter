@@ -360,6 +360,9 @@ final class Keys {
         r.key("chunkMapFast", FLAG, "false", CLIENT, false, "chunkMapFast: the chunk map's height-range recompute loops over the grid width on each axis instead of the chunk array length (width squared).");
         r.key("actionConditionFast", FLAG, "false", CLIENT, false, "actionConditionFast: an action-condition operand that is a boolean or int animation variable is read through its typed getter instead of being printed to a string and parsed back.");
         r.key("separateEdgeCache", FLAG, "false", CLIENT, false, "separateEdgeCache: the 'is the neighbouring square blocked' answers the push-apart pass asks are kept for the frame, so zombies sharing a square ask the grid once.");
+        r.key("luaPatternFast", FLAG, "false", CLIENT, false, "luaPatternFast: Lua string.find, match, gmatch and gsub with a pattern run on plain integer positions instead of one object per matching step (back-reference patterns stay stock).");
+        r.key("luaPatternNoPool", FLAG, "false", CLIENT, false, "luaPatternNoPool: with luaPatternFast, a call does not take the shared locked matcher pool at all.");
+        r.key("luaPatternSingle", FLAG, "false", CLIENT, false, "luaPatternSingle: with luaPatternFast, a pattern that is one class item (for example %s+ or [%w_]) remembers its answer for each character below 256.");
         r.reserved("serverPathfinding", SERVER);
         r.reserved("serverSqliteAsyncSave", SERVER);
         r.reserved("serverUdpBuffers", SERVER);
