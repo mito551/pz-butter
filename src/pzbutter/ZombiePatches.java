@@ -843,4 +843,20 @@ public final class ZombiePatches {
             return set.emptyWindow(ZombieMemo.winLo(x, r), ZombieMemo.winLo(y, r), ZombieMemo.winHi(x, r), ZombieMemo.winHi(y, r));
         } catch (Throwable t) { ZombieMemo.nearGuard.fail(t); return false; }
     }
+
+    // ---- vehicleCull (B12) ----
+
+    /**
+     * Called by the rewritten IsoZombie.isVehicleBetween for each vehicle before its exact box test: true = the vehicle's bounding circle
+     * cannot reach the segment a-b, skip the exact test. A vehicle without a script, or any failure, is never skipped. Hot path: no logging.
+     */
+    public static boolean vehicleMisses(zombie.vehicles.BaseVehicle v, float ax, float ay, float bx, float by) {
+        if (!ZombieMemo.vehicleGuard.on) return false;
+        try {
+            zombie.scripting.objects.VehicleScript sc = v.getScript();
+            if (sc == null) return false;
+            org.joml.Vector3f e = sc.getExtents(), c = sc.getCenterOfMassOffset();
+            return ZombieMemo.circleMissesSegment(v.getX(), v.getY(), ZombieMemo.vehicleRadius(e.x, e.z, c.x, c.z), ax, ay, bx, by);
+        } catch (Throwable t) { ZombieMemo.vehicleGuard.fail(t); return false; }
+    }
 }

@@ -386,4 +386,45 @@ final class ZombieRewrites {
         byte[] first = WorkerTransform.classFile(loader).transformClass(m, a);   // one pass per method: a second body transform in a chain restores the first
         return WorkerTransform.classFile(loader).transformClass(java.lang.classfile.ClassFile.of().parse(first), b);
     }
+
+    /** B12: isVehicleBetween(x, y, z) asks ZombiePatches.vehicleMisses(vehicle, target, this) first and goes to the next vehicle on true. */
+    static byte[] vehicleCull(byte[] classFile, ClassLoader loader) {
+        ClassModel m = java.lang.classfile.ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(ZOMBIE)) return null;
+        var mm = m.methods().stream().filter(x -> x.methodName().equalsString("isVehicleBetween") && x.methodType().equalsString("(FFF)Z")).findFirst().orElse(null);
+        if (mm == null || mm.code().isEmpty()) return null;
+        var el = mm.code().get().elementList();
+        int store = -1;
+        for (int i = 0; i < el.size() && store < 0; i++)
+            if (el.get(i) instanceof java.lang.classfile.instruction.StoreInstruction s && s.slot() == 9 && s.opcode() == java.lang.classfile.Opcode.ASTORE) store = i;
+        java.lang.classfile.Label head = null;
+        java.util.Set<java.lang.classfile.Label> seen = new java.util.HashSet<>();
+        for (int i = 0; i < el.size() && head == null; i++) {
+            if (el.get(i) instanceof java.lang.classfile.instruction.LabelTarget lt) seen.add(lt.label());
+            else if (el.get(i) instanceof java.lang.classfile.instruction.BranchInstruction b && b.opcode() == java.lang.classfile.Opcode.GOTO && seen.contains(b.target())) head = b.target();
+        }
+        if (store < 0 || head == null) return null;
+        ClassDesc zom = ClassDesc.of("zombie.characters.IsoZombie"), bv = ClassDesc.of("zombie.vehicles.BaseVehicle");
+        // Labels and elements of a second elementList() are not the transform's own, so the loop head is found again inside the stream:
+        // it is the label just before the Iterator.hasNext call.
+        CodeTransform ct = CodeTransform.ofStateful(() -> new CodeTransform() {
+            java.lang.classfile.Label last, loopHead;
+            boolean done;
+            public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) {
+                cb.with(e);
+                if (e instanceof java.lang.classfile.instruction.LabelTarget lt) last = lt.label();
+                else if (e instanceof InvokeInstruction i && i.name().equalsString("hasNext") && loopHead == null) loopHead = last;
+                else if (!done && loopHead != null && e instanceof java.lang.classfile.instruction.StoreInstruction s && s.slot() == 9 && s.opcode() == java.lang.classfile.Opcode.ASTORE) {
+                    done = true;
+                    cb.aload(9).fload(1).fload(2).aload(0).invokevirtual(zom, "getX", MethodTypeDesc.of(ConstantDescs.CD_float))
+                        .aload(0).invokevirtual(zom, "getY", MethodTypeDesc.of(ConstantDescs.CD_float))
+                        .invokestatic(ClassDesc.of("pzbutter.ZombiePatches"), "vehicleMisses",
+                            MethodTypeDesc.of(ConstantDescs.CD_boolean, bv, ConstantDescs.CD_float, ConstantDescs.CD_float, ConstantDescs.CD_float, ConstantDescs.CD_float))
+                        .ifne(loopHead);
+                }
+            }
+        });
+        return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+            x -> x.methodName().equalsString("isVehicleBetween"), ct));
+    }
 }

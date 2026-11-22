@@ -353,6 +353,7 @@ final class Keys {
         r.key("zombieSpotFast", FLAG, "false", CLIENT, false, "zombieSpotFast: a zombie whose spot chance is already zero skips the rest of the modifier chain, the vehicle test and the random roll (one fewer draw from the shared generator).");
         r.key("zombieStatsFold", FLAG, "false", CLIENT, false, "zombieStatsFold: the zombies' travel distances are summed once per frame and written to the statistics once, instead of a map lookup and an achievement check per zombie.");
         r.key("nearVehicleGrid", FLAG, "false", CLIENT, false, "nearVehicleGrid: the nearby-vehicle and siren checks every character makes answer 'none' at once when no chunk around it holds a vehicle (one table of vehicle chunks per frame).");
+        r.key("vehicleCull", FLAG, "false", CLIENT, false, "vehicleCull: a zombie's vehicle line-of-sight test skips a vehicle whose bounding circle cannot reach the zombie-to-target segment before the exact box test.");
         r.reserved("serverPathfinding", SERVER);
         r.reserved("serverSqliteAsyncSave", SERVER);
         r.reserved("serverUdpBuffers", SERVER);

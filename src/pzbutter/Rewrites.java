@@ -32,6 +32,7 @@ final class Rewrites {
         ALL.add(new R("zombieSpotFast", ZombieRewrites.ZOMBIE, false, ZombieRewrites::spotFast));
         ALL.add(new R("zombieStatsFold", ZombieRewrites.ZOMBIE, false, ZombieRewrites::statsFold));
         ALL.add(new R("nearVehicleGrid", "zombie/characters/IsoGameCharacter", false, ZombieRewrites::nearVehicle));
+        ALL.add(new R("vehicleCull", ZombieRewrites.ZOMBIE, false, ZombieRewrites::vehicleCull));
         ALL.add(new R("propIdCache", "zombie/core/properties/PropertyContainer", false, ZombieRewrites::propId));
     }
 

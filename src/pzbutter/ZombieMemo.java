@@ -8,7 +8,7 @@ public final class ZombieMemo {
 
     static final Guard isLocalGuard = new Guard("isLocalFast");
 
-    static void init() { isLocalGuard.arm(); paramGuard.arm(); renderGuard.arm(); propGuard.arm(); statsGuard.arm(); nearGuard.arm(); }
+    static void init() { isLocalGuard.arm(); paramGuard.arm(); renderGuard.arm(); propGuard.arm(); statsGuard.arm(); nearGuard.arm(); vehicleGuard.arm(); }
 
     // ---- actionGroupCache (B1) ----
 
@@ -290,4 +290,23 @@ public final class ZombieMemo {
     }
 
     static final ChunkSet VEHICLE_CHUNKS = new ChunkSet();
+
+    // ---- vehicleCull (B12) ----
+
+    static final Guard vehicleGuard = new Guard("vehicleCull");
+
+    /** Radius of the circle around a vehicle that holds its collision box: half the horizontal diagonal + the centre-of-mass offset + one tile. */
+    static float vehicleRadius(float extX, float extZ, float comX, float comZ) {
+        double half = 0.5 * Math.sqrt((double) extX * extX + (double) extZ * extZ);
+        return (float) (half + Math.sqrt((double) comX * comX + (double) comZ * comZ) + 1.0);
+    }
+
+    /** True when the circle (cx, cy, r) does not reach the segment a-b, so nothing inside the circle can intersect it. */
+    static boolean circleMissesSegment(float cx, float cy, float r, float ax, float ay, float bx, float by) {
+        double dx = (double) bx - ax, dy = (double) by - ay, px = (double) cx - ax, py = (double) cy - ay;
+        double len2 = dx * dx + dy * dy, t = len2 > 0 ? (px * dx + py * dy) / len2 : 0;
+        t = t < 0 ? 0 : t > 1 ? 1 : t;
+        double ex = px - t * dx, ey = py - t * dy;
+        return ex * ex + ey * ey > (double) r * r;
+    }
 }

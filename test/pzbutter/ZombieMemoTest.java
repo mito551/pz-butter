@@ -37,6 +37,8 @@ final class ZombieMemoTest {
         satEmptyWindow();
         satWindowMatchesStock();
         nearVehicleRewrite();
+        circleRejectNeverWrong();
+        vehicleCullRewrite();
         isLocalSpTrue();
         isLocalMpInert();
     }
@@ -367,5 +369,48 @@ final class ZombieMemoTest {
         assert count(tr, "pzbutter/ZombiePatches.nearVehicleEmpty") == 2 : "both methods";
         assert ZombieRewrites.nearVehicle(tr, ClassLoader.getSystemClassLoader()) == null : "already rewritten";
         assert ZombieRewrites.nearVehicle(FastTest.bytes("zombie/characters/IsoZombie.class"), ClassLoader.getSystemClassLoader()) == null;
+    }
+
+    /** Exact segment-vs-oriented-box test (slab method in the box's frame). */
+    private static boolean segHitsBox(float cx, float cy, float hx, float hz, double rot, float ax, float ay, float bx, float by) {
+        double c = Math.cos(-rot), s = Math.sin(-rot);
+        double x0 = (ax - cx) * c - (ay - cy) * s, y0 = (ax - cx) * s + (ay - cy) * c, x1 = (bx - cx) * c - (by - cy) * s, y1 = (bx - cx) * s + (by - cy) * c;
+        double lo = 0, hi = 1;
+        double[][] slab = {{x0, x1 - x0, hx}, {y0, y1 - y0, hz}};
+        for (double[] q : slab) {
+            if (Math.abs(q[1]) < 1e-12) { if (Math.abs(q[0]) > q[2]) return false; continue; }
+            double t1 = (-q[2] - q[0]) / q[1], t2 = (q[2] - q[0]) / q[1];
+            lo = Math.max(lo, Math.min(t1, t2)); hi = Math.min(hi, Math.max(t1, t2));
+            if (lo > hi) return false;
+        }
+        return true;
+    }
+
+    static void circleRejectNeverWrong() {
+        java.util.Random r = new java.util.Random(11);
+        int rejects = 0;
+        for (int i = 0; i < 100000; i++) {
+            float extX = 1 + r.nextFloat() * 3, extZ = 2 + r.nextFloat() * 6, comX = r.nextFloat() - 0.5f, comZ = r.nextFloat() - 0.5f;
+            float hx = extX * 0.5f + comX, hz = extZ * 0.5f + comZ;   // the game's box half sizes (centre-of-mass offset included)
+            float rad = ZombieMemo.vehicleRadius(extX, extZ, comX, comZ);
+            float cx = r.nextFloat() * 20, cy = r.nextFloat() * 20, ax = r.nextFloat() * 20, ay = r.nextFloat() * 20, bx = r.nextFloat() * 20, by = r.nextFloat() * 20;
+            if (ZombieMemo.circleMissesSegment(cx, cy, rad, ax, ay, bx, by)) {
+                rejects++;
+                assert !segHitsBox(cx, cy, Math.abs(hx), Math.abs(hz), r.nextDouble() * Math.PI * 2, ax, ay, bx, by) : "rejected a segment that hits the box";
+            }
+        }
+        assert rejects > 50000 : "the cull rejects most of a random scene: " + rejects;
+        assert !ZombieMemo.circleMissesSegment(5, 5, 1, 0, 0, 10, 10) : "segment through the centre";
+        assert ZombieMemo.circleMissesSegment(5, 8, 1, 0, 0, 10, 0) : "segment 8 away";
+        assert !ZombieMemo.circleMissesSegment(1, 1, 3, 2, 2, 2, 2) : "zero-length segment inside the circle";
+    }
+
+    static void vehicleCullRewrite() {
+        byte[] orig = FastTest.bytes("zombie/characters/IsoZombie.class");
+        byte[] tr = ZombieRewrites.vehicleCull(orig, ClassLoader.getSystemClassLoader());
+        assert tr != null && verified(tr);
+        assert count(tr, "pzbutter/ZombiePatches.vehicleMisses") == 1 : "one pre-reject";
+        assert count(tr, "zombie/vehicles/BaseVehicle.getIntersectPoint") == count(orig, "zombie/vehicles/BaseVehicle.getIntersectPoint") : "the exact test stays";
+        assert ZombieRewrites.vehicleCull(FastTest.bytes("zombie/characters/IsoGameCharacter.class"), ClassLoader.getSystemClassLoader()) == null;
     }
 }
