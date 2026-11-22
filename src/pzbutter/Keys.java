@@ -367,6 +367,8 @@ final class Keys {
         r.key("luaJavaConvertCache", FLAG, "false", CLIENT, false, "luaJavaConvertCache: a Java result handed to Lua finds its converter from a per-class cache instead of a map lookup on every call; adding a converter drops the cache.");
         r.key("luaTickStagger", FLAG, "false", CLIENT, false, "luaTickStagger: handlers that luaTickHz spaces out are placed on the least loaded frame near their ideal one, so the work spreads over the frames instead of landing together; every 240 frames the handlers are placed again, heaviest first.");
         r.key("luaTickCostAware", FLAG, "false", CLIENT, false, "luaTickCostAware: with luaTickStagger, a handler weighs what it measured (not 1) when frames are balanced, and the re-placing goes heaviest first.");
+        r.key("luaTickScan", FLAG, "false", CLIENT, false, "luaTickScan: with luaTickHz, a handler whose code reads input, camera or screen positions, draws or moves things, or takes a modulo of its tick count keeps running every frame instead of being spaced out.");
+        r.key("luaTickScanKinds", TEXT, "input,screen,ui,move,ticks", CLIENT, false, "luaTickScanKinds: which of input, screen, ui, move and ticks the scan looks for.");
         r.reserved("serverPathfinding", SERVER);
         r.reserved("serverSqliteAsyncSave", SERVER);
         r.reserved("serverUdpBuffers", SERVER);

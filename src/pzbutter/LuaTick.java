@@ -17,7 +17,8 @@ final class LuaTick {
     private static final long EMPTY = -1L;
 
     private static int hz;
-    private static boolean stagger, costAware;
+    private static boolean stagger, costAware, scanOn;
+    private static Set<String> scanKinds = Set.of();
     private static int maxStale = 8;
     private static long cheapNs = 20_000L;
     private static String[] eventNames = new String[0];
@@ -64,6 +65,12 @@ final class LuaTick {
         configure(hzv, new TreeSet<>(Arrays.asList(evs)), stale, cheap, mods);
         stagger = Settings.flag("luaTickStagger");
         costAware = Settings.flag("luaTickCostAware");
+        setScan(Settings.flag("luaTickScan"), new TreeSet<>(Arrays.asList(split(Settings.text("luaTickScanKinds", LuaTickScan.KINDS)))));
+    }
+
+    static void setScan(boolean on, Set<String> kinds) {
+        scanOn = on;
+        scanKinds = kinds;
     }
 
     /** Test view: the frame the handler is next due on (stagger). */
@@ -82,6 +89,7 @@ final class LuaTick {
         hz = hzNew;
         stagger = false;
         costAware = false;
+        scanOn = false;
         maxStale = Math.max(1, stale);
         cheapNs = cheap;
         eventNames = new TreeSet<>(ev).toArray(new String[0]);
@@ -372,6 +380,10 @@ final class LuaTick {
 
     private static void checkPath(int i, Object fn) {
         flags[i] |= CHECKED;
+        if (scanOn && fn instanceof se.krka.kahlua.vm.LuaClosure c && LuaTickScan.scan(c, scanKinds) != null) {
+            flags[i] |= PINNED;
+            return;
+        }
         String path;
         try {
             path = LuaBudget.pathOf.apply(fn);

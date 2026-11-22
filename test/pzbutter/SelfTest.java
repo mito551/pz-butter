@@ -47,6 +47,7 @@ public final class SelfTest {
         CacheDirTest.run();
         SlackWorkTest.run();
         LuaTickTest.run();
+        LuaTickScanTest.run();
         JvmJsonTest.run();
         ZombieMemoTest.run();
         LuaVmTest.run();

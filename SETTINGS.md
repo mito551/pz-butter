@@ -311,6 +311,8 @@ Off by default until a frame-log test sets a default.
 | `luaJavaConvertCache` | A Java result handed to Lua finds its converter from a per-class cache instead of a map lookup on every call; adding a converter drops the cache. Same results. Inspired by PZO. |
 | `luaTickStagger` | With `luaTickHz`, handlers that are spaced out are placed on the least loaded frame near their ideal one instead of all landing on the same frames, and every 240 frames they are placed again, heaviest first. Inspired by PZO. |
 | `luaTickCostAware` | With `luaTickStagger`, a handler weighs what it measured (not 1) when frames are balanced, and the re-placing goes heaviest first. Inspired by PZO. |
+| `luaTickScan` | With `luaTickHz`, a handler whose code reads input, camera or screen positions, draws or moves things, or takes a modulo of its tick count keeps running every frame instead of being spaced out. The scan reads the handler's bytecode once when it is first seen. Inspired by PZO. |
+| `luaTickScanKinds` | Which of `input`, `screen`, `ui`, `move` and `ticks` the `luaTickScan` looks for. Inspired by PZO. |
 
 ### Dev keys
 
