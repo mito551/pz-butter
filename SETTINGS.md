@@ -290,6 +290,7 @@ Off by default until a frame-log test sets a default.
 | `emitterParamSkip` | A character with no sound playing, waiting or stopping skips recomputing its sound parameters until the `soundTickHz` tick is due (every call when that is 0). A sound that is about to start always gets fresh values. Inspired by PZO. |
 | `renderLastFast` | After a character is drawn, the walk over its inventory items that calls their `renderlast` is skipped, because the vanilla items that have one draw nothing. Stays off when any Java mod other than PZ Butter is active. Inspired by PZO. |
 | `luaStringFast` | Lua `string.find`, `match`, `gmatch` and `gsub` take their position objects from the heap instead of the shared locked pool, which one mod calling `gsub` every update made a hot spot. Same results. Inspired by PZO. |
+| `stateParamMemo` | AI state scratch values (`State.Param`) are read without allocating a lambda per read, and a zombie remembers the parameter map of the last state class it asked about. The map lookup path needs `ecsLookupFast`. Same values. Inspired by PZO. |
 
 ### Dev keys
 

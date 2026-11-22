@@ -87,4 +87,16 @@ public final class ZombieMemo {
             return false;
         } catch (Throwable t) { return false; }
     }
+
+    // ---- stateParamMemo (B4) ----
+
+    /** State.Param.get's computeIfAbsent without the per-read lambda: get, then the supplier on a miss, stored only when non-null. */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public static Object paramGet(java.util.Map m, Object key, java.util.function.Supplier<?> dflt) {
+        Object v = m.get(key);
+        if (v != null) return v;
+        v = dflt.get();
+        if (v != null) m.put(key, v);
+        return v;
+    }
 }

@@ -14,6 +14,8 @@ final class ZombieMemoTest {
         renderLastUnsafeWithJavaMod();
         renderLastReflectFailUnsafe();
         renderLastRewrite();
+        paramGetMatchesComputeIfAbsent();
+        paramMemoRewrites();
         isLocalSpTrue();
         isLocalMpInert();
     }
@@ -108,5 +110,38 @@ final class ZombieMemoTest {
         assert tr != null && count(tr, "pzbutter/ZombieMemo.renderLastSafe") == 1 : "one gate";
         assert ZombieRewrites.renderLast(tr, ClassLoader.getSystemClassLoader()) != null : "second pass finds the same null test (one more gate)";
         assert ZombieRewrites.renderLast(FastTest.bytes("zombie/characters/IsoZombie.class"), ClassLoader.getSystemClassLoader()) == null;
+    }
+
+    static void paramGetMatchesComputeIfAbsent() {
+        java.util.IdentityHashMap<Object, Object> a = new java.util.IdentityHashMap<>(), b = new java.util.IdentityHashMap<>();
+        Object k1 = new Object(), k2 = new Object(), k3 = new Object();
+        java.util.function.Supplier<Object> sup = () -> "v";
+        java.util.function.Supplier<Object> nul = () -> null;
+        for (Object k : new Object[] {k1, k2, k1}) {
+            assert ZombieMemo.paramGet(a, k, sup).equals(b.computeIfAbsent(k, x -> sup.get()));
+        }
+        assert ZombieMemo.paramGet(a, k3, nul) == null && b.computeIfAbsent(k3, x -> nul.get()) == null;
+        assert a.equals(b) && !a.containsKey(k3) : "a null supplier result is not stored";
+        int[] calls = {0};
+        ZombieMemo.paramGet(a, k1, () -> { calls[0]++; return "x"; });
+        assert calls[0] == 0 : "a hit does not call the supplier";
+    }
+
+    static void paramMemoRewrites() throws Exception {
+        byte[] get = FastTest.bytes("zombie/ai/State$Param.class");
+        byte[] tr = ZombieRewrites.paramGet(get, ClassLoader.getSystemClassLoader());
+        assert tr != null && count(tr, "pzbutter/ZombieMemo.paramGet") == 1 : "get(character, supplier) routed";
+        assert ZombieRewrites.paramGet(FastTest.bytes("zombie/characters/IsoZombie.class"), ClassLoader.getSystemClassLoader()) == null;
+        byte[] zom = FastTest.bytes("zombie/characters/IsoZombie.class");
+        Settings.load(SelfTest.write("enabled=true\necsLookupFast=false\n"));
+        assert ZombieRewrites.paramMemo(zom, ClassLoader.getSystemClassLoader()) == null : "needs ecsLookupFast";
+        Settings.load(SelfTest.write("enabled=true\necsLookupFast=true\n"));
+        byte[] z2 = ZombieRewrites.paramMemo(zom, ClassLoader.getSystemClassLoader());
+        assert z2 != null;
+        var m = java.lang.classfile.ClassFile.of().parse(z2);
+        assert m.fields().stream().filter(f -> f.fieldName().stringValue().startsWith("pzb$param")).count() == 2 : "two fields";
+        assert m.methods().stream().anyMatch(x -> x.methodName().equalsString("getStateMachineParams") && x.methodType().equalsString("(Ljava/lang/Class;)Ljava/util/Map;"));
+        assert ZombieRewrites.paramMemo(z2, ClassLoader.getSystemClassLoader()) == null : "already there";
+        Settings.load(SelfTest.write("enabled=true\n"));
     }
 }

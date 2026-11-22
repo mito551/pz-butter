@@ -83,4 +83,47 @@ final class ZombieRewrites {
             && f.owner().asInternalName().equals("zombie/characters/IsoGameCharacter") && f.name().equalsString("inventory")
             && b instanceof java.lang.classfile.instruction.BranchInstruction br && br.opcode() == java.lang.classfile.Opcode.IFNULL;
     }
+
+    /** B4a: State.Param.get(character, supplier) = ZombieMemo.paramGet(character.getStateMachineParams(fromClazz), this, supplier). */
+    static byte[] paramGet(byte[] classFile, ClassLoader loader) {
+        ClassModel m = java.lang.classfile.ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals("zombie/ai/State$Param")) return null;
+        ClassDesc param = ClassDesc.of("zombie.ai.State$Param"), chr = ClassDesc.of("zombie.characters.IsoGameCharacter"),
+            map = ClassDesc.of("java.util.Map"), sup = ClassDesc.of("java.util.function.Supplier");
+        return FastTransform.replaceBody(m, loader, "get", "(Lzombie/characters/IsoGameCharacter;Ljava/util/function/Supplier;)Ljava/lang/Object;",
+            cb -> cb.aload(1).aload(0).getfield(param, "fromClazz", ConstantDescs.CD_Class)
+                .invokevirtual(chr, "getStateMachineParams", MethodTypeDesc.of(map, ConstantDescs.CD_Class))
+                .aload(0).aload(2)
+                .invokestatic(ClassDesc.of("pzbutter.ZombieMemo"), "paramGet", MethodTypeDesc.of(ConstantDescs.CD_Object, map, ConstantDescs.CD_Object, sup))
+                .areturn());
+    }
+
+    /**
+     * B4b: IsoZombie remembers the last (class, map) pair of getStateMachineParams(Class) in two injected fields. The map is only
+     * cleared, never replaced, so the pair cannot go stale. Needs ecsLookupFast (the spec's gate); another shape returns null.
+     */
+    static byte[] paramMemo(byte[] classFile, ClassLoader loader) {
+        if (!Settings.flag("ecsLookupFast")) return null;
+        ClassModel m = java.lang.classfile.ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(ZOMBIE)) return null;
+        if (m.methods().stream().anyMatch(x -> x.methodName().equalsString("getStateMachineParams"))) return null;
+        if (m.fields().stream().anyMatch(x -> x.fieldName().equalsString("pzb$paramClass"))) return null;
+        ClassDesc zom = ClassDesc.of("zombie.characters.IsoZombie"), chr = ClassDesc.of("zombie.characters.IsoGameCharacter"), map = ClassDesc.of("java.util.Map");
+        MethodTypeDesc get = MethodTypeDesc.of(map, ConstantDescs.CD_Class);
+        ClassTransform add = ClassTransform.endHandler(cb -> {
+            cb.withField("pzb$paramClass", ConstantDescs.CD_Class, java.lang.classfile.ClassFile.ACC_PUBLIC | java.lang.classfile.ClassFile.ACC_TRANSIENT | java.lang.classfile.ClassFile.ACC_SYNTHETIC);
+            cb.withField("pzb$paramMap", map, java.lang.classfile.ClassFile.ACC_PUBLIC | java.lang.classfile.ClassFile.ACC_TRANSIENT | java.lang.classfile.ClassFile.ACC_SYNTHETIC);
+            cb.withMethodBody("getStateMachineParams", get, java.lang.classfile.ClassFile.ACC_PUBLIC, code -> {
+                java.lang.classfile.Label miss = code.newLabel();
+                code.aload(0).getfield(zom, "pzb$paramClass", ConstantDescs.CD_Class).aload(1).if_acmpne(miss)
+                    .aload(0).getfield(zom, "pzb$paramMap", map).areturn()
+                    .labelBinding(miss)
+                    .aload(0).aload(1).invokespecial(chr, "getStateMachineParams", get).astore(2)
+                    .aload(0).aload(1).putfield(zom, "pzb$paramClass", ConstantDescs.CD_Class)
+                    .aload(0).aload(2).putfield(zom, "pzb$paramMap", map)
+                    .aload(2).areturn();
+            });
+        });
+        return WorkerTransform.classFile(loader).transformClass(m, add);
+    }
 }

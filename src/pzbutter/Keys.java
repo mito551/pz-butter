@@ -343,6 +343,7 @@ final class Keys {
         r.key("isLocalFast", FLAG, "false", CLIENT, false, "isLocalFast: single player only: a character is local without the network component lookup.");
         r.key("emitterParamSkip", FLAG, "false", CLIENT, false, "emitterParamSkip: a character with no sound playing or waiting skips its sound parameters until the sound tick is due (soundTickHz); a starting sound still gets fresh values.");
         r.key("renderLastFast", FLAG, "false", CLIENT, false, "renderLastFast: the per-character inventory walk after drawing is skipped when no item could draw anything (vanilla items only, no other Java mod active).");
+        r.key("stateParamMemo", FLAG, "false", CLIENT, false, "stateParamMemo: AI state scratch values are read without a new lambda per read, and a zombie keeps its last parameter map (the map lookup uses ecsLookupFast).");
         r.free("#\n# Lua VM (inspired by PZO). Same results as stock; off until a frame-log A/B sets a default.");
         r.key("luaStringFast", FLAG, "false", CLIENT, false, "luaStringFast: Lua string.find, match, gmatch and gsub take their position objects from the heap instead of a shared locked pool.");
         r.reserved("serverPathfinding", SERVER);
