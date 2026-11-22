@@ -44,6 +44,7 @@ public final class SelfTest {
         frameFailureDisables();   // last: it switches the clock off
         DeliveryTest.run();
         GuardTest.run();
+        CacheDirTest.run();
         ArgWritableTest.run();
         GridObjectsTest.run();
         GameFieldsTest.run();
