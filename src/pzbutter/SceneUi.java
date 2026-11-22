@@ -55,7 +55,8 @@ public final class SceneUi implements SceneDriver.Action {
         try {
             Object[] r = lua.call("PZButterSceneUi", kind, view);
             boolean ok = r != null && r.length > 1 && Boolean.TRUE.equals(r[0]) && !Boolean.FALSE.equals(r[1]);
-            if (!ok) {
+            if (ok) Log.say("devScene " + kind + ": " + view + " ok");
+            else {
                 failed++;
                 Log.say("devScene " + kind + ": " + view + " failed: " + (r != null && r.length > 2 ? r[2] : r != null && r.length > 1 ? r[1] : "no result"));
             }
