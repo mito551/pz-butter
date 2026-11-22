@@ -39,6 +39,9 @@ final class ZombieMemoTest {
         nearVehicleRewrite();
         circleRejectNeverWrong();
         vehicleCullRewrite();
+        memoSameAsTree();
+        memoClearAndNull();
+        lookupRewrites();
         isLocalSpTrue();
         isLocalMpInert();
     }
@@ -412,5 +415,55 @@ final class ZombieMemoTest {
         assert count(tr, "pzbutter/ZombiePatches.vehicleMisses") == 1 : "one pre-reject";
         assert count(tr, "zombie/vehicles/BaseVehicle.getIntersectPoint") == count(orig, "zombie/vehicles/BaseVehicle.getIntersectPoint") : "the exact test stays";
         assert ZombieRewrites.vehicleCull(FastTest.bytes("zombie/characters/IsoGameCharacter.class"), ClassLoader.getSystemClassLoader()) == null;
+    }
+
+    static void memoSameAsTree() {
+        java.util.TreeMap<String, String> tree = new java.util.TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        tree.put("Base.Shirt", "media/a.xml");
+        int[] calls = {0};
+        java.util.Map<String, String> counting = new java.util.AbstractMap<>() {
+            @Override public String get(Object k) { calls[0]++; return tree.get(k); }
+            @Override public java.util.Set<Entry<String, String>> entrySet() { return tree.entrySet(); }
+        };
+        ZombieMemo.StringMemo m = new ZombieMemo.StringMemo();
+        for (String k : new String[] {"Base.Shirt", "base.shirt", "BASE.SHIRT", "Base.Pants", "Base.Shirt", "base.shirt", "Base.Pants"})
+            assert java.util.Objects.equals(m.get(counting, k), tree.get(k)) : k;
+        assert calls[0] == 4 : "tree asked once per distinct spelling: " + calls[0];
+        assert m.get(counting, "Base.Pants") == null && m.get(counting, "Base.Pants") == null : "a miss is remembered as a miss";
+    }
+
+    static void memoClearAndNull() {
+        java.util.TreeMap<String, String> tree = new java.util.TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        ZombieMemo.StringMemo m = new ZombieMemo.StringMemo();
+        assert m.get(tree, "a") == null;
+        tree.put("a", "x");
+        assert m.get(tree, "a") == null : "memoised miss until cleared";
+        m.clear();
+        assert "x".equals(m.get(tree, "a"));
+        boolean npe = false;
+        try { m.get(tree, null); } catch (NullPointerException e) { npe = true; }
+        assert npe : "a null key goes to the tree, which throws as stock does";
+        ZombieMemo.Guid g = new ZombieMemo.Guid();
+        assert "x".equals(g.toPath(tree, "A")) && g.toGuid(tree, "zz") == null;
+        assert ZombieMemo.handleGet(null) == null && ZombieMemo.handleGet("nope") == null;
+        Object h = new Object();
+        ZombieMemo.handleStore(h, "pzb-test-var");
+        ZombieMemo.handleStore(new Object(), "pzb-test-var");
+        assert ZombieMemo.handleGet("pzb-test-var") == h : "first handle wins; the pool never replaces one";
+        ZombieMemo.handleStore(null, "pzb-test-null");
+        assert ZombieMemo.handleGet("pzb-test-null") == null;
+    }
+
+    static void lookupRewrites() {
+        byte[] g = FastTest.bytes("zombie/FileGuidTable.class");
+        byte[] tr = ZombieRewrites.guidMemo(g, ClassLoader.getSystemClassLoader());
+        assert tr != null && verified(tr);
+        assert count(tr, "pzbutter/ZombieMemo$Guid.toPath") == 1 && count(tr, "pzbutter/ZombieMemo$Guid.toGuid") == 1 : "both getters";
+        assert ZombieRewrites.guidMemo(tr, ClassLoader.getSystemClassLoader()) == null : "already rewritten";
+        byte[] p = FastTest.bytes("zombie/core/skinnedmodel/advancedanimation/AnimationVariableHandlePool.class");
+        byte[] hp = ZombieRewrites.handleMemo(p, ClassLoader.getSystemClassLoader());
+        assert hp != null && verified(hp);
+        assert count(hp, "pzbutter/ZombieMemo.handleGet") == 1 && count(hp, "pzbutter/ZombieMemo.handleStore") == 1;
+        assert ZombieRewrites.handleMemo(g, ClassLoader.getSystemClassLoader()) == null;
     }
 }

@@ -309,4 +309,39 @@ public final class ZombieMemo {
         double ex = px - t * dx, ey = py - t * dy;
         return ex * ex + ey * ey > (double) r * r;
     }
+
+    // ---- lookupMemo (B8) ----
+
+    /** Marks "the tree has no entry" in a memo (a null answer is not storable in a HashMap that uses null for "not asked yet"). */
+    static final Object NONE = new Object();
+
+    /** An exact-spelling memo in front of a case-insensitive tree. The tree is the only source of answers; clear() drops everything. */
+    public static final class StringMemo {
+        private final java.util.HashMap<String, Object> m = new java.util.HashMap<>();
+
+        public String get(java.util.Map<String, String> tree, String k) {
+            if (k == null) return tree.get(k);
+            Object v = m.get(k);
+            if (v != null) return v == NONE ? null : (String) v;
+            String r = tree.get(k);
+            m.put(k, r == null ? NONE : r);
+            return r;
+        }
+
+        public void clear() { m.clear(); }
+    }
+
+    /** One FileGuidTable's two memos; used on the game thread only (the rewrite sends other threads straight to the tree). */
+    public static final class Guid {
+        private final StringMemo path = new StringMemo(), guid = new StringMemo();
+        public String toPath(java.util.Map<String, String> tree, String k) { return path.get(tree, k); }
+        public String toGuid(java.util.Map<String, String> tree, String k) { return guid.get(tree, k); }
+    }
+
+    private static final java.util.concurrent.ConcurrentHashMap<String, Object> HANDLES = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** The animation variable handle the pool returned for exactly this name before, or null. The pool only grows, so it never goes stale. */
+    public static Object handleGet(String name) { return name == null ? null : HANDLES.get(name); }
+
+    public static void handleStore(Object handle, String name) { if (handle != null && name != null) HANDLES.putIfAbsent(name, handle); }
 }

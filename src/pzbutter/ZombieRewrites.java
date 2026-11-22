@@ -427,4 +427,76 @@ final class ZombieRewrites {
         return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("isVehicleBetween"), ct));
     }
+
+    static final String GUIDTABLE = "zombie/FileGuidTable";
+
+    /**
+     * B8a: FileGuidTable's two getters ask a per-table ZombieMemo.Guid (field pzb$memo, made on first use, game thread only) before the
+     * case-insensitive tree; loaded() and clear() drop it, the only methods that change the trees. Needs a signed preload start.
+     */
+    static byte[] guidMemo(byte[] classFile, ClassLoader loader) {
+        ClassModel m = java.lang.classfile.ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(GUIDTABLE)) return null;
+        if (m.fields().stream().anyMatch(x -> x.fieldName().equalsString("pzb$memo"))) return null;
+        String[] want = {"getFilePathFromGuid", "getGuidFromFilePath", "loaded", "clear"};
+        for (String w : want) if (m.methods().stream().noneMatch(x -> x.methodName().equalsString(w))) return null;
+        ClassDesc ft = ClassDesc.of("zombie.FileGuidTable"), guid = ClassDesc.of("pzbutter.ZombieMemo$Guid"), memo = ClassDesc.of("pzbutter.ZombieMemo"),
+            map = ClassDesc.of("java.util.Map");
+        MethodTypeDesc look = MethodTypeDesc.of(ConstantDescs.CD_String, map, ConstantDescs.CD_String);
+        java.util.function.BiFunction<String, String, CodeTransform> getter = (tree, call) -> new CodeTransform() {
+            @Override public void atStart(java.lang.classfile.CodeBuilder cb) {
+                java.lang.classfile.Label stock = cb.newLabel(), have = cb.newLabel();
+                cb.invokestatic(memo, "boneMain", MethodTypeDesc.of(ConstantDescs.CD_boolean)).ifeq(stock)
+                    .aload(0).getfield(ft, "pzb$memo", guid).dup().ifnonnull(have).pop()
+                    .aload(0).new_(guid).dup().invokespecial(guid, "<init>", MethodTypeDesc.of(ConstantDescs.CD_void)).dup_x1().putfield(ft, "pzb$memo", guid)
+                    .labelBinding(have)
+                    .aload(0).getfield(ft, tree, map).aload(1).invokevirtual(guid, call, look).areturn()
+                    .labelBinding(stock);
+            }
+            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) { cb.with(e); }
+        };
+        CodeTransform drop = new CodeTransform() {
+            @Override public void atStart(java.lang.classfile.CodeBuilder cb) { cb.aload(0).aconst_null().putfield(ft, "pzb$memo", guid); }
+            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) { cb.with(e); }
+        };
+        ClassTransform body = (cb, e) -> {
+            if (e instanceof java.lang.classfile.MethodModel mm) {
+                String n = mm.methodName().stringValue();
+                CodeTransform t = n.equals("getFilePathFromGuid") ? getter.apply("guidToPath", "toPath")
+                    : n.equals("getGuidFromFilePath") ? getter.apply("pathToGuid", "toGuid") : n.equals("loaded") || n.equals("clear") ? drop : null;
+                if (t != null && mm.code().isPresent()) { cb.transformMethod(mm, java.lang.classfile.MethodTransform.transformingCode(t)); return; }
+            }
+            cb.with(e);
+        };
+        ClassTransform field = ClassTransform.endHandler(cb -> cb.withField("pzb$memo", guid,
+            java.lang.classfile.ClassFile.ACC_PUBLIC | java.lang.classfile.ClassFile.ACC_TRANSIENT | java.lang.classfile.ClassFile.ACC_SYNTHETIC));
+        return WorkerTransform.classFile(loader).transformClass(m, body.andThen(field));
+    }
+
+    static final String HANDLEPOOL = "zombie/core/skinnedmodel/advancedanimation/AnimationVariableHandlePool";
+
+    /** B8b: AnimationVariableHandlePool.getOrCreate(name) answers from a name -> handle memo first and stores what the stock path returned. */
+    static byte[] handleMemo(byte[] classFile, ClassLoader loader) {
+        ClassModel m = java.lang.classfile.ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(HANDLEPOOL)) return null;
+        var mm = m.methods().stream().filter(x -> x.methodName().equalsString("getOrCreate")
+            && x.methodType().equalsString("(Ljava/lang/String;)Lzombie/core/skinnedmodel/advancedanimation/AnimationVariableHandle;")).findFirst().orElse(null);
+        if (mm == null || mm.code().isEmpty()) return null;
+        if (mm.code().get().elementList().stream().filter(e -> e instanceof java.lang.classfile.instruction.ReturnInstruction r && r.opcode() == java.lang.classfile.Opcode.ARETURN).count() != 1) return null;
+        ClassDesc memo = ClassDesc.of("pzbutter.ZombieMemo"), h = ClassDesc.of("zombie.core.skinnedmodel.advancedanimation.AnimationVariableHandle");
+        CodeTransform ct = new CodeTransform() {
+            @Override public void atStart(java.lang.classfile.CodeBuilder cb) {
+                java.lang.classfile.Label miss = cb.newLabel();
+                cb.aload(0).invokestatic(memo, "handleGet", MethodTypeDesc.of(ConstantDescs.CD_Object, ConstantDescs.CD_String)).dup().ifnull(miss)
+                    .checkcast(h).areturn().labelBinding(miss).pop();
+            }
+            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) {
+                if (e instanceof java.lang.classfile.instruction.ReturnInstruction r && r.opcode() == java.lang.classfile.Opcode.ARETURN)
+                    cb.dup().aload(0).invokestatic(memo, "handleStore", MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_Object, ConstantDescs.CD_String));
+                cb.with(e);
+            }
+        };
+        return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+            x -> x.methodName().equalsString("getOrCreate"), ct));
+    }
 }
