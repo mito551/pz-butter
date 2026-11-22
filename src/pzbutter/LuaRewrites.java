@@ -68,4 +68,41 @@ final class LuaRewrites {
         };
         return WorkerTransform.classFile(loader).transformClass(m, body);
     }
+
+    static final String EVENT = "zombie/Lua/Event";
+
+    /**
+     * C3 luaEventDispatchFast: in Event.trigger's two handler loops, "Lua - " + name is built only while the profiler runs and
+     * callbacks.contains(handler) asks the handler's own slot first (LuaDispatch).
+     */
+    static byte[] eventFast(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(EVENT)) return null;
+        String desc = "(Lse/krka/kahlua/vm/KahluaTable;Lse/krka/kahlua/integration/LuaCaller;[Ljava/lang/Object;)Z";
+        if (m.methods().stream().noneMatch(x -> x.methodName().equalsString("trigger") && x.methodType().equalsString(desc))) return null;
+        ClassDesc disp = ClassDesc.of("pzbutter.LuaDispatch"), gp = ClassDesc.of("zombie.GameProfiler"), area = ClassDesc.of("zombie.GameProfiler$ProfileArea"),
+            al = ClassDesc.of("java.util.ArrayList");
+        int[] seen = {0, 0};
+        java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
+            boolean dropped;
+            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) {
+                if (e instanceof java.lang.classfile.instruction.InvokeDynamicInstruction d && d.name().equalsString("makeConcatWithConstants")
+                    && d.type().equalsString("(Ljava/lang/String;)Ljava/lang/String;")) { dropped = true; return; }
+                if (e instanceof java.lang.classfile.instruction.InvokeInstruction i && dropped && i.owner().asInternalName().equals("zombie/GameProfiler") && i.name().equalsString("profile")) {
+                    dropped = false; seen[0]++;
+                    cb.invokestatic(disp, "area", MethodTypeDesc.of(area, gp, ConstantDescs.CD_String));
+                    return;
+                }
+                if (e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.owner().asInternalName().equals("java/util/ArrayList") && i.name().equalsString("contains")) {
+                    seen[1]++;
+                    cb.iload(5).invokestatic(disp, "present", MethodTypeDesc.of(ConstantDescs.CD_boolean, al, ConstantDescs.CD_Object, ConstantDescs.CD_int));
+                    return;
+                }
+                cb.with(e);
+            }
+        };
+        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+            x -> x.methodName().equalsString("trigger") && x.methodType().equalsString(desc), ct));
+        return seen[0] == 2 && seen[1] == 2 ? out : null;   // anything but the two stock loops: leave the class alone
+    }
 }

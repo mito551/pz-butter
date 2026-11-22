@@ -307,6 +307,7 @@ Off by default until a frame-log test sets a default.
 | `luaPatternFast` | Lua `string.find`, `match`, `gmatch` and `gsub` with a pattern run on plain integer positions instead of one object per matching step. Same results and error texts; a pattern with a back-reference (`%1`) stays on the stock code. Inspired by PZO. |
 | `luaPatternNoPool` | With `luaPatternFast`, a pattern call does not take the shared locked matcher pool at all. Inspired by PZO. |
 | `luaPatternSingle` | With `luaPatternFast`, a pattern that is one class item (for example `%s+` or `[%w_]`) remembers its answer for each character below 256. Inspired by PZO. |
+| `luaEventDispatchFast` | The loop that calls an event's Lua handlers builds its profiler label only while the profiler runs, and finds a handler's own list slot before searching the whole list after each call. Same handlers in the same order, including when a handler changes the list. Inspired by PZO. |
 
 ### Dev keys
 

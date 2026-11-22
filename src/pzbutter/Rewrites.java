@@ -25,6 +25,7 @@ final class Rewrites {
         ALL.add(new R("renderLastFast", "zombie/characters/IsoGameCharacter", false, ZombieRewrites::renderLast));
         ALL.add(new R("luaStringFast", LuaRewrites.ALLOCS, false, LuaRewrites::stringFast));
         ALL.add(new R("luaPatternFast", LuaRewrites.STRINGLIB, false, LuaRewrites::patternFast));
+        ALL.add(new R("luaEventDispatchFast", LuaRewrites.EVENT, false, LuaRewrites::eventFast));
         ALL.add(new R("stateParamMemo", "zombie/ai/State$Param", false, ZombieRewrites::paramGet));
         ALL.add(new R("stateParamMemo", ZombieRewrites.ZOMBIE, true, ZombieRewrites::paramMemo));
         ALL.add(new R("ragdollGate", ZombieRewrites.ANIMPLAYER, false, ZombieRewrites::ragdollWrites));

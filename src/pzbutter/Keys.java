@@ -363,6 +363,7 @@ final class Keys {
         r.key("luaPatternFast", FLAG, "false", CLIENT, false, "luaPatternFast: Lua string.find, match, gmatch and gsub with a pattern run on plain integer positions instead of one object per matching step (back-reference patterns stay stock).");
         r.key("luaPatternNoPool", FLAG, "false", CLIENT, false, "luaPatternNoPool: with luaPatternFast, a call does not take the shared locked matcher pool at all.");
         r.key("luaPatternSingle", FLAG, "false", CLIENT, false, "luaPatternSingle: with luaPatternFast, a pattern that is one class item (for example %s+ or [%w_]) remembers its answer for each character below 256.");
+        r.key("luaEventDispatchFast", FLAG, "false", CLIENT, false, "luaEventDispatchFast: the loop that calls an event's Lua handlers builds its profiler label only while the profiler runs and finds a handler's own list slot before searching the list.");
         r.reserved("serverPathfinding", SERVER);
         r.reserved("serverSqliteAsyncSave", SERVER);
         r.reserved("serverUdpBuffers", SERVER);

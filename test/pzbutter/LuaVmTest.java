@@ -6,6 +6,8 @@ final class LuaVmTest {
         patternRewriteShape();
         patternParityCorpus();
         patternBackrefStock();
+        dispatchRewriteShape();
+        dispatchSameOrderWithMutation();
     }
 
     private static java.util.List<String> calls(byte[] cls, String method) {
@@ -130,5 +132,62 @@ final class LuaVmTest {
         r = kt.pcall(f, new Object[] {"abab", "(ab)%1"});
         assert Boolean.FALSE.equals(r[0]) : "a back-reference declines: " + show(r);
         LuaPattern.on = false;
+    }
+
+    // ---- C3 luaEventDispatchFast ----
+
+    static void dispatchRewriteShape() {
+        byte[] orig = FastTest.bytes(LuaRewrites.EVENT + ".class");
+        byte[] tr = LuaRewrites.eventFast(orig, ClassLoader.getSystemClassLoader());
+        assert tr != null && ZombieMemoTest.verified(tr) : "fails the verifier";
+        var before = calls(orig, "trigger");
+        var after = calls(tr, "trigger");
+        assert before.stream().filter(c -> c.equals("java/util/ArrayList.contains")).count() == 2 : "stock asks contains in both loops";
+        assert after.stream().noneMatch(c -> c.equals("java/util/ArrayList.contains")) : after;
+        assert after.stream().filter(c -> c.equals("pzbutter/LuaDispatch.present")).count() == 2 : after;
+        assert after.stream().filter(c -> c.equals("pzbutter/LuaDispatch.area")).count() == 2 && after.stream().noneMatch(c -> c.equals("zombie/GameProfiler.profile")) : after;
+        var m = java.lang.classfile.ClassFile.of().parse(tr);
+        long indy = m.methods().stream().filter(x -> x.methodName().equalsString("trigger")).flatMap(x -> x.code().get().elementList().stream())
+            .filter(e -> e instanceof java.lang.classfile.instruction.InvokeDynamicInstruction).count();
+        assert indy == 0 : "no label concat left: " + indy;
+        assert LuaRewrites.eventFast(FastTest.bytes("zombie/characters/IsoZombie.class"), ClassLoader.getSystemClassLoader()) == null;
+    }
+
+    /** The stock loop against the slot-first loop, with handlers that add, remove, replace and clear the list while it runs. */
+    static void dispatchSameOrderWithMutation() {
+        var rnd = new java.util.Random(7);
+        for (int round = 0; round < 20000; round++) {
+            long seed = rnd.nextLong();
+            var a = loop(seed, false);
+            var b = loop(seed, true);
+            assert a.equals(b) : "seed " + seed + "\n stock " + a + "\n fast  " + b;
+        }
+    }
+
+    private static java.util.List<Integer> loop(long seed, boolean fast) {
+        var r = new java.util.Random(seed);
+        var cbs = new java.util.ArrayList<Object>();
+        int next = 0;
+        for (int n = r.nextInt(8); n > 0; n--) cbs.add(new Object[] {next++});
+        var called = new java.util.ArrayList<Integer>();
+        int[] ctr = {next};
+        int i = 0, guard = 0;
+        while (i < cbs.size() && guard++ < 200) {
+            Object c = cbs.get(i);
+            called.add((Integer) ((Object[]) c)[0]);
+            switch (r.nextInt(7)) {   // what the handler does to the list
+                case 0 -> cbs.add(new Object[] {ctr[0]++});
+                case 1 -> { if (!cbs.isEmpty()) cbs.remove(r.nextInt(cbs.size())); }
+                case 2 -> cbs.remove(c);
+                case 3 -> { if (!cbs.isEmpty()) cbs.set(r.nextInt(cbs.size()), new Object[] {ctr[0]++}); }
+                case 4 -> { if (r.nextInt(4) == 0) cbs.clear(); }
+                case 5 -> { cbs.add(r.nextInt(cbs.size() + 1), c); }
+                default -> { }
+            }
+            boolean there = fast ? LuaDispatch.present(cbs, c, i) : cbs.contains(c);
+            if (!there) i--;
+            i++;
+        }
+        return called;
     }
 }
