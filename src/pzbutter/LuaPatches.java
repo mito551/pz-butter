@@ -42,6 +42,7 @@ public final class LuaPatches {
             if (LuaFast.skipEmpty && fn instanceof LuaClosure c && LuaFast.isEmpty(c.prototype)) skip = true;
             else if (a2 instanceof Object[] args) skip = DamnGate.skip(fn, args) || LuaBudget.shouldSkip(fn, args);
         } catch (Throwable t) { LuaTiming.guard.fail(t); }
+        if (LuaZombie.on) LuaZombie.callEnter();
         if (!skip && LuaZombie.on) try { skip = a2 instanceof Object[] za && LuaZombie.skip(fn, za); } catch (Throwable t) { LuaZombie.on = false; }
         if (LuaTick.guard.on) try { skip |= LuaTick.callEnter(fn, skip); } catch (Throwable t) { LuaTick.guard.fail(t); }
         if (LuaTiming.on()) try { LuaTiming.callEnter(fn, skip); } catch (Throwable t) { LuaTiming.guard.fail(t); }

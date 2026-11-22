@@ -10,7 +10,7 @@ final class LuaTick {
     static final Guard guard = new Guard("luaTickHz");
 
     // handler flags
-    private static final int MEASURED = 1, PINNED = 2, EVERY = 4, CHECKED = 8;
+    private static final int MEASURED = 1, PINNED = 2, EVERY = 4, FORCED = 16;
     // call kinds (low two bits of a call word)
     private static final int K_UNTRACKED = 0, K_MEASURE = 1, K_SKIPPED = 2;
     private static final int RING = 5;
@@ -107,6 +107,7 @@ final class LuaTick {
         evTop = 0;
         callTop = 0;
         slotCache.clear();
+        fnBits.clear();
         lastEvent = null;
         lastSlot = -1;
     }
@@ -156,7 +157,7 @@ final class LuaTick {
     }
 
     static void pin(int slot, int handler, String reason) {
-        flags[find(key(slot, handler), true)] |= PINNED;
+        flags[find(key(slot, handler), true)] |= FORCED;
     }
 
     static void eventEnter(Object event) {
@@ -184,7 +185,7 @@ final class LuaTick {
             slot = evSlot[evTop - 1];
             h = evNext[evTop - 1]++;
             int i = find(key(slot, h), true);
-            if ((flags[i] & CHECKED) == 0) checkPath(i, fn);
+            applyFn(i, fn);
             if (alreadySkipped) {
                 kind = K_SKIPPED;
             } else if (!dueAt(i, frame)) {
@@ -287,7 +288,7 @@ final class LuaTick {
 
     private static boolean dueAt(int i, long frameNo) {
         int f = flags[i];
-        boolean every = (f & (PINNED | EVERY)) != 0 || (f & MEASURED) == 0 || tab[3 * i + 2] < cheapNs;
+        boolean every = (f & (PINNED | EVERY | FORCED)) != 0 || (f & MEASURED) == 0 || tab[3 * i + 2] < cheapNs;
         if (!every) {
             int n = spacing();
             if (stagger) {
@@ -359,7 +360,7 @@ final class LuaTick {
         int m = 0;
         for (int i = 0; i < flags.length; i++) {
             long k = tab[3 * i];
-            if (k == EMPTY || (int) (k >>> 20) != slot || (flags[i] & (PINNED | EVERY)) != 0 || (flags[i] & MEASURED) == 0 || tab[3 * i + 2] < cheapNs) continue;
+            if (k == EMPTY || (int) (k >>> 20) != slot || (flags[i] & (PINNED | EVERY | FORCED)) != 0 || (flags[i] & MEASURED) == 0 || tab[3 * i + 2] < cheapNs) continue;
             if (dueFrame[i] <= frame) { l.book(Math.max(dueFrame[i], frame), weight(i)); continue; }   // runs this frame: keeps its place
             idx[m++] = i;
         }
@@ -373,31 +374,38 @@ final class LuaTick {
         for (int j = 0; j < m; j++) {
             int i = order[j];
             long k = tab[3 * i];
-            long hi = Math.max(frame + 1, Math.min(tab[3 * i + 1] + n + n / 2, tab[3 * i + 1] + maxStale));   // never later than a normal placement allows
-            dueFrame[i] = place(slot, (int) (k & 0xFFFFF), frame + 1, (int) (hi - frame - 1), weight(i), frame + 1);
+            long last = tab[3 * i + 1];
+            long lo = Math.max(frame + 1, last + n - n / 2);   // never sooner or later than a normal placement allows
+            long hi = Math.max(lo, Math.min(last + n + n / 2, last + maxStale));
+            dueFrame[i] = place(slot, (int) (k & 0xFFFFF), lo, (int) (hi - lo), weight(i), lo);
         }
     }
 
-    private static void checkPath(int i, Object fn) {
-        flags[i] |= CHECKED;
-        if (scanOn && fn instanceof se.krka.kahlua.vm.LuaClosure c && LuaTickScan.scan(c, scanKinds) != null) {
-            flags[i] |= PINNED;
-            return;
+    /** What the handler's own code says (scan, mod path), kept per function: a handler list shifts when one is removed or added. */
+    private static final java.util.WeakHashMap<Object, Integer> fnBits = new java.util.WeakHashMap<>();
+
+    private static void applyFn(int i, Object fn) {
+        Integer b = fnBits.get(fn);
+        if (b == null) {
+            b = fnBits(fn);
+            if (fnBits.size() > 4096) fnBits.clear();
+            fnBits.put(fn, b);
         }
+        flags[i] = (flags[i] & ~(PINNED | EVERY)) | b;
+    }
+
+    private static int fnBits(Object fn) {
+        if (scanOn && fn instanceof se.krka.kahlua.vm.LuaClosure c && LuaTickScan.scan(c, scanKinds) != null) return PINNED;
         String path;
         try {
             path = LuaBudget.pathOf.apply(fn);
         } catch (Throwable t) {
-            return;
+            return 0;
         }
-        if (path == null) return;
+        if (path == null) return 0;
         path = path.replace('\\', '/');   // Windows paths
-        for (String m : modList) {
-            if (path.contains("/" + m + "/")) {
-                flags[i] |= EVERY;
-                return;
-            }
-        }
+        for (String m : modList) if (path.contains("/" + m + "/")) return EVERY;
+        return 0;
     }
 
     private static int slotOf(Object event) {

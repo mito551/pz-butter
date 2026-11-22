@@ -30,6 +30,45 @@ final class LuaTickScanTest {
         scanDepthLimit();
         scanThrowPinned();
         scanPinsHandlerEveryFrame();
+        scanFileLocalHelpers();
+        scanVerdictFollowsFunction();
+    }
+
+    static void scanFileLocalHelpers() {
+        try {
+            ENV.rawset("isKeyDown", (se.krka.kahlua.vm.JavaFunction) (cf, n) -> 0);
+            Object[] r = KT.pcall(compile("local function h() isKeyDown(1) end return function() h() end"), new Object[0]);
+            assert LuaTickScan.scan((LuaClosure) r[1], ALL) != null : "a file-local helper is followed through the upvalue";
+            r = KT.pcall(compile("local k = isKeyDown return function() k(1) end"), new Object[0]);
+            assert LuaTickScan.scan((LuaClosure) r[1], ALL) != null : "an alias of a sensitive global is found";
+            r = KT.pcall(compile("local a = 5 return function() return a end"), new Object[0]);
+            assert LuaTickScan.scan((LuaClosure) r[1], ALL) == null;
+        } finally { ENV.rawset("isKeyDown", null); }
+    }
+
+    /** The verdict belongs to the function: when an earlier handler leaves the list, the input handler that moved up is still pinned. */
+    static void scanVerdictFollowsFunction() {
+        LuaTick.configure(60, Set.of("OnTick"), 8, 20_000);
+        LuaTick.setFpsForTest(240);
+        LuaTick.setScan(true, ALL);
+        var ev = new LuaTickTest.Ev("OnTick");
+        var plain = compile("local a = 1");
+        var input = compile("isKeyDown(1)");
+        long skipped = 0;
+        for (int f = 0; f < 60; f++) {
+            LuaTick.eventEnter(ev);
+            Object[] list = f < 10 ? new Object[] {plain, input} : new Object[] {input};   // the plain handler is removed at frame 10
+            for (int h = 0; h < list.length; h++) {
+                boolean skip = LuaTick.callEnter(list[h], false);
+                LuaTick.callExit();
+                if (f == 0) LuaTick.ran(0, h, 1_000_000);
+                if (f >= 10 && skip) skipped++;
+            }
+            LuaTick.eventExit();
+            LuaTick.frameEnd((f + 1) * 4_166_667L);
+        }
+        assert skipped == 0 : "the moved input handler was spaced out " + skipped + " times";
+        LuaTick.configure(0, Set.of(), 8, 0);
     }
 
     private static LuaClosure compile(String src) {

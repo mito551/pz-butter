@@ -56,8 +56,7 @@ public final class LuaConvert {
             JavaToLuaConverter c;
             try {
                 c = (JavaToLuaConverter) LOOKUP.invoke(mgr, obj.getClass());
-            } catch (Throwable t) {
-                ok = false;
+            } catch (Throwable t) {   // this call only: the handle itself is fine
                 return mgr.fromJavaToLua(obj);
             }
             e = new Entry(mgr, ep, c);

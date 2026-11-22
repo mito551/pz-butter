@@ -72,12 +72,13 @@ public final class LuaZombie {
     private static final WeakHashMap<Object, H> handlers = new WeakHashMap<>();
     private static int nextId;
     // the call in flight: a handler we let run
+    private static int depth, pendDepth;
     private static H pendH; private static Object pendZ; private static long pendStart; private static int pendTier; private static long pendSnap;
 
     static void reset() {
         frame = 0; frameNs = prevNs = winStartNs = 0; deferredNs = 0; winFrames = 0;
         fps = 60; stretch = 1; periodsNow = periods(1, 60);
-        evTop = 0; handlers.clear(); pendH = null; pendZ = null; nextId = 0; main = null;
+        evTop = 0; depth = 0; handlers.clear(); pendH = null; pendZ = null; nextId = 0; main = null;
     }
 
     public static void frameEnd(long nowNs) {
@@ -141,14 +142,22 @@ public final class LuaZombie {
         if (t == 0) { return false; }
         int phase = (System.identityHashCode(z) * 31 + h.id * 7) & 0x7fffffff;
         if (!due(t, phase % periodsNow[t], frame, periodsNow)) return true;
-        pendH = h; pendZ = z; pendStart = System.nanoTime(); pendTier = t; pendSnap = learn ? snap(z) : 0;
+        pendH = h; pendDepth = depth; pendZ = z; pendStart = System.nanoTime(); pendTier = t; pendSnap = learn ? snap(z) : 0;
         return false;
     }
 
     /** LuaCaller.protectedCallVoid exit: the call we let run is measured, and a handler that changed the zombie is hot. */
+    public static void callEnter() { depth++; }
+
+    /** Test seam: a handler call in flight at the current depth. */
+    static void markPending() { pendH = new H(); pendDepth = depth; pendStart = System.nanoTime(); }
+
+    static boolean pending() { return pendH != null; }
+
     public static void callExit() {
+        int d = depth > 0 ? depth-- : 0;
         H h = pendH;
-        if (h == null) return;
+        if (h == null || d != pendDepth) return;   // a nested Lua call inside the handler is not the handler's end
         pendH = null;
         deferredNs += System.nanoTime() - pendStart;
         if (learn && pendZ instanceof zombie.characters.IsoZombie z && snap(z) != pendSnap) h.hotUntilNs = frameNs + hotNs;

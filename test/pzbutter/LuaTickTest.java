@@ -18,6 +18,7 @@ final class LuaTickTest {
         staggerFlattensLoad();
         staggerOffIdealFrame();
         staggerWithinWindow();
+        rebalanceNotSooner();
         rebalanceLpt();
         costAwareWeights();
         costAwareOffCountsOne();
@@ -167,6 +168,20 @@ final class LuaTickTest {
         java.util.Arrays.fill(last, -1);
         for (int f = 0; f < frames.size(); f++) for (int h : frames.get(f)) {
             if (last[h] >= 0 && f > 20) { long gap = f - last[h]; assert gap >= 2 && gap <= 6 && gap <= 8 : "gap " + gap + " is outside 4 +- 2 and the stale cap"; }
+            last[h] = f;
+        }
+        LuaTick.configure(0, Set.of(), 8, 0);
+    }
+
+    /** n = 6: no handler ever waits less than n - n/2 frames, also across the re-placing at frame 240. */
+    static void rebalanceNotSooner() {
+        LuaTick.configure(10, Set.of("OnTick"), 8, 20_000);   // 60 fps / 10 Hz
+        LuaTick.setStagger(true, false);
+        var frames = simulate(12, costs(12, 100_000), 600);
+        var last = new long[12];
+        java.util.Arrays.fill(last, -1);
+        for (int f = 0; f < frames.size(); f++) for (int h : frames.get(f)) {
+            if (last[h] >= 0 && f > 20) assert f - last[h] >= 3 && f - last[h] <= 8 : "gap " + (f - last[h]) + " at frame " + f;
             last[h] = f;
         }
         LuaTick.configure(0, Set.of(), 8, 0);

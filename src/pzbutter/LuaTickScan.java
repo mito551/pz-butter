@@ -41,7 +41,9 @@ final class LuaTickScan {
     /** The reason a handler must run every frame ("input isKeyDown", "ticks modulo"), or null. */
     static String scan(LuaClosure c, Set<String> kinds) {
         try {
-            return new Walk(kinds).proto(c.prototype, c.env, 0);
+            Walk w = new Walk(kinds);
+            String r = w.proto(c.prototype, c.env, 0);
+            return r != null ? r : w.upvalues(c, 0);
         } catch (Throwable t) {
             return "scan failed " + t.getClass().getSimpleName();
         }
@@ -62,7 +64,26 @@ final class LuaTickScan {
         }
 
         String follow(Object f, int depth) {
-            return f instanceof LuaClosure lc && depth < MAX_DEPTH ? proto(lc.prototype, lc.env, depth + 1) : null;
+            if (!(f instanceof LuaClosure lc) || depth >= MAX_DEPTH) return null;
+            String r = proto(lc.prototype, lc.env, depth + 1);
+            return r != null ? r : upvalues(lc, depth + 1);
+        }
+
+        /** File-local helpers and aliases (local function f, local isKeyDown = isKeyDown) live in the closure's upvalues. */
+        String upvalues(LuaClosure c, int depth) {
+            if (c.upvalues == null) return null;
+            for (se.krka.kahlua.vm.UpValue u : c.upvalues) {
+                Object v = u == null ? null : u.getValue();
+                if (v == null) continue;
+                String r = follow(v, depth);
+                if (r != null) return r;
+                if (c.env == null || v instanceof KahluaTable) continue;
+                for (String k : kinds) {
+                    Set<String> n = NAMES.get(k);
+                    if (n != null) for (String name : n) if (c.env.rawget(name) == v) return k + " " + name;
+                }
+            }
+            return null;
         }
 
         String proto(Prototype p, KahluaTable env, int depth) {

@@ -10,6 +10,18 @@ final class LuaZombieTest {
         budgetStretchesRates();
         exemptFullRate();
         allOffSingleTrigger();
+        nestedCallKeepsPending();
+    }
+
+    static void nestedCallKeepsPending() {
+        LuaZombie.reset();
+        LuaZombie.callEnter();      // the handler
+        LuaZombie.markPending();
+        LuaZombie.callEnter();      // Java called back into Lua inside it
+        LuaZombie.callExit();
+        assert LuaZombie.pending() : "the nested call's exit is not the handler's";
+        LuaZombie.callExit();
+        assert !LuaZombie.pending();
     }
 
     static void tierFunction() {
