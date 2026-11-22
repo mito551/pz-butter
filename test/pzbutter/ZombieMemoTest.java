@@ -34,6 +34,9 @@ final class ZombieMemoTest {
         statsAddOutsideLoopFalse();
         statsUnknownNameFalse();
         statsRewrite();
+        satEmptyWindow();
+        satWindowMatchesStock();
+        nearVehicleRewrite();
         isLocalSpTrue();
         isLocalMpInert();
     }
@@ -328,5 +331,41 @@ final class ZombieMemoTest {
         assert tr != null && verified(tr);
         assert count(tr, "pzbutter/ZombiePatches.statsInc") == 1 && count(tr, "zombie/statistics/StatisticsManager.incrementStatistic") == 0;
         assert ZombieRewrites.statsFold(FastTest.bytes("zombie/characters/IsoGameCharacter.class"), ClassLoader.getSystemClassLoader()) == null;
+    }
+
+    static void satEmptyWindow() {
+        ZombieMemo.ChunkSet s = new ZombieMemo.ChunkSet();
+        assert s.emptyWindow(0, 0, 4, 4) : "an empty table is empty everywhere";
+        s.add(5, 7); s.add(-3, 2); s.add(5, 7);
+        assert s.has(5, 7) && s.has(-3, 2) && !s.has(7, 5) && !s.has(0, 0);
+        assert !s.emptyWindow(3, 6, 6, 9) : "the window holds (5,7)";
+        assert s.emptyWindow(3, 6, 5, 9) : "x1 is exclusive";
+        assert s.emptyWindow(6, 0, 9, 9) && !s.emptyWindow(-4, 0, -2, 3);
+        for (int i = 0; i < 500; i++) s.add(i * 3, -i);   // grows
+        assert s.has(300, -100) && !s.has(301, -100) && s.has(5, 7);
+        s.clear();
+        assert s.emptyWindow(-1000, -1000, 1000, 1000);
+    }
+
+    /** The window arithmetic is the stock method's: ints from fastfloor, truncating division, ceil of a float quotient, plus one. */
+    static void satWindowMatchesStock() {
+        java.util.Random r = new java.util.Random(5);
+        for (int i = 0; i < 100000; i++) {
+            float p = (r.nextFloat() - 0.3f) * 40000f;
+            for (int rad = 4; rad <= 5; rad++) {
+                int fl = (int) Math.floor(p);
+                assert ZombieMemo.winLo(p, rad) == (fl - rad) / 8 - 1 : "lo " + p;
+                assert ZombieMemo.winHi(p, rad) == (int) Math.ceil((double) ((p + rad) / 8.0f)) + 1 : "hi " + p;
+            }
+        }
+    }
+
+    static void nearVehicleRewrite() {
+        byte[] orig = FastTest.bytes("zombie/characters/IsoGameCharacter.class");
+        byte[] tr = ZombieRewrites.nearVehicle(orig, ClassLoader.getSystemClassLoader());
+        assert tr != null && verified(tr);
+        assert count(tr, "pzbutter/ZombiePatches.nearVehicleEmpty") == 2 : "both methods";
+        assert ZombieRewrites.nearVehicle(tr, ClassLoader.getSystemClassLoader()) == null : "already rewritten";
+        assert ZombieRewrites.nearVehicle(FastTest.bytes("zombie/characters/IsoZombie.class"), ClassLoader.getSystemClassLoader()) == null;
     }
 }

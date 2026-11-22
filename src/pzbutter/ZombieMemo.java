@@ -8,7 +8,7 @@ public final class ZombieMemo {
 
     static final Guard isLocalGuard = new Guard("isLocalFast");
 
-    static void init() { isLocalGuard.arm(); paramGuard.arm(); renderGuard.arm(); propGuard.arm(); statsGuard.arm(); }
+    static void init() { isLocalGuard.arm(); paramGuard.arm(); renderGuard.arm(); propGuard.arm(); statsGuard.arm(); nearGuard.arm(); }
 
     // ---- actionGroupCache (B1) ----
 
@@ -231,4 +231,63 @@ public final class ZombieMemo {
     }
 
     static final Fold FOLD = new Fold();
+
+    // ---- nearVehicleGrid (B11) ----
+
+    static final Guard nearGuard = new Guard("nearVehicleGrid");
+
+    /** Window of chunk coordinates the stock getNearVehicle (r = 4) / isNearSirenVehicle (r = 5) walk: [x0, x1) x [y0, y1). */
+    static int winLo(float p, int r) { return (floor(p) - r) / 8 - 1; }   // int division truncates toward zero, as the stock code does
+    static int winHi(float p, int r) { return (int) Math.ceil((double) ((p + (float) r) / 8.0f)) + 1; }
+    private static int floor(float f) { int i = (int) f; return f < i ? i - 1 : i; }
+
+    /** The chunks (by world chunk coordinate) that held a vehicle when the table was built; one build per frame. */
+    static final class ChunkSet {
+        private long[] keys = new long[64];   // key + 1, 0 = empty
+        private int n;
+        long frame = Long.MIN_VALUE;
+
+        static long key(int cx, int cy) { return (((long) cx) << 32 | (cy & 0xffffffffL)) + 1; }
+
+        void clear() { java.util.Arrays.fill(keys, 0L); n = 0; }
+
+        void add(int cx, int cy) {
+            if (n * 2 >= keys.length) grow();
+            long k = key(cx, cy);
+            int m = keys.length - 1, i = mix(k) & m;
+            while (keys[i] != 0) { if (keys[i] == k) return; i = (i + 1) & m; }
+            keys[i] = k; n++;
+        }
+
+        boolean has(int cx, int cy) {
+            long k = key(cx, cy);
+            int m = keys.length - 1, i = mix(k) & m;
+            while (keys[i] != 0) { if (keys[i] == k) return true; i = (i + 1) & m; }
+            return false;
+        }
+
+        /** True when no chunk of the window holds a vehicle: the stock loop would find nothing. */
+        boolean emptyWindow(int x0, int y0, int x1, int y1) {
+            if (n == 0) return true;
+            for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++) if (has(x, y)) return false;
+            return true;
+        }
+
+        private static int mix(long k) { k *= 0x9E3779B97F4A7C15L; return (int) (k >>> 32); }
+
+        private void grow() {
+            long[] old = keys;
+            keys = new long[old.length * 2];
+            n = 0;
+            int m = keys.length - 1;
+            for (long k : old) {
+                if (k == 0) continue;
+                int i = mix(k) & m;
+                while (keys[i] != 0) i = (i + 1) & m;
+                keys[i] = k; n++;
+            }
+        }
+    }
+
+    static final ChunkSet VEHICLE_CHUNKS = new ChunkSet();
 }

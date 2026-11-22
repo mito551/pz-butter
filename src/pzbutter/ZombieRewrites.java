@@ -342,4 +342,48 @@ final class ZombieRewrites {
         return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("updateMovementStatistics"), ct));
     }
+
+    /**
+     * B11: IsoGameCharacter.getNearVehicle() (radius 4) and isNearSirenVehicle() (radius 5) start with
+     * `if (ZombiePatches.nearVehicleEmpty(this, r)) return null / false;`. The player's own override is another class and stays stock.
+     */
+    static byte[] nearVehicle(byte[] classFile, ClassLoader loader) {
+        ClassModel m = java.lang.classfile.ClassFile.of().parse(classFile);
+        String chr = "zombie/characters/IsoGameCharacter";
+        if (!m.thisClass().asInternalName().equals(chr)) return null;
+        var near = m.methods().stream().filter(x -> x.methodName().equalsString("getNearVehicle") && x.methodType().equalsString("()Lzombie/vehicles/BaseVehicle;")).findFirst().orElse(null);
+        var siren = m.methods().stream().filter(x -> x.methodName().equalsString("isNearSirenVehicle") && x.methodType().equalsString("()Z")).findFirst().orElse(null);
+        if (near == null || siren == null || near.code().isEmpty() || siren.code().isEmpty()) return null;
+        boolean done = near.code().get().elementList().stream().anyMatch(e -> e instanceof InvokeInstruction i && i.name().equalsString("nearVehicleEmpty"));
+        if (done) return null;
+        ClassDesc zc = ClassDesc.of("zombie.characters.IsoGameCharacter");
+        MethodTypeDesc q = MethodTypeDesc.of(ConstantDescs.CD_boolean, zc, ConstantDescs.CD_int);
+        ClassDesc zp = ClassDesc.of("pzbutter.ZombiePatches");
+        ClassTransform a = ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("getNearVehicle") && x.methodType().equalsString("()Lzombie/vehicles/BaseVehicle;"),
+            CodeTransform.ofStateful(() -> new CodeTransform() {
+                boolean first = true;
+                public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) {
+                    if (first) {
+                        first = false;
+                        java.lang.classfile.Label go = cb.newLabel();
+                        cb.aload(0).iconst_4().invokestatic(zp, "nearVehicleEmpty", q).ifeq(go).aconst_null().areturn().labelBinding(go);
+                    }
+                    cb.with(e);
+                }
+            }));
+        ClassTransform b = ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("isNearSirenVehicle") && x.methodType().equalsString("()Z"),
+            CodeTransform.ofStateful(() -> new CodeTransform() {
+                boolean first = true;
+                public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) {
+                    if (first) {
+                        first = false;
+                        java.lang.classfile.Label go = cb.newLabel();
+                        cb.aload(0).iconst_5().invokestatic(zp, "nearVehicleEmpty", q).ifeq(go).iconst_0().ireturn().labelBinding(go);
+                    }
+                    cb.with(e);
+                }
+            }));
+        byte[] first = WorkerTransform.classFile(loader).transformClass(m, a);   // one pass per method: a second body transform in a chain restores the first
+        return WorkerTransform.classFile(loader).transformClass(java.lang.classfile.ClassFile.of().parse(first), b);
+    }
 }

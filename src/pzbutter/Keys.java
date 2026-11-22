@@ -352,6 +352,7 @@ final class Keys {
         r.key("propIdCache", FLAG, "false", CLIENT, false, "propIdCache: a tile property lookup by type keeps the property's number instead of finding it by name every time (dropped when the property table is rebuilt).");
         r.key("zombieSpotFast", FLAG, "false", CLIENT, false, "zombieSpotFast: a zombie whose spot chance is already zero skips the rest of the modifier chain, the vehicle test and the random roll (one fewer draw from the shared generator).");
         r.key("zombieStatsFold", FLAG, "false", CLIENT, false, "zombieStatsFold: the zombies' travel distances are summed once per frame and written to the statistics once, instead of a map lookup and an achievement check per zombie.");
+        r.key("nearVehicleGrid", FLAG, "false", CLIENT, false, "nearVehicleGrid: the nearby-vehicle and siren checks every character makes answer 'none' at once when no chunk around it holds a vehicle (one table of vehicle chunks per frame).");
         r.reserved("serverPathfinding", SERVER);
         r.reserved("serverSqliteAsyncSave", SERVER);
         r.reserved("serverUdpBuffers", SERVER);

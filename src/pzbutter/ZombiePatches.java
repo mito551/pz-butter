@@ -815,4 +815,32 @@ public final class ZombiePatches {
             } catch (Throwable t) { ZombieMemo.statsGuard.fail(t); }
         }
     }
+
+    // ---- nearVehicleGrid (B11) ----
+
+    /**
+     * Called first by IsoGameCharacter.getNearVehicle (r = 4) and isNearSirenVehicle (r = 5): true = no chunk in the stock loop's window
+     * holds a vehicle, so the stock loop would find nothing. The table of vehicle chunks is rebuilt once per frame, on the first query;
+     * a vehicle added to a chunk later in the same frame is seen one frame late. Main thread only; servers run stock.
+     */
+    public static boolean nearVehicleEmpty(zombie.characters.IsoGameCharacter c, int r) {
+        if (!ZombieMemo.nearGuard.on) return false;
+        try {
+            if (zombie.network.GameServer.server || !Threads.main()) return false;
+            ZombieMemo.ChunkSet set = ZombieMemo.VEHICLE_CHUNKS;
+            long frame = zombie.MovingObjectUpdateScheduler.instance.getFrameCounter();
+            if (set.frame != frame) {
+                set.clear();
+                zombie.iso.IsoCell cell = zombie.iso.IsoWorld.instance.currentCell;
+                for (int i = 0; i < zombie.characters.IsoPlayer.numPlayers; i++) {
+                    zombie.iso.IsoChunkMap map = cell.getChunkMap(i);
+                    if (map.ignore) continue;
+                    for (zombie.iso.IsoChunk ch : map.getChunks()) if (ch != null && !ch.vehicles.isEmpty()) set.add(ch.wx, ch.wy);
+                }
+                set.frame = frame;
+            }
+            float x = c.getX(), y = c.getY();
+            return set.emptyWindow(ZombieMemo.winLo(x, r), ZombieMemo.winLo(y, r), ZombieMemo.winHi(x, r), ZombieMemo.winHi(y, r));
+        } catch (Throwable t) { ZombieMemo.nearGuard.fail(t); return false; }
+    }
 }
