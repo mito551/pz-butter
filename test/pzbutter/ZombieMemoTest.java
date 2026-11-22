@@ -44,6 +44,7 @@ final class ZombieMemoTest {
         lookupRewrites();
         ecsVisitOrderMatchesIterator();
         ecsRewrites();
+        surfaceWalkRewrite();
         isLocalSpTrue();
         isLocalMpInert();
     }
@@ -500,5 +501,15 @@ final class ZombieMemoTest {
         assert count(ot, "pzbutter/ZombieMemo.ecsValues") == 1;
         assert ZombieRewrites.ecsObject(ot, ClassLoader.getSystemClassLoader()) == null;
         assert ZombieRewrites.ecsObject(e, ClassLoader.getSystemClassLoader()) == null;
+    }
+
+    static void surfaceWalkRewrite() {
+        byte[] orig = FastTest.bytes("zombie/core/properties/PropertyContainer.class");
+        byte[] tr = ZombieRewrites.surfaceWalk(orig, ClassLoader.getSystemClassLoader());
+        assert tr != null && verified(tr);
+        assert count(tr, "gnu/trove/map/hash/TShortShortHashMap.forEachEntry") == count(orig, "gnu/trove/map/hash/TShortShortHashMap.forEachEntry") - 1
+            || count(tr, "zombie/core/properties/PropertyContainer.forEachEntry") == 0 : "no forEachEntry call left in initSurface";
+        assert ZombieRewrites.surfaceWalk(tr, ClassLoader.getSystemClassLoader()) == null : "already rewritten (no lambda call left to replace)";
+        assert ZombieRewrites.surfaceWalk(FastTest.bytes("zombie/characters/IsoZombie.class"), ClassLoader.getSystemClassLoader()) == null;
     }
 }

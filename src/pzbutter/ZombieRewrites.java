@@ -589,4 +589,37 @@ final class ZombieRewrites {
         });
         return WorkerTransform.classFile(loader).transformClass(m, add);
     }
+
+    /**
+     * B18: PropertyContainer.initSurface walks the map's own state/key/value arrays and calls its per-entry lambda body directly,
+     * instead of forEachEntry with a capturing lambda (one allocation per call). Same walk as TShortShortHashMap.forEachEntry.
+     * Not built: the spec's per-thread accumulator and publish-last (they apply with the flag on or off).
+     */
+    static byte[] surfaceWalk(byte[] classFile, ClassLoader loader) {
+        ClassModel m = java.lang.classfile.ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals("zombie/core/properties/PropertyContainer")) return null;
+        if (m.methods().stream().noneMatch(x -> x.methodName().equalsString("lambda$initSurface$0") && x.methodType().equalsString("(SS)Z"))) return null;
+        var mm = m.methods().stream().filter(x -> x.methodName().equalsString("initSurface") && x.methodType().equalsString("()V")).findFirst().orElse(null);
+        if (mm == null || mm.code().isEmpty()) return null;
+        var el = mm.code().get().elementList();
+        if (el.stream().filter(e -> e instanceof java.lang.classfile.instruction.InvokeDynamicInstruction).count() != 1
+            || el.stream().filter(e -> e instanceof InvokeInstruction i && i.name().equalsString("forEachEntry")).count() != 1) return null;
+        ClassDesc pc = ClassDesc.of("zombie.core.properties.PropertyContainer"), sa = ConstantDescs.CD_short.arrayType(), ba = ConstantDescs.CD_byte.arrayType();
+        CodeTransform ct = (cb, e) -> {
+            if (e instanceof java.lang.classfile.instruction.InvokeDynamicInstruction) { cb.pop().pop(); return; }
+            if (!(e instanceof InvokeInstruction i && i.name().equalsString("forEachEntry"))) { cb.with(e); return; }
+            int s = cb.allocateLocal(java.lang.classfile.TypeKind.REFERENCE), k = cb.allocateLocal(java.lang.classfile.TypeKind.REFERENCE),
+                v = cb.allocateLocal(java.lang.classfile.TypeKind.REFERENCE), n = cb.allocateLocal(java.lang.classfile.TypeKind.INT);
+            java.lang.classfile.Label head = cb.newLabel(), end = cb.newLabel();
+            cb.aload(0).getfield(pc, "_states", ba).astore(s).aload(0).getfield(pc, "_set", sa).astore(k).aload(0).getfield(pc, "_values", sa).astore(v)
+                .aload(k).arraylength().istore(n)
+                .labelBinding(head).iload(n).iinc(n, -1).ifle(end)
+                .aload(s).iload(n).baload().iconst_1().if_icmpne(head)
+                .aload(0).aload(k).iload(n).saload().aload(v).iload(n).saload()
+                .invokevirtual(pc, "lambda$initSurface$0", MethodTypeDesc.of(ConstantDescs.CD_boolean, ConstantDescs.CD_short, ConstantDescs.CD_short)).ifne(head)
+                .labelBinding(end).iconst_1();
+        };
+        return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+            x -> x.methodName().equalsString("initSurface"), ct));
+    }
 }
