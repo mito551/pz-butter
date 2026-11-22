@@ -313,6 +313,12 @@ Off by default until a frame-log test sets a default.
 | `luaTickCostAware` | With `luaTickStagger`, a handler weighs what it measured (not 1) when frames are balanced, and the re-placing goes heaviest first. Inspired by PZO. |
 | `luaTickScan` | With `luaTickHz`, a handler whose code reads input, camera or screen positions, draws or moves things, or takes a modulo of its tick count keeps running every frame instead of being spaced out. The scan reads the handler's bytecode once when it is first seen. Inspired by PZO. |
 | `luaTickScanKinds` | Which of `input`, `screen`, `ui`, `move` and `ticks` the `luaTickScan` looks for. Inspired by PZO. |
+| `luaZombieLod` | Handlers of `OnZombieUpdate` run every update only for zombies near a player; zombies on screen get them about 10 times a second and the rest about 4 times, stretched when they cost more than `luaZombieBudgetUs` a frame. A handler seen changing a zombie, and the known every-frame ones, keep full rate. Inspired by PZO. |
+| `luaZombieNear` | With `luaZombieLod`, zombies this many squares from a live local player run every handler every update. |
+| `luaZombieBudgetUs` | With `luaZombieLod`, microseconds a frame the throttled handlers may cost before their rates are stretched. |
+| `luaZombieHotMs` | With `luaZombieLod`, a handler seen changing a zombie keeps full rate this many milliseconds. |
+| `luaZombieExempt` | With `luaZombieLod`, comma list of parts of Lua file paths whose `OnZombieUpdate` handlers always run every update. |
+| `luaZombieWriters` | With `luaZombieLod`, `learn` (a handler seen changing a zombie keeps full rate for a while) or `off`. |
 
 ### Dev keys
 

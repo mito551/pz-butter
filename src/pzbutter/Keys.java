@@ -369,6 +369,12 @@ final class Keys {
         r.key("luaTickCostAware", FLAG, "false", CLIENT, false, "luaTickCostAware: with luaTickStagger, a handler weighs what it measured (not 1) when frames are balanced, and the re-placing goes heaviest first.");
         r.key("luaTickScan", FLAG, "false", CLIENT, false, "luaTickScan: with luaTickHz, a handler whose code reads input, camera or screen positions, draws or moves things, or takes a modulo of its tick count keeps running every frame instead of being spaced out.");
         r.key("luaTickScanKinds", TEXT, "input,screen,ui,move,ticks", CLIENT, false, "luaTickScanKinds: which of input, screen, ui, move and ticks the scan looks for.");
+        r.key("luaZombieLod", FLAG, "false", CLIENT, false, "luaZombieLod: handlers of OnZombieUpdate run every update only for zombies near a player; zombies on screen get them about 10 times a second and the rest about 4 times, stretched when they cost more than luaZombieBudgetUs a frame.");
+        r.key("luaZombieNear", NUM, "12", CLIENT, false, "luaZombieNear: with luaZombieLod, zombies this many squares from a live local player run every handler every update.");
+        r.key("luaZombieBudgetUs", NUM, "2000", CLIENT, false, "luaZombieBudgetUs: with luaZombieLod, microseconds a frame the throttled handlers may cost before their rates are stretched.");
+        r.key("luaZombieHotMs", NUM, "1000", CLIENT, false, "luaZombieHotMs: with luaZombieLod, a handler seen changing a zombie keeps full rate this many milliseconds.");
+        r.key("luaZombieExempt", TEXT, "", CLIENT, false, "luaZombieExempt: with luaZombieLod, comma list of parts of Lua file paths whose OnZombieUpdate handlers always run every update.");
+        r.key("luaZombieWriters", TEXT, "learn", CLIENT, false, "luaZombieWriters: with luaZombieLod, learn (a handler seen changing a zombie keeps full rate for a while) or off.");
         r.reserved("serverPathfinding", SERVER);
         r.reserved("serverSqliteAsyncSave", SERVER);
         r.reserved("serverUdpBuffers", SERVER);

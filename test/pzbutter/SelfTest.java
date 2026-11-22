@@ -51,6 +51,7 @@ public final class SelfTest {
         JvmJsonTest.run();
         ZombieMemoTest.run();
         LuaVmTest.run();
+        LuaZombieTest.run();
         ArgWritableTest.run();
         GridObjectsTest.run();
         GameFieldsTest.run();

@@ -25,6 +25,7 @@ status
 LuaBudget
 LuaFast
 LuaPattern
+LuaZombie
 LuaTiming
 HitchSampler
 ServerTick
