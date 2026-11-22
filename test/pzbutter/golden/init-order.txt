@@ -6,6 +6,7 @@ Spans
 StallCapture
 PresentLog
 LimiterSleep
+SlackWork
 CpuPatches
 RenderIdle
 InputLatch

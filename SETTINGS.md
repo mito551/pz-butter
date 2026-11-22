@@ -271,6 +271,15 @@ These keys act only on a multiplayer client; on a server they stay off.
 | `vehicleSendMs` | The physics send period of a car you drive, 16-150 ms. Only vanilla's moving period (exactly 150 ms) is shortened; its 300 ms parked period and other mods' periods stay. The server forwards each packet at once, so other players get the shorter period. Covers SmoothRide MP's send boost. Default 150 (stock). |
 | `vehicleRemoteSmooth` | Draws other players' cars from a buffer at an adaptive delay (about 60-120 ms with a 33 ms send period, against vanilla's 500 ms), on a curve between packets when the curve stays close to the straight line. Through a short packet drop the car keeps turning and slowing as it was; every jump is blended in over about 120 ms, and a trailer is drawn at its car's instant. It stays off, with one console line, if this game build's fields do not match or its self-test fails. Covers SmoothRide MP's receiver. Off by default. |
 
+### PZO-inspired keys (Plan 31)
+
+Off by default until a frame-log test sets a default.
+
+| Key | What it does |
+|---|---|
+| `slackWork` | At a frame cap, deferred jobs (chunk hand-offs, Lua load steps) run in the time the game thread would park before the next step, one at a time while their estimated cost fits. Inspired by PZO slackWork. Inert without a cap. |
+| `slackMarginUs` | Microseconds kept free before the next step when `slackWork` runs a job (default 700). |
+
 ### Dev keys
 
 

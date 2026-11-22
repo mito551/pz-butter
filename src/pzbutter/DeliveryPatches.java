@@ -39,7 +39,7 @@ public final class DeliveryPatches {
 
     /** GameWindow.mainThreadStep entry (game thread, between frames too). */
     public static void onMainThreadStep() {
-        if (!LimiterSleep.guard.on && !Reflex.sleepGuard.on) return;
+        if (!LimiterSleep.guard.on && !Reflex.sleepGuard.on && !SlackWork.guard.on) return;
         try {
             if (!bound) {   // GameWindow is loaded by now; binding at mod load would load it early
                 currentTime = Game.staticLong(GameWindow.class, "currentTime");
@@ -50,7 +50,13 @@ public final class DeliveryPatches {
             int fps = PerformanceSettings.getLockFPS();
             if (!LimiterSleep.active(PerformanceSettings.instance.isFramerateUncapped(), fps)) return;
             long period = 1_000_000_000L / fps;
-            long s = LimiterSleep.sleepNanos(System.nanoTime(), (long) currentTime.get(), (long) accumulator.get(),
+            long now = System.nanoTime();
+            if (SlackWork.guard.on) {   // the step deadline is when the accumulator reaches the period
+                try { SlackWork.run(now + period - (long) accumulator.get() - (now - (long) currentTime.get()), period); }
+                catch (Throwable t) { SlackWork.guard.fail(t); }
+                now = System.nanoTime();
+            }
+            long s = LimiterSleep.sleepNanos(now, (long) currentTime.get(), (long) accumulator.get(),
                 period, LimiterSleep.SPIN_NS);
             if (LimiterSleep.guard.on && s > 0) { LimiterSleep.park(s); return; }
             long extra = Reflex.sleepGuard.on ? Reflex.take(s) : 0;
@@ -59,7 +65,7 @@ public final class DeliveryPatches {
     }
 
     /** GameWindow.frameStep exit (game thread), after FrameClock.exit. */
-    public static void onFrameEnd() { PresentLog.tick(); }
+    public static void onFrameEnd() { PresentLog.tick(); SlackWork.frameEnd(); }
 
     // ---- input (InputLatch) ----
 
@@ -203,7 +209,7 @@ public final class DeliveryPatches {
     /** IngameState.enter exit / exit entry (game thread): reflexBoost. */
     public static void onWorldEnter() { Reflex.enterWorld(); }
 
-    public static void onWorldExit() { try { Reflex.exitWorld(); } catch (Throwable t) { Reflex.boostGuard.fail(t); } Quality.onMainMenu(); }
+    public static void onWorldExit() { try { SlackWork.reset(); } catch (Throwable t) { SlackWork.guard.fail(t); } try { Reflex.exitWorld(); } catch (Throwable t) { Reflex.boostGuard.fail(t); } Quality.onMainMenu(); }
 
     /** SpriteRenderer.pushFrameDown entry (game thread). */
     public static void onPush() {
@@ -476,7 +482,7 @@ public final class DeliveryPatches {
     public static boolean reportFullscreen(boolean stock) { return stock && !Vrr.fullscreenWindowApplied; }
 
     @Patch(className = "zombie.GameWindow", methodName = "mainThreadStep")
-    @Uses({"limiterSleep", "reflexSleep"})
+    @Uses({"limiterSleep", "reflexSleep", "slackWork"})
     public static class Step {
         @Patch.OnEnter
         public static void enter() { onMainThreadStep(); }

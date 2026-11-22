@@ -54,7 +54,7 @@ DeliveryPatches.RenderFlush	inputLatch
 DeliveryPatches.RenderNotify	renderIdleWait
 DeliveryPatches.RightDelay	aimHoldMs
 DeliveryPatches.SpriteNotify	renderIdleWait
-DeliveryPatches.Step	limiterSleep,reflexSleep
+DeliveryPatches.Step	limiterSleep,reflexSleep,slackWork
 DeliveryPatches.Swap	gpuMaxFrames,presentPacing,vblankLock,frameStartGate,reflexSleep,vrrCap,vsyncAdaptive,vrr,borderlessFullscreen,persistentVbo,bakeNoSync,bakeBudgetGpu,gpuPstate,glCounters,telemetryLevel,spikeSpans
 DeliveryPatches.Uncapped	vrrCap,reflexSleep,vsyncAdaptive
 DeliveryPatches.Vsync	vsyncAdaptive

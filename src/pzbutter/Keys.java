@@ -327,6 +327,9 @@ final class Keys {
         r.free("#");
         r.key("vehicleSendMs", NUM, "150", CLIENT, false, "Remote vehicles (covers SmoothRide). vehicleSendMs: driver physics send period, 16-150, 150 = stock. vehicleRemoteSmooth: buffer and draw other players' cars smoothly.");
         r.key("vehicleRemoteSmooth", FLAG, "false", CLIENT, false, "");
+        r.free("#\n# Deferred work in the frame cap's spare time (inspired by PZO). Off until a frame-log A/B sets a default.");
+        r.key("slackWork", FLAG, "false", CLIENT, false, "slackWork: at a frame cap, deferred jobs (chunk hand-offs, Lua load steps) run in the parked time before the next step, one at a time while they fit.");
+        r.key("slackMarginUs", NUM, "700", CLIENT, false, "slackMarginUs: microseconds kept free before the next step when slackWork runs a job.");
         r.reserved("serverPathfinding", SERVER);
         r.reserved("serverSqliteAsyncSave", SERVER);
         r.reserved("serverUdpBuffers", SERVER);

@@ -20,6 +20,7 @@ final class Features {
         row("StallCapture", StallCapture::init),
         row("PresentLog", PresentLog::init),
         row("LimiterSleep", LimiterSleep::init),
+row("SlackWork", SlackWork::init),
         row("CpuPatches", CpuPatches::init),
         row("RenderIdle", RenderIdle::init),
         row("InputLatch", InputLatch::init),
