@@ -8,6 +8,59 @@ import java.util.regex.Pattern;
 public final class StreamFast {
     private StreamFast() {}
 
+    // ---- D4 chunkGridWidth, chunkGridFollowView ----
+
+    /** The stock chunk grid width while a wider one is in use, else 0 (set by gridWidthNow). */
+    static volatile int stockWidth;
+    static final int MAX_GRID = 41;
+
+    /**
+     * The chunk grid width for the setting: "0" (or anything unreadable) keeps stock; a number is rounded up to odd and never below stock;
+     * "auto" covers the screen at the widest zoom (half the visible span of an isometric view, in chunks, plus a margin of two).
+     */
+    static int gridWidth(String setting, int stock, int screenW, int screenH, float maxZoom) {
+        String s = setting == null ? "0" : setting.trim().toLowerCase(java.util.Locale.ROOT);
+        int w;
+        if (s.equals("auto")) {
+            double half = (screenW / 32.0 + screenH / 16.0) / 4.0 * Math.max(1.0f, maxZoom);
+            w = 2 * (int) Math.ceil(half / 8.0) + 1 + 2;
+        } else {
+            try { w = Integer.parseInt(s); } catch (NumberFormatException e) { return stock; }
+            if (w <= 0) return stock;
+        }
+        w = Math.min(MAX_GRID, Math.max(stock, w));
+        return w % 2 == 0 ? w + 1 : w;
+    }
+
+    /** CalcChunkWidth's last step: the stock width replaced by the setting's. */
+    public static int gridWidthNow(int stock) {
+        try {
+            zombie.core.Core c = zombie.core.Core.getInstance();
+            int w = gridWidth(Settings.text("chunkGridWidth", "0"), stock, c.getScreenWidth(), c.getScreenHeight(), c.getMaxZoom());
+            stockWidth = w > stock ? stock : 0;
+            return w;
+        } catch (Throwable t) {
+            stockWidth = 0;
+            return stock;
+        }
+    }
+
+    /** Tiles the grid centre moves north and west on floor z: 3 per storey, none at or below 0, never more than the extra half width. */
+    static int heightShiftTiles(int z, int gridWidth, int stockWidth) {
+        if (z <= 0 || stockWidth <= 0 || gridWidth <= stockWidth) return 0;
+        return Math.min(3 * z, (gridWidth - stockWidth) / 2 * 8);
+    }
+
+    /** ProcessChunkPos: the shift for the player's floor (single player only). */
+    public static int followShift(int z) {
+        try {
+            if (zombie.network.GameClient.client || zombie.network.GameServer.server) return 0;
+            return heightShiftTiles(z, zombie.iso.IsoChunkMap.chunkGridWidth, stockWidth);
+        } catch (Throwable t) {
+            return 0;
+        }
+    }
+
     // ---- D9 voronoiFast ----
 
     /**

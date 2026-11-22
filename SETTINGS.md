@@ -323,6 +323,8 @@ Off by default until a frame-log test sets a default.
 | `zoneEdgePrefilter` | When map zones are tested against a chunk's sides, polygon edges far from the tested side skip the intersection arithmetic. Same answers. Inspired by PZO. |
 | `kidsRoomMemo` | While a house is being trashed during chunk generation, each room's 'is it a kids room' answer is scanned once instead of once per wall square. Same answers. Inspired by PZO. |
 | `voronoiFast` | The zombie-density noise of a map cell is computed once per sector instead of being re-drawn nine times per sample. The numbers are bit-identical to stock; it runs on the map loader threads during world load. Inspired by PZO. |
+| `chunkGridWidth` | How many chunks wide the loaded grid is. `0` keeps the game's own width (at most 19); a number is rounded up to odd; `auto` covers the screen at the widest zoom (up to 41). A wider grid loads and draws more chunks, so it costs frame time; look at it before using it. Inspired by PZO. |
+| `chunkGridFollowView` | With a grid wider than stock, the grid centre moves 3 tiles north-west per floor above the ground (never more than the extra half width), so the upper corners of the screen stay loaded. Single player only. Inspired by PZO. |
 
 ### Dev keys
 

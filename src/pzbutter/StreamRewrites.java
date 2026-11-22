@@ -86,6 +86,57 @@ final class StreamRewrites {
         return seen[0] == 2 ? out : null;
     }
 
+    static final String CHUNKMAP = "zombie/iso/IsoChunkMap";
+
+    /** D4 chunkGridWidth: CalcChunkWidth's final cap (the "bipush 19; PZMath.min" step) is followed by StreamFast.gridWidthNow(width). */
+    static byte[] gridWidth(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(CHUNKMAP)) return null;
+        ClassDesc sf = ClassDesc.of("pzbutter.StreamFast");
+        int[] seen = {0};
+        java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
+            boolean after19;
+            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) {
+                cb.with(e);
+                if (e instanceof java.lang.classfile.instruction.ConstantInstruction c && c.constantValue() instanceof Integer i && i == 19) after19 = true;
+                else if (after19 && e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.name().equalsString("min") && i.owner().asInternalName().equals("zombie/core/math/PZMath")) {
+                    cb.invokestatic(sf, "gridWidthNow", MethodTypeDesc.of(ConstantDescs.CD_int, ConstantDescs.CD_int));
+                    after19 = false; seen[0]++;
+                } else if (!(e instanceof java.lang.classfile.PseudoInstruction)) after19 = false;
+            }
+        };
+        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+            x -> x.methodName().equalsString("CalcChunkWidth") && x.methodType().equalsString("()V"), ct));
+        return seen[0] == 1 ? out : null;
+    }
+
+    /**
+     * D4 chunkGridFollowView: ProcessChunkPos moves the target x and y north and west by StreamFast.followShift(z) after the driving
+     * look-ahead and before the division by 8 (the branch target of its first null check on the player).
+     */
+    static byte[] followView(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(CHUNKMAP)) return null;
+        ClassDesc sf = ClassDesc.of("pzbutter.StreamFast");
+        MethodTypeDesc shift = MethodTypeDesc.of(ConstantDescs.CD_int, ConstantDescs.CD_int);
+        int[] seen = {0};
+        java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
+            java.lang.classfile.Label target;
+            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) {
+                if (target == null && e instanceof java.lang.classfile.instruction.BranchInstruction b && b.opcode() == java.lang.classfile.Opcode.IFNULL) target = b.target();
+                cb.with(e);
+                if (target != null && e instanceof java.lang.classfile.instruction.LabelTarget lt && lt.label() == target && seen[0] == 0) {
+                    seen[0]++;
+                    cb.fload(2).iload(4).invokestatic(sf, "followShift", shift).i2f().fsub().fstore(2)
+                      .fload(3).iload(4).invokestatic(sf, "followShift", shift).i2f().fsub().fstore(3);
+                }
+            }
+        };
+        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+            x -> x.methodName().equalsString("ProcessChunkPos") && x.methodType().equalsString("(Lzombie/characters/IsoGameCharacter;)V"), ct));
+        return seen[0] == 1 ? out : null;
+    }
+
     static final String VORONOI = "zombie/iso/worldgen/zombie/ZombieVoronoi";
 
     /**

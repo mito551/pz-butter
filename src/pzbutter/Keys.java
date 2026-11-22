@@ -380,6 +380,8 @@ final class Keys {
         r.key("zoneEdgePrefilter", FLAG, "false", CLIENT, false, "zoneEdgePrefilter: when map zones are tested against a chunk's sides, polygon edges far from the tested side skip the intersection arithmetic.");
         r.key("kidsRoomMemo", FLAG, "false", CLIENT, false, "kidsRoomMemo: while a house is being trashed during chunk generation, each room's 'is it a kids room' answer is scanned once instead of once per wall square.");
         r.key("voronoiFast", FLAG, "false", CLIENT, false, "voronoiFast: the zombie-density noise of a map cell is computed once per sector instead of re-drawn nine times per sample (same numbers).");
+        r.key("chunkGridWidth", TEXT, "0", CLIENT, false, "chunkGridWidth: how many chunks wide the loaded grid is. 0 keeps the game's own width (at most 19); a number is rounded up to odd; auto covers the screen at the widest zoom. A wider grid loads more chunks.");
+        r.key("chunkGridFollowView", FLAG, "false", CLIENT, false, "chunkGridFollowView: with a grid wider than stock, the grid centre moves north-west by 3 tiles per floor above the ground so the upper corners of the screen stay loaded.");
         r.reserved("serverPathfinding", SERVER);
         r.reserved("serverSqliteAsyncSave", SERVER);
         r.reserved("serverUdpBuffers", SERVER);

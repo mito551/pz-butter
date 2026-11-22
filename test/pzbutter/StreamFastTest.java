@@ -19,6 +19,44 @@ final class StreamFastTest {
         voronoiBitIdentical();
         voronoiUnknownTypeStock();
         voronoiRewrite();
+        gridWidthAutoOdd();
+        gridWidthStockZero();
+        shiftZeroGround();
+        shiftCap25over19();
+        gridRewrites();
+    }
+
+    static void gridWidthAutoOdd() {
+        for (int w : new int[] {1280, 1920, 2560, 3840}) for (int h : new int[] {720, 1080, 1440, 2160}) for (float z : new float[] {1f, 1.5f, 2.5f}) {
+            int g = StreamFast.gridWidth("auto", 19, w, h, z);
+            assert g % 2 == 1 && g >= 19 && g <= StreamFast.MAX_GRID : g;
+        }
+        assert StreamFast.gridWidth("auto", 19, 1920, 1080, 2.5f) == 23;
+        assert StreamFast.gridWidth("24", 19, 1920, 1080, 1f) == 25 && StreamFast.gridWidth("25", 19, 1920, 1080, 1f) == 25 && StreamFast.gridWidth("9", 19, 1920, 1080, 1f) == 19;
+    }
+
+    static void gridWidthStockZero() {
+        assert StreamFast.gridWidth("0", 19, 1920, 1080, 2.5f) == 19 && StreamFast.gridWidth("junk", 19, 1920, 1080, 2.5f) == 19 && StreamFast.gridWidth(null, 17, 1, 1, 1f) == 17 && StreamFast.gridWidth("-4", 19, 1, 1, 1f) == 19;
+    }
+
+    static void shiftZeroGround() {
+        for (int z : new int[] {-3, 0}) assert StreamFast.heightShiftTiles(z, 25, 19) == 0;
+        assert StreamFast.heightShiftTiles(3, 19, 19) == 0 && StreamFast.heightShiftTiles(3, 25, 0) == 0 : "no shift without a wider grid";
+        assert StreamFast.heightShiftTiles(1, 25, 19) == 3 && StreamFast.heightShiftTiles(2, 25, 19) == 6;
+    }
+
+    static void shiftCap25over19() {
+        assert StreamFast.heightShiftTiles(8, 25, 19) == 24 && StreamFast.heightShiftTiles(9, 25, 19) == 24 && StreamFast.heightShiftTiles(30, 25, 19) == 24;
+        assert StreamFast.heightShiftTiles(30, 27, 19) == 32;
+    }
+
+    static void gridRewrites() {
+        var cl = ClassLoader.getSystemClassLoader();
+        byte[] a = StreamRewrites.gridWidth(FastTest.bytes(StreamRewrites.CHUNKMAP + ".class"), cl);
+        assert a != null && ZombieMemoTest.verified(a);
+        byte[] b = StreamRewrites.followView(FastTest.bytes(StreamRewrites.CHUNKMAP + ".class"), cl);
+        assert b != null && ZombieMemoTest.verified(b);
+        assert StreamRewrites.gridWidth(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null && StreamRewrites.followView(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null;
     }
 
     static void voronoiBitIdentical() {
