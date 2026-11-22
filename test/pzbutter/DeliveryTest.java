@@ -58,6 +58,7 @@ final class DeliveryTest {
         settingsDefaultsOn();
         defaultsRevResetsOnce();
         defaultsRev2ResetsAnimSkip();
+        defaultsRev3EnablesCutawayFast();
         bootDirCacheIsOffByDefault();
         gpuQueueDefault();
         settingsNumClamped();
@@ -773,7 +774,7 @@ final class DeliveryTest {
         java.io.File f = write("enabled=true\nreflexSleep=true\n");
         Settings.load(f);
         assert !Settings.flag("reflexSleep");
-        assert readAll(f).contains("defaultsRev=2") && readAll(f).contains("reflexSleep=false");
+        assert readAll(f).contains("defaultsRev=3") && readAll(f).contains("reflexSleep=false");
         try { java.nio.file.Files.writeString(f.toPath(), readAll(f).replace("reflexSleep=false", "reflexSleep=true"), java.nio.charset.StandardCharsets.ISO_8859_1); }
         catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
         Settings.load(f);
@@ -786,7 +787,16 @@ final class DeliveryTest {
         Settings.load(f);
         assert !Settings.flag("zombieAnimDistantSkip") && !Settings.flag("zombieBoneSkipOffscreen");
         assert Settings.flag("reflexSleep") : "rev 1 resets are not repeated";
-        assert readAll(f).contains("defaultsRev=2");
+        assert readAll(f).contains("defaultsRev=3");
+    }
+
+    // defaultsRev 3: cutawayFast is on by default; a file at rev 2 loses a stored cutawayFast=false once
+    static void defaultsRev3EnablesCutawayFast() {
+        Settings.load(write("enabled=true\n"));
+        assert Settings.flag("cutawayFast");
+        java.io.File f = write("enabled=true\ndefaultsRev=2\ncutawayFast=false\n");
+        Settings.load(f);
+        assert Settings.flag("cutawayFast") && readAll(f).contains("defaultsRev=3");
     }
 
     // bootDirCache stays off by default (2026-11-21 boot A/B after the review fixes: -1.9 % of the start, inside the run-to-run spread of about 3 %; the rule needs 2 % clear)

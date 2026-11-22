@@ -14,6 +14,7 @@ Project history, decisions and open questions up to 2026-11-07: read `docs/MAP.m
 - Do not add tickboxes for mod patches; they load automatically when their mod is detected and stay inactive if the mod is absent.
 - Ship a fix as a separate mod whenever possible; edit the target mod in place only when a separate mod cannot work.
 - ABSOLUTELY check off things that were done in TODO.md and add open points to it that are absent
+- Before using the Edit or Write tools on a file, re-read the file and estimate whether the change could damage it.
 <!-- end claude-reflect -->
 
 ## Low-probability variants (hot path)

@@ -364,7 +364,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `cutawayInvalidateChanged` | speedup | `false` | overrides | only chunks where a wall's cutaway actually changed are redrawn, so fewer chunks are rebuilt. |
 | `cutawayVisitPrefilter` | speedup | `false` | overrides | walls that cannot cut away are skipped before their squares are checked, so the cutaway pass costs less. |
 | `cutawayRadius` | tradeoff | `0` | line | cutaway wall checks only reach chunks this close to you (0 = stock; 6); only far zoomed-out views change. |
-| `cutawayFast` | speedup | `false` | overrides | clean chunks reuse their stored cutaway occluder masks instead of testing every square again. |
+| `cutawayFast` | speedup | `true` | overrides | clean chunks reuse their stored cutaway occluder masks instead of testing every square again. |
 | `rainSplashesFast` | tradeoff | `false` | line | rain splashes start by skipping idle squares with a local random generator; the same odds, with less work per frame. |
 | `rainTiles` | speedup | `false` | overrides | rain and snow particles are packed once per frame; the copies for the other screen cells are made on the render thread. |
 | `weatherMaskIdleSkip` | speedup | `false` | overrides | with no clouds, fog or precipitation active (and none fading out), the weather mask is not drawn. |

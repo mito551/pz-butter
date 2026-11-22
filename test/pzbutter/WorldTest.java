@@ -385,8 +385,9 @@ final class WorldTest {
     static void plan5aKeysOffByDefault() {
         Settings.load(SelfTest.write("enabled=true\n"));
         for (String k : new String[] {"occlusionSkipLightingOnly", "lightInfoOncePerFrame", "cutawayInvalidateChanged", "cutawayVisitPrefilter",
-                                      "cutawayFast", "rainSplashesFast", "rainTiles", "weatherMaskIdleSkip", "puddleEarlyZ", "fogEarlyZ"})
+                                      "rainSplashesFast", "rainTiles", "weatherMaskIdleSkip", "puddleEarlyZ", "fogEarlyZ"})
             assert !Settings.flag(k) : k;
+        assert Settings.flag("cutawayFast");    // on since defaultsRev 3
         for (String k : new String[] {"lightSwitchCheckFrames", "lightingFps", "gridStackInterval", "roofHideDebounceFrames", "cutawayRadius"})
             assert Settings.num(k) == 0 : k;
     }

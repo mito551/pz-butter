@@ -628,7 +628,7 @@ vehicleZoneKey SERVER SPEEDUP
         Map<String, Key> m = new LinkedHashMap<>();
         Reg r = new Reg(l, m);
         r.key("enabled", FLAG, "true", BOTH, false, "enabled: master switch. When false every feature below stays off and the game runs stock.");
-        r.key("defaultsRev", NUM, "2", CLIENT, false, "defaultsRev: written by PZ Butter; do not edit.");
+        r.key("defaultsRev", NUM, "3", CLIENT, false, "defaultsRev: written by PZ Butter; do not edit.");
         r.key("overrides", TEXT, "", BOTH, false, "overrides: every other setting, as +id (on), -id (off) or id=value, separated by spaces.\nExample: overrides=+cutawayFast -limiterSleep bakeFrameBudget=4\nThe ids and what they do are listed in SETTINGS.md. A group switch set to false beats this line.");
         for (Group g : Group.values()) {
             String sw = Overrides.groupSwitch(g);
@@ -737,7 +737,7 @@ vehicleZoneKey SERVER SPEEDUP
         r.key("cutawayInvalidateChanged", FLAG, "false", CLIENT, false, "cutawayInvalidateChanged: only chunks where a wall's cutaway actually changed are redrawn, so fewer chunks are rebuilt.");
         r.key("cutawayVisitPrefilter", FLAG, "false", CLIENT, false, "cutawayVisitPrefilter: walls that cannot cut away are skipped before their squares are checked, so the cutaway pass costs less.");
         r.key("cutawayRadius", NUM, "0", CLIENT, false, "cutawayRadius: cutaway wall checks only reach chunks this close to you (0 = stock; 6); only far zoomed-out views change.");
-        r.key("cutawayFast", FLAG, "false", CLIENT, false, "cutawayFast: clean chunks reuse their stored cutaway occluder masks instead of testing every square again.");
+        r.key("cutawayFast", FLAG, "true", CLIENT, false, "cutawayFast: clean chunks reuse their stored cutaway occluder masks instead of testing every square again.");
         r.key("rainSplashesFast", FLAG, "false", CLIENT, false, "rainSplashesFast: rain splashes start by skipping idle squares with a local random generator; the same odds, with less work per frame.");
         r.key("rainTiles", FLAG, "false", CLIENT, false, "rainTiles: rain and snow particles are packed once per frame; the copies for the other screen cells are made on the render thread.");
         r.key("weatherMaskIdleSkip", FLAG, "false", CLIENT, false, "weatherMaskIdleSkip: with no clouds, fog or precipitation active (and none fading out), the weather mask is not drawn.");
