@@ -115,4 +115,33 @@ public final class ZombieMemo {
 
     /** 0 = answer false, -1 = run stock. */
     static int ragdollAnswer(int live) { return live == 0 ? 0 : -1; }
+
+    // ---- boneIndexCache (B7) ----
+
+    /** Per AnimationPlayer memo of (bone name, index) for its current skinning bone map: eight pairs, identity then equals, misses not stored. */
+    public static final class Bone {
+        private java.util.HashMap<String, Integer> data;
+        private final String[] names = new String[8];
+        private final int[] idx = new int[8];
+        private int n;
+
+        /** The answer of AnimationPlayer.getSkinningBoneIndex(name, dflt) for this bone map (main thread only). */
+        public int index(java.util.HashMap<String, Integer> map, String name, int dflt) {
+            if (map == null || name == null) return stock(map, name, dflt);
+            if (map != data) { data = map; n = 0; }
+            for (int i = 0; i < n; i++) if (names[i] == name) return idx[i];
+            for (int i = 0; i < n; i++) if (names[i].equals(name)) return idx[i];
+            Integer v = map.get(name);
+            if (v == null) return dflt;
+            if (n < 8) { names[n] = name; idx[n++] = v; }
+            return v;
+        }
+
+        private static int stock(java.util.HashMap<String, Integer> map, String name, int dflt) {
+            return map != null && map.containsKey(name) ? map.get(name) : dflt;
+        }
+    }
+
+    /** The memo is used on the main thread only; every other thread (the bone workers) runs stock. */
+    public static boolean boneMain() { return Threads.main(); }
 }

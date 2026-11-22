@@ -166,4 +166,32 @@ final class ZombieRewrites {
         return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> names.contains(x.methodName().stringValue()) && x.methodType().equalsString("()Z"), ct));
     }
+
+    /** B7: AnimationPlayer.getSkinningBoneIndex(String,int) tries the per-player Bone memo first on the main thread; stock body follows. */
+    static byte[] boneIndex(byte[] classFile, ClassLoader loader) {
+        ClassModel m = java.lang.classfile.ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(ANIMPLAYER)) return null;
+        if (m.methods().stream().noneMatch(x -> x.methodName().equalsString("getSkinningBoneIndex") && x.methodType().equalsString("(Ljava/lang/String;I)I"))) return null;
+        if (m.fields().stream().anyMatch(x -> x.fieldName().equalsString("pzb$bone"))) return null;
+        ClassDesc ap = ClassDesc.of("zombie.core.skinnedmodel.animation.AnimationPlayer"), bone = ClassDesc.of("pzbutter.ZombieMemo$Bone"),
+            hm = ClassDesc.of("java.util.HashMap"), memo = ClassDesc.of("pzbutter.ZombieMemo");
+        CodeTransform ct = new CodeTransform() {
+            @Override public void atStart(java.lang.classfile.CodeBuilder cb) {
+                java.lang.classfile.Label stock = cb.newLabel(), have = cb.newLabel();
+                cb.invokestatic(memo, "boneMain", MethodTypeDesc.of(ConstantDescs.CD_boolean)).ifeq(stock)
+                    .aload(0).getfield(ap, "pzb$bone", bone).dup().ifnonnull(have).pop()
+                    .aload(0).new_(bone).dup().invokespecial(bone, "<init>", MethodTypeDesc.of(ConstantDescs.CD_void)).dup_x1().putfield(ap, "pzb$bone", bone)
+                    .labelBinding(have)
+                    .aload(0).invokevirtual(ap, "getSkinningBoneIndices", MethodTypeDesc.of(hm)).aload(1).iload(2)
+                    .invokevirtual(bone, "index", MethodTypeDesc.of(ConstantDescs.CD_int, hm, ConstantDescs.CD_String, ConstantDescs.CD_int)).ireturn()
+                    .labelBinding(stock);
+            }
+            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) { cb.with(e); }
+        };
+        ClassTransform body = ClassTransform.transformingMethodBodies(
+            x -> x.methodName().equalsString("getSkinningBoneIndex") && x.methodType().equalsString("(Ljava/lang/String;I)I"), ct);
+        ClassTransform field = ClassTransform.endHandler(cb -> cb.withField("pzb$bone", bone,
+            java.lang.classfile.ClassFile.ACC_PUBLIC | java.lang.classfile.ClassFile.ACC_TRANSIENT | java.lang.classfile.ClassFile.ACC_SYNTHETIC));
+        return WorkerTransform.classFile(loader).transformClass(m, body.andThen(field));
+    }
 }

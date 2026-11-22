@@ -28,6 +28,7 @@ final class Rewrites {
         ALL.add(new R("stateParamMemo", ZombieRewrites.ZOMBIE, true, ZombieRewrites::paramMemo));
         ALL.add(new R("ragdollGate", ZombieRewrites.ANIMPLAYER, false, ZombieRewrites::ragdollWrites));
         ALL.add(new R("ragdollGate", "zombie/characters/IsoGameCharacter", false, ZombieRewrites::ragdollGate));
+        ALL.add(new R("boneIndexCache", ZombieRewrites.ANIMPLAYER, true, ZombieRewrites::boneIndex));
     }
 
     static List<R> forClass(String cls) {

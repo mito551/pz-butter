@@ -16,7 +16,7 @@ final class LuaVmTest {
     static void stringFastNoPoolUse() {
         byte[] orig = FastTest.bytes(LuaRewrites.ALLOCS + ".class");
         byte[] tr = LuaRewrites.stringFast(orig, ClassLoader.getSystemClassLoader());
-        assert tr != null;
+        assert tr != null && ZombieMemoTest.verified(tr) : "fails the verifier";
         String pc = "se/krka/kahlua/stdlib/StringLib$StringPointer";
         assert calls(orig, "allocStringPointer").stream().anyMatch(c -> c.equals("zombie/popman/ObjectPool.alloc")) : "stock takes from the pool";
         var after = calls(tr, "allocStringPointer");

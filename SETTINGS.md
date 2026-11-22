@@ -292,6 +292,7 @@ Off by default until a frame-log test sets a default.
 | `luaStringFast` | Lua `string.find`, `match`, `gmatch` and `gsub` take their position objects from the heap instead of the shared locked pool, which one mod calling `gsub` every update made a hot spot. Same results. Inspired by PZO. |
 | `stateParamMemo` | AI state scratch values (`State.Param`) are read without allocating a lambda per read, and a zombie remembers the parameter map of the last state class it asked about. The map lookup path needs `ecsLookupFast`. Same values. Inspired by PZO. |
 | `ragdollGate` | The three ragdoll questions on a character (`isRagdoll`, `isRagdollSimulationActive`, `isFullyRagdolling`) answer false at once while no animation player holds a ragdoll controller, so they stop looking up the character's animation player. A stale animation player is then refreshed by the next ordinary lookup instead. Inspired by PZO. |
+| `boneIndexCache` | A character's animation player remembers eight bone-name lookups (the head and feet the shadow code asks for each frame) instead of probing the hash map each time. Main thread only; the bone workers use the game's lookup. Same answers. Inspired by PZO. |
 
 ### Dev keys
 

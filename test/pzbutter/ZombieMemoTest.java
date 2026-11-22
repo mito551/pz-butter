@@ -20,6 +20,12 @@ final class ZombieMemoTest {
         ragdollZeroAnswersFalse();
         ragdollWithControllerStock();
         ragdollRewrites();
+        boneMemoIdentityThenEquals();
+        boneMemoMissNotStored();
+        boneMemoFullStillCorrect();
+        boneMemoClearsOnSkinningChange();
+        boneMemoNullNameStock();
+        boneRewrite();
         isLocalSpTrue();
         isLocalMpInert();
     }
@@ -53,6 +59,7 @@ final class ZombieMemoTest {
     static void actionGroupRewritesEverySite() throws Exception {
         byte[] orig = FastTest.bytes("zombie/characters/IsoZombie.class");
         byte[] tr = ZombieRewrites.actionGroup(orig, ClassLoader.getSystemClassLoader());
+        assert tr == null || verified(tr) : "tr fails the verifier";
         assert tr != null : "IsoZombie has the call";
         assert count(orig, "zombie/characters/action/ActionGroup.getActionGroup") > 0;
         assert count(tr, "zombie/characters/action/ActionGroup.getActionGroup") == 0 : "no stock call left";
@@ -85,6 +92,7 @@ final class ZombieMemoTest {
     static void emitterParamsRewrite() {
         byte[] orig = FastTest.bytes("zombie/characters/IsoGameCharacter.class");
         byte[] tr = ZombieRewrites.emitterParams(orig, ClassLoader.getSystemClassLoader());
+        assert tr == null || verified(tr) : "tr fails the verifier";
         assert tr != null && count(tr, "zombie/audio/FMODParameterList.update") == count(orig, "zombie/audio/FMODParameterList.update") - 1 : "one site swapped";
         assert count(tr, "pzbutter/ZombiePatches.onParams") == 1;
         assert ZombieRewrites.emitterParams(tr, ClassLoader.getSystemClassLoader()) == null : "already rewritten";
@@ -111,6 +119,7 @@ final class ZombieMemoTest {
     static void renderLastRewrite() {
         byte[] orig = FastTest.bytes("zombie/characters/IsoGameCharacter.class");
         byte[] tr = ZombieRewrites.renderLast(orig, ClassLoader.getSystemClassLoader());
+        assert tr == null || verified(tr) : "tr fails the verifier";
         assert tr != null && count(tr, "pzbutter/ZombieMemo.renderLastSafe") == 1 : "one gate";
         assert ZombieRewrites.renderLast(tr, ClassLoader.getSystemClassLoader()) != null : "second pass finds the same null test (one more gate)";
         assert ZombieRewrites.renderLast(FastTest.bytes("zombie/characters/IsoZombie.class"), ClassLoader.getSystemClassLoader()) == null;
@@ -134,6 +143,7 @@ final class ZombieMemoTest {
     static void paramMemoRewrites() throws Exception {
         byte[] get = FastTest.bytes("zombie/ai/State$Param.class");
         byte[] tr = ZombieRewrites.paramGet(get, ClassLoader.getSystemClassLoader());
+        assert tr == null || verified(tr) : "tr fails the verifier";
         assert tr != null && count(tr, "pzbutter/ZombieMemo.paramGet") == 1 : "get(character, supplier) routed";
         assert ZombieRewrites.paramGet(FastTest.bytes("zombie/characters/IsoZombie.class"), ClassLoader.getSystemClassLoader()) == null;
         byte[] zom = FastTest.bytes("zombie/characters/IsoZombie.class");
@@ -141,6 +151,7 @@ final class ZombieMemoTest {
         assert ZombieRewrites.paramMemo(zom, ClassLoader.getSystemClassLoader()) == null : "needs ecsLookupFast";
         Settings.load(SelfTest.write("enabled=true\necsLookupFast=true\n"));
         byte[] z2 = ZombieRewrites.paramMemo(zom, ClassLoader.getSystemClassLoader());
+        assert z2 == null || verified(z2) : "z2 fails the verifier";
         assert z2 != null;
         var m = java.lang.classfile.ClassFile.of().parse(z2);
         assert m.fields().stream().filter(f -> f.fieldName().stringValue().startsWith("pzb$param")).count() == 2 : "two fields";
@@ -169,10 +180,67 @@ final class ZombieMemoTest {
     static void ragdollRewrites() {
         byte[] ap = FastTest.bytes("zombie/core/skinnedmodel/animation/AnimationPlayer.class");
         byte[] a2 = ZombieRewrites.ragdollWrites(ap, ClassLoader.getSystemClassLoader());
+        assert a2 == null || verified(a2) : "a2 fails the verifier";
         assert a2 != null && count(a2, "pzbutter/ZombieMemo.ragdollChanged") == 2 : "both writers report";
         byte[] gc = FastTest.bytes("zombie/characters/IsoGameCharacter.class");
         byte[] g2 = ZombieRewrites.ragdollGate(gc, ClassLoader.getSystemClassLoader());
+        assert g2 == null || verified(g2) : "g2 fails the verifier";
         assert g2 != null && count(g2, "pzbutter/ZombieMemo.ragdollNone") == 3 : "three questions gated";
         assert ZombieRewrites.ragdollWrites(gc, ClassLoader.getSystemClassLoader()) == null && ZombieRewrites.ragdollGate(ap, ClassLoader.getSystemClassLoader()) == null;
+    }
+
+    private static java.util.HashMap<String, Integer> bones() {
+        java.util.HashMap<String, Integer> m = new java.util.HashMap<>();
+        for (int i = 0; i < 12; i++) m.put("Bone" + i, i * 3);
+        return m;
+    }
+
+    static void boneMemoIdentityThenEquals() {
+        var b = new ZombieMemo.Bone(); var m = bones();
+        String lit = "Bone2";
+        assert b.index(m, lit, -1) == 6 && b.index(m, lit, -1) == 6 : "identity hit";
+        assert b.index(m, new String("Bone2"), -1) == 6 : "equals hit";
+    }
+
+    static void boneMemoMissNotStored() {
+        var b = new ZombieMemo.Bone(); var m = bones();
+        assert b.index(m, "Nope", 77) == 77;
+        m.put("Nope", 5);   // a later add must be seen: the miss was not stored
+        assert b.index(m, "Nope", 77) == 5;
+    }
+
+    static void boneMemoFullStillCorrect() {
+        var b = new ZombieMemo.Bone(); var m = bones();
+        for (int i = 0; i < 12; i++) assert b.index(m, "Bone" + i, -1) == i * 3 : i;
+        for (int i = 0; i < 12; i++) assert b.index(m, "Bone" + i, -1) == i * 3 : i;
+    }
+
+    static void boneMemoClearsOnSkinningChange() {
+        var b = new ZombieMemo.Bone(); var m = bones();
+        assert b.index(m, "Bone1", -1) == 3;
+        var m2 = new java.util.HashMap<String, Integer>(); m2.put("Bone1", 99);
+        assert b.index(m2, "Bone1", -1) == 99 : "another bone map, no stale index";
+        assert b.index(new java.util.HashMap<>(), "Bone1", -1) == -1 : "unknown after the change";
+    }
+
+    static void boneMemoNullNameStock() {
+        var b = new ZombieMemo.Bone();
+        assert b.index(null, "Bone1", 4) == 4 && b.index(bones(), null, 4) == 4;
+    }
+
+    static void boneRewrite() {
+        byte[] ap = FastTest.bytes("zombie/core/skinnedmodel/animation/AnimationPlayer.class");
+        byte[] a2 = ZombieRewrites.boneIndex(ap, ClassLoader.getSystemClassLoader());
+        assert a2 == null || verified(a2) : "a2 fails the verifier";
+        assert a2 != null && java.lang.classfile.ClassFile.of().parse(a2).fields().stream().anyMatch(f -> f.fieldName().equalsString("pzb$bone"));
+        assert count(a2, "pzbutter/ZombieMemo$Bone.index") == 1 && count(a2, "pzbutter/ZombieMemo.boneMain") == 1;
+        assert ZombieRewrites.boneIndex(a2, ClassLoader.getSystemClassLoader()) == null : "already rewritten";
+    }
+
+    /** The class-file verifier finds no error in the rewritten class (the JVM would refuse it at load otherwise). */
+    static boolean verified(byte[] cls) {
+        var errs = WorkerTransform.classFile(ClassLoader.getSystemClassLoader()).verify(cls);
+        if (!errs.isEmpty()) System.out.println("verify: " + errs.get(0).getMessage());
+        return errs.isEmpty();
     }
 }
