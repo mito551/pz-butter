@@ -3,6 +3,8 @@ package pzbutter;
 import java.util.Set;
 
 final class LuaTickTest {
+    public static final class Ev { public final String name; Ev(String n) { name = n; } }
+
     static void run() {
         tickSpacesAtCap();
         tickNeverStale();
@@ -11,6 +13,8 @@ final class LuaTickTest {
         tickOffIsStock();
         tickResetsOnLuaReset();
         tickEventSlots();
+        tickNestedCallNotAHandler();
+        tickAlreadySkippedNotMeasured();
         LuaTick.configure(0, Set.of(), 8, 0);   // leave it off for the later tests
     }
 
@@ -73,14 +77,34 @@ final class LuaTickTest {
 
     static void tickEventSlots() {
         LuaTick.configure(60, Set.of("OnTick"), 8, 20_000);
-        class Ev { public final String name; Ev(String n) { name = n; } }
         Ev tick = new Ev("OnTick"), other = new Ev("OnKeyPressed");
         Object fn = new Object();
         LuaTick.eventEnter(other);
-        assert !LuaTick.callEnter(fn) : "unlisted event runs";
+        assert !LuaTick.callEnter(fn, false) : "unlisted event runs";
         LuaTick.callExit(); LuaTick.eventExit();
         LuaTick.eventEnter(tick);
-        assert !LuaTick.callEnter(fn) : "first call runs (unmeasured)";
+        assert !LuaTick.callEnter(fn, false) : "first call runs (unmeasured)";
+        LuaTick.callExit(); LuaTick.eventExit();
+    }
+
+    static void tickNestedCallNotAHandler() {
+        LuaTick.configure(60, Set.of("OnTick"), 8, 20_000);
+        Ev tick = new Ev("OnTick");
+        LuaTick.eventEnter(tick);
+        assert !LuaTick.callEnter(new Object(), false);   // a handler (depth 0)
+        assert !LuaTick.callEnter(new Object(), false);   // a nested Java-to-Lua call from it: untracked, never skipped
+        LuaTick.callExit(); LuaTick.callExit(); LuaTick.eventExit();
+        // handler ids are positions: no map keeps a one-shot closure alive
+        for (int f = 0; f < 3; f++) { LuaTick.eventEnter(tick); LuaTick.callEnter(new Object(), false); LuaTick.callExit(); LuaTick.eventExit(); }
+    }
+
+    static void tickAlreadySkippedNotMeasured() {
+        LuaTick.configure(60, Set.of("OnTick"), 8, 20_000);
+        Ev tick = new Ev("OnTick");
+        LuaTick.setFpsForTest(240);
+        for (int f = 0; f < 5; f++) { LuaTick.eventEnter(tick); assert !LuaTick.callEnter(new Object(), true); LuaTick.callExit(); LuaTick.eventExit(); LuaTick.frameEnd(1000L * f + 1_000_000_000L); }
+        LuaTick.eventEnter(tick);
+        assert !LuaTick.callEnter(new Object(), false) : "never measured as cheap: still unmeasured, runs";
         LuaTick.callExit(); LuaTick.eventExit();
     }
 }

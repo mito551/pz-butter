@@ -14,13 +14,17 @@ public final class CacheDir {
 
     private static String buildKey;
 
-    /** The directory for a cache, created lazily, emptied when the build changed. Never throws: callers treat a failure as a miss. */
+    /** The directory for a cache, created lazily, emptied when the build changed. Once per sub per run. Never throws; null on any failure: callers treat it as a miss. */
     public static Path of(String sub) {
-        return of(Dirs.out("cache").toPath(), sub, key());
+        return MEMO.computeIfAbsent(sub, k -> { Path p = of(Dirs.out("cache").toPath(), k, key()); return p == null ? NONE : p; }) == NONE ? null
+            : MEMO.get(sub);
     }
 
+    private static final java.util.concurrent.ConcurrentHashMap<String, Path> MEMO = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final Path NONE = Path.of("");
+
     /** Test seam: explicit root and build key. */
-    static Path of(Path root, String sub, String key) {
+    static synchronized Path of(Path root, String sub, String key) {
         Path d = root.resolve(sub);
         try {
             Files.createDirectories(d);
@@ -34,6 +38,7 @@ public final class CacheDir {
             }
         } catch (IOException | RuntimeException e) {
             Log.say("cache " + sub + ": " + e);
+            return null;
         }
         return d;
     }
@@ -52,11 +57,11 @@ public final class CacheDir {
         try {
             var loc = CacheDir.class.getProtectionDomain().getCodeSource().getLocation();
             Path p = Path.of(loc.toURI());
-            if (!Files.isRegularFile(p)) return "dev";
+            if (!Files.isRegularFile(p)) return "dev" + java.util.UUID.randomUUID();   // no jar to hash: never reuse a cache
             MessageDigest md = MessageDigest.getInstance("SHA-256");
             try (InputStream in = Files.newInputStream(p)) { md.update(in.readAllBytes()); }
             return HexFormat.of().formatHex(md.digest());
-        } catch (Exception e) { return "unknown"; }
+        } catch (Exception e) { return "unknown" + java.util.UUID.randomUUID(); }
     }
 
     /** 64-bit FNV-1a over the chars with a seed; two seeds make the 128-bit file keys. */

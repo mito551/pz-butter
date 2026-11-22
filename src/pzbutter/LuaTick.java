@@ -20,6 +20,7 @@ final class LuaTick {
         long last = Long.MIN_VALUE / 2;
         double cost = -1;           // EWMA ns, -1 = never measured (runs every frame until it is)
         String pinned;
+        boolean checked;
     }
 
     private static H[][] slots = new H[16][];
@@ -28,7 +29,6 @@ final class LuaTick {
     private static double fps = 60;
     private static final java.util.HashMap<String, Integer> SLOT_OF = new java.util.HashMap<>();
     private static final IdentityHashMap<Object, Integer> EVENT_SLOT = new IdentityHashMap<>();   // Event object -> slot or -1 (not listed)
-    private static final java.util.ArrayList<IdentityHashMap<Object, Integer>> HANDLERS = new java.util.ArrayList<>();
     private static java.lang.reflect.Field nameField;
 
     private LuaTick() {}
@@ -50,7 +50,8 @@ final class LuaTick {
     /** Forget every per-session state (world exit, Core.ResetLua). The settings stay. */
     static void reset() {
         slots = new H[16][]; frame = 0; lastFrameNs = 0; fps = 60;
-        SLOT_OF.clear(); EVENT_SLOT.clear(); HANDLERS.clear();
+        SLOT_OF.clear(); EVENT_SLOT.clear();
+        depth = 0; curSlot = -1; curBase = -1; curIdx = 0; callDepth = 0;
     }
 
     static void setFpsForTest(double f) { fps = f; }
@@ -93,15 +94,15 @@ final class LuaTick {
     // ---- game glue (main thread) ----
 
     private static int depth;
-    private static int[] slotStack = new int[16];
-    private static int curSlot = -1;
+    private static int[] slotStack = new int[16], baseStack = new int[16], idxStack = new int[16];
+    private static int curSlot = -1, curBase = -1, curIdx;
     private static long[] startStack = new long[16];
     private static int[] handlerStack = new int[16];
     private static int callDepth;
 
     static void eventEnter(Object event) {
-        if (depth == slotStack.length) slotStack = Arrays.copyOf(slotStack, depth * 2);
-        slotStack[depth++] = curSlot;
+        if (depth == slotStack.length) { slotStack = Arrays.copyOf(slotStack, depth * 2); baseStack = Arrays.copyOf(baseStack, depth * 2); idxStack = Arrays.copyOf(idxStack, depth * 2); }
+        slotStack[depth] = curSlot; baseStack[depth] = curBase; idxStack[depth] = curIdx; depth++;
         Integer s = EVENT_SLOT.get(event);
         if (s == null) {
             String name;
@@ -112,34 +113,40 @@ final class LuaTick {
             s = events.contains(name) ? SLOT_OF.computeIfAbsent(name, k -> SLOT_OF.size()) : -1;
             EVENT_SLOT.put(event, s);
         }
-        curSlot = s;
+        curSlot = s; curBase = callDepth; curIdx = 0;   // only calls made directly by this trigger are its handlers
     }
 
     static void eventExit() {
-        if (depth > 0) curSlot = slotStack[--depth];
+        if (depth > 0) { depth--; curSlot = slotStack[depth]; curBase = baseStack[depth]; curIdx = idxStack[depth]; }
     }
 
-    /** A handler call inside a listed event: true skips it. */
-    static boolean callEnter(Object fn) {
+    private static void push(long start, int packed) {
         if (callDepth == startStack.length) { startStack = Arrays.copyOf(startStack, callDepth * 2); handlerStack = Arrays.copyOf(handlerStack, callDepth * 2); }
+        startStack[callDepth] = start; handlerStack[callDepth++] = packed;
+    }
+
+    /**
+     * A call inside a listed event: true skips it. Handler id = its position among the trigger's calls (the event's callback
+     * index; an add or remove shifts it for a frame or two, which only moves a handler's turn within luaTickMaxStaleFrames).
+     * alreadySkipped: another gate skipped it; the entry is pushed so the exit stays balanced, nothing is stamped or measured.
+     */
+    static boolean callEnter(Object fn, boolean alreadySkipped) {
         int slot = curSlot;
-        if (slot < 0) { startStack[callDepth] = 0; handlerStack[callDepth++] = -1; return false; }
-        while (HANDLERS.size() <= slot) HANDLERS.add(new IdentityHashMap<>());
-        IdentityHashMap<Object, Integer> ids = HANDLERS.get(slot);
-        Integer id = ids.get(fn);
-        if (id == null) {
-            id = ids.size();
-            ids.put(fn, id);
+        if (slot < 0 || callDepth != curBase) { push(0, -1); return false; }
+        int id = curIdx++;
+        if (alreadySkipped) { push(0, -1); return false; }
+        H st = state(slot, id);
+        if (!st.checked) {
+            st.checked = true;
             String path = null;
             try { path = LuaBudget.pathOf.apply(fn); } catch (Throwable ignored) { }
             if (path != null) {
                 String norm = path.replace('\\', '/');
-                for (String m : everyFrameMods) if (norm.contains("/" + m + "/") || norm.contains(m)) { pin(slot, id, "mod " + m); break; }
+                for (String m : everyFrameMods) if (norm.contains("/" + m + "/")) { st.pinned = "mod " + m; break; }
             }
         }
-        if (!due(slot, id, frame)) { startStack[callDepth] = 0; handlerStack[callDepth++] = -1; return true; }
-        startStack[callDepth] = System.nanoTime();
-        handlerStack[callDepth++] = (slot << 20) | id;
+        if (!due(slot, id, frame)) { push(0, -1); return true; }
+        push(System.nanoTime(), (slot << 20) | id);
         return false;
     }
 

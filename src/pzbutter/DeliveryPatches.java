@@ -48,7 +48,7 @@ public final class DeliveryPatches {
             }
             if (currentTime == null || accumulator == null) { LimiterSleep.guard.on = false; return; }
             int fps = PerformanceSettings.getLockFPS();
-            if (!LimiterSleep.active(PerformanceSettings.instance.isFramerateUncapped(), fps)) return;
+            if (!LimiterSleep.active(PerformanceSettings.instance.isFramerateUncapped(), fps)) { SlackWork.uncapped(); return; }
             long period = 1_000_000_000L / fps;
             long now = System.nanoTime();
             if (SlackWork.guard.on) {   // the step deadline is when the accumulator reaches the period
@@ -618,7 +618,7 @@ public final class DeliveryPatches {
     }
 
     @Patch(className = "zombie.gameStates.IngameState", methodName = "exit")
-    @Uses({"reflexBoost", "qualityGovernor"})
+    @Uses({"reflexBoost", "qualityGovernor", "slackWork"})
     public static class WorldExit {
         @Patch.OnEnter
         public static void enter() { onWorldExit(); }

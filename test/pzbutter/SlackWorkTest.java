@@ -19,7 +19,7 @@ final class SlackWorkTest {
         slackForcedLightFrameRule();
         slackForceAnyFrame();
         slackInertUncapped();
-        slackJobThrowDropped();
+        slackJobThrowKeepsProducer();
         costEstimateMeanPeak();
         slackResetsOnWorldExit();
     }
@@ -89,7 +89,7 @@ final class SlackWorkTest {
         assert SlackWork.active() : "cap seen";
     }
 
-    static void slackJobThrowDropped() {
+    static void slackJobThrowKeepsProducer() {
         fresh();
         long[] c = {0};
         P p = new P(c, 5, 1);
@@ -99,7 +99,7 @@ final class SlackWorkTest {
         System.setOut(new java.io.PrintStream(java.io.OutputStream.nullOutputStream()));
         try { SlackWork.run(10_000_000, 8_000_000, () -> 0L); SlackWork.run(10_000_000, 8_000_000, () -> 0L); }
         finally { System.setOut(saved); }
-        assert SlackWork.failures == 1 : "dropped once, not retried: " + SlackWork.failures;
+        assert SlackWork.failures == 2 : "each throw counted, producer kept: " + SlackWork.failures;
     }
 
     static void costEstimateMeanPeak() {

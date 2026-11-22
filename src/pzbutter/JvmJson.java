@@ -18,9 +18,13 @@ import java.util.function.Predicate;
 final class JvmJson {
     private JvmJson() {}
 
-    /** owns: an item we added (checked only in an array that carries our marker). playerHas: an item that makes us add nothing. */
-    record Edit(String marker, List<String> add, Predicate<String> owns, Predicate<String> playerHas) {
-        String markerItem() { return "-Dpzbutter." + marker + "=1"; }
+    /**
+     * playerHas: an item that makes us add nothing. The marker item carries exactly what we added
+     * ({@code -Dpzbutter.<marker>=a,b}), so an undo removes those items and nothing the player changed since.
+     */
+    record Edit(String marker, List<String> add, Predicate<String> playerHas) {
+        String markerPrefix() { return "-Dpzbutter." + marker + "="; }
+        String markerItem() { return markerPrefix() + String.join(",", add); }
     }
 
     // ---- pure edit ----
@@ -72,7 +76,7 @@ final class JvmJson {
             if (c != '\\' || i + 1 >= raw.length()) { b.append(c); continue; }
             char n = raw.charAt(++i);
             switch (n) {
-                case 'n' -> b.append('\n'); case 't' -> b.append('\t'); case 'r' -> b.append('\r');
+                case 'n' -> b.append('\n'); case 'b' -> b.append('\b'); case 'f' -> b.append('\f'); case 't' -> b.append('\t'); case 'r' -> b.append('\r');
                 case 'u' -> { b.append((char) Integer.parseInt(raw.substring(i + 1, i + 5), 16)); i += 4; }
                 default -> b.append(n);
             }
@@ -108,10 +112,12 @@ final class JvmJson {
         lead = firstWs;
         boolean changed = false;
         for (Edit e : edits) {
-            boolean mine = val.contains(e.markerItem());
-            if (mine) {
-                for (int j = val.size() - 1; j >= 0; j--)
-                    if (val.get(j).equals(e.markerItem()) || e.owns().test(val.get(j))) { val.remove(j); raw.remove(j); changed = true; }
+            for (int j = val.size() - 1; j >= 0; j--) {
+                if (!val.get(j).startsWith(e.markerPrefix())) continue;
+                List<String> added = List.of(val.get(j).substring(e.markerPrefix().length()).split(","));
+                val.remove(j); raw.remove(j); changed = true;
+                for (int q = val.size() - 1; q >= 0; q--) if (added.contains(val.get(q))) { val.remove(q); raw.remove(q); }
+                j = Math.min(j, val.size());
             }
             if (e.add().isEmpty()) continue;
             boolean player = false;
@@ -160,7 +166,7 @@ final class JvmJson {
     }
 
     static Edit heapEdit(long ramMb) {
-        return new Edit("heap", List.of("-Xmx" + ramMb / 2 + "m"), a -> a.startsWith("-Xmx"), JvmJson::heapPlayerHas);
+        return new Edit("heap", List.of("-Xmx" + ramMb / 2 + "m"), JvmJson::heapPlayerHas);
     }
 
     private static final List<java.util.function.Supplier<Edit>> EDITS = new java.util.concurrent.CopyOnWriteArrayList<>();
@@ -176,7 +182,7 @@ final class JvmJson {
                 List<Edit> edits = new ArrayList<>();
                 edits.add(heapEdit(ram));
                 for (var s : EDITS) edits.add(s.get());
-                if (!on) edits = edits.stream().map(e -> new Edit(e.marker(), List.of(), e.owns(), e.playerHas())).toList();
+                if (!on) edits = edits.stream().map(e -> new Edit(e.marker(), List.of(), e.playerHas())).toList();
                 run(Path.of(System.getProperty("user.dir", "."), "ProjectZomboid64.json"), edits);
             } catch (Throwable t2) { Log.say("jvmJson: " + t2); }
         }, "PZButter-jvmJson");

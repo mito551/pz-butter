@@ -11,14 +11,15 @@ import java.util.function.LongSupplier;
  * frame, into a light frame or at 4x the wait). Uncapped it is inert.
  */
 final class SlackWork {
-    static final Guard guard = new Guard("slackWork");
+    static final Guard guard = new Guard("slackWork", () -> capNs = 0);
     private static final List<Producer> PRODUCERS = new CopyOnWriteArrayList<>();
     private static volatile long marginNs = 700_000L;
     private static volatile long capNs;
     private static long frame;
     private static long forcedFrame = -1;
     static long jobs, forced, overruns, overrunsOver1ms, failures;
-    private static final java.util.Set<Producer> DROPPED = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
+    /** Producers whose failure was already logged (log once each; the producer itself stays registered). */
+    private static final java.util.Set<Producer> LOGGED = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
 
     private SlackWork() {}
 
@@ -36,7 +37,11 @@ final class SlackWork {
         marginNs = Settings.num("slackMarginUs", 700, 0, 5000) * 1000L;
     }
 
+    /** Idempotent. reset() (world exit) forgets every producer, so a producer calls this on every enqueue, not once. */
     static void register(Producer p) { if (!PRODUCERS.contains(p)) PRODUCERS.add(p); }
+
+    /** Frame limiter is not capping (or the key tripped): the scheduler must not look active. */
+    static void uncapped() { capNs = 0; }
 
     /** True only with a cap seen by the last run. */
     static boolean active() { return capNs > 0; }
@@ -46,7 +51,7 @@ final class SlackWork {
     /** Once per game step (frame exit). */
     static void frameEnd() { frame++; }
 
-    static void reset() { PRODUCERS.clear(); DROPPED.clear(); capNs = 0; frame = 0; forcedFrame = -1; }
+    static void reset() { PRODUCERS.clear(); LOGGED.clear(); capNs = 0; frame = 0; forcedFrame = -1; }
 
     static void run(long deadlineNs, long capIntervalNs) { run(deadlineNs, capIntervalNs, System::nanoTime); }
 
@@ -59,31 +64,31 @@ final class SlackWork {
             Producer pick = null;
             boolean force = false;
             for (Producer p : PRODUCERS) {
-                if (DROPPED.contains(p)) continue;
                 boolean pend;
-                try { pend = p.pending(); } catch (Throwable t) { drop(p, t); continue; }
+                try { pend = p.pending(); } catch (Throwable t) { fail(p, t); continue; }
                 if (!pend) continue;
                 long cost;
                 int age, wait;
                 boolean any;
                 try { cost = p.nextCostNs(); age = p.ageFrames(); wait = p.maxWaitFrames(); any = p.forceAnyFrame(); }
-                catch (Throwable t) { drop(p, t); continue; }
+                catch (Throwable t) { fail(p, t); continue; }
                 if (cost <= left - marginNs) { pick = p; force = false; break; }
                 if (pick == null && age >= wait && forcedFrame != frame && left > 0
                         && (any || left >= capIntervalNs / 2 || age >= 4L * wait)) { pick = p; force = true; }
             }
             if (pick == null) return;
             if (force) { forcedFrame = frame; forced++; }
-            try { pick.runOne(); jobs++; } catch (Throwable t) { drop(pick, t); }
+            try { pick.runOne(); jobs++; } catch (Throwable t) { fail(pick, t); return; }
             long over = clock.getAsLong() - deadlineNs;
             if (over > 0) { overruns++; if (over > 1_000_000L) overrunsOver1ms++; return; }
         }
     }
 
-    private static void drop(Producer p, Throwable t) {
+    /** The job that threw is the producer's to discard; the producer stays. Logged once per producer; five failures trip the key. */
+    private static void fail(Producer p, Throwable t) {
         failures++;
-        DROPPED.add(p);
-        Log.say("slack work: " + p + " failed: " + t);
+        if (LOGGED.add(p)) Log.say("slack work: " + p + " failed: " + t);
+        guard.fail(t);
     }
 
     /** Running mean plus decaying peak of a job's cost; estimate is the larger. */
