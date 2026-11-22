@@ -499,4 +499,94 @@ final class ZombieRewrites {
         return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("getOrCreate"), ct));
     }
+
+    static final String ECSENTITY = "zombie/characters/ecs/ECSEntity", ISOOBJECT = "zombie/iso/IsoObject";
+    private static final MethodTypeDesc OBJ_ARRAY = MethodTypeDesc.of(ConstantDescs.CD_Object.arrayType());
+
+    /**
+     * B9a: ECSEntity gets two default methods (pzb$ecsValues() = null, pzb$ecsChanged() = no-op); both visitAllComponents overloads
+     * loop over pzb$ecsValues() when it is not null; the two writes to the component map (put in setECSComponent, remove in
+     * removeECSComponent(Class)) call pzb$ecsChanged() right after. Adds methods: needs a signed preload start.
+     */
+    static byte[] ecsEntity(byte[] classFile, ClassLoader loader) {
+        ClassModel m = java.lang.classfile.ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(ECSENTITY)) return null;
+        if (m.methods().stream().anyMatch(x -> x.methodName().equalsString("pzb$ecsValues"))) return null;
+        String visit1 = "(Ljava/lang/Class;Ljava/util/function/Consumer;)V", visit2 = "(Ljava/lang/Class;Ljava/util/function/BiConsumer;Ljava/lang/Object;)V";
+        String set = "(Lzombie/characters/ecs/ECSComponent;)V", rem = "(Ljava/lang/Class;)V";
+        int found = 0;
+        for (var x : m.methods()) {
+            String n = x.methodName().stringValue(), d = x.methodType().stringValue();
+            if (n.equals("visitAllComponents") && (d.equals(visit1) || d.equals(visit2))) found++;
+            else if (n.equals("setECSComponent") && d.equals(set)) found++;
+            else if (n.equals("removeECSComponent") && d.equals(rem)) found++;
+        }
+        if (found != 4) return null;
+        ClassDesc ecs = ClassDesc.of("zombie.characters.ecs.ECSEntity"), memo = ClassDesc.of("pzbutter.ZombieMemo"), cls = ConstantDescs.CD_Class,
+            cons = ClassDesc.of("java.util.function.Consumer"), bic = ClassDesc.of("java.util.function.BiConsumer");
+        MethodTypeDesc changed = MethodTypeDesc.of(ConstantDescs.CD_void);
+        java.util.function.Function<Boolean, CodeTransform> visit = two -> new CodeTransform() {
+            @Override public void atStart(java.lang.classfile.CodeBuilder cb) {
+                java.lang.classfile.Label stock = cb.newLabel();
+                int v = cb.allocateLocal(java.lang.classfile.TypeKind.REFERENCE);
+                cb.aload(0).invokeinterface(ecs, "pzb$ecsValues", OBJ_ARRAY).astore(v).aload(v).ifnull(stock).aload(v).aload(1).aload(2);
+                if (two) cb.aload(3).invokestatic(memo, "ecsVisit2", MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_Object.arrayType(), cls, bic, ConstantDescs.CD_Object));
+                else cb.invokestatic(memo, "ecsVisit", MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_Object.arrayType(), cls, cons));
+                cb.return_().labelBinding(stock);
+            }
+            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) { cb.with(e); }
+        };
+        java.util.function.Function<String, CodeTransform> write = owner -> new CodeTransform() {
+            boolean dropPop;
+            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) {
+                if (dropPop && e instanceof java.lang.classfile.instruction.StackInstruction s && s.opcode() == java.lang.classfile.Opcode.POP) {
+                    dropPop = false; return;
+                }
+                cb.with(e);
+                if (e instanceof InvokeInstruction i && i.owner().asInternalName().equals("java/util/HashMap") && i.name().equalsString(owner)) {
+                    cb.pop().aload(0).invokeinterface(ecs, "pzb$ecsChanged", changed);
+                    dropPop = true;
+                }
+            }
+        };
+        ClassTransform body = (cb, e) -> {
+            if (e instanceof java.lang.classfile.MethodModel mm && mm.code().isPresent()) {
+                String n = mm.methodName().stringValue(), d = mm.methodType().stringValue();
+                CodeTransform t = null;
+                if (n.equals("visitAllComponents") && d.equals(visit1)) t = visit.apply(false);
+                else if (n.equals("visitAllComponents") && d.equals(visit2)) t = visit.apply(true);
+                else if (n.equals("setECSComponent") && d.equals(set)) t = write.apply("put");
+                else if (n.equals("removeECSComponent") && d.equals(rem)) t = write.apply("remove");
+                if (t != null) { cb.transformMethod(mm, java.lang.classfile.MethodTransform.transformingCode(t)); return; }
+            }
+            cb.with(e);
+        };
+        ClassTransform add = ClassTransform.endHandler(cb -> {
+            cb.withMethodBody("pzb$ecsValues", MethodTypeDesc.of(ConstantDescs.CD_Object.arrayType()), java.lang.classfile.ClassFile.ACC_PUBLIC, c -> c.aconst_null().areturn());
+            cb.withMethodBody("pzb$ecsChanged", changed, java.lang.classfile.ClassFile.ACC_PUBLIC, c -> c.return_());
+        });
+        return WorkerTransform.classFile(loader).transformClass(m, body.andThen(add));
+    }
+
+    /** B9b: IsoObject keeps the values array (field pzb$ecsV, built on first use) and drops it on pzb$ecsChanged(). Needs a signed preload start. */
+    static byte[] ecsObject(byte[] classFile, ClassLoader loader) {
+        ClassModel m = java.lang.classfile.ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(ISOOBJECT)) return null;
+        if (m.fields().stream().anyMatch(x -> x.fieldName().equalsString("pzb$ecsV"))) return null;
+        if (m.fields().stream().noneMatch(x -> x.fieldName().equalsString("ecsComponentMap"))) return null;
+        ClassDesc iso = ClassDesc.of("zombie.iso.IsoObject"), memo = ClassDesc.of("pzbutter.ZombieMemo"), hm = ClassDesc.of("java.util.HashMap"),
+            map = ClassDesc.of("java.util.Map"), arr = ConstantDescs.CD_Object.arrayType();
+        ClassTransform add = ClassTransform.endHandler(cb -> {
+            cb.withField("pzb$ecsV", arr, java.lang.classfile.ClassFile.ACC_PUBLIC | java.lang.classfile.ClassFile.ACC_TRANSIENT | java.lang.classfile.ClassFile.ACC_SYNTHETIC);
+            cb.withMethodBody("pzb$ecsValues", MethodTypeDesc.of(arr), java.lang.classfile.ClassFile.ACC_PUBLIC, c -> {
+                java.lang.classfile.Label have = c.newLabel();
+                c.aload(0).getfield(iso, "pzb$ecsV", arr).dup().ifnonnull(have).pop()
+                    .aload(0).aload(0).getfield(iso, "ecsComponentMap", hm).invokestatic(memo, "ecsValues", MethodTypeDesc.of(arr, map)).dup_x1()
+                    .putfield(iso, "pzb$ecsV", arr).labelBinding(have).areturn();
+            });
+            cb.withMethodBody("pzb$ecsChanged", MethodTypeDesc.of(ConstantDescs.CD_void), java.lang.classfile.ClassFile.ACC_PUBLIC,
+                c -> c.aload(0).aconst_null().putfield(iso, "pzb$ecsV", arr).return_());
+        });
+        return WorkerTransform.classFile(loader).transformClass(m, add);
+    }
 }

@@ -344,4 +344,20 @@ public final class ZombieMemo {
     public static Object handleGet(String name) { return name == null ? null : HANDLES.get(name); }
 
     public static void handleStore(Object handle, String name) { if (handle != null && name != null) HANDLES.putIfAbsent(name, handle); }
+
+    // ---- ecsValuesCache (B9) ----
+
+    /** The map's values in iterator order, as an array (null map: null, so the caller runs the stock path). */
+    public static Object[] ecsValues(java.util.Map<?, ?> m) { return m == null ? null : m.values().toArray(); }
+
+    /** visitAllComponents(type, consumer) over the cached values: the stock loop's filter (Class.isInstance) and order. */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public static void ecsVisit(Object[] values, Class<?> type, java.util.function.Consumer f) {
+        for (Object o : values) if (type.isInstance(o)) f.accept(type.cast(o));
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public static void ecsVisit2(Object[] values, Class<?> type, java.util.function.BiConsumer f, Object p1) {
+        for (Object o : values) if (type.isInstance(o)) f.accept(type.cast(o), p1);
+    }
 }

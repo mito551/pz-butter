@@ -42,6 +42,8 @@ final class ZombieMemoTest {
         memoSameAsTree();
         memoClearAndNull();
         lookupRewrites();
+        ecsVisitOrderMatchesIterator();
+        ecsRewrites();
         isLocalSpTrue();
         isLocalMpInert();
     }
@@ -465,5 +467,38 @@ final class ZombieMemoTest {
         assert hp != null && verified(hp);
         assert count(hp, "pzbutter/ZombieMemo.handleGet") == 1 && count(hp, "pzbutter/ZombieMemo.handleStore") == 1;
         assert ZombieRewrites.handleMemo(g, ClassLoader.getSystemClassLoader()) == null;
+    }
+
+    static void ecsVisitOrderMatchesIterator() {
+        for (java.util.Map<Class<?>, Object> map : java.util.List.<java.util.Map<Class<?>, Object>>of(new java.util.HashMap<>(), new java.util.LinkedHashMap<>())) {
+            map.put(String.class, "s"); map.put(Integer.class, 7); map.put(StringBuilder.class, new StringBuilder("sb")); map.put(Long.class, 9L);
+            java.util.List<Object> stock = new java.util.ArrayList<>(), fast = new java.util.ArrayList<>();
+            for (Object o : map.values()) { Object c = zombie_tryCast(o, CharSequence.class); if (c != null) stock.add(c); }
+            ZombieMemo.ecsVisit(ZombieMemo.ecsValues(map), CharSequence.class, fast::add);
+            assert stock.equals(fast) && stock.size() == 2 : "same callbacks in the same order: " + stock + " vs " + fast;
+            java.util.List<Object> two = new java.util.ArrayList<>();
+            ZombieMemo.ecsVisit2(ZombieMemo.ecsValues(map), Number.class, (a, p) -> two.add(a + "/" + p), "P");
+            assert two.size() == 2 && two.contains("7/P") && two.contains("9/P") : two;
+        }
+        assert ZombieMemo.ecsValues(null) == null : "no map: stock path (which throws)";
+        assert ZombieMemo.ecsValues(new java.util.HashMap<>()).length == 0;
+    }
+
+    private static Object zombie_tryCast(Object o, Class<?> c) { return c.isInstance(o) ? c.cast(o) : null; }
+
+    static void ecsRewrites() {
+        byte[] e = FastTest.bytes("zombie/characters/ecs/ECSEntity.class");
+        byte[] tr = ZombieRewrites.ecsEntity(e, ClassLoader.getSystemClassLoader());
+        assert tr != null && verified(tr);
+        assert count(tr, "pzbutter/ZombieMemo.ecsVisit") == 1 && count(tr, "pzbutter/ZombieMemo.ecsVisit2") == 1 : "both visit overloads";
+        assert count(tr, "zombie/characters/ecs/ECSEntity.pzb$ecsChanged") == 2 : "after the put and after the remove";
+        assert count(tr, "zombie/characters/ecs/ECSEntity.pzb$ecsValues") == 2 : "one read per visit overload";
+        assert ZombieRewrites.ecsEntity(tr, ClassLoader.getSystemClassLoader()) == null : "already rewritten";
+        byte[] o = FastTest.bytes("zombie/iso/IsoObject.class");
+        byte[] ot = ZombieRewrites.ecsObject(o, ClassLoader.getSystemClassLoader());
+        assert ot != null && verified(ot);
+        assert count(ot, "pzbutter/ZombieMemo.ecsValues") == 1;
+        assert ZombieRewrites.ecsObject(ot, ClassLoader.getSystemClassLoader()) == null;
+        assert ZombieRewrites.ecsObject(e, ClassLoader.getSystemClassLoader()) == null;
     }
 }
