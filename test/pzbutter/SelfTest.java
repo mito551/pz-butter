@@ -52,6 +52,7 @@ public final class SelfTest {
         ZombieMemoTest.run();
         LuaVmTest.run();
         LuaZombieTest.run();
+        StreamFastTest.run();
         ArgWritableTest.run();
         GridObjectsTest.run();
         GameFieldsTest.run();

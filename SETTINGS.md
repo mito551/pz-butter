@@ -319,6 +319,7 @@ Off by default until a frame-log test sets a default.
 | `luaZombieHotMs` | With `luaZombieLod`, a handler seen changing a zombie keeps full rate this many milliseconds. |
 | `luaZombieExempt` | With `luaZombieLod`, comma list of parts of Lua file paths whose `OnZombieUpdate` handlers always run every update. |
 | `luaZombieWriters` | With `luaZombieLod`, `learn` (a handler seen changing a zombie keeps full rate for a while) or `off`. |
+| `worldgenPatternCache` | The world generator's floor placement rules compile each pattern once instead of on every check. Same answers. Inspired by PZO. |
 
 ### Dev keys
 
