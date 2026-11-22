@@ -301,17 +301,27 @@ public final class ZombieMemo {
 
     /** Radius of the circle around a vehicle that holds its collision box: half the horizontal diagonal + the centre-of-mass offset + one tile. */
     static float vehicleRadius(float extX, float extZ, float comX, float comZ) {
-        double half = 0.5 * Math.sqrt((double) extX * extX + (double) extZ * extZ);
-        return (float) (half + Math.sqrt((double) comX * comX + (double) comZ * comZ) + 1.0);
+        return 0.5f * (float) Math.sqrt(extX * extX + extZ * extZ) + (float) Math.sqrt(comX * comX + comZ * comZ) + 1f;
     }
 
-    /** True when the circle (cx, cy, r) does not reach the segment a-b, so nothing inside the circle can intersect it. */
+    /**
+     * True when the circle (cx, cy, r) does not reach the segment a-b, so nothing inside the circle can intersect it. R5 variant (circle-a):
+     * a bounding-box reject first, then the closest point by region tests on the dot product (projection in double, the final distance in
+     * float; the rounding is far below the one-tile margin in r).
+     */
     static boolean circleMissesSegment(float cx, float cy, float r, float ax, float ay, float bx, float by) {
+        if (cx < Math.min(ax, bx) - r || cx > Math.max(ax, bx) + r || cy < Math.min(ay, by) - r || cy > Math.max(ay, by) + r) return true;
         double dx = (double) bx - ax, dy = (double) by - ay, px = (double) cx - ax, py = (double) cy - ay;
-        double len2 = dx * dx + dy * dy, t = len2 > 0 ? (px * dx + py * dy) / len2 : 0;
-        t = t < 0 ? 0 : t > 1 ? 1 : t;
-        double ex = px - t * dx, ey = py - t * dy;
-        return ex * ex + ey * ey > (double) r * r;
+        double dot = px * dx + py * dy;
+        float qx, qy;
+        if (dot <= 0) { qx = ax; qy = ay; }   // also a zero-length segment
+        else {
+            double l2 = dx * dx + dy * dy;
+            if (dot >= l2) { qx = bx; qy = by; }
+            else { double t = dot / l2; qx = (float) (ax + t * dx); qy = (float) (ay + t * dy); }
+        }
+        float ex = cx - qx, ey = cy - qy;
+        return ex * ex + ey * ey > r * r;
     }
 
     // ---- lookupMemo (B8) ----
