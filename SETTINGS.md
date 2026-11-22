@@ -295,6 +295,7 @@ Off by default until a frame-log test sets a default.
 | `boneIndexCache` | A character's animation player remembers eight bone-name lookups (the head and feet the shadow code asks for each frame) instead of probing the hash map each time. Main thread only; the bone workers use the game's lookup. Same answers. Inspired by PZO. |
 | `propIdCache` | A tile property lookup by property type keeps the property's number instead of finding it by name every time. The numbers are dropped whenever the game rebuilds its property table. Same answers. Inspired by PZO. |
 | `zombieSpotFast` | A zombie whose spot chance is already zero (the player is beyond its vision radius, or behind it) skips the rest of the modifier chain, the vehicle test, the power function and the random roll, then runs the same failed-roll bookkeeping as stock. A forced spot takes the stock path. The shared random generator is drawn once less per skipped zombie, so the random sequence shifts; outcomes keep their distribution. Inspired by PZO. |
+| `zombieStatsFold` | The zombies' travel distances (walked, ran, crawled) are added into three per-frame sums while the scheduler's update loop runs, then written to the statistics once and checked for achievements once, instead of a map lookup, an add and an achievement check per zombie. The float adds keep their order, so the totals are bitwise equal to stock. The first zombie of each statistic each frame runs stock. Inspired by PZO. |
 
 ### Dev keys
 

@@ -322,4 +322,24 @@ final class ZombieRewrites {
         for (int j = i + step; j < el.size(); j++) if (el.get(j) instanceof java.lang.classfile.instruction.LabelTarget) return j;
         return -1;
     }
+
+    /** B14: updateMovementStatistics' StatisticsManager.incrementStatistic becomes ZombiePatches.statsInc (same stack, static). */
+    static byte[] statsFold(byte[] classFile, ClassLoader loader) {
+        ClassModel m = java.lang.classfile.ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(ZOMBIE)) return null;
+        String d = "(Lzombie/statistics/StatisticType;Lzombie/statistics/StatisticCategory;Ljava/lang/String;F)V";
+        java.util.function.Predicate<java.lang.classfile.CodeElement> inc = e -> e instanceof InvokeInstruction i && i.opcode() == java.lang.classfile.Opcode.INVOKEVIRTUAL
+            && i.owner().asInternalName().equals("zombie/statistics/StatisticsManager") && i.name().equalsString("incrementStatistic") && i.type().equalsString(d);
+        var mm = m.methods().stream().filter(x -> x.methodName().equalsString("updateMovementStatistics") && x.methodType().equalsString("()V")).findFirst().orElse(null);
+        if (mm == null || mm.code().isEmpty() || mm.code().get().elementList().stream().noneMatch(inc)) return null;
+        ClassDesc mgr = ClassDesc.of("zombie.statistics.StatisticsManager"), ty = ClassDesc.of("zombie.statistics.StatisticType"),
+            ca = ClassDesc.of("zombie.statistics.StatisticCategory");
+        CodeTransform ct = (cb, e) -> {
+            if (!inc.test(e)) { cb.with(e); return; }
+            cb.invokestatic(ClassDesc.of("pzbutter.ZombiePatches"), "statsInc",
+                MethodTypeDesc.of(ConstantDescs.CD_void, mgr, ty, ca, ConstantDescs.CD_String, ConstantDescs.CD_float));
+        };
+        return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+            x -> x.methodName().equalsString("updateMovementStatistics"), ct));
+    }
 }

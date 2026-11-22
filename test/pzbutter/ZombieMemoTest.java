@@ -30,6 +30,10 @@ final class ZombieMemoTest {
         propIdGenerationClears();
         propIdRewrite();
         spotRewrite();
+        statsFoldBitwiseEqual();
+        statsAddOutsideLoopFalse();
+        statsUnknownNameFalse();
+        statsRewrite();
         isLocalSpTrue();
         isLocalMpInert();
     }
@@ -279,5 +283,50 @@ final class ZombieMemoTest {
         assert count(tr, "zombie/iso/IsoUtils.DistanceManhatten") == count(orig, "zombie/iso/IsoUtils.DistanceManhatten") + 2 : "one copy of the nearer-target test";
         assert count(tr, "random/Rand.Next") == count(orig, "random/Rand.Next") : "no draw added";
         assert ZombieRewrites.spotFast(FastTest.bytes("zombie/characters/IsoGameCharacter.class"), ClassLoader.getSystemClassLoader()) == null;
+    }
+
+    static void statsFoldBitwiseEqual() {
+        java.util.Random r = new java.util.Random(7);
+        float stock = 1234.5f;
+        ZombieMemo.Fold f = new ZombieMemo.Fold();
+        f.begin();
+        float first = r.nextFloat() * 0.5f;
+        stock += first;
+        f.start(1, stock, "st");
+        for (int i = 0; i < 2000; i++) {
+            float a = r.nextFloat() * 0.5f;
+            stock += a;
+            assert f.add(1, a);
+        }
+        assert Float.floatToIntBits(f.acc[1]) == Float.floatToIntBits(stock) : "same float adds in the same order";
+        assert f.extra[1] == 2000;
+    }
+
+    static void statsAddOutsideLoopFalse() {
+        ZombieMemo.Fold f = new ZombieMemo.Fold();
+        assert !f.add(0, 1f) : "never opened";
+        f.begin();
+        assert !f.add(0, 1f) : "not started yet: the first zombie of a statistic runs stock";
+        f.start(0, 5f, null);
+        assert f.add(0, 1f);
+        f.end();
+        assert !f.add(0, 1f) : "closed";
+    }
+
+    static void statsUnknownNameFalse() {
+        assert ZombieMemo.statWhich("Zombie's Distance Walked") == 0 && ZombieMemo.statWhich("Zombie's Distance Ran") == 1
+            && ZombieMemo.statWhich("Zombie's Distance Crawled") == 2;
+        assert ZombieMemo.statWhich("Something else") == -1 && ZombieMemo.statWhich(null) == -1;
+        ZombieMemo.Fold f = new ZombieMemo.Fold();
+        f.begin();
+        assert !f.add(-1, 1f);
+    }
+
+    static void statsRewrite() {
+        byte[] orig = FastTest.bytes("zombie/characters/IsoZombie.class");
+        byte[] tr = ZombieRewrites.statsFold(orig, ClassLoader.getSystemClassLoader());
+        assert tr != null && verified(tr);
+        assert count(tr, "pzbutter/ZombiePatches.statsInc") == 1 && count(tr, "zombie/statistics/StatisticsManager.incrementStatistic") == 0;
+        assert ZombieRewrites.statsFold(FastTest.bytes("zombie/characters/IsoGameCharacter.class"), ClassLoader.getSystemClassLoader()) == null;
     }
 }

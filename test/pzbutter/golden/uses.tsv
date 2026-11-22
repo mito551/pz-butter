@@ -352,7 +352,7 @@ ZombiePatches.SceneCull	numberZombiesBlended,zombieLodFixed3d,zombieModelAddBudg
 ZombiePatches.SceneCulled	zombieLodFixed3d,zombieModelAddBudgetUs
 ZombiePatches.SchedPost	entityTiming,animBonesParallel
 ZombiePatches.SchedStart	entityTiming
-ZombiePatches.SchedUpdate	entityTiming
+ZombiePatches.SchedUpdate	entityTiming,zombieStatsFold
 ZombiePatches.SimLevel	zombieSimLodTiles,zombieSimLodSteps
 ZombiePatches.StatsGet	statsNoBox
 ZombiePatches.UpdateLos	playerLosFast,entityTiming

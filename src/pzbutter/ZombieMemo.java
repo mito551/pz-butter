@@ -8,7 +8,7 @@ public final class ZombieMemo {
 
     static final Guard isLocalGuard = new Guard("isLocalFast");
 
-    static void init() { isLocalGuard.arm(); paramGuard.arm(); renderGuard.arm(); propGuard.arm(); }
+    static void init() { isLocalGuard.arm(); paramGuard.arm(); renderGuard.arm(); propGuard.arm(); statsGuard.arm(); }
 
     // ---- actionGroupCache (B1) ----
 
@@ -195,4 +195,40 @@ public final class ZombieMemo {
         } catch (Throwable e) { propGuard.fail(e); }
         return zombie.core.TilePropertyAliasMap.instance.getIDFromPropertyName(t.getName());
     }
+
+    // ---- zombieStatsFold (B14) ----
+
+    static final Guard statsGuard = new Guard("zombieStatsFold");
+
+    static final String[] STAT_NAMES = {"Zombie's Distance Walked", "Zombie's Distance Ran", "Zombie's Distance Crawled"};
+
+    /** Which of the three travel statistics a name is, or -1. */
+    static int statWhich(String name) {
+        for (int i = 0; i < 3; i++) if (STAT_NAMES[i].equals(name)) return i;
+        return -1;
+    }
+
+    /**
+     * The per-frame sums of the three travel statistics. add() works once start() gave the statistic's value (the stock increment of
+     * the frame's first zombie); every add is the same float add the stock path would do, in the same order, so the sum is bitwise equal.
+     */
+    static final class Fold {
+        boolean open;
+        final float[] acc = new float[3];
+        final boolean[] live = new boolean[3];
+        final int[] extra = new int[3];   // adds folded since start()
+        final Object[] stat = new Object[3];
+
+        void begin() { open = true; for (int i = 0; i < 3; i++) { live[i] = false; extra[i] = 0; stat[i] = null; } }
+        void start(int w, float current, Object st) { acc[w] = current; live[w] = true; extra[w] = 0; stat[w] = st; }
+        boolean add(int w, float amount) {
+            if (!open || w < 0 || !live[w]) return false;
+            acc[w] += amount; extra[w]++;
+            return true;
+        }
+        /** Closes the fold; the caller writes back every statistic with extra[w] > 0. */
+        void end() { open = false; }
+    }
+
+    static final Fold FOLD = new Fold();
 }

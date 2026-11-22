@@ -421,14 +421,14 @@ public final class ZombiePatches {
 
     /** MovingObjectUpdateScheduler.update: the four-step update of every due object. */
     @Patch(className = "zombie.MovingObjectUpdateScheduler", methodName = "update")
-    @Uses({"entityTiming"})
+    @Uses({"entityTiming", "zombieStatsFold"})
     @On(Threads.Kind.MAIN)
     public static class SchedUpdate {
         @Patch.OnEnter
-        public static void enter() { ZombiePatches.onSchedEnter(EntityTiming.UPDATE); }
+        public static void enter() { ZombiePatches.onSchedEnter(EntityTiming.UPDATE); ZombiePatches.statsBegin(); }
 
         @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
-        public static void exit() { ZombiePatches.onSchedExit(EntityTiming.UPDATE); }
+        public static void exit() { ZombiePatches.statsEnd(); ZombiePatches.onSchedExit(EntityTiming.UPDATE); }
     }
 
     /** MovingObjectUpdateScheduler.postupdate: movement commit and animation of every due object. */
@@ -769,5 +769,50 @@ public final class ZombiePatches {
     public static class AliasGenerate {
         @Patch.OnExit
         public static void exit() { onAliasGenerate(); }
+    }
+
+    // ---- zombieStatsFold (B14) ----
+
+    /** The scheduler's update loop starts: travel statistics fold until it ends. Game thread only. */
+    public static void statsBegin() {
+        if (!ZombieMemo.statsGuard.on) return;
+        try { if (Threads.main()) ZombieMemo.FOLD.begin(); } catch (Throwable t) { ZombieMemo.statsGuard.fail(t); }
+    }
+
+    /** The loop ended (or threw): each statistic that folded more than its first add is written back once and checked once. */
+    public static void statsEnd() {
+        ZombieMemo.Fold f = ZombieMemo.FOLD;
+        if (!f.open) return;
+        try {
+            f.end();
+            for (int w = 0; w < 3; w++) {
+                if (!f.live[w] || f.extra[w] == 0) continue;
+                zombie.statistics.Statistic st = (zombie.statistics.Statistic) f.stat[w];
+                st.setValue(f.acc[w]);
+                zombie.AchievementManager.getInstance().checkAchievementsOnStatisticChange(st);
+            }
+        } catch (Throwable t) { ZombieMemo.statsGuard.fail(t); }
+    }
+
+    /**
+     * IsoZombie.updateMovementStatistics' increment (the rewrite calls this in place of StatisticsManager.incrementStatistic). While the
+     * fold is open a zombie's distance is added to the frame's sum; the first one of each statistic runs stock and starts the sum.
+     */
+    public static void statsInc(zombie.statistics.StatisticsManager mgr, zombie.statistics.StatisticType type,
+                                zombie.statistics.StatisticCategory cat, String name, float amount) {
+        int w = -1;
+        if (ZombieMemo.statsGuard.on && ZombieMemo.FOLD.open) {
+            try {
+                w = Threads.main() ? ZombieMemo.statWhich(name) : -1;
+                if (w >= 0 && ZombieMemo.FOLD.add(w, amount)) return;
+            } catch (Throwable t) { ZombieMemo.statsGuard.fail(t); w = -1; }
+        }
+        mgr.incrementStatistic(type, cat, name, amount);
+        if (w >= 0) {
+            try {
+                zombie.statistics.Statistic st = mgr.getStatistics().get(name);
+                if (st != null) ZombieMemo.FOLD.start(w, st.getValue(), st);
+            } catch (Throwable t) { ZombieMemo.statsGuard.fail(t); }
+        }
     }
 }
