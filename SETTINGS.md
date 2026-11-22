@@ -288,6 +288,7 @@ Off by default until a frame-log test sets a default.
 | `actionGroupCache` | A zombie's two action groups (`zombie`, `zombie-crawler`) are looked up once and kept, instead of by name on every update. Same groups. Inspired by PZO. |
 | `isLocalFast` | Single player only: a character counts as local without the network component lookup. Multiplayer client and server run stock. Inspired by PZO. |
 | `emitterParamSkip` | A character with no sound playing, waiting or stopping skips recomputing its sound parameters until the `soundTickHz` tick is due (every call when that is 0). A sound that is about to start always gets fresh values. Inspired by PZO. |
+| `renderLastFast` | After a character is drawn, the walk over its inventory items that calls their `renderlast` is skipped, because the vanilla items that have one draw nothing. Stays off when any Java mod other than PZ Butter is active. Inspired by PZO. |
 
 ### Dev keys
 

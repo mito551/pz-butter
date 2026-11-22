@@ -22,6 +22,7 @@ final class Rewrites {
     static {
         ALL.add(new R("actionGroupCache", "zombie/characters/IsoZombie", false, ZombieRewrites::actionGroup));
         ALL.add(new R("emitterParamSkip", "zombie/characters/IsoGameCharacter", false, ZombieRewrites::emitterParams));
+        ALL.add(new R("renderLastFast", "zombie/characters/IsoGameCharacter", false, ZombieRewrites::renderLast));
     }
 
     static List<R> forClass(String cls) {

@@ -8,7 +8,7 @@ public final class ZombieMemo {
 
     static final Guard isLocalGuard = new Guard("isLocalFast");
 
-    static void init() { isLocalGuard.arm(); paramGuard.arm(); }
+    static void init() { isLocalGuard.arm(); paramGuard.arm(); renderGuard.arm(); }
 
     // ---- actionGroupCache (B1) ----
 
@@ -38,4 +38,53 @@ public final class ZombieMemo {
 
     /** The sound parameters are recomputed when the sound tick is due, a sound waits to start, or the emitter is not clear. */
     static boolean paramsDue(boolean tickDue, boolean hasToStart, boolean emitterClear) { return tickDue || hasToStart || !emitterClear; }
+
+    // ---- renderLastFast (B15) ----
+
+    static final Guard renderGuard = new Guard("renderLastFast");
+    private static volatile Boolean renderSafe;
+
+    private static final String[] UPDATERS = {"zombie/inventory/types/HandWeapon", "zombie/inventory/types/WeaponPart", "zombie/inventory/types/Radio",
+        "zombie/inventory/types/DrainableComboItem"};
+
+    /** Decided once: the inventory walk in IsoGameCharacter.renderlast may be skipped (the vanilla updaters draw nothing, and no Java mod could add one). */
+    public static boolean renderLastSafe() {
+        Boolean b = renderSafe;
+        if (b == null) {
+            boolean ok;
+            try { ok = renderDecide(ZbAccess.modSet(), ZombieMemo::renderlastEmpty); } catch (Throwable t) { ok = false; }
+            renderSafe = b = ok;
+            Log.say("renderLastFast: " + (ok ? "on" : "off (an updater item may draw, or a Java mod is active)"));
+        }
+        return b;
+    }
+
+    /** Safe when every ZombieBuddy mod is PZ Butter's own (or ZombieBuddy) and every vanilla updater's renderlast is empty. A null mod set is unsafe. */
+    static boolean renderDecide(java.util.Set<String> mods, java.util.function.Predicate<String> bodyEmpty) {
+        if (mods == null) return false;
+        for (String m : mods) if (!m.startsWith("PZButter") && !m.equalsIgnoreCase("ZombieBuddy")) return false;
+        for (String c : UPDATERS) if (!bodyEmpty.test(c)) return false;
+        return true;
+    }
+
+    /** True when the class (or its nearest superclass declaring it) has a renderlast()V that is just a return. A failure answers false. */
+    static boolean renderlastEmpty(String internalName) {
+        try {
+            String n = internalName;
+            while (n != null && !n.equals("java/lang/Object")) {
+                byte[] b;
+                try (var in = ClassLoader.getSystemResourceAsStream(n + ".class")) { if (in == null) return false; b = in.readAllBytes(); }
+                var m = java.lang.classfile.ClassFile.of().parse(b);
+                var mm = m.methods().stream().filter(x -> x.methodName().equalsString("renderlast") && x.methodType().equalsString("()V")).findFirst().orElse(null);
+                if (mm != null) {
+                    var code = mm.code().orElse(null);
+                    if (code == null) return false;
+                    var ins = code.elementList().stream().filter(e -> e instanceof java.lang.classfile.Instruction).toList();
+                    return ins.size() == 1 && ((java.lang.classfile.Instruction) ins.get(0)).opcode() == java.lang.classfile.Opcode.RETURN;
+                }
+                n = m.superclass().map(x -> x.asInternalName()).orElse(null);
+            }
+            return false;
+        } catch (Throwable t) { return false; }
+    }
 }

@@ -53,4 +53,34 @@ final class ZombieRewrites {
         return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("updateEmitter") && x.methodType().equalsString("()V"), ct));
     }
+
+    /** B15: renderlast's inventory walk is skipped when ZombieMemo.renderLastSafe(): the null test that guards the loop also jumps on safe. */
+    static byte[] renderLast(byte[] classFile, ClassLoader loader) {
+        ClassModel m = java.lang.classfile.ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals("zombie/characters/IsoGameCharacter")) return null;
+        var mm = m.methods().stream().filter(x -> x.methodName().equalsString("renderlast") && x.methodType().equalsString("()V")).findFirst().orElse(null);
+        if (mm == null || mm.code().isEmpty()) return null;
+        var els = mm.code().get().elementList();
+        int sites = 0;
+        for (int i = 1; i < els.size(); i++)
+            if (isInventoryNullTest(els.get(i - 1), els.get(i))) sites++;
+        if (sites != 1) return null;
+        java.util.concurrent.atomic.AtomicReference<java.lang.classfile.CodeElement> prev = new java.util.concurrent.atomic.AtomicReference<>();
+        CodeTransform ct = (cb, e) -> {
+            var p = prev.getAndSet(e);
+            cb.with(e);
+            if (p != null && isInventoryNullTest(p, e)) {
+                var br = (java.lang.classfile.instruction.BranchInstruction) e;
+                cb.invokestatic(ClassDesc.of("pzbutter.ZombieMemo"), "renderLastSafe", MethodTypeDesc.of(ConstantDescs.CD_boolean)).ifne(br.target());
+            }
+        };
+        return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+            x -> x.methodName().equalsString("renderlast") && x.methodType().equalsString("()V"), ct));
+    }
+
+    private static boolean isInventoryNullTest(java.lang.classfile.CodeElement a, java.lang.classfile.CodeElement b) {
+        return a instanceof java.lang.classfile.instruction.FieldInstruction f && f.opcode() == java.lang.classfile.Opcode.GETFIELD
+            && f.owner().asInternalName().equals("zombie/characters/IsoGameCharacter") && f.name().equalsString("inventory")
+            && b instanceof java.lang.classfile.instruction.BranchInstruction br && br.opcode() == java.lang.classfile.Opcode.IFNULL;
+    }
 }

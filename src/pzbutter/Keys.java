@@ -342,6 +342,7 @@ final class Keys {
         r.key("actionGroupCache", FLAG, "false", CLIENT, false, "actionGroupCache: a zombie's two action groups are looked up once and kept instead of by name every update.");
         r.key("isLocalFast", FLAG, "false", CLIENT, false, "isLocalFast: single player only: a character is local without the network component lookup.");
         r.key("emitterParamSkip", FLAG, "false", CLIENT, false, "emitterParamSkip: a character with no sound playing or waiting skips its sound parameters until the sound tick is due (soundTickHz); a starting sound still gets fresh values.");
+        r.key("renderLastFast", FLAG, "false", CLIENT, false, "renderLastFast: the per-character inventory walk after drawing is skipped when no item could draw anything (vanilla items only, no other Java mod active).");
         r.reserved("serverPathfinding", SERVER);
         r.reserved("serverSqliteAsyncSave", SERVER);
         r.reserved("serverUdpBuffers", SERVER);

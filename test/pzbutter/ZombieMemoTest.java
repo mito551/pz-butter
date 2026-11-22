@@ -10,6 +10,10 @@ final class ZombieMemoTest {
         actionGroupRewritesEverySite();
         paramsDueTable();
         emitterParamsRewrite();
+        renderLastSafeVanilla();
+        renderLastUnsafeWithJavaMod();
+        renderLastReflectFailUnsafe();
+        renderLastRewrite();
         isLocalSpTrue();
         isLocalMpInert();
     }
@@ -79,5 +83,30 @@ final class ZombieMemoTest {
         assert count(tr, "pzbutter/ZombiePatches.onParams") == 1;
         assert ZombieRewrites.emitterParams(tr, ClassLoader.getSystemClassLoader()) == null : "already rewritten";
         assert ZombieRewrites.emitterParams(FastTest.bytes("zombie/characters/IsoZombie.class"), ClassLoader.getSystemClassLoader()) == null;
+    }
+
+    static void renderLastSafeVanilla() {
+        for (String c : new String[] {"zombie/inventory/types/HandWeapon", "zombie/inventory/types/WeaponPart", "zombie/inventory/types/Radio", "zombie/inventory/types/DrainableComboItem"})
+            assert ZombieMemo.renderlastEmpty(c) : c + " renderlast is not just a return";
+        assert ZombieMemo.renderDecide(java.util.Set.of("PZButter", "PZButter_Foo", "ZombieBuddy"), ZombieMemo::renderlastEmpty);
+        assert !ZombieMemo.renderlastEmpty("zombie/characters/IsoGameCharacter") : "a non-empty renderlast is not empty";
+    }
+
+    static void renderLastUnsafeWithJavaMod() {
+        assert !ZombieMemo.renderDecide(java.util.Set.of("PZButter", "SomeJavaMod"), c -> true);
+    }
+
+    static void renderLastReflectFailUnsafe() {
+        assert !ZombieMemo.renderDecide(null, c -> true) : "unreadable mod set";
+        assert !ZombieMemo.renderDecide(java.util.Set.of("PZButter"), c -> false) : "a non-empty updater";
+        assert !ZombieMemo.renderlastEmpty("no/such/Class") : "reflection failure";
+    }
+
+    static void renderLastRewrite() {
+        byte[] orig = FastTest.bytes("zombie/characters/IsoGameCharacter.class");
+        byte[] tr = ZombieRewrites.renderLast(orig, ClassLoader.getSystemClassLoader());
+        assert tr != null && count(tr, "pzbutter/ZombieMemo.renderLastSafe") == 1 : "one gate";
+        assert ZombieRewrites.renderLast(tr, ClassLoader.getSystemClassLoader()) != null : "second pass finds the same null test (one more gate)";
+        assert ZombieRewrites.renderLast(FastTest.bytes("zombie/characters/IsoZombie.class"), ClassLoader.getSystemClassLoader()) == null;
     }
 }
