@@ -350,6 +350,7 @@ final class Keys {
         r.key("ragdollGate", FLAG, "false", CLIENT, false, "ragdollGate: the three ragdoll questions on a character answer false at once while no animation player holds a ragdoll controller.");
         r.key("boneIndexCache", FLAG, "false", CLIENT, false, "boneIndexCache: a character's animation player remembers eight bone name lookups (the head and feet the shadow code asks for every frame) on the main thread.");
         r.key("propIdCache", FLAG, "false", CLIENT, false, "propIdCache: a tile property lookup by type keeps the property's number instead of finding it by name every time (dropped when the property table is rebuilt).");
+        r.key("zombieSpotFast", FLAG, "false", CLIENT, false, "zombieSpotFast: a zombie whose spot chance is already zero skips the rest of the modifier chain, the vehicle test and the random roll (one fewer draw from the shared generator).");
         r.reserved("serverPathfinding", SERVER);
         r.reserved("serverSqliteAsyncSave", SERVER);
         r.reserved("serverUdpBuffers", SERVER);

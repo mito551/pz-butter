@@ -294,6 +294,7 @@ Off by default until a frame-log test sets a default.
 | `ragdollGate` | The three ragdoll questions on a character (`isRagdoll`, `isRagdollSimulationActive`, `isFullyRagdolling`) answer false at once while no animation player holds a ragdoll controller, so they stop looking up the character's animation player. A stale animation player is then refreshed by the next ordinary lookup instead. Inspired by PZO. |
 | `boneIndexCache` | A character's animation player remembers eight bone-name lookups (the head and feet the shadow code asks for each frame) instead of probing the hash map each time. Main thread only; the bone workers use the game's lookup. Same answers. Inspired by PZO. |
 | `propIdCache` | A tile property lookup by property type keeps the property's number instead of finding it by name every time. The numbers are dropped whenever the game rebuilds its property table. Same answers. Inspired by PZO. |
+| `zombieSpotFast` | A zombie whose spot chance is already zero (the player is beyond its vision radius, or behind it) skips the rest of the modifier chain, the vehicle test, the power function and the random roll, then runs the same failed-roll bookkeeping as stock. A forced spot takes the stock path. The shared random generator is drawn once less per skipped zombie, so the random sequence shifts; outcomes keep their distribution. Inspired by PZO. |
 
 ### Dev keys
 

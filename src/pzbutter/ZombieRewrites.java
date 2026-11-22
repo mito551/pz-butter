@@ -217,4 +217,109 @@ final class ZombieRewrites {
             cb -> cb.aload(0).aload(1).invokestatic(memo, "propId", idOf).i2s()
                 .invokevirtual(pc, "containsKey", MethodTypeDesc.of(ConstantDescs.CD_boolean, ConstantDescs.CD_short)).ireturn());
     }
+
+    /**
+     * B13: IsoZombie.spottedNew takes a short path once the spot chance is zero (not forced): the nearer-target test, then straight
+     * to the failed-roll bookkeeping. Two zero tests: after the vision-radius check, and after the facing block. Skipped: the
+     * modifier chain, isVehicleBetween, pow and the Rand roll (so one fewer shared-RNG draw per skipped zombie).
+     */
+    static byte[] spotFast(byte[] classFile, ClassLoader loader) {
+        ClassModel m = java.lang.classfile.ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(ZOMBIE)) return null;
+        var mm = m.methods().stream().filter(x -> x.methodName().equalsString("spottedNew")
+            && x.methodType().equalsString("(Lzombie/iso/IsoMovingObject;Z)V")).findFirst().orElse(null);
+        if (mm == null || mm.code().isEmpty()) return null;
+        var el = mm.code().get().elementList();
+        int n = el.size();
+        int upd = -1;
+        for (int i = 0; i < n && upd < 0; i++)
+            if (el.get(i) instanceof InvokeInstruction v && v.name().equalsString("updateVisionRadius") && v.type().equalsString("()V")) upd = i;
+        if (upd < 0) return null;
+        int st5 = -1;
+        for (int i = upd; i < n && st5 < 0; i++)
+            if (el.get(i) instanceof java.lang.classfile.instruction.StoreInstruction s && s.slot() == 5 && s.opcode() == java.lang.classfile.Opcode.FSTORE) st5 = i;
+        int a = st5 < 0 ? -1 : nextLabel(el, st5, 1);
+        if (a < 0) return null;
+        // B: the label just before `fload 5; fconst_0; fcmpl; ifle` (the targetedByZombie test, after the facing block)
+        int b = -1;
+        for (int i = a; i < n && b < 0; i++) {
+            if (!(el.get(i) instanceof java.lang.classfile.instruction.LoadInstruction l && l.slot() == 5 && l.opcode() == java.lang.classfile.Opcode.FLOAD)) continue;
+            int j = nextIns(el, i), k = j < 0 ? -1 : nextIns(el, j), q = k < 0 ? -1 : nextIns(el, k);
+            if (q >= 0 && el.get(j) instanceof java.lang.classfile.instruction.ConstantInstruction c && c.opcode() == java.lang.classfile.Opcode.FCONST_0
+                && el.get(k) instanceof java.lang.classfile.instruction.OperatorInstruction o && o.opcode() == java.lang.classfile.Opcode.FCMPL
+                && el.get(q) instanceof java.lang.classfile.instruction.BranchInstruction br && br.opcode() == java.lang.classfile.Opcode.IFLE) {
+                for (int z = i - 1; z > a && b < 0; z--) {
+                    if (el.get(z) instanceof java.lang.classfile.instruction.LabelTarget) b = z;
+                    else if (el.get(z) instanceof java.lang.classfile.Instruction) break;
+                }
+            }
+        }
+        if (b < 0) return null;
+        // the nearer-target exit: aload_0, getfield target, aload_1, if_acmpeq ... return
+        int ns = -1, ne = -1;
+        for (int i = b; i < n && ns < 0; i++) {
+            if (!(el.get(i) instanceof java.lang.classfile.instruction.FieldInstruction f && f.opcode() == java.lang.classfile.Opcode.GETFIELD && f.name().equalsString("target"))) continue;
+            int p = prevIns(el, i), nx = nextIns(el, i), nx2 = nx < 0 ? -1 : nextIns(el, nx);
+            if (p >= 0 && nx2 >= 0 && el.get(p) instanceof java.lang.classfile.instruction.LoadInstruction l0 && l0.slot() == 0
+                && el.get(nx) instanceof java.lang.classfile.instruction.LoadInstruction l1 && l1.slot() == 1
+                && el.get(nx2) instanceof java.lang.classfile.instruction.BranchInstruction bi && bi.opcode() == java.lang.classfile.Opcode.IF_ACMPEQ) ns = p;
+        }
+        if (ns < 0) return null;
+        for (int i = ns; i < n && ne < 0; i++)
+            if (el.get(i) instanceof java.lang.classfile.instruction.ReturnInstruction r && r.opcode() == java.lang.classfile.Opcode.RETURN) ne = i;
+        if (ne < 0) return null;
+        // CONT: the target of the branch after `sipush 10000` (the roll failed -> bookkeeping)
+        java.lang.classfile.Label cont = null;
+        for (int i = b; i < n && cont == null; i++) {
+            if (!(el.get(i) instanceof java.lang.classfile.instruction.ConstantInstruction c && c.constantValue() instanceof Integer v && v == 10000)) continue;
+            for (int j = i; j < n && cont == null; j++)
+                if (el.get(j) instanceof java.lang.classfile.instruction.BranchInstruction br && br.opcode() == java.lang.classfile.Opcode.IFGE) cont = br.target();
+        }
+        if (cont == null) return null;
+        java.lang.classfile.Label la = ((java.lang.classfile.instruction.LabelTarget) el.get(a)).label(), lb = ((java.lang.classfile.instruction.LabelTarget) el.get(b)).label();
+        java.util.List<java.lang.classfile.instruction.BranchInstruction> br = new java.util.ArrayList<>();
+        for (int i = ns; i < ne; i++) {
+            if (el.get(i) instanceof java.lang.classfile.instruction.BranchInstruction x) br.add(x);
+        }
+        if (br.isEmpty()) return null;
+        java.lang.classfile.Label exit = br.get(0).target();
+        for (var x : br) if (x.target() != exit) return null;
+        final java.lang.classfile.Label contF = cont, exitF = exit;
+        java.util.List<java.lang.classfile.CodeElement> slice = new java.util.ArrayList<>(el.subList(ns, ne + 1));
+        java.lang.classfile.Label[] zero = new java.lang.classfile.Label[1];
+        CodeTransform ct = (cb, e) -> {
+            cb.with(e);
+            if (e instanceof java.lang.classfile.instruction.LabelTarget lt && lt.label() == la) {
+                java.lang.classfile.Label sk = cb.newLabel();
+                zero[0] = cb.newLabel();
+                cb.iload(2).ifne(sk).fload(5).fconst_0().fcmpl().ifne(sk);
+                cb.labelBinding(zero[0]).iconst_0().istore(20);
+                for (java.lang.classfile.CodeElement s : slice) {
+                    if (s instanceof java.lang.classfile.instruction.BranchInstruction x) cb.branch(x.opcode(), x.target() == exitF ? contF : x.target());
+                    else if (s instanceof java.lang.classfile.Instruction) cb.with(s);
+                }
+                cb.goto_(contF).labelBinding(sk);
+            } else if (e instanceof java.lang.classfile.instruction.LabelTarget lt && lt.label() == lb) {
+                java.lang.classfile.Label sk = cb.newLabel();
+                cb.iload(2).ifne(sk).fload(5).fconst_0().fcmpl().ifne(sk).goto_(zero[0]).labelBinding(sk);
+            }
+        };
+        return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+            x -> x.methodName().equalsString("spottedNew") && x.methodType().equalsString("(Lzombie/iso/IsoMovingObject;Z)V"), ct));
+    }
+
+    private static int nextIns(java.util.List<java.lang.classfile.CodeElement> el, int i) {
+        for (int j = i + 1; j < el.size(); j++) if (el.get(j) instanceof java.lang.classfile.Instruction) return j;
+        return -1;
+    }
+
+    private static int prevIns(java.util.List<java.lang.classfile.CodeElement> el, int i) {
+        for (int j = i - 1; j >= 0; j--) if (el.get(j) instanceof java.lang.classfile.Instruction) return j;
+        return -1;
+    }
+
+    private static int nextLabel(java.util.List<java.lang.classfile.CodeElement> el, int i, int step) {
+        for (int j = i + step; j < el.size(); j++) if (el.get(j) instanceof java.lang.classfile.instruction.LabelTarget) return j;
+        return -1;
+    }
 }

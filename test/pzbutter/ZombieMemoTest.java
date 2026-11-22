@@ -29,6 +29,7 @@ final class ZombieMemoTest {
         propIdSameAsName();
         propIdGenerationClears();
         propIdRewrite();
+        spotRewrite();
         isLocalSpTrue();
         isLocalMpInert();
     }
@@ -268,5 +269,15 @@ final class ZombieMemoTest {
         assert tr != null && verified(tr);
         assert count(tr, "pzbutter/ZombieMemo.propId") == 2 : "get and has";
         assert ZombieRewrites.propId(FastTest.bytes("zombie/characters/IsoZombie.class"), ClassLoader.getSystemClassLoader()) == null;
+    }
+
+    static void spotRewrite() {
+        byte[] orig = FastTest.bytes("zombie/characters/IsoZombie.class");
+        byte[] tr = ZombieRewrites.spotFast(orig, ClassLoader.getSystemClassLoader());
+        assert tr != null && verified(tr) : "spottedNew rewrite";
+        assert count(tr, "zombie/characters/IsoZombie.isVehicleBetween") == count(orig, "zombie/characters/IsoZombie.isVehicleBetween") : "the stock chain keeps its vehicle test";
+        assert count(tr, "zombie/iso/IsoUtils.DistanceManhatten") == count(orig, "zombie/iso/IsoUtils.DistanceManhatten") + 2 : "one copy of the nearer-target test";
+        assert count(tr, "random/Rand.Next") == count(orig, "random/Rand.Next") : "no draw added";
+        assert ZombieRewrites.spotFast(FastTest.bytes("zombie/characters/IsoGameCharacter.class"), ClassLoader.getSystemClassLoader()) == null;
     }
 }
