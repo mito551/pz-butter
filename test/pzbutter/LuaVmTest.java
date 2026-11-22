@@ -8,6 +8,10 @@ final class LuaVmTest {
         patternBackrefStock();
         dispatchRewriteShape();
         dispatchSameOrderWithMutation();
+        convertRewriteShape();
+        convertCachedSameResult();
+        convertEpochInvalidates();
+        convertNullResultNull();
     }
 
     private static java.util.List<String> calls(byte[] cls, String method) {
@@ -189,5 +193,58 @@ final class LuaVmTest {
             i++;
         }
         return called;
+    }
+
+    // ---- C4 luaJavaConvertCache ----
+
+    static void convertRewriteShape() {
+        var cl = ClassLoader.getSystemClassLoader();
+        byte[] push = LuaRewrites.convertPush(FastTest.bytes(LuaRewrites.RETVALS + ".class"), cl);
+        assert push != null && ZombieMemoTest.verified(push);
+        assert calls(push, "push").contains("pzbutter/LuaConvert.toLua") && !calls(push, "push").contains(LuaRewrites.CONVMGR + ".fromJavaToLua") : calls(push, "push");
+        byte[] mgr = LuaRewrites.convertEpoch(FastTest.bytes(LuaRewrites.CONVMGR + ".class"), cl);
+        assert mgr != null && ZombieMemoTest.verified(mgr);
+        var bumps = calls(mgr, "addJavaConverter").stream().filter(c -> c.equals("pzbutter/LuaConvert.bump")).count();
+        assert bumps >= 2 : "entry and each return: " + bumps;
+        assert LuaRewrites.convertPush(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null;
+        assert LuaRewrites.convertEpoch(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null;
+    }
+
+    private static final class Probe { }
+
+    private static se.krka.kahlua.converter.JavaToLuaConverter conv(Class<?> c, Object answer) {
+        return new se.krka.kahlua.converter.JavaToLuaConverter() {
+            @Override public Object fromJavaToLua(Object o) { return answer; }
+            @Override public Class getJavaType() { return c; }
+        };
+    }
+
+    static void convertCachedSameResult() {
+        var mgr = new se.krka.kahlua.converter.KahluaConverterManager();
+        mgr.addJavaConverter(conv(Probe.class, "probe"));
+        mgr.addJavaConverter(conv(Number.class, 1.5));
+        Object[] objs = {new Probe(), "str", 7, 2.5f, new java.util.ArrayList<>(), new int[2], Boolean.TRUE, new Object()};
+        for (int round = 0; round < 3; round++)   // the second and third rounds answer from the cache
+            for (Object o : objs) assert java.util.Objects.equals(LuaConvert.convert(mgr, o), mgr.fromJavaToLua(o)) : o + " round " + round;
+    }
+
+    static void convertEpochInvalidates() {
+        var mgr = new se.krka.kahlua.converter.KahluaConverterManager();
+        var o = new Probe();
+        assert LuaConvert.convert(mgr, o) == o : "no converter: the object itself";
+        mgr.addJavaConverter(conv(Probe.class, "late"));
+        LuaConvert.bump();   // what the rewritten addJavaConverter does
+        assert "late".equals(LuaConvert.convert(mgr, o)) : "the converter added after caching is used";
+        var other = new se.krka.kahlua.converter.KahluaConverterManager();
+        assert LuaConvert.convert(other, o) == o : "the cache is per manager";
+    }
+
+    static void convertNullResultNull() {
+        var mgr = new se.krka.kahlua.converter.KahluaConverterManager();
+        assert LuaConvert.toLua(mgr, null) == null;
+        var o = new Probe();
+        mgr.addJavaConverter(conv(Probe.class, null));
+        LuaConvert.bump();
+        assert LuaConvert.convert(mgr, o) == o : "a converter that answers null leaves the object";
     }
 }

@@ -105,4 +105,41 @@ final class LuaRewrites {
             x -> x.methodName().equalsString("trigger") && x.methodType().equalsString(desc), ct));
         return seen[0] == 2 && seen[1] == 2 ? out : null;   // anything but the two stock loops: leave the class alone
     }
+
+    static final String RETVALS = "se/krka/kahlua/integration/expose/ReturnValues", CONVMGR = "se/krka/kahlua/converter/KahluaConverterManager";
+
+    /** C4 luaJavaConvertCache (1/2): ReturnValues.push asks LuaConvert.toLua(manager, result) instead of manager.fromJavaToLua(result). */
+    static byte[] convertPush(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(RETVALS)) return null;
+        ClassDesc mgr = ClassDesc.of("se.krka.kahlua.converter.KahluaConverterManager"), conv = ClassDesc.of("pzbutter.LuaConvert");
+        int[] seen = {0};
+        java.lang.classfile.CodeTransform ct = (cb, e) -> {
+            if (e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.owner().asInternalName().equals(CONVMGR) && i.name().equalsString("fromJavaToLua")) {
+                seen[0]++;
+                cb.invokestatic(conv, "toLua", MethodTypeDesc.of(ConstantDescs.CD_Object, mgr, ConstantDescs.CD_Object));
+            } else cb.with(e);
+        };
+        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+            x -> x.methodName().equalsString("push") && x.methodType().equalsString("(Ljava/lang/Object;)Lse/krka/kahlua/integration/expose/ReturnValues;"), ct));
+        return seen[0] == 1 ? out : null;
+    }
+
+    /** C4 luaJavaConvertCache (2/2): addJavaConverter bumps LuaConvert's epoch on entry and before every return. */
+    static byte[] convertEpoch(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(CONVMGR)) return null;
+        String desc = "(Lse/krka/kahlua/converter/JavaToLuaConverter;)V";
+        if (m.methods().stream().noneMatch(x -> x.methodName().equalsString("addJavaConverter") && x.methodType().equalsString(desc))) return null;
+        ClassDesc conv = ClassDesc.of("pzbutter.LuaConvert");
+        java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
+            @Override public void atStart(java.lang.classfile.CodeBuilder cb) { cb.invokestatic(conv, "bump", MethodTypeDesc.of(ConstantDescs.CD_void)); }
+            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) {
+                if (e instanceof java.lang.classfile.instruction.ReturnInstruction) cb.invokestatic(conv, "bump", MethodTypeDesc.of(ConstantDescs.CD_void));
+                cb.with(e);
+            }
+        };
+        return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+            x -> x.methodName().equalsString("addJavaConverter") && x.methodType().equalsString(desc), ct));
+    }
 }

@@ -308,6 +308,7 @@ Off by default until a frame-log test sets a default.
 | `luaPatternNoPool` | With `luaPatternFast`, a pattern call does not take the shared locked matcher pool at all. Inspired by PZO. |
 | `luaPatternSingle` | With `luaPatternFast`, a pattern that is one class item (for example `%s+` or `[%w_]`) remembers its answer for each character below 256. Inspired by PZO. |
 | `luaEventDispatchFast` | The loop that calls an event's Lua handlers builds its profiler label only while the profiler runs, and finds a handler's own list slot before searching the whole list after each call. Same handlers in the same order, including when a handler changes the list. Inspired by PZO. |
+| `luaJavaConvertCache` | A Java result handed to Lua finds its converter from a per-class cache instead of a map lookup on every call; adding a converter drops the cache. Same results. Inspired by PZO. |
 
 ### Dev keys
 

@@ -364,6 +364,7 @@ final class Keys {
         r.key("luaPatternNoPool", FLAG, "false", CLIENT, false, "luaPatternNoPool: with luaPatternFast, a call does not take the shared locked matcher pool at all.");
         r.key("luaPatternSingle", FLAG, "false", CLIENT, false, "luaPatternSingle: with luaPatternFast, a pattern that is one class item (for example %s+ or [%w_]) remembers its answer for each character below 256.");
         r.key("luaEventDispatchFast", FLAG, "false", CLIENT, false, "luaEventDispatchFast: the loop that calls an event's Lua handlers builds its profiler label only while the profiler runs and finds a handler's own list slot before searching the list.");
+        r.key("luaJavaConvertCache", FLAG, "false", CLIENT, false, "luaJavaConvertCache: a Java result handed to Lua finds its converter from a per-class cache instead of a map lookup on every call; adding a converter drops the cache.");
         r.reserved("serverPathfinding", SERVER);
         r.reserved("serverSqliteAsyncSave", SERVER);
         r.reserved("serverUdpBuffers", SERVER);
