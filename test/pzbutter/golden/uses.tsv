@@ -346,6 +346,7 @@ ZombiePatches.CullSortCompare	zombieCullSortFast
 ZombiePatches.ForwardDirection	zeroFacingFix
 ZombiePatches.FovGate	zombieFovAwareness
 ZombiePatches.HotSimLevel	indexedHotLoops
+ZombiePatches.IsLocal	isLocalFast
 ZombiePatches.SceneCull	numberZombiesBlended,zombieLodFixed3d,zombieModelAddBudgetUs,entityTiming,zombieCullSortFast
 ZombiePatches.SceneCulled	zombieLodFixed3d,zombieModelAddBudgetUs
 ZombiePatches.SchedPost	entityTiming,animBonesParallel

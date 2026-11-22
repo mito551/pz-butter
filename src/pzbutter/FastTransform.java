@@ -42,6 +42,15 @@ final class FastTransform implements ClassFileTransformer {
             else if (className.equals(PROFILER) && Settings.flag("profilerThreadMemo")) { key = "profilerThreadMemo"; out = profiler(bytes, l); }
             else if (className.equals(PUDDLE) && Settings.flag("puddleDepthFast")) { key = "puddleDepthFast"; out = puddle(bytes, l); }
             if (key != null) status.put(key, out != null ? "on" : "failed: method not found");
+            for (Rewrites.R r : Rewrites.forClass(className)) {
+                if (!r.enabled()) continue;
+                if (r.addsFields() && redefining != null) { status.put(r.key(), "failed: loaded before premain"); continue; }
+                try {
+                    byte[] o = r.fn().apply(out != null ? out : bytes, l);
+                    status.put(r.key(), o != null ? "on" : "failed: method not found");
+                    if (o != null) out = o;
+                } catch (Throwable t) { status.put(r.key(), "failed: " + t); Log.say("fastTransform " + r.key() + " " + t); }
+            }
             return out;
         } catch (Throwable t) {
             if (key != null) status.put(key, "failed: " + t);
@@ -63,6 +72,7 @@ final class FastTransform implements ClassFileTransformer {
         boolean animOn = Settings.flag("animBonesParallel");
         status.put("animBonesParallel", animOn ? "waiting" : "off");
         if (animOn && loaded.contains(ANIM.replace('/', '.'))) { status.put("animBonesParallel", "failed: loaded before premain"); animOn = false; }   // a field can only be added at first definition
+        for (Rewrites.R r : Rewrites.ALL) { boolean on = r.enabled(); status.put(r.key(), on ? "waiting" : "off"); any |= on; }
         if (!(any || sw || animOn) || inst == null) return;
         try { inst.addTransformer(new FastTransform(), true); }
         catch (Throwable t) { for (String[] k : TARGETS) if (Settings.flag(k[0])) status.put(k[0], "failed: " + t); if (sw) status.put("lightSwitchCheckFrames", "failed: " + t); if (animOn) status.put("animBonesParallel", "failed: " + t); return; }
@@ -71,6 +81,13 @@ final class FastTransform implements ClassFileTransformer {
             if (!Settings.flag(k[0]) || !loaded.contains(dotted)) continue;
             try { inst.retransformClasses(Class.forName(dotted, false, ClassLoader.getSystemClassLoader())); }
             catch (Throwable t) { status.put(k[0], "failed: loaded before premain"); }
+        }
+        for (Rewrites.R r : Rewrites.ALL) {
+            String dotted = r.cls().replace('/', '.');
+            if (!r.enabled() || !loaded.contains(dotted)) continue;
+            if (r.addsFields()) { status.put(r.key(), "failed: loaded before premain"); continue; }
+            try { inst.retransformClasses(Class.forName(dotted, false, ClassLoader.getSystemClassLoader())); }
+            catch (Throwable t) { status.put(r.key(), "failed: loaded before premain"); }
         }
     }
 

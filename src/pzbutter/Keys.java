@@ -338,6 +338,9 @@ final class Keys {
         r.key("luaTickModsEveryFrame", TEXT, "", CLIENT, false, "luaTickModsEveryFrame: comma list of mod folders whose handlers always run every frame.");
         r.free("#\n# Launcher JSON (inspired by PZO). Written for the next launch. Off until a test sets a default.");
         r.key("jvmJson", FLAG, "false", CLIENT, false, "jvmJson: PZ Butter edits the launcher's vmArgs in ProjectZomboid64.json for the next launch (a heap of half the RAM when you set none, plus the flag keys below). Off: it only undoes its own entries.");
+        r.free("#\n# Zombie memos and cheaper checks (inspired by PZO). Each gives the same answers as stock; off until a frame-log A/B sets a default.");
+        r.key("actionGroupCache", FLAG, "false", CLIENT, false, "actionGroupCache: a zombie's two action groups are looked up once and kept instead of by name every update.");
+        r.key("isLocalFast", FLAG, "false", CLIENT, false, "isLocalFast: single player only: a character is local without the network component lookup.");
         r.reserved("serverPathfinding", SERVER);
         r.reserved("serverSqliteAsyncSave", SERVER);
         r.reserved("serverUdpBuffers", SERVER);

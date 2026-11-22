@@ -25,6 +25,7 @@ public final class ZombiePatches {
         Features.run("EntityTiming", EntityTiming::init);
         Features.run("AnimSkip", AnimSkip::init);       // before ZombieStats: it reads the AnimSkip guards
         Features.run("ZombieStats", ZombieStats::init);
+        Features.run("ZombieMemo", ZombieMemo::init);
     }
 
     /** IsoGameCharacter.setForwardDirection(float, float) entry: true skips the body (the character keeps its facing). */
@@ -720,6 +721,30 @@ public final class ZombiePatches {
         public static void exit(@Patch.Return(readOnly = false) zombie.UpdateSchedulerSimulationLevel ret,
             @Patch.Local("r") Object r) {
             if (r != null) ret = (zombie.UpdateSchedulerSimulationLevel) r;
+        }
+    }
+
+    // ---- isLocalFast (Plan 31 B2): single player only ----
+
+    /** IsoGameCharacter.isLocal() entry: true answers true without the NetworkComponent lookup. */
+    public static boolean onIsLocal() {
+        if (!ZombieMemo.isLocalGuard.on) return false;
+        try { return ZombieMemo.isLocalAnswer(zombie.network.GameClient.client, zombie.network.GameServer.server) == 1; }
+        catch (Throwable t) { ZombieMemo.isLocalGuard.fail(t); return false; }
+    }
+
+    @Patch(className = "zombie.characters.IsoGameCharacter", methodName = "isLocal")
+    @Uses({"isLocalFast"})
+    public static class IsLocal {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.Local("v") boolean v) {
+            v = onIsLocal();
+            return v;
+        }
+
+        @Patch.OnExit
+        public static void exit(@Patch.Return(readOnly = false) boolean ret, @Patch.Local("v") boolean v) {
+            if (v) ret = true;
         }
     }
 }

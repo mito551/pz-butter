@@ -1,0 +1,31 @@
+package pzbutter;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.BiFunction;
+
+/**
+ * Plan 31: the body rewrites FastTransform applies after its own per-class cases. One entry per key; several keys may share a
+ * class (each pass re-parses the previous pass's bytes, since a second method-body transform in one chain restores the first).
+ * fn returns the new bytes, or null when the class has another shape (the key then shows "failed" in FastTransform.status).
+ * addsFields: the rewrite adds a field, which only works at the class's first definition (needs a signed preload start).
+ */
+final class Rewrites {
+    record R(String key, String cls, boolean addsFields, BiFunction<byte[], ClassLoader, byte[]> fn) {
+        boolean enabled() { return Settings.flag(key); }
+    }
+
+    static final List<R> ALL = new ArrayList<>();
+
+    private Rewrites() {}
+
+    static {
+        ALL.add(new R("actionGroupCache", "zombie/characters/IsoZombie", false, ZombieRewrites::actionGroup));
+    }
+
+    static List<R> forClass(String cls) {
+        List<R> out = new ArrayList<>(2);
+        for (R r : ALL) if (r.cls().equals(cls)) out.add(r);
+        return out;
+    }
+}

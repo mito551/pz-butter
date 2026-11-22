@@ -48,6 +48,7 @@ public final class SelfTest {
         SlackWorkTest.run();
         LuaTickTest.run();
         JvmJsonTest.run();
+        ZombieMemoTest.run();
         ArgWritableTest.run();
         GridObjectsTest.run();
         GameFieldsTest.run();
