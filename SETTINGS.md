@@ -279,6 +279,11 @@ Off by default until a frame-log test sets a default.
 |---|---|
 | `slackWork` | At a frame cap, deferred jobs (chunk hand-offs, Lua load steps) run in the time the game thread would park before the next step, one at a time while their estimated cost fits. Inspired by PZO slackWork. Inert without a cap. |
 | `slackMarginUs` | Microseconds kept free before the next step when `slackWork` runs a job (default 700). |
+| `luaTickHz` | Handlers of the events in `luaTickEvents` run at about this rate when the frame rate is higher (0 = stock, 60 = about 60 Hz). A handler runs at most `luaTickMaxStaleFrames` frames late, and handlers that are cheap or listed in `luaTickModsEveryFrame` run every frame. Inspired by PZO luaTickStagger. |
+| `luaTickEvents` | The events `luaTickHz` spaces (default OnTick,OnPlayerUpdate,OnTickEvenPaused). |
+| `luaTickMaxStaleFrames` | No spaced handler waits longer than this many frames (default 8). |
+| `luaTickCheapUs` | A handler measured cheaper than this many microseconds runs every frame (default 20). |
+| `luaTickModsEveryFrame` | Comma list of mod folders whose handlers always run every frame, for mods that need a per-frame tick. |
 
 ### Dev keys
 

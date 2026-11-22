@@ -46,6 +46,7 @@ public final class SelfTest {
         GuardTest.run();
         CacheDirTest.run();
         SlackWorkTest.run();
+        LuaTickTest.run();
         ArgWritableTest.run();
         GridObjectsTest.run();
         GameFieldsTest.run();

@@ -65,7 +65,7 @@ public final class DeliveryPatches {
     }
 
     /** GameWindow.frameStep exit (game thread), after FrameClock.exit. */
-    public static void onFrameEnd() { PresentLog.tick(); SlackWork.frameEnd(); }
+    public static void onFrameEnd() { PresentLog.tick(); SlackWork.frameEnd(); if (LuaTick.guard.on) try { LuaTick.frameEnd(System.nanoTime()); } catch (Throwable t) { LuaTick.guard.fail(t); } }
 
     // ---- input (InputLatch) ----
 

@@ -330,6 +330,12 @@ final class Keys {
         r.free("#\n# Deferred work in the frame cap's spare time (inspired by PZO). Off until a frame-log A/B sets a default.");
         r.key("slackWork", FLAG, "false", CLIENT, false, "slackWork: at a frame cap, deferred jobs (chunk hand-offs, Lua load steps) run in the parked time before the next step, one at a time while they fit.");
         r.key("slackMarginUs", NUM, "700", CLIENT, false, "slackMarginUs: microseconds kept free before the next step when slackWork runs a job.");
+        r.free("#\n# Lua tick spacing (inspired by PZO). Off until a frame-log A/B sets a default.");
+        r.key("luaTickHz", NUM, "0", CLIENT, false, "luaTickHz: handlers of luaTickEvents run at this rate when the frame rate is higher (0 = stock; 60 = about 60 Hz).");
+        r.key("luaTickEvents", TEXT, "OnTick,OnPlayerUpdate,OnTickEvenPaused", CLIENT, false, "luaTickEvents: the events whose handlers luaTickHz spaces.");
+        r.key("luaTickMaxStaleFrames", NUM, "8", CLIENT, false, "luaTickMaxStaleFrames: no spaced handler waits longer than this many frames.");
+        r.key("luaTickCheapUs", NUM, "20", CLIENT, false, "luaTickCheapUs: a handler measured cheaper than this many microseconds runs every frame.");
+        r.key("luaTickModsEveryFrame", TEXT, "", CLIENT, false, "luaTickModsEveryFrame: comma list of mod folders whose handlers always run every frame.");
         r.reserved("serverPathfinding", SERVER);
         r.reserved("serverSqliteAsyncSave", SERVER);
         r.reserved("serverUdpBuffers", SERVER);

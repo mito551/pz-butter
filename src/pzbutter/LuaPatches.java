@@ -24,11 +24,13 @@ public final class LuaPatches {
     public static void onTriggerEnter(Object event) {
         try { LuaBudget.eventEnter(event); } catch (Throwable t) { LuaBudget.guard.fail(t); }
         if (LuaTiming.on()) try { LuaTiming.eventEnter(event); } catch (Throwable t) { LuaTiming.guard.fail(t); }
+        if (LuaTick.guard.on) try { LuaTick.eventEnter(event); } catch (Throwable t) { LuaTick.guard.fail(t); }
     }
 
     public static void onTriggerExit() {
         LuaBudget.eventExit();
         if (LuaTiming.on()) LuaTiming.eventExit();
+        if (LuaTick.guard.on) try { LuaTick.eventExit(); } catch (Throwable t) { LuaTick.guard.fail(t); }
     }
 
     /** LuaCaller.protectedCallVoid entry (all overloads): true skips the call. a2 is the third argument. */
@@ -39,11 +41,13 @@ public final class LuaPatches {
             else if (a2 instanceof Object[] args) skip = DamnGate.skip(fn, args) || LuaBudget.shouldSkip(fn, args);
             if (LuaTiming.on()) LuaTiming.callEnter(fn, skip);
         } catch (Throwable t) { LuaTiming.guard.fail(t); }
+        if (LuaTick.guard.on) try { skip |= LuaTick.callEnter(fn); } catch (Throwable t) { LuaTick.guard.fail(t); }
         return skip;
     }
 
     /** LuaCaller.protectedCallVoid exit (always runs, also after a skip). */
     public static void onCallExit() {
+        if (LuaTick.guard.on) try { LuaTick.callExit(); } catch (Throwable t) { LuaTick.guard.fail(t); }
         if (!LuaTiming.on()) return;
         try { LuaTiming.callExit(); } catch (Throwable t) { LuaTiming.guard.fail(t); }
     }
@@ -285,7 +289,7 @@ public final class LuaPatches {
     }
 
     @Patch(className = "zombie.Lua.Event", methodName = "trigger")
-    @Uses({"luaBudget", "luaTiming", "luaAdvise"})
+    @Uses({"luaBudget", "luaTiming", "luaAdvise", "luaTickHz"})
     @On(Threads.Kind.MAIN)
     public static class Trigger {
         @Patch.OnEnter
@@ -329,7 +333,7 @@ public final class LuaPatches {
 
     // every overload: (thread, fn, arg) ... (thread, fn, Object[]); the third argument is typed Object for all
     @Patch(className = "se.krka.kahlua.integration.LuaCaller", methodName = "protectedCallVoid")
-    @Uses({"luaBudget", "luaSkipEmpty", "luaTiming", "luaWorkerGate", "luaAdvise", "mod:PZButter_Mods.damnlib"})
+    @Uses({"luaBudget", "luaSkipEmpty", "luaTiming", "luaWorkerGate", "luaAdvise", "luaTickHz", "mod:PZButter_Mods.damnlib"})
     @On(Threads.Kind.MAIN)
     public static class Call {
         @Patch.OnEnter(skipOn = true)
