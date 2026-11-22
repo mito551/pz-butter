@@ -321,6 +321,7 @@ Off by default until a frame-log test sets a default.
 | `luaZombieWriters` | With `luaZombieLod`, `learn` (a handler seen changing a zombie keeps full rate for a while) or `off`. |
 | `worldgenPatternCache` | The world generator's floor placement rules compile each pattern once instead of on every check. Same answers. Inspired by PZO. |
 | `zoneEdgePrefilter` | When map zones are tested against a chunk's sides, polygon edges far from the tested side skip the intersection arithmetic. Same answers. Inspired by PZO. |
+| `kidsRoomMemo` | While a house is being trashed during chunk generation, each room's 'is it a kids room' answer is scanned once instead of once per wall square. Same answers. Inspired by PZO. |
 
 ### Dev keys
 

@@ -13,7 +13,41 @@ final class StreamRewrites {
 
     static final String WGU = "zombie/iso/worldgen/WorldGenUtils";
 
-    static final String ZONE = "zombie/iso/zones/Zone";
+    static final String ZONE = "zombie/iso/zones/Zone", ROOMDEF = "zombie/iso/RoomDef", RBTRASHED = "zombie/randomizedWorld/randomizedBuilding/RBTrashed";
+
+    /** D11 kidsRoomMemo (1/2): randomizeBuilding is begin, trashHouse, end (end also when it throws). */
+    static byte[] kidsPass(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(RBTRASHED)) return null;
+        ClassDesc sf = ClassDesc.of("pzbutter.StreamFast"), self = ClassDesc.of("zombie.randomizedWorld.randomizedBuilding.RBTrashed"), bd = ClassDesc.of("zombie.iso.BuildingDef");
+        MethodTypeDesc v = MethodTypeDesc.of(ConstantDescs.CD_void);
+        return FastTransform.replaceBody(m, loader, "randomizeBuilding", "(Lzombie/iso/BuildingDef;)V", cb -> {
+            cb.invokestatic(sf, "kidsBegin", v);
+            cb.trying(b -> b.aload(0).aload(1).invokevirtual(self, "trashHouse", MethodTypeDesc.of(ConstantDescs.CD_void, bd)),
+                c -> c.catchingAll(h -> h.invokestatic(sf, "kidsEnd", v).athrow()));
+            cb.invokestatic(sf, "kidsEnd", v).return_();
+        });
+    }
+
+    /** D11 kidsRoomMemo (2/2): isKidsRoom answers from the pass's memo first and stores what the stock scan answered. */
+    static byte[] kidsRoom(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(ROOMDEF)) return null;
+        ClassDesc sf = ClassDesc.of("pzbutter.StreamFast");
+        java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
+            @Override public void atStart(java.lang.classfile.CodeBuilder cb) {
+                java.lang.classfile.Label ask = cb.newLabel();
+                cb.aload(0).invokestatic(sf, "kidsAnswer", MethodTypeDesc.of(ConstantDescs.CD_int, ConstantDescs.CD_Object)).dup().iflt(ask).ireturn().labelBinding(ask).pop();
+            }
+            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) {
+                if (e instanceof java.lang.classfile.instruction.ReturnInstruction r && r.opcode() == java.lang.classfile.Opcode.IRETURN)
+                    cb.dup().aload(0).swap().invokestatic(sf, "kidsStore", MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_Object, ConstantDescs.CD_boolean));
+                cb.with(e);
+            }
+        };
+        return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+            x -> x.methodName().equalsString("isKidsRoom") && x.methodType().equalsString("()Z"), ct));
+    }
 
     /**
      * D10 zoneEdgePrefilter: in Zone.lineSegmentIntersects and polylineOutlineSegmentIntersects, an edge whose bounding box (plus a tile) misses

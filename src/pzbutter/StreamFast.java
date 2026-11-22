@@ -8,6 +8,36 @@ import java.util.regex.Pattern;
 public final class StreamFast {
     private StreamFast() {}
 
+    // ---- D11 kidsRoomMemo ----
+
+    private static final java.util.concurrent.atomic.AtomicReference<Thread> KIDS_OWNER = new java.util.concurrent.atomic.AtomicReference<>();
+    private static final java.util.IdentityHashMap<Object, Boolean> KIDS = new java.util.IdentityHashMap<>();
+    private static int kidsDepth;   // owner thread only
+
+    /** RBTrashed.randomizeBuilding starts: the first thread in owns the pass; another thread's pass runs stock. */
+    public static void kidsBegin() {
+        Thread t = Thread.currentThread();
+        if (KIDS_OWNER.get() == t) kidsDepth++;
+        else if (KIDS_OWNER.compareAndSet(null, t)) { KIDS.clear(); kidsDepth = 1; }
+    }
+
+    /** The pass ends (also on a throw): the memo is dropped with the outermost end. */
+    public static void kidsEnd() {
+        if (KIDS_OWNER.get() != Thread.currentThread() || kidsDepth == 0) return;
+        if (--kidsDepth == 0) { KIDS.clear(); KIDS_OWNER.set(null); }
+    }
+
+    /** RoomDef.isKidsRoom in a pass: the stored answer (1 or 0), or -1 to run the stock scan and store its result. */
+    public static int kidsAnswer(Object room) {
+        if (KIDS_OWNER.get() != Thread.currentThread()) return -1;
+        Boolean b = KIDS.get(room);
+        return b == null ? -1 : b ? 1 : 0;
+    }
+
+    public static void kidsStore(Object room, boolean answer) {
+        if (KIDS_OWNER.get() == Thread.currentThread()) KIDS.put(room, answer);
+    }
+
     // ---- D10 zoneEdgePrefilter ----
 
     /** An edge whose box (grown by a tile) misses the segment's box cannot be hit: Zone's edge arithmetic is skipped for it. */

@@ -12,6 +12,57 @@ final class StreamFastTest {
         canPlaceRewrite();
         zoneEdgeSameAsStock();
         zoneEdgeRewrite();
+        kidsMemoSameAnswer();
+        kidsMemoClearedAtEnd();
+        kidsMemoOtherThreadStock();
+        kidsMemoEndOnThrow();
+    }
+
+    static void kidsMemoSameAnswer() {
+        var room = new Object();
+        assert StreamFast.kidsAnswer(room) == -1 : "outside a pass: stock";
+        StreamFast.kidsBegin();
+        assert StreamFast.kidsAnswer(room) == -1;
+        StreamFast.kidsStore(room, true);
+        assert StreamFast.kidsAnswer(room) == 1 && StreamFast.kidsAnswer(new Object()) == -1;
+        StreamFast.kidsBegin();   // nested pass keeps the memo
+        StreamFast.kidsEnd();
+        assert StreamFast.kidsAnswer(room) == 1;
+        StreamFast.kidsEnd();
+    }
+
+    static void kidsMemoClearedAtEnd() {
+        var room = new Object();
+        StreamFast.kidsBegin(); StreamFast.kidsStore(room, false); StreamFast.kidsEnd();
+        assert StreamFast.kidsAnswer(room) == -1;
+        StreamFast.kidsBegin();
+        assert StreamFast.kidsAnswer(room) == -1 : "a new pass starts empty";
+        StreamFast.kidsEnd();
+        StreamFast.kidsEnd();   // an unmatched end is harmless
+    }
+
+    static void kidsMemoOtherThreadStock() throws Exception {
+        var room = new Object();
+        StreamFast.kidsBegin();
+        StreamFast.kidsStore(room, true);
+        int[] seen = {99};
+        var t = new Thread(() -> { StreamFast.kidsBegin(); StreamFast.kidsStore(room, false); seen[0] = StreamFast.kidsAnswer(room); StreamFast.kidsEnd(); });
+        t.start(); t.join();
+        assert seen[0] == -1 : "another thread runs stock and cannot touch the memo: " + seen[0];
+        assert StreamFast.kidsAnswer(room) == 1;
+        StreamFast.kidsEnd();
+    }
+
+    static void kidsMemoEndOnThrow() {
+        var cl = ClassLoader.getSystemClassLoader();
+        byte[] tr = StreamRewrites.kidsPass(FastTest.bytes(StreamRewrites.RBTRASHED + ".class"), cl);
+        assert tr != null && ZombieMemoTest.verified(tr);
+        var m = java.lang.classfile.ClassFile.of().parse(tr);
+        var code = m.methods().stream().filter(x -> x.methodName().equalsString("randomizeBuilding")).findFirst().orElseThrow().code().orElseThrow();
+        assert code.exceptionHandlers().size() == 1 : "kidsEnd also runs when trashHouse throws";
+        byte[] rd = StreamRewrites.kidsRoom(FastTest.bytes(StreamRewrites.ROOMDEF + ".class"), cl);
+        assert rd != null && ZombieMemoTest.verified(rd);
+        assert StreamRewrites.kidsRoom(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null;
     }
 
     /** Zone's edge arithmetic (stock), from its bytecode: does the segment hit the edge p-q? */
