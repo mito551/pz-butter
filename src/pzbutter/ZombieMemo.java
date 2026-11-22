@@ -8,7 +8,7 @@ public final class ZombieMemo {
 
     static final Guard isLocalGuard = new Guard("isLocalFast");
 
-    static void init() { isLocalGuard.arm(); paramGuard.arm(); renderGuard.arm(); }
+    static void init() { isLocalGuard.arm(); paramGuard.arm(); renderGuard.arm(); propGuard.arm(); }
 
     // ---- actionGroupCache (B1) ----
 
@@ -144,4 +144,55 @@ public final class ZombieMemo {
 
     /** The memo is used on the main thread only; every other thread (the bone workers) runs stock. */
     public static boolean boneMain() { return Threads.main(); }
+
+    // ---- propIdCache (B17) ----
+
+    static final Guard propGuard = new Guard("propIdCache");
+    /** Bumped when the alias map is regenerated (TilePropertyAliasMap.Generate exit): every cached id is dropped. */
+    static volatile int propGen;
+
+    private static final class PropIds {
+        final int gen; final int[] v = new int[256];   // stored id + 2; 0 = not asked yet
+        PropIds(int gen) { this.gen = gen; }
+    }
+
+    private static volatile PropIds propIds;
+    static final int PROP_MISS = Integer.MIN_VALUE;
+
+    static int propPeek(int ordinal, int gen) {
+        PropIds h = propIds;
+        if (h == null || h.gen != gen || ordinal < 0 || ordinal >= h.v.length) return PROP_MISS;
+        int x = h.v[ordinal];
+        return x == 0 ? PROP_MISS : x - 2;
+    }
+
+    static void propStore(int ordinal, int gen, int id) {
+        PropIds h = propIds;
+        if (h == null || h.gen != gen) propIds = h = new PropIds(gen);
+        if (ordinal >= 0 && ordinal < h.v.length) h.v[ordinal] = id + 2;
+    }
+
+    /** The property id of an IsoPropertyType, from the cache while the alias map generation is unchanged. */
+    static int propId(int ordinal, int gen, java.util.function.IntSupplier byName) {
+        int c = propPeek(ordinal, gen);
+        if (c != PROP_MISS) return c;
+        int id = byName.getAsInt();
+        propStore(ordinal, gen, id);
+        return id;
+    }
+
+    /** Called from the rewritten PropertyContainer.get/has(IsoPropertyType). Never throws: a failure asks the alias map directly. */
+    public static int propId(Object type) {
+        zombie.core.properties.IsoPropertyType t = (zombie.core.properties.IsoPropertyType) type;
+        try {
+            if (propGuard.on) {
+                int gen = propGen, c = propPeek(t.ordinal(), gen);
+                if (c != PROP_MISS) return c;
+                int id = zombie.core.TilePropertyAliasMap.instance.getIDFromPropertyName(t.getName());
+                propStore(t.ordinal(), gen, id);
+                return id;
+            }
+        } catch (Throwable e) { propGuard.fail(e); }
+        return zombie.core.TilePropertyAliasMap.instance.getIDFromPropertyName(t.getName());
+    }
 }

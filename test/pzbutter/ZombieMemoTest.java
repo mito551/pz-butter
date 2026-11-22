@@ -26,6 +26,9 @@ final class ZombieMemoTest {
         boneMemoClearsOnSkinningChange();
         boneMemoNullNameStock();
         boneRewrite();
+        propIdSameAsName();
+        propIdGenerationClears();
+        propIdRewrite();
         isLocalSpTrue();
         isLocalMpInert();
     }
@@ -242,5 +245,28 @@ final class ZombieMemoTest {
         var errs = WorkerTransform.classFile(ClassLoader.getSystemClassLoader()).verify(cls);
         if (!errs.isEmpty()) System.out.println("verify: " + errs.get(0).getMessage());
         return errs.isEmpty();
+    }
+
+    static void propIdSameAsName() {
+        int[] calls = {0};
+        java.util.function.IntSupplier by = () -> { calls[0]++; return 41; };
+        assert ZombieMemo.propId(5, 1, by) == 41 && ZombieMemo.propId(5, 1, by) == 41 && calls[0] == 1 : "second read from the cache";
+        assert ZombieMemo.propId(6, 1, () -> -1) == -1 && ZombieMemo.propId(6, 1, () -> 9) == -1 : "an unknown name (-1) is cached too";
+        assert ZombieMemo.propId(300, 1, by) == 41 && ZombieMemo.propId(300, 1, by) == 41 && calls[0] == 3 : "an ordinal past the table is never cached";
+    }
+
+    static void propIdGenerationClears() {
+        assert ZombieMemo.propId(7, 2, () -> 1) == 1;
+        assert ZombieMemo.propId(7, 3, () -> 2) == 2 : "a new generation asks again";
+        assert ZombieMemo.propId(7, 3, () -> 3) == 2;
+        ZombieMemo.propGen = 0;
+    }
+
+    static void propIdRewrite() {
+        byte[] orig = FastTest.bytes("zombie/core/properties/PropertyContainer.class");
+        byte[] tr = ZombieRewrites.propId(orig, ClassLoader.getSystemClassLoader());
+        assert tr != null && verified(tr);
+        assert count(tr, "pzbutter/ZombieMemo.propId") == 2 : "get and has";
+        assert ZombieRewrites.propId(FastTest.bytes("zombie/characters/IsoZombie.class"), ClassLoader.getSystemClassLoader()) == null;
     }
 }

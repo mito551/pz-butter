@@ -756,4 +756,18 @@ public final class ZombiePatches {
             if (e == null || ZombieMemo.paramsDue(!SoundPatches.skipTick(), e.hasSoundsToStart(), e.isClear())) list.update();
         } catch (Throwable t) { ZombieMemo.paramGuard.fail(t); list.update(); }
     }
+
+    // ---- propIdCache (Plan 31 B17): the alias map was regenerated, cached property ids are stale ----
+
+    public static void onAliasGenerate() {
+        if (!ZombieMemo.propGuard.on) return;
+        try { ZombieMemo.propGen++; } catch (Throwable t) { ZombieMemo.propGuard.fail(t); }
+    }
+
+    @Patch(className = "zombie.core.TilePropertyAliasMap", methodName = "Generate")
+    @Uses({"propIdCache"})
+    public static class AliasGenerate {
+        @Patch.OnExit
+        public static void exit() { onAliasGenerate(); }
+    }
 }

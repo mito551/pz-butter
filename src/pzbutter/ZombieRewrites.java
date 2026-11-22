@@ -194,4 +194,27 @@ final class ZombieRewrites {
             java.lang.classfile.ClassFile.ACC_PUBLIC | java.lang.classfile.ClassFile.ACC_TRANSIENT | java.lang.classfile.ClassFile.ACC_SYNTHETIC));
         return WorkerTransform.classFile(loader).transformClass(m, body.andThen(field));
     }
+
+    /** B17: PropertyContainer.get/has(IsoPropertyType) ask ZombieMemo.propId(type) for the id instead of the alias map's name table. */
+    static byte[] propId(byte[] classFile, ClassLoader loader) {
+        ClassModel m = java.lang.classfile.ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals("zombie/core/properties/PropertyContainer")) return null;
+        String getD = "(Lzombie/core/properties/IsoPropertyType;)Ljava/lang/String;", hasD = "(Lzombie/core/properties/IsoPropertyType;)Z";
+        ClassDesc pc = ClassDesc.of("zombie.core.properties.PropertyContainer"), map = ClassDesc.of("zombie.core.TilePropertyAliasMap"),
+            memo = ClassDesc.of("pzbutter.ZombieMemo");
+        MethodTypeDesc idOf = MethodTypeDesc.of(ConstantDescs.CD_int, ConstantDescs.CD_Object);
+        byte[] a = FastTransform.replaceBody(m, loader, "get", getD, cb -> {
+            java.lang.classfile.Label has = cb.newLabel();
+            cb.aload(1).invokestatic(memo, "propId", idOf).istore(2)
+                .aload(0).iload(2).i2s().invokevirtual(pc, "containsKey", MethodTypeDesc.of(ConstantDescs.CD_boolean, ConstantDescs.CD_short)).ifne(has)
+                .aconst_null().areturn().labelBinding(has)
+                .getstatic(map, "instance", map).iload(2).aload(0).iload(2).i2s()
+                .invokevirtual(pc, "get", MethodTypeDesc.of(ConstantDescs.CD_short, ConstantDescs.CD_short))
+                .invokevirtual(map, "getPropertyValueString", MethodTypeDesc.of(ConstantDescs.CD_String, ConstantDescs.CD_int, ConstantDescs.CD_int)).areturn();
+        });
+        if (a == null) return null;
+        return FastTransform.replaceBody(java.lang.classfile.ClassFile.of().parse(a), loader, "has", hasD,
+            cb -> cb.aload(0).aload(1).invokestatic(memo, "propId", idOf).i2s()
+                .invokevirtual(pc, "containsKey", MethodTypeDesc.of(ConstantDescs.CD_boolean, ConstantDescs.CD_short)).ireturn());
+    }
 }
