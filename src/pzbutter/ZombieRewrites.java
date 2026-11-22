@@ -126,4 +126,44 @@ final class ZombieRewrites {
         });
         return WorkerTransform.classFile(loader).transformClass(m, add);
     }
+
+    static final String ANIMPLAYER = "zombie/core/skinnedmodel/animation/AnimationPlayer";
+
+    private static boolean isControllerPut(java.lang.classfile.CodeElement e) {
+        return e instanceof java.lang.classfile.instruction.FieldInstruction f && f.opcode() == java.lang.classfile.Opcode.PUTFIELD
+            && f.owner().asInternalName().equals(ANIMPLAYER) && f.name().equalsString("ragdollController");
+    }
+
+    /** B5a: each write of AnimationPlayer.ragdollController first reports (new, old) to ZombieMemo.ragdollChanged. */
+    static byte[] ragdollWrites(byte[] classFile, ClassLoader loader) {
+        ClassModel m = java.lang.classfile.ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(ANIMPLAYER)) return null;
+        long sites = m.methods().stream().flatMap(mm -> mm.code().stream()).flatMap(c -> c.elementList().stream()).filter(ZombieRewrites::isControllerPut).count();
+        if (sites != 2) return null;
+        ClassDesc ap = ClassDesc.of("zombie.core.skinnedmodel.animation.AnimationPlayer"), rc = ClassDesc.of("zombie.core.physics.RagdollController");
+        CodeTransform ct = (cb, e) -> {
+            if (!isControllerPut(e)) { cb.with(e); return; }
+            cb.dup().aload(0).getfield(ap, "ragdollController", rc)
+                .invokestatic(ClassDesc.of("pzbutter.ZombieMemo"), "ragdollChanged", MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_Object, ConstantDescs.CD_Object));
+            cb.with(e);
+        };
+        return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(ct));
+    }
+
+    /** B5b: isRagdoll, isRagdollSimulationActive and isFullyRagdolling return false at once while no controller exists. */
+    static byte[] ragdollGate(byte[] classFile, ClassLoader loader) {
+        ClassModel m = java.lang.classfile.ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals("zombie/characters/IsoGameCharacter")) return null;
+        java.util.Set<String> names = java.util.Set.of("isRagdoll", "isRagdollSimulationActive", "isFullyRagdolling");
+        if (m.methods().stream().filter(x -> names.contains(x.methodName().stringValue()) && x.methodType().equalsString("()Z")).count() != 3) return null;
+        CodeTransform ct = new CodeTransform() {
+            @Override public void atStart(java.lang.classfile.CodeBuilder cb) {
+                java.lang.classfile.Label go = cb.newLabel();
+                cb.invokestatic(ClassDesc.of("pzbutter.ZombieMemo"), "ragdollNone", MethodTypeDesc.of(ConstantDescs.CD_boolean)).ifeq(go).iconst_0().ireturn().labelBinding(go);
+            }
+            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) { cb.with(e); }
+        };
+        return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+            x -> names.contains(x.methodName().stringValue()) && x.methodType().equalsString("()Z"), ct));
+    }
 }

@@ -346,6 +346,8 @@ final class Keys {
         r.key("stateParamMemo", FLAG, "false", CLIENT, false, "stateParamMemo: AI state scratch values are read without a new lambda per read, and a zombie keeps its last parameter map (the map lookup uses ecsLookupFast).");
         r.free("#\n# Lua VM (inspired by PZO). Same results as stock; off until a frame-log A/B sets a default.");
         r.key("luaStringFast", FLAG, "false", CLIENT, false, "luaStringFast: Lua string.find, match, gmatch and gsub take their position objects from the heap instead of a shared locked pool.");
+        r.free("#\n# Zombie memos, second batch.");
+        r.key("ragdollGate", FLAG, "false", CLIENT, false, "ragdollGate: the three ragdoll questions on a character answer false at once while no animation player holds a ragdoll controller.");
         r.reserved("serverPathfinding", SERVER);
         r.reserved("serverSqliteAsyncSave", SERVER);
         r.reserved("serverUdpBuffers", SERVER);

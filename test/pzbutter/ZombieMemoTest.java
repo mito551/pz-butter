@@ -16,6 +16,10 @@ final class ZombieMemoTest {
         renderLastRewrite();
         paramGetMatchesComputeIfAbsent();
         paramMemoRewrites();
+        ragdollLiveCounts();
+        ragdollZeroAnswersFalse();
+        ragdollWithControllerStock();
+        ragdollRewrites();
         isLocalSpTrue();
         isLocalMpInert();
     }
@@ -143,5 +147,32 @@ final class ZombieMemoTest {
         assert m.methods().stream().anyMatch(x -> x.methodName().equalsString("getStateMachineParams") && x.methodType().equalsString("(Ljava/lang/Class;)Ljava/util/Map;"));
         assert ZombieRewrites.paramMemo(z2, ClassLoader.getSystemClassLoader()) == null : "already there";
         Settings.load(SelfTest.write("enabled=true\n"));
+    }
+
+    static void ragdollLiveCounts() {
+        int base = ZombieMemo.RAGDOLL_LIVE.get();
+        Object c = new Object(), c2 = new Object();
+        ZombieMemo.ragdollChanged(c, null);
+        assert ZombieMemo.RAGDOLL_LIVE.get() == base + 1 : "null -> c";
+        ZombieMemo.ragdollChanged(c2, c);
+        assert ZombieMemo.RAGDOLL_LIVE.get() == base + 1 : "c -> c2";
+        ZombieMemo.ragdollChanged(null, c2);
+        assert ZombieMemo.RAGDOLL_LIVE.get() == base : "c -> null";
+        ZombieMemo.ragdollChanged(null, null);
+        assert ZombieMemo.RAGDOLL_LIVE.get() == base : "null -> null";
+    }
+
+    static void ragdollZeroAnswersFalse() { assert ZombieMemo.ragdollAnswer(0) == 0; }
+
+    static void ragdollWithControllerStock() { assert ZombieMemo.ragdollAnswer(1) == -1 && ZombieMemo.ragdollAnswer(5) == -1; }
+
+    static void ragdollRewrites() {
+        byte[] ap = FastTest.bytes("zombie/core/skinnedmodel/animation/AnimationPlayer.class");
+        byte[] a2 = ZombieRewrites.ragdollWrites(ap, ClassLoader.getSystemClassLoader());
+        assert a2 != null && count(a2, "pzbutter/ZombieMemo.ragdollChanged") == 2 : "both writers report";
+        byte[] gc = FastTest.bytes("zombie/characters/IsoGameCharacter.class");
+        byte[] g2 = ZombieRewrites.ragdollGate(gc, ClassLoader.getSystemClassLoader());
+        assert g2 != null && count(g2, "pzbutter/ZombieMemo.ragdollNone") == 3 : "three questions gated";
+        assert ZombieRewrites.ragdollWrites(gc, ClassLoader.getSystemClassLoader()) == null && ZombieRewrites.ragdollGate(ap, ClassLoader.getSystemClassLoader()) == null;
     }
 }

@@ -26,6 +26,8 @@ final class Rewrites {
         ALL.add(new R("luaStringFast", LuaRewrites.ALLOCS, false, LuaRewrites::stringFast));
         ALL.add(new R("stateParamMemo", "zombie/ai/State$Param", false, ZombieRewrites::paramGet));
         ALL.add(new R("stateParamMemo", ZombieRewrites.ZOMBIE, true, ZombieRewrites::paramMemo));
+        ALL.add(new R("ragdollGate", ZombieRewrites.ANIMPLAYER, false, ZombieRewrites::ragdollWrites));
+        ALL.add(new R("ragdollGate", "zombie/characters/IsoGameCharacter", false, ZombieRewrites::ragdollGate));
     }
 
     static List<R> forClass(String cls) {

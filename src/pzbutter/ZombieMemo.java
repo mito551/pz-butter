@@ -99,4 +99,20 @@ public final class ZombieMemo {
         if (v != null) m.put(key, v);
         return v;
     }
+
+    // ---- ragdollGate (B5) ----
+
+    /** Animation players that currently hold a ragdoll controller (any thread). */
+    static final java.util.concurrent.atomic.AtomicInteger RAGDOLL_LIVE = new java.util.concurrent.atomic.AtomicInteger();
+
+    /** AnimationPlayer's two writes of ragdollController (call site rewritten): keeps the count in step with the field. */
+    public static void ragdollChanged(Object next, Object old) {
+        if ((next != null) != (old != null)) RAGDOLL_LIVE.addAndGet(next != null ? 1 : -1);
+    }
+
+    /** True when no animation player holds a ragdoll controller: the three ragdoll questions are all false. */
+    public static boolean ragdollNone() { return RAGDOLL_LIVE.get() == 0; }
+
+    /** 0 = answer false, -1 = run stock. */
+    static int ragdollAnswer(int live) { return live == 0 ? 0 : -1; }
 }
