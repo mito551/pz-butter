@@ -15,6 +15,12 @@ final class LuaTickTest {
         tickEventSlots();
         tickNestedCallNotAHandler();
         tickAlreadySkippedNotMeasured();
+        staggerFlattensLoad();
+        staggerOffIdealFrame();
+        staggerWithinWindow();
+        rebalanceLpt();
+        costAwareWeights();
+        costAwareOffCountsOne();
         LuaTick.configure(0, Set.of(), 8, 0);   // leave it off for the later tests
     }
 
@@ -106,5 +112,96 @@ final class LuaTickTest {
         LuaTick.eventEnter(tick);
         assert !LuaTick.callEnter(new Object(), false) : "never measured as cheap: still unmeasured, runs";
         LuaTick.callExit(); LuaTick.eventExit();
+    }
+
+    // ---- C6 luaTickStagger, C7 luaTickCostAware ----
+
+    private static final long FRAME_NS = 16_666_667L;
+
+    /** Runs the dispatcher for the frames, handler h costing cost[h] ns; the due handlers of each frame are returned. */
+    private static java.util.List<int[]> simulate(int handlers, long[] cost, int frames) {
+        java.util.List<int[]> perFrame = new java.util.ArrayList<>();
+        for (int i = 0; i < frames; i++) {
+            long f = LuaTick.frame();
+            var ran = new java.util.ArrayList<Integer>();
+            for (int h = 0; h < handlers; h++) if (LuaTick.due(0, h, f)) { LuaTick.ran(0, h, cost[h]); ran.add(h); }
+            perFrame.add(ran.stream().mapToInt(Integer::intValue).toArray());
+            LuaTick.frameEnd((i + 1) * FRAME_NS);
+        }
+        return perFrame;
+    }
+
+    private static long[] costs(int n, long c) { long[] a = new long[n]; java.util.Arrays.fill(a, c); return a; }
+
+    private static void staggered(boolean on, boolean costAware) {
+        LuaTick.configure(15, Set.of("OnTick"), 8, 20_000);   // 60 fps / 15 Hz: every 4th frame
+        LuaTick.setStagger(on, costAware);
+    }
+
+    static void staggerFlattensLoad() {
+        staggered(false, false);
+        var plain = simulate(12, costs(12, 100_000), 400);
+        int plainMax = plain.stream().skip(40).mapToInt(a -> a.length).max().getAsInt();
+        assert plainMax == 12 : "without stagger all twelve land on the same frame: " + plainMax;
+        staggered(true, false);
+        var spread = simulate(12, costs(12, 100_000), 400);
+        int max = spread.stream().skip(40).mapToInt(a -> a.length).max().getAsInt();
+        assert max <= 4 : "twelve handlers every 4th frame: at most ceil(12/4)+1 per frame, got " + max;
+        LuaTick.configure(0, Set.of(), 8, 0);
+    }
+
+    static void staggerOffIdealFrame() {
+        staggered(true, false);
+        var frames = simulate(12, costs(12, 100_000), 200);
+        var last = new long[12];
+        boolean off = false;
+        for (int f = 0; f < frames.size(); f++) for (int h : frames.get(f)) { if (last[h] > 0 && f - last[h] != 4) off = true; last[h] = f; }
+        assert off : "a crowded ideal frame sends a handler to a neighbour";
+        LuaTick.configure(0, Set.of(), 8, 0);
+    }
+
+    static void staggerWithinWindow() {
+        staggered(true, false);
+        var frames = simulate(12, costs(12, 100_000), 600);
+        var last = new long[12];
+        java.util.Arrays.fill(last, -1);
+        for (int f = 0; f < frames.size(); f++) for (int h : frames.get(f)) {
+            if (last[h] >= 0 && f > 20) { long gap = f - last[h]; assert gap >= 2 && gap <= 6 && gap <= 8 : "gap " + gap + " is outside 4 +- 2 and the stale cap"; }
+            last[h] = f;
+        }
+        LuaTick.configure(0, Set.of(), 8, 0);
+    }
+
+    /** Four heavy and eight light handlers every 4th frame: after the re-placing no frame carries two heavy ones. */
+    static void rebalanceLpt() {
+        staggered(true, true);
+        long[] cost = new long[12];
+        for (int h = 0; h < 12; h++) cost[h] = h < 4 ? 1_000_000 : 100_000;
+        simulate(12, cost, 250);   // the 240th frame rebalanced
+        long f = LuaTick.frame();
+        int[] heavyPerFrame = new int[8];
+        for (int h = 0; h < 4; h++) { long d = LuaTick.dueFrameOf(0, h); assert d >= f : "due " + d + " from " + f; if (d - f < 8) heavyPerFrame[(int) (d - f)]++; }
+        for (int c : heavyPerFrame) assert c <= 1 : "heavy handlers share a frame: " + java.util.Arrays.toString(heavyPerFrame);
+        LuaTick.configure(0, Set.of(), 8, 0);
+    }
+
+    static void costAwareWeights() {
+        staggered(true, true);
+        // one heavy handler (1 ms) and four light ones (50 us): a light handler is placed away from the heavy one's frame
+        long[] cost = {1_000_000, 50_000, 50_000, 50_000, 50_000};
+        var frames = simulate(5, cost, 120);
+        int shared = 0, total = 0;
+        for (int f = 40; f < frames.size(); f++) { var a = frames.get(f); if (java.util.Arrays.stream(a).anyMatch(h -> h == 0)) { total++; if (a.length > 1) shared++; } }
+        assert total > 0 && shared * 3 <= total : "the heavy handler mostly runs alone: " + shared + " of " + total;
+        LuaTick.configure(0, Set.of(), 8, 0);
+    }
+
+    static void costAwareOffCountsOne() {
+        staggered(true, false);
+        long[] cost = {1_000_000, 50_000, 50_000, 50_000, 50_000};
+        var frames = simulate(5, cost, 120);
+        int max = frames.stream().skip(40).mapToInt(a -> a.length).max().getAsInt();
+        assert max <= 2 : "five handlers every 4th frame, equal weights: at most 2 per frame, got " + max;
+        LuaTick.configure(0, Set.of(), 8, 0);
     }
 }

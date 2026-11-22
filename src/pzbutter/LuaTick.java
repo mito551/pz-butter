@@ -17,6 +17,7 @@ final class LuaTick {
     private static final long EMPTY = -1L;
 
     private static int hz;
+    private static boolean stagger, costAware;
     private static int maxStale = 8;
     private static long cheapNs = 20_000L;
     private static String[] eventNames = new String[0];
@@ -34,6 +35,7 @@ final class LuaTick {
     // handler table: tab[3i] key (EMPTY when free), tab[3i+1] last-run frame, tab[3i+2] cost EWMA ns; flags[i]
     private static long[] tab = new long[3 * 64];
     private static int[] flags = new int[64];
+    private static long[] dueFrame = new long[64];   // stagger: the frame the handler is next due on
     private static int count;
 
     // event stack
@@ -60,11 +62,26 @@ final class LuaTick {
         long cheap = Settings.num("luaTickCheapUs", 20, 0, 10000) * 1000L;
         String[] mods = split(Settings.text("luaTickModsEveryFrame", ""));
         configure(hzv, new TreeSet<>(Arrays.asList(evs)), stale, cheap, mods);
+        stagger = Settings.flag("luaTickStagger");
+        costAware = Settings.flag("luaTickCostAware");
+    }
+
+    /** Test view: the frame the handler is next due on (stagger). */
+    static long dueFrameOf(int slot, int handler) {
+        int i = find(key(slot, handler), false);
+        return i < 0 ? -1 : dueFrame[i];
+    }
+
+    static void setStagger(boolean staggerOn, boolean costAwareOn) {
+        stagger = staggerOn;
+        costAware = costAwareOn;
     }
 
     static void configure(int hzNew, Set<String> ev, int stale, long cheap, String... mods) {
         reset();
         hz = hzNew;
+        stagger = false;
+        costAware = false;
         maxStale = Math.max(1, stale);
         cheapNs = cheap;
         eventNames = new TreeSet<>(ev).toArray(new String[0]);
@@ -78,6 +95,7 @@ final class LuaTick {
         havePrev = false;
         ringN = 0;
         clearTable();
+        loads = new Load[0];
         evTop = 0;
         callTop = 0;
         slotCache.clear();
@@ -95,6 +113,7 @@ final class LuaTick {
 
     static void frameEnd(long nowNs) {
         frame++;
+        if (stagger && guard.on && frame % REBALANCE == 0) for (int s = 0; s < eventNames.length; s++) rebalance(s);
         if (havePrev) {
             long dt = nowNs - prevNs;
             if (dt > 0) {
@@ -220,6 +239,7 @@ final class LuaTick {
                 tab[3 * i + 1] = 0;
                 tab[3 * i + 2] = 0;
                 flags[i] = 0;
+                dueFrame[i] = 0;
                 count++;
                 return i;
             }
@@ -228,11 +248,12 @@ final class LuaTick {
     }
 
     private static void grow() {
-        long[] old = tab;
+        long[] old = tab, oldDue = dueFrame;
         int[] oldF = flags;
         int oldCap = oldF.length, cap = oldCap * 2, mask = cap - 1;
         tab = new long[3 * cap];
         flags = new int[cap];
+        dueFrame = new long[cap];
         for (int i = 0; i < cap; i++) tab[3 * i] = EMPTY;
         for (int j = 0; j < oldCap; j++) {
             long k = old[3 * j];
@@ -243,6 +264,7 @@ final class LuaTick {
             tab[3 * i + 1] = old[3 * j + 1];
             tab[3 * i + 2] = old[3 * j + 2];
             flags[i] = oldF[j];
+            dueFrame[i] = oldDue[j];
         }
     }
 
@@ -259,11 +281,93 @@ final class LuaTick {
         int f = flags[i];
         boolean every = (f & (PINNED | EVERY)) != 0 || (f & MEASURED) == 0 || tab[3 * i + 2] < cheapNs;
         if (!every) {
-            int n = (int) Math.min(maxStale, Math.max(1L, Math.round(fps / hz)));
+            int n = spacing();
+            if (stagger) {
+                if (frameNo < dueFrame[i]) return false;
+                tab[3 * i + 1] = frameNo;
+                int window = Math.min(n / 2, maxStale - n);
+                long k = tab[3 * i];
+                dueFrame[i] = place((int) (k >>> 20), (int) (k & 0xFFFFF), frameNo + n, Math.max(0, window), weight(i), frameNo + 1);
+                return true;
+            }
             if (frameNo - tab[3 * i + 1] < n) return false;
         }
         tab[3 * i + 1] = frameNo;
         return true;
+    }
+
+    private static int spacing() {
+        return (int) Math.min(maxStale, Math.max(1L, Math.round(fps / hz)));
+    }
+
+    private static long weight(int i) {
+        return costAware ? Math.max(1L, tab[3 * i + 2]) : 1L;
+    }
+
+    // ---- luaTickStagger: projected load per future frame, per event slot ----
+
+    static final int REBALANCE = 240, LOAD_FRAMES = 1024;
+
+    private static final class Load {
+        final long[] v = new long[LOAD_FRAMES], tag = new long[LOAD_FRAMES];
+        long at(long f) { int j = (int) (f & (LOAD_FRAMES - 1)); return tag[j] == f ? v[j] : 0; }
+        void book(long f, long w) { int j = (int) (f & (LOAD_FRAMES - 1)); if (tag[j] != f) { tag[j] = f; v[j] = 0; } v[j] += w; }
+    }
+
+    private static Load[] loads = new Load[0];
+
+    private static Load load(int slot) {
+        if (slot >= loads.length) loads = Arrays.copyOf(loads, slot + 1);
+        Load l = loads[slot];
+        if (l == null) loads[slot] = l = new Load();
+        return l;
+    }
+
+    /**
+     * The frame a spaced handler runs next: the least loaded frame in ideal - window .. ideal + window (never before notBefore),
+     * ties to the frame nearest the ideal (the lower one first). Its weight is booked on that frame.
+     */
+    static long place(int slot, int handler, long ideal, int window, long weight, long notBefore) {
+        Load l = load(slot);
+        long lo = Math.max(ideal - window, notBefore), hi = Math.max(ideal + window, lo);
+        long best = -1, bestLoad = Long.MAX_VALUE;
+        for (long d = 0; ideal - d >= lo || ideal + d <= hi; d++) {
+            long f = ideal - d;
+            if (f >= lo && f <= hi && l.at(f) < bestLoad) { best = f; bestLoad = l.at(f); }
+            f = ideal + d;
+            if (d > 0 && f >= lo && f <= hi && l.at(f) < bestLoad) { best = f; bestLoad = l.at(f); }
+        }
+        if (best < 0) best = lo;
+        l.book(best, weight);
+        return best;
+    }
+
+    /** Every handler of the slot that waits for a future frame is placed again, heaviest first, into the least loaded frame of its next interval. */
+    static void rebalance(int slot) {
+        Load l = load(slot);
+        Arrays.fill(l.tag, -1);
+        int n = spacing();
+        int[] idx = new int[count];
+        int m = 0;
+        for (int i = 0; i < flags.length; i++) {
+            long k = tab[3 * i];
+            if (k == EMPTY || (int) (k >>> 20) != slot || (flags[i] & (PINNED | EVERY)) != 0 || (flags[i] & MEASURED) == 0 || tab[3 * i + 2] < cheapNs) continue;
+            if (dueFrame[i] <= frame) { l.book(Math.max(dueFrame[i], frame), weight(i)); continue; }   // runs this frame: keeps its place
+            idx[m++] = i;
+        }
+        final int[] order = Arrays.copyOf(idx, m);
+        if (costAware) {
+            Integer[] boxed = new Integer[m];
+            for (int j = 0; j < m; j++) boxed[j] = order[j];
+            Arrays.sort(boxed, (a, b) -> Long.compare(tab[3 * b + 2], tab[3 * a + 2]));
+            for (int j = 0; j < m; j++) order[j] = boxed[j];
+        }
+        for (int j = 0; j < m; j++) {
+            int i = order[j];
+            long k = tab[3 * i];
+            long hi = Math.max(frame + 1, Math.min(tab[3 * i + 1] + n + n / 2, tab[3 * i + 1] + maxStale));   // never later than a normal placement allows
+            dueFrame[i] = place(slot, (int) (k & 0xFFFFF), frame + 1, (int) (hi - frame - 1), weight(i), frame + 1);
+        }
     }
 
     private static void checkPath(int i, Object fn) {

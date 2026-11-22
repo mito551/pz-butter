@@ -365,6 +365,8 @@ final class Keys {
         r.key("luaPatternSingle", FLAG, "false", CLIENT, false, "luaPatternSingle: with luaPatternFast, a pattern that is one class item (for example %s+ or [%w_]) remembers its answer for each character below 256.");
         r.key("luaEventDispatchFast", FLAG, "false", CLIENT, false, "luaEventDispatchFast: the loop that calls an event's Lua handlers builds its profiler label only while the profiler runs and finds a handler's own list slot before searching the list.");
         r.key("luaJavaConvertCache", FLAG, "false", CLIENT, false, "luaJavaConvertCache: a Java result handed to Lua finds its converter from a per-class cache instead of a map lookup on every call; adding a converter drops the cache.");
+        r.key("luaTickStagger", FLAG, "false", CLIENT, false, "luaTickStagger: handlers that luaTickHz spaces out are placed on the least loaded frame near their ideal one, so the work spreads over the frames instead of landing together; every 240 frames the handlers are placed again, heaviest first.");
+        r.key("luaTickCostAware", FLAG, "false", CLIENT, false, "luaTickCostAware: with luaTickStagger, a handler weighs what it measured (not 1) when frames are balanced, and the re-placing goes heaviest first.");
         r.reserved("serverPathfinding", SERVER);
         r.reserved("serverSqliteAsyncSave", SERVER);
         r.reserved("serverUdpBuffers", SERVER);

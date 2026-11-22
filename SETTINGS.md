@@ -309,6 +309,8 @@ Off by default until a frame-log test sets a default.
 | `luaPatternSingle` | With `luaPatternFast`, a pattern that is one class item (for example `%s+` or `[%w_]`) remembers its answer for each character below 256. Inspired by PZO. |
 | `luaEventDispatchFast` | The loop that calls an event's Lua handlers builds its profiler label only while the profiler runs, and finds a handler's own list slot before searching the whole list after each call. Same handlers in the same order, including when a handler changes the list. Inspired by PZO. |
 | `luaJavaConvertCache` | A Java result handed to Lua finds its converter from a per-class cache instead of a map lookup on every call; adding a converter drops the cache. Same results. Inspired by PZO. |
+| `luaTickStagger` | With `luaTickHz`, handlers that are spaced out are placed on the least loaded frame near their ideal one instead of all landing on the same frames, and every 240 frames they are placed again, heaviest first. Inspired by PZO. |
+| `luaTickCostAware` | With `luaTickStagger`, a handler weighs what it measured (not 1) when frames are balanced, and the re-placing goes heaviest first. Inspired by PZO. |
 
 ### Dev keys
 
