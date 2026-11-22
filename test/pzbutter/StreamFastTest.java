@@ -16,6 +16,40 @@ final class StreamFastTest {
         kidsMemoClearedAtEnd();
         kidsMemoOtherThreadStock();
         kidsMemoEndOnThrow();
+        voronoiBitIdentical();
+        voronoiUnknownTypeStock();
+        voronoiRewrite();
+    }
+
+    static void voronoiBitIdentical() {
+        var types = zombie.iso.worldgen.zombie.ClosestSelectionType.values();
+        var r = new java.util.Random(9);
+        int cells = 0;
+        for (var type : types) for (int points : new int[] {1, 2, 3, 5, 8}) for (double scale : new double[] {0.7, 1, 3.5, 10, 64, 300}) {
+            long seed = r.nextLong();
+            var stock = new zombie.iso.worldgen.zombie.ZombieVoronoi(seed, points, type, scale, 0.5);
+            for (int c = 0; c < 6; c++) {
+                int cx = r.nextInt(80) - 20, cy = r.nextInt(80) - 20;
+                double[] want = stock.evaluateCellNoise(cx, cy), got = StreamFast.cellNoise(seed, points, type, scale, cx, cy);
+                assert got != null && want.length == got.length;
+                for (int i = 0; i < want.length; i++) assert Double.doubleToLongBits(want[i]) == Double.doubleToLongBits(got[i]) : type + " p" + points + " s" + scale + " cell " + cx + "," + cy + " i" + i + " " + want[i] + " " + got[i];
+                cells++;
+            }
+        }
+        assert cells >= 500 : cells;
+    }
+
+    static void voronoiUnknownTypeStock() {
+        assert StreamFast.cellNoise(1L, 3, (zombie.iso.worldgen.zombie.ClosestSelection) (x, y, l) -> 0.0, 10, 0, 0) == null : "a custom selection runs stock";
+        assert StreamFast.cellNoise(1L, 0, zombie.iso.worldgen.zombie.ClosestSelectionType.FIRST, 10, 0, 0) == null : "no points: stock (and its error)";
+        assert StreamFast.cellNoise(1L, 3, zombie.iso.worldgen.zombie.ClosestSelectionType.FIRST, 0, 0, 0) == null;
+    }
+
+    static void voronoiRewrite() {
+        var cl = ClassLoader.getSystemClassLoader();
+        byte[] tr = StreamRewrites.voronoi(FastTest.bytes(StreamRewrites.VORONOI + ".class"), cl);
+        assert tr != null && ZombieMemoTest.verified(tr);
+        assert StreamRewrites.voronoi(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null;
     }
 
     static void kidsMemoSameAnswer() {

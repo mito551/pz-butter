@@ -86,6 +86,39 @@ final class StreamRewrites {
         return seen[0] == 2 ? out : null;
     }
 
+    static final String VORONOI = "zombie/iso/worldgen/zombie/ZombieVoronoi";
+
+    /**
+     * D9 voronoiFast: evaluateCellNoise asks StreamFast.cellNoise before its sample loop; an answer replaces the loop (the cell cache
+     * handling after it stays), null runs the stock loop.
+     */
+    static byte[] voronoi(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(VORONOI)) return null;
+        ClassDesc sf = ClassDesc.of("pzbutter.StreamFast"), self = ClassDesc.of("zombie.iso.worldgen.zombie.ZombieVoronoi"), sel = ClassDesc.of("zombie.iso.worldgen.zombie.ClosestSelection");
+        int[] seen = {0};
+        java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
+            java.lang.classfile.Label after, stock;
+            int phase;   // 0: before Random is stored, 1: in the loop, 2: loop's goto seen, 3: done
+            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) {
+                if (phase == 2 && e instanceof java.lang.classfile.instruction.LoadInstruction) { cb.labelBinding(after); phase = 3; seen[0]++; }
+                cb.with(e);
+                if (phase == 0 && e instanceof java.lang.classfile.instruction.StoreInstruction st && st.slot() == 5) {
+                    after = cb.newLabel(); stock = cb.newLabel(); phase = 1;
+                    cb.aload(0).getfield(self, "seed", ConstantDescs.CD_long).aload(0).getfield(self, "numberPoints", ConstantDescs.CD_int)
+                        .aload(0).getfield(self, "closestPoint", sel).aload(0).getfield(self, "scale", ConstantDescs.CD_double).iload(1).iload(2)
+                        .invokestatic(sf, "cellNoise", MethodTypeDesc.of(ConstantDescs.CD_double.arrayType(), ConstantDescs.CD_long, ConstantDescs.CD_int, ConstantDescs.CD_Object,
+                            ConstantDescs.CD_double, ConstantDescs.CD_int, ConstantDescs.CD_int))
+                        .dup().ifnull(stock).astore(3).goto_(after).labelBinding(stock).pop();
+                }
+                if (phase == 1 && e instanceof java.lang.classfile.instruction.IncrementInstruction i && i.slot() == 6 && i.constant() == 1) phase = 2;
+            }
+        };
+        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+            x -> x.methodName().equalsString("evaluateCellNoise") && x.methodType().equalsString("(II)[D"), ct));
+        return seen[0] == 1 ? out : null;
+    }
+
     /** D8 worldgenPatternCache: canPlace(List, String) answers from StreamFast.canPlace. */
     static byte[] canPlace(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);

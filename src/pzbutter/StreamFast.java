@@ -8,6 +8,58 @@ import java.util.regex.Pattern;
 public final class StreamFast {
     private StreamFast() {}
 
+    // ---- D9 voronoiFast ----
+
+    /**
+     * ZombieVoronoi.evaluateCellNoise's 32 x 32 samples, each sector's points drawn once (same seeding, same draws) and the smallest and second
+     * smallest squared distance kept while scanning, instead of re-seeding nine sectors per sample and sorting boxed distances.
+     * Index i + 32 * j holds x sample i, y sample j, as stock. null: a closest-selection or parameters this does not handle (stock runs).
+     */
+    public static double[] cellNoise(long seed, int points, Object closest, double scale, int cx, int cy) {
+        int mode;
+        if (!(closest instanceof Enum<?> e)) return null;
+        switch (e.name()) {
+            case "FIRST": mode = 0; break;
+            case "SECOND": mode = 1; break;
+            case "SECOND_MINUS_FIRST": mode = 2; break;
+            default: return null;
+        }
+        if (points <= 0 || !(scale > 0) || Double.isInfinite(scale)) return null;
+        double[] xs = new double[32], ys = new double[32];
+        int lox = Integer.MAX_VALUE, hix = Integer.MIN_VALUE, loy = Integer.MAX_VALUE, hiy = Integer.MIN_VALUE;
+        for (int i = 0; i < 32; i++) {
+            xs[i] = (double) (i + cx * 32) / scale;
+            ys[i] = (double) (i + cy * 32) / scale;
+            if (Math.abs(xs[i]) > 1e8 || Math.abs(ys[i]) > 1e8) return null;
+            int fx = (int) Math.floor(xs[i]), fy = (int) Math.floor(ys[i]);
+            lox = Math.min(lox, fx - 1); hix = Math.max(hix, fx + 1); loy = Math.min(loy, fy - 1); hiy = Math.max(hiy, fy + 1);
+        }
+        int nx = hix - lox + 1, ny = hiy - loy + 1;
+        double[] pts = new double[nx * ny * points * 2];
+        java.util.Random rnd = new java.util.Random();
+        for (int sx = lox; sx <= hix; sx++) for (int sy = loy; sy <= hiy; sy++) {
+            rnd.setSeed((long) zombie.iso.worldgen.zombie.HashUtil.hash2D(seed, (long) sx, (long) sy));
+            int base = ((sx - lox) * ny + (sy - loy)) * points * 2;
+            for (int k = 0; k < points; k++) { pts[base + 2 * k] = rnd.nextDouble() + (double) sx; pts[base + 2 * k + 1] = rnd.nextDouble() + (double) sy; }
+        }
+        double[] out = new double[1024];
+        for (int i = 0; i < 32; i++) for (int j = 0; j < 32; j++) {
+            double x = xs[i], y = ys[j];
+            int fx = (int) Math.floor(x), fy = (int) Math.floor(y);
+            double m1 = Double.POSITIVE_INFINITY, m2 = Double.POSITIVE_INFINITY;
+            for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++) {
+                int base = ((fx + dx - lox) * ny + (fy + dy - loy)) * points * 2;
+                for (int k = 0; k < points; k++) {
+                    double ax = x - pts[base + 2 * k], ay = y - pts[base + 2 * k + 1];
+                    double d = ax * ax + ay * ay;
+                    if (d < m1) { m2 = m1; m1 = d; } else if (d < m2) m2 = d;
+                }
+            }
+            out[i + j * 32] = mode == 0 ? m1 : mode == 1 ? m2 : m2 - m1;
+        }
+        return out;
+    }
+
     // ---- D11 kidsRoomMemo ----
 
     private static final java.util.concurrent.atomic.AtomicReference<Thread> KIDS_OWNER = new java.util.concurrent.atomic.AtomicReference<>();

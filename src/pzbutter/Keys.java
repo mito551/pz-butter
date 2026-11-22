@@ -379,6 +379,7 @@ final class Keys {
         r.key("worldgenPatternCache", FLAG, "false", CLIENT, false, "worldgenPatternCache: the world generator's floor placement rules compile each pattern once instead of on every check.");
         r.key("zoneEdgePrefilter", FLAG, "false", CLIENT, false, "zoneEdgePrefilter: when map zones are tested against a chunk's sides, polygon edges far from the tested side skip the intersection arithmetic.");
         r.key("kidsRoomMemo", FLAG, "false", CLIENT, false, "kidsRoomMemo: while a house is being trashed during chunk generation, each room's 'is it a kids room' answer is scanned once instead of once per wall square.");
+        r.key("voronoiFast", FLAG, "false", CLIENT, false, "voronoiFast: the zombie-density noise of a map cell is computed once per sector instead of re-drawn nine times per sample (same numbers).");
         r.reserved("serverPathfinding", SERVER);
         r.reserved("serverSqliteAsyncSave", SERVER);
         r.reserved("serverUdpBuffers", SERVER);

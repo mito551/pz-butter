@@ -322,6 +322,7 @@ Off by default until a frame-log test sets a default.
 | `worldgenPatternCache` | The world generator's floor placement rules compile each pattern once instead of on every check. Same answers. Inspired by PZO. |
 | `zoneEdgePrefilter` | When map zones are tested against a chunk's sides, polygon edges far from the tested side skip the intersection arithmetic. Same answers. Inspired by PZO. |
 | `kidsRoomMemo` | While a house is being trashed during chunk generation, each room's 'is it a kids room' answer is scanned once instead of once per wall square. Same answers. Inspired by PZO. |
+| `voronoiFast` | The zombie-density noise of a map cell is computed once per sector instead of being re-drawn nine times per sample. The numbers are bit-identical to stock; it runs on the map loader threads during world load. Inspired by PZO. |
 
 ### Dev keys
 
