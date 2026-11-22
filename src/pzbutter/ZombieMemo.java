@@ -111,7 +111,10 @@ public final class ZombieMemo {
     }
 
     /** True when no animation player holds a ragdoll controller: the three ragdoll questions are all false. */
-    public static boolean ragdollNone() { return RAGDOLL_LIVE.get() == 0; }
+    public static boolean ragdollNone() { return ragdollWritesOk && RAGDOLL_LIVE.get() == 0; }
+
+    /** Set once the AnimationPlayer half of ragdollGate is installed: without it the live count is not kept, so the gate stays inert. */
+    static volatile boolean ragdollWritesOk;
 
     /** 0 = answer false, -1 = run stock. */
     static int ragdollAnswer(int live) { return live == 0 ? 0 : -1; }
@@ -246,6 +249,7 @@ public final class ZombieMemo {
         private long[] keys = new long[64];   // key + 1, 0 = empty
         private int n;
         long frame = Long.MIN_VALUE;
+        Object cell;
 
         static long key(int cx, int cy) { return (((long) cx) << 32 | (cy & 0xffffffffL)) + 1; }
 

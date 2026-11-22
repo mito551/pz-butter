@@ -801,6 +801,7 @@ public final class ZombiePatches {
     public static void statsInc(zombie.statistics.StatisticsManager mgr, zombie.statistics.StatisticType type,
                                 zombie.statistics.StatisticCategory cat, String name, float amount) {
         int w = -1;
+        if (!ZombieMemo.statsGuard.on && ZombieMemo.FOLD.open) statsEnd();   // the fold failed mid-loop: write back what it holds, then every add is stock
         if (ZombieMemo.statsGuard.on && ZombieMemo.FOLD.open) {
             try {
                 w = Threads.main() ? ZombieMemo.statWhich(name) : -1;
@@ -829,15 +830,15 @@ public final class ZombiePatches {
             if (zombie.network.GameServer.server || !Threads.main()) return false;
             ZombieMemo.ChunkSet set = ZombieMemo.VEHICLE_CHUNKS;
             long frame = zombie.MovingObjectUpdateScheduler.instance.getFrameCounter();
-            if (set.frame != frame) {
+            zombie.iso.IsoCell cell = zombie.iso.IsoWorld.instance.currentCell;
+            if (set.frame != frame || set.cell != cell) {   // a new world (cell) never reuses the old table, whatever the frame counter says
                 set.clear();
-                zombie.iso.IsoCell cell = zombie.iso.IsoWorld.instance.currentCell;
                 for (int i = 0; i < zombie.characters.IsoPlayer.numPlayers; i++) {
                     zombie.iso.IsoChunkMap map = cell.getChunkMap(i);
                     if (map.ignore) continue;
                     for (zombie.iso.IsoChunk ch : map.getChunks()) if (ch != null && !ch.vehicles.isEmpty()) set.add(ch.wx, ch.wy);
                 }
-                set.frame = frame;
+                set.frame = frame; set.cell = cell;
             }
             float x = c.getX(), y = c.getY();
             return set.emptyWindow(ZombieMemo.winLo(x, r), ZombieMemo.winLo(y, r), ZombieMemo.winHi(x, r), ZombieMemo.winHi(y, r));

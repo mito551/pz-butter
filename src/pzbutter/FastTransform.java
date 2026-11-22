@@ -24,6 +24,9 @@ final class FastTransform implements ClassFileTransformer {
     /** Per key: "on", "off" or "failed: <reason>". */
     static final Map<String, String> status = new ConcurrentHashMap<>();
 
+    /** "key|class" of the field-adding rewrites applied at a class's first definition. */
+    private static final Set<String> ADDED = ConcurrentHashMap.newKeySet();
+
     private static final String ECS = "zombie/characters/ecs/ECSComponent", PROFILER = "zombie/GameProfiler", PLAYER = "zombie/characters/IsoPlayer", SWITCH = "zombie/iso/objects/IsoLightSwitch", ANIM = "zombie/core/skinnedmodel/animation/AnimationPlayer",
         PUDDLE = "zombie/iso/IsoPuddles$RenderData", DEPTH = "zombie/iso/IsoDepthHelper";
 
@@ -44,11 +47,13 @@ final class FastTransform implements ClassFileTransformer {
             if (key != null) status.put(key, out != null ? "on" : "failed: method not found");
             for (Rewrites.R r : Rewrites.forClass(className)) {
                 if (!r.enabled()) continue;
-                if (r.addsFields() && redefining != null) { status.put(r.key(), "failed: loaded before premain"); continue; }
+                String id = r.key() + "|" + className;
+                // A field-adding rewrite works at the first definition only; a later retransform of a class we did add to must add the same members again.
+                if (r.addsFields() && redefining != null && !ADDED.contains(id)) { status.put(r.key(), "failed: loaded before premain"); continue; }
                 try {
                     byte[] o = r.fn().apply(out != null ? out : bytes, l);
                     status.put(r.key(), o != null ? "on" : "failed: method not found");
-                    if (o != null) out = o;
+                    if (o != null) { out = o; if (r.addsFields()) ADDED.add(id); }
                 } catch (Throwable t) { status.put(r.key(), "failed: " + t); Log.say("fastTransform " + r.key() + " " + t); }
             }
             return out;

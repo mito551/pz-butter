@@ -147,7 +147,9 @@ final class ZombieRewrites {
                 .invokestatic(ClassDesc.of("pzbutter.ZombieMemo"), "ragdollChanged", MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_Object, ConstantDescs.CD_Object));
             cb.with(e);
         };
-        return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(ct));
+        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(ct));
+        ZombieMemo.ragdollWritesOk = out != null;
+        return out;
     }
 
     /** B5b: isRagdoll, isRagdollSimulationActive and isFullyRagdolling return false at once while no controller exists. */

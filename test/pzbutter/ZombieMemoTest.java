@@ -48,6 +48,8 @@ final class ZombieMemoTest {
         zExtentsWidthLoopSame();
         typedMatchesParse();
         condRewrite();
+        ragdollGateNeedsWrites();
+        retransformKeepsAddedMembers();
         sepBlockedPerFrame();
         isLocalSpTrue();
         isLocalMpInert();
@@ -511,8 +513,8 @@ final class ZombieMemoTest {
         byte[] orig = FastTest.bytes("zombie/core/properties/PropertyContainer.class");
         byte[] tr = ZombieRewrites.surfaceWalk(orig, ClassLoader.getSystemClassLoader());
         assert tr != null && verified(tr);
-        assert count(tr, "gnu/trove/map/hash/TShortShortHashMap.forEachEntry") == count(orig, "gnu/trove/map/hash/TShortShortHashMap.forEachEntry") - 1
-            || count(tr, "zombie/core/properties/PropertyContainer.forEachEntry") == 0 : "no forEachEntry call left in initSurface";
+        assert count(orig, "zombie/core/properties/PropertyContainer.forEachEntry") == 1 && count(tr, "zombie/core/properties/PropertyContainer.forEachEntry") == 0
+            : "the one forEachEntry call in initSurface is gone";
         assert ZombieRewrites.surfaceWalk(tr, ClassLoader.getSystemClassLoader()) == null : "already rewritten (no lambda call left to replace)";
         assert ZombieRewrites.surfaceWalk(FastTest.bytes("zombie/characters/IsoZombie.class"), ClassLoader.getSystemClassLoader()) == null;
     }
@@ -559,6 +561,37 @@ final class ZombieMemoTest {
         assert tr != null && verified(tr);
         assert count(tr, "pzbutter/ZombiePatches.operand") == 1;
         assert ZombieRewrites.condOperand(FastTest.bytes("zombie/characters/IsoZombie.class"), ClassLoader.getSystemClassLoader()) == null;
+    }
+
+    /** Review fix: the ragdoll gate stays inert unless the AnimationPlayer half (the live count) is installed. */
+    static void ragdollGateNeedsWrites() {
+        boolean was = ZombieMemo.ragdollWritesOk;
+        try {
+            ZombieMemo.ragdollWritesOk = false;
+            assert !ZombieMemo.ragdollNone() : "no count kept: stock answers";
+            ZombieMemo.ragdollWritesOk = true;
+            assert ZombieMemo.ragdollNone() == (ZombieMemo.RAGDOLL_LIVE.get() == 0);
+            byte[] ap = FastTest.bytes("zombie/core/skinnedmodel/animation/AnimationPlayer.class");
+            ZombieMemo.ragdollWritesOk = false;
+            assert ZombieRewrites.ragdollWrites(ap, ClassLoader.getSystemClassLoader()) != null && ZombieMemo.ragdollWritesOk : "installing the writes opens the gate";
+            assert ZombieRewrites.ragdollWrites(FastTest.bytes("zombie/characters/IsoZombie.class"), ClassLoader.getSystemClassLoader()) == null : "another class is not this rewrite";
+        } finally { ZombieMemo.ragdollWritesOk = was; }
+    }
+
+    /** Review fix: a field-adding rewrite is applied again when a class we added to is retransformed; a class loaded before us still fails. */
+    static void retransformKeepsAddedMembers() throws Exception {
+        java.io.File f = SelfTest.write("enabled=true\necsValuesCache=true\n");
+        Settings.load(f);
+        try {
+            byte[] bytes = FastTest.bytes("zombie/characters/ecs/ECSEntity.class");
+            FastTransform t = new FastTransform();
+            byte[] first = t.transform(null, ClassLoader.getSystemClassLoader(), "zombie/characters/ecs/ECSEntity", null, null, bytes);
+            assert first != null && count(first, "pzbutter/ZombieMemo.ecsVisit") == 1 : "first definition rewritten";
+            byte[] again = t.transform(null, ClassLoader.getSystemClassLoader(), "zombie/characters/ecs/ECSEntity", Object.class, null, bytes);
+            assert again != null && count(again, "pzbutter/ZombieMemo.ecsVisit") == 1 : "retransform adds the same members again";
+            byte[] never = t.transform(null, ClassLoader.getSystemClassLoader(), "zombie/iso/IsoObject", Object.class, null, FastTest.bytes("zombie/iso/IsoObject.class"));
+            assert never == null : "a class loaded before premain stays unrewritten";
+        } finally { Settings.load(SelfTest.write("enabled=true\n")); }
     }
 
     static void sepBlockedPerFrame() {
