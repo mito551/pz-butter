@@ -649,4 +649,36 @@ final class ZombieRewrites {
         return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("calculateZExtentsForChunkMap"), ct));
     }
+
+    static final String COND = "zombie/characters/action/conditions/CharacterVariableCondition";
+
+    /**
+     * B20: CharacterVariableCondition.resolveValue reads a boolean or int animation variable through its typed getter
+     * (ZombiePatches.operand) before the stock getValueString + parseValue path. The nested lookup's private field is read through
+     * the nest (same access the class already has for the nested class).
+     */
+    static byte[] condOperand(byte[] classFile, ClassLoader loader) {
+        ClassModel m = java.lang.classfile.ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(COND)) return null;
+        String d = "(Ljava/lang/Object;Lzombie/core/skinnedmodel/advancedanimation/IAnimationVariableSource;)Ljava/lang/Object;";
+        if (m.methods().stream().noneMatch(x -> x.methodName().equalsString("resolveValue") && x.methodType().equalsString(d))) return null;
+        if (m.methods().stream().noneMatch(x -> x.methodName().equalsString("parseValue") && x.methodType().equalsString("(Ljava/lang/String;Z)Ljava/lang/Object;"))) return null;
+        String adv = "zombie.core.skinnedmodel.advancedanimation.";
+        ClassDesc cond = ClassDesc.of("zombie.characters.action.conditions.CharacterVariableCondition"), lk = ClassDesc.of("zombie.characters.action.conditions.CharacterVariableCondition$CharacterVariableLookup"),
+            ref = ClassDesc.of(adv + "AnimationVariableReference"), src = ClassDesc.of(adv + "IAnimationVariableSource"), slot = ClassDesc.of(adv + "IAnimationVariableSlot");
+        return FastTransform.replaceBody(m, loader, "resolveValue", d, cb -> {
+            java.lang.classfile.Label other = cb.newLabel(), have = cb.newLabel(), stock = cb.newLabel(), nul = cb.newLabel();
+            cb.aload(0).instanceOf(lk).ifeq(other)
+                .aload(0).checkcast(lk).getfield(lk, "variableReference", ref).aload(1)
+                .invokevirtual(ref, "getVariable", MethodTypeDesc.of(slot, src)).astore(2)
+                .aload(2).ifnonnull(have).aconst_null().areturn()
+                .labelBinding(have).aload(2).invokestatic(ClassDesc.of("pzbutter.ZombiePatches"), "operand", MethodTypeDesc.of(ConstantDescs.CD_Object, slot))
+                .dup().ifnull(stock).areturn()
+                .labelBinding(stock).pop().aload(2).invokeinterface(slot, "getValueString", MethodTypeDesc.of(ConstantDescs.CD_String)).astore(3)
+                .aload(3).ifnull(nul).aload(3).iconst_0()
+                .invokestatic(cond, "parseValue", MethodTypeDesc.of(ConstantDescs.CD_Object, ConstantDescs.CD_String, ConstantDescs.CD_boolean)).areturn()
+                .labelBinding(nul).aconst_null().areturn()
+                .labelBinding(other).aload(0).areturn();
+        });
+    }
 }

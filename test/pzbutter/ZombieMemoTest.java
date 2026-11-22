@@ -46,6 +46,8 @@ final class ZombieMemoTest {
         ecsRewrites();
         surfaceWalkRewrite();
         zExtentsWidthLoopSame();
+        typedMatchesParse();
+        condRewrite();
         isLocalSpTrue();
         isLocalMpInert();
     }
@@ -524,5 +526,37 @@ final class ZombieMemoTest {
         assert reads.applyAsLong(orig) == 2 && reads.applyAsLong(tr) == 0 : "both bounds now read the width";
         assert ZombieRewrites.chunkExtents(tr, ClassLoader.getSystemClassLoader()) == null : "already rewritten";
         assert ZombieRewrites.chunkExtents(FastTest.bytes("zombie/characters/IsoZombie.class"), ClassLoader.getSystemClassLoader()) == null;
+    }
+
+    /** The typed operand equals the game's own print-and-parse (parseValue run by reflection) for booleans and ints; skipped if the class will not load headless. */
+    static void typedMatchesParse() {
+        assert ZombieMemo.typedOperand(0, true, 5) == null && ZombieMemo.typedOperand(3, true, 5) == null : "float/string/other slots take the stock path";
+        assert ZombieMemo.typedOperand(1, true, 0).equals(Boolean.TRUE) && ZombieMemo.typedOperand(1, false, 0).equals(Boolean.FALSE);
+        assert ZombieMemo.typedOperand(2, false, -7).equals(7) && ZombieMemo.typedOperand(2, false, 7).equals(7) && ZombieMemo.typedOperand(2, false, 0).equals(0);
+        assert ZombieMemo.typedOperand(2, false, Integer.MIN_VALUE).equals(Integer.MIN_VALUE) : "abs(MIN) is MIN, as the parser's overflow gives";
+        java.lang.reflect.Method parse;
+        try {
+            parse = Class.forName("zombie.characters.action.conditions.CharacterVariableCondition").getDeclaredMethod("parseValue", String.class, boolean.class);
+            parse.setAccessible(true);
+            parse.invoke(null, "1", false);
+        } catch (Throwable t) {
+            System.out.println("[test] CharacterVariableCondition.parseValue: game class not usable headless, skipped (" + t.getClass().getSimpleName() + ")");
+            return;
+        }
+        try {
+            int[] vals = {0, 1, -1, 9, -9, 10, 99, -100, 12345, -98765, 2147483647, -2147483647, Integer.MIN_VALUE};
+            for (int v : vals) assert parse.invoke(null, String.valueOf(v), false).equals(ZombieMemo.typedOperand(2, false, v)) : "int " + v;
+            java.util.Random r = new java.util.Random(3);
+            for (int i = 0; i < 20000; i++) { int v = r.nextInt(); assert parse.invoke(null, Integer.toString(v), false).equals(ZombieMemo.typedOperand(2, false, v)) : "int " + v; }
+            assert parse.invoke(null, "true", false).equals(ZombieMemo.typedOperand(1, true, 0)) && parse.invoke(null, "false", false).equals(ZombieMemo.typedOperand(1, false, 0));
+        } catch (ReflectiveOperationException e) { throw new AssertionError(e); }
+    }
+
+    static void condRewrite() {
+        byte[] orig = FastTest.bytes("zombie/characters/action/conditions/CharacterVariableCondition.class");
+        byte[] tr = ZombieRewrites.condOperand(orig, ClassLoader.getSystemClassLoader());
+        assert tr != null && verified(tr);
+        assert count(tr, "pzbutter/ZombiePatches.operand") == 1;
+        assert ZombieRewrites.condOperand(FastTest.bytes("zombie/characters/IsoZombie.class"), ClassLoader.getSystemClassLoader()) == null;
     }
 }

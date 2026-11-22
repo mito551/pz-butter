@@ -8,7 +8,7 @@ public final class ZombieMemo {
 
     static final Guard isLocalGuard = new Guard("isLocalFast");
 
-    static void init() { isLocalGuard.arm(); paramGuard.arm(); renderGuard.arm(); propGuard.arm(); statsGuard.arm(); nearGuard.arm(); vehicleGuard.arm(); }
+    static void init() { isLocalGuard.arm(); paramGuard.arm(); renderGuard.arm(); propGuard.arm(); statsGuard.arm(); nearGuard.arm(); vehicleGuard.arm(); condGuard.arm(); }
 
     // ---- actionGroupCache (B1) ----
 
@@ -344,6 +344,18 @@ public final class ZombieMemo {
     public static Object handleGet(String name) { return name == null ? null : HANDLES.get(name); }
 
     public static void handleStore(Object handle, String name) { if (handle != null && name != null) HANDLES.putIfAbsent(name, handle); }
+
+    // ---- actionConditionFast (B20) ----
+
+    static final Guard condGuard = new Guard("actionConditionFast");
+
+    /**
+     * The operand value the stock string-print-and-parse gives for a typed slot: kind 1 = boolean slot ("true"/"false" parse to a Boolean),
+     * kind 2 = int slot (the parser drops the sign, so Math.abs, boxed like the parser's Integer.valueOf). Any other kind: null = stock path.
+     */
+    public static Object typedOperand(int kind, boolean b, int i) {
+        return kind == 1 ? (Object) Boolean.valueOf(b) : kind == 2 ? (Object) Integer.valueOf(Math.abs(i)) : null;
+    }
 
     // ---- ecsValuesCache (B9) ----
 

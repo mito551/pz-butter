@@ -859,4 +859,20 @@ public final class ZombiePatches {
             return ZombieMemo.circleMissesSegment(v.getX(), v.getY(), ZombieMemo.vehicleRadius(e.x, e.z, c.x, c.z), ax, ay, bx, by);
         } catch (Throwable t) { ZombieMemo.vehicleGuard.fail(t); return false; }
     }
+
+    // ---- actionConditionFast (B20) ----
+
+    /**
+     * The typed operand of an action condition's animation variable (the rewritten CharacterVariableCondition.resolveValue asks first):
+     * a boolean or int slot is read by its typed getter, anything else returns null and takes the stock print-and-parse path.
+     */
+    public static Object operand(zombie.core.skinnedmodel.advancedanimation.IAnimationVariableSlot slot) {
+        if (!ZombieMemo.condGuard.on) return null;
+        try {
+            zombie.core.skinnedmodel.advancedanimation.AnimationVariableType t = slot.getType();
+            if (t == zombie.core.skinnedmodel.advancedanimation.AnimationVariableType.Boolean) return ZombieMemo.typedOperand(1, slot.getValueBool(), 0);
+            if (t == zombie.core.skinnedmodel.advancedanimation.AnimationVariableType.Int) return ZombieMemo.typedOperand(2, false, slot.getValueInt());
+            return null;
+        } catch (Throwable e) { ZombieMemo.condGuard.fail(e); return null; }
+    }
 }
