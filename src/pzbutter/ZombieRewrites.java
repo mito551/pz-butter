@@ -594,6 +594,7 @@ final class ZombieRewrites {
      * B18: PropertyContainer.initSurface walks the map's own state/key/value arrays and calls its per-entry lambda body directly,
      * instead of forEachEntry with a capturing lambda (one allocation per call). Same walk as TShortShortHashMap.forEachEntry.
      * Not built: the spec's per-thread accumulator and publish-last (they apply with the flag on or off).
+     * (chunkMapFast, B19, is below this method.)
      */
     static byte[] surfaceWalk(byte[] classFile, ClassLoader loader) {
         ClassModel m = java.lang.classfile.ClassFile.of().parse(classFile);
@@ -621,5 +622,31 @@ final class ZombieRewrites {
         };
         return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("initSurface"), ct));
+    }
+
+    /**
+     * B19 (extents half): IsoChunkMap.calculateZExtentsForChunkMap loops the chunk grid up to chunksSwapA.length (width squared) on each
+     * axis; getChunk(x, y) answers null for anything at or past chunkGridWidth, so the loops stop at chunkGridWidth instead (same result,
+     * width squared fewer calls). The getGridSquareDirect inlining of the spec is not built: the JIT inlines those small helpers itself.
+     */
+    static byte[] chunkExtents(byte[] classFile, ClassLoader loader) {
+        ClassModel m = java.lang.classfile.ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals("zombie/iso/IsoChunkMap")) return null;
+        var mm = m.methods().stream().filter(x -> x.methodName().equalsString("calculateZExtentsForChunkMap") && x.methodType().equalsString("()V")).findFirst().orElse(null);
+        if (mm == null || mm.code().isEmpty()) return null;
+        java.util.function.Predicate<java.lang.classfile.CodeElement> arr = e -> e instanceof java.lang.classfile.instruction.FieldInstruction f && f.opcode() == java.lang.classfile.Opcode.GETFIELD
+            && f.name().equalsString("chunksSwapA");
+        if (mm.code().get().elementList().stream().filter(arr).count() != 2) return null;
+        ClassDesc icm = ClassDesc.of("zombie.iso.IsoChunkMap");
+        CodeTransform ct = new CodeTransform() {
+            boolean dropLen;
+            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) {
+                if (dropLen && e instanceof java.lang.classfile.instruction.OperatorInstruction o && o.opcode() == java.lang.classfile.Opcode.ARRAYLENGTH) { dropLen = false; return; }
+                if (arr.test(e)) { cb.pop().getstatic(icm, "chunkGridWidth", ConstantDescs.CD_int); dropLen = true; return; }
+                cb.with(e);
+            }
+        };
+        return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+            x -> x.methodName().equalsString("calculateZExtentsForChunkMap"), ct));
     }
 }

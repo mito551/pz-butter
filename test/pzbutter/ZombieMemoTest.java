@@ -45,6 +45,7 @@ final class ZombieMemoTest {
         ecsVisitOrderMatchesIterator();
         ecsRewrites();
         surfaceWalkRewrite();
+        zExtentsWidthLoopSame();
         isLocalSpTrue();
         isLocalMpInert();
     }
@@ -511,5 +512,17 @@ final class ZombieMemoTest {
             || count(tr, "zombie/core/properties/PropertyContainer.forEachEntry") == 0 : "no forEachEntry call left in initSurface";
         assert ZombieRewrites.surfaceWalk(tr, ClassLoader.getSystemClassLoader()) == null : "already rewritten (no lambda call left to replace)";
         assert ZombieRewrites.surfaceWalk(FastTest.bytes("zombie/characters/IsoZombie.class"), ClassLoader.getSystemClassLoader()) == null;
+    }
+
+    static void zExtentsWidthLoopSame() {
+        byte[] orig = FastTest.bytes("zombie/iso/IsoChunkMap.class");
+        byte[] tr = ZombieRewrites.chunkExtents(orig, ClassLoader.getSystemClassLoader());
+        assert tr != null && verified(tr);
+        java.util.function.ToLongFunction<byte[]> reads = b -> java.lang.classfile.ClassFile.of().parse(b).methods().stream()
+            .filter(mm -> mm.methodName().equalsString("calculateZExtentsForChunkMap")).flatMap(mm -> mm.code().stream()).flatMap(c -> c.elementList().stream())
+            .filter(e -> e instanceof java.lang.classfile.instruction.FieldInstruction f && f.name().equalsString("chunksSwapA")).count();
+        assert reads.applyAsLong(orig) == 2 && reads.applyAsLong(tr) == 0 : "both bounds now read the width";
+        assert ZombieRewrites.chunkExtents(tr, ClassLoader.getSystemClassLoader()) == null : "already rewritten";
+        assert ZombieRewrites.chunkExtents(FastTest.bytes("zombie/characters/IsoZombie.class"), ClassLoader.getSystemClassLoader()) == null;
     }
 }

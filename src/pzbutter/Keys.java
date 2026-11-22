@@ -357,6 +357,7 @@ final class Keys {
         r.key("lookupMemo", FLAG, "false", CLIENT, false, "lookupMemo: clothing guid/path lookups and animation variable handle lookups are remembered per exact spelling in front of the case-insensitive tree.");
         r.key("ecsValuesCache", FLAG, "false", CLIENT, false, "ecsValuesCache: an object's ECS components are visited from a cached array of the map's values (rebuilt after a component is added or removed) instead of a fresh iterator each visit.");
         r.key("propertySurfaceNoAlloc", FLAG, "false", CLIENT, false, "propertySurfaceNoAlloc: a tile property container works out its surface values by walking the map's arrays directly instead of through a lambda it allocates per call.");
+        r.key("chunkMapFast", FLAG, "false", CLIENT, false, "chunkMapFast: the chunk map's height-range recompute loops over the grid width on each axis instead of the chunk array length (width squared).");
         r.reserved("serverPathfinding", SERVER);
         r.reserved("serverSqliteAsyncSave", SERVER);
         r.reserved("serverUdpBuffers", SERVER);
