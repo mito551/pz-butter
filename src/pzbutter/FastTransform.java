@@ -100,7 +100,7 @@ final class FastTransform implements ClassFileTransformer {
     }
 
     /** The class with the one method's body replaced by what emit writes; null when the method is missing. */
-    private static byte[] replaceBody(ClassModel m, ClassLoader loader, String name, String desc, java.util.function.Consumer<CodeBuilder> emit) {
+    static byte[] replaceBody(ClassModel m, ClassLoader loader, String name, String desc, java.util.function.Consumer<CodeBuilder> emit) {
         if (m.methods().stream().noneMatch(mm -> mm.methodName().equalsString(name) && mm.methodType().equalsString(desc))) return null;
         CodeTransform ct = new CodeTransform() {
             @Override public void atStart(CodeBuilder cb) { emit.accept(cb); }
