@@ -8,6 +8,7 @@ PresentLog
 LimiterSleep
 SlackWork
 LuaTick
+JvmJson
 CpuPatches
 RenderIdle
 InputLatch

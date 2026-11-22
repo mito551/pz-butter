@@ -22,6 +22,7 @@ final class Features {
         row("LimiterSleep", LimiterSleep::init),
 row("SlackWork", SlackWork::init),
 row("LuaTick", LuaTick::init),
+row("JvmJson", JvmJson::init),
         row("CpuPatches", CpuPatches::init),
         row("RenderIdle", RenderIdle::init),
         row("InputLatch", InputLatch::init),
