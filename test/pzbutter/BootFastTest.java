@@ -15,6 +15,51 @@ final class BootFastTest {
         packIndexStaleKeyMisses();
         packIndexCorruptFileMisses();
         packV1Untouched();
+        introGateLoadedShows();
+        introGateMpInert();
+        autoContinueTable();
+        noClickMpInert();
+        gateRewrites();
+    }
+
+    static void introGateLoadedShows() {
+        var saved = BootFast.mp;
+        BootFast.mp = () -> false;
+        BootFast.noIntro = true;
+        assert !BootFast.introGate(true) : "a loaded new game counts as continued: the prompt shows";
+        BootFast.noIntro = false;
+        assert BootFast.introGate(true) && !BootFast.introGate(false) : "off: the stock value";
+        BootFast.mp = saved;
+    }
+
+    static void introGateMpInert() {
+        var saved = BootFast.mp;
+        BootFast.mp = () -> true;
+        BootFast.noIntro = true;
+        assert BootFast.introGate(true) : "multiplayer keeps the stock intro wait";
+        BootFast.noIntro = false;
+        BootFast.mp = saved;
+    }
+
+    static void autoContinueTable() {
+        // enabled, playerCreated, newGame, introTime, tutorial, noIntroWait, mp
+        assert BootFast.autoContinue(true, true, false, 0, false, false, false) : "a continued game goes straight in";
+        assert !BootFast.autoContinue(true, true, true, 5, false, false, false) : "a new game waits for the intro";
+        assert BootFast.autoContinue(true, true, true, 33, false, false, false) && BootFast.autoContinue(true, true, true, 0, true, false, false) && BootFast.autoContinue(true, true, true, 0, false, true, false);
+        assert !BootFast.autoContinue(false, true, false, 0, false, false, false) && !BootFast.autoContinue(true, false, false, 0, false, false, false) : "off, or no player yet";
+    }
+
+    static void noClickMpInert() {
+        assert !BootFast.autoContinue(true, true, false, 99, true, true, true);
+    }
+
+    static void gateRewrites() {
+        var cl = ClassLoader.getSystemClassLoader();
+        byte[] a = BootRewrites.introWait(FastTest.bytes(BootRewrites.GLS + ".class"), cl);
+        assert a != null && ZombieMemoTest.verified(a);
+        byte[] b = BootRewrites.noClick(FastTest.bytes(BootRewrites.GLS + ".class"), cl);
+        assert b != null && ZombieMemoTest.verified(b);
+        assert BootRewrites.noClick(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null;
     }
 
     private static java.nio.file.Path tmp() throws Exception { return java.nio.file.Files.createTempDirectory("pzbpack"); }

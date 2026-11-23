@@ -390,6 +390,8 @@ final class Keys {
         r.key("depthMapFast", FLAG, "false", CLIENT, false, "depthMapFast: a tile's depth values are read from the decoded page one row at a time instead of one pixel at a time.");
         r.key("pngPaethFast", FLAG, "false", CLIENT, false, "pngPaethFast: PNG decoding unfilters Paeth rows of four-byte pixels with the neighbours in locals, and copies palette images through a 256-entry table, one line at a time.");
         r.key("packIndex", FLAG, "false", CLIENT, false, "packIndex: the end of each page of an old-format texture pack is remembered in a small file in the cache, so later boots seek to it instead of reading the page byte by byte.");
+        r.key("noIntroWait", FLAG, "false", CLIENT, false, "noIntroWait: the click-to-start prompt of a new game appears as soon as the world is loaded instead of after the 33 s intro (single player).");
+        r.key("noClickToStart", FLAG, "false", CLIENT, false, "noClickToStart: the loading screen goes into the world by itself once loading is done, instead of waiting for a click (single player; a new game still waits for the intro unless noIntroWait is on).");
         r.reserved("serverPathfinding", SERVER);
         r.reserved("serverSqliteAsyncSave", SERVER);
         r.reserved("serverUdpBuffers", SERVER);

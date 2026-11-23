@@ -44,6 +44,61 @@ final class BootRewrites {
         return seen[0] == 1 ? out : null;
     }
 
+    static final String GLS = "zombie/gameStates/GameLoadingState";
+
+    /** E17 noIntroWait: in render, the "newGame" read of the prompt gate (after "done" and "playerCreated") goes through BootFast.introGate. */
+    static byte[] introWait(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(GLS)) return null;
+        ClassDesc bf = ClassDesc.of("pzbutter.BootFast");
+        int[] seen = {0};
+        java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
+            int state;   // 1: getstatic playerCreated, 2: its ifeq
+            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) {
+                cb.with(e);
+                if (e instanceof java.lang.classfile.PseudoInstruction) return;
+                if (e instanceof java.lang.classfile.instruction.FieldInstruction f && f.opcode() == java.lang.classfile.Opcode.GETSTATIC && f.name().equalsString("playerCreated")) { state = 1; return; }
+                if (state == 1 && e instanceof java.lang.classfile.instruction.BranchInstruction b && b.opcode() == java.lang.classfile.Opcode.IFEQ) { state = 2; return; }
+                if (state == 2 && e instanceof java.lang.classfile.instruction.FieldInstruction f && f.opcode() == java.lang.classfile.Opcode.GETSTATIC && f.name().equalsString("newGame")) {
+                    cb.invokestatic(bf, "introGate", MethodTypeDesc.of(ConstantDescs.CD_boolean, ConstantDescs.CD_boolean));
+                    seen[0]++;
+                }
+                state = 0;
+            }
+        };
+        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+            x -> x.methodName().equalsString("render") && x.methodType().equalsString("()V"), ct));
+        return seen[0] == 1 ? out : null;
+    }
+
+    /** E18 noClickToStart: update's "showedClickToSkip" wait is preceded by the early continue (prompt flag set, force flag cleared, Continue). */
+    static byte[] noClick(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(GLS)) return null;
+        ClassDesc bf = ClassDesc.of("pzbutter.BootFast"), self = ClassDesc.of("zombie.gameStates.GameLoadingState"), core = ClassDesc.of("zombie.core.Core"),
+            action = ClassDesc.of("zombie.gameStates.GameStateMachine$StateAction");
+        int[] seen = {0};
+        java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
+            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) {
+                if (seen[0] == 0 && e instanceof java.lang.classfile.instruction.FieldInstruction f && f.opcode() == java.lang.classfile.Opcode.GETSTATIC && f.name().equalsString("showedClickToSkip")) {
+                    seen[0]++;
+                    java.lang.classfile.Label stock = cb.newLabel();
+                    cb.getstatic(self, "playerCreated", ConstantDescs.CD_boolean).getstatic(self, "newGame", ConstantDescs.CD_boolean)
+                      .aload(0).getfield(self, "time", ConstantDescs.CD_float)
+                      .invokestatic(core, "getInstance", MethodTypeDesc.of(core)).invokevirtual(core, "isTutorial", MethodTypeDesc.of(ConstantDescs.CD_boolean))
+                      .invokestatic(bf, "autoContinueNow", MethodTypeDesc.of(ConstantDescs.CD_boolean, ConstantDescs.CD_boolean, ConstantDescs.CD_boolean, ConstantDescs.CD_float, ConstantDescs.CD_boolean))
+                      .ifeq(stock)
+                      .iconst_1().putstatic(self, "showedClickToSkip", ConstantDescs.CD_boolean).aload(0).iconst_0().putfield(self, "forceDone", ConstantDescs.CD_boolean)
+                      .getstatic(action, "Continue", action).areturn().labelBinding(stock);
+                }
+                cb.with(e);
+            }
+        };
+        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+            x -> x.methodName().equalsString("update") && x.methodType().equalsString("()Lzombie/gameStates/GameStateMachine$StateAction;"), ct));
+        return seen[0] == 1 ? out : null;
+    }
+
     static final String TPD = "zombie/fileSystem/TexturePackDevice";
 
     /**

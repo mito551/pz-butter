@@ -6,6 +6,39 @@ import java.nio.ByteBuffer;
 public final class BootFast {
     private BootFast() {}
 
+    // ---- E17 noIntroWait, E18 noClickToStart ----
+
+    static volatile boolean noIntro, noClick;
+
+    static void init() {
+        noIntro = Settings.flag("noIntroWait");
+        noClick = Settings.flag("noClickToStart");
+    }
+
+    private static boolean multiplayer() { return mp.getAsBoolean(); }
+
+    /** True on a multiplayer client or server, or when that cannot be read. A test seam: the game's network classes do not initialise headless. */
+    static java.util.function.BooleanSupplier mp = () -> {
+        try { return zombie.network.GameClient.client || zombie.network.GameServer.server; } catch (Throwable t) { return true; }
+    };
+
+    /** GameLoadingState.render's prompt gate reads "newGame": with noIntroWait a loaded new game counts as a continued one (single player). */
+    public static boolean introGate(boolean newGame) {
+        return newGame && !(noIntro && !multiplayer());
+    }
+
+    /**
+     * GameLoadingState.update, after loading is done, the streamer is idle and the animations are loaded: continue into the world without
+     * the click. The same conditions as the click prompt: not a new game, or the 33 s intro is over, or a tutorial, or noIntroWait.
+     */
+    static boolean autoContinue(boolean enabled, boolean playerCreated, boolean newGame, float introTime, boolean tutorial, boolean noIntroWait, boolean mp) {
+        return enabled && !mp && playerCreated && (!newGame || introTime >= 33.0f || tutorial || noIntroWait);
+    }
+
+    public static boolean autoContinueNow(boolean playerCreated, boolean newGame, float introTime, boolean tutorial) {
+        return autoContinue(noClick, playerCreated, newGame, introTime, tutorial, noIntro, multiplayer());
+    }
+
     // ---- E9 packIndex ----
 
     /** The end offset of each page of one version-0 texture pack, kept in <cache>/packs/<pack>.idx (magic, version, size, mtime, entries). */
