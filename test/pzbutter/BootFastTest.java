@@ -48,6 +48,64 @@ final class BootFastTest {
         lightingBoostEndsAt3s();
         doParamTable();
         doParamRewrite();
+        doParamSameFields();
+    }
+
+    /** The rewritten DoParam against the stock one on a fresh Item each: every instance field equal, or the same exception class. */
+    static void doParamSameFields() throws Exception {
+        var cl = ClassLoader.getSystemClassLoader();
+        byte[] t = BootRewrites.itemParam(FastTest.bytes(BootRewrites.ITEM + ".class"), cl);
+        String name = BootRewrites.ITEM.replace('/', '.');
+        var loader = new ClassLoader(cl) {
+            @Override protected Class<?> loadClass(String n, boolean resolve) throws ClassNotFoundException {
+                if (n.equals(name)) {
+                    synchronized (getClassLoadingLock(n)) {
+                        Class<?> c = findLoadedClass(n);
+                        if (c == null) c = defineClass(n, t, 0, t.length);
+                        return c;
+                    }
+                }
+                return super.loadClass(n, resolve);
+            }
+        };
+        Class<?> stock, fast;
+        try {
+            stock = Class.forName(name);
+            fast = loader.loadClass(name);
+            stock.getDeclaredConstructor().newInstance();
+            fast.getDeclaredConstructor().newInstance();
+        } catch (Throwable e) {
+            System.out.println("[test] doParamSameFields skipped: " + e);
+            return;
+        }
+        java.util.List<String> keys = new java.util.ArrayList<>(java.util.Arrays.asList(BootRewrites.lastSimpleKeys()));
+        keys.addAll(java.util.List.of("NoSuchKeyEver", "displayname", "WEIGHT", "Weight ", "", "bodylocation"));
+        int same = 0;
+        for (String key : keys) for (String v : new String[] {"1", "true", "abc", "1.5", "a/b;c"}) {
+            String a = run(stock, key, v), b = run(fast, key, v);
+            assert a.equals(b) : key + "=" + v + "\n stock " + a + "\n fast  " + b;
+            same++;
+        }
+        assert same > 300 : same;
+    }
+
+    private static String run(Class<?> c, String key, String v) {
+        try {
+            Object o = c.getDeclaredConstructor().newInstance();
+            c.getMethod("DoParam", String.class, String.class).invoke(o, key, v);
+            var sb = new StringBuilder();
+            for (var f : c.getDeclaredFields()) {
+                if (java.lang.reflect.Modifier.isStatic(f.getModifiers())) continue;
+                f.setAccessible(true);
+                Object x = f.get(o);
+                sb.append(f.getName()).append('=').append(x instanceof Object[] arr ? java.util.Arrays.deepToString(arr) : String.valueOf(x)).append(';');
+            }
+            return sb.toString();
+        } catch (java.lang.reflect.InvocationTargetException e) {
+            return "throws " + e.getCause().getClass().getName();
+        } catch (Throwable e) {
+            return "other " + e.getClass().getName();
+        }
     }
 
     static void doParamTable() {

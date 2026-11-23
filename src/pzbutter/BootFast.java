@@ -39,6 +39,8 @@ public final class BootFast {
         paramTable = new ParamTable(simple.isEmpty() ? java.util.List.of() : java.util.List.of(simple.split("\u0001")), complex.isEmpty() ? java.util.List.of() : java.util.List.of(complex.split("\u0001")));
     }
 
+    static String[] paramKeys() { ParamTable t = paramTable; return t == null ? new String[0] : t.first.keySet().toArray(new String[0]); }
+
     /** The branch to jump to for this key (an index into the simple tests), or -1. */
     public static int paramIndex(String key) {
         ParamTable t = paramTable;

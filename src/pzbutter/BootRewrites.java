@@ -468,6 +468,9 @@ final class BootRewrites {
         return out;
     }
 
+    /** The simple-test names the last itemParam rewrite read (test use). */
+    static String[] lastSimpleKeys() { return BootFast.paramKeys(); }
+
     /** E15 shaderWarmup: GameLoadingState.enter queues the model shaders first. */
     static byte[] shaderWarmup(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
