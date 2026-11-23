@@ -38,6 +38,31 @@ final class BootFastTest {
         prewarmRewrite();
         fmodRewrites();
         fmodQueueRunsAfterJoin();
+        warmupDistinctPairs();
+        warmupBuildFailureContinues();
+        warmupRewrite();
+    }
+
+    static void warmupDistinctPairs() {
+        var scripts = java.util.List.of(new String[] {"basicEffect", "false"}, new String[] {null, "false"}, new String[] {"", "false"}, new String[] {"vehicle", "true"},
+            new String[] {"vehicle", "true"}, new String[] {"vehicle", "false"}, new String[] {"basicEffect", "true"});
+        var pairs = BootFast.shaderPairs(scripts, n -> n.equals("vehicle") ? "vehicle_reflect" : n);
+        assert pairs.size() == 4 : "basicEffect/false, vehicle_reflect/true, vehicle_reflect/false, basicEffect/true";
+        assert pairs.get(0)[0].equals("basicEffect") && pairs.get(1)[0].equals("vehicle_reflect") && pairs.get(1)[1].equals(true);
+    }
+
+    static void warmupBuildFailureContinues() {
+        var pairs = java.util.List.of(new Object[] {"a", false}, new Object[] {"b", false}, new Object[] {"c", true});
+        var built = new java.util.ArrayList<String>();
+        BootFast.queueShaderPairs(pairs, Runnable::run, (n, st) -> { built.add(n); if (n.equals("b")) throw new IllegalStateException("no such shader"); });
+        assert built.equals(java.util.List.of("a", "b", "c")) : built;
+    }
+
+    static void warmupRewrite() {
+        var cl = ClassLoader.getSystemClassLoader();
+        byte[] t = BootRewrites.shaderWarmup(FastTest.bytes(BootRewrites.GLS + ".class"), cl);
+        assert t != null && ZombieMemoTest.verified(t);
+        BootFast.resetWarmup();
     }
 
     static void fmodRewrites() {

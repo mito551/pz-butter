@@ -316,6 +316,18 @@ final class BootRewrites {
         return seen[0] == 1 ? out : null;
     }
 
+    /** E15 shaderWarmup: GameLoadingState.enter queues the model shaders first. */
+    static byte[] shaderWarmup(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(GLS)) return null;
+        ClassDesc bf = ClassDesc.of("pzbutter.BootFast");
+        java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
+            @Override public void atStart(java.lang.classfile.CodeBuilder cb) { cb.invokestatic(bf, "shaderWarmup", MethodTypeDesc.of(ConstantDescs.CD_void)); }
+            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) { cb.with(e); }
+        };
+        return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("enter") && x.methodType().equalsString("()V"), ct));
+    }
+
     /** E3 (2/3): GameLoadingState.enter joins the preload first. */
     static byte[] animSetJoin(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
