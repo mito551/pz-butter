@@ -78,12 +78,17 @@ public final class PipeBatch {
     public static boolean onStartFrame(Object scheduler) {
         try {
             if (!enabled()) return false;
+            if (zombie.network.GameServer.server) return false;
             Sched s = sched;
-            if (s == null) {
-                if (zombie.network.GameServer.server) return false;
-                sched = s = new Real(scheduler);
+            if (s == null) sched = s = new Real(scheduler);
+            try {
+                run(s);
+            } catch (Throwable t) {
+                // the frame has begun (counter bumped, buckets cleared): stock must not run it again
+                classifyGuard.on = false;
+                fillGuard.on = false;
+                Log.say("schedulerClassifyParallel off: " + t);
             }
-            run(s);
             return true;
         } catch (Throwable t) {
             classifyGuard.on = false;

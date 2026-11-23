@@ -124,7 +124,16 @@ public final class UpdateBatch {
             if (!(a instanceof Real r)) return false;
             List<?> list = r.list(bucket, frame);
             if (list == null) return false;
-            run(list, r.frameMod(bucket), r.level(bucket), a);
+            int fm = r.frameMod(bucket);
+            Object lv = r.level(bucket);
+            try {
+                run(list, fm, lv, a);
+            } catch (Throwable t) {
+                // the walk has begun: stock must not run the bucket a second time
+                try { a.multiplier(1.0f); } catch (Throwable ignore) { }
+                guard.on = false;
+                Log.say("entityUpdateParallel off: " + t);
+            }
             return true;
         } catch (Throwable t) {
             guard.on = false;
@@ -207,9 +216,6 @@ public final class UpdateBatch {
         }
     }
 
-    /** Drains what the last batch left (for a caller that ended a batch early). */
-    static void joinPending(int n, int frameMod, Access a) { drain(n, frameMod, a); }
-
     private static void fail(Throwable t) {
         failures++;
         guard.on = false;
@@ -285,6 +291,12 @@ public final class UpdateBatch {
             if (q) emittersDeferred++;
             return q;
         } catch (Throwable t) { return false; }
+    }
+
+    /** A statistic increment fired on a task thread: replayed on the game thread at the join (the statistics map is not thread-safe). */
+    public static boolean deferStat(Runnable r) {
+        try { return capturing() && defer(EMITTER, r); }
+        catch (Throwable t) { return false; }
     }
 
     // ---- the game ----

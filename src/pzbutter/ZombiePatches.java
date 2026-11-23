@@ -802,6 +802,7 @@ public final class ZombiePatches {
     public static void statsInc(zombie.statistics.StatisticsManager mgr, zombie.statistics.StatisticType type,
                                 zombie.statistics.StatisticCategory cat, String name, float amount) {
         int w = -1;
+        if (UpdateBatch.deferStat(() -> statsInc(mgr, type, cat, name, amount))) return;   // a batch task: the join replays it on the game thread
         if (!ZombieMemo.statsGuard.on && ZombieMemo.FOLD.open) statsEnd();   // the fold failed mid-loop: write back what it holds, then every add is stock
         if (ZombieMemo.statsGuard.on && ZombieMemo.FOLD.open) {
             try {

@@ -34,6 +34,32 @@ final class PipeRewrites {
         return found[0] == 1 ? out : null;
     }
 
+    static final String GROUPS = "zombie/ai/ZombieGroupManager";
+
+    /**
+     * entityUpdateParallel, ZombieGroupManager: update(IsoZombie) and findNearestGroup(FFF) become synchronized (the group list, the free
+     * deque and the scratch vectors are shared by every zombie that updates on a worker). Null unless both were found.
+     */
+    static byte[] groupLock(byte[] cf, ClassLoader loader) {
+        try {
+            ClassModel m = ClassFile.of().parse(cf);
+            if (!m.thisClass().asInternalName().equals(GROUPS)) return null;
+            int[] n = {0};
+            ClassTransform t = (cb, e) -> {
+                if (e instanceof MethodModel mm && ((mm.methodName().equalsString("update") && mm.methodType().equalsString("(Lzombie/characters/IsoZombie;)V"))
+                        || (mm.methodName().equalsString("findNearestGroup") && mm.methodType().equalsString("(FFF)Lzombie/characters/ZombieGroup;")))) {
+                    n[0]++;
+                    cb.withMethod(mm.methodName(), mm.methodType(), mm.flags().flagsMask() | ClassFile.ACC_SYNCHRONIZED,
+                        mb -> mm.forEach(el -> { if (!(el instanceof java.lang.classfile.AccessFlags)) mb.with(el); }));
+                } else cb.with(e);
+            };
+            byte[] out = WorkerTransform.classFile(loader).transformClass(m, t);
+            return n[0] == 2 ? out : null;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
     static final String EVENTS = "zombie/Lua/LuaEventManager";
     private static final ClassDesc UB = ClassDesc.of("pzbutter.UpdateBatch");
 

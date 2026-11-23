@@ -63,9 +63,9 @@ public final class SoundPatches {
         } catch (Throwable t) { (idleOn ? idleGuard : tickGuard).fail(t); return false; }
     }
 
-    /** updateEmitter entry: the idle skip first, then emitterDefer's queueing on a batch task. */
+    /** updateEmitter entry: emitterDefer's queueing on a batch task first (the join runs the idle skip once, on the game thread), else the idle skip. */
     public static boolean onEmitter(Object character) {
-        try { return skipEmitter(character) || UpdateBatch.deferEmitter(character); }
+        try { return UpdateBatch.deferEmitter(character) || skipEmitter(character); }
         catch (Throwable t) { return false; }
     }
 
