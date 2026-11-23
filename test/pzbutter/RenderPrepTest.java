@@ -36,9 +36,11 @@ final class RenderPrepTest {
                 done[0] = 1;
             });
             assert !h.onWorker() : "the game thread is not the worker";
-            assert !h.join(other) : "another drawer: compute inline";
-            assert h.join(drawer) && done[0] == 1 : "join waits for the worker";
-            assert h.waits == 1 && h.joins == 1 && h.inline == 1 : h.waits + " " + h.joins + " " + h.inline;
+            assert !h.join(other) && done[0] == 1 : "another drawer: the worker is waited for, then inline";
+            assert !h.join(drawer) : "nothing pending any more";
+            assert h.start(drawer, () -> { try { Thread.sleep(60); } catch (InterruptedException ignored) { } done[0] = 2; });
+            assert h.join(drawer) && done[0] == 2 : "join waits for the worker";
+            assert h.waits == 1 && h.joins == 1 : h.waits + " " + h.joins;
             assert onWorker[0] : "ran on the worker";
             assert !h.join(drawer) : "taken: the second join is inline";
         } finally { h.stop(); }
@@ -202,6 +204,11 @@ final class RenderPrepTest {
         var u = new RenderPrep.Entry(slot, 9, new Object());
         b.add(u);
         assert b.take(slot, 9) == null : "an entry without data (failed build) is not served";
+        var bad = new RenderPrep.Entry(slot, 10, new Object());
+        bad.data = data; bad.bad = true;
+        b.add(bad);
+        assert b.take(slot, 10) == null && b.finish().contains(bad) : "a half-built entry is never served but is released";
+        assert !b.add(new RenderPrep.Entry(slot, -1, null)) : "no id: not kept";
     }
 
     static void lightsDoneOnce() {
@@ -273,6 +280,7 @@ final class RenderPrepTest {
     static void flatPathSameCalls() {
         var cl = ClassLoader.getSystemClassLoader();
         byte[] zomb = FastTest.bytes("zombie/characters/IsoZombie.class"), igc = FastTest.bytes("zombie/characters/IsoGameCharacter.class");
+        BakeRewrites.gateOff = true;
         byte[] out = BakeRewrites.atlasInline(zomb, cl);
         assert out != null && ZombieMemoTest.verified(out) : "the flat render builds and verifies";
         var chain = accesses(zomb, "zombie/characters/IsoZombie", "render", RD);
@@ -298,6 +306,7 @@ final class RenderPrepTest {
     static void firedOrFakeDeadStock() {
         var cl = ClassLoader.getSystemClassLoader();
         byte[] zomb = FastTest.bytes("zombie/characters/IsoZombie.class");
+        BakeRewrites.gateOff = true;
         byte[] out = BakeRewrites.atlasInline(zomb, cl);
         var before = accesses(zomb, "zombie/characters/IsoZombie", "render", RD);
         int at = before.indexOf("INVOKESPECIAL zombie/characters/IsoGameCharacter.render" + RD);

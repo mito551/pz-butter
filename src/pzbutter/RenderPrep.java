@@ -65,7 +65,8 @@ public final class RenderPrep {
         /** True when the work for k ran on the worker and has ended. False: not started for k (compute inline), or it failed (sticky). */
         boolean join(Object k) {
             Future<?> p = pending;
-            if (p == null || key != k) { inline++; return false; }
+            if (p == null) { inline++; return false; }
+            if (key != k) { drop(); inline++; return false; }
             pending = null;
             key = null;
             try {
@@ -158,8 +159,9 @@ public final class RenderPrep {
     /** Game thread, in renderMain: true when the worker computed this drawer's polygon (the game then skips its own computation). */
     public static boolean visJoin(Object drawer, int player) {
         try {
+            boolean was = VIS.failed();
             if (VIS.join(drawer)) return true;
-            if (VIS.failed() && bound) dirty.set(drawer, true);   // a half-done polygon is computed again, whole
+            if (!was && VIS.failed() && bound) dirty.set(drawer, true);   // the failing frame's half-done polygon is computed again, whole
             return false;
         } catch (Throwable t) {
             visFail(t);
@@ -269,10 +271,11 @@ public final class RenderPrep {
             int n = 0;
             for (int i = 0; i < chunks.size(); i++) {
                 var c = (zombie.iso.IsoChunk) chunks.get(i);
-                if (c == null) continue;
+                if (c == null || !c.IsOnScreen(true) || c.lightingNeverDone[player]) continue;   // renderOneChunk's own early outs
                 var lv = c.getRenderLevels(player);
                 for (int z = c.minLevel; z <= c.maxLevel; z++) {
                     if (!lv.isOnScreen(z) || z != lv.getMinLevel(z)) continue;
+                    for (int q = lv.getMinLevel(z); q <= lv.getMaxLevel(z); q++) c.getCutawayDataForLevel(q);   // made here: a worker would insert into the chunk's map
                     if (n == tc.length) grow();
                     tc[n] = c; tl[n] = lv; tz[n] = z;
                     n++;
@@ -343,7 +346,7 @@ public final class RenderPrep {
         final Object slot, model;
         final int id;
         Object data;
-        boolean taken;
+        boolean taken, bad;
         Entry(Object slot, int id, Object model) { this.slot = slot; this.id = id; this.model = model; }
     }
 
@@ -354,18 +357,19 @@ public final class RenderPrep {
         private final java.util.IdentityHashMap<Object, Boolean> lighted = new java.util.IdentityHashMap<>();
         int leftovers, takes;
 
-        void add(Entry e) {
-            if (e.id < 0) return;
+        boolean add(Entry e) {
+            if (e.id < 0) return false;
             if (e.id >= byId.length) byId = java.util.Arrays.copyOf(byId, Math.max(e.id + 1, byId.length * 2));
             byId[e.id] = e;
             list.add(e);
+            return true;
         }
 
         /** The built data of the slot, once; null when none, for another slot object, or already taken. */
         Object take(Object slot, int id) {
             if (id < 0 || id >= byId.length) return null;
             Entry e = byId[id];
-            if (e == null || e.slot != slot || e.data == null || e.taken) return null;
+            if (e == null || e.slot != slot || e.data == null || e.taken || e.bad) return null;
             e.taken = true;
             takes++;
             return e.data;
@@ -379,7 +383,7 @@ public final class RenderPrep {
         /** Entries built and never taken, then everything forgotten. */
         java.util.List<Entry> finish() {
             var out = new java.util.ArrayList<Entry>();
-            for (Entry e : list) if (e.data != null && !e.taken) out.add(e);
+            for (Entry e : list) if (e.data != null && !e.taken) out.add(e);   // bad ones too: built far enough to need their post-render
             leftovers += out.size();
             clear();
             return out;
@@ -412,7 +416,8 @@ public final class RenderPrep {
         var sq = z.getCurrentSquare();
         if (sq == null || !z.isOnScreen() || sq.getLightInfo(player) == null) return false;
         if (!(boolean) shouldRender.invokeExact(cell, sq)) return false;
-        if (z.isFakeDead() || !z.getDoRender() || z.isSpriteInvisible() || z.isSeatedInVehicle()) return false;
+        if (z.isFakeDead() || !z.getDoRender() || z.isSpriteInvisible() || z.isSeatedInVehicle() || z.isAlphaAndTargetZero() || z.isAlphaZero()) return false;
+        if (z.getZ() - (float) Math.floor(z.getZ()) > 0.2f) return false;   // the light update then refreshes the square above (a shared native buffer): stock path
         var sprite = z.legsSprite;
         if (sprite == null || !sprite.hasActiveModel()) return false;
         var slot = sprite.modelSlot;
@@ -424,7 +429,7 @@ public final class RenderPrep {
         try {
             charFinish();
             if (!charOn || charBroken || FrameBatch.width() <= 1 || !charApplied()) return;
-            if (zombie.core.PerformanceSettings.fboRenderChunk == false || zombie.network.GameServer.server) return;
+            if (zombie.core.PerformanceSettings.fboRenderChunk == false || zombie.network.GameServer.server || zombie.iso.fboRenderChunk.FBORenderCell.instance.renderDebugChunkState) return;
             if (!charBound) {
                 var cl = MethodHandles.privateLookupIn(zombie.iso.fboRenderChunk.FBORenderCell.class, MethodHandles.lookup());
                 shouldRender = cl.findVirtual(zombie.iso.fboRenderChunk.FBORenderCell.class, "shouldRenderSquare", MethodType.methodType(boolean.class, zombie.iso.IsoGridSquare.class))
@@ -453,19 +458,22 @@ public final class RenderPrep {
                     try {
                         slot.model.updateLights();
                         var d = zombie.core.skinnedmodel.model.ModelSlotRenderData.alloc();
+                        entries[i].data = d;
+                        entries[i].bad = true;                       // until init has ended: then it is only released
                         d.initModel(slot);
                         d.init(slot);
-                        entries[i].data = d;
+                        entries[i].bad = false;
                     } catch (Throwable t) {
-                        entries[i].data = null;
                         synchronized (err) { if (err[0] == null) err[0] = t; }
                     }
                 }
             });
             for (Entry e : entries) {
                 if (e.data == null) continue;
-                BOOK.add(e);
-                BOOK.lights(e.model);
+                boolean ok = BOOK.add(e);
+                if (!ok) e.bad = true;
+                if (ok && !e.bad) BOOK.lights(e.model);
+                if (!ok) zombie.core.SpriteRenderer.instance.drawGeneric(leftover(e));
             }
             if (err[0] != null) throw err[0];
         } catch (Throwable t) {
@@ -493,14 +501,20 @@ public final class RenderPrep {
         try {
             if (BOOK.empty()) return;
             for (Entry e : BOOK.finish()) {
-                var d = (zombie.core.skinnedmodel.model.ModelSlotRenderData) e.data;
-                zombie.core.SpriteRenderer.instance.drawGeneric(new Leftover(d));
+                zombie.core.SpriteRenderer.instance.drawGeneric(leftover(e));
             }
         } catch (Throwable t) {
             BOOK.clear();
             charBroken = true;
             Log.say("charDrawPrep: stopped (" + t + ")");
         }
+    }
+
+    /** The draw command of a never-drawn build: the slot's render count is raised as GenericSpriteRenderState.drawModel would, because postRender lowers it. */
+    private static Leftover leftover(Entry e) {
+        var d = (zombie.core.skinnedmodel.model.ModelSlotRenderData) e.data;
+        d.modelSlot.renderRefCount++;
+        return new Leftover(d);
     }
 
     private static final class Leftover extends zombie.core.textures.TextureDraw.GenericDrawer {

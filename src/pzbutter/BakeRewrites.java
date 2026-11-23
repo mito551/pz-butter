@@ -556,6 +556,15 @@ final class BakeRewrites {
         }
     }
 
+    /** The character class is defined first (its field rewrite is made then) and must have applied: the copy in IsoZombie reaches those fields. Tests skip the gate. */
+    static boolean gateOff;
+
+    private static boolean loadedGate(ClassLoader loader) {
+        if (gateOff) return true;
+        try { Class.forName("zombie.characters.IsoGameCharacter", false, loader); } catch (Throwable t) { return false; }
+        return FastTransform.applied.contains("zombieAtlasFast|zombie/characters/IsoGameCharacter");
+    }
+
     /** The stock bytes of a game class next to the one being transformed, with the enabled rewrites of that class applied (the copy must carry them too). */
     private static byte[] siblingWithRewrites(String cls, ClassLoader loader, String exceptKey) throws Exception {
         byte[] b;
@@ -578,6 +587,7 @@ final class BakeRewrites {
         try {
             ClassModel m = ClassFile.of().parse(cf);
             if (!m.thisClass().asInternalName().equals(ZOMBIE)) return null;
+            if (!loadedGate(loader)) return null;
             byte[] igc = siblingWithRewrites(IGC, loader, "zombieAtlasFast");
             if (igc == null) return null;
             var render = ClassFile.of().parse(igc).methods().stream().filter(x -> x.methodName().equalsString("render") && x.methodType().equalsString(RENDER_DESC)).findFirst().orElse(null);
