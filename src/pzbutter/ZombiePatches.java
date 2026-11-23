@@ -409,11 +409,12 @@ public final class ZombiePatches {
 
     /** MovingObjectUpdateScheduler.startFrame: sorts every object into its update tier (the classify phase). */
     @Patch(className = "zombie.MovingObjectUpdateScheduler", methodName = "startFrame")
-    @Uses({"entityTiming"})
+    @Uses({"entityTiming", "schedulerClassifyParallel"})
     @On(Threads.Kind.MAIN)
     public static class SchedStart {
-        @Patch.OnEnter
-        public static void enter() { ZombiePatches.onSchedEnter(EntityTiming.CLASSIFY); }
+        /** True when schedulerClassifyParallel did the frame's start (the stock body is skipped; the timing still brackets it). */
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.This Object self) { ZombiePatches.onSchedEnter(EntityTiming.CLASSIFY); return PipeBatch.onStartFrame(self); }
 
         @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
         public static void exit() { ZombiePatches.onSchedExit(EntityTiming.CLASSIFY); }

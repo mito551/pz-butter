@@ -398,6 +398,8 @@ Off by default until a frame-log test sets a default.
 | `entityUpdateSafeStates` | With entityUpdateParallel: only calm zombies (idle, walking toward, path finding, sitting; no target; no player within 12 squares; not ragdolled, falling, burning, grappled or fake-dead; no ballistics target) run on workers. Off: every zombie except grappled, grappling and reanimated-player ones. |
 | `physicsDefer` | With entityUpdateParallel: a worker zombie's ballistics-target update and ragdoll-vehicle contact test wait for the join and run on the game thread (a crash fix, always on with the batch). Plan 31 K2. |
 | `emitterDefer` | With entityUpdateParallel: a worker zombie's sound-emitter update runs on the game thread after the join, in queue order. Plan 31 K3. |
+| `schedulerClassifyParallel` | The update scheduler's start of frame works out every moving object's simulation level on the frame workers; the game thread files the objects into the buckets in the same order. Needs frameThreads of 2 or more, luaWorkerGate and a restart; stands down with zombieSimLodTiles. A throwing task switches it off (Plan 31 K6). |
+| `schedulerFillParallel` | With schedulerClassifyParallel: the workers also read each object's missing-square flag and bucket slot; the game thread files from arrays and redoes only objects whose square was missing. |
 
 ### Dev keys
 
@@ -439,3 +441,5 @@ Off by default until a frame-log test sets a default.
 | `devTlOrderCheck` | Diagnostic: every reuse recomputes the stock order and logs the first 10 differences. |
 | `devGlStateCheck` | Diagnostic with weatherNoGlGet: also asks the driver and logs the first 10 disagreements. |
 | `devOcclusionCountCheck` | Diagnostic with occlusionCountParallel: each batch count is made again in the stock place and compared; the first 10 differences are logged. Off by default. |
+| `devSchedCheck` | Diagnostic: recomputes every object's scheduler level on the game thread and counts differences (0 expected). |
+| `devSchedFillCheck` | Diagnostic: compares every update bucket list with a serial fill of the same levels (0 expected). |

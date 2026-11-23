@@ -351,7 +351,7 @@ ZombiePatches.IsLocal	isLocalFast
 ZombiePatches.SceneCull	numberZombiesBlended,zombieLodFixed3d,zombieModelAddBudgetUs,entityTiming,zombieCullSortFast
 ZombiePatches.SceneCulled	zombieLodFixed3d,zombieModelAddBudgetUs
 ZombiePatches.SchedPost	entityTiming,animBonesParallel
-ZombiePatches.SchedStart	entityTiming
+ZombiePatches.SchedStart	entityTiming,schedulerClassifyParallel
 ZombiePatches.SchedUpdate	entityTiming,zombieStatsFold
 ZombiePatches.SimLevel	zombieSimLodTiles,zombieSimLodSteps
 ZombiePatches.StatsGet	statsNoBox

@@ -13,6 +13,7 @@ final class PipeTest {
     static void run() throws Exception {
         modelLockTests();
         updateBatchTests();
+        schedTests();
         System.out.println("PipeTest ok");
     }
 
@@ -253,5 +254,97 @@ final class PipeTest {
             assert on.log.contains("def true") && on.log.contains("emit m8.0") : on.log;
             assert UpdateBatch.deferEmitter(null) == false : "emitterOffTaskInPlace: off a task the stock body runs";
         } finally { UpdateBatch.emitterOn = was; }
+    }
+
+    // ---- K6 schedulerClassifyParallel / schedulerFillParallel ----
+
+    /** A fake scheduler: objects are int[] {id, miss}; the level is id % 3; level mods are 1, 4, 2. */
+    static class FakeSched implements PipeBatch.Sched {
+        static final int[] MODS = {1, 4, 2};
+        final java.util.List<int[]> cell = new java.util.ArrayList<>();
+        final java.util.List<java.util.List<java.util.List<Object>>> buckets = new java.util.ArrayList<>();
+        int begins, fixes;
+        int throwAt = -1, calls;
+        FakeSched(int n) {
+            for (int i = 0; i < n; i++) cell.add(new int[] {i * 7 + 1, i % 11 == 5 ? 1 : 0});
+            for (int m : MODS) { var l = new java.util.ArrayList<java.util.List<Object>>(); for (int k = 0; k < m; k++) l.add(new java.util.ArrayList<>()); buckets.add(l); }
+        }
+        public void begin() { begins++; for (var l : buckets) for (var b : l) b.clear(); }
+        public int objects(Object[][] into) {
+            if (into[0].length < cell.size()) into[0] = new Object[cell.size()];
+            for (int i = 0; i < cell.size(); i++) into[0][i] = cell.get(i);
+            return cell.size();
+        }
+        public boolean missingSquare(Object o) { return ((int[]) o)[1] == 1; }
+        public void fixSquare(Object o) { ((int[]) o)[1] = 0; fixes++; }
+        public int level(Object o) {
+            if (throwAt >= 0 && ++calls == throwAt) throw new IllegalStateException("boom");
+            int[] e = (int[]) o;
+            return e[1] == 1 ? 2 : e[0] % 3;   // an object with a missing square classifies differently from a fixed one
+        }
+        public int slot(Object o, int level) { return ((int[]) o)[0] % MODS[level]; }
+        @SuppressWarnings("unchecked") public void add(int level, int slot, Object o) {
+            buckets.get(level).get(slot < 0 ? ((int[]) o)[0] % MODS[level] : slot).add(o);
+        }
+        public java.util.List<?> list(int level, int slot) { return buckets.get(level).get(slot); }
+        public int levels() { return 3; }
+        public int mod(int level) { return MODS[level]; }
+        String dump() { return buckets.toString().replaceAll("\\[I@[0-9a-f]+", "o"); }
+        java.util.List<java.util.List<java.util.List<Object>>> ids() { return buckets; }
+    }
+
+    private static java.util.List<java.util.List<java.util.List<Integer>>> idsOf(FakeSched f) {
+        var out = new java.util.ArrayList<java.util.List<java.util.List<Integer>>>();
+        for (var l : f.buckets) { var lv = new java.util.ArrayList<java.util.List<Integer>>(); for (var b : l) lv.add(b.stream().map(o -> ((int[]) o)[0]).toList()); out.add(lv); }
+        return out;
+    }
+
+    /** What stock does: for every object in order, fix a missing square, classify, file. */
+    private static java.util.List<java.util.List<java.util.List<Integer>>> serialOf(int n) {
+        FakeSched f = new FakeSched(n);
+        f.begin();
+        for (int[] o : f.cell) { if (f.missingSquare(o)) f.fixSquare(o); f.add(f.level(o), -1, o); }
+        return idsOf(f);
+    }
+
+    static void schedTests() {
+        boolean c = PipeBatch.classifyGuard.on, fl = PipeBatch.fillGuard.on, dc = PipeBatch.devClassify, df = PipeBatch.devFill;
+        int ch = PipeBatch.chunk;
+        try {
+            for (int n : new int[] {0, 1, 5, 64, 65, 300}) {
+                PipeBatch.chunk = 7;
+                PipeBatch.classifyGuard.on = true; PipeBatch.fillGuard.on = false; PipeBatch.devClassify = true; PipeBatch.devFill = false;
+                FakeSched a = new FakeSched(n);
+                PipeBatch.run(a);   // classifyEqualsSerial
+                assert idsOf(a).equals(serialOf(n)) : "classify, n=" + n;
+                assert a.begins == 1;
+                PipeBatch.fillGuard.on = true; PipeBatch.devFill = true;
+                FakeSched b = new FakeSched(n);
+                PipeBatch.run(b);   // fillEqualsSerial
+                assert idsOf(b).equals(serialOf(n)) : "fill, n=" + n;
+            }
+            assert PipeBatch.classifyMismatches == 0 && PipeBatch.fillMismatches == 0 : "the dev checks found " + PipeBatch.classifyMismatches + " / " + PipeBatch.fillMismatches;
+            // a mismatch the dev check must see: a level that differs between the worker call and the game thread's call
+            PipeBatch.fillGuard.on = false; PipeBatch.devFill = false;
+            FakeSched flip = new FakeSched(10) {
+                int k;
+                @Override public int level(Object o) { return k++ < 10 ? 1 : 2; }
+            };
+            long before = PipeBatch.classifyMismatches;
+            PipeBatch.run(flip);
+            assert PipeBatch.classifyMismatches > before : "devSchedCheck counts a difference";
+            PipeBatch.classifyMismatches = 0;
+            // failureSerialFromThen: a task that throws latches the keys off, the frame is still finished serially and equal to stock
+            PipeBatch.classifyGuard.on = true; PipeBatch.fillGuard.on = true; PipeBatch.devClassify = false; PipeBatch.devFill = false;
+            FakeSched bad = new FakeSched(40);
+            bad.throwAt = 3;
+            PipeBatch.run(bad);
+            assert idsOf(bad).equals(serialOf(40)) : "the failed frame is filed as stock files it";
+            assert !PipeBatch.classifyGuard.on && !PipeBatch.fillGuard.on : "off for the session";
+            assert !PipeBatch.enabled() && !PipeBatch.onStartFrame(null) : "from the next frame stock runs";
+        } finally {
+            PipeBatch.classifyGuard.on = c; PipeBatch.fillGuard.on = fl; PipeBatch.devClassify = dc; PipeBatch.devFill = df; PipeBatch.chunk = ch;
+            PipeBatch.sched = null; PipeBatch.classifyMismatches = 0; PipeBatch.fillMismatches = 0;
+        }
     }
 }
