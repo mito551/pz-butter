@@ -89,6 +89,10 @@ final class Rewrites {
         ALL.add(new R("zombieAtlasFast", "zombie/characters/IsoZombie", false, BakeRewrites::atlasInline));
         ALL.add(new R("charDrawPrep", LightRewrites.CELL, false, BakeRewrites::charEntry));
         ALL.add(new R("charDrawPrep", "zombie/core/textures/TextureDraw", false, BakeRewrites::charTake));
+        ALL.add(new R("hordeBatch", "zombie/core/skinnedmodel/model/Model", false, BakeRewrites::hordeSwap));
+        ALL.add(new R("hordeBatch", "zombie/core/sprite/GenericSpriteRenderState", false, BakeRewrites::hordeDraw));
+        ALL.add(new R("hordeBatch", LightRewrites.CELL, false, BakeRewrites::hordePass));
+        ALL.add(new R("charDrawPrep", "zombie/core/textures/TextureDraw", false, BakeRewrites::charTakeQueued));
         ALL.add(new R("charDrawPrep", "zombie/core/skinnedmodel/model/ModelInstance", false, BakeRewrites::charLights));
         ALL.add(new R("charDrawPrep", "zombie/core/skinnedmodel/model/ModelInstance$PlayerData", false, BakeRewrites::charPlayerData));
         ALL.add(new R("charDrawPrep", "zombie/iso/IsoGridSquare", false, BakeRewrites::charGrid));

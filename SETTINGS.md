@@ -384,6 +384,8 @@ Off by default until a frame-log test sets a default.
 | `occlusionCountParallel` | When the occlusion grid was rebuilt, works out the rendered-squares count of every on-screen chunk level as one batch on the frame workers (they only read) instead of level by level in the render loop. Same counts. Needs frameThreads; a failed batch leaves the stock count. Off by default. Restart needed. |
 | `charDrawPrep` | When the moving-object pass begins, builds the draw data of the on-screen 3D-model zombies (model lights and the render records of every body, hair and clothing part) as one batch on the frame workers instead of one zombie at a time on the game thread; the draw takes the finished data. Needs frameThreads; a failure puts the stock build back from the next frame. Off by default. Restart needed. |
 | `zombieAtlasFast` | A zombie's render and the game's character render become one method (the character render's own body in place), so the chain from the object loop to the sprite call has one call fewer per zombie; the same tests, writes and sprite call run in the same order. Off by default. Restart needed. |
+| `hordeBatch` | Queues zombie model draws during the moving-object pass and draws them at its end grouped by model, a model drawn often enough last frame in one instanced draw, with the game's own instanced character shaders (the game's debug-only zombieRenderInstanced pipeline). Draws are no longer in stock order. Needs OpenGL 4.3, not macOS. Off by default. Restart needed. |
+| `hordeBatchThreshold` | With hordeBatch, a model drawn at least this many times in the previous frame gets the instanced shader (2 to 1000, default 10, the game's own value). |
 
 ### Dev keys
 

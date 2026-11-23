@@ -454,10 +454,15 @@ final class BakeRewrites {
      * charDrawPrep (2/5), TextureDraw.drawModel(draw, slot): data prepared for the slot becomes the draw's drawer and the method ends; otherwise the stock
      * allocation, initModel and init follow.
      */
-    static byte[] charTake(byte[] cf, ClassLoader loader) {
+    static byte[] charTake(byte[] cf, ClassLoader loader) { return charTake(cf, loader, "drawModel", "alloc"); }
+
+    /** The same for TextureDraw.DrawQueued(draw, slot), the queued twin (hordeBatch). */
+    static byte[] charTakeQueued(byte[] cf, ClassLoader loader) { return charTake(cf, loader, "DrawQueued", "alloc"); }
+
+    private static byte[] charTake(byte[] cf, ClassLoader loader, String method, String anchor) {
         int[] n = {0};
         CodeTransform ct = (cb, e) -> {
-            if (call(e, "zombie/core/skinnedmodel/model/ModelSlotRenderData", "alloc") && n[0]++ == 0) {
+            if (call(e, "zombie/core/skinnedmodel/model/ModelSlotRenderData", anchor) && n[0]++ == 0) {
                 var stock = cb.newLabel();
                 cb.aload(1);
                 cb.invokestatic(RP, "prepared", MethodTypeDesc.of(MSRD, SLOT));
@@ -473,7 +478,7 @@ final class BakeRewrites {
             }
             cb.with(e);
         };
-        byte[] out = on(cf, loader, "zombie/core/textures/TextureDraw", "drawModel", "(Lzombie/core/textures/TextureDraw;Lzombie/core/skinnedmodel/ModelManager$ModelSlot;)V", ct);
+        byte[] out = on(cf, loader, "zombie/core/textures/TextureDraw", method, "(Lzombie/core/textures/TextureDraw;Lzombie/core/skinnedmodel/ModelManager$ModelSlot;)V", ct);
         return out != null && n[0] == 1 ? out : null;
     }
 
@@ -618,5 +623,54 @@ final class BakeRewrites {
         } catch (Throwable t) {
             return null;
         }
+    }
+
+    // ---- hordeBatch ----
+
+    private static final ClassDesc HB = ClassDesc.of("pzbutter.HordeBatch");
+
+    /** hordeBatch (1/3), Model.SwapInstancedBasic(Model, int): the game's debug gate `Core.debug && zombieRenderInstanced.getValue()` becomes HordeBatch.swapOn(). */
+    static byte[] hordeSwap(byte[] cf, ClassLoader loader) {
+        int[] dbg = {0}, opt = {0};
+        CodeTransform ct = (cb, e) -> {
+            if (e instanceof java.lang.classfile.instruction.FieldInstruction f && f.opcode() == java.lang.classfile.Opcode.GETSTATIC && f.name().equalsString("debug")
+                    && f.owner().asInternalName().equals("zombie/core/Core") && dbg[0]++ == 0) { cb.iconst_1(); return; }
+            if (call(e, "zombie/debug/BooleanDebugOption", "getValue") && opt[0]++ == 0) {
+                cb.pop();
+                cb.invokestatic(HB, "swapOn", MethodTypeDesc.of(ConstantDescs.CD_boolean));
+                return;
+            }
+            cb.with(e);
+        };
+        byte[] out = on(cf, loader, "zombie/core/skinnedmodel/model/Model", "SwapInstancedBasic", "(Lzombie/core/skinnedmodel/model/Model;I)Z", ct);
+        return out != null && dbg[0] >= 1 && opt[0] >= 1 ? out : null;
+    }
+
+    /** hordeBatch (2/3), GenericSpriteRenderState.drawModel(slot): its one TextureDraw.drawModel(draw, slot) call becomes HordeBatch.draw(draw, slot). */
+    static byte[] hordeDraw(byte[] cf, ClassLoader loader) {
+        int[] n = {0};
+        ClassDesc td = ClassDesc.of("zombie.core.textures.TextureDraw"), slot = ClassDesc.of("zombie.core.skinnedmodel.ModelManager$ModelSlot");
+        CodeTransform ct = (cb, e) -> {
+            if (call(e, "zombie/core/textures/TextureDraw", "drawModel")) {
+                n[0]++;
+                cb.invokestatic(HB, "draw", MethodTypeDesc.of(ConstantDescs.CD_void, td, slot));
+                return;
+            }
+            cb.with(e);
+        };
+        byte[] out = on(cf, loader, "zombie/core/sprite/GenericSpriteRenderState", "drawModel", "(Lzombie/core/skinnedmodel/ModelManager$ModelSlot;)V", ct);
+        return out != null && n[0] == 1 ? out : null;
+    }
+
+    /** hordeBatch (3/3), FBORenderCell.renderMovingObjects(): HordeBatch.passBegin() first, HordeBatch.passEnd() before the renderQueued call. */
+    static byte[] hordePass(byte[] cf, ClassLoader loader) {
+        int[] first = {0}, fin = {0};
+        CodeTransform ct = (cb, e) -> {
+            if (first[0]++ == 0) cb.invokestatic(HB, "passBegin", MethodTypeDesc.of(ConstantDescs.CD_void));
+            if (call(e, "zombie/core/SpriteRenderer", "renderQueued")) { fin[0]++; cb.invokestatic(HB, "passEnd", MethodTypeDesc.of(ConstantDescs.CD_void)); }
+            cb.with(e);
+        };
+        byte[] out = on(cf, loader, CELL, "renderMovingObjects", "()V", ct);
+        return out != null && fin[0] == 1 ? out : null;
     }
 }
