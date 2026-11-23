@@ -305,6 +305,7 @@ final class UiRetain {
 
             void reset() {
                 table = null;
+                Arrays.fill(keys, 0, n, null);   // a Lua table used as a key must not stay reachable
                 n = 0;
                 if (indexed) {
                     Arrays.fill(slots, null);
@@ -892,7 +893,7 @@ final class UiRetain {
         boolean would = content && mouseClear(r, Mouse.getXA(), Mouse.getYA());
         Geometry g = null;
         boolean moved = false;
-        if (guard.on && !check.on && !would && moveReplay && old != null && r.moveInvariant) {
+        if (guard.on && !check.on && !would && !motion && moveReplay && old != null && r.moveInvariant) {
             g = Geometry.of(e);
             moved = moveReplay(r, e, g, stencil, ep, fbo, now);
         }
@@ -901,8 +902,9 @@ final class UiRetain {
             if (any) root = e;   // this window and its children draw live this frame, nothing is recorded
             return false;
         }
+        if (root != e) return false;   // a check threw and fail() closed everything: nothing may be left open
         if (g == null) g = Geometry.of(e);
-        openMove = moveReplay && old != null ? Geometry.moveKind(r.geometry, g) : Geometry.NONE;
+        openMove = (animate || moveReplay) && r.geometry != null ? Geometry.moveKind(r.geometry, g) : Geometry.NONE;
         if (openMove == Geometry.MOVED) { openDx = g.absX - r.geometry.absX; openDy = g.absY - r.geometry.absY; }
         else if (openMove == Geometry.SIZE) r.moveInvariant = false;   // a size change forgets what was learned
         r.slice = null;
@@ -912,7 +914,7 @@ final class UiRetain {
         r.epoch = ep;
         r.fbo = fbo;
         checkSlice = would ? old : null;
-        motionPrior = animate || moveReplay ? old : null;
+        motionPrior = animate || openMove == Geometry.MOVED ? old : null;
         openNs = now;
         GLState.startFrame();
         openState = s;
@@ -1340,6 +1342,7 @@ final class UiRetain {
         finally { suspended = false; }
         if (same) return;
         rec.volatileSeen = true;
+        for (int i = 0; i < sp; i++) if (stack[i].r != null) stack[i].r.volatileSeen = true;   // a child's write changes what every open parent read
         if (check.on && root instanceof UIElement e) {
             int[] n = writeLogs.computeIfAbsent(UiTiming.nameOf(e), k -> new int[1]);
             if (n[0]++ < 5) Log.say("uiRetainCheck " + UiTiming.nameOf(e) + ": render writes key " + key);

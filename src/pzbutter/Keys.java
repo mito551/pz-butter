@@ -454,7 +454,7 @@ final class Keys {
         r.key("uiDepsKeyIndex", FLAG, "false", CLIENT, false, "uiDepsKeyIndex: with uiRetained, a window's read record keeps each table key once and finds repeats through a per-table index (from 4 keys); the same picture decisions, a shorter list to re-read.");
         r.key("uiAnimate", FLAG, "false", CLIENT, false, "uiAnimate: with uiRetained, a window whose last redraw differed from the one before (under 100 ms ago) is redrawn every frame without checking its record, until one redraw comes out the same.");
         r.key("uiSlack", FLAG, "false", CLIENT, false, "uiSlack: with a frame cap (slackWork), hover- and motion-driven window redraws are done only while their cost fits the time left before the cap; a held back window redraws once 1/60 s has passed.");
-        r.key("uiMoveReplay", FLAG, "false", CLIENT, false, "uiMoveReplay: with uiRetained, a dragged top-level window that learned its picture is the same wherever it sits is drawn from its record shifted by the move instead of redrawn.");
+        r.key("uiMoveReplay", FLAG, "false", CLIENT, false, "uiMoveReplay: with uiRetained, a dragged top-level window that learned its picture is the same wherever it sits is drawn from its record shifted by the move instead of redrawn (inert with uiRetainedChildren).");
         r.reserved("serverPathfinding", SERVER);
         r.reserved("serverSqliteAsyncSave", SERVER);
         r.reserved("serverUdpBuffers", SERVER);
