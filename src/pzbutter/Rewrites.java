@@ -87,6 +87,7 @@ final class Rewrites {
         ALL.add(new R("fogPass", "zombie/iso/weather/fog/ImprovedFogDrawer", false, BakeRewrites::fogEntry));
         ALL.add(new R("zombieAtlasFast", "zombie/characters/IsoGameCharacter", true, BakeRewrites::atlasFields));
         ALL.add(new R("zombieAtlasFast", "zombie/characters/IsoZombie", false, BakeRewrites::atlasInline));
+        ALL.add(new R("modelLockPerInstance", PipeRewrites.MODELINST, false, PipeRewrites::modelLock));
         ALL.add(new R("charDrawPrep", LightRewrites.CELL, false, BakeRewrites::charEntry));
         ALL.add(new R("charDrawPrep", "zombie/core/textures/TextureDraw", false, BakeRewrites::charTake));
         ALL.add(new R("atlasBatch", "zombie/core/SpriteRenderer", false, BakeRewrites::atlasQueue));

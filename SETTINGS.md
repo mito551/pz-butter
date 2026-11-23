@@ -393,6 +393,7 @@ Off by default until a frame-log test sets a default.
 | `uiAnimate` | With `uiRetained`: a window whose last redraw differed from the one before (under 100 ms ago) is redrawn every frame without checking its record, until one redraw comes out the same. |
 | `uiSlack` | With `uiRetained` and a frame cap (`slackWork`): hover- and motion-driven redraws are done only while their cost fits the time left before the cap; a held-back window redraws once 1/60 s has passed. Input-driven redraws are never held. |
 | `uiMoveReplay` | With `uiRetained`: a dragged top-level window that learned its picture is the same wherever it sits is drawn from its record shifted by the move. A size change or any mismatch clears it. |
+| `modelLockPerInstance` | Every 3D model instance gets its own lock object instead of one shared string. Matters once the animator runs on frame workers; off by default (Plan 31 K5). Needs a restart. |
 
 ### Dev keys
 

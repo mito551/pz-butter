@@ -455,6 +455,7 @@ final class Keys {
         r.key("uiAnimate", FLAG, "false", CLIENT, false, "uiAnimate: with uiRetained, a window whose last redraw differed from the one before (under 100 ms ago) is redrawn every frame without checking its record, until one redraw comes out the same.");
         r.key("uiSlack", FLAG, "false", CLIENT, false, "uiSlack: with a frame cap (slackWork), hover- and motion-driven window redraws are done only while their cost fits the time left before the cap; a held back window redraws once 1/60 s has passed.");
         r.key("uiMoveReplay", FLAG, "false", CLIENT, false, "uiMoveReplay: with uiRetained, a dragged top-level window that learned its picture is the same wherever it sits is drawn from its record shifted by the move instead of redrawn (inert with uiRetainedChildren).");
+        r.key("modelLockPerInstance", FLAG, "false", CLIENT, false, "modelLockPerInstance: every 3D model instance gets its own lock object instead of the one shared string every instance used. Only the model slot update takes it, so it matters once the animator runs on frame workers; with the stock single thread nothing changes. Needs a restart.");
         r.reserved("serverPathfinding", SERVER);
         r.reserved("serverSqliteAsyncSave", SERVER);
         r.reserved("serverUdpBuffers", SERVER);

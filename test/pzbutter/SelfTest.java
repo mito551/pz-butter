@@ -70,6 +70,7 @@ public final class SelfTest {
         LuaAdviceTest.run();
         LuaUiTest.run();
         UiRetainTest.run();
+        PipeTest.run();
         SoundTest.run();
         WorldTest.run();
         WorldIoTest.run();
