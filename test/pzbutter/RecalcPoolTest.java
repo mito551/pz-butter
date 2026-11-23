@@ -18,6 +18,7 @@ final class RecalcPoolTest {
         drainBeforeClear();
         chunkRewrite();
         streamerRewrite();
+        chunkDumpInert();
     }
 
     static void widthsAuto() {
@@ -136,5 +137,16 @@ final class RecalcPoolTest {
         byte[] t = StreamRewrites.recalcStreamer(FastTest.bytes(StreamRewrites.WSTREAMER + ".class"), cl);
         assert t != null && ZombieMemoTest.verified(t);
         assert StreamRewrites.recalcStreamer(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null;
+    }
+
+    static void chunkDumpInert() {
+        boolean on = ChunkDump.on;
+        try {
+            ChunkDump.on = false;
+            ChunkDump.tick();   // off: touches nothing
+            ChunkDump.on = true;
+            ChunkDump.tick();   // no world headless: waits, no exception, no file
+            assert ChunkDump.FLAGS.length == 13;
+        } finally { ChunkDump.on = on; ChunkDump.reset(); }
     }
 }

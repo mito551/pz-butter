@@ -415,6 +415,7 @@ final class Keys {
         r.key("centerFirstEntryRadius", NUM, "3", CLIENT, false, "centerFirstEntryRadius: with centerFirstLoad, how many chunks around the spawn (0 to 3) are joined to the world before the first frame; the others are joined a few per frame.");
         r.key("luaLoadStream", FLAG, "false", CLIENT, false, "luaLoadStream: a streamed chunk's join (its squares, mod events and loot pass) is cut into square-sized steps that run over the next frames within a time budget; the chunk is not drawn until its last step. Single player; stands down when chunkHandoffSlackWork is on.");
         r.key("luaLoadBudgetUs", NUM, "0", CLIENT, false, "luaLoadBudgetUs: with luaLoadStream, the least microseconds of join work per frame (0 = 1500); more when chunks queue up.");
+        r.key("devChunkDump", FLAG, "false", CLIENT, false, "devChunkDump: diagnostic; once per world, 3 s after the chunk queue is empty, writes every loaded square's collision, path, sight and roof flags to Zomboid/pzbutter/chunkdump-p<parallel>w<workers>.out so two runs can be diffed. Off by default.");
         r.reserved("serverPathfinding", SERVER);
         r.reserved("serverSqliteAsyncSave", SERVER);
         r.reserved("serverUdpBuffers", SERVER);

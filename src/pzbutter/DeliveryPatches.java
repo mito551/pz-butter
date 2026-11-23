@@ -65,7 +65,7 @@ public final class DeliveryPatches {
     }
 
     /** GameWindow.frameStep exit (game thread), after FrameClock.exit. */
-    public static void onFrameEnd() { PresentLog.tick(); SlackWork.frameEnd(); if (LuaTick.guard.on) try { LuaTick.frameEnd(System.nanoTime()); } catch (Throwable t) { LuaTick.guard.fail(t); } }
+    public static void onFrameEnd() { ChunkDump.tick(); PresentLog.tick(); SlackWork.frameEnd(); if (LuaTick.guard.on) try { LuaTick.frameEnd(System.nanoTime()); } catch (Throwable t) { LuaTick.guard.fail(t); } }
 
     // ---- input (InputLatch) ----
 
@@ -209,7 +209,7 @@ public final class DeliveryPatches {
     /** IngameState.enter exit / exit entry (game thread): reflexBoost. */
     public static void onWorldEnter() { Reflex.enterWorld(); }
 
-    public static void onWorldExit() { try { ChunkSlack.reset(); CenterFirst.reset(); JoinSteps.reset(); } catch (Throwable t) { /* optimisation only */ } try { SlackWork.reset(); } catch (Throwable t) { SlackWork.guard.fail(t); } try { Reflex.exitWorld(); } catch (Throwable t) { Reflex.boostGuard.fail(t); } Quality.onMainMenu(); }
+    public static void onWorldExit() { try { ChunkSlack.reset(); CenterFirst.reset(); JoinSteps.reset(); ChunkDump.reset(); } catch (Throwable t) { /* optimisation only */ } try { SlackWork.reset(); } catch (Throwable t) { SlackWork.guard.fail(t); } try { Reflex.exitWorld(); } catch (Throwable t) { Reflex.boostGuard.fail(t); } Quality.onMainMenu(); }
 
     /** SpriteRenderer.pushFrameDown entry (game thread). */
     public static void onPush() {

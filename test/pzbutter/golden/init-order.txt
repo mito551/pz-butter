@@ -30,6 +30,7 @@ ChunkSlack
 RecalcPool
 CenterFirst
 JoinSteps
+ChunkDump
 BootFast
 TileDefs
 LuaTiming
