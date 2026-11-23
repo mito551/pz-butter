@@ -349,6 +349,9 @@ Off by default until a frame-log test sets a default.
 | `mipmapArrays` | Texture mip levels and the alpha premultiply are computed on plain arrays instead of byte by byte on the native buffers. The bytes are identical to stock; the debug mip-colour option keeps the stock loops. Inspired by PZO. |
 | `luaPrecompile` | The game's and every mod's Lua files are compiled on background threads while the game boots, and a file the game loads later takes the finished result (matched by name, length and two hashes of its text; a changed file is compiled as usual). Inspired by PZO. |
 | `animClipCache` | The clips of an imported animation file are kept in the cache folder, so later boots read them instead of importing the file again. A changed file, a changed skeleton or a damaged cache file is imported as usual. Inspired by PZO. |
+| `parallel` | After a streamed chunk's squares are created, the rest of its recalculation (roof flags, collision, path and sight data) runs on worker threads and the chunks are handed to the world in the original order; a pass that throws is run again whole on the streamer thread. Single player only. Inspired by PZO. |
+| `workers` | With `parallel`, the number of worker threads that recalculate chunks while playing. 0 picks half the cores minus one, clamped to 1..15 and to the cores minus one; 1 keeps the stock single thread. Inspired by PZO. |
+| `loadWorkers` | With `parallel`, the number of worker threads while the world loads (the loader thread exists). 0 picks half the cores, never fewer than `workers`; the pool shrinks again after 10 s idle. Inspired by PZO. |
 
 ### Dev keys
 

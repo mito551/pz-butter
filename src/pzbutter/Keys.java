@@ -407,6 +407,9 @@ final class Keys {
         r.key("mipmapArrays", FLAG, "false", CLIENT, false, "mipmapArrays: texture mip levels and the alpha premultiply are computed on plain arrays instead of byte by byte on the native buffers.");
         r.key("luaPrecompile", FLAG, "false", CLIENT, false, "luaPrecompile: the game's and every mod's Lua files are compiled on background threads while the game boots, and a file the game loads later takes the finished result.");
         r.key("animClipCache", FLAG, "false", CLIENT, false, "animClipCache: the clips of an imported animation file are kept in the cache folder, so later boots read them instead of importing the file again.");
+        r.key("parallel", FLAG, "false", CLIENT, false, "parallel: after a streamed chunk's squares are created, the rest of its recalculation (roof flags, collision, path and sight data) runs on worker threads and the chunks are handed to the world in the original order. Single player only.");
+        r.key("workers", NUM, "0", CLIENT, false, "workers: with parallel, how many worker threads recalculate chunks while playing. 0 picks half the cores minus one (1 to 15). 1 keeps the stock single thread.");
+        r.key("loadWorkers", NUM, "0", CLIENT, false, "loadWorkers: with parallel, how many worker threads recalculate chunks while the world loads. 0 picks half the cores (never fewer than workers).");
         r.reserved("serverPathfinding", SERVER);
         r.reserved("serverSqliteAsyncSave", SERVER);
         r.reserved("serverUdpBuffers", SERVER);

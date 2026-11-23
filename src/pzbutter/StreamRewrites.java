@@ -211,4 +211,115 @@ final class StreamRewrites {
         return FastTransform.replaceBody(m, loader, "canPlace", "(Ljava/util/List;Ljava/lang/String;)Z",
             cb -> cb.aload(1).aload(2).invokestatic(sf, "canPlace", MethodTypeDesc.of(ConstantDescs.CD_boolean, list, ConstantDescs.CD_String)).ireturn());
     }
+
+    static final String ISOCHUNK = "zombie/iso/IsoChunk", WSTREAMER = "zombie/iso/WorldStreamer";
+
+    /**
+     * D1 parallel (1/2), IsoChunk.loadInWorldStreamerThread: a worker that continues the pass skips the square creation (jumps to the first
+     * assert check, the start of the roof pass); there the streamer hands the rest to the pool and returns. Every read of the shared
+     * chunkGetter goes through RecalcPool.getter, which answers a worker's own getter.
+     */
+    static byte[] recalcChunk(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(ISOCHUNK)) return null;
+        ClassDesc rp = ClassDesc.of("pzbutter.RecalcPool"), chunk = ClassDesc.of("zombie.iso.IsoChunk"), getter = ClassDesc.of("zombie.iso.IsoChunk$ChunkGetter");
+        int[] seen = {0, 0};
+        java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
+            java.lang.classfile.Label head;
+            boolean anchored;
+            @Override public void atStart(java.lang.classfile.CodeBuilder cb) {
+                head = cb.newLabel();
+                cb.invokestatic(rp, "skipHead", MethodTypeDesc.of(ConstantDescs.CD_boolean)).ifne(head);
+            }
+            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) {
+                boolean stat = e instanceof java.lang.classfile.instruction.FieldInstruction f && f.opcode() == java.lang.classfile.Opcode.GETSTATIC;
+                if (!anchored && stat && ((java.lang.classfile.instruction.FieldInstruction) e).name().equalsString("$assertionsDisabled")) {
+                    anchored = true; seen[0]++;
+                    java.lang.classfile.Label go = cb.newLabel();
+                    cb.labelBinding(head).aload(0).invokestatic(rp, "offload", MethodTypeDesc.of(ConstantDescs.CD_boolean, chunk)).ifeq(go).return_().labelBinding(go);
+                }
+                cb.with(e);
+                if (stat && ((java.lang.classfile.instruction.FieldInstruction) e).name().equalsString("chunkGetter")
+                        && ((java.lang.classfile.instruction.FieldInstruction) e).owner().asInternalName().equals(ISOCHUNK)) {
+                    seen[1]++;
+                    cb.invokestatic(rp, "getter", MethodTypeDesc.of(ConstantDescs.CD_Object, ConstantDescs.CD_Object)).checkcast(getter);
+                }
+            }
+        };
+        try {
+            byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+                x -> x.methodName().equalsString("loadInWorldStreamerThread") && x.methodType().equalsString("()V"), ct));
+            return seen[0] == 1 && seen[1] == 4 ? out : null;
+        } catch (RuntimeException ex) {
+            return null;
+        }
+    }
+
+    /**
+     * D1 parallel (2/2), WorldStreamer: threadLoop starts with RecalcPool.tick; DoChunkAlways' add to loadGridSquare becomes RecalcPool.publish;
+     * isBusy counts the pool's chunks; stop publishes what the pool holds once the thread has ended.
+     */
+    static byte[] recalcStreamer(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(WSTREAMER)) return null;
+        ClassDesc rp = ClassDesc.of("pzbutter.RecalcPool"), chunk = ClassDesc.of("zombie.iso.IsoChunk");
+        MethodTypeDesc v = MethodTypeDesc.of(ConstantDescs.CD_void);
+        int[] seen = {0, 0, 0, 0};
+        java.lang.classfile.CodeTransform loop = new java.lang.classfile.CodeTransform() {
+            @Override public void atStart(java.lang.classfile.CodeBuilder cb) { cb.invokestatic(rp, "tick", v); seen[0]++; }
+            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) { cb.with(e); }
+        };
+        java.lang.classfile.CodeTransform doChunk = new java.lang.classfile.CodeTransform() {
+            int st;   // 0: scanning; 1: after getstatic loadGridSquare; 2: after aload_1; 3: after the add
+            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) {
+                if (e instanceof java.lang.classfile.PseudoInstruction) { cb.with(e); return; }
+                if (st == 0) {
+                    if (e instanceof java.lang.classfile.instruction.FieldInstruction f && f.opcode() == java.lang.classfile.Opcode.GETSTATIC
+                            && f.name().equalsString("loadGridSquare") && f.owner().asInternalName().equals(ISOCHUNK)) { st = 1; return; }
+                    cb.with(e); return;
+                }
+                if (st == 1 && e instanceof java.lang.classfile.instruction.LoadInstruction l && l.slot() == 1) { st = 2; return; }
+                if (st == 2 && e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.name().equalsString("add")) { st = 3; return; }
+                if (st == 3 && e instanceof java.lang.classfile.instruction.StackInstruction s && s.opcode() == java.lang.classfile.Opcode.POP) {
+                    cb.aload(1).invokestatic(rp, "publish", MethodTypeDesc.of(ConstantDescs.CD_void, chunk));
+                    st = 4; seen[1]++; return;
+                }
+                if (st != 4) seen[1] = -100;   // an unexpected shape: the output is dropped
+                cb.with(e);
+            }
+        };
+        java.lang.classfile.CodeTransform busy = new java.lang.classfile.CodeTransform() {
+            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) {
+                if (e instanceof java.lang.classfile.instruction.ReturnInstruction r && r.opcode() == java.lang.classfile.Opcode.IRETURN) {
+                    cb.invokestatic(rp, "busy", MethodTypeDesc.of(ConstantDescs.CD_boolean, ConstantDescs.CD_boolean)); seen[2]++;
+                }
+                cb.with(e);
+            }
+        };
+        java.lang.classfile.CodeTransform stop = new java.lang.classfile.CodeTransform() {
+            boolean done;
+            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) {
+                if (!done && e instanceof java.lang.classfile.instruction.FieldInstruction f && f.opcode() == java.lang.classfile.Opcode.GETFIELD && f.name().equalsString("jobList")) {
+                    done = true; seen[3]++;
+                    cb.invokestatic(rp, "stopped", v);
+                }
+                cb.with(e);
+            }
+        };
+        ClassTransform body = (cb, e) -> {
+            if (e instanceof java.lang.classfile.MethodModel mm && mm.code().isPresent()) {
+                String n = mm.methodName().stringValue(), d = mm.methodType().stringValue();
+                java.lang.classfile.CodeTransform c = n.equals("threadLoop") && d.equals("()V") ? loop
+                    : n.equals("DoChunkAlways") ? doChunk : n.equals("isBusy") && d.equals("()Z") ? busy : n.equals("stop") && d.equals("()V") ? stop : null;
+                if (c != null) { cb.transformMethod(mm, java.lang.classfile.MethodTransform.transformingCode(c)); return; }
+            }
+            cb.with(e);
+        };
+        try {
+            byte[] out = WorkerTransform.classFile(loader).transformClass(m, body);
+            return seen[0] == 1 && seen[1] == 1 && seen[2] >= 1 && seen[3] == 1 ? out : null;
+        } catch (RuntimeException ex) {
+            return null;
+        }
+    }
 }

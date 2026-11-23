@@ -27,6 +27,7 @@ LuaFast
 LuaPattern
 LuaZombie
 ChunkSlack
+RecalcPool
 BootFast
 LuaTiming
 HitchSampler
