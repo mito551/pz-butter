@@ -41,6 +41,48 @@ final class BootFastTest {
         warmupDistinctPairs();
         warmupBuildFailureContinues();
         warmupRewrite();
+        noLoadingBlackOnlyInLoad();
+        noLoadingDialogsStock();
+        noLoadingMpInert();
+        noLoadingRewrites();
+        lightingBoostEndsAt3s();
+    }
+
+    static void noLoadingBlackOnlyInLoad() {
+        assert BootFast.blackFrame(true, false, false) : "loading in single player: black";
+        assert !BootFast.blackFrame(false, false, false) : "off: stock screen";
+    }
+
+    static void noLoadingDialogsStock() {
+        assert !BootFast.blackFrame(true, false, true) : "a version dialog, error, wrong IP or conversion keeps the stock screen";
+    }
+
+    static void noLoadingMpInert() {
+        assert !BootFast.blackFrame(true, true, false);
+    }
+
+    static void noLoadingRewrites() {
+        var cl = ClassLoader.getSystemClassLoader();
+        byte[] a = BootRewrites.blackFrame(FastTest.bytes(BootRewrites.GLS + ".class"), cl);
+        assert a != null && ZombieMemoTest.verified(a);
+        byte[] b = BootRewrites.noFade(FastTest.bytes(BootRewrites.INGAME + ".class"), cl);
+        assert b != null && ZombieMemoTest.verified(b);
+        byte[] c = BootRewrites.noLoadTick(FastTest.bytes(BootRewrites.GW + ".class"), cl);
+        assert c != null && ZombieMemoTest.verified(c);
+    }
+
+    /** The lighting boost ends: the saved rate comes back (the game's PerformanceSettings class does initialise headless). */
+    static void lightingBoostEndsAt3s() {
+        int before = zombie.core.PerformanceSettings.lightingFps;
+        BootFast.noLoad = true;
+        var saved = BootFast.mp;
+        BootFast.mp = () -> false;
+        try {
+            BootFast.worldFadeIn(0.35);
+            assert zombie.core.PerformanceSettings.lightingFps == 240;
+            BootFast.endBoost();
+            assert zombie.core.PerformanceSettings.lightingFps == before;
+        } finally { BootFast.mp = saved; BootFast.noLoad = false; }
     }
 
     static void warmupDistinctPairs() {

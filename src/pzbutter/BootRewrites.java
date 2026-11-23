@@ -316,6 +316,69 @@ final class BootRewrites {
         return seen[0] == 1 ? out : null;
     }
 
+    /** E19 noLoadingScreen (1/3): render returns right after its black rectangle when BootFast.blackFrame says so. */
+    static byte[] blackFrame(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(GLS)) return null;
+        ClassDesc bf = ClassDesc.of("pzbutter.BootFast"), self = ClassDesc.of("zombie.gameStates.GameLoadingState"), core = ClassDesc.of("zombie.core.Core"), ui = ClassDesc.of("zombie.ui.UIManager");
+        int[] seen = {0};
+        java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
+            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) {
+                cb.with(e);
+                if (seen[0] == 0 && e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.name().equalsString("renderi") && i.owner().asInternalName().equals("zombie/core/SpriteRenderer")) {
+                    seen[0]++;
+                    java.lang.classfile.Label cont = cb.newLabel();
+                    cb.getstatic(self, "worldVersionError", ConstantDescs.CD_boolean).getstatic(self, "unexpectedError", ConstantDescs.CD_boolean)
+                      .getstatic(self, "playerWrongIP", ConstantDescs.CD_boolean).getstatic(self, "convertingWorld", ConstantDescs.CD_boolean)
+                      .invokestatic(bf, "blackFrame", MethodTypeDesc.of(ConstantDescs.CD_boolean, ConstantDescs.CD_boolean, ConstantDescs.CD_boolean, ConstantDescs.CD_boolean, ConstantDescs.CD_boolean))
+                      .ifeq(cont)
+                      .invokestatic(core, "getInstance", MethodTypeDesc.of(core)).invokevirtual(core, "EndFrameUI", MethodTypeDesc.of(ConstantDescs.CD_void))
+                      .iload(6).putstatic(ui, "useUiFbo", ConstantDescs.CD_boolean).return_().labelBinding(cont);
+                }
+            }
+        };
+        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("render") && x.methodType().equalsString("()V"), ct));
+        return seen[0] == 1 ? out : null;
+    }
+
+    static final String INGAME = "zombie/gameStates/IngameState";
+
+    /** E19 (2/3): IngameState.enter's UIManager.FadeIn(0.35) becomes BootFast.worldFadeIn. */
+    static byte[] noFade(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(INGAME)) return null;
+        ClassDesc bf = ClassDesc.of("pzbutter.BootFast");
+        int[] seen = {0};
+        java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
+            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) {
+                if (e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.name().equalsString("FadeIn") && i.owner().asInternalName().equals("zombie/ui/UIManager") && i.type().equalsString("(D)V")) {
+                    cb.invokestatic(bf, "worldFadeIn", MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_double)); seen[0]++; return;
+                }
+                cb.with(e);
+            }
+        };
+        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("enter") && x.methodType().equalsString("()V"), ct));
+        return seen[0] == 1 ? out : null;
+    }
+
+    /** E19 (3/3): GameWindow.logic ends the lighting boost after its pump. */
+    static byte[] noLoadTick(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(GW)) return null;
+        ClassDesc bf = ClassDesc.of("pzbutter.BootFast");
+        int[] seen = {0};
+        java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
+            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) {
+                cb.with(e);
+                if (e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.name().equalsString("updateAsyncTransactions")) {
+                    cb.invokestatic(bf, "noLoadTick", MethodTypeDesc.of(ConstantDescs.CD_void)); seen[0]++;
+                }
+            }
+        };
+        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("logic") && x.methodType().equalsString("()V"), ct));
+        return seen[0] == 1 ? out : null;
+    }
+
     /** E15 shaderWarmup: GameLoadingState.enter queues the model shaders first. */
     static byte[] shaderWarmup(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);

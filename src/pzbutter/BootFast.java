@@ -6,6 +6,44 @@ import java.nio.ByteBuffer;
 public final class BootFast {
     private BootFast() {}
 
+    // ---- E19 noLoadingScreen ----
+
+    static volatile boolean noLoad;
+    private static int savedLightingFps = -1;
+    private static long boostUntilNs;
+
+    /** GameLoadingState.render after its black rectangle: nothing else is drawn while the world loads (single player, no error or conversion on screen). */
+    public static boolean blackFrame(boolean worldVersionError, boolean unexpectedError, boolean playerWrongIP, boolean convertingWorld) {
+        return blackFrame(noLoad, multiplayer(), worldVersionError || unexpectedError || playerWrongIP || convertingWorld);
+    }
+
+    static boolean blackFrame(boolean enabled, boolean mp, boolean dialogOrError) { return enabled && !mp && !dialogOrError; }
+
+    /** IngameState.enter's UIManager.FadeIn(0.35): the fade is cancelled and the lighting thread runs at 240 fps for three seconds. */
+    public static void worldFadeIn(double seconds) {
+        zombie.ui.UIManager.FadeIn(seconds);
+        if (!noLoad || multiplayer()) return;
+        try {
+            zombie.ui.UIManager.setFadeInTime(0.0);
+            zombie.ui.UIManager.fadeAlpha = 0.0f;
+            savedLightingFps = zombie.core.PerformanceSettings.lightingFps;
+            zombie.core.PerformanceSettings.lightingFps = 240;
+            boostUntilNs = System.nanoTime() + 3_000_000_000L;
+        } catch (Throwable t) {
+            Log.say("no loading screen: " + t);
+        }
+    }
+
+    /** GameWindow.logic, once per frame: the lighting boost ends after three seconds. */
+    public static void noLoadTick() {
+        if (boostUntilNs != 0 && System.nanoTime() >= boostUntilNs) endBoost();
+    }
+
+    static void endBoost() {
+        boostUntilNs = 0;
+        if (savedLightingFps >= 0) { zombie.core.PerformanceSettings.lightingFps = savedLightingFps; savedLightingFps = -1; }
+    }
+
     // ---- E15 shaderWarmup ----
 
     private static volatile boolean warmQueued;
@@ -383,6 +421,7 @@ public final class BootFast {
     static void init() {
         noIntro = Settings.flag("noIntroWait");
         noClick = Settings.flag("noClickToStart");
+        noLoad = Settings.flag("noLoadingScreen");
         prewarmPerFrame = Settings.num("bodyAtlasPrewarmPerFrame", 2, 1, 128);
         prewarmDelay = Settings.num("bodyAtlasPrewarmDelayFrames", 60, 0, 100000);
         resetPrewarm();

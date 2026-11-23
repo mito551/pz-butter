@@ -402,6 +402,7 @@ final class Keys {
         r.key("bodyAtlasPrewarmDelayFrames", NUM, "60", CLIENT, false, "bodyAtlasPrewarmDelayFrames: with bodyAtlasPrewarm, render frames to wait after the world is up.");
         r.key("fmodAsync", FLAG, "false", CLIENT, false, "fmodAsync: the FMOD sound system starts on a boot thread instead of blocking the main thread for about a second; what needs its banks is built after it finishes.");
         r.key("shaderWarmup", FLAG, "false", CLIENT, false, "shaderWarmup: the model shaders every model script names are built on the render thread while the world loads instead of when the first model of each kind is drawn.");
+        r.key("noLoadingScreen", FLAG, "false", CLIENT, false, "noLoadingScreen: while a single-player world loads the screen stays plain black, and the fade-in from black on entry is skipped; the lighting thread runs at 240 fps for the first three seconds. Errors and dialogs still show.");
         r.reserved("serverPathfinding", SERVER);
         r.reserved("serverSqliteAsyncSave", SERVER);
         r.reserved("serverUdpBuffers", SERVER);
