@@ -23,6 +23,10 @@ final class WeatherTest {
         planStartsAreVirtual();
         jiggleFoldedMatrix();
         segFreezesBlock();
+        fogRectPacking();
+        fogScaleClamp();
+        fogFallbackLatched();
+        fogRewrite();
         rewrites();
     }
 
@@ -304,5 +308,63 @@ final class WeatherTest {
         } catch (Exception e) {
             throw new AssertionError(e);
         }
+    }
+
+    // ---- fogPass ----
+
+    /** A record as ImprovedFogDrawer.addRectangle writes it: 14 floats and the row int. */
+    private static java.nio.ByteBuffer record(float... f14) {
+        var b = java.nio.ByteBuffer.allocate(FogPass.RECORD_BYTES * 2);
+        for (int r = 0; r < 2; r++) {
+            for (float v : f14) b.putFloat(v + r);
+            b.putInt(3);
+        }
+        b.flip();
+        return b;
+    }
+
+    static void fogRectPacking() {
+        // x0 y0 x1 y1 u0 v0 u1 v1 d0 d1 d2 d3 cameraInfo.w screenInfo.w
+        var rb = record(10.9f, 20.5f, 110.2f, 220.7f, 0f, 0f, 1f, 1f, 0.1f, 0.2f, 0.3f, 0.4f, 0.75f, 0.5f);
+        float[] out = new float[2 * 4 * FogPass.VERTEX_FLOATS];
+        FogPass.pack(rb, 1, out, 0);
+        int at = 0;
+        float[][] corner = {{11.9f, 21.5f}, {111.2f, 21.5f}, {111.2f, 221.7f}, {11.9f, 221.7f}};
+        float[] depth = {1.1f, 1.2f, 1.3f, 1.4f};
+        for (int v = 0; v < 4; v++, at += FogPass.VERTEX_FLOATS) {
+            assert out[at] == corner[v][0] && out[at + 1] == corner[v][1] : "corner " + v;
+            assert out[at + 2] == depth[v] : "depth " + v;
+            // rectangleInfo as the stock sets it: the corner and the size, each cut to a whole number
+            assert out[at + 3] == 11f && out[at + 4] == 21f && out[at + 5] == 99f && out[at + 6] == 200f : "rectangleInfo " + out[at + 3] + " " + out[at + 4] + " " + out[at + 5] + " " + out[at + 6];
+            assert out[at + 7] == 1.5f && out[at + 8] == 1.75f : "screenInfo.w and cameraInfo.w travel with the rectangle";
+        }
+        FogPass.pack(rb, 0, out, 4 * FogPass.VERTEX_FLOATS);
+        assert out[4 * FogPass.VERTEX_FLOATS] == 10.9f && out[4 * FogPass.VERTEX_FLOATS + 3] == 10f : "record 0";
+    }
+
+    static void fogScaleClamp() {
+        assert FogPass.clampScale(10) == 25 && FogPass.clampScale(25) == 25 && FogPass.clampScale(60) == 60 && FogPass.clampScale(100) == 100 && FogPass.clampScale(500) == 100;
+        assert FogPass.scaled(2560, 25) == 640 && FogPass.scaled(1440, 25) == 360 && FogPass.scaled(2560, 100) == 2560 && FogPass.scaled(2, 25) == 1 && FogPass.scaled(1, 10) == 1;
+    }
+
+    static void fogFallbackLatched() {
+        assert !FogPass.latched();
+        FogPass.fail("test");
+        assert FogPass.latched() : "one failure puts the stock drawer back";
+        assert !FogPass.render(null) : "latched: the stock drawer runs, and nothing is touched";
+        try {
+            var f = FogPass.class.getDeclaredField("broken");
+            f.setAccessible(true);
+            f.setBoolean(null, false);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    static void fogRewrite() {
+        var cl = ClassLoader.getSystemClassLoader();
+        byte[] f = BakeRewrites.fogEntry(FastTest.bytes("zombie/iso/weather/fog/ImprovedFogDrawer.class"), cl);
+        assert f != null && ZombieMemoTest.verified(f);
+        assert BakeRewrites.fogEntry(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null;
     }
 }

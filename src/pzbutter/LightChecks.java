@@ -47,6 +47,7 @@ final class LightChecks {
         ProgramGuards.init();
         PuddleCache.init();
         PuddleVbo.init();
+        FogPass.init();
         if (Settings.enabled) initHandles();
     }
 

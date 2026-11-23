@@ -439,6 +439,8 @@ final class Keys {
         r.key("puddleCache", FLAG, "false", CLIENT, false, "puddleCache: a chunk level's wet-ground vertices are packed once and kept; each frame the kept block is copied and only the lights, the camera jiggle and the depth are patched, instead of walking and packing every puddle square again. The picture is the same. Needs a restart.");
         r.key("puddleCacheFrames", NUM, "60", CLIENT, false, "puddleCacheFrames: with puddleCache, a kept block is built again after at most this many frames (spread over the chunks; 1 builds every frame, which is the stock cost).");
         r.key("puddleVbo", FLAG, "false", CLIENT, false, "puddleVbo: with puddleCache, each chunk level's puddle squares sit in a GPU buffer of their own that is uploaded only when its lights or depth change; the camera's sub-pixel jiggle is a shift of the puddle projection instead of a change to every vertex. The picture is the same. Needs a restart.");
+        r.key("fogPass", FLAG, "false", CLIENT, false, "fogPass: the heavy-fog rectangles of a frame are drawn in one batch into a smaller buffer, tested against the scene depth, and laid over the scene once, instead of one screen-wide draw per rectangle. Its own shaders; any shader, buffer or blit failure puts the stock drawing back for the session. Needs a restart.");
+        r.key("fogScalePct", NUM, "25", CLIENT, false, "fogScalePct: with fogPass, the fog buffer's size as a percentage of the screen per side (25 to 100); smaller is cheaper and softer.");
         r.reserved("serverPathfinding", SERVER);
         r.reserved("serverSqliteAsyncSave", SERVER);
         r.reserved("serverUdpBuffers", SERVER);

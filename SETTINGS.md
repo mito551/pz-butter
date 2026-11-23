@@ -378,6 +378,8 @@ Off by default until a frame-log test sets a default.
 | `puddleCache` | A chunk level's wet-ground vertices are packed once and kept; each frame only the lights, the camera jiggle and the depth are patched. Same picture; needs a restart. |
 | `puddleCacheFrames` | With puddleCache: the most frames a kept block lives before it is built again (spread over the chunks; 1 = stock cost). |
 | `puddleVbo` | With puddleCache: each chunk level's puddle squares keep a GPU buffer, uploaded only when lights or depth change; the camera jiggle shifts the puddle projection. Same picture; needs a restart. |
+| `fogPass` | The frame's heavy-fog rectangles are drawn in one batch into a smaller buffer, depth-tested against the scene, and composited once. Own shaders; any failure puts the stock drawing back for the session. Needs a restart. |
+| `fogScalePct` | With fogPass: the fog buffer's size per side as a percentage of the screen (25 to 100). |
 
 ### Dev keys
 

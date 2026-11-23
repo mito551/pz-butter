@@ -11,7 +11,7 @@ final class ArgWritableTest {
         StringBuilder bad = new StringBuilder();
         try (var files = Files.list(Path.of("src/pzbutter"))) {
             for (Path f : (Iterable<Path>) files.filter(p -> p.toString().endsWith(".java"))::iterator) {
-                String src = Files.readString(f).replaceAll("(?s)/\\*.*?\\*/", " ").replaceAll("//[^\\n]*", " ").replaceAll("\"(\\\\.|[^\"\\\\])*\"", "\"\"");
+                String src = Files.readString(f).replaceAll("(?s)/\\*.*?\\*/", " ").replaceAll("//[^\\n]*", " ").replaceAll("\"(?:\\\\.|[^\"\\\\])*+\"", "\"\"");
                 Matcher m = ARG.matcher(src);
                 while (m.find()) {
                     if (m.group(1).replace(" ", "").contains("readOnly=false")) continue;

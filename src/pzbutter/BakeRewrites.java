@@ -340,4 +340,19 @@ final class BakeRewrites {
         byte[] out = on(cf, loader, PUDDLES_CLS, "puddlesProjection", "(Lorg/joml/Matrix4f;)V", ct);
         return out != null && seen[0] == 1 ? out : null;
     }
+
+    /** fogPass, ImprovedFogDrawer.render(): a true from FogPass.render(this) ends the method before the stock per-rectangle draw. */
+    static byte[] fogEntry(byte[] cf, ClassLoader loader) {
+        int[] first = {0};
+        ClassDesc drawer = ClassDesc.of("zombie.iso.weather.fog.ImprovedFogDrawer");
+        CodeTransform ct = (cb, e) -> {
+            if (first[0]++ == 0) {
+                cb.aload(0);
+                cb.invokestatic(ClassDesc.of("pzbutter.FogPass"), "render", MethodTypeDesc.of(ConstantDescs.CD_boolean, drawer));
+                cb.ifThen(b -> b.return_());
+            }
+            cb.with(e);
+        };
+        return on(cf, loader, "zombie/iso/weather/fog/ImprovedFogDrawer", "render", "()V", ct);
+    }
 }
