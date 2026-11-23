@@ -130,6 +130,8 @@ public final class FogPass {
         }
 
         private static int saveFbo;
+        private static float[] savedClear = new float[4];
+        private static boolean wasStencil;
 
         static boolean draw(zombie.iso.weather.fog.ImprovedFogDrawer d, ByteBuffer rb, int noiseId) {
             int[] vp = new int[4];
@@ -142,7 +144,6 @@ public final class FogPass {
             int pct = scalePct;
             int sw = scaled(w, pct), sh = scaled(h, pct);
             boolean reduce = sw != w || sh != h;
-            if (!ensure(src, w, h, sw, sh, reduce)) { fail("buffers"); return false; }
             int n = rb.limit() / RECORD_BYTES;
             if (n <= 0) return true;
 
@@ -157,8 +158,14 @@ public final class FogPass {
             int wasFunc = org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL11.GL_DEPTH_FUNC);
             boolean wasScissor = org.lwjgl.opengl.GL11.glIsEnabled(org.lwjgl.opengl.GL11.GL_SCISSOR_TEST);
 
+            savedClear = new float[4];
+            org.lwjgl.opengl.GL11.glGetFloatv(org.lwjgl.opengl.GL11.GL_COLOR_CLEAR_VALUE, savedClear);
+            wasStencil = org.lwjgl.opengl.GL11.glIsEnabled(org.lwjgl.opengl.GL11.GL_STENCIL_TEST);
             try {
+                org.lwjgl.opengl.GL13.glActiveTexture(org.lwjgl.opengl.GL13.GL_TEXTURE0);
+                if (!ensure(src, w, h, sw, sh, reduce)) { fail("buffers"); restore(src, srcRead, vp, prevProg, prevVao, prevArray, prevActive, prevTex, wasBlend, wasDepth, wasMask, wasFunc, wasScissor); return false; }
                 org.lwjgl.opengl.GL11.glDisable(org.lwjgl.opengl.GL11.GL_SCISSOR_TEST);
+                org.lwjgl.opengl.GL11.glDisable(org.lwjgl.opengl.GL11.GL_STENCIL_TEST);
                 org.lwjgl.opengl.GL30.glBindVertexArray(vaoId());
 
                 // the scene depth, copied
@@ -214,6 +221,7 @@ public final class FogPass {
                 org.lwjgl.opengl.GL20.glUniform4f(loc(fogProg, "paramInfo"), f(F_PARAM1, d), f(F_PARAM2, d), f(F_PARAM3, d), f(F_PARAM4, d));
                 org.lwjgl.opengl.GL20.glUniform4f(loc(fogProg, "cameraInfo"), f(F_CAM1, d), f(F_CAM2, d), f(F_CAM3, d), 0f);
                 org.lwjgl.opengl.GL20.glUniform2f(loc(fogProg, "uInvScale"), (float) w / sw, (float) h / sh);
+                org.lwjgl.opengl.GL20.glUniform2f(loc(fogProg, "uOrigin"), (float) vp[0], (float) vp[1]);
                 org.lwjgl.opengl.GL15.glBindBuffer(org.lwjgl.opengl.GL15.GL_ARRAY_BUFFER, vbo);
                 int stride = vertexFloats * 4;
                 org.lwjgl.opengl.GL20.glEnableVertexAttribArray(0);
@@ -248,10 +256,11 @@ public final class FogPass {
                 org.lwjgl.opengl.GL20.glUniform1i(loc(compProg, "uSceneDepth"), 1);
                 org.lwjgl.opengl.GL20.glUniform1i(loc(compProg, "uReduced"), 2);
                 org.lwjgl.opengl.GL20.glUniform2i(loc(compProg, "uFullSize"), w, h);
+                org.lwjgl.opengl.GL20.glUniform2i(loc(compProg, "uOrigin"), vp[0], vp[1]);
                 org.lwjgl.opengl.GL20.glUniform2i(loc(compProg, "uFogSize"), sw, sh);
                 org.lwjgl.opengl.GL20.glUniform1i(loc(compProg, "uReduce"), reduce ? 1 : 0);
                 org.lwjgl.opengl.GL11.glDrawArrays(org.lwjgl.opengl.GL11.GL_TRIANGLES, 0, 3);
-                if (frames < 10 && org.lwjgl.opengl.GL11.glGetError() != 0) { fail("GL error in the pass"); restore(src, srcRead, vp, prevProg, prevVao, prevArray, prevActive, prevTex, wasBlend, wasDepth, wasMask, wasFunc, wasScissor); return false; }
+                if (frames < 10 && org.lwjgl.opengl.GL11.glGetError() != 0) { fail("GL error in the pass"); }   // latched; this frame's fog is already composited, so the stock drawer must not draw it again
             } catch (Throwable t) {
                 fail(t.toString());
                 restore(src, srcRead, vp, prevProg, prevVao, prevArray, prevActive, prevTex, wasBlend, wasDepth, wasMask, wasFunc, wasScissor);
@@ -274,6 +283,8 @@ public final class FogPass {
             if (blend) org.lwjgl.opengl.GL11.glEnable(org.lwjgl.opengl.GL11.GL_BLEND); else org.lwjgl.opengl.GL11.glDisable(org.lwjgl.opengl.GL11.GL_BLEND);
             if (depth) org.lwjgl.opengl.GL11.glEnable(org.lwjgl.opengl.GL11.GL_DEPTH_TEST); else org.lwjgl.opengl.GL11.glDisable(org.lwjgl.opengl.GL11.GL_DEPTH_TEST);
             if (scissor) org.lwjgl.opengl.GL11.glEnable(org.lwjgl.opengl.GL11.GL_SCISSOR_TEST);
+            if (wasStencil) org.lwjgl.opengl.GL11.glEnable(org.lwjgl.opengl.GL11.GL_STENCIL_TEST);
+            org.lwjgl.opengl.GL11.glClearColor(savedClear[0], savedClear[1], savedClear[2], savedClear[3]);
             org.lwjgl.opengl.GL11.glDepthMask(mask);
             org.lwjgl.opengl.GL11.glDepthFunc(func);
         }

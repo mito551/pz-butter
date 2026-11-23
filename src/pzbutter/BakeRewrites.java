@@ -303,7 +303,7 @@ final class BakeRewrites {
     private static final String PUDDLES_CLS = "zombie/iso/IsoPuddles";
 
     /**
-     * puddleVbo (1/2), IsoPuddles.puddlesGeometry(start, count): a true from PuddleVbo.draw(start, count) restores the sprite ring's buffers (the
+     * puddleVbo IsoPuddles.puddlesGeometry(start, count): a true from PuddleVbo.draw(start, count) restores the sprite ring's buffers (the
      * stock tail) and returns before the stock loop.
      */
     static byte[] puddleGeometry(byte[] cf, ClassLoader loader) {
@@ -324,21 +324,6 @@ final class BakeRewrites {
             cb.with(e);
         };
         return on(cf, loader, PUDDLES_CLS, "puddlesGeometry", "(II)V", ct);
-    }
-
-    /** puddleVbo (2/2), IsoPuddles.puddlesProjection(matrix): PuddleVbo.jiggle(matrix) before the return. */
-    static byte[] puddleProjection(byte[] cf, ClassLoader loader) {
-        int[] seen = {0};
-        CodeTransform ct = (cb, e) -> {
-            if (e instanceof java.lang.classfile.instruction.ReturnInstruction r && r.opcode() == java.lang.classfile.Opcode.RETURN) {
-                seen[0]++;
-                cb.aload(1);
-                cb.invokestatic(ClassDesc.of("pzbutter.PuddleVbo"), "jiggle", MethodTypeDesc.of(ConstantDescs.CD_void, ClassDesc.of("org.joml.Matrix4f")));
-            }
-            cb.with(e);
-        };
-        byte[] out = on(cf, loader, PUDDLES_CLS, "puddlesProjection", "(Lorg/joml/Matrix4f;)V", ct);
-        return out != null && seen[0] == 1 ? out : null;
     }
 
     /** fogPass, ImprovedFogDrawer.render(): a true from FogPass.render(this) ends the method before the stock per-rectangle draw. */

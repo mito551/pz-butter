@@ -57,6 +57,7 @@ public final class PuddleCache {
     /** One chunk level's kept squares. */
     static final class Batch {
         int n, size;
+        zombie.iso.IsoGridSquare[] sqs = new zombie.iso.IsoGridSquare[0];
         long cutMask, expiry;
         boolean dirty = true;
         int wx, wy;
@@ -240,8 +241,7 @@ public final class PuddleCache {
      * A failure puts back what was appended, turns the cache off for the session and lets the stock loop run.
      */
     public static boolean render(ArrayList<?> chunks, int player, int maxZ) {
-        if (!on || broken || frames <= 1) return false;
-        int[] added = null;
+        if (!on || broken || frames <= 1 || !FastTransform.applied.contains("puddleCache|zombie/iso/fboRenderChunk/FBORenderLevels")) return false;
         Object rd = null;
         try {
             if (!ready) { bind(); if (!ready) { broken = true; return false; } }
@@ -259,7 +259,6 @@ public final class PuddleCache {
             f.caching = zombie.iso.fboRenderChunk.FBORenderChunkManager.instance.isCaching();
             f.noLight = zombie.debug.DebugOptions.instance.fboRenderChunk.nolighting.getValue();
             frame++;
-            added = new int[Math.min(maxZ + 1, LEVELS)];
             int mainState = zombie.core.SpriteRenderer.instance.getMainStateIndex();
             PuddleVbo.Plan plan = PuddleVbo.begin(mainState, st.playerIndex);
             Fr still = null;
@@ -277,12 +276,11 @@ public final class PuddleCache {
                     var cut = ch.getCutawayDataForLevel(z);
                     long mask = cutMask(cut, player);
                     Batch b = batch(lv, z);
-                    if (rebuild(list.size(), b.size, mask, b.cutMask, b.dirty, frame, b.expiry)) build(b, list, cut, player, z, ch.wx, ch.wy, mask);
+                    if (rebuild(list.size(), b.size, mask, b.cutMask, b.dirty || moved(b), frame, b.expiry)) build(b, list, cut, player, z, ch.wx, ch.wy, mask);
                     if (b.n == 0) continue;
                     if (plan != null) { plan.level(PuddleVbo.seg(b, still, st.playerIndex)); continue; }
                     patch(b, f, f.noLight ? -1 : st.playerIndex);
                     append(rd, b.block, b.n, z);
-                    added[z] += b.n;
                 }
                 if (plan != null) {
                     int virtualStart = plan.endLevel();
@@ -298,15 +296,20 @@ public final class PuddleCache {
             broken = true;
             PuddleVbo.fail();
             Log.say("puddle cache: stopped (" + t + ")");
-            try {
-                if (added != null && rd != null) {
-                    int total = 0;
-                    int[] spl = (int[]) RD_SPL.get(rd);
-                    for (int z = 0; z < added.length; z++) { total += added[z]; spl[z + 32] -= added[z]; }
-                    RD_NUM.set(rd, (int) RD_NUM.get(rd) - total);
-                }
-            } catch (Throwable u) { /* the stock loop appends after whatever is there */ }
             return false;
+        }
+    }
+
+    /**
+     * A recycled chunk's squares give their puddle geometry back to the game's pool (square set to null, the object handed on) before the next bake
+     * clears the lists: a kept geometry that no longer belongs to its square must not be drawn or lit.
+     */
+    static boolean moved(Batch b) {
+        try {
+            for (int i = 0; i < b.n; i++) if (b.sqs.length == b.n && G_SQUARE.get(b.geos[i]) != b.sqs[i]) return true;
+            return false;
+        } catch (Throwable t) {
+            return true;
         }
     }
 
@@ -349,6 +352,7 @@ public final class PuddleCache {
         b.wx = wx;
         b.wy = wy;
         b.geos = Arrays.copyOf(geos, n);
+        b.sqs = new zombie.iso.IsoGridSquare[n];
         b.xs = new float[n][];
         b.ys = new float[n][];
         b.colors = new int[n][];
@@ -370,6 +374,7 @@ public final class PuddleCache {
     /** Square i of the batch: its arrays and tile, and the four vertices' fixed slots (0 to 3) in the block. */
     static void fixed(Batch b, int i, float[] pdne, float[] pdnw, float[] pda, float[] pnon, float[] x, float[] y, int[] color, zombie.iso.IsoGridSquare sq) {
         b.xs[i] = x; b.ys[i] = y; b.colors[i] = color;
+        if (b.sqs.length == b.n) b.sqs[i] = sq;
         b.sx[i] = sq.x; b.sy[i] = sq.y; b.sz[i] = sq.z;
         for (int v = 0; v < 4; v++) {
             int at = i * 32 + v * 8;

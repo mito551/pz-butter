@@ -23,6 +23,7 @@ final class WeatherTest {
         planStartsAreVirtual();
         jiggleFoldedMatrix();
         segFreezesBlock();
+        movedSquaresRebuild();
         fogRectPacking();
         fogScaleClamp();
         fogFallbackLatched();
@@ -136,6 +137,7 @@ final class WeatherTest {
         int n = gs.length;
         b.n = n;
         b.geos = gs;
+        b.sqs = new zombie.iso.IsoGridSquare[n];
         b.xs = new float[n][]; b.ys = new float[n][]; b.colors = new int[n][];
         b.sx = new int[n]; b.sy = new int[n]; b.sz = new int[n];
         b.block = new float[n * 32];
@@ -233,11 +235,7 @@ final class WeatherTest {
         assert c != null && ZombieMemoTest.verified(c);
         byte[] pg = BakeRewrites.puddleGeometry(FastTest.bytes("zombie/iso/IsoPuddles.class"), cl);
         assert pg != null && ZombieMemoTest.verified(pg);
-        byte[] pp = BakeRewrites.puddleProjection(FastTest.bytes("zombie/iso/IsoPuddles.class"), cl);
-        assert pp != null && ZombieMemoTest.verified(pp);
-        byte[] both = BakeRewrites.puddleProjection(pg, cl);
-        assert both != null && ZombieMemoTest.verified(both) : "both on IsoPuddles";
-        assert BakeRewrites.puddleGeometry(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null && BakeRewrites.puddleProjection(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null;
+        assert BakeRewrites.puddleGeometry(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null;
         assert BakeRewrites.puddleEntry(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null && BakeRewrites.puddleClear(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null;
     }
 
@@ -366,5 +364,21 @@ final class WeatherTest {
         byte[] f = BakeRewrites.fogEntry(FastTest.bytes("zombie/iso/weather/fog/ImprovedFogDrawer.class"), cl);
         assert f != null && ZombieMemoTest.verified(f);
         assert BakeRewrites.fogEntry(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null;
+    }
+
+    static void movedSquaresRebuild() {
+        try {
+            Random r = new Random(9);
+            var gs = new zombie.iso.IsoPuddlesGeometry[2];
+            for (int i = 0; i < gs.length; i++) gs[i] = geometry(r, 5 + i, 6, 0);
+            var b = batchOf(gs);
+            assert b.sqs.length == 2 && !PuddleCache.moved(b) : "same squares: kept";
+            java.lang.reflect.Field sf = zombie.iso.IsoPuddlesGeometry.class.getDeclaredField("square");
+            sf.setAccessible(true);
+            sf.set(gs[1], null);   // what clearPuddles does when a chunk is recycled
+            assert PuddleCache.moved(b) : "a geometry that lost its square: rebuilt, not lit";
+        } catch (Exception e) {
+            throw new AssertionError(e);
+        }
     }
 }

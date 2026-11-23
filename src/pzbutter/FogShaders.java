@@ -37,6 +37,7 @@ final class FogShaders {
         uniform vec4 paramInfo;
         uniform vec4 cameraInfo;
         uniform vec2 uInvScale;
+        uniform vec2 uOrigin;
         in float vDepth;
         flat in vec4 vRect;
         flat in vec2 vExtra;
@@ -115,7 +116,7 @@ final class FogShaders {
         }
 
         void main() {
-            vec2 fc = gl_FragCoord.xy * uInvScale;
+            vec2 fc = gl_FragCoord.xy * uInvScale + uOrigin;
             float zoom = screenInfo.z;
             vec2 coord = (vec2(fc.x - cameraInfo.x, fc.y - cameraInfo.y) * zoom) / screenInfo.xy;
             float alpha = alphaCircle(paramInfo.z, paramInfo.w, coord, zoom);
@@ -176,9 +177,10 @@ final class FogShaders {
         uniform ivec2 uFullSize;
         uniform ivec2 uFogSize;
         uniform int uReduce;
+        uniform ivec2 uOrigin;
         out vec4 fragColor;
         void main(void) {
-            ivec2 p = ivec2(gl_FragCoord.xy);
+            ivec2 p = ivec2(gl_FragCoord.xy) - uOrigin;
             vec2 uv = (vec2(p) + 0.5) / vec2(uFullSize);
             if (uReduce == 0) { fragColor = texelFetch(uFog, p, 0); return; }
             float dFull = texelFetch(uSceneDepth, p, 0).r;

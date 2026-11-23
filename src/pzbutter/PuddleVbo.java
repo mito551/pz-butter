@@ -128,17 +128,6 @@ public final class PuddleVbo {
 
     // ---- hooks (render thread) ----
 
-    /** IsoPuddles.puddlesProjection, last thing: the frame's jiggle as a translation. */
-    public static void jiggle(org.joml.Matrix4f m) {
-        try {
-            var sr = zombie.core.SpriteRenderer.instance;
-            Plan p = plan(sr.getRenderStateIndex(), sr.getRenderingPlayerIndex());
-            if (p != null) fold(m, p.jx, p.jy);
-        } catch (Throwable t) {
-            fail();
-        }
-    }
-
     private static Plan plan(int state, int player) {
         return state >= 0 && state < 8 && player >= 0 && player < 8 ? PLAN[state][player] : null;
     }
@@ -153,12 +142,26 @@ public final class PuddleVbo {
             var sr = zombie.core.SpriteRenderer.instance;
             Plan p = plan(sr.getRenderStateIndex(), sr.getRenderingPlayerIndex());
             Seg[] segs = p == null || broken ? null : p.at(start);
-            if (segs != null) Gl.draw(segs);
+            if (segs != null) { mvp(p); Gl.draw(segs); }
         } catch (Throwable t) {
             fail();
             Log.say("puddle vbo: stopped (" + t + ")");
         }
         return true;
+    }
+
+    /** The puddle shader's ModelViewProjection with the frame's jiggle folded into the projection, as RenderPuddles sets it without. Only planned draws pass here. */
+    private static void mvp(Plan p) {
+        var core = zombie.core.Core.getInstance();
+        var m = core.projectionMatrixStack.alloc();
+        m.set(core.projectionMatrixStack.peek());
+        fold(m, p.jx, p.jy);
+        core.projectionMatrixStack.push(m);
+        try {
+            zombie.core.skinnedmodel.model.VertexBufferObject.setModelViewProjection(zombie.iso.IsoPuddles.getInstance().effect.getProgram());
+        } finally {
+            core.projectionMatrixStack.pop();
+        }
     }
 
     /** The render thread's side: buffer ids, the staging buffer, the index buffer. */
