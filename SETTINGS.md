@@ -380,6 +380,7 @@ Off by default until a frame-log test sets a default.
 | `puddleVbo` | With puddleCache: each chunk level's puddle squares keep a GPU buffer, uploaded only when lights or depth change; the camera jiggle shifts the puddle projection. Same picture; needs a restart. |
 | `fogPass` | The frame's heavy-fog rectangles are drawn in one batch into a smaller buffer, depth-tested against the scene, and composited once. Own shaders; any failure puts the stock drawing back for the session. Needs a restart. |
 | `fogScalePct` | With fogPass: the fog buffer's size per side as a percentage of the screen (25 to 100). |
+| `visPolyAsync` | Computes the vision cone's shadow polygon on one extra thread, started when the tile render begins and joined where the game would compute it. One player only; a thread failure puts the game's own computation back. Off by default. Restart needed. |
 
 ### Dev keys
 

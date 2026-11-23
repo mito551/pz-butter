@@ -340,4 +340,63 @@ final class BakeRewrites {
         };
         return on(cf, loader, "zombie/iso/weather/fog/ImprovedFogDrawer", "render", "()V", ct);
     }
+
+    // ---- Phase H ----
+
+    private static final ClassDesc RP = ClassDesc.of("pzbutter.RenderPrep"), DRAWER = ClassDesc.of("zombie.vispoly.VisibilityPolygon2$Drawer");
+
+    /** visPolyAsync (1/3), FBORenderCell.performRenderTiles(PerPlayerRender, int, long): RenderPrep.visStart(player) before the first instruction. */
+    static byte[] visEntry(byte[] cf, ClassLoader loader) {
+        int[] first = {0};
+        CodeTransform ct = (cb, e) -> {
+            if (first[0]++ == 0) {
+                cb.iload(2);
+                cb.invokestatic(RP, "visStart", MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_int));
+            }
+            cb.with(e);
+        };
+        return on(cf, loader, CELL, "performRenderTiles", "(Lzombie/iso/IsoCell$PerPlayerRender;IJ)V", ct);
+    }
+
+    /**
+     * visPolyAsync (2/3), VisibilityPolygon2.renderMain(int): the one drawer.calculateVisibilityPolygon(player) call is skipped when
+     * RenderPrep.visJoin(drawer, player) says the worker computed it.
+     */
+    static byte[] visJoin(byte[] cf, ClassLoader loader) {
+        int[] n = {0};
+        CodeTransform ct = (cb, e) -> {
+            if (call(e, "zombie/vispoly/VisibilityPolygon2$Drawer", "calculateVisibilityPolygon")) {
+                n[0]++;
+                cb.dup2();
+                cb.invokestatic(RP, "visJoin", MethodTypeDesc.of(ConstantDescs.CD_boolean, ConstantDescs.CD_Object, ConstantDescs.CD_int));
+                cb.ifThenElse(b -> b.pop2(), b -> b.with(e));
+                return;
+            }
+            cb.with(e);
+        };
+        byte[] out = on(cf, loader, "zombie/vispoly/VisibilityPolygon2", "renderMain", "(I)V", ct);
+        return out != null && n[0] == 1 ? out : null;
+    }
+
+    /** visPolyAsync (3/3), Drawer: each chunk.getRenderLevels(player) becomes RenderPrep.levels(chunk, player) (no render levels made on the worker). */
+    static byte[] visWalk(byte[] cf, ClassLoader loader) {
+        int[] n = {0};
+        ClassDesc chunk = ClassDesc.of("zombie.iso.IsoChunk");
+        try {
+            ClassModel m = ClassFile.of().parse(cf);
+            if (!m.thisClass().asInternalName().equals("zombie/vispoly/VisibilityPolygon2$Drawer")) return null;
+            CodeTransform ct = (cb, e) -> {
+                if (call(e, "zombie/iso/IsoChunk", "getRenderLevels")) {
+                    n[0]++;
+                    cb.invokestatic(RP, "levels", MethodTypeDesc.of(LEVELS, chunk, ConstantDescs.CD_int));
+                    return;
+                }
+                cb.with(e);
+            };
+            byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(ct));
+            return n[0] == 2 ? out : null;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
 }

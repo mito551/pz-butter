@@ -59,6 +59,7 @@ public final class SelfTest {
         LightQueueTest.run();
         BakeMiscTest.run();
         WeatherTest.run();
+        RenderPrepTest.run();
         BootFastTest.run();
         TileDefsTest.run();
         ArgWritableTest.run();

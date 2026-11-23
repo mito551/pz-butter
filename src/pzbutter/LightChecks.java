@@ -46,6 +46,7 @@ final class LightChecks {
         TreeDirect.init();
         ProgramGuards.init();
         PuddleCache.init();
+        RenderPrep.init();
         PuddleVbo.init();
         FogPass.init();
         if (Settings.enabled) initHandles();

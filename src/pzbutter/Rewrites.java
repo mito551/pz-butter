@@ -85,6 +85,9 @@ final class Rewrites {
         ALL.add(new R("puddleCache", "zombie/iso/fboRenderChunk/FBORenderLevels", false, BakeRewrites::puddleClear));
         ALL.add(new R("puddleVbo", "zombie/iso/IsoPuddles", false, BakeRewrites::puddleGeometry));
         ALL.add(new R("fogPass", "zombie/iso/weather/fog/ImprovedFogDrawer", false, BakeRewrites::fogEntry));
+        ALL.add(new R("visPolyAsync", LightRewrites.CELL, false, BakeRewrites::visEntry));
+        ALL.add(new R("visPolyAsync", "zombie/vispoly/VisibilityPolygon2", false, BakeRewrites::visJoin));
+        ALL.add(new R("visPolyAsync", "zombie/vispoly/VisibilityPolygon2$Drawer", false, BakeRewrites::visWalk));
         ALL.add(new R("stencilMaskProgram", LightRewrites.CELL, false, BakeRewrites::stencilProgram));
         ALL.add(new R("weatherNoGlGet", "zombie/iso/weather/fx/WeatherParticleDrawer", false, BakeRewrites::weatherProgram));
         ALL.add(new R("depthMapFast", BootRewrites.TDT, false, BootRewrites::depthLoad));
