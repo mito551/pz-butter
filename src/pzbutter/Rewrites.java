@@ -75,6 +75,8 @@ final class Rewrites {
         ALL.add(new R("lightingFlush", StreamRewrites.LIGHTING, false, LightRewrites::flushLight));
         ALL.add(new R("lightingNewChunkBudget", StreamRewrites.LIGHTING, false, LightRewrites::newChunkLight));
         ALL.add(new R("renderChunkTopUp", LightRewrites.CELL, false, BakeRewrites::topUp));
+        ALL.add(new R("zoomRetain", LightRewrites.CELL, false, BakeRewrites::zoomCheck));
+        ALL.add(new R("zoomRetain", LightRewrites.CELL, false, BakeRewrites::zoomLevel));
         ALL.add(new R("depthMapFast", BootRewrites.TDT, false, BootRewrites::depthLoad));
         ALL.add(new R("pngPaethFast", BootRewrites.PNG, false, BootRewrites.both(BootRewrites::paeth, BootRewrites::palette)));
         ALL.add(new R("packIndex", BootRewrites.TPD, false, BootRewrites::packIndex));

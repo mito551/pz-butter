@@ -10,6 +10,11 @@ final class BakeMiscTest {
         topUpCappedPerFrame();
         topUpZeroOff();
         topUpStepMakesChunks();
+        keepRectContains();
+        planNearestFirst();
+        planBudgetHalvesOnSlowFrame();
+        objectDirtImmediate();
+        zoomRetainResetsOnWorldExit();
         rewrites();
     }
 
@@ -58,5 +63,57 @@ final class BakeMiscTest {
         byte[] a = BakeRewrites.topUp(FastTest.bytes(BakeRewrites.CELL + ".class"), cl);
         assert a != null && ZombieMemoTest.verified(a);
         assert BakeRewrites.topUp(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null;
+        byte[] b = BakeRewrites.zoomCheck(FastTest.bytes(BakeRewrites.CELL + ".class"), cl);
+        assert b != null && ZombieMemoTest.verified(b);
+        byte[] c = BakeRewrites.zoomLevel(FastTest.bytes(BakeRewrites.CELL + ".class"), cl);
+        assert c != null && ZombieMemoTest.verified(c);
+        byte[] both = BakeRewrites.zoomLevel(BakeRewrites.zoomCheck(BakeRewrites.topUp(FastTest.bytes(BakeRewrites.CELL + ".class"), cl), cl), cl);
+        assert both != null && ZombieMemoTest.verified(both) : "all three on FBORenderCell";
+        assert BakeRewrites.zoomCheck(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null && BakeRewrites.zoomLevel(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null;
+    }
+
+    static void keepRectContains() {
+        // a 100 x 50 level at the screen centre of an 800 x 600 screen: kept at any widest zoom
+        assert BakeMisc.keepRect(350, 275, 100, 50, 800, 600, 1f, 0.5f);
+        // far right, off screen by 2000 px at zoom 1: at half the zoom it is 1000 px out, still outside rect + margin
+        assert !BakeMisc.keepRect(2800, 275, 100, 50, 800, 600, 1f, 0.5f);
+        // the same level is kept when the widest zoom is a tenth of the current one
+        assert BakeMisc.keepRect(2800, 275, 100, 50, 800, 600, 1f, 0.1f);
+        assert !BakeMisc.keepRect(0, 0, 10, 10, 800, 600, 0f, 0.5f) && !BakeMisc.keepRect(0, 0, 10, 10, 800, 600, 1f, 0f) : "no zoom, no keep";
+    }
+
+    static void planNearestFirst() {
+        int[] p = BakeMisc.planNearest(new double[] {9, 1, 4, 1, 16}, 3);
+        assert java.util.Arrays.equals(p, new int[] {1, 3, 2}) : java.util.Arrays.toString(p);
+        assert BakeMisc.planNearest(new double[] {2}, 5).length == 1;
+    }
+
+    static void planBudgetHalvesOnSlowFrame() {
+        assert BakeMisc.planBudget(0, 0f, 10, 12) == 6 : "starts at 4, a fast frame adds 2";
+        assert BakeMisc.planBudget(12, 11f, 10, 12) == 6 : "a slow frame halves";
+        assert BakeMisc.planBudget(6, 11f, 10, 12) == 4 && BakeMisc.planBudget(4, 11f, 10, 12) == 4 : "never under 4";
+        assert BakeMisc.planBudget(12, 5f, 10, 12) == 12 : "never over the maximum";
+        assert BakeMisc.planBudget(8, 9f, 10, 12) == 8 : "between 3/4 and the limit: unchanged";
+        assert BakeMisc.planBudget(4, 5f, 10, 2) == 4 : "a maximum under 4 still leaves 4";
+    }
+
+    static void objectDirtImmediate() {
+        long u = BakeMisc.URGENT;
+        for (long f : new long[] {zombie.iso.fboRenderChunk.FBORenderChunk.DIRTY_OBJECT_ADD, zombie.iso.fboRenderChunk.FBORenderChunk.DIRTY_ITEM_MODIFY,
+                                  zombie.iso.fboRenderChunk.FBORenderChunk.DIRTY_OBSCURING, zombie.iso.fboRenderChunk.FBORenderChunk.DIRTY_CREATE}) assert (u & f) != 0;
+        for (long f : new long[] {zombie.iso.fboRenderChunk.FBORenderChunk.DIRTY_LIGHTING, zombie.iso.fboRenderChunk.FBORenderChunk.DIRTY_REDRAW,
+                                  zombie.iso.fboRenderChunk.FBORenderChunk.DIRTY_TREES, zombie.iso.fboRenderChunk.FBORenderChunk.DIRTY_CUTAWAYS}) assert (u & f) == 0 : "held: " + f;
+    }
+
+    static void zoomRetainResetsOnWorldExit() {
+        ZoomRetain.budget = 12; ZoomRetain.lastFrameMs = 30;
+        ZoomRetain.reset();
+        assert ZoomRetain.budget == 4 && ZoomRetain.lastFrameMs == 0 && ZoomRetain.state[0].pending.isEmpty();
+        boolean on = ZoomRetain.on;
+        try {
+            ZoomRetain.on = false;
+            ZoomRetain.plan(0);   // off: nothing happens, nothing throws
+            assert ZoomRetain.lastFrameAt == 0;
+        } finally { ZoomRetain.on = on; }
     }
 }

@@ -39,6 +39,7 @@ final class LightChecks {
         WorldPatches.fpsGuard.on = Settings.enabled && lightingFps > 0;
         LightQueue.init();
         RenderTopUp.init();
+        ZoomRetain.init();
         if (Settings.enabled) initHandles();
     }
 

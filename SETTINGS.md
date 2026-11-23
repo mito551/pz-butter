@@ -364,6 +364,9 @@ Off by default until a frame-log test sets a default.
 | `lightingNewChunkBacklog` | Never-lit backlog above which lightingNewChunkBudget turns off until it is empty. |
 | `renderChunkTopUp` | Free render chunks kept ready per pool size at the current zoom, made a few a frame (0 = stock). |
 | `renderChunkTopUpPerFrame` | With renderChunkTopUp: the most chunks made in a frame. |
+| `zoomRetain` | Chunk textures that leave the screen on zoom-in are kept inside the widest zoom's view; returning ones redraw a few a frame, nearest first. |
+| `zoomRebakeBudget` | With zoomRetain: the most returned chunk textures redrawn a frame. |
+| `zoomFrameMs` | With zoomRetain: a frame over this many ms halves the returned-chunk budget. |
 
 ### Dev keys
 
