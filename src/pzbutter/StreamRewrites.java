@@ -137,6 +137,31 @@ final class StreamRewrites {
         return seen[0] == 1 ? out : null;
     }
 
+    /** D5 chunkHandoffSlackWork: updateInternal's chunk count (the store after "1 + queued * 3 / width") goes through ChunkSlack.handoffCount. */
+    static byte[] handoffGate(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(CHUNKMAP)) return null;
+        ClassDesc cs = ClassDesc.of("pzbutter.ChunkSlack");
+        int[] seen = {0};
+        java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
+            boolean afterAdd;
+            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) {
+                if (afterAdd && e instanceof java.lang.classfile.instruction.StoreInstruction st && st.slot() == 3 && st.typeKind() == java.lang.classfile.TypeKind.INT) {
+                    cb.aload(0).invokestatic(cs, "handoffCount", MethodTypeDesc.of(ConstantDescs.CD_int, ConstantDescs.CD_int, ConstantDescs.CD_Object));
+                    seen[0]++;
+                    afterAdd = false;
+                    cb.with(e);
+                    return;
+                }
+                afterAdd = e instanceof java.lang.classfile.instruction.OperatorInstruction o && o.opcode() == java.lang.classfile.Opcode.IADD;
+                cb.with(e);
+            }
+        };
+        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+            x -> x.methodName().equalsString("updateInternal") && x.methodType().equalsString("()V"), ct));
+        return seen[0] == 1 ? out : null;
+    }
+
     static final String VORONOI = "zombie/iso/worldgen/zombie/ZombieVoronoi";
 
     /**

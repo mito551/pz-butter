@@ -52,6 +52,7 @@ final class Rewrites {
         ALL.add(new R("voronoiFast", StreamRewrites.VORONOI, false, StreamRewrites::voronoi));
         ALL.add(new R("chunkGridWidth", StreamRewrites.CHUNKMAP, false, StreamRewrites::gridWidth));
         ALL.add(new R("chunkGridFollowView", StreamRewrites.CHUNKMAP, false, StreamRewrites::followView));
+        ALL.add(new R("chunkHandoffSlackWork", StreamRewrites.CHUNKMAP, false, StreamRewrites::handoffGate));
         ALL.add(new R("propIdCache", "zombie/core/properties/PropertyContainer", false, ZombieRewrites::propId));
     }
 

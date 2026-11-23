@@ -382,6 +382,10 @@ final class Keys {
         r.key("voronoiFast", FLAG, "false", CLIENT, false, "voronoiFast: the zombie-density noise of a map cell is computed once per sector instead of re-drawn nine times per sample (same numbers).");
         r.key("chunkGridWidth", TEXT, "0", CLIENT, false, "chunkGridWidth: how many chunks wide the loaded grid is. 0 keeps the game's own width (at most 19); a number is rounded up to odd; auto covers the screen at the widest zoom. A wider grid loads more chunks.");
         r.key("chunkGridFollowView", FLAG, "false", CLIENT, false, "chunkGridFollowView: with a grid wider than stock, the grid centre moves north-west by 3 tiles per floor above the ground so the upper corners of the screen stay loaded.");
+        r.key("chunkHandoffSlackWork", FLAG, "false", CLIENT, false, "chunkHandoffSlackWork: under a frame cap with a short chunk queue, streamed chunks are joined to the world one at a time in the frame's spare time instead of inside the frame (needs slackWork).");
+        r.key("chunkHandoffSlackBacklog", NUM, "24", CLIENT, false, "chunkHandoffSlackBacklog: with chunkHandoffSlackWork, this many queued chunks or more (world load, teleport) go back to the in-frame hand-over.");
+        r.key("chunkHandoffSlackMaxWait", NUM, "6", CLIENT, false, "chunkHandoffSlackMaxWait: with chunkHandoffSlackWork, a queued chunk that waited this many frames is joined even if it does not fit the spare time.");
+        r.key("chunkHandoffForceAnyFrame", FLAG, "false", CLIENT, false, "chunkHandoffForceAnyFrame: with chunkHandoffSlackWork, an overdue chunk is joined in a heavy frame too, not only in a light one.");
         r.reserved("serverPathfinding", SERVER);
         r.reserved("serverSqliteAsyncSave", SERVER);
         r.reserved("serverUdpBuffers", SERVER);

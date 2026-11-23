@@ -26,6 +26,7 @@ LuaBudget
 LuaFast
 LuaPattern
 LuaZombie
+ChunkSlack
 LuaTiming
 HitchSampler
 ServerTick

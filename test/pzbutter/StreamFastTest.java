@@ -24,6 +24,35 @@ final class StreamFastTest {
         shiftZeroGround();
         shiftCap25over19();
         gridRewrites();
+        handoffGateRewrite();
+        handoffSlackOnlyWhenCapped();
+    }
+
+    static void handoffGateRewrite() {
+        var cl = ClassLoader.getSystemClassLoader();
+        byte[] t = StreamRewrites.handoffGate(FastTest.bytes(StreamRewrites.CHUNKMAP + ".class"), cl);
+        assert t != null && ZombieMemoTest.verified(t);
+        assert StreamRewrites.handoffGate(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null;
+    }
+
+    static void handoffSlackOnlyWhenCapped() {
+        ChunkSlack.on = true;
+        ChunkSlack.backlog = 24;
+        SlackWork.uncapped();
+        assert !ChunkSlack.slackNow(3) : "inert uncapped";
+        SlackWork.run(Long.MAX_VALUE, 16_000_000L);   // records the cap
+        assert SlackWork.active();
+        var saved = ChunkSlack.ready;
+        ChunkSlack.ready = () -> true;
+        assert ChunkSlack.slackNow(3) : "capped, short queue, single player";
+        ChunkSlack.ready = () -> false;
+        assert !ChunkSlack.slackNow(3) : "multiplayer (or no handle) keeps stock";
+        ChunkSlack.ready = () -> true;
+        assert !ChunkSlack.slackNow(24) : "a backlog at the threshold keeps the in-frame path";
+        ChunkSlack.on = false;
+        assert !ChunkSlack.slackNow(3);
+        ChunkSlack.ready = saved;
+        SlackWork.uncapped();
     }
 
     static void gridWidthAutoOdd() {
