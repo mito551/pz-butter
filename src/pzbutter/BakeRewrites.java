@@ -528,4 +528,85 @@ final class BakeRewrites {
         return scratch(cf, loader, "zombie/iso/IsoGridSquare", "interpolateLight", "(Lzombie/core/textures/ColorInfo;FF)V",
             "zombie/iso/IsoGridSquare", new String[] {"tl", "bl", "tr", "br", "interp1", "interp2", "finalCol"}, "cols", COLOR.arrayType(), 17);
     }
+
+    // ---- zombieAtlasFast ----
+
+    private static final String IGC = "zombie/characters/IsoGameCharacter", ZOMBIE = "zombie/characters/IsoZombie";
+    private static final String RENDER_DESC = "(FFFLzombie/core/textures/ColorInfo;ZZLzombie/core/opengl/Shader;)V";
+    private static final java.util.Set<String> IGC_PRIVATE = java.util.Set.of("ballisticsController", "ballisticsTarget", "doDefer", "tempVectorBonePos");
+
+    /** zombieAtlasFast (1/2), IsoGameCharacter: the four private members render() uses become package-private, so the copy of its body in IsoZombie can reach them. */
+    static byte[] atlasFields(byte[] cf, ClassLoader loader) {
+        try {
+            ClassModel m = ClassFile.of().parse(cf);
+            if (!m.thisClass().asInternalName().equals(IGC)) return null;
+            int[] n = {0};
+            byte[] out = ClassFile.of().transformClass(m, (cb, ce) -> {
+                if (ce instanceof java.lang.classfile.FieldModel fm && IGC_PRIVATE.contains(fm.fieldName().stringValue()) && (fm.flags().flagsMask() & java.lang.reflect.AccessFlag.PRIVATE.mask()) != 0) {
+                    n[0]++;
+                    cb.transformField(fm, (fb, fe) -> {
+                        if (fe instanceof java.lang.classfile.AccessFlags af) fb.withFlags(af.flagsMask() & ~java.lang.reflect.AccessFlag.PRIVATE.mask());
+                        else fb.with(fe);
+                    });
+                } else cb.with(ce);
+            });
+            return n[0] == IGC_PRIVATE.size() ? out : null;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    /** The stock bytes of a game class next to the one being transformed, with the enabled rewrites of that class applied (the copy must carry them too). */
+    private static byte[] siblingWithRewrites(String cls, ClassLoader loader, String exceptKey) throws Exception {
+        byte[] b;
+        try (var in = loader.getResourceAsStream(cls + ".class")) { b = in == null ? null : in.readAllBytes(); }
+        if (b == null) return null;
+        for (Rewrites.R r : Rewrites.forClass(cls)) {
+            if (!r.enabled() || r.key().equals(exceptKey) || r.addsFields()) continue;
+            byte[] o = r.fn().apply(b, loader);
+            if (o != null) b = o;
+        }
+        return b;
+    }
+
+    /**
+     * zombieAtlasFast (2/2), IsoZombie.render(...): the call of IsoGameCharacter.render(...) (invokespecial) is replaced by that method's own body, taken from
+     * the game's bytes: its arguments are the caller's own locals 0..7, which are still there, so the eight values pushed for the call are dropped and the
+     * body runs in place; each of its returns jumps past it. The chain from the object loop to the sprite call has one call fewer per zombie.
+     */
+    static byte[] atlasInline(byte[] cf, ClassLoader loader) {
+        try {
+            ClassModel m = ClassFile.of().parse(cf);
+            if (!m.thisClass().asInternalName().equals(ZOMBIE)) return null;
+            byte[] igc = siblingWithRewrites(IGC, loader, "zombieAtlasFast");
+            if (igc == null) return null;
+            var render = ClassFile.of().parse(igc).methods().stream().filter(x -> x.methodName().equalsString("render") && x.methodType().equalsString(RENDER_DESC)).findFirst().orElse(null);
+            if (render == null || render.code().isEmpty()) return null;
+            var body = render.code().get();
+            if (body.exceptionHandlers().size() != 0) return null;
+            int[] n = {0};
+            CodeTransform ct = (cb, e) -> {
+                if (call(e, IGC, "render") && ((java.lang.classfile.instruction.InvokeInstruction) e).opcode() == java.lang.classfile.Opcode.INVOKESPECIAL
+                        && ((java.lang.classfile.instruction.InvokeInstruction) e).type().equalsString(RENDER_DESC)) {
+                    n[0]++;
+                    for (int i = 0; i < 8; i++) cb.pop();
+                    var end = cb.newLabel();
+                    CodeTransform inline = (b, el) -> {
+                        if (el instanceof java.lang.classfile.instruction.ReturnInstruction) b.goto_(end);
+                        else if (el instanceof java.lang.classfile.instruction.LocalVariable || el instanceof java.lang.classfile.instruction.LocalVariableType
+                            || el instanceof java.lang.classfile.instruction.LineNumber) { }
+                        else b.with(el);
+                    };
+                    cb.transform(body, inline);
+                    cb.labelBinding(end);
+                    return;
+                }
+                cb.with(e);
+            };
+            byte[] out = on(cf, loader, ZOMBIE, "render", RENDER_DESC, ct);
+            return out != null && n[0] == 1 ? out : null;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
 }

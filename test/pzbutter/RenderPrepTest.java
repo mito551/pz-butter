@@ -19,6 +19,9 @@ final class RenderPrepTest {
         leftoversAreFinished();
         charRewrites();
         failureGlobalStock();
+        flatPathSameCalls();
+        subclassStock();
+        firedOrFakeDeadStock();
     }
 
     static void visJoinWaits() {
@@ -250,5 +253,54 @@ final class RenderPrepTest {
         byte[] z = FastTest.bytes("zombie/characters/IsoZombie.class");
         assert BakeRewrites.charEntry(z, cl) == null && BakeRewrites.charTake(z, cl) == null && BakeRewrites.charLights(z, cl) == null
             && BakeRewrites.charPlayerData(z, cl) == null && BakeRewrites.charGrid(z, cl) == null;
+    }
+
+    // ---- H4 ----
+
+    /** The calls and field accesses of a method body, in order, one string each. */
+    private static java.util.List<String> accesses(byte[] cls, String owner, String method, String desc) {
+        var out = new java.util.ArrayList<String>();
+        var m = java.lang.classfile.ClassFile.of().parse(cls).methods().stream().filter(x -> x.methodName().equalsString(method) && x.methodType().equalsString(desc)).findFirst().orElseThrow();
+        for (var e : m.code().orElseThrow()) {
+            if (e instanceof java.lang.classfile.instruction.InvokeInstruction i) out.add(i.opcode() + " " + i.owner().asInternalName() + "." + i.name().stringValue() + i.type().stringValue());
+            else if (e instanceof java.lang.classfile.instruction.FieldInstruction f) out.add(f.opcode() + " " + f.owner().asInternalName() + "." + f.name().stringValue());
+        }
+        return out;
+    }
+
+    private static final String RD = "(FFFLzombie/core/textures/ColorInfo;ZZLzombie/core/opengl/Shader;)V";
+
+    static void flatPathSameCalls() {
+        var cl = ClassLoader.getSystemClassLoader();
+        byte[] zomb = FastTest.bytes("zombie/characters/IsoZombie.class"), igc = FastTest.bytes("zombie/characters/IsoGameCharacter.class");
+        byte[] out = BakeRewrites.atlasInline(zomb, cl);
+        assert out != null && ZombieMemoTest.verified(out) : "the flat render builds and verifies";
+        var chain = accesses(zomb, "zombie/characters/IsoZombie", "render", RD);
+        int at = chain.indexOf("INVOKESPECIAL zombie/characters/IsoGameCharacter.render" + RD);
+        assert at > 0;
+        var want = new java.util.ArrayList<>(chain.subList(0, at));
+        want.addAll(accesses(igc, "zombie/characters/IsoGameCharacter", "render", RD));
+        want.addAll(chain.subList(at + 1, chain.size()));
+        assert accesses(out, "zombie/characters/IsoZombie", "render", RD).equals(want) : "the flat path makes the calls of the virtual chain in the same order";
+        byte[] f = BakeRewrites.atlasFields(igc, cl);
+        assert f != null && ZombieMemoTest.verified(f);
+        for (var fld : java.lang.classfile.ClassFile.of().parse(f).fields())
+            if (java.util.Set.of("ballisticsController", "ballisticsTarget", "doDefer", "tempVectorBonePos").contains(fld.fieldName().stringValue()))
+                assert (fld.flags().flagsMask() & 2) == 0 : fld.fieldName().stringValue() + " is package-private now";
+    }
+
+    static void subclassStock() {
+        var cl = ClassLoader.getSystemClassLoader();
+        assert BakeRewrites.atlasInline(FastTest.bytes("zombie/characters/IsoPlayer.class"), cl) == null : "only the zombie class is rewritten";
+        assert BakeRewrites.atlasFields(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null;
+    }
+
+    static void firedOrFakeDeadStock() {
+        var cl = ClassLoader.getSystemClassLoader();
+        byte[] zomb = FastTest.bytes("zombie/characters/IsoZombie.class");
+        byte[] out = BakeRewrites.atlasInline(zomb, cl);
+        var before = accesses(zomb, "zombie/characters/IsoZombie", "render", RD);
+        int at = before.indexOf("INVOKESPECIAL zombie/characters/IsoGameCharacter.render" + RD);
+        assert accesses(out, "zombie/characters/IsoZombie", "render", RD).subList(0, at).equals(before.subList(0, at)) : "the fake-dead and atlas-body branch before the character render is untouched";
     }
 }

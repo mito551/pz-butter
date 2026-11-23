@@ -383,6 +383,7 @@ Off by default until a frame-log test sets a default.
 | `visPolyAsync` | Computes the vision cone's shadow polygon on one extra thread, started when the tile render begins and joined where the game would compute it. One player only; a thread failure puts the game's own computation back. Off by default. Restart needed. |
 | `occlusionCountParallel` | When the occlusion grid was rebuilt, works out the rendered-squares count of every on-screen chunk level as one batch on the frame workers (they only read) instead of level by level in the render loop. Same counts. Needs frameThreads; a failed batch leaves the stock count. Off by default. Restart needed. |
 | `charDrawPrep` | When the moving-object pass begins, builds the draw data of the on-screen 3D-model zombies (model lights and the render records of every body, hair and clothing part) as one batch on the frame workers instead of one zombie at a time on the game thread; the draw takes the finished data. Needs frameThreads; a failure puts the stock build back from the next frame. Off by default. Restart needed. |
+| `zombieAtlasFast` | A zombie's render and the game's character render become one method (the character render's own body in place), so the chain from the object loop to the sprite call has one call fewer per zombie; the same tests, writes and sprite call run in the same order. Off by default. Restart needed. |
 
 ### Dev keys
 
