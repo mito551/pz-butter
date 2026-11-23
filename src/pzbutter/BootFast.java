@@ -6,6 +6,79 @@ import java.nio.ByteBuffer;
 public final class BootFast {
     private BootFast() {}
 
+    // ---- E1 bootPump ----
+
+    private static final Object PUMP_LOCK = new Object();
+    private static volatile boolean pumpOn, pumpPaused;
+    private static volatile Thread pumpThread;
+    private static volatile long pumpStartNs, pumpCalls, pumpThrows;
+    private static volatile Runnable pumpTask;
+    private static volatile java.util.function.BooleanSupplier pumpWork = () -> false;
+    static long pumpSleepMs = 3;
+
+    /**
+     * A daemon thread calls the file system's updateAsyncTransactions every 3 ms from GameWindow.init until the main thread's own pumping starts
+     * (mainThreadStart), so queued texture pages and animations decode during the boot instead of waiting for the first frame. The first three
+     * throwables are logged, the rest counted. One call at a time (the pause and the main thread's own pumping wait for a call in flight).
+     */
+    public static void pumpStart(Runnable updateAsyncTransactions, java.util.function.BooleanSupplier hasWork) {
+        synchronized (PUMP_LOCK) {
+            if (pumpThread != null) return;
+            pumpTask = updateAsyncTransactions;
+            pumpWork = hasWork;
+            pumpCalls = 0; pumpThrows = 0; pumpPaused = false; pumpOn = true;
+            pumpStartNs = System.nanoTime();
+            Thread t = new Thread(BootFast::pumpLoop, "PZButter-boot-pump");
+            t.setDaemon(true);
+            pumpThread = t;
+            t.start();
+        }
+    }
+
+    private static void pumpLoop() {
+        while (pumpOn) {
+            synchronized (PUMP_LOCK) {
+                if (pumpOn && !pumpPaused) {
+                    try { pumpTask.run(); pumpCalls++; }
+                    catch (Throwable t) { if (++pumpThrows <= 3) Log.say("boot pump: " + t); }
+                }
+            }
+            try { Thread.sleep(pumpSleepMs); } catch (InterruptedException e) { return; }
+        }
+    }
+
+    /** While paused (the main thread loads fonts) no call is in flight when this returns. */
+    public static void pumpPause(boolean paused) {
+        pumpPaused = paused;
+        if (paused) synchronized (PUMP_LOCK) { /* waits for a call in flight */ }
+    }
+
+    /** Idempotent. Stops the thread (waiting for a call in flight) and logs what it did. */
+    public static void pumpStop() {
+        Thread t;
+        synchronized (PUMP_LOCK) {
+            t = pumpThread;
+            if (t == null) return;
+            pumpOn = false;
+            pumpThread = null;
+        }
+        t.interrupt();
+        try { t.join(1000); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+        boolean work;
+        try { work = pumpWork.getAsBoolean(); } catch (Throwable e) { work = false; }
+        Log.say("boot pump: " + pumpCalls + " calls, " + pumpThrows + " failed, " + (System.nanoTime() - pumpStartNs) / 1_000_000 + " ms, work " + (work ? "remains" : "done"));
+    }
+
+    /** The GameWindow.init hook: the real file system. */
+    public static void pumpStartNow() {
+        try {
+            pumpStart(() -> { var fs = zombie.GameWindow.fileSystem; if (fs != null) fs.updateAsyncTransactions(); },
+                () -> { var fs = zombie.GameWindow.fileSystem; return fs != null && fs.hasWork(); });
+        } catch (Throwable t) {
+            Log.say("boot pump: not started: " + t);
+        }
+    }
+
     // ---- E17 noIntroWait, E18 noClickToStart ----
 
     static volatile boolean noIntro, noClick;

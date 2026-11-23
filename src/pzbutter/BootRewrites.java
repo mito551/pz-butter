@@ -44,6 +44,51 @@ final class BootRewrites {
         return seen[0] == 1 ? out : null;
     }
 
+    static final String GW = "zombie/GameWindow";
+
+    /**
+     * E1 bootPump: GameWindow.init starts the pump, initFonts pauses it around its own loop, mainThreadStart stops it after enter().
+     * Each of the three methods gets exactly one change; any other shape returns null.
+     */
+    static byte[] bootPump(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(GW)) return null;
+        ClassDesc bf = ClassDesc.of("pzbutter.BootFast");
+        MethodTypeDesc v = MethodTypeDesc.of(ConstantDescs.CD_void), vz = MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_boolean);
+        int[] seen = {0, 0, 0};
+        java.lang.classfile.CodeTransform init = new java.lang.classfile.CodeTransform() {
+            @Override public void atStart(java.lang.classfile.CodeBuilder cb) { cb.invokestatic(bf, "pumpStartNow", v); seen[0]++; }
+            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) { cb.with(e); }
+        };
+        java.lang.classfile.CodeTransform fonts = new java.lang.classfile.CodeTransform() {
+            @Override public void atStart(java.lang.classfile.CodeBuilder cb) { cb.iconst_1().invokestatic(bf, "pumpPause", vz); seen[1]++; }
+            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) {
+                if (e instanceof java.lang.classfile.instruction.ReturnInstruction) cb.iconst_0().invokestatic(bf, "pumpPause", vz);
+                cb.with(e);
+            }
+        };
+        java.lang.classfile.CodeTransform start = new java.lang.classfile.CodeTransform() {
+            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) {
+                cb.with(e);
+                if (e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.name().equalsString("enter") && i.owner().asInternalName().equals(GW)) {
+                    cb.invokestatic(bf, "pumpStop", v);
+                    seen[2]++;
+                }
+            }
+        };
+        ClassTransform body = (cb, e) -> {
+            if (e instanceof java.lang.classfile.MethodModel mm && mm.code().isPresent()) {
+                String n = mm.methodName().stringValue(), d = mm.methodType().stringValue();
+                if (n.equals("init") && d.equals("()V")) { cb.transformMethod(mm, java.lang.classfile.MethodTransform.transformingCode(init)); return; }
+                if (n.equals("initFonts") && d.equals("()V")) { cb.transformMethod(mm, java.lang.classfile.MethodTransform.transformingCode(fonts)); return; }
+                if (n.equals("mainThreadStart") && d.equals("()V")) { cb.transformMethod(mm, java.lang.classfile.MethodTransform.transformingCode(start)); return; }
+            }
+            cb.with(e);
+        };
+        byte[] out = WorkerTransform.classFile(loader).transformClass(m, body);
+        return seen[0] == 1 && seen[1] == 1 && seen[2] == 1 ? out : null;
+    }
+
     static final String GLS = "zombie/gameStates/GameLoadingState";
 
     /** E17 noIntroWait: in render, the "newGame" read of the prompt gate (after "done" and "playerCreated") goes through BootFast.introGate. */

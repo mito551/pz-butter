@@ -20,6 +20,64 @@ final class BootFastTest {
         autoContinueTable();
         noClickMpInert();
         gateRewrites();
+        pumpCallsEvery3ms();
+        pumpPausedDuringFonts();
+        pumpStopIdempotent();
+        pumpThrowCounted();
+        pumpRewrite();
+    }
+
+    static void pumpCallsEvery3ms() throws Exception {
+        var n = new java.util.concurrent.atomic.AtomicInteger();
+        BootFast.pumpStart(n::incrementAndGet, () -> false);
+        Thread.sleep(120);
+        BootFast.pumpStop();
+        int calls = n.get();
+        assert calls >= 5 && calls <= 60 : "about every 3 ms for 120 ms, got " + calls;
+        Thread.sleep(30);
+        assert n.get() == calls : "stopped";
+    }
+
+    static void pumpPausedDuringFonts() throws Exception {
+        var inCall = new java.util.concurrent.atomic.AtomicBoolean();
+        var overlap = new java.util.concurrent.atomic.AtomicInteger();
+        var n = new java.util.concurrent.atomic.AtomicInteger();
+        BootFast.pumpStart(() -> { if (!inCall.compareAndSet(false, true)) overlap.incrementAndGet(); n.incrementAndGet(); try { Thread.sleep(2); } catch (InterruptedException e) { } inCall.set(false); }, () -> false);
+        Thread.sleep(30);
+        BootFast.pumpPause(true);
+        assert !inCall.get() : "no call in flight once paused";
+        int at = n.get();
+        Thread.sleep(40);
+        assert n.get() == at : "no calls while paused";
+        BootFast.pumpPause(false);
+        Thread.sleep(40);
+        BootFast.pumpStop();
+        assert n.get() > at && overlap.get() == 0;
+    }
+
+    static void pumpStopIdempotent() {
+        BootFast.pumpStop();
+        BootFast.pumpStop();
+        BootFast.pumpStart(() -> { }, () -> true);
+        BootFast.pumpStart(() -> { throw new IllegalStateException("second start ignored"); }, () -> true);
+        BootFast.pumpStop();
+        BootFast.pumpStop();
+    }
+
+    static void pumpThrowCounted() throws Exception {
+        var n = new java.util.concurrent.atomic.AtomicInteger();
+        BootFast.pumpStart(() -> { n.incrementAndGet(); throw new IllegalStateException("boom"); }, () -> false);
+        Thread.sleep(60);
+        BootFast.pumpStop();
+        assert n.get() > 3 : "the pump keeps running after a throw: " + n.get();
+    }
+
+    static void pumpRewrite() {
+        var cl = ClassLoader.getSystemClassLoader();
+        byte[] t = BootRewrites.bootPump(FastTest.bytes(BootRewrites.GW + ".class"), cl);
+        assert t != null : "GameWindow init, initFonts and mainThreadStart each found";
+        assert ZombieMemoTest.verified(t);
+        assert BootRewrites.bootPump(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null;
     }
 
     static void introGateLoadedShows() {

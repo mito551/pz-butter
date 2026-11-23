@@ -334,6 +334,7 @@ Off by default until a frame-log test sets a default.
 | `packIndex` | The end of each page of an old-format texture pack is remembered in a small file in the cache, so later boots seek to it instead of reading the page byte by byte. A changed pack (size or time) or a damaged file is ignored and rebuilt. Inspired by PZO. |
 | `noIntroWait` | The click-to-start prompt of a new game appears as soon as the world is loaded instead of after the 33 s intro. Single player. Inspired by PZO. |
 | `noClickToStart` | The loading screen goes into the world by itself once loading is done, instead of waiting for a click. Single player; a new game still waits for the intro unless `noIntroWait` is on. Inspired by PZO. |
+| `bootPump` | While the game boots, a background thread hands finished file loads (texture pages, animations) to the game every 3 ms instead of waiting for the first frame. It stops when the main thread starts its own pumping. The file pool width stays with `fileThreads`. Inspired by PZO. |
 
 ### Dev keys
 

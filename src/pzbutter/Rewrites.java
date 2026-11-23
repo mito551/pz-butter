@@ -59,6 +59,7 @@ final class Rewrites {
         ALL.add(new R("packIndex", BootRewrites.TPD, false, BootRewrites::packIndex));
         ALL.add(new R("noIntroWait", BootRewrites.GLS, false, BootRewrites::introWait));
         ALL.add(new R("noClickToStart", BootRewrites.GLS, false, BootRewrites::noClick));
+        ALL.add(new R("bootPump", BootRewrites.GW, false, BootRewrites::bootPump));
         ALL.add(new R("propIdCache", "zombie/core/properties/PropertyContainer", false, ZombieRewrites::propId));
     }
 
