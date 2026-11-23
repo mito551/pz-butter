@@ -16,12 +16,13 @@ import java.util.concurrent.Future;
 public final class RenderPrep {
     private RenderPrep() {}
 
-    static volatile boolean visOn, countOn, countDev;
+    static volatile boolean visOn, countOn, countDev, charOn;
 
     static void init() {
         visOn = Settings.flag("visPolyAsync");
         countOn = Settings.flag("occlusionCountParallel");
         countDev = Settings.flag("devOcclusionCountCheck");
+        charOn = Settings.flag("charDrawPrep");
     }
 
     // ---- the hand-off: one task in flight, started and joined by the game thread ----
@@ -173,7 +174,7 @@ public final class RenderPrep {
         return l != null ? l : offScreen;
     }
 
-    static void reset() { VIS.drop(); for (var m : DONE) m.clear(); }
+    static void reset() { VIS.drop(); for (var m : DONE) m.clear(); BOOK.clear(); }
 
     // ---- H2 occlusionCountParallel ----
 
@@ -334,4 +335,192 @@ public final class RenderPrep {
 
     static boolean countBrokenForTest() { return countBroken; }
     static void countResetForTest() { countBroken = false; failures = 0; }
+
+    // ---- H3 charDrawPrep ----
+
+    /** One zombie's prepared draw data: the slot, the data built by a worker (null until built or after a failure), whether the draw took it. */
+    static final class Entry {
+        final Object slot, model;
+        final int id;
+        Object data;
+        boolean taken;
+        Entry(Object slot, int id, Object model) { this.slot = slot; this.id = id; this.model = model; }
+    }
+
+    /** The frame's prepared entries by slot id, and the models whose lights a worker already updated this frame. */
+    static final class Book {
+        private Entry[] byId = new Entry[256];
+        private final java.util.ArrayList<Entry> list = new java.util.ArrayList<>();
+        private final java.util.IdentityHashMap<Object, Boolean> lighted = new java.util.IdentityHashMap<>();
+        int leftovers, takes;
+
+        void add(Entry e) {
+            if (e.id < 0) return;
+            if (e.id >= byId.length) byId = java.util.Arrays.copyOf(byId, Math.max(e.id + 1, byId.length * 2));
+            byId[e.id] = e;
+            list.add(e);
+        }
+
+        /** The built data of the slot, once; null when none, for another slot object, or already taken. */
+        Object take(Object slot, int id) {
+            if (id < 0 || id >= byId.length) return null;
+            Entry e = byId[id];
+            if (e == null || e.slot != slot || e.data == null || e.taken) return null;
+            e.taken = true;
+            takes++;
+            return e.data;
+        }
+
+        void lights(Object model) { lighted.put(model, Boolean.TRUE); }
+
+        /** True once for a model whose lights a worker updated: the game's own update of this frame is then not made again. */
+        boolean lightsDone(Object model) { return !lighted.isEmpty() && lighted.remove(model) != null; }
+
+        /** Entries built and never taken, then everything forgotten. */
+        java.util.List<Entry> finish() {
+            var out = new java.util.ArrayList<Entry>();
+            for (Entry e : list) if (e.data != null && !e.taken) out.add(e);
+            leftovers += out.size();
+            clear();
+            return out;
+        }
+
+        void clear() {
+            java.util.Arrays.fill(byId, null);
+            list.clear();
+            lighted.clear();
+        }
+
+        boolean empty() { return list.isEmpty(); }
+    }
+
+    static final Book BOOK = new Book();
+    private static boolean charBroken, charBound;
+    private static MethodHandle shouldRender;                                    // FBORenderCell.shouldRenderSquare(IsoGridSquare)
+    static final int CHAR_GROUP = 4;                                            // zombies per frame-batch task
+
+    static boolean charApplied() {
+        var a = FastTransform.applied;
+        return a.contains("charDrawPrep|zombie/core/textures/TextureDraw") && a.contains("charDrawPrep|zombie/core/skinnedmodel/model/ModelInstance")
+            && a.contains("charDrawPrep|zombie/core/skinnedmodel/model/ModelInstance$PlayerData") && a.contains("charDrawPrep|zombie/iso/IsoGridSquare");
+    }
+
+    /** A zombie the stock render would draw as a model through renderActiveModel: the game's own guards of renderMovingObject and render, as far as they are cheap and exact. */
+    private static boolean candidate(zombie.iso.IsoMovingObject o, int player, zombie.iso.fboRenderChunk.FBORenderCell cell) throws Throwable {
+        if (o.getClass() != zombie.characters.IsoZombie.class) return false;
+        var z = (zombie.characters.IsoZombie) o;
+        var sq = z.getCurrentSquare();
+        if (sq == null || !z.isOnScreen() || sq.getLightInfo(player) == null) return false;
+        if (!(boolean) shouldRender.invokeExact(cell, sq)) return false;
+        if (z.isFakeDead() || !z.getDoRender() || z.isSpriteInvisible() || z.isSeatedInVehicle()) return false;
+        var sprite = z.legsSprite;
+        if (sprite == null || !sprite.hasActiveModel()) return false;
+        var slot = sprite.modelSlot;
+        return slot.model != null && slot.model.object != null && zombie.debug.DebugOptions.instance.isoSprite.renderModels.getValue();
+    }
+
+    /** Game thread, the moving-object pass begins: the on-screen model zombies' draw data is built as one frame-worker batch. */
+    public static void charStart() {
+        try {
+            charFinish();
+            if (!charOn || charBroken || FrameBatch.width() <= 1 || !charApplied()) return;
+            if (zombie.core.PerformanceSettings.fboRenderChunk == false || zombie.network.GameServer.server) return;
+            if (!charBound) {
+                var cl = MethodHandles.privateLookupIn(zombie.iso.fboRenderChunk.FBORenderCell.class, MethodHandles.lookup());
+                shouldRender = cl.findVirtual(zombie.iso.fboRenderChunk.FBORenderCell.class, "shouldRenderSquare", MethodType.methodType(boolean.class, zombie.iso.IsoGridSquare.class))
+                    .asType(MethodType.methodType(boolean.class, zombie.iso.fboRenderChunk.FBORenderCell.class, zombie.iso.IsoGridSquare.class));
+                charBound = true;
+            }
+            int player = zombie.iso.IsoCamera.frameState.playerIndex;
+            var cell = zombie.iso.fboRenderChunk.FBORenderCell.instance;
+            var list = new java.util.ArrayList<zombie.characters.IsoZombie>();
+            for (var o : zombie.iso.IsoWorld.instance.getCell().getObjectList()) {
+                if (candidate(o, player, cell)) list.add((zombie.characters.IsoZombie) o);
+            }
+            int n = list.size();
+            if (n < 2) return;
+            var entries = new Entry[n];
+            for (int i = 0; i < n; i++) {
+                var z = list.get(i);
+                z.checkUpdateModelTextures();                    // the texture creator the build reads is made here, as the stock render would first
+                var slot = z.legsSprite.modelSlot;
+                entries[i] = new Entry(slot, slot.id, slot.model);
+            }
+            Throwable[] err = new Throwable[1];
+            FrameBatch.run((n + CHAR_GROUP - 1) / CHAR_GROUP, k -> {
+                for (int i = k * CHAR_GROUP; i < Math.min(n, k * CHAR_GROUP + CHAR_GROUP); i++) {
+                    var slot = (zombie.core.skinnedmodel.ModelManager.ModelSlot) entries[i].slot;
+                    try {
+                        slot.model.updateLights();
+                        var d = zombie.core.skinnedmodel.model.ModelSlotRenderData.alloc();
+                        d.initModel(slot);
+                        d.init(slot);
+                        entries[i].data = d;
+                    } catch (Throwable t) {
+                        entries[i].data = null;
+                        synchronized (err) { if (err[0] == null) err[0] = t; }
+                    }
+                }
+            });
+            for (Entry e : entries) {
+                if (e.data == null) continue;
+                BOOK.add(e);
+                BOOK.lights(e.model);
+            }
+            if (err[0] != null) throw err[0];
+        } catch (Throwable t) {
+            charBroken = true;
+            Log.say("charDrawPrep: stopped, stock from the next frame (" + t + ")");
+        }
+    }
+
+    /** The draw data prepared for the slot this pass, or null (the stock build runs). */
+    public static zombie.core.skinnedmodel.model.ModelSlotRenderData prepared(zombie.core.skinnedmodel.ModelManager.ModelSlot slot) {
+        try {
+            return BOOK.empty() ? null : (zombie.core.skinnedmodel.model.ModelSlotRenderData) BOOK.take(slot, slot.id);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    /** ModelInstance.updateLights: true when a worker already made this frame's update. */
+    public static boolean lightsDone(zombie.core.skinnedmodel.model.ModelInstance m) {
+        try { return BOOK.lightsDone(m); } catch (Throwable t) { return false; }
+    }
+
+    /** The end of the pass: built data the draw never took goes through a draw command that only runs its post-render, so the slot and texture creator counts are given back in order. */
+    public static void charFinish() {
+        try {
+            if (BOOK.empty()) return;
+            for (Entry e : BOOK.finish()) {
+                var d = (zombie.core.skinnedmodel.model.ModelSlotRenderData) e.data;
+                zombie.core.SpriteRenderer.instance.drawGeneric(new Leftover(d));
+            }
+        } catch (Throwable t) {
+            BOOK.clear();
+            charBroken = true;
+            Log.say("charDrawPrep: stopped (" + t + ")");
+        }
+    }
+
+    private static final class Leftover extends zombie.core.textures.TextureDraw.GenericDrawer {
+        private final zombie.core.skinnedmodel.model.ModelSlotRenderData d;
+        Leftover(zombie.core.skinnedmodel.model.ModelSlotRenderData d) { this.d = d; }
+        @Override public void render() { }
+        @Override public void postRender() { d.postRender(); }
+    }
+
+    // per-thread scratch for the square light interpolation and the model light update (stock keeps them in statics)
+    private static final ThreadLocal<zombie.core.Color[]> COLS = ThreadLocal.withInitial(() -> {
+        var a = new zombie.core.Color[7];
+        for (int i = 0; i < 7; i++) a[i] = new zombie.core.Color();
+        return a;
+    });
+    private static final ThreadLocal<zombie.core.textures.ColorInfo[]> INFOS = ThreadLocal.withInitial(() ->
+        new zombie.core.textures.ColorInfo[] {new zombie.core.textures.ColorInfo(), new zombie.core.textures.ColorInfo()});
+
+    public static zombie.core.Color[] cols() { return COLS.get(); }
+    public static zombie.core.textures.ColorInfo[] infos() { return INFOS.get(); }
+
+    static boolean charBrokenForTest() { return charBroken; }
 }

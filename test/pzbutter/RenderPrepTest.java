@@ -14,6 +14,11 @@ final class RenderPrepTest {
         keepSkipsOnlyCounted();
         batchFailureRecountsInline();
         countRewrites();
+        preparedTakenOnce();
+        lightsDoneOnce();
+        leftoversAreFinished();
+        charRewrites();
+        failureGlobalStock();
     }
 
     static void visJoinWaits() {
@@ -177,5 +182,73 @@ final class RenderPrepTest {
         assert k != null && ZombieMemoTest.verified(k);
         byte[] z = FastTest.bytes("zombie/characters/IsoZombie.class");
         assert BakeRewrites.countEntry(z, cl) == null && BakeRewrites.countKeep(z, cl) == null;
+    }
+
+    // ---- H3 ----
+
+    static void preparedTakenOnce() {
+        var b = new RenderPrep.Book();
+        Object slot = new Object(), other = new Object(), data = new Object();
+        var e = new RenderPrep.Entry(slot, 5, new Object());
+        e.data = data;
+        b.add(e);
+        assert b.take(other, 5) == null : "another slot object with the same id is not served";
+        assert b.take(slot, 6) == null && b.take(slot, -1) == null && b.take(slot, 100000) == null;
+        assert b.take(slot, 5) == data : "the build is handed over";
+        assert b.take(slot, 5) == null : "once";
+        var u = new RenderPrep.Entry(slot, 9, new Object());
+        b.add(u);
+        assert b.take(slot, 9) == null : "an entry without data (failed build) is not served";
+    }
+
+    static void lightsDoneOnce() {
+        var b = new RenderPrep.Book();
+        Object m = new Object(), m2 = new Object();
+        assert !b.lightsDone(m) : "nothing updated by a worker: the game updates";
+        b.lights(m);
+        assert !b.lightsDone(m2) && b.lightsDone(m) : "the model a worker updated skips once";
+        assert !b.lightsDone(m) : "the next call of the frame (another player's pass) updates again";
+    }
+
+    static void leftoversAreFinished() {
+        var b = new RenderPrep.Book();
+        Object s1 = new Object(), s2 = new Object(), s3 = new Object();
+        var a = new RenderPrep.Entry(s1, 1, s1); a.data = "a";
+        var c = new RenderPrep.Entry(s2, 2, s2); c.data = "c";
+        var d = new RenderPrep.Entry(s3, 3, s3);
+        b.add(a); b.add(c); b.add(d);
+        assert b.take(s1, 1) != null;
+        var left = b.finish();
+        assert left.size() == 1 && left.get(0).data.equals("c") : "built and never taken: given back; failed builds are not";
+        assert b.empty() && b.take(s2, 2) == null : "a stale frame's entries are forgotten";
+        assert b.leftovers == 1 && b.takes == 1;
+    }
+
+    static void failureGlobalStock() {
+        var cl = ClassLoader.getSystemClassLoader();
+        boolean on = RenderPrep.charOn;
+        RenderPrep.charOn = true;
+        assert !RenderPrep.charBrokenForTest();
+        // the bindings are off in the test run (no frame pool): charStart returns before it can fail, and the hooks answer stock
+        RenderPrep.charStart();
+        assert RenderPrep.prepared(null) == null && !RenderPrep.lightsDone(null) : "no pass built: stock answers";
+        RenderPrep.charOn = on;
+    }
+
+    static void charRewrites() {
+        var cl = ClassLoader.getSystemClassLoader();
+        byte[] a = BakeRewrites.charEntry(FastTest.bytes(BakeRewrites.CELL + ".class"), cl);
+        assert a != null && ZombieMemoTest.verified(a);
+        byte[] b = BakeRewrites.charTake(FastTest.bytes("zombie/core/textures/TextureDraw.class"), cl);
+        assert b != null && ZombieMemoTest.verified(b);
+        byte[] c = BakeRewrites.charLights(FastTest.bytes("zombie/core/skinnedmodel/model/ModelInstance.class"), cl);
+        assert c != null && ZombieMemoTest.verified(c);
+        byte[] d = BakeRewrites.charPlayerData(FastTest.bytes("zombie/core/skinnedmodel/model/ModelInstance$PlayerData.class"), cl);
+        assert d != null && ZombieMemoTest.verified(d);
+        byte[] e = BakeRewrites.charGrid(FastTest.bytes("zombie/iso/IsoGridSquare.class"), cl);
+        assert e != null && ZombieMemoTest.verified(e);
+        byte[] z = FastTest.bytes("zombie/characters/IsoZombie.class");
+        assert BakeRewrites.charEntry(z, cl) == null && BakeRewrites.charTake(z, cl) == null && BakeRewrites.charLights(z, cl) == null
+            && BakeRewrites.charPlayerData(z, cl) == null && BakeRewrites.charGrid(z, cl) == null;
     }
 }

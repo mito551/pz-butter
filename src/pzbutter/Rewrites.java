@@ -85,6 +85,11 @@ final class Rewrites {
         ALL.add(new R("puddleCache", "zombie/iso/fboRenderChunk/FBORenderLevels", false, BakeRewrites::puddleClear));
         ALL.add(new R("puddleVbo", "zombie/iso/IsoPuddles", false, BakeRewrites::puddleGeometry));
         ALL.add(new R("fogPass", "zombie/iso/weather/fog/ImprovedFogDrawer", false, BakeRewrites::fogEntry));
+        ALL.add(new R("charDrawPrep", LightRewrites.CELL, false, BakeRewrites::charEntry));
+        ALL.add(new R("charDrawPrep", "zombie/core/textures/TextureDraw", false, BakeRewrites::charTake));
+        ALL.add(new R("charDrawPrep", "zombie/core/skinnedmodel/model/ModelInstance", false, BakeRewrites::charLights));
+        ALL.add(new R("charDrawPrep", "zombie/core/skinnedmodel/model/ModelInstance$PlayerData", false, BakeRewrites::charPlayerData));
+        ALL.add(new R("charDrawPrep", "zombie/iso/IsoGridSquare", false, BakeRewrites::charGrid));
         ALL.add(new R("occlusionCountParallel", LightRewrites.CELL, false, BakeRewrites::countEntry));
         ALL.add(new R("occlusionCountParallel", LightRewrites.CELL, false, BakeRewrites::countKeep));
         ALL.add(new R("visPolyAsync", LightRewrites.CELL, false, BakeRewrites::visEntry));

@@ -431,4 +431,101 @@ final class BakeRewrites {
         byte[] out = on(cf, loader, CELL, "renderOneLevel", "(Lzombie/iso/IsoChunk;ILzombie/iso/IsoCell$PerPlayerRender;IJLzombie/core/opengl/Shader;Lzombie/core/opengl/Shader;)V", ct);
         return out != null && n[0] == 1 ? out : null;
     }
+
+    // ---- charDrawPrep ----
+
+    private static final ClassDesc TD = ClassDesc.of("zombie.core.textures.TextureDraw"), GD = ClassDesc.of("zombie.core.textures.TextureDraw$GenericDrawer"),
+        MSRD = ClassDesc.of("zombie.core.skinnedmodel.model.ModelSlotRenderData"), SLOT = ClassDesc.of("zombie.core.skinnedmodel.ModelManager$ModelSlot"),
+        MI = ClassDesc.of("zombie.core.skinnedmodel.model.ModelInstance"), COLOR = ClassDesc.of("zombie.core.Color"), CINFO = ClassDesc.of("zombie.core.textures.ColorInfo");
+
+    /** charDrawPrep (1/5), FBORenderCell.renderMovingObjects(): RenderPrep.charStart() first, RenderPrep.charFinish() before the renderQueued call. */
+    static byte[] charEntry(byte[] cf, ClassLoader loader) {
+        int[] first = {0}, fin = {0};
+        CodeTransform ct = (cb, e) -> {
+            if (first[0]++ == 0) cb.invokestatic(RP, "charStart", MethodTypeDesc.of(ConstantDescs.CD_void));
+            if (call(e, "zombie/core/SpriteRenderer", "renderQueued")) { fin[0]++; cb.invokestatic(RP, "charFinish", MethodTypeDesc.of(ConstantDescs.CD_void)); }
+            cb.with(e);
+        };
+        byte[] out = on(cf, loader, CELL, "renderMovingObjects", "()V", ct);
+        return out != null && fin[0] == 1 ? out : null;
+    }
+
+    /**
+     * charDrawPrep (2/5), TextureDraw.drawModel(draw, slot): data prepared for the slot becomes the draw's drawer and the method ends; otherwise the stock
+     * allocation, initModel and init follow.
+     */
+    static byte[] charTake(byte[] cf, ClassLoader loader) {
+        int[] n = {0};
+        CodeTransform ct = (cb, e) -> {
+            if (call(e, "zombie/core/skinnedmodel/model/ModelSlotRenderData", "alloc") && n[0]++ == 0) {
+                var stock = cb.newLabel();
+                cb.aload(1);
+                cb.invokestatic(RP, "prepared", MethodTypeDesc.of(MSRD, SLOT));
+                cb.dup();
+                cb.ifnull(stock);
+                cb.astore(2);
+                cb.aload(0);
+                cb.aload(2);
+                cb.putfield(TD, "drawer", GD);
+                cb.return_();
+                cb.labelBinding(stock);
+                cb.pop();
+            }
+            cb.with(e);
+        };
+        byte[] out = on(cf, loader, "zombie/core/textures/TextureDraw", "drawModel", "(Lzombie/core/textures/TextureDraw;Lzombie/core/skinnedmodel/ModelManager$ModelSlot;)V", ct);
+        return out != null && n[0] == 1 ? out : null;
+    }
+
+    /** charDrawPrep (3/5), ModelInstance.updateLights(): returns at once when a worker already made this frame's update. */
+    static byte[] charLights(byte[] cf, ClassLoader loader) {
+        int[] first = {0};
+        CodeTransform ct = (cb, e) -> {
+            if (first[0]++ == 0) {
+                cb.aload(0);
+                cb.invokestatic(RP, "lightsDone", MethodTypeDesc.of(ConstantDescs.CD_boolean, MI));
+                cb.ifThen(b -> b.return_());
+            }
+            cb.with(e);
+        };
+        return on(cf, loader, "zombie/core/skinnedmodel/model/ModelInstance", "updateLights", "()V", ct);
+    }
+
+    /** The statics of one method read through a per-thread array: each getstatic of owner.name (names in order) becomes local[array][index]. */
+    private static byte[] scratch(byte[] cf, ClassLoader loader, String cls, String method, String desc, String owner, String[] names, String getter, ClassDesc arr, int expect) {
+        int[] local = {-1}, seen = {0};
+        CodeTransform ct = (cb, e) -> {
+            if (local[0] < 0) {
+                local[0] = cb.allocateLocal(java.lang.classfile.TypeKind.REFERENCE);
+                cb.invokestatic(RP, getter, MethodTypeDesc.of(arr));
+                cb.astore(local[0]);
+            }
+            if (e instanceof java.lang.classfile.instruction.FieldInstruction f && f.opcode() == java.lang.classfile.Opcode.GETSTATIC && f.owner().asInternalName().equals(owner)) {
+                for (int i = 0; i < names.length; i++) {
+                    if (f.name().equalsString(names[i])) {
+                        seen[0]++;
+                        cb.aload(local[0]);
+                        cb.ldc(i);
+                        cb.aaload();
+                        return;
+                    }
+                }
+            }
+            cb.with(e);
+        };
+        byte[] out = on(cf, loader, cls, method, desc, ct);
+        return out != null && seen[0] == expect ? out : null;
+    }
+
+    /** charDrawPrep (4/5), ModelInstance$PlayerData.updateLights: its two temporary ColorInfo statics are per-thread. */
+    static byte[] charPlayerData(byte[] cf, ClassLoader loader) {
+        return scratch(cf, loader, "zombie/core/skinnedmodel/model/ModelInstance$PlayerData", "updateLights", "(Lzombie/characters/IsoGameCharacter;Z)V",
+            "zombie/core/skinnedmodel/model/ModelInstance", new String[] {"tempColorInfo", "tempColorInfo2"}, "infos", CINFO.arrayType(), 10);
+    }
+
+    /** charDrawPrep (5/5), IsoGridSquare.interpolateLight: its seven Color statics are per-thread. */
+    static byte[] charGrid(byte[] cf, ClassLoader loader) {
+        return scratch(cf, loader, "zombie/iso/IsoGridSquare", "interpolateLight", "(Lzombie/core/textures/ColorInfo;FF)V",
+            "zombie/iso/IsoGridSquare", new String[] {"tl", "bl", "tr", "br", "interp1", "interp2", "finalCol"}, "cols", COLOR.arrayType(), 17);
+    }
 }
