@@ -89,6 +89,75 @@ final class BootRewrites {
         return seen[0] == 1 && seen[1] == 1 && seen[2] == 1 ? out : null;
     }
 
+    /** E2 earlyModels: GameWindow.initShared calls BootFast.earlyModels right after SpriteModelManager.init. */
+    static byte[] earlyModels(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(GW)) return null;
+        ClassDesc bf = ClassDesc.of("pzbutter.BootFast");
+        int[] seen = {0};
+        java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
+            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) {
+                cb.with(e);
+                if (e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.name().equalsString("init") && i.owner().asInternalName().equals("zombie/spriteModel/SpriteModelManager")) {
+                    cb.invokestatic(bf, "earlyModels", MethodTypeDesc.of(ConstantDescs.CD_void));
+                    seen[0]++;
+                }
+            }
+        };
+        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("initShared") && x.methodType().equalsString("()V"), ct));
+        return seen[0] == 1 ? out : null;
+    }
+
+    /** E3 preloadAnimSets (1/3): after the ModelManager.create in GameWindow.enter, BootFast.startAnimSets (a no-op when the early path started it). */
+    static byte[] animSetStart(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(GW)) return null;
+        ClassDesc bf = ClassDesc.of("pzbutter.BootFast");
+        int[] seen = {0};
+        java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
+            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) {
+                cb.with(e);
+                if (e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.name().equalsString("create") && i.owner().asInternalName().equals("zombie/core/skinnedmodel/ModelManager")) {
+                    cb.invokestatic(bf, "startAnimSets", MethodTypeDesc.of(ConstantDescs.CD_void));
+                    seen[0]++;
+                }
+            }
+        };
+        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("enter") && x.methodType().equalsString("()V"), ct));
+        return seen[0] == 1 ? out : null;
+    }
+
+    /** E3 (2/3): GameLoadingState.enter joins the preload first. */
+    static byte[] animSetJoin(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(GLS)) return null;
+        ClassDesc bf = ClassDesc.of("pzbutter.BootFast");
+        java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
+            @Override public void atStart(java.lang.classfile.CodeBuilder cb) { cb.invokestatic(bf, "joinAnimSets", MethodTypeDesc.of(ConstantDescs.CD_void)); }
+            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) { cb.with(e); }
+        };
+        return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("enter") && x.methodType().equalsString("()V"), ct));
+    }
+
+    static final String ANIMSET = "zombie/core/skinnedmodel/advancedanimation/AnimationSet";
+
+    /** E3 (3/3): AnimationSet.GetAnimationSet becomes synchronized (the preload thread and the game share its map). */
+    static byte[] animSetLock(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(ANIMSET)) return null;
+        int[] seen = {0};
+        ClassTransform t = (cb, e) -> {
+            if (e instanceof java.lang.classfile.MethodModel mm && mm.methodName().equalsString("GetAnimationSet") && mm.methodType().equalsString("(Ljava/lang/String;Z)L" + ANIMSET + ";")) {
+                cb.withMethod(mm.methodName(), mm.methodType(), mm.flags().flagsMask() | java.lang.classfile.ClassFile.ACC_SYNCHRONIZED, mb -> mm.forEach(el -> { if (!(el instanceof java.lang.classfile.AccessFlags)) mb.with(el); }));
+                seen[0]++;
+                return;
+            }
+            cb.with(e);
+        };
+        byte[] out = WorkerTransform.classFile(loader).transformClass(m, t);
+        return seen[0] == 1 ? out : null;
+    }
+
     static final String GLS = "zombie/gameStates/GameLoadingState";
 
     /** E17 noIntroWait: in render, the "newGame" read of the prompt gate (after "done" and "playerCreated") goes through BootFast.introGate. */

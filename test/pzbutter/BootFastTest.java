@@ -25,6 +25,50 @@ final class BootFastTest {
         pumpStopIdempotent();
         pumpThrowCounted();
         pumpRewrite();
+        earlyModelsCreateOnce();
+        preloadFourNames();
+        preloadFailureLoggedContinues();
+        joinWithoutStartReturns();
+    }
+
+    static void earlyModelsCreateOnce() {
+        var cl = ClassLoader.getSystemClassLoader();
+        byte[] a = BootRewrites.earlyModels(FastTest.bytes(BootRewrites.GW + ".class"), cl);
+        assert a != null && ZombieMemoTest.verified(a);
+        byte[] b = BootRewrites.animSetStart(FastTest.bytes(BootRewrites.GW + ".class"), cl);
+        assert b != null && ZombieMemoTest.verified(b);
+        byte[] c = BootRewrites.animSetJoin(FastTest.bytes(BootRewrites.GLS + ".class"), cl);
+        assert c != null && ZombieMemoTest.verified(c);
+        byte[] d = BootRewrites.animSetLock(FastTest.bytes(BootRewrites.ANIMSET + ".class"), cl);
+        assert d != null && ZombieMemoTest.verified(d);
+        var m = java.lang.classfile.ClassFile.of().parse(d).methods().stream().filter(x -> x.methodName().equalsString("GetAnimationSet")).findFirst().orElseThrow();
+        assert (m.flags().flagsMask() & java.lang.classfile.ClassFile.ACC_SYNCHRONIZED) != 0;
+        // ModelManager.create() starts with "if (created) return": the second call (enter) is a no-op in stock
+        var cm = java.lang.classfile.ClassFile.of().parse(FastTest.bytes("zombie/core/skinnedmodel/ModelManager.class")).methods().stream().filter(x -> x.methodName().equalsString("create") && x.methodType().equalsString("()V")).findFirst().orElseThrow();
+        var first = cm.code().orElseThrow().elementList().stream().filter(e -> e instanceof java.lang.classfile.instruction.FieldInstruction).findFirst().orElseThrow();
+        assert ((java.lang.classfile.instruction.FieldInstruction) first).name().equalsString("created") : "create() guards itself with the created flag";
+    }
+
+    static void preloadFourNames() throws Exception {
+        BootFast.resetAnimSets();
+        var seen = new java.util.concurrent.CopyOnWriteArrayList<String>();
+        BootFast.startAnimSets(seen::add);
+        BootFast.startAnimSets(n -> seen.add("second start must not run"));
+        BootFast.joinAnimSets();
+        assert seen.equals(java.util.List.of("player", "zombie", "player-vehicle", "zombie-crawler")) : seen;
+    }
+
+    static void preloadFailureLoggedContinues() {
+        BootFast.resetAnimSets();
+        var seen = new java.util.concurrent.CopyOnWriteArrayList<String>();
+        BootFast.startAnimSets(n -> { seen.add(n); if (n.equals("zombie")) throw new IllegalStateException("bad xml"); });
+        BootFast.joinAnimSets();
+        assert seen.size() == 4 : "a failing set does not stop the others: " + seen;
+    }
+
+    static void joinWithoutStartReturns() {
+        BootFast.resetAnimSets();
+        BootFast.joinAnimSets();
     }
 
     static void pumpCallsEvery3ms() throws Exception {

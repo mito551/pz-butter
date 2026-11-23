@@ -6,6 +6,52 @@ import java.nio.ByteBuffer;
 public final class BootFast {
     private BootFast() {}
 
+    // ---- E2 earlyModels, E3 preloadAnimSets ----
+
+    static final String[] ANIM_SETS = {"player", "zombie", "player-vehicle", "zombie-crawler"};
+    private static Thread animThread;
+
+    /** The GameWindow.initShared hook (after SpriteModelManager.init): ModelManager.create now, and the animation sets when preloadAnimSets is on. */
+    public static void earlyModels() {
+        try {
+            zombie.core.skinnedmodel.ModelManager.instance.create();   // create() returns at once when it already ran, so enter()'s own call is a no-op
+            if (Settings.flag("preloadAnimSets")) startAnimSets();
+        } catch (Throwable t) {
+            Log.say("early models: " + t);
+        }
+    }
+
+    /** Parses the four animation-set trees on a daemon thread (a second call does nothing). */
+    public static void startAnimSets() {
+        startAnimSets(name -> zombie.core.skinnedmodel.advancedanimation.AnimationSet.GetAnimationSet(name, false));
+    }
+
+    static synchronized void startAnimSets(java.util.function.Consumer<String> load) {
+        if (animThread != null) return;
+        Thread t = new Thread(() -> {
+            long t0 = System.nanoTime();
+            for (String n : ANIM_SETS) {
+                try { load.accept(n); } catch (Throwable e) { Log.say("preload anim set " + n + ": " + e); }
+            }
+            Log.say("preload anim sets: " + (System.nanoTime() - t0) / 1_000_000 + " ms");
+        }, "PZButter-animset-preload");
+        t.setDaemon(true);
+        animThread = t;
+        t.start();
+    }
+
+    /** GameLoadingState.enter: wait for the preload so the loader never reads a half-filled cache. Returns at once when none was started. */
+    public static void joinAnimSets() {
+        Thread t;
+        synchronized (BootFast.class) { t = animThread; }
+        if (t == null) return;
+        long t0 = System.nanoTime();
+        try { t.join(); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+        Log.say("preload anim sets: waited " + (System.nanoTime() - t0) / 1_000_000 + " ms");
+    }
+
+    static synchronized void resetAnimSets() { animThread = null; }
+
     // ---- E1 bootPump ----
 
     private static final Object PUMP_LOCK = new Object();

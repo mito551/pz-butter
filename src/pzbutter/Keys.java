@@ -393,6 +393,8 @@ final class Keys {
         r.key("noIntroWait", FLAG, "false", CLIENT, false, "noIntroWait: the click-to-start prompt of a new game appears as soon as the world is loaded instead of after the 33 s intro (single player).");
         r.key("noClickToStart", FLAG, "false", CLIENT, false, "noClickToStart: the loading screen goes into the world by itself once loading is done, instead of waiting for a click (single player; a new game still waits for the intro unless noIntroWait is on).");
         r.key("bootPump", FLAG, "false", CLIENT, false, "bootPump: while the game boots, a background thread hands finished file loads (texture pages, animations) to the game every 3 ms instead of waiting for the first frame.");
+        r.key("earlyModels", FLAG, "false", CLIENT, false, "earlyModels: the 3D model manager starts right after the scripts load, so the animation imports run during the Lua load instead of after it.");
+        r.key("preloadAnimSets", FLAG, "false", CLIENT, false, "preloadAnimSets: the player and zombie animation-set files are parsed on a background thread during boot.");
         r.reserved("serverPathfinding", SERVER);
         r.reserved("serverSqliteAsyncSave", SERVER);
         r.reserved("serverUdpBuffers", SERVER);
