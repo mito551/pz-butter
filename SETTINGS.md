@@ -339,6 +339,9 @@ Off by default until a frame-log test sets a default.
 | `preloadAnimSets` | The player, zombie, vehicle and crawler animation-set files are parsed on a background thread during boot; the lookup becomes synchronized. Inspired by PZO. |
 | `parallelDepthMaps` | The tile depth-map PNGs are decoded on the file pool in parallel instead of one at a time under a lock. The same tilesets are made; a name is decoded once. Inspired by PZO. |
 | `earlyTilePacks` | The tile texture packs are registered and the tile depth maps start decoding during the boot instead of at its end, so the world load no longer waits for them (best with `bootPump`). A depth-map finish that arrives while the world loader refills the sprite maps waits for the next pump. Inspired by PZO. |
+| `bodyAtlasPrewarm` | The 128 generic zombie body pictures used for far zombies are made a couple per frame after the world is up, so the first horde does not make them all at once. Same pictures, earlier. Inspired by PZO. |
+| `bodyAtlasPrewarmPerFrame` | With `bodyAtlasPrewarm`, pictures made per frame. |
+| `bodyAtlasPrewarmDelayFrames` | With `bodyAtlasPrewarm`, render frames to wait after the world is up. |
 
 ### Dev keys
 

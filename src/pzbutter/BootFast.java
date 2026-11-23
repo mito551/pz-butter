@@ -6,6 +6,46 @@ import java.nio.ByteBuffer;
 public final class BootFast {
     private BootFast() {}
 
+    // ---- E16 bodyAtlasPrewarm ----
+
+    static int prewarmPerFrame = 2, prewarmDelay = 60;
+    private static int prewarmTicks, prewarmNext;
+    private static boolean prewarmDone;
+
+    /** The 128 generic body textures in a fixed order: sex (male, female), state (idle, walk toward), the 8 directions, frames 0-3. Encoded sex*64 + state*32 + dir*4 + frame. */
+    static int[] prewarmOrder() {
+        int[] o = new int[128];
+        for (int i = 0; i < 128; i++) o[i] = i;   // the nesting above is the numeric order
+        return o;
+    }
+
+    /** The track time IsoZombie.renderTextureInsteadOfModel asks for: 0.67 (walk toward) or 1.0 times frame / 4. */
+    static float prewarmTrackTime(boolean walk, int frame) { return (walk ? 0.67f : 1.0f) * (frame / 4.0f); }
+
+    /** IsoWorld.render, just before the DeadBodyAtlas render: after the delay, two textures a frame until all 128 exist. Any throw ends it for the session. */
+    public static void prewarmTick() {
+        if (prewarmDone) return;
+        try {
+            if (prewarmTicks++ < prewarmDelay) return;
+            var atlas = zombie.core.skinnedmodel.DeadBodyAtlas.instance;
+            if (atlas == null) return;
+            for (int n = 0; n < prewarmPerFrame && prewarmNext < 128; n++) {
+                int c = prewarmOrder()[prewarmNext++];
+                boolean female = (c & 64) != 0, walk = (c & 32) != 0;
+                int dir = (c >> 2) & 7, frame = c & 3;
+                atlas.getBodyTexture(female, "zombie", walk ? "walktoward" : "idle", prewarmDir(dir), frame, prewarmTrackTime(walk, frame));
+            }
+            if (prewarmNext >= 128) { prewarmDone = true; Log.say("body atlas prewarm: 128 textures requested"); }
+        } catch (Throwable t) {
+            prewarmDone = true;
+            Log.say("body atlas prewarm stopped: " + t);
+        }
+    }
+
+    private static zombie.iso.IsoDirections prewarmDir(int i) { return zombie.iso.IsoDirections.fromIndex(i); }
+
+    static void resetPrewarm() { prewarmTicks = 0; prewarmNext = 0; prewarmDone = false; }
+
     // ---- E4 earlyTilePacks ----
 
     static final String[] TILE_PACKS = {"Tiles2x", "Overlays2x", "JumboTrees2x", "JumboTreesBigs2x", "Tiles2x.floor", "B42ChunkCaching2x", "B42ChunkCaching2x.floor", "Clock2x"};
@@ -247,6 +287,9 @@ public final class BootFast {
     static void init() {
         noIntro = Settings.flag("noIntroWait");
         noClick = Settings.flag("noClickToStart");
+        prewarmPerFrame = Settings.num("bodyAtlasPrewarmPerFrame", 2, 1, 128);
+        prewarmDelay = Settings.num("bodyAtlasPrewarmDelayFrames", 60, 0, 100000);
+        resetPrewarm();
     }
 
     private static boolean multiplayer() { return mp.getAsBoolean(); }

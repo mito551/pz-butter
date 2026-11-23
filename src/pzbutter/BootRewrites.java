@@ -191,6 +191,28 @@ final class BootRewrites {
         return seen[0] == 1 && seen[1] == 1 ? out : null;
     }
 
+    /** E16 bodyAtlasPrewarm: IsoWorld.render calls BootFast.prewarmTick right before its first DeadBodyAtlas.render. */
+    static byte[] prewarm(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(ISOWORLD)) return null;
+        ClassDesc bf = ClassDesc.of("pzbutter.BootFast");
+        int[] seen = {0};
+        java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
+            java.lang.classfile.CodeElement held;
+            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) {
+                // "getstatic DeadBodyAtlas.instance; invokevirtual render": the tick goes before the getstatic
+                if (seen[0] == 0 && e instanceof java.lang.classfile.instruction.FieldInstruction f && f.opcode() == java.lang.classfile.Opcode.GETSTATIC
+                    && f.owner().asInternalName().equals("zombie/core/skinnedmodel/DeadBodyAtlas") && f.name().equalsString("instance")) {
+                    cb.invokestatic(bf, "prewarmTick", MethodTypeDesc.of(ConstantDescs.CD_void));
+                    seen[0]++;
+                }
+                cb.with(e);
+            }
+        };
+        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("renderInternal") && x.methodType().equalsString("()V"), ct));
+        return seen[0] == 1 ? out : null;
+    }
+
     /** E2 earlyModels: GameWindow.initShared calls BootFast.earlyModels right after SpriteModelManager.init. */
     static byte[] earlyModels(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);

@@ -397,6 +397,9 @@ final class Keys {
         r.key("preloadAnimSets", FLAG, "false", CLIENT, false, "preloadAnimSets: the player and zombie animation-set files are parsed on a background thread during boot.");
         r.key("parallelDepthMaps", FLAG, "false", CLIENT, false, "parallelDepthMaps: the tile depth-map PNGs are decoded on the file pool in parallel instead of one at a time under a lock.");
         r.key("earlyTilePacks", FLAG, "false", CLIENT, false, "earlyTilePacks: the tile texture packs are registered and the tile depth maps start decoding during the boot instead of at its end.");
+        r.key("bodyAtlasPrewarm", FLAG, "false", CLIENT, false, "bodyAtlasPrewarm: the 128 generic zombie body pictures used for far zombies are made a couple per frame after the world is up, so the first horde does not make them all at once.");
+        r.key("bodyAtlasPrewarmPerFrame", NUM, "2", CLIENT, false, "bodyAtlasPrewarmPerFrame: with bodyAtlasPrewarm, pictures made per frame.");
+        r.key("bodyAtlasPrewarmDelayFrames", NUM, "60", CLIENT, false, "bodyAtlasPrewarmDelayFrames: with bodyAtlasPrewarm, render frames to wait after the world is up.");
         r.reserved("serverPathfinding", SERVER);
         r.reserved("serverSqliteAsyncSave", SERVER);
         r.reserved("serverUdpBuffers", SERVER);

@@ -34,6 +34,21 @@ final class BootFastTest {
         tilePacksSameOrder();
         enterSkipsWhenEarly();
         spriteWindowLockOrder();
+        prewarmOrder128();
+        prewarmRewrite();
+    }
+
+    static void prewarmOrder128() {
+        int[] o = BootFast.prewarmOrder();
+        assert o.length == 128 && java.util.Arrays.stream(o).distinct().count() == 128 : "128 distinct";
+        assert o[0] == 0 && o[3] == 3 && o[4] == 4 && o[32] == 32 && o[64] == 64 : "frame fastest, then direction, state, sex";
+        assert BootFast.prewarmTrackTime(false, 2) == 0.5f && BootFast.prewarmTrackTime(true, 4) == 0.67f;
+    }
+
+    static void prewarmRewrite() {
+        var cl = ClassLoader.getSystemClassLoader();
+        byte[] t = BootRewrites.prewarm(FastTest.bytes(BootRewrites.ISOWORLD + ".class"), cl);
+        assert t != null && ZombieMemoTest.verified(t);
     }
 
     /** The eight LoadTexturePack names and flags of GameWindow.enter, read from its bytecode, equal the list the early path registers. */
