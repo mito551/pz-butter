@@ -209,7 +209,7 @@ public final class DeliveryPatches {
     /** IngameState.enter exit / exit entry (game thread): reflexBoost. */
     public static void onWorldEnter() { Reflex.enterWorld(); }
 
-    public static void onWorldExit() { try { ChunkSlack.reset(); CenterFirst.reset(); JoinSteps.reset(); ChunkDump.reset(); LightQueue.reset(); ZoomRetain.reset(); TranslucentOrder.reset(); TreeLazy.reset(); PuddleCache.reset(); RenderPrep.reset(); AtlasBatch.reset(); } catch (Throwable t) { /* optimisation only */ } try { SlackWork.reset(); } catch (Throwable t) { SlackWork.guard.fail(t); } try { Reflex.exitWorld(); } catch (Throwable t) { Reflex.boostGuard.fail(t); } Quality.onMainMenu(); }
+    public static void onWorldExit() { try { ChunkSlack.reset(); CenterFirst.reset(); JoinSteps.reset(); ChunkDump.reset(); LightQueue.reset(); ZoomRetain.reset(); TranslucentOrder.reset(); TreeLazy.reset(); PuddleCache.reset(); RenderPrep.reset(); AtlasBatch.reset(); RenderPrewarm.reset(); } catch (Throwable t) { /* optimisation only */ } try { SlackWork.reset(); } catch (Throwable t) { SlackWork.guard.fail(t); } try { Reflex.exitWorld(); } catch (Throwable t) { Reflex.boostGuard.fail(t); } Quality.onMainMenu(); }
 
     /** SpriteRenderer.pushFrameDown entry (game thread). */
     public static void onPush() {
@@ -338,6 +338,7 @@ public final class DeliveryPatches {
         if (VblankLock.guard.on) VblankLock.smoothedSwapNs = Reflex.ewma(VblankLock.smoothedSwapNs, PresentLog.lastSwapNs);
         if (GpuQueue.guard.on) try { GpuQueue.afterSwap(); } catch (Throwable t) { GpuQueue.guard.fail(t); }
         if (Caps.guard.on || Vrr.guard.on || Quality.guard.on) updateRefresh();   // the governor's budget needs it too
+        if (RenderPrewarm.on) RenderPrewarm.afterSwap();
         GpuPatches.onSwapDone();
     }
 

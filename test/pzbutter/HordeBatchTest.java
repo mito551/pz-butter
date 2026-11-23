@@ -12,6 +12,27 @@ final class HordeBatchTest {
         atlasAdjacency();
         atlasTailOwed();
         atlasRewrites();
+        prewarmOnce();
+        prewarmThrowLatched();
+    }
+
+    static void prewarmOnce() {
+        assert RenderPrewarm.ready(true, false, true, true);
+        assert !RenderPrewarm.ready(false, false, true, true) && !RenderPrewarm.ready(true, true, true, true) && !RenderPrewarm.ready(true, false, false, true) && !RenderPrewarm.ready(true, false, true, false);
+        RenderPrewarm.reset();
+        int[] n = {0};
+        assert RenderPrewarm.run(java.util.List.of(() -> n[0]++, () -> n[0]++)) == 2 && n[0] == 2;
+        assert RenderPrewarm.doneForTest() : "latched";
+        RenderPrewarm.reset();
+    }
+
+    static void prewarmThrowLatched() {
+        RenderPrewarm.reset();
+        int[] n = {0};
+        int ok = RenderPrewarm.run(java.util.List.of(() -> { throw new IllegalStateException("gl"); }, () -> n[0]++));
+        assert ok == 1 && n[0] == 1 : "a step that throws does not stop the later ones";
+        assert RenderPrewarm.doneForTest() : "no retry";
+        RenderPrewarm.reset();
     }
 
     static void atlasAdjacency() {
