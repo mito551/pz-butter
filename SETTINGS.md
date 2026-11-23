@@ -342,6 +342,7 @@ Off by default until a frame-log test sets a default.
 | `bodyAtlasPrewarm` | The 128 generic zombie body pictures used for far zombies are made a couple per frame after the world is up, so the first horde does not make them all at once. Same pictures, earlier. Inspired by PZO. |
 | `bodyAtlasPrewarmPerFrame` | With `bodyAtlasPrewarm`, pictures made per frame. |
 | `bodyAtlasPrewarmDelayFrames` | With `bodyAtlasPrewarm`, render frames to wait after the world is up. |
+| `fmodAsync` | The FMOD sound system starts on a boot thread instead of blocking the main thread; the sound singletons and volumes are built after it finishes, before the scripts load. Inspired by PZO. |
 
 ### Dev keys
 

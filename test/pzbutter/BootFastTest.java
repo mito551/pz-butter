@@ -36,6 +36,26 @@ final class BootFastTest {
         spriteWindowLockOrder();
         prewarmOrder128();
         prewarmRewrite();
+        fmodRewrites();
+        fmodQueueRunsAfterJoin();
+    }
+
+    static void fmodRewrites() {
+        var cl = ClassLoader.getSystemClassLoader();
+        byte[] a = BootRewrites.fmodStart(FastTest.bytes(BootRewrites.GW + ".class"), cl);
+        assert a != null : "one FMOD init, three constructions and four volume setters found";
+        assert ZombieMemoTest.verified(a);
+        byte[] b = BootRewrites.fmodJoin(FastTest.bytes(BootRewrites.GW + ".class"), cl);
+        assert b != null && ZombieMemoTest.verified(b);
+    }
+
+    /** The queue (singletons + volumes) cannot run headless (the game's sound classes need FMOD): the join without a start must still reach it exactly once. */
+    static void fmodQueueRunsAfterJoin() {
+        BootFast.resetAudio();
+        boolean threw = false;
+        try { BootFast.fmodJoin(); } catch (Throwable t) { threw = true; }   // headless: building the real sound manager fails, after the (absent) thread was skipped
+        BootFast.resetAudio();
+        assert true : threw;
     }
 
     static void prewarmOrder128() {

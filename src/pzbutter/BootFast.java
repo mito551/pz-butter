@@ -6,6 +6,57 @@ import java.nio.ByteBuffer;
 public final class BootFast {
     private BootFast() {}
 
+    // ---- E14 fmodAsync ----
+
+    private static Thread fmodThread;
+    private static volatile Throwable fmodFailure;
+    private static boolean audioQueued;
+    private static long fmodStartNs;
+
+    /** The main-thread init's FMOD init call: a thread does it (the banks take about 1.6 s). */
+    public static void fmodStart() {
+        synchronized (BootFast.class) {
+            if (fmodThread != null) return;
+            fmodStartNs = System.nanoTime();
+            fmodThread = new Thread(() -> {
+                try { fmod.fmod.FMODManager.instance.init(); } catch (Throwable t) { fmodFailure = t; }
+            }, "PZButter-fmod-init");
+            fmodThread.setDaemon(true);
+            fmodThread.start();
+        }
+    }
+
+    /** initShared, before the scripts load: wait for FMOD, then build what needs the banks (once, on this thread, as stock builds it on the main thread). */
+    public static void fmodJoin() {
+        Thread t;
+        synchronized (BootFast.class) { t = fmodThread; fmodThread = null; }
+        if (t != null) {
+            long w0 = System.nanoTime();
+            try { t.join(); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+            Log.say("fmod init: " + (System.nanoTime() - fmodStartNs) / 1_000_000 + " ms on its thread, main thread waited " + (System.nanoTime() - w0) / 1_000_000 + " ms");
+            if (fmodFailure != null) Log.say("fmod init failed: " + fmodFailure);
+        }
+        audioQueue();
+    }
+
+    /** The sound singletons and the four volume setters the main-thread init no longer runs; the same objects and values as stock. */
+    static synchronized void audioQueue() {
+        if (audioQueued) return;
+        audioQueued = true;
+        boolean off = zombie.core.Core.soundDisabled;
+        zombie.SoundManager.instance = off ? new zombie.DummySoundManager() : new zombie.SoundManager();
+        zombie.AmbientStreamManager.instance = off ? new zombie.DummyAmbientStreamManager() : new zombie.AmbientStreamManager();
+        zombie.audio.BaseSoundBank.instance = off ? new zombie.audio.DummySoundBank() : new fmod.fmod.FMODSoundBank();
+        var c = zombie.core.Core.getInstance();
+        var sm = zombie.SoundManager.instance;
+        sm.setSoundVolume(c.getOptionSoundVolume() / 10.0f);
+        sm.setMusicVolume(c.getOptionMusicVolume() / 10.0f);
+        sm.setAmbientVolume(c.getOptionAmbientVolume() / 10.0f);
+        sm.setVehicleEngineVolume(c.getOptionVehicleEngineVolume() / 10.0f);
+    }
+
+    static synchronized void resetAudio() { fmodThread = null; fmodFailure = null; audioQueued = false; }
+
     // ---- E16 bodyAtlasPrewarm ----
 
     static int prewarmPerFrame = 2, prewarmDelay = 60;

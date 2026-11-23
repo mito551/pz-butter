@@ -213,6 +213,71 @@ final class BootRewrites {
         return seen[0] == 1 ? out : null;
     }
 
+    /**
+     * E14 fmodAsync (1/2): mainThreadInit starts FMOD on a thread (BootFast.fmodStart) and no longer builds the sound singletons and sets the four volumes;
+     * BootFast.audioQueue does that after the join. The conditional constructions are dropped whole (from their "soundDisabled" read to the putstatic).
+     */
+    static byte[] fmodStart(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(GW)) return null;
+        ClassDesc bf = ClassDesc.of("pzbutter.BootFast");
+        int[] seen = {0, 0, 0};   // fmod init, constructions, volume setters
+        java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
+            java.lang.classfile.CodeElement heldSoundDisabled;
+            boolean skipConstruct, skipVolume, skipFmodGet;
+            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) {
+                if (skipConstruct) {
+                    if (e instanceof java.lang.classfile.instruction.FieldInstruction f && f.opcode() == java.lang.classfile.Opcode.PUTSTATIC
+                        && (f.name().equalsString("instance")) && (f.owner().asInternalName().equals("zombie/SoundManager") || f.owner().asInternalName().equals("zombie/AmbientStreamManager") || f.owner().asInternalName().equals("zombie/audio/BaseSoundBank"))) {
+                        skipConstruct = false; seen[1]++;
+                    }
+                    return;
+                }
+                if (skipVolume) {
+                    if (e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.name().stringValue().startsWith("set") && i.name().stringValue().endsWith("Volume")) { skipVolume = false; seen[2]++; }
+                    return;
+                }
+                if (heldSoundDisabled != null) {
+                    var h = heldSoundDisabled;
+                    heldSoundDisabled = null;
+                    if (e instanceof java.lang.classfile.instruction.BranchInstruction b && b.opcode() == java.lang.classfile.Opcode.IFEQ) { skipConstruct = true; return; }   // "soundDisabled ? Dummy : Real" construction
+                    cb.with(h);   // the FMOD guard (ifne): keep
+                }
+                if (e instanceof java.lang.classfile.instruction.FieldInstruction f && f.opcode() == java.lang.classfile.Opcode.GETSTATIC && f.name().equalsString("soundDisabled")) { heldSoundDisabled = e; return; }
+                if (e instanceof java.lang.classfile.instruction.FieldInstruction f && f.opcode() == java.lang.classfile.Opcode.GETSTATIC && f.name().equalsString("instance") && f.owner().asInternalName().equals("fmod/fmod/FMODManager")) { skipFmodGet = true; return; }
+                if (skipFmodGet && e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.name().equalsString("init") && i.owner().asInternalName().equals("fmod/fmod/FMODManager")) {
+                    skipFmodGet = false; seen[0]++;
+                    cb.invokestatic(bf, "fmodStart", MethodTypeDesc.of(ConstantDescs.CD_void));
+                    return;
+                }
+                if (e instanceof java.lang.classfile.instruction.FieldInstruction f && f.opcode() == java.lang.classfile.Opcode.GETSTATIC && f.name().equalsString("instance") && f.owner().asInternalName().equals("zombie/SoundManager")) { skipVolume = true; return; }
+                cb.with(e);
+            }
+        };
+        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("mainThreadInit") && x.methodType().equalsString("()V"), ct));
+        return seen[0] == 1 && seen[1] == 3 && seen[2] == 4 ? out : null;
+    }
+
+    /** E14 (2/2): initShared joins FMOD (and builds the queued singletons) before ScriptManager.Load. */
+    static byte[] fmodJoin(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(GW)) return null;
+        ClassDesc bf = ClassDesc.of("pzbutter.BootFast");
+        int[] seen = {0};
+        java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
+            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) {
+                if (seen[0] == 0 && e instanceof java.lang.classfile.instruction.FieldInstruction f && f.opcode() == java.lang.classfile.Opcode.GETSTATIC
+                    && f.owner().asInternalName().equals("zombie/scripting/ScriptManager") && f.name().equalsString("instance")) {
+                    cb.invokestatic(bf, "fmodJoin", MethodTypeDesc.of(ConstantDescs.CD_void));
+                    seen[0]++;
+                }
+                cb.with(e);
+            }
+        };
+        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("initShared") && x.methodType().equalsString("()V"), ct));
+        return seen[0] == 1 ? out : null;
+    }
+
     /** E2 earlyModels: GameWindow.initShared calls BootFast.earlyModels right after SpriteModelManager.init. */
     static byte[] earlyModels(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);

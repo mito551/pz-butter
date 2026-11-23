@@ -400,6 +400,7 @@ final class Keys {
         r.key("bodyAtlasPrewarm", FLAG, "false", CLIENT, false, "bodyAtlasPrewarm: the 128 generic zombie body pictures used for far zombies are made a couple per frame after the world is up, so the first horde does not make them all at once.");
         r.key("bodyAtlasPrewarmPerFrame", NUM, "2", CLIENT, false, "bodyAtlasPrewarmPerFrame: with bodyAtlasPrewarm, pictures made per frame.");
         r.key("bodyAtlasPrewarmDelayFrames", NUM, "60", CLIENT, false, "bodyAtlasPrewarmDelayFrames: with bodyAtlasPrewarm, render frames to wait after the world is up.");
+        r.key("fmodAsync", FLAG, "false", CLIENT, false, "fmodAsync: the FMOD sound system starts on a boot thread instead of blocking the main thread for about a second; what needs its banks is built after it finishes.");
         r.reserved("serverPathfinding", SERVER);
         r.reserved("serverSqliteAsyncSave", SERVER);
         r.reserved("serverUdpBuffers", SERVER);
