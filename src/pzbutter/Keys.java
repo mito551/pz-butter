@@ -395,6 +395,7 @@ final class Keys {
         r.key("bootPump", FLAG, "false", CLIENT, false, "bootPump: while the game boots, a background thread hands finished file loads (texture pages, animations) to the game every 3 ms instead of waiting for the first frame.");
         r.key("earlyModels", FLAG, "false", CLIENT, false, "earlyModels: the 3D model manager starts right after the scripts load, so the animation imports run during the Lua load instead of after it.");
         r.key("preloadAnimSets", FLAG, "false", CLIENT, false, "preloadAnimSets: the player and zombie animation-set files are parsed on a background thread during boot.");
+        r.key("parallelDepthMaps", FLAG, "false", CLIENT, false, "parallelDepthMaps: the tile depth-map PNGs are decoded on the file pool in parallel instead of one at a time under a lock.");
         r.reserved("serverPathfinding", SERVER);
         r.reserved("serverSqliteAsyncSave", SERVER);
         r.reserved("serverUdpBuffers", SERVER);

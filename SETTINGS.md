@@ -337,6 +337,7 @@ Off by default until a frame-log test sets a default.
 | `bootPump` | While the game boots, a background thread hands finished file loads (texture pages, animations) to the game every 3 ms instead of waiting for the first frame. It stops when the main thread starts its own pumping. The file pool width stays with `fileThreads`. Inspired by PZO. |
 | `earlyModels` | The 3D model manager starts right after the scripts load, so the animation imports run during the Lua load instead of after it (best with `bootPump`). Inspired by PZO. |
 | `preloadAnimSets` | The player, zombie, vehicle and crawler animation-set files are parsed on a background thread during boot; the lookup becomes synchronized. Inspired by PZO. |
+| `parallelDepthMaps` | The tile depth-map PNGs are decoded on the file pool in parallel instead of one at a time under a lock. The same tilesets are made; a name is decoded once. Inspired by PZO. |
 
 ### Dev keys
 

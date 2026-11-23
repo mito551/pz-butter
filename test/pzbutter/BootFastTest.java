@@ -29,6 +29,27 @@ final class BootFastTest {
         preloadFourNames();
         preloadFailureLoggedContinues();
         joinWithoutStartReturns();
+        depthMapsNoDoubleDecode();
+        depthMapsRewrite();
+    }
+
+    static void depthMapsNoDoubleDecode() throws Exception {
+        var textures = new Object();
+        var wins = new java.util.concurrent.atomic.AtomicInteger();
+        var pool = java.util.concurrent.Executors.newFixedThreadPool(8);
+        var fs = new java.util.ArrayList<java.util.concurrent.Future<?>>();
+        for (int i = 0; i < 64; i++) fs.add(pool.submit(() -> { if (BootFast.claim(textures, "tiles_a")) wins.incrementAndGet(); }));
+        for (var f : fs) f.get();
+        pool.shutdown();
+        assert wins.get() == 1 : "one decode for one name: " + wins.get();
+        assert BootFast.claim(textures, "tiles_b") && BootFast.claim(new Object(), "tiles_a") : "other names and other textures objects are independent";
+    }
+
+    static void depthMapsRewrite() {
+        var cl = ClassLoader.getSystemClassLoader();
+        byte[] t = BootRewrites.depthTask(FastTest.bytes(BootRewrites.LOADTASK + ".class"), cl);
+        assert t != null && ZombieMemoTest.verified(t);
+        assert BootRewrites.depthTask(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null;
     }
 
     static void earlyModelsCreateOnce() {

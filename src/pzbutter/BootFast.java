@@ -6,6 +6,59 @@ import java.nio.ByteBuffer;
 public final class BootFast {
     private BootFast() {}
 
+    // ---- E6 parallelDepthMaps ----
+
+    private static final java.util.WeakHashMap<Object, java.util.Set<String>> CLAIMED = new java.util.WeakHashMap<>();
+
+    /** True for the first task to claim this tileset name for these textures: two tasks never decode the same file. */
+    static boolean claim(Object textures, String name) {
+        synchronized (CLAIMED) { return CLAIMED.computeIfAbsent(textures, k -> new java.util.HashSet<>()).add(name); }
+    }
+
+    static void forgetClaims(Object textures) { synchronized (CLAIMED) { CLAIMED.remove(textures); } }
+
+    private static final class Depth {
+        final java.lang.invoke.VarHandle tilesets;
+        final java.lang.invoke.MethodHandle rows, make, exists, load;
+        Depth() throws Exception {
+            var lt = java.lang.invoke.MethodHandles.privateLookupIn(zombie.tileDepth.TileDepthTextures.class, java.lang.invoke.MethodHandles.lookup());
+            var ls = java.lang.invoke.MethodHandles.privateLookupIn(zombie.tileDepth.TilesetDepthTexture.class, java.lang.invoke.MethodHandles.lookup());
+            tilesets = lt.findVarHandle(zombie.tileDepth.TileDepthTextures.class, "tilesets", java.util.HashMap.class);
+            rows = lt.findVirtual(zombie.tileDepth.TileDepthTextures.class, "getTilesetRows", java.lang.invoke.MethodType.methodType(int.class, String.class, boolean.class));
+            make = ls.findConstructor(zombie.tileDepth.TilesetDepthTexture.class, java.lang.invoke.MethodType.methodType(void.class, zombie.tileDepth.TileDepthTextures.class, String.class, int.class, int.class, boolean.class));
+            exists = ls.findVirtual(zombie.tileDepth.TilesetDepthTexture.class, "fileExists", java.lang.invoke.MethodType.methodType(boolean.class));
+            load = ls.findVirtual(zombie.tileDepth.TilesetDepthTexture.class, "load", java.lang.invoke.MethodType.methodType(void.class));
+        }
+    }
+
+    private static volatile Depth depth;
+
+    /**
+     * TileDepthTextures.LoadTask.call: stock decodes each DEPTH_*.png inside a lock on the textures; here the lookup and the construction are
+     * under the lock, the decode (TilesetDepthTexture.load) is outside it, and the map put is under it again. Same set of tilesets.
+     */
+    @SuppressWarnings("unchecked")
+    public static void depthTask(Object textures, String fileName) throws Throwable {
+        Depth d = depth;
+        if (d == null) depth = d = new Depth();
+        String name = fileName.replaceFirst("DEPTH_", "").replace(".png", "");
+        if (!claim(textures, name)) return;
+        Object ts;
+        boolean exists;
+        synchronized (textures) {
+            if (((java.util.HashMap<String, Object>) d.tilesets.get((zombie.tileDepth.TileDepthTextures) textures)).get(name) != null) return;
+            int rows = (int) d.rows.invoke((zombie.tileDepth.TileDepthTextures) textures, name, true);
+            if (rows == 0) return;
+            ts = d.make.invoke((zombie.tileDepth.TileDepthTextures) textures, name, 8, rows, true);
+            exists = (boolean) d.exists.invoke((zombie.tileDepth.TilesetDepthTexture) ts);
+        }
+        if (exists) {
+            try { d.load.invoke((zombie.tileDepth.TilesetDepthTexture) ts); }
+            catch (Exception e) { zombie.core.logger.ExceptionLogger.logException(e); }
+        }
+        synchronized (textures) { ((java.util.HashMap<String, Object>) d.tilesets.get((zombie.tileDepth.TileDepthTextures) textures)).put(name, ts); }
+    }
+
     // ---- E2 earlyModels, E3 preloadAnimSets ----
 
     static final String[] ANIM_SETS = {"player", "zombie", "player-vehicle", "zombie-crawler"};

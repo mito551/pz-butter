@@ -158,6 +158,21 @@ final class BootRewrites {
         return seen[0] == 1 ? out : null;
     }
 
+    static final String LOADTASK = "zombie/tileDepth/TileDepthTextures$LoadTask";
+
+    /** E6 parallelDepthMaps: LoadTask.call is BootFast.depthTask(textures, file name) and null. */
+    static byte[] depthTask(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(LOADTASK)) return null;
+        ClassDesc bf = ClassDesc.of("pzbutter.BootFast"), self = ClassDesc.of("zombie.tileDepth.TileDepthTextures$LoadTask"), texs = ClassDesc.of("zombie.tileDepth.TileDepthTextures"),
+            path = ClassDesc.of("java.nio.file.Path"), file = ClassDesc.of("java.io.File");
+        return FastTransform.replaceBody(m, loader, "call", "()Ljava/lang/Object;", cb -> cb
+            .aload(0).getfield(self, "textures", texs)
+            .aload(0).getfield(self, "path", path).invokeinterface(path, "toFile", MethodTypeDesc.of(file)).invokevirtual(file, "getName", MethodTypeDesc.of(ConstantDescs.CD_String))
+            .invokestatic(bf, "depthTask", MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_Object, ConstantDescs.CD_String))
+            .aconst_null().areturn());
+    }
+
     static final String GLS = "zombie/gameStates/GameLoadingState";
 
     /** E17 noIntroWait: in render, the "newGame" read of the prompt gate (after "done" and "playerCreated") goes through BootFast.introGate. */
