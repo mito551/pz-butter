@@ -142,6 +142,8 @@ final class StreamRewrites {
         ClassModel m = ClassFile.of().parse(classFile);
         if (!m.thisClass().asInternalName().equals(CHUNKMAP)) return null;
         ClassDesc cs = ClassDesc.of("pzbutter.ChunkSlack");
+        for (var mm : m.methods()) if (mm.methodName().equalsString("updateInternal") && mm.code().isPresent())   // another key already put the gate in
+            for (var e : mm.code().get()) if (e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.owner().asInternalName().equals("pzbutter/ChunkSlack")) return classFile;
         int[] seen = {0};
         java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
             boolean afterAdd;
@@ -410,6 +412,161 @@ final class StreamRewrites {
         };
         byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("update") && x.methodType().equalsString("()V"), ct));
+        return seen[0] == 1 ? out : null;
+    }
+
+    // ---- D7 luaLoadStream ----
+
+    static final String JS = "pzbutter.JoinSteps";
+
+    /**
+     * D7 (1/3): makes a method that walks squares in a z / y / x loop pair resumable. At the header of the innermost x loop of each walk (slot
+     * innerSlot, "x < 8") the method asks JoinSteps.yieldHere; when it says yes the live locals of that frame are boxed into an array, handed to
+     * JoinSteps.park and the method returns. A second call asks JoinSteps.resumeState first: a non-zero answer restores the locals and jumps to the
+     * anchor. Returns null unless exactly walks anchors are found (IsoChunk.doLoadGridsquare has two).
+     */
+    static byte[] joinSteps(byte[] classFile, ClassLoader loader, String owner, String method, String desc, int innerSlot, int walks) {
+        try {
+            ClassModel m = ClassFile.of().parse(classFile);
+            if (!m.thisClass().asInternalName().equals(owner)) return null;
+            java.lang.classfile.MethodModel mm = m.methods().stream().filter(x -> x.methodName().equalsString(method) && x.methodType().equalsString(desc)).findFirst().orElse(null);
+            if (mm == null || mm.code().isEmpty()) return null;
+            java.lang.classfile.CodeModel code = mm.code().get();
+            var smt = code.findAttribute(java.lang.classfile.Attributes.stackMapTable()).orElse(null);
+            if (smt == null) return null;
+            java.util.Map<java.lang.classfile.Label, java.util.List<java.lang.classfile.attribute.StackMapFrameInfo.VerificationTypeInfo>> frames = new java.util.HashMap<>();
+            for (var f : smt.entries()) frames.put(f.target(), f.locals());
+            java.util.List<java.lang.classfile.CodeElement> els = code.elementList();
+            java.util.List<java.lang.classfile.Label> anchors = new java.util.ArrayList<>();
+            for (int i = 0; i < els.size(); i++) {
+                if (!(els.get(i) instanceof java.lang.classfile.instruction.LabelTarget lt) || !frames.containsKey(lt.label())) continue;
+                java.util.List<java.lang.classfile.CodeElement> next = new java.util.ArrayList<>();
+                for (int j = i + 1; j < els.size() && next.size() < 3; j++) if (!(els.get(j) instanceof java.lang.classfile.PseudoInstruction)) next.add(els.get(j));
+                if (next.size() == 3 && next.get(0) instanceof java.lang.classfile.instruction.LoadInstruction l && l.slot() == innerSlot && l.typeKind() == java.lang.classfile.TypeKind.INT
+                        && next.get(1) instanceof java.lang.classfile.instruction.ConstantInstruction c && c.constantValue() instanceof Integer n && n == 8
+                        && next.get(2) instanceof java.lang.classfile.instruction.BranchInstruction b && b.opcode() == java.lang.classfile.Opcode.IF_ICMPGE) anchors.add(lt.label());
+            }
+            if (anchors.size() != walks) return null;
+            // restorable locals of each anchor: {slot, kind, class}
+            java.util.List<java.util.List<Object[]>> locals = new java.util.ArrayList<>();
+            for (var a : anchors) {
+                java.util.List<Object[]> ls = new java.util.ArrayList<>();
+                int slot = 0;
+                for (var vt : frames.get(a)) {
+                    String kind; Object cls = null; int size = 1;
+                    if (vt instanceof java.lang.classfile.attribute.StackMapFrameInfo.SimpleVerificationTypeInfo s) {
+                        switch (s) {
+                            case INTEGER -> kind = "I";
+                            case FLOAT -> kind = "F";
+                            case LONG -> { kind = "J"; size = 2; }
+                            case DOUBLE -> { kind = "D"; size = 2; }
+                            case NULL -> kind = "N";
+                            case TOP -> kind = null;
+                            default -> { return null; }
+                        }
+                    } else if (vt instanceof java.lang.classfile.attribute.StackMapFrameInfo.ObjectVerificationTypeInfo o) { kind = "L"; cls = o.classSymbol(); }
+                    else return null;
+                    if (slot > 0 && kind != null) ls.add(new Object[] {slot, kind, cls});
+                    slot += size;
+                }
+                locals.add(ls);
+            }
+            ClassDesc js = ClassDesc.of(JS), obj = ConstantDescs.CD_Object, objs = obj.arrayType();
+            ClassDesc cInt = ConstantDescs.CD_Integer, cFloat = ConstantDescs.CD_Float, cLong = ConstantDescs.CD_Long, cDouble = ConstantDescs.CD_Double;
+            java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
+                int stateSlot, arrSlot;
+                @Override public void atStart(java.lang.classfile.CodeBuilder cb) {
+                    stateSlot = cb.allocateLocal(java.lang.classfile.TypeKind.INT);
+                    arrSlot = cb.allocateLocal(java.lang.classfile.TypeKind.REFERENCE);
+                    java.lang.classfile.Label fresh = cb.newLabel();
+                    cb.aload(0).invokestatic(js, "resumeState", MethodTypeDesc.of(ConstantDescs.CD_int, obj)).istore(stateSlot);
+                    cb.iload(stateSlot).ifeq(fresh);
+                    cb.aload(0).invokestatic(js, "savedFor", MethodTypeDesc.of(objs, obj)).astore(arrSlot);
+                    for (int k = 0; k < anchors.size(); k++) {
+                        java.lang.classfile.Label next = cb.newLabel();
+                        cb.iload(stateSlot).ldc(k + 1).if_icmpne(next);
+                        var ls = locals.get(k);
+                        for (int i = 0; i < ls.size(); i++) {
+                            int slot = (Integer) ls.get(i)[0]; String kind = (String) ls.get(i)[1];
+                            if (kind.equals("N")) { cb.aconst_null().astore(slot); continue; }
+                            cb.aload(arrSlot).ldc(i).aaload();
+                            switch (kind) {
+                                case "I" -> cb.checkcast(cInt).invokevirtual(cInt, "intValue", MethodTypeDesc.of(ConstantDescs.CD_int)).istore(slot);
+                                case "F" -> cb.checkcast(cFloat).invokevirtual(cFloat, "floatValue", MethodTypeDesc.of(ConstantDescs.CD_float)).fstore(slot);
+                                case "J" -> cb.checkcast(cLong).invokevirtual(cLong, "longValue", MethodTypeDesc.of(ConstantDescs.CD_long)).lstore(slot);
+                                case "D" -> cb.checkcast(cDouble).invokevirtual(cDouble, "doubleValue", MethodTypeDesc.of(ConstantDescs.CD_double)).dstore(slot);
+                                default -> cb.checkcast((ClassDesc) ls.get(i)[2]).astore(slot);
+                            }
+                        }
+                        cb.goto_(anchors.get(k)).labelBinding(next);
+                    }
+                    cb.labelBinding(fresh);
+                }
+                @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) {
+                    cb.with(e);
+                    if (e instanceof java.lang.classfile.instruction.LabelTarget lt) {
+                        int k = anchors.indexOf(lt.label());
+                        if (k < 0) return;
+                        java.lang.classfile.Label go = cb.newLabel();
+                        var ls = locals.get(k);
+                        cb.aload(0).invokestatic(js, "yieldHere", MethodTypeDesc.of(ConstantDescs.CD_boolean, obj)).ifeq(go);
+                        cb.ldc(ls.size()).anewarray(obj).astore(arrSlot);
+                        for (int i = 0; i < ls.size(); i++) {
+                            int slot = (Integer) ls.get(i)[0]; String kind = (String) ls.get(i)[1];
+                            cb.aload(arrSlot).ldc(i);
+                            switch (kind) {
+                                case "I" -> cb.iload(slot).invokestatic(cInt, "valueOf", MethodTypeDesc.of(cInt, ConstantDescs.CD_int));
+                                case "F" -> cb.fload(slot).invokestatic(cFloat, "valueOf", MethodTypeDesc.of(cFloat, ConstantDescs.CD_float));
+                                case "J" -> cb.lload(slot).invokestatic(cLong, "valueOf", MethodTypeDesc.of(cLong, ConstantDescs.CD_long));
+                                case "D" -> cb.dload(slot).invokestatic(cDouble, "valueOf", MethodTypeDesc.of(cDouble, ConstantDescs.CD_double));
+                                case "N" -> cb.aconst_null();
+                                default -> cb.aload(slot);
+                            }
+                            cb.aastore();
+                        }
+                        cb.aload(0).ldc(k + 1).aload(arrSlot).invokestatic(js, "park", MethodTypeDesc.of(ConstantDescs.CD_void, obj, ConstantDescs.CD_int, objs)).return_().labelBinding(go);
+                    }
+                }
+            };
+            return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+                x -> x.methodName().equalsString(method) && x.methodType().equalsString(desc), ct));
+        } catch (RuntimeException ex) {
+            return null;
+        }
+    }
+
+    /** D7: IsoChunk.doLoadGridsquare, x loop in slot 7, two walks. */
+    static byte[] joinChunk(byte[] classFile, ClassLoader loader) { return joinSteps(classFile, loader, ISOCHUNK, "doLoadGridsquare", "()V", 7, 2); }
+
+    /** D7 (2/3): the paths that take a chunk away start with JoinSteps.finishNow(this). */
+    static byte[] joinFinish(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(ISOCHUNK)) return null;
+        ClassDesc js = ClassDesc.of(JS);
+        int[] seen = {0};
+        java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
+            @Override public void atStart(java.lang.classfile.CodeBuilder cb) { cb.aload(0).invokestatic(js, "finishNow", MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_Object)); seen[0]++; }
+            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) { cb.with(e); }
+        };
+        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> {
+            String n = x.methodName().stringValue(), d = x.methodType().stringValue();
+            return n.equals("removeFromWorld") && d.equals("()V") || n.equals("resetForStore") && d.equals("()V") || n.equals("Save") && (d.equals("(Z)V") || d.startsWith("(Ljava/nio/ByteBuffer;"));
+        }, ct));
+        return seen[0] == 4 ? out : null;
+    }
+
+    /** D7 (3/3): processAllLoadGridSquare starts with JoinSteps.loadAll(). */
+    static byte[] joinLoadAll(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(CHUNKMAP)) return null;
+        ClassDesc js = ClassDesc.of(JS);
+        int[] seen = {0};
+        java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
+            @Override public void atStart(java.lang.classfile.CodeBuilder cb) { cb.invokestatic(js, "loadAll", MethodTypeDesc.of(ConstantDescs.CD_void)); seen[0]++; }
+            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) { cb.with(e); }
+        };
+        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+            x -> x.methodName().equalsString("processAllLoadGridSquare") && x.methodType().equalsString("()V"), ct));
         return seen[0] == 1 ? out : null;
     }
 }

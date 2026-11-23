@@ -53,6 +53,7 @@ public final class ChunkSlack {
     /** updateInternal's chunk count for this frame (stock: 1 + queued * 3 / width): 0 when the slack path owns the queue, 1 inside its run. */
     public static int handoffCount(int count, Object map) {
         try {
+            count = JoinSteps.frame(count, map);   // luaLoadStream: parked joins first (a no-op unless it is on)
             if (inRun) return Math.min(count, 1);
             if (count <= 0 || !slackNow(zombie.iso.IsoChunk.loadGridSquare.size())) return count;
             Prod p = PRODS.get(map);

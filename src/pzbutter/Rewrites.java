@@ -53,6 +53,10 @@ final class Rewrites {
         ALL.add(new R("chunkGridWidth", StreamRewrites.CHUNKMAP, false, StreamRewrites::gridWidth));
         ALL.add(new R("chunkGridFollowView", StreamRewrites.CHUNKMAP, false, StreamRewrites::followView));
         ALL.add(new R("chunkHandoffSlackWork", StreamRewrites.CHUNKMAP, false, StreamRewrites::handoffGate));
+        ALL.add(new R("luaLoadStream", StreamRewrites.CHUNKMAP, false, StreamRewrites::handoffGate));
+        ALL.add(new R("luaLoadStream", StreamRewrites.CHUNKMAP, false, StreamRewrites::joinLoadAll));
+        ALL.add(new R("luaLoadStream", StreamRewrites.ISOCHUNK, false, StreamRewrites::joinChunk));
+        ALL.add(new R("luaLoadStream", StreamRewrites.ISOCHUNK, false, StreamRewrites::joinFinish));
         ALL.add(new R("parallel", StreamRewrites.ISOCHUNK, false, StreamRewrites::recalcChunk));
         ALL.add(new R("parallel", StreamRewrites.WSTREAMER, false, StreamRewrites::recalcStreamer));
         ALL.add(new R("centerFirstLoad", StreamRewrites.ISOWORLD, false, StreamRewrites::centerWorld));
