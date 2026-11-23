@@ -673,4 +673,54 @@ final class BakeRewrites {
         byte[] out = on(cf, loader, CELL, "renderMovingObjects", "()V", ct);
         return out != null && fin[0] == 1 ? out : null;
     }
+
+    // ---- atlasBatch ----
+
+    private static final ClassDesc AB = ClassDesc.of("pzbutter.AtlasBatch");
+    static final String ATLAS_DRAWER = "zombie/core/skinnedmodel/DeadBodyAtlas$BodyTextureDepthDrawer";
+
+    /** atlasBatch (1/2), SpriteRenderer.drawGeneric(drawer): AtlasBatch.queued(drawer) first. */
+    static byte[] atlasQueue(byte[] cf, ClassLoader loader) {
+        int[] first = {0};
+        ClassDesc gd = ClassDesc.of("zombie.core.textures.TextureDraw$GenericDrawer");
+        CodeTransform ct = (cb, e) -> {
+            if (first[0]++ == 0) {
+                cb.aload(1);
+                cb.invokestatic(AB, "queued", MethodTypeDesc.of(ConstantDescs.CD_void, gd));
+            }
+            cb.with(e);
+        };
+        return on(cf, loader, "zombie/core/SpriteRenderer", "drawGeneric", "(Lzombie/core/textures/TextureDraw$GenericDrawer;)Lzombie/core/textures/TextureDraw;", ct);
+    }
+
+    /**
+     * atlasBatch (2/2), the depth drawer's render(): AtlasBatch.begin(this) first (kept in a local); each of the two returns before the flush pays the owed
+     * tail first; after VBORenderer.flush(), a true from AtlasBatch.skip(this) returns before the game's GL tail.
+     */
+    static byte[] atlasRender(byte[] cf, ClassLoader loader) {
+        int[] state = {0, -1, 0, 0};   // [0] first seen, [1] local, [2] flush seen, [3] early returns
+        CodeTransform ct = (cb, e) -> {
+            if (state[0]++ == 0) {
+                state[1] = cb.allocateLocal(java.lang.classfile.TypeKind.INT);
+                cb.aload(0);
+                cb.invokestatic(AB, "begin", MethodTypeDesc.of(ConstantDescs.CD_boolean, ConstantDescs.CD_Object));
+                cb.istore(state[1]);
+            }
+            if (e instanceof java.lang.classfile.instruction.ReturnInstruction && state[2] == 0) {
+                state[3]++;
+                cb.iload(state[1]);
+                cb.ifThen(b -> b.invokestatic(AB, "tail", MethodTypeDesc.of(ConstantDescs.CD_void)));
+                cb.with(e);
+                return;
+            }
+            cb.with(e);
+            if (call(e, "zombie/core/opengl/VBORenderer", "flush") && state[2]++ == 0) {
+                cb.aload(0);
+                cb.invokestatic(AB, "skip", MethodTypeDesc.of(ConstantDescs.CD_boolean, ConstantDescs.CD_Object));
+                cb.ifThen(b -> b.return_());
+            }
+        };
+        byte[] out = on(cf, loader, ATLAS_DRAWER, "render", "()V", ct);
+        return out != null && state[2] == 1 && state[3] == 2 ? out : null;
+    }
 }

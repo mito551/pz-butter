@@ -9,6 +9,38 @@ final class HordeBatchTest {
         platformGate();
         passDirectWhenClosed();
         hordeRewrites();
+        atlasAdjacency();
+        atlasTailOwed();
+        atlasRewrites();
+    }
+
+    static void atlasAdjacency() {
+        Object a = new Object(), b = new String("x");
+        assert AtlasBatch.adjacent(a, new Object()) : "same class: adjacent quads";
+        assert !AtlasBatch.adjacent(a, b) && !AtlasBatch.adjacent(null, a) && !AtlasBatch.adjacent(a, null) : "another command between: no sharing";
+    }
+
+    static void atlasTailOwed() {
+        AtlasBatch.reset();
+        Object q1 = new Object(), q2 = new Object();
+        assert !AtlasBatch.begin(q1) : "first quad owes nothing";
+        assert !AtlasBatch.skip(q1) : "not marked: the stock tail runs";
+        AtlasBatch.SKIP_FOR_TEST.add(q1);
+        assert AtlasBatch.skip(q1) : "marked: tail skipped";
+        assert AtlasBatch.begin(q2) : "the next quad owes it";
+        assert !AtlasBatch.begin(q2) : "paid once";
+        assert !AtlasBatch.skip(q2);
+        AtlasBatch.reset();
+    }
+
+    static void atlasRewrites() {
+        var cl = ClassLoader.getSystemClassLoader();
+        byte[] a = BakeRewrites.atlasQueue(FastTest.bytes("zombie/core/SpriteRenderer.class"), cl);
+        assert a != null && ZombieMemoTest.verified(a);
+        byte[] b = BakeRewrites.atlasRender(FastTest.bytes(BakeRewrites.ATLAS_DRAWER + ".class"), cl);
+        assert b != null && ZombieMemoTest.verified(b);
+        byte[] z = FastTest.bytes("zombie/characters/IsoZombie.class");
+        assert BakeRewrites.atlasQueue(z, cl) == null && BakeRewrites.atlasRender(z, cl) == null;
     }
 
     static void queueOnlyZombiesInWindow() {

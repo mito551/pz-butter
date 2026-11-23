@@ -48,6 +48,7 @@ final class LightChecks {
         PuddleCache.init();
         RenderPrep.init();
         HordeBatch.init();
+        AtlasBatch.init();
         PuddleVbo.init();
         FogPass.init();
         if (Settings.enabled) initHandles();

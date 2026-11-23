@@ -386,6 +386,7 @@ Off by default until a frame-log test sets a default.
 | `zombieAtlasFast` | A zombie's render and the game's character render become one method (the character render's own body in place), so the chain from the object loop to the sprite call has one call fewer per zombie; the same tests, writes and sprite call run in the same order. Off by default. Restart needed. |
 | `hordeBatch` | Queues zombie model draws during the moving-object pass and draws them at its end grouped by model, a model drawn often enough last frame in one instanced draw, with the game's own instanced character shaders (the game's debug-only zombieRenderInstanced pipeline). Draws are no longer in stock order. Needs OpenGL 4.3, not macOS. Off by default. Restart needed. |
 | `hordeBatchThreshold` | With hordeBatch, a model drawn at least this many times in the previous frame gets the instanced shader (2 to 1000, default 10, the game's own value). |
+| `atlasBatch` | Far zombies drawn as body-atlas quads that follow each other directly in the draw list share one GL tail (unbind, program 0, re-issue cached state) instead of paying it after every quad. Quads, state and order unchanged. Off by default. Restart needed. |
 
 ### Dev keys
 
