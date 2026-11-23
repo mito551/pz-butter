@@ -379,6 +379,44 @@ final class BootRewrites {
         return seen[0] == 1 ? out : null;
     }
 
+    static final String LOADANIM = "zombie/core/skinnedmodel/model/FileTask_LoadAnimation";
+
+    /** E10 animClipCache: loadX and loadFBX of FileTask_LoadAnimation ask BootFast.clipLookup first and hand a fresh import to clipStore on return. */
+    static byte[] clipCache(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(LOADANIM)) return null;
+        ClassDesc bf = ClassDesc.of("pzbutter.BootFast"), self = ClassDesc.of("zombie.core.skinnedmodel.model.FileTask_LoadAnimation"), asset = ClassDesc.of("zombie.core.skinnedmodel.model.AnimationAsset"),
+            pas = ClassDesc.of("zombie.core.skinnedmodel.model.jassimp.ProcessedAiScene");
+        int[] seen = {0, 0};
+        java.util.function.Function<Character, java.lang.classfile.CodeTransform> mk = kind -> new java.lang.classfile.CodeTransform() {
+            @Override public void atStart(java.lang.classfile.CodeBuilder cb) {
+                java.lang.classfile.Label miss = cb.newLabel();
+                cb.aload(0).getfield(self, "fileName", ConstantDescs.CD_String).aload(0).getfield(self, "anim", asset).bipush(kind)
+                  .invokestatic(bf, "clipLookup", MethodTypeDesc.of(ConstantDescs.CD_Object, ConstantDescs.CD_String, ConstantDescs.CD_Object, ConstantDescs.CD_char))
+                  .dup().ifnull(miss).checkcast(pas).areturn().labelBinding(miss).pop();
+                seen[0]++;
+            }
+            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) {
+                if (e instanceof java.lang.classfile.instruction.ReturnInstruction r && r.opcode() == java.lang.classfile.Opcode.ARETURN) {
+                    cb.dup().aload(0).getfield(self, "fileName", ConstantDescs.CD_String).aload(0).getfield(self, "anim", asset).bipush(kind)
+                      .invokestatic(bf, "clipStore", MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_Object, ConstantDescs.CD_String, ConstantDescs.CD_Object, ConstantDescs.CD_char));
+                    seen[1]++;
+                }
+                cb.with(e);
+            }
+        };
+        ClassTransform body = (cb, e) -> {
+            if (e instanceof java.lang.classfile.MethodModel mm && mm.code().isPresent()) {
+                String n = mm.methodName().stringValue();
+                if (n.equals("loadX") && mm.methodType().equalsString("()Lzombie/core/skinnedmodel/model/jassimp/ProcessedAiScene;")) { cb.transformMethod(mm, java.lang.classfile.MethodTransform.transformingCode(mk.apply('X'))); return; }
+                if (n.equals("loadFBX") && mm.methodType().equalsString("()Lzombie/core/skinnedmodel/model/jassimp/ProcessedAiScene;")) { cb.transformMethod(mm, java.lang.classfile.MethodTransform.transformingCode(mk.apply('F'))); return; }
+            }
+            cb.with(e);
+        };
+        byte[] out = WorkerTransform.classFile(loader).transformClass(m, body);
+        return seen[0] == 2 && seen[1] >= 2 ? out : null;
+    }
+
     static final String LUACOMP = "se/krka/kahlua/luaj/compiler/LuaCompiler";
 
     /** E11 luaPrecompile (1/2): the private loadis(Reader, name, src, env) is BootFast.precompiledLoad. */

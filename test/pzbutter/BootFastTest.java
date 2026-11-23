@@ -57,6 +57,86 @@ final class BootFastTest {
         precompileCompileErrorFallsBack();
         precompileStaleKeyMisses();
         precompileRewrites();
+        clipCodecRoundTrip();
+        clipStaleKeyMisses();
+        clipCorruptFileMisses();
+        clipWriterOffThread();
+        clipRewrite();
+    }
+
+    private static zombie.core.skinnedmodel.animation.AnimationClip randomClip(java.util.Random r, String name) {
+        var kfs = new java.util.ArrayList<zombie.core.skinnedmodel.animation.Keyframe>();
+        int bones = 1 + r.nextInt(5), frames = 1 + r.nextInt(6);
+        for (int b = 0; b < bones; b++) for (int f = 0; f < frames; f++) {
+            var k = new zombie.core.skinnedmodel.animation.Keyframe(new org.lwjgl.util.vector.Vector3f(r.nextFloat(), r.nextFloat(), r.nextFloat()),
+                new org.lwjgl.util.vector.Quaternion(r.nextFloat(), r.nextFloat(), r.nextFloat(), r.nextFloat()), new org.lwjgl.util.vector.Vector3f(1, r.nextFloat(), 1));
+            k.bone = b; k.boneName = r.nextInt(4) == 0 ? null : "Bone" + b; k.time = f * 0.1f;
+            kfs.add(k);
+        }
+        return new zombie.core.skinnedmodel.animation.AnimationClip(frames * 0.1f, kfs, name, r.nextBoolean(), r.nextBoolean());
+    }
+
+    private static String clipDump(zombie.core.skinnedmodel.animation.AnimationClip c) {
+        var sb = new StringBuilder().append(c.name).append(c.getDuration()).append(c.keepLastFrame).append(c.isRagdoll);
+        for (var k : c.getKeyframes()) sb.append('|').append(k.bone).append(k.boneName).append(k.time).append(k.position).append(k.rotation).append(k.scale);
+        return sb.toString();
+    }
+
+    static void clipCodecRoundTrip() throws Exception {
+        var r = new java.util.Random(21);
+        for (int round = 0; round < 50; round++) {
+            var clips = new java.util.HashMap<String, zombie.core.skinnedmodel.animation.AnimationClip>();
+            for (int i = 0; i < 1 + r.nextInt(4); i++) clips.put("clip" + i, randomClip(r, "clip" + i));
+            var back = BootFast.decodeClips(BootFast.encodeClips(clips));
+            assert back != null && back.keySet().equals(clips.keySet());
+            for (var k : clips.keySet()) assert clipDump(clips.get(k)).equals(clipDump(back.get(k))) : k;
+        }
+        assert BootFast.skeletonKey(java.util.Map.of("Root", 0, "Hips", 1), java.util.List.of(-1, 0)).equals("Root:-1;Hips:0;");
+    }
+
+    static void clipStaleKeyMisses() throws Exception {
+        var dir = tmp();
+        var src = dir.resolve("a.X");
+        java.nio.file.Files.write(src, new byte[100]);
+        var f1 = BootFast.clipFile(dir, src.toString(), "Root:-1;", 'X');
+        assert f1 != null && f1.equals(BootFast.clipFile(dir, src.toString(), "Root:-1;", 'X'));
+        assert !f1.equals(BootFast.clipFile(dir, src.toString(), "Root:-1;Hips:0;", 'X')) : "another skeleton";
+        assert !f1.equals(BootFast.clipFile(dir, src.toString(), "Root:-1;", 'F')) : "another importer";
+        java.nio.file.Files.write(src, new byte[101]);
+        assert !f1.equals(BootFast.clipFile(dir, src.toString(), "Root:-1;", 'X')) : "another size";
+        assert BootFast.clipFile(dir, dir.resolve("missing.X").toString(), "s", 'X') == null;
+    }
+
+    static void clipCorruptFileMisses() throws Exception {
+        var clips = new java.util.HashMap<String, zombie.core.skinnedmodel.animation.AnimationClip>();
+        clips.put("c", randomClip(new java.util.Random(1), "c"));
+        byte[] good = BootFast.encodeClips(clips);
+        assert BootFast.decodeClips(good) != null;
+        assert BootFast.decodeClips(java.util.Arrays.copyOf(good, good.length - 7)) == null : "truncated";
+        byte[] bad = good.clone(); bad[0] ^= 1;
+        assert BootFast.decodeClips(bad) == null : "bad magic";
+        assert BootFast.decodeClips(new byte[0]) == null && BootFast.decodeClips(new byte[] {1, 2, 3}) == null;
+        byte[] extra = java.util.Arrays.copyOf(good, good.length + 1);
+        assert BootFast.decodeClips(extra) == null : "trailing bytes";
+    }
+
+    static void clipWriterOffThread() throws Exception {
+        var dir = tmp();
+        var target = dir.resolve("x.clips");
+        String main = Thread.currentThread().getName();
+        long before = BootFast.clipWrites.get();
+        BootFast.queueClipWrite(target, new byte[] {1, 2, 3});
+        for (int i = 0; i < 100 && !java.nio.file.Files.exists(target); i++) Thread.sleep(10);
+        assert java.nio.file.Files.exists(target) && java.nio.file.Files.size(target) == 3 && !java.nio.file.Files.exists(dir.resolve("x.clips.tmp"));
+        assert BootFast.clipWrites.get() > before;
+        assert Thread.getAllStackTraces().keySet().stream().anyMatch(t -> t.getName().equals("PZButter-clip-writer") && t.isDaemon());
+    }
+
+    static void clipRewrite() {
+        var cl = ClassLoader.getSystemClassLoader();
+        byte[] t = BootRewrites.clipCache(FastTest.bytes(BootRewrites.LOADANIM + ".class"), cl);
+        assert t != null : "loadX and loadFBX found with their returns";
+        assert ZombieMemoTest.verified(t);
     }
 
     private static String dump(se.krka.kahlua.vm.Prototype p) {

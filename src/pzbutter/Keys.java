@@ -406,6 +406,7 @@ final class Keys {
         r.key("itemParamSwitch", FLAG, "false", CLIENT, false, "itemParamSwitch: an item script line finds its branch by table instead of walking about 360 name comparisons (script load only).");
         r.key("mipmapArrays", FLAG, "false", CLIENT, false, "mipmapArrays: texture mip levels and the alpha premultiply are computed on plain arrays instead of byte by byte on the native buffers.");
         r.key("luaPrecompile", FLAG, "false", CLIENT, false, "luaPrecompile: the game's and every mod's Lua files are compiled on background threads while the game boots, and a file the game loads later takes the finished result.");
+        r.key("animClipCache", FLAG, "false", CLIENT, false, "animClipCache: the clips of an imported animation file are kept in the cache folder, so later boots read them instead of importing the file again.");
         r.reserved("serverPathfinding", SERVER);
         r.reserved("serverSqliteAsyncSave", SERVER);
         r.reserved("serverUdpBuffers", SERVER);
