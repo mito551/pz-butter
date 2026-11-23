@@ -31,6 +31,49 @@ final class BootFastTest {
         joinWithoutStartReturns();
         depthMapsNoDoubleDecode();
         depthMapsRewrite();
+        tilePacksSameOrder();
+        enterSkipsWhenEarly();
+        spriteWindowLockOrder();
+    }
+
+    /** The eight LoadTexturePack names and flags of GameWindow.enter, read from its bytecode, equal the list the early path registers. */
+    static void tilePacksSameOrder() {
+        var m = java.lang.classfile.ClassFile.of().parse(FastTest.bytes(BootRewrites.GW + ".class")).methods().stream()
+            .filter(x -> x.methodName().equalsString("enter") && x.methodType().equalsString("()V")).findFirst().orElseThrow();
+        var names = new java.util.ArrayList<String>();
+        String last = null;
+        for (var e : m.code().orElseThrow().elementList()) {
+            if (e instanceof java.lang.classfile.instruction.ConstantInstruction c && c.constantValue() instanceof String s && !names.contains(s) && s.contains("2x")) last = s;
+            if (e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.name().equalsString("LoadTexturePack") && last != null) { names.add(last); last = null; }
+        }
+        assert names.equals(java.util.Arrays.asList(BootFast.TILE_PACKS)) : names;
+        assert BootFast.packFlags("Tiles2x", true) == 68 && BootFast.packFlags("Tiles2x", false) == 64 && BootFast.packFlags("Tiles2x.floor", true) == 64 && BootFast.packFlags("Clock2x", true) == 68;
+    }
+
+    static void enterSkipsWhenEarly() {
+        var cl = ClassLoader.getSystemClassLoader();
+        byte[] a = BootRewrites.earlyPacks(FastTest.bytes(BootRewrites.GW + ".class"), cl);
+        assert a != null && ZombieMemoTest.verified(a);
+        byte[] b = BootRewrites.packsOnce(FastTest.bytes(BootRewrites.GW + ".class"), cl);
+        assert b != null : "eight pack calls, three depth inits and the pump in logic found";
+        assert ZombieMemoTest.verified(b);
+        BootFast.resetEarlyPacks();
+        BootFast.resetWindow();
+    }
+
+    static void spriteWindowLockOrder() {
+        var cl = ClassLoader.getSystemClassLoader();
+        byte[] f = BootRewrites.finishDefer(FastTest.bytes(BootRewrites.TDM + ".class"), cl);
+        assert f != null && ZombieMemoTest.verified(f);
+        byte[] w = BootRewrites.spriteWindow(FastTest.bytes(BootRewrites.ISOWORLD + ".class"), cl);
+        assert w != null : "IsoWorld.init: one Dispose and one registerFakeJumboTree";
+        assert ZombieMemoTest.verified(w);
+        BootFast.resetWindow();
+        assert !BootFast.deferFinish(new Object()) : "no window: the finish runs now";
+        BootFast.spriteWindowOpen();
+        assert BootFast.deferFinish(new Object()) && BootFast.deferFinish(new Object()) : "window open: finishes wait";
+        BootFast.spriteWindowClose();
+        BootFast.resetWindow();
     }
 
     static void depthMapsNoDoubleDecode() throws Exception {

@@ -65,6 +65,10 @@ final class Rewrites {
         ALL.add(new R("preloadAnimSets", BootRewrites.GLS, false, BootRewrites::animSetJoin));
         ALL.add(new R("preloadAnimSets", BootRewrites.ANIMSET, false, BootRewrites::animSetLock));
         ALL.add(new R("parallelDepthMaps", BootRewrites.LOADTASK, false, BootRewrites::depthTask));
+        ALL.add(new R("earlyTilePacks", BootRewrites.GW, false, BootRewrites::earlyPacks));
+        ALL.add(new R("earlyTilePacks", BootRewrites.GW, false, BootRewrites::packsOnce));
+        ALL.add(new R("earlyTilePacks", BootRewrites.TDM, false, BootRewrites::finishDefer));
+        ALL.add(new R("earlyTilePacks", BootRewrites.ISOWORLD, false, BootRewrites::spriteWindow));
         ALL.add(new R("propIdCache", "zombie/core/properties/PropertyContainer", false, ZombieRewrites::propId));
     }
 

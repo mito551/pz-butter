@@ -338,6 +338,7 @@ Off by default until a frame-log test sets a default.
 | `earlyModels` | The 3D model manager starts right after the scripts load, so the animation imports run during the Lua load instead of after it (best with `bootPump`). Inspired by PZO. |
 | `preloadAnimSets` | The player, zombie, vehicle and crawler animation-set files are parsed on a background thread during boot; the lookup becomes synchronized. Inspired by PZO. |
 | `parallelDepthMaps` | The tile depth-map PNGs are decoded on the file pool in parallel instead of one at a time under a lock. The same tilesets are made; a name is decoded once. Inspired by PZO. |
+| `earlyTilePacks` | The tile texture packs are registered and the tile depth maps start decoding during the boot instead of at its end, so the world load no longer waits for them (best with `bootPump`). A depth-map finish that arrives while the world loader refills the sprite maps waits for the next pump. Inspired by PZO. |
 
 ### Dev keys
 

@@ -89,6 +89,108 @@ final class BootRewrites {
         return seen[0] == 1 && seen[1] == 1 && seen[2] == 1 ? out : null;
     }
 
+    /** E4 earlyTilePacks (1/4): GameWindow.initShared registers the packs and starts the depth maps after SpriteModelManager.init (and after earlyModels, when on). */
+    static byte[] earlyPacks(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(GW)) return null;
+        ClassDesc bf = ClassDesc.of("pzbutter.BootFast");
+        int[] seen = {0};
+        java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
+            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) {
+                cb.with(e);
+                if (e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.name().equalsString("init") && i.owner().asInternalName().equals("zombie/spriteModel/SpriteModelManager")) {
+                    cb.invokestatic(bf, "earlyTilePacks", MethodTypeDesc.of(ConstantDescs.CD_void));
+                    seen[0]++;
+                }
+            }
+        };
+        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("initShared") && x.methodType().equalsString("()V"), ct));
+        return seen[0] == 1 ? out : null;
+    }
+
+    /** E4 (2/4): enter()'s eight LoadTexturePack calls become loadPackOnce, its three depth-manager inits become the guarded ones, and logic() runs the deferred finishes after its pump. */
+    static byte[] packsOnce(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(GW)) return null;
+        ClassDesc bf = ClassDesc.of("pzbutter.BootFast"), str = ConstantDescs.CD_String;
+        int[] seen = {0, 0, 0};
+        java.lang.classfile.CodeTransform enter = new java.lang.classfile.CodeTransform() {
+            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) {
+                if (e instanceof java.lang.classfile.instruction.InvokeInstruction i) {
+                    String o = i.owner().asInternalName(), n = i.name().stringValue();
+                    if (o.equals(GW) && n.equals("LoadTexturePack") && i.type().equalsString("(Ljava/lang/String;I)V")) {
+                        cb.invokestatic(bf, "loadPackOnce", MethodTypeDesc.of(ConstantDescs.CD_void, str, ConstantDescs.CD_int)); seen[0]++; return;
+                    }
+                    if (n.equals("init") && o.equals("zombie/tileDepth/TileDepthTextureManager")) { cb.invokestatic(bf, "depthInit", MethodTypeDesc.of(ConstantDescs.CD_void, ClassDesc.of("zombie.tileDepth.TileDepthTextureManager"))); seen[1]++; return; }
+                    if (n.equals("init") && o.equals("zombie/tileDepth/TileDepthMapManager")) { cb.invokestatic(bf, "mapInit", MethodTypeDesc.of(ConstantDescs.CD_void, ClassDesc.of("zombie.tileDepth.TileDepthMapManager"))); seen[1]++; return; }
+                    if (n.equals("init") && o.equals("zombie/tileDepth/TileSeamManager")) { cb.invokestatic(bf, "seamInit", MethodTypeDesc.of(ConstantDescs.CD_void, ClassDesc.of("zombie.tileDepth.TileSeamManager"))); seen[1]++; return; }
+                }
+                cb.with(e);
+            }
+        };
+        java.lang.classfile.CodeTransform logic = new java.lang.classfile.CodeTransform() {
+            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) {
+                cb.with(e);
+                if (e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.name().equalsString("updateAsyncTransactions")) {
+                    cb.invokestatic(bf, "runDeferredFinishes", MethodTypeDesc.of(ConstantDescs.CD_void));
+                    seen[2]++;
+                }
+            }
+        };
+        ClassTransform body = (cb, e) -> {
+            if (e instanceof java.lang.classfile.MethodModel mm && mm.code().isPresent()) {
+                String n = mm.methodName().stringValue(), d = mm.methodType().stringValue();
+                if (n.equals("enter") && d.equals("()V")) { cb.transformMethod(mm, java.lang.classfile.MethodTransform.transformingCode(enter)); return; }
+                if (n.equals("logic") && d.equals("()V")) { cb.transformMethod(mm, java.lang.classfile.MethodTransform.transformingCode(logic)); return; }
+            }
+            cb.with(e);
+        };
+        byte[] out = WorkerTransform.classFile(loader).transformClass(m, body);
+        return seen[0] == 8 && seen[1] == 3 && seen[2] == 1 ? out : null;
+    }
+
+    static final String TDM = "zombie/tileDepth/TileDepthTextureManager", ISOWORLD = "zombie/iso/IsoWorld";
+
+    /** E4 (3/4): finishedLoadTask waits for the next pump while IsoWorld.init refills the sprite maps. */
+    static byte[] finishDefer(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(TDM)) return null;
+        ClassDesc bf = ClassDesc.of("pzbutter.BootFast");
+        java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
+            @Override public void atStart(java.lang.classfile.CodeBuilder cb) {
+                java.lang.classfile.Label go = cb.newLabel();
+                cb.aload(0).invokestatic(bf, "deferFinish", MethodTypeDesc.of(ConstantDescs.CD_boolean, ConstantDescs.CD_Object)).ifeq(go).return_().labelBinding(go);
+            }
+            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) { cb.with(e); }
+        };
+        return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("finishedLoadTask") && x.methodType().equalsString("()V"), ct));
+    }
+
+    /** E4 (4/4): IsoWorld.init opens the window before the first sprite-manager dispose and closes it after registerFakeJumboTree. */
+    static byte[] spriteWindow(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(ISOWORLD)) return null;
+        ClassDesc bf = ClassDesc.of("pzbutter.BootFast");
+        int[] seen = {0, 0};
+        java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
+            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) {
+                if (seen[0] == 0 && e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.name().equalsString("Dispose") && i.owner().asInternalName().equals("zombie/iso/sprite/IsoSpriteManager")) {
+                    // stack: [manager]; open the window under it
+                    cb.invokestatic(bf, "spriteWindowOpen", MethodTypeDesc.of(ConstantDescs.CD_void));
+                    seen[0]++;
+                }
+                cb.with(e);
+                if (seen[1] == 0 && seen[0] == 1 && e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.name().equalsString("registerFakeJumboTree")) {
+                    cb.invokestatic(bf, "spriteWindowClose", MethodTypeDesc.of(ConstantDescs.CD_void));
+                    seen[1]++;
+                }
+            }
+        };
+        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+            x -> x.methodName().equalsString("init") && x.methodType().equalsString("()V"), ct));
+        return seen[0] == 1 && seen[1] == 1 ? out : null;
+    }
+
     /** E2 earlyModels: GameWindow.initShared calls BootFast.earlyModels right after SpriteModelManager.init. */
     static byte[] earlyModels(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);

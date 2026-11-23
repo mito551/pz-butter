@@ -6,6 +6,68 @@ import java.nio.ByteBuffer;
 public final class BootFast {
     private BootFast() {}
 
+    // ---- E4 earlyTilePacks ----
+
+    static final String[] TILE_PACKS = {"Tiles2x", "Overlays2x", "JumboTrees2x", "JumboTreesBigs2x", "Tiles2x.floor", "B42ChunkCaching2x", "B42ChunkCaching2x.floor", "Clock2x"};
+    private static final java.util.Set<String> PACKS_DONE = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private static volatile boolean depthStarted;
+
+    /** The flags GameWindow.enter computes for the packs: compression bit, plus 64; the ".floor" packs lose bit 4. */
+    static int packFlags(String pack, boolean compression) {
+        int f = (compression ? 4 : 0) | 64;
+        return pack.endsWith(".floor") ? f & -5 : f;
+    }
+
+    /** A LoadTexturePack call of enter(): a pack the early path already registered is not registered again. */
+    public static void loadPackOnce(String name, int flags) {
+        if (PACKS_DONE.add(name)) zombie.GameWindow.LoadTexturePack(name, flags);
+    }
+
+    /** The GameWindow.initShared hook: the packs in stock order, then the depth-map managers (which queue the 218 decodes). */
+    public static void earlyTilePacks() {
+        try {
+            boolean c = zombie.core.textures.TextureID.useCompression;
+            for (String p : TILE_PACKS) loadPackOnce(p, packFlags(p, c));
+            depthStarted = true;
+            zombie.tileDepth.TileDepthTextureManager.getInstance().init();
+            zombie.tileDepth.TileDepthMapManager.instance.init();
+            zombie.tileDepth.TileSeamManager.instance.init();
+        } catch (Throwable t) {
+            Log.say("early tile packs: " + t);
+        }
+    }
+
+    public static void depthInit(zombie.tileDepth.TileDepthTextureManager m) { if (!depthStarted) m.init(); }
+    public static void mapInit(zombie.tileDepth.TileDepthMapManager m) { if (!depthStarted) m.init(); }
+    public static void seamInit(zombie.tileDepth.TileSeamManager m) { if (!depthStarted) m.init(); }
+
+    static void resetEarlyPacks() { PACKS_DONE.clear(); depthStarted = false; }
+
+    // The sprite window: IsoWorld.init disposes and refills the sprite maps; a depth-map finish (which walks them) that arrives meanwhile waits for the next pump.
+    private static volatile boolean windowOpen;
+    private static final java.util.concurrent.atomic.AtomicInteger deferred = new java.util.concurrent.atomic.AtomicInteger();
+    private static volatile Object deferredMgr;
+
+    public static void spriteWindowOpen() { windowOpen = true; }
+    public static void spriteWindowClose() { windowOpen = false; }
+
+    /** TileDepthTextureManager.finishedLoadTask entry: true = deferred (the window is open). */
+    public static boolean deferFinish(Object mgr) {
+        if (!windowOpen) return false;
+        deferredMgr = mgr;
+        deferred.incrementAndGet();
+        return true;
+    }
+
+    /** GameWindow.logic, after updateAsyncTransactions (main thread): the deferred finishes run once the window is closed. */
+    public static void runDeferredFinishes() {
+        if (windowOpen || deferred.get() == 0) return;
+        Object m = deferredMgr;
+        for (int n = deferred.getAndSet(0); n > 0 && m instanceof zombie.tileDepth.TileDepthTextureManager mgr; n--) mgr.finishedLoadTask();
+    }
+
+    static void resetWindow() { windowOpen = false; deferred.set(0); deferredMgr = null; }
+
     // ---- E6 parallelDepthMaps ----
 
     private static final java.util.WeakHashMap<Object, java.util.Set<String>> CLAIMED = new java.util.WeakHashMap<>();
