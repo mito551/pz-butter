@@ -68,6 +68,13 @@ final class UiRetain {
     /** The clock the motion rules read; tests replace it. */
     static java.util.function.LongSupplier clock = System::nanoTime;
     static final long MOTION_NS = 100_000_000L;
+    /** uiSlack: hover- and motion-driven redraws wait for room before the frame cap; the stock UI interval is the floor. */
+    static boolean slack;
+    static final long STOCK_NS = 1_000_000_000L / 60;
+    /** Time left before the frame cap in ns (negative: past it), or Long.MAX_VALUE with no cap in force; tests replace it. */
+    static java.util.function.LongSupplier roomNs = () -> SlackWork.active() ? SlackWork.roomNs(clock.getAsLong()) : Long.MAX_VALUE;
+    private static long spent;   // estimated cost of the redraws granted this UI frame
+    static long statDenied;
     /** True while the UI draws in the game (not a menu); tests replace it. */
     static java.util.function.BooleanSupplier playing = () -> GameWindow.states.current instanceof IngameState;
     /** How a replayed parent renders a child: the stock render, which enters the hook again; tests replace it. */
@@ -84,6 +91,7 @@ final class UiRetain {
     private static GenericSpriteRenderState openState;
     private static int openFrom;
     private static UiSlice checkSlice;
+    private static long openNs;   // uiSlack: clock reading when the open top-level render began
     private static UiSlice motionPrior;   // uiAnimate: the kept picture the open render is compared with
     private static final Call[] pending = new Call[64];
     private static int callDepth;
@@ -126,6 +134,7 @@ final class UiRetain {
         children = any && Settings.flag("uiRetainedChildren");
         keyIndex = any && Settings.flag("uiDepsKeyIndex");
         animate = guard.on && Settings.flag("uiAnimate");
+        slack = guard.on && Settings.flag("uiSlack");
         if (guard.on || check.on) for (String c : TARGETS) Main.classPresent(c);
     }
 
@@ -444,6 +453,8 @@ final class UiRetain {
         int nKids;
         int lastFrame;   // the UI frame of its last render or replay
         boolean volatileSeen, errorSeen, mouseSeen, live;
+        final SlackWork.Cost cost = new SlackWork.Cost();   // what its fresh render took (uiSlack)
+        long lastFresh;   // clock reading when its last fresh render ended
         int changeRun;   // fresh renders in a row that differed from the one before (uiAnimate)
         long lastChange;   // clock reading of the last one
         int mouseX, mouseY;   // where the mouse was when a window read it
@@ -526,6 +537,20 @@ final class UiRetain {
     /** A window that read the mouse position keeps its picture only while the mouse stays where it was. */
     static boolean mouseClear(Record r, int mx, int my) {
         return !r.mouseSeen || r.mouseX == mx && r.mouseY == my;
+    }
+
+    /**
+     * uiSlack: should a hover- or motion-driven redraw wait? Only with a cap in force: it waits when its
+     * estimated cost does not fit what is left before the cap, until the stock interval has passed since its last
+     * fresh render. A granted redraw is added to this UI frame's spend.
+     */
+    static boolean holds(Record r, long now) {
+        long room = roomNs.getAsLong();
+        if (room == Long.MAX_VALUE) return false;
+        long est = r.cost.estimate();
+        if (est <= room - spent || now - r.lastFresh >= STOCK_NS) { spent += est; return false; }
+        statDenied++;
+        return true;
     }
 
     /** uiAnimate: kept picture, a recent run of changing redraws. Without a record nothing is in motion. */
@@ -651,6 +676,7 @@ final class UiRetain {
     /** UIManager.render entry: a new UI frame; whatever a lost exit left open is dropped. */
     static void frameStart() {
         if (root != null || sp > 0) abort();
+        spent = 0;
         if (++uiFrame % PRUNE_EVERY == 0) records.values().removeIf(r -> uiFrame - r.lastFrame > PRUNE_EVERY);   // destroyed windows
     }
 
@@ -711,9 +737,11 @@ final class UiRetain {
         int stencil = (int) F.STENCIL.get();
         boolean fbo = UIManager.useUiFbo;
         UiSlice old = r.slice;
-        boolean motion = animate && moving(r, clock.getAsLong());
-        boolean would = old != null && !motion && verify(r, e, stencil, ep, fbo);
-        if (would && guard.on && !check.on) {
+        long now = animate || slack ? clock.getAsLong() : 0;
+        boolean motion = animate && moving(r, now);
+        boolean content = old != null && !motion && verifyContent(r, e, stencil, ep, fbo);
+        boolean would = content && mouseClear(r, Mouse.getXA(), Mouse.getYA());
+        if (guard.on && !check.on && (would || old != null && slack && held(r, e, stencil, ep, fbo, motion, content, now))) {
             if (tryReplay(r, old, s)) { root = null; return true; }
             if (any) root = e;   // this window and its children draw live this frame, nothing is recorded
             return false;
@@ -726,12 +754,24 @@ final class UiRetain {
         r.fbo = fbo;
         checkSlice = would ? old : null;
         motionPrior = animate ? old : null;
+        openNs = now;
         GLState.startFrame();
         openState = s;
         openFrom = s.numSprites;
         rec = r;
         noting = true;
         return false;
+    }
+
+    /**
+     * uiSlack: a redraw only the mouse or a motion run asked for (a changed read, getter or geometry is input and never
+     * waits) that does not fit before the cap keeps the kept picture. A motion run skipped its checks, so they run here
+     * before it may wait.
+     */
+    private static boolean held(Record r, UIElement e, int stencil, long ep, boolean fbo, boolean motion, boolean content, long now) {
+        if (!motion && !content) return false;
+        if (motion && !verifyContent(r, e, stencil, ep, fbo)) return false;
+        return holds(r, now);
     }
 
     /** Replays a kept slice. On a throw nothing partial stays in the queue and nothing stays open; stock draws. */
@@ -752,11 +792,16 @@ final class UiRetain {
 
     /** Every re-read of a window's record, with nothing noted. */
     private static boolean verify(Record r, UIElement e, int stencil, long ep, boolean fbo) {
+        return verifyContent(r, e, stencil, ep, fbo) && mouseClear(r, Mouse.getXA(), Mouse.getYA());
+    }
+
+    /** verify without the mouse: what the window read and drew from is the same (a mouse-only change is a hover). */
+    private static boolean verifyContent(Record r, UIElement e, int stencil, long ep, boolean fbo) {
         suspended = true;
         try {
             return canReplay(r, stencil, ep, fbo, Geometry.of(e), (t, k) -> ((KahluaTable) t).rawget(k))
                 && (!children || r.controls != null && sameControls(r.controls, e.getControls()))
-                && (children || kidsSame(r)) && callsSame(r) && iconsSame(r) && mouseClear(r, Mouse.getXA(), Mouse.getYA());
+                && (children || kidsSame(r)) && callsSame(r) && iconsSame(r);
         } catch (Throwable t) { fail(t); return false; }
         finally { suspended = false; }
     }
@@ -769,6 +814,7 @@ final class UiRetain {
         Record r;
         GenericSpriteRenderState s;
         int wasPieces;   // pieces the record held when this render began and would have replayed (uiRetainCheck)
+        long startNs;   // clock reading when the render began (uiSlack)
         int motionPieces;   // pieces the record held when this render began, replayable or not (uiAnimate)
 
         void clear() { e = null; r = null; s = null; }
@@ -825,8 +871,10 @@ final class UiRetain {
         boolean fbo = UIManager.useUiFbo;
         boolean motion = animate && moving(r, clock.getAsLong());
         int prior = animate && r.slice != null ? r.nKids + 1 : 0;
-        boolean would = r.slice != null && !motion && verify(r, e, stencil, ep, fbo);
-        if (would && guard.on && !check.on) {
+        long now = animate || slack ? clock.getAsLong() : 0;
+        boolean content = r.slice != null && !motion && verifyContent(r, e, stencil, ep, fbo);
+        boolean would = content && mouseClear(r, Mouse.getXA(), Mouse.getYA());
+        if (guard.on && !check.on && (would || r.slice != null && slack && held(r, e, stencil, ep, fbo, motion, content, now))) {
             if (!replayParent(r, e, s)) return false;   // failed: everything open was dropped, stock draws
             if (parent != null) resume(top);
             return true;
@@ -842,6 +890,7 @@ final class UiRetain {
         Frame f = push(e, r, s);
         f.wasPieces = pieces;
         f.motionPieces = prior;
+        f.startNs = now;
         r.segFrom(0, s.numSprites, stencil);
         return false;
     }
@@ -888,15 +937,16 @@ final class UiRetain {
         Record r = f.r;
         GenericSpriteRenderState s = f.s;
         int pieces = f.wasPieces, prior = f.motionPieces;
+        long startNs = f.startNs;
         f.clear();
         sp--;
         Frame top = sp > 0 ? stack[sp - 1] : null;
         sync();
-        if (r != null) finishChild(e, r, s, pieces, prior, threw);
+        if (r != null) finishChild(e, r, s, pieces, prior, startNs, threw);
         if (top != null && top.r != null) resume(top);
     }
 
-    private static void finishChild(UIElement e, Record r, GenericSpriteRenderState s, int pieces, int prior, boolean threw) {
+    private static void finishChild(UIElement e, Record r, GenericSpriteRenderState s, int pieces, int prior, long startNs, boolean threw) {
         GenericSpriteRenderState s2 = populating();
         int to = s2 == null ? -1 : s2.numSprites;
         int k = r.nKids;
@@ -912,6 +962,7 @@ final class UiRetain {
         for (int i = 0; ok && i < k; i++) ok = r.bounds[4 * i + 3] == r.bounds[4 * i + 6];   // a child must leave the stencil level as it found it
         if (ok && pieces == k + 1) checkPieces(e, r, s, k);
         if (ok && prior > 0) noteMotion(r, prior != k + 1 || piecesDiffer(r, s, k), clock.getAsLong());
+        if (ok && slack) learn(r, startNs, clock.getAsLong());
         if (ok && !r.errorSeen && !r.volatileSeen && Geometry.of(e).equals(r.geometry)) {
             boolean all = true;
             for (int i = 0; i <= k && all; i++) {
@@ -972,6 +1023,11 @@ final class UiRetain {
 
     private static GenericSpriteRenderState populating() { return populating.get(); }
 
+    private static void learn(Record r, long from, long to) {
+        r.cost.learn(Math.max(0, to - from));
+        r.lastFresh = to;
+    }
+
     private static void finish(UIElement e, boolean threw) {
         Record r = rec;
         GenericSpriteRenderState s = openState;
@@ -991,6 +1047,7 @@ final class UiRetain {
         boolean ok = !threw && s2 == s && to >= from;
         if (ok && was != null) checkAgainst(e, was, s, from, to);
         if (ok && prior != null) noteMotion(r, !UiSlice.sameAs(prior, s, from, to), clock.getAsLong());
+        if (ok && slack) learn(r, openNs, clock.getAsLong());
         if (ok && !r.volatileSeen && hasJavaRender(e)) r.volatileSeen = true;
         r.stencilOut = (int) F.STENCIL.get();
         if (ok && !r.errorSeen && !r.volatileSeen && Geometry.of(e).equals(r.geometry)) {   // a render that moved itself is not kept

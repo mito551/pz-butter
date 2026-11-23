@@ -80,6 +80,10 @@ final class UiRetainTest {
         motionEndsOnIdentical();
         motionNeedsRecord();
         motionExpires100ms();
+        grantWithinRoom();
+        deniedFloorRendersAtStockRate();
+        inputNotGated();
+        noCapNoGating();
     }
 
     static void censusKinds() {
@@ -1251,6 +1255,127 @@ final class UiRetainTest {
             rig.frame(e);   // exactly 100 ms after the last change: expired, stock replay of the stale 3
             assert rig.count(e) == 3 && rig.xs()[0] == 3f : "kids=" + kids;
         });
+    }
+
+    // ---- uiSlack ----
+
+    private static void slacked(boolean kids, long[] room, java.util.function.BiConsumer<Rig, long[]> b) {
+        boolean sl = UiRetain.slack;
+        var rn = UiRetain.roomNs;
+        UiRetain.slack = true;
+        UiRetain.roomNs = () -> room[0];
+        try { animated(kids, b); }
+        finally { UiRetain.slack = sl; UiRetain.roomNs = rn; }
+    }
+
+    /** A window whose render takes 2 ms of the fake clock and draws a value no read watches. */
+    private static zombie.ui.UIElement slow(Rig rig, long[] now, float[] v) {
+        zombie.ui.UIElement e = new zombie.ui.UIElement();
+        rig.bodies.put(e, () -> { now[0] += 2_000_000L; rig.draw(v[0]); });
+        return e;
+    }
+
+    /** One UI frame: frameStart, then each window rendered in turn. */
+    private static void uiFrame(Rig rig, zombie.ui.UIElement... es) {
+        UiRetain.frameStart();
+        rig.s.numSprites = 0;
+        UiTiming.uiEnter();
+        for (zombie.ui.UIElement e : es) rig.render(e);
+        UiTiming.uiExit();
+    }
+
+    /** Puts a window in motion: a fresh render (cost learned), then an input change whose render differs. */
+    private static void startMotion(Rig rig, long[] now, zombie.ui.UIElement e, float[] v) {
+        uiFrame(rig, e);
+        v[0] += 1f;
+        e.setX(e.getX() + 5.0);
+        now[0] += 1_000_000L;
+        uiFrame(rig, e);
+    }
+
+    static void grantWithinRoom() {
+        long[] room = {10_000_000L};
+        for (boolean kids : new boolean[] {false, true}) slacked(kids, room, (rig, now) -> {
+            float[] v = {1f}, w = {1f};
+            zombie.ui.UIElement a = slow(rig, now, v), b = slow(rig, now, w);
+            startMotion(rig, now, a, v);
+            startMotion(rig, now, b, w);
+            int ca = rig.count(a), cb = rig.count(b);
+            v[0] += 1f;
+            w[0] += 1f;
+            room[0] = 10_000_000L;   // both fit
+            now[0] += 1_000_000L;
+            uiFrame(rig, a, b);
+            assert rig.count(a) == ca + 1 && rig.count(b) == cb + 1 : "kids=" + kids;
+            v[0] += 1f;
+            w[0] += 1f;
+            room[0] = 3_000_000L;   // one 2 ms redraw fits, the second does not: it keeps its picture
+            now[0] += 1_000_000L;
+            long d = UiRetain.statDenied;
+            uiFrame(rig, a, b);
+            assert rig.count(a) == ca + 2 && rig.count(b) == cb + 1 && UiRetain.statDenied == d + 1 : "kids=" + kids;
+        });
+    }
+
+    static void deniedFloorRendersAtStockRate() {
+        long[] room = {1_000_000L};
+        for (boolean kids : new boolean[] {false, true}) slacked(kids, room, (rig, now) -> {
+            float[] v = {1f};
+            zombie.ui.UIElement e = slow(rig, now, v);
+            startMotion(rig, now, e, v);
+            int c = rig.count(e);
+            v[0] += 1f;
+            now[0] += 1_000_000L;   // 1 ms after its last fresh render: under 1/60 s, and no room
+            float shown = rig.xs().length > 0 ? rig.xs()[0] : -1f;
+            uiFrame(rig, e);
+            assert rig.count(e) == c && rig.xs()[0] == v[0] - 1f : "kids=" + kids + " shown " + rig.xs()[0] + " was " + shown;
+            now[0] += 17_000_000L;   // past 1/60 s since the last fresh render: it renders anyway
+            uiFrame(rig, e);
+            assert rig.count(e) == c + 1 && rig.xs()[0] == v[0] : "kids=" + kids;
+        });
+    }
+
+    static void inputNotGated() {
+        long[] room = {-5_000_000L};   // past the cap
+        for (boolean kids : new boolean[] {false, true}) slacked(kids, room, (rig, now) -> {
+            float[] v = {1f};
+            zombie.ui.UIElement e = slow(rig, now, v);
+            startMotion(rig, now, e, v);
+            int c = rig.count(e);
+            v[0] += 1f;
+            e.setX(e.getX() + 9.0);   // input: the geometry changed
+            now[0] += 1_000_000L;
+            uiFrame(rig, e);
+            assert rig.count(e) == c + 1 && rig.xs()[0] == v[0] : "kids=" + kids;
+            // the same with no motion: an input redraw is never held
+            float[] u = {1f};
+            zombie.ui.UIElement q = slow(rig, now, u);
+            uiFrame(rig, q);
+            q.setX(3.0);
+            now[0] += 1_000_000L;
+            uiFrame(rig, q);
+            assert rig.count(q) == 2;
+        });
+    }
+
+    static void noCapNoGating() {
+        long[] room = {Long.MAX_VALUE};   // no cap in force
+        for (boolean kids : new boolean[] {false, true}) slacked(kids, room, (rig, now) -> {
+            float[] v = {1f};
+            zombie.ui.UIElement e = slow(rig, now, v);
+            startMotion(rig, now, e, v);
+            int c = rig.count(e);
+            long d = UiRetain.statDenied;
+            for (int i = 1; i <= 3; i++) {
+                v[0] += 1f;
+                now[0] += 1_000_000L;
+                uiFrame(rig, e);
+                assert rig.count(e) == c + i && rig.xs()[0] == v[0] : "kids=" + kids;
+            }
+            assert UiRetain.statDenied == d;
+        });
+        // the real source reads uncapped as no gating
+        assert !SlackWork.active() && UiRetain.roomNs.getAsLong() == Long.MAX_VALUE;
     }
 
     private static void balanced() {

@@ -48,6 +48,9 @@ final class SlackWork {
 
     static long frame() { return frame; }
 
+    /** Time left before the frame cap in ns (negative: past it): from the current frame's start, less the margin. Only with a cap in force. */
+    static long roomNs(long nowNs) { return FrameClock.frameStartNs + capNs - nowNs - marginNs; }
+
     /** Once per game step (frame exit). */
     static void frameEnd() { frame++; }
 
