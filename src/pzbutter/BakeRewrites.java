@@ -125,4 +125,52 @@ final class BakeRewrites {
         byte[] out = on(cf, loader, CELL, "renderOneLevel_Translucent", "(ILzombie/iso/IsoChunk;I)V", ct);
         return out != null && clear[0] == 1 && sort[0] == 1 ? out : null;
     }
+
+    /**
+     * treeRebakeLazy: checkTreeTranslucency gets TreeLazy.before(tree) after the first store to local 9, its two "iconst_1; istore 5" become
+     * istore 5 of TreeLazy.changed(local 5, tree), and the "iload 9" that gates the neighbour invalidation goes through TreeLazy.neighbour(flag, tree)
+     * (tree is local 8); checkChunksWithTrees starts with TreeLazy.expire(player).
+     */
+    static byte[] treeLazy(byte[] cf, ClassLoader loader) {
+        ClassDesc tl = ClassDesc.of("pzbutter.TreeLazy"), tree = ClassDesc.of("zombie.iso.objects.IsoTree");
+        int[] before = {0}, changed = {0}, neighbour = {0};
+        boolean[] held = {false};
+        CodeTransform a = (cb, e) -> {
+            if (held[0]) {
+                held[0] = false;
+                if (e instanceof java.lang.classfile.instruction.StoreInstruction st && st.slot() == 5) {
+                    changed[0]++;
+                    cb.iload(5); cb.aload(8);
+                    cb.invokestatic(tl, "changed", MethodTypeDesc.of(ConstantDescs.CD_boolean, ConstantDescs.CD_boolean, tree));
+                    cb.istore(5);
+                    return;
+                }
+                cb.iconst_1();
+            }
+            if (e instanceof java.lang.classfile.instruction.ConstantInstruction c && c.opcode() == java.lang.classfile.Opcode.ICONST_1) { held[0] = true; return; }
+            if (e instanceof java.lang.classfile.instruction.LoadInstruction l && l.opcode() == java.lang.classfile.Opcode.ILOAD && l.slot() == 9) {
+                neighbour[0]++;
+                cb.iload(9); cb.aload(8);
+                cb.invokestatic(tl, "neighbour", MethodTypeDesc.of(ConstantDescs.CD_boolean, ConstantDescs.CD_boolean, tree));
+                return;
+            }
+            cb.with(e);
+            if (before[0] == 0 && e instanceof java.lang.classfile.instruction.StoreInstruction st && st.slot() == 9) {
+                before[0]++;
+                cb.aload(8);
+                cb.invokestatic(tl, "before", MethodTypeDesc.of(ConstantDescs.CD_void, tree));
+            }
+        };
+        int[] first = {0};
+        CodeTransform b = (cb, e) -> {
+            if (first[0]++ == 0) {
+                cb.iload(1);
+                cb.invokestatic(tl, "expire", MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_int));
+            }
+            cb.with(e);
+        };
+        byte[] one = on(cf, loader, CELL, "checkTreeTranslucency", "(ILzombie/iso/fboRenderChunk/FBORenderLevels;)Z", a);
+        if (one == null || before[0] != 1 || changed[0] != 2 || neighbour[0] != 1) return null;
+        return on(one, loader, CELL, "checkChunksWithTrees", "(I)V", b);
+    }
 }

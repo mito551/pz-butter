@@ -19,6 +19,7 @@ final class BakeMiscTest {
         reuseOutputEqualsStockSort();
         chunkReuseClears();
         outOfRangeIndexStock();
+        lazyFlipTable();
         rewrites();
     }
 
@@ -76,6 +77,9 @@ final class BakeMiscTest {
         byte[] t = BakeRewrites.translucentOrder(FastTest.bytes(BakeRewrites.CELL + ".class"), cl);
         assert t != null && ZombieMemoTest.verified(t);
         assert BakeRewrites.translucentOrder(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null;
+        byte[] tl = BakeRewrites.treeLazy(FastTest.bytes(BakeRewrites.CELL + ".class"), cl);
+        assert tl != null && ZombieMemoTest.verified(tl);
+        assert BakeRewrites.treeLazy(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null;
         assert BakeRewrites.zoomCheck(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null && BakeRewrites.zoomLevel(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null;
     }
 
@@ -181,5 +185,21 @@ final class BakeMiscTest {
             TranslucentOrder.on = false;
             assert !TranslucentOrder.reuse(null, 0, 0, new java.util.ArrayList<>(), java.util.List.of(), java.util.List.of(), java.util.List.of()) : "off: stock";
         } finally { TranslucentOrder.on = on; }
+    }
+
+    static void lazyFlipTable() {
+        // was baked, now translucent: leaves the bake -> dirty at once
+        assert ChunkTrees.dirtyOnFlip(true, false, false, true);
+        // was baked, starts to fade, still bakeable: leaves the bake (fading trees are drawn per frame)
+        assert ChunkTrees.dirtyOnFlip(true, true, true, true);
+        // not baked (translucent or fading), flips with no change of membership: skipped
+        assert !ChunkTrees.dirtyOnFlip(false, false, true, false) && !ChunkTrees.dirtyOnFlip(false, false, false, false);
+        // fade end while still translucent: membership unchanged
+        assert !ChunkTrees.dirtyOnFlip(false, false, false, false);
+        // back in the bake: not dirtied now, it lingers
+        assert !ChunkTrees.dirtyOnFlip(false, true, false, true) && ChunkTrees.lingers(false, true, false);
+        assert !ChunkTrees.lingers(true, true, false) && !ChunkTrees.lingers(false, true, true) && !ChunkTrees.lingers(false, false, false);
+        TreeLazy.reset();
+        assert !TreeLazy.lingering(new Object()) && !TreeLazy.lingering(null);
     }
 }

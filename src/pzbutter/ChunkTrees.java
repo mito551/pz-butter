@@ -43,6 +43,19 @@ final class ChunkTrees {
     }
 
     /** Stock asks the stencil when cutting, or when the tree is on or south-east of the camera square. */
+    /**
+     * F6 treeRebakeLazy: whether a tree's flip dirties its chunk level at once. Only a tree that was in the bake and no longer is (translucent,
+     * mid-fade or otherwise unbakeable) does; fade starts and ends that leave the membership as it was do not.
+     */
+    static boolean dirtyOnFlip(boolean wasBaked, boolean nowBakeable, boolean fading, boolean membershipChanged) {
+        return membershipChanged && wasBaked && !(nowBakeable && !fading);
+    }
+
+    /** A tree back in the bake is not baked in at once: it is drawn per frame until the next check. */
+    static boolean lingers(boolean wasBaked, boolean nowBakeable, boolean fading) {
+        return !wasBaked && nowBakeable && !fading;
+    }
+
     static boolean testStencil(boolean cut, int sqX, int sqY, int camX, int camY, boolean camSquare) {
         return cut || (sqX >= camX && sqY >= camY && camSquare);
     }
@@ -243,7 +256,7 @@ final class ChunkTrees {
 
     /** isTreeRenderedEveryFrame from the tree-bake switch: a tree is per frame only when its chunk is marked. */
     static Boolean everyFrame(Object obj) {
-        return treePerFrame(obj instanceof IsoTree, true, marked(obj));
+        return treePerFrame(obj instanceof IsoTree, true, marked(obj) || TreeLazy.lingering(obj));
     }
 
     /**

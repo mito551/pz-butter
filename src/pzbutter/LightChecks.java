@@ -41,6 +41,7 @@ final class LightChecks {
         RenderTopUp.init();
         ZoomRetain.init();
         TranslucentOrder.init();
+        TreeLazy.init();
         if (Settings.enabled) initHandles();
     }
 

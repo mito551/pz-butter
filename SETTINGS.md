@@ -368,6 +368,8 @@ Off by default until a frame-log test sets a default.
 | `zoomRebakeBudget` | With zoomRetain: the most returned chunk textures redrawn a frame. |
 | `zoomFrameMs` | With zoomRetain: a frame over this many ms halves the returned-chunk budget. |
 | `translucentOrderCache` | Keeps a chunk level's merged, sorted translucent-pass square order and reuses it while the three input lists are unchanged. |
+| `treeRebakeLazy` | With treesInChunkTexture: a tree's flips only dirty its chunk texture when it leaves the bake; a returning tree is drawn per frame until the next check. |
+| `treeRebakeLingerMs` | With treeRebakeLazy: how long a returning tree stays per frame (0 = next check). |
 
 ### Dev keys
 

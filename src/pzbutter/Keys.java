@@ -428,6 +428,8 @@ final class Keys {
         r.key("zoomFrameMs", NUM, "10", CLIENT, false, "zoomFrameMs: with zoomRetain, a frame longer than this many milliseconds halves the next frame's returned-chunk budget.");
         r.key("translucentOrderCache", FLAG, "false", CLIENT, false, "translucentOrderCache: the merged, sorted square list of a chunk level's translucent pass is kept with a copy of its three input lists; a later frame whose lists hold the same squares in the same order at the same positions copies it instead of merging and sorting again.");
         r.key("devTlOrderCheck", FLAG, "false", CLIENT, false, "devTlOrderCheck: diagnostic with translucentOrderCache; every reuse also recomputes the stock merge and sort and logs (first 10) any difference.");
+        r.key("treeRebakeLazy", FLAG, "false", CLIENT, false, "treeRebakeLazy: with treesInChunkTexture, a tree that turns see-through or fades only dirties its chunk texture when it leaves the bake; fade starts and ends that do not change whether the bake holds it are skipped, and a tree returning to the bake is drawn per frame until the next check, then the chunk is redrawn once.");
+        r.key("treeRebakeLingerMs", NUM, "0", CLIENT, false, "treeRebakeLingerMs: with treeRebakeLazy, how long a tree returning to the bake stays per frame before its chunk is redrawn (0 = until the next check; long waits measured slower).");
         r.reserved("serverPathfinding", SERVER);
         r.reserved("serverSqliteAsyncSave", SERVER);
         r.reserved("serverUdpBuffers", SERVER);
