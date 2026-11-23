@@ -22,6 +22,8 @@ public final class UpdateBatch {
 
     static final Guard guard = new Guard("entityUpdateParallel");
     static boolean safeStates;                       // entityUpdateSafeStates
+    static boolean emitterOn;                        // emitterDefer (inert without the batch)
+    static long ballisticsDeferred, ragdollsDeferred, emittersDeferred;
 
     /** True from the dispatch to the end of the drain: a task thread's events and deferred calls are captured. */
     static volatile boolean batching;
@@ -65,10 +67,16 @@ public final class UpdateBatch {
     static void init() {
         guard.on = Settings.enabled && Settings.flag("entityUpdateParallel");
         safeStates = Settings.flag("entityUpdateSafeStates");
+        emitterOn = guard.on && Settings.flag("emitterDefer");
         access = null;
         batching = false;
         failedOnce = false;
         failures = 0;
+    }
+
+    static String status() {
+        return String.format(java.util.Locale.ROOT, "entityUpdateParallel: %d batches, %d zombies on workers, %d inline, %d failures; deferred: %d ragdoll, %d ballistics, %d emitter",
+            batches, queued, inline, failures, ragdollsDeferred, ballisticsDeferred, emittersDeferred);
     }
 
     /** Whether the bucket batches this frame: the key is on, the pool runs, and this is the game thread. */
@@ -220,6 +228,63 @@ public final class UpdateBatch {
     public static void capture(Object[] call) {
         Slot s = slot.get();
         LuaReplay.capture(s == null ? 0 : s.order, call);
+    }
+
+    static final int RAGDOLL = 0, BALLISTICS = 1, EMITTER = 2;
+
+    /** Queues r on the running task's slot under kind; false (nothing queued) off a task. */
+    static boolean defer(int kind, Runnable r) {
+        if (!batching) return false;
+        Slot s = slot.get();
+        if (s == null) return false;
+        ArrayList<Runnable> l = switch (kind) {
+            case RAGDOLL -> s.ragdolls != null ? s.ragdolls : (s.ragdolls = new ArrayList<>(2));
+            case BALLISTICS -> s.ballistics != null ? s.ballistics : (s.ballistics = new ArrayList<>(2));
+            default -> s.emitters != null ? s.emitters : (s.emitters = new ArrayList<>(1));
+        };
+        l.add(r);
+        return true;
+    }
+
+    // ---- physicsDefer (K2): Bullet is not thread-safe, so a task's ballistics update and ragdoll-vehicle test wait for the join. Forced on with the batch ----
+
+    private static final java.lang.invoke.MethodHandle BALLISTICS_CALL =
+        Game.method(zombie.characters.IsoGameCharacter.class, "updateBallisticsTarget", java.lang.invoke.MethodType.methodType(void.class));
+
+    /** IsoGameCharacter.updateBallisticsTarget entry: true when the call was queued on the task's slot (the stock body is skipped). */
+    public static boolean deferBallistics(Object character) {
+        try {
+            if (!capturing()) return false;
+            boolean q = defer(BALLISTICS, () -> {
+                try { BALLISTICS_CALL.invoke((zombie.characters.IsoGameCharacter) character); }
+                catch (Throwable t) { throw t instanceof RuntimeException r ? r : new RuntimeException(t); }
+            });
+            if (q) ballisticsDeferred++;
+            return q;
+        } catch (Throwable t) { return false; }
+    }
+
+    /** RagdollController.vehicleCollision entry: true when the contact test was queued on the task's slot. */
+    public static boolean deferRagdollVehicle(Object controller, Object zombie, Object vehicle) {
+        try {
+            if (!capturing()) return false;
+            boolean q = defer(RAGDOLL, () -> ((zombie.core.physics.RagdollController) controller)
+                .vehicleCollision((zombie.characters.IsoZombie) zombie, (zombie.vehicles.BaseVehicle) vehicle));
+            if (q) ragdollsDeferred++;
+            return q;
+        } catch (Throwable t) { return false; }
+    }
+
+    // ---- emitterDefer (K3): a task's emitter update runs at the join, in queue order, under the bucket's multiplier ----
+
+    /** IsoGameCharacter.updateEmitter entry, after the idle skip: true when the character was queued on the task's slot. */
+    public static boolean deferEmitter(Object character) {
+        try {
+            if (!emitterOn || !capturing()) return false;
+            boolean q = defer(EMITTER, () -> ((zombie.characters.IsoGameCharacter) character).updateEmitter());
+            if (q) emittersDeferred++;
+            return q;
+        } catch (Throwable t) { return false; }
     }
 
     // ---- the game ----

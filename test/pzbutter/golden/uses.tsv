@@ -265,7 +265,7 @@ SoundPatches.AddSound	fmodNullHandleFix
 SoundPatches.AmbientWallsUpdate	soundTickHz
 SoundPatches.BiggestSoundZomb	hearingHoist
 SoundPatches.Electricity	electricityLevelRange
-SoundPatches.EmitterIdle	soundTickHz,emitterIdleSkip
+SoundPatches.EmitterIdle	soundTickHz,emitterIdleSkip,entityUpdateParallel
 SoundPatches.EventInstance	fmodNullHandleFix
 SoundPatches.FishNoise	worldSoundFast
 SoundPatches.FliesSet	fliesToggleFix
@@ -359,3 +359,5 @@ ZombiePatches.UpdateLos	playerLosFast,entityTiming
 ZombiePatches.VocalsAdd	zombieVocalSet
 ZombiePatches.VocalsTick	zombieVocalSet
 PipePatches.Bucket	entityUpdateParallel
+PipePatches.Ballistics	entityUpdateParallel
+PipePatches.RagdollVehicle	entityUpdateParallel

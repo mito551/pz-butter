@@ -47,7 +47,7 @@ final class PipeTest {
     // ---- K1 entityUpdateParallel ----
 
     /** A fake game: objects are int[] {kind, x, id}; kinds 0 inline, 1 batch, 2 remove, 3 skip. */
-    static final class Fake implements UpdateBatch.Access {
+    static class Fake implements UpdateBatch.Access {
         final java.util.List<String> log = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
         final java.util.List<Object[]> fired = new java.util.ArrayList<>();
         float mult = -1;
@@ -85,6 +85,10 @@ final class PipeTest {
             workerThrowLatches();
             luaEventsReplayedInOrder();
             eventCaptureRewrite();
+            deferOnlyOnTask();
+            drainOrder();
+            forcedWithBatch();
+            emitterTests();
         } finally { UpdateBatch.guard.on = on; UpdateBatch.access = null; UpdateBatch.batching = false; LuaReplay.clear(); }
     }
 
@@ -176,4 +180,78 @@ final class PipeTest {
     }
 
     private static byte[] FastTransform_bytes(String internal) { return FastTest.bytes(internal + ".class"); }
+
+    // ---- K2 physicsDefer, K3 emitterDefer ----
+
+    /** A fake whose step defers one call of each kind (the kinds in kinds[id]) and logs when each runs. */
+    static class Defer extends Fake {
+        final java.util.function.IntFunction<int[]> kinds;
+        Defer(java.util.function.IntFunction<int[]> kinds) { this.kinds = kinds; }
+        @Override public void step(Object o, Object level) {
+            int id = ((int[]) o)[2];
+            for (int k : kinds.apply(id)) {
+                boolean q = UpdateBatch.defer(k, () -> log.add("run " + (k == 0 ? "ragdoll " : k == 1 ? "ballistics " : "emitter ") + id + " m" + mult));
+                if (!q) log.add("inplace " + k + " " + id);
+            }
+            if (id % 2 == 0) UpdateBatch.capture(new Object[] {"Ev", id});
+        }
+    }
+
+    static void deferOnlyOnTask() {
+        assert !UpdateBatch.defer(UpdateBatch.RAGDOLL, () -> { throw new AssertionError(); }) : "off a task nothing is queued, the caller runs the stock body";
+        assert !UpdateBatch.deferBallistics(null) && !UpdateBatch.deferRagdollVehicle(null, null, null) && !UpdateBatch.deferEmitter(null);
+        Fake f = new Fake() {
+            @Override public void step(Object o, Object level) { log.add("task " + UpdateBatch.defer(UpdateBatch.BALLISTICS, () -> log.add("drained"))); }
+        };
+        UpdateBatch.run(objs(0, 1), 2, null, f);
+        assert f.log.contains("task true") && f.log.indexOf("drained") > f.log.indexOf("task true") : f.log;
+        // an inline entity (kind 0) is not a task: nothing is queued for it
+        Fake g = new Fake() {
+            @Override public void step(Object o, Object level) { log.add("q " + UpdateBatch.defer(UpdateBatch.EMITTER, () -> { })); }
+        };
+        UpdateBatch.run(objs(0), 2, null, g);
+        assert g.log.contains("q false") : g.log;
+    }
+
+    static void drainOrder() {
+        Defer f = new Defer(id -> new int[] {2, 1, 0});   // each task defers an emitter, a ballistics call, a ragdoll test (in that order)
+        UpdateBatch.run(objs(1, 1, 1), 4, null, f);
+        java.util.List<String> runs = f.log.stream().filter(x -> x.startsWith("run ") || x.startsWith("fire")).toList();
+        assert runs.equals(java.util.List.of(
+            "run ragdoll 0 m4.0", "run ragdoll 1 m4.0", "run ragdoll 2 m4.0",
+            "run ballistics 0 m4.0", "run ballistics 1 m4.0", "run ballistics 2 m4.0",
+            "run emitter 0 m4.0", "run emitter 1 m4.0", "run emitter 2 m4.0",
+            "fire 0", "fire 2")) : "ragdolls, ballistics, emitters in queue order under the bucket multiplier, then the Lua events: " + runs;
+        assert f.mult == 1.0f;
+        assert !UpdateBatch.batching;
+    }
+
+    static void forcedWithBatch() {
+        Settings.load(SelfTest.write("enabled=true\nphysicsDefer=false\n"));
+        Defer f = new Defer(id -> new int[] {0, 1});
+        UpdateBatch.run(objs(1, 1), 2, null, f);
+        assert f.log.stream().noneMatch(x -> x.startsWith("inplace")) : "the queue does not look at the physicsDefer key: " + f.log;
+        Settings.load(SelfTest.write("enabled=true\n"));
+    }
+
+    static void emitterTests() {
+        boolean was = UpdateBatch.emitterOn;
+        try {
+            UpdateBatch.emitterOn = false;
+            Defer off = new Defer(id -> new int[0]) {
+                @Override public void step(Object o, Object level) { log.add("def " + UpdateBatch.deferEmitter(null)); }
+            };
+            UpdateBatch.run(objs(1), 2, null, off);
+            assert off.log.contains("def false") : "key off: in place";
+            UpdateBatch.emitterOn = true;
+            Fake on = new Fake() {   // emitterQueuedOnTask: the character goes to the slot; emitterDrainMultiplier: the drain runs under the bucket's multiplier
+                @Override public void step(Object o, Object level) {
+                    log.add("def " + UpdateBatch.defer(UpdateBatch.EMITTER, () -> log.add("emit m" + mult)));
+                }
+            };
+            UpdateBatch.run(objs(1), 8, null, on);
+            assert on.log.contains("def true") && on.log.contains("emit m8.0") : on.log;
+            assert UpdateBatch.deferEmitter(null) == false : "emitterOffTaskInPlace: off a task the stock body runs";
+        } finally { UpdateBatch.emitterOn = was; }
+    }
 }
