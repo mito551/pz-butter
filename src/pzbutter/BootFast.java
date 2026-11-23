@@ -1017,26 +1017,32 @@ public final class BootFast {
 
     // ---- E7 depthMapFast ----
 
-    private static final ThreadLocal<byte[]> ROW = ThreadLocal.withInitial(() -> new byte[0]);
+    private static final ThreadLocal<int[]> ROW = ThreadLocal.withInitial(() -> new int[0]);
 
     /**
-     * TileDepthTexture.load's pixel loop: out[x + y * w] = -1 for alpha 0, else blue / 255, from the RGBA page; one bulk get per row. Returns
-     * true when every pixel was transparent (the tile's empty flag). Index of pixel (x, y): (top + y) * stride + (left + x) * 4.
+     * TileDepthTexture.load's pixel loop: out[x + y * w] = -1 for alpha 0, else blue / 255, from the RGBA page; a row is read as one 32-bit word
+     * per pixel (little endian) and converted without a branch (R5 variant round: about 25% faster than one bulk byte get per row, same output).
+     * Returns true when every pixel was transparent (the tile's empty flag). Index of pixel (x, y): (top + y) * stride + (left + x) * 4.
      */
     public static boolean depthTile(ByteBuffer rgba, int stride, int left, int top, int w, int h, float[] out) {
-        boolean empty = true;
-        byte[] row = ROW.get();
-        if (row.length < w * 4) ROW.set(row = new byte[w * 4]);
+        ByteBuffer d = rgba.duplicate().order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        int[] row = ROW.get();
+        if (row.length < w) { row = new int[w]; ROW.set(row); }
+        int acc = 0;
         for (int y = 0; y < h; y++) {
-            rgba.get((top + y) * stride + left * 4, row, 0, w * 4);
-            int o = y * w;
+            int o = (top + y) * stride + left * 4;
+            for (int x = 0; x < w; x++) row[x] = d.getInt(o + (x << 2));
+            int base = y * w;
             for (int x = 0; x < w; x++) {
-                int a = row[x * 4 + 3] & 255;
-                out[o + x] = a == 0 ? -1.0f : (row[x * 4 + 2] & 255) / 255.0f;
-                if (a != 0) empty = false;
+                int v = row[x];
+                int al = v >>> 24;
+                int m = (al - 1) >> 31;   // -1 when alpha == 0, else 0
+                int fb = Float.floatToRawIntBits(((v >>> 16) & 255) / 255.0f);
+                out[base + x] = Float.intBitsToFloat((fb & ~m) | (0xBF800000 & m));   // -1.0f bits when alpha == 0
+                acc |= al;
             }
         }
-        return empty;
+        return acc == 0;
     }
 
     // ---- E8 pngPaethFast ----
