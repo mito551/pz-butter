@@ -84,6 +84,10 @@ final class UiRetainTest {
         deniedFloorRendersAtStockRate();
         inputNotGated();
         noCapNoGating();
+        learnInvarianceExact();
+        mismatchClears();
+        childNeverQualifies();
+        shiftAppliesToBoundsAndHash();
     }
 
     static void censusKinds() {
@@ -1376,6 +1380,139 @@ final class UiRetainTest {
         });
         // the real source reads uncapped as no gating
         assert !SlackWork.active() && UiRetain.roomNs.getAsLong() == Long.MAX_VALUE;
+    }
+
+    // ---- uiMoveReplay ----
+
+    private static void moving(java.util.function.BiConsumer<Rig, long[]> b) {
+        boolean m = UiRetain.moveReplay;
+        var c = UiRetain.clock;
+        long[] now = {1_000_000_000L};
+        UiRetain.moveReplay = true;
+        UiRetain.clock = () -> now[0];
+        try { Rig rig = new Rig(); with(rig, false, r -> b.accept(r, now)); }
+        finally { UiRetain.moveReplay = m; UiRetain.clock = c; }
+    }
+
+    private static void quad(Rig rig, double x, double y, int col) {
+        TextureDraw d = rig.s.sprite[rig.s.numSprites++];
+        d.type = TextureDraw.Type.glDraw;
+        d.vars = null;
+        d.tex = null;
+        d.x0 = d.x1 = d.x2 = d.x3 = (float) x;
+        d.y0 = d.y1 = d.y2 = d.y3 = (float) y;
+        d.col0 = col;
+    }
+
+    /** A window that draws one quad at its absolute place, plus an offset and a colour the test controls. */
+    private static zombie.ui.UIElement placed(Rig rig, double[] off, int[] col) {
+        zombie.ui.UIElement e = new zombie.ui.UIElement();
+        rig.bodies.put(e, () -> quad(rig, e.getAbsoluteX() + off[0], e.getAbsoluteY(), col[0]));
+        return e;
+    }
+
+    private static void drag(Rig rig, long[] now, zombie.ui.UIElement e, double x) {
+        e.setX(x);
+        now[0] += 1_000_000L;
+        rig.frame(e);
+    }
+
+    static void learnInvarianceExact() {
+        moving((rig, now) -> {
+            double[] off = {0};
+            int[] col = {1};
+            zombie.ui.UIElement e = placed(rig, off, col);
+            e.setX(10.0);
+            rig.frame(e);
+            assert !UiRetain.moveInvariantForTest(e);
+            drag(rig, now, e, 30.0);   // a fresh render after a move: the old picture shifted, exactly
+            assert rig.count(e) == 2 && UiRetain.moveInvariantForTest(e);
+            long m = UiRetain.statMoved;
+            drag(rig, now, e, 50.0);   // learned: drawn from the shifted record
+            assert rig.count(e) == 2 && UiRetain.statMoved == m + 1 && rig.s.sprite[0].x0 == 50f && rig.s.sprite[0].x3 == 50f;
+            rig.frame(e);   // stationary: the ordinary replay of the shifted record
+            assert rig.count(e) == 2 && rig.s.sprite[0].x0 == 50f && UiRetain.statMoved == m + 1;
+        });
+        // positions within 1/64 px count as the same, further do not; everything else is exact
+        for (double off : new double[] {0.01, 0.02}) moving((rig, now) -> {
+            double[] o = {0};
+            zombie.ui.UIElement e = placed(rig, o, new int[] {1});
+            e.setX(10.0);
+            rig.frame(e);
+            o[0] = off;
+            drag(rig, now, e, 30.0);
+            assert UiRetain.moveInvariantForTest(e) == (off < 1.0 / 64) : "off " + off;
+        });
+        moving((rig, now) -> {
+            int[] col = {1};
+            zombie.ui.UIElement e = placed(rig, new double[] {0}, col);
+            e.setX(10.0);
+            rig.frame(e);
+            col[0] = 2;   // a colour is never within a tolerance
+            drag(rig, now, e, 30.0);
+            assert !UiRetain.moveInvariantForTest(e);
+        });
+    }
+
+    static void mismatchClears() {
+        moving((rig, now) -> {
+            int[] col = {1};
+            zombie.ui.UIElement e = placed(rig, new double[] {0}, col);
+            e.setX(10.0);
+            rig.frame(e);
+            drag(rig, now, e, 30.0);
+            assert UiRetain.moveInvariantForTest(e);
+            col[0] = 7;
+            now[0] += 20_000_000L;   // past the stock interval: the next move renders fresh, and the colour differs
+            drag(rig, now, e, 40.0);
+            assert rig.count(e) == 3 && !UiRetain.moveInvariantForTest(e);
+            drag(rig, now, e, 50.0);   // not invariant: fresh again, and it equals the shift now
+            assert rig.count(e) == 4 && UiRetain.moveInvariantForTest(e);
+            // a size change forgets it too
+            e.setWidth(77.0);
+            drag(rig, now, e, 60.0);
+            assert !UiRetain.moveInvariantForTest(e);
+        });
+    }
+
+    static void childNeverQualifies() {
+        zombie.ui.UIElement p = new zombie.ui.UIElement(), c = new zombie.ui.UIElement();
+        p.AddChild(c);
+        UiRetain.Geometry a = UiRetain.Geometry.of(c);
+        c.setX(c.getX() + 8.0);
+        UiRetain.Geometry b = UiRetain.Geometry.of(c);
+        assert a.hasParent && UiRetain.Geometry.moveKind(a, b) == UiRetain.Geometry.NONE;
+        assert UiRetain.Geometry.moveKind(UiRetain.Geometry.of(p), UiRetain.Geometry.of(p)) == UiRetain.Geometry.NONE;
+        moving((rig, now) -> {
+            rig.bodies.put(c, () -> quad(rig, c.getAbsoluteX(), c.getAbsoluteY(), 1));
+            rig.frame(c);
+            drag(rig, now, c, 20.0);
+            drag(rig, now, c, 30.0);
+            drag(rig, now, c, 40.0);
+            assert rig.count(c) == 4 && !UiRetain.moveInvariantForTest(c);   // drawn fresh every time
+        });
+    }
+
+    static void shiftAppliesToBoundsAndHash() {
+        moving((rig, now) -> {
+            zombie.ui.UIElement p = new zombie.ui.UIElement(), c = new zombie.ui.UIElement();
+            p.AddChild(c);
+            p.setX(10.0);
+            c.setX(5.0);
+            rig.bodies.put(p, () -> { quad(rig, p.getAbsoluteX(), p.getAbsoluteY(), 1); rig.render(c); });
+            rig.bodies.put(c, () -> quad(rig, c.getAbsoluteX(), c.getAbsoluteY(), 2));
+            rig.frame(p);
+            drag(rig, now, p, 30.0);   // the child moved with it; the shifted old picture equals the new one
+            assert UiRetain.moveInvariantForTest(p) && rig.count(p) == 2;
+            drag(rig, now, p, 50.0);   // replayed: window and child quads both shifted, nothing ran
+            assert rig.count(p) == 2 && rig.count(c) == 2 && rig.s.numSprites == 2;
+            assert rig.s.sprite[0].x0 == 50f && rig.s.sprite[1].x0 == 55f : rig.s.sprite[0].x0 + " " + rig.s.sprite[1].x0;
+            rig.frame(p);   // stationary: the record's geometry and the child's were shifted with it, so it replays
+            assert rig.count(p) == 2 && rig.s.sprite[1].x0 == 55f;
+            c.setX(9.0);   // the child alone moved inside: the window is not a plain move, it redraws
+            rig.frame(p);
+            assert rig.count(p) == 3 && rig.s.sprite[1].x0 == 59f;
+        });
     }
 
     private static void balanced() {
