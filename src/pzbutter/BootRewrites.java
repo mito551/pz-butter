@@ -379,6 +379,95 @@ final class BootRewrites {
         return seen[0] == 1 ? out : null;
     }
 
+    static final String ITEM = "zombie/scripting/objects/Item";
+
+    /** A "simple" test of DoParam's chain: {aload_1, String.trim, ldc "X", equalsIgnoreCase, ifeq}. Returns the constant or null. */
+    private static String simpleTest(java.util.List<java.lang.classfile.CodeElement> els, int i) {
+        java.util.List<java.lang.classfile.CodeElement> w = new java.util.ArrayList<>();
+        if (els.get(i) instanceof java.lang.classfile.PseudoInstruction) return null;
+        for (int j = i; j < els.size() && w.size() < 5; j++) {
+            if (els.get(j) instanceof java.lang.classfile.PseudoInstruction) continue;
+            w.add(els.get(j));
+        }
+        if (w.size() < 5) return null;
+        if (!(w.get(0) instanceof java.lang.classfile.instruction.LoadInstruction l && l.slot() == 1 && l.typeKind() == java.lang.classfile.TypeKind.REFERENCE)) return null;
+        if (!(w.get(1) instanceof java.lang.classfile.instruction.InvokeInstruction t && t.name().equalsString("trim") && t.owner().asInternalName().equals("java/lang/String"))) return null;
+        if (!(w.get(2) instanceof java.lang.classfile.instruction.ConstantInstruction c && c.constantValue() instanceof String s)) return null;
+        if (!(w.get(3) instanceof java.lang.classfile.instruction.InvokeInstruction q && q.name().equalsString("equalsIgnoreCase"))) return null;
+        if (!(w.get(4) instanceof java.lang.classfile.instruction.BranchInstruction b && b.opcode() == java.lang.classfile.Opcode.IFEQ)) return null;
+        return s;
+    }
+
+    /**
+     * E13 itemParamSwitch: Item.DoParam(name, value), after its attribute lookup, jumps straight to the branch of the first test that matches
+     * (BootFast.paramIndex) instead of running ~360 equalsIgnoreCase tests; the bodies and tests are unchanged, a key that no simple test names
+     * (or that a complex test might take first) runs the stock chain from its first test.
+     */
+    static byte[] itemParam(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(ITEM)) return null;
+        var method = m.methods().stream().filter(x -> x.methodName().equalsString("DoParam") && x.methodType().equalsString("(Ljava/lang/String;Ljava/lang/String;)V") && x.code().isPresent()).findFirst().orElse(null);
+        if (method == null) return null;
+        java.util.List<java.lang.classfile.CodeElement> els = method.code().get().elementList();
+        java.util.List<String> simple = new java.util.ArrayList<>();
+        java.util.List<Integer> simpleAt = new java.util.ArrayList<>();
+        for (int i = 0; i < els.size(); i++) {
+            String s = simpleTest(els, i);
+            if (s != null) { simple.add(s); simpleAt.add(i); }
+        }
+        if (simple.size() < 50) return null;   // not the chain we know
+        // constants of equalsIgnoreCase calls that are not part of a simple test
+        java.util.Set<Integer> simpleConstIdx = new java.util.HashSet<>();
+        for (int at : simpleAt) { int seen = 0; for (int j = at; j < els.size() && seen < 3; j++) { if (els.get(j) instanceof java.lang.classfile.PseudoInstruction) continue; seen++; if (seen == 3) simpleConstIdx.add(j); } }
+        java.util.List<String> complex = new java.util.ArrayList<>();
+        for (int j = 0; j + 1 < els.size(); j++) {
+            if (els.get(j) instanceof java.lang.classfile.instruction.ConstantInstruction c && c.constantValue() instanceof String s && !simpleConstIdx.contains(j)) {
+                int k = j + 1;
+                while (k < els.size() && els.get(k) instanceof java.lang.classfile.PseudoInstruction) k++;
+                if (k < els.size() && els.get(k) instanceof java.lang.classfile.instruction.InvokeInstruction q && q.name().stringValue().startsWith("equals")) complex.add(s);
+            }
+        }
+        // element index of the first simple test: the dispatch goes right before it
+        int first = simpleAt.get(0);
+        ClassDesc bf = ClassDesc.of("pzbutter.BootFast");
+        int n = simple.size();
+        int[] state = {0, 0};   // element counter, tests bound
+        java.lang.classfile.Label[] body = new java.lang.classfile.Label[n];
+        java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
+            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) {
+                int idx = state[0]++;
+                if (idx == first) {
+                    java.lang.classfile.Label chain = cb.newLabel();
+                    for (int i = 0; i < n; i++) body[i] = cb.newLabel();
+                    cb.aload(1).invokevirtual(ClassDesc.of("java.lang.String"), "trim", MethodTypeDesc.of(ConstantDescs.CD_String))
+                      .invokestatic(bf, "paramIndex", MethodTypeDesc.of(ConstantDescs.CD_int, ConstantDescs.CD_String));
+                    var cases = new java.util.ArrayList<java.lang.classfile.instruction.SwitchCase>();
+                    for (int i = 0; i < n; i++) cases.add(java.lang.classfile.instruction.SwitchCase.of(i, body[i]));
+                    cb.lookupswitch(chain, cases);
+                    cb.labelBinding(chain);
+                }
+                cb.with(e);
+                // after the ifeq of the i-th simple test the body starts: bind its entry label here
+                if (state[1] < n && simpleAt.get(state[1]) <= idx && e instanceof java.lang.classfile.instruction.BranchInstruction b && b.opcode() == java.lang.classfile.Opcode.IFEQ) {
+                    cb.labelBinding(body[state[1]]);
+                    state[1]++;
+                }
+            }
+        };
+        String simpleJoined = String.join("\u0001", simple), complexJoined = String.join("\u0001", complex);
+        ClassTransform t = (cb, e) -> {
+            if (e instanceof java.lang.classfile.MethodModel mm && mm.methodName().equalsString("DoParam") && mm.methodType().equalsString("(Ljava/lang/String;Ljava/lang/String;)V") && mm.code().isPresent()) {
+                cb.transformMethod(mm, java.lang.classfile.MethodTransform.transformingCode(ct));
+                return;
+            }
+            cb.with(e);
+        };
+        byte[] out = WorkerTransform.classFile(loader).transformClass(m, t);
+        if (state[1] != n) return null;
+        BootFast.paramInit(simpleJoined, complexJoined);   // the table comes from this class's own bytecode, in the JVM the game runs in
+        return out;
+    }
+
     /** E15 shaderWarmup: GameLoadingState.enter queues the model shaders first. */
     static byte[] shaderWarmup(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);

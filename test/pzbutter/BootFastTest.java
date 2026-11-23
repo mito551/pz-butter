@@ -46,6 +46,26 @@ final class BootFastTest {
         noLoadingMpInert();
         noLoadingRewrites();
         lightingBoostEndsAt3s();
+        doParamTable();
+        doParamRewrite();
+    }
+
+    static void doParamTable() {
+        var t = new BootFast.ParamTable(java.util.List.of("DisplayName", "Weight", "weight", "Type", "ÉClair"), java.util.List.of("Cond", "TYPE"));
+        assert t.index("displayname") == 0 && t.index("DISPLAYNAME") == 0 && t.index("Weight") == 1 : "case-insensitive, first test wins";
+        assert t.index("Type") == -1 : "a complex test names it: the stock chain decides";
+        assert t.index("Unknown") == -1 && t.index(null) == -1 && t.index("éclair") == -1 && t.index("ÉCLAIR") == -1 : "unknown or non-ASCII: stock";
+    }
+
+    static void doParamRewrite() {
+        var cl = ClassLoader.getSystemClassLoader();
+        byte[] t = BootRewrites.itemParam(FastTest.bytes(BootRewrites.ITEM + ".class"), cl);
+        assert t != null : "DoParam's chain found";
+        assert ZombieMemoTest.verified(t);
+        // the table the rewrite read: a few well-known keys map to their own branch
+        assert BootFast.paramIndex("DisplayName") >= 0 && BootFast.paramIndex("bodylocation") >= 0 && BootFast.paramIndex("NoSuchKeyEver") == -1;
+        assert BootFast.paramIndex("displayNAME") == BootFast.paramIndex("DisplayName");
+        assert BootRewrites.itemParam(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null;
     }
 
     static void noLoadingBlackOnlyInLoad() {

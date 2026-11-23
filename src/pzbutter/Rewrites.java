@@ -76,6 +76,7 @@ final class Rewrites {
         ALL.add(new R("noLoadingScreen", BootRewrites.GLS, false, BootRewrites::blackFrame));
         ALL.add(new R("noLoadingScreen", BootRewrites.INGAME, false, BootRewrites::noFade));
         ALL.add(new R("noLoadingScreen", BootRewrites.GW, false, BootRewrites::noLoadTick));
+        ALL.add(new R("itemParamSwitch", BootRewrites.ITEM, false, BootRewrites::itemParam));
         ALL.add(new R("propIdCache", "zombie/core/properties/PropertyContainer", false, ZombieRewrites::propId));
     }
 

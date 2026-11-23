@@ -6,6 +6,45 @@ import java.nio.ByteBuffer;
 public final class BootFast {
     private BootFast() {}
 
+    // ---- E13 itemParamSwitch ----
+
+    /**
+     * The dispatch table of Item.DoParam: simple test constants (in chain order) and the constants of the tests that are not simple (a "||" or
+     * another condition: their bodies are reached some other way). A key that is plain ASCII and matches a simple test first, and matches no
+     * complex test, maps to that test's index; anything else is -1 (the stock chain runs).
+     */
+    static final class ParamTable {
+        final java.util.HashMap<String, Integer> first = new java.util.HashMap<>();
+        final java.util.HashSet<String> complex = new java.util.HashSet<>();
+        ParamTable(java.util.List<String> simple, java.util.Collection<String> complexConstants) {
+            for (int i = 0; i < simple.size(); i++) if (ascii(simple.get(i))) first.putIfAbsent(simple.get(i).toLowerCase(java.util.Locale.ROOT), i);
+            for (String c : complexConstants) complex.add(c.toLowerCase(java.util.Locale.ROOT));
+            for (String c : simple) if (!ascii(c)) complex.add(c.toLowerCase(java.util.Locale.ROOT));
+        }
+        int index(String key) {
+            if (key == null || !ascii(key)) return -1;
+            String k = key.toLowerCase(java.util.Locale.ROOT);
+            if (complex.contains(k)) return -1;
+            Integer i = first.get(k);
+            return i == null ? -1 : i;
+        }
+    }
+
+    static boolean ascii(String s) { for (int i = 0; i < s.length(); i++) if (s.charAt(i) > 127) return false; return true; }
+
+    private static volatile ParamTable paramTable;
+
+    /** Item.DoParam's chain constants, read once from the class's own bytecode (the rewrite passes them as one string, \u0001 separated; \u0002 between the groups). */
+    public static void paramInit(String simple, String complex) {
+        paramTable = new ParamTable(simple.isEmpty() ? java.util.List.of() : java.util.List.of(simple.split("\u0001")), complex.isEmpty() ? java.util.List.of() : java.util.List.of(complex.split("\u0001")));
+    }
+
+    /** The branch to jump to for this key (an index into the simple tests), or -1. */
+    public static int paramIndex(String key) {
+        ParamTable t = paramTable;
+        return t == null ? -1 : t.index(key);
+    }
+
     // ---- E19 noLoadingScreen ----
 
     static volatile boolean noLoad;

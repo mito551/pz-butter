@@ -345,6 +345,7 @@ Off by default until a frame-log test sets a default.
 | `fmodAsync` | The FMOD sound system starts on a boot thread instead of blocking the main thread; the sound singletons and volumes are built after it finishes, before the scripts load. Inspired by PZO. |
 | `shaderWarmup` | The model shaders every model script names are built on the render thread while the world loads, instead of when the first model of each kind is drawn. Inspired by PZO. |
 | `noLoadingScreen` | While a single-player world loads the screen stays plain black, the fade-in from black on entry is skipped, and the lighting thread runs at 240 fps for the first three seconds. Errors, version dialogs and world conversions still show the stock screen. Inspired by PZO. |
+| `itemParamSwitch` | An item script line finds its branch by table instead of walking about 360 name comparisons. Script load only. A key the table does not know runs the stock chain. Inspired by PZO. |
 
 ### Dev keys
 
