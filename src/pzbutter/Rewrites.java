@@ -58,6 +58,10 @@ final class Rewrites {
         ALL.add(new R("depthMapFast", BootRewrites.TDT, false, BootRewrites::depthLoad));
         ALL.add(new R("pngPaethFast", BootRewrites.PNG, false, BootRewrites.both(BootRewrites::paeth, BootRewrites::palette)));
         ALL.add(new R("packIndex", BootRewrites.TPD, false, BootRewrites::packIndex));
+        ALL.add(new R("tileDefPreload", BootRewrites.ISOWORLD, false, BootRewrites::tileWorld));
+        ALL.add(new R("tileDefPreload", BootRewrites.SPRITEMGR, false, BootRewrites::tileSprites));
+        ALL.add(new R("tileDefPreload", BootRewrites.MAINSCREEN, false, BootRewrites::tileMenu));
+        ALL.add(new R("tileDefPreload", BootRewrites.GW, false, BootRewrites::tileStart));
         ALL.add(new R("noIntroWait", BootRewrites.GLS, false, BootRewrites::introWait));
         ALL.add(new R("noClickToStart", BootRewrites.GLS, false, BootRewrites::noClick));
         ALL.add(new R("bootPump", BootRewrites.GW, false, BootRewrites::bootPump));

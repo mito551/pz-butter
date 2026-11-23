@@ -55,6 +55,7 @@ public final class SelfTest {
         StreamFastTest.run();
         RecalcPoolTest.run();
         BootFastTest.run();
+        TileDefsTest.run();
         ArgWritableTest.run();
         GridObjectsTest.run();
         GameFieldsTest.run();

@@ -29,6 +29,7 @@ LuaZombie
 ChunkSlack
 RecalcPool
 BootFast
+TileDefs
 LuaTiming
 HitchSampler
 ServerTick

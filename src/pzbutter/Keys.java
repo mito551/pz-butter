@@ -410,6 +410,7 @@ final class Keys {
         r.key("parallel", FLAG, "false", CLIENT, false, "parallel: after a streamed chunk's squares are created, the rest of its recalculation (roof flags, collision, path and sight data) runs on worker threads and the chunks are handed to the world in the original order. Single player only.");
         r.key("workers", NUM, "0", CLIENT, false, "workers: with parallel, how many worker threads recalculate chunks while playing. 0 picks half the cores minus one (1 to 15). 1 keeps the stock single thread.");
         r.key("loadWorkers", NUM, "0", CLIENT, false, "loadWorkers: with parallel, how many worker threads recalculate chunks while the world loads. 0 picks half the cores (never fewer than workers).");
+        r.key("tileDefPreload", FLAG, "false", CLIENT, false, "tileDefPreload: while the main menu is up, the game's and the mods' tile definitions are parsed on a background thread; the world load then skips that step (about 0.6 s). Used once per boot, only when the mod list and language are unchanged. Not in debug mode or multiplayer.");
         r.reserved("serverPathfinding", SERVER);
         r.reserved("serverSqliteAsyncSave", SERVER);
         r.reserved("serverUdpBuffers", SERVER);

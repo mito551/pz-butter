@@ -23,6 +23,8 @@ import java.util.concurrent.ConcurrentHashMap;
 final class FastTransform implements ClassFileTransformer {
     /** Per key: "on", "off" or "failed: <reason>". */
     static final Map<String, String> status = new ConcurrentHashMap<>();
+    /** "key|class" of every rewrite that applied (a key spread over several classes uses it to check that all of them did). */
+    static final java.util.Set<String> applied = ConcurrentHashMap.newKeySet();
 
     /** "key|class" of the field-adding rewrites applied at a class's first definition. */
     private static final Set<String> ADDED = ConcurrentHashMap.newKeySet();
@@ -53,7 +55,7 @@ final class FastTransform implements ClassFileTransformer {
                 try {
                     byte[] o = r.fn().apply(out != null ? out : bytes, l);
                     status.put(r.key(), o != null ? "on" : "failed: method not found");
-                    if (o != null) { out = o; if (r.addsFields()) ADDED.add(id); }
+                    if (o != null) { out = o; applied.add(id); if (r.addsFields()) ADDED.add(id); }
                 } catch (Throwable t) { status.put(r.key(), "failed: " + t); Log.say("fastTransform " + r.key() + " " + t); }
             }
             return out;

@@ -794,4 +794,114 @@ final class BootRewrites {
         return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("copyPALtoRGBA") && x.methodType().equalsString("(Ljava/nio/ByteBuffer;[B)V"), ct));
     }
+
+    static final String SPRITEMGR = "zombie/iso/sprite/IsoSpriteManager", MAINSCREEN = "zombie/gameStates/MainScreenState";
+
+    /**
+     * E5 tileDefPreload (1/4), IsoWorld: init asks TileDefs.install right after it takes the world's sprite manager (the astore_3 after
+     * getstatic IsoSpriteManager.instance that follows the Dispose) and jumps over the stock block to the point after loadModTileDefs;
+     * LoadTileDefinitionsPropertyStrings' DoFrameReady goes through TileDefs.frameReady; setOpenDoorProperties reads TileDefs.managerFor(instance).
+     */
+    static byte[] tileWorld(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(ISOWORLD)) return null;
+        ClassDesc td = ClassDesc.of("pzbutter.TileDefs"), world = ClassDesc.of("zombie.iso.IsoWorld"), mgr = ClassDesc.of("zombie.iso.sprite.IsoSpriteManager"), core = ClassDesc.of("zombie.core.Core");
+        int[] seen = {0, 0, 0, 0};
+        java.lang.classfile.CodeTransform init = new java.lang.classfile.CodeTransform() {
+            boolean afterInstance;
+            java.lang.classfile.Label skip;
+            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) {
+                if (e instanceof java.lang.classfile.PseudoInstruction) { cb.with(e); return; }
+                boolean was = afterInstance;
+                afterInstance = e instanceof java.lang.classfile.instruction.FieldInstruction f && f.opcode() == java.lang.classfile.Opcode.GETSTATIC
+                    && f.name().equalsString("instance") && f.owner().asInternalName().equals(SPRITEMGR);
+                cb.with(e);
+                if (was && skip == null && e instanceof java.lang.classfile.instruction.StoreInstruction s && s.slot() == 3 && s.typeKind() == java.lang.classfile.TypeKind.REFERENCE) {
+                    skip = cb.newLabel(); seen[0]++;
+                    cb.aload(0).aload(3).invokestatic(td, "install", MethodTypeDesc.of(ConstantDescs.CD_boolean, world, mgr)).ifne(skip);
+                }
+                if (skip != null && e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.name().equalsString("loadModTileDefs")) { cb.labelBinding(skip); seen[1]++; }
+            }
+        };
+        java.lang.classfile.CodeTransform pump = new java.lang.classfile.CodeTransform() {
+            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) {
+                if (e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.name().equalsString("DoFrameReady") && i.owner().asInternalName().equals("zombie/core/Core")) {
+                    cb.invokestatic(td, "frameReady", MethodTypeDesc.of(ConstantDescs.CD_void, core)); seen[2]++; return;
+                }
+                cb.with(e);
+            }
+        };
+        java.lang.classfile.CodeTransform door = new java.lang.classfile.CodeTransform() {
+            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) {
+                cb.with(e);
+                if (e instanceof java.lang.classfile.instruction.FieldInstruction f && f.opcode() == java.lang.classfile.Opcode.GETSTATIC && f.name().equalsString("instance")
+                        && f.owner().asInternalName().equals(SPRITEMGR)) { cb.invokestatic(td, "managerFor", MethodTypeDesc.of(mgr, mgr)); seen[3]++; }
+            }
+        };
+        ClassTransform body = (cb, e) -> {
+            if (e instanceof java.lang.classfile.MethodModel mm && mm.code().isPresent()) {
+                String n = mm.methodName().stringValue();
+                java.lang.classfile.CodeTransform c = n.equals("init") && mm.methodType().stringValue().equals("()V") ? init
+                    : n.equals("LoadTileDefinitionsPropertyStrings") ? pump : n.equals("setOpenDoorProperties") ? door : null;
+                if (c != null) { cb.transformMethod(mm, java.lang.classfile.MethodTransform.transformingCode(c)); return; }
+            }
+            cb.with(e);
+        };
+        try {
+            byte[] out = WorkerTransform.classFile(loader).transformClass(m, body);
+            return seen[0] == 1 && seen[1] == 1 && seen[2] == 1 && seen[3] == 1 ? out : null;
+        } catch (RuntimeException ex) {
+            return null;
+        }
+    }
+
+    /** E5 (2/4), IsoSpriteManager.AddSprite(String, int): the LoadSingleTexture call becomes TileDefs.loadTexture(sprite, name, this). */
+    static byte[] tileSprites(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(SPRITEMGR)) return null;
+        ClassDesc td = ClassDesc.of("pzbutter.TileDefs"), sprite = ClassDesc.of("zombie.iso.sprite.IsoSprite"), mgr = ClassDesc.of("zombie.iso.sprite.IsoSpriteManager"),
+            tex = ClassDesc.of("zombie.core.textures.Texture");
+        int[] seen = {0};
+        java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
+            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) {
+                if (e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.name().equalsString("LoadSingleTexture") && i.owner().asInternalName().equals("zombie/iso/sprite/IsoSprite")) {
+                    cb.aload(0).invokestatic(td, "loadTexture", MethodTypeDesc.of(tex, sprite, ConstantDescs.CD_String, mgr)); seen[0]++; return;
+                }
+                cb.with(e);
+            }
+        };
+        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+            x -> x.methodName().equalsString("AddSprite") && x.methodType().equalsString("(Ljava/lang/String;I)Lzombie/iso/sprite/IsoSprite;"), ct));
+        return seen[0] == 1 ? out : null;
+    }
+
+    /** E5 (3/4), MainScreenState.update starts with TileDefs.bindSome. */
+    static byte[] tileMenu(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(MAINSCREEN)) return null;
+        ClassDesc td = ClassDesc.of("pzbutter.TileDefs");
+        int[] seen = {0};
+        java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
+            @Override public void atStart(java.lang.classfile.CodeBuilder cb) { cb.invokestatic(td, "bindSome", MethodTypeDesc.of(ConstantDescs.CD_void)); seen[0]++; }
+            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) { cb.with(e); }
+        };
+        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+            x -> x.methodName().equalsString("update") && x.methodType().stringValue().startsWith("()"), ct));
+        return seen[0] == 1 ? out : null;
+    }
+
+    /** E5 (4/4), GameWindow.enter starts with TileDefs.start. */
+    static byte[] tileStart(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(GW)) return null;
+        ClassDesc td = ClassDesc.of("pzbutter.TileDefs");
+        int[] seen = {0};
+        java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
+            @Override public void atStart(java.lang.classfile.CodeBuilder cb) { cb.invokestatic(td, "start", MethodTypeDesc.of(ConstantDescs.CD_void)); seen[0]++; }
+            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) { cb.with(e); }
+        };
+        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+            x -> x.methodName().equalsString("enter") && x.methodType().equalsString("()V"), ct));
+        return seen[0] == 1 ? out : null;
+    }
 }
