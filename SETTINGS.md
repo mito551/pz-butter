@@ -375,6 +375,8 @@ Off by default until a frame-log test sets a default.
 | `treeBakeDirect` | With treesInChunkTexture: baked trees draw through the plain sprite path, not the tree batch (JUMBO trees beside buildings are not dropped). |
 | `stencilMaskProgram` | Binds the default shader program (through ShaderHelper) just before the cutaway stencil mask is drawn. |
 | `weatherNoGlGet` | Weather particles read the bound program from ShaderHelper's record instead of a driver query (fallback to the query when unknown). |
+| `puddleCache` | A chunk level's wet-ground vertices are packed once and kept; each frame only the lights, the camera jiggle and the depth are patched. Same picture; needs a restart. |
+| `puddleCacheFrames` | With puddleCache: the most frames a kept block lives before it is built again (spread over the chunks; 1 = stock cost). |
 
 ### Dev keys
 

@@ -253,4 +253,50 @@ final class BakeRewrites {
         byte[] out = on(cf, loader, "zombie/iso/weather/fx/WeatherParticleDrawer", "render", "()V", ct);
         return out != null && seen[0] >= 1 ? out : null;
     }
+
+    private static final String LEVELS_CLS = "zombie/iso/fboRenderChunk/FBORenderLevels";
+
+    /**
+     * puddleCache (1/2), renderPuddles: after the guards and the top level are known (the second store to local 3, the label behind it), a true from
+     * PuddleCache.render(onScreenChunks, player, maxZ) ends the method.
+     */
+    static byte[] puddleEntry(byte[] cf, ClassLoader loader) {
+        int[] stores = {0}, injected = {0};
+        boolean[] armed = {false};
+        ClassDesc cell = ClassDesc.of("zombie.iso.fboRenderChunk.FBORenderCell"), per = ClassDesc.of("zombie.iso.fboRenderChunk.FBORenderCell$PerPlayerData");
+        CodeTransform ct = (cb, e) -> {
+            if (armed[0] && e instanceof java.lang.classfile.Instruction) {
+                armed[0] = false;
+                injected[0]++;
+                cb.aload(0);
+                cb.getfield(cell, "perPlayerData", per.arrayType());
+                cb.iload(1);
+                cb.aaload();
+                cb.getfield(per, "onScreenChunks", ClassDesc.of("java.util.ArrayList"));
+                cb.iload(1);
+                cb.iload(3);
+                cb.invokestatic(ClassDesc.of("pzbutter.PuddleCache"), "render",
+                    MethodTypeDesc.of(ConstantDescs.CD_boolean, ClassDesc.of("java.util.ArrayList"), ConstantDescs.CD_int, ConstantDescs.CD_int));
+                cb.ifThen(b -> b.return_());
+            }
+            cb.with(e);
+            if (e instanceof java.lang.classfile.instruction.StoreInstruction s && s.slot() == 3 && s.typeKind() == java.lang.classfile.TypeKind.INT && ++stores[0] == 2) armed[0] = true;
+        };
+        byte[] out = on(cf, loader, CELL, "renderPuddles", "(I)V", ct);
+        return out != null && injected[0] == 1 ? out : null;
+    }
+
+    /** puddleCache (2/2), FBORenderLevels.clearCachedSquares(level): PuddleCache.invalidate(this, level) first. */
+    static byte[] puddleClear(byte[] cf, ClassLoader loader) {
+        int[] first = {0};
+        CodeTransform ct = (cb, e) -> {
+            if (first[0]++ == 0) {
+                cb.aload(0);
+                cb.iload(1);
+                cb.invokestatic(ClassDesc.of("pzbutter.PuddleCache"), "invalidate", MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_Object, ConstantDescs.CD_int));
+            }
+            cb.with(e);
+        };
+        return on(cf, loader, LEVELS_CLS, "clearCachedSquares", "(I)V", ct);
+    }
 }

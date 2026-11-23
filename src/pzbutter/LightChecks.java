@@ -45,6 +45,7 @@ final class LightChecks {
         CutawayReach.init();
         TreeDirect.init();
         ProgramGuards.init();
+        PuddleCache.init();
         if (Settings.enabled) initHandles();
     }
 

@@ -1,0 +1,226 @@
+package pzbutter;
+
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.util.Random;
+
+/** Phase G: puddleCache against the game's own RenderData.addSquare. */
+final class WeatherTest {
+    private WeatherTest() {}
+
+    static void run() {
+        rebuildTriggers();
+        expiryStaggered();
+        chunkReuseDrops();
+        invalidateMarksLevelPair();
+        puddleCacheResetsOnWorldExit();
+        cachedBytesEqualStockPack();
+        patchAppliesLightsJiggleDepth();
+        rewrites();
+    }
+
+    static void rebuildTriggers() {
+        assert !PuddleCache.rebuild(5, 5, 7L, 7L, false, 10, 20) : "nothing changed";
+        assert PuddleCache.rebuild(6, 5, 7L, 7L, false, 10, 20) : "size";
+        assert PuddleCache.rebuild(5, 5, 8L, 7L, false, 10, 20) : "cutaway mask";
+        assert PuddleCache.rebuild(5, 5, 7L, 7L, true, 10, 20) : "bake";
+        assert PuddleCache.rebuild(5, 5, 7L, 7L, false, 20, 20) && !PuddleCache.rebuild(5, 5, 7L, 7L, false, 19, 20) : "expiry frame";
+    }
+
+    static void expiryStaggered() {
+        java.util.HashSet<Long> seen = new java.util.HashSet<>();
+        for (int wx = 0; wx < 8; wx++) for (int wy = 0; wy < 8; wy++) {
+            long e = PuddleCache.expiry(100, 60, wx, wy, 0);
+            assert e >= 130 && e <= 160 : "between half and all of the interval: " + e;
+            seen.add(e);
+        }
+        assert seen.size() > 10 : "spread over chunks, not one frame: " + seen.size();
+        assert PuddleCache.expiry(5, 1, 3, 4, 0) == 6 : "interval 1: the next frame";
+    }
+
+    static void chunkReuseDrops() {
+        PuddleCache.reset();
+        Object lv = new Object(), other = new Object();
+        PuddleCache.batch(lv, 0);
+        PuddleCache.batch(lv, 1);
+        PuddleCache.batch(other, 0);
+        PuddleCache.chunkReused(lv);
+        assert PuddleCache.batches() == 1 : "a recycled chunk's render levels lose every batch, others keep theirs";
+        PuddleCache.reset();
+    }
+
+    static void invalidateMarksLevelPair() {
+        PuddleCache.reset();
+        Object lv = new Object();
+        var b0 = PuddleCache.batch(lv, 2);
+        var b1 = PuddleCache.batch(lv, 3);
+        var b2 = PuddleCache.batch(lv, 4);
+        b0.dirty = b1.dirty = b2.dirty = false;
+        PuddleCache.invalidate(lv, 3);
+        assert b0.dirty && b1.dirty && !b2.dirty : "clearCachedSquares clears a level pair";
+        PuddleCache.invalidate(new Object(), 3);
+        PuddleCache.reset();
+    }
+
+    static void puddleCacheResetsOnWorldExit() {
+        PuddleCache.reset();
+        PuddleCache.batch(new Object(), 0);
+        PuddleCache.reset();
+        assert PuddleCache.batches() == 0;
+    }
+
+    // ---- against the game's classes ----
+
+    private static Object newRenderData() throws Exception {
+        Class<?> rd = Class.forName("zombie.iso.IsoPuddles$RenderData");
+        Constructor<?> c = rd.getDeclaredConstructor();
+        c.setAccessible(true);
+        return c.newInstance();
+    }
+
+    private static Object get(Object o, String f) throws Exception {
+        Field x = o.getClass().getDeclaredField(f);
+        x.setAccessible(true);
+        return x.get(o);
+    }
+
+    private static void fill(Random r, float[] a) { for (int i = 0; i < a.length; i++) a[i] = r.nextFloat() * 100 - 20; }
+
+    private static zombie.iso.IsoPuddlesGeometry geometry(Random r, int x, int y, int z) throws Exception {
+        var g = new zombie.iso.IsoPuddlesGeometry();
+        for (String n : new String[] {"pdne", "pdnw", "pda", "pnon", "x", "y"}) {
+            Field f = zombie.iso.IsoPuddlesGeometry.class.getDeclaredField(n);
+            f.setAccessible(true);
+            fill(r, (float[]) f.get(g));
+        }
+        Field cf = zombie.iso.IsoPuddlesGeometry.class.getDeclaredField("color");
+        cf.setAccessible(true);
+        int[] col = (int[]) cf.get(g);
+        for (int i = 0; i < 4; i++) col[i] = r.nextInt();
+        var sq = new zombie.iso.IsoGridSquare(null, null, x, y, z);
+        Field sf = zombie.iso.IsoPuddlesGeometry.class.getDeclaredField("square");
+        sf.setAccessible(true);
+        sf.set(g, sq);
+        return g;
+    }
+
+    /** Drives the stock packer for the same frame state the patch gets. */
+    private static void frameState(PuddleCache.Fr f) {
+        var st = zombie.iso.IsoCamera.frameState;
+        st.playerIndex = 0;
+        st.camCharacterX = f.charX;
+        st.camCharacterY = f.charY;
+        var cam = zombie.iso.IsoCamera.cameras[0];
+        cam.zoom = 1.0f;
+        cam.fixJigglyModelsX = f.jx;
+        cam.fixJigglyModelsY = f.jy;
+        cam.fixJigglyModelsSquareX = f.jsx;
+        cam.fixJigglyModelsSquareY = f.jsy;
+    }
+
+    private static PuddleCache.Batch batchOf(zombie.iso.IsoPuddlesGeometry[] gs) throws Exception {
+        PuddleCache.bind();
+        assert PuddleCache.ready() : "handles bound";
+        var b = new PuddleCache.Batch();
+        int n = gs.length;
+        b.n = n;
+        b.geos = gs;
+        b.xs = new float[n][]; b.ys = new float[n][]; b.colors = new int[n][];
+        b.sx = new int[n]; b.sy = new int[n]; b.sz = new int[n];
+        b.block = new float[n * 32];
+        for (int i = 0; i < n; i++) {
+            var g = gs[i];
+            PuddleCache.fixed(b, i, (float[]) get(g, "pdne"), (float[]) get(g, "pdnw"), (float[]) get(g, "pda"), (float[]) get(g, "pnon"),
+                (float[]) get(g, "x"), (float[]) get(g, "y"), (int[]) get(g, "color"), (zombie.iso.IsoGridSquare) get(g, "square"));
+        }
+        return b;
+    }
+
+    static void cachedBytesEqualStockPack() {
+        try {
+            Random r = new Random(7);
+            var gs = new zombie.iso.IsoPuddlesGeometry[5];
+            for (int i = 0; i < gs.length; i++) gs[i] = geometry(r, r.nextInt(200) - 50, r.nextInt(200) - 50, i % 3);
+            var f = new PuddleCache.Fr();
+            f.jx = 0.37f; f.jy = -0.62f; f.jsx = 0.125f; f.jsy = -0.25f; f.charX = 123.7f; f.charY = 98.2f;
+            frameState(f);
+            Object rd = newRenderData();
+            Method add = rd.getClass().getDeclaredMethod("addSquare", int.class, zombie.iso.IsoPuddlesGeometry.class, Class.forName("zombie.tileDepth.TileSeamManager$Tiles"));
+            add.setAccessible(true);
+            for (var g : gs) add.invoke(rd, ((zombie.iso.IsoGridSquare) get(g, "square")).z, g, null);
+            float[] stock = (float[]) get(rd, "data");
+            var b = batchOf(gs);
+            PuddleCache.patch(b, f, -1);
+            for (int i = 0; i < gs.length * 32; i++)
+                assert Float.floatToRawIntBits(stock[i]) == Float.floatToRawIntBits(b.block[i]) : "slot " + i + " (square " + i / 32 + ", vertex " + (i % 32) / 8 + ", slot " + i % 8 + "): stock " + stock[i] + " cached " + b.block[i];
+            // lights off: every vertex colour reads -1
+            frameState(f);
+            boolean wasDebug = zombie.core.Core.debug;
+            zombie.core.Core.debug = true;   // the option reads false outside debug
+            zombie.debug.DebugOptions.instance.fboRenderChunk.nolighting.setValue(true);
+            Object rd2 = newRenderData();
+            for (var g : gs) add.invoke(rd2, ((zombie.iso.IsoGridSquare) get(g, "square")).z, g, null);
+            f.noLight = true;
+            b = batchOf(gs);
+            PuddleCache.patch(b, f, -1);
+            float[] stock2 = (float[]) get(rd2, "data");
+            zombie.debug.DebugOptions.instance.fboRenderChunk.nolighting.setValue(false);
+            zombie.core.Core.debug = wasDebug;
+            for (int i = 0; i < gs.length * 32; i++)
+                assert Float.floatToRawIntBits(stock2[i]) == Float.floatToRawIntBits(b.block[i]) : "nolighting slot " + i + " stock " + Float.floatToRawIntBits(stock2[i]) + " cached " + Float.floatToRawIntBits(b.block[i]) + " option " + zombie.debug.DebugOptions.instance.fboRenderChunk.nolighting.getValue();
+        } catch (Exception e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    static void patchAppliesLightsJiggleDepth() {
+        try {
+            Random r = new Random(11);
+            var gs = new zombie.iso.IsoPuddlesGeometry[3];
+            for (int i = 0; i < gs.length; i++) gs[i] = geometry(r, 40 + i, 60 - i, 0);
+            var b = batchOf(gs);
+            var f = new PuddleCache.Fr();
+            f.jx = 0.5f; f.jy = 0.25f; f.jsx = 0.0f; f.jsy = 0.0f; f.charX = 50.5f; f.charY = 50.5f;
+            PuddleCache.patch(b, f, -1);
+            float[] first = b.block.clone();
+            // the lights change: only the colour slots move
+            int[] col = (int[]) get(gs[1], "color");
+            col[2] ^= 0x00ff00ff;
+            PuddleCache.patch(b, f, -1);
+            for (int i = 0; i < first.length; i++) {
+                boolean colour = i % 8 == 6;
+                boolean changed = Float.floatToRawIntBits(first[i]) != Float.floatToRawIntBits(b.block[i]);
+                assert changed == (colour && i / 32 == 1 && (i % 32) / 8 == 2) : "only square 1 vertex 2's light moved, slot " + i;
+            }
+            // the jiggle moves: x and y follow it, the depth follows the square jiggle
+            float[] before = b.block.clone();
+            f.jx = 0.75f; f.jsx = 0.125f;
+            PuddleCache.patch(b, f, -1);
+            for (int i = 0; i < before.length; i++) {
+                int slot = i % 8;
+                if (slot == 4) assert b.block[i] - before[i] == 0.25f : "x follows the jiggle";
+                if (slot == 5) assert b.block[i] == before[i] : "y did not move";
+                if (slot == 7) assert b.block[i] != before[i] : "depth follows the square jiggle";
+            }
+            // nothing moved: the depth is not computed again (a poisoned slot survives)
+            b.block[7] = 12345f;
+            PuddleCache.patch(b, f, -1);
+            assert b.block[7] == 12345f : "same camera tile and jiggle: depth kept";
+            f.charX = 80.5f;
+            PuddleCache.patch(b, f, -1);
+            assert b.block[7] != 12345f : "a camera tile change recomputes it";
+        } catch (Exception e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    static void rewrites() {
+        var cl = ClassLoader.getSystemClassLoader();
+        byte[] e = BakeRewrites.puddleEntry(FastTest.bytes(BakeRewrites.CELL + ".class"), cl);
+        assert e != null && ZombieMemoTest.verified(e);
+        byte[] c = BakeRewrites.puddleClear(FastTest.bytes("zombie/iso/fboRenderChunk/FBORenderLevels.class"), cl);
+        assert c != null && ZombieMemoTest.verified(c);
+        assert BakeRewrites.puddleEntry(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null && BakeRewrites.puddleClear(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null;
+    }
+}
