@@ -56,6 +56,25 @@ final class ChunkTrees {
         return !wasBaked && nowBakeable && !fading;
     }
 
+    /**
+     * F7 treeCutawayReach: whether a tree's sprite box (the game's isInStencil box around the square's screen position: x +- 64, y - 192 .. y + 64)
+     * comes within margin pixels of a marked box {x1, y1, x2, y2} of one cutaway mask.
+     */
+    static boolean reaches(float sx, float sy, int[][] marked, int margin) {
+        for (int[] b : marked)
+            if (sx + 64 + margin > b[0] && sx - 64 - margin < b[2] && sy + 64 + margin > b[1] && sy - 192 - margin < b[3]) return true;
+        return false;
+    }
+
+    /** The marked texels' box of a mask given its alpha plane (0..255, row major): alpha above the game's 0.1 alpha test marks a texel; null when none. */
+    static int[] markedBox(byte[] alpha, int w, int h) {
+        int x1 = w, y1 = h, x2 = -1, y2 = -1;
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+                if ((alpha[y * w + x] & 0xFF) > 25) { if (x < x1) x1 = x; if (x > x2) x2 = x; if (y < y1) y1 = y; if (y > y2) y2 = y; }
+        return x2 < 0 ? null : new int[] {x1, y1, x2 + 1, y2 + 1};
+    }
+
     static boolean testStencil(boolean cut, int sqX, int sqY, int camX, int camY, boolean camSquare) {
         return cut || (sqX >= camX && sqY >= camY && camSquare);
     }

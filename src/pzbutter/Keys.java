@@ -430,6 +430,8 @@ final class Keys {
         r.key("devTlOrderCheck", FLAG, "false", CLIENT, false, "devTlOrderCheck: diagnostic with translucentOrderCache; every reuse also recomputes the stock merge and sort and logs (first 10) any difference.");
         r.key("treeRebakeLazy", FLAG, "false", CLIENT, false, "treeRebakeLazy: with treesInChunkTexture, a tree that turns see-through or fades only dirties its chunk texture when it leaves the bake; fade starts and ends that do not change whether the bake holds it are skipped, and a tree returning to the bake is drawn per frame until the next check, then the chunk is redrawn once.");
         r.key("treeRebakeLingerMs", NUM, "0", CLIENT, false, "treeRebakeLingerMs: with treeRebakeLazy, how long a tree returning to the bake stays per frame before its chunk is redrawn (0 = until the next check; long waits measured slower).");
+        r.key("treeCutawayReach", FLAG, "false", CLIENT, false, "treeCutawayReach: with treeRebakeLazy and treesInChunkTexture, a tree the cutaway would make see-through stays in the chunk texture until its sprite box comes within treeCutawayReachPx of the cutaway mask's marked area; far trees are drawn as opaque ones. Off while wind sprite effects are on.");
+        r.key("treeCutawayReachPx", NUM, "256", CLIENT, false, "treeCutawayReachPx: with treeCutawayReach, the margin in pixels (at tile scale 2) around the cutaway mask inside which a tree leaves the chunk texture, so its redraw finishes before the cutaway reaches it.");
         r.reserved("serverPathfinding", SERVER);
         r.reserved("serverSqliteAsyncSave", SERVER);
         r.reserved("serverUdpBuffers", SERVER);

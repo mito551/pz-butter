@@ -79,6 +79,7 @@ final class Rewrites {
         ALL.add(new R("zoomRetain", LightRewrites.CELL, false, BakeRewrites::zoomLevel));
         ALL.add(new R("translucentOrderCache", LightRewrites.CELL, false, BakeRewrites::translucentOrder));
         ALL.add(new R("treeRebakeLazy", LightRewrites.CELL, false, BakeRewrites::treeLazy));
+        ALL.add(new R("treeCutawayReach", LightRewrites.CELL, false, BakeRewrites::reach));
         ALL.add(new R("depthMapFast", BootRewrites.TDT, false, BootRewrites::depthLoad));
         ALL.add(new R("pngPaethFast", BootRewrites.PNG, false, BootRewrites.both(BootRewrites::paeth, BootRewrites::palette)));
         ALL.add(new R("packIndex", BootRewrites.TPD, false, BootRewrites::packIndex));

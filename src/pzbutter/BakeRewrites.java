@@ -173,4 +173,19 @@ final class BakeRewrites {
         if (one == null || before[0] != 1 || changed[0] != 2 || neighbour[0] != 1) return null;
         return on(one, loader, CELL, "checkChunksWithTrees", "(I)V", b);
     }
+
+    /** treeCutawayReach: every ireturn of isTranslucentTree becomes CutawayReach.filter(result, tree). */
+    static byte[] reach(byte[] cf, ClassLoader loader) {
+        int[] seen = {0};
+        CodeTransform ct = (cb, e) -> {
+            if (e instanceof java.lang.classfile.instruction.ReturnInstruction r && r.opcode() == java.lang.classfile.Opcode.IRETURN) {
+                seen[0]++;
+                cb.aload(1);
+                cb.invokestatic(ClassDesc.of("pzbutter.CutawayReach"), "filter", MethodTypeDesc.of(ConstantDescs.CD_boolean, ConstantDescs.CD_boolean, ConstantDescs.CD_Object));
+            }
+            cb.with(e);
+        };
+        byte[] out = on(cf, loader, CELL, "isTranslucentTree", "(Lzombie/iso/IsoObject;)Z", ct);
+        return out != null && seen[0] >= 2 ? out : null;
+    }
 }

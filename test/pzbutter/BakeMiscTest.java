@@ -20,6 +20,7 @@ final class BakeMiscTest {
         chunkReuseClears();
         outOfRangeIndexStock();
         lazyFlipTable();
+        reachBoxTests();
         rewrites();
     }
 
@@ -80,6 +81,9 @@ final class BakeMiscTest {
         byte[] tl = BakeRewrites.treeLazy(FastTest.bytes(BakeRewrites.CELL + ".class"), cl);
         assert tl != null && ZombieMemoTest.verified(tl);
         assert BakeRewrites.treeLazy(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null;
+        byte[] rc = BakeRewrites.reach(FastTest.bytes(BakeRewrites.CELL + ".class"), cl);
+        assert rc != null && ZombieMemoTest.verified(rc);
+        assert BakeRewrites.reach(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null;
         assert BakeRewrites.zoomCheck(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null && BakeRewrites.zoomLevel(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null;
     }
 
@@ -201,5 +205,38 @@ final class BakeMiscTest {
         assert !ChunkTrees.lingers(true, true, false) && !ChunkTrees.lingers(false, true, true) && !ChunkTrees.lingers(false, false, false);
         TreeLazy.reset();
         assert !TreeLazy.lingering(new Object()) && !TreeLazy.lingering(null);
+    }
+
+    static void reachBoxTests() {
+        int[][] box = {{1000, 500, 1200, 650}};
+        // a tree 400 px left of the box: not within 256 (box x-64..x+64 -> right edge at 336 + 256 < 1000)
+        assert !ChunkTrees.reaches(200, 600, box, 256);
+        assert ChunkTrees.reaches(200, 600, box, 800) : "a big margin reaches";
+        assert ChunkTrees.reaches(1100, 600, box, 0) : "inside";
+        assert ChunkTrees.reaches(1263, 600, box, 0) && !ChunkTrees.reaches(1265, 600, box, 0) : "the box edge is exclusive at x + 64";
+        assert ChunkTrees.reaches(1100, 500 + 192 + 60, box, 0) == (500 + 192 + 60 - 192 < 650) : "vertical: the sprite reaches up 192";
+        assert !ChunkTrees.reaches(0, 0, new int[0][], 256) : "no mask drawn: nothing reaches";
+        // the marked box of an alpha plane: texels above 25
+        byte[] a = new byte[10 * 8];
+        assert ChunkTrees.markedBox(a, 10, 8) == null;
+        a[2 * 10 + 3] = (byte) 200; a[5 * 10 + 7] = (byte) 26; a[1 * 10 + 1] = 25;
+        assert java.util.Arrays.equals(ChunkTrees.markedBox(a, 10, 8), new int[] {3, 2, 8, 6}) : "alpha 25 is not marked, 26 is";
+        // the unread mask counts as its whole area; a read one is scaled by 2 and moved to its area
+        var as = java.util.List.of(new int[] {100, 200, 300, 400, 100, 100});
+        var old = CutawayReach.areas; int[] b = CutawayReach.boxes[0];
+        try {
+            CutawayReach.areas = () -> as;
+            CutawayReach.boxes[0] = null;
+            assert java.util.Arrays.equals(CutawayReach.marked()[0], new int[] {100, 200, 300, 400});
+            CutawayReach.boxes[0] = new int[] {10, 20, 30, 40, 100, 100};
+            assert java.util.Arrays.equals(CutawayReach.marked()[0], new int[] {120, 240, 160, 280});
+        } finally { CutawayReach.areas = old; CutawayReach.boxes[0] = b; }
+        boolean on = CutawayReach.on;
+        try {
+            CutawayReach.on = false;
+            assert CutawayReach.filter(true, new Object()) && !CutawayReach.filter(false, new Object()) : "off: stock answer";
+            CutawayReach.on = true;
+            assert !CutawayReach.filter(false, new Object()) && CutawayReach.filter(true, "not a tree") : "a non-tree and a stock false pass through";
+        } finally { CutawayReach.on = on; }
     }
 }

@@ -42,6 +42,7 @@ final class LightChecks {
         ZoomRetain.init();
         TranslucentOrder.init();
         TreeLazy.init();
+        CutawayReach.init();
         if (Settings.enabled) initHandles();
     }
 

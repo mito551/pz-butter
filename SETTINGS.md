@@ -370,6 +370,8 @@ Off by default until a frame-log test sets a default.
 | `translucentOrderCache` | Keeps a chunk level's merged, sorted translucent-pass square order and reuses it while the three input lists are unchanged. |
 | `treeRebakeLazy` | With treesInChunkTexture: a tree's flips only dirty its chunk texture when it leaves the bake; a returning tree is drawn per frame until the next check. |
 | `treeRebakeLingerMs` | With treeRebakeLazy: how long a returning tree stays per frame (0 = next check). |
+| `treeCutawayReach` | With treeRebakeLazy and treesInChunkTexture: a see-through tree stays baked until its sprite box nears the cutaway mask's marked area. |
+| `treeCutawayReachPx` | With treeCutawayReach: the margin in pixels at tile scale 2. |
 
 ### Dev keys
 
