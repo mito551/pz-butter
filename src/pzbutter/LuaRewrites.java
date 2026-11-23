@@ -139,7 +139,9 @@ final class LuaRewrites {
                 cb.with(e);
             }
         };
-        return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("addJavaConverter") && x.methodType().equalsString(desc), ct));
+        if (out != null) LuaConvert.armed = true;
+        return out;
     }
 }

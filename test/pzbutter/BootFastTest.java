@@ -168,7 +168,7 @@ final class BootFastTest {
             var fast = BootFast.precompiledLoad(new java.io.StringReader(LUA[i]), name, null, null).prototype;
             assert dump(stock).equals(dump(fast)) : "chunk " + i;
         }
-        assert BootFast.precompileStats().startsWith(LUA.length + " hits") || BootFast.precompileStats().contains(" hits") : BootFast.precompileStats();
+        assert BootFast.precompileStats().startsWith(LUA.length + " hits") : BootFast.precompileStats();
     }
 
     static void precompileChangedFileMisses() throws Exception {
@@ -635,7 +635,14 @@ final class BootFastTest {
         assert !BootFast.autoContinue(true, true, false, 99, true, true, true);
     }
 
+    static void promptGate() {
+        BootFast.noIntro = false;
+        assert BootFast.promptReady(true, true, false, 0, false) && !BootFast.promptReady(true, true, true, 5, false) && BootFast.promptReady(true, true, true, 33, false) && BootFast.promptReady(true, true, true, 0, true);
+        assert !BootFast.promptReady(false, true, false, 99, true) && !BootFast.promptReady(true, false, false, 99, true) : "the stock gate: loading done and a player";
+    }
+
     static void gateRewrites() {
+        promptGate();
         var cl = ClassLoader.getSystemClassLoader();
         byte[] a = BootRewrites.introWait(FastTest.bytes(BootRewrites.GLS + ".class"), cl);
         assert a != null && ZombieMemoTest.verified(a);
@@ -691,10 +698,11 @@ final class BootFastTest {
             java.nio.file.Files.write(java.nio.file.Path.of(name), new byte[100]);
             BootFast.packRecord(name, 1, 5, 50);
             BootFast.packSave(name);
-            assert !java.nio.file.Files.exists(d.resolve("x.pack.idx")) : "version 1 packs get no index";
+            try (var s = java.nio.file.Files.list(d)) { assert s.noneMatch(p -> p.getFileName().toString().endsWith(".idx")) : "version 1 packs get no index"; }
             BootFast.packRecord(name, 0, 5, 50);
             BootFast.packSave(name);
-            assert java.nio.file.Files.exists(d.resolve("x.pack.idx")) && BootFast.packEnd(name, 5) == 50;
+            assert BootFast.packEnd(name, 5) == 50;
+            try (var s = java.nio.file.Files.list(d)) { assert s.anyMatch(p -> p.getFileName().toString().endsWith("-x.pack.idx")) : "the index name carries a hash of the pack's path"; }
         } finally { BootFast.packDir = saved; }
     }
 

@@ -46,6 +46,11 @@ final class BootRewrites {
 
     static final String GW = "zombie/GameWindow";
 
+    /** Two passes over one class as one rewrite: both apply or neither does (a half-applied key would leave the game inconsistent). */
+    static java.util.function.BiFunction<byte[], ClassLoader, byte[]> both(java.util.function.BiFunction<byte[], ClassLoader, byte[]> a, java.util.function.BiFunction<byte[], ClassLoader, byte[]> b) {
+        return (cf, l) -> { byte[] x = a.apply(cf, l); return x == null ? null : b.apply(x, l); };
+    }
+
     /**
      * E1 bootPump: GameWindow.init starts the pump, initFonts pauses it around its own loop, mainThreadStart stops it after enter().
      * Each of the three methods gets exactly one change; any other shape returns null.
@@ -69,11 +74,11 @@ final class BootRewrites {
         };
         java.lang.classfile.CodeTransform start = new java.lang.classfile.CodeTransform() {
             @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) {
-                cb.with(e);
                 if (e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.name().equalsString("enter") && i.owner().asInternalName().equals(GW)) {
-                    cb.invokestatic(bf, "pumpStop", v);
+                    cb.invokestatic(bf, "pumpStop", v);   // enter() pumps the file system itself (ModelManager.create), so the pump is gone before it
                     seen[2]++;
                 }
+                cb.with(e);
             }
         };
         ClassTransform body = (cb, e) -> {
@@ -331,7 +336,15 @@ final class BootRewrites {
                     cb.getstatic(self, "worldVersionError", ConstantDescs.CD_boolean).getstatic(self, "unexpectedError", ConstantDescs.CD_boolean)
                       .getstatic(self, "playerWrongIP", ConstantDescs.CD_boolean).getstatic(self, "convertingWorld", ConstantDescs.CD_boolean)
                       .invokestatic(bf, "blackFrame", MethodTypeDesc.of(ConstantDescs.CD_boolean, ConstantDescs.CD_boolean, ConstantDescs.CD_boolean, ConstantDescs.CD_boolean, ConstantDescs.CD_boolean))
-                      .ifeq(cont)
+                      .ifeq(cont);
+                    // update() waits for showedClickToSkip, which only the stock prompt drawing sets: set it when the stock gate would draw the prompt
+                    java.lang.classfile.Label noPrompt = cb.newLabel();
+                    cb.getstatic(self, "done", ConstantDescs.CD_boolean).getstatic(self, "playerCreated", ConstantDescs.CD_boolean).getstatic(self, "newGame", ConstantDescs.CD_boolean)
+                      .aload(0).getfield(self, "time", ConstantDescs.CD_float)
+                      .invokestatic(core, "getInstance", MethodTypeDesc.of(core)).invokevirtual(core, "isTutorial", MethodTypeDesc.of(ConstantDescs.CD_boolean))
+                      .invokestatic(bf, "promptReady", MethodTypeDesc.of(ConstantDescs.CD_boolean, ConstantDescs.CD_boolean, ConstantDescs.CD_boolean, ConstantDescs.CD_boolean, ConstantDescs.CD_float, ConstantDescs.CD_boolean))
+                      .ifeq(noPrompt).iconst_1().putstatic(self, "showedClickToSkip", ConstantDescs.CD_boolean).labelBinding(noPrompt);
+                    cb
                       .invokestatic(core, "getInstance", MethodTypeDesc.of(core)).invokevirtual(core, "EndFrameUI", MethodTypeDesc.of(ConstantDescs.CD_void))
                       .iload(6).putstatic(ui, "useUiFbo", ConstantDescs.CD_boolean).return_().labelBinding(cont);
                 }
@@ -609,6 +622,7 @@ final class BootRewrites {
             cb.with(e);
         };
         byte[] out = WorkerTransform.classFile(loader).transformClass(m, t);
+        if (seen[0] == 1) BootFast.animLocked = true;
         return seen[0] == 1 ? out : null;
     }
 

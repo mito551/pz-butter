@@ -129,6 +129,7 @@ public final class BootFast {
 
     /** FileTask_LoadAnimation.loadX / loadFBX entry: the stored clips as a scene the game applies as it applies an import, or null (import as stock). */
     public static Object clipLookup(String fileName, Object anim, char kind) {
+        logStatsLater();
         try {
             var dir = clipDir.get();
             String sk = skeletonOf(anim);
@@ -233,7 +234,6 @@ public final class BootFast {
     private static final java.util.concurrent.ConcurrentHashMap<java.io.File, String> PRE_KEYS = new java.util.concurrent.ConcurrentHashMap<>();
 
     private static void preSubmit(java.io.File f, java.util.concurrent.FutureTask<se.krka.kahlua.vm.Prototype> task) {
-        preQueue.add(new Object[] {f, task});
         prePool.execute(() -> {
             task.run();
             try {
@@ -245,8 +245,6 @@ public final class BootFast {
             }
         });
     }
-
-    private static final java.util.concurrent.ConcurrentLinkedQueue<Object[]> preQueue = new java.util.concurrent.ConcurrentLinkedQueue<>();
 
     /** LuaCompiler.loadis(Reader, name, src, env): the cached prototype for these characters, or the same compile the game does. */
     public static se.krka.kahlua.vm.LuaClosure precompiledLoad(java.io.Reader r, String name, String src, se.krka.kahlua.vm.KahluaTable env) throws java.io.IOException {
@@ -296,14 +294,29 @@ public final class BootFast {
             var files = luaFiles(dirs);
             precompileFiles(files);
             Log.say("lua precompile: " + files.size() + " files queued");
+            logStatsLater();
         } catch (Throwable t) {
             Log.say("lua precompile: " + t);
         }
     }
 
+    private static boolean statsScheduled;
+
+    /** One line with the precompile and clip-cache counters, 90 s after the boot work started. */
+    static synchronized void logStatsLater() {
+        if (statsScheduled) return;
+        statsScheduled = true;
+        Thread t = new Thread(() -> {
+            try { Thread.sleep(90_000); } catch (InterruptedException e) { return; }
+            Log.say("boot caches: lua precompile " + precompileStats() + "; anim clips " + clipStats());
+        }, "PZButter-boot-stats");
+        t.setDaemon(true);
+        t.start();
+    }
+
     static String precompileStats() { return preHits + " hits, " + preMisses + " misses, " + PRE.size() + " unused"; }
 
-    static void resetPrecompile() { PRE.clear(); preHits.set(0); preMisses.set(0); preQueue.clear(); PRE_KEYS.clear(); }
+    static void resetPrecompile() { PRE.clear(); preHits.set(0); preMisses.set(0); PRE_KEYS.clear(); }
 
     // ---- E12 mipmapArrays ----
 
@@ -465,6 +478,11 @@ public final class BootFast {
     }
 
     static boolean blackFrame(boolean enabled, boolean mp, boolean dialogOrError) { return enabled && !mp && !dialogOrError; }
+
+    /** The stock click-to-start gate of render: loading done, player created, and (not a new game, or the intro is over, or a tutorial; or noIntroWait). */
+    public static boolean promptReady(boolean done, boolean playerCreated, boolean newGame, float introTime, boolean tutorial) {
+        return done && playerCreated && (!newGame || introTime >= 33.0f || tutorial || (noIntro && !multiplayer()));
+    }
 
     /** IngameState.enter's UIManager.FadeIn(0.35): the fade is cancelled and the lighting thread runs at 240 fps for three seconds. */
     public static void worldFadeIn(double seconds) {
@@ -631,7 +649,7 @@ public final class BootFast {
 
     static final String[] TILE_PACKS = {"Tiles2x", "Overlays2x", "JumboTrees2x", "JumboTreesBigs2x", "Tiles2x.floor", "B42ChunkCaching2x", "B42ChunkCaching2x.floor", "Clock2x"};
     private static final java.util.Set<String> PACKS_DONE = java.util.concurrent.ConcurrentHashMap.newKeySet();
-    private static volatile boolean depthStarted;
+    private static volatile boolean depthDone, mapDone, seamDone;
 
     /** The flags GameWindow.enter computes for the packs: compression bit, plus 64; the ".floor" packs lose bit 4. */
     static int packFlags(String pack, boolean compression) {
@@ -641,28 +659,36 @@ public final class BootFast {
 
     /** A LoadTexturePack call of enter(): a pack the early path already registered is not registered again. */
     public static void loadPackOnce(String name, int flags) {
-        if (PACKS_DONE.add(name)) zombie.GameWindow.LoadTexturePack(name, flags);
+        if (PACKS_DONE.contains(name)) return;
+        zombie.GameWindow.LoadTexturePack(name, flags);
+        PACKS_DONE.add(name);   // only once it worked: a failed pack is tried again by enter()
     }
 
     /** The GameWindow.initShared hook: the packs in stock order, then the depth-map managers (which queue the 218 decodes). */
     public static void earlyTilePacks() {
+        pumpPause(true);   // the depth manager adds file tasks that the pump's finishes would count down at the same time
         try {
             boolean c = zombie.core.textures.TextureID.useCompression;
             for (String p : TILE_PACKS) loadPackOnce(p, packFlags(p, c));
-            depthStarted = true;
-            zombie.tileDepth.TileDepthTextureManager.getInstance().init();
-            zombie.tileDepth.TileDepthMapManager.instance.init();
-            zombie.tileDepth.TileSeamManager.instance.init();
+            // enter() builds the pack lookup right after its LoadTexturePack calls; the depth maps resolve their tiles through it
+            boolean ignore = zombie.core.textures.TexturePackPage.ignoreWorldItemTextures;
+            zombie.core.textures.TexturePackPage.ignoreWorldItemTextures = false;
+            try { zombie.GameWindow.setTexturePackLookup(); } finally { zombie.core.textures.TexturePackPage.ignoreWorldItemTextures = ignore; }
+            zombie.tileDepth.TileDepthTextureManager.getInstance().init(); depthDone = true;
+            zombie.tileDepth.TileDepthMapManager.instance.init(); mapDone = true;
+            zombie.tileDepth.TileSeamManager.instance.init(); seamDone = true;
         } catch (Throwable t) {
-            Log.say("early tile packs: " + t);
+            Log.say("early tile packs: " + t);   // what did not finish is done by enter() as stock
+        } finally {
+            pumpPause(false);
         }
     }
 
-    public static void depthInit(zombie.tileDepth.TileDepthTextureManager m) { if (!depthStarted) m.init(); }
-    public static void mapInit(zombie.tileDepth.TileDepthMapManager m) { if (!depthStarted) m.init(); }
-    public static void seamInit(zombie.tileDepth.TileSeamManager m) { if (!depthStarted) m.init(); }
+    public static void depthInit(zombie.tileDepth.TileDepthTextureManager m) { if (!depthDone) m.init(); }
+    public static void mapInit(zombie.tileDepth.TileDepthMapManager m) { if (!mapDone) m.init(); }
+    public static void seamInit(zombie.tileDepth.TileSeamManager m) { if (!seamDone) m.init(); }
 
-    static void resetEarlyPacks() { PACKS_DONE.clear(); depthStarted = false; }
+    static void resetEarlyPacks() { PACKS_DONE.clear(); depthDone = mapDone = seamDone = false; }
 
     // The sprite window: IsoWorld.init disposes and refills the sprite maps; a depth-map finish (which walks them) that arrives meanwhile waits for the next pump.
     private static volatile boolean windowOpen;
@@ -744,21 +770,28 @@ public final class BootFast {
 
     // ---- E2 earlyModels, E3 preloadAnimSets ----
 
+    /** Set when the GetAnimationSet lock rewrite applied: the preload thread only runs with it. */
+    static volatile boolean animLocked;
+
     static final String[] ANIM_SETS = {"player", "zombie", "player-vehicle", "zombie-crawler"};
     private static Thread animThread;
 
     /** The GameWindow.initShared hook (after SpriteModelManager.init): ModelManager.create now, and the animation sets when preloadAnimSets is on. */
     public static void earlyModels() {
+        pumpPause(true);   // create() pumps the file system on this thread
         try {
             zombie.core.skinnedmodel.ModelManager.instance.create();   // create() returns at once when it already ran, so enter()'s own call is a no-op
             if (Settings.flag("preloadAnimSets")) startAnimSets();
         } catch (Throwable t) {
             Log.say("early models: " + t);
+        } finally {
+            pumpPause(false);
         }
     }
 
     /** Parses the four animation-set trees on a daemon thread (a second call does nothing). */
     public static void startAnimSets() {
+        if (!animLocked) return;
         startAnimSets(name -> zombie.core.skinnedmodel.advancedanimation.AnimationSet.GetAnimationSet(name, false));
     }
 
@@ -959,7 +992,7 @@ public final class BootFast {
         if (p == null) {
             java.io.File f = new java.io.File(filename);
             java.nio.file.Path dir = packDir.get();
-            p = dir == null ? new PackIndex(java.nio.file.Path.of(filename + ".idx"), -1, -1) : PackIndex.open(dir.resolve(f.getName() + ".idx"), f.length(), f.lastModified());
+            p = dir == null ? new PackIndex(java.nio.file.Path.of(filename + ".idx"), -1, -1) : PackIndex.open(dir.resolve(Long.toHexString(CacheDir.hash64(f.getAbsolutePath(), 0x6A09E667F3BCC908L)) + "-" + f.getName() + ".idx"), f.length(), f.lastModified());
             if (dir == null) p.dirty = false;
             PACKS.put(filename, p);
         }

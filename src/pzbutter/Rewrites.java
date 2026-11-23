@@ -54,24 +54,21 @@ final class Rewrites {
         ALL.add(new R("chunkGridFollowView", StreamRewrites.CHUNKMAP, false, StreamRewrites::followView));
         ALL.add(new R("chunkHandoffSlackWork", StreamRewrites.CHUNKMAP, false, StreamRewrites::handoffGate));
         ALL.add(new R("depthMapFast", BootRewrites.TDT, false, BootRewrites::depthLoad));
-        ALL.add(new R("pngPaethFast", BootRewrites.PNG, false, BootRewrites::paeth));
-        ALL.add(new R("pngPaethFast", BootRewrites.PNG, false, BootRewrites::palette));
+        ALL.add(new R("pngPaethFast", BootRewrites.PNG, false, BootRewrites.both(BootRewrites::paeth, BootRewrites::palette)));
         ALL.add(new R("packIndex", BootRewrites.TPD, false, BootRewrites::packIndex));
         ALL.add(new R("noIntroWait", BootRewrites.GLS, false, BootRewrites::introWait));
         ALL.add(new R("noClickToStart", BootRewrites.GLS, false, BootRewrites::noClick));
         ALL.add(new R("bootPump", BootRewrites.GW, false, BootRewrites::bootPump));
-        ALL.add(new R("earlyModels", BootRewrites.GW, false, BootRewrites::earlyModels));
         ALL.add(new R("preloadAnimSets", BootRewrites.GW, false, BootRewrites::animSetStart));
         ALL.add(new R("preloadAnimSets", BootRewrites.GLS, false, BootRewrites::animSetJoin));
         ALL.add(new R("preloadAnimSets", BootRewrites.ANIMSET, false, BootRewrites::animSetLock));
         ALL.add(new R("parallelDepthMaps", BootRewrites.LOADTASK, false, BootRewrites::depthTask));
-        ALL.add(new R("earlyTilePacks", BootRewrites.GW, false, BootRewrites::earlyPacks));
-        ALL.add(new R("earlyTilePacks", BootRewrites.GW, false, BootRewrites::packsOnce));
+        ALL.add(new R("earlyTilePacks", BootRewrites.GW, false, BootRewrites.both(BootRewrites::earlyPacks, BootRewrites::packsOnce)));
+        ALL.add(new R("earlyModels", BootRewrites.GW, false, BootRewrites::earlyModels));   // applied after the tile packs' pass, so its call comes first
         ALL.add(new R("earlyTilePacks", BootRewrites.TDM, false, BootRewrites::finishDefer));
         ALL.add(new R("earlyTilePacks", BootRewrites.ISOWORLD, false, BootRewrites::spriteWindow));
         ALL.add(new R("bodyAtlasPrewarm", BootRewrites.ISOWORLD, false, BootRewrites::prewarm));
-        ALL.add(new R("fmodAsync", BootRewrites.GW, false, BootRewrites::fmodStart));
-        ALL.add(new R("fmodAsync", BootRewrites.GW, false, BootRewrites::fmodJoin));
+        ALL.add(new R("fmodAsync", BootRewrites.GW, false, BootRewrites.both(BootRewrites::fmodStart, BootRewrites::fmodJoin)));
         ALL.add(new R("shaderWarmup", BootRewrites.GLS, false, BootRewrites::shaderWarmup));
         ALL.add(new R("noLoadingScreen", BootRewrites.GLS, false, BootRewrites::blackFrame));
         ALL.add(new R("noLoadingScreen", BootRewrites.INGAME, false, BootRewrites::noFade));
