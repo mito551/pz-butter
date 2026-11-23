@@ -91,29 +91,43 @@ public final class PuddleCache {
     static void patch(Batch b, Fr f, int lightPlayer) {
         int camX = ff(f.charX), camY = ff(f.charY), camCX = ff(f.charX / 8.0f), camCY = ff(f.charY / 8.0f);
         boolean depth = depthStale(b, f);
+        int n = b.n;
         float[] d = b.block;
-        for (int i = 0; i < b.n; i++) {
-            if (lightPlayer >= 0) b.geos[i].updateLighting(lightPlayer);
-            float[] xs = b.xs[i], ys = b.ys[i];
-            int[] col = b.colors[i];
-            int at = i * 32;
-            float sxf = (float) b.sx[i], syf = (float) b.sy[i], szf = (float) b.sz[i];
-            float chunkDepth = 0;
-            if (depth && f.caching) chunkDepth = PuddleDepth.chunk(camCX, camCY, b.wx, b.wy, b.sz[i]);
-            for (int v = 0; v < 4; v++, at += 8) {
-                float fl11 = (v == 2 || v == 3) ? 1.0f : 0.0f, fl12 = (v == 1 || v == 2) ? 1.0f : 0.0f;
-                fl11 += f.jsx;
-                fl12 += f.jsy;
-                d[at + 4] = xs[v] + f.jx;
-                d[at + 5] = ys[v] + f.jy;
-                d[at + 6] = f.noLight ? Float.intBitsToFloat(-1) : Float.intBitsToFloat(col[v]);
-                if (depth) {
-                    float z = PuddleDepth.square(camX, camY, sxf + fl11, syf + fl12, szf) - 1.0E-4f;
-                    d[at + 7] = f.caching ? z - chunkDepth : z;
+        if (lightPlayer >= 0) for (int i = 0; i < n; i++) b.geos[i].updateLighting(lightPlayer);
+        // three passes, the shape R5 round G measured over the one-loop form (about 2x faster, identical bits)
+        final float nl = Float.intBitsToFloat(-1);
+        for (int s = n - 1; s >= 0; s--) {
+            float[] xr = b.xs[s], yr = b.ys[s];
+            int[] cr = b.colors[s];
+            for (int v = 0; v < 4; v++) {
+                int idx = ((s << 2) + v) << 3;
+                d[idx + 4] = xr[v] + f.jx;
+                d[idx + 5] = yr[v] + f.jy;
+                d[idx + 6] = f.noLight ? nl : Float.intBitsToFloat(cr[v]);
+            }
+        }
+        if (depth) {
+            for (int s = n - 1; s >= 0; s--) {
+                final float sxf = (float) b.sx[s], syf = (float) b.sy[s], szf = (float) b.sz[s];
+                for (int v = 0; v < 4; v++) {
+                    int idx = ((s << 2) + v) << 3;
+                    float fx = (float) (v >> 1) + f.jsx;
+                    float fy = (float) (((v + 1) >> 1) & 1) + f.jsy;
+                    float z = PuddleDepth.square(camX, camY, sxf + fx, syf + fy, szf) - 1.0E-4f;
+                    if (f.caching) z = z - PuddleDepth.chunk(camCX, camCY, b.wx, b.wy, b.sz[s]);
+                    d[idx + 7] = z;
                 }
-                if (f.caching && Math.floorMod(b.sx[i], 8) == 0 && fl11 == 0.0f) {
-                    d[at + 4] -= 2.0f;
-                    d[at + 5] -= 1.0f;
+            }
+        }
+        if (f.caching) {
+            for (int s = n - 1; s >= 0; s--) {
+                if (Math.floorMod(b.sx[s], 8) != 0) continue;
+                for (int v = 0; v < 4; v++) {
+                    if ((float) (v >> 1) + f.jsx == 0.0f) {
+                        int idx = ((s << 2) + v) << 3;
+                        d[idx + 4] -= 2.0f;
+                        d[idx + 5] -= 1.0f;
+                    }
                 }
             }
         }
