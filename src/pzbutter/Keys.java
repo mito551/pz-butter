@@ -438,6 +438,7 @@ final class Keys {
         r.key("devGlStateCheck", FLAG, "false", CLIENT, false, "devGlStateCheck: diagnostic with weatherNoGlGet; each read also asks the driver and the first 10 disagreements are logged and counted.");
         r.key("puddleCache", FLAG, "false", CLIENT, false, "puddleCache: a chunk level's wet-ground vertices are packed once and kept; each frame the kept block is copied and only the lights, the camera jiggle and the depth are patched, instead of walking and packing every puddle square again. The picture is the same. Needs a restart.");
         r.key("puddleCacheFrames", NUM, "60", CLIENT, false, "puddleCacheFrames: with puddleCache, a kept block is built again after at most this many frames (spread over the chunks; 1 builds every frame, which is the stock cost).");
+        r.key("puddleVbo", FLAG, "false", CLIENT, false, "puddleVbo: with puddleCache, each chunk level's puddle squares sit in a GPU buffer of their own that is uploaded only when its lights or depth change; the camera's sub-pixel jiggle is a shift of the puddle projection instead of a change to every vertex. The picture is the same. Needs a restart.");
         r.reserved("serverPathfinding", SERVER);
         r.reserved("serverSqliteAsyncSave", SERVER);
         r.reserved("serverUdpBuffers", SERVER);

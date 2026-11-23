@@ -46,6 +46,7 @@ final class LightChecks {
         TreeDirect.init();
         ProgramGuards.init();
         PuddleCache.init();
+        PuddleVbo.init();
         if (Settings.enabled) initHandles();
     }
 

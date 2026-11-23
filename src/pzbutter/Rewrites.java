@@ -83,6 +83,7 @@ final class Rewrites {
         ALL.add(new R("treeBakeDirect", LightRewrites.CELL, false, BakeRewrites::treeDirect));
         ALL.add(new R("puddleCache", LightRewrites.CELL, false, BakeRewrites::puddleEntry));
         ALL.add(new R("puddleCache", "zombie/iso/fboRenderChunk/FBORenderLevels", false, BakeRewrites::puddleClear));
+        ALL.add(new R("puddleVbo", "zombie/iso/IsoPuddles", false, BootRewrites.both(BakeRewrites::puddleGeometry, BakeRewrites::puddleProjection)));
         ALL.add(new R("stencilMaskProgram", LightRewrites.CELL, false, BakeRewrites::stencilProgram));
         ALL.add(new R("weatherNoGlGet", "zombie/iso/weather/fx/WeatherParticleDrawer", false, BakeRewrites::weatherProgram));
         ALL.add(new R("depthMapFast", BootRewrites.TDT, false, BootRewrites::depthLoad));

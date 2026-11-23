@@ -299,4 +299,45 @@ final class BakeRewrites {
         };
         return on(cf, loader, LEVELS_CLS, "clearCachedSquares", "(I)V", ct);
     }
+
+    private static final String PUDDLES_CLS = "zombie/iso/IsoPuddles";
+
+    /**
+     * puddleVbo (1/2), IsoPuddles.puddlesGeometry(start, count): a true from PuddleVbo.draw(start, count) restores the sprite ring's buffers (the
+     * stock tail) and returns before the stock loop.
+     */
+    static byte[] puddleGeometry(byte[] cf, ClassLoader loader) {
+        int[] first = {0};
+        ClassDesc sr = ClassDesc.of("zombie.core.SpriteRenderer"), ring = ClassDesc.of("zombie.core.SpriteRenderer$RingBuffer");
+        CodeTransform ct = (cb, e) -> {
+            if (first[0]++ == 0) {
+                cb.iload(1);
+                cb.iload(2);
+                cb.invokestatic(ClassDesc.of("pzbutter.PuddleVbo"), "draw", MethodTypeDesc.of(ConstantDescs.CD_boolean, ConstantDescs.CD_int, ConstantDescs.CD_int));
+                cb.ifThen(b -> {
+                    b.getstatic(sr, "ringBuffer", ring);
+                    b.iconst_1();
+                    b.putfield(ring, "restoreVbos", ConstantDescs.CD_boolean);
+                    b.return_();
+                });
+            }
+            cb.with(e);
+        };
+        return on(cf, loader, PUDDLES_CLS, "puddlesGeometry", "(II)V", ct);
+    }
+
+    /** puddleVbo (2/2), IsoPuddles.puddlesProjection(matrix): PuddleVbo.jiggle(matrix) before the return. */
+    static byte[] puddleProjection(byte[] cf, ClassLoader loader) {
+        int[] seen = {0};
+        CodeTransform ct = (cb, e) -> {
+            if (e instanceof java.lang.classfile.instruction.ReturnInstruction r && r.opcode() == java.lang.classfile.Opcode.RETURN) {
+                seen[0]++;
+                cb.aload(1);
+                cb.invokestatic(ClassDesc.of("pzbutter.PuddleVbo"), "jiggle", MethodTypeDesc.of(ConstantDescs.CD_void, ClassDesc.of("org.joml.Matrix4f")));
+            }
+            cb.with(e);
+        };
+        byte[] out = on(cf, loader, PUDDLES_CLS, "puddlesProjection", "(Lorg/joml/Matrix4f;)V", ct);
+        return out != null && seen[0] == 1 ? out : null;
+    }
 }

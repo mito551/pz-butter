@@ -17,6 +17,12 @@ final class WeatherTest {
         puddleCacheResetsOnWorldExit();
         cachedBytesEqualStockPack();
         patchAppliesLightsJiggleDepth();
+        reuploadTriggers();
+        clamp64();
+        emptyFrameDropped();
+        planStartsAreVirtual();
+        jiggleFoldedMatrix();
+        segFreezesBlock();
         rewrites();
     }
 
@@ -221,6 +227,82 @@ final class WeatherTest {
         assert e != null && ZombieMemoTest.verified(e);
         byte[] c = BakeRewrites.puddleClear(FastTest.bytes("zombie/iso/fboRenderChunk/FBORenderLevels.class"), cl);
         assert c != null && ZombieMemoTest.verified(c);
+        byte[] pg = BakeRewrites.puddleGeometry(FastTest.bytes("zombie/iso/IsoPuddles.class"), cl);
+        assert pg != null && ZombieMemoTest.verified(pg);
+        byte[] pp = BakeRewrites.puddleProjection(FastTest.bytes("zombie/iso/IsoPuddles.class"), cl);
+        assert pp != null && ZombieMemoTest.verified(pp);
+        byte[] both = BakeRewrites.puddleProjection(pg, cl);
+        assert both != null && ZombieMemoTest.verified(both) : "both on IsoPuddles";
+        assert BakeRewrites.puddleGeometry(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null && BakeRewrites.puddleProjection(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null;
         assert BakeRewrites.puddleEntry(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null && BakeRewrites.puddleClear(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null;
+    }
+
+    static void reuploadTriggers() {
+        assert !PuddleVbo.reupload(false, false, false, false) : "nothing moved: the buffer stays";
+        assert PuddleVbo.reupload(true, false, false, false) : "first use / rebuilt";
+        assert PuddleVbo.reupload(false, true, false, false) : "a vertex light changed";
+        assert PuddleVbo.reupload(false, false, true, false) : "camera tile or square jiggle changed the depth";
+        assert PuddleVbo.reupload(false, false, false, true) : "the lighting debug option flipped";
+    }
+
+    static void clamp64() {
+        assert PuddleVbo.clamp(64) == 64 && PuddleVbo.clamp(65) == 64 && PuddleVbo.clamp(1000) == 64 && PuddleVbo.clamp(3) == 3;
+    }
+
+    static void emptyFrameDropped() {
+        var plan = new PuddleVbo.Plan();
+        assert plan.endLevel() == -1 && plan.lastCount == 0 : "no batches: no command";
+        assert PuddleVbo.emptyFrame(0) && !PuddleVbo.emptyFrame(1);
+    }
+
+    static void planStartsAreVirtual() {
+        var plan = new PuddleVbo.Plan();
+        var b = new PuddleCache.Batch();
+        plan.level(new PuddleVbo.Seg(b, new float[64], 1, 2));
+        plan.level(new PuddleVbo.Seg(b, new float[96], 1, 3));
+        int s0 = plan.endLevel();
+        plan.level(new PuddleVbo.Seg(b, new float[32], 1, 1));
+        int s1 = plan.endLevel();
+        assert s0 == PuddleVbo.VBASE && s1 == PuddleVbo.VBASE + 5 : "starts count squares from the virtual base: " + s0 + " " + s1;
+        assert plan.at(s0).length == 2 && plan.at(s1).length == 1 && plan.at(7) == null;
+    }
+
+    static void jiggleFoldedMatrix() {
+        var proj = new org.joml.Matrix4f().setOrtho(100f, 1380f, 820f, 100f, -1f, 1f);
+        float jx = 0.37f, jy = -0.62f;
+        var folded = PuddleVbo.fold(new org.joml.Matrix4f(proj), jx, jy);
+        for (float[] p : new float[][] {{250f, 300f}, {-30f, 99.5f}, {1200f, 700.25f}}) {
+            var viaMatrix = new org.joml.Vector4f(p[0], p[1], 0f, 1f).mul(folded);
+            var shifted = new org.joml.Vector4f(p[0] + jx, p[1] + jy, 0f, 1f).mul(proj);
+            assert Math.abs(viaMatrix.x - shifted.x) < 1e-5f && Math.abs(viaMatrix.y - shifted.y) < 1e-5f : "folded vertex lands where the shifted one does";
+        }
+    }
+
+    /** What the game thread hands over is a copy: the next frame's patch of the batch's own block must not reach the render thread's data. */
+    static void segFreezesBlock() {
+        try {
+            Random r = new Random(5);
+            var gs = new zombie.iso.IsoPuddlesGeometry[2];
+            for (int i = 0; i < gs.length; i++) gs[i] = geometry(r, 10 + i, 20, 0);
+            var b = batchOf(gs);
+            var f = new PuddleCache.Fr();
+            f.charX = 30.5f; f.charY = 30.5f;
+            var stock = PuddleVbo.relight;
+            PuddleVbo.relight = (g, p) -> { };   // the lights are the test's own
+            try {
+            var s1 = PuddleVbo.seg(b, f, 0);
+            assert s1.version == 1 && s1.n == 2 && s1.snap.length == 64;
+            var s2 = PuddleVbo.seg(b, f, 0);
+            assert s2.version == 1 && s2.snap == s1.snap : "nothing moved: the same frozen block, no new upload";
+            ((int[]) get(gs[0], "color"))[1] ^= 1;
+            var s3 = PuddleVbo.seg(b, f, 0);
+            assert s3.version == 2 && s3.snap != s1.snap : "a light moved: a new block, the old one untouched";
+            f.charX = 31.5f;
+            var s4 = PuddleVbo.seg(b, f, 0);
+            assert s4.version == 3 : "a camera tile change re-uploads (depth)";
+            } finally { PuddleVbo.relight = stock; }
+        } catch (Exception e) {
+            throw new AssertionError(e);
+        }
     }
 }

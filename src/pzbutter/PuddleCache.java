@@ -70,16 +70,27 @@ public final class PuddleCache {
         int dCamX, dCamY, dCamCX, dCamCY;
         float dJsx, dJsy;
         boolean dCaching;
+        // puddleVbo: the frozen block the GPU copy is made from, its version, the lights it holds, and the render thread's buffer
+        float[] snap;
+        int version;
+        int[] lastCol;
+        boolean snapNoLight;
+        Object gpu;
     }
 
     /**
      * Fills the block's moving slots, in the order and with the arithmetic of RenderData.addSquare: x, y with the jiggle, the light, the depth (and the
      * x and y shift the chunk-texture mode gives a square on a chunk's west edge). Seam tiles are not part of this pass.
      */
+    /** The depth slots were last computed for another camera tile, square jiggle or render mode. */
+    static boolean depthStale(Batch b, Fr f) {
+        return !b.depthValid || b.dCamX != ff(f.charX) || b.dCamY != ff(f.charY) || b.dJsx != f.jsx || b.dJsy != f.jsy || b.dCaching != f.caching
+            || (f.caching && (b.dCamCX != ff(f.charX / 8.0f) || b.dCamCY != ff(f.charY / 8.0f)));
+    }
+
     static void patch(Batch b, Fr f, int lightPlayer) {
         int camX = ff(f.charX), camY = ff(f.charY), camCX = ff(f.charX / 8.0f), camCY = ff(f.charY / 8.0f);
-        boolean depth = !b.depthValid || b.dCamX != camX || b.dCamY != camY || b.dJsx != f.jsx || b.dJsy != f.jsy || b.dCaching != f.caching
-            || (f.caching && (b.dCamCX != camCX || b.dCamCY != camCY));
+        boolean depth = depthStale(b, f);
         float[] d = b.block;
         for (int i = 0; i < b.n; i++) {
             if (lightPlayer >= 0) b.geos[i].updateLighting(lightPlayer);
@@ -153,6 +164,7 @@ public final class PuddleCache {
     static void reset() {
         STORE.clear();
         frame = 0;
+        PuddleVbo.reset();
         broken = false;
     }
 
@@ -234,6 +246,10 @@ public final class PuddleCache {
             f.noLight = zombie.debug.DebugOptions.instance.fboRenderChunk.nolighting.getValue();
             frame++;
             added = new int[Math.min(maxZ + 1, LEVELS)];
+            int mainState = zombie.core.SpriteRenderer.instance.getMainStateIndex();
+            PuddleVbo.Plan plan = PuddleVbo.begin(mainState, st.playerIndex);
+            Fr still = null;
+            if (plan != null) { still = new Fr(); still.jsx = f.jsx; still.jsy = f.jsy; still.charX = f.charX; still.charY = f.charY; still.caching = f.caching; still.noLight = f.noLight; plan.jx = f.jx; plan.jy = f.jy; }
             for (int z = 0; z <= maxZ && z < LEVELS; z++) {
                 if (!levelOk(puddles, z)) continue;
                 int start = (int) RD_NUM.get(rd);
@@ -249,16 +265,24 @@ public final class PuddleCache {
                     Batch b = batch(lv, z);
                     if (rebuild(list.size(), b.size, mask, b.cutMask, b.dirty, frame, b.expiry)) build(b, list, cut, player, z, ch.wx, ch.wy, mask);
                     if (b.n == 0) continue;
+                    if (plan != null) { plan.level(PuddleVbo.seg(b, still, st.playerIndex)); continue; }
                     patch(b, f, f.noLight ? -1 : st.playerIndex);
                     append(rd, b.block, b.n, z);
                     added[z] += b.n;
                 }
+                if (plan != null) {
+                    int virtualStart = plan.endLevel();
+                    if (virtualStart >= 0) zombie.core.SpriteRenderer.instance.drawPuddles(st.playerIndex, z, virtualStart, plan.lastCount);
+                    continue;
+                }
                 int count = (int) RD_NUM.get(rd) - start;
                 if (count > 0) zombie.core.SpriteRenderer.instance.drawPuddles(st.playerIndex, z, start, count);
             }
+            if (plan != null) PuddleVbo.publish(mainState, st.playerIndex, plan);
             return true;
         } catch (Throwable t) {
             broken = true;
+            PuddleVbo.fail();
             Log.say("puddle cache: stopped (" + t + ")");
             try {
                 if (added != null && rd != null) {
@@ -319,6 +343,8 @@ public final class PuddleCache {
         b.sz = new int[n];
         b.block = new float[n * 32];
         b.depthValid = false;
+        b.snap = null;
+        b.lastCol = null;
         for (int i = 0; i < n; i++) {
             var g = b.geos[i];
             fixed(b, i, (float[]) G_PDNE.get(g), (float[]) G_PDNW.get(g), (float[]) G_PDA.get(g), (float[]) G_PNON.get(g),
