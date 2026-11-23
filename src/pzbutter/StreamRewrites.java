@@ -322,4 +322,94 @@ final class StreamRewrites {
             return null;
         }
     }
+
+    static final String ISOWORLD = "zombie/iso/IsoWorld", COMPARATOR = "zombie/iso/WorldStreamer$ChunkComparator", LIGHTING = "zombie/iso/LightingJNI";
+
+    /**
+     * D3 centerFirstLoad (1/4), IsoWorld.init: CenterFirst.centerSet runs before WorldStreamer.create; the streamer-idle wait asks
+     * CenterFirst.loadBusy(streamer) in place of isBusy.
+     */
+    static byte[] centerWorld(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(ISOWORLD)) return null;
+        ClassDesc cf = ClassDesc.of("pzbutter.CenterFirst"), ws = ClassDesc.of("zombie.iso.WorldStreamer");
+        int[] seen = {0, 0};
+        java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
+            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) {
+                if (e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.owner().asInternalName().equals(WSTREAMER)) {
+                    if (i.name().equalsString("create") && i.type().equalsString("()V")) { cb.invokestatic(cf, "centerSet", MethodTypeDesc.of(ConstantDescs.CD_void)); seen[0]++; }
+                    else if (i.name().equalsString("isBusy") && i.type().equalsString("()Z")) { cb.invokestatic(cf, "loadBusy", MethodTypeDesc.of(ConstantDescs.CD_boolean, ws)); seen[1]++; return; }
+                }
+                cb.with(e);
+            }
+        };
+        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+            x -> x.methodName().equalsString("init") && x.methodType().stringValue().startsWith("()V"), ct));
+        return seen[0] == 1 && seen[1] == 1 ? out : null;
+    }
+
+    /** D3 (2/4), WorldStreamer.ChunkComparator.init: CenterFirst.comparatorFill(pos) before its return. */
+    static byte[] centerComparator(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(COMPARATOR)) return null;
+        ClassDesc cf = ClassDesc.of("pzbutter.CenterFirst"), self = ClassDesc.of("zombie.iso.WorldStreamer$ChunkComparator"), vec = ClassDesc.of("zombie.iso.Vector2").arrayType();
+        int[] seen = {0};
+        java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
+            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) {
+                if (e instanceof java.lang.classfile.instruction.ReturnInstruction) {
+                    cb.aload(0).getfield(self, "pos", vec).invokestatic(cf, "comparatorFill", MethodTypeDesc.of(ConstantDescs.CD_void, vec)); seen[0]++;
+                }
+                cb.with(e);
+            }
+        };
+        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+            x -> x.methodName().equalsString("init") && x.methodType().equalsString("()V"), ct));
+        return seen[0] == 1 ? out : null;
+    }
+
+    /** D3 (3/4), IsoChunkMap.processAllLoadGridSquare: each "loadGridSquare.poll()" becomes CenterFirst.pollLoad(). */
+    static byte[] centerHandoff(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(CHUNKMAP)) return null;
+        ClassDesc cf = ClassDesc.of("pzbutter.CenterFirst");
+        int[] seen = {0};
+        java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
+            java.lang.classfile.CodeElement pending;
+            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) {
+                if (pending != null) {
+                    java.lang.classfile.CodeElement p = pending; pending = null;
+                    if (e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.name().equalsString("poll") && i.owner().asInternalName().equals("zombie/util/CappedConcurrentQueue")) {
+                        cb.invokestatic(cf, "pollLoad", MethodTypeDesc.of(ConstantDescs.CD_Object)); seen[0]++; return;
+                    }
+                    cb.with(p);
+                }
+                if (e instanceof java.lang.classfile.instruction.FieldInstruction f && f.opcode() == java.lang.classfile.Opcode.GETSTATIC && f.name().equalsString("loadGridSquare")) { pending = e; return; }
+                cb.with(e);
+            }
+            @Override public void atEnd(java.lang.classfile.CodeBuilder cb) { if (pending != null) { cb.with(pending); pending = null; } }
+        };
+        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+            x -> x.methodName().equalsString("processAllLoadGridSquare") && x.methodType().equalsString("()V"), ct));
+        return seen[0] == 2 ? out : null;
+    }
+
+    /** D3 (4/4), LightingJNI.update: the grid walk's IsoChunkMap.getChunk(x, y) becomes CenterFirst.lightChunk(map, x, y). */
+    static byte[] centerLighting(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(LIGHTING)) return null;
+        ClassDesc cf = ClassDesc.of("pzbutter.CenterFirst"), map = ClassDesc.of("zombie.iso.IsoChunkMap"), chunk = ClassDesc.of("zombie.iso.IsoChunk");
+        int[] seen = {0};
+        java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
+            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) {
+                if (e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.name().equalsString("getChunk") && i.owner().asInternalName().equals(CHUNKMAP)
+                        && i.type().equalsString("(II)Lzombie/iso/IsoChunk;")) {
+                    cb.invokestatic(cf, "lightChunk", MethodTypeDesc.of(chunk, map, ConstantDescs.CD_int, ConstantDescs.CD_int)); seen[0]++; return;
+                }
+                cb.with(e);
+            }
+        };
+        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+            x -> x.methodName().equalsString("update") && x.methodType().equalsString("()V"), ct));
+        return seen[0] == 1 ? out : null;
+    }
 }

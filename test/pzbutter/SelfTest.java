@@ -54,6 +54,7 @@ public final class SelfTest {
         LuaZombieTest.run();
         StreamFastTest.run();
         RecalcPoolTest.run();
+        CenterFirstTest.run();
         BootFastTest.run();
         TileDefsTest.run();
         ArgWritableTest.run();

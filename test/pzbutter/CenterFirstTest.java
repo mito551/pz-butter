@@ -1,0 +1,122 @@
+package pzbutter;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+final class CenterFirstTest {
+    private CenterFirstTest() {}
+
+    static void run() throws Exception {
+        nearestFirstOrder();
+        nearLoadedRadius3();
+        entryRadiusFilter();
+        pollDefersFarChunks();
+        centerFirstMpInert();
+        centerFirstResetsOnWorldExit();
+        rewrites();
+    }
+
+    static void nearestFirstOrder() {
+        for (int w : new int[] {7, 19, 25}) {
+            for (int cx : new int[] {0, w / 2, w - 1}) {
+                int[] o = CenterFirst.order(w, cx, w / 2);
+                assert o.length == w * w;
+                Set<Integer> seen = new HashSet<>();
+                long prev = -1; int prevIdx = -1;
+                for (int c : o) {
+                    assert seen.add(c);
+                    long dx = c % w - cx, dy = c / w - w / 2, d = dx * dx + dy * dy;
+                    assert d >= prev : "non-decreasing distance";
+                    if (d == prev) assert c > prevIdx : "ties keep the stock row order";
+                    prev = d; prevIdx = c;
+                }
+                assert o[0] == (w / 2) * w + cx : "the centre first";
+            }
+        }
+    }
+
+    static void nearLoadedRadius3() {
+        Set<Long> got = new HashSet<>();
+        for (int dy = -3; dy <= 3; dy++) for (int dx = -3; dx <= 3; dx++) got.add(CenterFirst.key(100 + dx, 200 + dy));
+        assert CenterFirst.nearLoaded(100, 200, 3, (x, y) -> true, (x, y) -> got.contains(CenterFirst.key(x, y)));
+        got.remove(CenterFirst.key(103, 203));
+        assert !CenterFirst.nearLoaded(100, 200, 3, (x, y) -> true, (x, y) -> got.contains(CenterFirst.key(x, y))) : "a corner missing";
+        assert CenterFirst.nearLoaded(100, 200, 3, (x, y) -> !(x == 103 && y == 203), (x, y) -> got.contains(CenterFirst.key(x, y))) : "an invalid chunk need not load";
+        assert !CenterFirst.nearLoaded(100, 200, 3, (x, y) -> false, (x, y) -> true) : "an invalid centre never passes";
+    }
+
+    static void entryRadiusFilter() {
+        assert CenterFirst.entryKeep(0, 0, 0) && !CenterFirst.entryKeep(1, 0, 0);
+        assert CenterFirst.entryKeep(-3, 3, 3) && !CenterFirst.entryKeep(4, 0, 3) && !CenterFirst.entryKeep(0, -4, 3);
+    }
+
+    static void pollDefersFarChunks() {
+        boolean on = CenterFirst.on; var poll = CenterFirst.poll; var add = CenterFirst.add; var coords = CenterFirst.coords; int r = CenterFirst.entryRadius;
+        List<long[]> queue = new ArrayList<>();
+        try {
+            CenterFirst.on = true; CenterFirst.entryRadius = 1;
+            CenterFirst.cx = 10; CenterFirst.cy = 10; CenterFirst.haveCenter = true;
+            CenterFirst.poll = () -> queue.isEmpty() ? null : queue.remove(0);
+            CenterFirst.add = c -> queue.add((long[]) c);
+            CenterFirst.coords = c -> CenterFirst.key((int) ((long[]) c)[0], (int) ((long[]) c)[1]);
+            for (int[] p : new int[][] {{10, 10}, {14, 10}, {11, 9}, {10, 13}, {9, 11}}) queue.add(new long[] {p[0], p[1]});
+            CenterFirst.enteredEarly = false; CenterFirst.entryDone = false;
+            assert ((long[]) CenterFirst.pollLoad())[0] == 10 : "stock before an early entry";
+            queue.add(0, new long[] {10, 10});
+            CenterFirst.enteredEarly = true;
+            List<Long> kept = new ArrayList<>();
+            for (Object c; (c = CenterFirst.pollLoad()) != null; ) kept.add(((long[]) c)[0] * 100 + ((long[]) c)[1]);
+            assert kept.equals(List.of(1010L, 1109L, 911L)) : kept;
+            assert queue.size() == 2 && queue.get(0)[0] == 14 && queue.get(1)[1] == 13 : "the far ones went back in order";
+            assert CenterFirst.entryDone;
+            assert CenterFirst.pollLoad() != null : "stock after the entry";
+        } finally {
+            CenterFirst.on = on; CenterFirst.poll = poll; CenterFirst.add = add; CenterFirst.coords = coords; CenterFirst.entryRadius = r; CenterFirst.reset();
+        }
+    }
+
+    static void centerFirstMpInert() {
+        boolean on = CenterFirst.on; var mp = CenterFirst.mp;
+        try {
+            CenterFirst.on = true; CenterFirst.mp = () -> true;
+            CenterFirst.centerSet();
+            assert !CenterFirst.haveCenter : "multiplayer: no centre";
+            var pos = new zombie.iso.Vector2[] {new zombie.iso.Vector2(-1, -1), new zombie.iso.Vector2(-1, -1)};
+            CenterFirst.comparatorFill(pos);
+            assert pos[0].x == -1.0f && pos[0].y == -1.0f : "stock order";
+        } finally { CenterFirst.on = on; CenterFirst.mp = mp; CenterFirst.reset(); }
+    }
+
+    static void centerFirstResetsOnWorldExit() {
+        boolean on = CenterFirst.on;
+        try {
+            CenterFirst.on = true;
+            CenterFirst.cx = 5; CenterFirst.cy = 6; CenterFirst.haveCenter = true; CenterFirst.enteredEarly = true; CenterFirst.entryDone = true;
+            var pos = new zombie.iso.Vector2[] {new zombie.iso.Vector2(-1, -1), new zombie.iso.Vector2(-1, -1), new zombie.iso.Vector2(-1, -1), new zombie.iso.Vector2(-1, -1)};
+            CenterFirst.comparatorFill(pos);
+            assert pos[0].x == 44.0f && pos[0].y == 52.0f : "the centre of the centre chunk";
+            pos[1].x = 3;
+            pos[0].x = -1; pos[0].y = -1;
+            CenterFirst.comparatorFill(pos);
+            assert pos[0].x == -1.0f : "a player position keeps stock";
+            CenterFirst.reset();
+            assert !CenterFirst.haveCenter && !CenterFirst.enteredEarly && !CenterFirst.entryDone;
+        } finally { CenterFirst.on = on; CenterFirst.reset(); }
+    }
+
+    static void rewrites() {
+        var cl = ClassLoader.getSystemClassLoader();
+        byte[] a = StreamRewrites.centerWorld(FastTest.bytes(StreamRewrites.ISOWORLD + ".class"), cl);
+        assert a != null && ZombieMemoTest.verified(a);
+        byte[] b = StreamRewrites.centerComparator(FastTest.bytes(StreamRewrites.COMPARATOR + ".class"), cl);
+        assert b != null && ZombieMemoTest.verified(b);
+        byte[] c = StreamRewrites.centerHandoff(FastTest.bytes(StreamRewrites.CHUNKMAP + ".class"), cl);
+        assert c != null && ZombieMemoTest.verified(c);
+        byte[] d = StreamRewrites.centerLighting(FastTest.bytes(StreamRewrites.LIGHTING + ".class"), cl);
+        assert d != null && ZombieMemoTest.verified(d);
+        byte[] other = FastTest.bytes("zombie/characters/IsoZombie.class");
+        assert StreamRewrites.centerWorld(other, cl) == null && StreamRewrites.centerComparator(other, cl) == null && StreamRewrites.centerHandoff(other, cl) == null && StreamRewrites.centerLighting(other, cl) == null;
+    }
+}

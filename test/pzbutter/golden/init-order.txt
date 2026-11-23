@@ -28,6 +28,7 @@ LuaPattern
 LuaZombie
 ChunkSlack
 RecalcPool
+CenterFirst
 BootFast
 TileDefs
 LuaTiming

@@ -411,6 +411,8 @@ final class Keys {
         r.key("workers", NUM, "0", CLIENT, false, "workers: with parallel, how many worker threads recalculate chunks while playing. 0 picks half the cores minus one (1 to 15). 1 keeps the stock single thread.");
         r.key("loadWorkers", NUM, "0", CLIENT, false, "loadWorkers: with parallel, how many worker threads recalculate chunks while the world loads. 0 picks half the cores (never fewer than workers).");
         r.key("tileDefPreload", FLAG, "false", CLIENT, false, "tileDefPreload: while the main menu is up, the game's and the mods' tile definitions are parsed on a background thread; the world load then skips that step (about 0.6 s). Used once per boot, only when the mod list and language are unchanged. Not in debug mode or multiplayer.");
+        r.key("centerFirstLoad", FLAG, "false", CLIENT, false, "centerFirstLoad: at a world load the chunks nearest the spawn load first, the loader stops waiting once the 7 x 7 chunks around it are in, and the rest of the grid keeps streaming while you play. Single player only.");
+        r.key("centerFirstEntryRadius", NUM, "3", CLIENT, false, "centerFirstEntryRadius: with centerFirstLoad, how many chunks around the spawn (0 to 3) are joined to the world before the first frame; the others are joined a few per frame.");
         r.reserved("serverPathfinding", SERVER);
         r.reserved("serverSqliteAsyncSave", SERVER);
         r.reserved("serverUdpBuffers", SERVER);

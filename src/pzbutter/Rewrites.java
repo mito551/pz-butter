@@ -55,6 +55,10 @@ final class Rewrites {
         ALL.add(new R("chunkHandoffSlackWork", StreamRewrites.CHUNKMAP, false, StreamRewrites::handoffGate));
         ALL.add(new R("parallel", StreamRewrites.ISOCHUNK, false, StreamRewrites::recalcChunk));
         ALL.add(new R("parallel", StreamRewrites.WSTREAMER, false, StreamRewrites::recalcStreamer));
+        ALL.add(new R("centerFirstLoad", StreamRewrites.ISOWORLD, false, StreamRewrites::centerWorld));
+        ALL.add(new R("centerFirstLoad", StreamRewrites.COMPARATOR, false, StreamRewrites::centerComparator));
+        ALL.add(new R("centerFirstLoad", StreamRewrites.CHUNKMAP, false, StreamRewrites::centerHandoff));
+        ALL.add(new R("centerFirstLoad", StreamRewrites.LIGHTING, false, StreamRewrites::centerLighting));
         ALL.add(new R("depthMapFast", BootRewrites.TDT, false, BootRewrites::depthLoad));
         ALL.add(new R("pngPaethFast", BootRewrites.PNG, false, BootRewrites.both(BootRewrites::paeth, BootRewrites::palette)));
         ALL.add(new R("packIndex", BootRewrites.TPD, false, BootRewrites::packIndex));

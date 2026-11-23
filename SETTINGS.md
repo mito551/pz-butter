@@ -353,6 +353,8 @@ Off by default until a frame-log test sets a default.
 | `workers` | With `parallel`, the number of worker threads that recalculate chunks while playing. 0 picks half the cores minus one, clamped to 1..15 and to the cores minus one; 1 keeps the stock single thread. Inspired by PZO. |
 | `loadWorkers` | With `parallel`, the number of worker threads while the world loads (the loader thread exists). 0 picks half the cores, never fewer than `workers`; the pool shrinks again after 10 s idle. Inspired by PZO. |
 | `tileDefPreload` | While the main menu is up, the game's and the mods' tile definitions (about 61,000 sprites) are parsed into a private sprite manager on a background thread; the menu binds their textures 4000 a frame. The first world load then skips its tile definition block: it binds the rest, moves the sprites into the world's manager and goes on. Used once per boot and only when the mod list and the language are unchanged; otherwise the stock block runs. Not in debug mode, multiplayer or on a server. Inspired by PZO. |
+| `centerFirstLoad` | At a world load the streamer's requests are ordered nearest the spawn chunk first, the loader stops waiting for the whole queue once the 7 x 7 chunks around the spawn are loaded, only the chunks within `centerFirstEntryRadius` of it are joined to the world before the first frame (the rest go back to the queue and are joined a few per frame), and the lighting engine is fed nearest-first for 20 s. Single player only. Inspired by PZO. |
+| `centerFirstEntryRadius` | With `centerFirstLoad`, the radius in chunks (0 to 3) joined before the first frame. Inspired by PZO. |
 
 ### Dev keys
 
