@@ -21,6 +21,7 @@ final class BakeMiscTest {
         outOfRangeIndexStock();
         lazyFlipTable();
         reachBoxTests();
+        treeDirectSwapsAndRestores();
         rewrites();
     }
 
@@ -84,6 +85,9 @@ final class BakeMiscTest {
         byte[] rc = BakeRewrites.reach(FastTest.bytes(BakeRewrites.CELL + ".class"), cl);
         assert rc != null && ZombieMemoTest.verified(rc);
         assert BakeRewrites.reach(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null;
+        byte[] td = BakeRewrites.treeDirect(FastTest.bytes(BakeRewrites.CELL + ".class"), cl);
+        assert td != null && ZombieMemoTest.verified(td);
+        assert BakeRewrites.treeDirect(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null;
         assert BakeRewrites.zoomCheck(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null && BakeRewrites.zoomLevel(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null;
     }
 
@@ -238,5 +242,21 @@ final class BakeMiscTest {
             CutawayReach.on = true;
             assert !CutawayReach.filter(false, new Object()) && CutawayReach.filter(true, "not a tree") : "a non-tree and a stock false pass through";
         } finally { CutawayReach.on = on; }
+    }
+
+    static void treeDirectSwapsAndRestores() {
+        Object[] cur = {"batch"};
+        var old = TreeDirect.holder; boolean on = TreeDirect.on;
+        try {
+            TreeDirect.holder = new TreeDirect.Holder() { public Object get() { return cur[0]; } public void set(Object o) { cur[0] = o; } };
+            TreeDirect.on = true;
+            TreeDirect.enter("not a tree");
+            assert cur[0].equals("batch") : "a non-tree keeps the batch";
+            TreeDirect.exit();
+            assert cur[0].equals("batch");
+            TreeDirect.on = false;
+            TreeDirect.enter(null);
+            assert cur[0].equals("batch");
+        } finally { TreeDirect.holder = old; TreeDirect.on = on; }
     }
 }

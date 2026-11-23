@@ -372,6 +372,7 @@ Off by default until a frame-log test sets a default.
 | `treeRebakeLingerMs` | With treeRebakeLazy: how long a returning tree stays per frame (0 = next check). |
 | `treeCutawayReach` | With treeRebakeLazy and treesInChunkTexture: a see-through tree stays baked until its sprite box nears the cutaway mask's marked area. |
 | `treeCutawayReachPx` | With treeCutawayReach: the margin in pixels at tile scale 2. |
+| `treeBakeDirect` | With treesInChunkTexture: baked trees draw through the plain sprite path, not the tree batch (JUMBO trees beside buildings are not dropped). |
 
 ### Dev keys
 

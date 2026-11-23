@@ -43,6 +43,7 @@ final class LightChecks {
         TranslucentOrder.init();
         TreeLazy.init();
         CutawayReach.init();
+        TreeDirect.init();
         if (Settings.enabled) initHandles();
     }
 

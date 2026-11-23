@@ -188,4 +188,41 @@ final class BakeRewrites {
         byte[] out = on(cf, loader, CELL, "isTranslucentTree", "(Lzombie/iso/IsoObject;)Z", ct);
         return out != null && seen[0] >= 2 ? out : null;
     }
+
+    /**
+     * treeBakeDirect: renderMinusFloor_NotDoorOrWall(object) starts with TreeDirect.enter(object); every return and a catch-all handler call
+     * TreeDirect.exit() first. (static void calls, so the handler keeps the exception on the stack.)
+     */
+    static byte[] treeDirect(byte[] cf, ClassLoader loader) {
+        ClassDesc td = ClassDesc.of("pzbutter.TreeDirect");
+        int[] rets = {0};
+        java.lang.classfile.Label[][] l = new java.lang.classfile.Label[1][];
+        CodeTransform ct = new CodeTransform() {
+            boolean first = true;
+            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) {
+                if (first) {
+                    first = false;
+                    l[0] = new java.lang.classfile.Label[] {cb.newLabel(), cb.newLabel(), cb.newLabel()};
+                    cb.aload(1);
+                    cb.invokestatic(td, "enter", MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_Object));
+                    cb.labelBinding(l[0][0]);
+                }
+                if (e instanceof java.lang.classfile.instruction.ReturnInstruction) {
+                    rets[0]++;
+                    cb.invokestatic(td, "exit", MethodTypeDesc.of(ConstantDescs.CD_void));
+                }
+                cb.with(e);
+            }
+            @Override public void atEnd(java.lang.classfile.CodeBuilder cb) {
+                if (l[0] == null) return;
+                cb.labelBinding(l[0][1]);
+                cb.labelBinding(l[0][2]);
+                cb.invokestatic(td, "exit", MethodTypeDesc.of(ConstantDescs.CD_void));
+                cb.athrow();
+                cb.exceptionCatchAll(l[0][0], l[0][1], l[0][2]);
+            }
+        };
+        byte[] out = on(cf, loader, CELL, "renderMinusFloor_NotDoorOrWall", "(Lzombie/iso/IsoObject;)V", ct);
+        return out != null && rets[0] >= 1 ? out : null;
+    }
 }
