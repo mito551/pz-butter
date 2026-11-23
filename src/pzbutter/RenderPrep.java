@@ -16,9 +16,13 @@ import java.util.concurrent.Future;
 public final class RenderPrep {
     private RenderPrep() {}
 
-    static volatile boolean visOn;
+    static volatile boolean visOn, countOn, countDev;
 
-    static void init() { visOn = Settings.flag("visPolyAsync"); }
+    static void init() {
+        visOn = Settings.flag("visPolyAsync");
+        countOn = Settings.flag("occlusionCountParallel");
+        countDev = Settings.flag("devOcclusionCountCheck");
+    }
 
     // ---- the hand-off: one task in flight, started and joined by the game thread ----
 
@@ -169,5 +173,165 @@ public final class RenderPrep {
         return l != null ? l : offScreen;
     }
 
-    static void reset() { VIS.drop(); }
+    static void reset() { VIS.drop(); for (var m : DONE) m.clear(); }
+
+    // ---- H2 occlusionCountParallel ----
+
+    /** The occlusion grid of the frame: cells for x in [x1, x2], y in [y1, y2], row-major. */
+    record Grid(int[] cells, int x1, int y1, int x2, int y2) {}
+
+    /** The renderable squares (those the cutaway flags let through) of one level of one chunk: their world x and y into xs, ys; returns how many. */
+    interface Source { int squares(int z, int[] xs, int[] ys); }
+
+    /** The stock FBORenderOcclusion.isOccluded(x, y, z) on a local test value (stock writes it into a field first): ten grid cells must all be above z. */
+    static boolean occluded(Grid g, int x, int y, int z) {
+        return cell(g, x, y, z) && cell(g, x - 1, y - 1, z) && cell(g, x - 2, y - 2, z) && cell(g, x - 3, y - 3, z) && cell(g, x - 1, y, z)
+            && cell(g, x, y - 1, z) && cell(g, x - 2, y - 1, z) && cell(g, x - 1, y - 2, z) && cell(g, x - 3, y - 2, z) && cell(g, x - 2, y - 3, z);
+    }
+
+    private static boolean cell(Grid g, int x, int y, int z) {
+        int ix = x - z * 3 - g.x1, iy = y - z * 3 - g.y1;
+        if (ix < 0 || iy < 0 || ix > g.x2 - g.x1 || iy > g.y2 - g.y1) return false;
+        return g.cells[ix + iy * (g.x2 - g.x1 + 1)] > z;
+    }
+
+    /** The stock calculateRenderedSquaresCount over levels z0..z1; cheap (the debug option) answers 1 at the first square that is drawn. */
+    static int count(Grid g, boolean cheap, int z0, int z1, Source src) {
+        int[] xs = new int[64], ys = new int[64];
+        int n = 0;
+        for (int z = z0; z <= z1; z++) {
+            int m = src.squares(z, xs, ys);
+            for (int i = 0; i < m; i++) {
+                if (occluded(g, xs[i], ys[i], z)) continue;
+                if (cheap) return 1;
+                n++;
+            }
+        }
+        return n;
+    }
+
+    static Source source(zombie.iso.IsoChunk c, int player) {
+        return (z, xs, ys) -> {
+            var cd = c.getCutawayDataForLevel(z);
+            int n = 0;
+            for (var sq : c.getSquaresForLevel(z)) if (cd.shouldRenderSquare(player, sq)) { xs[n] = sq.x; ys[n] = sq.y; n++; }
+            return n;
+        };
+    }
+
+    static final int GROUP = 8;                                          // counts per frame-batch task
+
+    private static final java.util.IdentityHashMap<Object, Long>[] DONE = newDone();
+    private static final Grid[] GRID = new Grid[4];
+    private static int failures, devBad;
+    private static boolean countBroken;
+    private static VarHandle gCells, gX1, gY1, gX2, gY2;
+    private static zombie.iso.IsoChunk[] tc = new zombie.iso.IsoChunk[256];
+    private static zombie.iso.fboRenderChunk.FBORenderLevels[] tl = new zombie.iso.fboRenderChunk.FBORenderLevels[256];
+    private static int[] tz = new int[256], tn = new int[256];
+
+    @SuppressWarnings("unchecked")
+    private static java.util.IdentityHashMap<Object, Long>[] newDone() {
+        var a = (java.util.IdentityHashMap<Object, Long>[]) new java.util.IdentityHashMap[4];
+        for (int i = 0; i < 4; i++) a[i] = new java.util.IdentityHashMap<>();
+        return a;
+    }
+
+    static boolean countApplied() { return FastTransform.applied.contains("occlusionCountParallel|zombie/iso/fboRenderChunk/FBORenderCell"); }
+
+    private static Grid grid() throws Throwable {
+        if (gCells == null) {
+            var oc = zombie.iso.fboRenderChunk.FBORenderOcclusion.class;
+            var lk = MethodHandles.privateLookupIn(oc, MethodHandles.lookup());
+            gX1 = lk.findVarHandle(oc, "occludedGridX1", int.class);
+            gY1 = lk.findVarHandle(oc, "occludedGridY1", int.class);
+            gX2 = lk.findVarHandle(oc, "occludedGridX2", int.class);
+            gY2 = lk.findVarHandle(oc, "occludedGridY2", int.class);
+            gCells = lk.findVarHandle(oc, "occludedGrid", int[].class);
+        }
+        var o = zombie.iso.fboRenderChunk.FBORenderOcclusion.getInstance();
+        return new Grid((int[]) gCells.get(o), (int) gX1.get(o), (int) gY1.get(o), (int) gX2.get(o), (int) gY2.get(o));
+    }
+
+    /**
+     * Game thread, top of the tile render: when the occlusion grid was rebuilt this frame, the rendered-squares count of every on-screen chunk level is
+     * worked out as one batch (workers read only; the game thread stores the counts), and renderOneLevel then skips its own count for those levels.
+     */
+    public static void countStart(java.util.ArrayList<?> chunks, boolean changed, int player) {
+        if (player < 0 || player > 3) return;
+        try {
+            DONE[player].clear();
+            if (!countOn || countBroken || !changed || !countApplied()) return;
+            Grid g = grid();
+            if (g.cells == null) return;
+            boolean cheap = zombie.debug.DebugOptions.instance.cheapOcclusionCount.getValue();
+            int n = 0;
+            for (int i = 0; i < chunks.size(); i++) {
+                var c = (zombie.iso.IsoChunk) chunks.get(i);
+                if (c == null) continue;
+                var lv = c.getRenderLevels(player);
+                for (int z = c.minLevel; z <= c.maxLevel; z++) {
+                    if (!lv.isOnScreen(z) || z != lv.getMinLevel(z)) continue;
+                    if (n == tc.length) grow();
+                    tc[n] = c; tl[n] = lv; tz[n] = z;
+                    n++;
+                }
+            }
+            if (n == 0) return;
+            int total = n;
+            FrameBatch.run((total + GROUP - 1) / GROUP, k -> {
+                for (int t = k * GROUP; t < Math.min(total, k * GROUP + GROUP); t++) {
+                    var lv = tl[t];
+                    tn[t] = count(g, cheap, lv.getMinLevel(tz[t]), lv.getMaxLevel(tz[t]), source(tc[t], player));
+                }
+            });
+            var done = DONE[player];
+            for (int t = 0; t < total; t++) {
+                tl[t].setRenderedSquaresCount(tz[t], tn[t]);
+                done.merge(tl[t], 1L << (tz[t] + 32), (a, b) -> a | b);
+                tc[t] = null; tl[t] = null;
+            }
+            GRID[player] = g;
+            failures = 0;
+        } catch (Throwable t) {
+            DONE[player].clear();
+            for (int i = 0; i < tc.length; i++) { tc[i] = null; tl[i] = null; }
+            Log.say("occlusionCountParallel: the count stays on the game thread this frame (" + t + ")");
+            if (++failures >= 3) { countBroken = true; Log.say("occlusionCountParallel: stopped for the session"); }
+        }
+    }
+
+    private static void grow() {
+        int m = tc.length * 2;
+        tc = java.util.Arrays.copyOf(tc, m); tl = java.util.Arrays.copyOf(tl, m); tz = java.util.Arrays.copyOf(tz, m); tn = java.util.Arrays.copyOf(tn, m);
+    }
+
+    /** renderOneLevel's count condition: the stock `occlusionChanged`, and not already counted by countStart for exactly this level. */
+    public static boolean keep(boolean changed, zombie.iso.fboRenderChunk.FBORenderLevels levels, int z, int player) {
+        if (!changed) return false;
+        try {
+            if (player < 0 || player > 3) return true;
+            Long m = DONE[player].get(levels);
+            if (m == null || z < -32 || z > 31 || (m >> (z + 32) & 1L) == 0) return true;
+            if (countDev) devCheck(levels, z, player);
+            return false;
+        } catch (Throwable t) {
+            return true;
+        }
+    }
+
+    /** devOcclusionCountCheck: the count made earlier is made again here, in the stock place, and compared. */
+    private static void devCheck(zombie.iso.fboRenderChunk.FBORenderLevels lv, int z, int player) {
+        Grid g = GRID[player];
+        if (g == null) return;
+        int again = count(g, zombie.debug.DebugOptions.instance.cheapOcclusionCount.getValue(), lv.getMinLevel(z), lv.getMaxLevel(z), source(lv.getChunk(), player));
+        int had = lv.getRenderedSquaresCount(z);
+        if (again != had && devBad++ < 10) Log.say("occlusionCountParallel: count " + had + " but " + again + " at the render (chunk " + lv.getChunk().wx + "," + lv.getChunk().wy + " level " + z + ")");
+        devChecked++;
+    }
+
+    static long devChecked;
+
+    static boolean countBrokenForTest() { return countBroken; }
+    static void countResetForTest() { countBroken = false; failures = 0; }
 }

@@ -381,6 +381,7 @@ Off by default until a frame-log test sets a default.
 | `fogPass` | The frame's heavy-fog rectangles are drawn in one batch into a smaller buffer, depth-tested against the scene, and composited once. Own shaders; any failure puts the stock drawing back for the session. Needs a restart. |
 | `fogScalePct` | With fogPass: the fog buffer's size per side as a percentage of the screen (25 to 100). |
 | `visPolyAsync` | Computes the vision cone's shadow polygon on one extra thread, started when the tile render begins and joined where the game would compute it. One player only; a thread failure puts the game's own computation back. Off by default. Restart needed. |
+| `occlusionCountParallel` | When the occlusion grid was rebuilt, works out the rendered-squares count of every on-screen chunk level as one batch on the frame workers (they only read) instead of level by level in the render loop. Same counts. Needs frameThreads; a failed batch leaves the stock count. Off by default. Restart needed. |
 
 ### Dev keys
 
@@ -421,3 +422,4 @@ Off by default until a frame-log test sets a default.
 | `devChunkDump` | Diagnostic. Once per world, 3 s after the chunk queue is empty and the streamer idle, writes one line `x y z flags` per loaded square (collision, path, sight, roof flags as hex) to `Zomboid/pzbutter/chunkdump-p<parallel>w<workers>.out`. Diff the files of two runs on one save and spawn to prove `parallel` changes no chunk data. Off by default. |
 | `devTlOrderCheck` | Diagnostic: every reuse recomputes the stock order and logs the first 10 differences. |
 | `devGlStateCheck` | Diagnostic with weatherNoGlGet: also asks the driver and logs the first 10 disagreements. |
+| `devOcclusionCountCheck` | Diagnostic with occlusionCountParallel: each batch count is made again in the stock place and compared; the first 10 differences are logged. Off by default. |

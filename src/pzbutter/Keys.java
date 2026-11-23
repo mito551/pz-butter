@@ -442,6 +442,8 @@ final class Keys {
         r.key("fogPass", FLAG, "false", CLIENT, false, "fogPass: the heavy-fog rectangles of a frame are drawn in one batch into a smaller buffer, tested against the scene depth, and laid over the scene once, instead of one screen-wide draw per rectangle. Its own shaders; any shader, buffer or blit failure puts the stock drawing back for the session. Needs a restart.");
         r.key("fogScalePct", NUM, "25", CLIENT, false, "fogScalePct: with fogPass, the fog buffer's size as a percentage of the screen per side (25 to 100); smaller is cheaper and softer.");
         r.key("visPolyAsync", FLAG, "false", CLIENT, false, "visPolyAsync: the vision cone's shadow polygon is computed by the game's own code on one extra thread, started when the tile render begins and joined where the game would compute it; the cone is the same. One player only. If the thread fails, the game computes it itself from then on. Needs a restart.");
+        r.key("occlusionCountParallel", FLAG, "false", CLIENT, false, "occlusionCountParallel: when the occlusion grid was rebuilt, the rendered-squares count of every on-screen chunk level is worked out in one batch on the frame workers (they only read), instead of level by level in the render loop. The counts are the same. Needs frameThreads; a failed batch leaves the stock count. Needs a restart.");
+        r.key("devOcclusionCountCheck", FLAG, "false", CLIENT, false, "devOcclusionCountCheck: diagnostic with occlusionCountParallel; each batch count is made again in the stock place and compared, the first 10 differences are logged.");
         r.reserved("serverPathfinding", SERVER);
         r.reserved("serverSqliteAsyncSave", SERVER);
         r.reserved("serverUdpBuffers", SERVER);

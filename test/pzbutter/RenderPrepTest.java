@@ -10,6 +10,10 @@ final class RenderPrepTest {
         visSplitScreenOff();
         visWorkerOnly();
         visRewrites();
+        workerCountEqualsStock();
+        keepSkipsOnlyCounted();
+        batchFailureRecountsInline();
+        countRewrites();
     }
 
     static void visJoinWaits() {
@@ -72,5 +76,106 @@ final class RenderPrepTest {
         assert w != null && ZombieMemoTest.verified(w);
         byte[] z = FastTest.bytes("zombie/characters/IsoZombie.class");
         assert BakeRewrites.visEntry(z, cl) == null && BakeRewrites.visJoin(z, cl) == null && BakeRewrites.visWalk(z, cl) == null;
+    }
+
+    // ---- H2 ----
+
+    private static void set(Object o, String f, Object v) throws Exception {
+        var fld = o.getClass().getDeclaredField(f);
+        fld.setAccessible(true);
+        fld.set(o, v);
+    }
+
+    static void workerCountEqualsStock() {
+        try {
+            var occ = zombie.iso.fboRenderChunk.FBORenderOcclusion.getInstance();
+            var rnd = new java.util.Random(7);
+            for (int round = 0; round < 200; round++) {
+                int x1 = rnd.nextInt(20) - 10, y1 = rnd.nextInt(20) - 10, w = 1 + rnd.nextInt(40), h = 1 + rnd.nextInt(40);
+                int[] cells = new int[w * h];
+                for (int i = 0; i < cells.length; i++) cells[i] = rnd.nextInt(4) == 0 ? rnd.nextInt(5) - 3 : -32 + (rnd.nextInt(3) == 0 ? rnd.nextInt(40) : 0);
+                set(occ, "enabled", true); set(occ, "occludedGridX1", x1); set(occ, "occludedGridY1", y1);
+                set(occ, "occludedGridX2", x1 + w - 1); set(occ, "occludedGridY2", y1 + h - 1); set(occ, "occludedGrid", cells);
+                var g = new RenderPrep.Grid(cells, x1, y1, x1 + w - 1, y1 + h - 1);
+                for (int q = 0; q < 300; q++) {
+                    int x = x1 - 4 + rnd.nextInt(w + 12), y = y1 - 4 + rnd.nextInt(h + 12), z = rnd.nextInt(6) - 1;
+                    assert occ.isOccluded(x, y, z) == RenderPrep.occluded(g, x, y, z) : "occluded " + x + "," + y + "," + z;
+                }
+                int[][] sx = new int[3][], sy = new int[3][];
+                for (int z = 0; z < 3; z++) {
+                    int n = rnd.nextInt(65);
+                    sx[z] = new int[64]; sy[z] = new int[64];
+                    for (int i = 0; i < n; i++) { sx[z][i] = x1 + rnd.nextInt(w + 6); sy[z][i] = y1 + rnd.nextInt(h + 6); }
+                    sx[z][63] = n;     // the count is kept in the last slot (n <= 63 below)
+                    if (n == 64) sx[z][63] = 0;
+                }
+                RenderPrep.Source src = (z, xs, ys) -> {
+                    int n = sx[z][63];
+                    System.arraycopy(sx[z], 0, xs, 0, n); System.arraycopy(sy[z], 0, ys, 0, n);
+                    return n;
+                };
+                for (boolean cheap : new boolean[] {false, true}) {
+                    int want = 0;
+                    outer:
+                    for (int z = 0; z < 3; z++) {
+                        int[] xs = new int[64], ys = new int[64];
+                        int n = src.squares(z, xs, ys);
+                        for (int i = 0; i < n; i++) {
+                            if (occ.isOccluded(xs[i], ys[i], z)) continue;
+                            if (cheap) { want = 1; break outer; }
+                            want++;
+                        }
+                    }
+                    assert RenderPrep.count(g, cheap, 0, 2, src) == want : "count cheap=" + cheap;
+                }
+            }
+        } catch (Exception e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    static void keepSkipsOnlyCounted() {
+        var lv = new zombie.iso.fboRenderChunk.FBORenderLevels(0, null);
+        RenderPrep.reset();
+        assert !RenderPrep.keep(false, lv, 0, 0) : "no occlusion change: no count at all";
+        assert RenderPrep.keep(true, lv, 0, 0) : "not counted: stock counts";
+        try { var f = RenderPrep.class.getDeclaredField("DONE"); f.setAccessible(true); ((java.util.IdentityHashMap<Object, Long>[]) f.get(null))[0].put(lv, 1L << (2 + 32)); }
+        catch (Exception e) { throw new AssertionError(e); }
+        assert !RenderPrep.keep(true, lv, 2, 0) : "counted level is skipped";
+        assert RenderPrep.keep(true, lv, 0, 0) && RenderPrep.keep(true, lv, -2, 0) : "another level of the same chunk is not";
+        assert RenderPrep.keep(true, lv, 2, 1) : "another player is not";
+        RenderPrep.reset();
+        assert RenderPrep.keep(true, lv, 2, 0) : "reset forgets";
+    }
+
+    static void batchFailureRecountsInline() {
+        boolean on = RenderPrep.countOn;
+        RenderPrep.countOn = true;
+        FastTransform.applied.add("occlusionCountParallel|zombie/iso/fboRenderChunk/FBORenderCell");
+        try {
+            var lv = new zombie.iso.fboRenderChunk.FBORenderLevels(0, null);
+            var bad = new java.util.ArrayList<Object>();
+            bad.add("not a chunk");
+            for (int i = 0; i < 2; i++) RenderPrep.countStart(bad, true, 0);
+            assert RenderPrep.keep(true, lv, 0, 0) : "a failed frame leaves the stock count";
+            assert !RenderPrep.countBrokenForTest() : "two failures do not stop it";
+            RenderPrep.countStart(bad, true, 0);
+            assert RenderPrep.countBrokenForTest() : "three in a row stop it for the session";
+        } finally {
+            RenderPrep.countOn = on;
+            RenderPrep.countResetForTest();
+            FastTransform.applied.remove("occlusionCountParallel|zombie/iso/fboRenderChunk/FBORenderCell");
+        }
+    }
+
+    static void countRewrites() {
+        var cl = ClassLoader.getSystemClassLoader();
+        byte[] cell = FastTest.bytes(BakeRewrites.CELL + ".class");
+        byte[] e = BakeRewrites.countEntry(cell, cl);
+        assert e != null && ZombieMemoTest.verified(e);
+        byte[] k = BakeRewrites.countKeep(cell, cl);
+        assert k != null && ZombieMemoTest.verified(k);
+        byte[] z = FastTest.bytes("zombie/characters/IsoZombie.class");
+        assert BakeRewrites.countEntry(z, cl) == null && BakeRewrites.countKeep(z, cl) == null;
     }
 }

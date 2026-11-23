@@ -399,4 +399,36 @@ final class BakeRewrites {
             return null;
         }
     }
+
+    /** occlusionCountParallel (1/2), performRenderTiles: RenderPrep.countStart(onScreenChunks, occlusionChanged, player) before the first instruction. */
+    static byte[] countEntry(byte[] cf, ClassLoader loader) {
+        int[] first = {0};
+        ClassDesc cell = ClassDesc.of("zombie.iso.fboRenderChunk.FBORenderCell"), per = ClassDesc.of("zombie.iso.fboRenderChunk.FBORenderCell$PerPlayerData"), list = ClassDesc.of("java.util.ArrayList");
+        CodeTransform ct = (cb, e) -> {
+            if (first[0]++ == 0) {
+                cb.aload(0); cb.getfield(cell, "perPlayerData", per.arrayType()); cb.iload(2); cb.aaload(); cb.getfield(per, "onScreenChunks", list);
+                cb.aload(0); cb.getfield(cell, "perPlayerData", per.arrayType()); cb.iload(2); cb.aaload(); cb.getfield(per, "occlusionChanged", ConstantDescs.CD_boolean);
+                cb.iload(2);
+                cb.invokestatic(RP, "countStart", MethodTypeDesc.of(ConstantDescs.CD_void, ClassDesc.of("java.util.ArrayList"), ConstantDescs.CD_boolean, ConstantDescs.CD_int));
+            }
+            cb.with(e);
+        };
+        return on(cf, loader, CELL, "performRenderTiles", "(Lzombie/iso/IsoCell$PerPlayerRender;IJ)V", ct);
+    }
+
+    /** occlusionCountParallel (2/2), renderOneLevel: its read of occlusionChanged becomes RenderPrep.keep(occlusionChanged, levels, level, player). */
+    static byte[] countKeep(byte[] cf, ClassLoader loader) {
+        int[] n = {0};
+        ClassDesc per = ClassDesc.of("zombie.iso.fboRenderChunk.FBORenderCell$PerPlayerData");
+        CodeTransform ct = (cb, e) -> {
+            cb.with(e);
+            if (e instanceof java.lang.classfile.instruction.FieldInstruction f && f.name().equalsString("occlusionChanged") && f.owner().asSymbol().equals(per)) {
+                n[0]++;
+                cb.aload(10); cb.iload(2); cb.iload(4);
+                cb.invokestatic(RP, "keep", MethodTypeDesc.of(ConstantDescs.CD_boolean, ConstantDescs.CD_boolean, LEVELS, ConstantDescs.CD_int, ConstantDescs.CD_int));
+            }
+        };
+        byte[] out = on(cf, loader, CELL, "renderOneLevel", "(Lzombie/iso/IsoChunk;ILzombie/iso/IsoCell$PerPlayerRender;IJLzombie/core/opengl/Shader;Lzombie/core/opengl/Shader;)V", ct);
+        return out != null && n[0] == 1 ? out : null;
+    }
 }
