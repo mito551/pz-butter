@@ -10,7 +10,7 @@ final class LightQueueTest {
     static void run() throws Exception {
         budgetDrainsOldestFirst();
         budgetCountsOnlyRefreshed();
-        offscreenDropped();
+        offscreenKept();
         flushEmptiesBeforePass();
         flushOffKeepsQueue();
         gateSkipsCleanLevelExceptUncached();
@@ -45,10 +45,15 @@ final class LightQueueTest {
         assert new ArrayList<>(sel.keySet()).equals(List.of(1L, 3L)) : "the dropped one does not use the budget: " + sel.keySet();
     }
 
-    static void offscreenDropped() {
+    static void offscreenKept() {
         var d = q(1, 2);
         var sel = d.select(0, (c, m) -> 0L);
-        assert sel.isEmpty() && d.isEmpty() : "off-screen entries leave without a refresh";
+        assert sel.isEmpty() && d.size() == 2 : "off-screen entries stay queued: their mark cannot be read again";
+        var part = d.select(0, (c, m) -> c.equals("c1") ? m : 0L);
+        assert part.size() == 1 && d.size() == 1 : "the chunk that is on screen again is taken, the other waits";
+        d.put(2, "c2", 2);
+        var split = d.select(0, (c, m) -> 2L);
+        assert split.get(2L).mask == 2 && d.q.get(2L).mask == (1L << 32) : "a chunk with some levels on screen is split";
     }
 
     static void flushEmptiesBeforePass() {

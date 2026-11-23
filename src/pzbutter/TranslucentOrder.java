@@ -90,6 +90,7 @@ public final class TranslucentOrder {
         } catch (Throwable t) {
             on = false;
             Log.say("translucent order cache off: " + t);
+            scratch.clear();   // the stock merge starts from an empty list
             return false;
         }
     }

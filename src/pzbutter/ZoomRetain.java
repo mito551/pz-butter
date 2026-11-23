@@ -68,7 +68,7 @@ public final class ZoomRetain {
         float zoomCur(int p);
     }
 
-    private static VarHandle rx, ry, rw, rh;
+    private static VarHandle rx, ry, rw, rh, levelsH;
     static Screen screen = new Screen() {
         public float[] bounds(FBORenderLevels l, int level, int p) {
             if (rx == null) {
@@ -80,8 +80,13 @@ public final class ZoomRetain {
                                 zombie.iso.IsoCamera.getScreenWidth(p), zombie.iso.IsoCamera.getScreenHeight(p)};
         }
         public float zoomWide(int p, boolean highRes) {
-            float min = zombie.core.Core.getInstance().offscreenBuffer.getMinZoom();
-            return highRes && min >= 0.75f ? 0 : min;
+            // a larger zoom shows more of the map: the widest is the largest level, and for the high-res texture the largest below 0.75
+            var buf = zombie.core.Core.getInstance().offscreenBuffer;
+            if (!highRes) return buf.getMaxZoom();
+            if (levelsH == null) levelsH = Game.field(zombie.core.textures.MultiTextureFBO2.class, "zoomLevels", float[].class);
+            float best = 0;
+            if (levelsH != null) for (float z : (float[]) levelsH.get(buf)) if (z < 0.75f && z > best) best = z;
+            return best;
         }
         public float zoomCur(int p) { return zombie.core.Core.getInstance().getZoom(p); }
     };
@@ -90,7 +95,8 @@ public final class ZoomRetain {
         float wide = screen.zoomWide(p, highRes);
         if (wide <= 0) return false;
         float[] b = screen.bounds(l, level, p);
-        return BakeMisc.keepRect(b[0], b[1], b[2], b[3], b[4], b[5], screen.zoomCur(p), wide);
+        // keepRect scales the bounds by (its 8th argument / its 7th): here the world on screen grows with the zoom value, so that is current / widest
+        return BakeMisc.keepRect(b[0], b[1], b[2], b[3], b[4], b[5], wide, screen.zoomCur(p));
     }
 
     // ---- hooks ----
@@ -99,6 +105,7 @@ public final class ZoomRetain {
     public static void release(FBORenderLevels l, int level, IsoChunk c, int p) {
         try {
             if (on && p >= 0 && p < state.length) {
+                clear(state[p].pending, c, level); clear(state[p].allowed, c, level);
                 var normal = l.getFBOForLevel(level, 1.0f);
                 var high = l.getFBOForLevel(level, 0.5f);
                 boolean keepN = normal != null && keep(l, level, p, false);
@@ -108,8 +115,15 @@ public final class ZoomRetain {
                     if (high != null && high != normal && !keepH) l.freeFBO(high);
                     return;
                 }
-                clear(state[p].pending, c, level); clear(state[p].allowed, c, level);
             }
+        } catch (Throwable t) { fail(t); }
+        l.freeFBOsForLevel(level);
+    }
+
+    /** Where stock frees a level because nothing on it is visible (occlusion): everything goes, and the level no longer waits. */
+    public static void drop(FBORenderLevels l, int level, IsoChunk c, int p) {
+        try {
+            if (p >= 0 && p < state.length) { clear(state[p].pending, c, level); clear(state[p].allowed, c, level); }
         } catch (Throwable t) { fail(t); }
         l.freeFBOsForLevel(level);
     }
@@ -128,16 +142,28 @@ public final class ZoomRetain {
     /** Start of checkNewlyOnScreenChunks: the frame's plan. */
     public static void plan(int p) {
         try {
-            if (!on || p != 0) return;
-            long now = System.nanoTime();
-            if (lastFrameAt != 0) lastFrameMs = (now - lastFrameAt) / 1e6f;
-            lastFrameAt = now;
-            budget = BakeMisc.planBudget(budget, lastFrameMs, frameMs, budgetMax);
+            if (!on || p < 0 || p >= state.length) return;
+            if (p == 0) {
+                long now = System.nanoTime();
+                if (lastFrameAt != 0) lastFrameMs = (now - lastFrameAt) / 1e6f;
+                lastFrameAt = now;
+                budget = BakeMisc.planBudget(budget, lastFrameMs, frameMs, budgetMax);
+            }
             var s = state[p];
             s.allowed.clear();
             if (s.pending.isEmpty()) return;
             var pl = zombie.characters.IsoPlayer.players[p];
             if (pl == null) return;
+            // levels that left the screen, or chunks that were unloaded, stop waiting
+            for (var it = s.pending.entrySet().iterator(); it.hasNext();) {
+                var e = it.next();
+                IsoChunk c = e.getKey();
+                if (!c.loaded) { it.remove(); continue; }
+                var rl = c.getRenderLevels(p);
+                for (int l = c.minLevel; l <= c.maxLevel; l++) if ((e.getValue()[0] & bit(l)) != 0 && !rl.isOnScreen(l)) e.getValue()[0] &= ~bit(l);
+                if (e.getValue()[0] == 0) it.remove();
+            }
+            if (s.pending.isEmpty()) return;
             ArrayList<IsoChunk> cs = new ArrayList<>();
             ArrayList<Integer> ls = new ArrayList<>();
             ArrayList<Double> ds = new ArrayList<>();

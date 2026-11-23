@@ -78,7 +78,7 @@ public final class TreeLazy {
             snapTree = null;
             if (ChunkTrees.dirtyOnFlip(wasBaked, n[0], n[1], wasBaked != nowIn)) { dirtied++; linger.remove(t); return true; }
             if (ChunkTrees.lingers(wasBaked, n[0], n[1])) {
-                if (linger.size() >= CAP) linger.clear();
+                if (linger.size() >= CAP) releaseAll();
                 linger.put(t, new long[] {System.nanoTime() + lingerMs * 1_000_000L});
             }
             skipped++;
@@ -111,6 +111,20 @@ public final class TreeLazy {
     private static void fail(Throwable t) {
         if (!warned) { warned = true; Log.say("tree lazy rebake off: " + t); }
         on = false;
+        releaseAll();
+    }
+
+    /** Trees that wait to go back into the bake are redrawn into it now (their levels are dirtied) before the set is forgotten, so none stays invisible. */
+    private static void releaseAll() {
+        try {
+            for (IsoTree t : linger.keySet()) {
+                IsoGridSquare sq = t.getSquare();
+                if (sq == null || sq.chunk == null) continue;
+                for (int p = 0; p < 4; p++) if (zombie.characters.IsoPlayer.players[p] != null) sq.chunk.getRenderLevels(p).invalidateLevel(0, FBORenderChunk.DIRTY_TREES);
+                IsoGridSquare rs = t.getRenderSquare();
+                if (rs != null && rs != sq) rs.invalidateRenderChunkLevel(FBORenderChunk.DIRTY_TREES);
+            }
+        } catch (Throwable e) { /* the set is dropped anyway */ }
         linger.clear();
     }
 }

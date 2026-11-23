@@ -50,18 +50,23 @@ final class LightQueue {
         int size() { return q.size(); }
         void clear() { q.clear(); }
 
-        /** Takes the oldest chunks that still have an on-screen level (budget of them, 0 = all). Chunks with none are dropped without counting. */
+        /**
+         * Takes the oldest chunks that still have an on-screen level (budget of them, 0 = all). Levels that are off screen stay queued (their mark was read
+         * from the engine and cannot be read again): a chunk with none on screen is skipped without counting, one with some is split.
+         */
         LinkedHashMap<Long, Entry> select(int budget, java.util.function.BiFunction<Object, Long, Long> onScreenMask) {
             LinkedHashMap<Long, Entry> out = new LinkedHashMap<>();
-            var it = q.entrySet().iterator();
-            while (it.hasNext() && (budget <= 0 || out.size() < budget)) {
-                var e = it.next();
-                it.remove();
-                long m = onScreenMask.apply(e.getValue().chunk, e.getValue().mask);
+            ArrayList<Long> drop = new ArrayList<>();
+            for (var e : q.entrySet()) {
+                if (budget > 0 && out.size() >= budget) break;
+                Entry en = e.getValue();
+                long m = onScreenMask.apply(en.chunk, en.mask);
                 if (m == 0) continue;
-                e.getValue().mask = m;
-                out.put(e.getKey(), e.getValue());
+                long rest = en.mask & ~m;
+                if (rest == 0) { drop.add(e.getKey()); out.put(e.getKey(), en); }
+                else { en.mask = rest; out.put(e.getKey(), new Entry(en.chunk, m)); }
             }
+            for (Long k : drop) q.remove(k);
             return out;
         }
     }

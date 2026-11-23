@@ -83,9 +83,9 @@ final class BakeRewrites {
     static byte[] zoomLevel(byte[] cf, ClassLoader loader) {
         int[] free = {0}, begin = {0};
         CodeTransform ct = (cb, e) -> {
-            if (call(e, "zombie/iso/fboRenderChunk/FBORenderLevels", "freeFBOsForLevel") && free[0]++ == 0) {
+            if (call(e, "zombie/iso/fboRenderChunk/FBORenderLevels", "freeFBOsForLevel")) {
                 cb.aload(1); cb.iload(4);
-                cb.invokestatic(ZR, "release", MethodTypeDesc.of(ConstantDescs.CD_void, LEVELS, ConstantDescs.CD_int, CHUNK, ConstantDescs.CD_int));
+                cb.invokestatic(ZR, free[0]++ == 0 ? "release" : "drop", MethodTypeDesc.of(ConstantDescs.CD_void, LEVELS, ConstantDescs.CD_int, CHUNK, ConstantDescs.CD_int));
                 return;
             }
             if (call(e, "zombie/iso/fboRenderChunk/FBORenderChunkManager", "beginRenderChunkLevel")) {
