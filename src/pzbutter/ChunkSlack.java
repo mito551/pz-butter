@@ -44,6 +44,12 @@ public final class ChunkSlack {
     /** The hand-over handle was found and this is single player. A test seam: the game's network classes do not initialise headless. */
     static java.util.function.BooleanSupplier ready = () -> UPDATE != null && !zombie.network.GameClient.client && !zombie.network.GameServer.server;
 
+    /** The slack run is in progress: updateInternal stops after the hand-over (the grid-wide update after it belongs to the frame). */
+    public static boolean inRun() { return inRun; }
+
+    /** World exit: forget the chunk maps. */
+    static void reset() { PRODS.clear(); inRun = false; }
+
     /** updateInternal's chunk count for this frame (stock: 1 + queued * 3 / width): 0 when the slack path owns the queue, 1 inside its run. */
     public static int handoffCount(int count, Object map) {
         try {
@@ -51,6 +57,7 @@ public final class ChunkSlack {
             if (count <= 0 || !slackNow(zombie.iso.IsoChunk.loadGridSquare.size())) return count;
             Prod p = PRODS.get(map);
             if (p == null) PRODS.put(map, p = new Prod(map));
+            if (p.ageFrames() >= 4 * maxWait) return count;   // the spare time never came (frames over the cap): hand over in the frame
             SlackWork.register(p);
             return 0;
         } catch (Throwable t) {

@@ -22,7 +22,7 @@ public final class StreamFast {
         String s = setting == null ? "0" : setting.trim().toLowerCase(java.util.Locale.ROOT);
         int w;
         if (s.equals("auto")) {
-            double half = (screenW / 32.0 + screenH / 16.0) / 4.0 * Math.max(1.0f, maxZoom);
+            double half = (screenW / 256.0 + screenH / 128.0) * Math.max(1.0f, maxZoom);   // B42 tiles are 128 x 64 px: half the visible span, in tiles
             w = 2 * (int) Math.ceil(half / 8.0) + 1 + 2;
         } else {
             try { w = Integer.parseInt(s); } catch (NumberFormatException e) { return stock; }
@@ -35,6 +35,7 @@ public final class StreamFast {
     /** CalcChunkWidth's last step: the stock width replaced by the setting's. */
     public static int gridWidthNow(int stock) {
         try {
+            if (zombie.network.GameClient.client) { stockWidth = 0; return stock; }   // not tested against a server yet
             zombie.core.Core c = zombie.core.Core.getInstance();
             int w = gridWidth(Settings.text("chunkGridWidth", "0"), stock, c.getScreenWidth(), c.getScreenHeight(), c.getMaxZoom());
             stockWidth = w > stock ? stock : 0;
@@ -88,6 +89,7 @@ public final class StreamFast {
             lox = Math.min(lox, fx - 1); hix = Math.max(hix, fx + 1); loy = Math.min(loy, fy - 1); hiy = Math.max(hiy, fy + 1);
         }
         int nx = hix - lox + 1, ny = hiy - loy + 1;
+        if ((long) nx * ny > 4096) return null;   // a mod's tiny scale: stock
         double[] pts = new double[nx * ny * points * 2];
         java.util.Random rnd = new java.util.Random();
         for (int sx = lox; sx <= hix; sx++) for (int sy = loy; sy <= hiy; sy++) {

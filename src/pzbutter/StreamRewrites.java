@@ -145,6 +145,7 @@ final class StreamRewrites {
         int[] seen = {0};
         java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
             boolean afterAdd;
+            java.lang.classfile.Label lastIfeq, join;
             @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) {
                 if (afterAdd && e instanceof java.lang.classfile.instruction.StoreInstruction st && st.slot() == 3 && st.typeKind() == java.lang.classfile.TypeKind.INT) {
                     cb.aload(0).invokestatic(cs, "handoffCount", MethodTypeDesc.of(ConstantDescs.CD_int, ConstantDescs.CD_int, ConstantDescs.CD_Object));
@@ -154,12 +155,19 @@ final class StreamRewrites {
                     return;
                 }
                 afterAdd = e instanceof java.lang.classfile.instruction.OperatorInstruction o && o.opcode() == java.lang.classfile.Opcode.IADD;
+                if (e instanceof java.lang.classfile.instruction.BranchInstruction b && b.opcode() == java.lang.classfile.Opcode.IFEQ) lastIfeq = b.target();
+                if (e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.name().equalsString("calculateZExtentsForChunkMap")) join = lastIfeq;
                 cb.with(e);
+                if (join != null && e instanceof java.lang.classfile.instruction.LabelTarget lt && lt.label() == join) {
+                    java.lang.classfile.Label cont = cb.newLabel();
+                    cb.invokestatic(cs, "inRun", MethodTypeDesc.of(ConstantDescs.CD_boolean)).ifeq(cont).return_().labelBinding(cont);
+                    join = null; seen[0]++;
+                }
             }
         };
         byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("updateInternal") && x.methodType().equalsString("()V"), ct));
-        return seen[0] == 1 ? out : null;
+        return seen[0] == 2 ? out : null;
     }
 
     static final String VORONOI = "zombie/iso/worldgen/zombie/ZombieVoronoi";

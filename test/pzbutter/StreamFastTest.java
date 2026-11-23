@@ -60,7 +60,7 @@ final class StreamFastTest {
             int g = StreamFast.gridWidth("auto", 19, w, h, z);
             assert g % 2 == 1 && g >= 19 && g <= StreamFast.MAX_GRID : g;
         }
-        assert StreamFast.gridWidth("auto", 19, 1920, 1080, 2.5f) == 23;
+        assert StreamFast.gridWidth("auto", 19, 1920, 1080, 2.5f) == 19 && StreamFast.gridWidth("auto", 19, 3840, 2160, 2.5f) == 23 : "B42 tiles are 128x64: 1080p at 2.5x fits stock";
         assert StreamFast.gridWidth("24", 19, 1920, 1080, 1f) == 25 && StreamFast.gridWidth("25", 19, 1920, 1080, 1f) == 25 && StreamFast.gridWidth("9", 19, 1920, 1080, 1f) == 19;
     }
 
