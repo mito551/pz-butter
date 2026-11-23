@@ -347,6 +347,7 @@ Off by default until a frame-log test sets a default.
 | `noLoadingScreen` | While a single-player world loads the screen stays plain black, the fade-in from black on entry is skipped, and the lighting thread runs at 240 fps for the first three seconds. Errors, version dialogs and world conversions still show the stock screen. Inspired by PZO. |
 | `itemParamSwitch` | An item script line finds its branch by table instead of walking about 360 name comparisons. Script load only. A key the table does not know runs the stock chain. Inspired by PZO. |
 | `mipmapArrays` | Texture mip levels and the alpha premultiply are computed on plain arrays instead of byte by byte on the native buffers. The bytes are identical to stock; the debug mip-colour option keeps the stock loops. Inspired by PZO. |
+| `luaPrecompile` | The game's and every mod's Lua files are compiled on background threads while the game boots, and a file the game loads later takes the finished result (matched by name, length and two hashes of its text; a changed file is compiled as usual). Inspired by PZO. |
 
 ### Dev keys
 

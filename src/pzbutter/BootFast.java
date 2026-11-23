@@ -6,6 +6,129 @@ import java.nio.ByteBuffer;
 public final class BootFast {
     private BootFast() {}
 
+    // ---- E11 luaPrecompile ----
+
+    private static final java.util.concurrent.ConcurrentHashMap<String, java.util.concurrent.Future<se.krka.kahlua.vm.Prototype>> PRE = new java.util.concurrent.ConcurrentHashMap<>();
+    private static java.util.concurrent.ExecutorService prePool;
+    private static final java.util.concurrent.atomic.AtomicInteger preHits = new java.util.concurrent.atomic.AtomicInteger(), preMisses = new java.util.concurrent.atomic.AtomicInteger(), preNotReady = new java.util.concurrent.atomic.AtomicInteger();
+
+    /** Chunk name, length and two 64-bit hashes over the characters: a changed file or another name is another key. */
+    static String preKey(String name, char[] text, int len) {
+        CharSequence cs = java.nio.CharBuffer.wrap(text, 0, len);
+        return name + '\u0001' + len + '\u0001' + CacheDir.hash64(cs, 0x9E3779B97F4A7C15L) + '\u0001' + CacheDir.hash64(cs, 0xC2B2AE3D27D4EB4FL);
+    }
+
+    /** Compiles the characters as the game does: the first character read, the rest streamed into LexState.compile. */
+    static se.krka.kahlua.vm.Prototype preCompile(char[] text, int len, String name, String src) throws java.io.IOException {
+        java.io.Reader r = new java.io.CharArrayReader(text, 0, len);
+        return org.luaj.kahluafork.compiler.LexState.compile(r.read(), r, name, src);
+    }
+
+    static char[] readAll(java.io.Reader r, int[] len) throws java.io.IOException {
+        char[] buf = new char[8192];
+        int n = 0;
+        for (int c; (c = r.read(buf, n, buf.length - n)) >= 0; ) {
+            n += c;
+            if (n == buf.length) buf = java.util.Arrays.copyOf(buf, buf.length * 2);
+        }
+        len[0] = n;
+        return buf;
+    }
+
+    /** Submits one compile job per file (the pool is max(1, cores - 2) daemon threads, one priority below normal). */
+    static void precompileFiles(java.util.List<java.io.File> files) {
+        synchronized (PRE) {
+            if (prePool == null) {
+                int n = Math.max(1, Runtime.getRuntime().availableProcessors() - 2);
+                prePool = java.util.concurrent.Executors.newFixedThreadPool(n, r -> { Thread t = new Thread(r, "PZButter-lua-precompile"); t.setDaemon(true); t.setPriority(Math.max(Thread.MIN_PRIORITY, Thread.NORM_PRIORITY - 1)); return t; });
+            }
+        }
+        for (java.io.File f : files) {
+            var task = new java.util.concurrent.FutureTask<se.krka.kahlua.vm.Prototype>(() -> {
+                char[] text = new String(java.nio.file.Files.readAllBytes(f.toPath()), java.nio.charset.StandardCharsets.UTF_8).toCharArray();
+                String name = f.getName();
+                PRE_KEYS.put(f, preKey(name, text, text.length));
+                return preCompile(text, text.length, name, null);
+            });
+            preSubmit(f, task);
+        }
+    }
+
+    private static final java.util.concurrent.ConcurrentHashMap<java.io.File, String> PRE_KEYS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private static void preSubmit(java.io.File f, java.util.concurrent.FutureTask<se.krka.kahlua.vm.Prototype> task) {
+        preQueue.add(new Object[] {f, task});
+        prePool.execute(() -> {
+            task.run();
+            try {
+                se.krka.kahlua.vm.Prototype p = task.get();
+                String k = PRE_KEYS.remove(f);
+                if (k != null && p != null) PRE.put(k, java.util.concurrent.CompletableFuture.completedFuture(p));
+            } catch (Throwable t) {
+                PRE_KEYS.remove(f);   // a file that does not compile is left to the game: it reports the error itself
+            }
+        });
+    }
+
+    private static final java.util.concurrent.ConcurrentLinkedQueue<Object[]> preQueue = new java.util.concurrent.ConcurrentLinkedQueue<>();
+
+    /** LuaCompiler.loadis(Reader, name, src, env): the cached prototype for these characters, or the same compile the game does. */
+    public static se.krka.kahlua.vm.LuaClosure precompiledLoad(java.io.Reader r, String name, String src, se.krka.kahlua.vm.KahluaTable env) throws java.io.IOException {
+        int[] len = new int[1];
+        char[] text = readAll(r, len);
+        se.krka.kahlua.vm.Prototype p = null;
+        try {
+            var f = PRE.remove(preKey(name, text, len[0]));
+            if (f != null) { p = f.get(); preHits.incrementAndGet(); } else preMisses.incrementAndGet();
+        } catch (Throwable t) { p = null; }
+        if (p == null) p = preCompile(text, len[0], name, src);
+        return new se.krka.kahlua.vm.LuaClosure(p, env);
+    }
+
+    /** The game's media folders, then every lua file under lua/{shared,client,server} and every maps folder's objects.lua. */
+    static java.util.List<java.io.File> luaFiles(java.util.List<java.io.File> mediaDirs) {
+        var out = new java.util.ArrayList<java.io.File>();
+        for (java.io.File media : mediaDirs) {
+            if (media == null) continue;
+            for (String sub : new String[] {"lua/shared", "lua/client", "lua/server"}) collect(new java.io.File(media, sub), false, out);
+            collect(new java.io.File(media, "maps"), true, out);
+        }
+        return out;
+    }
+
+    private static void collect(java.io.File dir, boolean objectsOnly, java.util.List<java.io.File> out) {
+        java.io.File[] kids = dir.listFiles();
+        if (kids == null) return;
+        java.util.Arrays.sort(kids);
+        for (java.io.File k : kids) {
+            if (k.isDirectory()) collect(k, objectsOnly, out);
+            else if (k.getName().endsWith(".lua") && (!objectsOnly || k.getName().equals("objects.lua"))) out.add(k);
+        }
+    }
+
+    /** The GameWindow.init hook, right after loadModPackFiles: the mod list is known. */
+    public static void precompileStart() {
+        try {
+            var dirs = new java.util.ArrayList<java.io.File>();
+            dirs.add(zombie.ZomboidFileSystem.instance.getMediaRootFile());
+            for (String id : zombie.ZomboidFileSystem.instance.getModIDs()) {
+                var mod = zombie.gameStates.ChooseGameInfo.getAvailableModDetails(id);
+                if (mod == null || mod.mediaFile == null) continue;
+                if (mod.mediaFile.common != null) dirs.add(mod.mediaFile.common.absoluteFile);
+                if (mod.mediaFile.version != null) dirs.add(mod.mediaFile.version.absoluteFile);
+            }
+            var files = luaFiles(dirs);
+            precompileFiles(files);
+            Log.say("lua precompile: " + files.size() + " files queued");
+        } catch (Throwable t) {
+            Log.say("lua precompile: " + t);
+        }
+    }
+
+    static String precompileStats() { return preHits + " hits, " + preMisses + " misses, " + PRE.size() + " unused"; }
+
+    static void resetPrecompile() { PRE.clear(); preHits.set(0); preMisses.set(0); preQueue.clear(); PRE_KEYS.clear(); }
+
     // ---- E12 mipmapArrays ----
 
     /** True while the world-mipmap-colour debug option is on (stock only). A test seam. */

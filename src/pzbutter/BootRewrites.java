@@ -379,6 +379,35 @@ final class BootRewrites {
         return seen[0] == 1 ? out : null;
     }
 
+    static final String LUACOMP = "se/krka/kahlua/luaj/compiler/LuaCompiler";
+
+    /** E11 luaPrecompile (1/2): the private loadis(Reader, name, src, env) is BootFast.precompiledLoad. */
+    static byte[] precompileLoad(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(LUACOMP)) return null;
+        ClassDesc bf = ClassDesc.of("pzbutter.BootFast"), rd = ClassDesc.of("java.io.Reader"), tab = ClassDesc.of("se.krka.kahlua.vm.KahluaTable"), clo = ClassDesc.of("se.krka.kahlua.vm.LuaClosure");
+        return FastTransform.replaceBody(m, loader, "loadis", "(Ljava/io/Reader;Ljava/lang/String;Ljava/lang/String;Lse/krka/kahlua/vm/KahluaTable;)Lse/krka/kahlua/vm/LuaClosure;", cb -> cb
+            .aload(0).aload(1).aload(2).aload(3).invokestatic(bf, "precompiledLoad", MethodTypeDesc.of(clo, rd, ConstantDescs.CD_String, ConstantDescs.CD_String, tab)).areturn());
+    }
+
+    /** E11 (2/2): GameWindow.init starts the compile jobs right after loadModPackFiles. */
+    static byte[] precompileStart(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(GW)) return null;
+        ClassDesc bf = ClassDesc.of("pzbutter.BootFast");
+        int[] seen = {0};
+        java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
+            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) {
+                cb.with(e);
+                if (e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.name().equalsString("loadModPackFiles") && i.owner().asInternalName().equals("zombie/ZomboidFileSystem")) {
+                    cb.invokestatic(bf, "precompileStart", MethodTypeDesc.of(ConstantDescs.CD_void)); seen[0]++;
+                }
+            }
+        };
+        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("init") && x.methodType().equalsString("()V"), ct));
+        return seen[0] == 1 ? out : null;
+    }
+
     static final String IMAGEDATA = "zombie/core/textures/ImageData";
 
     /** E12 mipmapArrays: the two mip scalers and the per-level premultiply ask BootFast first (stock runs while the mip-colour debug option is on). */

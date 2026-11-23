@@ -78,6 +78,8 @@ final class Rewrites {
         ALL.add(new R("noLoadingScreen", BootRewrites.GW, false, BootRewrites::noLoadTick));
         ALL.add(new R("itemParamSwitch", BootRewrites.ITEM, false, BootRewrites::itemParam));
         ALL.add(new R("mipmapArrays", BootRewrites.IMAGEDATA, false, BootRewrites::mipmaps));
+        ALL.add(new R("luaPrecompile", BootRewrites.LUACOMP, false, BootRewrites::precompileLoad));
+        ALL.add(new R("luaPrecompile", BootRewrites.GW, false, BootRewrites::precompileStart));
         ALL.add(new R("propIdCache", "zombie/core/properties/PropertyContainer", false, ZombieRewrites::propId));
     }
 

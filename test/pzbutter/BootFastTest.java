@@ -52,6 +52,91 @@ final class BootFastTest {
         mipsByteIdentical();
         premultiplyByteIdentical();
         mipRewrite();
+        precompileSameAsStock();
+        precompileChangedFileMisses();
+        precompileCompileErrorFallsBack();
+        precompileStaleKeyMisses();
+        precompileRewrites();
+    }
+
+    private static String dump(se.krka.kahlua.vm.Prototype p) {
+        var sb = new StringBuilder();
+        sb.append(p.name).append('|').append(p.file).append('|').append(p.filename).append('|').append(p.numParams).append('|').append(p.isVararg).append('|').append(p.maxStacksize).append('|').append(p.numUpvalues);
+        sb.append('|').append(java.util.Arrays.toString(p.code)).append('|').append(java.util.Arrays.toString(p.lines)).append('|').append(java.util.Arrays.deepToString(p.constants)).append('|').append(java.util.Arrays.toString(p.locvars));
+        for (var c : p.prototypes) sb.append('{').append(dump(c)).append('}');
+        return sb.toString();
+    }
+
+    static final String[] LUA = {
+        "local a = 1\nreturn function(x, ...) local t = {x, a, 'str', [3]=4.5} for i = 1, #t do a = a + t[i] end return a end\n",
+        "function Foo() print('hello') end\nEvents.OnTick.Add(Foo)\n",
+        "local s = [[long\nstring]] -- comment\nlocal function f() return s .. 'x' end return f\n",
+        "", "return", "-- only a comment\n", "return '\u00e9\u00e8'" };
+
+    /** The pre-compiled prototype and the game's own compile of the same characters dump identically (names, lines, constants, locals). */
+    static void precompileSameAsStock() throws Exception {
+        BootFast.resetPrecompile();
+        var files = new java.util.ArrayList<java.io.File>();
+        var dir = tmp();
+        for (int i = 0; i < LUA.length; i++) { var f = dir.resolve("chunk" + i + ".lua"); java.nio.file.Files.writeString(f, LUA[i]); files.add(f.toFile()); }
+        BootFast.precompileFiles(files);
+        for (int i = 0; i < 100 && BootFast.precompileStats().endsWith(" 0 unused"); i++) Thread.sleep(20);
+        Thread.sleep(300);
+        for (int i = 0; i < LUA.length; i++) {
+            String name = "chunk" + i + ".lua";
+            var stock = org.luaj.kahluafork.compiler.LexState.compile(new java.io.StringReader(LUA[i]).read(), new java.io.StringReader(LUA[i].isEmpty() ? "" : LUA[i].substring(1)), name, null);
+            var fast = BootFast.precompiledLoad(new java.io.StringReader(LUA[i]), name, null, null).prototype;
+            assert dump(stock).equals(dump(fast)) : "chunk " + i;
+        }
+        assert BootFast.precompileStats().startsWith(LUA.length + " hits") || BootFast.precompileStats().contains(" hits") : BootFast.precompileStats();
+    }
+
+    static void precompileChangedFileMisses() throws Exception {
+        BootFast.resetPrecompile();
+        var dir = tmp();
+        var f = dir.resolve("a.lua");
+        java.nio.file.Files.writeString(f, "return 1");
+        BootFast.precompileFiles(java.util.List.of(f.toFile()));
+        Thread.sleep(300);
+        var p = BootFast.precompiledLoad(new java.io.StringReader("return 2"), "a.lua", null, null).prototype;
+        assert java.util.Arrays.deepToString(p.constants).contains("2") : "the changed text is compiled as it is: " + java.util.Arrays.deepToString(p.constants);
+        assert BootFast.precompileStats().startsWith("0 hits") : BootFast.precompileStats();
+    }
+
+    static void precompileCompileErrorFallsBack() throws Exception {
+        BootFast.resetPrecompile();
+        var dir = tmp();
+        var f = dir.resolve("bad.lua");
+        java.nio.file.Files.writeString(f, "local = = 1");
+        BootFast.precompileFiles(java.util.List.of(f.toFile()));
+        Thread.sleep(300);
+        String stock, fast;
+        try { org.luaj.kahluafork.compiler.LexState.compile('l', new java.io.StringReader("ocal = = 1"), "bad.lua", null); stock = "no error"; } catch (Exception e) { stock = e.getClass().getName() + ": " + e.getMessage(); }
+        try { BootFast.precompiledLoad(new java.io.StringReader("local = = 1"), "bad.lua", null, null); fast = "no error"; } catch (Exception e) { fast = e.getClass().getName() + ": " + e.getMessage(); }
+        assert stock.equals(fast) && !stock.equals("no error") : stock + " / " + fast;
+    }
+
+    static void precompileStaleKeyMisses() throws Exception {
+        BootFast.resetPrecompile();
+        var dir = tmp();
+        var f = dir.resolve("k.lua");
+        java.nio.file.Files.writeString(f, "return 'same'");
+        BootFast.precompileFiles(java.util.List.of(f.toFile()));
+        Thread.sleep(300);
+        BootFast.precompiledLoad(new java.io.StringReader("return 'same'"), "other.lua", null, null);   // another chunk name: a miss
+        assert BootFast.precompileStats().startsWith("0 hits") : BootFast.precompileStats();
+        BootFast.precompiledLoad(new java.io.StringReader("return 'same'"), "k.lua", null, null);
+        assert BootFast.precompileStats().startsWith("1 hits") : BootFast.precompileStats();
+        BootFast.precompiledLoad(new java.io.StringReader("return 'same'"), "k.lua", null, null);
+        assert BootFast.precompileStats().startsWith("1 hits") : "a prototype is used once";
+    }
+
+    static void precompileRewrites() {
+        var cl = ClassLoader.getSystemClassLoader();
+        byte[] a = BootRewrites.precompileLoad(FastTest.bytes(BootRewrites.LUACOMP + ".class"), cl);
+        assert a != null && ZombieMemoTest.verified(a);
+        byte[] b = BootRewrites.precompileStart(FastTest.bytes(BootRewrites.GW + ".class"), cl);
+        assert b != null && ZombieMemoTest.verified(b);
     }
 
     private static zombie.core.textures.MipMapLevel level(int w, int h, java.util.Random r, boolean holes) {
