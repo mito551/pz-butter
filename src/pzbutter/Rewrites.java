@@ -53,6 +53,9 @@ final class Rewrites {
         ALL.add(new R("chunkGridWidth", StreamRewrites.CHUNKMAP, false, StreamRewrites::gridWidth));
         ALL.add(new R("chunkGridFollowView", StreamRewrites.CHUNKMAP, false, StreamRewrites::followView));
         ALL.add(new R("chunkHandoffSlackWork", StreamRewrites.CHUNKMAP, false, StreamRewrites::handoffGate));
+        ALL.add(new R("depthMapFast", BootRewrites.TDT, false, BootRewrites::depthLoad));
+        ALL.add(new R("pngPaethFast", BootRewrites.PNG, false, BootRewrites::paeth));
+        ALL.add(new R("pngPaethFast", BootRewrites.PNG, false, BootRewrites::palette));
         ALL.add(new R("propIdCache", "zombie/core/properties/PropertyContainer", false, ZombieRewrites::propId));
     }
 

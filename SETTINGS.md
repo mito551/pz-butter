@@ -329,6 +329,8 @@ Off by default until a frame-log test sets a default.
 | `chunkHandoffSlackBacklog` | With `chunkHandoffSlackWork`, this many queued chunks or more (world load, teleport) go back to the in-frame hand-over. |
 | `chunkHandoffSlackMaxWait` | With `chunkHandoffSlackWork`, a queued chunk that waited this many frames is joined even if it does not fit the spare time. |
 | `chunkHandoffForceAnyFrame` | With `chunkHandoffSlackWork`, an overdue chunk is joined in a heavy frame too, not only in a light one. Inspired by PZO. |
+| `depthMapFast` | A tile's depth values are read from the decoded page one row at a time instead of one pixel at a time. Same values and empty flag. Inspired by PZO. |
+| `pngPaethFast` | PNG decoding unfilters Paeth rows of four-byte pixels with the neighbours in locals, and copies palette images through a 256-entry table one line at a time. Same bytes. Inspired by PZO. |
 
 ### Dev keys
 

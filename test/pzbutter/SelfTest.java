@@ -53,6 +53,7 @@ public final class SelfTest {
         LuaVmTest.run();
         LuaZombieTest.run();
         StreamFastTest.run();
+        BootFastTest.run();
         ArgWritableTest.run();
         GridObjectsTest.run();
         GameFieldsTest.run();

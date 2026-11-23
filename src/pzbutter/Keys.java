@@ -386,6 +386,9 @@ final class Keys {
         r.key("chunkHandoffSlackBacklog", NUM, "24", CLIENT, false, "chunkHandoffSlackBacklog: with chunkHandoffSlackWork, this many queued chunks or more (world load, teleport) go back to the in-frame hand-over.");
         r.key("chunkHandoffSlackMaxWait", NUM, "6", CLIENT, false, "chunkHandoffSlackMaxWait: with chunkHandoffSlackWork, a queued chunk that waited this many frames is joined even if it does not fit the spare time.");
         r.key("chunkHandoffForceAnyFrame", FLAG, "false", CLIENT, false, "chunkHandoffForceAnyFrame: with chunkHandoffSlackWork, an overdue chunk is joined in a heavy frame too, not only in a light one.");
+        r.free("#\n# Boot and first load (inspired by PZO). Same results as stock; off until a frame-log A/B sets a default.");
+        r.key("depthMapFast", FLAG, "false", CLIENT, false, "depthMapFast: a tile's depth values are read from the decoded page one row at a time instead of one pixel at a time.");
+        r.key("pngPaethFast", FLAG, "false", CLIENT, false, "pngPaethFast: PNG decoding unfilters Paeth rows of four-byte pixels with the neighbours in locals, and copies palette images through a 256-entry table, one line at a time.");
         r.reserved("serverPathfinding", SERVER);
         r.reserved("serverSqliteAsyncSave", SERVER);
         r.reserved("serverUdpBuffers", SERVER);

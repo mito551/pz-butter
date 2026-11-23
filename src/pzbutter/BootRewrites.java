@@ -1,0 +1,82 @@
+package pzbutter;
+
+import java.lang.classfile.ClassFile;
+import java.lang.classfile.ClassModel;
+import java.lang.classfile.ClassTransform;
+import java.lang.constant.ClassDesc;
+import java.lang.constant.ConstantDescs;
+import java.lang.constant.MethodTypeDesc;
+
+/** FastTransform bodies for the Plan 31 phase E features. Each returns null for another class shape. */
+final class BootRewrites {
+    private BootRewrites() {}
+
+    static final String TDT = "zombie/tileDepth/TileDepthTexture", PNG = "zombie/core/textures/PNGDecoder";
+
+    /** E7 depthMapFast: load's pixel loop (up to the empty-flag test after it) becomes one BootFast.depthTile call that sets the empty flag. */
+    static byte[] depthLoad(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(TDT)) return null;
+        ClassDesc bf = ClassDesc.of("pzbutter.BootFast"), self = ClassDesc.of("zombie.tileDepth.TileDepthTexture"), buf = ClassDesc.of("java.nio.ByteBuffer");
+        int[] seen = {0};
+        java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
+            int phase;   // 0 start, 1 skipping the loop, 2 after it
+            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) {
+                if (phase == 0) {
+                    phase = 1;
+                    cb.aload(0).aload(2).iload(3).iload(4).iload(5).aload(0).getfield(self, "width", ConstantDescs.CD_int).aload(0).getfield(self, "height", ConstantDescs.CD_int)
+                      .aload(1).invokestatic(bf, "depthTile", MethodTypeDesc.of(ConstantDescs.CD_boolean, buf, ConstantDescs.CD_int, ConstantDescs.CD_int, ConstantDescs.CD_int,
+                          ConstantDescs.CD_int, ConstantDescs.CD_int, ConstantDescs.CD_float.arrayType()))
+                      .putfield(self, "empty", ConstantDescs.CD_boolean);
+                }
+                if (phase == 1) {
+                    // the loop ends with "iinc 7, 1; goto head" for the rows; what follows is the stock tail
+                    if (e instanceof java.lang.classfile.instruction.BranchInstruction b && b.opcode() == java.lang.classfile.Opcode.GOTO && prevInc7) { phase = 2; seen[0]++; }
+                    prevInc7 = e instanceof java.lang.classfile.instruction.IncrementInstruction i && i.slot() == 7 && i.constant() == 1;
+                    return;
+                }
+                cb.with(e);
+            }
+            boolean prevInc7;
+        };
+        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+            x -> x.methodName().equalsString("load") && x.methodType().equalsString("([FLjava/nio/ByteBuffer;III)V"), ct));
+        return seen[0] == 1 ? out : null;
+    }
+
+    /** E8 pngPaethFast (1/2): unfilterPaeth hands a four-byte-per-pixel row to BootFast.paeth4. */
+    static byte[] paeth(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(PNG)) return null;
+        ClassDesc bf = ClassDesc.of("pzbutter.BootFast"), self = ClassDesc.of("zombie.core.textures.PNGDecoder");
+        java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
+            @Override public void atStart(java.lang.classfile.CodeBuilder cb) {
+                java.lang.classfile.Label stock = cb.newLabel();
+                cb.aload(0).getfield(self, "bytesPerPixel", ConstantDescs.CD_int).iconst_4().if_icmpne(stock)
+                  .aload(1).aload(2).aload(1).arraylength().invokestatic(bf, "paeth4", MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_byte.arrayType(), ConstantDescs.CD_byte.arrayType(), ConstantDescs.CD_int))
+                  .return_().labelBinding(stock);
+            }
+            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) { cb.with(e); }
+        };
+        return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+            x -> x.methodName().equalsString("unfilterPaeth") && x.methodType().equalsString("([B[B)V"), ct));
+    }
+
+    /** E8 pngPaethFast (2/2): copyPALtoRGBA asks BootFast.palToRgba first (false: stock loop). */
+    static byte[] palette(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(PNG)) return null;
+        ClassDesc bf = ClassDesc.of("pzbutter.BootFast"), self = ClassDesc.of("zombie.core.textures.PNGDecoder"), buf = ClassDesc.of("java.nio.ByteBuffer");
+        ClassDesc bytes = ConstantDescs.CD_byte.arrayType();
+        java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
+            @Override public void atStart(java.lang.classfile.CodeBuilder cb) {
+                java.lang.classfile.Label stock = cb.newLabel();
+                cb.aload(1).aload(2).aload(0).getfield(self, "palette", bytes).aload(0).getfield(self, "paletteA", bytes)
+                  .invokestatic(bf, "palToRgba", MethodTypeDesc.of(ConstantDescs.CD_boolean, buf, bytes, bytes, bytes)).ifeq(stock).return_().labelBinding(stock);
+            }
+            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) { cb.with(e); }
+        };
+        return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+            x -> x.methodName().equalsString("copyPALtoRGBA") && x.methodType().equalsString("(Ljava/nio/ByteBuffer;[B)V"), ct));
+    }
+}
