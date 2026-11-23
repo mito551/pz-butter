@@ -671,7 +671,7 @@ public final class DeliveryPatches {
     }
 
     @Patch(className = "org.lwjglx.opengl.Display", methodName = "swapBuffers")
-    @Uses({"gpuMaxFrames", "presentPacing", "vblankLock", "frameStartGate", "reflexSleep", "vrrCap", "vsyncAdaptive", "vrr", "borderlessFullscreen", "persistentVbo", "bakeNoSync", "bakeBudgetGpu", "gpuPstate", "glCounters", "telemetryLevel", "spikeSpans"})
+    @Uses({"gpuMaxFrames", "presentPacing", "vblankLock", "frameStartGate", "reflexSleep", "vrrCap", "vsyncAdaptive", "vrr", "borderlessFullscreen", "persistentVbo", "bakeNoSync", "bakeBudgetGpu", "gpuPstate", "glCounters", "telemetryLevel", "spikeSpans", "renderPrewarm"})
     @On(Threads.Kind.RENDER)
     public static class Swap {
         @Patch.OnEnter

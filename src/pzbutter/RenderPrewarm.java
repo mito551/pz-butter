@@ -47,7 +47,7 @@ final class RenderPrewarm {
 
     private static List<Runnable> steps() {
         var l = new ArrayList<Runnable>();
-        if (HordeBatch.on) l.add(() -> zombie.core.skinnedmodel.shader.ShaderManager.instance.getOrCreateShader("basicEffect", false, true));
+        if (HordeBatch.on) l.add(() -> { if (HordeBatch.glOk()) zombie.core.skinnedmodel.shader.ShaderManager.instance.getOrCreateShader("basicEffect", false, true); });
         if (AtlasBatch.on) l.add(RenderPrewarm::atlasShader);
         if (outlines) l.add(() -> zombie.core.skinnedmodel.model.ModelOutlines.instance.checkFBOs());
         return l;

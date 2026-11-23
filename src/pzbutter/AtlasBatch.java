@@ -17,7 +17,7 @@ public final class AtlasBatch {
     static volatile boolean on;
     private static final String DEPTH_DRAWER = "zombie.core.skinnedmodel.DeadBodyAtlas$BodyTextureDepthDrawer";
     private static final Set<Object> SKIP = Collections.newSetFromMap(new ConcurrentHashMap<>());
-    private static boolean owed;                        // render thread: a quad skipped its tail and the next one has not paid it yet
+    private static boolean owed, marked;                        // render thread: a quad skipped its tail and the next one has not paid it yet
     static long skipped, paid;
 
     static void init() { on = Settings.flag("atlasBatch"); }
@@ -53,13 +53,14 @@ public final class AtlasBatch {
     public static boolean begin(Object drawer) {
         boolean o = owed;
         owed = false;
+        marked = SKIP.remove(drawer);     // taken here, so an early return never leaves a stale mark on a pooled drawer
         return o;
     }
 
     /** After the quad is flushed: true when its tail is skipped (the next quad is adjacent). */
     public static boolean skip(Object drawer) {
         try {
-            if (SKIP.remove(drawer)) { owed = true; skipped++; return true; }
+            if (marked) { marked = false; owed = true; skipped++; return true; }
         } catch (Throwable t) { /* stock tail */ }
         return false;
     }
@@ -83,5 +84,5 @@ public final class AtlasBatch {
 
     static final Set<Object> SKIP_FOR_TEST = SKIP;
 
-    static void reset() { SKIP.clear(); owed = false; }
+    static void reset() { SKIP.clear(); owed = false; marked = false; }
 }
