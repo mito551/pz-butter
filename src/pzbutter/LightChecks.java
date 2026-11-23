@@ -37,6 +37,7 @@ final class LightChecks {
         WorldPatches.switchGuard.on = Settings.enabled && switchTtl > 0;
         lightingFps = Settings.num("lightingFps", 0, 0, 120);
         WorldPatches.fpsGuard.on = Settings.enabled && lightingFps > 0;
+        LightQueue.init();
         if (Settings.enabled) initHandles();
     }
 

@@ -416,6 +416,11 @@ final class Keys {
         r.key("luaLoadStream", FLAG, "false", CLIENT, false, "luaLoadStream: a streamed chunk's join (its squares, mod events and loot pass) is cut into square-sized steps that run over the next frames within a time budget; the chunk is not drawn until its last step. Single player; stands down when chunkHandoffSlackWork is on.");
         r.key("luaLoadBudgetUs", NUM, "0", CLIENT, false, "luaLoadBudgetUs: with luaLoadStream, the least microseconds of join work per frame (0 = 1500); more when chunks queue up.");
         r.key("devChunkDump", FLAG, "false", CLIENT, false, "devChunkDump: diagnostic; once per world, 3 s after the chunk queue is empty, writes every loaded square's collision, path, sight and roof flags to Zomboid/pzbutter/chunkdump-p<parallel>w<workers>.out so two runs can be diffed. Off by default.");
+        r.key("lightingBudget", NUM, "0", CLIENT, false, "lightingBudget: a lighting change refreshes the square light info of at most this many chunks a frame (oldest change first) and the rest follow on the next frames instead of all in one frame; 0 = stock, all at once. 8 is the value to try.");
+        r.key("lightingFlush", FLAG, "false", CLIENT, false, "lightingFlush: with lightingBudget, the chunks still waiting are refreshed just before the next lighting pass, so a fast drive does not leave dark patches; costs the spike back on those frames.");
+        r.key("lightInfoChunkGate", FLAG, "false", CLIENT, false, "lightInfoChunkGate: the per-frame square light refresh skips squares of a chunk level the lighting engine did not change, unless the square has no light info yet; the change list is read once per lighting update.");
+        r.key("lightingNewChunkBudget", NUM, "0", CLIENT, false, "lightingNewChunkBudget: a lighting pass lights at most this many never-lit chunks (nearest the centre first); the others keep waiting for the next pass. A big backlog (a load or a teleport) turns it off until all are lit. 0 = stock, all at once.");
+        r.key("lightingNewChunkBacklog", NUM, "8", CLIENT, false, "lightingNewChunkBacklog: with lightingNewChunkBudget, more never-lit chunks than this turn the budget off until none are left (1 or more).");
         r.reserved("serverPathfinding", SERVER);
         r.reserved("serverSqliteAsyncSave", SERVER);
         r.reserved("serverUdpBuffers", SERVER);

@@ -357,6 +357,11 @@ Off by default until a frame-log test sets a default.
 | `centerFirstEntryRadius` | With `centerFirstLoad`, the radius in chunks (0 to 3) joined before the first frame. Inspired by PZO. |
 | `luaLoadStream` | A streamed chunk's join (its squares with the mod events, and the loot pass) can stop at a square boundary when the frame's budget is spent and resume over the next frames; no new chunk starts while one waits, and the chunk is not lit or drawn until its last step. The order of the work inside a chunk is stock. Single player; stands down when `chunkHandoffSlackWork` is on. Inspired by PZO. |
 | `luaLoadBudgetUs` | With `luaLoadStream`, the least microseconds of chunk-join work per frame (0 = 1500); the budget grows with the queue (1 + queued / 32 times, up to 8 ms), and 400 queued chunks or more join at stock speed. Inspired by PZO. |
+| `lightingBudget` | Chunks refreshed per lighting change per frame (0 = stock). The dirty-level queue is the one reader of the engine's change flag. |
+| `lightingFlush` | With lightingBudget: waiting chunks are refreshed just before the next lighting pass. |
+| `lightInfoChunkGate` | Skip the per-frame light refresh of unchanged chunk levels (never-cached squares still refresh). |
+| `lightingNewChunkBudget` | Never-lit chunks lit per lighting pass, nearest the centre first (0 = stock). |
+| `lightingNewChunkBacklog` | Never-lit backlog above which lightingNewChunkBudget turns off until it is empty. |
 
 ### Dev keys
 

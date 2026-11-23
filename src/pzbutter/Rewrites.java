@@ -12,7 +12,13 @@ import java.util.function.BiFunction;
  */
 final class Rewrites {
     record R(String key, String cls, boolean addsFields, BiFunction<byte[], ClassLoader, byte[]> fn) {
-        boolean enabled() { return Settings.flag(key); }
+        boolean enabled() {
+            return switch (key) {
+                case "lightingBudget" -> Settings.enabled && Settings.num("lightingBudget", 0, 0, 1000) > 0 || Settings.flag("lightInfoChunkGate");
+                case "lightingNewChunkBudget" -> Settings.enabled && Settings.num(key, 0, 0, 1000) > 0;
+                default -> Settings.flag(key);
+            };
+        }
     }
 
     static final List<R> ALL = new ArrayList<>();
@@ -63,6 +69,10 @@ final class Rewrites {
         ALL.add(new R("centerFirstLoad", StreamRewrites.COMPARATOR, false, StreamRewrites::centerComparator));
         ALL.add(new R("centerFirstLoad", StreamRewrites.CHUNKMAP, false, StreamRewrites::centerHandoff));
         ALL.add(new R("centerFirstLoad", StreamRewrites.LIGHTING, false, StreamRewrites::centerLighting));
+        ALL.add(new R("lightingBudget", LightRewrites.CELL, false, LightRewrites::budgetCell));
+        ALL.add(new R("lightInfoChunkGate", LightRewrites.CELL, false, LightRewrites::gateCell));
+        ALL.add(new R("lightingFlush", StreamRewrites.LIGHTING, false, LightRewrites::flushLight));
+        ALL.add(new R("lightingNewChunkBudget", StreamRewrites.LIGHTING, false, LightRewrites::newChunkLight));
         ALL.add(new R("depthMapFast", BootRewrites.TDT, false, BootRewrites::depthLoad));
         ALL.add(new R("pngPaethFast", BootRewrites.PNG, false, BootRewrites.both(BootRewrites::paeth, BootRewrites::palette)));
         ALL.add(new R("packIndex", BootRewrites.TPD, false, BootRewrites::packIndex));

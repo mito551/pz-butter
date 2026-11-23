@@ -56,6 +56,7 @@ public final class SelfTest {
         RecalcPoolTest.run();
         CenterFirstTest.run();
         JoinStepsTest.run();
+        LightQueueTest.run();
         BootFastTest.run();
         TileDefsTest.run();
         ArgWritableTest.run();
