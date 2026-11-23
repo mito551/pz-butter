@@ -394,6 +394,8 @@ Off by default until a frame-log test sets a default.
 | `uiSlack` | With `uiRetained` and a frame cap (`slackWork`): hover- and motion-driven redraws are done only while their cost fits the time left before the cap; a held-back window redraws once 1/60 s has passed. Input-driven redraws are never held. |
 | `uiMoveReplay` | With `uiRetained`: a dragged top-level window that learned its picture is the same wherever it sits is drawn from its record shifted by the move. A size change or any mismatch clears it. |
 | `modelLockPerInstance` | Every 3D model instance gets its own lock object instead of one shared string. Matters once the animator runs on frame workers; off by default (Plan 31 K5). Needs a restart. |
+| `entityUpdateParallel` | The calm zombies of each update bucket run their update on the frame workers, one per task; Lua events fired there are replayed on the game thread in queue order. A throwing worker switches it off for the session. Needs frameThreads of 2 or more, luaWorkerGate and a restart. Do not turn on before the worker plan's census gate has passed (Plan 31 K1). |
+| `entityUpdateSafeStates` | With entityUpdateParallel: only calm zombies (idle, walking toward, path finding, sitting; no target; no player within 12 squares; not ragdolled, falling, burning, grappled or fake-dead; no ballistics target) run on workers. Off: every zombie except grappled, grappling and reanimated-player ones. |
 
 ### Dev keys
 

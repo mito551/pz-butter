@@ -56,6 +56,7 @@ ScriptPatches.initKept
 ScriptPatches.initMiss
 FrameBatch
 AnimBatch
+UpdateBatch
 LuaFiles
 LogDedupe
 LogPatches.initQuiet

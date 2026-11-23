@@ -10,8 +10,9 @@ import java.lang.classfile.instruction.NewObjectInstruction;
 final class PipeTest {
     private PipeTest() {}
 
-    static void run() {
+    static void run() throws Exception {
         modelLockTests();
+        updateBatchTests();
         System.out.println("PipeTest ok");
     }
 
@@ -42,4 +43,137 @@ final class PipeTest {
         assert PipeRewrites.modelLock(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null;
         assert PipeRewrites.modelLock(out, cl) == null : "no literal left, so nothing to replace";
     }
+
+    // ---- K1 entityUpdateParallel ----
+
+    /** A fake game: objects are int[] {kind, x, id}; kinds 0 inline, 1 batch, 2 remove, 3 skip. */
+    static final class Fake implements UpdateBatch.Access {
+        final java.util.List<String> log = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+        final java.util.List<Object[]> fired = new java.util.ArrayList<>();
+        float mult = -1;
+        final java.util.List<Float> multsSeen = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+        int throwOn = -1;
+        public int classify(Object o) { return ((int[]) o)[0]; }
+        public void step(Object o, Object level) {
+            int[] e = (int[]) o;
+            multsSeen.add(mult);
+            log.add("step " + e[2] + (UpdateBatch.slot.get() != null ? " task" : ""));
+            if (e[2] == throwOn) throw new IllegalStateException("boom " + e[2]);
+            if (UpdateBatch.capturing()) UpdateBatch.capture(new Object[] {"Ev", e[2]});
+            e[1] += 100;   // moves
+        }
+        public void remove(Object o) { log.add("remove " + ((int[]) o)[2]); }
+        public void reused(Object o) { log.add("reused " + ((int[]) o)[2]); }
+        public void multiplier(float m) { mult = m; log.add("mult " + m); }
+        public void position(Object o, float[] out, int at) { out[at] = ((int[]) o)[1]; out[at + 1] = 0; out[at + 2] = 0; }
+        public void fire(Object[] call) { fired.add(call); log.add("fire " + call[1]); }
+    }
+
+    static java.util.List<int[]> objs(int... kinds) {
+        java.util.List<int[]> l = new java.util.ArrayList<>();
+        for (int i = 0; i < kinds.length; i++) l.add(new int[] {kinds[i], i, i});
+        return l;
+    }
+
+    static void updateBatchTests() throws Exception {
+        boolean on = UpdateBatch.guard.on;
+        try {
+            excludedTypesInline();
+            calmFilterWhitelist();
+            positionSnapshotStable();
+            perBucketMultiplier();
+            workerThrowLatches();
+            luaEventsReplayedInOrder();
+            eventCaptureRewrite();
+        } finally { UpdateBatch.guard.on = on; UpdateBatch.access = null; UpdateBatch.batching = false; LuaReplay.clear(); }
+    }
+
+    static void excludedTypesInline() {
+        assert UpdateBatch.excludedType(zombie.characters.IsoPlayer.class);
+        assert UpdateBatch.excludedType(zombie.characters.animals.IsoAnimal.class);
+        assert UpdateBatch.excludedType(zombie.vehicles.BaseVehicle.class);
+        assert UpdateBatch.excludedType(zombie.iso.IsoPhysicsObject.class);
+        assert UpdateBatch.excludedType(zombie.iso.objects.IsoDeadBody.class);
+        assert !UpdateBatch.excludedType(zombie.characters.IsoZombie.class);
+        // in the loop: dead bodies leave through the remove list, reused zombies are skipped, the rest of the inline kinds step at their place
+        Fake f = new Fake();
+        UpdateBatch.run(objs(0, 2, 3, 0), 4, "L", f);
+        assert f.log.equals(java.util.List.of("mult 4.0", "step 0", "remove 1", "reused 2", "step 3", "mult 1.0")) : f.log;
+    }
+
+    static void calmFilterWhitelist() {
+        Calm.Facts calm = new Calm.Facts(true, false, false, true, false, false, false, false, false, false, false, false, false, false, false, 20f);
+        assert UpdateBatch.calmOk(calm);
+        assert !UpdateBatch.calmOk(new Calm.Facts(true, false, false, false, false, false, false, false, false, false, false, false, false, false, false, 20f)) : "a state outside the list";
+        assert !UpdateBatch.calmOk(new Calm.Facts(true, false, false, true, false, false, false, false, false, false, false, false, false, false, false, 11.9f)) : "a player within 12";
+        assert !UpdateBatch.calmOk(new Calm.Facts(true, false, false, true, true, false, false, false, false, false, false, false, false, false, false, 20f)) : "a target";
+        assert !UpdateBatch.calmOk(new Calm.Facts(true, false, false, true, false, false, true, false, false, false, false, false, false, false, false, 20f)) : "burning";
+        assert !UpdateBatch.calmOk(new Calm.Facts(true, false, false, true, false, false, false, true, false, false, false, false, false, false, false, 20f)) : "ragdolled";
+        assert UpdateBatch.looseOk(false, false, false) && !UpdateBatch.looseOk(true, false, false) && !UpdateBatch.looseOk(false, true, false) && !UpdateBatch.looseOk(false, false, true);
+    }
+
+    static void positionSnapshotStable() {
+        Fake f = new Fake();
+        var l = objs(1, 1, 0);
+        UpdateBatch.run(l, 2, null, f);
+        assert l.get(0)[1] == 100 && l.get(1)[1] == 101 : "the entities moved in their tasks";
+        assert UpdateBatch.snapX(0) == 0 && UpdateBatch.snapX(1) == 1 : "the snapshot holds the positions of the dispatch";
+    }
+
+    static void perBucketMultiplier() {
+        Fake f = new Fake();
+        UpdateBatch.run(objs(0, 1, 1, 0), 8, null, f);
+        assert f.multsSeen.stream().allMatch(m -> m == 8.0f) : "every step, inline or on a task, ran under the bucket's multiplier: " + f.multsSeen;
+        assert f.mult == 1.0f : "and the multiplier is 1 again after the join";
+        assert f.log.get(0).equals("mult 8.0") && f.log.get(f.log.size() - 1).equals("mult 1.0");
+    }
+
+    static void workerThrowLatches() {
+        Fake f = new Fake();
+        f.throwOn = 2;
+        UpdateBatch.guard.on = true;
+        UpdateBatch.run(objs(1, 1, 1, 1), 4, null, f);
+        assert !UpdateBatch.guard.on : "a task that threw switches the key off";
+        assert f.log.stream().filter(x -> x.startsWith("step")).count() == 4 : "the other tasks still ran";
+        assert f.mult == 1.0f;
+        assert !UpdateBatch.enabled() : "from the next frame the stock loop runs";
+        assert !UpdateBatch.onBucket(null, 0);
+    }
+
+    static void luaEventsReplayedInOrder() throws Exception {
+        LuaGate.resetForTest(); LuaGate.guard.on = true; LuaGate.claim();
+        FrameBatch.start(4);
+        try {
+            UpdateBatch.guard.on = true;
+            Fake f = new Fake();
+            UpdateBatch.run(objs(1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1), 4, null, f);
+            assert f.fired.size() == 11 : f.fired.size();
+            for (int i = 0, id = 0; i < f.fired.size(); i++, id++) {
+                if (id == 1) id++;
+                assert (int) f.fired.get(i)[1] == id : "queue order, not completion order: " + i + " " + f.fired.get(i)[1];
+            }
+            int firstFire = f.log.indexOf("fire 0"), lastStep = f.log.lastIndexOf(f.log.stream().filter(x -> x.startsWith("step")).reduce((a, b) -> b).get());
+            assert firstFire > lastStep : "events come after every task has ended";
+            assert !UpdateBatch.capturing() : "nothing captures outside a batch";
+        } finally { FrameBatch.stopForTest(); LuaGate.resetForTest(); }
+    }
+
+    static void eventCaptureRewrite() {
+        var cl = ClassLoader.getSystemClassLoader();
+        byte[] stock = FastTransform_bytes(PipeRewrites.EVENTS);
+        byte[] out = PipeRewrites.eventCapture(stock, cl);
+        assert out != null && ZombieMemoTest.verified(out) : "all nine plain triggerEvent overloads rewritten and the class verifies";
+        int calls = 0;
+        for (MethodModel m : ClassFile.of().parse(out).methods()) {
+            if (!m.methodName().equalsString("triggerEvent")) continue;
+            boolean hasHook = false;
+            for (CodeElement e : m.code().orElseThrow()) if (e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.name().equalsString("capturing")) hasHook = true;
+            calls++;
+            assert hasHook : m.methodTypeSymbol();
+        }
+        assert calls == 9 : calls;
+        assert PipeRewrites.eventCapture(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null;
+    }
+
+    private static byte[] FastTransform_bytes(String internal) { return FastTest.bytes(internal + ".class"); }
 }

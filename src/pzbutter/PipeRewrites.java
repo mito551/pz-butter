@@ -1,6 +1,11 @@
 package pzbutter;
 
+import java.lang.classfile.ClassFile;
+import java.lang.classfile.ClassModel;
+import java.lang.classfile.ClassTransform;
 import java.lang.classfile.CodeTransform;
+import java.lang.classfile.MethodModel;
+import java.lang.classfile.MethodTransform;
 import java.lang.classfile.instruction.ConstantInstruction;
 import java.lang.constant.ClassDesc;
 import java.lang.constant.ConstantDescs;
@@ -27,5 +32,56 @@ final class PipeRewrites {
         };
         byte[] out = BakeRewrites.on(cf, loader, MODELINST, "<init>", "()V", ct);
         return found[0] == 1 ? out : null;
+    }
+
+    static final String EVENTS = "zombie/Lua/LuaEventManager";
+    private static final ClassDesc UB = ClassDesc.of("pzbutter.UpdateBatch");
+
+    /** The nine plain overloads triggerEvent(String, Object x 0..8): name only (Garbage and Unique variants are other names). */
+    private static boolean plainTrigger(MethodModel m) {
+        if (!m.methodName().equalsString("triggerEvent")) return false;
+        var t = m.methodTypeSymbol();
+        if (!t.returnType().equals(ConstantDescs.CD_void) || t.parameterCount() < 1 || !t.parameterType(0).equals(ConstantDescs.CD_String)) return false;
+        for (int i = 1; i < t.parameterCount(); i++) if (!t.parameterType(i).equals(ConstantDescs.CD_Object)) return false;
+        return true;
+    }
+
+    /**
+     * entityUpdateParallel, LuaEventManager.triggerEvent (all nine plain overloads): before the first instruction,
+     * {@code if (UpdateBatch.capturing()) { UpdateBatch.capture(new Object[] {event, args...}); return; }}. A task thread's event is
+     * replayed on the game thread in queue order; every other call (one volatile read) runs stock.
+     */
+    static byte[] eventCapture(byte[] cf, ClassLoader loader) {
+        try {
+            ClassModel m = ClassFile.of().parse(cf);
+            if (!m.thisClass().asInternalName().equals(EVENTS)) return null;
+            int[] n = {0};
+            ClassTransform t = (cb, e) -> {
+                if (e instanceof MethodModel mm && plainTrigger(mm)) {
+                    n[0]++;
+                    int k = mm.methodTypeSymbol().parameterCount();
+                    boolean[] first = {true};
+                    cb.transformMethod(mm, MethodTransform.transformingCode((c, x) -> {
+                        if (first[0]) {
+                            first[0] = false;
+                            var go = c.newLabel();
+                            c.invokestatic(UB, "capturing", MethodTypeDesc.of(ConstantDescs.CD_boolean));
+                            c.ifeq(go);
+                            c.ldc(k);
+                            c.anewarray(ConstantDescs.CD_Object);
+                            for (int i = 0; i < k; i++) { c.dup(); c.ldc(i); c.aload(i); c.aastore(); }
+                            c.invokestatic(UB, "capture", MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_Object.arrayType()));
+                            c.return_();
+                            c.labelBinding(go);
+                        }
+                        c.with(x);
+                    }));
+                } else cb.with(e);
+            };
+            byte[] out = WorkerTransform.classFile(loader).transformClass(m, t);
+            return n[0] == 9 ? out : null;
+        } catch (Throwable t) {
+            return null;
+        }
     }
 }

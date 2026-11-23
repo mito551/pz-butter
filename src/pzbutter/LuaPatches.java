@@ -321,7 +321,7 @@ public final class LuaPatches {
      * stray here and LuaManager is not read for it; only a frame worker takes the token (research Surprise 1).
      */
     public static boolean gateEnterEvent() {
-        if (!LuaGate.guard.on) return false;
+        if (!LuaGate.guard.on || UpdateBatch.capturing()) return false;   // a captured event is replayed on the game thread: no token
         try { return Thread.currentThread() instanceof LuaGate.Worker && LuaGate.enter(zombie.Lua.LuaManager.thread); }
         catch (Throwable t) { LuaGate.guard.fail(t); return false; }
     }
