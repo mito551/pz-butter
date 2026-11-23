@@ -379,6 +379,37 @@ final class BootRewrites {
         return seen[0] == 1 ? out : null;
     }
 
+    static final String IMAGEDATA = "zombie/core/textures/ImageData";
+
+    /** E12 mipmapArrays: the two mip scalers and the per-level premultiply ask BootFast first (stock runs while the mip-colour debug option is on). */
+    static byte[] mipmaps(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(IMAGEDATA)) return null;
+        ClassDesc bf = ClassDesc.of("pzbutter.BootFast"), mip = ClassDesc.of("zombie.core.textures.MipMapLevel"), self = ClassDesc.of("zombie.core.textures.ImageData");
+        int[] seen = {0};
+        java.util.function.BiFunction<String, java.util.function.Consumer<java.lang.classfile.CodeBuilder>, java.lang.classfile.CodeTransform> mk = (name, emit) -> new java.lang.classfile.CodeTransform() {
+            @Override public void atStart(java.lang.classfile.CodeBuilder cb) { emit.accept(cb); seen[0]++; }
+            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) { cb.with(e); }
+        };
+        var maxT = mk.apply("max", cb -> { java.lang.classfile.Label stock = cb.newLabel();
+            cb.aload(0).getfield(self, "preserveTransparentColor", ConstantDescs.CD_boolean).aload(1).aload(2)
+              .invokestatic(bf, "mipMax", MethodTypeDesc.of(ConstantDescs.CD_boolean, ConstantDescs.CD_boolean, mip, mip)).ifeq(stock).return_().labelBinding(stock); });
+        var avgT = mk.apply("avg", cb -> { java.lang.classfile.Label stock = cb.newLabel();
+            cb.aload(1).aload(2).invokestatic(bf, "mipAverage", MethodTypeDesc.of(ConstantDescs.CD_boolean, mip, mip)).ifeq(stock).return_().labelBinding(stock); });
+        var preT = mk.apply("pre", cb -> cb.aload(1).invokestatic(bf, "mipPremultiply", MethodTypeDesc.of(ConstantDescs.CD_void, mip)).return_());
+        ClassTransform body = (cb, e) -> {
+            if (e instanceof java.lang.classfile.MethodModel mm && mm.code().isPresent()) {
+                String n = mm.methodName().stringValue(), d = mm.methodType().stringValue();
+                if (n.equals("scaleMipLevelMaxAlpha")) { cb.transformMethod(mm, java.lang.classfile.MethodTransform.transformingCode(maxT)); return; }
+                if (n.equals("scaleMipLevelAverage")) { cb.transformMethod(mm, java.lang.classfile.MethodTransform.transformingCode(avgT)); return; }
+                if (n.equals("performPreMultipliedAlpha") && d.equals("(Lzombie/core/textures/MipMapLevel;)V")) { cb.transformMethod(mm, java.lang.classfile.MethodTransform.transformingCode(preT)); return; }
+            }
+            cb.with(e);
+        };
+        byte[] out = WorkerTransform.classFile(loader).transformClass(m, body);
+        return seen[0] == 3 ? out : null;
+    }
+
     static final String ITEM = "zombie/scripting/objects/Item";
 
     /** A "simple" test of DoParam's chain: {aload_1, String.trim, ldc "X", equalsIgnoreCase, ifeq}. Returns the constant or null. */

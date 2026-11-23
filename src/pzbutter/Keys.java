@@ -404,6 +404,7 @@ final class Keys {
         r.key("shaderWarmup", FLAG, "false", CLIENT, false, "shaderWarmup: the model shaders every model script names are built on the render thread while the world loads instead of when the first model of each kind is drawn.");
         r.key("noLoadingScreen", FLAG, "false", CLIENT, false, "noLoadingScreen: while a single-player world loads the screen stays plain black, and the fade-in from black on entry is skipped; the lighting thread runs at 240 fps for the first three seconds. Errors and dialogs still show.");
         r.key("itemParamSwitch", FLAG, "false", CLIENT, false, "itemParamSwitch: an item script line finds its branch by table instead of walking about 360 name comparisons (script load only).");
+        r.key("mipmapArrays", FLAG, "false", CLIENT, false, "mipmapArrays: texture mip levels and the alpha premultiply are computed on plain arrays instead of byte by byte on the native buffers.");
         r.reserved("serverPathfinding", SERVER);
         r.reserved("serverSqliteAsyncSave", SERVER);
         r.reserved("serverUdpBuffers", SERVER);

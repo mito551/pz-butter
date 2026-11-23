@@ -49,6 +49,77 @@ final class BootFastTest {
         doParamTable();
         doParamRewrite();
         doParamSameFields();
+        mipsByteIdentical();
+        premultiplyByteIdentical();
+        mipRewrite();
+    }
+
+    private static zombie.core.textures.MipMapLevel level(int w, int h, java.util.Random r, boolean holes) {
+        var l = new zombie.core.textures.MipMapLevel(w, h);
+        byte[] b = new byte[w * h * 4];
+        r.nextBytes(b);
+        if (holes) for (int i = 3; i < b.length; i += 4) if (r.nextInt(3) == 0) b[i] = 0;
+        l.getBuffer().put(0, b);
+        return l;
+    }
+
+    private static byte[] bytes(zombie.core.textures.MipMapLevel l) { byte[] b = new byte[l.width * l.height * 4]; l.getBuffer().get(0, b); return b; }
+
+    /** Stock scalers (private ImageData methods, by reflection) against the array versions on random textures, odd sizes included. */
+    static void mipsByteIdentical() throws Exception {
+        var img = new zombie.core.textures.ImageData(4, 4);
+        var cls = zombie.core.textures.ImageData.class;
+        var max = cls.getDeclaredMethod("scaleMipLevelMaxAlpha", zombie.core.textures.MipMapLevel.class, zombie.core.textures.MipMapLevel.class, int.class);
+        var avg = cls.getDeclaredMethod("scaleMipLevelAverage", zombie.core.textures.MipMapLevel.class, zombie.core.textures.MipMapLevel.class, int.class);
+        max.setAccessible(true); avg.setAccessible(true);
+        var r = new java.util.Random(12);
+        var saved = BootFast.mipDebug;
+        BootFast.mipDebug = () -> false;
+        try {
+            int n = 0;
+            for (int w : new int[] {1, 2, 3, 5, 8, 17, 32, 33}) for (int h : new int[] {1, 2, 4, 7, 16, 31}) {
+                int dw = Math.max(1, w >> 1), dh = Math.max(1, h >> 1);
+                for (boolean holes : new boolean[] {false, true}) for (boolean preserve : new boolean[] {false, true}) {
+                    var src = level(w, h, r, holes);
+                    img.preserveTransparentColor = preserve;
+                    var want = new zombie.core.textures.MipMapLevel(dw, dh);
+                    max.invoke(img, src, want, 1);
+                    var got = new zombie.core.textures.MipMapLevel(dw, dh);
+                    assert BootFast.mipMax(preserve, src, got);
+                    assert java.util.Arrays.equals(bytes(want), bytes(got)) : "max alpha " + w + "x" + h + " holes " + holes + " preserve " + preserve;
+                    var want2 = new zombie.core.textures.MipMapLevel(dw, dh);
+                    avg.invoke(img, src, want2, 2);
+                    var got2 = new zombie.core.textures.MipMapLevel(dw, dh);
+                    assert BootFast.mipAverage(src, got2);
+                    assert java.util.Arrays.equals(bytes(want2), bytes(got2)) : "average " + w + "x" + h;
+                    n++;
+                }
+            }
+            assert n > 150 : n;
+            BootFast.mipDebug = () -> true;
+            assert !BootFast.mipAverage(level(2, 2, r, false), new zombie.core.textures.MipMapLevel(1, 1)) : "the debug colours option keeps the stock loop";
+        } finally { BootFast.mipDebug = saved; }
+    }
+
+    static void premultiplyByteIdentical() throws Exception {
+        var img = new zombie.core.textures.ImageData(4, 4);
+        var pre = zombie.core.textures.ImageData.class.getDeclaredMethod("performPreMultipliedAlpha", zombie.core.textures.MipMapLevel.class);
+        pre.setAccessible(true);
+        var r = new java.util.Random(13);
+        for (int w : new int[] {1, 3, 8, 17}) for (int h : new int[] {1, 5, 16}) for (boolean holes : new boolean[] {false, true}) {
+            var a = level(w, h, r, holes);
+            var b = new zombie.core.textures.MipMapLevel(w, h);
+            b.getBuffer().put(0, bytes(a));
+            pre.invoke(img, a);
+            BootFast.mipPremultiply(b);
+            assert java.util.Arrays.equals(bytes(a), bytes(b)) : w + "x" + h;
+        }
+    }
+
+    static void mipRewrite() {
+        var cl = ClassLoader.getSystemClassLoader();
+        byte[] t = BootRewrites.mipmaps(FastTest.bytes(BootRewrites.IMAGEDATA + ".class"), cl);
+        assert t != null && ZombieMemoTest.verified(t);
     }
 
     /** The rewritten DoParam against the stock one on a fresh Item each: every instance field equal, or the same exception class. */
