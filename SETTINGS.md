@@ -389,6 +389,10 @@ Off by default until a frame-log test sets a default.
 | `atlasBatch` | Far zombies drawn as body-atlas quads that follow each other directly in the draw list share one GL tail (unbind, program 0, re-issue cached state) instead of paying it after every quad. Quads, state and order unchanged. Off by default. Restart needed. |
 | `renderPrewarm` | Once per session, on the first frame with a world, the render thread creates what the first horde frame would create lazily: the instanced character shader (with hordeBatch) and the far-zombie atlas shader (with atlasBatch). Off by default. Restart needed. |
 | `renderPrewarmOutlines` | With renderPrewarm, also creates the character outline pass's three screen-sized framebuffers at that first frame. Off by default. |
+| `uiDepsKeyIndex` | With `uiRetained`: a window's read record keeps each table key once and finds repeats through a per-table index (from 4 keys). Same picture decisions, shorter list to re-read. Inspired by PZO's key index. |
+| `uiAnimate` | With `uiRetained`: a window whose last redraw differed from the one before (under 100 ms ago) is redrawn every frame without checking its record, until one redraw comes out the same. |
+| `uiSlack` | With `uiRetained` and a frame cap (`slackWork`): hover- and motion-driven redraws are done only while their cost fits the time left before the cap; a held-back window redraws once 1/60 s has passed. Input-driven redraws are never held. |
+| `uiMoveReplay` | With `uiRetained`: a dragged top-level window that learned its picture is the same wherever it sits is drawn from its record shifted by the move. A size change or any mismatch clears it. |
 
 ### Dev keys
 

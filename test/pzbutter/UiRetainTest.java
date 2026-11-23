@@ -50,6 +50,9 @@ final class UiRetainTest {
         sliceRecordReusesEntries();
         readSameSemantics();
         readSetStillSame();
+        readSetIdenticalWithIndex();
+        indexBuiltAt4();
+        nonPlainKeysLinear();
         retainNeedsSameStencil();
         retainRejectsSliceOnError();
         retainVolatileNeverReplays();
@@ -557,6 +560,77 @@ final class UiRetainTest {
         assert rs.size() == 0 && rs.stillSame(reader(m));
         for (int i = 0; i < 1000; i++) rs.add(t1, "a", 1.0);   // grows
         assert rs.size() == 1000;
+    }
+
+    private static void dump(UiRetain.ReadSet rs, java.util.List<Object> out) {
+        for (int i = 0; i < rs.size(); i++) { out.add(rs.tableAt(i)); out.add(rs.keyAt(i)); out.add(rs.valueAt(i)); }
+    }
+
+    /** Random key streams over a few tables: the kept entries are the same with the index and with the linear scan only. */
+    static void readSetIdenticalWithIndex() {
+        java.util.Random rnd = new java.util.Random(31);
+        Object[] tables = {new Object(), new Object(), new Object()};
+        Object[] pool = new Object[60];
+        for (int i = 0; i < pool.length; i++) {
+            pool[i] = switch (i % 6) { case 0 -> "k" + i; case 1 -> (double) i; case 2 -> i % 2 == 0; case 3 -> (Object) Integer.valueOf(i); case 4 -> new Object(); default -> "k" + (i - 5); };
+        }
+        for (int round = 0; round < 50; round++) {
+            UiRetain.ReadSet idx = new UiRetain.ReadSet(true, UiRetain.ReadSet.INDEX_AT);
+            UiRetain.ReadSet lin = new UiRetain.ReadSet(true, Integer.MAX_VALUE);
+            for (int i = 0; i < 400; i++) {
+                Object t = tables[rnd.nextInt(tables.length)], k = pool[rnd.nextInt(pool.length)];
+                Object v = rnd.nextInt(5);
+                idx.add(t, k, v);
+                lin.add(t, k, v);
+            }
+            java.util.List<Object> a = new java.util.ArrayList<>(), b = new java.util.ArrayList<>();
+            dump(idx, a);
+            dump(lin, b);
+            assert a.equals(b) : "round " + round;
+            assert idx.size() < 400 && idx.size() == lin.size();
+            idx.clear();
+            assert idx.size() == 0 && !idx.indexed(tables[0]);
+        }
+        // equal keys of different instances are one key; a key's first value stays
+        Object t = new Object();
+        UiRetain.ReadSet rs = new UiRetain.ReadSet(true, UiRetain.ReadSet.INDEX_AT);
+        for (int i = 0; i < 10; i++) rs.add(t, "f" + i, i);
+        rs.add(t, new String("f3"), 99);
+        assert rs.size() == 10 && rs.valueAt(3).equals(3);
+        // without the key every read is kept
+        UiRetain.ReadSet off = new UiRetain.ReadSet(false, UiRetain.ReadSet.INDEX_AT);
+        off.add(t, "a", 1);
+        off.add(t, "a", 1);
+        assert off.size() == 2;
+    }
+
+    static void indexBuiltAt4() {
+        Object t = new Object();
+        UiRetain.ReadSet rs = new UiRetain.ReadSet(true, UiRetain.ReadSet.INDEX_AT);
+        for (int i = 0; i < 3; i++) rs.add(t, "k" + i, i);
+        assert !rs.indexed(t);
+        rs.add(t, "k3", 3);
+        assert rs.indexed(t);
+        for (int i = 4; i < 200; i++) rs.add(t, "k" + i, i);   // grows past the first table size
+        assert rs.indexed(t) && rs.size() == 200;
+        for (int i = 0; i < 200; i++) rs.add(t, "k" + i, -1);
+        assert rs.size() == 200 && rs.valueAt(150).equals(150);
+        rs.clear();
+        rs.add(t, "z", 1);
+        assert !rs.indexed(t) && rs.size() == 1;   // the emptied slot starts linear again
+    }
+
+    static void nonPlainKeysLinear() {
+        Object t = new Object(), a = new Object(), b = new Object();
+        UiRetain.ReadSet rs = new UiRetain.ReadSet(true, UiRetain.ReadSet.INDEX_AT);
+        for (int i = 0; i < 6; i++) rs.add(t, "k" + i, i);
+        assert rs.indexed(t);
+        rs.add(t, a, 1);
+        rs.add(t, a, 2);
+        rs.add(t, b, 3);
+        assert rs.size() == 8;   // a once, b once, by identity
+        rs.add(t, "k1", 9);
+        assert rs.size() == 8;
     }
 
     private static UiRetain.Record record() {
