@@ -44,6 +44,7 @@ final class LightChecks {
         TreeLazy.init();
         CutawayReach.init();
         TreeDirect.init();
+        ProgramGuards.init();
         if (Settings.enabled) initHandles();
     }
 

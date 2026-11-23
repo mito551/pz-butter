@@ -22,6 +22,7 @@ final class BakeMiscTest {
         lazyFlipTable();
         reachBoxTests();
         treeDirectSwapsAndRestores();
+        programGuards();
         rewrites();
     }
 
@@ -88,6 +89,11 @@ final class BakeMiscTest {
         byte[] td = BakeRewrites.treeDirect(FastTest.bytes(BakeRewrites.CELL + ".class"), cl);
         assert td != null && ZombieMemoTest.verified(td);
         assert BakeRewrites.treeDirect(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null;
+        byte[] sp = BakeRewrites.stencilProgram(FastTest.bytes(BakeRewrites.CELL + ".class"), cl);
+        assert sp != null && ZombieMemoTest.verified(sp);
+        byte[] wp = BakeRewrites.weatherProgram(FastTest.bytes("zombie/iso/weather/fx/WeatherParticleDrawer.class"), cl);
+        assert wp != null && ZombieMemoTest.verified(wp);
+        assert BakeRewrites.stencilProgram(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null && BakeRewrites.weatherProgram(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null;
         assert BakeRewrites.zoomCheck(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null && BakeRewrites.zoomLevel(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null;
     }
 
@@ -258,5 +264,44 @@ final class BakeMiscTest {
             TreeDirect.enter(null);
             assert cur[0].equals("batch");
         } finally { TreeDirect.holder = old; TreeDirect.on = on; }
+    }
+
+    static void programGuards() {
+        boolean so = ProgramGuards.stencilOn, wo = ProgramGuards.weatherOn, ck = ProgramGuards.check;
+        var q = ProgramGuards.queue; var rs = ProgramGuards.restore; var rec = ProgramGuards.record; var drv = ProgramGuards.driver;
+        try {
+            java.util.List<Runnable> queued = new java.util.ArrayList<>();
+            int[] restored = {0};
+            ProgramGuards.queue = queued::add;
+            ProgramGuards.restore = () -> restored[0]++;
+            ProgramGuards.stencilOn = false;
+            ProgramGuards.beforeStencilMask();
+            assert queued.isEmpty() : "off: no drawer";
+            ProgramGuards.stencilOn = true;
+            ProgramGuards.beforeStencilMask();
+            assert queued.size() == 1 && restored[0] == 0 : "queued, not run on the game thread";
+            queued.get(0).run();
+            assert restored[0] == 1 : "the render-side draw restores the default program";
+            // weather: the record when known, the driver when not
+            int[] asked = {0};
+            ProgramGuards.driver = p -> { asked[0]++; return 77; };
+            ProgramGuards.weatherOn = true; ProgramGuards.check = false;
+            ProgramGuards.record = () -> 12;
+            assert ProgramGuards.getInteger(35725) == 12 && asked[0] == 0 : "the record, no driver query";
+            ProgramGuards.record = () -> 0;
+            assert ProgramGuards.getInteger(35725) == 77 && asked[0] == 1 : "unknown record: the driver";
+            ProgramGuards.record = () -> -1;
+            assert ProgramGuards.getInteger(35725) == 77 : "forgotten record (-1): the driver";
+            ProgramGuards.record = () -> 12;
+            assert ProgramGuards.getInteger(1234) == 77 : "another query goes to the driver";
+            ProgramGuards.weatherOn = false;
+            assert ProgramGuards.getInteger(35725) == 77 : "off: the driver";
+            ProgramGuards.weatherOn = true; ProgramGuards.check = true;
+            long m = ProgramGuards.mismatches;
+            assert ProgramGuards.getInteger(35725) == 12 && ProgramGuards.mismatches == m + 1 : "check on: the driver disagrees, counted";
+        } finally {
+            ProgramGuards.stencilOn = so; ProgramGuards.weatherOn = wo; ProgramGuards.check = ck;
+            ProgramGuards.queue = q; ProgramGuards.restore = rs; ProgramGuards.record = rec; ProgramGuards.driver = drv;
+        }
     }
 }

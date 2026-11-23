@@ -433,6 +433,9 @@ final class Keys {
         r.key("treeCutawayReach", FLAG, "false", CLIENT, false, "treeCutawayReach: with treeRebakeLazy and treesInChunkTexture, a tree the cutaway would make see-through stays in the chunk texture until its sprite box comes within treeCutawayReachPx of the cutaway mask's marked area; far trees are drawn as opaque ones. Off while wind sprite effects are on.");
         r.key("treeCutawayReachPx", NUM, "256", CLIENT, false, "treeCutawayReachPx: with treeCutawayReach, the margin in pixels (at tile scale 2) around the cutaway mask inside which a tree leaves the chunk texture, so its redraw finishes before the cutaway reaches it.");
         r.key("treeBakeDirect", FLAG, "false", CLIENT, false, "treeBakeDirect: with treesInChunkTexture, a tree baked into a chunk texture is drawn through the plain sprite path instead of the game's tree batch, which drops JUMBO trees beside town buildings.");
+        r.key("stencilMaskProgram", FLAG, "false", CLIENT, false, "stencilMaskProgram: the cutaway stencil mask quad is always drawn with the default shader program: a queued draw binds it (and resets the game's bound-program record) just before the mask is drawn, whatever raw GL pass ran earlier in the frame.");
+        r.key("weatherNoGlGet", FLAG, "false", CLIENT, false, "weatherNoGlGet: the weather particle draw reads the bound shader program from the game's own record instead of asking the driver every frame (a driver query stalls the render thread on some drivers); an unknown record falls back to the query.");
+        r.key("devGlStateCheck", FLAG, "false", CLIENT, false, "devGlStateCheck: diagnostic with weatherNoGlGet; each read also asks the driver and the first 10 disagreements are logged and counted.");
         r.reserved("serverPathfinding", SERVER);
         r.reserved("serverSqliteAsyncSave", SERVER);
         r.reserved("serverUdpBuffers", SERVER);

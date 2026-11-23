@@ -373,6 +373,8 @@ Off by default until a frame-log test sets a default.
 | `treeCutawayReach` | With treeRebakeLazy and treesInChunkTexture: a see-through tree stays baked until its sprite box nears the cutaway mask's marked area. |
 | `treeCutawayReachPx` | With treeCutawayReach: the margin in pixels at tile scale 2. |
 | `treeBakeDirect` | With treesInChunkTexture: baked trees draw through the plain sprite path, not the tree batch (JUMBO trees beside buildings are not dropped). |
+| `stencilMaskProgram` | Binds the default shader program (through ShaderHelper) just before the cutaway stencil mask is drawn. |
+| `weatherNoGlGet` | Weather particles read the bound program from ShaderHelper's record instead of a driver query (fallback to the query when unknown). |
 
 ### Dev keys
 
@@ -412,3 +414,4 @@ Off by default until a frame-log test sets a default.
 | `windSwayAutoTreeDetail` | WS-2 for the PZButter_WindSway mod (on by default): samples Butter Smooth Frames's GPU frame time and lowers Wind Sway's tree detail (and restores it) when the GPU stays above or below target. Butter Smooth Frames is the data source; Wind Sway applies it. |
 | `devChunkDump` | Diagnostic. Once per world, 3 s after the chunk queue is empty and the streamer idle, writes one line `x y z flags` per loaded square (collision, path, sight, roof flags as hex) to `Zomboid/pzbutter/chunkdump-p<parallel>w<workers>.out`. Diff the files of two runs on one save and spawn to prove `parallel` changes no chunk data. Off by default. |
 | `devTlOrderCheck` | Diagnostic: every reuse recomputes the stock order and logs the first 10 differences. |
+| `devGlStateCheck` | Diagnostic with weatherNoGlGet: also asks the driver and logs the first 10 disagreements. |

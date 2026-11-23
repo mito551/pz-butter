@@ -225,4 +225,32 @@ final class BakeRewrites {
         byte[] out = on(cf, loader, CELL, "renderMinusFloor_NotDoorOrWall", "(Lzombie/iso/IsoObject;)V", ct);
         return out != null && rets[0] >= 1 ? out : null;
     }
+
+    /** stencilMaskProgram: renderInternal gets ProgramGuards.beforeStencilMask() right before its IsoCell.drawStencilMask() call. */
+    static byte[] stencilProgram(byte[] cf, ClassLoader loader) {
+        int[] seen = {0};
+        CodeTransform ct = (cb, e) -> {
+            if (call(e, "zombie/iso/IsoCell", "drawStencilMask") && ((java.lang.classfile.instruction.InvokeInstruction) e).type().equalsString("()V")) {
+                seen[0]++;
+                cb.invokestatic(ClassDesc.of("pzbutter.ProgramGuards"), "beforeStencilMask", MethodTypeDesc.of(ConstantDescs.CD_void));
+            }
+            cb.with(e);
+        };
+        byte[] out = on(cf, loader, CELL, "renderInternal", "()V", ct);
+        return out != null && seen[0] == 1 ? out : null;
+    }
+
+    /** weatherNoGlGet: WeatherParticleDrawer.render's one GL11.glGetInteger(int) becomes ProgramGuards.getInteger(int). */
+    static byte[] weatherProgram(byte[] cf, ClassLoader loader) {
+        int[] seen = {0};
+        CodeTransform ct = (cb, e) -> {
+            if (call(e, "org/lwjgl/opengl/GL11", "glGetInteger") && ((java.lang.classfile.instruction.InvokeInstruction) e).type().equalsString("(I)I") && seen[0]++ == 0) {
+                cb.invokestatic(ClassDesc.of("pzbutter.ProgramGuards"), "getInteger", MethodTypeDesc.of(ConstantDescs.CD_int, ConstantDescs.CD_int));
+                return;
+            }
+            cb.with(e);
+        };
+        byte[] out = on(cf, loader, "zombie/iso/weather/fx/WeatherParticleDrawer", "render", "()V", ct);
+        return out != null && seen[0] >= 1 ? out : null;
+    }
 }
