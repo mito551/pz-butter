@@ -44,6 +44,69 @@ final class BootRewrites {
         return seen[0] == 1 ? out : null;
     }
 
+    static final String TPD = "zombie/fileSystem/TexturePackDevice";
+
+    /**
+     * E9 packIndex: in TexturePackDevice.readPage a version-0 page whose end is recorded is skipped to instead of scanned byte by byte; a
+     * scanned page's end is recorded; initMetaData saves the index before it returns.
+     */
+    static byte[] packIndex(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(TPD)) return null;
+        ClassDesc bf = ClassDesc.of("pzbutter.BootFast"), self = ClassDesc.of("zombie.fileSystem.TexturePackDevice"), page = ClassDesc.of("zombie.fileSystem.TexturePackDevice$Page"),
+            pis = ClassDesc.of("zombie.fileSystem.TexturePackDevice$PositionInputStream"), is = ClassDesc.of("java.io.InputStream");
+        int[] seen = {0, 0};
+        java.lang.classfile.CodeTransform read = new java.lang.classfile.CodeTransform() {
+            java.lang.classfile.Label done;
+            java.lang.classfile.Label exit;   // the label the version-0 scan jumps to when it is finished
+            boolean injected, versionBranch, sawVersion;
+            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) {
+                if (e instanceof java.lang.classfile.instruction.LabelTarget lt && exit != null && lt.label() == exit && seen[1] == 0) {
+                    cb.with(e);
+                    seen[1]++;
+                    cb.aload(0).getfield(self, "filename", ConstantDescs.CD_String).aload(0).getfield(self, "version", ConstantDescs.CD_int)
+                      .aload(2).getfield(page, "pngStart", ConstantDescs.CD_long).aload(1).invokevirtual(pis, "getPosition", MethodTypeDesc.of(ConstantDescs.CD_long))
+                      .invokestatic(bf, "packRecord", MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_String, ConstantDescs.CD_int, ConstantDescs.CD_long, ConstantDescs.CD_long));
+                    cb.labelBinding(done);
+                    return;
+                }
+                if (exit == null && injected && e instanceof java.lang.classfile.instruction.BranchInstruction b && b.opcode() == java.lang.classfile.Opcode.GOTO) exit = b.target();
+                cb.with(e);
+                // "aload_0; getfield version; ifne <v1 branch>": the version-0 scan follows
+                if (!injected && e instanceof java.lang.classfile.instruction.FieldInstruction f && f.name().equalsString("version")) sawVersion = true;
+                else if (!injected && sawVersion && e instanceof java.lang.classfile.instruction.BranchInstruction b && b.opcode() == java.lang.classfile.Opcode.IFNE) {
+                    injected = true;
+                    done = cb.newLabel();
+                    java.lang.classfile.Label scan = cb.newLabel();
+                    int end = cb.allocateLocal(java.lang.classfile.TypeKind.LONG);
+                    cb.aload(0).getfield(self, "filename", ConstantDescs.CD_String).aload(2).getfield(page, "pngStart", ConstantDescs.CD_long)
+                      .invokestatic(bf, "packEnd", MethodTypeDesc.of(ConstantDescs.CD_long, ConstantDescs.CD_String, ConstantDescs.CD_long)).lstore(end)
+                      .lload(end).lconst_0().lcmp().iflt(scan)
+                      .aload(1).lload(end).aload(1).invokevirtual(pis, "getPosition", MethodTypeDesc.of(ConstantDescs.CD_long)).lsub()
+                      .invokestatic(self, "skipInput", MethodTypeDesc.of(ConstantDescs.CD_long, is, ConstantDescs.CD_long)).pop2().goto_(done).labelBinding(scan);
+                    seen[0]++;
+                }
+            }
+        };
+        java.lang.classfile.CodeTransform init = new java.lang.classfile.CodeTransform() {
+            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) {
+                if (e instanceof java.lang.classfile.instruction.ReturnInstruction)
+                    cb.aload(0).getfield(self, "filename", ConstantDescs.CD_String).invokestatic(bf, "packSave", MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_String));
+                cb.with(e);
+            }
+        };
+        ClassTransform body = (cb, e) -> {
+            if (e instanceof java.lang.classfile.MethodModel mm && mm.code().isPresent()) {
+                String n = mm.methodName().stringValue();
+                if (n.equals("readPage")) { cb.transformMethod(mm, java.lang.classfile.MethodTransform.transformingCode(read)); return; }
+                if (n.equals("initMetaData")) { cb.transformMethod(mm, java.lang.classfile.MethodTransform.transformingCode(init)); return; }
+            }
+            cb.with(e);
+        };
+        byte[] out = WorkerTransform.classFile(loader).transformClass(m, body);
+        return seen[0] == 1 && seen[1] == 1 ? out : null;
+    }
+
     /** E8 pngPaethFast (1/2): unfilterPaeth hands a four-byte-per-pixel row to BootFast.paeth4. */
     static byte[] paeth(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);

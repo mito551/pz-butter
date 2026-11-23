@@ -56,6 +56,7 @@ final class Rewrites {
         ALL.add(new R("depthMapFast", BootRewrites.TDT, false, BootRewrites::depthLoad));
         ALL.add(new R("pngPaethFast", BootRewrites.PNG, false, BootRewrites::paeth));
         ALL.add(new R("pngPaethFast", BootRewrites.PNG, false, BootRewrites::palette));
+        ALL.add(new R("packIndex", BootRewrites.TPD, false, BootRewrites::packIndex));
         ALL.add(new R("propIdCache", "zombie/core/properties/PropertyContainer", false, ZombieRewrites::propId));
     }
 

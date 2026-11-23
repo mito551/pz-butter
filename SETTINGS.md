@@ -331,6 +331,7 @@ Off by default until a frame-log test sets a default.
 | `chunkHandoffForceAnyFrame` | With `chunkHandoffSlackWork`, an overdue chunk is joined in a heavy frame too, not only in a light one. Inspired by PZO. |
 | `depthMapFast` | A tile's depth values are read from the decoded page one row at a time instead of one pixel at a time. Same values and empty flag. Inspired by PZO. |
 | `pngPaethFast` | PNG decoding unfilters Paeth rows of four-byte pixels with the neighbours in locals, and copies palette images through a 256-entry table one line at a time. Same bytes. Inspired by PZO. |
+| `packIndex` | The end of each page of an old-format texture pack is remembered in a small file in the cache, so later boots seek to it instead of reading the page byte by byte. A changed pack (size or time) or a damaged file is ignored and rebuilt. Inspired by PZO. |
 
 ### Dev keys
 

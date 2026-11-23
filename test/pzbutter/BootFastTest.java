@@ -5,12 +5,70 @@ import java.nio.ByteBuffer;
 final class BootFastTest {
     private BootFastTest() {}
 
-    static void run() {
+    static void run() throws Exception {
         depthTileMatchesStock();
         depthTileAllEmpty();
         paethMatchesStock();
         paletteMatchesStock();
         bootRewrites();
+        packIndexRoundTrip();
+        packIndexStaleKeyMisses();
+        packIndexCorruptFileMisses();
+        packV1Untouched();
+    }
+
+    private static java.nio.file.Path tmp() throws Exception { return java.nio.file.Files.createTempDirectory("pzbpack"); }
+
+    static void packIndexRoundTrip() throws Exception {
+        var d = tmp();
+        var f = d.resolve("a.pack.idx");
+        var p = BootFast.PackIndex.open(f, 1000, 77);
+        assert p.endOf(10) == -1;
+        p.record(10, 300); p.record(300, 900);
+        p.saveIfDirty();
+        var q = BootFast.PackIndex.open(f, 1000, 77);
+        assert q.endOf(10) == 300 && q.endOf(300) == 900 && q.endOf(5) == -1 && !q.dirty;
+    }
+
+    static void packIndexStaleKeyMisses() throws Exception {
+        var f = tmp().resolve("a.pack.idx");
+        var p = BootFast.PackIndex.open(f, 1000, 77);
+        p.record(10, 300); p.saveIfDirty();
+        assert BootFast.PackIndex.open(f, 1001, 77).endOf(10) == -1 : "size changed";
+        assert BootFast.PackIndex.open(f, 1000, 78).endOf(10) == -1 : "mtime changed";
+    }
+
+    static void packIndexCorruptFileMisses() throws Exception {
+        var f = tmp().resolve("a.pack.idx");
+        var p = BootFast.PackIndex.open(f, 1000, 77);
+        p.record(10, 300); p.saveIfDirty();
+        byte[] good = java.nio.file.Files.readAllBytes(f);
+        java.nio.file.Files.write(f, java.util.Arrays.copyOf(good, good.length - 5));   // truncated
+        var t = BootFast.PackIndex.open(f, 1000, 77);
+        assert t.endOf(10) == -1 && t.dirty : "truncated: empty and rewritten on save";
+        byte[] bad = good.clone(); bad[0] ^= 1;
+        java.nio.file.Files.write(f, bad);
+        assert BootFast.PackIndex.open(f, 1000, 77).endOf(10) == -1 : "bad magic";
+        java.nio.file.Files.write(f, new byte[0]);
+        assert BootFast.PackIndex.open(f, 1000, 77).endOf(10) == -1 : "empty file";
+        t.saveIfDirty();
+        assert BootFast.PackIndex.open(f, 1000, 77).ends.isEmpty();
+    }
+
+    static void packV1Untouched() throws Exception {
+        var d = tmp();
+        var saved = BootFast.packDir;
+        BootFast.packDir = () -> d;
+        try {
+            String name = d.resolve("x.pack").toString();
+            java.nio.file.Files.write(java.nio.file.Path.of(name), new byte[100]);
+            BootFast.packRecord(name, 1, 5, 50);
+            BootFast.packSave(name);
+            assert !java.nio.file.Files.exists(d.resolve("x.pack.idx")) : "version 1 packs get no index";
+            BootFast.packRecord(name, 0, 5, 50);
+            BootFast.packSave(name);
+            assert java.nio.file.Files.exists(d.resolve("x.pack.idx")) && BootFast.packEnd(name, 5) == 50;
+        } finally { BootFast.packDir = saved; }
     }
 
     static boolean stockDepth(ByteBuffer buf, int stride, int left, int top, int w, int h, float[] out) {
@@ -108,6 +166,8 @@ final class BootFastTest {
         assert b != null && ZombieMemoTest.verified(b);
         byte[] c = BootRewrites.palette(FastTest.bytes(BootRewrites.PNG + ".class"), cl);
         assert c != null && ZombieMemoTest.verified(c);
+        byte[] d = BootRewrites.packIndex(FastTest.bytes(BootRewrites.TPD + ".class"), cl);
+        assert d != null : "packIndex found its two sites"; assert ZombieMemoTest.verified(d);
         assert BootRewrites.depthLoad(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null;
     }
 }

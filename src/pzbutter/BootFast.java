@@ -6,6 +6,90 @@ import java.nio.ByteBuffer;
 public final class BootFast {
     private BootFast() {}
 
+    // ---- E9 packIndex ----
+
+    /** The end offset of each page of one version-0 texture pack, kept in <cache>/packs/<pack>.idx (magic, version, size, mtime, entries). */
+    static final class PackIndex {
+        static final int MAGIC = 0x505A4249, FORMAT = 1;
+        final java.nio.file.Path file;
+        final long size, mtime;
+        final java.util.HashMap<Long, Long> ends = new java.util.HashMap<>();
+        boolean dirty;
+
+        PackIndex(java.nio.file.Path file, long size, long mtime) { this.file = file; this.size = size; this.mtime = mtime; }
+
+        /** The index for this pack file: empty when there is none, it is corrupt, or the pack's size or mtime changed. */
+        static PackIndex open(java.nio.file.Path idx, long size, long mtime) {
+            PackIndex p = new PackIndex(idx, size, mtime);
+            try {
+                byte[] b = java.nio.file.Files.readAllBytes(idx);
+                var in = java.nio.ByteBuffer.wrap(b);
+                if (in.getInt() != MAGIC || in.getInt() != FORMAT || in.getLong() != size || in.getLong() != mtime) { p.dirty = true; return p; }
+                int n = in.getInt();
+                if (n < 0 || in.remaining() != n * 16L) { p.dirty = true; return p; }
+                for (int i = 0; i < n; i++) { long s = in.getLong(), e = in.getLong(); if (e <= s || e > size) { p.ends.clear(); p.dirty = true; return p; } p.ends.put(s, e); }
+            } catch (java.nio.file.NoSuchFileException e) {
+                // first boot: nothing yet
+            } catch (Exception e) {
+                p.ends.clear();
+                p.dirty = true;
+            }
+            return p;
+        }
+
+        long endOf(long start) { Long e = ends.get(start); return e == null ? -1 : e; }
+
+        void record(long start, long end) { Long old = ends.put(start, end); if (old == null || old != end) dirty = true; }
+
+        void saveIfDirty() {
+            if (!dirty) return;
+            try {
+                java.nio.file.Files.createDirectories(file.getParent());
+                var out = java.nio.ByteBuffer.allocate(28 + ends.size() * 16);
+                out.putInt(MAGIC).putInt(FORMAT).putLong(size).putLong(mtime).putInt(ends.size());
+                for (var e : new java.util.TreeMap<>(ends).entrySet()) out.putLong(e.getKey()).putLong(e.getValue());
+                java.nio.file.Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
+                java.nio.file.Files.write(tmp, out.array());
+                java.nio.file.Files.move(tmp, file, java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+                dirty = false;
+            } catch (Exception e) {
+                // the index is an optimisation only
+            }
+        }
+    }
+
+    private static final java.util.HashMap<String, PackIndex> PACKS = new java.util.HashMap<>();
+    /** Where the packs' index files live. A test seam. */
+    static java.util.function.Supplier<java.nio.file.Path> packDir = () -> CacheDir.of("packs");
+
+    private static synchronized PackIndex pack(String filename) {
+        PackIndex p = PACKS.get(filename);
+        if (p == null) {
+            java.io.File f = new java.io.File(filename);
+            java.nio.file.Path dir = packDir.get();
+            p = dir == null ? new PackIndex(java.nio.file.Path.of(filename + ".idx"), -1, -1) : PackIndex.open(dir.resolve(f.getName() + ".idx"), f.length(), f.lastModified());
+            if (dir == null) p.dirty = false;
+            PACKS.put(filename, p);
+        }
+        return p;
+    }
+
+    /** TexturePackDevice.readPage (version 0): the recorded end of the page that starts here, or -1 (scan). */
+    public static synchronized long packEnd(String filename, long start) {
+        try { PackIndex p = pack(filename); return p.size < 0 ? -1 : p.endOf(start); } catch (Throwable t) { return -1; }
+    }
+
+    /** After a page was scanned: remember where it ended (version-0 packs only). */
+    public static synchronized void packRecord(String filename, int version, long start, long end) {
+        if (version != 0) return;
+        try { PackIndex p = pack(filename); if (p.size >= 0) p.record(start, end); } catch (Throwable t) { /* optimisation only */ }
+    }
+
+    /** initMetaData done: write the index if anything changed. */
+    public static synchronized void packSave(String filename) {
+        try { PackIndex p = PACKS.get(filename); if (p != null) p.saveIfDirty(); } catch (Throwable t) { /* optimisation only */ }
+    }
+
     // ---- E7 depthMapFast ----
 
     private static final ThreadLocal<byte[]> ROW = ThreadLocal.withInitial(() -> new byte[0]);
