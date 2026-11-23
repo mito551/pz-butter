@@ -367,6 +367,7 @@ Off by default until a frame-log test sets a default.
 | `zoomRetain` | Chunk textures that leave the screen on zoom-in are kept inside the widest zoom's view; returning ones redraw a few a frame, nearest first. |
 | `zoomRebakeBudget` | With zoomRetain: the most returned chunk textures redrawn a frame. |
 | `zoomFrameMs` | With zoomRetain: a frame over this many ms halves the returned-chunk budget. |
+| `translucentOrderCache` | Keeps a chunk level's merged, sorted translucent-pass square order and reuses it while the three input lists are unchanged. |
 
 ### Dev keys
 
@@ -405,3 +406,4 @@ Off by default until a frame-log test sets a default.
 | `ltpeVirtualInsertion` | Long Term Preservation Extended: oats are inserted into the parsed distribution data instead of by changing the Lua tables. Off by default; in practice it excludes the LTPE fix mods. |
 | `windSwayAutoTreeDetail` | WS-2 for the PZButter_WindSway mod (on by default): samples Butter Smooth Frames's GPU frame time and lowers Wind Sway's tree detail (and restores it) when the GPU stays above or below target. Butter Smooth Frames is the data source; Wind Sway applies it. |
 | `devChunkDump` | Diagnostic. Once per world, 3 s after the chunk queue is empty and the streamer idle, writes one line `x y z flags` per loaded square (collision, path, sight, roof flags as hex) to `Zomboid/pzbutter/chunkdump-p<parallel>w<workers>.out`. Diff the files of two runs on one save and spawn to prove `parallel` changes no chunk data. Off by default. |
+| `devTlOrderCheck` | Diagnostic: every reuse recomputes the stock order and logs the first 10 differences. |

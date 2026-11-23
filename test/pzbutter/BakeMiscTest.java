@@ -15,6 +15,10 @@ final class BakeMiscTest {
         planBudgetHalvesOnSlowFrame();
         objectDirtImmediate();
         zoomRetainResetsOnWorldExit();
+        reuseOnlySameSquaresSameOrder();
+        reuseOutputEqualsStockSort();
+        chunkReuseClears();
+        outOfRangeIndexStock();
         rewrites();
     }
 
@@ -69,6 +73,9 @@ final class BakeMiscTest {
         assert c != null && ZombieMemoTest.verified(c);
         byte[] both = BakeRewrites.zoomLevel(BakeRewrites.zoomCheck(BakeRewrites.topUp(FastTest.bytes(BakeRewrites.CELL + ".class"), cl), cl), cl);
         assert both != null && ZombieMemoTest.verified(both) : "all three on FBORenderCell";
+        byte[] t = BakeRewrites.translucentOrder(FastTest.bytes(BakeRewrites.CELL + ".class"), cl);
+        assert t != null && ZombieMemoTest.verified(t);
+        assert BakeRewrites.translucentOrder(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null;
         assert BakeRewrites.zoomCheck(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null && BakeRewrites.zoomLevel(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null;
     }
 
@@ -115,5 +122,64 @@ final class BakeMiscTest {
             ZoomRetain.plan(0);   // off: nothing happens, nothing throws
             assert ZoomRetain.lastFrameAt == 0;
         } finally { ZoomRetain.on = on; }
+    }
+
+    private static final class Sq { final int x, y; Sq(int x, int y) { this.x = x; this.y = y; } }
+    private static long xy(Object o) { Sq s = (Sq) o; return (long) s.x << 32 | s.y & 0xFFFFFFFFL; }
+
+    static void reuseOnlySameSquaresSameOrder() {
+        Sq a = new Sq(1, 1), b = new Sq(2, 1), c = new Sq(3, 5), d = new Sq(0, 2);
+        var e = TranslucentOrder.capture(java.util.List.of(a, b), java.util.List.of(c), java.util.List.of(d), java.util.List.of(d, a, b, c), BakeMiscTest::xy);
+        assert TranslucentOrder.sameInputs(e, java.util.List.of(a, b), java.util.List.of(c), java.util.List.of(d), BakeMiscTest::xy);
+        assert !TranslucentOrder.sameInputs(e, java.util.List.of(b, a), java.util.List.of(c), java.util.List.of(d), BakeMiscTest::xy) : "order";
+        assert !TranslucentOrder.sameInputs(e, java.util.List.of(a), java.util.List.of(b, c), java.util.List.of(d), BakeMiscTest::xy) : "the same squares in other lists";
+        assert !TranslucentOrder.sameInputs(e, java.util.List.of(a, b), java.util.List.of(c), java.util.List.of(), BakeMiscTest::xy) : "fewer";
+        assert !TranslucentOrder.sameInputs(e, java.util.List.of(a, b), java.util.List.of(new Sq(3, 5)), java.util.List.of(d), BakeMiscTest::xy) : "another square object";
+        assert !TranslucentOrder.sameInputs(null, java.util.List.of(), java.util.List.of(), java.util.List.of(), BakeMiscTest::xy);
+        long[] before = e.xy.clone();
+        assert java.util.Arrays.equals(before, e.xy);
+        // a pooled square object moved to other coordinates is not the same input
+        class M { int x = 1, y = 1; }
+        M m = new M();
+        var e2 = TranslucentOrder.capture(java.util.List.of(m), java.util.List.of(), java.util.List.of(), java.util.List.of(m), o -> (long) ((M) o).x << 32 | ((M) o).y);
+        m.x = 9;
+        assert !TranslucentOrder.sameInputs(e2, java.util.List.of(m), java.util.List.of(), java.util.List.of(), o -> (long) ((M) o).x << 32 | ((M) o).y) : "same object, new position";
+    }
+
+    static void reuseOutputEqualsStockSort() {
+        java.util.Random r = new java.util.Random(7);
+        for (int round = 0; round < 50; round++) {
+            java.util.List<Sq> pool = new java.util.ArrayList<>();
+            for (int i = 0; i < 12; i++) pool.add(new Sq(r.nextInt(8), r.nextInt(8)));
+            java.util.List<Sq> a = pool.subList(0, 5), b = pool.subList(3, 9), c = pool.subList(6, 12);
+            var want = TranslucentOrder.stock(c, b, a, o -> ((Sq) o).x + (long) ((Sq) o).y * 2048);
+            var e = TranslucentOrder.capture(a, b, c, want, BakeMiscTest::xy);
+            assert TranslucentOrder.sameInputs(e, a, b, c, BakeMiscTest::xy);
+            assert java.util.Arrays.asList(e.out).equals(want) : "the kept order is the stock order";
+            for (int i = 1; i < want.size(); i++) {
+                Sq p = (Sq) want.get(i - 1), q = (Sq) want.get(i);
+                assert p.x + (long) p.y * 2048 <= q.x + (long) q.y * 2048 : "sorted by x + y * 256 * maxX";
+            }
+            assert new java.util.HashSet<>(want).size() == want.size() : "no duplicates";
+        }
+    }
+
+    static void chunkReuseClears() {
+        TranslucentOrder.kept.put(null, new TranslucentOrder.Entry[256]);
+        TranslucentOrder.reused = 5;
+        TranslucentOrder.reset();
+        assert TranslucentOrder.kept.isEmpty() && TranslucentOrder.reused == 0;
+    }
+
+    static void outOfRangeIndexStock() {
+        assert TranslucentOrder.slot(0, -32) == 0 && TranslucentOrder.slot(3, 31) == 255;
+        assert TranslucentOrder.slot(4, 0) == -1 && TranslucentOrder.slot(-1, 0) == -1 && TranslucentOrder.slot(0, 32) == -1 && TranslucentOrder.slot(0, -33) == -1;
+        boolean on = TranslucentOrder.on;
+        try {
+            TranslucentOrder.on = true;
+            assert !TranslucentOrder.reuse(null, 0, 40, new java.util.ArrayList<>(), java.util.List.of(), java.util.List.of(), java.util.List.of()) : "a level out of range: stock";
+            TranslucentOrder.on = false;
+            assert !TranslucentOrder.reuse(null, 0, 0, new java.util.ArrayList<>(), java.util.List.of(), java.util.List.of(), java.util.List.of()) : "off: stock";
+        } finally { TranslucentOrder.on = on; }
     }
 }

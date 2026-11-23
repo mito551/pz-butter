@@ -426,6 +426,8 @@ final class Keys {
         r.key("zoomRetain", FLAG, "false", CLIENT, false, "zoomRetain: a chunk texture that leaves the screen when the camera zooms in is kept while the chunk is within the widest zoom's view, so zooming back out does not redraw them all in one frame; the returning ones are redrawn a few a frame, nearest first, and the old texture shows meanwhile.");
         r.key("zoomRebakeBudget", NUM, "12", CLIENT, false, "zoomRebakeBudget: with zoomRetain, the most returned chunk textures redrawn in a frame (1 or more; the budget starts at 4 and halves on a slow frame).");
         r.key("zoomFrameMs", NUM, "10", CLIENT, false, "zoomFrameMs: with zoomRetain, a frame longer than this many milliseconds halves the next frame's returned-chunk budget.");
+        r.key("translucentOrderCache", FLAG, "false", CLIENT, false, "translucentOrderCache: the merged, sorted square list of a chunk level's translucent pass is kept with a copy of its three input lists; a later frame whose lists hold the same squares in the same order at the same positions copies it instead of merging and sorting again.");
+        r.key("devTlOrderCheck", FLAG, "false", CLIENT, false, "devTlOrderCheck: diagnostic with translucentOrderCache; every reuse also recomputes the stock merge and sort and logs (first 10) any difference.");
         r.reserved("serverPathfinding", SERVER);
         r.reserved("serverSqliteAsyncSave", SERVER);
         r.reserved("serverUdpBuffers", SERVER);

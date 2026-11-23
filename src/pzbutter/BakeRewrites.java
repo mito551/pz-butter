@@ -98,4 +98,31 @@ final class BakeRewrites {
         byte[] out = on(cf, loader, CELL, "renderOneLevel", "(Lzombie/iso/IsoChunk;ILzombie/iso/IsoCell$PerPlayerRender;IJLzombie/core/opengl/Shader;Lzombie/core/opengl/Shader;)V", ct);
         return out != null && free[0] == 2 && begin[0] == 1 ? out : null;
     }
+
+    /**
+     * translucentOrderCache, renderOneLevel_Translucent: after the scratch list (local 9) is cleared, TranslucentOrder.reuse(chunk 2, player 1, level 3,
+     * scratch, list 6, list 7, list 8) decides to jump past the merge and the sort; after the sort the result is stored.
+     */
+    static byte[] translucentOrder(byte[] cf, ClassLoader loader) {
+        int[] clear = {0}, sort = {0};
+        java.lang.classfile.Label[] end = new java.lang.classfile.Label[1];
+        ClassDesc to = ClassDesc.of("pzbutter.TranslucentOrder"), list = ClassDesc.of("java.util.List"), al = ClassDesc.of("java.util.ArrayList");
+        CodeTransform ct = (cb, e) -> {
+            cb.with(e);
+            if (clear[0] == 0 && call(e, "java/util/ArrayList", "clear")) {
+                clear[0]++;
+                end[0] = cb.newLabel();
+                cb.aload(2); cb.iload(1); cb.iload(3); cb.aload(9); cb.aload(6); cb.aload(7); cb.aload(8);
+                cb.invokestatic(to, "reuse", MethodTypeDesc.of(ConstantDescs.CD_boolean, CHUNK, ConstantDescs.CD_int, ConstantDescs.CD_int, al, list, list, list));
+                cb.ifne(end[0]);
+            } else if (clear[0] == 1 && sort[0] == 0 && call(e, "java/util/ArrayList", "sort")) {
+                sort[0]++;
+                cb.aload(2); cb.iload(1); cb.iload(3); cb.aload(9); cb.aload(6); cb.aload(7); cb.aload(8);
+                cb.invokestatic(to, "store", MethodTypeDesc.of(ConstantDescs.CD_void, CHUNK, ConstantDescs.CD_int, ConstantDescs.CD_int, al, list, list, list));
+                cb.labelBinding(end[0]);
+            }
+        };
+        byte[] out = on(cf, loader, CELL, "renderOneLevel_Translucent", "(ILzombie/iso/IsoChunk;I)V", ct);
+        return out != null && clear[0] == 1 && sort[0] == 1 ? out : null;
+    }
 }

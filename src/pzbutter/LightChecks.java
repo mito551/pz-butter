@@ -40,6 +40,7 @@ final class LightChecks {
         LightQueue.init();
         RenderTopUp.init();
         ZoomRetain.init();
+        TranslucentOrder.init();
         if (Settings.enabled) initHandles();
     }
 
