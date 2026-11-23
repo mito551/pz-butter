@@ -362,6 +362,8 @@ Off by default until a frame-log test sets a default.
 | `lightInfoChunkGate` | Skip the per-frame light refresh of unchanged chunk levels (never-cached squares still refresh). |
 | `lightingNewChunkBudget` | Never-lit chunks lit per lighting pass, nearest the centre first (0 = stock). |
 | `lightingNewChunkBacklog` | Never-lit backlog above which lightingNewChunkBudget turns off until it is empty. |
+| `renderChunkTopUp` | Free render chunks kept ready per pool size at the current zoom, made a few a frame (0 = stock). |
+| `renderChunkTopUpPerFrame` | With renderChunkTopUp: the most chunks made in a frame. |
 
 ### Dev keys
 

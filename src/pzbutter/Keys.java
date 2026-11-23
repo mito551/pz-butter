@@ -421,6 +421,8 @@ final class Keys {
         r.key("lightInfoChunkGate", FLAG, "false", CLIENT, false, "lightInfoChunkGate: the per-frame square light refresh skips squares of a chunk level the lighting engine did not change, unless the square has no light info yet; the change list is read once per lighting update.");
         r.key("lightingNewChunkBudget", NUM, "0", CLIENT, false, "lightingNewChunkBudget: a lighting pass lights at most this many never-lit chunks (nearest the centre first); the others keep waiting for the next pass. A big backlog (a load or a teleport) turns it off until all are lit. 0 = stock, all at once.");
         r.key("lightingNewChunkBacklog", NUM, "8", CLIENT, false, "lightingNewChunkBacklog: with lightingNewChunkBudget, more never-lit chunks than this turn the budget off until none are left (1 or more).");
+        r.key("renderChunkTopUp", NUM, "0", CLIENT, false, "renderChunkTopUp: keeps this many free render chunks of each of the two sizes the current zoom uses, made a few a frame ahead of need, so a burst of newly visible chunks (a fast drive into new ground) does not pay the texture creation in the frame. 0 = stock; 32 is the value to try.");
+        r.key("renderChunkTopUpPerFrame", NUM, "2", CLIENT, false, "renderChunkTopUpPerFrame: with renderChunkTopUp, the most render chunks made in one frame (1 or more); one size a frame.");
         r.reserved("serverPathfinding", SERVER);
         r.reserved("serverSqliteAsyncSave", SERVER);
         r.reserved("serverUdpBuffers", SERVER);

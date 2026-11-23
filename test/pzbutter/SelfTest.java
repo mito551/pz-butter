@@ -57,6 +57,7 @@ public final class SelfTest {
         CenterFirstTest.run();
         JoinStepsTest.run();
         LightQueueTest.run();
+        BakeMiscTest.run();
         BootFastTest.run();
         TileDefsTest.run();
         ArgWritableTest.run();

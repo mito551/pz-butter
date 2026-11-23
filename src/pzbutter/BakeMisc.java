@@ -42,4 +42,16 @@ final class BakeMisc {
         rc.tex.bind();
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL12.GL_TEXTURE_MAX_LEVEL, maxLevel(mipLevels));
     }
+
+    /**
+     * F3 renderChunkTopUp: which pool to fill and by how much. The first size that is short gets min(perFrame, target - free) new chunks and
+     * the other waits: +n for the first size, -n for the second, 0 for none.
+     */
+    static int topUpCount(int free1, int free2, int target, int perFrame) {
+        if (target <= 0) return 0;
+        int per = Math.max(1, perFrame);
+        if (free1 < target) return Math.min(per, target - free1);
+        if (free2 < target) return -Math.min(per, target - free2);
+        return 0;
+    }
 }

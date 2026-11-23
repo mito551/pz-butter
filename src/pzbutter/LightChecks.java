@@ -38,6 +38,7 @@ final class LightChecks {
         lightingFps = Settings.num("lightingFps", 0, 0, 120);
         WorldPatches.fpsGuard.on = Settings.enabled && lightingFps > 0;
         LightQueue.init();
+        RenderTopUp.init();
         if (Settings.enabled) initHandles();
     }
 
