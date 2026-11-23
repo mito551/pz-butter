@@ -61,11 +61,15 @@ final class BakeMisc {
      */
     static boolean keepRect(float rx, float ry, float rw, float rh, float sw, float sh, float zoomCur, float zoomWide) {
         if (zoomCur <= 0 || zoomWide <= 0) return false;
-        float s = zoomWide / zoomCur;
-        float cx = (rx + rw / 2 - sw / 2) * s + sw / 2, cy = (ry + rh / 2 - sh / 2) * s + sh / 2;
-        float hw = rw * s / 2, hh = rh * s / 2;
-        float mw = rw * s, mh = rh * s;   // one chunk of margin
-        return cx + hw + mw > 0 && cx - hw - mw < sw && cy + hh + mh > 0 && cy - hh - mh < sh;
+        // R5 variant b: the screen is mapped back into the level's own unscaled frame (inv = 1 / s), where the margin is one unscaled width
+        double inv = (double) zoomCur / zoomWide;
+        return axisKept(rx, rw, sw, inv) && axisKept(ry, rh, sh, inv);
+    }
+
+    private static boolean axisKept(float p, float w, float size, double inv) {
+        double c = size / 2.0;
+        double low = c - c * inv, high = c + (size - c) * inv;
+        return p + 2.0 * w > low && p - w < high;
     }
 
     /** The returned-level budget for a frame: starts at 4, halves after a slow frame, grows by 2 under 3/4 of the limit, kept in 4..max. */
@@ -77,14 +81,20 @@ final class BakeMisc {
         return Math.max(4, Math.min(hi, n));
     }
 
-    /** Indices of the n smallest distances, nearest first (ties by index). */
+    /** Indices of the n smallest distances, nearest first (ties by index). R5 variant b: a bounded insertion array, no boxing or full sort. */
     static int[] planNearest(double[] dist, int n) {
-        Integer[] ix = new Integer[dist.length];
-        for (int i = 0; i < ix.length; i++) ix[i] = i;
-        java.util.Arrays.sort(ix, (a, b) -> dist[a] != dist[b] ? Double.compare(dist[a], dist[b]) : Integer.compare(a, b));
-        int[] out = new int[Math.min(n, ix.length)];
-        for (int i = 0; i < out.length; i++) out[i] = ix[i];
-        return out;
+        int k = Math.min(n, dist.length);
+        if (k <= 0) return new int[0];
+        int[] best = new int[k];
+        int size = 0;
+        for (int i = 0; i < dist.length; i++) {
+            double d = dist[i];
+            if (size == k && !(d < dist[best[k - 1]])) continue;
+            int j = size < k ? size++ : k - 1;
+            while (j > 0 && dist[best[j - 1]] > d) { best[j] = best[j - 1]; j--; }
+            best[j] = i;
+        }
+        return best;
     }
 
     /** Dirt that bakes at once while a returned level waits: object, item and obscuring changes and a texture never drawn. */
