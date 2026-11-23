@@ -163,69 +163,19 @@ final class UiRetain {
      */
     static final class ReadSet {
         static final int INDEX_AT = 4;
+        private static final Object NO_TABLE = new Object();
 
-        /** One table's keys seen so far. */
-        static final class Slot {
-            Object[] keys = new Object[INDEX_AT];
-            int n;
-            int[] idx;   // key position + 1, 0 = empty; open addressing, linear probe, load <= 1/2
-            boolean on;
-
-            private static boolean plain(Object k) {
-                return k instanceof String || k instanceof Double || k instanceof Boolean || k instanceof Integer
-                    || k instanceof Long || k instanceof Float;
-            }
-
-            private static int hash(Object k) { int h = k.hashCode() * 0x9E3779B9; return h ^ (h >>> 15); }
-
-            boolean has(Object key, boolean useIndex) {
-                if (on && useIndex && plain(key)) {
-                    int m = idx.length - 1;
-                    for (int i = hash(key) & m, p; (p = idx[i]) != 0; i = (i + 1) & m) if (same(keys[p - 1], key)) return true;
-                    return false;
-                }
-                for (int i = 0; i < n; i++) if (same(keys[i], key)) return true;
-                return false;
-            }
-
-            void put(Object key, int indexAt) {
-                if (n == keys.length) keys = Arrays.copyOf(keys, n * 2);
-                keys[n++] = key;
-                if (on) { if (plain(key)) insert(n - 1); }
-                else if (n >= indexAt) build();
-            }
-
-            private void build() {
-                int cap = 16;
-                while (cap < n * 2 + 2) cap <<= 1;
-                if (idx == null || idx.length < cap) idx = new int[cap];
-                else Arrays.fill(idx, 0, idx.length, 0);
-                on = true;
-                for (int i = 0; i < n; i++) if (plain(keys[i])) insert(i);
-            }
-
-            private void insert(int pos) {
-                if ((n + 1) * 2 > idx.length) { build(); return; }   // grows, and re-inserts every plain key
-                int m = idx.length - 1, i = hash(keys[pos]) & m;
-                while (idx[i] != 0) i = (i + 1) & m;
-                idx[i] = pos + 1;
-            }
-
-            void clear() {
-                Arrays.fill(keys, 0, n, null);
-                n = 0;
-                on = false;
-            }
-        }
-
-        private Object[] tables = new Object[16], keys = new Object[16], values = new Object[16];
-        private int n;
         private final boolean dedupe;
         private final int indexAt;
-        private final IdentityHashMap<Object, Slot> slots = new IdentityHashMap<>();
-        private final ArrayList<Slot> free = new ArrayList<>();
-        private Object lastTable;
-        private Slot last;
+        // every kept entry, in order
+        private Object[] tables = new Object[16], keys = new Object[16], values = new Object[16];
+        private int size;
+        // per-table state, looked up by identity through a small open-addressing table
+        private Object[] idTab = new Object[16];
+        private int[] idState = new int[16];
+        private int idCount;
+        private State[] states = new State[8];
+        private int nStates;
 
         ReadSet() { this(UiRetain.keyIndex, INDEX_AT); }
 
@@ -237,56 +187,205 @@ final class UiRetain {
 
         void add(Object table, Object key, Object value) {
             if (dedupe) {
-                Slot s = table == lastTable && last != null ? last : slotFor(table);
-                if (s.has(key, indexAt != Integer.MAX_VALUE)) return;
-                s.put(key, indexAt);
+                State st = stateFor(table);
+                if (st.contains(key)) return;
+                append(table, key, value);
+                st.addKey(key, indexAt);
+                return;
             }
-            if (n == tables.length) {
-                tables = Arrays.copyOf(tables, n * 2);
-                keys = Arrays.copyOf(keys, n * 2);
-                values = Arrays.copyOf(values, n * 2);
-            }
-            tables[n] = table;
-            keys[n] = key;
-            values[n++] = value;
-        }
-
-        private Slot slotFor(Object table) {
-            Slot s = slots.get(table);
-            if (s == null) {
-                s = free.isEmpty() ? new Slot() : free.remove(free.size() - 1);
-                slots.put(table, s);
-            }
-            lastTable = table;
-            return last = s;
+            append(table, key, value);
         }
 
         /** True when every read gives the value it gave when recorded. */
         boolean stillSame(BiFunction<Object, Object, Object> read) {
-            for (int i = 0; i < n; i++) if (!same(values[i], read.apply(tables[i], keys[i]))) return false;
+            for (int i = 0; i < size; i++) if (!same(values[i], read.apply(tables[i], keys[i]))) return false;
             return true;
         }
 
-        int size() { return n; }
-
+        int size() { return size; }
         Object tableAt(int i) { return tables[i]; }
-
         Object keyAt(int i) { return keys[i]; }
-
         Object valueAt(int i) { return values[i]; }
 
-        /** True when the table's slot has built its index. */
-        boolean indexed(Object table) { Slot s = slots.get(table); return s != null && s.on; }
+        boolean indexed(Object table) {
+            if (!dedupe) return false;
+            int i = findState(table);
+            return i >= 0 && states[i].indexed;
+        }
 
         void clear() {
-            Arrays.fill(tables, 0, n, null);
-            Arrays.fill(keys, 0, n, null);
-            Arrays.fill(values, 0, n, null);
-            n = 0;
-            for (Slot s : slots.values()) { s.clear(); free.add(s); }
-            slots.clear();
-            lastTable = null;
-            last = null;
+            Arrays.fill(tables, 0, size, null);   // the record must not keep Lua tables and values alive
+            Arrays.fill(keys, 0, size, null);
+            Arrays.fill(values, 0, size, null);
+            size = 0;
+            Arrays.fill(idTab, null);
+            idCount = 0;
+            for (int i = 0; i < nStates; i++) states[i].reset();
+            nStates = 0;
+        }
+
+        private void append(Object table, Object key, Object value) {
+            if (size == tables.length) {
+                int n = size * 2;
+                tables = Arrays.copyOf(tables, n);
+                keys = Arrays.copyOf(keys, n);
+                values = Arrays.copyOf(values, n);
+            }
+            tables[size] = table;
+            keys[size] = key;
+            values[size] = value;
+            size++;
+        }
+
+        private int findState(Object table) {
+            Object tk = table != null ? table : NO_TABLE;
+            int mask = idTab.length - 1;
+            int s = System.identityHashCode(tk) & mask, step = 0;
+            while (idTab[s] != null) {
+                if (idTab[s] == tk) return idState[s];
+                step++;
+                s = (s + step) & mask;
+            }
+            return -1;
+        }
+
+        private State stateFor(Object table) {
+            int i = findState(table);
+            if (i >= 0) return states[i];
+            if (nStates == states.length) states = Arrays.copyOf(states, nStates * 2);
+            State st = states[nStates];
+            if (st == null) states[nStates] = st = new State();
+            st.table = table;
+            Object tk = table != null ? table : NO_TABLE;
+            placeId(tk, nStates);
+            nStates++;
+            idCount++;
+            if (idCount * 2 > idTab.length) rehashId();
+            return st;
+        }
+
+        private void placeId(Object tk, int stateIdx) {
+            int mask = idTab.length - 1;
+            int s = System.identityHashCode(tk) & mask, step = 0;
+            while (idTab[s] != null) {
+                step++;
+                s = (s + step) & mask;
+            }
+            idTab[s] = tk;
+            idState[s] = stateIdx;
+        }
+
+        private void rehashId() {
+            Object[] oldTab = idTab;
+            int[] oldState = idState;
+            idTab = new Object[oldTab.length * 2];
+            idState = new int[oldTab.length * 2];
+            for (int i = 0; i < oldTab.length; i++) {
+                if (oldTab[i] == null) continue;
+                int mask = idTab.length - 1;
+                int s = System.identityHashCode(oldTab[i]) & mask, step = 0;
+                while (idTab[s] != null) {
+                    step++;
+                    s = (s + step) & mask;
+                }
+                idTab[s] = oldTab[i];
+                idState[s] = oldState[i];
+            }
+        }
+
+        /** Keys of one table in order, plus its hash index once it has reached indexAt keys. */
+        private static final class State {
+            Object table;
+            Object[] keys = new Object[8];
+            int n;
+            boolean indexed;
+            // index slots hold the key objects themselves; null = empty. Kept all-null while not indexed.
+            Object[] slots;
+            int icount;
+
+            void reset() {
+                table = null;
+                n = 0;
+                if (indexed) {
+                    Arrays.fill(slots, null);
+                    indexed = false;
+                }
+                icount = 0;
+            }
+
+            boolean contains(Object k) {
+                if (indexed && indexable(k)) return containsIndexed(k);
+                for (int j = 0; j < n; j++) if (same(keys[j], k)) return true;
+                return false;
+            }
+
+            void addKey(Object k, int indexAt) {
+                if (n == keys.length) keys = Arrays.copyOf(keys, n * 2);
+                keys[n++] = k;
+                if (indexed) {
+                    if (indexable(k)) insert(k);
+                } else if (n >= indexAt) {
+                    build();
+                }
+            }
+
+            private void build() {
+                if (slots == null) slots = new Object[8];
+                for (int j = 0; j < n; j++) if (indexable(keys[j])) insert(keys[j]);
+                indexed = true;
+            }
+
+            private boolean containsIndexed(Object k) {
+                int mask = slots.length - 1;
+                int s = mix(k.hashCode()) & mask, step = 0;
+                while (true) {
+                    Object e = slots[s];
+                    if (e == null) return false;
+                    if (same(e, k)) return true;
+                    step++;
+                    s = (s + step) & mask;
+                }
+            }
+
+            private void insert(Object k) {
+                if ((icount + 1) * 2 > slots.length) grow();
+                place(slots, k);
+                icount++;
+            }
+
+            private void grow() {
+                Object[] old = slots;
+                slots = new Object[old.length * 2];
+                for (Object e : old) if (e != null) place(slots, e);
+            }
+
+            private static void place(Object[] arr, Object k) {
+                int mask = arr.length - 1;
+                int s = mix(k.hashCode()) & mask, step = 0;
+                while (arr[s] != null) {
+                    step++;
+                    s = (s + step) & mask;
+                }
+                arr[s] = k;
+            }
+
+            /** Only String/Double/Integer/Long/Float/Boolean can be found through the index. */
+            private static boolean indexable(Object k) {
+                if (k == null) return false;
+                Class<?> c = k.getClass();
+                return c == String.class || c == Double.class || c == Integer.class || c == Long.class
+                    || c == Float.class || c == Boolean.class;
+            }
+
+            /** murmur3 fmix32 finalizer. */
+            private static int mix(int h) {
+                h ^= h >>> 16;
+                h *= 0x85ebca6b;
+                h ^= h >>> 13;
+                h *= 0xc2b2ae35;
+                h ^= h >>> 16;
+                return h;
+            }
         }
     }
 
