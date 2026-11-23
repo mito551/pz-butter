@@ -63,6 +63,11 @@ final class UiRetain {
     static boolean children;
     /** uiDepsKeyIndex: a read set keeps each (table, key) once, found through a per-table key index. */
     static boolean keyIndex;
+    /** uiAnimate: a window whose last redraw differed from the one before keeps redrawing, unchecked, for 100 ms. */
+    static boolean animate;
+    /** The clock the motion rules read; tests replace it. */
+    static java.util.function.LongSupplier clock = System::nanoTime;
+    static final long MOTION_NS = 100_000_000L;
     /** True while the UI draws in the game (not a menu); tests replace it. */
     static java.util.function.BooleanSupplier playing = () -> GameWindow.states.current instanceof IngameState;
     /** How a replayed parent renders a child: the stock render, which enters the hook again; tests replace it. */
@@ -79,6 +84,7 @@ final class UiRetain {
     private static GenericSpriteRenderState openState;
     private static int openFrom;
     private static UiSlice checkSlice;
+    private static UiSlice motionPrior;   // uiAnimate: the kept picture the open render is compared with
     private static final Call[] pending = new Call[64];
     private static int callDepth;
 
@@ -119,6 +125,7 @@ final class UiRetain {
         any = guard.on || check.on;
         children = any && Settings.flag("uiRetainedChildren");
         keyIndex = any && Settings.flag("uiDepsKeyIndex");
+        animate = guard.on && Settings.flag("uiAnimate");
         if (guard.on || check.on) for (String c : TARGETS) Main.classPresent(c);
     }
 
@@ -437,6 +444,8 @@ final class UiRetain {
         int nKids;
         int lastFrame;   // the UI frame of its last render or replay
         boolean volatileSeen, errorSeen, mouseSeen, live;
+        int changeRun;   // fresh renders in a row that differed from the one before (uiAnimate)
+        long lastChange;   // clock reading of the last one
         int mouseX, mouseY;   // where the mouse was when a window read it
         UiSlice slice;   // null: nothing replayable kept
         UiSlice spare;   // the slice object to record into again
@@ -517,6 +526,17 @@ final class UiRetain {
     /** A window that read the mouse position keeps its picture only while the mouse stays where it was. */
     static boolean mouseClear(Record r, int mx, int my) {
         return !r.mouseSeen || r.mouseX == mx && r.mouseY == my;
+    }
+
+    /** uiAnimate: kept picture, a recent run of changing redraws. Without a record nothing is in motion. */
+    static boolean moving(Record r, long now) {
+        return r.slice != null && r.changeRun > 0 && now - r.lastChange < MOTION_NS;
+    }
+
+    /** A fresh render compared with the one before: a change starts or extends the motion, an identical one ends it. */
+    static void noteMotion(Record r, boolean differed, long now) {
+        if (differed) { r.changeRun++; r.lastChange = now; }
+        else r.changeRun = 0;
     }
 
     /** The children a render drew, by identity and in order, against the element's getControls() now. */
@@ -642,6 +662,7 @@ final class UiRetain {
         noting = false;
         depth = callDepth = 0;
         checkSlice = null;
+        motionPrior = null;
         suspended = false;
     }
 
@@ -690,7 +711,8 @@ final class UiRetain {
         int stencil = (int) F.STENCIL.get();
         boolean fbo = UIManager.useUiFbo;
         UiSlice old = r.slice;
-        boolean would = old != null && verify(r, e, stencil, ep, fbo);
+        boolean motion = animate && moving(r, clock.getAsLong());
+        boolean would = old != null && !motion && verify(r, e, stencil, ep, fbo);
         if (would && guard.on && !check.on) {
             if (tryReplay(r, old, s)) { root = null; return true; }
             if (any) root = e;   // this window and its children draw live this frame, nothing is recorded
@@ -703,6 +725,7 @@ final class UiRetain {
         r.epoch = ep;
         r.fbo = fbo;
         checkSlice = would ? old : null;
+        motionPrior = animate ? old : null;
         GLState.startFrame();
         openState = s;
         openFrom = s.numSprites;
@@ -746,6 +769,7 @@ final class UiRetain {
         Record r;
         GenericSpriteRenderState s;
         int wasPieces;   // pieces the record held when this render began and would have replayed (uiRetainCheck)
+        int motionPieces;   // pieces the record held when this render began, replayable or not (uiAnimate)
 
         void clear() { e = null; r = null; s = null; }
     }
@@ -762,6 +786,7 @@ final class UiRetain {
         f.r = r;
         f.s = s;
         f.wasPieces = 0;
+        f.motionPieces = 0;
         sync();
         return f;
     }
@@ -798,7 +823,9 @@ final class UiRetain {
         if (s == null) { push(e, null, null); return false; }
         int stencil = (int) F.STENCIL.get();
         boolean fbo = UIManager.useUiFbo;
-        boolean would = r.slice != null && verify(r, e, stencil, ep, fbo);
+        boolean motion = animate && moving(r, clock.getAsLong());
+        int prior = animate && r.slice != null ? r.nKids + 1 : 0;
+        boolean would = r.slice != null && !motion && verify(r, e, stencil, ep, fbo);
         if (would && guard.on && !check.on) {
             if (!replayParent(r, e, s)) return false;   // failed: everything open was dropped, stock draws
             if (parent != null) resume(top);
@@ -814,6 +841,7 @@ final class UiRetain {
         GLState.startFrame();
         Frame f = push(e, r, s);
         f.wasPieces = pieces;
+        f.motionPieces = prior;
         r.segFrom(0, s.numSprites, stencil);
         return false;
     }
@@ -859,16 +887,16 @@ final class UiRetain {
         if (f.e != e) { abort(); return; }
         Record r = f.r;
         GenericSpriteRenderState s = f.s;
-        int pieces = f.wasPieces;
+        int pieces = f.wasPieces, prior = f.motionPieces;
         f.clear();
         sp--;
         Frame top = sp > 0 ? stack[sp - 1] : null;
         sync();
-        if (r != null) finishChild(e, r, s, pieces, threw);
+        if (r != null) finishChild(e, r, s, pieces, prior, threw);
         if (top != null && top.r != null) resume(top);
     }
 
-    private static void finishChild(UIElement e, Record r, GenericSpriteRenderState s, int pieces, boolean threw) {
+    private static void finishChild(UIElement e, Record r, GenericSpriteRenderState s, int pieces, int prior, boolean threw) {
         GenericSpriteRenderState s2 = populating();
         int to = s2 == null ? -1 : s2.numSprites;
         int k = r.nKids;
@@ -883,6 +911,7 @@ final class UiRetain {
         for (int i = 1; ok && i < k; i++) ok = r.bounds[4 * i] == r.bounds[4 * i + 1];   // the loop between children draws nothing
         for (int i = 0; ok && i < k; i++) ok = r.bounds[4 * i + 3] == r.bounds[4 * i + 6];   // a child must leave the stencil level as it found it
         if (ok && pieces == k + 1) checkPieces(e, r, s, k);
+        if (ok && prior > 0) noteMotion(r, prior != k + 1 || piecesDiffer(r, s, k), clock.getAsLong());
         if (ok && !r.errorSeen && !r.volatileSeen && Geometry.of(e).equals(r.geometry)) {
             boolean all = true;
             for (int i = 0; i <= k && all; i++) {
@@ -900,22 +929,30 @@ final class UiRetain {
         GLState.startFrame();
     }
 
+    /** The first of the k + 1 kept pieces that differs from the live range it was recorded from, or -1. */
+    private static int firstDifferent(Record r, GenericSpriteRenderState s, int k) {
+        for (int i = 0; i <= k; i++) {
+            UiSlice was = i < r.segs.length ? r.segs[i] : null;
+            if (was != null && !UiSlice.sameAs(was, s, r.bounds[4 * i], r.bounds[4 * i + 1])) return i;
+        }
+        return -1;
+    }
+
+    private static boolean piecesDiffer(Record r, GenericSpriteRenderState s, int k) { return firstDifferent(r, s, k) >= 0; }
+
     /** uiRetainCheck: the pieces kept last time against the live ones (before they are overwritten). */
     private static void checkPieces(UIElement e, Record r, GenericSpriteRenderState s, int k) {
         String name = UiTiming.nameOf(e);
         int[] c = checks.computeIfAbsent(name, x -> new int[2]);
         c[0]++;
-        boolean differs = false;
-        for (int i = 0; i <= k; i++) {
-            UiSlice was = i < r.segs.length ? r.segs[i] : null;
-            int from = r.bounds[4 * i], to = r.bounds[4 * i + 1];
-            if (was != null && !UiSlice.sameAs(was, s, from, to)) {
-                differs = true;
-                if (c[1] == 0) for (String line : mismatches(was, s, from, to, 5)) Log.say("uiRetainCheck " + name + ": piece " + i + " " + line);
-                break;
+        int i = firstDifferent(r, s, k);
+        if (i >= 0) {
+            if (c[1] == 0) {
+                int from = r.bounds[4 * i], to = r.bounds[4 * i + 1];
+                for (String line : mismatches(r.segs[i], s, from, to, 5)) Log.say("uiRetainCheck " + name + ": piece " + i + " " + line);
             }
+            c[1]++;
         }
-        if (differs) c[1]++;
         if (c[0] >= 100 && c[0] % 100 == 0 || c[0] == 1) {
             Log.say("uiRetainCheck " + name + ": would replay " + c[0] + " times, draw list differed " + c[1]);
         }
@@ -940,17 +977,20 @@ final class UiRetain {
         GenericSpriteRenderState s = openState;
         int from = openFrom;
         UiSlice was = checkSlice;
+        UiSlice prior = motionPrior;
         root = null;
         rec = null;
         openState = null;
         noting = false;
         checkSlice = null;
+        motionPrior = null;
         depth = callDepth = 0;
         if (r == null) return;
         GenericSpriteRenderState s2 = populating();
         int to = s2 == null ? -1 : s2.numSprites;
         boolean ok = !threw && s2 == s && to >= from;
         if (ok && was != null) checkAgainst(e, was, s, from, to);
+        if (ok && prior != null) noteMotion(r, !UiSlice.sameAs(prior, s, from, to), clock.getAsLong());
         if (ok && !r.volatileSeen && hasJavaRender(e)) r.volatileSeen = true;
         r.stencilOut = (int) F.STENCIL.get();
         if (ok && !r.errorSeen && !r.volatileSeen && Geometry.of(e).equals(r.geometry)) {   // a render that moved itself is not kept

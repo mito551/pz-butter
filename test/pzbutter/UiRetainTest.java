@@ -76,6 +76,10 @@ final class UiRetainTest {
         retainChildrenUnobservedControlIsLive();
         retainChildrenUnbalancedStencilIsLive();
         retainChildrenSetting();
+        motionStartsOnChange();
+        motionEndsOnIdentical();
+        motionNeedsRecord();
+        motionExpires100ms();
     }
 
     static void censusKinds() {
@@ -1111,7 +1115,9 @@ final class UiRetainTest {
 
     private interface Body { void run(Rig rig) throws Exception; }
 
-    private static void withChildren(Rig rig, Body b) {
+    private static void withChildren(Rig rig, Body b) { with(rig, true, b); }
+
+    private static void with(Rig rig, boolean kids, Body b) {
         var savedPop = UiRetain.populating;
         var savedPlaying = UiRetain.playing;
         var savedRender = UiRetain.renderChild;
@@ -1125,7 +1131,7 @@ final class UiRetainTest {
         UiRetain.guard.on = true;
         UiRetain.check.on = false;
         UiRetain.any = true;
-        UiRetain.children = true;
+        UiRetain.children = kids;
         UiTiming.guard.on = true;
         UiRetain.bumpEpoch();
         try { b.run(rig); }
@@ -1137,6 +1143,114 @@ final class UiRetainTest {
             FrameClock.mainThread = mt;
             UiRetain.bumpEpoch();
         }
+    }
+
+    // ---- uiAnimate ----
+
+    private static void animated(boolean kids, java.util.function.BiConsumer<Rig, long[]> b) {
+        boolean a = UiRetain.animate;
+        var c = UiRetain.clock;
+        long[] now = {1_000_000_000L};
+        UiRetain.animate = true;
+        UiRetain.clock = () -> now[0];
+        try { Rig rig = new Rig(); with(rig, kids, r -> b.accept(r, now)); }
+        finally { UiRetain.animate = a; UiRetain.clock = c; }
+    }
+
+    /** One window drawing a value no read watches (a Lua upvalue): only its geometry change makes it redraw. */
+    private static zombie.ui.UIElement window(Rig rig, float[] v) {
+        zombie.ui.UIElement e = new zombie.ui.UIElement();
+        rig.bodies.put(e, () -> rig.draw(v[0]));
+        return e;
+    }
+
+    static void motionStartsOnChange() {
+        for (boolean kids : new boolean[] {false, true}) animated(kids, (rig, now) -> {
+            float[] v = {1f};
+            zombie.ui.UIElement e = window(rig, v);
+            rig.frame(e);
+            rig.frame(e);
+            assert rig.count(e) == 1;   // kept and replayed
+            v[0] = 2f;
+            e.setX(5.0);   // a geometry change: a fresh render, and it differs from the one before
+            now[0] += 1_000_000L;
+            rig.frame(e);
+            assert rig.count(e) == 2 && rig.xs()[0] == 2f;
+            v[0] = 3f;   // nothing a read sees: stock replay would show 2
+            now[0] += 5_000_000L;
+            rig.frame(e);
+            assert rig.count(e) == 3 && rig.xs()[0] == 3f : "kids=" + kids + " count " + rig.count(e);
+            v[0] = 4f;
+            now[0] += 5_000_000L;
+            rig.frame(e);
+            assert rig.count(e) == 4 && rig.xs()[0] == 4f;
+        });
+    }
+
+    static void motionEndsOnIdentical() {
+        for (boolean kids : new boolean[] {false, true}) animated(kids, (rig, now) -> {
+            float[] v = {1f};
+            zombie.ui.UIElement e = window(rig, v);
+            rig.frame(e);
+            v[0] = 2f;
+            e.setX(5.0);
+            now[0] += 1_000_000L;
+            rig.frame(e);
+            now[0] += 5_000_000L;
+            rig.frame(e);   // motion render: identical to the one before
+            assert rig.count(e) == 3;
+            now[0] += 5_000_000L;
+            rig.frame(e);   // motion over: replayed
+            now[0] += 5_000_000L;
+            rig.frame(e);
+            assert rig.count(e) == 3 : "kids=" + kids;
+        });
+    }
+
+    static void motionNeedsRecord() {
+        UiRetain.Record r = new UiRetain.Record();
+        r.changeRun = 3;
+        r.lastChange = 100;
+        assert !UiRetain.moving(r, 101);   // no kept picture
+        r.slice = UiSlice.record(state(), 0, 0, null);
+        assert UiRetain.moving(r, 101);
+        r.changeRun = 0;
+        assert !UiRetain.moving(r, 101);
+        // off: stock replay of the same stale window
+        animated(false, (rig, now) -> {
+            UiRetain.animate = false;
+            float[] v = {1f};
+            zombie.ui.UIElement e = window(rig, v);
+            rig.frame(e);
+            v[0] = 2f;
+            e.setX(5.0);
+            rig.frame(e);
+            v[0] = 3f;
+            rig.frame(e);
+            assert rig.count(e) == 2 && rig.xs()[0] == 2f;
+        });
+    }
+
+    static void motionExpires100ms() {
+        for (boolean kids : new boolean[] {false, true}) animated(kids, (rig, now) -> {
+            float[] v = {1f};
+            zombie.ui.UIElement e = window(rig, v);
+            rig.frame(e);
+            v[0] = 2f;
+            e.setX(5.0);
+            now[0] += 1_000_000L;
+            rig.frame(e);   // the change, at t0
+            long t0 = now[0];
+            v[0] = 3f;
+            now[0] = t0 + 99_000_000L;
+            rig.frame(e);   // 99 ms: still motion, redrawn (and it differs, which restarts the 100 ms)
+            assert rig.count(e) == 3 && rig.xs()[0] == 3f;
+            long t1 = now[0];
+            v[0] = 4f;
+            now[0] = t1 + 100_000_000L;
+            rig.frame(e);   // exactly 100 ms after the last change: expired, stock replay of the stale 3
+            assert rig.count(e) == 3 && rig.xs()[0] == 3f : "kids=" + kids;
+        });
     }
 
     private static void balanced() {
