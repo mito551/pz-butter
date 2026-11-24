@@ -74,7 +74,15 @@ public final class SepBatch {
             active = false;
             failures++;
             guard.fail(t);
+            dropAll();
         }
+    }
+
+    private static void dropAll() {
+        try {
+            Arrays.fill(zs, null);
+            Arrays.fill(flat, null);
+        } catch (Throwable ignore) { }
     }
 
     private static void grow(int to) {

@@ -40,6 +40,8 @@ final class ActionBatchTest {
             if (PostBatch.inTask()) ActionBatch.captureEvent(z, "layer", "track", "ev" + i + "b");
         }
         @Override public void restB(Object z) { rest.add(((int[]) z)[0] + ":B"); }
+        @Override public void tail(Object z) { tails.add(((int[]) z)[0]); }
+        final List<Integer> tails = java.util.Collections.synchronizedList(new ArrayList<>());
         @Override public boolean armed(Object z) { return ((int[]) z)[0] % 6 != 1; }
         @Override public void snapshot(Object z) { snaps.add(((int[]) z)[0]); }
         final List<Integer> snaps = new ArrayList<>();
@@ -74,6 +76,7 @@ final class ActionBatchTest {
             assert queued == n - 4 : "zombies 5, 12, 19, 26 are refused: " + queued;
             ActionBatch.flush();
             assert f.rest.size() == queued : "every queued zombie gets its second part: " + f.rest;
+            assert f.tails.size() == queued && f.tails.equals(new ArrayList<>(new java.util.TreeSet<>(f.tails))) : "every queued zombie's tail runs after its second part, in queue order: " + f.tails;
             List<Integer> order = new ArrayList<>();
             for (String r : f.rest) order.add(Integer.parseInt(r.substring(0, r.indexOf(':'))));
             for (int i = 1; i < order.size(); i++) assert order.get(i) > order.get(i - 1) : "queue order";
@@ -119,6 +122,7 @@ final class ActionBatchTest {
             assert f.log.contains("anim 0 worker") && f.log.contains("anim 1 game") : f.log;
             assert f.snaps.contains(0) && !f.snaps.contains(1) : "only armed zombies are snapshotted: " + f.snaps;
             assert ActionBatch.SNAP.isEmpty() : "snapshots are dropped";
+            assert f.tails.size() == queued : "the tails of all queued zombies, failed or not: " + f.tails.size() + " " + queued;
             assert ActionBatch.animFailed == 3 : "zombies 2, 8, 14: " + ActionBatch.animFailed;
         } finally { ActionBatch.access = null; ActionBatch.collecting = false; ActionBatch.dev = wasDev; ActionBatch.animGuard.on = wasAnim; FrameBatch.stopForTest(); LuaGate.resetForTest(); }
     }
@@ -177,6 +181,28 @@ final class ActionBatchTest {
                 if (m.methodName().equalsString("pzb$restB") && i.name().equalsString("applyDeltas")) b++;
             }
         }
+        int catchesB = 0, catchesA = 0, catchesFirst = 0;
+        for (var m : ClassFile.of().parse(igc).methods()) {
+            if (m.code().isEmpty()) continue;
+            long c = m.code().get().elementList().stream().filter(e -> e instanceof java.lang.classfile.instruction.ExceptionCatch).count();
+            if (m.methodName().equalsString("pzb$restB")) catchesB = (int) c;
+            else if (m.methodName().equalsString("pzb$restA") || m.methodName().equalsString("pzb$anim")) catchesA += (int) c;
+            else if (m.methodName().equalsString("postUpdateAnimating")) catchesFirst = (int) c;
+        }
+        assert catchesB == 6 && catchesA == 0 && catchesFirst == 0 : "the profile-area handlers live in the last piece: " + catchesB + " " + catchesA + " " + catchesFirst;
+        boolean tailCalls = false, tailBody = false, directClear = false;
+        for (var m : ClassFile.of().parse(igc).methods()) {
+            if (m.code().isEmpty()) continue;
+            for (var e : m.code().get().elementList()) {
+                if (!(e instanceof InvokeInstruction i)) continue;
+                if (m.methodName().equalsString("postUpdateInternal") && m.methodType().equalsString("()V")) {
+                    if (i.name().equalsString("pzb$tail")) tailCalls = true;
+                    if (i.name().equalsString("clearHitInfo") || i.name().equalsString("clearAttackVars")) directClear = true;
+                }
+                if (m.methodName().equalsString("pzb$tail") && i.name().equalsString("clearHitInfo")) tailBody = true;
+            }
+        }
+        assert tailCalls && tailBody && !directClear : "the hit and attack clearing moved into pzb$tail: " + tailCalls + " " + tailBody + " " + directClear;
         assert a == 1 && an == 1 && b == 1 : "the context update, the animator and the deltas are in their own pieces: " + a + " " + an + " " + b;
         assert ActionRewrites.split(igc, cl) == null : "not twice";
         // context

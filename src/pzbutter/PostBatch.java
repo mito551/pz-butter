@@ -45,6 +45,18 @@ public final class PostBatch {
     static void leaveTask() { CTX.get().in = false; }
     static boolean inTask() { return CTX.get().in; }
 
+    private static final VarHandle MOD = Game.field(zombie.MovingObjectUpdateSchedulerUpdateBucket.class, "frameMod", int.class);
+
+    /** The bucket's frame mod: GameTime's per-object multiplier while its objects update. */
+    static float frameMod(Object bucket) {
+        try { return MOD == null ? 1f : (float) (int) MOD.get((zombie.MovingObjectUpdateSchedulerUpdateBucket) bucket); }
+        catch (Throwable t) { return 1f; }
+    }
+
+    static void setMultiplier(float m) { zombie.GameTime.getInstance().perObjectMultiplier = m; }
+
+    private static float mod = 1f;
+
     private static final VarHandle STOCK_TEMPO = stockTempo();
 
     private static VarHandle stockTempo() {
@@ -106,6 +118,7 @@ public final class PostBatch {
             if (list == null) return;
             Access a = access;
             if (a == null) access = a = new Real();
+            mod = frameMod(bucket);
             int n = 0;
             for (int i = 0, m = list.size(); i < m; i++) {
                 Object o = list.get(i);
@@ -123,14 +136,16 @@ public final class PostBatch {
     static void run(Access a, int n) {
         buckets++;
         zombies += n;
-        nz = n;
         if (n == 0) return;
         a.ensure(n);
         Arrays.fill(state, 0, n, NONE);
         Arrays.fill(used, 0, n, false);
+        nz = n;
         final Object[] z = zs;
         final byte[] st = state;
         int tasks = (n + chunk - 1) / chunk;
+        try { setMultiplier(mod); } catch (Throwable ignore) { }   // not under test: GameTime is the game's
+        try {
         FrameBatch.run(tasks, t -> {
             int to = Math.min(n, (t + 1) * chunk);
             Ctx c = CTX.get();
@@ -150,6 +165,7 @@ public final class PostBatch {
                 } finally { c.in = false; }
             }
         });
+        } finally { try { setMultiplier(1.0f); } catch (Throwable ignore) { } }
         int size = Integer.highestOneBit(Math.max(8, n) * 2 - 1) << 1;
         if (keys.length < size) { keys = new Object[size]; vals = new int[size]; } else Arrays.fill(keys, 0, size, null);
         mask = size - 1;

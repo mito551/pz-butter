@@ -90,10 +90,15 @@ public final class PlayerLos {
         if (res.length < n) res = new byte[n];
         final byte[] r = res;
         int tasks = (n + chunk - 1) / chunk;
-        FrameBatch.run(tasks, t -> {
-            int to = Math.min(n, (t + 1) * chunk);
-            for (int i = t * chunk; i < to; i++) r[i] = (byte) k.peek(c[i], pi);
-        });
+        try {
+            FrameBatch.run(tasks, t -> {
+                int to = Math.min(n, (t + 1) * chunk);
+                for (int i = t * chunk; i < to; i++) r[i] = (byte) k.peek(c[i], pi);
+            });
+        } catch (Throwable t) {
+            Arrays.fill(c, 0, n, null);
+            throw t;
+        }
         int size = Integer.highestOneBit(Math.max(8, n) * 2 - 1) << 1;
         if (keys.length < size) { keys = new Object[size]; vals = new byte[size]; }
         else { Arrays.fill(keys, 0, size, null); }

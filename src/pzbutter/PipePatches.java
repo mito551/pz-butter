@@ -27,7 +27,7 @@ public final class PipePatches {
     @On(Threads.Kind.MAIN)
     public static class PostBucket {
         @Patch.OnEnter
-        public static void enter(@Patch.This Object self, @Patch.Argument(0) int frame) { PostBatch.prepare(self, frame); ActionBatch.begin(); }
+        public static void enter(@Patch.This Object self, @Patch.Argument(0) int frame) { PostBatch.prepare(self, frame); ActionBatch.begin(self); }
 
         @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
         public static void exit() { ActionBatch.flush(); PostBatch.finish(); }

@@ -61,6 +61,8 @@ public final class ActionBatch {
         void snapshot(Object zombie);
         /** The recorded event call on the game thread. */
         void dispatch(Object[] event) throws Throwable;
+        /** The rest of IsoGameCharacter.postUpdateInternal that stock runs right after the animating step. Game thread. */
+        void tail(Object zombie) throws Throwable;
     }
 
     static volatile Access access;
@@ -116,9 +118,11 @@ public final class ActionBatch {
     // ---- the pass ----
 
     /** Bucket post-update loop entry (game thread). */
-    public static void begin() {
+    public static void begin(Object bucket) {
         collecting = false;
+        justQueued = null;
         try {
+            mod = PostBatch.frameMod(bucket);
             nq(0);
             if (!guard.on || FrameBatch.width() <= 1 || !Threads.main()) return;
             if (zombie.network.GameServer.server || zombie.network.GameClient.client) return;
@@ -133,8 +137,20 @@ public final class ActionBatch {
 
     private static void nq(int v) { n = v; }
 
+    /** The bucket's frame mod (GameTime's per-object multiplier while its objects update). */
+    private static float mod = 1f;
+    private static Object justQueued;
+
+    /** IsoGameCharacter.postUpdateInternal after postUpdateAnimating: true when the character was just queued (its tail runs after its second part). */
+    public static boolean deferredTail(Object character) {
+        if (justQueued != character) return false;
+        justQueued = null;
+        return true;
+    }
+
     /** IsoGameCharacter.postUpdateAnimating, after the first part: true when the zombie was queued (the second part runs after the loop). */
     public static boolean queue(Object character) {
+        justQueued = null;
         try {
             if (!collecting || !Threads.main() || !(character instanceof zombie.characters.IsoZombie)) return false;
             Access a = access;
@@ -144,6 +160,7 @@ public final class ActionBatch {
             zs[n] = character;
             cs[n++] = c;
             queued++;
+            justQueued = character;
             return true;
         } catch (Throwable t) {
             failures++;
@@ -158,8 +175,24 @@ public final class ActionBatch {
      */
     public static void flush() {
         collecting = false;
+        if (n == 0) return;
+        try {
+            PostBatch.setMultiplier(mod);   // the second parts and the workers see the bucket's multiplier, as in stock (the bucket body has put it back to 1 by now)
+            flush0();
+        } finally {
+            PostBatch.setMultiplier(1.0f);
+        }
+    }
+
+    /** The tail of postUpdateInternal (hit info, attack variables, ballistics) of every queued zombie, after its second part. */
+    private static void tails(Access a, int count) {
+        for (int i = 0; i < count; i++) {
+            try { a.tail(zs[i]); } catch (Throwable t) { logTask("the tail of the post-update failed", t); }
+        }
+    }
+
+    private static void flush0() {
         int count = n;
-        if (count == 0) return;
         Access a = access;
         boolean ran = false;
         try {
@@ -207,10 +240,12 @@ public final class ActionBatch {
                 }
             }
         } finally {
-            stamps.clear();
-            Arrays.fill(zs, 0, count, null);
-            Arrays.fill(cs, 0, count, null);
-            n = 0;
+            try { tails(a, count); } finally {
+                stamps.clear();
+                Arrays.fill(zs, 0, count, null);
+                Arrays.fill(cs, 0, count, null);
+                n = 0;
+            }
         }
     }
 
@@ -305,10 +340,12 @@ public final class ActionBatch {
             }
         } finally {
             SNAP.clear();
-            stamps.clear();
-            Arrays.fill(zs, 0, count, null);
-            Arrays.fill(cs, 0, count, null);
-            n = 0;
+            try { tails(a, count); } finally {
+                stamps.clear();
+                Arrays.fill(zs, 0, count, null);
+                Arrays.fill(cs, 0, count, null);
+                n = 0;
+            }
         }
     }
 
@@ -366,7 +403,7 @@ public final class ActionBatch {
 
         @Override public Object context(Object zombie) {
             zombie.characters.IsoZombie z = (zombie.characters.IsoZombie) zombie;
-            if (z.isAnimationRecorderActive()) return null;
+            if (z.isAnimationRecorderActive() || z.getCurrentSquare() == null || z.getReanimatedPlayer() != null) return null;   // the zombie's own post-update tail removes or copies these before the second part would run
             return z.getActionContext();
         }
 
@@ -379,6 +416,10 @@ public final class ActionBatch {
         private final MethodHandle restA = Game.method(zombie.characters.IsoGameCharacter.class, ActionRewrites.REST_A, MethodType.methodType(void.class));
         private final MethodHandle anim = Game.method(zombie.characters.IsoGameCharacter.class, ActionRewrites.ANIM, MethodType.methodType(void.class));
         private final MethodHandle restB = Game.method(zombie.characters.IsoGameCharacter.class, ActionRewrites.REST_B, MethodType.methodType(void.class));
+
+        private final MethodHandle tail = Game.method(zombie.characters.IsoGameCharacter.class, ActionRewrites.TAIL, MethodType.methodType(void.class));
+
+        @Override public void tail(Object z) throws Throwable { tail.invoke((zombie.characters.IsoGameCharacter) z); }
 
         @Override public void restA(Object z) throws Throwable { restA.invoke((zombie.characters.IsoGameCharacter) z); }
         @Override public void anim(Object z) throws Throwable { anim.invoke((zombie.characters.IsoGameCharacter) z); }

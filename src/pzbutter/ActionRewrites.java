@@ -36,7 +36,7 @@ final class ActionRewrites {
     static final String IGC = "zombie/characters/IsoGameCharacter", CTX = "zombie/characters/action/ActionContext", LUACALL = "zombie/characters/action/conditions/LuaCall";
     static final String SLOT = "zombie/core/skinnedmodel/advancedanimation/AnimationVariableSlotCallback";
     static final Set<String> SLOT_CLASSES = Set.of(SLOT, SLOT + "Bool", SLOT + "Float", SLOT + "Int", SLOT + "String");
-    static final String REST = "pzb$rest", EVAL = "pzb$eval";
+    static final String REST = "pzb$rest", EVAL = "pzb$eval", TAIL = "pzb$tail";
     private static final ClassDesc AB = ClassDesc.of("pzbutter.ActionBatch"), PB = ClassDesc.of("pzbutter.PostBatch");
 
     private static MethodModel find(ClassModel m, String name, String desc) {
@@ -92,7 +92,7 @@ final class ActionRewrites {
     }
 
     /** A method made of the elements [from, to) of the original body; the debug tables are dropped, a return ends it when asked. */
-    private static CodeTransform range(int from, int to, boolean addReturn, boolean rereadPlayer) {
+    private static CodeTransform range(int from, int to, boolean addReturn, boolean rereadPlayer, boolean catches) {
         return new CodeTransform() {
             int i;
             @Override public void atStart(CodeBuilder cb) {
@@ -101,7 +101,12 @@ final class ActionRewrites {
                     cb.aload(0).invokevirtual(ClassDesc.of("zombie.characters.IsoGameCharacter"), "getAnimationPlayer",
                         MethodTypeDesc.of(ClassDesc.of("zombie.core.skinnedmodel.animation.AnimationPlayer"))).astore(1);
             }
-            @Override public void accept(CodeBuilder cb, CodeElement e) { int n = i++; if (n >= from && n < to && !debug(e)) cb.with(e); }
+            @Override public void accept(CodeBuilder cb, CodeElement e) {
+                int n = i++;
+                // the try-with-resources handlers of the original sit at the head of the element list but their code is in the last piece
+                if (e instanceof ExceptionCatch) { if (catches) cb.with(e); return; }
+                if (n >= from && n < to && !debug(e)) cb.with(e);
+            }
             @Override public void atEnd(CodeBuilder cb) { if (addReturn) cb.return_(); }
         };
     }
@@ -120,9 +125,9 @@ final class ActionRewrites {
         ClassDesc igc = ClassDesc.of("zombie.characters.IsoGameCharacter");
         int flags = ClassFile.ACC_PUBLIC | ClassFile.ACC_SYNTHETIC;
         byte[] one = cf.transformClass(m, ClassTransform.endHandler(cb -> {
-            cb.withMethod(REST_A, v, flags, mb -> mb.withCode(code -> code.transform(post.code().get(), range(at, anim, true, false))));
-            cb.withMethod(ANIM, v, flags, mb -> mb.withCode(code -> code.transform(post.code().get(), range(anim, last, true, false))));
-            cb.withMethod(REST_B, v, flags, mb -> mb.withCode(code -> code.transform(post.code().get(), range(last, end, false, true))));
+            cb.withMethod(REST_A, v, flags, mb -> mb.withCode(code -> code.transform(post.code().get(), range(at, anim, true, false, false))));
+            cb.withMethod(ANIM, v, flags, mb -> mb.withCode(code -> code.transform(post.code().get(), range(anim, last, true, false, false))));
+            cb.withMethod(REST_B, v, flags, mb -> mb.withCode(code -> code.transform(post.code().get(), range(last, end, false, true, true))));
             cb.withMethod(REST, v, flags, mb -> mb.withCode(code -> code.aload(0).invokevirtual(igc, REST_A, v).aload(0).invokevirtual(igc, ANIM, v)
                 .aload(0).invokevirtual(igc, REST_B, v).return_()));
         }));
@@ -138,7 +143,37 @@ final class ActionRewrites {
                     .ifne(done).aload(0).invokevirtual(igc, REST, v).labelBinding(done).return_();
             }
         };
-        return cf.transformClass(cf.parse(one), ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("postUpdateAnimating") && x.methodType().equalsString("()V"), first));
+        byte[] two = cf.transformClass(cf.parse(one), ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("postUpdateAnimating") && x.methodType().equalsString("()V"), first));
+        return tail(two, cf, v, igc, flags);
+    }
+
+    /**
+     * postUpdateInternal runs clearHitInfo, clearAttackVars and the ballistics update right after postUpdateAnimating; a queued zombie's
+     * second part still reads the hit and attack variables, so those three move into pzb$tail, which the batch runs after the second part
+     * ({@code ActionBatch.deferredTail}) and which runs at once for every other character.
+     */
+    private static byte[] tail(byte[] cls, ClassFile cf, MethodTypeDesc v, ClassDesc igc, int flags) {
+        ClassModel m = cf.parse(cls);
+        if (find(m, "postUpdateInternal", "()V") == null || find(m, "clearHitInfo", "()V") == null || find(m, "clearAttackVars", "()V") == null
+            || m.fields().stream().noneMatch(f -> f.fieldName().equalsString("ballisticsController"))) return null;
+        ClassDesc ball = ClassDesc.of("zombie.core.physics.BallisticsController"), imo = ClassDesc.of("zombie.iso.IsoMovingObject");
+        byte[] one = cf.transformClass(m, ClassTransform.endHandler(cb -> cb.withMethod(TAIL, v, flags, mb -> mb.withCode(code -> {
+            Label none = code.newLabel();
+            code.aload(0).invokevirtual(igc, "clearHitInfo", v).aload(0).invokevirtual(igc, "clearAttackVars", v)
+                .aload(0).getfield(igc, "ballisticsController", ball).ifnull(none)
+                .aload(0).getfield(igc, "ballisticsController", ball).invokevirtual(ball, "postUpdate", v)
+                .labelBinding(none).return_();
+        }))));
+        CodeTransform body = new CodeTransform() {
+            @Override public void atStart(CodeBuilder cb) {
+                Label done = cb.newLabel();
+                cb.aload(0).invokespecial(imo, "postupdate", v).aload(0).invokevirtual(igc, "postUpdateAnimating", v)
+                    .aload(0).invokestatic(AB, "deferredTail", MethodTypeDesc.of(ConstantDescs.CD_boolean, ConstantDescs.CD_Object)).ifne(done)
+                    .aload(0).invokevirtual(igc, TAIL, v).labelBinding(done).return_();
+            }
+            @Override public void accept(CodeBuilder cb, CodeElement e) { }
+        };
+        return cf.transformClass(cf.parse(one), ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("postUpdateInternal") && x.methodType().equalsString("()V"), body));
     }
 
     /** IsoGameCharacter.OnAnimEvent(layer, track, event): on an animator task the call is recorded for the game thread instead of run. */
