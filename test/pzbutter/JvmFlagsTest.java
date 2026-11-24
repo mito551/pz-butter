@@ -22,6 +22,7 @@ final class JvmFlagsTest {
         aotHarnessLoose();
         aotChangedFilesRerecord();
         aotClasspathNeedsJars();
+        unsignedCopy();
         gcWorksOnG1OnlyArrays();
         playerEqualItemSurvivesUndo();
         heapLooksAtWholeFile();
@@ -168,6 +169,46 @@ final class JvmFlagsTest {
         } finally {
             try (var w = Files.walk(g)) { w.sorted(java.util.Comparator.reverseOrder()).forEach(p -> p.toFile().delete()); }
         }
+    }
+
+    static void unsignedCopy() throws Exception {
+        assert UnsignedJar.isSignatureFile("META-INF/PROJECTZ.SF") && UnsignedJar.isSignatureFile("META-INF/projectz.ec") && UnsignedJar.isSignatureFile("META-INF/X.RSA");
+        assert !UnsignedJar.isSignatureFile("META-INF/MANIFEST.MF") && !UnsignedJar.isSignatureFile("META-INF/versions/9/a.SF") && !UnsignedJar.isSignatureFile("a/B.SF");
+        Path copy = Path.of("/x/game-unsigned.jar");
+        String sep = java.io.File.pathSeparator;
+        assert UnsignedJar.swap("projectzomboid.jar", "projectzomboid.jar", copy).equals(copy.toString());
+        assert UnsignedJar.swap("a.jar" + sep + "projectzomboid.jar", "projectzomboid.jar", copy).equals("a.jar" + sep + copy);
+        Path d = Files.createTempDirectory("unsig");
+        try {
+            Path src = d.resolve("g.jar"), dst = d.resolve("out/game-unsigned.jar");
+            writeJar(src, "one");
+            assert UnsignedJar.usable(src, dst, null) : "built";
+            assert jarNames(dst).equals(List.of("META-INF/MANIFEST.MF", "a/B.class")) : jarNames(dst);
+            assert jarNames(src).contains("META-INF/X.SF") : "the original is untouched";
+            long t = Files.getLastModifiedTime(dst).toMillis();
+            Thread.sleep(20);
+            assert UnsignedJar.usable(src, dst, null) && Files.getLastModifiedTime(dst).toMillis() == t : "current copy is not rebuilt";
+            writeJar(src, "two two");
+            assert !UnsignedJar.usable(src, dst, "x" + sep + dst) : "stale and this JVM runs from it: not replaced";
+            assert Files.getLastModifiedTime(dst).toMillis() == t;
+            assert UnsignedJar.usable(src, dst, "projectzomboid.jar") : "stale, not running from it: rebuilt";
+            assert jarNames(dst).equals(List.of("META-INF/MANIFEST.MF", "a/B.class"));
+            assert !Files.exists(dst.resolveSibling("game-unsigned.jar.tmp"));
+            Files.writeString(src, "not a zip");
+            assert !UnsignedJar.usable(src, dst, null) : "a broken jar is no copy";
+        } finally {
+            try (var w = Files.walk(d)) { w.sorted(java.util.Comparator.reverseOrder()).forEach(p -> p.toFile().delete()); }
+        }
+    }
+
+    private static void writeJar(Path f, String body) throws Exception {
+        try (var o = new java.util.jar.JarOutputStream(Files.newOutputStream(f))) {
+            for (String n : List.of("META-INF/MANIFEST.MF", "META-INF/X.SF", "META-INF/X.EC", "a/B.class")) { o.putNextEntry(new java.util.zip.ZipEntry(n)); o.write(body.getBytes()); o.closeEntry(); }
+        }
+    }
+
+    private static List<String> jarNames(Path f) throws Exception {
+        try (var z = new java.util.zip.ZipFile(f.toFile())) { return z.stream().map(java.util.zip.ZipEntry::getName).sorted().toList(); }
     }
 
     static void gcWorksOnG1OnlyArrays() {

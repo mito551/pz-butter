@@ -230,6 +230,11 @@ final class JvmFlags {
             String cp = aotClasspath(json);
             if (cp == null) { Log.say("aotCache: off, the launcher classpath holds a directory besides '.' (the JVM cannot create an AOT cache with one)"); return undo("aot"); }
             if (looseClasses(aot.installed()[0].getParent())) { Log.say("aotCache: off, the game folder holds loose class files (they load through '.', which the cache form drops)"); return undo("aot"); }
+            if (Settings.flag("aotUnsigned")) {
+                Path game = aot.installed()[0], copy = aot.dir().resolve("game-unsigned.jar");
+                if (!UnsignedJar.usable(game, copy, System.getProperty("java.class.path"))) return undo("aot");
+                cp = UnsignedJar.swap(cp, game.getFileName().toString(), copy);
+            }
             Aot running = Aot.LOOSE;
             for (String a : java.lang.management.ManagementFactory.getRuntimeMXBean().getInputArguments()) {
                 if (a.startsWith("-XX:AOTCacheOutput=")) running = Aot.RECORD;
