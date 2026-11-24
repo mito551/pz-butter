@@ -25,6 +25,7 @@ public final class ZombiePatches {
         Features.run("EntityTiming", EntityTiming::init);
         Features.run("AnimSkip", AnimSkip::init);       // before ZombieStats: it reads the AnimSkip guards
         Features.run("ZombieStats", ZombieStats::init);
+        Features.run("ZombieMemo", ZombieMemo::init);
     }
 
     /** IsoGameCharacter.setForwardDirection(float, float) entry: true skips the body (the character keeps its facing). */
@@ -408,11 +409,12 @@ public final class ZombiePatches {
 
     /** MovingObjectUpdateScheduler.startFrame: sorts every object into its update tier (the classify phase). */
     @Patch(className = "zombie.MovingObjectUpdateScheduler", methodName = "startFrame")
-    @Uses({"entityTiming"})
+    @Uses({"entityTiming", "schedulerClassifyParallel"})
     @On(Threads.Kind.MAIN)
     public static class SchedStart {
-        @Patch.OnEnter
-        public static void enter() { ZombiePatches.onSchedEnter(EntityTiming.CLASSIFY); }
+        /** True when schedulerClassifyParallel did the frame's start (the stock body is skipped; the timing still brackets it). */
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.This Object self) { ZombiePatches.onSchedEnter(EntityTiming.CLASSIFY); return PipeBatch.onStartFrame(self); }
 
         @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
         public static void exit() { ZombiePatches.onSchedExit(EntityTiming.CLASSIFY); }
@@ -420,14 +422,14 @@ public final class ZombiePatches {
 
     /** MovingObjectUpdateScheduler.update: the four-step update of every due object. */
     @Patch(className = "zombie.MovingObjectUpdateScheduler", methodName = "update")
-    @Uses({"entityTiming"})
+    @Uses({"entityTiming", "zombieStatsFold"})
     @On(Threads.Kind.MAIN)
     public static class SchedUpdate {
         @Patch.OnEnter
-        public static void enter() { ZombiePatches.onSchedEnter(EntityTiming.UPDATE); }
+        public static void enter() { ZombiePatches.onSchedEnter(EntityTiming.UPDATE); ZombiePatches.statsBegin(); }
 
         @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
-        public static void exit() { ZombiePatches.onSchedExit(EntityTiming.UPDATE); }
+        public static void exit() { ZombiePatches.statsEnd(); ZombiePatches.onSchedExit(EntityTiming.UPDATE); }
     }
 
     /** MovingObjectUpdateScheduler.postupdate: movement commit and animation of every due object. */
@@ -721,5 +723,180 @@ public final class ZombiePatches {
             @Patch.Local("r") Object r) {
             if (r != null) ret = (zombie.UpdateSchedulerSimulationLevel) r;
         }
+    }
+
+    // ---- isLocalFast (Plan 31 B2): single player only ----
+
+    /** IsoGameCharacter.isLocal() entry: true answers true without the NetworkComponent lookup. */
+    public static boolean onIsLocal() {
+        if (!ZombieMemo.isLocalGuard.on) return false;
+        try { return ZombieMemo.isLocalAnswer(zombie.network.GameClient.client, zombie.network.GameServer.server) == 1; }
+        catch (Throwable t) { ZombieMemo.isLocalGuard.fail(t); return false; }
+    }
+
+    @Patch(className = "zombie.characters.IsoGameCharacter", methodName = "isLocal")
+    @Uses({"isLocalFast"})
+    public static class IsLocal {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.Local("v") boolean v) {
+            v = onIsLocal();
+            return v;
+        }
+
+        @Patch.OnExit
+        public static void exit(@Patch.Return(readOnly = false) boolean ret, @Patch.Local("v") boolean v) {
+            if (v) ret = true;
+        }
+    }
+
+    /** updateEmitter's parameter-list update (call site rewritten by FastTransform): runs it unless nothing could use the values. */
+    public static void onParams(zombie.audio.FMODParameterList list, zombie.characters.IsoGameCharacter c) {
+        if (!ZombieMemo.paramGuard.on) { list.update(); return; }
+        try {
+            zombie.characters.BaseCharacterSoundEmitter e = c.emitter;
+            if (e == null || ZombieMemo.paramsDue(!SoundPatches.skipTick(), e.hasSoundsToStart(), e.isClear())) list.update();
+        } catch (Throwable t) { ZombieMemo.paramGuard.fail(t); list.update(); }
+    }
+
+    // ---- propIdCache (Plan 31 B17): the alias map was regenerated, cached property ids are stale ----
+
+    public static void onAliasGenerate() {
+        if (!ZombieMemo.propGuard.on) return;
+        try { ZombieMemo.propGen++; } catch (Throwable t) { ZombieMemo.propGuard.fail(t); }
+    }
+
+    @Patch(className = "zombie.core.TilePropertyAliasMap", methodName = "Generate")
+    @Uses({"propIdCache"})
+    public static class AliasGenerate {
+        @Patch.OnExit
+        public static void exit() { onAliasGenerate(); }
+    }
+
+    // ---- zombieStatsFold (B14) ----
+
+    /** The scheduler's update loop starts: travel statistics fold until it ends. Game thread only. */
+    public static void statsBegin() {
+        if (!ZombieMemo.statsGuard.on) return;
+        try { if (Threads.main()) ZombieMemo.FOLD.begin(); } catch (Throwable t) { ZombieMemo.statsGuard.fail(t); }
+    }
+
+    /** The loop ended (or threw): each statistic that folded more than its first add is written back once and checked once. */
+    public static void statsEnd() {
+        ZombieMemo.Fold f = ZombieMemo.FOLD;
+        if (!f.open) return;
+        try {
+            f.end();
+            for (int w = 0; w < 3; w++) {
+                if (!f.live[w] || f.extra[w] == 0) continue;
+                zombie.statistics.Statistic st = (zombie.statistics.Statistic) f.stat[w];
+                st.setValue(f.acc[w]);
+                zombie.AchievementManager.getInstance().checkAchievementsOnStatisticChange(st);
+            }
+        } catch (Throwable t) { ZombieMemo.statsGuard.fail(t); }
+    }
+
+    /**
+     * IsoZombie.updateMovementStatistics' increment (the rewrite calls this in place of StatisticsManager.incrementStatistic). While the
+     * fold is open a zombie's distance is added to the frame's sum; the first one of each statistic runs stock and starts the sum.
+     */
+    public static void statsInc(zombie.statistics.StatisticsManager mgr, zombie.statistics.StatisticType type,
+                                zombie.statistics.StatisticCategory cat, String name, float amount) {
+        int w = -1;
+        if (UpdateBatch.deferStat(() -> statsInc(mgr, type, cat, name, amount))) return;   // a batch task: the join replays it on the game thread
+        if (!ZombieMemo.statsGuard.on && ZombieMemo.FOLD.open) statsEnd();   // the fold failed mid-loop: write back what it holds, then every add is stock
+        if (ZombieMemo.statsGuard.on && ZombieMemo.FOLD.open) {
+            try {
+                w = Threads.main() ? ZombieMemo.statWhich(name) : -1;
+                if (w >= 0 && ZombieMemo.FOLD.add(w, amount)) return;
+            } catch (Throwable t) { ZombieMemo.statsGuard.fail(t); w = -1; }
+        }
+        mgr.incrementStatistic(type, cat, name, amount);
+        if (w >= 0) {
+            try {
+                zombie.statistics.Statistic st = mgr.getStatistics().get(name);
+                if (st != null) ZombieMemo.FOLD.start(w, st.getValue(), st);
+            } catch (Throwable t) { ZombieMemo.statsGuard.fail(t); }
+        }
+    }
+
+    // ---- nearVehicleGrid (B11) ----
+
+    /**
+     * Called first by IsoGameCharacter.getNearVehicle (r = 4) and isNearSirenVehicle (r = 5): true = no chunk in the stock loop's window
+     * holds a vehicle, so the stock loop would find nothing. The table of vehicle chunks is rebuilt once per frame, on the first query;
+     * a vehicle added to a chunk later in the same frame is seen one frame late. Main thread only; servers run stock.
+     */
+    public static boolean nearVehicleEmpty(zombie.characters.IsoGameCharacter c, int r) {
+        if (!ZombieMemo.nearGuard.on) return false;
+        try {
+            if (zombie.network.GameServer.server || !Threads.main()) return false;
+            ZombieMemo.ChunkSet set = ZombieMemo.VEHICLE_CHUNKS;
+            long frame = zombie.MovingObjectUpdateScheduler.instance.getFrameCounter();
+            zombie.iso.IsoCell cell = zombie.iso.IsoWorld.instance.currentCell;
+            if (set.frame != frame || set.cell != cell) {   // a new world (cell) never reuses the old table, whatever the frame counter says
+                set.clear();
+                for (int i = 0; i < zombie.characters.IsoPlayer.numPlayers; i++) {
+                    zombie.iso.IsoChunkMap map = cell.getChunkMap(i);
+                    if (map.ignore) continue;
+                    for (zombie.iso.IsoChunk ch : map.getChunks()) if (ch != null && !ch.vehicles.isEmpty()) set.add(ch.wx, ch.wy);
+                }
+                set.frame = frame; set.cell = cell;
+            }
+            float x = c.getX(), y = c.getY();
+            return set.emptyWindow(ZombieMemo.winLo(x, r), ZombieMemo.winLo(y, r), ZombieMemo.winHi(x, r), ZombieMemo.winHi(y, r));
+        } catch (Throwable t) { ZombieMemo.nearGuard.fail(t); return false; }
+    }
+
+    // ---- vehicleCull (B12) ----
+
+    /**
+     * Called by the rewritten IsoZombie.isVehicleBetween for each vehicle before its exact box test: true = the vehicle's bounding circle
+     * cannot reach the segment a-b, skip the exact test. A vehicle without a script, or any failure, is never skipped. Hot path: no logging.
+     */
+    public static boolean vehicleMisses(zombie.vehicles.BaseVehicle v, float ax, float ay, float bx, float by) {
+        if (!ZombieMemo.vehicleGuard.on) return false;
+        try {
+            zombie.scripting.objects.VehicleScript sc = v.getScript();
+            if (sc == null) return false;
+            org.joml.Vector3f e = sc.getExtents(), c = sc.getCenterOfMassOffset();
+            return ZombieMemo.circleMissesSegment(v.getX(), v.getY(), ZombieMemo.vehicleRadius(e.x, e.z, c.x, c.z), ax, ay, bx, by);
+        } catch (Throwable t) { ZombieMemo.vehicleGuard.fail(t); return false; }
+    }
+
+    // ---- actionConditionFast (B20) ----
+
+    /**
+     * The typed operand of an action condition's animation variable (the rewritten CharacterVariableCondition.resolveValue asks first):
+     * a boolean or int slot is read by its typed getter, anything else returns null and takes the stock print-and-parse path.
+     */
+    public static Object operand(zombie.core.skinnedmodel.advancedanimation.IAnimationVariableSlot slot) {
+        if (!ZombieMemo.condGuard.on) return null;
+        try {
+            zombie.core.skinnedmodel.advancedanimation.AnimationVariableType t = slot.getType();
+            if (t == zombie.core.skinnedmodel.advancedanimation.AnimationVariableType.Boolean) return ZombieMemo.typedOperand(1, slot.getValueBool(), 0);
+            if (t == zombie.core.skinnedmodel.advancedanimation.AnimationVariableType.Int) return ZombieMemo.typedOperand(2, false, slot.getValueInt());
+            return null;
+        } catch (Throwable e) { ZombieMemo.condGuard.fail(e); return null; }
+    }
+
+    // ---- separateEdgeCache (B16) ----
+
+    /**
+     * IsoMovingObject.separate's `current.isBlockedTo(sq)` (the rewrite calls this instead): the answer for a square pair is kept for the
+     * frame, so the zombies sharing a square ask the grid once. A door or wall that changes later in the same frame shows one frame late.
+     * Game thread only; any other thread, or any failure, asks the grid.
+     */
+    public static boolean blockedTo(zombie.iso.IsoGridSquare a, zombie.iso.IsoGridSquare b) {
+        if (!ZombieMemo.edgeGuard.on || a == null || b == null) return a.isBlockedTo(b);
+        try {
+            if (!Threads.main()) return a.isBlockedTo(b);
+            long frame = zombie.MovingObjectUpdateScheduler.instance.getFrameCounter();
+            ZombieMemo.Edges e = ZombieMemo.EDGES;
+            int i = ZombieMemo.edgeSlot(a.getX(), a.getY(), a.getZ(), b.getX(), b.getY(), b.getZ());
+            if (e.frame[i] == frame && e.a[i] == a && e.b[i] == b) return e.blocked[i];
+            boolean r = a.isBlockedTo(b);
+            e.frame[i] = frame; e.a[i] = a; e.b[i] = b; e.blocked[i] = r;
+            return r;
+        } catch (Throwable t) { ZombieMemo.edgeGuard.fail(t); return a.isBlockedTo(b); }
     }
 }

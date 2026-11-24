@@ -50,6 +50,9 @@ final class UiRetainTest {
         sliceRecordReusesEntries();
         readSameSemantics();
         readSetStillSame();
+        readSetIdenticalWithIndex();
+        indexBuiltAt4();
+        nonPlainKeysLinear();
         retainNeedsSameStencil();
         retainRejectsSliceOnError();
         retainVolatileNeverReplays();
@@ -73,6 +76,18 @@ final class UiRetainTest {
         retainChildrenUnobservedControlIsLive();
         retainChildrenUnbalancedStencilIsLive();
         retainChildrenSetting();
+        motionStartsOnChange();
+        motionEndsOnIdentical();
+        motionNeedsRecord();
+        motionExpires100ms();
+        grantWithinRoom();
+        deniedFloorRendersAtStockRate();
+        inputNotGated();
+        noCapNoGating();
+        learnInvarianceExact();
+        mismatchClears();
+        childNeverQualifies();
+        shiftAppliesToBoundsAndHash();
     }
 
     static void censusKinds() {
@@ -559,6 +574,77 @@ final class UiRetainTest {
         assert rs.size() == 1000;
     }
 
+    private static void dump(UiRetain.ReadSet rs, java.util.List<Object> out) {
+        for (int i = 0; i < rs.size(); i++) { out.add(rs.tableAt(i)); out.add(rs.keyAt(i)); out.add(rs.valueAt(i)); }
+    }
+
+    /** Random key streams over a few tables: the kept entries are the same with the index and with the linear scan only. */
+    static void readSetIdenticalWithIndex() {
+        java.util.Random rnd = new java.util.Random(31);
+        Object[] tables = {new Object(), new Object(), new Object()};
+        Object[] pool = new Object[60];
+        for (int i = 0; i < pool.length; i++) {
+            pool[i] = switch (i % 6) { case 0 -> "k" + i; case 1 -> (double) i; case 2 -> i % 2 == 0; case 3 -> (Object) Integer.valueOf(i); case 4 -> new Object(); default -> "k" + (i - 5); };
+        }
+        for (int round = 0; round < 50; round++) {
+            UiRetain.ReadSet idx = new UiRetain.ReadSet(true, UiRetain.ReadSet.INDEX_AT);
+            UiRetain.ReadSet lin = new UiRetain.ReadSet(true, Integer.MAX_VALUE);
+            for (int i = 0; i < 400; i++) {
+                Object t = tables[rnd.nextInt(tables.length)], k = pool[rnd.nextInt(pool.length)];
+                Object v = rnd.nextInt(5);
+                idx.add(t, k, v);
+                lin.add(t, k, v);
+            }
+            java.util.List<Object> a = new java.util.ArrayList<>(), b = new java.util.ArrayList<>();
+            dump(idx, a);
+            dump(lin, b);
+            assert a.equals(b) : "round " + round;
+            assert idx.size() < 400 && idx.size() == lin.size();
+            idx.clear();
+            assert idx.size() == 0 && !idx.indexed(tables[0]);
+        }
+        // equal keys of different instances are one key; a key's first value stays
+        Object t = new Object();
+        UiRetain.ReadSet rs = new UiRetain.ReadSet(true, UiRetain.ReadSet.INDEX_AT);
+        for (int i = 0; i < 10; i++) rs.add(t, "f" + i, i);
+        rs.add(t, new String("f3"), 99);
+        assert rs.size() == 10 && rs.valueAt(3).equals(3);
+        // without the key every read is kept
+        UiRetain.ReadSet off = new UiRetain.ReadSet(false, UiRetain.ReadSet.INDEX_AT);
+        off.add(t, "a", 1);
+        off.add(t, "a", 1);
+        assert off.size() == 2;
+    }
+
+    static void indexBuiltAt4() {
+        Object t = new Object();
+        UiRetain.ReadSet rs = new UiRetain.ReadSet(true, UiRetain.ReadSet.INDEX_AT);
+        for (int i = 0; i < 3; i++) rs.add(t, "k" + i, i);
+        assert !rs.indexed(t);
+        rs.add(t, "k3", 3);
+        assert rs.indexed(t);
+        for (int i = 4; i < 200; i++) rs.add(t, "k" + i, i);   // grows past the first table size
+        assert rs.indexed(t) && rs.size() == 200;
+        for (int i = 0; i < 200; i++) rs.add(t, "k" + i, -1);
+        assert rs.size() == 200 && rs.valueAt(150).equals(150);
+        rs.clear();
+        rs.add(t, "z", 1);
+        assert !rs.indexed(t) && rs.size() == 1;   // the emptied slot starts linear again
+    }
+
+    static void nonPlainKeysLinear() {
+        Object t = new Object(), a = new Object(), b = new Object();
+        UiRetain.ReadSet rs = new UiRetain.ReadSet(true, UiRetain.ReadSet.INDEX_AT);
+        for (int i = 0; i < 6; i++) rs.add(t, "k" + i, i);
+        assert rs.indexed(t);
+        rs.add(t, a, 1);
+        rs.add(t, a, 2);
+        rs.add(t, b, 3);
+        assert rs.size() == 8;   // a once, b once, by identity
+        rs.add(t, "k1", 9);
+        assert rs.size() == 8;
+    }
+
     private static UiRetain.Record record() {
         GenericSpriteRenderState s = state();
         put(s, 0, TextureDraw.Type.glDraw, 1f);
@@ -1037,7 +1123,9 @@ final class UiRetainTest {
 
     private interface Body { void run(Rig rig) throws Exception; }
 
-    private static void withChildren(Rig rig, Body b) {
+    private static void withChildren(Rig rig, Body b) { with(rig, true, b); }
+
+    private static void with(Rig rig, boolean kids, Body b) {
         var savedPop = UiRetain.populating;
         var savedPlaying = UiRetain.playing;
         var savedRender = UiRetain.renderChild;
@@ -1051,7 +1139,7 @@ final class UiRetainTest {
         UiRetain.guard.on = true;
         UiRetain.check.on = false;
         UiRetain.any = true;
-        UiRetain.children = true;
+        UiRetain.children = kids;
         UiTiming.guard.on = true;
         UiRetain.bumpEpoch();
         try { b.run(rig); }
@@ -1063,6 +1151,368 @@ final class UiRetainTest {
             FrameClock.mainThread = mt;
             UiRetain.bumpEpoch();
         }
+    }
+
+    // ---- uiAnimate ----
+
+    private static void animated(boolean kids, java.util.function.BiConsumer<Rig, long[]> b) {
+        boolean a = UiRetain.animate;
+        var c = UiRetain.clock;
+        long[] now = {1_000_000_000L};
+        UiRetain.animate = true;
+        UiRetain.clock = () -> now[0];
+        try { Rig rig = new Rig(); with(rig, kids, r -> b.accept(r, now)); }
+        finally { UiRetain.animate = a; UiRetain.clock = c; }
+    }
+
+    /** One window drawing a value no read watches (a Lua upvalue): only its geometry change makes it redraw. */
+    private static zombie.ui.UIElement window(Rig rig, float[] v) {
+        zombie.ui.UIElement e = new zombie.ui.UIElement();
+        rig.bodies.put(e, () -> rig.draw(v[0]));
+        return e;
+    }
+
+    static void motionStartsOnChange() {
+        for (boolean kids : new boolean[] {false, true}) animated(kids, (rig, now) -> {
+            float[] v = {1f};
+            zombie.ui.UIElement e = window(rig, v);
+            rig.frame(e);
+            rig.frame(e);
+            assert rig.count(e) == 1;   // kept and replayed
+            v[0] = 2f;
+            e.setX(5.0);   // a geometry change: a fresh render, and it differs from the one before
+            now[0] += 1_000_000L;
+            rig.frame(e);
+            assert rig.count(e) == 2 && rig.xs()[0] == 2f;
+            v[0] = 3f;   // nothing a read sees: stock replay would show 2
+            now[0] += 5_000_000L;
+            rig.frame(e);
+            assert rig.count(e) == 3 && rig.xs()[0] == 3f : "kids=" + kids + " count " + rig.count(e);
+            v[0] = 4f;
+            now[0] += 5_000_000L;
+            rig.frame(e);
+            assert rig.count(e) == 4 && rig.xs()[0] == 4f;
+        });
+    }
+
+    static void motionEndsOnIdentical() {
+        for (boolean kids : new boolean[] {false, true}) animated(kids, (rig, now) -> {
+            float[] v = {1f};
+            zombie.ui.UIElement e = window(rig, v);
+            rig.frame(e);
+            v[0] = 2f;
+            e.setX(5.0);
+            now[0] += 1_000_000L;
+            rig.frame(e);
+            now[0] += 5_000_000L;
+            rig.frame(e);   // motion render: identical to the one before
+            assert rig.count(e) == 3;
+            now[0] += 5_000_000L;
+            rig.frame(e);   // motion over: replayed
+            now[0] += 5_000_000L;
+            rig.frame(e);
+            assert rig.count(e) == 3 : "kids=" + kids;
+        });
+    }
+
+    static void motionNeedsRecord() {
+        UiRetain.Record r = new UiRetain.Record();
+        r.changeRun = 3;
+        r.lastChange = 100;
+        assert !UiRetain.moving(r, 101);   // no kept picture
+        r.slice = UiSlice.record(state(), 0, 0, null);
+        assert UiRetain.moving(r, 101);
+        r.changeRun = 0;
+        assert !UiRetain.moving(r, 101);
+        // off: stock replay of the same stale window
+        animated(false, (rig, now) -> {
+            UiRetain.animate = false;
+            float[] v = {1f};
+            zombie.ui.UIElement e = window(rig, v);
+            rig.frame(e);
+            v[0] = 2f;
+            e.setX(5.0);
+            rig.frame(e);
+            v[0] = 3f;
+            rig.frame(e);
+            assert rig.count(e) == 2 && rig.xs()[0] == 2f;
+        });
+    }
+
+    static void motionExpires100ms() {
+        for (boolean kids : new boolean[] {false, true}) animated(kids, (rig, now) -> {
+            float[] v = {1f};
+            zombie.ui.UIElement e = window(rig, v);
+            rig.frame(e);
+            v[0] = 2f;
+            e.setX(5.0);
+            now[0] += 1_000_000L;
+            rig.frame(e);   // the change, at t0
+            long t0 = now[0];
+            v[0] = 3f;
+            now[0] = t0 + 99_000_000L;
+            rig.frame(e);   // 99 ms: still motion, redrawn (and it differs, which restarts the 100 ms)
+            assert rig.count(e) == 3 && rig.xs()[0] == 3f;
+            long t1 = now[0];
+            v[0] = 4f;
+            now[0] = t1 + 100_000_000L;
+            rig.frame(e);   // exactly 100 ms after the last change: expired, stock replay of the stale 3
+            assert rig.count(e) == 3 && rig.xs()[0] == 3f : "kids=" + kids;
+        });
+    }
+
+    // ---- uiSlack ----
+
+    private static void slacked(boolean kids, long[] room, java.util.function.BiConsumer<Rig, long[]> b) {
+        boolean sl = UiRetain.slack;
+        var rn = UiRetain.roomNs;
+        UiRetain.slack = true;
+        UiRetain.roomNs = () -> room[0];
+        try { animated(kids, b); }
+        finally { UiRetain.slack = sl; UiRetain.roomNs = rn; }
+    }
+
+    /** A window whose render takes 2 ms of the fake clock and draws a value no read watches. */
+    private static zombie.ui.UIElement slow(Rig rig, long[] now, float[] v) {
+        zombie.ui.UIElement e = new zombie.ui.UIElement();
+        rig.bodies.put(e, () -> { now[0] += 2_000_000L; rig.draw(v[0]); });
+        return e;
+    }
+
+    /** One UI frame: frameStart, then each window rendered in turn. */
+    private static void uiFrame(Rig rig, zombie.ui.UIElement... es) {
+        UiRetain.frameStart();
+        rig.s.numSprites = 0;
+        UiTiming.uiEnter();
+        for (zombie.ui.UIElement e : es) rig.render(e);
+        UiTiming.uiExit();
+    }
+
+    /** Puts a window in motion: a fresh render (cost learned), then an input change whose render differs. */
+    private static void startMotion(Rig rig, long[] now, zombie.ui.UIElement e, float[] v) {
+        uiFrame(rig, e);
+        v[0] += 1f;
+        e.setX(e.getX() + 5.0);
+        now[0] += 1_000_000L;
+        uiFrame(rig, e);
+    }
+
+    static void grantWithinRoom() {
+        long[] room = {10_000_000L};
+        for (boolean kids : new boolean[] {false, true}) slacked(kids, room, (rig, now) -> {
+            float[] v = {1f}, w = {1f};
+            zombie.ui.UIElement a = slow(rig, now, v), b = slow(rig, now, w);
+            startMotion(rig, now, a, v);
+            startMotion(rig, now, b, w);
+            int ca = rig.count(a), cb = rig.count(b);
+            v[0] += 1f;
+            w[0] += 1f;
+            room[0] = 10_000_000L;   // both fit
+            now[0] += 1_000_000L;
+            uiFrame(rig, a, b);
+            assert rig.count(a) == ca + 1 && rig.count(b) == cb + 1 : "kids=" + kids;
+            v[0] += 1f;
+            w[0] += 1f;
+            room[0] = 3_000_000L;   // one 2 ms redraw fits, the second does not: it keeps its picture
+            now[0] += 1_000_000L;
+            long d = UiRetain.statDenied;
+            uiFrame(rig, a, b);
+            assert rig.count(a) == ca + 2 && rig.count(b) == cb + 1 && UiRetain.statDenied == d + 1 : "kids=" + kids;
+        });
+    }
+
+    static void deniedFloorRendersAtStockRate() {
+        long[] room = {1_000_000L};
+        for (boolean kids : new boolean[] {false, true}) slacked(kids, room, (rig, now) -> {
+            float[] v = {1f};
+            zombie.ui.UIElement e = slow(rig, now, v);
+            startMotion(rig, now, e, v);
+            int c = rig.count(e);
+            v[0] += 1f;
+            now[0] += 1_000_000L;   // 1 ms after its last fresh render: under 1/60 s, and no room
+            float shown = rig.xs().length > 0 ? rig.xs()[0] : -1f;
+            uiFrame(rig, e);
+            assert rig.count(e) == c && rig.xs()[0] == v[0] - 1f : "kids=" + kids + " shown " + rig.xs()[0] + " was " + shown;
+            now[0] += 17_000_000L;   // past 1/60 s since the last fresh render: it renders anyway
+            uiFrame(rig, e);
+            assert rig.count(e) == c + 1 && rig.xs()[0] == v[0] : "kids=" + kids;
+        });
+    }
+
+    static void inputNotGated() {
+        long[] room = {-5_000_000L};   // past the cap
+        for (boolean kids : new boolean[] {false, true}) slacked(kids, room, (rig, now) -> {
+            float[] v = {1f};
+            zombie.ui.UIElement e = slow(rig, now, v);
+            startMotion(rig, now, e, v);
+            int c = rig.count(e);
+            v[0] += 1f;
+            e.setX(e.getX() + 9.0);   // input: the geometry changed
+            now[0] += 1_000_000L;
+            uiFrame(rig, e);
+            assert rig.count(e) == c + 1 && rig.xs()[0] == v[0] : "kids=" + kids;
+            // the same with no motion: an input redraw is never held
+            float[] u = {1f};
+            zombie.ui.UIElement q = slow(rig, now, u);
+            uiFrame(rig, q);
+            q.setX(3.0);
+            now[0] += 1_000_000L;
+            uiFrame(rig, q);
+            assert rig.count(q) == 2;
+        });
+    }
+
+    static void noCapNoGating() {
+        long[] room = {Long.MAX_VALUE};   // no cap in force
+        for (boolean kids : new boolean[] {false, true}) slacked(kids, room, (rig, now) -> {
+            float[] v = {1f};
+            zombie.ui.UIElement e = slow(rig, now, v);
+            startMotion(rig, now, e, v);
+            int c = rig.count(e);
+            long d = UiRetain.statDenied;
+            for (int i = 1; i <= 3; i++) {
+                v[0] += 1f;
+                now[0] += 1_000_000L;
+                uiFrame(rig, e);
+                assert rig.count(e) == c + i && rig.xs()[0] == v[0] : "kids=" + kids;
+            }
+            assert UiRetain.statDenied == d;
+        });
+        // the real source reads uncapped as no gating
+        assert !SlackWork.active() && UiRetain.roomNs.getAsLong() == Long.MAX_VALUE;
+    }
+
+    // ---- uiMoveReplay ----
+
+    private static void moving(java.util.function.BiConsumer<Rig, long[]> b) {
+        boolean m = UiRetain.moveReplay;
+        var c = UiRetain.clock;
+        long[] now = {1_000_000_000L};
+        UiRetain.moveReplay = true;
+        UiRetain.clock = () -> now[0];
+        try { Rig rig = new Rig(); with(rig, false, r -> b.accept(r, now)); }
+        finally { UiRetain.moveReplay = m; UiRetain.clock = c; }
+    }
+
+    private static void quad(Rig rig, double x, double y, int col) {
+        TextureDraw d = rig.s.sprite[rig.s.numSprites++];
+        d.type = TextureDraw.Type.glDraw;
+        d.vars = null;
+        d.tex = null;
+        d.x0 = d.x1 = d.x2 = d.x3 = (float) x;
+        d.y0 = d.y1 = d.y2 = d.y3 = (float) y;
+        d.col0 = col;
+    }
+
+    /** A window that draws one quad at its absolute place, plus an offset and a colour the test controls. */
+    private static zombie.ui.UIElement placed(Rig rig, double[] off, int[] col) {
+        zombie.ui.UIElement e = new zombie.ui.UIElement();
+        rig.bodies.put(e, () -> quad(rig, e.getAbsoluteX() + off[0], e.getAbsoluteY(), col[0]));
+        return e;
+    }
+
+    private static void drag(Rig rig, long[] now, zombie.ui.UIElement e, double x) {
+        e.setX(x);
+        now[0] += 1_000_000L;
+        rig.frame(e);
+    }
+
+    static void learnInvarianceExact() {
+        moving((rig, now) -> {
+            double[] off = {0};
+            int[] col = {1};
+            zombie.ui.UIElement e = placed(rig, off, col);
+            e.setX(10.0);
+            rig.frame(e);
+            assert !UiRetain.moveInvariantForTest(e);
+            drag(rig, now, e, 30.0);   // a fresh render after a move: the old picture shifted, exactly
+            assert rig.count(e) == 2 && UiRetain.moveInvariantForTest(e);
+            long m = UiRetain.statMoved;
+            drag(rig, now, e, 50.0);   // learned: drawn from the shifted record
+            assert rig.count(e) == 2 && UiRetain.statMoved == m + 1 && rig.s.sprite[0].x0 == 50f && rig.s.sprite[0].x3 == 50f;
+            rig.frame(e);   // stationary: the ordinary replay of the shifted record
+            assert rig.count(e) == 2 && rig.s.sprite[0].x0 == 50f && UiRetain.statMoved == m + 1;
+        });
+        // positions within 1/64 px count as the same, further do not; everything else is exact
+        for (double off : new double[] {0.01, 0.02}) moving((rig, now) -> {
+            double[] o = {0};
+            zombie.ui.UIElement e = placed(rig, o, new int[] {1});
+            e.setX(10.0);
+            rig.frame(e);
+            o[0] = off;
+            drag(rig, now, e, 30.0);
+            assert UiRetain.moveInvariantForTest(e) == (off < 1.0 / 64) : "off " + off;
+        });
+        moving((rig, now) -> {
+            int[] col = {1};
+            zombie.ui.UIElement e = placed(rig, new double[] {0}, col);
+            e.setX(10.0);
+            rig.frame(e);
+            col[0] = 2;   // a colour is never within a tolerance
+            drag(rig, now, e, 30.0);
+            assert !UiRetain.moveInvariantForTest(e);
+        });
+    }
+
+    static void mismatchClears() {
+        moving((rig, now) -> {
+            int[] col = {1};
+            zombie.ui.UIElement e = placed(rig, new double[] {0}, col);
+            e.setX(10.0);
+            rig.frame(e);
+            drag(rig, now, e, 30.0);
+            assert UiRetain.moveInvariantForTest(e);
+            col[0] = 7;
+            now[0] += 20_000_000L;   // past the stock interval: the next move renders fresh, and the colour differs
+            drag(rig, now, e, 40.0);
+            assert rig.count(e) == 3 && !UiRetain.moveInvariantForTest(e);
+            drag(rig, now, e, 50.0);   // not invariant: fresh again, and it equals the shift now
+            assert rig.count(e) == 4 && UiRetain.moveInvariantForTest(e);
+            // a size change forgets it too
+            e.setWidth(77.0);
+            drag(rig, now, e, 60.0);
+            assert !UiRetain.moveInvariantForTest(e);
+        });
+    }
+
+    static void childNeverQualifies() {
+        zombie.ui.UIElement p = new zombie.ui.UIElement(), c = new zombie.ui.UIElement();
+        p.AddChild(c);
+        UiRetain.Geometry a = UiRetain.Geometry.of(c);
+        c.setX(c.getX() + 8.0);
+        UiRetain.Geometry b = UiRetain.Geometry.of(c);
+        assert a.hasParent && UiRetain.Geometry.moveKind(a, b) == UiRetain.Geometry.NONE;
+        assert UiRetain.Geometry.moveKind(UiRetain.Geometry.of(p), UiRetain.Geometry.of(p)) == UiRetain.Geometry.NONE;
+        moving((rig, now) -> {
+            rig.bodies.put(c, () -> quad(rig, c.getAbsoluteX(), c.getAbsoluteY(), 1));
+            rig.frame(c);
+            drag(rig, now, c, 20.0);
+            drag(rig, now, c, 30.0);
+            drag(rig, now, c, 40.0);
+            assert rig.count(c) == 4 && !UiRetain.moveInvariantForTest(c);   // drawn fresh every time
+        });
+    }
+
+    static void shiftAppliesToBoundsAndHash() {
+        moving((rig, now) -> {
+            zombie.ui.UIElement p = new zombie.ui.UIElement(), c = new zombie.ui.UIElement();
+            p.AddChild(c);
+            p.setX(10.0);
+            c.setX(5.0);
+            rig.bodies.put(p, () -> { quad(rig, p.getAbsoluteX(), p.getAbsoluteY(), 1); rig.render(c); });
+            rig.bodies.put(c, () -> quad(rig, c.getAbsoluteX(), c.getAbsoluteY(), 2));
+            rig.frame(p);
+            drag(rig, now, p, 30.0);   // the child moved with it; the shifted old picture equals the new one
+            assert UiRetain.moveInvariantForTest(p) && rig.count(p) == 2;
+            drag(rig, now, p, 50.0);   // replayed: window and child quads both shifted, nothing ran
+            assert rig.count(p) == 2 && rig.count(c) == 2 && rig.s.numSprites == 2;
+            assert rig.s.sprite[0].x0 == 50f && rig.s.sprite[1].x0 == 55f : rig.s.sprite[0].x0 + " " + rig.s.sprite[1].x0;
+            rig.frame(p);   // stationary: the record's geometry and the child's were shifted with it, so it replays
+            assert rig.count(p) == 2 && rig.s.sprite[1].x0 == 55f;
+            c.setX(9.0);   // the child alone moved inside: the window is not a plain move, it redraws
+            rig.frame(p);
+            assert rig.count(p) == 3 && rig.s.sprite[1].x0 == 59f;
+        });
     }
 
     private static void balanced() {

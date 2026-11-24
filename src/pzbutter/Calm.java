@@ -39,11 +39,11 @@ final class Calm {
                     || s == PathFindState.instance() || s == ZombieSittingState.instance();
         } catch (Throwable t) { stateOk = false; }
         boolean hasTarget, inVehicle, onFire, ragdoll, thumping, grappling, grappled, dead, fakeDead, onFloor, knockedDown, crawling, attacking;
-        try { hasTarget = z.getTarget() != null; } catch (Throwable t) { hasTarget = false; }
-        try { inVehicle = z.getVehicle() != null; } catch (Throwable t) { inVehicle = false; }
-        try { onFire = z.isOnFire(); } catch (Throwable t) { onFire = false; }
-        try { ragdoll = z.isRagdoll(); } catch (Throwable t) { ragdoll = false; }
-        try { thumping = z.getThumpTarget() != null; } catch (Throwable t) { thumping = false; }
+        try { hasTarget = z.getTarget() != null; } catch (Throwable t) { hasTarget = true; }
+        try { inVehicle = z.getVehicle() != null; } catch (Throwable t) { inVehicle = true; }
+        try { onFire = z.isOnFire(); } catch (Throwable t) { onFire = true; }
+        try { ragdoll = z.isRagdoll(); } catch (Throwable t) { ragdoll = true; }
+        try { thumping = z.getThumpTarget() != null; } catch (Throwable t) { thumping = true; }
         // grappling via getGrappleable, direct calls
         boolean gr = false, grl = false;
         try {
@@ -52,14 +52,14 @@ final class Calm {
                 gr = g.isGrappling();
                 grl = g.isBeingGrappled();
             }
-        } catch (Throwable t) { gr = false; grl = false; }
+        } catch (Throwable t) { gr = true; grl = true; }
         grappling = gr; grappled = grl;
-        try { dead = z.isDead(); } catch (Throwable t) { dead = false; }
-        try { fakeDead = z.isFakeDead(); } catch (Throwable t) { fakeDead = false; }
-        try { onFloor = z.isOnFloor(); } catch (Throwable t) { onFloor = false; }
-        try { knockedDown = z.isKnockedDown(); } catch (Throwable t) { knockedDown = false; }
-        try { crawling = z.isCrawling(); } catch (Throwable t) { crawling = false; }
-        try { attacking = z.isAttacking(); } catch (Throwable t) { attacking = false; }
+        try { dead = z.isDead(); } catch (Throwable t) { dead = true; }
+        try { fakeDead = z.isFakeDead(); } catch (Throwable t) { fakeDead = true; }
+        try { onFloor = z.isOnFloor(); } catch (Throwable t) { onFloor = true; }
+        try { knockedDown = z.isKnockedDown(); } catch (Throwable t) { knockedDown = true; }
+        try { crawling = z.isCrawling(); } catch (Throwable t) { crawling = true; }
+        try { attacking = z.isAttacking(); } catch (Throwable t) { attacking = true; }
         float nearest = Float.MAX_VALUE;
         try {
             zombie.characters.IsoPlayer[] ps = IsoPlayer.players;

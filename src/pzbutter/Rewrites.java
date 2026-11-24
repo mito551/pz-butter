@@ -1,0 +1,147 @@
+package pzbutter;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.BiFunction;
+
+/**
+ * Plan 31: the body rewrites FastTransform applies after its own per-class cases. One entry per key; several keys may share a
+ * class (each pass re-parses the previous pass's bytes, since a second method-body transform in one chain restores the first).
+ * fn returns the new bytes, or null when the class has another shape (the key then shows "failed" in FastTransform.status).
+ * addsFields: the rewrite adds a field, which only works at the class's first definition (needs a signed preload start).
+ */
+final class Rewrites {
+    record R(String key, String cls, boolean addsFields, BiFunction<byte[], ClassLoader, byte[]> fn) {
+        boolean enabled() {
+            if (cls.equals(BootRewrites.GS)) return Settings.enabled && "true".equalsIgnoreCase(String.valueOf(Settings.raw("luaPrecompile")).trim());   // GameServer is being defined: Settings.flag would resolve Side, which loads GameServer again (the hook checks the key at run time)
+            return switch (key) {
+                case "lightingBudget" -> Settings.enabled && Settings.num("lightingBudget", 0, 0, 1000) > 0 || Settings.flag("lightInfoChunkGate");
+                case "renderChunkTopUp" -> Settings.enabled && Settings.num(key, 0, 0, 100000) > 0;
+                case "lightingNewChunkBudget" -> Settings.enabled && Settings.num(key, 0, 0, 1000) > 0;
+                default -> Settings.flag(key);
+            };
+        }
+    }
+
+    static final List<R> ALL = new ArrayList<>();
+
+    private Rewrites() {}
+
+    static {
+        ALL.add(new R("actionGroupCache", "zombie/characters/IsoZombie", false, ZombieRewrites::actionGroup));
+        ALL.add(new R("emitterParamSkip", "zombie/characters/IsoGameCharacter", false, ZombieRewrites::emitterParams));
+        ALL.add(new R("renderLastFast", "zombie/characters/IsoGameCharacter", false, ZombieRewrites::renderLast));
+        ALL.add(new R("luaStringFast", LuaRewrites.ALLOCS, false, LuaRewrites::stringFast));
+        ALL.add(new R("luaPatternFast", LuaRewrites.STRINGLIB, false, LuaRewrites::patternFast));
+        ALL.add(new R("luaEventDispatchFast", LuaRewrites.EVENT, false, LuaRewrites::eventFast));
+        ALL.add(new R("luaJavaConvertCache", LuaRewrites.RETVALS, false, LuaRewrites::convertPush));
+        ALL.add(new R("luaJavaConvertCache", LuaRewrites.CONVMGR, false, LuaRewrites::convertEpoch));
+        ALL.add(new R("stateParamMemo", "zombie/ai/State$Param", false, ZombieRewrites::paramGet));
+        ALL.add(new R("stateParamMemo", ZombieRewrites.ZOMBIE, true, ZombieRewrites::paramMemo));
+        ALL.add(new R("ragdollGate", ZombieRewrites.ANIMPLAYER, false, ZombieRewrites::ragdollWrites));
+        ALL.add(new R("ragdollGate", "zombie/characters/IsoGameCharacter", false, ZombieRewrites::ragdollGate));
+        ALL.add(new R("boneIndexCache", ZombieRewrites.ANIMPLAYER, true, ZombieRewrites::boneIndex));
+        ALL.add(new R("zombieSpotFast", ZombieRewrites.ZOMBIE, false, ZombieRewrites::spotFast));
+        ALL.add(new R("zombieStatsFold", ZombieRewrites.ZOMBIE, false, ZombieRewrites::statsFold));
+        ALL.add(new R("nearVehicleGrid", "zombie/characters/IsoGameCharacter", false, ZombieRewrites::nearVehicle));
+        ALL.add(new R("vehicleCull", ZombieRewrites.ZOMBIE, false, ZombieRewrites::vehicleCull));
+        ALL.add(new R("lookupMemo", ZombieRewrites.GUIDTABLE, true, ZombieRewrites::guidMemo));
+        ALL.add(new R("lookupMemo", ZombieRewrites.HANDLEPOOL, false, ZombieRewrites::handleMemo));
+        ALL.add(new R("ecsValuesCache", ZombieRewrites.ECSENTITY, true, ZombieRewrites::ecsEntity));
+        ALL.add(new R("ecsValuesCache", ZombieRewrites.ISOOBJECT, true, ZombieRewrites::ecsObject));
+        ALL.add(new R("propertySurfaceNoAlloc", "zombie/core/properties/PropertyContainer", false, ZombieRewrites::surfaceWalk));
+        ALL.add(new R("chunkMapFast", "zombie/iso/IsoChunkMap", false, ZombieRewrites::chunkExtents));
+        ALL.add(new R("actionConditionFast", ZombieRewrites.COND, false, ZombieRewrites::condOperand));
+        ALL.add(new R("separateEdgeCache", "zombie/iso/IsoMovingObject", false, ZombieRewrites::separateEdges));
+        ALL.add(new R("worldgenPatternCache", StreamRewrites.WGU, false, StreamRewrites::canPlace));
+        ALL.add(new R("zoneEdgePrefilter", StreamRewrites.ZONE, false, StreamRewrites::zoneEdges));
+        ALL.add(new R("kidsRoomMemo", StreamRewrites.RBTRASHED, false, StreamRewrites::kidsPass));
+        ALL.add(new R("kidsRoomMemo", StreamRewrites.ROOMDEF, false, StreamRewrites::kidsRoom));
+        ALL.add(new R("voronoiFast", StreamRewrites.VORONOI, false, StreamRewrites::voronoi));
+        ALL.add(new R("chunkGridWidth", StreamRewrites.CHUNKMAP, false, StreamRewrites::gridWidth));
+        ALL.add(new R("chunkGridFollowView", StreamRewrites.CHUNKMAP, false, StreamRewrites::followView));
+        ALL.add(new R("chunkHandoffSlackWork", StreamRewrites.CHUNKMAP, false, StreamRewrites::handoffGate));
+        ALL.add(new R("luaLoadStream", StreamRewrites.CHUNKMAP, false, StreamRewrites::handoffGate));
+        ALL.add(new R("luaLoadStream", StreamRewrites.CHUNKMAP, false, StreamRewrites::joinLoadAll));
+        ALL.add(new R("luaLoadStream", StreamRewrites.ISOCHUNK, false, StreamRewrites::joinChunk));
+        ALL.add(new R("luaLoadStream", StreamRewrites.ISOCHUNK, false, StreamRewrites::joinFinish));
+        ALL.add(new R("parallel", StreamRewrites.ISOCHUNK, false, StreamRewrites::recalcChunk));
+        ALL.add(new R("parallel", StreamRewrites.WSTREAMER, false, StreamRewrites::recalcStreamer));
+        ALL.add(new R("centerFirstLoad", StreamRewrites.ISOWORLD, false, StreamRewrites::centerWorld));
+        ALL.add(new R("centerFirstLoad", StreamRewrites.COMPARATOR, false, StreamRewrites::centerComparator));
+        ALL.add(new R("centerFirstLoad", StreamRewrites.CHUNKMAP, false, StreamRewrites::centerHandoff));
+        ALL.add(new R("centerFirstLoad", StreamRewrites.LIGHTING, false, StreamRewrites::centerLighting));
+        ALL.add(new R("lightingBudget", LightRewrites.CELL, false, LightRewrites::budgetCell));
+        ALL.add(new R("lightInfoChunkGate", LightRewrites.CELL, false, LightRewrites::gateCell));
+        ALL.add(new R("lightingFlush", StreamRewrites.LIGHTING, false, LightRewrites::flushLight));
+        ALL.add(new R("lightingNewChunkBudget", StreamRewrites.LIGHTING, false, LightRewrites::newChunkLight));
+        ALL.add(new R("renderChunkTopUp", LightRewrites.CELL, false, BakeRewrites::topUp));
+        ALL.add(new R("zoomRetain", LightRewrites.CELL, false, BakeRewrites::zoomCheck));
+        ALL.add(new R("zoomRetain", LightRewrites.CELL, false, BakeRewrites::zoomLevel));
+        ALL.add(new R("translucentOrderCache", LightRewrites.CELL, false, BakeRewrites::translucentOrder));
+        ALL.add(new R("treeRebakeLazy", LightRewrites.CELL, false, BakeRewrites::treeLazy));
+        ALL.add(new R("treeCutawayReach", LightRewrites.CELL, false, BakeRewrites::reach));
+        ALL.add(new R("treeBakeDirect", LightRewrites.CELL, false, BakeRewrites::treeDirect));
+        ALL.add(new R("puddleCache", LightRewrites.CELL, false, BakeRewrites::puddleEntry));
+        ALL.add(new R("puddleCache", "zombie/iso/fboRenderChunk/FBORenderLevels", false, BakeRewrites::puddleClear));
+        ALL.add(new R("puddleVbo", "zombie/iso/IsoPuddles", false, BakeRewrites::puddleGeometry));
+        ALL.add(new R("fogPass", "zombie/iso/weather/fog/ImprovedFogDrawer", false, BakeRewrites::fogEntry));
+        ALL.add(new R("zombieAtlasFast", "zombie/characters/IsoGameCharacter", true, BakeRewrites::atlasFields));
+        ALL.add(new R("zombieAtlasFast", "zombie/characters/IsoZombie", false, BakeRewrites::atlasInline));
+        ALL.add(new R("entityUpdateParallel", "zombie/Lua/LuaEventManager", false, PipeRewrites::eventCapture));
+        ALL.add(new R("entityUpdateParallel", PipeRewrites.GROUPS, false, PipeRewrites::groupLock));
+        ALL.add(new R("modelLockPerInstance", PipeRewrites.MODELINST, false, PipeRewrites::modelLock));
+        ALL.add(new R("charDrawPrep", LightRewrites.CELL, false, BakeRewrites::charEntry));
+        ALL.add(new R("charDrawPrep", "zombie/core/textures/TextureDraw", false, BakeRewrites::charTake));
+        ALL.add(new R("atlasBatch", "zombie/core/SpriteRenderer", false, BakeRewrites::atlasQueue));
+        ALL.add(new R("atlasBatch", BakeRewrites.ATLAS_DRAWER, false, BakeRewrites::atlasRender));
+        ALL.add(new R("hordeBatch", "zombie/core/skinnedmodel/model/Model", false, BakeRewrites::hordeSwap));
+        ALL.add(new R("charDrawPrep", "zombie/core/skinnedmodel/model/ModelInstance", false, BakeRewrites::charLights));
+        ALL.add(new R("charDrawPrep", "zombie/core/skinnedmodel/model/ModelInstance$PlayerData", false, BakeRewrites::charPlayerData));
+        ALL.add(new R("charDrawPrep", "zombie/iso/IsoGridSquare", false, BakeRewrites::charGrid));
+        ALL.add(new R("occlusionCountParallel", LightRewrites.CELL, false, BakeRewrites::countEntry));
+        ALL.add(new R("occlusionCountParallel", LightRewrites.CELL, false, BakeRewrites::countKeep));
+        ALL.add(new R("visPolyAsync", LightRewrites.CELL, false, BakeRewrites::visEntry));
+        ALL.add(new R("visPolyAsync", "zombie/vispoly/VisibilityPolygon2", false, BakeRewrites::visJoin));
+        ALL.add(new R("visPolyAsync", "zombie/vispoly/VisibilityPolygon2$Drawer", false, BakeRewrites::visWalk));
+        ALL.add(new R("stencilMaskProgram", LightRewrites.CELL, false, BakeRewrites::stencilProgram));
+        ALL.add(new R("weatherNoGlGet", "zombie/iso/weather/fx/WeatherParticleDrawer", false, BakeRewrites::weatherProgram));
+        ALL.add(new R("depthMapFast", BootRewrites.TDT, false, BootRewrites::depthLoad));
+        ALL.add(new R("pngPaethFast", BootRewrites.PNG, false, BootRewrites.both(BootRewrites::paeth, BootRewrites::palette)));
+        ALL.add(new R("packIndex", BootRewrites.TPD, false, BootRewrites::packIndex));
+        ALL.add(new R("tileDefPreload", BootRewrites.ISOWORLD, false, BootRewrites::tileWorld));
+        ALL.add(new R("tileDefPreload", BootRewrites.SPRITEMGR, false, BootRewrites::tileSprites));
+        ALL.add(new R("tileDefPreload", BootRewrites.MAINSCREEN, false, BootRewrites::tileMenu));
+        ALL.add(new R("tileDefPreload", BootRewrites.GW, false, BootRewrites::tileStart));
+        ALL.add(new R("noIntroWait", BootRewrites.GLS, false, BootRewrites::introWait));
+        ALL.add(new R("noClickToStart", BootRewrites.GLS, false, BootRewrites::noClick));
+        ALL.add(new R("bootPump", BootRewrites.GW, false, BootRewrites::bootPump));
+        ALL.add(new R("preloadAnimSets", BootRewrites.GW, false, BootRewrites::animSetStart));
+        ALL.add(new R("preloadAnimSets", BootRewrites.GLS, false, BootRewrites::animSetJoin));
+        ALL.add(new R("preloadAnimSets", BootRewrites.ANIMSET, false, BootRewrites::animSetLock));
+        ALL.add(new R("parallelDepthMaps", BootRewrites.LOADTASK, false, BootRewrites::depthTask));
+        ALL.add(new R("earlyTilePacks", BootRewrites.GW, false, BootRewrites.both(BootRewrites::earlyPacks, BootRewrites::packsOnce)));
+        ALL.add(new R("earlyModels", BootRewrites.GW, false, BootRewrites::earlyModels));   // applied after the tile packs' pass, so its call comes first
+        ALL.add(new R("earlyTilePacks", BootRewrites.TDM, false, BootRewrites::finishDefer));
+        ALL.add(new R("earlyTilePacks", BootRewrites.ISOWORLD, false, BootRewrites::spriteWindow));
+        ALL.add(new R("bodyAtlasPrewarm", BootRewrites.ISOWORLD, false, BootRewrites::prewarm));
+        ALL.add(new R("fmodAsync", BootRewrites.GW, false, BootRewrites.both(BootRewrites::fmodStart, BootRewrites::fmodJoin)));
+        ALL.add(new R("shaderWarmup", BootRewrites.GLS, false, BootRewrites::shaderWarmup));
+        ALL.add(new R("noLoadingScreen", BootRewrites.GLS, false, BootRewrites::blackFrame));
+        ALL.add(new R("noLoadingScreen", BootRewrites.INGAME, false, BootRewrites::noFade));
+        ALL.add(new R("noLoadingScreen", BootRewrites.GW, false, BootRewrites::noLoadTick));
+        ALL.add(new R("itemParamSwitch", BootRewrites.ITEM, false, BootRewrites::itemParam));
+        ALL.add(new R("mipmapArrays", BootRewrites.IMAGEDATA, false, BootRewrites::mipmaps));
+        ALL.add(new R("luaPrecompile", BootRewrites.LUACOMP, false, BootRewrites::precompileLoad));
+        ALL.add(new R("luaPrecompile", BootRewrites.GW, false, BootRewrites::precompileStart));
+        ALL.add(new R("luaPrecompile", BootRewrites.GS, false, BootRewrites::precompileStartServer));
+        ALL.add(new R("animClipCache", BootRewrites.LOADANIM, false, BootRewrites::clipCache));
+        ALL.add(new R("propIdCache", "zombie/core/properties/PropertyContainer", false, ZombieRewrites::propId));
+    }
+
+    static List<R> forClass(String cls) {
+        List<R> out = new ArrayList<>(2);
+        for (R r : ALL) if (r.cls().equals(cls)) out.add(r);
+        return out;
+    }
+}

@@ -63,6 +63,12 @@ public final class SoundPatches {
         } catch (Throwable t) { (idleOn ? idleGuard : tickGuard).fail(t); return false; }
     }
 
+    /** updateEmitter entry: emitterDefer's queueing on a batch task first (the join runs the idle skip once, on the game thread), else the idle skip. */
+    public static boolean onEmitter(Object character) {
+        try { return UpdateBatch.deferEmitter(character) || skipEmitter(character); }
+        catch (Throwable t) { return false; }
+    }
+
     /**
      * WorldSoundManager.update entry: true skips the stock body. A failure returns true too, because the countdown may
      * already have released sounds, and running the stock body after that would count them down twice.
@@ -185,10 +191,10 @@ public final class SoundPatches {
     }
 
     @Patch(className = "zombie.characters.IsoGameCharacter", methodName = "updateEmitter")
-    @Uses({"soundTickHz", "emitterIdleSkip"})
+    @Uses({"soundTickHz", "emitterIdleSkip", "entityUpdateParallel"})
     public static class EmitterIdle {
         @Patch.OnEnter(skipOn = true)
-        public static boolean enter(@Patch.This Object self) { return skipEmitter(self); }
+        public static boolean enter(@Patch.This Object self) { return onEmitter(self); }
     }
 
     @Patch(className = "zombie.WorldSoundManager", methodName = "update")

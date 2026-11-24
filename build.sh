@@ -24,7 +24,7 @@ cp "$HERE"/mod/PZButter/42/media/pzbutter/lua-rules.txt "$B/test-classes/pzbutte
 mkdir -p "$B/test-classes/pzbutter/golden" && cp "$HERE"/test/pzbutter/golden/* "$B/test-classes/pzbutter/golden/"
 # tests get their own home: SceneDriver/DevMarks tests wrote 21 world.ready marks into a live run's ~/Zomboid/pzbutter/marks.out
 TEST_HOME="$(mktemp -d -t pzbutter-home.XXXXXX)"
-"$JDK/bin/java" -ea -Duser.home="$TEST_HOME" -cp "$B/test-classes:$CP" pzbutter.SelfTest
+"$JDK/bin/java" -ea -Duser.home="$TEST_HOME" -Dpz.game="$PZ_GAME" -cp "$B/test-classes:$CP" pzbutter.SelfTest
 "$HERE"/tools/test_lua.sh
 "$JDK/bin/java" -Duser.home="$TEST_HOME" -cp "$B/test-classes:$CP" pzbutter.Dump keys > "$B/keys.tsv"
 "$JDK/bin/java" -Duser.home="$TEST_HOME" -cp "$B/test-classes:$CP" pzbutter.Dump targets > "$B/targets.tsv"

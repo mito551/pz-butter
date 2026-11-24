@@ -44,6 +44,26 @@ public final class SelfTest {
         frameFailureDisables();   // last: it switches the clock off
         DeliveryTest.run();
         GuardTest.run();
+        CacheDirTest.run();
+        SlackWorkTest.run();
+        LuaTickTest.run();
+        LuaTickScanTest.run();
+        JvmJsonTest.run();
+        JvmFlagsTest.run();
+        ZombieMemoTest.run();
+        LuaVmTest.run();
+        LuaZombieTest.run();
+        StreamFastTest.run();
+        RecalcPoolTest.run();
+        CenterFirstTest.run();
+        JoinStepsTest.run();
+        LightQueueTest.run();
+        BakeMiscTest.run();
+        WeatherTest.run();
+        RenderPrepTest.run();
+        HordeBatchTest.run();
+        BootFastTest.run();
+        TileDefsTest.run();
         ArgWritableTest.run();
         GridObjectsTest.run();
         GameFieldsTest.run();
@@ -51,6 +71,7 @@ public final class SelfTest {
         LuaAdviceTest.run();
         LuaUiTest.run();
         UiRetainTest.run();
+        PipeTest.run();
         SoundTest.run();
         WorldTest.run();
         WorldIoTest.run();

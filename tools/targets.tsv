@@ -321,3 +321,4 @@ zombie.worldMap.streets.WorldMapStreet	getLength	(Lzombie/worldMap/UIWorldMap;)F
 zombie.worldMap.streets.WorldMapStreet	getTranslatedText	()Ljava/lang/String;
 zombie.worldMap.streets.WorldMapStreets	lambda$render$0	(Lzombie/worldMap/streets/WorldMapStreet;Lzombie/worldMap/streets/WorldMapStreet;)I
 zombie.worldMap.streets.WorldMapStreets	render	(Lzombie/worldMap/UIWorldMap;Lzombie/worldMap/streets/StreetRenderData;)V
+zombie.characters.IsoGameCharacter	isLocal	()Z

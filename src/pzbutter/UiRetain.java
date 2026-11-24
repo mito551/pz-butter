@@ -61,6 +61,25 @@ final class UiRetain {
     static boolean suspended;
     /** uiRetainedChildren: every element entered gets its own record, with its children as segments (Task 5). */
     static boolean children;
+    /** uiDepsKeyIndex: a read set keeps each (table, key) once, found through a per-table key index. */
+    static boolean keyIndex;
+    /** uiAnimate: a window whose last redraw differed from the one before keeps redrawing, unchecked, for 100 ms. */
+    static boolean animate;
+    /** The clock the motion rules read; tests replace it. */
+    static java.util.function.LongSupplier clock = System::nanoTime;
+    static final long MOTION_NS = 100_000_000L;
+    /** uiSlack: hover- and motion-driven redraws wait for room before the frame cap; the stock UI interval is the floor. */
+    static boolean slack;
+    static final long STOCK_NS = 1_000_000_000L / 60;
+    /** uiMoveReplay: a top-level window that learned its picture does not change with its place is drawn shifted while it moves. */
+    static boolean moveReplay;
+    static long statMoved;
+    private static int openMove;   // Geometry.moveKind of the open render against the record it replaces
+    private static double openDx, openDy;
+    /** Time left before the frame cap in ns (negative: past it), or Long.MAX_VALUE with no cap in force; tests replace it. */
+    static java.util.function.LongSupplier roomNs = () -> SlackWork.active() ? SlackWork.roomNs(clock.getAsLong()) : Long.MAX_VALUE;
+    private static long spent;   // estimated cost of the redraws granted this UI frame
+    static long statDenied;
     /** True while the UI draws in the game (not a menu); tests replace it. */
     static java.util.function.BooleanSupplier playing = () -> GameWindow.states.current instanceof IngameState;
     /** How a replayed parent renders a child: the stock render, which enters the hook again; tests replace it. */
@@ -77,6 +96,8 @@ final class UiRetain {
     private static GenericSpriteRenderState openState;
     private static int openFrom;
     private static UiSlice checkSlice;
+    private static long openNs;   // uiSlack: clock reading when the open top-level render began
+    private static UiSlice motionPrior;   // uiAnimate: the kept picture the open render is compared with
     private static final Call[] pending = new Call[64];
     private static int callDepth;
 
@@ -116,6 +137,10 @@ final class UiRetain {
         check.on = diag && ready;
         any = guard.on || check.on;
         children = any && Settings.flag("uiRetainedChildren");
+        keyIndex = any && Settings.flag("uiDepsKeyIndex");
+        animate = guard.on && Settings.flag("uiAnimate");
+        slack = guard.on && Settings.flag("uiSlack");
+        moveReplay = guard.on && !children && Settings.flag("uiMoveReplay");
         if (guard.on || check.on) for (String c : TARGETS) Main.classPresent(c);
     }
 
@@ -131,35 +156,237 @@ final class UiRetain {
             || c == Long.class) && a.equals(b);
     }
 
-    /** Everything one window read from Lua tables: (table, key, value) in read order. */
+    /**
+     * Everything one window read from Lua tables: (table, key, value) in read order. With uiDepsKeyIndex a (table, key)
+     * pair is kept once (its first value): each table has a slot of the keys seen, searched linearly below INDEX_AT
+     * keys and through an open-addressing index from there. The kept entries are the same with or without the index.
+     */
     static final class ReadSet {
+        static final int INDEX_AT = 4;
+        private static final Object NO_TABLE = new Object();
+
+        private final boolean dedupe;
+        private final int indexAt;
+        // every kept entry, in order
         private Object[] tables = new Object[16], keys = new Object[16], values = new Object[16];
-        private int n;
+        private int size;
+        // per-table state, looked up by identity through a small open-addressing table
+        private Object[] idTab = new Object[16];
+        private int[] idState = new int[16];
+        private int idCount;
+        private State[] states = new State[8];
+        private int nStates;
+
+        ReadSet() { this(UiRetain.keyIndex, INDEX_AT); }
+
+        /** dedupe: keep each (table, key) once. indexAt: keys in a slot before it builds its index (MAX_VALUE: never). */
+        ReadSet(boolean dedupe, int indexAt) {
+            this.dedupe = dedupe;
+            this.indexAt = indexAt;
+        }
 
         void add(Object table, Object key, Object value) {
-            if (n == tables.length) {
-                tables = Arrays.copyOf(tables, n * 2);
-                keys = Arrays.copyOf(keys, n * 2);
-                values = Arrays.copyOf(values, n * 2);
+            if (dedupe) {
+                State st = stateFor(table);
+                if (st.contains(key)) return;
+                append(table, key, value);
+                st.addKey(key, indexAt);
+                return;
             }
-            tables[n] = table;
-            keys[n] = key;
-            values[n++] = value;
+            append(table, key, value);
         }
 
         /** True when every read gives the value it gave when recorded. */
         boolean stillSame(BiFunction<Object, Object, Object> read) {
-            for (int i = 0; i < n; i++) if (!same(values[i], read.apply(tables[i], keys[i]))) return false;
+            for (int i = 0; i < size; i++) if (!same(values[i], read.apply(tables[i], keys[i]))) return false;
             return true;
         }
 
-        int size() { return n; }
+        int size() { return size; }
+        Object tableAt(int i) { return tables[i]; }
+        Object keyAt(int i) { return keys[i]; }
+        Object valueAt(int i) { return values[i]; }
+
+        boolean indexed(Object table) {
+            if (!dedupe) return false;
+            int i = findState(table);
+            return i >= 0 && states[i].indexed;
+        }
 
         void clear() {
-            Arrays.fill(tables, 0, n, null);
-            Arrays.fill(keys, 0, n, null);
-            Arrays.fill(values, 0, n, null);
-            n = 0;
+            Arrays.fill(tables, 0, size, null);   // the record must not keep Lua tables and values alive
+            Arrays.fill(keys, 0, size, null);
+            Arrays.fill(values, 0, size, null);
+            size = 0;
+            Arrays.fill(idTab, null);
+            idCount = 0;
+            for (int i = 0; i < nStates; i++) states[i].reset();
+            nStates = 0;
+        }
+
+        private void append(Object table, Object key, Object value) {
+            if (size == tables.length) {
+                int n = size * 2;
+                tables = Arrays.copyOf(tables, n);
+                keys = Arrays.copyOf(keys, n);
+                values = Arrays.copyOf(values, n);
+            }
+            tables[size] = table;
+            keys[size] = key;
+            values[size] = value;
+            size++;
+        }
+
+        private int findState(Object table) {
+            Object tk = table != null ? table : NO_TABLE;
+            int mask = idTab.length - 1;
+            int s = System.identityHashCode(tk) & mask, step = 0;
+            while (idTab[s] != null) {
+                if (idTab[s] == tk) return idState[s];
+                step++;
+                s = (s + step) & mask;
+            }
+            return -1;
+        }
+
+        private State stateFor(Object table) {
+            int i = findState(table);
+            if (i >= 0) return states[i];
+            if (nStates == states.length) states = Arrays.copyOf(states, nStates * 2);
+            State st = states[nStates];
+            if (st == null) states[nStates] = st = new State();
+            st.table = table;
+            Object tk = table != null ? table : NO_TABLE;
+            placeId(tk, nStates);
+            nStates++;
+            idCount++;
+            if (idCount * 2 > idTab.length) rehashId();
+            return st;
+        }
+
+        private void placeId(Object tk, int stateIdx) {
+            int mask = idTab.length - 1;
+            int s = System.identityHashCode(tk) & mask, step = 0;
+            while (idTab[s] != null) {
+                step++;
+                s = (s + step) & mask;
+            }
+            idTab[s] = tk;
+            idState[s] = stateIdx;
+        }
+
+        private void rehashId() {
+            Object[] oldTab = idTab;
+            int[] oldState = idState;
+            idTab = new Object[oldTab.length * 2];
+            idState = new int[oldTab.length * 2];
+            for (int i = 0; i < oldTab.length; i++) {
+                if (oldTab[i] == null) continue;
+                int mask = idTab.length - 1;
+                int s = System.identityHashCode(oldTab[i]) & mask, step = 0;
+                while (idTab[s] != null) {
+                    step++;
+                    s = (s + step) & mask;
+                }
+                idTab[s] = oldTab[i];
+                idState[s] = oldState[i];
+            }
+        }
+
+        /** Keys of one table in order, plus its hash index once it has reached indexAt keys. */
+        private static final class State {
+            Object table;
+            Object[] keys = new Object[8];
+            int n;
+            boolean indexed;
+            // index slots hold the key objects themselves; null = empty. Kept all-null while not indexed.
+            Object[] slots;
+            int icount;
+
+            void reset() {
+                table = null;
+                Arrays.fill(keys, 0, n, null);   // a Lua table used as a key must not stay reachable
+                n = 0;
+                if (indexed) {
+                    Arrays.fill(slots, null);
+                    indexed = false;
+                }
+                icount = 0;
+            }
+
+            boolean contains(Object k) {
+                if (indexed && indexable(k)) return containsIndexed(k);
+                for (int j = 0; j < n; j++) if (same(keys[j], k)) return true;
+                return false;
+            }
+
+            void addKey(Object k, int indexAt) {
+                if (n == keys.length) keys = Arrays.copyOf(keys, n * 2);
+                keys[n++] = k;
+                if (indexed) {
+                    if (indexable(k)) insert(k);
+                } else if (n >= indexAt) {
+                    build();
+                }
+            }
+
+            private void build() {
+                if (slots == null) slots = new Object[8];
+                for (int j = 0; j < n; j++) if (indexable(keys[j])) insert(keys[j]);
+                indexed = true;
+            }
+
+            private boolean containsIndexed(Object k) {
+                int mask = slots.length - 1;
+                int s = mix(k.hashCode()) & mask, step = 0;
+                while (true) {
+                    Object e = slots[s];
+                    if (e == null) return false;
+                    if (same(e, k)) return true;
+                    step++;
+                    s = (s + step) & mask;
+                }
+            }
+
+            private void insert(Object k) {
+                if ((icount + 1) * 2 > slots.length) grow();
+                place(slots, k);
+                icount++;
+            }
+
+            private void grow() {
+                Object[] old = slots;
+                slots = new Object[old.length * 2];
+                for (Object e : old) if (e != null) place(slots, e);
+            }
+
+            private static void place(Object[] arr, Object k) {
+                int mask = arr.length - 1;
+                int s = mix(k.hashCode()) & mask, step = 0;
+                while (arr[s] != null) {
+                    step++;
+                    s = (s + step) & mask;
+                }
+                arr[s] = k;
+            }
+
+            /** Only String/Double/Integer/Long/Float/Boolean can be found through the index. */
+            private static boolean indexable(Object k) {
+                if (k == null) return false;
+                Class<?> c = k.getClass();
+                return c == String.class || c == Double.class || c == Integer.class || c == Long.class
+                    || c == Float.class || c == Boolean.class;
+            }
+
+            /** murmur3 fmix32 finalizer. */
+            private static int mix(int h) {
+                h ^= h >>> 16;
+                h *= 0x85ebca6b;
+                h ^= h >>> 13;
+                h *= 0xc2b2ae35;
+                h ^= h >>> 16;
+                return h;
+            }
         }
     }
 
@@ -200,6 +427,38 @@ final class UiRetain {
         }
 
         private static double d(Double v) { return v == null ? Double.NaN : v; }
+
+        static final int NONE = 0, MOVED = 1, SIZE = 2;
+
+        Geometry copy() {
+            Geometry g = new Geometry();
+            g.absX = absX; g.absY = absY; g.width = width; g.height = height; g.xScroll = xScroll; g.yScroll = yScroll;
+            g.y = y; g.pAbsY = pAbsY; g.pHeight = pHeight;
+            g.maxDrawHeight = maxDrawHeight; g.pMaxDraw = pMaxDraw; g.kids = kids; g.kidsHash = kidsHash;
+            g.visible = visible; g.enabled = enabled; g.hasParent = hasParent; g.pClipped = pClipped;
+            return g;
+        }
+
+        /** This geometry at the place of n (absolute x and y, and its own y). */
+        Geometry movedTo(Geometry n) {
+            Geometry g = copy();
+            g.absX = n.absX; g.absY = n.absY; g.y = n.y;
+            return g;
+        }
+
+        /** A child's geometry after its window moved by (dx, dy). */
+        Geometry shifted(double dx, double dy) {
+            Geometry g = copy();
+            g.absX += dx; g.absY += dy; g.pAbsY += dy;
+            return g;
+        }
+
+        /** What happened to a top-level window between two geometries: only its place changed, its size changed, or neither. */
+        static int moveKind(Geometry o, Geometry n) {
+            if (o == null || n == null || o.hasParent || n.hasParent) return NONE;
+            if (bits(o.width) != bits(n.width) || bits(o.height) != bits(n.height)) return SIZE;
+            return !o.equals(n) && o.movedTo(n).equals(n) ? MOVED : NONE;
+        }
 
         boolean equals(Geometry o) {
             return o != null && bits(absX) == bits(o.absX) && bits(absY) == bits(o.absY) && bits(width) == bits(o.width)
@@ -332,6 +591,11 @@ final class UiRetain {
         int nKids;
         int lastFrame;   // the UI frame of its last render or replay
         boolean volatileSeen, errorSeen, mouseSeen, live;
+        final SlackWork.Cost cost = new SlackWork.Cost();   // what its fresh render took (uiSlack)
+        long lastFresh;   // clock reading when its last fresh render ended
+        boolean moveInvariant;   // a fresh render after a move equalled the old picture shifted (uiMoveReplay)
+        int changeRun;   // fresh renders in a row that differed from the one before (uiAnimate)
+        long lastChange;   // clock reading of the last one
         int mouseX, mouseY;   // where the mouse was when a window read it
         UiSlice slice;   // null: nothing replayable kept
         UiSlice spare;   // the slice object to record into again
@@ -390,8 +654,14 @@ final class UiRetain {
     /** The replay rule for the parts that need no game objects: the Java getters, icons and children are checked apart. */
     static boolean canReplay(Record r, int stencilNow, long epochNow, boolean fboNow, Geometry gNow,
                              BiFunction<Object, Object, Object> read) {
+        return canReplayAt(r, r.geometry, stencilNow, epochNow, fboNow, gNow, read);
+    }
+
+    /** canReplay against the geometry the record is taken to have (a moved window: its own, at the new place). */
+    static boolean canReplayAt(Record r, Geometry kept, int stencilNow, long epochNow, boolean fboNow, Geometry gNow,
+                               BiFunction<Object, Object, Object> read) {
         return r.slice != null && !r.volatileSeen && !r.errorSeen && r.epoch == epochNow && r.fbo == fboNow
-            && r.stencilIn == stencilNow && r.geometry != null && r.geometry.equals(gNow) && r.reads.stillSame(read);
+            && r.stencilIn == stencilNow && kept != null && kept.equals(gNow) && r.reads.stillSame(read);
     }
 
     static boolean callsSame(Record r) {
@@ -404,14 +674,43 @@ final class UiRetain {
         return true;
     }
 
-    private static boolean kidsSame(Record r) {
-        for (int i = 0; i < r.nKids; i++) if (!Geometry.of(r.kidEls[i]).equals(r.kidGeo[i])) return false;
+    /** The children as recorded, their window moved by (dx, dy) since. */
+    private static boolean kidsSame(Record r, double dx, double dy) {
+        for (int i = 0; i < r.nKids; i++) {
+            Geometry kept = dx == 0 && dy == 0 ? r.kidGeo[i] : r.kidGeo[i].shifted(dx, dy);
+            if (!Geometry.of(r.kidEls[i]).equals(kept)) return false;
+        }
         return true;
     }
 
     /** A window that read the mouse position keeps its picture only while the mouse stays where it was. */
     static boolean mouseClear(Record r, int mx, int my) {
         return !r.mouseSeen || r.mouseX == mx && r.mouseY == my;
+    }
+
+    /**
+     * uiSlack: should a hover- or motion-driven redraw wait? Only with a cap in force: it waits when its
+     * estimated cost does not fit what is left before the cap, until the stock interval has passed since its last
+     * fresh render. A granted redraw is added to this UI frame's spend.
+     */
+    static boolean holds(Record r, long now) {
+        long room = roomNs.getAsLong();
+        if (room == Long.MAX_VALUE) return false;
+        long est = r.cost.estimate();
+        if (est <= room - spent || now - r.lastFresh >= STOCK_NS) { spent += est; return false; }
+        statDenied++;
+        return true;
+    }
+
+    /** uiAnimate: kept picture, a recent run of changing redraws. Without a record nothing is in motion. */
+    static boolean moving(Record r, long now) {
+        return r.slice != null && r.changeRun > 0 && now - r.lastChange < MOTION_NS;
+    }
+
+    /** A fresh render compared with the one before: a change starts or extends the motion, an identical one ends it. */
+    static void noteMotion(Record r, boolean differed, long now) {
+        if (differed) { r.changeRun++; r.lastChange = now; }
+        else r.changeRun = 0;
     }
 
     /** The children a render drew, by identity and in order, against the element's getControls() now. */
@@ -526,6 +825,7 @@ final class UiRetain {
     /** UIManager.render entry: a new UI frame; whatever a lost exit left open is dropped. */
     static void frameStart() {
         if (root != null || sp > 0) abort();
+        spent = 0;
         if (++uiFrame % PRUNE_EVERY == 0) records.values().removeIf(r -> uiFrame - r.lastFrame > PRUNE_EVERY);   // destroyed windows
     }
 
@@ -537,6 +837,8 @@ final class UiRetain {
         noting = false;
         depth = callDepth = 0;
         checkSlice = null;
+        motionPrior = null;
+        openMove = Geometry.NONE;
         suspended = false;
     }
 
@@ -585,25 +887,68 @@ final class UiRetain {
         int stencil = (int) F.STENCIL.get();
         boolean fbo = UIManager.useUiFbo;
         UiSlice old = r.slice;
-        boolean would = old != null && verify(r, e, stencil, ep, fbo);
-        if (would && guard.on && !check.on) {
+        long now = animate || slack || moveReplay ? clock.getAsLong() : 0;
+        boolean motion = animate && moving(r, now);
+        boolean content = old != null && !motion && verifyContent(r, e, stencil, ep, fbo);
+        boolean would = content && mouseClear(r, Mouse.getXA(), Mouse.getYA());
+        Geometry g = null;
+        boolean moved = false;
+        if (guard.on && !check.on && !would && !motion && moveReplay && old != null && r.moveInvariant) {
+            g = Geometry.of(e);
+            moved = moveReplay(r, e, g, stencil, ep, fbo, now);
+        }
+        if (guard.on && !check.on && (would || moved || old != null && slack && held(r, e, stencil, ep, fbo, motion, content, now))) {
             if (tryReplay(r, old, s)) { root = null; return true; }
             if (any) root = e;   // this window and its children draw live this frame, nothing is recorded
             return false;
         }
+        if (root != e) return false;   // a check threw and fail() closed everything: nothing may be left open
+        if (g == null) g = Geometry.of(e);
+        openMove = (animate || moveReplay) && r.geometry != null ? Geometry.moveKind(r.geometry, g) : Geometry.NONE;
+        if (openMove == Geometry.MOVED) { openDx = g.absX - r.geometry.absX; openDy = g.absY - r.geometry.absY; }
+        else if (openMove == Geometry.SIZE) r.moveInvariant = false;   // a size change forgets what was learned
         r.slice = null;
         r.reset();
-        r.geometry = Geometry.of(e);
+        r.geometry = g;
         r.stencilIn = stencil;
         r.epoch = ep;
         r.fbo = fbo;
         checkSlice = would ? old : null;
+        motionPrior = animate || openMove == Geometry.MOVED ? old : null;
+        openNs = now;
         GLState.startFrame();
         openState = s;
         openFrom = s.numSprites;
         rec = r;
         noting = true;
         return false;
+    }
+
+    /**
+     * uiSlack: a redraw only the mouse or a motion run asked for (a changed read, getter or geometry is input and never
+     * waits) that does not fit before the cap keeps the kept picture. A motion run skipped its checks, so they run here
+     * before it may wait.
+     */
+    /**
+     * uiMoveReplay: a window that learned its picture does not depend on its place, moved (only its place changed) and
+     * rendered fresh within the stock interval, is drawn from the kept picture shifted by the move. Everything it read
+     * is checked as for any replay, its children's places shifted with it.
+     */
+    private static boolean moveReplay(Record r, UIElement e, Geometry g, int stencil, long ep, boolean fbo, long now) {
+        if (now - r.lastFresh >= STOCK_NS || Geometry.moveKind(r.geometry, g) != Geometry.MOVED) return false;
+        double dx = g.absX - r.geometry.absX, dy = g.absY - r.geometry.absY;
+        if (!verifyContent(r, e, stencil, ep, fbo, g, r.geometry.movedTo(g), dx, dy) || !mouseClear(r, Mouse.getXA(), Mouse.getYA())) return false;
+        UiSlice.translate(r.slice, dx, dy);
+        r.geometry = g;
+        for (int i = 0; i < r.nKids; i++) r.kidGeo[i] = r.kidGeo[i].shifted(dx, dy);
+        statMoved++;
+        return true;
+    }
+
+    private static boolean held(Record r, UIElement e, int stencil, long ep, boolean fbo, boolean motion, boolean content, long now) {
+        if (!motion && !content) return false;
+        if (motion && !verifyContent(r, e, stencil, ep, fbo)) return false;
+        return holds(r, now);
     }
 
     /** Replays a kept slice. On a throw nothing partial stays in the queue and nothing stays open; stock draws. */
@@ -624,11 +969,21 @@ final class UiRetain {
 
     /** Every re-read of a window's record, with nothing noted. */
     private static boolean verify(Record r, UIElement e, int stencil, long ep, boolean fbo) {
+        return verifyContent(r, e, stencil, ep, fbo) && mouseClear(r, Mouse.getXA(), Mouse.getYA());
+    }
+
+    /** verify without the mouse: what the window read and drew from is the same (a mouse-only change is a hover). */
+    private static boolean verifyContent(Record r, UIElement e, int stencil, long ep, boolean fbo) {
+        return verifyContent(r, e, stencil, ep, fbo, Geometry.of(e), r.geometry, 0, 0);
+    }
+
+    private static boolean verifyContent(Record r, UIElement e, int stencil, long ep, boolean fbo, Geometry now, Geometry kept,
+                                         double dx, double dy) {
         suspended = true;
         try {
-            return canReplay(r, stencil, ep, fbo, Geometry.of(e), (t, k) -> ((KahluaTable) t).rawget(k))
+            return canReplayAt(r, kept, stencil, ep, fbo, now, (t, k) -> ((KahluaTable) t).rawget(k))
                 && (!children || r.controls != null && sameControls(r.controls, e.getControls()))
-                && (children || kidsSame(r)) && callsSame(r) && iconsSame(r) && mouseClear(r, Mouse.getXA(), Mouse.getYA());
+                && (children || kidsSame(r, dx, dy)) && callsSame(r) && iconsSame(r);
         } catch (Throwable t) { fail(t); return false; }
         finally { suspended = false; }
     }
@@ -641,6 +996,8 @@ final class UiRetain {
         Record r;
         GenericSpriteRenderState s;
         int wasPieces;   // pieces the record held when this render began and would have replayed (uiRetainCheck)
+        long startNs;   // clock reading when the render began (uiSlack)
+        int motionPieces;   // pieces the record held when this render began, replayable or not (uiAnimate)
 
         void clear() { e = null; r = null; s = null; }
     }
@@ -657,6 +1014,7 @@ final class UiRetain {
         f.r = r;
         f.s = s;
         f.wasPieces = 0;
+        f.motionPieces = 0;
         sync();
         return f;
     }
@@ -693,8 +1051,12 @@ final class UiRetain {
         if (s == null) { push(e, null, null); return false; }
         int stencil = (int) F.STENCIL.get();
         boolean fbo = UIManager.useUiFbo;
-        boolean would = r.slice != null && verify(r, e, stencil, ep, fbo);
-        if (would && guard.on && !check.on) {
+        boolean motion = animate && moving(r, clock.getAsLong());
+        int prior = animate && r.slice != null ? r.nKids + 1 : 0;
+        long now = animate || slack ? clock.getAsLong() : 0;
+        boolean content = r.slice != null && !motion && verifyContent(r, e, stencil, ep, fbo);
+        boolean would = content && mouseClear(r, Mouse.getXA(), Mouse.getYA());
+        if (guard.on && !check.on && (would || r.slice != null && slack && held(r, e, stencil, ep, fbo, motion, content, now))) {
             if (!replayParent(r, e, s)) return false;   // failed: everything open was dropped, stock draws
             if (parent != null) resume(top);
             return true;
@@ -709,6 +1071,8 @@ final class UiRetain {
         GLState.startFrame();
         Frame f = push(e, r, s);
         f.wasPieces = pieces;
+        f.motionPieces = prior;
+        f.startNs = now;
         r.segFrom(0, s.numSprites, stencil);
         return false;
     }
@@ -754,16 +1118,17 @@ final class UiRetain {
         if (f.e != e) { abort(); return; }
         Record r = f.r;
         GenericSpriteRenderState s = f.s;
-        int pieces = f.wasPieces;
+        int pieces = f.wasPieces, prior = f.motionPieces;
+        long startNs = f.startNs;
         f.clear();
         sp--;
         Frame top = sp > 0 ? stack[sp - 1] : null;
         sync();
-        if (r != null) finishChild(e, r, s, pieces, threw);
+        if (r != null) finishChild(e, r, s, pieces, prior, startNs, threw);
         if (top != null && top.r != null) resume(top);
     }
 
-    private static void finishChild(UIElement e, Record r, GenericSpriteRenderState s, int pieces, boolean threw) {
+    private static void finishChild(UIElement e, Record r, GenericSpriteRenderState s, int pieces, int prior, long startNs, boolean threw) {
         GenericSpriteRenderState s2 = populating();
         int to = s2 == null ? -1 : s2.numSprites;
         int k = r.nKids;
@@ -778,6 +1143,8 @@ final class UiRetain {
         for (int i = 1; ok && i < k; i++) ok = r.bounds[4 * i] == r.bounds[4 * i + 1];   // the loop between children draws nothing
         for (int i = 0; ok && i < k; i++) ok = r.bounds[4 * i + 3] == r.bounds[4 * i + 6];   // a child must leave the stencil level as it found it
         if (ok && pieces == k + 1) checkPieces(e, r, s, k);
+        if (ok && prior > 0) noteMotion(r, prior != k + 1 || piecesDiffer(r, s, k), clock.getAsLong());
+        if (ok && slack) learn(r, startNs, clock.getAsLong());
         if (ok && !r.errorSeen && !r.volatileSeen && Geometry.of(e).equals(r.geometry)) {
             boolean all = true;
             for (int i = 0; i <= k && all; i++) {
@@ -795,22 +1162,30 @@ final class UiRetain {
         GLState.startFrame();
     }
 
+    /** The first of the k + 1 kept pieces that differs from the live range it was recorded from, or -1. */
+    private static int firstDifferent(Record r, GenericSpriteRenderState s, int k) {
+        for (int i = 0; i <= k; i++) {
+            UiSlice was = i < r.segs.length ? r.segs[i] : null;
+            if (was != null && !UiSlice.sameAs(was, s, r.bounds[4 * i], r.bounds[4 * i + 1])) return i;
+        }
+        return -1;
+    }
+
+    private static boolean piecesDiffer(Record r, GenericSpriteRenderState s, int k) { return firstDifferent(r, s, k) >= 0; }
+
     /** uiRetainCheck: the pieces kept last time against the live ones (before they are overwritten). */
     private static void checkPieces(UIElement e, Record r, GenericSpriteRenderState s, int k) {
         String name = UiTiming.nameOf(e);
         int[] c = checks.computeIfAbsent(name, x -> new int[2]);
         c[0]++;
-        boolean differs = false;
-        for (int i = 0; i <= k; i++) {
-            UiSlice was = i < r.segs.length ? r.segs[i] : null;
-            int from = r.bounds[4 * i], to = r.bounds[4 * i + 1];
-            if (was != null && !UiSlice.sameAs(was, s, from, to)) {
-                differs = true;
-                if (c[1] == 0) for (String line : mismatches(was, s, from, to, 5)) Log.say("uiRetainCheck " + name + ": piece " + i + " " + line);
-                break;
+        int i = firstDifferent(r, s, k);
+        if (i >= 0) {
+            if (c[1] == 0) {
+                int from = r.bounds[4 * i], to = r.bounds[4 * i + 1];
+                for (String line : mismatches(r.segs[i], s, from, to, 5)) Log.say("uiRetainCheck " + name + ": piece " + i + " " + line);
             }
+            c[1]++;
         }
-        if (differs) c[1]++;
         if (c[0] >= 100 && c[0] % 100 == 0 || c[0] == 1) {
             Log.say("uiRetainCheck " + name + ": would replay " + c[0] + " times, draw list differed " + c[1]);
         }
@@ -830,22 +1205,38 @@ final class UiRetain {
 
     private static GenericSpriteRenderState populating() { return populating.get(); }
 
+    private static void learn(Record r, long from, long to) {
+        r.cost.learn(Math.max(0, to - from));
+        r.lastFresh = to;
+    }
+
     private static void finish(UIElement e, boolean threw) {
         Record r = rec;
         GenericSpriteRenderState s = openState;
         int from = openFrom;
         UiSlice was = checkSlice;
+        UiSlice prior = motionPrior;
+        int move = openMove;
         root = null;
         rec = null;
         openState = null;
         noting = false;
         checkSlice = null;
+        motionPrior = null;
+        openMove = Geometry.NONE;
         depth = callDepth = 0;
         if (r == null) return;
         GenericSpriteRenderState s2 = populating();
         int to = s2 == null ? -1 : s2.numSprites;
         boolean ok = !threw && s2 == s && to >= from;
         if (ok && was != null) checkAgainst(e, was, s, from, to);
+        if (ok && prior != null) {
+            boolean moved = move == Geometry.MOVED;
+            boolean same = moved ? UiSlice.sameShifted(prior, s, from, to, openDx, openDy) : UiSlice.sameAs(prior, s, from, to);
+            if (animate) noteMotion(r, !same, clock.getAsLong());
+            if (moved) r.moveInvariant = same;   // any mismatch clears it
+        }
+        if (ok && (slack || moveReplay)) learn(r, openNs, clock.getAsLong());
         if (ok && !r.volatileSeen && hasJavaRender(e)) r.volatileSeen = true;
         r.stencilOut = (int) F.STENCIL.get();
         if (ok && !r.errorSeen && !r.volatileSeen && Geometry.of(e).equals(r.geometry)) {   // a render that moved itself is not kept
@@ -951,6 +1342,7 @@ final class UiRetain {
         finally { suspended = false; }
         if (same) return;
         rec.volatileSeen = true;
+        for (int i = 0; i < sp; i++) if (stack[i].r != null) stack[i].r.volatileSeen = true;   // a child's write changes what every open parent read
         if (check.on && root instanceof UIElement e) {
             int[] n = writeLogs.computeIfAbsent(UiTiming.nameOf(e), k -> new int[1]);
             if (n[0]++ < 5) Log.say("uiRetainCheck " + UiTiming.nameOf(e) + ": render writes key " + key);
@@ -1060,4 +1452,6 @@ final class UiRetain {
     static void closeForTest() { abort(); }
 
     static void putRecordForTest(Object e, Record r) { records.put(e, r); }
+
+    static boolean moveInvariantForTest(Object e) { Record r = records.get(e); return r != null && r.moveInvariant; }
 }

@@ -48,7 +48,7 @@ If Butter Smooth Frames patches your mod or - god forbid - contains your code - 
 
 **How do I turn one feature off?** Set its key to `false` in `~/Zomboid/PZButter.properties` (read once at start), or use Options > Mods. `enabled=false` turns everything off and the game runs stock.
 
-**Can I run it with PZ Optimization, Tempo or another optimizer?** You can, but their patches can overlap. Set `modCompat=report` to list the overlaps in the console; `auto` switches off the overlapping Butter Smooth Frames patch.
+**Can I run it with PZ Optimization, Tempo or another optimizer?** You can, but their patches can overlap. Set `modCompat=report` to list the overlaps in the console; `auto` switches off the overlapping Butter Smooth Frames patch. The report covers the ZombieBuddy patches only: the class-file rewrites of the PZO-inspired keys are not listed there and `auto` cannot switch them off.
 
 **How are the numbers measured?** Every frame is timed (`frames.out`) and each feature is judged by an A/B run of a scripted scene, comparing p50, p99 and 1% low frame times plus boot and load time, not by feel. A feature is on by default only if it is a clear win or the tradeoff holds up in testing.
 
@@ -153,6 +153,8 @@ Measured and not recommended:
 | `-Xmx4g` | Within noise. |
 
 Boot times on a machine that is already swapping vary by a minute or more, whatever the flags.
+
+**Let Butter write them (all off by default, need `jvmJson=true`, apply on the next launch):** `gcMode` (`stock`, `g1`, `auto`: G1 only at `gcG1Cores` logical cores or fewer) with `gcG1Tuned` and `gcPauseMs`; `jitSteady` (no speculative recompiles: `-XX:PerMethodTrapLimit=0 -XX:PerBytecodeTrapLimit=0 -XX:-UseTypeSpeculation`); `aotCache` (a Java AOT cache recorded on one launch and used on the next, with `aotNoIndy`; it stays off while the launcher classpath holds a directory, which is the stock `.`, and it turns the worker preload off). `jitMode` (`tiered`, `c1play`, `c2idle`, `auto`) acts at world start and does not touch the file. A flag you already set yourself wins and Butter adds nothing for it. Before writing, Butter starts the game's own Java once with the new flags as a dry run and drops any edit the JVM refuses; the launcher JSON that last started the game is kept as `ProjectZomboid64.json.pzbutter.good` (the very first original as `.pzbutter.bak`), so if the game ever fails to start after you turned one of these on, copy the `.good` file back over `ProjectZomboid64.json`. Turn a key off and the next launch puts your file back. These cover what PZ Optimization's launcher-flag options inspire.
 
 If you want to try flags yourself, put them in the Steam launch options before `--`, or in `vmArgs` in the launcher JSON. A game update can change the bundled JRE, so recheck any flag after an update.
 
