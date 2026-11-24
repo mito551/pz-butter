@@ -188,11 +188,17 @@ final class JvmJson {
     }
 
     /** Reads, edits, writes only when the text changed. Missing or unparsable file: logged or silent, never written. */
+    /** Dry run of an edit's flags against the file's classpath (init installs JvmPreflight; tests leave the accepting default). */
+    static java.util.function.BiPredicate<List<String>, List<String>> preflight = (flags, cp) -> true;
+
     static boolean run(Path file, List<Edit> edits) {
         try {
             if (!Files.isRegularFile(file)) return false;
             String old = Files.readString(file), nu = apply(old, edits);
+            keepGood(file, old);
             if (nu == old) return false;
+            nu = apply(old, checked(old, edits));
+            if (nu.equals(old)) return false;
             writeAtomic(file, nu);
             Log.say("jvmJson: wrote " + file.getFileName() + " for the next launch");
             return true;
@@ -200,6 +206,30 @@ final class JvmJson {
             Log.say("jvmJson: " + file.getFileName() + " left alone: " + e);
             return false;
         }
+    }
+
+    /** The file as it stands started this JVM, so it is good: keep it beside the file as the last known good copy. */
+    private static void keepGood(Path file, String text) {
+        try {
+            Path good = file.resolveSibling(file.getFileName() + ".pzbutter.good");
+            if (!Files.isRegularFile(good) || !Files.readString(good).equals(text)) Files.writeString(good, text);
+        } catch (IOException | RuntimeException e) { Log.say("jvmJson: last known good copy failed: " + e); }
+    }
+
+    /** Edits whose flags a dry run refuses become undo-only. One run for all of them; one per edit only when that fails. */
+    static List<Edit> checked(String json, List<Edit> edits) {
+        List<String> cp = JvmFlags.classpath(json), all = new ArrayList<>();
+        for (Edit e : edits) all.addAll(e.add());
+        if (all.isEmpty() || preflight.test(all, cp)) return edits;
+        List<Edit> out = new ArrayList<>(edits.size());
+        for (Edit e : edits) {
+            if (e.add().isEmpty() || preflight.test(e.add(), cp)) out.add(e);
+            else {
+                Log.say("jvmJson: " + e.marker() + " not written, the JVM refused its flags " + e.add());
+                out.add(new Edit(e.marker(), List.of(), e.playerHas(), null, null));
+            }
+        }
+        return out;
     }
 
     // ---- the heap rule ----
@@ -233,6 +263,7 @@ final class JvmJson {
                         Path.of(JvmJson.class.getProtectionDomain().getCodeSource().getLocation().toURI()));
                 } catch (Throwable t3) { Log.say("jvmJson: aot paths: " + t3); }
                 edits.addAll(JvmFlags.all(json, on, ap));
+                preflight = JvmPreflight::ok;
                 if (!on) edits = edits.stream().map(e -> new Edit(e.marker(), List.of(), e.playerHas(), null, null)).toList();
                 run(file, edits);
             } catch (Throwable t2) { Log.say("jvmJson: " + t2); }

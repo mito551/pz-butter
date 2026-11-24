@@ -26,6 +26,10 @@ final class JvmFlagsTest {
         playerEqualItemSurvivesUndo();
         heapLooksAtWholeFile();
         flagsKnownToThisJvm();
+        preflightRefusesBadFlags();
+        preflightSeesAotClasspathDirectory();
+        preflightDropsOnlyTheBadEdit();
+        lastKnownGoodKept();
         directiveJsonExcludesC2();
         appliedOnce();
         c2idleNonLinuxNoop();
@@ -176,6 +180,55 @@ final class JvmFlagsTest {
         for (String f : JvmFlags.STEADY) assert JvmFlags.knownFlag(f.replaceAll("^-XX:[+-]?", "").replaceAll("=.*", "")) : f;
         assert JvmFlags.knownFlag("AOTCache") && JvmFlags.knownFlag("AOTCacheOutput");
         assert !JvmFlags.knownFlag("NoSuchFlagAtAll");
+    }
+
+    static void preflightRefusesBadFlags() {
+        assert JvmPreflight.ok(List.of("-XX:+UseG1GC", "-XX:MaxGCPauseMillis=5"), List.of()) : "real flags start the VM";
+        assert !JvmPreflight.ok(List.of("-XX:+NoSuchFlagAtAll"), List.of()) : "an unknown flag stops the VM";
+    }
+
+    static void preflightSeesAotClasspathDirectory() throws Exception {
+        if (!JvmFlags.knownFlag("AOTCacheOutput")) return;
+        Path jar = Files.createTempFile("self", ".jar");
+        Path dir = Files.createTempDirectory("cpdir");
+        Files.writeString(dir.resolve("f.txt"), "x");
+        try (var o = new java.util.jar.JarOutputStream(Files.newOutputStream(jar)); var in = JvmPreflight.class.getResourceAsStream("/pzbutter/JvmPreflight.class")) {
+            o.putNextEntry(new java.util.jar.JarEntry("pzbutter/JvmPreflight.class"));
+            o.write(in.readAllBytes());
+            o.closeEntry();
+        }
+        JvmPreflight.selfJar = jar;
+        try {
+            assert JvmPreflight.ok(List.of("-XX:AOTCacheOutput=/x/y.aot"), List.of()) : "jar only: a cache can be made";
+            assert !JvmPreflight.ok(List.of("-XX:AOTCacheOutput=/x/y.aot"), List.of(dir.toString())) : "a directory on the classpath: no AOT cache";
+        } finally { JvmPreflight.selfJar = null; Files.delete(dir.resolve("f.txt")); Files.delete(dir); Files.delete(jar); }
+    }
+
+    static void preflightDropsOnlyTheBadEdit() throws Exception {
+        var saved = JvmJson.preflight;
+        Path f = Files.createTempFile("pz64", ".json");
+        try {
+            Files.writeString(f, ZGC);
+            JvmJson.preflight = (flags, cp) -> !flags.contains("-XX:+Bad");
+            JvmJson.Edit good = new JvmJson.Edit("good", List.of("-XX:+Fine"), a -> false), bad = new JvmJson.Edit("bad", List.of("-XX:+Bad"), a -> false);
+            assert JvmJson.run(f, List.of(good, bad));
+            String out = Files.readString(f);
+            assert out.contains("-XX:+Fine") && !out.contains("-XX:+Bad") : out;
+            assert JvmJson.checked(ZGC, List.of(bad)).get(0).add().isEmpty();
+        } finally { JvmJson.preflight = saved; Files.deleteIfExists(f); }
+    }
+
+    static void lastKnownGoodKept() throws Exception {
+        Path f = Files.createTempFile("pz64", ".json");
+        Path good = f.resolveSibling(f.getFileName() + ".pzbutter.good"), bak = f.resolveSibling(f.getFileName() + ".pzbutter.bak");
+        try {
+            Files.writeString(f, ZGC);
+            assert JvmJson.run(f, List.of(new JvmJson.Edit("x", List.of("-XX:+Foo"), a -> false)));
+            assert Files.readString(good).equals(ZGC) : "the file that started this JVM is kept as good";
+            String once = Files.readString(f);
+            JvmJson.run(f, List.of(new JvmJson.Edit("x", List.of(), a -> false)));
+            assert Files.readString(good).equals(once) : "the next run keeps what it found, our edit included, because that launch started";
+        } finally { Files.deleteIfExists(f); Files.deleteIfExists(good); Files.deleteIfExists(bak); }
     }
 
     // ---- jitMode ----

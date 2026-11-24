@@ -140,19 +140,25 @@ final class JvmFlags {
 
     /** True when every classpath entry of the launcher json is a jar: a directory (the stock ".") makes the JVM refuse to create an AOT cache and stop. */
     static boolean classpathJarsOnly(String json) {
-        if (json == null) return false;
+        List<String> cp = classpath(json);
+        if (cp.isEmpty()) return false;
+        for (String v : cp) if (!v.endsWith(".jar")) return false;
+        return true;
+    }
+
+    /** The launcher json's classpath entries (empty when absent). */
+    static List<String> classpath(String json) {
+        List<String> out = new ArrayList<>();
+        if (json == null) return out;
         int k = json.indexOf("\"classpath\"");
-        if (k < 0) return false;
+        if (k < 0) return out;
         int o = json.indexOf('[', k), c = o < 0 ? -1 : json.indexOf(']', o);
-        if (c < 0) return false;
-        boolean any = false;
+        if (c < 0) return out;
         for (String item : json.substring(o + 1, c).split(",")) {
-            String v = item.trim();
-            if (v.isEmpty()) continue;
-            if (!v.replace("\"", "").endsWith(".jar")) return false;
-            any = true;
+            String v = item.trim().replace("\"", "");
+            if (!v.isEmpty()) out.add(v);
         }
-        return any;
+        return out;
     }
 
     private static JvmJson.Edit undo(String m) { return new JvmJson.Edit(m, List.of(), a -> false); }
