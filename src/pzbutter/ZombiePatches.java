@@ -281,14 +281,14 @@ public final class ZombiePatches {
 
     /** IsoAnimal declares its own updateLOS, so only IsoPlayer's body is instrumented. */
     @Patch(className = "zombie.characters.IsoPlayer", methodName = "updateLOS")
-    @Uses({"playerLosFast", "entityTiming"})
+    @Uses({"playerLosFast", "entityTiming", "playerLosParallel", "devLosCheck"})
     @On(Threads.Kind.MAIN)
     public static class UpdateLos {
         @Patch.OnEnter
-        public static void enter(@Patch.This Object self) { ZombiePatches.onLosEnter(self); }
+        public static void enter(@Patch.This Object self) { ZombiePatches.onLosEnter(self); PlayerLos.prepare(self); }
 
         @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
-        public static void exit() { ZombiePatches.onLosExit(); }
+        public static void exit() { PlayerLos.finish(); ZombiePatches.onLosExit(); }
     }
 
     // ---- zombieCullSortFast: the 3D-model sort ----

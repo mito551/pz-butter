@@ -58,6 +58,7 @@ FrameBatch
 AnimBatch
 UpdateBatch
 PipeBatch
+PlayerLos
 LuaFiles
 LogDedupe
 LogPatches.initQuiet

@@ -672,6 +672,33 @@ final class ZombieRewrites {
             x -> x.methodName().equalsString("separate"), ct));
     }
 
+    /**
+     * K12 playerLosParallel: IsoPlayer.updateLOS()'s three lighting questions (IsoGridSquare.isCouldSee(I), getCanSee(I) and
+     * isCanSee(I), each once) become PlayerLos.couldSee / canSee (same stack, static), which return the answer the workers stored
+     * for that square or ask the stock call.
+     */
+    static byte[] losPeek(byte[] classFile, ClassLoader loader) {
+        ClassModel m = java.lang.classfile.ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals("zombie/characters/IsoPlayer")) return null;
+        java.util.function.Function<String, java.util.function.Predicate<java.lang.classfile.CodeElement>> call = n -> e ->
+            e instanceof InvokeInstruction i && i.opcode() == java.lang.classfile.Opcode.INVOKEVIRTUAL && i.owner().asInternalName().equals("zombie/iso/IsoGridSquare")
+                && i.name().equalsString(n) && i.type().equalsString("(I)Z");
+        var could = call.apply("isCouldSee"); var get = call.apply("getCanSee"); var is = call.apply("isCanSee");
+        var mm = m.methods().stream().filter(x -> x.methodName().equalsString("updateLOS") && x.methodType().equalsString("()V")).findFirst().orElse(null);
+        if (mm == null || mm.code().isEmpty()) return null;
+        var els = mm.code().get().elementList();
+        if (els.stream().filter(could).count() != 1 || els.stream().filter(get).count() != 1 || els.stream().filter(is).count() != 1) return null;
+        ClassDesc sq = ClassDesc.of("zombie.iso.IsoGridSquare"), los = ClassDesc.of("pzbutter.PlayerLos");
+        MethodTypeDesc t = MethodTypeDesc.of(ConstantDescs.CD_boolean, sq, ConstantDescs.CD_int);
+        CodeTransform ct = (cb, e) -> {
+            if (could.test(e)) cb.invokestatic(los, "couldSee", t);
+            else if (get.test(e) || is.test(e)) cb.invokestatic(los, "canSee", t);
+            else cb.with(e);
+        };
+        return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+            x -> x.methodName().equalsString("updateLOS") && x.methodType().equalsString("()V"), ct));
+    }
+
     static final String COND = "zombie/characters/action/conditions/CharacterVariableCondition";
 
     /**

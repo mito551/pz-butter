@@ -407,6 +407,7 @@ Off by default until a frame-log test sets a default.
 | `aotCache` | aotCache: a Java AOT cache of one whole session, recorded on one launch and used on the following ones (needs jvmJson). Stays off with foreign AOT flags in the launcher JSON, in harness runs and after a game or mod file changed (it re-records). PZO measured no fps gain; the gain is load time. Needs a launcher classpath of jars only (the stock '.' stops the JVM from creating a cache, so the key stays off then) and turns the worker preload off (it refuses any AOT cache). |
 | `aotNoIndy` | aotNoIndy: with aotCache, record without AOT class linking (-XX:-AOTClassLinking), which keeps the recording JVM from crashing on exit on some Java 25 builds. |
 | `jitMode` | jitMode: tiered = stock; c1play = no C2 compilation after the world starts (fewer compile bursts on 4 cores, about 7 % less fps); c2idle = C2 compiler threads at idle priority (Linux JVM only); auto = c1play at 4 logical cores or fewer. |
+| `playerLosParallel` | The local player's sight pass asks each zombie's square whether the player could see it and can see it. The frame workers answer those questions before the pass, and the pass reads the stored answers; a square whose lighting would be refreshed is asked the stock way. Single player only. Default off. Check with `devLosCheck`. |
 
 ### Dev keys
 
@@ -450,3 +451,4 @@ Off by default until a frame-log test sets a default.
 | `devOcclusionCountCheck` | Diagnostic with occlusionCountParallel: each batch count is made again in the stock place and compared; the first 10 differences are logged. Off by default. |
 | `devSchedCheck` | Diagnostic: recomputes every object's scheduler level on the game thread and counts differences (0 expected). |
 | `devSchedFillCheck` | Diagnostic: compares every update bucket list with a serial fill of the same levels (0 expected). |
+| `devLosCheck` | Diagnostic for `playerLosParallel`: also asks the stock lighting question and counts differing answers (0 expected). Default off. |

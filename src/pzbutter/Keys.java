@@ -471,6 +471,8 @@ final class Keys {
         r.key("schedulerFillParallel", FLAG, "false", CLIENT, false, "schedulerFillParallel: with schedulerClassifyParallel, the workers also read each object's missing-square flag and bucket list slot, so the game thread files the objects from arrays (an object whose square was missing is fixed and classified again on the game thread).");
         r.key("devSchedCheck", FLAG, "false", CLIENT, false, "devSchedCheck: diagnostic for schedulerClassifyParallel; recomputes every object's level on the game thread and counts the differences (the status line shows them; 0 expected). Off by default.");
         r.key("devSchedFillCheck", FLAG, "false", CLIENT, false, "devSchedFillCheck: diagnostic for schedulerFillParallel; compares every update bucket list with a serial fill of the same levels (0 expected). Off by default.");
+        r.key("playerLosParallel", FLAG, "false", CLIENT, false, "playerLosParallel: the local player's sight pass asks each zombie's square 'could you see this / can you see this'; the frame workers answer those before the pass runs and the pass reads the stored answers (a square whose lighting would be refreshed is asked the stock way). Same answers, the loop itself stays on the game thread. Single player only.");
+        r.key("devLosCheck", FLAG, "false", CLIENT, false, "devLosCheck: diagnostic for playerLosParallel; asks the stock lighting question as well and counts answers that differ (0 expected). Off by default.");
         r.reserved("serverPathfinding", SERVER);
         r.reserved("serverSqliteAsyncSave", SERVER);
         r.reserved("serverUdpBuffers", SERVER);

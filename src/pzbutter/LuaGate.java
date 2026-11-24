@@ -342,6 +342,7 @@ final class LuaGate {
             if (AnimBatch.deferred > 0) Log.say(AnimBatch.status());
             if (UpdateBatch.batches > 0) Log.say(UpdateBatch.status());
             if (PipeBatch.frames > 0) Log.say(PipeBatch.status());
+            if (PlayerLos.passes > 0) Log.say(PlayerLos.status());
         }
     }
 
