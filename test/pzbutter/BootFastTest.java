@@ -57,6 +57,7 @@ final class BootFastTest {
         precompileCompileErrorFallsBack();
         precompileStaleKeyMisses();
         precompileRewrites();
+        serverFileListSharedServer();
         clipCodecRoundTrip();
         clipStaleKeyMisses();
         clipCorruptFileMisses();
@@ -217,6 +218,23 @@ final class BootFastTest {
         assert a != null && ZombieMemoTest.verified(a);
         byte[] b = BootRewrites.precompileStart(FastTest.bytes(BootRewrites.GW + ".class"), cl);
         assert b != null && ZombieMemoTest.verified(b);
+        byte[] c = BootRewrites.precompileStartServer(FastTest.bytes(BootRewrites.GS + ".class"), cl);
+        assert c != null && ZombieMemoTest.verified(c) : "GameServer.doMinimumInit calls the server start after loadMods";
+        assert BootRewrites.precompileStartServer(FastTest.bytes(BootRewrites.GW + ".class"), cl) == null;
+    }
+
+    static void serverFileListSharedServer() throws Exception {
+        java.nio.file.Path d = java.nio.file.Files.createTempDirectory("media");
+        for (String f : new String[] {"lua/shared/a.lua", "lua/client/b.lua", "lua/server/c.lua", "maps/m/objects.lua", "maps/m/other.lua"}) {
+            java.nio.file.Path p = d.resolve(f);
+            java.nio.file.Files.createDirectories(p.getParent());
+            java.nio.file.Files.writeString(p, "x");
+        }
+        var cl = BootFast.luaFiles(java.util.List.of(d.toFile()), false).stream().map(f -> f.getName()).sorted().toList();
+        var sv = BootFast.luaFiles(java.util.List.of(d.toFile()), true).stream().map(f -> f.getName()).sorted().toList();
+        assert cl.equals(java.util.List.of("a.lua", "b.lua", "c.lua", "objects.lua")) : cl;
+        assert sv.equals(java.util.List.of("a.lua", "c.lua", "objects.lua")) : "no client tree on a server: " + sv;
+        try (var w = java.nio.file.Files.walk(d)) { w.sorted(java.util.Comparator.reverseOrder()).forEach(p -> p.toFile().delete()); }
     }
 
     private static zombie.core.textures.MipMapLevel level(int w, int h, java.util.Random r, boolean holes) {

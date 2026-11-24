@@ -133,6 +133,7 @@ final class Rewrites {
         ALL.add(new R("mipmapArrays", BootRewrites.IMAGEDATA, false, BootRewrites::mipmaps));
         ALL.add(new R("luaPrecompile", BootRewrites.LUACOMP, false, BootRewrites::precompileLoad));
         ALL.add(new R("luaPrecompile", BootRewrites.GW, false, BootRewrites::precompileStart));
+        ALL.add(new R("luaPrecompile", BootRewrites.GS, false, BootRewrites::precompileStartServer));
         ALL.add(new R("animClipCache", BootRewrites.LOADANIM, false, BootRewrites::clipCache));
         ALL.add(new R("propIdCache", "zombie/core/properties/PropertyContainer", false, ZombieRewrites::propId));
     }

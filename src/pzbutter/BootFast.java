@@ -260,11 +260,14 @@ public final class BootFast {
     }
 
     /** The game's media folders, then every lua file under lua/{shared,client,server} and every maps folder's objects.lua. */
-    static java.util.List<java.io.File> luaFiles(java.util.List<java.io.File> mediaDirs) {
+    static java.util.List<java.io.File> luaFiles(java.util.List<java.io.File> mediaDirs) { return luaFiles(mediaDirs, false); }
+
+    /** server: a dedicated server loads shared and server Lua only. */
+    static java.util.List<java.io.File> luaFiles(java.util.List<java.io.File> mediaDirs, boolean server) {
         var out = new java.util.ArrayList<java.io.File>();
         for (java.io.File media : mediaDirs) {
             if (media == null) continue;
-            for (String sub : new String[] {"lua/shared", "lua/client", "lua/server"}) collect(new java.io.File(media, sub), false, out);
+            for (String sub : server ? new String[] {"lua/shared", "lua/server"} : new String[] {"lua/shared", "lua/client", "lua/server"}) collect(new java.io.File(media, sub), false, out);
             collect(new java.io.File(media, "maps"), true, out);
         }
         return out;
@@ -281,7 +284,12 @@ public final class BootFast {
     }
 
     /** The GameWindow.init hook, right after loadModPackFiles: the mod list is known. */
-    public static void precompileStart() {
+    public static void precompileStart() { start(false); }
+
+    /** The dedicated server's hook, right after GameServer.doMinimumInit's loadMods: the same pool with the server's file list. */
+    public static void precompileStartServer() { start(true); }
+
+    private static void start(boolean server) {
         try {
             var dirs = new java.util.ArrayList<java.io.File>();
             dirs.add(zombie.ZomboidFileSystem.instance.getMediaRootFile());
@@ -291,7 +299,7 @@ public final class BootFast {
                 if (mod.mediaFile.common != null) dirs.add(mod.mediaFile.common.absoluteFile);
                 if (mod.mediaFile.version != null) dirs.add(mod.mediaFile.version.absoluteFile);
             }
-            var files = luaFiles(dirs);
+            var files = luaFiles(dirs, server);
             precompileFiles(files);
             Log.say("lua precompile: " + files.size() + " files queued");
             logStatsLater();

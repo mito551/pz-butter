@@ -459,6 +459,26 @@ final class BootRewrites {
         return seen[0] == 1 ? out : null;
     }
 
+    static final String GS = "zombie/network/GameServer";
+
+    /** server-lua-precompiler: GameServer.doMinimumInit starts the compile jobs right after ZomboidFileSystem.loadMods(List). */
+    static byte[] precompileStartServer(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(GS)) return null;
+        ClassDesc bf = ClassDesc.of("pzbutter.BootFast");
+        int[] seen = {0};
+        java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
+            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) {
+                cb.with(e);
+                if (e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.name().equalsString("loadMods") && i.owner().asInternalName().equals("zombie/ZomboidFileSystem")) {
+                    cb.invokestatic(bf, "precompileStartServer", MethodTypeDesc.of(ConstantDescs.CD_void)); seen[0]++;
+                }
+            }
+        };
+        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("doMinimumInit") && x.methodType().equalsString("()V"), ct));
+        return seen[0] == 1 ? out : null;
+    }
+
     static final String IMAGEDATA = "zombie/core/textures/ImageData";
 
     /** E12 mipmapArrays: the two mip scalers and the per-level premultiply ask BootFast first (stock runs while the mip-colour debug option is on). */
