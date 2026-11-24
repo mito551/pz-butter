@@ -73,6 +73,7 @@ public final class SelfTest {
         UiRetainTest.run();
         PipeTest.run();
         PlayerLosTest.run();
+        SkinPreTest.run();
         SoundTest.run();
         WorldTest.run();
         WorldIoTest.run();

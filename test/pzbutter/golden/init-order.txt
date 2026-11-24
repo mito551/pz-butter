@@ -59,6 +59,7 @@ AnimBatch
 UpdateBatch
 PipeBatch
 PlayerLos
+SkinPre
 LuaFiles
 LogDedupe
 LogPatches.initQuiet

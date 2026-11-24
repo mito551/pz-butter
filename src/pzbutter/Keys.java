@@ -473,6 +473,7 @@ final class Keys {
         r.key("devSchedFillCheck", FLAG, "false", CLIENT, false, "devSchedFillCheck: diagnostic for schedulerFillParallel; compares every update bucket list with a serial fill of the same levels (0 expected). Off by default.");
         r.key("playerLosParallel", FLAG, "false", CLIENT, false, "playerLosParallel: the local player's sight pass asks each zombie's square 'could you see this / can you see this'; the frame workers answer those before the pass runs and the pass reads the stored answers (a square whose lighting would be refreshed is asked the stock way). Same answers, the loop itself stays on the game thread. Single player only.");
         r.key("devLosCheck", FLAG, "false", CLIENT, false, "devLosCheck: diagnostic for playerLosParallel; asks the stock lighting question as well and counts answers that differ (0 expected). Off by default.");
+        r.key("skinTransformsPrecompute", FLAG, "false", CLIENT, false, "skinTransformsPrecompute: with animBonesParallel, the worker that rebuilt a zombie's bones also multiplies the skin matrices of the models that zombie drew last frame (body, hair, clothes), so the draw finds them ready; a model new this frame is still done on the game thread. Same matrices as stock, computed earlier on another thread.");
         r.reserved("serverPathfinding", SERVER);
         r.reserved("serverSqliteAsyncSave", SERVER);
         r.reserved("serverUdpBuffers", SERVER);
