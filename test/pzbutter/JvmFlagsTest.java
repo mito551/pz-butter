@@ -34,7 +34,8 @@ final class JvmFlagsTest {
         goodCopyOnlyForOurFiles();
         directiveJsonExcludesC2();
         appliedOnce();
-        c2idleNonLinuxNoop();
+        c2idleNonLinuxInert();
+        c2idleLateThreads();
         failureLeavesJit();
         System.out.println("JvmFlagsTest ok");
     }
@@ -263,13 +264,34 @@ final class JvmFlagsTest {
         JitGovernor.resetForTest();
     }
 
-    static void c2idleNonLinuxNoop() throws Exception {
+    static void c2idleNonLinuxInert() throws Exception {
+        boolean threw = false;
+        try { JitGovernor.checkLinux("Windows 10"); } catch (JitGovernor.Inert e) { threw = true; }
+        assert threw : "a Windows JVM (Proton) is inert";
+        JitGovernor.checkLinux("Linux");
+        JitGovernor.resetForTest();
+        assert !JitGovernor.apply("c2idle", 8, () -> {}, () -> { throw new JitGovernor.Inert("not a Linux JVM"); }) : "inert is not applied";
+        JitGovernor.resetForTest();
+    }
+
+    static void c2idleLateThreads() throws Exception {
         Path d = Files.createTempDirectory("proc");
-        Path t1 = Files.createDirectory(d.resolve("101")), t2 = Files.createDirectory(d.resolve("102")), bad = Files.createDirectory(d.resolve("self"));
-        Files.writeString(t1.resolve("comm"), "C2 CompilerThre\n"); Files.writeString(t2.resolve("comm"), "main\n");
-        assert JitGovernor.c2Threads(d).equals(List.of(101)) : JitGovernor.c2Threads(d);
-        for (Path p : List.of(t1.resolve("comm"), t2.resolve("comm"))) Files.delete(p);
-        Files.delete(t1); Files.delete(t2); Files.delete(bad); Files.delete(d);
+        try {
+            Files.writeString(Files.createDirectory(d.resolve("101")).resolve("comm"), "C2 CompilerThre\n");
+            Files.writeString(Files.createDirectory(d.resolve("102")).resolve("comm"), "main\n");
+            Files.createDirectory(d.resolve("self"));
+            assert JitGovernor.c2Threads(d).equals(List.of(101)) : JitGovernor.c2Threads(d);
+            java.util.Set<Integer> done = new java.util.HashSet<>();
+            List<Integer> set = new java.util.ArrayList<>();
+            assert JitGovernor.idleNew(d, done, t -> set.add(t)) == 1 && set.equals(List.of(101));
+            Files.writeString(Files.createDirectory(d.resolve("103")).resolve("comm"), "C2 CompilerThre\n");
+            assert JitGovernor.idleNew(d, done, t -> set.add(t)) == 1 && set.equals(List.of(101, 103)) : "a late C2 thread is set once: " + set;
+            assert JitGovernor.idleNew(d, done, t -> set.add(t)) == 0 : "nothing new, nothing set";
+            Files.writeString(Files.createDirectory(d.resolve("104")).resolve("comm"), "C2 CompilerThre\n");
+            assert JitGovernor.idleNew(d, done, t -> false) == 0 : "a refused thread does not count";
+        } finally {
+            try (var w = Files.walk(d)) { w.sorted(java.util.Comparator.reverseOrder()).forEach(p -> p.toFile().delete()); }
+        }
     }
 
     static void failureLeavesJit() {
