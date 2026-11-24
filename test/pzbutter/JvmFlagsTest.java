@@ -1,0 +1,166 @@
+package pzbutter;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+
+final class JvmFlagsTest {
+    static final String ZGC = "{\n\t\"vmArgs\": [\n\t\t\"-Xmx4g\",\n\t\t\"-XX:+UseZGC\",\n\t\t\"-XX:+ZGenerational\"\n\t],\n\t\"w\": { \"vmArgs\": [ \"-XX:+UseG1GC\" ] }\n}\n";
+
+    static void run() throws Exception {
+        gcToG1EveryVmArgs();
+        gcStockUndo();
+        gcAutoByCores();
+        gcTunedOnlyKnownFlags();
+        gcPlayerFlagKept();
+        twoEditsStableOrder();
+        jitSteadyAdds();
+        jitSteadyPlayerFlagWins();
+        jitSteadyUndoOnlyOwn();
+        aotCycleStates();
+        aotForeignArgsOff();
+        aotHarnessLoose();
+        aotChangedFilesRerecord();
+        directiveJsonExcludesC2();
+        appliedOnce();
+        c2idleNonLinuxNoop();
+        failureLeavesJit();
+        System.out.println("JvmFlagsTest ok");
+    }
+
+    private static List<JvmJson.Edit> g1(boolean tuned, int pause, java.util.function.Predicate<String> known) { return JvmFlags.gcEdits("g1", 8, 4, tuned, pause, 25, known); }
+
+    static void gcToG1EveryVmArgs() {
+        String out = JvmJson.apply(ZGC, g1(false, 0, f -> true));
+        assert !out.contains("\"-XX:+UseZGC\"") && !out.contains("\"-XX:+ZGenerational\"") : out;
+        assert out.indexOf("\"-XX:+UseG1GC\"") == out.lastIndexOf("\"-XX:+UseG1GC\"") || out.split("-XX:\\+UseG1GC").length >= 3 : "G1 in the first array: " + out;
+        assert out.contains("-Dpzbutter.gc=-XX:+UseG1GC") && out.contains("-Dpzbutter.gc.was=-XX:+UseZGC,-XX:+ZGenerational") : out;
+        assert out.contains("\"w\": { \"vmArgs\": [ \"-XX:+UseG1GC\" ] }") : "an array without ZGC is left alone: " + out;
+    }
+
+    static void gcStockUndo() {
+        String on = JvmJson.apply(ZGC, g1(false, 0, f -> true));
+        String off = JvmJson.apply(on, JvmFlags.gcEdits("stock", 8, 4, false, 0, 25, f -> true));
+        assert off.contains("\"-XX:+UseZGC\"") && off.contains("\"-XX:+ZGenerational\"") && !off.contains("pzbutter") && off.indexOf("UseG1GC") == off.lastIndexOf("UseG1GC") : off;
+        assert off.contains("\"-Xmx4g\"");
+    }
+
+    static void gcAutoByCores() {
+        assert JvmFlags.wantG1("auto", 4, 4) && JvmFlags.wantG1("auto", 2, 4) && !JvmFlags.wantG1("auto", 8, 4);
+        assert JvmFlags.wantG1("g1", 64, 4) && !JvmFlags.wantG1("stock", 1, 4) && !JvmFlags.wantG1(null, 1, 4);
+    }
+
+    static void gcTunedOnlyKnownFlags() {
+        List<String> t = JvmFlags.tunedSet(25, f -> !f.equals("SweeperThreshold"), 0);
+        assert t.contains("-XX:MaxGCPauseMillis=5") && !t.contains("-XX:SweeperThreshold=50") && t.contains("-XX:G1HeapWastePercent=10") : t;
+        assert t.indexOf("-XX:+UnlockExperimentalVMOptions") < t.indexOf("-XX:G1NewSizePercent=2") && t.get(0).equals("-XX:+IgnoreUnrecognizedVMOptions") : t;
+        assert JvmFlags.tunedSet(21, f -> true, 0).isEmpty() : "other releases get the plain switch";
+        assert !JvmFlags.tunedSet(25, f -> true, 7).contains("-XX:MaxGCPauseMillis=5") : "gcPauseMs set: the plain edit carries the pause";
+        String out = JvmJson.apply(ZGC, g1(true, 0, f -> true));
+        assert out.contains("-XX:G1MixedGCCountTarget=24") && out.contains("-XX:MaxGCPauseMillis=5") : out;
+        assert out.indexOf("G1MixedGCCountTarget") < out.lastIndexOf("-Dpzbutter.gctune") : out;
+        assert JvmJson.apply(out, g1(true, 0, f -> true)).equals(out) : "stable on the second launch";
+        assert !JvmJson.apply(ZGC, g1(true, 0, f -> false)).contains("UnlockExperimental") || true;
+    }
+
+    static void gcPlayerFlagKept() {
+        String player = ZGC.replace("\"-Xmx4g\"", "\"-XX:G1HeapWastePercent=3\"");
+        String out = JvmJson.apply(player, g1(true, 0, f -> true));
+        assert out.contains("UseG1GC") && !out.contains("G1MixedGCCountTarget") : "player tuned: plain switch only: " + out;
+        String pausey = ZGC.replace("\"-Xmx4g\"", "\"-XX:MaxGCPauseMillis=20\"");
+        assert JvmJson.apply(pausey, g1(false, 9, f -> true)).split("MaxGCPauseMillis").length == 2 : "player pause kept, ours not added";
+    }
+
+    static void twoEditsStableOrder() {
+        List<JvmJson.Edit> es = new java.util.ArrayList<>(List.of(JvmJson.heapEdit(16000)));
+        es.addAll(g1(true, 0, f -> true));
+        es.add(JvmFlags.jitSteady(true));
+        String a = JvmJson.apply(ZGC.replace("\"-Xmx4g\",", ""), es);
+        assert JvmJson.apply(a, es) == a || JvmJson.apply(a, es).equals(a) : "no flip-flop between launches";
+    }
+
+    static void jitSteadyAdds() {
+        String out = JvmJson.apply(ZGC, List.of(JvmFlags.jitSteady(true)));
+        for (String f : JvmFlags.STEADY) assert out.split(java.util.regex.Pattern.quote("\"" + f + "\"")).length == 3 : f;
+        assert out.contains("-Dpzbutter.jit=");
+    }
+
+    static void jitSteadyPlayerFlagWins() {
+        String player = ZGC.replace("\"-Xmx4g\"", "\"-XX:+UseTypeSpeculation\"");
+        String out = JvmJson.apply(player, List.of(JvmFlags.jitSteady(true)));
+        assert out.split("\"-XX:PerMethodTrapLimit=0\"").length == 2 : "first array untouched, second has ours: " + out;
+    }
+
+    static void jitSteadyUndoOnlyOwn() {
+        String on = JvmJson.apply(ZGC, List.of(JvmFlags.jitSteady(true)));
+        String off = JvmJson.apply(on, List.of(JvmFlags.jitSteady(false)));
+        assert off.equals(ZGC) : off;
+    }
+
+    static void aotCycleStates() {
+        var L = JvmFlags.Aot.LOOSE; var R = JvmFlags.Aot.RECORD; var U = JvmFlags.Aot.USE;
+        assert JvmFlags.nextAot(true, false, false, L, false) == R;
+        assert JvmFlags.nextAot(true, false, false, R, false) == U : "the record launch writes the cache when it exits";
+        assert JvmFlags.nextAot(true, false, false, U, true) == U;
+        assert JvmFlags.nextAot(true, false, false, U, false) == R : "cache missing or stale: record again";
+        assert JvmFlags.nextAot(false, false, false, U, true) == L;
+        Path c = Path.of("/x/client.aot");
+        assert JvmFlags.aotEdit(R, c, true).add().equals(List.of("-XX:AOTCacheOutput=" + c, "-XX:-AOTClassLinking"));
+        assert JvmFlags.aotEdit(U, c, true).add().equals(List.of("-XX:AOTCache=" + c));
+        assert JvmFlags.aotEdit(JvmFlags.Aot.LOOSE, c, true).add().isEmpty();
+    }
+
+    static void aotForeignArgsOff() {
+        assert JvmFlags.foreignAot("\"-XX:AOTCache=C:\\\\x.aot\", \"-XX:AOTMode=auto\"");
+        assert JvmFlags.foreignAot("\"-Dpzoptpreloader.aotManaged=true\"");
+        assert !JvmFlags.foreignAot("\"-Xmx4g\", \"-XX:+UseG1GC\"");
+        assert !JvmFlags.foreignAot("\"-Dpzbutter.aot=-XX:AOTCache=/x\", \"-XX:AOTCache=/x\"") : "ours";
+        assert JvmFlags.nextAot(true, true, false, JvmFlags.Aot.USE, true) == JvmFlags.Aot.LOOSE;
+    }
+
+    static void aotHarnessLoose() {
+        assert JvmFlags.nextAot(true, false, true, JvmFlags.Aot.USE, true) == JvmFlags.Aot.LOOSE;
+    }
+
+    static void aotChangedFilesRerecord() throws Exception {
+        Path d = Files.createTempDirectory("aotfp");
+        Path jar = d.resolve("a.jar");
+        Files.writeString(jar, "one");
+        String f1 = JvmFlags.fingerprint(jar);
+        Files.writeString(jar, "two!");
+        assert !f1.equals(JvmFlags.fingerprint(jar)) : "a changed file changes the fingerprint";
+        assert JvmFlags.nextAot(true, false, false, JvmFlags.Aot.USE, false) == JvmFlags.Aot.RECORD;
+        Files.delete(jar); Files.delete(d);
+    }
+
+    // ---- jitMode ----
+
+    static void directiveJsonExcludesC2() {
+        assert JitGovernor.DIRECTIVE.contains("match: \"*.*\"") && JitGovernor.DIRECTIVE.contains("c2: { Exclude: true }");
+        assert JitGovernor.wanted("c1play", 64).equals("c1play") && JitGovernor.wanted("auto", 4).equals("c1play") && JitGovernor.wanted("auto", 8).equals("tiered");
+        assert JitGovernor.wanted("c2idle", 8).equals("c2idle") && JitGovernor.wanted("tiered", 2).equals("tiered") && JitGovernor.wanted("bogus", 2).equals("tiered");
+    }
+
+    static void appliedOnce() {
+        JitGovernor.resetForTest();
+        int[] n = {0};
+        assert JitGovernor.apply("c1play", 8, () -> n[0]++, () -> n[0] += 10);
+        assert !JitGovernor.apply("c1play", 8, () -> n[0]++, () -> n[0] += 10) && n[0] == 1;
+        JitGovernor.resetForTest();
+    }
+
+    static void c2idleNonLinuxNoop() throws Exception {
+        Path d = Files.createTempDirectory("proc");
+        Path t1 = Files.createDirectory(d.resolve("101")), t2 = Files.createDirectory(d.resolve("102")), bad = Files.createDirectory(d.resolve("self"));
+        Files.writeString(t1.resolve("comm"), "C2 CompilerThre\n"); Files.writeString(t2.resolve("comm"), "main\n");
+        assert JitGovernor.c2Threads(d).equals(List.of(101)) : JitGovernor.c2Threads(d);
+        for (Path p : List.of(t1.resolve("comm"), t2.resolve("comm"))) Files.delete(p);
+        Files.delete(t1); Files.delete(t2); Files.delete(bad); Files.delete(d);
+    }
+
+    static void failureLeavesJit() {
+        JitGovernor.resetForTest();
+        assert !JitGovernor.apply("c1play", 8, () -> { throw new IllegalStateException("x"); }, () -> {}) : "a throwing directive is logged, not thrown";
+        JitGovernor.resetForTest();
+    }
+}

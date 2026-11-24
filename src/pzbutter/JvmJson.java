@@ -22,7 +22,8 @@ final class JvmJson {
      * playerHas: an item that makes us add nothing. The marker item carries exactly what we added
      * ({@code -Dpzbutter.<marker>=a,b}), so an undo removes those items and nothing the player changed since.
      */
-    record Edit(String marker, List<String> add, Predicate<String> playerHas) {
+    record Edit(String marker, List<String> add, Predicate<String> playerHas, Predicate<String> requires, Predicate<String> removes) {
+        Edit(String marker, List<String> add, Predicate<String> playerHas) { this(marker, add, playerHas, null, null); }
         String markerPrefix() { return "-Dpzbutter." + marker + "="; }
         String markerItem() { return markerPrefix() + String.join(",", add); }
     }
@@ -111,19 +112,33 @@ final class JvmJson {
         } else if (!firstWs.isEmpty()) sep = "," + firstWs;
         lead = firstWs;
         boolean changed = false;
-        for (Edit e : edits) {
+        for (Edit e : edits) {   // pass 1: undo every edit, so the re-add below keeps a stable order
+            String was = "-Dpzbutter." + e.marker() + ".was=";
             for (int j = val.size() - 1; j >= 0; j--) {
-                if (!val.get(j).startsWith(e.markerPrefix())) continue;
-                List<String> added = List.of(val.get(j).substring(e.markerPrefix().length()).split(","));
+                String v = val.get(j);
+                boolean isWas = v.startsWith(was);
+                if (!isWas && !v.startsWith(e.markerPrefix())) continue;
                 val.remove(j); raw.remove(j); changed = true;
-                for (int q = val.size() - 1; q >= 0; q--) if (added.contains(val.get(q))) { val.remove(q); raw.remove(q); }
+                List<String> items = List.of(v.substring((isWas ? was : e.markerPrefix()).length()).split(","));
+                if (isWas) { for (String x : items) if (!x.isEmpty()) { val.add(x); raw.add(quote(x)); } }
+                else for (int q = val.size() - 1; q >= 0; q--) if (items.contains(val.get(q))) { val.remove(q); raw.remove(q); }
                 j = Math.min(j, val.size());
             }
+        }
+        for (Edit e : edits) {   // pass 2: apply
             if (e.add().isEmpty()) continue;
-            boolean player = false;
-            for (String v : val) if (e.playerHas().test(v)) { player = true; break; }
-            if (player) continue;
-            for (String a : e.add()) { val.add(a); raw.add(quote(a)); }
+            boolean player = false, needs = e.requires() == null;
+            for (String v : val) {
+                if (e.playerHas().test(v)) { player = true; break; }
+                if (!needs && e.requires().test(v)) needs = true;
+            }
+            if (player || !needs) continue;
+            if (e.removes() != null) {
+                List<String> gone = new ArrayList<>();
+                for (int j = val.size() - 1; j >= 0; j--) if (e.removes().test(val.get(j))) { gone.add(0, val.remove(j)); raw.remove(j); }
+                if (!gone.isEmpty()) { String w = "-Dpzbutter." + e.marker() + ".was=" + String.join(",", gone); val.add(w); raw.add(quote(w)); }
+            }
+            for (String a2 : e.add()) { val.add(a2); raw.add(quote(a2)); }
             val.add(e.markerItem()); raw.add(quote(e.markerItem()));
             changed = true;
         }
@@ -182,7 +197,13 @@ final class JvmJson {
                 List<Edit> edits = new ArrayList<>();
                 edits.add(heapEdit(ram));
                 for (var s : EDITS) edits.add(s.get());
-                if (!on) edits = edits.stream().map(e -> new Edit(e.marker(), List.of(), e.playerHas())).toList();
+                try {
+                    Path game = Path.of(System.getProperty("user.dir", "."));
+                    edits.addAll(JvmFlags.all(Files.isRegularFile(game.resolve("ProjectZomboid64.json")) ? Files.readString(game.resolve("ProjectZomboid64.json")) : null,
+                        Dirs.out("aot").toPath(), game.resolve("projectzomboid.jar"),
+                        Path.of(JvmJson.class.getProtectionDomain().getCodeSource().getLocation().toURI())));
+                } catch (Throwable t3) { Log.say("jvmJson: feature edits skipped: " + t3); }
+                if (!on) edits = edits.stream().map(e -> new Edit(e.marker(), List.of(), e.playerHas(), null, null)).toList();
                 run(Path.of(System.getProperty("user.dir", "."), "ProjectZomboid64.json"), edits);
             } catch (Throwable t2) { Log.say("jvmJson: " + t2); }
         }, "PZButter-jvmJson");

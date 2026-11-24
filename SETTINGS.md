@@ -400,6 +400,14 @@ Off by default until a frame-log test sets a default.
 | `emitterDefer` | With entityUpdateParallel: a worker zombie's sound-emitter update runs on the game thread after the join, in queue order. Plan 31 K3. |
 | `schedulerClassifyParallel` | The update scheduler's start of frame works out every moving object's simulation level on the frame workers; the game thread files the objects into the buckets in the same order. Needs frameThreads of 2 or more, luaWorkerGate and a restart; stands down with zombieSimLodTiles. A throwing task switches it off (Plan 31 K6). |
 | `schedulerFillParallel` | With schedulerClassifyParallel: the workers also read each object's missing-square flag and bucket slot; the game thread files from arrays and redoes only objects whose square was missing. |
+| `gcMode` | gcMode: the garbage collector of the next launch, written to the launcher JSON (needs jvmJson): stock = the launcher's own (undo), g1 = G1 in every vmArgs that selects ZGC, auto = G1 only at gcG1Cores logical cores or fewer. Applies on the next launch. |
+| `gcG1Cores` | gcG1Cores: with gcMode=auto, G1 is chosen at this many logical cores or fewer. |
+| `gcG1Tuned` | gcG1Tuned: with gcMode=g1 on Java 25, also write a tuned G1 flag set (short pauses, 5 ms target) when the running JVM knows every flag and your launcher JSON does not already set one of them. |
+| `gcPauseMs` | gcPauseMs: G1 pause target in ms with gcMode=g1; 0 = G1's own default (5 ms with gcG1Tuned). |
+| `jitSteady` | jitSteady: write -XX:PerMethodTrapLimit=0 -XX:PerBytecodeTrapLimit=0 -XX:-UseTypeSpeculation to the launcher JSON (needs jvmJson): the optimising compiler stops throwing code away after an uncommon trap. Skipped when you set one of them yourself. Applies on the next launch. |
+| `aotCache` | aotCache: a Java AOT cache of one whole session, recorded on one launch and used on the following ones (needs jvmJson). Stays off with foreign AOT flags in the launcher JSON, in harness runs and after a game or mod file changed (it re-records). PZO measured no fps gain; the gain is load time. |
+| `aotNoIndy` | aotNoIndy: with aotCache, record without AOT class linking (-XX:-AOTClassLinking), which keeps the recording JVM from crashing on exit on some Java 25 builds. |
+| `jitMode` | jitMode: tiered = stock; c1play = no C2 compilation after the world starts (fewer compile bursts on 4 cores, about 7 % less fps); c2idle = C2 compiler threads at idle priority (Linux JVM only); auto = c1play at 4 logical cores or fewer. |
 
 ### Dev keys
 

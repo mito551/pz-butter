@@ -151,7 +151,7 @@ LoadPatches.FadeToBlack	noLoadFade
 LoadPatches.FileTaskLoadImageDataCall	texCompress
 LoadPatches.FileTaskLoadPackImageCall	texCompress
 LoadPatches.GameLoadingEnter	textureBufferMb
-LoadPatches.GameLoadingExit	noLoadFade,shaderCache,scriptParserFast,textureBufferMb,qualityGovernor
+LoadPatches.GameLoadingExit	noLoadFade,shaderCache,scriptParserFast,textureBufferMb,qualityGovernor,jitMode
 LoadPatches.ImageDataDispose	texCompress
 LoadPatches.LotReadInt	lotReadFast
 LoadPatches.LotReadShort	lotReadFast
