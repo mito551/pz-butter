@@ -120,9 +120,11 @@ final class JvmFlagsTest {
         assert JvmFlags.nextAot(true, false, false, U, false) == R : "cache missing or stale: record again";
         assert JvmFlags.nextAot(false, false, false, U, true) == L;
         Path c = Path.of("/x/client.aot");
-        assert JvmFlags.aotEdit(R, c, true).add().equals(List.of("-XX:AOTCacheOutput=" + c, "-XX:-AOTClassLinking"));
-        assert JvmFlags.aotEdit(U, c, true).add().equals(List.of("-XX:AOTCache=" + c));
-        assert JvmFlags.aotEdit(JvmFlags.Aot.LOOSE, c, true).add().isEmpty();
+        String cp = "-Djava.class.path=projectzomboid.jar";
+        assert JvmFlags.aotEdit(R, c, true, "projectzomboid.jar").add().equals(List.of(cp, "-XX:AOTCacheOutput=" + c, "-XX:-AOTClassLinking"));
+        assert JvmFlags.aotEdit(U, c, true, "projectzomboid.jar").add().equals(List.of(cp, "-XX:AOTCache=" + c));
+        assert JvmFlags.aotEdit(JvmFlags.Aot.LOOSE, c, true, "projectzomboid.jar").add().isEmpty();
+        assert JvmFlags.aotEdit(U, c, true, "x.jar").playerHas().test("-Djava.class.path=mine.jar") : "a player's own classpath override keeps us out";
     }
 
     static void aotForeignArgsOff() {
@@ -148,10 +150,21 @@ final class JvmFlagsTest {
         Files.delete(jar); Files.delete(d);
     }
 
-    static void aotClasspathNeedsJars() {
-        assert !JvmFlags.classpathJarsOnly("{ \"classpath\" : [ \".\", \"projectzomboid.jar\" ] }") : "the stock classpath holds a directory";
-        assert JvmFlags.classpathJarsOnly("{ \"classpath\" : [ \"projectzomboid.jar\" ] }");
-        assert !JvmFlags.classpathJarsOnly("{ }") && !JvmFlags.classpathJarsOnly(null);
+    static void aotClasspathNeedsJars() throws Exception {
+        String sep = java.io.File.pathSeparator;
+        assert "projectzomboid.jar".equals(JvmFlags.aotClasspath("{ \"classpath\" : [ \".\", \"projectzomboid.jar\" ] }")) : "the stock '.' is dropped";
+        assert ("a.jar" + sep + "b.jar").equals(JvmFlags.aotClasspath("{ \"classpath\" : [ \"a.jar\", \"b.jar\" ] }"));
+        assert JvmFlags.aotClasspath("{ \"classpath\" : [ \"projectzomboid.jar\", \"classes\" ] }") == null : "another directory: off";
+        assert JvmFlags.aotClasspath("{ \"classpath\" : [ \".\" ] }") == null && JvmFlags.aotClasspath("{ }") == null && JvmFlags.aotClasspath(null) == null;
+        Path g = Files.createTempDirectory("game");
+        try {
+            Files.createDirectories(g.resolve("media/x")); Files.writeString(g.resolve("media/x/A.class"), "");
+            assert !JvmFlags.looseClasses(g) : "class files under media are game data, not code on '.'";
+            Files.createDirectories(g.resolve("zombie/core")); Files.writeString(g.resolve("zombie/core/Core.class"), "");
+            assert JvmFlags.looseClasses(g) : "a loose override needs '.': aotCache stays off";
+        } finally {
+            try (var w = Files.walk(g)) { w.sorted(java.util.Comparator.reverseOrder()).forEach(p -> p.toFile().delete()); }
+        }
     }
 
     static void gcWorksOnG1OnlyArrays() {
@@ -204,6 +217,7 @@ final class JvmFlagsTest {
         try {
             assert JvmPreflight.ok(List.of("-XX:AOTCacheOutput=/x/y.aot"), List.of()) : "jar only: a cache can be made";
             assert !JvmPreflight.ok(List.of("-XX:AOTCacheOutput=/x/y.aot"), List.of(dir.toString())) : "a directory on the classpath: no AOT cache";
+            assert JvmPreflight.ok(List.of("-Djava.class.path=" + jar, "-XX:AOTCacheOutput=/x/y.aot"), List.of(dir.toString())) : "our override replaces the launcher classpath";
         } finally { JvmPreflight.selfJar = null; Files.delete(dir.resolve("f.txt")); Files.delete(dir); Files.delete(jar); }
     }
 

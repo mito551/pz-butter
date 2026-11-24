@@ -6,6 +6,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
 
 /**
  * Dry run of launcher flags before JvmJson writes them: the game's own java starts with just those flags and {@code -version}. An unknown
@@ -27,13 +28,14 @@ final class JvmPreflight {
             if (!Files.isRegularFile(java)) return false;
             List<String> cmd = new ArrayList<>();
             cmd.add(java.toString());
+            List<String> cp = new ArrayList<>(classpath);
             for (String f : flags) {
+                if (f.startsWith("-Djava.class.path=")) { cp = new ArrayList<>(List.of(f.substring(18).split(Pattern.quote(File.pathSeparator)))); continue; }   // the override replaces the launcher's, as in the real launch
                 if (f.startsWith("-XX:AOTCacheOutput=")) { if (tmp == null) tmp = Files.createTempFile("pzbutter-preflight", ".aot"); Files.deleteIfExists(tmp); cmd.add("-XX:AOTCacheOutput=" + tmp); }
                 else if (f.startsWith("-XX:AOTCache=")) continue;   // a use launch with a missing file is only a warning; nothing to prove
                 else cmd.add(f);
             }
             Path self = selfJar != null ? selfJar : Path.of(JvmPreflight.class.getProtectionDomain().getCodeSource().getLocation().toURI());
-            List<String> cp = new ArrayList<>(classpath);
             cp.add(self.toString());
             cmd.add("-cp"); cmd.add(String.join(File.pathSeparator, cp));
             cmd.add("pzbutter.JvmPreflight");
