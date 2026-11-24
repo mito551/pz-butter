@@ -40,8 +40,20 @@ public final class PostBatch {
         if (CTX.get().in) throw BAIL;
     }
 
-    /** The movement copy's scratch vector: one per thread (the stock one is a shared static). */
-    public static zombie.iso.Vector2 tempo() { return CTX.get().tempo; }
+    private static final VarHandle STOCK_TEMPO = stockTempo();
+
+    private static VarHandle stockTempo() {
+        try {
+            return java.lang.invoke.MethodHandles.privateLookupIn(zombie.iso.IsoMovingObject.class, java.lang.invoke.MethodHandles.lookup())
+                .findStaticVarHandle(zombie.iso.IsoMovingObject.class, "tempo", zombie.iso.Vector2.class);
+        } catch (Throwable t) { return null; }
+    }
+
+    /** The movement code's scratch vector: one per thread inside a batch task, the game's own static everywhere else. */
+    public static zombie.iso.Vector2 tempo() {
+        Ctx c = CTX.get();
+        return c.in || STOCK_TEMPO == null ? c.tempo : (zombie.iso.Vector2) STOCK_TEMPO.get();
+    }
 
     /** How the batch reaches a zombie. The real one is {@link Real}; tests use a fake. */
     interface Access {
@@ -53,6 +65,8 @@ public final class PostBatch {
         void move(Object z) throws Throwable;
         /** Room for n slots. */
         void ensure(int n);
+        /** False for a zombie the batch must leave alone (its animation player does not exist yet: the body's getAnimationPlayer would create it from the shared pool). */
+        boolean eligible(Object z);
     }
 
     static volatile Access access;
@@ -90,7 +104,7 @@ public final class PostBatch {
             int n = 0;
             for (int i = 0, m = list.size(); i < m; i++) {
                 Object o = list.get(i);
-                if (!(o instanceof zombie.characters.IsoZombie z) || z.getCurrentSquare() == null) continue;
+                if (!(o instanceof zombie.characters.IsoZombie z) || z.getCurrentSquare() == null || !a.eligible(z)) continue;
                 if (n == zs.length) { zs = Arrays.copyOf(zs, n * 2); state = Arrays.copyOf(state, n * 2); used = Arrays.copyOf(used, n * 2); }
                 zs[n++] = o;
             }
@@ -297,5 +311,9 @@ public final class PostBatch {
         }
 
         @Override public void move(Object z) throws Throwable { move.invoke((zombie.iso.IsoMovingObject) z); }
+
+        private final VarHandle anim = Game.field(zombie.characters.IsoGameCharacter.class, "animPlayer", zombie.core.skinnedmodel.animation.AnimationPlayer.class);
+
+        @Override public boolean eligible(Object z) { return anim != null && anim.get((zombie.characters.IsoGameCharacter) z) != null; }
     }
 }

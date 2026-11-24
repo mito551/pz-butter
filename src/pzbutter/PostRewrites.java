@@ -42,6 +42,8 @@ final class PostRewrites {
     private static CodeTransform hazards(boolean listRemove, boolean tempo) {
         ClassDesc pb = ClassDesc.of(PB);
         return (cb, e) -> {
+            if (e instanceof FieldInstruction w && w.opcode() == Opcode.PUTFIELD && w.owner().asInternalName().equals("zombie/iso/IsoCell") && w.name().equalsString("lightUpdateCount"))
+                cb.invokestatic(pb, "hazard", MethodTypeDesc.of(ConstantDescs.CD_void));   // a cell-wide counter: not for a worker
             if (call(e, i -> HAZARDS.contains(i.name().stringValue()) || (listRemove && i.owner().asInternalName().equals("java/util/ArrayList") && i.name().equalsString("remove"))))
                 cb.invokestatic(pb, "hazard", MethodTypeDesc.of(ConstantDescs.CD_void));
             if (tempo && e instanceof FieldInstruction f && f.opcode() == Opcode.GETSTATIC && f.owner().asInternalName().equals(IMO) && f.name().equalsString("tempo")) {
@@ -69,7 +71,9 @@ final class PostRewrites {
         byte[] two = cf.transformClass(m2, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("DoCollide") && x.methodType().equalsString("(I)Z")
             || x.methodName().equalsString("checkHitWall") && x.methodType().equalsString("()V"), hazards(false, false)));
         ClassModel m3 = cf.parse(two);
-        return cf.transformClass(m3, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("ensureOnTile") && x.methodType().equalsString("()V"), hazards(true, false)));
+        byte[] three = cf.transformClass(m3, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("ensureOnTile") && x.methodType().equalsString("()V"), hazards(true, false)));
+        // getFeelerTile (called by DoCollide) writes the shared static scratch vector: the per-thread one on a task, the stock one elsewhere
+        return cf.transformClass(cf.parse(three), ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("getFeelerTile"), hazards(false, true)));
     }
 
     private static MethodModel find(ClassModel m, String name, String desc) {
