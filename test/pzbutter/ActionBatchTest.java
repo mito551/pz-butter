@@ -29,10 +29,26 @@ final class ActionBatchTest {
         @Override public void keep(Object c, int slot) { }
         @Override public boolean sameAsKept(Object c, int slot) { return sameResult; }
         @Override public void ensure(int n) { }
+        // K10
+        @Override public void restA(Object z) { rest.add(((int[]) z)[0] + (ActionBatch.stamped(ctxs.get(((int[]) z)[0])) ? ":A-stamped" : ":A-stock")); }
+        @Override public void anim(Object z) {
+            int i = ((int[]) z)[0];
+            String where = PostBatch.inTask() ? "worker" : "game";
+            log.add("anim " + i + " " + where);
+            if (i % 6 == 2 && PostBatch.inTask()) throw new IllegalStateException("anim boom");
+            if (PostBatch.inTask()) ActionBatch.captureEvent(z, "layer", "track", "ev" + i + "a");
+            if (PostBatch.inTask()) ActionBatch.captureEvent(z, "layer", "track", "ev" + i + "b");
+        }
+        @Override public void restB(Object z) { rest.add(((int[]) z)[0] + ":B"); }
+        @Override public boolean armed(Object z) { return ((int[]) z)[0] % 6 != 1; }
+        @Override public void snapshot(Object z) { snaps.add(((int[]) z)[0]); }
+        final List<Integer> snaps = new ArrayList<>();
+        @Override public void dispatch(Object[] e) { rest.add(((int[]) e[0])[0] + ":" + e[3]); }
     }
 
     static void run() throws Exception {
         batch();
+        animator();
         rewrites();
         System.out.println("ActionBatchTest ok");
     }
@@ -69,6 +85,42 @@ final class ActionBatchTest {
             assert !ActionBatch.stamped(f.ctxs.get(0)) : "a stamp is consumed";
             assert ActionBatch.queuedForTest() == 0;
         } finally { ActionBatch.access = null; ActionBatch.collecting = false; ActionBatch.dev = wasDev; FrameBatch.stopForTest(); LuaGate.resetForTest(); }
+    }
+
+    static void animator() throws Exception {
+        LuaGate.resetForTest(); LuaGate.guard.on = true; LuaGate.claim();
+        FrameBatch.start(4);
+        boolean wasDev = ActionBatch.dev, wasAnim = ActionBatch.animGuard.on;
+        try {
+            ActionBatch.dev = false;
+            ActionBatch.animGuard.on = true;
+            Fake f = new Fake();
+            ActionBatch.access = f;
+            ActionBatch.collecting = true;
+            int n = 18;
+            for (int i = 0; i < n; i++) { int[] z = {i}; Object c = f.context(z); if (c != null) ActionBatch.queueForTest(z, c); }
+            int queued = ActionBatch.queuedForTest();
+            ActionBatch.flush();
+            // per zombie, in queue order: A, then (events replayed) and B; a failed task has no B; a zombie that is not armed runs its animator inline
+            int lastIdx = -1;
+            java.util.Map<Integer, List<String>> by = new java.util.TreeMap<>();
+            for (String r : f.rest) by.computeIfAbsent(Integer.parseInt(r.substring(0, r.indexOf(':'))), k -> new ArrayList<>()).add(r.substring(r.indexOf(':') + 1));
+            for (var e : by.entrySet()) {
+                int i = e.getKey();
+                List<String> got = e.getValue();
+                assert got.get(0).startsWith("A-") : "the first piece first: " + i + " " + got;
+                if (i % 6 == 2) assert got.equals(List.of(got.get(0))) : "a failed task skips the last piece and replays nothing: " + i + " " + got;
+                else if (i % 6 == 1) assert got.size() == 2 && got.get(1).equals("B") : "an unarmed zombie runs its animator itself: " + i + " " + got;
+                else assert got.size() == 4 && got.get(1).equals("ev" + i + "a") && got.get(2).equals("ev" + i + "b") && got.get(3).equals("B") : "events replayed in order before the last piece: " + i + " " + got;
+            }
+            List<Integer> order = new ArrayList<>(by.keySet());
+            for (int i = 1; i < order.size(); i++) lastIdx = order.get(i) > order.get(i - 1) ? order.get(i) : -2;
+            assert lastIdx != -2 : "queue order";
+            assert f.log.contains("anim 0 worker") && f.log.contains("anim 1 game") : f.log;
+            assert f.snaps.contains(0) && !f.snaps.contains(1) : "only armed zombies are snapshotted: " + f.snaps;
+            assert ActionBatch.SNAP.isEmpty() : "snapshots are dropped";
+            assert ActionBatch.animFailed == 3 : "zombies 2, 8, 14: " + ActionBatch.animFailed;
+        } finally { ActionBatch.access = null; ActionBatch.collecting = false; ActionBatch.dev = wasDev; ActionBatch.animGuard.on = wasAnim; FrameBatch.stopForTest(); LuaGate.resetForTest(); }
     }
 
     /** Every call the rewrite put into a class to one of our own classes resolves to a real public static method with that exact descriptor. */
@@ -112,7 +164,20 @@ final class ActionBatchTest {
             }
         }
         assert firstUpdate == 0 && firstQueue == 1 && firstRest == 1 : "the first part queues or runs the rest: " + firstUpdate + " " + firstQueue + " " + firstRest;
-        assert restUpdate == 1 && restAnimator == 1 : "the rest holds the context update and the animator: " + restUpdate + " " + restAnimator;
+        assert restUpdate == 0 && restAnimator == 0 : "the rest wrapper only calls the pieces: " + restUpdate + " " + restAnimator;
+        int a = 0, an = 0, b = 0;
+        for (var m : ClassFile.of().parse(igc).methods()) {
+            if (m.code().isEmpty()) continue;
+            for (var e : m.code().get().elementList()) {
+                if (!(e instanceof InvokeInstruction i)) continue;
+                boolean upd = i.owner().asInternalName().equals("zombie/characters/action/ActionContext") && i.name().equalsString("update");
+                boolean animator = i.owner().asInternalName().endsWith("AdvancedAnimator") && i.name().equalsString("update");
+                if (m.methodName().equalsString("pzb$restA") && upd) a++;
+                if (m.methodName().equalsString("pzb$anim") && animator) an++;
+                if (m.methodName().equalsString("pzb$restB") && i.name().equalsString("applyDeltas")) b++;
+            }
+        }
+        assert a == 1 && an == 1 && b == 1 : "the context update, the animator and the deltas are in their own pieces: " + a + " " + an + " " + b;
         assert ActionRewrites.split(igc, cl) == null : "not twice";
         // context
         byte[] ctx = ActionRewrites.context(FastTest.bytes("zombie/characters/action/ActionContext.class"), cl);
@@ -148,6 +213,17 @@ final class ActionBatchTest {
             if (m.methodName().equalsString("passes"))
                 for (var e : m.code().get().elementList()) if (e instanceof InvokeInstruction i) { hazardFirst = i.name().equalsString("hazard"); break; }
         assert hazardFirst : "a Lua condition bails on a worker";
+        byte[] ev = ActionRewrites.events(FastTest.bytes("zombie/characters/IsoGameCharacter.class"), cl);
+        assert ev != null && ZombieMemoTest.verified(ev) : "OnAnimEvent capture verifies";
+        resolves(ev);
+        byte[] ids = ActionRewrites.nodeIds(FastTest.bytes("zombie/core/skinnedmodel/advancedanimation/LiveAnimNode.class"), cl);
+        assert ids != null && ZombieMemoTest.verified(ids) : "LiveAnimNode ids verify";
+        boolean sync = false;
+        for (var m : ClassFile.of().parse(ids).methods()) if (m.methodName().equalsString("pzb$nextId")) sync = (m.flags().flagsMask() & ClassFile.ACC_SYNCHRONIZED) != 0 && (m.flags().flagsMask() & ClassFile.ACC_STATIC) != 0;
+        assert sync : "the counter is behind a static synchronized method";
+        byte[] snap = ActionRewrites.slotSnapshot(FastTest.bytes(ActionRewrites.SLOT + ".class"), cl);
+        assert snap != null && ZombieMemoTest.verified(snap) : "slot snapshot verifies";
+        resolves(snap);
         // the earlier rewrites call into our classes too
         resolves(PostRewrites.move(FastTest.bytes("zombie/iso/IsoMovingObject.class"), cl));
         resolves(ZombieRewrites.losPeek(FastTest.bytes("zombie/characters/IsoPlayer.class"), cl));

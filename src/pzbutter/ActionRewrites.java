@@ -61,28 +61,71 @@ final class ActionRewrites {
             || e instanceof java.lang.classfile.instruction.CharacterRange;
     }
 
+    static final String REST_A = "pzb$restA", ANIM = "pzb$anim", REST_B = "pzb$restB";
+
+    /** Index of the first LoadInstruction at or after {@code from}; -1 when none. */
+    private static int nextLoad(List<CodeElement> els, int from) {
+        for (int k = from; k < els.size(); k++) if (els.get(k) instanceof LoadInstruction) return k;
+        return -1;
+    }
+
+    /**
+     * The three cut points of postUpdateAnimating: the second part (from the aload_0 before getActionContext().update()), the animator
+     * call (from the aload_0 before getCurrentSquare() up to the label after AdvancedAnimator.update) and the last part (the first load
+     * after that call). -1 entries when the shape is not found.
+     */
+    static int[] cuts(List<CodeElement> els) {
+        int a = splitIndex(els);
+        if (a < 0) return null;
+        int upd = -1;
+        for (int j = a; j < els.size(); j++)
+            if (els.get(j) instanceof InvokeInstruction i && i.owner().asInternalName().endsWith("/AdvancedAnimator") && i.name().equalsString("update")) { upd = j; break; }
+        if (upd < 0) return null;
+        int sq = -1;
+        for (int j = a; j < upd; j++) if (els.get(j) instanceof InvokeInstruction i && i.name().equalsString("getCurrentSquare")) { sq = j; break; }
+        if (sq < 0) return null;
+        int anim = sq - 1;
+        while (anim >= a && !(els.get(anim) instanceof LoadInstruction)) anim--;
+        int b = nextLoad(els, upd + 1);
+        if (anim <= a || b < 0) return null;
+        return new int[] {a, anim, b};
+    }
+
+    /** A method made of the elements [from, to) of the original body; the debug tables are dropped, a return ends it when asked. */
+    private static CodeTransform range(int from, int to, boolean addReturn, boolean rereadPlayer) {
+        return new CodeTransform() {
+            int i;
+            @Override public void atStart(CodeBuilder cb) {
+                i = 0;
+                if (rereadPlayer)   // local 1 (the animation player) was set by the first part and is read here: take it again
+                    cb.aload(0).invokevirtual(ClassDesc.of("zombie.characters.IsoGameCharacter"), "getAnimationPlayer",
+                        MethodTypeDesc.of(ClassDesc.of("zombie.core.skinnedmodel.animation.AnimationPlayer"))).astore(1);
+            }
+            @Override public void accept(CodeBuilder cb, CodeElement e) { int n = i++; if (n >= from && n < to && !debug(e)) cb.with(e); }
+            @Override public void atEnd(CodeBuilder cb) { if (addReturn) cb.return_(); }
+        };
+    }
+
     static byte[] split(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
         if (!m.thisClass().asInternalName().equals(IGC) || m.methods().stream().anyMatch(x -> x.methodName().equalsString(REST))) return null;
         MethodModel post = find(m, "postUpdateAnimating", "()V");
         if (post == null || post.code().isEmpty()) return null;
         List<CodeElement> els = post.code().get().elementList();
-        int at = splitIndex(els);
-        if (at < 0) return null;
+        int[] c = cuts(els);
+        if (c == null) return null;
+        int at = c[0], anim = c[1], last = c[2], end = els.size();
         ClassFile cf = WorkerTransform.classFile(loader);
         MethodTypeDesc v = MethodTypeDesc.of(ConstantDescs.CD_void);
-        CodeTransform second = new CodeTransform() {
-            int i;
-            @Override public void atStart(CodeBuilder cb) {
-                i = 0;
-                // local 1 (the animation player) was set by the first part and is read by the second: take it again
-                ClassDesc ap = ClassDesc.of("zombie.core.skinnedmodel.animation.AnimationPlayer");
-                cb.aload(0).invokevirtual(ClassDesc.of("zombie.characters.IsoGameCharacter"), "getAnimationPlayer", MethodTypeDesc.of(ap)).astore(1);
-            }
-            @Override public void accept(CodeBuilder cb, CodeElement e) { if (i++ >= at && !debug(e)) cb.with(e); }
-        };
-        byte[] one = cf.transformClass(m, ClassTransform.endHandler(cb -> cb.withMethod(REST, v, ClassFile.ACC_PUBLIC | ClassFile.ACC_SYNTHETIC,
-            mb -> mb.withCode(code -> code.transform(post.code().get(), second)))));
+        ClassDesc igc = ClassDesc.of("zombie.characters.IsoGameCharacter");
+        int flags = ClassFile.ACC_PUBLIC | ClassFile.ACC_SYNTHETIC;
+        byte[] one = cf.transformClass(m, ClassTransform.endHandler(cb -> {
+            cb.withMethod(REST_A, v, flags, mb -> mb.withCode(code -> code.transform(post.code().get(), range(at, anim, true, false))));
+            cb.withMethod(ANIM, v, flags, mb -> mb.withCode(code -> code.transform(post.code().get(), range(anim, last, true, false))));
+            cb.withMethod(REST_B, v, flags, mb -> mb.withCode(code -> code.transform(post.code().get(), range(last, end, false, true))));
+            cb.withMethod(REST, v, flags, mb -> mb.withCode(code -> code.aload(0).invokevirtual(igc, REST_A, v).aload(0).invokevirtual(igc, ANIM, v)
+                .aload(0).invokevirtual(igc, REST_B, v).return_()));
+        }));
         CodeTransform first = new CodeTransform() {
             int i;
             @Override public void atStart(CodeBuilder cb) { i = 0; }
@@ -92,10 +135,65 @@ final class ActionRewrites {
                 if (n > at) return;
                 Label done = cb.newLabel();
                 cb.aload(0).invokestatic(AB, "queue", MethodTypeDesc.of(ConstantDescs.CD_boolean, ConstantDescs.CD_Object))
-                    .ifne(done).aload(0).invokevirtual(ClassDesc.of("zombie.characters.IsoGameCharacter"), REST, v).labelBinding(done).return_();
+                    .ifne(done).aload(0).invokevirtual(igc, REST, v).labelBinding(done).return_();
             }
         };
         return cf.transformClass(cf.parse(one), ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("postUpdateAnimating") && x.methodType().equalsString("()V"), first));
+    }
+
+    /** IsoGameCharacter.OnAnimEvent(layer, track, event): on an animator task the call is recorded for the game thread instead of run. */
+    static byte[] events(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        String d = "(Lzombie/core/skinnedmodel/advancedanimation/AnimLayer;Lzombie/core/skinnedmodel/animation/AnimationTrack;Lzombie/core/skinnedmodel/advancedanimation/AnimEvent;)V";
+        if (!m.thisClass().asInternalName().equals(IGC) || find(m, "OnAnimEvent", d) == null) return null;
+        CodeTransform first = new CodeTransform() {
+            @Override public void atStart(CodeBuilder cb) {
+                Label go = cb.newLabel();
+                cb.aload(0).aload(1).aload(2).aload(3).invokestatic(AB, "captureEvent",
+                    MethodTypeDesc.of(ConstantDescs.CD_boolean, ConstantDescs.CD_Object, ConstantDescs.CD_Object, ConstantDescs.CD_Object, ConstantDescs.CD_Object))
+                    .ifeq(go).return_().labelBinding(go);
+            }
+            @Override public void accept(CodeBuilder cb, CodeElement e) { cb.with(e); }
+        };
+        return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+            x -> x.methodName().equalsString("OnAnimEvent") && x.methodType().stringValue().equals(d), first));
+    }
+
+    /** LiveAnimNode.generateId(): the unlocked static counter becomes a call of a static synchronized method (animators run on several threads). */
+    static byte[] nodeIds(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        String self = "zombie/core/skinnedmodel/advancedanimation/LiveAnimNode";
+        if (!m.thisClass().asInternalName().equals(self) || find(m, "generateId", "()V") == null || find(m, "pzb$nextId", "()I") != null) return null;
+        ClassDesc live = ClassDesc.of("zombie.core.skinnedmodel.advancedanimation.LiveAnimNode");
+        ClassFile cf = WorkerTransform.classFile(loader);
+        byte[] one = cf.transformClass(m, ClassTransform.endHandler(cb -> cb.withMethod("pzb$nextId", MethodTypeDesc.of(ConstantDescs.CD_int),
+            ClassFile.ACC_PRIVATE | ClassFile.ACC_STATIC | ClassFile.ACC_SYNCHRONIZED | ClassFile.ACC_SYNTHETIC,
+            mb -> mb.withCode(code -> code.getstatic(live, "globalIdGenerator", ConstantDescs.CD_int).dup().iconst_1().iadd()
+                .putstatic(live, "globalIdGenerator", ConstantDescs.CD_int).ireturn()))));
+        return cf.transformClass(cf.parse(one), ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("generateId") && x.methodType().equalsString("()V"),
+            new CodeTransform() {
+                int i;
+                @Override public void atStart(CodeBuilder cb) {
+                    i = 0;
+                    cb.aload(0).invokestatic(live, "pzb$nextId", MethodTypeDesc.of(ConstantDescs.CD_int)).putfield(live, "id", ConstantDescs.CD_int).return_();
+                }
+                @Override public void accept(CodeBuilder cb, CodeElement e) { }
+            }));
+    }
+
+    /** AnimationVariableSlotCallback.getValue(): on an animator task a snapshot taken on the game thread is returned in place of a callback that must not run there. */
+    static byte[] slotSnapshot(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(SLOT) || find(m, "getValue", "()Ljava/lang/Object;") == null) return null;
+        CodeTransform first = new CodeTransform() {
+            @Override public void atStart(CodeBuilder cb) {
+                Label go = cb.newLabel();
+                cb.aload(0).invokestatic(AB, "snapshot", MethodTypeDesc.of(ConstantDescs.CD_Object, ConstantDescs.CD_Object)).dup().ifnull(go).areturn().labelBinding(go).pop();
+            }
+            @Override public void accept(CodeBuilder cb, CodeElement e) { cb.with(e); }
+        };
+        return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+            x -> x.methodName().equalsString("getValue") && x.methodType().equalsString("()Ljava/lang/Object;"), first));
     }
 
     static byte[] context(byte[] classFile, ClassLoader loader) {

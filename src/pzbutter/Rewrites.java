@@ -62,6 +62,9 @@ final class Rewrites {
         ALL.add(new R("actionEvalParallel", ActionRewrites.SLOT + "Int", false, ActionRewrites::slots));
         ALL.add(new R("actionEvalParallel", ActionRewrites.SLOT + "String", false, ActionRewrites::slots));
         ALL.add(new R("actionEvalParallel", ActionRewrites.LUACALL, false, ActionRewrites::luaCall));
+        ALL.add(new R("animatorParallel", ActionRewrites.IGC, false, ActionRewrites::events));
+        ALL.add(new R("animatorParallel", "zombie/core/skinnedmodel/advancedanimation/LiveAnimNode", false, ActionRewrites::nodeIds));
+        ALL.add(new R("animatorParallel", ActionRewrites.SLOT, false, ActionRewrites::slotSnapshot));
         ALL.add(new R("playerLosParallel", "zombie/characters/IsoPlayer", false, ZombieRewrites::losPeek));
         ALL.add(new R("worldgenPatternCache", StreamRewrites.WGU, false, StreamRewrites::canPlace));
         ALL.add(new R("zoneEdgePrefilter", StreamRewrites.ZONE, false, StreamRewrites::zoneEdges));

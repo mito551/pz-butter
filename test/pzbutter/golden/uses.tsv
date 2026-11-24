@@ -359,7 +359,7 @@ ZombiePatches.UpdateLos	playerLosFast,entityTiming,playerLosParallel,devLosCheck
 ZombiePatches.VocalsAdd	zombieVocalSet
 ZombiePatches.VocalsTick	zombieVocalSet
 PipePatches.Bucket	entityUpdateParallel,separateParallel,devSepCheck
-PipePatches.PostBucket	postupdateParallel,actionEvalParallel,devActionEvalCheck
+PipePatches.PostBucket	postupdateParallel,actionEvalParallel,devActionEvalCheck,animatorParallel
 PipePatches.Move	postupdateParallel,devPostupdateCheck
 PipePatches.Separate	separateParallel
 PipePatches.Ballistics	entityUpdateParallel

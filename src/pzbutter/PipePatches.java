@@ -23,7 +23,7 @@ public final class PipePatches {
 
     /** The zombie post-update bucket: postupdateParallel runs the zombies' movement on the workers before the loop. */
     @Patch(className = "zombie.MovingObjectUpdateSchedulerUpdateBucket", methodName = "postupdate", strictMatch = true)
-    @Uses({"postupdateParallel", "actionEvalParallel", "devActionEvalCheck"})
+    @Uses({"postupdateParallel", "actionEvalParallel", "devActionEvalCheck", "animatorParallel"})
     @On(Threads.Kind.MAIN)
     public static class PostBucket {
         @Patch.OnEnter

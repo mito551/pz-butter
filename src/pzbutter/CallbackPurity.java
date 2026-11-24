@@ -32,11 +32,18 @@ final class CallbackPurity {
 
     /** key -> true when pure, over every {@code registerVariableCallbacks} supplier in the class. */
     static Map<String, Boolean> classify(byte[] classFile) {
+        Map<String, Boolean> out = new HashMap<>();
+        why(classFile).forEach((k, v) -> out.put(k, v.isEmpty()));
+        return out;
+    }
+
+    /** key -> "" when pure, else why not (first reason found, e.g. "write", "static vector", "call name"). */
+    static Map<String, String> why(byte[] classFile) {
         ClassModel m = ClassFile.of().parse(classFile);
         Map<String, MethodModel> byName = new HashMap<>();
         for (MethodModel mm : m.methods()) byName.put(mm.methodName().stringValue() + mm.methodType().stringValue(), mm);
-        Map<String, Boolean> memo = new HashMap<>();
-        Map<String, Boolean> out = new HashMap<>();
+        Map<String, String> memo = new HashMap<>();
+        Map<String, String> out = new HashMap<>();
         for (MethodModel reg : m.methods()) {
             if (!reg.methodName().equalsString("registerVariableCallbacks") || reg.code().isEmpty()) continue;
             String key = null;
@@ -53,40 +60,41 @@ final class CallbackPurity {
         return out;
     }
 
-    private static boolean pure(ClassModel m, Map<String, MethodModel> byName, String impl, Map<String, Boolean> memo, Set<String> stack) {
-        Boolean known = memo.get(impl);
+    private static String pure(ClassModel m, Map<String, MethodModel> byName, String impl, Map<String, String> memo, Set<String> stack) {
+        String known = memo.get(impl);
         if (known != null) return known;
-        if (!stack.add(impl)) return true;   // a cycle adds nothing impure by itself
+        if (!stack.add(impl)) return "";   // a cycle adds nothing impure by itself
         MethodModel mm = byName.get(impl);
-        boolean ok = mm != null && mm.code().isPresent();
-        if (ok) {
+        String why = mm != null && mm.code().isPresent() ? "" : "no body";
+        if (why.isEmpty()) {
             for (CodeElement e : mm.code().get().elementList()) {
                 if (e instanceof FieldInstruction f) {
                     String op = f.opcode().name();
-                    if (op.startsWith("PUT")) { ok = false; break; }
+                    if (op.startsWith("PUT")) { why = "write " + f.name().stringValue(); break; }
                     String t = f.typeSymbol().descriptorString();
-                    if (op.equals("GETSTATIC") && (t.endsWith("Vector2;") || t.endsWith("Vector3;") || t.endsWith("Vector4;") || t.endsWith("Vector2f;") || t.endsWith("Vector3f;"))) { ok = false; break; }
-                } else if (e instanceof ArrayStoreInstruction || e instanceof MonitorInstruction) { ok = false; break; }
+                    if (op.equals("GETSTATIC") && (t.endsWith("Vector2;") || t.endsWith("Vector3;") || t.endsWith("Vector4;") || t.endsWith("Vector2f;") || t.endsWith("Vector3f;"))) { why = "static vector " + f.name().stringValue(); break; }
+                } else if (e instanceof ArrayStoreInstruction) { why = "array store"; break; }
+                else if (e instanceof MonitorInstruction) { why = "monitor"; break; }
                 else if (e instanceof InvokeDynamicInstruction d) {
-                    if (!d.name().equalsString("makeConcatWithConstants")) { ok = false; break; }
+                    if (!d.name().equalsString("makeConcatWithConstants")) { why = "indy " + d.name().stringValue(); break; }
                 } else if (e instanceof InvokeInstruction i) {
                     String name = i.name().stringValue();
                     String owner = i.owner().asInternalName();
                     if (owner.equals(m.thisClass().asInternalName()) && name.startsWith("lambda$")) {
-                        if (!pure(m, byName, name + i.type().stringValue(), memo, stack)) { ok = false; break; }
+                        String inner = pure(m, byName, name + i.type().stringValue(), memo, stack);
+                        if (!inner.isEmpty()) { why = inner; break; }
                     } else if (name.equals("<init>") || name.equals("<clinit>")) {
-                        ok = owner.startsWith("java/lang/") && !owner.equals("java/lang/Thread");   // boxing and string builders only
-                        if (!ok) break;
+                        if (!owner.startsWith("java/lang/") || owner.equals("java/lang/Thread")) { why = "new " + owner; break; }   // boxing and string builders only
                     } else {
                         boolean shape = false;
                         for (String p : PURE_PREFIX) if (name.startsWith(p)) { shape = true; break; }
-                        if (!shape) { ok = false; break; }
+                        if (!shape) { why = "call " + owner + "." + name; break; }
                     }
                 }
             }
         }
         stack.remove(impl);
-        memo.put(impl, ok);
-        return ok;
+        memo.put(impl, why);
+        return why;
     }
 }
