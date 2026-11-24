@@ -30,7 +30,30 @@ final class JvmJson {
 
     // ---- pure edit ----
 
+    /**
+     * The heap edit looks at the whole file: a player's -Xmx in the top-level array must keep us out of the nested per-platform arrays
+     * too (they may be appended after it and would override it). Our own heap items, listed in the marker, do not count.
+     */
+    private static List<Edit> heapGlobal(String json, List<Edit> edits) {
+        List<String> all = new ArrayList<>(), ours = new ArrayList<>();
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"((?:[^\"\\\\]|\\\\.)*)\"").matcher(json);
+        while (m.find()) all.add(unescape(m.group(1)));
+        for (Edit e : edits) {
+            if (!e.marker().equals("heap")) continue;
+            for (String v : all) if (v.startsWith(e.markerPrefix())) ours.addAll(List.of(v.substring(e.markerPrefix().length()).split(",")));
+        }
+        List<Edit> out = new ArrayList<>(edits.size());
+        for (Edit e : edits) {
+            boolean player = false;
+            if (e.marker().equals("heap") && !e.add().isEmpty())
+                for (String v : all) if (!ours.contains(v) && !v.startsWith("-Dpzbutter.") && e.playerHas().test(v)) { player = true; break; }
+            out.add(player ? new Edit(e.marker(), List.of(), e.playerHas(), null, null) : e);
+        }
+        return out;
+    }
+
     static String apply(String json, List<Edit> edits) {
+        edits = heapGlobal(json, edits);
         StringBuilder out = new StringBuilder(json.length() + 128);
         int pos = 0;
         while (true) {
@@ -134,12 +157,17 @@ final class JvmJson {
             }
             if (player || !needs) continue;
             if (e.removes() != null) {
+                changed = true;
                 List<String> gone = new ArrayList<>();
                 for (int j = val.size() - 1; j >= 0; j--) if (e.removes().test(val.get(j))) { gone.add(0, val.remove(j)); raw.remove(j); }
                 if (!gone.isEmpty()) { String w = "-Dpzbutter." + e.marker() + ".was=" + String.join(",", gone); val.add(w); raw.add(quote(w)); }
             }
-            for (String a2 : e.add()) { val.add(a2); raw.add(quote(a2)); }
-            val.add(e.markerItem()); raw.add(quote(e.markerItem()));
+            List<String> added = new ArrayList<>();
+            for (String a2 : e.add()) if (!val.contains(a2)) added.add(a2);   // an equal item of the player's stays theirs: not added, not listed, never undone
+            if (added.isEmpty()) continue;
+            for (String a2 : added) { val.add(a2); raw.add(quote(a2)); }
+            String mk = e.markerPrefix() + String.join(",", added);
+            val.add(mk); raw.add(quote(mk));
             changed = true;
         }
         if (!changed) return body;
@@ -197,14 +225,16 @@ final class JvmJson {
                 List<Edit> edits = new ArrayList<>();
                 edits.add(heapEdit(ram));
                 for (var s : EDITS) edits.add(s.get());
+                Path file = Path.of(System.getProperty("user.dir", "."), "ProjectZomboid64.json");
+                String json = Files.isRegularFile(file) ? Files.readString(file) : null;
+                JvmFlags.AotPaths ap = null;
                 try {
-                    Path game = Path.of(System.getProperty("user.dir", "."));
-                    edits.addAll(JvmFlags.all(Files.isRegularFile(game.resolve("ProjectZomboid64.json")) ? Files.readString(game.resolve("ProjectZomboid64.json")) : null,
-                        Dirs.out("aot").toPath(), game.resolve("projectzomboid.jar"),
-                        Path.of(JvmJson.class.getProtectionDomain().getCodeSource().getLocation().toURI())));
-                } catch (Throwable t3) { Log.say("jvmJson: feature edits skipped: " + t3); }
+                    ap = new JvmFlags.AotPaths(Dirs.out("aot").toPath(), file.resolveSibling("projectzomboid.jar"),
+                        Path.of(JvmJson.class.getProtectionDomain().getCodeSource().getLocation().toURI()));
+                } catch (Throwable t3) { Log.say("jvmJson: aot paths: " + t3); }
+                edits.addAll(JvmFlags.all(json, on, ap));
                 if (!on) edits = edits.stream().map(e -> new Edit(e.marker(), List.of(), e.playerHas(), null, null)).toList();
-                run(Path.of(System.getProperty("user.dir", "."), "ProjectZomboid64.json"), edits);
+                run(file, edits);
             } catch (Throwable t2) { Log.say("jvmJson: " + t2); }
         }, "PZButter-jvmJson");
         t.setDaemon(true);

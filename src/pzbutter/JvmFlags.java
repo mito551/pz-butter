@@ -47,7 +47,7 @@ final class JvmFlags {
         boolean experimental = false;
         if (pauseMs == 0) out.add("-XX:MaxGCPauseMillis=5");
         for (String f : TUNED) {
-            if (!known.test(name(f))) continue;
+            if (!known.test(name(f)) && !EXPERIMENTAL.contains(name(f))) continue;   // a locked experimental flag is invisible to the diagnostic bean; Java 25 has both
             if (EXPERIMENTAL.contains(name(f))) experimental = true;
             out.add(f);
         }
@@ -65,18 +65,21 @@ final class JvmFlags {
     }
 
     static List<JvmJson.Edit> gcEdits(String mode, int cpus, int g1Cores, boolean tuned, int pauseMs, int javaRelease, Predicate<String> known) {
-        if (!wantG1(mode, cpus, g1Cores)) return List.of(new JvmJson.Edit("gc", List.of(), a -> false), new JvmJson.Edit("gctune", List.of(), a -> false));
-        List<String> add = new ArrayList<>(List.of("-XX:+UseG1GC"));
+        JvmJson.Edit none = new JvmJson.Edit("gc", List.of(), a -> false), none2 = new JvmJson.Edit("gcpause", List.of(), a -> false), none3 = new JvmJson.Edit("gctune", List.of(), a -> false);
+        if (!wantG1(mode, cpus, g1Cores)) return List.of(none, none2, none3);
+        // the switch: only arrays that select ZGC (the stock Windows arrays already hold G1)
+        JvmJson.Edit plain = new JvmJson.Edit("gc", List.of("-XX:+UseG1GC"), a -> false, JvmFlags::zgc, JvmFlags::zgc);
+        boolean g1 = true;
+        Predicate<String> hasG1 = a -> a.equals("-XX:+UseG1GC") || a.startsWith("-Dpzbutter.gc=");
         String pause = pauseMs > 0 ? "-XX:MaxGCPauseMillis=" + pauseMs : null;
-        if (pause != null) add.add(pause);
-        JvmJson.Edit plain = new JvmJson.Edit("gc", add, a -> pause != null && name(a).equals("MaxGCPauseMillis"), JvmFlags::zgc, JvmFlags::zgc);
+        JvmJson.Edit pe = pause == null ? none2 : new JvmJson.Edit("gcpause", List.of(pause), a -> name(a).equals("MaxGCPauseMillis"), hasG1, null);
         List<String> t = tuned ? tunedSet(javaRelease, known, pauseMs) : List.of();
         List<String> names = new ArrayList<>();
         for (String f : TUNED) names.add(name(f));
         names.add("MaxGCPauseMillis");
-        JvmJson.Edit tune = t.isEmpty() ? new JvmJson.Edit("gctune", List.of(), a -> false)
-            : new JvmJson.Edit("gctune", t, a -> !a.equals(pause) && names.contains(name(a)), a -> a.startsWith("-Dpzbutter.gc="), null);   // only arrays the plain switch edited
-        return List.of(plain, tune);
+        JvmJson.Edit tune = t.isEmpty() ? none3
+            : new JvmJson.Edit("gctune", t, a -> !a.equals(pause) && !a.startsWith("-Dpzbutter.gcpause=") && names.contains(name(a)), hasG1, null);   // a player's own tuning of one of these wins
+        return List.of(plain, pe, tune);
     }
 
     // ---- jitSteady ----
@@ -132,30 +135,76 @@ final class JvmFlags {
 
     // ---- all of them ----
 
-    /** The feature edits for this launch (JvmJson runs them after the heap edit). Keys off: undo-only edits. */
-    static List<JvmJson.Edit> all(String json, Path aotDir, Path... installed) {
+    /** Paths the aot step needs; null members mean it cannot run (then it only undoes). */
+    record AotPaths(Path dir, Path... installed) {}
+
+    /** True when every classpath entry of the launcher json is a jar: a directory (the stock ".") makes the JVM refuse to create an AOT cache and stop. */
+    static boolean classpathJarsOnly(String json) {
+        if (json == null) return false;
+        int k = json.indexOf("\"classpath\"");
+        if (k < 0) return false;
+        int o = json.indexOf('[', k), c = o < 0 ? -1 : json.indexOf(']', o);
+        if (c < 0) return false;
+        boolean any = false;
+        for (String item : json.substring(o + 1, c).split(",")) {
+            String v = item.trim();
+            if (v.isEmpty()) continue;
+            if (!v.replace("\"", "").endsWith(".jar")) return false;
+            any = true;
+        }
+        return any;
+    }
+
+    private static JvmJson.Edit undo(String m) { return new JvmJson.Edit(m, List.of(), a -> false); }
+
+    /**
+     * The feature edits for this launch (JvmJson runs them after the heap edit). A key off, jvmJson off or a failure gives an undo-only
+     * edit, so nothing a later run wrote stays behind.
+     */
+    static List<JvmJson.Edit> all(String json, boolean jvmJson, AotPaths aot) {
         List<JvmJson.Edit> out = new ArrayList<>();
-        out.addAll(gcEdits(Settings.text("gcMode", "stock"), Runtime.getRuntime().availableProcessors(), Settings.num("gcG1Cores", 4, 1, 256),
-            Settings.flag("gcG1Tuned"), Settings.num("gcPauseMs", 0, 0, 1000), Runtime.version().feature(), JvmFlags::knownFlag));
-        out.add(jitSteady(Settings.flag("jitSteady")));
-        boolean on = Settings.flag("aotCache");
-        Path cache = aotDir.resolve("client.aot"), state = cache.resolveSibling("client.aot.state");
-        Aot running = Aot.LOOSE;
-        for (String a : java.lang.management.ManagementFactory.getRuntimeMXBean().getInputArguments()) {
-            if (a.startsWith("-XX:AOTCacheOutput=")) running = Aot.RECORD;
-            else if (a.startsWith("-XX:AOTCache=") && running == Aot.LOOSE) running = Aot.USE;
-        }
         try {
-            String fp = fingerprint(installed);
-            Files.createDirectories(cache.getParent());
-            if (on && running == Aot.RECORD) Files.writeString(state, fp);   // the cache this launch writes belongs to these files
-            boolean ok = Files.isRegularFile(cache) && Files.isRegularFile(state) && Files.readString(state).equals(fp);
-            if (on && !ok) Files.deleteIfExists(cache);
-            out.add(aotEdit(nextAot(on, foreignAot(json), System.getProperty("pzbutter.harness") != null, running, ok), cache, Settings.flag("aotNoIndy")));
-        } catch (Exception ex) {
-            Log.say("aotCache: left alone: " + ex);
-            out.add(new JvmJson.Edit("aot", List.of(), a -> false));
-        }
+            out.addAll(gcEdits(Settings.text("gcMode", "stock"), Runtime.getRuntime().availableProcessors(), Settings.num("gcG1Cores", 4, 1, 256),
+                Settings.flag("gcG1Tuned"), Settings.num("gcPauseMs", 0, 0, 1000), Runtime.version().feature(), JvmFlags::knownFlag));
+        } catch (Throwable t) { Log.say("gcMode: " + t); out.addAll(List.of(undo("gc"), undo("gcpause"), undo("gctune"))); }
+        boolean steady = Settings.flag("jitSteady") && Runtime.version().feature() >= 25;
+        for (String f : STEADY) if (!knownFlag(name(f))) steady = false;
+        out.add(jitSteady(steady));
+        out.add(aot == null || !jvmJson ? undo("aot") : aotStep(json, aot));
         return out;
     }
+
+    private static JvmJson.Edit aotStep(String json, AotPaths aot) {
+        try {
+            boolean on = Settings.flag("aotCache");
+            Path cache = aot.dir().resolve("client.aot"), state = cache.resolveSibling("client.aot.state");
+            if (!on) return undo("aot");
+            if (!knownFlag("AOTCache") || !knownFlag("AOTCacheOutput")) { Log.say("aotCache: this JVM has no AOT cache flags"); return undo("aot"); }
+            if (!classpathJarsOnly(json)) { Log.say("aotCache: off, the launcher classpath holds a directory (the JVM cannot create an AOT cache with one)"); return undo("aot"); }
+            Aot running = Aot.LOOSE;
+            for (String a : java.lang.management.ManagementFactory.getRuntimeMXBean().getInputArguments()) {
+                if (a.startsWith("-XX:AOTCacheOutput=")) running = Aot.RECORD;
+                else if (a.startsWith("-XX:AOTCache=") && running == Aot.LOOSE) running = Aot.USE;
+            }
+            String fp = fingerprint(aot.installed());
+            Files.createDirectories(cache.getParent());
+            int tries = 0;   // state file: the fingerprint, then the number of record launches since the cache was last good
+            if (Files.isRegularFile(state)) {
+                String[] st = Files.readString(state).split("\n");
+                if (st.length > 0 && st[0].equals(fp)) tries = st.length > 1 ? Integer.parseInt(st[1].trim()) : 0;
+            }
+            if (running == Aot.RECORD) tries++;
+            boolean ok = Files.isRegularFile(cache) && tries >= 0 && Files.isRegularFile(state) && Files.readString(state).startsWith(fp);
+            if (ok && running == Aot.USE) tries = 0;
+            Files.writeString(state, fp + "\n" + tries);
+            if (!ok) { try { Files.deleteIfExists(cache); } catch (java.io.IOException io) { /* mapped on Windows: the next loose launch deletes it */ } }
+            if (tries >= MAX_RECORDS) { Log.say("aotCache: " + tries + " record launches wrote no cache (the game must exit through System.exit); off until a game file changes"); return undo("aot"); }
+            return aotEdit(nextAot(true, foreignAot(json), System.getProperty("pzbutter.harness") != null, running, ok), cache, Settings.flag("aotNoIndy"));
+        } catch (Throwable ex) {
+            Log.say("aotCache: left alone: " + ex);
+            return undo("aot");
+        }
+    }
+
+    static final int MAX_RECORDS = 3;
 }

@@ -59,7 +59,7 @@ final class JvmJsonTest {
         for (String flag : new String[] {"-Xmx4096m", "-Xms512m", "-XX:MaxRAMPercentage=70", "-XX:InitialRAMPercentage=10"}) {
             String p = BASE.replace("\"-XX:+UseZGC\"", "\"" + flag + "\"");
             String o = JvmJson.apply(p, List.of(JvmJson.heapEdit(16384)));
-            assert count(o, "\"-Xmx8192m\"") == 1 : flag + ": " + o;
+            assert count(o, "\"-Xmx8192m\"") == 0 : flag + ": a player heap flag anywhere keeps ours out of every array: " + o;
             assert count(o, flag) == 1 : "player flag kept";
         }
     }

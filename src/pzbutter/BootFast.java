@@ -291,6 +291,7 @@ public final class BootFast {
 
     private static void start(boolean server) {
         try {
+            if (server && !Settings.flag("luaPrecompile")) return;
             var dirs = new java.util.ArrayList<java.io.File>();
             dirs.add(zombie.ZomboidFileSystem.instance.getMediaRootFile());
             for (String id : zombie.ZomboidFileSystem.instance.getModIDs()) {

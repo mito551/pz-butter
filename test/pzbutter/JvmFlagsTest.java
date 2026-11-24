@@ -21,6 +21,11 @@ final class JvmFlagsTest {
         aotForeignArgsOff();
         aotHarnessLoose();
         aotChangedFilesRerecord();
+        aotClasspathNeedsJars();
+        gcWorksOnG1OnlyArrays();
+        playerEqualItemSurvivesUndo();
+        heapLooksAtWholeFile();
+        flagsKnownToThisJvm();
         directiveJsonExcludesC2();
         appliedOnce();
         c2idleNonLinuxNoop();
@@ -66,9 +71,12 @@ final class JvmFlagsTest {
     static void gcPlayerFlagKept() {
         String player = ZGC.replace("\"-Xmx4g\"", "\"-XX:G1HeapWastePercent=3\"");
         String out = JvmJson.apply(player, g1(true, 0, f -> true));
-        assert out.contains("UseG1GC") && !out.contains("G1MixedGCCountTarget") : "player tuned: plain switch only: " + out;
+        String first = out.substring(0, out.indexOf("\"w\""));
+        assert first.contains("UseG1GC") && !first.contains("G1MixedGCCountTarget") : "player tuned: plain switch only: " + first;
         String pausey = ZGC.replace("\"-Xmx4g\"", "\"-XX:MaxGCPauseMillis=20\"");
-        assert JvmJson.apply(pausey, g1(false, 9, f -> true)).split("MaxGCPauseMillis").length == 2 : "player pause kept, ours not added";
+        String pout = JvmJson.apply(pausey, g1(false, 9, f -> true));
+        String pfirst = pout.substring(0, pout.indexOf("\"w\""));
+        assert pfirst.contains("MaxGCPauseMillis=20") && !pfirst.contains("MaxGCPauseMillis=9") && pfirst.contains("-XX:+UseG1GC") : "player pause kept, G1 still switched: " + pfirst;
     }
 
     static void twoEditsStableOrder() {
@@ -131,6 +139,43 @@ final class JvmFlagsTest {
         assert !f1.equals(JvmFlags.fingerprint(jar)) : "a changed file changes the fingerprint";
         assert JvmFlags.nextAot(true, false, false, JvmFlags.Aot.USE, false) == JvmFlags.Aot.RECORD;
         Files.delete(jar); Files.delete(d);
+    }
+
+    static void aotClasspathNeedsJars() {
+        assert !JvmFlags.classpathJarsOnly("{ \"classpath\" : [ \".\", \"projectzomboid.jar\" ] }") : "the stock classpath holds a directory";
+        assert JvmFlags.classpathJarsOnly("{ \"classpath\" : [ \"projectzomboid.jar\" ] }");
+        assert !JvmFlags.classpathJarsOnly("{ }") && !JvmFlags.classpathJarsOnly(null);
+    }
+
+    static void gcWorksOnG1OnlyArrays() {
+        String stockWin = "{\n\t\"vmArgs\": [\n\t\t\"-Xmx8g\",\n\t\t\"-XX:+UseG1GC\",\n\t\t\"-XX:MaxGCPauseMillis=5\"\n\t]\n}\n";
+        assert JvmJson.apply(stockWin, g1(true, 0, f -> true)).equals(stockWin) : "G1 with the player's own pause target: nothing to add";
+        String bare = stockWin.replace(",\n\t\t\"-XX:MaxGCPauseMillis=5\"", "");
+        String out = JvmJson.apply(bare, g1(true, 0, f -> true));
+        assert out.contains("G1MixedGCCountTarget") && out.contains("MaxGCPauseMillis=5") : "an array that already selects G1 gets the tuned set: " + out;
+    }
+
+    static void playerEqualItemSurvivesUndo() {
+        String base = "{\n\t\"vmArgs\": [\n\t\t\"-XX:+IgnoreUnrecognizedVMOptions\",\n\t\t\"-XX:+UseZGC\"\n\t]\n}\n";
+        String on = JvmJson.apply(base, g1(true, 0, f -> true));
+        assert on.split("\"-XX:\\+IgnoreUnrecognizedVMOptions\"").length == 2 : "not added twice: " + on;
+        String off = JvmJson.apply(on, JvmFlags.gcEdits("stock", 8, 4, false, 0, 25, f -> true));
+        assert off.contains("\"-XX:+IgnoreUnrecognizedVMOptions\"") && off.contains("\"-XX:+UseZGC\"") && !off.contains("pzbutter") : off;
+    }
+
+    static void heapLooksAtWholeFile() {
+        String j = "{\n\t\"vmArgs\": [\n\t\t\"-Xmx8192m\"\n\t],\n\t\"w\": { \"vmArgs\": [ \"-XX:+UseG1GC\" ] }\n}\n";
+        assert JvmJson.apply(j, List.of(JvmJson.heapEdit(32000))).equals(j) : "a player -Xmx anywhere keeps the heap edit out of every array";
+        String none = "{\n\t\"vmArgs\": [\n\t\t\"-XX:+UseG1GC\"\n\t],\n\t\"w\": { \"vmArgs\": [ \"-XX:+UseG1GC\" ] }\n}\n";
+        String on = JvmJson.apply(none, List.of(JvmJson.heapEdit(32000)));
+        assert on.contains("-Xmx16000m");
+        assert JvmJson.apply(on, List.of(JvmJson.heapEdit(32000))).equals(on) : "our own heap items do not count as the player's";
+    }
+
+    static void flagsKnownToThisJvm() {
+        for (String f : JvmFlags.STEADY) assert JvmFlags.knownFlag(f.replaceAll("^-XX:[+-]?", "").replaceAll("=.*", "")) : f;
+        assert JvmFlags.knownFlag("AOTCache") && JvmFlags.knownFlag("AOTCacheOutput");
+        assert !JvmFlags.knownFlag("NoSuchFlagAtAll");
     }
 
     // ---- jitMode ----
