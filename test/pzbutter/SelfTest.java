@@ -72,6 +72,12 @@ public final class SelfTest {
         LuaUiTest.run();
         UiRetainTest.run();
         PipeTest.run();
+        PlayerLosTest.run();
+        SkinPreTest.run();
+        SepBatchTest.run();
+        PostBatchTest.run();
+        CallbackPurityTest.run();
+        ActionBatchTest.run();
         SoundTest.run();
         WorldTest.run();
         WorldIoTest.run();

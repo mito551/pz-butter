@@ -87,7 +87,7 @@ final class WorkerTest {
 
     static void preloadDecideAot() {
         WorkerList l = WorkerList.parse("revision r1\nclass a.B\n");
-        assert Preload.decide("r1", l, 4, true, true, List.of("-XX:AOTCache=x.aot"), true, Set.of()).reason().equals("AOT cache -XX:AOTCache=x.aot");
+        assert Preload.decide("r1", l, 4, true, true, List.of("-XX:AOTCache=x.aot"), true, Set.of()).install() : "a cache alone does not stop the preload";
         assert Preload.decide("r1", l, 4, true, true, List.of("-XX:AOTMode=off"), true, Set.of()).install();
     }
 

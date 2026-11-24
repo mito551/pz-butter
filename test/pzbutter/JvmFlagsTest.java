@@ -22,6 +22,7 @@ final class JvmFlagsTest {
         aotHarnessLoose();
         aotChangedFilesRerecord();
         aotClasspathNeedsJars();
+        unsignedCopy();
         gcWorksOnG1OnlyArrays();
         playerEqualItemSurvivesUndo();
         heapLooksAtWholeFile();
@@ -34,7 +35,8 @@ final class JvmFlagsTest {
         goodCopyOnlyForOurFiles();
         directiveJsonExcludesC2();
         appliedOnce();
-        c2idleNonLinuxNoop();
+        c2idleNonLinuxInert();
+        c2idleLateThreads();
         failureLeavesJit();
         System.out.println("JvmFlagsTest ok");
     }
@@ -117,11 +119,16 @@ final class JvmFlagsTest {
         assert JvmFlags.nextAot(true, false, false, R, false) == U : "the record launch writes the cache when it exits";
         assert JvmFlags.nextAot(true, false, false, U, true) == U;
         assert JvmFlags.nextAot(true, false, false, U, false) == R : "cache missing or stale: record again";
+        assert JvmFlags.cacheGood(true, U, Boolean.TRUE) && JvmFlags.cacheGood(true, U, null) && JvmFlags.cacheGood(true, L, Boolean.FALSE);
+        assert !JvmFlags.cacheGood(true, U, Boolean.FALSE) : "a use launch the JVM ran without its cache: record again";
+        assert !JvmFlags.cacheGood(false, U, Boolean.TRUE);
         assert JvmFlags.nextAot(false, false, false, U, true) == L;
         Path c = Path.of("/x/client.aot");
-        assert JvmFlags.aotEdit(R, c, true).add().equals(List.of("-XX:AOTCacheOutput=" + c, "-XX:-AOTClassLinking"));
-        assert JvmFlags.aotEdit(U, c, true).add().equals(List.of("-XX:AOTCache=" + c));
-        assert JvmFlags.aotEdit(JvmFlags.Aot.LOOSE, c, true).add().isEmpty();
+        String cp = "-Djava.class.path=projectzomboid.jar";
+        assert JvmFlags.aotEdit(R, c, true, "projectzomboid.jar").add().equals(List.of(cp, "-XX:AOTCacheOutput=" + c, "-XX:-AOTClassLinking"));
+        assert JvmFlags.aotEdit(U, c, true, "projectzomboid.jar").add().equals(List.of(cp, "-XX:AOTCache=" + c));
+        assert JvmFlags.aotEdit(JvmFlags.Aot.LOOSE, c, true, "projectzomboid.jar").add().isEmpty();
+        assert JvmFlags.aotEdit(U, c, true, "x.jar").playerHas().test("-Djava.class.path=mine.jar") : "a player's own classpath override keeps us out";
     }
 
     static void aotForeignArgsOff() {
@@ -147,10 +154,61 @@ final class JvmFlagsTest {
         Files.delete(jar); Files.delete(d);
     }
 
-    static void aotClasspathNeedsJars() {
-        assert !JvmFlags.classpathJarsOnly("{ \"classpath\" : [ \".\", \"projectzomboid.jar\" ] }") : "the stock classpath holds a directory";
-        assert JvmFlags.classpathJarsOnly("{ \"classpath\" : [ \"projectzomboid.jar\" ] }");
-        assert !JvmFlags.classpathJarsOnly("{ }") && !JvmFlags.classpathJarsOnly(null);
+    static void aotClasspathNeedsJars() throws Exception {
+        String sep = java.io.File.pathSeparator;
+        assert "projectzomboid.jar".equals(JvmFlags.aotClasspath("{ \"classpath\" : [ \".\", \"projectzomboid.jar\" ] }")) : "the stock '.' is dropped";
+        assert ("a.jar" + sep + "b.jar").equals(JvmFlags.aotClasspath("{ \"classpath\" : [ \"a.jar\", \"b.jar\" ] }"));
+        assert JvmFlags.aotClasspath("{ \"classpath\" : [ \"projectzomboid.jar\", \"classes\" ] }") == null : "another directory: off";
+        assert JvmFlags.aotClasspath("{ \"classpath\" : [ \".\" ] }") == null && JvmFlags.aotClasspath("{ }") == null && JvmFlags.aotClasspath(null) == null;
+        Path g = Files.createTempDirectory("game");
+        try {
+            Files.createDirectories(g.resolve("media/x")); Files.writeString(g.resolve("media/x/A.class"), "");
+            assert !JvmFlags.looseClasses(g) : "class files under media are game data, not code on '.'";
+            Files.createDirectories(g.resolve("zombie/core")); Files.writeString(g.resolve("zombie/core/Core.class"), "");
+            assert JvmFlags.looseClasses(g) : "a loose override needs '.': aotCache stays off";
+        } finally {
+            try (var w = Files.walk(g)) { w.sorted(java.util.Comparator.reverseOrder()).forEach(p -> p.toFile().delete()); }
+        }
+    }
+
+    static void unsignedCopy() throws Exception {
+        assert UnsignedJar.isSignatureFile("META-INF/PROJECTZ.SF") && UnsignedJar.isSignatureFile("META-INF/projectz.ec") && UnsignedJar.isSignatureFile("META-INF/X.RSA");
+        assert !UnsignedJar.isSignatureFile("META-INF/MANIFEST.MF") && !UnsignedJar.isSignatureFile("META-INF/versions/9/a.SF") && !UnsignedJar.isSignatureFile("a/B.SF");
+        Path copy = Path.of("/x/game-unsigned.jar");
+        String sep = java.io.File.pathSeparator;
+        assert UnsignedJar.swap("projectzomboid.jar", "projectzomboid.jar", copy).equals(copy.toString());
+        assert UnsignedJar.swap("a.jar" + sep + "projectzomboid.jar", "projectzomboid.jar", copy).equals("a.jar" + sep + copy);
+        Path d = Files.createTempDirectory("unsig");
+        try {
+            Path src = d.resolve("g.jar"), dst = d.resolve("out/game-unsigned.jar");
+            writeJar(src, "one");
+            assert UnsignedJar.usable(src, dst, null) : "built";
+            assert jarNames(dst).equals(List.of("META-INF/MANIFEST.MF", "a/B.class")) : jarNames(dst);
+            assert jarNames(src).contains("META-INF/X.SF") : "the original is untouched";
+            long t = Files.getLastModifiedTime(dst).toMillis();
+            Thread.sleep(20);
+            assert UnsignedJar.usable(src, dst, null) && Files.getLastModifiedTime(dst).toMillis() == t : "current copy is not rebuilt";
+            writeJar(src, "two two");
+            assert !UnsignedJar.usable(src, dst, "x" + sep + dst) : "stale and this JVM runs from it: not replaced";
+            assert Files.getLastModifiedTime(dst).toMillis() == t;
+            assert UnsignedJar.usable(src, dst, "projectzomboid.jar") : "stale, not running from it: rebuilt";
+            assert jarNames(dst).equals(List.of("META-INF/MANIFEST.MF", "a/B.class"));
+            assert !Files.exists(dst.resolveSibling("game-unsigned.jar.tmp"));
+            Files.writeString(src, "not a zip");
+            assert !UnsignedJar.usable(src, dst, null) : "a broken jar is no copy";
+        } finally {
+            try (var w = Files.walk(d)) { w.sorted(java.util.Comparator.reverseOrder()).forEach(p -> p.toFile().delete()); }
+        }
+    }
+
+    private static void writeJar(Path f, String body) throws Exception {
+        try (var o = new java.util.jar.JarOutputStream(Files.newOutputStream(f))) {
+            for (String n : List.of("META-INF/MANIFEST.MF", "META-INF/X.SF", "META-INF/X.EC", "a/B.class")) { o.putNextEntry(new java.util.zip.ZipEntry(n)); o.write(body.getBytes()); o.closeEntry(); }
+        }
+    }
+
+    private static List<String> jarNames(Path f) throws Exception {
+        try (var z = new java.util.zip.ZipFile(f.toFile())) { return z.stream().map(java.util.zip.ZipEntry::getName).sorted().toList(); }
     }
 
     static void gcWorksOnG1OnlyArrays() {
@@ -203,6 +261,7 @@ final class JvmFlagsTest {
         try {
             assert JvmPreflight.ok(List.of("-XX:AOTCacheOutput=/x/y.aot"), List.of()) : "jar only: a cache can be made";
             assert !JvmPreflight.ok(List.of("-XX:AOTCacheOutput=/x/y.aot"), List.of(dir.toString())) : "a directory on the classpath: no AOT cache";
+            assert JvmPreflight.ok(List.of("-Djava.class.path=" + jar, "-XX:AOTCacheOutput=/x/y.aot"), List.of(dir.toString())) : "our override replaces the launcher classpath";
         } finally { JvmPreflight.selfJar = null; Files.delete(dir.resolve("f.txt")); Files.delete(dir); Files.delete(jar); }
     }
 
@@ -263,13 +322,34 @@ final class JvmFlagsTest {
         JitGovernor.resetForTest();
     }
 
-    static void c2idleNonLinuxNoop() throws Exception {
+    static void c2idleNonLinuxInert() throws Exception {
+        boolean threw = false;
+        try { JitGovernor.checkLinux("Windows 10"); } catch (JitGovernor.Inert e) { threw = true; }
+        assert threw : "a Windows JVM (Proton) is inert";
+        JitGovernor.checkLinux("Linux");
+        JitGovernor.resetForTest();
+        assert !JitGovernor.apply("c2idle", 8, () -> {}, () -> { throw new JitGovernor.Inert("not a Linux JVM"); }) : "inert is not applied";
+        JitGovernor.resetForTest();
+    }
+
+    static void c2idleLateThreads() throws Exception {
         Path d = Files.createTempDirectory("proc");
-        Path t1 = Files.createDirectory(d.resolve("101")), t2 = Files.createDirectory(d.resolve("102")), bad = Files.createDirectory(d.resolve("self"));
-        Files.writeString(t1.resolve("comm"), "C2 CompilerThre\n"); Files.writeString(t2.resolve("comm"), "main\n");
-        assert JitGovernor.c2Threads(d).equals(List.of(101)) : JitGovernor.c2Threads(d);
-        for (Path p : List.of(t1.resolve("comm"), t2.resolve("comm"))) Files.delete(p);
-        Files.delete(t1); Files.delete(t2); Files.delete(bad); Files.delete(d);
+        try {
+            Files.writeString(Files.createDirectory(d.resolve("101")).resolve("comm"), "C2 CompilerThre\n");
+            Files.writeString(Files.createDirectory(d.resolve("102")).resolve("comm"), "main\n");
+            Files.createDirectory(d.resolve("self"));
+            assert JitGovernor.c2Threads(d).equals(List.of(101)) : JitGovernor.c2Threads(d);
+            java.util.Set<Integer> done = new java.util.HashSet<>();
+            List<Integer> set = new java.util.ArrayList<>();
+            assert JitGovernor.idleNew(d, done, t -> set.add(t)) == 1 && set.equals(List.of(101));
+            Files.writeString(Files.createDirectory(d.resolve("103")).resolve("comm"), "C2 CompilerThre\n");
+            assert JitGovernor.idleNew(d, done, t -> set.add(t)) == 1 && set.equals(List.of(101, 103)) : "a late C2 thread is set once: " + set;
+            assert JitGovernor.idleNew(d, done, t -> set.add(t)) == 0 : "nothing new, nothing set";
+            Files.writeString(Files.createDirectory(d.resolve("104")).resolve("comm"), "C2 CompilerThre\n");
+            assert JitGovernor.idleNew(d, done, t -> false) == 0 : "a refused thread does not count";
+        } finally {
+            try (var w = Files.walk(d)) { w.sorted(java.util.Comparator.reverseOrder()).forEach(p -> p.toFile().delete()); }
+        }
     }
 
     static void failureLeavesJit() {

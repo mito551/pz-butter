@@ -58,6 +58,11 @@ FrameBatch
 AnimBatch
 UpdateBatch
 PipeBatch
+PlayerLos
+SkinPre
+SepBatch
+PostBatch
+ActionBatch
 LuaFiles
 LogDedupe
 LogPatches.initQuiet

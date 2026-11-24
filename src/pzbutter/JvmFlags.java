@@ -5,6 +5,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.function.Predicate;
 
 /**
@@ -105,6 +106,20 @@ final class JvmFlags {
         return cacheOk ? Aot.USE : Aot.RECORD;
     }
 
+    /**
+     * fileOk: the cache file and its fingerprint are there. A use launch whose JVM runs without sharing rejected the cache (another
+     * classpath, a JVM update): not good. used null = cannot tell, trust the file.
+     */
+    static boolean cacheGood(boolean fileOk, Aot running, Boolean used) {
+        return fileOk && !(running == Aot.USE && Boolean.FALSE.equals(used));
+    }
+
+    /** Whether this JVM maps a CDS/AOT archive (jdk.internal.misc, exported by the stock launcher flags); null when it cannot be read. */
+    static Boolean sharingOn() {
+        try { return (Boolean) Class.forName("jdk.internal.misc.CDS").getMethod("isUsingArchive").invoke(null); }
+        catch (Throwable t) { return null; }
+    }
+
     static boolean aotFlag(String a) {
         return a.startsWith("-XX:AOT") || a.startsWith("-XX:+AOT") || a.startsWith("-XX:-AOT") || a.startsWith("-XX:SharedArchiveFile") || a.startsWith("-XX:ArchiveClassesAtExit");
     }
@@ -125,25 +140,51 @@ final class JvmFlags {
         return b.toString();
     }
 
-    static JvmJson.Edit aotEdit(Aot next, Path cache, boolean noIndy) {
+    /** cp: the jar-only classpath that replaces the launcher's (the JVM takes the last -Djava.class.path). */
+    static JvmJson.Edit aotEdit(Aot next, Path cache, boolean noIndy, String cp) {
         if (next == Aot.LOOSE) return new JvmJson.Edit("aot", List.of(), a -> false);
         List<String> add = new ArrayList<>();
+        add.add("-Djava.class.path=" + cp);
         add.add(next == Aot.RECORD ? "-XX:AOTCacheOutput=" + cache : "-XX:AOTCache=" + cache);
         if (noIndy && next == Aot.RECORD) add.add("-XX:-AOTClassLinking");
-        return new JvmJson.Edit("aot", add, JvmFlags::aotFlag);
+        return new JvmJson.Edit("aot", add, a -> aotFlag(a) || a.startsWith("-Djava.class.path="));
     }
 
     // ---- all of them ----
 
-    /** Paths the aot step needs; null members mean it cannot run (then it only undoes). */
+    /** Paths the aot step needs; null members mean it cannot run (then it only undoes). installed[0] is the game jar (its folder is the game's). */
     record AotPaths(Path dir, Path... installed) {}
 
-    /** True when every classpath entry of the launcher json is a jar: a directory (the stock ".") makes the JVM refuse to create an AOT cache and stop. */
-    static boolean classpathJarsOnly(String json) {
-        List<String> cp = classpath(json);
-        if (cp.isEmpty()) return false;
-        for (String v : cp) if (!v.endsWith(".jar")) return false;
-        return true;
+    /**
+     * The launcher classpath without the stock "." (a directory makes the JVM refuse to create an AOT cache and stop), joined for a
+     * -Djava.class.path override; null when nothing or another directory is left.
+     */
+    static String aotClasspath(String json) {
+        List<String> cp = new ArrayList<>(classpath(json));
+        cp.remove(".");
+        if (cp.isEmpty()) return null;
+        for (String v : cp) if (!v.endsWith(".jar")) return null;
+        return String.join(java.io.File.pathSeparator, cp);
+    }
+
+    private static final Set<String> GAME_DATA = Set.of("media", "mods", "Workshop", "jre", "jre64", "natives", "launcher", "license", "steamapps");
+
+    /** True when the game folder holds class files outside its data folders: something loads code through ".", which the override drops. */
+    static boolean looseClasses(Path game) throws java.io.IOException {
+        boolean[] hit = {false};
+        Files.walkFileTree(game, java.util.EnumSet.noneOf(java.nio.file.FileVisitOption.class), 12, new java.nio.file.SimpleFileVisitor<>() {
+            @Override public java.nio.file.FileVisitResult preVisitDirectory(Path d, java.nio.file.attribute.BasicFileAttributes a) {
+                return !d.equals(game) && game.equals(d.getParent()) && GAME_DATA.contains(d.getFileName().toString())
+                    ? java.nio.file.FileVisitResult.SKIP_SUBTREE : java.nio.file.FileVisitResult.CONTINUE;
+            }
+            @Override public java.nio.file.FileVisitResult visitFile(Path f, java.nio.file.attribute.BasicFileAttributes a) {
+                if (!f.getFileName().toString().endsWith(".class")) return java.nio.file.FileVisitResult.CONTINUE;
+                hit[0] = true;
+                return java.nio.file.FileVisitResult.TERMINATE;
+            }
+            @Override public java.nio.file.FileVisitResult visitFileFailed(Path f, java.io.IOException e) { return java.nio.file.FileVisitResult.CONTINUE; }
+        });
+        return hit[0];
     }
 
     /** The launcher json's classpath entries (empty when absent). */
@@ -186,7 +227,14 @@ final class JvmFlags {
             Path cache = aot.dir().resolve("client.aot"), state = cache.resolveSibling("client.aot.state");
             if (!on) return undo("aot");
             if (!knownFlag("AOTCache") || !knownFlag("AOTCacheOutput")) { Log.say("aotCache: this JVM has no AOT cache flags"); return undo("aot"); }
-            if (!classpathJarsOnly(json)) { Log.say("aotCache: off, the launcher classpath holds a directory (the JVM cannot create an AOT cache with one)"); return undo("aot"); }
+            String cp = aotClasspath(json);
+            if (cp == null) { Log.say("aotCache: off, the launcher classpath holds a directory besides '.' (the JVM cannot create an AOT cache with one)"); return undo("aot"); }
+            if (looseClasses(aot.installed()[0].getParent())) { Log.say("aotCache: off, the game folder holds loose class files (they load through '.', which the cache form drops)"); return undo("aot"); }
+            if (Settings.flag("aotUnsigned")) {
+                Path game = aot.installed()[0], copy = aot.dir().resolve("game-unsigned.jar");
+                if (!UnsignedJar.usable(game, copy, System.getProperty("java.class.path"))) return undo("aot");
+                cp = UnsignedJar.swap(cp, game.getFileName().toString(), copy);
+            }
             Aot running = Aot.LOOSE;
             for (String a : java.lang.management.ManagementFactory.getRuntimeMXBean().getInputArguments()) {
                 if (a.startsWith("-XX:AOTCacheOutput=")) running = Aot.RECORD;
@@ -200,12 +248,14 @@ final class JvmFlags {
                 if (st.length > 0 && st[0].equals(fp)) tries = st.length > 1 ? Integer.parseInt(st[1].trim()) : 0;
             }
             if (running == Aot.RECORD) tries++;
-            boolean ok = Files.isRegularFile(cache) && tries >= 0 && Files.isRegularFile(state) && Files.readString(state).startsWith(fp);
+            boolean fileOk = Files.isRegularFile(cache) && tries >= 0 && Files.isRegularFile(state) && Files.readString(state).startsWith(fp);
+            boolean ok = cacheGood(fileOk, running, running == Aot.USE ? sharingOn() : null);
+            if (fileOk && !ok) Log.say("aotCache: this launch ran without the cache (the JVM rejected it), recording again");
             if (ok && running == Aot.USE) tries = 0;
             Files.writeString(state, fp + "\n" + tries);
             if (!ok) { try { Files.deleteIfExists(cache); } catch (java.io.IOException io) { /* mapped on Windows: the next loose launch deletes it */ } }
-            if (tries >= MAX_RECORDS) { Log.say("aotCache: " + tries + " record launches wrote no cache (the game must exit through System.exit); off until a game file changes"); return undo("aot"); }
-            return aotEdit(nextAot(true, foreignAot(json), System.getProperty("pzbutter.harness") != null, running, ok), cache, Settings.flag("aotNoIndy"));
+            if (tries >= MAX_RECORDS) { Log.say("aotCache: " + tries + " record launches gave no usable cache (no normal exit, or the JVM rejected it each time); off until a game file changes"); return undo("aot"); }
+            return aotEdit(nextAot(true, foreignAot(json), System.getProperty("pzbutter.harness") != null, running, ok), cache, Settings.flag("aotNoIndy"), cp);
         } catch (Throwable ex) {
             Log.say("aotCache: left alone: " + ex);
             return undo("aot");

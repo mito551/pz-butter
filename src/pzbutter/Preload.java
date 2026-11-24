@@ -36,11 +36,7 @@ final class Preload {
         if (!instrumentationPresent) return no("no ZombieBuddy Instrumentation");
         if (list == null) return no("no list for revision " + gameRevision);
         if (!list.revision().equals(gameRevision)) return no("revision " + gameRevision + " != list " + list.revision());
-        for (String a : jvmArgs) {
-            if (a.startsWith("-XX:AOTCache") || a.startsWith("-XX:SharedArchiveFile")
-                    || (a.startsWith("-XX:AOTMode=") && !a.equals("-XX:AOTMode=off")))
-                return no("AOT cache " + a);
-        }
+        // An AOT/CDS cache is no reason on its own: a class it preloads is caught below, and install() checks every listed class's marker.
         for (String c : list.classes())
             if (loadedClassNames.contains(c)) return no(c + " loaded before the preload");
         return new Decision(true, "");

@@ -129,6 +129,7 @@ public final class AnimBatch {
             Access a = access;
             if (a == null || !a.claim(p)) return;   // two queue entries for one player: only one worker runs it
             a.bones(p, a.dt(p));
+            SkinPre.after(p);
         } catch (Throwable t) {
             errors.add(new Failure(p, t));
         }
