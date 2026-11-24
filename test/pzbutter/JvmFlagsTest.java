@@ -30,6 +30,8 @@ final class JvmFlagsTest {
         preflightSeesAotClasspathDirectory();
         preflightDropsOnlyTheBadEdit();
         lastKnownGoodKept();
+        sideFromCommandLine();
+        goodCopyOnlyForOurFiles();
         directiveJsonExcludesC2();
         appliedOnce();
         c2idleNonLinuxNoop();
@@ -228,6 +230,20 @@ final class JvmFlagsTest {
             String once = Files.readString(f);
             JvmJson.run(f, List.of(new JvmJson.Edit("x", List.of(), a -> false)));
             assert Files.readString(good).equals(once) : "the next run keeps what it found, our edit included, because that launch started";
+        } finally { Files.deleteIfExists(f); Files.deleteIfExists(good); Files.deleteIfExists(bak); }
+    }
+
+    static void sideFromCommandLine() {
+        assert Side.serverCommand("zombie.network.GameServer -servername x") && !Side.serverCommand("zombie.gameStates.MainScreenState") && !Side.serverCommand(null);
+    }
+
+    static void goodCopyOnlyForOurFiles() throws Exception {
+        Path f = Files.createTempFile("pz64", ".json");
+        Path good = f.resolveSibling(f.getFileName() + ".pzbutter.good"), bak = f.resolveSibling(f.getFileName() + ".pzbutter.bak");
+        try {
+            Files.writeString(f, ZGC);
+            JvmJson.run(f, List.of(new JvmJson.Edit("x", List.of(), a -> false)));
+            assert !Files.exists(good) : "jvmJson off and nothing of ours in the file: nothing is written";
         } finally { Files.deleteIfExists(f); Files.deleteIfExists(good); Files.deleteIfExists(bak); }
     }
 

@@ -195,7 +195,7 @@ final class JvmJson {
         try {
             if (!Files.isRegularFile(file)) return false;
             String old = Files.readString(file), nu = apply(old, edits);
-            keepGood(file, old);
+            if (System.getProperty("pzbutter.harness") == null && ours(old, edits)) keepGood(file, old);
             if (nu == old) return false;
             nu = apply(old, checked(old, edits));
             if (nu.equals(old)) return false;
@@ -206,6 +206,12 @@ final class JvmJson {
             Log.say("jvmJson: " + file.getFileName() + " left alone: " + e);
             return false;
         }
+    }
+
+    /** Only a file we edit (or may edit now) is worth a last-known-good copy: one of our markers is in it, or an edit adds something. */
+    private static boolean ours(String text, List<Edit> edits) {
+        for (Edit e : edits) if (!e.add().isEmpty() || text.contains("\"" + e.markerPrefix())) return true;
+        return false;
     }
 
     /** The file as it stands started this JVM, so it is good: keep it beside the file as the last known good copy. */

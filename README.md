@@ -48,7 +48,7 @@ If Butter Smooth Frames patches your mod or - god forbid - contains your code - 
 
 **How do I turn one feature off?** Set its key to `false` in `~/Zomboid/PZButter.properties` (read once at start), or use Options > Mods. `enabled=false` turns everything off and the game runs stock.
 
-**Can I run it with PZ Optimization, Tempo or another optimizer?** You can, but their patches can overlap. Set `modCompat=report` to list the overlaps in the console; `auto` switches off the overlapping Butter Smooth Frames patch.
+**Can I run it with PZ Optimization, Tempo or another optimizer?** You can, but their patches can overlap. Set `modCompat=report` to list the overlaps in the console; `auto` switches off the overlapping Butter Smooth Frames patch. The report covers the ZombieBuddy patches only: the class-file rewrites of the PZO-inspired keys are not listed there and `auto` cannot switch them off.
 
 **How are the numbers measured?** Every frame is timed (`frames.out`) and each feature is judged by an A/B run of a scripted scene, comparing p50, p99 and 1% low frame times plus boot and load time, not by feel. A feature is on by default only if it is a clear win or the tradeoff holds up in testing.
 

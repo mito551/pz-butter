@@ -13,7 +13,7 @@ import java.util.function.BiFunction;
 final class Rewrites {
     record R(String key, String cls, boolean addsFields, BiFunction<byte[], ClassLoader, byte[]> fn) {
         boolean enabled() {
-            if (cls.equals(BootRewrites.GS)) return Settings.enabled;   // GameServer is being defined: Settings.flag would resolve Side, which loads GameServer again (the hook checks the key at run time)
+            if (cls.equals(BootRewrites.GS)) return Settings.enabled && "true".equalsIgnoreCase(String.valueOf(Settings.raw("luaPrecompile")).trim());   // GameServer is being defined: Settings.flag would resolve Side, which loads GameServer again (the hook checks the key at run time)
             return switch (key) {
                 case "lightingBudget" -> Settings.enabled && Settings.num("lightingBudget", 0, 0, 1000) > 0 || Settings.flag("lightInfoChunkGate");
                 case "renderChunkTopUp" -> Settings.enabled && Settings.num(key, 0, 0, 100000) > 0;

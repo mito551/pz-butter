@@ -241,10 +241,10 @@ final class PipeTest {
     }
 
     static void forcedWithBatch() {
-        Settings.load(SelfTest.write("enabled=true\nphysicsDefer=false\n"));
+        Settings.load(SelfTest.write("enabled=true\n"));
         Defer f = new Defer(id -> new int[] {0, 1});
         UpdateBatch.run(objs(1, 1), 2, null, f);
-        assert f.log.stream().noneMatch(x -> x.startsWith("inplace")) : "the queue does not look at the physicsDefer key: " + f.log;
+        assert f.log.stream().noneMatch(x -> x.startsWith("inplace")) : "the queue has no physicsDefer key: " + f.log;
         Settings.load(SelfTest.write("enabled=true\n"));
     }
 

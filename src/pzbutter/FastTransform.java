@@ -54,7 +54,9 @@ final class FastTransform implements ClassFileTransformer {
                 if (r.addsFields() && redefining != null && !ADDED.contains(id)) { status.put(r.key(), "failed: loaded before premain"); continue; }
                 try {
                     byte[] o = r.fn().apply(out != null ? out : bytes, l);
-                    status.put(r.key(), o != null ? "on" : "failed: method not found");
+                    String bad = o == null ? null : verifyError(o, l);
+                    if (bad != null) { o = null; Log.say("fastTransform " + r.key() + " " + className + " does not verify, left stock: " + bad); }
+                    status.put(r.key(), bad != null ? "failed: verify" : o != null ? "on" : "failed: method not found");
                     if (o != null) { out = o; applied.add(id); if (r.addsFields()) ADDED.add(id); }
                 } catch (Throwable t) { status.put(r.key(), "failed: " + t); Log.say("fastTransform " + r.key() + " " + t); }
             }
@@ -64,6 +66,14 @@ final class FastTransform implements ClassFileTransformer {
             try { Log.say("fastTransform " + className + " " + t); } catch (Throwable ignored) {}
             return null;
         }
+    }
+
+    /** The first verifier error of a rewritten class, or null when it verifies (a bad local slot would otherwise show as a VerifyError when the class links, and the game would not boot). */
+    static String verifyError(byte[] cf, ClassLoader l) {
+        try {
+            var errs = WorkerTransform.classFile(l).verify(cf);
+            return errs.isEmpty() ? null : errs.get(0).getMessage();
+        } catch (Throwable t) { return "verify failed: " + t; }
     }
 
     /** Key, class: the rewrites install() knows. */

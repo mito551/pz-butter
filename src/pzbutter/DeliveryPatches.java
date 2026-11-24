@@ -209,7 +209,10 @@ public final class DeliveryPatches {
     /** IngameState.enter exit / exit entry (game thread): reflexBoost. */
     public static void onWorldEnter() { Reflex.enterWorld(); }
 
-    public static void onWorldExit() { try { ChunkSlack.reset(); CenterFirst.reset(); JoinSteps.reset(); ChunkDump.reset(); LightQueue.reset(); ZoomRetain.reset(); TranslucentOrder.reset(); TreeLazy.reset(); PuddleCache.reset(); RenderPrep.reset(); AtlasBatch.reset(); RenderPrewarm.reset(); } catch (Throwable t) { /* optimisation only */ } try { SlackWork.reset(); } catch (Throwable t) { SlackWork.guard.fail(t); } try { Reflex.exitWorld(); } catch (Throwable t) { Reflex.boostGuard.fail(t); } Quality.onMainMenu(); }
+    /** One world-exit reset: a throw here must not skip the others (stale per-world state would carry into the next world). */
+    private static void quiet(Runnable r) { try { r.run(); } catch (Throwable t) { /* optimisation only */ } }
+
+    public static void onWorldExit() { quiet(ChunkSlack::reset); quiet(CenterFirst::reset); quiet(JoinSteps::reset); quiet(ChunkDump::reset); quiet(LightQueue::reset); quiet(ZoomRetain::reset); quiet(TranslucentOrder::reset); quiet(TreeLazy::reset); quiet(PuddleCache::reset); quiet(RenderPrep::reset); quiet(AtlasBatch::reset); quiet(RenderPrewarm::reset); try { SlackWork.reset(); } catch (Throwable t) { SlackWork.guard.fail(t); } try { Reflex.exitWorld(); } catch (Throwable t) { Reflex.boostGuard.fail(t); } Quality.onMainMenu(); }
 
     /** SpriteRenderer.pushFrameDown entry (game thread). */
     public static void onPush() {
