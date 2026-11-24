@@ -1,7 +1,7 @@
 -- LW-1 microbenchmark: inTheWay cost per call over a 500-zombie world (3 near the corridor).
--- Usage: luajit bench/lua/livingworld_intheway_bench.lua <path to Driving.lua>
+-- Usage: luajit bench/lua/livingworld_intheway_bench.lua <path to Driving/Lanes.lua>
 local WORKSHOP = "/home/mitori/.local/share/Steam/steamapps/workshop/content/108600"
-local ORIG = WORKSHOP .. "/3837614147/mods/LivingWorld/42/media/lua/server/LivingWorld/Driving.lua"
+local ORIG = WORKSHOP .. "/3837614147/mods/LivingWorld/42/media/lua/server/LivingWorld/Driving/Lanes.lua"
 local WARMUP, RUNS, CALLS = 5, 24, 4000
 
 local ZLIST = {}
