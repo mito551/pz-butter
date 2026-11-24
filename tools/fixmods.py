@@ -42,6 +42,7 @@ OVERRIDES = {
         "client/TraitsLogic/ETW_NearbyZombieScanner.lua", "server/TraitsLogic/ETW_Alcoholic.lua",
         "server/TraitsLogic/ETW_EventsOrchestrator.lua", "shared/ETW_CombinedTraitFunctions.lua")},
     "PZButter_ExpandedStorage": {"shared/ExpandedStorage/ExpandedStorage.lua": "ExpandedStorage"},
+    "PZButter_LivingWorld": {"server/LivingWorld/Driving/Lanes.lua": "LivingWorld", "server/LivingWorld/ZombieGrid.lua": "LivingWorld"},
     "PZButter_LongTermPreservationExtended": {"server/items/LTPESeedPacketLoot.lua": "LongTermPreservationExtended"},
     "PZButter_QoLCompendium": {"client/qolc_immersive_overlays.lua": "QoLCompendium"},
     "PZButter_ViewpointLivingProps": {"client/ViewpointLivingPropsClocks.lua": "ViewpointLivingProps"},
