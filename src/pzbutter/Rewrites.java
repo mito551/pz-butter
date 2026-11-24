@@ -54,6 +54,14 @@ final class Rewrites {
         ALL.add(new R("actionConditionFast", ZombieRewrites.COND, false, ZombieRewrites::condOperand));
         ALL.add(new R("separateEdgeCache", "zombie/iso/IsoMovingObject", false, ZombieRewrites::separateEdges));
         ALL.add(new R("postupdateParallel", PostRewrites.IMO, false, PostRewrites::move));
+        ALL.add(new R("actionEvalParallel", ActionRewrites.IGC, false, ActionRewrites::split));
+        ALL.add(new R("actionEvalParallel", ActionRewrites.CTX, false, ActionRewrites::context));
+        ALL.add(new R("actionEvalParallel", ActionRewrites.SLOT + "", false, ActionRewrites::slots));
+        ALL.add(new R("actionEvalParallel", ActionRewrites.SLOT + "Bool", false, ActionRewrites::slots));
+        ALL.add(new R("actionEvalParallel", ActionRewrites.SLOT + "Float", false, ActionRewrites::slots));
+        ALL.add(new R("actionEvalParallel", ActionRewrites.SLOT + "Int", false, ActionRewrites::slots));
+        ALL.add(new R("actionEvalParallel", ActionRewrites.SLOT + "String", false, ActionRewrites::slots));
+        ALL.add(new R("actionEvalParallel", ActionRewrites.LUACALL, false, ActionRewrites::luaCall));
         ALL.add(new R("playerLosParallel", "zombie/characters/IsoPlayer", false, ZombieRewrites::losPeek));
         ALL.add(new R("worldgenPatternCache", StreamRewrites.WGU, false, StreamRewrites::canPlace));
         ALL.add(new R("zoneEdgePrefilter", StreamRewrites.ZONE, false, StreamRewrites::zoneEdges));

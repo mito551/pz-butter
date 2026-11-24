@@ -23,14 +23,14 @@ public final class PipePatches {
 
     /** The zombie post-update bucket: postupdateParallel runs the zombies' movement on the workers before the loop. */
     @Patch(className = "zombie.MovingObjectUpdateSchedulerUpdateBucket", methodName = "postupdate", strictMatch = true)
-    @Uses({"postupdateParallel"})
+    @Uses({"postupdateParallel", "actionEvalParallel", "devActionEvalCheck"})
     @On(Threads.Kind.MAIN)
     public static class PostBucket {
         @Patch.OnEnter
-        public static void enter(@Patch.This Object self, @Patch.Argument(0) int frame) { PostBatch.prepare(self, frame); }
+        public static void enter(@Patch.This Object self, @Patch.Argument(0) int frame) { PostBatch.prepare(self, frame); ActionBatch.begin(); }
 
         @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
-        public static void exit() { PostBatch.finish(); }
+        public static void exit() { ActionBatch.flush(); PostBatch.finish(); }
     }
 
     /** IsoMovingObject.postupdate (the movement body): skipped for a zombie whose movement a worker already did. */

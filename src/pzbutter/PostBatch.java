@@ -40,6 +40,11 @@ public final class PostBatch {
         if (CTX.get().in) throw BAIL;
     }
 
+    /** A batch task of another feature (ActionBatch) marks its thread so that hazard() bails there too. */
+    static void enterTask() { CTX.get().in = true; }
+    static void leaveTask() { CTX.get().in = false; }
+    static boolean inTask() { return CTX.get().in; }
+
     private static final VarHandle STOCK_TEMPO = stockTempo();
 
     private static VarHandle stockTempo() {

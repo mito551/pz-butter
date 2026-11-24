@@ -62,6 +62,7 @@ PlayerLos
 SkinPre
 SepBatch
 PostBatch
+ActionBatch
 LuaFiles
 LogDedupe
 LogPatches.initQuiet

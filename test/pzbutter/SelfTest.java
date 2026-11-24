@@ -77,6 +77,7 @@ public final class SelfTest {
         SepBatchTest.run();
         PostBatchTest.run();
         CallbackPurityTest.run();
+        ActionBatchTest.run();
         SoundTest.run();
         WorldTest.run();
         WorldIoTest.run();
