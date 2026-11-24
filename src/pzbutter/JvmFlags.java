@@ -106,6 +106,20 @@ final class JvmFlags {
         return cacheOk ? Aot.USE : Aot.RECORD;
     }
 
+    /**
+     * fileOk: the cache file and its fingerprint are there. A use launch whose JVM runs without sharing rejected the cache (another
+     * classpath, a JVM update): not good. used null = cannot tell, trust the file.
+     */
+    static boolean cacheGood(boolean fileOk, Aot running, Boolean used) {
+        return fileOk && !(running == Aot.USE && Boolean.FALSE.equals(used));
+    }
+
+    /** Whether this JVM maps a CDS/AOT archive (jdk.internal.misc, exported by the stock launcher flags); null when it cannot be read. */
+    static Boolean sharingOn() {
+        try { return (Boolean) Class.forName("jdk.internal.misc.CDS").getMethod("isUsingArchive").invoke(null); }
+        catch (Throwable t) { return null; }
+    }
+
     static boolean aotFlag(String a) {
         return a.startsWith("-XX:AOT") || a.startsWith("-XX:+AOT") || a.startsWith("-XX:-AOT") || a.startsWith("-XX:SharedArchiveFile") || a.startsWith("-XX:ArchiveClassesAtExit");
     }
@@ -229,11 +243,13 @@ final class JvmFlags {
                 if (st.length > 0 && st[0].equals(fp)) tries = st.length > 1 ? Integer.parseInt(st[1].trim()) : 0;
             }
             if (running == Aot.RECORD) tries++;
-            boolean ok = Files.isRegularFile(cache) && tries >= 0 && Files.isRegularFile(state) && Files.readString(state).startsWith(fp);
+            boolean fileOk = Files.isRegularFile(cache) && tries >= 0 && Files.isRegularFile(state) && Files.readString(state).startsWith(fp);
+            boolean ok = cacheGood(fileOk, running, running == Aot.USE ? sharingOn() : null);
+            if (fileOk && !ok) Log.say("aotCache: this launch ran without the cache (the JVM rejected it), recording again");
             if (ok && running == Aot.USE) tries = 0;
             Files.writeString(state, fp + "\n" + tries);
             if (!ok) { try { Files.deleteIfExists(cache); } catch (java.io.IOException io) { /* mapped on Windows: the next loose launch deletes it */ } }
-            if (tries >= MAX_RECORDS) { Log.say("aotCache: " + tries + " record launches wrote no cache (the game must exit through System.exit); off until a game file changes"); return undo("aot"); }
+            if (tries >= MAX_RECORDS) { Log.say("aotCache: " + tries + " record launches gave no usable cache (no normal exit, or the JVM rejected it each time); off until a game file changes"); return undo("aot"); }
             return aotEdit(nextAot(true, foreignAot(json), System.getProperty("pzbutter.harness") != null, running, ok), cache, Settings.flag("aotNoIndy"), cp);
         } catch (Throwable ex) {
             Log.say("aotCache: left alone: " + ex);

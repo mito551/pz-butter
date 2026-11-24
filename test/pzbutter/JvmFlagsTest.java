@@ -118,6 +118,9 @@ final class JvmFlagsTest {
         assert JvmFlags.nextAot(true, false, false, R, false) == U : "the record launch writes the cache when it exits";
         assert JvmFlags.nextAot(true, false, false, U, true) == U;
         assert JvmFlags.nextAot(true, false, false, U, false) == R : "cache missing or stale: record again";
+        assert JvmFlags.cacheGood(true, U, Boolean.TRUE) && JvmFlags.cacheGood(true, U, null) && JvmFlags.cacheGood(true, L, Boolean.FALSE);
+        assert !JvmFlags.cacheGood(true, U, Boolean.FALSE) : "a use launch the JVM ran without its cache: record again";
+        assert !JvmFlags.cacheGood(false, U, Boolean.TRUE);
         assert JvmFlags.nextAot(false, false, false, U, true) == L;
         Path c = Path.of("/x/client.aot");
         String cp = "-Djava.class.path=projectzomboid.jar";
