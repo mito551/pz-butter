@@ -409,6 +409,7 @@ Off by default until a frame-log test sets a default.
 | `jitMode` | jitMode: tiered = stock; c1play = no C2 compilation after the world starts (fewer compile bursts on 4 cores, about 7 % less fps); c2idle = C2 compiler threads at idle priority (Linux JVM only); auto = c1play at 4 logical cores or fewer. |
 | `playerLosParallel` | The local player's sight pass asks each zombie's square whether the player could see it and can see it. The frame workers answer those questions before the pass, and the pass reads the stored answers; a square whose lighting would be refreshed is asked the stock way. Single player only. Default off. Check with `devLosCheck`. |
 | `skinTransformsPrecompute` | With `animBonesParallel`, the worker that rebuilt a zombie's bones also multiplies the skin matrices of the models that zombie drew last frame, so the draw finds them ready (same matrices as stock, computed earlier on another thread). Default off. |
+| `separateParallel` | Before each update bucket the frame workers scan the zombies' push-apart neighbours (nine squares, solid, same height, not walled off); each zombie then does the push arithmetic itself, at its usual place, from that short list on live positions. Not exact: a neighbour that changed state or a door that opened during the bucket shows one bucket late. Single player only. Default off. Check with `devSepCheck`. |
 
 ### Dev keys
 
@@ -453,3 +454,4 @@ Off by default until a frame-log test sets a default.
 | `devSchedCheck` | Diagnostic: recomputes every object's scheduler level on the game thread and counts differences (0 expected). |
 | `devSchedFillCheck` | Diagnostic: compares every update bucket list with a serial fill of the same levels (0 expected). |
 | `devLosCheck` | Diagnostic for `playerLosParallel`: also asks the stock lighting question and counts differing answers (0 expected). Default off. |
+| `devSepCheck` | Diagnostic for `separateParallel`: scans again on the game thread at each replay and counts the lists that differ. Default off. |

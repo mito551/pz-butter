@@ -74,6 +74,7 @@ public final class SelfTest {
         PipeTest.run();
         PlayerLosTest.run();
         SkinPreTest.run();
+        SepBatchTest.run();
         SoundTest.run();
         WorldTest.run();
         WorldIoTest.run();

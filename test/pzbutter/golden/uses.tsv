@@ -358,6 +358,7 @@ ZombiePatches.StatsGet	statsNoBox
 ZombiePatches.UpdateLos	playerLosFast,entityTiming,playerLosParallel,devLosCheck
 ZombiePatches.VocalsAdd	zombieVocalSet
 ZombiePatches.VocalsTick	zombieVocalSet
-PipePatches.Bucket	entityUpdateParallel
+PipePatches.Bucket	entityUpdateParallel,separateParallel,devSepCheck
+PipePatches.Separate	separateParallel
 PipePatches.Ballistics	entityUpdateParallel
 PipePatches.RagdollVehicle	entityUpdateParallel
