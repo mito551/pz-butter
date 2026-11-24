@@ -61,6 +61,7 @@ PipeBatch
 PlayerLos
 SkinPre
 SepBatch
+PostBatch
 LuaFiles
 LogDedupe
 LogPatches.initQuiet

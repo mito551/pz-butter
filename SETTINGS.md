@@ -410,6 +410,7 @@ Off by default until a frame-log test sets a default.
 | `playerLosParallel` | The local player's sight pass asks each zombie's square whether the player could see it and can see it. The frame workers answer those questions before the pass, and the pass reads the stored answers; a square whose lighting would be refreshed is asked the stock way. Single player only. Default off. Check with `devLosCheck`. |
 | `skinTransformsPrecompute` | With `animBonesParallel`, the worker that rebuilt a zombie's bones also multiplies the skin matrices of the models that zombie drew last frame, so the draw finds them ready (same matrices as stock, computed earlier on another thread). Default off. |
 | `separateParallel` | Before each update bucket the frame workers scan the zombies' push-apart neighbours (nine squares, solid, same height, not walled off); each zombie then does the push arithmetic itself, at its usual place, from that short list on live positions. Not exact: a neighbour that changed state or a door that opened during the bucket shows one bucket late. Single player only. Default off. Check with `devSepCheck`. |
+| `postupdateParallel` | Before each post-update bucket the frame workers run the zombies' movement (collision against walls, stairs, sloped floors, the step to the next square). A zombie whose move would change shared state (change squares' lists, hop a fence, open or hit a door, meet a car, leave the loaded area) is put back and moves the stock way at its turn. Not exact: a worker moves a zombie against the world at the start of the loop, not after the zombies ahead of it. Single player only. Default off. Check with `devPostupdateCheck`. |
 
 ### Dev keys
 
@@ -455,3 +456,4 @@ Off by default until a frame-log test sets a default.
 | `devSchedFillCheck` | Diagnostic: compares every update bucket list with a serial fill of the same levels (0 expected). |
 | `devLosCheck` | Diagnostic for `playerLosParallel`: also asks the stock lighting question and counts differing answers (0 expected). Default off. |
 | `devSepCheck` | Diagnostic for `separateParallel`: scans again on the game thread at each replay and counts the lists that differ. Default off. |
+| `devPostupdateCheck` | Diagnostic for `postupdateParallel`: each worker-moved zombie also runs the stock movement at its turn and the fields are compared; differences are counted in the log. Default off. |

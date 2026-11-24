@@ -345,6 +345,7 @@ final class LuaGate {
             if (PlayerLos.passes > 0) Log.say(PlayerLos.status());
             if (SkinPre.players.sum() > 0) Log.say(SkinPre.status());
             if (SepBatch.buckets > 0) Log.say(SepBatch.status());
+            if (PostBatch.buckets > 0) Log.say(PostBatch.status());
         }
     }
 

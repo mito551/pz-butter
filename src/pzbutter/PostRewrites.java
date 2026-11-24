@@ -1,0 +1,78 @@
+package pzbutter;
+
+import java.lang.classfile.ClassFile;
+import java.lang.classfile.ClassModel;
+import java.lang.classfile.ClassTransform;
+import java.lang.classfile.CodeElement;
+import java.lang.classfile.CodeTransform;
+import java.lang.classfile.MethodModel;
+import java.lang.classfile.Opcode;
+import java.lang.classfile.instruction.FieldInstruction;
+import java.lang.classfile.instruction.InvokeInstruction;
+import java.lang.constant.ClassDesc;
+import java.lang.constant.ConstantDescs;
+import java.lang.constant.MethodTypeDesc;
+import java.util.Set;
+
+/**
+ * Phase K8, {@code postupdateParallel}: class rewrite of {@code zombie.iso.IsoMovingObject}.
+ * <ul>
+ * <li>{@code pzb$move()} is a copy of {@code postupdate()} (the movement body) in which the shared static scratch vector
+ * ({@code tempo}) is read through {@link PostBatch#tempo()} (one per thread) and a {@link PostBatch#hazard()} call stands before every
+ * call that leaves the zombie's own fields (the move between squares' object lists, virtualising the zombie, vehicle resolution,
+ * camera changes).</li>
+ * <li>{@code DoCollide(int)}, {@code checkHitWall()} and {@code ensureOnTile()} get the same hazard call before their own shared-state
+ * calls (special-object collide hooks, fence hop and climb, vaulting, removing the object from the cell's lists).</li>
+ * </ul>
+ * A hazard call does nothing off a batch task, so the stock methods keep their stock behaviour on the game thread.
+ */
+final class PostRewrites {
+    private PostRewrites() {}
+
+    static final String IMO = "zombie/iso/IsoMovingObject";
+    static final String PB = "pzbutter.PostBatch";
+    static final String MOVE = "pzb$move";
+
+    /** Method names whose call ends a batch task (any owner). */
+    static final Set<String> HAZARDS = Set.of("Collided", "checkHitHoppable", "checkBreakHoppable", "checkVaultOver", "setMovingSquare",
+        "virtualizeZombie", "virtualizeAnimal", "resolveCollision", "setInstance", "setCameraCharacter", "Remove");
+
+    private static boolean call(CodeElement e, java.util.function.Predicate<InvokeInstruction> p) { return e instanceof InvokeInstruction i && p.test(i); }
+
+    private static CodeTransform hazards(boolean listRemove, boolean tempo) {
+        ClassDesc pb = ClassDesc.of(PB);
+        return (cb, e) -> {
+            if (call(e, i -> HAZARDS.contains(i.name().stringValue()) || (listRemove && i.owner().asInternalName().equals("java/util/ArrayList") && i.name().equalsString("remove"))))
+                cb.invokestatic(pb, "hazard", MethodTypeDesc.of(ConstantDescs.CD_void));
+            if (tempo && e instanceof FieldInstruction f && f.opcode() == Opcode.GETSTATIC && f.owner().asInternalName().equals(IMO) && f.name().equalsString("tempo")) {
+                cb.invokestatic(pb, "tempo", MethodTypeDesc.of(ClassDesc.of("zombie.iso.Vector2")));
+                return;
+            }
+            cb.with(e);
+        };
+    }
+
+    static byte[] move(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(IMO) || m.methods().stream().anyMatch(x -> x.methodName().equalsString(MOVE))) return null;
+        MethodModel post = find(m, "postupdate", "()V");
+        MethodModel collide = find(m, "DoCollide", "(I)Z"), hit = find(m, "checkHitWall", "()V"), ensure = find(m, "ensureOnTile", "()V");
+        if (post == null || collide == null || hit == null || ensure == null || post.code().isEmpty()) return null;
+        if (post.code().get().elementList().stream().noneMatch(e -> e instanceof FieldInstruction f && f.name().equalsString("tempo"))) return null;
+        ClassFile cf = WorkerTransform.classFile(loader);
+        MethodTypeDesc v = MethodTypeDesc.of(ConstantDescs.CD_void);
+        // pass 1: the copy (the original postupdate is untouched)
+        byte[] one = cf.transformClass(m, ClassTransform.endHandler(cb -> cb.withMethod(MOVE, v, ClassFile.ACC_PUBLIC | ClassFile.ACC_SYNTHETIC,
+            mb -> mb.withCode(code -> code.transform(post.code().get(), hazards(false, true))))));
+        // pass 2 (a second method-body transform in one chain would restore the originals): hazards inside the callees
+        ClassModel m2 = cf.parse(one);
+        byte[] two = cf.transformClass(m2, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("DoCollide") && x.methodType().equalsString("(I)Z")
+            || x.methodName().equalsString("checkHitWall") && x.methodType().equalsString("()V"), hazards(false, false)));
+        ClassModel m3 = cf.parse(two);
+        return cf.transformClass(m3, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("ensureOnTile") && x.methodType().equalsString("()V"), hazards(true, false)));
+    }
+
+    private static MethodModel find(ClassModel m, String name, String desc) {
+        return m.methods().stream().filter(x -> x.methodName().equalsString(name) && x.methodType().equalsString(desc)).findFirst().orElse(null);
+    }
+}

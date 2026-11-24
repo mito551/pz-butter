@@ -21,6 +21,30 @@ public final class PipePatches {
         public static void exit() { SepBatch.finish(); }
     }
 
+    /** The zombie post-update bucket: postupdateParallel runs the zombies' movement on the workers before the loop. */
+    @Patch(className = "zombie.MovingObjectUpdateSchedulerUpdateBucket", methodName = "postupdate", strictMatch = true)
+    @Uses({"postupdateParallel"})
+    @On(Threads.Kind.MAIN)
+    public static class PostBucket {
+        @Patch.OnEnter
+        public static void enter(@Patch.This Object self, @Patch.Argument(0) int frame) { PostBatch.prepare(self, frame); }
+
+        @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
+        public static void exit() { PostBatch.finish(); }
+    }
+
+    /** IsoMovingObject.postupdate (the movement body): skipped for a zombie whose movement a worker already did. */
+    @Patch(className = "zombie.iso.IsoMovingObject", methodName = "postupdate", strictMatch = true)
+    @Uses({"postupdateParallel", "devPostupdateCheck"})
+    @On(Threads.Kind.ANY)
+    public static class Move {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.This Object self) { return PostBatch.onMove(self); }
+
+        @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
+        public static void exit(@Patch.This Object self) { PostBatch.onMoveExit(self); }
+    }
+
     /** IsoMovingObject.separate(): separateParallel replays a zombie's push-apart from the list the workers made. */
     @Patch(className = "zombie.iso.IsoMovingObject", methodName = "separate", strictMatch = true)
     @Uses({"separateParallel"})
