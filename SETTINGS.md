@@ -195,7 +195,7 @@ The mod creates `~/Zomboid/PZButter.properties` on first start and reads it once
 | `mapStreetMemo` | Keep street lengths and names per view and language, and one index map per label sort. On by default. |
 | `mapStreetCache` | Reuse the street-label layout while the map view is unchanged. On by default. |
 | `mapVisitedFast` | Build the explored-area texture a row at a time. On by default. |
-| `inputLatch` | Poll fresh input when the frame starts. On by default. |
+| `inputLatch` | Poll fresh input when the frame starts. Off by default. |
 | `keyboardFresh` | Read the keyboard from the poll this frame swapped in. On by default. |
 | `frameStartGate` | Wait for the render thread before reading input. On by default. |
 | `cursorLatch` | Move the cursor to the newest pointer position just before the frame is drawn. Off by default. |
