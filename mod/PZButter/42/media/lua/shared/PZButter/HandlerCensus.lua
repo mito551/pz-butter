@@ -27,6 +27,9 @@ local EVENT_NAMES = {
     -- takeover only (Super Gore fix mod): routed handlers are the ones registered once at load
     "OnZombieUpdate",
     "LoadGridsquare",
+    -- periodic game-time events (Frost Revolution governor)
+    "EveryOneMinute",
+    "EveryTenMinutes",
 }
 
 local state = {}
@@ -218,6 +221,17 @@ function Census.route(event, matchFn)
     -- A foreign Remove may not go through our wrapper; keep the registry honest.
     if st.by_fn[found.fn] then record_remove(event, found.fn) end
     return found.fn
+end
+
+-- route() by source file alone: the one load-phase handler whose file ends with
+-- fileSuffix (normalised, "/" separators, lower case). Same "exactly one" rule as route.
+function Census.routeByFile(event, fileSuffix)
+    local want = normalize(fileSuffix)
+    if not want then return nil end
+    return Census.route(event, function(entry)
+        local f = normalize(entry.file)
+        return f ~= nil and f:sub(-#want) == want
+    end)
 end
 
 -- The load phase ends when the game starts: client OnGameStart, dedicated

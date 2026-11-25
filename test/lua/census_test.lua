@@ -31,11 +31,17 @@ assert(#before == 3, "one entry per function before finish")
 assert(before[1].file == "/mods/modA/a.lua" and before[1].line == 11, "source recorded")
 assert(before[1].owner == nil, "owner waits for finish")
 
+local fnM, fnN, fnO = function() end, function() end, function() end
+Stubs.setSource(fnM, "/mods/modA/lua/PFR/Cold.lua", 5)
+Stubs.setSource(fnN, "/mods/modA/lua/PFR/Dup.lua", 6)
+Stubs.setSource(fnO, "/mods/modB/lua/PFR/Dup.lua", 7)
+Events.EveryOneMinute.Add(fnM); Events.EveryTenMinutes.Add(fnN); Events.EveryTenMinutes.Add(fnO)
+
 Census.finish()
 local rows = Census.list("OnTick")
 assert(rows[1].owner == "modA" and rows[2].owner == "modB", "recordsOwner")
 assert(rows[2].count == 2, "duplicate registration counted")
-assert(Stubs.prints[#Stubs.prints]:find("handlerCensus: 4 handlers", 1, true),
+assert(Stubs.prints[#Stubs.prints]:find("handlerCensus: 7 handlers", 1, true),
     "finish prints the total: " .. tostring(Stubs.prints[#Stubs.prints]))
 
 -- Same function twice is not a safe takeover, and both stay registered.
@@ -47,6 +53,12 @@ local got = Census.route("OnTick", function(e) return e.fn == fnD end)
 assert(got == fnD, "routeRemoves returns the function")
 assert(Stubs.count("OnTick", fnD) == 0, "routeRemoves removes it")
 assert(Census.route("OnTick", function(e) return e.fn == fnD end) == nil, "route is once")
+
+-- routeByFile: file suffix alone, normalised; two files with the same suffix is refused.
+assert(Census.routeByFile("EveryTenMinutes", "PFR/Dup.lua") == nil, "routeByFile refuses two matches")
+assert(Census.routeByFile("EveryOneMinute", "pfr\\COLD.lua") == fnM, "routeByFile finds one, any case and slash")
+assert(Stubs.count("EveryOneMinute", fnM) == 0, "routeByFile removes it")
+assert(Census.routeByFile("EveryOneMinute", "") == nil, "routeByFile empty suffix")
 
 -- Run-time adds pass through and only bump the counter.
 local fnE = function() end
