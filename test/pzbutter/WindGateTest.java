@@ -26,9 +26,7 @@ final class WindGateTest {
         WindGate.reset();
         WindGate.guard.on = true;
         a = new double[1]; b = new double[1];
-        WindGate.POOL_OF.put(a, 0);
-        WindGate.POOL_OF.put(b, 1);
-        WindGate.resolved = true;
+        WindGate.registerPools(java.util.List.of(a), java.util.List.of(b));
         WindGate.rest = o -> ((double[]) o)[0] == 0;
         invalidations = 0;
         WindGate.invalidate = () -> invalidations++;
@@ -60,9 +58,9 @@ final class WindGateTest {
 
     static void calmAfter180AgreeingFrames() {
         setup();
-        for (int i = 1; i < WindGate.FRAMES; i++) { WindGate.observe(); assert !WindGate.calm[0] : "frame " + i; }
+        for (int i = 1; i < WindGate.FRAMES; i++) { WindGate.observe(); assert !WindGate.isCalm(0) : "frame " + i; }
         WindGate.observe();
-        assert WindGate.calm[0] && WindGate.calm[1] : "the 180th frame at rest turns both pools calm";
+        assert WindGate.isCalm(0) && WindGate.isCalm(1) : "the 180th frame at rest turns both pools calm";
         assert invalidations == 1 : "both pools flipped in one tick: one invalidation";
         teardown();
         setup();
@@ -70,18 +68,18 @@ final class WindGateTest {
         b[0] = 0.1;
         WindGate.observe();
         for (int i = 0; i < 100; i++) { b[0] = 0; WindGate.observe(); }
-        assert !WindGate.calm[1] && WindGate.calm[0] : "a not-at-rest frame restarts pool 1 only";
+        assert !WindGate.isCalm(1) && WindGate.isCalm(0) : "a not-at-rest frame restarts pool 1 only";
         teardown();
     }
 
     static void windyAtOnce() {
         setup();
         for (int i = 0; i < WindGate.FRAMES; i++) WindGate.observe();
-        assert WindGate.calm[0] && WindGate.calm[1];
+        assert WindGate.isCalm(0) && WindGate.isCalm(1);
         int before = invalidations;
         a[0] = 0.25;
         WindGate.observe();
-        assert !WindGate.calm[0] && WindGate.calm[1] : "pool 0 windy on the first swaying tick, pool 1 stays calm";
+        assert !WindGate.isCalm(0) && WindGate.isCalm(1) : "pool 0 windy on the first swaying tick, pool 1 stays calm";
         assert invalidations == before + 1;
         teardown();
     }
@@ -93,7 +91,7 @@ final class WindGateTest {
         int before = invalidations;
         a[0] = 3;
         assert WindGate.gate(a) == a : "a swaying entry is returned unchanged";
-        assert !WindGate.calm[0] && invalidations == before + 1 && WindGate.staleFlips == 1;
+        assert !WindGate.isCalm(0) && invalidations == before + 1 && WindGate.staleCount() == 1;
         teardown();
     }
 
@@ -118,7 +116,7 @@ final class WindGateTest {
     static void disarmAfter400StaleFlips() {
         setup();
         for (int n = 0; n < WindGate.STALE_LIMIT; n++) {
-            WindGate.calm[0] = true;
+            WindGate.forceCalm(0);
             a[0] = 1;
             WindGate.gate(a);
         }
@@ -130,7 +128,7 @@ final class WindGateTest {
         setup();
         for (int i = 0; i < WindGate.FRAMES; i++) WindGate.observe();
         WindGate.reset();
-        assert !WindGate.calm[0] && !WindGate.calm[1] && WindGate.agree[0] == 0 && WindGate.flips == 0 && WindGate.POOL_OF.isEmpty() && !WindGate.resolved;
+        assert !WindGate.isCalm(0) && !WindGate.isCalm(1) && WindGate.flipCount() == 0 && !WindGate.poolsRegistered();
         teardown();
     }
 

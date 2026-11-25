@@ -56,6 +56,21 @@ public final class WindGate {
         reset();
     }
 
+    /** Test and bench seam: the two pools' entries (replaces the game's arrays; marks the pools resolved). */
+    static void registerPools(java.util.List<?> pool0, java.util.List<?> pool1) {
+        POOL_OF.clear();
+        for (Object o : pool0) POOL_OF.put(o, 0);
+        for (Object o : pool1) POOL_OF.put(o, 1);
+        resolved = true;
+    }
+
+    static boolean isCalm(int pool) { return calm[pool]; }
+    static int flipCount() { return flips; }
+    static int staleCount() { return staleFlips; }
+    static boolean poolsRegistered() { return resolved; }
+    /** Test seam: the pool is calm now (as if FRAMES ticks at rest had passed). */
+    static void forceCalm(int pool) { calm[pool] = true; agree[pool] = 0; }
+
     static void reset() {
         POOL_OF.clear();
         calm[0] = calm[1] = false;
