@@ -19,6 +19,7 @@ if [ "${1:-}" = "test" ]; then
     mkdir -p "$TEST_OUT"
     javac --release 25 -cp "$OUT:$CP" -d "$TEST_OUT" $(find "$SRC/test" -name '*.java' | sort)
     java -ea -cp "$TEST_OUT:$OUT:$CP" MemoTest
+    java -ea -cp "$TEST_OUT:$OUT:$CP" GateTest
     rm -rf "$TEST_OUT"
 fi
 

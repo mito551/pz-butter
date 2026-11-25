@@ -24,4 +24,64 @@ public final class Patches {
             } catch (Throwable ignored) { }
         }
     }
+
+    /** LuaGate: timing of Lua handler calls only while the overlay asks. */
+    @Patch(className = "viewpoint.game.LuaTimes", methodName = "calling")
+    public static class LuaCalling {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter() {
+            try { return LuaGate.skip(); } catch (Throwable t) { LuaGate.gate.fail(t); return false; }
+        }
+    }
+
+    @Patch(className = "viewpoint.game.LuaTimes", methodName = "called")
+    public static class LuaCalled {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter() {
+            try { return LuaGate.skip(); } catch (Throwable t) { LuaGate.gate.fail(t); return false; }
+        }
+    }
+
+    @Patch(className = "viewpoint.game.LuaTimes", methodName = "frame")
+    public static class LuaFrame {
+        @Patch.OnEnter
+        public static void enter() {
+            try { LuaGate.frame(); } catch (Throwable t) { LuaGate.gate.fail(t); }
+        }
+    }
+
+    @Patch(className = "viewpoint.game.LuaTimes", methodName = "line")
+    public static class LuaLine {
+        @Patch.OnEnter
+        public static void enter() {
+            try { LuaGate.asked(); } catch (Throwable t) { LuaGate.gate.fail(t); }
+        }
+    }
+
+    /** SkeletonGate: the per-bone read hooks do nothing when no slot is stale. */
+    @Patch(className = "viewpoint.sim.SkeletonPort", methodName = "read")
+    public static class SkeletonRead {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter() {
+            try { return SkeletonGate.skip(); } catch (Throwable t) { SkeletonGate.gate.fail(t); return false; }
+        }
+    }
+
+    @Patch(className = "viewpoint.sim.SkeletonPort", methodName = "modelsRead")
+    public static class SkeletonModelsRead {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter() {
+            try { return SkeletonGate.skip(); } catch (Throwable t) { SkeletonGate.gate.fail(t); return false; }
+        }
+    }
+
+    /** CardGate (held, off unless -Dpzbutter.vpCards=true): the card list of a chunk leaves out bodies Viewpoint's own corpse view rejects. */
+    @Patch(className = "viewpoint.world.BodyCards", methodName = "into")
+    public static class CardsInto {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.This Object self, @Patch.Argument(0) Object scene, @Patch.Argument(1) int mesh) {
+            if (!CardGate.gate.on) return false;
+            try { return CardGate.into(self, scene, mesh); } catch (Throwable t) { CardGate.gate.fail(t); return false; }
+        }
+    }
 }
