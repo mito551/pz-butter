@@ -241,4 +241,20 @@ public final class LoadPatches {
         @Patch.OnExit
         public static void exit(@Patch.This Object self) { BootFast.skipLogos(self); }
     }
+
+    /** textureCap: a texture pack's flags get the size-limit bit, so the game's downscale applies to its pages. */
+    @Patch(className = "zombie.fileSystem.FileSystemImpl", methodName = "getTexturePackFlags")
+    @Uses({"textureCap"})
+    public static class PackFlags {
+        @Patch.OnExit
+        public static void exit(@Patch.Return(readOnly = false) int ret) { ret = TextureCap.flags(ret); }
+    }
+
+    /** textureCap: the largest texture the game allows is at most the cap. */
+    @Patch(className = "zombie.core.Core", methodName = "getMaxTextureSize")
+    @Uses({"textureCap"})
+    public static class MaxTextureSize {
+        @Patch.OnExit
+        public static void exit(@Patch.Return(readOnly = false) int ret) { ret = TextureCap.max(ret); }
+    }
 }

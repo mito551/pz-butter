@@ -156,6 +156,8 @@ LoadPatches.ImageDataDispose	texCompress
 LoadPatches.LogoEnter	logoSkip
 LoadPatches.LotReadInt	lotReadFast
 LoadPatches.LotReadShort	lotReadFast
+LoadPatches.MaxTextureSize	textureCap
+LoadPatches.PackFlags	textureCap
 LoadPatches.StripComments	scriptParserFast
 LoadPatches.TextureIDGenerateHwId	texCompress,spikeSpans
 LoadPatches.WaitFileTask	textureBufferMb

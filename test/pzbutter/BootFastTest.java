@@ -6,6 +6,8 @@ final class BootFastTest {
     private BootFastTest() {}
 
     static void run() throws Exception {
+        textureCapDefaultsOff();
+        textureCapTable();
         logoSkipDefaultsOn();
         logoSkipSetsEndStage();
         logoSkipOffLeavesStage();
@@ -845,5 +847,24 @@ final class BootFastTest {
         assert !BootFast.logoGuard.on;
         Settings.load(SelfTest.write("enabled=true\n"));
         BootFast.logoGuard.arm();
+    }
+
+    static void textureCapDefaultsOff() throws Exception {
+        Settings.load(SelfTest.write("enabled=true\n"));
+        TextureCap.init();
+        assert !TextureCap.guard.on && TextureCap.cap == 0 : "textureCap is off by default";
+        assert TextureCap.flags(5) == 5 && TextureCap.max(2048) == 2048 : "off: both answers are the game's";
+    }
+
+    static void textureCapTable() throws Exception {
+        assert TextureCap.withFlag(0) == 128 && TextureCap.withFlag(129) == 129 && TextureCap.withFlag(64) == 192 : "the limit bit is added, nothing else";
+        assert TextureCap.limit(1024, 2048) == 1024 && TextureCap.limit(1024, 512) == 512 && TextureCap.limit(1024, 1024) == 1024 : "the smaller of cap and the game's answer";
+        assert TextureCap.limit(1024, 0) == 1024 && TextureCap.limit(0, 2048) == 2048 : "no answer takes the cap; no cap changes nothing";
+        Settings.load(SelfTest.write("enabled=true\ntextureCap=1024\n"));
+        TextureCap.init();
+        assert TextureCap.guard.on && TextureCap.cap == 1024;
+        assert TextureCap.flags(0) == 128 && TextureCap.max(2048) == 1024 && TextureCap.max(256) == 256;
+        Settings.load(SelfTest.write("enabled=true\n"));
+        TextureCap.init();
     }
 }

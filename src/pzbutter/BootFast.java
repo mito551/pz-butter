@@ -908,6 +908,7 @@ public final class BootFast {
     static volatile boolean noIntro, noClick;
 
     static void init() {
+        TextureCap.init();
         noIntro = Settings.flag("noIntroWait");
         noClick = Settings.flag("noClickToStart");
         noLoad = Settings.flag("noLoadingScreen");
