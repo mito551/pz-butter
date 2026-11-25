@@ -488,6 +488,7 @@ final class Keys {
         r.key("devTeleport", TEXT, "off", CLIENT, false, "devTeleport: the player is moved once at settle start to x,y,z world coordinates (off = nothing; for example 10600,9400,0) (needs devScene).");
         r.key("modInfoPrefetch", FLAG, "false", CLIENT, false, "modInfoPrefetch: at boot, every mod folder's mod.info and folder paths are read on background threads before the game asks for them one by one; the first few are checked against the game's own result.");
         r.key("roomSquareIndex", FLAG, "false", CLIENT, false, "roomSquareIndex: a room answers \"is this square already mine\" from a hash instead of a scan of all its squares, so loading chunks of large buildings stays linear; checked against the scan.");
+        r.key("logoSkip", FLAG, "true", CLIENT, false, "logoSkip: the studio logo and attribution screens at game start are skipped.");
         r.reserved("serverPathfinding", SERVER);
         r.reserved("serverSqliteAsyncSave", SERVER);
         r.reserved("serverUdpBuffers", SERVER);

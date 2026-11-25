@@ -940,6 +940,26 @@ public final class BootFast {
         return autoContinue(noClick, playerCreated, newGame, introTime, tutorial, noIntro, multiplayer());
     }
 
+    // ---- Plan 32 logoSkip ----
+
+    static final Guard logoGuard = new Guard("logoSkip");
+    private static boolean logoChecked;
+
+    /** TISLogoState's stage where a click ends the state: its alpha starts at 0, so the first update reports Continue. */
+    static final int LOGO_END = 3;
+
+    /** The stage after enter(): the end stage when the key is on, else what the game set. */
+    static int logoStage(boolean on, int stage) { return on ? LOGO_END : stage; }
+
+    /** TISLogoState.enter exit: the studio logos and the attribution screen are skipped. */
+    public static void skipLogos(Object state) {
+        try {
+            if (!logoChecked) { logoChecked = true; logoGuard.arm(); }
+            if (!logoGuard.on || !(state instanceof zombie.gameStates.TISLogoState s)) return;
+            s.stage = logoStage(true, s.stage);
+        } catch (Throwable t) { logoGuard.fail(t); }
+    }
+
     // ---- E9 packIndex ----
 
     /** The end offset of each page of one version-0 texture pack, kept in <cache>/packs/<pack>.idx (magic, version, size, mtime, entries). */

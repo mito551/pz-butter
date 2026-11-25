@@ -205,6 +205,7 @@ zombie.gameStates.GameLoadingState	exit	()V
 zombie.gameStates.GameLoadingState	update	()Lzombie/gameStates/GameStateMachine$StateAction;
 zombie.gameStates.IngameState	enter	()V
 zombie.gameStates.IngameState	exit	()V
+zombie.gameStates.TISLogoState	enter	()V
 zombie.input.GameKeyboard	isKeyDown	(I)Z|(Ljava/lang/String;)Z|(Lzombie/input/KeybindId;)Z
 zombie.input.GameKeyboard	update	()V
 zombie.input.KeyboardState	poll	()V

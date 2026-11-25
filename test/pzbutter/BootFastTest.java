@@ -6,6 +6,9 @@ final class BootFastTest {
     private BootFastTest() {}
 
     static void run() throws Exception {
+        logoSkipDefaultsOn();
+        logoSkipSetsEndStage();
+        logoSkipOffLeavesStage();
         depthTileMatchesStock();
         depthTileAllEmpty();
         paethMatchesStock();
@@ -822,5 +825,25 @@ final class BootFastTest {
         byte[] d = BootRewrites.packIndex(FastTest.bytes(BootRewrites.TPD + ".class"), cl);
         assert d != null : "packIndex found its two sites"; assert ZombieMemoTest.verified(d);
         assert BootRewrites.depthLoad(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null;
+    }
+
+    static void logoSkipDefaultsOn() throws Exception {
+        Settings.load(SelfTest.write("enabled=true\n"));
+        BootFast.logoGuard.arm();
+        assert BootFast.logoGuard.on : "logoSkip is on by default";
+        assert Keys.BY_NAME.get("logoSkip").dflt().equals("true");
+    }
+
+    static void logoSkipSetsEndStage() {
+        assert BootFast.logoStage(true, 0) == 3 && BootFast.logoStage(true, 1) == 3 : "on: the stage a click ends the state at";
+    }
+
+    static void logoSkipOffLeavesStage() throws Exception {
+        assert BootFast.logoStage(false, 0) == 0 && BootFast.logoStage(false, 2) == 2 : "off: the game's stage";
+        Settings.load(SelfTest.write("enabled=true\nlogoSkip=false\n"));
+        BootFast.logoGuard.arm();
+        assert !BootFast.logoGuard.on;
+        Settings.load(SelfTest.write("enabled=true\n"));
+        BootFast.logoGuard.arm();
     }
 }

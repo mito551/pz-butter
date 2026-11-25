@@ -153,6 +153,7 @@ LoadPatches.FileTaskLoadPackImageCall	texCompress
 LoadPatches.GameLoadingEnter	textureBufferMb
 LoadPatches.GameLoadingExit	noLoadFade,shaderCache,scriptParserFast,textureBufferMb,qualityGovernor,jitMode
 LoadPatches.ImageDataDispose	texCompress
+LoadPatches.LogoEnter	logoSkip
 LoadPatches.LotReadInt	lotReadFast
 LoadPatches.LotReadShort	lotReadFast
 LoadPatches.StripComments	scriptParserFast

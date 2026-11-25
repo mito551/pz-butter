@@ -233,4 +233,12 @@ public final class LoadPatches {
         @Patch.OnExit(suppress = Throwable.class)
         public static void exit(@Patch.Return(readOnly = false) int ret) { ret = LotRead.onTakenExit(ret); }
     }
+
+    /** logoSkip: after TISLogoState.enter the state is set to the stage a click ends it at. */
+    @Patch(className = "zombie.gameStates.TISLogoState", methodName = "enter")
+    @Uses({"logoSkip"})
+    public static class LogoEnter {
+        @Patch.OnExit
+        public static void exit(@Patch.This Object self) { BootFast.skipLogos(self); }
+    }
 }
