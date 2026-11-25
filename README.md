@@ -169,7 +169,7 @@ Butter Smooth Frames is inspired by the mods below and aims to cover what they d
 | Undying Optimizer | Mister K | not stated | [3777958977](https://steamcommunity.com/sharedfiles/filedetails/?id=3777958977) |
 | Viewpoint - Smooth Frames | EhChad | MIT | [3816784011](https://steamcommunity.com/sharedfiles/filedetails/?id=3816784011) |
 | Viewpoint Turbo | not stated | not stated | [3812559973](https://steamcommunity.com/sharedfiles/filedetails/?id=3812559973) |
-| Viewpoint Fixes | not stated | not stated | [3817842243](https://steamcommunity.com/sharedfiles/filedetails/?id=3817842243) |
+| Viewpoint Fixes | zirmango | not stated | [3817842243](https://steamcommunity.com/sharedfiles/filedetails/?id=3817842243) |
 | Viewpoint PZO Eclipse Shader Compatibility | not stated | not stated | [3815225881](https://steamcommunity.com/sharedfiles/filedetails/?id=3815225881) |
 | VRAM Steady | "VRAM Steady authors" | MIT | [3819844505](https://steamcommunity.com/sharedfiles/filedetails/?id=3819844505) |
 | Character Texture VRAM Leak Fix [ZombieBuddy] | syeon | MIT ([source](https://github.com/OX-nd/SmartTextureLeakFix)) | [3821525282](https://steamcommunity.com/sharedfiles/filedetails/?id=3821525282) |
@@ -186,7 +186,10 @@ Butter Smooth Frames is inspired by the mods below and aims to cover what they d
 | ZPH Hotfix Pack [B42.20 MP] (ZPHFixes) | ZomboiderPH | not stated | [3806264950](https://steamcommunity.com/sharedfiles/filedetails/?id=3806264950) |
 | SmoothRide MP [B42] | druid (druidqwerty) | MIT ([source](https://github.com/druidqwerty/SmoothRide)) | [3827367565](https://steamcommunity.com/sharedfiles/filedetails/?id=3827367565) |
 | Viewpoint GPU Fix | not stated | not stated | [3828842183](https://steamcommunity.com/sharedfiles/filedetails/?id=3828842183) |
-| Viewpoint Multi-Core Optimizer | not stated | not stated | [3834648035](https://steamcommunity.com/sharedfiles/filedetails/?id=3834648035) |
+| Viewpoint Perf | Liroooi jankins | MIT | [3822818373](https://steamcommunity.com/sharedfiles/filedetails/?id=3822818373) |
+| Viewpoint Perf + Turbo | Bleezy | not stated | [3839849168](https://steamcommunity.com/sharedfiles/filedetails/?id=3839849168) |
+| Viewpoint Multi-Core Optimizer | KushieBoi | not stated | [3834648035](https://steamcommunity.com/sharedfiles/filedetails/?id=3834648035) |
+| Vehicle Smooth Guard | DarylMasterGG | all rights reserved (no reupload or redistribution of modified versions) | [3793962698](https://steamcommunity.com/sharedfiles/filedetails/?id=3793962698) |
 | Let Me Drive! | under | not stated | [3805307651](https://steamcommunity.com/sharedfiles/filedetails/?id=3805307651) |
 | Lua Budget | mito551 | not stated | not on the Workshop; merged into Butter Smooth Frames (its rules stay in `Zomboid/LuaBudget.properties`; remove the LuaBudget mod from the mod list) |
 
@@ -208,7 +211,7 @@ These mods stay as they are. For each one there is a local fix mod, a separate m
 | Mod | Author | Workshop | Status | Fix mod |
 |---|---|---|---|---|
 | that DAMN Library | KI5, bikinihorst | [3171167894](https://steamcommunity.com/sharedfiles/filedetails/?id=3171167894) | ships | square index (Butter Smooth Mods, DamnLib module) |
-| that DAMN Library (forced vehicle spawns) | KI5, bikinihorst | [3171167894](https://steamcommunity.com/sharedfiles/filedetails/?id=3171167894) | in development | `PZButter_DamnSpawns` (from `DAMNSpawnsPerf`): one native call per streamed square instead of a Lua scan |
+| that DAMN Library (forced vehicle spawns) | KI5, bikinihorst | [3171167894](https://steamcommunity.com/sharedfiles/filedetails/?id=3171167894) | not shipped: its licence forbids redistributing modified copies | `PZButter_DamnSpawns` (from `DAMNSpawnsPerf`): one native call per streamed square instead of a Lua scan |
 | KI5 vehicle mods | KI5 | several; see DAMN Library | ships | Butter Smooth Mods (KI5 module) runs their `OnPlayerUpdate` handlers together |
 | KI5 Vehicle Performance Patch (Unofficial) | — | [3808100388](https://steamcommunity.com/sharedfiles/filedetails/?id=3808100388) | ships | covers: Butter Smooth Mods KI5 and TsarsLib modules (DamnLib for its square check) |
 | KI5 Performance Patch - Cache Fix | Cyrrp | [3841559119](https://steamcommunity.com/sharedfiles/filedetails/?id=3841559119) | ships | covers: the KI5 module replaces the dispatcher whose caches it bounds |
@@ -235,9 +238,16 @@ These mods stay as they are. For each one there is a local fix mod, a separate m
 | Fletcher: Archery Overhaul | Fletcher team | [3813857786](https://steamcommunity.com/sharedfiles/filedetails/?id=3813857786) | in development | `PZButter_Fletcher`: its square handler runs only on squares with world items, through PZ Butter's shared square mask |
 | SMB Steps | SIMBAproduz | [3813489363](https://steamcommunity.com/sharedfiles/filedetails/?id=3813489363) | in development | `PZButter_SMBSteps`: its two network handlers come off their events in single player |
 | Hybrid Combat Overhaul | - | [3686046560](https://steamcommunity.com/sharedfiles/filedetails/?id=3686046560) | in development | `PZButter_HybridCombatOverhaul`: three projectile handlers look at their list before asking Java |
+| Plysken Frost Revolution | Plysken | [3732755978](https://steamcommunity.com/sharedfiles/filedetails/?id=3732755978) | in development | `PZButter_FrostRevolution`: pins the engine's own container temperature, runs its per-frame freeze pass and thaw sweep every Nth frame or minute; its freeze and thaw rules are unchanged |
+| Tien's Coolers | Tien | [3794455791](https://steamcommunity.com/sharedfiles/filedetails/?id=3794455791) | in development | `PZButter_TienCoolers`: item classification is remembered and ModData is read only when an item already has some |
+| True Ragdolls & Tripping Zombies | turnip | [3746603021](https://steamcommunity.com/sharedfiles/filedetails/?id=3746603021) | in development | `PZButter_TrippingZombies`: cadence counters are kept in memory instead of ModData on every zombie, every tick |
+| Zombie Visibility Fix | wget | [3814073243](https://steamcommunity.com/sharedfiles/filedetails/?id=3814073243) | in development | `PZButter_ZombieVisibilityFix`: its per-zombie update runs as one Java call; falls back to the original on any target update |
+| True 3D Items | under | [3803108123](https://steamcommunity.com/sharedfiles/filedetails/?id=3803108123) | in development | `PZButter_ProjectFullHD`: its per-square handler runs only on squares that hold world items, through PZ Butter's shared square mask |
+| Bicycle! | RedChili | [3461415167](https://steamcommunity.com/sharedfiles/filedetails/?id=3461415167) | not shipped: its page forbids altering the mod without the author's permission | `PZButter_Bicycle`: spawn decisions once per loaded chunk instead of once per square |
+| Living World | - | [3837614147](https://steamcommunity.com/sharedfiles/filedetails/?id=3837614147) | shelved, not shipped | `PZButter_LivingWorld` |
 | Sunflower's Ultimate Character Overhaul | - | not on the Workshop now | paused: target unavailable | `PZButter_SunflowersUltimateCharacterOverhaul` |
-| Viewpoint Extended Support | - | not on the Workshop now | paused: target unavailable | `PZButter_ViewpointExtendedSupport`; returns with the next Viewpoint version |
-| Viewpoint Living Props | - | not on the Workshop now | paused: target unavailable | `PZButter_ViewpointLivingProps`; returns with the next Viewpoint version |
+| Viewpoint Extended Support | Maeiro | [3812978679](https://steamcommunity.com/sharedfiles/filedetails/?id=3812978679) | in development | `PZButter_ViewpointExtendedSupport`: its per-tick window search looks only at the windows it needs and its reflection lookups are remembered; switches itself off on any version but 0.4.57 |
+| Viewpoint Living Props | - | [3816442251](https://steamcommunity.com/sharedfiles/filedetails/?id=3816442251) | in development | `PZButter_ViewpointLivingProps`: caches the per-clock on-screen check; squares without a campfire or fireplace are skipped with one native check (built from 1.0.3) |
 
 ## License
 
