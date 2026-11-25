@@ -321,6 +321,7 @@ VehiclePatches.AnimationUpdate	vehicleAnimIdleSkip
 VehiclePatches.GloveBox	gloveBoxFix
 VehiclePatches.UpdateAnimationPlayer	vehicleAnimIdleSkip
 ViewpointPatches.BloodSnap	viewpointPartsSum
+ViewpointPatches.CardsInto	viewpointPartsSum
 ViewpointPatches.DaylightSnap	viewpointPartsSum
 ViewpointPatches.FlamesSnap	viewpointPartsSum
 ViewpointPatches.FloorPlansSnap	viewpointPartsSum

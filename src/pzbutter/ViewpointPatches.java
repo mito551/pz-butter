@@ -1,6 +1,12 @@
 package pzbutter;
 
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
+import java.lang.invoke.VarHandle;
 import java.util.Locale;
+import zombie.core.textures.TextureID;
+import zombie.iso.objects.IsoDeadBody;
 import java.util.function.Consumer;
 import java.util.function.LongSupplier;
 import me.zed_0xff.zombie_buddy.Patch;
@@ -39,6 +45,7 @@ public final class ViewpointPatches {
     private static long[] lightSum;
     private static double[] lightWorst;
     private static long[] lightFrames;
+    private static long cardsCalls, cardsAdded, cardsSeen;
 
     static void init() {
         try {
@@ -60,6 +67,9 @@ public final class ViewpointPatches {
         lightSum = new long[k];
         lightWorst = new double[k];
         lightFrames = new long[k];
+        cardsCalls = 0;
+        cardsAdded = 0;
+        cardsSeen = 0;
     }
 
     /** The frames recorded in the running window (test seam). */
@@ -143,10 +153,61 @@ public final class ViewpointPatches {
             SINK.accept(String.format(Locale.ROOT, "%s avg %.2f ms worst %.2f ms",
                 name, sum[i] / frames, worst[i]));
         }
+        if (cardsCalls > 0) {
+            SINK.accept(String.format(Locale.ROOT,
+                "body cards: %.1f added per frame, %.1f of them in the corpse view (%.0f %% off screen)",
+                cardsAdded / (double) frames, cardsSeen / (double) frames,
+                cardsAdded == 0 ? 0.0 : 100.0 * (cardsAdded - cardsSeen) / cardsAdded));
+        }
         for (int i = 0; i < lightSum.length; i++) {
             if (lightFrames[i] == 0) continue;
             SINK.accept(String.format(Locale.ROOT, "lights %s avg %.2f ms worst %.2f ms",
                 LIGHT_NAMES[i], lightSum[i] / 1_000_000.0 / lightFrames[i], lightWorst[i]));
+        }
+    }
+
+    private static VarHandle cardBodies, cardPages;
+    private static MethodHandle cardSees;
+    private static boolean cardsResolved;
+
+    /**
+     * BodyCards.into(SceneData, int) runs once per candidate chunk per frame and adds one card per body.
+     * Counts the cards added and how many of those bodies pass Viewpoint's own corpse frustum
+     * (CorpseView.sees); the difference is what a per-body test in the card list could save (V3).
+     */
+    public static void cardsEnter(Object self) throws Throwable {
+        if (!cardsResolved) {
+            cardsResolved = true;
+            Class<?> bc = self.getClass();
+            cardBodies = Game.field(bc, "bodies", IsoDeadBody[].class);
+            cardPages = Game.field(bc, "pages", TextureID[].class);
+            Class<?> cv = Class.forName("viewpoint.models.CorpseView", false, bc.getClassLoader());
+            cardSees = MethodHandles.privateLookupIn(cv, MethodHandles.lookup())
+                .findStatic(cv, "sees", MethodType.methodType(boolean.class, float.class, float.class, float.class));
+        }
+        if (cardBodies == null || cardPages == null) { guard.on = false; return; }
+        IsoDeadBody[] bodies = (IsoDeadBody[]) cardBodies.get(self);
+        TextureID[] pages = (TextureID[]) cardPages.get(self);
+        cardsCalls++;
+        for (int i = 0; i < bodies.length; i++) {
+            IsoDeadBody b = bodies[i];
+            if (pages[i] == null || !b.getDoRender()) continue;
+            cardsAdded++;
+            if ((boolean) cardSees.invokeExact(b.getX(), b.getY(), b.getZ())) cardsSeen++;
+        }
+    }
+
+    /** The card list of one candidate chunk. */
+    @Patch(className = "viewpoint.world.BodyCards", methodName = "into")
+    public static class CardsInto {
+        @Patch.OnEnter
+        public static void enter(@Patch.This Object self) {
+            if (!guard.on) return;
+            try {
+                cardsEnter(self);
+            } catch (Throwable t) {
+                guard.fail(t);
+            }
         }
     }
 
