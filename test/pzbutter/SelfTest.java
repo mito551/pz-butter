@@ -59,6 +59,7 @@ public final class SelfTest {
         JoinStepsTest.run();
         LightQueueTest.run();
         BakeMiscTest.run();
+        WindGateTest.run();
         WeatherTest.run();
         RenderPrepTest.run();
         HordeBatchTest.run();

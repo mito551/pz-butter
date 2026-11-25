@@ -93,6 +93,8 @@ final class Rewrites {
         ALL.add(new R("zoomRetain", LightRewrites.CELL, false, BakeRewrites::zoomLevel));
         ALL.add(new R("translucentOrderCache", LightRewrites.CELL, false, BakeRewrites::translucentOrder));
         ALL.add(new R("treeRebakeLazy", LightRewrites.CELL, false, BakeRewrites::treeLazy));
+        ALL.add(new R("windGate", LightRewrites.CELL, false, BakeRewrites::windCell));
+        ALL.add(new R("windGate", BakeRewrites.HIGHLIGHT, false, BakeRewrites::windHighlight));
         ALL.add(new R("treeCutawayReach", LightRewrites.CELL, false, BakeRewrites::reach));
         ALL.add(new R("treeBakeDirect", LightRewrites.CELL, false, BakeRewrites::treeDirect));
         ALL.add(new R("puddleCache", LightRewrites.CELL, false, BakeRewrites::puddleEntry));

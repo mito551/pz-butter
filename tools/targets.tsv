@@ -259,6 +259,7 @@ zombie.iso.fboRenderChunk.FBORenderCutaways	doCutawayVisitSquares	(ILjava/util/A
 zombie.iso.fboRenderChunk.FBORenderCutaways$ChunkLevelData	calculateOccludingSquares	(IIIII[I)Z
 zombie.iso.objects.IsoDoor	ToggleDoorActual	(Lzombie/characters/IsoGameCharacter;)V
 zombie.iso.objects.IsoLightSwitch	hasElectricityAround	()Z
+zombie.iso.objects.ObjectRenderEffects	updateStatic	()V
 zombie.iso.weather.fx.WeatherFxMask	renderFxMask	(I)V
 zombie.network.CoopMaster	getGarbageCollector	()Ljava/lang/String;
 zombie.network.GameClient	gameLoadingDealWithNetData	(Lzombie/network/ZomboidNetData;)Z

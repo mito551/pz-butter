@@ -322,6 +322,7 @@ ViewpointPatches.HeadlightsSnap	viewpointPartsSum
 ViewpointPatches.LightsSnap	viewpointPartsSum
 ViewpointPatches.ProfileParts	viewpointPartsSum
 ViewpointPatches.TorchesSnap	viewpointPartsSum
+WindGate.Observe	windGate
 WorldPatches.BuildingsInFront	gridStackInterval,roofHideDebounceFrames
 WorldPatches.ChunkPrepared	cutawayFast,bakeScheduler
 WorldPatches.CutawayVisit	cutawayInvalidateChanged,cutawayVisitPrefilter,cutawayRadius
