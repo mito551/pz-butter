@@ -415,6 +415,18 @@ Off by default until a frame-log test sets a default.
 | `actionEvalParallel` | Inside the zombie post-update loop an eligible zombie stops after its forward direction, aim angle and turning flags and is queued. At the end of the loop the frame workers work out its next action state (the transition conditions); the game thread then does the state change, the animator and the model update in queue order. A zombie whose conditions read a callback that is not a plain read, or run Lua, is evaluated on the game thread as stock. Not exact: a queued zombie's second half runs after the whole loop. Single player only. Default off. Check with `devActionEvalCheck`. |
 | `animatorParallel` | With `actionEvalParallel`, the animation state machine of each queued zombie runs on the frame workers after every zombie's state change. The animation events it fires are recorded and replayed on the game thread in queue order before the zombie's events are cleared, and the two callbacks the vanilla zombie animation sets read that are not plain reads (`bHasTarget`, `shouldSprint`) are read on the game thread first. A zombie being grabbed or grabbing keeps the game thread. A failing task skips that zombie's last update step, as an exception would in stock; five failures switch the key off. Not exact: the animator of a queued zombie runs after the whole loop. Single player only. Default off. |
 
+### Lugli-inspired keys (Plan 32)
+
+Inspired by Lugli - Optimizations and Lugli - Fast Loading.
+
+| Key | What it does |
+|---|---|
+| `windGate` | While the wind is calm (every plant and bush sway exactly at rest for 180 game ticks in a row), those objects are drawn into the chunk textures instead of every frame; the first sway puts them back per frame at once. Trees are not affected (see treesInChunkTexture). Off by default. |
+| `modInfoPrefetch` | At boot, the mod.info and folder paths of every mod folder are read on background threads before the game asks for them one by one (about 12 s of the boot on a 375-mod list); the first eight are checked against the game's own result and any difference leaves it all to the game. Off by default. |
+| `roomSquareIndex` | A room answers "is this square already mine" from a hash instead of scanning all its squares, so loading the chunks of a large building stays linear; the first 1000 answers and every 4096th are checked against the scan. Off by default. |
+| `logoSkip` | The studio logos and the attribution screen at game start are skipped: the menu comes up as if you had clicked through them. On by default; turn it off to see them. |
+| `bootProgress` | With bootPump: the window shows a progress line (mods, scripts and Lua files loaded) while the game boots instead of staying blank; at most ten frames a second. A look, not a speed-up: it is only kept on if the boot does not get slower. Off by default. |
+
 ### Dev keys
 
 
@@ -449,6 +461,8 @@ Off by default until a frame-log test sets a default.
 | `devDriveKmh` | Dev. Target speed in km/h for `devScene=drive` (default 60). Needs devScene. |
 | `devWeather` | Dev. Weather applied once at settle start (`off` = nothing; `storm` = the game's own debug storm trigger, refused where a weather period already runs). Needs devScene. Off by default. |
 | `devHour` | Dev. Hour of day set once at settle start (-1 = leave it; 0-23; anything else is ignored). Needs devScene. Off by default. |
+| `devWind` | Dev. Wind applied once at settle start (`off` = nothing; `calm` = intensity 0, `windy` = 0.5, or a number 0 to 1, held by the admin override). Needs devScene. Off by default. |
+| `devTeleport` | Dev. The player is moved once at settle start to `x,y,z` world coordinates (`off` = nothing). Needs devScene. Off by default. |
 | `ltpeVirtualInsertion` | Long Term Preservation Extended: oats are inserted into the parsed distribution data instead of by changing the Lua tables. Off by default; in practice it excludes the LTPE fix mods. |
 | `windSwayAutoTreeDetail` | WS-2 for the PZButter_WindSway mod (on by default): samples Butter Smooth Frames's GPU frame time and lowers Wind Sway's tree detail (and restores it) when the GPU stays above or below target. Butter Smooth Frames is the data source; Wind Sway applies it. |
 | `devChunkDump` | Diagnostic. Once per world, 3 s after the chunk queue is empty and the streamer idle, writes one line `x y z flags` per loaded square (collision, path, sight, roof flags as hex) to `Zomboid/pzbutter/chunkdump-p<parallel>w<workers>.out`. Diff the files of two runs on one save and spawn to prove `parallel` changes no chunk data. Off by default. |

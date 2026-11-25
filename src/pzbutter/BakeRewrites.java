@@ -692,4 +692,40 @@ final class BakeRewrites {
         byte[] out = on(cf, loader, ATLAS_DRAWER, "render", "()V", ct);
         return out != null && state[2] == 1 && state[3] == 2 ? out : null;
     }
+
+    /**
+     * windGate: IsoObject.getWindRenderEffects() / getObjectRenderEffectsToApply() inside the two FBORenderCell render-layer predicates and
+     * FBORenderObjectHighlight.isRenderedEveryFrame become WindGate.wind / WindGate.apply (same stack shape: receiver in, effect out).
+     * Each swap is counted per method; any other count returns null.
+     */
+    static byte[] windCall(byte[] cf, ClassLoader loader, String cls, String method, String desc, int wind, int apply) {
+        ClassDesc wg = ClassDesc.of("pzbutter.WindGate"), obj = ClassDesc.of("zombie.iso.IsoObject"), fx = ClassDesc.of("zombie.iso.objects.ObjectRenderEffects");
+        int[] n = {0, 0};
+        CodeTransform ct = (cb, e) -> {
+            if (e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.opcode() == java.lang.classfile.Opcode.INVOKEVIRTUAL
+                    && i.owner().asInternalName().equals("zombie/iso/IsoObject") && i.type().equalsString("()Lzombie/iso/objects/ObjectRenderEffects;")) {
+                String name = i.name().stringValue();
+                if (name.equals("getWindRenderEffects")) { n[0]++; cb.invokestatic(wg, "wind", MethodTypeDesc.of(fx, obj)); return; }
+                if (name.equals("getObjectRenderEffectsToApply")) { n[1]++; cb.invokestatic(wg, "apply", MethodTypeDesc.of(fx, obj)); return; }
+            }
+            cb.with(e);
+        };
+        byte[] out = on(cf, loader, cls, method, desc, ct);
+        return out != null && n[0] == wind && n[1] == apply ? out : null;
+    }
+
+    static final String HIGHLIGHT = "zombie/iso/fboRenderChunk/FBORenderObjectHighlight";
+
+    static byte[] windCell(byte[] cf, ClassLoader loader) {
+        byte[] a = windCall(cf, loader, CELL, "isObjectRenderLayer_MinusFloor", "(Lzombie/iso/IsoObject;)Z", 1, 1);
+        byte[] out = a == null ? null : windCall(a, loader, CELL, "isObjectRenderLayer_Translucent", "(Lzombie/iso/IsoObject;)Z", 1, 1);
+        if (out != null) WindGate.applied(1);
+        return out;
+    }
+
+    static byte[] windHighlight(byte[] cf, ClassLoader loader) {
+        byte[] out = windCall(cf, loader, HIGHLIGHT, "isRenderedEveryFrame", "(ILzombie/iso/IsoObject;)Z", 1, 0);
+        if (out != null) WindGate.applied(2);
+        return out;
+    }
 }

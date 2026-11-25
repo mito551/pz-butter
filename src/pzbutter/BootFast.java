@@ -852,6 +852,7 @@ public final class BootFast {
             pumpWork = hasWork;
             pumpCalls = 0; pumpThrows = 0; pumpPaused = false; pumpOn = true;
             pumpStartNs = System.nanoTime();
+            try { BootProgress.begin(); } catch (Throwable e) { BootProgress.guard.fail(e); }
             Thread t = new Thread(BootFast::pumpLoop, "PZButter-boot-pump");
             t.setDaemon(true);
             pumpThread = t;
@@ -886,6 +887,7 @@ public final class BootFast {
             pumpOn = false;
             pumpThread = null;
         }
+        try { BootProgress.end(); } catch (Throwable e) { BootProgress.guard.fail(e); }
         t.interrupt();
         try { t.join(1000); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
         boolean work;
@@ -908,6 +910,7 @@ public final class BootFast {
     static volatile boolean noIntro, noClick;
 
     static void init() {
+        BootProgress.init();
         noIntro = Settings.flag("noIntroWait");
         noClick = Settings.flag("noClickToStart");
         noLoad = Settings.flag("noLoadingScreen");
@@ -938,6 +941,26 @@ public final class BootFast {
 
     public static boolean autoContinueNow(boolean playerCreated, boolean newGame, float introTime, boolean tutorial) {
         return autoContinue(noClick, playerCreated, newGame, introTime, tutorial, noIntro, multiplayer());
+    }
+
+    // ---- Plan 32 logoSkip ----
+
+    static final Guard logoGuard = new Guard("logoSkip");
+    private static boolean logoChecked;
+
+    /** TISLogoState's stage where a click ends the state: its alpha starts at 0, so the first update reports Continue. */
+    static final int LOGO_END = 3;
+
+    /** The stage after enter(): the end stage when the key is on, else what the game set. */
+    static int logoStage(boolean on, int stage) { return on ? LOGO_END : stage; }
+
+    /** TISLogoState.enter exit: the studio logos and the attribution screen are skipped. */
+    public static void skipLogos(Object state) {
+        try {
+            if (!logoChecked) { logoChecked = true; logoGuard.arm(); }
+            if (!logoGuard.on || !(state instanceof zombie.gameStates.TISLogoState s)) return;
+            s.stage = logoStage(true, s.stage);
+        } catch (Throwable t) { logoGuard.fail(t); }
     }
 
     // ---- E9 packIndex ----

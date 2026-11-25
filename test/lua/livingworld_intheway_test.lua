@@ -4,7 +4,12 @@ dofile("test/lua/stubs.lua")
 -- for 50 seeded random car poses; the boolean results and the knock-down/run-over call sequences
 -- must be identical, and collect() must be called exactly once per inTheWay call.
 local WORKSHOP = "/home/mitori/.local/share/Steam/steamapps/workshop/content/108600"
+for _, w in ipairs({ WORKSHOP, os.getenv("HOME") .. "/.steam/steam/steamapps/workshop/content/108600" }) do
+    local f = io.open(w .. "/3837614147/mods/LivingWorld/42/media/lua/server/LivingWorld/ZombieGrid.lua", "r")
+    if f then f:close(); WORKSHOP = w; break end
+end
 local ORIG = WORKSHOP .. "/3837614147/mods/LivingWorld/42/media/lua/server/LivingWorld/Driving/Lanes.lua"
+do local f = io.open(ORIG, "r"); if not f then io.stderr:write("livingworld_intheway_test skipped: upstream Living World (3837614147) is not installed\n"); os.exit(0) end; f:close() end
 local MINE = "mod/PZButter_LivingWorld/42/media/lua/server/LivingWorld/Driving/Lanes.lua"
 
 local ZLIST = {}

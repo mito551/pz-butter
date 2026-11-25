@@ -48,7 +48,7 @@ If Butter Smooth Frames patches your mod or - god forbid - contains your code - 
 
 **How do I turn one feature off?** Set its key to `false` in `~/Zomboid/PZButter.properties` (read once at start), or use Options > Mods. `enabled=false` turns everything off and the game runs stock.
 
-**Can I run it with PZ Optimization, Tempo or another optimizer?** You can, but their patches can overlap. Set `modCompat=report` to list the overlaps in the console; `auto` switches off the overlapping Butter Smooth Frames patch. The report covers the ZombieBuddy patches only: the class-file rewrites of the PZO-inspired keys are not listed there and `auto` cannot switch them off.
+**Can I run it with PZ Optimization, Tempo or another optimizer?** You can, but their patches can overlap. Set `modCompat=report` to list the overlaps in the console; `auto` switches off the overlapping Butter Smooth Frames patch. The report covers the ZombieBuddy patches only: the class-file rewrites of the PZO-inspired keys are not listed there and `auto` cannot switch them off. One exception: with Lugli - Optimizations or Lugli - Fast Loading installed, `modCompat` names the keys of ours that cover the same code (`windGate`, `roomSquareIndex`, `modInfoPrefetch`, `logoSkip`), and `auto` switches those keys off.
 
 **How are the numbers measured?** Every frame is timed (`frames.out`) and each feature is judged by an A/B run of a scripted scene, comparing p50, p99 and 1% low frame times plus boot and load time, not by feel. A feature is on by default only if it is a clear win or the tradeoff holds up in testing.
 
@@ -175,6 +175,8 @@ Butter Smooth Frames is inspired by the mods below and aims to cover what they d
 | Character Texture VRAM Leak Fix [ZombieBuddy] | syeon | MIT ([source](https://github.com/OX-nd/SmartTextureLeakFix)) | [3821525282](https://steamcommunity.com/sharedfiles/filedetails/?id=3821525282) |
 | Project Zomboid Optimizer (PZO) - B42 FPS Boost | prop11 | not stated | [3787481250](https://steamcommunity.com/sharedfiles/filedetails/?id=3787481250) |
 | Tempo - A Performance & FPS Optimizer | Vyper | not stated | [3736629791](https://steamcommunity.com/sharedfiles/filedetails/?id=3736629791) |
+| Lugli - Optimizations | ViniciosLugli | MIT ([source](https://github.com/ViniciosLugli/PZWorkspace)) | [3790863696](https://steamcommunity.com/sharedfiles/filedetails/?id=3790863696) |
+| Lugli - Fast Loading | ViniciosLugli | MIT ([source](https://github.com/ViniciosLugli/PZWorkspace)) | [3787104045](https://steamcommunity.com/sharedfiles/filedetails/?id=3787104045) |
 | ZombieBuddy | see page | not stated | [3619862853](https://steamcommunity.com/sharedfiles/filedetails/?id=3619862853) |
 | Oz's Fast Boot & Loading Screens (OzFastBoot) | Oz (Oz Server Modpack) | not stated | [3819476262](https://steamcommunity.com/sharedfiles/filedetails/?id=3819476262) |
 | Zed's Better FPS | Zed (Andrey Zaikin) | MIT | not found on this machine |
@@ -189,6 +191,10 @@ Butter Smooth Frames is inspired by the mods below and aims to cover what they d
 | Lua Budget | mito551 | not stated | not on the Workshop; merged into Butter Smooth Frames (its rules stay in `Zomboid/LuaBudget.properties`; remove the LuaBudget mod from the mod list) |
 
 The table lists what the project aims to cover; not everything each mod does is covered yet. The Viewpoint add-ons above need the Viewpoint mod itself ([3809306528](https://steamcommunity.com/sharedfiles/filedetails/?id=3809306528)). Butter Smooth Frames covers what the add-ons do, not Viewpoint.
+
+**Keys inspired by Lugli - Optimizations:** `windGate`, `roomSquareIndex`; covered by existing keys: `chunkZExtentsFast`, `uiTickStagger`, `squareDefer`.
+
+**Keys inspired by Lugli - Fast Loading:** `modInfoPrefetch`, `logoSkip`; covered by existing keys: `luaListWalk`, `modScanWalk`, `bootDirCache`, `modReadAhead`, `texCompress`, `fileInflight`, `textureBufferMb`, `skipIdChecks`, `mipmapArrays`, `findItemOnce`, `scriptParserFast`, `luaRequireIndex`, `luaStringFast`, `shaderCache`, `pngPaethFast`, `parallelDepthMaps`, `depthMapFast`, `earlyTilePacks`, `modWatchAsync`, `bootPump`, and the vehicle-zone duplicate check.
 
 ## Mods that get optimizations
 

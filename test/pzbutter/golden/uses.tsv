@@ -153,8 +153,12 @@ LoadPatches.FileTaskLoadPackImageCall	texCompress
 LoadPatches.GameLoadingEnter	textureBufferMb
 LoadPatches.GameLoadingExit	noLoadFade,shaderCache,scriptParserFast,textureBufferMb,qualityGovernor,jitMode
 LoadPatches.ImageDataDispose	texCompress
+LoadPatches.LogoEnter	logoSkip
 LoadPatches.LotReadInt	lotReadFast
 LoadPatches.LotReadShort	lotReadFast
+LoadPatches.ProgressLua	bootProgress
+LoadPatches.ProgressMod	bootProgress
+LoadPatches.ProgressScript	bootProgress
 LoadPatches.StripComments	scriptParserFast
 LoadPatches.TextureIDGenerateHwId	texCompress,spikeSpans
 LoadPatches.WaitFileTask	textureBufferMb
@@ -199,6 +203,7 @@ MapPatches.StreetInit	mapStreetCache
 MapPatches.StreetsRender	mapStreetMemo
 MapPatches.Visited	mapVisitedFast
 ModScanPatches.FloorPack	modFloorPackCompress
+ModScanPatches.ModInfoStart	modInfoPrefetch
 ModScanPatches.ModScan	modScanWalk
 ModScanPatches.RelAnswer	modScanWalk,bootDirCache
 ModScanPatches.WalkFolders	modScanWalk,modReadAhead,bootDirCache
@@ -322,6 +327,7 @@ ViewpointPatches.HeadlightsSnap	viewpointPartsSum
 ViewpointPatches.LightsSnap	viewpointPartsSum
 ViewpointPatches.ProfileParts	viewpointPartsSum
 ViewpointPatches.TorchesSnap	viewpointPartsSum
+WindGate.Observe	windGate
 WorldPatches.BuildingsInFront	gridStackInterval,roofHideDebounceFrames
 WorldPatches.ChunkPrepared	cutawayFast,bakeScheduler
 WorldPatches.CutawayVisit	cutawayInvalidateChanged,cutawayVisitPrefilter,cutawayRadius

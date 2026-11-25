@@ -233,4 +233,35 @@ public final class LoadPatches {
         @Patch.OnExit(suppress = Throwable.class)
         public static void exit(@Patch.Return(readOnly = false) int ret) { ret = LotRead.onTakenExit(ret); }
     }
+
+    /** logoSkip: after TISLogoState.enter the state is set to the stage a click ends it at. */
+    @Patch(className = "zombie.gameStates.TISLogoState", methodName = "enter")
+    @Uses({"logoSkip"})
+    public static class LogoEnter {
+        @Patch.OnExit
+        public static void exit(@Patch.This Object self) { BootFast.skipLogos(self); }
+    }
+
+    /** bootProgress: a progress frame while the mods, scripts and Lua files load (boot only; the pump's window gates it). */
+    @Patch(className = "zombie.ZomboidFileSystem", methodName = "loadMod")
+    @Uses({"bootProgress"})
+    public static class ProgressMod {
+        @Patch.OnExit
+        public static void exit() { BootProgress.tick(BootProgress.MOD); }
+    }
+
+    @Patch(className = "zombie.scripting.ScriptManager", methodName = "LoadFile")
+    @Uses({"bootProgress"})
+    public static class ProgressScript {
+        @Patch.OnExit
+        public static void exit() { BootProgress.tick(BootProgress.SCRIPT); }
+    }
+
+    /** RunLua(String) calls RunLua(String, boolean): only the two-argument overload is counted, once per file. */
+    @Patch(className = "zombie.Lua.LuaManager", methodName = "RunLua", strictMatch = true)
+    @Uses({"bootProgress"})
+    public static class ProgressLua {
+        @Patch.OnExit
+        public static void exit(@Patch.Argument(0) String file, @Patch.Argument(1) boolean flag) { BootProgress.tick(BootProgress.LUA); }
+    }
 }

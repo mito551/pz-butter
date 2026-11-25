@@ -6,6 +6,11 @@ final class BootFastTest {
     private BootFastTest() {}
 
     static void run() throws Exception {
+        bootProgressDefaultsOff();
+        bootProgressTable();
+        logoSkipDefaultsOn();
+        logoSkipSetsEndStage();
+        logoSkipOffLeavesStage();
         depthTileMatchesStock();
         depthTileAllEmpty();
         paethMatchesStock();
@@ -822,5 +827,48 @@ final class BootFastTest {
         byte[] d = BootRewrites.packIndex(FastTest.bytes(BootRewrites.TPD + ".class"), cl);
         assert d != null : "packIndex found its two sites"; assert ZombieMemoTest.verified(d);
         assert BootRewrites.depthLoad(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null;
+    }
+
+    static void logoSkipDefaultsOn() throws Exception {
+        Settings.load(SelfTest.write("enabled=true\n"));
+        BootFast.logoGuard.arm();
+        assert BootFast.logoGuard.on : "logoSkip is on by default";
+        assert Keys.BY_NAME.get("logoSkip").dflt().equals("true");
+    }
+
+    static void logoSkipSetsEndStage() {
+        assert BootFast.logoStage(true, 0) == 3 && BootFast.logoStage(true, 1) == 3 : "on: the stage a click ends the state at";
+    }
+
+    static void logoSkipOffLeavesStage() throws Exception {
+        assert BootFast.logoStage(false, 0) == 0 && BootFast.logoStage(false, 2) == 2 : "off: the game's stage";
+        Settings.load(SelfTest.write("enabled=true\nlogoSkip=false\n"));
+        BootFast.logoGuard.arm();
+        assert !BootFast.logoGuard.on;
+        Settings.load(SelfTest.write("enabled=true\n"));
+        BootFast.logoGuard.arm();
+    }
+
+    static void bootProgressDefaultsOff() throws Exception {
+        Settings.load(SelfTest.write("enabled=true\n"));
+        BootProgress.init();
+        assert !BootProgress.guard.on : "bootProgress is off by default";
+        Settings.load(SelfTest.write("enabled=true\nbootProgress=true\n"));
+        BootProgress.init();
+        assert !BootProgress.guard.on : "it needs bootPump";
+        Settings.load(SelfTest.write("enabled=true\nbootProgress=true\nbootPump=true\n"));
+        BootProgress.init();
+        assert BootProgress.guard.on;
+        BootProgress.tick(BootProgress.LUA);
+        assert BootProgress.counts[BootProgress.LUA] == 1 && BootProgress.paints == 0 : "no frame outside the boot window or off the init thread";
+        Settings.load(SelfTest.write("enabled=true\n"));
+        BootProgress.init();
+    }
+
+    static void bootProgressTable() {
+        long gap = BootProgress.GAP_NS;
+        assert BootProgress.due(true, true, true, 0, gap) && !BootProgress.due(true, true, true, 0, gap - 1) : "ten frames a second at most";
+        assert !BootProgress.due(false, true, true, 0, gap) && !BootProgress.due(true, false, true, 0, gap) && !BootProgress.due(true, true, false, 0, gap);
+        assert BootProgress.line(1, 22, 333).equals("mods 1  scripts 22  lua 333");
     }
 }
