@@ -63,7 +63,9 @@ public final class BootProgress {
             long now = System.nanoTime();
             if (!due(true, running, Thread.currentThread() == initThread, lastNs, now)) return;
             lastNs = now;
-            paint();
+            BootFast.pumpPause(true);   // no file task runs while the frame is built
+            try { paint(); }
+            finally { BootFast.pumpPause(false); }
             paints++;
             paintNs += System.nanoTime() - now;
         } catch (Throwable t) { guard.fail(t); }

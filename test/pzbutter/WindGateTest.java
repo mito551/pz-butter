@@ -14,6 +14,8 @@ final class WindGateTest {
         foreignEffectPassesThrough();
         disarmAfter400StaleFlips();
         resetsOnWorldExit();
+        tripInvalidatesCalmPools();
+        tickNeedsBothRewrites();
         rewriteAnchorsExact();
         devWindAndTeleportParse();
     }
@@ -130,6 +132,30 @@ final class WindGateTest {
         WindGate.reset();
         assert !WindGate.isCalm(0) && !WindGate.isCalm(1) && WindGate.flipCount() == 0 && !WindGate.poolsRegistered();
         teardown();
+    }
+
+    static void tripInvalidatesCalmPools() {
+        setup();
+        for (int i = 0; i < WindGate.FRAMES; i++) WindGate.observe();
+        int before = invalidations;
+        for (int i = 0; i < 5; i++) WindGate.guard.fail(new IllegalStateException("x"));
+        assert !WindGate.guard.on : "five failures switch the gate off";
+        assert invalidations == before + 1 : "chunks baked while a pool was calm are invalidated once when the gate trips";
+        teardown();
+    }
+
+    static void tickNeedsBothRewrites() {
+        int saved = WindGate.applied;
+        try {
+            setup();
+            WindGate.applied = 1;
+            for (int i = 0; i < WindGate.FRAMES; i++) WindGate.tick();
+            assert !WindGate.isCalm(0) : "one rewrite applied: the gate does nothing";
+            WindGate.applied = WindGate.BOTH;
+            for (int i = 0; i < WindGate.FRAMES; i++) WindGate.tick();
+            assert WindGate.isCalm(0) : "both applied: the gate observes";
+            teardown();
+        } finally { WindGate.applied = saved; }
     }
 
     static void rewriteAnchorsExact() {

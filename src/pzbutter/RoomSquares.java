@@ -27,7 +27,7 @@ public final class RoomSquares extends ArrayList<IsoGridSquare> {
         answered = 0; rebuilds = 0; mismatches = 0;
     }
 
-    private final IdentityHashMap<Object, Boolean> idx = new IdentityHashMap<>();
+    private IdentityHashMap<Object, Boolean> idx;   // built on the first hashed question: almost no room reaches SMALL
     private boolean valid, dup, plain;
     private int stamp;
 
@@ -54,10 +54,10 @@ public final class RoomSquares extends ArrayList<IsoGridSquare> {
     }
 
     /** Test seam: drops one square from the index only (the list keeps it), so the next hashed answer for it disagrees with the scan. */
-    void corruptIndexForTest(Object square) { idx.remove(square); }
+    void corruptIndexForTest(Object square) { if (idx != null) idx.remove(square); }
 
     private void rebuild() {
-        idx.clear();
+        if (idx == null) idx = new IdentityHashMap<>(); else idx.clear();
         for (int i = 0, n = size(); i < n; i++) idx.put(get(i), Boolean.TRUE);
         dup = idx.size() != size();
         stamp = modCount;
@@ -89,5 +89,13 @@ public final class RoomSquares extends ArrayList<IsoGridSquare> {
 
     @Override public void replaceAll(java.util.function.UnaryOperator<IsoGridSquare> op) { valid = false; super.replaceAll(op); }
 
-    @Override public List<IsoGridSquare> subList(int from, int to) { plain = true; valid = false; idx.clear(); return super.subList(from, to); }
+    @Override public List<IsoGridSquare> subList(int from, int to) { plain = true; valid = false; idx = null; return super.subList(from, to); }
+
+    /** A copy answers by its own list: it must not share this list's hash. */
+    @Override public Object clone() {
+        RoomSquares c = (RoomSquares) super.clone();
+        c.idx = null;
+        c.valid = false;
+        return c;
+    }
 }

@@ -16,6 +16,7 @@ final class RoomSquaresTest {
         sameSizeSwapSeen();
         belowThresholdNoHash();
         verifyMismatchFallsBack();
+        cloneHasItsOwnIndex();
         rewriteAnchorsExact();
     }
 
@@ -116,6 +117,18 @@ final class RoomSquaresTest {
         assert l.contains(p.get(4)) : "that list scans from now on";
         RoomSquares.guard.on = false;
         RoomSquares.guard.rearm();
+    }
+
+    static void cloneHasItsOwnIndex() throws Exception {
+        RoomSquares.guard.on = true;
+        RoomSquares l = new RoomSquares();
+        l.addAll(make(RoomSquares.SMALL + 8));
+        assert l.contains(l.get(0));
+        RoomSquares c = (RoomSquares) l.clone();
+        IsoGridSquare extra = sq();
+        c.add(extra);
+        assert c.contains(extra) && !l.contains(extra) : "the copy does not share the original's index";
+        RoomSquares.guard.on = false;
     }
 
     static void rewriteAnchorsExact() {

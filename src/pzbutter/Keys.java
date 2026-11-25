@@ -489,7 +489,6 @@ final class Keys {
         r.key("modInfoPrefetch", FLAG, "false", CLIENT, false, "modInfoPrefetch: at boot, every mod folder's mod.info and folder paths are read on background threads before the game asks for them one by one; the first few are checked against the game's own result.");
         r.key("roomSquareIndex", FLAG, "false", CLIENT, false, "roomSquareIndex: a room answers \"is this square already mine\" from a hash instead of a scan of all its squares, so loading chunks of large buildings stays linear; checked against the scan.");
         r.key("logoSkip", FLAG, "true", CLIENT, false, "logoSkip: the studio logo and attribution screens at game start are skipped.");
-        r.key("textureCap", NUM, "0", CLIENT, false, "textureCap: textures and tile packs are scaled down to at most this many pixels on a side (0 = off; try 1024); the game's own size option cannot shrink tile packs. Cheaper load and less video memory for less texture detail.");
         r.key("bootProgress", FLAG, "false", CLIENT, false, "bootProgress: with bootPump, the window shows a progress line (mods, scripts and Lua files loaded) while the game boots instead of staying blank; at most ten frames a second.");
         r.reserved("serverPathfinding", SERVER);
         r.reserved("serverSqliteAsyncSave", SERVER);

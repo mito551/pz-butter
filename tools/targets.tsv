@@ -83,7 +83,7 @@ zombie.Lua.Event	trigger	(Lse/krka/kahlua/vm/KahluaTable;Lse/krka/kahlua/integra
 zombie.Lua.LuaEventManager	triggerEvent	(Ljava/lang/String;)V|(Ljava/lang/String;Ljava/lang/Object;)V|(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;)V|(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V|(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V|(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V|(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V|(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V|(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V
 zombie.Lua.LuaHookManager	TriggerHook	(Ljava/lang/String;)Z|(Ljava/lang/String;Ljava/lang/Object;)Z|(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;)Z|(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Z|(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Z|(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Z|(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Z
 zombie.Lua.LuaManager	LoadDirBase	()V|(Ljava/lang/String;)V|(Ljava/lang/String;Z)V
-zombie.Lua.LuaManager	RunLua	(Ljava/lang/String;)Ljava/lang/Object;|(Ljava/lang/String;Z)Ljava/lang/Object;
+zombie.Lua.LuaManager	RunLua	(Ljava/lang/String;Z)Ljava/lang/Object;
 zombie.Lua.LuaManager	init	()V
 zombie.Lua.LuaManager	searchFolders	(Ljava/net/URI;Ljava/io/File;)V
 zombie.Lua.LuaManager$GlobalObject	getAllItemsForBodyLocation	(Ljava/lang/String;)Lse/krka/kahlua/vm/KahluaTable;
@@ -129,7 +129,6 @@ zombie.characters.ZombieVocalsManager	addCharacter	(Lzombie/characters/IsoZombie
 zombie.characters.ZombieVocalsManager	update	()V
 zombie.characters.ecs.ECSEntity	frameStep	()V
 zombie.core.Core	addFakeOptionsForWriting	(Ljava/util/ArrayList;)V
-zombie.core.Core	getMaxTextureSize	()I
 zombie.core.Core	setOptionUIFBO	(Z)V
 zombie.core.PerformanceSettings	getLockFPS	()I
 zombie.core.PerformanceSettings	isFramerateUncapped	()Z
@@ -201,7 +200,6 @@ zombie.core.textures.TextureID	generateHwId	(Z)V
 zombie.core.textures.TextureIDAssetManager	waitFileTask	()V
 zombie.debug.DebugLogStream	writeWithCallerPrefixln	(Ljava/io/PrintStream;Lzombie/debug/LogSeverity;IZLjava/lang/Object;[Ljava/lang/Object;)V
 zombie.debug.DebugLogStream	writeln	(Ljava/io/PrintStream;Ljava/lang/String;[Ljava/lang/Object;)V|(Ljava/io/PrintStream;Lzombie/debug/LogSeverity;Ljava/lang/Object;[Ljava/lang/Object;)V
-zombie.fileSystem.FileSystemImpl	getTexturePackFlags	(Ljava/lang/String;)I
 zombie.gameStates.ChooseGameInfo$Mod	addPack	(Ljava/lang/String;I)V
 zombie.gameStates.GameLoadingState	enter	()V
 zombie.gameStates.GameLoadingState	exit	()V

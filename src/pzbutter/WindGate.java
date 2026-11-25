@@ -27,10 +27,22 @@ public final class WindGate {
     @Uses({"windGate"})
     public static class Observe {
         @Patch.OnExit
-        public static void exit() { observe(); }
+        public static void exit() { tick(); }
     }
 
-    static final Guard guard = new Guard("windGate");
+    /** Off (five failures, the stale-flip limit or a failed invalidation): chunks baked while a pool was calm are invalidated once more, so no plant stays frozen. */
+    static final Guard guard = new Guard("windGate", WindGate::tripped);
+
+    /** Bit 1: the FBORenderCell rewrite applied; bit 2: the FBORenderObjectHighlight rewrite applied. The gate works only with both (half of them would let the highlight code treat a baked bush as per frame). */
+    static volatile int applied;
+    static final int BOTH = 3;
+
+    static void applied(int bit) { applied |= bit; }
+
+    private static void tripped() {
+        try { if (calm[0] || calm[1]) invalidate.run(); }
+        catch (Throwable ignored) { }
+    }
     /** Ticks in a row at rest before a pool turns calm. */
     static final int FRAMES = 180;
     /** Flips caused by a query that found a calm pool's entry swaying (the tick check missed it) before the gate disarms. */
@@ -45,6 +57,8 @@ public final class WindGate {
     static int flips, staleFlips;
     static long gated;
     static boolean resolved;
+    private static long windowStartNs;
+    private static int windowFlips;
 
     /** Test seams: whether one effect is at rest, and what a flip invalidates. */
     static volatile Predicate<Object> rest = WindGate::effectAtRest;
@@ -76,6 +90,7 @@ public final class WindGate {
         calm[0] = calm[1] = false;
         agree[0] = agree[1] = 0;
         flips = 0; staleFlips = 0; gated = 0;
+        windowStartNs = 0; windowFlips = 0;
         resolved = false;
     }
 
@@ -122,20 +137,29 @@ public final class WindGate {
         if (stale && ++staleFlips >= STALE_LIMIT) {
             guard.on = false;
             Log.say("windGate off: " + staleFlips + " flips found a calm pool swaying");
+            tripped();
+        }
+        long now = System.nanoTime();
+        if (windowStartNs == 0) windowStartNs = now;
+        windowFlips++;
+        if (now - windowStartNs >= 60_000_000_000L) {
+            Log.say("windGate: " + windowFlips + " flips in " + (now - windowStartNs) / 1_000_000_000L + " s");
+            windowStartNs = now;
+            windowFlips = 0;
         }
         if (++flips <= 20) Log.say("windGate: pool " + pool + (calm[pool] ? " calm (baked)" : " windy (per frame)") + ", flip " + flips);
     }
 
     public static ObjectRenderEffects wind(IsoObject o) {
         ObjectRenderEffects r = o.getWindRenderEffects();
-        if (!guard.on) return r;
+        if (!guard.on || applied != BOTH) return r;
         try { return (ObjectRenderEffects) gate(r); }
         catch (Throwable t) { guard.fail(t); return r; }
     }
 
     public static ObjectRenderEffects apply(IsoObject o) {
         ObjectRenderEffects r = o.getObjectRenderEffectsToApply();
-        if (!guard.on) return r;
+        if (!guard.on || applied != BOTH) return r;
         try { return (ObjectRenderEffects) gate(r); }
         catch (Throwable t) { guard.fail(t); return r; }
     }
@@ -170,6 +194,12 @@ public final class WindGate {
         return true;
     }
 
+    /** The holder's entry: observes only when both call-site rewrites applied. */
+    public static void tick() {
+        try { if (applied == BOTH) observe(); }
+        catch (Throwable t) { guard.fail(t); }
+    }
+
     /** ObjectRenderEffects.updateStatic exit (game thread, once per tick): the pools were just updated. */
     public static void observe() {
         if (!guard.on) return;
@@ -182,7 +212,13 @@ public final class WindGate {
             }
             boolean flipped = false;
             for (int p = 0; p < 2; p++) if (step(p, allRest[p])) { note(p, false); flipped = true; }
-            if (flipped) invalidate.run();
+            if (flipped) {
+                try { invalidate.run(); }
+                catch (Throwable t) {
+                    guard.on = false;
+                    Log.say("windGate off: the chunk invalidation failed: " + t);
+                }
+            }
         } catch (Throwable t) { guard.fail(t); }
     }
 

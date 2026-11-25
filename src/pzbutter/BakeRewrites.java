@@ -718,10 +718,14 @@ final class BakeRewrites {
 
     static byte[] windCell(byte[] cf, ClassLoader loader) {
         byte[] a = windCall(cf, loader, CELL, "isObjectRenderLayer_MinusFloor", "(Lzombie/iso/IsoObject;)Z", 1, 1);
-        return a == null ? null : windCall(a, loader, CELL, "isObjectRenderLayer_Translucent", "(Lzombie/iso/IsoObject;)Z", 1, 1);
+        byte[] out = a == null ? null : windCall(a, loader, CELL, "isObjectRenderLayer_Translucent", "(Lzombie/iso/IsoObject;)Z", 1, 1);
+        if (out != null) WindGate.applied(1);
+        return out;
     }
 
     static byte[] windHighlight(byte[] cf, ClassLoader loader) {
-        return windCall(cf, loader, HIGHLIGHT, "isRenderedEveryFrame", "(ILzombie/iso/IsoObject;)Z", 1, 0);
+        byte[] out = windCall(cf, loader, HIGHLIGHT, "isRenderedEveryFrame", "(ILzombie/iso/IsoObject;)Z", 1, 0);
+        if (out != null) WindGate.applied(2);
+        return out;
     }
 }
