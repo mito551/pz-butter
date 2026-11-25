@@ -196,7 +196,7 @@ ZB_CFG = os.path.join(os.path.expanduser("~"), ".steam/steam/steamapps/compatdat
 
 
 class zb_without_pzo:
-    """ZombieBuddy preloads PZOptPreloader whenever its config lists it, whatever the mod list says; a feature run must not
+    """ZombieBuddy preloads every mod its config lists (PZOptPreloader, Lugli_*) whatever its config lists it, whatever the mod list says; a feature run must not
     have it. The config is restored on exit, whatever happens. Task 9's PZO arm does not use featbatch."""
 
     def __init__(self, path=ZB_CFG):
@@ -208,9 +208,13 @@ class zb_without_pzo:
         except OSError:
             return self
         cfg = json.loads(self.saved)
-        if cfg.get("preload_mods", {}).pop("PZOptPreloader", None) is not None:
+        pre = cfg.get("preload_mods", {})
+        drop = [k for k in pre if not k.startswith("PZButter")]
+        for k in drop:
+            del pre[k]
+        if drop:
             json.dump(cfg, open(self.path, "w"), indent=2)
-            print("[featbatch] PZOptPreloader taken out of the ZombieBuddy preload list (restored at exit)")
+            print(f"[featbatch] {drop} taken out of the ZombieBuddy preload list (restored at exit)")
         return self
 
     def __exit__(self, *exc):
