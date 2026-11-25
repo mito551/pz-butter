@@ -192,6 +192,10 @@ Butter Smooth Frames is inspired by the mods below and aims to cover what they d
 
 The table lists what the project aims to cover; not everything each mod does is covered yet. The Viewpoint add-ons above need the Viewpoint mod itself ([3809306528](https://steamcommunity.com/sharedfiles/filedetails/?id=3809306528)). Butter Smooth Frames covers what the add-ons do, not Viewpoint.
 
+**Keys inspired by Lugli - Optimizations:** `windGate`, `roomSquareIndex`; covered by existing keys: `chunkZExtentsFast`, `uiTickStagger`, `squareDefer`.
+
+**Keys inspired by Lugli - Fast Loading:** `modInfoPrefetch`, `logoSkip`; covered by existing keys: `luaListWalk`, `modScanWalk`, `bootDirCache`, `modReadAhead`, `texCompress`, `fileInflight`, `textureBufferMb`, `skipIdChecks`, `mipmapArrays`, `findItemOnce`, `scriptParserFast`, `luaRequireIndex`, `luaStringFast`, `shaderCache`, `pngPaethFast`, `parallelDepthMaps`, `depthMapFast`, `earlyTilePacks`, `modWatchAsync`, `bootPump`, and the vehicle-zone duplicate check.
+
 ## Mods that get optimizations
 
 These mods stay as they are. For each one there is a local fix mod, a separate mod that loads after the target and patches only the named hot spots in the target's Lua (and, where noted, in Java). The status column says where each stands:
