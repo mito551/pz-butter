@@ -426,6 +426,7 @@ Inspired by Lugli - Optimizations and Lugli - Fast Loading.
 | `roomSquareIndex` | A room answers "is this square already mine" from a hash instead of scanning all its squares, so loading the chunks of a large building stays linear; the first 1000 answers and every 4096th are checked against the scan. Off by default. |
 | `logoSkip` | The studio logos and the attribution screen at game start are skipped: the menu comes up as if you had clicked through them. On by default; turn it off to see them. |
 | `bootProgress` | With bootPump: the window shows a progress line (mods, scripts and Lua files loaded) while the game boots instead of staying blank; at most ten frames a second. A look, not a speed-up: it is only kept on if the boot does not get slower. Off by default. |
+| `textureCap` | Textures the game limits by its texture size option (items, clothing, vehicles) are scaled down to at most this many pixels on a side, also below the option's lowest value of 256 (0 = off; try 128). Tile packs are not affected. Less video memory and load time, less texture detail. Off by default. |
 
 ### Dev keys
 

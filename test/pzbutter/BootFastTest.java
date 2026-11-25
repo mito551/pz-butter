@@ -6,6 +6,8 @@ final class BootFastTest {
     private BootFastTest() {}
 
     static void run() throws Exception {
+        textureCapDefaultsOff();
+        textureCapTable();
         bootProgressDefaultsOff();
         bootProgressTable();
         logoSkipDefaultsOn();
@@ -870,5 +872,22 @@ final class BootFastTest {
         assert BootProgress.due(true, true, true, 0, gap) && !BootProgress.due(true, true, true, 0, gap - 1) : "ten frames a second at most";
         assert !BootProgress.due(false, true, true, 0, gap) && !BootProgress.due(true, false, true, 0, gap) && !BootProgress.due(true, true, false, 0, gap);
         assert BootProgress.line(1, 22, 333).equals("mods 1  scripts 22  lua 333");
+    }
+
+    static void textureCapDefaultsOff() throws Exception {
+        Settings.load(SelfTest.write("enabled=true\n"));
+        TextureCap.init();
+        assert !TextureCap.guard.on && TextureCap.cap == 0 : "textureCap is off by default";
+        assert TextureCap.max(2048) == 2048 : "off: the game's answer";
+    }
+
+    static void textureCapTable() throws Exception {
+        assert TextureCap.limit(128, 256) == 128 && TextureCap.limit(128, 64) == 64 && TextureCap.limit(128, 128) == 128 : "the smaller of cap and the game's answer";
+        assert TextureCap.limit(128, 0) == 128 && TextureCap.limit(0, 2048) == 2048 : "no answer takes the cap; no cap changes nothing";
+        Settings.load(SelfTest.write("enabled=true\ntextureCap=128\n"));
+        TextureCap.init();
+        assert TextureCap.guard.on && TextureCap.cap == 128 && TextureCap.max(2048) == 128 && TextureCap.max(64) == 64;
+        Settings.load(SelfTest.write("enabled=true\n"));
+        TextureCap.init();
     }
 }

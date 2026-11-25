@@ -129,6 +129,7 @@ zombie.characters.ZombieVocalsManager	addCharacter	(Lzombie/characters/IsoZombie
 zombie.characters.ZombieVocalsManager	update	()V
 zombie.characters.ecs.ECSEntity	frameStep	()V
 zombie.core.Core	addFakeOptionsForWriting	(Ljava/util/ArrayList;)V
+zombie.core.Core	getMaxTextureSize	()I
 zombie.core.Core	setOptionUIFBO	(Z)V
 zombie.core.PerformanceSettings	getLockFPS	()I
 zombie.core.PerformanceSettings	isFramerateUncapped	()Z
