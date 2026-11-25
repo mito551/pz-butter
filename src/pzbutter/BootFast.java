@@ -911,6 +911,7 @@ public final class BootFast {
 
     static void init() {
         BootProgress.init();
+        TextureCap.init();
         noIntro = Settings.flag("noIntroWait");
         noClick = Settings.flag("noClickToStart");
         noLoad = Settings.flag("noLoadingScreen");

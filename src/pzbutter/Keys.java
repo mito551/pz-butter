@@ -490,6 +490,7 @@ final class Keys {
         r.key("roomSquareIndex", FLAG, "false", CLIENT, false, "roomSquareIndex: a room answers \"is this square already mine\" from a hash instead of a scan of all its squares, so loading chunks of large buildings stays linear; checked against the scan.");
         r.key("logoSkip", FLAG, "true", CLIENT, false, "logoSkip: the studio logo and attribution screens at game start are skipped.");
         r.key("bootProgress", FLAG, "false", CLIENT, false, "bootProgress: with bootPump, the window shows a progress line (mods, scripts and Lua files loaded) while the game boots instead of staying blank; at most ten frames a second.");
+        r.key("textureCap", NUM, "0", CLIENT, false, "textureCap: textures the game limits by its texture size option (items, clothing, vehicles) are scaled down to at most this many pixels on a side, also below the option's lowest value of 256 (0 = off; try 128). Tile packs are not affected. Less video memory and load time for less texture detail.");
         r.reserved("serverPathfinding", SERVER);
         r.reserved("serverSqliteAsyncSave", SERVER);
         r.reserved("serverUdpBuffers", SERVER);
