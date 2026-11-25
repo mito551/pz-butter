@@ -101,6 +101,7 @@ zombie.WorldSoundManager	getBiggestSoundZomb	(IIIZLzombie/characters/IsoZombie;)
 zombie.WorldSoundManager	update	()V
 zombie.ZomboidFileSystem	getRelativeFile	(Ljava/io/File;)Ljava/lang/String;|(Ljava/lang/String;)Ljava/lang/String;|(Ljava/net/URI;Ljava/io/File;)Ljava/lang/String;|(Ljava/net/URI;Ljava/lang/String;)Ljava/lang/String;
 zombie.ZomboidFileSystem	loadMod	(Ljava/lang/String;)V
+zombie.ZomboidFileSystem	resetDefaultModsForNewRelease	(Ljava/lang/String;)V
 zombie.ZomboidFileSystem	searchFolders	(Ljava/io/File;)V
 zombie.ZomboidFileSystem	walkGameAndModFilesInternal	(Ljava/io/File;Ljava/lang/String;ZLzombie/ZomboidFileSystem$IWalkFilesVisitor;)V
 zombie.ai.StateMachine	getMinimumSimulationLevel	()Lzombie/UpdateSchedulerSimulationLevel;
