@@ -176,6 +176,8 @@ restore_files() {
             fi
         fi
     done
+    # mod settings (ModOptions.ini, XEG_prefs, ThisIsYourLife gates ...) live in Lua/; the game rewrites them during a run
+    [[ -d "$BAK/Lua" ]] && rsync -a --exclude='*_qa_*' "$BAK/Lua/" "$Z/Lua/" 2>/dev/null
     echo "[trap] restored backed-up files"
 }
 cleanup() {
@@ -264,6 +266,9 @@ for f in default.txt options.ini PZButter.properties latestSave.ini; do
         touch "$BAK/.absent.$f" || die "backup marker failed"
     fi
 done
+if [[ -d "$Z/Lua" ]]; then
+    rsync -a --exclude='*_qa_*' "$Z/Lua/" "$BAK/Lua/" || die "backup Lua/ failed"
+fi
 touch "$BAK/done" || die "backup marker failed"
 echo "[step3] backup done"
 
