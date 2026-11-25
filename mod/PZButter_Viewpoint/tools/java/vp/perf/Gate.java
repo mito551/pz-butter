@@ -11,6 +11,13 @@ public final class Gate {
 
     public Gate(String name) { this.name = name; }
 
+    /** A held item: off unless the JVM property pzbutter.vp.<name>=true (until its in-game check passes and the property test is dropped). */
+    public static Gate held(String name) {
+        Gate g = new Gate(name);
+        if (!Boolean.getBoolean("pzbutter.vp." + name)) g.on = false;
+        return g;
+    }
+
     public void fail(Throwable t) {
         if (!on) return;
         if (++fails >= 5) {

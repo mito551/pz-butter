@@ -84,4 +84,33 @@ public final class Patches {
             try { return CardGate.into(self, scene, mesh); } catch (Throwable t) { CardGate.gate.fail(t); return false; }
         }
     }
+
+    /** KeepChunks (held): FP.switchView marks the thread, ChunkCache.clear checks the mark. */
+    @Patch(className = "viewpoint.FP", methodName = "switchView")
+    public static class SwitchView {
+        @Patch.OnEnter
+        public static void enter() { try { KeepChunks.enter(); } catch (Throwable t) { KeepChunks.gate.fail(t); } }
+
+        @Patch.OnExit
+        public static void exit() { try { KeepChunks.exit(); } catch (Throwable t) { KeepChunks.gate.fail(t); } }
+    }
+
+    @Patch(className = "viewpoint.world.ChunkCache", methodName = "clear")
+    public static class ChunkClear {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter() {
+            try { return KeepChunks.skipClear(); } catch (Throwable t) { KeepChunks.gate.fail(t); return false; }
+        }
+    }
+
+    /** AnimalHold (held): setSceneCulled on an animal. */
+    @Patch(className = "zombie.characters.IsoGameCharacter", methodName = "setSceneCulled")
+    public static class SceneCulled {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.This Object self, @Patch.Argument(0) boolean culled) {
+            try {
+                return self.getClass().getName().equals("zombie.characters.animals.IsoAnimal") && AnimalHold.skip(self, culled);
+            } catch (Throwable t) { AnimalHold.gate.fail(t); return false; }
+        }
+    }
 }

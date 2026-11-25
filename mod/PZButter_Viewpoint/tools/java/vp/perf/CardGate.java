@@ -10,14 +10,13 @@ import java.util.function.IntPredicate;
 /**
  * V3 / P6. BodyCards.into adds one card per body of every candidate chunk each frame with no view test; the models of the same bodies go through
  * CorpseView.sees. Here the card loop asks CorpseView.sees too and leaves out a body that fails it. Held: OFF unless the JVM property
- * pzbutter.vpCards=true, until the counter of the viewpointPartsSum key shows how many cards are off screen (plan V3, TODO 4.38) and the picture
+ * pzbutter.vp.vpCards=true, until the counter of the viewpointPartsSum key shows how many cards are off screen (plan V3, TODO 4.38) and the picture
  * is checked (no card pop-in at the screen edge; the sort order of SceneData is unchanged because the same cards go in the same order).
  */
 public final class CardGate {
     private CardGate() {}
 
-    static final Gate gate = new Gate("vpCards");
-    static { if (!Boolean.getBoolean("pzbutter.vpCards")) gate.on = false; }
+    static final Gate gate = Gate.held("vpCards");
 
     public static boolean enabled() { return gate.on; }
 

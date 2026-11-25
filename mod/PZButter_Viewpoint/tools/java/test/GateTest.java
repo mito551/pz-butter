@@ -6,6 +6,8 @@ public class GateTest {
         skeletonGate();
         gateFails();
         cardGate();
+        animalHold();
+        keepChunks();
         System.out.println("GateTest ok");
     }
 
@@ -42,6 +44,27 @@ public class GateTest {
         CardGate.run(5, i -> i != 1, i -> i != 3, got::add);
         assert got.equals(java.util.List.of(0, 2, 4)) : "eligible and in view, in list order: " + got;
         assert !CardGate.enabled() : "held: off by default";
+    }
+
+    static void animalHold() {
+        assert !AnimalHold.enabled() : "held: off by default";
+        Object a = new Object();
+        assert !AnimalHold.skip(a, true) : "off: a cull passes";
+        AnimalHold.forceOn();
+        long[] t = {0};
+        AnimalHold.clock = () -> t[0];
+        assert !AnimalHold.skip(a, true) : "never un-culled: the cull passes";
+        assert !AnimalHold.skip(a, false) : "an un-cull always passes";
+        t[0] = 1_999_000_000L;
+        assert AnimalHold.skip(a, true) : "a cull 1999 ms after the un-cull is dropped";
+        t[0] = 2_001_000_000L;
+        assert !AnimalHold.skip(a, true) : "past 2000 ms it passes";
+        assert !AnimalHold.skip(new Object(), true) : "another animal is not held";
+    }
+
+    static void keepChunks() {
+        assert !KeepChunks.enabled() : "held: off by default";
+        assert !KeepChunks.skipClear();
     }
 
     static void gateFails() {
