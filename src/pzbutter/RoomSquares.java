@@ -53,6 +53,9 @@ public final class RoomSquares extends ArrayList<IsoGridSquare> {
         }
     }
 
+    /** Test seam: drops one square from the index only (the list keeps it), so the next hashed answer for it disagrees with the scan. */
+    void corruptIndexForTest(Object square) { idx.remove(square); }
+
     private void rebuild() {
         idx.clear();
         for (int i = 0, n = size(); i < n; i++) idx.put(get(i), Boolean.TRUE);

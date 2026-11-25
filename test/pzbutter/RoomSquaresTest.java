@@ -108,13 +108,7 @@ final class RoomSquaresTest {
         List<IsoGridSquare> p = make(40);
         l.addAll(p);
         assert l.contains(p.get(3));
-        // corrupt the index behind the list's back: a same-modCount structural write through a raw array copy is not possible,
-        // so make the hash stale-but-stamped by hand through reflection and check that the verify catches the wrong answer
-        try {
-            var f = RoomSquares.class.getDeclaredField("idx");
-            f.setAccessible(true);
-            ((java.util.IdentityHashMap<?, ?>) f.get(l)).remove(p.get(3));
-        } catch (ReflectiveOperationException e) { throw new AssertionError(e); }
+        l.corruptIndexForTest(p.get(3));
         long m = RoomSquares.mismatches;
         assert l.contains(p.get(3)) : "the scan's answer is returned when the hash disagrees";
         assert RoomSquares.mismatches == m + 1;
