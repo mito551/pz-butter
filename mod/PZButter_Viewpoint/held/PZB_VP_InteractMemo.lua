@@ -48,6 +48,14 @@ for _, name in ipairs({ "OnContainerUpdate", "OnEquipPrimary", "OnEquipSecondary
     if ev and ev.Add then ev.Add(bump) end
 end
 
-if Events and Events.OnGameStart then Events.OnGameStart.Add(wrap) else wrap() end
+-- ViewpointInteract may be defined after this file loads: try at game start, then on ticks until it is there
+local function retry()
+    wrap()
+    if ViewpointInteract and ViewpointInteract.pzbMemoWrapped and Events and Events.OnTick and Events.OnTick.Remove then
+        Events.OnTick.Remove(retry)
+    end
+end
+if Events and Events.OnGameStart then Events.OnGameStart.Add(wrap) end
+if Events and Events.OnTick then Events.OnTick.Add(retry) else wrap() end
 
 PZB_VP_InteractMemo = { bump = bump, wrap = wrap, TTL_MS = TTL_MS }

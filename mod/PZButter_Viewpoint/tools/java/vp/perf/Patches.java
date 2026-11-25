@@ -75,13 +75,14 @@ public final class Patches {
         }
     }
 
-    /** CardGate (held, off unless -Dpzbutter.vpCards=true): the card list of a chunk leaves out bodies Viewpoint's own corpse view rejects. */
+    /** CardGate (held, off unless -Dpzbutter.vp.vpCards=true): the card list of a chunk leaves out bodies Viewpoint's own corpse view rejects. */
     @Patch(className = "viewpoint.world.BodyCards", methodName = "into")
     public static class CardsInto {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self, @Patch.Argument(0) Object scene, @Patch.Argument(1) int mesh) {
             if (!CardGate.gate.on) return false;
-            try { return CardGate.into(self, scene, mesh); } catch (Throwable t) { CardGate.gate.fail(t); return false; }
+            try { return CardGate.into(self, scene, mesh); }
+            catch (Throwable t) { CardGate.gate.off("cannot resolve or run: " + t); return false; }
         }
     }
 
@@ -91,7 +92,7 @@ public final class Patches {
         @Patch.OnEnter
         public static void enter() { try { KeepChunks.enter(); } catch (Throwable t) { KeepChunks.gate.fail(t); } }
 
-        @Patch.OnExit
+        @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
         public static void exit() { try { KeepChunks.exit(); } catch (Throwable t) { KeepChunks.gate.fail(t); } }
     }
 
@@ -109,7 +110,7 @@ public final class Patches {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self, @Patch.Argument(0) boolean culled) {
             try {
-                return self.getClass().getName().equals("zombie.characters.animals.IsoAnimal") && AnimalHold.skip(self, culled);
+                return AnimalHold.enabled() && self.getClass().getName().equals("zombie.characters.animals.IsoAnimal") && AnimalHold.skip(self, culled);
             } catch (Throwable t) { AnimalHold.gate.fail(t); return false; }
         }
     }

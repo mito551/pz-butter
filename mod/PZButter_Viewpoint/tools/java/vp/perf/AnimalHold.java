@@ -6,7 +6,7 @@ import java.util.function.LongSupplier;
 
 /**
  * Viewpoint culls animals itself and flips setSceneCulled at a frustum edge every frame, which tears down and rebuilds the animal's GPU model each time
- * (ViewpointGpuFix 3.4.3). Held (-Dpzbutter.vp.animalCullHold=true): a cull request that comes within HOLD_MS of the animal's last un-cull is dropped, so
+  * (ViewpointGpuFix 3.4.3). ModelCull.cullAnimals calls setSceneCulled for every animal every frame (checked 0.1.7), so a dropped cull is asked again next frame. Held (-Dpzbutter.vp.animalCullHold=true): a cull request that comes within HOLD_MS of the animal's last un-cull is dropped, so
  * the animal stays visible a moment longer; an un-cull always passes at once. Exact class IsoAnimal only.
  */
 public final class AnimalHold {

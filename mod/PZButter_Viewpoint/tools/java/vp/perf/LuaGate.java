@@ -54,5 +54,5 @@ public final class LuaGate {
         }
     }
 
-    public static void reset() { sampling = false; frame = 0; askedAt = 0; }
+    public static void reset() { sampling = false; frame = 0; askedAt = 0; gate.on = true; idle = LuaGate::liveIdle; }
 }

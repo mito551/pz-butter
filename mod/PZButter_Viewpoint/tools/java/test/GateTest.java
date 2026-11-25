@@ -2,6 +2,7 @@ import vp.perf.*;
 
 public class GateTest {
     public static void main(String[] args) throws Exception {
+        failurePaths();
         luaGate();
         skeletonGate();
         gateFails();
@@ -30,6 +31,18 @@ public class GateTest {
         assert LuaGate.skip() : "the 31st frame switches off";
         LuaGate.asked();
         assert !LuaGate.skip() : "asked again";
+    }
+
+    /** Viewpoint is not on this class path: the live lookups must fail closed (stock behaviour) and switch the item off. */
+    static void failurePaths() {
+        LuaGate.reset();
+        assert !LuaGate.idle.getAsBoolean() : "no LuaTimes: not idle";
+        assert !LuaGate.skip() : "and the item is off, so the original runs";
+        LuaGate.reset();
+        SkeletonGate.reset();
+        assert SkeletonGate.stale.getAsInt() != 0 : "no SkeletonPort: not zero";
+        assert !SkeletonGate.skip() : "and the item is off";
+        SkeletonGate.reset();
     }
 
     static void skeletonGate() {

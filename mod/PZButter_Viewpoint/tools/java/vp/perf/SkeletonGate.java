@@ -1,6 +1,5 @@
 package vp.perf;
 
-import java.lang.invoke.VarHandle;
 import java.util.function.IntSupplier;
 
 /**
@@ -15,8 +14,11 @@ public final class SkeletonGate {
     /** Test seam: the number of stale slots. */
     public static volatile IntSupplier stale = SkeletonGate::liveStale;
 
-    private static VarHandle slotsH, staleH;
+    private static java.lang.invoke.MethodHandle staleGet;
+    private static Object slotsObj;
     private static boolean resolved;
+
+    public static void reset() { gate.on = true; stale = SkeletonGate::liveStale; }
 
     public static boolean skip() { return gate.on && stale.getAsInt() == 0; }
 
@@ -25,11 +27,12 @@ public final class SkeletonGate {
             if (!resolved) {
                 Class<?> port = Gate.cls("viewpoint.sim.SkeletonPort");
                 Class<?> slots = Gate.cls("viewpoint.sim.SkeletonSlots");
-                slotsH = Gate.staticField(port, "slots", slots);
-                staleH = Gate.field(slots, "stale", int.class);
+                slotsObj = Gate.staticField(port, "slots", slots).get();
+                staleGet = Gate.field(slots, "stale", int.class).toMethodHandle(java.lang.invoke.VarHandle.AccessMode.GET)
+                    .asType(java.lang.invoke.MethodType.methodType(int.class, Object.class));
                 resolved = true;
             }
-            return (int) staleH.get(slotsH.get());
+            return (int) staleGet.invokeExact(slotsObj);
         } catch (Throwable t) {
             gate.off("the SkeletonPort slots are missing: " + t);
             return 1;   // not zero: stock runs

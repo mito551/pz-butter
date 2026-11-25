@@ -4,7 +4,7 @@ dofile("test/lua/stubs.lua")
 local now = 1000
 getTimestampMs = function() return now end
 local events = {}
-Events = setmetatable({}, { __index = function(t, k) local e = { Add = function(fn) events[k] = fn end }; rawset(t, k, e); return e end })
+Events = setmetatable({}, { __index = function(t, k) local e = { Add = function(fn) events[k] = fn end, Remove = function(fn) if events[k] == fn then events[k] = nil end end }; rawset(t, k, e); return e end })
 local calls = 0
 ViewpointInteract = { actions = {}, target = nil }
 ViewpointInteract.harvest = function(player, object)
@@ -14,10 +14,13 @@ ViewpointInteract.harvest = function(player, object)
     ViewpointInteract.target = { object = object }
     return { labels = { "x" }, id = calls }
 end
-local function player(x) return { getPlayerNum = function() return 0 end, getSquare = function() return { getX = function() return x end, getY = function() return 0 end, getZ = function() return 0 end } end } end
+local function player(x, noSquare) return { getPlayerNum = function() return 0 end, getSquare = function() if noSquare then return nil end return { getX = function() return x end, getY = function() return 0 end, getZ = function() return 0 end } end } end
 
 dofile("mod/PZButter_Viewpoint/held/PZB_VP_InteractMemo.lua")
 events.OnGameStart()
+assert(events.OnTick, "a retry handler is on OnTick")
+events.OnTick()
+assert(events.OnTick == nil, "it removes itself once wrapped")
 
 local p, o = player(5), {}
 local r1 = ViewpointInteract.harvest(p, o)
@@ -43,4 +46,7 @@ assert(calls == 6, "past the TTL")
 local bad = { why = true }
 ViewpointInteract.harvest(p, bad); ViewpointInteract.harvest(p, bad)
 assert(calls == 8, "a result with `why` is not kept")
+local calls0 = calls
+ViewpointInteract.harvest(player(1, true), o); ViewpointInteract.harvest(player(1, true), o)
+assert(calls == calls0 + 1, "a player with no square still memoises under one key")
 Stubs.realPrint("ok")
