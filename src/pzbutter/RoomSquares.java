@@ -16,8 +16,8 @@ import zombie.iso.IsoGridSquare;
  */
 public final class RoomSquares extends ArrayList<IsoGridSquare> {
     static final Guard guard = new Guard("roomSquareIndex");
-    /** Below this many squares the scan is cheaper than the hash. */
-    static final int SMALL = 32;
+    /** Below this many squares the scan is cheaper than the hash: at 256 squares the contains-then-add pattern was 0.5x stock with SMALL = 32 (bench.sh . roomsquares), 1.0x or better with 512. */
+    static final int SMALL = 512;
     static final int VERIFY = 1000, VERIFY_EVERY = 4096;
     static long answered, rebuilds, mismatches;
 

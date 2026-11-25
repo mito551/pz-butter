@@ -37,12 +37,13 @@ final class RoomSquaresTest {
     }
 
     static void containsMatchesScan() throws Exception {
-        for (int size : new int[] {1, 31, 32, 33, 300, 5000}) {
+        for (int size : new int[] {1, 31, RoomSquares.SMALL - 1, RoomSquares.SMALL, RoomSquares.SMALL + 1, 5000}) {
             RoomSquares.guard.on = true;
             RoomSquares fast = new RoomSquares();
             ArrayList<IsoGridSquare> plain = new ArrayList<>();
             List<IsoGridSquare> pool = make(size + 40);
             Random r = new Random(size);
+            for (int i = 0; i < size; i++) { fast.add(pool.get(i)); plain.add(pool.get(i)); }   // start full, so the index is in play for the whole run
             for (int step = 0; step < 600; step++) {
                 IsoGridSquare a = pool.get(r.nextInt(pool.size()));
                 switch (r.nextInt(8)) {
@@ -66,7 +67,7 @@ final class RoomSquaresTest {
     static void setMarksStale() throws Exception {
         RoomSquares.guard.on = true;
         RoomSquares l = new RoomSquares();
-        List<IsoGridSquare> p = make(40);
+        List<IsoGridSquare> p = make(RoomSquares.SMALL + 8);
         l.addAll(p);
         assert l.contains(p.get(5));
         IsoGridSquare other = sq();
@@ -80,7 +81,7 @@ final class RoomSquaresTest {
     static void sameSizeSwapSeen() throws Exception {
         RoomSquares.guard.on = true;
         RoomSquares l = new RoomSquares();
-        List<IsoGridSquare> p = make(50);
+        List<IsoGridSquare> p = make(RoomSquares.SMALL + 18);
         l.addAll(p);
         IsoGridSquare a = p.get(10), b = sq();
         assert l.contains(a);
@@ -105,7 +106,7 @@ final class RoomSquaresTest {
         RoomSquares.guard.on = true;
         RoomSquares.answered = 0;
         RoomSquares l = new RoomSquares();
-        List<IsoGridSquare> p = make(40);
+        List<IsoGridSquare> p = make(RoomSquares.SMALL + 8);
         l.addAll(p);
         assert l.contains(p.get(3));
         l.corruptIndexForTest(p.get(3));
