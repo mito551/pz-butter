@@ -83,6 +83,7 @@ zombie.Lua.Event	trigger	(Lse/krka/kahlua/vm/KahluaTable;Lse/krka/kahlua/integra
 zombie.Lua.LuaEventManager	triggerEvent	(Ljava/lang/String;)V|(Ljava/lang/String;Ljava/lang/Object;)V|(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;)V|(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V|(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V|(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V|(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V|(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V|(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V
 zombie.Lua.LuaHookManager	TriggerHook	(Ljava/lang/String;)Z|(Ljava/lang/String;Ljava/lang/Object;)Z|(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;)Z|(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Z|(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Z|(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Z|(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Z
 zombie.Lua.LuaManager	LoadDirBase	()V|(Ljava/lang/String;)V|(Ljava/lang/String;Z)V
+zombie.Lua.LuaManager	RunLua	(Ljava/lang/String;)Ljava/lang/Object;|(Ljava/lang/String;Z)Ljava/lang/Object;
 zombie.Lua.LuaManager	init	()V
 zombie.Lua.LuaManager	searchFolders	(Ljava/net/URI;Ljava/io/File;)V
 zombie.Lua.LuaManager$GlobalObject	getAllItemsForBodyLocation	(Ljava/lang/String;)Lse/krka/kahlua/vm/KahluaTable;
@@ -293,6 +294,7 @@ zombie.scripting.ScriptBucket	reset	()V
 zombie.scripting.ScriptBucketCollection	LoadScripts	(Lzombie/scripting/ScriptLoadMode;)V
 zombie.scripting.ScriptBucketCollection	reset	()V
 zombie.scripting.ScriptManager	FindItem	(Ljava/lang/String;)Lzombie/scripting/objects/Item;|(Ljava/lang/String;Z)Lzombie/scripting/objects/Item;
+zombie.scripting.ScriptManager	LoadFile	(Lzombie/scripting/ScriptLoadMode;Ljava/lang/String;Z)V
 zombie.scripting.ScriptManager	ParseScript	(Lzombie/scripting/ScriptLoadMode;Ljava/lang/String;)V
 zombie.scripting.ScriptManager	Reset	()V
 zombie.scripting.ScriptParser	stripComments	(Ljava/lang/String;)Ljava/lang/String;

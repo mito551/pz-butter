@@ -257,4 +257,26 @@ public final class LoadPatches {
         @Patch.OnExit
         public static void exit(@Patch.Return(readOnly = false) int ret) { ret = TextureCap.max(ret); }
     }
+
+    /** bootProgress: a progress frame while the mods, scripts and Lua files load (boot only; the pump's window gates it). */
+    @Patch(className = "zombie.ZomboidFileSystem", methodName = "loadMod")
+    @Uses({"bootProgress"})
+    public static class ProgressMod {
+        @Patch.OnExit
+        public static void exit() { BootProgress.tick(BootProgress.MOD); }
+    }
+
+    @Patch(className = "zombie.scripting.ScriptManager", methodName = "LoadFile")
+    @Uses({"bootProgress"})
+    public static class ProgressScript {
+        @Patch.OnExit
+        public static void exit() { BootProgress.tick(BootProgress.SCRIPT); }
+    }
+
+    @Patch(className = "zombie.Lua.LuaManager", methodName = "RunLua")
+    @Uses({"bootProgress"})
+    public static class ProgressLua {
+        @Patch.OnExit
+        public static void exit() { BootProgress.tick(BootProgress.LUA); }
+    }
 }

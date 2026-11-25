@@ -158,6 +158,9 @@ LoadPatches.LotReadInt	lotReadFast
 LoadPatches.LotReadShort	lotReadFast
 LoadPatches.MaxTextureSize	textureCap
 LoadPatches.PackFlags	textureCap
+LoadPatches.ProgressLua	bootProgress
+LoadPatches.ProgressMod	bootProgress
+LoadPatches.ProgressScript	bootProgress
 LoadPatches.StripComments	scriptParserFast
 LoadPatches.TextureIDGenerateHwId	texCompress,spikeSpans
 LoadPatches.WaitFileTask	textureBufferMb
