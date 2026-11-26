@@ -3,9 +3,12 @@ package atm.perf;
 import java.lang.invoke.VarHandle;
 
 /**
- * P3: world.Renderer.capture re-copies the simulation under the Main lock every rendered frame, though the simulation changes
- * only at its own step or when the player crosses a cell. Skip it while (Simulation.tick, cell, Main.epoch) equal the last
- * capture's key and Renderer.capturedFrame still holds what that capture wrote (drawRoofs resets it to force a recapture).
+ * P3: world.Renderer.capture re-copies the simulation under the Main lock every rendered frame. Skip it while
+ * (Simulation.tick, cell, Main.epoch) equal the last capture's key and Renderer.capturedFrame still holds what that capture
+ * wrote. This is a lossy 30 Hz governor, not an exact skip: Main.step runs Simulation.build on every Lua tick, and build reads
+ * the continuous player position (ground fade distance, slot 15), advances mud, tracks and smoke rows, and Main.copy adds
+ * sim.pz to every row; inside one cell those updates reach the renderer only at the simulation's 30 Hz step. Held until the
+ * in-game check (fade ring while walking slowly at 144 fps, stairs); if it steps, add a quarter-tile position term to the key.
  * Render thread only.
  */
 public final class CaptureGate {

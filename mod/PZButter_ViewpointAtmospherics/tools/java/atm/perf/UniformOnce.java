@@ -4,7 +4,6 @@ import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import java.util.IdentityHashMap;
-import java.util.WeakHashMap;
 
 /** P1: each per-bind uniform handler uploads once per program per frame (uniform values persist per GL program). Render thread only: no locking. */
 public final class UniformOnce {
@@ -21,35 +20,42 @@ public final class UniformOnce {
         for (int i = 0; i < done.length; i++) { done[i] = new IdentityHashMap<>(); frameOf[i] = Long.MIN_VALUE; }
     }
 
-    private static final WeakHashMap<Object, Boolean> wetOf = new WeakHashMap<>();
     private static final MethodType HAS = MethodType.methodType(boolean.class, String.class);
+    /** has(String) per program class; null when it is not publicly reachable (IrisProgram is package-private). */
+    private static final ClassValue<MethodHandle> hasOf = new ClassValue<>() {
+        @Override protected MethodHandle computeValue(Class<?> c) {
+            try { return MethodHandles.publicLookup().findVirtual(c, "has", HAS); } catch (Throwable t) { return null; }
+        }
+    };
+
+    private static IdentityHashMap<Object, Boolean> frame(int slot, long frame) {
+        IdentityHashMap<Object, Boolean> m = done[slot];
+        if (frameOf[slot] != frame) { m.clear(); frameOf[slot] = frame; }
+        return m;
+    }
 
     /** True if this (slot, program) was already handled in `frame`; otherwise records it. */
     public static boolean seen(int slot, Object program, long frame) {
-        IdentityHashMap<Object, Boolean> m = done[slot];
-        if (frameOf[slot] != frame) { m.clear(); frameOf[slot] = frame; }
-        return m.put(program, Boolean.TRUE) != null;
+        return frame(slot, frame).put(program, Boolean.TRUE) != null;
     }
 
-    /** program.has("uImmersiveWet"), once per program; true (never skip) when has() is not publicly reachable. */
+    /** program.has("uImmersiveWet"); true (never skip) when has() is not publicly reachable or fails. */
     public static boolean wet(Object program) {
-        Boolean w = wetOf.get(program);
-        if (w == null) {
-            try {
-                MethodHandle has = MethodHandles.publicLookup().findVirtual(program.getClass(), "has", HAS);
-                w = (boolean) has.invoke(program, "uImmersiveWet");
-            } catch (Throwable t) {
-                w = Boolean.TRUE;
-            }
-            wetOf.put(program, w);
-        }
-        return w;
+        MethodHandle has = hasOf.get(program.getClass());
+        if (has == null) return true;
+        try { return (boolean) has.invoke(program, "uImmersiveWet"); } catch (Throwable t) { return true; }
     }
 
-    /** The advice decision: wet programs keep SnowColour on every bind (it binds texture units). */
+    /**
+     * The advice decision. Wet programs keep SnowColour on every bind (it binds texture units). The wet answer is asked again
+     * at a program's first bind of each frame: GlProgram.relinkAll relinks the same objects in place, so a program can turn wet.
+     */
     public static boolean skip(int slot, Object program, long frame) {
         if (!gate.on || program == null) return false;
-        if (slot == COLOUR && wet(program)) return false;
-        return seen(slot, program, frame);
+        if (slot != COLOUR) return seen(slot, program, frame);
+        IdentityHashMap<Object, Boolean> m = frame(COLOUR, frame);
+        Boolean wet = m.get(program);
+        if (wet == null) { m.put(program, wet(program)); return false; }
+        return !wet;
     }
 }

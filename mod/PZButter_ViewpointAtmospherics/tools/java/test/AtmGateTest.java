@@ -8,6 +8,7 @@ public class AtmGateTest {
         uniformOnceNewFrame();
         snowColourWetNeverSkipped();
         p1OverloadsStrict();
+        wetAskedAgainEachFrame();
         captureSkipsSameKey();
         captureRunsOnTick();
         captureRunsOnCell();
@@ -53,7 +54,7 @@ public class AtmGateTest {
     }
 
     public static final class Prog {
-        final boolean wet;
+        boolean wet;
         Prog(boolean wet) { this.wet = wet; }
         public boolean has(String u) { return wet && u.equals("uImmersiveWet"); }
     }
@@ -216,5 +217,17 @@ public class AtmGateTest {
         assert AnimCond.predictsUnchanged(false) : "zombie or other non-player";
         assert !AnimCond.predictsUnchanged(true) : "player: the original decides";
         assert !AnimCond.gate.on : "held";
+    }
+
+    /** GlProgram.relinkAll relinks the same objects in place: a program can turn wet, so the answer is not kept across frames. */
+    static void wetAskedAgainEachFrame() {
+        UniformOnce.gate.on = true;
+        Prog p = new Prog(false);
+        assert !UniformOnce.skip(UniformOnce.COLOUR, p, 20);
+        assert UniformOnce.skip(UniformOnce.COLOUR, p, 20) : "dry: once per frame";
+        p.wet = true;
+        assert !UniformOnce.skip(UniformOnce.COLOUR, p, 21);
+        assert !UniformOnce.skip(UniformOnce.COLOUR, p, 21) : "relinked wet: every bind again";
+        UniformOnce.gate.on = false;
     }
 }
