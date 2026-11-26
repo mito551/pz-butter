@@ -9,6 +9,10 @@ public class VhGateTest {
         fieldMissing();
         fieldClassArgument();
         fieldMatchesTarget();
+        dedupSkipsSame();
+        dedupKeepAlive();
+        dedupChanged();
+        dedupPerVehicle();
         System.out.println("VhGateTest ok");
     }
 
@@ -63,5 +67,35 @@ public class VhGateTest {
         java.lang.reflect.Method m = Gate.cls("wt.immersive.Access").getMethod("field", Object.class, String.class);
         Object[][] in = {{new A(), "x"}, {new B(), "s"}, {new S(), "st"}, {S.class, "st"}, {new S(), "v"}};
         for (Object[] i : in) assert java.util.Objects.equals(m.invoke(null, i), FieldCache.read(i[0], (String) i[1])) : i[1];
+    }
+
+    static void dedupSkipsSame() {
+        Object car = new Object();
+        assert "s1".equals(StateDedup.filter(car, "s1", 0));
+        assert StateDedup.filter(car, "s1", 125) == null : "unchanged within the keep-alive";
+        assert StateDedup.filter(car, "s1", 1999) == null;
+    }
+
+    static void dedupKeepAlive() {
+        Object car = new Object();
+        StateDedup.filter(car, "s1", 0);
+        assert StateDedup.filter(car, "s1", 1000) == null;
+        assert "s1".equals(StateDedup.filter(car, "s1", 2000)) : "keep-alive: a player coming into range gets the state";
+        assert StateDedup.filter(car, "s1", 2125) == null : "the keep-alive counts from the last send";
+    }
+
+    static void dedupChanged() {
+        Object car = new Object();
+        StateDedup.filter(car, "s1", 0);
+        assert "s2".equals(StateDedup.filter(car, "s2", 125)) : "changed state goes out at once";
+        assert StateDedup.filter(car, "s2", 250) == null;
+        assert "s1".equals(StateDedup.filter(car, "s1", 375)) : "compared with the last send, not any earlier one";
+    }
+
+    static void dedupPerVehicle() {
+        Object a = new Object(), b = new Object();
+        assert "same".equals(StateDedup.filter(a, "same", 0));
+        assert "same".equals(StateDedup.filter(b, "same", 10)) : "two cars with equal strings are each sent";
+        assert StateDedup.filter(a, "same", 125) == null && StateDedup.filter(b, "same", 135) == null;
     }
 }
