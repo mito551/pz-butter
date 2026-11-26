@@ -1,8 +1,5 @@
 package vpp.perf;
 
-import java.lang.invoke.MethodHandles;
-import java.lang.invoke.VarHandle;
-
 /** One item's off switch (five failures turn it off for the session) and the lookups every item shares. Viewpoint and the target are reached by class name: neither jar is on the compile path. */
 public final class Gate {
     private final String name;
@@ -48,13 +45,5 @@ public final class Gate {
             try { return Class.forName(name, false, l); } catch (ClassNotFoundException e) { last = e; }
         }
         throw last != null ? last : new ClassNotFoundException(name);
-    }
-
-    public static VarHandle staticField(Class<?> owner, String field, Class<?> type) throws ReflectiveOperationException {
-        return MethodHandles.privateLookupIn(owner, MethodHandles.lookup()).findStaticVarHandle(owner, field, type);
-    }
-
-    public static VarHandle field(Class<?> owner, String field, Class<?> type) throws ReflectiveOperationException {
-        return MethodHandles.privateLookupIn(owner, MethodHandles.lookup()).findVarHandle(owner, field, type);
     }
 }
