@@ -3,6 +3,7 @@
 --   S1  pins ItemContainer.customTemperature so the engine stops drifting frozen food (the pin needs the engine's own getTemperature),
 --   S2  runs PFR's per-frame handler on every k-th frame, with a drift sentinel that returns it to every frame,
 --   S3  runs PFR's thaw sweep every m-th game minute and soon after an item moved (S4),
+--   S7  on an MP client, S1/S2 apply to PFR's display pass and the local player's room only,
 --   S5/S6 swap two leaf helpers after a runtime equivalence check against PFR's own.
 -- Any failed lookup leaves that step off and logs one line. Hooks never throw.
 if not (PZButter and PZButter.Census) then return end
@@ -101,31 +102,52 @@ local function pinContainer(cnt, seen, watch, depth)
     end)
 end
 
-local function pinPass()
-    local seen, watch, covered, rooms = {}, {}, true, {}
-    local Cold, Scan = PFR.ColdRoomSystem, PFR.RoomScan
-    for _, cu in pairs(Cold.coldUnits) do
+-- Room sources: the IsoRooms to pin, and whether the frame rate may drop for them.
+local function coldRoom(sq)
+    local temp = PFR.RoomScan.getActiveColdRoomTemp(sq, true)
+    if temp ~= nil and temp <= 0 then return true, sq:getRoom() end
+    return false
+end
+
+local function serverRooms()
+    local rooms, covered, seen = {}, true, {}
+    for _, cu in pairs(PFR.ColdRoomSystem.coldUnits) do
         local sq = cu and cu.getSquare and cu:getSquare()
         if sq then
-            local temp = Scan.getActiveColdRoomTemp(sq, true)
-            if temp ~= nil and temp <= 0 then
-                local room = sq:getRoom()
+            local cold, room = coldRoom(sq)
+            if cold then
                 if not room then covered = false
-                elseif not rooms[room] then
-                    rooms[room] = true
-                    local squares = room:getSquares()
-                    eachItem(squares, function(s)
-                        eachItem(s:getObjects(), function(o)
-                            if o and o.getContainer and not Scan.isActiveStove(o) then pinContainer(o:getContainer(), seen, watch, 0) end
-                        end)
-                        eachItem(s:getWorldObjects(), function(w)
-                            local it = w and w.getItem and w:getItem()
-                            if it and instanceof(it, "InventoryContainer") then pinContainer(it:getInventory(), seen, watch, 1) end
-                        end)
-                    end)
-                end
+                elseif not seen[room] then seen[room] = true; rooms[#rooms + 1] = room end
             end
         end
+    end
+    return rooms, covered
+end
+
+-- S7: an MP client only displays the local player's room. Anywhere else PFR's pass stays at stock rate.
+local function clientRooms()
+    local p = getPlayer and getPlayer()
+    local sq = p and p:getCurrentSquare()
+    if sq then
+        local cold, room = coldRoom(sq)
+        if cold and room then return { room }, true end
+    end
+    return {}, false
+end
+
+local function pinPass(roomsFn)
+    local seen, watch, Scan = {}, {}, PFR.RoomScan
+    local rooms, covered = roomsFn()
+    for _, room in ipairs(rooms) do
+        eachItem(room:getSquares(), function(s)
+            eachItem(s:getObjects(), function(o)
+                if o and o.getContainer and not Scan.isActiveStove(o) then pinContainer(o:getContainer(), seen, watch, 0) end
+            end)
+            eachItem(s:getWorldObjects(), function(w)
+                local it = w and w.getItem and w:getItem()
+                if it and instanceof(it, "InventoryContainer") then pinContainer(it:getInventory(), seen, watch, 1) end
+            end)
+        end)
     end
     for cnt in pairs(S.pinned) do if not seen[cnt] then cnt:setCustomTemperature(0) end end
     S.pinned, S.watch, S.covered = seen, watch, covered
@@ -160,14 +182,14 @@ local function fail(step, err)
     off(step, tostring(err))
 end
 
-local function governor(orig)
+local function governor(orig, roomsFn)
     return function()
         S.frame = S.frame + 1
         local t = now()
         local c = cfg()
         if c.pin and t >= S.nextPin then
             S.nextPin = t + PIN_EVERY_MS
-            local ok, err = pcall(pinPass)
+            local ok, err = pcall(pinPass, roomsFn)
             if not ok then fail("pin", err) end
         end
         local k = c.k or 1
@@ -228,9 +250,11 @@ function FR.install()
 
     local wantTick = c.pin == true   -- the frame rate only moves when the pin holds the drift off
     local wantThaw = (c.m or 1) > 1
-    if wantTick and not (isClient() and not isServer()) then
-        local sample = Census.routeByFile("OnTick", "PFR/PFRColdRoomSystem.lua")
-        if sample then Events.OnTick.Add(governor(sample)) else wantTick = false; off("S1/S2", "OnTick handler of PFRColdRoomSystem.lua not found") end
+    if wantTick then
+        local step, file, rooms = "S1/S2", "PFRColdRoomSystem.lua", serverRooms
+        if isClient() and not isServer() then step, file, rooms = "S7", "PFRFreezeDisplay.lua", clientRooms end
+        local sample = Census.routeByFile("OnTick", "PFR/" .. file)
+        if sample then Events.OnTick.Add(governor(sample, rooms)) else wantTick = false; off(step, "OnTick handler of " .. file .. " not found") end
     end
     if wantThaw then
         local f = PFR.ColdRoomSystem.thawCarriedItems
