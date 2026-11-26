@@ -8,17 +8,50 @@ public final class StreamPatches {
     private StreamPatches() {}
 
     public static final Guard hotsaveGuard = new Guard("hotsaveIntervalSec");
+    public static final Guard hotsaveFlagGuard = new Guard("hotsaveFlagIntervalSec");
+
+    // ancillary-save gate; only ChunkSaveWorker.Update's thread calls it (the counts are read for the minute line)
+    private static long ancillaryPeriodNs, ancillaryLastNs;
+    private static boolean ancillarySaved;
+    static volatile int ancillaryRan, ancillarySkipped;
 
     public static void init() {
         Features.run("ChunkPacer", ChunkPacer::init);
         Features.run("StreamWake", StreamWake::init);
         try {
             int sec = Settings.num("hotsaveIntervalSec", 0, 0, 600);
+            ancillaryPeriodNs = sec * 1_000_000_000L;
             hotsaveGuard.on = Settings.enabled && sec > 0;
         } catch (Throwable t) {
             hotsaveGuard.fail(t);
             hotsaveGuard.on = false;
         }
+        try {
+            hotsaveFlagGuard.on = Settings.enabled && Settings.num("hotsaveFlagIntervalSec", 0, 0, 600) > 0;
+        } catch (Throwable t) {
+            hotsaveFlagGuard.fail(t);
+            hotsaveFlagGuard.on = false;
+        }
+    }
+
+    /** True: skip this HotsaveAncilliarySystems call. Explicit saves and quitting use GameWindow.save, which never comes here. */
+    public static boolean skipAncillary(long nowNs) {
+        if (!hotsaveGuard.on) return false;
+        try {
+            if (ancillarySaved && nowNs - ancillaryLastNs < ancillaryPeriodNs) { ancillarySkipped++; return true; }
+            ancillarySaved = true;
+            ancillaryLastNs = nowNs;
+            ancillaryRan++;
+        } catch (Throwable t) {
+            hotsaveGuard.fail(t);
+        }
+        return false;
+    }
+
+    static void resetAncillaryForTest(int sec) {
+        ancillaryPeriodNs = sec * 1_000_000_000L;
+        ancillarySaved = false;
+        ancillaryRan = ancillarySkipped = 0;
     }
 
     public static long hotsaveMs(int sec) {
@@ -118,23 +151,30 @@ public final class StreamPatches {
         }
     }
 
-    @Patch(className = "zombie.iso.IsoChunkMap", methodName = "<init>")
+    @Patch(className = "zombie.iso.ChunkSaveWorker", methodName = "HotsaveAncilliarySystems")
     @Uses({"hotsaveIntervalSec"})
+    public static class HotSaveAncillary {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter() { return StreamPatches.skipAncillary(System.nanoTime()); }
+    }
+
+    @Patch(className = "zombie.iso.IsoChunkMap", methodName = "<init>")
+    @Uses({"hotsaveFlagIntervalSec"})
     public static class HotSaveInit {
         @Patch.OnExit
         public static void exit(@Patch.This Object self) { onHotSaveInit(self); }
     }
 
     public static void onHotSaveInit(Object self) {
-        if (!hotsaveGuard.on) return;
+        if (!hotsaveFlagGuard.on) return;
         try {
             java.lang.reflect.Field f = self.getClass().getDeclaredField("hotSaveFrequency");
             f.setAccessible(true);
             Object ul = f.get(self);
-            int sec = Settings.num("hotsaveIntervalSec", 0, 0, 600);
+            int sec = Settings.num("hotsaveFlagIntervalSec", 0, 0, 600);
             ((zombie.core.utils.UpdateLimit) ul).setUpdatePeriod(hotsaveMs(sec));
         } catch (Throwable t) {
-            hotsaveGuard.fail(t);
+            hotsaveFlagGuard.fail(t);
         }
     }
 
@@ -148,7 +188,8 @@ public final class StreamPatches {
         boolean veh = VehicleFixes.animGuard.on;
         boolean recalc = RecalcMemo.guard.on;
         boolean stream = StreamWake.timing || StreamWake.guard.on;
-        if (!pacing && !veh && !recalc && !stream) return;
+        boolean hotsave = hotsaveGuard.on;
+        if (!pacing && !veh && !recalc && !stream && !hotsave) return;
         if (!streamStarted) {
             streamStarted = true;
             streamNextNs = nowNs + MINUTE_NS;
@@ -156,6 +197,7 @@ public final class StreamPatches {
         }
         if (nowNs < streamNextNs) return;
         streamNextNs = nowNs + MINUTE_NS;
+        if (hotsave && ancillaryRan + ancillarySkipped > 0) Log.say("hotsave: " + ancillaryRan + " ancillary saves, " + ancillarySkipped + " skipped");
         if (pacing) {
             long j = ChunkPacer.joins;
             String line = ChunkPacer.drain();

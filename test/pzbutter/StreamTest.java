@@ -26,6 +26,7 @@ final class StreamTest {
         pacingTests();
         hotsaveMsClamps();
         hotsaveDefaultsWritten();
+        ancillaryGate();
         recalcTests();
         cameraTests();
         clockTests();
@@ -550,6 +551,21 @@ final class StreamTest {
         assert !StreamPatches.hotsaveGuard.on;
     }
 
+    static void ancillaryGate() {
+        long s = 1_000_000_000L, t0 = -5 * s;   // nanoTime may be negative
+        StreamPatches.resetAncillaryForTest(30);
+        StreamPatches.hotsaveGuard.on = false;
+        assert !StreamPatches.skipAncillary(t0) : "guard off: stock";
+        StreamPatches.hotsaveGuard.on = true;
+        assert !StreamPatches.skipAncillary(t0) : "first drain saves";
+        assert StreamPatches.skipAncillary(t0 + s) : "inside the interval";
+        assert StreamPatches.skipAncillary(t0 + 30 * s - 1) : "one ns early";
+        assert !StreamPatches.skipAncillary(t0 + 30 * s) : "interval over";
+        assert StreamPatches.skipAncillary(t0 + 31 * s) : "the interval restarts at each save, not at each skip";
+        assert StreamPatches.ancillaryRan == 2 && StreamPatches.ancillarySkipped == 3 : "counts for the applied check";
+        StreamPatches.hotsaveGuard.on = false;
+    }
+
     static void hotsaveDefaultsWritten() {
         java.io.File f = SelfTest.tmp("hotsave.properties");
         f.delete();
@@ -558,6 +574,7 @@ final class StreamTest {
         try { t = java.nio.file.Files.readString(f.toPath()); }
         catch (java.io.IOException e) { throw new RuntimeException(e); }
         assert t.contains("\nhotsaveIntervalSec=0\n") : t;
+        assert t.contains("\nhotsaveFlagIntervalSec=0\n") : t;
     }
 
     static void vehicleAnimSkipsThirdIdentical() {
