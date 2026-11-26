@@ -53,6 +53,7 @@ public final class SelfTest {
         HotSaveStagesTest.run();
         PoolStatsTest.run();
         LightReadTest.run();
+        CullSortKeyTest.run();
         JvmFlagsTest.run();
         ZombieMemoTest.run();
         LuaVmTest.run();

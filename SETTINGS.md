@@ -105,7 +105,7 @@ The mod creates `~/Zomboid/PZButter.properties` on first start and reads it once
 | `zombieSimLodTiles` | Changes the simulation. Zombies and animals farther than this many tiles from every player update every other frame (and every 4th, 8th with more steps), one step nearer than the game's own 30, 60 and 80 tiles. `0`: off. Default `0`. |
 | `zombieSimLodSteps` | With `zombieSimLodTiles`: extra steps, each at twice the previous distance (`1` to `3`). Default `1`. |
 | `playerLosFast` | The player's sight pass checks "have I seen this one before" with a set instead of searching a list of every zombie seen recently (millions of checks a frame in a big horde). The same answers. A Java or Lua mod that kept the player's old list from before the swap would see a list that no longer changes. Off by default. |
-| `zombieCullSortFast` | The sort that picks which zombies get 3D models works each zombie's score out once instead of twice per comparison. The same order. Off by default. |
+| `zombieCullSortFast` | The sort that picks which zombies get 3D models works each zombie's score out once instead of twice per comparison, and orders only the 510 that can get a model. The same 510 in the same order. On by default. |
 | `statsNoBox` | Character stat reads skip a throwaway object per read. The same values. Off by default. |
 | `zombieFovAwareness` | A zombie's sight test rejects targets outside a 90 degree cone around its facing. Changes which zombies notice the player, so it is off by default. |
 | `zombieVocalSet` | The vocal manager tracks its emitters in a working set and updates only those, not the whole list. Off by default. |
