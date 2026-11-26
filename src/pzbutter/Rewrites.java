@@ -159,6 +159,7 @@ final class Rewrites {
         ALL.add(new R("hotsaveStaged", HotSaveStages.OWNER, false, HotSaveStages::rewrite));
         ALL.add(new R("poolStatsBatched", PoolStats.OWNER, false, PoolStats::rewrite));
         ALL.add(new R("zombieCullSortFast", CullSort.OWNER, false, CullSort::rewrite));
+        ALL.add(new R("ecsLookupFast", ZombieRewrites.CHARACTER, true, ZombieRewrites::stateMachineField));
         ALL.add(new R("lightingReadParallel", LightRead.SQUARE, false, LightRead::rewriteSquare));
         ALL.add(new R("lightingReadParallel", LightRead.CELL, false, LightRead::rewriteLoop));
     }

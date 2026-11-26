@@ -201,6 +201,38 @@ final class ZombieRewrites {
         return WorkerTransform.classFile(loader).transformClass(m, add);
     }
 
+    static final String CHARACTER = "zombie/characters/IsoGameCharacter";
+
+    /**
+     * Plan 33 B1 (ecsLookupFast): the final getStateMachineComponent, which every state machine accessor goes through, answers from
+     * the field pzb$sm while that component's owner is still this character; the game's lookup (class walk and map probe) fills it.
+     * Removing or replacing a component sets its owner to null first, so a stale field is never answered. Adds a field: needs a
+     * signed preload start.
+     */
+    static byte[] stateMachineField(byte[] classFile, ClassLoader loader) {
+        ClassModel m = java.lang.classfile.ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(CHARACTER)) return null;
+        String d = "()Lzombie/characters/component/StateMachineComponent;";
+        if (m.fields().stream().anyMatch(x -> x.fieldName().equalsString("pzb$sm"))) return null;
+        if (m.methods().stream().noneMatch(x -> x.methodName().equalsString("getStateMachineComponent") && x.methodType().equalsString(d))) return null;
+        ClassDesc chr = ClassDesc.of("zombie.characters.IsoGameCharacter"), sm = ClassDesc.of("zombie.characters.component.StateMachineComponent"),
+            comp = ClassDesc.of("zombie.characters.ecs.ECSComponent"), ent = ClassDesc.of("zombie.characters.ecs.ECSEntity");
+        byte[] body = FastTransform.replaceBody(m, loader, "getStateMachineComponent", d, cb -> {
+            java.lang.classfile.Label miss = cb.newLabel();
+            cb.aload(0).getfield(chr, "pzb$sm", sm).astore(1)
+              .aload(1).ifnull(miss)
+              .aload(1).invokevirtual(sm, "getECSOwnerEntity", MethodTypeDesc.of(ent)).aload(0).if_acmpne(miss)
+              .aload(1).areturn()
+              .labelBinding(miss)
+              .aload(0).ldc(sm).invokevirtual(chr, "getECSComponent", MethodTypeDesc.of(comp, ConstantDescs.CD_Class)).checkcast(sm).astore(1)
+              .aload(0).aload(1).putfield(chr, "pzb$sm", sm)
+              .aload(1).areturn();
+        });
+        if (body == null) return null;
+        return WorkerTransform.classFile(loader).transformClass(java.lang.classfile.ClassFile.of().parse(body), ClassTransform.endHandler(cb ->
+            cb.withField("pzb$sm", sm, java.lang.classfile.ClassFile.ACC_PUBLIC | java.lang.classfile.ClassFile.ACC_TRANSIENT | java.lang.classfile.ClassFile.ACC_SYNTHETIC)));
+    }
+
     static final String ANIMPLAYER = "zombie/core/skinnedmodel/animation/AnimationPlayer";
 
     private static boolean isControllerPut(java.lang.classfile.CodeElement e) {
