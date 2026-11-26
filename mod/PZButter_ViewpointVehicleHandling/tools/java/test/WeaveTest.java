@@ -17,6 +17,7 @@ public class WeaveTest {
         drawOtherProgramRuns();
         sleepWindow();
         sleepLeavesOtherCars();
+        doorGenerationFiltered();
         System.out.println("WeaveTest ok");
     }
 
@@ -27,7 +28,7 @@ public class WeaveTest {
         g.set(null, net.bytebuddy.agent.ByteBuddyAgent.install());
         for (Class<?> a : vh.perf.Patches.class.getDeclaredClasses()) {
             me.zed_0xff.zombie_buddy.Patch p = a.getAnnotation(me.zed_0xff.zombie_buddy.Patch.class);
-            if (p != null) Class.forName(p.className());
+            if (p != null) Class.forName(p.className(), false, WeaveTest.class.getClassLoader());
         }
         PrintStream out = System.out, err = System.err;
         ByteArrayOutputStream buf = new ByteArrayOutputStream();
@@ -145,5 +146,35 @@ public class WeaveTest {
         vh.perf.OccupiedSleep.scanning = true;
         try { assert "driver".equals(call.invoke(null, new NotACar(), "getDriver")); }
         finally { vh.perf.OccupiedSleep.scanning = false; vh.perf.OccupiedSleep.gate.on = false; }
+    }
+
+    /**
+     * C4 end to end on the real jars: Atmospherics bumps its door generation, the vehicle mod's WeatherLink.doorGeneration
+     * reads it through its own link. A far door (event from a vanilla door hook, paired with Atmospherics' own
+     * nativeDoorChanged bump) leaves the read value unchanged; DoorPhysics.dirty on an entry with no square is counted near
+     * (hooked) and moves it. (dirty on a real square needs a loaded world.)
+     */
+    static void doorGenerationFiltered() throws Throwable {
+        var gen = Class.forName("wt.immersive.WeatherLink").getDeclaredMethod("doorGeneration");
+        gen.setAccessible(true);
+        Class<?> dp = Class.forName("wt.atmospherics.world.DoorPhysics"), ec = Class.forName("wt.atmospherics.world.DoorPhysics$Entry");
+        var dirty = dp.getDeclaredMethod("dirty", ec);
+        dirty.setAccessible(true);
+        var bump = dp.getDeclaredMethod("nativeDoorChanged");
+        java.lang.reflect.Field uf = Class.forName("sun.misc.Unsafe").getDeclaredField("theUnsafe");
+        uf.setAccessible(true);
+        Object near = uf.getType().getMethod("allocateInstance", Class.class).invoke(uf.get(null), ec);
+        vh.perf.DoorFilter.gate.on = true;
+        try {
+            long g0 = (long) gen.invoke(null);
+            vh.perf.DoorFilter.it.event(false);
+            bump.invoke(null);
+            assert (long) gen.invoke(null) == g0 : "a far door does not move what the vehicle mod reads";
+            dirty.invoke(null, near);
+            long g1 = (long) gen.invoke(null);
+            assert g1 == g0 + 1 : "a door with no square moves it: " + g0 + " -> " + g1;
+            bump.invoke(null);
+            assert (long) gen.invoke(null) == g1 + 1 : "a bump with no door seen moves it";
+        } finally { vh.perf.DoorFilter.gate.on = false; }
     }
 }

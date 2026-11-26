@@ -76,4 +76,54 @@ public final class Patches {
             } catch (Throwable t) { OccupiedSleep.gate.fail(t); }
         }
     }
+
+    /**
+     * C4 (held): the four door changes Atmospherics counts, hooked by the same names with the same plain OnExit, so each of
+     * its bumps pairs with one event here.
+     */
+    @Patch(className = "zombie.iso.objects.IsoDoor", methodName = "setOpen")
+    public static class DoorSetOpen {
+        @Patch.OnExit
+        public static void exit(@Patch.This zombie.iso.IsoObject door) {
+            if (!DoorFilter.gate.on) return;
+            try { DoorFilter.door(door); } catch (Throwable t) { DoorFilter.gate.fail(t); }
+        }
+    }
+
+    @Patch(className = "zombie.iso.objects.IsoDoor", methodName = "toggleDoubleDoor")
+    public static class DoorDouble {
+        @Patch.OnExit
+        public static void exit(@Patch.Argument(0) zombie.iso.IsoObject door) {
+            if (!DoorFilter.gate.on) return;
+            try { DoorFilter.door(door); } catch (Throwable t) { DoorFilter.gate.fail(t); }
+        }
+    }
+
+    @Patch(className = "zombie.iso.objects.IsoThumpable", methodName = "ToggleDoorActual")
+    public static class DoorThumpable {
+        @Patch.OnExit
+        public static void exit(@Patch.This zombie.iso.IsoObject door) {
+            if (!DoorFilter.gate.on) return;
+            try { DoorFilter.door(door); } catch (Throwable t) { DoorFilter.gate.fail(t); }
+        }
+    }
+
+    @Patch(className = "wt.atmospherics.world.DoorPhysics", methodName = "dirty")
+    public static class DoorDirty {
+        @Patch.OnExit
+        public static void exit(@Patch.Argument(0) Object entry) {
+            if (!DoorFilter.gate.on) return;
+            try { DoorFilter.entry(entry); } catch (Throwable t) { DoorFilter.gate.fail(t); }
+        }
+    }
+
+    /** C4: the vehicle mod reads the filtered generation. */
+    @Patch(className = "wt.immersive.WeatherLink", methodName = "doorGeneration")
+    public static class DoorGeneration {
+        @Patch.OnExit
+        public static void exit(@Patch.Return(readOnly = false) long ret) {
+            if (!DoorFilter.gate.on) return;
+            try { ret = DoorFilter.it.read(ret); } catch (Throwable t) { DoorFilter.gate.fail(t); }
+        }
+    }
 }

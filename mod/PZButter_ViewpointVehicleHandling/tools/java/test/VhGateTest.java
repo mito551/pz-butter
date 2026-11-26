@@ -12,6 +12,8 @@ public class VhGateTest {
         drawRepeatOtherThread();
         uniformState();
         sleepHidesDriver();
+        doorFilterCounts();
+        doorNear();
         System.out.println("VhGateTest ok");
     }
 
@@ -36,7 +38,7 @@ public class VhGateTest {
             assert found : p.className() + "." + p.methodName() + " missing in the target";
             n++;
         }
-        assert n == 5 : "advice classes seen: " + n;
+        assert n == 10 : "advice classes seen: " + n;
     }
 
     static void dedupSkipsSame() {
@@ -120,5 +122,33 @@ public class VhGateTest {
         assert !OccupiedSleep.hide(true, "getDriver", d, false) : "engine on (starting, running, stalling ...)";
         assert !OccupiedSleep.hide(true, "getSpeed", d, true) : "another call";
         assert !OccupiedSleep.hide(true, null, d, true);
+    }
+
+    /** C4: the generation the vehicle mod reads moves unless every raw bump is a door far from all rigs. */
+    static void doorFilterCounts() {
+        DoorFilter f = new DoorFilter();
+        assert f.read(10) == 10 : "first read passes through";
+        assert f.read(10) == 10 : "no bump";
+        f.event(false);
+        assert f.read(11) == 10 : "one far door, one bump: unchanged";
+        f.event(true);
+        assert f.read(12) == 11 : "a near door: moves";
+        assert f.read(13) == 12 : "a bump with no door seen: moves";
+        f.event(false); f.event(false);
+        assert f.read(14) == 13 : "two doors seen, one bump: not exact, moves";
+        f.event(false);
+        assert f.read(14) == 13 : "a door with no bump (Atmospherics did not count it): unchanged, like stock";
+        assert f.read(0) == 14 : "a reset (raw goes back): moves";
+        f.event(false); f.event(false);
+        assert f.read(2) == 14 : "two far doors, two bumps: unchanged";
+    }
+
+    static void doorNear() {
+        double[] cars = {100, 100, 500, 500};
+        assert DoorFilter.near(120, 90, cars) : "inside the window and its recentre slack";
+        assert DoorFilter.near(134, 100, cars) : "edge";
+        assert !DoorFilter.near(135, 100, cars) : "outside";
+        assert DoorFilter.near(510, 480, cars) : "second rig";
+        assert !DoorFilter.near(300, 300, new double[0]) : "no rigs: nothing to rebuild";
     }
 }
