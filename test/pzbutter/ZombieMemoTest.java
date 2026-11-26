@@ -350,20 +350,41 @@ final class ZombieMemoTest {
     }
 
     static void satEmptyWindow() {
-        ZombieMemo.ChunkSet s = new ZombieMemo.ChunkSet();
-        assert s.emptyWindow(0, 0, 4, 4) : "an empty table is empty everywhere";
-        s.add(5, 7); s.add(-3, 2); s.add(5, 7);
-        assert s.has(5, 7) && s.has(-3, 2) && !s.has(7, 5) && !s.has(0, 0);
-        assert !s.emptyWindow(3, 6, 6, 9) : "the window holds (5,7)";
-        assert s.emptyWindow(3, 6, 5, 9) : "x1 is exclusive";
-        assert s.emptyWindow(6, 0, 9, 9) && !s.emptyWindow(-4, 0, -2, 3);
-        for (int i = 0; i < 500; i++) s.add(i * 3, -i);   // grows
-        assert s.has(300, -100) && !s.has(301, -100) && s.has(5, 7);
-        s.clear();
-        assert s.emptyWindow(-1000, -1000, 1000, 1000);
+        java.util.Random r = new java.util.Random(6);
+        ZombieMemo.VehicleGrid g = new ZombieMemo.VehicleGrid();
+        g.build();
+        assert g.dense() && g.emptyWindow(-9, -9, 9, 9) && g.chunk(0, 0) == null : "no vehicle: empty everywhere";
+        for (int run = 0; run < 400; run++) {
+            g.clear();
+            int ox = r.nextInt(2000) - 1000, oy = r.nextInt(2000) - 1000, n = r.nextInt(40);
+            java.util.Map<Long, Object> brute = new java.util.HashMap<>();
+            for (int i = 0; i < n; i++) {
+                int x = ox + r.nextInt(25), y = oy + r.nextInt(25);
+                Object chunk = new Object();
+                g.add(x, y, chunk);
+                brute.putIfAbsent((long) x << 32 | (y & 0xffffffffL), chunk);   // the first added wins
+            }
+            g.build();
+            assert g.dense();
+            for (int q = 0; q < 60; q++) {
+                int x0 = ox - 8 + r.nextInt(36), y0 = oy - 8 + r.nextInt(36), x1 = x0 + r.nextInt(8), y1 = y0 + r.nextInt(8);
+                boolean empty = true;
+                for (int y = y0; y < y1; y++)
+                    for (int x = x0; x < x1; x++) {
+                        Object want = brute.get((long) x << 32 | (y & 0xffffffffL));
+                        assert g.chunk(x, y) == want : "chunk " + x + "," + y;
+                        if (want != null) empty = false;
+                    }
+                assert g.emptyWindow(x0, y0, x1, y1) == empty : "window run " + run;
+            }
+        }
+        g.clear();
+        g.add(0, 0, "a");
+        g.add(100000, 100000, "b");
+        g.build();
+        assert !g.dense() && !g.emptyWindow(5, 5, 9, 9) : "far apart: not built, the game is asked";
     }
 
-    /** The window arithmetic is the stock method's: ints from fastfloor, truncating division, ceil of a float quotient, plus one. */
     static void satWindowMatchesStock() {
         java.util.Random r = new java.util.Random(5);
         for (int i = 0; i < 100000; i++) {
@@ -381,6 +402,7 @@ final class ZombieMemoTest {
         byte[] tr = ZombieRewrites.nearVehicle(orig, ClassLoader.getSystemClassLoader());
         assert tr != null && verified(tr);
         assert count(tr, "pzbutter/ZombiePatches.nearVehicleEmpty") == 2 : "both methods";
+        assert count(tr, "pzbutter/ZombiePatches.vehicleChunk") == 2 && count(tr, "zombie/iso/IsoCell.getChunk") == 0 : "both loops' lookups";
         assert ZombieRewrites.nearVehicle(tr, ClassLoader.getSystemClassLoader()) == null : "already rewritten";
         assert ZombieRewrites.nearVehicle(FastTest.bytes("zombie/characters/IsoZombie.class"), ClassLoader.getSystemClassLoader()) == null;
     }

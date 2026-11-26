@@ -444,7 +444,7 @@ final class ZombieRewrites {
                         java.lang.classfile.Label go = cb.newLabel();
                         cb.aload(0).iconst_4().invokestatic(zp, "nearVehicleEmpty", q).ifeq(go).aconst_null().areturn().labelBinding(go);
                     }
-                    cb.with(e);
+                    chunkOrGrid(cb, e);
                 }
             }));
         ClassTransform b = ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("isNearSirenVehicle") && x.methodType().equalsString("()Z"),
@@ -456,11 +456,21 @@ final class ZombieRewrites {
                         java.lang.classfile.Label go = cb.newLabel();
                         cb.aload(0).iconst_5().invokestatic(zp, "nearVehicleEmpty", q).ifeq(go).iconst_0().ireturn().labelBinding(go);
                     }
-                    cb.with(e);
+                    chunkOrGrid(cb, e);
                 }
             }));
         byte[] first = WorkerTransform.classFile(loader).transformClass(m, a);   // one pass per method: a second body transform in a chain restores the first
         return WorkerTransform.classFile(loader).transformClass(java.lang.classfile.ClassFile.of().parse(first), b);
+    }
+
+    /** The loops' {@code IsoCell.getChunk} goes through the frame's vehicle grid (B6); everything else is copied. */
+    private static void chunkOrGrid(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) {
+        if (e instanceof InvokeInstruction i && i.owner().asInternalName().equals("zombie/iso/IsoCell") && i.name().equalsString("getChunk")
+                && i.type().equalsString("(II)Lzombie/iso/IsoChunk;")) {
+            ClassDesc chunk = ClassDesc.of("zombie.iso.IsoChunk");
+            cb.invokestatic(ClassDesc.of("pzbutter.ZombiePatches"), "vehicleChunk",
+                MethodTypeDesc.of(chunk, ClassDesc.of("zombie.iso.IsoCell"), ConstantDescs.CD_int, ConstantDescs.CD_int));
+        } else cb.with(e);
     }
 
     /** B12: isVehicleBetween(x, y, z) asks ZombiePatches.vehicleMisses(vehicle, target, this) first and goes to the next vehicle on true. */

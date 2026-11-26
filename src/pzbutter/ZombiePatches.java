@@ -830,7 +830,7 @@ public final class ZombiePatches {
         if (!ZombieMemo.nearGuard.on) return false;
         try {
             if (zombie.network.GameServer.server || !Threads.main()) return false;
-            ZombieMemo.ChunkSet set = ZombieMemo.VEHICLE_CHUNKS;
+            ZombieMemo.VehicleGrid set = ZombieMemo.VEHICLE_CHUNKS;
             long frame = zombie.MovingObjectUpdateScheduler.instance.getFrameCounter();
             zombie.iso.IsoCell cell = zombie.iso.IsoWorld.instance.currentCell;
             if (set.frame != frame || set.cell != cell) {   // a new world (cell) never reuses the old table, whatever the frame counter says
@@ -838,13 +838,29 @@ public final class ZombiePatches {
                 for (int i = 0; i < zombie.characters.IsoPlayer.numPlayers; i++) {
                     zombie.iso.IsoChunkMap map = cell.getChunkMap(i);
                     if (map.ignore) continue;
-                    for (zombie.iso.IsoChunk ch : map.getChunks()) if (ch != null && !ch.vehicles.isEmpty()) set.add(ch.wx, ch.wy);
+                    for (zombie.iso.IsoChunk ch : map.getChunks()) if (ch != null && !ch.vehicles.isEmpty()) set.add(ch.wx, ch.wy, ch);
                 }
+                set.build();
                 set.frame = frame; set.cell = cell;
             }
             float x = c.getX(), y = c.getY();
             return set.emptyWindow(ZombieMemo.winLo(x, r), ZombieMemo.winLo(y, r), ZombieMemo.winHi(x, r), ZombieMemo.winHi(y, r));
         } catch (Throwable t) { ZombieMemo.nearGuard.fail(t); return false; }
+    }
+
+    /**
+     * Stands where those two loops called {@code cell.getChunk(x, y)}; they read only the chunk's vehicle list, so a chunk without a
+     * vehicle can come back null. The game's own checks run on what is left. The grid is this frame's, built by nearVehicleEmpty.
+     */
+    public static zombie.iso.IsoChunk vehicleChunk(zombie.iso.IsoCell cell, int cx, int cy) {
+        if (ZombieMemo.nearGuard.on && Threads.main()) {
+            try {
+                ZombieMemo.VehicleGrid g = ZombieMemo.VEHICLE_CHUNKS;
+                if (g.dense() && g.cell == cell && g.frame == zombie.MovingObjectUpdateScheduler.instance.getFrameCounter())
+                    return (zombie.iso.IsoChunk) g.chunk(cx, cy);
+            } catch (Throwable t) { ZombieMemo.nearGuard.fail(t); }
+        }
+        return cell.getChunk(cx, cy);
     }
 
     // ---- vehicleCull (B12) ----

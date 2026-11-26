@@ -249,56 +249,92 @@ public final class ZombieMemo {
     static int winHi(float p, int r) { return (int) Math.ceil((double) ((p + (float) r) / 8.0f)) + 1; }
     private static int floor(float f) { int i = (int) f; return f < i ? i - 1 : i; }
 
-    /** The chunks (by world chunk coordinate) that held a vehicle when the table was built; one build per frame. */
-    static final class ChunkSet {
-        private long[] keys = new long[64];   // key + 1, 0 = empty
-        private int n;
+    /**
+     * The chunks (by world chunk coordinate) that hold a vehicle, rebuilt once per frame: a dense grid over their bounding box with a
+     * summed-area table, so "no vehicle in this window" is four reads and an empty chunk of a walked window is one.
+     */
+    static final class VehicleGrid {
+        /** Larger boxes (split screen far apart) are not built: every query then goes to the game. */
+        static final int MAX_CELLS = 1 << 16;
         long frame = Long.MIN_VALUE;
         Object cell;
+        private int[] xs = new int[64], ys = new int[64];
+        private Object[] chunks = new Object[64];
+        private int n;
+        private int x0, y0, w, h;
+        private Object[] grid = new Object[0];
+        private int[] sat = new int[1];   // (w+1) x (h+1): sat[y][x] = vehicle chunks in the rows below y and columns left of x
+        private boolean dense;
 
-        static long key(int cx, int cy) { return (((long) cx) << 32 | (cy & 0xffffffffL)) + 1; }
-
-        void clear() { java.util.Arrays.fill(keys, 0L); n = 0; }
-
-        void add(int cx, int cy) {
-            if (n * 2 >= keys.length) grow();
-            long k = key(cx, cy);
-            int m = keys.length - 1, i = mix(k) & m;
-            while (keys[i] != 0) { if (keys[i] == k) return; i = (i + 1) & m; }
-            keys[i] = k; n++;
+        void clear() {
+            java.util.Arrays.fill(chunks, 0, n, null);
+            java.util.Arrays.fill(grid, 0, w * h, null);
+            n = w = h = 0;
+            dense = false;
         }
 
-        boolean has(int cx, int cy) {
-            long k = key(cx, cy);
-            int m = keys.length - 1, i = mix(k) & m;
-            while (keys[i] != 0) { if (keys[i] == k) return true; i = (i + 1) & m; }
-            return false;
-        }
-
-        /** True when no chunk of the window holds a vehicle: the stock loop would find nothing. */
-        boolean emptyWindow(int x0, int y0, int x1, int y1) {
-            if (n == 0) return true;
-            for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++) if (has(x, y)) return false;
-            return true;
-        }
-
-        private static int mix(long k) { k *= 0x9E3779B97F4A7C15L; return (int) (k >>> 32); }
-
-        private void grow() {
-            long[] old = keys;
-            keys = new long[old.length * 2];
-            n = 0;
-            int m = keys.length - 1;
-            for (long k : old) {
-                if (k == 0) continue;
-                int i = mix(k) & m;
-                while (keys[i] != 0) i = (i + 1) & m;
-                keys[i] = k; n++;
+        /** The first chunk added for a coordinate wins, as the game's player-order chunk lookup does. */
+        void add(int cx, int cy, Object chunk) {
+            if (n == xs.length) {
+                xs = java.util.Arrays.copyOf(xs, n * 2);
+                ys = java.util.Arrays.copyOf(ys, n * 2);
+                chunks = java.util.Arrays.copyOf(chunks, n * 2);
             }
+            xs[n] = cx;
+            ys[n] = cy;
+            chunks[n++] = chunk;
+        }
+
+        void build() {
+            if (n == 0) { dense = true; return; }
+            int lx = xs[0], hx = xs[0], ly = ys[0], hy = ys[0];
+            for (int i = 1; i < n; i++) {
+                lx = Math.min(lx, xs[i]); hx = Math.max(hx, xs[i]);
+                ly = Math.min(ly, ys[i]); hy = Math.max(hy, ys[i]);
+            }
+            long cells = (hx - (long) lx + 1) * (hy - (long) ly + 1);
+            if (cells > MAX_CELLS) return;
+            x0 = lx; y0 = ly; w = hx - lx + 1; h = hy - ly + 1;
+            if (grid.length < w * h) grid = new Object[w * h];
+            for (int i = 0; i < n; i++) {
+                int at = (ys[i] - y0) * w + xs[i] - x0;
+                if (grid[at] == null) grid[at] = chunks[i];
+            }
+            int row = w + 1;
+            if (sat.length < row * (h + 1)) sat = new int[row * (h + 1)];
+            java.util.Arrays.fill(sat, 0, row, 0);
+            for (int y = 0; y < h; y++) {
+                int sum = 0;
+                sat[(y + 1) * row] = 0;
+                for (int x = 0; x < w; x++) {
+                    if (grid[y * w + x] != null) sum++;
+                    sat[(y + 1) * row + x + 1] = sat[y * row + x + 1] + sum;
+                }
+            }
+            dense = true;
+        }
+
+        /** False when the box was too large to build: ask the game. */
+        boolean dense() { return dense; }
+
+        /** The chunk at the coordinate when it holds a vehicle, else null. Only when dense. */
+        Object chunk(int cx, int cy) {
+            int x = cx - x0, y = cy - y0;
+            return x >= 0 && x < w && y >= 0 && y < h ? grid[y * w + x] : null;
+        }
+
+        /** True when no chunk of [wx0, wx1) x [wy0, wy1) holds a vehicle: the stock loop would find nothing. */
+        boolean emptyWindow(int wx0, int wy0, int wx1, int wy1) {
+            if (n == 0) return true;
+            if (!dense) return false;
+            int ax = Math.max(wx0 - x0, 0), bx = Math.min(wx1 - x0, w), ay = Math.max(wy0 - y0, 0), by = Math.min(wy1 - y0, h);
+            if (ax >= bx || ay >= by) return true;
+            int row = w + 1;
+            return sat[by * row + bx] - sat[ay * row + bx] - sat[by * row + ax] + sat[ay * row + ax] == 0;
         }
     }
 
-    static final ChunkSet VEHICLE_CHUNKS = new ChunkSet();
+    static final VehicleGrid VEHICLE_CHUNKS = new VehicleGrid();
 
     // ---- vehicleCull (B12) ----
 
