@@ -18,6 +18,7 @@ public class AtmGateTest {
         driftRunsOnWind();
         tickRateHalvesAt60();
         tickRate30AtOtherRates();
+        typeCacheHit();
         System.out.println("AtmGateTest ok");
     }
 
@@ -181,5 +182,17 @@ public class AtmGateTest {
         TickRate.reset();
         for (int i = 0; i < 50; i++) assert !TickRate.skip(i * 40_000_000L) : "25 fps: every tick";
         TickRate.gate.on = false;
+    }
+
+    static void typeCacheHit() {
+        TypeCache c = new TypeCache("t");
+        c.put("a", String.class);
+        assert c.get("a") == String.class;
+        assert c.get("b") == null;
+        assert c.get(null) == null : "a null name is never cached";
+        c.put(null, String.class);
+        c.put("n", null);
+        assert c.get("n") == null;
+        assert TypeCache.TOP != TypeCache.WORLD && TypeCache.TOP.gate.on : "not held";
     }
 }

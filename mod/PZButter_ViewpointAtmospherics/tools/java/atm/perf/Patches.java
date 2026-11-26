@@ -107,4 +107,53 @@ public final class Patches {
             try { return TickRate.skip(System.nanoTime()); } catch (Throwable t) { TickRate.gate.fail(t); return false; }
         }
     }
+
+    /* P8: Access.type cache, checked against the original's first 5000 answers. Until proven the original runs and its answer is compared. */
+    @Patch(className = "wt.atmospherics.Access", methodName = "type", strictMatch = true)
+    public static class TypeTop {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.Argument(0) String name, @Patch.Local("c") Class<?> c, @Patch.Local("s") boolean s) {
+            try {
+                if (!TypeCache.TOP.gate.on) return false;
+                c = TypeCache.TOP.get(name);
+                s = c != null && TypeCache.TOP.check.proven();
+                return s;
+            } catch (Throwable t) { TypeCache.TOP.gate.fail(t); return false; }
+        }
+
+        @Patch.OnExit
+        public static void exit(@Patch.Argument(0) String name, @Patch.Return(readOnly = false) Class<?> ret,
+                                @Patch.Local("c") Class<?> c, @Patch.Local("s") boolean s) {
+            if (s) { ret = c; return; }
+            try {
+                if (!TypeCache.TOP.gate.on || ret == null) return;
+                if (c != null) TypeCache.TOP.check.observe(c == ret);
+                TypeCache.TOP.put(name, ret);
+            } catch (Throwable t) { TypeCache.TOP.gate.fail(t); }
+        }
+    }
+
+    @Patch(className = "wt.atmospherics.world.Access", methodName = "type", strictMatch = true)
+    public static class TypeWorld {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.Argument(0) String name, @Patch.Local("c") Class<?> c, @Patch.Local("s") boolean s) {
+            try {
+                if (!TypeCache.WORLD.gate.on) return false;
+                c = TypeCache.WORLD.get(name);
+                s = c != null && TypeCache.WORLD.check.proven();
+                return s;
+            } catch (Throwable t) { TypeCache.WORLD.gate.fail(t); return false; }
+        }
+
+        @Patch.OnExit
+        public static void exit(@Patch.Argument(0) String name, @Patch.Return(readOnly = false) Class<?> ret,
+                                @Patch.Local("c") Class<?> c, @Patch.Local("s") boolean s) {
+            if (s) { ret = c; return; }
+            try {
+                if (!TypeCache.WORLD.gate.on || ret == null) return;
+                if (c != null) TypeCache.WORLD.check.observe(c == ret);
+                TypeCache.WORLD.put(name, ret);
+            } catch (Throwable t) { TypeCache.WORLD.gate.fail(t); }
+        }
+    }
 }
