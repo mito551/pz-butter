@@ -156,6 +156,7 @@ final class Rewrites {
         ALL.add(new R("luaPrecompile", BootRewrites.GS, false, BootRewrites::precompileStartServer));
         ALL.add(new R("animClipCache", BootRewrites.LOADANIM, false, BootRewrites::clipCache));
         ALL.add(new R("propIdCache", "zombie/core/properties/PropertyContainer", false, ZombieRewrites::propId));
+        ALL.add(new R("hotsaveStaged", HotSaveStages.OWNER, false, HotSaveStages::rewrite));
     }
 
     static List<R> forClass(String cls) {

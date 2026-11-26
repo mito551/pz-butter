@@ -293,6 +293,7 @@ SquareDeferPatches.Event2	squareDefer
 StreamPatches.ChunkSave	spikeSpans
 StreamPatches.ChunkUpdate	chunkHandoffDivisor,chunkHandoffFrameBudgetUs,spikeSpans
 StreamPatches.HotSaveAncillary	hotsaveIntervalSec
+StreamPatches.HotSaveFullSave	hotsaveStaged
 StreamPatches.HotSaveInit	hotsaveFlagIntervalSec
 StreamPatches.Join	chunkHandoffDivisor,chunkHandoffFrameBudgetUs,spikeSpans
 StreamPatches.Poll	chunkHandoffDivisor,chunkHandoffFrameBudgetUs

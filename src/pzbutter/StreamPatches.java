@@ -27,6 +27,11 @@ public final class StreamPatches {
             hotsaveGuard.on = false;
         }
         try {
+            HotSaveStages.guard.arm();
+        } catch (Throwable t) {
+            HotSaveStages.guard.fail(t);
+        }
+        try {
             hotsaveFlagGuard.on = Settings.enabled && Settings.num("hotsaveFlagIntervalSec", 0, 0, 600) > 0;
         } catch (Throwable t) {
             hotsaveFlagGuard.fail(t);
@@ -158,6 +163,13 @@ public final class StreamPatches {
         public static boolean enter() { return StreamPatches.skipAncillary(System.nanoTime()); }
     }
 
+    @Patch(className = "zombie.GameWindow", methodName = "save")
+    @Uses({"hotsaveStaged"})
+    public static class HotSaveFullSave {
+        @Patch.OnEnter
+        public static void enter() { HotSaveStages.beforeFullSave(); }
+    }
+
     @Patch(className = "zombie.iso.IsoChunkMap", methodName = "<init>")
     @Uses({"hotsaveFlagIntervalSec"})
     public static class HotSaveInit {
@@ -188,7 +200,7 @@ public final class StreamPatches {
         boolean veh = VehicleFixes.animGuard.on;
         boolean recalc = RecalcMemo.guard.on;
         boolean stream = StreamWake.timing || StreamWake.guard.on;
-        boolean hotsave = hotsaveGuard.on;
+        boolean hotsave = hotsaveGuard.on || HotSaveStages.guard.on;
         if (!pacing && !veh && !recalc && !stream && !hotsave) return;
         if (!streamStarted) {
             streamStarted = true;
@@ -198,6 +210,7 @@ public final class StreamPatches {
         if (nowNs < streamNextNs) return;
         streamNextNs = nowNs + MINUTE_NS;
         if (hotsave && ancillaryRan + ancillarySkipped > 0) Log.say("hotsave: " + ancillaryRan + " ancillary saves, " + ancillarySkipped + " skipped");
+        if (HotSaveStages.runs > 0) Log.say(HotSaveStages.line());
         if (pacing) {
             long j = ChunkPacer.joins;
             String line = ChunkPacer.drain();

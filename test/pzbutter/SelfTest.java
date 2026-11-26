@@ -50,6 +50,7 @@ public final class SelfTest {
         LuaTickScanTest.run();
         JvmJsonTest.run();
         ZbOrderTest.run();
+        HotSaveStagesTest.run();
         JvmFlagsTest.run();
         ZombieMemoTest.run();
         LuaVmTest.run();
