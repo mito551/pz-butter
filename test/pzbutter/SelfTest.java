@@ -51,6 +51,7 @@ public final class SelfTest {
         JvmJsonTest.run();
         ZbOrderTest.run();
         HotSaveStagesTest.run();
+        PoolStatsTest.run();
         JvmFlagsTest.run();
         ZombieMemoTest.run();
         LuaVmTest.run();

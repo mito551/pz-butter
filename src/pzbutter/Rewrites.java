@@ -157,6 +157,7 @@ final class Rewrites {
         ALL.add(new R("animClipCache", BootRewrites.LOADANIM, false, BootRewrites::clipCache));
         ALL.add(new R("propIdCache", "zombie/core/properties/PropertyContainer", false, ZombieRewrites::propId));
         ALL.add(new R("hotsaveStaged", HotSaveStages.OWNER, false, HotSaveStages::rewrite));
+        ALL.add(new R("poolStatsBatched", PoolStats.OWNER, false, PoolStats::rewrite));
     }
 
     static List<R> forClass(String cls) {
