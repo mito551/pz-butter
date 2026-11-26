@@ -3,6 +3,7 @@ import vh.perf.*;
 public class VhGateTest {
     public static void main(String[] args) throws Throwable {
         checkCounts();
+        targetsResolve();
         fieldInstance();
         fieldInherited();
         fieldStatic();
@@ -23,6 +24,21 @@ public class VhGateTest {
         Gate g2 = new Gate("t2"); Check c2 = new Check(g2, 3);
         c2.observe(true); c2.observe(false); assert !g2.on : "mismatch switches the item off";
         assert !c2.proven();
+    }
+
+    /** Every advised class and method exists in the installed target (0.2.19). */
+    static void targetsResolve() throws Exception {
+        int n = 0;
+        for (Class<?> a : Patches.class.getDeclaredClasses()) {
+            me.zed_0xff.zombie_buddy.Patch p = a.getAnnotation(me.zed_0xff.zombie_buddy.Patch.class);
+            if (p == null) continue;
+            Class<?> t = Gate.cls(p.className());
+            boolean found = false;
+            for (java.lang.reflect.Method m : t.getDeclaredMethods()) if (m.getName().equals(p.methodName())) found = true;
+            assert found : p.className() + "." + p.methodName() + " missing in the target";
+            n++;
+        }
+        assert n == 2 : "advice classes seen: " + n;
     }
 
     static class A { private int x = 7; private String s = "a"; }
