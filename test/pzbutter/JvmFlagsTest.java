@@ -68,6 +68,11 @@ final class JvmFlagsTest {
         assert t.contains("-XX:MaxGCPauseMillis=5") && !t.contains("-XX:SweeperThreshold=50") && t.contains("-XX:G1HeapWastePercent=10") : t;
         assert t.indexOf("-XX:+UnlockExperimentalVMOptions") < t.indexOf("-XX:G1NewSizePercent=2") && t.get(0).equals("-XX:+IgnoreUnrecognizedVMOptions") : t;
         assert JvmFlags.tunedSet(21, f -> true, 0).isEmpty() : "other releases get the plain switch";
+        // A locked experimental flag is invisible to the diagnostic bean: on the running Java 25, every tuned flag must survive.
+        if (Runtime.version().feature() == 25) {
+            List<String> real = JvmFlags.tunedSet(25, JvmFlags::knownFlag, 0);
+            for (String f : JvmFlags.TUNED) assert real.contains(f) : "dropped on the real JVM: " + f + " in " + real;
+        }
         assert !JvmFlags.tunedSet(25, f -> true, 7).contains("-XX:MaxGCPauseMillis=5") : "gcPauseMs set: the plain edit carries the pause";
         String out = JvmJson.apply(ZGC, g1(true, 0, f -> true));
         assert out.contains("-XX:G1MixedGCCountTarget=24") && out.contains("-XX:MaxGCPauseMillis=5") : out;

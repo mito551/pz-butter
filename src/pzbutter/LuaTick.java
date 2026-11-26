@@ -37,6 +37,12 @@ final class LuaTick {
     private static long[] tab = new long[3 * 64];
     private static int[] flags = new int[64];
     private static long[] dueFrame = new long[64];   // stagger: the frame the handler is next due on
+    private static long[] lastFire = new long[64];   // the handler's event fire count when it last ran (0: never)
+    private static long[] slotFires = new long[0];   // per event slot: how many times the event fired
+    // game-time compensation per call-stack entry: GameTime.perObjectMultiplier before the call, NaN when the call was not scaled
+    private static float[] savedPom = new float[64];
+    private static int scaledCalls;
+    private static float basePom;
     private static int count;
 
     // event stack
@@ -108,6 +114,8 @@ final class LuaTick {
         callTop = 0;
         slotCache.clear();
         fnBits.clear();
+        slotFires = new long[0];
+        scaledCalls = 0;
         lastEvent = null;
         lastSlot = -1;
     }
@@ -168,6 +176,11 @@ final class LuaTick {
             evNext = Arrays.copyOf(evNext, cap);
         }
         evSlot[evTop] = guard.on ? slotOf(event) : -1;
+        int fired = evSlot[evTop];
+        if (fired >= 0) {
+            if (fired >= slotFires.length) slotFires = Arrays.copyOf(slotFires, Math.max(fired + 1, eventNames.length));
+            slotFires[fired]++;
+        }
         evBase[evTop] = callTop;
         evNext[evTop] = 0;
         evTop++;
@@ -197,6 +210,15 @@ final class LuaTick {
             }
         }
         if (2 * callTop + 2 > calls.length) calls = Arrays.copyOf(calls, calls.length * 2);
+        if (callTop >= savedPom.length) savedPom = Arrays.copyOf(savedPom, savedPom.length * 2);
+        savedPom[callTop] = Float.NaN;
+        if (kind == K_MEASURE) {
+            int i = find(key(slot, h), false);
+            long fires = slot < slotFires.length ? slotFires[slot] : 0;
+            int k = missed(lastFire[i], fires);
+            lastFire[i] = fires;
+            if (k > 1) scale(k);
+        }
         int p = 2 * callTop;
         calls[p] = kind == K_UNTRACKED ? K_UNTRACKED : (kind | ((long) slot << 2) | ((long) h << 32));
         calls[p + 1] = start;
@@ -207,6 +229,12 @@ final class LuaTick {
     static void callExit() {
         if (callTop == 0) return;
         callTop--;
+        if (!Float.isNaN(savedPom[callTop])) {
+            zombie.GameTime gt = zombie.GameTime.instance;
+            if (gt != null) gt.perObjectMultiplier = savedPom[callTop];
+            savedPom[callTop] = Float.NaN;
+            scaledCalls--;
+        }
         int p = 2 * callTop;
         long w = calls[p];
         if ((w & 3) == K_MEASURE) {
@@ -215,6 +243,31 @@ final class LuaTick {
             ran(slot, h, System.nanoTime() - calls[p + 1]);
         }
     }
+
+    /**
+     * How many of the event's fires this run stands for: the fires since the handler last ran (1 for a handler that runs every time),
+     * 1 on its first run. The game's frame-time getters (getMultiplier, getTimeDelta, the seconds since the last update) all scale
+     * with GameTime.perObjectMultiplier, the game's own "this object updates one frame in n" factor, so a spaced handler that adds
+     * getMultiplier() to a timer keeps stock's game-time rate. ponytail: assumes the frames it stands for had about this frame's
+     * length; sum fpsMultiplier per frame if a handler needs exact time across a frame-rate swing.
+     */
+    static int missed(long lastFires, long fires) {
+        if (lastFires <= 0 || fires <= lastFires) return 1;
+        return (int) Math.min(fires - lastFires, 1000);
+    }
+
+    /** Scales the per-object multiplier for the call being entered (callTop's entry), from the outermost scaled call's base. */
+    private static void scale(int k) {
+        zombie.GameTime gt = zombie.GameTime.instance;
+        if (gt == null) return;
+        if (scaledCalls == 0) basePom = gt.perObjectMultiplier;
+        savedPom[callTop] = gt.perObjectMultiplier;
+        gt.perObjectMultiplier = basePom * k;
+        scaledCalls++;
+    }
+
+    /** True while a scaled call runs: its exit must restore GameTime even if the key went off meanwhile. */
+    static boolean scaling() { return scaledCalls > 0; }
 
     // ---- internals ----
 
@@ -249,6 +302,7 @@ final class LuaTick {
                 tab[3 * i + 2] = 0;
                 flags[i] = 0;
                 dueFrame[i] = 0;
+                lastFire[i] = 0;
                 count++;
                 return i;
             }
@@ -257,12 +311,13 @@ final class LuaTick {
     }
 
     private static void grow() {
-        long[] old = tab, oldDue = dueFrame;
+        long[] old = tab, oldDue = dueFrame, oldFire = lastFire;
         int[] oldF = flags;
         int oldCap = oldF.length, cap = oldCap * 2, mask = cap - 1;
         tab = new long[3 * cap];
         flags = new int[cap];
         dueFrame = new long[cap];
+        lastFire = new long[cap];
         for (int i = 0; i < cap; i++) tab[3 * i] = EMPTY;
         for (int j = 0; j < oldCap; j++) {
             long k = old[3 * j];
@@ -274,6 +329,7 @@ final class LuaTick {
             tab[3 * i + 2] = old[3 * j + 2];
             flags[i] = oldF[j];
             dueFrame[i] = oldDue[j];
+            lastFire[i] = oldFire[j];
         }
     }
 

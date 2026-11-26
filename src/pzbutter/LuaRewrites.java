@@ -83,9 +83,29 @@ final class LuaRewrites {
         ClassDesc disp = ClassDesc.of("pzbutter.LuaDispatch"), gp = ClassDesc.of("zombie.GameProfiler"), area = ClassDesc.of("zombie.GameProfiler$ProfileArea"),
             al = ClassDesc.of("java.util.ArrayList");
         int[] seen = {0, 0};
+        boolean[] bad = {false};
         java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
             boolean dropped;
+            // The loop index and the handler are found, not assumed: the index is the int local loaded right before callbacks.get(i),
+            // the handler the local the checkcast result of that get is stored to; contains(handler) must load that same local.
+            java.lang.classfile.CodeElement prev;
+            int idxSlot = -1, handlerSlot = -1, stage;   // stage 1: after get, 2: after its checkcast
             @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) {
+                if (!(e instanceof java.lang.classfile.Instruction)) { handle(cb, e, prev); return; }
+                java.lang.classfile.CodeElement before = prev;
+                track(e, before);
+                prev = e;
+                handle(cb, e, before);
+            }
+            private void track(java.lang.classfile.CodeElement e, java.lang.classfile.CodeElement prev) {
+                if (e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.owner().asInternalName().equals("java/util/ArrayList") && i.name().equalsString("get")) {
+                    idxSlot = prev instanceof java.lang.classfile.instruction.LoadInstruction l && l.typeKind() == java.lang.classfile.TypeKind.INT ? l.slot() : -1;
+                    handlerSlot = -1; stage = 1; return;
+                }
+                if (stage == 1) { stage = e instanceof java.lang.classfile.instruction.TypeCheckInstruction ? 2 : 0; return; }
+                if (stage == 2) { handlerSlot = e instanceof java.lang.classfile.instruction.StoreInstruction st && st.typeKind() == java.lang.classfile.TypeKind.REFERENCE ? st.slot() : -1; stage = 0; }
+            }
+            private void handle(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e, java.lang.classfile.CodeElement before) {
                 if (e instanceof java.lang.classfile.instruction.InvokeDynamicInstruction d && d.name().equalsString("makeConcatWithConstants")
                     && d.type().equalsString("(Ljava/lang/String;)Ljava/lang/String;")) { dropped = true; return; }
                 if (e instanceof java.lang.classfile.instruction.InvokeInstruction i && dropped && i.owner().asInternalName().equals("zombie/GameProfiler") && i.name().equalsString("profile")) {
@@ -95,7 +115,10 @@ final class LuaRewrites {
                 }
                 if (e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.owner().asInternalName().equals("java/util/ArrayList") && i.name().equalsString("contains")) {
                     seen[1]++;
-                    cb.iload(5).invokestatic(disp, "present", MethodTypeDesc.of(ConstantDescs.CD_boolean, al, ConstantDescs.CD_Object, ConstantDescs.CD_int));
+                    boolean handlerArg = handlerSlot >= 0 && before instanceof java.lang.classfile.instruction.LoadInstruction l
+                        && l.typeKind() == java.lang.classfile.TypeKind.REFERENCE && l.slot() == handlerSlot;
+                    if (idxSlot < 0 || !handlerArg) { bad[0] = true; cb.with(e); return; }
+                    cb.iload(idxSlot).invokestatic(disp, "present", MethodTypeDesc.of(ConstantDescs.CD_boolean, al, ConstantDescs.CD_Object, ConstantDescs.CD_int));
                     return;
                 }
                 cb.with(e);
@@ -103,7 +126,7 @@ final class LuaRewrites {
         };
         byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("trigger") && x.methodType().equalsString(desc), ct));
-        return seen[0] == 2 && seen[1] == 2 ? out : null;   // anything but the two stock loops: leave the class alone
+        return seen[0] == 2 && seen[1] == 2 && !bad[0] ? out : null;   // anything but the two stock loops: leave the class alone
     }
 
     static final String RETVALS = "se/krka/kahlua/integration/expose/ReturnValues", CONVMGR = "se/krka/kahlua/converter/KahluaConverterManager";

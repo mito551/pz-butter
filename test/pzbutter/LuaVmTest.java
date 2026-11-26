@@ -154,6 +154,20 @@ final class LuaVmTest {
         long indy = m.methods().stream().filter(x -> x.methodName().equalsString("trigger")).flatMap(x -> x.code().get().elementList().stream())
             .filter(e -> e instanceof java.lang.classfile.instruction.InvokeDynamicInstruction).count();
         assert indy == 0 : "no label concat left: " + indy;
+        // The index handed to present is the loop's own index (the int loaded for callbacks.get), found in the code, not a fixed slot.
+        var els = m.methods().stream().filter(x -> x.methodName().equalsString("trigger") && x.methodType().equalsString(
+            "(Lse/krka/kahlua/vm/KahluaTable;Lse/krka/kahlua/integration/LuaCaller;[Ljava/lang/Object;)Z")).findFirst().get().code().get().elementList()
+            .stream().filter(e -> e instanceof java.lang.classfile.Instruction).toList();
+        int getIdx = -1, checked = 0;
+        for (int i = 1; i < els.size(); i++) {
+            if (els.get(i) instanceof java.lang.classfile.instruction.InvokeInstruction c && c.name().equalsString("get") && c.owner().asInternalName().equals("java/util/ArrayList")
+                && els.get(i - 1) instanceof java.lang.classfile.instruction.LoadInstruction l) getIdx = l.slot();
+            if (els.get(i) instanceof java.lang.classfile.instruction.InvokeInstruction c && c.name().equalsString("present")) {
+                assert els.get(i - 1) instanceof java.lang.classfile.instruction.LoadInstruction l && l.slot() == getIdx && getIdx >= 0 : "present gets the loop index";
+                checked++;
+            }
+        }
+        assert checked == 2 : checked;
         assert LuaRewrites.eventFast(FastTest.bytes("zombie/characters/IsoZombie.class"), ClassLoader.getSystemClassLoader()) == null;
     }
 

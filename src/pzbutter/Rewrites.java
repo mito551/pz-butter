@@ -18,6 +18,7 @@ final class Rewrites {
                 case "lightingBudget" -> Settings.enabled && Settings.num("lightingBudget", 0, 0, 1000) > 0 || Settings.flag("lightInfoChunkGate");
                 case "renderChunkTopUp" -> Settings.enabled && Settings.num(key, 0, 0, 100000) > 0;
                 case "lightingNewChunkBudget" -> Settings.enabled && Settings.num(key, 0, 0, 1000) > 0;
+                case "puddleEarlyZ" -> Settings.flag("puddleEarlyZ") || Settings.flag("fogEarlyZ");
                 default -> Settings.flag(key);
             };
         }
@@ -31,6 +32,8 @@ final class Rewrites {
         ALL.add(new R("actionGroupCache", "zombie/characters/IsoZombie", false, ZombieRewrites::actionGroup));
         ALL.add(new R("emitterParamSkip", "zombie/characters/IsoGameCharacter", false, ZombieRewrites::emitterParams));
         ALL.add(new R("renderLastFast", "zombie/characters/IsoGameCharacter", false, ZombieRewrites::renderLast));
+        ALL.add(new R("worldSoundFast", ZombieRewrites.WSM, false, ZombieRewrites::soundClamp));
+        ALL.add(new R("puddleEarlyZ", EarlyZ.UNIT, false, EarlyZ::compileHook));   // also fogEarlyZ (enabled())
         ALL.add(new R("luaStringFast", LuaRewrites.ALLOCS, false, LuaRewrites::stringFast));
         ALL.add(new R("luaPatternFast", LuaRewrites.STRINGLIB, false, LuaRewrites::patternFast));
         ALL.add(new R("luaEventDispatchFast", LuaRewrites.EVENT, false, LuaRewrites::eventFast));

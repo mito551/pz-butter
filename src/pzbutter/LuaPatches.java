@@ -51,8 +51,8 @@ public final class LuaPatches {
 
     /** LuaCaller.protectedCallVoid exit (always runs, also after a skip). */
     public static void onCallExit() {
-        if (LuaZombie.on) try { LuaZombie.callExit(); } catch (Throwable t) { LuaZombie.on = false; }
-        if (LuaTick.guard.on) try { LuaTick.callExit(); } catch (Throwable t) { LuaTick.guard.fail(t); }
+        if (LuaZombie.on || LuaZombie.scaling()) try { LuaZombie.callExit(); } catch (Throwable t) { LuaZombie.on = false; }
+        if (LuaTick.guard.on || LuaTick.scaling()) try { LuaTick.callExit(); } catch (Throwable t) { LuaTick.guard.fail(t); }
         if (!LuaTiming.on()) return;
         try { LuaTiming.callExit(); } catch (Throwable t) { LuaTiming.guard.fail(t); }
     }
