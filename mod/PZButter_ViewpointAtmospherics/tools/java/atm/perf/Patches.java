@@ -71,4 +71,40 @@ public final class Patches {
             try { if (!s) CaptureGate.exit(); } catch (Throwable t) { CaptureGate.gate.fail(t); }
         }
     }
+
+    /* P6 (held): drift rebuild when its inputs change, at least every 2 s. */
+    @Patch(className = "wt.atmospherics.SnowDrifts", methodName = "rebuild", strictMatch = true)
+    public static class DriftsTop {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.This Object self, @Patch.Argument(0) Object sim, @Patch.Local("s") boolean s) {
+            try { s = DriftGate.enter(false, self, sim); return s; } catch (Throwable t) { DriftGate.gate.fail(t); return false; }
+        }
+
+        @Patch.OnExit
+        public static void exit(@Patch.This Object self, @Patch.Argument(0) Object sim, @Patch.Local("s") boolean s) {
+            try { if (!s) DriftGate.exit(false, self, sim); } catch (Throwable t) { DriftGate.gate.fail(t); }
+        }
+    }
+
+    @Patch(className = "wt.atmospherics.world.SnowDrifts", methodName = "rebuild", strictMatch = true)
+    public static class DriftsWorld {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.This Object self, @Patch.Argument(0) Object sim, @Patch.Local("s") boolean s) {
+            try { s = DriftGate.enter(true, self, sim); return s; } catch (Throwable t) { DriftGate.gate.fail(t); return false; }
+        }
+
+        @Patch.OnExit
+        public static void exit(@Patch.This Object self, @Patch.Argument(0) Object sim, @Patch.Local("s") boolean s) {
+            try { if (!s) DriftGate.exit(true, self, sim); } catch (Throwable t) { DriftGate.gate.fail(t); }
+        }
+    }
+
+    /** P7 (held): the top-level simulation tick about 30 times a second. */
+    @Patch(className = "wt.atmospherics.Main", methodName = "tick", strictMatch = true)
+    public static class Tick {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter() {
+            try { return TickRate.skip(System.nanoTime()); } catch (Throwable t) { TickRate.gate.fail(t); return false; }
+        }
+    }
 }

@@ -13,6 +13,11 @@ public class AtmGateTest {
         captureRunsOnCell();
         captureRunsOnEpoch();
         captureRespectsOutsideWrite();
+        driftSkipsSameInputs();
+        driftRunsAfter2s();
+        driftRunsOnWind();
+        tickRateHalvesAt60();
+        tickRate30AtOtherRates();
         System.out.println("AtmGateTest ok");
     }
 
@@ -112,5 +117,69 @@ public class AtmGateTest {
         CaptureGate.ran(7, 1, 2, 3, 100);
         assert !CaptureGate.skip(7, 1, 2, 3, -1);
         CaptureGate.gate.on = false;
+    }
+
+    static void driftSkipsSameInputs() {
+        DriftGate.gate.on = true;
+        Object d = new Object();
+        assert !DriftGate.skip(d, 1, 2, 3, 40, 1000) : "never built";
+        DriftGate.ran(d, 1, 2, 3, 40, 1000);
+        assert DriftGate.skip(d, 1, 2, 3, 40, 1500);
+        assert !DriftGate.skip(new Object(), 1, 2, 3, 40, 1500) : "other drifts object";
+        assert !DriftGate.skip(d, 1, 3, 3, 40, 1500) : "cell";
+        assert !DriftGate.skip(d, 1, 2, 3, 41, 1500) : "depth";
+        DriftGate.gate.on = false;
+        assert !DriftGate.skip(d, 1, 2, 3, 40, 1500) : "held: stock";
+    }
+
+    static void driftRunsAfter2s() {
+        DriftGate.gate.on = true;
+        Object d = new Object();
+        DriftGate.ran(d, 1, 2, 3, 40, 1000);
+        assert DriftGate.skip(d, 1, 2, 3, 40, 2999);
+        assert !DriftGate.skip(d, 1, 2, 3, 40, 3000);
+        DriftGate.gate.on = false;
+    }
+
+    static void driftRunsOnWind() {
+        int a = DriftGate.windKey((float) Math.cos(Math.toRadians(30)) * 5, (float) Math.sin(Math.toRadians(30)) * 5, 5);
+        int b = DriftGate.windKey((float) Math.cos(Math.toRadians(40)) * 5, (float) Math.sin(Math.toRadians(40)) * 5, 5);
+        int c = DriftGate.windKey((float) Math.cos(Math.toRadians(31)) * 5, (float) Math.sin(Math.toRadians(31)) * 5, 5);
+        assert a == 3 && b == 4 && a == c : a + " " + b + " " + c;
+        assert DriftGate.windKey(5, 0, 0.5f) != DriftGate.windKey(5, 0, 5) : "calm (wind <= 1) is its own key: rebuild only shapes drifts above it";
+        DriftGate.gate.on = true;
+        Object d = new Object();
+        DriftGate.ran(d, 1, 2, a, 40, 1000);
+        assert !DriftGate.skip(d, 1, 2, b, 40, 1100);
+        DriftGate.gate.on = false;
+    }
+
+    static void tickRateHalvesAt60() {
+        TickRate.gate.on = true;
+        TickRate.reset();
+        int ran = 0;
+        for (int i = 0; i < 60; i++) {
+            boolean skip = TickRate.skip(i * 16_700_000L);
+            if (i > 0) assert skip == (i % 2 == 1) : "tick " + i;
+            if (!skip) ran++;
+        }
+        assert ran == 30 : ran;
+        TickRate.gate.on = false;
+        assert !TickRate.skip(0) && !TickRate.skip(1) : "held: stock";
+    }
+
+    /** About 30 runs per second at any frame rate above 30, and every tick below it. */
+    static void tickRate30AtOtherRates() {
+        TickRate.gate.on = true;
+        for (double fps : new double[]{45, 59.5, 75, 120, 144, 240}) {
+            TickRate.reset();
+            long dt = (long) (1e9 / fps);
+            int ran = 0;
+            for (int i = 0; i < (int) fps * 4; i++) if (!TickRate.skip(i * dt)) ran++;
+            assert ran >= 118 && ran <= 122 : fps + " fps: " + ran + " runs in 4 s";
+        }
+        TickRate.reset();
+        for (int i = 0; i < 50; i++) assert !TickRate.skip(i * 40_000_000L) : "25 fps: every tick";
+        TickRate.gate.on = false;
     }
 }
