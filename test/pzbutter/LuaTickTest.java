@@ -15,6 +15,8 @@ final class LuaTickTest {
         tickEventSlots();
         tickNestedCallNotAHandler();
         tickAlreadySkippedNotMeasured();
+        tickMissedCounts();
+        tickCompensatesGameTime();
         staggerFlattensLoad();
         staggerOffIdealFrame();
         staggerWithinWindow();
@@ -113,6 +115,50 @@ final class LuaTickTest {
         LuaTick.eventEnter(tick);
         assert !LuaTick.callEnter(new Object(), false) : "never measured as cheap: still unmeasured, runs";
         LuaTick.callExit(); LuaTick.eventExit();
+    }
+
+    static void tickMissedCounts() {
+        assert LuaTick.missed(0, 7) == 1 : "first run";
+        assert LuaTick.missed(6, 7) == 1 : "ran last time";
+        assert LuaTick.missed(3, 7) == 4 : "stands for the 3 skipped fires and this one";
+        assert LuaTick.missed(7, 7) == 1 && LuaTick.missed(9, 7) == 1 : "counter went back (reset): no scaling";
+    }
+
+    /** A spaced handler sees GameTime.perObjectMultiplier scaled by the fires it stands for while it runs, and stock's value after. */
+    static void tickCompensatesGameTime() {
+        zombie.GameTime saved = zombie.GameTime.instance;
+        try {
+            zombie.GameTime gt = new zombie.GameTime();
+            zombie.GameTime.instance = gt;
+            gt.perObjectMultiplier = 1f;
+            LuaTick.reset();
+            LuaTick.configure(60, Set.of("OnTick"), 8, 20_000);
+            LuaTick.setFpsForTest(240);
+            Ev tick = new Ev("OnTick");
+            Object fn = new Object();
+            float sum = 0;
+            int ran = 0;
+            for (int f = 0; f < 240; f++) {
+                LuaTick.eventEnter(tick);
+                boolean skip = LuaTick.callEnter(fn, false);
+                if (!skip) {
+                    ran++;
+                    sum += gt.perObjectMultiplier;   // what the handler's getMultiplier() is scaled by
+                    long t0 = System.nanoTime(); while (System.nanoTime() - t0 < 100_000) { }   // costs 100 us: spaced
+                }
+                LuaTick.callExit();
+                assert gt.perObjectMultiplier == 1f : "restored after the call";
+                LuaTick.eventExit();
+                LuaTick.frameEnd(1_000_000_000L + (f + 1) * 4_166_667L);
+                LuaTick.setFpsForTest(240);
+            }
+            assert ran < 120 : "spaced: " + ran;
+            assert Math.abs(sum - 240) <= 4 : "the handler's calls add up to stock's 240 fires of game time: " + sum;
+        } finally {
+            zombie.GameTime.instance = saved;
+            LuaTick.reset();
+            LuaTick.configure(0, Set.of(), 8, 0);
+        }
     }
 
     // ---- C6 luaTickStagger, C7 luaTickCostAware ----

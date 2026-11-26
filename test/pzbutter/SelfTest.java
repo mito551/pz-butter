@@ -81,6 +81,7 @@ public final class SelfTest {
         CallbackPurityTest.run();
         ActionBatchTest.run();
         SoundTest.run();
+        EarlyZTest.run();
         WorldTest.run();
         WorldIoTest.run();
         ChunkTest.run();

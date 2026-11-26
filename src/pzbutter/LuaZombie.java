@@ -40,10 +40,26 @@ public final class LuaZombie {
         return distToNearestLivePlayer <= near ? 0 : squareOnScreen ? 1 : 2;
     }
 
-    /** True when a handler of this tier runs on this frame; periods are in frames, phase picks the offset within the period. */
-    static boolean due(int tier, int phase, long frame, int[] periods) {
-        int p = periods[tier];
-        return p <= 1 || (frame + phase) % p == 0;
+    /**
+     * The zombie's own update period in its update bucket: the bucket's frame mod, which MovingObjectUpdateSchedulerUpdateBucket.update
+     * writes into GameTime.perObjectMultiplier for its whole loop (a zombie of that bucket updates on one frame in frameMod).
+     */
+    static int updateEvery(float perObjectMultiplier) { return Math.max(1, Math.round(perObjectMultiplier)); }
+
+    /** A tier's period in the zombie's own updates: the frame period divided by the frames between its updates, at least 1. */
+    static int updatePeriod(int framePeriod, int every) { return Math.max(1, Math.round(framePeriod / (float) every)); }
+
+    /** The per-object multiplier a handler that runs once in q updates sees: q updates' worth. */
+    static float scaled(float perObjectMultiplier, int q) { return perObjectMultiplier * q; }
+
+    /**
+     * True when a handler of this tier runs on this update. Counted in the zombie's updates (frame / every steps by exactly 1 from one
+     * update to the next), not in frames: a frame-based test never fires for a zombie whose bucket updates it on frames the test skips
+     * (frame mod 2 against an even period with an odd phase).
+     */
+    static boolean due(int tier, int phase, long frame, int[] periods, int every) {
+        int q = updatePeriod(periods[tier], every);
+        return q <= 1 || (frame / every + phase) % q == 0;
     }
 
     /** Stretch factor: this one scaled by how far the measured cost of the deferred handlers is over the budget (at least 1, at most max). */
@@ -74,11 +90,13 @@ public final class LuaZombie {
     // the call in flight: a handler we let run
     private static int depth, pendDepth;
     private static H pendH; private static Object pendZ; private static long pendStart; private static int pendTier; private static long pendSnap;
+    // game-time compensation of the call in flight: GameTime.perObjectMultiplier before the call, NaN when not scaled
+    private static float pendPom = Float.NaN;
 
     static void reset() {
         frame = 0; frameNs = prevNs = winStartNs = 0; deferredNs = 0; winFrames = 0;
         fps = 60; stretch = 1; periodsNow = periods(1, 60);
-        evTop = 0; depth = 0; handlers.clear(); pendH = null; pendZ = null; nextId = 0; main = null;
+        evTop = 0; depth = 0; handlers.clear(); pendH = null; pendZ = null; nextId = 0; main = null; pendPom = Float.NaN;
     }
 
     public static void frameEnd(long nowNs) {
@@ -141,8 +159,14 @@ public final class LuaZombie {
         int t = tier(d, sq != null && sq.IsOnScreen(), near);
         if (t == 0) { return false; }
         int phase = (System.identityHashCode(z) * 31 + h.id * 7) & 0x7fffffff;
-        if (!due(t, phase % periodsNow[t], frame, periodsNow)) return true;
+        zombie.GameTime gt = zombie.GameTime.instance;
+        int every = gt == null ? 1 : updateEvery(gt.perObjectMultiplier);
+        int q = updatePeriod(periodsNow[t], every);
+        if (!due(t, phase % q, frame, periodsNow, every)) return true;
         pendH = h; pendDepth = depth; pendZ = z; pendStart = System.nanoTime(); pendTier = t; pendSnap = learn ? snap(z) : 0;
+        // The handler now runs once in q of the zombie's updates: it sees q updates' worth of game time, as stock's q calls would add up.
+        // ponytail: the first call after a hot or exempt spell is scaled by q too, one over-long step per transition.
+        if (gt != null && q > 1) { pendPom = gt.perObjectMultiplier; gt.perObjectMultiplier = scaled(pendPom, q); }
         return false;
     }
 
@@ -154,11 +178,15 @@ public final class LuaZombie {
 
     static boolean pending() { return pendH != null; }
 
+    /** True while a handler call runs with a scaled GameTime.perObjectMultiplier: its exit must restore it even if the key went off. */
+    public static boolean scaling() { return !Float.isNaN(pendPom); }
+
     public static void callExit() {
         int d = depth > 0 ? depth-- : 0;
         H h = pendH;
         if (h == null || d != pendDepth) return;   // a nested Lua call inside the handler is not the handler's end
         pendH = null;
+        if (!Float.isNaN(pendPom)) { zombie.GameTime gt = zombie.GameTime.instance; if (gt != null) gt.perObjectMultiplier = pendPom; pendPom = Float.NaN; }
         deferredNs += System.nanoTime() - pendStart;
         if (learn && pendZ instanceof zombie.characters.IsoZombie z && snap(z) != pendSnap) h.hotUntilNs = frameNs + hotNs;
         pendZ = null;

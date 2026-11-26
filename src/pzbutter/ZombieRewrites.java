@@ -40,6 +40,80 @@ final class ZombieRewrites {
     }
 
     /** B10: updateEmitter's parameter-list update becomes ZombiePatches.onParams(list, this); the rest of the body is stock. */
+    static final String WSM = "zombie/WorldSoundManager";
+
+    /**
+     * worldSoundFast: WorldSoundManager.addSound's chunk loop (for x in [x0, x1) for y in [y0, y1): IsoCell.getChunk(x, y), then the
+     * chunk's sound list) is clamped to the chunks a player's chunk map holds. IsoCell.getChunk answers null for any other chunk, so
+     * the loop visits the same chunks; an alarm's radius walked ~22,500 chunk coordinates for ~361 loaded ones. The four bound locals
+     * are found in the code: the two int loads before getChunk are the loop variables, each is initialised by one "iload a; istore v"
+     * and tested by one "iload v; iload b; if_icmpge". The clamp is inserted just before the outer variable's initialisation.
+     */
+    static byte[] soundClamp(byte[] classFile, ClassLoader loader) {
+        ClassModel m = java.lang.classfile.ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(WSM)) return null;
+        String desc = "(Ljava/lang/Object;IIIIIFFZZZZS)Lzombie/WorldSoundManager$WorldSound;";
+        var mm = m.methods().stream().filter(x -> x.methodName().equalsString("addSound") && x.methodType().equalsString(desc)).findFirst().orElse(null);
+        if (mm == null || mm.code().isEmpty()) return null;
+        var ins = mm.code().get().elementList().stream().filter(e -> e instanceof java.lang.classfile.Instruction).toList();
+        int g = -1;
+        for (int i = 2; i < ins.size(); i++)
+            if (ins.get(i) instanceof InvokeInstruction iv && iv.owner().asInternalName().equals("zombie/iso/IsoCell") && iv.name().equalsString("getChunk")
+                && iv.typeSymbol().descriptorString().equals("(II)Lzombie/iso/IsoChunk;")) { if (g >= 0) return null; g = i; }
+        if (g < 0) return null;
+        int vx = intLoad(ins.get(g - 2)), vy = intLoad(ins.get(g - 1));
+        if (vx < 0 || vy < 0 || vx == vy) return null;
+        int[] ix = loopBounds(ins, vx), iy = loopBounds(ins, vy);   // {init index, lower-bound slot, upper-bound slot}
+        if (ix == null || iy == null || ix[0] > iy[0]) return null;
+        int at = ix[0];   // the outer loop's "iload x0" (its initialisation); every bound is computed before it in the stock code
+        for (int b : new int[] {ix[1], ix[2], iy[1], iy[2]}) if (!storedBefore(ins, b, at)) return null;
+        ClassDesc ws = ClassDesc.of("pzbutter.WorldSounds");
+        MethodTypeDesc ii = MethodTypeDesc.of(ConstantDescs.CD_int, ConstantDescs.CD_int);
+        int[] n = {0}, hits = {0};
+        CodeTransform ct = (cb, e) -> {
+            if (e instanceof java.lang.classfile.Instruction && n[0]++ == at) {
+                hits[0]++;
+                cb.iload(ix[1]).invokestatic(ws, "chunkMinX", ii).istore(ix[1]);
+                cb.iload(ix[2]).invokestatic(ws, "chunkEndX", ii).istore(ix[2]);
+                cb.iload(iy[1]).invokestatic(ws, "chunkMinY", ii).istore(iy[1]);
+                cb.iload(iy[2]).invokestatic(ws, "chunkEndY", ii).istore(iy[2]);
+            }
+            cb.with(e);
+        };
+        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+            x -> x.methodName().equalsString("addSound") && x.methodType().equalsString(desc), ct));
+        return hits[0] == 1 ? out : null;
+    }
+
+    private static int intLoad(java.lang.classfile.CodeElement e) {
+        return e instanceof java.lang.classfile.instruction.LoadInstruction l && l.typeKind() == java.lang.classfile.TypeKind.INT ? l.slot() : -1;
+    }
+
+    /** {index of "iload lo" in "iload lo; istore v", lo, hi from "iload v; iload hi; if_icmpge"}, or null unless each shape occurs once. */
+    private static int[] loopBounds(java.util.List<java.lang.classfile.CodeElement> ins, int v) {
+        int init = -1, lo = -1, hi = -1;
+        for (int i = 0; i + 1 < ins.size(); i++) {
+            if (ins.get(i + 1) instanceof java.lang.classfile.instruction.StoreInstruction st && st.slot() == v) {
+                int a = intLoad(ins.get(i));
+                if (a < 0 || init >= 0) return null;
+                init = i; lo = a;
+            }
+            if (i + 2 < ins.size() && intLoad(ins.get(i)) == v && intLoad(ins.get(i + 1)) >= 0
+                && ins.get(i + 2) instanceof java.lang.classfile.instruction.BranchInstruction br && br.opcode() == java.lang.classfile.Opcode.IF_ICMPGE) {
+                if (hi >= 0) return null;
+                hi = intLoad(ins.get(i + 1));
+            }
+        }
+        return init < 0 || hi < 0 ? null : new int[] {init, lo, hi};
+    }
+
+    /** True when local slot is stored somewhere before instruction index at. */
+    private static boolean storedBefore(java.util.List<java.lang.classfile.CodeElement> ins, int slot, int at) {
+        boolean stored = false;
+        for (int i = 0; i < at; i++) if (ins.get(i) instanceof java.lang.classfile.instruction.StoreInstruction st && st.slot() == slot) stored = true;
+        return stored;
+    }
+
     static byte[] emitterParams(byte[] classFile, ClassLoader loader) {
         ClassModel m = java.lang.classfile.ClassFile.of().parse(classFile);
         if (!m.thisClass().asInternalName().equals("zombie/characters/IsoGameCharacter")) return null;

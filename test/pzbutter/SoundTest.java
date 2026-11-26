@@ -15,6 +15,8 @@ final class SoundTest {
         hearingAttenuationMatchesStockConstants();
         hearingAttenuationExactValues();
         fishMemoOncePerMinute();
+        addSoundClampBounds();
+        addSoundClampRewrite();
         zoneCacheHitsOnSameSquare();
         zoneCacheDoesNotHoldListener();
         levelRangeOverLoadedChunks();
@@ -254,5 +256,26 @@ final class SoundTest {
         assert SoundFixes.nullHandle(0, 1) == -1;
         assert SoundFixes.nullHandle(0, 0) == 0;   // Helicopter and others: stock
         assert SoundFixes.nullHandle(12345, 1) == 12345 && SoundFixes.nullHandle(-3, 1) == -3;
+    }
+
+    /** worldSoundFast's addSound clamp: lower bounds rise to the maps' first chunk, end bounds fall to their end; no map empties the loop. */
+    static void addSoundClampBounds() {
+        assert WorldSounds.bound(-75, true, 10, 29) == 10 && WorldSounds.bound(76, false, 10, 29) == 29;
+        assert WorldSounds.bound(12, true, 10, 29) == 12 && WorldSounds.bound(20, false, 10, 29) == 20 : "a window inside the maps stays";
+        int lo = WorldSounds.bound(-75, true, Integer.MAX_VALUE, Integer.MIN_VALUE), end = WorldSounds.bound(76, false, Integer.MAX_VALUE, Integer.MIN_VALUE);
+        assert !(lo < end) : "no map: the loop runs zero times, as stock finds no chunk";
+    }
+
+    /** The rewrite finds the loop's four bound locals in the code and clamps them once, before the outer loop starts; it verifies. */
+    static void addSoundClampRewrite() {
+        byte[] orig = FastTest.bytes(ZombieRewrites.WSM + ".class");
+        byte[] tr = ZombieRewrites.soundClamp(orig, ClassLoader.getSystemClassLoader());
+        assert tr != null && ZombieMemoTest.verified(tr) : "rewrite fails or does not verify";
+        var m = java.lang.classfile.ClassFile.of().parse(tr);
+        var calls = m.methods().stream().filter(x -> x.methodName().equalsString("addSound")).flatMap(x -> x.code().get().elementList().stream())
+            .filter(e -> e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.owner().asInternalName().equals("pzbutter/WorldSounds"))
+            .map(e -> ((java.lang.classfile.instruction.InvokeInstruction) e).name().stringValue()).toList();
+        assert calls.equals(java.util.List.of("chunkMinX", "chunkEndX", "chunkMinY", "chunkEndY")) : calls;
+        assert ZombieRewrites.soundClamp(FastTest.bytes("zombie/characters/IsoZombie.class"), ClassLoader.getSystemClassLoader()) == null;
     }
 }

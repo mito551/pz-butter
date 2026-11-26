@@ -109,9 +109,11 @@ final class ZombieMemoTest {
     static void paramsDueTable() {
         for (int b = 0; b < 8; b++) {
             boolean tick = (b & 1) != 0, start = (b & 2) != 0, clear = (b & 4) != 0;
-            assert ZombieMemo.paramsDue(tick, start, clear) == (tick || start || !clear) : b;
+            assert ZombieMemo.paramsDue(tick, start, clear) == (start || (tick && !clear)) : b;
         }
-        assert !ZombieMemo.paramsDue(false, false, true) : "the one skip row";
+        assert !ZombieMemo.paramsDue(true, false, true) : "a silent character skips even when the tick is due (soundTickHz=0: every call)";
+        assert ZombieMemo.paramsDue(false, true, true) : "a sound about to start always gets fresh values";
+        assert !ZombieMemo.paramsDue(false, false, false) : "a playing sound waits for the sound tick";
     }
 
     static void emitterParamsRewrite() {

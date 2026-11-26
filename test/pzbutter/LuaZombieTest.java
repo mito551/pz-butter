@@ -7,6 +7,8 @@ final class LuaZombieTest {
     static void run() {
         tierFunction();
         phasesSpreadEvenly();
+        slowBucketsNeverStarve();
+        compensationScalesGameTime();
         budgetStretchesRates();
         exemptFullRate();
         allOffSingleTrigger();
@@ -36,11 +38,35 @@ final class LuaZombieTest {
             int[] perFrame = new int[p[tier]];
             for (int z = 0; z < 600; z++) {
                 int phase = ((z * 31 + 7) & 0x7fffffff) % p[tier];
-                for (int f = 0; f < p[tier]; f++) if (LuaZombie.due(tier, phase, f, p)) perFrame[f]++;
+                for (int f = 0; f < p[tier]; f++) if (LuaZombie.due(tier, phase, f, p, 1)) perFrame[f]++;
             }
             for (int c : perFrame) assert c == 600 / p[tier] : "tier " + tier + " " + java.util.Arrays.toString(perFrame);
         }
-        assert LuaZombie.due(0, 5, 3, p) : "tier 0 runs every frame";
+        assert LuaZombie.due(0, 5, 3, p, 1) : "tier 0 runs every frame";
+    }
+
+    /** A zombie its bucket updates on one frame in m runs its handler once in q of its own updates, for every phase: none starves. */
+    static void slowBucketsNeverStarve() {
+        int[] p = LuaZombie.periods(1, 60);   // 1, 6, 15 frames
+        for (int m = 1; m <= 4; m++) for (int offset = 0; offset < m; offset++) for (int tier = 1; tier <= 2; tier++) {
+            int q = LuaZombie.updatePeriod(p[tier], m);
+            for (int phase = 0; phase < q; phase++) {
+                int runs = 0, updates = 0;
+                for (long f = offset; f < 600; f += m) { updates++; if (LuaZombie.due(tier, phase, f, p, m)) runs++; }
+                assert runs >= updates / q - 1 && runs > 0 : "m=" + m + " tier=" + tier + " phase=" + phase + " ran " + runs + " of " + updates;
+            }
+        }
+        assert LuaZombie.updatePeriod(6, 2) == 3 && LuaZombie.updatePeriod(15, 4) == 4 && LuaZombie.updatePeriod(1, 3) == 1;
+        assert LuaZombie.updateEvery(0f) == 1 && LuaZombie.updateEvery(3f) == 3;
+    }
+
+    /** A handler that runs once in q updates sees q updates of game time, so a mod's timer += getMultiplier() keeps its rate. */
+    static void compensationScalesGameTime() {
+        assert LuaZombie.scaled(2f, 3) == 6f && LuaZombie.scaled(1f, 1) == 1f;
+        float stock = 0, throttled = 0;
+        int q = 5;
+        for (int u = 0; u < 100; u++) { stock += 2f; if (u % q == 0) throttled += LuaZombie.scaled(2f, q); }
+        assert stock == throttled : stock + " vs " + throttled;
     }
 
     static void budgetStretchesRates() {

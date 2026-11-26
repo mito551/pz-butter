@@ -36,7 +36,7 @@ final class JvmFlags {
     static final List<String> TUNED = List.of("-XX:G1NewSizePercent=2", "-XX:G1MaxNewSizePercent=4", "-XX:MaxTenuringThreshold=0", "-XX:-G1UseAdaptiveIHOP",
         "-XX:InitiatingHeapOccupancyPercent=70", "-XX:G1MixedGCCountTarget=24", "-XX:G1MixedGCLiveThresholdPercent=50", "-XX:G1HeapWastePercent=10",
         "-XX:ReservedCodeCacheSize=512m", "-XX:SweeperThreshold=50");
-    private static final List<String> EXPERIMENTAL = List.of("G1NewSizePercent", "G1MaxNewSizePercent");
+    private static final List<String> EXPERIMENTAL = List.of("G1NewSizePercent", "G1MaxNewSizePercent", "G1MixedGCLiveThresholdPercent");   // {experimental} in Java 25's PrintFlagsFinal
 
     /**
      * The tuned set: only on Java 25, only flags the running JVM knows (an unknown -XX flag stops the JVM before any code runs), the

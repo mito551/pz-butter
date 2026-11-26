@@ -350,7 +350,7 @@ final class Keys {
         r.free("#\n# Zombie memos and cheaper checks (inspired by PZO). Each gives the same answers as stock; off until a frame-log A/B sets a default.");
         r.key("actionGroupCache", FLAG, "false", CLIENT, false, "actionGroupCache: a zombie's two action groups are looked up once and kept instead of by name every update.");
         r.key("isLocalFast", FLAG, "false", CLIENT, false, "isLocalFast: single player only: a character is local without the network component lookup.");
-        r.key("emitterParamSkip", FLAG, "false", CLIENT, false, "emitterParamSkip: a character with no sound playing or waiting skips its sound parameters until the sound tick is due (soundTickHz); a starting sound still gets fresh values.");
+        r.key("emitterParamSkip", FLAG, "false", CLIENT, false, "emitterParamSkip: a character with no sound playing, waiting or stopping skips its sound parameters (their values reach only its own playing sounds); a sound about to start always gets fresh values, and a playing one refreshes at the sound tick (soundTickHz).");
         r.key("renderLastFast", FLAG, "false", CLIENT, false, "renderLastFast: the per-character inventory walk after drawing is skipped when no item could draw anything (vanilla items only, no other Java mod active).");
         r.key("stateParamMemo", FLAG, "false", CLIENT, false, "stateParamMemo: AI state scratch values are read without a new lambda per read, and a zombie keeps its last parameter map (the map lookup uses ecsLookupFast).");
         r.free("#\n# Lua VM (inspired by PZO). Same results as stock; off until a frame-log A/B sets a default.");

@@ -36,8 +36,13 @@ public final class ZombieMemo {
 
     static final Guard paramGuard = new Guard("emitterParamSkip");
 
-    /** The sound parameters are recomputed when the sound tick is due, a sound waits to start, or the emitter is not clear. */
-    static boolean paramsDue(boolean tickDue, boolean hasToStart, boolean emitterClear) { return tickDue || hasToStart || !emitterClear; }
+    /**
+     * The sound parameters are recomputed when a sound waits to start, or when the emitter is not clear and the sound tick is due.
+     * A character's parameters are all FMODLocalParameters: update() only writes the value into this emitter's running event
+     * instances, and startEventInstance reads it when FMODSoundEmitter.tick (after updateEmitter's parameter update) starts a queued
+     * sound. A clear emitter with nothing queued has no reader, so a silent character skips the whole walk.
+     */
+    static boolean paramsDue(boolean tickDue, boolean hasToStart, boolean emitterClear) { return hasToStart || (tickDue && !emitterClear); }
 
     // ---- renderLastFast (B15) ----
 

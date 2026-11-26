@@ -97,7 +97,9 @@ final class WorldSounds {
 
     /**
      * WorldSoundManager.getBiggestSoundZomb, re-implemented with the loop-invariant parts hoisted: the zombie's hearing
-     * multiplier, its square and its room are read once. Stock's constants and early returns are kept.
+     * multiplier is read once per call, its square and its room once, the first time a sound passes the radius test (stock
+     * looks them up per heard sound; an eager lookup cost more than it saved when no sound was in range, S6 +3.8 %).
+     * Stock's constants and early returns are kept.
      */
     static ResultBiggestSound biggestSoundZomb(int x, int y, int z, boolean ignoreZombieSources, IsoZombie zombie) {
         WorldSoundManager m = WorldSoundManager.instance;
@@ -113,9 +115,9 @@ final class WorldSounds {
         float max = -1000000f;
         if (!list.isEmpty()) {
             float hearing = m.getHearingMultiplier(zombie);
-            IsoCell cell = IsoWorld.instance.currentCell;
-            IsoGridSquare zombieSquare = cell.getGridSquare(x, y, z);
-            IsoRoom zombieRoom = zombieSquare == null ? null : zombieSquare.getRoom();
+            IsoCell cell = null;
+            IsoGridSquare zombieSquare = null;
+            IsoRoom zombieRoom = null;
             for (int i = 0; i < list.size(); i++) {
                 WorldSound s = list.get(i);
                 if (s == null || !s.stressZombies || s.radius == 0) continue;
@@ -124,6 +126,11 @@ final class WorldSounds {
                 if (dsq > rad * rad) continue;
                 if (dsq < s.zombieIgnoreDist * s.zombieIgnoreDist && z == s.z) continue;
                 if (ignoreZombieSources && s.sourceIsZombie) continue;
+                if (cell == null) {
+                    cell = IsoWorld.instance.currentCell;
+                    zombieSquare = cell.getGridSquare(x, y, z);
+                    zombieRoom = zombieSquare == null ? null : zombieSquare.getRoom();
+                }
                 IsoGridSquare soundSquare = cell.getGridSquare(s.x, s.y, s.z);
                 boolean squaresKnown = soundSquare != null && zombieSquare != null;
                 IsoRoom soundRoom = squaresKnown ? soundSquare.getRoom() : null;
@@ -182,6 +189,41 @@ final class WorldSounds {
     }
 
     /** The current game minute, as the memo keys it. */
+    // ---- worldSoundFast: addSound's chunk loop clamped to the loaded chunk maps (ZombieRewrites.soundClamp) ----
+
+    public static int chunkMinX(int v) { return clamp(v, true, true); }
+    public static int chunkEndX(int v) { return clamp(v, true, false); }
+    public static int chunkMinY(int v) { return clamp(v, false, true); }
+    public static int chunkEndY(int v) { return clamp(v, false, false); }
+
+    /**
+     * IsoCell.getChunk(x, y) asks each of the first IsoPlayer.numPlayers chunk maps that is not ignored for (x - worldMin, y - worldMin)
+     * and every map answers null outside [0, chunkGridWidth). So a chunk outside the union of the maps' ranges is null for all of
+     * them, and the loop may skip it. Server and any failure: the stock bound.
+     */
+    private static int clamp(int v, boolean xAxis, boolean lower) {
+        if (!SoundPatches.fishGuard.on) return v;
+        try {
+            if (GameServer.server) return v;
+            IsoWorld w = IsoWorld.instance;
+            IsoCell cell = w == null ? null : w.currentCell;
+            if (cell == null) return v;
+            IsoChunkMap[] maps = cell.chunkMap;
+            int lo = Integer.MAX_VALUE, end = Integer.MIN_VALUE, width = IsoChunkMap.chunkGridWidth;
+            for (int i = 0; i < IsoPlayer.numPlayers && i < maps.length; i++) {
+                IsoChunkMap map = maps[i];
+                if (map == null || map.ignore) continue;
+                int min = xAxis ? map.getWorldXMin() : map.getWorldYMin();
+                lo = Math.min(lo, min);
+                end = Math.max(end, min + width);
+            }
+            return bound(v, lower, lo, end);
+        } catch (Throwable t) { SoundPatches.fishGuard.fail(t); return v; }
+    }
+
+    /** The lower bound raised to the maps' first chunk, the end bound lowered to their end; no map at all empties the loop. */
+    static int bound(int v, boolean lower, int lo, int end) { return lower ? Math.max(v, lo) : Math.min(v, end); }
+
     static long gameMinute() {
         return GameTime.instance.getCalender().getTimeInMillis() / 60000L;
     }

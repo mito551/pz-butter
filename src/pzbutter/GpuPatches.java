@@ -18,6 +18,7 @@ public final class GpuPatches {
         Features.run("PersistentVbo", PersistentVbo::init);
         Features.run("NoSync", NoSync::init);
         Features.run("GpuTimer", GpuTimer::init);
+        Features.run("EarlyZ", EarlyZ::init);
         Features.run("GpuStats", GpuStats::init);
         initSpriteReuse();
     }
