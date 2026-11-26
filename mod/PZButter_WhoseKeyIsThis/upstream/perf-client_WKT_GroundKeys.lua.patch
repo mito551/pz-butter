@@ -11,7 +11,7 @@
 +        local n, line = 0, r:readLine()
 +        while line do n = n + #line; line = r:readLine() end
 +        r:close()
-+        if n ~= 10252 then
++        if n ~= 11427 then
 +            print("[WKT_Perf] WARNING: WKT_GroundKeys.lua of Whose Key Is This? changed since WKT_Perf was built; regenerate WKT_Perf with tools/build_wkt.py")
 +        end
 +    end
@@ -20,7 +20,7 @@
  --[[
      Whose Key Is This?  /  이 열쇠는 어디꺼야?
      Keys lying on the ground.
-@@ -149,17 +165,178 @@
+@@ -168,17 +184,178 @@
      end
  end
  
@@ -208,14 +208,31 @@
          return
      end
  
-@@ -167,53 +344,89 @@
+@@ -186,78 +363,89 @@
      if cell == nil then return end
  
      local now = getTimestampMs()
 -    local sweep = sweeps[playerNum]
 -
 -    if sweep == nil then
--        if started[playerNum] and now - started[playerNum] < SWEEP_PERIOD_MS then
+-        --[[
+-            제자리에 선 채로 직전 한 바퀴가 빈손이었다면 천천히 돕니다.
+-
+-            초당 두 바퀴가 필요한 이유는 걸어가다 열쇠를 만났을 때 바로
+-            떠야 하기 때문인데, 서 있는 동안에는 만날 일이 없습니다. 한 칸만
+-            움직여도 곧바로 원래 속도로 돌아옵니다.
+-        ]]
+-        local wait = SWEEP_PERIOD_MS
+-        local rest = idle[playerNum]
+-        if rest ~= nil then
+-            local dx = playerObj:getX() - rest.x
+-            local dy = playerObj:getY() - rest.y
+-            if dx * dx + dy * dy < IDLE_MOVE * IDLE_MOVE then
+-                wait = IDLE_PERIOD_MS
+-            end
+-        end
+-
+-        if started[playerNum] and now - started[playerNum] < wait then
 -            return
 -        end
 -        local radius = math.floor(WKT.mopt("GroundKeyRadius", 30))
@@ -260,15 +277,10 @@
 -        Ground.entries[playerNum] = kept
 -        sweeps[playerNum] = nil
 -
--        -- The fade states are keyed by item, so they are pruned to whatever
--        -- is still on the list. Otherwise the table would keep a reference
--        -- to every key seen this session, and a key you walked away from and
--        -- came back to would reappear at full strength rather than fading.
--        local live = {}
--        for _, entry in ipairs(kept) do
--            live[entry.item] = fade[entry.item]
--        end
--        fade = live
+-        -- 빈손으로 끝났으면 그 자리를 적어 둡니다. 여기서 움직이지 않는
+-        -- 동안은 다음 바퀴를 느리게 돕니다.
+-        if #sweep.found == 0 then
+-            idle[playerNum] = { x = sweep.wx, y = sweep.wy }
 +    local st = perf[playerNum]
 +    local due = st == nil or st.fullAt == nil or now - st.fullAt >= PERF_FULL_MS or st.radius ~= radius or st.pz ~= pz
 +        or math.abs(wx - st.wx) >= PERF_MOVE or math.abs(wy - st.wy) >= PERF_MOVE
@@ -292,7 +304,19 @@
 +                return
 +            end
 +            -- the native sweep failed: fall through to the Lua one
-+        else
+         else
+-            idle[playerNum] = nil
+-        end
+-
+-        -- The fade states are keyed by item, so they are pruned to whatever
+-        -- is still on the list. Otherwise the table would keep a reference
+-        -- to every key seen this session, and a key you walked away from and
+-        -- came back to would reappear at full strength rather than fading.
+-        local live = {}
+-        for _, entry in ipairs(kept) do
+-            live[entry.item] = fade[entry.item]
+-        end
+-        fade = live
 +            return
 +        end
 +    end
