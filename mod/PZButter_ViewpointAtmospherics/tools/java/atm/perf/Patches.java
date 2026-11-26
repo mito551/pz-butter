@@ -1,6 +1,7 @@
 package atm.perf;
 
 import me.zed_0xff.zombie_buddy.Patch;
+import zombie.characters.IsoPlayer;
 
 /** One advice class per item; nothing else. Every body is swallowed on failure. Only the target's real methods are patched, never its own advice classes. */
 public final class Patches {
@@ -154,6 +155,40 @@ public final class Patches {
                 if (c != null) TypeCache.WORLD.check.observe(c == ret);
                 TypeCache.WORLD.put(name, ret);
             } catch (Throwable t) { TypeCache.WORLD.gate.fail(t); }
+        }
+    }
+
+    /** P9: the original's own early-out tests before its Main lock. */
+    @Patch(className = "wt.atmospherics.world.SnowActors", methodName = "capture", strictMatch = true)
+    public static class ActorsCapture {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.Argument(0) Object model, @Patch.Argument(1) Object character,
+                                    @Patch.Argument(2) Object tag, @Patch.Argument(3) boolean flag) {
+            try { return ActorsEarlyOut.enter(character, tag, flag); } catch (Throwable t) { ActorsEarlyOut.gate.fail(t); return false; }
+        }
+    }
+
+    /** P10 (held). Until proven the original runs and its answer is compared; "skipped" is carried so a gate change mid-call cannot lose the answer. */
+    @Patch(className = "wt.atmospherics.world.SnowMotion", methodName = "animationCondition", strictMatch = true)
+    public static class AnimCondition {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.Argument(0) Object cond, @Patch.Argument(1) Object chr, @Patch.Argument(2) boolean result,
+                                    @Patch.Local("p") boolean p, @Patch.Local("s") boolean s) {
+            try {
+                if (!AnimCond.gate.on) return false;
+                p = AnimCond.predictsUnchanged(chr instanceof IsoPlayer);
+                s = p && AnimCond.check.proven();
+                return s;
+            } catch (Throwable t) { AnimCond.gate.fail(t); return false; }
+        }
+
+        @Patch.OnExit
+        public static void exit(@Patch.Argument(2) boolean result, @Patch.Return(readOnly = false) boolean ret,
+                                @Patch.Local("p") boolean p, @Patch.Local("s") boolean s) {
+            try {
+                if (s) ret = result;
+                else if (p) AnimCond.check.observe(ret == result);
+            } catch (Throwable t) { AnimCond.gate.fail(t); }
         }
     }
 }

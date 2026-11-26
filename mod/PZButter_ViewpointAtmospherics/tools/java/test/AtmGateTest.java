@@ -19,6 +19,8 @@ public class AtmGateTest {
         tickRateHalvesAt60();
         tickRate30AtOtherRates();
         typeCacheHit();
+        actorsEarlyOutTable();
+        animCondPredicts();
         System.out.println("AtmGateTest ok");
     }
 
@@ -194,5 +196,25 @@ public class AtmGateTest {
         c.put("n", null);
         assert c.get("n") == null;
         assert TypeCache.TOP != TypeCache.WORLD && TypeCache.TOP.gate.on : "not held";
+    }
+
+    /** The original's own tests before its early return (capture offsets 11-51): any false one returns without effect. */
+    static void actorsEarlyOutTable() {
+        String z = "zombie.characters.IsoZombie";
+        assert !ActorsEarlyOut.skip(true, true, z, "LAST") : "all hold: the original works";
+        assert ActorsEarlyOut.skip(false, true, z, "LAST") : "flag argument";
+        assert ActorsEarlyOut.skip(true, false, z, "LAST") : "not active";
+        assert ActorsEarlyOut.skip(true, true, null, "LAST") : "no character";
+        assert ActorsEarlyOut.skip(true, true, "zombie.characters.IsoPlayer", "LAST") : "not a zombie";
+        assert ActorsEarlyOut.skip(true, true, "zombie.characters.IsoZombieSub", "LAST") : "exact class name only";
+        assert ActorsEarlyOut.skip(true, true, z, "FIRST") : "tag";
+        assert ActorsEarlyOut.skip(true, true, z, null) : "null tag is \"null\"";
+    }
+
+    /** animationBush is false for anything that is not an IsoPlayer, so the original then returns its third argument. */
+    static void animCondPredicts() {
+        assert AnimCond.predictsUnchanged(false) : "zombie or other non-player";
+        assert !AnimCond.predictsUnchanged(true) : "player: the original decides";
+        assert !AnimCond.gate.on : "held";
     }
 }
