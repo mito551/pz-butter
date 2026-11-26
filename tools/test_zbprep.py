@@ -14,7 +14,7 @@ def rig(tmp):
     zb = os.path.join(user, ".zombie_buddy")
     os.makedirs(pz)
     os.makedirs(zb)
-    json.dump({"preload_mods": {"PZOptPreloader": {}}}, open(os.path.join(zb, "config.json"), "w"))
+    json.dump({"preload_mods": {"PZOptPreloader": {}, "PZButter_ExpandedStorage": {}}}, open(os.path.join(zb, "config.json"), "w"))
     json.dump({"formatVersion": 2, "mods": []}, open(os.path.join(zb, "mod_approvals.json"), "w"))
     for mid in ("PZButter", "SomeoneElsesMod"):
         d = os.path.join(user, "Zomboid/mods", mid, "42")
@@ -36,6 +36,13 @@ class Zbprep(unittest.TestCase):
             z.on(["PZButter"])
             ids = [e["id"] for e in json.load(open(os.path.join(zb, "mod_approvals.json")))["mods"]]
             self.assertEqual(ids, ["PZButter"])
+
+    def test_pzbutter_preloads_first(self):
+        with tempfile.TemporaryDirectory() as t:
+            z, zb = rig(t)
+            z.on(["PZButter"])
+            mods = list(json.load(open(os.path.join(zb, "config.json")))["preload_mods"])
+            self.assertEqual(mods, ["PZButter", "PZButter_ExpandedStorage"])
 
     def test_off_restores_and_removes_the_backup(self):
         with tempfile.TemporaryDirectory() as t:

@@ -39,7 +39,8 @@ def on(ids):
     c["preload_mods"].pop("PZOptPreloader", None)
     if "PZButter" in ids:   # a first registration only takes effect on the next start: write it so the first run already has PZ Butter
         base = "C:\\users\\steamuser\\Zomboid\\mods\\PZButter\\42\\"
-        c["preload_mods"].setdefault("PZButter", {"infPath": base + "mod.info", "jarPath": base + "media\\java\\common\\PZButter.jar"})
+        ours = c["preload_mods"].pop("PZButter", None) or {"infPath": base + "mod.info", "jarPath": base + "media\\java\\common\\PZButter.jar"}
+        c["preload_mods"] = {"PZButter": ours, **c["preload_mods"]}   # ZombieBuddy preloads in file order
     write_json(CFG, c)
     a = json.load(open(APPR))
     have = {(e["id"], e.get("jar_hash")) for e in a["mods"]}
