@@ -158,6 +158,8 @@ final class Rewrites {
         ALL.add(new R("propIdCache", "zombie/core/properties/PropertyContainer", false, ZombieRewrites::propId));
         ALL.add(new R("hotsaveStaged", HotSaveStages.OWNER, false, HotSaveStages::rewrite));
         ALL.add(new R("poolStatsBatched", PoolStats.OWNER, false, PoolStats::rewrite));
+        ALL.add(new R("lightingReadParallel", LightRead.SQUARE, false, LightRead::rewriteSquare));
+        ALL.add(new R("lightingReadParallel", LightRead.CELL, false, LightRead::rewriteLoop));
     }
 
     static List<R> forClass(String cls) {

@@ -139,6 +139,7 @@ GpuPatches.VboFormat	vboBatchKb
 GpuPatches.VboMap	persistentVbo,gpuStats
 GpuPatches.VboUnmap	persistentVbo,gpuStats
 HostPatches.Args	hostJvmArgs,hostZombieBuddy
+LightingPatches.ReadParallel	lightingReadParallel
 LightingPatches.VisionMemo	lightVisionOnce
 LightingPatches.VisionOnce	lightVisionOnce
 LoadPatches.CheckBuildingAndRoomIDs	skipIdChecks
