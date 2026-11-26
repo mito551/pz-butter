@@ -15,6 +15,7 @@ public class WeaveTest {
         drawSkipsAfterProof();
         drawRunsAfterVehicleDraw();
         drawOtherProgramRuns();
+        drawBindingDuringCall();
         sleepWindow();
         sleepLeavesOtherCars();
         doorGenerationFiltered();
@@ -176,5 +177,39 @@ public class WeaveTest {
             bump.invoke(null);
             assert (long) gen.invoke(null) == g1 + 1 : "a bump with no door seen moves it";
         } finally { vh.perf.DoorFilter.gate.on = false; }
+    }
+
+    /** A Prog whose has() lets a binding appear mid-call, as the main thread's capture could between C1's check and the body's own lookup. */
+    public static class RacyProg extends Prog {
+        Runnable onHas;
+        @Override public boolean has(String n) { if (onHas != null && n.equals("uImmersiveBodyMin")) { Runnable r = onHas; onHas = null; r.run(); } return super.has(n); }
+    }
+
+    /** The call took the binding path (non-zero) although it looked like a zero draw on entry: the next zero draw must run. */
+    @SuppressWarnings("unchecked")
+    static void drawBindingDuringCall() throws Throwable {
+        var u = uniforms();
+        RacyProg p = new RacyProg();
+        Object draws = new Object();
+        u.invokeExact((Object) p, draws, 0);
+        u.invokeExact((Object) p, draws, 0);
+        Class<?> sbc = Class.forName("wt.immersive.SoftBody"), bc = Class.forName("wt.immersive.SoftBody$Binding");
+        var ctor = bc.getDeclaredConstructor(float[].class, org.joml.Vector3f.class, org.joml.Vector3f.class, org.joml.Matrix4f.class,
+                org.joml.Matrix4f.class, org.joml.Matrix4f.class, org.joml.Matrix4f.class);
+        ctor.setAccessible(true);
+        Object binding = ctor.newInstance(new float[0], new org.joml.Vector3f(), new org.joml.Vector3f(), new org.joml.Matrix4f(),
+                new org.joml.Matrix4f(), new org.joml.Matrix4f(), new org.joml.Matrix4f());
+        java.lang.reflect.Field sf = sbc.getDeclaredField("scenes");
+        sf.setAccessible(true);
+        java.util.Map<Object, java.util.Map<Integer, Object>> scenes = (java.util.Map<Object, java.util.Map<Integer, Object>>) sf.get(null);
+        // the previous call was a zero draw on p, so this one is a skip candidate... make it not a repeat: switch program first
+        Prog other = new Prog();
+        u.invokeExact((Object) other, draws, 0);
+        p.onHas = () -> { synchronized (sbc) { scenes.computeIfAbsent(draws, k -> new java.util.HashMap<>()).put(1, binding); } };
+        u.invokeExact((Object) p, draws, 1);   // zero on entry, binding path in the body
+        synchronized (sbc) { scenes.remove(draws); }
+        int h = p.hasCalls;
+        u.invokeExact((Object) p, draws, 1);
+        assert p.hasCalls > h : "after a call that wrote the deformation uniforms, the next zero draw must run";
     }
 }

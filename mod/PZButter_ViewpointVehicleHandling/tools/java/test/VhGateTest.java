@@ -54,6 +54,7 @@ public class VhGateTest {
         assert StateDedup.filter(car, "s1", 1000) == null;
         assert "s1".equals(StateDedup.filter(car, "s1", 2000)) : "keep-alive: a player coming into range gets the state";
         assert StateDedup.filter(car, "s1", 2125) == null : "the keep-alive counts from the last send";
+        assert "s1".equals(StateDedup.filter(car, "s1", 1500)) : "time going backwards sends (never held back for the size of a clock step)";
     }
 
     static void dedupChanged() {
@@ -116,12 +117,18 @@ public class VhGateTest {
     /** C2: only the sleep scan's getDriver read, only with a driver present and the engine off. */
     static void sleepHidesDriver() {
         Object d = new Object();
-        assert OccupiedSleep.hide(true, "getDriver", d, true) : "scan, driver, engine off";
+        assert OccupiedSleep.hide(true, "getDriver", d, true) : "scan, driver, engine off, no input";
         assert !OccupiedSleep.hide(false, "getDriver", d, true) : "outside the scan window";
         assert !OccupiedSleep.hide(true, "getDriver", null, true) : "no driver: nothing to hide";
         assert !OccupiedSleep.hide(true, "getDriver", d, false) : "engine on (starting, running, stalling ...)";
         assert !OccupiedSleep.hide(true, "getSpeed", d, true) : "another call";
         assert !OccupiedSleep.hide(true, null, d, true);
+        assert OccupiedSleep.neutral(0f, false, false, false, false) : "no steering, no pedal, no handbrake";
+        assert !OccupiedSleep.neutral(0.3f, false, false, false, false) : "steering";
+        assert !OccupiedSleep.neutral(0f, true, false, false, false) : "gas";
+        assert !OccupiedSleep.neutral(0f, false, true, false, false) : "reverse";
+        assert !OccupiedSleep.neutral(0f, false, false, true, false) : "brake";
+        assert !OccupiedSleep.neutral(0f, false, false, false, true) : "handbrake key";
     }
 
     /** C4: the generation the vehicle mod reads moves unless every raw bump is a door far from all rigs. */

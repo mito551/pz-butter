@@ -21,7 +21,7 @@ public final class StateDedup {
 
     public static synchronized String filter(Object car, String state, long nowMs) {
         Sent s = last.get(car);
-        if (s != null && s.state.equals(state) && nowMs - s.at < KEEP_ALIVE_MS) return null;
+        if (s != null && s.state.equals(state) && nowMs >= s.at && nowMs - s.at < KEEP_ALIVE_MS) return null;
         last.put(car, new Sent(state, nowMs));
         return state;
     }

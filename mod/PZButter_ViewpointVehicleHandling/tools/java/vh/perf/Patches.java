@@ -12,7 +12,7 @@ public final class Patches {
         @Patch.OnExit
         public static void exit(@Patch.Argument(0) Object car, @Patch.Return(readOnly = false) String ret) {
             try {
-                if (StateDedup.gate.on && ret != null && car != null) ret = StateDedup.filter(car, ret, System.currentTimeMillis());
+                if (StateDedup.gate.on && ret != null && car != null) ret = StateDedup.filter(car, ret, System.nanoTime() / 1_000_000);   // monotonic: a wall-clock step cannot hold a state back
             } catch (Throwable t) { StateDedup.gate.fail(t); }
         }
     }
@@ -38,12 +38,14 @@ public final class Patches {
         }
 
         @Patch.OnExit
-        public static void exit(@Patch.Argument(0) Object program, @Patch.Local("z") boolean z, @Patch.Local("c") Object c,
-                                @Patch.Local("s") boolean s) {
+        public static void exit(@Patch.Argument(0) Object program, @Patch.Argument(1) Object draws, @Patch.Argument(2) int index,
+                                @Patch.Local("z") boolean z, @Patch.Local("c") Object c, @Patch.Local("s") boolean s) {
             try {
                 if (s || program == null) return;
                 if (c != null) DrawGate.check.observe(UniformState.same(c, UniformState.capture(program)));
-                DrawGate.record(program, z);
+                // zero again after the body: a binding or snapshot that appeared mid-call means the body may have written
+                // the deformation uniforms, so the next zero draw must run (rare: zero calls that run are few)
+                DrawGate.record(program, z && DrawGate.zero(draws, index));
             } catch (Throwable t) { DrawGate.gate.fail(t); }
         }
     }
@@ -65,14 +67,14 @@ public final class Patches {
         public static void enter() { OccupiedSleep.scanning = false; }
     }
 
-    /** C2: inside the window, the scan's getDriver read answers null for an engine-off car. Both Access.call overloads bind 0 and 1. */
+    /** C2: inside the window, the scan's getDriver read answers null for an engine-off car with no driver input. Both Access.call overloads bind 0 and 1. */
     @Patch(className = "wt.immersive.Access", methodName = "call")
     public static class SleepDriver {
         @Patch.OnExit
         public static void exit(@Patch.Argument(0) Object car, @Patch.Argument(1) String name, @Patch.Return(readOnly = false) Object ret) {
             if (!OccupiedSleep.scanning) return;
             try {
-                if (OccupiedSleep.hide(true, name, ret, OccupiedSleep.engineOff(car))) ret = null;
+                if (OccupiedSleep.hide(true, name, ret, OccupiedSleep.quiet(car))) ret = null;
             } catch (Throwable t) { OccupiedSleep.gate.fail(t); }
         }
     }
