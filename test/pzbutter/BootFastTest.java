@@ -404,6 +404,13 @@ final class BootFastTest {
         var cl = ClassLoader.getSystemClassLoader();
         byte[] a = BootRewrites.blackFrame(FastTest.bytes(BootRewrites.GLS + ".class"), cl);
         assert a != null && ZombieMemoTest.verified(a);
+        // The black branch advances the fader before it returns: stock render calls ScreenFader.update once, the rewrite adds one;
+        // without it exit()'s "while fading" loop plays the whole fade from enter() after the load.
+        long updates = java.lang.classfile.ClassFile.of().parse(a).methods().stream().filter(x -> x.methodName().equalsString("render"))
+            .flatMap(x -> x.code().get().elementList().stream())
+            .filter(e -> e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.owner().asInternalName().equals("zombie/ui/ScreenFader")
+                && i.name().equalsString("update")).count();
+        assert updates == 2 : "fader updates in render: " + updates;
         byte[] b = BootRewrites.noFade(FastTest.bytes(BootRewrites.INGAME + ".class"), cl);
         assert b != null && ZombieMemoTest.verified(b);
         byte[] c = BootRewrites.noLoadTick(FastTest.bytes(BootRewrites.GW + ".class"), cl);

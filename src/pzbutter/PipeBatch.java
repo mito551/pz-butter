@@ -27,7 +27,9 @@ public final class PipeBatch {
     static final Guard classifyGuard = new Guard("schedulerClassifyParallel");
     static final Guard fillGuard = new Guard("schedulerFillParallel");
     static boolean devClassify, devFill;
-    static long frames, objects, flagged, classifyMismatches, fillMismatches, failures;
+    static long frames, objects, flagged, deferred, classifyMismatches, fillMismatches, failures;
+    /** A worker's level answer for an object the game thread classifies itself. */
+    static final int DEFER = -1;
     static int chunk = 64;
     private static boolean failedOnce;
 
@@ -51,6 +53,12 @@ public final class PipeBatch {
         void fixSquare(Object o);
         /** The object's simulation level as its bucket's index; pure reads. */
         int level(Object o);
+        /**
+         * True when classifying o would write: the classifier reaches IsoGameCharacter.getMinimumSimulationLevel ->
+         * isRagdollSimulationActive -> getAnimationPlayer, which releases and reallocates a player whose model is no longer the
+         * character's body model. Such an object is classified on the game thread, in set order.
+         */
+        default boolean writesOnClassify(Object o) { return false; }
         /** The bucket list slot of o under that level (id modulo the level's frame mod). */
         int slot(Object o, int level);
         /** Appends o to the level's bucket: list slot, or (slot &lt; 0) the bucket's own add. */
@@ -118,6 +126,7 @@ public final class PipeBatch {
                 for (int i = t * chunk; i < to; i++) {
                     Object x = o[i];
                     if (f) M[i] = s.missingSquare(x);
+                    if (s.writesOnClassify(x)) { L[i] = DEFER; continue; }
                     int l = s.level(x);
                     L[i] = l;
                     if (f) S[i] = s.slot(x, l);
@@ -132,8 +141,12 @@ public final class PipeBatch {
         for (int i = 0; i < n; i++) {
             if (fill) {
                 if (miss[i]) { flagged++; s.fixSquare(o[i]); lv[i] = s.level(o[i]); sl[i] = s.slot(o[i], lv[i]); }
+                else if (lv[i] == DEFER) { deferred++; lv[i] = s.level(o[i]); sl[i] = s.slot(o[i], lv[i]); }
                 s.add(lv[i], sl[i], o[i]);
-            } else s.add(lv[i], -1, o[i]);
+            } else {
+                if (lv[i] == DEFER) { deferred++; lv[i] = s.level(o[i]); }
+                s.add(lv[i], -1, o[i]);
+            }
         }
         if (devFill) checkFill(s, o, n);
         java.util.Arrays.fill(o, 0, n, null);
@@ -150,7 +163,7 @@ public final class PipeBatch {
 
     private static void checkClassify(Sched s, Object[] o, int n, boolean fill) {
         for (int i = 0; i < n; i++) {
-            if (fill && miss[i]) continue;   // classified again after the square is fixed
+            if ((fill && miss[i]) || lv[i] == DEFER) continue;   // classified again on the game thread (fixed square, stale player)
             int want = s.level(o[i]);
             if (want != lv[i]) {
                 if (classifyMismatches++ == 0) Log.say("devSchedCheck: level of object " + i + " is " + lv[i] + " on a worker, " + want + " on the game thread");
@@ -185,8 +198,8 @@ public final class PipeBatch {
     }
 
     static String status() {
-        return String.format(java.util.Locale.ROOT, "scheduler start of frame: %d frames, %d objects, %d fixed after a missing square, %d failures; dev: %d level mismatches, %d bucket mismatches",
-            frames, objects, flagged, failures, classifyMismatches, fillMismatches);
+        return String.format(java.util.Locale.ROOT, "scheduler start of frame: %d frames, %d objects, %d fixed after a missing square, %d stale animation players on the game thread, %d failures; dev: %d level mismatches, %d bucket mismatches",
+            frames, objects, flagged, deferred, failures, classifyMismatches, fillMismatches);
     }
 
     // ---- the game ----
@@ -233,6 +246,16 @@ public final class PipeBatch {
                 return ((zombie.UpdateSchedulerSimulationLevel) CLASSIFY.invoke(sch, (zombie.iso.IsoMovingObject) o, fps)).getUpdateOrderIndex();
             } catch (RuntimeException | Error e) { throw e; }
             catch (Throwable t) { throw new RuntimeException(t); }
+        }
+
+        private static final VarHandle ANIM = Game.field(zombie.characters.IsoGameCharacter.class, "animPlayer", zombie.core.skinnedmodel.animation.AnimationPlayer.class);
+
+        /** getAnimationPlayer's replace test, read only: a player is held and its model is not the body model (both pure reads). */
+        @Override public boolean writesOnClassify(Object o) {
+            if (!(o instanceof zombie.characters.IsoGameCharacter c)) return false;
+            if (ANIM == null) return true;   // cannot tell: the game thread classifies every character
+            var p = (zombie.core.skinnedmodel.animation.AnimationPlayer) ANIM.get(c);
+            return p != null && p.getModel() != zombie.core.skinnedmodel.ModelManager.instance.getBodyModel(c);
         }
 
         public int slot(Object o, int level) { return ((zombie.iso.IsoMovingObject) o).getID() % (int) MOD.get(buckets[level]); }

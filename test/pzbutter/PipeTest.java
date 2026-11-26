@@ -337,6 +337,24 @@ final class PipeTest {
                 assert idsOf(b).equals(serialOf(n)) : "fill, n=" + n;
             }
             assert PipeBatch.classifyMismatches == 0 && PipeBatch.fillMismatches == 0 : "the dev checks found " + PipeBatch.classifyMismatches + " / " + PipeBatch.fillMismatches;
+            // staleOnGameThread: an object whose classification would write (a stale animation player) is never classified on a
+            // worker; the game thread classifies it in set order, and the buckets equal stock's
+            for (boolean fill : new boolean[] {false, true}) {
+                PipeBatch.chunk = 7;
+                PipeBatch.classifyGuard.on = true; PipeBatch.fillGuard.on = fill; PipeBatch.devClassify = true; PipeBatch.devFill = fill;
+                java.util.Set<Thread> classifiedOn = java.util.concurrent.ConcurrentHashMap.newKeySet();
+                Thread game = Thread.currentThread();
+                FakeSched st = new FakeSched(300) {
+                    @Override public boolean writesOnClassify(Object o) { return ((int[]) o)[0] % 5 == 0; }
+                    @Override public int level(Object o) { if (writesOnClassify(o)) classifiedOn.add(Thread.currentThread()); return super.level(o); }
+                };
+                long d0 = PipeBatch.deferred;
+                PipeBatch.run(st);
+                assert idsOf(st).equals(serialOf(300)) : "stale players: order, fill=" + fill;
+                assert classifiedOn.equals(java.util.Set.of(game)) : "a stale player was classified on " + classifiedOn;
+                assert PipeBatch.deferred > d0;
+            }
+            assert PipeBatch.classifyMismatches == 0 && PipeBatch.fillMismatches == 0 : "deferred objects are not dev mismatches";
             // a mismatch the dev check must see: a level that differs between the worker call and the game thread's call
             PipeBatch.fillGuard.on = false; PipeBatch.devFill = false;
             FakeSched flip = new FakeSched(10) {

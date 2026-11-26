@@ -321,10 +321,34 @@ final class BootRewrites {
         return seen[0] == 1 ? out : null;
     }
 
-    /** E19 noLoadingScreen (1/3): render returns right after its black rectangle when BootFast.blackFrame says so. */
+    /**
+     * E19 noLoadingScreen (1/3): render returns right after its black rectangle when BootFast.blackFrame says so. The return still
+     * advances the screen fader (stock's next call): enter() starts a fade from black that only render moves on, and exit()'s
+     * "while fading: sleep" loop would otherwise play the whole fade after the load. The saved UIManager.useUiFbo local is found in
+     * the code (the "getstatic useUiFbo; istore n" before the rectangle), not assumed.
+     */
     static byte[] blackFrame(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
         if (!m.thisClass().asInternalName().equals(GLS)) return null;
+        var rm = m.methods().stream().filter(x -> x.methodName().equalsString("render") && x.methodType().equalsString("()V")).findFirst().orElse(null);
+        if (rm == null || rm.code().isEmpty()) return null;
+        int fboSlot = -1;
+        {
+            var ins = rm.code().get().elementList().stream().filter(e -> e instanceof java.lang.classfile.Instruction).toList();
+            for (int i = 0; i + 1 < ins.size(); i++) {
+                if (ins.get(i) instanceof java.lang.classfile.instruction.FieldInstruction fi && fi.opcode() == java.lang.classfile.Opcode.GETSTATIC
+                    && fi.owner().asInternalName().equals("zombie/ui/UIManager") && fi.name().equalsString("useUiFbo")
+                    && ins.get(i + 1) instanceof java.lang.classfile.instruction.StoreInstruction st && st.typeKind() == java.lang.classfile.TypeKind.INT) {
+                    if (fboSlot >= 0) return null;   // two saves: another shape
+                    fboSlot = st.slot();
+                }
+                if (ins.get(i) instanceof java.lang.classfile.instruction.InvokeInstruction iv && iv.name().equalsString("renderi")
+                    && iv.owner().asInternalName().equals("zombie/core/SpriteRenderer")) break;
+            }
+        }
+        if (fboSlot < 0) return null;
+        final int fbo = fboSlot;
+        ClassDesc fader = ClassDesc.of("zombie.ui.ScreenFader");
         ClassDesc bf = ClassDesc.of("pzbutter.BootFast"), self = ClassDesc.of("zombie.gameStates.GameLoadingState"), core = ClassDesc.of("zombie.core.Core"), ui = ClassDesc.of("zombie.ui.UIManager");
         int[] seen = {0};
         java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
@@ -344,9 +368,10 @@ final class BootRewrites {
                       .invokestatic(core, "getInstance", MethodTypeDesc.of(core)).invokevirtual(core, "isTutorial", MethodTypeDesc.of(ConstantDescs.CD_boolean))
                       .invokestatic(bf, "promptReady", MethodTypeDesc.of(ConstantDescs.CD_boolean, ConstantDescs.CD_boolean, ConstantDescs.CD_boolean, ConstantDescs.CD_boolean, ConstantDescs.CD_float, ConstantDescs.CD_boolean))
                       .ifeq(noPrompt).iconst_1().putstatic(self, "showedClickToSkip", ConstantDescs.CD_boolean).labelBinding(noPrompt);
+                    cb.getstatic(self, "screenFader", fader).invokevirtual(fader, "update", MethodTypeDesc.of(ConstantDescs.CD_void));
                     cb
                       .invokestatic(core, "getInstance", MethodTypeDesc.of(core)).invokevirtual(core, "EndFrameUI", MethodTypeDesc.of(ConstantDescs.CD_void))
-                      .iload(6).putstatic(ui, "useUiFbo", ConstantDescs.CD_boolean).return_().labelBinding(cont);
+                      .iload(fbo).putstatic(ui, "useUiFbo", ConstantDescs.CD_boolean).return_().labelBinding(cont);
                 }
             }
         };
