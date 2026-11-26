@@ -40,4 +40,42 @@ public final class Patches {
             } catch (Throwable t) { ZombieGuard.gate.fail(t); }
         }
     }
+
+    /** P4. Only a player whose game value passes the original's own early return can cost anything, so only that is memoised. */
+    @Patch(className = "vpp.Steps", methodName = "heightAboveFloor")
+    public static class StepHeight {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.Argument(0) IsoGameCharacter c, @Patch.Argument(1) float vanilla,
+                                    @Patch.Local("v") Float v, @Patch.Local("s") boolean s) {
+            try {
+                if (!StepMemo.gate.on || !(c instanceof IsoPlayer) || vanilla <= 0.005f) return false;
+                v = StepMemo.get(c, c.getX(), c.getY(), c.getZ(), vanilla);
+                s = v != null && StepMemo.check.proven();
+                return s;
+            } catch (Throwable t) { StepMemo.gate.fail(t); return false; }
+        }
+
+        @Patch.OnExit
+        public static void exit(@Patch.Argument(0) IsoGameCharacter c, @Patch.Argument(1) float vanilla,
+                                @Patch.Return(readOnly = false) float ret, @Patch.Local("v") Float v, @Patch.Local("s") boolean s) {
+            try {
+                if (s) { ret = v; return; }
+                if (!StepMemo.gate.on || !(c instanceof IsoPlayer) || vanilla <= 0.005f) return;
+                if (v != null) StepMemo.check.observe(v == ret);
+                StepMemo.put(c, c.getX(), c.getY(), c.getZ(), vanilla, ret);
+            } catch (Throwable t) {
+                StepMemo.gate.fail(t);
+                if (s) ret = vanilla;
+            }
+        }
+    }
+
+    /** P5 (held) */
+    @Patch(className = "vpp.Posed", methodName = "scan")
+    public static class PosedScan {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter() {
+            try { return ScanRate.skip(); } catch (Throwable t) { ScanRate.gate.fail(t); return false; }
+        }
+    }
 }

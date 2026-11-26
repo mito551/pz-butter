@@ -13,7 +13,10 @@ public final class Targets {
 
     public static final List<Target> ALL = List.of(
         new Target(Follow.gate, "vpp.Render", "follow", "(Lviewpoint/render/ModelDraws;ILjava/lang/Object;)V"),
-        new Target(ZombieGuard.gate, "vpp.RealCollision", "ignoreSquare", "(Lzombie/characters/IsoGameCharacter;Lzombie/iso/IsoGridSquare;Z)Z"));
+        new Target(ZombieGuard.gate, "vpp.RealCollision", "ignoreSquare", "(Lzombie/characters/IsoGameCharacter;Lzombie/iso/IsoGridSquare;Z)Z"),
+        new Target(StepMemo.gate, "vpp.Steps", "heightAboveFloor", "(Lzombie/characters/IsoGameCharacter;F)F"),
+        new Target(StepMemo.gate, "vpp.Engine", "frameNo", "()I"),
+        new Target(ScanRate.gate, "vpp.Posed", "scan", "(III)V"));
 
     /** classBytes: the bytes of a class by dotted name, or null when there is no such class. */
     public static void check(Function<String, byte[]> classBytes) {

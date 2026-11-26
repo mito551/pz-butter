@@ -7,6 +7,8 @@ public class PhysicsGateTest {
         failurePaths();
         followFailsClosed();
         zombieGuardPredicts();
+        stepMemoKeys();
+        scanRateEvery4();
         System.out.println("PhysicsGateTest ok");
     }
 
@@ -23,6 +25,31 @@ public class PhysicsGateTest {
         assert ZombieGuard.predicts(false, false) : "zombie";
         assert ZombieGuard.predicts(true, false) : "remote player";
         assert !ZombieGuard.predicts(true, true) : "local player";
+    }
+
+    static void stepMemoKeys() {
+        int[] frame = {1};
+        StepMemo.frame = () -> frame[0];
+        Object c = new Object();
+        assert StepMemo.get(c, 1, 2, 0, .3f) == null;
+        StepMemo.put(c, 1, 2, 0, .3f, .1f);
+        assert StepMemo.get(c, 1, 2, 0, .3f) == .1f : "same key and frame";
+        assert StepMemo.get(c, 1.5f, 2, 0, .3f) == null : "moved";
+        assert StepMemo.get(c, 1, 2, 0, .4f) == null : "other vanilla";
+        assert StepMemo.get(new Object(), 1, 2, 0, .3f) == null : "other character";
+        frame[0]++;
+        assert StepMemo.get(c, 1, 2, 0, .3f) == null : "frame advanced";
+    }
+
+    static void scanRateEvery4() {
+        ScanRate.every = 4;
+        ScanRate.gate.on = false;
+        for (int i = 0; i < 8; i++) assert !ScanRate.skip() : "gate off: stock";
+        ScanRate.gate.on = true;
+        int ran = 0;
+        for (int i = 0; i < 8; i++) if (!ScanRate.skip()) ran++;
+        assert ran == 2 : ran;
+        ScanRate.gate.on = false;
     }
 
     static void followFailsClosed() {
