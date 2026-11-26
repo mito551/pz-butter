@@ -103,6 +103,14 @@ if ! find "$BUILD_MOD" -name '*.zbs' -print -quit 2>/dev/null | grep -q .; then
     die "build is not signed or missing"
 fi
 if (( DRY )); then echo "[build] signed-build check: OK"; fi
+# 2026-11-26 G0 ran an old jar: build == installed says nothing about the checked-out source
+echo "[build] stale-build check"
+NEWER="$(find "$REPO_ROOT/src" "$REPO_ROOT/mod/PZButter" -type f -newer "$BUILD_JAR" -print -quit 2>/dev/null || true)"
+if [[ -n "$NEWER" ]]; then
+    if (( DRY )); then echo "[build] stale-build check: FAIL ($NEWER)"; fi
+    die "build is older than the source ($NEWER): run ./build.sh and install it"
+fi
+if (( DRY )); then echo "[build] stale-build check: OK"; fi
 echo "[build] jar-equality check"
 BUILD_SHA=""; INSTALLED_SHA=""
 [[ -f "$BUILD_JAR" ]] && BUILD_SHA="$(sha256sum "$BUILD_JAR" | awk '{print $1}')"
