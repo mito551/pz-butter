@@ -15,6 +15,8 @@ public class WeaveTest {
         drawSkipsAfterProof();
         drawRunsAfterVehicleDraw();
         drawOtherProgramRuns();
+        sleepWindow();
+        sleepLeavesOtherCars();
         System.out.println("WeaveTest ok");
     }
 
@@ -115,5 +117,33 @@ public class WeaveTest {
         int h = q.hasCalls;
         u.invokeExact((Object) q, draws, 0);
         assert q.hasCalls > h : "first draw on another program runs";
+    }
+
+    /** The scan window opens at StructuralVehicles.advance and closes at StructuralTowing.wake (and on the way out). */
+    static void sleepWindow() throws Throwable {
+        Class<?> sv = Class.forName("wt.immersive.StructuralVehicles");
+        var adv = sv.getDeclaredMethod("advance", double.class);
+        adv.setAccessible(true);
+        assert !vh.perf.OccupiedSleep.scanning;
+        vh.perf.OccupiedSleep.gate.on = true;
+        try { adv.invoke(null, 0.016); } finally { vh.perf.OccupiedSleep.gate.on = false; }
+        assert !vh.perf.OccupiedSleep.scanning : "closed after advance (at wake or on exit)";
+        Class<?> st = Class.forName("wt.immersive.StructuralTowing");
+        var wake = st.getDeclaredMethod("wake", Class.forName("[Lwt.immersive.StructuralVehicles$Rig;"), boolean[].class);
+        wake.setAccessible(true);
+        vh.perf.OccupiedSleep.scanning = true;
+        wake.invoke(null, java.lang.reflect.Array.newInstance(Class.forName("wt.immersive.StructuralVehicles$Rig"), 0), new boolean[0]);
+        assert !vh.perf.OccupiedSleep.scanning : "closed at wake";
+    }
+
+    public static class NotACar { public Object getDriver() { return "driver"; } }
+
+    /** Inside the window, a getDriver read on anything that is not an engine-off BaseVehicle is untouched. */
+    static void sleepLeavesOtherCars() throws Throwable {
+        var call = Class.forName("wt.immersive.Access").getMethod("call", Object.class, String.class);
+        vh.perf.OccupiedSleep.gate.on = true;
+        vh.perf.OccupiedSleep.scanning = true;
+        try { assert "driver".equals(call.invoke(null, new NotACar(), "getDriver")); }
+        finally { vh.perf.OccupiedSleep.scanning = false; vh.perf.OccupiedSleep.gate.on = false; }
     }
 }

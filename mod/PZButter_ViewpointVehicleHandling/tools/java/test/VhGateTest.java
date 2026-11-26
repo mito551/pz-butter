@@ -11,6 +11,7 @@ public class VhGateTest {
         drawRepeat();
         drawRepeatOtherThread();
         uniformState();
+        sleepHidesDriver();
         System.out.println("VhGateTest ok");
     }
 
@@ -35,7 +36,7 @@ public class VhGateTest {
             assert found : p.className() + "." + p.methodName() + " missing in the target";
             n++;
         }
-        assert n == 2 : "advice classes seen: " + n;
+        assert n == 5 : "advice classes seen: " + n;
     }
 
     static void dedupSkipsSame() {
@@ -108,5 +109,16 @@ public class VhGateTest {
         p.values.ints[0] = 3;
         assert !UniformState.same(c, UniformState.capture(p)) : "an int uniform";
         assert UniformState.capture(new Object()) == null : "no Uniforms cache: unreadable";
+    }
+
+    /** C2: only the sleep scan's getDriver read, only with a driver present and the engine off. */
+    static void sleepHidesDriver() {
+        Object d = new Object();
+        assert OccupiedSleep.hide(true, "getDriver", d, true) : "scan, driver, engine off";
+        assert !OccupiedSleep.hide(false, "getDriver", d, true) : "outside the scan window";
+        assert !OccupiedSleep.hide(true, "getDriver", null, true) : "no driver: nothing to hide";
+        assert !OccupiedSleep.hide(true, "getDriver", d, false) : "engine on (starting, running, stalling ...)";
+        assert !OccupiedSleep.hide(true, "getSpeed", d, true) : "another call";
+        assert !OccupiedSleep.hide(true, null, d, true);
     }
 }

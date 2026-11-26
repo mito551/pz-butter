@@ -47,4 +47,33 @@ public final class Patches {
             } catch (Throwable t) { DrawGate.gate.fail(t); }
         }
     }
+
+    /** C2 (held): the sleep scan window opens at advance entry ... */
+    @Patch(className = "wt.immersive.StructuralVehicles", methodName = "advance")
+    public static class SleepScanOpen {
+        @Patch.OnEnter
+        public static void enter() { OccupiedSleep.scanning = OccupiedSleep.gate.on; }
+
+        @Patch.OnExit(onThrowable = Throwable.class)
+        public static void exit() { OccupiedSleep.scanning = false; }
+    }
+
+    /** C2: ... and closes when advance hands the awake flags to StructuralTowing.wake, right after the scan. */
+    @Patch(className = "wt.immersive.StructuralTowing", methodName = "wake")
+    public static class SleepScanClose {
+        @Patch.OnEnter
+        public static void enter() { OccupiedSleep.scanning = false; }
+    }
+
+    /** C2: inside the window, the scan's getDriver read answers null for an engine-off car. Both Access.call overloads bind 0 and 1. */
+    @Patch(className = "wt.immersive.Access", methodName = "call")
+    public static class SleepDriver {
+        @Patch.OnExit
+        public static void exit(@Patch.Argument(0) Object car, @Patch.Argument(1) String name, @Patch.Return(readOnly = false) Object ret) {
+            if (!OccupiedSleep.scanning) return;
+            try {
+                if (OccupiedSleep.hide(true, name, ret, OccupiedSleep.engineOff(car))) ret = null;
+            } catch (Throwable t) { OccupiedSleep.gate.fail(t); }
+        }
+    }
 }
