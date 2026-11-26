@@ -406,7 +406,7 @@ final class ZombieMemoTest {
         for (int i = 0; i < 100000; i++) {
             float extX = 1 + r.nextFloat() * 3, extZ = 2 + r.nextFloat() * 6, comX = r.nextFloat() - 0.5f, comZ = r.nextFloat() - 0.5f;
             float hx = extX * 0.5f + comX, hz = extZ * 0.5f + comZ;   // the game's box half sizes (centre-of-mass offset included)
-            float rad = ZombieMemo.vehicleRadius(extX, extZ, comX, comZ);
+            float rad = ZombieMemo.vehicleRadius(new org.joml.Vector3f(extX, 0, extZ), new org.joml.Vector3f(comX, 0, comZ));
             float cx = r.nextFloat() * 20, cy = r.nextFloat() * 20, ax = r.nextFloat() * 20, ay = r.nextFloat() * 20, bx = r.nextFloat() * 20, by = r.nextFloat() * 20;
             if (ZombieMemo.circleMissesSegment(cx, cy, rad, ax, ay, bx, by)) {
                 rejects++;

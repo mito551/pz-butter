@@ -305,8 +305,9 @@ public final class ZombieMemo {
     static final Guard vehicleGuard = new Guard("vehicleCull");
 
     /** Radius of the circle around a vehicle that holds its collision box: half the horizontal diagonal + the centre-of-mass offset + one tile. */
-    static float vehicleRadius(float extX, float extZ, float comX, float comZ) {
-        return 0.5f * (float) Math.sqrt(extX * extX + extZ * extZ) + (float) Math.sqrt(comX * comX + comZ * comZ) + 1f;
+    static float vehicleRadius(org.joml.Vector3f extents, org.joml.Vector3f centreOfMass) {
+        // all three axes: the game's box turns with the vehicle, so on a tipped one the height lies flat (one tile of margin)
+        return 0.5f * extents.length() + centreOfMass.length() + 1f;
     }
 
     /**

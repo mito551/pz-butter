@@ -500,8 +500,10 @@ final class ZombieRewrites {
                 }
             }
         });
-        return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+        byte[] culled = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("isVehicleBetween"), ct));
+        byte[] near = VehicleNear.rewrite(culled, loader);   // B5; an unknown walk keeps the circle test alone
+        return near != null ? near : culled;
     }
 
     static final String GUIDTABLE = "zombie/FileGuidTable";

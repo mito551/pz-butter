@@ -54,6 +54,7 @@ public final class SelfTest {
         PoolStatsTest.run();
         LightReadTest.run();
         CullSortKeyTest.run();
+        VehicleNearTest.run();
         JvmFlagsTest.run();
         ZombieMemoTest.run();
         LuaVmTest.run();

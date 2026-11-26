@@ -859,7 +859,7 @@ public final class ZombiePatches {
             zombie.scripting.objects.VehicleScript sc = v.getScript();
             if (sc == null) return false;
             org.joml.Vector3f e = sc.getExtents(), c = sc.getCenterOfMassOffset();
-            return ZombieMemo.circleMissesSegment(v.getX(), v.getY(), ZombieMemo.vehicleRadius(e.x, e.z, c.x, c.z), ax, ay, bx, by);
+            return ZombieMemo.circleMissesSegment(v.getX(), v.getY(), ZombieMemo.vehicleRadius(e, c), ax, ay, bx, by);
         } catch (Throwable t) { ZombieMemo.vehicleGuard.fail(t); return false; }
     }
 
