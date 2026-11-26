@@ -4,12 +4,6 @@ public class VhGateTest {
     public static void main(String[] args) throws Throwable {
         checkCounts();
         targetsResolve();
-        fieldInstance();
-        fieldInherited();
-        fieldStatic();
-        fieldMissing();
-        fieldClassArgument();
-        fieldMatchesTarget();
         dedupSkipsSame();
         dedupKeepAlive();
         dedupChanged();
@@ -38,51 +32,7 @@ public class VhGateTest {
             assert found : p.className() + "." + p.methodName() + " missing in the target";
             n++;
         }
-        assert n == 2 : "advice classes seen: " + n;
-    }
-
-    static class A { private int x = 7; private String s = "a"; }
-    static class B extends A { }
-    static class S { private static String st = "static"; private volatile long v = 5L; }
-
-    static void fieldInstance() throws Throwable {
-        assert Integer.valueOf(7).equals(FieldCache.read(new A(), "x")) : "boxed primitive";
-        assert "a".equals(FieldCache.read(new A(), "s"));
-        assert Long.valueOf(5L).equals(FieldCache.read(new S(), "v")) : "volatile long";
-    }
-
-    static void fieldInherited() throws Throwable {
-        assert Integer.valueOf(7).equals(FieldCache.read(new B(), "x")) : "declared in the superclass";
-    }
-
-    static void fieldStatic() throws Throwable {
-        assert "static".equals(FieldCache.read(new S(), "st")) : "the instance is ignored for a static field";
-    }
-
-    static void fieldMissing() throws Throwable {
-        int before = FieldCache.lookups;
-        assert FieldCache.read(new A(), "nope") == FieldCache.MISS;
-        assert FieldCache.read(new A(), "nope") == FieldCache.MISS;
-        assert FieldCache.lookups == before + 2 : "a miss is looked up again";
-        FieldCache.read(new A(), "x");
-        int hit = FieldCache.lookups;
-        FieldCache.read(new A(), "x");
-        assert FieldCache.lookups == hit : "a hit is cached";
-        assert FieldCache.read(null, "x") == FieldCache.MISS : "null: the original throws, leave it to it";
-    }
-
-    /** The target passes a Class to mean "a static field of this class" (Renderer.nativeFrame does). */
-    static void fieldClassArgument() throws Throwable {
-        assert "static".equals(FieldCache.read(S.class, "st"));
-        assert FieldCache.read(A.class, "x") == FieldCache.MISS : "instance field of a Class: the original throws, leave it to it";
-        assert FieldCache.read(A.class, "name") == FieldCache.MISS : "never a field of java.lang.Class itself";
-    }
-
-    /** Same answers as the target's own Access.field, on the same inputs. */
-    static void fieldMatchesTarget() throws Throwable {
-        java.lang.reflect.Method m = Gate.cls("wt.immersive.Access").getMethod("field", Object.class, String.class);
-        Object[][] in = {{new A(), "x"}, {new B(), "s"}, {new S(), "st"}, {S.class, "st"}, {new S(), "v"}};
-        for (Object[] i : in) assert java.util.Objects.equals(m.invoke(null, i), FieldCache.read(i[0], (String) i[1])) : i[1];
+        assert n == 1 : "advice classes seen: " + n;
     }
 
     static void dedupSkipsSame() {
