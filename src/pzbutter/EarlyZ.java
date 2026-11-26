@@ -68,10 +68,10 @@ public final class EarlyZ {
             boolean frag = unit.getType() == zombie.core.opengl.ShaderUnit.Type.Frag;
             if (vert) {
                 String out = patchVert(code);
-                if (out != null) { patchedVert.add(stem); vertPatched++; return out; }
+                if (out != null) { patchedVert.add(stem); vertPatched++; Log.say(g.name + ": " + stem + " vertex depth from gl_Position"); return out; }
             } else if (frag && patchedVert.contains(stem)) {
                 String out = patchFrag(code);
-                if (out != null) { fragPatched++; return out; }
+                if (out != null) { fragPatched++; Log.say(g.name + ": " + stem + " fragment no longer writes gl_FragDepth (early-Z on)"); return out; }
             }
             return code;
         } catch (Throwable t) { puddleGuard.fail(t); fogGuard.fail(t); return code; }
