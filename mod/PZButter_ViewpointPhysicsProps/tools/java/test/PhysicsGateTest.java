@@ -9,6 +9,9 @@ public class PhysicsGateTest {
         zombieGuardPredicts();
         stepMemoKeys();
         scanRateEvery4();
+        bakeDecision();
+        bakeKeepsHidden();
+        bakeSkipsTake();
         System.out.println("PhysicsGateTest ok");
     }
 
@@ -50,6 +53,24 @@ public class PhysicsGateTest {
         for (int i = 0; i < 8; i++) if (!ScanRate.skip()) ran++;
         assert ran == 2 : ran;
         ScanRate.gate.on = false;
+    }
+
+    static void bakeDecision() {
+        assert Bake.bake(true, false, false, false) : "untouched upright prop";
+        assert !Bake.bake(false, false, false, false) : "not a prop";
+        assert !Bake.bake(true, false, true, false) : "ride";
+        assert !Bake.bake(true, false, false, true) : "lying";
+    }
+
+    static void bakeKeepsHidden() { assert !Bake.bake(true, true, false, false); }
+
+    /** A square's sweep is skipped only when it holds a baked prop and nothing on it still has to be registered. */
+    static void bakeSkipsTake() {
+        assert !Bake.skipTake(0, i -> false, i -> false) : "empty square";
+        assert !Bake.skipTake(2, i -> false, i -> false) : "no baked prop: rides and furniture are swept as stock";
+        assert Bake.skipTake(2, i -> i == 1, i -> false) : "only baked props: sweeping would register them again";
+        assert !Bake.skipTake(2, i -> i == 1, i -> i == 0) : "an unregistered lying prop is still found";
+        assert !Bake.skipTake(2, i -> i == 0, i -> i == 1) : "whatever the order";
     }
 
     static void followFailsClosed() {

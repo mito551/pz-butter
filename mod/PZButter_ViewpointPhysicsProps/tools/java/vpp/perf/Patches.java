@@ -3,6 +3,8 @@ package vpp.perf;
 import me.zed_0xff.zombie_buddy.Patch;
 import zombie.characters.IsoGameCharacter;
 import zombie.characters.IsoPlayer;
+import zombie.iso.IsoGridSquare;
+import zombie.iso.IsoObject;
 
 /** One advice class per item; nothing else. Every body is swallowed on failure. */
 public final class Patches {
@@ -76,6 +78,32 @@ public final class Patches {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter() {
             try { return ScanRate.skip(); } catch (Throwable t) { ScanRate.gate.fail(t); return false; }
+        }
+    }
+
+    /** P6 (held). Skipped = false: Viewpoint bakes the object, and the original never registers it. */
+    @Patch(className = "vpp.Posed", methodName = "claim")
+    public static class PosedClaim {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.Argument(0) Object o, @Patch.Local("baked") boolean baked) {
+            try {
+                baked = Bake.gate.on && o instanceof IsoObject && Bake.bakeable((IsoObject) o);
+                return baked;
+            } catch (Throwable t) { Bake.gate.fail(t); return false; }
+        }
+
+        @Patch.OnExit
+        public static void exit(@Patch.Return(readOnly = false) boolean ret, @Patch.Local("baked") boolean baked) {
+            if (baked) ret = false;
+        }
+    }
+
+    /** P6 (held): the sweep must not register what is baked. */
+    @Patch(className = "vpp.Posed", methodName = "take")
+    public static class PosedTake {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.Argument(0) IsoGridSquare g) {
+            try { return Bake.gate.on && Bake.skipSquare(g); } catch (Throwable t) { Bake.gate.fail(t); return false; }
         }
     }
 }

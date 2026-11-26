@@ -16,7 +16,13 @@ public final class Targets {
         new Target(ZombieGuard.gate, "vpp.RealCollision", "ignoreSquare", "(Lzombie/characters/IsoGameCharacter;Lzombie/iso/IsoGridSquare;Z)Z"),
         new Target(StepMemo.gate, "vpp.Steps", "heightAboveFloor", "(Lzombie/characters/IsoGameCharacter;F)F"),
         new Target(StepMemo.gate, "vpp.Engine", "frameNo", "()I"),
-        new Target(ScanRate.gate, "vpp.Posed", "scan", "(III)V"));
+        new Target(ScanRate.gate, "vpp.Posed", "scan", "(III)V"),
+        new Target(Bake.gate, "vpp.Posed", "claim", "(Ljava/lang/Object;)Z"),
+        new Target(Bake.gate, "vpp.Posed", "take", "(Lzombie/iso/IsoGridSquare;)V"),
+        new Target(Bake.gate, "vpp.Posed", "registered", "(Lzombie/iso/IsoObject;)Z"),
+        new Target(Bake.gate, "vpp.Engine", "hidden", "(Lzombie/iso/IsoObject;)Z"),
+        new Target(Bake.gate, "vpp.Props", "kind", "(Lzombie/iso/IsoObject;)Lvpp/Props$Kind;"),
+        new Target(Bake.gate, "vpp.Rides", "kindOf", "(Lzombie/iso/sprite/IsoSprite;)I"));
 
     /** classBytes: the bytes of a class by dotted name, or null when there is no such class. */
     public static void check(Function<String, byte[]> classBytes) {
