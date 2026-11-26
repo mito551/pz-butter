@@ -12,7 +12,8 @@ public final class Targets {
     public record Target(Gate gate, String cls, String method, String desc) {}
 
     public static final List<Target> ALL = List.of(
-        new Target(Follow.gate, "vpp.Render", "follow", "(Lviewpoint/render/ModelDraws;ILjava/lang/Object;)V"));
+        new Target(Follow.gate, "vpp.Render", "follow", "(Lviewpoint/render/ModelDraws;ILjava/lang/Object;)V"),
+        new Target(ZombieGuard.gate, "vpp.RealCollision", "ignoreSquare", "(Lzombie/characters/IsoGameCharacter;Lzombie/iso/IsoGridSquare;Z)Z"));
 
     /** classBytes: the bytes of a class by dotted name, or null when there is no such class. */
     public static void check(Function<String, byte[]> classBytes) {

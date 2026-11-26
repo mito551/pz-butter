@@ -6,6 +6,7 @@ public class PhysicsGateTest {
         targetsResolve(args[0]);
         failurePaths();
         followFailsClosed();
+        zombieGuardPredicts();
         System.out.println("PhysicsGateTest ok");
     }
 
@@ -16,6 +17,12 @@ public class PhysicsGateTest {
         Gate g2 = new Gate("t2"); Check c2 = new Check(g2, 3);
         c2.observe(true); c2.observe(false); assert !g2.on : "mismatch switches the item off";
         assert !c2.proven();
+    }
+
+    static void zombieGuardPredicts() {
+        assert ZombieGuard.predicts(false, false) : "zombie";
+        assert ZombieGuard.predicts(true, false) : "remote player";
+        assert !ZombieGuard.predicts(true, true) : "local player";
     }
 
     static void followFailsClosed() {
