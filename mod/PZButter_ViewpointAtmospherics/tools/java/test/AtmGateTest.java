@@ -8,6 +8,11 @@ public class AtmGateTest {
         uniformOnceNewFrame();
         snowColourWetNeverSkipped();
         p1OverloadsStrict();
+        captureSkipsSameKey();
+        captureRunsOnTick();
+        captureRunsOnCell();
+        captureRunsOnEpoch();
+        captureRespectsOutsideWrite();
         System.out.println("AtmGateTest ok");
     }
 
@@ -73,5 +78,39 @@ public class AtmGateTest {
             java.lang.reflect.Method m = c.getMethod("enter", Object.class, Object.class);
             assert m != null;
         }
+    }
+
+    static void captureSkipsSameKey() {
+        CaptureGate.gate.on = true;
+        assert !CaptureGate.skip(7, 1, 2, 3, 100) : "nothing captured yet";
+        CaptureGate.ran(7, 1, 2, 3, 100);
+        assert CaptureGate.skip(7, 1, 2, 3, 100);
+        CaptureGate.gate.on = false;
+        assert !CaptureGate.skip(7, 1, 2, 3, 100) : "held: stock";
+    }
+
+    static void captureRunsOnTick() {
+        CaptureGate.gate.on = true;
+        CaptureGate.ran(7, 1, 2, 3, 100);
+        assert !CaptureGate.skip(8, 1, 2, 3, 100);
+    }
+
+    static void captureRunsOnCell() {
+        CaptureGate.ran(7, 1, 2, 3, 100);
+        assert !CaptureGate.skip(7, 2, 2, 3, 100);
+        assert !CaptureGate.skip(7, 1, 3, 3, 100);
+    }
+
+    /** The original's own gate also recaptures when Main.epoch changes. */
+    static void captureRunsOnEpoch() {
+        CaptureGate.ran(7, 1, 2, 3, 100);
+        assert !CaptureGate.skip(7, 1, 2, 4, 100);
+    }
+
+    /** Renderer.drawRoofs writes capturedFrame to force a recapture. */
+    static void captureRespectsOutsideWrite() {
+        CaptureGate.ran(7, 1, 2, 3, 100);
+        assert !CaptureGate.skip(7, 1, 2, 3, -1);
+        CaptureGate.gate.on = false;
     }
 }

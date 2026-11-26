@@ -57,4 +57,18 @@ public final class Patches {
             try { return UniformOnce.skip(UniformOnce.COLOUR, program, Frame.no); } catch (Throwable t) { UniformOnce.gate.fail(t); return false; }
         }
     }
+
+    /** P3 (held): capture keyed on simulation tick, cell and epoch. */
+    @Patch(className = "wt.atmospherics.world.Renderer", methodName = "capture", strictMatch = true)
+    public static class Capture {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.Argument(0) Object frame, @Patch.Local("s") boolean s) {
+            try { s = CaptureGate.enter(); return s; } catch (Throwable t) { CaptureGate.gate.fail(t); return false; }
+        }
+
+        @Patch.OnExit
+        public static void exit(@Patch.Local("s") boolean s) {
+            try { if (!s) CaptureGate.exit(); } catch (Throwable t) { CaptureGate.gate.fail(t); }
+        }
+    }
 }
