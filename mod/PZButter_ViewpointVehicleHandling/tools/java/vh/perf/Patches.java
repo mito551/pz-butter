@@ -16,4 +16,35 @@ public final class Patches {
             } catch (Throwable t) { StateDedup.gate.fail(t); }
         }
     }
+
+    /**
+     * C1. A zero draw repeating the previous zero draw on the same program is skipped once proven; until then it runs and
+     * the program's uniform cache is compared before and after. "s" = skipped, "z" = zero draw, "c" = cache before (checking).
+     */
+    @Patch(className = "wt.immersive.SoftBody", methodName = "uniforms")
+    public static class Uniforms {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.Argument(0) Object program, @Patch.Argument(1) Object draws, @Patch.Argument(2) int index,
+                                    @Patch.Local("z") boolean z, @Patch.Local("c") Object c, @Patch.Local("s") boolean s) {
+            try {
+                if (!DrawGate.gate.on || program == null) return false;
+                z = DrawGate.zero(draws, index);
+                if (!DrawGate.repeat(program, z)) return false;
+                if (DrawGate.check.proven()) { s = true; return true; }
+                c = UniformState.capture(program);
+                if (c == null) DrawGate.gate.off("no uniform cache on " + program.getClass().getName());
+                return false;
+            } catch (Throwable t) { DrawGate.gate.fail(t); z = false; c = null; return false; }
+        }
+
+        @Patch.OnExit
+        public static void exit(@Patch.Argument(0) Object program, @Patch.Local("z") boolean z, @Patch.Local("c") Object c,
+                                @Patch.Local("s") boolean s) {
+            try {
+                if (s || program == null) return;
+                if (c != null) DrawGate.check.observe(UniformState.same(c, UniformState.capture(program)));
+                DrawGate.record(program, z);
+            } catch (Throwable t) { DrawGate.gate.fail(t); }
+        }
+    }
 }

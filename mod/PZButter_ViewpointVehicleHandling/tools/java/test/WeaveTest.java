@@ -1,3 +1,4 @@
+import vh.perf.DrawGate;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 
@@ -11,6 +12,9 @@ public class WeaveTest {
     public static void main(String[] args) throws Throwable {
         weave();
         weavesClean();
+        drawSkipsAfterProof();
+        drawRunsAfterVehicleDraw();
+        drawOtherProgramRuns();
         System.out.println("WeaveTest ok");
     }
 
@@ -40,5 +44,76 @@ public class WeaveTest {
             me.zed_0xff.zombie_buddy.Patch p = a.getAnnotation(me.zed_0xff.zombie_buddy.Patch.class);
             if (p != null) assert log.contains("Transformed: " + p.className()) : p.className() + " not woven:\n" + log;
         }
+    }
+
+    /** Viewpoint's GlProgram as C1 and SoftBody.uniforms see it: has/set by name into a Uniforms-like value cache. */
+    public static class Prog {
+        public static class Vals { float[][] floats = new float[16][]; Integer[] ints = new Integer[1]; }
+        final Vals values = new Vals();
+        final java.util.Map<String, Integer> loc = new java.util.HashMap<>();
+        int hasCalls;
+        public boolean has(String n) { hasCalls++; return true; }
+        public void set(String n, float f) { values.floats[loc.computeIfAbsent(n, k -> loc.size())] = new float[] {f}; }
+        public void set(String n, float x, float y, float z) { values.floats[loc.computeIfAbsent(n, k -> loc.size())] = new float[] {x, y, z}; }
+        public void set(String n, org.joml.Matrix4f m) { values.floats[loc.computeIfAbsent(n, k -> loc.size())] = m.get(new float[16]); }
+        public void setVec3s(String n, java.nio.FloatBuffer b) { values.floats[loc.computeIfAbsent(n, k -> loc.size())] = new float[] {b.remaining()}; }
+    }
+
+    static java.lang.invoke.MethodHandle uniforms() throws Throwable {
+        return java.lang.invoke.MethodHandles.lookup().findStatic(Class.forName("wt.immersive.SoftBody"), "uniforms",
+                java.lang.invoke.MethodType.methodType(void.class, Object.class, Object.class, int.class));
+    }
+
+    /** Zero draws on one program: the original runs and is compared until proven, then the repeats are skipped. */
+    static void drawSkipsAfterProof() throws Throwable {
+        var u = uniforms();
+        Prog p = new Prog();
+        Object draws = new Object();
+        for (int i = 0; i < 2100; i++) u.invokeExact((Object) p, draws, i & 15);
+        assert DrawGate.check.proven() && DrawGate.gate.on : "proven on unchanged uniforms";
+        int before = p.hasCalls;
+        for (int i = 0; i < 100; i++) u.invokeExact((Object) p, draws, i & 15);
+        assert p.hasCalls == before : "repeated zero draws skipped: " + (p.hasCalls - before);
+    }
+
+    /** A draw with a soft-body binding runs, and so does the next zero draw (it writes the zeros back). */
+    @SuppressWarnings("unchecked")
+    static void drawRunsAfterVehicleDraw() throws Throwable {
+        var u = uniforms();
+        Prog p = new Prog();
+        Object draws = new Object();
+        u.invokeExact((Object) p, draws, 0);
+        u.invokeExact((Object) p, draws, 0);
+        Class<?> bc = Class.forName("wt.immersive.SoftBody$Binding");
+        var ctor = bc.getDeclaredConstructor(float[].class, org.joml.Vector3f.class, org.joml.Vector3f.class, org.joml.Matrix4f.class,
+                org.joml.Matrix4f.class, org.joml.Matrix4f.class, org.joml.Matrix4f.class);
+        ctor.setAccessible(true);
+        Object binding = ctor.newInstance(new float[0], new org.joml.Vector3f(), new org.joml.Vector3f(), new org.joml.Matrix4f(),
+                new org.joml.Matrix4f(), new org.joml.Matrix4f(), new org.joml.Matrix4f());
+        java.lang.reflect.Field sf = Class.forName("wt.immersive.SoftBody").getDeclaredField("scenes");
+        sf.setAccessible(true);
+        java.util.Map<Object, java.util.Map<Integer, Object>> scenes = (java.util.Map<Object, java.util.Map<Integer, Object>>) sf.get(null);
+        synchronized (Class.forName("wt.immersive.SoftBody")) { scenes.computeIfAbsent(draws, k -> new java.util.HashMap<>()).put(5, binding); }
+        int h = p.hasCalls;
+        u.invokeExact((Object) p, draws, 5);
+        assert p.hasCalls > h : "a vehicle draw always runs";
+        h = p.hasCalls;
+        u.invokeExact((Object) p, draws, 0);
+        assert p.hasCalls > h : "the zero draw after it runs";
+        h = p.hasCalls;
+        u.invokeExact((Object) p, draws, 0);
+        assert p.hasCalls == h : "and the one after that is skipped again";
+        synchronized (Class.forName("wt.immersive.SoftBody")) { scenes.remove(draws); }
+    }
+
+    static void drawOtherProgramRuns() throws Throwable {
+        var u = uniforms();
+        Prog p = new Prog(), q = new Prog();
+        Object draws = new Object();
+        u.invokeExact((Object) p, draws, 0);
+        u.invokeExact((Object) p, draws, 0);
+        int h = q.hasCalls;
+        u.invokeExact((Object) q, draws, 0);
+        assert q.hasCalls > h : "first draw on another program runs";
     }
 }

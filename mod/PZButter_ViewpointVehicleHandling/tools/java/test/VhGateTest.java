@@ -8,6 +8,9 @@ public class VhGateTest {
         dedupKeepAlive();
         dedupChanged();
         dedupPerVehicle();
+        drawRepeat();
+        drawRepeatOtherThread();
+        uniformState();
         System.out.println("VhGateTest ok");
     }
 
@@ -32,7 +35,7 @@ public class VhGateTest {
             assert found : p.className() + "." + p.methodName() + " missing in the target";
             n++;
         }
-        assert n == 1 : "advice classes seen: " + n;
+        assert n == 2 : "advice classes seen: " + n;
     }
 
     static void dedupSkipsSame() {
@@ -63,5 +66,47 @@ public class VhGateTest {
         assert "same".equals(StateDedup.filter(a, "same", 0));
         assert "same".equals(StateDedup.filter(b, "same", 10)) : "two cars with equal strings are each sent";
         assert StateDedup.filter(a, "same", 125) == null && StateDedup.filter(b, "same", 135) == null;
+    }
+
+    /** A Viewpoint GlProgram's shape as far as C1 reads it: `values` holding the Uniforms cache (`floats`, `ints`). */
+    public static class FakeUniforms { float[][] floats = new float[4][]; Integer[] ints = new Integer[2]; }
+    public static class FakeProgram { FakeUniforms values = new FakeUniforms(); }
+
+    static void drawRepeat() {
+        Object p = new Object(), q = new Object();
+        assert !DrawGate.repeat(p, true) : "nothing recorded yet";
+        DrawGate.record(p, true);
+        assert DrawGate.repeat(p, true) : "same program, zero after zero";
+        assert !DrawGate.repeat(p, false) : "this draw is a vehicle draw";
+        assert !DrawGate.repeat(q, true) : "other program";
+        DrawGate.record(p, false);
+        assert !DrawGate.repeat(p, true) : "after a vehicle draw the zeros must be written again";
+        DrawGate.record(p, true);
+        assert DrawGate.repeat(p, true);
+    }
+
+    static void drawRepeatOtherThread() throws Exception {
+        Object p = new Object();
+        DrawGate.record(p, true);
+        boolean[] r = new boolean[1];
+        Thread t = new Thread(() -> r[0] = DrawGate.repeat(p, true));
+        t.start(); t.join();
+        assert !r[0] : "the state belongs to the thread that recorded it";
+    }
+
+    static void uniformState() throws Throwable {
+        FakeProgram p = new FakeProgram();
+        p.values.floats[1] = new float[] {0f};
+        Object a = UniformState.capture(p);
+        assert UniformState.same(a, UniformState.capture(p)) : "unchanged";
+        p.values.floats[1][0] = 1f;
+        assert !UniformState.same(a, UniformState.capture(p)) : "a value changed (the capture is a copy)";
+        Object b = UniformState.capture(p);
+        p.values.floats[2] = new float[] {0f};
+        assert !UniformState.same(b, UniformState.capture(p)) : "a uniform set for the first time";
+        Object c = UniformState.capture(p);
+        p.values.ints[0] = 3;
+        assert !UniformState.same(c, UniformState.capture(p)) : "an int uniform";
+        assert UniformState.capture(new Object()) == null : "no Uniforms cache: unreadable";
     }
 }
