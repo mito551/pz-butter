@@ -1,0 +1,35 @@
+package vpp.perf;
+
+import java.lang.classfile.ClassFile;
+import java.util.List;
+import java.util.function.Function;
+
+/**
+ * Every method an item hooks or borrows. A missing one switches only that item off, with one line. The class files are
+ * read as bytes: ZombieBuddy runs Main before it applies the patches, so no target class may be loaded here.
+ */
+public final class Targets {
+    public record Target(Gate gate, String cls, String method, String desc) {}
+
+    public static final List<Target> ALL = List.of(
+        new Target(Follow.gate, "vpp.Render", "follow", "(Lviewpoint/render/ModelDraws;ILjava/lang/Object;)V"));
+
+    /** classBytes: the bytes of a class by dotted name, or null when there is no such class. */
+    public static void check(Function<String, byte[]> classBytes) {
+        for (Target t : ALL) {
+            if (!t.gate().on) continue;
+            try {
+                if (!has(classBytes.apply(t.cls()), t.method(), t.desc())) t.gate().off("missing " + t.cls() + "." + t.method() + t.desc());
+            } catch (Throwable e) {
+                t.gate().off("cannot read " + t.cls() + ": " + e);
+            }
+        }
+    }
+
+    public static boolean has(byte[] cls, String method, String desc) {
+        return cls != null && ClassFile.of().parse(cls).methods().stream()
+            .anyMatch(m -> m.methodName().equalsString(method) && m.methodType().equalsString(desc));
+    }
+
+    private Targets() {}
+}
