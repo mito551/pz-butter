@@ -146,6 +146,7 @@ final class Rewrites {
         ALL.add(new R("noIntroWait", BootRewrites.GLS, false, BootRewrites::introWait));
         ALL.add(new R("noClickToStart", BootRewrites.GLS, false, BootRewrites::noClick));
         ALL.add(new R("bootPump", BootRewrites.GW, false, BootRewrites::bootPump));
+        ALL.add(new R("bootPump", "zombie/fileSystem/FileSystemImpl", false, BootRewrites::pumpSubmit));
         ALL.add(new R("preloadAnimSets", BootRewrites.GW, false, BootRewrites::animSetStart));
         ALL.add(new R("preloadAnimSets", BootRewrites.GLS, false, BootRewrites::animSetJoin));
         ALL.add(new R("preloadAnimSets", BootRewrites.ANIMSET, false, BootRewrites::animSetLock));

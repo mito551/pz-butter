@@ -399,6 +399,24 @@ final class BootRewrites {
         return seen[0] == 1 ? out : null;
     }
 
+    /** E1 bootPump, Plan 33 I4 beat: FileSystemImpl's one ExecutorService.submit(Runnable) goes through BootFast.submit. */
+    static byte[] pumpSubmit(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals("zombie/fileSystem/FileSystemImpl")) return null;
+        ClassDesc bf = ClassDesc.of("pzbutter.BootFast"), service = ClassDesc.of("java.util.concurrent.ExecutorService"),
+            future = ClassDesc.of("java.util.concurrent.Future"), runnable = ClassDesc.of("java.lang.Runnable");
+        int[] seen = {0};
+        java.lang.classfile.CodeTransform ct = (cb, e) -> {
+            if (e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.owner().asInternalName().equals("java/util/concurrent/ExecutorService")
+                    && i.name().equalsString("submit") && i.type().equalsString("(Ljava/lang/Runnable;)Ljava/util/concurrent/Future;")) {
+                seen[0]++;
+                cb.invokestatic(bf, "submit", MethodTypeDesc.of(future, service, runnable));
+            } else cb.with(e);
+        };
+        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> true, ct));
+        return seen[0] == 1 ? out : null;
+    }
+
     /**
      * E19, Plan 33 I1: LightingJNI.update's store of lightingNeverDone (right after chunkLightingDone) goes through BootFast.litStore,
      * which counts it; the counts start with the method and are judged before its first stateEndUpdate.

@@ -116,7 +116,7 @@ final class Preload {
                     }
                 }
             }
-            if (Settings.enabled && FileKnobs.resolveInflight(Settings.num("fileInflight", -1, -1, 256), Runtime.getRuntime().availableProcessors()) > 0) {
+            if (Settings.enabled && (Settings.flag("bootPump") || FileKnobs.resolveInflight(Settings.num("fileInflight", -1, -1, 256), Runtime.getRuntime().availableProcessors()) > 0)) {
                 if (loaded.contains("zombie.fileSystem.FileSystemImpl")) {
                     try (var log = Preload.log()) {
                         log.begin(System.currentTimeMillis()).text("fileInflight skipped FileSystemImpl loaded before premain").end(System.currentTimeMillis());

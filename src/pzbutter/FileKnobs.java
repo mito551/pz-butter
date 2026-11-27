@@ -75,8 +75,30 @@ public final class FileKnobs {
         catch (Throwable t) { guard.fail(t); }
     }
 
-    /** The in-flight cap read by the rewritten FileSystemImpl.updateAsyncTransactions (7, 288): stock 16 outside the world load. */
+    static final int BOOT_INFLIGHT = 128;
+    /** True while the boot pump runs (bootPump): the pool and the cap are widest then. */
+    static volatile boolean pumping;
+    private static int widenedFrom;
+
+    /** Widens the file pool to threads for the boot pump (never below what it has); 0 puts back what it had before. */
+    static void bootPool(int threads) {
+        Object fs = zombie.GameWindow.fileSystem;
+        if (threads > 0) {
+            int now = poolSize(fs);
+            if (now > 0 && threads > now) {
+                widenedFrom = now;
+                String line = resize(fs, threads);
+                if (line != null) Log.say("boot pump: " + line);
+            }
+        } else if (widenedFrom > 0) {
+            resize(fs, widenedFrom);
+            widenedFrom = 0;
+        }
+    }
+
+    /** The in-flight cap read by the rewritten FileSystemImpl.updateAsyncTransactions (7, 288): stock 16 outside the boot pump and the world load. */
     public static int inflight() {
+        if (pumping) return Math.max(BOOT_INFLIGHT, fileInflight);
         return inLoad && fileInflight > 0 ? fileInflight : 16;
     }
 
@@ -107,6 +129,15 @@ public final class FileKnobs {
     private static VarHandle executorH;
     private static boolean bound;
 
+    /** The file pool's thread count, or 0 when it cannot be read. */
+    private static int poolSize(Object fs) {
+        if (fs == null) return 0;
+        try {
+            var h = Game.field(zombie.fileSystem.FileSystemImpl.class, "executor", java.util.concurrent.ExecutorService.class);
+            return h != null && h.get(fs) instanceof java.util.concurrent.ThreadPoolExecutor pool ? pool.getCorePoolSize() : 0;
+        } catch (Throwable t) { guard.fail(t); return 0; }
+    }
+
     /** Resizes fs's ThreadPoolExecutor to target threads; returns the log line, or null when nothing was done. */
     static String resize(Object fs, int target) {
         if (fs == null || target <= 0) return null;
@@ -133,6 +164,8 @@ public final class FileKnobs {
         fileThreads = 0;
         fileInflight = 0;
         inLoad = false;
+        pumping = false;
+        widenedFrom = 0;
         stockPool = 0;
         poolPrinted = false;
         bound = false;

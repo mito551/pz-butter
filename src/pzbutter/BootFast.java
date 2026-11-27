@@ -879,6 +879,8 @@ public final class BootFast {
             pumpCalls = 0; pumpThrows = 0; pumpPaused = false; pumpOn = true;
             pumpStartNs = System.nanoTime();
             try { BootProgress.begin(); } catch (Throwable e) { BootProgress.guard.fail(e); }
+            pumpDone.drainPermits();
+            FileKnobs.pumping = true;
             Thread t = new Thread(BootFast::pumpLoop, "PZButter-boot-pump");
             t.setDaemon(true);
             pumpThread = t;
@@ -894,9 +896,25 @@ public final class BootFast {
                     catch (Throwable t) { if (++pumpThrows <= 3) Log.say("boot pump: " + t); }
                 }
             }
-            try { Thread.sleep(pumpSleepMs); } catch (InterruptedException e) { return; }
+            // until a file task finishes; the timeout covers work that no task of the pool announces
+            try { if (pumpDone.tryAcquire(pumpSleepMs, java.util.concurrent.TimeUnit.MILLISECONDS)) pumpDone.drainPermits(); }
+            catch (InterruptedException e) { return; }
         }
     }
+
+    private static final java.util.concurrent.Semaphore pumpDone = new java.util.concurrent.Semaphore(0);
+
+    /** In place of FileSystemImpl's executor.submit: while the pump runs, a finished task wakes it. */
+    public static java.util.concurrent.Future<?> submit(java.util.concurrent.ExecutorService pool, Runnable task) {
+        if (!pumpOn) return pool.submit(task);
+        return pool.submit(() -> {
+            try { task.run(); }
+            finally { pumpDone.release(); }
+        });
+    }
+
+    /** bootFileThreads: -1 is cores - 6, at least 2; 0 leaves the pool alone. */
+    static int bootThreads(int raw, int cores) { return raw < 0 ? Math.max(2, cores - 6) : raw; }
 
     /** While paused (the main thread loads fonts) no call is in flight when this returns. */
     public static void pumpPause(boolean paused) {
@@ -912,7 +930,9 @@ public final class BootFast {
             if (t == null) return;
             pumpOn = false;
             pumpThread = null;
+            FileKnobs.pumping = false;
         }
+        try { FileKnobs.bootPool(0); } catch (Throwable e) { FileKnobs.guard.fail(e); }
         try { BootProgress.end(); } catch (Throwable e) { BootProgress.guard.fail(e); }
         t.interrupt();
         try { t.join(1000); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
@@ -924,6 +944,7 @@ public final class BootFast {
     /** The GameWindow.init hook: the real file system. */
     public static void pumpStartNow() {
         try {
+            FileKnobs.bootPool(bootThreads(Settings.num("bootFileThreads", -1, -1, 64), Runtime.getRuntime().availableProcessors()));
             pumpStart(() -> { var fs = zombie.GameWindow.fileSystem; if (fs != null) fs.updateAsyncTransactions(); },
                 () -> { var fs = zombie.GameWindow.fileSystem; return fs != null && fs.hasWork(); });
         } catch (Throwable t) {
