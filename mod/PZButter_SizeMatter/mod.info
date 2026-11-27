@@ -1,4 +1,4 @@
-name=PZ Butter fix: Size Matters
+name=Butter Smooth for Size Matters
 id=PZButter_SizeMatter
 versionMin=42.22
 require=\SizeMatter,\PZButter

@@ -1,4 +1,4 @@
-name=PZ Butter fix: Fletcher
+name=Butter Smooth for Fletcher
 id=PZButter_Fletcher
 versionMin=42.21
 require=\Fletcher,\PZButter

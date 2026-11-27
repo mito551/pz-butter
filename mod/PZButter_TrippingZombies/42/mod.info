@@ -1,4 +1,4 @@
-name=PZ Butter fix: True Ragdolls & Tripping Zombies
+name=Butter Smooth for True Ragdolls & Tripping Zombies
 id=PZButter_TrippingZombies
 versionMin=42.21
 require=\TrippingZombies

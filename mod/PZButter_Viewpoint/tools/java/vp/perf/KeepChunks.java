@@ -8,7 +8,7 @@ package vp.perf;
 public final class KeepChunks {
     private KeepChunks() {}
 
-    static final Gate gate = Gate.held("vpKeepChunks");
+    public static final Gate gate = Gate.held("vpKeepChunks");
     private static final ThreadLocal<Boolean> SWITCHING = ThreadLocal.withInitial(() -> false);
 
     public static void enter() { SWITCHING.set(true); }

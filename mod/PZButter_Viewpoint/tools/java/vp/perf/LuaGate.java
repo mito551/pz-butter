@@ -12,7 +12,7 @@ import java.util.function.BooleanSupplier;
 public final class LuaGate {
     private LuaGate() {}
 
-    static final Gate gate = new Gate("vpLuaTimes");
+    public static final Gate gate = new Gate("vpLuaTimes");
     /** Frames the timing stays on after the last ask. */
     static final int HOLD = 30;
 

@@ -1,4 +1,4 @@
-name=PZ Butter fix: SMB Steps
+name=Butter Smooth for SMB Steps
 id=PZButter_SMBSteps
 versionMin=42.21
 require=\SMB_steps

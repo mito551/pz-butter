@@ -12,7 +12,7 @@ import java.util.function.LongSupplier;
 public final class AnimalHold {
     private AnimalHold() {}
 
-    static final Gate gate = Gate.held("animalCullHold");
+    public static final Gate gate = Gate.held("animalCullHold");
     static final long HOLD_MS = 2000;
     public static volatile LongSupplier clock = System::nanoTime;
 

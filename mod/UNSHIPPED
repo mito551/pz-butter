@@ -30,3 +30,5 @@ PZButter_ViewpointAtmospherics
 PZButter_ViewpointPhysicsProps
 # ViewpointImmersiveWeathers (Vehicle Handling): held until the Plan 31 A/B
 PZButter_ViewpointVehicleHandling
+# HybridCombatOverhaul: shelved (user, 2026-11-27).
+PZButter_HybridCombatOverhaul

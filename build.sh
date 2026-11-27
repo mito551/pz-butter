@@ -42,6 +42,9 @@ printf 'ZB-Preload: true\n' > "$B/MANIFEST.MF"
 "$JDK/bin/jar" --create --file "$B/PZButter.jar" --manifest "$B/MANIFEST.MF" -C "$B/classes" .
 for c in Dirs Log; do "$JDK/bin/jar" tf "$B/PZButter.jar" | grep -qx "pzbutter/$c.class" || { echo "PZButter.jar lacks $c (Preload needs it)" >&2; exit 1; }; done
 cp -r "$HERE/mod" "$B/mod"
+# fix-mod advice is inlined into game classes: anything non-public it touches is an IllegalAccessError in game (2026-11-27)
+mapfile -t FIXJARS < <(find "$B/mod" -path '*/PZButter_*' -name '*.jar' | sort)
+(( ${#FIXJARS[@]} == 0 )) || python3 "$HERE/tools/advice_access.py" "${FIXJARS[@]}"
 mkdir -p "$B/mod/PZButter/42/media/java/common"
 cp "$B/PZButter.jar" "$B/mod/PZButter/42/media/java/common/"
 # ZombieBuddy signature (.zbs beside every jar in the build, unshipped fix mods included): ZB preloads only signed jars of trusted authors. Key and SteamID stay outside the repo.
