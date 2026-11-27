@@ -52,6 +52,7 @@ final class StreamTest {
     static void clockTests() throws Throwable {
         gridPeriodRules();
         snapKeepsRealTime();
+        snapLearnsThePanel();
         snapSteadyAtGrid();
         snapKeepsHitch();
         snapNoGridIsStock();
@@ -68,23 +69,50 @@ final class StreamTest {
         assert FrameGrid.quantized(true, false, 144) && !FrameGrid.quantized(true, true, 144) && !FrameGrid.quantized(false, false, 144);
     }
 
+    /** The learned period of the last frame, as a multiplier. */
+    private static double grid() { return 60.0 * FrameGrid.period; }
+
     static void snapKeepsRealTime() {
-        FrameGrid.resetForTest();
         long p = 8_333_333L;
-        double grid = 60.0 * p / 1e9;
         for (double[] pat : new double[][] {{0.007, 0.00967}, {0.009, 0.010}}) {   // mean at the grid, and above it
+            FrameGrid.resetForTest();
+            double stockSum = 0, snapSum = 0;
+            for (int i = 0; i < 1000; i++) {
+                float stock = (float) (60.0 * pat[i & 1]);
+                float out = FrameGrid.snap(stock, p);
+                double k = out / grid();
+                assert Math.abs(k - Math.rint(k)) <= 0.0101 && Math.rint(k) >= 1 : out;   // whole periods, give or take the 1 % feedback
+                stockSum += stock / 60.0;
+                snapSum += out / 60.0;
+                assert Math.abs(snapSum - stockSum) <= 2.5 * p / 1e9 : i;                 // beyond 2 periods it is caught up at once
+            }
+        }
         FrameGrid.resetForTest();
-        double stockSum = 0, snapSum = 0;
-        for (int i = 0; i < 1000; i++) {
-            float stock = (float) (60.0 * pat[i & 1]);
-            float out = FrameGrid.snap(stock, p);
-            double k = out / grid;
-            assert Math.abs(k - Math.rint(k)) < 1e-4 && Math.rint(k) >= 1 : out;   // a whole number of periods
+    }
+
+    /** A 59.94 Hz panel reported as 60: the period is learned, so no frame ever gains or loses a whole period. */
+    static void snapLearnsThePanel() {
+        FrameGrid.resetForTest();
+        long nominal = 16_666_666L;
+        double real = 1 / 59.94, last = 0, stockSum = 0, snapSum = 0;
+        java.util.Random r = new java.util.Random(3);
+        for (int i = 1; i <= 36_000; i++) {                                              // ten minutes
+            double at = i * real + (r.nextDouble() - 0.5) * 0.002;
+            float stock = (float) (60.0 * (at - last));
+            last = at;
+            float out = FrameGrid.snap(stock, nominal);
+            if (i == 1) continue;                                                        // the first dt starts from 0, not from a frame
+            assert Math.abs(out / 60.0 - FrameGrid.period) <= 0.0101 * FrameGrid.period : "frame " + i + ": " + out;
             stockSum += stock / 60.0;
             snapSum += out / 60.0;
-            assert Math.abs(snapSum - stockSum) <= p / 1e9 + 1e-6 : i;            // never more than one period off real time
         }
-        }
+        assert Math.abs(FrameGrid.period - real) / real < 2e-4 : FrameGrid.period;
+        assert Math.abs(snapSum - stockSum) < 0.003 : snapSum - stockSum;
+        // a frame between grid points is passed through untouched
+        float odd = (float) (60.0 * 2.5 * real);
+        assert FrameGrid.snap(odd, nominal) == odd;
+        FrameGrid.snap((float) (60.0 / 144), 6_944_444L);
+        assert Math.abs(FrameGrid.period - 1 / 144.0) / (1 / 144.0) < 0.002 : "another grid starts from its own period";
         FrameGrid.resetForTest();
     }
 
@@ -99,7 +127,7 @@ final class StreamTest {
     static void snapKeepsHitch() {
         FrameGrid.resetForTest();
         long p = 8_333_333L;
-        FrameGrid.snap(0.7f, p);                    // leaves a carry
+        FrameGrid.snap(0.55f, p);                   // 9.2 ms on an 8.33 ms grid leaves a carry
         assert FrameGrid.carry != 0;
         assert FrameGrid.snap(5.0f, p) == 5.0f;      // stock's cap is kept
         assert FrameGrid.carry == 0;                 // and the carry is reset
