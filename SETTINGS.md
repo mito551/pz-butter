@@ -291,6 +291,8 @@ Off by default until a frame-log test sets a default.
 | `luaTickMaxStaleFrames` | No spaced handler waits longer than this many frames (default 8). |
 | `luaTickCheapUs` | A handler measured cheaper than this many microseconds runs every frame (default 20). |
 | `luaTickModsEveryFrame` | Comma list of mod folders whose handlers always run every frame, for mods that need a per-frame tick. Default: empty. |
+| `luaTickMaxStaleMs` | No handler spaced by `luaTickHz` waits longer than this many milliseconds, whatever the frame rate. Default: 250. |
+| `luaTickModsCapped` | Comma list of mod folders whose handlers `luaTickHz` always spaces, even when they are cheap or `luaTickScan` would keep them every frame. A handler that failed while spaced still runs every frame. Default: empty. |
 | `jvmJson` | PZ Butter edits the vmArgs in `ProjectZomboid64.json` for the next launch: a heap of half your RAM, only when you have set none (`-Xmx`, `-Xms` or a RAM percentage), plus the flag keys that need it. The file is backed up once as `ProjectZomboid64.json.pzbutter.bak`. With the key off it only removes its own entries. Inspired by PZO. Off by default. |
 | `actionGroupCache` | A zombie's two action groups (`zombie`, `zombie-crawler`) are looked up once and kept, instead of by name on every update. Same groups. Inspired by PZO. Off by default. |
 | `isLocalFast` | Single player only: a character counts as local without the network component lookup. Multiplayer client and server run stock. Inspired by PZO. Off by default. |

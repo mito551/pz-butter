@@ -341,6 +341,8 @@ final class Keys {
         r.key("luaTickHz", NUM, "0", CLIENT, false, "luaTickHz: handlers of luaTickEvents run at this rate when the frame rate is higher (0 = stock; 60 = about 60 Hz).");
         r.key("luaTickEvents", TEXT, "OnTick,OnPlayerUpdate,OnTickEvenPaused", CLIENT, false, "luaTickEvents: the events whose handlers luaTickHz spaces.");
         r.key("luaTickMaxStaleFrames", NUM, "8", CLIENT, false, "luaTickMaxStaleFrames: no spaced handler waits longer than this many frames.");
+        r.key("luaTickMaxStaleMs", NUM, "250", CLIENT, false, "luaTickMaxStaleMs: no spaced handler waits longer than this many milliseconds, whatever the frame rate.");
+        r.key("luaTickModsCapped", TEXT, "", CLIENT, false, "luaTickModsCapped: comma list of mod folders whose handlers are always spaced by luaTickHz, even when cheap or when luaTickScan would keep them.");
         r.key("luaTickCheapUs", NUM, "20", CLIENT, false, "luaTickCheapUs: a handler measured cheaper than this many microseconds runs every frame.");
         r.key("luaTickModsEveryFrame", TEXT, "", CLIENT, false, "luaTickModsEveryFrame: comma list of mod folders whose handlers always run every frame.");
         r.free("#\n# Launcher JSON (inspired by PZO). Written for the next launch. Off until a test sets a default.");
