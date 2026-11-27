@@ -10,7 +10,7 @@ final class LuaTick {
     static final Guard guard = new Guard("luaTickHz");
 
     // handler flags
-    static final int MEASURED = 1, PINNED = 2, EVERY = 4, FORCED = 16, CAPPED = 32;
+    static final int MEASURED = 1, PINNED = 2, EVERY = 4, FORCED = 16, CAPPED = 32, WAKE = 64;
     // call kinds (low two bits of a call word)
     private static final int K_UNTRACKED = 0, K_MEASURE = 1, K_SKIPPED = 2;
     private static final int RING = 5;
@@ -24,6 +24,8 @@ final class LuaTick {
     private static String[] eventNames = new String[0];
     private static String[] modList = new String[0], cappedList = new String[0];
     private static long maxStaleNs = 250_000_000L;
+    private static boolean wakeOn;
+    static java.util.function.BooleanSupplier inputNow = InputWake::active;
     private static long[] lastRunNs = new long[64];  // the frame time the handler last ran
     private static int[] runs = new int[64];         // per handler, so that handlers taking turns do not share a sampling phase
 
@@ -74,6 +76,7 @@ final class LuaTick {
         configure(hzv, new TreeSet<>(Arrays.asList(evs)), stale, cheap, mods);
         maxStaleNs = Settings.num("luaTickMaxStaleMs", 250, 16, 10000) * 1_000_000L;
         cappedList = split(Settings.text("luaTickModsCapped", ""));
+        setWake(Settings.flag("luaTickInputWake"));
         stagger = Settings.flag("luaTickStagger");
         costAware = Settings.flag("luaTickCostAware");
         setScan(Settings.flag("luaTickScan"), new TreeSet<>(Arrays.asList(split(Settings.text("luaTickScanKinds", LuaTickScan.KINDS)))));
@@ -90,6 +93,8 @@ final class LuaTick {
         return i < 0 ? -1 : dueFrame[i];
     }
 
+    static void setWake(boolean on) { wakeOn = on; }
+
     static void setStagger(boolean staggerOn, boolean costAwareOn) {
         stagger = staggerOn;
         costAware = costAwareOn;
@@ -104,6 +109,7 @@ final class LuaTick {
         maxStale = Math.max(1, stale);
         maxStaleNs = 250_000_000L;
         cappedList = new String[0];
+        wakeOn = false;
         cheapNs = cheap;
         eventNames = new TreeSet<>(ev).toArray(new String[0]);
         modList = mods.clone();
@@ -369,7 +375,8 @@ final class LuaTick {
     private static boolean dueAt(int i, long frameNo) {
         if (!every(flags[i], tab[3 * i + 2])) {
             int n = spacing();
-            boolean stale = prevNs - lastRunNs[i] >= maxStaleNs;   // waited long enough in time, whatever the frames say
+            // due whatever the frames say: waited long enough in time, or waiting for input and there is some
+            boolean stale = prevNs - lastRunNs[i] >= maxStaleNs || (flags[i] & WAKE) != 0 && inputNow.getAsBoolean();
             if (stagger) {
                 if (!stale && frameNo < dueFrame[i]) return false;
                 tab[3 * i + 1] = frameNo;
@@ -472,11 +479,13 @@ final class LuaTick {
             if (fnBits.size() > 4096) fnBits.clear();
             fnBits.put(fn, b);
         }
-        flags[i] = (flags[i] & ~(PINNED | EVERY | CAPPED)) | b;
+        flags[i] = (flags[i] & ~(PINNED | EVERY | CAPPED | WAKE)) | b;
     }
 
     private static int fnBits(Object fn) {
-        int scanned = scanOn && fn instanceof se.krka.kahlua.vm.LuaClosure c && LuaTickScan.scan(c, scanKinds) != null ? PINNED : 0;
+        int scanned = 0;
+        if (scanOn && fn instanceof se.krka.kahlua.vm.LuaClosure c && LuaTickScan.scan(c, scanKinds) != null)
+            scanned = wakeOn && LuaTickScan.wakeable(c, scanKinds) ? WAKE : PINNED;
         if (scanned != 0 && cappedList.length == 0) return scanned;
         String path;
         try {

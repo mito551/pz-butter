@@ -34,6 +34,60 @@ final class LuaTickScanTest {
         scanVerdictFollowsFunction();
         scanModuleTables();
         scanBudgetIsAFailure();
+        scanWakeableOnlyKeysAndButtons();
+        wokenHandlerRunsOnTheInputFrame();
+        releaseIsAnInputFrame();
+    }
+
+    static void releaseIsAnInputFrame() {
+        boolean[] last = new boolean[3], now = new boolean[3];
+        InputWake.Down read = i -> now[i];
+        assert !InputWake.changedOrDown(last, read);
+        now[1] = true;
+        assert InputWake.changedOrDown(last, read) && InputWake.changedOrDown(last, read) : "pressed, then held";
+        now[1] = false;
+        assert InputWake.changedOrDown(last, read) : "the release frame";
+        assert !InputWake.changedOrDown(last, read) : "then quiet";
+    }
+
+    /** Only a handler whose sole reason is a key or button query may wait for input; anything that changes without an edge stays every frame. */
+    static void scanWakeableOnlyKeysAndButtons() {
+        for (String yes : new String[] {"isKeyDown(1)", "if isKeyPressed(2) then end", "local m = isMouseButtonDown(0)", "return Keyboard.KEY_E"})
+            assert LuaTickScan.wakeable(compile(yes), ALL) : yes;
+        for (String no : new String[] {"local x = getMouseX()", "isKeyDown(1) local y = getMouseYScaled()", "isKeyDown(1) getPlayer():setX(1)",
+                "isKeyDown(1) drawText()", "isJoypadDown(1, 2)", "local a = Mouse.getXA()", "isKeyDown(1) IsoUtils.XToScreen(1,2,3,4)", "local plain = 1"})
+            assert !LuaTickScan.wakeable(compile(no), ALL) : no;
+        assert !LuaTickScan.wakeable(compile("isKeyDown(1)"), Set.of("ui")) : "input not scanned for: nothing to wake";
+    }
+
+    static void wokenHandlerRunsOnTheInputFrame() {
+        var was = LuaTick.inputNow;
+        boolean[] active = {false};
+        LuaTick.inputNow = () -> active[0];
+        try {
+            LuaTick.configure(60, Set.of("OnTick"), 8, 20_000);
+            LuaTick.setFpsForTest(240);
+            LuaTick.setScan(true, ALL);
+            LuaTick.setWake(true);
+            var ev = new LuaTickTest.Ev("OnTick");
+            var input = compile("isKeyDown(1)");
+            int ran = 0;
+            for (int f = 0; f < 80; f++) {
+                active[0] = f == 41 || f == 42 || f == 70;
+                LuaTick.eventEnter(ev);
+                boolean skip = LuaTick.callEnter(input, false);
+                LuaTick.callExit();
+                if (f == 0) LuaTick.ran(0, 0, 1_000_000);
+                LuaTick.eventExit();
+                if (active[0]) assert !skip : "runs on the frame of the input: " + f;
+                if (!skip && f >= 8) ran++;
+                LuaTick.frameEnd((f + 1) * 4_166_667L);
+            }
+            assert ran >= 18 && ran <= 26 : "otherwise spaced to about every 4th frame: " + ran;
+        } finally {
+            LuaTick.inputNow = was;
+            LuaTick.configure(0, Set.of(), 8, 0);
+        }
     }
 
     /** The common mod shapes: a local module table, a nested global table, and a table held in a register first. */

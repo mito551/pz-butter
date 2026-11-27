@@ -45,6 +45,22 @@ final class LuaTickScan {
             "setDirectionAngle", "setVariable", "setForceRun", "setRunning", "setSprinting", "setBumpType", "setIgnoreMovement", "setNoClip",
             "setGhostMode", "setCollidable", "setAnimated", "setIgnoreInputsForDirection", "teleportTo"));
 
+    /** Input that changes with no key or button edge (positions, sticks, controllers): its readers can never wait for one. */
+    private static final Set<String> UNSIGNALLED = names("getMouseX", "getMouseY", "getMouseXScaled", "getMouseYScaled", "getMouseXA", "getMouseYA", "Mouse",
+        "isJoypadPressed", "isJoypadDown", "isJoypadLTPressed", "isJoypadRTPressed", "getJoypadAimingAxisX", "getJoypadAimingAxisY",
+        "getJoypadMovementAxisX", "getJoypadMovementAxisY", "JoypadState", "getControllerCount", "isControllerConnected");
+
+    /** True when key and button queries are the only thing that pins this handler: it may be spaced if every input frame runs it. */
+    static boolean wakeable(LuaClosure c, Set<String> kinds) {
+        if (!kinds.contains("input") || scan(c, Set.of("input")) == null) return false;
+        var others = new java.util.HashSet<>(kinds);
+        others.remove("input");
+        others.add("unsignalled");
+        return scan(c, others) == null;
+    }
+
+    private static Set<String> namesOf(String kind) { return kind.equals("unsignalled") ? UNSIGNALLED : NAMES.get(kind); }
+
     /** The reason a handler must run every frame ("input isKeyDown", "ticks modulo"), or null. */
     static String scan(LuaClosure c, Set<String> kinds) {
         try {
@@ -64,7 +80,7 @@ final class LuaTickScan {
 
         String hit(String name) {
             for (String k : kinds) {
-                Set<String> n = NAMES.get(k);
+                Set<String> n = namesOf(k);
                 if (n != null && n.contains(name)) return k + " " + name;
             }
             return null;
@@ -86,7 +102,7 @@ final class LuaTickScan {
                 if (r != null) return r;
                 if (c.env == null || v instanceof KahluaTable) continue;
                 for (String k : kinds) {
-                    Set<String> n = NAMES.get(k);
+                    Set<String> n = namesOf(k);
                     if (n != null) for (String name : n) if (c.env.rawget(name) == v) return k + " " + name;
                 }
             }
