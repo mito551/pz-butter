@@ -68,6 +68,7 @@ final class Keys {
         r.key("luaFileWriteThrottle", FLAG, "false", CLIENT, false, "luaFileWriteThrottle: changes when mod files reach the disk. A heartbeat, pulse, ping or temp-log file opened again within 2 s, or any file rewritten within 0.5 s, is kept in memory and written once the time is up. The last content always reaches the disk, and a mod that reads the file back gets it first.");
         r.key("quietLog", FLAG, "false", CLIENT, false, "quietLog: changes the log. Vanilla lines the game already worked around (font fallback, name sanitising, defaulted helper bone, skipped vehicle script part, a duplicate item id) are not printed; other lines print like before.");
         r.key("errorBoxOff", FLAG, "false", CLIENT, false, "errorBoxOff: the red on-screen ERROR counter box is not drawn; errors still go to the log.");
+        r.key("luaErrorThrottle", FLAG, "false", CLIENT, false, "luaErrorThrottle: changes the log. An error from the same Lua instruction is formatted and printed the first 3 times, then counted with one line every 100; the in-game error counter, popup and error list still get every one. Off in debug mode.");
         r.key("logDedupe", FLAG, "false", CLIENT, false, "logDedupe: changes the log. A line printed again within 3 s is dropped and counted; one summary line per repeated line every 3 s.");
         r.free("#\n# Runtime.");
         r.key("luaGcNoop", FLAG, "false", CLIENT, false, "luaGcNoop: a mod's collectgarbage no longer forces a full collection. Off by default.");
