@@ -61,6 +61,7 @@ public final class SelfTest {
         LosFastTest.run();
         LoaderWaitTest.run();
         StateLevelsTest.run();
+        ListenerGateTest.run();
         ScriptTokensTest.run();
         JvmFlagsTest.run();
         ZombieMemoTest.run();

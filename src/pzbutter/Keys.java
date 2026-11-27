@@ -156,6 +156,7 @@ final class Keys {
         r.key("playerLosFast", FLAG, "true", CLIENT, false, "playerLosFast: the player's sight pass checks \"seen this one before\" with a set instead of searching a list; the same answers.");
         r.key("zombieCullSortFast", FLAG, "true", CLIENT, false, "zombieCullSortFast: the sort that picks which zombies get 3D models works each zombie's score out once and orders only the 510 that can get one; the same 510 in the same order.");
         r.key("stateMachineNoIter", FLAG, "false", CLIENT, false, "stateMachineNoIter: each state machine keeps the lowest update level its states allow until a state changes, instead of walking them for every zombie every frame. Needs a restart.");
+        r.key("luaListenerGate", FLAG, "false", CLIENT, false, "luaListenerGate: a Lua event with no listener returns before its arguments are packed, and during parallel entity updates before it is recorded. Needs a restart.");
         r.key("statsNoBox", FLAG, "false", CLIENT, false, "statsNoBox: character stat reads skip a throwaway object per read; the same values.");
         r.key("zombieFovAwareness", FLAG, "false", CLIENT, false, "zombieFovAwareness: a zombie's sight test rejects targets outside a 90 degree cone around its facing. Changes which zombies notice the player, so it is off by default.");
         r.key("zombieVocalSet", FLAG, "true", CLIENT, false, "zombieVocalSet: the vocal manager tracks its emitters in a working set and updates only those, not the whole list.");
