@@ -86,10 +86,10 @@ public final class SoundPatches {
         catch (Throwable t) { hearingGuard.fail(t); return null; }
     }
 
-    /** addSoundNoise entry: true skips the fish walk, the same (x, y, r) was walked in this game minute. */
-    public static boolean onFishNoise(int x, int y, int r) {
+    /** addSoundNoise entry: true when the walk was done here (or repeats one that changes nothing); the game's is skipped. */
+    public static boolean onFishNoise(Object manager, int x, int y, int r) {
         if (!fishGuard.on) return false;
-        try { return WorldSounds.fishSeen(x, y, r, WorldSounds.gameMinute()); }
+        try { return pzbutter.FishNoise.walk((zombie.iso.FishSchoolManager) manager, x, y, r); }
         catch (Throwable t) { fishGuard.fail(t); return false; }
     }
 
@@ -225,8 +225,8 @@ public final class SoundPatches {
     @Uses({"worldSoundFast"})
     public static class FishNoise {
         @Patch.OnEnter(skipOn = true)
-        public static boolean enter(@Patch.Argument(0) int x, @Patch.Argument(1) int y, @Patch.Argument(2) int r) {
-            return onFishNoise(x, y, r);
+        public static boolean enter(@Patch.This Object self, @Patch.Argument(0) int x, @Patch.Argument(1) int y, @Patch.Argument(2) int r) {
+            return onFishNoise(self, x, y, r);
         }
     }
 

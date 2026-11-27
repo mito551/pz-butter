@@ -1,8 +1,6 @@
 package pzbutter;
 
-import java.util.HashSet;
 import java.util.List;
-import zombie.GameTime;
 import zombie.WorldSoundManager;
 import zombie.WorldSoundManager.ResultBiggestSound;
 import zombie.WorldSoundManager.WorldSound;
@@ -17,8 +15,7 @@ import zombie.iso.areas.IsoRoom;
 import zombie.network.GameServer;
 
 /**
- * Plan 4 world sounds: worldSoundCleanupFast (WorldSoundManager.update), hearingHoist (getBiggestSoundZomb) and the
- * worldSoundFast fish memo (FishSchoolManager.addSoundNoise). Main thread for update; the other two may run anywhere.
+ * Plan 4 world sounds: worldSoundCleanupFast (WorldSoundManager.update), hearingHoist (getBiggestSoundZomb). Main thread for update; hearing may run anywhere. The fish side of worldSoundFast is {@link FishNoise}.
  */
 public final class WorldSounds {
     private WorldSounds() {}
@@ -119,10 +116,6 @@ public final class WorldSounds {
 
     private static final ThreadLocal<ResultBiggestSound> result = ThreadLocal.withInitial(ResultBiggestSound::new);
 
-    private record FishKey(int x, int y, int r) {}
-    private static final HashSet<FishKey> fishMemo = new HashSet<>();
-    private static long fishMinute = Long.MIN_VALUE;
-
     static void init() {
         SoundPatches.cleanupGuard.arm();
         SoundPatches.hearingGuard.arm();
@@ -135,10 +128,6 @@ public final class WorldSounds {
         uneven = false;
         ticks = 0;
         for (var slot : ring) slot.clear();
-        synchronized (fishMemo) {
-            fishMemo.clear();
-            fishMinute = Long.MIN_VALUE;
-        }
     }
 
     /** Does this frame's update sweep the chunks first? Only after a countdown left a sound at life 0. */
@@ -292,21 +281,6 @@ public final class WorldSounds {
         return distanceToSquared((float) x1, (float) y1, (float) z1, (float) x2, (float) y2, (float) z2);
     }
 
-    /**
-     * FishSchoolManager.addSoundNoise memo: true when the same (x, y, r) was already seen in this game minute, so the
-     * fish walk can be skipped. The memo is cleared when the minute changes.
-     */
-    static boolean fishSeen(int x, int y, int r, long gameMinute) {
-        synchronized (fishMemo) {
-            if (gameMinute != fishMinute) {
-                fishMemo.clear();
-                fishMinute = gameMinute;
-            }
-            return !fishMemo.add(new FishKey(x, y, r));
-        }
-    }
-
-    /** The current game minute, as the memo keys it. */
     // ---- worldSoundFast: addSound's chunk loop clamped to the loaded chunk maps (ZombieRewrites.soundClamp) ----
 
     public static int chunkMinX(int v) { return clamp(v, true, true); }
@@ -342,7 +316,4 @@ public final class WorldSounds {
     /** The lower bound raised to the maps' first chunk, the end bound lowered to their end; no map at all empties the loop. */
     static int bound(int v, boolean lower, int lo, int end) { return lower ? Math.max(v, lo) : Math.min(v, end); }
 
-    static long gameMinute() {
-        return GameTime.instance.getCalender().getTimeInMillis() / 60000L;
-    }
 }

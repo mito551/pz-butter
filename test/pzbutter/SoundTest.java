@@ -21,6 +21,8 @@ final class SoundTest {
         hearingAttenuationMatchesStockConstants();
         hearingAttenuationExactValues();
         fishMemoOncePerMinute();
+        fishRewrite();
+        try { fishWalkIsStock(); } catch (RuntimeException | Error e) { throw e; } catch (Throwable t) { throw new AssertionError(t); }
         addSoundClampBounds();
         addSoundClampRewrite();
         zoneCacheHitsOnSameSquare();
@@ -280,11 +282,77 @@ final class SoundTest {
     }
 
     static void fishMemoOncePerMinute() {
-        WorldSounds.resetForTest();
-        assert !WorldSounds.fishSeen(100, 200, 16, 5);
-        assert WorldSounds.fishSeen(100, 200, 16, 5);
-        assert !WorldSounds.fishSeen(100, 200, 16, 6);
-        assert !WorldSounds.fishSeen(101, 200, 16, 6);
+        FishNoise.changed();
+        assert !FishNoise.seen(100, 200, 16, 5);
+        assert FishNoise.seen(100, 200, 16, 5);
+        assert !FishNoise.seen(100, 200, 16, 6);
+        assert !FishNoise.seen(101, 200, 16, 6);
+        FishNoise.changed();
+        assert !FishNoise.seen(101, 200, 16, 6) : "forgotten after a change";
+        for (int i = 0; i < FishNoise.MEMO; i++) assert !FishNoise.seen(i, 0, 1, 6);
+        assert !FishNoise.seen(101, 200, 16, 6) : "only the last eight are kept";
+        FishNoise.changed();
+    }
+
+    /** The new walk leaves the disabled-point map exactly as the game's addSoundNoise does, over random zones, seeds and chum. */
+    @SuppressWarnings("unchecked")
+    static void fishWalkIsStock() throws Throwable {
+        var m = zombie.iso.FishSchoolManager.getInstance();
+        java.lang.reflect.Field zf = field("noFishZones"), sf = field("seed"), cf = field("chumPoints"), df = field("noiseFishPointDisabler");
+        java.util.ArrayList<int[]> zones = (java.util.ArrayList<int[]>) zf.get(m);
+        var chum = (gnu.trove.map.hash.TLongObjectHashMap<Object>) cf.get(null);
+        var disabled = (gnu.trove.map.hash.TLongIntHashMap) df.get(null);
+        java.lang.reflect.Method hash = zombie.iso.FishSchoolManager.class.getDeclaredMethod("coordsToHash", int.class, int.class);
+        hash.setAccessible(true);
+        java.util.List<int[]> zonesBefore = new java.util.ArrayList<>(zones);
+        int seedBefore = sf.getInt(m);
+        java.util.Random r = new java.util.Random(77);
+        int hits = 0;
+        try {
+            for (int run = 0; run < 150; run++) {
+                zones.clear();
+                int x = 9000 + r.nextInt(500), y = 9000 + r.nextInt(500), radius = run % 10 == 0 ? -r.nextInt(3) : r.nextInt(70);
+                for (int i = 1 + r.nextInt(5); i > 0; i--) {
+                    int zx = x - 90 + r.nextInt(180), zy = y - 90 + r.nextInt(180);
+                    zones.add(new int[] {zx, zy, zx + r.nextInt(60), zy + r.nextInt(60)});
+                }
+                sf.setInt(m, r.nextInt(100000));
+                chum.clear();
+                for (int i = r.nextInt(3) == 0 ? r.nextInt(40) : 0; i > 0; i--)
+                    chum.put((long) hash.invoke(m, x - 40 + r.nextInt(80), y - 40 + r.nextInt(80)), null);
+                disabled.clear();
+                m.addSoundNoise(x, y, radius);
+                var want = new gnu.trove.map.hash.TLongIntHashMap(disabled);
+                disabled.clear();
+                FishNoise.changed();
+                assert FishNoise.walk(m, x, y, radius);
+                assert disabled.equals(want) : "run " + run + ": " + disabled.size() + " against " + want.size();
+                hits += want.size();
+            }
+            assert hits > 500 : "the layouts hit fish: " + hits;
+            assert !FishNoise.walk(m, 0, 0, FishNoise.MAX_RADIUS + 1) : "very large radii are the game's";
+        } finally {
+            zones.clear();
+            zones.addAll(zonesBefore);
+            sf.setInt(m, seedBefore);
+            chum.clear();
+            disabled.clear();
+            FishNoise.changed();
+        }
+    }
+
+    private static java.lang.reflect.Field field(String name) throws ReflectiveOperationException {
+        var f = zombie.iso.FishSchoolManager.class.getDeclaredField(name);
+        f.setAccessible(true);
+        return f;
+    }
+
+    static void fishRewrite() {
+        ClassLoader l = ClassLoader.getSystemClassLoader();
+        byte[] out = FishNoise.rewrite(FastTest.bytes(FishNoise.OWNER + ".class"), l);
+        assert out != null && FastTransform.verifyError(out, l) == null : "rewritten and verifies";
+        assert FishNoise.rewrite(out, l) == null : "twice";
+        assert FishNoise.rewrite(FastTest.bytes("zombie/GameWindow.class"), l) == null;
     }
 
     static void zoneCacheHitsOnSameSquare() {
