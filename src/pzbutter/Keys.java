@@ -74,6 +74,8 @@ final class Keys {
         r.key("hotsaveWarmup", FLAG, "false", CLIENT, false, "hotsaveWarmup: single player; right after the world loads, the map metadata, zone and animal zone serialisers run three times into a throwaway buffer, so the first hot save of the session does not run them cold.");
         r.key("animalLosFast", FLAG, "false", CLIENT, false, "animalLosFast: an animal's sight pass counts the zombies that cannot affect it (it does not flee zombies, or they are more than 10 squares away) and applies them in one step, in order, instead of one call each.");
         r.key("scriptParserParallel", FLAG, "false", CLIENT, false, "scriptParserParallel: with scriptParserFast, a few threads read the script files and strip and tokenize them ahead of the game's loading loop; a result is used only for text equal to what the game read.");
+        r.key("devWovenDump", FLAG, "false", CLIENT, false, "devWovenDump: trial (Plan 33 I3); at the first frame, saves the final bytes of the classes ZombieBuddy and PZ Butter change into Zomboid/pzbutter/woven/woven.jar.");
+        r.key("devWovenUse", FLAG, "false", CLIENT, false, "devWovenUse: trial; with woven.jar first on the class path (tools/woven_trial.py), those classes load from it and are not woven again. A jar that is out of date, or one this key did not ask for, stops the start.");
         r.key("logDedupe", FLAG, "false", CLIENT, false, "logDedupe: changes the log. A line printed again within 3 s is dropped and counted; one summary line per repeated line every 3 s.");
         r.free("#\n# Runtime.");
         r.key("luaGcNoop", FLAG, "false", CLIENT, false, "luaGcNoop: a mod's collectgarbage no longer forces a full collection. Off by default.");

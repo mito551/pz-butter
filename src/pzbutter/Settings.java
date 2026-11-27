@@ -62,6 +62,9 @@ public final class Settings {
 
     public static void load() { load(Dirs.settings()); }
 
+    /** The settings file in use, or null. */
+    static File file() { return file; }
+
     /**
      * Parses the file once per distinct content: loading the same bytes again (premain, then Main) keeps the parsed
      * values and the lookup memo. forcedOff is cleared either way.

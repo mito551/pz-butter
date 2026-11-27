@@ -200,7 +200,7 @@ final class ZbScanTest {
         Settings.load(SelfTest.write("enabled=true\nbootSampler=true\n"));   // the zbScanCache key cannot arm a site any more: the same sites under an armed key
         int n = 0;
         for (ZbTransform.Site s : ZbTransform.SITES) {
-            if (!s.key().equals("zbScanCache")) continue;
+            if (!s.key().startsWith("zbScanCache")) continue;
             var armed = new ZbTransform.Site(s.cls(), s.method(), s.desc(), "bootSampler", s.hook(), s.hookName());
             String cls = s.cls().replace('.', '/');
             byte[] out = new ZbTransform(List.of(armed)).transform(null, ClassLoader.getSystemClassLoader(), cls, null, null, ZbTransformTest.bytes(cls));
