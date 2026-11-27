@@ -17,6 +17,7 @@ final class SoundTest {
         cleanupRingIsStock();
         SoundPatches.cleanupGuard.on = false;
         cleanupRingRewrite();
+        hearingBoundNeverDropsAWinner();
         hearingAttenuationMatchesStockConstants();
         hearingAttenuationExactValues();
         fishMemoOncePerMinute();
@@ -243,6 +244,22 @@ final class SoundTest {
         assert out != null && FastTransform.verifyError(out, l) == null : "rewritten and verifies";
         assert WorldSounds.rewrite(out, l) == null : "no stock insert left";
         assert WorldSounds.rewrite(FastTest.bytes("zombie/GameWindow.class"), l) == null;
+    }
+
+    /** Whatever cannotBeat rules out would not have replaced the best: any attenuation the game can give, any volume. */
+    static void hearingBoundNeverDropsAWinner() {
+        java.util.Random r = new java.util.Random(6);
+        int pruned = 0;
+        for (int i = 0; i < 500_000; i++) {
+            int volume = r.nextInt(8) == 0 ? -r.nextInt(500) : r.nextInt(r.nextBoolean() ? 10 : 40_000_000);
+            float best = r.nextInt(4) == 0 ? -1000000f : r.nextInt(4) == 0 ? (float) volume : (r.nextFloat() - 0.1f) * 600f;
+            float att = r.nextInt(6) == 0 ? 1f : Math.max(Float.MIN_VALUE, r.nextFloat());
+            if (WorldSounds.cannotBeat(volume, best)) {
+                pruned++;
+                assert !((float) volume * att > best) : volume + " " + att + " " + best;
+            }
+        }
+        assert pruned > 1000 : pruned;
     }
 
     static void hearingAttenuationMatchesStockConstants() {

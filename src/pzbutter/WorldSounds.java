@@ -232,7 +232,7 @@ public final class WorldSounds {
             IsoRoom zombieRoom = null;
             for (int i = 0; i < list.size(); i++) {
                 WorldSound s = list.get(i);
-                if (s == null || !s.stressZombies || s.radius == 0) continue;
+                if (s == null || !s.stressZombies || s.radius == 0 || cannotBeat(s.volume, max)) continue;
                 float dsq = distanceToSquared(x, y, z * 3, s.x, s.y, s.z * 3);
                 float rad = (float) s.radius * hearing;
                 if (dsq > rad * rad) continue;
@@ -259,6 +259,12 @@ public final class WorldSounds {
         }
         return out.init(best, max);
     }
+
+    /**
+     * Branch and bound (Plan 33 H6): attenuation is at most 1, so a sound's pull is at most its volume, and only a strictly
+     * greater pull replaces the best. A negative volume gives no such bound.
+     */
+    static boolean cannotBeat(int volume, float best) { return volume >= 0 && (float) volume <= best; }
 
     /**
      * The per-sound attenuation factor of stock: 1 - (squared distance / rad^2), with z counted three times, and the
