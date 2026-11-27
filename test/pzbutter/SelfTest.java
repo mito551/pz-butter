@@ -57,6 +57,7 @@ public final class SelfTest {
         VehicleNearTest.run();
         StateMachineFieldTest.run();
         EcsSitesTest.run();
+        CondFastTest.run();
         ScriptTokensTest.run();
         JvmFlagsTest.run();
         ZombieMemoTest.run();
