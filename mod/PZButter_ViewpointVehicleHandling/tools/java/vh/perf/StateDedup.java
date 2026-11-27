@@ -12,7 +12,7 @@ public final class StateDedup {
     public static final Gate gate = new Gate("stateDedup");
     static final long KEEP_ALIVE_MS = 2000;
 
-    private record Sent(String state, long at) {}
+    private record Sent(String state, long at, int times) {}
 
     /** Cars leave the world: let them go. */
     private static final Map<Object, Sent> last = new WeakHashMap<>();
@@ -21,8 +21,10 @@ public final class StateDedup {
 
     public static synchronized String filter(Object car, String state, long nowMs) {
         Sent s = last.get(car);
-        if (s != null && s.state.equals(state) && nowMs >= s.at && nowMs - s.at < KEEP_ALIVE_MS) return null;
-        last.put(car, new Sent(state, nowMs));
+        boolean same = s != null && s.state.equals(state);
+        // twice before holding back: the server's 70 ms accept window can drop one send
+        if (same && s.times >= 2 && nowMs >= s.at && nowMs - s.at < KEEP_ALIVE_MS) return null;
+        last.put(car, new Sent(state, nowMs, same ? 2 : 1));
         return state;
     }
 }

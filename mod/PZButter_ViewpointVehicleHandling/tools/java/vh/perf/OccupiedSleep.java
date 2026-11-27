@@ -11,8 +11,8 @@ import zombie.vehicles.BaseVehicle;
  */
 public final class OccupiedSleep {
     public static final Gate gate = Gate.held("occupiedSleep");
-    /** Main thread only (advance runs there). */
-    public static boolean scanning;
+    /** The thread inside advance's sleep scan, else null: other threads' getDriver reads are never touched. */
+    public static Thread scanning;
 
     private OccupiedSleep() {}
 

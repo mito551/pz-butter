@@ -30,7 +30,8 @@ if [ "${1:-}" = "test" ] || [ "${1:-}" = "bench" ]; then
     java -ea -cp "$TEST_OUT:$OUT:$CP:$VH_JAR" VhGateTest
     # the advice woven by the real ZombieBuddy onto the target jar, in a plain JVM (agent self-attach)
     java -ea -Djdk.attach.allowAttachSelf=true -XX:+EnableDynamicAgentLoading --sun-misc-unsafe-memory-access=allow -cp "$TEST_OUT:$OUT:$CP:$VH_JAR" WeaveTest | grep -v '^\[ZB\]'
-    rm -rf "$TEST_OUT"
+    rm -rf "$TEST_OUT" "$OUT"
+    exit 0   # testing never rewrites the committed jar: build it with no argument
 fi
 
 (cd "$OUT" && jar cf "$JAR" .)
