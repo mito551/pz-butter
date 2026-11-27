@@ -19,6 +19,7 @@ final class StreamFastTest {
         voronoiBitIdentical();
         voronoiUnknownTypeStock();
         voronoiRewrite();
+        handOffSizedBySquares();
         gridWidthAutoOdd();
         gridWidthStockZero();
         shiftZeroGround();
@@ -53,6 +54,18 @@ final class StreamFastTest {
         assert !ChunkSlack.slackNow(3);
         ChunkSlack.ready = saved;
         SlackWork.uncapped();
+    }
+
+    /** chunkHandoffSlackWork: a big chunk is predicted big, a small one small. */
+    static void handOffSizedBySquares() {
+        assert ChunkSlack.QUEUE != null : "the queue inside the game's capped queue";
+        var s = new ChunkSlack.Sizes();
+        s.learn(1_500_000L, 0);
+        assert s.estimate(500) == 1_500_000L : "nothing sized yet: the whole estimate";
+        for (int i = 0; i < 60; i++) { s.learn(2_000_000L, 200); s.learn(20_000_000L, 2000); }   // 10 us a square, either size
+        long small = s.estimate(200), big = s.estimate(2000), mean = 11_000_000L;
+        assert Math.abs(small - (2_000_000L + mean) / 2) < 1_500_000L && Math.abs(big - (20_000_000L + mean) / 2) < 1_500_000L : small + " " + big;
+        assert big > 2 * small && s.estimate(0) >= big / 2 : "no squares known: the whole estimate";
     }
 
     static void gridWidthAutoOdd() {
