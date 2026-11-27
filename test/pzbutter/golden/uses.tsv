@@ -158,6 +158,7 @@ LoadPatches.LogoEnter	logoSkip
 LoadPatches.LotReadInt	lotReadFast
 LoadPatches.LotReadShort	lotReadFast
 LoadPatches.MaxTextureSize	textureCap
+LoadPatches.ParseTokens	scriptParserFast
 LoadPatches.ProgressLua	bootProgress
 LoadPatches.ProgressMod	bootProgress
 LoadPatches.ProgressScript	bootProgress

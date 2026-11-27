@@ -56,6 +56,7 @@ public final class SelfTest {
         CullSortKeyTest.run();
         VehicleNearTest.run();
         StateMachineFieldTest.run();
+        ScriptTokensTest.run();
         JvmFlagsTest.run();
         ZombieMemoTest.run();
         LuaVmTest.run();

@@ -120,6 +120,33 @@ public final class LoadPatches {
         } catch (Throwable t) { ScriptComments.guard.fail(t); return null; }
     }
 
+    public static Object onParseTokens(String s) {
+        if (!ScriptComments.guard.on || s == null || s.length() < STRIP_MIN_CHARS) return null;
+        try {
+            long t0 = System.nanoTime();
+            Object r = ScriptComments.tokens(s);
+            ScriptComments.count(System.nanoTime() - t0);
+            return r;
+        } catch (Throwable t) { ScriptComments.guard.fail(t); return null; }
+    }
+
+    @Patch(className = "zombie.scripting.ScriptParser", methodName = "parseTokens")
+    @Uses({"scriptParserFast"})
+    public static class ParseTokens {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.Argument(0) String s, @Patch.Local("v") Object v) {
+            try {
+                v = LoadPatches.onParseTokens(s);
+                return v != null;
+            } catch (Throwable t) { ScriptComments.guard.fail(t); return false; }
+        }
+
+        @Patch.OnExit
+        public static void exit(@Patch.Return(readOnly = false) java.util.ArrayList<String> ret, @Patch.Local("v") Object v) {
+            if (v != null) ret = (java.util.ArrayList<String>) v;
+        }
+    }
+
     @Patch(className = "zombie.scripting.ScriptParser", methodName = "stripComments")
     @Uses({"scriptParserFast"})
     public static class StripComments {
