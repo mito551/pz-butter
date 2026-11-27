@@ -80,7 +80,10 @@ public final class Patches {
     public static class CardsInto {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self, @Patch.Argument(0) Object scene, @Patch.Argument(1) int mesh) {
-            if (!CardGate.gate.on) return false;
+            if (!CardGate.gate.on) {
+                try { LightSplit.count(self); } catch (Throwable t) { LightSplit.gate.off("card counter: " + t); }
+                return false;
+            }
             try { return CardGate.into(self, scene, mesh); }
             catch (Throwable t) { CardGate.gate.off("cannot resolve or run: " + t); return false; }
         }
@@ -113,5 +116,69 @@ public final class Patches {
                 return AnimalHold.enabled() && self.getClass().getName().equals("zombie.characters.animals.IsoAnimal") && AnimalHold.skip(self, culled);
             } catch (Throwable t) { AnimalHold.gate.fail(t); return false; }
         }
+    }
+
+    /** LightSplit (held): the seven snapshot calls of Viewpoint's lights part. */
+    @Patch(className = "viewpoint.light.Lights", methodName = "snapshot")
+    public static class LampsSnapshot {
+        @Patch.OnEnter
+        public static void enter() { try { LightSplit.begin(0); } catch (Throwable t) { LightSplit.gate.fail(t); } }
+
+        @Patch.OnExit
+        public static void exit() { try { LightSplit.end(0); } catch (Throwable t) { LightSplit.gate.fail(t); } }
+    }
+
+    @Patch(className = "viewpoint.light.FloorPlans", methodName = "snapshot")
+    public static class FloorPlansSnapshot {
+        @Patch.OnEnter
+        public static void enter() { try { LightSplit.begin(1); } catch (Throwable t) { LightSplit.gate.fail(t); } }
+
+        @Patch.OnExit
+        public static void exit() { try { LightSplit.end(1); } catch (Throwable t) { LightSplit.gate.fail(t); } }
+    }
+
+    @Patch(className = "viewpoint.light.Torches", methodName = "snapshot")
+    public static class TorchesSnapshot {
+        @Patch.OnEnter
+        public static void enter() { try { LightSplit.begin(2); } catch (Throwable t) { LightSplit.gate.fail(t); } }
+
+        @Patch.OnExit
+        public static void exit() { try { LightSplit.end(2); } catch (Throwable t) { LightSplit.gate.fail(t); } }
+    }
+
+    @Patch(className = "viewpoint.light.Headlights", methodName = "snapshot")
+    public static class HeadlightsSnapshot {
+        @Patch.OnEnter
+        public static void enter() { try { LightSplit.begin(3); } catch (Throwable t) { LightSplit.gate.fail(t); } }
+
+        @Patch.OnExit
+        public static void exit() { try { LightSplit.end(3); } catch (Throwable t) { LightSplit.gate.fail(t); } }
+    }
+
+    @Patch(className = "viewpoint.world.Flames", methodName = "snapshot")
+    public static class FlamesSnapshot {
+        @Patch.OnEnter
+        public static void enter() { try { LightSplit.begin(4); } catch (Throwable t) { LightSplit.gate.fail(t); } }
+
+        @Patch.OnExit
+        public static void exit() { try { LightSplit.end(4); } catch (Throwable t) { LightSplit.gate.fail(t); } }
+    }
+
+    @Patch(className = "viewpoint.world.Blood", methodName = "snapshot")
+    public static class BloodSnapshot {
+        @Patch.OnEnter
+        public static void enter() { try { LightSplit.begin(5); } catch (Throwable t) { LightSplit.gate.fail(t); } }
+
+        @Patch.OnExit
+        public static void exit() { try { LightSplit.end(5); } catch (Throwable t) { LightSplit.gate.fail(t); } }
+    }
+
+    @Patch(className = "viewpoint.light.Daylight", methodName = "snapshot")
+    public static class DaylightSnapshot {
+        @Patch.OnEnter
+        public static void enter() { try { LightSplit.begin(6); } catch (Throwable t) { LightSplit.gate.fail(t); } }
+
+        @Patch.OnExit
+        public static void exit() { try { LightSplit.end(6); } catch (Throwable t) { LightSplit.gate.fail(t); } }
     }
 }

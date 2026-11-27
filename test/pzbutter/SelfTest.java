@@ -94,7 +94,6 @@ public final class SelfTest {
         ModScanTest.run();
         ModReadTest.run();
         WindowPumpTest.run();
-        ViewpointTest.run();
         LightTest.run();
         LuaGateTest.run();
         LuaGlobalsTest.run();

@@ -9,7 +9,38 @@ public class GateTest {
         cardGate();
         animalHold();
         keepChunks();
+        lightSplit();
         System.out.println("GateTest ok");
+    }
+
+    /** The held per-minute report (-Dpzbutter.vp.partsSum): the light split and the card counter. */
+    static void lightSplit() {
+        assert !LightSplit.gate.on : "held without its property";
+        LightSplit.gate.on = true;
+        long[] now = {0};
+        java.util.List<String> lines = new java.util.ArrayList<>();
+        LightSplit.clock = () -> now[0];
+        LightSplit.sink = lines::add;
+        LightSplit.reset();
+        // two frames: lamps 2 ms then 1 ms, daylight 5 ms once; lamps (slot 0) is the first call of a frame
+        LightSplit.begin(0); now[0] = 2_000_000; LightSplit.end(0);
+        LightSplit.begin(6); now[0] = 7_000_000; LightSplit.end(6);
+        LightSplit.begin(0); now[0] = 8_000_000; LightSplit.end(0);
+        LightSplit.cards(10, 4);
+        assert lines.isEmpty() : "nothing before the minute ends";
+        now[0] = 60_100_000_000L;
+        LightSplit.begin(0);   // the frame that ends the window prints it first
+        assert lines.size() == 4 : lines;
+        assert lines.get(0).contains("60 s") && lines.get(0).contains("2 frames") : lines.get(0);
+        assert lines.get(1).contains("lamps avg 1.50 ms worst 2.00 ms") : lines.get(1);
+        assert lines.get(2).contains("daylight avg 5.00 ms worst 5.00 ms") : lines.get(2);
+        assert lines.get(3).contains("5.0 added per frame, 2.0 of them in the corpse view (60 % off screen)") : lines.get(3);
+        // the new window started with that frame; a backward clock never counts negative
+        now[0] -= 1_000_000; LightSplit.end(0);
+        lines.clear();
+        now[0] += 61_000_000_000L; LightSplit.begin(0);
+        assert lines.size() == 2 && lines.get(1).contains("lamps avg 0.00") : lines;
+        LightSplit.gate.on = false;
     }
 
     static void luaGate() {

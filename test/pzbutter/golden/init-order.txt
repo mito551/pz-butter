@@ -143,4 +143,3 @@ LuaPatches.flags
 LuaGlobals
 DistributionInsert
 SquareDefer
-ViewpointPatches

@@ -12,10 +12,10 @@ import zombie.iso.objects.IsoDeadBody;
 /**
  * V3 / P6. BodyCards.into adds one card per body of every candidate chunk each frame with no view test; the models of the same bodies go through
  * CorpseView.sees. Here the card loop asks CorpseView.sees too and leaves out a body that fails it. Held: OFF unless the JVM property
- * pzbutter.vp.vpCards=true, until the counter of the viewpointPartsSum key shows how many cards are off screen (plan V3, TODO 4.38) and the picture
+ * pzbutter.vp.vpCards=true, until the card counter of LightSplit (-Dpzbutter.vp.partsSum=true, with this off) shows how many cards are off screen (plan V3) and the picture
  * is checked (no card pop-in at the screen edge; the same cards go in the same order, so the SceneData sort is unchanged).
  * Order checked (0.1.7): ChunkCache.update calls Corpses.begin (which sets the CorpseView camera) before DrawList.start, and DrawList.finish (which runs into) comes later in the frame.
- * Measuring: with vpCards on, the core counter on the same method may not run (advice order between the two jars is not fixed); measure with it off.
+ * Measuring: LightSplit counts cards only while this is off.
  */
 public final class CardGate {
     private CardGate() {}
