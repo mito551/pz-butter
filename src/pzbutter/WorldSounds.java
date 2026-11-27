@@ -20,8 +20,99 @@ import zombie.network.GameServer;
  * Plan 4 world sounds: worldSoundCleanupFast (WorldSoundManager.update), hearingHoist (getBiggestSoundZomb) and the
  * worldSoundFast fish memo (FishSchoolManager.addSoundNoise). Main thread for update; the other two may run anywhere.
  */
-final class WorldSounds {
+public final class WorldSounds {
     private WorldSounds() {}
+
+    // ---- the expiry ring (Plan 33 H5) ----
+
+    /** A new sound's life: it reaches 0 on its 16th countdown, and the update after that sweeps it. */
+    static final int LIFE = 16;
+    @SuppressWarnings("unchecked")
+    private static final java.util.ArrayList<java.util.ArrayList<WorldSound>>[] ring = new java.util.ArrayList[LIFE + 1];
+    static {
+        for (int i = 0; i < ring.length; i++) ring[i] = new java.util.ArrayList<>();
+    }
+    /** Updates finished since start. */
+    private static long ticks;
+    /** A sound reached a chunk list with another life: expiries no longer come in insert order, so every sweep is full again. */
+    static boolean uneven;
+
+    /** Stands where addSound called {@code chunk.soundList.add(sound)}: also notes the list for the update that will sweep it. */
+    @SuppressWarnings("unchecked")
+    public static boolean chunkAdd(java.util.ArrayList<?> list, Object sound) {
+        boolean added = ((java.util.ArrayList<Object>) list).add(sound);
+        if (SoundPatches.cleanupGuard.on) {
+            try { note((java.util.ArrayList<WorldSound>) list, (WorldSound) sound); }
+            catch (Throwable t) { SoundPatches.cleanupGuard.fail(t); }
+        }
+        return added;
+    }
+
+    static synchronized void note(java.util.ArrayList<WorldSound> list, WorldSound sound) {
+        if (sound.life != LIFE) uneven = true;
+        var slot = ring[(int) ((ticks + LIFE) % ring.length)];
+        if (slot.isEmpty() || slot.get(slot.size() - 1) != list) slot.add(list);
+    }
+
+    /**
+     * Start of an update: with trim, drops the dead sounds of every list whose sounds die now. Every list that took a sound is
+     * visited exactly when that sound is due, and lives are equal, so a list's dead sounds are always its first ones.
+     */
+    static synchronized void expireDue(boolean trim) {
+        var slot = ring[(int) (ticks % ring.length)];
+        if (trim) for (var list : slot) trimDead(list);
+        slot.clear();
+    }
+
+    static synchronized void tick() { ticks++; }
+
+    /** Removes the leading null and expired entries, stopping at the first live one. */
+    static void trimDead(java.util.ArrayList<WorldSound> list) {
+        int n = list.size(), d = 0;
+        while (d < n && (list.get(d) == null || list.get(d).life <= 0)) d++;
+        if (d > 0) list.subList(0, d).clear();
+    }
+
+    static final String OWNER = "zombie/WorldSoundManager";
+
+    /** Null unless addSound adds to a chunk's sound list in exactly one place. */
+    static byte[] rewrite(byte[] classFile, ClassLoader loader) {
+        var m = java.lang.classfile.ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(OWNER)) return null;
+        int sites = 0;
+        for (var x : m.methods()) {
+            if (!x.methodName().equalsString("addSound") || x.code().isEmpty()) continue;
+            boolean chunkList = false;
+            for (var e : x.code().get()) {
+                if (isChunkList(e)) chunkList = true;
+                else if (chunkList && isListAdd(e)) { sites++; chunkList = false; }
+            }
+        }
+        if (sites != 1) return null;
+        return WorkerTransform.classFile(loader).transformClass(m, java.lang.classfile.ClassTransform.transformingMethodBodies(
+            x -> x.methodName().equalsString("addSound"),
+            java.lang.classfile.CodeTransform.ofStateful(() -> new java.lang.classfile.CodeTransform() {
+                boolean chunkList;
+                @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) {
+                    if (isChunkList(e)) chunkList = true;
+                    if (chunkList && isListAdd(e)) {
+                        chunkList = false;
+                        cb.invokestatic(java.lang.constant.ClassDesc.of("pzbutter.WorldSounds"), "chunkAdd", java.lang.constant.MethodTypeDesc.of(
+                            java.lang.constant.ConstantDescs.CD_boolean, java.lang.constant.ClassDesc.of("java.util.ArrayList"), java.lang.constant.ConstantDescs.CD_Object));
+                    } else cb.with(e);
+                }
+            })));
+    }
+
+    private static boolean isChunkList(java.lang.classfile.CodeElement e) {
+        return e instanceof java.lang.classfile.instruction.FieldInstruction f && f.owner().asInternalName().equals("zombie/iso/IsoChunk")
+            && f.name().equalsString("soundList");
+    }
+
+    private static boolean isListAdd(java.lang.classfile.CodeElement e) {
+        return e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.owner().asInternalName().equals("java/util/ArrayList")
+            && i.name().equalsString("add") && i.type().equalsString("(Ljava/lang/Object;)Z");
+    }
 
     /** Set by an expired sound's countdown; the next update sweeps the chunks before it releases that sound. */
     private static boolean sweepNeeded;
@@ -41,6 +132,9 @@ final class WorldSounds {
     /** Test hook: a fresh state. */
     static void resetForTest() {
         sweepNeeded = false;
+        uneven = false;
+        ticks = 0;
+        for (var slot : ring) slot.clear();
         synchronized (fishMemo) {
             fishMemo.clear();
             fishMinute = Long.MIN_VALUE;
@@ -60,7 +154,10 @@ final class WorldSounds {
      */
     static void update() {
         WorldSoundManager m = WorldSoundManager.instance;
-        if (!GameServer.server && needsChunkSweep()) {
+        // the ring only knows the sounds that came through the rewritten addSound
+        boolean ringed = FastTransform.applied.contains(SoundPatches.cleanupGuard.name + "|" + OWNER) && !uneven;
+        synchronized (m.soundList) { expireDue(ringed && !GameServer.server); }
+        if (!GameServer.server && !ringed && needsChunkSweep()) {
             int players = IsoPlayer.numPlayers;
             IsoCell cell = IsoWorld.instance.currentCell;
             synchronized (m.soundList) {   // the lock updateSounds takes per chunk, once for the sweep
@@ -95,6 +192,7 @@ final class WorldSounds {
             list.subList(keep, n).clear();
         }
         afterCountdown(expired);
+        tick();
     }
 
     /** What IsoChunk.updateSounds leaves (it removes null and expired entries one by one), in one order-keeping pass. */

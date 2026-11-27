@@ -13,6 +13,10 @@ final class SoundTest {
         soundKeysOffByDefault();
         cleanupSweepsBeforeRelease();
         cleanupCompactionIsStock();
+        SoundPatches.cleanupGuard.on = true;
+        cleanupRingIsStock();
+        SoundPatches.cleanupGuard.on = false;
+        cleanupRingRewrite();
         hearingAttenuationMatchesStockConstants();
         hearingAttenuationExactValues();
         fishMemoOncePerMinute();
@@ -194,6 +198,51 @@ final class SoundTest {
             assert got.size() == want.size() : run;
             for (int i = 0; i < got.size(); i++) assert got.get(i) == want.get(i) : run;
         }
+    }
+
+    /**
+     * Random sounds into random chunk lists over many updates: after each update's sweep, the ring has left every list exactly as
+     * a stock sweep of all lists would (the model: same countdown, remove everything dead).
+     */
+    static void cleanupRingIsStock() {
+        WorldSounds.resetForTest();
+        java.util.Random r = new java.util.Random(17);
+        java.util.List<java.util.ArrayList<zombie.WorldSoundManager.WorldSound>> chunks = new java.util.ArrayList<>(), model = new java.util.ArrayList<>();
+        for (int i = 0; i < 12; i++) { chunks.add(new java.util.ArrayList<>()); model.add(new java.util.ArrayList<>()); }
+        java.util.List<zombie.WorldSoundManager.WorldSound> live = new java.util.ArrayList<>();
+        int removed = 0;
+        for (int update = 0; update < 3000; update++) {
+            for (int k = r.nextInt(10) < 7 ? 0 : 1 + r.nextInt(4); k > 0; k--) {
+                zombie.WorldSoundManager.WorldSound w = new zombie.WorldSoundManager.WorldSound();
+                w.life = WorldSounds.LIFE;
+                live.add(w);
+                for (int c = r.nextInt(3); c >= 0; c--) {
+                    int at = r.nextInt(chunks.size());
+                    assert WorldSounds.chunkAdd(chunks.get(at), w);
+                    model.get(at).add(w);
+                }
+            }
+            WorldSounds.expireDue(true);
+            for (var list : model) { int before = list.size(); list.removeIf(w -> w.life <= 0); removed += before - list.size(); }
+            assert chunks.equals(model) : "update " + update;
+            for (var w : live) w.life--;
+            live.removeIf(w -> w.life < 0);
+            WorldSounds.tick();
+        }
+        assert removed > 1000 && !WorldSounds.uneven : removed;
+        zombie.WorldSoundManager.WorldSound odd = new zombie.WorldSoundManager.WorldSound();
+        odd.life = 5;
+        WorldSounds.chunkAdd(chunks.get(0), odd);
+        assert WorldSounds.uneven : "another life: back to the full sweep";
+        WorldSounds.resetForTest();
+    }
+
+    static void cleanupRingRewrite() {
+        ClassLoader l = ClassLoader.getSystemClassLoader();
+        byte[] out = WorldSounds.rewrite(FastTest.bytes("zombie/WorldSoundManager.class"), l);
+        assert out != null && FastTransform.verifyError(out, l) == null : "rewritten and verifies";
+        assert WorldSounds.rewrite(out, l) == null : "no stock insert left";
+        assert WorldSounds.rewrite(FastTest.bytes("zombie/GameWindow.class"), l) == null;
     }
 
     static void hearingAttenuationMatchesStockConstants() {
