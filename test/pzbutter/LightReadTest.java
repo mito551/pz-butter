@@ -15,6 +15,36 @@ final class LightReadTest {
         groupsRunOnceEffectsInSerialOrder();
         scratchIsPrivateInsideATask();
         failureFinishesSerially();
+        checkAsksSampledSquaresAgain();
+    }
+
+    /** devLightingReadCheck: 1 read in 16 is asked again alone after the batch; a different answer counts. */
+    private static void checkAsksSampledSquaresAgain() {
+        var was = LightRead.stock;
+        boolean wasOn = LightRead.check;
+        int[] changed = {-1};
+        LightRead.stock = (p, x, y, z, into) -> { into[0] = x; into[1] = x == changed[0] ? 1 : 0; return true; };
+        try {
+            LightRead.check = true;
+            for (int wrong : new int[] {-1, 16}) {
+                LightRead.checked = LightRead.mismatches = 0;
+                var q = new LightRead.Queue();
+                for (int i = 0; i < 40; i++) q.add(i, "chunk");
+                int[] scratch = new int[43];
+                java.util.Arrays.fill(scratch, 7);   // stale entries from another square must not count
+                q.<Integer>drain(i -> LightRead.lighting(0, i, 0, 32, LightRead.ints(scratch)), (n, task) -> {
+                    for (int k = 0; k < n; k++) task.accept(k);
+                    changed[0] = wrong;   // what the library says afterwards
+                }, (who, a) -> {});
+                check(LightRead.checked == 3, "squares 0, 16 and 32 of 40: " + LightRead.checked);
+                check(LightRead.mismatches == (wrong < 0 ? 0 : 1), "mismatches: " + LightRead.mismatches);
+                changed[0] = -1;
+            }
+            LightRead.check = false;
+            LightRead.checked = 0;
+            LightRead.lighting(0, 1, 2, 3, new int[43]);
+            check(LightRead.checked == 0, "off: only the game's own call");
+        } finally { LightRead.stock = was; LightRead.check = wasOn; }
     }
 
     private static List<String> calls(byte[] cf, String method) {

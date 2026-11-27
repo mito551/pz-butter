@@ -39,6 +39,7 @@ final class LightChecks {
         WorldPatches.fpsGuard.on = Settings.enabled && lightingFps > 0;
         LightQueue.init();
         LightRead.guard.arm();
+        LightRead.check = Settings.flag("devLightingReadCheck");
         RenderTopUp.init();
         ZoomRetain.init();
         TranslucentOrder.init();

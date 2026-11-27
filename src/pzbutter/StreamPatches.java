@@ -212,7 +212,7 @@ public final class StreamPatches {
         streamNextNs = nowNs + MINUTE_NS;
         if (hotsave && ancillaryRan + ancillarySkipped > 0) Log.say("hotsave: " + ancillaryRan + " ancillary saves, " + ancillarySkipped + " skipped");
         if (HotSaveStages.runs > 0) Log.say(HotSaveStages.line());
-        if (light && LightRead.passes > 0) Log.say("lightingReadParallel: " + LightRead.reads + " squares in " + LightRead.passes + " passes on " + FrameBatch.width() + " threads");
+        if (light && LightRead.passes > 0) Log.say("lightingReadParallel: " + LightRead.reads + " squares in " + LightRead.passes + " passes on " + FrameBatch.width() + " threads" + (LightRead.check ? "; check: " + LightRead.mismatches + " of " + LightRead.checked + " differ" : ""));
         if (pacing) {
             long j = ChunkPacer.joins;
             String line = ChunkPacer.drain();

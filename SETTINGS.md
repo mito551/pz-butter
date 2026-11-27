@@ -483,6 +483,7 @@ Inspired by Lugli - Optimizations and Lugli - Fast Loading.
 | `windSwayAutoTreeDetail` | WS-2 for the PZButter_WindSway mod (on by default): samples Butter Smooth Frames's GPU frame time and lowers Wind Sway's tree detail (and restores it) when the GPU stays above or below target. Butter Smooth Frames is the data source; Wind Sway applies it. |
 | `devChunkDump` | Diagnostic. Once per world, 3 s after the chunk queue is empty and the streamer idle, writes one line `x y z flags` per loaded square (collision, path, sight, roof flags as hex) to `Zomboid/pzbutter/chunkdump-p<parallel>w<workers>.out`. Diff the files of two runs on one save and spawn to prove `parallel` changes no chunk data. Off by default. |
 | `devTlOrderCheck` | Diagnostic: every mask-built order is compared with the stock order and logs the first 10 differences. Off by default. |
+| `devLightingReadCheck` | Diagnostic with `lightingReadParallel`: 1 square in 16 is read again on the game thread and differences are logged. Off by default. |
 | `devGlStateCheck` | Diagnostic with weatherNoGlGet: also asks the driver and logs the first 10 disagreements. Off by default. |
 | `devOcclusionCountCheck` | Diagnostic with occlusionCountParallel: each batch count is made again in the stock place and compared; the first 10 differences are logged. Off by default. |
 | `devSchedCheck` | Diagnostic: recomputes every object's scheduler level on the game thread and counts differences (0 expected). Off by default. |

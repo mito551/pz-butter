@@ -41,6 +41,8 @@ public final class LightRead {
         int[] arg = new int[16];
         int effects;
         int[] ints;
+        int reads;                                          // native reads in this task, for the check's sample
+        final java.util.ArrayList<Sample> samples = new java.util.ArrayList<>();
 
         void effect(Object o, int a) {
             if (effects == who.length) { who = java.util.Arrays.copyOf(who, effects * 2); arg = java.util.Arrays.copyOf(arg, effects * 2); }
@@ -64,6 +66,8 @@ public final class LightRead {
                 if (groups == g.length) g = java.util.Arrays.copyOf(g, groups * 2);
                 if (g[groups] == null) g[groups] = new Group();
                 g[groups].from = g[groups].to = n;
+                g[groups].reads = 0;
+                g[groups].samples.clear();
                 g[groups++].effects = 0;
                 lastKey = key;
             }
@@ -99,6 +103,7 @@ public final class LightRead {
                     Group gr = g[k];
                     for (int i = 0; i < gr.effects; i++) { effect.apply(gr.who[i], gr.arg[i]); gr.who[i] = null; }
                     gr.effects = 0;
+                    if (!gr.samples.isEmpty()) recheck(gr.samples);
                 }
                 // a square already read is up to date and returns at once; the ones the failed task missed are read now
                 if (failed) for (int i = 0; i < n; i++) read.accept((S) items[i]);
@@ -134,6 +139,46 @@ public final class LightRead {
         if (gr == null) return shared;
         if (gr.ints == null || gr.ints.length != shared.length) gr.ints = new int[shared.length];
         return gr.ints;
+    }
+
+    // ---- devLightingReadCheck ----
+
+    /** One square in this many has its native answer kept by its task and asked again on the game thread after the batch. */
+    static final int SAMPLE = 16;
+    static boolean check;
+    static long checked, mismatches;
+
+    private record Sample(int player, int x, int y, int z, int[] ints, boolean answer) {}
+
+    interface Native { boolean get(int player, int x, int y, int z, int[] into); }
+
+    static Native stock = zombie.iso.LightingJNI::getSquareLighting;
+
+    /** In place of the game's getSquareLighting call. A sampled call starts from a zeroed array, so unwritten entries compare equal. */
+    public static boolean lighting(int player, int x, int y, int z, int[] into) {
+        Group gr = check && batching ? TASK.get() : null;
+        if (gr == null || gr.reads++ % SAMPLE != 0) return stock.get(player, x, y, z, into);
+        java.util.Arrays.fill(into, 0);
+        boolean answer = stock.get(player, x, y, z, into);
+        gr.samples.add(new Sample(player, x, y, z, into.clone(), answer));
+        return answer;
+    }
+
+    /** Game thread, after the batch: the same squares asked again, alone. */
+    private static void recheck(java.util.List<Sample> samples) {
+        try {
+            for (Sample s : samples) {
+                int[] again = new int[s.ints.length];
+                boolean answer = stock.get(s.player, s.x, s.y, s.z, again);
+                checked++;
+                if ((answer != s.answer || !java.util.Arrays.equals(again, s.ints)) && mismatches++ < 10)
+                    Log.say("devLightingReadCheck: square " + s.x + "," + s.y + "," + s.z + " read differently on a worker (" + mismatches + " of " + checked + ")");
+            }
+        } catch (Throwable t) {
+            check = false;
+            Log.say("devLightingReadCheck off: " + t);
+        }
+        samples.clear();
     }
 
     private static final Queue QUEUE = new Queue();
@@ -206,6 +251,8 @@ public final class LightRead {
                     cb.invokestatic(SELF, "roomSeen", MethodTypeDesc.of(ConstantDescs.CD_void, ISQ, ConstantDescs.CD_int));
                 else if (e instanceof InvokeInstruction i && isMeta(i))
                     cb.invokestatic(SELF, "squareSeen", MethodTypeDesc.of(ConstantDescs.CD_void, ClassDesc.of("zombie.meta.Meta"), ISQ));
+                else if (e instanceof InvokeInstruction i && isLighting(i))
+                    cb.invokestatic(SELF, "lighting", i.typeSymbol());
                 else {
                     cb.with(e);
                     if (e instanceof FieldInstruction f && isScratch(f))
@@ -220,6 +267,10 @@ public final class LightRead {
 
     private static boolean isMeta(InvokeInstruction i) {
         return i.owner().asInternalName().equals("zombie/meta/Meta") && i.name().stringValue().equals("dealWithSquareSeen");
+    }
+
+    private static boolean isLighting(InvokeInstruction i) {
+        return i.owner().asInternalName().equals("zombie/iso/LightingJNI") && i.name().stringValue().equals("getSquareLighting");
     }
 
     private static boolean isScratch(FieldInstruction f) {
