@@ -32,6 +32,41 @@ final class LuaTickScanTest {
         scanPinsHandlerEveryFrame();
         scanFileLocalHelpers();
         scanVerdictFollowsFunction();
+        scanModuleTables();
+        scanBudgetIsAFailure();
+    }
+
+    /** The common mod shapes: a local module table, a nested global table, and a table held in a register first. */
+    static void scanModuleTables() {
+        try {
+            ENV.rawset("isKeyDown", (se.krka.kahlua.vm.JavaFunction) (cf, n) -> 0);
+            define("PzbMod = { sub = { deeper = {} } } function PzbMod.sub.deeper.read() isKeyDown(1) end function PzbMod.sub.plain() end");
+            for (String src : new String[] {
+                    "local M = {} function M.update() isKeyDown(1) end return function() M.update() end",
+                    "local M = {} function M:update() isKeyDown(1) end return function() M:update() end",
+                    "return function() PzbMod.sub.deeper.read() end",
+                    "return function() local m = PzbMod.sub; local d = m.deeper; d.read(1, 2) end",
+                    "local S = PzbMod.sub return function() return S.deeper.read() end"}) {
+                Object[] r = KT.pcall(compile(src), new Object[0]);
+                assert LuaTickScan.scan((LuaClosure) r[1], ALL) != null : src;
+            }
+            for (String src : new String[] {
+                    "local M = {} function M.update() end function M.keys() isKeyDown(1) end return function() M.update() end",
+                    "return function() PzbMod.sub.plain() end",
+                    "return function(t) local m = PzbMod.sub; m = t; m.deeper.read() end"}) {
+                Object[] r = KT.pcall(compile(src), new Object[0]);
+                assert LuaTickScan.scan((LuaClosure) r[1], ALL) == null : "not called, or not known: " + src;
+            }
+        } finally { ENV.rawset("isKeyDown", null); ENV.rawset("PzbMod", null); }
+    }
+
+    /** More functions than the scan will walk: the answer is unknown, so the handler stays every frame. */
+    static void scanBudgetIsAFailure() {
+        StringBuilder many = new StringBuilder("return function() local t = {");
+        for (int i = 0; i <= LuaTickScan.MAX_PROTOS; i++) many.append("function() end,");
+        Object[] r = KT.pcall(compile(many.append("} end").toString()), new Object[0]);
+        String why = LuaTickScan.scan((LuaClosure) r[1], ALL);
+        assert why != null && why.startsWith("scan failed") : why;
     }
 
     static void scanFileLocalHelpers() {
