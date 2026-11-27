@@ -158,6 +158,7 @@ final class Rewrites {
         ALL.add(new R("noLoadingScreen", BootRewrites.GLS, false, BootRewrites::blackFrame));
         ALL.add(new R("noLoadingScreen", BootRewrites.INGAME, false, BootRewrites::noFade));
         ALL.add(new R("noLoadingScreen", BootRewrites.GW, false, BootRewrites::noLoadTick));
+        ALL.add(new R("noLoadingScreen", "zombie/iso/LightingJNI", false, BootRewrites::litCount));
         ALL.add(new R("itemParamSwitch", BootRewrites.ITEM, false, BootRewrites::itemParam));
         ALL.add(new R("mipmapArrays", BootRewrites.IMAGEDATA, false, BootRewrites::mipmaps));
         ALL.add(new R("luaPrecompile", BootRewrites.LUACOMP, false, BootRewrites::precompileLoad));

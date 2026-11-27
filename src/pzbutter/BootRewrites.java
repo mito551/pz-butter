@@ -399,6 +399,37 @@ final class BootRewrites {
         return seen[0] == 1 ? out : null;
     }
 
+    /**
+     * E19, Plan 33 I1: LightingJNI.update's store of lightingNeverDone (right after chunkLightingDone) goes through BootFast.litStore,
+     * which counts it; the counts start with the method and are judged before its first stateEndUpdate.
+     */
+    static byte[] litCount(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals("zombie/iso/LightingJNI")) return null;
+        ClassDesc bf = ClassDesc.of("pzbutter.BootFast");
+        MethodTypeDesc none = MethodTypeDesc.of(ConstantDescs.CD_void);
+        int[] seen = new int[3];   // starts, stores, passes
+        boolean[] done = {false};
+        java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
+            @Override public void atStart(java.lang.classfile.CodeBuilder cb) { seen[0]++; cb.invokestatic(bf, "litBegin", none); }
+            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) {
+                if (e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.name().equalsString("chunkLightingDone")) done[0] = true;
+                else if (done[0] && e instanceof java.lang.classfile.instruction.ArrayStoreInstruction a && a.opcode() == java.lang.classfile.Opcode.BASTORE) {
+                    done[0] = false;
+                    seen[1]++;
+                    cb.invokestatic(bf, "litStore", MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_boolean.arrayType(), ConstantDescs.CD_int, ConstantDescs.CD_boolean));
+                    return;
+                } else if (seen[2] == 0 && e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.name().equalsString("stateEndUpdate")) {
+                    seen[2]++;
+                    cb.invokestatic(bf, "litPass", none);
+                }
+                cb.with(e);
+            }
+        };
+        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("update") && x.methodType().equalsString("()V"), ct));
+        return seen[0] == 1 && seen[1] == 1 && seen[2] == 1 ? out : null;
+    }
+
     /** E19 (3/3): GameWindow.logic ends the lighting boost after its pump. */
     static byte[] noLoadTick(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);

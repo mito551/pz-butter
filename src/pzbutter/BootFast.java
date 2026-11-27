@@ -493,7 +493,7 @@ public final class BootFast {
         return done && playerCreated && (!newGame || introTime >= 33.0f || tutorial || (noIntro && !multiplayer()));
     }
 
-    /** IngameState.enter's UIManager.FadeIn(0.35): the fade is cancelled and the lighting thread runs at 240 fps for three seconds. */
+    /** IngameState.enter's UIManager.FadeIn(0.35): the fade is cancelled and the lighting thread runs at 240 fps until the world is lit, three seconds at most. */
     public static void worldFadeIn(double seconds) {
         zombie.ui.UIManager.FadeIn(seconds);
         if (!noLoad || multiplayer()) return;
@@ -512,6 +512,32 @@ public final class BootFast {
     public static void noLoadTick() {
         if (boostUntilNs != 0 && System.nanoTime() >= boostUntilNs) endBoost();
     }
+
+    // Game thread, inside LightingJNI.update: the flags its own loop writes are counted, so nothing is scanned a second time.
+    private static int litChunks, unlitChunks;
+
+    public static void litBegin() { litChunks = unlitChunks = 0; }
+
+    /** In place of the store to IsoChunk.lightingNeverDone[player]. */
+    public static void litStore(boolean[] neverDone, int player, boolean value) {
+        neverDone[player] = value;
+        if (boostUntilNs != 0) {
+            if (value) unlitChunks++;
+            else litChunks++;
+        }
+    }
+
+    /** The end of a lighting pass. */
+    public static void litPass() {
+        if (boostUntilNs == 0) return;
+        try {
+            if (worldLit(litChunks, unlitChunks, zombie.iso.IsoChunkMap.chunkGridWidth)) endBoost();
+        } catch (Throwable t) {
+            Log.say("no loading screen: " + t);   // the three-second end still applies
+        }
+    }
+
+    static boolean worldLit(int lit, int unlit, int gridWidth) { return unlit == 0 && gridWidth > 0 && lit * 4 >= gridWidth * gridWidth * 3; }
 
     static void endBoost() {
         boostUntilNs = 0;
