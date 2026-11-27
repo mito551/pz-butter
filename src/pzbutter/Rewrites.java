@@ -112,6 +112,8 @@ final class Rewrites {
         ALL.add(new R("entityUpdateParallel", "zombie/Lua/LuaEventManager", false, PipeRewrites::eventCapture));
         ALL.add(new R("luaListenerGate", PipeRewrites.EVENTS, false, ListenerGate::rewrite));   // after the capture, so it comes first
         ALL.add(new R("luaErrorThrottle", LuaErrorThrottle.THREAD, false, LuaErrorThrottle::rewriteThread));
+        ALL.add(new R("mapObjectsFast", MapGate.OBJECTS, false, MapGate::rewrite));
+        ALL.add(new R("mapObjectsFast", MapGate.SPRITE, true, MapGate::stamps));
         ALL.add(new R("driveLookSmooth", CameraPixels.CAMERA, false, CameraPixels::rewrite));
         ALL.add(new R("luaErrorThrottle", LuaErrorThrottle.LOGGER, false, LuaErrorThrottle::rewriteLogger));
         ALL.add(new R("entityUpdateParallel", PipeRewrites.GROUPS, false, PipeRewrites::groupLock));
