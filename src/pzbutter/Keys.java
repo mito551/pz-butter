@@ -270,7 +270,7 @@ final class Keys {
         r.free("#");
         r.key("handoffRecalcFast", FLAG, "true", CLIENT, false, "handoffRecalcFast: a joining chunk's squares recompute their properties once per join.");
         r.free("#");
-        r.key("driveLookSmooth", FLAG, "false", CLIENT, false, "driveLookSmooth: the camera look-ahead (driving, aiming, panning) moves by elapsed time above the frame cap the game assumes; models, trees, shadows and overlays follow it in fractional pixels, the ground keeps whole pixels.");
+        r.key("driveLookSmooth", FLAG, "false", CLIENT, false, "driveLookSmooth: the camera follows its offset at the same speed at every frame rate, and keeps the fraction of the look-ahead (driving, aiming, panning); models, trees, shadows and overlays follow it in fractional pixels, the ground keeps whole pixels.");
         r.key("cameraScreenPixels", FLAG, "false", CLIENT, false, "cameraScreenPixels: zoomed in, the look-ahead that models, trees, shadows and overlays follow moves in whole screen pixels; the ground keeps whole offscreen pixels.");
         r.free("#\n# Streamer wake.");
         r.key("wake", FLAG, "true", CLIENT, false, "wake: the chunk streamer wakes when a chunk job is queued instead of sleeping through it.");

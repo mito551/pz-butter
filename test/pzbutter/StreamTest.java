@@ -175,10 +175,8 @@ final class StreamTest {
         publishStockTruncates();
         publishScreenPixelsZoomedIn();
         publishSmoothFractional();
-        frameFactorIsStockAtLockRate();
-        scaleKeepsShareOfStep();
+        cameraFollowSameAtEveryRate();
         cameraOffIsStock();
-        cameraCenterKeptStock();
         cameraFieldsBind();
         cameraDefaultsWritten();
         driveTraceLineFormat();
@@ -202,20 +200,27 @@ final class StreamTest {
         assert CameraPixels.publish(10.7f, 1f, true, false) == 10.7f;
     }
 
-    static void frameFactorIsStockAtLockRate() {
-        assert Math.abs(CameraPixels.frameFactor(1_000_000_000L / 60, 60) - 1.0) < 1e-6;
-        assert Math.abs(CameraPixels.frameFactor(1_000_000_000L / 120, 60) - 0.5) < 1e-6;   // 120 fps at a 60 lock: half a step
-        assert CameraPixels.frameFactor(3 * (1_000_000_000L / 60), 60) == 1.0;              // slow frame: never more than stock
-        assert CameraPixels.frameFactor(0, 60) == 1.0;                                       // no previous call
-        assert CameraPixels.frameFactor(5_000_000L, 0) == 1.0;
+    static void cameraFollowSameAtEveryRate() {
+        assert Math.abs(CameraPixels.followDivisor(1_000_000_000L / 60, 60) - 15f) < 1e-3 : "at the lock rate: stock";
+        assert CameraPixels.followDivisor(0, 60) == 15f && CameraPixels.followDivisor(5_000_000L, 0) == 15f;
+        double want = Math.pow(14.0 / 15, 60);   // what one second at a 60 lock leaves of the distance
+        for (int fps : new int[] {30, 60, 144, 240}) {
+            double left = 1;
+            float d = CameraPixels.followDivisor(1_000_000_000L / fps, 60);
+            for (int i = 0; i < fps; i++) left -= left / d;
+            assert Math.abs(left - want) < 1e-4 : fps + " fps leaves " + left + ", stock at the lock rate " + want;
+        }
+        assert CameraPixels.followDivisor(10_000_000_000L, 60) >= 1f : "a long gap never overshoots";
+        CameraPatches.resetForTest();
+        assert CameraPixels.follow(0) == 15f && CameraPixels.followAgain() == 15f : "off: stock";
+        ClassLoader l = ClassLoader.getSystemClassLoader();
+        byte[] out = CameraPixels.rewrite(FastTest.bytes(CameraPixels.CAMERA + ".class"), l);
+        assert out != null && FastTransform.verifyError(out, l) == null : "verifies";
+        assert CameraPixels.rewrite(FastTest.bytes("zombie/GameWindow.class"), l) == null;
+        CameraPatches.resetForTest();
     }
 
-    static void scaleKeepsShareOfStep() {
-        assert CameraPixels.scale(0f, 10f, 0.5) == 5f;
-        assert CameraPixels.scale(4f, 10f, 1.0) == 10f;
-        assert CameraPixels.scale(4f, 10f, 0.0) == 4f;
-        assert CameraPixels.scale(10f, 4f, 0.25) == 8.5f;
-    }
+
 
     static void cameraOffIsStock() {
         CameraPatches.resetForTest();
@@ -229,29 +234,6 @@ final class StreamTest {
         CameraPatches.resetForTest();
     }
 
-    static void cameraCenterKeptStock() throws Throwable {
-        CameraPatches.resetForTest();
-        var xfH = Game.field(zombie.iso.PlayerCamera.class, "rightClickXf", float.class);
-        zombie.iso.PlayerCamera cam = new zombie.iso.PlayerCamera(0);
-        CameraPixels.smoothGuard.on = true;
-        xfH.set(cam, 10f);
-        CameraPatches.onEnter(cam);
-        CameraPatches.onCenter();
-        xfH.set(cam, 0f);               // returnToCenter snapped to the centre
-        CameraPatches.onExit(cam);       // first call: k = 1 anyway; second call below tests the skip
-        xfH.set(cam, 10f);
-        CameraPatches.onEnter(cam);
-        CameraPatches.onCenter();
-        xfH.set(cam, 0f);
-        CameraPatches.onExit(cam);       // a few ns after the previous call: k ~ 0, but the snap is kept
-        assert (float) xfH.get(cam) == 0f : (float) xfH.get(cam);
-        xfH.set(cam, 10f);
-        CameraPatches.onEnter(cam);      // no returnToCenter this time: the step is scaled down
-        xfH.set(cam, 0f);
-        CameraPatches.onExit(cam);
-        assert (float) xfH.get(cam) > 5f : (float) xfH.get(cam);
-        CameraPatches.resetForTest();
-    }
 
     static void cameraFieldsBind() {
         assert Game.field(zombie.iso.PlayerCamera.class, "rightClickXf", float.class) != null;
