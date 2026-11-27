@@ -105,6 +105,7 @@ final class WovenJarTest {
         seen.clear();
         check(wrapped.transform(null, null, "zombie/A", null, null, new byte[] {42}) == null && seen.equals(List.of("zombie/A:5")), "served: the weaver sees the original and its output is dropped: " + seen);
         check(wrapped.transform(null, null, "zombie/Other", null, null, new byte[] {3})[0] == 42, "a class not in the jar is woven as ever");
+        check(WovenJar.redone.get() == 1 && WovenJar.redoNs.get() > 0, "the repeated work is timed: " + WovenJar.redone + " " + WovenJar.redoNs);
         WovenJar.originals = name -> null;
         seen.clear();
         check(wrapped.transform(null, null, "zombie/A", null, null, new byte[] {42}) == null && seen.isEmpty(), "no original: left alone, never woven twice");

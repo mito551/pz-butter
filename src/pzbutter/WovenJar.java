@@ -43,6 +43,8 @@ public final class WovenJar {
     static volatile Set<String> served = Set.of();
     private static volatile Set<String> savedPatches = Set.of();
     private static volatile Path jar, list;
+    /** Serving: what running our transformers on the originals costs, which a finished version would not pay. Summed over threads. */
+    static final java.util.concurrent.atomic.AtomicLong redone = new java.util.concurrent.atomic.AtomicLong(), redoNs = new java.util.concurrent.atomic.AtomicLong();
     /** Serving: the game's own bytes of a class, or null. */
     static volatile Function<String, byte[]> originals = name -> null;
     /** Dumping: classes a transformer of ours changed, and every patch class ZombieBuddy collected. */
@@ -57,6 +59,8 @@ public final class WovenJar {
         changed.clear();
         collected.clear();
         patchJars.clear();
+        redone.set(0);
+        redoNs.set(0);
     }
 
     /** True when the class path's first entry is the saved jar. */
@@ -116,9 +120,14 @@ public final class WovenJar {
             @Override public byte[] transform(Module module, ClassLoader loader, String name, Class<?> redefining, ProtectionDomain pd, byte[] bytes)
                     throws java.lang.instrument.IllegalClassFormatException {
                 if (mode == Mode.SERVE && name != null && served.contains(name)) {
+                    long t0 = System.nanoTime();
                     byte[] original = originals.apply(name);
                     // run for what it records and arms; the class already holds the result
-                    if (original != null) inner.transform(module, loader, name, redefining, pd, original);
+                    if (original != null) {
+                        inner.transform(module, loader, name, redefining, pd, original);
+                        redone.incrementAndGet();
+                        redoNs.addAndGet(System.nanoTime() - t0);
+                    }
                     return null;
                 }
                 byte[] out = inner.transform(module, loader, name, redefining, pd, bytes);
@@ -363,6 +372,7 @@ public final class WovenJar {
     private static void verify(Instrumentation inst) throws Exception {
         var owners = new java.util.HashSet<String>();
         for (String p : savedPatches) owners.add(p.replace('.', '/'));
+        long runs = redone.get(), ns = redoNs.get();   // before this check's own retransforms add to them
         int fromJar = 0, loaded = 0;
         var loadedServed = new LinkedHashSet<String>();
         for (Class<?> c : inst.getAllLoadedClasses()) {
@@ -385,5 +395,7 @@ public final class WovenJar {
         }
         Log.say("wovenJar check: " + fromJar + " of " + loaded + " loaded classes came from the jar (" + served.size() + " in it); "
             + now.size() + " compared, " + twice + " with other hook calls");
+        Log.say("wovenJar cost: our transformers redone on the originals " + runs + " times before the first frame, " + ns / 1_000_000
+            + " ms of thread time (not wall time; a finished version would not pay it)");
     }
 }
