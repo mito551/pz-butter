@@ -55,7 +55,7 @@ final class HostMem {
     /** A line when the commit left falls under 1536 MiB, or recovers to 2560 MiB; the caller keeps wasLow. */
     static String warn(Sample s, boolean wasLow) {
         if (s.commitLeftMb() < 0) return null;
-        if (!wasLow && s.commitLeftMb() < 1536) return "low OS commit: " + s.commitLeftMb() + " MiB left; raise the Windows pagefile";
+        if (!wasLow && s.commitLeftMb() < 1536) return "low OS commit: " + s.commitLeftMb() + " MiB left" + (s.rssKb() < 0 ? "; raise the Windows pagefile" : "");   // only a Windows sample has no /proc reading
         if (wasLow && s.commitLeftMb() >= 2560) return "OS commit recovered: " + s.commitLeftMb() + " MiB";
         return null;
     }

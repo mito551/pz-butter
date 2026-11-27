@@ -40,6 +40,7 @@ final class GpuTest {
         fenceRingOrderAndWrap();
         slotRotation();
         persistentMapRotatesNames();
+        persistentRefusesAnOwnedName();
         persistentWaitsForUnsignalledFrame();
         persistentSameFrameFencesNow();
         persistentNotCapableStaysStock();
@@ -414,6 +415,20 @@ final class GpuTest {
         Thread was = PresentLog.renderThread; PresentLog.renderThread = Thread.currentThread();
         try { body.run(g); }
         finally { PresentLog.renderThread = was; PersistentVbo.resetForTest(); }
+    }
+
+    /** 24a deferred minor 9: if a "fresh" name is already owned (a delete we never saw), the key goes off before anyone re-specifies it. */
+    static void persistentRefusesAnOwnedName() throws Exception {
+        try {
+            withPersistent(true, 4, g -> {
+                GlBuffers.deleted(100);   // earlier tests leave their fake names claimed
+                assert GlBuffers.own(100, GlBuffers.SUBDATA);
+                zombie.core.VBO.GLVertexBufferObject v = ringVbo();
+                GpuPatches.onMapEnter(v);
+                assert !PersistentVbo.guard.on : "persistentVbo must switch off";
+                assert idOf(v) == 7 && g.log.contains("unmapDelete 34962 100") | g.log.contains("delete 100") : g.log;
+            });
+        } finally { GlBuffers.deleted(100); }
     }
 
     static void persistentMapRotatesNames() throws Exception {

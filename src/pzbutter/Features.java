@@ -168,7 +168,9 @@ row("JvmJson", JvmJson::init),
         } catch (Throwable t) {
             try {
                 Log.say(name + ": init failed: " + t);
-                for (Guard g : Guard.ALL) if (g.on && !before.contains(g)) g.on = false;
+                for (Guard g : Guard.ALL) if (g.on && !before.contains(g)) {
+                    try { g.off(); } catch (Throwable ignored) { }   // one trip action failing must not keep the other guards on
+                }
             } catch (Throwable ignored) { }
             return false;
         }

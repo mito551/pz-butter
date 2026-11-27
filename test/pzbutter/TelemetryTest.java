@@ -206,7 +206,9 @@ final class TelemetryTest {
 
     static void hostWindows() {
         String w = HostMem.warn(new HostMem.Sample(-1, -1, -1, -1, 1200), false);
-        check(w != null && w.startsWith("low OS commit: 1200 MiB"), "low " + w);
+        check(w != null && w.startsWith("low OS commit: 1200 MiB") && w.contains("pagefile"), "low " + w);
+        String linux = HostMem.warn(new HostMem.Sample(900_000, 0, 1_000_000, 0, 1200), false);
+        check(linux != null && linux.startsWith("low OS commit: 1200 MiB") && !linux.contains("pagefile") && !linux.contains("Windows"), "no Windows advice on Linux: " + linux);
         check(HostMem.warn(new HostMem.Sample(-1, -1, -1, -1, 2000), true) == null, "hysteresis");
         String r = HostMem.warn(new HostMem.Sample(-1, -1, -1, -1, 2600), true);
         check(r != null && r.startsWith("OS commit recovered"), "recovered " + r);
