@@ -393,6 +393,7 @@ final class Keys {
         r.key("luaZombieLod", FLAG, "false", CLIENT, false, "luaZombieLod: handlers of OnZombieUpdate run every update only for zombies near a player; zombies on screen get them about 10 times a second and the rest about 4 times, stretched when they cost more than luaZombieBudgetUs a frame.");
         r.key("luaZombieNear", NUM, "12", CLIENT, false, "luaZombieNear: with luaZombieLod, zombies this many squares from a live local player run every handler every update.");
         r.key("luaZombieBudgetUs", NUM, "2000", CLIENT, false, "luaZombieBudgetUs: with luaZombieLod, microseconds a frame the throttled handlers may cost before their rates are stretched.");
+        r.key("luaZombieCostShare", FLAG, "false", CLIENT, false, "luaZombieCostShare: with luaZombieLod, each throttled handler gets its own stretch, growing with the square root of its cost, in place of one stretch for all; the shortest intervals on average that fit luaZombieBudgetUs.");
         r.key("luaZombieHotMs", NUM, "1000", CLIENT, false, "luaZombieHotMs: with luaZombieLod, a handler seen changing a zombie keeps full rate this many milliseconds.");
         r.key("luaZombieExempt", TEXT, "", CLIENT, false, "luaZombieExempt: with luaZombieLod, comma list of parts of Lua file paths whose OnZombieUpdate handlers always run every update.");
         r.key("luaZombieWriters", TEXT, "learn", CLIENT, false, "luaZombieWriters: with luaZombieLod, learn (a handler seen changing a zombie keeps full rate for a while) or off.");

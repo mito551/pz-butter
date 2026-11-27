@@ -328,6 +328,7 @@ Off by default until a frame-log test sets a default.
 | `luaZombieLod` | Handlers of `OnZombieUpdate` run every update only for zombies near a player; zombies on screen get them about 10 times a second and the rest about 4 times, stretched when they cost more than `luaZombieBudgetUs` a frame. A handler seen changing a zombie, and the known every-frame ones, keep full rate. Rates count the zombie's own updates, so zombies the game updates less often still get their share, and a throttled call sees the game time of the updates it stood for (`getMultiplier()`). Inspired by PZO. Off by default. |
 | `luaZombieNear` | With `luaZombieLod`, zombies this many squares from a live local player run every handler every update. Default `12`. |
 | `luaZombieBudgetUs` | With `luaZombieLod`, microseconds a frame the throttled handlers may cost before their rates are stretched. Default `2000`. |
+| `luaZombieCostShare` | With `luaZombieLod`: costly zombie handlers are slowed more than cheap ones, instead of all by the same factor, to fit the same budget. Off by default. |
 | `luaZombieHotMs` | With `luaZombieLod`, a handler seen changing a zombie keeps full rate this many milliseconds. Default `1000`. |
 | `luaZombieExempt` | With `luaZombieLod`, comma list of parts of Lua file paths whose `OnZombieUpdate` handlers always run every update. Default: empty. |
 | `luaZombieWriters` | With `luaZombieLod`, `learn` (a handler seen changing a zombie keeps full rate for a while) or `off`. Default `learn`. |

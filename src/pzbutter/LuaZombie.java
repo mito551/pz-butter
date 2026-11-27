@@ -28,6 +28,7 @@ public final class LuaZombie {
         near = Settings.num("luaZombieNear", 12, 1, 100);
         budgetNs = Settings.num("luaZombieBudgetUs", 2000, 100, 100_000) * 1000L;
         hotNs = Settings.num("luaZombieHotMs", 1000, 0, 60_000) * 1_000_000L;
+        share = Settings.flag("luaZombieCostShare");
         learn = !"off".equalsIgnoreCase(Settings.text("luaZombieWriters", "learn"));
         exempt = Arrays.stream(Settings.text("luaZombieExempt", "").split(",")).map(String::trim).filter(s -> !s.isEmpty()).toArray(String[]::new);
         reset();
@@ -84,7 +85,9 @@ public final class LuaZombie {
     private static Thread main;
     private static boolean[] evZ = new boolean[16];
     private static int evTop;
-    private static final class H { int id; boolean exempt; long hotUntilNs; }
+    /** windowNs: what its deferred calls cost this window; fullNs: a frame's cost at no stretch (smoothed); periods: its own, when shared. */
+    static final class H { int id; boolean exempt; long hotUntilNs; long windowNs; double fullNs, stretch = 1; int[] periods; }
+    static boolean share;
     private static final WeakHashMap<Object, H> handlers = new WeakHashMap<>();
     private static int nextId;
     // the call in flight: a handler we let run
@@ -111,7 +114,32 @@ public final class LuaZombie {
             long cost = deferredNs / Math.max(1, winFrames);
             stretch = scale(stretch, cost, budgetNs, MAX_GAP_MS / 100.0);
             periodsNow = periods(stretch, fps);
+            if (share) share(handlers.values(), Math.max(1, winFrames), budgetNs, fps);
             deferredNs = 0; winFrames = 0; winStartNs = nowNs;
+        }
+    }
+
+    /**
+     * luaZombieCostShare: each handler's own stretch in place of the common one. A window's cost times the stretch it ran at estimates
+     * what it would cost unstretched (both tiers together); CostShare picks the stretches that fit the budget with the smallest sum.
+     */
+    static void share(java.util.Collection<H> all, long frames, long budget, double fps) {
+        var costly = new java.util.ArrayList<H>();
+        for (H h : all) {
+            if (h.windowNs > 0) {
+                double full = (double) h.windowNs / frames * h.stretch;
+                h.fullNs = h.fullNs == 0 ? full : (h.fullNs + full) / 2;
+                h.windowNs = 0;
+            }
+            if (h.fullNs > 0) costly.add(h);
+        }
+        double[] cost = new double[costly.size()];
+        for (int i = 0; i < cost.length; i++) cost[i] = costly.get(i).fullNs;
+        double[] m = CostShare.solve(cost, budget, MAX_GAP_MS / 100.0);
+        for (int i = 0; i < m.length; i++) {
+            H h = costly.get(i);
+            h.stretch = m[i];
+            h.periods = periods(m[i], fps);
         }
     }
 
@@ -161,8 +189,9 @@ public final class LuaZombie {
         int phase = (System.identityHashCode(z) * 31 + h.id * 7) & 0x7fffffff;
         zombie.GameTime gt = zombie.GameTime.instance;
         int every = gt == null ? 1 : updateEvery(gt.perObjectMultiplier);
-        int q = updatePeriod(periodsNow[t], every);
-        if (!due(t, phase % q, frame, periodsNow, every)) return true;
+        int[] periods = share && h.periods != null ? h.periods : periodsNow;
+        int q = updatePeriod(periods[t], every);
+        if (!due(t, phase % q, frame, periods, every)) return true;
         pendH = h; pendDepth = depth; pendZ = z; pendStart = System.nanoTime(); pendTier = t; pendSnap = learn ? snap(z) : 0;
         // The handler now runs once in q of the zombie's updates: it sees q updates' worth of game time, as stock's q calls would add up.
         // ponytail: the first call after a hot or exempt spell is scaled by q too, one over-long step per transition.
@@ -187,7 +216,9 @@ public final class LuaZombie {
         if (h == null || d != pendDepth) return;   // a nested Lua call inside the handler is not the handler's end
         pendH = null;
         if (!Float.isNaN(pendPom)) { zombie.GameTime gt = zombie.GameTime.instance; if (gt != null) gt.perObjectMultiplier = pendPom; pendPom = Float.NaN; }
-        deferredNs += System.nanoTime() - pendStart;
+        long ran = System.nanoTime() - pendStart;
+        deferredNs += ran;
+        h.windowNs += ran;
         if (learn && pendZ instanceof zombie.characters.IsoZombie z && snap(z) != pendSnap) h.hotUntilNs = frameNs + hotNs;
         pendZ = null;
     }
