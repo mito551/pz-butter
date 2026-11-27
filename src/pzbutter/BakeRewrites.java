@@ -117,8 +117,6 @@ final class BakeRewrites {
                 cb.ifne(end[0]);
             } else if (clear[0] == 1 && sort[0] == 0 && call(e, "java/util/ArrayList", "sort")) {
                 sort[0]++;
-                cb.aload(2); cb.iload(1); cb.iload(3); cb.aload(9); cb.aload(6); cb.aload(7); cb.aload(8);
-                cb.invokestatic(to, "store", MethodTypeDesc.of(ConstantDescs.CD_void, CHUNK, ConstantDescs.CD_int, ConstantDescs.CD_int, al, list, list, list));
                 cb.labelBinding(end[0]);
             }
         };

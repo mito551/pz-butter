@@ -373,7 +373,7 @@ Off by default until a frame-log test sets a default.
 | `zoomRetain` | Chunk textures that leave the screen on zoom-in are kept inside the widest zoom's view; returning ones redraw a few a frame, nearest first. Off by default. |
 | `zoomRebakeBudget` | With zoomRetain: the most returned chunk textures redrawn a frame. Default `12`. |
 | `zoomFrameMs` | With zoomRetain: a frame over this many ms halves the returned-chunk budget. Default `10`. |
-| `translucentOrderCache` | Keeps a chunk level's merged, sorted translucent-pass square order and reuses it while the three input lists are unchanged. Off by default. |
+| `translucentOrderCache` | Builds a chunk level's translucent-pass square order from a 64-bit mask instead of merging and sorting three lists. Off by default. |
 | `treeRebakeLazy` | With treesInChunkTexture: a tree's flips only dirty its chunk texture when it leaves the bake; a returning tree is drawn per frame until the next check. Off by default. |
 | `treeRebakeLingerMs` | With treeRebakeLazy: how long a returning tree stays per frame (0 = next check). Default `0`. |
 | `treeCutawayReach` | With treeRebakeLazy and treesInChunkTexture: a see-through tree stays baked until its sprite box nears the cutaway mask's marked area. Off by default. |
@@ -473,7 +473,7 @@ Inspired by Lugli - Optimizations and Lugli - Fast Loading.
 | `ltpeVirtualInsertion` | Long Term Preservation Extended: oats are inserted into the parsed distribution data instead of by changing the Lua tables. Off by default; in practice it excludes the LTPE fix mods. |
 | `windSwayAutoTreeDetail` | WS-2 for the PZButter_WindSway mod (on by default): samples Butter Smooth Frames's GPU frame time and lowers Wind Sway's tree detail (and restores it) when the GPU stays above or below target. Butter Smooth Frames is the data source; Wind Sway applies it. |
 | `devChunkDump` | Diagnostic. Once per world, 3 s after the chunk queue is empty and the streamer idle, writes one line `x y z flags` per loaded square (collision, path, sight, roof flags as hex) to `Zomboid/pzbutter/chunkdump-p<parallel>w<workers>.out`. Diff the files of two runs on one save and spawn to prove `parallel` changes no chunk data. Off by default. |
-| `devTlOrderCheck` | Diagnostic: every reuse recomputes the stock order and logs the first 10 differences. Off by default. |
+| `devTlOrderCheck` | Diagnostic: every mask-built order is compared with the stock order and logs the first 10 differences. Off by default. |
 | `devGlStateCheck` | Diagnostic with weatherNoGlGet: also asks the driver and logs the first 10 disagreements. Off by default. |
 | `devOcclusionCountCheck` | Diagnostic with occlusionCountParallel: each batch count is made again in the stock place and compared; the first 10 differences are logged. Off by default. |
 | `devSchedCheck` | Diagnostic: recomputes every object's scheduler level on the game thread and counts differences (0 expected). Off by default. |
