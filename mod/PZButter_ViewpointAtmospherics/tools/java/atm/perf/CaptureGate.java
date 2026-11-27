@@ -35,6 +35,8 @@ public final class CaptureGate {
     /** Key read on entry, recorded on exit when the original ran. */
     private static long kTick, kEpoch;
     private static int kX, kY;
+    /** The entry read a key; false before the mod has started, so the exit records nothing. */
+    private static boolean keyed;
 
     private static boolean bind() {
         if (bound) return true;
@@ -59,18 +61,20 @@ public final class CaptureGate {
     /** OnEnter: true to skip. Never skips before the mod has started (the original then captures every frame). */
     public static boolean enter() {
         if (!gate.on || !bind()) return false;
+        keyed = false;
         if (!(boolean) STARTED.getVolatile()) { have = false; return false; }
         Object s = SIM.get();
         kTick = (long) TICK.get(s);
         kX = (int) Math.floor((float) PX.get(s));
         kY = (int) Math.floor((float) PY.get(s));
         kEpoch = (long) EPOCH.getVolatile();
+        keyed = true;
         return skip(kTick, kX, kY, kEpoch, (long) CAPTURED.get());
     }
 
     /** OnExit after the original ran. */
     public static void exit() {
-        if (!gate.on || !bound) return;
+        if (!gate.on || !bound || !keyed) return;
         ran(kTick, kX, kY, kEpoch, (long) CAPTURED.get());
     }
 }
