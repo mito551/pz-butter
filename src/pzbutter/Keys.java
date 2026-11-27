@@ -108,7 +108,7 @@ final class Keys {
         r.key("lightInfoOncePerFrame", FLAG, "false", CLIENT, false, "lightInfoOncePerFrame: a clean square's light is read once per lighting update instead of on every query, so the light lookups cost less.");
         r.key("lightSwitchCheckFrames", NUM, "0", CLIENT, false, "lightSwitchCheckFrames: a light switch reuses its power answer for this many frames (0 = stock; 15 = 0.25 s at 60 fps), so a power change shows that late.");
         r.key("lightingFps", NUM, "0", CLIENT, false, "lightingFps: the lighting thread's rate, 1 to 120 (0 = leave the game's value); it changes lighting smoothness, not main-frame time.");
-        r.key("gridStackInterval", NUM, "0", CLIENT, false, "gridStackInterval: the buildings-in-front scan runs every this many frames while you stay put (0 = stock; 8), so a hide may show a few frames late.");
+        r.key("gridStackInterval", NUM, "0", CLIENT, false, "gridStackInterval: the buildings-in-front scans run every this many frames while you stay put and are not aiming or climbing (0 = stock; 8), so a hide may show a few frames late.");
         r.key("roofHideDebounceFrames", NUM, "0", CLIENT, false, "roofHideDebounceFrames: a carport roof's hide or show must hold this many frames before it changes (0 = stock; 8), so it doesn't flicker.");
         r.key("cutawayInvalidateChanged", FLAG, "false", CLIENT, false, "cutawayInvalidateChanged: only chunks where a wall's cutaway actually changed are redrawn, so fewer chunks are rebuilt.");
         r.key("cutawayVisitPrefilter", FLAG, "false", CLIENT, false, "cutawayVisitPrefilter: walls that cannot cut away are skipped before their squares are checked, so the cutaway pass costs less.");

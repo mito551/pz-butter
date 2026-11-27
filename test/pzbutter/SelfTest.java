@@ -62,6 +62,7 @@ public final class SelfTest {
         LoaderWaitTest.run();
         StateLevelsTest.run();
         ListenerGateTest.run();
+        GridGateScansTest.run();
         ScriptTokensTest.run();
         JvmFlagsTest.run();
         ZombieMemoTest.run();

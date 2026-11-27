@@ -345,9 +345,11 @@ WorldPatches.ChunkPrepared	cutawayFast,bakeScheduler
 WorldPatches.CutawayVisit	cutawayInvalidateChanged,cutawayVisitPrefilter,cutawayRadius
 WorldPatches.DirtyChunks	occlusionSkipLightingOnly,occlusionGrantedOnly,bakeScheduler
 WorldPatches.DoorNpe	doorToggleNpeGuard
+WorldPatches.HiddenLevels	gridStackInterval
 WorldPatches.IngameEnter	lightingFps
 WorldPatches.LightInfoStamp	lightInfoOncePerFrame
 WorldPatches.OccluderReplay	cutawayFast
+WorldPatches.PointsOfInterest	gridStackInterval
 WorldPatches.RainDraw	rainTiles
 WorldPatches.RainRect	rainTiles
 WorldPatches.RainSplashes	rainSplashesFast

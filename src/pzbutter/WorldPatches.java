@@ -84,11 +84,42 @@ public final class WorldPatches {
         }
     }
 
-    /** FBORenderCutaways.CalculateBuildingsToCollapse entry: Boolean.FALSE skips the scan; null runs stock. */
+    /** CalculatePointsOfInterest entry: true skips it, and the two scans after it. */
+    public static boolean onPointsEnter() {
+        try {
+            if (gridGuard.on && FrameClock.on) return GridGate.decide(FrameClock.frameNo);
+            GridGate.runAll();
+            return false;
+        } catch (Throwable t) { gridGuard.fail(t); return false; }   // the guard is then off, so the other two run too
+    }
+
+    /** CalculateBuildingsToCollapse and checkHiddenBuildingLevels entry: Boolean.FALSE (nothing changed) skips; null runs stock. */
     public static Boolean onGridEnter() {
         if (!gridGuard.on || !FrameClock.on) return null;
-        try { return GridGate.gateEnter(FrameClock.frameNo); }
+        try { return GridGate.skipped(zombie.iso.IsoCamera.frameState.playerIndex) ? Boolean.FALSE : null; }
         catch (Throwable t) { gridGuard.fail(t); return null; }
+    }
+
+    @Patch(className = "zombie.iso.fboRenderChunk.FBORenderCutaways", methodName = "CalculatePointsOfInterest")
+    @Uses({"gridStackInterval"})
+    public static class PointsOfInterest {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter() { return onPointsEnter(); }
+    }
+
+    @Patch(className = "zombie.iso.fboRenderChunk.FBORenderCutaways", methodName = "checkHiddenBuildingLevels")
+    @Uses({"gridStackInterval"})
+    public static class HiddenLevels {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.Local("v") Object v) {
+            v = onGridEnter();
+            return v != null;
+        }
+
+        @Patch.OnExit
+        public static void exit(@Patch.Return(readOnly = false) boolean ret, @Patch.Local("v") Object v) {
+            if (v != null) ret = (Boolean) v;
+        }
     }
 
     /** CalculateBuildingsToCollapse exit after a real scan: the cell's roof flag takes the debounced value. */

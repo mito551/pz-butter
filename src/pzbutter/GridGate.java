@@ -7,7 +7,8 @@ import zombie.iso.IsoGridSquare;
 import zombie.iso.fboRenderChunk.FBORenderCutaways;
 
 /**
- * Plan 5a buildings-in-front gate (Task 2): gridStackInterval runs the scan less often while the player stays put,
+ * Plan 5a buildings-in-front gate (Task 2): gridStackInterval runs the three building scans of recalculateGridStacks less often
+ * while the player stays put (Plan 33 C2: points of interest, buildings to collapse, hidden levels, decided together),
  * and roofHideDebounceFrames holds the orphan-structure (carport roof) flag. The pure cores are tested in WorldTest;
  * the holder in WorldPatches calls them.
  */
@@ -62,17 +63,31 @@ final class GridGate {
         return held;
     }
 
-    /** Entry of CalculateBuildingsToCollapse: Boolean.FALSE skips the scan; null runs stock. */
-    static Boolean gateEnter(long frame) {
+    /** What the last {@link #decide} said for each player: skip this call's three scans. */
+    private static final boolean[] skipping = new boolean[PLAYERS];
+
+    /**
+     * Entry of the first scan (CalculatePointsOfInterest): decides for it and for the two that follow it in the same call.
+     * An aiming or climbing player always runs: the points of interest then follow the mouse or the climb target, which
+     * can move while the square and facing stay.
+     */
+    static boolean decide(long frame) {
         IsoCamera.FrameState fs = IsoCamera.frameState;
         IsoGridSquare sq = fs.camCharacterSquare;
         int p = fs.playerIndex;
-        if (sq == null) return null;
-        IsoPlayer pl = p >= 0 && p < IsoPlayer.players.length ? IsoPlayer.players[p] : null;
-        boolean dirty = pl != null && pl.dirtyRecalcGridStack;
+        if (p < 0 || p >= PLAYERS) return false;
+        if (sq == null) return skipping[p] = false;
+        IsoPlayer pl = p < IsoPlayer.players.length ? IsoPlayer.players[p] : null;
+        boolean forced = pl != null && (pl.dirtyRecalcGridStack || pl.isAiming() || pl.isClimbing());
         int facing = pl == null ? 0 : Math.round(pl.getDirectionAngle() / 45f);
-        return shouldRun(p, frame, sq.getX(), sq.getY(), sq.getZ(), facing, dirty, interval) ? null : Boolean.FALSE;
+        return skipping[p] = !shouldRun(p, frame, sq.getX(), sq.getY(), sq.getZ(), facing, forced, interval);
     }
+
+    /** The standing decision for the player being rendered. */
+    static boolean skipped(int p) { return p >= 0 && p < PLAYERS && skipping[p]; }
+
+    /** A gate that failed or was switched off leaves nothing skipped. */
+    static void runAll() { java.util.Arrays.fill(skipping, false); }
 
     /** Exit of a real scan: the stock reading is in the cell flag; write the held value back. */
     static void scanned(Object cutaways, long frame) {
@@ -84,5 +99,6 @@ final class GridGate {
         seen[0] = seen[1] = seen[2] = seen[3] = false;
         held = pending = false;
         firstDiff = 0;
+        runAll();
     }
 }
