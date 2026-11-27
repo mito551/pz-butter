@@ -124,10 +124,10 @@ GpuPatches.LinkProgram	bakeNoSync,bakeNoSyncCheck,gpuStats
 GpuPatches.RingRender	persistentVbo,gpuStats
 GpuPatches.SmartCalculate	smartTextureRelease,gpuStats
 GpuPatches.SpriteReuse	spriteDrawReuse
+GpuPatches.TcActive	texParamCache
 GpuPatches.TcBind	texParamCache
 GpuPatches.TcDelete	texParamCache
 GpuPatches.TcParam	texParamCache
-GpuPatches.TcParamIndie	texParamCache
 GpuPatches.UcInvoke	uniformCache
 GpuPatches.UcUse	uniformCache
 GpuPatches.UniformLocation	bakeNoSync,bakeNoSyncCheck,gpuStats

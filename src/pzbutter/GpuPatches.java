@@ -731,7 +731,8 @@ public final class GpuPatches {
         }
     }
 
-    static final java.util.HashMap<Integer, Integer> tcBound = new java.util.HashMap<>();
+    static final java.util.HashMap<Long, Integer> tcBound = new java.util.HashMap<>();   // (unit, target) -> name
+    static int tcUnit = 33984;   // GL_TEXTURE0, the GL default
     static long tcName = 33; // test name: any int the tests use freely
 
     static final java.util.HashMap<Long, Integer> tcParams = new java.util.HashMap<>();
@@ -744,10 +745,15 @@ public final class GpuPatches {
     public static void tcBind(int target, int name) {
         if (!tcGuard.on) return;
         try {
-            tcBound.put(target, name);
+            tcBound.put(((long) tcUnit << 32) | target, name);
         } catch (Throwable t) {
             tcGuard.fail(t);
         }
+    }
+
+    /** Tracked with the key off too, so the unit is right whenever the cache is on. */
+    public static void tcActive(int unit) {
+        tcUnit = unit;
     }
 
     public static void tcDeleted2(int name) {
@@ -776,8 +782,11 @@ public final class GpuPatches {
     public static boolean onParam(int target, int pname, int value) {
         if (!tcGuard.on) return false;
         try {
-            Integer name = tcBound.get(target);
-            if (name == null) return false;
+            Integer name = tcBound.get(((long) tcUnit << 32) | target);
+            if (name == null) {   // the send reaches a texture we cannot name: no recorded value is safe any more
+                tcParams.clear();
+                return false;
+            }
             if (tcParam(name, target, pname, value)) return true;
             tcParamThrough(name, target, pname, value);
             return false;
@@ -796,18 +805,19 @@ public final class GpuPatches {
         }
     }
 
-    @Patch(className = "org.lwjgl.opengl.GL11", methodName = "glTexParameteri")
+    @Patch(className = "org.lwjgl.opengl.GL13", methodName = "glActiveTexture", strictMatch = true)
     @Uses({"texParamCache"})
-    public static class TcParam {
-        @Patch.OnEnter(skipOn = true)
-        public static boolean enter(@Patch.Argument(0) int target, @Patch.Argument(1) int pname, @Patch.Argument(2) int value) {
-            return onParam(target, pname, value);
+    public static class TcActive {
+        @Patch.OnEnter
+        public static void enter(@Patch.Argument(0) int unit) {
+            tcActive(unit);
         }
     }
 
-    @Patch(className = "zombie.IndieGL", methodName = "glTexParameteriActual")
+    // the game's own queued path (IndieGL.glTexParameteriActual) ends here too: one skip hook only
+    @Patch(className = "org.lwjgl.opengl.GL11", methodName = "glTexParameteri")
     @Uses({"texParamCache"})
-    public static class TcParamIndie {
+    public static class TcParam {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(0) int target, @Patch.Argument(1) int pname, @Patch.Argument(2) int value) {
             return onParam(target, pname, value);
