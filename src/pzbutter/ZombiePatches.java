@@ -265,7 +265,7 @@ public final class ZombiePatches {
             zombie.characters.IsoPlayer p = (zombie.characters.IsoPlayer) player;
             java.util.Stack<zombie.iso.IsoMovingObject> s = p.getLastSpotted();
             if (s != null && !(s instanceof SpottedStack)) {
-                p.setLastSpotted(new SpottedStack<>(s));
+                p.setLastSpotted(new SpottedStack<>(s, p.getPlayerNum()));
                 if (losSwaps++ < 8) Log.say("playerLosFast: player " + p.getPlayerNum() + " swapped");
             }
         } catch (Throwable t) { losGuard.fail(t); }

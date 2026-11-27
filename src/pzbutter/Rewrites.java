@@ -161,6 +161,9 @@ final class Rewrites {
         ALL.add(new R("hotsaveStaged", HotSaveStages.OWNER, false, HotSaveStages::rewrite));
         ALL.add(new R("poolStatsBatched", PoolStats.OWNER, false, PoolStats::rewrite));
         ALL.add(new R("zombieCullSortFast", CullSort.OWNER, false, CullSort::rewrite));
+        ALL.add(new R("playerLosFast", LosFast.PLAYER, false, LosFast::list));
+        ALL.add(new R("playerLosFast", LosFast.ZOMBIE, false, LosFast::sneak));
+        ALL.add(new R("playerLosFast", LosFast.MOVING, true, LosFast::stamps));
         ALL.add(new R("worldSoundCleanupFast", WorldSounds.OWNER, false, WorldSounds::rewrite));
         ALL.add(new R("ecsLookupFast", ZombieRewrites.CHARACTER, true, ZombieRewrites::stateMachineField));
         for (String c : EcsFast.SITE_CLASSES) ALL.add(new R("ecsLookupFast", c, false, EcsFast::rewrite));

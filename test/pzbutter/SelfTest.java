@@ -58,6 +58,7 @@ public final class SelfTest {
         StateMachineFieldTest.run();
         EcsSitesTest.run();
         CondFastTest.run();
+        LosFastTest.run();
         ScriptTokensTest.run();
         JvmFlagsTest.run();
         ZombieMemoTest.run();
