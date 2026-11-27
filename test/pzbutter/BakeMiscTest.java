@@ -18,6 +18,7 @@ final class BakeMiscTest {
         maskOrderEqualsStockSort();
         maskOrderFallsBack();
         lazyFlipTable();
+        otherBakesAbsorbTheLinger();
         reachBoxTests();
         treeDirectSwapsAndRestores();
         programGuards();
@@ -177,6 +178,17 @@ final class BakeMiscTest {
             TranslucentOrder.on = false;
             assert !TranslucentOrder.reuse(null, 0, 0, new java.util.ArrayList<>(), java.util.List.of(), java.util.List.of(), java.util.List.of()) : "off: stock";
         } finally { TranslucentOrder.on = on; }
+    }
+
+    /** A level that bakes for any reason takes its waiting trees back, so they cost no bake of their own. */
+    static void otherBakesAbsorbTheLinger() {
+        var waiting = new java.util.IdentityHashMap<String, long[]>();
+        for (String t : new String[] {"a1", "a2", "b1"}) waiting.put(t, new long[] {1});
+        var back = new java.util.ArrayList<String>();
+        assert TreeLazy.absorb(waiting, t -> t.startsWith("a"), back::add) == 2;
+        java.util.Collections.sort(back);
+        assert back.equals(java.util.List.of("a1", "a2")) && waiting.keySet().equals(java.util.Set.of("b1")) : back + " " + waiting.keySet();
+        assert TreeLazy.absorb(waiting, t -> false, back::add) == 0 && back.size() == 2;
     }
 
     static void lazyFlipTable() {

@@ -125,6 +125,10 @@ public final class ChunkPatches {
             try { ChunkTrees.baking(chunk, level, zoom); }
             catch (Throwable t) { treeRateGuard.fail(t); }
         }
+        if (!held && TreeLazy.on) {
+            try { TreeLazy.baking(chunk, level, zombie.iso.IsoCamera.frameState.playerIndex); }
+            catch (Throwable t) { TreeLazy.on = false; }
+        }
         return held;
     }
 
@@ -228,7 +232,7 @@ public final class ChunkPatches {
      * OnExit rewrite is not enough here (at the pair's first level the stock body would already have opened the recording).
      */
     @Patch(className = "zombie.iso.fboRenderChunk.FBORenderChunkManager", methodName = "beginRenderChunkLevel")
-    @Uses({"bakeScheduler", "treeBakeMaxChunksPerSec"})
+    @Uses({"bakeScheduler", "treeBakeMaxChunksPerSec", "treeRebakeLazy"})
     public static class BakeGate {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self, @Patch.Argument(0) IsoChunk chunk, @Patch.Argument(1) int level,

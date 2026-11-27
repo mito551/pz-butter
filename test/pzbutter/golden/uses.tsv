@@ -14,7 +14,7 @@ CharacterTexPatches.SetBasicPatches	characterTexturePaths
 CharacterTexPatches.SetBlood	characterTexturePaths
 CharacterTexPatches.SetDenimPatches	characterTexturePaths
 CharacterTexPatches.SetDirt	characterTexturePaths
-ChunkPatches.BakeGate	bakeScheduler,treeBakeMaxChunksPerSec
+ChunkPatches.BakeGate	bakeScheduler,treeBakeMaxChunksPerSec,treeRebakeLazy
 ChunkPatches.BakeMips	bakeMipLevels
 ChunkPatches.BlockedTo	edgeTestFast
 ChunkPatches.BloodBake	bloodFadeFix

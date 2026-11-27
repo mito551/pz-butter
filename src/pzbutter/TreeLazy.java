@@ -10,7 +10,8 @@ import zombie.iso.objects.IsoTree;
 /**
  * F6 treeRebakeLazy (with treesInChunkTexture): FBORenderCell.checkTreeTranslucency flips a tree's translucent and fade flags and stock dirties the
  * tree's chunk level and the neighbour holding its crown on every flip. Here only a tree leaving the bake does. A tree returning to it lingers:
- * it is drawn per frame (isTreeRenderedEveryFrame answers yes) until the next check, which re-bakes its level once.
+ * it is drawn per frame (isTreeRenderedEveryFrame answers yes) until the next check, which re-bakes its level once. When its level
+ * bakes for any other reason before that (Plan 33 E5), the tree stops waiting and goes into that bake.
  */
 public final class TreeLazy {
     private TreeLazy() {}
@@ -53,18 +54,12 @@ public final class TreeLazy {
         } catch (Throwable e) { fail(e); }
     }
 
-    private static boolean[] now(IsoTree t) {
-        boolean fading = t.fadeAlpha < 1f;
-        boolean bakeable = !live.translucent(t);
-        return new boolean[] {bakeable, fading};
-    }
-
     /** The two stock "changed" writes: the level is dirtied for this tree only when it leaves the bake. */
     public static boolean changed(boolean prev, IsoTree t) {
         try {
             if (!on || snapTree != t) return true;
-            boolean[] n = now(t);
-            return prev || ChunkTrees.dirtyOnFlip(snapBaked, n[0], n[1], snapBaked != (n[0] && !n[1]));
+            boolean bakeable = !live.translucent(t), fading = t.fadeAlpha < 1f;
+            return prev || ChunkTrees.dirtyOnFlip(snapBaked, bakeable, fading, snapBaked != (bakeable && !fading));
         } catch (Throwable e) { fail(e); return true; }
     }
 
@@ -73,17 +68,48 @@ public final class TreeLazy {
         try {
             if (!on || snapTree != t) return flipped;
             if (!flipped) return false;
-            boolean[] n = now(t);
-            boolean wasBaked = snapBaked, nowIn = n[0] && !n[1];
+            boolean bakeable = !live.translucent(t), fading = t.fadeAlpha < 1f;
+            boolean wasBaked = snapBaked, nowIn = bakeable && !fading;
             snapTree = null;
-            if (ChunkTrees.dirtyOnFlip(wasBaked, n[0], n[1], wasBaked != nowIn)) { dirtied++; linger.remove(t); return true; }
-            if (ChunkTrees.lingers(wasBaked, n[0], n[1])) {
+            if (ChunkTrees.dirtyOnFlip(wasBaked, bakeable, fading, wasBaked != nowIn)) { dirtied++; linger.remove(t); return true; }
+            if (ChunkTrees.lingers(wasBaked, bakeable, fading)) {
                 if (linger.size() >= CAP) releaseAll();
                 linger.put(t, new long[] {System.nanoTime() + lingerMs * 1_000_000L});
             }
             skipped++;
             return false;
         } catch (Throwable e) { fail(e); return flipped; }
+    }
+
+    static long absorbed;
+
+    /** Takes out every waiting entry that matches and hands it on; how many there were. */
+    static <T> int absorb(java.util.Map<T, long[]> waiting, java.util.function.Predicate<T> match, java.util.function.Consumer<T> back) {
+        int n = 0;
+        for (var it = waiting.keySet().iterator(); it.hasNext(); ) {
+            T t = it.next();
+            if (!match.test(t)) continue;
+            it.remove();
+            back.accept(t);
+            n++;
+        }
+        return n;
+    }
+
+    /** A chunk level starts to bake for player p: its waiting trees go into this bake. */
+    static void baking(IsoChunk chunk, int level, int p) {
+        if (!on || linger.isEmpty()) return;
+        try {
+            absorbed += absorb(linger, t -> {
+                IsoGridSquare sq = t.getSquare();
+                return sq != null && sq.chunk == chunk && sq.getZ() == level;
+            }, t -> {
+                IsoGridSquare sq = t.getSquare(), crown = t.getRenderSquare();
+                for (int other = 0; other < 4; other++)   // split screen: the other players' textures of this level lack the tree
+                    if (other != p && zombie.characters.IsoPlayer.players[other] != null) chunk.getRenderLevels(other).invalidateLevel(level, FBORenderChunk.DIRTY_TREES);
+                if (crown != null && crown != sq && crown.chunk != chunk) crown.invalidateRenderChunkLevel(FBORenderChunk.DIRTY_TREES);
+            });
+        } catch (Throwable e) { fail(e); }
     }
 
     /** checkChunksWithTrees, first thing: the trees whose linger has run out go back into the bake; their chunk level and the neighbour copy are redrawn. */
