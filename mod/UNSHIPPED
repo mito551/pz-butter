@@ -28,3 +28,5 @@ PZButter_Bicycle
 PZButter_ViewpointAtmospherics
 # ViewpointPhysicsProps: held until the Plan 31 A/B
 PZButter_ViewpointPhysicsProps
+# ViewpointImmersiveWeathers (Vehicle Handling): held until the Plan 31 A/B
+PZButter_ViewpointVehicleHandling
