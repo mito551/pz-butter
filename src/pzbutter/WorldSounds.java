@@ -63,14 +63,16 @@ final class WorldSounds {
         if (!GameServer.server && needsChunkSweep()) {
             int players = IsoPlayer.numPlayers;
             IsoCell cell = IsoWorld.instance.currentCell;
-            for (int p = 0; p < players; p++) {
-                IsoChunkMap map = cell.chunkMap[p];
-                if (map.ignore) continue;
-                int width = IsoChunkMap.chunkGridWidth;
-                for (int y = 0; y < width; y++) {
-                    for (int x = 0; x < width; x++) {
-                        IsoChunk c = map.getChunk(x, y);
-                        if (c != null) c.updateSounds();
+            synchronized (m.soundList) {   // the lock updateSounds takes per chunk, once for the sweep
+                for (int p = 0; p < players; p++) {
+                    IsoChunkMap map = cell.chunkMap[p];
+                    if (map.ignore) continue;
+                    int width = IsoChunkMap.chunkGridWidth;
+                    for (int y = 0; y < width; y++) {
+                        for (int x = 0; x < width; x++) {
+                            IsoChunk c = map.getChunk(x, y);
+                            if (c != null && !c.soundList.isEmpty()) dropDead(c.soundList);
+                        }
                     }
                 }
             }
@@ -93,6 +95,18 @@ final class WorldSounds {
             list.subList(keep, n).clear();
         }
         afterCountdown(expired);
+    }
+
+    /** What IsoChunk.updateSounds leaves (it removes null and expired entries one by one), in one order-keeping pass. */
+    static void dropDead(java.util.ArrayList<WorldSound> list) {
+        int n = list.size(), keep = 0;
+        for (int i = 0; i < n; i++) {
+            WorldSound s = list.get(i);
+            if (s == null || s.life <= 0) continue;
+            if (keep != i) list.set(keep, s);
+            keep++;
+        }
+        if (keep < n) list.subList(keep, n).clear();
     }
 
     /**

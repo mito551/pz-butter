@@ -12,6 +12,7 @@ final class SoundTest {
         idleSkipOnlyZombies();
         soundKeysOffByDefault();
         cleanupSweepsBeforeRelease();
+        cleanupCompactionIsStock();
         hearingAttenuationMatchesStockConstants();
         hearingAttenuationExactValues();
         fishMemoOncePerMinute();
@@ -172,6 +173,27 @@ final class SoundTest {
         assert WorldSounds.needsChunkSweep();        // frame N+1 sweeps chunks before its countdown releases it
         WorldSounds.afterCountdown(false);
         assert !WorldSounds.needsChunkSweep();
+    }
+
+    /** The one-pass compaction leaves what the game's remove loop leaves: the live sounds, in their order. */
+    static void cleanupCompactionIsStock() {
+        java.util.Random r = new java.util.Random(55);
+        for (int run = 0; run < 2000; run++) {
+            java.util.ArrayList<zombie.WorldSoundManager.WorldSound> list = new java.util.ArrayList<>();
+            for (int n = r.nextInt(12); n > 0; n--) {
+                zombie.WorldSoundManager.WorldSound w = null;
+                if (r.nextInt(8) != 0) {
+                    w = new zombie.WorldSoundManager.WorldSound();
+                    w.life = r.nextInt(4) - 1;
+                }
+                list.add(w);
+            }
+            java.util.List<zombie.WorldSoundManager.WorldSound> want = list.stream().filter(w -> w != null && w.life > 0).toList();
+            java.util.ArrayList<zombie.WorldSoundManager.WorldSound> got = new java.util.ArrayList<>(list);
+            WorldSounds.dropDead(got);
+            assert got.size() == want.size() : run;
+            for (int i = 0; i < got.size(); i++) assert got.get(i) == want.get(i) : run;
+        }
     }
 
     static void hearingAttenuationMatchesStockConstants() {
