@@ -186,6 +186,7 @@ The mod creates `~/Zomboid/PZButter.properties` on first start and reads it once
 | `borderlessFullscreen` | Make the borderless window a fullscreen window at the desktop mode (`auto` with VRR). Off by default. |
 | `vsyncAdaptive` | Use swap interval -1, so a late frame tears instead of waiting a refresh. On by default. |
 | `gpuMaxFrames` | At most this many frames queued for the GPU (`0` = off). Acts only when the GPU falls behind (default `2`). |
+| `gpuWaitAfterSwap` | With `gpuMaxFrames`: wait for a slow GPU after showing a frame instead of before showing the next one, answering input requests meanwhile. Off by default. |
 | `reflexSleep` | Measure each frame's queue wait and start the next frame that much later. Off by default: it costs about 2.5 % fps in a horde (2026-11-12). |
 | `reflexBoost` | Use NVIDIA's prefer-maximum-performance mode while in a world. Off by default. |
 | `reflexCapFps` | With vsync: the frame cap (`0` = automatic, refresh minus refresh squared over 3600). Default `0`. |

@@ -54,7 +54,7 @@ DeliveryPatches.RenderNotify	renderIdleWait
 DeliveryPatches.RightDelay	aimHoldMs
 DeliveryPatches.SpriteNotify	renderIdleWait
 DeliveryPatches.Step	limiterSleep,reflexSleep,slackWork
-DeliveryPatches.Swap	gpuMaxFrames,presentPacing,vblankLock,frameStartGate,reflexSleep,vrrCap,vsyncAdaptive,vrr,borderlessFullscreen,persistentVbo,bakeNoSync,bakeBudgetGpu,gpuPstate,glCounters,telemetryLevel,spikeSpans,renderPrewarm,driveLookSmooth
+DeliveryPatches.Swap	gpuMaxFrames,gpuWaitAfterSwap,presentPacing,vblankLock,frameStartGate,reflexSleep,vrrCap,vsyncAdaptive,vrr,borderlessFullscreen,persistentVbo,bakeNoSync,bakeBudgetGpu,gpuPstate,glCounters,telemetryLevel,spikeSpans,renderPrewarm,driveLookSmooth
 DeliveryPatches.Uncapped	vrrCap,reflexSleep,vsyncAdaptive
 DeliveryPatches.Vsync	vsyncAdaptive
 DeliveryPatches.WorldEnter	reflexBoost
