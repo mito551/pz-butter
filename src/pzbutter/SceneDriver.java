@@ -323,6 +323,7 @@ public final class SceneDriver {
                 Path f = marksFileForWrite();
                 DevMarks.write(f, DevMarks.line("measure.end", nowMs, null));
                 DevMarks.write(f, DevMarks.line("scene.end", nowMs, null));
+                FastTransform.report("fast at scene end: ");
                 scheduleQuit(nowMs);
                 fireQuitIfNeeded(nowMs);
                 return;

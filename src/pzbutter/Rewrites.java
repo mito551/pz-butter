@@ -109,6 +109,7 @@ final class Rewrites {
         ALL.add(new R("zombieAtlasFast", "zombie/characters/IsoZombie", false, BakeRewrites::atlasInline));
         ALL.add(new R("entityUpdateParallel", "zombie/Lua/LuaEventManager", false, PipeRewrites::eventCapture));
         ALL.add(new R("entityUpdateParallel", PipeRewrites.GROUPS, false, PipeRewrites::groupLock));
+        ALL.add(new R("entityUpdateParallel", PipeRewrites.ZOMBIE_SOUNDS, false, PipeRewrites::soundQueueLock));
         ALL.add(new R("modelLockPerInstance", PipeRewrites.MODELINST, false, PipeRewrites::modelLock));
         ALL.add(new R("charDrawPrep", LightRewrites.CELL, false, BakeRewrites::charEntry));
         ALL.add(new R("charDrawPrep", "zombie/core/textures/TextureDraw", false, BakeRewrites::charTake));

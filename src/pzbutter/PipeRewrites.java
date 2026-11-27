@@ -36,25 +36,41 @@ final class PipeRewrites {
 
     static final String GROUPS = "zombie/ai/ZombieGroupManager";
 
+    static final String ZOMBIE_SOUNDS = "zombie/characters/BaseZombieSoundManager";
+
     /**
      * entityUpdateParallel, ZombieGroupManager: update(IsoZombie) and findNearestGroup(FFF) become synchronized (the group list, the free
      * deque and the scratch vectors are shared by every zombie that updates on a worker). Null unless both were found.
      */
     static byte[] groupLock(byte[] cf, ClassLoader loader) {
+        return synchronize(cf, loader, GROUPS, "update(Lzombie/characters/IsoZombie;)V", "findNearestGroup(FFF)Lzombie/characters/ZombieGroup;");
+    }
+
+    /**
+     * entityUpdateParallel, BaseZombieSoundManager.addCharacter becomes synchronized: it does contains + add on a shared ArrayList, and a
+     * walking zombie on a worker reaches it (MoveForward, IsoZombie.DoFootstepSound(F), listener within 15 tiles; batching starts past 12).
+     * The managers' update() runs on the game thread outside the batch.
+     */
+    static byte[] soundQueueLock(byte[] cf, ClassLoader loader) {
+        return synchronize(cf, loader, ZOMBIE_SOUNDS, "addCharacter(Lzombie/characters/IsoZombie;)V");
+    }
+
+    /** Adds ACC_SYNCHRONIZED to the named methods (name + descriptor) of owner. Null unless every one was found. */
+    private static byte[] synchronize(byte[] cf, ClassLoader loader, String owner, String... methods) {
         try {
             ClassModel m = ClassFile.of().parse(cf);
-            if (!m.thisClass().asInternalName().equals(GROUPS)) return null;
+            if (!m.thisClass().asInternalName().equals(owner)) return null;
+            var wanted = java.util.Set.of(methods);
             int[] n = {0};
             ClassTransform t = (cb, e) -> {
-                if (e instanceof MethodModel mm && ((mm.methodName().equalsString("update") && mm.methodType().equalsString("(Lzombie/characters/IsoZombie;)V"))
-                        || (mm.methodName().equalsString("findNearestGroup") && mm.methodType().equalsString("(FFF)Lzombie/characters/ZombieGroup;")))) {
+                if (e instanceof MethodModel mm && wanted.contains(mm.methodName().stringValue() + mm.methodType().stringValue())) {
                     n[0]++;
                     cb.withMethod(mm.methodName(), mm.methodType(), mm.flags().flagsMask() | ClassFile.ACC_SYNCHRONIZED,
                         mb -> mm.forEach(el -> { if (!(el instanceof java.lang.classfile.AccessFlags)) mb.with(el); }));
                 } else cb.with(e);
             };
             byte[] out = WorkerTransform.classFile(loader).transformClass(m, t);
-            return n[0] == 2 ? out : null;
+            return n[0] == methods.length ? out : null;
         } catch (Throwable t) {
             return null;
         }

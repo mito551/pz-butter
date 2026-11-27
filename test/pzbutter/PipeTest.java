@@ -87,6 +87,7 @@ final class PipeTest {
             luaEventsReplayedInOrder();
             eventCaptureRewrite();
             groupLockRewrite();
+            soundQueueLockRewrite();
             deferOnlyOnTask();
             drainOrder();
             forcedWithBatch();
@@ -191,6 +192,15 @@ final class PipeTest {
         assert sync == 2 : sync;
         assert PipeRewrites.groupLock(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null;
         assert PipeRewrites.groupLock(out, cl) != null : "idempotent shape";
+    }
+
+    static void soundQueueLockRewrite() {
+        var cl = ClassLoader.getSystemClassLoader();
+        byte[] out = PipeRewrites.soundQueueLock(FastTest.bytes(PipeRewrites.ZOMBIE_SOUNDS + ".class"), cl);
+        assert out != null && ZombieMemoTest.verified(out) : "addCharacter rewritten and the class verifies";
+        for (MethodModel m : ClassFile.of().parse(out).methods())
+            assert ((m.flags().flagsMask() & ClassFile.ACC_SYNCHRONIZED) != 0) == m.methodName().equalsString("addCharacter") : m.methodName();
+        assert PipeRewrites.soundQueueLock(FastTest.bytes(PipeRewrites.GROUPS + ".class"), cl) == null;
     }
 
     private static byte[] FastTransform_bytes(String internal) { return FastTest.bytes(internal + ".class"); }

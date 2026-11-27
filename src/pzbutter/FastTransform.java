@@ -34,6 +34,11 @@ final class FastTransform implements ClassFileTransformer {
 
     FastTransform() {}
 
+    /** One line with every rewrite's state; silent when all keys are off. A rewrite shows "waiting" until its class loads, so a scene logs it again at its end. */
+    static void report(String prefix) {
+        if (!status.values().stream().allMatch("off"::equals)) Log.say(prefix + status);
+    }
+
     @Override public byte[] transform(Module module, ClassLoader loader, String className, Class<?> redefining, ProtectionDomain pd, byte[] bytes) {
         String key = null;
         try {
