@@ -35,10 +35,20 @@ final class BakeMisc {
         return levels - 1;
     }
 
+    /** Render thread only: what each live texture object was last set to. A dropped texture's entry goes with it. */
+    private static final java.util.WeakHashMap<Object, Long> levelSet = new java.util.WeakHashMap<>();
+
+    /** True when this texture object, under this GL name, has not had this level set yet; remembers it. */
+    static boolean firstTime(Object texture, int glName, int level) {
+        Long now = (long) glName << 32 | level;
+        return !now.equals(levelSet.put(texture, now));
+    }
+
     /** Render thread, before stock's glGenerateMipmap: the texture's chain stops at mipLevels - 1. */
     static void mipBeforeGenerate(FBORenderChunk rc) {
         if (mipLevels <= 0 || rc.tex == null) return;
         if (!mipApplies(mipLevels, DebugOptions.instance.fboRenderChunk.mipMaps.getValue(), rc.highRes)) return;
+        if (!firstTime(rc.tex, rc.tex.getID(), maxLevel(mipLevels))) return;   // a texture parameter lasts as long as the texture
         rc.tex.bind();
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL12.GL_TEXTURE_MAX_LEVEL, maxLevel(mipLevels));
     }

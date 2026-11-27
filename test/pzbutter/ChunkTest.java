@@ -24,6 +24,7 @@ final class ChunkTest {
         settingsTemplateHasPlan6Keys();
         fadingSplatsDropped();
         mipRules();
+        mipLevelSetOncePerTexture();
         smallKeysOffByDefault();
         edgeKeyOffByDefault();
         edgeAnswersMatchStock();
@@ -225,6 +226,14 @@ final class ChunkTest {
         java.util.List<Object> fade = new java.util.ArrayList<>(java.util.List.of(new Object(), new Object()));
         BakeMisc.dropFading(fade);
         assert fade.isEmpty();
+    }
+
+    static void mipLevelSetOncePerTexture() {
+        Object a = new Object(), b = new Object();
+        assert BakeMisc.firstTime(a, 5, 3) : "a new texture";
+        assert !BakeMisc.firstTime(a, 5, 3) : "set already";
+        assert BakeMisc.firstTime(b, 5, 3) : "another texture object under a reused GL name";
+        assert BakeMisc.firstTime(a, 6, 3) && BakeMisc.firstTime(a, 6, 0) && !BakeMisc.firstTime(a, 6, 0) : "a new GL name or level";
     }
 
     static void mipRules() {
