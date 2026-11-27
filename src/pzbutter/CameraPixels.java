@@ -4,7 +4,9 @@ package pzbutter;
  * driveLookSmooth / cameraScreenPixels (Plan 10b Task 2, Plan 33 E9): PlayerCamera.update truncates the look-ahead to whole
  * offscreen pixels (rightClickX = (int) rightClickXf). Its look-ahead steps already follow elapsed time (PZMath.step by an
  * amount proportional to the milliseconds since the last call); its follow of the target offset does not: offX += (tOffX - offX) / 15
- * once per call. driveLookSmooth keeps the fraction and gives that follow its lock-rate speed at every frame rate.
+ * once per call. driveLookSmooth keeps the fraction (also for XToIso / YToIso, which read the offset getOffX truncates) and
+ * gives that follow its lock-rate speed at every frame rate, measured between the times the frames are expected on screen: the
+ * frame's start plus the learned time from a frame's start to the end of the swap that showed it.
  */
 public final class CameraPixels {
     private CameraPixels() {}
@@ -16,6 +18,7 @@ public final class CameraPixels {
         try {
             smoothGuard.on = Settings.enabled && Settings.flag("driveLookSmooth");
             pixelGuard.on = Settings.enabled && Settings.flag("cameraScreenPixels");
+            if (smoothGuard.on) { FrameStamps.guard.on = true; PresentLog.guard.on = true; }   // when frames reach the screen
         } catch (Throwable t) {
             smoothGuard.fail(t);
             pixelGuard.fail(t);
@@ -50,17 +53,75 @@ public final class CameraPixels {
         divisor = STOCK_FOLLOW;
         if (!smoothGuard.on) return divisor;
         try {
-            long now = System.nanoTime(), last = lastNs[player & 3];
-            lastNs[player & 3] = now;
-            divisor = followDivisor(last == 0 ? 0 : now - last, zombie.core.PerformanceSettings.getLockFPS());
+            divisor = step(player & 3, presentAt(FrameClock.frameStartNs, System.nanoTime()), zombie.core.PerformanceSettings.getLockFPS());
         } catch (Throwable t) { smoothGuard.fail(t); }
         return divisor;
+    }
+
+    /** Render thread: the learned time from a frame's start to the end of the swap that showed it; 0 until one is measured. */
+    private static volatile long leadNs;
+
+    static void presented(long ns) {
+        if (ns <= 0 || ns > 250_000_000L) return;
+        long l = leadNs;
+        leadNs = l == 0 ? ns : l + (ns - l) / 16;
+    }
+
+    /** When the frame being built is expected on screen; now when its start or the lead is unknown. */
+    static long presentAt(long frameStartNs, long now) {
+        long l = leadNs;
+        return frameStartNs > 0 && l > 0 ? frameStartNs + l : now;
+    }
+
+    /** The divisor for the player's follow up to the sample time; infinite (no movement) when that time has not advanced. */
+    static float step(int player, long at, int lockFps) {
+        long last = lastNs[player];
+        if (last != 0 && at <= last) return Float.POSITIVE_INFINITY;
+        lastNs[player] = at;
+        return followDivisor(last == 0 ? 0 : at - last, lockFps);
+    }
+
+    static float picked(float off, float look) { return off + look; }
+
+    /** In place of IsoCamera.getOffX(player) in XToIso / YToIso: the offset without PlayerCamera.getOffX's truncation. */
+    public static float pickOffX(int player) {
+        if (smoothGuard.on) try {
+            var c = zombie.iso.IsoCamera.cameras[player];
+            return picked(c.offX, c.rightClickX);
+        } catch (Throwable t) { smoothGuard.fail(t); }
+        return zombie.iso.IsoCamera.getOffX(player);
+    }
+
+    public static float pickOffY(int player) {
+        if (smoothGuard.on) try {
+            var c = zombie.iso.IsoCamera.cameras[player];
+            return picked(c.offY, c.rightClickY);
+        } catch (Throwable t) { smoothGuard.fail(t); }
+        return zombie.iso.IsoCamera.getOffY(player);
+    }
+
+    static byte[] rewritePicking(byte[] classFile, ClassLoader loader) {
+        var m = java.lang.classfile.ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals("zombie/iso/IsoUtils")) return null;
+        var self = java.lang.constant.ClassDesc.of("pzbutter.CameraPixels");
+        int[] seen = {0};
+        byte[] out = WorkerTransform.classFile(loader).transformClass(m, java.lang.classfile.ClassTransform.transformingMethodBodies(
+            x -> (x.methodName().equalsString("XToIso") || x.methodName().equalsString("YToIso")) && x.methodType().equalsString("(IFFF)F"), (cb, e) -> {
+                if (e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.owner().asInternalName().equals("zombie/iso/IsoCamera")
+                        && (i.name().equalsString("getOffX") || i.name().equalsString("getOffY")) && i.type().equalsString("(I)F")) {
+                    seen[0]++;
+                    cb.invokestatic(self, i.name().equalsString("getOffX") ? "pickOffX" : "pickOffY", i.typeSymbol());
+                } else cb.with(e);
+            }));
+        if (seen[0] != 4) return null;
+        smoothGuard.arm();   // the rewrite runs only when the key is on
+        return out;
     }
 
     /** In place of the second. */
     public static float followAgain() { return divisor; }
 
-    static void forgetTimes() { java.util.Arrays.fill(lastNs, 0); divisor = STOCK_FOLLOW; }
+    static void forgetTimes() { java.util.Arrays.fill(lastNs, 0); divisor = STOCK_FOLLOW; leadNs = 0; }
 
     static final String CAMERA = "zombie/iso/PlayerCamera";
 

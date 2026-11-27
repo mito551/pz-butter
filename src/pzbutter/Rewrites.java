@@ -115,6 +115,7 @@ final class Rewrites {
         ALL.add(new R("mapObjectsFast", MapGate.OBJECTS, false, MapGate::rewrite));
         ALL.add(new R("mapObjectsFast", MapGate.SPRITE, true, MapGate::stamps));
         ALL.add(new R("driveLookSmooth", CameraPixels.CAMERA, false, CameraPixels::rewrite));
+        ALL.add(new R("driveLookSmooth", "zombie/iso/IsoUtils", false, CameraPixels::rewritePicking));
         ALL.add(new R("luaErrorThrottle", LuaErrorThrottle.LOGGER, false, LuaErrorThrottle::rewriteLogger));
         ALL.add(new R("entityUpdateParallel", PipeRewrites.GROUPS, false, PipeRewrites::groupLock));
         ALL.add(new R("modelLockPerInstance", PipeRewrites.MODELINST, false, PipeRewrites::modelLock));

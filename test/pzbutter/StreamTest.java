@@ -176,6 +176,8 @@ final class StreamTest {
         publishScreenPixelsZoomedIn();
         publishSmoothFractional();
         cameraFollowSameAtEveryRate();
+        cameraSampledAtPresentTime();
+        cameraPickingKeepsTheFraction();
         cameraOffIsStock();
         cameraFieldsBind();
         cameraDefaultsWritten();
@@ -200,6 +202,44 @@ final class StreamTest {
         assert CameraPixels.publish(10.7f, 1f, true, false) == 10.7f;
     }
 
+    /** The follow advances by the time between the frames' expected presents, not between the moments update() happens to run. */
+    static void cameraSampledAtPresentTime() {
+        CameraPatches.resetForTest();
+        long frame = 16_666_667L, lead = 25_000_000L;
+        assert CameraPixels.presentAt(1_000_000L, 99L) == 99L : "no present measured yet: now";
+        for (int i = 0; i < 200; i++) CameraPixels.presented(lead);
+        CameraPixels.presented(-5);
+        CameraPixels.presented(2_000_000_000L);   // a stall is not a lead
+        java.util.Random r = new java.util.Random(5);
+        float first = CameraPixels.step(0, CameraPixels.presentAt(frame, frame + r.nextInt(8_000_000)), 60);
+        assert first == 15f : "no earlier frame: stock";
+        for (int i = 2; i < 100; i++) {
+            long start = i * frame, calledAt = start + r.nextInt(8_000_000);   // update() runs at a different point of each frame
+            float d = CameraPixels.step(0, CameraPixels.presentAt(start, calledAt), 60);
+            assert Math.abs(d - 15f) < 1e-3 : "even steps whatever the call time: " + d;
+            assert CameraPixels.step(0, CameraPixels.presentAt(start, calledAt + 1000), 60) == Float.POSITIVE_INFINITY : "a second call in one frame moves nothing";
+        }
+        assert CameraPixels.presentAt(0L, 77L) == 77L : "no frame start: now";
+        assert CameraPixels.step(0, 5L, 60) == Float.POSITIVE_INFINITY : "time never runs backwards";
+        float x = 3f; x += (9f - x) / Float.POSITIVE_INFINITY;
+        assert x == 3f;
+        CameraPatches.resetForTest();
+    }
+
+    static void cameraPickingKeepsTheFraction() {
+        ClassLoader l = ClassLoader.getSystemClassLoader();
+        byte[] out = CameraPixels.rewritePicking(FastTest.bytes("zombie/iso/IsoUtils.class"), l);
+        assert out != null && FastTransform.verifyError(out, l) == null : "verifies";
+        assert CameraPixels.rewritePicking(FastTest.bytes("zombie/GameWindow.class"), l) == null;
+        int ours = 0;
+        for (var m : java.lang.classfile.ClassFile.of().parse(out).methods())
+            if (m.code().isPresent()) for (var e : m.code().get().elementList())
+                if (e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.owner().asInternalName().equals("pzbutter/CameraPixels")) ours++;
+        assert ours == 4 : "x and y of XToIso and YToIso: " + ours;
+        CameraPatches.resetForTest();
+        assert CameraPixels.picked(10.25f, 0.5f) == 10.75f : "the fraction stock's (int) drops";
+    }
+
     static void cameraFollowSameAtEveryRate() {
         assert Math.abs(CameraPixels.followDivisor(1_000_000_000L / 60, 60) - 15f) < 1e-3 : "at the lock rate: stock";
         assert CameraPixels.followDivisor(0, 60) == 15f && CameraPixels.followDivisor(5_000_000L, 0) == 15f;
@@ -212,7 +252,7 @@ final class StreamTest {
         }
         assert CameraPixels.followDivisor(10_000_000_000L, 60) >= 1f : "a long gap never overshoots";
         CameraPatches.resetForTest();
-        assert CameraPixels.follow(0) == 15f && CameraPixels.followAgain() == 15f : "off: stock";
+        assert CameraPixels.follow(0) == 15f && CameraPixels.followAgain() == 15f : "off: stock";   // 
         ClassLoader l = ClassLoader.getSystemClassLoader();
         byte[] out = CameraPixels.rewrite(FastTest.bytes(CameraPixels.CAMERA + ".class"), l);
         assert out != null && FastTransform.verifyError(out, l) == null : "verifies";

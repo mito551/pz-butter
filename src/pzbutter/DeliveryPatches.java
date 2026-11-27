@@ -515,14 +515,14 @@ public final class DeliveryPatches {
     }
 
     @Patch(className = "zombie.core.SpriteRenderer", methodName = "pushFrameDown")
-    @Uses({"frameStartGate", "presentPacing", "cursorLatch"})
+    @Uses({"frameStartGate", "presentPacing", "cursorLatch", "driveLookSmooth"})
     public static class Push {
         @Patch.OnEnter
         public static void enter() { onPush(); }
     }
 
     @Patch(className = "zombie.core.SpriteRenderer", methodName = "acquireStateForRendering")
-    @Uses({"renderIdleWait", "frameStartGate", "presentPacing", "cursorLatch"})
+    @Uses({"renderIdleWait", "frameStartGate", "presentPacing", "cursorLatch", "driveLookSmooth"})
     public static class Acquire {
         @Patch.OnEnter
         public static void enter() { onAcquireEnter(); }
@@ -674,7 +674,7 @@ public final class DeliveryPatches {
     }
 
     @Patch(className = "org.lwjglx.opengl.Display", methodName = "swapBuffers")
-    @Uses({"gpuMaxFrames", "presentPacing", "vblankLock", "frameStartGate", "reflexSleep", "vrrCap", "vsyncAdaptive", "vrr", "borderlessFullscreen", "persistentVbo", "bakeNoSync", "bakeBudgetGpu", "gpuPstate", "glCounters", "telemetryLevel", "spikeSpans", "renderPrewarm"})
+    @Uses({"gpuMaxFrames", "presentPacing", "vblankLock", "frameStartGate", "reflexSleep", "vrrCap", "vsyncAdaptive", "vrr", "borderlessFullscreen", "persistentVbo", "bakeNoSync", "bakeBudgetGpu", "gpuPstate", "glCounters", "telemetryLevel", "spikeSpans", "renderPrewarm", "driveLookSmooth"})
     @On(Threads.Kind.RENDER)
     public static class Swap {
         @Patch.OnEnter
