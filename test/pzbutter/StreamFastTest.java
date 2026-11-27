@@ -60,8 +60,26 @@ final class StreamFastTest {
             int g = StreamFast.gridWidth("auto", 19, w, h, z);
             assert g % 2 == 1 && g >= 19 && g <= StreamFast.MAX_GRID : g;
         }
-        assert StreamFast.gridWidth("auto", 19, 1920, 1080, 2.5f) == 19 && StreamFast.gridWidth("auto", 19, 3840, 2160, 2.5f) == 23 : "B42 tiles are 128x64: 1080p at 2.5x fits stock";
-        assert StreamFast.gridWidth("24", 19, 1920, 1080, 1f) == 25 && StreamFast.gridWidth("25", 19, 1920, 1080, 1f) == 25 && StreamFast.gridWidth("9", 19, 1920, 1080, 1f) == 19;
+        // the smallest odd width that covers the screen's diamond wherever the player stands in the centre chunk
+        for (int[] scr : new int[][] {{1920, 1080}, {2560, 1440}, {3840, 2160}, {5120, 2160}})
+            for (float zoom : new float[] {1f, 2f, 2.5f}) {
+                int g = StreamFast.gridWidth("auto", 5, scr[0], scr[1], zoom);
+                assert covers(g, scr[0], scr[1], zoom) : g + " at " + scr[0] + " " + zoom;
+                assert g == 5 || !covers(g - 2, scr[0], scr[1], zoom) : "no wider than needed: " + g + " at " + scr[0] + " " + zoom;
+            }
+        assert StreamFast.gridWidth("auto", 19, 1920, 1080, 2.5f) == 19 && StreamFast.gridWidth("auto", 19, 3840, 2160, 2.5f) == 21 : "never below stock";
+        assert StreamFast.gridWidth("24", 19, 1920, 1080, 1f) == 25 && StreamFast.gridWidth("25", 19, 1920, 1080, 1f) == 25;
+        assert StreamFast.gridWidth("9", 19, 1920, 1080, 1f) == 9 && StreamFast.gridWidth("2", 19, 1920, 1080, 1f) == 5 && StreamFast.gridWidth("99", 19, 1920, 1080, 1f) == 41 : "a number may go below stock, 5 to 41";
+    }
+
+    /** Brute force: every screen corner lies inside the grid on both tile axes, for every tile the player can stand on in the centre chunk. */
+    static boolean covers(int width, int screenW, int screenH, float zoom) {
+        for (int at = 0; at <= 8; at++)
+            for (int sx : new int[] {-screenW / 2, screenW / 2})
+                for (int sy : new int[] {-screenH / 2, screenH / 2})
+                    for (double tile : new double[] {(sx + 2.0 * sy) * zoom / 128, (2.0 * sy - sx) * zoom / 128})
+                        if (tile < -(width / 2 * 8 + at) - 1e-9 || tile > width / 2 * 8 + 8 - at + 1e-9) return false;
+        return true;
     }
 
     static void gridWidthStockZero() {
