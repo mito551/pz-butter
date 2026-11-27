@@ -10,6 +10,7 @@ public class GateTest {
         animalHold();
         keepChunks();
         lightSplit();
+        packLamp();
         System.out.println("GateTest ok");
     }
 
@@ -41,6 +42,20 @@ public class GateTest {
         now[0] += 61_000_000_000L; LightSplit.begin(0);
         assert lines.size() == 2 && lines.get(1).contains("lamps avg 0.00") : lines;
         LightSplit.gate.on = false;
+    }
+
+    static void packLamp() {
+        String line = "return min(vp_lampField(i, pos, n), vp_lampShadow(i, pos, n));";
+        String text = "a\n  " + line + "\nb\n";
+        assert !PackLamp.gate.on : "held without its property";
+        assert PackLamp.patch("iris/mesh_fragment.glsl", text) == text : "off: untouched";
+        PackLamp.gate.on = true;
+        assert PackLamp.patch("iris/mesh_fragment.glsl", text).equals("a\n  return vp_lampShadow(i, pos, n);\nb\n");
+        assert PackLamp.patch("iris/far_fragment.glsl", text) == text : "other pieces untouched";
+        assert PackLamp.patch("iris/mesh_fragment.glsl", text + text).equals(text + text) : "twice: all or nothing";
+        assert PackLamp.patch("iris/mesh_fragment.glsl", "nothing").equals("nothing");
+        assert PackLamp.patch("iris/mesh_fragment.glsl", null) == null;
+        PackLamp.gate.on = false;
     }
 
     static void luaGate() {
