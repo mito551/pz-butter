@@ -71,6 +71,7 @@ final class Keys {
         r.key("luaErrorThrottle", FLAG, "false", CLIENT, false, "luaErrorThrottle: changes the log. An error from the same Lua instruction is formatted and printed the first 3 times, then counted with one line every 100; the in-game error counter, popup and error list still get every one. Off in debug mode.");
         r.key("mapObjectsFast", FLAG, "false", CLIENT, false, "mapObjectsFast: a joining square with no object whose sprite name has an OnNewWithSprite or OnLoadWithSprite callback skips the game's walk over its objects.");
         r.key("hotsaveWarmup", FLAG, "false", CLIENT, false, "hotsaveWarmup: single player; right after the world loads, the map metadata, zone and animal zone serialisers run three times into a throwaway buffer, so the first hot save of the session does not run them cold.");
+        r.key("animalLosFast", FLAG, "false", CLIENT, false, "animalLosFast: an animal's sight pass counts the zombies that cannot affect it (it does not flee zombies, or they are more than 10 squares away) and applies them in one step, in order, instead of one call each.");
         r.key("logDedupe", FLAG, "false", CLIENT, false, "logDedupe: changes the log. A line printed again within 3 s is dropped and counted; one summary line per repeated line every 3 s.");
         r.free("#\n# Runtime.");
         r.key("luaGcNoop", FLAG, "false", CLIENT, false, "luaGcNoop: a mod's collectgarbage no longer forces a full collection. Off by default.");

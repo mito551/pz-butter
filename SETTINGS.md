@@ -110,6 +110,7 @@ The mod creates `~/Zomboid/PZButter.properties` on first start and reads it once
 | `stateMachineNoIter` | The update scheduler asks every zombie every frame how rarely its current states allow it to update. The game walks the states each time; this keeps the answer until a state changes. Same answers. Needs a restart. Off by default. |
 | `luaListenerGate` | A Lua event that nothing listens to is dropped before the game packs its arguments, and while zombies update in parallel before it is saved for later. A handler added or removed counts from the next event. Needs a restart. Off by default. |
 | `mapObjectsFast` | A square loading with no object that a mod registered an `OnNewWithSprite` or `OnLoadWithSprite` callback for skips the game's walk over its objects. Off by default. |
+| `animalLosFast` | An animal's sight check handles the zombies that cannot affect it in one step instead of one call each. Same result; matters on farms near a horde. Off by default. |
 | `hotsaveWarmup` | Single player: after the world loads, warms up the code the first hot save of a session would otherwise run cold (a stutter on the first item moved). Writes nothing. Off by default. |
 | `statsNoBox` | Character stat reads skip a throwaway object per read. The same values. Off by default. |
 | `zombieFovAwareness` | A zombie's sight test rejects targets outside a 90 degree cone around its facing. Changes which zombies notice the player, so it is off by default. |
