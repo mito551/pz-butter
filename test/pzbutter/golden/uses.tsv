@@ -164,6 +164,7 @@ LoadPatches.ProgressScript	bootProgress
 LoadPatches.StripComments	scriptParserFast
 LoadPatches.TextureIDGenerateHwId	texCompress,spikeSpans
 LoadPatches.WaitFileTask	textureBufferMb
+LoadPatches.WorldInit	hotsaveWarmup
 LogPatches.ErrorBox	errorBoxOff
 LogPatches.PrefixLine	logDedupe,quietLog
 LogPatches.Writeln	logDedupe,quietLog

@@ -21,6 +21,13 @@ public final class LoadPatches {
         catch (Throwable t) { LoadFixes.noLoadFadeGuard.fail(t); return false; }
     }
 
+    @Patch(className = "zombie.iso.IsoWorld", methodName = "init")
+    @Uses({"hotsaveWarmup"})
+    public static class WorldInit {
+        @Patch.OnExit
+        public static void exit() { HotSaveWarm.onWorldInit(); }
+    }
+
     @Patch(className = "zombie.buildingRooms.BuildingRoomsEditor", methodName = "checkBuildingAndRoomIDs")
     @Uses({"skipIdChecks"})
     public static class CheckBuildingAndRoomIDs {

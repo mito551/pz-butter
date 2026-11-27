@@ -64,6 +64,7 @@ public final class SelfTest {
         ListenerGateTest.run();
         LuaErrorThrottleTest.run();
         MapGateTest.run();
+        HotSaveWarmTest.run();
         GridGateScansTest.run();
         ScriptTokensTest.run();
         JvmFlagsTest.run();

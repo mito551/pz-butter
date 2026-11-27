@@ -99,6 +99,7 @@ ChunkPatches.initFboChunkMisc
 ChunkPatches.initHotLoops
 VehicleZones
 ScriptComments
+HotSaveWarm
 FileKnobs
 TexCompress
 TexPatches
