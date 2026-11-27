@@ -14,8 +14,10 @@ import java.util.Iterator;
  * vehicleCull, second half (Plan 33 B5): IsoZombie.isVehicleBetween walks only the vehicles that can reach this zombie's segment to
  * its target. Once per frame and target, every vehicle's "near distance" (target to bounding circle) is worked out and the vehicles
  * are put in that order; a zombie at distance d then walks the prefix with near distance at most d. A vehicle left out has no point
- * of its circle within d of the target, so it cannot touch the segment. The circle test and the game's exact box test still run on
- * what is walked, and the answer is a plain "any hit", so the order does not matter. Game thread; other threads get the game's walk.
+ * of its circle within d of the target, so it cannot touch the segment. Of that prefix, the walk also passes over every vehicle whose
+ * bounding circle, seen from the target, does not cover the zombie's bearing: such a circle cannot be crossed by the segment. The
+ * circle test and the game's exact box test still run on what is walked (only the box test can say a vehicle is in the way: the box
+ * tilts), and the answer is a plain "any hit", so the order does not matter. Game thread; other threads get the game's walk.
  */
 @On(Threads.Kind.ANY)
 public final class VehicleNear {
@@ -30,7 +32,10 @@ public final class VehicleNear {
         private Object[] items = new Object[64], raw = new Object[64];
         private float[] near = new float[64], rawNear = new float[64];
         private long[] order = new long[64];
+        /** The bearings (see {@link #bearing}) each circle covers: from lo round to hi, wrapping when lo > hi. */
+        private float[] lo = new float[64], hi = new float[64], rawLo = new float[64], rawHi = new float[64];
         private int at, end;
+        private float toward;
 
         /** Starts a refill with room for count vehicles. */
         void begin(int count) {
@@ -38,6 +43,7 @@ public final class VehicleNear {
                 int len = Integer.highestOneBit(count) << 1;
                 items = new Object[len]; raw = new Object[len];
                 near = new float[len]; rawNear = new float[len];
+                lo = new float[len]; hi = new float[len]; rawLo = new float[len]; rawHi = new float[len];
                 order = new long[len];
             }
             Arrays.fill(items, null);
@@ -51,6 +57,15 @@ public final class VehicleNear {
             raw[n] = v;
             rawNear[n] = d > 0f ? d : 0f;   // NaN too
             order[n] = (long) Float.floatToIntBits(rawNear[n]) << 32 | n;
+            double dd = (double) dx * dx + (double) dy * dy, rr = (double) r * r;
+            if (dd > rr && rr == rr) {   // outside the circle: it covers the angle between its two tangents
+                double cos = Math.sqrt(dd - rr), sin = r;   // both times the distance, which a bearing does not care about
+                rawLo[n] = bearing((float) (dx * cos + dy * sin), (float) (dy * cos - dx * sin)) - SLACK;
+                rawHi[n] = bearing((float) (dx * cos - dy * sin), (float) (dy * cos + dx * sin)) + SLACK;
+            } else {                     // the target inside it, or no script: every bearing
+                rawLo[n] = -4f;
+                rawHi[n] = 4f;
+            }
             n++;
         }
 
@@ -60,6 +75,8 @@ public final class VehicleNear {
                 int from = (int) order[i];
                 items[i] = raw[from];
                 near[i] = rawNear[from];
+                lo[i] = rawLo[from];
+                hi[i] = rawHi[from];
             }
             Arrays.fill(raw, 0, n, null);
         }
@@ -68,18 +85,37 @@ public final class VehicleNear {
         Sorted walk(float x, float y) {
             float dx = x - tx, dy = y - ty;
             float d = (float) Math.sqrt(dx * dx + dy * dy);
-            int lo = 0, hi = n;   // the first index with near > d
-            while (lo < hi) {
-                int mid = (lo + hi) >>> 1;
-                if (near[mid] > d) hi = mid; else lo = mid + 1;
+            int low = 0, high = n;   // the first index with near > d
+            while (low < high) {
+                int mid = (low + high) >>> 1;
+                if (near[mid] > d) high = mid; else low = mid + 1;
             }
             at = 0;
-            end = d == d ? lo : n;
+            end = d == d ? low : n;
+            toward = d > 0f ? bearing(dx, dy) : Float.NaN;   // a zero-length segment has no bearing: nothing is passed over
             return this;
         }
 
-        @Override public boolean hasNext() { return at < end; }
+        @Override public boolean hasNext() {
+            float b = toward;
+            while (at < end) {
+                float from = lo[at], to = hi[at];
+                boolean covered = from <= to ? !(b < from || b > to) : !(b < from && b > to);
+                if (covered) return true;
+                at++;
+            }
+            return false;
+        }
         @Override public Object next() { return items[at++]; }
+    }
+
+    /** Widens each interval against rounding; far below the one-tile margin already in the radius. */
+    private static final float SLACK = 1e-4f;
+
+    /** A stand-in for the angle of (x, y), in [-2, 2], growing with it: one division instead of an arctangent. */
+    static float bearing(float x, float y) {
+        float p = x / (Math.abs(x) + Math.abs(y));
+        return y < 0 ? p - 1f : 1f - p;
     }
 
     /** One list per recent target: split screen and the few NPC targets; the walk is not re-entrant, so each is reused. */

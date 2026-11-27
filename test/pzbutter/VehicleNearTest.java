@@ -43,11 +43,15 @@ final class VehicleNearTest {
                 all += n;
             }
         }
-        check(walked < all / 2, "the walk is a short prefix: " + walked + " of " + all);
+        check(walked < all / 6, "the walk is a few of the vehicles: " + walked + " of " + all);
     }
 
     /** Whatever way the box is turned, no corner is farther from the vehicle's position than the radius (less its one-tile margin). */
     private static void radiusCoversTheTiltedBox() {
+        for (int i = 0; i < 719; i++) {   // the bearing grows with the angle, from -2 just above -180 degrees to 2
+            double a = Math.toRadians(-179.75 + i * 0.5), b = a + Math.toRadians(0.25);
+            check(VehicleNear.bearing((float) Math.cos(a), (float) Math.sin(a)) < VehicleNear.bearing((float) Math.cos(b), (float) Math.sin(b)), "monotone at " + i);
+        }
         var ext = new org.joml.Vector3f(2f, 3f, 5f);
         var com = new org.joml.Vector3f(0.3f, 1.5f, -0.4f);
         float radius = ZombieMemo.vehicleRadius(ext, com) - 1f;
