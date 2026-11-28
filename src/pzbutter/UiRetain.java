@@ -129,6 +129,7 @@ final class UiRetain {
         }
         boolean diag = Settings.flag("uiRetainCheck");
         excluded = parseNames(Settings.text("uiRetainExclude", "ObjectTooltip,ISToolTip,ISToolTipInv"));
+        excluded.addAll(ALWAYS_LIVE);
         modsToo = Settings.flag("uiRetainedMods");
         boolean ready = true;
         if (want || diag) ready = F.STENCIL != null && F.CLIPPED != null && F.METHOD != null && F.OWNER != null && F.HAS_SELF != null;
@@ -780,6 +781,13 @@ final class UiRetain {
         for (String s : csv.split(",")) if (!s.isBlank()) out.add(s.trim());
         return out;
     }
+
+    /**
+     * Windows whose render changes state a replay would not reproduce, live whatever uiRetainExclude says. ISEquippedItem (the
+     * sidebar): its render moves the health button (the heart pulse, healthBtn:setX), keeps previousHealth and checks its tooltips;
+     * uiRetainCheck 2026-11-28: 4744 of 4800 would-be replays drew a different list (0 entries kept, 6 live).
+     */
+    static final Set<String> ALWAYS_LIVE = Set.of("ISEquippedItem");
 
     static Set<String> excludedNames() { return excluded; }
 

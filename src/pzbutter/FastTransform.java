@@ -26,6 +26,18 @@ final class FastTransform implements ClassFileTransformer {
     /** "key|class" of every rewrite that applied (a key spread over several classes uses it to check that all of them did). */
     static final java.util.Set<String> applied = ConcurrentHashMap.newKeySet();
 
+    /** "key|class" of each Rewrites entry whose last attempt failed, with its reason. */
+    private static final Map<String, String> failures = new ConcurrentHashMap<>();
+
+    /** A Rewrites result for one class. A key spread over several classes shows a class's failure until that class applies, not a later class's "on". */
+    static void mark(String key, String cls, String result) {
+        String id = key + "|" + cls;
+        if ("on".equals(result)) failures.remove(id); else failures.put(id, result);
+        String bad = null;
+        for (var e : failures.entrySet()) if (e.getKey().startsWith(key + "|")) { bad = e.getValue() + " (" + e.getKey().substring(key.length() + 1) + ")"; break; }
+        status.put(key, bad != null ? bad : result);
+    }
+
     /** "key|class" of the field-adding rewrites applied at a class's first definition. */
     private static final Set<String> ADDED = ConcurrentHashMap.newKeySet();
 
@@ -51,14 +63,14 @@ final class FastTransform implements ClassFileTransformer {
                 if (!r.enabled()) continue;
                 String id = r.key() + "|" + className;
                 // A field-adding rewrite works at the first definition only; a later retransform of a class we did add to must add the same members again.
-                if (r.addsFields() && redefining != null && !ADDED.contains(id)) { status.put(r.key(), "failed: loaded before premain"); continue; }
+                if (r.addsFields() && redefining != null && !ADDED.contains(id)) { mark(r.key(), className, "failed: loaded before premain"); continue; }
                 try {
                     byte[] o = r.fn().apply(out != null ? out : bytes, l);
                     String bad = o == null ? null : verifyError(o, l);
                     if (bad != null) { o = null; Log.say("fastTransform " + r.key() + " " + className + " does not verify, left stock: " + bad); }
-                    status.put(r.key(), bad != null ? "failed: verify" : o != null ? "on" : "failed: method not found");
+                    mark(r.key(), className, bad != null ? "failed: verify" : o != null ? "on" : "failed: method not found");
                     if (o != null) { out = o; applied.add(id); if (r.addsFields()) ADDED.add(id); }
-                } catch (Throwable t) { status.put(r.key(), "failed: " + t); Log.say("fastTransform " + r.key() + " " + t); }
+                } catch (Throwable t) { mark(r.key(), className, "failed: " + t); Log.say("fastTransform " + r.key() + " " + t); }
             }
             return out;
         } catch (Throwable t) {
@@ -102,9 +114,9 @@ final class FastTransform implements ClassFileTransformer {
         for (Rewrites.R r : Rewrites.ALL) {
             String dotted = r.cls().replace('/', '.');
             if (!r.enabled() || !loaded.contains(dotted)) continue;
-            if (r.addsFields()) { status.put(r.key(), "failed: loaded before premain"); continue; }
+            if (r.addsFields()) { mark(r.key(), r.cls(), "failed: loaded before premain"); continue; }
             try { inst.retransformClasses(Class.forName(dotted, false, ClassLoader.getSystemClassLoader())); }
-            catch (Throwable t) { status.put(r.key(), "failed: loaded before premain"); }
+            catch (Throwable t) { mark(r.key(), r.cls(), "failed: loaded before premain (" + t + ")"); }
         }
     }
 

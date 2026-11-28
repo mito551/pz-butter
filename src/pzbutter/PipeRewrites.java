@@ -60,6 +60,36 @@ final class PipeRewrites {
         }
     }
 
+    static final String LCC = "zombie/pathfind/LineClearCollideMain";
+    /** The LineClearCollideMain methods PolygonalMap2 calls on its one lccMain (line-clear, stand-at, collide-point tests). */
+    static final java.util.Set<String> LCC_ENTRIES = java.util.Set.of("isNotClear", "canStandAtOld", "canStandAtClipper", "getCollidepoint");
+
+    /**
+     * entityUpdateParallel, LineClearCollideMain: every non-private instance method becomes synchronized. PolygonalMap2 has one
+     * instance (lccMain) for the game thread; its point pool (an ArrayDeque), point list, scratch shapes and PolygonalMap2's
+     * collideWithObstaclesPoly (only called from here) are shared by every zombie that tests a line or a stand-at on a worker
+     * (seen: NoSuchElementException in PointPool.alloc from ZombieIdleState). Null unless the four entry methods were found.
+     */
+    static byte[] lccLock(byte[] cf, ClassLoader loader) {
+        try {
+            ClassModel m = ClassFile.of().parse(cf);
+            if (!m.thisClass().asInternalName().equals(LCC)) return null;
+            int[] entries = {0};
+            ClassTransform t = (cb, e) -> {
+                if (e instanceof MethodModel mm && mm.code().isPresent() && !mm.methodName().stringValue().startsWith("<")
+                        && (mm.flags().flagsMask() & (ClassFile.ACC_STATIC | ClassFile.ACC_PRIVATE | ClassFile.ACC_SYNCHRONIZED)) == 0) {
+                    if (LCC_ENTRIES.contains(mm.methodName().stringValue())) entries[0]++;
+                    cb.withMethod(mm.methodName(), mm.methodType(), mm.flags().flagsMask() | ClassFile.ACC_SYNCHRONIZED,
+                        mb -> mm.forEach(el -> { if (!(el instanceof java.lang.classfile.AccessFlags)) mb.with(el); }));
+                } else cb.with(e);
+            };
+            byte[] out = WorkerTransform.classFile(loader).transformClass(m, t);
+            return entries[0] == LCC_ENTRIES.size() ? out : null;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
     static final String EVENTS = "zombie/Lua/LuaEventManager";
     private static final ClassDesc UB = ClassDesc.of("pzbutter.UpdateBatch");
 

@@ -8,7 +8,9 @@ import java.util.function.BiFunction;
  * Plan 31: the body rewrites FastTransform applies after its own per-class cases. One entry per key; several keys may share a
  * class (each pass re-parses the previous pass's bytes, since a second method-body transform in one chain restores the first).
  * fn returns the new bytes, or null when the class has another shape (the key then shows "failed" in FastTransform.status).
- * addsFields: the rewrite adds a field, which only works at the class's first definition (needs a signed preload start).
+ * addsFields: the rewrite adds a field or a method or changes a method's flags (synchronized), which only works at the class's first
+ * definition (needs a signed preload start; a retransform can only change method bodies). RewriteChainTest checks that every rewrite
+ * that changes the class's shape says so.
  */
 final class Rewrites {
     record R(String key, String cls, boolean addsFields, BiFunction<byte[], ClassLoader, byte[]> fn) {
@@ -56,8 +58,8 @@ final class Rewrites {
         ALL.add(new R("chunkMapFast", "zombie/iso/IsoChunkMap", false, ZombieRewrites::chunkExtents));
         ALL.add(new R("actionConditionFast", ZombieRewrites.COND, false, ZombieRewrites::condOperand));
         ALL.add(new R("separateEdgeCache", "zombie/iso/IsoMovingObject", false, ZombieRewrites::separateEdges));
-        ALL.add(new R("postupdateParallel", PostRewrites.IMO, false, PostRewrites::move));
-        ALL.add(new R("actionEvalParallel", ActionRewrites.IGC, false, ActionRewrites::split));
+        ALL.add(new R("postupdateParallel", PostRewrites.IMO, true, PostRewrites::move));
+        ALL.add(new R("actionEvalParallel", ActionRewrites.IGC, true, ActionRewrites::split));
         ALL.add(new R("actionEvalParallel", ActionRewrites.CTX, false, ActionRewrites::context));
         ALL.add(new R("actionEvalParallel", ActionRewrites.SLOT + "", false, ActionRewrites::slots));
         ALL.add(new R("actionEvalParallel", ActionRewrites.SLOT + "Bool", false, ActionRewrites::slots));
@@ -66,7 +68,7 @@ final class Rewrites {
         ALL.add(new R("actionEvalParallel", ActionRewrites.SLOT + "String", false, ActionRewrites::slots));
         ALL.add(new R("actionEvalParallel", ActionRewrites.LUACALL, false, ActionRewrites::luaCall));
         ALL.add(new R("animatorParallel", ActionRewrites.IGC, false, ActionRewrites::events));
-        ALL.add(new R("animatorParallel", "zombie/core/skinnedmodel/advancedanimation/LiveAnimNode", false, ActionRewrites::nodeIds));
+        ALL.add(new R("animatorParallel", "zombie/core/skinnedmodel/advancedanimation/LiveAnimNode", true, ActionRewrites::nodeIds));
         ALL.add(new R("animatorParallel", ActionRewrites.SLOT, false, ActionRewrites::slotSnapshot));
         ALL.add(new R("playerLosParallel", "zombie/characters/IsoPlayer", false, ZombieRewrites::losPeek));
         ALL.add(new R("worldgenPatternCache", StreamRewrites.WGU, false, StreamRewrites::canPlace));
@@ -108,7 +110,8 @@ final class Rewrites {
         ALL.add(new R("zombieAtlasFast", "zombie/characters/IsoGameCharacter", true, BakeRewrites::atlasFields));
         ALL.add(new R("zombieAtlasFast", "zombie/characters/IsoZombie", false, BakeRewrites::atlasInline));
         ALL.add(new R("entityUpdateParallel", "zombie/Lua/LuaEventManager", false, PipeRewrites::eventCapture));
-        ALL.add(new R("entityUpdateParallel", PipeRewrites.GROUPS, false, PipeRewrites::groupLock));
+        ALL.add(new R("entityUpdateParallel", PipeRewrites.GROUPS, true, PipeRewrites::groupLock));
+        ALL.add(new R("entityUpdateParallel", PipeRewrites.LCC, true, PipeRewrites::lccLock));
         ALL.add(new R("modelLockPerInstance", PipeRewrites.MODELINST, false, PipeRewrites::modelLock));
         ALL.add(new R("charDrawPrep", LightRewrites.CELL, false, BakeRewrites::charEntry));
         ALL.add(new R("charDrawPrep", "zombie/core/textures/TextureDraw", false, BakeRewrites::charTake));
@@ -137,7 +140,7 @@ final class Rewrites {
         ALL.add(new R("bootPump", BootRewrites.GW, false, BootRewrites::bootPump));
         ALL.add(new R("preloadAnimSets", BootRewrites.GW, false, BootRewrites::animSetStart));
         ALL.add(new R("preloadAnimSets", BootRewrites.GLS, false, BootRewrites::animSetJoin));
-        ALL.add(new R("preloadAnimSets", BootRewrites.ANIMSET, false, BootRewrites::animSetLock));
+        ALL.add(new R("preloadAnimSets", BootRewrites.ANIMSET, true, BootRewrites::animSetLock));
         ALL.add(new R("parallelDepthMaps", BootRewrites.LOADTASK, false, BootRewrites::depthTask));
         ALL.add(new R("earlyTilePacks", BootRewrites.GW, false, BootRewrites.both(BootRewrites::earlyPacks, BootRewrites::packsOnce)));
         ALL.add(new R("earlyModels", BootRewrites.GW, false, BootRewrites::earlyModels));   // applied after the tile packs' pass, so its call comes first
