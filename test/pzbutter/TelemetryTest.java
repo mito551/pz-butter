@@ -279,8 +279,10 @@ final class TelemetryTest {
     }
 
     static void gcDrainClears() {
+        // an earlier test's live GC listener can queue a real collection between two drains: retry the pair a few times
         AllocGc.Minute m = AllocGc.drainMinute();
-        check(m.pauses() == 0 && m.pauseMs() == 0 && m.concurrent() == 0 && m.worstPauseMs() == 0 && m.allocBytes()[0] == 0, "gcDrainClears");
+        for (int i = 0; i < 3 && (m.pauses() > 0 || m.concurrent() > 0); i++) { AllocGc.drainMinute(); m = AllocGc.drainMinute(); }
+        check(m.pauses() == 0 && m.pauseMs() == 0 && m.concurrent() == 0 && m.worstPauseMs() == 0 && m.allocBytes()[0] == 0, "gcDrainClears " + m);
     }
 
     static void gcListenerLive() throws Exception {
