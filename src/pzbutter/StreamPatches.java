@@ -111,6 +111,31 @@ public final class StreamPatches {
         }
     }
 
+    @Patch(className = "zombie.iso.IsoChunk", methodName = "loadInMainThread")
+    @Uses({"devRecalcDeferCheck"})
+    public static class DeferWindow {
+        @Patch.OnEnter
+        public static void enter() { RecalcDefer.enter(); }
+
+        @OnExit(suppress = Throwable.class, onThrowable = Throwable.class)
+        public static void exit() { RecalcDefer.exit(); }
+    }
+
+    @Patch(className = "zombie.iso.IsoGridSquare", methodName = "setBlockedGridPointers")
+    @Uses({"devRecalcDeferCheck"})
+    public static class DeferPointed {
+        @Patch.OnExit
+        public static void exit(@Patch.This Object self, @Patch.Argument(0) Object getter) { RecalcDefer.pointed(self, getter); }
+    }
+
+    @Patch(className = "zombie.iso.IsoChunk", methodName = "RecalcAllWithNeighbour")
+    @Uses({"devRecalcDeferCheck"})
+    public static class DeferFlush {
+        @Patch.OnEnter
+        public static void enter(@Patch.Argument(0) zombie.iso.IsoGridSquare square, @Patch.Argument(1) zombie.iso.IsoDirections dir,
+                                 @Patch.Argument(2) int dz) { RecalcDefer.beforeDirectWrite(square, dir, dz); }
+    }
+
     @Patch(className = "zombie.iso.WorldStreamer", methodName = "addJob")
     @Uses({"wake", "streamTiming"})
     public static class WakeJobAdded {
@@ -199,10 +224,11 @@ public final class StreamPatches {
         boolean pacing = ChunkPacer.guard.on;
         boolean veh = VehicleFixes.animGuard.on;
         boolean recalc = RecalcMemo.guard.on;
+        boolean defer = RecalcDefer.guard.on;
         boolean stream = StreamWake.timing || StreamWake.guard.on;
         boolean hotsave = hotsaveGuard.on || HotSaveStages.guard.on;
         boolean light = LightRead.guard.on;
-        if (!pacing && !veh && !recalc && !stream && !hotsave && !light) return;
+        if (!pacing && !veh && !recalc && !stream && !hotsave && !light && !defer) return;
         if (!streamStarted) {
             streamStarted = true;
             streamNextNs = nowNs + MINUTE_NS;
@@ -210,6 +236,7 @@ public final class StreamPatches {
         }
         if (nowNs < streamNextNs) return;
         streamNextNs = nowNs + MINUTE_NS;
+        if (defer && RecalcDefer.checked > 0) Log.say(RecalcDefer.line());   // totals since the start
         if (hotsave && ancillaryRan + ancillarySkipped > 0) Log.say("hotsave: " + ancillaryRan + " ancillary saves, " + ancillarySkipped + " skipped");
         if (HotSaveStages.runs > 0) Log.say(HotSaveStages.line());
         if (light && LightRead.passes > 0) Log.say("lightingReadParallel: " + LightRead.reads + " squares in " + LightRead.passes + " passes on " + FrameBatch.width() + " threads" + (LightRead.check ? "; check: " + LightRead.mismatches + " of " + LightRead.checked + " differ" : ""));

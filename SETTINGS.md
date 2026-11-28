@@ -462,6 +462,7 @@ Inspired by Lugli - Optimizations and Lugli - Fast Loading.
 
 | Key | What it does |
 |---|---|
+| `devRecalcDeferCheck` | Diagnostic, changes nothing: while a map chunk joins, checks whether putting off each square's neighbour-link update would give the same links; logs the count each minute. Slows chunk loading. Off by default. |
 | `devCensus` | Diagnostic. Counts, in play, which game calls a calm zombie's update reaches, and writes `Zomboid/pzbutter/census.out` once a minute. Needs the preload (one restart). Off by default. |
 | `devMark` | Diagnostic. A key writes window marks (`mark <name> <epoch ms>`) to `Zomboid/pzbutter/marks.out` next to `frames.out`, for use with the frame log. Key: `devMarkKey` (default `F9`). Off by default. |
 | `devMarkKey` | Dev. Key for `devMark` (default `F9`). |

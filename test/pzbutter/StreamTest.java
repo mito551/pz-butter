@@ -414,7 +414,69 @@ final class StreamTest {
         memoOtherThreadCannotTakeWindow();
         memoOffIsStock();
         memoDefaultsWritten();
+        memoMatchesReferenceAcrossGrowth();
+        deferCheckComparesAndRestores();
         streamLinesHaveOwnGate();
+    }
+
+    /** The table against the plain rule (skip when this square's last room id in the window is the same), through growth and windows. */
+    static void memoMatchesReferenceAcrossGrowth() {
+        RecalcMemo.resetForTest();
+        RecalcMemo.guard.on = true;
+        java.util.Random rnd = new java.util.Random(7);
+        Object[] squares = new Object[5000];
+        for (int i = 0; i < squares.length; i++) squares[i] = new Object();
+        for (int window = 0; window < 5; window++) {
+            java.util.IdentityHashMap<Object, Long> want = new java.util.IdentityHashMap<>();
+            int spread = window == 3 ? 40 : squares.length;                  // a small window after a large one
+            RecalcMemo.enter();
+            for (int i = 0; i < 20000; i++) {
+                Object sq = squares[rnd.nextInt(spread)];
+                long room = rnd.nextInt(8) == 0 ? 1000L + rnd.nextInt(3) : -1L;
+                Long prev = want.put(sq, room);
+                assert RecalcMemo.skip(sq, room) == (prev != null && prev == room) : window + " " + i;
+            }
+            RecalcMemo.exit();
+        }
+        RecalcMemo.resetForTest();
+    }
+
+    /** devRecalcDeferCheck: where a delayed link update would differ from the game's, and the game's links stay. */
+    static void deferCheckComparesAndRestores() {
+        final class Sq { Object[] links; Object[] later; }
+        java.util.List<String> said = new java.util.ArrayList<>();
+        RecalcDefer.Links was = RecalcDefer.links;
+        RecalcDefer.links = new RecalcDefer.Links() {
+            public Object[] read(Object sq) { return ((Sq) sq).links.clone(); }
+            public void recompute(Object sq, Object getter) { ((Sq) sq).links = ((Sq) sq).later.clone(); }
+            public void write(Object sq, Object[] links) { ((Sq) sq).links = links.clone(); }
+            public String describe(Object sq) { said.add("sq"); return "sq"; }
+        };
+        try {
+            RecalcDefer.reset();
+            RecalcDefer.guard.on = true;
+            Sq same = new Sq(), differs = new Sq(), flushed = new Sq();
+            Object x = new Object(), y = new Object();
+            same.links = new Object[] {x, null}; same.later = new Object[] {x, null};
+            differs.links = new Object[] {x, y}; differs.later = new Object[] {x, null};
+            flushed.links = new Object[] {y, y}; flushed.later = new Object[] {x, y};
+            RecalcDefer.pointed(same, "g");                                      // outside a window: ignored
+            RecalcDefer.enter(); RecalcDefer.exit();
+            assert RecalcDefer.checked == 0;
+            RecalcDefer.enter();
+            RecalcDefer.enter();                                                 // nested: one window
+            RecalcDefer.pointed(same, "g"); RecalcDefer.pointed(same, "g"); RecalcDefer.pointed(differs, "g"); RecalcDefer.pointed(flushed, "g");
+            RecalcDefer.flush(flushed);                                          // before a direct write: compared now, then forgotten
+            RecalcDefer.flush(new Sq());                                         // never pointed: nothing to compare
+            assert RecalcDefer.checked == 1 && RecalcDefer.differFlush == 1;
+            assert flushed.links[0] == y;                                        // the game's links are put back
+            RecalcDefer.exit();
+            assert RecalcDefer.checked == 1;
+            RecalcDefer.exit();
+            assert RecalcDefer.checked == 3 && RecalcDefer.differEnd == 1 && RecalcDefer.differFlush == 1 : RecalcDefer.checked + " " + RecalcDefer.differEnd;
+            assert differs.links[1] == y && same.links[0] == x;
+            assert said.size() == 2;                                             // each difference describes itself
+        } finally { RecalcDefer.links = was; RecalcDefer.reset(); RecalcDefer.guard.on = false; }
     }
 
     static void memoSkipsSecondRecalc() {

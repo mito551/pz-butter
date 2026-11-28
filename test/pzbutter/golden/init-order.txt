@@ -119,6 +119,7 @@ VehiclePatches
 MpClientPatches.initDropItems
 StreamPatches
 RecalcMemo
+RecalcDefer
 CameraPatches
 DriveTrace
 ClockPatches

@@ -301,6 +301,9 @@ SoundPatches.ZoneValue	soundZoneCache
 SquareDeferPatches.Event2	squareDefer
 StreamPatches.ChunkSave	spikeSpans
 StreamPatches.ChunkUpdate	chunkHandoffDivisor,chunkHandoffFrameBudgetUs,spikeSpans
+StreamPatches.DeferFlush	devRecalcDeferCheck
+StreamPatches.DeferPointed	devRecalcDeferCheck
+StreamPatches.DeferWindow	devRecalcDeferCheck
 StreamPatches.HotSaveAncillary	hotsaveIntervalSec
 StreamPatches.HotSaveFullSave	hotsaveStaged
 StreamPatches.HotSaveInit	hotsaveFlagIntervalSec
