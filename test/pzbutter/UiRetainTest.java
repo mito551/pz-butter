@@ -966,7 +966,7 @@ final class UiRetainTest {
         assert !UiRetain.guard.on && !UiRetain.check.on;
         Settings.load(SelfTest.write("enabled=true\nuiRetained=true\n"));
         UiRetain.init();
-        assert UiRetain.guard.on && UiRetain.excludedNames().equals(Set.of("ObjectTooltip", "ISToolTip", "ISToolTipInv"));
+        assert UiRetain.guard.on && UiRetain.excludedNames().equals(Set.of("ObjectTooltip", "ISToolTip", "ISToolTipInv", "ISEquippedItem")) : "the default list plus the always-live windows";
         Settings.load(SelfTest.write("enabled=true\nuiRetained=true\nuiVerify=false\n"));
         UiRetain.init();
         assert !UiRetain.guard.on;   // uiRetained needs uiVerify: one log line, retain stays off

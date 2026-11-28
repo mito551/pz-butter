@@ -52,6 +52,16 @@ public final class Scratch {
         entries = e;
     }
 
+    /** The k WorkerTransform gave the static field owner.field (internal owner name), or -1 when it is not listed. */
+    static int index(String owner, String field, String desc) {
+        Entry[] es = entries;
+        for (int k = 0; k < es.length; k++) {
+            Entry e = es[k];
+            if (e != null && e.owner.equals(owner) && e.field.equals(field) && e.desc.equals(desc)) return k;
+        }
+        return -1;
+    }
+
     /** Copies made so far, for the status line. */
     static int copies() { return copies.get(); }
 
