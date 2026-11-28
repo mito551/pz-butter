@@ -1,0 +1,464 @@
+package pzbutter;
+
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodType;
+import java.lang.invoke.VarHandle;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * Phase K9, {@code actionEvalParallel}: a zombie's action-state transitions ({@code ActionContext.updateInternal}'s evaluation half) on
+ * the frame workers. Inside a zombie post-update bucket loop an eligible zombie runs the first part of {@code postUpdateAnimating}
+ * (forward direction, aim angle, turning flags: the inputs the conditions read) and is queued; at the end of the loop the workers
+ * evaluate every queued context into its own "next" container, and the game thread then runs each zombie's second part in queue
+ * order (state change with history and enter/exit hooks, the animator, the model slot), now finding its context stamped, so only the
+ * state transfer is left of the update. A context whose evaluation read a callback that is not a plain read ({@link CallbackPurity}),
+ * ran a Lua condition or threw is evaluated by the game thread as stock in its second part.
+ * <p>Not exact: a queued zombie's second part runs after the whole bucket loop, not at its place in it. {@code devActionEvalCheck}
+ * leaves the contexts unstamped, lets stock evaluate and compares it with the worker's result. Client single player only.
+ */
+public final class ActionBatch {
+    private ActionBatch() {}
+
+    static final Guard guard = new Guard("actionEvalParallel");
+    static final Guard animGuard = new Guard("animatorParallel");
+    static long animRan, animInline, animFailed, eventsDispatched;
+    /** Impure callbacks the vanilla zombie animation sets read, snapshotted on the game thread for an animator task. Any other impure callback read on a task fails the task. */
+    static final String[] SNAP_KEYS = {"bHasTarget", "shouldSprint"};
+    static final java.util.IdentityHashMap<Object, Object> SNAP = new java.util.IdentityHashMap<>();
+
+    /** The animator task's own state (per thread). */
+    private static final class AnimCtx { boolean on; ArrayList<Object[]> events; }
+    private static final ThreadLocal<AnimCtx> ANIM = ThreadLocal.withInitial(AnimCtx::new);
+    /** A task read an impure callback that has no snapshot. */
+    static final class AnimFail extends RuntimeException { AnimFail(String key) { super("impure callback read on an animator task: " + key); } }
+    static boolean dev;
+    static long buckets, queued, ok, bailed, failed, mismatches, failures;
+    static int chunk = 8;
+
+    /** How the batch reaches a zombie's context. The real one is {@link Real}; tests use a fake. */
+    interface Access {
+        /** The zombie's action context, or null when the zombie must not be queued. */
+        Object context(Object zombie);
+        /** The evaluation half; may throw {@link PostBatch#BAIL}. */
+        void eval(Object context) throws Throwable;
+        /** The second part of postUpdateAnimating. Game thread. */
+        void rest(Object zombie) throws Throwable;
+        /** Dev check: a copy of the worker's result, and whether the context's next container equals it now. */
+        void keep(Object context, int slot);
+        boolean sameAsKept(Object context, int slot);
+        void ensure(int n);
+        // K10 (animatorParallel)
+        /** The pieces of the second part. Game thread. */
+        void restA(Object zombie) throws Throwable;
+        void anim(Object zombie) throws Throwable;
+        void restB(Object zombie) throws Throwable;
+        /** Whether the zombie's animator may run on a worker. */
+        boolean armed(Object zombie);
+        /** Reads the impure callbacks the animator may ask for (on the game thread) into {@link #SNAP}. */
+        void snapshot(Object zombie);
+        /** The recorded event call on the game thread. */
+        void dispatch(Object[] event) throws Throwable;
+        /** The rest of IsoGameCharacter.postUpdateInternal that stock runs right after the animating step. Game thread. */
+        void tail(Object zombie) throws Throwable;
+    }
+
+    static volatile Access access;
+    private static volatile Set<String> pure;
+    static boolean collecting;
+    private static Object[] zs = new Object[256], cs = new Object[256];
+    private static byte[] state = new byte[256];
+    private static int n;
+    private static final java.util.IdentityHashMap<Object, Boolean> stamps = new java.util.IdentityHashMap<>();
+
+    static final byte OK = 1, BAILED = 2, FAILED = 3;
+
+    static void init() {
+        guard.on = Settings.enabled && Settings.flag("actionEvalParallel");
+        animGuard.on = guard.on && Settings.flag("animatorParallel");
+        animRan = animInline = animFailed = eventsDispatched = 0;
+        dev = guard.on && Settings.flag("devActionEvalCheck");
+        collecting = false;
+        failures = 0;
+    }
+
+    static String status() {
+        return "actionEvalParallel: " + buckets + " buckets, " + queued + " queued, " + ok + " evaluated on workers, " + bailed + " bailed, " + failed + " failed"
+            + (dev ? ", " + mismatches + " differ from stock" : "") + (failures > 0 ? ", " + failures + " failures" : "")
+            + (animGuard.on ? "; animator: " + animRan + " on workers, " + animInline + " inline, " + animFailed + " failed, " + eventsDispatched + " events replayed" : "");
+    }
+
+    // ---- the pure set ----
+
+    static Set<String> pure() {
+        Set<String> p = pure;
+        if (p != null) return p;
+        java.util.HashSet<String> out = new java.util.HashSet<>();
+        java.util.HashSet<String> impure = new java.util.HashSet<>();
+        try {
+            ClassLoader l = ActionBatch.class.getClassLoader();
+            for (String c : new String[] {"zombie/characters/IsoGameCharacter", "zombie/characters/IsoZombie"}) {
+                try (var in = l.getResourceAsStream(c + ".class")) {
+                    for (Map.Entry<String, Boolean> e : CallbackPurity.classify(in.readAllBytes()).entrySet()) (e.getValue() ? out : impure).add(e.getKey());
+                }
+            }
+        } catch (Throwable t) {
+            Log.say("actionEvalParallel: callback classification failed, every callback counts as not pure: " + t);
+            out.clear();
+        }
+        out.removeAll(impure);
+        pure = out;
+        return out;
+    }
+
+    static void pureForTest(Set<String> p) { pure = p; }
+
+    // ---- the pass ----
+
+    /** Bucket post-update loop entry (game thread). */
+    public static void begin(Object bucket) {
+        collecting = false;
+        justQueued = null;
+        try {
+            mod = PostBatch.frameMod(bucket);
+            nq(0);
+            if (!guard.on || FrameBatch.width() <= 1 || !Threads.main()) return;
+            if (zombie.network.GameServer.server || zombie.network.GameClient.client) return;
+            if (access == null) access = new Real();
+            collecting = true;
+        } catch (Throwable t) {
+            collecting = false;
+            failures++;
+            guard.fail(t);
+        }
+    }
+
+    private static void nq(int v) { n = v; }
+
+    /** The bucket's frame mod (GameTime's per-object multiplier while its objects update). */
+    private static float mod = 1f;
+    private static Object justQueued;
+
+    /** IsoGameCharacter.postUpdateInternal after postUpdateAnimating: true when the character was just queued (its tail runs after its second part). */
+    public static boolean deferredTail(Object character) {
+        if (justQueued != character) return false;
+        justQueued = null;
+        return true;
+    }
+
+    /** IsoGameCharacter.postUpdateAnimating, after the first part: true when the zombie was queued (the second part runs after the loop). */
+    public static boolean queue(Object character) {
+        justQueued = null;
+        try {
+            if (!collecting || !Threads.main() || !(character instanceof zombie.characters.IsoZombie)) return false;
+            Access a = access;
+            Object c = a.context(character);
+            if (c == null) return false;
+            if (n == zs.length) { zs = Arrays.copyOf(zs, n * 2); cs = Arrays.copyOf(cs, n * 2); state = Arrays.copyOf(state, n * 2); }
+            zs[n] = character;
+            cs[n++] = c;
+            queued++;
+            justQueued = character;
+            return true;
+        } catch (Throwable t) {
+            failures++;
+            guard.fail(t);
+            return false;
+        }
+    }
+
+    /**
+     * Bucket post-update loop exit, also on a throw (game thread): evaluates the queue on the workers, then runs every queued zombie's
+     * second part in queue order. Every queued zombie gets its second part, whatever happens.
+     */
+    public static void flush() {
+        collecting = false;
+        if (n == 0) return;
+        try {
+            PostBatch.setMultiplier(mod);   // the second parts and the workers see the bucket's multiplier, as in stock (the bucket body has put it back to 1 by now)
+            flush0();
+        } finally {
+            PostBatch.setMultiplier(1.0f);
+        }
+    }
+
+    /** The tail of postUpdateInternal (hit info, attack variables, ballistics) of every queued zombie, after its second part. */
+    private static void tails(Access a, int count) {
+        for (int i = 0; i < count; i++) {
+            try { a.tail(zs[i]); } catch (Throwable t) { logTask("the tail of the post-update failed", t); }
+        }
+    }
+
+    private static void flush0() {
+        int count = n;
+        Access a = access;
+        boolean ran = false;
+        try {
+            buckets++;
+            a.ensure(count);
+            Arrays.fill(state, 0, count, (byte) 0);
+            final Object[] c = cs;
+            final byte[] st = state;
+            int tasks = (count + chunk - 1) / chunk;
+            FrameBatch.run(tasks, t -> {
+                int to = Math.min(count, (t + 1) * chunk);
+                for (int i = t * chunk; i < to; i++) {
+                    PostBatch.enterTask();
+                    try {
+                        a.eval(c[i]);
+                        if (dev) a.keep(c[i], i);
+                        st[i] = OK;
+                    } catch (PostBatch.Bail b) {
+                        st[i] = BAILED;
+                    } catch (Throwable e) {
+                        st[i] = FAILED;
+                    } finally { PostBatch.leaveTask(); }
+                }
+            });
+            ran = true;
+        } catch (Throwable t) {
+            failures++;
+            guard.fail(t);
+        }
+        try {
+            if (animGuard.on) { animated(a, count, ran); return; }
+            for (int i = 0; i < count; i++) {
+                byte s = ran ? state[i] : 0;
+                if (s == OK) ok++; else if (s == BAILED) bailed++; else failed++;
+                if (s == OK && !dev) stamps.put(cs[i], Boolean.TRUE);
+                try {
+                    a.rest(zs[i]);
+                } catch (Throwable t) {
+                    try { zombie.core.logger.ExceptionLogger.logException(t); } catch (Throwable ignore) { }
+                } finally {
+                    stamps.remove(cs[i]);
+                }
+                if (dev && s == OK && !a.sameAsKept(cs[i], i)) {
+                    if (mismatches++ == 0) Log.say("devActionEvalCheck: a zombie's state evaluated on a worker differs from the stock evaluation");
+                }
+            }
+        } finally {
+            try { tails(a, count); } finally {
+                stamps.clear();
+                Arrays.fill(zs, 0, count, null);
+                Arrays.fill(cs, 0, count, null);
+                n = 0;
+            }
+        }
+    }
+
+    private static void logTask(String what, Throwable t) {
+        try { zombie.core.logger.ExceptionLogger.logException(t); } catch (Throwable ignore) { }
+        if (animFailed <= 3) Log.say("animatorParallel: " + what + ": " + t);
+    }
+
+    /**
+     * Phase K10, {@code animatorParallel}, the second parts in queue order with the animator in the middle: (1) every zombie's first
+     * piece (state change, history, hooks) on the game thread; (2) the impure callbacks the animation sets read are read on the game
+     * thread for every armed zombie; (3) the armed zombies' animator runs on the workers with its animation events recorded; (4) in
+     * queue order the game thread runs the animator of a zombie that was not armed, replays the recorded events, then runs the last
+     * piece (clear events, deltas, bones, model, light). A task that fails leaves its zombie as an exception would in stock (the last
+     * piece is skipped); five failures switch the key off.
+     */
+    private static void animated(Access a, int count, boolean ran) {
+        final byte SKIP = 1, FAILED = 2;
+        byte[] st = new byte[count];
+        boolean[] armed = new boolean[count];
+        Throwable[] err = new Throwable[count];
+        @SuppressWarnings("unchecked") ArrayList<Object[]>[] ev = new ArrayList[count];
+        try {
+            for (int i = 0; i < count; i++) {
+                byte s = ran ? state[i] : 0;
+                if (s == OK) ok++; else if (s == BAILED) bailed++; else failed++;
+                if (s == OK && !dev) stamps.put(cs[i], Boolean.TRUE);
+                try {
+                    a.restA(zs[i]);
+                } catch (Throwable t) {
+                    logTask("the first piece failed", t);
+                    st[i] = SKIP;
+                } finally {
+                    stamps.remove(cs[i]);
+                }
+                if (dev && s == OK && !a.sameAsKept(cs[i], i) && mismatches++ == 0) Log.say("devActionEvalCheck: a zombie's state evaluated on a worker differs from the stock evaluation");
+            }
+            SNAP.clear();
+            int[] work = new int[count];
+            int nw = 0;
+            for (int i = 0; i < count; i++) {
+                if (st[i] == SKIP || !a.armed(zs[i])) continue;
+                try {
+                    a.snapshot(zs[i]);
+                    armed[i] = true;
+                    work[nw++] = i;
+                } catch (Throwable t) {
+                    logTask("snapshot failed, the zombie runs its animator itself", t);
+                }
+            }
+            final int total = nw;
+            if (total > 0) {
+                int tasks = (total + 3) / 4;
+                FrameBatch.run(tasks, t -> {
+                    AnimCtx c = ANIM.get();
+                    for (int k = t * 4, to = Math.min(total, k + 4); k < to; k++) {
+                        int i = work[k];
+                        c.on = true;
+                        c.events = ev[i] = new ArrayList<>();
+                        PostBatch.enterTask();
+                        try {
+                            a.anim(zs[i]);
+                        } catch (Throwable e) {
+                            err[i] = e;
+                            st[i] = FAILED;
+                        } finally {
+                            PostBatch.leaveTask();
+                            c.on = false;
+                            c.events = null;
+                        }
+                    }
+                });
+            }
+            SNAP.clear();
+            for (int i = 0; i < count; i++) {
+                if (st[i] == SKIP) continue;
+                if (armed[i]) {
+                    if (st[i] == FAILED) {
+                        animFailed++;
+                        logTask("an animator task failed, the zombie's last piece is skipped as an exception would in stock", err[i]);
+                        if (animFailed >= 5) { animGuard.on = false; Log.say("animatorParallel off after repeated failures"); }
+                        continue;
+                    }
+                    animRan++;
+                    for (Object[] e : ev[i]) {
+                        try { a.dispatch(e); eventsDispatched++; } catch (Throwable t) { logTask("a recorded animation event failed", t); }
+                    }
+                } else {
+                    try { a.anim(zs[i]); animInline++; } catch (Throwable t) { logTask("the animator failed", t); continue; }
+                }
+                try { a.restB(zs[i]); } catch (Throwable t) { logTask("the last piece failed", t); }
+            }
+        } finally {
+            SNAP.clear();
+            try { tails(a, count); } finally {
+                stamps.clear();
+                Arrays.fill(zs, 0, count, null);
+                Arrays.fill(cs, 0, count, null);
+                n = 0;
+            }
+        }
+    }
+
+    /** ActionContext.updateInternal entry: true when a worker evaluated this context in this flush (consumed). Game thread. */
+    public static boolean stamped(Object ctx) {
+        return !stamps.isEmpty() && stamps.remove(ctx) != null;
+    }
+
+    /** The callback slots' value getters: on a batch task, a callback that is not a plain read ends the task. */
+    public static void callback(Object slot) {
+        if (!PostBatch.inTask() || ANIM.get().on) return;   // an animator task is served by snapshot()
+        String k = ((zombie.core.skinnedmodel.advancedanimation.AnimationVariableSlot) slot).getKey();
+        if (!pure().contains(k)) throw PostBatch.BAIL;
+    }
+
+    /** AnimationVariableSlotCallback.getValue(): on an animator task, the game thread's snapshot of an impure callback; null runs the callback. */
+    public static Object snapshot(Object slot) {
+        AnimCtx c = ANIM.get();
+        if (!c.on) return null;
+        Object v = SNAP.get(slot);
+        if (v != null) return v;
+        String k = ((zombie.core.skinnedmodel.advancedanimation.AnimationVariableSlot) slot).getKey();
+        if (!pure().contains(k)) throw new AnimFail(k);
+        return null;
+    }
+
+    /** IsoGameCharacter.OnAnimEvent: on an animator task the call is recorded (true), to be run on the game thread in queue order. */
+    public static boolean captureEvent(Object character, Object layer, Object track, Object event) {
+        AnimCtx c = ANIM.get();
+        if (!c.on || c.events == null) return false;
+        c.events.add(new Object[] {character, layer, track, event});
+        return true;
+    }
+
+    // ---- test seams ----
+    static void queueForTest(Object z, Object ctx) {
+        if (n == zs.length) { zs = Arrays.copyOf(zs, n * 2); cs = Arrays.copyOf(cs, n * 2); state = Arrays.copyOf(state, n * 2); }
+        zs[n] = z; cs[n++] = ctx;
+    }
+    static int queuedForTest() { return n; }
+
+    // ---- the real access ----
+
+    static final class Real implements Access {
+        private final MethodHandle rest;
+        private final VarHandle next, current;
+        private java.util.concurrent.ConcurrentHashMap<Integer, Object> copies = new java.util.concurrent.ConcurrentHashMap<>();
+
+        Real() {
+            rest = Game.method(zombie.characters.IsoGameCharacter.class, ActionRewrites.REST, MethodType.methodType(void.class));
+            next = Game.field(zombie.characters.action.ActionContext.class, "nextActionStateContainer", zombie.characters.action.ActionStateContainer.class);
+            current = Game.field(zombie.characters.action.ActionContext.class, "actionStateContainer", zombie.characters.action.ActionStateContainer.class);
+            if (rest == null) throw new IllegalStateException("actionEvalParallel: no IsoGameCharacter.pzb$rest (the class was not rewritten)");
+            if (next == null || current == null) throw new IllegalStateException("actionEvalParallel: ActionContext has no state container fields");
+        }
+
+        @Override public Object context(Object zombie) {
+            zombie.characters.IsoZombie z = (zombie.characters.IsoZombie) zombie;
+            if (z.isAnimationRecorderActive() || z.getCurrentSquare() == null || z.getReanimatedPlayer() != null) return null;   // the zombie's own post-update tail removes or copies these before the second part would run
+            return z.getActionContext();
+        }
+
+        /** The evaluation half of updateInternal: copy the current state container into the next one and evaluate its transitions. */
+        @Override public void eval(Object c) throws Throwable {
+            var ctx = (zombie.characters.action.ActionContext) c;
+            var n = (zombie.characters.action.ActionStateContainer) next.get(ctx);
+            n.set((zombie.characters.action.ActionStateContainer) current.get(ctx));
+            n.evaluateCurrentState(ctx);
+        }
+
+        @Override public void rest(Object z) throws Throwable { rest.invoke((zombie.characters.IsoGameCharacter) z); }
+
+        @Override public void ensure(int n) { }
+
+        private final MethodHandle restA = Game.method(zombie.characters.IsoGameCharacter.class, ActionRewrites.REST_A, MethodType.methodType(void.class));
+        private final MethodHandle anim = Game.method(zombie.characters.IsoGameCharacter.class, ActionRewrites.ANIM, MethodType.methodType(void.class));
+        private final MethodHandle restB = Game.method(zombie.characters.IsoGameCharacter.class, ActionRewrites.REST_B, MethodType.methodType(void.class));
+
+        private final MethodHandle tail = Game.method(zombie.characters.IsoGameCharacter.class, ActionRewrites.TAIL, MethodType.methodType(void.class));
+
+        @Override public void tail(Object z) throws Throwable { tail.invoke((zombie.characters.IsoGameCharacter) z); }
+
+        @Override public void restA(Object z) throws Throwable { restA.invoke((zombie.characters.IsoGameCharacter) z); }
+        @Override public void anim(Object z) throws Throwable { anim.invoke((zombie.characters.IsoGameCharacter) z); }
+        @Override public void restB(Object z) throws Throwable { restB.invoke((zombie.characters.IsoGameCharacter) z); }
+
+        @Override public boolean armed(Object who) {
+            zombie.characters.IsoZombie z = (zombie.characters.IsoZombie) who;
+            return z.getCurrentSquare() != null && z.getAdvancedAnimator() != null && !z.isBeingGrappled() && !z.isGrappling() && !z.isAnimationRecorderActive();
+        }
+
+        @Override public void snapshot(Object who) {
+            zombie.characters.IsoZombie z = (zombie.characters.IsoZombie) who;
+            for (String k : SNAP_KEYS) {
+                zombie.core.skinnedmodel.advancedanimation.IAnimationVariableSlot slot = z.getVariable(zombie.core.skinnedmodel.advancedanimation.AnimationVariableHandle.alloc(k));
+                if (slot != null) SNAP.put(slot, slot.getValueBool());
+            }
+        }
+
+        @Override public void dispatch(Object[] e) {
+            ((zombie.characters.IsoGameCharacter) e[0]).OnAnimEvent((zombie.core.skinnedmodel.advancedanimation.AnimLayer) e[1],
+                (zombie.core.skinnedmodel.animation.AnimationTrack) e[2], (zombie.core.skinnedmodel.advancedanimation.AnimEvent) e[3]);
+        }
+
+        @Override public void keep(Object c, int slot) {
+            zombie.characters.action.ActionStateContainer copy = new zombie.characters.action.ActionStateContainer();
+            copy.set((zombie.characters.action.ActionStateContainer) next.get((zombie.characters.action.ActionContext) c));
+            copies.put(slot, copy);
+        }
+
+        @Override public boolean sameAsKept(Object c, int slot) {
+            zombie.characters.action.ActionStateContainer copy = (zombie.characters.action.ActionStateContainer) copies.remove(slot);
+            return copy == null || copy.equalTo((zombie.characters.action.ActionStateContainer) next.get((zombie.characters.action.ActionContext) c));
+        }
+    }
+}

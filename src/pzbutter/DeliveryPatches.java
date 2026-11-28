@@ -39,7 +39,7 @@ public final class DeliveryPatches {
 
     /** GameWindow.mainThreadStep entry (game thread, between frames too). */
     public static void onMainThreadStep() {
-        if (!LimiterSleep.guard.on && !Reflex.sleepGuard.on) return;
+        if (!LimiterSleep.guard.on && !Reflex.sleepGuard.on && !SlackWork.guard.on) return;
         try {
             if (!bound) {   // GameWindow is loaded by now; binding at mod load would load it early
                 currentTime = Game.staticLong(GameWindow.class, "currentTime");
@@ -48,9 +48,15 @@ public final class DeliveryPatches {
             }
             if (currentTime == null || accumulator == null) { LimiterSleep.guard.on = false; return; }
             int fps = PerformanceSettings.getLockFPS();
-            if (!LimiterSleep.active(PerformanceSettings.instance.isFramerateUncapped(), fps)) return;
+            if (!LimiterSleep.active(PerformanceSettings.instance.isFramerateUncapped(), fps)) { SlackWork.uncapped(); return; }
             long period = 1_000_000_000L / fps;
-            long s = LimiterSleep.sleepNanos(System.nanoTime(), (long) currentTime.get(), (long) accumulator.get(),
+            long now = System.nanoTime();
+            if (SlackWork.guard.on) {   // the step deadline is when the accumulator reaches the period
+                try { SlackWork.run(now + period - (long) accumulator.get() - (now - (long) currentTime.get()), period); }
+                catch (Throwable t) { SlackWork.guard.fail(t); }
+                now = System.nanoTime();
+            }
+            long s = LimiterSleep.sleepNanos(now, (long) currentTime.get(), (long) accumulator.get(),
                 period, LimiterSleep.SPIN_NS);
             if (LimiterSleep.guard.on && s > 0) { LimiterSleep.park(s); return; }
             long extra = Reflex.sleepGuard.on ? Reflex.take(s) : 0;
@@ -59,7 +65,7 @@ public final class DeliveryPatches {
     }
 
     /** GameWindow.frameStep exit (game thread), after FrameClock.exit. */
-    public static void onFrameEnd() { PresentLog.tick(); }
+    public static void onFrameEnd() { ChunkDump.tick(); PresentLog.tick(); SlackWork.frameEnd(); if (LuaTick.guard.on) try { LuaTick.frameEnd(System.nanoTime()); } catch (Throwable t) { LuaTick.guard.fail(t); } }
 
     // ---- input (InputLatch) ----
 
@@ -203,7 +209,10 @@ public final class DeliveryPatches {
     /** IngameState.enter exit / exit entry (game thread): reflexBoost. */
     public static void onWorldEnter() { Reflex.enterWorld(); }
 
-    public static void onWorldExit() { try { Reflex.exitWorld(); } catch (Throwable t) { Reflex.boostGuard.fail(t); } Quality.onMainMenu(); }
+    /** One world-exit reset: a throw here must not skip the others (stale per-world state would carry into the next world). */
+    private static void quiet(Runnable r) { try { r.run(); } catch (Throwable t) { /* optimisation only */ } }
+
+    public static void onWorldExit() { quiet(ChunkSlack::reset); quiet(CenterFirst::reset); quiet(JoinSteps::reset); quiet(ChunkDump::reset); quiet(LightQueue::reset); quiet(ZoomRetain::reset); quiet(TranslucentOrder::reset); quiet(TreeLazy::reset); quiet(WindGate::reset); quiet(PuddleCache::reset); quiet(RenderPrep::reset); quiet(AtlasBatch::reset); quiet(RenderPrewarm::reset); try { SlackWork.reset(); } catch (Throwable t) { SlackWork.guard.fail(t); } try { Reflex.exitWorld(); } catch (Throwable t) { Reflex.boostGuard.fail(t); } Quality.onMainMenu(); }
 
     /** SpriteRenderer.pushFrameDown entry (game thread). */
     public static void onPush() {
@@ -332,6 +341,7 @@ public final class DeliveryPatches {
         if (VblankLock.guard.on) VblankLock.smoothedSwapNs = Reflex.ewma(VblankLock.smoothedSwapNs, PresentLog.lastSwapNs);
         if (GpuQueue.guard.on) try { GpuQueue.afterSwap(); } catch (Throwable t) { GpuQueue.guard.fail(t); }
         if (Caps.guard.on || Vrr.guard.on || Quality.guard.on) updateRefresh();   // the governor's budget needs it too
+        if (RenderPrewarm.on) RenderPrewarm.afterSwap();
         GpuPatches.onSwapDone();
     }
 
@@ -404,12 +414,18 @@ public final class DeliveryPatches {
 
     public static void onOptionsWriteEnd() { Caps.saving = false; }
 
+    /** The status line goes out once; render thread only. */
+    private static boolean vsyncSaid;
+
     /** Display.setVSyncEnabled exit (the thread with the GL context): vsyncAdaptive. */
     public static void onVsyncSet(boolean enabled) {
         if (!Caps.guard.on || !Caps.adaptive) return;
         try {
             boolean tear = GLFW.glfwExtensionSupported("GLX_EXT_swap_control_tear") || GLFW.glfwExtensionSupported("WGL_EXT_swap_control_tear");
-            if (enabled && !tear) Log.say("vsyncAdaptive: no swap_control_tear, swap interval stays 1");
+            if (enabled && !vsyncSaid) {
+                vsyncSaid = true;
+                Log.say(tear ? "vsyncAdaptive: active, swap interval -1" : "vsyncAdaptive: no swap_control_tear, swap interval stays 1");
+            }
             if (Caps.swapInterval(enabled, true, tear) == -1) GLFW.glfwSwapInterval(-1);
         } catch (Throwable t) { Caps.guard.fail(t); }
     }
@@ -476,7 +492,7 @@ public final class DeliveryPatches {
     public static boolean reportFullscreen(boolean stock) { return stock && !Vrr.fullscreenWindowApplied; }
 
     @Patch(className = "zombie.GameWindow", methodName = "mainThreadStep")
-    @Uses({"limiterSleep", "reflexSleep"})
+    @Uses({"limiterSleep", "reflexSleep", "slackWork"})
     public static class Step {
         @Patch.OnEnter
         public static void enter() { onMainThreadStep(); }
@@ -612,7 +628,7 @@ public final class DeliveryPatches {
     }
 
     @Patch(className = "zombie.gameStates.IngameState", methodName = "exit")
-    @Uses({"reflexBoost", "qualityGovernor"})
+    @Uses({"reflexBoost", "qualityGovernor", "slackWork"})
     public static class WorldExit {
         @Patch.OnEnter
         public static void enter() { onWorldExit(); }
@@ -664,7 +680,7 @@ public final class DeliveryPatches {
     }
 
     @Patch(className = "org.lwjglx.opengl.Display", methodName = "swapBuffers")
-    @Uses({"gpuMaxFrames", "presentPacing", "vblankLock", "frameStartGate", "reflexSleep", "vrrCap", "vsyncAdaptive", "vrr", "borderlessFullscreen", "persistentVbo", "bakeNoSync", "bakeBudgetGpu", "gpuPstate", "glCounters", "telemetryLevel", "spikeSpans"})
+    @Uses({"gpuMaxFrames", "presentPacing", "vblankLock", "frameStartGate", "reflexSleep", "vrrCap", "vsyncAdaptive", "vrr", "borderlessFullscreen", "persistentVbo", "bakeNoSync", "bakeBudgetGpu", "gpuPstate", "glCounters", "telemetryLevel", "spikeSpans", "renderPrewarm"})
     @On(Threads.Kind.RENDER)
     public static class Swap {
         @Patch.OnEnter

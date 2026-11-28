@@ -105,6 +105,7 @@ final class LuaGateTest {
         oursReadsEveryHolder();
         autoForcesOnlyConflictingKeys();
         applyOffAndUnknownHolder();
+        lugliOverlaps();
         autoFeedsSettings();
         modCompatInitOffDoesNothing();
         gpuQueueForcedOff();
@@ -1393,8 +1394,8 @@ final class LuaGateTest {
     static final java.util.Set<String> VALUE_KEYS = java.util.Set.of("aimHoldMs", "bakeMipLevels", "borderlessFullscreen", "cutawayRadius", "devScene", "gpuMaxFrames",
         "gridStackInterval", "lightSwitchCheckFrames", "lightingFps", "presentPacing", "roofHideDebounceFrames", "soundTickHz", "treeBakeMaxChunksPerSec", "vrr", "zoomEaseMs",
         "numberZombiesBlended", "zombieLodFixed3d", "zombieModelAddBudgetUs", "zombieSimLodTiles", "zombieSimLodSteps", "vboBatchKb", "vboSizeClasses",
-        "hotsaveIntervalSec", "chunkHandoffDivisor", "chunkHandoffFrameBudgetUs", "textureBufferMb", "spikeThresholdMs", "spikeContextWindowMs",
-        "vehicleEarlyParse", "vehicleSendMs", "lowerCpuMode", "telemetryLevel");
+        "hotsaveIntervalSec", "chunkHandoffDivisor", "chunkHandoffFrameBudgetUs", "textureBufferMb", "textureCap", "spikeThresholdMs", "spikeContextWindowMs",
+        "vehicleEarlyParse", "vehicleSendMs", "lowerCpuMode", "telemetryLevel", "luaTickHz", "jitMode");
 
     /**
      * Forced off answers stock for every key of the table: a switch is false (true for the stock-true ones), and each number or mode key
@@ -1416,20 +1417,22 @@ final class LuaGateTest {
         for (String k : all) if (!VALUE_KEYS.contains(k)) assert !Settings.flag(k) == !Settings.STOCK_ON.contains(k) : k;
         // the numbers and modes, through the features' own init, with values in the file that are not stock
         Settings.load(SelfTest.write("enabled=true\naimHoldMs=999\ncutawayRadius=9\ngridStackInterval=9\nroofHideDebounceFrames=9\nzoomEaseMs=9\n"
-            + "bakeMipLevels=9\ntreeBakeMaxChunksPerSec=9\nsoundTickHz=9\nlightSwitchCheckFrames=9\nlightingFps=9\npresentPacing=on\nvrr=on\nborderlessFullscreen=on\n"
-            + "numberZombiesBlended=9\nzombieLodFixed3d=99\nzombieModelAddBudgetUs=9\nzombieSimLodTiles=9\nzombieSimLodSteps=3\nvboBatchKb=512\nvboSizeClasses=orphan\npersistentVbo=true\nbakeNoSync=true\nbakeNoSyncCheck=true\nbakeBudgetGpu=true\nbakeBudgetAdaptive=true\ntextureBufferMb=256\nspikeThresholdMs=999\nspikeContextWindowMs=999\nvehicleSendMs=33\nlowerCpuMode=9\n"));
+            + "bakeMipLevels=9\ntreeBakeMaxChunksPerSec=9\nsoundTickHz=9\nluaTickHz=9\njitMode=c1play\nlightSwitchCheckFrames=9\nlightingFps=9\npresentPacing=on\nvrr=on\nborderlessFullscreen=on\n"
+            + "numberZombiesBlended=9\nzombieLodFixed3d=99\nzombieModelAddBudgetUs=9\nzombieSimLodTiles=9\nzombieSimLodSteps=3\nvboBatchKb=512\nvboSizeClasses=orphan\npersistentVbo=true\nbakeNoSync=true\nbakeNoSyncCheck=true\nbakeBudgetGpu=true\nbakeBudgetAdaptive=true\ntextureBufferMb=256\ntextureCap=1024\nspikeThresholdMs=999\nspikeContextWindowMs=999\nvehicleSendMs=33\nlowerCpuMode=9\n"));
         Settings.force(VALUE_KEYS);
         Settings.force(java.util.List.of("bakeNoSync")); Settings.force(java.util.List.of("bakeNoSyncCheck"));
         Settings.force(java.util.List.of("bakeBudgetGpu"));
         Settings.force(java.util.List.of("persistentVbo"));                                   // a switch, forced like the table's others (load cleared them)
-        AimHold.init(); Cutaways.init(); GridGate.init(); ZoomEase.init(); BakeMisc.init(); ChunkTrees.init(); SoundTick.init();
+        AimHold.init(); Cutaways.init(); GridGate.init(); ZoomEase.init(); BakeMisc.init(); ChunkTrees.init(); SoundTick.init(); LuaTick.init();
         LightChecks.init(); SwapHold.init(); Vrr.init(); ZombieLod.init(); BatchSize.init(); UploadSizer.init(); PersistentVbo.init(); NoSync.init(); GpuTimer.init();
-        StreamPatches.init(); ChunkPacer.init(); Cores.init(); SceneDriver.init(); FileKnobs.init(); SpikeContext.init(); CpuPatches.init();
+        StreamPatches.init(); ChunkPacer.init(); Cores.init(); SceneDriver.init(); FileKnobs.init(); TextureCap.init(); SpikeContext.init(); CpuPatches.init();
         try {
             assert CpuPatches.mode() == 0 && CpuPatches.sleepMs(CpuPatches.MAIN, 0) == 0;   // lowerCpuMode: forced off, stock
             assert AimHold.holdMs == 150 && Cutaways.radius == 0 && GridGate.interval == 0 && GridGate.roofFrames == 0 && ZoomEase.ms == 0;
             assert BakeMisc.mipLevels == 0 && ChunkTrees.maxPerSec == 0 && !SoundPatches.tickGuard.on && LightChecks.switchTtl == 0 && LightChecks.lightingFps == 0;
             assert SwapHold.pacing.equals("off") && Vrr.mode.equals("off") && Vrr.fullscreenWindow.equals("off") && !Vrr.guard.on;
+            assert !LuaTick.guard.on;                                               // luaTickHz: stock 0
+            assert Settings.text("jitMode", "tiered").equals("tiered");              // jitMode: forced off answers the default
             assert MpClient.mode().equals("off");                                // vehicleEarlyParse: stock drops the early packet
             RemoteVehicles.frameEnter();
             assert RemoteVehicles.sendMs == 150;                                 // vehicleSendMs: stock's 150 ms period
@@ -1441,6 +1444,7 @@ final class LuaGateTest {
             assert !NoSync.guard.on && !NoSync.check;                               // bakeNoSync: the driver answers
             assert !StreamPatches.hotsaveGuard.on;                                  // hotsaveIntervalSec: stock 0
             assert !ChunkPacer.guard.on;                                            // chunk pacing off when both keys 0
+            assert !TextureCap.guard.on && TextureCap.cap == 0 && TextureCap.max(2048) == 2048;   // textureCap: the game's own limit
             assert FileKnobs.textureBufferMb == 0 && !FileKnobs.onWaitFileTask();    // textureBufferMb: stock's own 50 MB wait runs
             assert !GpuTimer.guard.on && GpuTimer.loadMs(5.0) == 5.0;               // bakeBudgetGpu: the game thread's step alone
             assert !Cores.guard.on;                                                 // corePlacement: forced off
@@ -1482,6 +1486,24 @@ final class LuaGateTest {
         log.clear();
         java.util.Set<String> frame = ModCompat.apply("auto", ours, java.util.List.of(new ModCompat.Target("zombie.GameWindow", "frameStep", true, "frame.jar")), log::add);
         assert frame.equals(new java.util.HashSet<>(java.util.Arrays.asList(ModCompat.KEYS.get("Patches.Frame")))) && !frame.contains("limiterSleep");
+    }
+
+    /** Plan 32: the Lugli mods patch what windGate, roomSquareIndex, modInfoPrefetch and logoSkip rewrite; report names each pair that is on, auto also answers stock. */
+    static void lugliOverlaps() {
+        java.nio.file.Path opt = java.nio.file.Path.of("Optimizations.jar"), fast = java.nio.file.Path.of("FastLoading.jar"), other = java.nio.file.Path.of("Other.jar");
+        java.util.List<java.nio.file.Path> jars = java.util.List.of(opt, fast, other);
+        java.util.function.BiPredicate<java.nio.file.Path, String> has = (j, e) ->
+            j == opt && e.equals("lugli/optimizations/Main.class") || j == fast && e.equals("lugli/fastloading/Main.class");
+        java.util.List<String> log = new java.util.ArrayList<>();
+        assert ModCompat.lugli("off", jars, has, k -> true, log::add).isEmpty() && log.isEmpty() : "off: nothing";
+        java.util.Set<String> r = ModCompat.lugli("report", jars, has, k -> !k.equals("logoSkip"), log::add);
+        assert r.isEmpty() && log.size() == 3 : "report: windGate, roomSquareIndex and modInfoPrefetch are on, logoSkip is not: " + log;
+        assert log.get(0).contains("Lugli - Optimizations") && log.get(0).contains("windGate") && log.get(2).contains("Lugli - Fast Loading") && log.get(2).contains("modInfoPrefetch");
+        log.clear();
+        java.util.Set<String> a = ModCompat.lugli("auto", jars, has, k -> true, log::add);
+        assert a.equals(java.util.Set.of("windGate", "roomSquareIndex", "modInfoPrefetch", "logoSkip")) && log.size() == 5 && log.get(4).contains("switched off") : log;
+        log.clear();
+        assert ModCompat.lugli("auto", java.util.List.of(other), has, k -> true, log::add).isEmpty() && log.isEmpty() : "no Lugli mod: nothing";
     }
 
     static void applyOffAndUnknownHolder() {

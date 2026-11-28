@@ -23,11 +23,17 @@ cp "$HERE"/mod/PZButter/42/media/pzbutter/lua-rules.txt "$B/classes/pzbutter/"
 cp "$HERE"/mod/PZButter/42/media/pzbutter/lua-rules.txt "$B/test-classes/pzbutter/"
 mkdir -p "$B/test-classes/pzbutter/golden" && cp "$HERE"/test/pzbutter/golden/* "$B/test-classes/pzbutter/golden/"
 # tests get their own home: SceneDriver/DevMarks tests wrote 21 world.ready marks into a live run's ~/Zomboid/pzbutter/marks.out
-TEST_HOME="$(mktemp -d -t pzbutter-home.XXXXXX)"
-"$JDK/bin/java" -ea -Duser.home="$TEST_HOME" -cp "$B/test-classes:$CP" pzbutter.SelfTest
+TEST_TMP="${TMPDIR:-/tmp}/pzbutter-build.$$"   # all lowercase, not mktemp: BootDirPatchesTest looks up lowercased paths
+mkdir -m 700 "$TEST_TMP"; trap 'rm -rf "$TEST_TMP"' EXIT   # trap only after mkdir succeeds: never delete a folder this run did not make
+export TMPDIR="$TEST_TMP"   # python and shell tests; java ignores TMPDIR, so each run below sets java.io.tmpdir
+TEST_HOME="$TEST_TMP/home"; mkdir "$TEST_HOME"
+TEST_JAVA=("$JDK/bin/java" -Duser.home="$TEST_HOME" -Djava.io.tmpdir="$TEST_TMP")
+"${TEST_JAVA[@]}" -ea -Dpz.game="$PZ_GAME" -cp "$B/test-classes:$CP" pzbutter.SelfTest
+# every hook woven by the real ZombieBuddy onto the game jar (own JVM: it rewrites loaded game classes)
+"${TEST_JAVA[@]}" -ea -Djdk.attach.allowAttachSelf=true -XX:+EnableDynamicAgentLoading -cp "$B/test-classes:$CP" pzbutter.WeaveCheck
 "$HERE"/tools/test_lua.sh
-"$JDK/bin/java" -Duser.home="$TEST_HOME" -cp "$B/test-classes:$CP" pzbutter.Dump keys > "$B/keys.tsv"
-"$JDK/bin/java" -Duser.home="$TEST_HOME" -cp "$B/test-classes:$CP" pzbutter.Dump targets > "$B/targets.tsv"
+"${TEST_JAVA[@]}" -cp "$B/test-classes:$CP" pzbutter.Dump keys > "$B/keys.tsv"
+"${TEST_JAVA[@]}" -cp "$B/test-classes:$CP" pzbutter.Dump targets > "$B/targets.tsv"
 python3 "$HERE/tools/check_arm.py"
 python3 "$HERE/tools/check_readme.py" --keys "$B/keys.tsv" --options "$HERE/mod/PZButter/42/media/lua/client/PZButter/Options.lua"
 # fix mods (Plan 17): every mod/PZButter_<Target>, shipped or not, must pass the package rules

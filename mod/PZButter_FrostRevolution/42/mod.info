@@ -1,0 +1,6 @@
+name=Butter Smooth for Plysken Frost Revolution
+id=PZButter_FrostRevolution
+versionMin=42.20
+require=\PFR,\PZButter
+description=Load-after performance patch for Plysken Frost Revolution. Never changes its freeze, thaw or temperature rules: it pins the engine's own container temperature so frozen food stops drifting, runs PFR's per-frame freeze pass on every Nth frame with a drift sentinel that returns it to every frame, runs the thaw sweep every Nth game minute and at once after an item moves, and swaps two small helpers after a runtime equivalence check. The pin, the frame rate and the thaw rate are off until measured; each step stays off if PFR's code is not found.
+loadModAfter=PFR

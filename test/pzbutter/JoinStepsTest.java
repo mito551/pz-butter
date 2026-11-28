@@ -1,0 +1,152 @@
+package pzbutter;
+
+import java.lang.reflect.Method;
+
+final class JoinStepsTest {
+    private JoinStepsTest() {}
+
+    static void run() throws Exception {
+        probeSameAsStock();
+        finishOnUnload();
+        dropOnReset();
+        loadAllFinishes();
+        luaLoadMpInert();
+        slackOwnsInert();
+        chunkRewrites();
+    }
+
+    /** The probe class with its doLoad made resumable, in a loader of its own. */
+    static final class Loader extends ClassLoader {
+        final byte[] bytes;
+        Loader(byte[] b) { super(JoinStepsTest.class.getClassLoader()); bytes = b; }
+        @Override protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
+            if (name.equals("pzbutter.JoinProbe")) {
+                synchronized (getClassLoadingLock(name)) {
+                    Class<?> c = findLoadedClass(name);
+                    if (c == null) c = defineClass(name, bytes, 0, bytes.length);
+                    return c;
+                }
+            }
+            return super.loadClass(name, resolve);
+        }
+    }
+
+    static Object probe(byte[] bytes) throws Exception { return new Loader(bytes).loadClass("pzbutter.JoinProbe").getConstructor().newInstance(); }
+    static void doLoad(Object p) { try { p.getClass().getMethod("doLoad").invoke(p); } catch (java.lang.reflect.InvocationTargetException e) { throw new RuntimeException(e.getCause()); } catch (Exception e) { throw new RuntimeException(e); } }
+    static String state(Object p) throws Exception { return p.getClass().getField("total").get(p) + "|" + p.getClass().getField("log").get(p); }
+
+    static byte[] resumable() {
+        byte[] out = StreamRewrites.joinSteps(FastTest.bytes("pzbutter/JoinProbe.class"), ClassLoader.getSystemClassLoader(), "pzbutter/JoinProbe", "doLoad", "()V", 11, 2);
+        assert out != null : "probe rewrite";
+        assert ZombieMemoTest.verified(out);
+        return out;
+    }
+
+    static void setup(int budgetTicks) {
+        JoinSteps.reset();
+        JoinSteps.on = true;
+        JoinSteps.mp = () -> false; JoinSteps.slackOwns = () -> false; JoinSteps.loading = () -> false; JoinSteps.queued = () -> 0;
+        long[] t = {0};
+        JoinSteps.clock = () -> t[0] += 1000;
+        JoinSteps.budgetUs = budgetTicks;
+        JoinSteps.runner = c -> doLoad(c);
+        JoinSteps.setLoaded = (c, v) -> { };
+    }
+
+    static void probeSameAsStock() throws Exception {
+        var ref = new JoinProbe();
+        ref.doLoad();
+        String want = ref.total + "|" + ref.log;
+        byte[] bytes = resumable();
+        int maxSteps = 0;
+        for (int budget = 1; budget <= 40; budget++) {
+            setup(budget);
+            Object p = probe(bytes);
+            JoinSteps.frame(1, null);   // the frame the join starts in: the stock hand-over loop calls the method
+            doLoad(p);
+            int frames = 1;
+            while (JoinSteps.parkedCount() > 0) {
+                assert JoinSteps.frame(1, null) == 0 || JoinSteps.parkedCount() == 0 : "no new chunk while one waits";
+                assert ++frames < 10_000 : "progress";
+            }
+            assert state(p).equals(want) : "budget " + budget + ": " + state(p) + " vs " + want;
+            maxSteps = Math.max(maxSteps, frames);
+        }
+        assert maxSteps > 5 : "the join did split (" + maxSteps + ")";
+        JoinSteps.reset();
+    }
+
+    static void finishOnUnload() throws Exception {
+        var ref = new JoinProbe(); ref.doLoad();
+        setup(1);
+        Object p = probe(resumable());
+        JoinSteps.frame(1, null);
+        doLoad(p);
+        assert JoinSteps.parkedCount() == 1 : "parked";
+        JoinSteps.finishNow(p);
+        assert JoinSteps.parkedCount() == 0 && state(p).equals(ref.total + "|" + ref.log) : "finished at once, same result";
+        JoinSteps.reset();
+    }
+
+    static void dropOnReset() throws Exception {
+        setup(1);
+        Object p = probe(resumable());
+        JoinSteps.frame(1, null);
+        doLoad(p);
+        assert JoinSteps.parkedCount() == 1;
+        JoinSteps.reset();
+        assert JoinSteps.parkedCount() == 0;
+        JoinSteps.frame(1, null);   // nothing left to run
+        assert JoinSteps.parkedCount() == 0;
+    }
+
+    static void loadAllFinishes() throws Exception {
+        var ref = new JoinProbe(); ref.doLoad();
+        setup(1);
+        Object a = probe(resumable()), b = probe(resumable());
+        JoinSteps.frame(1, null);
+        doLoad(a);
+        JoinSteps.loadAll();
+        assert JoinSteps.parkedCount() == 0 && state(a).equals(ref.total + "|" + ref.log);
+        doLoad(b);   // loadAll switched deferring off: a stock run in one go
+        assert JoinSteps.parkedCount() == 0 && state(b).equals(ref.total + "|" + ref.log);
+        JoinSteps.reset();
+    }
+
+    static void luaLoadMpInert() throws Exception {
+        setup(1);
+        JoinSteps.mp = () -> true;
+        assert JoinSteps.frame(7, null) == 7;
+        Object p = probe(resumable());
+        doLoad(p);
+        assert JoinSteps.parkedCount() == 0 : "multiplayer runs the join whole";
+        JoinSteps.on = false;
+        JoinSteps.mp = () -> false;
+        assert JoinSteps.frame(7, null) == 7;
+        JoinSteps.reset();
+    }
+
+    static void slackOwnsInert() throws Exception {
+        setup(1);
+        JoinSteps.slackOwns = () -> true;
+        assert JoinSteps.frame(3, null) == 3;
+        Object p = probe(resumable());
+        doLoad(p);
+        assert JoinSteps.parkedCount() == 0 : "chunkHandoffSlackWork owns the hand-over";
+        JoinSteps.reset();
+    }
+
+    static void chunkRewrites() {
+        var cl = ClassLoader.getSystemClassLoader();
+        byte[] a = StreamRewrites.joinChunk(FastTest.bytes(StreamRewrites.ISOCHUNK + ".class"), cl);
+        assert a != null && ZombieMemoTest.verified(a) : "doLoadGridsquare";
+        byte[] b = StreamRewrites.joinFinish(FastTest.bytes(StreamRewrites.ISOCHUNK + ".class"), cl);
+        assert b != null && ZombieMemoTest.verified(b) : "finish paths";
+        byte[] c = StreamRewrites.joinLoadAll(FastTest.bytes(StreamRewrites.CHUNKMAP + ".class"), cl);
+        assert c != null && ZombieMemoTest.verified(c) : "load all";
+        byte[] g1 = StreamRewrites.handoffGate(FastTest.bytes(StreamRewrites.CHUNKMAP + ".class"), cl);
+        assert g1 != null && StreamRewrites.handoffGate(g1, cl) == g1 : "a second gate is a no-op";
+        byte[] other = FastTest.bytes("zombie/characters/IsoZombie.class");
+        assert StreamRewrites.joinChunk(other, cl) == null && StreamRewrites.joinFinish(other, cl) == null && StreamRewrites.joinLoadAll(other, cl) == null;
+    }
+}

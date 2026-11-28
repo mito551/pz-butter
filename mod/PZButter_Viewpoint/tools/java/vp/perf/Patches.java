@@ -24,4 +24,182 @@ public final class Patches {
             } catch (Throwable ignored) { }
         }
     }
+
+    /** LuaGate: timing of Lua handler calls only while the overlay asks. */
+    @Patch(className = "viewpoint.game.LuaTimes", methodName = "calling")
+    public static class LuaCalling {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter() {
+            try { return LuaGate.skip(); } catch (Throwable t) { LuaGate.gate.fail(t); return false; }
+        }
+    }
+
+    @Patch(className = "viewpoint.game.LuaTimes", methodName = "called")
+    public static class LuaCalled {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter() {
+            try { return LuaGate.skip(); } catch (Throwable t) { LuaGate.gate.fail(t); return false; }
+        }
+    }
+
+    @Patch(className = "viewpoint.game.LuaTimes", methodName = "frame")
+    public static class LuaFrame {
+        @Patch.OnEnter
+        public static void enter() {
+            try { LuaGate.frame(); } catch (Throwable t) { LuaGate.gate.fail(t); }
+            try { VpQuality.frame(); } catch (Throwable t) { VpQuality.gate.off("cannot start or run: " + t); }
+        }
+    }
+
+    @Patch(className = "viewpoint.game.LuaTimes", methodName = "line")
+    public static class LuaLine {
+        @Patch.OnEnter
+        public static void enter() {
+            try { LuaGate.asked(); } catch (Throwable t) { LuaGate.gate.fail(t); }
+        }
+    }
+
+    /** SkeletonGate: the per-bone read hooks do nothing when no slot is stale. */
+    @Patch(className = "viewpoint.sim.SkeletonPort", methodName = "read")
+    public static class SkeletonRead {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter() {
+            try { return SkeletonGate.skip(); } catch (Throwable t) { SkeletonGate.gate.fail(t); return false; }
+        }
+    }
+
+    @Patch(className = "viewpoint.sim.SkeletonPort", methodName = "modelsRead")
+    public static class SkeletonModelsRead {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter() {
+            try { return SkeletonGate.skip(); } catch (Throwable t) { SkeletonGate.gate.fail(t); return false; }
+        }
+    }
+
+    /** CardGate (held, off unless -Dpzbutter.vp.vpCards=true): the card list of a chunk leaves out bodies Viewpoint's own corpse view rejects. */
+    @Patch(className = "viewpoint.world.BodyCards", methodName = "into")
+    public static class CardsInto {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.This Object self, @Patch.Argument(0) Object scene, @Patch.Argument(1) int mesh) {
+            if (!CardGate.gate.on) {
+                try { LightSplit.count(self); } catch (Throwable t) { LightSplit.gate.off("card counter: " + t); }
+                return false;
+            }
+            try { return CardGate.into(self, scene, mesh); }
+            catch (Throwable t) { CardGate.gate.off("cannot resolve or run: " + t); return false; }
+        }
+    }
+
+    /** KeepChunks (held): FP.switchView marks the thread, ChunkCache.clear checks the mark. */
+    @Patch(className = "viewpoint.FP", methodName = "switchView")
+    public static class SwitchView {
+        @Patch.OnEnter
+        public static void enter() { try { KeepChunks.enter(); } catch (Throwable t) { KeepChunks.gate.fail(t); } }
+
+        @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
+        public static void exit() { try { KeepChunks.exit(); } catch (Throwable t) { KeepChunks.gate.fail(t); } }
+    }
+
+    @Patch(className = "viewpoint.world.ChunkCache", methodName = "clear")
+    public static class ChunkClear {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter() {
+            try { return KeepChunks.skipClear(); } catch (Throwable t) { KeepChunks.gate.fail(t); return false; }
+        }
+    }
+
+    /** AnimalHold (held): setSceneCulled on an animal. */
+    @Patch(className = "zombie.characters.IsoGameCharacter", methodName = "setSceneCulled")
+    public static class SceneCulled {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.This Object self, @Patch.Argument(0) boolean culled) {
+            try {
+                return AnimalHold.enabled() && self.getClass().getName().equals("zombie.characters.animals.IsoAnimal") && AnimalHold.skip(self, culled);
+            } catch (Throwable t) { AnimalHold.gate.fail(t); return false; }
+        }
+    }
+
+    /** VpQuality (held): Viewpoint's save must write the player's values. */
+    @Patch(className = "viewpoint.platform.LiveSettings", methodName = "save")
+    public static class SettingsSave {
+        @Patch.OnEnter
+        public static void enter() { try { VpQuality.beforeSave(); } catch (Throwable t) { VpQuality.gate.fail(t); } }
+
+        @Patch.OnExit(onThrowable = Throwable.class)
+        public static void exit() { try { VpQuality.afterSave(); } catch (Throwable t) { VpQuality.gate.fail(t); } }
+    }
+
+    /** PackLamp (held): the shader-pack mesh piece as Viewpoint's loader returns it. */
+    @Patch(className = "viewpoint.render.IrisLibrary", methodName = "load")
+    public static class IrisLoad {
+        @Patch.OnExit
+        public static void exit(@Patch.Argument(0) String piece, @Patch.Return(readOnly = false) String ret) {
+            if (!PackLamp.gate.on) return;
+            try { ret = PackLamp.patch(piece, ret); } catch (Throwable t) { PackLamp.gate.fail(t); }
+        }
+    }
+
+    /** LightSplit (held): the seven snapshot calls of Viewpoint's lights part. */
+    @Patch(className = "viewpoint.light.Lights", methodName = "snapshot")
+    public static class LampsSnapshot {
+        @Patch.OnEnter
+        public static void enter() { try { LightSplit.begin(0); } catch (Throwable t) { LightSplit.gate.fail(t); } }
+
+        @Patch.OnExit
+        public static void exit() { try { LightSplit.end(0); } catch (Throwable t) { LightSplit.gate.fail(t); } }
+    }
+
+    @Patch(className = "viewpoint.light.FloorPlans", methodName = "snapshot")
+    public static class FloorPlansSnapshot {
+        @Patch.OnEnter
+        public static void enter() { try { LightSplit.begin(1); } catch (Throwable t) { LightSplit.gate.fail(t); } }
+
+        @Patch.OnExit
+        public static void exit() { try { LightSplit.end(1); } catch (Throwable t) { LightSplit.gate.fail(t); } }
+    }
+
+    @Patch(className = "viewpoint.light.Torches", methodName = "snapshot")
+    public static class TorchesSnapshot {
+        @Patch.OnEnter
+        public static void enter() { try { LightSplit.begin(2); } catch (Throwable t) { LightSplit.gate.fail(t); } }
+
+        @Patch.OnExit
+        public static void exit() { try { LightSplit.end(2); } catch (Throwable t) { LightSplit.gate.fail(t); } }
+    }
+
+    @Patch(className = "viewpoint.light.Headlights", methodName = "snapshot")
+    public static class HeadlightsSnapshot {
+        @Patch.OnEnter
+        public static void enter() { try { LightSplit.begin(3); } catch (Throwable t) { LightSplit.gate.fail(t); } }
+
+        @Patch.OnExit
+        public static void exit() { try { LightSplit.end(3); } catch (Throwable t) { LightSplit.gate.fail(t); } }
+    }
+
+    @Patch(className = "viewpoint.world.Flames", methodName = "snapshot")
+    public static class FlamesSnapshot {
+        @Patch.OnEnter
+        public static void enter() { try { LightSplit.begin(4); } catch (Throwable t) { LightSplit.gate.fail(t); } }
+
+        @Patch.OnExit
+        public static void exit() { try { LightSplit.end(4); } catch (Throwable t) { LightSplit.gate.fail(t); } }
+    }
+
+    @Patch(className = "viewpoint.world.Blood", methodName = "snapshot")
+    public static class BloodSnapshot {
+        @Patch.OnEnter
+        public static void enter() { try { LightSplit.begin(5); } catch (Throwable t) { LightSplit.gate.fail(t); } }
+
+        @Patch.OnExit
+        public static void exit() { try { LightSplit.end(5); } catch (Throwable t) { LightSplit.gate.fail(t); } }
+    }
+
+    @Patch(className = "viewpoint.light.Daylight", methodName = "snapshot")
+    public static class DaylightSnapshot {
+        @Patch.OnEnter
+        public static void enter() { try { LightSplit.begin(6); } catch (Throwable t) { LightSplit.gate.fail(t); } }
+
+        @Patch.OnExit
+        public static void exit() { try { LightSplit.end(6); } catch (Throwable t) { LightSplit.gate.fail(t); } }
+    }
 }

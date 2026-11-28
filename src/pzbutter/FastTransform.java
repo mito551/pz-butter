@@ -23,11 +23,33 @@ import java.util.concurrent.ConcurrentHashMap;
 final class FastTransform implements ClassFileTransformer {
     /** Per key: "on", "off" or "failed: <reason>". */
     static final Map<String, String> status = new ConcurrentHashMap<>();
+    /** "key|class" of every rewrite that applied (a key spread over several classes uses it to check that all of them did). */
+    static final java.util.Set<String> applied = ConcurrentHashMap.newKeySet();
+
+    /** "key|class" of each Rewrites entry whose last attempt failed, with its reason. */
+    private static final Map<String, String> failures = new ConcurrentHashMap<>();
+
+    /** A Rewrites result for one class. A key spread over several classes shows a class's failure until that class applies, not a later class's "on". */
+    static void mark(String key, String cls, String result) {
+        String id = key + "|" + cls;
+        if ("on".equals(result)) failures.remove(id); else failures.put(id, result);
+        String bad = null;
+        for (var e : failures.entrySet()) if (e.getKey().startsWith(key + "|")) { bad = e.getValue() + " (" + e.getKey().substring(key.length() + 1) + ")"; break; }
+        status.put(key, bad != null ? bad : result);
+    }
+
+    /** "key|class" of the field-adding rewrites applied at a class's first definition. */
+    private static final Set<String> ADDED = ConcurrentHashMap.newKeySet();
 
     private static final String ECS = "zombie/characters/ecs/ECSComponent", PROFILER = "zombie/GameProfiler", PLAYER = "zombie/characters/IsoPlayer", SWITCH = "zombie/iso/objects/IsoLightSwitch", ANIM = "zombie/core/skinnedmodel/animation/AnimationPlayer",
         PUDDLE = "zombie/iso/IsoPuddles$RenderData", DEPTH = "zombie/iso/IsoDepthHelper";
 
     FastTransform() {}
+
+    /** One line with every rewrite's state; silent when all keys are off. A rewrite shows "waiting" until its class loads, so a scene logs it again at its end. */
+    static void report(String prefix) {
+        if (!status.values().stream().allMatch("off"::equals)) Log.say(prefix + status);
+    }
 
     @Override public byte[] transform(Module module, ClassLoader loader, String className, Class<?> redefining, ProtectionDomain pd, byte[] bytes) {
         String key = null;
@@ -42,12 +64,33 @@ final class FastTransform implements ClassFileTransformer {
             else if (className.equals(PROFILER) && Settings.flag("profilerThreadMemo")) { key = "profilerThreadMemo"; out = profiler(bytes, l); }
             else if (className.equals(PUDDLE) && Settings.flag("puddleDepthFast")) { key = "puddleDepthFast"; out = puddle(bytes, l); }
             if (key != null) status.put(key, out != null ? "on" : "failed: method not found");
+            for (Rewrites.R r : Rewrites.forClass(className)) {
+                if (!r.enabled()) continue;
+                String id = r.key() + "|" + className;
+                // A field-adding rewrite works at the first definition only; a later retransform of a class we did add to must add the same members again.
+                if (r.addsFields() && redefining != null && !ADDED.contains(id)) { mark(r.key(), className, "failed: loaded before premain"); continue; }
+                try {
+                    byte[] o = r.fn().apply(out != null ? out : bytes, l);
+                    String bad = o == null ? null : verifyError(o, l);
+                    if (bad != null) { o = null; Log.say("fastTransform " + r.key() + " " + className + " does not verify, left stock: " + bad); }
+                    mark(r.key(), className, bad != null ? "failed: verify" : o != null ? "on" : "failed: method not found");
+                    if (o != null) { out = o; applied.add(id); if (r.addsFields()) ADDED.add(id); }
+                } catch (Throwable t) { mark(r.key(), className, "failed: " + t); Log.say("fastTransform " + r.key() + " " + t); }
+            }
             return out;
         } catch (Throwable t) {
             if (key != null) status.put(key, "failed: " + t);
             try { Log.say("fastTransform " + className + " " + t); } catch (Throwable ignored) {}
             return null;
         }
+    }
+
+    /** The first verifier error of a rewritten class, or null when it verifies (a bad local slot would otherwise show as a VerifyError when the class links, and the game would not boot). */
+    static String verifyError(byte[] cf, ClassLoader l) {
+        try {
+            var errs = WorkerTransform.classFile(l).verify(cf);
+            return errs.isEmpty() ? null : errs.get(0).getMessage();
+        } catch (Throwable t) { return "verify failed: " + t; }
     }
 
     /** Key, class: the rewrites install() knows. */
@@ -63,6 +106,7 @@ final class FastTransform implements ClassFileTransformer {
         boolean animOn = Settings.flag("animBonesParallel");
         status.put("animBonesParallel", animOn ? "waiting" : "off");
         if (animOn && loaded.contains(ANIM.replace('/', '.'))) { status.put("animBonesParallel", "failed: loaded before premain"); animOn = false; }   // a field can only be added at first definition
+        for (Rewrites.R r : Rewrites.ALL) { boolean on = r.enabled(); status.put(r.key(), on ? "waiting" : "off"); any |= on; }
         if (!(any || sw || animOn) || inst == null) return;
         try { inst.addTransformer(new FastTransform(), true); }
         catch (Throwable t) { for (String[] k : TARGETS) if (Settings.flag(k[0])) status.put(k[0], "failed: " + t); if (sw) status.put("lightSwitchCheckFrames", "failed: " + t); if (animOn) status.put("animBonesParallel", "failed: " + t); return; }
@@ -71,6 +115,13 @@ final class FastTransform implements ClassFileTransformer {
             if (!Settings.flag(k[0]) || !loaded.contains(dotted)) continue;
             try { inst.retransformClasses(Class.forName(dotted, false, ClassLoader.getSystemClassLoader())); }
             catch (Throwable t) { status.put(k[0], "failed: loaded before premain"); }
+        }
+        for (Rewrites.R r : Rewrites.ALL) {
+            String dotted = r.cls().replace('/', '.');
+            if (!r.enabled() || !loaded.contains(dotted)) continue;
+            if (r.addsFields()) { mark(r.key(), r.cls(), "failed: loaded before premain"); continue; }
+            try { inst.retransformClasses(Class.forName(dotted, false, ClassLoader.getSystemClassLoader())); }
+            catch (Throwable t) { mark(r.key(), r.cls(), "failed: loaded before premain (" + t + ")"); }
         }
     }
 
@@ -83,7 +134,7 @@ final class FastTransform implements ClassFileTransformer {
     }
 
     /** The class with the one method's body replaced by what emit writes; null when the method is missing. */
-    private static byte[] replaceBody(ClassModel m, ClassLoader loader, String name, String desc, java.util.function.Consumer<CodeBuilder> emit) {
+    static byte[] replaceBody(ClassModel m, ClassLoader loader, String name, String desc, java.util.function.Consumer<CodeBuilder> emit) {
         if (m.methods().stream().noneMatch(mm -> mm.methodName().equalsString(name) && mm.methodType().equalsString(desc))) return null;
         CodeTransform ct = new CodeTransform() {
             @Override public void atStart(CodeBuilder cb) { emit.accept(cb); }

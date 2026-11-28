@@ -207,7 +207,8 @@ final class PersistentVbo {
                 names[made++] = name;
                 gl.bind(type, name);
                 gl.storage(type, size);
-                GlBuffers.own(name, GlBuffers.PERSISTENT);   // a fresh name: nothing owns it yet
+                // a fresh name should have no owner; one that has (a delete we never saw) must not become immutable under that owner
+                if (!GlBuffers.own(name, GlBuffers.PERSISTENT)) throw new IllegalStateException("buffer name " + name + " already has an owner");
                 ByteBuffer b = gl.mapPersistent(type, size);
                 if (b == null) throw new IllegalStateException("glMapBufferRange returned nothing");
                 bufs[mapped++] = b.order(ByteOrder.nativeOrder());

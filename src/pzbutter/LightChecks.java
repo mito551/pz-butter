@@ -37,6 +37,23 @@ final class LightChecks {
         WorldPatches.switchGuard.on = Settings.enabled && switchTtl > 0;
         lightingFps = Settings.num("lightingFps", 0, 0, 120);
         WorldPatches.fpsGuard.on = Settings.enabled && lightingFps > 0;
+        LightQueue.init();
+        RenderTopUp.init();
+        ZoomRetain.init();
+        TranslucentOrder.init();
+        TreeLazy.init();
+        WindGate.init();
+        RoomSquares.init();
+        CutawayReach.init();
+        TreeDirect.init();
+        ProgramGuards.init();
+        PuddleCache.init();
+        RenderPrep.init();
+        HordeBatch.init();
+        AtlasBatch.init();
+        RenderPrewarm.init();
+        PuddleVbo.init();
+        FogPass.init();
         if (Settings.enabled) initHandles();
     }
 

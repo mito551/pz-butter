@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+# Delete local git branches named in a list file. Dry run unless --yes.
+#
+#   tools/delete-branches.sh LIST [--yes] [--with-worktrees]
+#
+# LIST: one branch name or glob per line (gs1-var-*), '#' starts a comment, blank lines ignored.
+# Protected branches are never deleted: main, test-day, pz-42.22, pz-42.21, private/*.
+# A branch checked out in a worktree is skipped, unless --with-worktrees: then a clean worktree is
+# removed first (a dirty one is left alone and the branch kept).
+# Only local branches; a branch also pushed somewhere is reported, the remote copy stays.
+set -u
+LIST="${1:-}"
+[ -n "$LIST" ] && [ -f "$LIST" ] || { echo "usage: $0 LIST [--yes] [--with-worktrees]" >&2; exit 2; }
+LIST="$(cd "$(dirname "$LIST")" && pwd)/$(basename "$LIST")"   # read after the cd below
+shift
+YES=0 WT=0
+for a in "$@"; do
+    case "$a" in
+        --yes) YES=1 ;;
+        --with-worktrees) WT=1 ;;
+        *) echo "unknown option: $a" >&2; exit 2 ;;
+    esac
+done
+
+REPO="$(git rev-parse --show-toplevel 2>/dev/null)" || { echo "run inside the pz-butter repo" >&2; exit 2; }
+cd "$REPO" || exit 2
+
+protected() { case "$1" in main|test-day|pz-42.22|pz-42.21|private/*) return 0 ;; esac; return 1; }
+
+# branch -> worktree path, for every worktree with a branch checked out
+declare -A WTREE=()
+path=""
+while IFS= read -r line; do
+    case "$line" in
+        "worktree "*) path="${line#worktree }" ;;
+        "branch refs/heads/"*) WTREE["${line#branch refs/heads/}"]="$path" ;;
+    esac
+done < <(git worktree list --porcelain)
+
+declare -A SEEN=()
+branches=()
+while IFS= read -r raw || [ -n "$raw" ]; do
+    pat="${raw%%#*}"; pat="$(echo "$pat" | xargs)"
+    [ -z "$pat" ] && continue
+    found=0
+    while IFS= read -r b; do
+        [ -z "$b" ] && continue
+        found=1
+        [ -n "${SEEN[$b]:-}" ] && continue
+        SEEN[$b]=1; branches+=("$b")
+    done < <(git for-each-ref --format='%(refname:short)' "refs/heads/$pat")
+    [ "$found" = 0 ] && echo "no local branch matches: $pat"
+done < "$LIST"
+
+[ "${#branches[@]}" = 0 ] && { echo "nothing to delete"; exit 0; }
+
+deleted=0 skipped=0
+for b in "${branches[@]}"; do
+    info="$(git log -1 --format='%h %cs %s' "$b" | cut -c1-70)"
+    merged="not in test-day"
+    git merge-base --is-ancestor "$b" test-day 2>/dev/null && merged="in test-day"
+    remote=""
+    r="$(git for-each-ref --format='%(refname:short)' "refs/remotes/*/$b" | tr '\n' ' ')"
+    [ -n "$r" ] && remote=" [also pushed: ${r% }]"
+    if protected "$b"; then echo "KEEP   $b (protected)"; skipped=$((skipped + 1)); continue; fi
+    w="${WTREE[$b]:-}"
+    if [ -n "$w" ]; then
+        if [ "$WT" = 0 ]; then echo "KEEP   $b (checked out in $w; pass --with-worktrees)"; skipped=$((skipped + 1)); continue; fi
+        if [ -n "$(git -C "$w" status --porcelain 2>/dev/null)" ]; then
+            echo "KEEP   $b (worktree $w has uncommitted changes)"; skipped=$((skipped + 1)); continue
+        fi
+    fi
+    if [ "$YES" = 0 ]; then
+        echo "WOULD  delete $b  ($info; $merged)${w:+ and remove worktree $w}$remote"
+        continue
+    fi
+    if [ -n "$w" ]; then
+        git worktree remove "$w" || { echo "KEEP   $b (worktree remove failed)"; skipped=$((skipped + 1)); continue; }
+    fi
+    if git branch -D "$b" >/dev/null; then
+        echo "DELETED $b  ($info; $merged)$remote"; deleted=$((deleted + 1))
+    else
+        echo "FAILED $b"; skipped=$((skipped + 1))
+    fi
+done
+
+if [ "$YES" = 0 ]; then
+    echo "dry run: nothing deleted. Re-run with --yes to delete."
+else
+    echo "deleted $deleted, kept $skipped. 'git reflog' or the commit hashes above restore a branch: git branch <name> <hash>"
+fi

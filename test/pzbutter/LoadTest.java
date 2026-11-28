@@ -124,7 +124,7 @@ final class LoadTest {
     static void loadDefaultsWritten() {
         assert Settings.render(new java.util.Properties()).contains("\nskipIdChecks=false\n");
         assert Settings.render(new java.util.Properties()).contains("\nnoLoadFade=false\n");
-        assert !Settings.render(new java.util.Properties()).contains("noLoadingScreen");
+        assert Settings.render(new java.util.Properties()).contains("\nnoLoadingScreen=false\n") : "re-planned off in Plan 31 (E19)";
         assert Settings.render(new java.util.Properties()).contains("\nshaderCache=false\n");
         assert Settings.render(new java.util.Properties()).contains("\nloaderCpuFixes=true\n");
     }

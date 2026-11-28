@@ -80,4 +80,39 @@ n = 0
 for _ in pairs(cache) do n = n + 1 end
 assert(n == 1, "the other item's entry swept with its bucket, got " .. n)
 
+-- R18S-T4: changed content is a new key and measures again
+NOW = NOW + 300
+local condition = 75.5
+local worn = item()
+worn.getCondition = function() return condition end
+local wu = ui(nil, worn)
+ISToolTipInv.render(wu)
+local before = measures
+ISToolTipInv.render(wu)
+assert(measures == before + 1, "same content in one bucket: draw only")
+condition = 10
+ISToolTipInv.render(wu)
+assert(measures == before + 3, "changed content: measure and draw again")
+
+-- a draw whose size differs from the measure drops the entry, so the next frame measures
+NOW = NOW + 300
+local width = 100
+local growing = item()
+growing.DoTooltip = function(self, t) measures = measures + 1; t.width = width end
+local gu = ui(nil, growing)
+ISToolTipInv.render(gu)
+width = 140
+ISToolTipInv.render(gu) -- hit; draws at 140
+before = measures
+ISToolTipInv.render(gu)
+assert(measures == before + 2, "a size change must re-measure, got " .. (measures - before))
+
+-- TooltipLib loaded: stand down to stock, nothing cached
+TooltipLib = {}
+NOW = NOW + 300
+before = measures
+ISToolTipInv.render(ui(nil, item()))
+assert(measures == before, "with TooltipLib the stock render runs (the stub stock builds nothing)")
+TooltipLib = nil
+
 print("inv_tooltip_cache_test: ok")

@@ -205,7 +205,7 @@ public final class ArchTest {
             "serverPathfinding", "serverSqliteAsyncSave")), "Side SERVER");
         check(Side.bothKeys().equals(java.util.Set.of("enabled", "frameLog", "modCompat", "loaderCpuFixes", "scriptParserFast",
             "modWatchAsync", "handlerCensus", "patchTable", "squareDefer", "squareDeferBudgetMs", "squareDeferMinFps",
-            "squareDeferOnFoot", "squareDeferTiming", "luaFastGlobals")), "Side BOTH");
+            "squareDeferOnFoot", "squareDeferTiming", "luaFastGlobals", "luaPrecompile")), "Side BOTH");
     }
 
     static void everyReadKeyIsDeclared() {
@@ -244,6 +244,18 @@ public final class ArchTest {
         check(!fresh.on && already.on, "guards");
         check(out.equals("[PZButter] second: init failed: java.lang.IllegalStateException: x" + System.lineSeparator()), "line: " + out);
         already.on = false;
+    }
+
+    /** Plan 23 deferred minor: a guard the failed init armed is switched off the way a trip does it, so its trip action runs. */
+    static void featureInitFailureRunsTripActions() {
+        boolean[] tripped = {false, false};
+        Guard armed = new Guard("armed-by-the-init", () -> tripped[0] = true);
+        Guard untouched = new Guard("on-before", () -> tripped[1] = true);
+        untouched.on = true;
+        capture(() -> check(!Features.run("boom", () -> { armed.on = true; throw new IllegalStateException("x"); }), "failed"));
+        check(!armed.on && tripped[0], "the trip action runs for the guard this init armed");
+        check(untouched.on && !tripped[1], "and for no other");
+        untouched.on = false;
     }
 
     static void featureRunOk() {
@@ -425,6 +437,7 @@ public final class ArchTest {
         featuresAfter();
         featureInitThrowsGuardOff();
         featureRunOk();
+        featureInitFailureRunsTripActions();
         templateGolden();
         upgradeGolden();
         keysDerivedSets();

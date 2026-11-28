@@ -120,7 +120,10 @@ public final class Quality {
     public static void onMainMenu() {
         try {
             if (game == null || tracker == null) return;
-            if (lastTier > 0) tracker.restore(game);
+            if (lastTier > 0) {
+                tracker.restore(game);
+                viewpointTier(0);
+            }
             if (journal != null) QualityJournal.writeIfChanged(journal, tracker.baseline(), false);
             lastTier = 0;
         } catch (Throwable t) { /* exit path: nothing to gain from counting */ }
@@ -129,8 +132,15 @@ public final class Quality {
     /** The gate tripped while the options may be reduced: put the player's values back before it goes quiet. */
     private static void onTripRestore() { onMainMenu(); }
 
-    /** Plan 21 fills this with the Viewpoint knob table; called on every tier change. */
-    static void viewpointTier(int tier) { }
+    /** Set by PZButter_Viewpoint (VPMC 2/3/5): Viewpoint's own live settings follow the tier. Null without it. */
+    public static volatile java.util.function.IntConsumer viewpointKnobs;
+
+    /** Called on every tier change, and with 0 when the player's values come back. Game thread. */
+    static void viewpointTier(int tier) {
+        java.util.function.IntConsumer k = viewpointKnobs;
+        if (k == null) return;
+        try { k.accept(tier); } catch (Throwable t) { guard.fail(t); }
+    }
 
     private static void journalDirty(boolean dirty) {
         try {

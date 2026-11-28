@@ -24,11 +24,15 @@ public final class LuaPatches {
     public static void onTriggerEnter(Object event) {
         try { LuaBudget.eventEnter(event); } catch (Throwable t) { LuaBudget.guard.fail(t); }
         if (LuaTiming.on()) try { LuaTiming.eventEnter(event); } catch (Throwable t) { LuaTiming.guard.fail(t); }
+        if (LuaTick.guard.on) try { LuaTick.eventEnter(event); } catch (Throwable t) { LuaTick.guard.fail(t); }
+        if (LuaZombie.on) try { LuaZombie.eventEnter(event); } catch (Throwable t) { LuaZombie.on = false; }
     }
 
     public static void onTriggerExit() {
         LuaBudget.eventExit();
         if (LuaTiming.on()) LuaTiming.eventExit();
+        if (LuaTick.guard.on) try { LuaTick.eventExit(); } catch (Throwable t) { LuaTick.guard.fail(t); }
+        if (LuaZombie.on) try { LuaZombie.eventExit(); } catch (Throwable t) { LuaZombie.on = false; }
     }
 
     /** LuaCaller.protectedCallVoid entry (all overloads): true skips the call. a2 is the third argument. */
@@ -37,13 +41,18 @@ public final class LuaPatches {
         try {
             if (LuaFast.skipEmpty && fn instanceof LuaClosure c && LuaFast.isEmpty(c.prototype)) skip = true;
             else if (a2 instanceof Object[] args) skip = DamnGate.skip(fn, args) || LuaBudget.shouldSkip(fn, args);
-            if (LuaTiming.on()) LuaTiming.callEnter(fn, skip);
         } catch (Throwable t) { LuaTiming.guard.fail(t); }
+        if (LuaZombie.on) LuaZombie.callEnter();
+        if (!skip && LuaZombie.on) try { skip = a2 instanceof Object[] za && LuaZombie.skip(fn, za); } catch (Throwable t) { LuaZombie.on = false; }
+        if (LuaTick.guard.on) try { skip |= LuaTick.callEnter(fn, skip); } catch (Throwable t) { LuaTick.guard.fail(t); }
+        if (LuaTiming.on()) try { LuaTiming.callEnter(fn, skip); } catch (Throwable t) { LuaTiming.guard.fail(t); }
         return skip;
     }
 
     /** LuaCaller.protectedCallVoid exit (always runs, also after a skip). */
     public static void onCallExit() {
+        if (LuaZombie.on || LuaZombie.scaling()) try { LuaZombie.callExit(); } catch (Throwable t) { LuaZombie.on = false; }
+        if (LuaTick.guard.on || LuaTick.scaling()) try { LuaTick.callExit(); } catch (Throwable t) { LuaTick.guard.fail(t); }
         if (!LuaTiming.on()) return;
         try { LuaTiming.callExit(); } catch (Throwable t) { LuaTiming.guard.fail(t); }
     }
@@ -285,7 +294,7 @@ public final class LuaPatches {
     }
 
     @Patch(className = "zombie.Lua.Event", methodName = "trigger")
-    @Uses({"luaBudget", "luaTiming", "luaAdvise"})
+    @Uses({"luaBudget", "luaTiming", "luaAdvise", "luaTickHz", "luaZombieLod"})
     @On(Threads.Kind.MAIN)
     public static class Trigger {
         @Patch.OnEnter
@@ -312,7 +321,7 @@ public final class LuaPatches {
      * stray here and LuaManager is not read for it; only a frame worker takes the token (research Surprise 1).
      */
     public static boolean gateEnterEvent() {
-        if (!LuaGate.guard.on) return false;
+        if (!LuaGate.guard.on || UpdateBatch.capturing()) return false;   // a captured event is replayed on the game thread: no token
         try { return Thread.currentThread() instanceof LuaGate.Worker && LuaGate.enter(zombie.Lua.LuaManager.thread); }
         catch (Throwable t) { LuaGate.guard.fail(t); return false; }
     }
@@ -329,7 +338,7 @@ public final class LuaPatches {
 
     // every overload: (thread, fn, arg) ... (thread, fn, Object[]); the third argument is typed Object for all
     @Patch(className = "se.krka.kahlua.integration.LuaCaller", methodName = "protectedCallVoid")
-    @Uses({"luaBudget", "luaSkipEmpty", "luaTiming", "luaWorkerGate", "luaAdvise", "mod:PZButter_Mods.damnlib"})
+    @Uses({"luaBudget", "luaSkipEmpty", "luaTiming", "luaWorkerGate", "luaAdvise", "luaTickHz", "luaZombieLod", "mod:PZButter_Mods.damnlib"})
     @On(Threads.Kind.MAIN)
     public static class Call {
         @Patch.OnEnter(skipOn = true)

@@ -19,6 +19,14 @@ if [ "${1:-}" = "test" ]; then
     mkdir -p "$TEST_OUT"
     javac --release 25 -cp "$OUT:$CP" -d "$TEST_OUT" $(find "$SRC/test" -name '*.java' | sort)
     java -ea -cp "$TEST_OUT:$OUT:$CP" MemoTest
+    java -ea -cp "$TEST_OUT:$OUT:$CP" GateTest
+    java -ea -cp "$TEST_OUT:$OUT:$CP" VpKnobsTest
+    # the shader edit against the installed Viewpoint's own loader (nothing from the jar is kept)
+    VP_JAR="${VP_JAR:-$(find "$HOME/.local/share/Steam/steamapps/workshop/content/108600/3809306528" -name Viewpoint.jar 2>/dev/null | head -1)}"
+    if [ -n "$VP_JAR" ]; then
+        java -ea -cp "$TEST_OUT:$OUT:$CP:$VP_JAR" PackLampJarTest
+        java -ea -Djdk.attach.allowAttachSelf=true -XX:+EnableDynamicAgentLoading --sun-misc-unsafe-memory-access=allow -cp "$TEST_OUT:$OUT:$CP:$VP_JAR" ViewpointJarTest | grep -v '^\[ZB\]'
+    else echo "Viewpoint jar tests skipped (no Viewpoint.jar)"; fi
     rm -rf "$TEST_OUT"
 fi
 

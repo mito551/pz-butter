@@ -248,6 +248,8 @@ final class GovernorTest {
         FakeGame g = new FakeGame(new QualityOptions.Values(20, 0, 0, true));
         Quality.resetForTest(g);
         Quality.journalForTest(j);
+        java.util.List<Integer> viewpoint = new java.util.ArrayList<>();
+        Quality.viewpointKnobs = viewpoint::add;
         Quality.onWorldStartForTest(0);
         FrameWindow.resetForTest();
         for (int i = 0; i < 300; i++) FrameWindow.add(20_500_000L);
@@ -260,6 +262,8 @@ final class GovernorTest {
         Quality.onMainMenu();
         check(g.values().equals(new QualityOptions.Values(20, 0, 0, true)), "the menu restores the baseline, got " + g.values());
         check(QualityJournal.readDirty(j) == null, "the menu writes the journal clean");
+        check(viewpoint.equals(java.util.List.of(1, 0)), "Viewpoint hears each tier and the restore, got " + viewpoint);
+        Quality.viewpointKnobs = null;
         Quality.resetForTest(null);
         j.delete();
         FrameWindow.resetForTest();

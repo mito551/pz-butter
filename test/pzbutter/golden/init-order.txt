@@ -6,6 +6,9 @@ Spans
 StallCapture
 PresentLog
 LimiterSleep
+SlackWork
+LuaTick
+JvmJson
 CpuPatches
 RenderIdle
 InputLatch
@@ -21,6 +24,15 @@ AimHold
 status
 LuaBudget
 LuaFast
+LuaPattern
+LuaZombie
+ChunkSlack
+RecalcPool
+CenterFirst
+JoinSteps
+ChunkDump
+BootFast
+TileDefs
 LuaTiming
 HitchSampler
 ServerTick
@@ -44,6 +56,13 @@ ScriptPatches.initKept
 ScriptPatches.initMiss
 FrameBatch
 AnimBatch
+UpdateBatch
+PipeBatch
+PlayerLos
+SkinPre
+SepBatch
+PostBatch
+ActionBatch
 LuaFiles
 LogDedupe
 LogPatches.initQuiet
@@ -124,4 +143,3 @@ LuaPatches.flags
 LuaGlobals
 DistributionInsert
 SquareDefer
-ViewpointPatches

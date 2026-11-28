@@ -53,8 +53,8 @@ final class ModCompat {
         SoundPatches.class, WorldPatches.class, ChunkPatches.class, LogPatches.class, ZombiePatches.class, GpuPatches.class, CensusPatches.class,
         VehiclePatches.class, StreamPatches.class, LoadPatches.class, RuntimePatches.class, DevPatches.class, CameraPatches.class, ClockPatches.class,
         ServerPatches.class, HostPatches.class, MpClientPatches.class, NetStatsPatches.class, ThirdPartyPatches.class, TsarPatches.class,
-        DistributionInsertPatches.class, ModelPatches.class, ModScanPatches.class, BootDirPatches.class, ViewpointPatches.class, LightingPatches.class,
-        CpuPatches.class, GlPatches.class, TelemetryPatches.class, PathPatches.class, SquareDeferPatches.class};
+        DistributionInsertPatches.class, ModelPatches.class, ModScanPatches.class, BootDirPatches.class, LightingPatches.class,
+        CpuPatches.class, GlPatches.class, TelemetryPatches.class, PathPatches.class, SquareDeferPatches.class, PipePatches.class, WindGate.class};
 
     private static final String PATCH = "Lme/zed_0xff/zombie_buddy/Patch;";
     private static final String ON_ENTER = "Lme/zed_0xff/zombie_buddy/Patch$OnEnter;";
@@ -251,6 +251,40 @@ final class ModCompat {
         return keys;
     }
 
+    // ---- Plan 32: the Lugli mods ----
+
+    /** Marker class of each Lugli jar -> display name and the keys of ours that cover the same code through class-file rewrites (the holder scan cannot see those). */
+    static final String[][] LUGLI = {
+        {"lugli/optimizations/Main.class", "Lugli - Optimizations", "windGate", "roomSquareIndex"},
+        {"lugli/fastloading/Main.class", "Lugli - Fast Loading", "modInfoPrefetch", "logoSkip"},
+    };
+
+    /**
+     * One line per (Lugli mod, key of ours that is on) pair. auto: the keys are returned for Settings.forcedOff and listed in a last line;
+     * report returns an empty set. {@code has} says whether a jar holds a marker class, {@code keyOn} whether a key is on.
+     */
+    static Set<String> lugli(String mode, List<Path> jars, java.util.function.BiPredicate<Path, String> has, java.util.function.Predicate<String> keyOn, Consumer<String> log) {
+        if (!mode.equals("report") && !mode.equals("auto")) return Set.of();
+        Set<String> keys = new TreeSet<>();
+        for (Path jar : jars)
+            for (String[] l : LUGLI) {
+                if (!has.test(jar, l[0])) continue;
+                for (int i = 2; i < l.length; i++) {
+                    if (!keyOn.test(l[i])) continue;
+                    log.accept(Log.PREFIX + "modCompat: " + l[1] + " is installed and patches the same game code as PZ Butter " + l[i] + " (a class-file rewrite, so the patch list above does not show it)");
+                    keys.add(l[i]);
+                }
+            }
+        if (!mode.equals("auto")) return Set.of();
+        if (!keys.isEmpty()) log.accept(Log.PREFIX + "modCompat: switched off " + String.join(", ", keys) + " (modCompat=auto, Lugli mod installed)");
+        return keys;
+    }
+
+    static boolean jarHas(Path jar, String entry) {
+        try (java.util.zip.ZipFile z = new java.util.zip.ZipFile(jar.toFile())) { return z.getEntry(entry) != null; }
+        catch (Throwable t) { return false; }
+    }
+
     // ---- ZombieBuddy's jar list ----
 
     /** off without the master switch; else modCompat as report or auto, anything else off (the profile may set it). */
@@ -334,7 +368,8 @@ final class ModCompat {
                 catch (Throwable t) { Log.say("modCompat: cannot scan " + p.getFileName() + ": " + t); }
             }
             theirsMemo = List.copyOf(theirs);
-            Set<String> off = apply(m, ours(), theirs, System.out::println);
+            Set<String> off = new TreeSet<>(apply(m, ours(), theirs, System.out::println));
+            off.addAll(lugli(m, jars, ModCompat::jarHas, Settings::flag, System.out::println));
             Settings.force(off);
             Log.say("modCompat=" + m + ": " + jars.size() + " other Java mod" + (jars.size() == 1 ? "" : "s") + " scanned"
                 + (off.isEmpty() ? "" : ", " + off.size() + " key" + (off.size() == 1 ? "" : "s") + " switched off"));

@@ -250,6 +250,10 @@ public final class SceneDriver {
         catch (NumberFormatException e) { hour = -1; }
         String t = SceneWeather.apply(kind, hour, SceneWeather.weather);
         if (!t.isEmpty()) Log.say("devScene: weather " + t);
+        String wi = SceneWeather.applyWind(Settings.text("devWind", "off"), SceneWeather.weather);
+        if (!wi.isEmpty()) Log.say("devScene: " + wi);
+        String tp = SceneWeather.applyTeleport(Settings.text("devTeleport", "off"), SceneWeather.weather);
+        if (!tp.isEmpty()) Log.say("devScene: " + tp);
     }
 
     public static void tick(long nowMs) {
@@ -320,6 +324,7 @@ public final class SceneDriver {
                 Path f = marksFileForWrite();
                 DevMarks.write(f, DevMarks.line("measure.end", nowMs, null));
                 DevMarks.write(f, DevMarks.line("scene.end", nowMs, null));
+                FastTransform.report("fast at scene end: ");
                 scheduleQuit(nowMs);
                 fireQuitIfNeeded(nowMs);
                 return;

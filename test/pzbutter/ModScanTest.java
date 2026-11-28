@@ -26,6 +26,7 @@ final class ModScanTest {
         relMatchesStock();
         windowAppendAndLookup();
         modFloorPackCompress();
+        modInfoPrefetchTests();
         System.out.println("[ModScanTest] ok");
     }
 
@@ -78,12 +79,12 @@ final class ModScanTest {
 
     static void oracleRec(File file, List<String> out) {
         if (file.isDirectory()) {
-            String el = file.getAbsolutePath().replace("\\\\", "/").replace("./", "");
+            String el = file.getAbsolutePath().replace("\\", "/").replace("./", "");
             if (el.contains("media/maps/")) out.add(el);
             String abs = file.getAbsolutePath();
             for (String name : file.list()) oracleRec(new File(abs + File.separator + name), out);
         } else {
-            out.add(file.getAbsolutePath().replace("\\\\", "/").replace("./", ""));
+            out.add(file.getAbsolutePath().replace("\\", "/").replace("./", ""));
         }
     }
 
@@ -188,5 +189,41 @@ final class ModScanTest {
     static String bareRel(java.net.URI base, String s) throws Exception {
         zombie.ZomboidFileSystem bare = (zombie.ZomboidFileSystem) unsafe().allocateInstance(zombie.ZomboidFileSystem.class);
         return bare.getRelativeFile(base, s);
+    }
+
+    // ---- modInfoPrefetch (Plan 32): the pool core runs without the game ----
+
+    static void modInfoPrefetchTests() throws Exception {
+        Settings.load(SelfTest.write("enabled=true\n"));
+        ModScanPatches.init();
+        assert !ModInfoPrefetch.guard.on : "modInfoPrefetch defaults off";
+        assert Keys.BY_NAME.get("modInfoPrefetch").dflt().equals("false");
+
+        // poolWidthBounds
+        assert ModInfoPrefetch.width(1) == 2 && ModInfoPrefetch.width(2) == 2 && ModInfoPrefetch.width(4) == 3 && ModInfoPrefetch.width(16) == 8;
+
+        // prefetchSkipsCachedDirs: only the folders the game has not built are built, once each, results in input order
+        java.util.concurrent.ConcurrentHashMap<String, Integer> calls = new java.util.concurrent.ConcurrentHashMap<>();
+        java.util.function.Function<String, String> build = d -> { calls.merge(d, 1, Integer::sum); return "mod:" + d; };
+        var out = ModInfoPrefetch.prefetch(List.of("a", "b", "c", "b", "d"), d -> d.equals("c"), build, String::equals, 4, 2);
+        assert out.keySet().stream().toList().equals(List.of("a", "b", "d")) : out.keySet();
+        assert calls.get("c") == null && calls.get("a") >= 1 && calls.get("b") >= 1 : calls;
+        assert calls.get("a") == 2 && calls.get("b") == 2 && calls.get("d") == 1 : "the first two results were rebuilt once for the check: " + calls;
+        assert ModInfoPrefetch.prefetch(List.of("x"), d -> true, build, String::equals, 4, 2).isEmpty() : "everything cached";
+
+        // verifyMismatchInsertsNothing: the 3rd result differs from the stock build; verification covers the first 8
+        int[] n = {0};
+        java.util.function.Function<String, String> flaky = d -> (++n[0] == 3 ? "odd" : "mod:" + d);
+        boolean threw = false;
+        try { ModInfoPrefetch.prefetch(List.of("a", "b", "c", "d"), d -> false, flaky, String::equals, 1, 8); }
+        catch (ModInfoPrefetch.Mismatch m) { threw = true; }
+        assert threw : "a differing result is refused";
+
+        // poolFailureLeavesStock: one builder throws, nothing is returned
+        java.util.function.Function<String, String> bad = d -> { if (d.equals("b")) throw new IllegalStateException("boom"); return d; };
+        threw = false;
+        try { ModInfoPrefetch.prefetch(List.of("a", "b", "c"), d -> false, bad, String::equals, 2, 8); }
+        catch (java.util.concurrent.ExecutionException e) { threw = e.getCause() instanceof IllegalStateException; }
+        assert threw : "a builder failure surfaces";
     }
 }

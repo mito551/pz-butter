@@ -24,3 +24,9 @@ PZButter_WindSway
 # Bicycle: its Workshop page says the mod "can only be added to and extended with the express permission
 # from the original creator... If no permission received you may not alter the mod" (Plan 22 BI-1).
 PZButter_Bicycle
+# ViewpointAtmospherics: held until the Plan 31 A/B
+PZButter_ViewpointAtmospherics
+# ViewpointImmersiveWeathers (Vehicle Handling): held until the Plan 31 A/B
+PZButter_ViewpointVehicleHandling
+# ViewpointPhysicsProps: held until the Plan 31 A/B
+PZButter_ViewpointPhysicsProps

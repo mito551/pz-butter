@@ -1,0 +1,280 @@
+package pzbutter;
+
+import java.io.IOException;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Predicate;
+
+/**
+ * jvmJson (inspired by PZO): once per launch a daemon thread edits the launcher JSON's vmArgs arrays for the next launch.
+ * Every edit marks its arrays with {@code -Dpzbutter.<marker>=1}, so a later run can undo exactly its own entries.
+ * With jvmJson off the writer only undoes. Ponytail: a flat string-array editor, no JSON parser; the stock launcher's
+ * vmArgs are flat string arrays. Anything else is left unwritten and logged.
+ */
+final class JvmJson {
+    private JvmJson() {}
+
+    /**
+     * playerHas: an item that makes us add nothing. The marker item carries exactly what we added
+     * ({@code -Dpzbutter.<marker>=a,b}), so an undo removes those items and nothing the player changed since.
+     */
+    record Edit(String marker, List<String> add, Predicate<String> playerHas, Predicate<String> requires, Predicate<String> removes) {
+        Edit(String marker, List<String> add, Predicate<String> playerHas) { this(marker, add, playerHas, null, null); }
+        String markerPrefix() { return "-Dpzbutter." + marker + "="; }
+        String markerItem() { return markerPrefix() + String.join(",", add); }
+    }
+
+    // ---- pure edit ----
+
+    /**
+     * The heap edit looks at the whole file: a player's -Xmx in the top-level array must keep us out of the nested per-platform arrays
+     * too (they may be appended after it and would override it). Our own heap items, listed in the marker, do not count.
+     */
+    private static List<Edit> heapGlobal(String json, List<Edit> edits) {
+        List<String> all = new ArrayList<>(), ours = new ArrayList<>();
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"((?:[^\"\\\\]|\\\\.)*)\"").matcher(json);
+        while (m.find()) all.add(unescape(m.group(1)));
+        for (Edit e : edits) {
+            if (!e.marker().equals("heap")) continue;
+            for (String v : all) if (v.startsWith(e.markerPrefix())) ours.addAll(List.of(v.substring(e.markerPrefix().length()).split(",")));
+        }
+        List<Edit> out = new ArrayList<>(edits.size());
+        for (Edit e : edits) {
+            boolean player = false;
+            if (e.marker().equals("heap") && !e.add().isEmpty())
+                for (String v : all) if (!ours.contains(v) && !v.startsWith("-Dpzbutter.") && e.playerHas().test(v)) { player = true; break; }
+            out.add(player ? new Edit(e.marker(), List.of(), e.playerHas(), null, null) : e);
+        }
+        return out;
+    }
+
+    static String apply(String json, List<Edit> edits) {
+        edits = heapGlobal(json, edits);
+        StringBuilder out = new StringBuilder(json.length() + 128);
+        int pos = 0;
+        while (true) {
+            int k = json.indexOf("\"vmArgs\"", pos);
+            if (k < 0) break;
+            int i = k + 8;
+            while (i < json.length() && Character.isWhitespace(json.charAt(i))) i++;
+            if (i >= json.length() || json.charAt(i) != ':') throw new IllegalArgumentException("vmArgs without a colon");
+            i++;
+            while (i < json.length() && Character.isWhitespace(json.charAt(i))) i++;
+            if (i >= json.length() || json.charAt(i) != '[') throw new IllegalArgumentException("vmArgs is not an array");
+            int end = arrayEnd(json, i);
+            out.append(json, pos, i + 1).append(editArray(json.substring(i + 1, end), edits));
+            pos = end;
+        }
+        out.append(json, pos, json.length());
+        return out.length() == json.length() && out.toString().equals(json) ? json : out.toString();
+    }
+
+    private static int arrayEnd(String s, int open) {
+        for (int i = open + 1; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c == '"') { i = stringEnd(s, i); }
+            else if (c == ']') return i;
+            else if (c == '[' || c == '{') throw new IllegalArgumentException("vmArgs holds a nested value");
+        }
+        throw new IllegalArgumentException("vmArgs array not closed");
+    }
+
+    private static int stringEnd(String s, int open) {
+        for (int i = open + 1; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c == '\\') i++;
+            else if (c == '"') return i;
+        }
+        throw new IllegalArgumentException("unterminated string");
+    }
+
+    private static String unescape(String raw) {
+        if (raw.indexOf('\\') < 0) return raw;
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < raw.length(); i++) {
+            char c = raw.charAt(i);
+            if (c != '\\' || i + 1 >= raw.length()) { b.append(c); continue; }
+            char n = raw.charAt(++i);
+            switch (n) {
+                case 'n' -> b.append('\n'); case 'b' -> b.append('\b'); case 'f' -> b.append('\f'); case 't' -> b.append('\t'); case 'r' -> b.append('\r');
+                case 'u' -> { b.append((char) Integer.parseInt(raw.substring(i + 1, i + 5), 16)); i += 4; }
+                default -> b.append(n);
+            }
+        }
+        return b.toString();
+    }
+
+    private static String quote(String v) { return '"' + v.replace("\\", "\\\\").replace("\"", "\\\"") + '"'; }
+
+    /** body = text between the brackets. Keeps untouched items' raw text and the file's layout. */
+    private static String editArray(String body, List<Edit> edits) {
+        List<String> raw = new ArrayList<>(), val = new ArrayList<>();
+        String lead = "", tail;
+        int i = 0, n = body.length();
+        while (i < n && Character.isWhitespace(body.charAt(i))) i++;
+        String firstWs = body.substring(0, i);
+        int lastEnd = i;
+        while (i < n) {
+            char c = body.charAt(i);
+            if (c == '"') {
+                int e = stringEnd(body, i);
+                raw.add(body.substring(i, e + 1)); val.add(unescape(body.substring(i + 1, e)));
+                i = lastEnd = e + 1;
+            } else if (c == ',' || Character.isWhitespace(c)) i++;
+            else throw new IllegalArgumentException("vmArgs holds a non-string");
+        }
+        tail = body.substring(lastEnd);
+        String sep = raw.size() > 1 ? ",\n" : ",";   // refined below from the file's own layout
+        if (raw.size() > 1) {
+            int a = body.indexOf(raw.get(0)) + raw.get(0).length(), b = body.indexOf(raw.get(1), a);
+            sep = body.substring(a, b);
+        } else if (!firstWs.isEmpty()) sep = "," + firstWs;
+        lead = firstWs;
+        boolean changed = false;
+        for (Edit e : edits) {   // pass 1: undo every edit, so the re-add below keeps a stable order
+            String was = "-Dpzbutter." + e.marker() + ".was=";
+            for (int j = val.size() - 1; j >= 0; j--) {
+                String v = val.get(j);
+                boolean isWas = v.startsWith(was);
+                if (!isWas && !v.startsWith(e.markerPrefix())) continue;
+                val.remove(j); raw.remove(j); changed = true;
+                List<String> items = List.of(v.substring((isWas ? was : e.markerPrefix()).length()).split(","));
+                if (isWas) { for (String x : items) if (!x.isEmpty()) { val.add(x); raw.add(quote(x)); } }
+                else for (int q = val.size() - 1; q >= 0; q--) if (items.contains(val.get(q))) { val.remove(q); raw.remove(q); }
+                j = Math.min(j, val.size());
+            }
+        }
+        for (Edit e : edits) {   // pass 2: apply
+            if (e.add().isEmpty()) continue;
+            boolean player = false, needs = e.requires() == null;
+            for (String v : val) {
+                if (e.playerHas().test(v)) { player = true; break; }
+                if (!needs && e.requires().test(v)) needs = true;
+            }
+            if (player || !needs) continue;
+            if (e.removes() != null) {
+                changed = true;
+                List<String> gone = new ArrayList<>();
+                for (int j = val.size() - 1; j >= 0; j--) if (e.removes().test(val.get(j))) { gone.add(0, val.remove(j)); raw.remove(j); }
+                if (!gone.isEmpty()) { String w = "-Dpzbutter." + e.marker() + ".was=" + String.join(",", gone); val.add(w); raw.add(quote(w)); }
+            }
+            List<String> added = new ArrayList<>();
+            for (String a2 : e.add()) if (!val.contains(a2)) added.add(a2);   // an equal item of the player's stays theirs: not added, not listed, never undone
+            if (added.isEmpty()) continue;
+            for (String a2 : added) { val.add(a2); raw.add(quote(a2)); }
+            String mk = e.markerPrefix() + String.join(",", added);
+            val.add(mk); raw.add(quote(mk));
+            changed = true;
+        }
+        if (!changed) return body;
+        return raw.isEmpty() ? "" : lead + String.join(sep, raw) + tail;
+    }
+
+    // ---- file ----
+
+    /** Backs the file up once, writes a temp file beside it, reads it back, then renames over the original. */
+    static void writeAtomic(Path file, String text) throws IOException {
+        Path bak = file.resolveSibling(file.getFileName() + ".pzbutter.bak");
+        if (!Files.exists(bak)) Files.copy(file, bak);
+        Path tmp = file.resolveSibling(file.getFileName() + ".pzbutter.tmp");
+        Files.writeString(tmp, text);
+        if (!Files.readString(tmp).equals(text)) { Files.deleteIfExists(tmp); throw new IOException("read-back mismatch"); }
+        try { Files.move(tmp, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING); }
+        catch (AtomicMoveNotSupportedException e) { Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING); }
+    }
+
+    /** Reads, edits, writes only when the text changed. Missing or unparsable file: logged or silent, never written. */
+    /** Dry run of an edit's flags against the file's classpath (init installs JvmPreflight; tests leave the accepting default). */
+    static java.util.function.BiPredicate<List<String>, List<String>> preflight = (flags, cp) -> true;
+
+    static boolean run(Path file, List<Edit> edits) {
+        try {
+            if (!Files.isRegularFile(file)) return false;
+            String old = Files.readString(file), nu = apply(old, edits);
+            if (System.getProperty("pzbutter.harness") == null && ours(old, edits)) keepGood(file, old);
+            if (nu == old) return false;
+            nu = apply(old, checked(old, edits));
+            if (nu.equals(old)) return false;
+            writeAtomic(file, nu);
+            Log.say("jvmJson: wrote " + file.getFileName() + " for the next launch");
+            return true;
+        } catch (IOException | RuntimeException e) {
+            Log.say("jvmJson: " + file.getFileName() + " left alone: " + e);
+            return false;
+        }
+    }
+
+    /** Only a file we edit (or may edit now) is worth a last-known-good copy: one of our markers is in it, or an edit adds something. */
+    private static boolean ours(String text, List<Edit> edits) {
+        for (Edit e : edits) if (!e.add().isEmpty() || text.contains("\"" + e.markerPrefix())) return true;
+        return false;
+    }
+
+    /** The file as it stands started this JVM, so it is good: keep it beside the file as the last known good copy. */
+    private static void keepGood(Path file, String text) {
+        try {
+            Path good = file.resolveSibling(file.getFileName() + ".pzbutter.good");
+            if (!Files.isRegularFile(good) || !Files.readString(good).equals(text)) Files.writeString(good, text);
+        } catch (IOException | RuntimeException e) { Log.say("jvmJson: last known good copy failed: " + e); }
+    }
+
+    /** Edits whose flags a dry run refuses become undo-only. One run for all of them; one per edit only when that fails. */
+    static List<Edit> checked(String json, List<Edit> edits) {
+        List<String> cp = JvmFlags.classpath(json), all = new ArrayList<>();
+        for (Edit e : edits) all.addAll(e.add());
+        if (all.isEmpty() || preflight.test(all, cp)) return edits;
+        List<Edit> out = new ArrayList<>(edits.size());
+        for (Edit e : edits) {
+            if (e.add().isEmpty() || preflight.test(e.add(), cp)) out.add(e);
+            else {
+                Log.say("jvmJson: " + e.marker() + " not written, the JVM refused its flags " + e.add());
+                out.add(new Edit(e.marker(), List.of(), e.playerHas(), null, null));
+            }
+        }
+        return out;
+    }
+
+    // ---- the heap rule ----
+
+    static boolean heapPlayerHas(String a) {
+        return a.startsWith("-Xmx") || a.startsWith("-Xms") || a.startsWith("-XX:MaxRAMPercentage") || a.startsWith("-XX:InitialRAMPercentage");
+    }
+
+    static Edit heapEdit(long ramMb) {
+        return new Edit("heap", List.of("-Xmx" + ramMb / 2 + "m"), JvmJson::heapPlayerHas);
+    }
+
+    private static final List<java.util.function.Supplier<Edit>> EDITS = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+    /** The feature edits (L1-L3 register theirs here before Main starts the writer). */
+    static void register(java.util.function.Supplier<Edit> e) { EDITS.add(e); }
+
+    static void init() {
+        boolean on = Settings.flag("jvmJson");
+        Thread t = new Thread(() -> {
+            try {
+                long ram = ((com.sun.management.OperatingSystemMXBean) java.lang.management.ManagementFactory.getOperatingSystemMXBean()).getTotalMemorySize() >> 20;
+                List<Edit> edits = new ArrayList<>();
+                edits.add(heapEdit(ram));
+                for (var s : EDITS) edits.add(s.get());
+                Path file = Path.of(System.getProperty("user.dir", "."), "ProjectZomboid64.json");
+                String json = Files.isRegularFile(file) ? Files.readString(file) : null;
+                JvmFlags.AotPaths ap = null;
+                try {
+                    ap = new JvmFlags.AotPaths(Dirs.out("aot").toPath(), file.resolveSibling("projectzomboid.jar"),
+                        Path.of(JvmJson.class.getProtectionDomain().getCodeSource().getLocation().toURI()));
+                } catch (Throwable t3) { Log.say("jvmJson: aot paths: " + t3); }
+                edits.addAll(JvmFlags.all(json, on, ap));
+                preflight = JvmPreflight::ok;
+                if (!on) edits = edits.stream().map(e -> new Edit(e.marker(), List.of(), e.playerHas(), null, null)).toList();
+                run(file, edits);
+            } catch (Throwable t2) { Log.say("jvmJson: " + t2); }
+        }, "PZButter-jvmJson");
+        t.setDaemon(true);
+        t.start();
+    }
+}

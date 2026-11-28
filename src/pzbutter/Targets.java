@@ -61,6 +61,7 @@ public final class Targets {
         ThirdParty.clearForReload();
         TsarThrottle.reset();
         DamnGate.clear();
+        try { LuaTick.reset(); } catch (Throwable t) { LuaTick.guard.fail(t); }
     }
 
     private static boolean eval(Target t) {

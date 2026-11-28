@@ -34,6 +34,7 @@ public final class ModScanPatches {
         try {
             guard.arm();
             floorGuard.arm();
+            ModInfoPrefetch.guard.arm();
             BootDirs.guard.arm();
         } catch (Throwable t) {
             guard.fail(t);
@@ -294,5 +295,13 @@ public final class ModScanPatches {
                 ModScanPatches.floorGuard.fail(t);
             }
         }
+    }
+
+    /** modInfoPrefetch: the last step before the game's loadMods; every mod folder's Mod is built on a pool first. */
+    @Patch(className = "zombie.ZomboidFileSystem", methodName = "resetDefaultModsForNewRelease")
+    @Uses({"modInfoPrefetch"})
+    public static class ModInfoStart {
+        @Patch.OnExit
+        public static void exit(@Patch.This Object self) { ModInfoPrefetch.run(self); }
     }
 }

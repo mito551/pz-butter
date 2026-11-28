@@ -419,6 +419,7 @@ final class DevTest {
         assert fake.lastX == 100 : fake.lastX;
         fake.x = 100; w.frame(1_032); // waypoint 1 reached: toward 0,0
         assert fake.lastX == 70 : fake.lastX;
+        assert w.report().equals("devScene walk: walked 70 tiles, 3 chunks entered") : w.report();   // from x=30: chunks 3, 11, 12
         // a failed far request retries closer (30, 15, 7, 3 tiles) before it counts and skips the waypoint
         SceneWalk.Fake no = new SceneWalk.Fake(SceneWalk.Result.FAILED);
         SceneWalk v = new SceneWalk(no);

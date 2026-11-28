@@ -4,7 +4,12 @@ dofile("test/lua/stubs.lua")
 -- A dead zombie a stale grid still returns is filtered by the caller (stub of Perception's loop).
 local MINE = "mod/PZButter_LivingWorld/42/media/lua/server/LivingWorld/ZombieGrid.lua"
 local WORKSHOP = "/home/mitori/.local/share/Steam/steamapps/workshop/content/108600"
+for _, w in ipairs({ WORKSHOP, os.getenv("HOME") .. "/.steam/steam/steamapps/workshop/content/108600" }) do
+    local f = io.open(w .. "/3837614147/mods/LivingWorld/42/media/lua/server/LivingWorld/ZombieGrid.lua", "r")
+    if f then f:close(); WORKSHOP = w; break end
+end
 local ORIG = WORKSHOP .. "/3837614147/mods/LivingWorld/42/media/lua/server/LivingWorld/ZombieGrid.lua"
+do local f = io.open(ORIG, "r"); if not f then io.stderr:write("livingworld_grid_test skipped: upstream Living World (3837614147) is not installed\n"); os.exit(0) end; f:close() end
 
 local NOW = 1000
 local ZLIST = {}

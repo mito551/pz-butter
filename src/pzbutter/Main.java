@@ -5,6 +5,7 @@ public class Main {
         DevAudit.report("main");
         java.util.Set<String> mods = ZbAccess.modSet();
         if (mods != null && !Preload.inModList(mods)) {
+            ModWatch.guard.on = false;   // the one hook premain switches on, before the mod list exists
             Log.say("not in the active mod list; nothing is switched on");
             return;
         }
