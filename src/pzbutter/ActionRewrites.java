@@ -23,8 +23,8 @@ import java.util.Set;
  * <li>{@link #split}: {@code IsoGameCharacter.postUpdateAnimating()} is cut where it calls {@code ActionContext.update()}. The first
  * part (forward direction, aim angle, turning flags) stays; then {@code ActionBatch.queue(this)} may take the zombie, otherwise the
  * second part runs at once. The second part is the new method {@code pzb$rest()}.</li>
- * <li>{@link #context}: {@code ActionContext} gets {@code pzb$eval()} (the evaluation half of {@code updateInternal}: copy the current
- * state container into the next one and evaluate its transitions) and {@code updateInternal} first asks {@code ActionBatch.stamped(this)}:
+ * <li>{@link #context}: {@code ActionContext.updateInternal} first asks {@code ActionBatch.stamped(this)} (the evaluation half, copy the
+ * current state container into the next one and evaluate its transitions, is {@code ActionBatch.Real.eval}; no member is added):
  * a stamped context only transfers the evaluated state (the state change, history, enter/exit hooks stay on the game thread).</li>
  * <li>{@link #slots}: the value getters of the callback variable slots call {@code ActionBatch.callback(this)} first; on a batch task a
  * callback that is not a plain read sends the zombie back to the game thread. {@link #luaCall}: a Lua condition does the same.</li>
@@ -36,7 +36,7 @@ final class ActionRewrites {
     static final String IGC = "zombie/characters/IsoGameCharacter", CTX = "zombie/characters/action/ActionContext", LUACALL = "zombie/characters/action/conditions/LuaCall";
     static final String SLOT = "zombie/core/skinnedmodel/advancedanimation/AnimationVariableSlotCallback";
     static final Set<String> SLOT_CLASSES = Set.of(SLOT, SLOT + "Bool", SLOT + "Float", SLOT + "Int", SLOT + "String");
-    static final String REST = "pzb$rest", EVAL = "pzb$eval", TAIL = "pzb$tail";
+    static final String REST = "pzb$rest", TAIL = "pzb$tail";
     private static final ClassDesc AB = ClassDesc.of("pzbutter.ActionBatch"), PB = ClassDesc.of("pzbutter.PostBatch");
 
     private static MethodModel find(ClassModel m, String name, String desc) {
@@ -233,17 +233,14 @@ final class ActionRewrites {
 
     static byte[] context(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(CTX) || m.methods().stream().anyMatch(x -> x.methodName().equalsString(EVAL))) return null;
+        if (!m.thisClass().asInternalName().equals(CTX)) return null;
         MethodModel upd = find(m, "updateInternal", "()V"), transfer = find(m, "transferActionState", "(Lzombie/characters/action/ActionStateContainer;)V");
-        if (upd == null || transfer == null || m.fields().stream().noneMatch(f -> f.fieldName().equalsString("nextActionStateContainer"))) return null;
+        if (upd == null || upd.code().isEmpty() || transfer == null || m.fields().stream().noneMatch(f -> f.fieldName().equalsString("nextActionStateContainer"))
+            || m.fields().stream().noneMatch(f -> f.fieldName().equalsString("actionStateContainer"))) return null;
+        if (upd.code().get().elementList().stream().anyMatch(e -> e instanceof InvokeInstruction i && i.owner().asSymbol().equals(AB) && i.name().equalsString("stamped"))) return null;   // not twice
         ClassDesc ctx = ClassDesc.of("zombie.characters.action.ActionContext"), cont = ClassDesc.of("zombie.characters.action.ActionStateContainer");
-        MethodTypeDesc v = MethodTypeDesc.of(ConstantDescs.CD_void);
         ClassFile cf = WorkerTransform.classFile(loader);
-        byte[] one = cf.transformClass(m, ClassTransform.endHandler(cb -> cb.withMethod(EVAL, v, ClassFile.ACC_PUBLIC | ClassFile.ACC_SYNTHETIC, mb -> mb.withCode(code ->
-            code.aload(0).getfield(ctx, "nextActionStateContainer", cont).aload(0).getfield(ctx, "actionStateContainer", cont)
-                .invokevirtual(cont, "set", MethodTypeDesc.of(ConstantDescs.CD_void, cont))
-                .aload(0).getfield(ctx, "nextActionStateContainer", cont).aload(0).invokevirtual(cont, "evaluateCurrentState", MethodTypeDesc.of(ConstantDescs.CD_void, ctx))
-                .return_()))));
+        // no added member (the evaluation half is ActionBatch.Real.eval): the class may have loaded before premain, and a retransform cannot add one
         CodeTransform stamp = new CodeTransform() {
             @Override public void atStart(CodeBuilder cb) {
                 Label go = cb.newLabel();
@@ -253,7 +250,7 @@ final class ActionRewrites {
             }
             @Override public void accept(CodeBuilder cb, CodeElement e) { cb.with(e); }
         };
-        return cf.transformClass(cf.parse(one), ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("updateInternal") && x.methodType().equalsString("()V"), stamp));
+        return cf.transformClass(m, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("updateInternal") && x.methodType().equalsString("()V"), stamp));
     }
 
     /** The value getters (no argument, name getValue...) of one callback slot class call ActionBatch.callback(this) first. */

@@ -390,15 +390,16 @@ public final class ActionBatch {
     // ---- the real access ----
 
     static final class Real implements Access {
-        private final MethodHandle eval, rest;
-        private final VarHandle next;
+        private final MethodHandle rest;
+        private final VarHandle next, current;
         private java.util.concurrent.ConcurrentHashMap<Integer, Object> copies = new java.util.concurrent.ConcurrentHashMap<>();
 
         Real() {
-            eval = Game.method(zombie.characters.action.ActionContext.class, ActionRewrites.EVAL, MethodType.methodType(void.class));
             rest = Game.method(zombie.characters.IsoGameCharacter.class, ActionRewrites.REST, MethodType.methodType(void.class));
             next = Game.field(zombie.characters.action.ActionContext.class, "nextActionStateContainer", zombie.characters.action.ActionStateContainer.class);
-            if (eval == null || rest == null || next == null) throw new IllegalStateException("actionEvalParallel: no pzb$ members (the classes were not rewritten)");
+            current = Game.field(zombie.characters.action.ActionContext.class, "actionStateContainer", zombie.characters.action.ActionStateContainer.class);
+            if (rest == null) throw new IllegalStateException("actionEvalParallel: no IsoGameCharacter.pzb$rest (the class was not rewritten)");
+            if (next == null || current == null) throw new IllegalStateException("actionEvalParallel: ActionContext has no state container fields");
         }
 
         @Override public Object context(Object zombie) {
@@ -407,7 +408,13 @@ public final class ActionBatch {
             return z.getActionContext();
         }
 
-        @Override public void eval(Object c) throws Throwable { eval.invoke((zombie.characters.action.ActionContext) c); }
+        /** The evaluation half of updateInternal: copy the current state container into the next one and evaluate its transitions. */
+        @Override public void eval(Object c) throws Throwable {
+            var ctx = (zombie.characters.action.ActionContext) c;
+            var n = (zombie.characters.action.ActionStateContainer) next.get(ctx);
+            n.set((zombie.characters.action.ActionStateContainer) current.get(ctx));
+            n.evaluateCurrentState(ctx);
+        }
 
         @Override public void rest(Object z) throws Throwable { rest.invoke((zombie.characters.IsoGameCharacter) z); }
 

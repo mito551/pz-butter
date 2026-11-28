@@ -78,6 +78,7 @@ public final class SelfTest {
         SkinPreTest.run();
         SepBatchTest.run();
         PostBatchTest.run();
+        RewriteChainTest.run();
         CallbackPurityTest.run();
         ActionBatchTest.run();
         SoundTest.run();
