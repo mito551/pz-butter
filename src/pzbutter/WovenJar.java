@@ -172,6 +172,8 @@ public final class WovenJar {
         } catch (Exception x) {
             Log.say("wovenJar: woven.jar cannot be opened: " + x);
         }
+        // dumping leaves these out; one here means the load order moved, and no load hook reaches it
+        for (String n : early) if (inJar.contains(n)) Log.say("wovenJar: " + n + " was already loaded from the jar and keeps that copy this launch");
         var game = originalsFrom(classPath, separator);
         install.accept(new ClassFileTransformer() {
             @Override public byte[] transform(Module m, ClassLoader l, String name, Class<?> redefining, ProtectionDomain pd, byte[] bytes) {
