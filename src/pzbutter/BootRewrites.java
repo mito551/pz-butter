@@ -673,6 +673,23 @@ final class BootRewrites {
 
     static final String LOADTASK = "zombie/tileDepth/TileDepthTextures$LoadTask";
 
+    static final String CHUNKSAVE = "zombie/iso/ChunkSaveWorker";
+
+    /** chunkSaveBulkWrite: writeBufferToDisk is {@code if (Core.getInstance().isNoSave()) return; ChunkSave.write(path, pooled.slice());}. */
+    static byte[] chunkSave(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(CHUNKSAVE)) return null;
+        ClassDesc core = ClassDesc.of("zombie.core.Core"), pooled = ClassDesc.of("zombie.util.ByteBufferPooledObject"),
+            buf = ClassDesc.of("java.nio.ByteBuffer"), self = ClassDesc.of("pzbutter.ChunkSave");
+        return FastTransform.replaceBody(m, loader, "writeBufferToDisk", "(Ljava/lang/String;Lzombie/util/ByteBufferPooledObject;)V", cb -> {
+            java.lang.classfile.Label save = cb.newLabel();
+            cb.invokestatic(core, "getInstance", MethodTypeDesc.of(core)).invokevirtual(core, "isNoSave", MethodTypeDesc.of(ConstantDescs.CD_boolean))
+                .ifeq(save).return_().labelBinding(save)
+                .aload(0).aload(1).invokevirtual(pooled, "slice", MethodTypeDesc.of(buf))
+                .invokestatic(self, "write", MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_String, buf)).return_();
+        });
+    }
+
     /** E6 parallelDepthMaps: LoadTask.call is BootFast.depthTask(textures, file name) and null. */
     static byte[] depthTask(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);

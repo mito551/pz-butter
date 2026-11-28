@@ -157,7 +157,8 @@ row("JvmJson", JvmJson::init),
         row("LuaGlobals", LuaGlobals::init),
         row("DistributionInsert", DistributionInsert::init),
         row("SquareDefer", SquareDefer::init),
-        row("ViewpointPatches", ViewpointPatches::init));
+        row("ViewpointPatches", ViewpointPatches::init),
+        row("ChunkSave", () -> ChunkSave.guard.arm()));
 
     /** Runs one init; on a Throwable logs one line and switches off every guard this call turned on. */
     static boolean run(String name, Runnable init) {
