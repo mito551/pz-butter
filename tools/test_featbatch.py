@@ -86,23 +86,41 @@ class FeatBatch(unittest.TestCase):
         self.assertEqual(r[0]["verdict"], "neutral")   # below 2 %
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 class ZbPzo(unittest.TestCase):
     def test_pzo_removed_and_restored(self):
         import json, tempfile
         d = tempfile.mkdtemp()
-        p = os.path.join(d, "config.json")
+        p, launcher = os.path.join(d, "config.json"), os.path.join(d, "ProjectZomboid64.json")
         orig = json.dumps({"preload_mods": {"PZOptPreloader": {"x": 1}, "PZButter": {"y": 2}}, "z": 3}, indent=2)
         open(p, "w").write(orig)
-        with fb.zb_without_pzo(p):
+        with fb.zb_without_pzo(p, launcher):
             cfg = json.load(open(p))
             self.assertNotIn("PZOptPreloader", cfg["preload_mods"])
             self.assertIn("PZButter", cfg["preload_mods"])
         self.assertEqual(open(p).read(), orig)
         with self.assertRaises(RuntimeError):
-            with fb.zb_without_pzo(p):
+            with fb.zb_without_pzo(p, launcher):
                 raise RuntimeError("boom")
         self.assertEqual(open(p).read(), orig)
+
+    def test_launcher_args_stripped_and_a_killed_run_is_recovered(self):
+        import json, tempfile
+        d = tempfile.mkdtemp()
+        p, launcher = os.path.join(d, "config.json"), os.path.join(d, "ProjectZomboid64.json")
+        cfg = json.dumps({"preload_mods": {"PZOptPreloader": {}, "PZButter": {}}})
+        orig = json.dumps({"vmArgs": ["-Xmx8g", "-XX:AOTCache=x.aot", "-Dpzoptpreloader.a=1"]})
+        open(p, "w").write(cfg)
+        open(launcher, "w").write(orig)
+        killed = fb.zb_without_pzo(p, launcher)
+        killed.__enter__()  # SIGKILL: __exit__ never runs
+        self.assertEqual(json.load(open(launcher))["vmArgs"], ["-Xmx8g"])
+        with fb.zb_without_pzo(p, launcher):
+            self.assertEqual(open(launcher + ".pzb-orig").read(), orig)
+            self.assertEqual(open(p + ".pzb-orig").read(), cfg)
+        self.assertEqual((open(launcher).read(), open(p).read()), (orig, cfg))
+        self.assertEqual(sorted(os.listdir(d)), ["ProjectZomboid64.json", "config.json"])
+
+
+if __name__ == "__main__":
+    unittest.main()

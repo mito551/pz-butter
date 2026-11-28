@@ -27,7 +27,7 @@ ROOT = os.path.dirname(HERE)
 KEYS_JAVA = os.path.join(ROOT, "src", "pzbutter", "Keys.java")
 RUN_SH = os.path.join(HERE, "run.sh")
 # every run: settle, clear noon (S8 overrides both), a patch table in the console to tell a missing patch from no gain
-COMMON = "devSceneSettleSec=20 devWeather=off devHour=12 patchTable=true"
+COMMON = "devSceneSettleSec=20 devWeather=off devHour=12 patchTable=true defaultsRev=99"  # 99: no one-time default resets (they dropped zombieAnimDistantSkip/zombieBoneSkipOffscreen from the run props)
 SCENE_OVERRIDES = {"S8": "devWeather=storm devHour=22"}
 HIGHER = {"fps", "low1_fps"}
 METRICS = ["fps", "p99", "p99_9", "low1_fps", "cpu_ms", "step_ms", "boot_s", "load_s"]
@@ -192,6 +192,16 @@ def xid_count(since):
         return -1
 
 
+LAUNCHER = os.path.join(os.path.expanduser("~"), ".steam/steam/steamapps/common/ProjectZomboid/ProjectZomboid64.json")
+
+
+def write_whole(path, text):
+    """All or nothing: a kill mid-write must not leave half a copy for the next start to restore."""
+    with open(path + ".pzb-tmp", "w") as out:
+        out.write(text)
+    os.replace(path + ".pzb-tmp", path)
+
+
 ZB_CFG = os.path.join(os.path.expanduser("~"), ".steam/steam/steamapps/compatdata/108600/pfx/drive_c/users/steamuser/.zombie_buddy/config.json")
 
 
@@ -199,12 +209,35 @@ class zb_without_pzo:
     """ZombieBuddy preloads every mod its config lists (PZOptPreloader, Lugli_*) whatever its config lists it, whatever the mod list says; a feature run must not
     have it. The config is restored on exit, whatever happens. Task 9's PZO arm does not use featbatch."""
 
-    def __init__(self, path=ZB_CFG):
+    def __init__(self, path=ZB_CFG, launcher=LAUNCHER):
         self.path, self.saved = path, None
+        self.jpath, self.jsaved = launcher, None
 
     def __enter__(self):
+        # A killed earlier run (SIGKILL, power loss) leaves the stripped files behind; the originals sit in <file>.pzb-orig, put them back first.
+        for f in (self.jpath, self.path):
+            if os.path.exists(f + ".pzb-orig"):
+                os.replace(f + ".pzb-orig", f)
+                print(f"[featbatch] {os.path.basename(f)} restored from a killed run's copy")
+        # SIGTERM/SIGHUP end the process without running __exit__ unless they raise.
+        import signal
+        for sg in (signal.SIGTERM, signal.SIGHUP):
+            signal.signal(sg, lambda n, fr: sys.exit(128 + n))
+        # PZOptPreloader leaves AOT record/cache args in the launcher json; without it they turn the run into a cache dump that quits at ~45 s.
+        try:
+            self.jsaved = open(self.jpath).read()
+            write_whole(self.jpath + ".pzb-orig", self.jsaved)
+            j = json.loads(self.jsaved)
+            keep = [a for a in j.get("vmArgs", []) if "AOT" not in a and not a.startswith("-Dpzoptpreloader.")]
+            if len(keep) != len(j.get("vmArgs", [])):
+                j["vmArgs"] = keep
+                open(self.jpath, "w").write(json.dumps(j, indent=2))
+                print("[featbatch] AOT/pzoptpreloader args taken out of the launcher json (restored at exit)")
+        except (OSError, ValueError):
+            self.jsaved = None
         try:
             self.saved = open(self.path).read()
+            write_whole(self.path + ".pzb-orig", self.saved)
         except OSError:
             return self
         cfg = json.loads(self.saved)
@@ -212,14 +245,22 @@ class zb_without_pzo:
         drop = [k for k in pre if not k.startswith("PZButter")]
         for k in drop:
             del pre[k]
+        # PZButter's preload must run before PZButter_ExpandedStorage's, or IsoGameCharacter loads first and the worker keys stay off.
+        if "PZButter" in pre:
+            cfg["preload_mods"] = {"PZButter": pre["PZButter"], **{k: v for k, v in pre.items() if k != "PZButter"}}
+            drop = drop or ["(reordered: PZButter first)"]
         if drop:
             json.dump(cfg, open(self.path, "w"), indent=2)
             print(f"[featbatch] {drop} taken out of the ZombieBuddy preload list (restored at exit)")
         return self
 
     def __exit__(self, *exc):
+        if self.jsaved is not None:
+            open(self.jpath, "w").write(self.jsaved)
+            os.path.exists(self.jpath + ".pzb-orig") and os.remove(self.jpath + ".pzb-orig")
         if self.saved is not None:
             open(self.path, "w").write(self.saved)
+            os.path.exists(self.path + ".pzb-orig") and os.remove(self.path + ".pzb-orig")
             print("[featbatch] ZombieBuddy config restored")
         return False
 
