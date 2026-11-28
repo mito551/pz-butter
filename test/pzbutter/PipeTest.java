@@ -89,6 +89,7 @@ final class PipeTest {
             groupLockRewrite();
             neverBatchesInMultiplayer();
             lineCheckLockRewrite();
+            instanceScratchFindsTheKnownCases();
             batchNeedsTheLineChecksLocked();
             swallowedThrowLatches();
             deferOnlyOnTask();
@@ -229,6 +230,17 @@ final class PipeTest {
                     && f.name().equalsString("lccMain") && f.opcode() == java.lang.classfile.Opcode.GETFIELD))
                 assert (m.flags().flagsMask() & ClassFile.ACC_SYNCHRONIZED) != 0 || m.methodName().equalsString("render") : "unlocked reader " + m.methodName().stringValue();
         assert PipeRewrites.lineCheckLock(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null;
+    }
+
+    /** S2-A: the audit must see what broke on 2026-11-28 (the checker inside PolygonalMap2 and its pool) and S2-P2's request map. */
+    static void instanceScratchFindsTheKnownCases() throws Exception {
+        var jar = java.nio.file.Path.of(Class.forName("zombie.GameWindow", false, ClassLoader.getSystemClassLoader())
+            .getProtectionDomain().getCodeSource().getLocation().toURI());
+        String found = String.join("\n", InstanceScratch.run(jar, java.util.List.of(
+            "zombie.characters.IsoZombie.preupdate:()V", "zombie.characters.IsoZombie.update:()V", "zombie.characters.ecs.ECSEntity.frameStep:()V")));
+        for (String field : new String[] {"PolygonalMap2.lccMain", "LineClearCollideMain.pointPool", "LineClearCollideMain.pts",
+                "LineClearCollideMain.perp", "PolygonalMap2.requestMap"})
+            assert found.contains("zombie/pathfind/" + field + ":") : field;
     }
 
     private static class Unlocked {
