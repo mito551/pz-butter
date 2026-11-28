@@ -108,5 +108,7 @@ final class SlackWork {
         long estimate() { return (long) Math.max(mean, peak); }
 
         long mean() { return (long) mean; }
+
+        boolean seen() { return seen; }
     }
 }

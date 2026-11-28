@@ -61,6 +61,10 @@ final class UiRetain {
     static boolean suspended;
     /** uiRetainedChildren: every element entered gets its own record, with its children as segments (Task 5). */
     static boolean children;
+    /** uiRetainedChildren: a child whose fresh render averages under this many ns is not recorded (0 = record every child). */
+    static long cheapNs;
+    /** uiRetainedChildLearned: once a child's check has been timed, it is recorded only when its render costs more than the check. */
+    static boolean cheapLearned;
     /** uiDepsKeyIndex: a read set keeps each (table, key) once, found through a per-table key index. */
     static boolean keyIndex;
     /** uiAnimate: a window whose last redraw differed from the one before keeps redrawing, unchecked, for 100 ms. */
@@ -138,6 +142,8 @@ final class UiRetain {
         check.on = diag && ready;
         any = guard.on || check.on;
         children = any && Settings.flag("uiRetainedChildren");
+        cheapNs = children && !check.on ? Settings.num("uiRetainedChildCheapUs", 2, 0, 1000) * 1000L : 0;   // the check covers every child
+        cheapLearned = cheapNs > 0 && Settings.flag("uiRetainedChildLearned");
         keyIndex = any && Settings.flag("uiDepsKeyIndex");
         animate = guard.on && Settings.flag("uiAnimate");
         slack = guard.on && Settings.flag("uiSlack");
@@ -593,6 +599,7 @@ final class UiRetain {
         int lastFrame;   // the UI frame of its last render or replay
         boolean volatileSeen, errorSeen, mouseSeen, live;
         final SlackWork.Cost cost = new SlackWork.Cost();   // what its fresh render took (uiSlack)
+        final SlackWork.Cost drawCost = new SlackWork.Cost(), checkCost = new SlackWork.Cost();   // as a child: one render, one check of its record
         long lastFresh;   // clock reading when its last fresh render ended
         boolean moveInvariant;   // a fresh render after a move equalled the old picture shifted (uiMoveReplay)
         int changeRun;   // fresh renders in a row that differed from the one before (uiAnimate)
@@ -701,6 +708,12 @@ final class UiRetain {
         if (est <= room - spent || now - r.lastFresh >= STOCK_NS) { spent += est; return false; }
         statDenied++;
         return true;
+    }
+
+    /** Should this child be drawn fresh each time instead of recorded? Never before its render was timed. */
+    static boolean cheap(SlackWork.Cost draw, SlackWork.Cost check, long cutoffNs, boolean learned) {
+        if (cutoffNs <= 0 || !draw.seen()) return false;
+        return draw.mean() < (learned && check.seen() ? check.mean() : cutoffNs);
     }
 
     /** uiAnimate: kept picture, a recent run of changing redraws. Without a record nothing is in motion. */
@@ -1004,10 +1017,12 @@ final class UiRetain {
         Record r;
         GenericSpriteRenderState s;
         int wasPieces;   // pieces the record held when this render began and would have replayed (uiRetainCheck)
-        long startNs;   // clock reading when the render began (uiSlack)
+        long startNs;   // clock reading when the render began (uiSlack, cheap children)
+        Record fold;    // a cheap child: not recorded; what it reads is noted in its parent's record
+        Record timed;   // the child's own record, for its render time
         int motionPieces;   // pieces the record held when this render began, replayable or not (uiAnimate)
 
-        void clear() { e = null; r = null; s = null; }
+        void clear() { e = null; r = null; s = null; fold = null; timed = null; }
     }
 
     private static final Frame[] stack = new Frame[128];
@@ -1023,6 +1038,8 @@ final class UiRetain {
         f.s = s;
         f.wasPieces = 0;
         f.motionPieces = 0;
+        f.fold = null;
+        f.timed = null;
         sync();
         return f;
     }
@@ -1030,7 +1047,7 @@ final class UiRetain {
     /** Notes go to the innermost open render's record, if it records. */
     private static void sync() {
         Frame t = sp > 0 ? stack[sp - 1] : null;
-        rec = t == null ? null : t.r;
+        rec = t == null ? null : t.r != null ? t.r : t.fold;
         noting = rec != null;
         callDepth = 0;
     }
@@ -1057,12 +1074,23 @@ final class UiRetain {
         if (parent != null) cut(top, e);
         GenericSpriteRenderState s = r.live || Core.debug || !playing.getAsBoolean() ? null : populating();
         if (s == null) { push(e, null, null); return false; }
+        if (top != null && cheap(r.drawCost, r.checkCost, cheapNs, cheapLearned)) {
+            r.slice = null;
+            Frame f = push(e, null, s);
+            f.fold = parent;
+            f.timed = r;
+            f.startNs = clock.getAsLong();
+            sync();
+            return false;
+        }
         int stencil = (int) F.STENCIL.get();
         boolean fbo = UIManager.useUiFbo;
         boolean motion = animate && moving(r, clock.getAsLong());
         int prior = animate && r.slice != null ? r.nKids + 1 : 0;
-        long now = animate || slack ? clock.getAsLong() : 0;
+        long now = animate || slack || cheapNs > 0 ? clock.getAsLong() : 0;
+        long checkFrom = cheapLearned && r.slice != null ? clock.getAsLong() : 0;
         boolean content = r.slice != null && !motion && verifyContent(r, e, stencil, ep, fbo);
+        if (checkFrom != 0 && !motion) r.checkCost.learn(Math.max(0, clock.getAsLong() - checkFrom));
         boolean would = content && mouseClear(r, Mouse.getXA(), Mouse.getYA());
         if (guard.on && !check.on && (would || r.slice != null && slack && held(r, e, stencil, ep, fbo, motion, content, now))) {
             if (!replayParent(r, e, s)) return false;   // failed: everything open was dropped, stock draws
@@ -1081,6 +1109,7 @@ final class UiRetain {
         f.wasPieces = pieces;
         f.motionPieces = prior;
         f.startNs = now;
+        f.timed = r;
         r.segFrom(0, s.numSprites, stencil);
         return false;
     }
@@ -1125,6 +1154,7 @@ final class UiRetain {
         Frame f = stack[sp - 1];
         if (f.e != e) { abort(); return; }
         Record r = f.r;
+        if (f.timed != null && cheapNs > 0 && !threw) f.timed.drawCost.learn(Math.max(0, clock.getAsLong() - f.startNs));
         GenericSpriteRenderState s = f.s;
         int pieces = f.wasPieces, prior = f.motionPieces;
         long startNs = f.startNs;

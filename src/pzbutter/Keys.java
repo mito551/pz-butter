@@ -59,6 +59,8 @@ final class Keys {
         r.key("uiCensus", FLAG, "false", CLIENT, false, "uiCensus: diagnostic; with uiTiming on, also counts what each UI window reads per frame and how often it read the same values twice in a row.");
         r.key("uiRetained", FLAG, "false", CLIENT, false, "uiRetained: a window that read nothing new since its last frame is drawn from its recorded draw list.");
         r.key("uiRetainedChildren", FLAG, "false", CLIENT, false, "uiRetainedChildren: panels inside a redrawn window are reused when nothing they read changed (works with uiRetained or uiRetainCheck).");
+        r.key("uiRetainedChildCheapUs", NUM, "2", CLIENT, false, "uiRetainedChildCheapUs: with uiRetainedChildren, a nested element whose drawing averages under this many microseconds is drawn every time instead of recorded and checked (0 = record every one; up to 1000).");
+        r.key("uiRetainedChildLearned", FLAG, "false", CLIENT, false, "uiRetainedChildLearned: with uiRetainedChildren, once checking a nested element's record has been timed, the element is recorded only if drawing it takes longer than checking it, in place of the fixed uiRetainedChildCheapUs limit.");
         r.key("uiVerify", FLAG, "true", CLIENT, false, "uiVerify: uiRetained checks everything a window read before reusing it; uiRetained needs it.");
         r.key("uiRetainedMods", FLAG, "true", CLIENT, false, "uiRetainedMods: windows from mods are reused too (false: only the game's own windows). With modProfile=custom.");
         r.key("uiRetainExclude", TEXT, "ObjectTooltip,ISToolTip,ISToolTipInv", CLIENT, false, "uiRetainExclude: windows that are always drawn live (Java class name or Lua Type), comma separated.");
