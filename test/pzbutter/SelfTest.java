@@ -88,6 +88,7 @@ public final class SelfTest {
         ChunkTest.run();
         ChunkSaveTest.run();
         PathCaseTest.run();
+        MeshFreeTest.run();
         ModelTest.run();
         NetTest.run();
         TexTest.run();

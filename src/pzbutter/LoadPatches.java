@@ -187,6 +187,17 @@ public final class LoadPatches {
         }
     }
 
+    @Patch(className = "zombie.core.skinnedmodel.model.jassimp.JAssImpImporter", methodName = "takeOutTheTrash")
+    @Uses({"meshBufferFree"})
+    public static class TakeOutTheTrash {
+        @Patch.OnEnter
+        public static void enter(@Patch.Argument(0) Object scene) {
+            // the method is overloaded (AiScene, AiNode, vertex arrays): only a scene is walked
+            try { if (scene instanceof jassimp.AiScene) MeshFree.onTrash(scene); }
+            catch (Throwable t) { MeshFree.guard.fail(t); }
+        }
+    }
+
     @Patch(className = "zombie.ZomboidFileSystem", methodName = "resolveRelativePath")
     @Uses({"xmlPathCase"})
     public static class ResolveRelativePath {

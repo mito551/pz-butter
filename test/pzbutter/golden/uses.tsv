@@ -163,6 +163,7 @@ LoadPatches.ProgressMod	bootProgress
 LoadPatches.ProgressScript	bootProgress
 LoadPatches.ResolveRelativePath	xmlPathCase
 LoadPatches.StripComments	scriptParserFast
+LoadPatches.TakeOutTheTrash	meshBufferFree
 LoadPatches.TextureIDGenerateHwId	texCompress,spikeSpans
 LoadPatches.WaitFileTask	textureBufferMb
 LogPatches.ErrorBox	errorBoxOff
