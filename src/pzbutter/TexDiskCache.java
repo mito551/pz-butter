@@ -323,8 +323,11 @@ public final class TexDiskCache {
 
     static final AtomicLong driverHits = new AtomicLong(), driverMisses = new AtomicLong(), readbacks = new AtomicLong(), keysMade = new AtomicLong();
 
-    /** What the file worker made for one ImageData: a key per level it had, and, when every level was cached, their payloads. */
-    record Preloaded(Key[] keys, ByteBuffer[] buffers, ByteBuffer[] payloads, int[] formats, long bytes) {}
+    /**
+     * What the file worker made for one ImageData: a key per level it had, and, when every level was cached, their payloads. mips:
+     * the keys are of the built chain; else of the raw base.
+     */
+    record Preloaded(boolean mips, Key[] keys, ByteBuffer[] buffers, ByteBuffer[] payloads, int[] formats, long bytes) {}
 
     /** ImageData (by identity: it does not override equals) to its keys, until it is uploaded or disposed. */
     private static final Map<Object, Preloaded> prepared = Collections.synchronizedMap(new WeakHashMap<>());
@@ -356,15 +359,15 @@ public final class TexDiskCache {
                 keys[i] = Key.of(buffers[i], level.width, level.height, i);
                 keysMade.incrementAndGet();
             }
-            prepared.put(image, preload(keys, buffers));
+            prepared.put(image, preload(mips, keys, buffers));
         } catch (Throwable t) {
             guard.fail(t);
         }
     }
 
     /** Every level's payload, or none: when one is missing, or the memory cap has no room for all. */
-    private static Preloaded preload(Key[] keys, ByteBuffer[] buffers) {
-        Preloaded none = new Preloaded(keys, buffers, null, null, 0);
+    private static Preloaded preload(boolean mips, Key[] keys, ByteBuffer[] buffers) {
+        Preloaded none = new Preloaded(mips, keys, buffers, null, null, 0);
         Store store = driverStore;
         if (store == null) return none;
         for (Key key : keys) if (!store.contains(key)) return none;
@@ -377,7 +380,7 @@ public final class TexDiskCache {
             payloads[i] = hit.payload();
             formats[i] = hit.format();
         }
-        return new Preloaded(keys, buffers, payloads, formats, bytes);
+        return new Preloaded(mips, keys, buffers, payloads, formats, bytes);
     }
 
     private static long preloadedBytes() {
@@ -400,7 +403,8 @@ public final class TexDiskCache {
             if (!(data instanceof ImageData image) || !prepared.containsKey(image)) return;
             var params = texture.assetParams;
             int flags = params != null ? (int) Fields.FLAGS.get(params) : (zombie.core.textures.TextureID.useCompressionOption ? 4 : 0);
-            beginUpload(image, arg && TexCompress.packMips(flags) ? image.getMipMapCount() : 1);
+            boolean mipPath = arg && TexCompress.packMips(flags);
+            beginUpload(image, mipPath, mipPath ? image.getMipMapCount() : 1);
         } catch (Throwable t) {
             guard.fail(t);
         }
@@ -422,10 +426,14 @@ public final class TexDiskCache {
         driverStore = store;
     }
 
-    /** levels: how many the upload will send. Cached payloads are used only when the worker had a key for each. */
-    static void beginUpload(Object imageData, int levels) {
-        current = prepared.get(imageData);
-        uploading = current == null ? null : imageData;
+    /**
+     * mipPath and levels: what the upload will send. The keys stand for those pixels only when the worker keyed the same path:
+     * the mip path premultiplies the base in place, in the buffer a raw key was made from. Cached payloads need every level.
+     */
+    static void beginUpload(Object imageData, boolean mipPath, int levels) {
+        Preloaded p = prepared.get(imageData);
+        uploading = p == null ? null : imageData;
+        current = p != null && p.mips == mipPath && (!mipPath || p.keys.length == levels) ? p : null;
         replay = current != null && current.payloads != null && current.keys.length == levels;
         replayed = false;
     }
@@ -447,6 +455,7 @@ public final class TexDiskCache {
         boolean known = p != null && internalFormat == GL_COMPRESSED_RGBA && format == GL_RGBA && type == GL_UNSIGNED_BYTE
             && level >= 0 && level < p.keys.length && p.keys[level].w == w && p.keys[level].h == h && p.buffers[level] == pixels;
         if (known && replay && replayUpload(gl, p, target, level, w, h, border)) return;
+        if (!replayed) replay = false;   // a level went up the stock way before any cached one: so do the rest
         if (!known && replayed && !mixedLogged) {
             mixedLogged = true;
             Log.say("texCompressDiskCache: level " + level + " fell back after a cached level (mixed formats in one texture)");

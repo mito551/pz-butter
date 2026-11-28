@@ -280,6 +280,8 @@ final class TexDiskCacheTest {
             cacheDriverChangeMisses();
             renderThreadNoHash();
             texCompressEntryNotPrepared();
+            mipUploadOfRawKeyNotReadBack();
+            level0MismatchKeepsRestStock();
         } finally {
             TexDiskCache.endUpload();
             TexDiskCache.driverStore = was;
@@ -298,12 +300,12 @@ final class TexDiskCacheTest {
         FakeGl gl = new FakeGl();
         TexCompress.gl = gl;
         long hits = TexDiskCache.driverHits.get();
-        TexDiskCache.beginUpload(img, levels);
+        TexDiskCache.beginUpload(img, true, levels);
         for (int i = 0; i < levels; i++) upload(img, i);
         TexDiskCache.endUpload();
         assert gl.stock == 0 && gl.uploaded.size() == levels && TexDiskCache.driverHits.get() == hits + levels : gl.stock + " " + gl.uploaded.size();
         for (int i = 0; i < levels; i++) assert gl.formats.get(i) == 0x83F1 && gl.uploaded.get(i).equals(random(16, 100 + i)) : "level " + i;
-        TexDiskCache.beginUpload(img, levels);
+        TexDiskCache.beginUpload(img, true, levels);
         upload(img, 0);
         assert gl.stock == 1 : "the payloads go with the upload";
         TexDiskCache.endUpload();
@@ -317,14 +319,14 @@ final class TexDiskCacheTest {
         TexDiskCache.prepare(img, true);
         FakeGl gl = new FakeGl();
         TexCompress.gl = gl;
-        TexDiskCache.beginUpload(img, img.getMipMapCount());
+        TexDiskCache.beginUpload(img, true, img.getMipMapCount());
         upload(img, 0);
         upload(img, 1);
         TexDiskCache.endUpload();
         assert gl.stock == 2 && gl.uploaded.isEmpty() : "all levels from the cache, or none";
         // more levels at upload than the worker keyed: none from the cache, even though level 0 is there
         TexDiskCache.prepare(img, false);
-        TexDiskCache.beginUpload(img, img.getMipMapCount());
+        TexDiskCache.beginUpload(img, true, img.getMipMapCount());
         upload(img, 0);
         TexDiskCache.endUpload();
         assert gl.stock == 3 && gl.uploaded.isEmpty();
@@ -338,7 +340,7 @@ final class TexDiskCacheTest {
         long readbacks = TexDiskCache.readbacks.get();
         for (int round = 0; round < 2; round++) {
             TexDiskCache.prepare(img, false);
-            TexDiskCache.beginUpload(img, 1);
+            TexDiskCache.beginUpload(img, false, 1);
             upload(img, 0);
             TexDiskCache.endUpload();
             flush();
@@ -356,7 +358,7 @@ final class TexDiskCacheTest {
         gl.compressed = 0;
         TexCompress.gl = gl;
         TexDiskCache.prepare(img, false);
-        TexDiskCache.beginUpload(img, 1);
+        TexDiskCache.beginUpload(img, false, 1);
         upload(img, 0);
         TexDiskCache.endUpload();
         flush();
@@ -379,7 +381,7 @@ final class TexDiskCacheTest {
         TexCompress.gl = gl;
         TexDiskCache.prepare(img, false);   // level 0 only
         long keys = TexDiskCache.keysMade.get();
-        TexDiskCache.beginUpload(img, img.getMipMapCount());
+        TexDiskCache.beginUpload(img, true, img.getMipMapCount());
         upload(img, 1);
         TexDiskCache.endUpload();
         upload(img, 0);   // outside any generateHwId
@@ -395,6 +397,38 @@ final class TexDiskCacheTest {
         TexDiskCache.prepare(img, false);
         TexCompress.encoded.remove(img);
         assert TexDiskCache.keysMade.get() == keys;
+    }
+
+    /** The mip path premultiplies the very buffer the worker keyed: those pixels must never be stored under the raw key. */
+    static void mipUploadOfRawKeyNotReadBack() throws Exception {
+        Store s = TexDiskCache.driverStore = driverStore(tmp(), "A");
+        var img = image();
+        Key raw = keyOf(img, 0);
+        TexDiskCache.prepare(img, false);
+        img.getMipMapData(0);   // what generateHwId's mip path does before it uploads
+        FakeGl gl = new FakeGl();
+        TexCompress.gl = gl;
+        TexDiskCache.beginUpload(img, true, img.getMipMapCount());
+        upload(img, 0);
+        TexDiskCache.endUpload();
+        flush();
+        assert gl.stock == 1 && gl.readbacks == 0 && s.lookup(raw) == null : "readbacks " + gl.readbacks;
+    }
+
+    static void level0MismatchKeepsRestStock() throws Exception {
+        Store s = TexDiskCache.driverStore = driverStore(tmp(), "A");
+        var img = mipImage();
+        for (int i = 0; i < img.getMipMapCount(); i++) s.put(keyOf(img, i), 0x83F1, random(16, i));
+        flush();
+        TexDiskCache.prepare(img, true);
+        FakeGl gl = new FakeGl();
+        TexCompress.gl = gl;
+        TexDiskCache.beginUpload(img, true, img.getMipMapCount());
+        var l = img.getData();
+        TexCompress.texImage2D(0x0DE1, 0, GL_COMPRESSED_RGBA, l.width, l.height, 0, RGBA, UBYTE, ByteBuffer.allocateDirect(l.width * l.height * 4));
+        upload(img, 1);
+        TexDiskCache.endUpload();
+        assert gl.stock == 2 && gl.uploaded.isEmpty() : "cached " + gl.uploaded.size();
     }
 
     private static zombie.core.textures.ImageData image() {
