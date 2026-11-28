@@ -15,7 +15,7 @@ CharacterTexPatches.SetBlood	characterTexturePaths
 CharacterTexPatches.SetDenimPatches	characterTexturePaths
 CharacterTexPatches.SetDirt	characterTexturePaths
 ChunkPatches.BakeGate	bakeScheduler,treeBakeMaxChunksPerSec,treeRebakeLazy
-ChunkPatches.BakeMips	bakeMipLevels
+ChunkPatches.BakeMips	bakeMipLevels,bakeBudgetFence
 ChunkPatches.BlockedTo	edgeTestFast
 ChunkPatches.BloodBake	bloodFadeFix
 ChunkPatches.FastContains	fboChunkMisc
@@ -54,7 +54,7 @@ DeliveryPatches.RenderNotify	renderIdleWait
 DeliveryPatches.RightDelay	aimHoldMs
 DeliveryPatches.SpriteNotify	renderIdleWait
 DeliveryPatches.Step	limiterSleep,reflexSleep,slackWork
-DeliveryPatches.Swap	gpuMaxFrames,gpuWaitAfterSwap,presentPacing,vblankLock,frameStartGate,reflexSleep,vrrCap,vsyncAdaptive,vrr,borderlessFullscreen,persistentVbo,bakeNoSync,bakeBudgetGpu,bakeBudgetAdaptive,gpuPstate,glCounters,telemetryLevel,spikeSpans,renderPrewarm,driveLookSmooth
+DeliveryPatches.Swap	gpuMaxFrames,gpuWaitAfterSwap,presentPacing,vblankLock,frameStartGate,reflexSleep,vrrCap,vsyncAdaptive,vrr,borderlessFullscreen,persistentVbo,bakeNoSync,bakeBudgetGpu,bakeBudgetAdaptive,bakeBudgetFence,gpuPstate,glCounters,telemetryLevel,spikeSpans,renderPrewarm,driveLookSmooth
 DeliveryPatches.Uncapped	vrrCap,reflexSleep,vsyncAdaptive
 DeliveryPatches.Vsync	vsyncAdaptive
 DeliveryPatches.WorldEnter	reflexBoost

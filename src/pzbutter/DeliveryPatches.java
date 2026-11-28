@@ -308,6 +308,7 @@ public final class DeliveryPatches {
         else if (PresentLog.renderThread != me) return;
         if (Telemetry.guard.on) try { Telemetry.swapBegin(); } catch (Throwable t) { Telemetry.guard.fail(t); }
         if (GpuTimer.renderMode) GpuTimer.renderEnd(System.nanoTime());   // before the queue wait and the holds
+        if (BakeFence.guard.on) try { BakeFence.swapStart(); } catch (Throwable t) { BakeFence.guard.fail(t); }
         GpuPatches.onSwapBegin();
         if (GpuQueue.guard.on) try { GpuQueue.beforeSwap(); } catch (Throwable t) { GpuQueue.guard.fail(t); }
         if (SwapHold.guard.on) holdSwap();
@@ -676,7 +677,7 @@ public final class DeliveryPatches {
     }
 
     @Patch(className = "org.lwjglx.opengl.Display", methodName = "swapBuffers")
-    @Uses({"gpuMaxFrames", "gpuWaitAfterSwap", "presentPacing", "vblankLock", "frameStartGate", "reflexSleep", "vrrCap", "vsyncAdaptive", "vrr", "borderlessFullscreen", "persistentVbo", "bakeNoSync", "bakeBudgetGpu", "bakeBudgetAdaptive", "gpuPstate", "glCounters", "telemetryLevel", "spikeSpans", "renderPrewarm", "driveLookSmooth"})
+    @Uses({"gpuMaxFrames", "gpuWaitAfterSwap", "presentPacing", "vblankLock", "frameStartGate", "reflexSleep", "vrrCap", "vsyncAdaptive", "vrr", "borderlessFullscreen", "persistentVbo", "bakeNoSync", "bakeBudgetGpu", "bakeBudgetAdaptive", "bakeBudgetFence", "gpuPstate", "glCounters", "telemetryLevel", "spikeSpans", "renderPrewarm", "driveLookSmooth"})
     @On(Threads.Kind.RENDER)
     public static class Swap {
         @Patch.OnEnter

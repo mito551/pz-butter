@@ -181,6 +181,21 @@ final class BakeHold {
         return Math.min(max, Math.max(floor, r));
     }
 
+    /** {@link #adaptive} fed by BakeFence's sample instead of a time: late is over the cap, fitted is calm, none keeps the budget. */
+    static int paced(int cur, int max, int floor, int sample, double capMs, int[] calm, int p) {
+        if (sample == 0 && capMs > 0) return cur;
+        return adaptive(cur, max, floor, sample < 0 ? capMs : 0, capMs, calm, p);
+    }
+
+    private static long fenceFrame = -1;
+    private static int fenceSample;
+
+    /** One sample per frame, shared by the split-screen players' plans. */
+    private static int fenceSample(long frame) {
+        if (frame != fenceFrame) { fenceFrame = frame; fenceSample = BakeFence.take(); }
+        return fenceSample;
+    }
+
     /** A long frame step halves the strong-light cap for the next plan (0 stays "no cap"). */
     static int strongCap(int cap, double stepMs, int frameMs) {
         return cap > 0 && frameMs > 0 && stepMs > frameMs ? Math.max(1, cap / 2) : cap;
@@ -267,6 +282,7 @@ final class BakeHold {
         ChunkPatches.holdGuard.on = want && LightChecks.hasChunkHandles() && xoffH != null && yoffH != null;
         if (want && !ChunkPatches.holdGuard.on) Log.say("bakeScheduler off: game members not found");
         GpuTimer.renderMode = ChunkPatches.holdGuard.on && adaptiveOn;
+        BakeFence.guard.on = GpuTimer.renderMode && Settings.flag("bakeBudgetFence");
     }
 
     /**
@@ -553,7 +569,9 @@ final class BakeHold {
             for (int i = 0; i < n; i++) if (pCls[i] == STRONG) pCls[i] = LIGHT;
         }
         Budget b = budgets[p];
-        b.total = adaptiveOn ? (adaptiveTotal[p] = adaptive(adaptiveTotal[p], frameBudget, budgetFloor, GpuTimer.loadMs(FrameClock.stepMs), capMs(), adaptiveCalm, p)) : frameBudget;
+        if (!adaptiveOn) b.total = frameBudget;
+        else if (BakeFence.guard.on) b.total = adaptiveTotal[p] = paced(adaptiveTotal[p], frameBudget, budgetFloor, fenceSample(frame), capMs(), adaptiveCalm, p);
+        else b.total = adaptiveTotal[p] = adaptive(adaptiveTotal[p], frameBudget, budgetFloor, GpuTimer.loadMs(FrameClock.stepMs), capMs(), adaptiveCalm, p);
         b.rebake = rebakeBudget;
         if (idleBoostOn) applyBoost(b, now, frame);
         b.strong = strongCap(strongBudget, FrameClock.stepMs, strongFrameMs);

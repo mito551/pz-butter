@@ -71,6 +71,13 @@ public final class ChunkPatches {
         catch (Throwable t) { mipGuard.fail(t); }
     }
 
+    /** FBORenderChunk.endRenderThread exit: bakeBudgetFence's fence behind the bake. */
+    public static void onBakeDone() {
+        if (!BakeFence.guard.on) return;
+        try { BakeFence.bakeDone(); }
+        catch (Throwable t) { BakeFence.guard.fail(t); }
+    }
+
     /** FBORenderCell.calculateObjectRenderLayer exit: the layer to use; the stock answer when the key is off or on failure. */
     public static ObjectRenderLayer onObjectLayer(IsoObject obj, ObjectRenderLayer stock) {
         if (!translucentGuard.on) return stock;
@@ -173,10 +180,13 @@ public final class ChunkPatches {
     }
 
     @Patch(className = "zombie.iso.fboRenderChunk.FBORenderChunk", methodName = "endRenderThread")
-    @Uses({"bakeMipLevels"})
+    @Uses({"bakeMipLevels", "bakeBudgetFence"})
     public static class BakeMips {
         @Patch.OnEnter
         public static void enter(@Patch.This Object self) { onEndRenderThread(self); }
+
+        @Patch.OnExit
+        public static void exit() { onBakeDone(); }
     }
 
     @Patch(className = "zombie.iso.fboRenderChunk.FBORenderCell", methodName = "isTreeRenderedEveryFrame")
