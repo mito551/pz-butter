@@ -18,7 +18,7 @@ if [ "${1:-}" = "test" ]; then
     rm -rf "$TEST_OUT"
     mkdir -p "$TEST_OUT"
     javac --release 25 -cp "$OUT:$CP" -d "$TEST_OUT" $(find "$SRC/test" -name '*.java' | sort)
-    java -ea -cp "$TEST_OUT:$OUT:$CP" PhysicsGateTest "${VPP_JAR:-$HOME/.local/share/Steam/steamapps/workshop/content/108600/3817135911/mods/ViewpointPhysicsProps/42/media/java/client/ViewpointPhysicsProps.jar}"
+    java -ea -cp "$TEST_OUT:$OUT:$CP" PhysicsGateTest "${VPP_JAR:-$HOME/.steam/steam/steamapps/workshop/content/108600/3817135911/mods/ViewpointPhysicsProps/42/media/java/client/ViewpointPhysicsProps.jar}"
     rm -rf "$TEST_OUT"
 fi
 

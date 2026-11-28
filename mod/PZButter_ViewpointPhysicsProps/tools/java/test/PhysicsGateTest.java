@@ -4,6 +4,7 @@ public class PhysicsGateTest {
     public static void main(String[] args) throws Exception {
         checkCounts();
         targetsResolve(args[0]);
+        compatRemaps(args[0]);
         failurePaths();
         followFailsClosed();
         zombieGuardPredicts();
@@ -88,6 +89,31 @@ public class PhysicsGateTest {
                 assert e != null && Targets.has(zip.getInputStream(e).readAllBytes(), t.method(), t.desc()) : t;
             }
         }
+    }
+
+    /** P0: every shipped class that names PZArrayList is rewritten, keeps no reference to it, and verifies against this game build. */
+    static void compatRemaps(String jar) throws Exception {
+        if (!new java.io.File(jar).isFile()) { System.out.println("compatRemaps skipped: no " + jar); return; }
+        boolean gameHasOld = ClassLoader.getSystemResource("zombie/util/list/PZArrayList.class") != null;
+        int named = 0, done = 0;
+        try (var zip = new java.util.zip.ZipFile(jar); var loader = new java.net.URLClassLoader(new java.net.URL[] {new java.io.File(jar).toURI().toURL()})) {
+            var cf = java.lang.classfile.ClassFile.of(java.lang.classfile.ClassFile.ClassHierarchyResolverOption.of(
+                java.lang.classfile.ClassHierarchyResolver.ofResourceParsing(loader)));
+            for (var e : java.util.Collections.list(zip.entries())) {
+                if (!e.getName().endsWith(".class")) continue;
+                byte[] in = zip.getInputStream(e).readAllBytes();
+                boolean names = new String(in, java.nio.charset.StandardCharsets.ISO_8859_1).contains("zombie/util/list/PZArrayList");
+                byte[] out = Compat.remap(in, loader);
+                if (names) named++;
+                assert (out != null) == names : e.getName() + " rewritten exactly when it names PZArrayList";
+                if (out == null) continue;
+                done++;
+                assert !new String(out, java.nio.charset.StandardCharsets.ISO_8859_1).contains("PZArrayList") : e.getName() + " keeps no reference";
+                if (!gameHasOld) { var errs = cf.verify(out); assert errs.isEmpty() : e.getName() + ": " + errs.get(0); }
+            }
+        }
+        assert named > 0 && done == named : named + " named, " + done + " rewritten";
+        assert Compat.remap(PhysicsGateTest.class.getResourceAsStream("PhysicsGateTest.class").readAllBytes(), null) == null : "an unrelated class is left alone";
     }
 
     /** A missing class and a renamed method each switch the item off. Held items are forced on first so their entry is exercised too. */
