@@ -103,7 +103,15 @@ public final class PhysicsStep {
         else now = near(rate, candidate) ? candidate : nominal(rate);
         if (now == fps) { held = 0; return; }
         if (now != candidate) { candidate = now; held = 0; }
-        if (++held >= HOLD) { fps = now; held = 0; }
+        if (++held >= HOLD) { fps = now; held = 0; report(); }
+    }
+
+    private static int reports;
+
+    private static void report() {
+        if (++reports > 20) return;
+        Log.say(fps == 0 ? "vehicleSmooth: frames uneven, physics at the game's 100 Hz"
+            : "vehicleSmooth: frames even at " + fps + " fps, physics at " + fps * Math.max(1, (99 + fps) / fps) + " Hz");
     }
 
     private static boolean near(double rate, int of) { return of > 0 && Math.abs(rate - of) < of * 0.015; }
