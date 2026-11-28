@@ -14,6 +14,9 @@ final class WorldTest {
         debounceFlipsAfterN();
         debounceIgnoresShortFlicker();
         debounceSparseScansUseFrames();
+        debouncePerPlayer();
+        debounceSpatial();
+        skippedScanKeepsOwnFlag();
         changedChunksOnlyWhereFlagsDiffer();
         prefilterKeepsPossibleCuts();
         radiusInChunks();
@@ -372,30 +375,68 @@ final class WorldTest {
     // the roof flag flips once a reading has differed from the held value for n frames (time counts frames, not calls)
     static void debounceFlipsAfterN() {
         GridGate.resetForTest();
-        assert !GridGate.debounce(false, 1, 3);
-        assert !GridGate.debounce(true, 2, 3);       // first differing reading at frame 2
-        assert !GridGate.debounce(true, 4, 3);       // 2 frames: not yet
-        assert GridGate.debounce(true, 5, 3);        // 3 frames since it first differed: flips
-        assert GridGate.debounce(true, 6, 3);
+        assert !GridGate.debounce(0, false, 1, 3, 0f, 0f, false);
+        assert !GridGate.debounce(0, true, 2, 3, 0f, 0f, false);       // first differing reading at frame 2
+        assert !GridGate.debounce(0, true, 4, 3, 0f, 0f, false);       // 2 frames: not yet
+        assert GridGate.debounce(0, true, 5, 3, 0f, 0f, false);        // 3 frames since it first differed: flips
+        assert GridGate.debounce(0, true, 6, 3, 0f, 0f, false);
     }
 
     // a reading that agrees with the held value clears the pending difference, so a short flicker never flips the flag
     static void debounceIgnoresShortFlicker() {
         GridGate.resetForTest();
-        GridGate.debounce(false, 1, 3);
-        GridGate.debounce(true, 2, 3);
-        assert !GridGate.debounce(false, 3, 3);      // agreement clears it
-        assert !GridGate.debounce(true, 4, 3);       // starts again from frame 4
-        assert !GridGate.debounce(true, 6, 3);
-        assert GridGate.debounce(true, 7, 3);
+        GridGate.debounce(0, false, 1, 3, 0f, 0f, false);
+        GridGate.debounce(0, true, 2, 3, 0f, 0f, false);
+        assert !GridGate.debounce(0, false, 3, 3, 0f, 0f, false);      // agreement clears it
+        assert !GridGate.debounce(0, true, 4, 3, 0f, 0f, false);       // starts again from frame 4
+        assert !GridGate.debounce(0, true, 6, 3, 0f, 0f, false);
+        assert GridGate.debounce(0, true, 7, 3, 0f, 0f, false);
     }
 
     // skipped frames make no call, so one real scan after 8 skipped frames is a first difference, not 8 readings
     static void debounceSparseScansUseFrames() {
         GridGate.resetForTest();
-        GridGate.debounce(false, 0, 8);
-        assert !GridGate.debounce(true, 8, 8);       // one real scan after 8 skipped frames: first differ, no flip
-        assert GridGate.debounce(true, 16, 8);       // still differs 8 frames later: flips
+        GridGate.debounce(0, false, 0, 8, 0f, 0f, false);
+        assert !GridGate.debounce(0, true, 8, 8, 0f, 0f, false);       // one real scan after 8 skipped frames: first differ, no flip
+        assert GridGate.debounce(0, true, 16, 8, 0f, 0f, false);       // still differs 8 frames later: flips
+    }
+
+    // split screen: one player's agreeing readings never reset the other's pending flip
+    static void debouncePerPlayer() {
+        GridGate.resetForTest();
+        for (int f = 1; f <= 5; f++) {
+            assert !GridGate.debounce(0, false, f, 3, 0f, 0f, false);
+            boolean b = GridGate.debounce(1, true, f, 3, 9f, 9f, false);
+            assert b == (f >= 4) : f;
+        }
+        assert !GridGate.held(0) && GridGate.held(1);
+    }
+
+    // spatial: jitter within 0.6 tiles of the last agreeing point waits for the frames; a real crossing flips at 0.6 tiles
+    static void debounceSpatial() {
+        GridGate.resetForTest();
+        GridGate.debounce(0, false, 1, 100, 10.9f, 5f, true);
+        for (int f = 2; f < 40; f += 2) {                                    // doorway jitter across x = 11
+            assert !GridGate.debounce(0, true, f, 100, 11.2f, 5f, true);
+            assert !GridGate.debounce(0, false, f + 1, 100, 10.8f, 5f, true);
+        }
+        assert !GridGate.debounce(0, true, 41, 100, 11.3f, 5f, true);       // 0.5 from 10.8
+        assert GridGate.debounce(0, true, 42, 100, 11.45f, 5f, true);       // 0.65: flips, one frame after
+        assert GridGate.debounce(0, false, 43, 100, 11.2f, 5f, true);       // the anchor moved with the flip
+        assert !GridGate.debounce(0, false, 44, 100, 10.7f, 5f, true);      // 0.75 back: shows again
+        // a reading that changes while the player stands still flips by frames, as without the rule
+        assert !GridGate.debounce(0, true, 50, 4, 10.7f, 5f, true);
+        assert !GridGate.debounce(0, true, 53, 4, 10.7f, 5f, true);
+        assert GridGate.debounce(0, true, 54, 4, 10.7f, 5f, true);
+    }
+
+    // a skipped scan leaves the cell flag at this player's own held value, not the other player's
+    static void skippedScanKeepsOwnFlag() {
+        GridGate.resetForTest();
+        GridGate.debounce(0, true, 1, 0, 0f, 0f, false);
+        GridGate.debounce(0, true, 2, 0, 0f, 0f, false);
+        GridGate.debounce(1, false, 2, 0, 0f, 0f, false);
+        assert GridGate.held(0) && !GridGate.held(1);
     }
 
     // a throw in the visit's work restores the sets to their saved contents and the throw still reaches the caller

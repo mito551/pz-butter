@@ -24,13 +24,19 @@ final class GridGate {
     private static final long[] lastRun = new long[PLAYERS];
     private static final int[] lastX = new int[PLAYERS], lastY = new int[PLAYERS], lastZ = new int[PLAYERS], lastFacing = new int[PLAYERS];
 
-    // one debounce for the cell: the held roof flag, and the frame a differing reading first appeared (if pending)
-    private static boolean held, pending;
-    private static long firstDiff;
+    // the roof flag's debounce, one per player (each player's scan writes the cell flag in turn): the held value, the frame a
+    // differing reading first appeared (if pending), and where the held value was last confirmed
+    private static final boolean[] held = new boolean[PLAYERS], pending = new boolean[PLAYERS];
+    private static final long[] firstDiff = new long[PLAYERS];
+    private static final float[] anchorX = new float[PLAYERS], anchorY = new float[PLAYERS];
+    /** roofHideSpatial: this far from the anchor, a differing reading is a real crossing. */
+    static final float CROSSING = 0.6f;
+    private static boolean spatialOn;
 
     static void init() {
         interval = Settings.num("gridStackInterval", 0, 0, 600);
         roofFrames = Settings.num("roofHideDebounceFrames", 0, 0, 600);
+        spatialOn = Settings.flag("roofHideSpatial");
         WorldPatches.gridGuard.on = Settings.enabled && interval > 0;
         WorldPatches.roofGuard.on = Settings.enabled && roofFrames > 0;
     }
@@ -53,15 +59,28 @@ final class GridGate {
     }
 
     /**
-     * The held roof flag after one real scan. A reading that differs from the held value flips it once it has differed
-     * for n frames; time is counted in frames, so several calls in one frame count once.
+     * Player p's held roof flag after one real scan. A reading that differs from the held value flips it once it has
+     * differed for n frames; time is counted in frames, so several calls in one frame count once. With spatial, it also
+     * flips at once when the player is {@link #CROSSING} tiles from where the held value was last confirmed, so only
+     * jitter on a boundary (and a reading that changes while standing) waits.
      */
-    static boolean debounce(boolean raw, long frame, int n) {
-        if (raw == held) { pending = false; return held; }
-        if (!pending) { pending = true; firstDiff = frame; return held; }
-        if (frame - firstDiff >= n) { held = raw; pending = false; }
-        return held;
+    static boolean debounce(int p, boolean raw, long frame, int n, float x, float y, boolean spatial) {
+        if (raw == held[p]) { pending[p] = false; anchorX[p] = x; anchorY[p] = y; return raw; }
+        float dx = x - anchorX[p], dy = y - anchorY[p];
+        if (spatial && dx * dx + dy * dy >= CROSSING * CROSSING) { flip(p, raw, x, y); return raw; }
+        if (!pending[p]) { pending[p] = true; firstDiff[p] = frame; return held[p]; }
+        if (frame - firstDiff[p] >= n) flip(p, raw, x, y);
+        return held[p];
     }
+
+    private static void flip(int p, boolean raw, float x, float y) {
+        held[p] = raw;
+        pending[p] = false;
+        anchorX[p] = x;
+        anchorY[p] = y;
+    }
+
+    static boolean held(int p) { return held[p]; }
 
     /** What the last {@link #decide} said for each player: skip this call's three scans. */
     private static final boolean[] skipping = new boolean[PLAYERS];
@@ -89,16 +108,32 @@ final class GridGate {
     /** A gate that failed or was switched off leaves nothing skipped. */
     static void runAll() { java.util.Arrays.fill(skipping, false); }
 
-    /** Exit of a real scan: the stock reading is in the cell flag; write the held value back. */
+    /** Exit of a real scan: the stock reading is in the cell flag; write this player's held value back. */
     static void scanned(Object cutaways, long frame) {
         IsoCell cell = ((FBORenderCutaways) cutaways).cell;
-        if (cell != null) cell.occludedByOrphanStructureFlag = debounce(cell.occludedByOrphanStructureFlag, frame, roofFrames);
+        int p = IsoCamera.frameState.playerIndex;
+        if (cell == null || p < 0 || p >= PLAYERS) return;
+        boolean raw = cell.occludedByOrphanStructureFlag;
+        if (roofFrames <= 0) { held[p] = raw; pending[p] = false; return; }
+        IsoPlayer pl = p < IsoPlayer.players.length ? IsoPlayer.players[p] : null;
+        cell.occludedByOrphanStructureFlag = debounce(p, raw, frame, roofFrames,
+            pl == null ? 0f : pl.getX(), pl == null ? 0f : pl.getY(), spatialOn && pl != null);
+    }
+
+    /** A skipped scan: the cell flag may hold another player's value; put this player's back. */
+    static void skippedScan(Object cutaways) {
+        IsoCell cell = ((FBORenderCutaways) cutaways).cell;
+        int p = IsoCamera.frameState.playerIndex;
+        if (cell != null && p >= 0 && p < PLAYERS) cell.occludedByOrphanStructureFlag = held[p];
     }
 
     static void resetForTest() {
         seen[0] = seen[1] = seen[2] = seen[3] = false;
-        held = pending = false;
-        firstDiff = 0;
+        java.util.Arrays.fill(held, false);
+        java.util.Arrays.fill(pending, false);
+        java.util.Arrays.fill(firstDiff, 0);
+        java.util.Arrays.fill(anchorX, 0);
+        java.util.Arrays.fill(anchorY, 0);
         runAll();
     }
 }

@@ -118,6 +118,7 @@ final class Keys {
         r.key("lightingFps", NUM, "0", CLIENT, false, "lightingFps: the lighting thread's rate, 1 to 120 (0 = leave the game's value); it changes lighting smoothness, not main-frame time.");
         r.key("gridStackInterval", NUM, "0", CLIENT, false, "gridStackInterval: the buildings-in-front scans run every this many frames while you stay put and are not aiming or climbing (0 = stock; 8), so a hide may show a few frames late.");
         r.key("roofHideDebounceFrames", NUM, "0", CLIENT, false, "roofHideDebounceFrames: a carport roof's hide or show must hold this many frames before it changes (0 = stock; 8), so it doesn't flicker.");
+        r.key("roofHideSpatial", FLAG, "false", CLIENT, false, "roofHideSpatial: with roofHideDebounceFrames, a carport roof changes as soon as you have moved 0.6 tiles past the point where it last agreed, so only jitter at a doorway waits for the frames.");
         r.key("cutawayInvalidateChanged", FLAG, "false", CLIENT, false, "cutawayInvalidateChanged: only chunks where a wall's cutaway actually changed are redrawn, so fewer chunks are rebuilt.");
         r.key("cutawayVisitPrefilter", FLAG, "false", CLIENT, false, "cutawayVisitPrefilter: walls that cannot cut away are skipped before their squares are checked, so the cutaway pass costs less.");
         r.key("cutawayRadius", NUM, "0", CLIENT, false, "cutawayRadius: cutaway wall checks only reach chunks this close to you (0 = stock; 6); only far zoomed-out views change.");

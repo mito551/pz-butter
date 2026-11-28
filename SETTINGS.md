@@ -48,6 +48,7 @@ The mod creates `~/Zomboid/PZButter.properties` on first start and reads it once
 | `workerQosMac` | `off` by default. macOS only: sets the calling frame worker's QoS class with `pthread_set_qos_class_self_np` at the start of `run` (`user-interactive`, `user-initiated`, `utility`). Does nothing on Linux and Windows. |
 | `gridStackInterval` | `0` is stock. `8` runs the three buildings-in-front checks every 8 frames while you stay put; they still run every frame while you aim or climb. Default `0`. |
 | `roofHideDebounceFrames` | `0` is stock. `8` holds a carport roof's hide or show for 8 frames, so it doesn't flicker. Default `0`. |
+| `roofHideSpatial` | With `roofHideDebounceFrames`, the roof changes as soon as you have moved 0.6 tiles past the point where it last agreed; only jitter at a doorway, and changes while you stand still, wait for the frames. Off by default. |
 | `cutawayInvalidateChanged` | Only chunks where a wall's cutaway actually changed are redrawn. Off by default. |
 | `cutawayVisitPrefilter` | Walls that cannot cut away are skipped before the cutaway walk, so it costs less. Off by default. |
 | `cutawayRadius` | `0` is stock. `6` limits cutaway wall checks to chunks near you; only far zoomed-out views change. Default `0`. |

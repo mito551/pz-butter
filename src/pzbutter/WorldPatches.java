@@ -124,13 +124,20 @@ public final class WorldPatches {
 
     /** CalculateBuildingsToCollapse exit after a real scan: the cell's roof flag takes the debounced value. */
     public static void onGridScanExit(Object cutaways) {
-        if (!roofGuard.on || !FrameClock.on) return;
+        if (!roofGuard.on && !gridGuard.on || !FrameClock.on) return;
         try { GridGate.scanned(cutaways, FrameClock.frameNo); }
         catch (Throwable t) { roofGuard.fail(t); }
     }
 
+    /** CalculateBuildingsToCollapse skipped: the cell's roof flag goes back to this player's held value. */
+    public static void onGridScanSkipped(Object cutaways) {
+        if (!gridGuard.on) return;
+        try { GridGate.skippedScan(cutaways); }
+        catch (Throwable t) { gridGuard.fail(t); }
+    }
+
     @Patch(className = "zombie.iso.fboRenderChunk.FBORenderCutaways", methodName = "CalculateBuildingsToCollapse")
-    @Uses({"gridStackInterval", "roofHideDebounceFrames"})
+    @Uses({"gridStackInterval", "roofHideDebounceFrames", "roofHideSpatial"})
     public static class BuildingsInFront {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Local("v") Object v) {
@@ -140,7 +147,7 @@ public final class WorldPatches {
 
         @Patch.OnExit
         public static void exit(@Patch.This Object self, @Patch.Return(readOnly = false) boolean ret, @Patch.Local("v") Object v) {
-            if (v != null) ret = (Boolean) v;   // skipped scan: the roof flag and its debounce stay as they are
+            if (v != null) { ret = (Boolean) v; onGridScanSkipped(self); }   // skipped scan: the debounce stays as it is
             else onGridScanExit(self);
         }
     }
