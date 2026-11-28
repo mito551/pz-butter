@@ -44,4 +44,27 @@ fire({}); assert(#log == 1, "missing global runs everything")
 S = setup(true)
 assert(S.add(1, "notfn") == false)
 log = {}; S.add(nil, function() log[#log + 1] = "nilmask" end); fire({ mask = 8 }); assert(log[1] == "nilmask", "nil mask means every square")
+
+-- the container and static-mover bits (Plan 35 Task 3)
+S = setup(true); log = {}
+assert(S.MASK_STATIC_MOVERS == 32 and S.MASK_CONTAINER == 64 and S.MASK_ALL == 127, "bit values")
+S.add(S.MASK_CONTAINER, function() log[#log + 1] = "box" end)
+fire({ mask = 8 }); assert(#log == 0, "container handler skipped without the bit")
+fire({ mask = 72 }); assert(#log == 1, "container handler runs with the bit")
+for old = 1, 31 do
+    for answer = 0, 31 do
+        local want = false
+        for _, v in ipairs({ 1, 2, 4, 8, 16 }) do
+            if old % (2 * v) >= v and answer % (2 * v) >= v then want = true end
+        end
+        assert(S.shares(old, answer) == want and S.shares(old, answer + 96) == want, "old mask " .. old .. " answer " .. answer)
+    end
+end
+
+-- a "every square" handler runs on a square with nothing on it
+S = setup(true); log = {}
+S.add(nil, function() log[#log + 1] = "nil" end)
+S.add(S.MASK_ALL, function() log[#log + 1] = "all" end)
+fire({ mask = 0 }); assert(table.concat(log, ",") == "nil,all", "every-square handlers run on an empty square")
+
 Stubs.realPrint("ok")

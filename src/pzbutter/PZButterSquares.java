@@ -21,12 +21,27 @@ public final class PZButterSquares {
     public static final int MASK_VEHICLE = 4;
     public static final int MASK_WORLD_ITEMS = 8;
     public static final int MASK_SPECIAL = 16;
-    public static final int ALL = 31;
+    public static final int MASK_STATIC_MOVERS = 32;   // the name and value PZButter_CompanionDogs waits for
+    public static final int MASK_CONTAINER = 64;
+    public static final int ALL = 127;
 
     public static boolean on = true;
+    private static boolean helper;
 
     static void init() {
-        try { on = Settings.enabled; } catch (Throwable t) { on = false; }
+        try { on = Settings.enabled; helper = Settings.flag("squareFlagsHelper"); } catch (Throwable t) { on = false; }
+    }
+
+    /** squareFlagsHelper's two bits. Off: both are set on every square, so their handlers run everywhere, as stock. */
+    static int extraBits(boolean helper, boolean staticMovers, boolean container) {
+        if (!helper) return MASK_STATIC_MOVERS | MASK_CONTAINER;
+        return (staticMovers ? MASK_STATIC_MOVERS : 0) | (container ? MASK_CONTAINER : 0);
+    }
+
+    private static boolean hasContainer(IsoGridSquare square) {
+        List<IsoObject> objects = square.getObjects();
+        for (int i = 0, n = objects.size(); i < n; i++) if (objects.get(i).getContainerCount() > 0) return true;
+        return false;
     }
 
     /** The mask from five facts about a square. */
@@ -57,7 +72,8 @@ public final class PZButterSquares {
             }
             java.util.ArrayList<?> items = square.getWorldObjects();
             return bits(door, square.hasWindowOrWindowFrame(), square.getVehicleContainer() != null,
-                items == null ? 0 : items.size(), ns);
+                    items == null ? 0 : items.size(), ns)
+                | extraBits(helper, helper && !square.getStaticMovingObjects().isEmpty(), helper && hasContainer(square));
         } catch (Throwable t) {
             return ALL;
         }
@@ -70,8 +86,13 @@ public final class PZButterSquares {
         assert bits(false, false, true, 0, 0) == MASK_VEHICLE;
         assert bits(false, false, false, 1, 0) == MASK_WORLD_ITEMS;
         assert bits(false, false, false, 0, 3) == MASK_SPECIAL;
-        assert bits(true, true, true, 2, 2) == ALL;
+        assert bits(true, true, true, 2, 2) == (MASK_DOOR | MASK_WINDOW | MASK_VEHICLE | MASK_WORLD_ITEMS | MASK_SPECIAL);
         assert bits(true, false, false, 4, 0) == (MASK_DOOR | MASK_WORLD_ITEMS);
-        assert mask(null) == ALL;
+        assert extraBits(true, false, false) == 0;
+        assert extraBits(true, true, false) == MASK_STATIC_MOVERS && MASK_STATIC_MOVERS == 32;
+        assert extraBits(true, false, true) == MASK_CONTAINER && MASK_CONTAINER == 64;
+        assert extraBits(true, true, true) == 96;
+        assert extraBits(false, false, false) == 96 : "key off: both bits on every square";
+        assert mask(null) == ALL && ALL == 127;
     }
 }
