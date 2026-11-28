@@ -95,6 +95,41 @@ restore_file() {
     fi
 }
 
+# What run.sh changes in a profile and puts back. A run that dies without its trap (kill -9, power loss) leaves
+# $Z/$PENDING pointing at its backup, and the next run restores from it before it backs anything up.
+PENDING=pzbutter-pending-restore
+
+mark_pending() { local z="$1" bak="$2"; printf '%s\n' "$bak" > "$z/$PENDING.tmp" && mv "$z/$PENDING.tmp" "$z/$PENDING"; }
+
+# Non-zero (pointer kept, files named) when any file could not be put back.
+restore_run() {
+    local bak="$1" z="$2" game="$3" f dst bad=""
+    [[ -f "$bak/done" ]] || { echo "[restore] no complete backup at $bak" >&2; return 1; }
+    if [[ -f "$bak/ProjectZomboid64.json" ]]; then
+        cp -pT "$bak/ProjectZomboid64.json" "$game/ProjectZomboid64.json" || bad+=" ProjectZomboid64.json"
+    fi
+    for f in default.txt options.ini PZButter.properties latestSave.ini; do
+        dst="$z/$f"; [[ "$f" == default.txt ]] && dst="$z/mods/default.txt"
+        if [[ -f "$bak/$f" ]]; then
+            cp -pT "$bak/$f" "$dst" || bad+=" $f"
+        elif [[ -f "$bak/.absent.$f" ]]; then
+            rm -f "$dst" || bad+=" $f"
+        fi
+    done
+    # mod settings (ModOptions.ini, XEG_prefs, ThisIsYourLife gates ...) live in Lua/; the game rewrites them during a run
+    if [[ -d "$bak/Lua" ]]; then rsync -a --exclude='*_qa_*' "$bak/Lua/" "$z/Lua/" || bad+=" Lua/"; fi
+    if [[ -n "$bad" ]]; then echo "[restore] FAILED for:$bad (backup: $bak)" >&2; return 1; fi
+    rm -f "$z/$PENDING"
+}
+
+recover_pending() {
+    local z="$1" game="$2" bak
+    [[ -f "$z/$PENDING" ]] || return 0
+    bak="$(<"$z/$PENDING")"
+    echo "[restore] an earlier run was not restored; restoring from $bak"
+    restore_run "$bak" "$z" "$game" || { echo "[restore] check the files by hand, then delete $z/$PENDING" >&2; return 1; }
+}
+
 # PIDs listening on a UDP port, one per line. Empty when free or unknown.
 port_pids() {
     local port="$1"

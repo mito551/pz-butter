@@ -136,8 +136,11 @@ if ! pgrep -x steam >/dev/null 2>&1; then
     if (( DRY )); then echo "[step1] steam not running (would refuse in real run)"; else echo "refusing: steam is not running"; exit 1; fi
 fi
 echo "[step1] ok"
+# only with no game running: a live run's files must stay as they are
+if (( ! DRY )); then recover_pending "$Z" "$PZ_DIR" || die "an earlier run's files are not restored"; fi
 
 RUN_STAMP="$(date +%Y-%m-%d_%H%M%S)"
+OUT="$(realpath -m -- "$OUT")"   # the launch cds into $Z: a relative backup path would skip the restore
 RUN_BASE="${OUT%/}/${RUN_STAMP}-${SCENE}-${LIST}"
 RUN_DIR="$RUN_BASE"
 _run_n=2
@@ -160,25 +163,7 @@ restore_files() {
     [[ -f "$BAK/done" ]] || return 0
     [[ "$_RESTORED" -eq 0 ]] || return 0
     _RESTORED=1
-    [[ -f "$BAK/ProjectZomboid64.json" ]] && cp -p "$BAK/ProjectZomboid64.json" "$PZ_DIR/ProjectZomboid64.json" 2>/dev/null
-    for f in default.txt options.ini PZButter.properties latestSave.ini; do
-        if [[ -f "$BAK/$f" ]]; then
-            if [[ "$f" == "default.txt" ]]; then
-                cp -p "$BAK/$f" "$Z/mods/default.txt" 2>/dev/null || true
-            else
-                cp -p "$BAK/$f" "$Z/$f" 2>/dev/null || true
-            fi
-        elif [[ -f "$BAK/.absent.$f" ]]; then
-            if [[ "$f" == "default.txt" ]]; then
-                rm -f "$Z/mods/default.txt"
-            else
-                rm -f "$Z/$f"
-            fi
-        fi
-    done
-    # mod settings (ModOptions.ini, XEG_prefs, ThisIsYourLife gates ...) live in Lua/; the game rewrites them during a run
-    [[ -d "$BAK/Lua" ]] && rsync -a --exclude='*_qa_*' "$BAK/Lua/" "$Z/Lua/" 2>/dev/null
-    echo "[trap] restored backed-up files"
+    restore_run "$BAK" "$Z" "$PZ_DIR" && echo "[trap] restored backed-up files"
 }
 cleanup() {
     [[ "$_CLEANED" -eq 0 ]] || return 0
@@ -270,6 +255,7 @@ if [[ -d "$Z/Lua" ]]; then
     rsync -a --exclude='*_qa_*' "$Z/Lua/" "$BAK/Lua/" || die "backup Lua/ failed"
 fi
 touch "$BAK/done" || die "backup marker failed"
+mark_pending "$Z" "$BAK" || die "cannot record the pending restore"
 echo "[step3] backup done"
 
 START_TIME="$(date -Iseconds)"
