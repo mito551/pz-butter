@@ -29,7 +29,7 @@ public final class RecalcDefer {
 
     static Links links = new GameLinks();
 
-    static long checked, differFlush, differEnd;
+    static long chunks, checked, differFlush, differEnd;   // chunks: join windows closed
     private static int described;
 
     private static volatile Thread owner;
@@ -50,6 +50,7 @@ public final class RecalcDefer {
         if (owner != Thread.currentThread() || --depth > 0) return;
         try {
             for (var e : pending.entrySet()) if (differs(e.getKey(), e.getValue())) differEnd++;
+            if (++chunks % 500 == 0) Log.say(line());
         } catch (Throwable t) { guard.fail(t); }
         finally { pending.clear(); owner = null; }
     }
@@ -101,7 +102,7 @@ public final class RecalcDefer {
         return false;
     }
 
-    static String line() { return "devRecalcDeferCheck: " + checked + " delayed updates checked, " + differFlush + " differ before a direct write, " + differEnd + " at the window's end"; }
+    static String line() { return "devRecalcDeferCheck: " + chunks + " chunks, " + checked + " delayed updates checked, " + differFlush + " differ before a direct write, " + differEnd + " at the window's end"; }
 
     static void reset() {
         pending.clear();
@@ -109,7 +110,7 @@ public final class RecalcDefer {
         depth = 0;
         comparing = false;
         described = 0;
-        checked = differFlush = differEnd = 0;
+        chunks = checked = differFlush = differEnd = 0;
     }
 
     /** The ten link fields, in the order a difference names them: n nw w sw s se e ne u d. */

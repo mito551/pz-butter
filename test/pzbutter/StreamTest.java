@@ -473,6 +473,7 @@ final class StreamTest {
             RecalcDefer.exit();
             assert RecalcDefer.checked == 1;
             RecalcDefer.exit();
+            assert RecalcDefer.chunks == 2 : RecalcDefer.chunks;                 // outermost windows only
             assert RecalcDefer.checked == 3 && RecalcDefer.differEnd == 1 && RecalcDefer.differFlush == 1 : RecalcDefer.checked + " " + RecalcDefer.differEnd;
             assert differs.links[1] == y && same.links[0] == x;
             assert said.size() == 2;                                             // each difference describes itself
