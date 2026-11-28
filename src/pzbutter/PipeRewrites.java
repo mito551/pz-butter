@@ -41,24 +41,44 @@ final class PipeRewrites {
      * deque and the scratch vectors are shared by every zombie that updates on a worker). Null unless both were found.
      */
     static byte[] groupLock(byte[] cf, ClassLoader loader) {
+        return synchronize(cf, loader, GROUPS, java.util.Map.of("update", "(Lzombie/characters/IsoZombie;)V", "findNearestGroup", "(FFF)Lzombie/characters/ZombieGroup;"));
+    }
+
+    static final String MAP2 = "zombie/pathfind/PolygonalMap2";
+    /** The PolygonalMap2 methods that use its one LineClearCollideMain, besides render (the game thread's debug drawing). */
+    static final java.util.Map<String, String> LINE_CHECKS = java.util.Map.of(
+        "lineClearCollide", "(FFFFILzombie/iso/IsoMovingObject;I)Z",
+        "getCollidepoint", "(FFFFILzombie/iso/IsoMovingObject;I)Lzombie/iso/Vector2;",
+        "canStandAt", "(FFILzombie/vehicles/BaseVehicle;I)Z");
+
+    /**
+     * entityUpdateParallel, PolygonalMap2: the checker keeps its point list, point pool, vectors and vehicle shapes in fields, so
+     * two zombies must not check a line at once (2026-11-28: the pool's deque broke, and stayed broken for the game thread).
+     * getCollidepoint returns one of those vectors; only the pathfinding classes call it. Null unless all three were found.
+     */
+    static byte[] lineCheckLock(byte[] cf, ClassLoader loader) {
+        return synchronize(cf, loader, MAP2, LINE_CHECKS);
+    }
+
+    private static byte[] synchronize(byte[] cf, ClassLoader loader, String cls, java.util.Map<String, String> methods) {
         try {
             ClassModel m = ClassFile.of().parse(cf);
-            if (!m.thisClass().asInternalName().equals(GROUPS)) return null;
+            if (!m.thisClass().asInternalName().equals(cls)) return null;
             int[] n = {0};
             ClassTransform t = (cb, e) -> {
-                if (e instanceof MethodModel mm && ((mm.methodName().equalsString("update") && mm.methodType().equalsString("(Lzombie/characters/IsoZombie;)V"))
-                        || (mm.methodName().equalsString("findNearestGroup") && mm.methodType().equalsString("(FFF)Lzombie/characters/ZombieGroup;")))) {
+                if (e instanceof MethodModel mm && mm.methodType().equalsString(methods.getOrDefault(mm.methodName().stringValue(), ""))) {
                     n[0]++;
                     cb.withMethod(mm.methodName(), mm.methodType(), mm.flags().flagsMask() | ClassFile.ACC_SYNCHRONIZED,
                         mb -> mm.forEach(el -> { if (!(el instanceof java.lang.classfile.AccessFlags)) mb.with(el); }));
                 } else cb.with(e);
             };
             byte[] out = WorkerTransform.classFile(loader).transformClass(m, t);
-            return n[0] == 2 ? out : null;
+            return n[0] == methods.size() ? out : null;
         } catch (Throwable t) {
             return null;
         }
     }
+
 
     static final String EVENTS = "zombie/Lua/LuaEventManager";
     private static final ClassDesc UB = ClassDesc.of("pzbutter.UpdateBatch");

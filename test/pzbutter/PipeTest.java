@@ -87,6 +87,10 @@ final class PipeTest {
             luaEventsReplayedInOrder();
             eventCaptureRewrite();
             groupLockRewrite();
+            neverBatchesInMultiplayer();
+            lineCheckLockRewrite();
+            batchNeedsTheLineChecksLocked();
+            swallowedThrowLatches();
             deferOnlyOnTask();
             drainOrder();
             forcedWithBatch();
@@ -191,6 +195,67 @@ final class PipeTest {
         assert sync == 2 : sync;
         assert PipeRewrites.groupLock(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null;
         assert PipeRewrites.groupLock(out, cl) != null : "idempotent shape";
+    }
+
+    static void neverBatchesInMultiplayer() {
+        assert UpdateBatch.gate(true, 4, true, false, false) : "single player";
+        assert !UpdateBatch.gate(true, 4, true, true, false) : "server";
+        assert !UpdateBatch.gate(true, 4, true, false, true) : "multiplayer client";
+        assert !UpdateBatch.gate(false, 4, true, false, false) && !UpdateBatch.gate(true, 1, true, false, false) && !UpdateBatch.gate(true, 4, false, false, false);
+    }
+
+    /** 2026-11-28 crash: every caller of lccMain shares its scratch lists and point pool. */
+    static void lineCheckLockRewrite() {
+        var cl = ClassLoader.getSystemClassLoader();
+        byte[] stock = FastTest.bytes(PipeRewrites.MAP2 + ".class");
+        byte[] out = PipeRewrites.lineCheckLock(stock, cl);
+        assert out != null && ZombieMemoTest.verified(out) : "rewritten and verifies";
+        var sync = new java.util.TreeSet<String>();
+        for (MethodModel m : ClassFile.of().parse(out).methods())
+            if ((m.flags().flagsMask() & ClassFile.ACC_SYNCHRONIZED) != 0) sync.add(m.methodName().stringValue());
+        assert sync.equals(java.util.Set.of("lineClearCollide", "getCollidepoint", "canStandAt")) : sync;
+        // every method of the game that reads the shared checker is locked, or is the game thread's own debug drawing
+        for (MethodModel m : ClassFile.of().parse(out).methods())
+            if (m.code().isPresent() && m.code().get().elementList().stream().anyMatch(e -> e instanceof java.lang.classfile.instruction.FieldInstruction f
+                    && f.name().equalsString("lccMain") && f.opcode() == java.lang.classfile.Opcode.GETFIELD))
+                assert (m.flags().flagsMask() & ClassFile.ACC_SYNCHRONIZED) != 0 || m.methodName().equalsString("render") : "unlocked reader " + m.methodName().stringValue();
+        assert PipeRewrites.lineCheckLock(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null;
+    }
+
+    private static class Unlocked {
+        boolean lineClearCollide(float a, float b, float c, float d, int e, zombie.iso.IsoMovingObject f, int g) { return false; }
+    }
+
+    private static class Locked {
+        synchronized boolean lineClearCollide(float a, float b, float c, float d, int e, zombie.iso.IsoMovingObject f, int g) { return false; }
+        synchronized zombie.iso.Vector2 getCollidepoint(float a, float b, float c, float d, int e, zombie.iso.IsoMovingObject f, int g) { return null; }
+        synchronized boolean canStandAt(float a, float b, int c, zombie.vehicles.BaseVehicle d, int e) { return false; }
+    }
+
+    /** A status line can say on while one class stayed stock, so the batch looks at the class it got. */
+    static void batchNeedsTheLineChecksLocked() throws Exception {
+        assert UpdateBatch.linesLocked(Locked.class);
+        assert !UpdateBatch.linesLocked(Unlocked.class);
+        assert !UpdateBatch.linesLocked(Class.forName("zombie.pathfind.PolygonalMap2", false, ClassLoader.getSystemClassLoader())) : "the stock class";
+    }
+
+    /** StateMachine.stateExecute catches and logs, so a task's throw may never leave it. */
+    static void swallowedThrowLatches() {
+        UpdateBatch.guard.on = true;
+        var ran = new java.util.ArrayList<Integer>();
+        var fake = new Fake() {
+            @Override public void step(Object o, Object level) {
+                int id = ((int[]) o)[2];
+                if (id == 1) UpdateBatch.swallowed(new IllegalStateException("caught by the game"));
+                synchronized (ran) { ran.add(id); }
+            }
+        };
+        long before = UpdateBatch.failures;
+        UpdateBatch.swallowed(new IllegalStateException("no batch runs"));
+        assert UpdateBatch.guard.on && UpdateBatch.failures == before : "outside a batch it is stock's own error";
+        UpdateBatch.run(objs(1, 1, 1), 1, null, fake);
+        assert ran.size() == 3 : ran;
+        assert !UpdateBatch.guard.on && UpdateBatch.failures == before + 1 : "the key is off after the batch";
     }
 
     private static byte[] FastTransform_bytes(String internal) { return FastTest.bytes(internal + ".class"); }

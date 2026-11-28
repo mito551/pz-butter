@@ -21,6 +21,21 @@ public final class PipePatches {
         public static void exit() { SepBatch.finish(); }
     }
 
+    /**
+     * DebugLogStream.printException, the four-argument one every exception print goes through: entityUpdateParallel takes an
+     * exception the game catches inside a task for that task's failure.
+     */
+    @Patch(className = "zombie.debug.DebugLogStream", methodName = "printException", strictMatch = true)
+    @Uses({"entityUpdateParallel"})
+    @On(Threads.Kind.ANY)
+    public static class Swallowed {
+        @Patch.OnEnter
+        public static void enter(@Patch.Argument(0) Throwable thrown, @Patch.Argument(1) String message, @Patch.Argument(2) String other,
+                @Patch.Argument(3) zombie.debug.LogSeverity severity) {
+            UpdateBatch.swallowed(thrown);
+        }
+    }
+
     /** The zombie post-update bucket: postupdateParallel runs the zombies' movement on the workers before the loop. */
     @Patch(className = "zombie.MovingObjectUpdateSchedulerUpdateBucket", methodName = "postupdate", strictMatch = true)
     @Uses({"postupdateParallel", "actionEvalParallel", "devActionEvalCheck", "animatorParallel"})
