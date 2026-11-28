@@ -26,7 +26,7 @@ public final class ActionBatch {
     static final Guard animGuard = new Guard("animatorParallel");
     static long animRan, animInline, animFailed, eventsDispatched;
     /** Impure callbacks the vanilla zombie animation sets read, snapshotted on the game thread for an animator task. Any other impure callback read on a task fails the task. */
-    static final String[] SNAP_KEYS = {"bHasTarget", "shouldSprint"};
+    static final String[] SNAP_KEYS = {"bHasTarget", "shouldSprint", "bMoving"};
     static final java.util.IdentityHashMap<Object, Object> SNAP = new java.util.IdentityHashMap<>();
 
     /** The animator task's own state (per thread). */
@@ -222,8 +222,8 @@ public final class ActionBatch {
             failures++;
             guard.fail(t);
         }
+        if (animGuard.on) { animated(a, count, ran); return; }   // it runs the tails and empties the queue itself
         try {
-            if (animGuard.on) { animated(a, count, ran); return; }
             for (int i = 0; i < count; i++) {
                 byte s = ran ? state[i] : 0;
                 if (s == OK) ok++; else if (s == BAILED) bailed++; else failed++;

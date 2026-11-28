@@ -40,7 +40,8 @@ final class ActionBatchTest {
             if (PostBatch.inTask()) ActionBatch.captureEvent(z, "layer", "track", "ev" + i + "b");
         }
         @Override public void restB(Object z) { rest.add(((int[]) z)[0] + ":B"); }
-        @Override public void tail(Object z) { tails.add(((int[]) z)[0]); }
+        @Override public void tail(Object z) { if (z == null) { emptyTails++; return; } tails.add(((int[]) z)[0]); }
+        int emptyTails;
         final List<Integer> tails = java.util.Collections.synchronizedList(new ArrayList<>());
         @Override public boolean armed(Object z) { return ((int[]) z)[0] % 6 != 1; }
         @Override public void snapshot(Object z) { snaps.add(((int[]) z)[0]); }
@@ -123,6 +124,7 @@ final class ActionBatchTest {
             assert f.snaps.contains(0) && !f.snaps.contains(1) : "only armed zombies are snapshotted: " + f.snaps;
             assert ActionBatch.SNAP.isEmpty() : "snapshots are dropped";
             assert f.tails.size() == queued : "the tails of all queued zombies, failed or not: " + f.tails.size() + " " + queued;
+            assert f.emptyTails == 0 : "the tails run once, not again on the emptied queue: " + f.emptyTails;
             assert ActionBatch.animFailed == 3 : "zombies 2, 8, 14: " + ActionBatch.animFailed;
         } finally { ActionBatch.access = null; ActionBatch.collecting = false; ActionBatch.dev = wasDev; ActionBatch.animGuard.on = wasAnim; FrameBatch.stopForTest(); LuaGate.resetForTest(); }
     }
