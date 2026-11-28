@@ -1,0 +1,6 @@
+name=PZ Butter fix: Paw Low Loot Guns
+id=PZButter_PLLootG
+versionMin=42.21
+require=\PLLootG
+description=Load-after patch for Paw Low Loot Guns (3AZYE). Its square handler only looks at containers and items on the ground, so it now runs only on squares that have either. Needs PZ Butter. Single player only.
+loadModAfter=PLLootG
