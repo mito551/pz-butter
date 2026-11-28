@@ -54,6 +54,7 @@ public final class SelfTest {
         HotSaveSlackTest.run();
         PhysicsStepTest.run();
         ShadowPrepTest.run();
+        LazyPoseTest.run();
         PoolStatsTest.run();
         LightReadTest.run();
         CullSortKeyTest.run();
