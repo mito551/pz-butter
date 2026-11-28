@@ -589,6 +589,23 @@ local function onLoadGridsquare(square)
     end
 end
 
+-- PZ Butter: BI-1 - chunk.wx/wy are Java fields, which Lua cannot read: take the position from a square.
+---@param chunk IsoChunk
+---@return number|nil, number|nil
+local function chunkPosition(chunk)
+    for z = chunk:getMinLevel(), chunk:getMaxLevel() do
+        for y = 0, CHUNK_SIZE - 1 do
+            for x = 0, CHUNK_SIZE - 1 do
+                local square = chunk:getGridSquare(x, y, z)
+                if square then
+                    return chunkIndexOf(square:getX()), chunkIndexOf(square:getY())
+                end
+            end
+        end
+    end
+    return nil, nil
+end
+
 -- PZ Butter: BI-1 - the per-chunk form of onLoadGridsquare (kept above, unregistered). The game fires
 -- LoadChunk once at the end of the same load that fired LoadGridsquare per square (IsoChunk.doLoadGridsquare:
 -- 886 per square, 1734 per chunk), so 64 x levels handler calls per chunk become one. The rooms come from the
@@ -601,8 +618,10 @@ local function onLoadChunk(chunk)
         return
     end
 
-    local chunkX = chunk.wx
-    local chunkY = chunk.wy
+    local chunkX, chunkY = chunkPosition(chunk)
+    if not chunkX then
+        return
+    end
 
     -- PZ Butter: BI-1 - one reused buffer, copied into a Lua array for the loop
     roomsBuffer = roomsBuffer or ArrayList.new()

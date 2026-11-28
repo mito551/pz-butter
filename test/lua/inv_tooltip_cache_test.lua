@@ -13,11 +13,18 @@ ISToolTipInv = { render = function() end } -- the guarded stock the file capture
 PZButter = { setting = function() return true end, invTooltipCache = nil }
 
 local measures = 0
+-- the game logs an error even for one caught by pcall, so a swallowed call to a missing method must fail here
+local realPcall, swallowed = pcall, {}
+function pcall(f, ...)
+    local r = { realPcall(f, ...) }
+    if not r[1] then swallowed[#swallowed + 1] = tostring(r[2]) end
+    return unpack(r)
+end
 local function item()
     return {
         getCondition = function() return 75.5 end,
         getWeight = function() return 1.25 end,
-        getFavorite = function() return false end,
+        isFavorite = function() return false end, -- InventoryItem has no getFavorite
         -- the game's own tooltip build: fills the tooltip with the real size
         DoTooltip = function(self, tip) measures = measures + 1 end,
     }
@@ -114,5 +121,8 @@ before = measures
 ISToolTipInv.render(ui(nil, item()))
 assert(measures == before, "with TooltipLib the stock render runs (the stub stock builds nothing)")
 TooltipLib = nil
+
+assert(#swallowed == 0, "no errors inside pcall: " .. tostring(swallowed[1]))
+
 
 print("inv_tooltip_cache_test: ok")
