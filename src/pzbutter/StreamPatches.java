@@ -32,6 +32,11 @@ public final class StreamPatches {
             HotSaveStages.guard.fail(t);
         }
         try {
+            HotSaveSlack.guard.arm();
+        } catch (Throwable t) {
+            HotSaveSlack.guard.fail(t);
+        }
+        try {
             hotsaveFlagGuard.on = Settings.enabled && Settings.num("hotsaveFlagIntervalSec", 0, 0, 600) > 0;
         } catch (Throwable t) {
             hotsaveFlagGuard.fail(t);
@@ -189,7 +194,7 @@ public final class StreamPatches {
     }
 
     @Patch(className = "zombie.GameWindow", methodName = "save")
-    @Uses({"hotsaveStaged"})
+    @Uses({"hotsaveStaged", "hotsaveSlack"})
     public static class HotSaveFullSave {
         @Patch.OnEnter
         public static void enter() { HotSaveStages.beforeFullSave(); }
@@ -226,7 +231,7 @@ public final class StreamPatches {
         boolean recalc = RecalcMemo.guard.on;
         boolean defer = RecalcDefer.guard.on;
         boolean stream = StreamWake.timing || StreamWake.guard.on;
-        boolean hotsave = hotsaveGuard.on || HotSaveStages.guard.on;
+        boolean hotsave = hotsaveGuard.on || HotSaveStages.guard.on || HotSaveSlack.guard.on;
         boolean light = LightRead.guard.on;
         if (!pacing && !veh && !recalc && !stream && !hotsave && !light && !defer) return;
         if (!streamStarted) {
@@ -239,6 +244,7 @@ public final class StreamPatches {
         if (defer && RecalcDefer.checked > 0) Log.say(RecalcDefer.line());   // totals since the start
         if (hotsave && ancillaryRan + ancillarySkipped > 0) Log.say("hotsave: " + ancillaryRan + " ancillary saves, " + ancillarySkipped + " skipped");
         if (HotSaveStages.runs > 0) Log.say(HotSaveStages.line());
+        if (HotSaveSlack.inSlack + HotSaveSlack.forced > 0) Log.say(HotSaveSlack.line());
         if (light && LightRead.passes > 0) Log.say("lightingReadParallel: " + LightRead.reads + " squares in " + LightRead.passes + " passes on " + FrameBatch.width() + " threads" + (LightRead.check ? "; check: " + LightRead.mismatches + " of " + LightRead.checked + " differ" : ""));
         if (pacing) {
             long j = ChunkPacer.joins;

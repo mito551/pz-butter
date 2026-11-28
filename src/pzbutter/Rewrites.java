@@ -20,6 +20,7 @@ final class Rewrites {
                 case "lightingBudget" -> Settings.enabled && Settings.num("lightingBudget", 0, 0, 1000) > 0 || Settings.flag("lightInfoChunkGate");
                 case "renderChunkTopUp" -> Settings.enabled && Settings.num(key, 0, 0, 100000) > 0;
                 case "lightingNewChunkBudget" -> Settings.enabled && Settings.num(key, 0, 0, 1000) > 0;
+                case "hotsaveStaged" -> Settings.flag(key) || Settings.flag("hotsaveSlack");   // one call-site swap serves both
                 case "puddleEarlyZ" -> Settings.flag("puddleEarlyZ") || Settings.flag("fogEarlyZ");
                 default -> Settings.flag(key);
             };

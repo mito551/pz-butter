@@ -305,7 +305,7 @@ StreamPatches.DeferFlush	devRecalcDeferCheck
 StreamPatches.DeferPointed	devRecalcDeferCheck
 StreamPatches.DeferWindow	devRecalcDeferCheck
 StreamPatches.HotSaveAncillary	hotsaveIntervalSec
-StreamPatches.HotSaveFullSave	hotsaveStaged
+StreamPatches.HotSaveFullSave	hotsaveSlack,hotsaveStaged
 StreamPatches.HotSaveInit	hotsaveFlagIntervalSec
 StreamPatches.Join	chunkHandoffDivisor,chunkHandoffFrameBudgetUs,spikeSpans
 StreamPatches.Poll	chunkHandoffDivisor,chunkHandoffFrameBudgetUs

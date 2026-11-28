@@ -51,6 +51,7 @@ public final class SelfTest {
         JvmJsonTest.run();
         ZbOrderTest.run();
         HotSaveStagesTest.run();
+        HotSaveSlackTest.run();
         PoolStatsTest.run();
         LightReadTest.run();
         CullSortKeyTest.run();

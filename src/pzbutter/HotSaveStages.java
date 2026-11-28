@@ -49,11 +49,10 @@ public final class HotSaveStages {
         return b.toString();
     }
 
-    /** In place of ChunkSaveWorker's invokeOnMainThread(task). */
     public static void invoke(Runnable stock) throws zombie.MainThreadQueueException {
         Runnable[] stages = guard.on ? gameStages() : null;
-        if (stages == null) zombie.MainThread.invokeOnMainThread(stock);
-        else run(stock, stages, zombie.MainThread::invokeOnMainThread);
+        if (stages != null) run(stock, stages, zombie.MainThread::invokeOnMainThread);
+        else HotSaveSlack.run(stock, zombie.MainThread::invokeOnMainThread);   // off: it is the stock call
     }
 
     /** Null when the game side cannot be reached: then the stock task runs. */
@@ -92,6 +91,11 @@ public final class HotSaveStages {
 
     /** Before GameWindow.save, on the game thread. */
     public static void beforeFullSave() {
+        try {
+            HotSaveSlack.drop();
+        } catch (Throwable t) {
+            HotSaveSlack.guard.fail(t);
+        }
         if (!buffered) return;
         buffered = false;
         abortedRuns++;
