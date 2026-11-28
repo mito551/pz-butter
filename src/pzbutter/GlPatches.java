@@ -258,7 +258,7 @@ public final class GlPatches {
     public static class BufferDataSize {
         @Patch.OnEnter
         public static void enter(@Patch.Argument(0) int a0, @Patch.Argument(1) long a1, @Patch.Argument(2) int a2) {
-            if (GlCounts.guard.on) { GlCounts.C[GlCounts.BUFDATA_CALLS]++; GlCounts.C[GlCounts.BUFDATA_BYTES] += a1; }
+            if (GlCounts.guard.on) GlCounts.C[GlCounts.BUFDATA_CALLS]++;   // size only: storage is allocated, nothing is uploaded
         }
     }
 

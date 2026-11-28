@@ -124,7 +124,7 @@ final class GpuTimer {
         if (ids == null) {
             if (!q.capable()) {
                 guard.on = false;
-                Log.say("bakeBudgetGpu: this driver has no timestamp queries (OpenGL 3.3 or GL_ARB_timer_query), key off");
+                Log.say("gpu timer (bakeBudgetGpu, gpuPstate, telemetry): this driver has no timestamp queries (OpenGL 3.3 or GL_ARB_timer_query), key off");
                 return;
             }
             ids = q.gen(segmentsOn ? RING * 4 : RING * 2);

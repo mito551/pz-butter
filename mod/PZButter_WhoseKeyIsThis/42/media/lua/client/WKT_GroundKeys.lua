@@ -8,7 +8,7 @@ do
         local n, line = 0, r:readLine()
         while line do n = n + #line; line = r:readLine() end
         r:close()
-        if n ~= 10252 then
+        if n ~= 11427 then
             print("[WKT_Perf] WARNING: WKT_GroundKeys.lua of Whose Key Is This? changed since WKT_Perf was built; regenerate WKT_Perf with tools/build_wkt.py")
         end
     end
@@ -56,6 +56,9 @@ Ground.entries = {}
 local sweeps = {}
 -- when the last sweep for a player began
 local started = {}
+-- 빈손으로 끝난 마지막 한 바퀴를 어디서 돌았는지. 여기서 움직이지 않는
+-- 동안은 느리게 돕니다.
+local idle = {}
 -- how far each label has faded in, per item
 local fade = {}
 
@@ -68,6 +71,12 @@ local MAX_LABELS = 10
 -- slice of a few hundred squares is small enough to disappear into a frame.
 local SWEEP_PERIOD_MS = 500
 local SLICES = 8
+
+-- 제자리에 선 채로 직전 한 바퀴가 아무것도 못 찾았을 때의 주기, 그리고
+-- "제자리"로 치는 거리. 서 있는 동안 바닥에 새 열쇠가 생기는 경우는
+-- 멀티에서 남이 떨구는 것 정도이고, 그때 글자가 최대 이만큼 늦게 뜹니다.
+local IDLE_PERIOD_MS = 2000
+local IDLE_MOVE = 1
 
 -- A label fades in over this long, and fades out over the last few tiles of
 -- the search range. Between them a key never pops in or out - which matters
@@ -136,28 +145,38 @@ local function sweepColumn(sweep, cell, playerNum, published)
 
     for y = sweep.py - span, sweep.py + span do
         local square = cell:getGridSquare(x, y, sweep.pz)
-        -- Only squares the character can actually see. Naming keys through
-        -- walls would make this a wallhack.
-        if square ~= nil and square:isCouldSee(playerNum) then
-            local objects = square:getWorldObjects()
-            if objects ~= nil then
-                for i = 1, objects:size() do
-                    local worldObj = objects:get(i - 1)
-                    local item = worldObj and worldObj:getItem() or nil
-                    if WKT.isKeyItem(item) and WKT.getKeyId(item) ~= -1
-                        and not WKT.isFound(item) then
-                        local dy = y + 0.5 - sweep.wy
-                        local entry = makeEntry(worldObj, item,
-                            math.sqrt(dx * dx + dy * dy))
-                        table.insert(sweep.found, entry)
 
-                        -- Announce it now rather than at the end of the
-                        -- sweep. Waiting would put the label up to half a
-                        -- second after you walked into range, which is
-                        -- exactly the lag this pacing is here to remove.
-                        if #published < MAX_LABELS and not alreadyListed(published, item) then
-                            table.insert(published, entry)
-                        end
+        --[[
+            싼 것부터 묻습니다. 바닥에 놓인 물건이 하나도 없는 칸이 거의
+            전부인데, 그런 칸에까지 시야 판정을 돌릴 이유가 없습니다.
+
+            원래는 순서가 반대였습니다. 시야 판정은 선을 그어 가로막힌 것이
+            있는지 보는 일이라 빈 목록의 길이를 묻는 것과는 비교가 안 되게
+            비쌉니다. 반경 30이면 한 바퀴에 2,800칸쯤 되고, 그중 물건이
+            놓인 칸은 손에 꼽습니다. 순서만 바꿔도 시야 판정이 그만큼
+            줄어듭니다. 보이는 것은 전과 똑같습니다.
+        ]]
+        local objects = square ~= nil and square:getWorldObjects() or nil
+        if objects ~= nil and objects:size() > 0
+            -- 벽 너머의 열쇠까지 읽어 주면 그건 투시입니다.
+            and square:isCouldSee(playerNum) then
+
+            for i = 1, objects:size() do
+                local worldObj = objects:get(i - 1)
+                local item = worldObj and worldObj:getItem() or nil
+                if WKT.isKeyItem(item) and WKT.getKeyId(item) ~= -1
+                    and not WKT.isFound(item) then
+                    local dy = y + 0.5 - sweep.wy
+                    local entry = makeEntry(worldObj, item,
+                        math.sqrt(dx * dx + dy * dy))
+                    table.insert(sweep.found, entry)
+
+                    -- Announce it now rather than at the end of the
+                    -- sweep. Waiting would put the label up to half a
+                    -- second after you walked into range, which is
+                    -- exactly the lag this pacing is here to remove.
+                    if #published < MAX_LABELS and not alreadyListed(published, item) then
+                        table.insert(published, entry)
                     end
                 end
             end

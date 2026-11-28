@@ -35,7 +35,7 @@ row("JvmJson", JvmJson::init),
         row("VblankLock", VblankLock::init),
         row("CursorLatch", CursorLatch::init),
         row("AimHold", AimHold::init),
-        row("status", () -> { Log.say("" + Settings.VERSION + ", enabled=" + Settings.enabled); Log.say("workers: " + Preload.status()); if (!FastTransform.status.isEmpty() && !FastTransform.status.values().stream().allMatch("off"::equals)) Log.say("fast: " + FastTransform.status); if (Settings.flag("devCensus")) Log.say("census: " + Census.status()); }),
+        row("status", () -> { Log.say("" + Settings.VERSION + ", enabled=" + Settings.enabled); Log.say("workers: " + Preload.status()); FastTransform.report("fast: "); if (Settings.flag("devCensus")) Log.say("census: " + Census.status()); }),
         row("LuaBudget", LuaBudget::init),
         row("LuaFast", LuaFast::init),
         row("LuaPattern", LuaPattern::init),
@@ -156,8 +156,7 @@ row("JvmJson", JvmJson::init),
         row("LuaPatches.flags", () -> { LuaPatches.uiLuaFast = Settings.flag("uiLuaFast"); LuaPatches.modOptionsFast = Settings.flag("modOptionsFast"); }),
         row("LuaGlobals", LuaGlobals::init),
         row("DistributionInsert", DistributionInsert::init),
-        row("SquareDefer", SquareDefer::init),
-        row("ViewpointPatches", ViewpointPatches::init));
+        row("SquareDefer", SquareDefer::init));
 
     /** Runs one init; on a Throwable logs one line and switches off every guard this call turned on. */
     static boolean run(String name, Runnable init) {
@@ -169,7 +168,9 @@ row("JvmJson", JvmJson::init),
         } catch (Throwable t) {
             try {
                 Log.say(name + ": init failed: " + t);
-                for (Guard g : Guard.ALL) if (g.on && !before.contains(g)) g.on = false;
+                for (Guard g : Guard.ALL) if (g.on && !before.contains(g)) {
+                    try { g.off(); } catch (Throwable ignored) { }   // one trip action failing must not keep the other guards on
+                }
             } catch (Throwable ignored) { }
             return false;
         }

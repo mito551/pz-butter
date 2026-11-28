@@ -124,10 +124,10 @@ GpuPatches.LinkProgram	bakeNoSync,bakeNoSyncCheck,gpuStats
 GpuPatches.RingRender	persistentVbo,gpuStats
 GpuPatches.SmartCalculate	smartTextureRelease,gpuStats
 GpuPatches.SpriteReuse	spriteDrawReuse
+GpuPatches.TcActive	texParamCache
 GpuPatches.TcBind	texParamCache
 GpuPatches.TcDelete	texParamCache
 GpuPatches.TcParam	texParamCache
-GpuPatches.TcParamIndie	texParamCache
 GpuPatches.UcInvoke	uniformCache
 GpuPatches.UcUse	uniformCache
 GpuPatches.UniformLocation	bakeNoSync,bakeNoSyncCheck,gpuStats
@@ -320,15 +320,6 @@ UiPatches.Update	uiTickStagger
 VehiclePatches.AnimationUpdate	vehicleAnimIdleSkip
 VehiclePatches.GloveBox	gloveBoxFix
 VehiclePatches.UpdateAnimationPlayer	vehicleAnimIdleSkip
-ViewpointPatches.BloodSnap	viewpointPartsSum
-ViewpointPatches.CardsInto	viewpointPartsSum
-ViewpointPatches.DaylightSnap	viewpointPartsSum
-ViewpointPatches.FlamesSnap	viewpointPartsSum
-ViewpointPatches.FloorPlansSnap	viewpointPartsSum
-ViewpointPatches.HeadlightsSnap	viewpointPartsSum
-ViewpointPatches.LightsSnap	viewpointPartsSum
-ViewpointPatches.ProfileParts	viewpointPartsSum
-ViewpointPatches.TorchesSnap	viewpointPartsSum
 WindGate.Observe	windGate
 WorldPatches.BuildingsInFront	gridStackInterval,roofHideDebounceFrames
 WorldPatches.ChunkPrepared	cutawayFast,bakeScheduler
