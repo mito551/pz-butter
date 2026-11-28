@@ -327,6 +327,9 @@ final class WovenJarTest {
             check(runs[0] == 0, "an unrelated key");
             JvmJson.afterUiWrite("aotUnsigned");
             check(runs[0] == 1, "the unsigned switch");
+            JvmJson.afterUiWrite("jvmJson");
+            JvmJson.afterUiWrite("aotCache");
+            check(runs[0] == 3, "the launcher editor and the AOT cache switch too: unticking undoes our entries for the next start");
             JvmFlags.recordCounted = false;
             check(JvmFlags.countRecord(0, JvmFlags.Aot.RECORD) == 1 && JvmFlags.countRecord(1, JvmFlags.Aot.RECORD) == 1,
                 "three rewrites in one recording launch are one attempt, not the three that switch the cache off");

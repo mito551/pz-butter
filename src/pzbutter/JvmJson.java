@@ -259,7 +259,7 @@ final class JvmJson {
 
     /** After an options-page write: these two must reach the launcher now, so that one restart gives the signed jar, or the training run. */
     static void afterUiWrite(String key) {
-        if ("aotUnsigned".equals(key) || "aotTraining".equals(key)) rewrite.run();
+        if ("jvmJson".equals(key) || "aotCache".equals(key) || "aotUnsigned".equals(key) || "aotTraining".equals(key)) rewrite.run();
     }
 
     /** At Main, and again after wovenJar saved a jar: one writer at a time, the later one wins. */
