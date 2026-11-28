@@ -71,7 +71,8 @@ The mod creates `~/Zomboid/PZButter.properties` on first start and reads it once
 | `zoomEase` | The zoom curve as a cubic Bézier `x1,y1,x2,y2`. Default `0.25,0.1,0.25,1.0` (CSS "ease"). Only with `zoomEaseMs`. |
 | `bakeScheduler` | Chunk texture redraws (cutaways, light, blood, redraws) are spread over frames under the budgets below; a waiting texture keeps its last picture. New chunks and object changes never wait. Off by default. |
 | `bakeFrameBudget` | With `bakeScheduler`: the most redraws that may wait their turn in one frame. Overdue ones always go. Default `8`. |
-| `bakeBudgetAdaptive` | With `bakeScheduler`: the budget halves after a frame over 90 % of the frame cap's time and grows by one under 60 %. Off by default. |
+| `bakeBudgetAdaptive` | With `bakeScheduler`: the budget halves after a frame over 90 % of the frame cap's time and grows by one after four frames in a row under 60 %. The frame's time is the longer of the game thread's and the render thread's. Off by default. |
+| `bakeFrameBudgetMin` | The lowest budget `bakeBudgetAdaptive` goes down to (default 2). |
 | `idleBakeBoost` | While the player stands still and bakes wait: the frame's bake budget grows by a few pairs until the waits stop, the player acts, or 45 s pass (then a 30 s rest). Off by default. |
 | `occlusionGrantedOnly` | With `bakeScheduler`: the hidden-behind-buildings check ignores textures that wait this frame. Off by default. |
 | `rebakeBudget` | With `bakeScheduler`: cutaway, tree and redraw redraws a frame. `0`: only `bakeFrameBudget` limits them. Default `4`. |

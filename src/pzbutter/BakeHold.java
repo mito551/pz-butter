@@ -164,16 +164,21 @@ final class BakeHold {
         return true;
     }
 
+    static final int CALM_FRAMES = 4;
+
     /**
-     * The budget for the next frame: halves after a frame over 90 % of the cap's time, grows by one under 60 %. An
-     * unknown cap (capMs <= 0) uses the maximum. Never below min(2, max).
+     * The budget for the next frame: halves after a frame over 90 % of the cap's time; grows by one only after
+     * {@link #CALM_FRAMES} frames in a row under 60 % (calm[p] counts them, so a load that dips for a frame or two does
+     * not move it). An unknown cap (capMs <= 0) uses the maximum. Never below min(floor, max).
      */
-    static int adaptive(int cur, int max, double stepMs, double capMs) {
-        if (capMs <= 0) return max;
+    static int adaptive(int cur, int max, int floor, double ms, double capMs, int[] calm, int p) {
+        if (capMs <= 0) { calm[p] = 0; return max; }
         int r = cur;
-        if (stepMs > 0.9 * capMs) r = Math.min(max, Math.max(2, cur / 2));
-        else if (stepMs < 0.6 * capMs) r = Math.min(max, cur + 1);
-        return Math.max(Math.min(2, max), r);
+        if (ms >= 0.6 * capMs) {
+            calm[p] = 0;
+            if (ms > 0.9 * capMs) r = cur / 2;
+        } else if (++calm[p] >= CALM_FRAMES) { calm[p] = 0; r = cur + 1; }
+        return Math.min(max, Math.max(floor, r));
     }
 
     /** A long frame step halves the strong-light cap for the next plan (0 stays "no cap"). */
@@ -226,7 +231,8 @@ final class BakeHold {
     static boolean adaptiveOn, occlusionGranted;
 
     private static final Budget[] budgets = new Budget[PLAYERS];
-    private static final int[] adaptiveTotal = new int[PLAYERS];
+    private static final int[] adaptiveTotal = new int[PLAYERS], adaptiveCalm = new int[PLAYERS];
+    private static int budgetFloor = 2;
     private static final long[] globalFrame = new long[PLAYERS];   // the frame in which the plan found a global light move
     static { for (int i = 0; i < PLAYERS; i++) budgets[i] = new Budget(); }
 
@@ -246,9 +252,11 @@ final class BakeHold {
         globalPct = Settings.num("lightingGlobalDeltaPct", 2, 0, 100);
         bloodMs = Settings.num("bloodRebakeCoalesceMs", 250, 0, 10000);
         adaptiveOn = Settings.flag("bakeBudgetAdaptive");
+        budgetFloor = Settings.num("bakeFrameBudgetMin", 2, 1, 256);
         occlusionGranted = Settings.flag("occlusionGrantedOnly");
         idleBoostOn = Settings.flag("idleBakeBoost");
         java.util.Arrays.fill(adaptiveTotal, frameBudget);
+        java.util.Arrays.fill(adaptiveCalm, 0);
         java.util.Arrays.fill(globalFrame, -1);
         states.clear();   // position-keyed entries must not leak across runs (the pooled instance never gave that for free)
         boolean want = Settings.flag("bakeScheduler");
@@ -258,6 +266,7 @@ final class BakeHold {
         }
         ChunkPatches.holdGuard.on = want && LightChecks.hasChunkHandles() && xoffH != null && yoffH != null;
         if (want && !ChunkPatches.holdGuard.on) Log.say("bakeScheduler off: game members not found");
+        GpuTimer.renderMode = ChunkPatches.holdGuard.on && adaptiveOn;
     }
 
     /**
@@ -544,7 +553,7 @@ final class BakeHold {
             for (int i = 0; i < n; i++) if (pCls[i] == STRONG) pCls[i] = LIGHT;
         }
         Budget b = budgets[p];
-        b.total = adaptiveOn ? (adaptiveTotal[p] = adaptive(adaptiveTotal[p], frameBudget, GpuTimer.loadMs(FrameClock.stepMs), capMs())) : frameBudget;
+        b.total = adaptiveOn ? (adaptiveTotal[p] = adaptive(adaptiveTotal[p], frameBudget, budgetFloor, GpuTimer.loadMs(FrameClock.stepMs), capMs(), adaptiveCalm, p)) : frameBudget;
         b.rebake = rebakeBudget;
         if (idleBoostOn) applyBoost(b, now, frame);
         b.strong = strongCap(strongBudget, FrameClock.stepMs, strongFrameMs);

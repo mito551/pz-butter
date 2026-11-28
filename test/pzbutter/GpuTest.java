@@ -76,6 +76,7 @@ final class GpuTest {
         gpuTimerIncompleteAndNotCapable();
         gpuTimerShimsGateOnThreadAndKey();
         gpuTimerInitNeedsAdaptive();
+        bakeLoadSeesRenderThread();
         gpuStatsLineCountsTheMinute();
         gpuStatsTickCadence();
         gpuShimsOffTouchNothing();
@@ -923,7 +924,7 @@ final class GpuTest {
         assert GpuTimer.loadMs(5.0) == 5.0;
         GpuTimer.guard.on = true; GpuTimer.bakeMode = true; GpuTimer.lastGpuMs = 12.5;
         assert GpuTimer.loadMs(5.0) == 12.5 && GpuTimer.loadMs(20.0) == 20.0;
-        assert BakeHold.adaptive(8, 8, GpuTimer.loadMs(5.0), 1000.0 / 120) == 4;   // a GPU-bound frame halves the bake budget
+        assert BakeHold.adaptive(8, 8, 2, GpuTimer.loadMs(5.0), 1000.0 / 120, new int[1], 0) == 4;   // a GPU-bound frame halves the bake budget
         GpuTimer.guard.on = false;
         assert GpuTimer.loadMs(5.0) == 5.0;                                        // key off: the game thread's step alone
         GpuTimer.resetForTest();
@@ -978,6 +979,24 @@ final class GpuTest {
         } finally {
             PresentLog.renderThread = was; GpuTimer.resetForTest();
         }
+    }
+
+    static void bakeLoadSeesRenderThread() {
+        GpuTimer.resetForTest();
+        GpuTimer.renderEnd(5_000_000);                                             // no acquire yet: no sample
+        assert GpuTimer.lastRenderMs == -1;
+        GpuTimer.renderMode = true;
+        GpuTimer.renderBegin(1_000_000);
+        GpuTimer.renderEnd(13_000_000);
+        assert GpuTimer.loadMs(5.0) == 12.0 && GpuTimer.loadMs(20.0) == 20.0;
+        GpuTimer.renderEnd(99_000_000);                                            // a swap without a new frame keeps the last sample
+        assert GpuTimer.lastRenderMs == 12.0;
+        GpuTimer.guard.on = true; GpuTimer.bakeMode = true; GpuTimer.lastGpuMs = 15.0;
+        assert GpuTimer.loadMs(5.0) == 15.0;                                       // the largest of the three, not their sum
+        GpuTimer.renderMode = false;
+        assert GpuTimer.loadMs(5.0) == 15.0;
+        GpuTimer.resetForTest();
+        assert GpuTimer.loadMs(5.0) == 5.0 && GpuTimer.lastRenderMs == -1 && !GpuTimer.renderMode;
     }
 
     static void gpuTimerInitNeedsAdaptive() {

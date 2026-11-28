@@ -540,10 +540,30 @@ final class ChunkTest {
     }
 
     static void adaptiveBudget() {
-        assert BakeHold.adaptive(8, 8, 15.5, 16.67) == 4 && BakeHold.adaptive(4, 8, 9.0, 16.67) == 5;
-        assert BakeHold.adaptive(2, 8, 16.0, 16.67) == 2 && BakeHold.adaptive(8, 8, 9.0, 16.67) == 8;
-        assert BakeHold.adaptive(5, 8, 12.0, 16.67) == 5 && BakeHold.adaptive(3, 8, 99, 0) == 8;
-        assert BakeHold.adaptive(1, 8, 12.0, 16.67) == 2 && BakeHold.adaptive(1, 1, 99, 16.67) == 1;   // never below min(2, max)
+        int[] calm = new int[2];
+        // over 90 %: halve, never below the floor, never above max
+        assert BakeHold.adaptive(8, 8, 2, 15.5, 16.67, calm, 0) == 4;
+        assert BakeHold.adaptive(2, 8, 2, 16.0, 16.67, calm, 0) == 2 && BakeHold.adaptive(8, 8, 6, 16.0, 16.67, calm, 0) == 6;
+        assert BakeHold.adaptive(1, 1, 2, 99, 16.67, calm, 0) == 1 && BakeHold.adaptive(3, 8, 2, 99, 0, calm, 0) == 8;
+        // under 60 %: grows by one only on the fourth frame in a row, then needs four more
+        int b = 4;
+        for (int i = 0; i < 3; i++) assert (b = BakeHold.adaptive(b, 8, 2, 9.0, 16.67, calm, 0)) == 4;
+        assert (b = BakeHold.adaptive(b, 8, 2, 9.0, 16.67, calm, 0)) == 5;
+        for (int i = 0; i < 3; i++) assert (b = BakeHold.adaptive(b, 8, 2, 9.0, 16.67, calm, 0)) == 5;
+        // one frame in the middle band restarts the count; the other player's count is its own
+        assert BakeHold.adaptive(5, 8, 2, 12.0, 16.67, calm, 0) == 5 && BakeHold.adaptive(5, 8, 2, 9.0, 16.67, calm, 0) == 5;
+        for (int i = 0; i < 3; i++) BakeHold.adaptive(5, 8, 2, 9.0, 16.67, calm, 1);
+        assert BakeHold.adaptive(5, 8, 2, 9.0, 16.67, calm, 1) == 6 && BakeHold.adaptive(5, 8, 2, 9.0, 16.67, calm, 0) == 5;
+        // a steady 70 % load never moves the budget; a load that alternates quiet and busy does not oscillate
+        b = 8; calm = new int[1];
+        for (int i = 0; i < 200; i++) assert (b = BakeHold.adaptive(b, 8, 2, 11.67, 16.67, calm, 0)) == 8;
+        b = 4; int changes = 0;
+        for (int i = 0; i < 200; i++) {
+            int n = BakeHold.adaptive(b, 8, 2, i % 3 == 2 ? 12.0 : 9.0, 16.67, calm, 0);
+            if (n != b) changes++;
+            b = n;
+        }
+        assert changes == 0 : changes;
     }
 
     static void strongCapHalves() {

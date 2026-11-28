@@ -17,6 +17,20 @@ final class GpuTimer {
     /** The last complete sample in ms, -1 before the first. */
     static volatile double lastGpuMs = -1;
 
+    /** True when the bake budget also reads the render thread's time (bakeScheduler + bakeBudgetAdaptive). */
+    static volatile boolean renderMode = false;
+    /** Acquire-to-swap of the last drawn frame in ms, -1 before the first. */
+    static volatile double lastRenderMs = -1;
+    private static long acquireNs;   // render thread
+
+    static void renderBegin(long now) { acquireNs = now; }
+
+    static void renderEnd(long now) {
+        if (acquireNs == 0) return;                      // a swap with no new frame (loading screen) keeps the last sample
+        lastRenderMs = (now - acquireNs) / 1e6;
+        acquireNs = 0;
+    }
+
     static final int RING = 4, LAG = 3;
 
     /** GL timestamp queries; the game uses LWJGL, tests a fake. */
@@ -161,10 +175,15 @@ final class GpuTimer {
         frameNo++;
     }
 
-    /** The load the bake budget reacts to: the larger of the game thread's step and the GPU's frame time, once there is one. */
+    /**
+     * The load the bake budget reacts to: the largest of the game thread's step, the render thread's acquire-to-swap
+     * (renderMode) and the GPU's frame time (bakeMode). The three overlap in time, so they are not added.
+     */
     static double loadMs(double stepMs) {
-        double g = lastGpuMs;
-        return (bakeMode && guard.on && g >= 0) ? Math.max(stepMs, g) : stepMs;
+        double ms = stepMs;
+        if (renderMode) ms = Math.max(ms, lastRenderMs);
+        if (bakeMode && guard.on) ms = Math.max(ms, lastGpuMs);
+        return ms;
     }
 
     static void resetForTest() {
@@ -175,6 +194,9 @@ final class GpuTimer {
     static void resetForTestKeepQueries() {
         guard.on = false;
         bakeMode = false;
+        renderMode = false;
+        lastRenderMs = -1;
+        acquireNs = 0;
         ids = null;
         frameNo = 0;
         inFrame = false;

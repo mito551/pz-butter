@@ -230,6 +230,7 @@ public final class DeliveryPatches {
             if (RenderIdle.guard.on) try { RenderIdle.park(RenderIdle.WAIT_NS); } catch (Throwable t) { RenderIdle.guard.fail(t); }
             return;
         }
+        if (GpuTimer.renderMode) GpuTimer.renderBegin(System.nanoTime());
         if (!FrameStamps.guard.on) return;
         try { FrameStamps.onAcquire(state); }
         catch (Throwable t) { FrameStamps.guard.fail(t); }
@@ -306,6 +307,7 @@ public final class DeliveryPatches {
         if (PresentLog.renderThread == null) PresentLog.renderThread = me;
         else if (PresentLog.renderThread != me) return;
         if (Telemetry.guard.on) try { Telemetry.swapBegin(); } catch (Throwable t) { Telemetry.guard.fail(t); }
+        if (GpuTimer.renderMode) GpuTimer.renderEnd(System.nanoTime());   // before the queue wait and the holds
         GpuPatches.onSwapBegin();
         if (GpuQueue.guard.on) try { GpuQueue.beforeSwap(); } catch (Throwable t) { GpuQueue.guard.fail(t); }
         if (SwapHold.guard.on) holdSwap();
@@ -522,7 +524,7 @@ public final class DeliveryPatches {
     }
 
     @Patch(className = "zombie.core.SpriteRenderer", methodName = "acquireStateForRendering")
-    @Uses({"renderIdleWait", "frameStartGate", "presentPacing", "cursorLatch", "driveLookSmooth"})
+    @Uses({"renderIdleWait", "frameStartGate", "presentPacing", "cursorLatch", "driveLookSmooth", "bakeBudgetAdaptive"})
     public static class Acquire {
         @Patch.OnEnter
         public static void enter() { onAcquireEnter(); }
@@ -674,7 +676,7 @@ public final class DeliveryPatches {
     }
 
     @Patch(className = "org.lwjglx.opengl.Display", methodName = "swapBuffers")
-    @Uses({"gpuMaxFrames", "gpuWaitAfterSwap", "presentPacing", "vblankLock", "frameStartGate", "reflexSleep", "vrrCap", "vsyncAdaptive", "vrr", "borderlessFullscreen", "persistentVbo", "bakeNoSync", "bakeBudgetGpu", "gpuPstate", "glCounters", "telemetryLevel", "spikeSpans", "renderPrewarm", "driveLookSmooth"})
+    @Uses({"gpuMaxFrames", "gpuWaitAfterSwap", "presentPacing", "vblankLock", "frameStartGate", "reflexSleep", "vrrCap", "vsyncAdaptive", "vrr", "borderlessFullscreen", "persistentVbo", "bakeNoSync", "bakeBudgetGpu", "bakeBudgetAdaptive", "gpuPstate", "glCounters", "telemetryLevel", "spikeSpans", "renderPrewarm", "driveLookSmooth"})
     @On(Threads.Kind.RENDER)
     public static class Swap {
         @Patch.OnEnter

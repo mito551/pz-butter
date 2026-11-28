@@ -142,7 +142,8 @@ final class Keys {
         r.key("zoomEase", TEXT, "0.25,0.1,0.25,1.0", CLIENT, false, "zoomEase: the zoom curve as a cubic Bezier x1,y1,x2,y2 (CSS \"ease\"); only with zoomEaseMs.");
         r.key("bakeScheduler", FLAG, "false", CLIENT, false, "bakeScheduler: chunk texture redraws are spread over frames under the budgets below; a waiting texture keeps its last picture. New chunks and object changes never wait.");
         r.key("bakeFrameBudget", NUM, "8", CLIENT, false, "bakeFrameBudget: with bakeScheduler, the most redraws that may wait their turn in one frame (overdue ones always go).");
-        r.key("bakeBudgetAdaptive", FLAG, "false", CLIENT, false, "bakeBudgetAdaptive: with bakeScheduler, the budget halves after a frame over 90 % of the frame cap's time and grows by one under 60 %.");
+        r.key("bakeBudgetAdaptive", FLAG, "false", CLIENT, false, "bakeBudgetAdaptive: with bakeScheduler, the budget halves after a frame over 90 % of the frame cap's time and grows by one after four frames in a row under 60 %. The frame's time is the longer of the game thread's and the render thread's.");
+        r.key("bakeFrameBudgetMin", NUM, "2", CLIENT, false, "bakeFrameBudgetMin: the lowest bake budget bakeBudgetAdaptive goes down to (1 to 256; bakeFrameBudget is the highest).");
         r.key("occlusionGrantedOnly", FLAG, "false", CLIENT, false, "occlusionGrantedOnly: with bakeScheduler, the hidden-behind-buildings check ignores textures that wait this frame.");
         r.key("idleBakeBoost", FLAG, "false", CLIENT, false, "idleBakeBoost: while the player stands still and bakes wait, the frame's bake budget grows by a few pairs until the waits stop, the player acts, or 45 s pass (then a 30 s rest).");
         r.key("rebakeBudget", NUM, "4", CLIENT, false, "rebakeBudget: with bakeScheduler, cutaway, tree and redraw redraws a frame (0 = only bakeFrameBudget limits them).");
