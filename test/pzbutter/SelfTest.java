@@ -87,6 +87,7 @@ public final class SelfTest {
         WorldIoTest.run();
         ChunkTest.run();
         ChunkSaveTest.run();
+        PathCaseTest.run();
         ModelTest.run();
         NetTest.run();
         TexTest.run();

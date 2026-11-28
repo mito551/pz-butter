@@ -187,6 +187,13 @@ public final class LoadPatches {
         }
     }
 
+    @Patch(className = "zombie.ZomboidFileSystem", methodName = "resolveRelativePath")
+    @Uses({"xmlPathCase"})
+    public static class ResolveRelativePath {
+        @Patch.OnExit(suppress = Throwable.class)
+        public static void exit(@Patch.Return(readOnly = false) String ret) { ret = PathCase.onResolved(ret); }
+    }
+
     @Patch(className = "zombie.characters.animals.AnimalDefinitions", methodName = "loadAnimalDefinitions")
     @Uses({"preloadAnimSets"})
     public static class AnimalDefinitionsLoad {

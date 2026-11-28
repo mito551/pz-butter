@@ -144,3 +144,4 @@ LuaGlobals
 DistributionInsert
 SquareDefer
 ChunkSave
+PathCase
