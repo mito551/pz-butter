@@ -254,6 +254,13 @@ final class JvmJson {
     static void register(java.util.function.Supplier<Edit> e) { EDITS.add(e); }
 
     private static Thread writer;
+    /** Seam for tests. */
+    static Runnable rewrite = JvmJson::init;
+
+    /** After an options-page write: switching the unsigned copy off must reach the launcher now, so one restart gives the signed jar. */
+    static void afterUiWrite(String key) {
+        if ("aotUnsigned".equals(key)) rewrite.run();
+    }
 
     /** At Main, and again after wovenJar saved a jar: one writer at a time, the later one wins. */
     static synchronized void init() {

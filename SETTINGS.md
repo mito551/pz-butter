@@ -4,6 +4,11 @@ Back to the [README](README.md).
 
 The mod creates `~/Zomboid/PZButter.properties` on first start and reads it once at game start. The master switch `enabled` is on by default. Each feature has its own default, chosen from measured gain and risk; each key is described in the file itself. At every start the file is brought up to date: new keys appear with their comments, your values are kept, and keys the mod no longer uses are kept at the end. The first such update saves the old file as `PZButter.properties.bak`.
 
+> [!CAUTION]
+> **Read before using `wovenJar` or `aotUnsigned` (both off by default).**
+> 1. **Before you remove PZ Butter or ZombieBuddy with `wovenJar` on, turn `wovenJar` off and start the game once. Otherwise the game will not start.** If that happens, delete `Zomboid/pzbutter/woven/woven.jar` or let Steam verify the game files.
+> 2. **`aotUnsigned` starts the game from a copy of its jar without the signature files, and the game then reports the jar as unverified.** To join servers with the stock game jar, turn `aotUnsigned` off (in-game options, or `PZButter.properties`) and restart. This also keeps the launcher from using `woven.jar`.
+
 | Key | What it does |
 |---|---|
 | `enabled` | Master switch. While it is `false`, the mod does nothing and the game runs stock. |

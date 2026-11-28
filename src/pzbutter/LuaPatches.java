@@ -222,6 +222,7 @@ public final class LuaPatches {
                     Object value = n > 1 ? frame.get(1) : null;
                     String r = Settings.setFromUi(key instanceof String s ? s : null,
                         value instanceof String s ? s : String.valueOf(value));
+                    if (key instanceof String s) JvmJson.afterUiWrite(s);
                     frame.push(Boolean.parseBoolean(r));
                     return 1;
                 }

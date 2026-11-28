@@ -7,6 +7,7 @@ local api = PZAPI and PZAPI.ModOptions
 if not api or not PZButter or not PZButter.setting or not PZButter.setFromUi or not PZButter.settingDefault then return end
 
 local KEYS = {
+	"aotUnsigned",
 	"animFolderMissing",
 	"animFolderScope",
 	"animTransformPool",
@@ -161,6 +162,7 @@ local KEYS = {
 
 -- The name each tick box shows, and what it does. The default is added from Java (settingDefault), so it stays correct.
 local TEXT = {
+	aotUnsigned = { "Unsigned game copy (untick to join servers)", "With the AOT cache, starts the game from a copy of its jar without the signature files, so Java can cache the game's classes. The game then reports its jar as unverified. Unticking writes the launcher at once, so one restart brings back the signed stock jar." },
 	animFolderMissing = { "Skip missing animation folders", "Mods without an animation folder no longer log an error for it." },
 	animFolderScope = { "Scan animation folders only where listed", "Each animation state folder is scanned only in mods that list that state. Fewer scans at startup." },
 	animTransformPool = { "Reuse model transform objects", "Reuses the 3D transform objects used for model and skin sizing instead of creating new ones." },
@@ -327,6 +329,12 @@ end
 table.sort(rows, function(a, b) return a.label < b.label end)
 
 local opts = PZAPI.ModOptions:create("PZButter", "Butter Smooth Frames")
+-- first on the page, large and red (user, 2026-11-28); the text panel reads these tags
+opts:addDescription(" <SIZE:large> <RGB:1,0.15,0.15> WARNING: READ BEFORE USING wovenJar OR aotUnsigned <LINE> "
+	.. "1. Before you remove PZ Butter or ZombieBuddy with wovenJar on, turn wovenJar off and start the game once. "
+	.. "Otherwise the game will not start. If that happens, delete Zomboid/pzbutter/woven/woven.jar or let Steam verify the game files. <LINE> "
+	.. "2. aotUnsigned starts the game without the game's signature, and the game then reports its jar as unverified. "
+	.. "To join servers with the stock game jar, untick it below and restart the game. <LINE> <RGB:1,1,1> <SIZE:medium> ")
 for _, row in ipairs(rows) do
 	local key = row.key
 	local option = opts:addTickBox(key, row.label, PZButter.setting(key), row.tip)

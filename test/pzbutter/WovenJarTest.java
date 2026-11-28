@@ -24,6 +24,7 @@ final class WovenJarTest {
         servedClassesAreNotRedefined();
         theLauncherEditTakesTheJar();
         aRealJvmServesAndFallsBack();
+        theUnsignedSwitchRewritesTheLauncherAtOnce();
         whatIsDumped();
         patchClassesFilteredWhenServed();
         weaversRunOnTheOriginalAndAreDiscarded();
@@ -313,6 +314,24 @@ final class WovenJarTest {
             out.add(jar.toString());
         }
         return String.join(java.io.File.pathSeparator, out);
+    }
+
+    /** Written only at the next start, switching the unsigned copy off would take two restarts to reach the signed jar. */
+    private static void theUnsignedSwitchRewritesTheLauncherAtOnce() {
+        Runnable stock = JvmJson.rewrite;
+        int[] runs = {0};
+        JvmJson.rewrite = () -> runs[0]++;
+        try {
+            JvmJson.afterUiWrite("frameLog");
+            check(runs[0] == 0, "an unrelated key");
+            JvmJson.afterUiWrite("aotUnsigned");
+            check(runs[0] == 1, "the unsigned switch");
+            JvmFlags.recordCounted = false;
+            check(JvmFlags.countRecord(0, JvmFlags.Aot.RECORD) == 1 && JvmFlags.countRecord(1, JvmFlags.Aot.RECORD) == 1,
+                "three rewrites in one recording launch are one attempt, not the three that switch the cache off");
+            JvmFlags.recordCounted = false;
+            check(JvmFlags.countRecord(1, JvmFlags.Aot.USE) == 1, "a use launch records nothing");
+        } finally { JvmJson.rewrite = stock; }
     }
 
     @Patch(className = "zombie.A", methodName = "m")

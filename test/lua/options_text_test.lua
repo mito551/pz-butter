@@ -1,15 +1,24 @@
 -- Butter Smooth Frames options page: every tick box has its own human name and a tooltip that states the default.
 local root = arg[0]:match("^(.*)/test/lua/[^/]+$") or "."
-local boxes = {}
-PZAPI = { ModOptions = { create = function() return { addTickBox = function(_, key, label, default, tip)
-    boxes[#boxes + 1] = { key = key, label = label, default = default, tip = tip }
-    return {}
-end } end } }
+local boxes, notes = {}, {}
+PZAPI = { ModOptions = { create = function() return {
+    addTickBox = function(_, key, label, default, tip)
+        boxes[#boxes + 1] = { key = key, label = label, default = default, tip = tip }
+        return {}
+    end,
+    addDescription = function(_, text) notes[#notes + 1] = { text = text, boxesBefore = #boxes } end,
+} end } }
 PZButter = { setting = function() return false end, setFromUi = function() return false end,
     settingDefault = function(key) return key == "enabled" or key == "limiterSleep" end }
 dofile(root .. "/mod/PZButter/42/media/lua/client/PZButter/Options.lua")
 
-assert(#boxes == 150, "tick box count: " .. #boxes)
+assert(#boxes == 151, "tick box count: " .. #boxes)
+-- the warning is the first thing on the page: large, red, and it names both hazards and the way out of each
+assert(#notes == 1 and notes[1].boxesBefore == 0, "one warning, above every tick box")
+local warn = notes[1].text
+for _, part in ipairs({ "<SIZE:large>", "<RGB:1,0", "WARNING", "wovenJar", "woven.jar", "ZombieBuddy", "will not start", "unverified", "join" }) do
+    assert(warn:find(part, 1, true), "warning lacks " .. part)
+end
 local names, seen = {}, {}
 for _, b in ipairs(boxes) do
     assert(b.label ~= b.key, "no human name for " .. b.key)

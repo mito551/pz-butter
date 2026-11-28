@@ -260,7 +260,7 @@ final class JvmFlags {
                 String[] st = Files.readString(state).split("\n");
                 if (st.length > 0 && st[0].equals(fp)) tries = st.length > 1 ? Integer.parseInt(st[1].trim()) : 0;
             }
-            if (running == Aot.RECORD) tries++;
+            tries = countRecord(tries, running);
             boolean fileOk = Files.isRegularFile(cache) && tries >= 0 && Files.isRegularFile(state) && Files.readString(state).startsWith(fp);
             boolean ok = cacheGood(fileOk, running, running == Aot.USE ? sharingOn() : null);
             if (fileOk && !ok) Log.say("aotCache: this launch ran without the cache (the JVM rejected it), recording again");
@@ -277,4 +277,13 @@ final class JvmFlags {
     }
 
     static final int MAX_RECORDS = 3;
+
+    static boolean recordCounted;
+
+    /** One recording launch is one attempt, however often the launcher is rewritten in it. */
+    static synchronized int countRecord(int tries, Aot running) {
+        if (running != Aot.RECORD || recordCounted) return tries;
+        recordCounted = true;
+        return tries + 1;
+    }
 }
