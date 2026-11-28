@@ -146,3 +146,4 @@ SquareDefer
 ChunkSave
 PathCase
 MeshFree
+LoaderMips

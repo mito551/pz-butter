@@ -58,6 +58,16 @@ public final class LoadPatches {
         catch (Throwable t) { FileKnobs.guard.fail(t); return false; }
     }
 
+    @Patch(className = "zombie.core.textures.TextureIDAssetManager", methodName = "startLoading")
+    @Uses({"mipsOnLoader"})
+    public static class TextureStartLoading {
+        @Patch.OnEnter
+        public static void enter(@Patch.Argument(0) Object asset) {
+            try { LoaderMips.onStartLoading(asset); }
+            catch (Throwable t) { LoaderMips.guard.fail(t); }
+        }
+    }
+
     @Patch(className = "zombie.core.textures.TextureIDAssetManager", methodName = "waitFileTask")
     @Uses({"textureBufferMb"})
     public static class WaitFileTask {
@@ -178,11 +188,14 @@ public final class LoadPatches {
     }
 
     @Patch(className = "zombie.asset.FileTask_LoadImageData", methodName = "call")
-    @Uses({"texCompress"})
+    @Uses({"texCompress", "mipsOnLoader"})
     public static class FileTaskLoadImageDataCall {
         @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
-        public static void exit(@Patch.Return Object ret) {
-            try { TexCompress.onImageExit(ret); }
+        public static void exit(@Patch.This Object self, @Patch.Return Object ret) {
+            boolean mips = false;
+            try { mips = LoaderMips.onImageExit(self, ret); }
+            catch (Throwable t) { LoaderMips.guard.fail(t); }
+            try { TexCompress.onImageExit(ret, mips); }
             catch (Throwable t) { TexCompress.guard.fail(t); }
         }
     }

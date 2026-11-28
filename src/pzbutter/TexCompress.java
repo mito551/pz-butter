@@ -128,9 +128,11 @@ public final class TexCompress {
     static boolean packMips(int flags) { return (flags & 64) != 0 && (flags & 16) == 0; }
 
     /** OnExit of FileTask_LoadImageData.call(): ret is the ImageData. */
-    public static void onImageExit(Object ret) {
+    public static void onImageExit(Object ret, boolean mips) {
         if (!wouldCompressImage()) return;
-        encode(ret, false);   // raw base; the TextureID's flags are known only at upload, where onGenerateEnter checks the path
+        // mips: mipsOnLoader built the chain, so its levels are final. Else the raw base: the TextureID's flags are known only
+        // at upload, where onGenerateEnter checks the path.
+        encode(ret, mips);
     }
 
     private static int reflectFlags(Object task) {
