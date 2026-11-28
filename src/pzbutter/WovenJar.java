@@ -404,11 +404,11 @@ public final class WovenJar {
         return null;
     }
 
-    /** Every setting line but the check key's, which changes no class. */
+    /** Every setting line but two that change no class: the check key, and the training key, which a training run unticks itself. */
     private static String settingsHash(Path p) throws Exception {
         var sha = MessageDigest.getInstance("SHA-256");
         for (String line : Files.readAllLines(p, StandardCharsets.ISO_8859_1))
-            if (!line.startsWith("#") && !line.isBlank() && !line.startsWith("devWovenCheck="))
+            if (!line.startsWith("#") && !line.isBlank() && !line.startsWith("devWovenCheck=") && !line.startsWith("aotTraining="))
                 sha.update((line.strip() + "\n").getBytes(StandardCharsets.ISO_8859_1));
         return HexFormat.of().formatHex(sha.digest());
     }

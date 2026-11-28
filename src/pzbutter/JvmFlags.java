@@ -264,6 +264,7 @@ final class JvmFlags {
             boolean fileOk = Files.isRegularFile(cache) && tries >= 0 && Files.isRegularFile(state) && Files.readString(state).startsWith(fp);
             boolean ok = cacheGood(fileOk, running, running == Aot.USE ? sharingOn() : null);
             if (fileOk && !ok) Log.say("aotCache: this launch ran without the cache (the JVM rejected it), recording again");
+            ok = usableWhileTraining(ok, Settings.flag("aotTraining"), running);
             if (ok && running == Aot.USE) tries = 0;
             Files.writeString(state, fp + "\n" + tries);
             if (!ok) { try { Files.deleteIfExists(cache); } catch (java.io.IOException io) { /* mapped on Windows: the next loose launch deletes it */ } }
@@ -277,6 +278,11 @@ final class JvmFlags {
     }
 
     static final int MAX_RECORDS = 3;
+
+    /** A waiting training run needs a recording launch, so outside one a good cache is given up. */
+    static boolean usableWhileTraining(boolean ok, boolean waiting, Aot running) {
+        return ok && !(waiting && running != Aot.RECORD);
+    }
 
     static boolean recordCounted;
 

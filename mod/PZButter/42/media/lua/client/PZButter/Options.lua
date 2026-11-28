@@ -7,6 +7,7 @@ local api = PZAPI and PZAPI.ModOptions
 if not api or not PZButter or not PZButter.setting or not PZButter.setFromUi or not PZButter.settingDefault then return end
 
 local KEYS = {
+	"aotTraining",
 	"aotUnsigned",
 	"animFolderMissing",
 	"animFolderScope",
@@ -162,6 +163,7 @@ local KEYS = {
 
 -- The name each tick box shows, and what it does. The default is added from Java (settingDefault), so it stays correct.
 local TEXT = {
+	aotTraining = { "Training run on the next start (new throwaway world)", "Runs once, and needs jvmJson and aotCache in PZButter.properties. A launch that records the Java cache creates a new world, plays it by itself for about 4 minutes (walking, saving, crafting, driving, a horde) and quits. None of your saves is opened. Delete the PZButterTraining world from the load list afterwards. Do not press anything during the run." },
 	aotUnsigned = { "Unsigned game copy (untick to join servers)", "With the AOT cache, starts the game from a copy of its jar without the signature files, so Java can cache the game's classes. The game then reports its jar as unverified. Unticking writes the launcher at once, so one restart brings back the signed stock jar." },
 	animFolderMissing = { "Skip missing animation folders", "Mods without an animation folder no longer log an error for it." },
 	animFolderScope = { "Scan animation folders only where listed", "Each animation state folder is scanned only in mods that list that state. Fewer scans at startup." },

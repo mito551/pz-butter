@@ -257,9 +257,9 @@ final class JvmJson {
     /** Seam for tests. */
     static Runnable rewrite = JvmJson::init;
 
-    /** After an options-page write: switching the unsigned copy off must reach the launcher now, so one restart gives the signed jar. */
+    /** After an options-page write: these two must reach the launcher now, so that one restart gives the signed jar, or the training run. */
     static void afterUiWrite(String key) {
-        if ("aotUnsigned".equals(key)) rewrite.run();
+        if ("aotUnsigned".equals(key) || "aotTraining".equals(key)) rewrite.run();
     }
 
     /** At Main, and again after wovenJar saved a jar: one writer at a time, the later one wins. */

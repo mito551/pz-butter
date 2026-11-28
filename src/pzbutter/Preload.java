@@ -78,6 +78,7 @@ final class Preload {
         try {
             Settings.load();
             WovenJar.preInit();   // before any transformer or game class
+            Training.preInit();   // before ZombieBuddy collects patches: a training run arms the dev scene hooks
             BootSampler.start(Thread.currentThread());
             try { ZbTransform.install(ZbAccess.instrumentation()); }
             catch (Throwable t) { try { Log.say("zbTransform install " + t); } catch (Throwable ignored) {} }
