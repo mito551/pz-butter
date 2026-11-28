@@ -188,6 +188,22 @@ local mineLog = keySet(EVAL_LOG)
 assert(mineLog == origLog, "per-chunk call set equals the per-square one: " .. mineLog .. " vs " .. origLog)
 assert(#placed == #origPlaced, "same placements as the original, got " .. #placed)
 
+-- B42 room and building IDs exceed 2^53: neighbouring ones reach Lua as the same number. Two such rooms
+-- are still two rooms.
+spanDef.getID = function() return 2 ^ 53 end
+upperDef.getID = function() return 2 ^ 53 end
+EVAL_LOG = {}
+Events = freshEvents()
+SpawnEngine = nil
+placed = {}
+loadFile(MINE)
+SpawnEngine.register(spec())
+for _, c in pairs({ chunks.A, chunks.B }) do
+    for _, fn in ipairs(Events.LoadChunk.cbs) do fn(c) end
+end
+assert(keySet(EVAL_LOG) == origLog, "equal-looking IDs: every room still evaluated, got " .. keySet(EVAL_LOG))
+assert(#placed == #origPlaced, "equal-looking IDs: same placements, got " .. #placed .. " want " .. #origPlaced)
+
 -- client: nothing registered at all
 CLIENT = true
 Events = freshEvents()
