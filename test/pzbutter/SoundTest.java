@@ -156,7 +156,30 @@ final class SoundTest {
         assert SoundTick.gateOpen(1, 0) && SoundTick.gateOpen(2, 1);
     }
 
+    /** Plan 33 H4 beat: silent zombies are positioned at sound start, and only once that hook is known to run. */
+    static void lazyPosition() {
+        boolean lazy = SoundTick.lazy, seen = SoundTick.playHookSeen;
+        try {
+            SoundTick.lazy = false; SoundTick.playHookSeen = true;
+            assert SoundTick.positionSkipped();                        // off: every skipped zombie is positioned
+            SoundTick.lazy = true; SoundTick.playHookSeen = false;
+            assert SoundTick.positionSkipped();                        // on, but no sound has gone through the hook yet
+            SoundTick.playHookSeen = true;
+            assert !SoundTick.positionSkipped();
+        } finally { SoundTick.lazy = lazy; SoundTick.playHookSeen = seen; }
+        // every method of the character emitter that starts a sound has a holder
+        java.util.Set<String> held = new java.util.TreeSet<>(), starts = new java.util.TreeSet<>();
+        for (Class<?> c : SoundPatches.class.getDeclaredClasses()) {
+            me.zed_0xff.zombie_buddy.Patch p = c.getAnnotation(me.zed_0xff.zombie_buddy.Patch.class);
+            if (p != null && p.className().equals("zombie.characters.CharacterSoundEmitter")) held.add(p.methodName());
+        }
+        for (java.lang.reflect.Method m : zombie.characters.CharacterSoundEmitter.class.getDeclaredMethods())
+            if (m.getName().startsWith("play")) starts.add(m.getName());
+        assert held.equals(starts) : held + " " + starts;
+    }
+
     static void idleSkipNeverSkipsQueuedSound() {
+        lazyPosition();
         assert SoundTick.skipEmitter(true, true);
         assert !SoundTick.skipEmitter(true, false);   // a queued or playing sound: full path, parameters fresh before tick
     }

@@ -290,6 +290,10 @@ SoundPatches.FliesUpdate	fliesToggleFix
 SoundPatches.LimiterInit	audioLimiter
 SoundPatches.ObjectEmittersUpdate	soundTickHz
 SoundPatches.ParameterUpdate	soundTickHz
+SoundPatches.PlayFootsteps	emitterIdleSkip,emitterLazyPosition
+SoundPatches.PlaySound	emitterIdleSkip,emitterLazyPosition
+SoundPatches.PlaySoundImpl	emitterIdleSkip,emitterLazyPosition
+SoundPatches.PlayVocals	emitterIdleSkip,emitterLazyPosition
 SoundPatches.WorldUpdate	worldSoundCleanupFast
 SoundPatches.ZoneAdded	soundZoneCache
 SoundPatches.ZoneRemoved	soundZoneCache

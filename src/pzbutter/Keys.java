@@ -103,6 +103,7 @@ final class Keys {
         r.free("#\n# Sound.");
         r.key("soundTickHz", NUM, "0", CLIENT, false, "soundTickHz: ambience and zombie sound parameters refresh at this rate (0 = stock; 60 refreshes them at 60 Hz).");
         r.key("emitterIdleSkip", FLAG, "false", CLIENT, false, "emitterIdleSkip: a silent zombie skips its sound parameters and emitter ticks.");
+        r.key("emitterLazyPosition", FLAG, "false", CLIENT, false, "emitterLazyPosition: with emitterIdleSkip, a silent zombie's sound source is moved to the zombie when a sound starts instead of on every update.");
         r.key("worldSoundCleanupFast", FLAG, "false", CLIENT, false, "worldSoundCleanupFast: world sounds are cleaned up by visiting only the chunks whose sounds expire now, and the same sounds are heard.");
         r.key("hearingHoist", FLAG, "false", CLIENT, false, "hearingHoist: zombies pick the loudest sound they hear with less repeated work, and the same sound is picked.");
         r.key("worldSoundFast", FLAG, "false", CLIENT, false, "worldSoundFast: fish scaring is worked out once per game minute for each sound position, so repeated sounds cost less.");

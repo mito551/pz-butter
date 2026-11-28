@@ -58,9 +58,51 @@ public final class SoundPatches {
                 return false;
             }
             if (!idleOn || !SoundTick.skipEmitter(zombie, zombie && e.isClear())) return false;
-            e.set(c.getX(), c.getY(), c.getZ());
+            if (SoundTick.positionSkipped()) e.set(c.getX(), c.getY(), c.getZ());
             return true;
         } catch (Throwable t) { (idleOn ? idleGuard : tickGuard).fail(t); return false; }
+    }
+
+    private static final java.lang.invoke.VarHandle OWNER =
+        Game.field(zombie.characters.BaseCharacterSoundEmitter.class, "character", IsoGameCharacter.class);
+
+    /** A CharacterSoundEmitter sound start: puts a zombie's sound source where the zombie is (emitterLazyPosition). */
+    public static void onPlayStart(Object emitter) {
+        if (!SoundTick.lazy || !idleGuard.on) return;
+        try {
+            BaseCharacterSoundEmitter e = (BaseCharacterSoundEmitter) emitter;
+            IsoGameCharacter c = (IsoGameCharacter) OWNER.get(e);
+            if (c instanceof IsoZombie) e.set(c.getX(), c.getY(), c.getZ());
+            SoundTick.playHookSeen = true;
+        } catch (Throwable t) { SoundTick.lazy = false; idleGuard.fail(t); }   // back to positioning on every update, for good
+    }
+
+    @Patch(className = "zombie.characters.CharacterSoundEmitter", methodName = "playVocals")
+    @Uses({"emitterIdleSkip", "emitterLazyPosition"})
+    public static class PlayVocals {
+        @Patch.OnEnter
+        public static void enter(@Patch.This Object self) { onPlayStart(self); }
+    }
+
+    @Patch(className = "zombie.characters.CharacterSoundEmitter", methodName = "playFootsteps")
+    @Uses({"emitterIdleSkip", "emitterLazyPosition"})
+    public static class PlayFootsteps {
+        @Patch.OnEnter
+        public static void enter(@Patch.This Object self) { onPlayStart(self); }
+    }
+
+    @Patch(className = "zombie.characters.CharacterSoundEmitter", methodName = "playSound")
+    @Uses({"emitterIdleSkip", "emitterLazyPosition"})
+    public static class PlaySound {
+        @Patch.OnEnter
+        public static void enter(@Patch.This Object self) { onPlayStart(self); }
+    }
+
+    @Patch(className = "zombie.characters.CharacterSoundEmitter", methodName = "playSoundImpl")
+    @Uses({"emitterIdleSkip", "emitterLazyPosition"})
+    public static class PlaySoundImpl {
+        @Patch.OnEnter
+        public static void enter(@Patch.This Object self) { onPlayStart(self); }
     }
 
     /** updateEmitter entry: emitterDefer's queueing on a batch task first (the join runs the idle skip once, on the game thread), else the idle skip. */
