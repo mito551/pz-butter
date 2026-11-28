@@ -1,6 +1,6 @@
 --[[
     PZ Butter fix: Wind Sway WS-2 (needs PZ Butter; does nothing without it). Auto-tunes treeDetail
-    from the GPU timer: PZButter.gpu.overTarget (read live) steps the detail down one level after
+    from the GPU timer: PZButter.gpuOverTarget() (asked each second) steps the detail down one level after
     5 s over target and back up, to the user's own setting at most, after 10 s under it.
     The user's saved option is never written.
 ]]
@@ -8,7 +8,7 @@ local function ready()
     return WindSway and type(WindSway.syncToJava) == "function"
        and WindSway.treeDetailOpt and WindSway.treeDetailOpt.getValue
        and WindSwayMod and WindSwayMod.setTreeDetail
-       and PZButter and PZButter.gpu and PZButter.gpu.overTarget ~= nil
+       and PZButter and type(PZButter.gpuOverTarget) == "function"
 end
 
 local treeDetailLevels = { 2, 1, 0 }  -- Java levels High/Medium/Low (matches WindSway_Options)
@@ -44,7 +44,7 @@ local function tick()
         overStart, underStart = nil, nil
     end
 
-    if PZButter.gpu.overTarget == true then
+    if PZButter.gpuOverTarget() == true then
         underStart = nil
         if not overStart then overStart = now end
         if now - overStart >= OVER_MS and appliedJava > 0 then
