@@ -6,8 +6,6 @@ import java.lang.classfile.ClassTransform;
 import java.lang.classfile.CodeBuilder;
 import java.lang.classfile.CodeElement;
 import java.lang.classfile.CodeModel;
-import java.lang.classfile.Opcode;
-import java.lang.classfile.instruction.FieldInstruction;
 import java.lang.classfile.instruction.InvokeInstruction;
 import java.lang.constant.ClassDesc;
 import java.lang.constant.ConstantDescs;
@@ -235,18 +233,21 @@ public final class LightRead {
         ClassModel m = ClassFile.of().parse(classFile);
         if (!m.thisClass().asInternalName().equals(SQUARE)) return null;
         int rooms = 0, meta = 0, scratch = 0;
+        var count = scratchRead();
         for (var x : m.methods()) {
             if (x.methodName().equalsString("<clinit>")) continue;
             for (CodeElement e : x.code().map(CodeModel::elementList).orElse(java.util.List.of())) {
                 if (e instanceof InvokeInstruction i && isRoom(i)) rooms++;
                 if (e instanceof InvokeInstruction i && isMeta(i)) meta++;
-                if (e instanceof FieldInstruction f && isScratch(f)) scratch++;
+                if (count.at(e)) scratch++;
             }
         }
         if (rooms == 0 || meta == 0 || scratch == 0) return null;
+        var read = scratchRead();
         return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> !x.methodName().equalsString("<clinit>"),
             (CodeBuilder cb, CodeElement e) -> {
+                boolean scratchDone = read.at(e);
                 if (e instanceof InvokeInstruction i && isRoom(i))
                     cb.invokestatic(SELF, "roomSeen", MethodTypeDesc.of(ConstantDescs.CD_void, ISQ, ConstantDescs.CD_int));
                 else if (e instanceof InvokeInstruction i && isMeta(i))
@@ -255,8 +256,7 @@ public final class LightRead {
                     cb.invokestatic(SELF, "lighting", i.typeSymbol());
                 else {
                     cb.with(e);
-                    if (e instanceof FieldInstruction f && isScratch(f))
-                        cb.invokestatic(SELF, "ints", MethodTypeDesc.ofDescriptor("([I)[I"));
+                    if (scratchDone) cb.invokestatic(SELF, "ints", MethodTypeDesc.ofDescriptor("([I)[I"));
                 }
             }));
     }
@@ -273,9 +273,8 @@ public final class LightRead {
         return i.owner().asInternalName().equals("zombie/iso/LightingJNI") && i.name().stringValue().equals("getSquareLighting");
     }
 
-    private static boolean isScratch(FieldInstruction f) {
-        return f.opcode() == Opcode.GETSTATIC && f.owner().asInternalName().equals(SQUARE) && f.name().stringValue().equals("lightInts");
-    }
+    /** The lightInts read: the stock getstatic, or (frame workers on) the per-thread Scratch.get WorkerTransform left in its place. */
+    private static WorkerTransform.StaticRead scratchRead() { return new WorkerTransform.StaticRead(SQUARE, "lightInts", "[I"); }
 
     /** FBORenderCell.updateChunkLevelLighting's one cacheLightInfo call goes to the queue. Null unless there is exactly one. */
     static byte[] rewriteLoop(byte[] classFile, ClassLoader loader) {
