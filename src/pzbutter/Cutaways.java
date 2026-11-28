@@ -368,19 +368,45 @@ final class Cutaways {
     static final int MAX_PLAYERS = 4;
 
     /**
-     * Per ChunkLevelData (cutawayFast): bit p of fresh is set when player p's mask is current, box holds the box
-     * (gx1, gy1, gx2, gy2 at 4p) it was computed for, and truth[p] is the true 64-bit mask (bit i = square i). Stock keeps
-     * only the squares inside its box, so a mask replays only for that same box. occludingSquares is lossy (see lossy),
-     * so the replay reads truth, never the stored field.
+     * Per ChunkLevelData (cutawayFast): bit p of fresh is set while player p's mask is current. truth[p] is the 64-bit
+     * occluder mask (bit i = square i) without the on-screen box; replay clips it to the box of that call. stored[p] is
+     * the field value this key or stock last left, and wx/wy the chunk the mask was computed in: another value in the
+     * field (removeFromWorld zeroes it) or another chunk means recompute. occludingSquares is lossy (see lossy), so the
+     * replay reads truth, never the field.
      */
     static final class Fast {
         int fresh;
-        final int[] box = new int[4 * MAX_PLAYERS];
-        final long[] truth = new long[MAX_PLAYERS];
+        final long[] truth = new long[MAX_PLAYERS], stored = new long[MAX_PLAYERS];
+        final int[] wx = new int[MAX_PLAYERS], wy = new int[MAX_PLAYERS];
     }
 
-    /** Identity-keyed and weak: ChunkLevelData does not override equals or hashCode. Game thread only. */
+    /** The field the cutawayFast rewrite adds to ChunkLevelData; null when the class lacks it (then the table). */
+    private static java.lang.invoke.VarHandle field;
+    private static boolean looked;
+
+    /** Resolved from the first live level, so this class never loads ChunkLevelData ahead of the transformer. */
+    private static java.lang.invoke.VarHandle field(Class<?> c) {
+        if (!looked) {
+            looked = true;
+            try { field = java.lang.invoke.MethodHandles.privateLookupIn(c, java.lang.invoke.MethodHandles.lookup()).findVarHandle(c, "pzb$cut", Object.class); }
+            catch (Throwable t) { field = null; }
+        }
+        return field;
+    }
+
+    /** Without the field. Identity-keyed and weak: ChunkLevelData does not override equals or hashCode. Game thread only. */
     static final WeakHashMap<Object, Fast> fastTable = new WeakHashMap<>();
+
+    private static Fast fastOf(Object d) {
+        java.lang.invoke.VarHandle h = field(d.getClass());
+        return h != null ? (Fast) (Object) h.get(d) : fastTable.get(d);
+    }
+
+    private static void keep(Object d, Fast f) {
+        java.lang.invoke.VarHandle h = field(d.getClass());
+        if (h != null) h.set(d, (Object) f);
+        else fastTable.put(d, f);
+    }
 
     /**
      * The field stock stores for a true mask: each set bit i is shifted as an int (1 << i, so the shift count is i & 31)
@@ -392,20 +418,17 @@ final class Cutaways {
     }
 
     /**
-     * Stock's per-square test for a finished compute, copied from calculateOccludingSquares in its order: the square
-     * exists, lies in the box after the 3z shift, shouldRenderSquare(p), and has a vision bit or no square below.
-     * Stock's loop does not change the squares, so the same test at its exit gives the bits stock stored.
+     * Stock's per-square test for a finished compute, copied from calculateOccludingSquares in its order, without the box:
+     * the square exists, shouldRenderSquare(p) (pure), and has a vision bit or no square below. Stock's loop does not
+     * change the squares, so at its exit this gives, inside the box, the bits stock stored.
      */
-    static long truthOf(FBORenderCutaways.ChunkLevelData d, int p, int gx1, int gy1, int gx2, int gy2) {
+    static long truthOf(FBORenderCutaways.ChunkLevelData d, int p) {
         IsoChunk chunk = d.levelsData.chunk;
         IsoGridSquare[] squares = chunk.getSquaresForLevel(d.level);
         long t = 0;
         for (int i = 0; i < CHUNK * CHUNK; i++) {
             IsoGridSquare sq = squares[i];
-            if (sq == null) continue;
-            int dx = sq.x - 3 * sq.z - gx1, dy = sq.y - 3 * sq.z - gy1;
-            if (dx < 0 || dy < 0 || dx > gx2 - gx1 || dy > gy2 - gy1) continue;
-            if (!d.shouldRenderSquare(p, sq)) continue;
+            if (sq == null || !d.shouldRenderSquare(p, sq)) continue;
             if (!sq.getVisionMatrix(0, 0, -1) && chunk.getGridSquare(i % CHUNK, i / CHUNK, sq.z - 1) != null) continue;
             t |= 1L << i;
         }
@@ -417,31 +440,33 @@ final class Cutaways {
      * passed through stock's box check and cell index (x - 3z - gx1, y - 3z - gy1, index dx + dy*w) and raised to z.
      * w is the grid width, gx2 - gx1 + 1.
      */
-    static void replay(long mask, int wx, int wy, int z, int gx1, int gy1, int gx2, int gy2, int w, int[] grid) {
+    static long replay(long mask, int wx, int wy, int z, int gx1, int gy1, int gx2, int gy2, int w, int[] grid) {
         int ox = wx * CHUNK - 3 * z - gx1;
         int oy = wy * CHUNK - 3 * z - gy1;
         int bw = gx2 - gx1, bh = gy2 - gy1;
+        long in = 0;
         for (long m = mask; m != 0; m &= m - 1) {   // set bits only, lowest first
             int i = Long.numberOfTrailingZeros(m);
             int dx = ox + (i & 7), dy = oy + (i >>> 3);
             if ((dx | dy) < 0 || dx > bw || dy > bh) continue;
             int k = dx + dy * w;
             grid[k] = grid[k] < z ? z : grid[k];
+            in |= 1L << i;
         }
+        return in;
     }
 
-    /** Stock is about to compute player p's mask for this box: the mask is not current until endCompute. */
-    static void beginCompute(Fast f, int p, int gx1, int gy1, int gx2, int gy2) {
+    /** Stock is about to compute player p's mask: not current until endCompute. */
+    static void beginCompute(Fast f, int p) {
         f.fresh &= ~(1 << p);
-        int k = 4 * p;
-        f.box[k] = gx1;
-        f.box[k + 1] = gy1;
-        f.box[k + 2] = gx2;
-        f.box[k + 3] = gy2;
     }
 
-    /** Stock finished its compute for player p without throwing: the mask is current. */
-    static void endCompute(Fast f, int p) {
+    /** Stock finished its compute for player p without throwing, in chunk (wx, wy), leaving field in occludingSquares[p]. */
+    static void endCompute(Fast f, int p, long truth, int wx, int wy, long field) {
+        f.truth[p] = truth;
+        f.wx[p] = wx;
+        f.wy[p] = wy;
+        f.stored[p] = field;
         f.fresh |= 1 << p;
     }
 
@@ -451,62 +476,56 @@ final class Cutaways {
     }
 
     /**
-     * Whether player p's truth is current and was computed for exactly this box. Freshness is only what prepare marks:
+     * A stock compute for this box, from the stored mask: writes the grid cells and field[p], and returns stock's answer
+     * (whether the field changed). Null when player p's mask is not current: never computed, prepared since, the field no
+     * longer holds what was left there, or the level now belongs to another chunk. Freshness is only what prepare marks:
      * the vertical vision bit and the square-below test read level z-1, which can change without preparing level z, so
      * a floorless square above a changing lower square lags until the next prepare. Accepted.
      */
-    static boolean canReplay(Fast f, int p, int gx1, int gy1, int gx2, int gy2) {
-        if (f == null || (f.fresh & (1 << p)) == 0) return false;
-        int k = 4 * p;
-        return f.box[k] == gx1 && f.box[k + 1] == gy1 && f.box[k + 2] == gx2 && f.box[k + 3] == gy2;
-    }
-
-    /** canReplay, and the stored field is the lossy form of the truth (removeFromWorld zeroes the field). */
-    static boolean replayable(Fast f, int p, int gx1, int gy1, int gx2, int gy2, long stored) {
-        return canReplay(f, p, gx1, gy1, gx2, gy2) && lossy(f.truth[p]) == stored;
+    static Boolean replayInto(Fast f, int p, int wx, int wy, int z, int gx1, int gy1, int gx2, int gy2, int[] grid, long[] field) {
+        if (f == null || (f.fresh & (1 << p)) == 0 || f.wx[p] != wx || f.wy[p] != wy || f.stored[p] != field[p]) return null;
+        long now = lossy(replay(f.truth[p], wx, wy, z, gx1, gy1, gx2, gy2, gx2 - gx1 + 1, grid));
+        boolean changed = now != field[p];
+        field[p] = f.stored[p] = now;
+        return changed;
     }
 
     /**
-     * ChunkLevelData.calculateOccludingSquares entry: TRUE when the truth was replayed (stock is skipped and
-     * returns false); null runs stock, which then records its box and, at exit, its truth.
+     * ChunkLevelData.calculateOccludingSquares entry: stock's answer when the stored mask was replayed (stock is
+     * skipped); null runs stock, whose exit then records the mask.
      */
     static Boolean occludingEnter(Object level, int p, int gx1, int gy1, int gx2, int gy2, int[] grid) {
         if (p < 0 || p >= MAX_PLAYERS) return null;
         FBORenderCutaways.ChunkLevelData d = (FBORenderCutaways.ChunkLevelData) level;
-        Fast f = fastTable.get(d);
-        if (replayable(f, p, gx1, gy1, gx2, gy2, d.occludingSquares[p])) {
-            IsoChunk chunk = d.levelsData.chunk;
-            replay(f.truth[p], chunk.wx, chunk.wy, d.level, gx1, gy1, gx2, gy2, gx2 - gx1 + 1, grid);
-            return Boolean.TRUE;
-        }
-        if (f == null) {
-            f = new Fast();
-            fastTable.put(d, f);
-        }
-        beginCompute(f, p, gx1, gy1, gx2, gy2);
+        Fast f = fastOf(d);
+        IsoChunk chunk = d.levelsData.chunk;
+        Boolean r = replayInto(f, p, chunk.wx, chunk.wy, d.level, gx1, gy1, gx2, gy2, grid, d.occludingSquares);
+        if (r != null) return r;
+        if (f == null) keep(d, f = new Fast());
+        beginCompute(f, p);
         return null;
     }
 
-    /** ChunkLevelData.calculateOccludingSquares exit after a stock compute: the truth is taken for its box and is current. */
+    /** ChunkLevelData.calculateOccludingSquares exit after a stock compute: the mask is taken and is current. */
     static void occludingExit(Object level, int p) {
         if (p < 0 || p >= MAX_PLAYERS) return;
-        Fast f = fastTable.get(level);
+        Fast f = fastOf(level);
         if (f == null) return;
-        int k = 4 * p;
-        f.truth[p] = truthOf((FBORenderCutaways.ChunkLevelData) level, p, f.box[k], f.box[k + 1], f.box[k + 2], f.box[k + 3]);
-        endCompute(f, p);
+        FBORenderCutaways.ChunkLevelData d = (FBORenderCutaways.ChunkLevelData) level;
+        IsoChunk chunk = d.levelsData.chunk;
+        endCompute(f, p, truthOf(d, p), chunk.wx, chunk.wy, d.occludingSquares[p]);
     }
 
     /** FBORenderCell.prepareChunkForUpdating exit: every level of the chunk is stale for player p, as stock rewrites its squares. */
     static void markChunkStale(int p, IsoChunk chunk) {
-        if (p < 0 || p >= MAX_PLAYERS || fastTable.isEmpty()) return;
+        if (p < 0 || p >= MAX_PLAYERS || field == null && fastTable.isEmpty()) return;
         FBORenderCutaways.ChunkLevelsData data = chunk.getCutawayData();
         if (data == null) return;
         for (int lv = chunk.minLevel; lv <= chunk.maxLevel; lv++) {
             // levelData is keyed by level + 32 (as getDataForLevel); get() reads it, while getCutawayDataForLevel would create it
             if (lv < -32 || lv > 31) continue;
             FBORenderCutaways.ChunkLevelData d = data.levelData.get(lv + 32);
-            Fast f = d == null ? null : fastTable.get(d);
+            Fast f = d == null ? null : fastOf(d);
             if (f != null) markStale(f, p);
         }
     }

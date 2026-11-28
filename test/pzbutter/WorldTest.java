@@ -22,8 +22,9 @@ final class WorldTest {
         lossyMatchesStockIntShift();
         replayMatchesHandWrittenStock();
         replayBoxDecidesSquares();
-        replayNeedsFreshSameBox();
-        replayNeedsStoredMatchingTruth();
+        replayEqualsRecomputeUnderSlidingBox();
+        replayRefusesWhenNotCurrent();
+        cutawayFieldRewrite();
         splashIdleRateMatches();
         splashEveryIdleWhenNAtMostOne();
         splashTriggerSetsFlagBit();
@@ -211,15 +212,75 @@ final class WorldTest {
         assert got[(16) + (24) * w] == 0 && got[(16 - 3) + (24 - 3) * w] == 1;
     }
 
-    // the stored field replays only when it is the lossy form of the true mask (removeFromWorld zeroes it)
-    static void replayNeedsStoredMatchingTruth() {
+    // stock's cell writes for one box, by hand: returns the true mask of the squares inside it
+    static long stockWrites(long squares, int wx, int wy, int z, int gx1, int gy1, int gx2, int gy2, int[] grid) {
+        long in = 0;
+        for (int i = 0; i < 64; i++) {
+            if ((squares & (1L << i)) == 0) continue;
+            int dx = wx * 8 + i % 8 - 3 * z - gx1, dy = wy * 8 + i / 8 - 3 * z - gy1;
+            if (dx < 0 || dy < 0 || dx > gx2 - gx1 || dy > gy2 - gy1) continue;
+            grid[dx + dy * (gx2 - gx1 + 1)] = Math.max(grid[dx + dy * (gx2 - gx1 + 1)], z);
+            in |= 1L << i;
+        }
+        return in;
+    }
+
+    // one box-free mask replays under a sliding box exactly as a stock compute would: same cells, same field, same "changed"
+    static void replayEqualsRecomputeUnderSlidingBox() {
+        java.util.Random r = new java.util.Random(11);
+        for (int n = 0; n < 200; n++) {
+            long squares = r.nextLong();
+            int wx = 2, wy = 3, z = r.nextInt(3), p = r.nextInt(4);
+            Cutaways.Fast f = new Cutaways.Fast();
+            long[] field = new long[4], stockField = new long[4];
+            int gx1 = r.nextInt(30), gy1 = r.nextInt(30);
+            // the compute that fills the mask, in some first box
+            stockField[p] = Cutaways.lossy(stockWrites(squares, wx, wy, z, gx1, gy1, gx1 + 9, gy1 + 9, new int[100]));
+            field[p] = stockField[p];
+            Cutaways.endCompute(f, p, squares, wx, wy, field[p]);
+            for (int step = 0; step < 12; step++) {
+                gx1 += r.nextInt(5) - 2; gy1 += r.nextInt(5) - 2;
+                int[] want = new int[100], got = new int[100];
+                java.util.Arrays.fill(want, -32); java.util.Arrays.fill(got, -32);
+                long now = Cutaways.lossy(stockWrites(squares, wx, wy, z, gx1, gy1, gx1 + 9, gy1 + 9, want));
+                boolean changed = now != stockField[p];
+                stockField[p] = now;
+                Boolean res = Cutaways.replayInto(f, p, wx, wy, z, gx1, gy1, gx1 + 9, gy1 + 9, got, field);
+                assert res != null && res == changed : n + "/" + step;
+                assert field[p] == now && java.util.Arrays.equals(want, got) : n + "/" + step;
+            }
+        }
+    }
+
+    // the rewrite puts the mask field on the game's ChunkLevelData, verifies, and refuses a second pass or another class
+    static void cutawayFieldRewrite() {
+        byte[] stock = FastTest.bytes(BakeRewrites.CUT_LEVEL + ".class");
+        byte[] out = BakeRewrites.cutawayField(stock, ClassLoader.getSystemClassLoader());
+        assert out != null && ZombieMemoTest.verified(out);
+        assert java.lang.classfile.ClassFile.of().parse(out).fields().stream().anyMatch(f -> f.fieldName().equalsString("pzb$cut"));
+        assert BakeRewrites.cutawayField(out, ClassLoader.getSystemClassLoader()) == null;
+        assert BakeRewrites.cutawayField(FastTest.bytes("zombie/characters/IsoZombie.class"), ClassLoader.getSystemClassLoader()) == null;
+    }
+
+    // a mask never answers for another player, a stale player, a field someone else wrote (removeFromWorld) or a reused chunk
+    static void replayRefusesWhenNotCurrent() {
         Cutaways.Fast f = new Cutaways.Fast();
-        Cutaways.beginCompute(f, 1, 0, 0, 39, 39);
-        Cutaways.endCompute(f, 1);
-        f.truth[1] = (1L << 63) | (1L << 5);
-        assert Cutaways.replayable(f, 1, 0, 0, 39, 39, Cutaways.lossy(f.truth[1]));
-        assert !Cutaways.replayable(f, 1, 0, 0, 39, 39, 0L);         // removeFromWorld zeroed the field
-        assert !Cutaways.replayable(f, 1, 0, 0, 39, 39, 1L << 5);    // the unaliased bits only
+        long[] field = new long[4];
+        int[] grid = new int[40 * 40];
+        assert Cutaways.replayInto(f, 1, 0, 0, 0, 0, 0, 39, 39, grid, field) == null;   // never computed
+        field[1] = 1L;
+        Cutaways.endCompute(f, 1, 1L, 0, 0, 1L);
+        assert Cutaways.replayInto(f, 0, 0, 0, 0, 0, 0, 39, 39, grid, field) == null;   // other player
+        assert Cutaways.replayInto(f, 1, 4, 0, 0, 0, 0, 39, 39, grid, field) == null;   // other chunk
+        field[1] = 0L;
+        assert Cutaways.replayInto(f, 1, 0, 0, 0, 0, 0, 39, 39, grid, field) == null;   // field zeroed
+        field[1] = 1L;
+        assert Cutaways.replayInto(f, 1, 0, 0, 0, 0, 0, 39, 39, grid, field) != null;
+        Cutaways.markStale(f, 1);
+        assert Cutaways.replayInto(f, 1, 0, 0, 0, 0, 0, 39, 39, grid, field) == null;   // dirty
+        Cutaways.endCompute(f, 1, 1L, 0, 0, 1L);
+        Cutaways.beginCompute(f, 1);
+        assert Cutaways.replayInto(f, 1, 0, 0, 0, 0, 0, 39, 39, grid, field) == null;   // computing
     }
 
     // a square outside the box (stock's check on x - 3z - gx1 and y - 3z - gy1) writes nothing
@@ -228,20 +289,6 @@ final class WorldTest {
         Cutaways.replay(1L, 2, 3, 1, 17, 0, 38, 21, w, grid);   // square (16,24) at z=1 maps to x-3-17 = -4: outside
         int set = 0; for (int v : grid) if (v != -32) set++;
         assert set == 0;
-    }
-
-    // a stored mask replays only while its player's bit is fresh and only for the box it was computed with
-    static void replayNeedsFreshSameBox() {
-        Cutaways.Fast f = new Cutaways.Fast();
-        assert !Cutaways.canReplay(f, 1, 0, 0, 39, 39);       // never computed
-        Cutaways.beginCompute(f, 1, 0, 0, 39, 39);
-        assert !Cutaways.canReplay(f, 1, 0, 0, 39, 39);       // still computing
-        Cutaways.endCompute(f, 1);
-        assert Cutaways.canReplay(f, 1, 0, 0, 39, 39);
-        assert !Cutaways.canReplay(f, 1, 1, 0, 39, 39);       // other box
-        assert !Cutaways.canReplay(f, 0, 0, 0, 39, 39);       // other player
-        Cutaways.markStale(f, 1);
-        assert !Cutaways.canReplay(f, 1, 0, 0, 39, 39);
     }
 
     // squares in chunks 0,0,1,2: chunk 0 same flags, chunk 1 north->west, chunk 2 new cut square

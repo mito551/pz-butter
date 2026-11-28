@@ -215,7 +215,7 @@ public final class WorldPatches {
         }
     }
 
-    /** ChunkLevelData.calculateOccludingSquares entry: TRUE when a current stored mask was replayed (stock skipped); null runs stock. */
+    /** ChunkLevelData.calculateOccludingSquares entry: stock's answer when a current stored mask was replayed (stock skipped); null runs stock. */
     public static Boolean onOccludingEnter(Object level, int p, int gx1, int gy1, int gx2, int gy2, int[] grid) {
         if (!fastGuard.on) return null;
         try { return Cutaways.occludingEnter(level, p, gx1, gy1, gx2, gy2, grid); }
@@ -251,7 +251,7 @@ public final class WorldPatches {
         @Patch.OnExit
         public static void exit(@Patch.This Object self, @Patch.Argument(0) int p, @Patch.Return(readOnly = false) boolean ret,
                                 @Patch.Local("v") Object v) {
-            if (v != null) ret = false;   // replayed: the mask did not change
+            if (v != null) ret = (Boolean) v;   // replayed: whether the field changed
             else onOccludingExit(self, p);
         }
     }

@@ -641,6 +641,18 @@ final class BakeRewrites {
         return out != null && dbg[0] >= 1 && opt[0] >= 1 ? out : null;
     }
 
+    // ---- cutawayFast ----
+
+    static final String CUT_LEVEL = "zombie/iso/fboRenderChunk/FBORenderCutaways$ChunkLevelData";
+
+    /** cutawayFast: ChunkLevelData gets the field that holds its Cutaways.Fast, in place of a map lookup per level. */
+    static byte[] cutawayField(byte[] classFile, ClassLoader loader) {
+        ClassModel m = java.lang.classfile.ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(CUT_LEVEL) || m.fields().stream().anyMatch(f -> f.fieldName().equalsString("pzb$cut"))) return null;
+        return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.endHandler(cb ->
+            cb.withField("pzb$cut", ConstantDescs.CD_Object, java.lang.classfile.ClassFile.ACC_PUBLIC | java.lang.classfile.ClassFile.ACC_TRANSIENT | java.lang.classfile.ClassFile.ACC_SYNTHETIC)));
+    }
+
     // ---- atlasBatch ----
 
     private static final ClassDesc AB = ClassDesc.of("pzbutter.AtlasBatch");
