@@ -68,7 +68,7 @@ public final class PuddleCache {
         float[] block = new float[0];
         // the state the depth slots were last computed for
         boolean depthValid;
-        int dCamX, dCamY, dCamCX, dCamCY;
+        int dCamCX, dCamCY;
         float dJsx, dJsy;
         boolean dCaching;
         // puddleVbo: the frozen block the GPU copy is made from, its version, the lights it holds, and the render thread's buffer
@@ -83,10 +83,14 @@ public final class PuddleCache {
      * Fills the block's moving slots, in the order and with the arithmetic of RenderData.addSquare: x, y with the jiggle, the light, the depth (and the
      * x and y shift the chunk-texture mode gives a square on a chunk's west edge). Seam tiles are not part of this pass.
      */
-    /** The depth slots were last computed for another camera tile, square jiggle or render mode. */
+    /**
+     * The depth slots were last computed for another camera chunk, square jiggle or render mode. The camera tile inside a
+     * chunk does not count: IsoDepthHelper.getSquareDepthData divides it by 8 and floors before any use, and
+     * getChunkDepthData takes the chunk.
+     */
     static boolean depthStale(Batch b, Fr f) {
-        return !b.depthValid || b.dCamX != ff(f.charX) || b.dCamY != ff(f.charY) || b.dJsx != f.jsx || b.dJsy != f.jsy || b.dCaching != f.caching
-            || (f.caching && (b.dCamCX != ff(f.charX / 8.0f) || b.dCamCY != ff(f.charY / 8.0f)));
+        return !b.depthValid || b.dCamCX != ff(f.charX / 8.0f) || b.dCamCY != ff(f.charY / 8.0f)
+            || b.dJsx != f.jsx || b.dJsy != f.jsy || b.dCaching != f.caching;
     }
 
     static void patch(Batch b, Fr f, int lightPlayer) {
@@ -134,7 +138,7 @@ public final class PuddleCache {
         }
         if (depth) {
             b.depthValid = true;
-            b.dCamX = camX; b.dCamY = camY; b.dCamCX = camCX; b.dCamCY = camCY;
+            b.dCamCX = camCX; b.dCamCY = camCY;
             b.dJsx = f.jsx; b.dJsy = f.jsy; b.dCaching = f.caching;
         }
     }

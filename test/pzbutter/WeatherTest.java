@@ -23,6 +23,7 @@ final class WeatherTest {
         planStartsAreVirtual();
         jiggleFoldedMatrix();
         segFreezesBlock();
+        depthSameAcrossChunk();
         movedSquaresRebuild();
         fogRectPacking();
         fogScaleClamp();
@@ -218,10 +219,41 @@ final class WeatherTest {
             // nothing moved: the depth is not computed again (a poisoned slot survives)
             b.block[7] = 12345f;
             PuddleCache.patch(b, f, -1);
-            assert b.block[7] == 12345f : "same camera tile and jiggle: depth kept";
+            assert b.block[7] == 12345f : "same camera chunk and jiggle: depth kept";
             f.charX = 80.5f;
             PuddleCache.patch(b, f, -1);
-            assert b.block[7] != 12345f : "a camera tile change recomputes it";
+            assert b.block[7] != 12345f : "a camera chunk change recomputes it";
+        } catch (Exception e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    /** Plan 33 C7: the depth depends on the camera only through its chunk, so a kept depth equals a freshly computed one. */
+    static void depthSameAcrossChunk() {
+        try {
+            Random r = new Random(23);
+            var gs = new zombie.iso.IsoPuddlesGeometry[3];
+            for (int i = 0; i < gs.length; i++) gs[i] = geometry(r, 40 + 8 * i, 60 - i, i);
+            for (boolean caching : new boolean[] {false, true}) {
+                var kept = batchOf(gs);
+                var f = new PuddleCache.Fr();
+                f.caching = caching; f.jsx = 0.125f; f.charX = 48.0f; f.charY = -16.0f;
+                PuddleCache.patch(kept, f, -1);
+                for (float dx = 0f; dx < 8f; dx += 0.999f)
+                    for (float dy = 0f; dy < 8f; dy += 0.999f) {
+                        f.charX = 48.0f + dx; f.charY = -16.0f + dy;
+                        assert !PuddleCache.depthStale(kept, f) : "in the chunk: " + f.charX + "," + f.charY;
+                        var fresh = batchOf(gs);
+                        PuddleCache.patch(fresh, f, -1);
+                        PuddleCache.patch(kept, f, -1);
+                        for (int i = 0; i < 32 * gs.length; i++)
+                            assert Float.floatToRawIntBits(fresh.block[i]) == Float.floatToRawIntBits(kept.block[i]) : "slot " + i + " at " + f.charX + "," + f.charY;
+                    }
+                f.charX = 56.0f; f.charY = -16.0f;
+                assert PuddleCache.depthStale(kept, f) : "over the east edge";
+                f.charX = 48.0f; f.charY = -16.01f;
+                assert PuddleCache.depthStale(kept, f) : "over the north edge";
+            }
         } catch (Exception e) {
             throw new AssertionError(e);
         }
@@ -300,8 +332,10 @@ final class WeatherTest {
             var s3 = PuddleVbo.seg(b, f, 0);
             assert s3.version == 2 && s3.snap != s1.snap : "a light moved: a new block, the old one untouched";
             f.charX = 31.5f;
+            assert PuddleVbo.seg(b, f, 0).version == 2 : "another tile of the same chunk: the depth is the same, no upload";
+            f.charX = 32.5f;
             var s4 = PuddleVbo.seg(b, f, 0);
-            assert s4.version == 3 : "a camera tile change re-uploads (depth)";
+            assert s4.version == 3 : "a camera chunk change re-uploads (depth)";
             } finally { PuddleVbo.relight = stock; }
         } catch (Exception e) {
             throw new AssertionError(e);
