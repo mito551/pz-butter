@@ -30,6 +30,11 @@ final class BakeHold {
 
     // classes, most urgent first; NEW and OBJECT are never held
     static final int NEW = 0, OBJECT = 1, CUTAWAY = 2, REDRAW = 3, STRONG = 4, BLOOD = 5, LIGHT = 6;
+    /** bakeArrivalQuota: a NEW level with no texture yet. Held by the plan only; its dist is {@link #arrivalKey}. */
+    static final int ARRIVAL = 7;
+
+    /** Arrivals go lowest floor first, then nearest. */
+    static int arrivalKey(int level, int dist) { return level + 32 << 16 | Math.min(dist, 0xffff); }
 
     // FBORenderChunk.DIRTY_* values (public static final long in the game; copied so the core needs no game class)
     static final long OBJECT_MASK = 2 | 4 | 8 | 16 | 64 | 128 | 256;
@@ -43,6 +48,7 @@ final class BakeHold {
     static final class Budget {
         int total, rebake, strong, light;
         int rebakeMaxFrames, lightMaxFrames, lightMs, bloodMs;
+        int arrival, arrivalMaxFrames;   // bakeArrivalQuota: its own count, outside total
         int leftTotal, leftRebake, leftStrong, leftLight;
     }
 
@@ -108,8 +114,8 @@ final class BakeHold {
      * Decides every dirty on-screen pair of one player for this frame. Fills {@code grant[0..n)}, sets the {@code left*}
      * counts in {@code b} (what the gate may still hand out) and returns the number of counted grants. NEW and OBJECT
      * go and are not counted; overdue pairs go first and are counted even past the caps (the counts stop at 0); then
-     * the eligible ones in (class, distance, index) order while the total and their class cap have room. A class above LIGHT
-     * (none exists today) is treated as OBJECT: never held, not counted.
+     * the eligible ones in (class, distance, index) order while the total and their class cap have room. ARRIVAL pairs have
+     * their own quota (see {@link #grantArrivals}) and are not counted. Any other class above LIGHT is treated as OBJECT.
      */
     static int plan(int n, int[] cls, int[] dist, int[] held, long[] dirtySinceMs, long[] lastBakeMs, long nowMs, Budget b, boolean[] grant) {
         reset(b);
@@ -119,13 +125,14 @@ final class BakeHold {
         // pass A: class <= OBJECT and overdue are granted and counted; the rest start ungranted
         for (int i = 0; i < n; i++) {
             int c = cls[i];
+            if (c == ARRIVAL) { grant[i] = false; continue; }
             if (c <= OBJECT || c > LIGHT) { grant[i] = true; continue; }
             if (overdue(c, held[i], b)) { grant[i] = true; count(c, b); counted++; continue; }
             grant[i] = false;
         }
         // pass B: link the eligible candidates; prepending leaves each list in descending index
         for (int i = 0; i < n; i++) {
-            if (grant[i]) continue;
+            if (grant[i] || cls[i] == ARRIVAL) continue;
             int c = cls[i];
             if (!eligible(c, dirtySinceMs[i], lastBakeMs[i], nowMs, b)) continue;
             vNext[i] = vHead[c];
@@ -148,7 +155,33 @@ final class BakeHold {
                 else vNext[bestPrev] = vNext[best];
             }
         }
+        grantArrivals(n, cls, dist, held, b, grant);
         return counted;
+    }
+
+    /** Arrivals that waited arrivalMaxFrames go whatever the quota; each uses a place of it, and the rest fill it by key. */
+    private static void grantArrivals(int n, int[] cls, int[] key, int[] held, Budget b, boolean[] grant) {
+        int left = b.arrival;
+        for (int i = 0; i < n; i++)
+            if (cls[i] == ARRIVAL && held[i] >= b.arrivalMaxFrames) { grant[i] = true; left--; }
+        for (; left > 0; left--) {   // ponytail: a scan per place; the quota and the waiting list are both small
+            int best = -1;
+            for (int i = 0; i < n; i++) if (cls[i] == ARRIVAL && !grant[i] && (best < 0 || key[i] < key[best])) best = i;
+            if (best < 0) return;
+            grant[best] = true;
+        }
+    }
+
+    /** bakeDeadlinePct: the frame's work before the bake plan already took more than pct % of the cap's time. */
+    static boolean lateUpdate(double elapsedMs, double capMs, int pct) {
+        return pct > 0 && capMs > 0 && elapsedMs > capMs * pct / 100;
+    }
+
+    /** True once when player p's floor differs from the last call's. */
+    static boolean newFloor(int[] last, int p, int floor) {
+        boolean changed = last[p] != Integer.MIN_VALUE && last[p] != floor;
+        last[p] = floor;
+        return changed;
     }
 
     /** The gate's grant test without the side effects: the same rules as {@link #grantOne}, nothing counted. */
@@ -244,6 +277,10 @@ final class BakeHold {
     static int frameBudget = 8, rebakeBudget = 4, rebakeMaxFrames = 3, lightBudget = 8, lightMaxFrames = 30, lightMs = 250;
     static int strongDelta = 6, strongBudget = 8, strongFrameMs = 9, globalPct = 2, bloodMs = 250;
     static boolean adaptiveOn, occlusionGranted;
+    static int arrivalQuota, arrivalMaxFrames = 8, deadlinePct;
+    /** Set by the renderOneLevel entry: arrivals are held only once the hook that leaves them out has run. */
+    static boolean arrivalHookSeen;
+    private static final int[] lastFloor = new int[PLAYERS];
 
     private static final Budget[] budgets = new Budget[PLAYERS];
     private static final int[] adaptiveTotal = new int[PLAYERS], adaptiveCalm = new int[PLAYERS];
@@ -269,6 +306,10 @@ final class BakeHold {
         adaptiveOn = Settings.flag("bakeBudgetAdaptive");
         budgetFloor = Settings.num("bakeFrameBudgetMin", 2, 1, 256);
         occlusionGranted = Settings.flag("occlusionGrantedOnly");
+        arrivalQuota = Settings.num("bakeArrivalQuota", 0, 0, 256);
+        arrivalMaxFrames = Settings.num("bakeMaxWaitArrival", 8, 1, 600);
+        deadlinePct = Settings.num("bakeDeadlinePct", 0, 0, 100);
+        java.util.Arrays.fill(lastFloor, Integer.MIN_VALUE);
         idleBoostOn = Settings.flag("idleBakeBoost");
         java.util.Arrays.fill(adaptiveTotal, frameBudget);
         java.util.Arrays.fill(adaptiveCalm, 0);
@@ -530,6 +571,8 @@ final class BakeHold {
         int camCx = Math.floorDiv(PZMath.fastfloor(fs.camCharacterX), 8), camCy = Math.floorDiv(PZMath.fastfloor(fs.camCharacterY), 8);
         int n = 0, onScreen = 0, lightPairs = 0, deltaPairs = 0;
         double deltaSum = 0;
+        int floor = PZMath.fastfloor(fs.camCharacterZ);
+        boolean burst = newFloor(lastFloor, p, floor), holdArrivals = arrivalQuota > 0 && arrivalHookSeen;
         for (int i = 0; i < chunks.size(); i++) {
             IsoChunk c = (IsoChunk) chunks.get(i);
             FBORenderLevels levels = c.getRenderLevels(p);
@@ -554,10 +597,14 @@ final class BakeHold {
                         if (globalPct > 0) { deltaSum += meanDelta(st.light, cur, SNAP); deltaPairs++; }
                     }
                 }
+                // the new floor's levels all arrive in the frame the floor changes
+                if (cls == NEW && holdArrivals && !st.noHold && !(burst && slot(lvl) == slot(floor))
+                        && levels.getFBOForLevel(lvl, zoom) == null) cls = ARRIVAL;
                 growPlan(n + 1);
                 pSt[n] = st;
                 pCls[n] = cls;
-                pDist[n] = Math.max(Math.abs(c.wx - camCx), Math.abs(c.wy - camCy));
+                int d = Math.max(Math.abs(c.wx - camCx), Math.abs(c.wy - camCy));
+                pDist[n] = cls == ARRIVAL ? arrivalKey(lvl, d) : d;
                 pHeld[n] = st.heldFrames;
                 pSince[n] = st.dirtySinceMs;
                 pLast[n] = st.lastBakeMs;
@@ -574,6 +621,9 @@ final class BakeHold {
         else b.total = adaptiveTotal[p] = adaptive(adaptiveTotal[p], frameBudget, budgetFloor, GpuTimer.loadMs(FrameClock.stepMs), capMs(), adaptiveCalm, p);
         b.rebake = rebakeBudget;
         if (idleBoostOn) applyBoost(b, now, frame);
+        if (deadlinePct > 0 && lateUpdate((System.nanoTime() - FrameClock.frameStartNs) / 1e6, capMs(), deadlinePct)) b.total = 0;
+        b.arrival = arrivalQuota;
+        b.arrivalMaxFrames = arrivalMaxFrames;
         b.strong = strongCap(strongBudget, FrameClock.stepMs, strongFrameMs);
         b.light = lightBudget;
         b.rebakeMaxFrames = rebakeMaxFrames;
@@ -670,6 +720,13 @@ final class BakeHold {
         if (chunk == null || p < 0 || p >= PLAYERS) return false;
         PairState st = peek(chunk, p, level);
         return st != null && skipPrepare(st, frame);
+    }
+
+    /** FBORenderCell.renderOneLevel entry: true = this level has no texture and waits, so nothing of it is drawn this frame. */
+    static boolean arrivalHeld(IsoChunk chunk, int p, int level, long frame) {
+        if (chunk == null || p < 0 || p >= PLAYERS) return false;
+        PairState st = peek(chunk, p, level);
+        return st != null && st.cls == ARRIVAL && skipPrepare(st, frame);
     }
 
     /** Whether the occlusion check counts this dirty level: not when its pair waits this frame. */

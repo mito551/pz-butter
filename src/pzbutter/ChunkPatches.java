@@ -1,5 +1,6 @@
 package pzbutter;
 
+import zombie.iso.IsoCamera;
 import zombie.iso.IsoChunk;
 import zombie.iso.IsoGridSquare;
 import zombie.iso.IsoObject;
@@ -144,6 +145,22 @@ public final class ChunkPatches {
         if (!holdGuard.on) return false;
         try { return BakeHold.prepareHeld(p, chunk, level); }
         catch (Throwable t) { holdGuard.fail(t); return false; }
+    }
+
+    /** FBORenderCell.renderOneLevel entry: true leaves out a never-drawn level that waits for its place in bakeArrivalQuota. */
+    public static boolean onLevelDraw(IsoChunk chunk, int level) {
+        if (!holdGuard.on || !FrameClock.on) return false;
+        try {
+            BakeHold.arrivalHookSeen = true;
+            return BakeHold.arrivalHeld(chunk, IsoCamera.frameState.playerIndex, level, FrameClock.frameNo);
+        } catch (Throwable t) { holdGuard.fail(t); return false; }
+    }
+
+    @Patch(className = "zombie.iso.fboRenderChunk.FBORenderCell", methodName = "renderOneLevel")
+    @Uses({"bakeScheduler"})
+    public static class ArrivalDraw {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.Argument(0) IsoChunk chunk, @Patch.Argument(1) int level) { return onLevelDraw(chunk, level); }
     }
 
     /**

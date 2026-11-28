@@ -61,6 +61,8 @@ final class ChunkTest {
         bloodCoalesces();
         classCapsApply();
         adaptiveBudget();
+        arrivalsHaveTheirOwnQuota();
+        lateUpdateAndNewFloor();
         strongCapHalves();
         globalMoveDemotesStrong();
         strongDeltaDetected();
@@ -564,6 +566,37 @@ final class ChunkTest {
             b = n;
         }
         assert changes == 0 : changes;
+    }
+
+    static void arrivalsHaveTheirOwnQuota() {
+        int A = BakeHold.ARRIVAL;
+        int[] cls = {A, A, A, A, BakeHold.CUTAWAY};
+        int[] key = {BakeHold.arrivalKey(1, 1), BakeHold.arrivalKey(0, 9), BakeHold.arrivalKey(0, 2), BakeHold.arrivalKey(-1, 20), 0};
+        int[] held = new int[5];
+        long[] since = new long[5], last = {0, 0, 0, 0, -1_000_000};
+        BakeHold.Budget b = budget(1, 0, 0, 0);
+        b.arrival = 2; b.arrivalMaxFrames = 8;
+        // two arrivals, lowest floor first then nearest; they take nothing from the normal budget, and are not counted in it
+        assert java.util.Arrays.equals(plan(b, cls, key, held, since, last, 1000), new boolean[] {false, false, true, true, true});
+        assert b.leftTotal == 0;
+        // one that waited long enough goes whatever the quota says, and uses a place of it
+        held[0] = 8;
+        assert java.util.Arrays.equals(plan(b, cls, key, held, since, last, 1000), new boolean[] {true, false, false, true, true});
+        held = new int[] {8, 8, 8, 8, 0};
+        assert java.util.Arrays.equals(plan(b, cls, key, held, since, last, 1000), new boolean[] {true, true, true, true, true});
+        // a zero total (a late update step) holds the normal tier only; arrivals and overdue pairs still go
+        b.total = 0;
+        assert java.util.Arrays.equals(plan(b, cls, key, new int[] {0, 0, 0, 0, 0}, since, last, 1000), new boolean[] {false, false, true, true, false});
+        assert plan(b, cls, key, new int[] {0, 0, 0, 0, 3}, since, last, 1000)[4];
+    }
+
+    static void lateUpdateAndNewFloor() {
+        assert BakeHold.lateUpdate(9.0, 16.0, 50) && !BakeHold.lateUpdate(8.0, 16.0, 50);
+        assert !BakeHold.lateUpdate(99, 16.0, 0) && !BakeHold.lateUpdate(99, 0, 50);   // off, or no frame cap
+        int[] last = {Integer.MIN_VALUE, Integer.MIN_VALUE};
+        assert !BakeHold.newFloor(last, 0, 0) && !BakeHold.newFloor(last, 0, 0);          // the first sight is not a change
+        assert BakeHold.newFloor(last, 0, 1) && !BakeHold.newFloor(last, 0, 1) && !BakeHold.newFloor(last, 1, 1);
+        assert BakeHold.newFloor(last, 0, -1);
     }
 
     static void strongCapHalves() {
