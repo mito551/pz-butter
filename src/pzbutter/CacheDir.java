@@ -20,6 +20,70 @@ public final class CacheDir {
             : MEMO.get(sub);
     }
 
+    /** Like of(sub), but emptied when key changes instead of the build: for a cache that must outlive mod updates. */
+    public static Path of(String sub, String key) {
+        Path d = MEMO.computeIfAbsent(sub + "\0" + key, k -> { Path p = of(Dirs.out("cache").toPath(), sub, key); return p == null ? NONE : p; });
+        return d == NONE ? null : d;
+    }
+
+    // ---- the one cache writer ----
+
+    private static final java.util.concurrent.LinkedBlockingQueue<Runnable> TASKS = new java.util.concurrent.LinkedBlockingQueue<>();
+    private static final java.util.concurrent.atomic.AtomicLong queuedBytes = new java.util.concurrent.atomic.AtomicLong();
+    private static Thread writer;
+
+    /** Writes data to file off this thread (temp file, atomic rename). False, and nothing queued, when the bytes waiting would pass maxQueuedBytes. */
+    public static boolean queueWrite(Path file, byte[] data, long maxQueuedBytes) {
+        return queueWrite(file, data, maxQueuedBytes, () -> { });
+    }
+
+    static boolean queueWrite(Path file, byte[] data, long maxQueuedBytes, Runnable written) {
+        if (queuedBytes.addAndGet(data.length) > maxQueuedBytes) {
+            queuedBytes.addAndGet(-data.length);
+            return false;
+        }
+        queueTask(() -> {
+            Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
+            try {
+                Files.write(tmp, data);
+                Files.move(tmp, file, java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+                written.run();
+            } catch (IOException e) {
+                try { Files.deleteIfExists(tmp); } catch (IOException ignored) { }   // a failed write is a later miss
+            } finally {
+                queuedBytes.addAndGet(-data.length);
+            }
+        });
+        return true;
+    }
+
+    /** Runs a task on the writer thread, after the writes queued before it. */
+    static synchronized void queueTask(Runnable task) {
+        if (writer == null) {
+            writer = new Thread(() -> {
+                for (;;) {
+                    try {
+                        TASKS.take().run();
+                    } catch (InterruptedException e) {
+                        return;
+                    } catch (Throwable t) {
+                        // a cache is never worth a dead writer
+                    }
+                }
+            }, "PZButter-cache-writer");
+            writer.setDaemon(true);
+            writer.start();
+        }
+        TASKS.add(task);
+    }
+
+    /** Test seam: returns once everything queued before this call has run. */
+    static void flushWrites() throws InterruptedException {
+        var done = new java.util.concurrent.CountDownLatch(1);
+        queueTask(done::countDown);
+        if (!done.await(10, java.util.concurrent.TimeUnit.SECONDS)) throw new IllegalStateException("cache writer stuck");
+    }
+
     private static final java.util.concurrent.ConcurrentHashMap<String, Path> MEMO = new java.util.concurrent.ConcurrentHashMap<>();
     private static final Path NONE = Path.of("");
 

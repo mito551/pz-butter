@@ -19,6 +19,9 @@ public final class Bc3 {
         }
     }
 
+    /** Changes whenever the encoder's output changes: texCompressDiskCache keeps its blocks until it does. */
+    public static final int VERSION = 1;
+
     public static int encodedSize(int w, int h) { return ((w + 3) >>> 2) * ((h + 3) >>> 2) * 16; }
 
     public static ByteBuffer encode(ByteBuffer rgba, int w, int h) {

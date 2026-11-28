@@ -160,7 +160,8 @@ row("JvmJson", JvmJson::init),
         row("ChunkSave", () -> ChunkSave.guard.arm()),
         row("PathCase", () -> PathCase.guard.arm()),
         row("MeshFree", () -> MeshFree.guard.arm()),
-        row("LoaderMips", () -> LoaderMips.guard.arm()));
+        row("LoaderMips", () -> LoaderMips.guard.arm()),
+        row("TexDiskCache", TexDiskCache::init));
 
     /** Runs one init; on a Throwable logs one line and switches off every guard this call turned on. */
     static boolean run(String name, Runnable init) {

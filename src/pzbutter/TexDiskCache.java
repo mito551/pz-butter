@@ -1,0 +1,324 @@
+package pzbutter;
+
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.DirectoryStream;
+import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
+import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Supplier;
+import java.util.zip.CRC32C;
+
+/**
+ * texCompressDiskCache (Plan 35 Task 7): compressed texture blocks kept on disk, keyed by the exact pixels they came from, so
+ * a later launch skips making them again. One file per mip level. A file is used only when its header repeats the key (and the
+ * driver) and its data checks out; anything else is a miss and the file goes. Lookups before the index is read are misses.
+ * No method throws into the caller.
+ */
+public final class TexDiskCache {
+    private TexDiskCache() {}
+
+    public static final Guard guard = new Guard("texCompressDiskCache");
+
+    static final int KIND_BC3 = 1, KIND_DRIVER = 2;
+    private static final int MAGIC = 0x505A4254 /* PZBT */, FORMAT = 1;
+    private static final String SUFFIX = ".pzbt", MANIFEST = "manifest.bin";
+
+    static final AtomicLong bc3Hits = new AtomicLong(), bc3Misses = new AtomicLong(), badFiles = new AtomicLong();
+
+    /** The size cap of all stores together. */
+    static volatile long capBytes = 2048L << 20;
+
+    /** Payloads waiting in memory (queued writes, preloads) stay under this. */
+    static long memoryCap() {
+        return Math.clamp(Runtime.getRuntime().maxMemory() / 96, 8L << 20, 64L << 20);
+    }
+
+    private static final List<Store> STORES = new CopyOnWriteArrayList<>();
+
+    static volatile Store bc3 = new Store(() -> CacheDir.of("texc-bc3", "bc3-v" + Bc3.VERSION), KIND_BC3);
+
+    static void init() {
+        guard.arm();
+        if (guard.on) capBytes = (long) Settings.num("texCompressDiskCacheMb", 2048, 64, 65536) << 20;
+    }
+
+    /**
+     * One pass over position..limit, which stay: little-endian longs, then the tail a byte at a time. Runs on the file worker
+     * over every texture. The file names depend on it.
+     */
+    static long hash64(ByteBuffer b) {
+        ByteBuffer s = b.slice().order(ByteOrder.LITTLE_ENDIAN);
+        int n = s.limit(), i = 0;
+        long h = 0x5A17C0DEL;
+        for (; i + 8 <= n; i += 8) {
+            h = (h ^ s.getLong(i)) * 0x9E3779B97F4A7C15L;
+            h ^= h >>> 29;
+        }
+        for (; i < n; i++) {
+            h = (h ^ (s.get(i) & 0xff)) * 0x9E3779B97F4A7C15L;
+            h ^= h >>> 29;
+        }
+        h ^= n;
+        h *= 0xBF58476D1CE4E5B9L;
+        return h ^ (h >>> 32);
+    }
+
+    private static int crc(ByteBuffer b) {
+        CRC32C c = new CRC32C();
+        c.update(b.slice());
+        return (int) c.getValue();
+    }
+
+    /** The pixels of one level: the first w x h x 4 bytes of the buffer. */
+    record Key(int crc32c, long hash64, int w, int h, int level) {
+        static Key of(ByteBuffer rgba, int w, int h, int level) {
+            ByteBuffer px = rgba.duplicate();
+            px.limit(w * h * 4).position(0);
+            return new Key(crc(px), TexDiskCache.hash64(px), w, h, level);
+        }
+
+        String fileName() {
+            return String.format("%08x%016x-%dx%d-%d" + SUFFIX, crc32c, hash64, w, h, level);
+        }
+    }
+
+    record Hit(int format, ByteBuffer payload) {}
+
+    private static final class Entry {
+        final long size;
+        volatile long used;
+        Entry(long size, long used) { this.size = size; this.used = used; }
+    }
+
+    private static final AtomicLong lastStamp = new AtomicLong();
+
+    /** Milliseconds, but never twice the same, so the least recently used is one file. */
+    private static long stamp() {
+        long now = System.currentTimeMillis();
+        return lastStamp.updateAndGet(last -> Math.max(now, last + 1));
+    }
+
+    static final class Store {
+        private final Supplier<Path> folder;
+        private final int kind;
+        /** GL vendor|renderer|version for the driver store, empty for BC3. */
+        volatile String driver = "";
+        private final ConcurrentHashMap<String, Entry> index = new ConcurrentHashMap<>();
+        private volatile Path dir;
+        private volatile boolean ready;
+        private boolean started;
+
+        Store(Supplier<Path> folder, int kind) {
+            this.folder = folder;
+            this.kind = kind;
+        }
+
+        boolean ready() {
+            return ready;
+        }
+
+        private synchronized void start() {
+            if (started) return;
+            started = true;
+            STORES.add(this);
+            Thread t = new Thread(this::readIndex, "PZButter-texcache-index");
+            t.setDaemon(true);
+            t.start();
+        }
+
+        /** One directory listing, plus the manifest's last-use times. */
+        private void readIndex() {
+            try {
+                Path d = folder.get();
+                if (d == null) return;
+                var used = new java.util.HashMap<String, Long>();
+                try (var in = new DataInputStream(new ByteArrayInputStream(Files.readAllBytes(d.resolve(MANIFEST))))) {
+                    for (int i = in.readInt(); i > 0; i--) used.put(in.readUTF(), in.readLong());
+                } catch (IOException e) {
+                    // none yet: the files' own times stand
+                }
+                try (DirectoryStream<Path> files = Files.newDirectoryStream(d, "*" + SUFFIX)) {
+                    for (Path p : files) {
+                        BasicFileAttributes a = Files.readAttributes(p, BasicFileAttributes.class);
+                        String name = p.getFileName().toString();
+                        Long u = used.get(name);
+                        index.putIfAbsent(name, new Entry(a.size(), u != null ? u : a.lastModifiedTime().toMillis()));
+                    }
+                }
+                dir = d;
+                ready = true;
+            } catch (Throwable t) {
+                guard.fail(t);
+            }
+        }
+
+        ByteBuffer lookup(Key key) {
+            Hit hit = read(key);
+            return hit == null ? null : hit.payload();
+        }
+
+        /** The entry for key, its payload in a direct buffer; null for a miss. */
+        Hit read(Key key) {
+            if (!ready) {
+                start();
+                return null;
+            }
+            try {
+                String name = key.fileName();
+                Entry e = index.get(name);
+                if (e == null) return null;
+                byte[] file;
+                try {
+                    file = Files.readAllBytes(dir.resolve(name));
+                } catch (NoSuchFileException gone) {
+                    index.remove(name);
+                    return null;
+                }
+                Hit hit = parse(file, key);
+                if (hit == null) {
+                    badFiles.incrementAndGet();
+                    index.remove(name);
+                    Files.deleteIfExists(dir.resolve(name));
+                    return null;
+                }
+                e.used = stamp();
+                return hit;
+            } catch (IOException e) {
+                return null;
+            } catch (Throwable t) {
+                guard.fail(t);
+                return null;
+            }
+        }
+
+        private Hit parse(byte[] file, Key key) {
+            try {
+                var bytes = new ByteArrayInputStream(file);
+                var in = new DataInputStream(bytes);
+                if (in.readInt() != MAGIC || in.readInt() != FORMAT || in.readInt() != kind) return null;
+                if (!new Key(in.readInt(), in.readLong(), in.readInt(), in.readInt(), in.readInt()).equals(key)) return null;
+                if (!in.readUTF().equals(driver)) return null;
+                int format = in.readInt(), length = in.readInt(), check = in.readInt();
+                if (length <= 0 || length != bytes.available()) return null;
+                ByteBuffer payload = ByteBuffer.wrap(file, file.length - length, length);
+                if (crc(payload) != check) return null;
+                ByteBuffer direct = ByteBuffer.allocateDirect(length).order(ByteOrder.nativeOrder());
+                direct.put(payload).flip();
+                return new Hit(format, direct);
+            } catch (IOException e) {
+                return null;
+            }
+        }
+
+        /** Queues the payload (position..limit, which stay) for writing. A dropped or failed write is a later miss. */
+        void put(Key key, int glFormat, ByteBuffer payload) {
+            try {
+                if (!ready) {
+                    start();
+                    return;
+                }
+                ByteBuffer data = payload.slice();
+                int length = data.remaining();
+                var out = new ByteArrayOutputStream(length + 128);
+                var head = new DataOutputStream(out);
+                head.writeInt(MAGIC);
+                head.writeInt(FORMAT);
+                head.writeInt(kind);
+                head.writeInt(key.crc32c);
+                head.writeLong(key.hash64);
+                head.writeInt(key.w);
+                head.writeInt(key.h);
+                head.writeInt(key.level);
+                head.writeUTF(driver);
+                head.writeInt(glFormat);
+                head.writeInt(length);
+                head.writeInt(crc(data));
+                byte[] bytes = new byte[length];
+                data.get(bytes);
+                out.writeBytes(bytes);
+                byte[] file = out.toByteArray();
+                String name = key.fileName();
+                CacheDir.queueWrite(dir.resolve(name), file, memoryCap(), () -> {
+                    index.put(name, new Entry(file.length, stamp()));
+                    prune();
+                });
+            } catch (Throwable t) {
+                guard.fail(t);
+            }
+        }
+
+        private void saveManifest() {
+            try {
+                var out = new ByteArrayOutputStream();
+                var data = new DataOutputStream(out);
+                var all = new ArrayList<>(index.entrySet());
+                data.writeInt(all.size());
+                for (var e : all) {
+                    data.writeUTF(e.getKey());
+                    data.writeLong(e.getValue().used);
+                }
+                Files.write(dir.resolve(MANIFEST), out.toByteArray());
+            } catch (IOException e) {
+                // the files' own times stand next launch
+            }
+        }
+    }
+
+    /** On the writer thread: past the cap, the least recently used files go until 90 % of it is left. */
+    private static void prune() {
+        long total = totalBytes();
+        if (total <= capBytes) return;
+        record Old(Store store, String name, long size, long used) {}
+        var all = new ArrayList<Old>();
+        for (Store s : STORES) s.index.forEach((name, e) -> all.add(new Old(s, name, e.size, e.used)));
+        all.sort(Comparator.comparingLong(Old::used));
+        long keep = capBytes / 10 * 9;
+        for (Old old : all) {
+            if (total <= keep) break;
+            try {
+                Files.deleteIfExists(old.store.dir.resolve(old.name));
+            } catch (IOException e) {
+                continue;
+            }
+            old.store.index.remove(old.name);
+            total -= old.size;
+        }
+    }
+
+    private static long totalBytes() {
+        long total = 0;
+        for (Store s : STORES) for (Entry e : s.index.values()) total += e.size;
+        return total;
+    }
+
+    static String stats() {
+        return "texCompressDiskCache: bc3 hits " + bc3Hits.get() + " misses " + bc3Misses.get() + ", " + badFiles.get() + " bad files, store "
+            + Fmt.f1(totalBytes() / 1048576.0) + " MB";
+    }
+
+    /** At world exit: the manifests, and the applied line once the cache was asked. */
+    static void report() {
+        if (bc3Hits.get() + bc3Misses.get() == 0) return;
+        for (Store s : STORES) if (s.ready) CacheDir.queueTask(s::saveManifest);
+        Log.say(stats());
+    }
+
+    /** Test seam: the stores of earlier tests no longer count towards the cap. */
+    static void forgetStores() {
+        STORES.clear();
+    }
+}

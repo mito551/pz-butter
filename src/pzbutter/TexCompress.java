@@ -16,6 +16,7 @@ public final class TexCompress {
     private TexCompress() {}
 
     public static final Guard guard = new Guard("texCompress");
+    private static final int BC3_FORMAT = 0x83F3;   // GL_COMPRESSED_RGBA_S3TC_DXT5_EXT
     /**
      * The upload can take the blocks, decided at the first generateHwId (render thread) by {@link #decideReady}: the rewrite is in,
      * the GPU has S3TC, and the driver itself stores GL_COMPRESSED_RGBA as S3TC. false: nothing is encoded.
@@ -164,9 +165,22 @@ public final class TexCompress {
                 dup.get(src, 0, n);
                 int size = Bc3.encodedSize(w, h);
                 if (dst == null || dst.length < size) dst = new byte[size];
-                Bc3.encodeTo(src, w, h, dst);
                 ByteBuffer bc3 = ByteBuffer.allocateDirect(size).order(java.nio.ByteOrder.LITTLE_ENDIAN);
-                bc3.put(dst, 0, size).flip();
+                TexDiskCache.Key key = null;
+                ByteBuffer cached = null;
+                if (TexDiskCache.guard.on) {
+                    key = TexDiskCache.Key.of(ByteBuffer.wrap(src, 0, n), w, h, i);
+                    cached = TexDiskCache.bc3.lookup(key);
+                    if (cached != null && cached.remaining() != size) cached = null;
+                    (cached != null ? TexDiskCache.bc3Hits : TexDiskCache.bc3Misses).incrementAndGet();
+                }
+                if (cached != null) {
+                    bc3.put(cached).flip();
+                } else {
+                    Bc3.encodeTo(src, w, h, dst);
+                    bc3.put(dst, 0, size).flip();
+                    if (key != null) TexDiskCache.bc3.put(key, BC3_FORMAT, bc3);
+                }
                 levels[i] = new Level(rgba, w, h, bc3);
             }
             encoded.put(imageData, new Entry(levels, mips));

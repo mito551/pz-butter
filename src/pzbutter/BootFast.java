@@ -92,8 +92,6 @@ public final class BootFast {
 
     /** Test seam: where the clips live. */
     static java.util.function.Supplier<java.nio.file.Path> clipDir = () -> CacheDir.of("anims");
-    private static final java.util.concurrent.LinkedBlockingQueue<Object[]> CLIP_WRITES = new java.util.concurrent.LinkedBlockingQueue<>();
-    private static Thread clipWriter;
     static final java.util.concurrent.atomic.AtomicInteger clipHits = new java.util.concurrent.atomic.AtomicInteger(), clipMisses = new java.util.concurrent.atomic.AtomicInteger(), clipBad = new java.util.concurrent.atomic.AtomicInteger(), clipWrites = new java.util.concurrent.atomic.AtomicInteger();
 
     private static Object sceneOf(java.util.HashMap<String, zombie.core.skinnedmodel.animation.AnimationClip> clips) throws Exception {
@@ -161,24 +159,8 @@ public final class BootFast {
         }
     }
 
-    static synchronized void queueClipWrite(java.nio.file.Path file, byte[] data) {
-        if (clipWriter == null) {
-            clipWriter = new Thread(() -> {
-                for (;;) {
-                    try {
-                        Object[] w = CLIP_WRITES.take();
-                        var p = (java.nio.file.Path) w[0];
-                        var tmp = p.resolveSibling(p.getFileName() + ".tmp");
-                        java.nio.file.Files.write(tmp, (byte[]) w[1]);
-                        java.nio.file.Files.move(tmp, p, java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
-                        clipWrites.incrementAndGet();
-                    } catch (InterruptedException e) { return; } catch (Throwable t) { /* a failed write is a later miss */ }
-                }
-            }, "PZButter-clip-writer");
-            clipWriter.setDaemon(true);
-            clipWriter.start();
-        }
-        CLIP_WRITES.add(new Object[] {file, data});
+    static void queueClipWrite(java.nio.file.Path file, byte[] data) {
+        CacheDir.queueWrite(file, data, Long.MAX_VALUE, clipWrites::incrementAndGet);
     }
 
     static String clipStats() { return clipHits + " hits, " + clipMisses + " misses, " + clipBad + " bad, " + clipWrites + " written"; }

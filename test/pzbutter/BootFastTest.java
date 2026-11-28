@@ -141,7 +141,7 @@ final class BootFastTest {
         for (int i = 0; i < 100 && !java.nio.file.Files.exists(target); i++) Thread.sleep(10);
         assert java.nio.file.Files.exists(target) && java.nio.file.Files.size(target) == 3 && !java.nio.file.Files.exists(dir.resolve("x.clips.tmp"));
         assert BootFast.clipWrites.get() > before;
-        assert Thread.getAllStackTraces().keySet().stream().anyMatch(t -> t.getName().equals("PZButter-clip-writer") && t.isDaemon());
+        assert Thread.getAllStackTraces().keySet().stream().anyMatch(t -> t.getName().equals("PZButter-cache-writer") && t.isDaemon());
     }
 
     static void clipRewrite() {

@@ -147,3 +147,4 @@ ChunkSave
 PathCase
 MeshFree
 LoaderMips
+TexDiskCache

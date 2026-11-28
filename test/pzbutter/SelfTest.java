@@ -90,6 +90,7 @@ public final class SelfTest {
         PathCaseTest.run();
         MeshFreeTest.run();
         LoaderMipsTest.run();
+        TexDiskCacheTest.run();
         ModelTest.run();
         NetTest.run();
         TexTest.run();
