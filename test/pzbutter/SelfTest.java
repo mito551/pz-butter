@@ -53,6 +53,7 @@ public final class SelfTest {
         HotSaveStagesTest.run();
         HotSaveSlackTest.run();
         PhysicsStepTest.run();
+        ShadowPrepTest.run();
         PoolStatsTest.run();
         LightReadTest.run();
         CullSortKeyTest.run();
