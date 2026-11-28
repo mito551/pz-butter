@@ -52,12 +52,33 @@ final class PipeRewrites {
         "canStandAt", "(FFILzombie/vehicles/BaseVehicle;I)Z");
 
     /**
+     * The path requests (Plan 8b-2 S2-P2): addRequest fills a plain HashMap and, in the Java pathfinder, takes from an unlocked
+     * pool; cancelRequest changes the same map. A calm zombie reaches both, and the caller writes into the returned request at
+     * once, so they cannot be queued for the join. The other users of the map and the pool run outside the batch.
+     */
+    static final java.util.Map<String, String> PATH_REQUESTS = java.util.Map.of(
+        "addRequest", "(Lzombie/pathfind/IPathfinder;Lzombie/ai/astar/Mover;FFFFFF)Lzombie/pathfind/PathFindRequest;",
+        "cancelRequest", "(Lzombie/ai/astar/Mover;)V");
+    static final String NATIVE = "zombie/pathfind/nativeCode/PathfindNative";
+    static final java.util.Map<String, String> NATIVE_REQUESTS = java.util.Map.of(
+        "addRequest", "(Lzombie/pathfind/IPathfinder;Lzombie/ai/astar/Mover;FFFFFFZ)Lzombie/pathfind/nativeCode/PathFindRequest;",
+        "cancelRequest", "(Lzombie/ai/astar/Mover;)V");
+
+    /** entityUpdateParallel, PathfindNative: the path requests (see {@link #PATH_REQUESTS}). Null unless both were found. */
+    static byte[] nativeRequestLock(byte[] cf, ClassLoader loader) {
+        return synchronize(cf, loader, NATIVE, NATIVE_REQUESTS);
+    }
+
+    /**
      * entityUpdateParallel, PolygonalMap2: the checker keeps its point list, point pool, vectors and vehicle shapes in fields, so
      * two zombies must not check a line at once (2026-11-28: the pool's deque broke, and stayed broken for the game thread).
-     * getCollidepoint returns one of those vectors; only the pathfinding classes call it. Null unless all three were found.
+     * getCollidepoint returns one of those vectors; only the pathfinding classes call it. The same rewrite locks the path
+     * requests ({@link #PATH_REQUESTS}). Null unless all five were found.
      */
     static byte[] lineCheckLock(byte[] cf, ClassLoader loader) {
-        return synchronize(cf, loader, MAP2, LINE_CHECKS);
+        var all = new java.util.HashMap<>(LINE_CHECKS);
+        all.putAll(PATH_REQUESTS);
+        return synchronize(cf, loader, MAP2, all);
     }
 
     private static byte[] synchronize(byte[] cf, ClassLoader loader, String cls, java.util.Map<String, String> methods) {

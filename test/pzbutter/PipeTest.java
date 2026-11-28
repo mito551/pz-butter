@@ -213,7 +213,16 @@ final class PipeTest {
         var sync = new java.util.TreeSet<String>();
         for (MethodModel m : ClassFile.of().parse(out).methods())
             if ((m.flags().flagsMask() & ClassFile.ACC_SYNCHRONIZED) != 0) sync.add(m.methodName().stringValue());
-        assert sync.equals(java.util.Set.of("lineClearCollide", "getCollidepoint", "canStandAt")) : sync;
+        assert sync.equals(java.util.Set.of("lineClearCollide", "getCollidepoint", "canStandAt", "addRequest", "cancelRequest")) : sync;
+        // S2-P2: the same for the native pathfinder's request table
+        byte[] nativeOut = PipeRewrites.nativeRequestLock(FastTest.bytes(PipeRewrites.NATIVE + ".class"), cl);
+        assert nativeOut != null && ZombieMemoTest.verified(nativeOut) : "native rewritten and verifies";
+        var nativeSync = new java.util.TreeSet<String>();
+        for (MethodModel m : ClassFile.of().parse(nativeOut).methods())
+            if ((m.flags().flagsMask() & ClassFile.ACC_SYNCHRONIZED) != 0) nativeSync.add(m.methodName().stringValue());
+        assert nativeSync.containsAll(java.util.Set.of("addRequest", "cancelRequest")) : nativeSync;
+        assert PipeRewrites.nativeRequestLock(stock, cl) == null;
+        assert PipeRewrites.nativeRequestLock(nativeOut, cl) != null : "idempotent";
         // every method of the game that reads the shared checker is locked, or is the game thread's own debug drawing
         for (MethodModel m : ClassFile.of().parse(out).methods())
             if (m.code().isPresent() && m.code().get().elementList().stream().anyMatch(e -> e instanceof java.lang.classfile.instruction.FieldInstruction f
@@ -232,11 +241,24 @@ final class PipeTest {
         synchronized boolean canStandAt(float a, float b, int c, zombie.vehicles.BaseVehicle d, int e) { return false; }
     }
 
+    private static class LockedRequests {
+        synchronized void addRequest() {}
+        synchronized void cancelRequest() {}
+    }
+
+    private static class HalfLockedRequests {
+        synchronized void addRequest() {}
+        void cancelRequest() {}
+    }
+
     /** A status line can say on while one class stayed stock, so the batch looks at the class it got. */
     static void batchNeedsTheLineChecksLocked() throws Exception {
         assert UpdateBatch.linesLocked(Locked.class);
         assert !UpdateBatch.linesLocked(Unlocked.class);
         assert !UpdateBatch.linesLocked(Class.forName("zombie.pathfind.PolygonalMap2", false, ClassLoader.getSystemClassLoader())) : "the stock class";
+        assert UpdateBatch.requestsLocked(LockedRequests.class);
+        assert !UpdateBatch.requestsLocked(HalfLockedRequests.class) && !UpdateBatch.requestsLocked(Unlocked.class);
+        assert !UpdateBatch.requestsLocked(Class.forName("zombie.pathfind.nativeCode.PathfindNative", false, ClassLoader.getSystemClassLoader())) : "the stock class";
     }
 
     /** StateMachine.stateExecute catches and logs, so a task's throw may never leave it. */

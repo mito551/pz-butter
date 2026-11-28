@@ -121,6 +121,7 @@ final class Rewrites {
         ALL.add(new R("luaErrorThrottle", LuaErrorThrottle.LOGGER, false, LuaErrorThrottle::rewriteLogger));
         ALL.add(new R("entityUpdateParallel", PipeRewrites.GROUPS, false, PipeRewrites::groupLock));
         ALL.add(new R("entityUpdateParallel", PipeRewrites.MAP2, false, PipeRewrites::lineCheckLock));
+        ALL.add(new R("entityUpdateParallel", PipeRewrites.NATIVE, false, PipeRewrites::nativeRequestLock));
         ALL.add(new R("modelLockPerInstance", PipeRewrites.MODELINST, false, PipeRewrites::modelLock));
         ALL.add(new R("charDrawPrep", LightRewrites.CELL, false, BakeRewrites::charEntry));
         ALL.add(new R("charDrawPrep", "zombie/core/textures/TextureDraw", false, BakeRewrites::charTake));

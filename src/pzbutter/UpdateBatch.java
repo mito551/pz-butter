@@ -96,6 +96,14 @@ public final class UpdateBatch {
         return locked == PipeRewrites.LINE_CHECKS.size();
     }
 
+    /** True when both path request methods of the pathfinder are synchronized (PipeRewrites.PATH_REQUESTS). */
+    static boolean requestsLocked(Class<?> finder) {
+        var found = new java.util.HashSet<String>();
+        for (var m : finder.getDeclaredMethods())
+            if (PipeRewrites.NATIVE_REQUESTS.containsKey(m.getName()) && java.lang.reflect.Modifier.isSynchronized(m.getModifiers())) found.add(m.getName());
+        return found.size() == PipeRewrites.NATIVE_REQUESTS.size();
+    }
+
     /** An exception the game catches and prints inside a task (StateMachine.stateExecute does) counts like one that leaves it. */
     public static void swallowed(Throwable t) {
         if (!batching) return;
@@ -145,6 +153,11 @@ public final class UpdateBatch {
                 if (!linesLocked(zombie.pathfind.PolygonalMap2.class)) {   // without the lock, workers corrupt the point pool for good
                     guard.on = false;
                     Log.say("entityUpdateParallel off: PolygonalMap2's line checks are not locked");
+                    return false;
+                }
+                if (!requestsLocked(zombie.pathfind.PolygonalMap2.class) || !requestsLocked(zombie.pathfind.nativeCode.PathfindNative.class)) {
+                    guard.on = false;
+                    Log.say("entityUpdateParallel off: the path requests are not locked");
                     return false;
                 }
                 access = a = new Real();
