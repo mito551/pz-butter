@@ -253,10 +253,15 @@ final class JvmJson {
     /** The feature edits (L1-L3 register theirs here before Main starts the writer). */
     static void register(java.util.function.Supplier<Edit> e) { EDITS.add(e); }
 
-    static void init() {
+    private static Thread writer;
+
+    /** At Main, and again after wovenJar saved a jar: one writer at a time, the later one wins. */
+    static synchronized void init() {
+        Thread before = writer;
         boolean on = Settings.flag("jvmJson");
         Thread t = new Thread(() -> {
             try {
+                if (before != null) before.join();
                 long ram = ((com.sun.management.OperatingSystemMXBean) java.lang.management.ManagementFactory.getOperatingSystemMXBean()).getTotalMemorySize() >> 20;
                 List<Edit> edits = new ArrayList<>();
                 edits.add(heapEdit(ram));
@@ -275,6 +280,7 @@ final class JvmJson {
             } catch (Throwable t2) { Log.say("jvmJson: " + t2); }
         }, "PZButter-jvmJson");
         t.setDaemon(true);
+        writer = t;
         t.start();
     }
 }

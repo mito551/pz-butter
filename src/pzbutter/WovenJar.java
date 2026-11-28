@@ -25,24 +25,31 @@ import java.util.jar.JarFile;
 import java.util.jar.JarOutputStream;
 
 /**
- * The Plan 33 I3 trial (devWovenDump, devWovenUse; off). One launch saves the final bytes of the game classes that ZombieBuddy and
- * PZ Butter change into woven.jar. A later launch with that jar first on the class path loads them from it, and nothing may weave
- * them again: the saved patch classes are left out of ZombieBuddy's list, and PZ Butter's own transformers run on the game's
- * original bytes (so every feature still arms itself) with their output thrown away. The point is to learn whether the game starts
- * like this, whether each hook still runs once, and whether the JVM's AOT cache then takes those classes.
- * The launcher is prepared by tools/woven_trial.py for one run and restored after it.
+ * wovenJar (Plan 33 I3; off). One launch saves the final bytes of the game classes that ZombieBuddy and PZ Butter change into
+ * woven.jar. Later launches have that jar first on the class path (JvmFlags writes the launcher, with the AOT cache) and load those
+ * classes from it, so the cache can hold them. Nothing may weave them again: the saved patch classes are left out of ZombieBuddy's
+ * list, and PZ Butter's own transformers run on the game's original bytes (so every feature still arms itself) with their output
+ * thrown away. Nothing may redefine them either: the JVM never caches a redefined class.
+ * A jar that must not be used (an input changed, the key is off, the last launch with it died before its first frame) gives a
+ * normal start: a load hook ahead of ours hands every class in the jar the game's own bytes again, and the jar is deleted.
+ * Not covered: with PZ Butter or ZombieBuddy removed nothing checks the jar, and its classes call code that is gone; deleting
+ * woven.jar (the JVM skips a missing class path entry) or Steam's file check gives the stock start.
  */
 @On(Threads.Kind.ANY)
 public final class WovenJar {
     private WovenJar() {}
 
-    enum Mode { OFF, DUMP, SERVE }
+    enum Mode { OFF, DUMP, SERVE, FALLBACK }
 
     static volatile Mode mode = Mode.OFF;
     /** Serving: the internal names in the jar, and the patch classes that are already inside them. */
     static volatile Set<String> served = Set.of();
     private static volatile Set<String> savedPatches = Set.of();
-    private static volatile Path jar, list;
+    private static volatile Path jar, list, serving, failed;
+    /** Loaded before our preload: a fallback cannot reach these, so they are never saved. */
+    private static volatile Set<String> early = Set.of();
+    /** Serving: served classes that a patch outside the jar still has to be woven into. */
+    private static final Set<String> rewoven = ConcurrentHashMap.newKeySet();
     /** Serving: what running our transformers on the originals costs, which a finished version would not pay. Summed over threads. */
     static final java.util.concurrent.atomic.AtomicLong redone = new java.util.concurrent.atomic.AtomicLong(), redoNs = new java.util.concurrent.atomic.AtomicLong();
     /** Serving: the game's own bytes of a class, or null. */
@@ -54,7 +61,8 @@ public final class WovenJar {
 
     static void reset() {
         mode = Mode.OFF;
-        served = savedPatches = Set.of();
+        served = savedPatches = early = Set.of();
+        rewoven.clear();
         originals = name -> null;
         changed.clear();
         collected.clear();
@@ -69,47 +77,132 @@ public final class WovenJar {
         return first.endsWith("/woven.jar") || first.equals("woven.jar");
     }
 
-    /**
-     * Premain, before any game class loads. With the saved jar on the class path the JVM will load from it whatever happens here, so
-     * a jar that no longer matches its inputs, or one the settings did not ask for, stops the start: old patches must never run.
-     */
+    /** Premain, before the game's classes load. */
     static void preInit() {
-        boolean onPath = servedBy(System.getProperty("java.class.path", ""), java.io.File.pathSeparator);
         try {
-            Path dir = Dirs.out("woven").toPath();
-            jar = dir.resolve("woven.jar");
-            list = dir.resolve("woven.txt");
-            if (onPath) {
-                if (!Settings.enabled || !Settings.flag("devWovenUse")) stop("woven.jar is on the class path but devWovenUse is off");
-                Manifest m = read(list);
-                String why = stale(m);
-                if (why != null) stop("woven.jar is out of date: " + why);
-                var game = new JarFile(m.game().toFile(), false);
-                originals = name -> {
-                    try {
-                        JarEntry e = game.getJarEntry(name + ".class");
-                        if (e == null) return null;
-                        try (var in = game.getInputStream(e)) { return in.readAllBytes(); }
-                    } catch (IOException io) { return null; }
-                };
-                served = m.classes();
-                savedPatches = m.patches();
-                mode = Mode.SERVE;
-                Log.say("wovenJar: serving " + served.size() + " classes, leaving out " + savedPatches.size() + " patch classes");
-            } else if (Settings.enabled && Settings.flag("devWovenDump")) {
-                mode = Mode.DUMP;
-                Log.say("wovenJar: this launch saves the woven classes at the first frame");
-            }
+            var inst = ZbAccess.instrumentation();
+            var loaded = new java.util.HashSet<String>();
+            if (inst != null) for (Class<?> c : inst.getAllLoadedClasses()) loaded.add(c.getName().replace('.', '/'));
+            start(Dirs.out("woven").toPath(), System.getProperty("java.class.path", ""), java.io.File.pathSeparator,
+                Settings.enabled && Settings.flag("wovenJar"), loaded, t -> inst.addTransformer(t, false));
         } catch (Throwable t) {
-            if (onPath) stop("woven.jar cannot be checked: " + t);
             Log.say("wovenJar off: " + t);
         }
     }
 
-    private static void stop(String why) {
-        Log.say("wovenJar: " + why + ". Stopping the start; restore the launcher (tools/woven_trial.py restore) and launch again.");
-        System.out.flush();
-        Runtime.getRuntime().halt(3);
+    /**
+     * Decides this launch. loaded: internal names already loaded. install: adds a load hook that retransforms do not re-run; it
+     * must be in place before any hook of ours.
+     */
+    static void start(Path dir, String classPath, String separator, boolean asked, Set<String> loaded, java.util.function.Consumer<ClassFileTransformer> install) {
+        paths(dir);
+        early = loaded;
+        boolean onPath = servedBy(classPath, separator) && Files.isRegularFile(jar);   // the JVM skips a missing entry
+        try {
+            boolean died = Files.exists(serving);
+            if (died) {
+                // ponytail: a launch the player closes before the first frame counts too; saving again waits for a changed input
+                if (Files.isRegularFile(list)) Files.copy(list, failed, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                Files.delete(serving);
+            }
+            if (onPath) {
+                Manifest m = null;
+                String why = !asked ? "the key is off" : died ? "the last launch with it did not reach its first frame" : null;
+                if (why == null) {
+                    try { m = read(list); why = stale(m); }
+                    catch (Exception x) { why = "its list cannot be read"; }
+                }
+                if (why != null) {
+                    fallback(why, classPath, separator, install);
+                    return;
+                }
+                originals = originalsFrom(classPath, separator);
+                served = m.classes();
+                savedPatches = m.patches();
+                Files.writeString(serving, "");
+                mode = Mode.SERVE;
+                Log.say("wovenJar: serving " + served.size() + " classes, leaving out " + savedPatches.size() + " patch classes");
+                return;
+            }
+            boolean broken = stillMatches(failed), good = !broken && Files.isRegularFile(jar) && stillMatches(list);
+            if (!good) discard();   // off the class path now, so it can go
+            if (!asked || good) return;   // a good jar waits for the launcher edit to put it on the class path
+            if (broken) { Log.say("wovenJar: off until a game or mod file or a setting changes (the last jar did not reach a first frame)"); return; }
+            Files.deleteIfExists(failed);
+            mode = Mode.DUMP;
+            Log.say("wovenJar: this launch saves the woven classes at the first frame");
+        } catch (Throwable t) {
+            if (onPath && mode != Mode.FALLBACK) fallback("it cannot be checked: " + t, classPath, separator, install);
+            else Log.say("wovenJar off: " + t);
+        }
+    }
+
+    private static void paths(Path dir) {
+        jar = dir.resolve("woven.jar");
+        list = dir.resolve("woven.txt");
+        serving = dir.resolve("serving");
+        failed = dir.resolve("failed");
+    }
+
+    private static boolean stillMatches(Path listFile) {
+        try { return Files.isRegularFile(listFile) && stale(read(listFile)) == null; }
+        catch (Exception x) { return false; }
+    }
+
+    /** The saved jar when the launcher may put it on the class path, else null. */
+    static Path usableJar(Path dir) {
+        Path j = dir.resolve("woven.jar");
+        return Files.isRegularFile(j) && stillMatches(dir.resolve("woven.txt")) && !stillMatches(dir.resolve("failed")) ? j : null;
+    }
+
+    /** Only for a jar that is not on this JVM's class path: the JVM opens it again by name ("error in finding JAR file"). */
+    private static void discard() {
+        for (Path p : new Path[] {list, jar}) {
+            try { Files.deleteIfExists(p); }
+            catch (IOException io) { Log.say("wovenJar: " + p.getFileName() + " stays for now: " + io); }
+        }
+    }
+
+    /** The jar is already on the class path: every class in it gets the game's bytes again, so this launch weaves as without it. */
+    private static void fallback(String why, String classPath, String separator, java.util.function.Consumer<ClassFileTransformer> install) {
+        mode = Mode.FALLBACK;
+        var inJar = new java.util.HashSet<String>();
+        try (var j = new JarFile(jar.toFile(), false)) {   // its own entries, not the list, which may be the broken part
+            j.stream().map(JarEntry::getName).filter(n -> n.endsWith(".class")).forEach(n -> inJar.add(n.substring(0, n.length() - 6)));
+        } catch (Exception x) {
+            Log.say("wovenJar: woven.jar cannot be opened: " + x);
+        }
+        var game = originalsFrom(classPath, separator);
+        install.accept(new ClassFileTransformer() {
+            @Override public byte[] transform(Module m, ClassLoader l, String name, Class<?> redefining, ProtectionDomain pd, byte[] bytes) {
+                if (redefining != null || name == null || l != ClassLoader.getSystemClassLoader() || !inJar.contains(name)) return null;
+                byte[] original = game.apply(name);
+                if (original == null) Log.say("wovenJar: no original of " + name);
+                return original;
+            }
+        });
+        try { Files.deleteIfExists(list); }   // never used again; the jar goes once a launch no longer names it
+        catch (IOException io) { Log.say("wovenJar: " + io); }
+        Log.say("wovenJar: not used, " + why + ". Normal start: " + inJar.size() + " classes get the game's bytes again");
+    }
+
+    /** A class's bytes from the class path's jars other than the saved one, or null. */
+    private static Function<String, byte[]> originalsFrom(String classPath, String separator) {
+        var jars = new ArrayList<JarFile>();
+        for (String entry : classPath.split(java.util.regex.Pattern.quote(separator))) {
+            if (!entry.endsWith(".jar") || entry.replace('\\', '/').endsWith("woven.jar")) continue;
+            try { jars.add(new JarFile(Path.of(entry).toFile(), false)); }
+            catch (Exception x) { Log.say("wovenJar: " + entry + ": " + x); }
+        }
+        return name -> {
+            for (JarFile j : jars) {
+                JarEntry e = j.getJarEntry(name + ".class");
+                if (e == null) continue;
+                try (var in = j.getInputStream(e)) { return in.readAllBytes(); }
+                catch (IOException io) { return null; }
+            }
+            return null;
+        };
     }
 
     // ---- hooks ----
@@ -139,7 +232,7 @@ public final class WovenJar {
 
     /** Site PatchEngine.collectPatches. With the trial off this is the scan cache's hook, as before. */
     public static Object patches(String pkg, ClassLoader loader) {
-        if (mode == Mode.OFF) return ZbScan.patches(pkg, loader);
+        if (mode == Mode.OFF || mode == Mode.FALLBACK) return ZbScan.patches(pkg, loader);
         if (ZbScan.inScan()) return null;
         List<Class<?>> all = ZbScan.scan(pkg, loader);   // the scan's own exceptions are ZombieBuddy's, unchanged
         try {
@@ -155,12 +248,15 @@ public final class WovenJar {
                 return all;
             }
             List<Class<?>> left = without(all, savedPatches);
+            rewovenBy(left);
             Log.say("wovenJar: " + pkg + ": " + (all.size() - left.size()) + " of " + all.size() + " patch classes are in the jar");
             return left;
         } catch (Throwable t) {
-            if (mode == Mode.SERVE) stop("the patch list for " + pkg + " cannot be filtered: " + t);   // weaving twice is not an option
             Log.say("wovenJar: " + pkg + ": " + t);
-            return all;
+            if (mode != Mode.SERVE) return all;
+            try { Files.copy(list, failed, java.nio.file.StandardCopyOption.REPLACE_EXISTING); }
+            catch (IOException io) { Log.say("wovenJar: " + io); }
+            return List.of();   // weaving twice is not an option; the next launch starts normally
         }
     }
 
@@ -170,16 +266,36 @@ public final class WovenJar {
         return left;
     }
 
+    // ---- no redefinition of a served class ----
+
+    static void rewovenBy(List<Class<?>> patchClasses) {
+        for (Class<?> c : patchClasses) {
+            var p = c.getAnnotation(me.zed_0xff.zombie_buddy.Patch.class);
+            if (p != null) rewoven.add(p.className().replace('.', '/'));
+        }
+    }
+
+    /** True when PZ Butter must not retransform this class: the jar's copy is final, and a redefined class never enters the AOT cache. */
+    static boolean keep(String internalName) {
+        return mode == Mode.SERVE && served.contains(internalName) && !rewoven.contains(internalName);
+    }
+
+    /** For a kept class that was loaded before a rewrite of ours was installed: runs it on the original so it arms. */
+    static void arm(ClassFileTransformer wrapped, String internalName) {
+        try { wrapped.transform(null, ClassLoader.getSystemClassLoader(), internalName, null, null, new byte[0]); }
+        catch (Throwable t) { Log.say("wovenJar: " + internalName + ": " + t); }
+    }
+
     // ---- what to save ----
 
     record Plan(Set<String> classes, Set<String> patches) {}
 
     /**
      * The classes to save and the patch classes then to leave out: what our transformers changed plus every patched class, without
-     * ZombieBuddy's, the JDK's and our own, and without a class that has a delegating (non-advice) patch, whose set-up a jar cannot
+     * ZombieBuddy's, the JDK's and our own, without a class loaded before our preload, and without a class that has a delegating (non-advice) patch, whose set-up a jar cannot
      * carry. A patch class is left out only when its target is saved.
      */
-    static Plan plan(List<Class<?>> patchClasses, Set<String> changedByUs) {
+    static Plan plan(List<Class<?>> patchClasses, Set<String> changedByUs, Set<String> loadedEarly) {
         var classes = new LinkedHashSet<>(changedByUs);
         var delegated = new java.util.HashSet<String>();
         var targetOf = new HashMap<String, String>();
@@ -191,7 +307,7 @@ public final class WovenJar {
             targetOf.put(c.getName(), target);
             if (!p.isAdvice()) delegated.add(target);
         }
-        classes.removeIf(n -> delegated.contains(n) || n.startsWith("me/zed_0xff/") || n.startsWith("java/") || n.startsWith("jdk/") || n.startsWith("pzbutter/"));
+        classes.removeIf(n -> delegated.contains(n) || loadedEarly.contains(n) || n.startsWith("me/zed_0xff/") || n.startsWith("java/") || n.startsWith("jdk/") || n.startsWith("pzbutter/"));
         var patches = new LinkedHashSet<String>();
         targetOf.forEach((patch, target) -> { if (classes.contains(target)) patches.add(patch); });
         return new Plan(classes, patches);
@@ -209,22 +325,31 @@ public final class WovenJar {
 
     // ---- the jar and its list ----
 
-    record Manifest(Set<String> classes, Set<String> patches, Map<Path, String> inputs, Map<Path, String> settings, Path game) {}
+    record Manifest(Set<String> classes, Set<String> patches, Map<Path, String> inputs, Map<Path, String> settings, Path game,
+        Map<Path, String> mods, String runtime) {}
 
-    static void write(Path jarFile, Path listFile, Map<String, byte[]> classes, java.util.Collection<String> patches, List<Path> inputs, Path settings, Path game) throws Exception {
+    private static String runtime() { return Runtime.version() + " cpus=" + Runtime.getRuntime().availableProcessors(); }
+
+    /** zbConfig: ZombieBuddy's config.json, of which only the preload jars count; null when there is none. */
+    static void write(Path jarFile, Path listFile, Map<String, byte[]> classes, java.util.Collection<String> patches, List<Path> inputs, Path settings,
+            Path game, Path zbConfig) throws Exception {
         Files.createDirectories(jarFile.getParent());
         Files.deleteIfExists(listFile);   // no list, no use: written last
-        try (var out = new JarOutputStream(Files.newOutputStream(jarFile))) {
+        Path part = jarFile.resolveSibling(jarFile.getFileName() + ".part");
+        try (var out = new JarOutputStream(Files.newOutputStream(part))) {
             for (var e : new TreeMap<>(classes).entrySet()) {
                 out.putNextEntry(new JarEntry(e.getKey() + ".class"));
                 out.write(e.getValue());
                 out.closeEntry();
             }
         }
+        Files.move(part, jarFile, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
         var lines = new ArrayList<String>();
         lines.add("game\t" + game);
+        lines.add("runtime\t" + runtime());
         for (Path p : inputs) lines.add("input\t" + hash(p) + "\t" + p);
         if (settings != null) lines.add("settings\t" + settingsHash(settings) + "\t" + settings);
+        if (zbConfig != null) lines.add("mods\t" + modsHash(zbConfig) + "\t" + zbConfig);
         for (String c : new java.util.TreeSet<>(classes.keySet())) lines.add("class\t" + c);
         for (String p : patches) lines.add("patch\t" + p);
         Files.write(listFile, lines, StandardCharsets.UTF_8);
@@ -235,68 +360,111 @@ public final class WovenJar {
         var patches = new java.util.HashSet<String>();
         var inputs = new java.util.LinkedHashMap<Path, String>();
         var settings = new java.util.LinkedHashMap<Path, String>();
+        var mods = new java.util.LinkedHashMap<Path, String>();
         Path game = null;
+        String runtime = null;
         for (String line : Files.readAllLines(listFile, StandardCharsets.UTF_8)) {
             String[] f = line.split("\t");
             switch (f[0]) {
                 case "game" -> game = Path.of(f[1]);
+                case "runtime" -> runtime = f[1];
                 case "input" -> inputs.put(Path.of(f[2]), f[1]);
                 case "settings" -> settings.put(Path.of(f[2]), f[1]);
+                case "mods" -> mods.put(Path.of(f[2]), f[1]);
                 case "class" -> classes.add(f[1]);
                 case "patch" -> patches.add(f[1]);
                 default -> throw new IOException("unknown line: " + line);
             }
         }
-        if (game == null || classes.isEmpty()) throw new IOException("incomplete list");
-        return new Manifest(classes, patches, inputs, settings, game);
+        if (game == null || runtime == null || classes.isEmpty()) throw new IOException("incomplete list");
+        return new Manifest(classes, patches, inputs, settings, game, mods, runtime);
     }
 
     /** Why the jar no longer matches what it was made from, or null. */
     static String stale(Manifest m) {
-        for (var e : m.inputs().entrySet()) {
+        if (!m.runtime().equals(runtime())) return "Java or the core count changed";
+        String why = changed(m.inputs(), WovenJar::hash, null);
+        if (why == null) why = changed(m.settings(), WovenJar::settingsHash, "the settings changed");
+        if (why == null) why = changed(m.mods(), WovenJar::modsHash, "ZombieBuddy's preload mods changed");
+        return why;
+    }
+
+    private interface Hasher { String of(Path p) throws Exception; }
+
+    private static String changed(Map<Path, String> saved, Hasher hasher, String why) {
+        for (var e : saved.entrySet()) {
             try {
-                if (!hash(e.getKey()).equals(e.getValue())) return e.getKey().getFileName() + " changed";
+                if (!hasher.of(e.getKey()).equals(e.getValue())) return why != null ? why : e.getKey().getFileName() + " changed";
             } catch (Exception x) {
                 return e.getKey().getFileName() + " cannot be read";
-            }
-        }
-        for (var e : m.settings().entrySet()) {
-            try {
-                if (!settingsHash(e.getKey()).equals(e.getValue())) return "the settings changed";
-            } catch (Exception x) {
-                return "the settings cannot be read";
             }
         }
         return null;
     }
 
-    /** Every setting line but the trial's own two keys. */
+    /** Every setting line but the check key's, which changes no class. */
     private static String settingsHash(Path p) throws Exception {
         var sha = MessageDigest.getInstance("SHA-256");
         for (String line : Files.readAllLines(p, StandardCharsets.ISO_8859_1))
-            if (!line.startsWith("#") && !line.isBlank() && !line.startsWith("devWovenDump=") && !line.startsWith("devWovenUse="))
+            if (!line.startsWith("#") && !line.isBlank() && !line.startsWith("devWovenCheck="))
                 sha.update((line.strip() + "\n").getBytes(StandardCharsets.ISO_8859_1));
         return HexFormat.of().formatHex(sha.digest());
     }
 
+    private static final java.util.regex.Pattern JAR_PATH = java.util.regex.Pattern.compile("\"jarPath\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"");
+
+    private static String modsHash(Path zbConfig) throws Exception {
+        var jars = new java.util.TreeSet<String>();
+        var m = JAR_PATH.matcher(Files.readString(zbConfig, StandardCharsets.UTF_8));
+        while (m.find()) jars.add(m.group(1));
+        return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(String.join("\n", jars).getBytes(StandardCharsets.UTF_8)));
+    }
+
+    /** A jar by its directory (each entry's name, size and CRC: the 140 MB game jar costs milliseconds), another file by its bytes. */
     private static String hash(Path p) throws Exception {
         var sha = MessageDigest.getInstance("SHA-256");
-        try (var in = Files.newInputStream(p)) {
-            byte[] buf = new byte[1 << 16];
-            for (int n; (n = in.read(buf)) > 0; ) sha.update(buf, 0, n);
+        try (var zip = new java.util.zip.ZipFile(p.toFile())) {
+            zip.stream().forEach(e -> sha.update((e.getName() + "|" + e.getSize() + "|" + e.getCrc() + "\n").getBytes(StandardCharsets.UTF_8)));
+        } catch (java.util.zip.ZipException notAJar) {
+            try (var in = Files.newInputStream(p)) {
+                byte[] buf = new byte[1 << 16];
+                for (int n; (n = in.read(buf)) > 0; ) sha.update(buf, 0, n);
+            }
         }
         return HexFormat.of().formatHex(sha.digest());
     }
 
     // ---- the first frame ----
 
-    /** Main thread, once every mod's patches are in: saves the classes, or checks the served ones. */
+    static void reachedFirstFrame() {
+        try { if (serving != null) Files.deleteIfExists(serving); }
+        catch (IOException io) { Log.say("wovenJar: " + io); }
+    }
+
+    /** The loaded classes that came from the saved jar. */
+    private static Set<String> fromJar(Instrumentation inst) {
+        var names = new LinkedHashSet<String>();
+        for (Class<?> c : inst.getAllLoadedClasses()) {
+            String n = c.getName().replace('.', '/');
+            var from = served.contains(n) ? c.getProtectionDomain().getCodeSource() : null;
+            if (from != null && from.getLocation().getPath().endsWith("woven.jar")) names.add(n);
+        }
+        return names;
+    }
+
+    /** Main thread, once every mod's patches are in: saves the classes, or reports the served ones. */
     static void atFirstFrame() {
-        if (mode == Mode.OFF) return;
+        if (mode != Mode.DUMP && mode != Mode.SERVE) return;
         try {
             Instrumentation inst = ZbAccess.instrumentation();
-            if (mode == Mode.DUMP) dump(inst);
-            else verify(inst);
+            if (mode == Mode.DUMP) {
+                dump(inst);
+                JvmJson.init();   // the launcher edit again: it can now put the jar on the class path
+            } else {
+                reachedFirstFrame();
+                if (Settings.flag("devWovenCheck")) verify(inst);   // redefines every served class: never in a launch that records
+                else Log.say("wovenJar: " + fromJar(inst).size() + " classes loaded from the jar (" + served.size() + " in it)");
+            }
         } catch (Throwable t) {
             Log.say("wovenJar: " + t);
         }
@@ -337,9 +505,9 @@ public final class WovenJar {
         long t0 = System.nanoTime();
         List<Class<?>> all;
         synchronized (collected) { all = new ArrayList<>(collected); }
-        Plan plan = plan(all, changed);
+        Plan plan = plan(all, changed, early);
         Map<String, byte[]> got = capture(inst, plan.classes());
-        Set<String> kept = plan(all, changed).patches();
+        Set<String> kept = plan(all, changed, early).patches();
         var patches = new ArrayList<String>();
         for (Class<?> c : all) {
             var p = c.getAnnotation(me.zed_0xff.zombie_buddy.Patch.class);
@@ -363,7 +531,12 @@ public final class WovenJar {
             var zb = me.zed_0xff.zombie_buddy.Patch.class.getProtectionDomain().getCodeSource();
             if (zb != null) inputs.add(Path.of(zb.getLocation().toURI()));
         }
-        write(jar, list, got, patches, new ArrayList<>(inputs), Settings.file() == null ? null : Settings.file().toPath(), game);
+        // the installed game jar too: in a launch from its unsigned copy, an update changes only this one
+        for (Path p : new Path[] {Path.of(System.getProperty("user.dir", "."), "projectzomboid.jar").toAbsolutePath(), Dirs.zomboid().toPath().resolve("mods/default.txt")})
+            if (Files.isRegularFile(p)) inputs.add(p);
+        Path zbConfig = Path.of(System.getProperty("user.home", "."), ".zombie_buddy", "config.json");
+        write(jar, list, got, patches, new ArrayList<>(inputs), Settings.file() == null ? null : Settings.file().toPath(), game,
+            Files.isRegularFile(zbConfig) ? zbConfig : null);
         Log.say("wovenJar: saved " + got.size() + " of " + plan.classes().size() + " classes and " + patches.size() + " patch classes to " + jar
             + " in " + (System.nanoTime() - t0) / 1_000_000 + " ms");
     }

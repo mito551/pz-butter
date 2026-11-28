@@ -91,17 +91,20 @@ final class FastTransform implements ClassFileTransformer {
         if (animOn && loaded.contains(ANIM.replace('/', '.'))) { status.put("animBonesParallel", "failed: loaded before premain"); animOn = false; }   // a field can only be added at first definition
         for (Rewrites.R r : Rewrites.ALL) { boolean on = r.enabled(); status.put(r.key(), on ? "waiting" : "off"); any |= on; }
         if (!(any || sw || animOn) || inst == null) return;
-        try { inst.addTransformer(WovenJar.wrap(new FastTransform()), true); }
+        var woven = WovenJar.wrap(new FastTransform());
+        try { inst.addTransformer(woven, true); }
         catch (Throwable t) { for (String[] k : TARGETS) if (Settings.flag(k[0])) status.put(k[0], "failed: " + t); if (sw) status.put("lightSwitchCheckFrames", "failed: " + t); if (animOn) status.put("animBonesParallel", "failed: " + t); return; }
         for (String[] k : TARGETS) {
             String dotted = k[1].replace('/', '.');
             if (!Settings.flag(k[0]) || !loaded.contains(dotted)) continue;
+            if (WovenJar.keep(k[1])) { WovenJar.arm(woven, k[1]); continue; }
             try { inst.retransformClasses(Class.forName(dotted, false, ClassLoader.getSystemClassLoader())); }
             catch (Throwable t) { status.put(k[0], "failed: loaded before premain"); }
         }
         for (Rewrites.R r : Rewrites.ALL) {
             String dotted = r.cls().replace('/', '.');
             if (!r.enabled() || !loaded.contains(dotted)) continue;
+            if (WovenJar.keep(r.cls())) { WovenJar.arm(woven, r.cls()); continue; }
             if (r.addsFields()) { status.put(r.key(), "failed: loaded before premain"); continue; }
             try { inst.retransformClasses(Class.forName(dotted, false, ClassLoader.getSystemClassLoader())); }
             catch (Throwable t) { status.put(r.key(), "failed: loaded before premain"); }

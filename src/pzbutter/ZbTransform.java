@@ -41,7 +41,7 @@ final class ZbTransform implements ClassFileTransformer {
     private static final String SID = "Lme/zed_0xff/zombie_buddy/SteamWorkshop$SteamID64;";
     static final List<Site> SITES = List.of(
         new Site("me.zed_0xff.zombie_buddy.Loader", "loadMods", "(Ljava/util/List;)V", "bootSampler|bootDirCache", HOOKS, "loadModsEnter"),
-        new Site(PE, "collectPatches", "(Ljava/lang/String;Ljava/lang/ClassLoader;)Ljava/util/List;", "zbScanCache|devWovenDump|devWovenUse", WOVEN, "patches"),
+        new Site(PE, "collectPatches", "(Ljava/lang/String;Ljava/lang/ClassLoader;)Ljava/util/List;", "zbScanCache|wovenJar", WOVEN, "patches"),
         new Site(EX, "exposeClass", "(Ljava/lang/Class;Ljava/lang/String;)V", "zbScanCache", SCAN, "onExpose"),
         new Site(EX, "addClassWithGlobalLuaMethod", "(Ljava/lang/Class;)V", "zbScanCache", SCAN, "onGlobal"),
         new Site(ZV, "fetchJavaModZBSHexesFromSteam", "(" + SID + ")Ljava/util/List;", "zbsFetchParallel|zbsKeyCacheHours", KEYS, "fetch"),
