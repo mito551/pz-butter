@@ -57,6 +57,7 @@ final class Rewrites {
         ALL.add(new R("ecsValuesCache", ZombieRewrites.ISOOBJECT, true, ZombieRewrites::ecsObject));
         ALL.add(new R("propertySurfaceNoAlloc", "zombie/core/properties/PropertyContainer", false, ZombieRewrites::surfaceWalk));
         ALL.add(new R("chunkMapFast", "zombie/iso/IsoChunkMap", false, ZombieRewrites::chunkExtents));
+        ALL.add(new R("chunkMapFast", "zombie/iso/IsoChunkMap", false, ZombieRewrites::gridDirect));
         ALL.add(new R("actionConditionFast", ZombieRewrites.COND, false, ZombieRewrites::condOperand));
         ALL.add(new R("actionConditionFast", CondFast.CONDITION, false, CondFast::condition));
         ALL.add(new R("actionConditionFast", CondFast.REFERENCE, true, CondFast::reference));

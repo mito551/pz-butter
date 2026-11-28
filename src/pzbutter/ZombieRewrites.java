@@ -747,7 +747,7 @@ final class ZombieRewrites {
     /**
      * B19 (extents half): IsoChunkMap.calculateZExtentsForChunkMap loops the chunk grid up to chunksSwapA.length (width squared) on each
      * axis; getChunk(x, y) answers null for anything at or past chunkGridWidth, so the loops stop at chunkGridWidth instead (same result,
-     * width squared fewer calls). The getGridSquareDirect inlining of the spec is not built: the JIT inlines those small helpers itself.
+     * width squared fewer calls). The getGridSquareDirect half is gridDirect.
      */
     static byte[] chunkExtents(byte[] classFile, ClassLoader loader) {
         ClassModel m = java.lang.classfile.ClassFile.of().parse(classFile);
@@ -768,6 +768,52 @@ final class ZombieRewrites {
         };
         return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("calculateZExtentsForChunkMap"), ct));
+    }
+
+    /**
+     * chunkMapFast, Plan 33 E8: IsoChunkMap.getGridSquareDirect with its helper chain written out in the one method: the XY
+     * range on chunkWidthInTiles, z in -32..31, chunk x/y by 8, getChunk's bounds on chunkGridWidth and its buffer pick,
+     * chunk.loaded, then IsoChunk.getGridSquare's level range and row index. Refused unless the stock body still makes
+     * exactly the calls it replaces.
+     */
+    static byte[] gridDirect(byte[] classFile, ClassLoader loader) {
+        ClassModel m = java.lang.classfile.ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals("zombie/iso/IsoChunkMap")) return null;
+        String desc = "(III)Lzombie/iso/IsoGridSquare;";
+        var mm = m.methods().stream().filter(x -> x.methodName().equalsString("getGridSquareDirect") && x.methodType().equalsString(desc)).findFirst().orElse(null);
+        if (mm == null || mm.code().isEmpty()) return null;
+        var calls = mm.code().get().elementList().stream().filter(e -> e instanceof InvokeInstruction)
+            .map(e -> ((InvokeInstruction) e).name().stringValue()).toList();
+        if (!calls.equals(java.util.List.of("isChunkMapSquareOutOfRangeXY", "isChunkMapSquareOutOfRangeXY", "isWorldSquareOutOfRangeZ",
+                "chunkMapSquareToChunkMapChunkXY", "chunkMapSquareToChunkMapChunkXY", "getChunk", "chunkMapSquareToChunkSquareXY",
+                "chunkMapSquareToChunkSquareXY", "getGridSquare"))) return null;
+        ClassDesc map = ClassDesc.of("zombie.iso.IsoChunkMap"), chunk = ClassDesc.of("zombie.iso.IsoChunk"), sq = ClassDesc.of("zombie.iso.IsoGridSquare");
+        return WorkerTransform.classFile(loader).transformClass(m, (cl, el) -> {
+            if (!(el instanceof java.lang.classfile.MethodModel x && x.methodName().equalsString("getGridSquareDirect") && x.methodType().equalsString(desc))) { cl.with(el); return; }
+            cl.withMethodBody(x.methodName(), x.methodType(), x.flags().flagsMask(), cb -> {
+                var none = cb.newLabel(); var bufferB = cb.newLabel(); var picked = cb.newLabel();
+                cb.iload(1).iflt(none).iload(1).getstatic(map, "chunkWidthInTiles", ConstantDescs.CD_int).if_icmpge(none)
+                  .iload(2).iflt(none).iload(2).getstatic(map, "chunkWidthInTiles", ConstantDescs.CD_int).if_icmpge(none)
+                  .iload(3).bipush(-32).if_icmplt(none).iload(3).bipush(31).if_icmpgt(none)
+                  // chunk column (local 4) and row (local 5); both are >= 0 here
+                  .iload(1).iconst_3().ishr().istore(4).iload(4).getstatic(map, "chunkGridWidth", ConstantDescs.CD_int).if_icmpge(none)
+                  .iload(2).iconst_3().ishr().istore(5).iload(5).getstatic(map, "chunkGridWidth", ConstantDescs.CD_int).if_icmpge(none)
+                  .aload(0).getfield(map, "readBufferA", ConstantDescs.CD_boolean).ifeq(bufferB)
+                  .aload(0).getfield(map, "chunksSwapA", chunk.arrayType()).goto_(picked)
+                  .labelBinding(bufferB).aload(0).getfield(map, "chunksSwapB", chunk.arrayType())
+                  .labelBinding(picked)
+                  .getstatic(map, "chunkGridWidth", ConstantDescs.CD_int).iload(5).imul().iload(4).iadd().aaload().astore(6)
+                  .aload(6).ifnull(none).aload(6).getfield(chunk, "loaded", ConstantDescs.CD_boolean).ifeq(none)
+                  .iload(3).aload(6).getfield(chunk, "maxLevel", ConstantDescs.CD_int).if_icmpgt(none)
+                  .iload(3).aload(6).getfield(chunk, "minLevel", ConstantDescs.CD_int).if_icmplt(none)
+                  .iload(3).aload(6).getfield(chunk, "minLevel", ConstantDescs.CD_int).isub().istore(7)
+                  .aload(6).getfield(chunk, "squares", sq.arrayType(2)).astore(8)
+                  .iload(7).aload(8).arraylength().if_icmpge(none).iload(7).iflt(none)
+                  .aload(8).iload(7).aaload()
+                  .iload(2).bipush(7).iand().iconst_3().ishl().iload(1).bipush(7).iand().iadd().aaload().areturn()
+                  .labelBinding(none).aconst_null().areturn();
+            });
+        });
     }
 
     /**
