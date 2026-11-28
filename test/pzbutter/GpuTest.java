@@ -78,6 +78,7 @@ final class GpuTest {
         gpuTimerInitNeedsAdaptive();
         bakeLoadSeesRenderThread();
         bakeFencePacing();
+        bakeSpanIsTimed();
         gpuStatsLineCountsTheMinute();
         gpuStatsTickCadence();
         gpuShimsOffTouchNothing();
@@ -854,7 +855,8 @@ final class GpuTest {
         public void stamp(int id) { v.put(id, clock); }
         public boolean available(int id) { return ready.contains(id); }
         public long value(int id) { return v.get(id); }
-        public int[] gen(int n) { int[] a = new int[n]; for (int i = 0; i < n; i++) a[i] = 10 + i; return a; }
+        int next = 10;   // fresh names every time, as the driver hands them out
+        public int[] gen(int n) { int[] a = new int[n]; for (int i = 0; i < n; i++) a[i] = next++; return a; }
     }
 
     static final long MS = 1_000_000L;
@@ -998,6 +1000,28 @@ final class GpuTest {
         assert GpuTimer.loadMs(5.0) == 15.0;
         GpuTimer.resetForTest();
         assert GpuTimer.loadMs(5.0) == 5.0 && GpuTimer.lastRenderMs == -1 && !GpuTimer.renderMode;
+    }
+
+    static void bakeSpanIsTimed() {
+        GpuTimer.resetForTest(); BakePrice.reset();
+        FakeQueries q = new FakeQueries(); GpuTimer.q = q; GpuTimer.guard.on = true; GpuTimer.priced = true; GpuTimer.segmentsOn = true;
+        try {
+            q.clock = 0; GpuTimer.frameBegin();
+            q.clock = 2 * MS; GpuTimer.bakeBegin();
+            q.clock = 3 * MS; GpuTimer.bakeEnd(); GpuTimer.bakeBegin();           // the second bake does not move the start
+            q.clock = 5 * MS; GpuTimer.bakeEnd();
+            q.clock = 9 * MS; GpuTimer.frameEnd();
+            GpuTimer.frameBegin(); GpuTimer.frameEnd();                           // frame 1: no bake
+            GpuTimer.frameBegin(); GpuTimer.frameEnd();
+            q.ready.addAll(q.v.keySet());
+            BakePrice.baked(1000); BakePrice.frame();
+            GpuTimer.frameBegin();                                                // reads frame 0
+            assert GpuTimer.lastBakeGpuMs == 3.0 : GpuTimer.lastBakeGpuMs;
+            assert BakePrice.cost(1000) == 3000;
+            assert GpuTimer.lastSegmentsMs()[0] == 5.0;                           // telemetry's bake segment is stamped at last
+            GpuTimer.frameEnd(); GpuTimer.frameBegin();                           // reads frame 1: no bake, no sample
+            assert BakePrice.cost(1000) == 3000;
+        } finally { GpuTimer.resetForTest(); BakePrice.reset(); }
     }
 
     static void bakeFencePacing() {

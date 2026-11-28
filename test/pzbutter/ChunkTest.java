@@ -63,6 +63,7 @@ final class ChunkTest {
         adaptiveBudget();
         arrivalsHaveTheirOwnQuota();
         lateUpdateAndNewFloor();
+        pricedBudget();
         strongCapHalves();
         globalMoveDemotesStrong();
         strongDeltaDetected();
@@ -597,6 +598,35 @@ final class ChunkTest {
         assert !BakeHold.newFloor(last, 0, 0) && !BakeHold.newFloor(last, 0, 0);          // the first sight is not a change
         assert BakeHold.newFloor(last, 0, 1) && !BakeHold.newFloor(last, 0, 1) && !BakeHold.newFloor(last, 1, 1);
         assert BakeHold.newFloor(last, 0, -1);
+    }
+
+    static void pricedBudget() {
+        BakePrice.reset();
+        assert BakePrice.cost(500) == 0;                                   // no calibration yet: the planner keeps its count budget
+        BakePrice.baked(300); BakePrice.baked(100); BakePrice.frame();     // a frame with two bakes, 400 sprites
+        BakePrice.frame();                                                 // a frame without bakes does not drag the average down
+        assert BakePrice.cost(500) == 0;
+        BakePrice.gpuSample(0.8);                                          // 0.8 ms for a baking frame: 2 us per sprite
+        assert BakePrice.cost(500) == 1000 : BakePrice.cost(500);
+        assert BakePrice.cost(0) == 400;                                   // never baked: an average pair (200 sprites)
+        assert BakePrice.cost(-1) == 400;
+
+        int[] cls = {BakeHold.CUTAWAY, BakeHold.CUTAWAY, BakeHold.CUTAWAY, BakeHold.CUTAWAY};
+        int[] dist = {0, 1, 2, 3}, held = new int[4];
+        long[] since = new long[4], last = {-1_000_000, -1_000_000, -1_000_000, -1_000_000};
+        BakeHold.Budget b = budget(1 << 20, 0, 0, 0);
+        b.us = 1000; b.cost = new int[] {600, 600, 600, 600};
+        // pairs go while any time is left (the last may run over), then wait
+        assert java.util.Arrays.equals(plan(b, cls, dist, held, since, last, 0), new boolean[] {true, true, false, false});
+        assert b.leftUs <= 0 && !BakeHold.grantOne(BakeHold.CUTAWAY, 0, 0, 0, 0, b);
+        held[3] = 3;   // overdue goes even with the time spent, and is charged
+        assert java.util.Arrays.equals(plan(b, cls, dist, held, since, last, 0), new boolean[] {true, false, false, true});
+        b.us = 0;      // off: the count budget alone
+        assert java.util.Arrays.equals(plan(b, cls, dist, new int[4], since, last, 0), new boolean[] {true, true, true, true});
+
+        assert BakeHold.pricedUs(2000, 8, 8) == 2000 && BakeHold.pricedUs(2000, 4, 8) == 1000 && BakeHold.pricedUs(2000, 12, 8) == 3000;
+        assert BakeHold.pricedUs(2000, 0, 8) == 0;
+        BakePrice.reset();
     }
 
     static void strongCapHalves() {

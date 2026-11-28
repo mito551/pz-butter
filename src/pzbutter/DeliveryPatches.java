@@ -587,7 +587,7 @@ public final class DeliveryPatches {
     }
 
     @Patch(className = "zombie.core.SpriteRenderer", methodName = "postRender")
-    @Uses({"cursorLatch", "bakeBudgetGpu", "gpuPstate"})
+    @Uses({"cursorLatch", "bakeBudgetGpu", "bakeBudgetPriced", "gpuPstate"})
     public static class PostRender {
         @Patch.OnEnter
         public static void enter() { onPostRenderStart(); }
@@ -677,7 +677,7 @@ public final class DeliveryPatches {
     }
 
     @Patch(className = "org.lwjglx.opengl.Display", methodName = "swapBuffers")
-    @Uses({"gpuMaxFrames", "gpuWaitAfterSwap", "presentPacing", "vblankLock", "frameStartGate", "reflexSleep", "vrrCap", "vsyncAdaptive", "vrr", "borderlessFullscreen", "persistentVbo", "bakeNoSync", "bakeBudgetGpu", "bakeBudgetAdaptive", "bakeBudgetFence", "gpuPstate", "glCounters", "telemetryLevel", "spikeSpans", "renderPrewarm", "driveLookSmooth"})
+    @Uses({"gpuMaxFrames", "gpuWaitAfterSwap", "presentPacing", "vblankLock", "frameStartGate", "reflexSleep", "vrrCap", "vsyncAdaptive", "vrr", "borderlessFullscreen", "persistentVbo", "bakeNoSync", "bakeBudgetGpu", "bakeBudgetAdaptive", "bakeBudgetFence", "bakeBudgetPriced", "gpuPstate", "glCounters", "telemetryLevel", "spikeSpans", "renderPrewarm", "driveLookSmooth"})
     @On(Threads.Kind.RENDER)
     public static class Swap {
         @Patch.OnEnter

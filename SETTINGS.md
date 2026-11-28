@@ -75,6 +75,8 @@ The mod creates `~/Zomboid/PZButter.properties` on first start and reads it once
 | `bakeArrivalQuota` | With `bakeScheduler`: how many never-drawn map levels are drawn for the first time per frame, lowest floor first (0 = no limit, the default). A waiting level is not shown yet, so new areas can appear a few frames late. |
 | `bakeMaxWaitArrival` | With `bakeArrivalQuota`: the most frames a new level waits (default 8). |
 | `bakeDeadlinePct` | With `bakeScheduler` and a frame cap: when the frame's work before the redraws already took more than this percent of the frame's time, only redraws that cannot wait are done (0 = off, the default). |
+| `bakeBudgetPriced` | With `bakeScheduler`: once the graphics card's speed is measured, redraws that can wait share a time budget priced by each map level's size, instead of a fixed number of redraws. Off by default. |
+| `bakeBudgetUs` | With `bakeBudgetPriced`: that budget, in microseconds of graphics-card time per frame (default 2000). |
 | `bakeBudgetFence` | With `bakeBudgetAdaptive`: the budget follows whether the graphics card finished the last frame's bakes before the next frame was shown, instead of frame times, so a slow game step does not lower it. Off by default. |
 | `bakeFrameBudgetMin` | The lowest budget `bakeBudgetAdaptive` goes down to (default 2). |
 | `idleBakeBoost` | While the player stands still and bakes wait: the frame's bake budget grows by a few pairs until the waits stop, the player acts, or 45 s pass (then a 30 s rest). Off by default. |

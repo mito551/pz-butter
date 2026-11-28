@@ -49,6 +49,8 @@ final class BakeHold {
         int total, rebake, strong, light;
         int rebakeMaxFrames, lightMaxFrames, lightMs, bloodMs;
         int arrival, arrivalMaxFrames;   // bakeArrivalQuota: its own count, outside total
+        int us, leftUs;                  // bakeBudgetPriced: a time budget for the counted pairs (0 = off)
+        int[] cost;                      // the planned pairs' prices in us, by index (read when us > 0)
         int leftTotal, leftRebake, leftStrong, leftLight;
     }
 
@@ -73,6 +75,7 @@ final class BakeHold {
         b.leftRebake = b.rebake;
         b.leftStrong = b.strong;
         b.leftLight = b.light;
+        b.leftUs = b.us;
     }
 
     private static boolean overdue(int cls, int held, Budget b) {
@@ -87,7 +90,7 @@ final class BakeHold {
     }
 
     private static boolean roomIn(int cls, Budget b) {
-        if (b.leftTotal <= 0) return false;
+        if (b.leftTotal <= 0 || b.us > 0 && b.leftUs <= 0) return false;
         switch (cls) {
             case CUTAWAY: case REDRAW: return b.rebake <= 0 || b.leftRebake > 0;
             case STRONG: return b.strong <= 0 || b.leftStrong > 0;
@@ -105,6 +108,11 @@ final class BakeHold {
             default: break;
         }
     }
+
+    private static void spend(Budget b, int i) { if (b.us > 0) b.leftUs -= b.cost[i]; }
+
+    /** bakeBudgetUs scaled like the count budget: total of max pairs keeps that share of the time (idle boost: over 1). */
+    static int pricedUs(int budgetUs, int total, int max) { return (int) ((long) budgetUs * total / max); }
 
     // scratch of plan: per-class singly linked lists of candidate indices, threaded through vNext
     private static int[] vNext = new int[256];
@@ -127,7 +135,7 @@ final class BakeHold {
             int c = cls[i];
             if (c == ARRIVAL) { grant[i] = false; continue; }
             if (c <= OBJECT || c > LIGHT) { grant[i] = true; continue; }
-            if (overdue(c, held[i], b)) { grant[i] = true; count(c, b); counted++; continue; }
+            if (overdue(c, held[i], b)) { grant[i] = true; count(c, b); spend(b, i); counted++; continue; }
             grant[i] = false;
         }
         // pass B: link the eligible candidates; prepending leaves each list in descending index
@@ -150,6 +158,7 @@ final class BakeHold {
                 if (best < 0 || !roomIn(c, b)) break;
                 grant[best] = true;
                 count(c, b);
+                spend(b, best);
                 counted++;
                 if (bestPrev < 0) vHead[c] = vNext[best];
                 else vNext[bestPrev] = vNext[best];
@@ -267,6 +276,7 @@ final class BakeHold {
         long lastBakeMs = Long.MIN_VALUE / 2;
         byte[] light;   // square light at the last grant: 2 levels x 64 squares x r, g, b
         int cls;        // the class of the last decision (for the tests and the ledger)
+        int sprites, spriteStart = -1;   // bakeBudgetPriced: the last bake's sprite count; the count when this bake began
         boolean noHold; // set by ChunkTrees for the follow-up bake of a corner tree's render-square chunk: classed OBJECT until baked
     }
 
@@ -277,7 +287,8 @@ final class BakeHold {
     static int frameBudget = 8, rebakeBudget = 4, rebakeMaxFrames = 3, lightBudget = 8, lightMaxFrames = 30, lightMs = 250;
     static int strongDelta = 6, strongBudget = 8, strongFrameMs = 9, globalPct = 2, bloodMs = 250;
     static boolean adaptiveOn, occlusionGranted;
-    static int arrivalQuota, arrivalMaxFrames = 8, deadlinePct;
+    static int arrivalQuota, arrivalMaxFrames = 8, deadlinePct, budgetUs = 2000;
+    static boolean pricedOn;
     /** Set by the renderOneLevel entry: arrivals are held only once the hook that leaves them out has run. */
     static boolean arrivalHookSeen;
     private static final int[] lastFloor = new int[PLAYERS];
@@ -309,6 +320,8 @@ final class BakeHold {
         arrivalQuota = Settings.num("bakeArrivalQuota", 0, 0, 256);
         arrivalMaxFrames = Settings.num("bakeMaxWaitArrival", 8, 1, 600);
         deadlinePct = Settings.num("bakeDeadlinePct", 0, 0, 100);
+        budgetUs = Settings.num("bakeBudgetUs", 2000, 100, 100000);
+        BakePrice.reset();
         java.util.Arrays.fill(lastFloor, Integer.MIN_VALUE);
         idleBoostOn = Settings.flag("idleBakeBoost");
         java.util.Arrays.fill(adaptiveTotal, frameBudget);
@@ -323,6 +336,7 @@ final class BakeHold {
         ChunkPatches.holdGuard.on = want && LightChecks.hasChunkHandles() && xoffH != null && yoffH != null;
         if (want && !ChunkPatches.holdGuard.on) Log.say("bakeScheduler off: game members not found");
         GpuTimer.renderMode = ChunkPatches.holdGuard.on && adaptiveOn;
+        pricedOn = ChunkPatches.holdGuard.on && Settings.flag("bakeBudgetPriced");
         BakeFence.guard.on = GpuTimer.renderMode && Settings.flag("bakeBudgetFence");
     }
 
@@ -380,6 +394,7 @@ final class BakeHold {
         st.planFrame = frame;
         st.cls = cls;
         boolean held = !grantOne(cls, st.heldFrames, st.dirtySinceMs, st.lastBakeMs, nowMs, b);
+        if (!held && b.us > 0 && cls > OBJECT && cls <= LIGHT) b.leftUs -= BakePrice.cost(st.sprites);
         st.held = held;
         if (held) st.heldFrames++;
         return held;
@@ -465,7 +480,7 @@ final class BakeHold {
     private static int[] pCls = new int[256], pDist = new int[256], pHeld = new int[256];
     private static long[] pSince = new long[256], pLast = new long[256];
     private static boolean[] pGrant = new boolean[256];
-    private static int[] pLevel = new int[256];
+    private static int[] pLevel = new int[256], pCost = new int[256];
 
     private static void growPlan(int need) {
         if (need <= pSt.length) return;
@@ -478,6 +493,7 @@ final class BakeHold {
         pLast = java.util.Arrays.copyOf(pLast, n);
         pGrant = new boolean[n];
         pLevel = java.util.Arrays.copyOf(pLevel, n);
+        pCost = java.util.Arrays.copyOf(pCost, n);
     }
 
     private static double capMs() {
@@ -624,6 +640,16 @@ final class BakeHold {
         if (deadlinePct > 0 && lateUpdate((System.nanoTime() - FrameClock.frameStartNs) / 1e6, capMs(), deadlinePct)) b.total = 0;
         b.arrival = arrivalQuota;
         b.arrivalMaxFrames = arrivalMaxFrames;
+        b.us = 0;
+        if (pricedOn) {
+            BakePrice.frame();
+            if (BakePrice.cost(0) > 0 && b.total > 0) {   // calibrated: time takes over from the count
+                for (int i = 0; i < n; i++) pCost[i] = BakePrice.cost(pSt[i].sprites);
+                b.cost = pCost;
+                b.us = pricedUs(budgetUs, b.total, frameBudget);
+                b.total = 1 << 20;
+            }
+        }
         b.strong = strongCap(strongBudget, FrameClock.stepMs, strongFrameMs);
         b.light = lightBudget;
         b.rebakeMaxFrames = rebakeMaxFrames;
@@ -727,6 +753,23 @@ final class BakeHold {
         if (chunk == null || p < 0 || p >= PLAYERS) return false;
         PairState st = peek(chunk, p, level);
         return st != null && st.cls == ARRIVAL && skipPrepare(st, frame);
+    }
+
+    /** bakeBudgetPriced: a pair's main-thread bake starts (at its lowest level) with this many sprites recorded this frame. */
+    static void bakeStarted(IsoChunk chunk, int p, int level, int numSprites) {
+        PairState st = peek(chunk, p, level);
+        if (st != null) st.spriteStart = numSprites;
+    }
+
+    /** The bake ends (at the pair's top level): the sprites recorded since its start are its size. */
+    static void bakeEnded(IsoChunk chunk, int p, int level, int numSprites) {
+        PairState st = peek(chunk, p, level);
+        if (st == null || st.spriteStart < 0) return;
+        int n = numSprites - st.spriteStart;
+        st.spriteStart = -1;
+        if (n <= 0) return;
+        st.sprites = n;
+        BakePrice.baked(n);
     }
 
     /** Whether the occlusion check counts this dirty level: not when its pair waits this frame. */

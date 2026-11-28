@@ -15,8 +15,10 @@ CharacterTexPatches.SetBlood	characterTexturePaths
 CharacterTexPatches.SetDenimPatches	characterTexturePaths
 CharacterTexPatches.SetDirt	characterTexturePaths
 ChunkPatches.ArrivalDraw	bakeScheduler
-ChunkPatches.BakeGate	bakeScheduler,treeBakeMaxChunksPerSec,treeRebakeLazy
-ChunkPatches.BakeMips	bakeMipLevels,bakeBudgetFence
+ChunkPatches.BakeGate	bakeScheduler,treeBakeMaxChunksPerSec,treeRebakeLazy,bakeBudgetPriced
+ChunkPatches.BakeMips	bakeMipLevels,bakeBudgetFence,bakeBudgetPriced,telemetryLevel
+ChunkPatches.BakeSprites	bakeBudgetPriced
+ChunkPatches.BakeStart	bakeBudgetPriced
 ChunkPatches.BlockedTo	edgeTestFast
 ChunkPatches.BloodBake	bloodFadeFix
 ChunkPatches.FastContains	fboChunkMisc
@@ -46,7 +48,7 @@ DeliveryPatches.KeyboardUpdate	inputLatch,keyboardFresh,frameStartGate
 DeliveryPatches.LockFps	vrrCap,reflexSleep,vsyncAdaptive
 DeliveryPatches.MouseSwap	inputLatch
 DeliveryPatches.OptionsWrite	vrrCap,reflexSleep,vsyncAdaptive
-DeliveryPatches.PostRender	cursorLatch,bakeBudgetGpu,gpuPstate
+DeliveryPatches.PostRender	cursorLatch,bakeBudgetGpu,bakeBudgetPriced,gpuPstate
 DeliveryPatches.Push	frameStartGate,presentPacing,cursorLatch,driveLookSmooth
 DeliveryPatches.QueryWake	limiterSleep,reflexSleep
 DeliveryPatches.QueueWake	limiterSleep,reflexSleep
@@ -55,7 +57,7 @@ DeliveryPatches.RenderNotify	renderIdleWait
 DeliveryPatches.RightDelay	aimHoldMs
 DeliveryPatches.SpriteNotify	renderIdleWait
 DeliveryPatches.Step	limiterSleep,reflexSleep,slackWork
-DeliveryPatches.Swap	gpuMaxFrames,gpuWaitAfterSwap,presentPacing,vblankLock,frameStartGate,reflexSleep,vrrCap,vsyncAdaptive,vrr,borderlessFullscreen,persistentVbo,bakeNoSync,bakeBudgetGpu,bakeBudgetAdaptive,bakeBudgetFence,gpuPstate,glCounters,telemetryLevel,spikeSpans,renderPrewarm,driveLookSmooth
+DeliveryPatches.Swap	gpuMaxFrames,gpuWaitAfterSwap,presentPacing,vblankLock,frameStartGate,reflexSleep,vrrCap,vsyncAdaptive,vrr,borderlessFullscreen,persistentVbo,bakeNoSync,bakeBudgetGpu,bakeBudgetAdaptive,bakeBudgetFence,bakeBudgetPriced,gpuPstate,glCounters,telemetryLevel,spikeSpans,renderPrewarm,driveLookSmooth
 DeliveryPatches.Uncapped	vrrCap,reflexSleep,vsyncAdaptive
 DeliveryPatches.Vsync	vsyncAdaptive
 DeliveryPatches.WorldEnter	reflexBoost
