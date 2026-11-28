@@ -91,6 +91,54 @@ final class WorkerTransform implements ClassFileTransformer {
         return cf.transformClass(m, bodies.andThen(extra));
     }
 
+    /**
+     * A read of one static field, in either form a later rewrite can meet: the stock {@code getstatic}, or the
+     * {@code k; Scratch.get; checkcast} this transform leaves on a listed class (it runs first in the chain, being
+     * retransform-incapable). {@link #at} is true on the element that completes the read, so a rewrite that wraps the
+     * value can emit its call right after it. Stateful across consecutive elements; any other instruction resets it.
+     */
+    static final class StaticRead {
+        private final String owner, name, desc;
+        private int step;
+
+        StaticRead(String owner, String name, String desc) { this.owner = owner; this.name = name; this.desc = desc; }
+
+        boolean at(CodeElement e) {
+            if (e instanceof java.lang.classfile.PseudoInstruction) return false;
+            if (e instanceof FieldInstruction f && f.opcode() == Opcode.GETSTATIC) {
+                step = 0;
+                return f.owner().asInternalName().equals(owner) && f.name().equalsString(name) && f.type().equalsString(desc);
+            }
+            if (e instanceof java.lang.classfile.instruction.ConstantInstruction c && c.constantValue() instanceof Integer k && k >= 0) {
+                step = k == Scratch.index(owner, name, desc) ? 1 : 0;
+                return false;
+            }
+            if (step == 1 && e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.opcode() == Opcode.INVOKESTATIC
+                    && i.owner().asSymbol().equals(SCRATCH) && i.name().equalsString("get")) {
+                step = 2;
+                return false;
+            }
+            boolean hit = step == 2 && e instanceof java.lang.classfile.instruction.TypeCheckInstruction t && t.opcode() == Opcode.CHECKCAST;
+            step = 0;
+            return hit;
+        }
+
+        /** Whether any method but {@code <clinit>} reads the field. */
+        boolean in(ClassModel m) {
+            for (MethodModel mm : m.methods()) {
+                if (mm.methodName().equalsString("<clinit>")) continue;
+                if (in(mm)) return true;
+            }
+            return false;
+        }
+
+        boolean in(MethodModel mm) {
+            step = 0;
+            for (CodeModel code : mm.code().stream().toList()) for (CodeElement e : code) if (at(e)) return true;
+            return false;
+        }
+    }
+
     private static int scratchK(FieldInstruction f, WorkerList list) {
         if (f.opcode() != Opcode.GETSTATIC) return -1;
         return list.scratchIndex(f.owner().asInternalName(), f.name().stringValue(), f.type().stringValue());

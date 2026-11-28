@@ -13,9 +13,6 @@ final class GpuOverTarget {
 
     static final State S = new State();
 
-    /** Java object handed to Lua. Field reads stay live through the same instance. */
-    static final State luaHolder = S;
-
     static boolean on;
 
     static final Guard guard = new Guard("gpuOverTarget");

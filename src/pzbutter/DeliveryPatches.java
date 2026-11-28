@@ -414,12 +414,18 @@ public final class DeliveryPatches {
 
     public static void onOptionsWriteEnd() { Caps.saving = false; }
 
+    /** The status line goes out once; render thread only. */
+    private static boolean vsyncSaid;
+
     /** Display.setVSyncEnabled exit (the thread with the GL context): vsyncAdaptive. */
     public static void onVsyncSet(boolean enabled) {
         if (!Caps.guard.on || !Caps.adaptive) return;
         try {
             boolean tear = GLFW.glfwExtensionSupported("GLX_EXT_swap_control_tear") || GLFW.glfwExtensionSupported("WGL_EXT_swap_control_tear");
-            if (enabled && !tear) Log.say("vsyncAdaptive: no swap_control_tear, swap interval stays 1");
+            if (enabled && !vsyncSaid) {
+                vsyncSaid = true;
+                Log.say(tear ? "vsyncAdaptive: active, swap interval -1" : "vsyncAdaptive: no swap_control_tear, swap interval stays 1");
+            }
             if (Caps.swapInterval(enabled, true, tear) == -1) GLFW.glfwSwapInterval(-1);
         } catch (Throwable t) { Caps.guard.fail(t); }
     }

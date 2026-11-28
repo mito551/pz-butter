@@ -87,5 +87,23 @@ class BenchTest(unittest.TestCase):
         self.assertIn("telemetryLevel=full", line)
 
 
+class ShippedDefinitions(unittest.TestCase):
+    """The first four definitions (TODO 4.7): each maps to five walking runs from a teleport start."""
+
+    def test_shipped_definitions_map(self):
+        folder = os.path.join(os.path.dirname(os.path.abspath(__file__)), "bench-defs")
+        names = sorted(f for f in os.listdir(folder) if f.endswith(".properties"))
+        self.assertEqual(names, ["dense-city.properties", "forest.properties", "rural.properties", "wet-road.properties"])
+        for name in names:
+            _, _, repeats, props = bench.prop_list(bench.load(os.path.join(folder, name)))
+            self.assertEqual(repeats, 5, name)
+            keys = dict(p.split("=", 1) for p in props)
+            self.assertEqual(keys["devScene"], "walk", name)
+            self.assertEqual(keys["devSceneSettle"], "auto", name)
+            self.assertRegex(keys["devTeleport"], r"^\d+,\d+,0$", name)
+            self.assertTrue(keys["devRoute"].endswith(";0,0"), name)
+            self.assertEqual(keys.get("devWeather"), "storm" if name == "wet-road.properties" else None, name)
+
+
 if __name__ == "__main__":
     unittest.main()

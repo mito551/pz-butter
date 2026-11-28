@@ -246,6 +246,18 @@ public final class ArchTest {
         already.on = false;
     }
 
+    /** Plan 23 deferred minor: a guard the failed init armed is switched off the way a trip does it, so its trip action runs. */
+    static void featureInitFailureRunsTripActions() {
+        boolean[] tripped = {false, false};
+        Guard armed = new Guard("armed-by-the-init", () -> tripped[0] = true);
+        Guard untouched = new Guard("on-before", () -> tripped[1] = true);
+        untouched.on = true;
+        capture(() -> check(!Features.run("boom", () -> { armed.on = true; throw new IllegalStateException("x"); }), "failed"));
+        check(!armed.on && tripped[0], "the trip action runs for the guard this init armed");
+        check(untouched.on && !tripped[1], "and for no other");
+        untouched.on = false;
+    }
+
     static void featureRunOk() {
         Guard g = new Guard("ok");
         check(Features.run("ok", () -> g.on = true) && g.on, "featureRunOk");
@@ -425,6 +437,7 @@ public final class ArchTest {
         featuresAfter();
         featureInitThrowsGuardOff();
         featureRunOk();
+        featureInitFailureRunsTripActions();
         templateGolden();
         upgradeGolden();
         keysDerivedSets();

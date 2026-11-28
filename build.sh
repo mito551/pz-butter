@@ -29,6 +29,8 @@ export TMPDIR="$TEST_TMP"   # python and shell tests; java ignores TMPDIR, so ea
 TEST_HOME="$TEST_TMP/home"; mkdir "$TEST_HOME"
 TEST_JAVA=("$JDK/bin/java" -Duser.home="$TEST_HOME" -Djava.io.tmpdir="$TEST_TMP")
 "${TEST_JAVA[@]}" -ea -Dpz.game="$PZ_GAME" -cp "$B/test-classes:$CP" pzbutter.SelfTest
+# every hook woven by the real ZombieBuddy onto the game jar (own JVM: it rewrites loaded game classes)
+"${TEST_JAVA[@]}" -ea -Djdk.attach.allowAttachSelf=true -XX:+EnableDynamicAgentLoading -cp "$B/test-classes:$CP" pzbutter.WeaveCheck
 "$HERE"/tools/test_lua.sh
 "${TEST_JAVA[@]}" -cp "$B/test-classes:$CP" pzbutter.Dump keys > "$B/keys.tsv"
 "${TEST_JAVA[@]}" -cp "$B/test-classes:$CP" pzbutter.Dump targets > "$B/targets.tsv"

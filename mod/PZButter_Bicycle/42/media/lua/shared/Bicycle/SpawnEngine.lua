@@ -516,21 +516,17 @@ end
 ---@return nil
 local function evaluate(spec, roomDef, chunkX, chunkY, chunkIsNew)
     local buildingDef = roomDef:getBuilding()
-    local groupId
-    if buildingDef then
-        groupId = "b" .. tostring(buildingDef:getID())
-    else
-        groupId = "r" .. tostring(roomDef:getID())
-    end
+    -- Keyed by the def object: B42 room/building IDs exceed 2^53, so neighbouring IDs collide as Lua numbers.
+    local groupKey = buildingDef or roomDef
 
-    if spec.resolved[groupId] then
+    if spec.resolved[groupKey] then
         return
     end
 
-    local decision = spec.decisions[groupId]
+    local decision = spec.decisions[groupKey]
     if decision == nil then
         decision = computeDecision(spec, roomDef, buildingDef)
-        spec.decisions[groupId] = decision
+        spec.decisions[groupKey] = decision
     end
     if decision == false then
         return
@@ -540,7 +536,7 @@ local function evaluate(spec, roomDef, chunkX, chunkY, chunkIsNew)
         return
     end
 
-    spec.resolved[groupId] = true
+    spec.resolved[groupKey] = true
     placeSpawn(spec, decision)
 end
 
@@ -572,11 +568,10 @@ local function onLoadGridsquare(square)
         roomsSeenInChunk = {}
     end
 
-    local roomId = roomDef:getID()
-    if roomsSeenInChunk[roomId] then
+    if roomsSeenInChunk[roomDef] then
         return
     end
-    roomsSeenInChunk[roomId] = true
+    roomsSeenInChunk[roomDef] = true
 
     local chunk = square:getChunk()
     if not chunk then
@@ -587,6 +582,23 @@ local function onLoadGridsquare(square)
     for i = 1, #specs do
         evaluate(specs[i], roomDef, chunkX, chunkY, chunkIsNew)
     end
+end
+
+-- PZ Butter: BI-1 - chunk.wx/wy are Java fields, which Lua cannot read: take the position from a square.
+---@param chunk IsoChunk
+---@return number|nil, number|nil
+local function chunkPosition(chunk)
+    for z = chunk:getMinLevel(), chunk:getMaxLevel() do
+        for y = 0, CHUNK_SIZE - 1 do
+            for x = 0, CHUNK_SIZE - 1 do
+                local square = chunk:getGridSquare(x, y, z)
+                if square then
+                    return chunkIndexOf(square:getX()), chunkIndexOf(square:getY())
+                end
+            end
+        end
+    end
+    return nil, nil
 end
 
 -- PZ Butter: BI-1 - the per-chunk form of onLoadGridsquare (kept above, unregistered). The game fires
@@ -601,8 +613,10 @@ local function onLoadChunk(chunk)
         return
     end
 
-    local chunkX = chunk.wx
-    local chunkY = chunk.wy
+    local chunkX, chunkY = chunkPosition(chunk)
+    if not chunkX then
+        return
+    end
 
     -- PZ Butter: BI-1 - one reused buffer, copied into a Lua array for the loop
     roomsBuffer = roomsBuffer or ArrayList.new()
@@ -749,13 +763,6 @@ function SpawnEngine.probePlacement(id, roomDef)
     local allowed, reason = isPlacementAllowed(
         decision, buildingDef, decision.ownerChunkX, decision.ownerChunkY, chunkIsNew)
 
-    local groupId
-    if buildingDef then
-        groupId = "b" .. tostring(buildingDef:getID())
-    else
-        groupId = "r" .. tostring(roomDef:getID())
-    end
-
     return {
         spawns = true,
         wouldPlace = allowed,
@@ -765,7 +772,7 @@ function SpawnEngine.probePlacement(id, roomDef)
         retrofitOpen = isRetrofitAllowed(decision, buildingDef),
         buildingVisited = (buildingDef and buildingDef:isHasBeenVisited()) or false,
         roomExplored = decision.winner:isExplored(),
-        resolvedThisSession = spec.resolved[groupId] == true,
+        resolvedThisSession = spec.resolved[buildingDef or roomDef] == true,
         ownerChunkX = decision.ownerChunkX,
         ownerChunkY = decision.ownerChunkY,
         probeX = probeSquare and probeSquare.x or nil,

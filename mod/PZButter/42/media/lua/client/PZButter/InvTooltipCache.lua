@@ -26,7 +26,7 @@ local function key(item)
     if ok then k = k .. "|" .. v end
     ok, v = pcall(function() return tostring(item:getWeight()) end)
     if ok then k = k .. "|" .. v end
-    ok, v = pcall(function() return tostring(item:getFavorite()) end)
+    ok, v = pcall(function() return tostring(item:isFavorite()) end)
     if ok then k = k .. "|" .. v end
     return k
 end

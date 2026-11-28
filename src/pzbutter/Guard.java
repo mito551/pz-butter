@@ -27,14 +27,20 @@ public final class Guard {
         return on = Settings.flag(name);
     }
 
+    /** Switches off the way a trip does: the trip action runs, so the flags it owns follow. Does nothing when already off. */
+    synchronized void off() {
+        if (!on) return;
+        on = false;
+        if (onTrip != null) onTrip.run();
+    }
+
     public void fail(Throwable t) {
         try {
             if (failures.incrementAndGet() >= 5) {
                 synchronized (this) {
                     if (!on) return;
-                    on = false;
                     Log.say(name + " off after repeated failures: " + t);
-                    if (onTrip != null) onTrip.run();
+                    off();
                 }
             }
         } catch (Throwable ignored) { }

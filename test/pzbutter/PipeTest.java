@@ -87,6 +87,7 @@ final class PipeTest {
             luaEventsReplayedInOrder();
             eventCaptureRewrite();
             groupLockRewrite();
+            soundQueueLockRewrite();
             deferOnlyOnTask();
             drainOrder();
             forcedWithBatch();
@@ -191,6 +192,36 @@ final class PipeTest {
         assert sync == 2 : sync;
         assert PipeRewrites.groupLock(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null;
         assert PipeRewrites.groupLock(out, cl) != null : "idempotent shape";
+        lccLockRewrite();
+    }
+
+    static void lccLockRewrite() {
+        var cl = ClassLoader.getSystemClassLoader();
+        byte[] in = FastTest.bytes(PipeRewrites.LCC + ".class");
+        byte[] out = PipeRewrites.lccLock(in, cl);
+        assert out != null && ZombieMemoTest.verified(out) : "LineClearCollideMain rewritten and verifies";
+        var before = ClassFile.of().parse(in).methods();
+        int open = 0, sync = 0;
+        for (MethodModel m : ClassFile.of().parse(out).methods()) {
+            int f = m.flags().flagsMask();
+            boolean instance = (f & (ClassFile.ACC_STATIC | ClassFile.ACC_PRIVATE)) == 0 && !m.methodName().stringValue().startsWith("<");
+            if (instance) open++;
+            if (instance && (f & ClassFile.ACC_SYNCHRONIZED) != 0) sync++;
+            if (!instance) assert (f & ClassFile.ACC_SYNCHRONIZED) == 0 : m.methodName() + " left as is";
+        }
+        assert open >= PipeRewrites.LCC_ENTRIES.size() && sync == open : "every non-private instance method is synchronized: " + sync + "/" + open;
+        assert ClassFile.of().parse(out).methods().size() == before.size() : "no method added";
+        assert PipeRewrites.lccLock(out, cl) == null : "not twice";
+        assert PipeRewrites.lccLock(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null;
+    }
+
+    static void soundQueueLockRewrite() {
+        var cl = ClassLoader.getSystemClassLoader();
+        byte[] out = PipeRewrites.soundQueueLock(FastTest.bytes(PipeRewrites.ZOMBIE_SOUNDS + ".class"), cl);
+        assert out != null && ZombieMemoTest.verified(out) : "addCharacter rewritten and the class verifies";
+        for (MethodModel m : ClassFile.of().parse(out).methods())
+            assert ((m.flags().flagsMask() & ClassFile.ACC_SYNCHRONIZED) != 0) == m.methodName().equalsString("addCharacter") : m.methodName();
+        assert PipeRewrites.soundQueueLock(FastTest.bytes(PipeRewrites.GROUPS + ".class"), cl) == null;
     }
 
     private static byte[] FastTransform_bytes(String internal) { return FastTest.bytes(internal + ".class"); }

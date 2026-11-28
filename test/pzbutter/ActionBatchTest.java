@@ -209,13 +209,15 @@ final class ActionBatchTest {
         byte[] ctx = ActionRewrites.context(FastTest.bytes("zombie/characters/action/ActionContext.class"), cl);
         assert ctx != null && ZombieMemoTest.verified(ctx) : "ActionContext rewrite verifies";
         resolves(ctx);
-        boolean eval = false, stampFirst = false;
+        boolean stampFirst = false;
         for (var m : ClassFile.of().parse(ctx).methods()) {
-            if (m.methodName().equalsString("pzb$eval")) eval = true;
             if (m.methodName().equalsString("updateInternal") && m.methodType().equalsString("()V"))
                 for (var e : m.code().get().elementList()) if (e instanceof InvokeInstruction i) { stampFirst = i.name().equalsString("stamped"); break; }
         }
-        assert eval && stampFirst : "pzb$eval exists and updateInternal asks for the stamp first: " + eval + " " + stampFirst;
+        assert stampFirst : "updateInternal asks for the stamp first";
+        assert ClassFile.of().parse(ctx).methods().size() == ClassFile.of().parse(FastTest.bytes("zombie/characters/action/ActionContext.class")).methods().size()
+            : "no added method (ActionContext may load before premain; a retransform cannot add one)";
+        assert ActionRewrites.context(ctx, cl) == null : "not twice";
         // slots
         for (String c : ActionRewrites.SLOT_CLASSES) {
             byte[] s = ActionRewrites.slots(FastTest.bytes(c + ".class"), cl);

@@ -64,12 +64,15 @@ local function squareStub(x, y, z)
 end
 
 chunks = {}
+local POS = {}
 local function makeChunk(wx, wy)
+    -- like the game's IsoChunk as Lua sees it: methods only, the Java fields wx/wy read as nil
     local c = {
-        wx = wx, wy = wy,
+        getMinLevel = function() return 0 end, getMaxLevel = function() return 1 end,
         isNewChunk = function() return true end,
         getGridSquare = function(_, lx, ly, z) return squares[(wx * 8 + lx) .. "," .. (wy * 8 + ly) .. "," .. z] end,
     }
+    POS[c] = { x = wx, y = wy }
     return c
 end
 chunks.A = makeChunk(100, 200)   -- squares 800..807, 1600..1607
@@ -78,7 +81,7 @@ chunks.B = makeChunk(101, 200)   -- squares 808..815
 for _, c in pairs({ chunks.A, chunks.B }) do
     for z = 0, 1 do
         for y = 0, 7 do
-            for x = 0, 7 do squareStub(c.wx * 8 + x, c.wy * 8 + y, z) end
+            for x = 0, 7 do squareStub(POS[c].x * 8 + x, POS[c].y * 8 + y, z) end
         end
     end
 end
@@ -157,7 +160,7 @@ for _, c in pairs({ chunks.A, chunks.B }) do
     for z = 0, 1 do
         for y = 0, 7 do
             for x = 0, 7 do
-                local sq = squares[(c.wx * 8 + x) .. "," .. (c.wy * 8 + y) .. "," .. z]
+                local sq = squares[(POS[c].x * 8 + x) .. "," .. (POS[c].y * 8 + y) .. "," .. z]
                 if sq then for _, fn in ipairs(lgs) do fn(sq) end end
             end
         end
@@ -184,6 +187,22 @@ end
 local mineLog = keySet(EVAL_LOG)
 assert(mineLog == origLog, "per-chunk call set equals the per-square one: " .. mineLog .. " vs " .. origLog)
 assert(#placed == #origPlaced, "same placements as the original, got " .. #placed)
+
+-- B42 room and building IDs exceed 2^53: neighbouring ones reach Lua as the same number. Two such rooms
+-- are still two rooms.
+spanDef.getID = function() return 2 ^ 53 end
+upperDef.getID = function() return 2 ^ 53 end
+EVAL_LOG = {}
+Events = freshEvents()
+SpawnEngine = nil
+placed = {}
+loadFile(MINE)
+SpawnEngine.register(spec())
+for _, c in pairs({ chunks.A, chunks.B }) do
+    for _, fn in ipairs(Events.LoadChunk.cbs) do fn(c) end
+end
+assert(keySet(EVAL_LOG) == origLog, "equal-looking IDs: every room still evaluated, got " .. keySet(EVAL_LOG))
+assert(#placed == #origPlaced, "equal-looking IDs: same placements, got " .. #placed .. " want " .. #origPlaced)
 
 -- client: nothing registered at all
 CLIENT = true

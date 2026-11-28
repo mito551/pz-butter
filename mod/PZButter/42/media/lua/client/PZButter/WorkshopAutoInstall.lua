@@ -57,6 +57,7 @@ end
 
 Events.OnServerWorkshopItems.Add(function(flag, arg1, arg2, arg3, arg4)
     patch()
+    if flag == "Required" then reset() end -- the game reuses one screen and never renders it hidden: tick cannot reset
     if flag == "Error" and ServerWorkshopItemScreen.instance and ServerWorkshopItemScreen.instance:getIsVisible() then
         s.failed = true
     end

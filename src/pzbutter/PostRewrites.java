@@ -60,7 +60,8 @@ final class PostRewrites {
         MethodModel post = find(m, "postupdate", "()V");
         MethodModel collide = find(m, "DoCollide", "(I)Z"), hit = find(m, "checkHitWall", "()V"), ensure = find(m, "ensureOnTile", "()V");
         if (post == null || collide == null || hit == null || ensure == null || post.code().isEmpty()) return null;
-        if (post.code().get().elementList().stream().noneMatch(e -> e instanceof FieldInstruction f && f.name().equalsString("tempo"))) return null;
+        // with frame workers on, WorkerTransform has already made tempo per-thread (Scratch.get): that read stays as it is
+        if (!new WorkerTransform.StaticRead(IMO, "tempo", "Lzombie/iso/Vector2;").in(post)) return null;
         ClassFile cf = WorkerTransform.classFile(loader);
         MethodTypeDesc v = MethodTypeDesc.of(ConstantDescs.CD_void);
         // pass 1: the copy (the original postupdate is untouched)

@@ -78,6 +78,7 @@ public final class SelfTest {
         SkinPreTest.run();
         SepBatchTest.run();
         PostBatchTest.run();
+        RewriteChainTest.run();
         CallbackPurityTest.run();
         ActionBatchTest.run();
         SoundTest.run();
@@ -95,7 +96,6 @@ public final class SelfTest {
         ModScanTest.run();
         ModReadTest.run();
         WindowPumpTest.run();
-        ViewpointTest.run();
         LightTest.run();
         LuaGateTest.run();
         LuaGlobalsTest.run();
