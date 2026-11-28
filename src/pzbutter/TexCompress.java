@@ -71,6 +71,11 @@ public final class TexCompress {
         int getError();
         /** The internal format the driver gives a 4x4 GL_COMPRESSED_RGBA texture (GL context current). */
         int probeCompressedFormat();
+        // texCompressDiskCache's three; the defaults read nothing back
+        default int getTexLevelParameteri(int target, int level, int name) { return 0; }
+        /** The level's compressed bytes into out (position to limit). False when they cannot be read. */
+        default boolean getCompressedTexImage(int target, int level, ByteBuffer out) { return false; }
+        default String getString(int name) { return ""; }
     }
     static final Gl REAL_GL = new Gl() {
         public void texImage2D(int target, int level, int internalformat, int w, int h, int border, int format, int type, ByteBuffer pixels) {
@@ -80,6 +85,14 @@ public final class TexCompress {
             org.lwjgl.opengl.GL13.glCompressedTexImage2D(target, level, internalformat, w, h, border, pixels);
         }
         public int getError() { return org.lwjgl.opengl.GL11.glGetError(); }
+        @Override public int getTexLevelParameteri(int target, int level, int name) { return org.lwjgl.opengl.GL11.glGetTexLevelParameteri(target, level, name); }
+        @Override public boolean getCompressedTexImage(int target, int level, ByteBuffer out) {
+            // with a pack buffer bound the call would write into that buffer, taking the address as an offset
+            if (org.lwjgl.opengl.GL11.glGetInteger(0x88ED) != 0) return false;   // GL_PIXEL_PACK_BUFFER_BINDING
+            org.lwjgl.opengl.GL13.glGetCompressedTexImage(target, level, out);
+            return true;
+        }
+        @Override public String getString(int name) { return String.valueOf(org.lwjgl.opengl.GL11.glGetString(name)); }
         public int probeCompressedFormat() {
             int prev = org.lwjgl.opengl.GL11.glGetInteger(0x8069);   // GL_TEXTURE_BINDING_2D
             int t = org.lwjgl.opengl.GL11.glGenTextures();
@@ -120,6 +133,12 @@ public final class TexCompress {
         int flags = reflectFlags(task);
         if (!wouldCompressPack(flags)) return;
         encode(ret, packMips(flags));
+    }
+
+    /** The same exit, for texCompressDiskCache's driver store: only a pack page with the compression flag is uploaded compressed. */
+    public static void onPackDecoded(Object task, Object ret) {
+        int flags = reflectFlags(task);
+        if ((flags & 4) != 0) TexDiskCache.prepare(ret, packMips(flags));
     }
 
     /**
@@ -318,7 +337,7 @@ public final class TexCompress {
         } catch (Throwable t) {
             guard.fail(t);
         }
-        if (stock) gl.texImage2D(target, level, internalFormat, w, h, border, format, type, pixels);
+        if (stock) TexDiskCache.upload(gl, target, level, internalFormat, w, h, border, format, type, pixels);
     }
 
     /** OnEnter of ImageData.dispose(): drop the entry (and its BC3 buffers). */

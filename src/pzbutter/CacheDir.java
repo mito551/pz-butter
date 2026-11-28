@@ -57,6 +57,10 @@ public final class CacheDir {
         return true;
     }
 
+    static boolean canQueue(long bytes, long maxQueuedBytes) {
+        return queuedBytes.get() + bytes <= maxQueuedBytes;
+    }
+
     /** Runs a task on the writer thread, after the writes queued before it. */
     static synchronized void queueTask(Runnable task) {
         if (writer == null) {

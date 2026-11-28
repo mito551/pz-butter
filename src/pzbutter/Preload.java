@@ -143,7 +143,7 @@ final class Preload {
                     }
                 }
             }
-            if (Settings.enabled && Settings.flag("texCompress")) {
+            if (Settings.enabled && (Settings.flag("texCompress") || Settings.flag("texCompressDiskCache"))) {   // the cache uses the same upload rewrite
                 TexCompress.preInit();
                 try {
                     TexTransform.transformState = false;   // set by the transform itself when it rewrites the class (at load, or on ZombieBuddy's retransform when TextureID loaded first)

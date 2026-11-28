@@ -178,17 +178,19 @@ public final class LoadPatches {
     }
 
     @Patch(className = "zombie.asset.FileTask_LoadPackImage", methodName = "call")
-    @Uses({"texCompress"})
+    @Uses({"texCompress", "texCompressDiskCache"})
     public static class FileTaskLoadPackImageCall {
         @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
         public static void exit(@Patch.Return Object ret, @Patch.This Object self) {
             try { TexCompress.onPackImageExit(self, ret); }
             catch (Throwable t) { TexCompress.guard.fail(t); }
+            try { TexCompress.onPackDecoded(self, ret); }
+            catch (Throwable t) { TexDiskCache.guard.fail(t); }
         }
     }
 
     @Patch(className = "zombie.asset.FileTask_LoadImageData", methodName = "call")
-    @Uses({"texCompress", "mipsOnLoader"})
+    @Uses({"texCompress", "mipsOnLoader", "texCompressDiskCache"})
     public static class FileTaskLoadImageDataCall {
         @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
         public static void exit(@Patch.This Object self, @Patch.Return Object ret) {
@@ -197,6 +199,8 @@ public final class LoadPatches {
             catch (Throwable t) { LoaderMips.guard.fail(t); }
             try { TexCompress.onImageExit(ret, mips); }
             catch (Throwable t) { TexCompress.guard.fail(t); }
+            try { TexDiskCache.prepare(ret, mips); }
+            catch (Throwable t) { TexDiskCache.guard.fail(t); }
         }
     }
 
@@ -229,27 +233,33 @@ public final class LoadPatches {
     }
 
     @Patch(className = "zombie.core.textures.ImageData", methodName = "dispose")
-    @Uses({"texCompress"})
+    @Uses({"texCompress", "texCompressDiskCache"})
     public static class ImageDataDispose {
         @Patch.OnEnter
         public static void enter(@Patch.This Object self) {
             try { TexCompress.onDispose(self); }
             catch (Throwable t) { TexCompress.guard.fail(t); }
+            try { TexDiskCache.onDispose(self); }
+            catch (Throwable t) { TexDiskCache.guard.fail(t); }
         }
     }
 
     @Patch(className = "zombie.core.textures.TextureID", methodName = "generateHwId")
-    @Uses({"texCompress", "spikeSpans"})
+    @Uses({"texCompress", "spikeSpans", "texCompressDiskCache"})
     public static class TextureIDGenerateHwId {
         @Patch.OnEnter
         public static void enter(@Patch.This Object self, @Patch.Argument(0) boolean arg) {
             try { TexCompress.onGenerateEnter(self, arg); }
             catch (Throwable t) { TexCompress.guard.fail(t); }
+            try { TexDiskCache.onGenerateEnter(self, arg); }
+            catch (Throwable t) { TexDiskCache.guard.fail(t); }
         }
         @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
         public static void exit() {
             try { TexCompress.onGenerateExit(); }
             catch (Throwable t) { TexCompress.guard.fail(t); }
+            try { TexDiskCache.endUpload(); }
+            catch (Throwable t) { TexDiskCache.guard.fail(t); }
         }
     }
 

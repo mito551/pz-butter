@@ -149,11 +149,11 @@ LoadPatches.DFWAddDirectoryRecurse	modWatchAsync
 LoadPatches.DFWRegisterDir	modWatchAsync
 LoadPatches.DFWUpdate	modWatchAsync
 LoadPatches.FadeToBlack	noLoadFade
-LoadPatches.FileTaskLoadImageDataCall	texCompress,mipsOnLoader
-LoadPatches.FileTaskLoadPackImageCall	texCompress
+LoadPatches.FileTaskLoadImageDataCall	texCompress,mipsOnLoader,texCompressDiskCache
+LoadPatches.FileTaskLoadPackImageCall	texCompress,texCompressDiskCache
 LoadPatches.GameLoadingEnter	textureBufferMb
 LoadPatches.GameLoadingExit	noLoadFade,shaderCache,scriptParserFast,textureBufferMb,qualityGovernor,jitMode
-LoadPatches.ImageDataDispose	texCompress
+LoadPatches.ImageDataDispose	texCompress,texCompressDiskCache
 LoadPatches.LogoEnter	logoSkip
 LoadPatches.LotReadInt	lotReadFast
 LoadPatches.LotReadShort	lotReadFast
@@ -164,7 +164,7 @@ LoadPatches.ProgressScript	bootProgress
 LoadPatches.ResolveRelativePath	xmlPathCase
 LoadPatches.StripComments	scriptParserFast
 LoadPatches.TakeOutTheTrash	meshBufferFree
-LoadPatches.TextureIDGenerateHwId	texCompress,spikeSpans
+LoadPatches.TextureIDGenerateHwId	texCompress,spikeSpans,texCompressDiskCache
 LoadPatches.TextureStartLoading	mipsOnLoader
 LoadPatches.WaitFileTask	textureBufferMb
 LogPatches.ErrorBox	errorBoxOff

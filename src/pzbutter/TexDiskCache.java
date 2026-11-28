@@ -13,7 +13,11 @@ import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
+import java.lang.invoke.VarHandle;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Map;
+import java.util.WeakHashMap;
 import java.util.Comparator;
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
@@ -21,6 +25,9 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Supplier;
 import java.util.zip.CRC32C;
+
+import zombie.core.textures.ImageData;
+import zombie.core.textures.MipMapLevel;
 
 /**
  * texCompressDiskCache (Plan 35 Task 7): compressed texture blocks kept on disk, keyed by the exact pixels they came from, so
@@ -171,6 +178,10 @@ public final class TexDiskCache {
             return hit == null ? null : hit.payload();
         }
 
+        boolean contains(Key key) {
+            return ready && index.containsKey(key.fileName());
+        }
+
         /** The entry for key, its payload in a direct buffer; null for a miss. */
         Hit read(Key key) {
             if (!ready) {
@@ -305,14 +316,197 @@ public final class TexDiskCache {
         return total;
     }
 
+    // ---- part 2: the driver's own compressed bytes ----
+
+    private static final int GL_COMPRESSED_RGBA = 34030, GL_RGBA = 6408, GL_UNSIGNED_BYTE = 5121;
+    private static final int GL_TEXTURE_COMPRESSED = 0x86A1, GL_TEXTURE_INTERNAL_FORMAT = 0x1003, GL_TEXTURE_COMPRESSED_IMAGE_SIZE = 0x86A0;
+
+    static final AtomicLong driverHits = new AtomicLong(), driverMisses = new AtomicLong(), readbacks = new AtomicLong(), keysMade = new AtomicLong();
+
+    /** What the file worker made for one ImageData: a key per level it had, and, when every level was cached, their payloads. */
+    record Preloaded(Key[] keys, ByteBuffer[] buffers, ByteBuffer[] payloads, int[] formats, long bytes) {}
+
+    /** ImageData (by identity: it does not override equals) to its keys, until it is uploaded or disposed. */
+    private static final Map<Object, Preloaded> prepared = Collections.synchronizedMap(new WeakHashMap<>());
+
+    /** Made at the first upload, when the driver can be named; until then every preload misses. */
+    static volatile Store driverStore;
+
+    /** The upload under way; render thread only. */
+    private static Object uploading;
+    private static Preloaded current;
+    private static boolean replay, replayed;
+    private static boolean firstReplayChecked, mixedLogged;
+    private static ByteBuffer readBuffer;
+
+    /** File worker, after a load task decoded imageData: mips when its chain is built. */
+    public static void prepare(Object imageData, boolean mips) {
+        if (!guard.on || !TexTransform.transformState) return;
+        try {
+            if (!(imageData instanceof ImageData image) || image.data == null) return;
+            if (!zombie.core.textures.TextureID.useCompressionOption) return;
+            if (TexCompress.encoded.containsKey(image)) return;   // texCompress's blocks serve it
+            int count = mips ? image.getMipMapCount() : 1;
+            if (count <= 0) return;
+            Key[] keys = new Key[count];
+            ByteBuffer[] buffers = new ByteBuffer[count];
+            for (int i = 0; i < count; i++) {
+                MipMapLevel level = mips ? image.getMipMapData(i) : image.data;
+                buffers[i] = level.getBuffer();
+                keys[i] = Key.of(buffers[i], level.width, level.height, i);
+                keysMade.incrementAndGet();
+            }
+            prepared.put(image, preload(keys, buffers));
+        } catch (Throwable t) {
+            guard.fail(t);
+        }
+    }
+
+    /** Every level's payload, or none: when one is missing, or the memory cap has no room for all. */
+    private static Preloaded preload(Key[] keys, ByteBuffer[] buffers) {
+        Preloaded none = new Preloaded(keys, buffers, null, null, 0);
+        Store store = driverStore;
+        if (store == null) return none;
+        for (Key key : keys) if (!store.contains(key)) return none;
+        ByteBuffer[] payloads = new ByteBuffer[keys.length];
+        int[] formats = new int[keys.length];
+        long bytes = 0, room = memoryCap() - preloadedBytes();
+        for (int i = 0; i < keys.length; i++) {
+            Hit hit = store.read(keys[i]);
+            if (hit == null || (bytes += hit.payload().remaining()) > room) return none;
+            payloads[i] = hit.payload();
+            formats[i] = hit.format();
+        }
+        return new Preloaded(keys, buffers, payloads, formats, bytes);
+    }
+
+    private static long preloadedBytes() {
+        synchronized (prepared) {
+            long total = 0;
+            for (Preloaded p : prepared.values()) total += p.bytes;
+            return total;
+        }
+    }
+
+    /** OnEnter of TextureID.generateHwId(Z), render thread. */
+    public static void onGenerateEnter(Object textureId, boolean arg) {
+        uploading = null;
+        current = null;
+        if (!guard.on || !TexTransform.transformState) return;
+        try {
+            if (driverStore == null) openDriverStore(TexCompress.gl);
+            if (prepared.isEmpty() || !(textureId instanceof zombie.core.textures.TextureID texture)) return;
+            Object data = Fields.DATA.get(texture);
+            if (!(data instanceof ImageData image) || !prepared.containsKey(image)) return;
+            var params = texture.assetParams;
+            int flags = params != null ? (int) Fields.FLAGS.get(params) : (zombie.core.textures.TextureID.useCompressionOption ? 4 : 0);
+            beginUpload(image, arg && TexCompress.packMips(flags) ? image.getMipMapCount() : 1);
+        } catch (Throwable t) {
+            guard.fail(t);
+        }
+    }
+
+    private static final class Fields {
+        static final VarHandle DATA = Game.field(zombie.core.textures.TextureID.class, "data", ImageData.class);
+        static final VarHandle FLAGS = Game.field(zombie.core.textures.TextureID.TextureIDAssetParams.class, "flags", int.class);
+    }
+
+    /** The driver's folder: its blocks are its own, and another driver's are not used. */
+    private static synchronized void openDriverStore(TexCompress.Gl gl) {
+        if (driverStore != null) return;
+        String driver = gl.getString(0x1F00) + "|" + gl.getString(0x1F01) + "|" + gl.getString(0x1F02);
+        String folder = Long.toHexString(hash64(ByteBuffer.wrap(driver.getBytes(StandardCharsets.UTF_8))));
+        Store store = new Store(() -> CacheDir.of("texc-drv", folder), KIND_DRIVER);
+        store.driver = driver;
+        store.start();
+        driverStore = store;
+    }
+
+    /** levels: how many the upload will send. Cached payloads are used only when the worker had a key for each. */
+    static void beginUpload(Object imageData, int levels) {
+        current = prepared.get(imageData);
+        uploading = current == null ? null : imageData;
+        replay = current != null && current.payloads != null && current.keys.length == levels;
+        replayed = false;
+    }
+
+    /** OnExit of generateHwId, also on a throw. */
+    public static void endUpload() {
+        if (uploading != null) prepared.remove(uploading);
+        uploading = null;
+        current = null;
+    }
+
+    public static void onDispose(Object imageData) {
+        if (imageData != null) prepared.remove(imageData);
+    }
+
+    /** Stands where generateHwId's upload would be stock's: the cached payload, or stock's call and a readback of the result. */
+    static void upload(TexCompress.Gl gl, int target, int level, int internalFormat, int w, int h, int border, int format, int type, ByteBuffer pixels) {
+        Preloaded p = guard.on ? current : null;
+        boolean known = p != null && internalFormat == GL_COMPRESSED_RGBA && format == GL_RGBA && type == GL_UNSIGNED_BYTE
+            && level >= 0 && level < p.keys.length && p.keys[level].w == w && p.keys[level].h == h && p.buffers[level] == pixels;
+        if (known && replay && replayUpload(gl, p, target, level, w, h, border)) return;
+        if (!known && replayed && !mixedLogged) {
+            mixedLogged = true;
+            Log.say("texCompressDiskCache: level " + level + " fell back after a cached level (mixed formats in one texture)");
+        }
+        gl.texImage2D(target, level, internalFormat, w, h, border, format, type, pixels);
+        if (known && !replay) readBack(gl, p.keys[level], target, level);
+    }
+
+    private static boolean replayUpload(TexCompress.Gl gl, Preloaded p, int target, int level, int w, int h, int border) {
+        try {
+            boolean check = !firstReplayChecked;
+            if (check) for (int i = 0; i < 8 && gl.getError() != 0; i++) { }
+            gl.compressedTexImage2D(target, level, p.formats[level], w, h, border, p.payloads[level]);
+            if (check) {
+                firstReplayChecked = true;
+                int error = gl.getError();
+                if (error != 0) {
+                    guard.on = false;
+                    Log.say("texCompressDiskCache off: a cached upload gave GL error 0x" + Integer.toHexString(error));
+                    return false;
+                }
+            }
+            replayed = true;
+            driverHits.incrementAndGet();
+            return true;
+        } catch (Throwable t) {
+            guard.fail(t);
+            return false;
+        }
+    }
+
+    private static void readBack(TexCompress.Gl gl, Key key, int target, int level) {
+        try {
+            driverMisses.incrementAndGet();
+            Store store = driverStore;
+            if (store == null || !store.ready() || store.contains(key) || gl.getTexLevelParameteri(target, level, GL_TEXTURE_COMPRESSED) == 0) return;
+            int format = gl.getTexLevelParameteri(target, level, GL_TEXTURE_INTERNAL_FORMAT);
+            int size = gl.getTexLevelParameteri(target, level, GL_TEXTURE_COMPRESSED_IMAGE_SIZE);
+            // no readback and no allocation when the writer's queue has no room
+            if (size <= 0 || !CacheDir.canQueue(size, memoryCap())) return;
+            if (readBuffer == null || readBuffer.capacity() < size) readBuffer = ByteBuffer.allocateDirect(size).order(ByteOrder.nativeOrder());
+            readBuffer.clear().limit(size);
+            if (!gl.getCompressedTexImage(target, level, readBuffer)) return;
+            readBuffer.position(0).limit(size);
+            store.put(key, format, readBuffer);
+            readbacks.incrementAndGet();
+        } catch (Throwable t) {
+            guard.fail(t);
+        }
+    }
+
     static String stats() {
-        return "texCompressDiskCache: bc3 hits " + bc3Hits.get() + " misses " + bc3Misses.get() + ", " + badFiles.get() + " bad files, store "
+        return "texCompressDiskCache: bc3 hits " + bc3Hits.get() + " misses " + bc3Misses.get() + ", driver hits " + driverHits.get()
+            + " misses " + driverMisses.get() + " readbacks " + readbacks.get() + ", " + badFiles.get() + " bad files, store "
             + Fmt.f1(totalBytes() / 1048576.0) + " MB";
     }
 
     /** At world exit: the manifests, and the applied line once the cache was asked. */
     static void report() {
-        if (bc3Hits.get() + bc3Misses.get() == 0) return;
+        if (bc3Hits.get() + bc3Misses.get() + driverHits.get() + driverMisses.get() == 0) return;
         for (Store s : STORES) if (s.ready) CacheDir.queueTask(s::saveManifest);
         Log.say(stats());
     }
