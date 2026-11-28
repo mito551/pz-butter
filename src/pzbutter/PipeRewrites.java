@@ -81,6 +81,17 @@ final class PipeRewrites {
         return synchronize(cf, loader, MAP2, all);
     }
 
+    static final String PUDDLES = "zombie/iso/IsoPuddlesCompute";
+
+    /**
+     * entityUpdateParallel, IsoPuddlesCompute (census S2-0, F-PUTSTATIC; calm zombies reach it for their dirt): computePuddle,
+     * the class's one way in, adds its temporaries to a plain static ArrayList that the next call releases and clears, and passes
+     * the square's puddle directions to its helpers through statics. Null unless found.
+     */
+    static byte[] puddleLock(byte[] cf, ClassLoader loader) {
+        return synchronize(cf, loader, PUDDLES, java.util.Map.of("computePuddle", "(Lzombie/iso/IsoGridSquare;)F"));
+    }
+
     private static byte[] synchronize(byte[] cf, ClassLoader loader, String cls, java.util.Map<String, String> methods) {
         try {
             ClassModel m = ClassFile.of().parse(cf);

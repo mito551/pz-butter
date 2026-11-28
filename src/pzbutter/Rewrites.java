@@ -8,7 +8,8 @@ import java.util.function.BiFunction;
  * Plan 31: the body rewrites FastTransform applies after its own per-class cases. One entry per key; several keys may share a
  * class (each pass re-parses the previous pass's bytes, since a second method-body transform in one chain restores the first).
  * fn returns the new bytes, or null when the class has another shape (the key then shows "failed" in FastTransform.status).
- * addsFields: the rewrite adds a field, which only works at the class's first definition (needs a signed preload start).
+ * addsFields: the rewrite adds a member or changes a method's flags, which only works at the class's first definition (needs a
+ * signed preload start).
  */
 final class Rewrites {
     record R(String key, String cls, boolean addsFields, BiFunction<byte[], ClassLoader, byte[]> fn) {
@@ -119,9 +120,10 @@ final class Rewrites {
         ALL.add(new R("driveLookSmooth", CameraPixels.CAMERA, false, CameraPixels::rewrite));
         ALL.add(new R("driveLookSmooth", "zombie/iso/IsoUtils", false, CameraPixels::rewritePicking));
         ALL.add(new R("luaErrorThrottle", LuaErrorThrottle.LOGGER, false, LuaErrorThrottle::rewriteLogger));
-        ALL.add(new R("entityUpdateParallel", PipeRewrites.GROUPS, false, PipeRewrites::groupLock));
-        ALL.add(new R("entityUpdateParallel", PipeRewrites.MAP2, false, PipeRewrites::lineCheckLock));
-        ALL.add(new R("entityUpdateParallel", PipeRewrites.NATIVE, false, PipeRewrites::nativeRequestLock));
+        ALL.add(new R("entityUpdateParallel", PipeRewrites.GROUPS, true, PipeRewrites::groupLock));
+        ALL.add(new R("entityUpdateParallel", PipeRewrites.MAP2, true, PipeRewrites::lineCheckLock));
+        ALL.add(new R("entityUpdateParallel", PipeRewrites.NATIVE, true, PipeRewrites::nativeRequestLock));
+        ALL.add(new R("entityUpdateParallel", PipeRewrites.PUDDLES, true, PipeRewrites::puddleLock));
         ALL.add(new R("modelLockPerInstance", PipeRewrites.MODELINST, false, PipeRewrites::modelLock));
         ALL.add(new R("charDrawPrep", LightRewrites.CELL, false, BakeRewrites::charEntry));
         ALL.add(new R("charDrawPrep", "zombie/core/textures/TextureDraw", false, BakeRewrites::charTake));

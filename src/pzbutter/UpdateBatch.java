@@ -104,6 +104,13 @@ public final class UpdateBatch {
         return found.size() == PipeRewrites.NATIVE_REQUESTS.size();
     }
 
+    /** True when the puddle computation is synchronized (PipeRewrites.puddleLock). */
+    static boolean puddlesLocked(Class<?> compute) {
+        for (var m : compute.getDeclaredMethods())
+            if (m.getName().equals("computePuddle")) return java.lang.reflect.Modifier.isSynchronized(m.getModifiers());
+        return false;
+    }
+
     /** An exception the game catches and prints inside a task (StateMachine.stateExecute does) counts like one that leaves it. */
     public static void swallowed(Throwable t) {
         if (!batching) return;
@@ -158,6 +165,11 @@ public final class UpdateBatch {
                 if (!requestsLocked(zombie.pathfind.PolygonalMap2.class) || !requestsLocked(zombie.pathfind.nativeCode.PathfindNative.class)) {
                     guard.on = false;
                     Log.say("entityUpdateParallel off: the path requests are not locked");
+                    return false;
+                }
+                if (!puddlesLocked(zombie.iso.IsoPuddlesCompute.class)) {
+                    guard.on = false;
+                    Log.say("entityUpdateParallel off: the puddle computation is not locked");
                     return false;
                 }
                 access = a = new Real();

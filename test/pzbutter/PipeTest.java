@@ -90,6 +90,8 @@ final class PipeTest {
             neverBatchesInMultiplayer();
             lineCheckLockRewrite();
             instanceScratchFindsTheKnownCases();
+            puddleLockRewrite();
+            lockRowsApplyAtClassLoad();
             batchNeedsTheLineChecksLocked();
             swallowedThrowLatches();
             deferOnlyOnTask();
@@ -242,6 +244,37 @@ final class PipeTest {
                 "LineClearCollideMain.perp", "PolygonalMap2.requestMap"})
             assert found.contains("zombie/pathfind/" + field + ":") : field;
     }
+
+    /** computePuddle keeps a plain list and six per-square values in statics: two workers must not be inside at once. */
+    static void puddleLockRewrite() {
+        var cl = ClassLoader.getSystemClassLoader();
+        byte[] out = PipeRewrites.puddleLock(FastTest.bytes(PipeRewrites.PUDDLES + ".class"), cl);
+        assert out != null && ZombieMemoTest.verified(out) : "rewritten and verifies";
+        var sync = new java.util.TreeSet<String>();
+        for (MethodModel m : ClassFile.of().parse(out).methods()) {
+            if ((m.flags().flagsMask() & ClassFile.ACC_SYNCHRONIZED) != 0) sync.add(m.methodName().stringValue());
+            else assert (m.flags().flagsMask() & ClassFile.ACC_PRIVATE) != 0 || m.methodName().stringValue().startsWith("<") : "another way in: " + m.methodName().stringValue();
+        }
+        assert sync.equals(java.util.Set.of("computePuddle")) : sync;
+        assert PipeRewrites.puddleLock(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null;
+        assert UpdateBatch.puddlesLocked(LockedPuddles.class) && !UpdateBatch.puddlesLocked(UnlockedPuddles.class);
+    }
+
+    /** A rewrite that changes method flags cannot be applied to a loaded class: it must be registered as such. */
+    static void lockRowsApplyAtClassLoad() {
+        var locked = new java.util.TreeSet<String>();
+        for (Rewrites.R r : Rewrites.ALL)
+            if (java.util.Set.of(PipeRewrites.GROUPS, PipeRewrites.MAP2, PipeRewrites.NATIVE, PipeRewrites.PUDDLES).contains(r.cls())
+                    && r.key().equals("entityUpdateParallel")) {
+                assert r.addsFields() : r.cls() + " changes method flags but is registered as a retransformable rewrite";
+                locked.add(r.cls());
+            }
+        assert locked.size() == 4 : locked;
+    }
+
+    private static class LockedPuddles { static synchronized float computePuddle() { return 0; } }
+
+    private static class UnlockedPuddles { static float computePuddle() { return 0; } }
 
     private static class Unlocked {
         boolean lineClearCollide(float a, float b, float c, float d, int e, zombie.iso.IsoMovingObject f, int g) { return false; }
