@@ -21,6 +21,7 @@ final class Rewrites {
                 case "renderChunkTopUp" -> Settings.enabled && Settings.num(key, 0, 0, 100000) > 0;
                 case "lightingNewChunkBudget" -> Settings.enabled && Settings.num(key, 0, 0, 1000) > 0;
                 case "hotsaveStaged" -> Settings.flag(key) || Settings.flag("hotsaveSlack");   // one call-site swap serves both
+                case "vehicleSmooth" -> Settings.enabled && ("locked".equalsIgnoreCase(Settings.text(key, "off").trim()) || Settings.num("physicsStepHz", 0, 0, 1000) > 0);
                 case "puddleEarlyZ" -> Settings.flag("puddleEarlyZ") || Settings.flag("fogEarlyZ");
                 default -> Settings.flag(key);
             };
@@ -175,6 +176,7 @@ final class Rewrites {
         ALL.add(new R("luaPrecompile", BootRewrites.GS, false, BootRewrites::precompileStartServer));
         ALL.add(new R("animClipCache", BootRewrites.LOADANIM, false, BootRewrites::clipCache));
         ALL.add(new R("propIdCache", "zombie/core/properties/PropertyContainer", false, ZombieRewrites::propId));
+        ALL.add(new R("vehicleSmooth", "zombie/core/physics/WorldSimulation", false, PhysicsStep::rewrite));
         ALL.add(new R("hotsaveStaged", HotSaveStages.OWNER, false, HotSaveStages::rewrite));
         ALL.add(new R("poolStatsBatched", PoolStats.OWNER, false, PoolStats::rewrite));
         ALL.add(new R("zombieCullSortFast", CullSort.OWNER, false, CullSort::rewrite));

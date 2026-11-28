@@ -1,0 +1,113 @@
+package pzbutter;
+
+import java.lang.classfile.ClassFile;
+import java.lang.classfile.instruction.ConstantInstruction;
+import java.util.Random;
+
+final class PhysicsStepTest {
+    static void run() {
+        rewriteTakesEveryConstant();
+        offIsStock();
+        for (int fps : new int[] {30, 60, 75, 90, 120, 144, 165, 240}) lockedGivesTheSameCountEveryFrame(fps, fps);
+        lockedGivesTheSameCountEveryFrame(59.94f, 60);
+        unevenPacingStaysStock();
+        fixedRate();
+        pauseKeepsTheLock();
+        PhysicsStep.configure("off", 0);
+    }
+
+    private static void rewriteTakesEveryConstant() {
+        byte[] stock = FastTest.bytes("zombie/core/physics/WorldSimulation.class");
+        ClassLoader l = ClassLoader.getSystemClassLoader();
+        byte[] out = PhysicsStep.rewrite(stock, l);
+        check(out != null, "the installed game has the known shape");
+        check(FastTransform.verifyError(out, l) == null, "rewritten class verifies: " + FastTransform.verifyError(out, l));
+        check(stepConstants(stock) == 7 && stepConstants(out) == 0, "6 step lengths and 1 millisecond length: " + stepConstants(stock) + " -> " + stepConstants(out));
+        check(PhysicsStep.rewrite(out, l) == null, "no stock constant left: another shape, left alone");
+        check(PhysicsStep.rewrite(FastTest.bytes("zombie/GameWindow.class"), l) == null, "another class");
+    }
+
+    private static int stepConstants(byte[] cf) {
+        int n = 0;
+        for (var m : ClassFile.of().parse(cf).methods())
+            if (m.methodName().equalsString("updatePhysic"))
+                for (var e : m.code().orElseThrow())
+                    if (e instanceof ConstantInstruction c && c.constantValue() instanceof Float f && (f == 0.01f || f == 10f)) n++;
+        return n;
+    }
+
+    /** The game's loop: localTime takes the delta, whole steps of dt leave it. */
+    private static final class Sim {
+        float local;
+        double stepped, real;
+
+        int frame(float delta) {
+            real += delta;
+            local += PhysicsStep.advance(delta, local, false);
+            float dt = PhysicsStep.dt();
+            if (local < dt) return 0;
+            int n = (int) (local / dt);
+            local -= n * dt;
+            stepped += n * dt;
+            return n;
+        }
+    }
+
+    private static void offIsStock() {
+        PhysicsStep.configure("off", 0);
+        check(PhysicsStep.advance(0.016f, 0.003f, false) == 0.016f && PhysicsStep.dt() == 0.01f && PhysicsStep.dtMs() == 10f, "off: stock");
+    }
+
+    private static void lockedGivesTheSameCountEveryFrame(float actualFps, int nominal) {
+        PhysicsStep.configure("locked", 0);
+        Sim s = new Sim();
+        Random r = new Random(nominal);
+        float period = 1f / actualFps;
+        // frames held by a cap or vsync: each timestamp jitters around its own slot, so a late frame is followed by a short one
+        float[] late = {0f};
+        java.util.function.Supplier<Float> next = () -> {
+            float now = (r.nextFloat() - 0.5f) * 0.1f * period, delta = period + now - late[0];
+            late[0] = now;
+            return delta;
+        };
+        for (int i = 0; i < 600; i++) s.frame(next.get());
+        int k = (int) Math.ceil(100.0 / nominal);
+        check(Math.abs(PhysicsStep.dt() - 1f / (nominal * k)) < 1e-7f, actualFps + " fps: step rate " + 1 / PhysicsStep.dt() + ", want " + nominal * k);
+        int wrong = 0;
+        for (int i = 0; i < 3000; i++) if (s.frame(next.get()) != k) wrong++;
+        // a rate off by 0.1 % is absorbed by the phase correction, not by skipped steps
+        check(wrong == 0, actualFps + " fps: " + wrong + " frames without exactly " + k + " steps");
+        check(Math.abs(s.stepped - s.real) < s.real * 0.005, actualFps + " fps: simulation time drifts " + (s.stepped - s.real) + " s over " + s.real);
+    }
+
+    private static void unevenPacingStaysStock() {
+        PhysicsStep.configure("locked", 0);
+        Sim s = new Sim();
+        Random r = new Random(7);
+        for (int i = 0; i < 2000; i++) s.frame(0.004f + r.nextFloat() * 0.02f);
+        check(PhysicsStep.dt() == 0.01f, "uneven frames: stock step, got " + PhysicsStep.dt());
+        check(Math.abs(s.stepped - s.real) < 0.02, "and stock time accounting");
+        check(PhysicsStep.advance(0.016f, 0.003f, true) == 0.016f && PhysicsStep.dt() == 0.01f, "multiplayer is stock");
+    }
+
+    private static void fixedRate() {
+        PhysicsStep.configure("off", 240);
+        check(PhysicsStep.advance(0.016f, 0.001f, false) == 0.016f && PhysicsStep.dt() == 1f / 240 && Math.abs(PhysicsStep.dtMs() - 1000f / 240) < 1e-4f, "fixed 240 Hz");
+        check(PhysicsStep.advance(0.016f, 0.001f, true) == 0.016f && PhysicsStep.dt() == 0.01f, "fixed rate, multiplayer: stock");
+    }
+
+    private static void pauseKeepsTheLock() {
+        PhysicsStep.configure("locked", 0);
+        Sim s = new Sim();
+        for (int i = 0; i < 600; i++) s.frame(1f / 60);
+        for (int i = 0; i < 600; i++) s.frame(0f);
+        check(s.frame(1f / 60) == 2, "still locked after a pause");
+        s.frame(0.25f);   // one hitch
+        for (int i = 0; i < 60; i++) s.frame(1f / 60);
+        check(s.frame(1f / 60) == 2, "one hitch does not end the lock for long");
+    }
+
+    private static void check(boolean ok, String what) {
+        if (!ok) throw new AssertionError("PhysicsStepTest: " + what);
+    }
+}

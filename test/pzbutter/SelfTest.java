@@ -52,6 +52,7 @@ public final class SelfTest {
         ZbOrderTest.run();
         HotSaveStagesTest.run();
         HotSaveSlackTest.run();
+        PhysicsStepTest.run();
         PoolStatsTest.run();
         LightReadTest.run();
         CullSortKeyTest.run();
