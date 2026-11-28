@@ -61,6 +61,7 @@ public final class WovenJar {
 
     static void reset() {
         mode = Mode.OFF;
+        unverified = false;
         served = savedPatches = early = Set.of();
         rewoven.clear();
         originals = name -> null;
@@ -209,12 +210,19 @@ public final class WovenJar {
 
     // ---- hooks ----
 
-    /** Around every transformer of ours that weaves game classes. */
-    static ClassFileTransformer wrap(ClassFileTransformer inner) {
+    static ClassFileTransformer wrap(ClassFileTransformer inner) { return wrap(inner, name -> true); }
+
+    /**
+     * Around every transformer of ours that weaves game classes. armsOn: the served classes it still has to run on, for what that
+     * run switches on. Everything else it would make for them is thrown away, so it is not made: 2026-11-28 on the trial's 168
+     * classes, offline, the worker rewrite alone was 176 ms cold and has no side effect.
+     */
+    static ClassFileTransformer wrap(ClassFileTransformer inner, java.util.function.Predicate<String> armsOn) {
         return new ClassFileTransformer() {
             @Override public byte[] transform(Module module, ClassLoader loader, String name, Class<?> redefining, ProtectionDomain pd, byte[] bytes)
                     throws java.lang.instrument.IllegalClassFormatException {
                 if (mode == Mode.SERVE && name != null && served.contains(name)) {
+                    if (!armsOn.test(name)) return null;
                     long t0 = System.nanoTime();
                     byte[] original = originals.apply(name);
                     // run for what it records and arms; the class already holds the result
@@ -230,6 +238,20 @@ public final class WovenJar {
                 return out;
             }
         };
+    }
+
+    /** A rewrite of this launch failed the bytecode check while saving. */
+    static volatile boolean unverified;
+
+    /**
+     * The bytecode check of a rewrite: its error, or null. Not run on bytes that serving throws away (49-75 ms with the default
+     * keys, offline); so a launch where one fails while saving writes no jar, or serving would report that feature as on.
+     */
+    static String checked(String internalName, java.util.function.Supplier<String> verify) {
+        if (mode == Mode.SERVE && served.contains(internalName)) return null;
+        String error = verify.get();
+        if (error != null && mode == Mode.DUMP) unverified = true;
+        return error;
     }
 
     /** Site PatchEngine.collectPatches. With the trial off this is the scan cache's hook, as before. */
@@ -504,6 +526,7 @@ public final class WovenJar {
     }
 
     private static void dump(Instrumentation inst) throws Exception {
+        if (unverified) { Log.say("wovenJar: nothing saved, a rewrite failed the bytecode check (see above)"); return; }
         long t0 = System.nanoTime();
         List<Class<?>> all;
         synchronized (collected) { all = new ArrayList<>(collected); }

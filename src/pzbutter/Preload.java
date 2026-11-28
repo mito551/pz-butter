@@ -102,7 +102,7 @@ final class Preload {
                     StreamWake.transformReason = "WorldStreamer loaded before premain";
                 } else {
                     try {
-                        inst.addTransformer(WovenJar.wrap(new WakeTransform()), false);
+                        inst.addTransformer(WovenJar.wrap(new WakeTransform(), "zombie/iso/WorldStreamer"::equals), false);
                         // transformState is set by WakeTransform when WorldStreamer actually loads/rewrites
                         try (var log = Preload.log()) {
                             log.begin(System.currentTimeMillis()).text("wake transform installed").end(System.currentTimeMillis());
@@ -128,7 +128,7 @@ final class Preload {
                     FileTransform.transformReason = "FileSystemImpl loaded before premain";
                 } else {
                     try {
-                        inst.addTransformer(WovenJar.wrap(new FileTransform()), false);
+                        inst.addTransformer(WovenJar.wrap(new FileTransform(), "zombie/fileSystem/FileSystemImpl"::equals), false);
                         FileTransform.transformState = false;   // set by the transform itself when it rewrites the class
                         FileTransform.transformReason = "FileSystemImpl not rewritten (loaded before the transformer?)";
                         try (var log = Preload.log()) {
@@ -150,7 +150,7 @@ final class Preload {
                 try {
                     TexTransform.transformState = false;   // set by the transform itself when it rewrites the class (at load, or on ZombieBuddy's retransform when TextureID loaded first)
                     TexTransform.transformReason = "TextureID not rewritten yet";
-                    inst.addTransformer(WovenJar.wrap(new TexTransform()), true);
+                    inst.addTransformer(WovenJar.wrap(new TexTransform(), "zombie/core/textures/TextureID"::equals), true);
                     try (var log = Preload.log()) {
                         log.begin(System.currentTimeMillis()).text("texCompress transform registered").end(System.currentTimeMillis());
                         log.flushBuf();
@@ -187,7 +187,7 @@ final class Preload {
         try {
             Scratch.init(list);
             var log = Preload.log();
-            t = WovenJar.wrap(new WorkerTransform(list, log));
+            t = WovenJar.wrap(new WorkerTransform(list, log), name -> false);   // only bytes: the marker check below reads the loaded class
             var warm = resource(list.classes().get(0));   // warm-up: load the transformer's own classes first (a missing class fails at forName)
             if (warm != null) WorkerTransform.transform(warm, list);
             inst.addTransformer(t, false);

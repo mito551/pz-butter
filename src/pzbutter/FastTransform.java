@@ -34,6 +34,12 @@ final class FastTransform implements ClassFileTransformer {
 
     FastTransform() {}
 
+    /** The classes this transformer does something for. */
+    static boolean armsOn(String name) {
+        return name.equals(ECS) || name.equals(PLAYER) || name.equals(SWITCH) || name.equals(ANIM) || name.equals(PROFILER) || name.equals(PUDDLE)
+            || !Rewrites.forClass(name).isEmpty();
+    }
+
     @Override public byte[] transform(Module module, ClassLoader loader, String className, Class<?> redefining, ProtectionDomain pd, byte[] bytes) {
         String key = null;
         try {
@@ -54,7 +60,8 @@ final class FastTransform implements ClassFileTransformer {
                 if (r.addsFields() && redefining != null && !ADDED.contains(id)) { status.put(r.key(), "failed: loaded before premain"); continue; }
                 try {
                     byte[] o = r.fn().apply(out != null ? out : bytes, l);
-                    String bad = o == null ? null : verifyError(o, l);
+                    byte[] made = o;
+                    String bad = o == null ? null : WovenJar.checked(className, () -> verifyError(made, l));
                     if (bad != null) { o = null; Log.say("fastTransform " + r.key() + " " + className + " does not verify, left stock: " + bad); }
                     status.put(r.key(), bad != null ? "failed: verify" : o != null ? "on" : "failed: method not found");
                     if (o != null) { out = o; applied.add(id); if (r.addsFields()) ADDED.add(id); }
@@ -91,7 +98,7 @@ final class FastTransform implements ClassFileTransformer {
         if (animOn && loaded.contains(ANIM.replace('/', '.'))) { status.put("animBonesParallel", "failed: loaded before premain"); animOn = false; }   // a field can only be added at first definition
         for (Rewrites.R r : Rewrites.ALL) { boolean on = r.enabled(); status.put(r.key(), on ? "waiting" : "off"); any |= on; }
         if (!(any || sw || animOn) || inst == null) return;
-        var woven = WovenJar.wrap(new FastTransform());
+        var woven = WovenJar.wrap(new FastTransform(), FastTransform::armsOn);
         try { inst.addTransformer(woven, true); }
         catch (Throwable t) { for (String[] k : TARGETS) if (Settings.flag(k[0])) status.put(k[0], "failed: " + t); if (sw) status.put("lightSwitchCheckFrames", "failed: " + t); if (animOn) status.put("animBonesParallel", "failed: " + t); return; }
         for (String[] k : TARGETS) {

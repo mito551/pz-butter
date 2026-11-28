@@ -23,6 +23,7 @@ final class WovenJarTest {
         whenToSave();
         servedClassesAreNotRedefined();
         theLauncherEditTakesTheJar();
+        onlyWhatArmsRunsAgain();
         aRealJvmServesAndFallsBack();
         theUnsignedSwitchRewritesTheLauncherAtOnce();
         whatIsDumped();
@@ -381,6 +382,38 @@ final class WovenJarTest {
         seen.clear();
         check(wrapped.transform(null, null, "zombie/A", null, null, new byte[] {42}) == null && seen.isEmpty(), "no original: left alone, never woven twice");
         WovenJar.reset();
+    }
+
+    /** Serving redoes a transformer only for what its run switches on; the bytes are thrown away. */
+    private static void onlyWhatArmsRunsAgain() throws Exception {
+        var seen = new ArrayList<String>();
+        var reads = new ArrayList<String>();
+        ClassFileTransformer weaver = new ClassFileTransformer() {
+            @Override public byte[] transform(Module m, ClassLoader l, String name, Class<?> r, ProtectionDomain pd, byte[] bytes) {
+                seen.add(name);
+                return new byte[] {42};
+            }
+        };
+        WovenJar.reset();
+        WovenJar.mode = WovenJar.Mode.SERVE;
+        WovenJar.served = Set.of("zombie/A", "zombie/B");
+        WovenJar.originals = name -> { reads.add(name); return new byte[] {5}; };
+        try {
+            var some = WovenJar.wrap(weaver, "zombie/B"::equals);
+            some.transform(null, null, "zombie/A", null, null, new byte[] {1});
+            some.transform(null, null, "zombie/B", null, null, new byte[] {1});
+            check(seen.equals(List.of("zombie/B")) && reads.equals(List.of("zombie/B")), "an original is read only for the transformer that wants the class: " + seen + " " + reads);
+            seen.clear();
+            var pure = WovenJar.wrap(weaver, name -> false);
+            check(pure.transform(null, null, "zombie/A", null, null, new byte[] {1}) == null && seen.isEmpty(), "a rewrite with no side effect does not run again");
+            check(pure.transform(null, null, "zombie/Other", null, null, new byte[] {1})[0] == 42, "and weaves what the jar does not hold");
+
+            check(WovenJar.checked("zombie/A", () -> "broken") == null, "bytes that are thrown away are not verified");
+            check("broken".equals(WovenJar.checked("zombie/Other", () -> "broken")) && !WovenJar.unverified, "bytes the game gets are");
+            WovenJar.mode = WovenJar.Mode.DUMP;
+            check("broken".equals(WovenJar.checked("zombie/A", () -> "broken")) && WovenJar.unverified,
+                "saving: a failure is remembered, because serving would not see it again");
+        } finally { WovenJar.reset(); }
     }
 
     private static void hookCallsCounted() {
