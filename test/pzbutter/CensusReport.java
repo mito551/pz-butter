@@ -118,6 +118,8 @@ final class CensusReport {
         } else {
             md.append("- families with zero calm hits (needs no latch): ").append(String.join(", ", zeroCalm)).append("\n");
         }
+        if (calmUpdates > 0 && rows.stream().allMatch(r -> r.calm() == 0))
+            md.append("- INVALID: calm updates were counted but no listed site was hit during one; the counting window misses the update. Do not read the families above.\n");
         md.append("- missed classes: ").append(missed).append("\n\n");
 
         // per family

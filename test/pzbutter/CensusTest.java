@@ -10,6 +10,8 @@ final class CensusTest {
     private CensusTest() {}
 
     static void run() throws Exception {
+        censusHoldersSitOnWhatAZombieRuns();
+        censusReportWithoutCalmHitsIsInvalid();
         censusListFamilies();
         censusListNoDuplicateSites();
         censusListReviewReadsRealList();
@@ -269,5 +271,33 @@ final class CensusTest {
         assert !md.contains("calm hits") || md.contains("300") : md;
         // PHYSICS listed with zero calm hits
         assert md.contains("PHYSICS") && md.contains("needs no latch") : md;
+    }
+
+    /** The bucket calls preupdate, frameStep and update virtually: advice anywhere but on the method a zombie dispatches to misses the update. */
+    static void censusHoldersSitOnWhatAZombieRuns() throws Exception {
+        var targets = new java.util.TreeSet<String>();
+        for (Class<?> h : CensusPatches.class.getDeclaredClasses()) {
+            var p = h.getAnnotation(me.zed_0xff.zombie_buddy.Patch.class);
+            if (p != null) targets.add(p.className() + "." + p.methodName());
+        }
+        Class<?> zombie = Class.forName("zombie.characters.IsoZombie", false, ClassLoader.getSystemClassLoader());
+        var wanted = new java.util.TreeSet<String>();
+        for (String name : new String[] {"preupdate", "frameStep", "update"})
+            wanted.add(zombie.getMethod(name).getDeclaringClass().getName() + "." + name);
+        if (!targets.equals(wanted)) throw new AssertionError("census advice on " + targets + ", a zombie runs " + wanted);
+    }
+
+    /** 2026-11-28: 12 million calm updates and not one calm hit passed the count gates, with the window around the wrong methods. */
+    static void censusReportWithoutCalmHitsIsInvalid() throws Exception {
+        java.nio.file.Path dir = java.nio.file.Files.createTempDirectory("pzbcensusrep");
+        var site = java.nio.file.Files.writeString(dir.resolve("sites.txt"), "revision r\nclass t.Z\nsite 0 RNG t/Z update()V 1 java/util/Random.nextInt:()I\n");
+        var none = java.nio.file.Files.writeString(dir.resolve("none.out"), "revision r minutes 1 calmUpdates 20000 otherUpdates 1 missed 0\n0 RNG 0 7 t/Z update()V 1 java/util/Random.nextInt:()I\n");
+        var some = java.nio.file.Files.writeString(dir.resolve("some.out"), "revision r minutes 1 calmUpdates 20000 otherUpdates 1 missed 0\n0 RNG 3 7 t/Z update()V 1 java/util/Random.nextInt:()I\n");
+        try {
+            if (!CensusReport.generate(none, site).contains("INVALID")) throw new AssertionError("no calm hit must read as a broken census");
+            if (CensusReport.generate(some, site).contains("INVALID")) throw new AssertionError("calm hits: valid");
+        } finally {
+            for (var f : new java.nio.file.Path[] {site, none, some, dir}) java.nio.file.Files.delete(f);
+        }
     }
 }
