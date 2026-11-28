@@ -187,6 +187,16 @@ public final class LoadPatches {
         }
     }
 
+    @Patch(className = "zombie.characters.animals.AnimalDefinitions", methodName = "loadAnimalDefinitions")
+    @Uses({"preloadAnimSets"})
+    public static class AnimalDefinitionsLoad {
+        @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
+        public static void exit() {
+            try { BootFast.startAnimalSets(); }
+            catch (Throwable t) { Log.say("preload anim sets (animals): " + t); }
+        }
+    }
+
     @Patch(className = "zombie.core.textures.ImageData", methodName = "dispose")
     @Uses({"texCompress"})
     public static class ImageDataDispose {

@@ -141,6 +141,7 @@ GpuPatches.VboUnmap	persistentVbo,gpuStats
 HostPatches.Args	hostJvmArgs,hostZombieBuddy
 LightingPatches.VisionMemo	lightVisionOnce
 LightingPatches.VisionOnce	lightVisionOnce
+LoadPatches.AnimalDefinitionsLoad	preloadAnimSets
 LoadPatches.CheckBuildingAndRoomIDs	skipIdChecks
 LoadPatches.CheckVehiclesZones	loaderCpuFixes
 LoadPatches.CreateShader	shaderCache

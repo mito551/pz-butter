@@ -402,7 +402,7 @@ final class Keys {
         r.key("noClickToStart", FLAG, "false", CLIENT, false, "noClickToStart: the loading screen goes into the world by itself once loading is done, instead of waiting for a click (single player; a new game still waits for the intro unless noIntroWait is on).");
         r.key("bootPump", FLAG, "false", CLIENT, false, "bootPump: while the game boots, a background thread hands finished file loads (texture pages, animations) to the game every 3 ms instead of waiting for the first frame.");
         r.key("earlyModels", FLAG, "false", CLIENT, false, "earlyModels: the 3D model manager starts right after the scripts load, so the animation imports run during the Lua load instead of after it.");
-        r.key("preloadAnimSets", FLAG, "false", CLIENT, false, "preloadAnimSets: the player and zombie animation-set files are parsed on a background thread during boot.");
+        r.key("preloadAnimSets", FLAG, "false", CLIENT, false, "preloadAnimSets: the player and zombie animation-set files are parsed on a background thread during boot, and the animals' during world loading.");
         r.key("parallelDepthMaps", FLAG, "false", CLIENT, false, "parallelDepthMaps: the tile depth-map PNGs are decoded on the file pool in parallel instead of one at a time under a lock.");
         r.key("earlyTilePacks", FLAG, "false", CLIENT, false, "earlyTilePacks: the tile texture packs are registered and the tile depth maps start decoding during the boot instead of at its end.");
         r.key("bodyAtlasPrewarm", FLAG, "false", CLIENT, false, "bodyAtlasPrewarm: the 128 generic zombie body pictures used for far zombies are made a couple per frame after the world is up, so the first horde does not make them all at once.");

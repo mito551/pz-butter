@@ -828,7 +828,49 @@ public final class BootFast {
         Log.say("preload anim sets: waited " + (System.nanoTime() - t0) / 1_000_000 + " ms");
     }
 
-    static synchronized void resetAnimSets() { animThread = null; }
+    private static Thread animalThread;
+
+    /** The animation sets of the animal definitions, in definition order, without the four ANIM_SETS. */
+    static java.util.List<String> animalSets(java.util.Collection<zombie.characters.animals.AnimalDefinitions> defs) {
+        var names = new java.util.LinkedHashSet<String>();
+        if (defs != null) for (var d : defs) if (d != null && d.animset != null && !d.animset.isEmpty()) names.add(d.animset);
+        for (String core : ANIM_SETS) names.remove(core);
+        return new java.util.ArrayList<>(names);
+    }
+
+    /** After the game's own AnimalDefinitions.loadAnimalDefinitions. Never starts that load: it reads Lua. */
+    public static void startAnimalSets() {
+        if (!animLocked || !Settings.flag("preloadAnimSets")) return;
+        var defs = zombie.characters.animals.AnimalDefinitions.animalDefs;
+        if (defs != null) startAnimalSets(animalSets(defs.values()),
+            name -> zombie.core.skinnedmodel.advancedanimation.AnimationSet.GetAnimationSet(name, false));
+    }
+
+    static synchronized void startAnimalSets(java.util.List<String> names, java.util.function.Consumer<String> load) {
+        if (animalThread != null || names.isEmpty()) return;
+        Thread t = new Thread(() -> {
+            long t0 = System.nanoTime();
+            for (String n : names) {
+                try { load.accept(n); } catch (Throwable e) { Log.say("preload anim set " + n + ": " + e); }
+            }
+            Log.say("preload anim sets: animals " + names.size() + " in " + (System.nanoTime() - t0) / 1_000_000 + " ms");
+        }, "PZButter-animal-animset-preload");
+        t.setDaemon(true);
+        animalThread = t;
+        t.start();
+    }
+
+    /** GameLoadingState.exit: no animal parse may hold the GetAnimationSet lock once play starts. */
+    public static void joinAnimalSets() {
+        Thread t;
+        synchronized (BootFast.class) { t = animalThread; }
+        if (t == null || !t.isAlive()) return;
+        long t0 = System.nanoTime();
+        try { t.join(); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+        Log.say("preload anim sets: animals waited " + (System.nanoTime() - t0) / 1_000_000 + " ms");
+    }
+
+    static synchronized void resetAnimSets() { animThread = null; animalThread = null; }
 
     // ---- E1 bootPump ----
 
