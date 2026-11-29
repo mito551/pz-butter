@@ -1761,4 +1761,6 @@ scratch 136 zombie/core/skinnedmodel/animation/AnimationTrack$L_updateDeferredVa
 scratch 137 zombie/core/skinnedmodel/animation/AnimationTrack$L_updateDeferredValues prevKeyFrame Lzombie/core/skinnedmodel/animation/Keyframe;
 scratch 138 zombie/core/skinnedmodel/animation/ModelTransformSampler$L_updateBoneAnimationTransform key Lzombie/core/skinnedmodel/animation/Keyframe;
 class zombie.core.random.Rand
+fresh 139 zombie/WorldSoundManager resultBiggestSound Lzombie/WorldSoundManager$ResultBiggestSound; -
+class zombie.WorldSoundManager
 # hand end

@@ -36,9 +36,10 @@ final class StateLevelsTest {
         check(out != null && FastTransform.verifyError(out, l) == null, "rewritten and verifies");
         check(StateLevels.rewrite(out, l) == null, "twice");
         check(StateLevels.rewrite(FastTest.bytes("zombie/GameWindow.class"), l) == null, "another class");
-        long clears = ClassFile.of().parse(out).methods().stream().flatMap(m -> m.code().stream()).flatMap(c -> c.elementList().stream())
-            .filter(e -> e instanceof java.lang.classfile.instruction.FieldInstruction f && f.name().equalsString("pzb$min") && f.opcode() == java.lang.classfile.Opcode.PUTFIELD).count();
-        check(clears >= 5, "a clear after each write, and the store: " + clears);
+        // In game StateMachine is loaded before premain (A/B 2026-11-29: "failed: loaded before premain"), so the rewrite has to
+        // be one a retransform accepts: same fields, same methods
+        check(shape(out).equals(shape(FastTest.bytes(StateLevels.OWNER + ".class"))), "same fields and methods as stock: " + shape(out));
+        for (var r : Rewrites.ALL) if (r.key().equals("stateMachineNoIter")) check(!r.addsFields(), "registered as retransformable");
         sameAnswers(new Own(out).loadClass("zombie.ai.StateMachine"), Class.forName("zombie.ai.StateMachine"));
     }
 
@@ -54,8 +55,17 @@ final class StateLevelsTest {
             Object a = make(ours, root, subs), b = make(stock, root, subs);
             Method get = ours.getMethod("getMinimumSimulationLevel");
             Object want = stock.getMethod("getMinimumSimulationLevel").invoke(b);
-            check(get.invoke(a) == want && get.invoke(a) == want, "run " + run + ": first and kept answer, " + want);
+            check(get.invoke(a) == want, "run " + run + ": " + want);
         }
+    }
+
+    private static java.util.List<String> shape(byte[] cf) {
+        var m = ClassFile.of().parse(cf);
+        java.util.List<String> out = new java.util.ArrayList<>();
+        m.fields().forEach(f -> out.add(f.fieldName().stringValue() + ":" + f.fieldType().stringValue()));
+        m.methods().forEach(x -> out.add(x.methodName().stringValue() + x.methodType().stringValue()));
+        java.util.Collections.sort(out);
+        return out;
     }
 
     /** A machine holding these states, set up directly: the game's own writers need a whole character. */

@@ -187,7 +187,7 @@ final class Rewrites {
         ALL.add(new R("hotsaveStaged", HotSaveStages.OWNER, false, HotSaveStages::rewrite));
         ALL.add(new R("poolStatsBatched", PoolStats.OWNER, false, PoolStats::rewrite));
         ALL.add(new R("zombieCullSortFast", CullSort.OWNER, false, CullSort::rewrite));
-        ALL.add(new R("stateMachineNoIter", StateLevels.OWNER, true, StateLevels::rewrite));
+        ALL.add(new R("stateMachineNoIter", StateLevels.OWNER, false, StateLevels::rewrite));
         ALL.add(new R("loaderCpuFixes", LoaderWait.WORLD, false, LoaderWait::world));
         ALL.add(new R("loaderCpuFixes", LoaderWait.STREAMER, false, LoaderWait::streamer));
         ALL.add(new R("worldSoundFast", FishNoise.OWNER, false, FishNoise::rewrite));

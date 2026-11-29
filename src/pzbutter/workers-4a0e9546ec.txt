@@ -1741,4 +1741,6 @@ scratch 134 zombie/vehicles/VehicleInterpolation tempQuaternionB Lorg/joml/Quate
 # hand begin
 fresh 135 zombie/core/random/RandStandard INSTANCE Lzombie/core/random/RandStandard; init
 class zombie.core.random.Rand
+fresh 136 zombie/WorldSoundManager resultBiggestSound Lzombie/WorldSoundManager$ResultBiggestSound; -
+class zombie.WorldSoundManager
 # hand end

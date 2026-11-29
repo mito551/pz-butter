@@ -26,11 +26,16 @@ public final class ActionBatch {
     static final Guard animGuard = new Guard("animatorParallel");
     static long animRan, animInline, animFailed, eventsDispatched;
     /** Impure callbacks the vanilla zombie animation sets read, snapshotted on the game thread for an animator task. Any other impure callback read on a task fails the task. */
+    /** Zombies whose animation conditions include a value that writes when read (crawlers, getting up, attacking a vehicle). */
+    static boolean animatesOnWorker(boolean crawler, String state) {
+        return !crawler && !(state != null && (state.equals("getup") || state.startsWith("attackvehicle")));
+    }
+
     static final String[] SNAP_KEYS = {"bHasTarget", "shouldSprint",
-        // every other callback the zombie animation files name that is not a plain read (each is only a read; a test lists them)
-        "attacktype", "battack", "bbeinggrappled", "bbeingsteppedon", "bgetupfromcrawl", "bhardfall", "bhardfall2", "bknockeddown",
-        "blandlight", "bpassengerexposed", "bundervehicle", "hitforce", "previousstate", "sharedgrappleanimnode", "sprint",
-        "stateeventdelaytimer", "turndirection"};
+        // the other callbacks the zombie animation files name that the purity check refuses although their code writes nothing
+        // (traced through every call, 2026-11-29); the six that do write are kept off workers by animatesOnWorker
+        "attacktype", "bbeinggrappled", "bhardfall", "bhardfall2", "bknockeddown", "blandlight", "hitforce", "previousstate",
+        "sharedgrappleanimnode", "sprint", "stateeventdelaytimer"};
     static final java.util.IdentityHashMap<Object, Object> SNAP = new java.util.IdentityHashMap<>();
 
     /** The animator task's own state (per thread). */
@@ -114,9 +119,15 @@ public final class ActionBatch {
             out.clear();
         }
         out.removeAll(impure);
+        if (!out.isEmpty()) out.addAll(TRACED_READS);   // empty = classification failed: nothing counts as pure
         pure = out;
         return out;
     }
+
+    /** Getters the check refuses although every call they make writes nothing (traced through the bytecode 2026-11-29; mostly
+     * methods the check cannot follow into another class). The values of the zombie transition rules that do write stay refused. */
+    private static final java.util.List<String> TRACED_READS = java.util.List.of("bonfloor", "bknockeddown", "bmovingnetwork", "idle",
+        "realstate", "reanimatetimer", "previousstate", "stateeventdelaytimer", "bbeinggrappled", "sharedgrappleanimnode");
 
     static void pureForTest(Set<String> p) { pure = p; }
 
@@ -363,7 +374,10 @@ public final class ActionBatch {
     public static void callback(Object slot) {
         if (!PostBatch.inTask() || ANIM.get().on) return;   // an animator task is served by snapshot()
         String k = ((zombie.core.skinnedmodel.advancedanimation.AnimationVariableSlot) slot).getKey();
-        if (!pure().contains(k)) throw PostBatch.BAIL;
+        if (!pure().contains(k)) {
+            PostBatch.note("callback " + k);
+            throw PostBatch.BAIL;
+        }
     }
 
     /** AnimationVariableSlotCallback.getValue(): on an animator task, the game thread's snapshot of an impure callback; null runs the callback. */
@@ -439,7 +453,8 @@ public final class ActionBatch {
 
         @Override public boolean armed(Object who) {
             zombie.characters.IsoZombie z = (zombie.characters.IsoZombie) who;
-            return z.getCurrentSquare() != null && z.getAdvancedAnimator() != null && !z.isBeingGrappled() && !z.isGrappling() && !z.isAnimationRecorderActive();
+            return z.getCurrentSquare() != null && z.getAdvancedAnimator() != null && !z.isBeingGrappled() && !z.isGrappling() && !z.isAnimationRecorderActive()
+                && animatesOnWorker(z.isCrawling(), z.getCurrentActionContextStateName());
         }
 
         @Override public void snapshot(Object who) {
