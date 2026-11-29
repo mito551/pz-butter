@@ -26,6 +26,7 @@ final class PostBatchTest {
     }
 
     static void run() throws Exception {
+        bailsSayWhere();
         hazardRule();
         batch();
         rewriteShape();
@@ -164,5 +165,25 @@ final class PostBatchTest {
             || w.startsWith("zombie/iso/Vector2.x in zombie/iso/IsoMovingObject.getFeelerTile") || w.startsWith("zombie/iso/Vector2.y in zombie/iso/IsoMovingObject.getFeelerTile"));
         assert foreign.isEmpty() : "the movement body writes fields of other classes (shared state?): " + foreign;
         assert missing.isEmpty() : "fields the movement body writes that the batch does not save: " + why;
+    }
+
+    /** In game the two worker features bailed 98 % and 100 % of zombies with nothing in the log to say why. */
+    private static void bailsSayWhere() {
+        PostBatch.resetWhyForTest();
+        PostBatch.hazard();   // outside a task: no bail, nothing counted
+        PostBatch.enterTask();
+        try {
+            for (int i = 0; i < 3; i++) hazardHere();
+            PostBatch.note("callback bsomething");
+        } finally { PostBatch.leaveTask(); }
+        String why = PostBatch.why();
+        assert why.startsWith("bailed because: PostBatchTest.hazardHere:") && why.contains(" x3") && why.contains("callback bsomething x1") : why;
+        PostBatch.resetWhyForTest();
+        assert PostBatch.why().isEmpty();
+    }
+
+    private static void hazardHere() {
+        try { PostBatch.hazard(); throw new AssertionError("no bail"); }
+        catch (RuntimeException e) { assert e == PostBatch.BAIL; }
     }
 }
