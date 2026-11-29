@@ -33,7 +33,9 @@ final class TranslucentBake {
     static final int FIRE = 1 << 1, ANIM = 1 << 2, WIND = 1 << 3, TREE = 1 << 4, FX = 1 << 5, WINDOW = 1 << 6,
         DOOR_TRANS = 1 << 7, SOLID = 1 << 8, CURTAIN = 1 << 9, MANNEQUIN = 1 << 10;
     static final int GLASS = 1 << 11, LIGHT = 1 << 12;
-    private static final int STAY_MASK = FIRE | ANIM | WIND | TREE | FX | WINDOW | DOOR_TRANS | SOLID | CURTAIN | MANNEQUIN;
+    // Plan 33 D2: a floor decal z-fights the puddle overlay once baked; a piece of a multi-square sprite grid shows seams.
+    static final int DECAL = 1 << 22, GRID = 1 << 23;
+    private static final int STAY_MASK = FIRE | ANIM | WIND | TREE | FX | WINDOW | DOOR_TRANS | SOLID | CURTAIN | MANNEQUIN | DECAL | GRID;
 
     // Flags of stock's isObjectRenderLayer_MinusFloor offsets 122-521 (FIRE is shared with the reasons above).
     static final int FLOORISH = 1 << 13, ALWAYS_DRAW = 1 << 14, BUSHLIKE = 1 << 15, FLATTEN = 1 << 16, WEST_ROOF = 1 << 17,
@@ -101,6 +103,9 @@ final class TranslucentBake {
         if (isGlass(sprite.tilesetName, props.has(IsoFlagType.transparentN), props.has(IsoFlagType.transparentW),
                     props.has(IsoFlagType.WallNTrans), props.has(IsoFlagType.WallWTrans))) bits |= GLASS;
         if (isLight(sprite.tilesetName, props.has(IsoFlagType.HasLightOnSprite), false)) bits |= LIGHT;
+        // every attached or overlay floor sprite stays per frame, whether or not it fits the floor diamond: per frame is stock
+        if (props.has(IsoFlagType.attachedFloor) || props.has(IsoFlagType.FloorOverlay)) bits |= DECAL;
+        if (sprite.getSpriteGrid() != null) bits |= GRID;
         spriteBits.put(sprite, bits);
         return bits;
     }
