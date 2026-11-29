@@ -360,7 +360,7 @@ public final class Settings {
         if (k.type() != Keys.Type.MODE) return null;
         String v = raw == null ? "" : raw.trim().toLowerCase(Locale.ROOT);
         if (Keys.choices(key).contains(v)) return v;
-        return key.equals("modCompat") ? "off" : parseMode(raw);
+        return switch (key) { case "modCompat" -> "off"; case "gcMode", "jitMode" -> k.dflt(); default -> parseMode(raw); };
     }
 
     /**

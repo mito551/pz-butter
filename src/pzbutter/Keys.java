@@ -138,7 +138,12 @@ zoomRebakeBudget 1 1000
 
     /** What a MODE key accepts, in the order a dropdown lists it. modCompat has its own words; the others are off, on or auto. */
     static List<String> choices(String key) {
-        return key.equals("modCompat") ? List.of("off", "report", "auto") : List.of("off", "on", "auto");
+        return switch (key) {
+            case "modCompat" -> List.of("off", "report", "auto");
+            case "gcMode" -> List.of("stock", "g1", "auto");
+            case "jitMode" -> List.of("tiered", "c1play", "c2idle", "auto");
+            default -> List.of("off", "on", "auto");
+        };
     }
 
     static {
@@ -494,7 +499,7 @@ zoomRebakeBudget 1 1000
         r.key("luaTickModsEveryFrame", TEXT, "", CLIENT, false, "luaTickModsEveryFrame: comma list of mod folders whose handlers always run every frame.");
         r.free("#\n# Launcher JSON (inspired by PZO). Written for the next launch. Off until a test sets a default.");
         r.key("jvmJson", FLAG, "false", CLIENT, false, "jvmJson: PZ Butter edits the launcher's vmArgs in ProjectZomboid64.json for the next launch (a heap of half the RAM when you set none, plus the flag keys below). Off: it only undoes its own entries.");
-        r.key("gcMode", TEXT, "stock", CLIENT, false, "gcMode: the garbage collector of the next launch, written to the launcher JSON (needs jvmJson): stock = the launcher's own (undo), g1 = G1 in every vmArgs array that selects ZGC (an array that already selects G1 is left alone; the tuned set and pause target still go in), auto = G1 only at gcG1Cores logical cores or fewer. Applies on the next launch.");
+        r.key("gcMode", MODE, "stock", CLIENT, false, "gcMode: the garbage collector of the next launch, written to the launcher JSON (needs jvmJson): stock = the launcher's own (undo), g1 = G1 in every vmArgs array that selects ZGC (an array that already selects G1 is left alone; the tuned set and pause target still go in), auto = G1 only at gcG1Cores logical cores or fewer. Applies on the next launch.");
         r.key("gcG1Cores", NUM, "4", CLIENT, false, "gcG1Cores: with gcMode=auto, G1 is chosen at this many logical cores or fewer.");
         r.key("gcG1Tuned", FLAG, "false", CLIENT, false, "gcG1Tuned: with gcMode=g1 on Java 25, also write a tuned G1 flag set (short pauses, 5 ms target) when the running JVM knows every flag and your launcher JSON does not already set one of them.");
         r.key("gcPauseMs", NUM, "0", CLIENT, false, "gcPauseMs: G1 pause target in ms with gcMode=g1; 0 = G1's own default (5 ms with gcG1Tuned).");
@@ -502,7 +507,7 @@ zoomRebakeBudget 1 1000
         r.key("aotCache", FLAG, "false", CLIENT, false, "aotCache: a Java AOT cache of one whole session, recorded on one launch and used on the following ones (needs jvmJson). Stays off with foreign AOT flags in the launcher JSON, in harness runs and after a game or mod file changed (it re-records). PZO measured no fps gain; the gain is load time. Replaces the launcher classpath with its jars (-Djava.class.path; the stock '.' would stop the JVM from creating a cache), so it stays off when the game folder holds loose class files or the classpath another directory. The worker preload keeps working: it checks every class it rewrites and turns itself off if the cache kept one from being rewritten.");
         r.key("aotUnsigned", FLAG, "false", CLIENT, false, "aotUnsigned: with aotCache, the launcher starts the game from a copy of projectzomboid.jar without its signature files (made in Zomboid/pzbutter/aot, about 70 MB). The JVM never caches classes of a signed jar, so without this the cache holds only Java's own classes; with it about 80 % of the game's classes come from the cache. The game's own integrity check (zombie.core.IntegrityReport) then reports the jar as unverified in its version string; servers may see that. After a game update the first launch still runs the old copy (it is rebuilt for the next one). Off puts the stock jar back.");
         r.key("aotNoIndy", FLAG, "true", CLIENT, false, "aotNoIndy: with aotCache, record without AOT class linking (-XX:-AOTClassLinking), which keeps the recording JVM from crashing on exit on some Java 25 builds.");
-        r.key("jitMode", TEXT, "tiered", CLIENT, false, "jitMode: tiered = stock; c1play = no C2 compilation after the world starts (fewer compile bursts on 4 cores, about 7 % less fps); c2idle = C2 compiler threads at idle priority (Linux JVM only); auto = c1play at 4 logical cores or fewer.");
+        r.key("jitMode", MODE, "tiered", CLIENT, false, "jitMode: tiered = stock; c1play = no C2 compilation after the world starts (fewer compile bursts on 4 cores, about 7 % less fps); c2idle = C2 compiler threads at idle priority (Linux JVM only); auto = c1play at 4 logical cores or fewer.");
         r.free("#\n# Zombie memos and cheaper checks (inspired by PZO). Each gives the same answers as stock; off until a frame-log A/B sets a default.");
         r.key("actionGroupCache", FLAG, "false", CLIENT, false, "actionGroupCache: a zombie's two action groups are looked up once and kept instead of by name every update.");
         r.key("isLocalFast", FLAG, "false", CLIENT, false, "isLocalFast: single player only: a character is local without the network component lookup.");

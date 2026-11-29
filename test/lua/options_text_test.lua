@@ -23,6 +23,8 @@ PZButter = {
     settingRange = function(key) local r = RANGE[key] or { 0, 100 }; return r[1], r[2] end,
     settingChoices = function(key)   -- only the mode keys have choices
         if key == "modCompat" then return "off,report,auto" end
+        if key == "gcMode" then return "stock,g1,auto" end
+        if key == "jitMode" then return "tiered,c1play,c2idle,auto" end
         if key == "presentPacing" or key == "vrr" or key == "borderlessFullscreen" then return "off,on,auto" end
     end,
     settingDefaultText = function(key) return "0" end,
@@ -38,7 +40,7 @@ dofile(root .. "/mod/PZButter/42/media/lua/client/PZButter/Options.lua")
 
 assert(#ticks == 307, "tick box count: " .. #ticks)
 assert(#nums == 92, "number box count: " .. #nums)
-assert(#combos == 4, "dropdown count: " .. #combos)
+assert(#combos == 6, "dropdown count: " .. #combos)
 -- the warning is the first thing on the page: large, red, and it names both hazards and the way out of each
 assert(#notes == 1 and notes[1].boxesBefore == 0, "one warning, above every tick box")
 for _, part in ipairs({ "<SIZE:large>", "<RGB:1,0", "WARNING", "wovenJar", "woven.jar", "ZombieBuddy", "will not start", "unverified", "join" }) do

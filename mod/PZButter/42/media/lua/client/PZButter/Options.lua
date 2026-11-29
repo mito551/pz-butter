@@ -415,6 +415,8 @@ local NUMS = {
 -- Mode keys: a dropdown of the choices Java lists (off, on, auto; modCompat: off, report, auto).
 local MODES = {
 	"borderlessFullscreen",
+	"gcMode",
+	"jitMode",
 	"modCompat",
 	"presentPacing",
 	"vrr",
@@ -604,6 +606,8 @@ local TEXT = {
 	bootDirCache = { "Boot Dir Cache", "During boot, worker threads list every active mod folder once and the game's folder, path and attribute questions are answered from that list. Paths with links, junctions, %, non-ASCII, trailing dot or space take the game's code." },
 	slackWork = { "Slack Work", "At a frame cap, deferred jobs (chunk hand-offs, Lua load steps) run in the parked time before the next step, one at a time while they fit." },
 	jvmJson = { "Let PZ Butter edit the launcher file", "Writes Java start options into ProjectZomboid64.json for the next start. If that file has no memory limit of its own, it sets one of half your RAM. Unticking removes only the entries PZ Butter added, at once." },
+	gcMode = { "Garbage collector", "Which garbage collector the next launch uses, written to the launcher file (needs the launcher file tick box): stock leaves the launcher's own, g1 uses G1, auto uses G1 only on a few CPU cores." },
+	jitMode = { "Java compiler mode", "Tiered is the game's own. c1play stops the heavy compiler after the world starts (fewer compile bursts on 4 cores, about 7 % less fps); c2idle gives it idle priority (Linux only); auto picks c1play on 4 cores or fewer." },
 	gcG1Tuned = { "GC G 1 Tuned", "With gcMode=g1 on Java 25, also write a tuned G1 flag set (short pauses, 5 ms target) when the running JVM knows every flag and your launcher JSON does not already set one of them." },
 	jitSteady = { "JIT Steady", "Write -XX:PerMethodTrapLimit=0 -XX:PerBytecodeTrapLimit=0 -XX:-UseTypeSpeculation to the launcher JSON (needs jvmJson): the optimising compiler stops throwing code away after an uncommon trap." },
 	aotNoIndy = { "AOT No Indy", "With aotCache, record without AOT class linking (-XX:-AOTClassLinking), which keeps the recording JVM from crashing on exit on some Java 25 builds." },
