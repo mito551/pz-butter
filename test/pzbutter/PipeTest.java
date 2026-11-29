@@ -81,6 +81,7 @@ final class PipeTest {
         try {
             excludedTypesInline();
             calmFilterWhitelist();
+            soundResultIsPerWorker();
             positionSnapshotStable();
             perBucketMultiplier();
             workerThrowLatches();
@@ -105,6 +106,18 @@ final class PipeTest {
         Fake f = new Fake();
         UpdateBatch.run(objs(0, 2, 3, 0), 4, "L", f);
         assert f.log.equals(java.util.List.of("mult 4.0", "step 0", "remove 1", "reused 2", "step 3", "mult 1.0")) : f.log;
+    }
+
+    /** In game (c9, 2026-11-29): RespondToSound on a worker read a null sound. getBiggestSoundZomb answers in one shared static
+     * result, which another worker re-initialized; each worker needs its own, in both revisions' lists. */
+    static void soundResultIsPerWorker() {
+        for (String list : new String[] {"workers-3d39148846.txt", "workers-4a0e9546ec.txt"}) {
+            String text;
+            try (var in = PipeTest.class.getResourceAsStream("/pzbutter/" + list)) { text = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8); }
+            catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
+            assert text.lines().anyMatch(l -> l.startsWith("fresh ") && l.contains(" zombie/WorldSoundManager resultBiggestSound ")) : list + ": the sound result is not per worker";
+            assert text.lines().anyMatch("class zombie.WorldSoundManager"::equals) : list + ": WorldSoundManager is not transformed";
+        }
     }
 
     static void calmFilterWhitelist() {
