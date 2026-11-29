@@ -15,6 +15,8 @@ import java.util.function.Consumer;
  * The budget (Plan 33 E6) is the backlog's cost, learned from the chunks that had to park, spread over luaLoadDrainMs: at least
  * luaLoadBudgetUs, at most luaLoadMaxFramePct of the recent frame (twice that while the queue is long). A chunk whose predicted
  * rest fits what is left of the budget is not split.
+ * Under a frame cap (SlackWork active) the frame itself spends only luaLoadBudgetUs and the parked chunk's steps are a SlackWork
+ * producer: they run in the time the cap leaves before the next step, one step at a time, so the load rides on idle time.
  */
 public final class JoinSteps {
     private JoinSteps() {}
@@ -36,6 +38,33 @@ public final class JoinSteps {
         drainMs = Settings.num("luaLoadDrainMs", 500, 50, 10_000);
         maxFramePct = Settings.num("luaLoadMaxFramePct", 25, 1, 100);
         reset();
+    }
+
+    /** First frame a chunk has waited since the queue was last empty (-1: none waits). */
+    private static long waitingSince = -1;
+
+    /** The parked chunks' steps as slack work. Runs on the game thread, from the frame limiter. ponytail: a step is costed at an eighth of a chunk; learn it per square if the slack runs overshoot. */
+    static final SlackWork.Producer SLACK = new SlackWork.Producer() {
+        @Override public boolean pending() { return on && !order.isEmpty(); }
+        @Override public long nextCostNs() { return Math.max(50_000L, chunkNs / 8); }
+        @Override public int ageFrames() { return waitingSince < 0 ? 0 : (int) (SlackWork.frame() - waitingSince); }
+        @Override public int maxWaitFrames() { return 10; }
+        @Override public void runOne() { slackStep(); }
+    };
+
+    /** One slack job: the head chunk runs until its next square boundary past the step's predicted cost, or ends. */
+    static void slackStep() {
+        Object c = order.peekFirst();
+        if (c == null) { waitingSince = -1; return; }
+        boolean d = deferring;
+        long dl = deadline;
+        main = Thread.currentThread();
+        deferring = true;
+        runChunk = null;
+        deadline = clock.getAsLong() + SLACK.nextCostNs();
+        try { step(c); }
+        finally { deferring = d; deadline = dl; }
+        if (order.isEmpty()) waitingSince = -1;
     }
 
     private static final class Parked {
@@ -105,6 +134,8 @@ public final class JoinSteps {
         Parked p = parked.get(c);
         if (p == null) { p = new Parked(); parked.put(c, p); order.addLast(c); }
         p.state = state; p.saved = saved; p.active = false;
+        SlackWork.register(SLACK);
+        if (waitingSince < 0) waitingSince = SlackWork.frame();
         if (runChunk == c) p.spentNs += clock.getAsLong() - runStartNs;
         runChunk = null;
         setLoaded.accept(c, false);
@@ -125,7 +156,9 @@ public final class JoinSteps {
                 lastFrameNs = now;
                 lastFrameNo = FrameClock.frameNo;
             }
-            deadline = now + budgetNs(budgetUs * 1000L, q, backlogNs(q), frameNs, drainMs * 1_000_000L, maxFramePct);
+            long budget = budgetNs(budgetUs * 1000L, q, backlogNs(q), frameNs, drainMs * 1_000_000L, maxFramePct);
+            if (SlackWork.active()) budget = Math.min(budget, budgetUs * 1000L);   // the rest of the backlog rides on the cap's idle time (SLACK)
+            deadline = now + budget;
             deferring = true;
             runChunk = null;
             for (Object c; (c = order.peekFirst()) != null; ) {
@@ -207,7 +240,7 @@ public final class JoinSteps {
     /** World exit: the parked chunks are dropped with the world. */
     static void reset() {
         parked.clear(); order.clear(); running = null; runChunk = null; deferring = false; main = null;
-        chunkNs = frameNs = lastFrameNs = 0; unsplit = false;
+        chunkNs = frameNs = lastFrameNs = 0; unsplit = false; waitingSince = -1;
     }
 
     static int parkedCount() { return parked.size(); }

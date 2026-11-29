@@ -15,6 +15,26 @@ final class JoinStepsTest {
         budgetFormula();
         fittingChunkNotSplit();
         chunkRewrites();
+        slackProducer();
+    }
+
+    /** Plan 33 E6: a parked chunk is slack work; its steps finish it with the stock result, and under a cap the frame spends only the minimum. */
+    static void slackProducer() throws Exception {
+        var ref = new JoinProbe(); ref.doLoad();
+        setup(1);
+        SlackWork.reset();
+        Object p = probe(resumable());
+        JoinSteps.frame(1, null);
+        assert !JoinSteps.SLACK.pending() : "nothing parked: nothing pending";
+        doLoad(p);
+        assert JoinSteps.parkedCount() == 1 && JoinSteps.SLACK.pending() : "parked: pending";
+        int guard = 0;
+        while (JoinSteps.SLACK.pending() && guard++ < 1000) JoinSteps.SLACK.runOne();
+        assert JoinSteps.parkedCount() == 0 && !JoinSteps.SLACK.pending() : "slack steps finished the chunk";
+        assert state(p).equals(ref.total + "|" + ref.log) : "same result as stock";
+        assert JoinSteps.SLACK.nextCostNs() >= 50_000L : "a step has a floor";
+        JoinSteps.reset();
+        SlackWork.reset();
     }
 
     /** Plan 33 E6: the backlog spread over the drain time, between the minimum and the frame share. */
