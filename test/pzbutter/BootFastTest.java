@@ -412,6 +412,12 @@ final class BootFastTest {
             .filter(e -> e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.owner().asInternalName().equals("zombie/ui/ScreenFader")
                 && i.name().equalsString("update")).count();
         assert updates == 2 : "fader updates in render: " + updates;
+        byte[] menu = BootRewrites.noMenuFade(FastTest.bytes(BootRewrites.MENU + ".class"), cl);
+        assert menu != null && FastTransform.verifyError(menu, cl) == null : "noLoadFade verifies";
+        var exit = java.lang.classfile.ClassFile.of().parse(menu).methods().stream().filter(x -> x.methodName().equalsString("exit")).findFirst().orElseThrow().code().orElseThrow().elementList();
+        var called = exit.stream().filter(e -> e instanceof java.lang.classfile.instruction.InvokeInstruction).map(e -> ((java.lang.classfile.instruction.InvokeInstruction) e).name().stringValue()).toList();
+        assert java.util.Collections.frequency(called, "render") == 3 && !called.contains("min") : "three black frames, no timed fade: " + called;
+        assert BootRewrites.noMenuFade(FastTest.bytes(BootRewrites.INGAME + ".class"), cl) == null : "another class";
         byte[] b = BootRewrites.noFade(FastTest.bytes(BootRewrites.INGAME + ".class"), cl);
         assert b != null && ZombieMemoTest.verified(b);
         byte[] c = BootRewrites.noLoadTick(FastTest.bytes(BootRewrites.GW + ".class"), cl);

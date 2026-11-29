@@ -382,6 +382,31 @@ final class BootRewrites {
     static final String INGAME = "zombie/gameStates/IngameState";
 
     /** E19 (2/3): IngameState.enter's UIManager.FadeIn(0.35) becomes BootFast.worldFadeIn. */
+    static final String MENU = "zombie/gameStates/MainScreenState";
+
+    /**
+     * noLoadFade (Plan 33 I2): MainScreenState.exit fades the menu to black over 250 ms. Full black at once, drawn three
+     * times, so queued menu frames are flushed before the menu video texture is freed; the fade loop then ends.
+     */
+    static byte[] noMenuFade(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(MENU)) return null;
+        int[] seen = new int[2];
+        java.lang.classfile.CodeTransform ct = (cb, e) -> {
+            if (e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.owner().asInternalName().equals("java/lang/Math") && i.name().equalsString("min")) {
+                cb.pop().pop().fconst_1(); seen[0]++; return;
+            }
+            cb.with(e);
+            if (e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.owner().asInternalName().equals(MENU) && i.name().equalsString("render")
+                && i.type().equalsString("()V")) {
+                for (int more = 0; more < 2; more++) cb.aload(0).invokevirtual(ClassDesc.ofInternalName(MENU), "render", MethodTypeDesc.of(ConstantDescs.CD_void));
+                seen[1]++;
+            }
+        };
+        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("exit") && x.methodType().equalsString("()V"), ct));
+        return seen[0] == 1 && seen[1] == 1 ? out : null;
+    }
+
     static byte[] noFade(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
         if (!m.thisClass().asInternalName().equals(INGAME)) return null;
