@@ -325,7 +325,10 @@ public final class DeliveryPatches {
             if (cap <= 0) return;
             long period = 1_000_000_000L / cap, start = FrameStamps.renderFrameStartNs, now = System.nanoTime();
             long w = SwapHold.holdWaitNs(now, start, period, cap, SwapHold.learner, SwapHold.config);
-            if (w > 0) SwapHold.waitPrecise(w);
+            if (w > 0) {
+                org.lwjgl.opengl.GL11.glFlush();   // the GPU works on the frame while its swap is held
+                SwapHold.waitPrecise(w);
+            }
         } catch (Throwable t) { SwapHold.guard.fail(t); }
     }
 

@@ -370,43 +370,42 @@ final class DeliveryTest {
 
 
 
-    // one second of frames ready 5 ms after their start: the hold becomes 5 ms (none before that)
-    static void paceFollowsP95() {
-        SwapHold.Learner l = new SwapHold.Learner(PACE);
-        long t = 1_000_000_000L;
-        for (int i = 0; i < 60; i++) l.observe(5_000_000L, t + i * P60, P60);
-        assert l.holdNs() == 0 : l.holdNs();
-        l.observe(5_000_000L, t + 60 * P60 + 1_000, P60);
-        assert l.holdNs() == 5_000_000L : l.holdNs();
+    static final long SLACK = SwapHold.Learner.SLACK_NS;
+
+    static SwapHold.Learner paced(SwapHold.Config c, int frames, java.util.function.IntToLongFunction ready) {
+        SwapHold.Learner l = new SwapHold.Learner(c);
+        for (int i = 0; i < frames; i++) l.observe(ready.applyAsLong(i), P60);
+        return l;
     }
 
-    // a single 40 ms frame among 61 doesn't move the hold (no raise on one late frame)
+    // frames ready 5 ms after their start: no hold before 30 of them, then 5 ms plus the slack; the window slides
+    static void paceFollowsP95() {
+        assert paced(PACE, 29, i -> 5_000_000L).holdNs() == 0;
+        SwapHold.Learner l = paced(PACE, 30, i -> 5_000_000L);
+        assert l.holdNs() == 5_000_000L + SLACK : l.holdNs();
+        for (int i = 0; i < 120; i++) l.observe(8_000_000L, P60);
+        assert l.holdNs() == 8_000_000L + SLACK : "the old frames left the window: " + l.holdNs();
+    }
+
+    // a single 40 ms frame doesn't move the hold (no raise on one late frame)
     static void paceIgnoresSpike() {
-        SwapHold.Learner l = new SwapHold.Learner(PACE);
-        long t = 1_000_000_000L;
-        for (int i = 0; i < 61; i++) l.observe(i == 30 ? 40_000_000L : 5_000_000L, t + i * P60 + (i == 60 ? 1_000 : 0), P60);
-        assert l.holdNs() == 5_000_000L : l.holdNs();
+        SwapHold.Learner l = paced(PACE, 60, i -> i == 20 ? 40_000_000L : 5_000_000L);
+        assert l.holdNs() == 5_000_000L + SLACK : l.holdNs();
     }
 
     // never more than presentPacingMaxPct of a frame (100 %: one frame); the margin is added on top of the p95
     static void paceCappedAndMargin() {
-        SwapHold.Learner l = new SwapHold.Learner(PACE);
-        long t = 1_000_000_000L;
-        for (int i = 0; i < 61; i++) l.observe(30_000_000L, t + i * P60 + (i == 60 ? 1_000 : 0), P60);
-        assert l.holdNs() == P60 : l.holdNs();
-        SwapHold.Learner m = new SwapHold.Learner(new SwapHold.Config(100, 10));
-        for (int i = 0; i < 61; i++) m.observe(5_000_000L, t + i * P60 + (i == 60 ? 1_000 : 0), P60);
-        assert m.holdNs() == 5_000_000L + P60 / 10 : m.holdNs();
+        assert paced(PACE, 30, i -> 30_000_000L).holdNs() == P60;
+        SwapHold.Learner m = paced(new SwapHold.Config(100, 10), 30, i -> 5_000_000L);
+        assert m.holdNs() == 5_000_000L + SLACK + P60 / 10 : m.holdNs();
     }
 
-    // with a 5 ms hold: a frame ready at 8 ms is swapped at once, one ready at 2 ms waits 3 ms
+    // with a 5.2 ms hold: a frame ready at 8 ms is swapped at once, one ready at 2 ms waits 3.2 ms
     static void holdLateFrameNotHeld() {
-        SwapHold.Learner l = new SwapHold.Learner(PACE);
-        long t = 1_000_000_000L;
-        for (int i = 0; i < 61; i++) l.observe(5_000_000L, t + i * P60 + (i == 60 ? 1_000 : 0), P60);
-        long s = 2_100_000_000L;   // within the second after the last update: the hold stays 5 ms
+        SwapHold.Learner l = paced(PACE, 30, i -> 5_000_000L);
+        long s = 2_100_000_000L;
         assert SwapHold.holdWaitNs(s + 8_000_000L, s, P60, 60, l, PACE) == 0;
-        assert SwapHold.holdWaitNs(s + 2_000_000L, s, P60, 60, l, PACE) == 3_000_000L;
+        assert SwapHold.holdWaitNs(s + 2_000_000L, s, P60, 60, l, PACE) == 3_000_000L + SLACK;
     }
 
     static void holdUncappedNone() {
