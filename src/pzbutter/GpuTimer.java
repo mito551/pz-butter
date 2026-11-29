@@ -139,13 +139,15 @@ final class GpuTimer {
 
     /** Samples read, and samples skipped because the driver had not finished them (or the pair was incomplete). */
     static long samples, skipped;
+    /** The last 128 GPU frame times in ms (render thread writes, gpuPstateCtx reads without a lock: a torn read costs one sample). */
+    static final float[] ring = new float[128];
     /** Sum of the samples in ms (gpuStats prints the minute's mean). */
     static double sumMs;
 
     static void init() {
         bakeMode = Settings.flag("bakeBudgetGpu") && Settings.flag("bakeBudgetAdaptive");
         priced = Settings.flag("bakeScheduler") && Settings.flag("bakeBudgetPriced");
-        guard.on = bakeMode || priced || Settings.flag("gpuPstate");
+        guard.on = bakeMode || priced || Settings.flag("gpuPstate") || Settings.flag("gpuPstateCtx");
         ids = null;
         bakeIds = null;
         frameNo = 0;
@@ -183,7 +185,7 @@ final class GpuTimer {
             if (slotFrame[s] == old && begun[s] && ended[s]) {
                 if (q.available(ids[2 * s]) && q.available(ids[2 * s + 1])) {
                     long b = q.value(ids[2 * s]), e = q.value(ids[2 * s + 1]);
-                    if (e >= b) { double ms = (e - b) / 1e6; lastGpuMs = ms; sumMs += ms; samples++; if (segmentsOn) readSegments(s); }
+                    if (e >= b) { double ms = (e - b) / 1e6; lastGpuMs = ms; sumMs += ms; ring[(int) (samples & (ring.length - 1))] = (float) ms; samples++; if (segmentsOn) readSegments(s); }
                     else skipped++;
                 } else { skipped++; unavailable++; }
             } else skipped++;

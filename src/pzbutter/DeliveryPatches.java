@@ -596,7 +596,7 @@ public final class DeliveryPatches {
     }
 
     @Patch(className = "zombie.core.SpriteRenderer", methodName = "postRender")
-    @Uses({"cursorLatch", "bakeBudgetGpu", "bakeBudgetPriced", "gpuPstate"})
+    @Uses({"cursorLatch", "bakeBudgetGpu", "bakeBudgetPriced", "gpuPstate", "gpuPstateCtx"})
     public static class PostRender {
         @Patch.OnEnter
         public static void enter() { onPostRenderStart(); }

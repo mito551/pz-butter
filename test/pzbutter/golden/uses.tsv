@@ -48,7 +48,7 @@ DeliveryPatches.KeyboardUpdate	inputLatch,keyboardFresh,frameStartGate
 DeliveryPatches.LockFps	vrrCap,reflexSleep,vsyncAdaptive
 DeliveryPatches.MouseSwap	inputLatch
 DeliveryPatches.OptionsWrite	vrrCap,reflexSleep,vsyncAdaptive
-DeliveryPatches.PostRender	cursorLatch,bakeBudgetGpu,bakeBudgetPriced,gpuPstate
+DeliveryPatches.PostRender	cursorLatch,bakeBudgetGpu,bakeBudgetPriced,gpuPstate,gpuPstateCtx
 DeliveryPatches.Push	frameStartGate,presentPacing,cursorLatch,driveLookSmooth
 DeliveryPatches.QueryWake	limiterSleep,reflexSleep
 DeliveryPatches.QueueWake	limiterSleep,reflexSleep

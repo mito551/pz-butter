@@ -56,6 +56,7 @@ public final class SelfTest {
         NvmlTest.run();
         LuaFastCallTest.run();
         UiWritesTest.run();
+        PstateGovernorTest.run();
         ZbOrderTest.run();
         HotSaveStagesTest.run();
         HotSaveSlackTest.run();
