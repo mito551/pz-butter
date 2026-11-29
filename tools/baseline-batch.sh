@@ -12,9 +12,9 @@ PZO_JAR='S:\\steamapps\\workshop\\content\\108600\\3818209799\\mods\\PZOptPreloa
 PZO_INF='S:\\steamapps\\workshop\\content\\108600\\3818209799\\mods\\PZOptPreloader\\42.22\\mod.info'
 OFF="$(python3 - <<'PY'
 import re
-s=open('src/pzbutter/Settings.java').read()
-i=s.index('ON_BY_DEFAULT = java.util.Set.of('); j=s.index(');',i)
-print(' '.join(k+'=false' for k in re.findall(r'"([A-Za-z0-9]+)"',s[i:j])))
+# every key whose default turns something on, from the golden file the tests keep current; the master switch stays
+for k,v in re.findall(r'^([A-Za-z0-9]+)=(true|on|auto)$',open('test/pzbutter/golden/defaults.properties').read(),re.M):
+    if k!='enabled': print(k+('=false' if v=='true' else '=off'),end=' ')
 PY
 ) persistentVbo=false glBufferBindCache=false"
 mkdir -p "$OUT"; cp -p "$ZB_CFG" "$OUT/zb-config.before.json"
