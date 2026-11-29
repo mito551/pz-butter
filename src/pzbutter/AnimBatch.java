@@ -21,6 +21,10 @@ public final class AnimBatch {
         void dt(Object p, float v);
         void bones(Object p, float dt) throws Throwable;
         void failed(Object p, Throwable t);
+        /** animBatchAsync: claims the player for its bone math (the pending flag stays up until {@link #release}); false when pending is down or another caller holds it. Default: the plain claim. */
+        default boolean tryClaim(Object p) { return claim(p); }
+        /** animBatchAsync: the bone math is done: pending down, claim given back. */
+        default void release(Object p) { }
         /** The 8c-a anim skip's decision for this update, recorded for onAnimEnter; false with those keys off. */
         boolean skipsThisUpdate(Object p);
     }
@@ -31,6 +35,11 @@ public final class AnimBatch {
     static long deferred, forced, batches;
     /** Counts begin() calls: what a worker computed is good until the next one (shadowPrep). */
     static volatile long frame;
+    /** animBatchAsync: flush returns after starting the batch; touch waits for a player a worker holds; the next begin() (or a join) ends the batch. */
+    static volatile boolean asyncOn;
+    private static FrameBatch.Pipe inflight;
+    private static Object[] inflightQ = new Object[0];
+    static volatile boolean flying;
 
     private static Object[] queue = new Object[256];
     private static int count;
@@ -42,6 +51,7 @@ public final class AnimBatch {
 
     static void init() {
         want = Settings.enabled && Settings.flag("animBonesParallel");
+        asyncOn = want && Settings.flag("animBatchAsync");
         guard.on = want;
         access = null;
     }
@@ -51,6 +61,8 @@ public final class AnimBatch {
         VarHandle pending = Game.field(ap, "pzb$pending", boolean.class);
         VarHandle dt = Game.field(ap, "pzb$dt", float.class);
         MethodHandle bones = Game.method(ap, "pzb$bones", MethodType.methodType(void.class, float.class));
+        VarHandle claimH = Game.field(ap, "pzb$claim", int.class);
+        if (claimH == null) asyncOn = false;
         if (pending == null || dt == null || bones == null) {
             guard.fail(new IllegalStateException("animBonesParallel: no pzb$ members"));
             return;
@@ -64,6 +76,12 @@ public final class AnimBatch {
             public boolean pending(Object p) { return (boolean) pending.get((AnimationPlayer) p); }
             public void pending(Object p, boolean v) { pending.set((AnimationPlayer) p, v); }
             public boolean claim(Object p) { return pending.compareAndSet((AnimationPlayer) p, true, false); }
+            public boolean tryClaim(Object p) {
+                if (claimH == null || !claimH.compareAndSet((AnimationPlayer) p, 0, 1)) return false;
+                if (!(boolean) pending.get((AnimationPlayer) p)) { claimH.set((AnimationPlayer) p, 0); return false; }   // finished by someone else meanwhile
+                return true;
+            }
+            public void release(Object p) { pending.set((AnimationPlayer) p, false); if (claimH != null) claimH.set((AnimationPlayer) p, 0); }
             public float dt(Object p) { return (float) dt.get((AnimationPlayer) p); }
             public void dt(Object p, float v) { dt.set((AnimationPlayer) p, v); }
             public void bones(Object p, float dt) throws Throwable { bones.invoke((AnimationPlayer) p, dt); }
@@ -81,6 +99,7 @@ public final class AnimBatch {
     /** MovingObjectUpdateScheduler.postupdate entry, game thread. Never throws: it runs in advice. */
     public static void begin() {
         try {
+            join();
             if (want && access == null && "on".equals(FastTransform.status.get("animBonesParallel"))) bind();
             owner = Thread.currentThread();
             AnimSkip.decidedFor = null;
@@ -112,9 +131,21 @@ public final class AnimBatch {
 
     public static void touch(Object p) {
         Access a = access;
-        if (a == null || Thread.currentThread() != owner) return;
+        if (a == null) return;
         try {
+            if (Thread.currentThread() != owner) {          // another thread: only a batch in flight is waited for, a collecting window is not ours to touch
+                if (flying && a.pending(p)) waitDone(a, p);
+                return;
+            }
             if (!a.pending(p)) return;
+            if (asyncOn) {
+                if (a.tryClaim(p)) {
+                    try { a.bones(p, a.dt(p)); forced++; }
+                    catch (Throwable t) { a.failed(p, t); }
+                    finally { a.release(p); }
+                } else waitDone(a, p);                       // a worker holds it: its bones are finished when pending goes down
+                return;
+            }
             a.pending(p, false);
             try {
                 a.bones(p, a.dt(p));
@@ -127,11 +158,16 @@ public final class AnimBatch {
         }
     }
 
+    private static void waitDone(Access a, Object p) {
+        long deadline = System.nanoTime() + 2_000_000_000L;   // a worker never takes this long; a stuck one must not hang the game
+        while (a.pending(p) && System.nanoTime() < deadline) java.util.concurrent.locks.LockSupport.parkNanos(20_000L);
+    }
+
     private static void runOne(Object p) {
         try {
             Access a = access;
-            if (a == null || !a.claim(p)) return;   // two queue entries for one player: only one worker runs it
-            a.bones(p, a.dt(p));
+            if (a == null || !(asyncOn ? a.tryClaim(p) : a.claim(p))) return;   // two queue entries for one player: only one worker runs it
+            try { a.bones(p, a.dt(p)); } finally { if (asyncOn) a.release(p); }
             SkinPre.after(p);
             ShadowPrep.after(p);
         } catch (Throwable t) {
@@ -145,6 +181,14 @@ public final class AnimBatch {
         if (count == 0) return;
         batches++;
         Throwable problem = null;
+        if (asyncOn) {   // the batch runs behind the rest of the frame; join() ends it at the next begin()
+            try {
+                inflightQ = Arrays.copyOf(queue, count);
+                final Object[] q = inflightQ;
+                inflight = FrameBatch.startPipe(count, i -> runOne(q[i]));
+                if (inflight != null) { flying = true; Arrays.fill(queue, 0, count, null); count = 0; return; }
+            } catch (Throwable t) { problem = t; }
+        }
         try {
             FrameBatch.run(count, i -> runOne(queue[i]));
             Failure f;
@@ -158,11 +202,26 @@ public final class AnimBatch {
         if (problem != null) guard.fail(problem);
     }
 
+    /** Ends a batch flush() left running: waits for its workers and reports their failures. Game thread. */
+    public static void join() {
+        FrameBatch.Pipe p = inflight;
+        if (p == null) return;
+        inflight = null;
+        try {
+            p.finish();
+            Failure f;
+            while ((f = errors.poll()) != null) access.failed(f.p(), f.t());
+        } catch (Throwable t) { guard.fail(t); }
+        finally { flying = false; inflightQ = new Object[0]; }
+    }
+
     static String status() {
         return String.format(Locale.ROOT, "animBonesParallel: %d deferred, %d forced early, %d batches", deferred, forced, batches);
     }
 
     static void resetForTest() {
+        try { join(); } catch (Throwable ignored) { }
+        asyncOn = false; flying = false; inflight = null;
         Arrays.fill(queue, 0, count, null);
         count = 0;
         errors.clear();

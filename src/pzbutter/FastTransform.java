@@ -297,6 +297,7 @@ final class FastTransform implements ClassFileTransformer {
         }, guard);
         ClassTransform members = ClassTransform.endHandler(cb -> {
             cb.withField("pzb$pending", ConstantDescs.CD_boolean, ClassFile.ACC_PUBLIC | ClassFile.ACC_TRANSIENT | ClassFile.ACC_SYNTHETIC);
+            cb.withField("pzb$claim", ConstantDescs.CD_int, ClassFile.ACC_PUBLIC | ClassFile.ACC_TRANSIENT | ClassFile.ACC_SYNTHETIC);
             cb.withField("pzb$dt", ConstantDescs.CD_float, ClassFile.ACC_PUBLIC | ClassFile.ACC_TRANSIENT | ClassFile.ACC_SYNTHETIC);
             cb.withMethodBody("pzb$bones", standard, ClassFile.ACC_PUBLIC | ClassFile.ACC_SYNTHETIC,
                 code -> code.aload(0).fload(1).invokevirtual(ap, "updateAnimation_StandardAnimation", standard).return_());
@@ -305,5 +306,26 @@ final class FastTransform implements ClassFileTransformer {
         byte[] out = cf.transformClass(m, bodies.andThen(members));
         // Separate pass: a second method-body transform in the same chain would restore the original updateInternal.
         return cf.transformClass(cf.parse(out), guards);
+    }
+
+    /**
+     * animBatchAsync: readers outside AnimationPlayer's guarded methods. BallisticsTarget reads the public boneTransforms array directly (3 sites);
+     * with a batch in flight each read first waits for that player's bones (AnimBatch.touch). Null when no site is found.
+     */
+    static byte[] ballisticsReaders(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals("zombie/core/physics/BallisticsTarget")) return null;
+        int[] sites = new int[1];
+        boolean[] done = new boolean[1];
+        CodeTransform t = (cb, e) -> {
+            if (e instanceof java.lang.classfile.instruction.FieldInstruction f && f.opcode() == Opcode.GETFIELD && f.owner().asInternalName().equals(ANIM) && f.name().equalsString("boneTransforms")) {
+                sites[0]++;
+                cb.dup().invokestatic(ClassDesc.of("pzbutter.AnimBatch"), "touch", MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_Object));
+            }
+            if (e instanceof InvokeInstruction i && i.owner().asInternalName().equals("pzbutter/AnimBatch")) done[0] = true;
+            cb.with(e);
+        };
+        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> true, t));
+        return sites[0] > 0 && !done[0] ? out : null;
     }
 }

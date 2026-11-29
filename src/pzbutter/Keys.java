@@ -725,6 +725,7 @@ zoomRebakeBudget 1 1000
         r.key("zombieCompositeBudgetUs", NUM, "600", CLIENT, false, "zombieCompositeBudgetUs: with zombieFirstSightSprite, microseconds of render-thread time a frame may go on new clothing composites.");
         r.key("zombieFirstSightMaxWaitMs", NUM, "250", CLIENT, false, "zombieFirstSightMaxWaitMs: with zombieFirstSightSprite, the longest a zombie waits for its composite (milliseconds).");
         r.key("bodyModelCache", FLAG, "false", CLIENT, false, "bodyModelCache: a character's body model (male, female, skeleton) is kept with the descriptor it was worked out from and reused while that descriptor is the same object and nothing that could change the answer has been written (gender, skeleton flag, the body models' load). Animals and debug sessions are never kept. Off by default.");
+        r.key("animBatchAsync", FLAG, "false", CLIENT, false, "animBatchAsync: with animBonesParallel, the bone batch of the postupdate loop is started and the game thread carries on with the frame; the batch is joined at the next frame's postupdate. A game-thread read of a zombie's bones that a worker is still building waits for that zombie only; a zombie no worker has started is computed on the spot. Off by default.");
         r.reserved("serverPathfinding", SERVER);
         r.reserved("serverSqliteAsyncSave", SERVER);
         r.reserved("serverUdpBuffers", SERVER);

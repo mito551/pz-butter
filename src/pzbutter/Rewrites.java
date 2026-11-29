@@ -46,6 +46,7 @@ final class Rewrites {
         ALL.add(new R("bodyModelCache", "zombie/characters/SurvivorDesc", false, BodyModel::desc));
         ALL.add(new R("bodyModelCache", "zombie/characters/IsoZombie", false, BodyModel::skeleton));
         ALL.add(new R("bodyModelCache", "zombie/core/skinnedmodel/ModelManager", false, BodyModel::models));
+        ALL.add(new R("animBatchAsync", "zombie/core/physics/BallisticsTarget", false, FastTransform::ballisticsReaders));
         ALL.add(new R("luaStringFast", LuaRewrites.ALLOCS, false, LuaRewrites::stringFast));
         ALL.add(new R("luaPatternFast", LuaRewrites.STRINGLIB, false, LuaRewrites::patternFast));
         ALL.add(new R("luaEventDispatchFast", LuaRewrites.EVENT, false, LuaRewrites::eventFast));

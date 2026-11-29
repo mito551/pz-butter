@@ -21,6 +21,8 @@ final class AnimTest {
         touchOffGameThreadIsNoOp();
         taskErrorReported();
         flushRunsEachOnceOnThePool();
+        asyncFlush();
+        ballisticsReaders();
     }
 
     static ClassModel rewritten() {
@@ -33,7 +35,7 @@ final class AnimTest {
 
     static void rewriteAddsMembers() {
         ClassModel a = ClassFile.of().parse(FastTest.bytes(AP + ".class")), b = rewritten();
-        assert b.fields().size() == a.fields().size() + 2 && b.methods().size() == a.methods().size() + 1;
+        assert b.fields().size() == a.fields().size() + 3 && b.methods().size() == a.methods().size() + 1;
         assert b.fields().stream().anyMatch(f -> f.fieldName().equalsString("pzb$pending") && f.fieldType().equalsString("Z"));
         assert b.fields().stream().anyMatch(f -> f.fieldName().equalsString("pzb$dt") && f.fieldType().equalsString("F"));
         MethodModel bones = b.methods().stream().filter(m -> m.methodName().equalsString("pzb$bones")).findFirst().orElseThrow();
@@ -69,7 +71,7 @@ final class AnimTest {
 
     /** A stand-in player: counts its bone-math runs. */
     static final class Fake {
-        boolean pending, eligible = true, boom, skip; float dt, ranDt; final java.util.concurrent.atomic.AtomicInteger runs = new java.util.concurrent.atomic.AtomicInteger();
+        boolean pending, claimed, eligible = true, boom, skip; volatile java.util.concurrent.CountDownLatch gate; float dt, ranDt; final java.util.concurrent.atomic.AtomicInteger runs = new java.util.concurrent.atomic.AtomicInteger();
         volatile Thread ranOn;
     }
 
@@ -80,9 +82,11 @@ final class AnimTest {
         public boolean pending(Object p) { return ((Fake) p).pending; }
         public void pending(Object p, boolean v) { ((Fake) p).pending = v; }
         public boolean claim(Object p) { Fake f = (Fake) p; synchronized (f) { if (!f.pending) return false; f.pending = false; return true; } }
+        public boolean tryClaim(Object p) { Fake f = (Fake) p; synchronized (f) { if (f.claimed) return false; f.claimed = true; if (!f.pending) { f.claimed = false; return false; } return true; } }
+        public void release(Object p) { Fake f = (Fake) p; synchronized (f) { f.pending = false; f.claimed = false; } }
         public float dt(Object p) { return ((Fake) p).dt; }
         public void dt(Object p, float v) { ((Fake) p).dt = v; }
-        public void bones(Object p, float dt) { Fake f = (Fake) p; if (f.boom) throw new IllegalStateException("boom"); f.ranDt = dt; f.ranOn = Thread.currentThread(); f.runs.incrementAndGet(); }
+        public void bones(Object p, float dt) { Fake f = (Fake) p; var g = f.gate; if (g != null) { try { g.await(); } catch (InterruptedException e) { throw new RuntimeException(e); } } if (f.boom) throw new IllegalStateException("boom"); f.ranDt = dt; f.ranOn = Thread.currentThread(); f.runs.incrementAndGet(); }
         public void failed(Object p, Throwable t) { failures.add(p); }
         public boolean skipsThisUpdate(Object p) { return ((Fake) p).skip; }
     };
@@ -194,5 +198,53 @@ final class AnimTest {
             AnimBatch.flush();
             for (int i = 0; i < fs.length; i++) assert fs[i].runs.get() == 1 && fs[i].ranDt == i && !fs[i].pending : i;
         } finally { FrameBatch.stopForTest(); tearDown(); LuaGate.resetForTest(); }
+    }
+
+    /** animBatchAsync: flush returns while a worker is blocked in a zombie's bones; a read of that zombie waits for it (no double compute, no early read); the next begin() joins. */
+    static void asyncFlush() throws Exception {
+        setUp(true);
+        LuaGate.resetForTest(); LuaGate.guard.on = true; LuaGate.claim();
+        FrameBatch.start(3);
+        AnimBatch.asyncOn = true;
+        try {
+            AnimBatch.begin();
+            Fake blocked = new Fake(), other = new Fake(), unstarted = new Fake();
+            java.util.concurrent.CountDownLatch gate = new java.util.concurrent.CountDownLatch(1);
+            blocked.gate = gate;
+            assert AnimBatch.defer(blocked, 1f) && AnimBatch.defer(other, 2f);
+            AnimBatch.flush();
+            assert AnimBatch.flying : "flush left the batch running";
+            long t0 = System.nanoTime();
+            while (other.runs.get() == 0 && System.nanoTime() - t0 < 2_000_000_000L) Thread.sleep(1);
+            assert other.runs.get() == 1 : "the other zombie's bones were built behind the frame";
+            // a reader of the blocked zombie waits for the worker that holds it
+            Thread reader = new Thread(() -> AnimBatch.touch(blocked));   // not the owner: waits, never computes
+            reader.start();
+            Thread.sleep(50);
+            assert reader.isAlive() && blocked.runs.get() == 0 : "the reader waits while the worker is inside the bones";
+            gate.countDown();
+            reader.join(2000);
+            assert !reader.isAlive() && blocked.runs.get() == 1 && !blocked.pending : "finished bones, computed once: " + blocked.runs.get();
+            AnimBatch.begin();                                             // joins the batch
+            assert !AnimBatch.flying && blocked.runs.get() == 1 && other.runs.get() == 1 : "no double compute";
+            // a zombie no worker has started is computed on the spot by the game thread's read
+            assert AnimBatch.defer(unstarted, 3f);
+            AnimBatch.touch(unstarted);
+            assert unstarted.runs.get() == 1 && !unstarted.pending && AnimBatch.forced >= 1;
+            AnimBatch.flush();
+            AnimBatch.join();
+            assert unstarted.runs.get() == 1 : "the queued entry of a computed zombie does nothing";
+        } finally { AnimBatch.asyncOn = false; FrameBatch.stopForTest(); tearDown(); LuaGate.resetForTest(); }
+    }
+
+    static void ballisticsReaders() throws Exception {
+        byte[] b = FastTest.bytes("zombie/core/physics/BallisticsTarget.class");
+        byte[] out = FastTransform.ballisticsReaders(b, ClassLoader.getSystemClassLoader());
+        assert out != null : "BallisticsTarget reads boneTransforms directly";
+        int touches = 0;
+        for (var mm : java.lang.classfile.ClassFile.of().parse(out).methods()) if (mm.code().isPresent())
+            for (var e : mm.code().get()) if (e instanceof java.lang.classfile.instruction.InvokeInstruction ii && ii.owner().asInternalName().equals("pzbutter/AnimBatch")) touches++;
+        assert touches == 3 : "one touch before each of the 3 reads: " + touches;
+        assert FastTransform.ballisticsReaders(out, ClassLoader.getSystemClassLoader()) == null : "once";
     }
 }
