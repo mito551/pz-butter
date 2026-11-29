@@ -71,6 +71,7 @@ public final class SelfTest {
         LuaOpCensusTest.run();
         MapGateTest.run();
         WovenJarTest.run();
+        TrainingTest.run();
         GpuSliceTest.run();
         BootPumpWideTest.run();
         InputSpinTest.run();

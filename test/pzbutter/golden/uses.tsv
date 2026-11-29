@@ -256,6 +256,7 @@ PipePatches.Move	postupdateParallel,devPostupdateCheck
 PipePatches.PostBucket	postupdateParallel,actionEvalParallel,devActionEvalCheck,animatorParallel
 PipePatches.RagdollVehicle	entityUpdateParallel
 PipePatches.Separate	separateParallel
+PipePatches.Swallowed	entityUpdateParallel
 RuntimePatches.CollectGarbage	luaGcNoop
 RuntimePatches.LightSync	lightingSyncPark,corePlacement,spikeSpans
 ScriptPatches.BucketLoadScripts	findItemKept

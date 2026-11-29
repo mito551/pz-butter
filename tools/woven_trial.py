@@ -9,7 +9,7 @@
   woven_trial.py report                        how many of the saved classes the AOT cache supplied
   woven_trial.py selftest
 
-The saving launch needs no edit: set devWovenDump=true. The serving launches need devWovenUse=true (and devWovenDump=false).
+For measured runs only (players get the same through aotCache). Every launch of a series uses wovenJar=true; the saving one needs no edit.
 """
 import argparse, json, pathlib, re, shutil, sys, tempfile, zipfile
 
@@ -54,7 +54,7 @@ def prepare(game, zomboid, run, control):
     if backup.exists():
         sys.exit(f'{backup} exists: a trial run was not restored; run "restore" first')
     if not control and not (woven / 'woven.txt').is_file():
-        sys.exit(f'no saved classes in {woven}: launch once with devWovenDump=true first')
+        sys.exit(f'no saved classes in {woven}: launch once with wovenJar=true first')
     cache = woven / ('control.aot' if control else 'woven.aot')
     if run == 'use' and not cache.is_file():
         sys.exit(f'{cache} is missing: do the "record" run first')

@@ -4,6 +4,11 @@ Back to the [README](README.md).
 
 The mod creates `~/Zomboid/PZButter.properties` on first start and reads it once at game start. The master switch `enabled` is on by default. Each feature has its own default, chosen from measured gain and risk; each key is described in the file itself. At every start the file is brought up to date: new keys appear with their comments, your values are kept, and keys the mod no longer uses are kept at the end. The first such update saves the old file as `PZButter.properties.bak`.
 
+> [!CAUTION]
+> **Read before using `wovenJar` or `aotUnsigned` (both off by default).**
+> 1. **Before you remove PZ Butter or ZombieBuddy with `wovenJar` on, turn `wovenJar` off and start the game once. Otherwise the game will not start.** If that happens, delete `Zomboid/pzbutter/woven/woven.jar` or let Steam verify the game files.
+> 2. **`aotUnsigned` starts the game from a copy of its jar without the signature files, and the game then reports the jar as unverified.** To join servers with the stock game jar, turn `aotUnsigned` off (in-game options, or `PZButter.properties`) and restart. This also keeps the launcher from using `woven.jar`.
+
 | Key | What it does |
 |---|---|
 | `enabled` | Master switch. While it is `false`, the mod does nothing and the game runs stock. |
@@ -508,8 +513,9 @@ Inspired by Lugli - Optimizations and Lugli - Fast Loading.
 | `devChunkDump` | Diagnostic. Once per world, 3 s after the chunk queue is empty and the streamer idle, writes one line `x y z flags` per loaded square (collision, path, sight, roof flags as hex) to `Zomboid/pzbutter/chunkdump-p<parallel>w<workers>.out`. Diff the files of two runs on one save and spawn to prove `parallel` changes no chunk data. Off by default. |
 | `devTlOrderCheck` | Diagnostic: every mask-built order is compared with the stock order and logs the first 10 differences. Off by default. |
 | `devLuaOpCensus` | Diagnostic: counts the Lua instructions run and adjacent pairs into `pzbutter/luaops.txt`. Slows all Lua. Off by default. |
-| `devWovenDump` | Developer trial: saves a copy of the game classes as the mods change them, for `devWovenUse`. Off by default. |
-| `devWovenUse` | Developer trial: loads that copy instead of changing the classes again. Needs `tools/woven_trial.py`; stops the start if the copy is out of date. Off by default. |
+| `wovenJar` | Saves the game classes as the mods change them and, with `jvmJson`, `aotCache` and `aotUnsigned`, starts later launches from that copy so Java's cache can hold them. A changed game, mod or setting gives a normal start and a new copy. Before you remove PZ Butter or ZombieBuddy, turn it off and launch once, or delete `Zomboid/pzbutter/woven/woven.jar`. Off by default. |
+| `aotTraining` | Once, with `jvmJson` and `aotCache`: the next launch that records the AOT cache creates a new world, plays it by itself for about 4 minutes (walk, save, craft, drive, horde) and quits, so the cache holds profiles of play. Opens none of your saves, acts in no other world, puts Continue back. The new `PZButterTraining-…` world stays in the load list. Turns itself off. Off by default. |
+| `devWovenCheck` | Developer check for `wovenJar`: compares each served class with the saved copy. The cache then holds none of them. Off by default. |
 | `devLightingReadCheck` | Diagnostic with `lightingReadParallel`: 1 square in 16 is read again on the game thread and differences are logged. Off by default. |
 | `devGlStateCheck` | Diagnostic with weatherNoGlGet: also asks the driver and logs the first 10 disagreements. Off by default. |
 | `devOcclusionCountCheck` | Diagnostic with occlusionCountParallel: each batch count is made again in the stock place and compared; the first 10 differences are logged. Off by default. |

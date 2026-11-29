@@ -7,7 +7,7 @@ import me.zed_0xff.zombie_buddy.Patch;
 public final class CensusPatches {
     private CensusPatches() {}
 
-    @Patch(className = "zombie.iso.IsoMovingObject", methodName = "preupdate")
+    @Patch(className = "zombie.characters.IsoZombie", methodName = "preupdate")   // the override: the bucket's virtual call, the whole update inside
     public static class PreUpdate {
         @Patch.OnEnter
         public static void enter(@Patch.This Object self) {
@@ -45,7 +45,7 @@ public final class CensusPatches {
         }
     }
 
-    @Patch(className = "zombie.iso.IsoMovingObject", methodName = "update")
+    @Patch(className = "zombie.characters.IsoZombie", methodName = "update")   // the override: the bucket's virtual call, the whole update inside
     public static class Update {
         @Patch.OnEnter
         public static void enter(@Patch.This Object self) {

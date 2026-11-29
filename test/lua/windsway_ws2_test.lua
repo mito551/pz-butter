@@ -17,7 +17,9 @@ local file = root .. "/mod/PZButter_WindSway/42/media/lua/client/PZButter_WindSw
 -- a global ModJava alone (what the old code needed, never present in game) must not be enough
 local saved = WindSwayMod
 WindSwayMod = nil; ModJava = saved
-PZButter = { gpu = { overTarget = false }, windSwayAutoTreeDetail = true }
+-- as the game: a Java object's fields are unreadable from Lua, so the value comes from a function
+OVER = false
+PZButter = { gpuOverTarget = function() return OVER end, windSwayAutoTreeDetail = true }
 dofile(file); for _, f in ipairs(starts) do f() end
 assert(#ticks == 0, "WS-2 must not depend on a global ModJava")
 WindSwayMod = saved; ModJava = nil; PZButter = nil; starts = {}
@@ -26,14 +28,16 @@ WindSwayMod = saved; ModJava = nil; PZButter = nil; starts = {}
 dofile(file); for _, f in ipairs(starts) do f() end
 assert(#ticks == 0, "without PZ Butter nothing may run per tick")
 
-PZButter = { gpu = { overTarget = false }, windSwayAutoTreeDetail = true }
+-- as the game: a Java object's fields are unreadable from Lua, so the value comes from a function
+OVER = false
+PZButter = { gpuOverTarget = function() return OVER end, windSwayAutoTreeDetail = true }
 starts = {}; dofile(file); for _, f in ipairs(starts) do f() end
 assert(#ticks == 1, "handler not registered")
 local function run(ms) for _ = 1, ms / 1000 do now = now + 1000; ticks[1]() end end
 
-PZButter.gpu.overTarget = true; run(6000)
+OVER = true; run(6000)
 assert(sets[#sets] == 1, "5 s over target: one step down from High")
-PZButter.gpu.overTarget = false; run(11000)
+OVER = false; run(11000)
 assert(sets[#sets] == 2, "10 s under target: back to the user's High")
 
 -- the user picks Low mid-game (Wind Sway applies it itself): never raise it again

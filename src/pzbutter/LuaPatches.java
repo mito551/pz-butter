@@ -222,11 +222,14 @@ public final class LuaPatches {
                     Object value = n > 1 ? frame.get(1) : null;
                     String r = Settings.setFromUi(key instanceof String s ? s : null,
                         value instanceof String s ? s : String.valueOf(value));
+                    if (key instanceof String s) JvmJson.afterUiWrite(s);
                     frame.push(Boolean.parseBoolean(r));
                     return 1;
                 }
             });
-            t.rawset("gpu", GpuOverTarget.luaHolder);
+            t.rawset("gpuOverTarget", new JavaFunction() {
+                public int call(LuaCallFrame frame, int n) { frame.push(Boolean.valueOf(GpuOverTarget.S.overTarget)); return 1; }
+            });
             t.rawset("windSwayAutoTreeDetail", Settings.flag("windSwayAutoTreeDetail"));
             t.rawset("smooth", smoothTable());
             // KP-2: findCallback(eventName, fileSuffix) -> closure|nil, sha256hex|nil

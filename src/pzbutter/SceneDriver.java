@@ -108,6 +108,7 @@ public final class SceneDriver {
         if ("walk".equalsIgnoreCase(scene)) action = new SceneWalk();
         else if ("drive".equalsIgnoreCase(scene)) action = new SceneDrive();
         else if ("pan".equalsIgnoreCase(scene)) action = new ScenePan();
+        else if ("training".equalsIgnoreCase(scene)) action = TrainingScene.game();
     }
 
     public static Phase phase() { return phase; }
@@ -173,6 +174,15 @@ public final class SceneDriver {
 
     public static void onWorldReady() {
         DevAudit.report("world");
+        // aotTraining: in any world but its own, the driver (invincibility, weather, input, quit) stays out
+        if (Training.overlay("devNewSave") != null
+                && !Training.allowWorld(zombie.core.Core.gameSaveWorld, zombie.network.GameClient.client, zombie.network.GameServer.server)) {
+            guard.on = false;
+            sceneSet = false;
+            autoContinue = false;
+            devSceneQuit = false;
+            return;
+        }
         DevMarks.writeAt("world.ready", System.currentTimeMillis());
         try {
             if (action != null && phase != Phase.IDLE && phase != Phase.DONE) {

@@ -20,7 +20,7 @@ import zombie.iso.objects.IsoDeadBody;
 public final class CardGate {
     private CardGate() {}
 
-    static final Gate gate = Gate.held("vpCards");
+    public static final Gate gate = Gate.held("vpCards");
 
     public static boolean enabled() { return gate.on; }
 

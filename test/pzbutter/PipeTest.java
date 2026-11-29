@@ -88,6 +88,13 @@ final class PipeTest {
             luaEventsReplayedInOrder();
             eventCaptureRewrite();
             groupLockRewrite();
+            neverBatchesInMultiplayer();
+            lineCheckLockRewrite();
+            instanceScratchFindsTheKnownCases();
+            puddleLockRewrite();
+            lockRowsApplyAtClassLoad();
+            batchNeedsTheLineChecksLocked();
+            swallowedThrowLatches();
             deferOnlyOnTask();
             drainOrder();
             forcedWithBatch();
@@ -207,27 +214,131 @@ final class PipeTest {
         assert sync == 2 : sync;
         assert PipeRewrites.groupLock(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null;
         assert PipeRewrites.groupLock(out, cl) != null : "idempotent shape";
-        lccLockRewrite();
     }
 
-    static void lccLockRewrite() {
+    static void neverBatchesInMultiplayer() {
+        assert UpdateBatch.gate(true, 4, true, false, false) : "single player";
+        assert !UpdateBatch.gate(true, 4, true, true, false) : "server";
+        assert !UpdateBatch.gate(true, 4, true, false, true) : "multiplayer client";
+        assert !UpdateBatch.gate(false, 4, true, false, false) && !UpdateBatch.gate(true, 1, true, false, false) && !UpdateBatch.gate(true, 4, false, false, false);
+    }
+
+    /** 2026-11-28 crash: every caller of lccMain shares its scratch lists and point pool. */
+    static void lineCheckLockRewrite() {
         var cl = ClassLoader.getSystemClassLoader();
-        byte[] in = FastTest.bytes(PipeRewrites.LCC + ".class");
-        byte[] out = PipeRewrites.lccLock(in, cl);
-        assert out != null && ZombieMemoTest.verified(out) : "LineClearCollideMain rewritten and verifies";
-        var before = ClassFile.of().parse(in).methods();
-        int open = 0, sync = 0;
+        byte[] stock = FastTest.bytes(PipeRewrites.MAP2 + ".class");
+        byte[] out = PipeRewrites.lineCheckLock(stock, cl);
+        assert out != null && ZombieMemoTest.verified(out) : "rewritten and verifies";
+        var sync = new java.util.TreeSet<String>();
+        for (MethodModel m : ClassFile.of().parse(out).methods())
+            if ((m.flags().flagsMask() & ClassFile.ACC_SYNCHRONIZED) != 0) sync.add(m.methodName().stringValue());
+        assert sync.equals(java.util.Set.of("lineClearCollide", "getCollidepoint", "canStandAt", "addRequest", "cancelRequest")) : sync;
+        // S2-P2: the same for the native pathfinder's request table
+        byte[] nativeOut = PipeRewrites.nativeRequestLock(FastTest.bytes(PipeRewrites.NATIVE + ".class"), cl);
+        assert nativeOut != null && ZombieMemoTest.verified(nativeOut) : "native rewritten and verifies";
+        var nativeSync = new java.util.TreeSet<String>();
+        for (MethodModel m : ClassFile.of().parse(nativeOut).methods())
+            if ((m.flags().flagsMask() & ClassFile.ACC_SYNCHRONIZED) != 0) nativeSync.add(m.methodName().stringValue());
+        assert nativeSync.containsAll(java.util.Set.of("addRequest", "cancelRequest")) : nativeSync;
+        assert PipeRewrites.nativeRequestLock(stock, cl) == null;
+        assert PipeRewrites.nativeRequestLock(nativeOut, cl) != null : "idempotent";
+        // every method of the game that reads the shared checker is locked, or is the game thread's own debug drawing
+        for (MethodModel m : ClassFile.of().parse(out).methods())
+            if (m.code().isPresent() && m.code().get().elementList().stream().anyMatch(e -> e instanceof java.lang.classfile.instruction.FieldInstruction f
+                    && f.name().equalsString("lccMain") && f.opcode() == java.lang.classfile.Opcode.GETFIELD))
+                assert (m.flags().flagsMask() & ClassFile.ACC_SYNCHRONIZED) != 0 || m.methodName().equalsString("render") : "unlocked reader " + m.methodName().stringValue();
+        assert PipeRewrites.lineCheckLock(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null;
+    }
+
+    /** S2-A: the audit must see what broke on 2026-11-28 (the checker inside PolygonalMap2 and its pool) and S2-P2's request map. */
+    static void instanceScratchFindsTheKnownCases() throws Exception {
+        var jar = java.nio.file.Path.of(Class.forName("zombie.GameWindow", false, ClassLoader.getSystemClassLoader())
+            .getProtectionDomain().getCodeSource().getLocation().toURI());
+        String found = String.join("\n", InstanceScratch.run(jar, java.util.List.of(
+            "zombie.characters.IsoZombie.preupdate:()V", "zombie.characters.IsoZombie.update:()V", "zombie.characters.ecs.ECSEntity.frameStep:()V")));
+        for (String field : new String[] {"PolygonalMap2.lccMain", "LineClearCollideMain.pointPool", "LineClearCollideMain.pts",
+                "LineClearCollideMain.perp", "PolygonalMap2.requestMap"})
+            assert found.contains("zombie/pathfind/" + field + ":") : field;
+    }
+
+    /** computePuddle keeps a plain list and six per-square values in statics: two workers must not be inside at once. */
+    static void puddleLockRewrite() {
+        var cl = ClassLoader.getSystemClassLoader();
+        byte[] out = PipeRewrites.puddleLock(FastTest.bytes(PipeRewrites.PUDDLES + ".class"), cl);
+        assert out != null && ZombieMemoTest.verified(out) : "rewritten and verifies";
+        var sync = new java.util.TreeSet<String>();
         for (MethodModel m : ClassFile.of().parse(out).methods()) {
-            int f = m.flags().flagsMask();
-            boolean instance = (f & (ClassFile.ACC_STATIC | ClassFile.ACC_PRIVATE)) == 0 && !m.methodName().stringValue().startsWith("<");
-            if (instance) open++;
-            if (instance && (f & ClassFile.ACC_SYNCHRONIZED) != 0) sync++;
-            if (!instance) assert (f & ClassFile.ACC_SYNCHRONIZED) == 0 : m.methodName() + " left as is";
+            if ((m.flags().flagsMask() & ClassFile.ACC_SYNCHRONIZED) != 0) sync.add(m.methodName().stringValue());
+            else assert (m.flags().flagsMask() & ClassFile.ACC_PRIVATE) != 0 || m.methodName().stringValue().startsWith("<") : "another way in: " + m.methodName().stringValue();
         }
-        assert open >= PipeRewrites.LCC_ENTRIES.size() && sync == open : "every non-private instance method is synchronized: " + sync + "/" + open;
-        assert ClassFile.of().parse(out).methods().size() == before.size() : "no method added";
-        assert PipeRewrites.lccLock(out, cl) == null : "not twice";
-        assert PipeRewrites.lccLock(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null;
+        assert sync.equals(java.util.Set.of("computePuddle")) : sync;
+        assert PipeRewrites.puddleLock(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null;
+        assert UpdateBatch.puddlesLocked(LockedPuddles.class) && !UpdateBatch.puddlesLocked(UnlockedPuddles.class);
+    }
+
+    /** A rewrite that changes method flags cannot be applied to a loaded class: it must be registered as such. */
+    static void lockRowsApplyAtClassLoad() {
+        var locked = new java.util.TreeSet<String>();
+        for (Rewrites.R r : Rewrites.ALL)
+            if (java.util.Set.of(PipeRewrites.GROUPS, PipeRewrites.MAP2, PipeRewrites.NATIVE, PipeRewrites.PUDDLES).contains(r.cls())
+                    && r.key().equals("entityUpdateParallel")) {
+                assert r.addsFields() : r.cls() + " changes method flags but is registered as a retransformable rewrite";
+                locked.add(r.cls());
+            }
+        assert locked.size() == 4 : locked;
+    }
+
+    private static class LockedPuddles { static synchronized float computePuddle() { return 0; } }
+
+    private static class UnlockedPuddles { static float computePuddle() { return 0; } }
+
+    private static class Unlocked {
+        boolean lineClearCollide(float a, float b, float c, float d, int e, zombie.iso.IsoMovingObject f, int g) { return false; }
+    }
+
+    private static class Locked {
+        synchronized boolean lineClearCollide(float a, float b, float c, float d, int e, zombie.iso.IsoMovingObject f, int g) { return false; }
+        synchronized zombie.iso.Vector2 getCollidepoint(float a, float b, float c, float d, int e, zombie.iso.IsoMovingObject f, int g) { return null; }
+        synchronized boolean canStandAt(float a, float b, int c, zombie.vehicles.BaseVehicle d, int e) { return false; }
+    }
+
+    private static class LockedRequests {
+        synchronized void addRequest() {}
+        synchronized void cancelRequest() {}
+    }
+
+    private static class HalfLockedRequests {
+        synchronized void addRequest() {}
+        void cancelRequest() {}
+    }
+
+    /** A status line can say on while one class stayed stock, so the batch looks at the class it got. */
+    static void batchNeedsTheLineChecksLocked() throws Exception {
+        assert UpdateBatch.linesLocked(Locked.class);
+        assert !UpdateBatch.linesLocked(Unlocked.class);
+        assert !UpdateBatch.linesLocked(Class.forName("zombie.pathfind.PolygonalMap2", false, ClassLoader.getSystemClassLoader())) : "the stock class";
+        assert UpdateBatch.requestsLocked(LockedRequests.class);
+        assert !UpdateBatch.requestsLocked(HalfLockedRequests.class) && !UpdateBatch.requestsLocked(Unlocked.class);
+        assert !UpdateBatch.requestsLocked(Class.forName("zombie.pathfind.nativeCode.PathfindNative", false, ClassLoader.getSystemClassLoader())) : "the stock class";
+    }
+
+    /** StateMachine.stateExecute catches and logs, so a task's throw may never leave it. */
+    static void swallowedThrowLatches() {
+        UpdateBatch.guard.on = true;
+        var ran = new java.util.ArrayList<Integer>();
+        var fake = new Fake() {
+            @Override public void step(Object o, Object level) {
+                int id = ((int[]) o)[2];
+                if (id == 1) UpdateBatch.swallowed(new IllegalStateException("caught by the game"));
+                synchronized (ran) { ran.add(id); }
+            }
+        };
+        long before = UpdateBatch.failures;
+        UpdateBatch.swallowed(new IllegalStateException("no batch runs"));
+        assert UpdateBatch.guard.on && UpdateBatch.failures == before : "outside a batch it is stock's own error";
+        UpdateBatch.run(objs(1, 1, 1), 1, null, fake);
+        assert ran.size() == 3 : ran;
+        assert !UpdateBatch.guard.on && UpdateBatch.failures == before + 1 : "the key is off after the batch";
     }
 
     private static byte[] FastTransform_bytes(String internal) { return FastTest.bytes(internal + ".class"); }

@@ -2,6 +2,7 @@ package pzbutter;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -221,6 +222,11 @@ final class JvmFlags {
         return out;
     }
 
+    /** The woven jar to put first on the class path, or null. Its unsigned classes need the unsigned game copy beside them. */
+    static Path wovenFor(boolean wanted, boolean unsigned, Path aotDir) {
+        return wanted && unsigned ? WovenJar.usableJar(aotDir.resolveSibling("woven")) : null;
+    }
+
     private static JvmJson.Edit aotStep(String json, AotPaths aot) {
         try {
             boolean on = Settings.flag("aotCache");
@@ -240,22 +246,31 @@ final class JvmFlags {
                 if (a.startsWith("-XX:AOTCacheOutput=")) running = Aot.RECORD;
                 else if (a.startsWith("-XX:AOTCache=") && running == Aot.LOOSE) running = Aot.USE;
             }
-            String fp = fingerprint(aot.installed());
+            Path[] inputs = aot.installed();
+            Path woven = wovenFor(Settings.flag("wovenJar"), Settings.flag("aotUnsigned"), aot.dir());
+            if (woven != null) {
+                cp = woven + java.io.File.pathSeparator + cp;
+                inputs = Arrays.copyOf(inputs, inputs.length + 1);
+                inputs[inputs.length - 1] = woven;   // a new jar means a new recording
+            } else if (Settings.flag("wovenJar") && !Settings.flag("aotUnsigned")) Log.say("wovenJar: the launcher leaves it out without aotUnsigned");
+            String fp = fingerprint(inputs);
             Files.createDirectories(cache.getParent());
             int tries = 0;   // state file: the fingerprint, then the number of record launches since the cache was last good
             if (Files.isRegularFile(state)) {
                 String[] st = Files.readString(state).split("\n");
                 if (st.length > 0 && st[0].equals(fp)) tries = st.length > 1 ? Integer.parseInt(st[1].trim()) : 0;
             }
-            if (running == Aot.RECORD) tries++;
+            tries = countRecord(tries, running);
             boolean fileOk = Files.isRegularFile(cache) && tries >= 0 && Files.isRegularFile(state) && Files.readString(state).startsWith(fp);
             boolean ok = cacheGood(fileOk, running, running == Aot.USE ? sharingOn() : null);
             if (fileOk && !ok) Log.say("aotCache: this launch ran without the cache (the JVM rejected it), recording again");
+            ok = usableWhileTraining(ok, Settings.flag("aotTraining"), running);
             if (ok && running == Aot.USE) tries = 0;
             Files.writeString(state, fp + "\n" + tries);
             if (!ok) { try { Files.deleteIfExists(cache); } catch (java.io.IOException io) { /* mapped on Windows: the next loose launch deletes it */ } }
             if (tries >= MAX_RECORDS) { Log.say("aotCache: " + tries + " record launches gave no usable cache (no normal exit, or the JVM rejected it each time); off until a game file changes"); return undo("aot"); }
-            return aotEdit(nextAot(true, foreignAot(json), System.getProperty("pzbutter.harness") != null, running, ok), cache, Settings.flag("aotNoIndy"), cp);
+            // the woven jar's fallback cannot reach classes that AOT class linking loads before our preload
+            return aotEdit(nextAot(true, foreignAot(json), System.getProperty("pzbutter.harness") != null, running, ok), cache, Settings.flag("aotNoIndy") || woven != null, cp);
         } catch (Throwable ex) {
             Log.say("aotCache: left alone: " + ex);
             return undo("aot");
@@ -263,4 +278,18 @@ final class JvmFlags {
     }
 
     static final int MAX_RECORDS = 3;
+
+    /** A waiting training run needs a recording launch, so outside one a good cache is given up. */
+    static boolean usableWhileTraining(boolean ok, boolean waiting, Aot running) {
+        return ok && !(waiting && running != Aot.RECORD);
+    }
+
+    static boolean recordCounted;
+
+    /** One recording launch is one attempt, however often the launcher is rewritten in it. */
+    static synchronized int countRecord(int tries, Aot running) {
+        if (running != Aot.RECORD || recordCounted) return tries;
+        recordCounted = true;
+        return tries + 1;
+    }
 }

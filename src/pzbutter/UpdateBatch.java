@@ -79,8 +79,44 @@ public final class UpdateBatch {
             batches, queued, inline, failures, ragdollsDeferred, ballisticsDeferred, emittersDeferred);
     }
 
-    /** Whether the bucket batches this frame: the key is on, the pool runs, and this is the game thread. */
-    static boolean enabled() { return guard.on && FrameBatch.width() > 1 && Threads.main(); }
+    /** Whether the bucket batches this frame: the key is on, the pool runs, this is the game thread, and the game is single player. */
+    static boolean enabled() {
+        return guard.on && gate(true, FrameBatch.width(), Threads.main(), Side.server(), Side.mpClient());   // read each frame: a client joins after the start
+    }
+
+    static boolean gate(boolean on, int width, boolean main, boolean server, boolean client) {
+        return on && width > 1 && main && !server && !client;
+    }
+
+    /** True when the three line checks that share one checker object are synchronized (PipeRewrites.lineCheckLock). */
+    static boolean linesLocked(Class<?> map) {
+        int locked = 0;
+        for (var m : map.getDeclaredMethods())
+            if (PipeRewrites.LINE_CHECKS.containsKey(m.getName()) && java.lang.reflect.Modifier.isSynchronized(m.getModifiers())) locked++;
+        return locked == PipeRewrites.LINE_CHECKS.size();
+    }
+
+    /** True when both path request methods of the pathfinder are synchronized (PipeRewrites.PATH_REQUESTS). */
+    static boolean requestsLocked(Class<?> finder) {
+        var found = new java.util.HashSet<String>();
+        for (var m : finder.getDeclaredMethods())
+            if (PipeRewrites.NATIVE_REQUESTS.containsKey(m.getName()) && java.lang.reflect.Modifier.isSynchronized(m.getModifiers())) found.add(m.getName());
+        return found.size() == PipeRewrites.NATIVE_REQUESTS.size();
+    }
+
+    /** True when the puddle computation is synchronized (PipeRewrites.puddleLock). */
+    static boolean puddlesLocked(Class<?> compute) {
+        for (var m : compute.getDeclaredMethods())
+            if (m.getName().equals("computePuddle")) return java.lang.reflect.Modifier.isSynchronized(m.getModifiers());
+        return false;
+    }
+
+    /** An exception the game catches and prints inside a task (StateMachine.stateExecute does) counts like one that leaves it. */
+    public static void swallowed(Throwable t) {
+        if (!batching) return;
+        Slot s = slot.get();
+        if (s != null && s.failed == null) s.failed = t;
+    }
 
     /** Types that always stay on the game thread. */
     static boolean excludedType(Class<?> c) {
@@ -123,7 +159,24 @@ public final class UpdateBatch {
         try {
             if (!enabled()) return false;
             Access a = access;
-            if (a == null) access = a = new Real();
+            if (a == null) {
+                if (!linesLocked(zombie.pathfind.PolygonalMap2.class)) {   // without the lock, workers corrupt the point pool for good
+                    guard.on = false;
+                    Log.say("entityUpdateParallel off: PolygonalMap2's line checks are not locked");
+                    return false;
+                }
+                if (!requestsLocked(zombie.pathfind.PolygonalMap2.class) || !requestsLocked(zombie.pathfind.nativeCode.PathfindNative.class)) {
+                    guard.on = false;
+                    Log.say("entityUpdateParallel off: the path requests are not locked");
+                    return false;
+                }
+                if (!puddlesLocked(zombie.iso.IsoPuddlesCompute.class)) {
+                    guard.on = false;
+                    Log.say("entityUpdateParallel off: the puddle computation is not locked");
+                    return false;
+                }
+                access = a = new Real();
+            }
             if (!(a instanceof Real r)) return false;
             List<?> list = r.list(bucket, frame);
             if (list == null) return false;

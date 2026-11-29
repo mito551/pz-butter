@@ -41,54 +41,76 @@ final class PipeRewrites {
      * deque and the scratch vectors are shared by every zombie that updates on a worker). Null unless both were found.
      */
     static byte[] groupLock(byte[] cf, ClassLoader loader) {
+        return synchronize(cf, loader, GROUPS, java.util.Map.of("update", "(Lzombie/characters/IsoZombie;)V", "findNearestGroup", "(FFF)Lzombie/characters/ZombieGroup;"));
+    }
+
+    static final String MAP2 = "zombie/pathfind/PolygonalMap2";
+    /** The PolygonalMap2 methods that use its one LineClearCollideMain, besides render (the game thread's debug drawing). */
+    static final java.util.Map<String, String> LINE_CHECKS = java.util.Map.of(
+        "lineClearCollide", "(FFFFILzombie/iso/IsoMovingObject;I)Z",
+        "getCollidepoint", "(FFFFILzombie/iso/IsoMovingObject;I)Lzombie/iso/Vector2;",
+        "canStandAt", "(FFILzombie/vehicles/BaseVehicle;I)Z");
+
+    /**
+     * The path requests (Plan 8b-2 S2-P2): addRequest fills a plain HashMap and, in the Java pathfinder, takes from an unlocked
+     * pool; cancelRequest changes the same map. A calm zombie reaches both, and the caller writes into the returned request at
+     * once, so they cannot be queued for the join. The other users of the map and the pool run outside the batch.
+     */
+    static final java.util.Map<String, String> PATH_REQUESTS = java.util.Map.of(
+        "addRequest", "(Lzombie/pathfind/IPathfinder;Lzombie/ai/astar/Mover;FFFFFF)Lzombie/pathfind/PathFindRequest;",
+        "cancelRequest", "(Lzombie/ai/astar/Mover;)V");
+    static final String NATIVE = "zombie/pathfind/nativeCode/PathfindNative";
+    static final java.util.Map<String, String> NATIVE_REQUESTS = java.util.Map.of(
+        "addRequest", "(Lzombie/pathfind/IPathfinder;Lzombie/ai/astar/Mover;FFFFFFZ)Lzombie/pathfind/nativeCode/PathFindRequest;",
+        "cancelRequest", "(Lzombie/ai/astar/Mover;)V");
+
+    /** entityUpdateParallel, PathfindNative: the path requests (see {@link #PATH_REQUESTS}). Null unless both were found. */
+    static byte[] nativeRequestLock(byte[] cf, ClassLoader loader) {
+        return synchronize(cf, loader, NATIVE, NATIVE_REQUESTS);
+    }
+
+    /**
+     * entityUpdateParallel, PolygonalMap2: the checker keeps its point list, point pool, vectors and vehicle shapes in fields, so
+     * two zombies must not check a line at once (2026-11-28: the pool's deque broke, and stayed broken for the game thread).
+     * getCollidepoint returns one of those vectors; only the pathfinding classes call it. The same rewrite locks the path
+     * requests ({@link #PATH_REQUESTS}). Null unless all five were found.
+     */
+    static byte[] lineCheckLock(byte[] cf, ClassLoader loader) {
+        var all = new java.util.HashMap<>(LINE_CHECKS);
+        all.putAll(PATH_REQUESTS);
+        return synchronize(cf, loader, MAP2, all);
+    }
+
+    static final String PUDDLES = "zombie/iso/IsoPuddlesCompute";
+
+    /**
+     * entityUpdateParallel, IsoPuddlesCompute (census S2-0, F-PUTSTATIC; calm zombies reach it for their dirt): computePuddle,
+     * the class's one way in, adds its temporaries to a plain static ArrayList that the next call releases and clears, and passes
+     * the square's puddle directions to its helpers through statics. Null unless found.
+     */
+    static byte[] puddleLock(byte[] cf, ClassLoader loader) {
+        return synchronize(cf, loader, PUDDLES, java.util.Map.of("computePuddle", "(Lzombie/iso/IsoGridSquare;)F"));
+    }
+
+    private static byte[] synchronize(byte[] cf, ClassLoader loader, String cls, java.util.Map<String, String> methods) {
         try {
             ClassModel m = ClassFile.of().parse(cf);
-            if (!m.thisClass().asInternalName().equals(GROUPS)) return null;
+            if (!m.thisClass().asInternalName().equals(cls)) return null;
             int[] n = {0};
             ClassTransform t = (cb, e) -> {
-                if (e instanceof MethodModel mm && ((mm.methodName().equalsString("update") && mm.methodType().equalsString("(Lzombie/characters/IsoZombie;)V"))
-                        || (mm.methodName().equalsString("findNearestGroup") && mm.methodType().equalsString("(FFF)Lzombie/characters/ZombieGroup;")))) {
+                if (e instanceof MethodModel mm && mm.methodType().equalsString(methods.getOrDefault(mm.methodName().stringValue(), ""))) {
                     n[0]++;
                     cb.withMethod(mm.methodName(), mm.methodType(), mm.flags().flagsMask() | ClassFile.ACC_SYNCHRONIZED,
                         mb -> mm.forEach(el -> { if (!(el instanceof java.lang.classfile.AccessFlags)) mb.with(el); }));
                 } else cb.with(e);
             };
             byte[] out = WorkerTransform.classFile(loader).transformClass(m, t);
-            return n[0] == 2 ? out : null;
+            return n[0] == methods.size() ? out : null;
         } catch (Throwable t) {
             return null;
         }
     }
 
-    static final String LCC = "zombie/pathfind/LineClearCollideMain";
-    /** The LineClearCollideMain methods PolygonalMap2 calls on its one lccMain (line-clear, stand-at, collide-point tests). */
-    static final java.util.Set<String> LCC_ENTRIES = java.util.Set.of("isNotClear", "canStandAtOld", "canStandAtClipper", "getCollidepoint");
-
-    /**
-     * entityUpdateParallel, LineClearCollideMain: every non-private instance method becomes synchronized. PolygonalMap2 has one
-     * instance (lccMain) for the game thread; its point pool (an ArrayDeque), point list, scratch shapes and PolygonalMap2's
-     * collideWithObstaclesPoly (only called from here) are shared by every zombie that tests a line or a stand-at on a worker
-     * (seen: NoSuchElementException in PointPool.alloc from ZombieIdleState). Null unless the four entry methods were found.
-     */
-    static byte[] lccLock(byte[] cf, ClassLoader loader) {
-        try {
-            ClassModel m = ClassFile.of().parse(cf);
-            if (!m.thisClass().asInternalName().equals(LCC)) return null;
-            int[] entries = {0};
-            ClassTransform t = (cb, e) -> {
-                if (e instanceof MethodModel mm && mm.code().isPresent() && !mm.methodName().stringValue().startsWith("<")
-                        && (mm.flags().flagsMask() & (ClassFile.ACC_STATIC | ClassFile.ACC_PRIVATE | ClassFile.ACC_SYNCHRONIZED)) == 0) {
-                    if (LCC_ENTRIES.contains(mm.methodName().stringValue())) entries[0]++;
-                    cb.withMethod(mm.methodName(), mm.methodType(), mm.flags().flagsMask() | ClassFile.ACC_SYNCHRONIZED,
-                        mb -> mm.forEach(el -> { if (!(el instanceof java.lang.classfile.AccessFlags)) mb.with(el); }));
-                } else cb.with(e);
-            };
-            byte[] out = WorkerTransform.classFile(loader).transformClass(m, t);
-            return entries[0] == LCC_ENTRIES.size() ? out : null;
-        } catch (Throwable t) {
-            return null;
-        }
-    }
 
     static final String EVENTS = "zombie/Lua/LuaEventManager";
     private static final ClassDesc UB = ClassDesc.of("pzbutter.UpdateBatch");

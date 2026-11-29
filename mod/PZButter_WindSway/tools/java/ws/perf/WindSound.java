@@ -12,7 +12,7 @@ import java.util.function.LongSupplier;
 public final class WindSound {
     private WindSound() {}
 
-    static final Gate gate = new Gate("windSound");
+    public static final Gate gate = new Gate("windSound");
     static final float STOP = 0.002f;
     static final float STEP = 0.005f;
     static final long RECHECK_MS = 500;

@@ -14,7 +14,7 @@ import java.util.function.DoubleSupplier;
 public final class ShadowRate {
     private ShadowRate() {}
 
-    static final Gate gate = Gate.held("shadowRate");
+    public static final Gate gate = Gate.held("shadowRate");
     public static volatile DoubleSupplier strength = ShadowRate::liveStrength;
 
     private static long frame;

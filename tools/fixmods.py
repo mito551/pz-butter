@@ -31,6 +31,8 @@ OVERRIDES = {
     "PZButter_AuthenticZ": {r: "Authentic Z - Current" for r in (
         "client/AuthenticZ_GlowstickGround.lua", "client/AuthenticZ_GroundItemSpawner.lua",
         "client/AuthenticZ_HotbarVisibility.lua", "server/AuthenticZ_Glowstick.lua")},
+    "PZButter_Bicycle": {"shared/Bicycle/SpawnEngine.lua": "Bicycle"},
+    "PZButter_TrippingZombies": {"server/TrippingZombies/TrippingZombies.lua": "TrippingZombies"},
     "PZButter_BetterGeneratorInfo": {r: "Better Generator Info" for r in (
         "client/BGI.lua", "client/BGI/BGI_FuelGauge.lua", "client/BGI/BGI_Helpers.lua", "client/BGI/BGI_Options.lua",
         "client/BGI/BGI_PowerRange.lua", "client/BGI/BGI_PreviewRange.lua")},
@@ -38,6 +40,7 @@ OVERRIDES = {
         "client/CyesPushDoors_ModOptions.lua", "shared/CyesPushDoors/Hook.lua")},
     "PZButter_DamnSpawns": {"server/DAMN_Spawns.lua": "damnlib"},
     "PZButter_EvolvingTraitsWorld": {r: "Evolving Traits World" for r in (
+        "client/ETW_ByTimeClient.lua", "shared/TraitSpecific/ETW_Gourmand.lua", "shared/TraitsLogic/ETW_ItemTraits.lua",
         "client/ETW_Moodles.lua", "client/ETW_ServerCommands.lua", "client/TraitsLogic/ETW_GymRatClient.lua",
         "client/TraitsLogic/ETW_NearbyZombieScanner.lua", "server/TraitsLogic/ETW_Alcoholic.lua",
         "server/TraitsLogic/ETW_EventsOrchestrator.lua", "shared/ETW_CombinedTraitFunctions.lua")},

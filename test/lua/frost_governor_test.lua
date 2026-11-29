@@ -23,7 +23,7 @@ local function fresh(cfg, opts)
     dofile(root .. "/mod/PZButter/42/media/lua/shared/PZButter/HandlerCensus.lua")
     clock, thawCalls, passCalls = 0, 0, 0
     getTimestampMs = function() return clock end
-    isClient = function() return false end
+    isClient = function() return opts.client == true end
     instanceof = function(o, cls) return (cls == "Food" and o.food) or (cls == "IsoStove" and o.stove) or (cls == "InventoryContainer" and o.bag) or false end
     _G.PZB_FR, _G.PZB_FR_Config = nil, cfg
     local roomTemp = opts.temp or -5
@@ -34,18 +34,21 @@ local function fresh(cfg, opts)
     local sqs = list({ { getObjects = function() return list({ crate, stove }) end, getWorldObjects = function() return list({}) end } })
     local room = { getSquares = function() return sqs end }
     local sq = { getRoom = function() return room end }
+    local outside = { outside = true, getRoom = function() return nil end }
+    local playerSq = opts.outside and outside or sq
+    getPlayer = function() return { getCurrentSquare = function() return playerSq end } end
     local cu = { getSquare = function() return sq end }
     PFR = { ColdRoomSystem = { coldUnits = { a = cu }, thawCarriedItems = function() thawCalls = thawCalls + 1 end },
-            RoomScan = { getActiveColdRoomTemp = function(s, uc) return roomTemp end,
+            RoomScan = { getActiveColdRoomTemp = function(s, uc) if s.outside then return nil end return roomTemp end,
                          isActiveStove = function(o) return o and o.stove and o.Activated() == true or false end } }
     getModInfoByID = function(id) if id == "PFR" then return { getModVersion = function() return "2.2.1" end } end return { getDir = function() return "/mods/modA" end } end
     local pass = function() passCalls = passCalls + 1 end
-    Stubs.setSource(pass, "/mods/modA/lua/PFR/PFRColdRoomSystem.lua", 1487)
+    Stubs.setSource(pass, "/mods/modA/lua/PFR/" .. (opts.client and "PFRFreezeDisplay.lua" or "PFRColdRoomSystem.lua"), 1487)
     if not opts.nopass then Events.OnTick.Add(pass) end
     Events.EveryOneMinute.Add(PFR.ColdRoomSystem.thawCarriedItems)
     ISInventoryTransferAction = { perform = function() return "done", 7 end }
     dofile(GOV)
-    env = { cnt = cnt, items = items, pass = pass, setTemp = function(t) roomTemp = t end, stove = stove }
+    env = { leave = function() playerSq = outside end, cnt = cnt, items = items, pass = pass, setTemp = function(t) roomTemp = t end, stove = stove }
     return env
 end
 local function ticks(n, dt) for _ = 1, n do clock = clock + (dt or 16); for _, f in ipairs({ unpack(Events.OnTick.callbacks) }) do f() end end end
@@ -136,4 +139,37 @@ ticks(3)
 assert(PZB_FR_Config.pin == false and PZB_FR.state.off.pin, "pass error turns the pin off")
 passCalls = 0; ticks(400); assert(passCalls == 400, "stock rate after the failure")
 
-Stubs.realPrint("frost_governor_test: ok")
+-- 7. S7 clientGovernorRate: the MP client's display pass runs on every k-th frame in a pinned room
+local C = { client = true }
+e = fresh({ pin = true, k = 6, m = 1 }, C)
+start()
+assert(#Events.OnTick.callbacks == 1 and Events.OnTick.callbacks[1] ~= e.pass, "client: display handler replaced by the governor")
+ticks(400)   -- past the 5 s start burst
+passCalls = 0; ticks(60)
+assert(passCalls == 10, "client: 1 in 6 frames: " .. passCalls)
+assert(e.cnt.temp == 0.01, "client: container pinned")
+
+-- 8. S7 clientOutsideRoomStock
+e = fresh({ pin = true, k = 6, m = 1 }, { client = true, outside = true })
+start()
+ticks(400); passCalls = 0; ticks(60)
+assert(passCalls == 60, "client outside: stock rate: " .. passCalls)
+assert(e.cnt.temp == 0, "client outside: nothing pinned")
+
+-- 9. S7 clientUnpinOnLeave
+e = fresh({ pin = true, k = 6, m = 1 }, { client = true })
+start()
+ticks(400); assert(e.cnt.temp == 0.01, "client: pinned in the room")
+e.leave(); ticks(64)   -- 1024 ms: past the next pin pass
+assert(e.cnt.temp == 0, "client: unpinned after leaving")
+passCalls = 0; ticks(60); assert(passCalls == 60, "client: stock rate after leaving: " .. passCalls)
+
+-- 10. S7 clientNoHandler
+fresh({ pin = true, k = 6 }, { client = true, nopass = true })
+start()
+assert(#Events.OnTick.callbacks == 0, "client: no handler added on a route miss")
+local n7 = 0
+for _, line in ipairs(Stubs.prints) do if line:find("S7 off", 1, true) then n7 = n7 + 1 end end
+assert(n7 == 1, "client: one S7 off line: " .. n7)
+
+io.write("frost_governor_test: ok\n")

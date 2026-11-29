@@ -10,7 +10,7 @@ import java.util.function.IntSupplier;
 public final class SkeletonGate {
     private SkeletonGate() {}
 
-    static final Gate gate = new Gate("vpSkeletonRead");
+    public static final Gate gate = new Gate("vpSkeletonRead");
     /** Test seam: the number of stale slots. */
     public static volatile IntSupplier stale = SkeletonGate::liveStale;
 

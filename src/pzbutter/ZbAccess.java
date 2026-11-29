@@ -47,6 +47,7 @@ final class ZbAccess {
         var batch = new java.util.ArrayList<Class<?>>();
         for (Class<?> c : inst.getAllLoadedClasses()) {
             if (!retransformTargets.contains(c.getName()) || retransformed.contains(c.getName()) || !inst.isModifiableClass(c)) continue;
+            if (WovenJar.keep(c.getName().replace('.', '/'))) continue;   // the jar's copy already holds the patches
             retransformed.add(c.getName());
             batch.add(c);
         }
@@ -76,7 +77,7 @@ final class ZbAccess {
             int n = retransform(inst);
             secondPass = false;
             Log.say("patches: re-applied to " + n + " more classes at the first frame (" + (System.nanoTime() - t0) / 1_000_000 + " ms)");
-            WovenJar.atFirstFrame();   // devWovenDump / devWovenUse
+            WovenJar.atFirstFrame();   // wovenJar
         } catch (Throwable t) {
             Log.say("patches: second pass failed: " + t);
         }

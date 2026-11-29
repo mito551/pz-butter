@@ -243,6 +243,8 @@ public final class Settings {
      * null when missing.
      */
     static String raw(String key) {
+        String training = Training.overlay(key);   // aotTraining's run, in memory only
+        if (training != null) return training;
         Properties p = props;
         String profile = p.getProperty("modProfile");
         if (profile != null) {
