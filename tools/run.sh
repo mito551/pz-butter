@@ -25,6 +25,7 @@ OUT="${HOME}/Zomboid/pzbutter-runs"
 DRY=0
 TIMEOUT=""
 TIMEOUT_SET=0
+FPS="uncapped"
 JVM_EXTRA=""
 ADD_MODS=()
 NOJFR=0
@@ -43,6 +44,7 @@ while [[ $# -gt 0 ]]; do
         --jfr-period) JFR_PERIOD="$2"; shift 2 ;;
         --out) OUT="$2"; shift 2 ;;
         --dry-run) DRY=1; shift ;;
+        --fps) FPS="$2"; shift 2 ;;
         --timeout) TIMEOUT="$2"; TIMEOUT_SET=1; shift 2 ;;
         --jvm) JVM_EXTRA="$2"; shift 2 ;;
         --no-jfr) NOJFR=1; shift ;;
@@ -53,9 +55,18 @@ while [[ $# -gt 0 ]]; do
 done
 
 if [[ -z "$SCENE" || -z "$LIST" || -z "$SAVE" ]]; then
-    echo "usage: run.sh --scene NAME --list bare|full --save MODE/SAVE [--props \"k=v ...\"] [--perf] [--mangohud] [--apitrace] [--renderer nvidia|zink] [--jfr-period MS] [--out DIR] [--dry-run] [--timeout SEC] [--jvm \"...\"] [--add-mod ID]... [--remove-mod ID]..."; exit 2
+    echo "usage: run.sh --scene NAME --list bare|full|save --save MODE/SAVE [--props \"k=v ...\"] [--perf] [--mangohud] [--apitrace] [--renderer nvidia|zink] [--jfr-period MS] [--out DIR] [--fps uncapped|N|vsync] [--dry-run] [--timeout SEC] [--jvm \"...\"] [--add-mod ID]... [--remove-mod ID]..."; exit 2
 fi
-if [[ "$LIST" != "bare" && "$LIST" != "full" ]]; then echo "list must be bare or full"; exit 2; fi
+if [[ "$LIST" != "bare" && "$LIST" != "full" && "$LIST" != "save" ]]; then echo "list must be bare, full or save"; exit 2; fi
+
+case "$FPS" in uncapped|vsync) ;; *[!0-9]*|"") echo "--fps must be uncapped, vsync or a number"; exit 2 ;; *) ;; esac
+
+case "$FPS" in
+    uncapped) FPS_EDITS="uncappedFPS=true vsync=false" ;;
+    vsync) FPS_EDITS="uncappedFPS=false vsync=true" ;;
+    *) FPS_EDITS="frameRate=$FPS uncappedFPS=false vsync=false" ;;
+esac
+echo "[fps] options.ini: $FPS_EDITS"
 
 # scene presets
 case "$SCENE" in
@@ -66,6 +77,8 @@ case "$SCENE" in
     S6) SCENE_PROPS="devScene=stand devPopulation=200 devSceneSec=60" ;;
     S7) SCENE_PROPS="devScene=off devMark=true" ;;
     S8) SCENE_PROPS="devScene=walk devSceneSec=60 devWeather=storm devHour=22" ;;
+    S9) SCENE_PROPS="devScene=ui devSceneSec=60" ;;
+    S10) SCENE_PROPS="devScene=map devSceneSec=60" ;;
     *) echo "unknown scene: $SCENE"; exit 2 ;;
 esac
 
@@ -133,8 +146,11 @@ if ! pgrep -x steam >/dev/null 2>&1; then
     if (( DRY )); then echo "[step1] steam not running (would refuse in real run)"; else echo "refusing: steam is not running"; exit 1; fi
 fi
 echo "[step1] ok"
+# only with no game running: a live run's files must stay as they are
+if (( ! DRY )); then recover_pending "$Z" "$PZ_DIR" || die "an earlier run's files are not restored"; fi
 
 RUN_STAMP="$(date +%Y-%m-%d_%H%M%S)"
+OUT="$(realpath -m -- "$OUT")"   # the launch cds into $Z: a relative backup path would skip the restore
 RUN_BASE="${OUT%/}/${RUN_STAMP}-${SCENE}-${LIST}"
 RUN_DIR="$RUN_BASE"
 _run_n=2
@@ -157,23 +173,7 @@ restore_files() {
     [[ -f "$BAK/done" ]] || return 0
     [[ "$_RESTORED" -eq 0 ]] || return 0
     _RESTORED=1
-    [[ -f "$BAK/ProjectZomboid64.json" ]] && cp -p "$BAK/ProjectZomboid64.json" "$PZ_DIR/ProjectZomboid64.json" 2>/dev/null
-    for f in default.txt options.ini PZButter.properties latestSave.ini; do
-        if [[ -f "$BAK/$f" ]]; then
-            if [[ "$f" == "default.txt" ]]; then
-                cp -p "$BAK/$f" "$Z/mods/default.txt" 2>/dev/null || true
-            else
-                cp -p "$BAK/$f" "$Z/$f" 2>/dev/null || true
-            fi
-        elif [[ -f "$BAK/.absent.$f" ]]; then
-            if [[ "$f" == "default.txt" ]]; then
-                rm -f "$Z/mods/default.txt"
-            else
-                rm -f "$Z/$f"
-            fi
-        fi
-    done
-    echo "[trap] restored backed-up files"
+    restore_run "$BAK" "$Z" "$PZ_DIR" && echo "[trap] restored backed-up files"
 }
 cleanup() {
     [[ "$_CLEANED" -eq 0 ]] || return 0
@@ -225,6 +225,12 @@ case "$SCENE" in
         ;;
 esac
 
+# the drive scene takes its route from the ":S5" line of the same save when --props has none (optional: no line, no route)
+if [[ "$SCENE" == S5 ]] && ! printf '%s\n' "${PROPS_ENTRIES[@]}" | grep -q '^devRoute='; then
+    ROUTE_LINE="$(grep -v '^#' "$TOOLS/routes.txt" 2>/dev/null | grep -m1 "^[[:space:]]*$MODE/$SAVE_NAME:S5[[:space:]]" | awk '{print $2}')"
+    [[ -z "$ROUTE_LINE" ]] || add_prop_entry "$ROUTE_LINE"
+fi
+
 PROPS_LINE="${PROPS_ENTRIES[*]}"
 
 # default timeout (unless provided or S7)
@@ -255,7 +261,11 @@ for f in default.txt options.ini PZButter.properties latestSave.ini; do
         touch "$BAK/.absent.$f" || die "backup marker failed"
     fi
 done
+if [[ -d "$Z/Lua" ]]; then
+    rsync -a --exclude='*_qa_*' "$Z/Lua/" "$BAK/Lua/" || die "backup Lua/ failed"
+fi
 touch "$BAK/done" || die "backup marker failed"
+mark_pending "$Z" "$BAK" || die "cannot record the pending restore"
 echo "[step3] backup done"
 
 START_TIME="$(date -Iseconds)"
@@ -281,6 +291,13 @@ if [[ "$LIST" == "bare" ]]; then
     else
         printf 'VERSION = 1,\n\nmods\n{\n    mod = ZombieBuddy,\n    mod = PZButter,\n}\n\nmaps\n{\n}\n' > "$Z/mods/default.txt" || die "mod list write failed"
     fi
+elif [[ "$LIST" == "save" ]]; then
+    # the list is the save's own: a per-target test save carries target + requirements + patch mod
+    if (( DRY )); then
+        echo "+ default.txt := $SRC_SAVE/mods.txt (dry-run: skipped)"
+    else
+        cp "$SRC_SAVE/mods.txt" "$Z/mods/default.txt" || die "mod list copy from the save failed"
+    fi
 else
     echo "[step5] leaving default.txt as the user has it"
 fi
@@ -291,6 +308,8 @@ fi
 # I2 mods.txt compare
 if [[ "$LIST" == "bare" ]]; then
     CHOSEN_IDS="PZButter,ZombieBuddy"
+elif [[ "$LIST" == "save" ]]; then
+    CHOSEN_IDS="$(mod_ids "$SRC_SAVE/mods.txt")"
 else
     if [[ -f "$BAK/default.txt" ]]; then CHOSEN_IDS="$(mod_ids "$BAK/default.txt")"; else CHOSEN_IDS="$(mod_ids "$Z/mods/default.txt")"; fi
 fi
@@ -345,6 +364,13 @@ else
 fi
 if (( ! DRY )); then
     cp "$Z/PZButter.properties" "$RUN_DIR/PZButter.properties" || die "properties copy failed"
+fi
+
+# step 6b: frame cap for this run (options.ini is backed up above and restored by the trap)
+if (( ! DRY )); then
+    [[ -f "$Z/options.ini" ]] || die "no $Z/options.ini to edit (--fps)"
+    pz_ini_set "$Z/options.ini" $FPS_EDITS || die "options.ini edit failed"
+    cp "$Z/options.ini" "$RUN_DIR/options.used.ini" || die "options copy failed"
 fi
 
 # step7 jvm options

@@ -5,3 +5,53 @@
 Outbreak/2026-10-21_21-17-26 devRoute=-68,-62;-88,-174;-85,-230;-90,-296;-85,-230;-88,-174
 # Sandbox/pzb-bare-4222: start square unknown; a short straight out-and-back east (SceneWalk stuck detection ends a blocked walk)
 Sandbox/pzb-bare-4222 devRoute=20,0;40,0;20,0;0,0
+# R-town (S4, S8) and R-road (S5, key suffix :S5) for the feature-test saves; both start at 13652,3136.
+# R-town: 90 s out and back through town streets (walked its full 90 s on 2026-11-06).
+# R-road: x=13652 south to the divided highway (y 3445-3455), east on the eastbound lane to x~14980, U-turn to the other lane, back west.
+# Built from Muldraugh worldmap.xml road rectangles (cells 45_10, 45_11 and neighbours), ~1.66 km out + return; Task 2 step 5 checks it in game.
+Sandbox/pzb-test-bare devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70
+Sandbox/pzb-test-bare:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309
+Sandbox/pzb-test-DamnLib devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70
+Sandbox/pzb-test-DamnLib:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309
+Sandbox/pzb-test-Ki5 devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70
+Sandbox/pzb-test-Ki5:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309
+Sandbox/pzb-test-PZButter_AuthenticZ devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70
+Sandbox/pzb-test-PZButter_AuthenticZ:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309
+Sandbox/pzb-test-PZButter_BetterGeneratorInfo devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70
+Sandbox/pzb-test-PZButter_BetterGeneratorInfo:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309
+Sandbox/pzb-test-PZButter_ExpandedStorage devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70
+Sandbox/pzb-test-PZButter_ExpandedStorage:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309
+Sandbox/pzb-test-PZButter_Fletcher devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70
+Sandbox/pzb-test-PZButter_Fletcher:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309
+Sandbox/pzb-test-PZButter_GradualStress devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70
+Sandbox/pzb-test-PZButter_GradualStress:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309
+Sandbox/pzb-test-PZButter_HybridCombatOverhaul devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70
+Sandbox/pzb-test-PZButter_HybridCombatOverhaul:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309
+Sandbox/pzb-test-PZButter_LivingWorld devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70
+Sandbox/pzb-test-PZButter_LivingWorld:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309
+Sandbox/pzb-test-PZButter_ProjectFullHD devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70
+Sandbox/pzb-test-PZButter_ProjectFullHD:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309
+Sandbox/pzb-test-PZButter_QoLCompendium devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70
+Sandbox/pzb-test-PZButter_QoLCompendium:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309
+Sandbox/pzb-test-PZButter_Revival devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70
+Sandbox/pzb-test-PZButter_Revival:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309
+Sandbox/pzb-test-PZButter_SMBSteps devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70
+Sandbox/pzb-test-PZButter_SMBSteps:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309
+Sandbox/pzb-test-PZButter_SizeMatter devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70
+Sandbox/pzb-test-PZButter_SizeMatter:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309
+Sandbox/pzb-test-PZButter_SuperGore devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70
+Sandbox/pzb-test-PZButter_SuperGore:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309
+Sandbox/pzb-test-PZButter_TienCoolers devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70
+Sandbox/pzb-test-PZButter_TienCoolers:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309
+Sandbox/pzb-test-PZButter_TrippingZombies devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70
+Sandbox/pzb-test-PZButter_TrippingZombies:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309
+Sandbox/pzb-test-PZButter_Viewpoint devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70
+Sandbox/pzb-test-PZButter_Viewpoint:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309
+Sandbox/pzb-test-PZButter_ViewpointExtendedSupport devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70
+Sandbox/pzb-test-PZButter_ViewpointExtendedSupport:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309
+Sandbox/pzb-test-PZButter_ViewpointLivingProps devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70
+Sandbox/pzb-test-PZButter_ViewpointLivingProps:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309
+Sandbox/pzb-test-PZButter_XensEnhancedGUI devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70
+Sandbox/pzb-test-PZButter_XensEnhancedGUI:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309
+Sandbox/pzb-test-PZButter_ZombieVisibilityFix devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70
+Sandbox/pzb-test-PZButter_ZombieVisibilityFix:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309
