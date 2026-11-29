@@ -35,3 +35,5 @@ PZButter_ShelfContents3D
 PZButter_LivingWorld
 # HybridCombatOverhaul: shelved (user, 2026-11-27).
 PZButter_HybridCombatOverhaul
+# XEG + Viewpoint compat: built 2026-11-29, offline test only; ships after an in-game check.
+PZButter_XensEnhancedGUIViewpoint

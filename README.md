@@ -229,6 +229,7 @@ These mods stay as they are. For each one there is a local fix mod, a separate m
 | Tsar's Common Library B42 | iBrRus, Tchernobill | [3402491515](https://steamcommunity.com/sharedfiles/filedetails/?id=3402491515) | paused: no measured gain | Butter Smooth Mods (TsarsLib module); `PZButter_TsarsLib` is its shim |
 | Wind Sway | armaku | [3782670683](https://steamcommunity.com/sharedfiles/filedetails/?id=3782670683) | paused: no measured gain | `PZButter_WindSway` |
 | Xen's Enhanced GUI | Xen | [3819012597](https://steamcommunity.com/sharedfiles/filedetails/?id=3819012597) | in development | `PZButter_XensEnhancedGUI` |
+| Xen's Enhanced GUI with Viewpoint | Xen | [3819012597](https://steamcommunity.com/sharedfiles/filedetails/?id=3819012597) | in development | `PZButter_XensEnhancedGUIViewpoint` covers its look-at prompt, which current Viewpoint versions leave switched off. Not run in game, not shipped yet. |
 | QoL Compendium | Aspct | [3781012462](https://steamcommunity.com/sharedfiles/filedetails/?id=3781012462) | in development | `PZButter_QoLCompendium` |
 | Project Viewpoint QOL | KodeMan | [3811256204](https://steamcommunity.com/sharedfiles/filedetails/?id=3811256204) | no changes; safe to remove | `PZButter_ProjectViewpointQOLLegacy` (a placeholder; goes in the next release) |
 | Long Term Preservation Extended | [NKD] SyCO PRiNCESS | [3597673472](https://steamcommunity.com/sharedfiles/filedetails/?id=3597673472) | paused: no measured gain | `PZButter_LongTermPreservationExtended` and `_Index` |
