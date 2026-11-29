@@ -79,6 +79,7 @@ LuaIndex
 ZombieSpawn
 ZombieSight
 BodyModel
+SkinPalette
 GpuPatches
 GpuPatches.initBindCache
 GpuPatches.initUc

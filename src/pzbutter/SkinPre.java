@@ -66,19 +66,27 @@ public final class SkinPre {
             skinnedTo = l.findVarHandle(std, "skinnedTo", zombie.core.skinnedmodel.model.SkinningData.class);
         }
 
+        private final ThreadLocal<Object[]> setObjs = ThreadLocal.withInitial(() -> new Object[MAX]);
+
         @Override public int sets(Object player, Object[] into) {
             int n = 0;
+            Object[] so = setObjs.get();
             synchronized (player) {   // the same monitor the game's getSkinTransformData takes
                 for (Object sd = head.get((zombie.core.skinnedmodel.animation.AnimationPlayer) player); sd != null && n < into.length; sd = next.get(sd)) {
                     Object to = skinnedTo.get(sd);
-                    if (to != null) into[n++] = to;
+                    if (to != null) { so[n] = sd; into[n++] = to; }
                 }
             }
             return n;
         }
 
         @Override public void compute(Object player, Object skinningData) {
-            ((zombie.core.skinnedmodel.animation.AnimationPlayer) player).getSkinTransforms((zombie.core.skinnedmodel.model.SkinningData) skinningData);
+            var ts = ((zombie.core.skinnedmodel.animation.AnimationPlayer) player).getSkinTransforms((zombie.core.skinnedmodel.model.SkinningData) skinningData);
+            if (SkinPalette.on) {
+                Object[] so = setObjs.get();
+                Object[] w = work.get();
+                for (int i = 0; i < w.length; i++) if (w[i] == skinningData) { SkinPalette.store(so[i], ts); break; }
+            }
         }
     }
 }

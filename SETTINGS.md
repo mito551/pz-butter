@@ -529,6 +529,7 @@ These keys are declared here so the options page can show them; their code is on
 | `zombieFirstSightMaxWaitMs` | `250` by default. with zombieFirstSightSprite, the longest a zombie waits for its composite (milliseconds). |
 | `bodyModelCache` | `false` by default. a character's body model (male, female, skeleton) is kept with the descriptor it was worked out from and reused while that descriptor is the same object and nothing that could change the answer has been written (gender, skeleton flag, the body models' load). Animals and debug sessions are never kept. Off by default. |
 | `animBatchAsync` | `false` by default. with animBonesParallel, the bone batch of the postupdate loop is started and the game thread carries on with the frame; the batch is joined at the next frame's postupdate. A game-thread read of a zombie's bones that a worker is still building waits for that zombie only; a zombie no worker has started is computed on the spot. Off by default. |
+| `skinPalettePrecompute` | `false` by default. with skinTransformsPrecompute, the worker that computed a model's skin matrices also keeps them as the floats of the matrix palette, stamped with the set's version, and the render preparation copies them in one bulk put instead of 16 single puts per matrix; a set recomputed since gets the stock stores. Same floats. Off by default. |
 
 ### Dev keys
 

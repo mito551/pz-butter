@@ -13,6 +13,7 @@ final class ZombieSpawnTest {
         lod();
         sight();
         bodyModel();
+        skinPalette();
         rewrite();
     }
 
@@ -159,6 +160,51 @@ final class ZombieSpawnTest {
         }
         int e0 = 0;
         BodyModel.bump(); BodyModel.bump();   // the counter moves (no exception)
+    }
+
+    public static final class FakeSet { public int pzb$ver; }
+
+    /** skinPalettePrecompute: the palette equals the stock stores, the version stamp gates the bulk put, and both rewrites apply to the real classes. */
+    static void skinPalette() throws Exception {
+        var ts = new org.lwjgl.util.vector.Matrix4f[3];
+        java.util.Random r = new java.util.Random(7);
+        for (int i = 0; i < ts.length; i++) {
+            ts[i] = new org.lwjgl.util.vector.Matrix4f();
+            ts[i].m00 = r.nextFloat(); ts[i].m13 = r.nextFloat(); ts[i].m22 = r.nextFloat(); ts[i].m31 = r.nextFloat(); ts[i].m03 = r.nextFloat();
+        }
+        java.nio.FloatBuffer stock = java.nio.FloatBuffer.allocate(48);
+        for (var m : ts) m.store(stock);
+        assert java.util.Arrays.equals(SkinPalette.palette(ts), stock.array()) : "palette floats = stock stores";
+        boolean on = SkinPalette.on;
+        try {
+            SkinPalette.bind(FakeSet.class);
+            SkinPalette.on = true;
+            var set = new FakeSet();
+            SkinPalette.store(set, ts);
+            long b0 = SkinPalette.bulk, l0 = SkinPalette.loops;
+            java.nio.FloatBuffer got = java.nio.FloatBuffer.allocate(48);
+            SkinPalette.fill(ts, got);
+            assert SkinPalette.bulk == b0 + 1 && java.util.Arrays.equals(got.array(), stock.array()) && got.position() == 48 : "bulk put of the stored palette";
+            set.pzb$ver++;                                      // the set was recomputed
+            ts[1].m00 = 42f;
+            java.nio.FloatBuffer again = java.nio.FloatBuffer.allocate(48);
+            SkinPalette.fill(ts, again);
+            assert SkinPalette.loops == l0 + 1 && again.get(16) == 42f : "a stale stamp takes the stock stores";
+        } finally { SkinPalette.on = on; }
+        var cl = ZombieSpawnTest.class.getClassLoader();
+        byte[] set = res(SkinPalette.SET), data = res(SkinPalette.DATA);
+        if (set == null || data == null) { System.out.println("[test] SkinPalette: game classes not on the class path, skipped"); return; }
+        byte[] so = SkinPalette.set(set, cl);
+        assert so != null && SkinPalette.set(so, cl) == null : "the version field and the checkBoneMap bump, once";
+        byte[] d = SkinPalette.data(data, cl);
+        assert d != null : "initMatrixPalette's store loop found";
+        int stores = 0, fills = 0;
+        for (var mm : java.lang.classfile.ClassFile.of().parse(d).methods()) if (mm.methodName().equalsString("initMatrixPalette") && mm.code().isPresent())
+            for (var e : mm.code().get()) if (e instanceof java.lang.classfile.instruction.InvokeInstruction ii) {
+                if (ii.name().equalsString("store")) stores++;
+                if (ii.owner().asInternalName().equals("pzbutter/SkinPalette")) fills++;
+            }
+        assert stores == 0 && fills == 1 : "the loop is gone, one fill call: " + stores + " " + fills;
     }
 
     static void rewrite() throws Exception {
