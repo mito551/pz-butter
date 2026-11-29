@@ -45,6 +45,7 @@ final class SlackWork {
 
     /** True only with a cap seen by the last run. */
     static boolean active() { return capNs > 0; }
+    static long capNs() { return capNs; }
 
     static long frame() { return frame; }
 

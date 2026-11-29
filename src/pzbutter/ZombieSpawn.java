@@ -51,7 +51,32 @@ public final class ZombieSpawn {
         loadNs = Settings.num("zombieSpawnLoadMs", 3000, 0, 60000) * 1_000_000L;
         queue.clear();
         firstNs = 0;
+        burstOn = guard.on && Settings.flag("burstGovernor");
+        heavyNow = false;
+        heavyRun = 0;
+        lastStepNs = 0;
     }
+
+    // ---- burstGovernor (Plan 34 Z-BURST, Parity) ----
+
+    /** A step is heavy when it began more than 1 ms after the cap slot of the previous one (the previous step ran long). */
+    static boolean heavy(long sinceLastStepNs, long capNs) { return capNs > 0 && sinceLastStepNs > capNs + 1_000_000L; }
+
+    static volatile boolean burstOn, heavyNow;
+    static long lastStepNs;
+    static int heavyRun;
+    static final long HEAVY_BUDGET_NS = 150_000;
+
+    /** updateMain entry, once a step: decides heavy, counts the run of heavy steps. */
+    static void step(long now, long capNs) {
+        boolean h = lastStepNs != 0 && heavy(now - lastStepNs, capNs);
+        lastStepNs = now;
+        heavyNow = h;
+        heavyRun = h ? heavyRun + 1 : 0;
+    }
+
+    /** The cull may promote new models in this step: always when light, in every 4th heavy step otherwise. */
+    public static boolean modelAddsAllowed() { return !(burstOn && heavyNow) || heavyRun % 4 == 0; }
 
     /** The frame's budget: the base, raised to what drains the backlog in drainFrames, never over the maximum. */
     static long budgetNs(int backlog, long costNs, int frames, long baseNs, long maxNs) {
@@ -92,10 +117,12 @@ public final class ZombieSpawn {
 
     /** updateMain entry: create the oldest queued zombies under the budget; the aged ones regardless of it. */
     public static void drain(Object self) {
-        if (queue.isEmpty()) return;
         try {
             long start = clock.getAsLong();
+            if (burstOn && guard.on) step(start, SlackWork.active() ? SlackWork.capNs() : 0);
+            if (queue.isEmpty()) return;
             long budget = budgetNs(queue.size(), avgCostNs, drainFrames, budgetUs * 1000L, maxUs * 1000L);
+            if (burstOn && heavyNow) budget = Math.min(budget, HEAVY_BUDGET_NS);   // a heavy step creates little, the aged ones still come
             int made = 0;
             while (!queue.isEmpty()) {
                 Item it = queue.peekFirst();

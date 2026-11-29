@@ -9,6 +9,7 @@ final class ZombieSpawnTest {
     static void run() throws Exception {
         queueing();
         budget();
+        burst();
         rewrite();
     }
 
@@ -62,6 +63,25 @@ final class ZombieSpawnTest {
         assert ZombieSpawn.budgetNs(2400, 200_000, 240, 600_000, 1_500_000) == 1_500_000 : "capped by the maximum";
         assert ZombieSpawn.budgetNs(720, 200_000, 240, 600_000, 5_000_000) == 600_000 : "3 per step fit the base";
         assert ZombieSpawn.budgetNs(1920, 200_000, 240, 600_000, 5_000_000) == 1_600_000 : "8 per step need more";
+    }
+
+    static void burst() {
+        long cap = 8_333_333;
+        assert !ZombieSpawn.heavy(cap, cap) && !ZombieSpawn.heavy(cap + 900_000, cap) && ZombieSpawn.heavy(cap + 1_100_000, cap) : "heavy over 1 ms late";
+        assert !ZombieSpawn.heavy(50_000_000, 0) : "no cap: never heavy";
+        boolean on = ZombieSpawn.burstOn;
+        try {
+            ZombieSpawn.burstOn = true;
+            ZombieSpawn.lastStepNs = 0; ZombieSpawn.heavyRun = 0; ZombieSpawn.heavyNow = false;
+            long t = 1_000_000_000L;
+            ZombieSpawn.step(t, cap);
+            assert ZombieSpawn.modelAddsAllowed() : "first step is light";
+            int allowed = 0;
+            for (int i = 0; i < 8; i++) { t += cap + 5_000_000; ZombieSpawn.step(t, cap); if (ZombieSpawn.modelAddsAllowed()) allowed++; }
+            assert allowed == 2 : "every 4th heavy step promotes: " + allowed;
+            t += cap; ZombieSpawn.step(t, cap);
+            assert !ZombieSpawn.heavyNow && ZombieSpawn.modelAddsAllowed() && ZombieSpawn.heavyRun == 0 : "a light step ends the run";
+        } finally { ZombieSpawn.burstOn = on; ZombieSpawn.heavyNow = false; ZombieSpawn.heavyRun = 0; ZombieSpawn.lastStepNs = 0; }
     }
 
     static void rewrite() throws Exception {

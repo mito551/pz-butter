@@ -518,6 +518,7 @@ These keys are declared here so the options page can show them; their code is on
 | `zombieSpawnNear` | `25` by default. with zombieSpawnSpread, zombies within this many squares of a player are created at once. |
 | `zombieSpawnMaxAgeMs` | `3000` by default. with zombieSpawnSpread, no zombie waits longer than this (milliseconds), so a slow machine never thins the horde. |
 | `zombieSpawnLoadMs` | `3000` by default. with zombieSpawnSpread, for this long after the first population update everything is created at once (the load's mass spawn). |
+| `burstGovernor` | `false` by default. with zombieSpawnSpread, zombieModelAddBudgetUs and slackWork (a frame cap), a step that began more than 1 ms after the previous step's cap slot is heavy: queued zombies are then created under 150 microseconds (aged ones still come) and new zombie models are promoted only in every 4th heavy step, so the work moves to the lighter steps after. Off by default. |
 
 ### Dev keys
 

@@ -103,7 +103,7 @@ final class ZombieLod {
         if (culled) return false;
         int n = grants++;
         if (effCap > 0 && n >= effCap) { capped++; return true; }
-        if (budgetGuard.on && budgetNs > 0 && !added && adds > 0 && addNs >= budgetNs) { deferred++; return true; }
+        if (budgetGuard.on && !added && (!ZombieSpawn.modelAddsAllowed() || budgetNs > 0 && adds > 0 && addNs >= budgetNs)) { deferred++; return true; }
         return false;
     }
 
