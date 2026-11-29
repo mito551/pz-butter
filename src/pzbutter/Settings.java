@@ -344,4 +344,51 @@ public final class Settings {
         String old = uiBoolean(key);
         return old == null ? "false" : old;
     }
+
+    /** A NUM key (clamped to its range) or a MODE key (one of its choices) as the page shows it; null for any other key. */
+    static String uiValue(String key) {
+        Keys.Key k = key == null ? null : Keys.BY_NAME.get(key);
+        if (k == null) return null;
+        String raw = raw(key);
+        if (k.type() == Keys.Type.NUM) {
+            int[] r = Keys.RANGE.get(key);
+            if (r == null) return null;
+            int n = Integer.parseInt(k.dflt());
+            if (raw != null) { try { n = Integer.parseInt(raw.trim()); } catch (NumberFormatException e) { /* keeps the default, as num() does */ } }
+            return Integer.toString(Math.max(r[0], Math.min(r[1], n)));
+        }
+        if (k.type() != Keys.Type.MODE) return null;
+        String v = raw == null ? "" : raw.trim().toLowerCase(Locale.ROOT);
+        if (Keys.choices(key).contains(v)) return v;
+        return key.equals("modCompat") ? "off" : parseMode(raw);
+    }
+
+    /**
+     * setValueFromUi: the options page's write for a NUM or MODE key. A number is clamped to the key's range (digits with an optional
+     * minus only); a mode must be one of its choices. The stored value comes back; anything else writes nothing and the old value comes
+     * back, so the page shows it. Like setFromUi, the change applies at the next start.
+     */
+    public static String setValueFromUi(String key, String value) {
+        File f = file;
+        Keys.Key k = key == null ? null : Keys.BY_NAME.get(key);
+        String v = value == null ? "" : value.trim(), stored = null;
+        if (f != null && k != null) {
+            int[] r = Keys.RANGE.get(key);
+            if (k.type() == Keys.Type.NUM && r != null && v.matches("-?[0-9]+")) {
+                long n;
+                try { n = Long.parseLong(v); } catch (NumberFormatException e) { n = v.startsWith("-") ? Long.MIN_VALUE : Long.MAX_VALUE; }
+                stored = Long.toString(Math.max(r[0], Math.min(r[1], n)));
+            } else if (k.type() == Keys.Type.MODE && Keys.choices(key).contains(v.toLowerCase(Locale.ROOT))) {
+                stored = v.toLowerCase(Locale.ROOT);
+            }
+        }
+        if (stored != null) {
+            props.setProperty(key, stored);
+            clearMemo();
+            upgrade(f, props);
+            return stored;
+        }
+        Log.say("page: " + key + "=" + value + " rejected, keeping the old value");
+        return uiValue(key);
+    }
 }

@@ -477,6 +477,58 @@ Inspired by Lugli - Optimizations and Lugli - Fast Loading.
 | `bootProgress` | With bootPump: the window shows a progress line (mods, scripts and Lua files loaded) while the game boots instead of staying blank; at most ten frames a second. A look, not a speed-up: it is only kept on if the boot does not get slower. Off by default. |
 | `textureCap` | Textures the game limits by its texture size option (items, clothing, vehicles) are scaled down to at most this many pixels on a side, also below the option's lowest value of 256 (0 = off; try 128). Tile packs are not affected. Less video memory and load time, less texture detail. Off by default. |
 
+### Keys declared on other branches
+
+These keys are declared here so the options page can show them; their code is on the branch that adds them and is not in this tree yet.
+
+| Key | What it does |
+|---|---|
+| `animalLosFast` | An animal's sight check handles the zombies that cannot affect it in one step instead of one call each. Same result; matters on farms near a horde. Off by default. |
+| `aotTraining` | Once, with `jvmJson` and `aotCache`: the next launch that records the AOT cache creates a new world, plays it by itself for about 4 minutes (walk, save, craft, drive, horde) and quits, so the cache holds profiles of play. Opens none of your saves, acts in no other world, puts Continue back. The new `PZButterTraining-…` world stays in the load list. Turns itself off. Off by default. |
+| `bakeArrivalQuota` | With `bakeScheduler`: how many never-drawn map levels are drawn for the first time per frame, lowest floor first (0 = no limit, the default). A waiting level is not shown yet, so new areas can appear a few frames late. |
+| `bakeBudgetFence` | With `bakeBudgetAdaptive`: the budget follows whether the graphics card finished the last frame's bakes before the next frame was shown, instead of frame times, so a slow game step does not lower it. Off by default. |
+| `bakeBudgetPriced` | With `bakeScheduler`: once the graphics card's speed is measured, redraws that can wait share a time budget priced by each map level's size, instead of a fixed number of redraws. Off by default. |
+| `bakeBudgetUs` | With `bakeBudgetPriced`: that budget, in microseconds of graphics-card time per frame (default 2000). |
+| `bakeDeadlinePct` | With `bakeScheduler` and a frame cap: when the frame's work before the redraws already took more than this percent of the frame's time, only redraws that cannot wait are done (0 = off, the default). |
+| `bakeFrameBudgetMin` | The lowest budget `bakeBudgetAdaptive` goes down to (default 2). |
+| `bakeMaxWaitArrival` | With `bakeArrivalQuota`: the most frames a new level waits (default 8). |
+| `bakeNoSyncState` | Needs `bakeNoSync`. The viewport and the draw and read framebuffer bindings are answered from a record of what the game last set (`glViewport`, `glBindFramebuffer`), instead of asking the driver. The game asks around imposter and body-atlas cards. A deleted framebuffer, or a bind to an unknown target, clears the record until the next bind. With `bakeNoSyncCheck` on, every 256th answer is checked against the driver. Off by default. |
+| `bootFileThreads` | With `bootPump`: file loading threads during the boot. `-1` (default) is the CPU thread count minus 6, at least 2; `0` leaves it as the game sets it. |
+| `emitterLazyPosition` | With `emitterIdleSkip`: a silent zombie's sound source is moved to it when a sound starts, not on every update. Off by default. |
+| `gpuWaitAfterSwap` | With `gpuMaxFrames`: wait for a slow GPU after showing a frame instead of before showing the next one, answering input requests meanwhile. Off by default. |
+| `hotsaveFlagIntervalSec` | How often changed chunks are queued for a hot save, in seconds (`0` = stock 1 s). A crash can lose at least that many seconds of the world, and several times that when many chunks changed (the game writes at most about 10 chunks per hot save). Saving and quitting always write everything. Default `0`. |
+| `hotsaveSlack` | With a frame cap (needs `slackWork`), the hot save of the world's other state waits for spare frame time and runs there in one piece, so it stays one consistent capture. After 2 s without room it runs the stock way. A full save drops a waiting hot save and writes everything itself. `hotsaveStaged` takes precedence. Needs the signed preload start. |
+| `hotsaveStaged` | The hot save of the world's other state (see `hotsaveIntervalSec`) runs as six steps on six frames instead of one long step, in the game's own order. If a full save or quit starts in between, the finished steps are written first and the full save then writes everything. Works with or without `hotsaveIntervalSec`. Takes effect at the next start. Default `false`. |
+| `hotsaveWarmup` | Single player: after the world loads, warms up the code the first hot save of a session would otherwise run cold (a stutter on the first item moved). Writes nothing. Off by default. |
+| `jvmAot` | with jvmJson, a Java AOT cache of PZ Butter's own: recorded when the game exits on the first run, used from the second. Replaces the cache switches in the launcher file; left alone when PZOptPreloader is preloading. Off until it is checked in game. Off by default. |
+| `jvmHeapPercent` | with jvmJson, the heap as a percentage of the machine's memory (kept between 3 and 30 GB), 0 = leave the heap alone. A heap switch in the launcher file that is not the game's own 8 GB, or any other heap switch, is never changed. Off by default. |
+| `lazyPose` | An animation tick searches no keyframes; a bone's keyframe span is found when the bone is first read, by the game's own search for that tick's time (a zombie without a model reads one or two of its 60 bones). Needs the signed preload start. |
+| `lightingReadParallel` | When a lighting pass changes chunks, the game re-reads each visible square's light on the game thread. This reads them on the frame worker threads, one chunk per thread task, and applies the two effects that touch rooms and music afterwards in the game's order. Needs `frameThreads` 2 or more. Takes effect at the next start. Default `false`. |
+| `luaErrorThrottle` | Changes the log: a Lua error repeating from the same instruction is formatted 3 times, then counted every 100. The in-game error counter and list still get every one. Off by default. |
+| `luaListenerGate` | A Lua event that nothing listens to is dropped before the game packs its arguments, and while zombies update in parallel before it is saved for later. A handler added or removed counts from the next event. Needs a restart. Off by default. |
+| `luaLoadDrainMs` | With `luaLoadStream`: the time the waiting chunk work is spread over. 50 to 10000. | `500` |
+| `luaLoadMaxFramePct` | With `luaLoadStream`: the most of a frame the chunk work may take, doubled while 64 or more chunks wait. 1 to 100. | `25` |
+| `luaLoadPrefilter` | Skips a mod's per-square event handler on map squares like ones it already did nothing on, while everything it looked at is unchanged. A handler that changes anything, or uses anything the check does not know, always runs. 1 skip in 64 runs anyway as a check. Needs a restart. | `false` |
+| `luaTickInputWake` | With `luaTickScan`: mod handlers that only check keys or mouse buttons are slowed too, and run at once on any frame with input. Handlers that follow the mouse pointer or a controller stick stay every frame. Off by default. |
+| `luaTickMaxStaleMs` | No handler spaced by `luaTickHz` waits longer than this many milliseconds, whatever the frame rate. Default: 250. |
+| `luaTickModsCapped` | Comma list of mod folders whose handlers `luaTickHz` always spaces, even when they are cheap or `luaTickScan` would keep them every frame. A handler that failed while spaced still runs every frame. Default: empty. |
+| `luaZombieCostShare` | With `luaZombieLod`: costly zombie handlers are slowed more than cheap ones, instead of all by the same factor, to fit the same budget. Off by default. |
+| `mapObjectsFast` | A square loading with no object that a mod registered an `OnNewWithSprite` or `OnLoadWithSprite` callback for skips the game's walk over its objects. Off by default. |
+| `physicsStepHz` | A fixed vehicle physics step rate, 30 to 1000 Hz (0 = the game's 100). With vehicleSmooth=locked it is used only while frames are uneven. Single player only. |
+| `poolStatsBatched` | In single player, the game stops counting its pooled objects. Every reuse and release bumps shared counters that worker threads then contend on, and outside multiplayer only the debug animation recorder reads them. Multiplayer and debug mode count as stock. Takes effect at the next start. Default `false`. |
+| `roofHideSpatial` | With `roofHideDebounceFrames`, the roof changes as soon as you have moved 0.6 tiles past the point where it last agreed; only jitter at a doorway, and changes while you stand still, wait for the frames. Off by default. |
+| `scriptParserParallel` | With `scriptParserFast`: script files are also prepared on a few threads while the game loads them. Same result. Off by default. |
+| `shadowPrep` | With animBonesParallel, a frame worker computes a zombie's shadow size right after its bones, with the game's own calculation; the game thread uses it in the same frame while the zombie faces the same way (needs the signed preload start). |
+| `smoothDamnLib` | Butter Smooth Mods (`PZButter_Mods`) keeps an index of damnlib's spawn locations and answers a square with none at once; the rest still go to damnlib. On by default. Needs `PZButter_Mods` and damnlib. Server and client. |
+| `smoothKi5` | Butter Smooth Mods runs the KI5 vehicle mods' per-frame handlers from one dispatcher and holds repeated part-mod-data sends to one per 100 ms. On by default. Needs `PZButter_Mods` and damnlib. Client only. |
+| `smoothTsarsLib` | Butter Smooth Mods removes tsarslib's per-tick poll outside multiplayer. Off by default (no measured gain). An enabled `PZButter_TsarsLib` turns it on whatever the key says; disable that mod to turn it off. Client only. |
+| `stateMachineNoIter` | The update scheduler asks every zombie every frame how rarely its current states allow it to update. The game walks the states each time; this keeps the answer until a state changes. Same answers. Needs a restart. Off by default. |
+| `uiRetainedChildCheapUs` | With `uiRetainedChildren`: a nested element whose drawing averages under this many microseconds is drawn every time (default 2; 0 = record every one). |
+| `uiRetainedChildLearned` | With `uiRetainedChildren`: record a nested element only if drawing it takes longer than checking its record. Off by default. |
+| `vehicleSmooth` | Off, or locked: while frames come evenly (a cap or vsync that holds), the vehicle physics step rate is the smallest multiple of the frame rate that is at least 100 Hz, so every frame has the same number of steps and driving does not judder. Uneven frames and multiplayer keep the game's 100 Hz. Bumps from bodies under a moving car are applied once per step, so they grow with the step rate. |
+| `viewpointPartsSum` | Diagnostic for the Viewpoint mod. Once a minute, its 12 main-thread render parts (average and worst ms per frame) go to the console, and the lights part is split into its seven calls (lamps, floor plans, torches, headlights, flames, blood, daylight). Off by default. |
+| `wovenJar` | Saves the game classes as the mods change them and, with `jvmJson`, `aotCache` and `aotUnsigned`, starts later launches from that copy so Java's cache can hold them. A changed game, mod or setting gives a normal start and a new copy. Before you remove PZ Butter or ZombieBuddy, turn it off and launch once, or delete `Zomboid/pzbutter/woven/woven.jar`. Off by default. |
+
 ### Dev keys
 
 
@@ -532,3 +584,10 @@ Inspired by Lugli - Optimizations and Lugli - Fast Loading.
 | `devSepCheck` | Diagnostic for `separateParallel`: scans again on the game thread at each replay and counts the lists that differ. Default off. |
 | `devPostupdateCheck` | Diagnostic for `postupdateParallel`: each worker-moved zombie also runs the stock movement at its turn and the fields are compared; differences are counted in the log. Default off. |
 | `devActionEvalCheck` | Diagnostic for `actionEvalParallel`: the game thread evaluates every queued zombie's transitions as stock as well and the results are compared; differences are counted in the log. Default off. |
+| `devLightingReadCheck` | Diagnostic with `lightingReadParallel`: 1 square in 16 is read again on the game thread and differences are logged. Off by default. |
+| `devLuaLoadCheck` | With `luaLoadPrefilter`: every handler still runs, and a call that would have been skipped and had an effect is logged. Needs a restart. | `false` |
+| `devLuaOpCensus` | Diagnostic: counts the Lua instructions run and adjacent pairs into `pzbutter/luaops.txt`. Slows all Lua. Off by default. |
+| `devRecalcDeferCheck` | Diagnostic, changes nothing: while a map chunk joins, checks whether putting off each square's neighbour-link update would give the same links; logs the count each minute. Slows chunk loading. Off by default. |
+| `devWovenCheck` | Developer check for `wovenJar`: compares each served class with the saved copy. The cache then holds none of them. Off by default. |
+| `devWovenDump` | Developer trial: saves a copy of the game classes as the mods change them, for `devWovenUse`. Off by default. |
+| `devWovenUse` | Developer trial: loads that copy instead of changing the classes again. Needs `tools/woven_trial.py`; stops the start if the copy is out of date. Off by default. |

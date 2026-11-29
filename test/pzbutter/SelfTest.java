@@ -26,6 +26,9 @@ public final class SelfTest {
         setFromUiValid();
         setFromUiRejects();
         setFromUiUnknownKey();
+        setValueFromUiNumber();
+        setValueFromUiMode();
+        rangesMatchSource();
         settingsCache();
         settingsMemoSeesPageWrite();
         claims();
@@ -307,6 +310,59 @@ public final class SelfTest {
         String before = read(f);
         String r = Settings.setFromUi("gpuMaxFrames", "true");
         assert "false".equals(r) && before.equals(read(f));
+    }
+
+    // the page's number write: digits are clamped to Keys.RANGE and stored; anything else keeps the old value and the file
+    static void setValueFromUiNumber() {
+        File f = write("enabled=true\nlightingFps=30\n");
+        Settings.load(f);
+        assert "30".equals(Settings.uiValue("lightingFps"));
+        assert "120".equals(Settings.setValueFromUi("lightingFps", "9999999999999999999999")) : "past long, above the range";
+        assert "120".equals(Settings.raw("lightingFps")) && read(f).contains("lightingFps=120");
+        assert "0".equals(Settings.setValueFromUi("lightingFps", " -5 ")) : "below the range, trimmed";
+        String before = read(f);
+        assert "0".equals(Settings.setValueFromUi("lightingFps", "abc")) && before.equals(read(f)) : "garbage keeps the old value";
+        assert "-12".equals(Settings.setValueFromUi("audioLimiterCeilingDb", "-40")) : "a range below zero";
+        assert Settings.uiValue("uiTiming") == null : "a boolean key is not a number or mode key";
+    }
+
+    // the page's mode write: only the key's own choices; modCompat says report where the others say on
+    static void setValueFromUiMode() {
+        File f = write("enabled=true\nvrr=off\n");
+        Settings.load(f);
+        assert "auto".equals(Settings.setValueFromUi("vrr", "AUTO")) && "auto".equals(Settings.uiValue("vrr"));
+        String before = read(f);
+        assert "auto".equals(Settings.setValueFromUi("vrr", "report")) && before.equals(read(f)) : "report is modCompat's word";
+        assert "report".equals(Settings.setValueFromUi("modCompat", "report"));
+        assert "report".equals(Settings.setValueFromUi("modCompat", "on")) : "on is not a modCompat choice: the stored report stays";
+    }
+
+    // Keys.RANGE: every number key (defaultsRev is internal) has one holding its default, and where the code reads the key with
+    // literal bounds the two agree, so the page clamps exactly as the game does
+    static void rangesMatchSource() {
+        for (Keys.Key k : Keys.BY_NAME.values()) {
+            if (k.type() != Keys.Type.NUM || k.name().equals("defaultsRev")) continue;
+            int[] r = Keys.RANGE.get(k.name());
+            assert r != null : "no range for " + k.name();
+            int d = Integer.parseInt(k.dflt());
+            assert r[0] <= d && d <= r[1] : k.name() + " default " + d + " outside " + r[0] + ".." + r[1];
+        }
+        for (String name : Keys.RANGE.keySet()) assert Keys.BY_NAME.get(name).type() == Keys.Type.NUM : name + " has a range but is not a number key";
+        java.util.regex.Pattern p = java.util.regex.Pattern.compile("Settings\\.num\\(\"(\\w+)\",\\s*(-?[0-9_]+),\\s*(-?[0-9_]+),\\s*(-?[0-9_]+)\\)");
+        int compared = 0;
+        try (java.util.stream.Stream<java.nio.file.Path> files = java.nio.file.Files.list(java.nio.file.Path.of("src/pzbutter"))) {
+            for (java.nio.file.Path src : (Iterable<java.nio.file.Path>) files.filter(x -> x.toString().endsWith(".java"))::iterator) {
+                java.util.regex.Matcher m = p.matcher(java.nio.file.Files.readString(src));
+                while (m.find()) {
+                    int[] r = Keys.RANGE.get(m.group(1));
+                    if (r == null) continue;   // a key that is not a page number key (defaultsRev)
+                    int lo = Integer.parseInt(m.group(3).replace("_", "")), hi = Integer.parseInt(m.group(4).replace("_", ""));
+                    assert r[0] == lo && r[1] == hi : m.group(1) + " in " + src.getFileName() + ": code " + lo + ".." + hi + ", Keys " + r[0] + ".." + r[1];
+                    compared++;
+                }
+            }
+        } catch (IOException e) { throw new RuntimeException(e); }
+        assert compared > 60 : "the source scan found only " + compared + " reads";
     }
 
     static void settingsEntry() {
