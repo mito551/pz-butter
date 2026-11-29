@@ -156,7 +156,10 @@ def main(argv=None):
         cand_runs = _load(_expand(a.vs))
         if not cand_runs:
             raise SystemExit(2)   # every candidate was incomplete: no verdict, not a silent pass
-        base_label = _groups(base_runs)[0][0]
+        base_groups = _groups(base_runs)
+        if len(base_groups) > 1:
+            raise SystemExit("compare: the baseline needs one label, got %s" % ", ".join(g[0] for g in base_groups))
+        base_label = base_groups[0][0]
         candidates = _groups(cand_runs)
     else:
         groups = _groups(base_runs)

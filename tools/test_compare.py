@@ -41,6 +41,18 @@ class CompareTest(unittest.TestCase):
                 code = e.code or 0
         return code, out.getvalue(), err.getvalue()
 
+    def test_vs_refuses_two_baseline_labels(self):
+        paths = []
+        for n, label in enumerate(("a", "b", "c")):
+            p = os.path.join(tempfile.mkdtemp(), "%s%d.json" % (label, n))
+            with open(p, "w") as f:
+                f.write('{"label": "%s", "complete": true, "frames": {"p50": 10, "p99": 20}}' % label)
+            self.addCleanup(os.remove, p)
+            paths.append(p)
+        with self.assertRaises(SystemExit) as e:
+            compare.main([paths[0], paths[1], "--vs", paths[2]])
+        self.assertIn("one label", str(e.exception.code))
+
     def test_improvement(self):
         base = [self.write("b%d.json" % i, v) for i, v in enumerate([10.0, 10.1, 9.9, 10.0, 10.0])]
         cand = [self.write("c%d.json" % i, v) for i, v in enumerate([9.0, 9.1, 8.9, 9.0, 9.0], 1)]

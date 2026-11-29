@@ -38,6 +38,14 @@ class BenchTest(unittest.TestCase):
                 code = e.code or 0
         return code, out.getvalue(), err.getvalue()
 
+    def test_failed_json_leaves_no_file(self):
+        out = os.path.join(self.dir.name, "run.json")
+        with self.assertRaises(Exception):
+            bench.write_json([sys.executable, "-c", "raise SystemExit(2)"], out)
+        self.assertEqual(os.listdir(self.dir.name), [])
+        bench.write_json([sys.executable, "-c", "print(1)"], out)
+        self.assertEqual(os.listdir(self.dir.name), ["run.json"])
+
     def test_commands(self):
         self.write(definition(save="Survivor/One", label="walk", path="walk:r1", repeats=3, frozen="true", settle="auto"))
         code, out, _ = self.run_main(self.path, "--dry-run", "--out", self.dir.name)

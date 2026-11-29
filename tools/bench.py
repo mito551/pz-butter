@@ -97,6 +97,18 @@ def commands(path, out_dir):
     return d, label, result
 
 
+def write_json(cmd, out):
+    """Runs cmd with its output in a temporary file that becomes out only on success."""
+    tmp = out + ".tmp"
+    try:
+        with open(tmp, "wb") as f:
+            subprocess.run(cmd, stdout=f, check=True)
+        os.replace(tmp, out)
+    finally:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("definition")
@@ -130,8 +142,7 @@ def main(argv=None):
         out = run_dir + ".json"
         json_cmd = [sys.executable, os.path.join(TOOLS, "benchjson.py"), run_dir,
                     "--label", label, "--definition", path]
-        with open(out, "wb") as f:
-            subprocess.run(json_cmd, stdout=f, check=True)
+        write_json(json_cmd, out)
 
 
 if __name__ == "__main__":

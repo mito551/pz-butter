@@ -52,9 +52,16 @@ public final class ChunkPacer {
         return divisorHolds || budgetHolds;
     }
 
-    /** True when nothing waits in the hand-off queue; with the pacing hooks off there is no queue data. */
+    static java.util.function.BooleanSupplier queueIsEmpty = () -> IsoChunk.loadGridSquare.isEmpty();   // replaced in tests
+
+    /** True when nothing waits in the hand-off queue, read from the game's queue so it needs no pacing hook. */
     public static boolean queueEmpty() {
-        return !guard.on || lastQueueDepth <= 0;
+        try {
+            return queueIsEmpty.getAsBoolean();
+        } catch (Throwable t) {
+            guard.fail(t);
+            return true;   // unknown: the settle goes by frame times, as before
+        }
     }
 
     public static void enter() {

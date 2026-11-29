@@ -25,6 +25,12 @@ final class SpansTest {
         uploadThreshold();
         overflowReachesFrame();
         spikeUsesInterval();
+        spansNeverThrow();
+        overflowIsExplained();
+        droppedCountsOnceAndMissingSourcesAreNamed();
+        nestedPathUpdateKeepsTheOuterSpan();
+        autoSettleReadsTheRealQueue();
+        panRejectsNotANumber();
         contextLabelOnSpike();
         shouldDumpRule();
         slotRotation();
@@ -131,22 +137,111 @@ final class SpansTest {
         }
     }
 
-    static void spikeUsesInterval() {
+    private static void review(Runnable body) {
         Spans.resetForTest();
         SpikeAttribution.resetForTest();
+        boolean on = Spans.guard.on;
         Spans.guard.on = true;
-        SpikeAttribution.thresholdsForTest(0, 50, 3);
         try {
-            long ms = 1_000_000L;
-            SpikeAttribution.frame(0, 30 * ms, 100 * ms, 1_000, 1);
-            check(SpikeAttribution.lastForTest().spike(), "interval 100 ms is a spike");
-            SpikeAttribution.frame(0, 80 * ms, 40 * ms, 1_000, 2);
-            check(!SpikeAttribution.lastForTest().spike(), "interval 40 ms is not a spike");
+            body.run();
         } finally {
-            Spans.guard.on = false;
+            Spans.guard.on = on;
             Spans.resetForTest();
             SpikeAttribution.resetForTest();
         }
+    }
+
+    /** A slow interval is the previous frame's work plus the wait after it: the line must see both. */
+    static void spikeUsesInterval() {
+        review(() -> {
+            SpikeAttribution.thresholdsForTest(0, 50, 3);
+            boolean was = FrameClock.on;
+            FrameClock.on = true;
+            try {
+                FrameClock.enter();
+                long work = System.nanoTime();
+                sleep(40);
+                Spans.add(Spans.CHUNK, work, System.nanoTime());
+                FrameClock.exit();
+                long wait = System.nanoTime();
+                sleep(40);
+                Spans.add(Spans.SAVE, wait, System.nanoTime());
+                FrameClock.enter();
+                SpikeAttribution.Result r = SpikeAttribution.lastForTest();
+                check(r != null && r.spike() && r.frameMs() >= 78, "the 80 ms interval is the spike: " + r);
+                check(r.byCategory()[Spans.CHUNK] >= 35 && r.byCategory()[Spans.SAVE] >= 35, "work and wait are both named");
+                check(r.unexplainedMs() < 20, "unexplained is measured against the interval: " + r.unexplainedMs());
+                FrameClock.exit();
+            } finally {
+                FrameClock.on = was;
+            }
+        });
+    }
+
+    static void spansNeverThrow() {
+        review(() -> {
+            for (int i = 0; i < 256; i++) Spans.add(Spans.CHUNK, 0, 0);
+            Spans.add(99, 0, 1);
+            Spans.add(-1, 0, 1);
+            Spans.addOff(99, 0, 1);
+            SpikeAttribution.frame(0, 100_000_000L, 1_000, 1);
+        });
+    }
+
+    static void overflowIsExplained() {
+        review(() -> {
+            SpikeAttribution.thresholdsForTest(0, 1, 0);
+            for (int i = 0; i < 256; i++) Spans.add(Spans.CHUNK, 0, 0);
+            Spans.add(Spans.CHUNK, 0, 90_000_000L);
+            SpikeAttribution.frame(0, 100_000_000L, 1_000, 1);
+            check(Math.abs(SpikeAttribution.lastForTest().unexplainedMs() - 10) < 0.01, "unexplained " + SpikeAttribution.lastForTest().unexplainedMs());
+        });
+    }
+
+    static void droppedCountsOnceAndMissingSourcesAreNamed() {
+        review(() -> {
+            SpikeAttribution.thresholdsForTest(0, 1, 0);
+            for (int i = 0; i < 1100; i++) Spans.addOff(Spans.SAVE, 0, 1);
+            SpikeAttribution.frame(0, 100_000_000L, 1_000, 1);
+            check(SpikeAttribution.minuteLines().get(0).contains("76 dropped"), SpikeAttribution.minuteLines().get(0));
+            SpikeAttribution.frame(0, 100_000_000L, 61_000, 2);
+            String head = SpikeAttribution.minuteLines().get(0);
+            check(!head.contains("dropped"), "the next minute does not count them again: " + head);
+            check(head.contains("not measured: gl-upload (glCounters off)") && head.contains("context (spikeContext off)"), head);
+        });
+    }
+
+    static void nestedPathUpdateKeepsTheOuterSpan() {
+        review(() -> {
+            PathPatches.BehaviorUpdate.enter();
+            sleep(20);
+            PathPatches.BehaviorUpdate.enter();
+            PathPatches.BehaviorUpdate.exit();
+            PathPatches.BehaviorUpdate.exit();
+            var v = Spans.frameView();
+            check(v.count() == 1 && v.ends()[0] - v.starts()[0] >= 18_000_000L, "one span, the outer one: " + v.count());
+        });
+    }
+
+    static void autoSettleReadsTheRealQueue() {
+        var was = ChunkPacer.queueIsEmpty;
+        boolean on = ChunkPacer.guard.on;
+        try {
+            ChunkPacer.guard.on = false;
+            ChunkPacer.queueIsEmpty = () -> false;
+            check(!ChunkPacer.queueEmpty(), "waiting chunks are seen with pacing off");
+        } finally {
+            ChunkPacer.queueIsEmpty = was;
+            ChunkPacer.guard.on = on;
+        }
+    }
+
+    static void panRejectsNotANumber() {
+        for (String bad : new String[] {"NaN 0 1 0", "0 Infinity 1 0", "0 0 NaN 0", "0 0 1 Infinity"})
+            try {
+                ScenePan.parse(bad);
+                throw new AssertionError("accepted " + bad);
+            } catch (IllegalArgumentException expected) { }
     }
 
     static void contextLabelOnSpike() {

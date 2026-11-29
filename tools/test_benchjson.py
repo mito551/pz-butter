@@ -56,6 +56,10 @@ class BenchJsonTest(unittest.TestCase):
         self.assertEqual(frames["low1"], 50.0)
         self.assertEqual(frames["max"], 50.0)
 
+    def test_truncated_telemetry_row_is_ignored(self):
+        self.write("telemetry.csv", "epoch_ms,gc_pauses,heap_mb\n1000,2,100\n1001,4,300\n1002,9")
+        self.assertEqual(benchjson.telemetry(self.path("telemetry.csv"), None, None)["gc_pauses"], 3)
+
     def test_measure_window(self):
         rows = [(900 + i, i, 99.0) for i in range(10)]
         rows += [(1000 + i, 10 + i, 10.0) for i in range(90)]

@@ -14,16 +14,16 @@ public final class PathPatches {
     @Uses("spikeSpans")
     public static class BehaviorUpdate {
         public static long startNs;
+        public static int depth;   // both update overloads are hooked and one calls the other: only the outer pair counts
 
         @Patch.OnEnter
         public static void enter() {
-            if (!Threads.main() || !Spans.guard.on) return;
-            startNs = System.nanoTime();
+            if (Threads.main() && depth++ == 0) startNs = Spans.guard.on ? System.nanoTime() : 0;
         }
 
         @Patch.OnExit(suppress = Throwable.class, onThrowable = Throwable.class)
         public static void exit() {
-            if (!Threads.main() || !Spans.guard.on || startNs == 0) return;
+            if (!Threads.main() || depth == 0 || --depth > 0 || !Spans.guard.on || startNs == 0) return;
             try {
                 Spans.add(Spans.PATHFIND, startNs, System.nanoTime());
             } catch (Throwable t) {

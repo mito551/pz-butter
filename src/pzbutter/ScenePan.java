@@ -52,6 +52,7 @@ public final class ScenePan implements SceneDriver.Action {
             try {
                 double[] p = {Double.parseDouble(f[0]), Double.parseDouble(f[1]),
                         Double.parseDouble(f[2]), Double.parseDouble(f[3])};
+                for (double v : p) if (!Double.isFinite(v)) throw new IllegalArgumentException("line " + (i + 1) + ": not a finite number");
                 if (p[2] <= 0 || p[3] < 0) throw new IllegalArgumentException("line " + (i + 1) + ": bad zoom or time");
                 out.add(p);
             } catch (NumberFormatException e) {

@@ -51,6 +51,7 @@ public final class FrameClock {
             if (m != t) return;
             armed = true;
             frameStartNs = startNs = System.nanoTime();
+            if (havePrev) intervalEnded(startNs);
             if (CPU) startCpu = MX.getCurrentThreadCpuTime();
         } catch (Throwable t) { guard.fail(t); }
     }
@@ -76,7 +77,6 @@ public final class FrameClock {
             intervalMs = intervalNs / 1e6;
             stepMs = stepNs / 1e6;
             cpuMs = cpuNs / 1e6;
-            SpikeContext.onFrame(System.currentTimeMillis(), frameNo, intervalMs);
             LogSink s = log;
             if (s != null) {
                 long now = System.currentTimeMillis();
@@ -88,23 +88,33 @@ public final class FrameClock {
             FrameWindow.add(intervalNs);
             AllocGc.frameEnd();
             if (Telemetry.guard.on || StallCapture.guard.on) FrameGap.add(intervalNs, System.currentTimeMillis());
-            if (Spans.guard.on) {
-                long now = System.currentTimeMillis();
-                long minute = now / 60_000L;
-                if (minute != attrMinute) {
-                    attrMinute = minute;
-                    for (String line : SpikeAttribution.minuteLines()) {
-                        Log.say(line);
-                        if (Settings.frameLog) {
-                            java.nio.file.Path f = SpikeContext.spikesPath;
-                            if (f == null) f = Dirs.out("spikes.out").toPath();
-                            LogSink.append(f.toFile(), now + " " + line);
-                        }
+            if (Telemetry.jfr) Telemetry.jfrFrame(frameNo, intervalMs, cpuMs);
+        } catch (Throwable t) { Telemetry.guard.fail(t); }
+    }
+
+    /**
+     * The next frame's start closes the interval that began at the previous one: its work and the wait after it, which is
+     * what makes a frame a spike. The spans collected since the last call are exactly that window's.
+     */
+    private static void intervalEnded(long nowNs) {
+        try {
+            long ns = nowNs - prevStartNs;
+            long now = System.currentTimeMillis();
+            SpikeContext.onFrame(now, frameNo, ns / 1e6);
+            if (!Spans.guard.on) return;
+            long minute = now / 60_000L;
+            if (minute != attrMinute) {
+                attrMinute = minute;
+                for (String line : SpikeAttribution.minuteLines()) {
+                    Log.say(line);
+                    if (Settings.frameLog) {
+                        java.nio.file.Path f = SpikeContext.spikesPath;
+                        if (f == null) f = Dirs.out("spikes.out").toPath();
+                        LogSink.append(f.toFile(), now + " " + line);
                     }
                 }
-                SpikeAttribution.frame(frameStartNs, frameStartNs + stepNs, intervalNs, now, frameNo);
             }
-            if (Telemetry.jfr) Telemetry.jfrFrame(frameNo, intervalMs, cpuMs);
+            SpikeAttribution.frame(prevStartNs, nowNs, now, frameNo);
         } catch (Throwable t) { Telemetry.guard.fail(t); }
     }
 

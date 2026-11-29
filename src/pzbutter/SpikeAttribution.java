@@ -43,13 +43,8 @@ final class SpikeAttribution {
         return intervalMs > Math.max(floorMs, factor * medianMs);
     }
 
-    /** Main thread, every frame. Ends the frame's span collection. */
+    /** Main thread, once per frame interval: [startNs, endNs] decides the spike and takes the spans. Ends the span collection. */
     static void frame(long startNs, long endNs, long epochMs, long frameNo) {
-        frame(startNs, endNs, endNs - startNs, epochMs, frameNo);
-    }
-
-    /** intervalNs is the gap between frames; the spike decision uses it, the unexplained share uses the frame. */
-    static void frame(long startNs, long endNs, long intervalNs, long epochMs, long frameNo) {
         Spans.FrameView view = Spans.frameView();
         Spans.resetFrame();
         try {
@@ -63,8 +58,7 @@ final class SpikeAttribution {
                 java.util.Arrays.fill(minuteCategoryMs, 0);
                 java.util.Arrays.fill(minuteTopCause, 0);
                 overflowed = 0;
-                droppedSum = 0;
-                lastDropped = 0;
+                droppedSum = 0;   // lastDropped stays: Spans.dropped counts for the whole session
             }
 
             double frameMs = (endNs - startNs) / 1e6;
@@ -103,10 +97,9 @@ final class SpikeAttribution {
 
             int floor = floorOverride >= 0 ? floorOverride : Settings.num("spikeThresholdMs", 50, 1, 10_000);
             int factor = factorOverride >= 0 ? factorOverride : Settings.num("spikeMedianFactor", 3, 1, 10);
-            double intervalMs = intervalNs / 1e6;
             // the median (a copy and sort of 300 frames) only once the frame is past the floor: below it no median makes a spike
-            boolean spike = intervalMs > floor
-                    && isSpike(intervalMs, Double.isNaN(medianOverride) ? FrameWindow.last(300).p50Ms() : medianOverride, floor, factor);
+            boolean spike = frameMs > floor
+                    && isSpike(frameMs, Double.isNaN(medianOverride) ? FrameWindow.last(300).p50Ms() : medianOverride, floor, factor);
 
             int[] top = new int[TOP];
             double[] topMs = new double[TOP];
@@ -118,6 +111,8 @@ final class SpikeAttribution {
                     if (top[i] >= 0) topLabels[i] = labels[top[i]];
                 }
                 double covered = unionMs(startNs, endNs, view);
+                // spans past the frame's cap have a length but no times: they come off as a whole
+                for (long ns : view.overflowNs()) covered += ns / 1e6;
                 double unexplained = Math.max(0, frameMs - covered);
                 last = new Result(frameNo, frameMs, top, topMs, topLabels, byCategory, unexplained, true);
 
@@ -168,6 +163,11 @@ final class SpikeAttribution {
         if (overflowed > 0 || droppedSum > 0) {
             head.append(", ").append(overflowed).append(" overflowed, ").append(droppedSum).append(" dropped");
         }
+        List<String> missing = new ArrayList<>(3);
+        if (!GlCounts.guard.on) missing.add("gl-upload (glCounters off)");
+        if (!AllocGc.gcAvailable) missing.add("gc (telemetryLevel 0)");
+        if (!SpikeContext.guard.on) missing.add("context (spikeContext off)");
+        if (!missing.isEmpty()) head.append(", not measured: ").append(String.join(", ", missing));
         out.add(head.toString());
 
         Integer[] order = new Integer[Spans.N];
@@ -215,6 +215,7 @@ final class SpikeAttribution {
     }
 
     private static void emit(String line) {
+        if (lines.size() >= 256) lines.remove(0);   // read by tests only
         lines.add(line);
         Log.say(line);
         try {

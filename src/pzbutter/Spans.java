@@ -44,10 +44,8 @@ public final class Spans {
 
     static void init() { guard.arm(); }
 
-    public static long begin() { return guard.on ? System.nanoTime() : 0L; }
-
     public static void add(int category, long startNs, long endNs) {
-        if (!guard.on) return;
+        if (!guard.on || category < 0 || category >= N) return;   // called from hooks: never throws
         int i = count;
         if (i < FRAME_CAP) {
             int b = i * 3;
@@ -63,7 +61,7 @@ public final class Spans {
     }
 
     public static void addOff(int category, long startNs, long endNs) {
-        if (!guard.on) return;
+        if (!guard.on || category < 0 || category >= N) return;
         Ring r = mine.get();
         long claim = r.claim;
         int i = (int) (claim & RING_MASK);

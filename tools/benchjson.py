@@ -93,7 +93,7 @@ def telemetry(path, start, end):
         with open(path, newline="") as f:
             r = csv.reader(f)
             header = next(r)
-            rows = [dict(zip(header, row)) for row in r]
+            rows = [dict(zip(header, row)) for row in r if len(row) == len(header)]   # a cut-off last line is dropped
     except (OSError, StopIteration):
         return None
     rows = [row for row in rows
