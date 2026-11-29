@@ -101,6 +101,9 @@ public final class UpdateBatch {
     /** The filter with the key off: only a grappled, grappling or reanimated-player zombie stays on the game thread. */
     static boolean looseOk(boolean grappled, boolean grappling, boolean reanimatedPlayer) { return !grappled && !grappling && !reanimatedPlayer; }
 
+    /** Whatever the filter: PathFindBehavior2 is not safe on a worker (its path changes under it). */
+    static boolean stateAllowed(Object state) { return state != zombie.ai.states.PathFindState.instance(); }
+
     // ---- the bucket ----
 
     private static Slot[] slots = new Slot[0];
@@ -319,7 +322,7 @@ public final class UpdateBatch {
 
         private static boolean ok(zombie.characters.IsoZombie z) {
             try {
-                if (z.isFakeDead() || z.getBallisticsTarget() != null || z.isFalling()) return false;
+                if (z.isFakeDead() || z.getBallisticsTarget() != null || z.isFalling() || !stateAllowed(z.getCurrentState())) return false;
                 if (!safeStates) {
                     boolean gl = false, gd = false;
                     var g = z.getGrappleable();
