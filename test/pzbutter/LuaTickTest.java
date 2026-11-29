@@ -9,6 +9,9 @@ final class LuaTickTest {
         tickSpacesAtCap();
         tickNeverStale();
         tickCheapRunsEveryFrame();
+        tickStaleByTime();
+        tickCappedModsAlwaysSpaced();
+        tickCostSampledOneInFour();
         tickPinnedRunsEveryFrame();
         tickOffIsStock();
         tickResetsOnLuaReset();
@@ -105,6 +108,43 @@ final class LuaTickTest {
         LuaTick.callExit(); LuaTick.callExit(); LuaTick.eventExit();
         // handler ids are positions: no map keeps a one-shot closure alive
         for (int f = 0; f < 3; f++) { LuaTick.eventEnter(tick); LuaTick.callEnter(new Object(), false); LuaTick.callExit(); LuaTick.eventExit(); }
+    }
+
+    static void tickStaleByTime() {
+        LuaTick.configure(1, Set.of("OnTick"), 600, 20_000);   // 1 Hz: the spacing alone would wait a second
+        LuaTick.setFpsForTest(20);
+        LuaTick.frameEnd(1_000_000_000L);
+        LuaTick.due(0, 0, 1); LuaTick.ran(0, 0, 1_000_000);
+        long last = 1_000_000_000L, worst = 0;
+        for (long f = 2; f < 80; f++) {
+            long now = 1_000_000_000L + (f - 1) * 50_000_000L;   // 20 fps
+            LuaTick.frameEnd(now);
+            LuaTick.setFpsForTest(20);
+            if (LuaTick.due(0, 0, f)) { worst = Math.max(worst, now - last); last = now; LuaTick.ran(0, 0, 1_000_000); }
+        }
+        assert worst > 0 && worst <= 250_000_000L : "no handler waits past 250 ms: " + worst;
+    }
+
+    static void tickCappedModsAlwaysSpaced() {
+        LuaTick.configure(60, Set.of("OnTick"), 8, 20_000);
+        assert LuaTick.every(LuaTick.CAPPED | LuaTick.MEASURED, 100) == false : "a capped mod's cheap handler is spaced";
+        assert LuaTick.every(LuaTick.CAPPED | LuaTick.MEASURED | LuaTick.PINNED, 1_000_000) == false : "and a scanned one";
+        assert LuaTick.every(LuaTick.CAPPED | LuaTick.MEASURED | LuaTick.FORCED, 1_000_000) : "one pinned after an error is not";
+        assert LuaTick.every(LuaTick.CAPPED, 100) : "nor an unmeasured one";
+        assert LuaTick.every(LuaTick.MEASURED, 100) && !LuaTick.every(LuaTick.MEASURED, 1_000_000);
+    }
+
+    static void tickCostSampledOneInFour() {
+        LuaTick.configure(60, Set.of("OnTick"), 8, 20_000);
+        assert LuaTick.sample(0, 0) : "the first run is always measured";
+        LuaTick.ran(0, 0, 1_000_000);
+        int n = 0;
+        for (int i = 0; i < 400; i++) if (LuaTick.sample(0, 0)) n++;
+        assert n == 100 : n;
+        LuaTick.ran(0, 1, 1_000_000);
+        int a = 0, b = 0;   // two handlers taking turns: neither may take all the samples
+        for (int i = 0; i < 400; i++) { if (LuaTick.sample(0, 0)) a++; if (LuaTick.sample(0, 1)) b++; }
+        assert a == 100 && b == 100 : a + " " + b;
     }
 
     static void tickAlreadySkippedNotMeasured() {

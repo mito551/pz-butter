@@ -117,8 +117,6 @@ final class BakeRewrites {
                 cb.ifne(end[0]);
             } else if (clear[0] == 1 && sort[0] == 0 && call(e, "java/util/ArrayList", "sort")) {
                 sort[0]++;
-                cb.aload(2); cb.iload(1); cb.iload(3); cb.aload(9); cb.aload(6); cb.aload(7); cb.aload(8);
-                cb.invokestatic(to, "store", MethodTypeDesc.of(ConstantDescs.CD_void, CHUNK, ConstantDescs.CD_int, ConstantDescs.CD_int, al, list, list, list));
                 cb.labelBinding(end[0]);
             }
         };
@@ -641,6 +639,18 @@ final class BakeRewrites {
         };
         byte[] out = on(cf, loader, "zombie/core/skinnedmodel/model/Model", "SwapInstancedBasic", "(Lzombie/core/skinnedmodel/model/Model;I)Z", ct);
         return out != null && dbg[0] >= 1 && opt[0] >= 1 ? out : null;
+    }
+
+    // ---- cutawayFast ----
+
+    static final String CUT_LEVEL = "zombie/iso/fboRenderChunk/FBORenderCutaways$ChunkLevelData";
+
+    /** cutawayFast: ChunkLevelData gets the field that holds its Cutaways.Fast, in place of a map lookup per level. */
+    static byte[] cutawayField(byte[] classFile, ClassLoader loader) {
+        ClassModel m = java.lang.classfile.ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(CUT_LEVEL) || m.fields().stream().anyMatch(f -> f.fieldName().equalsString("pzb$cut"))) return null;
+        return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.endHandler(cb ->
+            cb.withField("pzb$cut", ConstantDescs.CD_Object, java.lang.classfile.ClassFile.ACC_PUBLIC | java.lang.classfile.ClassFile.ACC_TRANSIENT | java.lang.classfile.ClassFile.ACC_SYNTHETIC)));
     }
 
     // ---- atlasBatch ----

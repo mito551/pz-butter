@@ -382,6 +382,31 @@ final class BootRewrites {
     static final String INGAME = "zombie/gameStates/IngameState";
 
     /** E19 (2/3): IngameState.enter's UIManager.FadeIn(0.35) becomes BootFast.worldFadeIn. */
+    static final String MENU = "zombie/gameStates/MainScreenState";
+
+    /**
+     * noLoadFade (Plan 33 I2): MainScreenState.exit fades the menu to black over 250 ms. Full black at once, drawn three
+     * times, so queued menu frames are flushed before the menu video texture is freed; the fade loop then ends.
+     */
+    static byte[] noMenuFade(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(MENU)) return null;
+        int[] seen = new int[2];
+        java.lang.classfile.CodeTransform ct = (cb, e) -> {
+            if (e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.owner().asInternalName().equals("java/lang/Math") && i.name().equalsString("min")) {
+                cb.pop().pop().fconst_1(); seen[0]++; return;
+            }
+            cb.with(e);
+            if (e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.owner().asInternalName().equals(MENU) && i.name().equalsString("render")
+                && i.type().equalsString("()V")) {
+                for (int more = 0; more < 2; more++) cb.aload(0).invokevirtual(ClassDesc.ofInternalName(MENU), "render", MethodTypeDesc.of(ConstantDescs.CD_void));
+                seen[1]++;
+            }
+        };
+        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("exit") && x.methodType().equalsString("()V"), ct));
+        return seen[0] == 1 && seen[1] == 1 ? out : null;
+    }
+
     static byte[] noFade(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
         if (!m.thisClass().asInternalName().equals(INGAME)) return null;
@@ -397,6 +422,55 @@ final class BootRewrites {
         };
         byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("enter") && x.methodType().equalsString("()V"), ct));
         return seen[0] == 1 ? out : null;
+    }
+
+    /** E1 bootPump, Plan 33 I4 beat: FileSystemImpl's one ExecutorService.submit(Runnable) goes through BootFast.submit. */
+    static byte[] pumpSubmit(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals("zombie/fileSystem/FileSystemImpl")) return null;
+        ClassDesc bf = ClassDesc.of("pzbutter.BootFast"), service = ClassDesc.of("java.util.concurrent.ExecutorService"),
+            future = ClassDesc.of("java.util.concurrent.Future"), runnable = ClassDesc.of("java.lang.Runnable");
+        int[] seen = {0};
+        java.lang.classfile.CodeTransform ct = (cb, e) -> {
+            if (e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.owner().asInternalName().equals("java/util/concurrent/ExecutorService")
+                    && i.name().equalsString("submit") && i.type().equalsString("(Ljava/lang/Runnable;)Ljava/util/concurrent/Future;")) {
+                seen[0]++;
+                cb.invokestatic(bf, "submit", MethodTypeDesc.of(future, service, runnable));
+            } else cb.with(e);
+        };
+        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> true, ct));
+        return seen[0] == 1 ? out : null;
+    }
+
+    /**
+     * E19, Plan 33 I1: LightingJNI.update's store of lightingNeverDone (right after chunkLightingDone) goes through BootFast.litStore,
+     * which counts it; the counts start with the method and are judged before its first stateEndUpdate.
+     */
+    static byte[] litCount(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals("zombie/iso/LightingJNI")) return null;
+        ClassDesc bf = ClassDesc.of("pzbutter.BootFast");
+        MethodTypeDesc none = MethodTypeDesc.of(ConstantDescs.CD_void);
+        int[] seen = new int[3];   // starts, stores, passes
+        boolean[] done = {false};
+        java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
+            @Override public void atStart(java.lang.classfile.CodeBuilder cb) { seen[0]++; cb.invokestatic(bf, "litBegin", none); }
+            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) {
+                if (e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.name().equalsString("chunkLightingDone")) done[0] = true;
+                else if (done[0] && e instanceof java.lang.classfile.instruction.ArrayStoreInstruction a && a.opcode() == java.lang.classfile.Opcode.BASTORE) {
+                    done[0] = false;
+                    seen[1]++;
+                    cb.invokestatic(bf, "litStore", MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_boolean.arrayType(), ConstantDescs.CD_int, ConstantDescs.CD_boolean));
+                    return;
+                } else if (seen[2] == 0 && e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.name().equalsString("stateEndUpdate")) {
+                    seen[2]++;
+                    cb.invokestatic(bf, "litPass", none);
+                }
+                cb.with(e);
+            }
+        };
+        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("update") && x.methodType().equalsString("()V"), ct));
+        return seen[0] == 1 && seen[1] == 1 && seen[2] == 1 ? out : null;
     }
 
     /** E19 (3/3): GameWindow.logic ends the lighting boost after its pump. */

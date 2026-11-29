@@ -16,6 +16,35 @@ public final class ScriptComments {
 
     public static final Guard guard = new Guard("scriptParserFast");
 
+    /**
+     * {@code ScriptParser.parseTokens} without its second quadratic pass: stock cuts the string down to the text after each block;
+     * here {@code base} moves instead. The searches keep stock's positions relative to that cut, including a restart from its
+     * start after a search that found nothing, so the tokens are the same.
+     */
+    public static java.util.ArrayList<String> tokens(String s) {
+        java.util.ArrayList<String> out = new java.util.ArrayList<>();
+        int base = 0;
+        while (find(s, '}', base, 1) != -1) {
+            int depth = 0, open = 0, close = 0;
+            do {
+                open = find(s, '{', base, open + 1);
+                close = find(s, '}', base, close + 1);
+                if ((close < open && close != -1) || open == -1) { open = close; depth--; }
+                else { close = open; depth++; }
+            } while (depth > 0);
+            out.add(s.substring(base, base + open + 1).trim());
+            base += open + 1;
+        }
+        String rest = s.substring(base).trim();
+        if (!rest.isEmpty()) out.add(rest);
+        return out;
+    }
+
+    private static int find(String s, char c, int base, int from) {
+        int i = s.indexOf(c, base + from);
+        return i < 0 ? -1 : i - base;
+    }
+
     static void init() {
         guard.arm();
     }

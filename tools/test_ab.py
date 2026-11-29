@@ -97,6 +97,36 @@ mkdir -p "$out/run$(wc -l < '%s')"
         self.assertNotIn("arm on NOISY", text)
         self.assertIn("noisy boots (over 5000 swap-in pages): r1 (42000)", text)
 
+    def test_workersVoid(self):
+        off = "[PZButter] workers: off (zombie.characters.IsoGameCharacter loaded before the preload)\n"
+        on = "[PZButter] workers: active (38 classes, 4 scratch fields)\n"
+        self.assertEqual(ab.workers_void("frameThreads=4 animBonesParallel=true", off),
+                         "workers: off (zombie.characters.IsoGameCharacter loaded before the preload)")
+        self.assertIsNone(ab.workers_void("frameThreads=4", on))
+        self.assertIsNone(ab.workers_void("frameThreads=1", off))
+        self.assertIsNone(ab.workers_void("modWatchAsync=true", off))
+        self.assertEqual(ab.workers_void("frameThreads=8", ""), "no workers line")
+        self.assertIsNone(ab.workers_void("frameThreads=8 frameThreads=0", off), "the last key wins")
+
+    def test_voidRunsLeftOutOfStats(self):
+        record = {
+            "arms": [{"name": "off", "props": ""}, {"name": "on", "props": ""}],
+            "runs_per_arm": 2,
+            "order": ab.order_for(2),
+            "done": [
+                {"arm": "off", "dir": "r1", "p50_ms": 10.0},
+                {"arm": "on", "dir": "r2", "p50_ms": 5.0, "void": "workers: off (x)"},
+                {"arm": "on", "dir": "r3", "p50_ms": 9.0},
+                {"arm": "off", "dir": "r4", "p50_ms": 11.0},
+            ],
+        }
+        s = ab.summary(record)
+        self.assertEqual(s["arms"]["on"]["p50"]["n"], 1)
+        self.assertTrue(s["arms"]["on"]["short"])
+        text = ab.summary_text(record)
+        self.assertIn("VOID (1/2)", text)
+        self.assertIn("void runs (feature not applied): r2 (workers: off (x))", text)
+
     def test_bootFromMarks(self):
         marks = frames.read_marks(["mark jvm.start 1000", "mark menu.ready 39000"])
         self.assertEqual(ab.boot_seconds(marks), 38.0)

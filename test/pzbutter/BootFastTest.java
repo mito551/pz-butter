@@ -57,6 +57,7 @@ final class BootFastTest {
         noLoadingMpInert();
         noLoadingRewrites();
         lightingBoostEndsAt3s();
+        lightingBoostEndsWhenTheWorldIsLit();
         doParamTable();
         doParamRewrite();
         doParamSameFields();
@@ -415,6 +416,12 @@ final class BootFastTest {
             .filter(e -> e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.owner().asInternalName().equals("zombie/ui/ScreenFader")
                 && i.name().equalsString("update")).count();
         assert updates == 2 : "fader updates in render: " + updates;
+        byte[] menu = BootRewrites.noMenuFade(FastTest.bytes(BootRewrites.MENU + ".class"), cl);
+        assert menu != null && FastTransform.verifyError(menu, cl) == null : "noLoadFade verifies";
+        var exit = java.lang.classfile.ClassFile.of().parse(menu).methods().stream().filter(x -> x.methodName().equalsString("exit")).findFirst().orElseThrow().code().orElseThrow().elementList();
+        var called = exit.stream().filter(e -> e instanceof java.lang.classfile.instruction.InvokeInstruction).map(e -> ((java.lang.classfile.instruction.InvokeInstruction) e).name().stringValue()).toList();
+        assert java.util.Collections.frequency(called, "render") == 3 && !called.contains("min") : "three black frames, no timed fade: " + called;
+        assert BootRewrites.noMenuFade(FastTest.bytes(BootRewrites.INGAME + ".class"), cl) == null : "another class";
         byte[] b = BootRewrites.noFade(FastTest.bytes(BootRewrites.INGAME + ".class"), cl);
         assert b != null && ZombieMemoTest.verified(b);
         byte[] c = BootRewrites.noLoadTick(FastTest.bytes(BootRewrites.GW + ".class"), cl);
@@ -433,6 +440,34 @@ final class BootFastTest {
             BootFast.endBoost();
             assert zombie.core.PerformanceSettings.lightingFps == before;
         } finally { BootFast.mp = saved; BootFast.noLoad = false; }
+    }
+
+    /** The boost ends on the lighting pass that finds the world lit: nothing unlit and at least three quarters of the grid lit. */
+    static void lightingBoostEndsWhenTheWorldIsLit() {
+        assert BootFast.worldLit(169, 0, 13) && BootFast.worldLit(127, 0, 13) : "three quarters of 169";
+        assert !BootFast.worldLit(126, 0, 13) && !BootFast.worldLit(168, 1, 13) && !BootFast.worldLit(0, 0, 13) && !BootFast.worldLit(0, 0, 0);
+        int before = zombie.core.PerformanceSettings.lightingFps;
+        BootFast.noLoad = true;
+        var saved = BootFast.mp;
+        BootFast.mp = () -> false;
+        boolean[] never = new boolean[4];
+        try {
+            BootFast.worldFadeIn(0.35);
+            BootFast.litBegin();
+            BootFast.litStore(never, 1, true);
+            assert never[1] : "the game's flag is stored as before";
+            for (int i = 0; i < 2000; i++) BootFast.litStore(never, 0, false);
+            BootFast.litPass();
+            assert zombie.core.PerformanceSettings.lightingFps == 240 : "one chunk still unlit";
+            BootFast.litBegin();
+            for (int i = 0; i < 2000; i++) BootFast.litStore(never, 1, false);
+            BootFast.litPass();
+            assert !never[1] && zombie.core.PerformanceSettings.lightingFps == before : "lit: the boost ends in that pass";
+        } finally { BootFast.endBoost(); BootFast.mp = saved; BootFast.noLoad = false; }
+        var cl = ClassLoader.getSystemClassLoader();
+        byte[] out = BootRewrites.litCount(FastTest.bytes("zombie/iso/LightingJNI.class"), cl);
+        assert out != null && FastTransform.verifyError(out, cl) == null : "verifies";
+        assert BootRewrites.litCount(FastTest.bytes("zombie/GameWindow.class"), cl) == null;
     }
 
     static void warmupDistinctPairs() {

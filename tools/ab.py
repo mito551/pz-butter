@@ -119,6 +119,23 @@ def boot_swap(run_dir, marks):
     return (int(float(boot[-1]["pswpin"]) - float(boot[0]["pswpin"])), float(used) if used not in (None, "") else None)
 
 
+def workers_void(props, console):
+    """Why a run that asked for frame workers (frameThreads >= 2) is void, or None: its workers line does not say active."""
+    threads = 0
+    for kv in props.split():
+        if kv.startswith("frameThreads="):
+            try:
+                threads = int(kv.split("=", 1)[1])
+            except ValueError:
+                threads = 0
+    if threads < 2:
+        return None
+    m = re.search(r"\[PZButter\] (workers: .*)", console)
+    if not m:
+        return "no workers line"
+    return None if m.group(1).startswith("workers: active") else m.group(1).strip()
+
+
 def _noisy(run):
     return (run.get("boot_swapin") or 0) > NOISY_SWAPIN
 
@@ -133,7 +150,7 @@ def _overlap(a_runs, b_runs, key):
 
 def summary(record):
     names = [a["name"] for a in record["arms"]]
-    per = {a: [r for r in record["done"] if r["arm"] == a] for a in names}
+    per = {a: [r for r in record["done"] if r["arm"] == a and not r.get("void")] for a in names}
     out = {"arms": {}}
     for a in names:
         runs = per[a]
@@ -165,12 +182,18 @@ def summary_text(record):
         noisy = [r for r in record["done"] if r["arm"] == name and _noisy(r)]
         if noisy:
             short += " NOISY (%d/%d)" % (len(noisy), arm["runs"])
+        void = [r for r in record["done"] if r["arm"] == name and r.get("void")]
+        if void:
+            short += " VOID (%d/%d)" % (len(void), arm["runs"] + len(void))
         lines.append("arm %s%s: boot %s s; load %s s; p50 %s ms; p99 %s ms; 1%% low %s fps" % (
             name, short, _fmt(arm["boot"]), _fmt(arm["load"]), _fmt(arm["p50"]), _fmt(arm["p99"]), _fmt(arm["low1"])))
     noisy = [r for r in record["done"] if _noisy(r)]
     if noisy:
         lines.append("noisy boots (over %d swap-in pages): %s" % (
             NOISY_SWAPIN, ", ".join("%s (%d)" % (r.get("dir", "?"), r["boot_swapin"]) for r in noisy)))
+    void = [r for r in record["done"] if r.get("void")]
+    if void:
+        lines.append("void runs (feature not applied): %s" % ", ".join("%s (%s)" % (r.get("dir", "?"), r["void"]) for r in void))
     if s["overlap"] is None:
         lines.append("boot ranges: not comparable")
     elif s["overlap"]:
@@ -276,6 +299,7 @@ def main(argv=None):
             "p50_ms": prof["p50"] if prof else None,
             "p99_ms": prof["p99"] if prof else None,
             "low1_fps": prof["one_pct_low_fps"] if prof else None,
+            "void": workers_void(props, console),
         })
         _write_json(args.json, record)
         print("run %d/%d %s: %s" % (i + 1, len(record["order"]), arm_name, run_dir))

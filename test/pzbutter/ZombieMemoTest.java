@@ -46,6 +46,7 @@ final class ZombieMemoTest {
         ecsRewrites();
         surfaceWalkRewrite();
         zExtentsWidthLoopSame();
+        gridSquareDirectSame();
         typedMatchesParse();
         condRewrite();
         ragdollGateNeedsWrites();
@@ -350,20 +351,41 @@ final class ZombieMemoTest {
     }
 
     static void satEmptyWindow() {
-        ZombieMemo.ChunkSet s = new ZombieMemo.ChunkSet();
-        assert s.emptyWindow(0, 0, 4, 4) : "an empty table is empty everywhere";
-        s.add(5, 7); s.add(-3, 2); s.add(5, 7);
-        assert s.has(5, 7) && s.has(-3, 2) && !s.has(7, 5) && !s.has(0, 0);
-        assert !s.emptyWindow(3, 6, 6, 9) : "the window holds (5,7)";
-        assert s.emptyWindow(3, 6, 5, 9) : "x1 is exclusive";
-        assert s.emptyWindow(6, 0, 9, 9) && !s.emptyWindow(-4, 0, -2, 3);
-        for (int i = 0; i < 500; i++) s.add(i * 3, -i);   // grows
-        assert s.has(300, -100) && !s.has(301, -100) && s.has(5, 7);
-        s.clear();
-        assert s.emptyWindow(-1000, -1000, 1000, 1000);
+        java.util.Random r = new java.util.Random(6);
+        ZombieMemo.VehicleGrid g = new ZombieMemo.VehicleGrid();
+        g.build();
+        assert g.dense() && g.emptyWindow(-9, -9, 9, 9) && g.chunk(0, 0) == null : "no vehicle: empty everywhere";
+        for (int run = 0; run < 400; run++) {
+            g.clear();
+            int ox = r.nextInt(2000) - 1000, oy = r.nextInt(2000) - 1000, n = r.nextInt(40);
+            java.util.Map<Long, Object> brute = new java.util.HashMap<>();
+            for (int i = 0; i < n; i++) {
+                int x = ox + r.nextInt(25), y = oy + r.nextInt(25);
+                Object chunk = new Object();
+                g.add(x, y, chunk);
+                brute.putIfAbsent((long) x << 32 | (y & 0xffffffffL), chunk);   // the first added wins
+            }
+            g.build();
+            assert g.dense();
+            for (int q = 0; q < 60; q++) {
+                int x0 = ox - 8 + r.nextInt(36), y0 = oy - 8 + r.nextInt(36), x1 = x0 + r.nextInt(8), y1 = y0 + r.nextInt(8);
+                boolean empty = true;
+                for (int y = y0; y < y1; y++)
+                    for (int x = x0; x < x1; x++) {
+                        Object want = brute.get((long) x << 32 | (y & 0xffffffffL));
+                        assert g.chunk(x, y) == want : "chunk " + x + "," + y;
+                        if (want != null) empty = false;
+                    }
+                assert g.emptyWindow(x0, y0, x1, y1) == empty : "window run " + run;
+            }
+        }
+        g.clear();
+        g.add(0, 0, "a");
+        g.add(100000, 100000, "b");
+        g.build();
+        assert !g.dense() && !g.emptyWindow(5, 5, 9, 9) : "far apart: not built, the game is asked";
     }
 
-    /** The window arithmetic is the stock method's: ints from fastfloor, truncating division, ceil of a float quotient, plus one. */
     static void satWindowMatchesStock() {
         java.util.Random r = new java.util.Random(5);
         for (int i = 0; i < 100000; i++) {
@@ -381,6 +403,7 @@ final class ZombieMemoTest {
         byte[] tr = ZombieRewrites.nearVehicle(orig, ClassLoader.getSystemClassLoader());
         assert tr != null && verified(tr);
         assert count(tr, "pzbutter/ZombiePatches.nearVehicleEmpty") == 2 : "both methods";
+        assert count(tr, "pzbutter/ZombiePatches.vehicleChunk") == 2 && count(tr, "zombie/iso/IsoCell.getChunk") == 0 : "both loops' lookups";
         assert ZombieRewrites.nearVehicle(tr, ClassLoader.getSystemClassLoader()) == null : "already rewritten";
         assert ZombieRewrites.nearVehicle(FastTest.bytes("zombie/characters/IsoZombie.class"), ClassLoader.getSystemClassLoader()) == null;
     }
@@ -406,7 +429,7 @@ final class ZombieMemoTest {
         for (int i = 0; i < 100000; i++) {
             float extX = 1 + r.nextFloat() * 3, extZ = 2 + r.nextFloat() * 6, comX = r.nextFloat() - 0.5f, comZ = r.nextFloat() - 0.5f;
             float hx = extX * 0.5f + comX, hz = extZ * 0.5f + comZ;   // the game's box half sizes (centre-of-mass offset included)
-            float rad = ZombieMemo.vehicleRadius(extX, extZ, comX, comZ);
+            float rad = ZombieMemo.vehicleRadius(new org.joml.Vector3f(extX, 0, extZ), new org.joml.Vector3f(comX, 0, comZ));
             float cx = r.nextFloat() * 20, cy = r.nextFloat() * 20, ax = r.nextFloat() * 20, ay = r.nextFloat() * 20, bx = r.nextFloat() * 20, by = r.nextFloat() * 20;
             if (ZombieMemo.circleMissesSegment(cx, cy, rad, ax, ay, bx, by)) {
                 rejects++;
@@ -519,6 +542,91 @@ final class ZombieMemoTest {
             : "the one forEachEntry call in initSurface is gone";
         assert ZombieRewrites.surfaceWalk(tr, ClassLoader.getSystemClassLoader()) == null : "already rewritten (no lambda call left to replace)";
         assert ZombieRewrites.surfaceWalk(FastTest.bytes("zombie/characters/IsoZombie.class"), ClassLoader.getSystemClassLoader()) == null;
+    }
+
+    /** chunkMapFast (E8): the rewritten getGridSquareDirect answers as the game's own for every square in and around a fixture map. */
+    static void gridSquareDirectSame() {
+        byte[] orig = FastTest.bytes("zombie/iso/IsoChunkMap.class");
+        var cl = ClassLoader.getSystemClassLoader();
+        byte[] tr = ZombieRewrites.gridDirect(orig, cl);
+        assert tr != null && verified(tr);
+        var calls = java.lang.classfile.ClassFile.of().parse(tr).methods().stream().filter(m -> m.methodName().equalsString("getGridSquareDirect"))
+            .flatMap(m -> m.code().get().elementList().stream()).filter(e -> e instanceof java.lang.classfile.instruction.InvokeInstruction).count();
+        assert calls == 0 : "no helper left: " + calls;
+        assert ZombieRewrites.gridDirect(tr, cl) == null : "already rewritten";
+        assert ZombieRewrites.gridDirect(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null;
+        try {
+            var fast = new ClassLoader(cl) {
+                @Override protected Class<?> loadClass(String n, boolean resolve) throws ClassNotFoundException {
+                    if (!n.equals("zombie.iso.IsoChunkMap")) return super.loadClass(n, resolve);
+                    Class<?> c = findLoadedClass(n);
+                    return c != null ? c : defineClass(n, tr, 0, tr.length);
+                }
+            }.loadClass("zombie.iso.IsoChunkMap");
+            var uf = Class.forName("sun.misc.Unsafe").getDeclaredField("theUnsafe");
+            uf.setAccessible(true);
+            sun.misc.Unsafe u = (sun.misc.Unsafe) uf.get(null);
+            final int w = 3, tiles = w * 8;
+            var chunks = new zombie.iso.IsoChunk[w * w];
+            java.util.Random r = new java.util.Random(3);
+            for (int i = 0; i < chunks.length; i++) {
+                if (i == 4) continue;                                   // a hole in the map
+                var c = (zombie.iso.IsoChunk) u.allocateInstance(zombie.iso.IsoChunk.class);
+                c.loaded = i != 7;                                      // one chunk not loaded yet
+                c.minLevel = -(i % 3);
+                c.maxLevel = i % 4;
+                // one level row fewer than the range on one chunk: stock's index guard
+                c.squares = new zombie.iso.IsoGridSquare[c.maxLevel - c.minLevel + 1 - (i == 2 ? 1 : 0)][64];
+                for (var level : c.squares)
+                    for (int k = 0; k < 64; k++)
+                        if (r.nextInt(8) != 0) level[k] = (zombie.iso.IsoGridSquare) u.allocateInstance(zombie.iso.IsoGridSquare.class);
+                chunks[i] = c;
+            }
+            Object[] maps = new Object[2];
+            java.lang.reflect.Method[] get = new java.lang.reflect.Method[2];
+            Class<?>[] types = {zombie.iso.IsoChunkMap.class, fast};
+            var savedWidth = new int[2];
+            for (int t = 0; t < 2; t++) {
+                maps[t] = u.allocateInstance(types[t]);
+                for (var e : new String[][] {{"chunkGridWidth", "" + w}, {"chunkWidthInTiles", "" + tiles}}) {
+                    var f = types[t].getDeclaredField(e[0]);
+                    f.setAccessible(true);
+                    if (t == 0) savedWidth[e[0].equals("chunkGridWidth") ? 0 : 1] = f.getInt(null);
+                    f.setInt(null, Integer.parseInt(e[1]));
+                }
+                get[t] = types[t].getMethod("getGridSquareDirect", int.class, int.class, int.class);
+            }
+            try {
+                for (boolean a : new boolean[] {true, false}) {
+                    for (int t = 0; t < 2; t++) {
+                        for (String n : new String[] {"chunksSwapA", "chunksSwapB"}) {
+                            var f = types[t].getDeclaredField(n);
+                            f.setAccessible(true);
+                            f.set(maps[t], n.endsWith("A") == a ? chunks : new zombie.iso.IsoChunk[w * w]);
+                        }
+                        var f = types[t].getDeclaredField("readBufferA");
+                        f.setAccessible(true);
+                        f.setBoolean(maps[t], a);
+                    }
+                    int found = 0;
+                    for (int x = -9; x < tiles + 9; x++)
+                        for (int y = -9; y < tiles + 9; y++)
+                            for (int z : new int[] {Integer.MIN_VALUE, -33, -32, -3, -2, -1, 0, 1, 2, 3, 4, 31, 32, Integer.MAX_VALUE}) {
+                                Object want = get[0].invoke(maps[0], x, y, z), got = get[1].invoke(maps[1], x, y, z);
+                                assert want == got : x + "," + y + "," + z + " " + want + " vs " + got;
+                                if (want != null) found++;
+                            }
+                    assert found > 500 : "the fixture reaches squares: " + found;
+                }
+            } finally {
+                int i = 0;
+                for (String n : new String[] {"chunkGridWidth", "chunkWidthInTiles"}) {
+                    var f = zombie.iso.IsoChunkMap.class.getDeclaredField(n);
+                    f.setAccessible(true);
+                    f.setInt(null, savedWidth[i++]);
+                }
+            }
+        } catch (ReflectiveOperationException e) { throw new AssertionError(e); }
     }
 
     static void zExtentsWidthLoopSame() {

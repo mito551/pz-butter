@@ -6,6 +6,46 @@ import static pzbutter.SelfTest.write;
 final class DeliveryTest {
     private DeliveryTest() {}
 
+    /** Plan 33 F4: the sleep settles where the p10 slack meets the target, never past the free idle or 0.8 of the interval. */
+    private static void sleepLoop() {
+        long iv = 16_666_667L, target = SleepLoop.TARGET_NS;
+        // a plant whose slack shrinks as we sleep: 6 ms of slack at no sleep
+        SleepLoop l = new SleepLoop();
+        for (int i = 0; i < 640; i++) l.frame(Math.max(0, 6_000_000L - l.sleepNs()), 8_000_000L, iv);
+        assert Math.abs(l.sleepNs() - (6_000_000L - target)) < 1_000 : "converges: " + l.sleepNs();
+        // less slack than the target: it backs off to nothing
+        for (int i = 0; i < 640; i++) l.frame(0, 0, iv);
+        assert l.sleepNs() == 0 : "backs off: " + l.sleepNs();
+        // no free idle: it never starts sleeping
+        SleepLoop busy = new SleepLoop();
+        for (int i = 0; i < 640; i++) busy.frame(6_000_000L, 0, iv);
+        assert busy.sleepNs() == 0 : "no idle, no sleep";
+        // growth per step is at most the p10 idle; the first step comes after a full window
+        SleepLoop slow = new SleepLoop();
+        for (int i = 0; i < SleepLoop.WINDOW - 1; i++) slow.frame(9_000_000L, 1_000_000L, iv);
+        assert slow.sleepNs() == 0;
+        slow.frame(9_000_000L, 1_000_000L, iv);
+        assert slow.sleepNs() == 1_000_000L : "grows by the idle: " + slow.sleepNs();
+        // the load goes up (no idle left): the sleep is gone within a window and a few steps, not after seconds
+        SleepLoop loaded = new SleepLoop();
+        for (int i = 0; i < 640; i++) loaded.frame(14_000_000L, 16_000_000L, iv);
+        assert loaded.sleepNs() > 10_000_000L;
+        for (int i = 0; i < 256; i++) loaded.frame(0, 0, iv);
+        assert loaded.sleepNs() < 100_000L : "cut when idle is gone: " + loaded.sleepNs();
+        // a few long slacks do not move a p10
+        SleepLoop spiky = new SleepLoop();
+        for (int i = 0; i < 640; i++) spiky.frame(i % 2 == 0 ? 0 : 9_000_000L, 8_000_000L, iv);
+        assert spiky.sleepNs() == 0 : "p10, not the mean";
+        // cap, and one drain while the queue stays full
+        SleepLoop full = new SleepLoop();
+        long drains = 0;
+        for (int i = 0; i < 1280; i++) { full.frame(20_000_000L, 20_000_000L, iv); if (full.takeDrainNs() > 0) drains++; }
+        assert drains == 1 : "drained once: " + drains;
+        assert full.sleepNs() == iv * 8 / 10 : "capped";
+        assert Reflex.floor(Long.MAX_VALUE, 300_000L) == 300_000L && Reflex.floor(300_000L, 100_000L) == 100_000L;
+        assert Reflex.floor(100_000L, 4_196_000L) == 101_000L : "the floor creeps up";
+    }
+
     static void run() {
         settingsKeysOffByDefault();
         settingsUpgradeAddsMissingKeys();
@@ -43,6 +83,7 @@ final class DeliveryTest {
         gateBounded();
         paceFollowsP95();
         paceIgnoresSpike();
+        paceNewCapStartsOver();
         paceCappedAndMargin();
         holdLateFrameNotHeld();
         holdUncappedNone();
@@ -277,10 +318,7 @@ final class DeliveryTest {
 
     // the extra delay is taken once per frame, when the frame is due, not on every limiter pass
     static void reflexOncePerFrame() {
-        assert Reflex.extraFor(41, 40, 3_000_000L, 0) == 3_000_000L;
-        assert Reflex.extraFor(41, 41, 3_000_000L, 0) == 0;          // already taken for frame 41
-        assert Reflex.extraFor(42, 41, 3_000_000L, 500_000L) == 0;   // not due yet
-        assert Reflex.extraFor(42, 41, 0, 0) == 0;
+        sleepLoop();
     }
 
     static void reflexBoostParse() {
@@ -333,43 +371,51 @@ final class DeliveryTest {
 
 
 
-    // one second of frames ready 5 ms after their start: the hold becomes 5 ms (none before that)
-    static void paceFollowsP95() {
-        SwapHold.Learner l = new SwapHold.Learner(PACE);
-        long t = 1_000_000_000L;
-        for (int i = 0; i < 60; i++) l.observe(5_000_000L, t + i * P60, P60);
-        assert l.holdNs() == 0 : l.holdNs();
-        l.observe(5_000_000L, t + 60 * P60 + 1_000, P60);
-        assert l.holdNs() == 5_000_000L : l.holdNs();
+    static final long SLACK = SwapHold.Learner.SLACK_NS;
+
+    static SwapHold.Learner paced(SwapHold.Config c, int frames, java.util.function.IntToLongFunction ready) {
+        SwapHold.Learner l = new SwapHold.Learner(c);
+        for (int i = 0; i < frames; i++) l.observe(ready.applyAsLong(i), P60);
+        return l;
     }
 
-    // a single 40 ms frame among 61 doesn't move the hold (no raise on one late frame)
+    // frames ready 5 ms after their start: no hold before 30 of them, then 5 ms plus the slack; the window slides
+    static void paceFollowsP95() {
+        assert paced(PACE, 29, i -> 5_000_000L).holdNs() == 0;
+        SwapHold.Learner l = paced(PACE, 30, i -> 5_000_000L);
+        assert l.holdNs() == 5_000_000L + SLACK : l.holdNs();
+        for (int i = 0; i < 120; i++) l.observe(8_000_000L, P60);
+        assert l.holdNs() == 8_000_000L + SLACK : "the old frames left the window: " + l.holdNs();
+    }
+
+    // a raised cap starts a new window: no hold made of the old cap's frames
+    static void paceNewCapStartsOver() {
+        SwapHold.Learner l = paced(PACE, 60, i -> 15_000_000L);
+        l.observe(3_000_000L, P240);
+        assert l.holdNs() == 0 : l.holdNs();
+        for (int i = 0; i < 29; i++) l.observe(3_000_000L, P240);
+        assert l.holdNs() == 3_000_000L + SLACK : l.holdNs();
+    }
+
+    // a single 40 ms frame doesn't move the hold (no raise on one late frame)
     static void paceIgnoresSpike() {
-        SwapHold.Learner l = new SwapHold.Learner(PACE);
-        long t = 1_000_000_000L;
-        for (int i = 0; i < 61; i++) l.observe(i == 30 ? 40_000_000L : 5_000_000L, t + i * P60 + (i == 60 ? 1_000 : 0), P60);
-        assert l.holdNs() == 5_000_000L : l.holdNs();
+        SwapHold.Learner l = paced(PACE, 60, i -> i == 20 ? 40_000_000L : 5_000_000L);
+        assert l.holdNs() == 5_000_000L + SLACK : l.holdNs();
     }
 
     // never more than presentPacingMaxPct of a frame (100 %: one frame); the margin is added on top of the p95
     static void paceCappedAndMargin() {
-        SwapHold.Learner l = new SwapHold.Learner(PACE);
-        long t = 1_000_000_000L;
-        for (int i = 0; i < 61; i++) l.observe(30_000_000L, t + i * P60 + (i == 60 ? 1_000 : 0), P60);
-        assert l.holdNs() == P60 : l.holdNs();
-        SwapHold.Learner m = new SwapHold.Learner(new SwapHold.Config(100, 10));
-        for (int i = 0; i < 61; i++) m.observe(5_000_000L, t + i * P60 + (i == 60 ? 1_000 : 0), P60);
-        assert m.holdNs() == 5_000_000L + P60 / 10 : m.holdNs();
+        assert paced(PACE, 30, i -> 30_000_000L).holdNs() == P60;
+        SwapHold.Learner m = paced(new SwapHold.Config(100, 10), 30, i -> 5_000_000L);
+        assert m.holdNs() == 5_000_000L + SLACK + P60 / 10 : m.holdNs();
     }
 
-    // with a 5 ms hold: a frame ready at 8 ms is swapped at once, one ready at 2 ms waits 3 ms
+    // with a 5.2 ms hold: a frame ready at 8 ms is swapped at once, one ready at 2 ms waits 3.2 ms
     static void holdLateFrameNotHeld() {
-        SwapHold.Learner l = new SwapHold.Learner(PACE);
-        long t = 1_000_000_000L;
-        for (int i = 0; i < 61; i++) l.observe(5_000_000L, t + i * P60 + (i == 60 ? 1_000 : 0), P60);
-        long s = 2_100_000_000L;   // within the second after the last update: the hold stays 5 ms
+        SwapHold.Learner l = paced(PACE, 30, i -> 5_000_000L);
+        long s = 2_100_000_000L;
         assert SwapHold.holdWaitNs(s + 8_000_000L, s, P60, 60, l, PACE) == 0;
-        assert SwapHold.holdWaitNs(s + 2_000_000L, s, P60, 60, l, PACE) == 3_000_000L;
+        assert SwapHold.holdWaitNs(s + 2_000_000L, s, P60, 60, l, PACE) == 3_000_000L + SLACK;
     }
 
     static void holdUncappedNone() {

@@ -95,15 +95,33 @@ final class InputLatch {
     /** The longest the game thread waits for a fresh poll: an eighth of a frame, at most 2 ms (0.5 ms uncapped). */
     static long waitBoundNs(long periodNs) { return periodNs <= 0 ? 500_000L : Math.min(WAIT_MAX_NS, periodNs / 8); }
 
-    /** Game thread: wait (at most maxNs) until the render thread has served the request. */
+    static final long SPIN_MAX_NS = 1_500_000L, SPIN_START_NS = 200_000L;
+    static long spinNs = SPIN_START_NS;   // game thread: the learned p90 of how long a requested poll takes to be served
+    static long parks;
+
+    /** A running 90th percentile: up nine steps for every one down, so it settles where one sample in ten is above it. */
+    static long p90Step(long estimate, long sample) {
+        long step = Math.max(2_000L, estimate / 64);
+        long next = sample > estimate ? estimate + step * 9 / 10 : estimate - step / 10;
+        return Math.max(0, Math.min(SPIN_MAX_NS, next));
+    }
+
+    /**
+     * Game thread: wait (at most maxNs) until the render thread has served the request. Spins for the usual service time first: a park
+     * and wake-up costs about as much again, notably under Proton.
+     */
     static void awaitServed(long maxNs) {
-        long deadline = System.nanoTime() + maxNs;
+        long start = System.nanoTime(), deadline = start + maxNs, spinUntil = start + Math.min(spinNs, maxNs);
         long want = requested;
+        while (served < want && renderIdle && System.nanoTime() < spinUntil) Thread.onSpinWait();
         while (served < want && renderIdle) {
             long left = deadline - System.nanoTime();
-            if (left <= 0) return;
+            if (left <= 0) break;
+            parks++;
             waitServed.park(left);
         }
+        if (served >= want) spinNs = p90Step(spinNs, System.nanoTime() - start);
+        else if (renderIdle) spinNs = p90Step(spinNs, maxNs);   // not served in time: it takes at least that long
     }
 
     /** Render thread: is a request waiting? */

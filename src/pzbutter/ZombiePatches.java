@@ -265,7 +265,7 @@ public final class ZombiePatches {
             zombie.characters.IsoPlayer p = (zombie.characters.IsoPlayer) player;
             java.util.Stack<zombie.iso.IsoMovingObject> s = p.getLastSpotted();
             if (s != null && !(s instanceof SpottedStack)) {
-                p.setLastSpotted(new SpottedStack<>(s));
+                p.setLastSpotted(new SpottedStack<>(s, p.getPlayerNum()));
                 if (losSwaps++ < 8) Log.say("playerLosFast: player " + p.getPlayerNum() + " swapped");
             }
         } catch (Throwable t) { losGuard.fail(t); }
@@ -389,7 +389,7 @@ public final class ZombiePatches {
             }
         }
         boolean timing = EntityTiming.on();
-        boolean stream = ChunkPacer.guard.on || VehicleFixes.animGuard.on || RecalcMemo.guard.on || StreamWake.timing || StreamWake.guard.on;
+        boolean stream = StreamPatches.wanted();
         if (!timing && !ZombieStats.guard.on && !stream) return;
         if (!Threads.main()) return;
         long now = System.nanoTime();
@@ -830,7 +830,7 @@ public final class ZombiePatches {
         if (!ZombieMemo.nearGuard.on) return false;
         try {
             if (zombie.network.GameServer.server || !Threads.main()) return false;
-            ZombieMemo.ChunkSet set = ZombieMemo.VEHICLE_CHUNKS;
+            ZombieMemo.VehicleGrid set = ZombieMemo.VEHICLE_CHUNKS;
             long frame = zombie.MovingObjectUpdateScheduler.instance.getFrameCounter();
             zombie.iso.IsoCell cell = zombie.iso.IsoWorld.instance.currentCell;
             if (set.frame != frame || set.cell != cell) {   // a new world (cell) never reuses the old table, whatever the frame counter says
@@ -838,13 +838,29 @@ public final class ZombiePatches {
                 for (int i = 0; i < zombie.characters.IsoPlayer.numPlayers; i++) {
                     zombie.iso.IsoChunkMap map = cell.getChunkMap(i);
                     if (map.ignore) continue;
-                    for (zombie.iso.IsoChunk ch : map.getChunks()) if (ch != null && !ch.vehicles.isEmpty()) set.add(ch.wx, ch.wy);
+                    for (zombie.iso.IsoChunk ch : map.getChunks()) if (ch != null && !ch.vehicles.isEmpty()) set.add(ch.wx, ch.wy, ch);
                 }
+                set.build();
                 set.frame = frame; set.cell = cell;
             }
             float x = c.getX(), y = c.getY();
             return set.emptyWindow(ZombieMemo.winLo(x, r), ZombieMemo.winLo(y, r), ZombieMemo.winHi(x, r), ZombieMemo.winHi(y, r));
         } catch (Throwable t) { ZombieMemo.nearGuard.fail(t); return false; }
+    }
+
+    /**
+     * Stands where those two loops called {@code cell.getChunk(x, y)}; they read only the chunk's vehicle list, so a chunk without a
+     * vehicle can come back null. The game's own checks run on what is left. The grid is this frame's, built by nearVehicleEmpty.
+     */
+    public static zombie.iso.IsoChunk vehicleChunk(zombie.iso.IsoCell cell, int cx, int cy) {
+        if (ZombieMemo.nearGuard.on && Threads.main()) {
+            try {
+                ZombieMemo.VehicleGrid g = ZombieMemo.VEHICLE_CHUNKS;
+                if (g.dense() && g.cell == cell && g.frame == zombie.MovingObjectUpdateScheduler.instance.getFrameCounter())
+                    return (zombie.iso.IsoChunk) g.chunk(cx, cy);
+            } catch (Throwable t) { ZombieMemo.nearGuard.fail(t); }
+        }
+        return cell.getChunk(cx, cy);
     }
 
     // ---- vehicleCull (B12) ----
@@ -859,7 +875,7 @@ public final class ZombiePatches {
             zombie.scripting.objects.VehicleScript sc = v.getScript();
             if (sc == null) return false;
             org.joml.Vector3f e = sc.getExtents(), c = sc.getCenterOfMassOffset();
-            return ZombieMemo.circleMissesSegment(v.getX(), v.getY(), ZombieMemo.vehicleRadius(e.x, e.z, c.x, c.z), ax, ay, bx, by);
+            return ZombieMemo.circleMissesSegment(v.getX(), v.getY(), ZombieMemo.vehicleRadius(e, c), ax, ay, bx, by);
         } catch (Throwable t) { ZombieMemo.vehicleGuard.fail(t); return false; }
     }
 

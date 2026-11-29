@@ -76,6 +76,7 @@ final class ZbAccess {
             int n = retransform(inst);
             secondPass = false;
             Log.say("patches: re-applied to " + n + " more classes at the first frame (" + (System.nanoTime() - t0) / 1_000_000 + " ms)");
+            WovenJar.atFirstFrame();   // devWovenDump / devWovenUse
         } catch (Throwable t) {
             Log.say("patches: second pass failed: " + t);
         }

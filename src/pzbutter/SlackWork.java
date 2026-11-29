@@ -106,5 +106,11 @@ final class SlackWork {
         }
 
         long estimate() { return (long) Math.max(mean, peak); }
+
+        long mean() { return (long) mean; }
+
+        boolean seen() { return seen; }
+
+        void forget() { mean = peak = 0; seen = false; }
     }
 }

@@ -1,9 +1,11 @@
 package pzbutter;
 
+import zombie.iso.IsoCamera;
 import zombie.iso.IsoChunk;
 import zombie.iso.IsoGridSquare;
 import zombie.iso.IsoObject;
 import zombie.iso.fboRenderChunk.FBORenderChunk;
+import zombie.iso.fboRenderChunk.FBORenderLevels;
 import zombie.iso.fboRenderChunk.ObjectRenderLayer;
 import me.zed_0xff.zombie_buddy.Patch;
 
@@ -71,6 +73,47 @@ public final class ChunkPatches {
         catch (Throwable t) { mipGuard.fail(t); }
     }
 
+    /** FBORenderChunk.endRenderThread exit: bakeBudgetFence's fence behind the bake. */
+    public static void onBakeDone() {
+        if (GpuTimer.guard.on) try { GpuTimer.bakeEnd(); } catch (Throwable t) { GpuTimer.guard.fail(t); }
+        if (!BakeFence.guard.on) return;
+        try { BakeFence.bakeDone(); }
+        catch (Throwable t) { BakeFence.guard.fail(t); }
+    }
+
+    /** FBORenderChunk.beginRenderThread entry: the GPU timer's bake start (bakeBudgetPriced). */
+    public static void onBakeStart() {
+        if (!GpuTimer.guard.on) return;
+        try { GpuTimer.bakeBegin(); }
+        catch (Throwable t) { GpuTimer.guard.fail(t); }
+    }
+
+    /** FBORenderChunkManager.beginRenderChunkLevel exit, when it started a bake / endRenderChunkLevel entry: the bake's sprite count. */
+    public static void onBakeSprites(IsoChunk chunk, int level, boolean start) {
+        if (!BakeHold.pricedOn || !holdGuard.on) return;
+        try {
+            FBORenderLevels levels = chunk.getRenderLevels(IsoCamera.frameState.playerIndex);
+            if (level != (start ? levels.getMinLevel(level) : levels.getMaxLevel(level))) return;
+            int p = IsoCamera.frameState.playerIndex, n = zombie.core.SpriteRenderer.instance.states.getPopulatingActiveState().numSprites;
+            if (start) BakeHold.bakeStarted(chunk, p, level, n);
+            else BakeHold.bakeEnded(chunk, p, level, n);
+        } catch (Throwable t) { holdGuard.fail(t); }
+    }
+
+    @Patch(className = "zombie.iso.fboRenderChunk.FBORenderChunk", methodName = "beginRenderThread")
+    @Uses({"bakeBudgetPriced"})
+    public static class BakeStart {
+        @Patch.OnEnter
+        public static void enter() { onBakeStart(); }
+    }
+
+    @Patch(className = "zombie.iso.fboRenderChunk.FBORenderChunkManager", methodName = "endRenderChunkLevel")
+    @Uses({"bakeBudgetPriced"})
+    public static class BakeSprites {
+        @Patch.OnEnter
+        public static void enter(@Patch.Argument(0) IsoChunk chunk, @Patch.Argument(1) int level) { onBakeSprites(chunk, level, false); }
+    }
+
     /** FBORenderCell.calculateObjectRenderLayer exit: the layer to use; the stock answer when the key is off or on failure. */
     public static ObjectRenderLayer onObjectLayer(IsoObject obj, ObjectRenderLayer stock) {
         if (!translucentGuard.on) return stock;
@@ -125,6 +168,10 @@ public final class ChunkPatches {
             try { ChunkTrees.baking(chunk, level, zoom); }
             catch (Throwable t) { treeRateGuard.fail(t); }
         }
+        if (!held && TreeLazy.on) {
+            try { TreeLazy.baking(chunk, level, zombie.iso.IsoCamera.frameState.playerIndex); }
+            catch (Throwable t) { TreeLazy.on = false; }
+        }
         return held;
     }
 
@@ -133,6 +180,22 @@ public final class ChunkPatches {
         if (!holdGuard.on) return false;
         try { return BakeHold.prepareHeld(p, chunk, level); }
         catch (Throwable t) { holdGuard.fail(t); return false; }
+    }
+
+    /** FBORenderCell.renderOneLevel entry: true leaves out a never-drawn level that waits for its place in bakeArrivalQuota. */
+    public static boolean onLevelDraw(IsoChunk chunk, int level) {
+        if (!holdGuard.on || !FrameClock.on) return false;
+        try {
+            BakeHold.arrivalHookSeen = true;
+            return BakeHold.arrivalHeld(chunk, IsoCamera.frameState.playerIndex, level, FrameClock.frameNo);
+        } catch (Throwable t) { holdGuard.fail(t); return false; }
+    }
+
+    @Patch(className = "zombie.iso.fboRenderChunk.FBORenderCell", methodName = "renderOneLevel")
+    @Uses({"bakeScheduler"})
+    public static class ArrivalDraw {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.Argument(0) IsoChunk chunk, @Patch.Argument(1) int level) { return onLevelDraw(chunk, level); }
     }
 
     /**
@@ -169,10 +232,13 @@ public final class ChunkPatches {
     }
 
     @Patch(className = "zombie.iso.fboRenderChunk.FBORenderChunk", methodName = "endRenderThread")
-    @Uses({"bakeMipLevels"})
+    @Uses({"bakeMipLevels", "bakeBudgetFence", "bakeBudgetPriced", "telemetryLevel"})
     public static class BakeMips {
         @Patch.OnEnter
         public static void enter(@Patch.This Object self) { onEndRenderThread(self); }
+
+        @Patch.OnExit
+        public static void exit() { onBakeDone(); }
     }
 
     @Patch(className = "zombie.iso.fboRenderChunk.FBORenderCell", methodName = "isTreeRenderedEveryFrame")
@@ -228,7 +294,7 @@ public final class ChunkPatches {
      * OnExit rewrite is not enough here (at the pair's first level the stock body would already have opened the recording).
      */
     @Patch(className = "zombie.iso.fboRenderChunk.FBORenderChunkManager", methodName = "beginRenderChunkLevel")
-    @Uses({"bakeScheduler", "treeBakeMaxChunksPerSec"})
+    @Uses({"bakeScheduler", "treeBakeMaxChunksPerSec", "treeRebakeLazy", "bakeBudgetPriced"})
     public static class BakeGate {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self, @Patch.Argument(0) IsoChunk chunk, @Patch.Argument(1) int level,
@@ -238,8 +304,10 @@ public final class ChunkPatches {
         }
 
         @Patch.OnExit
-        public static void exit(@Patch.Return(readOnly = false) boolean ret, @Patch.Local("h") Object h) {
+        public static void exit(@Patch.Argument(0) IsoChunk chunk, @Patch.Argument(1) int level,
+                                @Patch.Return(readOnly = false) boolean ret, @Patch.Local("h") Object h) {
             if (h != null) ret = false;
+            else if (ret) onBakeSprites(chunk, level, true);
         }
     }
 

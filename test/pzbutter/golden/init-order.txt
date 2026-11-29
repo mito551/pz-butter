@@ -99,6 +99,7 @@ ChunkPatches.initFboChunkMisc
 ChunkPatches.initHotLoops
 VehicleZones
 ScriptComments
+HotSaveWarm
 FileKnobs
 TexCompress
 TexPatches
@@ -118,6 +119,7 @@ VehiclePatches
 MpClientPatches.initDropItems
 StreamPatches
 RecalcMemo
+RecalcDefer
 CameraPatches
 DriveTrace
 ClockPatches

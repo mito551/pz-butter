@@ -58,9 +58,51 @@ public final class SoundPatches {
                 return false;
             }
             if (!idleOn || !SoundTick.skipEmitter(zombie, zombie && e.isClear())) return false;
-            e.set(c.getX(), c.getY(), c.getZ());
+            if (SoundTick.positionSkipped()) e.set(c.getX(), c.getY(), c.getZ());
             return true;
         } catch (Throwable t) { (idleOn ? idleGuard : tickGuard).fail(t); return false; }
+    }
+
+    private static final java.lang.invoke.VarHandle OWNER =
+        Game.field(zombie.characters.BaseCharacterSoundEmitter.class, "character", IsoGameCharacter.class);
+
+    /** A CharacterSoundEmitter sound start: puts a zombie's sound source where the zombie is (emitterLazyPosition). */
+    public static void onPlayStart(Object emitter) {
+        if (!SoundTick.lazy || !idleGuard.on) return;
+        try {
+            BaseCharacterSoundEmitter e = (BaseCharacterSoundEmitter) emitter;
+            IsoGameCharacter c = (IsoGameCharacter) OWNER.get(e);
+            if (c instanceof IsoZombie) e.set(c.getX(), c.getY(), c.getZ());
+            SoundTick.playHookSeen = true;
+        } catch (Throwable t) { SoundTick.lazy = false; idleGuard.fail(t); }   // back to positioning on every update, for good
+    }
+
+    @Patch(className = "zombie.characters.CharacterSoundEmitter", methodName = "playVocals")
+    @Uses({"emitterIdleSkip", "emitterLazyPosition"})
+    public static class PlayVocals {
+        @Patch.OnEnter
+        public static void enter(@Patch.This Object self) { onPlayStart(self); }
+    }
+
+    @Patch(className = "zombie.characters.CharacterSoundEmitter", methodName = "playFootsteps")
+    @Uses({"emitterIdleSkip", "emitterLazyPosition"})
+    public static class PlayFootsteps {
+        @Patch.OnEnter
+        public static void enter(@Patch.This Object self) { onPlayStart(self); }
+    }
+
+    @Patch(className = "zombie.characters.CharacterSoundEmitter", methodName = "playSound")
+    @Uses({"emitterIdleSkip", "emitterLazyPosition"})
+    public static class PlaySound {
+        @Patch.OnEnter
+        public static void enter(@Patch.This Object self) { onPlayStart(self); }
+    }
+
+    @Patch(className = "zombie.characters.CharacterSoundEmitter", methodName = "playSoundImpl")
+    @Uses({"emitterIdleSkip", "emitterLazyPosition"})
+    public static class PlaySoundImpl {
+        @Patch.OnEnter
+        public static void enter(@Patch.This Object self) { onPlayStart(self); }
     }
 
     /** updateEmitter entry: emitterDefer's queueing on a batch task first (the join runs the idle skip once, on the game thread), else the idle skip. */
@@ -86,10 +128,10 @@ public final class SoundPatches {
         catch (Throwable t) { hearingGuard.fail(t); return null; }
     }
 
-    /** addSoundNoise entry: true skips the fish walk, the same (x, y, r) was walked in this game minute. */
-    public static boolean onFishNoise(int x, int y, int r) {
+    /** addSoundNoise entry: true when the walk was done here (or repeats one that changes nothing); the game's is skipped. */
+    public static boolean onFishNoise(Object manager, int x, int y, int r) {
         if (!fishGuard.on) return false;
-        try { return WorldSounds.fishSeen(x, y, r, WorldSounds.gameMinute()); }
+        try { return pzbutter.FishNoise.walk((zombie.iso.FishSchoolManager) manager, x, y, r); }
         catch (Throwable t) { fishGuard.fail(t); return false; }
     }
 
@@ -225,8 +267,8 @@ public final class SoundPatches {
     @Uses({"worldSoundFast"})
     public static class FishNoise {
         @Patch.OnEnter(skipOn = true)
-        public static boolean enter(@Patch.Argument(0) int x, @Patch.Argument(1) int y, @Patch.Argument(2) int r) {
-            return onFishNoise(x, y, r);
+        public static boolean enter(@Patch.This Object self, @Patch.Argument(0) int x, @Patch.Argument(1) int y, @Patch.Argument(2) int r) {
+            return onFishNoise(self, x, y, r);
         }
     }
 

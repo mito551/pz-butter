@@ -15,11 +15,10 @@ final class BakeMiscTest {
         planBudgetHalvesOnSlowFrame();
         objectDirtImmediate();
         zoomRetainResetsOnWorldExit();
-        reuseOnlySameSquaresSameOrder();
-        reuseOutputEqualsStockSort();
-        chunkReuseClears();
-        outOfRangeIndexStock();
+        maskOrderEqualsStockSort();
+        maskOrderFallsBack();
         lazyFlipTable();
+        otherBakesAbsorbTheLinger();
         reachBoxTests();
         treeDirectSwapsAndRestores();
         programGuards();
@@ -143,62 +142,53 @@ final class BakeMiscTest {
     }
 
     private static final class Sq { final int x, y; Sq(int x, int y) { this.x = x; this.y = y; } }
-    private static long xy(Object o) { Sq s = (Sq) o; return (long) s.x << 32 | s.y & 0xFFFFFFFFL; }
+    /** The test's squares all belong to chunk (0, 0); anything outside 8 x 8 is foreign. */
+    private static int bit(Object o, Object chunk, int level) { Sq s = (Sq) o; return s.x < 0 || s.x > 7 || s.y < 0 || s.y > 7 ? -1 : s.y << 3 | s.x; }
 
-    static void reuseOnlySameSquaresSameOrder() {
-        Sq a = new Sq(1, 1), b = new Sq(2, 1), c = new Sq(3, 5), d = new Sq(0, 2);
-        var e = TranslucentOrder.capture(java.util.List.of(a, b), java.util.List.of(c), java.util.List.of(d), java.util.List.of(d, a, b, c), BakeMiscTest::xy);
-        assert TranslucentOrder.sameInputs(e, java.util.List.of(a, b), java.util.List.of(c), java.util.List.of(d), BakeMiscTest::xy);
-        assert !TranslucentOrder.sameInputs(e, java.util.List.of(b, a), java.util.List.of(c), java.util.List.of(d), BakeMiscTest::xy) : "order";
-        assert !TranslucentOrder.sameInputs(e, java.util.List.of(a), java.util.List.of(b, c), java.util.List.of(d), BakeMiscTest::xy) : "the same squares in other lists";
-        assert !TranslucentOrder.sameInputs(e, java.util.List.of(a, b), java.util.List.of(c), java.util.List.of(), BakeMiscTest::xy) : "fewer";
-        assert !TranslucentOrder.sameInputs(e, java.util.List.of(a, b), java.util.List.of(new Sq(3, 5)), java.util.List.of(d), BakeMiscTest::xy) : "another square object";
-        assert !TranslucentOrder.sameInputs(null, java.util.List.of(), java.util.List.of(), java.util.List.of(), BakeMiscTest::xy);
-        long[] before = e.xy.clone();
-        assert java.util.Arrays.equals(before, e.xy);
-        // a pooled square object moved to other coordinates is not the same input
-        class M { int x = 1, y = 1; }
-        M m = new M();
-        var e2 = TranslucentOrder.capture(java.util.List.of(m), java.util.List.of(), java.util.List.of(), java.util.List.of(m), o -> (long) ((M) o).x << 32 | ((M) o).y);
-        m.x = 9;
-        assert !TranslucentOrder.sameInputs(e2, java.util.List.of(m), java.util.List.of(), java.util.List.of(), o -> (long) ((M) o).x << 32 | ((M) o).y) : "same object, new position";
+    private static boolean order(java.util.List<?> items, java.util.List<?> frames, java.util.List<?> translucent, java.util.ArrayList<Object> out) {
+        return TranslucentOrder.ordered(items, frames, translucent, BakeMiscTest::bit, null, 0, out);
     }
 
-    static void reuseOutputEqualsStockSort() {
+    static void maskOrderEqualsStockSort() {
         java.util.Random r = new java.util.Random(7);
-        for (int round = 0; round < 50; round++) {
-            java.util.List<Sq> pool = new java.util.ArrayList<>();
-            for (int i = 0; i < 12; i++) pool.add(new Sq(r.nextInt(8), r.nextInt(8)));
-            java.util.List<Sq> a = pool.subList(0, 5), b = pool.subList(3, 9), c = pool.subList(6, 12);
-            var want = TranslucentOrder.stock(c, b, a, o -> ((Sq) o).x + (long) ((Sq) o).y * 2048);
-            var e = TranslucentOrder.capture(a, b, c, want, BakeMiscTest::xy);
-            assert TranslucentOrder.sameInputs(e, a, b, c, BakeMiscTest::xy);
-            assert java.util.Arrays.asList(e.out).equals(want) : "the kept order is the stock order";
-            for (int i = 1; i < want.size(); i++) {
-                Sq p = (Sq) want.get(i - 1), q = (Sq) want.get(i);
-                assert p.x + (long) p.y * 2048 <= q.x + (long) q.y * 2048 : "sorted by x + y * 256 * maxX";
-            }
-            assert new java.util.HashSet<>(want).size() == want.size() : "no duplicates";
+        for (int round = 0; round < 200; round++) {
+            Sq[] grid = new Sq[64];
+            for (int i = 0; i < 64; i++) grid[i] = new Sq(i & 7, i >> 3);
+            java.util.List<Sq> pool = new java.util.ArrayList<>(java.util.List.of(grid));
+            java.util.Collections.shuffle(pool, r);
+            int n = r.nextInt(65);
+            java.util.List<Sq> items = pool.subList(0, n / 2), frames = new java.util.ArrayList<>(pool.subList(n / 3, n)), translucent = pool.subList(0, n);
+            if (!frames.isEmpty()) frames.add(frames.get(0));   // frames and translucent squares are de-duplicated by stock too
+            var out = new java.util.ArrayList<Object>();
+            assert order(items, frames, translucent, out);
+            assert out.equals(TranslucentOrder.stock(items, frames, translucent, o -> ((Sq) o).x + (long) ((Sq) o).y * 2048)) : "round " + round;
         }
     }
 
-    static void chunkReuseClears() {
-        TranslucentOrder.kept.put(null, new TranslucentOrder.Entry[256]);
-        TranslucentOrder.reused = 5;
-        TranslucentOrder.reset();
-        assert TranslucentOrder.kept.isEmpty() && TranslucentOrder.reused == 0;
-    }
-
-    static void outOfRangeIndexStock() {
-        assert TranslucentOrder.slot(0, -32) == 0 && TranslucentOrder.slot(3, 31) == 255;
-        assert TranslucentOrder.slot(4, 0) == -1 && TranslucentOrder.slot(-1, 0) == -1 && TranslucentOrder.slot(0, 32) == -1 && TranslucentOrder.slot(0, -33) == -1;
+    static void maskOrderFallsBack() {
+        Sq a = new Sq(1, 1), twin = new Sq(1, 1), far = new Sq(9, 0);
+        var out = new java.util.ArrayList<Object>();
+        assert !order(java.util.List.of(a), java.util.List.of(twin), java.util.List.of(), out) && out.isEmpty() : "two objects on one position";
+        assert !order(java.util.List.of(a, a), java.util.List.of(), java.util.List.of(), out) && out.isEmpty() : "stock keeps a square listed twice in items";
+        assert !order(java.util.List.of(a), java.util.List.of(), java.util.List.of(far), out) && out.isEmpty() : "another chunk";
+        assert order(java.util.List.of(), java.util.List.of(), java.util.List.of(), out) && out.isEmpty();
+        assert order(java.util.List.of(a), java.util.List.of(a), java.util.List.of(a), out) && out.equals(java.util.List.of(a)) : "nothing left over from a refused pass";
         boolean on = TranslucentOrder.on;
         try {
-            TranslucentOrder.on = true;
-            assert !TranslucentOrder.reuse(null, 0, 40, new java.util.ArrayList<>(), java.util.List.of(), java.util.List.of(), java.util.List.of()) : "a level out of range: stock";
             TranslucentOrder.on = false;
             assert !TranslucentOrder.reuse(null, 0, 0, new java.util.ArrayList<>(), java.util.List.of(), java.util.List.of(), java.util.List.of()) : "off: stock";
         } finally { TranslucentOrder.on = on; }
+    }
+
+    /** A level that bakes for any reason takes its waiting trees back, so they cost no bake of their own. */
+    static void otherBakesAbsorbTheLinger() {
+        var waiting = new java.util.IdentityHashMap<String, long[]>();
+        for (String t : new String[] {"a1", "a2", "b1"}) waiting.put(t, new long[] {1});
+        var back = new java.util.ArrayList<String>();
+        assert TreeLazy.absorb(waiting, t -> t.startsWith("a"), back::add) == 2;
+        java.util.Collections.sort(back);
+        assert back.equals(java.util.List.of("a1", "a2")) && waiting.keySet().equals(java.util.Set.of("b1")) : back + " " + waiting.keySet();
+        assert TreeLazy.absorb(waiting, t -> false, back::add) == 0 && back.size() == 2;
     }
 
     static void lazyFlipTable() {

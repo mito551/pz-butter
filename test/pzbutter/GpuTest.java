@@ -77,6 +77,9 @@ final class GpuTest {
         gpuTimerIncompleteAndNotCapable();
         gpuTimerShimsGateOnThreadAndKey();
         gpuTimerInitNeedsAdaptive();
+        bakeLoadSeesRenderThread();
+        bakeFencePacing();
+        bakeSpanIsTimed();
         gpuStatsLineCountsTheMinute();
         gpuStatsTickCadence();
         gpuShimsOffTouchNothing();
@@ -867,7 +870,8 @@ final class GpuTest {
         public void stamp(int id) { v.put(id, clock); }
         public boolean available(int id) { return ready.contains(id); }
         public long value(int id) { return v.get(id); }
-        public int[] gen(int n) { int[] a = new int[n]; for (int i = 0; i < n; i++) a[i] = 10 + i; return a; }
+        int next = 10;   // fresh names every time, as the driver hands them out
+        public int[] gen(int n) { int[] a = new int[n]; for (int i = 0; i < n; i++) a[i] = next++; return a; }
     }
 
     static final long MS = 1_000_000L;
@@ -938,7 +942,7 @@ final class GpuTest {
         assert GpuTimer.loadMs(5.0) == 5.0;
         GpuTimer.guard.on = true; GpuTimer.bakeMode = true; GpuTimer.lastGpuMs = 12.5;
         assert GpuTimer.loadMs(5.0) == 12.5 && GpuTimer.loadMs(20.0) == 20.0;
-        assert BakeHold.adaptive(8, 8, GpuTimer.loadMs(5.0), 1000.0 / 120) == 4;   // a GPU-bound frame halves the bake budget
+        assert BakeHold.adaptive(8, 8, 2, GpuTimer.loadMs(5.0), 1000.0 / 120, new int[1], 0) == 4;   // a GPU-bound frame halves the bake budget
         GpuTimer.guard.on = false;
         assert GpuTimer.loadMs(5.0) == 5.0;                                        // key off: the game thread's step alone
         GpuTimer.resetForTest();
@@ -993,6 +997,79 @@ final class GpuTest {
         } finally {
             PresentLog.renderThread = was; GpuTimer.resetForTest();
         }
+    }
+
+    static void bakeLoadSeesRenderThread() {
+        GpuTimer.resetForTest();
+        GpuTimer.renderEnd(5_000_000);                                             // no acquire yet: no sample
+        assert GpuTimer.lastRenderMs == -1;
+        GpuTimer.renderMode = true;
+        GpuTimer.renderBegin(1_000_000);
+        GpuTimer.renderEnd(13_000_000);
+        assert GpuTimer.loadMs(5.0) == 12.0 && GpuTimer.loadMs(20.0) == 20.0;
+        GpuTimer.renderEnd(99_000_000);                                            // a swap without a new frame keeps the last sample
+        assert GpuTimer.lastRenderMs == 12.0;
+        GpuTimer.guard.on = true; GpuTimer.bakeMode = true; GpuTimer.lastGpuMs = 15.0;
+        assert GpuTimer.loadMs(5.0) == 15.0;                                       // the largest of the three, not their sum
+        GpuTimer.renderMode = false;
+        assert GpuTimer.loadMs(5.0) == 15.0;
+        GpuTimer.resetForTest();
+        assert GpuTimer.loadMs(5.0) == 5.0 && GpuTimer.lastRenderMs == -1 && !GpuTimer.renderMode;
+    }
+
+    static void bakeSpanIsTimed() {
+        GpuTimer.resetForTest(); BakePrice.reset();
+        FakeQueries q = new FakeQueries(); GpuTimer.q = q; GpuTimer.guard.on = true; GpuTimer.priced = true; GpuTimer.segmentsOn = true;
+        try {
+            q.clock = 0; GpuTimer.frameBegin();
+            q.clock = 2 * MS; GpuTimer.bakeBegin();
+            q.clock = 3 * MS; GpuTimer.bakeEnd(); GpuTimer.bakeBegin();           // the second bake does not move the start
+            q.clock = 5 * MS; GpuTimer.bakeEnd();
+            q.clock = 9 * MS; GpuTimer.frameEnd();
+            GpuTimer.frameBegin(); GpuTimer.frameEnd();                           // frame 1: no bake
+            GpuTimer.frameBegin(); GpuTimer.frameEnd();
+            q.ready.addAll(q.v.keySet());
+            BakePrice.baked(1000); BakePrice.frame();
+            GpuTimer.frameBegin();                                                // reads frame 0
+            assert GpuTimer.lastBakeGpuMs == 3.0 : GpuTimer.lastBakeGpuMs;
+            assert BakePrice.cost(1000) == 3000;
+            assert GpuTimer.lastSegmentsMs()[0] == 5.0;                           // telemetry's bake segment is stamped at last
+            GpuTimer.frameEnd(); GpuTimer.frameBegin();                           // reads frame 1: no bake, no sample
+            assert BakePrice.cost(1000) == 3000;
+        } finally { GpuTimer.resetForTest(); BakePrice.reset(); }
+    }
+
+    static void bakeFencePacing() {
+        java.util.Set<Long> live = new java.util.HashSet<>(), signalled = new java.util.HashSet<>();
+        long[] next = {1};
+        BakeFence.Sync was = BakeFence.gl;
+        BakeFence.gl = new BakeFence.Sync() {
+            public long fence() { live.add(next[0]); return next[0]++; }
+            public boolean signalled(long f) { assert live.contains(f); return signalled.contains(f); }
+            public void delete(long f) { assert live.remove(f); }
+        };
+        try {
+            BakeFence.reset();
+            BakeFence.swapStart();                                                 // nothing baked: no sample
+            assert BakeFence.take() == 0 && live.isEmpty();
+            BakeFence.bakeDone(); BakeFence.bakeDone();                            // one fence per frame: the last bake's
+            assert live.equals(java.util.Set.of(2L));
+            BakeFence.swapStart();                                                 // this frame's fence is judged at the next swap
+            assert BakeFence.take() == 0 && live.equals(java.util.Set.of(2L));
+            signalled.add(2L); BakeFence.swapStart();
+            assert BakeFence.take() == 1 && BakeFence.take() == 0 && live.isEmpty();
+            BakeFence.bakeDone(); BakeFence.swapStart(); BakeFence.swapStart();    // never signalled: late
+            assert live.isEmpty();
+            BakeFence.bakeDone(); BakeFence.swapStart(); signalled.add(next[0] - 1); BakeFence.swapStart();
+            assert BakeFence.take() == -1 && BakeFence.take() == 0;                // a late frame is not hidden by a later good one
+        } finally { BakeFence.gl = was; BakeFence.reset(); }
+        int[] calm = new int[1];
+        assert BakeHold.paced(8, 8, 2, -1, 16.67, calm, 0) == 4;
+        int b = 4;
+        for (int i = 0; i < 3; i++) assert (b = BakeHold.paced(b, 8, 2, 1, 16.67, calm, 0)) == 4;
+        assert BakeHold.paced(4, 8, 2, 0, 16.67, calm, 0) == 4;                    // no bakes: budget and count both stay
+        assert BakeHold.paced(4, 8, 2, 1, 16.67, calm, 0) == 5;
+        assert BakeHold.paced(4, 8, 2, -1, 0, calm, 0) == 8;                       // no frame cap: the maximum, as without the fence
     }
 
     static void gpuTimerInitNeedsAdaptive() {

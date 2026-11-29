@@ -35,12 +35,13 @@ final class ZbTransform implements ClassFileTransformer {
         String id() { return cls.substring(cls.lastIndexOf('.') + 1) + "." + method; }
     }
 
-    private static final ClassDesc HOOKS = ClassDesc.of("pzbutter.ZbHooks"), SCAN = ClassDesc.of("pzbutter.ZbScan"), KEYS = ClassDesc.of("pzbutter.ZbsKeys");
+    private static final ClassDesc HOOKS = ClassDesc.of("pzbutter.ZbHooks"), SCAN = ClassDesc.of("pzbutter.ZbScan"), KEYS = ClassDesc.of("pzbutter.ZbsKeys"),
+        WOVEN = ClassDesc.of("pzbutter.WovenJar");
     private static final String PE = "me.zed_0xff.zombie_buddy.PatchEngine", EX = "me.zed_0xff.zombie_buddy.Exposer", ZV = "me.zed_0xff.zombie_buddy.ZBSVerifier", LD = "me.zed_0xff.zombie_buddy.Loader";
     private static final String SID = "Lme/zed_0xff/zombie_buddy/SteamWorkshop$SteamID64;";
     static final List<Site> SITES = List.of(
         new Site("me.zed_0xff.zombie_buddy.Loader", "loadMods", "(Ljava/util/List;)V", "bootSampler|bootDirCache", HOOKS, "loadModsEnter"),
-        new Site(PE, "collectPatches", "(Ljava/lang/String;Ljava/lang/ClassLoader;)Ljava/util/List;", "zbScanCache", SCAN, "patches"),
+        new Site(PE, "collectPatches", "(Ljava/lang/String;Ljava/lang/ClassLoader;)Ljava/util/List;", "zbScanCache|devWovenDump|devWovenUse", WOVEN, "patches"),
         new Site(EX, "exposeClass", "(Ljava/lang/Class;Ljava/lang/String;)V", "zbScanCache", SCAN, "onExpose"),
         new Site(EX, "addClassWithGlobalLuaMethod", "(Ljava/lang/Class;)V", "zbScanCache", SCAN, "onGlobal"),
         new Site(ZV, "fetchJavaModZBSHexesFromSteam", "(" + SID + ")Ljava/util/List;", "zbsFetchParallel|zbsKeyCacheHours", KEYS, "fetch"),

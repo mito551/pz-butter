@@ -10,7 +10,7 @@ final class LuaTick {
     static final Guard guard = new Guard("luaTickHz");
 
     // handler flags
-    private static final int MEASURED = 1, PINNED = 2, EVERY = 4, FORCED = 16;
+    static final int MEASURED = 1, PINNED = 2, EVERY = 4, FORCED = 16, CAPPED = 32, WAKE = 64;
     // call kinds (low two bits of a call word)
     private static final int K_UNTRACKED = 0, K_MEASURE = 1, K_SKIPPED = 2;
     private static final int RING = 5;
@@ -22,7 +22,12 @@ final class LuaTick {
     private static int maxStale = 8;
     private static long cheapNs = 20_000L;
     private static String[] eventNames = new String[0];
-    private static String[] modList = new String[0];
+    private static String[] modList = new String[0], cappedList = new String[0];
+    private static long maxStaleNs = 250_000_000L;
+    private static boolean wakeOn;
+    static java.util.function.BooleanSupplier inputNow = InputWake::active;
+    private static long[] lastRunNs = new long[64];  // the frame time the handler last ran
+    private static int[] runs = new int[64];         // per handler, so that handlers taking turns do not share a sampling phase
 
     // frame clock
     private static long frame;
@@ -69,6 +74,9 @@ final class LuaTick {
         long cheap = Settings.num("luaTickCheapUs", 20, 0, 10000) * 1000L;
         String[] mods = split(Settings.text("luaTickModsEveryFrame", ""));
         configure(hzv, new TreeSet<>(Arrays.asList(evs)), stale, cheap, mods);
+        maxStaleNs = Settings.num("luaTickMaxStaleMs", 250, 16, 10000) * 1_000_000L;
+        cappedList = split(Settings.text("luaTickModsCapped", ""));
+        setWake(Settings.flag("luaTickInputWake"));
         stagger = Settings.flag("luaTickStagger");
         costAware = Settings.flag("luaTickCostAware");
         setScan(Settings.flag("luaTickScan"), new TreeSet<>(Arrays.asList(split(Settings.text("luaTickScanKinds", LuaTickScan.KINDS)))));
@@ -85,6 +93,8 @@ final class LuaTick {
         return i < 0 ? -1 : dueFrame[i];
     }
 
+    static void setWake(boolean on) { wakeOn = on; }
+
     static void setStagger(boolean staggerOn, boolean costAwareOn) {
         stagger = staggerOn;
         costAware = costAwareOn;
@@ -97,6 +107,9 @@ final class LuaTick {
         costAware = false;
         scanOn = false;
         maxStale = Math.max(1, stale);
+        maxStaleNs = 250_000_000L;
+        cappedList = new String[0];
+        wakeOn = false;
         cheapNs = cheap;
         eventNames = new TreeSet<>(ev).toArray(new String[0]);
         modList = mods.clone();
@@ -206,7 +219,7 @@ final class LuaTick {
                 skip = true;
             } else {
                 kind = K_MEASURE;
-                start = System.nanoTime();
+                start = sampleAt(i) ? System.nanoTime() : 0;
             }
         }
         if (2 * callTop + 2 > calls.length) calls = Arrays.copyOf(calls, calls.length * 2);
@@ -237,7 +250,7 @@ final class LuaTick {
         }
         int p = 2 * callTop;
         long w = calls[p];
-        if ((w & 3) == K_MEASURE) {
+        if ((w & 3) == K_MEASURE && calls[p + 1] != 0) {
             int slot = (int) ((w >>> 2) & 0x3FFFFFFFL);
             int h = (int) (w >>> 32);
             ran(slot, h, System.nanoTime() - calls[p + 1]);
@@ -303,6 +316,8 @@ final class LuaTick {
                 flags[i] = 0;
                 dueFrame[i] = 0;
                 lastFire[i] = 0;
+                lastRunNs[i] = prevNs;
+                runs[i] = 0;
                 count++;
                 return i;
             }
@@ -311,13 +326,15 @@ final class LuaTick {
     }
 
     private static void grow() {
-        long[] old = tab, oldDue = dueFrame, oldFire = lastFire;
-        int[] oldF = flags;
+        long[] old = tab, oldDue = dueFrame, oldFire = lastFire, oldNs = lastRunNs;
+        int[] oldF = flags, oldRuns = runs;
         int oldCap = oldF.length, cap = oldCap * 2, mask = cap - 1;
         tab = new long[3 * cap];
         flags = new int[cap];
         dueFrame = new long[cap];
         lastFire = new long[cap];
+        lastRunNs = new long[cap];
+        runs = new int[cap];
         for (int i = 0; i < cap; i++) tab[3 * i] = EMPTY;
         for (int j = 0; j < oldCap; j++) {
             long k = old[3 * j];
@@ -330,6 +347,8 @@ final class LuaTick {
             flags[i] = oldF[j];
             dueFrame[i] = oldDue[j];
             lastFire[i] = oldFire[j];
+            lastRunNs[i] = oldNs[j];
+            runs[i] = oldRuns[j];
         }
     }
 
@@ -342,22 +361,35 @@ final class LuaTick {
         }
     }
 
+    /** Runs every frame: unmeasured, pinned after an error, or (outside the capped mods) pinned, listed or cheap. */
+    static boolean every(int f, long costNs) {
+        if ((f & FORCED) != 0 || (f & MEASURED) == 0) return true;
+        return (f & CAPPED) == 0 && ((f & (PINNED | EVERY)) != 0 || costNs < cheapNs);
+    }
+
+    /** One run in four is timed (every one until the first measurement). */
+    private static boolean sampleAt(int i) { return (flags[i] & MEASURED) == 0 || (++runs[i] & 3) == 0; }
+
+    static boolean sample(int slot, int handler) { return sampleAt(find(key(slot, handler), true)); }
+
     private static boolean dueAt(int i, long frameNo) {
-        int f = flags[i];
-        boolean every = (f & (PINNED | EVERY | FORCED)) != 0 || (f & MEASURED) == 0 || tab[3 * i + 2] < cheapNs;
-        if (!every) {
+        if (!every(flags[i], tab[3 * i + 2])) {
             int n = spacing();
+            // due whatever the frames say: waited long enough in time, or waiting for input and there is some
+            boolean stale = prevNs - lastRunNs[i] >= maxStaleNs || (flags[i] & WAKE) != 0 && inputNow.getAsBoolean();
             if (stagger) {
-                if (frameNo < dueFrame[i]) return false;
+                if (!stale && frameNo < dueFrame[i]) return false;
                 tab[3 * i + 1] = frameNo;
                 int window = Math.min(n / 2, maxStale - n);
                 long k = tab[3 * i];
                 dueFrame[i] = place((int) (k >>> 20), (int) (k & 0xFFFFF), frameNo + n, Math.max(0, window), weight(i), frameNo + 1);
+                lastRunNs[i] = prevNs;
                 return true;
             }
-            if (frameNo - tab[3 * i + 1] < n) return false;
+            if (!stale && frameNo - tab[3 * i + 1] < n) return false;
         }
         tab[3 * i + 1] = frameNo;
+        lastRunNs[i] = prevNs;
         return true;
     }
 
@@ -447,21 +479,25 @@ final class LuaTick {
             if (fnBits.size() > 4096) fnBits.clear();
             fnBits.put(fn, b);
         }
-        flags[i] = (flags[i] & ~(PINNED | EVERY)) | b;
+        flags[i] = (flags[i] & ~(PINNED | EVERY | CAPPED | WAKE)) | b;
     }
 
     private static int fnBits(Object fn) {
-        if (scanOn && fn instanceof se.krka.kahlua.vm.LuaClosure c && LuaTickScan.scan(c, scanKinds) != null) return PINNED;
+        int scanned = 0;
+        if (scanOn && fn instanceof se.krka.kahlua.vm.LuaClosure c && LuaTickScan.scan(c, scanKinds) != null)
+            scanned = wakeOn && LuaTickScan.wakeable(c, scanKinds) ? WAKE : PINNED;
+        if (scanned != 0 && cappedList.length == 0) return scanned;
         String path;
         try {
             path = LuaBudget.pathOf.apply(fn);
         } catch (Throwable t) {
-            return 0;
+            return scanned;
         }
-        if (path == null) return 0;
+        if (path == null) return scanned;
         path = path.replace('\\', '/');   // Windows paths
-        for (String m : modList) if (path.contains("/" + m + "/")) return EVERY;
-        return 0;
+        for (String m : cappedList) if (path.contains("/" + m + "/")) return CAPPED;
+        for (String m : modList) if (path.contains("/" + m + "/")) return scanned | EVERY;
+        return scanned;
     }
 
     private static int slotOf(Object event) {

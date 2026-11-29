@@ -108,7 +108,7 @@ final class FastTransform implements ClassFileTransformer {
         if (animOn && loaded.contains(ANIM.replace('/', '.'))) { status.put("animBonesParallel", "failed: loaded before premain"); animOn = false; }   // a field can only be added at first definition
         for (Rewrites.R r : Rewrites.ALL) { boolean on = r.enabled(); status.put(r.key(), on ? "waiting" : "off"); any |= on; }
         if (!(any || sw || animOn) || inst == null) return;
-        try { inst.addTransformer(new FastTransform(), true); }
+        try { inst.addTransformer(WovenJar.wrap(new FastTransform()), true); }
         catch (Throwable t) { for (String[] k : TARGETS) if (Settings.flag(k[0])) status.put(k[0], "failed: " + t); if (sw) status.put("lightSwitchCheckFrames", "failed: " + t); if (animOn) status.put("animBonesParallel", "failed: " + t); return; }
         for (String[] k : TARGETS) {
             String dotted = k[1].replace('/', '.');

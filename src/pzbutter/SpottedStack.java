@@ -20,6 +20,10 @@ import java.util.function.UnaryOperator;
  * {@code removeAllElements}); every other mutator marks it stale and the next {@code contains} / {@code indexOf} rebuilds it in one
  * pass. As a net for writes through a view created before a rebuild, the set also remembers the {@code modCount} it matches and a
  * mismatch counts as stale. Every override is {@code synchronized}, as {@link java.util.Vector}'s are.
+ *
+ * A stack made for a player slot keeps {@link Stamped} elements out of the set: an element is in it while its stamp for the slot
+ * equals the stack's generation, and emptying the index is a new generation. One stack owns a slot's stamps at a time; a stack that
+ * lost the slot stamps again (a rebuild) when it is next read.
  */
 final class SpottedStack<E> extends Stack<E> {
     private static final long serialVersionUID = 1L;
@@ -31,25 +35,53 @@ final class SpottedStack<E> extends Stack<E> {
     private transient IdentityHashMap<Object, Object> set = new IdentityHashMap<>();
     private transient boolean stale;
     private transient int synced;
+    /** The player slot whose stamps this stack uses, or -1: the set only. */
+    private transient int slot = -1;
+    private transient int gen;
+    static final int SLOTS = 4;
+    private static final SpottedStack<?>[] owners = new SpottedStack<?>[SLOTS];
+    private static int lastGen;
 
     SpottedStack() {}
 
-    SpottedStack(Collection<? extends E> c) {
+    SpottedStack(Collection<? extends E> c) { this(c, -1); }
+
+    SpottedStack(Collection<? extends E> c, int playerSlot) {
+        slot = playerSlot >= 0 && playerSlot < SLOTS ? playerSlot : -1;
         for (E e : c) super.addElement(e);
         fill();
     }
 
-    private void fill() {
+    private boolean ownsSlot() { return slot < 0 || owners[slot] == this; }
+
+    private void emptyIndex() {
         set.clear();
+        if (slot >= 0) {
+            gen = ++lastGen;   // never 0, the value of a stamp nobody wrote
+            owners[slot] = this;
+        }
+    }
+
+    private void index(Object e) {
+        if (slot >= 0 && e instanceof Stamped s) s.pzb$spotGen()[slot] = gen;
+        else set.put(e, PRESENT);
+    }
+
+    private boolean indexed(Object o) {
+        return slot >= 0 && o instanceof Stamped s ? s.pzb$spotGen()[slot] == gen : set.containsKey(o);
+    }
+
+    private void fill() {
+        emptyIndex();
         Object[] d = elementData;
-        for (int i = 0, n = elementCount; i < n; i++) set.put(d[i], PRESENT);
+        for (int i = 0, n = elementCount; i < n; i++) index(d[i]);
         stale = false;
         synced = modCount;
     }
 
     /** The set matches the vector: rebuilt when a mutator marked it stale or a view moved modCount behind its back. */
     private void refresh() {
-        if (stale || modCount != synced) {
+        if (stale || modCount != synced || !ownsSlot()) {
             fill();
             rebuilds++;
         }
@@ -59,17 +91,17 @@ final class SpottedStack<E> extends Stack<E> {
 
     @Override
     public synchronized boolean add(E e) {
-        boolean fresh = !stale && modCount == synced;
+        boolean fresh = !stale && modCount == synced && ownsSlot();
         super.add(e);
-        if (fresh) { set.put(e, PRESENT); synced = modCount; }
+        if (fresh) { index(e); synced = modCount; }
         return true;
     }
 
     @Override
     public synchronized void addElement(E e) {
-        boolean fresh = !stale && modCount == synced;
+        boolean fresh = !stale && modCount == synced && ownsSlot();
         super.addElement(e);
-        if (fresh) { set.put(e, PRESENT); synced = modCount; }
+        if (fresh) { index(e); synced = modCount; }
     }
 
     @Override
@@ -81,7 +113,7 @@ final class SpottedStack<E> extends Stack<E> {
     @Override
     public synchronized void clear() {
         super.clear();
-        set.clear();
+        emptyIndex();
         stale = false;
         synced = modCount;
     }
@@ -89,7 +121,7 @@ final class SpottedStack<E> extends Stack<E> {
     @Override
     public synchronized void removeAllElements() {
         super.removeAllElements();
-        set.clear();
+        emptyIndex();
         stale = false;
         synced = modCount;
     }
@@ -99,13 +131,13 @@ final class SpottedStack<E> extends Stack<E> {
     @Override
     public synchronized boolean contains(Object o) {
         refresh();
-        return set.containsKey(o);
+        return indexed(o);
     }
 
     @Override
     public synchronized int indexOf(Object o) {
         refresh();
-        return set.containsKey(o) ? super.indexOf(o) : -1;
+        return indexed(o) ? super.indexOf(o) : -1;
     }
 
     // ---- marked stale ----
@@ -184,6 +216,7 @@ final class SpottedStack<E> extends Stack<E> {
     public synchronized Object clone() {
         SpottedStack<E> c = (SpottedStack<E>) super.clone();
         c.set = new IdentityHashMap<>();
+        c.slot = -1;   // a copy never takes the stamps from its original
         c.stale = true;
         return c;
     }
@@ -191,6 +224,7 @@ final class SpottedStack<E> extends Stack<E> {
     private void readObject(java.io.ObjectInputStream in) throws java.io.IOException, ClassNotFoundException {
         in.defaultReadObject();
         set = new IdentityHashMap<>();
+        slot = -1;
         stale = true;
     }
 }

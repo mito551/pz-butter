@@ -76,6 +76,8 @@ final class UiRetainTest {
         retainChildrenUnobservedControlIsLive();
         retainChildrenUnbalancedStencilIsLive();
         retainChildrenSetting();
+        cheapChildDecision();
+        cheapChildRendersFresh();
         motionStartsOnChange();
         motionEndsOnIdentical();
         motionNeedsRecord();
@@ -1151,6 +1153,53 @@ final class UiRetainTest {
             FrameClock.mainThread = mt;
             UiRetain.bumpEpoch();
         }
+    }
+
+    // ---- cheap children (Plan 33 G2) ----
+
+    static void cheapChildDecision() {
+        SlackWork.Cost fresh = new SlackWork.Cost(), verify = new SlackWork.Cost();
+        assert !UiRetain.cheap(fresh, verify, 2000, false) && !UiRetain.cheap(fresh, verify, 2000, true);   // never timed: recorded
+        fresh.learn(1500);
+        assert UiRetain.cheap(fresh, verify, 2000, false) && !UiRetain.cheap(fresh, verify, 1000, false) && !UiRetain.cheap(fresh, verify, 0, false);
+        assert UiRetain.cheap(fresh, verify, 2000, true);                        // learned, no check timed yet: the cutoff decides
+        verify.learn(900);
+        assert !UiRetain.cheap(fresh, verify, 2000, true) && UiRetain.cheap(fresh, verify, 2000, false);
+        verify = new SlackWork.Cost(); verify.learn(4000);
+        fresh = new SlackWork.Cost(); fresh.learn(3000);                         // over the cutoff, but cheaper than checking it
+        assert UiRetain.cheap(fresh, verify, 2000, true) && !UiRetain.cheap(fresh, verify, 2000, false);
+        assert !UiRetain.cheap(fresh, verify, 0, true);                          // 0 turns both off
+    }
+
+    static void cheapChildRendersFresh() {
+        long saved = UiRetain.cheapNs;
+        var savedClock = UiRetain.clock;
+        long[] now = {1_000_000_000L};
+        UiRetain.clock = () -> now[0];
+        UiRetain.cheapNs = 2000;
+        try {
+            Rig rig = new Rig();
+            zombie.ui.UIElement p = new zombie.ui.UIElement(), cheap = new zombie.ui.UIElement(), dear = new zombie.ui.UIElement();
+            p.AddChild(cheap);
+            p.AddChild(dear);
+            boolean[] volatileRead = {false};
+            rig.bodies.put(p, rig.parent(p, 1f, 4f));
+            rig.bodies.put(cheap, () -> { now[0] += 500; if (volatileRead[0]) UiRetain.noteVolatile(); rig.draw(2f); });
+            rig.bodies.put(dear, () -> { now[0] += 5000; rig.draw(3f); });
+            withChildren(rig, r -> {
+                r.frame(p);                                                   // nothing timed yet: all three recorded
+                r.frame(p);
+                assert r.count(p) == 1 && r.count(dear) == 1 : r.count(p) + " " + r.count(dear);
+                assert r.count(cheap) == 2;                                   // drawn live under its replayed parent
+                assert java.util.Arrays.equals(r.xs(), new float[] {1f, 2f, 3f, 4f}) : java.util.Arrays.toString(r.xs());
+                // under a parent that records, the cheap child's notes are the parent's: a volatile read keeps the parent live
+                volatileRead[0] = true;
+                p.setWidth(77);
+                r.frame(p);
+                r.frame(p);
+                assert r.count(p) == 3 && r.count(cheap) == 4 && r.count(dear) == 1 : r.count(p) + " " + r.count(cheap) + " " + r.count(dear);
+            });
+        } finally { UiRetain.cheapNs = saved; UiRetain.clock = savedClock; }
     }
 
     // ---- uiAnimate ----

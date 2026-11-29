@@ -7,6 +7,8 @@ package pzbutter;
 final class SoundTick {
     static volatile boolean on;     // soundTickHz > 0 with the master switch
     static volatile boolean idle;   // emitterIdleSkip with the master switch
+    static volatile boolean lazy;   // emitterLazyPosition: a skipped zombie's sound is positioned when it starts
+    static volatile boolean playHookSeen;   // the sound-start hook has run: only then is positioning left to it
 
     private static int hz;
     private static final java.time.Clock CLOCK = java.time.Clock.systemUTC();
@@ -20,6 +22,7 @@ final class SoundTick {
         hz = Settings.num("soundTickHz", 0, 0, 240);
         on = Settings.enabled && hz > 0;
         idle = Settings.flag("emitterIdleSkip");
+        lazy = idle && Settings.flag("emitterLazyPosition");
         SoundPatches.tickGuard.on = on;
         SoundPatches.idleGuard.on = idle;
     }
@@ -69,6 +72,9 @@ final class SoundTick {
         Thread f = forcer;
         return f != null && f == Thread.currentThread();
     }
+
+    /** Is a skipped zombie's sound source still moved with it on every update? */
+    static boolean positionSkipped() { return !(lazy && playHookSeen); }
 
     /** Skip a character's sound work this update? Only silent zombies: a queued or playing sound takes the full path. */
     static boolean skipEmitter(boolean isZombie, boolean emitterClear) {

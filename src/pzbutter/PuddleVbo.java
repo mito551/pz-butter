@@ -8,7 +8,7 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 
 /**
  * G2 puddleVbo, on top of puddleCache: a chunk level's puddle squares live in a GPU buffer of their own, uploaded only when the block changed (it was
- * built again, a vertex light moved, or the depth input moved: the camera's tile or the square jiggle). The camera's sub-pixel jiggle is not in the
+ * built again, a vertex light moved, or the depth input moved: the camera's chunk or the square jiggle). The camera's sub-pixel jiggle is not in the
  * vertices: it is a translation folded into the puddle projection. The game thread lists the frame's batches per level; the render thread draws
  * each with one indexed draw over a shared index buffer for up to 64 squares. The stock vertex layout, shader, blend and depth state are used as they
  * are. Any failure latches the key off for the session (the frame in which it happens draws no puddles).

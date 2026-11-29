@@ -9,6 +9,9 @@ import java.util.IdentityHashMap;
  * D5 chunkHandoffSlackWork (and D6 chunkHandoffForceAnyFrame): while a frame cap leaves slack and fewer chunks wait than the backlog
  * threshold, IsoChunkMap.updateInternal hands no chunk over inside the frame; the chunks are joined one at a time from the frame's spare time
  * (SlackWork) by running the stock updateInternal limited to one chunk. A larger backlog (world load, teleport) keeps the stock in-frame path.
+ * Plan 33 E3: the waiting chunk is sized before it is offered a window (a town chunk costs many times a forest one): the learned time
+ * per square times its squares, averaged with the running mean of whole hand-overs. The queue is first in, first out, so the sized
+ * chunk is the one the next run takes.
  */
 public final class ChunkSlack {
     private ChunkSlack() {}
@@ -67,23 +70,51 @@ public final class ChunkSlack {
         }
     }
 
+    /** What one hand-over teaches and predicts. Until a chunk with squares has been timed, the whole-hand-over estimate stands. */
+    static final class Sizes {
+        private final SlackWork.Cost whole = new SlackWork.Cost(), perSquare = new SlackWork.Cost();
+        private boolean sized;
+
+        void learn(long ns, int squares) {
+            whole.learn(ns);
+            if (squares > 0) { perSquare.learn(ns / squares); sized = true; }
+        }
+
+        long estimate(int squares) { return !sized || squares <= 0 ? whole.estimate() : (perSquare.estimate() * squares + whole.mean()) / 2; }
+    }
+
+    /** The Java queue inside the game's capped queue, which has no peek of its own. */
+    static final java.lang.invoke.VarHandle QUEUE = Game.field(zombie.util.CappedConcurrentQueue.class, "queue", java.util.concurrent.ConcurrentLinkedQueue.class);
+
+    private static int squaresOfNext() {
+        if (QUEUE == null) return 0;
+        if (!(((java.util.concurrent.ConcurrentLinkedQueue<?>) QUEUE.get(zombie.iso.IsoChunk.loadGridSquare)).peek() instanceof zombie.iso.IsoChunk c) || c.squares == null) return 0;
+        int n = 0;
+        for (zombie.iso.IsoGridSquare[] level : c.squares)
+            if (level != null)
+                for (zombie.iso.IsoGridSquare s : level)
+                    if (s != null) n++;
+        return n;
+    }
+
     private static final class Prod implements SlackWork.Producer {
         final Object map;
-        final SlackWork.Cost cost = new SlackWork.Cost();
+        final Sizes cost = new Sizes();
         long waitingSince = -1;
 
-        Prod(Object map) { this.map = map; cost.learn(1_500_000L); }
+        Prod(Object map) { this.map = map; cost.learn(1_500_000L, 0); }
 
         @Override public boolean pending() {
             boolean p = on && !zombie.iso.IsoChunk.loadGridSquare.isEmpty();
             if (!p) waitingSince = -1; else if (waitingSince < 0) waitingSince = SlackWork.frame();
             return p;
         }
-        @Override public long nextCostNs() { return cost.estimate(); }
+        @Override public long nextCostNs() { return cost.estimate(squaresOfNext()); }
         @Override public int ageFrames() { return waitingSince < 0 ? 0 : (int) (SlackWork.frame() - waitingSince); }
         @Override public int maxWaitFrames() { return maxWait; }
         @Override public boolean forceAnyFrame() { return forceAny; }
         @Override public void runOne() {
+            int squares = squaresOfNext();
             long t0 = System.nanoTime();
             inRun = true;
             try {
@@ -93,7 +124,7 @@ public final class ChunkSlack {
             } finally {
                 inRun = false;
             }
-            cost.learn(System.nanoTime() - t0);
+            cost.learn(System.nanoTime() - t0, squares);
             waitingSince = -1;
         }
     }

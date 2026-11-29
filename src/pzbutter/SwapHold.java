@@ -3,8 +3,9 @@ package pzbutter;
 /**
  * presentPacing (SPEC 3.12, low-lag form): each frame's swap is held until a steady time after the game moment
  * it shows (its frameStep start), so frames reach the screen at an even offset. The hold is the 95th percentile of
- * the last second's readiness (+ presentPacingMarginPct of a frame), at most presentPacingMaxPct of a frame: only
+ * the last 120 frames' readiness (+ presentPacingMarginPct of a frame), at most presentPacingMaxPct of a frame: only
  * frames that come unusually early wait, a late frame is never delayed, and one late frame doesn't raise the hold.
+ * ponytail: "ready" is the render thread reaching the swap, not the GPU finishing (no GL_TIMESTAMP ring).
  * (SPEC's frameQueue, a fixed 2.6-frame hold, is left out: it trades input lag for smoothness.)
  */
 final class SwapHold {
@@ -44,7 +45,7 @@ final class SwapHold {
     /** The wait for this frame's swap, from the hold as it stood before this frame is learned from. */
     static long holdWaitNs(long now, long start, long periodNs, int cap, Learner l, Config c) {
         long hold = holdNs(periodNs, cap, l.holdNs(), c);
-        l.observe(now - start, now, periodNs);
+        l.observe(now - start, periodNs);
         return waitNs(now, start, hold);
     }
 
@@ -73,37 +74,32 @@ final class SwapHold {
     }
 
     /**
-     * Learns how long after its start a frame is ready to swap: once a second the hold becomes the exact 95th
-     * percentile of that second's readiness plus the margin, capped at maxPct of a frame. The window is kept
-     * sorted (binary insert), so the percentile is one read. Render thread only.
+     * Learns how long after its start a frame is ready to swap (Plan 33 F1): every {@value #EVERY} frames the hold becomes the
+     * 95th percentile of the last {@value #WINDOW} frames' readiness plus {@value #SLACK_NS} ns and the margin, capped at maxPct
+     * of a frame. No hold before {@value #FIRST} frames: with fewer, one late frame would be the percentile. Render thread only.
      */
     static final class Learner {
+        static final int WINDOW = 120, EVERY = 15, FIRST = 30;
+        static final long SLACK_NS = 200_000L;
         Config config;
-        private long hold, lastUpdate = -1;
-        private final long[] win = new long[512];
-        private int n;
+        private long hold;
+        private final long[] ring = new long[WINDOW], sorted = new long[WINDOW];
+        private long frames, period;
 
         Learner(Config c) { config = c; }
 
         long holdNs() { return hold; }
 
-        void observe(long readyNs, long nowNs, long periodNs) {
+        void observe(long readyNs, long periodNs) {
             if (periodNs <= 0) return;
-            if (lastUpdate < 0) lastUpdate = nowNs;
-            if (n < win.length) {
-                int lo = 0, hi = n;
-                while (lo < hi) { int m = (lo + hi) >>> 1; if (win[m] <= readyNs) lo = m + 1; else hi = m; }
-                System.arraycopy(win, lo, win, lo + 1, n - lo);
-                win[lo] = readyNs;
-                n++;
-            }
-            if (nowNs - lastUpdate >= 1_000_000_000L) {
-                Config c = config;
-                long p95 = win[Math.min(n - 1, n * 95 / 100)];
-                hold = Math.max(0, Math.min(periodNs * c.maxPct() / 100, p95 + periodNs * c.marginPct() / 100));
-                lastUpdate = nowNs;
-                n = 0;
-            }
+            if (periodNs != period) { period = periodNs; frames = 0; hold = 0; }   // another cap: the old frames say nothing
+            ring[(int) (frames++ % WINDOW)] = readyNs;
+            if (frames < FIRST || frames % EVERY != 0) return;
+            int n = (int) Math.min(frames, WINDOW);
+            System.arraycopy(ring, 0, sorted, 0, n);
+            java.util.Arrays.sort(sorted, 0, n);
+            Config c = config;
+            hold = Math.max(0, Math.min(periodNs * c.maxPct() / 100, sorted[n * 95 / 100] + SLACK_NS + periodNs * c.marginPct() / 100));
         }
     }
 }

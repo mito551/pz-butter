@@ -40,7 +40,8 @@ final class ActionBatchTest {
             if (PostBatch.inTask()) ActionBatch.captureEvent(z, "layer", "track", "ev" + i + "b");
         }
         @Override public void restB(Object z) { rest.add(((int[]) z)[0] + ":B"); }
-        @Override public void tail(Object z) { tails.add(((int[]) z)[0]); }
+        @Override public void tail(Object z) { if (z == null) { emptyTails++; return; } tails.add(((int[]) z)[0]); }
+        int emptyTails;
         final List<Integer> tails = java.util.Collections.synchronizedList(new ArrayList<>());
         @Override public boolean armed(Object z) { return ((int[]) z)[0] % 6 != 1; }
         @Override public void snapshot(Object z) { snaps.add(((int[]) z)[0]); }
@@ -49,10 +50,63 @@ final class ActionBatchTest {
     }
 
     static void run() throws Exception {
+        pureSetUsesSlotKeys();
+        everyUnsafeAnimationValueIsSnapshotted();
         batch();
         animator();
         rewrites();
         System.out.println("ActionBatchTest ok");
+    }
+
+    /** Slot keys are lower case (AnimationVariableSlot's constructor), whatever the registration wrote. In game (2026-11-29) a pure
+     * "AttackOutcome" was refused as "attackoutcome": the animator switched itself off, and the evaluation bailed 98 % of zombies. */
+    static void pureSetUsesSlotKeys() {
+        ActionBatch.pureForTest(null);
+        java.util.Set<String> pure = ActionBatch.pure();
+        assert pure.contains("attackoutcome") : "a plain read, looked up by the slot's key";
+        for (String k : pure) assert k.equals(k.toLowerCase(java.util.Locale.ROOT).trim()) : "not a slot key: " + k;
+        assert !pure.contains("bhastarget") && !pure.contains("shouldsprint") : "the two that set the target stay refused";
+    }
+
+    /** Every callback value the zombie animation files name is either a plain read or read on the game thread before the batch:
+     * anything else ends an animator task. From the installed game, so a game update that adds one fails the build. */
+    static void everyUnsafeAnimationValueIsSnapshotted() throws Exception {
+        String game = System.getProperty("pz.game");
+        java.util.Set<String> registered = new java.util.HashSet<>();
+        try (var jar = new java.util.jar.JarFile(game + "/projectzomboid.jar")) {
+            for (var entry : java.util.Collections.list(jar.entries())) {
+                if (!entry.getName().startsWith("zombie/") || !entry.getName().endsWith(".class")) continue;
+                for (var m : java.lang.classfile.ClassFile.of().parse(jar.getInputStream(entry).readAllBytes()).methods()) {
+                    if (m.code().isEmpty()) continue;
+                    String key = null;
+                    for (var e : m.code().get()) {
+                        if (e instanceof java.lang.classfile.instruction.ConstantInstruction.LoadConstantInstruction l
+                                && l.constantEntry() instanceof java.lang.classfile.constantpool.StringEntry s) { if (key == null) key = s.stringValue(); }
+                        else if (e instanceof java.lang.classfile.instruction.InvokeInstruction i
+                                && (i.name().equalsString("setVariable") || i.name().equalsString("setSlot"))) {
+                            String d = i.type().stringValue();
+                            if (key != null && d.startsWith("(Ljava/lang/String;") && (d.contains("Callback") || d.contains("Supplier") || d.contains("Getter")))
+                                registered.add(key.toLowerCase(java.util.Locale.ROOT));
+                            key = null;
+                        }
+                    }
+                }
+            }
+        }
+        var word = java.util.regex.Pattern.compile(">\\s*([A-Za-z_][A-Za-z0-9_.]*)\\s*<|=\"([A-Za-z_][A-Za-z0-9_.]*)\"");
+        java.util.Set<String> named = new java.util.TreeSet<>();
+        for (String set : new String[] {"zombie", "zombie-crawler"})
+            try (var files = java.nio.file.Files.walk(java.nio.file.Path.of(game, "media", "AnimSets", set))) {
+                for (var p : files.filter(x -> x.toString().endsWith(".xml")).toList()) {
+                    var m = word.matcher(java.nio.file.Files.readString(p));
+                    while (m.find()) named.add((m.group(1) != null ? m.group(1) : m.group(2)).toLowerCase(java.util.Locale.ROOT));
+                }
+            }
+        named.retainAll(registered);
+        assert named.size() > 20 : "the scan found the callbacks: " + named;
+        named.removeAll(ActionBatch.pure());
+        for (String k : ActionBatch.SNAP_KEYS) named.remove(k.toLowerCase(java.util.Locale.ROOT));
+        assert named.isEmpty() : "read by zombie animations, not pure and not snapshotted: " + named;
     }
 
     static void batch() throws Exception {
@@ -123,6 +177,7 @@ final class ActionBatchTest {
             assert f.snaps.contains(0) && !f.snaps.contains(1) : "only armed zombies are snapshotted: " + f.snaps;
             assert ActionBatch.SNAP.isEmpty() : "snapshots are dropped";
             assert f.tails.size() == queued : "the tails of all queued zombies, failed or not: " + f.tails.size() + " " + queued;
+            assert f.emptyTails == 0 : "the tails run once, not again on the emptied queue: " + f.emptyTails;
             assert ActionBatch.animFailed == 3 : "zombies 2, 8, 14: " + ActionBatch.animFailed;
         } finally { ActionBatch.access = null; ActionBatch.collecting = false; ActionBatch.dev = wasDev; ActionBatch.animGuard.on = wasAnim; FrameBatch.stopForTest(); LuaGate.resetForTest(); }
     }

@@ -58,8 +58,8 @@ public final class DeliveryPatches {
             }
             long s = LimiterSleep.sleepNanos(now, (long) currentTime.get(), (long) accumulator.get(),
                 period, LimiterSleep.SPIN_NS);
+            long extra = Reflex.sleepGuard.on ? Reflex.take(s, period) : 0;   // asked while the limiter waits too: that is the free idle
             if (LimiterSleep.guard.on && s > 0) { LimiterSleep.park(s); return; }
-            long extra = Reflex.sleepGuard.on ? Reflex.take(s) : 0;
             if (extra > 0) LimiterSleep.park(Math.min(extra, period));
         } catch (Throwable t) { LimiterSleep.guard.fail(t); }
     }
@@ -212,7 +212,7 @@ public final class DeliveryPatches {
     /** One world-exit reset: a throw here must not skip the others (stale per-world state would carry into the next world). */
     private static void quiet(Runnable r) { try { r.run(); } catch (Throwable t) { /* optimisation only */ } }
 
-    public static void onWorldExit() { quiet(ChunkSlack::reset); quiet(CenterFirst::reset); quiet(JoinSteps::reset); quiet(ChunkDump::reset); quiet(LightQueue::reset); quiet(ZoomRetain::reset); quiet(TranslucentOrder::reset); quiet(TreeLazy::reset); quiet(WindGate::reset); quiet(PuddleCache::reset); quiet(RenderPrep::reset); quiet(AtlasBatch::reset); quiet(ChunkSave::report); quiet(PathCase::report); quiet(MeshFree::report); quiet(LoaderMips::report); quiet(TexDiskCache::report); quiet(RenderPrewarm::reset); try { SlackWork.reset(); } catch (Throwable t) { SlackWork.guard.fail(t); } try { Reflex.exitWorld(); } catch (Throwable t) { Reflex.boostGuard.fail(t); } Quality.onMainMenu(); }
+    public static void onWorldExit() { quiet(ChunkSlack::reset); quiet(CenterFirst::reset); quiet(JoinSteps::reset); quiet(ChunkDump::reset); quiet(LightQueue::reset); quiet(ZoomRetain::reset); quiet(TreeLazy::reset); quiet(WindGate::reset); quiet(PuddleCache::reset); quiet(RenderPrep::reset); quiet(AtlasBatch::reset); quiet(RenderPrewarm::reset); try { SlackWork.reset(); } catch (Throwable t) { SlackWork.guard.fail(t); } try { Reflex.exitWorld(); } catch (Throwable t) { Reflex.boostGuard.fail(t); } Quality.onMainMenu(); }
 
     /** SpriteRenderer.pushFrameDown entry (game thread). */
     public static void onPush() {
@@ -230,6 +230,7 @@ public final class DeliveryPatches {
             if (RenderIdle.guard.on) try { RenderIdle.park(RenderIdle.WAIT_NS); } catch (Throwable t) { RenderIdle.guard.fail(t); }
             return;
         }
+        if (GpuTimer.renderMode) GpuTimer.renderBegin(System.nanoTime());
         if (!FrameStamps.guard.on) return;
         try { FrameStamps.onAcquire(state); }
         catch (Throwable t) { FrameStamps.guard.fail(t); }
@@ -306,6 +307,8 @@ public final class DeliveryPatches {
         if (PresentLog.renderThread == null) PresentLog.renderThread = me;
         else if (PresentLog.renderThread != me) return;
         if (Telemetry.guard.on) try { Telemetry.swapBegin(); } catch (Throwable t) { Telemetry.guard.fail(t); }
+        if (GpuTimer.renderMode) GpuTimer.renderEnd(System.nanoTime());   // before the queue wait and the holds
+        if (BakeFence.guard.on) try { BakeFence.swapStart(); } catch (Throwable t) { BakeFence.guard.fail(t); }
         GpuPatches.onSwapBegin();
         if (GpuQueue.guard.on) try { GpuQueue.beforeSwap(); } catch (Throwable t) { GpuQueue.guard.fail(t); }
         if (SwapHold.guard.on) holdSwap();
@@ -322,7 +325,10 @@ public final class DeliveryPatches {
             if (cap <= 0) return;
             long period = 1_000_000_000L / cap, start = FrameStamps.renderFrameStartNs, now = System.nanoTime();
             long w = SwapHold.holdWaitNs(now, start, period, cap, SwapHold.learner, SwapHold.config);
-            if (w > 0) SwapHold.waitPrecise(w);
+            if (w > 0) {
+                org.lwjgl.opengl.GL11.glFlush();   // the GPU works on the frame while its swap is held
+                SwapHold.waitPrecise(w);
+            }
         } catch (Throwable t) { SwapHold.guard.fail(t); }
     }
 
@@ -521,14 +527,14 @@ public final class DeliveryPatches {
     }
 
     @Patch(className = "zombie.core.SpriteRenderer", methodName = "pushFrameDown")
-    @Uses({"frameStartGate", "presentPacing", "cursorLatch"})
+    @Uses({"frameStartGate", "presentPacing", "cursorLatch", "driveLookSmooth"})
     public static class Push {
         @Patch.OnEnter
         public static void enter() { onPush(); }
     }
 
     @Patch(className = "zombie.core.SpriteRenderer", methodName = "acquireStateForRendering")
-    @Uses({"renderIdleWait", "frameStartGate", "presentPacing", "cursorLatch"})
+    @Uses({"renderIdleWait", "frameStartGate", "presentPacing", "cursorLatch", "driveLookSmooth", "bakeBudgetAdaptive"})
     public static class Acquire {
         @Patch.OnEnter
         public static void enter() { onAcquireEnter(); }
@@ -590,7 +596,7 @@ public final class DeliveryPatches {
     }
 
     @Patch(className = "zombie.core.SpriteRenderer", methodName = "postRender")
-    @Uses({"cursorLatch", "bakeBudgetGpu", "gpuPstate"})
+    @Uses({"cursorLatch", "bakeBudgetGpu", "bakeBudgetPriced", "gpuPstate"})
     public static class PostRender {
         @Patch.OnEnter
         public static void enter() { onPostRenderStart(); }
@@ -680,7 +686,7 @@ public final class DeliveryPatches {
     }
 
     @Patch(className = "org.lwjglx.opengl.Display", methodName = "swapBuffers")
-    @Uses({"gpuMaxFrames", "presentPacing", "vblankLock", "frameStartGate", "reflexSleep", "vrrCap", "vsyncAdaptive", "vrr", "borderlessFullscreen", "persistentVbo", "bakeNoSync", "bakeBudgetGpu", "gpuPstate", "glCounters", "telemetryLevel", "spikeSpans", "renderPrewarm"})
+    @Uses({"gpuMaxFrames", "gpuWaitAfterSwap", "presentPacing", "vblankLock", "frameStartGate", "reflexSleep", "vrrCap", "vsyncAdaptive", "vrr", "borderlessFullscreen", "persistentVbo", "bakeNoSync", "bakeBudgetGpu", "bakeBudgetAdaptive", "bakeBudgetFence", "bakeBudgetPriced", "gpuPstate", "glCounters", "telemetryLevel", "spikeSpans", "renderPrewarm", "driveLookSmooth"})
     @On(Threads.Kind.RENDER)
     public static class Swap {
         @Patch.OnEnter

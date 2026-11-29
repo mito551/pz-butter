@@ -29,6 +29,8 @@ public final class AnimBatch {
     static volatile Access access;
     private static boolean want;
     static long deferred, forced, batches;
+    /** Counts begin() calls: what a worker computed is good until the next one (shadowPrep). */
+    static volatile long frame;
 
     private static Object[] queue = new Object[256];
     private static int count;
@@ -82,6 +84,7 @@ public final class AnimBatch {
             if (want && access == null && "on".equals(FastTransform.status.get("animBonesParallel"))) bind();
             owner = Thread.currentThread();
             AnimSkip.decidedFor = null;
+            frame++;
             collecting = guard.on && access != null && FrameBatch.guard.on;
         } catch (Throwable t) { collecting = false; guard.fail(t); }
     }
@@ -130,6 +133,7 @@ public final class AnimBatch {
             if (a == null || !a.claim(p)) return;   // two queue entries for one player: only one worker runs it
             a.bones(p, a.dt(p));
             SkinPre.after(p);
+            ShadowPrep.after(p);
         } catch (Throwable t) {
             errors.add(new Failure(p, t));
         }

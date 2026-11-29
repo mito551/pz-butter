@@ -19,6 +19,7 @@ final class StreamFastTest {
         voronoiBitIdentical();
         voronoiUnknownTypeStock();
         voronoiRewrite();
+        handOffSizedBySquares();
         gridWidthAutoOdd();
         gridWidthStockZero();
         shiftZeroGround();
@@ -55,13 +56,43 @@ final class StreamFastTest {
         SlackWork.uncapped();
     }
 
+    /** chunkHandoffSlackWork: a big chunk is predicted big, a small one small. */
+    static void handOffSizedBySquares() {
+        assert ChunkSlack.QUEUE != null : "the queue inside the game's capped queue";
+        var s = new ChunkSlack.Sizes();
+        s.learn(1_500_000L, 0);
+        assert s.estimate(500) == 1_500_000L : "nothing sized yet: the whole estimate";
+        for (int i = 0; i < 60; i++) { s.learn(2_000_000L, 200); s.learn(20_000_000L, 2000); }   // 10 us a square, either size
+        long small = s.estimate(200), big = s.estimate(2000), mean = 11_000_000L;
+        assert Math.abs(small - (2_000_000L + mean) / 2) < 1_500_000L && Math.abs(big - (20_000_000L + mean) / 2) < 1_500_000L : small + " " + big;
+        assert big > 2 * small && s.estimate(0) >= big / 2 : "no squares known: the whole estimate";
+    }
+
     static void gridWidthAutoOdd() {
         for (int w : new int[] {1280, 1920, 2560, 3840}) for (int h : new int[] {720, 1080, 1440, 2160}) for (float z : new float[] {1f, 1.5f, 2.5f}) {
             int g = StreamFast.gridWidth("auto", 19, w, h, z);
             assert g % 2 == 1 && g >= 19 && g <= StreamFast.MAX_GRID : g;
         }
-        assert StreamFast.gridWidth("auto", 19, 1920, 1080, 2.5f) == 19 && StreamFast.gridWidth("auto", 19, 3840, 2160, 2.5f) == 23 : "B42 tiles are 128x64: 1080p at 2.5x fits stock";
-        assert StreamFast.gridWidth("24", 19, 1920, 1080, 1f) == 25 && StreamFast.gridWidth("25", 19, 1920, 1080, 1f) == 25 && StreamFast.gridWidth("9", 19, 1920, 1080, 1f) == 19;
+        // the smallest odd width that covers the screen's diamond wherever the player stands in the centre chunk
+        for (int[] scr : new int[][] {{1920, 1080}, {2560, 1440}, {3840, 2160}, {5120, 2160}})
+            for (float zoom : new float[] {1f, 2f, 2.5f}) {
+                int g = StreamFast.gridWidth("auto", 5, scr[0], scr[1], zoom);
+                assert covers(g, scr[0], scr[1], zoom) : g + " at " + scr[0] + " " + zoom;
+                assert g == 5 || !covers(g - 2, scr[0], scr[1], zoom) : "no wider than needed: " + g + " at " + scr[0] + " " + zoom;
+            }
+        assert StreamFast.gridWidth("auto", 19, 1920, 1080, 2.5f) == 19 && StreamFast.gridWidth("auto", 19, 3840, 2160, 2.5f) == 21 : "never below stock";
+        assert StreamFast.gridWidth("24", 19, 1920, 1080, 1f) == 25 && StreamFast.gridWidth("25", 19, 1920, 1080, 1f) == 25;
+        assert StreamFast.gridWidth("9", 19, 1920, 1080, 1f) == 9 && StreamFast.gridWidth("2", 19, 1920, 1080, 1f) == 5 && StreamFast.gridWidth("99", 19, 1920, 1080, 1f) == 41 : "a number may go below stock, 5 to 41";
+    }
+
+    /** Brute force: every screen corner lies inside the grid on both tile axes, for every tile the player can stand on in the centre chunk. */
+    static boolean covers(int width, int screenW, int screenH, float zoom) {
+        for (int at = 0; at <= 8; at++)
+            for (int sx : new int[] {-screenW / 2, screenW / 2})
+                for (int sy : new int[] {-screenH / 2, screenH / 2})
+                    for (double tile : new double[] {(sx + 2.0 * sy) * zoom / 128, (2.0 * sy - sx) * zoom / 128})
+                        if (tile < -(width / 2 * 8 + at) - 1e-9 || tile > width / 2 * 8 + 8 - at + 1e-9) return false;
+        return true;
     }
 
     static void gridWidthStockZero() {

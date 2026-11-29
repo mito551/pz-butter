@@ -11,8 +11,11 @@ import java.util.Comparator;
  * sort asks for it, in the order the stock compare asks (first argument, then second), and kept until the cull ends. The comparison
  * sequence, the answers (NaN gives 0) and so the result are the game's. Game thread only, and only inside a cull (the shims in
  * ZombiePatches pass every other call through).
+ * Where the call site is {@code List.sort}, a rewrite sends it to {@link #sort} instead: every score once, packed with the element's
+ * index into a long, and only the first {@link #HEAD} put in order (the cull gives models to those; every later one is culled the
+ * same way). That head is the stock sort's, ties included. NaN scores and every other shape use the stored-score compare above.
  */
-final class CullSort {
+public final class CullSort {
     private CullSort() {}
 
     static final Guard guard = new Guard("zombieCullSortFast");
@@ -122,6 +125,109 @@ final class CullSort {
             s = null;
             used = false;
         }
+    }
+
+    // ---- the keyed sort ----
+
+    /** sceneCullZombies gives models to the first 510 of the sorted list (the literal in its loop). */
+    static final int HEAD = 510;
+    private static long[] keys = new long[1024];
+    private static Object[] items = new Object[1024];
+
+    /** Stands where sceneCullZombies called {@code list.sort(comparator)}. */
+    public static void sort(java.util.List<Object> list, Comparator<Object> c) {
+        if (active && guard.on && c.getClass() == scoreClass && Threads.main()) {
+            try {
+                if (stock != c) bind(c);
+                if (sortByKey(list, score)) { sorts++; return; }
+            } catch (Throwable t) { guard.fail(t); }   // the game's sort runs next, and throws what it would
+        }
+        list.sort(c);
+    }
+
+    /** False, with the list untouched, when a score is NaN (stock's order is then whatever its merge makes of it). */
+    static boolean sortByKey(java.util.List<Object> list, Score s) throws Throwable {
+        int n = list.size();
+        if (n < 2) return true;
+        if (keys.length < n) {
+            int len = Integer.highestOneBit(n) << 1;
+            keys = new long[len];
+            items = new Object[len];
+        }
+        long[] k = keys;
+        Object[] it = items;
+        try {
+            for (int i = 0; i < n; i++) {
+                it[i] = list.get(i);
+                float v = s.of(it[i]);
+                if (v != v) return false;
+                k[i] = key(v, i);
+            }
+            misses += n;
+            sortHead(k, n, HEAD);
+            for (int i = 0; i < n; i++) list.set(i, it[(int) k[i]]);
+            return true;
+        } finally {
+            java.util.Arrays.fill(it, 0, n, null);
+        }
+    }
+
+    /** Ascending keys are descending scores, equal scores by index: a stable sort's order. */
+    private static long key(float score, int index) {
+        int b = Float.floatToIntBits(score + 0f);   // -0 becomes 0: the game's compare calls them equal
+        b ^= (b >> 31) & 0x7fffffff;                // now ordered as signed ints
+        return (long) ~b << 32 | index;
+    }
+
+    /** a[0, min(n, head)) become the smallest keys of a[0, n), in order; the rest stay behind them in any order. Keys are distinct. */
+    private static void sortHead(long[] a, int n, int head) {
+        int lo = 0, hi = n - 1;
+        for (int round = 0; n > head && lo < hi; round++) {
+            if (round == 64) { java.util.Arrays.sort(a, lo, hi + 1); break; }   // bad pivots: sort what is left
+            long x = a[lo], y = a[(lo + hi) >>> 1], z = a[hi];
+            long pivot = Math.max(Math.min(x, y), Math.min(Math.max(x, y), z));
+            int i = lo, j = hi;
+            while (i <= j) {
+                while (a[i] < pivot) i++;
+                while (a[j] > pivot) j--;
+                if (i <= j) { long t = a[i]; a[i++] = a[j]; a[j--] = t; }
+            }
+            if (head <= j) hi = j;
+            else if (head >= i) lo = i;
+            else break;
+        }
+        java.util.Arrays.sort(a, 0, Math.min(n, head));
+    }
+
+    static final String OWNER = "zombie/iso/IsoWorld";
+
+    /** Null unless sceneCullZombies has exactly one {@code List.sort} and the 510 cut-off (42.21's own TimSort call is another shape). */
+    static byte[] rewrite(byte[] classFile, ClassLoader loader) {
+        var m = java.lang.classfile.ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(OWNER)) return null;
+        int sortCalls = 0;
+        boolean cut = false;
+        for (var x : m.methods()) {
+            if (!x.methodName().equalsString("sceneCullZombies") || x.code().isEmpty()) continue;
+            for (var e : x.code().get()) {
+                if (isSort(e)) sortCalls++;
+                if (e instanceof java.lang.classfile.instruction.ConstantInstruction k && Integer.valueOf(HEAD).equals(k.constantValue())) cut = true;
+            }
+        }
+        if (sortCalls != 1 || !cut) return null;
+        var list = java.lang.constant.ClassDesc.of("java.util.List");
+        return WorkerTransform.classFile(loader).transformClass(m, java.lang.classfile.ClassTransform.transformingMethodBodies(
+            x -> x.methodName().equalsString("sceneCullZombies"),
+            (b, e) -> {
+                if (isSort(e)) b.invokestatic(java.lang.constant.ClassDesc.of("pzbutter.CullSort"), "sort",
+                    java.lang.constant.MethodTypeDesc.of(java.lang.constant.ConstantDescs.CD_void, list, java.lang.constant.ClassDesc.of("java.util.Comparator")));
+                else b.with(e);
+            }));
+    }
+
+    private static boolean isSort(java.lang.classfile.CodeElement e) {
+        return e instanceof java.lang.classfile.instruction.InvokeInstruction i
+            && i.owner().asInternalName().equals("java/util/List") && i.name().equalsString("sort");
     }
 
     @SuppressWarnings("unchecked")

@@ -54,6 +54,15 @@ public final class ZbScan {
     private static final ConcurrentHashMap<String, String> shaMemo = new ConcurrentHashMap<>();
     private static volatile String realZbShaMemo;
 
+    static boolean inScan() { return inner.get(); }
+
+    /** ZombieBuddy's own scan, with this site's hooks standing aside. */
+    static List<Class<?>> scan(String pkg, ClassLoader loader) {
+        inner.set(true);
+        try { return original.apply(pkg, loader); }
+        finally { inner.set(false); }
+    }
+
     // ---- the sites ----
 
     /** Site PatchEngine.collectPatches: the list (hit or miss), or null so the original runs. */

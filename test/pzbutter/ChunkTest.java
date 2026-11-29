@@ -24,6 +24,7 @@ final class ChunkTest {
         settingsTemplateHasPlan6Keys();
         fadingSplatsDropped();
         mipRules();
+        mipLevelSetOncePerTexture();
         smallKeysOffByDefault();
         edgeKeyOffByDefault();
         edgeAnswersMatchStock();
@@ -60,6 +61,9 @@ final class ChunkTest {
         bloodCoalesces();
         classCapsApply();
         adaptiveBudget();
+        arrivalsHaveTheirOwnQuota();
+        lateUpdateAndNewFloor();
+        pricedBudget();
         strongCapHalves();
         globalMoveDemotesStrong();
         strongDeltaDetected();
@@ -225,6 +229,14 @@ final class ChunkTest {
         java.util.List<Object> fade = new java.util.ArrayList<>(java.util.List.of(new Object(), new Object()));
         BakeMisc.dropFading(fade);
         assert fade.isEmpty();
+    }
+
+    static void mipLevelSetOncePerTexture() {
+        Object a = new Object(), b = new Object();
+        assert BakeMisc.firstTime(a, 5, 3) : "a new texture";
+        assert !BakeMisc.firstTime(a, 5, 3) : "set already";
+        assert BakeMisc.firstTime(b, 5, 3) : "another texture object under a reused GL name";
+        assert BakeMisc.firstTime(a, 6, 3) && BakeMisc.firstTime(a, 6, 0) && !BakeMisc.firstTime(a, 6, 0) : "a new GL name or level";
     }
 
     static void mipRules() {
@@ -531,10 +543,90 @@ final class ChunkTest {
     }
 
     static void adaptiveBudget() {
-        assert BakeHold.adaptive(8, 8, 15.5, 16.67) == 4 && BakeHold.adaptive(4, 8, 9.0, 16.67) == 5;
-        assert BakeHold.adaptive(2, 8, 16.0, 16.67) == 2 && BakeHold.adaptive(8, 8, 9.0, 16.67) == 8;
-        assert BakeHold.adaptive(5, 8, 12.0, 16.67) == 5 && BakeHold.adaptive(3, 8, 99, 0) == 8;
-        assert BakeHold.adaptive(1, 8, 12.0, 16.67) == 2 && BakeHold.adaptive(1, 1, 99, 16.67) == 1;   // never below min(2, max)
+        int[] calm = new int[2];
+        // over 90 %: halve, never below the floor, never above max
+        assert BakeHold.adaptive(8, 8, 2, 15.5, 16.67, calm, 0) == 4;
+        assert BakeHold.adaptive(2, 8, 2, 16.0, 16.67, calm, 0) == 2 && BakeHold.adaptive(8, 8, 6, 16.0, 16.67, calm, 0) == 6;
+        assert BakeHold.adaptive(1, 1, 2, 99, 16.67, calm, 0) == 1 && BakeHold.adaptive(3, 8, 2, 99, 0, calm, 0) == 8;
+        // under 60 %: grows by one only on the fourth frame in a row, then needs four more
+        int b = 4;
+        for (int i = 0; i < 3; i++) assert (b = BakeHold.adaptive(b, 8, 2, 9.0, 16.67, calm, 0)) == 4;
+        assert (b = BakeHold.adaptive(b, 8, 2, 9.0, 16.67, calm, 0)) == 5;
+        for (int i = 0; i < 3; i++) assert (b = BakeHold.adaptive(b, 8, 2, 9.0, 16.67, calm, 0)) == 5;
+        // one frame in the middle band restarts the count; the other player's count is its own
+        assert BakeHold.adaptive(5, 8, 2, 12.0, 16.67, calm, 0) == 5 && BakeHold.adaptive(5, 8, 2, 9.0, 16.67, calm, 0) == 5;
+        for (int i = 0; i < 3; i++) BakeHold.adaptive(5, 8, 2, 9.0, 16.67, calm, 1);
+        assert BakeHold.adaptive(5, 8, 2, 9.0, 16.67, calm, 1) == 6 && BakeHold.adaptive(5, 8, 2, 9.0, 16.67, calm, 0) == 5;
+        // a steady 70 % load never moves the budget; a load that alternates quiet and busy does not oscillate
+        b = 8; calm = new int[1];
+        for (int i = 0; i < 200; i++) assert (b = BakeHold.adaptive(b, 8, 2, 11.67, 16.67, calm, 0)) == 8;
+        b = 4; int changes = 0;
+        for (int i = 0; i < 200; i++) {
+            int n = BakeHold.adaptive(b, 8, 2, i % 3 == 2 ? 12.0 : 9.0, 16.67, calm, 0);
+            if (n != b) changes++;
+            b = n;
+        }
+        assert changes == 0 : changes;
+    }
+
+    static void arrivalsHaveTheirOwnQuota() {
+        int A = BakeHold.ARRIVAL;
+        int[] cls = {A, A, A, A, BakeHold.CUTAWAY};
+        int[] key = {BakeHold.arrivalKey(1, 1), BakeHold.arrivalKey(0, 9), BakeHold.arrivalKey(0, 2), BakeHold.arrivalKey(-1, 20), 0};
+        int[] held = new int[5];
+        long[] since = new long[5], last = {0, 0, 0, 0, -1_000_000};
+        BakeHold.Budget b = budget(1, 0, 0, 0);
+        b.arrival = 2; b.arrivalMaxFrames = 8;
+        // two arrivals, lowest floor first then nearest; they take nothing from the normal budget, and are not counted in it
+        assert java.util.Arrays.equals(plan(b, cls, key, held, since, last, 1000), new boolean[] {false, false, true, true, true});
+        assert b.leftTotal == 0;
+        // one that waited long enough goes whatever the quota says, and uses a place of it
+        held[0] = 8;
+        assert java.util.Arrays.equals(plan(b, cls, key, held, since, last, 1000), new boolean[] {true, false, false, true, true});
+        held = new int[] {8, 8, 8, 8, 0};
+        assert java.util.Arrays.equals(plan(b, cls, key, held, since, last, 1000), new boolean[] {true, true, true, true, true});
+        // a zero total (a late update step) holds the normal tier only; arrivals and overdue pairs still go
+        b.total = 0;
+        assert java.util.Arrays.equals(plan(b, cls, key, new int[] {0, 0, 0, 0, 0}, since, last, 1000), new boolean[] {false, false, true, true, false});
+        assert plan(b, cls, key, new int[] {0, 0, 0, 0, 3}, since, last, 1000)[4];
+    }
+
+    static void lateUpdateAndNewFloor() {
+        assert BakeHold.lateUpdate(9.0, 16.0, 50) && !BakeHold.lateUpdate(8.0, 16.0, 50);
+        assert !BakeHold.lateUpdate(99, 16.0, 0) && !BakeHold.lateUpdate(99, 0, 50);   // off, or no frame cap
+        int[] last = {Integer.MIN_VALUE, Integer.MIN_VALUE};
+        assert !BakeHold.newFloor(last, 0, 0) && !BakeHold.newFloor(last, 0, 0);          // the first sight is not a change
+        assert BakeHold.newFloor(last, 0, 1) && !BakeHold.newFloor(last, 0, 1) && !BakeHold.newFloor(last, 1, 1);
+        assert BakeHold.newFloor(last, 0, -1);
+    }
+
+    static void pricedBudget() {
+        BakePrice.reset();
+        assert BakePrice.cost(500) == 0;                                   // no calibration yet: the planner keeps its count budget
+        BakePrice.baked(300); BakePrice.baked(100); BakePrice.frame();     // a frame with two bakes, 400 sprites
+        BakePrice.frame();                                                 // a frame without bakes does not drag the average down
+        assert BakePrice.cost(500) == 0;
+        BakePrice.gpuSample(0.8);                                          // 0.8 ms for a baking frame: 2 us per sprite
+        assert BakePrice.cost(500) == 1000 : BakePrice.cost(500);
+        assert BakePrice.cost(0) == 400;                                   // never baked: an average pair (200 sprites)
+        assert BakePrice.cost(-1) == 400;
+
+        int[] cls = {BakeHold.CUTAWAY, BakeHold.CUTAWAY, BakeHold.CUTAWAY, BakeHold.CUTAWAY};
+        int[] dist = {0, 1, 2, 3}, held = new int[4];
+        long[] since = new long[4], last = {-1_000_000, -1_000_000, -1_000_000, -1_000_000};
+        BakeHold.Budget b = budget(1 << 20, 0, 0, 0);
+        b.us = 1000; b.cost = new int[] {600, 600, 600, 600};
+        // pairs go while any time is left (the last may run over), then wait
+        assert java.util.Arrays.equals(plan(b, cls, dist, held, since, last, 0), new boolean[] {true, true, false, false});
+        assert b.leftUs <= 0 && !BakeHold.grantOne(BakeHold.CUTAWAY, 0, 0, 0, 0, b);
+        held[3] = 3;   // overdue goes even with the time spent, and is charged
+        assert java.util.Arrays.equals(plan(b, cls, dist, held, since, last, 0), new boolean[] {true, false, false, true});
+        b.us = 0;      // off: the count budget alone
+        assert java.util.Arrays.equals(plan(b, cls, dist, new int[4], since, last, 0), new boolean[] {true, true, true, true});
+
+        assert BakeHold.pricedUs(2000, 8, 8) == 2000 && BakeHold.pricedUs(2000, 4, 8) == 1000 && BakeHold.pricedUs(2000, 12, 8) == 3000;
+        assert BakeHold.pricedUs(2000, 0, 8) == 0;
+        BakePrice.reset();
     }
 
     static void strongCapHalves() {

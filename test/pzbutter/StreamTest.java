@@ -26,6 +26,7 @@ final class StreamTest {
         pacingTests();
         hotsaveMsClamps();
         hotsaveDefaultsWritten();
+        ancillaryGate();
         recalcTests();
         cameraTests();
         clockTests();
@@ -51,6 +52,7 @@ final class StreamTest {
     static void clockTests() throws Throwable {
         gridPeriodRules();
         snapKeepsRealTime();
+        snapLearnsThePanel();
         snapSteadyAtGrid();
         snapKeepsHitch();
         snapNoGridIsStock();
@@ -67,23 +69,50 @@ final class StreamTest {
         assert FrameGrid.quantized(true, false, 144) && !FrameGrid.quantized(true, true, 144) && !FrameGrid.quantized(false, false, 144);
     }
 
+    /** The learned period of the last frame, as a multiplier. */
+    private static double grid() { return 60.0 * FrameGrid.period; }
+
     static void snapKeepsRealTime() {
-        FrameGrid.resetForTest();
         long p = 8_333_333L;
-        double grid = 60.0 * p / 1e9;
         for (double[] pat : new double[][] {{0.007, 0.00967}, {0.009, 0.010}}) {   // mean at the grid, and above it
+            FrameGrid.resetForTest();
+            double stockSum = 0, snapSum = 0;
+            for (int i = 0; i < 1000; i++) {
+                float stock = (float) (60.0 * pat[i & 1]);
+                float out = FrameGrid.snap(stock, p);
+                double k = out / grid();
+                assert Math.abs(k - Math.rint(k)) <= 0.0101 && Math.rint(k) >= 1 : out;   // whole periods, give or take the 1 % feedback
+                stockSum += stock / 60.0;
+                snapSum += out / 60.0;
+                assert Math.abs(snapSum - stockSum) <= 2.5 * p / 1e9 : i;                 // beyond 2 periods it is caught up at once
+            }
+        }
         FrameGrid.resetForTest();
-        double stockSum = 0, snapSum = 0;
-        for (int i = 0; i < 1000; i++) {
-            float stock = (float) (60.0 * pat[i & 1]);
-            float out = FrameGrid.snap(stock, p);
-            double k = out / grid;
-            assert Math.abs(k - Math.rint(k)) < 1e-4 && Math.rint(k) >= 1 : out;   // a whole number of periods
+    }
+
+    /** A 59.94 Hz panel reported as 60: the period is learned, so no frame ever gains or loses a whole period. */
+    static void snapLearnsThePanel() {
+        FrameGrid.resetForTest();
+        long nominal = 16_666_666L;
+        double real = 1 / 59.94, last = 0, stockSum = 0, snapSum = 0;
+        java.util.Random r = new java.util.Random(3);
+        for (int i = 1; i <= 36_000; i++) {                                              // ten minutes
+            double at = i * real + (r.nextDouble() - 0.5) * 0.002;
+            float stock = (float) (60.0 * (at - last));
+            last = at;
+            float out = FrameGrid.snap(stock, nominal);
+            if (i == 1) continue;                                                        // the first dt starts from 0, not from a frame
+            assert Math.abs(out / 60.0 - FrameGrid.period) <= 0.0101 * FrameGrid.period : "frame " + i + ": " + out;
             stockSum += stock / 60.0;
             snapSum += out / 60.0;
-            assert Math.abs(snapSum - stockSum) <= p / 1e9 + 1e-6 : i;            // never more than one period off real time
         }
-        }
+        assert Math.abs(FrameGrid.period - real) / real < 2e-4 : FrameGrid.period;
+        assert Math.abs(snapSum - stockSum) < 0.003 : snapSum - stockSum;
+        // a frame between grid points is passed through untouched
+        float odd = (float) (60.0 * 2.5 * real);
+        assert FrameGrid.snap(odd, nominal) == odd;
+        FrameGrid.snap((float) (60.0 / 144), 6_944_444L);
+        assert Math.abs(FrameGrid.period - 1 / 144.0) / (1 / 144.0) < 0.002 : "another grid starts from its own period";
         FrameGrid.resetForTest();
     }
 
@@ -98,7 +127,7 @@ final class StreamTest {
     static void snapKeepsHitch() {
         FrameGrid.resetForTest();
         long p = 8_333_333L;
-        FrameGrid.snap(0.7f, p);                    // leaves a carry
+        FrameGrid.snap(0.55f, p);                   // 9.2 ms on an 8.33 ms grid leaves a carry
         assert FrameGrid.carry != 0;
         assert FrameGrid.snap(5.0f, p) == 5.0f;      // stock's cap is kept
         assert FrameGrid.carry == 0;                 // and the carry is reset
@@ -146,10 +175,10 @@ final class StreamTest {
         publishStockTruncates();
         publishScreenPixelsZoomedIn();
         publishSmoothFractional();
-        frameFactorIsStockAtLockRate();
-        scaleKeepsShareOfStep();
+        cameraFollowSameAtEveryRate();
+        cameraSampledAtPresentTime();
+        cameraPickingKeepsTheFraction();
         cameraOffIsStock();
-        cameraCenterKeptStock();
         cameraFieldsBind();
         cameraDefaultsWritten();
         driveTraceLineFormat();
@@ -173,20 +202,65 @@ final class StreamTest {
         assert CameraPixels.publish(10.7f, 1f, true, false) == 10.7f;
     }
 
-    static void frameFactorIsStockAtLockRate() {
-        assert Math.abs(CameraPixels.frameFactor(1_000_000_000L / 60, 60) - 1.0) < 1e-6;
-        assert Math.abs(CameraPixels.frameFactor(1_000_000_000L / 120, 60) - 0.5) < 1e-6;   // 120 fps at a 60 lock: half a step
-        assert CameraPixels.frameFactor(3 * (1_000_000_000L / 60), 60) == 1.0;              // slow frame: never more than stock
-        assert CameraPixels.frameFactor(0, 60) == 1.0;                                       // no previous call
-        assert CameraPixels.frameFactor(5_000_000L, 0) == 1.0;
+    /** The follow advances by the time between the frames' expected presents, not between the moments update() happens to run. */
+    static void cameraSampledAtPresentTime() {
+        CameraPatches.resetForTest();
+        long frame = 16_666_667L, lead = 25_000_000L;
+        assert CameraPixels.presentAt(1_000_000L, 99L) == 99L : "no present measured yet: now";
+        for (int i = 0; i < 200; i++) CameraPixels.presented(lead);
+        CameraPixels.presented(-5);
+        CameraPixels.presented(2_000_000_000L);   // a stall is not a lead
+        java.util.Random r = new java.util.Random(5);
+        float first = CameraPixels.step(0, CameraPixels.presentAt(frame, frame + r.nextInt(8_000_000)), 60);
+        assert first == 15f : "no earlier frame: stock";
+        for (int i = 2; i < 100; i++) {
+            long start = i * frame, calledAt = start + r.nextInt(8_000_000);   // update() runs at a different point of each frame
+            float d = CameraPixels.step(0, CameraPixels.presentAt(start, calledAt), 60);
+            assert Math.abs(d - 15f) < 1e-3 : "even steps whatever the call time: " + d;
+            assert CameraPixels.step(0, CameraPixels.presentAt(start, calledAt + 1000), 60) == Float.POSITIVE_INFINITY : "a second call in one frame moves nothing";
+        }
+        assert CameraPixels.presentAt(0L, 77L) == 77L : "no frame start: now";
+        assert CameraPixels.step(0, 5L, 60) == Float.POSITIVE_INFINITY : "time never runs backwards";
+        float x = 3f; x += (9f - x) / Float.POSITIVE_INFINITY;
+        assert x == 3f;
+        CameraPatches.resetForTest();
     }
 
-    static void scaleKeepsShareOfStep() {
-        assert CameraPixels.scale(0f, 10f, 0.5) == 5f;
-        assert CameraPixels.scale(4f, 10f, 1.0) == 10f;
-        assert CameraPixels.scale(4f, 10f, 0.0) == 4f;
-        assert CameraPixels.scale(10f, 4f, 0.25) == 8.5f;
+    static void cameraPickingKeepsTheFraction() {
+        ClassLoader l = ClassLoader.getSystemClassLoader();
+        byte[] out = CameraPixels.rewritePicking(FastTest.bytes("zombie/iso/IsoUtils.class"), l);
+        assert out != null && FastTransform.verifyError(out, l) == null : "verifies";
+        assert CameraPixels.rewritePicking(FastTest.bytes("zombie/GameWindow.class"), l) == null;
+        int ours = 0;
+        for (var m : java.lang.classfile.ClassFile.of().parse(out).methods())
+            if (m.code().isPresent()) for (var e : m.code().get().elementList())
+                if (e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.owner().asInternalName().equals("pzbutter/CameraPixels")) ours++;
+        assert ours == 4 : "x and y of XToIso and YToIso: " + ours;
+        CameraPatches.resetForTest();
+        assert CameraPixels.picked(10.25f, 0.5f) == 10.75f : "the fraction stock's (int) drops";
     }
+
+    static void cameraFollowSameAtEveryRate() {
+        assert Math.abs(CameraPixels.followDivisor(1_000_000_000L / 60, 60) - 15f) < 1e-3 : "at the lock rate: stock";
+        assert CameraPixels.followDivisor(0, 60) == 15f && CameraPixels.followDivisor(5_000_000L, 0) == 15f;
+        double want = Math.pow(14.0 / 15, 60);   // what one second at a 60 lock leaves of the distance
+        for (int fps : new int[] {30, 60, 144, 240}) {
+            double left = 1;
+            float d = CameraPixels.followDivisor(1_000_000_000L / fps, 60);
+            for (int i = 0; i < fps; i++) left -= left / d;
+            assert Math.abs(left - want) < 1e-4 : fps + " fps leaves " + left + ", stock at the lock rate " + want;
+        }
+        assert CameraPixels.followDivisor(10_000_000_000L, 60) >= 1f : "a long gap never overshoots";
+        CameraPatches.resetForTest();
+        assert CameraPixels.follow(0) == 15f && CameraPixels.followAgain() == 15f : "off: stock";   // 
+        ClassLoader l = ClassLoader.getSystemClassLoader();
+        byte[] out = CameraPixels.rewrite(FastTest.bytes(CameraPixels.CAMERA + ".class"), l);
+        assert out != null && FastTransform.verifyError(out, l) == null : "verifies";
+        assert CameraPixels.rewrite(FastTest.bytes("zombie/GameWindow.class"), l) == null;
+        CameraPatches.resetForTest();
+    }
+
+
 
     static void cameraOffIsStock() {
         CameraPatches.resetForTest();
@@ -200,29 +274,6 @@ final class StreamTest {
         CameraPatches.resetForTest();
     }
 
-    static void cameraCenterKeptStock() throws Throwable {
-        CameraPatches.resetForTest();
-        var xfH = Game.field(zombie.iso.PlayerCamera.class, "rightClickXf", float.class);
-        zombie.iso.PlayerCamera cam = new zombie.iso.PlayerCamera(0);
-        CameraPixels.smoothGuard.on = true;
-        xfH.set(cam, 10f);
-        CameraPatches.onEnter(cam);
-        CameraPatches.onCenter();
-        xfH.set(cam, 0f);               // returnToCenter snapped to the centre
-        CameraPatches.onExit(cam);       // first call: k = 1 anyway; second call below tests the skip
-        xfH.set(cam, 10f);
-        CameraPatches.onEnter(cam);
-        CameraPatches.onCenter();
-        xfH.set(cam, 0f);
-        CameraPatches.onExit(cam);       // a few ns after the previous call: k ~ 0, but the snap is kept
-        assert (float) xfH.get(cam) == 0f : (float) xfH.get(cam);
-        xfH.set(cam, 10f);
-        CameraPatches.onEnter(cam);      // no returnToCenter this time: the step is scaled down
-        xfH.set(cam, 0f);
-        CameraPatches.onExit(cam);
-        assert (float) xfH.get(cam) > 5f : (float) xfH.get(cam);
-        CameraPatches.resetForTest();
-    }
 
     static void cameraFieldsBind() {
         assert Game.field(zombie.iso.PlayerCamera.class, "rightClickXf", float.class) != null;
@@ -363,7 +414,70 @@ final class StreamTest {
         memoOtherThreadCannotTakeWindow();
         memoOffIsStock();
         memoDefaultsWritten();
+        memoMatchesReferenceAcrossGrowth();
+        deferCheckComparesAndRestores();
         streamLinesHaveOwnGate();
+    }
+
+    /** The table against the plain rule (skip when this square's last room id in the window is the same), through growth and windows. */
+    static void memoMatchesReferenceAcrossGrowth() {
+        RecalcMemo.resetForTest();
+        RecalcMemo.guard.on = true;
+        java.util.Random rnd = new java.util.Random(7);
+        Object[] squares = new Object[5000];
+        for (int i = 0; i < squares.length; i++) squares[i] = new Object();
+        for (int window = 0; window < 5; window++) {
+            java.util.IdentityHashMap<Object, Long> want = new java.util.IdentityHashMap<>();
+            int spread = window == 3 ? 40 : squares.length;                  // a small window after a large one
+            RecalcMemo.enter();
+            for (int i = 0; i < 20000; i++) {
+                Object sq = squares[rnd.nextInt(spread)];
+                long room = rnd.nextInt(8) == 0 ? 1000L + rnd.nextInt(3) : -1L;
+                Long prev = want.put(sq, room);
+                assert RecalcMemo.skip(sq, room) == (prev != null && prev == room) : window + " " + i;
+            }
+            RecalcMemo.exit();
+        }
+        RecalcMemo.resetForTest();
+    }
+
+    /** devRecalcDeferCheck: where a delayed link update would differ from the game's, and the game's links stay. */
+    static void deferCheckComparesAndRestores() {
+        final class Sq { Object[] links; Object[] later; }
+        java.util.List<String> said = new java.util.ArrayList<>();
+        RecalcDefer.Links was = RecalcDefer.links;
+        RecalcDefer.links = new RecalcDefer.Links() {
+            public Object[] read(Object sq) { return ((Sq) sq).links.clone(); }
+            public void recompute(Object sq, Object getter) { ((Sq) sq).links = ((Sq) sq).later.clone(); }
+            public void write(Object sq, Object[] links) { ((Sq) sq).links = links.clone(); }
+            public String describe(Object sq) { said.add("sq"); return "sq"; }
+        };
+        try {
+            RecalcDefer.reset();
+            RecalcDefer.guard.on = true;
+            Sq same = new Sq(), differs = new Sq(), flushed = new Sq();
+            Object x = new Object(), y = new Object();
+            same.links = new Object[] {x, null}; same.later = new Object[] {x, null};
+            differs.links = new Object[] {x, y}; differs.later = new Object[] {x, null};
+            flushed.links = new Object[] {y, y}; flushed.later = new Object[] {x, y};
+            RecalcDefer.pointed(same, "g");                                      // outside a window: ignored
+            RecalcDefer.enter(); RecalcDefer.exit();
+            assert RecalcDefer.checked == 0;
+            RecalcDefer.enter();
+            RecalcDefer.enter();                                                 // nested: one window
+            RecalcDefer.pointed(same, "g"); RecalcDefer.pointed(same, "g"); RecalcDefer.pointed(differs, "g"); RecalcDefer.pointed(flushed, "g");
+            RecalcDefer.flush(flushed);                                          // before a direct write: compared now, then forgotten
+            RecalcDefer.flush(new Sq());                                         // never pointed: nothing to compare
+            assert RecalcDefer.checked == 1 && RecalcDefer.differFlush == 1;
+            assert flushed.links[0] == y;                                        // the game's links are put back
+            RecalcDefer.exit();
+            assert RecalcDefer.checked == 1;
+            RecalcDefer.exit();
+            assert RecalcDefer.chunks == 2 : RecalcDefer.chunks;                 // outermost windows only
+            assert RecalcDefer.checked == 3 && RecalcDefer.differEnd == 1 && RecalcDefer.differFlush == 1 : RecalcDefer.checked + " " + RecalcDefer.differEnd;
+            assert differs.links[1] == y && same.links[0] == x;
+            assert said.size() == 2;                                             // each difference describes itself
+        } finally { RecalcDefer.links = was; RecalcDefer.reset(); RecalcDefer.guard.on = false; }
     }
 
     static void memoSkipsSecondRecalc() {
@@ -497,8 +611,24 @@ final class StreamTest {
         RecalcMemo.guard.on = true;   // only a streaming key on
         ZombiePatches.onFrameEnd();
         assert StreamPatches.streamStarted;   // reached StreamPatches.tick without entityTiming or zombieStats
-        StreamPatches.streamStarted = false;
         RecalcMemo.resetForTest();
+        // every key whose minute line tick() prints must reach it on its own: the six older gate keys off (earlier tests leave some on)
+        Guard[] older = {ChunkPacer.guard, VehicleFixes.animGuard, RecalcMemo.guard, RecalcDefer.guard, StreamWake.guard};
+        boolean[] olderWas = new boolean[older.length];
+        for (int i = 0; i < older.length; i++) { olderWas[i] = older[i].on; older[i].on = false; }
+        boolean timingWas = StreamWake.timing;
+        StreamWake.timing = false;
+        for (Guard g : new Guard[] {StreamPatches.hotsaveGuard, HotSaveStages.guard, HotSaveSlack.guard, LightRead.guard}) {
+            boolean was = g.on;
+            StreamPatches.streamStarted = false;
+            g.on = true;
+            ZombiePatches.onFrameEnd();
+            g.on = was;
+            assert StreamPatches.streamStarted : g.name + " alone does not reach the minute lines";
+        }
+        for (int i = 0; i < older.length; i++) older[i].on = olderWas[i];
+        StreamWake.timing = timingWas;
+        StreamPatches.streamStarted = false;
         EntityTiming.guard.on = et;
         ZombieStats.guard.on = zs;
         FrameClock.mainThread = mt;
@@ -550,6 +680,21 @@ final class StreamTest {
         assert !StreamPatches.hotsaveGuard.on;
     }
 
+    static void ancillaryGate() {
+        long s = 1_000_000_000L, t0 = -5 * s;   // nanoTime may be negative
+        StreamPatches.resetAncillaryForTest(30);
+        StreamPatches.hotsaveGuard.on = false;
+        assert !StreamPatches.skipAncillary(t0) : "guard off: stock";
+        StreamPatches.hotsaveGuard.on = true;
+        assert !StreamPatches.skipAncillary(t0) : "first drain saves";
+        assert StreamPatches.skipAncillary(t0 + s) : "inside the interval";
+        assert StreamPatches.skipAncillary(t0 + 30 * s - 1) : "one ns early";
+        assert !StreamPatches.skipAncillary(t0 + 30 * s) : "interval over";
+        assert StreamPatches.skipAncillary(t0 + 31 * s) : "the interval restarts at each save, not at each skip";
+        assert StreamPatches.ancillaryRan == 2 && StreamPatches.ancillarySkipped == 3 : "counts for the applied check";
+        StreamPatches.hotsaveGuard.on = false;
+    }
+
     static void hotsaveDefaultsWritten() {
         java.io.File f = SelfTest.tmp("hotsave.properties");
         f.delete();
@@ -558,6 +703,7 @@ final class StreamTest {
         try { t = java.nio.file.Files.readString(f.toPath()); }
         catch (java.io.IOException e) { throw new RuntimeException(e); }
         assert t.contains("\nhotsaveIntervalSec=0\n") : t;
+        assert t.contains("\nhotsaveFlagIntervalSec=0\n") : t;
     }
 
     static void vehicleAnimSkipsThirdIdentical() {

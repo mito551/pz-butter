@@ -84,22 +84,60 @@ public final class WorldPatches {
         }
     }
 
-    /** FBORenderCutaways.CalculateBuildingsToCollapse entry: Boolean.FALSE skips the scan; null runs stock. */
+    /** CalculatePointsOfInterest entry: true skips it, and the two scans after it. */
+    public static boolean onPointsEnter() {
+        try {
+            if (gridGuard.on && FrameClock.on) return GridGate.decide(FrameClock.frameNo);
+            GridGate.runAll();
+            return false;
+        } catch (Throwable t) { gridGuard.fail(t); return false; }   // the guard is then off, so the other two run too
+    }
+
+    /** CalculateBuildingsToCollapse and checkHiddenBuildingLevels entry: Boolean.FALSE (nothing changed) skips; null runs stock. */
     public static Boolean onGridEnter() {
         if (!gridGuard.on || !FrameClock.on) return null;
-        try { return GridGate.gateEnter(FrameClock.frameNo); }
+        try { return GridGate.skipped(zombie.iso.IsoCamera.frameState.playerIndex) ? Boolean.FALSE : null; }
         catch (Throwable t) { gridGuard.fail(t); return null; }
+    }
+
+    @Patch(className = "zombie.iso.fboRenderChunk.FBORenderCutaways", methodName = "CalculatePointsOfInterest")
+    @Uses({"gridStackInterval"})
+    public static class PointsOfInterest {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter() { return onPointsEnter(); }
+    }
+
+    @Patch(className = "zombie.iso.fboRenderChunk.FBORenderCutaways", methodName = "checkHiddenBuildingLevels")
+    @Uses({"gridStackInterval"})
+    public static class HiddenLevels {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.Local("v") Object v) {
+            v = onGridEnter();
+            return v != null;
+        }
+
+        @Patch.OnExit
+        public static void exit(@Patch.Return(readOnly = false) boolean ret, @Patch.Local("v") Object v) {
+            if (v != null) ret = (Boolean) v;
+        }
     }
 
     /** CalculateBuildingsToCollapse exit after a real scan: the cell's roof flag takes the debounced value. */
     public static void onGridScanExit(Object cutaways) {
-        if (!roofGuard.on || !FrameClock.on) return;
+        if (!roofGuard.on && !gridGuard.on || !FrameClock.on) return;
         try { GridGate.scanned(cutaways, FrameClock.frameNo); }
         catch (Throwable t) { roofGuard.fail(t); }
     }
 
+    /** CalculateBuildingsToCollapse skipped: the cell's roof flag goes back to this player's held value. */
+    public static void onGridScanSkipped(Object cutaways) {
+        if (!gridGuard.on) return;
+        try { GridGate.skippedScan(cutaways); }
+        catch (Throwable t) { gridGuard.fail(t); }
+    }
+
     @Patch(className = "zombie.iso.fboRenderChunk.FBORenderCutaways", methodName = "CalculateBuildingsToCollapse")
-    @Uses({"gridStackInterval", "roofHideDebounceFrames"})
+    @Uses({"gridStackInterval", "roofHideDebounceFrames", "roofHideSpatial"})
     public static class BuildingsInFront {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Local("v") Object v) {
@@ -109,7 +147,7 @@ public final class WorldPatches {
 
         @Patch.OnExit
         public static void exit(@Patch.This Object self, @Patch.Return(readOnly = false) boolean ret, @Patch.Local("v") Object v) {
-            if (v != null) ret = (Boolean) v;   // skipped scan: the roof flag and its debounce stay as they are
+            if (v != null) { ret = (Boolean) v; onGridScanSkipped(self); }   // skipped scan: the debounce stays as it is
             else onGridScanExit(self);
         }
     }
@@ -184,7 +222,7 @@ public final class WorldPatches {
         }
     }
 
-    /** ChunkLevelData.calculateOccludingSquares entry: TRUE when a current stored mask was replayed (stock skipped); null runs stock. */
+    /** ChunkLevelData.calculateOccludingSquares entry: stock's answer when a current stored mask was replayed (stock skipped); null runs stock. */
     public static Boolean onOccludingEnter(Object level, int p, int gx1, int gy1, int gx2, int gy2, int[] grid) {
         if (!fastGuard.on) return null;
         try { return Cutaways.occludingEnter(level, p, gx1, gy1, gx2, gy2, grid); }
@@ -220,7 +258,7 @@ public final class WorldPatches {
         @Patch.OnExit
         public static void exit(@Patch.This Object self, @Patch.Argument(0) int p, @Patch.Return(readOnly = false) boolean ret,
                                 @Patch.Local("v") Object v) {
-            if (v != null) ret = false;   // replayed: the mask did not change
+            if (v != null) ret = (Boolean) v;   // replayed: whether the field changed
             else onOccludingExit(self, p);
         }
     }

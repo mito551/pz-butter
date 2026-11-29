@@ -8,17 +8,60 @@ public final class StreamPatches {
     private StreamPatches() {}
 
     public static final Guard hotsaveGuard = new Guard("hotsaveIntervalSec");
+    public static final Guard hotsaveFlagGuard = new Guard("hotsaveFlagIntervalSec");
+
+    // ancillary-save gate; only ChunkSaveWorker.Update's thread calls it (the counts are read for the minute line)
+    private static long ancillaryPeriodNs, ancillaryLastNs;
+    private static boolean ancillarySaved;
+    static volatile int ancillaryRan, ancillarySkipped;
 
     public static void init() {
         Features.run("ChunkPacer", ChunkPacer::init);
         Features.run("StreamWake", StreamWake::init);
         try {
             int sec = Settings.num("hotsaveIntervalSec", 0, 0, 600);
+            ancillaryPeriodNs = sec * 1_000_000_000L;
             hotsaveGuard.on = Settings.enabled && sec > 0;
         } catch (Throwable t) {
             hotsaveGuard.fail(t);
             hotsaveGuard.on = false;
         }
+        try {
+            HotSaveStages.guard.arm();
+        } catch (Throwable t) {
+            HotSaveStages.guard.fail(t);
+        }
+        try {
+            HotSaveSlack.guard.arm();
+        } catch (Throwable t) {
+            HotSaveSlack.guard.fail(t);
+        }
+        try {
+            hotsaveFlagGuard.on = Settings.enabled && Settings.num("hotsaveFlagIntervalSec", 0, 0, 600) > 0;
+        } catch (Throwable t) {
+            hotsaveFlagGuard.fail(t);
+            hotsaveFlagGuard.on = false;
+        }
+    }
+
+    /** True: skip this HotsaveAncilliarySystems call. Explicit saves and quitting use GameWindow.save, which never comes here. */
+    public static boolean skipAncillary(long nowNs) {
+        if (!hotsaveGuard.on) return false;
+        try {
+            if (ancillarySaved && nowNs - ancillaryLastNs < ancillaryPeriodNs) { ancillarySkipped++; return true; }
+            ancillarySaved = true;
+            ancillaryLastNs = nowNs;
+            ancillaryRan++;
+        } catch (Throwable t) {
+            hotsaveGuard.fail(t);
+        }
+        return false;
+    }
+
+    static void resetAncillaryForTest(int sec) {
+        ancillaryPeriodNs = sec * 1_000_000_000L;
+        ancillarySaved = false;
+        ancillaryRan = ancillarySkipped = 0;
     }
 
     public static long hotsaveMs(int sec) {
@@ -73,6 +116,31 @@ public final class StreamPatches {
         }
     }
 
+    @Patch(className = "zombie.iso.IsoChunk", methodName = "loadInMainThread")
+    @Uses({"devRecalcDeferCheck"})
+    public static class DeferWindow {
+        @Patch.OnEnter
+        public static void enter() { RecalcDefer.enter(); }
+
+        @OnExit(suppress = Throwable.class, onThrowable = Throwable.class)
+        public static void exit() { RecalcDefer.exit(); }
+    }
+
+    @Patch(className = "zombie.iso.IsoGridSquare", methodName = "setBlockedGridPointers")
+    @Uses({"devRecalcDeferCheck"})
+    public static class DeferPointed {
+        @Patch.OnExit
+        public static void exit(@Patch.This Object self, @Patch.Argument(0) Object getter) { RecalcDefer.pointed(self, getter); }
+    }
+
+    @Patch(className = "zombie.iso.IsoChunk", methodName = "RecalcAllWithNeighbour")
+    @Uses({"devRecalcDeferCheck"})
+    public static class DeferFlush {
+        @Patch.OnEnter
+        public static void enter(@Patch.Argument(0) zombie.iso.IsoGridSquare square, @Patch.Argument(1) zombie.iso.IsoDirections dir,
+                                 @Patch.Argument(2) int dz) { RecalcDefer.beforeDirectWrite(square, dir, dz); }
+    }
+
     @Patch(className = "zombie.iso.WorldStreamer", methodName = "addJob")
     @Uses({"wake", "streamTiming"})
     public static class WakeJobAdded {
@@ -118,23 +186,37 @@ public final class StreamPatches {
         }
     }
 
-    @Patch(className = "zombie.iso.IsoChunkMap", methodName = "<init>")
+    @Patch(className = "zombie.iso.ChunkSaveWorker", methodName = "HotsaveAncilliarySystems")
     @Uses({"hotsaveIntervalSec"})
+    public static class HotSaveAncillary {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter() { return StreamPatches.skipAncillary(System.nanoTime()); }
+    }
+
+    @Patch(className = "zombie.GameWindow", methodName = "save")
+    @Uses({"hotsaveStaged", "hotsaveSlack"})
+    public static class HotSaveFullSave {
+        @Patch.OnEnter
+        public static void enter() { HotSaveStages.beforeFullSave(); }
+    }
+
+    @Patch(className = "zombie.iso.IsoChunkMap", methodName = "<init>")
+    @Uses({"hotsaveFlagIntervalSec"})
     public static class HotSaveInit {
         @Patch.OnExit
         public static void exit(@Patch.This Object self) { onHotSaveInit(self); }
     }
 
     public static void onHotSaveInit(Object self) {
-        if (!hotsaveGuard.on) return;
+        if (!hotsaveFlagGuard.on) return;
         try {
             java.lang.reflect.Field f = self.getClass().getDeclaredField("hotSaveFrequency");
             f.setAccessible(true);
             Object ul = f.get(self);
-            int sec = Settings.num("hotsaveIntervalSec", 0, 0, 600);
+            int sec = Settings.num("hotsaveFlagIntervalSec", 0, 0, 600);
             ((zombie.core.utils.UpdateLimit) ul).setUpdatePeriod(hotsaveMs(sec));
         } catch (Throwable t) {
-            hotsaveGuard.fail(t);
+            hotsaveFlagGuard.fail(t);
         }
     }
 
@@ -142,13 +224,22 @@ public final class StreamPatches {
     static boolean streamStarted;   // package-private: StreamTest checks the frame-end gate reaches tick
     private static long streamNextNs;
 
+    /** Some key has a minute line: the frame-end hook and tick() ask the same question. */
+    static boolean wanted() {
+        return ChunkPacer.guard.on || VehicleFixes.animGuard.on || RecalcMemo.guard.on || RecalcDefer.guard.on || StreamWake.timing || StreamWake.guard.on
+            || hotsaveGuard.on || HotSaveStages.guard.on || HotSaveSlack.guard.on || LightRead.guard.on;
+    }
+
     /** Once a minute: print pacing and vehicle lines when something happened. */
     public static void tick(long nowNs) {
         boolean pacing = ChunkPacer.guard.on;
         boolean veh = VehicleFixes.animGuard.on;
         boolean recalc = RecalcMemo.guard.on;
+        boolean defer = RecalcDefer.guard.on;
         boolean stream = StreamWake.timing || StreamWake.guard.on;
-        if (!pacing && !veh && !recalc && !stream) return;
+        boolean hotsave = hotsaveGuard.on || HotSaveStages.guard.on || HotSaveSlack.guard.on;
+        boolean light = LightRead.guard.on;
+        if (!wanted()) return;
         if (!streamStarted) {
             streamStarted = true;
             streamNextNs = nowNs + MINUTE_NS;
@@ -156,6 +247,11 @@ public final class StreamPatches {
         }
         if (nowNs < streamNextNs) return;
         streamNextNs = nowNs + MINUTE_NS;
+        if (defer && RecalcDefer.checked > 0) Log.say(RecalcDefer.line());   // totals since the start
+        if (hotsave && ancillaryRan + ancillarySkipped > 0) Log.say("hotsave: " + ancillaryRan + " ancillary saves, " + ancillarySkipped + " skipped");
+        if (HotSaveStages.runs > 0) Log.say(HotSaveStages.line());
+        if (HotSaveSlack.inSlack + HotSaveSlack.forced > 0) Log.say(HotSaveSlack.line());
+        if (light && LightRead.passes > 0) Log.say("lightingReadParallel: " + LightRead.reads + " squares in " + LightRead.passes + " passes on " + FrameBatch.width() + " threads" + (LightRead.check ? "; check: " + LightRead.mismatches + " of " + LightRead.checked + " differ" : ""));
         if (pacing) {
             long j = ChunkPacer.joins;
             String line = ChunkPacer.drain();

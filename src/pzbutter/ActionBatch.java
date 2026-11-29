@@ -26,7 +26,11 @@ public final class ActionBatch {
     static final Guard animGuard = new Guard("animatorParallel");
     static long animRan, animInline, animFailed, eventsDispatched;
     /** Impure callbacks the vanilla zombie animation sets read, snapshotted on the game thread for an animator task. Any other impure callback read on a task fails the task. */
-    static final String[] SNAP_KEYS = {"bHasTarget", "shouldSprint"};
+    static final String[] SNAP_KEYS = {"bHasTarget", "shouldSprint",
+        // every other callback the zombie animation files name that is not a plain read (each is only a read; a test lists them)
+        "attacktype", "battack", "bbeinggrappled", "bbeingsteppedon", "bgetupfromcrawl", "bhardfall", "bhardfall2", "bknockeddown",
+        "blandlight", "bpassengerexposed", "bundervehicle", "hitforce", "previousstate", "sharedgrappleanimnode", "sprint",
+        "stateeventdelaytimer", "turndirection"};
     static final java.util.IdentityHashMap<Object, Object> SNAP = new java.util.IdentityHashMap<>();
 
     /** The animator task's own state (per thread). */
@@ -101,7 +105,8 @@ public final class ActionBatch {
             ClassLoader l = ActionBatch.class.getClassLoader();
             for (String c : new String[] {"zombie/characters/IsoGameCharacter", "zombie/characters/IsoZombie"}) {
                 try (var in = l.getResourceAsStream(c + ".class")) {
-                    for (Map.Entry<String, Boolean> e : CallbackPurity.classify(in.readAllBytes()).entrySet()) (e.getValue() ? out : impure).add(e.getKey());
+                    for (Map.Entry<String, Boolean> e : CallbackPurity.classify(in.readAllBytes()).entrySet())   // keyed as the slot's getKey() is
+                        (e.getValue() ? out : impure).add(e.getKey().toLowerCase(java.util.Locale.ROOT).trim());
                 }
             }
         } catch (Throwable t) {
@@ -222,8 +227,8 @@ public final class ActionBatch {
             failures++;
             guard.fail(t);
         }
+        if (animGuard.on) { animated(a, count, ran); return; }   // it runs the tails and empties the queue itself
         try {
-            if (animGuard.on) { animated(a, count, ran); return; }
             for (int i = 0; i < count; i++) {
                 byte s = ran ? state[i] : 0;
                 if (s == OK) ok++; else if (s == BAILED) bailed++; else failed++;
@@ -441,7 +446,10 @@ public final class ActionBatch {
             zombie.characters.IsoZombie z = (zombie.characters.IsoZombie) who;
             for (String k : SNAP_KEYS) {
                 zombie.core.skinnedmodel.advancedanimation.IAnimationVariableSlot slot = z.getVariable(zombie.core.skinnedmodel.advancedanimation.AnimationVariableHandle.alloc(k));
-                if (slot != null) SNAP.put(slot, slot.getValueBool());
+                if (slot instanceof zombie.core.skinnedmodel.advancedanimation.AnimationVariableSlotCallback<?> cb) {
+                    Object v = cb.getValue();   // the slot's own value type; every typed getter reads through it
+                    if (v != null) SNAP.put(slot, v);
+                }
             }
         }
 

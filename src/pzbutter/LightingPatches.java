@@ -140,6 +140,20 @@ public final class LightingPatches {
         }
     }
 
+    @Patch(className = "zombie.iso.fboRenderChunk.FBORenderCell", methodName = "updateChunkLighting")
+    @Uses({"lightingReadParallel"})
+    public static class ReadParallel {
+        @Patch.OnEnter
+        public static void enter() {
+            if (!LightRead.guard.on) return;
+            try { LightRead.begin(); }
+            catch (Throwable t) { LightRead.guard.fail(t); }
+        }
+
+        @Patch.OnExit(suppress = Throwable.class, onThrowable = Throwable.class)
+        public static void exit() { LightRead.end(); }
+    }
+
     @Patch(className = "zombie.iso.LightingJNI", methodName = "updateChunk")
     public static class VisionOnce {
 

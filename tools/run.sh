@@ -27,6 +27,7 @@ TIMEOUT=""
 TIMEOUT_SET=0
 JVM_EXTRA=""
 ADD_MODS=()
+NOJFR=0
 REMOVE_MODS=()
 
 while [[ $# -gt 0 ]]; do
@@ -44,6 +45,7 @@ while [[ $# -gt 0 ]]; do
         --dry-run) DRY=1; shift ;;
         --timeout) TIMEOUT="$2"; TIMEOUT_SET=1; shift 2 ;;
         --jvm) JVM_EXTRA="$2"; shift 2 ;;
+        --no-jfr) NOJFR=1; shift ;;
         --add-mod) ADD_MODS+=("$2"); shift 2 ;;
         --remove-mod) REMOVE_MODS+=("$2"); shift 2 ;;
         *) echo "unknown arg: $1"; exit 2 ;;
@@ -103,6 +105,14 @@ if ! find "$BUILD_MOD" -name '*.zbs' -print -quit 2>/dev/null | grep -q .; then
     die "build is not signed or missing"
 fi
 if (( DRY )); then echo "[build] signed-build check: OK"; fi
+# 2026-11-26 G0 ran an old jar: build == installed says nothing about the checked-out source
+echo "[build] stale-build check"
+NEWER="$(find "$REPO_ROOT/src" "$REPO_ROOT/mod/PZButter" -type f -newer "$BUILD_JAR" -print -quit 2>/dev/null || true)"
+if [[ -n "$NEWER" ]]; then
+    if (( DRY )); then echo "[build] stale-build check: FAIL ($NEWER)"; fi
+    die "build is older than the source ($NEWER): run ./build.sh and install it"
+fi
+if (( DRY )); then echo "[build] stale-build check: OK"; fi
 echo "[build] jar-equality check"
 BUILD_SHA=""; INSTALLED_SHA=""
 [[ -f "$BUILD_JAR" ]] && BUILD_SHA="$(sha256sum "$BUILD_JAR" | awk '{print $1}')"
@@ -380,6 +390,8 @@ if (( PROTON )); then
     (( MANGO || APITRACE || PERF )) && die "--mango, --apitrace and --perf are not supported on Proton yet"
     # Windows JVM: wine paths, no perf map (Linux only); the args go into ProjectZomboid64.json at launch
     JVM_STR="${JVM_EXTRA:+$JVM_EXTRA }-XX:StartFlightRecording=settings=$(pz_winpath "$JFC"),filename=$(pz_winpath "$RUN_DIR/game.jfr"),dumponexit=true -Xlog:gc*,safepoint:file=$(pz_winpath "$RUN_DIR/gc.log"):time,uptime,tags"
+    # the process that writes an AOT cache at exit gets the same flags: a recording there would overwrite the run's
+    if (( NOJFR )); then JVM_STR="${JVM_STR/-XX:StartFlightRecording=* -Xlog:gc/-Xlog:gc}"; fi
     LAUNCH_LINE="steam -applaunch 108600 (ProjectZomboid64.json vmArgs += $JVM_STR)"
 fi
 echo "[step7] jvm: $JVM_STR"

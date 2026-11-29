@@ -110,7 +110,7 @@ final class PipeRewrites {
     private static final ClassDesc UB = ClassDesc.of("pzbutter.UpdateBatch");
 
     /** The nine plain overloads triggerEvent(String, Object x 0..8): name only (Garbage and Unique variants are other names). */
-    private static boolean plainTrigger(MethodModel m) {
+    static boolean plainTrigger(MethodModel m) {
         if (!m.methodName().equalsString("triggerEvent")) return false;
         var t = m.methodTypeSymbol();
         if (!t.returnType().equals(ConstantDescs.CD_void) || t.parameterCount() < 1 || !t.parameterType(0).equals(ConstantDescs.CD_String)) return false;

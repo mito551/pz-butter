@@ -21,6 +21,13 @@ public final class LoadPatches {
         catch (Throwable t) { LoadFixes.noLoadFadeGuard.fail(t); return false; }
     }
 
+    @Patch(className = "zombie.iso.IsoWorld", methodName = "init")
+    @Uses({"hotsaveWarmup"})
+    public static class WorldInit {
+        @Patch.OnExit
+        public static void exit() { HotSaveWarm.onWorldInit(); }
+    }
+
     @Patch(className = "zombie.buildingRooms.BuildingRoomsEditor", methodName = "checkBuildingAndRoomIDs")
     @Uses({"skipIdChecks"})
     public static class CheckBuildingAndRoomIDs {
@@ -121,13 +128,46 @@ public final class LoadPatches {
     static final int STRIP_MIN_CHARS = 1 << 16;
 
     public static String onScriptComments(String s) {
-        if (!ScriptComments.guard.on || s == null || s.length() < STRIP_MIN_CHARS) return null;
+        if (!ScriptComments.guard.on || s == null) return null;
         try {
+            String ahead = ScriptPrep.takeStripped(s);
+            if (ahead != null) return ahead;
+            if (s.length() < STRIP_MIN_CHARS) return null;
             long t0 = System.nanoTime();
             String r = ScriptComments.strip(s);
             ScriptComments.count(System.nanoTime() - t0);
             return r;
         } catch (Throwable t) { ScriptComments.guard.fail(t); return null; }
+    }
+
+    public static Object onParseTokens(String s) {
+        if (!ScriptComments.guard.on || s == null) return null;
+        try {
+            Object ahead = ScriptPrep.takeTokens(s);
+            if (ahead != null) return ahead;
+            if (s.length() < STRIP_MIN_CHARS) return null;
+            long t0 = System.nanoTime();
+            Object r = ScriptComments.tokens(s);
+            ScriptComments.count(System.nanoTime() - t0);
+            return r;
+        } catch (Throwable t) { ScriptComments.guard.fail(t); return null; }
+    }
+
+    @Patch(className = "zombie.scripting.ScriptParser", methodName = "parseTokens")
+    @Uses({"scriptParserFast"})
+    public static class ParseTokens {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.Argument(0) String s, @Patch.Local("v") Object v) {
+            try {
+                v = LoadPatches.onParseTokens(s);
+                return v != null;
+            } catch (Throwable t) { ScriptComments.guard.fail(t); return false; }
+        }
+
+        @Patch.OnExit
+        public static void exit(@Patch.Return(readOnly = false) java.util.ArrayList<String> ret, @Patch.Local("v") Object v) {
+            if (v != null) ret = (java.util.ArrayList<String>) v;
+        }
     }
 
     @Patch(className = "zombie.scripting.ScriptParser", methodName = "stripComments")

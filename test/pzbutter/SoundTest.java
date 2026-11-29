@@ -12,9 +12,17 @@ final class SoundTest {
         idleSkipOnlyZombies();
         soundKeysOffByDefault();
         cleanupSweepsBeforeRelease();
+        cleanupCompactionIsStock();
+        SoundPatches.cleanupGuard.on = true;
+        cleanupRingIsStock();
+        SoundPatches.cleanupGuard.on = false;
+        cleanupRingRewrite();
+        hearingBoundNeverDropsAWinner();
         hearingAttenuationMatchesStockConstants();
         hearingAttenuationExactValues();
         fishMemoOncePerMinute();
+        fishRewrite();
+        try { fishWalkIsStock(); } catch (RuntimeException | Error e) { throw e; } catch (Throwable t) { throw new AssertionError(t); }
         addSoundClampBounds();
         addSoundClampRewrite();
         zoneCacheHitsOnSameSquare();
@@ -148,7 +156,30 @@ final class SoundTest {
         assert SoundTick.gateOpen(1, 0) && SoundTick.gateOpen(2, 1);
     }
 
+    /** Plan 33 H4 beat: silent zombies are positioned at sound start, and only once that hook is known to run. */
+    static void lazyPosition() {
+        boolean lazy = SoundTick.lazy, seen = SoundTick.playHookSeen;
+        try {
+            SoundTick.lazy = false; SoundTick.playHookSeen = true;
+            assert SoundTick.positionSkipped();                        // off: every skipped zombie is positioned
+            SoundTick.lazy = true; SoundTick.playHookSeen = false;
+            assert SoundTick.positionSkipped();                        // on, but no sound has gone through the hook yet
+            SoundTick.playHookSeen = true;
+            assert !SoundTick.positionSkipped();
+        } finally { SoundTick.lazy = lazy; SoundTick.playHookSeen = seen; }
+        // every method of the character emitter that starts a sound has a holder
+        java.util.Set<String> held = new java.util.TreeSet<>(), starts = new java.util.TreeSet<>();
+        for (Class<?> c : SoundPatches.class.getDeclaredClasses()) {
+            me.zed_0xff.zombie_buddy.Patch p = c.getAnnotation(me.zed_0xff.zombie_buddy.Patch.class);
+            if (p != null && p.className().equals("zombie.characters.CharacterSoundEmitter")) held.add(p.methodName());
+        }
+        for (java.lang.reflect.Method m : zombie.characters.CharacterSoundEmitter.class.getDeclaredMethods())
+            if (m.getName().startsWith("play")) starts.add(m.getName());
+        assert held.equals(starts) : held + " " + starts;
+    }
+
     static void idleSkipNeverSkipsQueuedSound() {
+        lazyPosition();
         assert SoundTick.skipEmitter(true, true);
         assert !SoundTick.skipEmitter(true, false);   // a queued or playing sound: full path, parameters fresh before tick
     }
@@ -174,6 +205,88 @@ final class SoundTest {
         assert !WorldSounds.needsChunkSweep();
     }
 
+    /** The one-pass compaction leaves what the game's remove loop leaves: the live sounds, in their order. */
+    static void cleanupCompactionIsStock() {
+        java.util.Random r = new java.util.Random(55);
+        for (int run = 0; run < 2000; run++) {
+            java.util.ArrayList<zombie.WorldSoundManager.WorldSound> list = new java.util.ArrayList<>();
+            for (int n = r.nextInt(12); n > 0; n--) {
+                zombie.WorldSoundManager.WorldSound w = null;
+                if (r.nextInt(8) != 0) {
+                    w = new zombie.WorldSoundManager.WorldSound();
+                    w.life = r.nextInt(4) - 1;
+                }
+                list.add(w);
+            }
+            java.util.List<zombie.WorldSoundManager.WorldSound> want = list.stream().filter(w -> w != null && w.life > 0).toList();
+            java.util.ArrayList<zombie.WorldSoundManager.WorldSound> got = new java.util.ArrayList<>(list);
+            WorldSounds.dropDead(got);
+            assert got.size() == want.size() : run;
+            for (int i = 0; i < got.size(); i++) assert got.get(i) == want.get(i) : run;
+        }
+    }
+
+    /**
+     * Random sounds into random chunk lists over many updates: after each update's sweep, the ring has left every list exactly as
+     * a stock sweep of all lists would (the model: same countdown, remove everything dead).
+     */
+    static void cleanupRingIsStock() {
+        WorldSounds.resetForTest();
+        java.util.Random r = new java.util.Random(17);
+        java.util.List<java.util.ArrayList<zombie.WorldSoundManager.WorldSound>> chunks = new java.util.ArrayList<>(), model = new java.util.ArrayList<>();
+        for (int i = 0; i < 12; i++) { chunks.add(new java.util.ArrayList<>()); model.add(new java.util.ArrayList<>()); }
+        java.util.List<zombie.WorldSoundManager.WorldSound> live = new java.util.ArrayList<>();
+        int removed = 0;
+        for (int update = 0; update < 3000; update++) {
+            for (int k = r.nextInt(10) < 7 ? 0 : 1 + r.nextInt(4); k > 0; k--) {
+                zombie.WorldSoundManager.WorldSound w = new zombie.WorldSoundManager.WorldSound();
+                w.life = WorldSounds.LIFE;
+                live.add(w);
+                for (int c = r.nextInt(3); c >= 0; c--) {
+                    int at = r.nextInt(chunks.size());
+                    assert WorldSounds.chunkAdd(chunks.get(at), w);
+                    model.get(at).add(w);
+                }
+            }
+            WorldSounds.expireDue(true);
+            for (var list : model) { int before = list.size(); list.removeIf(w -> w.life <= 0); removed += before - list.size(); }
+            assert chunks.equals(model) : "update " + update;
+            for (var w : live) w.life--;
+            live.removeIf(w -> w.life < 0);
+            WorldSounds.tick();
+        }
+        assert removed > 1000 && !WorldSounds.uneven : removed;
+        zombie.WorldSoundManager.WorldSound odd = new zombie.WorldSoundManager.WorldSound();
+        odd.life = 5;
+        WorldSounds.chunkAdd(chunks.get(0), odd);
+        assert WorldSounds.uneven : "another life: back to the full sweep";
+        WorldSounds.resetForTest();
+    }
+
+    static void cleanupRingRewrite() {
+        ClassLoader l = ClassLoader.getSystemClassLoader();
+        byte[] out = WorldSounds.rewrite(FastTest.bytes("zombie/WorldSoundManager.class"), l);
+        assert out != null && FastTransform.verifyError(out, l) == null : "rewritten and verifies";
+        assert WorldSounds.rewrite(out, l) == null : "no stock insert left";
+        assert WorldSounds.rewrite(FastTest.bytes("zombie/GameWindow.class"), l) == null;
+    }
+
+    /** Whatever cannotBeat rules out would not have replaced the best: any attenuation the game can give, any volume. */
+    static void hearingBoundNeverDropsAWinner() {
+        java.util.Random r = new java.util.Random(6);
+        int pruned = 0;
+        for (int i = 0; i < 500_000; i++) {
+            int volume = r.nextInt(8) == 0 ? -r.nextInt(500) : r.nextInt(r.nextBoolean() ? 10 : 40_000_000);
+            float best = r.nextInt(4) == 0 ? -1000000f : r.nextInt(4) == 0 ? (float) volume : (r.nextFloat() - 0.1f) * 600f;
+            float att = r.nextInt(6) == 0 ? 1f : Math.max(Float.MIN_VALUE, r.nextFloat());
+            if (WorldSounds.cannotBeat(volume, best)) {
+                pruned++;
+                assert !((float) volume * att > best) : volume + " " + att + " " + best;
+            }
+        }
+        assert pruned > 1000 : pruned;
+    }
+
     static void hearingAttenuationMatchesStockConstants() {
         // same room, both indoors: plain distance falloff; z counts three times
         float a = WorldSounds.attenuation(10, 0, 0, 0, 0, 1, 50f, true, true, false);
@@ -192,11 +305,77 @@ final class SoundTest {
     }
 
     static void fishMemoOncePerMinute() {
-        WorldSounds.resetForTest();
-        assert !WorldSounds.fishSeen(100, 200, 16, 5);
-        assert WorldSounds.fishSeen(100, 200, 16, 5);
-        assert !WorldSounds.fishSeen(100, 200, 16, 6);
-        assert !WorldSounds.fishSeen(101, 200, 16, 6);
+        FishNoise.changed();
+        assert !FishNoise.seen(100, 200, 16, 5);
+        assert FishNoise.seen(100, 200, 16, 5);
+        assert !FishNoise.seen(100, 200, 16, 6);
+        assert !FishNoise.seen(101, 200, 16, 6);
+        FishNoise.changed();
+        assert !FishNoise.seen(101, 200, 16, 6) : "forgotten after a change";
+        for (int i = 0; i < FishNoise.MEMO; i++) assert !FishNoise.seen(i, 0, 1, 6);
+        assert !FishNoise.seen(101, 200, 16, 6) : "only the last eight are kept";
+        FishNoise.changed();
+    }
+
+    /** The new walk leaves the disabled-point map exactly as the game's addSoundNoise does, over random zones, seeds and chum. */
+    @SuppressWarnings("unchecked")
+    static void fishWalkIsStock() throws Throwable {
+        var m = zombie.iso.FishSchoolManager.getInstance();
+        java.lang.reflect.Field zf = field("noFishZones"), sf = field("seed"), cf = field("chumPoints"), df = field("noiseFishPointDisabler");
+        java.util.ArrayList<int[]> zones = (java.util.ArrayList<int[]>) zf.get(m);
+        var chum = (gnu.trove.map.hash.TLongObjectHashMap<Object>) cf.get(null);
+        var disabled = (gnu.trove.map.hash.TLongIntHashMap) df.get(null);
+        java.lang.reflect.Method hash = zombie.iso.FishSchoolManager.class.getDeclaredMethod("coordsToHash", int.class, int.class);
+        hash.setAccessible(true);
+        java.util.List<int[]> zonesBefore = new java.util.ArrayList<>(zones);
+        int seedBefore = sf.getInt(m);
+        java.util.Random r = new java.util.Random(77);
+        int hits = 0;
+        try {
+            for (int run = 0; run < 150; run++) {
+                zones.clear();
+                int x = 9000 + r.nextInt(500), y = 9000 + r.nextInt(500), radius = run % 10 == 0 ? -r.nextInt(3) : r.nextInt(70);
+                for (int i = 1 + r.nextInt(5); i > 0; i--) {
+                    int zx = x - 90 + r.nextInt(180), zy = y - 90 + r.nextInt(180);
+                    zones.add(new int[] {zx, zy, zx + r.nextInt(60), zy + r.nextInt(60)});
+                }
+                sf.setInt(m, r.nextInt(100000));
+                chum.clear();
+                for (int i = r.nextInt(3) == 0 ? r.nextInt(40) : 0; i > 0; i--)
+                    chum.put((long) hash.invoke(m, x - 40 + r.nextInt(80), y - 40 + r.nextInt(80)), null);
+                disabled.clear();
+                m.addSoundNoise(x, y, radius);
+                var want = new gnu.trove.map.hash.TLongIntHashMap(disabled);
+                disabled.clear();
+                FishNoise.changed();
+                assert FishNoise.walk(m, x, y, radius);
+                assert disabled.equals(want) : "run " + run + ": " + disabled.size() + " against " + want.size();
+                hits += want.size();
+            }
+            assert hits > 500 : "the layouts hit fish: " + hits;
+            assert !FishNoise.walk(m, 0, 0, FishNoise.MAX_RADIUS + 1) : "very large radii are the game's";
+        } finally {
+            zones.clear();
+            zones.addAll(zonesBefore);
+            sf.setInt(m, seedBefore);
+            chum.clear();
+            disabled.clear();
+            FishNoise.changed();
+        }
+    }
+
+    private static java.lang.reflect.Field field(String name) throws ReflectiveOperationException {
+        var f = zombie.iso.FishSchoolManager.class.getDeclaredField(name);
+        f.setAccessible(true);
+        return f;
+    }
+
+    static void fishRewrite() {
+        ClassLoader l = ClassLoader.getSystemClassLoader();
+        byte[] out = FishNoise.rewrite(FastTest.bytes(FishNoise.OWNER + ".class"), l);
+        assert out != null && FastTransform.verifyError(out, l) == null : "rewritten and verifies";
+        assert FishNoise.rewrite(out, l) == null : "twice";
+        assert FishNoise.rewrite(FastTest.bytes("zombie/GameWindow.class"), l) == null;
     }
 
     static void zoneCacheHitsOnSameSquare() {

@@ -14,22 +14,24 @@ public final class StreamFast {
     static volatile int stockWidth;
     static final int MAX_GRID = 41;
 
+    static final int MIN_GRID = 5;
+
     /**
-     * The chunk grid width for the setting: "0" (or anything unreadable) keeps stock; a number is rounded up to odd and never below stock;
-     * "auto" covers the screen at the widest zoom (half the visible span of an isometric view, in chunks, plus a margin of two).
+     * The chunk grid width for the setting: "0" (or anything unreadable) keeps stock; a number N is used as N | 1 within 5..41, below stock
+     * if asked; "auto" is the smallest odd width, never below stock, that covers the screen's diamond at the widest zoom. The screen spans
+     * (W + 2H) * zoom / 128 tiles along a tile axis (B42 tiles are 128 x 64 px), and the player stands anywhere in the centre chunk, so the
+     * grid reaches at least 4w - 4 tiles each way: w >= span / 8 + 1.
      */
     static int gridWidth(String setting, int stock, int screenW, int screenH, float maxZoom) {
         String s = setting == null ? "0" : setting.trim().toLowerCase(java.util.Locale.ROOT);
-        int w;
         if (s.equals("auto")) {
-            double half = (screenW / 256.0 + screenH / 128.0) * Math.max(1.0f, maxZoom);   // B42 tiles are 128 x 64 px: half the visible span, in tiles
-            w = 2 * (int) Math.ceil(half / 8.0) + 1 + 2;
-        } else {
-            try { w = Integer.parseInt(s); } catch (NumberFormatException e) { return stock; }
-            if (w <= 0) return stock;
+            double span = (screenW + 2.0 * screenH) * Math.max(1.0f, maxZoom) / 128.0;
+            int w = (int) Math.ceil(span / 8.0 + 1 - 1e-9) | 1;
+            return Math.min(MAX_GRID, Math.max(stock, w));
         }
-        w = Math.min(MAX_GRID, Math.max(stock, w));
-        return w % 2 == 0 ? w + 1 : w;
+        int n;
+        try { n = Integer.parseInt(s); } catch (NumberFormatException e) { return stock; }
+        return n <= 0 ? stock : Math.min(MAX_GRID, Math.max(MIN_GRID, n | 1));
     }
 
     /** CalcChunkWidth's last step: the stock width replaced by the setting's. */

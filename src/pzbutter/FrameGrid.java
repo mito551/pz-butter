@@ -2,15 +2,21 @@ package pzbutter;
 
 /**
  * Frame clock snapped to the frame grid (SPEC Plan 10b Task 6, frameClockSmooth).
- * Each frame's simulated time becomes a whole number of grid periods; the remainder
- * carries into the next frame, so simulated time keeps pace with real time.
+ * Each frame within 20 % of a whole number of grid periods steps exactly that many; any other frame keeps its measured time. The
+ * difference to real time is carried. The grid's period is learned (Plan 33 F2: a 59.94 Hz panel reports 60): a PI loop on the carry
+ * moves each step by at most 1 % of a period (phase) and the learned period within 2 % of the nominal one (rate); a carry beyond two
+ * periods is caught up at once.
  */
 public final class FrameGrid {
     public static final Guard guard = new Guard("frameClockSmooth");
     private FrameGrid() {}
 
-    // carry, seconds, game thread only
+    // carry (real minus simulated time), seconds, game thread only
     static double carry;
+    static double period;      // learned, seconds
+    private static long nominalNs;
+    /** Critically damped at about 100 frames: PHASE / (2 * sqrt(RATE)) = 1. */
+    private static final double PHASE = 0.02, RATE = 0.0001;
     static final int RING = 4096;
     static final float[] stockRel = new float[RING];
     static final float[] snapRel = new float[RING];
@@ -68,15 +74,23 @@ public final class FrameGrid {
             if (stockMultiplier == 5.0f) maxCarryMs = 0;
             return stockMultiplier;
         }
-        double P = periodNs / 1_000_000_000.0;
+        double nominal = periodNs / 1_000_000_000.0;
+        if (periodNs != nominalNs) { nominalNs = periodNs; period = nominal; carry = 0.0; }
         double dt = stockMultiplier / 60.0;
-        int n = (int) Math.round((dt + carry) / P);
-        if (n < 1) n = 1;
-        double newCarry = dt + carry - n * P;
-        if (newCarry > P) newCarry = P;
-        if (newCarry < -P) newCarry = -P;
-        carry = newCarry;
-        float result = (float) (60.0 * n * P);
+        long n = Math.max(1, Math.round(dt / period));
+        if (Math.abs(dt - n * period) > 0.2 * period) {
+            record(stockMultiplier, stockMultiplier);   // between grid points: the measured time, the carry as it is
+            return stockMultiplier;
+        }
+        double limit = 0.01 * period;
+        double step = n * period + Math.max(-limit, Math.min(limit, PHASE * carry));
+        carry += dt - step;
+        if (Math.abs(carry) > 2 * period) {
+            long whole = Math.max(Math.round(carry / period), 1 - n);   // at least one period is stepped
+            step += whole * period;
+            carry -= whole * period;
+        } else period = Math.max(0.98 * nominal, Math.min(1.02 * nominal, period + RATE * carry / n));
+        float result = (float) (60.0 * step);
         if (result > 5.0f) result = 5.0f;
 
         record(stockMultiplier, result);
@@ -130,6 +144,8 @@ public final class FrameGrid {
 
     static void resetForTest() {
         carry = 0.0;
+        period = 0.0;
+        nominalNs = 0;
         ringPos = 0;
         ringCount = 0;
         stockPrev = -1f;

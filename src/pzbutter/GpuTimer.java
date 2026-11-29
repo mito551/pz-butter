@@ -17,7 +17,52 @@ final class GpuTimer {
     /** The last complete sample in ms, -1 before the first. */
     static volatile double lastGpuMs = -1;
 
+    /** True when the bake budget also reads the render thread's time (bakeScheduler + bakeBudgetAdaptive). */
+    static volatile boolean renderMode = false;
+    /** Acquire-to-swap of the last drawn frame in ms, -1 before the first. */
+    static volatile double lastRenderMs = -1;
+    private static long acquireNs;   // render thread
+
+    static void renderBegin(long now) { acquireNs = now; }
+
+    static void renderEnd(long now) {
+        if (acquireNs == 0) return;                      // a swap with no new frame (loading screen) keeps the last sample
+        lastRenderMs = (now - acquireNs) / 1e6;
+        acquireNs = 0;
+    }
+
     static final int RING = 4, LAG = 3;
+
+    /** bakeBudgetPriced: a frame's bakes are timed, from the first one's start to the last one's end. */
+    static volatile boolean priced;
+    /** The GPU time of the last read frame that baked, -1 before the first. */
+    static volatile double lastBakeGpuMs = -1;
+    private static int[] bakeIds;                              // 2 per slot
+    private static final boolean[] bakeBegun = new boolean[RING], bakeEnded = new boolean[RING];
+
+    /** Render thread, before a chunk bake: the frame's first one stamps the start. */
+    static void bakeBegin() {
+        if (!priced || !inFrame || ids == null) return;
+        if (bakeIds == null) bakeIds = q.gen(RING * 2);
+        int s = slot(frameNo);
+        if (!bakeBegun[s]) { q.stamp(bakeIds[2 * s]); bakeBegun[s] = true; }
+    }
+
+    /** Render thread, after a chunk bake: moves the frame's bake end (and telemetry's AFTER_BAKE mark) behind it. */
+    static void bakeEnd() {
+        mark(AFTER_BAKE);
+        if (!priced || !inFrame || bakeIds == null) return;
+        int s = slot(frameNo);
+        if (bakeBegun[s]) { q.stamp(bakeIds[2 * s + 1]); bakeEnded[s] = true; }
+    }
+
+    private static void readBake(int s) {
+        if (!bakeBegun[s] || !bakeEnded[s] || !q.available(bakeIds[2 * s]) || !q.available(bakeIds[2 * s + 1])) return;
+        long b = q.value(bakeIds[2 * s]), e = q.value(bakeIds[2 * s + 1]);
+        if (e <= b) return;
+        lastBakeGpuMs = (e - b) / 1e6;
+        BakePrice.gpuSample(lastBakeGpuMs);
+    }
 
     /** GL timestamp queries; the game uses LWJGL, tests a fake. */
     interface Queries {
@@ -99,8 +144,10 @@ final class GpuTimer {
 
     static void init() {
         bakeMode = Settings.flag("bakeBudgetGpu") && Settings.flag("bakeBudgetAdaptive");
-        guard.on = bakeMode || Settings.flag("gpuPstate");
+        priced = Settings.flag("bakeScheduler") && Settings.flag("bakeBudgetPriced");
+        guard.on = bakeMode || priced || Settings.flag("gpuPstate");
         ids = null;
+        bakeIds = null;
         frameNo = 0;
         inFrame = false;
         lastGpuMs = -1;
@@ -108,7 +155,7 @@ final class GpuTimer {
         java.util.Arrays.fill(begun, false);
         java.util.Arrays.fill(ended, false);
         if (guard.on) {
-            String why = bakeMode ? (Settings.flag("gpuPstate") ? "bakeBudgetGpu and gpuPstate" : "bakeBudgetGpu") : "gpuPstate";
+            String why = bakeMode ? (Settings.flag("gpuPstate") ? "bakeBudgetGpu and gpuPstate" : "bakeBudgetGpu") : priced ? "bakeBudgetPriced" : "gpuPstate";
             Log.say("" + why + " on: GPU frame time from timestamp queries");
         }
     }
@@ -132,6 +179,7 @@ final class GpuTimer {
         long old = readable(frameNo);
         if (old >= 0) {
             int s = slot(old);
+            if (slotFrame[s] == old && bakeIds != null) readBake(s);
             if (slotFrame[s] == old && begun[s] && ended[s]) {
                 if (q.available(ids[2 * s]) && q.available(ids[2 * s + 1])) {
                     long b = q.value(ids[2 * s]), e = q.value(ids[2 * s + 1]);
@@ -140,6 +188,7 @@ final class GpuTimer {
                 } else { skipped++; unavailable++; }
             } else skipped++;
             begun[s] = false;
+            bakeBegun[s] = bakeEnded[s] = false;
             midStamped[s][0] = midStamped[s][1] = false;
             ended[s] = false;
         }
@@ -161,10 +210,15 @@ final class GpuTimer {
         frameNo++;
     }
 
-    /** The load the bake budget reacts to: the larger of the game thread's step and the GPU's frame time, once there is one. */
+    /**
+     * The load the bake budget reacts to: the largest of the game thread's step, the render thread's acquire-to-swap
+     * (renderMode) and the GPU's frame time (bakeMode). The three overlap in time, so they are not added.
+     */
     static double loadMs(double stepMs) {
-        double g = lastGpuMs;
-        return (bakeMode && guard.on && g >= 0) ? Math.max(stepMs, g) : stepMs;
+        double ms = stepMs;
+        if (renderMode) ms = Math.max(ms, lastRenderMs);
+        if (bakeMode && guard.on) ms = Math.max(ms, lastGpuMs);
+        return ms;
     }
 
     static void resetForTest() {
@@ -175,6 +229,14 @@ final class GpuTimer {
     static void resetForTestKeepQueries() {
         guard.on = false;
         bakeMode = false;
+        priced = false;
+        bakeIds = null;
+        lastBakeGpuMs = -1;
+        java.util.Arrays.fill(bakeBegun, false);
+        java.util.Arrays.fill(bakeEnded, false);
+        renderMode = false;
+        lastRenderMs = -1;
+        acquireNs = 0;
         ids = null;
         frameNo = 0;
         inFrame = false;

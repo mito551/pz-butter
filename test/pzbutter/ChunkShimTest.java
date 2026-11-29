@@ -301,6 +301,18 @@ final class ChunkShimTest {
             assert ChunkPatches.onObjectLayer(plain, ObjectRenderLayer.MinusFloor) == ObjectRenderLayer.MinusFloor : "other layers pass through";
             assert (TranslucentBake.reasons(window, window.sprite) & TranslucentBake.WINDOW) != 0 && (TranslucentBake.reasons(tree, tree.sprite) & TranslucentBake.TREE) != 0;
             assert TranslucentBake.reasons(plain, plain.sprite) == TranslucentBake.TRANS;
+            for (zombie.iso.SpriteDetails.IsoFlagType decal : new zombie.iso.SpriteDetails.IsoFlagType[] {zombie.iso.SpriteDetails.IsoFlagType.attachedFloor, zombie.iso.SpriteDetails.IsoFlagType.FloorOverlay}) {
+                plain.sprite.getProperties().set(decal);
+                TranslucentBake.init();
+                assert ChunkPatches.onObjectLayer(plain, ObjectRenderLayer.Translucent) == ObjectRenderLayer.Translucent : "floor decals stay per frame: " + decal;
+                plain.sprite.getProperties().unset(decal);
+            }
+            plain.sprite.setSpriteGrid(new zombie.iso.sprite.IsoSpriteGrid(2, 1));
+            TranslucentBake.init();
+            assert ChunkPatches.onObjectLayer(plain, ObjectRenderLayer.Translucent) == ObjectRenderLayer.Translucent : "grid pieces stay per frame";
+            plain.sprite.setSpriteGrid(null);
+            TranslucentBake.init();
+            assert ChunkPatches.onObjectLayer(plain, ObjectRenderLayer.Translucent) == ObjectRenderLayer.MinusFloor;
             // glass and lit fixtures follow their keys
             assert (TranslucentBake.reasons(glass, glass.sprite) & TranslucentBake.GLASS) != 0 && (TranslucentBake.reasons(lamp, lamp.sprite) & TranslucentBake.LIGHT) != 0;
             assert ChunkPatches.onObjectLayer(glass, ObjectRenderLayer.Translucent) == ObjectRenderLayer.Translucent;
