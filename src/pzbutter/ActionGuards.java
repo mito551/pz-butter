@@ -26,7 +26,7 @@ import java.util.function.Predicate;
  * when the value would change.</li>
  * <li>{@code IsoZombie.updateEatBodyTarget} bails for a zombie that has anything to eat (its setter draws a random number first).</li>
  * <li>{@code BaseVehicle.testCollisionWithCharacter} bails (it writes the vehicle), {@code getPoly} and {@code getPolyPlusRadius}
- * when the outline would be rebuilt, {@code AnimationPlayer.initSkinningData} always (first read of a changed model).</li>
+ * when the outline would be rebuilt, {@code AnimationPlayer.initSkinningData} before it writes (first read of a changed model).</li>
  * <li>The line checks run under {@code PipeRewrites.lineCheckLock}; the temporary vectors are per thread (WorkerTransform).</li>
  * </ul>
  * What is left are the game's lazy per-square and per-tile caches. These values are never pre-read for the animator.
@@ -97,8 +97,17 @@ final class ActionGuards {
             new Entry(named("getPolyPlusRadius", "()Lzombie/pathfind/VehiclePoly;"), dirty)), null, null);
     }
 
+    /** isReady() calls initSkinningData() every time and it usually returns early: the guard sits at its two skinningData writes. */
     static byte[] animationPlayer(byte[] cf, ClassLoader loader) {
-        return rewrite(cf, loader, PLAYER, 1, List.of(new Entry(m -> m.methodName().equalsString("initSkinningData"), ActionGuards::always)), null, null);
+        int[] writes = {0};
+        byte[] out = rewrite(cf, loader, PLAYER, 0, List.of(), named("initSkinningData", "()V"), (cb, e) -> {
+            if (e instanceof FieldInstruction f && f.opcode() == Opcode.PUTFIELD && f.name().equalsString("skinningData")) {
+                always(cb);
+                writes[0]++;
+            }
+            cb.with(e);
+        });
+        return writes[0] >= 2 ? out : null;
     }
 
     private static void always(CodeBuilder cb) { cb.invokestatic(PB, "hazard", V); }

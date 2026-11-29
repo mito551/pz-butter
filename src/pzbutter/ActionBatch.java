@@ -482,6 +482,8 @@ public final class ActionBatch {
 
         @Override public void snapshot(Object who) {
             zombie.characters.IsoZombie z = (zombie.characters.IsoZombie) who;
+            zombie.core.skinnedmodel.animation.AnimationPlayer ap = z.getAnimationPlayer();
+            if (ap != null) ap.isReady();   // runs initSkinningData: a changed model is set up here, not in the animator task
             for (String k : SNAP_KEYS) {
                 zombie.core.skinnedmodel.advancedanimation.IAnimationVariableSlot slot = z.getVariable(zombie.core.skinnedmodel.advancedanimation.AnimationVariableHandle.alloc(k));
                 if (slot instanceof zombie.core.skinnedmodel.advancedanimation.AnimationVariableSlotCallback<?> cb) {

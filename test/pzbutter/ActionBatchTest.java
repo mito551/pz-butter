@@ -182,7 +182,7 @@ final class ActionBatchTest {
         guarded(ActionGuards.zombie(FastTest.bytes(ActionGuards.ZOMBIE + ".class"), cl), "setTarget", "updateEatBodyTarget");
         guarded(ActionGuards.movingObject(FastTest.bytes(ActionGuards.MOVING + ".class"), cl), "setThumpTarget");
         guarded(ActionGuards.vehicle(FastTest.bytes(ActionGuards.VEHICLE + ".class"), cl), "testCollisionWithCharacter", "getPoly", "getPolyPlusRadius");
-        guarded(ActionGuards.animationPlayer(FastTest.bytes(ActionGuards.PLAYER + ".class"), cl), "initSkinningData");
+        skinningGuard(ActionGuards.animationPlayer(FastTest.bytes(ActionGuards.PLAYER + ".class"), cl));
         // every lungeTimer write inside a callback is behind the comparison
         int timers = 0;
         for (var m : java.lang.classfile.ClassFile.of().parse(ActionGuards.zombie(FastTest.bytes(ActionGuards.ZOMBIE + ".class"), cl)).methods()) {
@@ -207,6 +207,44 @@ final class ActionBatchTest {
         for (String v : new String[] {"IsoZombie tempo ", "IsoZombie tempo2 ", "IsoGameCharacter tempo "})
             assert lists.contains("zombie/characters/" + v) : v + "is not a per-thread vector";
         assert ActionGuards.zombie(FastTest.bytes("zombie/GameWindow.class"), cl) == null : "another class";
+    }
+
+    /** AnimationPlayer.isReady() calls initSkinningData() every time: only a real change may bail, so the guard sits at the
+     * two writes. The pooled replacement body skips them and needs its own; the game thread initialises before the animator. */
+    private static void skinningGuard(byte[] out) {
+        assert out != null && ZombieMemoTest.verified(out) : "rewritten and verifies: initSkinningData";
+        int writes = 0;
+        for (var m : java.lang.classfile.ClassFile.of().parse(out).methods()) {
+            if (!m.methodName().equalsString("initSkinningData") || m.code().isEmpty()) continue;
+            String last = null;
+            boolean called = false;
+            for (var e : m.code().get().elementList()) {
+                if (e instanceof java.lang.classfile.instruction.InvokeInstruction i) {
+                    assert called || !i.name().equalsString("hazard") : "a guard before the early returns bails on every isReady()";
+                    called = true;
+                    last = i.name().stringValue();
+                }
+                if (e instanceof java.lang.classfile.instruction.FieldInstruction f && f.opcode() == java.lang.classfile.Opcode.PUTFIELD
+                        && f.name().equalsString("skinningData")) {
+                    assert "hazard".equals(last) : "unguarded skinningData write after " + last;
+                    last = null;
+                    writes++;
+                }
+            }
+        }
+        assert writes == 2 : "skinningData writes: " + writes;
+        var pooled = calls("pzbutter/ModelPatches", "initSkinning");
+        assert pooled.indexOf("hazard") >= 0 && pooled.indexOf("hazard") < pooled.indexOf("set") : "pooled body writes unguarded: " + pooled;
+        assert calls("pzbutter/ActionBatch$Real", "snapshot").contains("isReady") : "the animator's models are initialised on the game thread";
+    }
+
+    private static java.util.List<String> calls(String cls, String method) {
+        var names = new java.util.ArrayList<String>();
+        for (var m : java.lang.classfile.ClassFile.of().parse(FastTest.bytes(cls + ".class")).methods())
+            if (m.methodName().equalsString(method) && m.code().isPresent())
+                for (var e : m.code().get().elementList())
+                    if (e instanceof java.lang.classfile.instruction.InvokeInstruction i) names.add(i.name().stringValue());
+        return names;
     }
 
     private static void guarded(byte[] out, String... methods) {

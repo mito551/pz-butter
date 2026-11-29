@@ -590,6 +590,7 @@ public final class ModelPatches {
         if (sd == null) return;
         Object old = fSkinningData.get(self);
         if (old == sd) return;
+        PostBatch.hazard();   // a batch task never sets up a model: the stock body, guarded too, then bails it
         if (old != null) {
             fSkinningData.set(self, null);
             ((zombie.core.skinnedmodel.animation.AnimationMultiTrack) fMultiTrack.get(self)).reset();
@@ -636,7 +637,7 @@ public final class ModelPatches {
                 initSkinning(self);
                 return true;
             } catch (Throwable t) {
-                atpGuard.fail(t);
+                if (t != PostBatch.BAIL) atpGuard.fail(t);
                 return false;
             }
         }
