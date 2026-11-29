@@ -17,6 +17,9 @@ final class LuaLoadGateTest {
         check(vm != null && FastTransform.verifyError(vm, l) == null, "the interpreter verifies");
         byte[] both = LuaLoadGate.rewriteThread(LuaErrorThrottle.rewriteThread(stock, l), l);
         check(both != null && FastTransform.verifyError(both, l) == null, "after luaErrorThrottle's rewrite of the same class");
+        // devLuaOpCensus hooks the same switch: both, in either order
+        for (byte[] two : new byte[][] {LuaLoadGate.rewriteThread(LuaOpCensus.rewrite(stock, l), l), LuaOpCensus.rewrite(vm, l)})
+            check(two != null && FastTransform.verifyError(two, l) == null, "the interpreter verifies with devLuaOpCensus too");
         byte[] event = FastTest.bytes(LuaRewrites.EVENT + ".class");
         for (byte[] in : new byte[][] {event, LuaRewrites.eventFast(event, l)}) {
             byte[] out = LuaLoadGate.rewriteEvent(in, l);
