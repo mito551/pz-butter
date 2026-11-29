@@ -363,10 +363,53 @@ public final class GpuPatches {
         if (!NoSync.guard.on || !glThread()) return false;
         try {
             int a = NoSync.programs.answer(pname);
+            if (a == NoSync.UniformCache.MISS && NoSync.stateGuard.on) {
+                a = NoSync.state.answer(pname);
+                if (a != NoSync.UniformCache.MISS) NoSync.stateAnswered++;
+            } else if (a != NoSync.UniformCache.MISS) NoSync.programAnswered++;
             if (a == NoSync.UniformCache.MISS) return false;
-            NoSync.programAnswered++;
             return pend(NoSync.K_INTEGER, a);
         } catch (Throwable t) { NoSync.guard.fail(t); return false; }
+    }
+
+    /** GL30.glBindFramebuffer(II)V exit (the GL43 and GLFramebufferObject30 names resolve to it): the binding the game just set. */
+    public static void onBindFramebuffer(int target, int fb) {
+        if (!NoSync.stateGuard.on || !NoSync.guard.on || !glThread()) return;
+        try { NoSync.state.bound(target, fb); }
+        catch (Throwable t) { NoSync.stateGuard.fail(t); }
+    }
+
+    /** GL30.glDeleteFramebuffers, any overload: a deleted framebuffer that was bound leaves the default one bound, so the record is dropped. */
+    public static void onDeleteFramebuffers() {
+        if (!NoSync.stateGuard.on || !glThread()) return;
+        try { NoSync.state.forgetBindings(); }
+        catch (Throwable t) { NoSync.stateGuard.fail(t); }
+    }
+
+    /** GL11.glViewport(IIII)V exit. */
+    public static void onViewport(int x, int y, int w, int h) {
+        if (!NoSync.stateGuard.on || !NoSync.guard.on || !glThread()) return;
+        try { NoSync.state.viewport(x, y, w, h); }
+        catch (Throwable t) { NoSync.stateGuard.fail(t); }
+    }
+
+    /** GL11.glGetIntegerv(I[I)V entry: GL_VIEWPORT from the record when it is known; true skips the driver. Every 256th answer is checked when asked. */
+    public static boolean onGetIntegerv(int pname, int[] out) {
+        if (pname != NoSync.StateRecord.VIEWPORT || !NoSync.stateGuard.on || !NoSync.guard.on || !glThread()) return false;
+        try {
+            if (!NoSync.state.copyViewport(out)) return false;
+            NoSync.stateAnswered++;
+            if (NoSync.check && NoSync.checker.due()) {
+                int[] d = new int[4];
+                NoSync.driverViewportForTest.accept(d);
+                if (!java.util.Arrays.equals(d, java.util.Arrays.copyOf(out, 4))) {
+                    if (NoSync.checker.log()) Log.say("bakeNoSync: the viewport record said " + java.util.Arrays.toString(java.util.Arrays.copyOf(out, 4)) + ", the driver " + java.util.Arrays.toString(d));
+                    NoSync.state.viewport(d[0], d[1], d[2], d[3]);
+                    System.arraycopy(d, 0, out, 0, 4);
+                }
+            }
+            return true;
+        } catch (Throwable t) { NoSync.stateGuard.fail(t); return false; }
     }
 
     public static int onGetIntegerExit(int pname, int ret) {
@@ -377,8 +420,13 @@ public final class GpuPatches {
             try {
                 int d = NoSync.driverIntegerForTest.applyAsInt(pname);
                 if (d != a) {
-                    mismatch("current shader", a, d);
-                    NoSync.programs.used(d);
+                    if (pname == NoSync.CURRENT_PROGRAM) {
+                        mismatch("current shader", a, d);
+                        NoSync.programs.used(d);
+                    } else {
+                        mismatch(pname == NoSync.StateRecord.DRAW_BINDING ? "draw framebuffer" : "read framebuffer", a, d);
+                        if (pname == NoSync.StateRecord.DRAW_BINDING) NoSync.state.draw = d; else NoSync.state.read = d;
+                    }
                     return d;
                 }
             } catch (Throwable t) { NoSync.guard.fail(t); }
@@ -474,13 +522,41 @@ public final class GpuPatches {
     }
 
     @Patch(className = "org.lwjgl.opengl.GL11", methodName = "glGetInteger")
-    @Uses({"bakeNoSync", "bakeNoSyncCheck", "gpuStats"})
+    @Uses({"bakeNoSync", "bakeNoSyncCheck", "bakeNoSyncState", "gpuStats"})
     public static class GetInteger {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(0) int pname) { return GpuPatches.onGetInteger(pname); }
 
         @Patch.OnExit(suppress = Throwable.class)
         public static void exit(@Patch.Argument(0) int pname, @Patch.Return(readOnly = false) int ret) { ret = GpuPatches.onGetIntegerExit(pname, ret); }
+    }
+
+    @Patch(className = "org.lwjgl.opengl.GL30", methodName = "glBindFramebuffer")
+    @Uses({"bakeNoSync", "bakeNoSyncCheck", "bakeNoSyncState", "gpuStats"})
+    public static class BindFramebuffer {
+        @Patch.OnExit(suppress = Throwable.class)
+        public static void exit(@Patch.Argument(0) int target, @Patch.Argument(1) int fb) { GpuPatches.onBindFramebuffer(target, fb); }
+    }
+
+    @Patch(className = "org.lwjgl.opengl.GL30", methodName = "glDeleteFramebuffers")
+    @Uses({"bakeNoSync", "bakeNoSyncCheck", "bakeNoSyncState", "gpuStats"})
+    public static class DeleteFramebuffers {
+        @Patch.OnExit(suppress = Throwable.class)
+        public static void exit() { GpuPatches.onDeleteFramebuffers(); }
+    }
+
+    @Patch(className = "org.lwjgl.opengl.GL11", methodName = "glViewport")
+    @Uses({"bakeNoSync", "bakeNoSyncCheck", "bakeNoSyncState", "gpuStats"})
+    public static class Viewport {
+        @Patch.OnExit(suppress = Throwable.class)
+        public static void exit(@Patch.Argument(0) int x, @Patch.Argument(1) int y, @Patch.Argument(2) int w, @Patch.Argument(3) int h) { GpuPatches.onViewport(x, y, w, h); }
+    }
+
+    @Patch(className = "org.lwjgl.opengl.GL11", methodName = "glGetIntegerv")
+    @Uses({"bakeNoSync", "bakeNoSyncCheck", "bakeNoSyncState", "gpuStats"})
+    public static class GetIntegerv {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.Argument(0) int pname, @Patch.Argument(1) int[] out) { return GpuPatches.onGetIntegerv(pname, out); }
     }
 
     // ---- glBufferBindCache: the bound buffer per target is remembered and a rebind of the same buffer is

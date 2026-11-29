@@ -87,6 +87,7 @@ ModReadAhead
 GpuPstate
 ModWatch
 ShaderReuse
+ShaderEdits
 ModelPatches
 ModelPatches.initAnimFolder
 ModelPatches.initAnimScope

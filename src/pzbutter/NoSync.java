@@ -26,10 +26,15 @@ final class NoSync {
     /** bakeNoSyncCheck: every 256th answer is also asked of the driver. */
     static boolean check;
 
+    /** bakeNoSyncState (Plan 9b B3): the viewport and the framebuffer bindings are answered from a record. Needs bakeNoSync (its check and its pending hand-off). */
+    static final Guard stateGuard = new Guard("bakeNoSyncState");
+
     static void init() {
         guard.arm();
         check = guard.on && Settings.flag("bakeNoSyncCheck");
-        if (guard.on) Log.say("bakeNoSync on" + (check ? ", checking every 256th answer against the driver" : ""));
+        stateGuard.arm();
+        if (!guard.on) stateGuard.on = false;
+        if (guard.on) Log.say("bakeNoSync on" + (check ? ", checking every 256th answer against the driver" : "") + (stateGuard.on ? ", viewport and framebuffer bindings recorded" : ""));
     }
 
     static final int POOL = 64, LOW = 16;
@@ -117,6 +122,46 @@ final class NoSync {
         void gone(int program) { confirmed.remove(program); if (current == program) current = UNKNOWN; }
     }
 
+    /**
+     * The draw and read framebuffer bindings and the viewport as the game last set them (glBindFramebuffer, glViewport). The game asks
+     * for them around the imposter and body-atlas cards. Unknown until the first set after install; a deleted framebuffer, or a bind
+     * to a target other than the three framebuffer targets, makes the bindings unknown again.
+     */
+    static final class StateRecord {
+        static final int UNKNOWN = -1, FRAMEBUFFER = 0x8D40, DRAW = 0x8CA9, READ = 0x8CA8, DRAW_BINDING = 0x8CA6, READ_BINDING = 0x8CAA, VIEWPORT = 0x0BA2;
+        int draw = UNKNOWN, read = UNKNOWN;
+        final int[] viewport = new int[4];
+        boolean viewportKnown;
+
+        /** glBindFramebuffer(target, fb): a negative name is not a framebuffer, so the record is lost. */
+        void bound(int target, int fb) {
+            if (fb < 0) { forgetBindings(); return; }
+            if (target == FRAMEBUFFER) { draw = fb; read = fb; }
+            else if (target == DRAW) draw = fb;
+            else if (target == READ) read = fb;
+            else forgetBindings();
+        }
+
+        void viewport(int x, int y, int w, int h) { viewport[0] = x; viewport[1] = y; viewport[2] = w; viewport[3] = h; viewportKnown = true; }
+
+        /** The binding for GL_DRAW_FRAMEBUFFER_BINDING / GL_READ_FRAMEBUFFER_BINDING when known, else MISS. */
+        int answer(int pname) {
+            if (pname == DRAW_BINDING && draw >= 0) return draw;
+            if (pname == READ_BINDING && read >= 0) return read;
+            return UniformCache.MISS;
+        }
+
+        /** Copies the viewport into out and says true when it is known and out can hold it. */
+        boolean copyViewport(int[] out) {
+            if (!viewportKnown || out == null || out.length < 4) return false;
+            System.arraycopy(viewport, 0, out, 0, 4);
+            return true;
+        }
+
+        void forgetBindings() { draw = UNKNOWN; read = UNKNOWN; }
+        void forget() { forgetBindings(); viewportKnown = false; }
+    }
+
     /** bakeNoSyncCheck's cadence and its log budget. */
     static final class CheckCounter {
         private int calls;
@@ -133,6 +178,9 @@ final class NoSync {
     static final UniformCache uniforms = new UniformCache();
     static final ProgramRecord programs = new ProgramRecord();
     static final CheckCounter checker = new CheckCounter();
+    static final StateRecord state = new StateRecord();
+    /** Viewport and framebuffer-binding questions answered from the record. */
+    static long stateAnswered;
 
     /** Names taken from a pool, framebuffer checks and uniform locations and program queries answered from a record, driver questions that fell through. */
     static long namesPooled, fboAnswered, uniformsAnswered, programAnswered, asked;
@@ -187,12 +235,17 @@ final class NoSync {
     static int driverInteger(int pname) { return org.lwjgl.opengl.GL11C.glGetInteger(pname); }
     static int driverUniform(int program, CharSequence name) { return org.lwjgl.opengl.GL20C.glGetUniformLocation(program, name); }
     static int driverStatus() { return org.lwjgl.opengl.GL30C.glCheckFramebufferStatus(GL_FRAMEBUFFER); }
+    static void driverViewport(int[] out) { org.lwjgl.opengl.GL11C.glGetIntegerv(StateRecord.VIEWPORT, out); }
+
+    /** The driver's own viewport for the check; tests swap it. */
+    static java.util.function.Consumer<int[]> driverViewportForTest = NoSync::driverViewport;
 
     static void resetForTest() {
         guard.on = false;
         check = false;
         textures.clear(); framebuffers.clear(); renderbuffers.clear();
         shapes.clear(); uniforms.clear(); programs.forget(); programs.confirmed.clear(); checker.clear();
+        stateGuard.on = false; state.forget(); stateAnswered = 0; driverViewportForTest = NoSync::driverViewport;
         namesPooled = fboAnswered = uniformsAnswered = programAnswered = asked = 0;
         pendingKind = K_NONE; pendingInt = 0;
         driverIntegerForTest = NoSync::driverInteger;

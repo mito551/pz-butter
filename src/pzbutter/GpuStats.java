@@ -20,7 +20,7 @@ final class GpuStats {
     static java.util.function.Consumer<String> file = GpuStats::appendToFile;
 
     private static final int SAVED = 0, WAITS = 1, STALLS = 2, UPLOADS = 3, BYTES = 4, REALLOCS = 5, PASSED = 6, RELEASED = 7, SKIPPED = 8,
-        NAMES = 9, FBO = 10, UNIFORM = 11, SHADER = 12, MISMATCH = 13, SAMPLES = 14, N = 15;
+        NAMES = 9, FBO = 10, UNIFORM = 11, SHADER = 12, MISMATCH = 13, SAMPLES = 14, STATE = 15, N = 16;
 
     private static long[] last = new long[N];
     private static double lastSumMs;
@@ -42,6 +42,7 @@ final class GpuStats {
         s[NAMES] = NoSync.namesPooled; s[FBO] = NoSync.fboAnswered; s[UNIFORM] = NoSync.uniformsAnswered; s[SHADER] = NoSync.programAnswered;
         s[MISMATCH] = NoSync.checker.mismatches;
         s[SAMPLES] = GpuTimer.samples;
+        s[STATE] = NoSync.stateAnswered;
         return s;
     }
 
@@ -72,7 +73,8 @@ final class GpuStats {
         if (ns) b.append(d[NAMES]);
         else b.append('-');
         b.append("; answers ");
-        if (ns) b.append("fbo ").append(d[FBO]).append(" uniform ").append(d[UNIFORM]).append(" shader ").append(d[SHADER]).append(" (").append(d[MISMATCH]).append(" mismatches)");
+        if (ns) b.append("fbo ").append(d[FBO]).append(" uniform ").append(d[UNIFORM]).append(" shader ").append(d[SHADER])
+            .append(NoSync.stateGuard.on || cur[STATE] != 0 ? " viewport/bindings " + d[STATE] : "").append(" (").append(d[MISMATCH]).append(" mismatches)");
         else b.append('-');
         b.append("; gpu ");
         if (gpu && d[SAMPLES] > 0) b.append(Fmt.f1(ms / d[SAMPLES])).append(" ms");

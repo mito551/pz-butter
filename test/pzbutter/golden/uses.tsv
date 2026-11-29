@@ -119,7 +119,7 @@ GpuPatches.FboStatus	bakeNoSync,bakeNoSyncCheck,gpuStats
 GpuPatches.GenFramebuffers	bakeNoSync,bakeNoSyncCheck,gpuStats
 GpuPatches.GenRenderbuffers	bakeNoSync,bakeNoSyncCheck,gpuStats
 GpuPatches.GenTextures	bakeNoSync,bakeNoSyncCheck,gpuStats
-GpuPatches.GetInteger	bakeNoSync,bakeNoSyncCheck,gpuStats
+GpuPatches.GetInteger	bakeNoSync,bakeNoSyncCheck,bakeNoSyncState,gpuStats
 GpuPatches.Gl15Bind	glBufferBindCache
 GpuPatches.Gl15Delete	glBufferBindCache
 GpuPatches.LinkProgram	bakeNoSync,bakeNoSyncCheck,gpuStats
@@ -384,3 +384,8 @@ ZombiePatches.StatsGet	statsNoBox
 ZombiePatches.UpdateLos	playerLosFast,entityTiming,playerLosParallel,devLosCheck
 ZombiePatches.VocalsAdd	zombieVocalSet
 ZombiePatches.VocalsTick	zombieVocalSet
+WorldPatches.ShaderSource	puddleEarlyZ,fogEarlyZ
+GpuPatches.BindFramebuffer	bakeNoSync,bakeNoSyncCheck,bakeNoSyncState,gpuStats
+GpuPatches.DeleteFramebuffers	bakeNoSync,bakeNoSyncCheck,bakeNoSyncState,gpuStats
+GpuPatches.Viewport	bakeNoSync,bakeNoSyncCheck,bakeNoSyncState,gpuStats
+GpuPatches.GetIntegerv	bakeNoSync,bakeNoSyncCheck,bakeNoSyncState,gpuStats
