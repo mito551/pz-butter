@@ -12,7 +12,46 @@ final class JoinStepsTest {
         loadAllFinishes();
         luaLoadMpInert();
         slackOwnsInert();
+        budgetFormula();
+        fittingChunkNotSplit();
         chunkRewrites();
+    }
+
+    /** Plan 33 E6: the backlog spread over the drain time, between the minimum and the frame share. */
+    static void budgetFormula() {
+        long ms = 1_000_000L, frame = 16 * ms, drain = 500 * ms;
+        assert JoinSteps.budgetNs(1_500_000, 0, 0, frame, drain, 25) == 1_500_000 : "no backlog: the minimum";
+        assert JoinSteps.budgetNs(1_500_000, 10, 100 * ms, frame, drain, 25) == 3_200_000 : "100 ms over 500 ms of 16 ms frames";
+        assert JoinSteps.budgetNs(1_500_000, 10, 1000 * ms, frame, drain, 25) == 4 * ms : "capped at a quarter frame";
+        assert JoinSteps.budgetNs(1_500_000, 64, 1000 * ms, frame, drain, 25) == 8 * ms : "burst doubles the cap";
+        assert JoinSteps.budgetNs(1_500_000, 64, 1000 * ms, 40 * ms, drain, 100) == JoinSteps.MAX_FRAME_NS : "never past the frame limit";
+        assert JoinSteps.budgetNs(1_500_000, 10, 100 * ms, 0, drain, 25) == 1_500_000 : "no frame seen yet: the minimum";
+    }
+
+    /** A chunk predicted to fit the budget runs through its square boundaries; one far past its prediction still parks. */
+    static void fittingChunkNotSplit() {
+        JoinSteps.reset();
+        JoinSteps.on = true;
+        JoinSteps.mp = () -> false; JoinSteps.slackOwns = () -> false; JoinSteps.loading = () -> false; JoinSteps.queued = () -> 0;
+        long[] t = {1_000_000_000L};
+        JoinSteps.clock = () -> t[0];
+        JoinSteps.budgetUs = 1000;
+        Object c = new Object();
+        JoinSteps.frame(1, null);
+        JoinSteps.chunkNs = 800_000;
+        assert !JoinSteps.yieldHere(c);
+        t[0] += 1_500_000;
+        assert !JoinSteps.yieldHere(c) : "predicted to fit: not split although past the budget";
+        t[0] += 600_000;
+        assert JoinSteps.yieldHere(c) : "twice the budget: parked after all";
+        JoinSteps.reset();
+        JoinSteps.on = true;
+        JoinSteps.frame(1, null);
+        JoinSteps.chunkNs = 5_000_000;
+        assert !JoinSteps.yieldHere(c);
+        t[0] += 1_000_000;
+        assert JoinSteps.yieldHere(c) : "predicted too big: parks at the budget";
+        JoinSteps.reset();
     }
 
     /** The probe class with its doLoad made resumable, in a loader of its own. */

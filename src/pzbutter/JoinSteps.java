@@ -12,6 +12,9 @@ import java.util.function.Consumer;
  * no new chunk is started while one waits. Everything but the frame boundaries is stock: the order of the work inside a chunk is unchanged.
  * A parked chunk is not "loaded" (not lit, not drawn) until its last step. Single player, main thread, and not while chunkHandoffSlackWork
  * owns the hand-over.
+ * The budget (Plan 33 E6) is the backlog's cost, learned from the chunks that had to park, spread over luaLoadDrainMs: at least
+ * luaLoadBudgetUs, at most luaLoadMaxFramePct of the recent frame (twice that while the queue is long). A chunk whose predicted
+ * rest fits what is left of the budget is not split.
  */
 public final class JoinSteps {
     private JoinSteps() {}
@@ -19,17 +22,24 @@ public final class JoinSteps {
     static volatile boolean on;
     static int budgetUs = 1500;
     static final long MAX_FRAME_NS = 8_000_000L;
-    static final int BACKLOG_ALL = 400;
+    static final int BACKLOG_ALL = 400, BACKLOG_BURST = 64;
+    static int drainMs = 500, maxFramePct = 25;
+    /** What a chunk that had to park costs in all; the recent time from one frame() to the next. */
+    static long chunkNs, frameNs;
+    private static long lastFrameNs, runStartNs;
+    private static boolean unsplit;
 
     static void init() {
         on = Settings.flag("luaLoadStream");
         int b = Settings.num("luaLoadBudgetUs", 0, 0, 100_000);
         budgetUs = b > 0 ? b : 1500;
+        drainMs = Settings.num("luaLoadDrainMs", 500, 50, 10_000);
+        maxFramePct = Settings.num("luaLoadMaxFramePct", 25, 1, 100);
         reset();
     }
 
     private static final class Parked {
-        int state; Object[] saved; boolean active;
+        int state; Object[] saved; boolean active; long spentNs;
     }
 
     private static final IdentityHashMap<Object, Parked> parked = new IdentityHashMap<>();
@@ -77,8 +87,17 @@ public final class JoinSteps {
     public static boolean yieldHere(Object c) {
         try {
             if (!deferring || Thread.currentThread() != main) return false;
-            if (runChunk != c) { runChunk = c; return false; }
-            return clock.getAsLong() >= deadline;
+            if (runChunk != c) {
+                runChunk = c;
+                runStartNs = clock.getAsLong();
+                Parked p = parked.get(c);
+                long rest = chunkNs - (p == null ? 0 : p.spentNs);
+                unsplit = chunkNs > 0 && rest > 0 && rest <= deadline - runStartNs;
+                return false;
+            }
+            long now = clock.getAsLong();
+            // a chunk predicted to fit is let run on, until it is as far past the budget as it was predicted to be short of it
+            return now >= deadline && (!unsplit || now - deadline >= Math.max(0, deadline - runStartNs));
         } catch (Throwable t) { return false; }
     }
 
@@ -86,6 +105,7 @@ public final class JoinSteps {
         Parked p = parked.get(c);
         if (p == null) { p = new Parked(); parked.put(c, p); order.addLast(c); }
         p.state = state; p.saved = saved; p.active = false;
+        if (runChunk == c) p.spentNs += clock.getAsLong() - runStartNs;
         runChunk = null;
         setLoaded.accept(c, false);
     }
@@ -99,8 +119,10 @@ public final class JoinSteps {
             main = Thread.currentThread();
             int q = queued.getAsInt();
             if (q >= BACKLOG_ALL) { deferring = false; finishAll(); return count; }   // a world load or a teleport: stock speed
-            long budget = Math.min(MAX_FRAME_NS, budgetUs * 1000L * (1 + q / 32));
-            deadline = clock.getAsLong() + budget;
+            long now = clock.getAsLong();
+            if (lastFrameNs != 0 && now - lastFrameNs < 1_000_000_000L) frameNs = frameNs == 0 ? now - lastFrameNs : Reflex.ewma(frameNs, now - lastFrameNs);
+            lastFrameNs = now;
+            deadline = now + budgetNs(budgetUs * 1000L, q, backlogNs(q), frameNs, drainMs * 1_000_000L, maxFramePct);
             deferring = true;
             runChunk = null;
             for (Object c; (c = order.peekFirst()) != null; ) {
@@ -121,7 +143,7 @@ public final class JoinSteps {
         Parked p = parked.get(c);
         if (p == null) { order.remove(c); return; }
         p.active = true;
-        running = c; runChunk = null;
+        running = c; runChunk = null; runStartNs = 0;
         try {
             runner.accept(c);
         } catch (Throwable t) {
@@ -131,10 +153,26 @@ public final class JoinSteps {
             running = null;
         }
         if (p.active) {   // the method ran to its end (or threw): the chunk is joined
+            if (runChunk == c) p.spentNs += clock.getAsLong() - runStartNs;
+            chunkNs = chunkNs == 0 ? p.spentNs : Reflex.ewma(chunkNs, p.spentNs);
             parked.remove(c);
             order.remove(c);
             setLoaded.accept(c, true);
         }
+    }
+
+    /** The cost of what waits: the rest of each parked chunk, and a whole chunk for each queued one. */
+    private static long backlogNs(int queuedChunks) {
+        long ns = queuedChunks * chunkNs;
+        for (Parked p : parked.values()) ns += Math.max(0, chunkNs - p.spentNs);
+        return ns;
+    }
+
+    static long budgetNs(long minNs, int queuedChunks, long backlogNs, long frameNs, long drainNs, int maxFramePct) {
+        long share = (long) ((double) backlogNs * frameNs / drainNs);
+        long cap = frameNs * maxFramePct / 100;
+        if (queuedChunks >= BACKLOG_BURST) cap *= 2;
+        return Math.min(MAX_FRAME_NS, Math.max(minNs, Math.min(share, cap)));
     }
 
     private static void finishAll() {
@@ -166,6 +204,7 @@ public final class JoinSteps {
     /** World exit: the parked chunks are dropped with the world. */
     static void reset() {
         parked.clear(); order.clear(); running = null; runChunk = null; deferring = false; main = null;
+        chunkNs = frameNs = lastFrameNs = 0; unsplit = false;
     }
 
     static int parkedCount() { return parked.size(); }
