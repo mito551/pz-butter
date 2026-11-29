@@ -77,6 +77,7 @@ final class LuaTick {
         maxStaleNs = Settings.num("luaTickMaxStaleMs", 250, 16, 10000) * 1_000_000L;
         cappedList = split(Settings.text("luaTickModsCapped", ""));
         setWake(Settings.flag("luaTickInputWake"));
+        slackOn = Settings.flag("luaTickSlack");
         stagger = Settings.flag("luaTickStagger");
         costAware = Settings.flag("luaTickCostAware");
         setScan(Settings.flag("luaTickScan"), new TreeSet<>(Arrays.asList(split(Settings.text("luaTickScanKinds", LuaTickScan.KINDS)))));
@@ -372,6 +373,26 @@ final class LuaTick {
 
     static boolean sample(int slot, int handler) { return sampleAt(find(key(slot, handler), true)); }
 
+    /**
+     * luaTickSlack (Plan 34 L-ADAPT): the frame's mod-Lua budget is the slack left before the cap when the first due handler asks (SlackWork.roomNs);
+     * a due handler whose measured cost still fits is admitted and its cost booked, one that does not fit waits a frame (a stale one never waits).
+     * ponytail: admitted in call order, not cheapest first; a costly handler ahead of cheap ones can use the room, the staleness bound still holds.
+     */
+    static final class Gate {
+        private long frameNo = -1, spent, budget;
+        java.util.function.LongSupplier room = () -> SlackWork.active() ? SlackWork.roomNs(System.nanoTime()) : Long.MAX_VALUE;
+
+        boolean admit(long frame, long costNs) {
+            if (frame != frameNo) { frameNo = frame; spent = 0; budget = room.getAsLong(); }
+            if (spent + costNs > budget) return false;
+            spent += costNs;
+            return true;
+        }
+    }
+
+    static final Gate gate = new Gate();
+    static boolean slackOn;
+
     private static boolean dueAt(int i, long frameNo) {
         if (!every(flags[i], tab[3 * i + 2])) {
             int n = spacing();
@@ -379,6 +400,7 @@ final class LuaTick {
             boolean stale = prevNs - lastRunNs[i] >= maxStaleNs || (flags[i] & WAKE) != 0 && inputNow.getAsBoolean();
             if (stagger) {
                 if (!stale && frameNo < dueFrame[i]) return false;
+                if (slackOn && !stale && !gate.admit(frameNo, tab[3 * i + 2])) return false;   // kept due: asked again next frame
                 tab[3 * i + 1] = frameNo;
                 int window = Math.min(n / 2, maxStale - n);
                 long k = tab[3 * i];
@@ -387,6 +409,7 @@ final class LuaTick {
                 return true;
             }
             if (!stale && frameNo - tab[3 * i + 1] < n) return false;
+            if (slackOn && !stale && !gate.admit(frameNo, tab[3 * i + 2])) return false;
         }
         tab[3 * i + 1] = frameNo;
         lastRunNs[i] = prevNs;

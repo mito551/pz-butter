@@ -1,0 +1,82 @@
+package pzbutter;
+
+import java.io.InputStream;
+
+/** Plan 34 Z-SPAWN: queue order, near-player immediacy, max-age forcing, load window, MP inert, and the rewrite on the real class. */
+final class ZombieSpawnTest {
+    private ZombieSpawnTest() {}
+
+    static void run() throws Exception {
+        queueing();
+        budget();
+        rewrite();
+    }
+
+    static void queueing() {
+        var was = new Object[] { ZombieSpawn.clock, ZombieSpawn.single, ZombieSpawn.nearPlayer, ZombieSpawn.creator };
+        boolean on = ZombieSpawn.guard.on;
+        long[] now = { 10_000_000_000L };
+        java.util.ArrayList<Float> made = new java.util.ArrayList<>();
+        try {
+            ZombieSpawn.guard.on = true;
+            ZombieSpawn.queue.clear();
+            ZombieSpawn.firstNs = 0;
+            ZombieSpawn.loadNs = 3_000_000_000L;
+            ZombieSpawn.maxAgeNs = 3_000_000_000L;
+            ZombieSpawn.budgetUs = 600; ZombieSpawn.maxUs = 1500; ZombieSpawn.drainFrames = 240;
+            ZombieSpawn.avgCostNs = 200_000;
+            ZombieSpawn.clock = () -> now[0];
+            ZombieSpawn.single = () -> true;
+            ZombieSpawn.nearPlayer = (x, y) -> x < 10;
+            ZombieSpawn.creator = it -> { made.add(it.x()); now[0] += 200_000; };   // each creation costs 0.2 ms
+            ZombieSpawn.standing(null, 100f, 0, 0, null, 0, null, 0);
+            assert made.equals(java.util.List.of(100f)) : "inside the load window: created at once";
+            now[0] += 4_000_000_000L;
+            ZombieSpawn.standing(null, 5f, 0, 0, null, 0, null, 0);
+            assert made.size() == 2 && made.get(1) == 5f : "near a player: at once";
+            for (int i = 0; i < 10; i++) ZombieSpawn.standing(null, 100f + i, 0, 0, null, 0, null, 0);
+            assert made.size() == 2 && ZombieSpawn.queue.size() == 10 : "far zombies wait";
+            ZombieSpawn.drain(null);
+            // budget 600 us at 0.2 ms each: three, oldest first
+            assert made.size() == 5 && made.get(2) == 100f && made.get(3) == 101f && made.get(4) == 102f : "oldest first under the budget: " + made;
+            now[0] += 3_100_000_000L;
+            ZombieSpawn.drain(null);
+            assert ZombieSpawn.queue.isEmpty() : "aged ones are created whatever the budget";
+            ZombieSpawn.single = () -> false;
+            ZombieSpawn.standing(null, 200f, 0, 0, null, 0, null, 0);
+            assert ZombieSpawn.queue.isEmpty() : "multiplayer: inert";
+        } finally {
+            ZombieSpawn.clock = (java.util.function.LongSupplier) was[0]; ZombieSpawn.single = (java.util.function.BooleanSupplier) was[1];
+            @SuppressWarnings("unchecked") var np = (java.util.function.BiPredicate<Float, Float>) was[2];
+            ZombieSpawn.nearPlayer = np;
+            @SuppressWarnings("unchecked") var cr = (java.util.function.Consumer<ZombieSpawn.Item>) was[3];
+            ZombieSpawn.creator = cr;
+            ZombieSpawn.guard.on = on;
+            ZombieSpawn.queue.clear();
+            ZombieSpawn.firstNs = 0;
+        }
+    }
+
+    static void budget() {
+        assert ZombieSpawn.budgetNs(0, 200_000, 240, 600_000, 1_500_000) == 600_000 : "base";
+        assert ZombieSpawn.budgetNs(2400, 200_000, 240, 600_000, 1_500_000) == 1_500_000 : "capped by the maximum";
+        assert ZombieSpawn.budgetNs(720, 200_000, 240, 600_000, 5_000_000) == 600_000 : "3 per step fit the base";
+        assert ZombieSpawn.budgetNs(1920, 200_000, 240, 600_000, 5_000_000) == 1_600_000 : "8 per step need more";
+    }
+
+    static void rewrite() throws Exception {
+        byte[] stock;
+        try (InputStream in = ClassLoader.getSystemResourceAsStream("zombie/popman/ZombiePopulationManager.class")) {
+            if (in == null) { System.out.println("[test] ZombieSpawn: class not on the class path, skipped"); return; }
+            stock = in.readAllBytes();
+        }
+        byte[] out = ZombieSpawn.rewrite(stock, ZombieSpawnTest.class.getClassLoader());
+        assert out != null : "the rewrite finds both add calls and updateMain once";
+        var m = java.lang.classfile.ClassFile.of().parse(out);
+        int calls = 0;
+        for (var mm : m.methods()) if (mm.methodName().equalsString("updateMain") && mm.code().isPresent())
+            for (var e : mm.code().get()) if (e instanceof java.lang.classfile.instruction.InvokeInstruction ii && ii.owner().asInternalName().equals("pzbutter/ZombieSpawn")) calls++;
+        assert calls == 3 : "standing, moving, drain: " + calls;
+        assert ZombieSpawn.rewrite(out, ZombieSpawnTest.class.getClassLoader()) == null : "a rewritten class has no add calls left";
+    }
+}

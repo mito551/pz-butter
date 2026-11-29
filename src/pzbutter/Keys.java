@@ -125,6 +125,12 @@ zombieLodFixed3d 0 510
 zombieModelAddBudgetUs 0 100000
 zombieSimLodSteps 1 3
 zombieSimLodTiles 0 200
+zombieSpawnBudgetUs 50 20000
+zombieSpawnDrainFrames 1 3600
+zombieSpawnLoadMs 0 60000
+zombieSpawnMaxAgeMs 100 60000
+zombieSpawnMaxUs 100 50000
+zombieSpawnNear 0 200
 zoomEaseMs 0 2000
 zoomFrameMs 1 1000
 zoomRebakeBudget 1 1000
@@ -696,6 +702,14 @@ zoomRebakeBudget 1 1000
         r.key("rainTilesInstanced", FLAG, "false", CLIENT, false, "rainTilesInstanced: with rainTiles, rain and snow are drawn by one instanced GPU draw per texture over all screen cells (the cell origin from the instance number) from a vertex buffer packed once, instead of copying every particle into every cell and queueing ~90,000 quads. Needs OpenGL 3.3. A GL error in the first draw switches it off and the copies come back. Off by default.");
         r.key("borderlessBypass", FLAG, "false", CLIENT, false, "borderlessBypass: with borderlessFullscreen on or auto (X11), the window is not switched to a monitor window; it gets the compositor-bypass hint (_NET_WM_BYPASS_COMPOSITOR) instead, so a compositor that honours it unredirects the window and grants VRR without that window's focus and alt-tab quirks. Off by default.");
         r.key("luaIndexCache", FLAG, "false", CLIENT, false, "luaIndexCache: a method call on an instance that is not in the instance's own table walks the __index chain through the class tables; the answer is kept on the instance's metatable and reused until a table in the chain changes. A write to a class table flushes only the entries of that key (1,024 buckets), setmetatable in a constructor flushes nothing, and a function __index, debug mode or any foreign object keeps the stock walk. Needs the table rewrite. Off by default.");
+        r.key("luaTickSlack", FLAG, "false", CLIENT, false, "luaTickSlack: with luaTickHz and a frame cap (needs slackWork), a spaced handler that is due runs only if its measured cost fits the time left before the cap when it is asked; otherwise it waits a frame (never past luaTickMaxStaleMs or the stale frame bound). Light frames run every due handler, heavy frames only those that fit. Off by default.");
+        r.key("zombieSpawnSpread", FLAG, "false", CLIENT, false, "zombieSpawnSpread: single player; zombies the native population makes real in one step are created oldest first under a per-frame budget instead of all at once, so a horde arriving does not cost one long frame. Zombies near a player are created at once, none waits past zombieSpawnMaxAgeMs, and the first zombieSpawnLoadMs after the load are created at once. The same zombies a few frames later; random draws shift in their sequence. Off by default.");
+        r.key("zombieSpawnBudgetUs", NUM, "600", CLIENT, false, "zombieSpawnBudgetUs: with zombieSpawnSpread, microseconds a step may spend creating queued zombies (raised to drain the backlog within zombieSpawnDrainFrames, up to zombieSpawnMaxUs).");
+        r.key("zombieSpawnMaxUs", NUM, "1500", CLIENT, false, "zombieSpawnMaxUs: with zombieSpawnSpread, the most microseconds a step may spend creating queued zombies.");
+        r.key("zombieSpawnDrainFrames", NUM, "240", CLIENT, false, "zombieSpawnDrainFrames: with zombieSpawnSpread, the backlog is meant to drain within this many steps.");
+        r.key("zombieSpawnNear", NUM, "25", CLIENT, false, "zombieSpawnNear: with zombieSpawnSpread, zombies within this many squares of a player are created at once.");
+        r.key("zombieSpawnMaxAgeMs", NUM, "3000", CLIENT, false, "zombieSpawnMaxAgeMs: with zombieSpawnSpread, no zombie waits longer than this (milliseconds), so a slow machine never thins the horde.");
+        r.key("zombieSpawnLoadMs", NUM, "3000", CLIENT, false, "zombieSpawnLoadMs: with zombieSpawnSpread, for this long after the first population update everything is created at once (the load's mass spawn).");
         r.reserved("serverPathfinding", SERVER);
         r.reserved("serverSqliteAsyncSave", SERVER);
         r.reserved("serverUdpBuffers", SERVER);

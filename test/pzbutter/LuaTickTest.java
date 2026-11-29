@@ -27,7 +27,32 @@ final class LuaTickTest {
         rebalanceLpt();
         costAwareWeights();
         costAwareOffCountsOne();
+        slackGate();
         LuaTick.configure(0, Set.of(), 8, 0);   // leave it off for the later tests
+    }
+
+    static void slackGate() {
+        var g = new LuaTick.Gate();
+        long[] room = { 1_000_000 };
+        g.room = () -> room[0];
+        assert g.admit(1, 400_000) && g.admit(1, 400_000) : "two fit";
+        assert !g.admit(1, 400_000) : "the third does not";
+        assert g.admit(1, 100_000) : "a cheaper one still fits";
+        room[0] = 100_000;
+        assert !g.admit(2, 200_000) && g.admit(2, 100_000) : "a new frame re-reads the room";
+        // wired in: a handler whose cost does not fit waits, and runs again when the room is back
+        LuaTick.configure(60, Set.of("OnTick"), 8, 20_000);
+        LuaTick.setFpsForTest(60);
+        boolean was = LuaTick.slackOn;
+        var oldRoom = LuaTick.gate.room;
+        try {
+            LuaTick.slackOn = true;
+            LuaTick.due(0, 0, 0); LuaTick.ran(0, 0, 1_000_000);
+            LuaTick.gate.room = () -> 500_000;
+            assert !LuaTick.due(0, 0, 1) : "1 ms handler, 0.5 ms room: waits";
+            LuaTick.gate.room = () -> 5_000_000;
+            assert LuaTick.due(0, 0, 2) : "room is back: runs";
+        } finally { LuaTick.slackOn = was; LuaTick.gate.room = oldRoom; }
     }
 
     static void tickSpacesAtCap() {

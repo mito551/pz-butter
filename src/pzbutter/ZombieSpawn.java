@@ -1,0 +1,167 @@
+package pzbutter;
+
+import java.lang.classfile.ClassFile;
+import java.lang.classfile.ClassModel;
+import java.lang.classfile.ClassTransform;
+import java.lang.classfile.CodeBuilder;
+import java.lang.classfile.CodeElement;
+import java.lang.classfile.CodeTransform;
+import java.lang.classfile.MethodModel;
+import java.lang.classfile.MethodTransform;
+import java.lang.classfile.instruction.InvokeInstruction;
+import java.lang.constant.ClassDesc;
+import java.lang.constant.ConstantDescs;
+import java.lang.constant.MethodTypeDesc;
+import java.util.ArrayDeque;
+
+/**
+ * zombieSpawnSpread (Plan 34 Z-SPAWN, Parity, timing only). ZombiePopulationManager.updateMain turns the native population's new zombies real in
+ * one step (addZombieStanding / addZombieMoving: construction and dressing). The two call sites are swapped for the static methods here (the same
+ * arguments with the manager in front): a zombie far from every player is queued and created oldest first under a per-frame budget that grows so a
+ * backlog drains within zombieSpawnDrainFrames (up to zombieSpawnMaxUs); one within zombieSpawnNear squares of a player is created at once, nothing
+ * waits longer than zombieSpawnMaxAgeMs, and for zombieSpawnLoadMs after the first update everything is created at once. The add methods check the
+ * square when they run, so a later creation is as valid as an early one (a refused one goes back to the native list). Single player only.
+ * Exactness: the same zombies a few frames later; random draws shift in the sequence. ponytail: no pre-built shell pool (the plan's Beat).
+ */
+public final class ZombieSpawn {
+    private ZombieSpawn() {}
+
+    public static final Guard guard = new Guard("zombieSpawnSpread");
+    static final String ZPM = "zombie/popman/ZombiePopulationManager";
+
+    record Item(Object self, boolean moving, float x, float y, float z, zombie.iso.IsoDirections dir, int a, zombie.popman.ZombieStateFlags flags, int b, int c, int d, long ns) {}
+
+    static final ArrayDeque<Item> queue = new ArrayDeque<>();
+    static long budgetUs = 600, maxUs = 1500, near = 25, maxAgeNs = 3_000_000_000L, loadNs = 3_000_000_000L;
+    static int drainFrames = 240;
+    static long firstNs, avgCostNs = 150_000;
+    /** Test seams. */
+    static java.util.function.LongSupplier clock = System::nanoTime;
+    static java.util.function.BooleanSupplier single = () -> !zombie.network.GameClient.client && !zombie.network.GameServer.server;
+    static java.util.function.BiPredicate<Float, Float> nearPlayer = ZombieSpawn::nearAnyPlayer;
+    static java.util.function.Consumer<Item> creator = ZombieSpawn::create;
+
+    static void init() {
+        guard.arm();
+        budgetUs = Settings.num("zombieSpawnBudgetUs", 600, 50, 20000);
+        maxUs = Settings.num("zombieSpawnMaxUs", 1500, 100, 50000);
+        drainFrames = Settings.num("zombieSpawnDrainFrames", 240, 1, 3600);
+        near = Settings.num("zombieSpawnNear", 25, 0, 200);
+        maxAgeNs = Settings.num("zombieSpawnMaxAgeMs", 3000, 100, 60000) * 1_000_000L;
+        loadNs = Settings.num("zombieSpawnLoadMs", 3000, 0, 60000) * 1_000_000L;
+        queue.clear();
+        firstNs = 0;
+    }
+
+    /** The frame's budget: the base, raised to what drains the backlog in drainFrames, never over the maximum. */
+    static long budgetNs(int backlog, long costNs, int frames, long baseNs, long maxNs) {
+        long need = (long) Math.ceil(backlog / (double) Math.max(1, frames)) * costNs;
+        return Math.min(maxNs, Math.max(baseNs, need));
+    }
+
+    static boolean nearAnyPlayer(float x, float y) {
+        for (var p : zombie.characters.IsoPlayer.players) {
+            if (p == null) continue;
+            float dx = p.getX() - x, dy = p.getY() - y;
+            if (dx * dx + dy * dy <= (float) near * near) return true;
+        }
+        return false;
+    }
+
+    private static boolean defer(float x, float y) {
+        if (!guard.on || !single.getAsBoolean()) return false;
+        long now = clock.getAsLong();
+        if (firstNs == 0) firstNs = now;
+        if (now - firstNs < loadNs) return false;
+        return !nearPlayer.test(x, y);
+    }
+
+    public static void standing(Object self, float x, float y, float z, zombie.iso.IsoDirections dir, int a, zombie.popman.ZombieStateFlags flags, int b) {
+        try {
+            if (defer(x, y)) { queue.add(new Item(self, false, x, y, z, dir, a, flags, b, 0, 0, clock.getAsLong())); return; }
+        } catch (Throwable t) { guard.fail(t); }
+        creator.accept(new Item(self, false, x, y, z, dir, a, flags, b, 0, 0, 0));
+    }
+
+    public static void moving(Object self, float x, float y, float z, zombie.iso.IsoDirections dir, int a, zombie.popman.ZombieStateFlags flags, int b, int c, int d) {
+        try {
+            if (defer(x, y)) { queue.add(new Item(self, true, x, y, z, dir, a, flags, b, c, d, clock.getAsLong())); return; }
+        } catch (Throwable t) { guard.fail(t); }
+        creator.accept(new Item(self, true, x, y, z, dir, a, flags, b, c, d, 0));
+    }
+
+    /** updateMain entry: create the oldest queued zombies under the budget; the aged ones regardless of it. */
+    public static void drain(Object self) {
+        if (queue.isEmpty()) return;
+        try {
+            long start = clock.getAsLong();
+            long budget = budgetNs(queue.size(), avgCostNs, drainFrames, budgetUs * 1000L, maxUs * 1000L);
+            int made = 0;
+            while (!queue.isEmpty()) {
+                Item it = queue.peekFirst();
+                long now = clock.getAsLong();
+                boolean aged = now - it.ns >= maxAgeNs;
+                if (!aged && now - start >= budget) break;
+                queue.pollFirst();
+                long t0 = clock.getAsLong();
+                creator.accept(it);
+                long dt = clock.getAsLong() - t0;
+                avgCostNs += (dt - avgCostNs) >> 3;
+                made++;
+            }
+        } catch (Throwable t) { guard.fail(t); flush(); }
+    }
+
+    /** Off or failed: nothing may stay queued. */
+    static void flush() {
+        Item it;
+        while ((it = queue.pollFirst()) != null) { try { creator.accept(it); } catch (Throwable ignored) { } }
+    }
+
+    private static java.lang.invoke.MethodHandle standingH, movingH;
+
+    private static void create(Item it) {
+        try {
+            if (standingH == null) {
+                var l = java.lang.invoke.MethodHandles.privateLookupIn(zombie.popman.ZombiePopulationManager.class, java.lang.invoke.MethodHandles.lookup());
+                standingH = l.findVirtual(zombie.popman.ZombiePopulationManager.class, "addZombieStanding", java.lang.invoke.MethodType.methodType(void.class, float.class, float.class, float.class, zombie.iso.IsoDirections.class, int.class, zombie.popman.ZombieStateFlags.class, int.class));
+                movingH = l.findVirtual(zombie.popman.ZombiePopulationManager.class, "addZombieMoving", java.lang.invoke.MethodType.methodType(void.class, float.class, float.class, float.class, zombie.iso.IsoDirections.class, int.class, zombie.popman.ZombieStateFlags.class, int.class, int.class, int.class));
+            }
+            var m = (zombie.popman.ZombiePopulationManager) it.self;
+            if (it.moving) movingH.invoke(m, it.x, it.y, it.z, it.dir, it.a, it.flags, it.b, it.c, it.d);
+            else standingH.invoke(m, it.x, it.y, it.z, it.dir, it.a, it.flags, it.b);
+        } catch (Throwable t) { throw new RuntimeException(t); }
+    }
+
+    // ---- the rewrite ----
+
+    /** updateMain: the two add calls go to this class, and the queue is drained at entry. Null unless both calls and the method are found once. */
+    static byte[] rewrite(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(ZPM)) return null;
+        ClassDesc self = ClassDesc.ofInternalName(ZPM), zs = ClassDesc.of("pzbutter.ZombieSpawn");
+        int[] seen = new int[3];
+        CodeTransform t = new CodeTransform() {
+            @Override public void atStart(CodeBuilder cb) { cb.aload(0).invokestatic(zs, "drain", MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_Object)); seen[2]++; }
+            @Override public void accept(CodeBuilder cb, CodeElement e) {
+                if (e instanceof InvokeInstruction ii && ii.opcode() == java.lang.classfile.Opcode.INVOKEVIRTUAL && ii.owner().asInternalName().equals(ZPM)
+                        && (ii.name().equalsString("addZombieStanding") || ii.name().equalsString("addZombieMoving"))) {
+                    boolean standing = ii.name().equalsString("addZombieStanding");
+                    seen[standing ? 0 : 1]++;
+                    cb.invokestatic(zs, standing ? "standing" : "moving", ii.typeSymbol().insertParameterTypes(0, ConstantDescs.CD_Object).changeReturnType(ConstantDescs.CD_void));
+                    return;
+                }
+                cb.with(e);
+            }
+        };
+        ClassTransform body = (cb, e) -> {
+            if (e instanceof MethodModel mm && mm.code().isPresent() && mm.methodName().equalsString("updateMain") && mm.methodType().equalsString("()V")) {
+                cb.transformMethod(mm, MethodTransform.transformingCode(t));
+                return;
+            }
+            cb.with(e);
+        };
+        byte[] out = WorkerTransform.classFile(loader).transformClass(m, body);
+        return seen[0] == 1 && seen[1] == 1 && seen[2] == 1 ? out : null;
+    }
+}

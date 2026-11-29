@@ -57,6 +57,7 @@ public final class SelfTest {
         LuaFastCallTest.run();
         UiWritesTest.run();
         LuaIndexTest.run();
+        ZombieSpawnTest.run();
         PstateGovernorTest.run();
         ZbOrderTest.run();
         HotSaveStagesTest.run();
