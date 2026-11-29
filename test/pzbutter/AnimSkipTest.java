@@ -40,7 +40,7 @@ final class AnimSkipTest {
     }
 
     static void cadenceSpreadsDistinctObjects() {
-        Object[] objs = new Object[8];
+        Object[] objs = new Object[64];   // 8 shared one frame by chance (1 in 16384, seen 2026-11-30)
         for (int i = 0; i < objs.length; i++) objs[i] = new Object();
         for (long f = 0; f < 16; f++) {
             int rebuilds = 0;
