@@ -174,6 +174,7 @@ final class Rewrites {
         ALL.add(new R("bodyAtlasPrewarm", BootRewrites.ISOWORLD, false, BootRewrites::prewarm));
         ALL.add(new R("fmodAsync", BootRewrites.GW, false, BootRewrites.both(BootRewrites::fmodStart, BootRewrites::fmodJoin)));
         ALL.add(new R("shaderWarmup", BootRewrites.GLS, false, BootRewrites::shaderWarmup));
+        ALL.add(new R("vboQuadFast", VboQuad.CLASS, false, VboQuad::rewrite));
         ALL.add(new R("noLoadFade", BootRewrites.MENU, false, BootRewrites::noMenuFade));
         ALL.add(new R("noLoadingScreen", BootRewrites.GLS, false, BootRewrites::blackFrame));
         ALL.add(new R("noLoadingScreen", BootRewrites.INGAME, false, BootRewrites::noFade));

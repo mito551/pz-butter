@@ -24,6 +24,7 @@ final class GpuTest {
         batchSizesAndClamp();
         batchInstallsOnEmptyBuffers();
         batchKeepsBuffersMidBatch();
+        quadFastSameBytes();
         sizeClassTable();
         orphanReallocsOnClassChange();
         subdataOnlyGrows();
@@ -214,6 +215,42 @@ final class GpuTest {
         callSetFormat(r);
         assert ((java.nio.ByteBuffer) field(r, "elements")).capacity() == 4096;
         BatchSize.resetForTest();
+    }
+
+    /** Plan 33 D7: the fast quad leaves the bytes, indices, position and vertex count the game's four addElement calls leave. */
+    static void quadFastSameBytes() throws Exception {
+        byte[] out = VboQuad.rewrite(FastTest.bytes(VboQuad.CLASS + ".class"), ClassLoader.getSystemClassLoader());
+        assert out != null && FastTransform.verifyError(out, ClassLoader.getSystemClassLoader()) == null : "vboQuadFast verifies";
+        assert VboQuad.rewrite(FastTest.bytes("zombie/GameWindow.class"), ClassLoader.getSystemClassLoader()) == null;
+        zombie.core.opengl.VBORenderer stock = vbo(), fast = vbo();
+        for (zombie.core.opengl.VBORenderer r : new zombie.core.opengl.VBORenderer[] {stock, fast}) { setField(r, "dx", 3.5f); setField(r, "dy", -2f); setField(r, "dz", 0.25f); }
+        boolean was = VboQuad.guard.on;
+        VboQuad.guard.on = true;
+        try {
+            java.util.Random rnd = new java.util.Random(7);
+            int size = (int) field(stock, "elementSize"), room = (int) field(stock, "numElements") / 4;
+            for (int q = 0; q < room; q++) {
+                float[] f = new float[24];
+                for (int i = 0; i < 24; i++) f[i] = i == 3 && q == 1 ? Float.NaN : rnd.nextFloat() * 100 - 50;
+                stock.addQuad(f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[8], f[9], f[10], f[11], f[12], f[13], f[14], f[15], f[16], f[17], f[18], f[19], f[20], f[21], f[22], f[23]);
+                assert VboQuad.write(fast, f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[8], f[9], f[10], f[11], f[12], f[13], f[14], f[15], f[16], f[17], f[18], f[19], f[20], f[21], f[22], f[23]) : "quad " + q + " of " + room;
+            }
+            for (String name : new String[] {"elements", "indices"}) {
+                java.nio.ByteBuffer a = (java.nio.ByteBuffer) field(stock, name), b = (java.nio.ByteBuffer) field(fast, name);
+                assert a.position() == b.position() && a.duplicate().flip().equals(b.duplicate().flip()) : name + " " + a.position() + " " + b.position();
+            }
+            assert (int) field(field(stock, "runInProgress"), "vertexCount") == (int) field(field(fast, "runInProgress"), "vertexCount");
+            int full = ((java.nio.ByteBuffer) field(fast, "elements")).position();
+            assert !VboQuad.write(fast, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1) : "no room: the game flushes";
+            assert ((java.nio.ByteBuffer) field(fast, "elements")).position() == full && size > 0;
+            zombie.core.opengl.VBORenderer lines = vbo();
+            for (int mode : new int[] {1, 4}) {
+                setField(field(lines, "runInProgress"), "mode", mode);
+                assert !VboQuad.write(lines, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1) : "mode " + mode + " is the game's";
+                assert ((java.nio.ByteBuffer) field(lines, "elements")).position() == 0;
+            }
+            assert VboQuad.guard.on : "no failure";
+        } finally { VboQuad.guard.on = was; }
     }
 
     // ---- Task 2: vboSizeClasses ----

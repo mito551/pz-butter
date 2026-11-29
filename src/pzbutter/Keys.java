@@ -256,6 +256,7 @@ final class Keys {
         r.key("aimHoldMs", NUM, "150", CLIENT, false, "aimHoldMs: right-button hold before aiming starts.");
         r.free("#\n# World load.");
         r.key("skipIdChecks", FLAG, "false", CLIENT, false, "skipIdChecks: the building and room ID consistency walks on every continued save run only in debug (they only report mismatches to the debug log).");
+        r.key("vboQuadFast", FLAG, "false", CLIENT, false, "vboQuadFast: the game's four-corner shapes (rain, effects) are written to the vertex buffer in one go, with the same bytes. Needs a restart.");
         r.key("noLoadFade", FLAG, "false", CLIENT, false, "noLoadFade: no 350 ms fade to black between the finished load and the first game frame (not on the first new game of a session).");
         r.key("shaderCache", FLAG, "false", CLIENT, false, "shaderCache: a model whose shader is already built takes it without a render-thread round trip.");
         r.key("lotReadFast", FLAG, "false", CLIENT, false, "lotReadFast: lot files' integers are read from the file buffer already in memory; same values, fewer calls.");
