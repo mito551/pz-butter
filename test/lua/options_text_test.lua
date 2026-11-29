@@ -101,3 +101,10 @@ assert(stored.lightingFps == 100 and b1.text == "100", "clamped to the range: " 
 signed:onChangeApply("-40")
 assert(stored.audioLimiterCeilingDb == -12 and b2.text == "-12", "clamped below: " .. tostring(b2.text))
 print("options_text_test: ok")
+-- the game formats option text with String.format: no bare % may reach it
+for _, w in ipairs(widgets) do
+    for _, text in ipairs({ w.label or "", w.tip or "" }) do
+        assert(not text:gsub("%%%%", ""):find("%%"), "bare % in " .. w.key)
+    end
+end
+print("options_text_test: percent ok")

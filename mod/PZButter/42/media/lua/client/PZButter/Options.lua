@@ -891,6 +891,8 @@ if PZButter.settingValue and PZButter.settingRange and PZButter.settingChoices a
 end
 table.sort(rows, function(a, b) return a.label < b.label end)
 
+-- the game runs option text through String.format: a bare % in a name or tip throws and the page is lost (found in the 2026-11-29 S4 run)
+local function esc(s) return (s:gsub("%%", "%%%%")) end
 local opts = PZAPI.ModOptions:create("PZButter", "Butter Smooth Frames")
 -- first on the page, large and red (user, 2026-11-28); the text panel reads these tags
 opts:addDescription(" <SIZE:large> <RGB:1,0.15,0.15> WARNING: READ BEFORE USING wovenJar OR aotUnsigned <LINE> "
@@ -901,7 +903,7 @@ opts:addDescription(" <SIZE:large> <RGB:1,0.15,0.15> WARNING: READ BEFORE USING 
 for _, row in ipairs(rows) do
 	local key = row.key
 	if row.kind == "flag" then
-		local option = opts:addTickBox(key, row.label, PZButter.setting(key), row.tip)
+		local option = opts:addTickBox(key, esc(row.label), PZButter.setting(key), esc(row.tip))
 		option.onChangeApply = function(self, v)
 			local applied = PZButter.setFromUi(key, v and "true" or "false")   -- a boolean back from Java
 			if applied ~= v and self.element ~= nil then
@@ -909,7 +911,7 @@ for _, row in ipairs(rows) do
 			end
 		end
 	elseif row.kind == "num" then
-		local option = opts:addTextEntry(key, row.label, PZButter.settingValue(key), row.tip)
+		local option = opts:addTextEntry(key, esc(row.label), PZButter.settingValue(key), esc(row.tip))
 		numbersOnly(option, row.lo < 0, row.lo)
 		option.onChangeApply = function(self, text)
 			local stored = PZButter.setValueFromUi(key, text)   -- Java clamps to the range and returns what it kept
@@ -917,7 +919,7 @@ for _, row in ipairs(rows) do
 		end
 	else
 		local current = PZButter.settingValue(key)
-		local option = opts:addComboBox(key, row.label, row.tip)
+		local option = opts:addComboBox(key, esc(row.label), esc(row.tip))
 		for _, choice in ipairs(row.choices) do option:addItem(MODE_NAME[choice] or choice, choice == current) end
 		option.onChangeApply = function(self, index)
 			local stored = PZButter.setValueFromUi(key, row.choices[index])
