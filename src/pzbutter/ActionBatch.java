@@ -24,6 +24,8 @@ public final class ActionBatch {
 
     static final Guard guard = new Guard("actionEvalParallel");
     static final Guard animGuard = new Guard("animatorParallel");
+    /** animatorPipeline: the game thread dispatches each zombie's recorded events in queue order while the workers still run the later ones. */
+    static volatile boolean pipeOn;
     static long animRan, animInline, animFailed, eventsDispatched;
     /** Impure callbacks the vanilla zombie animation sets read, snapshotted on the game thread for an animator task. Any other impure callback read on a task fails the task. */
     /** Zombies whose animation conditions include a value that writes when read (crawlers, getting up, attacking a vehicle). */
@@ -87,6 +89,7 @@ public final class ActionBatch {
     static void init() {
         guard.on = Settings.enabled && Settings.flag("actionEvalParallel");
         animGuard.on = guard.on && Settings.flag("animatorParallel");
+        pipeOn = animGuard.on && Settings.flag("animatorPipeline");
         animRan = animInline = animFailed = eventsDispatched = 0;
         dev = guard.on && Settings.flag("devActionEvalCheck");
         collecting = false;
@@ -284,6 +287,8 @@ public final class ActionBatch {
         boolean[] armed = new boolean[count];
         Throwable[] err = new Throwable[count];
         @SuppressWarnings("unchecked") ArrayList<Object[]>[] ev = new ArrayList[count];
+        int[] kOf = new int[count];
+        FrameBatch.Pipe pipe = null;
         try {
             for (int i = 0; i < count; i++) {
                 byte s = ran ? state[i] : 0;
@@ -313,31 +318,35 @@ public final class ActionBatch {
                 }
             }
             final int total = nw;
-            if (total > 0) {
-                int tasks = (total + 3) / 4;
-                FrameBatch.run(tasks, t -> {
-                    AnimCtx c = ANIM.get();
-                    for (int k = t * 4, to = Math.min(total, k + 4); k < to; k++) {
-                        int i = work[k];
-                        c.on = true;
-                        c.events = ev[i] = new ArrayList<>();
-                        PostBatch.enterTask();
-                        try {
-                            a.anim(zs[i]);
-                        } catch (Throwable e) {
-                            err[i] = e;
-                            st[i] = FAILED;
-                        } finally {
-                            PostBatch.leaveTask();
-                            c.on = false;
-                            c.events = null;
-                        }
-                    }
-                });
+            final java.util.function.IntConsumer body = k -> {
+                int i = work[k];
+                AnimCtx c = ANIM.get();
+                c.on = true;
+                c.events = ev[i] = new ArrayList<>();
+                PostBatch.enterTask();
+                try {
+                    a.anim(zs[i]);
+                } catch (Throwable e) {
+                    err[i] = e;
+                    st[i] = FAILED;
+                } finally {
+                    PostBatch.leaveTask();
+                    c.on = false;
+                    c.events = null;
+                }
+            };
+            if (pipeOn && total > 0) {
+                for (int k = 0; k < total; k++) kOf[work[k]] = k;
+                pipe = FrameBatch.startPipe(total, body);
             }
-            SNAP.clear();
+            if (pipe == null && total > 0) {
+                int tasks = (total + 3) / 4;
+                FrameBatch.run(tasks, t -> { for (int k = t * 4, to = Math.min(total, k + 4); k < to; k++) body.accept(k); });
+            }
+            if (pipe == null) SNAP.clear();
             for (int i = 0; i < count; i++) {
                 if (st[i] == SKIP) continue;
+                if (armed[i] && pipe != null) pipe.await(kOf[i]);   // animatorPipeline: this zombie's events go out as soon as its task ended
                 if (armed[i]) {
                     if (st[i] == FAILED) {
                         animFailed++;
@@ -355,6 +364,7 @@ public final class ActionBatch {
                 try { a.restB(zs[i]); } catch (Throwable t) { logTask("the last piece failed", t); }
             }
         } finally {
+            if (pipe != null) { try { pipe.finish(); } catch (Throwable t) { logTask("the animator pipeline ended badly", t); } }
             SNAP.clear();
             try { tails(a, count); } finally {
                 stamps.clear();

@@ -53,10 +53,18 @@ final class FrameBatch {
         final java.util.concurrent.atomic.AtomicInteger ticket = new java.util.concurrent.atomic.AtomicInteger();
         final java.util.concurrent.atomic.AtomicReference<Throwable> err = new java.util.concurrent.atomic.AtomicReference<>();
         final java.util.concurrent.atomic.AtomicLong supp = new java.util.concurrent.atomic.AtomicLong();
+        /** animatorPipeline: workers take indices in queue order from one counter and flag each as it ends; the caller takes none. */
+        final boolean ordered;
+        final java.util.concurrent.atomic.AtomicInteger next = new java.util.concurrent.atomic.AtomicInteger();
+        final java.util.concurrent.atomic.AtomicIntegerArray doneFlags;
 
-        Batch(int n, int width, IntConsumer task) {
-            this.n = n; this.slots = width; this.task = task;
+        Batch(int n, int width, IntConsumer task) { this(n, width, task, false); }
+
+        Batch(int n, int width, IntConsumer task, boolean ordered) {
+            this.n = n; this.slots = width; this.task = task; this.ordered = ordered;
+            doneFlags = ordered ? new java.util.concurrent.atomic.AtomicIntegerArray(n) : null;
             a = new java.util.concurrent.atomic.AtomicLongArray(width * STRIDE);
+            if (ordered) return;
             int w = width - 1, per = n / w, rem = n % w, lo = 0;
             for (int s = 1; s <= w; s++) {                      // slot 0 is the caller: it owns no range
                 int hi = lo + per + (s <= rem ? 1 : 0);
@@ -102,6 +110,17 @@ final class FrameBatch {
         void work(int slot) {
             long cnt = 0;
             try {
+                if (ordered) {
+                    for (;;) {
+                        int i = next.getAndIncrement();
+                        if (i >= n) break;
+                        try { task.accept(i); }
+                        catch (Throwable t) { if (!err.compareAndSet(null, t)) supp.incrementAndGet(); }
+                        doneFlags.set(i, 1);
+                        cnt++;
+                    }
+                    return;
+                }
                 for (;;) {
                     int i = takeOwn(slot);
                     if (i < 0 && (i = steal(slot)) < 0) break;
@@ -173,6 +192,37 @@ final class FrameBatch {
             suppressed.addAndGet(b.supp.get());
         } finally { busy.set(false); }
         if (first != null) rethrow(first);
+    }
+
+    /** A running ordered batch: await(k) returns once task k ended; finish() waits for the rest and frees the pool. */
+    static final class Pipe {
+        private final Batch b;
+        private Pipe(Batch b) { this.b = b; }
+
+        void await(int k) {
+            if (b.doneFlags.get(k) == 0) LuaGate.awaitYielding(() -> b.doneFlags.get(k) != 0);
+        }
+
+        void finish() {
+            Throwable first;
+            try {
+                if (!b.done()) LuaGate.awaitYielding(b::done);
+                cur = null;
+                first = b.err.get();
+                suppressed.addAndGet(b.supp.get());
+            } finally { busy.set(false); }
+            if (first != null) rethrow(first);
+        }
+    }
+
+    /** Starts n tasks on the workers in queue order and returns at once; null when the pool is not free (the caller runs the batch the old way). */
+    static Pipe startPipe(int n, IntConsumer task) {
+        Thread[] p = pool;
+        if (n < 1 || p == null || !busy.compareAndSet(false, true)) return null;
+        Batch b = new Batch(n, p.length + 1, task, true);
+        cur = b;
+        wake.release(p.length);
+        return new Pipe(b);
     }
 
     private static void inline(int n, IntConsumer task) {

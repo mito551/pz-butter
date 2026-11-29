@@ -53,7 +53,8 @@ final class ActionBatchTest {
         pureSetUsesSlotKeys();
         everyUnsafeAnimationValueIsSnapshotted();
         batch();
-        animator();
+        animator(false);
+        animator(true);   // animatorPipeline: the same order and the same results
         rewrites();
         System.out.println("ActionBatchTest ok");
     }
@@ -167,7 +168,9 @@ final class ActionBatchTest {
         } finally { ActionBatch.access = null; ActionBatch.collecting = false; ActionBatch.dev = wasDev; FrameBatch.stopForTest(); LuaGate.resetForTest(); }
     }
 
-    static void animator() throws Exception {
+    static void animator(boolean pipe) throws Exception {
+        ActionBatch.animFailed = 0;
+        ActionBatch.pipeOn = pipe;
         LuaGate.resetForTest(); LuaGate.guard.on = true; LuaGate.claim();
         FrameBatch.start(4);
         boolean wasDev = ActionBatch.dev, wasAnim = ActionBatch.animGuard.on;
@@ -202,7 +205,7 @@ final class ActionBatchTest {
             assert f.tails.size() == queued : "the tails of all queued zombies, failed or not: " + f.tails.size() + " " + queued;
             assert f.emptyTails == 0 : "the tails run once, not again on the emptied queue: " + f.emptyTails;
             assert ActionBatch.animFailed == 3 : "zombies 2, 8, 14: " + ActionBatch.animFailed;
-        } finally { ActionBatch.access = null; ActionBatch.collecting = false; ActionBatch.dev = wasDev; ActionBatch.animGuard.on = wasAnim; FrameBatch.stopForTest(); LuaGate.resetForTest(); }
+        } finally { ActionBatch.access = null; ActionBatch.collecting = false; ActionBatch.dev = wasDev; ActionBatch.animGuard.on = wasAnim; ActionBatch.pipeOn = false; FrameBatch.stopForTest(); LuaGate.resetForTest(); }
     }
 
     /** Every call the rewrite put into a class to one of our own classes resolves to a real public static method with that exact descriptor. */

@@ -523,6 +523,7 @@ These keys are declared here so the options page can show them; their code is on
 | `zombieLodMin3d` | `100` by default. with zombieLodDynamic, the fewest zombie models at the lowest detail level. |
 | `zombieLodMinBlend` | `4` by default. with zombieLodDynamic, the fewest blended animations at the lowest detail level. |
 | `zombieLodUncappedFps` | `0` by default. with zombieLodDynamic and no frame cap, the frame rate to hold (0 = stock detail). |
+| `animatorPipeline` | `false` by default. with animatorParallel, the workers take the zombies' animator tasks in queue order and the game thread replays each zombie's recorded animation events and runs its last piece as soon as that zombie's task has ended, instead of after the whole batch joined; the replay overlaps the workers' tail. Off by default. |
 
 ### Dev keys
 

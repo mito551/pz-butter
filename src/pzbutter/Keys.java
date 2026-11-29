@@ -718,6 +718,7 @@ zoomRebakeBudget 1 1000
         r.key("zombieLodMin3d", NUM, "100", CLIENT, false, "zombieLodMin3d: with zombieLodDynamic, the fewest zombie models at the lowest detail level.");
         r.key("zombieLodMinBlend", NUM, "4", CLIENT, false, "zombieLodMinBlend: with zombieLodDynamic, the fewest blended animations at the lowest detail level.");
         r.key("zombieLodUncappedFps", NUM, "0", CLIENT, false, "zombieLodUncappedFps: with zombieLodDynamic and no frame cap, the frame rate to hold (0 = stock detail).");
+        r.key("animatorPipeline", FLAG, "false", CLIENT, false, "animatorPipeline: with animatorParallel, the workers take the zombies' animator tasks in queue order and the game thread replays each zombie's recorded animation events and runs its last piece as soon as that zombie's task has ended, instead of after the whole batch joined; the replay overlaps the workers' tail. Off by default.");
         r.reserved("serverPathfinding", SERVER);
         r.reserved("serverSqliteAsyncSave", SERVER);
         r.reserved("serverUdpBuffers", SERVER);
