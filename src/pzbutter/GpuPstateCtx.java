@@ -34,7 +34,14 @@ final class GpuPstateCtx {
         long seen = GpuTimer.samples;
         try {
             while (guard.on) {
-                Thread.sleep(1000);
+                for (int i = 0; i < 50; i++) {                 // the window is one second; the feed-forward is looked at every 20 ms
+                    Thread.sleep(20);
+                    if (GpuFeed.on && applied >= 0 && applied < PstateGovernor.PSTATE.length - 1) {
+                        double ms = GpuFeed.predictedMs;
+                        int cap0 = zombie.core.PerformanceSettings.getLockFPS();
+                        if (ms > PstateGovernor.UP * 1000.0 / Math.max(1, cap0) && cap0 > 0 && ctx.setPstate(PstateGovernor.PSTATE[applied + 1])) { g.forceUp(); applied++; }
+                    }
+                }
                 long now = GpuTimer.samples;
                 boolean stale = now == seen;
                 seen = now;

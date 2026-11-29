@@ -147,7 +147,9 @@ final class GpuTimer {
     static void init() {
         bakeMode = Settings.flag("bakeBudgetGpu") && Settings.flag("bakeBudgetAdaptive");
         priced = Settings.flag("bakeScheduler") && Settings.flag("bakeBudgetPriced");
-        guard.on = bakeMode || priced || Settings.flag("gpuPstate") || Settings.flag("gpuPstateCtx");
+        GpuFeed.on = Settings.flag("gpuPstateCtx") && Settings.flag("gpuPstateFeed");
+        GpuFeed.reset();
+        guard.on = bakeMode || priced || Settings.flag("gpuPstate") || Settings.flag("gpuPstateCtx") || (Settings.flag("reflexBoost") && Settings.flag("reflexBoostAdaptive"));
         ids = null;
         bakeIds = null;
         frameNo = 0;
@@ -185,7 +187,7 @@ final class GpuTimer {
             if (slotFrame[s] == old && begun[s] && ended[s]) {
                 if (q.available(ids[2 * s]) && q.available(ids[2 * s + 1])) {
                     long b = q.value(ids[2 * s]), e = q.value(ids[2 * s + 1]);
-                    if (e >= b) { double ms = (e - b) / 1e6; lastGpuMs = ms; sumMs += ms; ring[(int) (samples & (ring.length - 1))] = (float) ms; samples++; if (segmentsOn) readSegments(s); }
+                    if (e >= b) { double ms = (e - b) / 1e6; lastGpuMs = ms; sumMs += ms; ring[(int) (samples & (ring.length - 1))] = (float) ms; samples++; if (GpuFeed.on) GpuFeed.sample(old, ms); if (segmentsOn) readSegments(s); }
                     else skipped++;
                 } else { skipped++; unavailable++; }
             } else skipped++;
@@ -207,6 +209,7 @@ final class GpuTimer {
         if (!inFrame) return;
         int s = slot(frameNo);
         q.stamp(ids[2 * s + 1]);
+        if (GpuFeed.on) GpuFeed.frameEnd(frameNo);
         ended[s] = true;
         inFrame = false;
         frameNo++;

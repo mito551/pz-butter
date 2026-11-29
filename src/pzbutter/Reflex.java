@@ -87,7 +87,8 @@ final class Reflex {
                 if (m == null) continue;
                 savedMode = m;
                 used = b;
-                if (m == 1 || b.write(1)) { boosted = true; Log.say("reflexBoost: on through " + b.name()); return; }
+                if (Settings.flag("reflexBoostAdaptive") && GpuTimer.guard.on) { boosted = true; Log.say("reflexBoost: adaptive through " + b.name()); adaptive(b); return; }
+                if (m == 1 || b.write(1)) { held = true; boosted = true; Log.say("reflexBoost: on through " + b.name()); return; }
             }
             boostGuard.on = false;
             Log.say("reflexBoost off: GPUPowerMizerMode can be read neither through NVML nor nvidia-settings");
@@ -102,7 +103,51 @@ final class Reflex {
         Integer m = savedMode;
         if (!boosted || m == null) return;
         boosted = false;
-        if (m != 1 && used != null) used.write(m);
+        if (held && m != 1 && used != null) used.write(m);
+        held = false;
+    }
+
+    // ---- reflexBoostAdaptive ----
+
+    /** Written 1 by us and not yet given back. */
+    private static volatile boolean held;
+
+    /** Hold above 70 % of the frame interval; let go after 2 s under 50 %; between the two nothing changes. */
+    static final class BoostGate {
+        static final double HOLD = 0.70, FREE = 0.50;
+        static final long FREE_AFTER_NS = 2_000_000_000L;
+        boolean hold;
+        private long lowSince = -1;
+
+        boolean next(double gpuMs, double intervalMs, long nowNs) {
+            if (gpuMs < 0 || intervalMs <= 0) return hold;       // no sample or no cap: keep what is set
+            if (gpuMs > HOLD * intervalMs) { hold = true; lowSince = -1; }
+            else if (gpuMs < FREE * intervalMs) {
+                if (lowSince < 0) lowSince = nowNs;
+                if (hold && nowNs - lowSince >= FREE_AFTER_NS) hold = false;
+            } else lowSince = -1;
+            return hold;
+        }
+    }
+
+    private static void adaptive(Mode b) {
+        BoostGate gate = new BoostGate();
+        Thread t = new Thread(() -> {
+            try {
+                while (boosted && boostGuard.on) {
+                    Thread.sleep(250);
+                    int cap = zombie.core.PerformanceSettings.getLockFPS();
+                    boolean capped = cap > 0 && !zombie.core.PerformanceSettings.instance.isFramerateUncapped();
+                    double ms = GpuTimer.lastGpuMs;
+                    boolean want = capped ? gate.next(ms, 1000.0 / cap, System.nanoTime()) : true;   // uncapped: the GPU is the limit, hold
+                    if (want != held) {
+                        if (want ? b.write(1) : b.write(savedMode)) held = want;
+                    }
+                }
+            } catch (Throwable e) { boostGuard.fail(e); }
+        }, "PZButter reflexBoost adaptive");
+        t.setDaemon(true);
+        t.start();
     }
 
     private static void background(Runnable r) {

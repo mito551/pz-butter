@@ -57,6 +57,16 @@ final class PstateGovernor {
         return rung;
     }
 
+    /** The caller raised the rung itself (the feed-forward saw a heavy frame coming): follow it, and a rung just stepped down from did not hold. */
+    void forceUp() {
+        if (rung >= 0 && rung < PSTATE.length - 1) {
+            if (rung == lastDownTo && sinceDown <= PROBE_WINDOWS) { backoff[rung] = backoff[rung] == 0 ? 2 * CALM : Math.min(BACKOFF_MAX, backoff[rung] * 2); wait[rung] = backoff[rung]; }
+            rung++;
+            calm = 0;
+            sinceDown = Integer.MAX_VALUE;
+        }
+    }
+
     /** The p90 of the newest n samples of a ring (the ring's length a power of two, count = samples ever written). */
     static double p90(float[] ring, long count) {
         int n = (int) Math.min(count, ring.length);

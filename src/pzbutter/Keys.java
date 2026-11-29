@@ -687,6 +687,8 @@ zoomRebakeBudget 1 1000
         r.key("smoothKi5", FLAG, "true", CLIENT, false, "smoothKi5: Butter Smooth Mods runs the KI5 vehicle mods' per-frame handlers from one dispatcher (needs PZButter_Mods and damnlib).");
         r.key("smoothTsarsLib", FLAG, "false", CLIENT, false, "smoothTsarsLib: Butter Smooth Mods removes tsarslib's per-tick poll outside multiplayer (needs PZButter_Mods and tsarslib). Off until a measured gain; an enabled PZButter_TsarsLib turns it on.");
         r.key("viewpointPartsSum", FLAG, "false", CLIENT, false, "viewpointPartsSum: diagnostic for the Viewpoint mod; once a minute, its 12 main-thread render parts (average and worst ms per frame per part) go to the console, with the lights part split into its seven calls (lamps, floor plans, torches, headlights, flames, blood, daylight).");
+        r.key("gpuPstateFeed", FLAG, "false", CLIENT, false, "gpuPstateFeed: with gpuPstateCtx, a feed-forward rung choice: GPU ms is fitted online from the frame's draw and bake counts (recursive least squares on the GPU timer's samples) and the rung goes up as soon as the predicted load of the frame just issued passes 85 % of the frame interval, without waiting for the second's p90. Needs a frame cap. Off by default.");
+        r.key("reflexBoostAdaptive", FLAG, "false", CLIENT, false, "reflexBoostAdaptive: with reflexBoost, hold prefer-maximum-performance only while the GPU frame time is above 70 % of the frame interval and release it after 2 s under 50 %, so a menu, a pause or a light scene does not pin the clock. Needs a frame cap. Off by default.");
         r.reserved("serverPathfinding", SERVER);
         r.reserved("serverSqliteAsyncSave", SERVER);
         r.reserved("serverUdpBuffers", SERVER);

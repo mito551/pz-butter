@@ -502,6 +502,8 @@ These keys are declared here so the options page can show them; their code is on
 | `smoothTsarsLib` | Butter Smooth Mods removes tsarslib's per-tick poll outside multiplayer. Off by default (no measured gain). An enabled `PZButter_TsarsLib` turns it on whatever the key says; disable that mod to turn it off. Client only. |
 | `viewpointPartsSum` | Diagnostic for the Viewpoint mod. Once a minute, its 12 main-thread render parts (average and worst ms per frame) go to the console, and the lights part is split into its seven calls (lamps, floor plans, torches, headlights, flames, blood, daylight). Off by default. |
 | `wovenJar` | Saves the game classes as the mods change them and, with `jvmJson`, `aotCache` and `aotUnsigned`, starts later launches from that copy so Java's cache can hold them. A changed game, mod or setting gives a normal start and a new copy. Before you remove PZ Butter or ZombieBuddy, turn it off and launch once, or delete `Zomboid/pzbutter/woven/woven.jar`. Off by default. |
+| `gpuPstateFeed` | `false` by default. with gpuPstateCtx, a feed-forward rung choice: GPU ms is fitted online from the frame's draw and bake counts (recursive least squares on the GPU timer's samples) and the rung goes up as soon as the predicted load of the frame just issued passes 85 % of the frame interval, without waiting for the second's p90. Needs a frame cap. Off by default. |
+| `reflexBoostAdaptive` | `false` by default. with reflexBoost, hold prefer-maximum-performance only while the GPU frame time is above 70 % of the frame interval and release it after 2 s under 50 %, so a menu, a pause or a light scene does not pin the clock. Needs a frame cap. Off by default. |
 
 ### Dev keys
 

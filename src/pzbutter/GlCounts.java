@@ -54,7 +54,7 @@ public final class GlCounts {
 
     private GlCounts() {}
 
-    static void init() { guard.arm(); }
+    static void init() { guard.arm(); if (Settings.flag("gpuPstateCtx") && Settings.flag("gpuPstateFeed")) guard.on = true; }   // gpuPstateFeed reads the counts
 
     /** Render thread, at swap end: publishes the deltas since the last swap and the totals. One 2 x N long allocation per frame. */
     static void swap() {

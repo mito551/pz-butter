@@ -11,6 +11,7 @@ final class PstateGovernorTest {
         ring();
         ladder();
         nodes();
+        forceUp();
     }
 
     static void abi() {
@@ -61,5 +62,14 @@ final class PstateGovernorTest {
         }
         assert "/dev/dri/renderD129".equals(AmdCtx.renderNode(root)) : "the AMD node, not the NVIDIA one";
         assert AmdCtx.renderNode(Files.createTempDirectory("drm2")) == null;
+    }
+
+    static void forceUp() {
+        var g = new PstateGovernor();
+        g.next(10, 16.7, false, false, false);                   // auto -> rung 1
+        g.forceUp();
+        assert g.rung == 2 : "the caller's raise is followed";
+        g.forceUp();
+        assert g.rung == 2 : "top stays";
     }
 }

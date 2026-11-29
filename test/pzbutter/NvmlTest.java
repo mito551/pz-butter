@@ -11,6 +11,32 @@ final class NvmlTest {
     static void run() throws Exception {
         layout();
         fallbackOrder();
+        boostGate();
+        gpuFeedFit();
+    }
+
+    static void boostGate() {
+        var g = new Reflex.BoostGate();
+        long s = 1_000_000_000L;
+        assert !g.next(5, 16.7, 0) : "light scene: no hold";
+        assert g.next(14, 16.7, s) : "above 70 %: hold";
+        assert g.next(10, 16.7, 2 * s) : "between 50 and 70: unchanged";
+        assert g.next(5, 16.7, 3 * s) && g.next(5, 16.7, 4 * s) : "under 50 for less than 2 s: still held";
+        assert !g.next(5, 16.7, 5 * s + 1) : "2 s under 50: released";
+        assert g.next(-1, 16.7, 6 * s) == g.hold : "no sample keeps it";
+        g.next(14, 16.7, 7 * s); g.next(5, 16.7, 8 * s); g.next(10, 16.7, 9 * s);
+        assert g.next(5, 16.7, 10 * s) : "a mid sample restarts the 2 s";
+    }
+
+    static void gpuFeedFit() {
+        var f = new GpuFeed.Fit();
+        java.util.Random r = new java.util.Random(1);
+        for (int i = 0; i < 400; i++) {
+            double d = 500 + r.nextInt(4000), b = r.nextInt(6);
+            f.add(d, b, 0.0012 * d + 0.9 * b + 2.0);
+        }
+        double p = f.predict(3000, 2);
+        assert Math.abs(p - (3.6 + 1.8 + 2.0)) < 0.2 : "RLS recovers a linear GPU cost: " + p;
     }
 
     static void layout() {
