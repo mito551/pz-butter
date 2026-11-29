@@ -126,6 +126,7 @@ final class UiRetain {
     }
 
     static void init() {
+        UiWrites.init();
         boolean want = Settings.flag("uiRetained");
         if (want && !Settings.flag("uiVerify")) {
             Log.say("uiRetained needs uiVerify=true; uiRetained off");
@@ -176,6 +177,8 @@ final class UiRetain {
         private final int indexAt;
         // every kept entry, in order
         private Object[] tables = new Object[16], keys = new Object[16], values = new Object[16];
+        /** The table's write count when the read was recorded (uiWriteCounter), -1 when not counted. */
+        private int[] writes = new int[16];
         private int size;
         // per-table state, looked up by identity through a small open-addressing table
         private Object[] idTab = new Object[16];
@@ -205,7 +208,11 @@ final class UiRetain {
 
         /** True when every read gives the value it gave when recorded. */
         boolean stillSame(BiFunction<Object, Object, Object> read) {
-            for (int i = 0; i < size; i++) if (!same(values[i], read.apply(tables[i], keys[i]))) return false;
+            for (int i = 0; i < size; i++) {
+                int w = writes[i];
+                if (w >= 0 && UiWrites.reader.applyAsInt(tables[i]) == w) continue;   // no write changed this table since the read
+                if (!same(values[i], read.apply(tables[i], keys[i]))) return false;
+            }
             return true;
         }
 
@@ -237,10 +244,12 @@ final class UiRetain {
                 tables = Arrays.copyOf(tables, n);
                 keys = Arrays.copyOf(keys, n);
                 values = Arrays.copyOf(values, n);
+                writes = Arrays.copyOf(writes, n);
             }
             tables[size] = table;
             keys[size] = key;
             values[size] = value;
+            writes[size] = UiWrites.snapshot(table);
             size++;
         }
 

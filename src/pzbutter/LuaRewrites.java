@@ -167,4 +167,64 @@ final class LuaRewrites {
         if (out != null) LuaConvert.armed = true;
         return out;
     }
+
+    static final String TABLE = "se/krka/kahlua/j2se/KahluaTableImpl";
+
+    /**
+     * G1 uiWriteCounter: KahluaTableImpl gets the int field pzb$writes. rawset(Object,Object) bumps it only when the stored value changes
+     * (the Map.put answer against the new value, or a Map.remove that found a key); wipe, setMetatable and the load methods bump on entry.
+     * Needs a signed preload start (a new field).
+     */
+    static byte[] writeCounter(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(TABLE)) return null;
+        if (m.fields().stream().anyMatch(x -> x.fieldName().equalsString("pzb$writes"))) return null;
+        String rawset = "(Ljava/lang/Object;Ljava/lang/Object;)V";
+        if (m.methods().stream().noneMatch(x -> x.methodName().equalsString("rawset") && x.methodType().equalsString(rawset))) return null;
+        ClassDesc self = ClassDesc.of("se.krka.kahlua.j2se.KahluaTableImpl"), uw = ClassDesc.of("pzbutter.UiWrites"), map = ClassDesc.of("java.util.Map");
+        java.util.function.Consumer<java.lang.classfile.CodeBuilder> bump = cb -> cb.aload(0).dup().getfield(self, "pzb$writes", ConstantDescs.CD_int)
+            .iconst_1().iadd().putfield(self, "pzb$writes", ConstantDescs.CD_int);
+        java.lang.classfile.CodeTransform entry = new java.lang.classfile.CodeTransform() {
+            @Override public void atStart(java.lang.classfile.CodeBuilder cb) { bump.accept(cb); }
+            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) { cb.with(e); }
+        };
+        int[] seen = new int[2];   // the Map.put and Map.remove sites found in rawset
+        java.lang.classfile.CodeTransform set = new java.lang.classfile.CodeTransform() {
+            String pending;
+            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) {
+                if (pending != null) {
+                    String p = pending;
+                    pending = null;
+                    if (e instanceof java.lang.classfile.instruction.StackInstruction si && si.opcode() == java.lang.classfile.Opcode.POP) {
+                        java.lang.classfile.Label skip = cb.newLabel();
+                        if (p.equals("put")) cb.aload(2).invokestatic(uw, "changed", MethodTypeDesc.of(ConstantDescs.CD_boolean, ConstantDescs.CD_Object, ConstantDescs.CD_Object));
+                        else cb.invokestatic(uw, "removed", MethodTypeDesc.of(ConstantDescs.CD_boolean, ConstantDescs.CD_Object));
+                        cb.ifeq(skip);
+                        bump.accept(cb);
+                        cb.labelBinding(skip);
+                        return;   // the pop is replaced: the answer was consumed above
+                    }
+                }
+                cb.with(e);
+                if (e instanceof java.lang.classfile.instruction.InvokeInstruction ii && ii.owner().asInternalName().equals("java/util/Map")
+                        && ii.opcode() == java.lang.classfile.Opcode.INVOKEINTERFACE) {
+                    if (ii.name().equalsString("put")) { pending = "put"; seen[0]++; }
+                    else if (ii.name().equalsString("remove")) { pending = "remove"; seen[1]++; }
+                }
+            }
+        };
+        ClassTransform body = (cb, e) -> {
+            if (e instanceof java.lang.classfile.MethodModel mm && mm.code().isPresent()) {
+                String n = mm.methodName().stringValue();
+                java.lang.classfile.CodeTransform t = n.equals("rawset") && mm.methodType().equalsString(rawset) ? set
+                    : n.equals("wipe") || n.equals("setMetatable") || n.equals("load") ? entry : null;
+                if (t != null) { cb.transformMethod(mm, java.lang.classfile.MethodTransform.transformingCode(t)); return; }
+            }
+            cb.with(e);
+        };
+        ClassTransform field = ClassTransform.endHandler(cb -> cb.withField("pzb$writes", ConstantDescs.CD_int,
+            ClassFile.ACC_PUBLIC | ClassFile.ACC_SYNTHETIC));
+        byte[] out = WorkerTransform.classFile(loader).transformClass(m, body.andThen(field));
+        return seen[0] > 0 && seen[1] > 0 ? out : null;   // a class with no put or no remove in rawset has another shape
+    }
 }
