@@ -79,12 +79,12 @@ final class ModScanTest {
 
     static void oracleRec(File file, List<String> out) {
         if (file.isDirectory()) {
-            String el = file.getAbsolutePath().replace("\\\\", "/").replace("./", "");
+            String el = file.getAbsolutePath().replace("\\", "/").replace("./", "");
             if (el.contains("media/maps/")) out.add(el);
             String abs = file.getAbsolutePath();
             for (String name : file.list()) oracleRec(new File(abs + File.separator + name), out);
         } else {
-            out.add(file.getAbsolutePath().replace("\\\\", "/").replace("./", ""));
+            out.add(file.getAbsolutePath().replace("\\", "/").replace("./", ""));
         }
     }
 

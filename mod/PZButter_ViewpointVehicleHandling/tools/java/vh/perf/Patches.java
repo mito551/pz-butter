@@ -30,7 +30,7 @@ public final class Patches {
                 if (!DrawGate.gate.on || program == null) return false;
                 z = DrawGate.zero(draws, index);
                 if (!DrawGate.repeat(program, z)) return false;
-                if (DrawGate.check.proven()) { s = true; return true; }
+                if (DrawGate.check.proven() && DrawGate.skipThis()) { s = true; return true; }
                 c = UniformState.capture(program);
                 if (c == null) DrawGate.gate.off("no uniform cache on " + program.getClass().getName());
                 return false;
@@ -41,7 +41,7 @@ public final class Patches {
         public static void exit(@Patch.Argument(0) Object program, @Patch.Argument(1) Object draws, @Patch.Argument(2) int index,
                                 @Patch.Local("z") boolean z, @Patch.Local("c") Object c, @Patch.Local("s") boolean s) {
             try {
-                if (s || program == null) return;
+                if (s || program == null || !DrawGate.gate.on) return;
                 if (c != null) DrawGate.check.observe(UniformState.same(c, UniformState.capture(program)));
                 // zero again after the body: a binding or snapshot that appeared mid-call means the body may have written
                 // the deformation uniforms, so the next zero draw must run (rare: zero calls that run are few)
@@ -54,17 +54,26 @@ public final class Patches {
     @Patch(className = "wt.immersive.StructuralVehicles", methodName = "advance")
     public static class SleepScanOpen {
         @Patch.OnEnter
-        public static void enter() { OccupiedSleep.scanning = OccupiedSleep.gate.on; }
+        public static void enter() {
+            try { OccupiedSleep.scanning = OccupiedSleep.gate.on ? Thread.currentThread() : null; }
+            catch (Throwable t) { OccupiedSleep.gate.fail(t); }
+        }
 
         @Patch.OnExit(onThrowable = Throwable.class)
-        public static void exit() { OccupiedSleep.scanning = false; }
+        public static void exit() {
+            try { OccupiedSleep.scanning = null; }
+            catch (Throwable t) { OccupiedSleep.gate.fail(t); }
+        }
     }
 
     /** C2: ... and closes when advance hands the awake flags to StructuralTowing.wake, right after the scan. */
     @Patch(className = "wt.immersive.StructuralTowing", methodName = "wake")
     public static class SleepScanClose {
         @Patch.OnEnter
-        public static void enter() { OccupiedSleep.scanning = false; }
+        public static void enter() {
+            try { OccupiedSleep.scanning = null; }
+            catch (Throwable t) { OccupiedSleep.gate.fail(t); }
+        }
     }
 
     /** C2: inside the window, the scan's getDriver read answers null for an engine-off car with no driver input. Both Access.call overloads bind 0 and 1. */
@@ -72,7 +81,7 @@ public final class Patches {
     public static class SleepDriver {
         @Patch.OnExit
         public static void exit(@Patch.Argument(0) Object car, @Patch.Argument(1) String name, @Patch.Return(readOnly = false) Object ret) {
-            if (!OccupiedSleep.scanning) return;
+            if (OccupiedSleep.scanning != Thread.currentThread()) return;
             try {
                 if (OccupiedSleep.hide(true, name, ret, OccupiedSleep.quiet(car))) ret = null;
             } catch (Throwable t) { OccupiedSleep.gate.fail(t); }

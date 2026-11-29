@@ -109,7 +109,8 @@ public final class Census {
                 StringBuilder hdr = new StringBuilder();
                 hdr.append("revision ").append(s == null ? "" : s.revision()).append(" minutes ").append(minutes)
                     .append(" calmUpdates ").append(calmUpdates).append(" otherUpdates ").append(otherUpdates)
-                    .append(" missed ").append(CensusTransform.missed());
+                    .append(" missed ").append(CensusTransform.missed())   // classes, not sites; the 8b-2 gate is missed < 5 % of classes
+                    .append(" classes ").append(s == null ? 0 : s.classCount());
                 w.write(hdr.toString());
                 w.write("\n");
                 if (s != null) {

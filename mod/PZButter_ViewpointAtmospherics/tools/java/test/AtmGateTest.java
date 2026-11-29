@@ -16,6 +16,8 @@ public class AtmGateTest {
         captureRespectsOutsideWrite();
         driftSkipsSameInputs();
         driftRunsAfter2s();
+        driftRunsOnSwitchAndSampler();
+        gateLinesNameTheVersionOnlyWhenItFits();
         driftRunsOnWind();
         tickRateHalvesAt60();
         tickRate30AtOtherRates();
@@ -126,22 +128,44 @@ public class AtmGateTest {
     static void driftSkipsSameInputs() {
         DriftGate.gate.on = true;
         Object d = new Object();
-        assert !DriftGate.skip(d, 1, 2, 3, 40, 1000) : "never built";
-        DriftGate.ran(d, 1, 2, 3, 40, 1000);
-        assert DriftGate.skip(d, 1, 2, 3, 40, 1500);
-        assert !DriftGate.skip(new Object(), 1, 2, 3, 40, 1500) : "other drifts object";
-        assert !DriftGate.skip(d, 1, 3, 3, 40, 1500) : "cell";
-        assert !DriftGate.skip(d, 1, 2, 3, 41, 1500) : "depth";
+        assert !DriftGate.skip(d, 1, 2, 3, 40, true, null, 1000) : "never built";
+        DriftGate.ran(d, 1, 2, 3, 40, true, null, 1000);
+        assert DriftGate.skip(d, 1, 2, 3, 40, true, null, 1500);
+        assert !DriftGate.skip(new Object(), 1, 2, 3, 40, true, null, 1500) : "other drifts object";
+        assert !DriftGate.skip(d, 1, 3, 3, 40, true, null, 1500) : "cell";
+        assert !DriftGate.skip(d, 1, 2, 3, 41, true, null, 1500) : "depth";
         DriftGate.gate.on = false;
-        assert !DriftGate.skip(d, 1, 2, 3, 40, 1500) : "held: stock";
+        assert !DriftGate.skip(d, 1, 2, 3, 40, true, null, 1500) : "held: stock";
+    }
+
+    /** rebuild reads Settings.enabled[2] and the static ground sampler: a change in either must rebuild at once. */
+    static void driftRunsOnSwitchAndSampler() {
+        DriftGate.gate.on = true;
+        Object d = new Object(), ground = new Object();
+        DriftGate.ran(d, 1, 2, 3, 40, true, ground, 1000);
+        assert DriftGate.skip(d, 1, 2, 3, 40, true, ground, 1100);
+        assert !DriftGate.skip(d, 1, 2, 3, 40, false, ground, 1100) : "drift setting switched";
+        assert !DriftGate.skip(d, 1, 2, 3, 40, true, new Object(), 1100) : "another ground sampler";
+        DriftGate.gate.on = false;
+    }
+
+    /** A mismatch is not a version problem: only lookup and failure lines name the expected target version. */
+    static void gateLinesNameTheVersionOnlyWhenItFits() {
+        var was = System.out;
+        var buf = new java.io.ByteArrayOutputStream();
+        System.setOut(new java.io.PrintStream(buf, true));
+        try { new Gate("a").off("mismatch after 3 calls"); new Gate("b").off("lookup: x"); } finally { System.setOut(was); }
+        String[] lines = buf.toString().split("\\R");
+        assert !lines[0].contains("expected") : lines[0];
+        assert lines[1].contains("(target 0.2.19 expected)") : lines[1];
     }
 
     static void driftRunsAfter2s() {
         DriftGate.gate.on = true;
         Object d = new Object();
-        DriftGate.ran(d, 1, 2, 3, 40, 1000);
-        assert DriftGate.skip(d, 1, 2, 3, 40, 2999);
-        assert !DriftGate.skip(d, 1, 2, 3, 40, 3000);
+        DriftGate.ran(d, 1, 2, 3, 40, true, null, 1000);
+        assert DriftGate.skip(d, 1, 2, 3, 40, true, null, 2999);
+        assert !DriftGate.skip(d, 1, 2, 3, 40, true, null, 3000);
         DriftGate.gate.on = false;
     }
 
@@ -153,8 +177,8 @@ public class AtmGateTest {
         assert DriftGate.windKey(5, 0, 0.5f) != DriftGate.windKey(5, 0, 5) : "calm (wind <= 1) is its own key: rebuild only shapes drifts above it";
         DriftGate.gate.on = true;
         Object d = new Object();
-        DriftGate.ran(d, 1, 2, a, 40, 1000);
-        assert !DriftGate.skip(d, 1, 2, b, 40, 1100);
+        DriftGate.ran(d, 1, 2, a, 40, true, null, 1000);
+        assert !DriftGate.skip(d, 1, 2, b, 40, true, null, 1100);
         DriftGate.gate.on = false;
     }
 

@@ -26,9 +26,12 @@ PZButter_WindSway
 PZButter_Bicycle
 # ViewpointAtmospherics: held until the Plan 31 A/B
 PZButter_ViewpointAtmospherics
-# ViewpointPhysicsProps: held until the Plan 31 A/B
-PZButter_ViewpointPhysicsProps
 # ViewpointImmersiveWeathers (Vehicle Handling): held until the Plan 31 A/B
 PZButter_ViewpointVehicleHandling
+# ViewpointPhysicsProps: held until the Plan 31 A/B
+PZButter_ViewpointPhysicsProps
+PZButter_ShelfContents3D
+# LivingWorld: shelved (user, 2026-11-25); not part of this release. Its Lua tests are renamed *.shelved so build.sh skips them.
+PZButter_LivingWorld
 # HybridCombatOverhaul: shelved (user, 2026-11-27).
 PZButter_HybridCombatOverhaul

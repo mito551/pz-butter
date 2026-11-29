@@ -5,6 +5,7 @@ import java.io.InputStream;
 /** ZombieBuddy's entry point. */
 public final class Main {
     public static void main(String[] args) {
+        Compat.install();   // first: the target's classes must not run before they are rewritten
         try {
             try { Gate.found = String.valueOf(Gate.cls("vpp.Main").getField("VERSION").get(null)); } catch (Throwable ignored) { }
             Targets.check(Main::bytes);

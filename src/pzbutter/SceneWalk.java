@@ -92,6 +92,21 @@ public final class SceneWalk implements SceneDriver.Action {
     private int lastX, lastY; // the request in flight
     private int fails;
     private int hopLen = HOP_TILES; // halves after a failed far request
+    // the scene's proof of work, logged once at its end: tiles walked, 8x8 chunks the player stood in
+    private double walked, seenX = Double.NaN, seenY;
+    private final java.util.Set<Long> chunks = new java.util.HashSet<>();
+    private boolean reported;
+
+    private void track(double x, double y) {
+        if (Double.isNaN(x)) return;
+        if (!Double.isNaN(seenX)) walked += Math.hypot(x - seenX, y - seenY);
+        seenX = x; seenY = y;
+        chunks.add(((long) Math.floorDiv((int) Math.floor(x), 8) << 32) | (Math.floorDiv((int) Math.floor(y), 8) & 0xffffffffL));
+    }
+
+    String report() {
+        return String.format(java.util.Locale.ROOT, "devScene walk: walked %.0f tiles, %d chunks entered", walked, chunks.size());
+    }
 
     @Override
     public void start() {
@@ -111,6 +126,7 @@ public final class SceneWalk implements SceneDriver.Action {
                 originZ = (int) Math.floor(p.getZ());
             }
             index = 0;
+            walked = 0; seenX = Double.NaN; chunks.clear(); reported = false;
             stuckX = Double.NaN;
             stuckMs = -1;
             legMs = -1;
@@ -124,6 +140,7 @@ public final class SceneWalk implements SceneDriver.Action {
     public void frame(long nowMs) {
         if (!hasRoute) return;
         try {
+            track(walker.x(), walker.y());
             if (walker.dead()) { SceneDriver.end("player dead"); return; }
             Result r = walker.update();
             if (r == Result.SUCCEEDED || r == Result.FAILED) {
@@ -180,6 +197,7 @@ public final class SceneWalk implements SceneDriver.Action {
 
     @Override
     public void stop() {
+        if (hasRoute && !reported) { reported = true; Log.say(report()); }
         try { walker.cancel(); } catch (Throwable t) { SceneDriver.guard.fail(t); }
     }
 

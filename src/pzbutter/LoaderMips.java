@@ -1,0 +1,126 @@
+package pzbutter;
+
+import java.lang.invoke.VarHandle;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.IntUnaryOperator;
+
+import zombie.core.textures.ImageData;
+
+/**
+ * mipsOnLoader (Plan 35 Task 6): a plain image is decoded on a file worker, but its mipmaps and premultiplied alpha are made
+ * later in TextureID.generateHwId, on the render or main thread, by the first ImageData.getMipMapData. When the texture will
+ * take that mip path, this makes the same call on the worker, right after decoding: same method and input, so the same bytes.
+ *
+ * Left to the game: anything not on the mip path, a texture over its size limit (limitMaxSize sets preserveTransparentColor
+ * before it builds the chain, so building first would give other bytes), animated images, and loads whose flags are unknown.
+ * After onImageExit returns true every mip level of that ImageData is final.
+ */
+public final class LoaderMips {
+    private LoaderMips() {}
+
+    public static final Guard guard = new Guard("mipsOnLoader");
+
+    private static final int CONFLICT = -1, LIMIT_FLAGS = 384;
+
+    /** The flags of the loads waiting for one path; CONFLICT when they differ, until every one of them has been taken. */
+    private record Pending(int flags, int loads) {}
+
+    // ponytail: a load that never runs leaves its entry behind; the map is cleared past 4096 entries.
+    private static final ConcurrentHashMap<String, Pending> pending = new ConcurrentHashMap<>();
+    private static final AtomicLong built = new AtomicLong(), notMipPath = new AtomicLong(), oversize = new AtomicLong(), noFlags = new AtomicLong();
+
+    /** Core.getMaxTextureSizeFromFlags, what limitMaxSize compares both sides with (tests replace it). */
+    static volatile IntUnaryOperator maxSize = flags -> zombie.core.Core.getInstance().getMaxTextureSizeFromFlags(flags);
+
+    private static final class Fields {
+        static final VarHandle PARAMS = need(zombie.core.textures.TextureID.class, "assetParams", zombie.core.textures.TextureID.TextureIDAssetParams.class);
+        static final VarHandle FLAGS = need(zombie.core.textures.TextureID.TextureIDAssetParams.class, "flags", int.class);
+        static final VarHandle SUB = need(zombie.core.textures.TextureID.TextureIDAssetParams.class, "subTexture", zombie.fileSystem.FileSystem.SubTexture.class);
+        static final VarHandle NAME = need(zombie.asset.FileTask_LoadImageData.class, "imageName", String.class);
+        static final VarHandle FRAMES = need(ImageData.class, "frames", java.util.ArrayList.class);
+
+        private static VarHandle need(Class<?> owner, String name, Class<?> type) {
+            VarHandle h = Game.field(owner, name, type);
+            if (h == null) throw new IllegalStateException("no " + owner.getName() + "." + name);
+            return h;
+        }
+    }
+
+    /** generateHwId makes mips for flags 64 and not 16; 512 is the depth upload. */
+    static boolean mipPath(int flags) {
+        return (flags & 64) != 0 && (flags & (16 | 512)) == 0;
+    }
+
+    /** OnEnter of TextureIDAssetManager.startLoading: before the load task exists. A pack texture (subTexture) loads elsewhere. */
+    public static void onStartLoading(Object asset) {
+        if (!guard.on) return;
+        try {
+            if (!(asset instanceof zombie.core.textures.TextureID texture)) return;
+            Object params = Fields.PARAMS.get(texture);
+            if (params == null || Fields.SUB.get(params) != null) return;
+            remember(texture.getPath().getPath(), (int) Fields.FLAGS.get(params));
+        } catch (Throwable t) {
+            guard.fail(t);
+        }
+    }
+
+    static void remember(String path, int flags) {
+        if (!guard.on) return;
+        if (pending.size() > 4096) pending.clear();
+        pending.merge(path, new Pending(flags, 1), (old, one) -> new Pending(old.flags == flags ? flags : CONFLICT, old.loads + 1));
+    }
+
+    private static Integer take(String path) {
+        Pending[] had = {null};
+        pending.computeIfPresent(path, (k, p) -> {
+            had[0] = p;
+            return p.loads == 1 ? null : new Pending(p.flags, p.loads - 1);
+        });
+        return had[0] == null || had[0].flags == CONFLICT ? null : had[0].flags;
+    }
+
+    /** OnExit of FileTask_LoadImageData.call(): task is the call's own object, imageData its result (null when it threw). */
+    public static boolean onImageExit(Object task, Object imageData) {
+        if (!guard.on) return false;
+        try {
+            Integer flags = take((String) Fields.NAME.get((zombie.asset.FileTask_LoadImageData) task));
+            if (!(imageData instanceof ImageData image) || image.data == null) return false;
+            if (flags == null) {
+                noFlags.incrementAndGet();
+                return false;
+            }
+            java.util.ArrayList<?> frames = (java.util.ArrayList<?>) Fields.FRAMES.get(image);
+            if (!mipPath(flags) || frames != null && !frames.isEmpty()) {
+                notMipPath.incrementAndGet();
+                return false;
+            }
+            if ((flags & LIMIT_FLAGS) != 0) {
+                int max = maxSize.applyAsInt(flags);
+                if (image.getWidth() > max || image.getHeight() > max) {
+                    oversize.incrementAndGet();
+                    return false;
+                }
+            }
+            image.getMipMapData(0);   // the call generateHwId makes
+            built.incrementAndGet();
+            return true;
+        } catch (Throwable t) {
+            guard.fail(t);
+            return false;
+        }
+    }
+
+    static String stats() {
+        return "mipsOnLoader: built " + built.get() + ", not mip path " + notMipPath.get() + ", oversize " + oversize.get() + ", no flags " + noFlags.get();
+    }
+
+    /** At world exit: the applied line, once a load was looked at. */
+    static void report() {
+        if (built.get() + notMipPath.get() + oversize.get() + noFlags.get() > 0) Log.say(stats());
+    }
+
+    static void resetForTest() {
+        pending.clear();
+    }
+}

@@ -33,7 +33,8 @@ public final class Gate {
     }
 
     private void say(String why) {
-        System.out.println("[PZ Butter ATM] " + name + " off: " + why + " (target 0.2.19 expected)");
+        // a mismatch is the runtime proof failing, not a sign of another target version
+        System.out.println("[PZ Butter ATM] " + name + " off: " + why + (why.startsWith("mismatch") ? "" : " (target 0.2.19 expected)"));
     }
 
     /** A target or Viewpoint class by name, from whichever loader can see it. */

@@ -92,8 +92,6 @@ public final class BootFast {
 
     /** Test seam: where the clips live. */
     static java.util.function.Supplier<java.nio.file.Path> clipDir = () -> CacheDir.of("anims");
-    private static final java.util.concurrent.LinkedBlockingQueue<Object[]> CLIP_WRITES = new java.util.concurrent.LinkedBlockingQueue<>();
-    private static Thread clipWriter;
     static final java.util.concurrent.atomic.AtomicInteger clipHits = new java.util.concurrent.atomic.AtomicInteger(), clipMisses = new java.util.concurrent.atomic.AtomicInteger(), clipBad = new java.util.concurrent.atomic.AtomicInteger(), clipWrites = new java.util.concurrent.atomic.AtomicInteger();
 
     private static Object sceneOf(java.util.HashMap<String, zombie.core.skinnedmodel.animation.AnimationClip> clips) throws Exception {
@@ -161,24 +159,8 @@ public final class BootFast {
         }
     }
 
-    static synchronized void queueClipWrite(java.nio.file.Path file, byte[] data) {
-        if (clipWriter == null) {
-            clipWriter = new Thread(() -> {
-                for (;;) {
-                    try {
-                        Object[] w = CLIP_WRITES.take();
-                        var p = (java.nio.file.Path) w[0];
-                        var tmp = p.resolveSibling(p.getFileName() + ".tmp");
-                        java.nio.file.Files.write(tmp, (byte[]) w[1]);
-                        java.nio.file.Files.move(tmp, p, java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
-                        clipWrites.incrementAndGet();
-                    } catch (InterruptedException e) { return; } catch (Throwable t) { /* a failed write is a later miss */ }
-                }
-            }, "PZButter-clip-writer");
-            clipWriter.setDaemon(true);
-            clipWriter.start();
-        }
-        CLIP_WRITES.add(new Object[] {file, data});
+    static void queueClipWrite(java.nio.file.Path file, byte[] data) {
+        CacheDir.queueWrite(file, data, Long.MAX_VALUE, clipWrites::incrementAndGet);
     }
 
     static String clipStats() { return clipHits + " hits, " + clipMisses + " misses, " + clipBad + " bad, " + clipWrites + " written"; }
@@ -854,7 +836,49 @@ public final class BootFast {
         Log.say("preload anim sets: waited " + (System.nanoTime() - t0) / 1_000_000 + " ms");
     }
 
-    static synchronized void resetAnimSets() { animThread = null; }
+    private static Thread animalThread;
+
+    /** The animation sets of the animal definitions, in definition order, without the four ANIM_SETS. */
+    static java.util.List<String> animalSets(java.util.Collection<zombie.characters.animals.AnimalDefinitions> defs) {
+        var names = new java.util.LinkedHashSet<String>();
+        if (defs != null) for (var d : defs) if (d != null && d.animset != null && !d.animset.isEmpty()) names.add(d.animset);
+        for (String core : ANIM_SETS) names.remove(core);
+        return new java.util.ArrayList<>(names);
+    }
+
+    /** After the game's own AnimalDefinitions.loadAnimalDefinitions. Never starts that load: it reads Lua. */
+    public static void startAnimalSets() {
+        if (!animLocked || !Settings.flag("preloadAnimSets")) return;
+        var defs = zombie.characters.animals.AnimalDefinitions.animalDefs;
+        if (defs != null) startAnimalSets(animalSets(defs.values()),
+            name -> zombie.core.skinnedmodel.advancedanimation.AnimationSet.GetAnimationSet(name, false));
+    }
+
+    static synchronized void startAnimalSets(java.util.List<String> names, java.util.function.Consumer<String> load) {
+        if (animalThread != null || names.isEmpty()) return;
+        Thread t = new Thread(() -> {
+            long t0 = System.nanoTime();
+            for (String n : names) {
+                try { load.accept(n); } catch (Throwable e) { Log.say("preload anim set " + n + ": " + e); }
+            }
+            Log.say("preload anim sets: animals " + names.size() + " in " + (System.nanoTime() - t0) / 1_000_000 + " ms");
+        }, "PZButter-animal-animset-preload");
+        t.setDaemon(true);
+        animalThread = t;
+        t.start();
+    }
+
+    /** GameLoadingState.exit: no animal parse may hold the GetAnimationSet lock once play starts. */
+    public static void joinAnimalSets() {
+        Thread t;
+        synchronized (BootFast.class) { t = animalThread; }
+        if (t == null || !t.isAlive()) return;
+        long t0 = System.nanoTime();
+        try { t.join(); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+        Log.say("preload anim sets: animals waited " + (System.nanoTime() - t0) / 1_000_000 + " ms");
+    }
+
+    static synchronized void resetAnimSets() { animThread = null; animalThread = null; }
 
     // ---- E1 bootPump ----
 

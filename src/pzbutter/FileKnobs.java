@@ -12,8 +12,8 @@ public final class FileKnobs {
     public static int fileThreads;
     public static int fileInflight;
 
-    /** Package-private seam: default DirectBufferAllocator::getBytesAllocated. */
-    static LongSupplier bytes = zombie.core.utils.DirectBufferAllocator::getBytesAllocated;
+    /** Package-private seam: default DirectBufferAllocator.getBytesAllocated, linked on first use. */
+    static LongSupplier bytes = () -> zombie.core.utils.DirectBufferAllocator.getBytesAllocated();
 
     /** Package-private seam: default Thread::sleep. */
     @FunctionalInterface
@@ -170,7 +170,7 @@ public final class FileKnobs {
         poolPrinted = false;
         bound = false;
         executorH = null;
-        bytes = zombie.core.utils.DirectBufferAllocator::getBytesAllocated;
+        bytes = () -> zombie.core.utils.DirectBufferAllocator.getBytesAllocated();
         sleeper = Thread::sleep;
     }
 }

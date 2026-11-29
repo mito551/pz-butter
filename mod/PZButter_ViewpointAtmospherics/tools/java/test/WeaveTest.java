@@ -16,6 +16,7 @@ public class WeaveTest {
 
     public static void main(String[] args) throws Throwable {
         weave();
+        captureRecordsNothingBeforeStart();
         weavesClean();
         uniformOnceWoven();
         colourOuterOverloadRuns();
@@ -123,5 +124,17 @@ public class WeaveTest {
             assert (boolean) ac.invokeExact((Object) null, chr, true);
             assert !(boolean) ac.invokeExact((Object) null, chr, false);
         } finally { AnimCond.gate.on = false; }
+    }
+
+    /** Before Main.start the entry reads no key, so the exit must not mark a capture as recorded. */
+    static void captureRecordsNothingBeforeStart() throws Throwable {
+        var field = Class.forName("wt.atmospherics.world.Renderer").getDeclaredField("capturedFrame");
+        field.setAccessible(true);
+        atm.perf.CaptureGate.gate.on = true;
+        try {
+            assert !atm.perf.CaptureGate.enter() : "not started: never skip";
+            atm.perf.CaptureGate.exit();
+            assert !atm.perf.CaptureGate.skip(0, 0, 0, 0, field.getLong(null)) : "nothing was recorded";
+        } finally { atm.perf.CaptureGate.gate.on = false; }
     }
 }

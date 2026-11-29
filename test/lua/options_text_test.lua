@@ -12,7 +12,7 @@ PZButter = { setting = function() return false end, setFromUi = function() retur
     settingDefault = function(key) return key == "enabled" or key == "limiterSleep" end }
 dofile(root .. "/mod/PZButter/42/media/lua/client/PZButter/Options.lua")
 
-assert(#boxes == 154, "tick box count: " .. #boxes)
+assert(#boxes == 153, "tick box count: " .. #boxes)
 -- the warning is the first thing on the page: large, red, and it names both hazards and the way out of each
 assert(#notes == 1 and notes[1].boxesBefore == 0, "one warning, above every tick box")
 local warn = notes[1].text

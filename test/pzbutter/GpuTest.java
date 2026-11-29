@@ -40,6 +40,7 @@ final class GpuTest {
         fenceRingOrderAndWrap();
         slotRotation();
         persistentMapRotatesNames();
+        persistentRefusesAnOwnedName();
         persistentWaitsForUnsignalledFrame();
         persistentSameFrameFencesNow();
         persistentNotCapableStaysStock();
@@ -417,6 +418,20 @@ final class GpuTest {
         Thread was = PresentLog.renderThread; PresentLog.renderThread = Thread.currentThread();
         try { body.run(g); }
         finally { PresentLog.renderThread = was; PersistentVbo.resetForTest(); }
+    }
+
+    /** 24a deferred minor 9: if a "fresh" name is already owned (a delete we never saw), the key goes off before anyone re-specifies it. */
+    static void persistentRefusesAnOwnedName() throws Exception {
+        try {
+            withPersistent(true, 4, g -> {
+                GlBuffers.deleted(100);   // earlier tests leave their fake names claimed
+                assert GlBuffers.own(100, GlBuffers.SUBDATA);
+                zombie.core.VBO.GLVertexBufferObject v = ringVbo();
+                GpuPatches.onMapEnter(v);
+                assert !PersistentVbo.guard.on : "persistentVbo must switch off";
+                assert idOf(v) == 7 && g.log.contains("unmapDelete 34962 100") | g.log.contains("delete 100") : g.log;
+            });
+        } finally { GlBuffers.deleted(100); }
     }
 
     static void persistentMapRotatesNames() throws Exception {
@@ -1225,6 +1240,29 @@ final class GpuTest {
         GpuPatches.tcDeleted2(34);
         assert !GpuPatches.tcParam(34, 3553, 10241, 9729) : "a deleted texture loses its params (fresh name reuse)";
         assert !GpuPatches.onParam(3553, 10241, 9729) : "and it sends again";
+
+        // R18S-T8: bindings are per texture unit; a param goes to the texture bound on the active one
+        GpuPatches.tcClearAll();
+        GpuPatches.tcActive(33984);
+        GpuPatches.tcBind(3553, 33);
+        GpuPatches.tcActive(33985);
+        GpuPatches.tcBind(3553, 34);
+        GpuPatches.tcActive(33984);
+        assert !GpuPatches.onParam(3553, 10241, 9728);
+        assert GpuPatches.tcParam(33, 3553, 10241, 9728) : "recorded for unit 0's texture";
+        assert !GpuPatches.tcParam(34, 3553, 10241, 9728) : "not for the one bound on unit 1";
+        // a unit with no bind seen: the target texture is unknown, so nothing recorded can be trusted afterwards
+        GpuPatches.tcActive(33990);
+        assert !GpuPatches.onParam(3553, 10241, 9729) : "unknown texture: send";
+        assert !GpuPatches.tcParam(33, 3553, 10241, 9728) : "it may have been 33: forget";
+        GpuPatches.tcActive(33984);
+
+        // IndieGL.glTexParameteriActual only calls GL11.glTexParameteri: a skip hook on both records in the outer one
+        // and drops the real send in the inner one
+        for (Class<?> c : GpuPatches.class.getDeclaredClasses()) {
+            me.zed_0xff.zombie_buddy.Patch p = c.getAnnotation(me.zed_0xff.zombie_buddy.Patch.class);
+            assert p == null || !p.methodName().equals("glTexParameteriActual") : c.getSimpleName() + " double-hooks the parameter send";
+        }
 
         Settings.load(SelfTest.write("enabled=true\n"));
         GpuPatches.initTc2();

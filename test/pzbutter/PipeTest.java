@@ -95,6 +95,7 @@ final class PipeTest {
             lockRowsApplyAtClassLoad();
             batchNeedsTheLineChecksLocked();
             swallowedThrowLatches();
+            soundQueueLockRewrite();
             deferOnlyOnTask();
             drainOrder();
             forcedWithBatch();
@@ -339,6 +340,15 @@ final class PipeTest {
         UpdateBatch.run(objs(1, 1, 1), 1, null, fake);
         assert ran.size() == 3 : ran;
         assert !UpdateBatch.guard.on && UpdateBatch.failures == before + 1 : "the key is off after the batch";
+    }
+
+    static void soundQueueLockRewrite() {
+        var cl = ClassLoader.getSystemClassLoader();
+        byte[] out = PipeRewrites.soundQueueLock(FastTest.bytes(PipeRewrites.ZOMBIE_SOUNDS + ".class"), cl);
+        assert out != null && ZombieMemoTest.verified(out) : "addCharacter rewritten and the class verifies";
+        for (MethodModel m : ClassFile.of().parse(out).methods())
+            assert ((m.flags().flagsMask() & ClassFile.ACC_SYNCHRONIZED) != 0) == m.methodName().equalsString("addCharacter") : m.methodName();
+        assert PipeRewrites.soundQueueLock(FastTest.bytes(PipeRewrites.GROUPS + ".class"), cl) == null;
     }
 
     private static byte[] FastTransform_bytes(String internal) { return FastTest.bytes(internal + ".class"); }

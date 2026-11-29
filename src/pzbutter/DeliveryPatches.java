@@ -212,7 +212,7 @@ public final class DeliveryPatches {
     /** One world-exit reset: a throw here must not skip the others (stale per-world state would carry into the next world). */
     private static void quiet(Runnable r) { try { r.run(); } catch (Throwable t) { /* optimisation only */ } }
 
-    public static void onWorldExit() { quiet(ChunkSlack::reset); quiet(CenterFirst::reset); quiet(JoinSteps::reset); quiet(ChunkDump::reset); quiet(LightQueue::reset); quiet(ZoomRetain::reset); quiet(TreeLazy::reset); quiet(WindGate::reset); quiet(PuddleCache::reset); quiet(RenderPrep::reset); quiet(AtlasBatch::reset); quiet(RenderPrewarm::reset); try { SlackWork.reset(); } catch (Throwable t) { SlackWork.guard.fail(t); } try { Reflex.exitWorld(); } catch (Throwable t) { Reflex.boostGuard.fail(t); } Quality.onMainMenu(); }
+    public static void onWorldExit() { quiet(ChunkSlack::reset); quiet(CenterFirst::reset); quiet(JoinSteps::reset); quiet(ChunkDump::reset); quiet(LightQueue::reset); quiet(ZoomRetain::reset); quiet(TreeLazy::reset); quiet(WindGate::reset); quiet(PuddleCache::reset); quiet(RenderPrep::reset); quiet(AtlasBatch::reset); quiet(RenderPrewarm::reset); try { SlackWork.reset(); } catch (Throwable t) { SlackWork.guard.fail(t); } try { Reflex.exitWorld(); } catch (Throwable t) { Reflex.boostGuard.fail(t); } Quality.onMainMenu(); quiet(ChunkSave::report); quiet(PathCase::report); quiet(MeshFree::report); quiet(LoaderMips::report); quiet(TexDiskCache::report); }
 
     /** SpriteRenderer.pushFrameDown entry (game thread). */
     public static void onPush() {
@@ -420,12 +420,18 @@ public final class DeliveryPatches {
 
     public static void onOptionsWriteEnd() { Caps.saving = false; }
 
+    /** The status line goes out once; render thread only. */
+    private static boolean vsyncSaid;
+
     /** Display.setVSyncEnabled exit (the thread with the GL context): vsyncAdaptive. */
     public static void onVsyncSet(boolean enabled) {
         if (!Caps.guard.on || !Caps.adaptive) return;
         try {
             boolean tear = GLFW.glfwExtensionSupported("GLX_EXT_swap_control_tear") || GLFW.glfwExtensionSupported("WGL_EXT_swap_control_tear");
-            if (enabled && !tear) Log.say("vsyncAdaptive: no swap_control_tear, swap interval stays 1");
+            if (enabled && !vsyncSaid) {
+                vsyncSaid = true;
+                Log.say(tear ? "vsyncAdaptive: active, swap interval -1" : "vsyncAdaptive: no swap_control_tear, swap interval stays 1");
+            }
             if (Caps.swapInterval(enabled, true, tear) == -1) GLFW.glfwSwapInterval(-1);
         } catch (Throwable t) { Caps.guard.fail(t); }
     }

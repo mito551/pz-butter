@@ -44,12 +44,14 @@ public class VhGateTest {
     static void dedupSkipsSame() {
         Object car = new Object();
         assert "s1".equals(StateDedup.filter(car, "s1", 0));
+        assert "s1".equals(StateDedup.filter(car, "s1", 60)) : "sent twice: the server's 70 ms accept window can drop the first";
         assert StateDedup.filter(car, "s1", 125) == null : "unchanged within the keep-alive";
         assert StateDedup.filter(car, "s1", 1999) == null;
     }
 
     static void dedupKeepAlive() {
         Object car = new Object();
+        StateDedup.filter(car, "s1", 0);
         StateDedup.filter(car, "s1", 0);
         assert StateDedup.filter(car, "s1", 1000) == null;
         assert "s1".equals(StateDedup.filter(car, "s1", 2000)) : "keep-alive: a player coming into range gets the state";
@@ -61,14 +63,16 @@ public class VhGateTest {
         Object car = new Object();
         StateDedup.filter(car, "s1", 0);
         assert "s2".equals(StateDedup.filter(car, "s2", 125)) : "changed state goes out at once";
-        assert StateDedup.filter(car, "s2", 250) == null;
-        assert "s1".equals(StateDedup.filter(car, "s1", 375)) : "compared with the last send, not any earlier one";
+        assert "s2".equals(StateDedup.filter(car, "s2", 250)) : "and once more";
+        assert StateDedup.filter(car, "s2", 375) == null;
+        assert "s1".equals(StateDedup.filter(car, "s1", 500)) : "compared with the last send, not any earlier one";
     }
 
     static void dedupPerVehicle() {
         Object a = new Object(), b = new Object();
         assert "same".equals(StateDedup.filter(a, "same", 0));
         assert "same".equals(StateDedup.filter(b, "same", 10)) : "two cars with equal strings are each sent";
+        StateDedup.filter(a, "same", 60); StateDedup.filter(b, "same", 70);
         assert StateDedup.filter(a, "same", 125) == null && StateDedup.filter(b, "same", 135) == null;
     }
 
@@ -96,6 +100,12 @@ public class VhGateTest {
         Thread t = new Thread(() -> r[0] = DrawGate.repeat(p, true));
         t.start(); t.join();
         assert !r[0] : "the state belongs to the thread that recorded it";
+        Thread v = new Thread(() -> DrawGate.record(p, false));
+        v.start(); v.join();
+        assert !DrawGate.repeat(p, true) : "another thread's vehicle draw may have written the uniforms: forget every record";
+        int runs = 0;
+        for (int i = 0; i < 3 * DrawGate.RECHECK; i++) if (!DrawGate.skipThis()) runs++;
+        assert runs == 3 : "one checked call per RECHECK skips, got " + runs;
     }
 
     static void uniformState() throws Throwable {

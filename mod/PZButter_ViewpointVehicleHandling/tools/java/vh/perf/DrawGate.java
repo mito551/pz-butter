@@ -22,7 +22,13 @@ public final class DrawGate {
     // ponytail: thread map is never pruned; only the render thread (and short-lived test threads) ever land here
     private static final Map<Thread, Object[]> LAST = new ConcurrentHashMap<>();
 
+    /** The proof is re-run on one skippable call in this many: it runs and is compared, as before the proof. */
+    public static final int RECHECK = 4096;
+    private static int skippable;   // render thread; a lost count only moves the next re-check
+
     private DrawGate() {}
+
+    public static boolean skipThis() { return ++skippable % RECHECK != 0; }
 
     /** Initialization-on-demand holder: the two target lookups resolve on first use from zero(). */
     private static final class H {
@@ -65,6 +71,7 @@ public final class DrawGate {
 
     /** Called after every call that ran (not after skipped ones): remembers (thread, program, zero). */
     public static void record(Object program, boolean zero) {
+        if (!zero) LAST.clear();   // a vehicle draw on any thread may have written the uniforms another thread's record vouches for
         LAST.put(Thread.currentThread(), new Object[] {program, zero});
     }
 }

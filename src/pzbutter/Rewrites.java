@@ -134,6 +134,7 @@ final class Rewrites {
         ALL.add(new R("entityUpdateParallel", PipeRewrites.MAP2, true, PipeRewrites::lineCheckLock));
         ALL.add(new R("entityUpdateParallel", PipeRewrites.NATIVE, true, PipeRewrites::nativeRequestLock));
         ALL.add(new R("entityUpdateParallel", PipeRewrites.PUDDLES, true, PipeRewrites::puddleLock));
+        ALL.add(new R("entityUpdateParallel", PipeRewrites.ZOMBIE_SOUNDS, true, PipeRewrites::soundQueueLock));
         ALL.add(new R("modelLockPerInstance", PipeRewrites.MODELINST, false, PipeRewrites::modelLock));
         ALL.add(new R("charDrawPrep", LightRewrites.CELL, false, BakeRewrites::charEntry));
         ALL.add(new R("charDrawPrep", "zombie/core/textures/TextureDraw", false, BakeRewrites::charTake));
@@ -165,6 +166,7 @@ final class Rewrites {
         ALL.add(new R("preloadAnimSets", BootRewrites.GLS, false, BootRewrites::animSetJoin));
         ALL.add(new R("preloadAnimSets", BootRewrites.ANIMSET, true, BootRewrites::animSetLock));
         ALL.add(new R("parallelDepthMaps", BootRewrites.LOADTASK, false, BootRewrites::depthTask));
+        ALL.add(new R("chunkSaveBulkWrite", BootRewrites.CHUNKSAVE, false, BootRewrites::chunkSave));
         ALL.add(new R("earlyTilePacks", BootRewrites.GW, false, BootRewrites.both(BootRewrites::earlyPacks, BootRewrites::packsOnce)));
         ALL.add(new R("earlyModels", BootRewrites.GW, false, BootRewrites::earlyModels));   // applied after the tile packs' pass, so its call comes first
         ALL.add(new R("earlyTilePacks", BootRewrites.TDM, false, BootRewrites::finishDefer));

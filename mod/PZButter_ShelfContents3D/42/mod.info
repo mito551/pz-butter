@@ -1,0 +1,9 @@
+name=Butter Smooth for Shelf Contents 3D
+id=PZButter_ShelfContents3D
+versionMin=42.22
+require=\ZombieBuddy,\ShelfContents3D
+ZBVersionMin=2.3.0
+javaJarFile=media/java/client/ShelfPerf.jar
+javaPkgName=shelf.perf
+description=Mod patch that makes Shelf Contents 3D look through shelf contents only when a container changed, with a check every 2 seconds as a backstop.
+loadModAfter=ShelfContents3D

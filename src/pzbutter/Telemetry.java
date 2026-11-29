@@ -226,6 +226,7 @@ final class Telemetry {
                 if (g.gapEndEpochMs() != 0) StallCapture.offer(g.gapEndEpochMs(), g.gapMs());
                 return;
             }
+            if (!guard.on) return;   // tripped: stop sampling (the worker lives on only for stallCapture's gap, above)
             host = HostMem.sample();
             String w = HostMem.warn(host, commitLow);
             if (w != null) { commitLow = !commitLow; Log.say(w); }

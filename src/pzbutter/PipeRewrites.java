@@ -36,6 +36,8 @@ final class PipeRewrites {
 
     static final String GROUPS = "zombie/ai/ZombieGroupManager";
 
+    static final String ZOMBIE_SOUNDS = "zombie/characters/BaseZombieSoundManager";
+
     /**
      * entityUpdateParallel, ZombieGroupManager: update(IsoZombie) and findNearestGroup(FFF) become synchronized (the group list, the free
      * deque and the scratch vectors are shared by every zombie that updates on a worker). Null unless both were found.
@@ -90,6 +92,15 @@ final class PipeRewrites {
      */
     static byte[] puddleLock(byte[] cf, ClassLoader loader) {
         return synchronize(cf, loader, PUDDLES, java.util.Map.of("computePuddle", "(Lzombie/iso/IsoGridSquare;)F"));
+    }
+
+    /**
+     * entityUpdateParallel, BaseZombieSoundManager.addCharacter becomes synchronized: it does contains + add on a shared ArrayList, and a
+     * walking zombie on a worker reaches it (MoveForward, IsoZombie.DoFootstepSound(F), listener within 15 tiles; batching starts past 12).
+     * The managers' update() runs on the game thread outside the batch.
+     */
+    static byte[] soundQueueLock(byte[] cf, ClassLoader loader) {
+        return synchronize(cf, loader, ZOMBIE_SOUNDS, java.util.Map.of("addCharacter", "(Lzombie/characters/IsoZombie;)V"));
     }
 
     private static byte[] synchronize(byte[] cf, ClassLoader loader, String cls, java.util.Map<String, String> methods) {

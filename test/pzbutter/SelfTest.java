@@ -118,6 +118,11 @@ public final class SelfTest {
         WorldTest.run();
         WorldIoTest.run();
         ChunkTest.run();
+        ChunkSaveTest.run();
+        PathCaseTest.run();
+        MeshFreeTest.run();
+        LoaderMipsTest.run();
+        TexDiskCacheTest.run();
         ModelTest.run();
         NetTest.run();
         TexTest.run();
@@ -127,7 +132,6 @@ public final class SelfTest {
         ModScanTest.run();
         ModReadTest.run();
         WindowPumpTest.run();
-        ViewpointTest.run();
         LightTest.run();
         LuaGateTest.run();
         LuaGlobalsTest.run();
