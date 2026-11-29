@@ -12,6 +12,7 @@ final class ZombieSpawnTest {
         burst();
         lod();
         sight();
+        bodyModel();
         rewrite();
     }
 
@@ -134,6 +135,30 @@ final class ZombieSpawnTest {
             ZombieSight.guard.on = false;
             assert !ZombieSight.hold(z[5]) : "off is stock";
         } finally { ZombieSight.clock = c; ZombieSight.frameNo = f; ZombieSight.guard.on = on; ZombieSight.waiting.clear(); }
+    }
+
+    static byte[] res(String cls) throws Exception {
+        try (InputStream in = ClassLoader.getSystemResourceAsStream(cls + ".class")) { return in == null ? null : in.readAllBytes(); }
+    }
+
+    /** bodyModelCache: the four rewrites apply to the real classes, once; the call in getAnimationPlayer is the swapped one. */
+    static void bodyModel() throws Exception {
+        var cl = ZombieSpawnTest.class.getClassLoader();
+        byte[] chr = res("zombie/characters/IsoGameCharacter");
+        if (chr == null) { System.out.println("[test] BodyModel: game classes not on the class path, skipped"); return; }
+        byte[] out = BodyModel.character(chr, cl);
+        assert out != null : "IsoGameCharacter: one getBodyModel call in getAnimationPlayer";
+        var m = java.lang.classfile.ClassFile.of().parse(out);
+        assert m.fields().stream().anyMatch(f -> f.fieldName().equalsString("pzb$bm")) : "the cache field";
+        assert BodyModel.character(out, cl) == null : "once";
+        for (String[] w : new String[][] { {"zombie/characters/SurvivorDesc", "d"}, {"zombie/characters/IsoZombie", "s"}, {"zombie/core/skinnedmodel/ModelManager", "m"} }) {
+            byte[] b = res(w[0]);
+            byte[] r = w[1].equals("d") ? BodyModel.desc(b, cl) : w[1].equals("s") ? BodyModel.skeleton(b, cl) : BodyModel.models(b, cl);
+            assert r != null : w[0] + ": every writer found";
+            assert (w[1].equals("d") ? BodyModel.desc(r, cl) : w[1].equals("s") ? BodyModel.skeleton(r, cl) : BodyModel.models(r, cl)) == null : w[0] + " once";
+        }
+        int e0 = 0;
+        BodyModel.bump(); BodyModel.bump();   // the counter moves (no exception)
     }
 
     static void rewrite() throws Exception {

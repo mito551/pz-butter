@@ -42,6 +42,10 @@ final class Rewrites {
         ALL.add(new R("uiWriteCounter", LuaRewrites.TABLE, true, LuaRewrites::writeCounter));
         ALL.add(new R("luaIndexCache", LuaRewrites.TABLE, true, LuaRewrites::indexMarks));
         ALL.add(new R("zombieSpawnSpread", ZombieSpawn.ZPM, false, ZombieSpawn::rewrite));
+        ALL.add(new R("bodyModelCache", BodyModel.CHR, true, BodyModel::character));
+        ALL.add(new R("bodyModelCache", "zombie/characters/SurvivorDesc", false, BodyModel::desc));
+        ALL.add(new R("bodyModelCache", "zombie/characters/IsoZombie", false, BodyModel::skeleton));
+        ALL.add(new R("bodyModelCache", "zombie/core/skinnedmodel/ModelManager", false, BodyModel::models));
         ALL.add(new R("luaStringFast", LuaRewrites.ALLOCS, false, LuaRewrites::stringFast));
         ALL.add(new R("luaPatternFast", LuaRewrites.STRINGLIB, false, LuaRewrites::patternFast));
         ALL.add(new R("luaEventDispatchFast", LuaRewrites.EVENT, false, LuaRewrites::eventFast));

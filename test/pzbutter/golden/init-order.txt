@@ -78,6 +78,7 @@ LuaFastCall
 LuaIndex
 ZombieSpawn
 ZombieSight
+BodyModel
 GpuPatches
 GpuPatches.initBindCache
 GpuPatches.initUc

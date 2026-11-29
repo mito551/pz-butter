@@ -724,6 +724,7 @@ zoomRebakeBudget 1 1000
         r.key("zombieFirstSightSprite", FLAG, "false", CLIENT, false, "zombieFirstSightSprite: when a horde comes into view, the clothing composites of its zombies are built a few at a time (zombieCompositeBudgetUs of render-thread time a frame, at least one) instead of all in the frame they are first drawn; a zombie that has to wait is not drawn that frame (the game's own not-ready state, no body sprite) and waits at most zombieFirstSightMaxWaitMs. Off by default.");
         r.key("zombieCompositeBudgetUs", NUM, "600", CLIENT, false, "zombieCompositeBudgetUs: with zombieFirstSightSprite, microseconds of render-thread time a frame may go on new clothing composites.");
         r.key("zombieFirstSightMaxWaitMs", NUM, "250", CLIENT, false, "zombieFirstSightMaxWaitMs: with zombieFirstSightSprite, the longest a zombie waits for its composite (milliseconds).");
+        r.key("bodyModelCache", FLAG, "false", CLIENT, false, "bodyModelCache: a character's body model (male, female, skeleton) is kept with the descriptor it was worked out from and reused while that descriptor is the same object and nothing that could change the answer has been written (gender, skeleton flag, the body models' load). Animals and debug sessions are never kept. Off by default.");
         r.reserved("serverPathfinding", SERVER);
         r.reserved("serverSqliteAsyncSave", SERVER);
         r.reserved("serverUdpBuffers", SERVER);
