@@ -42,6 +42,8 @@ final class Rewrites {
         ALL.add(new R("luaStringFast", LuaRewrites.ALLOCS, false, LuaRewrites::stringFast));
         ALL.add(new R("luaPatternFast", LuaRewrites.STRINGLIB, false, LuaRewrites::patternFast));
         ALL.add(new R("luaEventDispatchFast", LuaRewrites.EVENT, false, LuaRewrites::eventFast));
+        ALL.add(new R("luaLoadPrefilter", LuaLoadGate.THREAD, false, LuaLoadGate::rewriteThread));
+        ALL.add(new R("luaLoadPrefilter", LuaRewrites.EVENT, false, LuaLoadGate::rewriteEvent));
         ALL.add(new R("luaJavaConvertCache", LuaRewrites.RETVALS, false, LuaRewrites::convertPush));
         ALL.add(new R("luaJavaConvertCache", LuaRewrites.CONVMGR, false, LuaRewrites::convertEpoch));
         ALL.add(new R("stateParamMemo", "zombie/ai/State$Param", false, ZombieRewrites::paramGet));

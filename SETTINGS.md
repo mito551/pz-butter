@@ -125,6 +125,7 @@ The mod creates `~/Zomboid/PZButter.properties` on first start and reads it once
 | `zombieCullSortFast` | The sort that picks which zombies get 3D models works each zombie's score out once instead of twice per comparison, and orders only the 510 that can get a model. The same 510 in the same order. On by default. |
 | `stateMachineNoIter` | The update scheduler asks every zombie every frame how rarely its current states allow it to update. The game walks the states each time; this keeps the answer until a state changes. Same answers. Needs a restart. Off by default. |
 | `luaListenerGate` | A Lua event that nothing listens to is dropped before the game packs its arguments, and while zombies update in parallel before it is saved for later. A handler added or removed counts from the next event. Needs a restart. Off by default. |
+| `luaLoadPrefilter` | Skips a mod's per-square event handler on map squares like ones it already did nothing on, while everything it looked at is unchanged. A handler that changes anything, or uses anything the check does not know, always runs. 1 skip in 64 runs anyway as a check. Needs a restart. | `false` |
 | `mapObjectsFast` | A square loading with no object that a mod registered an `OnNewWithSprite` or `OnLoadWithSprite` callback for skips the game's walk over its objects. Off by default. |
 | `animalLosFast` | An animal's sight check handles the zombies that cannot affect it in one step instead of one call each. Same result; matters on farms near a horde. Off by default. |
 | `hotsaveWarmup` | Single player: after the world loads, warms up the code the first hot save of a session would otherwise run cold (a stutter on the first item moved). Writes nothing. Off by default. |
@@ -467,6 +468,7 @@ Inspired by Lugli - Optimizations and Lugli - Fast Loading.
 
 | Key | What it does |
 |---|---|
+| `devLuaLoadCheck` | With `luaLoadPrefilter`: every handler still runs, and a call that would have been skipped and had an effect is logged. Needs a restart. | `false` |
 | `devRecalcDeferCheck` | Diagnostic, changes nothing: while a map chunk joins, checks whether putting off each square's neighbour-link update would give the same links; logs the count each minute. Slows chunk loading. Off by default. |
 | `devCensus` | Diagnostic. Counts, in play, which game calls a calm zombie's update reaches, and writes `Zomboid/pzbutter/census.out` once a minute. Needs the preload (one restart). Off by default. |
 | `devMark` | Diagnostic. A key writes window marks (`mark <name> <epoch ms>`) to `Zomboid/pzbutter/marks.out` next to `frames.out`, for use with the frame log. Key: `devMarkKey` (default `F9`). Off by default. |
