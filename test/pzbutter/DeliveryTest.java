@@ -106,6 +106,7 @@ final class DeliveryTest {
         vblankSecondsMargin();
         vblankLearner();
         frameLock();
+        borderlessModes();
         cursorRecordLookup();
         cursorLookupDoesNotAliasReusedSlot();
         cursorNoRecordNoMove();
@@ -263,6 +264,12 @@ final class DeliveryTest {
     }
 
     // F5: the wait uses the p95 of the last 120 swaps once 20 are seen; the Win32 platform (Proton) is accepted
+    static void borderlessModes() {
+        assert Vrr.wantDetach(true, false) && !Vrr.wantDetach(true, true) && !Vrr.wantDetach(false, false) : "detach only what was attached and is no longer wanted";
+        assert !Vrr.offOrigin(0, 0, 0, 0) && Vrr.offOrigin(8, 0, 0, 0) && Vrr.offOrigin(1920, 0, 1920, 0) == false && Vrr.offOrigin(0, 0, 1920, 0) : "origin of the window's monitor";
+        assert X11Hint.value(true) == 1L && X11Hint.value(false) == 0L && X11Hint.ATOM.equals("_NET_WM_BYPASS_COMPOSITOR");
+    }
+
     static void frameLock() {
         long ms = 1_000_000L, p = 16 * ms;   // 62.5 Hz
         assert VblankLock.frameWaitNs(5 * ms, 0, p, 6 * ms) == 0 : "no anchor: no wait";

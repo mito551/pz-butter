@@ -80,6 +80,12 @@ final class Vrr {
         return mode.equals("on") || mode.equals("auto") && Boolean.TRUE.equals(vrr);
     }
 
+    /** The window made fullscreen by us must go back to a plain window when the game leaves borderless mode or is no longer wanted there. */
+    static boolean wantDetach(boolean applied, boolean wanted) { return applied && !wanted; }
+
+    /** A borderless window that is not at its monitor's origin (the desktop moved it) is put back. */
+    static boolean offOrigin(int winX, int winY, int monX, int monY) { return winX != monX || winY != monY; }
+
     static volatile java.util.function.Supplier<int[][]> prober = () -> probe("libdrm.so.2");
     private static final java.util.concurrent.atomic.AtomicBoolean probing = new java.util.concurrent.atomic.AtomicBoolean();
 

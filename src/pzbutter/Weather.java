@@ -36,6 +36,7 @@ final class Weather {
             fxInstance = Game.staticField(IsoWeatherFX.class, "instance", IsoWeatherFX.class);
         }
         RainTiles.init();
+        RainInstanced.init();
     }
 
     /**

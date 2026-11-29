@@ -36,7 +36,7 @@ ClockPatches.FrameStep	frameClockSmooth
 CpuPatches.LightPass	lowerCpuMode
 CpuPatches.MainPass	lowerCpuMode
 CpuPatches.RenderPass	lowerCpuMode
-DeliveryPatches.Acquire	renderIdleWait,frameStartGate,presentPacing,cursorLatch,driveLookSmooth,bakeBudgetAdaptive
+DeliveryPatches.Acquire	renderIdleWait,frameStartGate,vblankLockFrame,presentPacing,cursorLatch,driveLookSmooth,bakeBudgetAdaptive
 DeliveryPatches.ContextWake	renderIdleWait
 DeliveryPatches.CursorRecord	cursorLatch
 DeliveryPatches.DisplayModeSet	borderlessFullscreen,glCounters
@@ -357,7 +357,7 @@ WorldPatches.IngameEnter	lightingFps
 WorldPatches.LightInfoStamp	lightInfoOncePerFrame
 WorldPatches.OccluderReplay	cutawayFast
 WorldPatches.PointsOfInterest	gridStackInterval
-WorldPatches.RainDraw	rainTiles
+WorldPatches.RainDraw	rainTiles,rainTilesInstanced
 WorldPatches.RainRect	rainTiles
 WorldPatches.RainSplashes	rainSplashesFast
 WorldPatches.RainStart	rainTiles

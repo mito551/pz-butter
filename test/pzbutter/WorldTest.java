@@ -45,6 +45,7 @@ final class WorldTest {
         maskIdleOnlyWithoutWeather();
         // Plan 26 (rainTiles)
         rainGridMatchesStockMath();
+        rainInstancedMatchesCopies();
         rainExpandCopiesPerVisibleCell();
         rainRotatedStreakCullsLikeStock();
         rainHiddenEverywhere();
@@ -104,6 +105,33 @@ final class WorldTest {
         assert java.util.Arrays.equals(RainTiles.grid(1920, 1080, 512, 512, 100.7f, -30.2f), new int[] {5, 4, -100, -482});
         assert java.util.Arrays.equals(RainTiles.grid(1920, 1080, 512, 512, 0f, 0f), new int[] {5, 4, 0, 0});
         assert java.util.Arrays.equals(RainTiles.grid(500, 500, 512, 512, 600f, -600f), new int[] {2, 2, -88, -424});   // 500/512 is 0 before the ceil
+    }
+
+    /** The instanced draw's quads and origins are the stage-1 copies: every copy expandEntry makes is the template moved by one instance origin. */
+    static void rainInstancedMatchesCopies() {
+        java.nio.ByteBuffer b = rainBuf(4096, rainQuad(10, 10));
+        float[] v = new float[32];
+        RainInstanced.quad(b, 0, 0.25f, 0.5f, 0.75f, 1f, v, 0);
+        float[] q = rainQuad(10, 10);
+        for (int k = 0; k < 4; k++) {
+            assert v[8 * k] == q[2 * k] && v[8 * k + 1] == q[2 * k + 1] : "position of vertex " + k;
+            assert v[8 * k + 4] == q[8] && v[8 * k + 7] == q[11] : "colour of vertex " + k;
+        }
+        assert v[2] == 0.25f && v[3] == 0.5f && v[10] == 0.75f && v[11] == 0.5f && v[18] == 0.75f && v[19] == 1f && v[26] == 0.25f && v[27] == 1f : "uv corners as the drawer's addQuad passes them";
+        int[] grid = RainTiles.grid(1920, 1080, 512, 512, 100.7f, -30.2f), o = new int[2];
+        java.util.Set<String> origins = new java.util.HashSet<>();
+        for (int id = 0; id < RainInstanced.instances(grid[0], grid[1]); id++) {
+            RainInstanced.origin(id, grid[0], grid[2], grid[3], 512, 512, o);
+            origins.add(o[0] + "," + o[1]);
+        }
+        assert origins.size() == (grid[0] + 1) * (grid[1] + 1) : "every instance has its own origin";
+        java.nio.ByteBuffer c = rainBuf(1 << 16, rainQuad(300f, 200f));
+        java.util.ArrayList<Integer> added = new java.util.ArrayList<>();
+        int end = RainTiles.expandEntry(c, 0, 48, grid, 512, 512, 1920, 1080, added::add);
+        for (int pos = 0; pos < end; pos += 48) {
+            float dx = c.getFloat(pos) - 300f, dy = c.getFloat(pos + 4) - 200f;   // first vertex of the template is (300, 200) in rainQuad(300, 200)
+            assert origins.contains((int) dx + "," + (int) dy) : "a stage-1 copy at " + dx + "," + dy + " is not an instance origin";
+        }
     }
 
     static void rainExpandCopiesPerVisibleCell() {

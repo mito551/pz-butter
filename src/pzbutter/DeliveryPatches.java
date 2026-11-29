@@ -323,11 +323,11 @@ public final class DeliveryPatches {
         if (GpuQueue.guard.on) try { GpuQueue.beforeSwap(); } catch (Throwable t) { GpuQueue.guard.fail(t); }
         if (AtlasBatch.flushOn) AtlasBatch.settle();
         if (SwapHold.guard.on) holdSwap();
-        if (VblankLock.frameGuard.on && VblankLock.releaseNs > 0) {   // release -> here is what the frame lock has to leave before the flip
+        if (VblankLock.frameGuard.on && VblankLock.releaseNs > 0) try {   // release -> here is what the frame lock has to leave before the flip
             long p95 = VblankLock.releaseLearner.add(System.nanoTime() - VblankLock.releaseNs, -1);   // -1 until 20 are seen
             if (p95 > 0) VblankLock.releaseWindowNs = p95 + VblankLock.FRAME_MARGIN_NS;
             VblankLock.releaseNs = 0;
-        }
+        } catch (Throwable t) { VblankLock.frameGuard.fail(t); }
         if (VblankLock.guard.on) vblankWait();
         if (!PresentLog.guard.on) return;
         try { PresentLog.swapStart(); } catch (Throwable t) { PresentLog.guard.fail(t); }
@@ -493,6 +493,7 @@ public final class DeliveryPatches {
             if (Vrr.guard.on && refreshCount++ % 5 == 0) {
                 Vrr.update(Caps.monitorRect, Caps.refreshHz);
                 applyFullscreenWindow(Core.getInstance().isFullScreen());
+                replaceOffOrigin();
             }
         } catch (Throwable t) { Caps.guard.fail(t); }
     }
@@ -506,8 +507,24 @@ public final class DeliveryPatches {
     public static void onDisplayModeSet(boolean fullscreen) {
         if (GlCounts.guard.on) GlPatches.onInvalidate();
         if (!Vrr.guard.on) return;
+        try {
+            boolean wanted = Vrr.wantFullscreenWindow(Vrr.fullscreenWindow, Vrr.active(), Display.isBorderlessWindow(), fullscreen);
+            if (Vrr.wantDetach(Vrr.fullscreenWindowApplied, wanted)) detachFullscreenWindow();   // a mode change: back to a plain window first
+        } catch (Throwable t) { Vrr.guard.fail(t); }
         Vrr.fullscreenWindowApplied = false;
+        bypassSet = false;
         applyFullscreenWindow(fullscreen);
+    }
+
+    private static final int[] savedRect = new int[4];
+    private static boolean bypassSet;
+
+    private static void detachFullscreenWindow() {
+        long w = Display.getWindow();
+        GLFW.glfwSetWindowMonitor(w, 0L, savedRect[0], savedRect[1], savedRect[2], savedRect[3], GLFW.GLFW_DONT_CARE);
+        GLFW.glfwSetWindowAttrib(w, GLFW.GLFW_AUTO_ICONIFY, GLFW.GLFW_TRUE);
+        Vrr.fullscreenWindowApplied = false;
+        Log.say("borderlessFullscreen: the window is a plain window again");
     }
 
     private static void applyFullscreenWindow(boolean fullscreen) {
@@ -519,9 +536,31 @@ public final class DeliveryPatches {
             if (v == null) return;
             // a GLFW fullscreen window iconifies on focus loss by default; a borderless window must not
             GLFW.glfwSetWindowAttrib(Display.getWindow(), GLFW.GLFW_AUTO_ICONIFY, GLFW.GLFW_FALSE);
+            if (Settings.flag("borderlessBypass") && GLFW.glfwGetPlatform() == GLFW.GLFW_PLATFORM_X11) {   // F7 Beat: no mode switch, only the hint
+                if (!bypassSet) {
+                    bypassSet = X11Hint.setBypass(GLFWNativeX11.glfwGetX11Display(), GLFWNativeX11.glfwGetX11Window(Display.getWindow()), true);
+                    Log.say(bypassSet ? "borderlessFullscreen: compositor bypass hint set, the window stays a plain borderless window" : "borderlessFullscreen: the bypass hint could not be set");
+                }
+                return;
+            }
+            int[] x = new int[1], y = new int[1], ww = new int[1], hh = new int[1];
+            GLFW.glfwGetWindowPos(Display.getWindow(), x, y);
+            GLFW.glfwGetWindowSize(Display.getWindow(), ww, hh);
+            savedRect[0] = x[0]; savedRect[1] = y[0]; savedRect[2] = ww[0]; savedRect[3] = hh[0];
             GLFW.glfwSetWindowMonitor(Display.getWindow(), m, 0, 0, v.width(), v.height(), v.refreshRate());
             Vrr.fullscreenWindowApplied = true;
             Log.say("borderlessFullscreen: fullscreen window at " + v.width() + "x" + v.height() + "@" + v.refreshRate());
+        } catch (Throwable t) { Vrr.guard.fail(t); }
+    }
+
+    /** A borderless window the desktop moved off its monitor's origin goes back to it (rate-limited by updateRefresh's second). */
+    private static void replaceOffOrigin() {
+        try {
+            if (!Vrr.guard.on || Vrr.fullscreenWindowApplied || !Display.isBorderlessWindow() || Caps.monitorRect == null) return;
+            int[] x = new int[1], y = new int[1];
+            GLFW.glfwGetWindowPos(Display.getWindow(), x, y);
+            int[] r = Caps.monitorRect;
+            if (Vrr.offOrigin(x[0], y[0], r[0], r[1])) GLFW.glfwSetWindowPos(Display.getWindow(), r[0], r[1]);
         } catch (Throwable t) { Vrr.guard.fail(t); }
     }
 

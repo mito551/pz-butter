@@ -349,8 +349,22 @@ public final class WorldPatches {
     /** WeatherParticleDrawer.render entry (render thread): expand the packed template. */
     public static void onRainDraw(Object self) {
         if (!rainGuard.on) return;
-        try { RainTiles.draw(self); }
+        try {
+            if (RainInstanced.guard.on) {
+                var c = RainTiles.take(self);
+                if (c != null && RainInstanced.prepare(self, c)) return;
+                if (c != null) RainTiles.cells.put(self, c);   // stage 1 expands its copies as before
+            }
+            RainTiles.draw(self);
+        }
         catch (Throwable t) { rainGuard.fail(t); }
+    }
+
+    /** WeatherParticleDrawer.render exit (render thread): the instanced draw. */
+    public static void onRainDrawEnd(Object self) {
+        if (!RainInstanced.guard.on) return;
+        try { RainInstanced.draw(self); }
+        catch (Throwable t) { RainInstanced.guard.fail(t); }
     }
 
     @Patch(className = "zombie.iso.weather.fx.ParticleRectangle", methodName = "render")
@@ -368,9 +382,11 @@ public final class WorldPatches {
     }
 
     @Patch(className = "zombie.iso.weather.fx.WeatherParticleDrawer", methodName = "render")
-    @Uses({"rainTiles"})
+    @Uses({"rainTiles", "rainTilesInstanced"})
     public static class RainDraw {
         @Patch.OnEnter
         public static void enter(@Patch.This Object self) { onRainDraw(self); }
+        @Patch.OnExit
+        public static void exit(@Patch.This Object self) { onRainDrawEnd(self); }
     }
 }
