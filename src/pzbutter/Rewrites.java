@@ -120,6 +120,7 @@ final class Rewrites {
         ALL.add(new R("entityUpdateParallel", "zombie/Lua/LuaEventManager", false, PipeRewrites::eventCapture));
         ALL.add(new R("luaListenerGate", PipeRewrites.EVENTS, false, ListenerGate::rewrite));   // after the capture, so it comes first
         ALL.add(new R("luaErrorThrottle", LuaErrorThrottle.THREAD, false, LuaErrorThrottle::rewriteThread));
+        ALL.add(new R("devLuaOpCensus", LuaErrorThrottle.THREAD, false, LuaOpCensus::rewrite));
         ALL.add(new R("scriptParserParallel", ScriptPrep.MANAGER, false, ScriptPrep::rewrite));
         ALL.add(new R("lazyPose", LazyPose.TRACK, true, LazyPose::rewrite));
         ALL.add(new R("shadowPrep", "zombie/characters/IsoGameCharacter", false, ShadowPrep::rewrite));

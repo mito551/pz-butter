@@ -68,6 +68,7 @@ public final class SelfTest {
         ListenerGateTest.run();
         LuaLoadGateTest.run();
         LuaErrorThrottleTest.run();
+        LuaOpCensusTest.run();
         MapGateTest.run();
         WovenJarTest.run();
         GpuSliceTest.run();
