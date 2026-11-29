@@ -66,6 +66,11 @@ final class ActionBatchTest {
         assert pure.contains("attackoutcome") : "a plain read, looked up by the slot's key";
         // plain field getters declared outside the registering class: in game they bailed the evaluation (bonfloor most of all)
         assert pure.contains("bonfloor") && pure.contains("bknockeddown") : "two field reads";
+        for (String k : new String[] {"bmovingnetwork", "idle", "realstate", "reanimatetimer", "previousstate", "stateeventdelaytimer", "bbeinggrappled", "sharedgrappleanimnode"})
+            assert pure.contains(k) : "traced: writes nothing: " + k;
+        // the transition-rule values whose reading writes game data: the evaluation must keep bailing on these
+        for (String k : new String[] {"activeanimfinishing", "battack", "beatbodytarget", "bgetupfromcrawl", "bhastarget", "blunge", "bthump", "bundervehicle", "isfacingtarget", "turndirection"})
+            assert !pure.contains(k) : "reading it writes: " + k;
         for (String k : pure) assert k.equals(k.toLowerCase(java.util.Locale.ROOT).trim()) : "not a slot key: " + k;
         assert !pure.contains("bhastarget") && !pure.contains("shouldsprint") : "the two that set the target stay refused";
     }

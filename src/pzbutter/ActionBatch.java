@@ -119,13 +119,15 @@ public final class ActionBatch {
             out.clear();
         }
         out.removeAll(impure);
-        if (!out.isEmpty()) out.addAll(FIELD_READS);   // empty = classification failed: nothing counts as pure
+        if (!out.isEmpty()) out.addAll(TRACED_READS);   // empty = classification failed: nothing counts as pure
         pure = out;
         return out;
     }
 
-    /** Getters the check cannot follow into the superclass; each only returns a field (traced through the bytecode 2026-11-29). */
-    private static final java.util.List<String> FIELD_READS = java.util.List.of("bonfloor", "bknockeddown");
+    /** Getters the check refuses although every call they make writes nothing (traced through the bytecode 2026-11-29; mostly
+     * methods the check cannot follow into another class). The values of the zombie transition rules that do write stay refused. */
+    private static final java.util.List<String> TRACED_READS = java.util.List.of("bonfloor", "bknockeddown", "bmovingnetwork", "idle",
+        "realstate", "reanimatetimer", "previousstate", "stateeventdelaytimer", "bbeinggrappled", "sharedgrappleanimnode");
 
     static void pureForTest(Set<String> p) { pure = p; }
 
