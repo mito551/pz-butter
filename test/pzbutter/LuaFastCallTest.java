@@ -1,0 +1,137 @@
+package pzbutter;
+
+import java.lang.reflect.Method;
+import java.util.HashMap;
+
+import se.krka.kahlua.converter.KahluaConverterManager;
+import se.krka.kahlua.integration.LuaCaller;
+import se.krka.kahlua.integration.expose.LuaJavaClassExposer;
+import se.krka.kahlua.integration.expose.LuaJavaInvoker;
+import se.krka.kahlua.j2se.J2SEPlatform;
+import se.krka.kahlua.j2se.KahluaTableImpl;
+import se.krka.kahlua.luaj.compiler.LuaCompiler;
+import se.krka.kahlua.vm.JavaFunction;
+import se.krka.kahlua.vm.KahluaTable;
+import se.krka.kahlua.vm.KahluaThread;
+import se.krka.kahlua.vm.LuaCallFrame;
+
+/** Plan 33 G3: luaJavaFast. Real invokers of the real exposer; the same Lua source runs on a stock environment and on one whose functions go through LuaFastCall. */
+final class LuaFastCallTest {
+    private LuaFastCallTest() {}
+
+    public static final class Probe {
+        public int total;
+        public int bump(int d) { total += d; return total; }
+        public void poke() { total++; }
+        public static int add(int a, int b) { return a + b; }
+        public static double half(double d) { return d / 2; }
+        public static String cat(String a, Object o) { return a + "|" + o; }
+        public static String none() { return null; }
+        public static boolean flag(boolean b) { return !b; }
+        public static int boom(int x) { throw new IllegalStateException("boom"); }
+        public static String many(String... xs) { return String.valueOf(xs.length); }
+    }
+
+    static int hits;
+
+    static final class Env {
+        final KahluaTableImpl env = new KahluaTableImpl(new HashMap<>());
+        final KahluaThread kt = new KahluaThread(J2SEPlatform.getInstance(), env);
+        final KahluaConverterManager converters = new KahluaConverterManager();
+        final LuaCaller caller;
+        final LuaJavaClassExposer exposer;
+
+        Env(boolean fast) throws Exception {
+            zombie.Lua.KahluaNumberConverter.install(converters);   // the game's number rules: a Lua double into an int parameter
+            zombie.Lua.LuaManager.thread = kt;                      // stock's error path reads it
+            zombie.ui.UIManager.defaultthread = kt;                 // and so does the logging of a thrown Java method
+            caller = new LuaCaller(converters);
+            exposer = new LuaJavaClassExposer(converters, J2SEPlatform.getInstance(), env);
+            kt.debugOwnerThread = Thread.currentThread();
+            Probe p = new Probe();
+            env.rawset("p", p);
+            KahluaTable self = new KahluaTableImpl(new HashMap<>());   // methods with a self argument: S.bump(p, 3)
+            env.rawset("S", self);
+            exposer.exposeMethod(Probe.class, find("bump"), self);
+            exposer.exposeMethod(Probe.class, find("poke"), self);
+            KahluaTable t = new KahluaTableImpl(new HashMap<>());
+            env.rawset("P", t);
+            for (String name : new String[] { "add", "half", "cat", "none", "flag", "boom", "many" })
+                exposer.exposeGlobalClassFunction(t, Probe.class, find(name), name);
+            if (!fast) return;
+            for (String name : new String[] { "add", "half", "cat", "none", "flag", "boom", "many" }) wrap(t, name);
+            wrap(self, "bump");
+            wrap(self, "poke");
+        }
+
+        static Method find(String name) {
+            for (Method m : Probe.class.getMethods()) if (m.getName().equals(name) && m.getDeclaringClass() == Probe.class) return m;
+            throw new AssertionError(name);
+        }
+
+        void wrap(KahluaTable t, String key) {
+            Object f = t.rawget(key);
+            if (!(f instanceof LuaJavaInvoker inv)) return;   // an overload set or a vararg stays stock
+            t.rawset(key, (JavaFunction) (LuaCallFrame fr, int n) -> {
+                int r = LuaFastCall.fast(inv, fr, n);
+                if (r >= 0) { hits++; return r; }
+                return inv.call(fr, n);
+            });
+        }
+
+        /** The ok flag and values of a chunk, as one string. */
+        String run(String src) throws Exception {
+            Object[] r = caller.pcall(kt, LuaCompiler.loadstring(src, "t", env), new Object[0]);
+            StringBuilder b = new StringBuilder();
+            for (int i = 0; i < r.length; i++) {
+                if (i == 1 && Boolean.FALSE.equals(r[0])) { b.append("error"); continue; }   // the text of an error carries a frame trace
+                b.append(r[i]).append(';');
+            }
+            return b.toString();
+        }
+    }
+
+    static void run() throws Exception {
+        Env stock, fast;
+        try { stock = new Env(false); fast = new Env(true); }
+        catch (Throwable t) { System.out.println("[test] LuaFastCall: game class init failed, skipped: " + t); if (System.getProperty("pzb.trace") != null) t.printStackTrace(); return; }
+        boolean was = LuaFastCall.guard.on;
+        LuaFastCall.guard.on = true;
+        LuaFastCall.reset();
+        try {
+            String[] chunks = {
+                "local s = 0; for i = 1, 200 do s = s + P.add(i, 2) end; return s",
+                "local s = 0; for i = 1, 200 do s = s + P.half(i) end; return s",
+                "local s = ''; for i = 1, 100 do s = P.cat('a', i) end; return s",
+                "local s = ''; for i = 1, 100 do s = P.cat('a', nil) end; return s",
+                "local s = ''; for i = 1, 100 do s = P.cat('a', 2.5) end; return s",
+                "local x; for i = 1, 100 do x = P.none() end; return x",
+                "local x; for i = 1, 100 do x = P.flag(i % 2 == 0) end; return x",
+                "local x; for i = 1, 100 do x = P.boom(i) end; return 'survived'",
+                "local x; for i = 1, 100 do x = S.bump(p, 3) end; return x, p.total",
+                "for i = 1, 100 do S.poke(p) end; return p.total",
+                "local x; for i = 1, 100 do x = P.add(i, 2.7) end; return x",
+                "local ok = 0; for i = 1, 100 do if pcall(P.add, 1) then ok = ok + 1 end end; return ok",
+                "local ok = 0; for i = 1, 100 do if pcall(P.add, 1, 2, 3) then ok = ok + 1 end end; return ok",
+                "local ok = 0; for i = 1, 100 do if pcall(P.add, 'x', 2) then ok = ok + 1 end end; return ok",
+                "local ok = 0; for i = 1, 100 do if pcall(P.add, nil, 2) then ok = ok + 1 end end; return ok",
+                "local ok = 0; for i = 1, 100 do if pcall(S.bump, 1, 2) then ok = ok + 1 end end; return ok",
+                "local ok = 0; for i = 1, 100 do if pcall(S.bump, nil, 2) then ok = ok + 1 end end; return ok",
+                "local ok = 0; for i = 1, 100 do if pcall(S.bump, p) then ok = ok + 1 end end; return ok",
+                "return P.many('a', 'b')",
+            };
+            for (String c : chunks) {
+                String want = stock.run(c);
+                int before = hits;
+                String got = fast.run(c);
+                assert want.equals(got) : "differs from stock for [" + c + "]: stock " + want + " fast " + got;
+            }
+            assert hits > 300 : "the covered shapes took the fast path: " + hits;
+            // off: every call is stock's
+            LuaFastCall.guard.on = false;
+            int before = hits;
+            fast.run("local s = 0; for i = 1, 200 do s = s + P.add(i, 2) end; return s");
+            assert hits == before : "off is stock";
+        } finally { LuaFastCall.guard.on = was; LuaFastCall.reset(); }
+    }
+}

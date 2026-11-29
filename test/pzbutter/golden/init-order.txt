@@ -73,6 +73,7 @@ SceneDriver
 RuntimePatches
 Cores
 CoreIsolate
+LuaFastCall
 GpuPatches
 GpuPatches.initBindCache
 GpuPatches.initUc

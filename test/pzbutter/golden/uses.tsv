@@ -178,6 +178,7 @@ LogPatches.Writeln	logDedupe,quietLog
 LuaPatches.BodyLocation	bodyLocationOnce
 LuaPatches.Call	luaBudget,luaSkipEmpty,luaTiming,luaWorkerGate,luaAdvise,luaTickHz,luaZombieLod,mod:PZButter_Mods.damnlib
 LuaPatches.CallInvoker	luaCallInvoker
+LuaPatches.FastCall	luaJavaFast
 LuaPatches.DebugBp	luaBreakpointSkip
 LuaPatches.FileInput	luaFileWriteThrottle
 LuaPatches.FileOutput	luaFileWriteThrottle

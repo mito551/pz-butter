@@ -1099,4 +1099,24 @@ public final class LuaPatches {
             }
         }
     }
+
+    // luaJavaFast (Plan 33 G3): the call of a covered invoker without the pooled argument and return objects; see LuaFastCall.
+    @Patch(className = "se.krka.kahlua.integration.expose.LuaJavaInvoker", methodName = "call", strictMatch = true)
+    @Uses({"luaJavaFast"})
+    public static class FastCall {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.This se.krka.kahlua.integration.expose.LuaJavaInvoker self, @Patch.Argument(0) se.krka.kahlua.vm.LuaCallFrame f,
+                                    @Patch.Argument(1) int n, @Patch.Local("v") Object v) {
+            if (!LuaFastCall.guard.on) return false;
+            int r = LuaFastCall.fast(self, f, n);
+            if (r < 0) return false;
+            v = r;
+            return true;
+        }
+
+        @Patch.OnExit
+        public static void exit(@Patch.Return(readOnly = false) int ret, @Patch.Local("v") Object v) {
+            if (v != null) ret = (Integer) v;
+        }
+    }
 }

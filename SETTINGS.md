@@ -285,6 +285,7 @@ These keys act only on a multiplayer client; on a server they stay off.
 | `kahluaTableAlloc` | Lua table constructors build tables whose backing store is pre-sized, so the usual first growth step is gone; iteration order is unchanged. Off by default. |
 | `luaRequireIndex` | The Lua require list answers `contains` from a name hash rebuilt when a change of the list shows up in its size. Off by default. |
 | `luaCallInvoker` | Java methods Lua has called 64 times run through a MethodHandle instead of reflection; the arguments, return values and the logged-throw behaviour stay the same. Off by default. |
+| `luaJavaFast` | `false` by default. a Lua call of a Java method that has run 64 times skips the pooled argument and return objects (plain methods only: fixed arity, as many Lua arguments as parameters); arguments are checked and converted as stock does, and anything stock would report runs stock. |
 | `translatorPlainText` | Translations with no percent sign and no arguments are returned as is; the formatter (and its allocation) only runs for texts that use it. Off by default. |
 | `uiElementUpdateSkip` | An invisible UI element with no children runs no update tick of its own or of Lua (its children still update). Off by default. |
 | `glBufferBindCache` | Ignored (dead code). The bind cache faulted the GPU with persistentVbo on (Xid 13, 2026-11-16) and measured about 12 % slower; it is parked until the bind it skips wrongly is found. |
