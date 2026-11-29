@@ -16,6 +16,26 @@ final class JoinStepsTest {
         fittingChunkNotSplit();
         chunkRewrites();
         slackProducer();
+        phaseCosts();
+    }
+
+    /** Plan 33 E6: the rest of a parked chunk is its unfinished current phase plus the later phases, from learned phase costs. */
+    static void phaseCosts() {
+        JoinSteps.reset();
+        JoinSteps.phaseNs[0] = 100; JoinSteps.phaseNs[1] = 300; JoinSteps.phaseNs[2] = 50;
+        var p = new JoinSteps.Parked();
+        p.state = 0; p.phase[0] = 40;
+        assert JoinSteps.restNs(p) == 60 + 300 + 50 : "parked in phase 0: its rest and both later phases";
+        p.state = 1; p.phase[1] = 500;
+        assert JoinSteps.restNs(p) == 0 + 50 : "past the learned cost of its phase: nothing left of it, the later phase still counts";
+        p.state = 2; p.phase[2] = 10;
+        assert JoinSteps.restNs(p) == 40;
+        var q = new JoinSteps.Parked();
+        JoinSteps.reset();
+        JoinSteps.chunkNs = 900;
+        assert JoinSteps.restNs(q) == 900 : "nothing learned: the whole-chunk estimate";
+        assert JoinSteps.phaseOf(7) == 2 && JoinSteps.phaseOf(-1) == 0;
+        JoinSteps.reset();
     }
 
     /** Plan 33 E6: a parked chunk is slack work; its steps finish it with the stock result, and under a cap the frame spends only the minimum. */

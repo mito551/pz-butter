@@ -28,6 +28,9 @@ public final class JoinSteps {
     static int drainMs = 500, maxFramePct = 25;
     /** What a chunk that had to park costs in all; the recent time from one frame() to the next. */
     static long chunkNs, frameNs;
+    static final int PHASES = 3;
+    /** What each phase of a joined chunk costs, learned from the chunks that had to park (the ledger's pre, square walk and loot phases). */
+    static final long[] phaseNs = new long[PHASES];
     private static long lastFrameNs, runStartNs, lastFrameNo;
     private static boolean unsplit;
 
@@ -67,8 +70,10 @@ public final class JoinSteps {
         if (order.isEmpty()) waitingSince = -1;
     }
 
-    private static final class Parked {
+    static final class Parked {
         int state; Object[] saved; boolean active; long spentNs;
+        /** Time spent in the runs that started at each anchor (0 = the method start, 1 and 2 = the two square walks). */
+        final long[] phase = new long[PHASES];
     }
 
     private static final IdentityHashMap<Object, Parked> parked = new IdentityHashMap<>();
@@ -133,6 +138,7 @@ public final class JoinSteps {
     public static void park(Object c, int state, Object[] saved) {
         Parked p = parked.get(c);
         if (p == null) { p = new Parked(); parked.put(c, p); order.addLast(c); }
+        if (runChunk == c) p.phase[phaseOf(p.state)] += clock.getAsLong() - runStartNs;
         p.state = state; p.saved = saved; p.active = false;
         SlackWork.register(SLACK);
         if (waitingSince < 0) waitingSince = SlackWork.frame();
@@ -189,7 +195,8 @@ public final class JoinSteps {
             running = null;
         }
         if (p.active) {   // the method ran to its end (or threw): the chunk is joined
-            if (runChunk == c) p.spentNs += clock.getAsLong() - runStartNs;
+            if (runChunk == c) { long ran = clock.getAsLong() - runStartNs; p.spentNs += ran; p.phase[phaseOf(p.state)] += ran; }
+            learnPhases(p);
             chunkNs = chunkNs == 0 ? p.spentNs : Reflex.ewma(chunkNs, p.spentNs);
             parked.remove(c);
             order.remove(c);
@@ -197,10 +204,23 @@ public final class JoinSteps {
         }
     }
 
+    static int phaseOf(int state) { return Math.max(0, Math.min(PHASES - 1, state)); }
+
+    private static void learnPhases(Parked p) {
+        for (int k = 0; k < PHASES; k++) if (p.phase[k] > 0) phaseNs[k] = phaseNs[k] == 0 ? p.phase[k] : Reflex.ewma(phaseNs[k], p.phase[k]);
+    }
+
+    /** What a chunk parked at p.state still has to do: the rest of its current phase and every later phase, from the learned costs. */
+    static long restNs(Parked p) {
+        long ns = 0;
+        for (int k = phaseOf(p.state); k < PHASES; k++) ns += k == phaseOf(p.state) ? Math.max(0, phaseNs[k] - p.phase[k]) : phaseNs[k];
+        return ns > 0 ? ns : Math.max(0, chunkNs - p.spentNs);   // no phase learned yet: the whole-chunk estimate
+    }
+
     /** The cost of what waits: the rest of each parked chunk, and a whole chunk for each queued one. */
     private static long backlogNs(int queuedChunks) {
         long ns = queuedChunks * chunkNs;
-        for (Parked p : parked.values()) ns += Math.max(0, chunkNs - p.spentNs);
+        for (Parked p : parked.values()) ns += restNs(p);
         return ns;
     }
 
@@ -240,7 +260,7 @@ public final class JoinSteps {
     /** World exit: the parked chunks are dropped with the world. */
     static void reset() {
         parked.clear(); order.clear(); running = null; runChunk = null; deferring = false; main = null;
-        chunkNs = frameNs = lastFrameNs = 0; unsplit = false; waitingSince = -1;
+        chunkNs = frameNs = lastFrameNs = 0; unsplit = false; waitingSince = -1; java.util.Arrays.fill(phaseNs, 0);
     }
 
     static int parkedCount() { return parked.size(); }
