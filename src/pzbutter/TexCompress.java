@@ -16,6 +16,7 @@ public final class TexCompress {
     private TexCompress() {}
 
     public static final Guard guard = new Guard("texCompress");
+    private static final int BC3_FORMAT = 0x83F3;   // GL_COMPRESSED_RGBA_S3TC_DXT5_EXT
     /**
      * The upload can take the blocks, decided at the first generateHwId (render thread) by {@link #decideReady}: the rewrite is in,
      * the GPU has S3TC, and the driver itself stores GL_COMPRESSED_RGBA as S3TC. false: nothing is encoded.
@@ -70,6 +71,11 @@ public final class TexCompress {
         int getError();
         /** The internal format the driver gives a 4x4 GL_COMPRESSED_RGBA texture (GL context current). */
         int probeCompressedFormat();
+        // texCompressDiskCache's three; the defaults read nothing back
+        default int getTexLevelParameteri(int target, int level, int name) { return 0; }
+        /** The level's compressed bytes into out (position to limit). False when they cannot be read. */
+        default boolean getCompressedTexImage(int target, int level, ByteBuffer out) { return false; }
+        default String getString(int name) { return ""; }
     }
     static final Gl REAL_GL = new Gl() {
         public void texImage2D(int target, int level, int internalformat, int w, int h, int border, int format, int type, ByteBuffer pixels) {
@@ -79,6 +85,14 @@ public final class TexCompress {
             org.lwjgl.opengl.GL13.glCompressedTexImage2D(target, level, internalformat, w, h, border, pixels);
         }
         public int getError() { return org.lwjgl.opengl.GL11.glGetError(); }
+        @Override public int getTexLevelParameteri(int target, int level, int name) { return org.lwjgl.opengl.GL11.glGetTexLevelParameteri(target, level, name); }
+        @Override public boolean getCompressedTexImage(int target, int level, ByteBuffer out) {
+            // with a pack buffer bound the call would write into that buffer, taking the address as an offset
+            if (org.lwjgl.opengl.GL11.glGetInteger(0x88ED) != 0) return false;   // GL_PIXEL_PACK_BUFFER_BINDING
+            org.lwjgl.opengl.GL13.glGetCompressedTexImage(target, level, out);
+            return true;
+        }
+        @Override public String getString(int name) { return String.valueOf(org.lwjgl.opengl.GL11.glGetString(name)); }
         public int probeCompressedFormat() {
             int prev = org.lwjgl.opengl.GL11.glGetInteger(0x8069);   // GL_TEXTURE_BINDING_2D
             int t = org.lwjgl.opengl.GL11.glGenTextures();
@@ -121,6 +135,12 @@ public final class TexCompress {
         encode(ret, packMips(flags));
     }
 
+    /** The same exit, for texCompressDiskCache's driver store: only a pack page with the compression flag is uploaded compressed. */
+    public static void onPackDecoded(Object task, Object ret) {
+        int flags = reflectFlags(task);
+        if ((flags & 4) != 0) TexDiskCache.prepare(ret, packMips(flags));
+    }
+
     /**
      * generateHwId's mip path is flags 64 and not 16 (and its argument, true for decoded data); call() ran initMipMaps for flags
      * 64 (@44-55), so those levels and the premultiplied base are final. Without 64 the base is raw and stays so on the no-mip path.
@@ -128,9 +148,11 @@ public final class TexCompress {
     static boolean packMips(int flags) { return (flags & 64) != 0 && (flags & 16) == 0; }
 
     /** OnExit of FileTask_LoadImageData.call(): ret is the ImageData. */
-    public static void onImageExit(Object ret) {
+    public static void onImageExit(Object ret, boolean mips) {
         if (!wouldCompressImage()) return;
-        encode(ret, false);   // raw base; the TextureID's flags are known only at upload, where onGenerateEnter checks the path
+        // mips: mipsOnLoader built the chain, so its levels are final. Else the raw base: the TextureID's flags are known only
+        // at upload, where onGenerateEnter checks the path.
+        encode(ret, mips);
     }
 
     private static int reflectFlags(Object task) {
@@ -162,9 +184,22 @@ public final class TexCompress {
                 dup.get(src, 0, n);
                 int size = Bc3.encodedSize(w, h);
                 if (dst == null || dst.length < size) dst = new byte[size];
-                Bc3.encodeTo(src, w, h, dst);
                 ByteBuffer bc3 = ByteBuffer.allocateDirect(size).order(java.nio.ByteOrder.LITTLE_ENDIAN);
-                bc3.put(dst, 0, size).flip();
+                TexDiskCache.Key key = null;
+                ByteBuffer cached = null;
+                if (TexDiskCache.guard.on) {
+                    key = TexDiskCache.Key.of(ByteBuffer.wrap(src, 0, n), w, h, i);
+                    cached = TexDiskCache.bc3.lookup(key);
+                    if (cached != null && cached.remaining() != size) cached = null;
+                    (cached != null ? TexDiskCache.bc3Hits : TexDiskCache.bc3Misses).incrementAndGet();
+                }
+                if (cached != null) {
+                    bc3.put(cached).flip();
+                } else {
+                    Bc3.encodeTo(src, w, h, dst);
+                    bc3.put(dst, 0, size).flip();
+                    if (key != null) TexDiskCache.bc3.put(key, BC3_FORMAT, bc3);
+                }
                 levels[i] = new Level(rgba, w, h, bc3);
             }
             encoded.put(imageData, new Entry(levels, mips));
@@ -302,7 +337,7 @@ public final class TexCompress {
         } catch (Throwable t) {
             guard.fail(t);
         }
-        if (stock) gl.texImage2D(target, level, internalFormat, w, h, border, format, type, pixels);
+        if (stock) TexDiskCache.upload(gl, target, level, internalFormat, w, h, border, format, type, pixels);
     }
 
     /** OnEnter of ImageData.dispose(): drop the entry (and its BC3 buffers). */

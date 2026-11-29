@@ -36,6 +36,10 @@ final class BootFastTest {
         preloadFourNames();
         preloadFailureLoggedContinues();
         joinWithoutStartReturns();
+        animalSetsSkipsCore();
+        animalSetsNullDefs();
+        animalStartOnce();
+        animalJoinWaits();
         depthMapsNoDoubleDecode();
         depthMapsRewrite();
         tilePacksSameOrder();
@@ -137,7 +141,7 @@ final class BootFastTest {
         for (int i = 0; i < 100 && !java.nio.file.Files.exists(target); i++) Thread.sleep(10);
         assert java.nio.file.Files.exists(target) && java.nio.file.Files.size(target) == 3 && !java.nio.file.Files.exists(dir.resolve("x.clips.tmp"));
         assert BootFast.clipWrites.get() > before;
-        assert Thread.getAllStackTraces().keySet().stream().anyMatch(t -> t.getName().equals("PZButter-clip-writer") && t.isDaemon());
+        assert Thread.getAllStackTraces().keySet().stream().anyMatch(t -> t.getName().equals("PZButter-cache-writer") && t.isDaemon());
     }
 
     static void clipRewrite() {
@@ -551,6 +555,11 @@ final class BootFastTest {
         assert b != null && ZombieMemoTest.verified(b);
         byte[] c = BootRewrites.animSetJoin(FastTest.bytes(BootRewrites.GLS + ".class"), cl);
         assert c != null && ZombieMemoTest.verified(c);
+        for (String[] join : new String[][] {{"enter", "joinAnimSets"}, {"exit", "joinAnimalSets"}}) {
+            var first = java.lang.classfile.ClassFile.of().parse(c).methods().stream().filter(x -> x.methodName().equalsString(join[0]) && x.methodType().equalsString("()V"))
+                .findFirst().orElseThrow().code().orElseThrow().elementList().stream().filter(e -> e instanceof java.lang.classfile.Instruction).findFirst().orElseThrow();
+            assert first instanceof java.lang.classfile.instruction.InvokeInstruction i && i.name().equalsString(join[1]) : join[0] + " starts with " + first;
+        }
         byte[] d = BootRewrites.animSetLock(FastTest.bytes(BootRewrites.ANIMSET + ".class"), cl);
         assert d != null && ZombieMemoTest.verified(d);
         var m = java.lang.classfile.ClassFile.of().parse(d).methods().stream().filter(x -> x.methodName().equalsString("GetAnimationSet")).findFirst().orElseThrow();
@@ -576,6 +585,44 @@ final class BootFastTest {
         BootFast.startAnimSets(n -> { seen.add(n); if (n.equals("zombie")) throw new IllegalStateException("bad xml"); });
         BootFast.joinAnimSets();
         assert seen.size() == 4 : "a failing set does not stop the others: " + seen;
+    }
+
+    private static zombie.characters.animals.AnimalDefinitions animal(String set) {
+        var d = new zombie.characters.animals.AnimalDefinitions();
+        d.animset = set;
+        return d;
+    }
+
+    static void animalSetsSkipsCore() {
+        var defs = java.util.Arrays.asList(animal("cow"), animal("player"), animal("cow"), animal(""), animal(null), null, animal("chicken"));
+        var names = BootFast.animalSets(defs);
+        assert names.equals(java.util.List.of("cow", "chicken")) : names;
+    }
+
+    static void animalSetsNullDefs() {
+        assert BootFast.animalSets(null).isEmpty();
+    }
+
+    static void animalStartOnce() {
+        BootFast.resetAnimSets();
+        var seen = new java.util.concurrent.CopyOnWriteArrayList<String>();
+        BootFast.startAnimalSets(java.util.List.of(), n -> seen.add("an empty list must not use up the one start"));
+        BootFast.startAnimalSets(java.util.List.of("cow", "chicken"), n -> { seen.add(n); if (n.equals("cow")) throw new IllegalStateException("bad xml"); });
+        BootFast.startAnimalSets(java.util.List.of("pig"), n -> seen.add("second start must not run"));
+        BootFast.joinAnimalSets();
+        assert seen.equals(java.util.List.of("cow", "chicken")) : seen;
+    }
+
+    static void animalJoinWaits() {
+        BootFast.resetAnimSets();
+        BootFast.joinAnimalSets();
+        var done = new java.util.concurrent.atomic.AtomicInteger();
+        BootFast.startAnimalSets(java.util.List.of("cow"), n -> {
+            try { Thread.sleep(200); } catch (InterruptedException e) { throw new AssertionError(e); }
+            done.incrementAndGet();
+        });
+        BootFast.joinAnimalSets();
+        assert done.get() == 1 : "join returned before the load finished";
     }
 
     static void joinWithoutStartReturns() {

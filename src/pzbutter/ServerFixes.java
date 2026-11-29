@@ -103,7 +103,7 @@ public final class ServerFixes {
         Collections.addAll(names, "player", "player-vehicle", "zombie", "zombie-crawler");
         try {
             ArrayList<AnimalDefinitions> defs = AnimalDefinitions.getAnimalDefsArray();
-            if (defs != null) for (AnimalDefinitions d : defs) if (d != null && d.animset != null && !d.animset.isEmpty()) names.add(d.animset);
+            names.addAll(BootFast.animalSets(defs));
         } catch (Throwable t) {
             Log.say("serverPrewarm: no animal definitions: " + t);
         }

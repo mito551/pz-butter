@@ -156,7 +156,12 @@ row("JvmJson", JvmJson::init),
         row("LuaPatches.flags", () -> { LuaPatches.uiLuaFast = Settings.flag("uiLuaFast"); LuaPatches.modOptionsFast = Settings.flag("modOptionsFast"); }),
         row("LuaGlobals", LuaGlobals::init),
         row("DistributionInsert", DistributionInsert::init),
-        row("SquareDefer", SquareDefer::init));
+        row("SquareDefer", SquareDefer::init),
+        row("ChunkSave", () -> ChunkSave.guard.arm()),
+        row("PathCase", () -> PathCase.guard.arm()),
+        row("MeshFree", () -> MeshFree.guard.arm()),
+        row("LoaderMips", () -> LoaderMips.guard.arm()),
+        row("TexDiskCache", TexDiskCache::init));
 
     /** Runs one init; on a Throwable logs one line and switches off every guard this call turned on. */
     static boolean run(String name, Runnable init) {

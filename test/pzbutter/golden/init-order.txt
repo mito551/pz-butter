@@ -143,3 +143,8 @@ LuaPatches.flags
 LuaGlobals
 DistributionInsert
 SquareDefer
+ChunkSave
+PathCase
+MeshFree
+LoaderMips
+TexDiskCache

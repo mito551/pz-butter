@@ -141,6 +141,7 @@ GpuPatches.VboUnmap	persistentVbo,gpuStats
 HostPatches.Args	hostJvmArgs,hostZombieBuddy
 LightingPatches.VisionMemo	lightVisionOnce
 LightingPatches.VisionOnce	lightVisionOnce
+LoadPatches.AnimalDefinitionsLoad	preloadAnimSets
 LoadPatches.CheckBuildingAndRoomIDs	skipIdChecks
 LoadPatches.CheckVehiclesZones	loaderCpuFixes
 LoadPatches.CreateShader	shaderCache
@@ -148,11 +149,11 @@ LoadPatches.DFWAddDirectoryRecurse	modWatchAsync
 LoadPatches.DFWRegisterDir	modWatchAsync
 LoadPatches.DFWUpdate	modWatchAsync
 LoadPatches.FadeToBlack	noLoadFade
-LoadPatches.FileTaskLoadImageDataCall	texCompress
-LoadPatches.FileTaskLoadPackImageCall	texCompress
+LoadPatches.FileTaskLoadImageDataCall	texCompress,mipsOnLoader,texCompressDiskCache
+LoadPatches.FileTaskLoadPackImageCall	texCompress,texCompressDiskCache
 LoadPatches.GameLoadingEnter	textureBufferMb
 LoadPatches.GameLoadingExit	noLoadFade,shaderCache,scriptParserFast,textureBufferMb,qualityGovernor,jitMode
-LoadPatches.ImageDataDispose	texCompress
+LoadPatches.ImageDataDispose	texCompress,texCompressDiskCache
 LoadPatches.LogoEnter	logoSkip
 LoadPatches.LotReadInt	lotReadFast
 LoadPatches.LotReadShort	lotReadFast
@@ -160,8 +161,11 @@ LoadPatches.MaxTextureSize	textureCap
 LoadPatches.ProgressLua	bootProgress
 LoadPatches.ProgressMod	bootProgress
 LoadPatches.ProgressScript	bootProgress
+LoadPatches.ResolveRelativePath	xmlPathCase
 LoadPatches.StripComments	scriptParserFast
-LoadPatches.TextureIDGenerateHwId	texCompress,spikeSpans
+LoadPatches.TakeOutTheTrash	meshBufferFree
+LoadPatches.TextureIDGenerateHwId	texCompress,spikeSpans,texCompressDiskCache
+LoadPatches.TextureStartLoading	mipsOnLoader
 LoadPatches.WaitFileTask	textureBufferMb
 LogPatches.ErrorBox	errorBoxOff
 LogPatches.PrefixLine	logDedupe,quietLog

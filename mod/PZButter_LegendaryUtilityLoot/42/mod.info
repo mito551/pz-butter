@@ -1,0 +1,6 @@
+name=PZ Butter fix: Legendary Utility Loot
+id=PZButter_LegendaryUtilityLoot
+versionMin=42.21
+require=\LULB42
+description=Load-after patch for Legendary Utility Loot (AkyroHunter). Its square handler only acts on fridges that hold a container, so it now runs only on squares with a container. Needs PZ Butter. Single player only.
+loadModAfter=LULB42

@@ -639,16 +639,23 @@ final class BootRewrites {
         return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("enter") && x.methodType().equalsString("()V"), ct));
     }
 
-    /** E3 (2/3): GameLoadingState.enter joins the preload first. */
+    /** E3 (2/3): GameLoadingState.enter joins the boot preload first, exit the animal preload (Plan 35 Task 2). */
     static byte[] animSetJoin(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
         if (!m.thisClass().asInternalName().equals(GLS)) return null;
+        byte[] out = joinFirst(m, loader, "enter", "joinAnimSets");
+        return out == null ? null : joinFirst(ClassFile.of().parse(out), loader, "exit", "joinAnimalSets");
+    }
+
+    /** The named ()V method starts with a call of BootFast.join. */
+    private static byte[] joinFirst(ClassModel m, ClassLoader loader, String method, String join) {
         ClassDesc bf = ClassDesc.of("pzbutter.BootFast");
         java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
-            @Override public void atStart(java.lang.classfile.CodeBuilder cb) { cb.invokestatic(bf, "joinAnimSets", MethodTypeDesc.of(ConstantDescs.CD_void)); }
+            @Override public void atStart(java.lang.classfile.CodeBuilder cb) { cb.invokestatic(bf, join, MethodTypeDesc.of(ConstantDescs.CD_void)); }
             @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) { cb.with(e); }
         };
-        return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("enter") && x.methodType().equalsString("()V"), ct));
+        if (m.methods().stream().noneMatch(x -> x.methodName().equalsString(method) && x.methodType().equalsString("()V"))) return null;
+        return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString(method) && x.methodType().equalsString("()V"), ct));
     }
 
     static final String ANIMSET = "zombie/core/skinnedmodel/advancedanimation/AnimationSet";
@@ -672,6 +679,23 @@ final class BootRewrites {
     }
 
     static final String LOADTASK = "zombie/tileDepth/TileDepthTextures$LoadTask";
+
+    static final String CHUNKSAVE = "zombie/iso/ChunkSaveWorker";
+
+    /** chunkSaveBulkWrite: writeBufferToDisk is {@code if (Core.getInstance().isNoSave()) return; ChunkSave.write(path, pooled.slice());}. */
+    static byte[] chunkSave(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(CHUNKSAVE)) return null;
+        ClassDesc core = ClassDesc.of("zombie.core.Core"), pooled = ClassDesc.of("zombie.util.ByteBufferPooledObject"),
+            buf = ClassDesc.of("java.nio.ByteBuffer"), self = ClassDesc.of("pzbutter.ChunkSave");
+        return FastTransform.replaceBody(m, loader, "writeBufferToDisk", "(Ljava/lang/String;Lzombie/util/ByteBufferPooledObject;)V", cb -> {
+            java.lang.classfile.Label save = cb.newLabel();
+            cb.invokestatic(core, "getInstance", MethodTypeDesc.of(core)).invokevirtual(core, "isNoSave", MethodTypeDesc.of(ConstantDescs.CD_boolean))
+                .ifeq(save).return_().labelBinding(save)
+                .aload(0).aload(1).invokevirtual(pooled, "slice", MethodTypeDesc.of(buf))
+                .invokestatic(self, "write", MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_String, buf)).return_();
+        });
+    }
 
     /** E6 parallelDepthMaps: LoadTask.call is BootFast.depthTask(textures, file name) and null. */
     static byte[] depthTask(byte[] classFile, ClassLoader loader) {

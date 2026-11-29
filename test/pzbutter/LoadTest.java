@@ -649,7 +649,7 @@ final class LoadTest {
         try { zombie.core.textures.TextureID.useCompressionOption = true; } catch (Throwable t) { }
         Object img = new Object();
         TexCompress.onPackImageExit(new Object(), img);
-        TexCompress.onImageExit(img);
+        TexCompress.onImageExit(img, false);
         TexCompress.onDispose(img);
         assert TexCompress.encoded.isEmpty();
         assert TexCompress.encodedCount.get() == 0 : TexCompress.encodedCount.get();
@@ -717,7 +717,7 @@ final class LoadTest {
             img = new zombie.core.textures.ImageData(new java.io.ByteArrayInputStream(bo.toByteArray()), false);
         } catch (Exception e) { throw new RuntimeException(e); }
         try { zombie.core.textures.TextureID.useCompressionOption = true; } catch (Throwable t) { }
-        TexCompress.onImageExit(img);
+        TexCompress.onImageExit(img, false);
         assert TexCompress.encodedCount.get() == 1 : TexCompress.encodedCount.get();
         // the encode leaves the ImageData as stock has it: no mips generated, base not premultiplied (stock's no-mip path uploads it raw)
         assert !(boolean) Game.field(zombie.core.textures.ImageData.class, "preMultipliedAlphaDone", boolean.class).get(img);
@@ -933,7 +933,7 @@ final class LoadTest {
             img = new zombie.core.textures.ImageData(new java.io.ByteArrayInputStream(bo.toByteArray()), false);
         } catch (Exception e) { throw new RuntimeException(e); }
         try { zombie.core.textures.TextureID.useCompressionOption = true; } catch (Throwable t) { }
-        TexCompress.onImageExit(img);
+        TexCompress.onImageExit(img, false);
         Object tid = textureIdWith(img, null);   // no assetParams: flags = 4, the no-mip path the entry assumed
         TexCompress.onGenerateEnter(tid, true);
         assert TexCompress.current == img;
@@ -988,7 +988,7 @@ final class LoadTest {
             img = new zombie.core.textures.ImageData(new java.io.ByteArrayInputStream(bo.toByteArray()), false);
         } catch (Exception e) { throw new RuntimeException(e); }
         try { zombie.core.textures.TextureID.useCompressionOption = true; } catch (Throwable t) { }
-        TexCompress.onImageExit(img);
+        TexCompress.onImageExit(img, false);
         TexCompress.current = img;
         TexCompress.Level L0 = TexCompress.encoded.get(img).levels()[0];
         java.nio.ByteBuffer rgba = L0.rgba;
