@@ -396,10 +396,12 @@ final class SpansTest {
     static void stallDumpWrites() throws Exception {
         java.nio.file.Path home = java.nio.file.Path.of(System.getProperty("user.home"));
         java.nio.file.Path settings = home.resolve("PZButter.properties");
-        java.nio.file.Files.writeString(settings, "stallCapture=true\n");
-        Settings.load(settings.toFile());
-        java.nio.file.Path dir = java.nio.file.Files.createTempDirectory("stall");
+        // outside build.sh user.home is the real one: put the developer's config back
+        byte[] before = java.nio.file.Files.exists(settings) ? java.nio.file.Files.readAllBytes(settings) : null;
         try {
+            java.nio.file.Files.writeString(settings, "stallCapture=true\n");
+            Settings.load(settings.toFile());
+            java.nio.file.Path dir = java.nio.file.Files.createTempDirectory("stall");
             check(StallCapture.start(), "recording starts");
             sleep(300);
             String line = StallCapture.dump(dir, System.currentTimeMillis(), 1200);
@@ -411,6 +413,8 @@ final class SpansTest {
             }
         } finally {
             StallCapture.stop();
+            if (before == null) java.nio.file.Files.deleteIfExists(settings);
+            else java.nio.file.Files.write(settings, before);
         }
     }
 
