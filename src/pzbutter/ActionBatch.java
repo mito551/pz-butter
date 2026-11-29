@@ -33,11 +33,19 @@ public final class ActionBatch {
         return !crawler && !(state != null && (state.equals("getup") || state.startsWith("attackvehicle")));
     }
 
+    /** bHasTarget and shouldSprint call setTarget(null) when read while the target has a reanimated corpse, and the snapshot reads
+     * them whether or not a condition names them: such a zombie animates on the game thread, as stock. */
+    static boolean targetReadWrites(Object target) {
+        return target instanceof zombie.characters.IsoGameCharacter t && t.getReanimatedCorpse() != null;
+    }
+
     static final String[] SNAP_KEYS = {"bHasTarget", "shouldSprint",
         // the other callbacks the zombie animation files name that the purity check refuses although their code writes nothing
         // (traced through every call, 2026-11-29); the six that do write are kept off workers by animatesOnWorker
         "attacktype", "bbeinggrappled", "bhardfall", "bhardfall2", "bknockeddown", "blandlight", "hitforce", "previousstate",
-        "sharedgrappleanimnode", "sprint", "stateeventdelaytimer"};
+        "sharedgrappleanimnode", "sprint", "stateeventdelaytimer",
+        // these two lazily create objects when read: the first read has to happen on the game thread
+        "canragdoll", "useragdollvehiclecollision"};
     static final java.util.IdentityHashMap<Object, Object> SNAP = new java.util.IdentityHashMap<>();
 
     /** The animator task's own state (per thread). */
@@ -464,7 +472,8 @@ public final class ActionBatch {
         @Override public boolean armed(Object who) {
             zombie.characters.IsoZombie z = (zombie.characters.IsoZombie) who;
             return z.getCurrentSquare() != null && z.getAdvancedAnimator() != null && !z.isBeingGrappled() && !z.isGrappling() && !z.isAnimationRecorderActive()
-                && animatesOnWorker(z.isCrawling(), z.getCurrentActionContextStateName());
+                && animatesOnWorker(z.isCrawling(), z.getCurrentActionContextStateName())
+                && !targetReadWrites(z.getTarget());
         }
 
         @Override public void snapshot(Object who) {

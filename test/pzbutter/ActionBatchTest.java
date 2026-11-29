@@ -52,6 +52,7 @@ final class ActionBatchTest {
     static void run() throws Exception {
         pureSetUsesSlotKeys();
         everyUnsafeAnimationValueIsSnapshotted();
+        corpseTargetStaysOnTheGameThread();
         batch();
         animator(false);
         animator(true);   // animatorPipeline: the same order and the same results
@@ -123,6 +124,7 @@ final class ActionBatchTest {
         for (String k : ActionBatch.SNAP_KEYS) pre.add(k.toLowerCase(java.util.Locale.ROOT));
         for (String k : new String[] {"battack", "bbeingsteppedon", "bgetupfromcrawl", "bpassengerexposed", "bundervehicle", "turndirection"})
             assert !pre.contains(k) : k + " is not a plain read and is pre-read";
+        for (String k : new String[] {"canragdoll", "useragdollvehiclecollision"}) assert pre.contains(k) : k + " creates objects when read and is not pre-read";
         named.removeAll(pre);
         // what is neither plain nor pre-read may only be named by states whose animator stays on the game thread
         for (String k : named)
@@ -131,6 +133,16 @@ final class ActionBatchTest {
                 assert !ActionBatch.animatesOnWorker(d[0].equals("zombie-crawler"), d[1]) : k + " is read in " + dir + ", which animates on a worker";
             }
         assert ActionBatch.animatesOnWorker(false, "idle") && ActionBatch.animatesOnWorker(false, "walktoward") && ActionBatch.animatesOnWorker(false, "lunge");
+    }
+
+    static void corpseTargetStaysOnTheGameThread() throws Exception {
+        var field = Class.forName("sun.misc.Unsafe").getDeclaredField("theUnsafe");
+        field.setAccessible(true);
+        var allocate = field.get(null).getClass().getMethod("allocateInstance", Class.class);
+        var target = (zombie.characters.IsoZombie) allocate.invoke(field.get(null), zombie.characters.IsoZombie.class);
+        assert !ActionBatch.targetReadWrites(null) && !ActionBatch.targetReadWrites(target) : "a live target is a plain read";
+        target.reanimatedCorpse = target;
+        assert ActionBatch.targetReadWrites(target) : "reading bHasTarget with this target calls setTarget(null)";
     }
 
     static void batch() throws Exception {
