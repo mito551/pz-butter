@@ -125,6 +125,8 @@ zombieLodFixed3d 0 510
 zombieLodMin3d 50 510
 zombieLodMinBlend 0 20
 zombieLodUncappedFps 0 240
+zombieCompositeBudgetUs 50 50000
+zombieFirstSightMaxWaitMs 16 10000
 zombieModelAddBudgetUs 0 100000
 zombieSimLodSteps 1 3
 zombieSimLodTiles 0 200
@@ -719,6 +721,9 @@ zoomRebakeBudget 1 1000
         r.key("zombieLodMinBlend", NUM, "4", CLIENT, false, "zombieLodMinBlend: with zombieLodDynamic, the fewest blended animations at the lowest detail level.");
         r.key("zombieLodUncappedFps", NUM, "0", CLIENT, false, "zombieLodUncappedFps: with zombieLodDynamic and no frame cap, the frame rate to hold (0 = stock detail).");
         r.key("animatorPipeline", FLAG, "false", CLIENT, false, "animatorPipeline: with animatorParallel, the workers take the zombies' animator tasks in queue order and the game thread replays each zombie's recorded animation events and runs its last piece as soon as that zombie's task has ended, instead of after the whole batch joined; the replay overlaps the workers' tail. Off by default.");
+        r.key("zombieFirstSightSprite", FLAG, "false", CLIENT, false, "zombieFirstSightSprite: when a horde comes into view, the clothing composites of its zombies are built a few at a time (zombieCompositeBudgetUs of render-thread time a frame, at least one) instead of all in the frame they are first drawn; a zombie that has to wait is not drawn that frame (the game's own not-ready state, no body sprite) and waits at most zombieFirstSightMaxWaitMs. Off by default.");
+        r.key("zombieCompositeBudgetUs", NUM, "600", CLIENT, false, "zombieCompositeBudgetUs: with zombieFirstSightSprite, microseconds of render-thread time a frame may go on new clothing composites.");
+        r.key("zombieFirstSightMaxWaitMs", NUM, "250", CLIENT, false, "zombieFirstSightMaxWaitMs: with zombieFirstSightSprite, the longest a zombie waits for its composite (milliseconds).");
         r.reserved("serverPathfinding", SERVER);
         r.reserved("serverSqliteAsyncSave", SERVER);
         r.reserved("serverUdpBuffers", SERVER);

@@ -765,4 +765,26 @@ public final class DeliveryPatches {
         @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
         public static void exit() { onSwapEnd(); }
     }
+
+    // zombieFirstSightSprite (Plan 34 Z-SIGHT): the clothing composite of a model, built on the render thread in the frame it is first drawn.
+    @Patch(className = "zombie.core.skinnedmodel.model.ModelInstanceTextureCreator", methodName = "render")
+    @Uses({"zombieFirstSightSprite"})
+    @On(Threads.Kind.RENDER)
+    public static class Composite {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.This Object self) {
+            ZombieSight.t0 = 0;
+            if (!ZombieSight.guard.on || !Threads.render()) return false;
+            if (ZombieSight.hold(self)) return true;
+            ZombieSight.t0 = System.nanoTime();
+            return false;
+        }
+
+        @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
+        public static void exit() {
+            long t0 = ZombieSight.t0;
+            ZombieSight.t0 = 0;
+            if (t0 != 0 && ZombieSight.guard.on) ZombieSight.spent(System.nanoTime() - t0);
+        }
+    }
 }

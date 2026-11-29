@@ -11,6 +11,7 @@ final class ZombieSpawnTest {
         budget();
         burst();
         lod();
+        sight();
         rewrite();
     }
 
@@ -105,6 +106,34 @@ final class ZombieSpawnTest {
         var lo = new ZombieLod.Gov();
         lo.level = 0;
         assert lo.models(100) == 100 && lo.blended(4) == 4 : "level 0 is the minimum";
+    }
+
+    static void sight() {
+        boolean on = ZombieSight.guard.on;
+        long[] now = { 1_000_000_000L }, frame = { 1 };
+        var c = ZombieSight.clock; var f = ZombieSight.frameNo;
+        try {
+            ZombieSight.guard.on = true;
+            ZombieSight.clock = () -> now[0];
+            ZombieSight.frameNo = () -> frame[0];
+            ZombieSight.budgetNs = 600_000; ZombieSight.maxWaitNs = 250_000_000L;
+            ZombieSight.waiting.clear();
+            Object[] z = new Object[6];
+            for (int i = 0; i < z.length; i++) z[i] = new Object();
+            assert !ZombieSight.hold(z[0]) : "the first composite of a frame is always granted";
+            ZombieSight.spent(700_000);
+            assert ZombieSight.hold(z[1]) && ZombieSight.hold(z[2]) : "over budget: held";
+            frame[0] = 2;
+            assert !ZombieSight.hold(z[1]) : "a new frame grants again";
+            ZombieSight.spent(100_000);
+            assert !ZombieSight.hold(z[3]) : "still inside the budget";
+            ZombieSight.spent(600_000);
+            assert ZombieSight.hold(z[4]) && ZombieSight.waiting.containsKey(z[4]) : "waiting";
+            now[0] += 300_000_000L;
+            assert !ZombieSight.hold(z[4]) && !ZombieSight.waiting.containsKey(z[4]) : "overdue: granted whatever the budget says";
+            ZombieSight.guard.on = false;
+            assert !ZombieSight.hold(z[5]) : "off is stock";
+        } finally { ZombieSight.clock = c; ZombieSight.frameNo = f; ZombieSight.guard.on = on; ZombieSight.waiting.clear(); }
     }
 
     static void rewrite() throws Exception {

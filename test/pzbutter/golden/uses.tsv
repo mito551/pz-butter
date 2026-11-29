@@ -62,6 +62,7 @@ DeliveryPatches.Uncapped	vrrCap,reflexSleep,vsyncAdaptive
 DeliveryPatches.Vsync	vsyncAdaptive
 DeliveryPatches.WorldEnter	reflexBoost
 DeliveryPatches.WorldExit	reflexBoost,qualityGovernor,slackWork
+DeliveryPatches.Composite	zombieFirstSightSprite
 DevPatches.GameLoadingUpdate	devAutoContinue
 DevPatches.IngameEnter	devScene
 DevPatches.IngameExit	devScene

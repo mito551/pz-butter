@@ -524,6 +524,9 @@ These keys are declared here so the options page can show them; their code is on
 | `zombieLodMinBlend` | `4` by default. with zombieLodDynamic, the fewest blended animations at the lowest detail level. |
 | `zombieLodUncappedFps` | `0` by default. with zombieLodDynamic and no frame cap, the frame rate to hold (0 = stock detail). |
 | `animatorPipeline` | `false` by default. with animatorParallel, the workers take the zombies' animator tasks in queue order and the game thread replays each zombie's recorded animation events and runs its last piece as soon as that zombie's task has ended, instead of after the whole batch joined; the replay overlaps the workers' tail. Off by default. |
+| `zombieFirstSightSprite` | `false` by default. when a horde comes into view, the clothing composites of its zombies are built a few at a time (zombieCompositeBudgetUs of render-thread time a frame, at least one) instead of all in the frame they are first drawn; a zombie that has to wait is not drawn that frame (the game's own not-ready state, no body sprite) and waits at most zombieFirstSightMaxWaitMs. Off by default. |
+| `zombieCompositeBudgetUs` | `600` by default. with zombieFirstSightSprite, microseconds of render-thread time a frame may go on new clothing composites. |
+| `zombieFirstSightMaxWaitMs` | `250` by default. with zombieFirstSightSprite, the longest a zombie waits for its composite (milliseconds). |
 
 ### Dev keys
 
