@@ -42,6 +42,7 @@ chunkHandoffDivisor 0 100
 chunkHandoffFrameBudgetUs 0 100000
 chunkHandoffSlackBacklog 1 10000
 chunkHandoffSlackMaxWait 1 600
+coreIsolateCores 1 8
 cutawayRadius 0 64
 devDriveKmh 0 10000
 devPopulation 0 1000000
@@ -208,6 +209,8 @@ zoomRebakeBudget 1 1000
         r.key("luaGcNoop", FLAG, "false", CLIENT, false, "luaGcNoop: a mod's collectgarbage no longer forces a full collection. Off by default.");
         r.key("lightingSyncPark", FLAG, "false", CLIENT, false, "lightingSyncPark: the lighting thread parks to its next update instead of yield-spinning. Off by default.");
         r.key("corePlacement", FLAG, "false", CLIENT, false, "corePlacement: latency threads on performance cores on hybrid CPUs. Off by default.");
+        r.key("coreIsolate", FLAG, "false", CLIENT, false, "coreIsolate: with an SMT CPU on Linux, the game and render threads keep coreIsolateCores physical cores (one logical CPU each) and every other thread is kept off both logical CPUs of those cores. Off by default.");
+        r.key("coreIsolateCores", NUM, "2", CLIENT, false, "coreIsolateCores: with coreIsolate, how many of the best physical cores are kept for the game and render threads.");
         r.key("gpuPstate", FLAG, "false", CLIENT, false, "gpuPstate: AMD on Linux: a steady GPU clock level from each frame's GPU time. Off by default.");
         r.key("workerQosMac", TEXT, "off", CLIENT, false, "workerQosMac: macOS QoS class for the frame workers. Off by default.");
         r.free("#\n# Mod compatibility.");

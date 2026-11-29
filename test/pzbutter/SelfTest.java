@@ -52,6 +52,7 @@ public final class SelfTest {
         LuaTickTest.run();
         LuaTickScanTest.run();
         JvmJsonTest.run();
+        CoreIsolateTest.run();
         ZbOrderTest.run();
         HotSaveStagesTest.run();
         HotSaveSlackTest.run();

@@ -72,6 +72,7 @@ DevMarks
 SceneDriver
 RuntimePatches
 Cores
+CoreIsolate
 GpuPatches
 GpuPatches.initBindCache
 GpuPatches.initUc
