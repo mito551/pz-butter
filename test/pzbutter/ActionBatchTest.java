@@ -95,18 +95,34 @@ final class ActionBatchTest {
         }
         var word = java.util.regex.Pattern.compile(">\\s*([A-Za-z_][A-Za-z0-9_.]*)\\s*<|=\"([A-Za-z_][A-Za-z0-9_.]*)\"");
         java.util.Set<String> named = new java.util.TreeSet<>();
+        java.util.Map<String, java.util.Set<String>> states = new java.util.HashMap<>();   // word -> "set/state" dirs
         for (String set : new String[] {"zombie", "zombie-crawler"})
             try (var files = java.nio.file.Files.walk(java.nio.file.Path.of(game, "media", "AnimSets", set))) {
                 for (var p : files.filter(x -> x.toString().endsWith(".xml")).toList()) {
                     var m = word.matcher(java.nio.file.Files.readString(p));
-                    while (m.find()) named.add((m.group(1) != null ? m.group(1) : m.group(2)).toLowerCase(java.util.Locale.ROOT));
+                    while (m.find()) {
+                        String k = (m.group(1) != null ? m.group(1) : m.group(2)).toLowerCase(java.util.Locale.ROOT);
+                        named.add(k);
+                        states.computeIfAbsent(k, x -> new java.util.TreeSet<>()).add(set + "/" + p.getParent().getFileName());
+                    }
                 }
             }
         named.retainAll(registered);
         assert named.size() > 20 : "the scan found the callbacks: " + named;
         named.removeAll(ActionBatch.pure());
-        for (String k : ActionBatch.SNAP_KEYS) named.remove(k.toLowerCase(java.util.Locale.ROOT));
-        assert named.isEmpty() : "read by zombie animations, not pure and not snapshotted: " + named;
+        // reading these writes game data (a target, a skin, vehicle and pool state): never pre-read for every zombie
+        java.util.Set<String> pre = new java.util.HashSet<>();
+        for (String k : ActionBatch.SNAP_KEYS) pre.add(k.toLowerCase(java.util.Locale.ROOT));
+        for (String k : new String[] {"battack", "bbeingsteppedon", "bgetupfromcrawl", "bpassengerexposed", "bundervehicle", "turndirection"})
+            assert !pre.contains(k) : k + " is not a plain read and is pre-read";
+        named.removeAll(pre);
+        // what is neither plain nor pre-read may only be named by states whose animator stays on the game thread
+        for (String k : named)
+            for (String dir : states.get(k)) {
+                String[] d = dir.split("/");
+                assert !ActionBatch.animatesOnWorker(d[0].equals("zombie-crawler"), d[1]) : k + " is read in " + dir + ", which animates on a worker";
+            }
+        assert ActionBatch.animatesOnWorker(false, "idle") && ActionBatch.animatesOnWorker(false, "walktoward") && ActionBatch.animatesOnWorker(false, "lunge");
     }
 
     static void batch() throws Exception {
