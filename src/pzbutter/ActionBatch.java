@@ -119,9 +119,13 @@ public final class ActionBatch {
             out.clear();
         }
         out.removeAll(impure);
+        if (!out.isEmpty()) out.addAll(FIELD_READS);   // empty = classification failed: nothing counts as pure
         pure = out;
         return out;
     }
+
+    /** Getters the check cannot follow into the superclass; each only returns a field (traced through the bytecode 2026-11-29). */
+    private static final java.util.List<String> FIELD_READS = java.util.List.of("bonfloor", "bknockeddown");
 
     static void pureForTest(Set<String> p) { pure = p; }
 

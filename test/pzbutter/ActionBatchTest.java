@@ -64,6 +64,8 @@ final class ActionBatchTest {
         ActionBatch.pureForTest(null);
         java.util.Set<String> pure = ActionBatch.pure();
         assert pure.contains("attackoutcome") : "a plain read, looked up by the slot's key";
+        // plain field getters declared outside the registering class: in game they bailed the evaluation (bonfloor most of all)
+        assert pure.contains("bonfloor") && pure.contains("bknockeddown") : "two field reads";
         for (String k : pure) assert k.equals(k.toLowerCase(java.util.Locale.ROOT).trim()) : "not a slot key: " + k;
         assert !pure.contains("bhastarget") && !pure.contains("shouldsprint") : "the two that set the target stay refused";
     }
