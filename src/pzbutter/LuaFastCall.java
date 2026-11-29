@@ -32,7 +32,7 @@ public final class LuaFastCall {
     }
 
     private record Plan(KahluaConverterManager manager, Class<?> clazz, Class<?>[] types, boolean hasSelf, LuaPatches.Invoker inv,
-                        java.util.function.Function<Object, Object>[] conv, boolean[] bool) {}
+                        java.util.function.Function<Object, Object>[] conv, boolean[] bool, LuaStubs.Stub stub) {}
 
     // ---- inline number conversion: only where the invoker's own manager is seen to answer the same ----
 
@@ -54,7 +54,15 @@ public final class LuaFastCall {
 
     /** The conversion of a Double into t that equals the manager's on the whole probe set, or null (the manager then does it). */
     static java.util.function.Function<Object, Object> probeNumber(KahluaConverterManager m, Class<?> t) {
+        int i = probeIdx(m, t);
+        return i < 0 ? null : candidates(t)[i];
+    }
+
+    /** Which candidate (0 = the Java cast, 1 = Math.round) agrees with the manager, or -1. */
+    static int probeIdx(KahluaConverterManager m, Class<?> t) {
+        int idx = -1;
         for (var cand : candidates(t)) {
+            idx++;
             boolean ok = true;
             for (double d : PROBE) {
                 Object want;
@@ -63,9 +71,9 @@ public final class LuaFastCall {
                 try { got = cand.apply(d); } catch (Throwable e) { ok = false; break; }
                 if (!java.util.Objects.equals(want, got)) { ok = false; break; }
             }
-            if (ok) return cand;
+            if (ok) return idx;
         }
-        return null;
+        return -1;
     }
 
     /** A Boolean into a boolean parameter: the manager's answer must be the value itself. */
@@ -78,11 +86,14 @@ public final class LuaFastCall {
     /** Identity keyed: LuaJavaInvoker.equals and hashCode walk the caller, which would cost what the stub saves. */
     private static final Map<Object, State> states = java.util.Collections.synchronizedMap(new IdentityHashMap<>());
 
-    static volatile boolean inlineNumbers;
+    static volatile boolean inlineNumbers, stubs;
+    /** Invokers that got a generated stub (the test reads it). */
+    static volatile int stubbed;
 
     static void init() {
         guard.arm();
         inlineNumbers = Settings.flag("luaJavaFastNumbers");
+        stubs = Settings.flag("luaJavaFastStubs");
     }
 
     static void reset() { states.clear(); }
@@ -107,7 +118,20 @@ public final class LuaFastCall {
             conv[i] = probeNumber(mgr, types[i]);
             bool[i] = probeBoolean(mgr, types[i]);
         }
-        return new Plan(mgr, (Class<?>) field(inv, "clazz"), types, (Boolean) field(inv, "hasSelf"), target, conv, bool);
+        LuaStubs.Stub stub = null;
+        if (stubs && inlineNumbers) {
+            int[] rounding = new int[types.length];
+            boolean ok = true;
+            for (int i = 0; i < types.length && ok; i++) {
+                Class<?> t = types[i];
+                if (t == boolean.class) { ok = bool[i]; rounding[i] = -1; }
+                else if (t == int.class || t == long.class || t == float.class || t == double.class || t == short.class || t == byte.class) { rounding[i] = probeIdx(mgr, t); ok = rounding[i] >= 0; }
+                else { ok = conv[i] == null && !bool[i] && !(Number.class.isAssignableFrom(t) || t == Boolean.class || t == Character.class || t == char.class); rounding[i] = -1; }
+            }
+            if (ok) stub = LuaStubs.build(LuaPatches.methodOf(mc), rounding);
+            if (stub != null) stubbed++;
+        }
+        return new Plan(mgr, (Class<?>) field(inv, "clazz"), types, (Boolean) field(inv, "hasSelf"), target, conv, bool, stub);
     }
 
     /** The number of results of the call, or -1 when stock must run it. Never throws. */
@@ -128,6 +152,13 @@ public final class LuaFastCall {
             if (p.hasSelf) {
                 self = n > 0 ? f.get(0) : null;
                 if (self == null || !p.clazz.isInstance(self)) return -1;  // stock's syntax error
+            }
+            if (p.stub != null) {
+                Object r;
+                try { r = p.stub.call(p.hasSelf ? self : p.inv.owner, f, off); }   // FALL comes back before the method ran
+                catch (Throwable t) { LuaPatches.logCallerError(t); return 0; }
+                if (r == LuaStubs.FALL) return -1;
+                return p.inv.hasRet ? f.push(p.manager.fromJavaToLua(r)) : 0;
             }
             Object[] a = new Object[np];
             for (int i = 0; i < np; i++) {

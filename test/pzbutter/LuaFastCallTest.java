@@ -16,7 +16,7 @@ import se.krka.kahlua.vm.KahluaThread;
 import se.krka.kahlua.vm.LuaCallFrame;
 
 /** Plan 33 G3: luaJavaFast. Real invokers of the real exposer; the same Lua source runs on a stock environment and on one whose functions go through LuaFastCall. */
-final class LuaFastCallTest {
+public final class LuaFastCallTest {
     private LuaFastCallTest() {}
 
     public static final class Probe {
@@ -126,15 +126,18 @@ final class LuaFastCallTest {
                 "local x; for i = 1, 100 do x = P.flag(true) end; return x",
                 "local x; for i = 1, 100 do x = P.flag(1) end; return x",
             };
-            for (boolean numbers : new boolean[] { false, true }) {
+            for (int mode = 0; mode < 3; mode++) {
+                boolean numbers = mode >= 1;
                 LuaFastCall.inlineNumbers = numbers;
+                LuaFastCall.stubs = mode == 2;
                 LuaFastCall.reset();
                 Env f2 = new Env(true), st2 = new Env(false);   // fresh environments: some chunks change the probe object
                 for (String c : chunks) {
                     String want = st2.run(c);
                     String got = f2.run(c);
-                    assert want.equals(got) : "differs from stock (inline numbers " + numbers + ") for [" + c + "]: stock " + want + " fast " + got;
+                    assert want.equals(got) : "differs from stock (inline numbers " + numbers + ", stubs " + (mode == 2) + ") for [" + c + "]: stock " + want + " fast " + got;
                 }
+                if (mode == 2) assert LuaFastCall.stubbed > 0 : "a generated stub took calls";
                 if (numbers) {
                     fast = f2;
                     assert LuaFastCall.probeNumber(f2.converters, int.class) != null : "the game's int rule matches a candidate";
@@ -143,6 +146,7 @@ final class LuaFastCallTest {
                 }
             }
             LuaFastCall.inlineNumbers = false;
+            LuaFastCall.stubs = false;
             assert hits > 300 : "the covered shapes took the fast path: " + hits;
             // off: every call is stock's
             LuaFastCall.guard.on = false;
