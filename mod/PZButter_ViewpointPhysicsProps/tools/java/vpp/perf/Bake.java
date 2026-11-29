@@ -4,7 +4,7 @@ import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import java.util.List;
-import java.util.function.IntPredicate;
+import java.util.function.Predicate;
 import zombie.iso.IsoGridSquare;
 import zombie.iso.IsoObject;
 import zombie.iso.sprite.IsoSprite;
@@ -26,26 +26,31 @@ public final class Bake {
      * measures furniture, so it is skipped only for a square with a baked prop and no other prop left to register.
      * ponytail: on such a square its ride, furniture and wrong-square checks are skipped too; per-object needs a patch inside take.
      */
-    public static boolean skipTake(int n, IntPredicate bakes, IntPredicate needsTake) {
+    public static <T> boolean skipTake(List<T> objs, Predicate<? super T> bakes, Predicate<? super T> needsTake) {
         boolean any = false;
-        for (int i = 0; i < n; i++) {
-            if (bakes.test(i)) any = true;
-            else if (needsTake.test(i)) return false;
+        for (int i = 0, n = objs.size(); i < n; i++) {
+            T o = objs.get(i);
+            if (bakes.test(o)) any = true;
+            else if (needsTake.test(o)) return false;
         }
         return any;
     }
+
+    // constants, not lambdas capturing the square's list: skipSquare runs for every swept square and must not allocate
+    private static final Predicate<Object> BAKES = o -> bakeable((IsoObject) o);
+    private static final Predicate<Object> NEEDS_TAKE = o -> {
+        IsoObject i = (IsoObject) o;
+        return i != null && isProp(i) && !hidden(i) && !registered(i);
+    };
 
     public static boolean bakeable(IsoObject o) {
         if (o == null || !isProp(o)) return false;
         return bake(true, hidden(o), ride(o), o.hasModData() && o.getModData().rawget("vppPose") != null);
     }
 
+    @SuppressWarnings("unchecked")
     public static boolean skipSquare(IsoGridSquare g) {
-        List<?> objs = objects(g);
-        return skipTake(objs.size(), i -> bakeable((IsoObject) objs.get(i)), i -> {
-            IsoObject o = (IsoObject) objs.get(i);
-            return o != null && isProp(o) && !hidden(o) && !registered(o);
-        });
+        return skipTake((List<Object>) objects(g), BAKES, NEEDS_TAKE);
     }
 
     private static List<?> objects(IsoGridSquare g) {

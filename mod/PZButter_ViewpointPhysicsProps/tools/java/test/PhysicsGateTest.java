@@ -67,11 +67,12 @@ public class PhysicsGateTest {
 
     /** A square's sweep is skipped only when it holds a baked prop and nothing on it still has to be registered. */
     static void bakeSkipsTake() {
-        assert !Bake.skipTake(0, i -> false, i -> false) : "empty square";
-        assert !Bake.skipTake(2, i -> false, i -> false) : "no baked prop: rides and furniture are swept as stock";
-        assert Bake.skipTake(2, i -> i == 1, i -> false) : "only baked props: sweeping would register them again";
-        assert !Bake.skipTake(2, i -> i == 1, i -> i == 0) : "an unregistered lying prop is still found";
-        assert !Bake.skipTake(2, i -> i == 0, i -> i == 1) : "whatever the order";
+        var two = java.util.List.of(0, 1);
+        assert !Bake.skipTake(java.util.List.<Integer>of(), i -> false, i -> false) : "empty square";
+        assert !Bake.skipTake(two, i -> false, i -> false) : "no baked prop: rides and furniture are swept as stock";
+        assert Bake.skipTake(two, i -> i == 1, i -> false) : "only baked props: sweeping would register them again";
+        assert !Bake.skipTake(two, i -> i == 1, i -> i == 0) : "an unregistered lying prop is still found";
+        assert !Bake.skipTake(two, i -> i == 0, i -> i == 1) : "whatever the order";
     }
 
     static void followFailsClosed() {
