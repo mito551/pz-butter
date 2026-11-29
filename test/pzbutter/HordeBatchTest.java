@@ -10,6 +10,7 @@ final class HordeBatchTest {
         hordeRewrites();
         atlasAdjacency();
         atlasTailOwed();
+        atlasFlushSkip();
         atlasRewrites();
         prewarmOnce();
         prewarmThrowLatched();
@@ -56,6 +57,29 @@ final class HordeBatchTest {
         assert !AtlasBatch.begin(q2) : "paid once";
         assert !AtlasBatch.skip(q2);
         AtlasBatch.reset();
+    }
+
+    /** B7: the flush is skipped only for a quad marked as followed by a same-atlas quad; the mark goes with the quad. */
+    static void atlasFlushSkip() {
+        AtlasBatch.reset();
+        var was = AtlasBatch.atlasOf;
+        try {
+            Object atlasA = new Object(), atlasB = new Object();
+            AtlasBatch.atlasOf = d -> d instanceof Object[] o ? o[0] : null;
+            Object[] q1 = { atlasA }, q2 = { atlasA }, q3 = { atlasB }, q4 = { null }, q5 = { null };
+            assert AtlasBatch.sameAtlas(q1, q2) && !AtlasBatch.sameAtlas(q1, q3) && !AtlasBatch.sameAtlas(q4, q5) : "same atlas object only; an unreadable one never matches";
+            AtlasBatch.begin(q1);
+            assert !AtlasBatch.skipFlush(q1) : "not marked: the stock flush";
+            AtlasBatch.FLUSH_SKIP_FOR_TEST.add(q2);
+            AtlasBatch.begin(q2);
+            assert AtlasBatch.skipFlush(q2) : "marked: the flush is skipped";
+            assert !AtlasBatch.skipFlush(q2) : "once";
+            AtlasBatch.FLUSH_SKIP_FOR_TEST.add(q3);
+            AtlasBatch.begin(q2);   // another quad begins without q3 having run
+            assert AtlasBatch.FLUSH_SKIP_FOR_TEST.contains(q3) : "only the drawer that begins loses its mark";
+            AtlasBatch.begin(q3);
+            assert !AtlasBatch.FLUSH_SKIP_FOR_TEST.contains(q3) : "taken at begin, so an early return leaves no stale mark";
+        } finally { AtlasBatch.atlasOf = was; AtlasBatch.reset(); }
     }
 
     static void atlasRewrites() {

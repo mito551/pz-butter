@@ -677,7 +677,7 @@ final class BakeRewrites {
      * tail first; after VBORenderer.flush(), a true from AtlasBatch.skip(this) returns before the game's GL tail.
      */
     static byte[] atlasRender(byte[] cf, ClassLoader loader) {
-        int[] state = {0, -1, 0, 0};   // [0] first seen, [1] local, [2] flush seen, [3] early returns
+        int[] state = {0, -1, 0, 0, 0};   // [0] first seen, [1] local, [2] flush seen, [3] early returns, [4] endRun seen
         CodeTransform ct = (cb, e) -> {
             if (state[0]++ == 0) {
                 state[1] = cb.allocateLocal(java.lang.classfile.TypeKind.INT);
@@ -693,6 +693,11 @@ final class BakeRewrites {
                 return;
             }
             cb.with(e);
+            if (call(e, "zombie/core/opengl/VBORenderer", "endRun") && state[4]++ == 0) {   // before the flush: a quad of the same atlas next leaves its run queued
+                cb.aload(0);
+                cb.invokestatic(AB, "skipFlush", MethodTypeDesc.of(ConstantDescs.CD_boolean, ConstantDescs.CD_Object));
+                cb.ifThen(b -> b.return_());
+            }
             if (call(e, "zombie/core/opengl/VBORenderer", "flush") && state[2]++ == 0) {
                 cb.aload(0);
                 cb.invokestatic(AB, "skip", MethodTypeDesc.of(ConstantDescs.CD_boolean, ConstantDescs.CD_Object));
@@ -700,7 +705,7 @@ final class BakeRewrites {
             }
         };
         byte[] out = on(cf, loader, ATLAS_DRAWER, "render", "()V", ct);
-        return out != null && state[2] == 1 && state[3] == 2 ? out : null;
+        return out != null && state[2] == 1 && state[3] == 2 && state[4] == 1 ? out : null;
     }
 
     /**

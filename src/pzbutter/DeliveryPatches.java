@@ -311,6 +311,7 @@ public final class DeliveryPatches {
         if (BakeFence.guard.on) try { BakeFence.swapStart(); } catch (Throwable t) { BakeFence.guard.fail(t); }
         GpuPatches.onSwapBegin();
         if (GpuQueue.guard.on) try { GpuQueue.beforeSwap(); } catch (Throwable t) { GpuQueue.guard.fail(t); }
+        if (AtlasBatch.flushOn) AtlasBatch.settle();
         if (SwapHold.guard.on) holdSwap();
         if (VblankLock.guard.on) vblankWait();
         if (!PresentLog.guard.on) return;
