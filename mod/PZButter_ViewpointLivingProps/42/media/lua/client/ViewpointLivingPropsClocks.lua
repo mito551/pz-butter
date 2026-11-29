@@ -286,6 +286,10 @@ end
 
 -- ---------------------------------------------------------------- find the clocks near the player
 local scanFloor = 0
+-- PZ Butter (Living Props plan F1/P4): a floor is walked again only after the player changed square, or after RESCAN_MS
+-- (a clock hung or a chunk loaded while standing still).
+local RESCAN_MS = 5000
+local walked = {}             -- floor z -> { x, y, pz = player square at the last walk, at = ms }
 local function scanNear()
     local p = getPlayer()
     if not p then return end
@@ -298,6 +302,11 @@ local function scanNear()
     local dz = math.floor((k + 1) / 2) * (k % 2 == 1 and 1 or -1)
     local z = sq:getZ() + dz
     if z < -32 or z > 31 then return end
+    local now, x, y, pz = getTimestampMs(), sq:getX(), sq:getY(), sq:getZ()
+    local w = walked[z]
+    if w and w.x == x and w.y == y and w.pz == pz and now - w.at < RESCAN_MS then return end
+    if not w then w = {} walked[z] = w end
+    w.x, w.y, w.pz, w.at = x, y, pz, now
     for dx = -RANGE, RANGE do
         for dy = -RANGE, RANGE do
             local s = cell:getGridSquare(sq:getX() + dx, sq:getY() + dy, z)
