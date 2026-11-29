@@ -127,6 +127,8 @@ final class UiRetain {
 
     static void init() {
         UiWrites.init();
+        handles = Settings.flag("uiRetainHandles");
+        opaqueBackoff = Settings.flag("uiOpaqueBackoff");
         boolean want = Settings.flag("uiRetained");
         if (want && !Settings.flag("uiVerify")) {
             Log.say("uiRetained needs uiVerify=true; uiRetained off");
@@ -179,6 +181,8 @@ final class UiRetain {
         private Object[] tables = new Object[16], keys = new Object[16], values = new Object[16];
         /** The table's write count when the read was recorded (uiWriteCounter), -1 when not counted. */
         private int[] writes = new int[16];
+        /** A table was read that cannot be watched: the quiet epoch says nothing about this set. */
+        boolean untracked;
         private int size;
         // per-table state, looked up by identity through a small open-addressing table
         private Object[] idTab = new Object[16];
@@ -236,6 +240,7 @@ final class UiRetain {
             idCount = 0;
             for (int i = 0; i < nStates; i++) states[i].reset();
             nStates = 0;
+            untracked = false;
         }
 
         private void append(Object table, Object key, Object value) {
@@ -250,6 +255,7 @@ final class UiRetain {
             keys[size] = key;
             values[size] = value;
             writes[size] = UiWrites.snapshot(table);
+            if (UiWrites.epochOn && !UiWrites.watcher.test(table)) untracked = true;
             size++;
         }
 
@@ -503,7 +509,7 @@ final class UiRetain {
 
         boolean stillSame() {
             if (!answered) return true;   // it pushed nothing (void, or it threw): nothing to compare
-            try { return sameAnswer(answer, info.method.invoke(info.hasSelf ? self : info.owner, args)); }
+            try { return sameAnswer(answer, info.invoke(info.hasSelf ? self : info.owner, args)); }
             catch (Throwable t) { return false; }
         }
     }
@@ -529,6 +535,23 @@ final class UiRetain {
         return v;
     }
 
+    static volatile boolean handles;
+    /** uiOpaqueBackoff: frames (about a second at 60 fps) a window with side effects is left alone at most. */
+    static final int OPAQUE_MAX = 60;
+    static volatile boolean opaqueBackoff;
+
+    /** The frames to leave a window with side effects alone after one more such render: 1, 2, 4 ... 60. */
+    static int backoff(int cur) { return cur == 0 ? 1 : Math.min(OPAQUE_MAX, cur * 2); }
+
+    /** (receiver, Object[] arguments) -> answer, the shape Method.invoke has; null when the method cannot be unreflected. */
+    static java.lang.invoke.MethodHandle handleOf(Method m) {
+        try {
+            java.lang.invoke.MethodHandle h = java.lang.invoke.MethodHandles.lookup().unreflect(m).asFixedArity().asSpreader(Object[].class, m.getParameterCount());
+            if (java.lang.reflect.Modifier.isStatic(m.getModifiers())) h = java.lang.invoke.MethodHandles.dropArguments(h, 0, Object.class);
+            return h.asType(java.lang.invoke.MethodType.methodType(Object.class, Object.class, Object[].class));
+        } catch (Throwable t) { return null; }
+    }
+
     /** A MethodCaller's method, read once: how it is called again and what kind of answer it gives. */
     static final class CallInfo {
         final Method method;
@@ -536,6 +559,19 @@ final class UiRetain {
         final boolean hasSelf;
         final int kind;
         final boolean reinvoke;
+
+        private java.lang.invoke.MethodHandle handle;
+        private boolean handleTried;
+
+        /** The getter again: through a handle built on first use when uiRetainHandles is on, else Method.invoke as before. */
+        Object invoke(Object recv, Object[] args) throws Throwable {
+            if (handles) {
+                if (!handleTried) { handleTried = true; handle = handleOf(method); }
+                java.lang.invoke.MethodHandle h = handle;
+                if (h != null) return h.invoke(recv, args);
+            }
+            return method.invoke(recv, args);
+        }
 
         CallInfo(Method method, Object owner, boolean hasSelf) {
             this.method = method;
@@ -607,6 +643,9 @@ final class UiRetain {
         int nKids;
         int lastFrame;   // the UI frame of its last render or replay
         boolean volatileSeen, errorSeen, mouseSeen, live;
+        long quietEpoch = -1;   // UiWrites.epoch when every read of the set was last verified the same (uiQuietEpoch)
+        int opaque;             // frames the window is left unrecorded after a render with side effects (uiOpaqueBackoff), doubling to 60
+        int skipUntil;          // the UI frame until which it is not recorded
         final SlackWork.Cost cost = new SlackWork.Cost();   // what its fresh render took (uiSlack)
         final SlackWork.Cost drawCost = new SlackWork.Cost(), checkCost = new SlackWork.Cost();   // as a child: one render, one check of its record
         long lastFresh;   // clock reading when its last fresh render ended
@@ -665,6 +704,7 @@ final class UiRetain {
             nCalls = nIcons = nKids = 0;
             controls = null;
             volatileSeen = errorSeen = mouseSeen = false;
+            quietEpoch = -1;
         }
     }
 
@@ -678,7 +718,16 @@ final class UiRetain {
     static boolean canReplayAt(Record r, Geometry kept, int stencilNow, long epochNow, boolean fboNow, Geometry gNow,
                                BiFunction<Object, Object, Object> read) {
         return r.slice != null && !r.volatileSeen && !r.errorSeen && r.epoch == epochNow && r.fbo == fboNow
-            && r.stencilIn == stencilNow && kept != null && kept.equals(gNow) && r.reads.stillSame(read);
+            && r.stencilIn == stencilNow && kept != null && kept.equals(gNow) && readsSame(r, read);
+    }
+
+    /** Every read of the record gives what it gave: at once when no watched table changed since they were last all verified. */
+    static boolean readsSame(Record r, BiFunction<Object, Object, Object> read) {
+        boolean quiet = UiWrites.epochOn && !r.reads.untracked;
+        if (quiet && r.quietEpoch == UiWrites.epoch) return true;
+        boolean same = r.reads.stillSame(read);
+        if (same && quiet) r.quietEpoch = UiWrites.epoch;
+        return same;
     }
 
     static boolean callsSame(Record r) {
@@ -912,6 +961,7 @@ final class UiRetain {
         depth = callDepth = 0;
         if (!r.live && overridesRender(e.getClass())) r.live = true;   // its Java render draws from Java fields nobody watches
         if (r.live || Core.debug || !playing.getAsBoolean()) return false;
+        if (opaqueBackoff && r.skipUntil > uiFrame) return false;   // a render with side effects: drawn live, not recorded, until its back-off ends
         GenericSpriteRenderState s = populating();
         if (s == null) return false;
         int stencil = (int) F.STENCIL.get();
@@ -1285,6 +1335,10 @@ final class UiRetain {
         }
         if (ok && (slack || moveReplay)) learn(r, openNs, clock.getAsLong());
         if (ok && !r.volatileSeen && hasJavaRender(e)) r.volatileSeen = true;
+        if (opaqueBackoff) {
+            if (r.volatileSeen || r.errorSeen) { r.opaque = backoff(r.opaque); r.skipUntil = uiFrame + r.opaque; }
+            else r.opaque = 0;
+        }
         r.stencilOut = (int) F.STENCIL.get();
         if (ok && !r.errorSeen && !r.volatileSeen && Geometry.of(e).equals(r.geometry)) {   // a render that moved itself is not kept
             UiSlice sl = UiSlice.record(s, from, to, r.spare);

@@ -171,7 +171,7 @@ final class LuaRewrites {
     static final String TABLE = "se/krka/kahlua/j2se/KahluaTableImpl";
 
     /**
-     * G1 uiWriteCounter: KahluaTableImpl gets the int field pzb$writes. rawset(Object,Object) bumps it only when the stored value changes
+     * G1 uiWriteCounter: KahluaTableImpl gets the int fields pzb$writes and pzb$watched (a retained window read the table: a bump then also moves UiWrites.epoch). rawset(Object,Object) bumps it only when the stored value changes
      * (the Map.put answer against the new value, or a Map.remove that found a key); wipe, setMetatable and the load methods bump on entry.
      * Needs a signed preload start (a new field).
      */
@@ -182,8 +182,12 @@ final class LuaRewrites {
         String rawset = "(Ljava/lang/Object;Ljava/lang/Object;)V";
         if (m.methods().stream().noneMatch(x -> x.methodName().equalsString("rawset") && x.methodType().equalsString(rawset))) return null;
         ClassDesc self = ClassDesc.of("se.krka.kahlua.j2se.KahluaTableImpl"), uw = ClassDesc.of("pzbutter.UiWrites"), map = ClassDesc.of("java.util.Map");
-        java.util.function.Consumer<java.lang.classfile.CodeBuilder> bump = cb -> cb.aload(0).dup().getfield(self, "pzb$writes", ConstantDescs.CD_int)
-            .iconst_1().iadd().putfield(self, "pzb$writes", ConstantDescs.CD_int);
+        java.util.function.Consumer<java.lang.classfile.CodeBuilder> bump = cb -> {
+            java.lang.classfile.Label quiet = cb.newLabel();
+            cb.aload(0).dup().getfield(self, "pzb$writes", ConstantDescs.CD_int).iconst_1().iadd().putfield(self, "pzb$writes", ConstantDescs.CD_int)
+                .aload(0).getfield(self, "pzb$watched", ConstantDescs.CD_int).ifeq(quiet)
+                .invokestatic(uw, "dirty", MethodTypeDesc.of(ConstantDescs.CD_void)).labelBinding(quiet);
+        };
         java.lang.classfile.CodeTransform entry = new java.lang.classfile.CodeTransform() {
             @Override public void atStart(java.lang.classfile.CodeBuilder cb) { bump.accept(cb); }
             @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) { cb.with(e); }
@@ -222,8 +226,8 @@ final class LuaRewrites {
             }
             cb.with(e);
         };
-        ClassTransform field = ClassTransform.endHandler(cb -> cb.withField("pzb$writes", ConstantDescs.CD_int,
-            ClassFile.ACC_PUBLIC | ClassFile.ACC_SYNTHETIC));
+        ClassTransform field = ClassTransform.endHandler(cb -> cb.withField("pzb$writes", ConstantDescs.CD_int, ClassFile.ACC_PUBLIC | ClassFile.ACC_SYNTHETIC)
+            .withField("pzb$watched", ConstantDescs.CD_int, ClassFile.ACC_PUBLIC | ClassFile.ACC_SYNTHETIC));
         byte[] out = WorkerTransform.classFile(loader).transformClass(m, body.andThen(field));
         return seen[0] > 0 && seen[1] > 0 ? out : null;   // a class with no put or no remove in rawset has another shape
     }

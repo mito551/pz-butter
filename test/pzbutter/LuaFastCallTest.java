@@ -82,11 +82,9 @@ final class LuaFastCallTest {
         /** The ok flag and values of a chunk, as one string. */
         String run(String src) throws Exception {
             Object[] r = caller.pcall(kt, LuaCompiler.loadstring(src, "t", env), new Object[0]);
+            if (Boolean.FALSE.equals(r[0])) return "error";   // the text of an error names the function (a lambda here) and carries a frame trace
             StringBuilder b = new StringBuilder();
-            for (int i = 0; i < r.length; i++) {
-                if (i == 1 && Boolean.FALSE.equals(r[0])) { b.append("error"); continue; }   // the text of an error carries a frame trace
-                b.append(r[i]).append(';');
-            }
+            for (Object o : r) b.append(o).append(';');
             return b.toString();
         }
     }
@@ -119,13 +117,32 @@ final class LuaFastCallTest {
                 "local ok = 0; for i = 1, 100 do if pcall(S.bump, nil, 2) then ok = ok + 1 end end; return ok",
                 "local ok = 0; for i = 1, 100 do if pcall(S.bump, p) then ok = ok + 1 end end; return ok",
                 "return P.many('a', 'b')",
+                "local x; for i = 1, 100 do x = P.add(-2.5, 3) end; return x",
+                "local x; for i = 1, 100 do x = P.add(1e10, 1) end; return x",
+                "local x; for i = 1, 100 do x = P.add(0/0, 1) end; return x",
+                "local x; for i = 1, 100 do x = P.add(2.5, 0.5) end; return x",
+                "local x; for i = 1, 100 do x = P.half(-3) end; return x",
+                "local x; for i = 1, 100 do x = P.half(1/0) end; return x",
+                "local x; for i = 1, 100 do x = P.flag(true) end; return x",
+                "local x; for i = 1, 100 do x = P.flag(1) end; return x",
             };
-            for (String c : chunks) {
-                String want = stock.run(c);
-                int before = hits;
-                String got = fast.run(c);
-                assert want.equals(got) : "differs from stock for [" + c + "]: stock " + want + " fast " + got;
+            for (boolean numbers : new boolean[] { false, true }) {
+                LuaFastCall.inlineNumbers = numbers;
+                LuaFastCall.reset();
+                Env f2 = new Env(true), st2 = new Env(false);   // fresh environments: some chunks change the probe object
+                for (String c : chunks) {
+                    String want = st2.run(c);
+                    String got = f2.run(c);
+                    assert want.equals(got) : "differs from stock (inline numbers " + numbers + ") for [" + c + "]: stock " + want + " fast " + got;
+                }
+                if (numbers) {
+                    fast = f2;
+                    assert LuaFastCall.probeNumber(f2.converters, int.class) != null : "the game's int rule matches a candidate";
+                    assert LuaFastCall.probeNumber(f2.converters, double.class) != null : "the double rule matches a candidate";
+                    assert LuaFastCall.probeBoolean(f2.converters, boolean.class) : "the boolean rule is the value itself";
+                }
             }
+            LuaFastCall.inlineNumbers = false;
             assert hits > 300 : "the covered shapes took the fast path: " + hits;
             // off: every call is stock's
             LuaFastCall.guard.on = false;

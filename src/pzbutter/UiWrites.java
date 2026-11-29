@@ -16,6 +16,29 @@ public final class UiWrites {
     /** True once the key is on and the class carries the field; read by ReadSet.add. */
     static volatile boolean active;
     private static final MethodHandle GET = getter();
+    private static final MethodHandle WATCH = watcher();
+    /** Bumped by every value-changing write to a table a retained window has read (a quiet epoch: none of those tables changed). */
+    public static int epoch;
+    /** uiQuietEpoch: a window whose reads were all verified at the current epoch is not verified again until it moves. */
+    static volatile boolean epochOn;
+
+    private static MethodHandle watcher() {
+        try {
+            var f = se.krka.kahlua.j2se.KahluaTableImpl.class.getField("pzb$watched");
+            return MethodHandles.publicLookup().unreflectSetter(f).asType(java.lang.invoke.MethodType.methodType(void.class, Object.class, int.class));
+        } catch (Throwable t) { return null; }
+    }
+
+    /** Called by the rewritten write paths when the table is watched. */
+    public static void dirty() { epoch++; }
+
+    /** Marks a table as read by a retained window; false when it cannot be tracked (not a counted table). */
+    static java.util.function.Predicate<Object> watcher = UiWrites::watch;   // test seam
+
+    static boolean watch(Object table) {
+        if (WATCH == null || !(table instanceof se.krka.kahlua.j2se.KahluaTableImpl)) return false;
+        try { WATCH.invokeExact(table, 1); return true; } catch (Throwable t) { return false; }
+    }
 
     private static MethodHandle getter() {
         try {
@@ -24,7 +47,10 @@ public final class UiWrites {
         } catch (Throwable t) { return null; }
     }
 
-    static void init() { active = Settings.flag("uiWriteCounter") && GET != null; }
+    static void init() {
+        active = Settings.flag("uiWriteCounter") && GET != null;
+        epochOn = active && Settings.flag("uiQuietEpoch") && WATCH != null;
+    }
 
     /** Called by the rewritten rawset after Map.put: the old value against the new one. */
     public static boolean changed(Object old, Object val) { return old == null ? val != null : !old.equals(val); }

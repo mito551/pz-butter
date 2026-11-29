@@ -26,6 +26,47 @@ public final class JoinSteps {
     static final long MAX_FRAME_NS = 8_000_000L;
     static final int BACKLOG_ALL = 400, BACKLOG_BURST = 64;
     static int drainMs = 500, maxFramePct = 25;
+    /** luaLoadEdgeFirst (Plan 33 E6 Beat): the parked chunk to resume next is the one ahead of the player, in the direction of travel, nearest the screen edge. */
+    static boolean edgeFirst;
+    static final double EDGE_TILES = 24;   // ponytail: half the visible diagonal at the default zoom; tune per zoom if the order shows gaps
+    static java.util.function.Supplier<double[]> playerAt = () -> {
+        var p = zombie.characters.IsoPlayer.getInstance();
+        return p == null ? null : new double[] { p.getX(), p.getY() };
+    };
+    static java.util.function.Function<Object, double[]> chunkAt = c -> { var ch = (zombie.iso.IsoChunk) c; return new double[] { ch.wx * 8 + 4, ch.wy * 8 + 4 }; };
+    private static double[] lastPos;
+    private static double dirX, dirY;
+
+    /** Once a frame: the travel direction, a smoothed step of the player's position. */
+    static void trackDirection() {
+        double[] now = edgeFirst ? playerAt.get() : null;
+        if (now == null) { lastPos = null; dirX = dirY = 0; return; }
+        if (lastPos != null) {
+            dirX += (now[0] - lastPos[0] - dirX) * 0.25;
+            dirY += (now[1] - lastPos[1] - dirY) * 0.25;
+        }
+        lastPos = now;
+    }
+
+    /** The parked chunk to run next: the head, or with edgeFirst the one ahead nearest the edge (those behind come last, nearest first). */
+    static Object next() {
+        Object head = order.peekFirst();
+        if (!edgeFirst || head == null || order.size() < 2 || lastPos == null) return head;
+        double len = Math.hypot(dirX, dirY);
+        if (len < 0.02) return head;   // standing still: the order they arrived in
+        double ux = dirX / len, uy = dirY / len;
+        Object best = head;
+        double bestCost = Double.MAX_VALUE;
+        for (Object c : order) {
+            double[] at = chunkAt.apply(c);
+            double rx = at[0] - lastPos[0], ry = at[1] - lastPos[1];
+            double proj = rx * ux + ry * uy, lateral = Math.abs(-rx * uy + ry * ux);   // along the travel, and off to the side
+            double cost = proj > 0 ? Math.abs(proj - EDGE_TILES) + lateral : 1e6 + Math.hypot(rx, ry);
+            if (cost < bestCost) { bestCost = cost; best = c; }
+        }
+        return best;
+    }
+
     /** What a chunk that had to park costs in all; the recent time from one frame() to the next. */
     static long chunkNs, frameNs;
     static final int PHASES = 3;
@@ -40,6 +81,7 @@ public final class JoinSteps {
         budgetUs = b > 0 ? b : 1500;
         drainMs = Settings.num("luaLoadDrainMs", 500, 50, 10_000);
         maxFramePct = Settings.num("luaLoadMaxFramePct", 25, 1, 100);
+        edgeFirst = Settings.flag("luaLoadEdgeFirst");
         reset();
     }
 
@@ -57,7 +99,7 @@ public final class JoinSteps {
 
     /** One slack job: the head chunk runs until its next square boundary past the step's predicted cost, or ends. */
     static void slackStep() {
-        Object c = order.peekFirst();
+        Object c = next();
         if (c == null) { waitingSince = -1; return; }
         boolean d = deferring;
         long dl = deadline;
@@ -167,7 +209,8 @@ public final class JoinSteps {
             deadline = now + budget;
             deferring = true;
             runChunk = null;
-            for (Object c; (c = order.peekFirst()) != null; ) {
+            trackDirection();
+            for (Object c; (c = next()) != null; ) {
                 step(c);
                 if (parked.containsKey(c)) { if (clock.getAsLong() >= deadline) break; }
             }
@@ -260,8 +303,12 @@ public final class JoinSteps {
     /** World exit: the parked chunks are dropped with the world. */
     static void reset() {
         parked.clear(); order.clear(); running = null; runChunk = null; deferring = false; main = null;
-        chunkNs = frameNs = lastFrameNs = 0; unsplit = false; waitingSince = -1; java.util.Arrays.fill(phaseNs, 0);
+        chunkNs = frameNs = lastFrameNs = 0; unsplit = false; waitingSince = -1; java.util.Arrays.fill(phaseNs, 0); lastPos = null; dirX = dirY = 0;
     }
 
     static int parkedCount() { return parked.size(); }
+
+    /** Test seam: a parked chunk without a join behind it. */
+    static void addParkedForTest(Object c) { parked.put(c, new Parked()); order.addLast(c); }
+    static void setDirectionForTest(double[] pos, double dx, double dy) { lastPos = pos; dirX = dx; dirY = dy; }
 }

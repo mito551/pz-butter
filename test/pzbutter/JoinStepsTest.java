@@ -17,6 +17,7 @@ final class JoinStepsTest {
         chunkRewrites();
         slackProducer();
         phaseCosts();
+        edgeOrder();
     }
 
     /** Plan 33 E6: the rest of a parked chunk is its unfinished current phase plus the later phases, from learned phase costs. */
@@ -36,6 +37,28 @@ final class JoinStepsTest {
         assert JoinSteps.restNs(q) == 900 : "nothing learned: the whole-chunk estimate";
         assert JoinSteps.phaseOf(7) == 2 && JoinSteps.phaseOf(-1) == 0;
         JoinSteps.reset();
+    }
+
+    /** Plan 33 E6 Beat: with edgeFirst the chunk ahead nearest the edge runs first; behind comes last; standing still keeps arrival order. */
+    static void edgeOrder() {
+        JoinSteps.reset();
+        boolean was = JoinSteps.edgeFirst;
+        var wasAt = JoinSteps.chunkAt;
+        try {
+            JoinSteps.edgeFirst = true;
+            JoinSteps.chunkAt = c -> (double[]) c;
+            double[] behind = { -10, 0 }, near = { 5, 0 }, edge = { 26, 0 }, far = { 60, 0 }, side = { 24, 30 };
+            for (double[] c : new double[][] { behind, near, far, edge, side }) JoinSteps.addParkedForTest(c);
+            JoinSteps.setDirectionForTest(new double[] { 0, 0 }, 1, 0);
+            assert JoinSteps.next() == edge : "ahead, 26 tiles: closest to the 24-tile edge";
+            JoinSteps.setDirectionForTest(new double[] { 0, 0 }, -1, 0);
+            assert JoinSteps.next() == behind : "heading the other way, the one at -10 is ahead";
+            JoinSteps.setDirectionForTest(new double[] { 0, 0 }, 0.001, 0);
+            assert JoinSteps.next() == behind : "standing still: arrival order (the first parked)";
+            JoinSteps.edgeFirst = false;
+            JoinSteps.setDirectionForTest(new double[] { 0, 0 }, 1, 0);
+            assert JoinSteps.next() == behind : "off: arrival order";
+        } finally { JoinSteps.edgeFirst = was; JoinSteps.chunkAt = wasAt; JoinSteps.reset(); }
     }
 
     /** Plan 33 E6: a parked chunk is slack work; its steps finish it with the stock result, and under a cap the frame spends only the minimum. */

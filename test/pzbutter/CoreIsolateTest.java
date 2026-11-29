@@ -12,6 +12,8 @@ final class CoreIsolateTest {
         classes();
         topologyAndMasks();
         scanSetsEachThreadOnce();
+        l3Domains();
+        clampBytes();
     }
 
     static void classes() {
@@ -63,11 +65,40 @@ final class CoreIsolateTest {
         BitSet crit = bits(2, 6), rest = bits(0, 1, 4, 5);
         java.util.Map<Integer, BitSet> set = new java.util.TreeMap<>();
         java.util.Set<Integer> done = new java.util.HashSet<>();
-        int n = CoreIsolate.scan(tasks, new BitSet[] { crit, rest }, done, (tid, mask) -> { set.put(tid, mask); return true; });
+        int n = CoreIsolate.scan(tasks, new BitSet[] { crit, rest }, done, (tid, kind, mask) -> { set.put(tid, mask); return true; });
         assert n == 3 && set.size() == 3 : "game, render and the worker; the GC thread is left alone: " + set;
         assert set.get(101) == crit && set.get(104) == crit && set.get(103) == rest : "masks by class";
-        assert CoreIsolate.scan(tasks, new BitSet[] { crit, rest }, done, (tid, mask) -> { set.put(tid + 1000, mask); return true; }) == 0 : "a thread already seen is not set again";
+        assert CoreIsolate.scan(tasks, new BitSet[] { crit, rest }, done, (tid, kind, mask) -> { set.put(tid + 1000, mask); return true; }) == 0 : "a thread already seen is not set again";
         Files.createDirectories(tasks.resolve("105")); Files.writeString(tasks.resolve("105/comm"), "late\n");
-        assert CoreIsolate.scan(tasks, new BitSet[] { crit, rest }, done, (tid, mask) -> true) == 1 : "a new thread is picked up";
+        assert CoreIsolate.scan(tasks, new BitSet[] { crit, rest }, done, (tid, kind, mask) -> true) == 1 : "a new thread is picked up";
+    }
+
+    /** Two L3 domains of two cores each; the fastest core is in the second one. */
+    static void l3Domains() throws Exception {
+        Path root = Files.createTempDirectory("coreisol3");
+        int[][] sib = { {0, 1}, {2, 3}, {4, 5}, {6, 7} };
+        fixture(root, 8, sib, new long[] { 4000, 4000, 4700, 4500 });
+        for (int c = 0; c < 8; c++) {
+            Path d = Files.createDirectories(root.resolve("cpu" + c + "/cache/index3"));
+            Files.writeString(d.resolve("shared_cpu_list"), c < 4 ? "0-3\n" : "4-7\n");
+        }
+        List<CoreIsolate.Core> cores = CoreIsolate.cores(root);
+        assert cores.get(0).cpus().equals(List.of(4, 5)) && cores.get(0).l3().equals("4-7") : "best core, its domain";
+        BitSet[] free = CoreIsolate.masks(cores, 3);
+        assert free[0].equals(bits(4, 6, 0)) : "without the rule the third core comes from the other domain: " + free[0];
+        BitSet[] same = CoreIsolate.masks(cores, 3, true);
+        assert same[0].equals(bits(4, 6)) : "with it, only the best domain's two cores: " + same[0];
+        assert same[1].equals(bits(0, 1, 2, 3)) : "the other domain is the background's: " + same[1];
+    }
+
+    static void clampBytes() {
+        byte[] b = CoreIsolate.schedAttr(819, -1);
+        var bb = java.nio.ByteBuffer.wrap(b).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        assert b.length == 56 && bb.getInt(0) == 56 && bb.getInt(4) == 0 : "size and policy";
+        assert bb.getLong(8) == (0x08 | 0x10 | 0x20) : "keep the policy, set the minimum only";
+        assert bb.getInt(48) == 819 && bb.getInt(52) == 0;
+        bb = java.nio.ByteBuffer.wrap(CoreIsolate.schedAttr(-1, 307)).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        assert bb.getLong(8) == (0x08 | 0x10 | 0x40) && bb.getInt(52) == 307 : "the maximum only";
+        assert CoreIsolate.setattrNumber("amd64") == 314 && CoreIsolate.setattrNumber("aarch64") == 274 && CoreIsolate.setattrNumber("riscv64") == -1;
     }
 }

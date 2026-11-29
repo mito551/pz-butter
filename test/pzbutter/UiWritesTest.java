@@ -10,6 +10,9 @@ final class UiWritesTest {
     static void run() throws Exception {
         counter();
         readSetSkips();
+        handles();
+        quietEpoch();
+        backoff();
     }
 
     /** Defines the rewritten KahluaTableImpl in a loader of its own; every other class comes from the parent. */
@@ -53,6 +56,15 @@ final class UiWritesTest {
         c.getMethod("setMetatable", Class.forName("se.krka.kahlua.vm.KahluaTable")).invoke(t, new Object[] { null });
                                                        assert (int) w.get(t) == 6 : "setMetatable";
         assert c.getMethod("rawget", Object.class).invoke(t, 5.0) == null && (int) w.get(t) == 6 : "a read bumps nothing";
+        // the epoch: only writes to a watched table move it
+        var watched = c.getField("pzb$watched");
+        int e0 = UiWrites.epoch;
+        set.invoke(t, "q", 1.0);                       assert UiWrites.epoch == e0 : "not watched: the epoch stays";
+        watched.set(t, 1);
+        set.invoke(t, "q", 1.0);                       assert UiWrites.epoch == e0 : "watched, same value: the epoch stays";
+        set.invoke(t, "q", 2.0);                       assert UiWrites.epoch == e0 + 1 : "watched, new value: the epoch moves";
+        set.invoke(t, "q", null);                      assert UiWrites.epoch == e0 + 2 : "watched, removal";
+        c.getMethod("wipe").invoke(t);                 assert UiWrites.epoch == e0 + 3 : "watched, wipe";
     }
 
     static void readSetSkips() {
@@ -78,5 +90,66 @@ final class UiWritesTest {
             rs2.stillSame(read);
             assert reads[0] == 1 : "an uncounted table is always re-read";
         } finally { UiWrites.active = active; UiWrites.reader = was; }
+    }
+
+    public static final class G {
+        public static int twice(int x) { return x * 2; }
+        public String tag(String p, double d) { return p + d; }
+        public void nothing() { }
+        public static boolean boom() { throw new IllegalStateException("x"); }
+    }
+
+    /** uiRetainHandles: the handle answers what Method.invoke answers, and fails where it fails. */
+    static void handles() throws Exception {
+        for (String[] c : new String[][] { { "twice" }, { "tag" }, { "nothing" }, { "boom" } }) {
+            java.lang.reflect.Method m = null;
+            for (var x : G.class.getMethods()) if (x.getName().equals(c[0])) m = x;
+            var h = UiRetain.handleOf(m);
+            assert h != null : c[0];
+            Object recv = java.lang.reflect.Modifier.isStatic(m.getModifiers()) ? null : new G();
+            Object[][] argSets = c[0].equals("twice") ? new Object[][] { { 21 }, { "x" }, {} }
+                : c[0].equals("tag") ? new Object[][] { { "a", 1.5 }, { "a" } } : new Object[][] { {} };
+            for (Object[] args : argSets) {
+                Object want, got;
+                try { want = m.invoke(recv, args); } catch (Throwable t) { want = "threw"; }
+                try { got = h.invoke(recv, args); } catch (Throwable t) { got = "threw"; }
+                assert java.util.Objects.equals(want, got) : c[0] + java.util.Arrays.toString(args) + ": " + want + " vs " + got;
+            }
+        }
+    }
+
+    /** uiQuietEpoch: a record verified at an epoch is not verified again until the epoch moves; an untracked table disables it. */
+    static void quietEpoch() {
+        boolean on = UiWrites.epochOn, active = UiWrites.active;
+        var wasW = UiWrites.watcher; var wasR = UiWrites.reader;
+        try {
+            UiWrites.epochOn = true; UiWrites.active = true;
+            UiWrites.watcher = t -> true;
+            UiWrites.reader = t -> -1;   // no per-table counts: only the epoch is under test
+            var r = new UiRetain.Record();
+            r.reads.add(new Object(), "k", "v");
+            int[] reads = { 0 };
+            java.util.function.BiFunction<Object, Object, Object> read = (t, k) -> { reads[0]++; return "v"; };
+            assert UiRetain.readsSame(r, read) && reads[0] == 1 : "first time: verified in full";
+            assert UiRetain.readsSame(r, read) && reads[0] == 1 : "same epoch: not verified again";
+            UiWrites.dirty();
+            assert UiRetain.readsSame(r, read) && reads[0] == 2 : "the epoch moved: verified again";
+            assert UiRetain.readsSame(r, read) && reads[0] == 2 : "and quiet again";
+            UiWrites.dirty();
+            assert !UiRetain.readsSame(r, (t, k) -> "other") : "moved and changed: not the same";
+            assert r.quietEpoch != UiWrites.epoch : "a failed verify records nothing";
+            r.reset();
+            UiWrites.watcher = t -> false;   // a table that cannot be watched
+            r.reads.add(new Object(), "k", "v");
+            reads[0] = 0;
+            UiRetain.readsSame(r, read); UiRetain.readsSame(r, read);
+            assert reads[0] == 2 : "untracked: always verified";
+        } finally { UiWrites.epochOn = on; UiWrites.active = active; UiWrites.watcher = wasW; UiWrites.reader = wasR; }
+    }
+
+    static void backoff() {
+        int b = 0;
+        int[] want = { 1, 2, 4, 8, 16, 32, 60, 60 };
+        for (int w : want) { b = UiRetain.backoff(b); assert b == w : "back-off " + b + " want " + w; }
     }
 }
