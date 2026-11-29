@@ -876,8 +876,8 @@ if PZButter.settingValue and PZButter.settingRange and PZButter.settingChoices a
 		local lo, hi = PZButter.settingRange(key)
 		if lo then
 			local t = TEXT[key] or { key, key }
-			rows[#rows + 1] = { kind = "num", key = key, label = t[1], lo = lo, hi = hi,
-				tip = t[2] .. string.format(" Range: %d to %d. Default: ", lo, hi) .. PZButter.settingDefaultText(key) .. ". Restart to apply." }
+			rows[#rows + 1] = { kind = "num", key = key, label = t[1] .. string.format(" [%d to %d]", lo, hi), lo = lo, hi = hi,
+				tip = t[2] .. " Default: " .. PZButter.settingDefaultText(key) .. ". Restart to apply." }
 		end
 	end
 	for _, key in ipairs(MODES) do

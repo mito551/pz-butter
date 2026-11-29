@@ -50,14 +50,16 @@ end
 for _, w in ipairs(ticks) do
     assert(w.tip:find("Default: on.", 1, true) or w.tip:find("Default: off.", 1, true), "tick box tooltip without on/off: " .. w.key)
 end
-for _, w in ipairs(nums) do assert(w.tip:find("Range: ", 1, true), "no range in tooltip of " .. w.key) end
+for _, w in ipairs(nums) do assert(w.label:find(" [", 1, true) and w.label:find(" to ", 1, true), "no range in the name of " .. w.key) end
 local function find(list, key)
     for _, w in ipairs(list) do if w.key == key then return w end end
 end
 assert(find(ticks, "enabled").tip:find("Default: on.", 1, true), "enabled defaults on")
 assert(find(ticks, "frameLog").tip:find("Default: off.", 1, true), "frameLog defaults off")
 assert(find(ticks, "devScene") == nil and find(nums, "devPopulation") == nil, "dev keys are not on the page")
-assert(find(nums, "lightingFps").tip:find("Range: 0 to 100.", 1, true), "range in the tooltip")
+assert(find(nums, "lightingFps").label:find(" [0 to 100]", 1, true), "range in the name")
+assert(find(nums, "audioLimiterCeilingDb").label:find(" [-12 to 0]", 1, true), "negative range in the name")
+assert(not find(nums, "lightingFps").tip:find("Range", 1, true), "range is not in the tooltip")
 for i = 2, #names do assert(names[i - 1] < names[i], "not sorted by name at " .. names[i]) end
 
 -- a dropdown lists Java's choices and starts on the stored one
