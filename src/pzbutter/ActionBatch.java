@@ -101,7 +101,8 @@ public final class ActionBatch {
             ClassLoader l = ActionBatch.class.getClassLoader();
             for (String c : new String[] {"zombie/characters/IsoGameCharacter", "zombie/characters/IsoZombie"}) {
                 try (var in = l.getResourceAsStream(c + ".class")) {
-                    for (Map.Entry<String, Boolean> e : CallbackPurity.classify(in.readAllBytes()).entrySet()) (e.getValue() ? out : impure).add(e.getKey());
+                    for (Map.Entry<String, Boolean> e : CallbackPurity.classify(in.readAllBytes()).entrySet())   // keyed as the slot's getKey() is
+                        (e.getValue() ? out : impure).add(e.getKey().toLowerCase(java.util.Locale.ROOT).trim());
                 }
             }
         } catch (Throwable t) {

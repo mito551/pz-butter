@@ -50,10 +50,21 @@ final class ActionBatchTest {
     }
 
     static void run() throws Exception {
+        pureSetUsesSlotKeys();
         batch();
         animator();
         rewrites();
         System.out.println("ActionBatchTest ok");
+    }
+
+    /** Slot keys are lower case (AnimationVariableSlot's constructor), whatever the registration wrote. In game (2026-11-29) a pure
+     * "AttackOutcome" was refused as "attackoutcome": the animator switched itself off, and the evaluation bailed 98 % of zombies. */
+    static void pureSetUsesSlotKeys() {
+        ActionBatch.pureForTest(null);
+        java.util.Set<String> pure = ActionBatch.pure();
+        assert pure.contains("attackoutcome") : "a plain read, looked up by the slot's key";
+        for (String k : pure) assert k.equals(k.toLowerCase(java.util.Locale.ROOT).trim()) : "not a slot key: " + k;
+        assert !pure.contains("bhastarget") && !pure.contains("shouldsprint") : "the two that set the target stay refused";
     }
 
     static void batch() throws Exception {
