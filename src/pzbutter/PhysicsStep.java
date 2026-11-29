@@ -34,7 +34,7 @@ public final class PhysicsStep {
     private static boolean locked;
     private static float fixedDt;   // 0 = none
     private static float dt = STOCK_DT;
-    private static double mean, spread, debt;
+    private static double debt;
     private static int fps, candidate, held, frames;
 
     static void init() {
@@ -52,7 +52,7 @@ public final class PhysicsStep {
         fixedDt = hz > 0 ? 1f / Math.max(30, hz) : 0f;
         guard.on = locked || fixedDt > 0;
         dt = STOCK_DT;
-        mean = spread = debt = 0;
+        debt = 0;
         fps = candidate = held = frames = 0;
     }
 
@@ -89,16 +89,24 @@ public final class PhysicsStep {
         }
     }
 
-    /** Running mean and mean deviation of the frame time; a hitch is clamped so one does not end the lock for long. */
+    private static final int WINDOW = 64;
+    private static final float[] recent = new float[WINDOW], sorted = new float[WINDOW];
+
+    /**
+     * The rate is the median of the last 64 frame times, so hitches do not move it (a running mean read a hitchy 60 cap as 59);
+     * uneven means more than a quarter of those frames are over 10 % away from the median.
+     */
     private static void watch(float delta) {
-        if (mean == 0) mean = delta;
-        double d = Math.min(delta, mean * 2);
-        double a = Math.max(0.02, 1.0 / ++frames);   // a plain average first, so one early frame does not set the rate
-        mean += (d - mean) * a;
-        spread += (Math.abs(d - mean) - spread) * a;
-        double rate = 1 / mean;
+        recent[frames++ % WINDOW] = delta;
+        if (frames < WINDOW) return;
+        System.arraycopy(recent, 0, sorted, 0, WINDOW);
+        java.util.Arrays.sort(sorted);   // ponytail: a sort of 64 floats once a frame; a running median if it ever shows in a profile
+        float median = sorted[WINDOW / 2];
+        int off = 0;
+        for (float d : sorted) if (Math.abs(d - median) > median * 0.1f) off++;
+        double rate = 1.0 / median;
         int now;
-        if (spread >= mean * 0.1) now = 0;                                   // uneven
+        if (off > WINDOW / 4) now = 0;
         else if (near(rate, fps)) { held = 0; return; }
         else now = near(rate, candidate) ? candidate : nominal(rate);
         if (now == fps) { held = 0; return; }

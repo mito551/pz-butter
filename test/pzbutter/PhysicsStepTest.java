@@ -10,6 +10,7 @@ final class PhysicsStepTest {
         offIsStock();
         for (int fps : new int[] {30, 60, 75, 90, 120, 144, 165, 240}) lockedGivesTheSameCountEveryFrame(fps, fps);
         lockedGivesTheSameCountEveryFrame(59.94f, 60);
+        hitchesDoNotChangeTheRate();
         unevenPacingStaysStock();
         fixedRate();
         pauseKeepsTheLock();
@@ -78,6 +79,21 @@ final class PhysicsStepTest {
         // a rate off by 0.1 % is absorbed by the phase correction, not by skipped steps
         check(wrong == 0, actualFps + " fps: " + wrong + " frames without exactly " + k + " steps");
         check(Math.abs(s.stepped - s.real) < s.real * 0.005, actualFps + " fps: simulation time drifts " + (s.stepped - s.real) + " s over " + s.real);
+    }
+
+    /** S5 in game (2026-11-29): a 60 cap with hitches averaged 59.2 fps and locked physics at 118 Hz. */
+    private static void hitchesDoNotChangeTheRate() {
+        for (int every : new int[] {12, 20, 30, 60}) {
+            PhysicsStep.configure("locked", 0);
+            Sim s = new Sim();
+            for (int i = 0; i < 3000; i++) {
+                s.frame(i % every == every - 1 ? 0.026f : 1f / 60);
+                float dt = PhysicsStep.dt();
+                check(dt == 0.01f || Math.abs(dt - 1f / 120) < 1e-7f, "a hitch every " + every + " frames, frame " + i + ": physics at " + 1 / dt + " Hz");
+            }
+            check(Math.abs(PhysicsStep.dt() - 1f / 120) < 1e-7f, "locked at 120 with a hitch every " + every);
+            check(Math.abs(s.stepped - s.real) < s.real * 0.01, "and simulation time keeps up with the hitches: " + (s.stepped - s.real));
+        }
     }
 
     private static void unevenPacingStaysStock() {
