@@ -10,6 +10,7 @@ final class ZombieSpawnTest {
         queueing();
         budget();
         burst();
+        lod();
         rewrite();
     }
 
@@ -82,6 +83,28 @@ final class ZombieSpawnTest {
             t += cap; ZombieSpawn.step(t, cap);
             assert !ZombieSpawn.heavyNow && ZombieSpawn.modelAddsAllowed() && ZombieSpawn.heavyRun == 0 : "a light step ends the run";
         } finally { ZombieSpawn.burstOn = on; ZombieSpawn.heavyNow = false; ZombieSpawn.heavyRun = 0; ZombieSpawn.lastStepNs = 0; }
+    }
+
+    static void lod() {
+        var g = new ZombieLod.Gov();
+        long t = 10_000_000_000L;
+        for (int i = 0; i < 30; i++) g.add(4.0);
+        g.decide(t, 8.0);
+        assert g.level == 1 : "under budget: stays at stock detail";
+        for (int i = 0; i < 30; i++) g.add(12.0);
+        g.decide(t += 500_000_000L, 8.0);
+        assert g.level < 1 : "median over the budget lowers the level: " + g.level;
+        double low = g.level;
+        for (int i = 0; i < 30; i++) g.add(3.0);
+        g.decide(t += 500_000_000L, 8.0);
+        assert g.level == low : "held for 3 s";
+        for (int i = 0; i < 30; i++) g.add(3.0);
+        g.decide(t += 3_000_000_000L, 8.0);
+        assert g.level > low : "then it climbs one small step";
+        assert g.models(100) <= 510 && g.models(100) >= 100 && g.blended(4) <= 20 && g.blended(4) >= 4 : "ranges";
+        var lo = new ZombieLod.Gov();
+        lo.level = 0;
+        assert lo.models(100) == 100 && lo.blended(4) == 4 : "level 0 is the minimum";
     }
 
     static void rewrite() throws Exception {

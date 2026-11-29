@@ -40,11 +40,75 @@ final class ZombieLod {
     /** Culls that ran with a key on and the grants of the culls that ended (the zombies line). */
     static long culls, grantsTotal;
 
+    // ---- zombieLodDynamic (Plan 34 Z-LOD, Parity): one level 0..1 over the model cap and the blended-animation count ----
+
+    /**
+     * Every decide period the median of the window's game steps above DOWN of the cap's budget lowers the level (more the further over) and blocks
+     * climbing for a hold; a p90 under UP of the budget raises it by one small step. Level 1 is stock's 510 models and 20 blended animations.
+     */
+    static final class Gov {
+        static final double DOWN = 0.9, UP = 0.7, STEP = 0.05;
+        static final long HOLD_NS = 3_000_000_000L;
+        double level = 1;
+        private final double[] win = new double[120];
+        private int n;
+        private long holdUntil;
+
+        void add(double stepMs) { win[n++ % win.length] = stepMs; }
+
+        void decide(long nowNs, double budgetMs) {
+            int k = Math.min(n, win.length);
+            if (k < 20 || budgetMs <= 0) return;
+            double[] a = java.util.Arrays.copyOf(win, k);
+            java.util.Arrays.sort(a);
+            double median = a[k / 2], p90 = a[Math.min(k - 1, (int) Math.ceil(0.9 * k) - 1)];
+            if (median > DOWN * budgetMs) {
+                level = Math.max(0, level - Math.min(0.5, (median / budgetMs - DOWN) * 0.5 + STEP));
+                holdUntil = nowNs + HOLD_NS;
+            } else if (p90 < UP * budgetMs && nowNs >= holdUntil) level = Math.min(1, level + STEP);
+            n = 0;
+        }
+
+        int models(int min3d) { return (int) Math.round(min3d + level * (510 - min3d)); }
+
+        int blended(int minBlend) { return (int) Math.round(minBlend + level * (20 - minBlend)); }
+    }
+
+    static boolean dynOn;
+    static int dynMin3d = 100, dynMinBlend = 4, dynUncappedFps;
+    static final Gov gov = new Gov();
+    private static long lastDecideNs;
+    /** Test seam: the budget in ms of the active cap (0 = none). */
+    static java.util.function.DoubleSupplier budgetMs = () -> {
+        int fps = PerformanceSettings.getLockFPS();
+        boolean uncapped = PerformanceSettings.instance.isFramerateUncapped() || fps <= 0;
+        return uncapped ? (dynUncappedFps > 0 ? 1000.0 / dynUncappedFps : 0) : 1000.0 / fps;
+    };
+
+    /** sceneCullZombies entry: feed the step, decide twice a second, set the cap and the blend count the cull uses. */
+    static void dynTick(double stepMs, long nowNs) {
+        if (stepMs > 0) gov.add(stepMs);
+        if (nowNs - lastDecideNs >= 500_000_000L) {
+            lastDecideNs = nowNs;
+            double b = budgetMs.getAsDouble();
+            if (b <= 0) gov.level = 1;   // no target: stock detail
+            else gov.decide(nowNs, b);
+        }
+        cap = gov.models(dynMin3d);
+        blended = gov.blended(dynMinBlend);
+    }
+
     static void init() {
+        dynOn = Settings.enabled && Settings.flag("zombieLodDynamic");
+        dynMin3d = Settings.num("zombieLodMin3d", 100, 50, 510);
+        dynMinBlend = Settings.num("zombieLodMinBlend", 4, 0, 20);
+        dynUncappedFps = Settings.num("zombieLodUncappedFps", 0, 0, 240);
+        gov.level = 1;
         blended = Settings.enabled ? Settings.num("numberZombiesBlended", 0, 0, 64) : 0;
         int c = Settings.enabled ? Settings.num("zombieLodFixed3d", 0, 0, 510) : 0;
         cap = c == 0 ? 0 : Math.max(50, c);
         budgetNs = Settings.enabled ? Settings.num("zombieModelAddBudgetUs", 0, 0, 100_000) * 1000L : 0;
+        if (dynOn) { cap = 510; blended = 20; }
         blendGuard.on = blended > 0;
         capGuard.on = cap > 0;
         budgetGuard.on = budgetNs > 0;
@@ -71,6 +135,7 @@ final class ZombieLod {
     /** sceneCullZombies entry: the blend count, then (when the cap or the budget is on) the cull's counters. */
     static void enterCull() {
         culls++;
+        if (dynOn) try { dynTick(FrameClock.stepMs, System.nanoTime()); } catch (Throwable t) { cullGuard().fail(t); }
         if (blendGuard.on && PerformanceSettings.numberZombiesBlended != blended) PerformanceSettings.numberZombiesBlended = blended;
         if (capGuard.on || budgetGuard.on) beginCull(PerformanceSettings.numberZombiesBlended);
     }

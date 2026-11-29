@@ -519,6 +519,10 @@ These keys are declared here so the options page can show them; their code is on
 | `zombieSpawnMaxAgeMs` | `3000` by default. with zombieSpawnSpread, no zombie waits longer than this (milliseconds), so a slow machine never thins the horde. |
 | `zombieSpawnLoadMs` | `3000` by default. with zombieSpawnSpread, for this long after the first population update everything is created at once (the load's mass spawn). |
 | `burstGovernor` | `false` by default. with zombieSpawnSpread, zombieModelAddBudgetUs and slackWork (a frame cap), a step that began more than 1 ms after the previous step's cap slot is heavy: queued zombies are then created under 150 microseconds (aged ones still come) and new zombie models are promoted only in every 4th heavy step, so the work moves to the lighter steps after. Off by default. |
+| `zombieLodDynamic` | `false` by default. the model cap (up to 510) and the blended-animation count (up to 20) follow one detail level: a median game step over 90 percent of the frame cap's budget lowers it (more the further over) and blocks climbing for 3 seconds, a p90 under 70 percent raises it a small step. Uncapped, the target is zombieLodUncappedFps (0 = stock detail). Off by default. |
+| `zombieLodMin3d` | `100` by default. with zombieLodDynamic, the fewest zombie models at the lowest detail level. |
+| `zombieLodMinBlend` | `4` by default. with zombieLodDynamic, the fewest blended animations at the lowest detail level. |
+| `zombieLodUncappedFps` | `0` by default. with zombieLodDynamic and no frame cap, the frame rate to hold (0 = stock detail). |
 
 ### Dev keys
 

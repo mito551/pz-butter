@@ -122,6 +122,9 @@ zombieAnimDistantEvery 1 1000
 zombieAnimDistantTiles 1 10000
 zombieBoneSkipOffscreenEvery 1 1000
 zombieLodFixed3d 0 510
+zombieLodMin3d 50 510
+zombieLodMinBlend 0 20
+zombieLodUncappedFps 0 240
 zombieModelAddBudgetUs 0 100000
 zombieSimLodSteps 1 3
 zombieSimLodTiles 0 200
@@ -711,6 +714,10 @@ zoomRebakeBudget 1 1000
         r.key("zombieSpawnMaxAgeMs", NUM, "3000", CLIENT, false, "zombieSpawnMaxAgeMs: with zombieSpawnSpread, no zombie waits longer than this (milliseconds), so a slow machine never thins the horde.");
         r.key("zombieSpawnLoadMs", NUM, "3000", CLIENT, false, "zombieSpawnLoadMs: with zombieSpawnSpread, for this long after the first population update everything is created at once (the load's mass spawn).");
         r.key("burstGovernor", FLAG, "false", CLIENT, false, "burstGovernor: with zombieSpawnSpread, zombieModelAddBudgetUs and slackWork (a frame cap), a step that began more than 1 ms after the previous step's cap slot is heavy: queued zombies are then created under 150 microseconds (aged ones still come) and new zombie models are promoted only in every 4th heavy step, so the work moves to the lighter steps after. Off by default.");
+        r.key("zombieLodDynamic", FLAG, "false", CLIENT, false, "zombieLodDynamic: the model cap (up to 510) and the blended-animation count (up to 20) follow one detail level: a median game step over 90 percent of the frame cap's budget lowers it (more the further over) and blocks climbing for 3 seconds, a p90 under 70 percent raises it a small step. Uncapped, the target is zombieLodUncappedFps (0 = stock detail). Off by default.");
+        r.key("zombieLodMin3d", NUM, "100", CLIENT, false, "zombieLodMin3d: with zombieLodDynamic, the fewest zombie models at the lowest detail level.");
+        r.key("zombieLodMinBlend", NUM, "4", CLIENT, false, "zombieLodMinBlend: with zombieLodDynamic, the fewest blended animations at the lowest detail level.");
+        r.key("zombieLodUncappedFps", NUM, "0", CLIENT, false, "zombieLodUncappedFps: with zombieLodDynamic and no frame cap, the frame rate to hold (0 = stock detail).");
         r.reserved("serverPathfinding", SERVER);
         r.reserved("serverSqliteAsyncSave", SERVER);
         r.reserved("serverUdpBuffers", SERVER);

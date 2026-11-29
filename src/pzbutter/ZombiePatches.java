@@ -174,7 +174,7 @@ public final class ZombiePatches {
     }
 
     @Patch(className = "zombie.iso.IsoWorld", methodName = "sceneCullZombies")
-    @Uses({"numberZombiesBlended", "zombieLodFixed3d", "zombieModelAddBudgetUs", "entityTiming", "zombieCullSortFast"})
+    @Uses({"numberZombiesBlended", "zombieLodFixed3d", "zombieLodDynamic", "zombieModelAddBudgetUs", "entityTiming", "zombieCullSortFast"})
     @On(Threads.Kind.MAIN)
     public static class SceneCull {
         @Patch.OnEnter
@@ -186,7 +186,7 @@ public final class ZombiePatches {
 
     /** The only overload; IsoMovingObject.setSceneCulled is a different class and is not hooked. */
     @Patch(className = "zombie.characters.IsoGameCharacter", methodName = "setSceneCulled")
-    @Uses({"zombieLodFixed3d", "zombieModelAddBudgetUs"})
+    @Uses({"zombieLodFixed3d", "zombieLodDynamic", "zombieModelAddBudgetUs"})
     public static class SceneCulled {
         @Patch.OnEnter
         public static void enter(@Patch.This Object self, @Patch.Argument(value = 0, readOnly = false) boolean culled) {
