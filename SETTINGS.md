@@ -204,7 +204,7 @@ The mod creates `~/Zomboid/PZButter.properties` on first start and reads it once
 | `vsyncAdaptive` | Use swap interval -1, so a late frame tears instead of waiting a refresh. On by default. |
 | `gpuMaxFrames` | At most this many frames queued for the GPU (`0` = off). Acts only when the GPU falls behind (default `2`). |
 | `gpuWaitAfterSwap` | With `gpuMaxFrames`: wait for a slow GPU after showing a frame instead of before showing the next one, answering input requests meanwhile. Off by default. |
-| `reflexSleep` | Measure each frame's queue wait and start the next frame that much later. Off by default: it costs about 2.5 % fps in a horde (2026-11-12). |
+| `reflexSleep` | Start each frame a little later when finished frames would only wait: the delay follows the shortest waits of the last 64 frames and never takes more than the game's own idle time. Needs the frame limiter's wait to measure idle time. Off by default: the earlier version cost about 2.5 % fps in a horde (2026-11-12); this one has not been measured. |
 | `reflexBoost` | Use NVIDIA's prefer-maximum-performance mode while in a world. Off by default. |
 | `reflexCapFps` | With vsync: the frame cap (`0` = automatic, refresh minus refresh squared over 3600). Default `0`. |
 | `vblankLock` | With vsync: start frames a measured time before vblank (X11 and NVIDIA only). Off by default. |

@@ -3,15 +3,20 @@ package pzbutter;
 import java.util.concurrent.TimeUnit;
 
 /**
- * reflexSleep (SPEC 3.8): the render thread measures how long each swap blocks (the frame queue / vsync wait);
- * the smoothed wait is added once per frame before the game thread starts it, so frames start later and queue less.
+ * reflexSleep (SPEC 3.8, Plan 33 F4): the game thread starts each frame later by what SleepLoop settles on. Slack is how long
+ * the swap blocked beyond the shortest it has recently been; free idle is the limiter's wait.
+ * ponytail: the hand-off queue time and the driver queue (GL_TIMESTAMP) are not measured, so the slack reads low and the
+ * sleep stays shorter than it could.
  * reflexBoost: NVIDIA's "prefer maximum performance" (GPUPowerMizerMode=1 through nvidia-settings) while in a world;
  * the mode read before is restored on world exit and at JVM shutdown. nvidia-settings runs off the game threads.
  */
 final class Reflex {
     static final Guard sleepGuard = new Guard("reflexSleep"), boostGuard = new Guard("reflexBoost");
-    static volatile long smoothedWaitNs;
-    private static long takenForFrame = -1;
+    /** Render thread writes: how long the last swap blocked beyond its learned non-blocking time. */
+    static volatile long lastSlackNs;
+    private static long swapFloorNs = Long.MAX_VALUE;
+    static final SleepLoop loop = new SleepLoop();
+    private static long takenForFrame = -1, idleFrame = -1, idleNs;
 
     private static volatile Integer savedMode;
     private static volatile boolean boosted;
@@ -27,21 +32,27 @@ final class Reflex {
 
     static long ewma(long prev, long sample) { return prev + (sample - prev) / 8; }
 
-    /** Render thread, after each swap. */
-    static void onSwap(long swapNs) { smoothedWaitNs = ewma(smoothedWaitNs, swapNs); }
+    /** The shortest swap seen, creeping up so that a faster past does not count for ever. */
+    static long floor(long floorNs, long swapNs) { return swapNs <= floorNs ? swapNs : floorNs + ((swapNs - floorNs) >> 12); }
 
-    /** The extra delay for the frame about to start: once per frame, and only once it is due. */
-    static long extraFor(long frame, long takenFor, long extraNs, long sleepLeftNs) {
-        if (extraNs <= 0 || sleepLeftNs > 0 || takenFor == frame) return 0;
-        return extraNs;
+    /** Render thread, after each swap. */
+    static void onSwap(long swapNs) {
+        swapFloorNs = floor(swapFloorNs, swapNs);
+        lastSlackNs = swapNs - swapFloorNs;
     }
 
-    /** Game thread, from the limiter's check. */
-    static long take(long sleepLeftNs) {
+    /** Game thread, from the limiter's check, which asks repeatedly while it waits: the longest wait it sees is the frame's idle. */
+    static long take(long sleepLeftNs, long intervalNs) {
         long frame = FrameClock.frameNo;
-        long e = extraFor(frame, takenForFrame, smoothedWaitNs, sleepLeftNs);
-        if (e > 0) takenForFrame = frame;
-        return e;
+        if (sleepLeftNs > 0) {
+            if (idleFrame != frame) { idleFrame = frame; idleNs = 0; }
+            idleNs = Math.max(idleNs, sleepLeftNs);
+            return 0;
+        }
+        if (takenForFrame == frame) return 0;
+        takenForFrame = frame;
+        loop.frame(lastSlackNs, idleFrame == frame ? idleNs : 0, intervalNs);
+        return loop.sleepNs() + loop.takeDrainNs();
     }
 
     // ---- reflexBoost ----

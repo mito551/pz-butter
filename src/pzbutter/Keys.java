@@ -44,7 +44,7 @@ final class Keys {
         r.key("vsyncAdaptive", FLAG, "true", CLIENT, false, "vsyncAdaptive: swap interval -1, a late frame tears instead of waiting a refresh.");
         r.key("gpuWaitAfterSwap", FLAG, "false", CLIENT, false, "gpuWaitAfterSwap: with gpuMaxFrames, the render thread waits for the GPU right after a swap instead of before the next one, in short slices, serving the game's input requests meanwhile.");
         r.key("gpuMaxFrames", NUM, "2", CLIENT, false, "gpuMaxFrames: at most this many frames queued for the GPU (0: off). Acts only when the GPU falls behind.");
-        r.key("reflexSleep", FLAG, "false", CLIENT, false, "reflexSleep: each frame measures its queue wait and the next starts that much later.");
+        r.key("reflexSleep", FLAG, "false", CLIENT, false, "reflexSleep: each frame starts later by the time finished frames would only have waited, never more than the game's own idle time.");
         r.key("reflexBoost", FLAG, "false", CLIENT, false, "reflexBoost: NVIDIA's prefer-maximum-performance while in a world.");
         r.key("reflexCapFps", NUM, "0", CLIENT, false, "reflexCapFps: with vsync, the cap (0: auto, refresh - refresh^2/3600).");
         r.key("vblankLock", FLAG, "false", CLIENT, false, "vblankLock: with vsync, frames start a measured time before vblank (X11 + NVIDIA).");

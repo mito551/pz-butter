@@ -58,8 +58,8 @@ public final class DeliveryPatches {
             }
             long s = LimiterSleep.sleepNanos(now, (long) currentTime.get(), (long) accumulator.get(),
                 period, LimiterSleep.SPIN_NS);
+            long extra = Reflex.sleepGuard.on ? Reflex.take(s, period) : 0;   // asked while the limiter waits too: that is the free idle
             if (LimiterSleep.guard.on && s > 0) { LimiterSleep.park(s); return; }
-            long extra = Reflex.sleepGuard.on ? Reflex.take(s) : 0;
             if (extra > 0) LimiterSleep.park(Math.min(extra, period));
         } catch (Throwable t) { LimiterSleep.guard.fail(t); }
     }

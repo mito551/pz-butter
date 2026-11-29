@@ -6,6 +6,40 @@ import static pzbutter.SelfTest.write;
 final class DeliveryTest {
     private DeliveryTest() {}
 
+    /** Plan 33 F4: the sleep settles where the p10 slack meets the target, never past the free idle or 0.8 of the interval. */
+    private static void sleepLoop() {
+        long iv = 16_666_667L, target = SleepLoop.TARGET_NS;
+        // a plant whose slack shrinks as we sleep: 6 ms of slack at no sleep
+        SleepLoop l = new SleepLoop();
+        for (int i = 0; i < 640; i++) l.frame(Math.max(0, 6_000_000L - l.sleepNs()), 8_000_000L, iv);
+        assert Math.abs(l.sleepNs() - (6_000_000L - target)) < 1_000 : "converges: " + l.sleepNs();
+        // less slack than the target: it backs off to nothing
+        for (int i = 0; i < 640; i++) l.frame(0, 0, iv);
+        assert l.sleepNs() == 0 : "backs off: " + l.sleepNs();
+        // no free idle: it never starts sleeping
+        SleepLoop busy = new SleepLoop();
+        for (int i = 0; i < 640; i++) busy.frame(6_000_000L, 0, iv);
+        assert busy.sleepNs() == 0 : "no idle, no sleep";
+        // growth per step is at most the p10 idle; the first step comes after a full window
+        SleepLoop slow = new SleepLoop();
+        for (int i = 0; i < SleepLoop.WINDOW - 1; i++) slow.frame(9_000_000L, 1_000_000L, iv);
+        assert slow.sleepNs() == 0;
+        slow.frame(9_000_000L, 1_000_000L, iv);
+        assert slow.sleepNs() == 1_000_000L : "grows by the idle: " + slow.sleepNs();
+        // a few long slacks do not move a p10
+        SleepLoop spiky = new SleepLoop();
+        for (int i = 0; i < 640; i++) spiky.frame(i % 2 == 0 ? 0 : 9_000_000L, 8_000_000L, iv);
+        assert spiky.sleepNs() == 0 : "p10, not the mean";
+        // cap, and one drain while the queue stays full
+        SleepLoop full = new SleepLoop();
+        long drains = 0;
+        for (int i = 0; i < 1280; i++) { full.frame(20_000_000L, 20_000_000L, iv); if (full.takeDrainNs() > 0) drains++; }
+        assert drains == 1 : "drained once: " + drains;
+        assert full.sleepNs() == iv * 8 / 10 : "capped";
+        assert Reflex.floor(Long.MAX_VALUE, 300_000L) == 300_000L && Reflex.floor(300_000L, 100_000L) == 100_000L;
+        assert Reflex.floor(100_000L, 4_196_000L) == 101_000L : "the floor creeps up";
+    }
+
     static void run() {
         settingsKeysOffByDefault();
         settingsUpgradeAddsMissingKeys();
@@ -277,10 +311,7 @@ final class DeliveryTest {
 
     // the extra delay is taken once per frame, when the frame is due, not on every limiter pass
     static void reflexOncePerFrame() {
-        assert Reflex.extraFor(41, 40, 3_000_000L, 0) == 3_000_000L;
-        assert Reflex.extraFor(41, 41, 3_000_000L, 0) == 0;          // already taken for frame 41
-        assert Reflex.extraFor(42, 41, 3_000_000L, 500_000L) == 0;   // not due yet
-        assert Reflex.extraFor(42, 41, 0, 0) == 0;
+        sleepLoop();
     }
 
     static void reflexBoostParse() {
