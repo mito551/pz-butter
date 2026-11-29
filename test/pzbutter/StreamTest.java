@@ -416,6 +416,7 @@ final class StreamTest {
         memoDefaultsWritten();
         memoMatchesReferenceAcrossGrowth();
         deferCheckComparesAndRestores();
+        deferRunsEveryHeldUpdate();
         streamLinesHaveOwnGate();
     }
 
@@ -455,6 +456,7 @@ final class StreamTest {
         try {
             RecalcDefer.reset();
             RecalcDefer.guard.on = true;
+            RecalcDefer.ready = true;
             Sq same = new Sq(), differs = new Sq(), flushed = new Sq();
             Object x = new Object(), y = new Object();
             same.links = new Object[] {x, null}; same.later = new Object[] {x, null};
@@ -477,7 +479,66 @@ final class StreamTest {
             assert RecalcDefer.checked == 3 && RecalcDefer.differEnd == 1 && RecalcDefer.differFlush == 1 : RecalcDefer.checked + " " + RecalcDefer.differEnd;
             assert differs.links[1] == y && same.links[0] == x;
             assert said.size() == 2;                                             // each difference describes itself
+            RecalcDefer.enter();
+            RecalcDefer.pointed(differs, "g"); RecalcDefer.flushAll(); RecalcDefer.flushAll();   // another reader: compared once
+            assert RecalcDefer.differRead == 1 && RecalcDefer.checked == 4;
+            RecalcDefer.exit();
+            assert RecalcDefer.checked == 4;
         } finally { RecalcDefer.links = was; RecalcDefer.reset(); RecalcDefer.guard.on = false; }
+    }
+
+    /** handoffLinkDefer: a held update runs once, at the first point that needs the links; a failure leaves none behind. */
+    static void deferRunsEveryHeldUpdate() {
+        RecalcDefer.Links was = RecalcDefer.links;
+        var ran = new java.util.ArrayList<String>();
+        Object a = "a", b = "b", bad = "bad";
+        RecalcDefer.links = new RecalcDefer.Links() {
+            public Object[] read(Object s) { throw new AssertionError("no comparing"); }
+            public void recompute(Object s, Object g) {
+                assert !RecalcDefer.hold(s, g);                                  // the update itself is not held
+                RecalcDefer.flushAll();                                          // nor does a hook inside it start another round
+                if (s == bad) throw new IllegalStateException("x");
+                ran.add(s + " " + g);
+            }
+            public void write(Object s, Object[] l) { throw new AssertionError(); }
+            public String describe(Object s) { return ""; }
+        };
+        try {
+            RecalcDefer.reset();
+            RecalcDefer.defer.on = true;
+            RecalcDefer.ready = false;
+            RecalcDefer.enter();
+            assert !RecalcDefer.hold(a, "g");                                    // a hook is missing: nothing is held
+            RecalcDefer.exit();
+            RecalcDefer.ready = true;
+            assert !RecalcDefer.hold(a, "g");                                    // outside a window
+            RecalcDefer.enter();
+            assert RecalcDefer.hold(a, "g1") && RecalcDefer.hold(a, "g2");
+            boolean[] other = {true};
+            Thread t = new Thread(() -> { other[0] = RecalcDefer.hold(b, "g"); RecalcDefer.flushAll(); RecalcDefer.flush(a); });
+            t.start();
+            try { t.join(); } catch (InterruptedException e) { throw new AssertionError(e); }
+            assert !other[0] && ran.isEmpty();                                   // window thread only
+            RecalcDefer.flush(a);                                                // before a direct write: the last call's getter
+            assert ran.equals(java.util.List.of("a g2")) : ran;
+            assert RecalcDefer.hold(a, "g3") && RecalcDefer.hold(b, "g");
+            RecalcDefer.flushAll();                                              // before a reader
+            assert ran.size() == 3 && RecalcDefer.ranRead == 2 : ran;
+            assert RecalcDefer.hold(b, "end");
+            RecalcDefer.enter(); RecalcDefer.exit();                             // nested: still held
+            assert ran.size() == 3;
+            RecalcDefer.exit();
+            assert ran.get(3).equals("b end") && RecalcDefer.ranEnd == 1 && RecalcDefer.ranWrite == 1 && RecalcDefer.held == 5;
+            RecalcDefer.enter();
+            assert RecalcDefer.hold(bad, "g") && RecalcDefer.hold(a, "last");
+            RecalcDefer.exit();
+            assert ran.get(4).equals("a last") : ran;                            // the failure did not drop the other
+            for (int i = 0; i < 5 && RecalcDefer.defer.on; i++) { RecalcDefer.enter(); RecalcDefer.hold(bad, "g"); RecalcDefer.exit(); }
+            assert !RecalcDefer.defer.on;                                        // repeated failures: off, and nothing more is held
+            RecalcDefer.enter();
+            assert !RecalcDefer.hold(a, "g");
+            RecalcDefer.exit();
+        } finally { RecalcDefer.links = was; RecalcDefer.reset(); RecalcDefer.defer.on = false; RecalcDefer.ready = null; }
     }
 
     static void memoSkipsSecondRecalc() {
@@ -613,7 +674,7 @@ final class StreamTest {
         assert StreamPatches.streamStarted;   // reached StreamPatches.tick without entityTiming or zombieStats
         RecalcMemo.resetForTest();
         // every key whose minute line tick() prints must reach it on its own: the six older gate keys off (earlier tests leave some on)
-        Guard[] older = {ChunkPacer.guard, VehicleFixes.animGuard, RecalcMemo.guard, RecalcDefer.guard, StreamWake.guard};
+        Guard[] older = {ChunkPacer.guard, VehicleFixes.animGuard, RecalcMemo.guard, RecalcDefer.guard, RecalcDefer.defer, StreamWake.guard};
         boolean[] olderWas = new boolean[older.length];
         for (int i = 0; i < older.length; i++) { olderWas[i] = older[i].on; older[i].on = false; }
         boolean timingWas = StreamWake.timing;

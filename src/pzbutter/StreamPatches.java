@@ -117,7 +117,7 @@ public final class StreamPatches {
     }
 
     @Patch(className = "zombie.iso.IsoChunk", methodName = "loadInMainThread")
-    @Uses({"devRecalcDeferCheck"})
+    @Uses({"devRecalcDeferCheck", "handoffLinkDefer"})
     public static class DeferWindow {
         @Patch.OnEnter
         public static void enter() { RecalcDefer.enter(); }
@@ -131,14 +131,6 @@ public final class StreamPatches {
     public static class DeferPointed {
         @Patch.OnExit
         public static void exit(@Patch.This Object self, @Patch.Argument(0) Object getter) { RecalcDefer.pointed(self, getter); }
-    }
-
-    @Patch(className = "zombie.iso.IsoChunk", methodName = "RecalcAllWithNeighbour")
-    @Uses({"devRecalcDeferCheck"})
-    public static class DeferFlush {
-        @Patch.OnEnter
-        public static void enter(@Patch.Argument(0) zombie.iso.IsoGridSquare square, @Patch.Argument(1) zombie.iso.IsoDirections dir,
-                                 @Patch.Argument(2) int dz) { RecalcDefer.beforeDirectWrite(square, dir, dz); }
     }
 
     @Patch(className = "zombie.iso.WorldStreamer", methodName = "addJob")
@@ -226,7 +218,7 @@ public final class StreamPatches {
 
     /** Some key has a minute line: the frame-end hook and tick() ask the same question. */
     static boolean wanted() {
-        return ChunkPacer.guard.on || VehicleFixes.animGuard.on || RecalcMemo.guard.on || RecalcDefer.guard.on || StreamWake.timing || StreamWake.guard.on
+        return ChunkPacer.guard.on || VehicleFixes.animGuard.on || RecalcMemo.guard.on || RecalcDefer.guard.on || RecalcDefer.defer.on || StreamWake.timing || StreamWake.guard.on
             || hotsaveGuard.on || HotSaveStages.guard.on || HotSaveSlack.guard.on || LightRead.guard.on;
     }
 
@@ -248,6 +240,7 @@ public final class StreamPatches {
         if (nowNs < streamNextNs) return;
         streamNextNs = nowNs + MINUTE_NS;
         if (defer && RecalcDefer.checked > 0) Log.say(RecalcDefer.line());   // totals since the start
+        if (RecalcDefer.held > 0) Log.say(RecalcDefer.deferLine());
         if (hotsave && ancillaryRan + ancillarySkipped > 0) Log.say("hotsave: " + ancillaryRan + " ancillary saves, " + ancillarySkipped + " skipped");
         if (HotSaveStages.runs > 0) Log.say(HotSaveStages.line());
         if (HotSaveSlack.inSlack + HotSaveSlack.forced > 0) Log.say(HotSaveSlack.line());

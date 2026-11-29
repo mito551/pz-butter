@@ -22,6 +22,7 @@ final class Rewrites {
                 case "lightingNewChunkBudget" -> Settings.enabled && Settings.num(key, 0, 0, 1000) > 0;
                 case "hotsaveStaged" -> Settings.flag(key) || Settings.flag("hotsaveSlack");   // one call-site swap serves both
                 case "vehicleSmooth" -> Settings.enabled && ("locked".equalsIgnoreCase(Settings.text(key, "off").trim()) || Settings.num("physicsStepHz", 0, 0, 1000) > 0) || Settings.flag("devPhysicsStepLog");
+                case "handoffLinkDefer" -> Settings.flag(key) || Settings.flag("devRecalcDeferCheck");   // the check compares at the same hooks
                 case "puddleEarlyZ" -> Settings.flag("puddleEarlyZ") || Settings.flag("fogEarlyZ");
                 default -> Settings.flag(key);
             };
@@ -87,6 +88,11 @@ final class Rewrites {
         ALL.add(new R("actionEvalParallel", ActionRewrites.SLOT + "Int", false, ActionRewrites::slots));
         ALL.add(new R("actionEvalParallel", ActionRewrites.SLOT + "String", false, ActionRewrites::slots));
         ALL.add(new R("actionEvalParallel", ActionRewrites.LUACALL, false, ActionRewrites::luaCall));
+        // delayed square links: every reader and writer of the links runs the delayed updates first (RecalcDefer)
+        ALL.add(new R("handoffLinkDefer", RecalcDefer.SQUARE, false, RecalcDefer::gridSquare));
+        ALL.add(new R("handoffLinkDefer", RecalcDefer.CHUNK, false, RecalcDefer::chunk));
+        ALL.add(new R("handoffLinkDefer", RecalcDefer.MOVING, false, RecalcDefer::movingObject));
+        ALL.add(new R("handoffLinkDefer", RecalcDefer.CHARACTER, false, RecalcDefer::character));
         // the nine transition-rule values that are not plain reads (ActionGuards)
         ALL.add(new R("actionEvalParallel", ActionGuards.ZOMBIE, false, ActionGuards::zombie));
         ALL.add(new R("actionEvalParallel", ActionGuards.MOVING, false, ActionGuards::movingObject));
