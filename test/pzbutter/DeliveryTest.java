@@ -26,6 +26,12 @@ final class DeliveryTest {
         assert slow.sleepNs() == 0;
         slow.frame(9_000_000L, 1_000_000L, iv);
         assert slow.sleepNs() == 1_000_000L : "grows by the idle: " + slow.sleepNs();
+        // the load goes up (no idle left): the sleep is gone within a window and a few steps, not after seconds
+        SleepLoop loaded = new SleepLoop();
+        for (int i = 0; i < 640; i++) loaded.frame(14_000_000L, 16_000_000L, iv);
+        assert loaded.sleepNs() > 10_000_000L;
+        for (int i = 0; i < 256; i++) loaded.frame(0, 0, iv);
+        assert loaded.sleepNs() < 100_000L : "cut when idle is gone: " + loaded.sleepNs();
         // a few long slacks do not move a p10
         SleepLoop spiky = new SleepLoop();
         for (int i = 0; i < 640; i++) spiky.frame(i % 2 == 0 ? 0 : 9_000_000L, 8_000_000L, iv);

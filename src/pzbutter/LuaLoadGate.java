@@ -70,6 +70,8 @@ public final class LuaLoadGate {
 
     private static final WeakHashMap<Object, Learned> LEARNED = new WeakHashMap<>();
 
+    private static KahluaTable environment;
+
     /** Read by the interpreter before each instruction. */
     public static boolean tracing;
     private static Thread tracer;
@@ -84,17 +86,18 @@ public final class LuaLoadGate {
     static long skipped, ran, wrong;
     private static long reportAt;
 
-    static void reset() { LEARNED.clear(); skipped = ran = wrong = 0; tracing = false; }
+    static void reset() { LEARNED.clear(); environment = null; skipped = ran = wrong = 0; tracing = false; }
 
     /** Stands where Event.trigger calls a handler. The handler runs at most once; our own failures leave it to the stock call. */
     public static void call(LuaCaller caller, KahluaThread thread, Object handler, Object[] args) {
         Learned l = null;
         List<Object> sig = null;
-        boolean wouldSkip = false;
+        boolean wouldSkip = false, traced = false;
         try {
             if (guard.on && !tracing && args != null && args.length == 1 && handler instanceof LuaClosure c && Threads.main()) {
+                if (thread.getEnvironment() != environment) { LEARNED.clear(); environment = thread.getEnvironment(); }
                 l = LEARNED.computeIfAbsent(c, k -> new Learned());
-                if (l.cleanRuns == 0 && l.dirtyRuns >= GIVE_UP) l = null;
+                if (l.dirtyRuns >= GIVE_UP && l.dirtyRuns / 8 > l.cleanRuns) l = null;   // 9: nearly always acts: not worth tracing
                 else if ((sig = world.signature(args[0])) != null) {
                     Object[] known = l.clean.get(sig);
                     if (known != null && unchanged(thread, known)) {
@@ -102,14 +105,15 @@ public final class LuaLoadGate {
                         wouldSkip = true;
                     }
                     start(thread, c, args[0]);
+                    traced = true;
                 }
             }
         } catch (Throwable t) {
-            tracing = false;
+            if (traced) tracing = false;
+            traced = false;
             guard.fail(t);
-            sig = null;
         }
-        if (!tracing) { caller.protectedCallVoid(thread, handler, args); return; }
+        if (!traced) { caller.protectedCallVoid(thread, handler, args); return; }
         try {
             caller.protectedCallVoid(thread, handler, args);
         } finally {
@@ -160,7 +164,7 @@ public final class LuaLoadGate {
     // ---- instructions ----
 
     private static final int GETUPVAL = 4, GETGLOBAL = 5, GETTABLE = 6, SETGLOBAL = 7, SETUPVAL = 8, SETTABLE = 9, SELF = 11,
-        LEN = 20, RETURN = 30, TFORLOOP = 33, SETLIST = 34;
+        ADD = 12, UNM = 18, LEN = 20, CONCAT = 21, EQ = 23, LE = 25, CALL = 28, TAILCALL = 29, RETURN = 30, TFORLOOP = 33, SETLIST = 34;
 
     /** Woven before the opcode switch of KahluaThread.luaMainloop; frame.pc already points past this instruction. */
     public static void op(int op, LuaCallFrame frame) {
@@ -185,12 +189,28 @@ public final class LuaLoadGate {
                         readEntry(t, k >= 256 ? c.prototype.constants[k - 256] : frame.get(k));
                     }
                 }
+                case EQ, EQ + 1, LE -> {
+                    // two things with an identity: the answer is about which they are, which no signature holds (and may run __eq/__lt)
+                    if (identity(operand(c, frame, ins >>> 23 & 511)) && identity(operand(c, frame, ins >>> 14 & 511))) dirty = true;
+                }
+                // metamethods are found through metatables, which are not among the recorded reads
+                case ADD, ADD + 1, ADD + 2, ADD + 3, ADD + 4, ADD + 5 -> {
+                    if (operand(c, frame, ins >>> 23 & 511) instanceof KahluaTable || operand(c, frame, ins >>> 14 & 511) instanceof KahluaTable) dirty = true;
+                }
+                case UNM -> { if (frame.get(ins >>> 23 & 511) instanceof KahluaTable) dirty = true; }
+                case CONCAT -> { for (int r = ins >>> 23 & 511; r <= (ins >>> 14 & 511); r++) if (frame.get(r) instanceof KahluaTable) dirty = true; }
+                case CALL, TAILCALL -> { if (frame.get(ins >>> 6 & 255) instanceof KahluaTable) dirty = true; }
                 default -> {}
             }
         } catch (Throwable t) {
             dirty = true;
         }
     }
+
+    private static Object operand(LuaClosure c, LuaCallFrame frame, int rk) { return rk >= 256 ? c.prototype.constants[rk - 256] : frame.get(rk); }
+
+    /** Anything but a plain value: equal only to itself. */
+    private static boolean identity(Object o) { return o != null && !(o instanceof String || o instanceof Double || o instanceof Boolean); }
 
     private static final Object UNKNOWN = new Object();
 
@@ -209,7 +229,7 @@ public final class LuaLoadGate {
     }
 
     private static void readEntry(KahluaTable t, Object key) {
-        Object v = key == null ? UNKNOWN : lookup(t, key);
+        Object v = key == null || identity(key) ? UNKNOWN : lookup(t, key);
         if (v == UNKNOWN) dirty = true;
         else read(t, key, v);
     }
@@ -294,7 +314,7 @@ public final class LuaLoadGate {
         private static void add(ArrayList<Object> s, List<?> objects) {
             s.add(objects.size());
             for (Object o : objects) {
-                s.add(o.getClass());
+                s.add(o == null ? null : o.getClass());
                 if (!(o instanceof zombie.iso.IsoObject io)) continue;
                 s.add(io.getName());
                 var sprite = io.getSprite();

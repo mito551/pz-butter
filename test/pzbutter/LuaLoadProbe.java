@@ -77,6 +77,16 @@ public final class LuaLoadProbe {
         neverSkipped("local t = {} return function(sq) local n = #t end", "a table length");
         neverSkipped("return function(sq) local a = nil a.b() end", "an error");
 
+        neverSkipped("local done = {} return function(sq) if done[sq] then return end end", "a table entry under the square itself");
+        neverSkipped("local last = {} return function(sq) if sq == last then return end end", "an identity comparison");
+        neverSkipped("local m = setmetatable and {} or {} return function(sq) local x = m == m end", "two tables compared");
+        // a handler that raises another event while traced: the inner call must not end or break the outer trace
+        Object inner = handler("return function(sq) end");
+        env.rawset("fireInner", (JavaFunction) (f, n) -> { fire(inner, new Square()); return 0; });
+        long bad = LuaLoadGate.wrong;
+        neverSkipped("return function(sq) fireInner() end", "a nested event");
+        check(LuaLoadGate.guard.on && !LuaLoadGate.tracing && LuaLoadGate.wrong == bad, "the nested event left the gate whole");
+
         // an upvalue and a nested table entry are re-read
         Object cfg = handler("local on = false local cfg = {deep = {want = false}} SET = function(u, d) on = u cfg.deep.want = d end return function(sq) if on or cfg.deep.want then sq:act() end end");
         fire(cfg, new Square());

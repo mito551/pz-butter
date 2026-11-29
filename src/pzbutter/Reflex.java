@@ -51,8 +51,9 @@ final class Reflex {
         }
         if (takenForFrame == frame) return 0;
         takenForFrame = frame;
-        loop.frame(lastSlackNs, idleFrame == frame ? idleNs : 0, intervalNs);
-        return loop.sleepNs() + loop.takeDrainNs();
+        long idle = idleFrame == frame ? idleNs : 0;
+        loop.frame(lastSlackNs, idle, intervalNs);
+        return Math.min(loop.sleepNs(), idle) + loop.takeDrainNs();   // a frame that did not wait has no room
     }
 
     // ---- reflexBoost ----

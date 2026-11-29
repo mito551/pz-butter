@@ -26,7 +26,7 @@ public final class JoinSteps {
     static int drainMs = 500, maxFramePct = 25;
     /** What a chunk that had to park costs in all; the recent time from one frame() to the next. */
     static long chunkNs, frameNs;
-    private static long lastFrameNs, runStartNs;
+    private static long lastFrameNs, runStartNs, lastFrameNo;
     private static boolean unsplit;
 
     static void init() {
@@ -115,13 +115,16 @@ public final class JoinSteps {
     /** IsoChunkMap.updateInternal's chunk count: runs the parked chunks' steps for the frame, and starts no new chunk while one still waits. */
     public static int frame(int count, Object map) {
         try {
-            if (!on || slackOwns.getAsBoolean() || mp.getAsBoolean() || loading.getAsBoolean()) { deferring = false; return count; }
+            if (!on || slackOwns.getAsBoolean() || mp.getAsBoolean() || loading.getAsBoolean()) { deferring = false; lastFrameNs = 0; return count; }
             main = Thread.currentThread();
             int q = queued.getAsInt();
-            if (q >= BACKLOG_ALL) { deferring = false; finishAll(); return count; }   // a world load or a teleport: stock speed
+            if (q >= BACKLOG_ALL) { deferring = false; lastFrameNs = 0; finishAll(); return count; }   // a world load or a teleport: stock speed
             long now = clock.getAsLong();
-            if (lastFrameNs != 0 && now - lastFrameNs < 1_000_000_000L) frameNs = frameNs == 0 ? now - lastFrameNs : Reflex.ewma(frameNs, now - lastFrameNs);
-            lastFrameNs = now;
+            if (FrameClock.frameNo != lastFrameNo || lastFrameNs == 0) {   // split screen calls once per player: one sample a frame
+                if (lastFrameNs != 0 && now - lastFrameNs < 250_000_000L) frameNs = frameNs == 0 ? now - lastFrameNs : Reflex.ewma(frameNs, now - lastFrameNs);
+                lastFrameNs = now;
+                lastFrameNo = FrameClock.frameNo;
+            }
             deadline = now + budgetNs(budgetUs * 1000L, q, backlogNs(q), frameNs, drainMs * 1_000_000L, maxFramePct);
             deferring = true;
             runChunk = null;

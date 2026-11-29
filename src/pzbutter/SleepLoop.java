@@ -32,8 +32,9 @@ final class SleepLoop {
             drainNs = intervalNs;
             return;   // the sleep itself waits for the window the drain leaves behind
         }
-        long move = s - TARGET_NS;
-        if (move > 0) move = Math.min(move, p10(idle));
+        long free = p10(idle), move = s - TARGET_NS;
+        if (free == 0) { sleepNs /= 2; return; }   // the load went up: slack only winds down 0.5 ms a step, so cut instead
+        if (move > 0) move = Math.min(move, free);
         sleepNs = Math.max(0, Math.min(sleepNs + move, intervalNs * 8 / 10));
     }
 
