@@ -7,8 +7,9 @@ import java.util.concurrent.TimeUnit;
  * the swap blocked beyond the shortest it has recently been; free idle is the limiter's wait.
  * ponytail: the hand-off queue time and the driver queue (GL_TIMESTAMP) are not measured, so the slack reads low and the
  * sleep stays shorter than it could.
- * reflexBoost: NVIDIA's "prefer maximum performance" (GPUPowerMizerMode=1 through nvidia-settings) while in a world;
- * the mode read before is restored on world exit and at JVM shutdown. nvidia-settings runs off the game threads.
+ * reflexBoost: NVIDIA's "prefer maximum performance" (GPUPowerMizerMode=1) while in a world, set in this process through NVML
+ * ({@link Nvml}, no X display or tool needed) or, when NVML is missing, through nvidia-settings; the mode read before is restored
+ * on world exit and at JVM shutdown. Both run off the game threads.
  */
 final class Reflex {
     static final Guard sleepGuard = new Guard("reflexSleep"), boostGuard = new Guard("reflexBoost");
@@ -19,7 +20,7 @@ final class Reflex {
     private static long takenForFrame = -1, idleFrame = -1, idleNs;
 
     private static volatile Integer savedMode;
-    private static volatile boolean boosted;
+    static volatile boolean boosted;
 
     private Reflex() {}
 
@@ -66,17 +67,30 @@ final class Reflex {
         catch (NumberFormatException e) { return null; }
     }
 
+    /** Where the PowerMizer mode is read and written: NVML in this process, else the nvidia-settings tool. */
+    interface Mode { Integer read(); boolean write(int mode); String name(); }
+
+    private static final Mode SETTINGS = new Mode() {
+        public Integer read() { return parseMode(run("-q", "[gpu:0]/GPUPowerMizerMode", "-t")); }
+        public boolean write(int mode) { return run("-a", "[gpu:0]/GPUPowerMizerMode=" + mode) != null; }
+        public String name() { return "nvidia-settings"; }
+    };
+    /** Test seam: the backends tried in order. */
+    static java.util.List<Mode> modes = java.util.List.of(Nvml.MODE, SETTINGS);
+    private static volatile Mode used;
+
     static void enterWorld() {
         if (!boostGuard.on || boosted) return;
         background(() -> {
-            Integer m = parseMode(run("-q", "[gpu:0]/GPUPowerMizerMode", "-t"));
-            if (m == null) {
-                boostGuard.on = false;
-                Log.say("reflexBoost off: nvidia-settings can't read GPUPowerMizerMode");
-                return;
+            for (Mode b : modes) {
+                Integer m = b.read();
+                if (m == null) continue;
+                savedMode = m;
+                used = b;
+                if (m == 1 || b.write(1)) { boosted = true; Log.say("reflexBoost: on through " + b.name()); return; }
             }
-            savedMode = m;
-            if (m == 1 || run("-a", "[gpu:0]/GPUPowerMizerMode=1") != null) boosted = true;
+            boostGuard.on = false;
+            Log.say("reflexBoost off: GPUPowerMizerMode can be read neither through NVML nor nvidia-settings");
         });
     }
 
@@ -88,7 +102,7 @@ final class Reflex {
         Integer m = savedMode;
         if (!boosted || m == null) return;
         boosted = false;
-        if (m != 1) run("-a", "[gpu:0]/GPUPowerMizerMode=" + m);
+        if (m != 1 && used != null) used.write(m);
     }
 
     private static void background(Runnable r) {
