@@ -344,7 +344,10 @@ public final class DeliveryPatches {
         if (Telemetry.guard.on) try { Telemetry.onSwap(); } catch (Throwable t) { Telemetry.guard.fail(t); }
         if (PresentLog.guard.on) try { PresentLog.swapEnd(); } catch (Throwable t) { PresentLog.guard.fail(t); }
         if (Reflex.sleepGuard.on) Reflex.onSwap(PresentLog.lastSwapNs);
-        if (VblankLock.guard.on) VblankLock.smoothedSwapNs = Reflex.ewma(VblankLock.smoothedSwapNs, PresentLog.lastSwapNs);
+        if (VblankLock.guard.on) {
+            long ewma = Reflex.ewma(VblankLock.smoothedSwapNs, PresentLog.lastSwapNs);
+            VblankLock.smoothedSwapNs = VblankLock.learner.add(PresentLog.lastSwapNs, ewma);   // p95 of the last 120 swaps once 20 are seen
+        }
         if (GpuQueue.guard.on) try { GpuQueue.afterSwap(); } catch (Throwable t) { GpuQueue.guard.fail(t); }
         if (Caps.guard.on || Vrr.guard.on || Quality.guard.on) updateRefresh();   // the governor's budget needs it too
         if (RenderPrewarm.on) RenderPrewarm.afterSwap();
@@ -353,25 +356,36 @@ public final class DeliveryPatches {
 
     // ---- vblankLock ----
 
-    private static long glxDisplay, glxDrawable;
-    private static boolean vblankChecked;
+    private static long glxDisplay, glxDrawable, wglDc;
+    private static boolean vblankChecked, vblankWgl;
 
     private static void vblankWait() {
         try {
             if (!vblankChecked) {
                 vblankChecked = true;
                 int platform = GLFW.glfwGetPlatform();
-                long dpy = platform == GLFW.GLFW_PLATFORM_X11 ? GLFWNativeX11.glfwGetX11Display() : 0;
-                boolean ext = dpy != 0 && GL.createCapabilitiesGLX(dpy).GLX_NV_delay_before_swap;
-                if (!VblankLock.available(ext, platform, GLFW.GLFW_PLATFORM_X11)) {
+                boolean ext = false;
+                if (platform == GLFW.GLFW_PLATFORM_X11) {
+                    long dpy = GLFWNativeX11.glfwGetX11Display();
+                    ext = dpy != 0 && GL.createCapabilitiesGLX(dpy).GLX_NV_delay_before_swap;
+                    if (ext) { glxDisplay = dpy; glxDrawable = GLFWNativeGLX.glfwGetGLXWindow(Display.getWindow()); }
+                } else if (platform == GLFW.GLFW_PLATFORM_WIN32) {   // Proton: Wine's WGL_NV_delay_before_swap
+                    ext = GL.createCapabilitiesWGL().WGL_NV_delay_before_swap;
+                    wglDc = ext ? org.lwjgl.opengl.WGL.wglGetCurrentDC() : 0;
+                    ext = ext && wglDc != 0;
+                    vblankWgl = true;
+                }
+                if (!VblankLock.available(ext, platform, GLFW.GLFW_PLATFORM_X11, GLFW.GLFW_PLATFORM_WIN32)) {
                     VblankLock.guard.on = false;
-                    Log.say("vblankLock off: needs GLFW on X11 and GLX_NV_delay_before_swap");
+                    Log.say("vblankLock off: needs GLFW on X11 or Win32 and the delay-before-swap extension (GLX_NV / WGL_NV)");
                     return;
                 }
-                glxDisplay = dpy;
-                glxDrawable = GLFWNativeGLX.glfwGetGLXWindow(Display.getWindow());
+                Log.say("vblankLock: " + (vblankWgl ? "wglDelayBeforeSwapNV" : "glXDelayBeforeSwapNV"));
             }
-            if (vsyncOn()) GLXNVDelayBeforeSwap.glXDelayBeforeSwapNV(glxDisplay, glxDrawable, VblankLock.seconds(VblankLock.smoothedSwapNs));
+            if (!vsyncOn()) return;
+            float seconds = VblankLock.seconds(VblankLock.smoothedSwapNs);
+            if (vblankWgl) org.lwjgl.opengl.WGLNVDelayBeforeSwap.wglDelayBeforeSwapNV(wglDc, seconds);
+            else GLXNVDelayBeforeSwap.glXDelayBeforeSwapNV(glxDisplay, glxDrawable, seconds);
         } catch (Throwable t) { VblankLock.guard.fail(t); }
     }
 

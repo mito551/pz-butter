@@ -104,6 +104,7 @@ final class DeliveryTest {
         borderlessDecision();
         probeUnavailableOff();
         vblankSecondsMargin();
+        vblankLearner();
         cursorRecordLookup();
         cursorLookupDoesNotAliasReusedSlot();
         cursorNoRecordNoMove();
@@ -258,6 +259,19 @@ final class DeliveryTest {
     static void probeUnavailableOff() {
         assert VblankLock.available(true, X11, X11);
         assert !VblankLock.available(false, X11, X11) && !VblankLock.available(true, WAYLAND, X11);
+    }
+
+    // F5: the wait uses the p95 of the last 120 swaps once 20 are seen; the Win32 platform (Proton) is accepted
+    static void vblankLearner() {
+        var l = new VblankLock.Learner();
+        for (int i = 0; i < 19; i++) assert l.add(1_000_000L + i, 777L) == 777L : "fewer than 20 samples: the smoothed value";
+        long w = l.add(1_000_019L, 777L);
+        assert w == 1_000_018L : "20 samples 1.000000..1.000019 ms: p95 is the 19th, " + w;
+        var m = new VblankLock.Learner();
+        long last = 0;
+        for (int i = 1; i <= 200; i++) last = m.add(i * 1000L, 0);
+        assert last == 194_000L : "only the newest 120 count (81 000..200 000): their p95 is the 114th, 194 000, " + last;
+        assert VblankLock.available(true, 3, 1, 3) && VblankLock.available(true, 1, 1, 3) && !VblankLock.available(true, 2, 1, 3) && !VblankLock.available(false, 3, 1, 3);
     }
 
     // the wait ends the smoothed swap time plus 0.5 ms before vblank
