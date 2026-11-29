@@ -348,6 +348,7 @@ final class LuaGate {
             if (SepBatch.buckets > 0) Log.say(SepBatch.status());
             if (PostBatch.buckets > 0) Log.say(PostBatch.status());
             if (ActionBatch.buckets > 0) Log.say(ActionBatch.status());
+            if (!PostBatch.why().isEmpty()) Log.say(PostBatch.why());
         }
     }
 

@@ -368,7 +368,10 @@ public final class ActionBatch {
     public static void callback(Object slot) {
         if (!PostBatch.inTask() || ANIM.get().on) return;   // an animator task is served by snapshot()
         String k = ((zombie.core.skinnedmodel.advancedanimation.AnimationVariableSlot) slot).getKey();
-        if (!pure().contains(k)) throw PostBatch.BAIL;
+        if (!pure().contains(k)) {
+            PostBatch.note("callback " + k);
+            throw PostBatch.BAIL;
+        }
     }
 
     /** AnimationVariableSlotCallback.getValue(): on an animator task, the game thread's snapshot of an impure callback; null runs the callback. */

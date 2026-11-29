@@ -37,8 +37,35 @@ public final class PostBatch {
 
     /** Called by the rewritten movement code before a shared-state call; a no-op anywhere but inside a batch task. */
     public static void hazard() {
-        if (CTX.get().in) throw BAIL;
+        if (!CTX.get().in) return;
+        if (sampled.get() < SAMPLES) {
+            try {
+                StackWalker.getInstance().walk(frames -> frames.skip(1).findFirst())
+                    .ifPresent(f -> note(f.getClassName().substring(f.getClassName().lastIndexOf('.') + 1) + "." + f.getMethodName() + ":" + f.getLineNumber()));
+            } catch (Throwable ignored) { }
+        }
+        throw BAIL;
     }
+
+    /** Only the first bails are looked at: enough to rank the reasons, no stack walks after that. */
+    private static final int SAMPLES = 5000;
+    private static final java.util.concurrent.atomic.AtomicInteger sampled = new java.util.concurrent.atomic.AtomicInteger();
+    private static final java.util.concurrent.ConcurrentHashMap<String, java.util.concurrent.atomic.LongAdder> reasons = new java.util.concurrent.ConcurrentHashMap<>();
+
+    static void note(String reason) {
+        if (sampled.incrementAndGet() <= SAMPLES) reasons.computeIfAbsent(reason, k -> new java.util.concurrent.atomic.LongAdder()).increment();
+    }
+
+    /** The six most frequent reasons among the sampled bails (K8 and K9 together), or "" when nothing bailed. */
+    static String why() {
+        if (reasons.isEmpty()) return "";
+        StringBuilder b = new StringBuilder("bailed because:");
+        reasons.entrySet().stream().sorted((x, y) -> Long.compare(y.getValue().sum(), x.getValue().sum())).limit(6)
+            .forEach(e -> b.append(' ').append(e.getKey()).append(" x").append(e.getValue().sum()).append(';'));
+        return b.toString();
+    }
+
+    static void resetWhyForTest() { sampled.set(0); reasons.clear(); }
 
     /** A batch task of another feature (ActionBatch) marks its thread so that hazard() bails there too. */
     static void enterTask() { CTX.get().in = true; }
