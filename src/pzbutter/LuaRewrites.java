@@ -175,6 +175,44 @@ final class LuaRewrites {
      * (the Map.put answer against the new value, or a Map.remove that found a key); wipe, setMetatable and the load methods bump on entry.
      * Needs a signed preload start (a new field).
      */
+    /**
+     * luaIndexCache: KahluaTableImpl gets pzb$meta (a table the index walk read) and pzb$icache (a metatable's answers); every write path of a
+     * marked table tells LuaIndex: rawset the key's bucket, wipe/load/setMetatable the global version.
+     */
+    static byte[] indexMarks(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(TABLE)) return null;
+        if (m.fields().stream().anyMatch(x -> x.fieldName().equalsString("pzb$meta"))) return null;
+        String rawset = "(Ljava/lang/Object;Ljava/lang/Object;)V";
+        if (m.methods().stream().noneMatch(x -> x.methodName().equalsString("rawset") && x.methodType().equalsString(rawset))) return null;
+        ClassDesc self = ClassDesc.of("se.krka.kahlua.j2se.KahluaTableImpl"), li = ClassDesc.of("pzbutter.LuaIndex");
+        boolean[] done = new boolean[2];
+        java.util.function.BiFunction<Boolean, Integer, java.lang.classfile.CodeTransform> at = (global, idx) -> new java.lang.classfile.CodeTransform() {
+            @Override public void atStart(java.lang.classfile.CodeBuilder cb) {
+                java.lang.classfile.Label quiet = cb.newLabel();
+                cb.aload(0).getfield(self, "pzb$meta", ConstantDescs.CD_int).ifeq(quiet);
+                if (global) cb.invokestatic(li, "bump", MethodTypeDesc.of(ConstantDescs.CD_void));
+                else cb.aload(1).invokestatic(li, "touch", MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_Object));
+                cb.labelBinding(quiet);
+                done[idx] = true;
+            }
+            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) { cb.with(e); }
+        };
+        ClassTransform body = (cb, e) -> {
+            if (e instanceof java.lang.classfile.MethodModel mm && mm.code().isPresent()) {
+                String n = mm.methodName().stringValue();
+                java.lang.classfile.CodeTransform t = n.equals("rawset") && mm.methodType().equalsString(rawset) ? at.apply(false, 0)
+                    : n.equals("wipe") || n.equals("setMetatable") || n.equals("load") ? at.apply(true, 1) : null;
+                if (t != null) { cb.transformMethod(mm, java.lang.classfile.MethodTransform.transformingCode(t)); return; }
+            }
+            cb.with(e);
+        };
+        ClassTransform field = ClassTransform.endHandler(cb -> cb.withField("pzb$meta", ConstantDescs.CD_int, ClassFile.ACC_PUBLIC | ClassFile.ACC_SYNTHETIC)
+            .withField("pzb$icache", ConstantDescs.CD_Object, ClassFile.ACC_PUBLIC | ClassFile.ACC_SYNTHETIC));
+        byte[] out = WorkerTransform.classFile(loader).transformClass(m, body.andThen(field));
+        return done[0] && done[1] ? out : null;
+    }
+
     static byte[] writeCounter(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
         if (!m.thisClass().asInternalName().equals(TABLE)) return null;

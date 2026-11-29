@@ -179,6 +179,7 @@ LuaPatches.BodyLocation	bodyLocationOnce
 LuaPatches.Call	luaBudget,luaSkipEmpty,luaTiming,luaWorkerGate,luaAdvise,luaTickHz,luaZombieLod,mod:PZButter_Mods.damnlib
 LuaPatches.CallInvoker	luaCallInvoker
 LuaPatches.FastCall	luaJavaFast
+LuaPatches.IndexGet	luaIndexCache
 LuaPatches.DebugBp	luaBreakpointSkip
 LuaPatches.FileInput	luaFileWriteThrottle
 LuaPatches.FileOutput	luaFileWriteThrottle

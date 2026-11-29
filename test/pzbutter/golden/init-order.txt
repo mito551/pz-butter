@@ -75,6 +75,7 @@ Cores
 CoreIsolate
 GpuPstateCtx
 LuaFastCall
+LuaIndex
 GpuPatches
 GpuPatches.initBindCache
 GpuPatches.initUc

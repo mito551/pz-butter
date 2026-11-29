@@ -1100,6 +1100,27 @@ public final class LuaPatches {
         }
     }
 
+    // luaIndexCache (Plan 34 L-INDEX): the __index walk of a miss in an instance's own map; see LuaIndex.
+    @Patch(className = "se.krka.kahlua.vm.KahluaThread", methodName = "tableget", strictMatch = true)
+    @Uses({"luaIndexCache"})
+    public static class IndexGet {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.Argument(0) Object table, @Patch.Argument(1) Object key, @Patch.Local("v") Object v) {
+            if (!LuaIndex.on || Core.debug) return false;
+            try {
+                Object r = LuaIndex.get(table, key);
+                if (r == LuaIndex.UNHANDLED) return false;
+                v = r == null ? LuaIndex.NIL : r;
+                return true;
+            } catch (Throwable t) { LuaIndex.guard.fail(t); return false; }
+        }
+
+        @Patch.OnExit
+        public static void exit(@Patch.Return(readOnly = false) Object ret, @Patch.Local("v") Object v) {
+            if (v != null) ret = v == LuaIndex.NIL ? null : v;
+        }
+    }
+
     // luaJavaFast (Plan 33 G3): the call of a covered invoker without the pooled argument and return objects; see LuaFastCall.
     @Patch(className = "se.krka.kahlua.integration.expose.LuaJavaInvoker", methodName = "call", strictMatch = true)
     @Uses({"luaJavaFast"})
