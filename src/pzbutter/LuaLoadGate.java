@@ -195,11 +195,14 @@ public final class LuaLoadGate {
                 }
                 // metamethods are found through metatables, which are not among the recorded reads
                 case ADD, ADD + 1, ADD + 2, ADD + 3, ADD + 4, ADD + 5 -> {
-                    if (operand(c, frame, ins >>> 23 & 511) instanceof KahluaTable || operand(c, frame, ins >>> 14 & 511) instanceof KahluaTable) dirty = true;
+                    if (identity(operand(c, frame, ins >>> 23 & 511)) || identity(operand(c, frame, ins >>> 14 & 511))) dirty = true;
                 }
-                case UNM -> { if (frame.get(ins >>> 23 & 511) instanceof KahluaTable) dirty = true; }
-                case CONCAT -> { for (int r = ins >>> 23 & 511; r <= (ins >>> 14 & 511); r++) if (frame.get(r) instanceof KahluaTable) dirty = true; }
-                case CALL, TAILCALL -> { if (frame.get(ins >>> 6 & 255) instanceof KahluaTable) dirty = true; }
+                case UNM -> { if (identity(frame.get(ins >>> 23 & 511))) dirty = true; }
+                case CONCAT -> { for (int r = ins >>> 23 & 511; r <= (ins >>> 14 & 511); r++) if (identity(frame.get(r))) dirty = true; }
+                case CALL, TAILCALL -> {
+                    Object f = frame.get(ins >>> 6 & 255);
+                    if (!(f instanceof LuaClosure || f instanceof JavaFunction)) dirty = true;   // __call
+                }
                 default -> {}
             }
         } catch (Throwable t) {
@@ -235,7 +238,8 @@ public final class LuaLoadGate {
     }
 
     private static void read(Object container, Object key, Object value) {
-        if (reads.size() >= MAX_READS * 3) { dirty = true; return; }
+        // a global or upvalue still holding this square would look unchanged on the next one, and answer for the wrong square
+        if (reads.size() >= MAX_READS * 3 || value != null && (value == origin || reached.containsKey(value))) { dirty = true; return; }
         reads.add(container); reads.add(key); reads.add(value);
     }
 
@@ -275,12 +279,17 @@ public final class LuaLoadGate {
             if (self != null && (self == origin || reached.containsKey(self))) {
                 String name = name(f);
                 // the receiver's own method of that name (not a global function given the square), in its plain form
-                if (nArgs == (name.equals("get") ? 2 : 1) && world.getter(self, self == origin, name) && vm.tableget(self, name) == f) return true;
+                if (nArgs == (name.equals("get") ? 2 : 1) && world.getter(self, self == origin, name) && method(self, name) == f) return true;
             }
         }
         KahluaTable env = root.env;
         if (f == env.rawget("instanceof")) return self == null || self == origin || reached.containsKey(self);
         return f == env.rawget("isClient") || f == env.rawget("isServer");
+    }
+
+    /** What {@code self:name} finds in the class metatable's __index tables; a function there is not run again by us. */
+    private static Object method(Object self, String name) {
+        return vm.getmetatable(self, true) instanceof KahluaTable meta && meta.rawget("__index") instanceof KahluaTable index ? lookup(index, name) : null;
     }
 
     private static final java.lang.reflect.Field NAME = nameField();

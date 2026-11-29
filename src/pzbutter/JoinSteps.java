@@ -120,7 +120,7 @@ public final class JoinSteps {
             int q = queued.getAsInt();
             if (q >= BACKLOG_ALL) { deferring = false; lastFrameNs = 0; finishAll(); return count; }   // a world load or a teleport: stock speed
             long now = clock.getAsLong();
-            if (FrameClock.frameNo != lastFrameNo || lastFrameNs == 0) {   // split screen calls once per player: one sample a frame
+            if (!FrameClock.on || FrameClock.frameNo != lastFrameNo || lastFrameNs == 0) {   // split screen calls once per player: one sample a frame
                 if (lastFrameNs != 0 && now - lastFrameNs < 250_000_000L) frameNs = frameNs == 0 ? now - lastFrameNs : Reflex.ewma(frameNs, now - lastFrameNs);
                 lastFrameNs = now;
                 lastFrameNo = FrameClock.frameNo;

@@ -84,7 +84,7 @@ final class SwapHold {
         Config config;
         private long hold;
         private final long[] ring = new long[WINDOW], sorted = new long[WINDOW];
-        private long frames;
+        private long frames, period;
 
         Learner(Config c) { config = c; }
 
@@ -92,6 +92,7 @@ final class SwapHold {
 
         void observe(long readyNs, long periodNs) {
             if (periodNs <= 0) return;
+            if (periodNs != period) { period = periodNs; frames = 0; hold = 0; }   // another cap: the old frames say nothing
             ring[(int) (frames++ % WINDOW)] = readyNs;
             if (frames < FIRST || frames % EVERY != 0) return;
             int n = (int) Math.min(frames, WINDOW);

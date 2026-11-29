@@ -79,6 +79,8 @@ public final class LuaLoadProbe {
 
         neverSkipped("local done = {} return function(sq) if done[sq] then return end end", "a table entry under the square itself");
         neverSkipped("local last = {} return function(sq) if sq == last then return end end", "an identity comparison");
+        neverSkipped("local cur = {} return function(sq) cur.v = nil end", "a store of nil");
+        neverSkipped("return function(sq) CUR = CUR or sq if CUR then local o = CUR:getObjects() end end", "a global holding a square");
         neverSkipped("local m = setmetatable and {} or {} return function(sq) local x = m == m end", "two tables compared");
         // a handler that raises another event while traced: the inner call must not end or break the outer trace
         Object inner = handler("return function(sq) end");

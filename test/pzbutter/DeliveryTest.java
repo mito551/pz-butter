@@ -83,6 +83,7 @@ final class DeliveryTest {
         gateBounded();
         paceFollowsP95();
         paceIgnoresSpike();
+        paceNewCapStartsOver();
         paceCappedAndMargin();
         holdLateFrameNotHeld();
         holdUncappedNone();
@@ -385,6 +386,15 @@ final class DeliveryTest {
         assert l.holdNs() == 5_000_000L + SLACK : l.holdNs();
         for (int i = 0; i < 120; i++) l.observe(8_000_000L, P60);
         assert l.holdNs() == 8_000_000L + SLACK : "the old frames left the window: " + l.holdNs();
+    }
+
+    // a raised cap starts a new window: no hold made of the old cap's frames
+    static void paceNewCapStartsOver() {
+        SwapHold.Learner l = paced(PACE, 60, i -> 15_000_000L);
+        l.observe(3_000_000L, P240);
+        assert l.holdNs() == 0 : l.holdNs();
+        for (int i = 0; i < 29; i++) l.observe(3_000_000L, P240);
+        assert l.holdNs() == 3_000_000L + SLACK : l.holdNs();
     }
 
     // a single 40 ms frame doesn't move the hold (no raise on one late frame)
