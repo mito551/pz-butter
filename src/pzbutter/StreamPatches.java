@@ -224,6 +224,12 @@ public final class StreamPatches {
     static boolean streamStarted;   // package-private: StreamTest checks the frame-end gate reaches tick
     private static long streamNextNs;
 
+    /** Some key has a minute line: the frame-end hook and tick() ask the same question. */
+    static boolean wanted() {
+        return ChunkPacer.guard.on || VehicleFixes.animGuard.on || RecalcMemo.guard.on || RecalcDefer.guard.on || StreamWake.timing || StreamWake.guard.on
+            || hotsaveGuard.on || HotSaveStages.guard.on || HotSaveSlack.guard.on || LightRead.guard.on;
+    }
+
     /** Once a minute: print pacing and vehicle lines when something happened. */
     public static void tick(long nowNs) {
         boolean pacing = ChunkPacer.guard.on;
@@ -233,7 +239,7 @@ public final class StreamPatches {
         boolean stream = StreamWake.timing || StreamWake.guard.on;
         boolean hotsave = hotsaveGuard.on || HotSaveStages.guard.on || HotSaveSlack.guard.on;
         boolean light = LightRead.guard.on;
-        if (!pacing && !veh && !recalc && !stream && !hotsave && !light && !defer) return;
+        if (!wanted()) return;
         if (!streamStarted) {
             streamStarted = true;
             streamNextNs = nowNs + MINUTE_NS;

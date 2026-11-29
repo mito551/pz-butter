@@ -389,7 +389,7 @@ public final class ZombiePatches {
             }
         }
         boolean timing = EntityTiming.on();
-        boolean stream = ChunkPacer.guard.on || VehicleFixes.animGuard.on || RecalcMemo.guard.on || RecalcDefer.guard.on || StreamWake.timing || StreamWake.guard.on;
+        boolean stream = StreamPatches.wanted();
         if (!timing && !ZombieStats.guard.on && !stream) return;
         if (!Threads.main()) return;
         long now = System.nanoTime();

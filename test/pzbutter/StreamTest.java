@@ -611,8 +611,24 @@ final class StreamTest {
         RecalcMemo.guard.on = true;   // only a streaming key on
         ZombiePatches.onFrameEnd();
         assert StreamPatches.streamStarted;   // reached StreamPatches.tick without entityTiming or zombieStats
-        StreamPatches.streamStarted = false;
         RecalcMemo.resetForTest();
+        // every key whose minute line tick() prints must reach it on its own: the six older gate keys off (earlier tests leave some on)
+        Guard[] older = {ChunkPacer.guard, VehicleFixes.animGuard, RecalcMemo.guard, RecalcDefer.guard, StreamWake.guard};
+        boolean[] olderWas = new boolean[older.length];
+        for (int i = 0; i < older.length; i++) { olderWas[i] = older[i].on; older[i].on = false; }
+        boolean timingWas = StreamWake.timing;
+        StreamWake.timing = false;
+        for (Guard g : new Guard[] {StreamPatches.hotsaveGuard, HotSaveStages.guard, HotSaveSlack.guard, LightRead.guard}) {
+            boolean was = g.on;
+            StreamPatches.streamStarted = false;
+            g.on = true;
+            ZombiePatches.onFrameEnd();
+            g.on = was;
+            assert StreamPatches.streamStarted : g.name + " alone does not reach the minute lines";
+        }
+        for (int i = 0; i < older.length; i++) older[i].on = olderWas[i];
+        StreamWake.timing = timingWas;
+        StreamPatches.streamStarted = false;
         EntityTiming.guard.on = et;
         ZombieStats.guard.on = zs;
         FrameClock.mainThread = mt;
