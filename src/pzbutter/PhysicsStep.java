@@ -37,8 +37,17 @@ public final class PhysicsStep {
     private static double debt;
     private static int fps, candidate, held, frames;
 
+    private static java.io.Writer log;   // devPhysicsStepLog
+    private static int logged;
+
     static void init() {
         try {
+            if (Settings.flag("devPhysicsStepLog")) {
+                var file = Dirs.out("physsteps.out");
+                file.getParentFile().mkdirs();
+                logTo(new java.io.BufferedWriter(new java.io.FileWriter(file)));
+                Log.say("devPhysicsStepLog: one line per physics frame in " + file);
+            }
             configure(Settings.text("vehicleSmooth", "off").trim(), Settings.num("physicsStepHz", 0, 0, 1000));
             if (!Settings.enabled) guard.on = false;
         } catch (Throwable t) {
@@ -62,8 +71,38 @@ public final class PhysicsStep {
     /** In updatePhysic, in place of the 10 ms that advance the physics clock. */
     public static float dtMs() { return dt == STOCK_DT ? 10f : dt * 1000f; }
 
+    /** Starts the step log on {@code out}; null flushes and ends it. */
+    static void logTo(java.io.Writer out) {
+        try {
+            if (log != null) log.flush();
+            log = out;
+            logged = 0;
+            if (out != null) out.write("nanos delta_ms steps step_hz\n");
+        } catch (Throwable t) {
+            log = null;
+            Log.say("devPhysicsStepLog off: " + t);
+        }
+    }
+
     /** The frame's delta and the carried remainder: picks this frame's step and returns what the game adds to the remainder. */
     public static float advance(float delta, float localTime, boolean multiplayer) {
+        float added = pick(delta, localTime, multiplayer);
+        if (log != null) record(delta, localTime + added);
+        return added;
+    }
+
+    /** One line per frame: the steps are the whole ones the game will take out of {@code time}. */
+    private static void record(float delta, float time) {
+        try {
+            log.write(System.nanoTime() + " " + delta * 1000f + " " + (time < dt ? 0 : (int) (time / dt)) + " " + Math.round(10 / dt) / 10f + "\n");
+            if (++logged % 120 == 0) log.flush();   // a quit loses at most these
+        } catch (Throwable t) {
+            log = null;
+            Log.say("devPhysicsStepLog off: " + t);
+        }
+    }
+
+    private static float pick(float delta, float localTime, boolean multiplayer) {
         if (!guard.on || multiplayer) { dt = STOCK_DT; return delta; }
         try {
             if (!locked) { dt = fixedDt; return delta; }
@@ -124,9 +163,9 @@ public final class PhysicsStep {
 
     private static boolean near(double rate, int of) { return of > 0 && Math.abs(rate - of) < of * 0.015; }
 
-    /** The common display rate or cap within 1 % of the measured one, else the rounded rate. */
+    /** The common display rate or cap within 2 % of the measured one (a cap that overshoots every frame), else the rounded rate. */
     private static int nominal(double rate) {
-        for (int r : COMMON_RATES) if (Math.abs(rate - r) < r * 0.01) return r;
+        for (int r : COMMON_RATES) if (Math.abs(rate - r) < r * 0.02) return r;
         return (int) Math.round(rate);
     }
 

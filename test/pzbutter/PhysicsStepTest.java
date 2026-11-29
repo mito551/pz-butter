@@ -11,9 +11,11 @@ final class PhysicsStepTest {
         for (int fps : new int[] {30, 60, 75, 90, 120, 144, 165, 240}) lockedGivesTheSameCountEveryFrame(fps, fps);
         lockedGivesTheSameCountEveryFrame(59.94f, 60);
         hitchesDoNotChangeTheRate();
+        slowCapSnapsToItsNominalRate();
         unevenPacingStaysStock();
         fixedRate();
         pauseKeepsTheLock();
+        stepLogCountsWhatTheGameWillRun();
         PhysicsStep.configure("off", 0);
     }
 
@@ -96,6 +98,18 @@ final class PhysicsStepTest {
         }
     }
 
+    /** A cap that overshoots every frame moves the median too: 59 fps is the 60 cap, not a 118 Hz step. */
+    private static void slowCapSnapsToItsNominalRate() {
+        for (float[] c : new float[][] {{59.0f, 60}, {58.9f, 60}, {118f, 120}, {141.5f, 144}, {72f, 72}, {75f, 75}}) {
+            PhysicsStep.configure("locked", 0);
+            Sim s = new Sim();
+            for (int i = 0; i < 3000; i++) s.frame(1f / c[0]);
+            int want = (int) c[1] * (int) Math.ceil(100.0 / c[1]);
+            check(Math.abs(PhysicsStep.dt() - 1f / want) < 1e-7f, c[0] + " fps: physics at " + 1 / PhysicsStep.dt() + " Hz, want " + want);
+            check(Math.abs(s.stepped - s.real) < s.real * 0.01, c[0] + " fps: simulation time drifts " + (s.stepped - s.real) + " s over " + s.real);
+        }
+    }
+
     private static void unevenPacingStaysStock() {
         PhysicsStep.configure("locked", 0);
         Sim s = new Sim();
@@ -121,6 +135,24 @@ final class PhysicsStepTest {
         s.frame(0.25f);   // one hitch
         for (int i = 0; i < 60; i++) s.frame(1f / 60);
         check(s.frame(1f / 60) == 2, "one hitch does not end the lock for long");
+    }
+
+    private static void stepLogCountsWhatTheGameWillRun() {
+        for (String mode : new String[] {"off", "locked"}) {   // the A/B's off arm is logged too
+            PhysicsStep.configure(mode, 0);
+            java.io.StringWriter out = new java.io.StringWriter();
+            PhysicsStep.logTo(out);
+            Sim s = new Sim();
+            StringBuilder want = new StringBuilder();
+            for (int i = 0; i < 300; i++) want.append(s.frame(1f / 60)).append(',');
+            PhysicsStep.logTo(null);
+            StringBuilder got = new StringBuilder();
+            String[] lines = out.toString().split("\n");
+            check(lines[0].equals("nanos delta_ms steps step_hz"), mode + " header: " + lines[0]);
+            for (int i = 1; i < lines.length; i++) got.append(lines[i].split(" ")[2]).append(',');
+            check(got.toString().equals(want.toString()), mode + ": the log's step counts are the game's");
+            check(lines[300].split(" ")[3].equals(mode.equals("off") ? "100.0" : "120.0"), mode + " rate: " + lines[300]);
+        }
     }
 
     private static void check(boolean ok, String what) {

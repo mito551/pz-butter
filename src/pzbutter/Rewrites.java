@@ -21,7 +21,7 @@ final class Rewrites {
                 case "renderChunkTopUp" -> Settings.enabled && Settings.num(key, 0, 0, 100000) > 0;
                 case "lightingNewChunkBudget" -> Settings.enabled && Settings.num(key, 0, 0, 1000) > 0;
                 case "hotsaveStaged" -> Settings.flag(key) || Settings.flag("hotsaveSlack");   // one call-site swap serves both
-                case "vehicleSmooth" -> Settings.enabled && ("locked".equalsIgnoreCase(Settings.text(key, "off").trim()) || Settings.num("physicsStepHz", 0, 0, 1000) > 0);
+                case "vehicleSmooth" -> Settings.enabled && ("locked".equalsIgnoreCase(Settings.text(key, "off").trim()) || Settings.num("physicsStepHz", 0, 0, 1000) > 0) || Settings.flag("devPhysicsStepLog");
                 case "puddleEarlyZ" -> Settings.flag("puddleEarlyZ") || Settings.flag("fogEarlyZ");
                 default -> Settings.flag(key);
             };
