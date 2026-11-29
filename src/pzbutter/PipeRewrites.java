@@ -83,6 +83,17 @@ final class PipeRewrites {
         return synchronize(cf, loader, MAP2, all);
     }
 
+    /**
+     * postupdateParallel, PolygonalMap2: both resolveCollision methods go to one CollideWithObstacles, with its lists in fields
+     * and its nodes, edges and outlines in static pools, and nothing else uses that class. The same monitor as the line checks.
+     */
+    static byte[] collisionLock(byte[] cf, ClassLoader loader) {
+        byte[] one = synchronize(cf, loader, MAP2, java.util.Map.of("resolveCollision",
+            "(Lzombie/characters/IsoGameCharacter;FFLorg/joml/Vector2f;)Lorg/joml/Vector2f;"));
+        return one == null ? null : synchronize(one, loader, MAP2, java.util.Map.of("resolveCollision",
+            "(Lzombie/characters/IsoGameCharacter;FLorg/joml/Vector2f;)Z"));
+    }
+
     static final String PUDDLES = "zombie/iso/IsoPuddlesCompute";
 
     /**

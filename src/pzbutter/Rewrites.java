@@ -77,6 +77,8 @@ final class Rewrites {
         ALL.add(new R("actionConditionFast", CondFast.REFERENCE, true, CondFast::reference));
         ALL.add(new R("separateEdgeCache", "zombie/iso/IsoMovingObject", false, ZombieRewrites::separateEdges));
         ALL.add(new R("postupdateParallel", PostRewrites.IMO, true, PostRewrites::move));
+        ALL.add(new R("postupdateParallel", PipeRewrites.MAP2, true, PipeRewrites::collisionLock));
+        ALL.add(new R("postupdateParallel", PostRewrites.CWO, false, PostRewrites::collisionHazards));
         ALL.add(new R("actionEvalParallel", ActionRewrites.IGC, true, ActionRewrites::split));
         ALL.add(new R("actionEvalParallel", ActionRewrites.CTX, false, ActionRewrites::context));
         ALL.add(new R("actionEvalParallel", ActionRewrites.SLOT + "", false, ActionRewrites::slots));

@@ -10,8 +10,8 @@ import java.util.List;
  * Phase K8, {@code postupdateParallel}: the zombies' movement body ({@code IsoMovingObject.postupdate}) on the frame workers. Before a
  * bucket's post-update loop each zombie of the bucket runs {@code pzb$move()} (a rewritten copy of the body, see {@link PostRewrites})
  * on a worker, against the world as it is at that point. The zombie's movement fields are saved first. Wherever the body would leave
- * the zombie's own fields (move between squares' lists, virtualise, vehicle resolution, special-object collide hooks, fence hop or
- * climb, vaulting, removal from the cell) a {@link #hazard()} call throws a stackless {@link #BAIL}; the task restores the fields and
+ * the zombie's own fields (a move to another square's list, virtualise, a vehicle's outline, special-object collide hooks, fence hop
+ * or climb, vaulting, removal from the cell) a {@link #hazard()} call throws a stackless {@link #BAIL}; the task restores the fields and
  * that zombie runs the stock body at its turn. A zombie whose task finished keeps the computed fields and its turn skips the body
  * ({@code IsoMovingObject.postupdate} advice); the rest of its post-update chain is stock.
  * <p>Not exact against stock: a computed zombie moves against the world at the start of the loop, not after the zombies ahead of it in
@@ -32,7 +32,7 @@ public final class PostBatch {
     }
     public static final RuntimeException BAIL = new Bail();
 
-    private static final class Ctx { boolean in; zombie.iso.Vector2 tempo = new zombie.iso.Vector2(); }
+    private static final class Ctx { boolean in; zombie.iso.Vector2 tempo = new zombie.iso.Vector2(); org.joml.Vector2f collide; }
     private static final ThreadLocal<Ctx> CTX = ThreadLocal.withInitial(Ctx::new);
 
     /** Called by the rewritten movement code before a shared-state call; a no-op anywhere but inside a batch task. */
@@ -45,6 +45,26 @@ public final class PostBatch {
             } catch (Throwable ignored) { }
         }
         throw BAIL;
+    }
+
+    /** In place of the movement code's setMovingSquare: on a task, a bail only when the call would change the zombie or a square's list. */
+    public static void setMovingSquare(zombie.iso.IsoMovingObject o, zombie.iso.IsoGridSquare to) {
+        if (!inTask()) { o.setMovingSquare(to); return; }
+        if (o.getMovingSquare() != to || to != null && !to.getMovingObjects().contains(o)) hazard();
+    }
+
+    /** In place of the shared static vector that takes the collision result. */
+    public static org.joml.Vector2f collideOut() {
+        Ctx c = CTX.get();
+        return c.collide != null ? c.collide : (c.collide = new org.joml.Vector2f());
+    }
+
+    /** True when the shared collision checker is locked and stops at vehicle outlines. */
+    static boolean collisionSafe(Class<?> map) {
+        int locked = 0;
+        for (var m : map.getDeclaredMethods())
+            if (m.getName().equals("resolveCollision") && java.lang.reflect.Modifier.isSynchronized(m.getModifiers())) locked++;
+        return locked == 2 && FastTransform.applied.contains("postupdateParallel|" + PostRewrites.CWO);
     }
 
     /** Only the first bails are looked at: enough to rank the reasons, no stack walks after that. */
@@ -144,7 +164,14 @@ public final class PostBatch {
             List<?> list = ((zombie.MovingObjectUpdateSchedulerUpdateBucket) bucket).getBucket(frame);
             if (list == null) return;
             Access a = access;
-            if (a == null) access = a = new Real();
+            if (a == null) {
+                if (!collisionSafe(zombie.pathfind.PolygonalMap2.class)) {   // without both, workers share the checker's lists and pools
+                    guard.on = false;
+                    Log.say("postupdateParallel off: the collision check is not locked");
+                    return;
+                }
+                access = a = new Real();
+            }
             mod = frameMod(bucket);
             int n = 0;
             for (int i = 0, m = list.size(); i < m; i++) {

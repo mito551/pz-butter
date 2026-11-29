@@ -18,9 +18,10 @@ import java.util.Set;
  * Phase K8, {@code postupdateParallel}: class rewrite of {@code zombie.iso.IsoMovingObject}.
  * <ul>
  * <li>{@code pzb$move()} is a copy of {@code postupdate()} (the movement body) in which the shared static scratch vector
- * ({@code tempo}) is read through {@link PostBatch#tempo()} (one per thread) and a {@link PostBatch#hazard()} call stands before every
- * call that leaves the zombie's own fields (the move between squares' object lists, virtualising the zombie, vehicle resolution,
- * camera changes).</li>
+ * ({@code tempo}) is read through {@link PostBatch#tempo()} (one per thread), the collision result goes into
+ * {@link PostBatch#collideOut()}, {@code setMovingSquare} bails only when it would change a list, and a {@link PostBatch#hazard()} call
+ * stands before every other call that leaves the zombie's own fields (virtualising the zombie, camera changes). Collision resolution
+ * runs on a task under {@code PipeRewrites.collisionLock}; {@link #collisionHazards} stops it at a vehicle.</li>
  * <li>{@code DoCollide(int)}, {@code checkHitWall()} and {@code ensureOnTile()} get the same hazard call before their own shared-state
  * calls (special-object collide hooks, fence hop and climb, vaulting, removing the object from the cell's lists).</li>
  * </ul>
@@ -32,6 +33,8 @@ final class PostRewrites {
     static final String IMO = "zombie/iso/IsoMovingObject";
     static final String PB = "pzbutter.PostBatch";
     static final String MOVE = "pzb$move";
+    static final String CWO = "zombie/pathfind/CollideWithObstacles";
+    private static final String MAP2 = "zombie/pathfind/PolygonalMap2", VECTOR2F = "org/joml/Vector2f", SQUARE = "zombie.iso.IsoGridSquare";
 
     /** Method names whose call ends a batch task (any owner). */
     static final Set<String> HAZARDS = Set.of("Collided", "checkHitHoppable", "checkBreakHoppable", "checkVaultOver", "setMovingSquare",
@@ -44,7 +47,18 @@ final class PostRewrites {
         return (cb, e) -> {
             if (e instanceof FieldInstruction w && w.opcode() == Opcode.PUTFIELD && w.owner().asInternalName().equals("zombie/iso/IsoCell") && w.name().equalsString("lightUpdateCount"))
                 cb.invokestatic(pb, "hazard", MethodTypeDesc.of(ConstantDescs.CD_void));   // a cell-wide counter: not for a worker
-            if (call(e, i -> HAZARDS.contains(i.name().stringValue()) || (listRemove && i.owner().asInternalName().equals("java/util/ArrayList") && i.name().equalsString("remove"))))
+            // the move between squares' lists runs on every update and usually changes nothing: it is a hazard only when it would
+            if (e instanceof InvokeInstruction i && i.name().equalsString("setMovingSquare")) {
+                cb.invokestatic(pb, "setMovingSquare", MethodTypeDesc.of(ConstantDescs.CD_void, ClassDesc.of("zombie.iso.IsoMovingObject"), ClassDesc.of(SQUARE)));
+                return;
+            }
+            // the collision call's result vector is one shared static of the game
+            if (tempo && e instanceof FieldInstruction f && f.opcode() == Opcode.GETSTATIC && f.name().equalsString("vector2f") && f.type().equalsString("L" + VECTOR2F + ";")) {
+                cb.invokestatic(pb, "collideOut", MethodTypeDesc.of(ClassDesc.of("org.joml.Vector2f")));
+                return;
+            }
+            // PolygonalMap2.resolveCollision is locked (collisionLock), so a task may run it
+            if (call(e, i -> !i.owner().asInternalName().equals(MAP2) || !i.name().equalsString("resolveCollision")) && call(e, i -> HAZARDS.contains(i.name().stringValue()) || (listRemove && i.owner().asInternalName().equals("java/util/ArrayList") && i.name().equalsString("remove"))))
                 cb.invokestatic(pb, "hazard", MethodTypeDesc.of(ConstantDescs.CD_void));
             if (tempo && e instanceof FieldInstruction f && f.opcode() == Opcode.GETSTATIC && f.owner().asInternalName().equals(IMO) && f.name().equalsString("tempo")) {
                 cb.invokestatic(pb, "tempo", MethodTypeDesc.of(ClassDesc.of("zombie.iso.Vector2")));
@@ -75,6 +89,26 @@ final class PostRewrites {
         byte[] three = cf.transformClass(m3, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("ensureOnTile") && x.methodType().equalsString("()V"), hazards(true, false)));
         // getFeelerTile (called by DoCollide) writes the shared static scratch vector: the per-thread one on a task, the stock one elsewhere
         return cf.transformClass(cf.parse(three), ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("getFeelerTile"), hazards(false, true)));
+    }
+
+    /**
+     * CollideWithObstacles (reached under {@code PipeRewrites.collisionLock}): a hazard before each read of a vehicle's outline,
+     * which rebuilds it when the vehicle moved. A zombie near a vehicle runs the stock body; the next call releases what the
+     * stopped one had collected ({@code cleanupLastCall}). Null when the class reads no outline.
+     */
+    static byte[] collisionHazards(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(CWO)) return null;
+        int[] n = {0};
+        ClassDesc pb = ClassDesc.of(PB);
+        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies((cb, e) -> {
+            if (e instanceof InvokeInstruction i && i.name().equalsString("getPolyPlusRadius")) {
+                n[0]++;
+                cb.invokestatic(pb, "hazard", MethodTypeDesc.of(ConstantDescs.CD_void));
+            }
+            cb.with(e);
+        }));
+        return n[0] > 0 ? out : null;
     }
 
     private static MethodModel find(ClassModel m, String name, String desc) {

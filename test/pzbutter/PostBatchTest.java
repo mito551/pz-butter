@@ -30,6 +30,9 @@ final class PostBatchTest {
         hazardRule();
         batch();
         rewriteShape();
+        sameSquareIsNoHazard();
+        collisionIsShared();
+        collisionRewrites();
         savedFieldsCoverWrites();
         System.out.println("PostBatchTest ok");
     }
@@ -180,6 +183,92 @@ final class PostBatchTest {
         assert why.startsWith("bailed because: PostBatchTest.hazardHere:") && why.contains(" x3") && why.contains("callback bsomething x1") : why;
         PostBatch.resetWhyForTest();
         assert PostBatch.why().isEmpty();
+    }
+
+    private static Object blank(Class<?> c) throws Exception {
+        var field = Class.forName("sun.misc.Unsafe").getDeclaredField("theUnsafe");
+        field.setAccessible(true);
+        return field.get(null).getClass().getMethod("allocateInstance", Class.class).invoke(field.get(null), c);
+    }
+
+    /** setMovingSquare runs on every update; on the same, already listed square it changes nothing. */
+    static void sameSquareIsNoHazard() throws Exception {
+        var z = (zombie.characters.IsoZombie) blank(zombie.characters.IsoZombie.class);
+        var here = (zombie.iso.IsoGridSquare) blank(zombie.iso.IsoGridSquare.class);
+        var there = (zombie.iso.IsoGridSquare) blank(zombie.iso.IsoGridSquare.class);
+        var list = zombie.iso.IsoGridSquare.class.getDeclaredField("movingObjects");
+        list.setAccessible(true);
+        var objects = new java.util.ArrayList<zombie.iso.IsoMovingObject>();
+        list.set(here, objects);
+        var movingSq = zombie.iso.IsoMovingObject.class.getDeclaredField("movingSq");
+        movingSq.setAccessible(true);
+        movingSq.set(z, here);
+        objects.add(z);
+        PostBatch.enterTask();
+        try {
+            PostBatch.setMovingSquare(z, here);   // no change: the task goes on
+            for (var to : new zombie.iso.IsoGridSquare[] {there, null})
+                try { PostBatch.setMovingSquare(z, to); throw new AssertionError("a move between squares must bail"); }
+                catch (RuntimeException e) { assert e == PostBatch.BAIL; }
+            objects.clear();
+            try { PostBatch.setMovingSquare(z, here); throw new AssertionError("adding to the square's list must bail"); }
+            catch (RuntimeException e) { assert e == PostBatch.BAIL; }
+            assert objects.isEmpty() && movingSq.get(z) == here : "nothing was written";
+        } finally { PostBatch.leaveTask(); }
+    }
+
+    /** The collision result goes into a vector argument: one per thread, not the game's shared one. */
+    static void collisionIsShared() throws Exception {
+        var mine = PostBatch.collideOut();
+        var other = new Object[1];
+        Thread t = new Thread(() -> other[0] = PostBatch.collideOut());
+        t.start();
+        t.join();
+        assert mine != null && mine == PostBatch.collideOut() && other[0] != mine : "one result vector per thread";
+    }
+
+    static void collisionRewrites() {
+        var cl = ClassLoader.getSystemClassLoader();
+        byte[] map = PipeRewrites.collisionLock(FastTest.bytes(PipeRewrites.MAP2 + ".class"), cl);
+        assert map != null && ZombieMemoTest.verified(map) : "locked and verifies";
+        int locked = 0;
+        for (var m : ClassFile.of().parse(map).methods())
+            if (m.methodName().equalsString("resolveCollision") && (m.flags().flagsMask() & ClassFile.ACC_SYNCHRONIZED) != 0) locked++;
+        assert locked == 2 : "both public ways into the one shared checker: " + locked;
+        byte[] lines = PipeRewrites.lineCheckLock(map, cl);
+        assert lines != null && ZombieMemoTest.verified(lines) : "composes with the entityUpdateParallel locks";
+
+        byte[] out = PostRewrites.collisionHazards(FastTest.bytes(PostRewrites.CWO + ".class"), cl);
+        assert out != null && ZombieMemoTest.verified(out) : "hazards in and verifies";
+        int polys = 0;
+        for (var m : ClassFile.of().parse(out).methods()) {
+            if (m.code().isEmpty()) continue;
+            boolean hazard = false;
+            for (var e : m.code().get().elementList()) {
+                if (!(e instanceof InvokeInstruction i)) continue;
+                if (i.name().equalsString("getPolyPlusRadius")) { polys++; assert hazard : "a vehicle's outline is rebuilt on first read: " + m.methodName().stringValue(); }
+                hazard = i.name().equalsString("hazard");
+            }
+        }
+        assert polys > 0 : "the checker reads vehicle outlines";
+        assert PostRewrites.collisionHazards(FastTest.bytes("zombie/GameWindow.class"), cl) == null : "another class";
+
+        byte[] moved = PostRewrites.move(FastTest.bytes("zombie/iso/IsoMovingObject.class"), cl);
+        for (var m : ClassFile.of().parse(moved).methods()) {
+            if (!m.methodName().equalsString(PostRewrites.MOVE)) continue;
+            int vectors = 0, squares = 0;
+            boolean hazard = false;
+            for (var e : m.code().orElseThrow().elementList()) {
+                assert !(e instanceof FieldInstruction f && f.name().equalsString("vector2f")) : "the copy uses the shared result vector";
+                if (!(e instanceof InvokeInstruction i)) continue;
+                if (i.name().equalsString("collideOut")) vectors++;
+                if (i.owner().asInternalName().equals("pzbutter/PostBatch") && i.name().equalsString("setMovingSquare")) squares++;
+                assert !i.owner().asInternalName().equals("zombie/iso/IsoMovingObject") || !i.name().equalsString("setMovingSquare") : "unconditional move";
+                if (i.name().equalsString("resolveCollision")) assert !hazard : "the locked collision call is no hazard";
+                hazard = i.name().equalsString("hazard");
+            }
+            assert vectors >= 1 && squares >= 1 : vectors + " " + squares;
+        }
     }
 
     private static void hazardHere() {
