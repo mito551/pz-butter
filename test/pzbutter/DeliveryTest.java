@@ -105,6 +105,7 @@ final class DeliveryTest {
         probeUnavailableOff();
         vblankSecondsMargin();
         vblankLearner();
+        frameLock();
         cursorRecordLookup();
         cursorLookupDoesNotAliasReusedSlot();
         cursorNoRecordNoMove();
@@ -262,6 +263,18 @@ final class DeliveryTest {
     }
 
     // F5: the wait uses the p95 of the last 120 swaps once 20 are seen; the Win32 platform (Proton) is accepted
+    static void frameLock() {
+        long ms = 1_000_000L, p = 16 * ms;   // 62.5 Hz
+        assert VblankLock.frameWaitNs(5 * ms, 0, p, 6 * ms) == 0 : "no anchor: no wait";
+        assert VblankLock.frameWaitNs(5 * ms, 100 * ms, p, 0) == 0 : "no window learned: no wait";
+        assert VblankLock.frameWaitNs(101 * ms, 100 * ms, p, 6 * ms) == 9 * ms : "next vblank 116, window 6: release at 110, now 101";
+        assert VblankLock.frameWaitNs(112 * ms, 100 * ms, p, 6 * ms) == 0 : "the release time passed: do not wait";
+        assert VblankLock.frameWaitNs(165 * ms, 100 * ms, p, 6 * ms) == 9 * ms : "an old anchor: the grid is followed (vblank 180, release 174)";
+        assert OmlSync.nextVblank(100, 100, 16) == 116 && OmlSync.nextVblank(100, 115, 16) == 116 && OmlSync.nextVblank(100, 116, 16) == 132 : "next vblank after now";
+        assert OmlSync.nextVblank(100, 50, 16) == 52 : "an anchor in the future";
+        assert OmlSync.plausible(5_000_000_000L, 5_000_000_000L + 9_000_000_000L) && !OmlSync.plausible(1, 20_000_000_000L) : "UST must be this clock";
+    }
+
     static void vblankLearner() {
         var l = new VblankLock.Learner();
         for (int i = 0; i < 19; i++) assert l.add(1_000_000L + i, 777L) == 777L : "fewer than 20 samples: the smoothed value";

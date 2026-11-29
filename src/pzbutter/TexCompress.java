@@ -107,6 +107,9 @@ public final class TexCompress {
         }
     };
     static volatile Gl gl = REAL_GL;
+    /** texCompressGpu: the compute encoder is ready (render thread decides it with s3tc); uploads count in gpuUploads. */
+    static volatile boolean gpuOn;
+    static int gpuUploads;
 
     /** Premain (the transform's switch) and Main. Loads no game class. */
     static void preInit() { init(); }
@@ -117,14 +120,14 @@ public final class TexCompress {
 
     /** Policy + state: is a pack texture (flags bit 4) to be encoded? */
     public static boolean wouldCompressPack(int flags) {
-        if (!guard.on || !s3tc || !TexTransform.transformState) return false;
+        if (!guard.on || !s3tc || gpuOn || !TexTransform.transformState) return false;
         try { if (!zombie.core.textures.TextureID.useCompressionOption) return false; } catch (Throwable t) { return false; }
         return (flags & 4) != 0;
     }
 
     /** Policy + state: is a plain ImageData to be encoded? (its TextureID's flags are checked at upload) */
     public static boolean wouldCompressImage() {
-        if (!guard.on || !s3tc || !TexTransform.transformState) return false;
+        if (!guard.on || !s3tc || gpuOn || !TexTransform.transformState) return false;
         try { return zombie.core.textures.TextureID.useCompressionOption; } catch (Throwable t) { return false; }
     }
 
@@ -238,6 +241,7 @@ public final class TexCompress {
                 } catch (Throwable t) { capsErr = String.valueOf(t); }
             }
             s3tc = decideReady(caps);
+            if (s3tc && Settings.flag("texCompressGpu")) gpuOn = GpuBc3.init();
             if (capsErr != null && offReason.equals("no S3TC")) offReason = capsErr;
         }
         if (!guard.on || !s3tc || encoded.isEmpty() || !(textureId instanceof zombie.core.textures.TextureID tid) || !bindUpload()) return;
@@ -337,6 +341,17 @@ public final class TexCompress {
         } catch (Throwable t) {
             guard.fail(t);
         }
+        if (stock && gpuOn && current == null && pixels != null && internalFormat == 34030 && format == 6408 && type == 5121) try {
+            boolean first = gpuUploads == 0;
+            if (first) drainErrors();
+            boolean ok = GpuBc3.upload(target, level, w, h, border, pixels, Settings.flag("devTexCompressGpuCheck"));
+            if (ok && first) {
+                int err = gl.getError();
+                if (err != 0) { Log.say("texCompressGpu off: glCompressedTexImage2D from the buffer gave GL error 0x" + Integer.toHexString(err)); gpuOn = false; ok = false; }
+            }
+            if (ok) { gpuUploads++; stock = false; }
+            if (!GpuBc3.ready) gpuOn = false;
+        } catch (Throwable t) { gpuOn = false; guard.fail(t); }
         if (stock) TexDiskCache.upload(gl, target, level, internalFormat, w, h, border, format, type, pixels);
     }
 
@@ -367,7 +382,8 @@ public final class TexCompress {
             + fallbackPathCount.get() + ", format " + fallbackFormatCount.get() + ", mismatch " + fallbackMismatchCount.get() + ", no entry "
             + fallbackNoEntryCount.get() + "; glGetError " + err + (s3tc ? "" : "; off: " + offReason)
             + (probedFormat != 0 ? "; driver format 0x" + Integer.toHexString(probedFormat) : "") + "; " + calls + " texImage2D calls, rewrite "
-            + (TexTransform.transformState ? "on" : "off: " + TexTransform.transformReason));
+            + (TexTransform.transformState ? "on" : "off: " + TexTransform.transformReason)
+            + (gpuUploads > 0 ? "; " + gpuUploads + " levels encoded on the GPU" : ""));
     }
 
     static void resetForTest() {
@@ -387,5 +403,8 @@ public final class TexCompress {
         flagsBound = false;
         flagsH = null;
         gl = REAL_GL;
+        gpuOn = false;
+        gpuUploads = 0;
+        GpuBc3.reset();
     }
 }

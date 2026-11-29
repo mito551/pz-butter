@@ -222,7 +222,16 @@ public final class DeliveryPatches {
     }
 
     /** SpriteRenderer.acquireStateForRendering exit (render thread), with the state it returns. */
-    public static void onAcquireEnter() { try { InputLatch.renderIdle(true); } catch (Throwable t) { InputLatch.guard.fail(t); } }
+    public static void onAcquireEnter() {
+        try { InputLatch.renderIdle(true); } catch (Throwable t) { InputLatch.guard.fail(t); }
+        if (VblankLock.frameGuard.on && VblankLock.guard.on && !VblankLock.waited) try {
+            VblankLock.waited = true;
+            int hz = Caps.refreshHz;
+            long oml = OmlSync.ok ? OmlSync.lastVblankNs() : 0;
+            long w = VblankLock.frameWaitNs(System.nanoTime(), oml > 0 ? oml : PresentLog.lastSwapEndNs, hz > 0 ? 1_000_000_000L / hz : 0, VblankLock.releaseWindowNs);
+            if (w > 0) SwapHold.waitPrecise(w);
+        } catch (Throwable t) { VblankLock.frameGuard.fail(t); }
+    }
 
     public static void onAcquire(Object state) {
         if (state != null) InputLatch.renderIdle(false);   // null: still waiting for a frame, so still idle
@@ -231,6 +240,7 @@ public final class DeliveryPatches {
             return;
         }
         if (GpuTimer.renderMode) GpuTimer.renderBegin(System.nanoTime());
+        if (VblankLock.frameGuard.on) VblankLock.releaseNs = System.nanoTime();
         if (!FrameStamps.guard.on) return;
         try { FrameStamps.onAcquire(state); }
         catch (Throwable t) { FrameStamps.guard.fail(t); }
@@ -313,6 +323,11 @@ public final class DeliveryPatches {
         if (GpuQueue.guard.on) try { GpuQueue.beforeSwap(); } catch (Throwable t) { GpuQueue.guard.fail(t); }
         if (AtlasBatch.flushOn) AtlasBatch.settle();
         if (SwapHold.guard.on) holdSwap();
+        if (VblankLock.frameGuard.on && VblankLock.releaseNs > 0) {   // release -> here is what the frame lock has to leave before the flip
+            long p95 = VblankLock.releaseLearner.add(System.nanoTime() - VblankLock.releaseNs, -1);   // -1 until 20 are seen
+            if (p95 > 0) VblankLock.releaseWindowNs = p95 + VblankLock.FRAME_MARGIN_NS;
+            VblankLock.releaseNs = 0;
+        }
         if (VblankLock.guard.on) vblankWait();
         if (!PresentLog.guard.on) return;
         try { PresentLog.swapStart(); } catch (Throwable t) { PresentLog.guard.fail(t); }
@@ -344,6 +359,7 @@ public final class DeliveryPatches {
         } catch (Throwable t) { Spans.guard.fail(t); }
         if (Telemetry.guard.on) try { Telemetry.onSwap(); } catch (Throwable t) { Telemetry.guard.fail(t); }
         if (PresentLog.guard.on) try { PresentLog.swapEnd(); } catch (Throwable t) { PresentLog.guard.fail(t); }
+        VblankLock.waited = false;
         if (Reflex.sleepGuard.on) Reflex.onSwap(PresentLog.lastSwapNs);
         if (VblankLock.guard.on) {
             long ewma = Reflex.ewma(VblankLock.smoothedSwapNs, PresentLog.lastSwapNs);
@@ -369,7 +385,7 @@ public final class DeliveryPatches {
                 if (platform == GLFW.GLFW_PLATFORM_X11) {
                     long dpy = GLFWNativeX11.glfwGetX11Display();
                     ext = dpy != 0 && GL.createCapabilitiesGLX(dpy).GLX_NV_delay_before_swap;
-                    if (ext) { glxDisplay = dpy; glxDrawable = GLFWNativeGLX.glfwGetGLXWindow(Display.getWindow()); }
+                    if (ext) { glxDisplay = dpy; glxDrawable = GLFWNativeGLX.glfwGetGLXWindow(Display.getWindow()); if (VblankLock.frameGuard.on) OmlSync.init(dpy, glxDrawable); }
                 } else if (platform == GLFW.GLFW_PLATFORM_WIN32) {   // Proton: Wine's WGL_NV_delay_before_swap
                     ext = GL.createCapabilitiesWGL().WGL_NV_delay_before_swap;
                     wglDc = ext ? org.lwjgl.opengl.WGL.wglGetCurrentDC() : 0;
@@ -549,7 +565,7 @@ public final class DeliveryPatches {
     }
 
     @Patch(className = "zombie.core.SpriteRenderer", methodName = "acquireStateForRendering")
-    @Uses({"renderIdleWait", "frameStartGate", "presentPacing", "cursorLatch", "driveLookSmooth", "bakeBudgetAdaptive"})
+    @Uses({"renderIdleWait", "frameStartGate", "vblankLockFrame", "presentPacing", "cursorLatch", "driveLookSmooth", "bakeBudgetAdaptive"})
     public static class Acquire {
         @Patch.OnEnter
         public static void enter() { onAcquireEnter(); }
