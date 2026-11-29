@@ -87,6 +87,12 @@ final class Rewrites {
         ALL.add(new R("actionEvalParallel", ActionRewrites.SLOT + "Int", false, ActionRewrites::slots));
         ALL.add(new R("actionEvalParallel", ActionRewrites.SLOT + "String", false, ActionRewrites::slots));
         ALL.add(new R("actionEvalParallel", ActionRewrites.LUACALL, false, ActionRewrites::luaCall));
+        // the nine transition-rule values that are not plain reads (ActionGuards)
+        ALL.add(new R("actionEvalParallel", ActionGuards.ZOMBIE, false, ActionGuards::zombie));
+        ALL.add(new R("actionEvalParallel", ActionGuards.MOVING, false, ActionGuards::movingObject));
+        ALL.add(new R("actionEvalParallel", ActionGuards.VEHICLE, false, ActionGuards::vehicle));
+        ALL.add(new R("actionEvalParallel", ActionGuards.PLAYER, false, ActionGuards::animationPlayer));
+        ALL.add(new R("actionEvalParallel", PipeRewrites.MAP2, true, PipeRewrites::lineCheckLock));
         ALL.add(new R("animatorParallel", ActionRewrites.IGC, false, ActionRewrites::events));
         ALL.add(new R("animatorParallel", "zombie/core/skinnedmodel/advancedanimation/LiveAnimNode", true, ActionRewrites::nodeIds));
         ALL.add(new R("animatorParallel", ActionRewrites.SLOT, false, ActionRewrites::slotSnapshot));

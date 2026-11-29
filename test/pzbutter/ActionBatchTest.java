@@ -53,6 +53,9 @@ final class ActionBatchTest {
         pureSetUsesSlotKeys();
         everyUnsafeAnimationValueIsSnapshotted();
         corpseTargetStaysOnTheGameThread();
+        guardedValuesNeedTheirGuards();
+        guardRewrites();
+        everyRuleValueIsRunnable();
         batch();
         animator(false);
         animator(true);   // animatorPipeline: the same order and the same results
@@ -133,6 +136,96 @@ final class ActionBatchTest {
                 assert !ActionBatch.animatesOnWorker(d[0].equals("zombie-crawler"), d[1]) : k + " is read in " + dir + ", which animates on a worker";
             }
         assert ActionBatch.animatesOnWorker(false, "idle") && ActionBatch.animatesOnWorker(false, "walktoward") && ActionBatch.animatesOnWorker(false, "lunge");
+    }
+
+    /** A guarded value runs on a task only with every guard in place, and never on an animator task's word. */
+    static void guardedValuesNeedTheirGuards() throws Exception {
+        for (String k : ActionGuards.GUARDED) assert !ActionBatch.pure().contains(k) : k + " must not count as a plain read: the animator would run it unguarded";
+        Boolean was = ActionGuards.ready;
+        try {
+            ActionGuards.ready = false;
+            assert !ActionBatch.mayRun("battack") && ActionBatch.mayRun("idle") : "without the guards only plain reads run";
+            ActionGuards.ready = true;
+            for (String k : ActionGuards.GUARDED) assert ActionBatch.mayRun(k) : k;
+            assert !ActionBatch.mayRun("nosuchvalue") : "an unknown value stays refused";
+        } finally { ActionGuards.ready = was; }
+    }
+
+    /** The game's own zombie transition rules: every registered value they name is a plain read or a guarded one. */
+    static void everyRuleValueIsRunnable() throws Exception {
+        String game = System.getProperty("pz.game");
+        var registered = new java.util.HashSet<String>();
+        for (String c : new String[] {"zombie/characters/IsoGameCharacter", "zombie/characters/IsoZombie"})
+            for (String k : CallbackPurity.classify(FastTest.bytes(c + ".class")).keySet()) registered.add(k.toLowerCase(java.util.Locale.ROOT).trim());
+        var word = java.util.regex.Pattern.compile(">\\s*([A-Za-z_][A-Za-z0-9_.]*)\\s*<|=\"([A-Za-z_][A-Za-z0-9_.]*)\"");
+        var left = new java.util.TreeSet<String>();
+        for (String set : new String[] {"zombie", "zombie-crawler"}) {
+            var dir = java.nio.file.Path.of(game, "media", "actiongroups", set);
+            if (!java.nio.file.Files.isDirectory(dir)) continue;
+            try (var files = java.nio.file.Files.walk(dir)) {
+                for (var p : files.filter(x -> x.toString().endsWith(".xml")).toList()) {
+                    var m = word.matcher(java.nio.file.Files.readString(p));
+                    while (m.find()) {
+                        String k = (m.group(1) != null ? m.group(1) : m.group(2)).toLowerCase(java.util.Locale.ROOT);
+                        if (registered.contains(k)) left.add(k);
+                    }
+                }
+            }
+        }
+        assert left.size() > 20 : "the scan found the rules: " + left;
+        left.removeAll(ActionBatch.pure());
+        assert left.equals(new java.util.TreeSet<>(ActionGuards.GUARDED)) : "refused values without a guard (or guards for nothing): " + left;
+    }
+
+    static void guardRewrites() {
+        var cl = ClassLoader.getSystemClassLoader();
+        guarded(ActionGuards.zombie(FastTest.bytes(ActionGuards.ZOMBIE + ".class"), cl), "setTarget", "updateEatBodyTarget");
+        guarded(ActionGuards.movingObject(FastTest.bytes(ActionGuards.MOVING + ".class"), cl), "setThumpTarget");
+        guarded(ActionGuards.vehicle(FastTest.bytes(ActionGuards.VEHICLE + ".class"), cl), "testCollisionWithCharacter", "getPoly", "getPolyPlusRadius");
+        guarded(ActionGuards.animationPlayer(FastTest.bytes(ActionGuards.PLAYER + ".class"), cl), "initSkinningData");
+        // every lungeTimer write inside a callback is behind the comparison
+        int timers = 0;
+        for (var m : java.lang.classfile.ClassFile.of().parse(ActionGuards.zombie(FastTest.bytes(ActionGuards.ZOMBIE + ".class"), cl)).methods()) {
+            if (m.code().isEmpty() || !m.methodName().stringValue().startsWith("lambda$registerVariableCallbacks$")) continue;
+            boolean hazard = false;
+            for (var e : m.code().get().elementList()) {
+                if (e instanceof java.lang.classfile.instruction.InvokeInstruction i) hazard = i.name().equalsString("hazard");
+                if (e instanceof java.lang.classfile.instruction.FieldInstruction f && f.opcode() == java.lang.classfile.Opcode.PUTFIELD
+                        && !f.owner().asInternalName().equals("zombie/iso/Vector2")) {   // turnDirection's scratch vector, checked below
+                    assert f.name().equalsString("lungeTimer") : "a callback writes a field without a guard: " + f.name().stringValue();
+                    assert hazard : "unguarded timer write";
+                    timers++;
+                }
+            }
+        }
+        assert timers >= 1 : "blunge resets the lunge timer";
+        // the vectors the guarded values write into are per thread whenever frame workers run
+        String lists = "";
+        try (var in = ActionBatch.class.getResourceAsStream("workers-3d39148846.txt")) {
+            lists = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        } catch (Exception e) { throw new AssertionError(e); }
+        for (String v : new String[] {"IsoZombie tempo ", "IsoZombie tempo2 ", "IsoGameCharacter tempo "})
+            assert lists.contains("zombie/characters/" + v) : v + "is not a per-thread vector";
+        assert ActionGuards.zombie(FastTest.bytes("zombie/GameWindow.class"), cl) == null : "another class";
+    }
+
+    private static void guarded(byte[] out, String... methods) {
+        assert out != null && ZombieMemoTest.verified(out) : "rewritten and verifies: " + methods[0];
+        for (String name : methods) {
+            int found = 0;
+            for (var m : java.lang.classfile.ClassFile.of().parse(out).methods()) {
+                if (!m.methodName().equalsString(name) || m.code().isEmpty()) continue;
+                found++;
+                // the guard comes before the method's first call or write
+                String first = null;
+                for (var e : m.code().get().elementList()) {
+                    if (e instanceof java.lang.classfile.instruction.InvokeInstruction i) { first = i.name().stringValue(); break; }
+                    if (e instanceof java.lang.classfile.instruction.FieldInstruction f && f.opcode() == java.lang.classfile.Opcode.PUTFIELD) { first = "write"; break; }
+                }
+                assert "hazard".equals(first) : name + " starts with " + first;
+            }
+            assert found > 0 : "no " + name;
+        }
     }
 
     static void corpseTargetStaysOnTheGameThread() throws Exception {

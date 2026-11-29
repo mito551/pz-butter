@@ -99,6 +99,7 @@ public final class ActionBatch {
         animGuard.on = guard.on && Settings.flag("animatorParallel");
         pipeOn = animGuard.on && Settings.flag("animatorPipeline");
         animRan = animInline = animFailed = eventsDispatched = 0;
+        ActionGuards.ready = null;
         dev = guard.on && Settings.flag("devActionEvalCheck");
         collecting = false;
         failures = 0;
@@ -136,7 +137,7 @@ public final class ActionBatch {
     }
 
     /** Getters the check refuses although every call they make writes nothing (traced through the bytecode 2026-11-29; mostly
-     * methods the check cannot follow into another class). The values of the zombie transition rules that do write stay refused. */
+     * methods the check cannot follow into another class). The values of the zombie transition rules that do write run only behind {@link ActionGuards}. */
     private static final java.util.List<String> TRACED_READS = java.util.List.of("bonfloor", "bknockeddown", "bmovingnetwork", "idle",
         "realstate", "reanimatetimer", "previousstate", "stateeventdelaytimer", "bbeinggrappled", "sharedgrappleanimnode");
 
@@ -392,11 +393,14 @@ public final class ActionBatch {
     public static void callback(Object slot) {
         if (!PostBatch.inTask() || ANIM.get().on) return;   // an animator task is served by snapshot()
         String k = ((zombie.core.skinnedmodel.advancedanimation.AnimationVariableSlot) slot).getKey();
-        if (!pure().contains(k)) {
+        if (!mayRun(k)) {
             PostBatch.note("callback " + k);
             throw PostBatch.BAIL;
         }
     }
+
+    /** Whether an evaluation task may read this callback: a plain read, or a guarded value with its guards in place. */
+    static boolean mayRun(String k) { return pure().contains(k) || ActionGuards.GUARDED.contains(k) && ActionGuards.ready(); }
 
     /** AnimationVariableSlotCallback.getValue(): on an animator task, the game thread's snapshot of an impure callback; null runs the callback. */
     public static Object snapshot(Object slot) {
