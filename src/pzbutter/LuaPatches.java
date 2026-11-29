@@ -226,6 +226,50 @@ public final class LuaPatches {
                     return 1;
                 }
             });
+            // number and mode keys for the options page: settingValue(key) -> text, settingRange(key) -> min, max,
+            // settingChoices(key) -> "off,on,auto", setValueFromUi(key, text) -> the stored text
+            t.rawset("settingValue", new JavaFunction() {
+                public int call(LuaCallFrame frame, int n) {
+                    Object key = n > 0 ? frame.get(0) : null;
+                    frame.push(Settings.uiValue(key instanceof String s ? s : null));
+                    return 1;
+                }
+            });
+            t.rawset("settingRange", new JavaFunction() {
+                public int call(LuaCallFrame frame, int n) {
+                    Object key = n > 0 ? frame.get(0) : null;
+                    int[] r = key instanceof String s ? Keys.RANGE.get(s) : null;
+                    if (r == null) { frame.push(null); return 1; }
+                    frame.push(Double.valueOf(r[0]));
+                    frame.push(Double.valueOf(r[1]));
+                    return 2;
+                }
+            });
+            // the stock value of a number or mode key as text, for the page's tooltips
+            t.rawset("settingDefaultText", new JavaFunction() {
+                public int call(LuaCallFrame frame, int n) {
+                    Object key = n > 0 ? frame.get(0) : null;
+                    Keys.Key k = key instanceof String s ? Keys.BY_NAME.get(s) : null;
+                    frame.push(k == null ? null : k.dflt());
+                    return 1;
+                }
+            });
+            t.rawset("settingChoices", new JavaFunction() {
+                public int call(LuaCallFrame frame, int n) {
+                    Object key = n > 0 ? frame.get(0) : null;
+                    Keys.Key k = key instanceof String s ? Keys.BY_NAME.get(s) : null;
+                    frame.push(k != null && k.type() == Keys.Type.MODE ? String.join(",", Keys.choices(k.name())) : null);
+                    return 1;
+                }
+            });
+            t.rawset("setValueFromUi", new JavaFunction() {
+                public int call(LuaCallFrame frame, int n) {
+                    Object key = n > 0 ? frame.get(0) : null;
+                    Object value = n > 1 ? frame.get(1) : null;
+                    frame.push(Settings.setValueFromUi(key instanceof String s ? s : null, value instanceof String s ? s : String.valueOf(value)));
+                    return 1;
+                }
+            });
             t.rawset("gpuOverTarget", new JavaFunction() {
                 public int call(LuaCallFrame frame, int n) { frame.push(Boolean.valueOf(GpuOverTarget.S.overTarget)); return 1; }
             });

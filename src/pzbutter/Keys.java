@@ -22,6 +22,126 @@ final class Keys {
     static final List<Object> LAYOUT;
     static final Map<String, Key> BY_NAME;
 
+    /** The accepted range of each NUM key (defaultsRev excepted): what its Settings.num read clamps to. ArchTest compares them with the source. */
+    private static final String RANGES = """
+aimHoldMs 0 5000
+audioLimiterCeilingDb -12 0
+bakeArrivalQuota 0 256
+bakeBudgetUs 100 100000
+bakeDeadlinePct 0 100
+bakeFrameBudget 1 256
+bakeFrameBudgetMin 1 256
+bakeMaxWaitArrival 1 600
+bakeMipLevels 0 12
+bloodRebakeCoalesceMs 0 10000
+bodyAtlasPrewarmDelayFrames 0 100000
+bodyAtlasPrewarmPerFrame 1 128
+bootFileThreads -1 64
+centerFirstEntryRadius 0 3
+chunkHandoffDivisor 0 100
+chunkHandoffFrameBudgetUs 0 100000
+chunkHandoffSlackBacklog 1 10000
+chunkHandoffSlackMaxWait 1 600
+cutawayRadius 0 64
+devDriveKmh 0 10000
+devPopulation 0 1000000
+devSceneSec 0 86400
+devSceneSettleSec 0 86400
+fileInflight -1 256
+fileThreads -1 32
+fogScalePct 25 100
+frameThreads 0 32
+gcG1Cores 1 256
+gcPauseMs 0 1000
+gpuMaxFrames 0 8
+gridStackInterval 0 600
+hordeBatchThreshold 2 1000
+hotsaveFlagIntervalSec 0 600
+hotsaveIntervalSec 0 600
+jvmHeapPercent 0 90
+lightSwitchCheckFrames 0 120
+lightingBudget 0 1000
+lightingFps 0 120
+lightingGlobalDeltaPct 0 100
+lightingNewChunkBacklog 1 100000
+lightingNewChunkBudget 0 1000
+lightingRebakeBudget 0 256
+lightingRebakeMaxFrames 1 600
+lightingRebakeMs 0 10000
+lightingStrongBudget 0 256
+lightingStrongDelta 0 255
+lightingStrongFrameMs 0 1000
+loadWorkers 0 15
+lowerCpuMode 0 4
+luaAdviseMs 1 100
+luaLoadBudgetUs 0 100000
+luaLoadDrainMs 50 10000
+luaLoadMaxFramePct 1 100
+luaTickCheapUs 0 10000
+luaTickHz 0 240
+luaTickMaxStaleFrames 1 600
+luaTickMaxStaleMs 16 10000
+luaZombieBudgetUs 100 100000
+luaZombieHotMs 0 60000
+luaZombieNear 1 100
+numberZombiesBlended 0 64
+persistentVboSlots 1 8
+physicsStepHz 0 1000
+presentPacingMarginPct 0 100
+presentPacingMaxPct 0 100
+puddleCacheFrames 1 600
+qualityTargetFps 30 144
+rebakeBudget 0 256
+rebakeMaxFrames 1 600
+reflexCapFps 0 1000
+renderChunkTopUp 0 100000
+renderChunkTopUpPerFrame 1 1000
+roofHideDebounceFrames 0 600
+slackMarginUs 0 5000
+soundTickHz 0 240
+spikeContextWindowMs 0 60000
+spikeMedianFactor 1 10
+spikeThresholdMs 1 10000
+squareDeferBudgetMs 1 8
+squareDeferMinFps 0 244
+telemetryBoundPct 50 100
+telemetryFreePct 10 100
+texCompressDiskCacheMb 64 65536
+textureBufferMb -1 2048
+textureCap 0 8192
+treeBakeMaxChunksPerSec 0 1000
+treeCutawayReachPx 0 4096
+treeRebakeLingerMs 0 60000
+uiRetainedChildCheapUs 0 1000
+vboBatchKb 0 1792
+vboSizeClassMinKb 4 4096
+vehicleSendMs 16 150
+workers 0 15
+zbsKeyCacheHours 0 6
+zombieAnimDistantEvery 1 1000
+zombieAnimDistantTiles 1 10000
+zombieBoneSkipOffscreenEvery 1 1000
+zombieLodFixed3d 0 510
+zombieModelAddBudgetUs 0 100000
+zombieSimLodSteps 1 3
+zombieSimLodTiles 0 200
+zoomEaseMs 0 2000
+zoomFrameMs 1 1000
+zoomRebakeBudget 1 1000
+""";
+    static final Map<String, int[]> RANGE = new LinkedHashMap<>();
+    static {
+        for (String line : RANGES.split("\n")) {
+            String[] p = line.split(" ");
+            if (p.length == 3) RANGE.put(p[0], new int[] { Integer.parseInt(p[1]), Integer.parseInt(p[2]) });
+        }
+    }
+
+    /** What a MODE key accepts, in the order a dropdown lists it. modCompat has its own words; the others are off, on or auto. */
+    static List<String> choices(String key) {
+        return key.equals("modCompat") ? List.of("off", "report", "auto") : List.of("off", "on", "auto");
+    }
+
     static {
         List<Object> l = new ArrayList<>();
         Map<String, Key> m = new LinkedHashMap<>();
@@ -497,6 +617,59 @@ final class Keys {
         r.key("logoSkip", FLAG, "true", CLIENT, false, "logoSkip: the studio logo and attribution screens at game start are skipped.");
         r.key("bootProgress", FLAG, "false", CLIENT, false, "bootProgress: with bootPump, the window shows a progress line (mods, scripts and Lua files loaded) while the game boots instead of staying blank; at most ten frames a second.");
         r.key("textureCap", NUM, "0", CLIENT, false, "textureCap: textures the game limits by its texture size option (items, clothing, vehicles) are scaled down to at most this many pixels on a side, also below the option's lowest value of 256 (0 = off; try 128). Tile packs are not affected. Less video memory and load time for less texture detail.");
+        r.free("#\n# Keys declared on branches not merged here (their code is not in this tree).");
+        r.key("animalLosFast", FLAG, "false", CLIENT, false, "animalLosFast: an animal's sight pass counts the zombies that cannot affect it (it does not flee zombies, or they are more than 10 squares away) and applies them in one step, in order, instead of one call each.");
+        r.key("aotTraining", FLAG, "false", CLIENT, false, "aotTraining: once, with jvmJson and aotCache. The next launch that records the AOT cache creates a new world (PZButterTraining-...), walks, drops an item so the game saves, crafts, drives a spawned car and meets a horde in it for about 4 minutes, then quits; the cache then holds profiles of play. It opens none of your saves, acts in no other world and puts Continue back; the new world stays in your load list. Do not press anything during the run. The key turns itself off when the run starts.");
+        r.key("bakeArrivalQuota", NUM, "0", CLIENT, false, "bakeArrivalQuota: with bakeScheduler, how many never-drawn map levels are drawn for the first time per frame, lowest floor first (0 = no limit; 1 to 256). A waiting level is not shown yet, so new areas can appear a few frames late. All levels of a floor you move to are drawn at once.");
+        r.key("bakeBudgetFence", FLAG, "false", CLIENT, false, "bakeBudgetFence: with bakeBudgetAdaptive, the budget follows whether the graphics card finished the last frame's bakes before the next frame was shown, instead of frame times, so a slow game step does not lower it.");
+        r.key("bakeBudgetPriced", FLAG, "false", CLIENT, false, "bakeBudgetPriced: with bakeScheduler, once the graphics card's speed is measured, the redraws that can wait share a time budget (bakeBudgetUs) priced by each map level's size, instead of a fixed number of redraws.");
+        r.key("bakeBudgetUs", NUM, "2000", CLIENT, false, "bakeBudgetUs: with bakeBudgetPriced, the graphics-card time in microseconds per frame for redraws that can wait (100 to 100000). bakeBudgetAdaptive scales it as it scales the count.");
+        r.key("bakeDeadlinePct", NUM, "0", CLIENT, false, "bakeDeadlinePct: with bakeScheduler and a frame cap, when the frame's work before the redraws already took more than this percent of the frame's time, only redraws that cannot wait are done (0 = off; 1 to 100).");
+        r.key("bakeFrameBudgetMin", NUM, "2", CLIENT, false, "bakeFrameBudgetMin: the lowest bake budget bakeBudgetAdaptive goes down to (1 to 256; bakeFrameBudget is the highest).");
+        r.key("bakeMaxWaitArrival", NUM, "8", CLIENT, false, "bakeMaxWaitArrival: with bakeArrivalQuota, the most frames a new level waits before it is drawn anyway (1 to 600).");
+        r.key("bakeNoSyncState", FLAG, "false", CLIENT, false, "bakeNoSyncState: needs bakeNoSync; the viewport and the framebuffer bindings are answered from a record of what the game last set, instead of asking the driver.");
+        r.key("bootFileThreads", NUM, "-1", CLIENT, false, "bootFileThreads: with bootPump, how many file loading threads the game has while the pump runs; -1 is cores - 6 (at least 2), 0 leaves the pool alone. Never fewer than it already has.");
+        r.key("devLightingReadCheck", FLAG, "false", CLIENT, false, "devLightingReadCheck: diagnostic with lightingReadParallel; for 1 square in 16 the game thread asks the lighting library again after the workers and logs (first 10) any different answer.");
+        r.key("devLuaLoadCheck", FLAG, "false", CLIENT, false, "devLuaLoadCheck: with luaLoadPrefilter, every handler still runs; a call that would have been skipped and had an effect is logged. Needs a restart.");
+        r.key("devLuaOpCensus", FLAG, "false", CLIENT, false, "devLuaOpCensus: diagnostic, slows all Lua; counts the Lua instructions run and the pairs that stand next to each other,\ninto <Zomboid>/pzbutter/luaops.txt (rewritten every 67 million instructions and at exit).");
+        r.key("devRecalcDeferCheck", FLAG, "false", CLIENT, false, "devRecalcDeferCheck: diagnostic, changes nothing: while a map chunk joins, checks whether putting off the update of each square's neighbour links to the end would give the same links, and logs the count each minute. Slows chunk loading.");
+        r.key("devWovenCheck", FLAG, "false", CLIENT, false, "devWovenCheck: in a launch served from woven.jar, compares the hook calls of every served class with the jar's copy at the first frame. It redefines those classes, so such a launch caches none of them.");
+        r.key("devWovenDump", FLAG, "false", CLIENT, false, "devWovenDump: trial (Plan 33 I3); at the first frame, saves the final bytes of the classes ZombieBuddy and PZ Butter change into Zomboid/pzbutter/woven/woven.jar.");
+        r.key("devWovenUse", FLAG, "false", CLIENT, false, "devWovenUse: trial; with woven.jar first on the class path (tools/woven_trial.py), those classes load from it and are not woven again. A jar that is out of date, or one this key did not ask for, stops the start.");
+        r.key("emitterLazyPosition", FLAG, "false", CLIENT, false, "emitterLazyPosition: with emitterIdleSkip, a silent zombie's sound source is moved to the zombie when a sound starts instead of on every update.");
+        r.key("gpuWaitAfterSwap", FLAG, "false", CLIENT, false, "gpuWaitAfterSwap: with gpuMaxFrames, the render thread waits for the GPU right after a swap instead of before the next one, in short slices, serving the game's input requests meanwhile.");
+        r.key("hotsaveFlagIntervalSec", NUM, "0", CLIENT, false, "hotsaveFlagIntervalSec: how often changed chunks are queued for a hot save, in seconds (0 = stock 1 s). A crash can lose at least that many seconds of the world, and several times that when many chunks changed (the game writes at most about 10 chunks per hot save). Saving and quitting always write everything.");
+        r.key("hotsaveSlack", FLAG, "false", CLIENT, false, "hotsaveSlack: with a frame cap (needs slackWork), the hot save of the world's other state waits for spare frame time and runs there in one piece; after 2 s without room it runs the stock way. hotsaveStaged takes precedence (needs the signed preload start).");
+        r.key("hotsaveStaged", FLAG, "false", CLIENT, false, "hotsaveStaged: the hot save of the world's other state runs as six steps on six frames instead of one long step (needs the signed preload start). A full save that starts in between first writes the finished steps, then saves everything.");
+        r.key("hotsaveWarmup", FLAG, "false", CLIENT, false, "hotsaveWarmup: single player; right after the world loads, the map metadata, zone and animal zone serialisers run three times into a throwaway buffer, so the first hot save of the session does not run them cold.");
+        r.key("jvmAot", FLAG, "false", CLIENT, false, "jvmAot: with jvmJson, a Java AOT cache of PZ Butter's own: recorded when the game exits on the first run, used from the second. Replaces the cache switches in the launcher file; left alone when PZOptPreloader is preloading. Off until it is checked in game.");
+        r.key("jvmHeapPercent", NUM, "50", CLIENT, false, "jvmHeapPercent: with jvmJson, the heap as a percentage of the machine's memory (kept between 3 and 30 GB), 0 = leave the heap alone. A heap switch in the launcher file that is not the game's own 8 GB, or any other heap switch, is never changed.");
+        r.key("lazyPose", FLAG, "false", CLIENT, false, "lazyPose: an animation tick searches no keyframes; a bone\'s keyframe span is found when the bone is first read, by the game\'s own search for that tick\'s time (a zombie without a model reads one or two of its 60 bones). Needs the signed preload start.");
+        r.key("lightingReadParallel", FLAG, "false", CLIENT, false, "lightingReadParallel: the per-square light refresh of changed chunks runs on the frame workers, one chunk per task (needs frameThreads 2 or more and the signed preload start).");
+        r.key("luaErrorThrottle", FLAG, "false", CLIENT, false, "luaErrorThrottle: changes the log. An error from the same Lua instruction is formatted and printed the first 3 times, then counted with one line every 100; the in-game error counter, popup and error list still get every one. Off in debug mode.");
+        r.key("luaListenerGate", FLAG, "false", CLIENT, false, "luaListenerGate: a Lua event with no listener returns before its arguments are packed, and during parallel entity updates before it is recorded. Needs a restart.");
+        r.key("luaLoadDrainMs", NUM, "500", CLIENT, false, "luaLoadDrainMs: with luaLoadStream, the time the waiting chunk work is spread over. 50 to 10000.");
+        r.key("luaLoadMaxFramePct", NUM, "25", CLIENT, false, "luaLoadMaxFramePct: with luaLoadStream, the most of a frame the chunk work may take, doubled while 64 or more chunks wait. 1 to 100.");
+        r.key("luaLoadPrefilter", FLAG, "false", CLIENT, false, "luaLoadPrefilter: an event handler that takes a map square is not called on a square like one it was seen to do nothing on, while everything it read is unchanged. 1 skip in 64 runs anyway. Needs a restart.");
+        r.key("luaTickInputWake", FLAG, "false", CLIENT, false, "luaTickInputWake: with luaTickScan, a handler kept every frame only for its key or mouse button queries is spaced like the others, but runs on every frame with a key or button down or just released, wheel movement, or a controller assigned.");
+        r.key("luaTickMaxStaleMs", NUM, "250", CLIENT, false, "luaTickMaxStaleMs: no spaced handler waits longer than this many milliseconds, whatever the frame rate.");
+        r.key("luaTickModsCapped", TEXT, "", CLIENT, false, "luaTickModsCapped: comma list of mod folders whose handlers are always spaced by luaTickHz, even when cheap or when luaTickScan would keep them.");
+        r.key("luaZombieCostShare", FLAG, "false", CLIENT, false, "luaZombieCostShare: with luaZombieLod, each throttled handler gets its own stretch, growing with the square root of its cost, in place of one stretch for all; the shortest intervals on average that fit luaZombieBudgetUs.");
+        r.key("mapObjectsFast", FLAG, "false", CLIENT, false, "mapObjectsFast: a joining square with no object whose sprite name has an OnNewWithSprite or OnLoadWithSprite callback skips the game's walk over its objects.");
+        r.key("physicsStepHz", NUM, "0", CLIENT, false, "physicsStepHz: a fixed vehicle physics step rate, 30 to 1000 Hz (0 = the game\'s 100). With vehicleSmooth=locked it is used only while frames are uneven. Single player only.");
+        r.key("poolStatsBatched", FLAG, "false", CLIENT, false, "poolStatsBatched: in single player the game stops counting pooled objects (worker threads contend on those counters; nothing reads them outside multiplayer and the debug animation recorder). Multiplayer and debug mode count as stock. Needs the signed preload start.");
+        r.key("roofHideSpatial", FLAG, "false", CLIENT, false, "roofHideSpatial: with roofHideDebounceFrames, a carport roof changes as soon as you have moved 0.6 tiles past the point where it last agreed, so only jitter at a doorway waits for the frames.");
+        r.key("scriptParserParallel", FLAG, "false", CLIENT, false, "scriptParserParallel: with scriptParserFast, a few threads read the script files and strip and tokenize them ahead of the game's loading loop; a result is used only for text equal to what the game read.");
+        r.key("shadowPrep", FLAG, "false", CLIENT, false, "shadowPrep: with animBonesParallel, a frame worker computes a zombie\'s shadow size right after its bones, with the game\'s own calculation; the game thread uses it in the same frame while the zombie faces the same way (needs the signed preload start).");
+        r.key("smoothDamnLib", FLAG, "true", BOTH, false, "smoothDamnLib: Butter Smooth Mods keeps a square index for damnlib's spawn check (needs PZButter_Mods and damnlib).");
+        r.key("smoothKi5", FLAG, "true", CLIENT, false, "smoothKi5: Butter Smooth Mods runs the KI5 vehicle mods' per-frame handlers from one dispatcher (needs PZButter_Mods and damnlib).");
+        r.key("smoothTsarsLib", FLAG, "false", CLIENT, false, "smoothTsarsLib: Butter Smooth Mods removes tsarslib's per-tick poll outside multiplayer (needs PZButter_Mods and tsarslib). Off until a measured gain; an enabled PZButter_TsarsLib turns it on.");
+        r.key("stateMachineNoIter", FLAG, "false", CLIENT, false, "stateMachineNoIter: each state machine keeps the lowest update level its states allow until a state changes, instead of walking them for every zombie every frame. Needs a restart.");
+        r.key("uiRetainedChildCheapUs", NUM, "2", CLIENT, false, "uiRetainedChildCheapUs: with uiRetainedChildren, a nested element whose drawing averages under this many microseconds is drawn every time instead of recorded and checked (0 = record every one; up to 1000).");
+        r.key("uiRetainedChildLearned", FLAG, "false", CLIENT, false, "uiRetainedChildLearned: with uiRetainedChildren, once checking a nested element's record has been timed, the element is recorded only if drawing it takes longer than checking it, in place of the fixed uiRetainedChildCheapUs limit.");
+        r.key("vehicleSmooth", TEXT, "off", CLIENT, false, "vehicleSmooth: off, or locked: while frames come evenly (a cap or vsync that holds), the vehicle physics step rate is the smallest multiple of the frame rate that is at least 100 Hz, so every frame has the same number of steps and driving does not judder. Uneven frames and multiplayer keep the game\'s 100 Hz. Bumps from bodies under a moving car are applied once per step, so they grow with the step rate.");
+        r.key("viewpointPartsSum", FLAG, "false", CLIENT, false, "viewpointPartsSum: diagnostic for the Viewpoint mod; once a minute, its 12 main-thread render parts (average and worst ms per frame per part) go to the console, with the lights part split into its seven calls (lamps, floor plans, torches, headlights, flames, blood, daylight).");
+        r.key("wovenJar", FLAG, "false", CLIENT, false, "wovenJar: !!! WARNING: before removing PZ Butter or ZombieBuddy, turn this off and start the game once, or delete Zomboid/pzbutter/woven/woven.jar. Otherwise the game does not start !!! One launch saves the game classes as ZombieBuddy and PZ Butter change them into Zomboid/pzbutter/woven/woven.jar; with jvmJson, aotCache and aotUnsigned the launcher then loads them from it, so the AOT cache can hold them. A changed game, mod or setting gives a normal start and a new jar.");
         r.reserved("serverPathfinding", SERVER);
         r.reserved("serverSqliteAsyncSave", SERVER);
         r.reserved("serverUdpBuffers", SERVER);
