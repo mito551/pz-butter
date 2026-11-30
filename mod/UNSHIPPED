@@ -1,26 +1,18 @@
 # Fix mods built but not packaged or installed: one PZButter_<Target> id per line.
-# Out: a mod whose licence explicitly forbids redistribution (user, 2026-11-12), and, for 1.0, a mod whose A/B showed
-# no gain (user, 2026-11-19); a no-gain mod returns once a refinery round measures a gain.
+# Out: a mod whose licence explicitly forbids redistribution (user, 2026-11-12), a shelved target, or a patch that would break
+# its target. A patch with no measured gain ships and is worked on until it shows a result (user, 2026-11-30).
 # DamnSpawns: it carries a modified copy of damnlib's DAMN_Spawns.lua, whose header forbids redistribution and modification (Plan 18 B-D8-2).
 PZButter_DamnSpawns
 # ProjectALifeNPCs: shelved (target not installed, patches unverified); not part of this release (user, 2026-11-17).
 PZButter_ProjectALifeNPCs
 # No gain in the 2026-11-08 A/B (S6 unless noted): held for 1.0, refinery round first (user, 2026-11-19).
 # TsarsLib: S3 25.0 -> 25.0 ms; its module in PZButter_Mods is held too (Targets.eval).
-PZButter_TsarsLib
 # CompanionDogs: within noise (52.0 -> 49.8).
-PZButter_CompanionDogs
 # CyesPushDoors: no effect.
-PZButter_CyesPushDoors
 # EvolvingTraitsWorld: slightly worse.
-PZButter_EvolvingTraitsWorld
 # WhoseKeyIsThis: worse (51.8 -> 62.2).
-PZButter_WhoseKeyIsThis
 # LongTermPreservationExtended (+ its _Index shim): 2026-11-09 research queue, boot ranges overlap.
-PZButter_LongTermPreservationExtended
-PZButter_LongTermPreservationExtended_Index
 # WindSway: 2026-11-09 research queue, boot ranges overlap.
-PZButter_WindSway
 # Bicycle: its Workshop page says the mod "can only be added to and extended with the express permission
 # from the original creator... If no permission received you may not alter the mod" (Plan 22 BI-1).
 PZButter_Bicycle
