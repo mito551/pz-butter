@@ -513,7 +513,8 @@ final class StreamTest {
             assert said.size() == 2;                                             // each difference describes itself
             RecalcDefer.enter();
             RecalcDefer.pointed(differs, "g"); RecalcDefer.flushAll(); RecalcDefer.flushAll();   // another reader: compared once
-            assert RecalcDefer.differRead == 1 && RecalcDefer.checked == 4;
+            assert RecalcDefer.differRead == 1 && RecalcDefer.checkedRead == 1 && RecalcDefer.checked == 4;
+            assert RecalcDefer.line().contains(", 1 of 1 before another reader or writer, ") : RecalcDefer.line();
             RecalcDefer.exit();
             assert RecalcDefer.checked == 4;
         } finally { RecalcDefer.links = was; RecalcDefer.reset(); RecalcDefer.guard.on = false; }

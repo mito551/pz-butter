@@ -46,7 +46,7 @@ public final class RecalcDefer {
 
     static Links links = new GameLinks();
 
-    static long chunks, checked, differFlush, differRead, differEnd;   // chunks: join windows closed
+    static long chunks, checked, checkedRead, differFlush, differRead, differEnd;   // chunks: join windows closed; checkedRead: comparisons at reader or writer entries
     static long held, ranWrite, ranRead, ranEnd;                       // handoffLinkDefer: calls put off, updates run
     private static int described;
 
@@ -121,7 +121,10 @@ public final class RecalcDefer {
         if (owner == null || owner != Thread.currentThread() || running || pending.isEmpty()) return;
         if (delaying) { ranRead += pending.size(); runAll(); return; }
         try {
-            for (var e : pending.entrySet()) if (differs(e.getKey(), e.getValue())) differRead++;
+            for (var e : pending.entrySet()) {
+                checkedRead++;
+                if (differs(e.getKey(), e.getValue())) differRead++;
+            }
         } catch (Throwable t) { guard.fail(t); }
         pending.clear();
     }
@@ -183,7 +186,7 @@ public final class RecalcDefer {
         return false;
     }
 
-    static String line() { return "devRecalcDeferCheck: " + chunks + " chunks, " + checked + " delayed updates checked, " + differFlush + " differ before a direct write, " + differRead + " before another reader or writer, " + differEnd + " at the window's end"; }
+    static String line() { return "devRecalcDeferCheck: " + chunks + " chunks, " + checked + " delayed updates checked, " + differFlush + " differ before a direct write, " + differRead + " of " + checkedRead + " before another reader or writer, " + differEnd + " at the window's end"; }
 
     static String deferLine() { return "handoffLinkDefer: " + chunks + " chunks, " + held + " updates put off; run " + ranWrite + " before a direct write, " + ranRead + " before another reader or writer, " + ranEnd + " at the window's end"; }
 
@@ -194,7 +197,7 @@ public final class RecalcDefer {
         running = false;
         delaying = false;
         described = 0;
-        chunks = checked = differFlush = differRead = differEnd = 0;
+        chunks = checked = checkedRead = differFlush = differRead = differEnd = 0;
         held = ranWrite = ranRead = ranEnd = 0;
     }
 
