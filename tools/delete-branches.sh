@@ -8,6 +8,9 @@
 # A branch checked out in a worktree is skipped, unless --with-worktrees: then a clean worktree is
 # removed first (a dirty one is left alone and the branch kept).
 # Only local branches; a branch also pushed somewhere is reported, the remote copy stays.
+# A line 'wt:GLOB' removes clean worktrees whose path matches GLOB (absolute, or relative to the
+# repo's parent folder: wt:pz-butter-wt/gate-1130/*), detached ones included; dirty ones are kept,
+# the main checkout and worktrees of protected branches never match. Missing worktrees are pruned.
 set -u
 LIST="${1:-}"
 [ -n "$LIST" ] && [ -f "$LIST" ] || { echo "usage: $0 LIST [--yes] [--with-worktrees]" >&2; exit 2; }
@@ -37,11 +40,17 @@ while IFS= read -r line; do
     esac
 done < <(git worktree list --porcelain)
 
+MAIN="$(git worktree list --porcelain | sed -n '1s/^worktree //p')"
 declare -A SEEN=()
 branches=()
+wtglobs=()
 while IFS= read -r raw || [ -n "$raw" ]; do
     pat="${raw%%#*}"; pat="$(echo "$pat" | xargs)"
     [ -z "$pat" ] && continue
+    if [ "${pat#wt:}" != "$pat" ]; then
+        g="${pat#wt:}"; [ "${g#/}" = "$g" ] && g="$(dirname "$MAIN")/$g"
+        wtglobs+=("$g"); continue
+    fi
     found=0
     while IFS= read -r b; do
         [ -z "$b" ] && continue
@@ -52,9 +61,29 @@ while IFS= read -r raw || [ -n "$raw" ]; do
     [ "$found" = 0 ] && echo "no local branch matches: $pat"
 done < "$LIST"
 
-[ "${#branches[@]}" = 0 ] && { echo "nothing to delete"; exit 0; }
+[ "${#branches[@]}" = 0 ] && [ "${#wtglobs[@]}" = 0 ] && { echo "nothing to delete"; exit 0; }
 
 deleted=0 skipped=0
+# worktrees named by wt: lines (path -> branch, empty when detached)
+declare -A WTBRANCH=()
+for b in "${!WTREE[@]}"; do WTBRANCH["${WTREE[$b]}"]="$b"; done
+while IFS= read -r line; do
+    w="${line#worktree }"
+    [ "$w" = "$MAIN" ] || [ "$w" = "$REPO" ] && continue
+    hit=0
+    for g in "${wtglobs[@]}"; do [[ "$w" == $g ]] && hit=1; done
+    [ "$hit" = 0 ] && continue
+    wb="${WTBRANCH[$w]:-}"
+    if [ -n "$wb" ] && protected "$wb"; then echo "KEEP   worktree $w (protected branch $wb)"; skipped=$((skipped + 1)); continue; fi
+    [ -d "$w" ] || { echo "PRUNE  worktree $w (folder gone)"; continue; }
+    if [ -n "$(git -C "$w" status --porcelain 2>/dev/null)" ]; then
+        echo "KEEP   worktree $w (uncommitted changes)"; skipped=$((skipped + 1)); continue
+    fi
+    if [ "$YES" = 0 ]; then echo "WOULD  remove worktree $w (${wb:-detached})"; continue; fi
+    if git worktree remove "$w"; then echo "REMOVED worktree $w"; deleted=$((deleted + 1))
+    else echo "KEEP   worktree $w (remove failed)"; skipped=$((skipped + 1)); fi
+done < <(git worktree list --porcelain | grep '^worktree ')
+[ "$YES" = 1 ] && git worktree prune
 for b in "${branches[@]}"; do
     info="$(git log -1 --format='%h %cs %s' "$b" | cut -c1-70)"
     merged="not in test-day"
