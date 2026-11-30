@@ -256,6 +256,7 @@ These mods stay as they are. For each one there is a local fix mod, a separate m
 | Sunflower's Ultimate Character Overhaul | - | not on the Workshop now | paused: target unavailable | `PZButter_SunflowersUltimateCharacterOverhaul` |
 | Viewpoint Extended Support | Maeiro | [3812978679](https://steamcommunity.com/sharedfiles/filedetails/?id=3812978679) | in development | `PZButter_ViewpointExtendedSupport`: its per-tick window search looks only at the windows it needs and its reflection lookups are remembered; switches itself off on any version but 0.4.57 |
 | Shelf Contents 3D | see Workshop page | [3828905319](https://steamcommunity.com/sharedfiles/filedetails/?id=3828905319) | in development | `PZButter_ShelfContents3D` covers its four-times-a-second hashing of shelf contents: it runs when a container changed or every 2 s. Not run in game, not shipped yet. |
+| Project Reflections V2 | see Workshop page | [3835034413](https://steamcommunity.com/sharedfiles/filedetails/?id=3835034413) | in development | `PZButter_ProjectReflections` covers how often it redraws: distant reflections every second frame and one surround-capture face per frame, both off until checked by eye. Not run in game, not shipped yet. |
 | Viewpoint Living Props | - | [3816442251](https://steamcommunity.com/sharedfiles/filedetails/?id=3816442251) | in development | `PZButter_ViewpointLivingProps`: caches the per-clock on-screen check; squares without a campfire or fireplace are skipped with one native check (built from 1.0.3) |
 
 ## License
