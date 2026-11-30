@@ -38,6 +38,50 @@ final class RewriteChainTest {
         assert pairs > 0 : "some rewrite targets a worker-listed class";
         assert differ.isEmpty() : "rewrites that differ after WorkerTransform: " + differ;
         membersFlagged(cl);
+        try { linkAccessorsAllHooked(cl); }
+        catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
+    }
+
+    /** handoffLinkDefer: after the class's whole chain, every method in the game that reads or writes one of a square's ten links
+     * calls into RecalcDefer. A method a game update adds fails here. DebugChunkState.drawCursor (debug drawing) is exempt. */
+    static void linkAccessorsAllHooked(ClassLoader cl) throws java.io.IOException {
+        var links = java.util.Set.of("n", "nw", "w", "sw", "s", "se", "e", "ne", "u", "d");
+        var bare = new java.util.TreeSet<String>();
+        var chains = new java.util.HashMap<String, byte[]>();
+        int found = 0;
+        java.net.URL at = cl.getResource("zombie/iso/IsoGridSquare.class");
+        try (var jar = ((java.net.JarURLConnection) at.openConnection()).getJarFile()) {
+            for (var entry : java.util.Collections.list(jar.entries())) {
+                if (!entry.getName().startsWith("zombie/") || !entry.getName().endsWith(".class")) continue;
+                byte[] stock = jar.getInputStream(entry).readAllBytes();
+                for (var m : java.lang.classfile.ClassFile.of().parse(stock).methods()) {
+                    if (m.code().isEmpty() || m.code().get().elementStream().noneMatch(el -> el instanceof java.lang.classfile.instruction.FieldInstruction f
+                            && f.owner().asInternalName().equals(RecalcDefer.SQUARE) && links.contains(f.name().stringValue()))) continue;
+                    String cls = entry.getName().replace(".class", ""), name = m.methodName().stringValue(), type = m.methodType().stringValue();
+                    if (name.equals("drawCursor")) continue;
+                    found++;
+                    byte[] out = chains.computeIfAbsent(cls, c -> chain(c, stock, cl));
+                    boolean hooked = java.lang.classfile.ClassFile.of().parse(out).methods().stream()
+                        .filter(x -> x.methodName().equalsString(name) && x.methodType().equalsString(type))
+                        .anyMatch(x -> x.code().get().elementStream().anyMatch(el -> el instanceof java.lang.classfile.instruction.InvokeInstruction i
+                            && i.owner().asInternalName().equals("pzbutter/RecalcDefer")));
+                    if (!hooked) bare.add(cls + "." + name + type);
+                }
+            }
+        }
+        assert found >= 18 && bare.isEmpty() : found + " link accessors, without a hook: " + bare;
+    }
+
+    private static byte[] chain(String cls, byte[] cur, ClassLoader cl) {
+        for (Rewrites.R r : Rewrites.forClass(cls)) {
+            byte[] out = r.fn().apply(cur, cl);
+            assert out != null || !r.key().equals("handoffLinkDefer") : "handoffLinkDefer did not apply to " + cls;
+            if (out != null) {
+                assert FastTransform.verifyError(out, cl) == null : r.key() + "|" + cls;
+                cur = out;
+            }
+        }
+        return cur;
     }
 
     /** A rewrite that adds a field or method or changes a member's flags must say so (addsFields): a retransform can only change method bodies. */

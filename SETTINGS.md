@@ -538,6 +538,7 @@ These keys are declared here so the options page can show them; their code is on
 | Key | What it does |
 |---|---|
 | `devLuaLoadCheck` | With `luaLoadPrefilter`: every handler still runs, and a call that would have been skipped and had an effect is logged. Needs a restart. | `false` |
+| `handoffLinkDefer` | Experimental, not yet run in game: while a map chunk joins, the update of each square's links to its neighbours is put off and run once, before anything reads or writes them and when the chunk is done. `devRecalcDeferCheck=true` turns this off. |
 | `devRecalcDeferCheck` | Diagnostic, changes nothing: while a map chunk joins, checks whether putting off each square's neighbour-link update would give the same links; logs the count each minute. Slows chunk loading. Off by default. |
 | `devCensus` | Diagnostic. Counts, in play, which game calls a calm zombie's update reaches, and writes `Zomboid/pzbutter/census.out` once a minute. Needs the preload (one restart). Off by default. |
 | `devMark` | Diagnostic. A key writes window marks (`mark <name> <epoch ms>`) to `Zomboid/pzbutter/marks.out` next to `frames.out`, for use with the frame log. Key: `devMarkKey` (default `F9`). Off by default. |
