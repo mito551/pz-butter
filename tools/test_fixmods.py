@@ -1,4 +1,6 @@
+import contextlib
 import hashlib
+import io
 import os
 import sys
 import tempfile
@@ -211,6 +213,25 @@ class OverrideFreshnessTest(unittest.TestCase):
         problems = [p for p in fixmods.check(d, install_root=self.install) if "stale" in p]
         self.assertEqual(len(problems), 1)
         self.assertIn("differs from the reviewed upstream", problems[0])
+
+    def test_staleOverrideOfUnshippedModOnlyWarns(self):
+        # a held mod never reaches players, so a target update must not stop the build (G2 2026-11-30)
+        self.target("lineA\nlineB\nnew upstream line\n")
+        d = self.override()
+        self.reviewed(d, "lineA\nlineB\n")
+
+        def stale_lines():
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                fixmods.main(["--install", self.install, d])
+            return [l for l in out.getvalue().splitlines() if "stale" in l]
+        shipped = stale_lines()
+        self.assertEqual(len(shipped), 1)
+        self.assertNotIn("warning", shipped[0])
+        with open(os.path.join(self.root, "UNSHIPPED"), "w") as f:
+            f.write("# held\n%s\n" % os.path.basename(d))
+        held = stale_lines()
+        self.assertEqual(len(held), 1)
+        self.assertIn("warning (unshipped)", held[0])
 
     def test_deletedUpstreamLineFlagged(self):
         self.target("lineA\n")

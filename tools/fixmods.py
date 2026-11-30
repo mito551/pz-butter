@@ -277,8 +277,13 @@ def main(argv):
             dirs.append(a)
     bad = 0
     for d in dirs:
+        name = os.path.basename(os.path.normpath(d))
+        held = name in unshipped(os.path.join(os.path.dirname(os.path.normpath(d)), "UNSHIPPED"))
         for p in check(d, "--packaged" in argv, install_root):
-            print("fixmods: %s: %s" % (os.path.basename(os.path.normpath(d)), p))
+            if held and " is stale: " in p:   # a held mod never reaches players: its target's update is a rebase task, not a build stop
+                print("fixmods: warning (unshipped): %s: %s" % (name, p))
+                continue
+            print("fixmods: %s: %s" % (name, p))
             bad += 1
     return 1 if bad else 0
 
