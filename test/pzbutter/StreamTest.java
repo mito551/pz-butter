@@ -47,6 +47,9 @@ final class StreamTest {
             PairMemo.recalculated(across);
             assert !pair(a, b, getter, true) : "a square between a diagonal pair recalculated: compute again";
             assert pair(a, b, getter, true) : "and remember again";
+            PairMemo.recalculated(new Sq(a.x, a.y, a.z - 1));
+            assert !pair(a, b, getter, true) : "the square below an end recalculated: compute again";
+            assert pair(a, b, getter, true) : "remembered once more";
             Sq c = at.apply(0, 0), d = at.apply(1, 0);
             assert !pair(c, d, getter, false) && pair(c, d, getter, false) : "one direction";
             assert !pair(d, c, getter, false) : "the other direction was never computed";
@@ -77,6 +80,55 @@ final class StreamTest {
         } finally { PairMemo.squares = was; PairMemo.reset(); PairMemo.guard.on = on; PairMemo.check.on = check; PairMemo.ready = null; }
     }
 
+    /** BorderBits: the game's own calculations run on stand-ins built from copies, and a copy that no longer matches is refused. */
+    static void borderBits() throws Exception {
+        var j = new BorderBits.Job(-1, -1, -1, 3);   // chunk 0,0, level 0 only, with the empty levels around it
+        var floor = new zombie.core.properties.PropertyContainer();
+        floor.set(zombie.iso.SpriteDetails.IsoFlagType.solidfloor);
+        var wall = new zombie.core.properties.PropertyContainer();
+        wall.set(zombie.iso.SpriteDetails.IsoFlagType.solidfloor);
+        wall.set(zombie.iso.SpriteDetails.IsoFlagType.collideW);
+        var f1 = Game.field(zombie.core.properties.PropertyContainer.class, "spriteFlags1", long.class);
+        var f2 = Game.field(zombie.core.properties.PropertyContainer.class, "spriteFlags2", long.class);
+        int walled = j.index(0, 3, 0), stairs = j.index(0, 6, 0);
+        for (int x = -1; x <= 8; x++) for (int y = -1; y <= 8; y++) {
+            int i = j.index(x, y, 0);
+            if (!BorderBits.copied(x + 1, y + 1)) continue;
+            var p = i == walled ? wall : floor;
+            j.real[i] = new Object();
+            j.flags1[i] = (long) f1.get(p);
+            j.flags2[i] = (long) f2.get(p);
+            j.surface[i] = 1;   // worked out: no surface, no slope
+            j.floor[i] = true;
+        }
+        j.types[stairs] = 1L << zombie.iso.SpriteDetails.IsoObjectType.stairsTW.index();
+        BorderBits.compute(j);
+        assert j.done;
+        int west = BorderBits.direction(-1, 0, 0), known = 0x40;
+        int open = j.bits[j.index(0, 1, 0) * 27 + west], blocked = j.bits[walled * 27 + west];
+        assert (open & known) != 0 && (open & 1) == 0 && (open & 8) == 0 : "open edge: " + open;
+        assert (blocked & known) != 0 && (blocked & 1) != 0 && (blocked & 8) != 0 : "a wall on the west side collides both ways: " + blocked;
+        assert (j.bits[j.index(0, 6, 0) * 27 + west] & known) == 0 : "no result next to stairs";
+        assert (j.bits[j.index(0, 1, 0) * 27 + BorderBits.direction(1, 0, 0)] & known) == 0 : "a pair inside the chunk is not computed";
+        assert (j.bits[j.index(3, 3, 0) * 27 + west] & known) == 0 : "an inner square is no edge square";
+
+        var cl = ClassLoader.getSystemClassLoader();
+        byte[] chunk = BorderBits.rewrite(FastTest.bytes(BorderBits.CHUNK + ".class"), cl);
+        assert chunk != null && ZombieMemoTest.verified(chunk) : "chunk";
+        assert calls(chunk, "begin") == 1 && calls(chunk, "end") == 1 : "one question and one report per pair";
+        assert BorderBits.rewrite(chunk, cl) == null : "already rewritten";
+        byte[] square = BorderBits.rewrite(FastTest.bytes(BorderBits.SQUARE + ".class"), cl);
+        assert square != null && ZombieMemoTest.verified(square) && calls(square, "recalculated") == 1;
+        assert BorderBits.rewrite(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null;
+    }
+
+    private static long calls(byte[] cls, String name) {
+        return java.lang.classfile.ClassFile.of().parse(cls).methods().stream().flatMap(m -> m.code().stream())
+            .flatMap(c -> c.elementList().stream())
+            .filter(e -> e instanceof java.lang.classfile.instruction.InvokeInstruction i
+                && i.owner().asInternalName().equals("pzbutter/BorderBits") && i.name().equalsString(name)).count();
+    }
+
     /** One ReCalculateAll as the rewrite runs it: true = the six calculations were skipped. */
     private static boolean pair(Object a, Object b, Object getter, boolean both) {
         boolean skip = PairMemo.begin(a, b, getter, both);
@@ -86,6 +138,7 @@ final class StreamTest {
 
     static void runAll() throws Throwable {
         pairMemo();
+        borderBits();
         gloveBoxSkipsOnlyNullContainer();
         gloveBoxOffIsStock();
         streamDefaultsWritten();

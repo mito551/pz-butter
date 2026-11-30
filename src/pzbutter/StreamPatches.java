@@ -136,6 +136,23 @@ public final class StreamPatches {
         public static void exit() { PairMemo.exit(); }
     }
 
+    @Patch(className = "zombie.iso.IsoChunk", methodName = "loadInMainThread")
+    @Uses({"handoffBorderBits", "devBorderBitsCheck"})
+    public static class BorderWindow {
+        @Patch.OnEnter
+        public static void enter(@Patch.This Object self) { BorderBits.enter(self); }
+
+        @OnExit(suppress = Throwable.class, onThrowable = Throwable.class)
+        public static void exit(@Patch.This Object self) { BorderBits.exit(self); }
+    }
+
+    @Patch(className = "zombie.iso.IsoChunkMap", methodName = "updateInternal")
+    @Uses({"handoffBorderBits", "devBorderBitsCheck"})
+    public static class BorderPrepare {
+        @OnExit(suppress = Throwable.class, onThrowable = Throwable.class)
+        public static void exit() { BorderBits.prepare(); }
+    }
+
     @Patch(className = "zombie.iso.IsoGridSquare", methodName = "setBlockedGridPointers")
     @Uses({"devRecalcDeferCheck"})
     public static class DeferPointed {
@@ -228,7 +245,7 @@ public final class StreamPatches {
 
     /** Some key has a minute line: the frame-end hook and tick() ask the same question. */
     static boolean wanted() {
-        return ChunkPacer.guard.on || VehicleFixes.animGuard.on || RecalcMemo.guard.on || RecalcDefer.guard.on || RecalcDefer.defer.on || PairMemo.guard.on || PairMemo.check.on || StreamWake.timing || StreamWake.guard.on
+        return ChunkPacer.guard.on || VehicleFixes.animGuard.on || RecalcMemo.guard.on || RecalcDefer.guard.on || RecalcDefer.defer.on || PairMemo.guard.on || PairMemo.check.on || BorderBits.guard.on || BorderBits.check.on || StreamWake.timing || StreamWake.guard.on
             || hotsaveGuard.on || HotSaveStages.guard.on || HotSaveSlack.guard.on || LightRead.guard.on;
     }
 
@@ -252,6 +269,7 @@ public final class StreamPatches {
         if (defer && RecalcDefer.checked > 0) Log.say(RecalcDefer.line());   // totals since the start
         if (RecalcDefer.held > 0) Log.say(RecalcDefer.deferLine());
         if (PairMemo.computed > 0) Log.say(PairMemo.line());   // totals since the start
+        if (BorderBits.prepared > 0) Log.say(BorderBits.line());
         if (hotsave && ancillaryRan + ancillarySkipped > 0) Log.say("hotsave: " + ancillaryRan + " ancillary saves, " + ancillarySkipped + " skipped");
         if (HotSaveStages.runs > 0) Log.say(HotSaveStages.line());
         if (HotSaveSlack.inSlack + HotSaveSlack.forced > 0) Log.say(HotSaveSlack.line());

@@ -15,6 +15,7 @@ final class ZombieSpawnTest {
         lodPriced();
         sight();
         sightPaced();
+        compositeRepeats();
         bodyModel();
         skinPalette();
         rewrite();
@@ -270,6 +271,18 @@ final class ZombieSpawnTest {
             ZombieSight.forget(model);
             assert ZombieSight.hold(rebuilt) : "a reset model is new again";
         } finally { ZombieSight.clock = c; ZombieSight.frameNo = f; ZombieSight.modelOf = m; ZombieSight.guard.on = on; ZombieSight.reset(); }
+    }
+
+    /** devCompositeCensus counts exact repeats only: a blend with a random value never counts as one. */
+    static void compositeRepeats() {
+        CompositeCensus.reset();
+        CompositeCensus.note("shirt|0,0;", false);
+        CompositeCensus.note("shirt|0,0;", false);
+        CompositeCensus.note("coat|0,0;", false);
+        CompositeCensus.note("dirty|r=0.0:1.0;", true);
+        CompositeCensus.note("dirty|r=0.0:1.0;", true);
+        assert CompositeCensus.blends == 5 && CompositeCensus.repeats == 1 && CompositeCensus.random == 2 : CompositeCensus.line();
+        CompositeCensus.reset();
     }
 
     static byte[] res(String cls) throws Exception {

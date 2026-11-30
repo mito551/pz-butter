@@ -96,6 +96,7 @@ final class PipeTest {
             walkingTemporariesArePerWorker();
             walkScratchOnlyOnWorkers();
             instanceScratchFindsTheKnownCases();
+            instanceScratchListIsComplete();
             puddleLockRewrite();
             lockRowsApplyAtClassLoad();
             batchNeedsTheLineChecksLocked();
@@ -266,6 +267,32 @@ final class PipeTest {
         for (String field : new String[] {"PolygonalMap2.lccMain", "LineClearCollideMain.pointPool", "LineClearCollideMain.pts",
                 "LineClearCollideMain.perp", "PolygonalMap2.requestMap"})
             assert found.contains("zombie/pathfind/" + field + ":") : field;
+    }
+
+    /** S2-A gate: every field the audit lists has a verdict line in the checked-in list (named for the game revision it was made on). */
+    static void instanceScratchListIsComplete() throws Exception {
+        var jar = java.nio.file.Path.of(Class.forName("zombie.GameWindow", false, ClassLoader.getSystemClassLoader())
+            .getProtectionDomain().getCodeSource().getLocation().toURI());
+        var verdicts = new java.util.HashMap<String, String>();
+        for (String line : java.nio.file.Files.readAllLines(java.nio.file.Path.of("test/pzbutter/instance-scratch-3d39148846.txt"))) {
+            if (line.startsWith("#") || line.isBlank()) continue;
+            String[] cols = line.split(" \\| ", 3);
+            assert cols.length == 3 && java.util.Set.of("read-only", "writer-unreached", "covered", "unseen").contains(cols[1])
+                && !cols[2].isBlank() : "no verdict: " + line;
+            String[] head = cols[0].split(" ");
+            verdicts.put(head[0] + " " + head[1], cols[1]);
+        }
+        var unlisted = new java.util.ArrayList<String>();
+        for (String line : InstanceScratch.run(jar, java.util.List.of(
+                "zombie.characters.IsoZombie.preupdate:()V", "zombie.characters.IsoZombie.update:()V", "zombie.characters.ecs.ECSEntity.frameStep:()V"))) {
+            String[] head = line.split(" ");
+            if (!verdicts.containsKey(head[0] + " " + head[1])) unlisted.add(line);
+        }
+        assert unlisted.isEmpty() : unlisted.size() + " fields with no verdict:\n" + String.join("\n", unlisted);
+        // Passing this does NOT clear the parallel update: it only says every field has a label. 'unseen' means not verified safe.
+        long unseen = verdicts.values().stream().filter("unseen"::equals).count();
+        if (unseen > 0) assert java.nio.file.Files.readAllLines(java.nio.file.Path.of("test/pzbutter/golden/defaults.properties"))
+            .contains("entityUpdateParallel=false") : "entityUpdateParallel may not default on while " + unseen + " fields are unverified";
     }
 
     /** computePuddle keeps a plain list and six per-square values in statics: two workers must not be inside at once. */

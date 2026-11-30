@@ -52,6 +52,7 @@ final class ZombieMemoTest {
         ragdollGateNeedsWrites();
         retransformKeepsAddedMembers();
         sepBlockedPerFrame();
+        edgeBitsWritersHooked();
         isLocalSpTrue();
         isLocalMpInert();
     }
@@ -716,5 +717,42 @@ final class ZombieMemoTest {
         assert count(tr, "pzbutter/ZombiePatches.blockedTo") == 1 && count(tr, "zombie/iso/IsoGridSquare.isBlockedTo") == count(orig, "zombie/iso/IsoGridSquare.isBlockedTo") - 1;
         assert ZombieRewrites.separateEdges(tr, ClassLoader.getSystemClassLoader()) == null : "already rewritten";
         assert ZombieRewrites.separateEdges(FastTest.bytes("zombie/characters/IsoZombie.class"), ClassLoader.getSystemClassLoader()) == null;
+    }
+
+    /** separateEdgeBits: the five writer classes get their hooks, and no other class in the jar writes a watched field. */
+    static void edgeBitsWritersHooked() {
+        ClassLoader loader = ClassLoader.getSystemClassLoader();
+        for (String c : EdgeBits.CLASSES) {
+            byte[] orig = FastTest.bytes(c + ".class");
+            byte[] tr = EdgeBits.rewrite(orig, loader);
+            assert tr != null && verified(tr) : c;
+            int writes = watchedWrites(orig) + (c.equals(EdgeBits.SQUARE) ? 1 : 0);
+            assert count(tr, "pzbutter/EdgeBits.changed") >= writes : c + ": " + count(tr, "pzbutter/EdgeBits.changed") + " hooks for " + writes;
+            assert EdgeBits.rewrite(tr, loader) == null : "already rewritten: " + c;
+        }
+        assert EdgeBits.rewrite(FastTest.bytes("zombie/characters/IsoZombie.class"), loader) == null;
+        long before = EdgeBits.epoch();
+        EdgeBits.changed();
+        assert EdgeBits.epoch() != before;
+        var url = loader.getResource("zombie/iso/IsoGridSquare.class").toString();
+        String jar = java.net.URLDecoder.decode(url.substring("jar:file:".length(), url.indexOf('!')), java.nio.charset.StandardCharsets.UTF_8);
+        try (var zip = new java.util.zip.ZipFile(jar)) {
+            for (var e : java.util.Collections.list(zip.entries())) {
+                String n = e.getName();
+                if (!n.startsWith("zombie/") || !n.endsWith(".class")) continue;
+                if (watchedWrites(zip.getInputStream(e).readAllBytes()) > 0)
+                    assert EdgeBits.CLASSES.contains(n.substring(0, n.length() - 6)) : "a writer with no hooks: " + n;
+            }
+        } catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
+    }
+
+    private static int watchedWrites(byte[] cls) {
+        int n = 0;
+        for (var mm : java.lang.classfile.ClassFile.of().parse(cls).methods())
+            if (mm.code().isPresent())
+                for (var e : mm.code().get())
+                    if (e instanceof java.lang.classfile.instruction.FieldInstruction f && f.opcode() == java.lang.classfile.Opcode.PUTFIELD
+                            && EdgeBits.FIELDS.getOrDefault(f.owner().asInternalName(), java.util.Set.of()).contains(f.name().stringValue())) n++;
+        return n;
     }
 }

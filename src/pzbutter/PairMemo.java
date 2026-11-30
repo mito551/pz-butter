@@ -17,7 +17,7 @@ import java.util.Arrays;
  * Plan 33 E4 step 3: handoffPairMemo. While a map chunk joins, RecalcAllWithNeighbours runs from every square, so most neighbouring
  * pairs get their collide, path and vision bits computed from both sides. IsoGridSquare.ReCalculateAll skips the six calculations
  * when both directions it would compute were computed earlier in this window and no square of the pair's box (up to 2x2x2: the
- * diagonals read the squares between) recalculated its properties since. The bits are already in the squares' matrices, which only
+ * diagonals read the squares between), nor the square below either end, recalculated its properties since. The bits are already in the squares' matrices, which only
  * those calculations write. A box with a stair or slope square is never remembered: their helpers read the squares' neighbour
  * lists, which the join rebuilds. setBlockedGridPointers still runs. Window thread only; no allocation per square.
  *
@@ -166,7 +166,7 @@ public final class PairMemo {
         if (at <= floor || owners[slot(bx, by, bz)] != b) return false;
         for (int c = 0; c < 8; c++)
             if (recalcAt[slot((c & 1) == 0 ? ax : bx, (c & 2) == 0 ? ay : by, (c & 4) == 0 ? az : bz)] > at) return false;
-        return true;
+        return recalcAt[slot(ax, ay, az - 1)] <= at && recalcAt[slot(bx, by, bz - 1)] <= at;   // CalculateCollide reads those too
     }
 
     private static boolean uneven(Object a, Object b, Object getter) {
@@ -176,6 +176,8 @@ public final class PairMemo {
             Object s = squares.at(getter, (c & 1) == 0 ? ax : bx, (c & 2) == 0 ? ay : by, (c & 4) == 0 ? az : bz);
             if (s != null && squares.uneven(s)) return true;
         }
+        Object belowA = squares.at(getter, ax, ay, az - 1), belowB = squares.at(getter, bx, by, bz - 1);
+        if (belowA != null && squares.uneven(belowA) || belowB != null && squares.uneven(belowB)) return true;
         return squares.uneven(a) || squares.uneven(b);
     }
 

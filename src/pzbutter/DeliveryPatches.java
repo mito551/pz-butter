@@ -797,4 +797,15 @@ public final class DeliveryPatches {
         @Patch.OnEnter
         public static void enter(@Patch.This Object self) { ZombieSight.forget(self); }
     }
+
+    // devCompositeCensus: both combine overloads match; only the command list one is counted.
+    @Patch(className = "zombie.core.textures.TextureCombiner", methodName = "combine")
+    @Uses({"devCompositeCensus"})
+    public static class CompositeBlend {
+        @Patch.OnEnter
+        public static void enter(@Patch.Argument(0) Object commands) { CompositeCensus.before(commands); }
+
+        @Patch.OnExit(suppress = Throwable.class)
+        public static void exit(@Patch.Return Object result) { CompositeCensus.after(result); }
+    }
 }

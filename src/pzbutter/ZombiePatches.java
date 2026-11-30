@@ -948,12 +948,16 @@ public final class ZombiePatches {
         if (!ZombieMemo.edgeGuard.on || a == null || b == null) return a.isBlockedTo(b);
         try {
             if (!Threads.main()) return a.isBlockedTo(b);
-            long frame = zombie.MovingObjectUpdateScheduler.instance.getFrameCounter();
+            // separateEdgeBits: the stamp is the change counter, so an answer outlives the frame; read before the grid is asked
+            boolean keep = EdgeBits.keeping();
+            long stamp = keep ? EdgeBits.epoch() : zombie.MovingObjectUpdateScheduler.instance.getFrameCounter();
             ZombieMemo.Edges e = ZombieMemo.EDGES;
             int i = ZombieMemo.edgeSlot(a.getX(), a.getY(), a.getZ(), b.getX(), b.getY(), b.getZ());
-            if (e.frame[i] == frame && e.a[i] == a && e.b[i] == b) return e.blocked[i];
+            boolean hit = e.stamp[i] == stamp && e.a[i] == a && e.b[i] == b;
+            if (hit && !(keep && EdgeBits.checking())) return e.blocked[i];
             boolean r = a.isBlockedTo(b);
-            e.frame[i] = frame; e.a[i] = a; e.b[i] = b; e.blocked[i] = r;
+            if (hit) EdgeBits.compared(r != e.blocked[i]);
+            e.stamp[i] = stamp; e.a[i] = a; e.b[i] = b; e.blocked[i] = r;
             return r;
         } catch (Throwable t) { ZombieMemo.edgeGuard.fail(t); return a.isBlockedTo(b); }
     }
