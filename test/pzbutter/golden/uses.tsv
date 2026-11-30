@@ -391,3 +391,11 @@ GpuPatches.BindFramebuffer	bakeNoSync,bakeNoSyncCheck,bakeNoSyncState,gpuStats
 GpuPatches.DeleteFramebuffers	bakeNoSync,bakeNoSyncCheck,bakeNoSyncState,gpuStats
 GpuPatches.Viewport	bakeNoSync,bakeNoSyncCheck,bakeNoSyncState,gpuStats
 GpuPatches.GetIntegerv	bakeNoSync,bakeNoSyncCheck,bakeNoSyncState,gpuStats
+BootPatches.Stage	mod:PZButter_Boot.screen
+BootPatches.Warning	mod:PZButter_Boot.screen
+BootPatches.Mod	mod:PZButter_Boot.screen
+BootPatches.Lua	mod:PZButter_Boot.screen
+BootPatches.Script	mod:PZButter_Boot.screen
+BootPatches.Token	mod:PZButter_Boot.screen
+BootPatches.Assets	mod:PZButter_Boot.screen
+BootPatches.Menu	mod:PZButter_Boot.screen
