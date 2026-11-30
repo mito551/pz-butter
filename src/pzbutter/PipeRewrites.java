@@ -96,6 +96,21 @@ final class PipeRewrites {
 
     static final String PUDDLES = "zombie/iso/IsoPuddlesCompute";
 
+    static final String PROPS = "zombie/core/properties/PropertyContainer", SQUARE = "zombie/iso/IsoGridSquare";
+
+    /**
+     * entityUpdateParallel (8b-2 F-SHARED): initSurface sets its ready bit before it computes the surface values, so a second
+     * thread could read zeros. Every getter calls it first, so the lock also publishes the values to them. Null unless found.
+     */
+    static byte[] surfaceCacheLock(byte[] cf, ClassLoader loader) {
+        return synchronize(cf, loader, PROPS, java.util.Map.of("initSurface", "()V"));
+    }
+
+    /** The same for IsoGridSquare's "is free" cache: marked ready before the answer is stored, by isFree and isNotBlocked. */
+    static byte[] freeCacheLock(byte[] cf, ClassLoader loader) {
+        return synchronize(cf, loader, SQUARE, java.util.Map.of("isFree", "(Z)Z", "isNotBlocked", "(Z)Z"));
+    }
+
     /**
      * entityUpdateParallel, IsoPuddlesCompute (census S2-0, F-PUTSTATIC; calm zombies reach it for their dirt): computePuddle,
      * the class's one way in, adds its temporaries to a plain static ArrayList that the next call releases and clears, and passes

@@ -65,9 +65,12 @@ public final class UpdateBatch {
     private static boolean failedOnce;
 
     static void init() {
-        guard.on = Settings.enabled && Settings.flag("entityUpdateParallel");
+        boolean wanted = Settings.enabled && Settings.flag("entityUpdateParallel");
+        // 8b-2 F-SOUND: without emitterDefer the characters' sound tick would run on workers, which is not shown to be safe
+        guard.on = wanted && Settings.flag("emitterDefer");
+        if (wanted && !guard.on) Log.say("entityUpdateParallel: off, it needs emitterDefer=true");
         safeStates = Settings.flag("entityUpdateSafeStates");
-        emitterOn = guard.on && Settings.flag("emitterDefer");
+        emitterOn = guard.on;
         access = null;
         batching = false;
         failedOnce = false;
@@ -102,6 +105,18 @@ public final class UpdateBatch {
         for (var m : finder.getDeclaredMethods())
             if (PipeRewrites.NATIVE_REQUESTS.containsKey(m.getName()) && java.lang.reflect.Modifier.isSynchronized(m.getModifiers())) found.add(m.getName());
         return found.size() == PipeRewrites.NATIVE_REQUESTS.size();
+    }
+
+    /** True when the class declares every named method and all of its overloads of them are synchronized. */
+    static boolean methodsLocked(Class<?> c, String... names) {
+        var want = java.util.Set.of(names);
+        var found = new java.util.HashSet<String>();
+        for (var m : c.getDeclaredMethods()) {
+            if (!want.contains(m.getName())) continue;
+            if (!java.lang.reflect.Modifier.isSynchronized(m.getModifiers())) return false;
+            found.add(m.getName());
+        }
+        return found.size() == want.size();
     }
 
     /** True when the puddle computation is synchronized (PipeRewrites.puddleLock). */
@@ -173,6 +188,12 @@ public final class UpdateBatch {
                 if (!puddlesLocked(zombie.iso.IsoPuddlesCompute.class)) {
                     guard.on = false;
                     Log.say("entityUpdateParallel off: the puddle computation is not locked");
+                    return false;
+                }
+                if (!methodsLocked(zombie.core.properties.PropertyContainer.class, "initSurface")
+                        || !methodsLocked(zombie.iso.IsoGridSquare.class, "isFree", "isNotBlocked")) {
+                    guard.on = false;
+                    Log.say("entityUpdateParallel off: the surface and is-free caches are not locked");
                     return false;
                 }
                 access = a = new Real();

@@ -90,6 +90,7 @@ final class PipeTest {
             groupLockRewrite();
             neverBatchesInMultiplayer();
             lineCheckLockRewrite();
+            lazyCacheLockRewrite();
             instanceScratchFindsTheKnownCases();
             puddleLockRewrite();
             lockRowsApplyAtClassLoad();
@@ -100,6 +101,7 @@ final class PipeTest {
             drainOrder();
             forcedWithBatch();
             emitterTests();
+            batchNeedsEmitterDefer();
         } finally { UpdateBatch.guard.on = on; UpdateBatch.access = null; UpdateBatch.batching = false; LuaReplay.clear(); }
     }
 
@@ -281,12 +283,41 @@ final class PipeTest {
     static void lockRowsApplyAtClassLoad() {
         var locked = new java.util.TreeSet<String>();
         for (Rewrites.R r : Rewrites.ALL)
-            if (java.util.Set.of(PipeRewrites.GROUPS, PipeRewrites.MAP2, PipeRewrites.NATIVE, PipeRewrites.PUDDLES).contains(r.cls())
+            if (java.util.Set.of(PipeRewrites.GROUPS, PipeRewrites.MAP2, PipeRewrites.NATIVE, PipeRewrites.PUDDLES, PipeRewrites.PROPS, PipeRewrites.SQUARE).contains(r.cls())
                     && r.key().equals("entityUpdateParallel")) {
                 assert r.addsFields() : r.cls() + " changes method flags but is registered as a retransformable rewrite";
                 locked.add(r.cls());
             }
-        assert locked.size() == 4 : locked;
+        assert locked.size() == 6 : locked;
+    }
+
+    /** 8b-2 F-SHARED: two caches mark themselves ready before their value is stored (initSurface; isFree, shared with isNotBlocked). */
+    static void lazyCacheLockRewrite() {
+        var cl = ClassLoader.getSystemClassLoader();
+        String[][] want = {{PipeRewrites.PROPS, "initSurface"}, {PipeRewrites.SQUARE, "isFree", "isNotBlocked"}};
+        for (String[] w : want) {
+            byte[] stock = FastTest.bytes(w[0] + ".class");
+            byte[] out = w[0].equals(PipeRewrites.PROPS) ? PipeRewrites.surfaceCacheLock(stock, cl) : PipeRewrites.freeCacheLock(stock, cl);
+            assert out != null && ZombieMemoTest.verified(out) : w[0];
+            var added = new java.util.TreeSet<String>();
+            var before = new java.util.HashSet<String>();
+            for (MethodModel m : ClassFile.of().parse(stock).methods())
+                if ((m.flags().flagsMask() & ClassFile.ACC_SYNCHRONIZED) != 0) before.add(m.methodName().stringValue() + m.methodType().stringValue());
+            for (MethodModel m : ClassFile.of().parse(out).methods())
+                if ((m.flags().flagsMask() & ClassFile.ACC_SYNCHRONIZED) != 0 && !before.contains(m.methodName().stringValue() + m.methodType().stringValue()))
+                    added.add(m.methodName().stringValue());
+            assert added.equals(new java.util.TreeSet<>(java.util.Arrays.asList(w).subList(1, w.length))) : w[0] + " " + added;
+        }
+        assert PipeRewrites.surfaceCacheLock(FastTest.bytes(PipeRewrites.SQUARE + ".class"), cl) == null;
+        assert PipeRewrites.freeCacheLock(FastTest.bytes(PipeRewrites.PROPS + ".class"), cl) == null;
+        // both orders with propertySurfaceNoAlloc, which replaces initSurface's body
+        byte[] stock = FastTest.bytes(PipeRewrites.PROPS + ".class");
+        for (byte[] chained : new byte[][] {ZombieRewrites.surfaceWalk(PipeRewrites.surfaceCacheLock(stock, cl), cl),
+                PipeRewrites.surfaceCacheLock(ZombieRewrites.surfaceWalk(stock, cl), cl)}) {
+            assert chained != null && ZombieMemoTest.verified(chained);
+            assert ClassFile.of().parse(chained).methods().stream().anyMatch(m -> m.methodName().equalsString("initSurface")
+                && (m.flags().flagsMask() & ClassFile.ACC_SYNCHRONIZED) != 0) : "the lock survives the other rewrite";
+        }
     }
 
     private static class LockedPuddles { static synchronized float computePuddle() { return 0; } }
@@ -308,6 +339,17 @@ final class PipeTest {
         synchronized void cancelRequest() {}
     }
 
+    private static class LockedCaches {
+        private synchronized void initSurface() {}
+        public synchronized boolean isFree(boolean b) { return b; }
+        public synchronized boolean isNotBlocked(boolean b) { return b; }
+    }
+
+    private static class HalfLockedCaches {
+        public synchronized boolean isFree(boolean b) { return b; }
+        public boolean isNotBlocked(boolean b) { return b; }
+    }
+
     private static class HalfLockedRequests {
         synchronized void addRequest() {}
         void cancelRequest() {}
@@ -318,6 +360,11 @@ final class PipeTest {
         assert UpdateBatch.linesLocked(Locked.class);
         assert !UpdateBatch.linesLocked(Unlocked.class);
         assert !UpdateBatch.linesLocked(Class.forName("zombie.pathfind.PolygonalMap2", false, ClassLoader.getSystemClassLoader())) : "the stock class";
+        // 8b-2 F-SHARED: the two publish-before-compute caches
+        assert UpdateBatch.methodsLocked(LockedCaches.class, "initSurface") && UpdateBatch.methodsLocked(LockedCaches.class, "isFree", "isNotBlocked");
+        assert !UpdateBatch.methodsLocked(HalfLockedCaches.class, "isFree", "isNotBlocked") && !UpdateBatch.methodsLocked(HalfLockedCaches.class, "initSurface") : "unlocked or absent";
+        assert !UpdateBatch.methodsLocked(Class.forName("zombie.core.properties.PropertyContainer", false, ClassLoader.getSystemClassLoader()), "initSurface") : "the stock class";
+        assert !UpdateBatch.methodsLocked(Class.forName("zombie.iso.IsoGridSquare", false, ClassLoader.getSystemClassLoader()), "isFree", "isNotBlocked") : "the stock class";
         assert UpdateBatch.requestsLocked(LockedRequests.class);
         assert !UpdateBatch.requestsLocked(HalfLockedRequests.class) && !UpdateBatch.requestsLocked(Unlocked.class);
         assert !UpdateBatch.requestsLocked(Class.forName("zombie.pathfind.nativeCode.PathfindNative", false, ClassLoader.getSystemClassLoader())) : "the stock class";
@@ -354,6 +401,23 @@ final class PipeTest {
     private static byte[] FastTransform_bytes(String internal) { return FastTest.bytes(internal + ".class"); }
 
     // ---- K2 physicsDefer, K3 emitterDefer ----
+
+    // 8b-2 F-SOUND: without emitterDefer the characters' sound tick would run on workers, so the batch does not start
+    static void batchNeedsEmitterDefer() {
+        boolean on = UpdateBatch.guard.on, emitter = UpdateBatch.emitterOn;
+        try {
+            Settings.load(SelfTest.write("enabled=true\nentityUpdateParallel=true\nemitterDefer=false\n"));
+            UpdateBatch.init();
+            assert !UpdateBatch.guard.on && !UpdateBatch.emitterOn;
+            Settings.load(SelfTest.write("enabled=true\nentityUpdateParallel=true\n"));
+            UpdateBatch.init();
+            assert UpdateBatch.guard.on && UpdateBatch.emitterOn : "emitterDefer is on by default";
+        } finally {
+            Settings.load(SelfTest.write("enabled=true\n"));
+            UpdateBatch.init();
+            UpdateBatch.guard.on = on; UpdateBatch.emitterOn = emitter;
+        }
+    }
 
     /** A fake whose step defers one call of each kind (the kinds in kinds[id]) and logs when each runs. */
     static class Defer extends Fake {
