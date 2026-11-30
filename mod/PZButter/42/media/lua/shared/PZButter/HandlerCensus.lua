@@ -201,24 +201,28 @@ end
 
 -- Remove and return the one load-phase handler matchFn selects. A handler
 -- registered more than once, added at run time, or with no known owner is not
--- a safe takeover and is left alone.
+-- a safe takeover and is left alone. A nil answer has a second value naming why.
 function Census.route(event, matchFn)
-    if not finished then return nil end
+    if not finished then return nil, "census not finished" end
     local st = state[event]
-    if not st then return nil end
+    if not st then return nil, "no handler registered for " .. tostring(event) end
     local found
     for _, entry in ipairs(st.entries) do
         local ok, hit = pcall(matchFn, entry)
         if ok and hit then
-            if found then return nil end
+            if found then return nil, "more than one match" end
             found = entry
         end
     end
-    if not found or found.count ~= 1 or not found.owner then return nil end
+    if not found then
+        return nil, "no load-phase match (" .. #st.entries .. " handlers, " .. st.runtime .. " added at run time)"
+    end
+    if found.count ~= 1 then return nil, "registered " .. found.count .. " times" end
+    if not found.owner then return nil, "no owner for " .. tostring(found.file) end
     local ev = Events and Events[event]
-    if not ev or ev.Remove == nil then return nil end
+    if not ev or ev.Remove == nil then return nil, "no Events." .. tostring(event) .. ".Remove" end
     local ok = pcall(ev.Remove, found.fn)
-    if not ok then return nil end
+    if not ok then return nil, "Remove failed" end
     -- A foreign Remove may not go through our wrapper; keep the registry honest.
     if st.by_fn[found.fn] then record_remove(event, found.fn) end
     return found.fn
