@@ -47,6 +47,7 @@ public final class SelfTest {
         frameFailureDisables();   // last: it switches the clock off
         DeliveryTest.run();
         GuardTest.run();
+        BootScreenTest.run();
         CacheDirTest.run();
         SlackWorkTest.run();
         LuaTickTest.run();
