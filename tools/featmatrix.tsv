@@ -200,7 +200,6 @@ bakeNoSync	perf	bakeNoSync=true		GPU buffers, draw submission	S3,S5,S6	bare	Sand
 bakeNoSyncCheck	diag	bakeNoSync=true bakeNoSyncCheck=true		diagnostic / dev	S5	bare	Sandbox/pzb-test-bare	none	zero mismatches
 spriteDrawReuse	perf	spriteDrawReuse=true		GPU buffers, draw submission	S3,S5,S6	bare	Sandbox/pzb-test-bare	none	
 fboChunkMisc	perf	fboChunkMisc=true		chunk textures, bakes, cutaway, trees	S4,S5	bare	Sandbox/pzb-test-bare	none	
-viewpointPartsSum	diag	viewpointPartsSum=true		diagnostic / dev	GAP:diagnostic for the Viewpoint mod, which is not on the bare list	bare	Sandbox/pzb-test-bare	none	
 lightVisionOnce	perf	lightVisionOnce=true		lighting, weather, rain, fog, puddles	S8,S3	bare	Sandbox/pzb-test-bare	none	
 gpuStats	diag	gpuStats=true		diagnostic / dev	S3	bare	Sandbox/pzb-test-bare	none	smoke: gpu.out
 glCounters	diag	glCounters=true		diagnostic / dev	S3	bare	Sandbox/pzb-test-bare	none	smoke
