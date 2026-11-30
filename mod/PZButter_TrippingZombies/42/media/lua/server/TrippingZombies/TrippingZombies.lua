@@ -1793,6 +1793,9 @@ local function inVault(zombie)
 end
 
 local function canFall(zombie, ignoreRealLimbs)
+    -- PZ Butter: modopt-24 3.9: the two cheap, common refusals first (isModNpc reads variables and ModData)
+    if zombie:isDead() then return false end
+    if zombie.isOnFloor and zombie:isOnFloor() then return false end
     if isModNpc(zombie) then return false end   -- Bandits / other human NPCs
     -- DEAD ZOMBIES ARE NOT TRIPPABLE. This gate was missing entirely, and a corpse
     -- being CARRIED or DRAGGED by a player moves with them - so isMoving() was true
@@ -1800,7 +1803,6 @@ local function canFall(zombie, ignoreRealLimbs)
     -- body in your arms, which knocked it down, made it stand up, teleported it, and
     -- left the player's carry state invalid until they reconnected. (Steam reports
     -- from 3Cups and others, Aug 2026.)
-    if zombie:isDead() then return false end
     if zombie.isDeathDragDown and zombie:isDeathDragDown() then return false end
     if zombie:isCrawling() then return false end
     if zombie:shouldGetUpFromCrawl() then return false end
@@ -1814,7 +1816,6 @@ local function canFall(zombie, ignoreRealLimbs)
     -- there" (reported with the Wandering Zombies mod), or "floats back up and
     -- falls again" (Zombies Trippin's own known issue).
     if zombie.isGettingUp and zombie:isGettingUp() then return false end
-    if zombie.isOnFloor and zombie:isOnFloor() then return false end
     -- Mid-ragdoll: the physics simulation owns the body. Tripping it again is
     -- what strands a ragdoll. Also our main line of defence against other ragdoll
     -- mods (see the compatibility notes in the header) - whoever put this zombie
