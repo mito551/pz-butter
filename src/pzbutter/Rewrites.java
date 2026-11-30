@@ -162,6 +162,7 @@ final class Rewrites {
         ALL.add(new R("entityUpdateParallel", PipeRewrites.PROPS, true, PipeRewrites::surfaceCacheLock));
         ALL.add(new R("entityUpdateParallel", PipeRewrites.SQUARE, true, PipeRewrites::freeCacheLock));
         ALL.add(new R("entityUpdateParallel", PipeRewrites.REGIONS, true, PipeRewrites::regionSelectLock));
+        ALL.add(new R("entityUpdateParallel", PipeRewrites.WALK, false, PipeRewrites::walkTemps));
         ALL.add(new R("entityUpdateParallel", PipeRewrites.ZOMBIE_SOUNDS, true, PipeRewrites::soundQueueLock));
         ALL.add(new R("modelLockPerInstance", PipeRewrites.MODELINST, false, PipeRewrites::modelLock));
         ALL.add(new R("charDrawPrep", LightRewrites.CELL, false, BakeRewrites::charEntry));

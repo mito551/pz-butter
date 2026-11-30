@@ -106,6 +106,30 @@ final class PipeRewrites {
         return synchronize(cf, loader, PROPS, java.util.Map.of("initSurface", "()V"));
     }
 
+    static final String WALK = "zombie/ai/states/WalkTowardState";
+
+    /** entityUpdateParallel: each read of WalkTowardState's temp and worldPos goes through {@link WalkScratch}. Null unless both are read. */
+    static byte[] walkTemps(byte[] cf, ClassLoader loader) {
+        try {
+            ClassModel m = ClassFile.of().parse(cf);
+            if (!m.thisClass().asInternalName().equals(WALK)) return null;
+            var seen = new java.util.HashSet<String>();
+            CodeTransform t = (cb, e) -> {
+                cb.with(e);
+                if (e instanceof java.lang.classfile.instruction.FieldInstruction f && f.opcode() == java.lang.classfile.Opcode.GETFIELD
+                        && f.owner().asInternalName().equals(WALK) && (f.name().equalsString("temp") || f.name().equalsString("worldPos"))) {
+                    ClassDesc type = f.typeSymbol();
+                    cb.invokestatic(ClassDesc.of("pzbutter.WalkScratch"), f.name().stringValue(), MethodTypeDesc.of(type, type));
+                    seen.add(f.name().stringValue());
+                }
+            };
+            byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(t));
+            return seen.size() == 2 ? out : null;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
     static final String REGIONS = "zombie/iso/areas/isoregion/data/DataRoot";
 
     /**

@@ -93,6 +93,8 @@ final class PipeTest {
             lazyCacheLockRewrite();
             batchInstallsTheStatsHandOff();
             regionSelectionIsLocked();
+            walkingTemporariesArePerWorker();
+            walkScratchOnlyOnWorkers();
             instanceScratchFindsTheKnownCases();
             puddleLockRewrite();
             lockRowsApplyAtClassLoad();
@@ -309,6 +311,45 @@ final class PipeTest {
                 assert (m.flags().flagsMask() & ClassFile.ACC_SYNCHRONIZED) != 0 : "unlocked user of the shared selection: " + m.methodName().stringValue();
             }
         assert readers == 3 : readers;
+    }
+
+    // WalkTowardState is one object for every zombie and calm walkers run on workers: each read of its two temporaries goes
+    // through a call that hands a worker its own copy
+    static void walkingTemporariesArePerWorker() {
+        var cl = ClassLoader.getSystemClassLoader();
+        String cls = "zombie/ai/states/WalkTowardState";
+        byte[] stock = FastTest.bytes(cls + ".class"), out = stock;
+        for (Rewrites.R r : Rewrites.ALL)
+            if (r.key().equals("entityUpdateParallel") && r.cls().equals(cls)) out = r.fn().apply(out, cl);
+        assert out != null && ZombieMemoTest.verified(out);
+        int reads = 0;
+        for (MethodModel m : ClassFile.of().parse(out).methods()) {
+            if (m.methodName().equalsString("<init>") || m.code().isEmpty()) continue;
+            var code = m.code().get().elementList().stream().filter(e -> e instanceof java.lang.classfile.Instruction).toList();
+            for (int i = 0; i < code.size(); i++)
+                if (code.get(i) instanceof java.lang.classfile.instruction.FieldInstruction f && f.opcode() == java.lang.classfile.Opcode.GETFIELD
+                        && (f.name().equalsString("temp") || f.name().equalsString("worldPos"))) {
+                    reads++;
+                    assert code.get(i + 1) instanceof java.lang.classfile.instruction.InvokeInstruction c && c.owner().asInternalName().equals("pzbutter/WalkScratch")
+                        : "a worker would read the shared object in " + m.methodName().stringValue();
+                }
+        }
+        assert reads == 16 : reads;
+    }
+
+    static void walkScratchOnlyOnWorkers() throws Exception {
+        var own = new zombie.iso.Vector2();
+        var spot = new org.joml.Vector3f();
+        assert WalkScratch.temp(own) == own && WalkScratch.worldPos(spot) == spot : "any other thread keeps the state's objects";
+        var got = new Object[2][];
+        for (int i = 0; i < 2; i++) {
+            int n = i;
+            Thread w = LuaGate.worker(() -> got[n] = new Object[] {WalkScratch.temp(own), WalkScratch.temp(own), WalkScratch.worldPos(spot)}, "walk-test-" + i);
+            w.start();
+            w.join();
+        }
+        assert got[0][0] != own && got[0][0] == got[0][1] && got[0][2] != spot : "a worker has one copy of its own";
+        assert got[1][0] != got[0][0] && got[1][2] != got[0][2] : "and not another worker's";
     }
 
     // UpdateBatch.deferStat is reached only through zombieStatsFold's call swap: without it workers would write the statistics map

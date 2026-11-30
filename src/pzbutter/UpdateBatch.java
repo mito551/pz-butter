@@ -197,6 +197,12 @@ public final class UpdateBatch {
                     Log.say("entityUpdateParallel off: the surface, is-free and region lookups are not locked");
                     return false;
                 }
+                zombie.ai.states.WalkTowardState.instance();   // the class is defined, so its rewrite has run or never will
+                if (!FastTransform.applied.contains("entityUpdateParallel|" + PipeRewrites.WALK)) {
+                    guard.on = false;
+                    Log.say("entityUpdateParallel off: the walking state's temporaries are not per worker");
+                    return false;
+                }
                 access = a = new Real();
             }
             if (!(a instanceof Real r)) return false;
