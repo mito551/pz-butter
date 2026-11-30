@@ -1,3 +1,4 @@
+if not PZButter then return end
 -- PZ Butter patch for Fletcher: Archery Overhaul (modopt-24 1.9). Its recipe-input check runs while the game
 -- starts. It only files problems for the compatibility report, so it is run about a minute into the game, or
 -- before the report if the Mod Options button is used earlier. The target's own functions do the work.

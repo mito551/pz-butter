@@ -2,6 +2,7 @@
 local here = debug.getinfo(1, "S").source:sub(2)
 local root = here:match("^(.*)/test/lua/") or "."
 local say = print
+PZButter = {}
 require = function() end
 local now, runs, order, ticks = 1000, 0, {}, {}
 function getTimestampMs() return now end
