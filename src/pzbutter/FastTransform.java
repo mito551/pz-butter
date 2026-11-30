@@ -87,6 +87,8 @@ final class FastTransform implements ClassFileTransformer {
                     String bad = o == null ? null : WovenJar.checked(className, () -> verifyError(made, l));
                     if (bad != null) { o = null; Log.say("fastTransform " + r.key() + " " + className + " does not verify, left stock: " + bad); }
                     mark(r.key(), className, bad != null ? "failed: verify" : o != null ? "on" : "failed: method not found");
+                    // A retransform that does not give an added member back is refused as a schema change (IsoMovingObject at Main).
+                    if (r.addsFields() && redefining != null) Log.say("fastTransform " + r.key() + " " + className + " redefined: " + (o != null ? "members added again" : "nothing returned"));
                     if (o != null) { out = o; applied.add(id); if (r.addsFields()) ADDED.add(id); }
                 } catch (Throwable t) { mark(r.key(), className, "failed: " + t); Log.say("fastTransform " + r.key() + " " + t); }
             }
