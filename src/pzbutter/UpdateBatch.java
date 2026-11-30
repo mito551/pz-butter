@@ -197,11 +197,14 @@ public final class UpdateBatch {
                     Log.say("entityUpdateParallel off: the surface, is-free and region lookups are not locked");
                     return false;
                 }
-                zombie.ai.states.WalkTowardState.instance();   // the class is defined, so its rewrite has run or never will
-                if (!FastTransform.applied.contains("entityUpdateParallel|" + PipeRewrites.WALK)) {
-                    guard.on = false;
-                    Log.say("entityUpdateParallel off: the walking state's temporaries are not per worker");
-                    return false;
+                // calm zombies walk; with entityUpdateSafeStates off, the other states with shared temporaries run on workers too
+                for (String state : safeStates ? java.util.Set.of(PipeRewrites.WALK) : PipeRewrites.STATE_TEMPS.keySet()) {
+                    Class.forName(state.replace('/', '.'), true, UpdateBatch.class.getClassLoader());   // defined: its rewrite has run or never will
+                    if (!FastTransform.applied.contains("entityUpdateParallel|" + state)) {
+                        guard.on = false;
+                        Log.say("entityUpdateParallel off: the temporaries of " + state + " are not per worker");
+                        return false;
+                    }
                 }
                 access = a = new Real();
             }

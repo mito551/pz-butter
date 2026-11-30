@@ -313,28 +313,37 @@ final class PipeTest {
         assert readers == 3 : readers;
     }
 
-    // WalkTowardState is one object for every zombie and calm walkers run on workers: each read of its two temporaries goes
-    // through a call that hands a worker its own copy
+    // AI states are one object for every zombie (or keep static vectors): on workers every read of a temporary goes through a call
+    // that hands the worker its own copy. WalkTowardState runs on workers by default; the rest with entityUpdateSafeStates=false
     static void walkingTemporariesArePerWorker() {
         var cl = ClassLoader.getSystemClassLoader();
-        String cls = "zombie/ai/states/WalkTowardState";
-        byte[] stock = FastTest.bytes(cls + ".class"), out = stock;
-        for (Rewrites.R r : Rewrites.ALL)
-            if (r.key().equals("entityUpdateParallel") && r.cls().equals(cls)) out = r.fn().apply(out, cl);
-        assert out != null && ZombieMemoTest.verified(out);
-        int reads = 0;
-        for (MethodModel m : ClassFile.of().parse(out).methods()) {
-            if (m.methodName().equalsString("<init>") || m.code().isEmpty()) continue;
-            var code = m.code().get().elementList().stream().filter(e -> e instanceof java.lang.classfile.Instruction).toList();
-            for (int i = 0; i < code.size(); i++)
-                if (code.get(i) instanceof java.lang.classfile.instruction.FieldInstruction f && f.opcode() == java.lang.classfile.Opcode.GETFIELD
-                        && (f.name().equalsString("temp") || f.name().equalsString("worldPos"))) {
-                    reads++;
-                    assert code.get(i + 1) instanceof java.lang.classfile.instruction.InvokeInstruction c && c.owner().asInternalName().equals("pzbutter/WalkScratch")
-                        : "a worker would read the shared object in " + m.methodName().stringValue();
-                }
+        Object[][] want = {
+            {"zombie/ai/states/WalkTowardState", java.util.Set.of("temp", "worldPos"), 16},
+            {"zombie/ai/states/LungeState", java.util.Set.of("temp"), 4},
+            {"zombie/vehicles/AttackVehicleState", java.util.Set.of("worldPos"), 1},
+            {"zombie/ai/states/ZombieOnGroundState", java.util.Set.of("tempVector", "tempVectorBonePos"), 14}};
+        for (Object[] w : want) {
+            String cls = (String) w[0];
+            var fields = (java.util.Set<?>) w[1];
+            byte[] out = FastTest.bytes(cls + ".class");
+            for (Rewrites.R r : Rewrites.ALL)
+                if (r.key().equals("entityUpdateParallel") && r.cls().equals(cls)) { assert !r.addsFields() : cls; out = r.fn().apply(out, cl); }
+            assert out != null && ZombieMemoTest.verified(out) : cls;
+            int reads = 0;
+            for (MethodModel m : ClassFile.of().parse(out).methods()) {
+                if (m.methodName().equalsString("<init>") || m.methodName().equalsString("<clinit>") || m.code().isEmpty()) continue;
+                var code = m.code().get().elementList().stream().filter(e -> e instanceof java.lang.classfile.Instruction).toList();
+                for (int i = 0; i < code.size(); i++)
+                    if (code.get(i) instanceof java.lang.classfile.instruction.FieldInstruction f && f.owner().asInternalName().equals(cls)
+                            && (f.opcode() == java.lang.classfile.Opcode.GETFIELD || f.opcode() == java.lang.classfile.Opcode.GETSTATIC)
+                            && fields.contains(f.name().stringValue())) {
+                        reads++;
+                        assert code.get(i + 1) instanceof java.lang.classfile.instruction.InvokeInstruction c && c.owner().asInternalName().equals("pzbutter/WalkScratch")
+                            : "a worker would read the shared object in " + cls + "." + m.methodName().stringValue();
+                    }
+            }
+            assert reads == (Integer) w[2] : cls + " " + reads;
         }
-        assert reads == 16 : reads;
     }
 
     static void walkScratchOnlyOnWorkers() throws Exception {

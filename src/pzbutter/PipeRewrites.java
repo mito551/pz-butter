@@ -108,23 +108,33 @@ final class PipeRewrites {
 
     static final String WALK = "zombie/ai/states/WalkTowardState";
 
-    /** entityUpdateParallel: each read of WalkTowardState's temp and worldPos goes through {@link WalkScratch}. Null unless both are read. */
-    static byte[] walkTemps(byte[] cf, ClassLoader loader) {
+    /** AI state class -> its temporaries -> the {@link WalkScratch} call each read goes through. Each is written before it is read. */
+    static final java.util.Map<String, java.util.Map<String, String>> STATE_TEMPS = java.util.Map.of(
+        WALK, java.util.Map.of("temp", "temp", "worldPos", "worldPos"),
+        "zombie/ai/states/LungeState", java.util.Map.of("temp", "lungeTemp"),
+        "zombie/vehicles/AttackVehicleState", java.util.Map.of("worldPos", "vehicleSpot"),
+        "zombie/ai/states/ZombieOnGroundState", java.util.Map.of("tempVector", "groundVector", "tempVectorBonePos", "groundBone"));
+
+    /** entityUpdateParallel: each read of a {@link #STATE_TEMPS} field goes through its call. Null unless every listed field is read. */
+    static byte[] stateTemps(byte[] cf, ClassLoader loader) {
         try {
             ClassModel m = ClassFile.of().parse(cf);
-            if (!m.thisClass().asInternalName().equals(WALK)) return null;
+            String cls = m.thisClass().asInternalName();
+            var fields = STATE_TEMPS.get(cls);
+            if (fields == null) return null;
             var seen = new java.util.HashSet<String>();
             CodeTransform t = (cb, e) -> {
                 cb.with(e);
-                if (e instanceof java.lang.classfile.instruction.FieldInstruction f && f.opcode() == java.lang.classfile.Opcode.GETFIELD
-                        && f.owner().asInternalName().equals(WALK) && (f.name().equalsString("temp") || f.name().equalsString("worldPos"))) {
+                if (e instanceof java.lang.classfile.instruction.FieldInstruction f
+                        && (f.opcode() == java.lang.classfile.Opcode.GETFIELD || f.opcode() == java.lang.classfile.Opcode.GETSTATIC)
+                        && f.owner().asInternalName().equals(cls) && fields.containsKey(f.name().stringValue())) {
                     ClassDesc type = f.typeSymbol();
-                    cb.invokestatic(ClassDesc.of("pzbutter.WalkScratch"), f.name().stringValue(), MethodTypeDesc.of(type, type));
+                    cb.invokestatic(ClassDesc.of("pzbutter.WalkScratch"), fields.get(f.name().stringValue()), MethodTypeDesc.of(type, type));
                     seen.add(f.name().stringValue());
                 }
             };
             byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(t));
-            return seen.size() == 2 ? out : null;
+            return seen.equals(fields.keySet()) ? out : null;
         } catch (Throwable t) {
             return null;
         }
