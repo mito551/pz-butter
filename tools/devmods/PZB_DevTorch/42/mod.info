@@ -1,0 +1,5 @@
+id=PZB_DevTorch
+name=PZ Butter dev: lit torch in hand
+description=Dev only. At game start the player gets a hand torch in the primary hand, switched on, so an unattended night scene exercises flashlight mods.
+modversion=0.1
+versionMin=42.12
