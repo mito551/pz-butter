@@ -36,7 +36,7 @@ ClockPatches.FrameStep	frameClockSmooth
 CpuPatches.LightPass	lowerCpuMode
 CpuPatches.MainPass	lowerCpuMode
 CpuPatches.RenderPass	lowerCpuMode
-DeliveryPatches.Acquire	renderIdleWait,frameStartGate,vblankLockFrame,presentPacing,cursorLatch,driveLookSmooth,bakeBudgetAdaptive
+DeliveryPatches.Acquire	renderIdleWait,frameStartGate,vblankLockFrame,presentPacing,cursorLatch,driveLookSmooth,bakeBudgetAdaptive,reflexSleep
 DeliveryPatches.ContextWake	renderIdleWait
 DeliveryPatches.CursorRecord	cursorLatch
 DeliveryPatches.DisplayModeSet	borderlessFullscreen,glCounters
@@ -49,7 +49,7 @@ DeliveryPatches.LockFps	vrrCap,reflexSleep,vsyncAdaptive
 DeliveryPatches.MouseSwap	inputLatch
 DeliveryPatches.OptionsWrite	vrrCap,reflexSleep,vsyncAdaptive
 DeliveryPatches.PostRender	cursorLatch,bakeBudgetGpu,bakeBudgetPriced,gpuPstate,gpuPstateCtx
-DeliveryPatches.Push	frameStartGate,presentPacing,cursorLatch,driveLookSmooth
+DeliveryPatches.Push	frameStartGate,presentPacing,cursorLatch,driveLookSmooth,reflexSleep
 DeliveryPatches.QueryWake	limiterSleep,reflexSleep
 DeliveryPatches.QueueWake	limiterSleep,reflexSleep
 DeliveryPatches.RenderFlush	inputLatch

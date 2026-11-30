@@ -65,6 +65,8 @@ final class DeliveryTest {
         gameStaticLongMissing();
         stampsRoundTrip();
         stampsUnknownState();
+        stampsQueueTime();
+        driverQueueIsSlack();
         presentLineFormat();
         threadsLineFormat();
         limiterSleepsToSpin();
@@ -88,6 +90,8 @@ final class DeliveryTest {
         holdLateFrameNotHeld();
         holdUncappedNone();
         holdLateFrameNoWait();
+        gpuReadyReadsThreeFramesBack();
+        gpuReadyDrivesTheHold();
         capFormula();
         capOnlyWhenAbove();
         capReflexWithVsync();
@@ -452,6 +456,45 @@ final class DeliveryTest {
         assert SwapHold.holdWaitNs(s + 2_000_000L, s, P60, 60, l, PACE) == 3_000_000L + SLACK;
     }
 
+    /** A GPU whose clock runs {@code SKEW} behind nanoTime and finishes each stamped frame {@code takes} after its start. */
+    static final class FakeGpu implements GpuTimer.Queries {
+        static final long SKEW = 1_000_000_000L;
+        final long[] value = new long[16];
+        long finishesAt;
+        boolean available = true;
+        public boolean capable() { return true; }
+        public void stamp(int id) { value[id] = finishesAt - SKEW; }
+        public boolean available(int id) { return available; }
+        public long value(int id) { return value[id]; }
+        public int[] gen(int n) { int[] a = new int[n]; for (int i = 0; i < n; i++) a[i] = i + 1; return a; }
+    }
+
+    // Plan 33 F1: "ready" is the GPU finishing the frame, read 3 frames later without waiting and mapped onto nanoTime
+    static void gpuReadyReadsThreeFramesBack() {
+        FakeGpu g = new FakeGpu();
+        long[] now = {0};
+        SwapHold.GpuReady r = new SwapHold.GpuReady(g, () -> now[0] - FakeGpu.SKEW);
+        for (int i = 0; i < 12; i++) {
+            long start = 5_000_000_000L + i * P60;
+            now[0] = start + 2_000_000L;                      // the CPU reaches the swap at 2 ms
+            g.finishesAt = start + 7_000_000L + i * 1000L;    // the GPU is done a little later each frame
+            long got = r.frame(start, now[0]);
+            assert got == (i < 3 ? -1 : 7_000_000L + (i - 3) * 1000L) : i + ": " + got;
+        }
+        g.available = false;
+        now[0] += P60;
+        assert r.frame(now[0], now[0]) == -1 : "a result that is not there is skipped, never waited for";
+    }
+
+    static void gpuReadyDrivesTheHold() {
+        SwapHold.Learner l = paced(PACE, 30, i -> 5_000_000L);
+        long s = 2_100_000_000L;
+        // no sample this frame: the hold stands and nothing is learned
+        for (int i = 0; i < 60; i++) assert SwapHold.holdWaitNs(s + 2_000_000L, s, P60, 60, l, PACE, -1) == 3_000_000L + SLACK;
+        for (int i = 0; i < 120; i++) SwapHold.holdWaitNs(s + 2_000_000L, s, P60, 60, l, PACE, 9_000_000L);
+        assert l.holdNs() == 9_000_000L + SLACK : l.holdNs();
+    }
+
     static void holdUncappedNone() {
         assert SwapHold.holdNs(0, 0, 12_000_000L, PACE) == 0 && SwapHold.holdNs(P60, 60, 12_000_000L, PACE) == 12_000_000L;
     }
@@ -626,6 +669,39 @@ final class DeliveryTest {
             && FrameStamps.renderInputAgeNs == 2_000_000L;
         FrameStamps.onAcquire(b);
         assert FrameStamps.renderFrameNo == 8 && FrameStamps.renderFrameStartNs == 26_000_000L;
+    }
+
+    // Plan 33 F4: how long a handed-over frame waited for the render thread, and reflexSleep counts it as slack
+    static void stampsQueueTime() {
+        Object a = new Object();
+        FrameStamps.onPush(a, 1_000_000L);
+        FrameStamps.onAcquire(a, 4_500_000L);
+        assert FrameStamps.renderQueueNs == 3_500_000L : FrameStamps.renderQueueNs;
+        long was = Reflex.lastSlackNs;
+        Reflex.lastSlackNs = 200_000L;
+        assert Reflex.slackNs() == 3_700_000L : Reflex.slackNs();
+        FrameStamps.onAcquire(new Object(), 9_000_000L);
+        assert FrameStamps.renderQueueNs == 0 : "an unstamped state adds no slack";
+        Reflex.lastSlackNs = was;
+    }
+
+    // Plan 33 F4: the driver queue (issue to GPU reach) is slack too; a sample that is not there yet keeps the last one
+    static void driverQueueIsSlack() {
+        FakeGpu g = new FakeGpu();
+        long[] now = {0};
+        SwapHold.GpuReady r = new SwapHold.GpuReady(g, () -> now[0] - FakeGpu.SKEW);
+        long was = Reflex.lastSlackNs, wasQueue = FrameStamps.renderQueueNs;
+        Reflex.lastSlackNs = 0; FrameStamps.renderQueueNs = 0; Reflex.driverQueueNs = 0;
+        for (int i = 0; i < 6; i++) {
+            now[0] = 5_000_000_000L + i * P60;
+            g.finishesAt = now[0] + 1_500_000L;   // the GPU reaches the stamp 1.5 ms after it is issued
+            Reflex.onIssue(now[0], r);
+        }
+        assert Reflex.driverQueueNs == 1_500_000L && Reflex.slackNs() == 1_500_000L : Reflex.driverQueueNs;
+        g.available = false;
+        Reflex.onIssue(now[0] + P60, r);
+        assert Reflex.driverQueueNs == 1_500_000L : Reflex.driverQueueNs;
+        Reflex.driverQueueNs = 0; Reflex.lastSlackNs = was; FrameStamps.renderQueueNs = wasQueue;
     }
 
     static void stampsUnknownState() {

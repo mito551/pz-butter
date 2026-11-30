@@ -5,7 +5,7 @@ package pzbutter;
  * it shows (its frameStep start), so frames reach the screen at an even offset. The hold is the 95th percentile of
  * the last 120 frames' readiness (+ presentPacingMarginPct of a frame), at most presentPacingMaxPct of a frame: only
  * frames that come unusually early wait, a late frame is never delayed, and one late frame doesn't raise the hold.
- * ponytail: "ready" is the render thread reaching the swap, not the GPU finishing (no GL_TIMESTAMP ring).
+ * "Ready" is the GPU finishing the frame ({@link GpuReady}); without timer queries it is the render thread reaching the swap.
  * (SPEC's frameQueue, a fixed 2.6-frame hold, is left out: it trades input lag for smoothness.)
  */
 final class SwapHold {
@@ -44,9 +44,55 @@ final class SwapHold {
 
     /** The wait for this frame's swap, from the hold as it stood before this frame is learned from. */
     static long holdWaitNs(long now, long start, long periodNs, int cap, Learner l, Config c) {
+        return holdWaitNs(now, start, periodNs, cap, l, c, now - start);
+    }
+
+    /** As above with the readiness sample given; negative: none this frame, nothing is learned. */
+    static long holdWaitNs(long now, long start, long periodNs, int cap, Learner l, Config c, long readyNs) {
         long hold = holdNs(periodNs, cap, l.holdNs(), c);
-        l.observe(now - start, periodNs);
+        if (readyNs >= 0) l.observe(readyNs, periodNs);
         return waitNs(now, start, hold);
+    }
+
+    private static GpuReady gpuReady;   // render thread
+    private static Boolean timerQueries;
+
+    /** This frame's readiness sample: the GPU's, or the CPU's own arrival at the swap without timer queries. Render thread only. */
+    static long readySample(long start, long now) {
+        if (timerQueries == null) timerQueries = GpuTimer.q.capable();
+        if (!timerQueries) return now - start;
+        if (gpuReady == null)
+            gpuReady = new GpuReady(GpuTimer.q, () -> org.lwjgl.opengl.GL32.glGetInteger64(0x8E28));   // GL_TIMESTAMP
+        return gpuReady.frame(start, now);
+    }
+
+    /**
+     * One GL_TIMESTAMP query per held frame in a ring of {@value #RING}; the frame {@value #LAG} back is read when its result is
+     * there, never waiting, and moved onto nanoTime with the offset between the two clocks as they stand now. Render thread only.
+     */
+    static final class GpuReady {
+        static final int RING = 4, LAG = 3;
+        private final GpuTimer.Queries q;
+        private final java.util.function.LongSupplier gpuNow;
+        private final long[] starts = new long[RING];
+        private int[] ids;
+        private long frames;
+
+        GpuReady(GpuTimer.Queries q, java.util.function.LongSupplier gpuNow) { this.q = q; this.gpuNow = gpuNow; }
+
+        /** Stamps this frame; returns how long after its start the frame {@value #LAG} back was finished, or -1. */
+        long frame(long startNs, long nowNs) {
+            if (ids == null) ids = q.gen(RING);
+            long ready = -1;
+            if (frames >= LAG) {
+                int old = (int) ((frames - LAG) % RING);
+                if (q.available(ids[old])) ready = Math.max(0, q.value(ids[old]) + (nowNs - gpuNow.getAsLong()) - starts[old]);
+            }
+            int s = (int) (frames++ % RING);
+            q.stamp(ids[s]);
+            starts[s] = startNs;
+            return ready;
+        }
     }
 
     static volatile Runnable serveDuringWait;   // serves a pending input request (inputLatch) from inside the hold

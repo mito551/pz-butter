@@ -4,9 +4,8 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * reflexSleep (SPEC 3.8, Plan 33 F4): the game thread starts each frame later by what SleepLoop settles on. Slack is how long
- * the swap blocked beyond the shortest it has recently been; free idle is the limiter's wait.
- * ponytail: the hand-off queue time and the driver queue (GL_TIMESTAMP) are not measured, so the slack reads low and the
- * sleep stays shorter than it could.
+ * the frame waited for the render thread ({@link FrameStamps#renderQueueNs}) plus how long the swap blocked beyond the
+ * shortest it has recently been, plus the driver queue (a GL_TIMESTAMP from issue to GPU reach); free idle is the limiter's wait.
  * reflexBoost: NVIDIA's "prefer maximum performance" (GPUPowerMizerMode=1) while in a world, set in this process through NVML
  * ({@link Nvml}, no X display or tool needed) or, when NVML is missing, through nvidia-settings; the mode read before is restored
  * on world exit and at JVM shutdown. Both run off the game threads.
@@ -27,7 +26,7 @@ final class Reflex {
     static void init() {
         sleepGuard.arm();
         boostGuard.arm();
-        if (sleepGuard.on) PresentLog.guard.on = true;
+        if (sleepGuard.on) { PresentLog.guard.on = true; FrameStamps.guard.on = true; }
         if (boostGuard.on) Runtime.getRuntime().addShutdownHook(new Thread(Reflex::restoreNow, "PZButter reflexBoost restore"));
     }
 
@@ -42,6 +41,27 @@ final class Reflex {
         lastSlackNs = swapNs - swapFloorNs;
     }
 
+    static long slackNs() { return lastSlackNs + FrameStamps.renderQueueNs + driverQueueNs; }
+
+    /** Render thread writes: how long the GPU took to reach a stamp after it was issued, a few frames back. */
+    static volatile long driverQueueNs;
+    private static SwapHold.GpuReady issued;   // render thread
+    private static Boolean timerQueries;
+
+    /** Render thread, as a frame's drawing starts. Without timer queries the driver queue stays 0. */
+    static void onIssue() {
+        if (timerQueries == null) timerQueries = GpuTimer.q.capable();
+        if (!timerQueries) return;
+        if (issued == null)
+            issued = new SwapHold.GpuReady(GpuTimer.q, () -> org.lwjgl.opengl.GL32.glGetInteger64(0x8E28));   // GL_TIMESTAMP
+        onIssue(System.nanoTime(), issued);
+    }
+
+    static void onIssue(long nowNs, SwapHold.GpuReady r) {
+        long queued = r.frame(nowNs, nowNs);   // the stamp's "start" is its issue
+        if (queued >= 0) driverQueueNs = queued;
+    }
+
     /** Game thread, from the limiter's check, which asks repeatedly while it waits: the longest wait it sees is the frame's idle. */
     static long take(long sleepLeftNs, long intervalNs) {
         long frame = FrameClock.frameNo;
@@ -53,7 +73,7 @@ final class Reflex {
         if (takenForFrame == frame) return 0;
         takenForFrame = frame;
         long idle = idleFrame == frame ? idleNs : 0;
-        loop.frame(lastSlackNs, idle, intervalNs);
+        loop.frame(slackNs(), idle, intervalNs);
         return Math.min(loop.sleepNs(), idle) + loop.takeDrainNs();   // a frame that did not wait has no room
     }
 

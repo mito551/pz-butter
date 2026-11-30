@@ -240,6 +240,7 @@ public final class DeliveryPatches {
             return;
         }
         if (GpuTimer.renderMode) GpuTimer.renderBegin(System.nanoTime());
+        if (Reflex.sleepGuard.on) try { Reflex.onIssue(); } catch (Throwable t) { Reflex.sleepGuard.fail(t); }
         if (VblankLock.frameGuard.on) VblankLock.releaseNs = System.nanoTime();
         if (!FrameStamps.guard.on) return;
         try { FrameStamps.onAcquire(state); }
@@ -340,7 +341,8 @@ public final class DeliveryPatches {
             int cap = PerformanceSettings.instance.isFramerateUncapped() ? 0 : fps;
             if (cap <= 0) return;
             long period = 1_000_000_000L / cap, start = FrameStamps.renderFrameStartNs, now = System.nanoTime();
-            long w = SwapHold.holdWaitNs(now, start, period, cap, SwapHold.learner, SwapHold.config);
+            long ready = SwapHold.readySample(start, now);   // stamps this frame; the glFlush below submits the stamp
+            long w = SwapHold.holdWaitNs(now, start, period, cap, SwapHold.learner, SwapHold.config, ready);
             if (w > 0) {
                 org.lwjgl.opengl.GL11.glFlush();   // the GPU works on the frame while its swap is held
                 SwapHold.waitPrecise(w);
@@ -597,14 +599,14 @@ public final class DeliveryPatches {
     }
 
     @Patch(className = "zombie.core.SpriteRenderer", methodName = "pushFrameDown")
-    @Uses({"frameStartGate", "presentPacing", "cursorLatch", "driveLookSmooth"})
+    @Uses({"frameStartGate", "presentPacing", "cursorLatch", "driveLookSmooth", "reflexSleep"})
     public static class Push {
         @Patch.OnEnter
         public static void enter() { onPush(); }
     }
 
     @Patch(className = "zombie.core.SpriteRenderer", methodName = "acquireStateForRendering")
-    @Uses({"renderIdleWait", "frameStartGate", "vblankLockFrame", "presentPacing", "cursorLatch", "driveLookSmooth", "bakeBudgetAdaptive"})
+    @Uses({"renderIdleWait", "frameStartGate", "vblankLockFrame", "presentPacing", "cursorLatch", "driveLookSmooth", "bakeBudgetAdaptive", "reflexSleep"})
     public static class Acquire {
         @Patch.OnEnter
         public static void enter() { onAcquireEnter(); }
