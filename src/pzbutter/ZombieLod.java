@@ -74,6 +74,48 @@ final class ZombieLod {
         int blended(int minBlend) { return (int) Math.round(minBlend + level * (20 - minBlend)); }
     }
 
+    /**
+     * zombieLodPriced (the plan's Beat): price the zombies, not the frame. The game-thread work each modelled zombie costs a frame is
+     * measured (its model slot update and its draw data), so the cap is solved for directly: the models there are plus what the unused
+     * budget buys at that price. ponytail: render-thread model time is not in the price (it shows as other work), so the cap moves half
+     * the way each second, which stays stable while a model's true cost is under four times the measured one.
+     */
+    static final class Pricer {
+        private final double[] win = new double[120];
+        private int frames;
+        private long modelNs, models;
+
+        void frame(double stepMs) { win[frames++ % win.length] = stepMs; }
+
+        /** counted: this call stands for one modelled zombie in this frame (a second kind of work on the same zombie does not). */
+        void cost(long ns, boolean counted) {
+            modelNs += ns;
+            if (counted) models++;
+        }
+
+        /** The new cap, or -1 when the window held too little to price a model. */
+        int decide(double budgetMs, int cap, int min3d) {
+            int k = Math.min(frames, win.length);
+            if (k < 20 || models < k || modelNs <= 0 || budgetMs <= 0) return -1;
+            double[] a = java.util.Arrays.copyOf(win, k);
+            java.util.Arrays.sort(a);
+            double price = modelNs / 1e6 / models, now = (double) models / frames;
+            double target = now + (Gov.DOWN * budgetMs - a[k / 2]) / price;
+            target = Math.max(min3d, Math.min(510, target));
+            frames = 0;
+            modelNs = models = 0;
+            int next = (int) Math.round(cap + (target - cap) * 0.5);
+            return Math.abs(target - next) <= 1 ? (int) Math.round(target) : next;
+        }
+    }
+
+    static boolean pricedOn;
+    static int band;   // a zombie that already has its model keeps it this many ranks past the cap
+    static final Pricer pricer = new Pricer();
+
+    /** A model slot update (counted) or a model's draw data, on the game thread. */
+    static void modelCost(long ns, boolean counted) { pricer.cost(ns, counted); }
+
     static boolean dynOn;
     static int dynMin3d = 100, dynMinBlend = 4, dynUncappedFps;
     static final Gov gov = new Gov();
@@ -85,17 +127,24 @@ final class ZombieLod {
         return uncapped ? (dynUncappedFps > 0 ? 1000.0 / dynUncappedFps : 0) : 1000.0 / fps;
     };
 
-    /** sceneCullZombies entry: feed the step, decide twice a second, set the cap and the blend count the cull uses. */
     static void dynTick(double stepMs, long nowNs) {
-        if (stepMs > 0) gov.add(stepMs);
-        if (nowNs - lastDecideNs >= 500_000_000L) {
+        if (stepMs > 0) {
+            gov.add(stepMs);
+            if (pricedOn) pricer.frame(stepMs);
+        }
+        if (nowNs - lastDecideNs >= (pricedOn ? 1_000_000_000L : 500_000_000L)) {
             lastDecideNs = nowNs;
             double b = budgetMs.getAsDouble();
             if (b <= 0) gov.level = 1;   // no target: stock detail
-            else gov.decide(nowNs, b);
+            else {
+                int priced = pricedOn ? pricer.decide(b, gov.models(dynMin3d), dynMin3d) : -1;
+                if (priced < 0) gov.decide(nowNs, b);   // nothing to price with: the level moves by the frame
+                else gov.level = dynMin3d >= 510 ? 1 : (priced - dynMin3d) / (double) (510 - dynMin3d);
+            }
         }
         cap = gov.models(dynMin3d);
         blended = gov.blended(dynMinBlend);
+        band = pricedOn ? Math.max(5, cap / 10) : 0;
     }
 
     static void init() {
@@ -104,6 +153,8 @@ final class ZombieLod {
         dynMinBlend = Settings.num("zombieLodMinBlend", 4, 0, 20);
         dynUncappedFps = Settings.num("zombieLodUncappedFps", 0, 0, 240);
         gov.level = 1;
+        pricedOn = dynOn && Settings.flag("zombieLodPriced");
+        band = 0;
         blended = Settings.enabled ? Settings.num("numberZombiesBlended", 0, 0, 64) : 0;
         int c = Settings.enabled ? Settings.num("zombieLodFixed3d", 0, 0, 510) : 0;
         cap = c == 0 ? 0 : Math.max(50, c);
@@ -167,7 +218,7 @@ final class ZombieLod {
     static boolean decide(boolean culled, boolean added) {
         if (culled) return false;
         int n = grants++;
-        if (effCap > 0 && n >= effCap) { capped++; return true; }
+        if (effCap > 0 && n >= (added ? effCap + band : effCap)) { capped++; return true; }
         if (budgetGuard.on && !added && (!ZombieSpawn.modelAddsAllowed() || budgetNs > 0 && adds > 0 && addNs >= budgetNs)) { deferred++; return true; }
         return false;
     }
@@ -186,6 +237,8 @@ final class ZombieLod {
         simSteps = 1;
         inCull = false;
         cullThread = null;
+        pricedOn = false;
+        band = 0;
         grants = adds = effCap = depth = 0;
         addNs = 0;
         inflightRewrite = false;

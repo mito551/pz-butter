@@ -130,6 +130,7 @@ MpClientPatches.initDropItems
 StreamPatches
 RecalcMemo
 RecalcDefer
+PairMemo
 CameraPatches
 DriveTrace
 ClockPatches

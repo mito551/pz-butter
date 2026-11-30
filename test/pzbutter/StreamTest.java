@@ -10,7 +10,82 @@ final class StreamTest {
         catch (Throwable t) { throw new Exception(t); }
     }
 
+    /** A square for the pair memo: coordinates, whether it is a stair or slope, and the three result matrices. */
+    private static final class Sq {
+        final int x, y, z; boolean uneven; final int[] bits = new int[3];
+        Sq(int x, int y, int z) { this.x = x; this.y = y; this.z = z; }
+    }
+
+    /** handoffPairMemo: a direction computed in this window is skipped until a square of its box recalculates. */
+    static void pairMemo() {
+        var world = new java.util.HashMap<String, Sq>();
+        for (int x = 0; x < 4; x++) for (int y = 0; y < 4; y++) for (int z = 0; z < 2; z++) world.put(x + "," + y + "," + z, new Sq(x, y, z));
+        java.util.function.BiFunction<Integer, Integer, Sq> at = (x, y) -> world.get(x + "," + y + ",0");
+        var was = PairMemo.squares;
+        boolean on = PairMemo.guard.on, check = PairMemo.check.on;
+        Object getter = new Object();
+        try {
+            PairMemo.squares = new PairMemo.Squares() {
+                public int x(Object s) { return ((Sq) s).x; }
+                public int y(Object s) { return ((Sq) s).y; }
+                public int z(Object s) { return ((Sq) s).z; }
+                public boolean uneven(Object s) { return ((Sq) s).uneven; }
+                public Object at(Object g, int x, int y, int z) { return world.get(x + "," + y + "," + z); }
+                public void bits(Object s, int[] out, int from) { System.arraycopy(((Sq) s).bits, 0, out, from, 3); }
+            };
+            PairMemo.reset();
+            PairMemo.guard.on = true;
+            PairMemo.check.on = false;
+            PairMemo.ready = true;
+            Sq a = at.apply(1, 1), b = at.apply(2, 2), across = at.apply(2, 1), far = at.apply(3, 3);
+            assert !pair(a, b, getter, true) : "outside a window nothing is skipped";
+            PairMemo.enter();
+            assert !pair(a, b, getter, true) : "first time computes";
+            assert pair(a, b, getter, true) && pair(b, a, getter, true) : "both directions are known, from either side";
+            PairMemo.recalculated(far);
+            assert pair(a, b, getter, true) : "a square outside the box changes nothing";
+            PairMemo.recalculated(across);
+            assert !pair(a, b, getter, true) : "a square between a diagonal pair recalculated: compute again";
+            assert pair(a, b, getter, true) : "and remember again";
+            Sq c = at.apply(0, 0), d = at.apply(1, 0);
+            assert !pair(c, d, getter, false) && pair(c, d, getter, false) : "one direction";
+            assert !pair(d, c, getter, false) : "the other direction was never computed";
+            assert pair(c, d, getter, true) : "now both are";
+            Sq e = at.apply(0, 2), f = at.apply(0, 3);
+            f.uneven = true;
+            assert !pair(e, f, getter, true) && !pair(e, f, getter, true) : "stairs and slopes are never remembered";
+            assert !pair(a, b, new Object(), true) : "another getter sees another world";
+            PairMemo.exit();
+            PairMemo.enter();
+            assert !pair(a, b, getter, true) : "a new window knows nothing";
+            var other = new boolean[1];
+            var t = new Thread(() -> other[0] = pair(a, b, getter, true));
+            t.start();
+            try { t.join(); } catch (InterruptedException x) { throw new AssertionError(x); }
+            assert !other[0] : "another thread has no window";
+            // the check never skips; it computes and compares
+            PairMemo.check.on = true;
+            PairMemo.guard.on = false;
+            long checked = PairMemo.checked, differ = PairMemo.differ;
+            assert !pair(a, b, getter, true) : "check mode computes";
+            assert PairMemo.checked == checked + 1 && PairMemo.differ == differ : "same bits";
+            assert !PairMemo.begin(a, b, getter, true);
+            b.bits[1] ^= 4;   // the recomputation gave another answer
+            PairMemo.end(a, b, getter, true);
+            assert PairMemo.differ == differ + 1 : "a changed bit is reported";
+            PairMemo.exit();
+        } finally { PairMemo.squares = was; PairMemo.reset(); PairMemo.guard.on = on; PairMemo.check.on = check; PairMemo.ready = null; }
+    }
+
+    /** One ReCalculateAll as the rewrite runs it: true = the six calculations were skipped. */
+    private static boolean pair(Object a, Object b, Object getter, boolean both) {
+        boolean skip = PairMemo.begin(a, b, getter, both);
+        PairMemo.end(a, b, getter, both);
+        return skip;
+    }
+
     static void runAll() throws Throwable {
+        pairMemo();
         gloveBoxSkipsOnlyNullContainer();
         gloveBoxOffIsStock();
         streamDefaultsWritten();

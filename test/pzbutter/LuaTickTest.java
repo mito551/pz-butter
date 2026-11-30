@@ -28,6 +28,7 @@ final class LuaTickTest {
         costAwareWeights();
         costAwareOffCountsOne();
         slackGate();
+        slackCheapestFirst();
         LuaTick.configure(0, Set.of(), 8, 0);   // leave it off for the later tests
     }
 
@@ -52,6 +53,40 @@ final class LuaTickTest {
             assert !LuaTick.due(0, 0, 1) : "1 ms handler, 0.5 ms room: waits";
             LuaTick.gate.room = () -> 5_000_000;
             assert LuaTick.due(0, 0, 2) : "room is back: runs";
+        } finally { LuaTick.slackOn = was; LuaTick.gate.room = oldRoom; }
+    }
+
+    /** One fire of the event with three handlers; true = that handler was skipped. */
+    private static boolean[] fire(Ev ev, Object[] fns) {
+        boolean[] skipped = new boolean[fns.length];
+        LuaTick.eventEnter(ev);
+        for (int h = 0; h < fns.length; h++) { skipped[h] = LuaTick.callEnter(fns[h], false); LuaTick.callExit(); }
+        LuaTick.eventExit();
+        return skipped;
+    }
+
+    static void slackCheapestFirst() {
+        LuaTick.configure(60, Set.of("OnTick"), 8, 20_000);
+        LuaTick.setFpsForTest(60);
+        boolean was = LuaTick.slackOn;
+        var oldRoom = LuaTick.gate.room;
+        try {
+            LuaTick.slackOn = true;
+            LuaTick.frameEnd(0);                        // the clock starts at 0, whatever earlier tests left in it
+            var ev = new Ev("OnTick");
+            Object[] fns = { new Object(), new Object(), new Object() };
+            LuaTick.gate.room = () -> Long.MAX_VALUE;
+            long[] cost = { 3_000_000, 1_000_000, 1_000_000 };
+            for (int h = 0; h < 3; h++) { LuaTick.due(0, h, 0); LuaTick.ran(0, h, cost[h]); }
+            fire(ev, fns);                              // the slot learns it has three handlers
+            LuaTick.frameEnd(0);
+            LuaTick.gate.room = () -> 3_500_000;
+            boolean[] s = fire(ev, fns);
+            assert s[0] && !s[1] && !s[2] : "the two cheap ones take the room, not the first in call order: " + java.util.Arrays.toString(s);
+            LuaTick.gate.room = () -> 0;
+            LuaTick.frameEnd(300_000_000L);             // past the staleness bound
+            s = fire(ev, fns);
+            assert !s[0] : "a stale handler is never starved";
         } finally { LuaTick.slackOn = was; LuaTick.gate.room = oldRoom; }
     }
 

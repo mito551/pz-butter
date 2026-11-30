@@ -23,6 +23,7 @@ final class Rewrites {
                 case "hotsaveStaged" -> Settings.flag(key) || Settings.flag("hotsaveSlack");   // one call-site swap serves both
                 case "vehicleSmooth" -> Settings.enabled && ("locked".equalsIgnoreCase(Settings.text(key, "off").trim()) || Settings.num("physicsStepHz", 0, 0, 1000) > 0) || Settings.flag("devPhysicsStepLog");
                 case "handoffLinkDefer" -> Settings.flag(key) || Settings.flag("devRecalcDeferCheck");   // the check compares at the same hooks
+                case "handoffPairMemo" -> Settings.flag(key) || Settings.flag("devPairMemoCheck");
                 case "zombieStatsFold" -> Settings.flag(key) || Settings.flag("entityUpdateParallel");   // the batch's statistics hand-off is this call swap
                 case "puddleEarlyZ" -> Settings.flag("puddleEarlyZ") || Settings.flag("fogEarlyZ");
                 default -> Settings.flag(key);
@@ -94,6 +95,8 @@ final class Rewrites {
         ALL.add(new R("handoffLinkDefer", RecalcDefer.CHUNK, false, RecalcDefer::chunk));
         ALL.add(new R("handoffLinkDefer", RecalcDefer.MOVING, false, RecalcDefer::movingObject));
         ALL.add(new R("handoffLinkDefer", RecalcDefer.CHARACTER, false, RecalcDefer::character));
+        // E4 step 3: a pair's collide, path and vision bits computed once per join window (PairMemo)
+        ALL.add(new R("handoffPairMemo", PairMemo.SQUARE, false, PairMemo::rewrite));
         // the nine transition-rule values that are not plain reads (ActionGuards)
         ALL.add(new R("actionEvalParallel", ActionGuards.ZOMBIE, false, ActionGuards::zombie));
         ALL.add(new R("actionEvalParallel", ActionGuards.MOVING, false, ActionGuards::movingObject));

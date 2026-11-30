@@ -21,7 +21,7 @@ import java.util.ArrayDeque;
  * backlog drains within zombieSpawnDrainFrames (up to zombieSpawnMaxUs); one within zombieSpawnNear squares of a player is created at once, nothing
  * waits longer than zombieSpawnMaxAgeMs, and for zombieSpawnLoadMs after the first update everything is created at once. The add methods check the
  * square when they run, so a later creation is as valid as an early one (a refused one goes back to the native list). Single player only.
- * Exactness: the same zombies a few frames later; random draws shift in the sequence. ponytail: no pre-built shell pool (the plan's Beat).
+ * Exactness: the same zombies a few frames later; random draws shift in the sequence. With zombieSpawnShells above 0 (and slackWork with a frame cap) spare time also pre-builds zombies for the spawns to take.
  */
 public final class ZombieSpawn {
     private ZombieSpawn() {}
@@ -41,8 +41,42 @@ public final class ZombieSpawn {
     static java.util.function.BiPredicate<Float, Float> nearPlayer = ZombieSpawn::nearAnyPlayer;
     static java.util.function.Consumer<Item> creator = ZombieSpawn::create;
 
+    // zombieSpawnShells (the plan's Beat): the game takes a new zombie from its reuse queue before it constructs one, so spare frame time
+    // fills that queue with never-used zombies, made the way a returned one is left (resetForReuse, then addToReusable).
+    static int shells;
+    static java.util.function.IntSupplier pooled = () -> zombie.VirtualZombieManager.instance.reusableZombiesSize();
+    static Runnable shellMaker = ZombieSpawn::makeShell;
+    static final SlackWork.Cost shellCost = new SlackWork.Cost();
+    static long shellsMade;
+
+    static final SlackWork.Producer SHELLS = new SlackWork.Producer() {
+        @Override public boolean pending() {
+            return guard.on && shells > 0 && firstNs != 0 && clock.getAsLong() - firstNs >= loadNs && single.getAsBoolean() && pooled.getAsInt() < shells;
+        }
+        @Override public long nextCostNs() { return shellCost.seen() ? shellCost.estimate() : avgCostNs; }
+        @Override public int ageFrames() { return 0; }
+        @Override public int maxWaitFrames() { return Integer.MAX_VALUE; }   // spare time only: a full frame builds no shell
+
+        @Override public void runOne() {
+            long t0 = clock.getAsLong();
+            shellMaker.run();
+            shellCost.learn(clock.getAsLong() - t0);
+            shellsMade++;
+        }
+
+        @Override public String toString() { return "zombieSpawnShells"; }
+    };
+
+    private static void makeShell() {
+        var z = new zombie.characters.IsoZombie(zombie.iso.IsoWorld.instance.currentCell);
+        z.resetForReuse();
+        zombie.VirtualZombieManager.instance.addToReusable(z);
+    }
+
     static void init() {
         guard.arm();
+        shells = Settings.num("zombieSpawnShells", 0, 0, 64);
+        shellCost.forget();
         budgetUs = Settings.num("zombieSpawnBudgetUs", 600, 50, 20000);
         maxUs = Settings.num("zombieSpawnMaxUs", 1500, 100, 50000);
         drainFrames = Settings.num("zombieSpawnDrainFrames", 240, 1, 3600);
@@ -120,6 +154,7 @@ public final class ZombieSpawn {
         try {
             long start = clock.getAsLong();
             if (burstOn && guard.on) step(start, SlackWork.active() ? SlackWork.capNs() : 0);
+            if (shells > 0 && guard.on) SlackWork.register(SHELLS);
             if (queue.isEmpty()) return;
             long budget = budgetNs(queue.size(), avgCostNs, drainFrames, budgetUs * 1000L, maxUs * 1000L);
             if (burstOn && heavyNow) budget = Math.min(budget, HEAVY_BUDGET_NS);   // a heavy step creates little, the aged ones still come
