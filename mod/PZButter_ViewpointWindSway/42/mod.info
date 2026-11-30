@@ -1,0 +1,9 @@
+name=Butter Smooth for Viewpoint Wind Sway
+id=PZButter_ViewpointWindSway
+versionMin=42.21
+require=\ZombieBuddy,\ViewpointWindSway
+ZBVersionMin=2.3.0
+javaJarFile=media/java/client/WSPerf.jar
+javaPkgName=ws.perf
+description=Load-after patch for Viewpoint Wind Sway. The wind sound's per-mix FMOD calls are skipped while name and volume have not changed.
+loadModAfter=ViewpointWindSway
