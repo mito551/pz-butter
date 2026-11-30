@@ -183,6 +183,7 @@ final class GpuBc3 {
     private static void verify(ByteBuffer rgba, int w, int h, int outBytes) {
         checked++;
         ByteBuffer got = ByteBuffer.allocateDirect(outBytes);
+        GL15.glBindBuffer(GL43.GL_SHADER_STORAGE_BUFFER, outBuf);   // glBindBufferBase left the input buffer in this slot
         GL15.glGetBufferSubData(GL43.GL_SHADER_STORAGE_BUFFER, 0, got);
         byte[] src = new byte[w * h * 4], want = new byte[outBytes];
         ByteBuffer d = rgba.duplicate();

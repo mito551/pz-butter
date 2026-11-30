@@ -11,6 +11,19 @@ final class Bc3Test {
         bc3ErrorBounded();
         bc3NearWhiteNoWrap();
         bc3AntiCorrelatedColours();
+        gpuCheckReadsItsOutput();
+    }
+
+    /** glBindBufferBase also moves the generic storage binding (upload ends on the input buffer), so the check must bind
+     * the output before it reads back. No GL here: the compiled order is what can be checked. */
+    static void gpuCheckReadsItsOutput() {
+        var calls = new java.util.ArrayList<String>();
+        for (var m : java.lang.classfile.ClassFile.of().parse(FastTest.bytes("pzbutter/GpuBc3.class")).methods())
+            if (m.methodName().equalsString("verify"))
+                for (var e : m.code().orElseThrow().elementList())
+                    if (e instanceof java.lang.classfile.instruction.InvokeInstruction i) calls.add(i.name().stringValue());
+        int bind = calls.indexOf("glBindBuffer"), read = calls.indexOf("glGetBufferSubData");
+        assert read >= 0 && bind >= 0 && bind < read : "verify reads whatever buffer is bound: " + calls;
     }
 
     static int[] expand(int v) {
