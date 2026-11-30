@@ -321,7 +321,8 @@ final class PipeTest {
             {"zombie/ai/states/WalkTowardState", java.util.Set.of("temp", "worldPos"), 16},
             {"zombie/ai/states/LungeState", java.util.Set.of("temp"), 4},
             {"zombie/vehicles/AttackVehicleState", java.util.Set.of("worldPos"), 1},
-            {"zombie/ai/states/ZombieOnGroundState", java.util.Set.of("tempVector", "tempVectorBonePos"), 14}};
+            {"zombie/ai/states/ZombieOnGroundState", java.util.Set.of("tempVector", "tempVectorBonePos"), 14},
+            {"zombie/characters/IsoZombie", java.util.Set.of("tempBodies"), 5}};   // the corpse search of a zombie with no target: calm
         for (Object[] w : want) {
             String cls = (String) w[0];
             var fields = (java.util.Set<?>) w[1];

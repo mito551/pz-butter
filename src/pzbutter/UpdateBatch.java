@@ -198,7 +198,7 @@ public final class UpdateBatch {
                     return false;
                 }
                 // calm zombies walk; with entityUpdateSafeStates off, the other states with shared temporaries run on workers too
-                for (String state : safeStates ? java.util.Set.of(PipeRewrites.WALK) : PipeRewrites.STATE_TEMPS.keySet()) {
+                for (String state : safeStates ? PipeRewrites.CALM_TEMPS : PipeRewrites.STATE_TEMPS.keySet()) {
                     Class.forName(state.replace('/', '.'), true, UpdateBatch.class.getClassLoader());   // defined: its rewrite has run or never will
                     if (!FastTransform.applied.contains("entityUpdateParallel|" + state)) {
                         guard.on = false;

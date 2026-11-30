@@ -1,5 +1,6 @@
 package pzbutter;
 
+import java.util.ArrayList;
 import org.joml.Vector3f;
 import zombie.iso.Vector2;
 import zombie.iso.Vector3;
@@ -31,6 +32,12 @@ public final class WalkScratch {
     public static Vector3 groundVector(Vector3 own) { return worker() ? GROUND.get() : own; }
 
     public static Vector3 groundBone(Vector3 own) { return worker() ? GROUND_BONE.get() : own; }
+
+    private static final ThreadLocal<ArrayList<Object>> CORPSES = ThreadLocal.withInitial(ArrayList::new);
+
+    /** IsoZombie.updateSearchForCorpse's list: emptied, filled and emptied again within one call. */
+    @SuppressWarnings("rawtypes")
+    public static ArrayList corpses(ArrayList own) { return worker() ? CORPSES.get() : own; }
 
     private static boolean worker() { return Thread.currentThread() instanceof LuaGate.Worker; }
 }

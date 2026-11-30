@@ -107,10 +107,13 @@ final class PipeRewrites {
     }
 
     static final String WALK = "zombie/ai/states/WalkTowardState";
+    /** Of {@link #STATE_TEMPS}, the classes calm zombies reach: needed even with entityUpdateSafeStates on. */
+    static final java.util.Set<String> CALM_TEMPS = java.util.Set.of(WALK, "zombie/characters/IsoZombie");
 
     /** AI state class -> its temporaries -> the {@link WalkScratch} call each read goes through. Each is written before it is read. */
     static final java.util.Map<String, java.util.Map<String, String>> STATE_TEMPS = java.util.Map.of(
         WALK, java.util.Map.of("temp", "temp", "worldPos", "worldPos"),
+        "zombie/characters/IsoZombie", java.util.Map.of("tempBodies", "corpses"),   // a static list: the corpse search clears and fills it
         "zombie/ai/states/LungeState", java.util.Map.of("temp", "lungeTemp"),
         "zombie/vehicles/AttackVehicleState", java.util.Map.of("worldPos", "vehicleSpot"),
         "zombie/ai/states/ZombieOnGroundState", java.util.Map.of("tempVector", "groundVector", "tempVectorBonePos", "groundBone"));
