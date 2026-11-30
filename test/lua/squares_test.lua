@@ -67,4 +67,42 @@ S.add(nil, function() log[#log + 1] = "nil" end)
 S.add(S.MASK_ALL, function() log[#log + 1] = "all" end)
 fire({ mask = 0 }); assert(table.concat(log, ",") == "nil,all", "every-square handlers run on an empty square")
 
+-- modopt-24 3.1: the memo answers what shares answers, for every answer of the low seven bits and bits above them
+S = setup(true)
+local masks = { 1, 2, 4, 8, 16, 32, 64, 3, 12, 128, 256, 1024, 1024 + 8, 127 }
+local hit = {}
+for i, mask in ipairs(masks) do S.add(mask, function() hit[#hit + 1] = i end) end
+for answer = 0, 2047 do
+    for _ = 1, 2 do   -- first sight and memo
+        hit = {}; fire({ mask = answer })
+        local want = {}
+        for i, mask in ipairs(masks) do
+            if mask == 127 or S.shares(mask, answer) then want[#want + 1] = i end
+        end
+        assert(table.concat(hit, ",") == table.concat(want, ","), "answer " .. answer)
+    end
+end
+-- a handler added after answers were memoised is seen
+local late = false
+S.add(8, function() late = true end); fire({ mask = 8 }); assert(late)
+
+-- S.route: takes the routed file's handler at game start, leaves it alone without a bit
+local function routeCase(mask, census)
+    S = setup(true)
+    Events.OnGameStart = newEvent()
+    local added, taken = 0, 0
+    local target = function() added = added + 1 end
+    PZButter = { Census = census ~= false and { finish = function() end,
+        routeByFile = function() taken = taken + 1 return target end } or nil }
+    S.route("L", "x.lua", mask)
+    for _, c in ipairs(Events.OnGameStart.callbacks) do c() end
+    if S.registered then fire({ mask = 8 }) end
+    return taken, added
+end
+local t, a = routeCase(8); assert(t == 1 and a == 1)
+t, a = routeCase(function() return 8 end); assert(t == 1 and a == 1)
+t = routeCase(function() return 0 end); assert(t == 0, "no bit: not taken")
+t = routeCase(function() error("x") end); assert(t == 0)
+t = routeCase(8, false); assert(t == 0, "no census: not taken")
+
 Stubs.realPrint("ok")
