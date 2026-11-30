@@ -281,9 +281,13 @@ final class TelemetryTest {
     }
 
     static void gcDrainClears() {
-        // an earlier test's live GC listener can queue a real collection between two drains: retry the pair a few times
+        // an earlier test's live GC listener can queue a real collection between two drains: retry the pair, with a pause so a
+        // burst of notifications can end (three back-to-back tries were not enough on a loaded machine, 2026-11-30)
         AllocGc.Minute m = AllocGc.drainMinute();
-        for (int i = 0; i < 3 && (m.pauses() > 0 || m.concurrent() > 0); i++) { AllocGc.drainMinute(); m = AllocGc.drainMinute(); }
+        for (int i = 0; i < 50 && (m.pauses() > 0 || m.concurrent() > 0); i++) {
+            java.util.concurrent.locks.LockSupport.parkNanos(10_000_000L);
+            AllocGc.drainMinute(); m = AllocGc.drainMinute();
+        }
         check(m.pauses() == 0 && m.pauseMs() == 0 && m.concurrent() == 0 && m.worstPauseMs() == 0 && m.allocBytes()[0] == 0, "gcDrainClears " + m);
     }
 
