@@ -38,6 +38,12 @@ final class FastTransform implements ClassFileTransformer {
         status.put(key, bad != null ? bad : result);
     }
 
+    /** The JVM refused to retransform an already loaded class: none of that class's rewrites are in it. */
+    static void rejected(String key, String cls, Throwable why) {
+        applied.removeIf(id -> id.endsWith("|" + cls));
+        mark(key, cls, "failed: loaded before premain (" + why + ")");
+    }
+
     /** "key|class" of the field-adding rewrites applied at a class's first definition. */
     private static final Set<String> ADDED = ConcurrentHashMap.newKeySet();
 
@@ -131,7 +137,7 @@ final class FastTransform implements ClassFileTransformer {
             if (WovenJar.keep(r.cls())) { WovenJar.arm(woven, r.cls()); continue; }
             if (r.addsFields()) { mark(r.key(), r.cls(), "failed: loaded before premain"); continue; }
             try { inst.retransformClasses(Class.forName(dotted, false, ClassLoader.getSystemClassLoader())); }
-            catch (Throwable t) { mark(r.key(), r.cls(), "failed: loaded before premain (" + t + ")"); }
+            catch (Throwable t) { rejected(r.key(), r.cls(), t); }
         }
     }
 

@@ -177,7 +177,24 @@ final class ActionBatchTest {
         assert left.equals(new java.util.TreeSet<>(ActionGuards.GUARDED)) : "refused values without a guard (or guards for nothing): " + left;
     }
 
+    /** The transformer lists a rewrite when it hands out the bytes; a rejected retransform means the JVM never took them. */
+    static void rejectedRetransformIsNotApplied() {
+        String cls = "test/Rejected", id = "actionEvalParallel|" + cls, other = "actionEvalParallel|test/Taken";
+        FastTransform.applied.add(id);
+        FastTransform.applied.add(other);
+        try {
+            FastTransform.rejected("actionEvalParallel", cls, new UnsupportedOperationException("schema"));
+            assert !FastTransform.applied.contains(id) : "a gate reading applied would run without its hooks";
+            assert FastTransform.applied.contains(other) : "other classes stay";
+        } finally {
+            FastTransform.applied.remove(id);
+            FastTransform.applied.remove(other);
+            FastTransform.mark("actionEvalParallel", cls, "on");
+        }
+    }
+
     static void guardRewrites() {
+        rejectedRetransformIsNotApplied();
         var cl = ClassLoader.getSystemClassLoader();
         guarded(ActionGuards.zombie(FastTest.bytes(ActionGuards.ZOMBIE + ".class"), cl), "setTarget", "updateEatBodyTarget");
         guarded(ActionGuards.movingObject(FastTest.bytes(ActionGuards.MOVING + ".class"), cl), "setThumpTarget");
