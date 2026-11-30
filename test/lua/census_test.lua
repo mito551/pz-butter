@@ -75,6 +75,9 @@ Events.OnZombieUpdate.Add(function() end)
 assert(Census.runtime("OnZombieUpdate") == 1, "OnZombieUpdate wrapped")
 Events.LoadGridsquare.Add(function() end)
 assert(Census.runtime("LoadGridsquare") == 1, "LoadGridsquare wrapped")
+-- PZB_VLP_Squares routes it too: an unwrapped event can never be routed.
+Events.ReuseGridsquare.Add(function() end)
+assert(Census.runtime("ReuseGridsquare") == 1, "ReuseGridsquare wrapped")
 
 -- Fix.once is true once, then false.
 assert(Fix.once("x") == true, "once first")

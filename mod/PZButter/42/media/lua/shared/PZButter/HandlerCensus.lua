@@ -27,6 +27,7 @@ local EVENT_NAMES = {
     -- takeover only (Super Gore fix mod): routed handlers are the ones registered once at load
     "OnZombieUpdate",
     "LoadGridsquare",
+    "ReuseGridsquare",
     -- periodic game-time events (Frost Revolution governor)
     "EveryOneMinute",
     "EveryTenMinutes",
