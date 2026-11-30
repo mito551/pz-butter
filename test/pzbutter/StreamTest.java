@@ -112,6 +112,26 @@ final class StreamTest {
         assert (j.bits[j.index(0, 1, 0) * 27 + BorderBits.direction(1, 0, 0)] & known) == 0 : "a pair inside the chunk is not computed";
         assert (j.bits[j.index(3, 3, 0) * 27 + west] & known) == 0 : "an inner square is no edge square";
 
+        // the join's comparison, on a real IsoGridSquare object: equal as copied; refused once anything it was copied from changes
+        var live = BorderBits.Shadows.make(j, walled);
+        var copy = new BorderBits.Job(-1, -1, -1, 3);
+        BorderBits.read(copy, walled, live);
+        assert BorderBits.same(copy, walled, live) : "unchanged";
+        assert copy.flags1[walled] == j.flags1[walled] && copy.flags2[walled] == j.flags2[walled] && copy.floor[walled] : "read back what was set";
+        assert !BorderBits.same(copy, walled, BorderBits.Shadows.make(j, walled)) : "another object at the same place";
+        assert !BorderBits.same(copy, walled, null) : "gone";
+        live.propertiesDirty = true;
+        assert !BorderBits.same(copy, walled, live) : "due a recalculation";
+        live.propertiesDirty = false;
+        live.hasTypes = 4;
+        assert !BorderBits.same(copy, walled, live) : "stair bits changed";
+        live.hasTypes = 0;
+        live.solidFloor = false;
+        assert !BorderBits.same(copy, walled, live) : "floor answer changed";
+        live.solidFloor = true;
+        live.getProperties().set(zombie.iso.SpriteDetails.IsoFlagType.collideN);
+        assert !BorderBits.same(copy, walled, live) : "a property flag changed";
+
         var cl = ClassLoader.getSystemClassLoader();
         byte[] chunk = BorderBits.rewrite(FastTest.bytes(BorderBits.CHUNK + ".class"), cl);
         assert chunk != null && ZombieMemoTest.verified(chunk) : "chunk";

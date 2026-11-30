@@ -127,7 +127,7 @@ public final class BorderBits {
 
     // ---- the worker ----
 
-    private static final class Shadows {
+    static final class Shadows {
         static final sun.misc.Unsafe U;
         static final long NAV, PROPS;
         static {
