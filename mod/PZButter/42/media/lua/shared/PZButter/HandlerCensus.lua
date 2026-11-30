@@ -31,6 +31,8 @@ local EVENT_NAMES = {
     -- periodic game-time events (Frost Revolution governor)
     "EveryOneMinute",
     "EveryTenMinutes",
+    -- load-phase takeover (Repairable Windows fix mod)
+    "OnLoadedTileDefinitions",
 }
 
 local state = {}
@@ -224,6 +226,31 @@ function Census.route(event, matchFn)
     local ok = pcall(ev.Remove, found.fn)
     if not ok then return nil, "Remove failed" end
     -- A foreign Remove may not go through our wrapper; keep the registry honest.
+    if st.by_fn[found.fn] then record_remove(event, found.fn) end
+    return found.fn
+end
+
+-- Load-phase takeover, usable while files are still loading (before finish): remove and return the one handler
+-- of this event whose file ends with fileSuffix, for the caller to run later. Same "exactly one" rule; no owner
+-- check, since owners are only known at finish. A file that registered before the census was installed is not
+-- found. A nil answer has a second value naming why.
+function Census.take(event, fileSuffix)
+    local want = normalize(fileSuffix)
+    local st = state[event]
+    if finished then return nil, "load phase is over" end
+    if not want or not st then return nil, "no handler registered for " .. tostring(event) end
+    local found
+    for _, entry in ipairs(st.entries) do
+        local f = normalize(entry.file)
+        if f and f:sub(-#want) == want then
+            if found then return nil, "more than one match" end
+            found = entry
+        end
+    end
+    if not found then return nil, "no load-phase match" end
+    if found.count ~= 1 then return nil, "registered " .. found.count .. " times" end
+    local ev = Events and Events[event]
+    if not ev or ev.Remove == nil or not pcall(ev.Remove, found.fn) then return nil, "Remove failed" end
     if st.by_fn[found.fn] then record_remove(event, found.fn) end
     return found.fn
 end
