@@ -24,7 +24,7 @@ final class SwapHold {
         pacing = Settings.mode("presentPacing");
         config = new Config(Settings.num("presentPacingMaxPct", 100, 0, 100), Settings.num("presentPacingMarginPct", 0, 0, 100));
         learner.config = config;
-        guard.on = !pacing.equals("off");
+        guard.on = pacing.equals("on") || pacing.equals("auto");   // clock holds no frame: FrameGrid paces the clock
         if (guard.on) { FrameStamps.guard.on = true; PresentLog.guard.on = true; }
     }
 

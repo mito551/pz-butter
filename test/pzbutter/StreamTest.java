@@ -57,6 +57,7 @@ final class StreamTest {
         snapKeepsHitch();
         snapNoGridIsStock();
         snapBelowCapIsStock();
+        snapPredictsWithoutAGrid();
         clockOffIsStock();
         clockDefaultsWritten();
     }
@@ -152,6 +153,37 @@ final class StreamTest {
         FrameGrid.resetForTest();
         assert FrameGrid.snap(0.6123f, 0) == 0.6123f;
         FrameGrid.resetForTest();
+    }
+
+    /** presentPacing=clock (Plan 33 F1 beat): with no grid to snap to, each frame steps the predicted interval, and real time is kept. */
+    static void snapPredictsWithoutAGrid() {
+        FrameGrid.resetForTest();
+        FrameGrid.predict = true;
+        java.util.Random r = new java.util.Random(1);
+        double real = 0, sim = 0, worstStep = 0, last = 0;
+        for (int i = 0; i < 5000; i++) {
+            double dt = 0.010 + (r.nextDouble() - 0.5) * 0.004;           // 10 ms frames, +-2 ms noise
+            double out = FrameGrid.snap((float) (60 * dt), 0, false) / 60.0;
+            real += dt; sim += out;
+            if (i > 200) worstStep = Math.max(worstStep, Math.abs(out - last));
+            last = out;
+        }
+        assert worstStep < 0.0006 : "steps stay near the predicted interval, worst change " + worstStep;
+        assert Math.abs(real - sim) < 0.030 : "simulated time follows real time: " + (real - sim);
+        float hitch = (float) (60 * 0.060);
+        assert FrameGrid.snap(hitch, 0, false) == hitch : "a hitch keeps its measured time";
+        double after = FrameGrid.snap(0.6f, 0, false) / 60.0;
+        assert Math.abs(after - 0.010) < 0.0012 : "one hitch barely moves the prediction: " + after;
+        for (int i = 0; i < 400; i++) last = FrameGrid.snap((float) (60 * 0.022), 0, false) / 60.0;   // the rate halves for good
+        assert Math.abs(last - 0.022) < 0.0005 : "a lasting rate change is learned: " + last;
+        // a cap the game does not hold predicts too; a held cap still snaps to the grid
+        FrameGrid.resetForTest();
+        FrameGrid.predict = true;
+        long p = 8_333_333L;
+        for (int i = 0; i < 300; i++) last = FrameGrid.snap((float) (60 * (i % 2 == 0 ? 0.0105 : 0.0115)), p, false) / 60.0;
+        assert Math.abs(last - 0.011) < 0.0003 : "below the cap: predicted, not stock: " + last;
+        FrameGrid.resetForTest();
+        assert !FrameGrid.predict;
     }
 
     static void clockOffIsStock() {

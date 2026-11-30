@@ -210,7 +210,7 @@ The mod creates `~/Zomboid/PZButter.properties` on first start and reads it once
 | `limiterSleep` | The frame limiter sleeps until 0.2 ms before the frame instead of spinning. On by default. |
 | `lowerCpuMode` | Sleeps after each main, lighting and render pass while the window is behind or the game is paused: 1 = paused or behind, 2 = paused and behind, 3 = always (frame cap by sleeping), 4 = never. Off by default. |
 | `renderIdleWait` | The render thread waits for the next frame instead of spinning. Off by default. |
-| `presentPacing` | Hold each swap to a steady time after the game moment it shows (`auto` with VRR, `off`, `on`). Off by default. |
+| `presentPacing` | Hold each swap to a steady time after the game moment it shows (`auto` with VRR, `off`, `on`). `clock` holds nothing: each frame's simulated time is the predicted time between presents instead, which changes simulation timing. Off by default. |
 | `presentPacingMaxPct` | With `presentPacing`: the longest hold, as a percentage of a frame (default `100`). |
 | `presentPacingMarginPct` | With `presentPacing`: a margin added to the hold (default `0`). |
 | `vrr` | Variable refresh rate (`auto` detects it from the display driver; `off`/`on` force it). Off by default. |

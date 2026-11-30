@@ -25,7 +25,8 @@ PZButter = {
         if key == "modCompat" then return "off,report,auto" end
         if key == "gcMode" then return "stock,g1,auto" end
         if key == "jitMode" then return "tiered,c1play,c2idle,auto" end
-        if key == "presentPacing" or key == "vrr" or key == "borderlessFullscreen" then return "off,on,auto" end
+        if key == "presentPacing" then return "off,on,auto,clock" end
+        if key == "vrr" or key == "borderlessFullscreen" then return "off,on,auto" end
     end,
     settingDefaultText = function(key) return "0" end,
     setValueFromUi = function(key, text)   -- the Java clamp, for the page's write-back

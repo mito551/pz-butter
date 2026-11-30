@@ -293,7 +293,11 @@ public final class Settings {
         if (!enabled || gate(key) != Gate.LIVE) return "off";
         if (REVISION_GATED.contains(key) && !revisionVerified()) return "off";
         Object c = modeMemo.get(key);
-        if (c == null) modeMemo.put(key, c = parseMode(raw(key)));
+        if (c == null) {
+            String v = raw(key);
+            // presentPacing alone has a fourth value
+            modeMemo.put(key, c = key.equals("presentPacing") && v != null && v.trim().equalsIgnoreCase("clock") ? "clock" : parseMode(v));
+        }
         return (String) c;
     }
 

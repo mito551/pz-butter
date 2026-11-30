@@ -152,6 +152,7 @@ zoomRebakeBudget 1 1000
     static List<String> choices(String key) {
         return switch (key) {
             case "modCompat" -> List.of("off", "report", "auto");
+            case "presentPacing" -> List.of("off", "on", "auto", "clock");
             case "gcMode" -> List.of("stock", "g1", "auto");
             case "jitMode" -> List.of("tiered", "c1play", "c2idle", "auto");
             default -> List.of("off", "on", "auto");
@@ -171,7 +172,7 @@ zoomRebakeBudget 1 1000
         r.key("limiterSleep", FLAG, "true", CLIENT, false, "limiterSleep: the frame limiter sleeps until 0.2 ms before the frame instead of spinning.");
         r.key("lowerCpuMode", NUM, "0", CLIENT, false, "lowerCpuMode: sleeps after each main, lighting and render pass while the window is behind or the game is\npaused: 1 = paused or window behind, 2 = only when paused and window behind, 3 = always (frame cap by\nsleeping 1000/fps - spent - 2 ms), 4 = never. 0 = stock, no sleeping.");
         r.key("renderIdleWait", FLAG, "false", CLIENT, false, "renderIdleWait: the render thread waits for the next frame instead of spinning.");
-        r.key("presentPacing", MODE, "off", CLIENT, false, "presentPacing: each frame's swap is held to a steady time after the game moment it shows (auto: with VRR).\nLow-lag: the hold is the 95th percentile of how late frames are ready, so only unusually early frames wait.");
+        r.key("presentPacing", MODE, "off", CLIENT, false, "presentPacing: each frame's swap is held to a steady time after the game moment it shows (auto: with VRR).\nLow-lag: the hold is the 95th percentile of how late frames are ready, so only unusually early frames wait.\nclock: no frame waits; the simulation steps the predicted time between presents instead (changes simulation timing).");
         r.key("presentPacingMaxPct", NUM, "100", CLIENT, false, "The longest hold in % of a frame, and a margin added to the percentile.");
         r.key("presentPacingMarginPct", NUM, "0", CLIENT, false, "");
         r.key("vrr", MODE, "off", CLIENT, false, "vrr: variable refresh (auto: detected from the display driver).");

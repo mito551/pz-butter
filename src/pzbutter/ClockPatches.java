@@ -4,7 +4,7 @@ import java.lang.invoke.VarHandle;
 import me.zed_0xff.zombie_buddy.Patch;
 
 /** frameClockSmooth (Plan 10b Task 6): FPSTracking.frameStep sets GameTime.fpsMultiplier = 60 / instant fps (112-119, cap 5.0 at 128-139). */
-@Uses({"frameClockSmooth"})
+@Uses({"frameClockSmooth", "presentPacing"})
 @On(Threads.Kind.ANY)
 public final class ClockPatches {
     private ClockPatches() {}
@@ -42,7 +42,7 @@ public final class ClockPatches {
             zombie.GameTime gt = zombie.GameTime.instance;
             if (gt == null) return;
             gt.fpsMultiplier = FrameGrid.snap(gt.fpsMultiplier, period, FrameGrid.quantized(vsync, vrr, refresh));
-            if (period > 0) FrameGrid.minute(System.nanoTime());
+            if (period > 0 || FrameGrid.predict) FrameGrid.minute(System.nanoTime());
         } catch (Throwable t) {
             FrameGrid.guard.fail(t);
         }

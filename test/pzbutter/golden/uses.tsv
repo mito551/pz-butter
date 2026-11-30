@@ -32,7 +32,7 @@ ChunkPatches.TreeEveryFrame	treesInChunkTexture
 ChunkPatches.ZExtents	chunkZExtentsFast
 ChunkPatches.ZoomScroll	zoomEaseMs
 ChunkPatches.ZoomUpdate	zoomEaseMs
-ClockPatches.FrameStep	frameClockSmooth
+ClockPatches.FrameStep	frameClockSmooth,presentPacing
 CpuPatches.LightPass	lowerCpuMode
 CpuPatches.MainPass	lowerCpuMode
 CpuPatches.RenderPass	lowerCpuMode

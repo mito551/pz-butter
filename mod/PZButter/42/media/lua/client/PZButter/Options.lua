@@ -831,7 +831,7 @@ local TEXT = {
 	luaTickMaxStaleMs = { "Longest Lua handler wait (ms)", "No spaced handler waits longer than this many milliseconds, whatever the frame rate." },
 	physicsStepHz = { "Vehicle physics step rate", "A fixed vehicle physics step rate, 30 to 1000 Hz (0 = the game's 100). With vehicleSmooth=locked it is used only while frames are uneven. Single player only." },
 	uiRetainedChildCheapUs = { "UI Retained Child Cheap (µs)", "With uiRetainedChildren, a nested element whose drawing averages under this many microseconds is drawn every time instead of recorded and checked (0 = record every one; up to 1000)." },
-	presentPacing = { "Even out frame delivery", "Each frame's swap is held to a steady time after the game moment it shows (auto: with VRR). Low-lag: the hold is the 95th percentile of how late frames are ready, so only unusually early frames wait." },
+	presentPacing = { "Even out frame delivery", "Each frame's swap is held to a steady time after the game moment it shows (auto: with VRR). Low-lag: the hold is the 95th percentile of how late frames are ready, so only unusually early frames wait. clock: no frame waits; the simulation steps the predicted time between presents instead (changes simulation timing)." },
 	vrr = { "Variable refresh rate (G-Sync or FreeSync)", "Variable refresh (auto: detected from the display driver)." },
 	borderlessFullscreen = { "Borderless window as true fullscreen", "The borderless window becomes a fullscreen window at the desktop mode (auto: with VRR)." },
 	modCompat = { "Conflicts with other Java mods", "Other Java mods that patch a game method PZ Butter replaces, or replace one PZ Butter patches. off; report (list them at start); auto (also switch those PZ Butter features off)." },

@@ -27,8 +27,35 @@ public final class FrameGrid {
     static float maxCarryMs;
 
     static void init() {
-        try { guard.on = Settings.enabled && Settings.flag("frameClockSmooth"); }
-        catch (Throwable t) { guard.fail(t); guard.on = false; }
+        try {
+            predict = Settings.enabled && "clock".equals(Settings.mode("presentPacing"));
+            guard.on = predict || Settings.enabled && Settings.flag("frameClockSmooth");
+        } catch (Throwable t) { guard.fail(t); guard.on = false; }
+    }
+
+    // presentPacing=clock (Plan 33 F1 beat): the clock is paced instead of the swap. Every game frame is presented once, so the
+    // predicted present-to-present interval is learned from the game's own frame times. Game thread only.
+    static boolean predict;
+    private static double predicted;
+
+    /** A frame with no grid to snap to: step the predicted interval plus at most 1 % feedback; an outlier keeps its measured time. */
+    private static float predictStep(float stockMultiplier) {
+        double dt = stockMultiplier / 60.0;
+        if (predicted == 0) predicted = dt;
+        double off = dt - predicted, half = 0.5 * predicted;
+        predicted += Math.max(-half, Math.min(half, off)) / 16;   // clamped: one hitch moves it 3 %, a lasting change is still learned
+        if (Math.abs(off) > half) {
+            record(stockMultiplier, stockMultiplier);
+            return stockMultiplier;
+        }
+        double limit = 0.01 * predicted;
+        double step = predicted + Math.max(-limit, Math.min(limit, PHASE * carry));
+        carry += dt - step;
+        if (Math.abs(carry) > 2 * predicted) { step = Math.max(0.5 * predicted, step + carry); carry = 0.0; }
+        float result = (float) Math.min(5.0, 60.0 * step);
+        record(stockMultiplier, result);
+        maxCarryMs = Math.max(maxCarryMs, (float) (Math.abs(carry) * 1000.0));
+        return result;
     }
 
     /** Grid period in nanoseconds. 0 means no grid (stock). */
@@ -61,12 +88,14 @@ public final class FrameGrid {
             double d = stockMultiplier / 60.0;
             meanDt = meanDt == 0 ? d : meanDt + (d - meanDt) / 16;
             if (!quantized && meanDt > 1.03 * periodNs / 1e9) {
+                if (predict) return predictStep(stockMultiplier);
                 carry = 0.0;
                 belowCap++;
                 record(stockMultiplier, stockMultiplier);   // the minute line covers every frame, kept or snapped
                 return stockMultiplier;
             }
         }
+        if (predict && periodNs <= 0 && stockMultiplier < 5.0f) return predictStep(stockMultiplier);
         if (periodNs <= 0 || stockMultiplier == 5.0f) {
             carry = 0.0;
             stockPrev = stockMultiplier;
@@ -110,7 +139,7 @@ public final class FrameGrid {
         int n = ringCount;
         System.out.println(String.format(java.util.Locale.ROOT,
             Log.PREFIX + "frame clock: %d frames snapped, %d left stock below the cap, frame-to-frame change p90 %.1f %% stock vs %.1f %% snapped, max carry %.2f ms (%s grid %.2f ms)",
-            snapped - belowCap, belowCap, 100 * p90(stockRel, n), 100 * p90(snapRel, n), maxCarryMs, lastQuantized ? "vsync" : "cap", lastPeriodNs / 1e6));
+            snapped - belowCap, belowCap, 100 * p90(stockRel, n), 100 * p90(snapRel, n), maxCarryMs, lastPeriodNs == 0 ? "no" : lastQuantized ? "vsync" : "cap", lastPeriodNs / 1e6));
         snapped = 0;
         belowCap = 0;
         maxCarryMs = 0;
@@ -155,6 +184,8 @@ public final class FrameGrid {
         snapped = 0;
         belowCap = 0;
         meanDt = 0;
+        predict = false;
+        predicted = 0;
         guard.on = false;
     }
 }
