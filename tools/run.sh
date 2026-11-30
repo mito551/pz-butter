@@ -26,6 +26,7 @@ DRY=0
 TIMEOUT=""
 TIMEOUT_SET=0
 FPS="uncapped"
+INI_EDITS=""   # --ini "key=value ...": more options.ini edits for this run (puddles on for a puddle check); restored by the trap like --fps
 JVM_EXTRA=""
 ADD_MODS=()
 NOJFR=0
@@ -45,6 +46,7 @@ while [[ $# -gt 0 ]]; do
         --out) OUT="$2"; shift 2 ;;
         --dry-run) DRY=1; shift ;;
         --fps) FPS="$2"; shift 2 ;;
+        --ini) INI_EDITS="$2"; shift 2 ;;
         --timeout) TIMEOUT="$2"; TIMEOUT_SET=1; shift 2 ;;
         --jvm) JVM_EXTRA="$2"; shift 2 ;;
         --no-jfr) NOJFR=1; shift ;;
@@ -55,7 +57,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 if [[ -z "$SCENE" || -z "$LIST" || -z "$SAVE" ]]; then
-    echo "usage: run.sh --scene NAME --list bare|full|save --save MODE/SAVE [--props \"k=v ...\"] [--perf] [--mangohud] [--apitrace] [--renderer nvidia|zink] [--jfr-period MS] [--out DIR] [--fps uncapped|N|vsync] [--dry-run] [--timeout SEC] [--jvm \"...\"] [--add-mod ID]... [--remove-mod ID]..."; exit 2
+    echo "usage: run.sh --scene NAME --list bare|full|save --save MODE/SAVE [--props \"k=v ...\"] [--perf] [--mangohud] [--apitrace] [--renderer nvidia|zink] [--jfr-period MS] [--out DIR] [--fps uncapped|N|vsync] [--ini "key=value ..."] [--dry-run] [--timeout SEC] [--jvm \"...\"] [--add-mod ID]... [--remove-mod ID]..."; exit 2
 fi
 if [[ "$LIST" != "bare" && "$LIST" != "full" && "$LIST" != "save" ]]; then echo "list must be bare, full or save"; exit 2; fi
 
@@ -66,6 +68,7 @@ case "$FPS" in
     vsync) FPS_EDITS="uncappedFPS=false vsync=true" ;;
     *) FPS_EDITS="frameRate=$FPS uncappedFPS=false vsync=false" ;;
 esac
+FPS_EDITS="$FPS_EDITS $INI_EDITS"
 echo "[fps] options.ini: $FPS_EDITS"
 
 # scene presets
