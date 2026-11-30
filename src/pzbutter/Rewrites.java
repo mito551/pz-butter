@@ -23,6 +23,7 @@ final class Rewrites {
                 case "hotsaveStaged" -> Settings.flag(key) || Settings.flag("hotsaveSlack");   // one call-site swap serves both
                 case "vehicleSmooth" -> Settings.enabled && ("locked".equalsIgnoreCase(Settings.text(key, "off").trim()) || Settings.num("physicsStepHz", 0, 0, 1000) > 0) || Settings.flag("devPhysicsStepLog");
                 case "handoffLinkDefer" -> Settings.flag(key) || Settings.flag("devRecalcDeferCheck");   // the check compares at the same hooks
+                case "zombieStatsFold" -> Settings.flag(key) || Settings.flag("entityUpdateParallel");   // the batch's statistics hand-off is this call swap
                 case "puddleEarlyZ" -> Settings.flag("puddleEarlyZ") || Settings.flag("fogEarlyZ");
                 default -> Settings.flag(key);
             };
@@ -160,6 +161,7 @@ final class Rewrites {
         ALL.add(new R("entityUpdateParallel", PipeRewrites.PUDDLES, true, PipeRewrites::puddleLock));
         ALL.add(new R("entityUpdateParallel", PipeRewrites.PROPS, true, PipeRewrites::surfaceCacheLock));
         ALL.add(new R("entityUpdateParallel", PipeRewrites.SQUARE, true, PipeRewrites::freeCacheLock));
+        ALL.add(new R("entityUpdateParallel", PipeRewrites.REGIONS, true, PipeRewrites::regionSelectLock));
         ALL.add(new R("entityUpdateParallel", PipeRewrites.ZOMBIE_SOUNDS, true, PipeRewrites::soundQueueLock));
         ALL.add(new R("modelLockPerInstance", PipeRewrites.MODELINST, false, PipeRewrites::modelLock));
         ALL.add(new R("charDrawPrep", LightRewrites.CELL, false, BakeRewrites::charEntry));

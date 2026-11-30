@@ -191,9 +191,10 @@ public final class UpdateBatch {
                     return false;
                 }
                 if (!methodsLocked(zombie.core.properties.PropertyContainer.class, "initSurface")
-                        || !methodsLocked(zombie.iso.IsoGridSquare.class, "isFree", "isNotBlocked")) {
+                        || !methodsLocked(zombie.iso.IsoGridSquare.class, "isFree", "isNotBlocked")
+                        || !methodsLocked(zombie.iso.areas.isoregion.data.DataRoot.class, "getSquareFlags", "getIsoChunkRegion", "getIsoWorldRegion")) {
                     guard.on = false;
-                    Log.say("entityUpdateParallel off: the surface and is-free caches are not locked");
+                    Log.say("entityUpdateParallel off: the surface, is-free and region lookups are not locked");
                     return false;
                 }
                 access = a = new Real();

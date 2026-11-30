@@ -106,6 +106,18 @@ final class PipeRewrites {
         return synchronize(cf, loader, PROPS, java.util.Map.of("initSurface", "()V"));
     }
 
+    static final String REGIONS = "zombie/iso/areas/isoregion/data/DataRoot";
+
+    /**
+     * entityUpdateParallel (8b-2 F-SHARED): DataRoot's square lookups put the position into one shared selection object and read it
+     * back, so two threads could answer each other's square, and IsoGridSquare then keeps that region. Null unless found.
+     */
+    static byte[] regionSelectLock(byte[] cf, ClassLoader loader) {
+        return synchronize(cf, loader, REGIONS, java.util.Map.of("getSquareFlags", "(III)B",
+            "getIsoChunkRegion", "(III)Lzombie/iso/areas/isoregion/regions/IsoChunkRegion;",
+            "getIsoWorldRegion", "(III)Lzombie/iso/areas/isoregion/regions/IsoWorldRegion;"));
+    }
+
     /** The same for IsoGridSquare's "is free" cache: marked ready before the answer is stored, by isFree and isNotBlocked. */
     static byte[] freeCacheLock(byte[] cf, ClassLoader loader) {
         return synchronize(cf, loader, SQUARE, java.util.Map.of("isFree", "(Z)Z", "isNotBlocked", "(Z)Z"));

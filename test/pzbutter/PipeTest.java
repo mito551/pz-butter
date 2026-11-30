@@ -91,6 +91,8 @@ final class PipeTest {
             neverBatchesInMultiplayer();
             lineCheckLockRewrite();
             lazyCacheLockRewrite();
+            batchInstallsTheStatsHandOff();
+            regionSelectionIsLocked();
             instanceScratchFindsTheKnownCases();
             puddleLockRewrite();
             lockRowsApplyAtClassLoad();
@@ -283,12 +285,43 @@ final class PipeTest {
     static void lockRowsApplyAtClassLoad() {
         var locked = new java.util.TreeSet<String>();
         for (Rewrites.R r : Rewrites.ALL)
-            if (java.util.Set.of(PipeRewrites.GROUPS, PipeRewrites.MAP2, PipeRewrites.NATIVE, PipeRewrites.PUDDLES, PipeRewrites.PROPS, PipeRewrites.SQUARE).contains(r.cls())
+            if (java.util.Set.of(PipeRewrites.GROUPS, PipeRewrites.MAP2, PipeRewrites.NATIVE, PipeRewrites.PUDDLES, PipeRewrites.PROPS, PipeRewrites.SQUARE, "zombie/iso/areas/isoregion/data/DataRoot").contains(r.cls())
                     && r.key().equals("entityUpdateParallel")) {
                 assert r.addsFields() : r.cls() + " changes method flags but is registered as a retransformable rewrite";
                 locked.add(r.cls());
             }
-        assert locked.size() == 6 : locked;
+        assert locked.size() == 7 : locked;
+    }
+
+    // 8b-2 F-SHARED: DataRoot's three square lookups write one shared selection object and read it back
+    static void regionSelectionIsLocked() {
+        var cl = ClassLoader.getSystemClassLoader();
+        String cls = "zombie/iso/areas/isoregion/data/DataRoot";
+        byte[] out = FastTest.bytes(cls + ".class");
+        for (Rewrites.R r : Rewrites.ALL)
+            if (r.key().equals("entityUpdateParallel") && r.cls().equals(cls)) { assert r.addsFields(); out = r.fn().apply(out, cl); }
+        assert out != null && ZombieMemoTest.verified(out);
+        int readers = 0;
+        for (MethodModel m : ClassFile.of().parse(out).methods())
+            if (!m.methodName().equalsString("<init>") && m.code().isPresent() && m.code().get().elementList().stream().anyMatch(e ->
+                    e instanceof java.lang.classfile.instruction.FieldInstruction f && f.name().equalsString("selectInternal"))) {
+                readers++;
+                assert (m.flags().flagsMask() & ClassFile.ACC_SYNCHRONIZED) != 0 : "unlocked user of the shared selection: " + m.methodName().stringValue();
+            }
+        assert readers == 3 : readers;
+    }
+
+    // UpdateBatch.deferStat is reached only through zombieStatsFold's call swap: without it workers would write the statistics map
+    static void batchInstallsTheStatsHandOff() {
+        Rewrites.R row = Rewrites.ALL.stream().filter(r -> r.key().equals("zombieStatsFold")).findFirst().orElseThrow();
+        try {
+            Settings.load(SelfTest.write("enabled=true\n"));
+            assert !row.enabled() : "both keys off: stock";
+            Settings.load(SelfTest.write("enabled=true\nentityUpdateParallel=true\n"));
+            assert row.enabled() : "the batch needs the swap with zombieStatsFold off";
+        } finally {
+            Settings.load(SelfTest.write("enabled=true\n"));
+        }
     }
 
     /** 8b-2 F-SHARED: two caches mark themselves ready before their value is stored (initSurface; isFree, shared with isNotBlocked). */
