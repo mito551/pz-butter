@@ -18,6 +18,7 @@ import zombie.iso.fboRenderChunk.FBORenderCell;
 import zombie.iso.fboRenderChunk.FBORenderChunkManager;
 import zombie.iso.fboRenderChunk.FBORenderLevels;
 import zombie.iso.fboRenderChunk.ObjectRenderLayer;
+import zombie.iso.objects.IsoCurtain;
 import zombie.iso.objects.IsoTree;
 import zombie.iso.objects.IsoWindow;
 import zombie.iso.sprite.IsoSprite;
@@ -321,6 +322,17 @@ final class ChunkShimTest {
             TranslucentBake.init();
             assert ChunkPatches.onObjectLayer(glass, ObjectRenderLayer.Translucent) == ObjectRenderLayer.MinusFloor;
             assert ChunkPatches.onObjectLayer(lamp, ObjectRenderLayer.Translucent) == ObjectRenderLayer.MinusFloor;
+            // Plan 33 D2.3: curtains are always drawn per frame, so glass on or next to a curtain's square stays per frame too (stock draw order)
+            IsoCurtain curtain = new IsoCurtain((IsoCell) null);
+            IsoGridSquare north = new IsoGridSquare(null, null, 3, 2, 0);
+            sq.setAdjacentSquare(zombie.iso.IsoDirections.N, north);
+            for (IsoGridSquare holder : new IsoGridSquare[] {sq, north}) {
+                holder.getObjects().add(curtain);
+                assert ChunkPatches.onObjectLayer(glass, ObjectRenderLayer.Translucent) == ObjectRenderLayer.Translucent : "glass by a curtain stays per frame: y=" + holder.y;
+                assert ChunkPatches.onObjectLayer(plain, ObjectRenderLayer.Translucent) == ObjectRenderLayer.MinusFloor : "only glass is held back";
+                holder.getObjects().remove(curtain);
+            }
+            assert ChunkPatches.onObjectLayer(glass, ObjectRenderLayer.Translucent) == ObjectRenderLayer.MinusFloor : "no curtain, baked again";
             // a window stays per frame under the new keys too (the window rule is not one of the keys)
             assert ChunkPatches.onObjectLayer(window, ObjectRenderLayer.Translucent) == ObjectRenderLayer.Translucent;
             // a square on the camera's level above the object's own floor: the climbing and floor rules of minusFloorRest are read from the square

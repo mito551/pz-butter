@@ -5,6 +5,7 @@ import zombie.characters.IsoPlayer;
 import zombie.core.Core;
 import zombie.core.math.PZMath;
 import zombie.iso.IsoCamera;
+import zombie.iso.IsoDirections;
 import zombie.iso.IsoGridSquare;
 import zombie.iso.IsoObject;
 import zombie.iso.SpriteDetails.IsoFlagType;
@@ -125,7 +126,27 @@ final class TranslucentBake {
         if (Core.getInstance().getOptionDoWindSpriteEffects() && (obj instanceof IsoTree || obj.getWindRenderEffects() != null)) r |= WIND;
         r |= spriteBits(sprite);
         if (obj instanceof IsoLightSwitch) r |= LIGHT;
+        // Plan 33 D2.3: a curtain is always per frame, so glass baked beside one would be ordered by the baked depth instead of by
+        // stock's draw order. Holding that glass back keeps stock's order exactly; a depth nudge would need a by-eye amount.
+        if (!glassPerFrame && (r & GLASS) != 0 && byCurtain(obj.square)) r |= CURTAIN;
         return r;
+    }
+
+    private static final IsoDirections[] SIDES = {IsoDirections.N, IsoDirections.W, IsoDirections.S, IsoDirections.E};
+
+    /** A curtain on the square or on one of its four neighbours (a window's curtain may hang on the other side of the edge). */
+    private static boolean byCurtain(IsoGridSquare sq) {
+        if (sq == null) return false;
+        if (hasCurtain(sq)) return true;
+        for (IsoDirections side : SIDES) if (hasCurtain(sq.getAdjacentSquare(side))) return true;
+        return false;
+    }
+
+    private static boolean hasCurtain(IsoGridSquare sq) {
+        if (sq == null) return false;
+        var objects = sq.getObjects();
+        for (int i = 0; i < objects.size(); i++) if (objects.get(i) instanceof IsoCurtain) return true;
+        return false;
     }
 
     /** The flags minusFloorRest reads, for an object that already passed bakeable (window, solid, fire and mannequin reasons are out). */
