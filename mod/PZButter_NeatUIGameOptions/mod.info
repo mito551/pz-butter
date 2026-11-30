@@ -1,0 +1,6 @@
+name=Butter Smooth for NeatUI Game Options
+id=PZButter_NeatUIGameOptions
+versionMin=42.21
+require=\NeatUI_GameOptions
+description=Load-after patch for NeatUI Game Options: the option search keeps its page index and moves results with less work, so the Options screen hangs less.
+loadModAfter=NeatUI_GameOptions
