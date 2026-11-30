@@ -131,6 +131,17 @@ local function mirrorItemsInDistribution(distribution, pairList, bySource, pathO
     end
 
     local items = distribution.items
+
+    -- PZ Butter: modopt-24 1.4: most lists hold no source item: nothing to mirror, so no tables are built
+    local first = 1
+    local last = #items
+    while first <= last and not (items[first + 1] ~= nil and bySource[items[first]]) do
+        first = first + 2
+    end
+    if first > last then
+        return
+    end
+
     local pairCount = #pairList
 
     -- existing[target][weight] = entries already present
@@ -222,7 +233,7 @@ local function mirrorAcrossTables(root, rootName, pairList)
     local function pathOf()
         local path = names[1]
         for i = 2, depth do
-            path = path .. "." .. names[i]
+            path = path .. "." .. tostring(names[i])
         end
         return path
     end
@@ -241,7 +252,7 @@ local function mirrorAcrossTables(root, rootName, pairList)
         for key, value in pairs(current) do
             if type(value) == "table" and key ~= "items" then
                 depth = depth + 1
-                names[depth] = tostring(key)
+                names[depth] = key   -- PZ Butter: modopt-24 1.4: turned into text only when a line is logged
                 visit(value)
                 depth = depth - 1
             end
