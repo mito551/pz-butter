@@ -29,6 +29,8 @@ public final class AnimSkip {
 
     /** Counts since start (or last reset). */
     public static volatile long skipped, rebuilt;
+    /** Updates the hook was asked about, eligible or not: zero in the minute line means the hook never ran. */
+    public static volatile long asked;
 
     /** Cadence default / parsed values. */
     public static volatile int distTiles = 50;

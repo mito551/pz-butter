@@ -63,6 +63,7 @@ final class ZombieTest {
         frameHolderEndsEntityTiming();
         zombieStatsLine();
         zombieStatsCadence();
+        zombieStatsAnimLine();
         zombieStatsFrameEnd();
         zombieFovCone();
         zombieVocalSet();
@@ -928,6 +929,30 @@ final class ZombieTest {
         ZombieStats.tick(s + 4 * min);
         assert got.size() == 3 && got.get(2).endsWith("facing kept 3") && got.get(2).contains("capped 0,") : got;
         ZombieStats.resetForTest(); ZombieLod.resetForTest(); CullSort.resetForTest(); FacingFix.resetForTest();
+    }
+
+    // 2026-11-30 D8: with an anim skip key on, no line meant either "hook never ran" or "no zombie qualified". The line prints each
+    // minute while a key is on, with how many updates the hook was asked about; counts are per minute.
+    static void zombieStatsAnimLine() {
+        ZombieStats.resetForTest(); ZombieLod.resetForTest(); CullSort.resetForTest(); FacingFix.resetForTest();
+        boolean d = AnimSkip.distGuard.on;
+        java.util.List<String> got = new java.util.ArrayList<>();
+        ZombieStats.out = got::add;
+        long s = 5_000_000_000L, min = ZombieStats.MINUTE_NS;
+        try {
+            AnimSkip.distGuard.on = true;
+            AnimSkip.skipped = 0; AnimSkip.rebuilt = 0; AnimSkip.asked = 0;
+            ZombieStats.tick(s);
+            ZombieStats.tick(s + min);
+            assert got.size() == 1 && got.get(0).equals("[PZButter] anim skip: 0 of 0 zombie matrix updates skipped, 0 updates asked") : got;
+            AnimSkip.skipped = 3; AnimSkip.rebuilt = 1; AnimSkip.asked = 9;
+            ZombieStats.tick(s + 2 * min);
+            assert got.size() == 2 && got.get(1).equals("[PZButter] anim skip: 3 of 4 zombie matrix updates skipped, 9 updates asked") : got;
+            assert AnimSkip.skipped == 0 && AnimSkip.rebuilt == 0 && AnimSkip.asked == 0;
+        } finally {
+            AnimSkip.distGuard.on = d;
+            ZombieStats.resetForTest(); ZombieLod.resetForTest(); CullSort.resetForTest(); FacingFix.resetForTest();
+        }
     }
 
     // the frame-end shim: off does nothing; a key on switches the line on through init; only the game thread ticks

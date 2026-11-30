@@ -461,6 +461,7 @@ public final class ZombiePatches {
     /** Whether this update of this player skips its matrix fill, with the counters. Game thread; false on any failure. */
     static boolean decideSkip(Object self, long frameNo) {
         boolean offTriggered = false;   // which guard to blame on a failure
+        AnimSkip.asked++;
         try {
             zombie.core.skinnedmodel.animation.AnimationPlayer ap =
                 (zombie.core.skinnedmodel.animation.AnimationPlayer) self;

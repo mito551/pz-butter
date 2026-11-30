@@ -75,10 +75,12 @@ final class ZombieStats {
         if (any) out.accept(line(d));
         long animSkipped = AnimSkip.skipped;
         long animTotal = animSkipped + AnimSkip.rebuilt;
-        if (animTotal > 0) {
-            out.accept(String.format(java.util.Locale.ROOT, Log.PREFIX + "anim skip: %d of %d zombie matrix updates skipped", animSkipped, animTotal));
+        if (animTotal > 0 || AnimSkip.distGuard.on || AnimSkip.offGuard.on) {
+            out.accept(String.format(java.util.Locale.ROOT, Log.PREFIX + "anim skip: %d of %d zombie matrix updates skipped, %d updates asked",
+                animSkipped, animTotal, AnimSkip.asked));
             AnimSkip.skipped = 0;
             AnimSkip.rebuilt = 0;
+            AnimSkip.asked = 0;
         }
     }
 
