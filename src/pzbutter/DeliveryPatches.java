@@ -706,7 +706,7 @@ public final class DeliveryPatches {
     }
 
     @Patch(className = "zombie.gameStates.IngameState", methodName = "exit")
-    @Uses({"reflexBoost", "qualityGovernor", "slackWork"})
+    @Uses({"reflexBoost", "qualityGovernor", "slackWork", "softHeapAdaptive", "gcForced"})
     public static class WorldExit {
         @Patch.OnEnter
         public static void enter() { onWorldExit(); }

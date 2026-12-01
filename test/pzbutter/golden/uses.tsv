@@ -61,7 +61,7 @@ DeliveryPatches.Swap	gpuMaxFrames,gpuWaitAfterSwap,presentPacing,vblankLock,fram
 DeliveryPatches.Uncapped	vrrCap,reflexSleep,vsyncAdaptive
 DeliveryPatches.Vsync	vsyncAdaptive
 DeliveryPatches.WorldEnter	reflexBoost
-DeliveryPatches.WorldExit	reflexBoost,qualityGovernor,slackWork
+DeliveryPatches.WorldExit	reflexBoost,qualityGovernor,slackWork,softHeapAdaptive,gcForced
 DeliveryPatches.Composite	zombieFirstSightSprite
 DevPatches.GameLoadingUpdate	devAutoContinue
 DevPatches.IngameEnter	devScene
