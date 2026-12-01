@@ -230,6 +230,8 @@ public final class LoadPatches {
         @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
         public static void exit(@Patch.This Object self, @Patch.Return Object ret) {
             boolean mips = false;
+            try { if (TexCompress.yields(ret, 0, TexCompress.imageName(self))) return; }
+            catch (Throwable t) { TexCompress.guard.fail(t); }
             try { mips = LoaderMips.onImageExit(self, ret); }
             catch (Throwable t) { LoaderMips.guard.fail(t); }
             try { TexCompress.onImageExit(ret, mips); }

@@ -134,14 +134,14 @@ public final class TexCompress {
     /** OnExit of FileTask_LoadPackImage.call(): task carries pack flags; ret is the ImageData. */
     public static void onPackImageExit(Object task, Object ret) {
         int flags = reflectFlags(task);
-        if (!wouldCompressPack(flags)) return;
+        if (!wouldCompressPack(flags) || yields(ret, flags, packName(task))) return;
         encode(ret, packMips(flags));
     }
 
     /** The same exit, for texCompressDiskCache's driver store: only a pack page with the compression flag is uploaded compressed. */
     public static void onPackDecoded(Object task, Object ret) {
         int flags = reflectFlags(task);
-        if ((flags & 4) != 0) TexDiskCache.prepare(ret, packMips(flags));
+        if ((flags & 4) != 0 && !yields(ret, flags, packName(task))) TexDiskCache.prepare(ret, packMips(flags));
     }
 
     /**
@@ -149,6 +149,32 @@ public final class TexCompress {
      * 64 (@44-55), so those levels and the premultiplied base are final. Without 64 the base is raw and stays so on the no-mip path.
      */
     static boolean packMips(int flags) { return (flags & 64) != 0 && (flags & 16) == 0; }
+
+    /** PZViewpointOptimizer will upload this image itself (PzvoYield). */
+    public static boolean yields(Object image, int flags, String name) {
+        return image instanceof zombie.core.textures.ImageData d && PzvoYield.yields(d.getWidthHW(), d.getHeightHW(), flags, name);
+    }
+
+    /** "pack/page" of a pack-image task: what the optimizer's name exclusions are matched against. */
+    static String packName(Object task) { return text(task, "packName") + "/" + text(task, "imageName"); }
+
+    /** The file name of an image task, or null. */
+    public static String imageName(Object task) { return text(task, "imageName"); }
+
+    private static final java.util.concurrent.ConcurrentHashMap<String, java.lang.reflect.Field> NAMES = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private static String text(Object task, String field) {
+        if (task == null) return null;
+        try {
+            java.lang.reflect.Field f = NAMES.get(task.getClass().getName() + "." + field);
+            if (f == null) {
+                f = task.getClass().getDeclaredField(field);
+                f.setAccessible(true);
+                NAMES.put(task.getClass().getName() + "." + field, f);
+            }
+            return (String) f.get(task);
+        } catch (Throwable t) { return null; }
+    }
 
     /** OnExit of FileTask_LoadImageData.call(): ret is the ImageData. */
     public static void onImageExit(Object ret, boolean mips) {

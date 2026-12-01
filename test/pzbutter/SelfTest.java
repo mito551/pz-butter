@@ -163,6 +163,7 @@ public final class SelfTest {
         CpuTest.run();
         ZombieTest.run();
         AnimSkipTest.run();
+        PzvoYieldTest.run();
         WorkerTest.run();
         RuntimeTest.run();
         CoresTest.run();
