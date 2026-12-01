@@ -339,4 +339,47 @@ public final class Patches {
         @Patch.OnExit
         public static void exit() { try { PackChoice.afterRebind(); } catch (Throwable t) { PackChoice.toggleGate.fail(t); } }
     }
+
+    /** G10 ddsArt: BC7 beside the .png names, decoded before Viewpoint's reader sees it. */
+    @Patch(className = "viewpoint.packs.ArtReader", methodName = "read")
+    public static class ArtRead {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.Argument(0) java.io.File f, @Patch.Local("r") Object r) {
+            try { r = Dds.onArt(f); } catch (Throwable t) { Dds.gate.fail(t); r = null; }
+            return r != null;
+        }
+
+        @Patch.OnExit
+        public static void exit(@net.bytebuddy.asm.Advice.Return(readOnly = false, typing = net.bytebuddy.implementation.bytecode.assign.Assigner.Typing.DYNAMIC) Object ret, @Patch.Local("r") Object r) {
+            if (r != null) ret = r;
+        }
+    }
+
+    @Patch(className = "viewpoint.packs.ArtReader", methodName = "decode")
+    public static class ArtDecode {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.Argument(0) java.io.File f, @Patch.Local("r") Object r) {
+            try { r = Dds.onImage(f); } catch (Throwable t) { Dds.gate.fail(t); r = null; }
+            return r != null;
+        }
+
+        @Patch.OnExit
+        public static void exit(@net.bytebuddy.asm.Advice.Return(readOnly = false, typing = net.bytebuddy.implementation.bytecode.assign.Assigner.Typing.DYNAMIC) Object ret, @Patch.Local("r") Object r) {
+            if (r != null) ret = r;
+        }
+    }
+
+    @Patch(className = "viewpoint.packs.ArtReader", methodName = "size")
+    public static class ArtSize {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.Argument(0) java.io.File f, @Patch.Local("r") int[] r) {
+            try { r = Dds.onSize(f); } catch (Throwable t) { Dds.gate.fail(t); r = null; }
+            return r != null;
+        }
+
+        @Patch.OnExit
+        public static void exit(@net.bytebuddy.asm.Advice.Return(readOnly = false, typing = net.bytebuddy.implementation.bytecode.assign.Assigner.Typing.DYNAMIC) Object ret, @Patch.Local("r") int[] r) {
+            if (r != null) ret = r;
+        }
+    }
 }
