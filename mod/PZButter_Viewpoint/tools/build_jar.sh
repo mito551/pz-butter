@@ -25,6 +25,7 @@ if [ "${1:-}" = "test" ]; then
     VP_JAR="${VP_JAR:-$(find "$HOME/.local/share/Steam/steamapps/workshop/content/108600/3809306528" -name Viewpoint.jar 2>/dev/null | head -1)}"
     if [ -n "$VP_JAR" ]; then
         java -ea -cp "$TEST_OUT:$OUT:$CP:$VP_JAR" PackLampJarTest
+        java -ea -cp "$TEST_OUT:$OUT:$CP:$VP_JAR" VpCharactersTest
         java -ea -Djdk.attach.allowAttachSelf=true -XX:+EnableDynamicAgentLoading --sun-misc-unsafe-memory-access=allow -cp "$TEST_OUT:$OUT:$CP:$VP_JAR" ViewpointJarTest | grep -v '^\[ZB\]'
     else echo "Viewpoint jar tests skipped (no Viewpoint.jar)"; fi
     rm -rf "$TEST_OUT"
