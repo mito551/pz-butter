@@ -166,6 +166,7 @@ FrameFeedTest.run();
         AnimSkipTest.run();
         PzvoYieldTest.run();
         MemoryCareTest.run();
+        GpuMipsTest.run();
         Bc7Test.run();
         WorkerTest.run();
         RuntimeTest.run();

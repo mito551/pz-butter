@@ -84,7 +84,8 @@ public final class LoaderMips {
     public static boolean onImageExit(Object task, Object imageData) {
         if (!guard.on) return false;
         try {
-            Integer flags = take((String) Fields.NAME.get((zombie.asset.FileTask_LoadImageData) task));
+            String name = (String) Fields.NAME.get((zombie.asset.FileTask_LoadImageData) task);
+            Integer flags = take(name);
             if (!(imageData instanceof ImageData image) || image.data == null) return false;
             if (flags == null) {
                 noFlags.incrementAndGet();
@@ -101,6 +102,10 @@ public final class LoaderMips {
                     oversize.incrementAndGet();
                     return false;
                 }
+            }
+            if (GpuMips.takesOver(image, flags, name)) {   // texMipsGpu: the graphics card makes the chain at the level-0 upload
+                built.incrementAndGet();
+                return true;
             }
             image.getMipMapData(0);   // the call generateHwId makes
             built.incrementAndGet();

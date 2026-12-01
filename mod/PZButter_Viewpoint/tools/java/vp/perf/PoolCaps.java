@@ -76,6 +76,12 @@ public final class PoolCaps {
         chosen = pub.unreflect(poolClass.getMethod("chosen")).asType(MethodType.methodType(long.class, Object.class));
         walls = wallsVH.get();
         bound = true;
+        // the core GC watches for pool shrink (texMipsGpu's MemoryCare); off with the optimizer, silent without the core
+        try {
+            Class<?> mc = Gate.cls("pzbutter.MemoryCare");
+            var vh = pub.findStaticVarHandle(mc, "viewpointPoolBytes", java.util.function.LongSupplier.class);
+            vh.set((java.util.function.LongSupplier) PoolCaps::poolBytes);
+        } catch (Throwable ignored) { }
     }
 
     static void ensureBound() throws ReflectiveOperationException { if (!bound) bind(); }

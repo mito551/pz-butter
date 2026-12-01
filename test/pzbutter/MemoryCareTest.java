@@ -32,6 +32,14 @@ final class MemoryCareTest {
         check(MemoryCare.gcDue(w, 2, 2000, 4000, 8000, true, 16_000), "then runs");
         check(MemoryCare.gcDue(new MemoryCare.Watch(), 2, 2000, 2600, 1000, true, 1), "short physical memory does not wait");
 
+        // the Viewpoint pool-shrink trigger: no committed-heap gate, same cooldowns
+        w = new MemoryCare.Watch();
+        check(MemoryCare.gcDue(w, 2, 2000, 2500, 8000, false, 1_000, 64), "a shrunken Viewpoint pool is enough");
+        check(!MemoryCare.gcDue(w, 2, 2000, 2500, 8000, false, 2_000, 64), "cooldown still applies");
+        w = new MemoryCare.Watch();
+        check(!MemoryCare.gcDue(w, 2, 2000, 2500, 8000, false, 1_000, 63), "63 MB is not enough");
+        check(MemoryCare.gcDue(w, 2, 2000, 2500, 8000, false, 26_000, 63), "but the cooldown still ends");
+
         // U2 cadence tiers
         check(AnimSkip.distantCadence(50 * 50, 50, 4, 0, 8, false) == 0, "exactly the distance is not distant");
         check(AnimSkip.distantCadence(51 * 51, 50, 4, 0, 8, false) == 4, "one tier");
