@@ -196,7 +196,7 @@ end
 ---     squares that held any item; every PERF_RECHECK_MS in between only those are read.
 --- Labels are only ever taken off the list when a full sweep ends, as before.
 --- Switches: WKT_PerfPatchConfig.groundRender / .groundClip = false.
-local PERF_FULL_MS, PERF_RECHECK_MS, PERF_MOVE = 2000, 500, 3
+local PERF_FULL_MS, PERF_RECHECK_MS, PERF_MOVE = 4000, 500, 10
 local perf = {}          -- playerNum -> state
 local squareSrc = {}     -- playerNum -> { cell, src, get }
 
