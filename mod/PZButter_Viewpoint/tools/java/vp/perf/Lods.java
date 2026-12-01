@@ -164,8 +164,17 @@ public final class Lods {
 
   /** LOD0/LOD1/LOD2 index arrays per spec G8 (meshes <= 48 triangles untouched). */
   public static int[][] build(float[] v9, int[] idx, IntUnaryOperator alpha) {
+    return build(v9, idx, alpha, null);
+  }
+
+  /** Same, and when vertsOut != null it receives {lod0 verts, lod1 verts, lod2 verts} (the compacted
+   * buffers the index arrays refer to). */
+  public static int[][] build(float[] v9, int[] idx, IntUnaryOperator alpha, float[][] vertsOut) {
     int tris = idx.length / 3;
-    if (tris <= 48) return new int[][]{idx, idx, idx};
+    if (tris <= 48) {
+      if (vertsOut != null) { vertsOut[0] = v9; vertsOut[1] = v9; vertsOut[2] = v9; }
+      return new int[][]{idx, idx, idx};
+    }
     int f = flags(v9, idx, alpha);
     boolean cutout = (f & ALPHA_CUTOUT) != 0, thin = (f & THIN) != 0;
     float[] v1 = new float[v9.length];
@@ -176,7 +185,6 @@ public final class Lods {
     if (t1 >= 12 && t1 < tris * 85 / 100) {
       v1F = v1;
       l1F = l1;
-     
     } else {
       t1 = tris;
     }
@@ -188,6 +196,11 @@ public final class Lods {
       l2 = cluster(v1F, l1F, 4, 4, v2);
       int t2 = l2.length / 3;
       if (!(t2 >= 8 && t2 < t1 * 80 / 100)) l2 = l1F;
+    }
+    if (vertsOut != null) {
+      vertsOut[0] = v9;
+      vertsOut[1] = v1F;
+      vertsOut[2] = l2 == l1F ? v1F : v2;
     }
     return new int[][]{idx, l1F, l2};
   }

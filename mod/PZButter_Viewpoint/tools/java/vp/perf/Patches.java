@@ -393,6 +393,7 @@ public final class Patches {
         @Patch.OnExit
         public static void exit() {
             try { PackPump.onFrame(); } catch (Throwable t) { PackPump.gate.fail(t); }
+            try { ModelCache.tick(System.currentTimeMillis()); } catch (Throwable t) { ModelCache.gate.fail(t); }
         }
     }
 
@@ -572,6 +573,71 @@ public final class Patches {
         @Patch.OnEnter
         public static void enter(@Patch.Argument(0) Object program, @Patch.Argument(1) long runOffset, @Patch.Argument(2) long cmdOffset) {
             try { GpuCull.onMultiDraw(program, runOffset, cmdOffset); } catch (Throwable t) { GpuCull.gate.fail(t); }
+        }
+    }
+
+    /** PackLoads.load (modelCache): a cache or staging hit returns a placeholder PackData without parsing. */
+    @Patch(className = "viewpoint.packs.PackLoads", methodName = "load")
+    public static class PackLoadsLoad {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.Argument(0) java.io.File obj, @Patch.Argument(1) Path root, @Patch.Local("r") Object r) {
+            try { r = ModelCache.onLoadEnter(obj, root); } catch (Throwable t) { ModelCache.gate.fail(t); r = null; }
+            return r != null;
+        }
+
+        @Patch.OnExit
+        public static void exit(@Patch.Argument(0) java.io.File obj, @Patch.Argument(1) Path root,
+                                @net.bytebuddy.asm.Advice.Return(readOnly = false, typing = net.bytebuddy.implementation.bytecode.assign.Assigner.Typing.DYNAMIC) Object ret,
+                                @Patch.Local("r") Object r) {
+            try {
+                if (r == null) ret = ModelCache.onLoadExit(obj, root, ret);
+            } catch (Throwable t) { ModelCache.gate.fail(t); }
+        }
+    }
+
+    /** PackArena.put (modelCache): ucache models place all three LODs as one block; the stock put is replaced. */
+    @Patch(className = "viewpoint.render.PackArena", methodName = "put")
+    public static class PackArenaPut {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.Argument(0) Object model, @Patch.Argument(1) Object data, @Patch.Argument(2) long cap, @Patch.Local("r") Boolean r) {
+            try { r = ModelCache.onArenaPut(model, data, cap); } catch (Throwable t) { ModelCache.gate.fail(t); r = null; }
+            return r != null;
+        }
+
+        @Patch.OnExit
+        public static void exit(@net.bytebuddy.asm.Advice.Return(readOnly = false) boolean ret, @Patch.Local("r") Boolean r) {
+            if (r != null) ret = Boolean.TRUE.equals(r);
+        }
+    }
+
+    @Patch(className = "viewpoint.render.PackArena", methodName = "free")
+    public static class PackArenaFree {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.Argument(0) Object model) {
+            try { return ModelCache.onArenaFree(model); } catch (Throwable t) { ModelCache.gate.fail(t); return false; }
+        }
+    }
+
+    /** PackArt.put (modelCache): ucache art uploads through our compressed/raw page path. */
+    @Patch(className = "viewpoint.render.PackArt", methodName = "put")
+    public static class PackArtPut {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.Argument(0) Object model, @Patch.Argument(1) Object data, @Patch.Argument(2) long cap, @Patch.Local("r") Boolean r) {
+            try { r = ModelCache.onArtPut(model, data, cap); } catch (Throwable t) { ModelCache.gate.fail(t); r = null; }
+            return r != null;
+        }
+
+        @Patch.OnExit
+        public static void exit(@net.bytebuddy.asm.Advice.Return(readOnly = false) boolean ret, @Patch.Local("r") Boolean r) {
+            if (r != null) ret = Boolean.TRUE.equals(r);
+        }
+    }
+
+    @Patch(className = "viewpoint.render.PackArt", methodName = "free")
+    public static class PackArtFree {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.Argument(0) Object model) {
+            try { return ModelCache.onArtFree(model); } catch (Throwable t) { ModelCache.gate.fail(t); return false; }
         }
     }
 }

@@ -27,7 +27,8 @@ public final class ModelCacheFiles {
 
   public record Source(String path, long size, long mtime) {}
 
-  public record MeshEntry(List<Source> sources, int lodSetting, float[] vertices9, int[][] lodIndices, int flags, float[] bounds18) {}
+  public record MeshEntry(List<Source> sources, int lodSetting, float[] vertices9, int[][] lodIndices, int flags, float[] bounds18,
+      int[] lodVertCounts, int texFormat, int texCap, long texHash, int cropW, int cropH, float[] lod1Verts, float[] lod2Verts) {}
 
   public record TexEntry(int format, int sizeCap, int width, int height, byte[][] levels) {}
 
@@ -164,6 +165,14 @@ public final class ModelCacheFiles {
     }
     putInt(out, e.flags());
     for (float f : e.bounds18()) putFloat(out, f);
+    for (int v : e.lodVertCounts()) putInt(out, v);
+    putInt(out, e.texFormat());
+    putInt(out, e.texCap());
+    putLong(out, e.texHash());
+    putInt(out, e.cropW());
+    putInt(out, e.cropH());
+    putFloats(out, e.lod1Verts());
+    putFloats(out, e.lod2Verts());
     putInt(out, 0); // crc trailer placeholder
     write(file, out);
   }
@@ -214,7 +223,18 @@ public final class ModelCacheFiles {
       int flags = bb.getInt();
       float[] bounds = new float[18];
       for (int i = 0; i < 18; i++) bounds[i] = bb.getFloat();
-      return sources.equals(now) ? new MeshEntry(sources, lod, verts, lods, flags, bounds) : null;
+      int[] lodVertCounts = new int[3];
+      for (int i = 0; i < 3; i++) lodVertCounts[i] = bb.getInt();
+      int texFormat = bb.getInt();
+      int texCap = bb.getInt();
+      long texHash = bb.getLong();
+      int cropW = bb.getInt();
+      int cropH = bb.getInt();
+      float[] lod1Verts = getFloats(bb);
+      float[] lod2Verts = getFloats(bb);
+      return sources.equals(now)
+          ? new MeshEntry(sources, lod, verts, lods, flags, bounds, lodVertCounts, texFormat, texCap, texHash, cropW, cropH, lod1Verts, lod2Verts)
+          : null;
     } catch (RuntimeException broken) {
       Files.deleteIfExists(file);
       return null;
@@ -282,6 +302,19 @@ public final class ModelCacheFiles {
 
   private static void putFloat(ByteArrayOutputStream out, float f) {
     putInt(out, Float.floatToRawIntBits(f));
+  }
+
+  private static void putFloats(ByteArrayOutputStream out, float[] v) throws IOException {
+    putInt(out, v == null ? 0 : v.length);
+    if (v != null) for (float f : v) putFloat(out, f);
+  }
+
+  private static float[] getFloats(ByteBuffer bb) {
+    int n = bb.getInt();
+    if (n < 0 || n * 4 > bb.remaining()) throw new IllegalArgumentException("bad float array length " + n);
+    float[] v = new float[n];
+    for (int i = 0; i < n; i++) v[i] = bb.getFloat();
+    return v;
   }
 
   private static void putString(ByteArrayOutputStream out, String s) throws IOException {

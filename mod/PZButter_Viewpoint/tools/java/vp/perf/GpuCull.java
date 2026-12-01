@@ -111,6 +111,8 @@ public final class GpuCull {
   // ---------------------------------------------------------------- hook side
 
   private static final int VALID = 1 << 31;
+  // model flags in the table: 1 alpha cutout, 2 thin, 4 emissive (values of Lods)
+  private static final int ALPHA = 1, THIN = 2, EMISSIVE = 4;
   private static boolean bound;
   private static Class<?> gl11, gl20, gl30, gl43;
   private static Class<?> modelClass, packDraws, frameStream, meshArena, glProgramClass;
@@ -154,6 +156,30 @@ public final class GpuCull {
       table[s + 13 + i] = Float.floatToRawIntBits(aabb6[i + 3]);
     }
     table[s + 18] = firstIndex; // re-registration marker
+    dirty = true;
+  }
+
+  /** G8 form: three real LODs adjacent in the arena plus the Lods flags (1 cutout, 2 thin, 4 emissive). */
+  public static synchronized void register(int model, int[] firstIndex3, int[] indexCount3, int[] baseVertex3, int flags, float[] aabb6) {
+    if (model < 0 || firstIndex3 == null || firstIndex3.length != 3) return;
+    if (model >= tableModels) {
+      int[] bigger = new int[(model + 1) * 20];
+      System.arraycopy(table, 0, bigger, 0, table.length);
+      table = bigger;
+      tableModels = model + 1;
+    }
+    int s = model * 20;
+    for (int i = 0; i < 3; i++) {
+      table[s + i * 3] = firstIndex3[i];
+      table[s + i * 3 + 1] = indexCount3[i];
+      table[s + i * 3 + 2] = baseVertex3[i];
+    }
+    table[s + 9] = (flags & (ALPHA | THIN | EMISSIVE)) | VALID;
+    for (int i = 0; i < 3; i++) {
+      table[s + 10 + i] = Float.floatToRawIntBits(aabb6[i]);
+      table[s + 13 + i] = Float.floatToRawIntBits(aabb6[i + 3]);
+    }
+    table[s + 18] = firstIndex3[0]; // marker: registerModels compares model.firstIndex against this
     dirty = true;
   }
 

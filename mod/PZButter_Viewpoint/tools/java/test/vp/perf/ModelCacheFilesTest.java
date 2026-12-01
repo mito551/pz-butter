@@ -30,7 +30,8 @@ public class ModelCacheFilesTest {
     int[][] lods = {{0, 1, 2}, {0, 1}, {}};
     float[] bounds = new float[18];
     for (int i = 0; i < 18; i++) bounds[i] = i * 1.5f;
-    ModelCacheFiles.MeshEntry e = new ModelCacheFiles.MeshEntry(sources, 3, verts, lods, 5, bounds);
+    ModelCacheFiles.MeshEntry e = new ModelCacheFiles.MeshEntry(sources, 3, verts, lods, 5, bounds, new int[] {18, 6, 2}, 2, 1024,
+        0xABCDEF12345L, 800, 600, new float[] {9, 8, 7, 6, 5, 4, 3, 2, 1}, new float[] {-1, -2, -3, -4, -5, -6, -7, -8, -9});
     ModelCacheFiles.writeMesh(meshFile, e);
     ModelCacheFiles.MeshEntry back = ModelCacheFiles.readMesh(meshFile, sources, 3);
     T.check(back != null && back.lodSetting() == 3 && back.flags() == 5
@@ -39,7 +40,12 @@ public class ModelCacheFilesTest {
         && back.lodIndices().length == 3
         && Arrays.equals(back.lodIndices()[0], lods[0]) && Arrays.equals(back.lodIndices()[1], lods[1])
         && Arrays.equals(back.lodIndices()[2], lods[2])
-        && back.sources().equals(sources), "mesh round trip");
+        && back.sources().equals(sources)
+        && Arrays.equals(back.lodVertCounts(), new int[] {18, 6, 2})
+        && back.texFormat() == 2 && back.texCap() == 1024 && back.texHash() == 0xABCDEF12345L
+        && back.cropW() == 800 && back.cropH() == 600
+        && Arrays.equals(back.lod1Verts(), new float[] {9, 8, 7, 6, 5, 4, 3, 2, 1})
+        && Arrays.equals(back.lod2Verts(), new float[] {-1, -2, -3, -4, -5, -6, -7, -8, -9}), "mesh round trip");
     try (DirectoryStream<Path> s = Files.newDirectoryStream(meshFile.getParent(), "*.tmp")) {
       T.check(!s.iterator().hasNext(), "atomic write leaves no tmp file");
     }
