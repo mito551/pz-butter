@@ -335,7 +335,9 @@ fi
 # still compares the user's own list with the save. The trap restores default.txt; the bench copy is per run.
 for m in "${ADD_MODS[@]}"; do
     # a Workshop mod (PZO's PZOptPreloader) lives under steamapps/workshop, not in Zomboid/mods
-    [[ -d "$Z/mods/$m" ]] || compgen -G "$PZ_DIR/../../workshop/content/108600/*/mods/$m" >/dev/null || die "--add-mod $m: not installed in $Z/mods or the Workshop folder (./build.sh --install installs the fix mods)"
+    [[ -d "$Z/mods/$m" ]] || compgen -G "$PZ_DIR/../../workshop/content/108600/*/mods/$m" >/dev/null \
+        || python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import modlist; sys.exit(0 if sys.argv[2] in modlist.installed() else 1)' "$(dirname "${BASH_SOURCE[0]}")" "$m" \
+        || die "--add-mod $m: not installed in $Z/mods or the Workshop folder (./build.sh --install installs the fix mods)"
     if (( DRY )); then
         echo "+ add mod $m to $Z/mods/default.txt and $BENCH_SAVE/mods.txt (dry-run: skipped)"
     else
