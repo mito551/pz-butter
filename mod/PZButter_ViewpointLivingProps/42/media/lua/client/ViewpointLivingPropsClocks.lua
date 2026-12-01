@@ -101,15 +101,19 @@ local function viewState()
     return ViewpointLivingPropsIsActive()
 end
 
+-- PZ Butter: F6 -- named probe for the Viewpoint "sees" call (no per-call closure)
+local function seesCheck(api, o)
+    local sq = o:getSquare()
+    if not sq then return false end
+    return api.sees(sq:getX() + 0.5, sq:getY() + 0.5, sq:getZ() + 0.75)
+end
+
 local function onScreen(o)
     if not ONSCREEN_ONLY then return true end
     local api = getViewApi()
     if not api then return true end
-    local ok, res = pcall(function()
-        local sq = o:getSquare()
-        if not sq then return false end
-        return api.sees(sq:getX() + 0.5, sq:getY() + 0.5, sq:getZ() + 0.75)
-    end)
+    -- PZ Butter: F6 -- no per-call closure
+    local ok, res = pcall(seesCheck, api, o)
     if ok then return res end
     return true
 end
@@ -145,25 +149,33 @@ local function isStillThere(o)
     return false
 end
 
+local function getTimeOfDay() return GameTime.getInstance():getTimeOfDay() end
 -- ---------------------------------------------------------------- what time does this clock show?
+local function conv(v) return tonumber(tostring(v)) end
 local function toNum(v)
     if type(v) == "number" then return v end
     if v ~= nil then
-        local n = nil
-        pcall(function() n = tonumber(tostring(v)) end)
-        return n
+        -- PZ Butter: F7 -- no per-call closure
+        local ok, n = pcall(conv, v)
+        if ok then return n end
+        return nil
     end
     return nil
 end
 
 -- the same test the game uses for its own clock hands: inside a building with the grid on, or a generator powering the square
+-- PZ Butter: F7 -- named probes (no per-call closures)
+local function insideCheck(sq) return sq:isInARoom() or sq:getBuilding() ~= nil end
+local function gridCheck(o) return o:hasGridPower() end
+local function genCheck(sq) return sq:haveElectricity() end
 local function powered(o)
     local sq = o:getSquare()
     if not sq then return false end
     local inside, grid, gen = false, false, false
-    pcall(function() inside = sq:isInARoom() or sq:getBuilding() ~= nil end)
-    pcall(function() grid = o:hasGridPower() end)
-    pcall(function() gen = sq:haveElectricity() end)
+    -- PZ Butter: F7 -- named probes, no per-call closures
+    local oki, iv = pcall(insideCheck, sq); if oki then inside = iv end
+    local okg, gv = pcall(gridCheck, o); if okg then grid = gv end
+    local oke, ev = pcall(genCheck, sq); if oke then gen = ev end
     return (inside and grid) or gen
 end
 
@@ -209,7 +221,7 @@ local function clean(o)
     end
     local md = o:getModData()
     if md.lpClkAtt then
-        pcall(function() o:RemoveAttachedAnims() end)
+        pcall(o.RemoveAttachedAnims, o)
         md.lpClkAtt = nil
     end
 end
@@ -334,9 +346,9 @@ local function update()
     local st = viewState()
     local iso = (st == false)
     local now = nil
-    pcall(function() now = getTimestampMs() end)
+    local okn, n = pcall(getTimestampMs); if okn then now = n end
     local tod = nil
-    pcall(function() tod = GameTime.getInstance():getTimeOfDay() end)
+    local okt, t = pcall(getTimeOfDay); if okt then tod = t end
     if not now or not tod then return end
     for o, s in pairs(tracked) do
         if o:getSquare() == nil or not isStillThere(o) then
