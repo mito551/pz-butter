@@ -296,9 +296,10 @@ final class WeatherTest {
     static void fogMaskRewrite() {
         var cl = ClassLoader.getSystemClassLoader();
         byte[] f = BakeRewrites.fogMask(FastTest.bytes("zombie/iso/weather/fog/ImprovedFog.class"), cl);
-        assert f != null && ZombieMemoTest.verified(f);
+        assert f != null : "the span is not found exactly once";
+        assert ZombieMemoTest.verified(f) : "the rewritten renderRowsBehind does not verify";
         byte[] c = BakeRewrites.fogMaskClear(FastTest.bytes("zombie/iso/fboRenderChunk/FBORenderLevels.class"), cl);
-        assert c != null && ZombieMemoTest.verified(c);
+        assert c != null && ZombieMemoTest.verified(c) : "fogMaskClear";
         assert BakeRewrites.fogMask(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null;
     }
 

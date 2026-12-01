@@ -1490,7 +1490,7 @@ final class UiRetainTest {
                 rig.frame(p);
                 drag(rig, now, p, 30.0);   // everything fresh once: learns
                 assert rig.count(p) == 2 && rig.count(follows) == 2 && rig.count(pinned) == 2;
-                int moved = UiRetain.statMoved;
+                long moved = UiRetain.statMoved;
                 drag(rig, now, p, 50.0);
                 assert rig.count(p) == 2 && rig.count(follows) == 2 : "the window and the child that follows it are replayed shifted";
                 assert rig.count(pinned) == 3 : "a child that does not move with the window renders fresh";

@@ -21,7 +21,7 @@ final class BakeRewrites {
             if (!m.thisClass().asInternalName().equals(cls)) return null;
             return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
                 x -> x.methodName().equalsString(method) && x.methodType().equalsString(desc), ct));
-        } catch (Throwable t) {
+        } catch (Throwable t) { if (System.getProperty("pzb.dbg") != null) t.printStackTrace();
             return null;
         }
     }
@@ -325,12 +325,12 @@ final class BakeRewrites {
     }
 
     /**
-     * fogMaskCache, ImprovedFog.renderRowsBehind: the span "chunkMap.getGridSquare(x, y, zLayer) .. covers (local 7)" becomes
+     * fogMaskCache, ImprovedFog.renderRowsBehind: the span "chunkMap.getGridSquare(x, y, zLayer) .. covers (local 7, the check's last store)" becomes
      * FogMask.covers(chunkMap, x, y, zLayer). The square (local 2) is not read after the span. Null unless the span is exactly there once.
      */
     static byte[] fogMask(byte[] cf, ClassLoader loader) {
         ClassDesc fog = ClassDesc.of("zombie.iso.weather.fog.ImprovedFog"), map = ClassDesc.of("zombie.iso.IsoChunkMap");
-        int[] state = {0, 0};   // 0 before the span, 1 inside it; spans replaced
+        int[] state = {0, 0, 0};   // 0 before the span, 1 inside it; spans replaced; stores of local 7 seen in the span
         CodeTransform ct = (cb, e) -> {
             if (state[0] == 0 && e instanceof java.lang.classfile.instruction.FieldInstruction f && f.opcode() == java.lang.classfile.Opcode.GETSTATIC
                     && f.name().equalsString("chunkMap")) {
@@ -338,7 +338,13 @@ final class BakeRewrites {
                 return;
             }
             if (state[0] == 1) {
-                if (e instanceof java.lang.classfile.instruction.StoreInstruction s && s.slot() == 7) {
+                if (e instanceof java.lang.classfile.instruction.LabelTarget || e instanceof java.lang.classfile.instruction.LineNumber
+                    || e instanceof java.lang.classfile.instruction.LocalVariable || e instanceof java.lang.classfile.instruction.LocalVariableType) {
+                    cb.with(e);   // debug tables point at the span's labels; keep them
+                    return;
+                }
+                if (e instanceof java.lang.classfile.instruction.StoreInstruction s && s.slot() == 7 && ++state[2] == 2) {   // the second store: "iconst_0, istore 7" ends the null / room check
+                    state[2] = 0;
                     cb.getstatic(fog, "chunkMap", map);
                     cb.iload(5);
                     cb.iload(6);

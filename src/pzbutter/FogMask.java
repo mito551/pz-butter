@@ -41,7 +41,7 @@ public final class FogMask {
                 return cached(map, x, y, z, FrameClock.frameNo, STOCK);
             } catch (Throwable t) {
                 broken = true;
-                System.out.println("[PZButter] fogMaskCache off: " + t);
+                Log.say("fogMaskCache off: " + t);
             }
         }
         return STOCK.covers(map, x, y, z);
