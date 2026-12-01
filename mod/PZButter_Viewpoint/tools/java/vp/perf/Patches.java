@@ -49,6 +49,7 @@ public final class Patches {
             try { LuaGate.frame(); } catch (Throwable t) { LuaGate.gate.fail(t); }
             try { VpQuality.frame(); } catch (Throwable t) { VpQuality.gate.off("cannot start or run: " + t); }
             try { Ladders.frame(); } catch (Throwable t) { Ladders.gate.fail(t); }
+            try { PoolCaps.onTick(); } catch (Throwable t) { PoolCaps.gate.fail(t); }
         }
     }
 
@@ -106,6 +107,7 @@ public final class Patches {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter() {
             FboRelease.reset();
+            try { PoolCaps.reset(); } catch (Throwable t) { PoolCaps.gate.fail(t); }
             try { return KeepChunks.skipClear(); } catch (Throwable t) { KeepChunks.gate.fail(t); return false; }
         }
     }
@@ -534,6 +536,15 @@ public final class Patches {
         @Patch.OnExit
         public static void exit(@net.bytebuddy.asm.Advice.Return(readOnly = false) long ret) {
             try { ret = ShellPack.onCacheKey(ret); } catch (Throwable t) { ShellPack.gate.fail(t); }
+        }
+    }
+
+    /** WallArray.most (wallGrowth): mostLayers raised to the wall cap's layer count. */
+    @Patch(className = "viewpoint.render.WallArray", methodName = "most")
+    public static class MostExit {
+        @Patch.OnExit
+        public static void exit(@net.bytebuddy.asm.Advice.Return(readOnly = false) int ret) {
+            try { ret = PoolCaps.onMost(ret); } catch (Throwable t) { PoolCaps.wallGate.fail(t); }
         }
     }
 }
