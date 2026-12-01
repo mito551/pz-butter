@@ -26,6 +26,7 @@ if [ "${1:-}" = "test" ]; then
   java -ea -cp "$TEST_OUT:$OUT:$CP" vp.perf.DynResTest
     java -ea -cp "$TEST_OUT:$OUT:$CP" vp.perf.ModelCacheFilesTest
     java -ea -cp "$TEST_OUT:$OUT:$CP" vp.perf.ArtBuildTest
+    java -ea -cp "$TEST_OUT:$OUT:$CP" vp.perf.LodsTest
     # the shader edit against the installed Viewpoint's own loader (nothing from the jar is kept)
     VP_JAR="${VP_JAR:-$(find "$HOME/.local/share/Steam/steamapps/workshop/content/108600/3809306528" -name Viewpoint.jar 2>/dev/null | head -1)}"
     if [ -n "$VP_JAR" ]; then
