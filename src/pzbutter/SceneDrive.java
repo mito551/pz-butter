@@ -223,7 +223,7 @@ public final class SceneDrive implements SceneDriver.Action {
             zombie.core.physics.CarController c = v.getController();
             if (c == null || c.clientControls == null) return ", controller null";
             zombie.core.physics.CarController.ClientControls k = c.clientControls;
-            return ", clientControls forward " + k.forward + " backward " + k.backward + " brake " + k.brake + " forceBrake " + k.forceBrake + " steering " + k.steering;
+            return ", clientControls forward " + k.forward + " backward " + k.backward + " brake " + k.brake + " forceBrake " + k.forceBrake + " steering " + k.steering + ", gasPedal " + c.isGasPedalPressed() + ", engineForce " + c.engineForce + ", brakingForce " + c.brakingForce + ", isBraking " + v.isBraking() + ", mass " + v.getMass();
         } catch (Throwable t) { return ", controls: " + t; }
     }
 
