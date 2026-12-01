@@ -238,14 +238,6 @@ public final class SceneDriver {
         // invincible alone did not keep the player alive: the S4 and S8 walks ended "player dead" about 50 s in (2026-11-17), so god mode
         // too; the two-argument form sets it without the role capability a single-player game may lack
         try { p.setGodMod(true, true); } catch (Throwable t) { Log.say("devScene: god mode " + t); }
-        if (!p.isGodMod()) {
-            // PlayerCheats.set(type, bool) is a no-op unless Core.debug or a client/server (isCheatAllowed), so a plain single-player run
-            // never got god mode ("god mode false" in every log, the player died in S3/S4/S5/S6 with zombies); add it to the set directly
-            java.lang.reflect.Field cf = zombie.characters.PlayerCheats.class.getDeclaredField("cheats");
-            cf.setAccessible(true);
-            @SuppressWarnings("unchecked") java.util.EnumSet<zombie.characters.CheatType> set = (java.util.EnumSet<zombie.characters.CheatType>) cf.get(p.getCheats());
-            set.add(zombie.characters.CheatType.GOD_MODE);
-        }
         Log.say("devScene: player invincible " + p.isInvincible() + ", god mode " + p.isGodMod());
     }
 
