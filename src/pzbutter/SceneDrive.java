@@ -48,6 +48,14 @@ public final class SceneDrive implements SceneDriver.Action {
         public Object spawn(zombie.characters.IsoPlayer player, int targetKmh) { return vehicle; }
         public boolean inWorld(Object vehicle) { return inWorldOk; }
         public boolean alive(Object vehicle) { return inWorldOk; }
+        /** A car is about 2 x 5 tiles: the 5 x 5 squares around the spot must be outdoors, in no room and free (2026-12-01: S5's car was spawned inside a house, wedged in the walls). */
+        private static boolean clearOutdoors(zombie.iso.IsoCell cell, int x, int y, int z) {
+            for (int dx = -2; dx <= 2; dx++) for (int dy = -2; dy <= 2; dy++) {
+                zombie.iso.IsoGridSquare q = cell.getGridSquare(x + dx, y + dy, z);
+                if (q == null || !q.isOutside() || q.getRoom() != null || !q.isFree(false)) return false;
+            }
+            return true;
+        }
         public boolean enter(Object vehicle, zombie.characters.IsoPlayer player) { return enterOk; }
         public void hotwire(Object vehicle) { }
         public boolean startEngine(Object vehicle) { return engineOk; }
@@ -238,22 +246,22 @@ public final class SceneDrive implements SceneDriver.Action {
                 zombie.iso.IsoDirections[] dirs = {facing, zombie.iso.IsoDirections.N, zombie.iso.IsoDirections.NE, zombie.iso.IsoDirections.E,
                     zombie.iso.IsoDirections.SE, zombie.iso.IsoDirections.S, zombie.iso.IsoDirections.SW, zombie.iso.IsoDirections.W, zombie.iso.IsoDirections.NW};
                 int tries = 0;
-                for (int dist = 3; dist <= 10; dist++) {
+                for (int dist = 3; dist <= 40; dist++) {
                     for (zombie.iso.IsoDirections d : dirs) {
                         if (d.dx() == 0 && d.dy() == 0) continue;
                         zombie.iso.IsoGridSquare sq = cell.getGridSquare(sx + d.dx() * dist, sy + d.dy() * dist, sz);
-                        if (sq == null) continue;
+                        if (sq == null || !clearOutdoors(cell, sx + d.dx() * dist, sy + d.dy() * dist, sz)) continue;
                         tries++;
                         zombie.vehicles.BaseVehicle v = zombie.Lua.LuaManager.GlobalObject.addVehicleDebug(car, d, null, sq);
                         if (v == null || CHUNK == null || CHUNK.get(v) == null) continue;
                         // a debug spawn has random missing parts (the seat, the battery...); the game's Trailer3 scenarios repair() it
                         v.repair();
                         watched = v;
-                        Log.say("devScene drive: " + car + " placed " + dist + " tiles " + d + " of the player after " + tries + " tries");
+                        Log.say("devScene drive: " + car + " placed " + dist + " tiles " + d + " of the player after " + tries + " tries, square outdoors " + (v.getSquare() == null ? "?" : v.getSquare().isOutside() + " room " + v.getSquare().getRoom()));
                         return v;
                     }
                 }
-                Log.say("devScene drive: no free spot for " + car + " within 10 tiles (" + tries + " tries)");
+                Log.say("devScene drive: no free outdoor spot for " + car + " within 40 tiles (" + tries + " tries)");
                 return null;
             } catch (Throwable t) { Log.say("devScene drive: spawn: " + t); SceneDriver.guard.fail(t); return null; }
         }
