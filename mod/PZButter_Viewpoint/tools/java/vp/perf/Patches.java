@@ -264,4 +264,37 @@ public final class Patches {
         @Patch.OnExit(onThrowable = Throwable.class)
         public static void exit() { try { Pacing.onFarExit(); } catch (Throwable t) { Pacing.gate.fail(t); } }
     }
+
+    /** Outlines (held): far outline alphas are negated through the pass and restored exactly on exit. */
+    @Patch(className = "viewpoint.render.ModelPass", methodName = "outlines")
+    public static class OutlinePrune {
+        @Patch.OnEnter
+        public static void enter(@Patch.This Object pass, @Patch.Argument(0) Object fc) {
+            try { Outlines.onOutlines(pass, fc); } catch (Throwable t) { Outlines.pruneGate.fail(t); }
+        }
+
+        @Patch.OnExit(onThrowable = Throwable.class)
+        public static void exit() { try { Outlines.afterOutlines(); } catch (Throwable t) { Outlines.pruneGate.fail(t); } }
+    }
+
+    /** Outlines (held): a silhouette group whose every candidate lies outside the frustum draws nothing. */
+    @Patch(className = "viewpoint.render.ModelPass", methodName = "silhouettes")
+    public static class SilhouetteSkip {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.Argument(0) Object fc, @Patch.Argument(1) Object draws,
+                                    @Patch.Argument(2) int first, @Patch.Argument(3) int end) {
+            try { return Outlines.skipSilhouettes(fc, draws, first, end); } catch (Throwable t) { Outlines.silhouetteGate.fail(t); return false; }
+        }
+    }
+
+    /** Outlines (held): the outline target renders at half size on the two weakest GPU tiers. */
+    @Patch(className = "viewpoint.render.TargetOutline", methodName = "ensure")
+    public static class OutlineHalf {
+        @Patch.OnEnter
+        public static void enter(@Patch.Argument(value = 0, readOnly = false) int w,
+                                 @Patch.Argument(value = 1, readOnly = false) int h) {
+            try { int[] r = Outlines.onEnsure(w, h); if (r != null) { w = r[0]; h = r[1]; } }
+            catch (Throwable t) { Outlines.halfGate.fail(t); }
+        }
+    }
 }
