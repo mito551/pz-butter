@@ -12,6 +12,7 @@ CP="$PZ_GAME/projectzomboid.jar:$PZ_GAME/ZombieBuddy.jar"   # Viewpoint is patch
 rm -rf "$OUT"
 mkdir -p "$OUT" "$JAR_DIR"
 javac --release 25 -cp "$CP" -d "$OUT" $(find "$SRC/vp" -name '*.java' | sort)
+mkdir -p "$OUT/vp/perf" && cp "$SRC/vp/perf/"*.comp "$OUT/vp/perf/"
 
 if [ "${1:-}" = "test" ]; then
     TEST_OUT="$MOD_DIR/tools/.test_classes"
@@ -36,6 +37,7 @@ if [ "${1:-}" = "test" ]; then
         java -ea -cp "$TEST_OUT:$OUT:$CP:$VP_JAR" vp.perf.PackPumpTest
         java -ea -cp "$TEST_OUT:$OUT:$CP:$VP_JAR" vp.perf.PoolCapsTest
         java -ea -cp "$TEST_OUT:$OUT:$CP:$VP_JAR" vp.perf.ShellPackTest
+        java -ea -cp "$TEST_OUT:$OUT:$CP:$VP_JAR" vp.perf.GpuCullTest
         java -ea -cp "$TEST_OUT:$OUT:$CP:$VP_JAR" PackLampJarTest
         java -ea -cp "$TEST_OUT:$OUT:$CP:$VP_JAR" VpCharactersTest
         java -ea -Djdk.attach.allowAttachSelf=true -XX:+EnableDynamicAgentLoading --sun-misc-unsafe-memory-access=allow -cp "$TEST_OUT:$OUT:$CP:$VP_JAR" ViewpointJarTest | grep -v '^\[ZB\]'

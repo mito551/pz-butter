@@ -1,0 +1,411 @@
+package vp.perf;
+
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
+import java.lang.invoke.VarHandle;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.charset.StandardCharsets;
+
+/** G6 gpuCull — compute-shader culling/LOD over pack indirect draw commands (held). */
+public final class GpuCull {
+  private GpuCull() {}
+
+  public static final Gate gate = Gate.gap("gpuCull");
+  static final boolean DEBUG = System.getProperty("pzbutter.vp.gpuCullDebug") != null;
+
+  private static final float[] L0 = {8f, 11.5f, 15f, 18.5f, 22f};
+  private static final float[] L1 = {16f, 24f, 32f, 40f, 48f};
+  private static final float[] SH = {14f, 22.5f, 31f, 39.5f, 48f};
+  private static final float[] MC = {0.85f, 0.6875f, 0.525f, 0.3625f, 0.2f};
+  private static final float[] RA = {0.018f, 0.015f, 0.012f, 0.009f, 0.006f};
+
+  public record Dist(float lod0, float lod1, float shadow, float minCaster, float ratio) {}
+
+  public static Dist dist(int gpuTier, float gpuScale) {
+    int t = Math.max(0, Math.min(4, gpuTier));
+    float s = Math.max(0f, Math.min(1f, gpuScale));
+    return new Dist(mix(t, L0, s), mix(t, L1, s), mix(t, SH, s), mix(t, MC, s), mix(t, RA, s));
+  }
+
+  // gpuScale 0 = the tier-0 (weakest GPU) values, 1 = this tier's own values
+  private static float mix(int t, float[] a, float s) {
+    return a[t] + (a[0] - a[t]) * (1f - s);
+  }
+
+  public static int passKind(String programName) {
+    if (programName == null) return -1;
+    if (programName.contains("shadow")) return 2;
+    if (programName.contains("outline") || programName.contains("mask")) return 1;
+    return 0;
+  }
+
+  public static float[] union(float[][] instanceAabbs) {
+    float[] out = {Float.MAX_VALUE, Float.MAX_VALUE, Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE};
+    for (float[] b : instanceAabbs) {
+      for (int i = 0; i < 3; i++) out[i] = Math.min(out[i], b[i]);
+      for (int i = 3; i < 6; i++) out[i] = Math.max(out[i], b[i]);
+    }
+    return out;
+  }
+
+  /** Gribb-Hartmann planes from a column-major view-projection: left,right,bottom,top,near,far.
+   * Negated so the inside half-space is a*x+b*y+c*z+d <= 0 — the convention cullOrLod tests against. */
+  public static float[] planes(float[] m) {
+    float[] p = new float[24];
+    plane(p, 0, -(m[0] + m[3]), -(m[4] + m[7]), -(m[8] + m[11]), -(m[12] + m[15]));
+    plane(p, 1, -(m[3] - m[0]), -(m[7] - m[4]), -(m[11] - m[8]), -(m[15] - m[12]));
+    plane(p, 2, -(m[1] + m[3]), -(m[5] + m[7]), -(m[9] + m[11]), -(m[13] + m[15]));
+    plane(p, 3, -(m[3] - m[1]), -(m[7] - m[5]), -(m[11] - m[9]), -(m[15] - m[13]));
+    plane(p, 4, -(m[2] + m[3]), -(m[6] + m[7]), -(m[10] + m[11]), -(m[14] + m[15]));
+    plane(p, 5, -(m[3] - m[2]), -(m[7] - m[6]), -(m[11] - m[10]), -(m[15] - m[14]));
+    return p;
+  }
+
+  private static void plane(float[] p, int i, float a, float b, float c, float d) {
+    float len = (float) Math.sqrt(a * a + b * b + c * c);
+    p[i * 4] = a / len;
+    p[i * 4 + 1] = b / len;
+    p[i * 4 + 2] = c / len;
+    p[i * 4 + 3] = d / len;
+  }
+
+  /** -1 culled, else LOD 0..2. */
+  public static int cullOrLod(float[] aabb6, float[] planes24, float[] eye3, Dist d, int kind, int modelFlags) {
+    if (outsideAny(aabb6, planes24, kind)) return -1;
+    float cx = Math.max(aabb6[0], Math.min(eye3[0], aabb6[3])) - eye3[0];
+    float cy = Math.max(aabb6[1], Math.min(eye3[1], aabb6[4])) - eye3[1];
+    float cz = Math.max(aabb6[2], Math.min(eye3[2], aabb6[5])) - eye3[2];
+    float dist = (float) Math.sqrt(cx * cx + cy * cy + cz * cz);
+    float size = Math.max(aabb6[3] - aabb6[0], Math.max(aabb6[4] - aabb6[1], aabb6[5] - aabb6[2]));
+    boolean thin = (modelFlags & 2) != 0;
+    boolean emissive = (modelFlags & 4) != 0;
+    if (kind == 2) {
+      if (dist > d.shadow()) return -1;
+      if (!thin && size < d.minCaster()) return -1;
+      return dist <= 0.75f * d.lod0() ? 1 : 2;
+    }
+    float l0 = thin ? d.lod0() * 1.25f : d.lod0();
+    float l1 = thin ? d.lod1() * 1.25f : d.lod1();
+    if (dist > l1 && !thin && !emissive && size < 0.85f && size < dist * d.ratio()) return -1;
+    if (kind == 1 && dist > Math.max(0.75f * d.lod1(), 18f) && size < 0.7f && size < dist * Math.max(d.ratio(), 0.010f)) return -1;
+    return dist <= l0 ? 0 : dist <= l1 ? 1 : 2;
+  }
+
+  /** Reject when the padded box lies beyond any plane's inside half-space (inside = a*x+b*y+c*z+d <= 0). */
+  private static boolean outsideAny(float[] aabb6, float[] planes24, int kind) {
+    float x0 = aabb6[0] - 0.5f, y0 = aabb6[1] - 2.5f, z0 = aabb6[2] - 0.5f;
+    float x1 = aabb6[3] + 0.5f, y1 = aabb6[4] + 2.5f, z1 = aabb6[5] + 0.5f;
+    for (int p = 0; p < 6; p++) {
+      if (kind == 2 && p == 4) continue;
+      float a = planes24[p * 4], b = planes24[p * 4 + 1], c = planes24[p * 4 + 2], d = planes24[p * 4 + 3];
+      float x = a > 0 ? x0 : x1, y = b > 0 ? y0 : y1, z = c > 0 ? z0 : z1;
+      if (a * x + b * y + c * z + d > 0) return true;
+    }
+    return false;
+  }
+
+  // ---------------------------------------------------------------- hook side
+
+  private static final int VALID = 1 << 31;
+  private static boolean bound;
+  private static Class<?> gl11, gl20, gl30, gl43;
+  private static Class<?> modelClass, packDraws, frameStream, meshArena, glProgramClass;
+  private static MethodHandle stateMH, boundsMH, getMH, bufferMH, byIndexGetter;
+  private static VarHandle firstIndexVH, indicesVH, firstVertexVH, runCountVH, vertexBufferVH, nameVH, idVH;
+
+  private static MethodHandle createShader, shaderSource, compileShader, getShaderi, shaderLog;
+  private static MethodHandle createProgram, attachShader, linkProgram, getProgrami, programLog, deleteShader;
+  private static MethodHandle getUniformLoc, getUniformfv, useProgram, getIntegerv, getError;
+  private static MethodHandle uniform1i, uniform1f, uniform3f, uniform4fv;
+  private static MethodHandle genBuffers, bindBuffer, bufferData, bufferSubData;
+  private static MethodHandle bindBufferBase, bindBufferRange, dispatchCompute, memoryBarrier;
+
+  private static int prog;             // our compute program
+  private static int tableBuf;         // per-model SSBO
+  private static int[] table = new int[0];
+  private static int tableModels;
+  private static boolean dirty;
+  private static ByteBuffer tableBytes;
+  private static int dispatches;
+  private static float[] lastEye;
+
+  /** Fills our per-model table entry: one mesh serves all three LODs (G8 registers real LODs in Task 22). */
+  public static synchronized void registerOneLod(int model, int firstIndex, int indexCount, int baseVertex, float[] aabb6) {
+    if (model < 0) return;
+    if (model >= tableModels) {
+      int[] bigger = new int[(model + 1) * 20];
+      System.arraycopy(table, 0, bigger, 0, table.length);
+      table = bigger;
+      tableModels = model + 1;
+    }
+    int s = model * 20;
+    for (int i = 0; i < 3; i++) {
+      table[s + i * 3] = firstIndex;
+      table[s + i * 3 + 1] = indexCount;
+      table[s + i * 3 + 2] = baseVertex;
+    }
+    table[s + 9] = VALID; // flags 0 for now: alpha-cutout/thin/emissive arrive with G8
+    for (int i = 0; i < 3; i++) {
+      table[s + 10 + i] = Float.floatToRawIntBits(aabb6[i]);
+      table[s + 13 + i] = Float.floatToRawIntBits(aabb6[i + 3]);
+    }
+    table[s + 18] = firstIndex; // re-registration marker
+    dirty = true;
+  }
+
+  public static synchronized void bind() {
+    if (bound) return;
+    try {
+      try {
+        gl11 = Gate.cls("org.lwjgl.opengl.GL11");
+        gl20 = Gate.cls("org.lwjgl.opengl.GL20");
+        gl30 = Gate.cls("org.lwjgl.opengl.GL30");
+        gl43 = Gate.cls("org.lwjgl.opengl.GL43");
+      } catch (ClassNotFoundException e) {
+        gate.off("needs GL 4.3");
+        return;
+      }
+      modelClass = Gate.cls("viewpoint.render.PackModel");
+      packDraws = Gate.cls("viewpoint.render.PackDraws");
+      frameStream = Gate.cls("viewpoint.render.FrameStream");
+      meshArena = Gate.cls("viewpoint.render.MeshArena");
+      glProgramClass = Gate.cls("viewpoint.platform.GlProgram");
+      Class<?> packModels = Gate.cls("viewpoint.render.PackModels");
+      var pub = MethodHandles.publicLookup();
+      var priv = MethodHandles.privateLookupIn(packModels, pub);
+      stateMH = pub.unreflect(modelClass.getMethod("state"));
+      boundsMH = pub.unreflect(modelClass.getMethod("bounds"));
+      firstIndexVH = Gate.field(modelClass, "firstIndex", int.class);
+      indicesVH = Gate.field(modelClass, "indices", int.class);
+      firstVertexVH = Gate.field(modelClass, "firstVertex", int.class);
+      runCountVH = Gate.staticField(packDraws, "runCount", int.class);
+      vertexBufferVH = Gate.staticField(meshArena, "vertexBuffer", int.class);
+      nameVH = Gate.field(glProgramClass, "name", String.class);
+      idVH = Gate.field(glProgramClass, "id", int.class);
+      bufferMH = priv.findStatic(frameStream, "buffer", MethodType.methodType(int.class));
+      byIndexGetter = priv.findStaticGetter(packModels, "byIndex", modelClass.arrayType());
+      getMH = pub.unreflect(packModels.getMethod("get", int.class));
+
+      getError = gl(gl11, "glGetError");
+      getIntegerv = gl(gl11, "glGetIntegerv", int.class, int[].class);
+      getUniformLoc = gl(gl20, "glGetUniformLocation", int.class, CharSequence.class);
+      getUniformfv = gl(gl20, "glGetUniformfv", int.class, int.class, float[].class);
+      useProgram = gl(gl20, "glUseProgram", int.class);
+      uniform1i = gl(gl20, "glUniform1i", int.class, int.class);
+      uniform1f = gl(gl20, "glUniform1f", int.class, float.class);
+      uniform3f = gl(gl20, "glUniform3f", int.class, float.class, float.class, float.class);
+      uniform4fv = gl(gl20, "glUniform4fv", int.class, float[].class);
+      createShader = gl(gl20, "glCreateShader", int.class);
+      shaderSource = gl(gl20, "glShaderSource", int.class, CharSequence.class);
+      compileShader = gl(gl20, "glCompileShader", int.class);
+      getShaderi = gl(gl20, "glGetShaderi", int.class, int.class);
+      shaderLog = gl(gl20, "glGetShaderInfoLog", int.class, int.class);
+      createProgram = gl(gl20, "glCreateProgram");
+      attachShader = gl(gl20, "glAttachShader", int.class, int.class);
+      linkProgram = gl(gl20, "glLinkProgram", int.class);
+      getProgrami = gl(gl20, "glGetProgrami", int.class, int.class);
+      programLog = gl(gl20, "glGetProgramInfoLog", int.class, int.class);
+      deleteShader = gl(gl20, "glDeleteShader", int.class);
+      genBuffers = gl(gl11, "glGenBuffers");
+      bindBuffer = gl(gl11, "glBindBuffer", int.class, int.class);
+      bufferData = gl(gl11, "glBufferData", int.class, long.class, int.class);
+      bufferSubData = gl(gl11, "glBufferSubData", int.class, long.class, ByteBuffer.class);
+      bindBufferBase = gl(gl30, "glBindBufferBase", int.class, int.class, int.class);
+      bindBufferRange = gl(gl30, "glBindBufferRange", int.class, int.class, int.class, long.class, long.class);
+      dispatchCompute = gl(gl43, "glDispatchCompute", int.class, int.class, int.class);
+      memoryBarrier = gl(gl43, "glMemoryBarrier", int.class);
+      bound = true;
+    } catch (Throwable t) {
+      gate.off("cannot bind: " + t);
+    }
+  }
+
+  private static MethodHandle gl(Class<?> c, String name, Class<?>... params) throws Exception {
+    return MethodHandles.publicLookup().unreflect(c.getMethod(name, params));
+  }
+
+  private static void ensureBound() {
+    if (!bound) bind();
+  }
+
+  /** Rides PackDraws.multiDraw: cull/LOD this pass's commands on the GPU before the draws. */
+  public static void onMultiDraw(Object program, long runOffset, long cmdOffset) {
+    if (!gate.on) return;
+    ensureBound();
+    if (!bound || !gate.on) return;
+    try {
+      int kind = passKind((String) nameVH.get(program));
+      if (kind < 0) return;
+      int progId = (int) idVH.get(program);
+      if (progId == 0) return;
+      int commands = (int) runCountVH.get();
+      if (commands <= 0) return;
+
+      registerModels();
+
+      // frustum planes from the program's own uViewProjection
+      int loc = (int) getUniformLoc.invoke(progId, "uViewProjection");
+      if (loc < 0) return;
+      float[] vp = new float[16];
+      getUniformfv.invoke(progId, loc, vp);
+      float[] planeArr = planes(vp);
+
+      // eye: latched from non-shadow passes
+      if (kind != 2) {
+        int eyeLoc = (int) getUniformLoc.invoke(progId, "uEye");
+        if (eyeLoc >= 0) {
+          float[] e = new float[3];
+          getUniformfv.invoke(progId, eyeLoc, e);
+          lastEye = e;
+        }
+      }
+      float[] eye = lastEye;
+      if (eye == null) return;
+
+      Dist d = dist(Tiers.gpu(), Ladders.gpuScale());
+      ensureProgram();
+      if (!gate.on || prog == 0) return;
+
+      int fb = (int) bufferMH.invoke();
+      int vb = (int) vertexBufferVH.get();
+      if (fb == 0 || vb == 0) return;
+
+      int[] cur = new int[1];
+      getIntegerv.invoke(0x82B9 /* GL_CURRENT_PROGRAM */, cur);
+      useProgram.invoke(prog);
+      uniform1i.invoke(uniform("uCommands"), commands);
+      uniform1i.invoke(uniform("uModels"), tableModels);
+      uniform1i.invoke(uniform("uKind"), kind);
+      uniform1i.invoke(uniform("uDebug"), DEBUG ? 1 : 0);
+      uniform1f.invoke(uniform("uLod0"), d.lod0());
+      uniform1f.invoke(uniform("uLod1"), d.lod1());
+      uniform1f.invoke(uniform("uShadow"), d.shadow());
+      uniform1f.invoke(uniform("uMinCaster"), d.minCaster());
+      uniform1f.invoke(uniform("uRatio"), d.ratio());
+      uniform3f.invoke(uniform("uEye"), eye[0], eye[1], eye[2]);
+      uniform4fv.invoke(uniform("uPlanes"), planeArr);
+
+      bindBufferRange.invoke(0x90D2 /* GL_SHADER_STORAGE_BUFFER */, 0, fb, runOffset, 16L * commands);
+      bindBufferBase.invoke(0x90D2, 1, tableBuf);
+      bindBufferRange.invoke(0x90D2, 2, fb, cmdOffset, 20L * commands);
+      bindBufferBase.invoke(0x90D2, 3, vb);
+      dispatchCompute.invoke((commands + 63) / 64, 1, 1);
+      memoryBarrier.invoke(0x20 /* GL_COMMAND_BARRIER_BIT */);
+      bindBufferBase.invoke(0x90D2, 0, 0);
+      bindBufferBase.invoke(0x90D2, 1, 0);
+      bindBufferBase.invoke(0x90D2, 2, 0);
+      bindBufferBase.invoke(0x90D2, 3, 0);
+      useProgram.invoke(cur[0]);
+
+      dispatches++;
+      if (dispatches <= 3 || dispatches % 600 == 0) {
+        int err = (int) getError.invoke();
+        if (err != 0) gate.off("gl error 0x" + Integer.toHexString(err));
+      }
+    } catch (Throwable t) {
+      gate.fail(t);
+    }
+  }
+
+  private static int uniform(String name) throws Throwable {
+    return (int) getUniformLoc.invoke(prog, name);
+  }
+
+  /** Registers every resident model lacking a table entry (one mesh, all three LODs). */
+  private static void registerModels() throws Throwable {
+    Object[] byIndex = (Object[]) byIndexGetter.invoke();
+    int n = byIndex == null ? 0 : byIndex.length;
+    if (n > tableModels) {
+      table = new int[n * 20];
+      tableModels = n;
+      dirty = true;
+    }
+    for (int i = 0; i < n; i++) {
+      Object m = byIndex[i];
+      int s = i * 20;
+      if (m == null) {
+        if ((table[s + 9] & VALID) != 0) {
+          table[s + 9] &= ~VALID;
+          dirty = true;
+        }
+        continue;
+      }
+      int fi = (int) firstIndexVH.get(m);
+      int state = (int) stateMH.invoke(m);
+      boolean known = (table[s + 9] & VALID) != 0 && table[s + 18] == fi;
+      if (state != 3) {
+        if ((table[s + 9] & VALID) != 0) {
+          table[s + 9] &= ~VALID;
+          dirty = true;
+        }
+        continue;
+      }
+      if (known) continue;
+      float[] b = (float[]) boundsMH.invoke(m);
+      if (b == null || b.length < 6) {
+        if ((table[s + 9] & VALID) != 0) {
+          table[s + 9] &= ~VALID;
+          dirty = true;
+        }
+        continue;
+      }
+      registerOneLod(i, fi, (int) indicesVH.get(m), (int) firstVertexVH.get(m), b);
+    }
+    if (dirty) uploadTable();
+  }
+
+  private static void uploadTable() throws Throwable {
+    if (tableBuf == 0) tableBuf = (int) genBuffers.invoke();
+    if (tableBytes == null || tableBytes.capacity() < tableModels * 80) {
+      tableBytes = ByteBuffer.allocateDirect(Math.max(80, tableModels * 80)).order(ByteOrder.nativeOrder());
+    }
+    tableBytes.clear();
+    for (int v : table) tableBytes.putInt(v);
+    tableBytes.flip();
+    bindBuffer.invoke(0x90D2, tableBuf);
+    bufferData.invoke(0x90D2, (long) tableModels * 80L, 0x88E8 /* GL_DYNAMIC_DRAW */);
+    bufferSubData.invoke(0x90D2, 0L, tableBytes);
+    bindBuffer.invoke(0x90D2, 0);
+    dirty = false;
+  }
+
+  private static void ensureProgram() {
+    if (prog != 0) return;
+    try {
+      String source = resource();
+      int sh = (int) createShader.invoke(0x91B9 /* GL_COMPUTE_SHADER */);
+      shaderSource.invoke(sh, source);
+      compileShader.invoke(sh);
+      if ((int) getShaderi.invoke(sh, 0x8B81 /* GL_COMPILE_STATUS */) == 0) {
+        gate.off("compute shader: " + (String) shaderLog.invoke(sh, 4096));
+        return;
+      }
+      prog = (int) createProgram.invoke();
+      attachShader.invoke(prog, sh);
+      linkProgram.invoke(prog);
+      if ((int) getProgrami.invoke(prog, 0x8B82 /* GL_LINK_STATUS */) == 0) {
+        gate.off("compute link: " + (String) programLog.invoke(prog, 4096));
+        prog = 0;
+        return;
+      }
+      deleteShader.invoke(sh);
+    } catch (Throwable t) {
+      gate.fail(t);
+    }
+  }
+
+  private static String resource() throws Exception {
+    try (InputStream in = GpuCull.class.getResourceAsStream("/vp/perf/gpucull.comp")) {
+      if (in == null) throw new IllegalStateException("gpucull.comp missing from VPPerf.jar");
+      ByteArrayOutputStream out = new ByteArrayOutputStream();
+      byte[] buf = new byte[4096];
+      int r;
+      while ((r = in.read(buf)) > 0) out.write(buf, 0, r);
+      return new String(out.toByteArray(), StandardCharsets.UTF_8);
+    }
+  }
+}

@@ -566,4 +566,12 @@ public final class Patches {
             try { DynRes.onFitExit(); } catch (Throwable t) { DynRes.gate.fail(t); }
         }
     }
+
+    @Patch(className = "viewpoint.render.PackDraws", methodName = "multiDraw")
+    public static class GpuCullDispatch {
+        @Patch.OnEnter
+        public static void enter(@Patch.Argument(0) Object program, @Patch.Argument(1) long runOffset, @Patch.Argument(2) long cmdOffset) {
+            try { GpuCull.onMultiDraw(program, runOffset, cmdOffset); } catch (Throwable t) { GpuCull.gate.fail(t); }
+        }
+    }
 }
