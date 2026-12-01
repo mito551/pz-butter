@@ -168,7 +168,7 @@ public final class SceneDrive implements SceneDriver.Action {
                         Log.say("devScene drive: car not moving: engine " + v.getEngineState() + " running " + v.isEngineRunning()
                             + ", hotwired " + v.isHotwired() + ", speed " + v.getCurrentSpeedKmHour() + ", player's vehicle is it " + (player != null && player.getVehicle() == v)
                             + ", driver " + (player != null && v.isDriver(player)) + ", keyboard " + v.isKeyboardControlled() + ", keys held " + VirtualKeys.heldCount
-                            + " (forward code " + fwdCode + " held " + VirtualKeys.held(fwdCode) + ")");
+                            + " (forward code " + fwdCode + " held " + VirtualKeys.held(fwdCode) + ")" + heldCodes() + controls(v));
                     SceneDriver.end("car not moving"); return;
                 }
             } catch (Throwable t) { SceneDriver.guard.fail(t); SceneDriver.end("car not moving"); return; }
@@ -209,6 +209,22 @@ public final class SceneDrive implements SceneDriver.Action {
                 driver.holdRight(false);
             }
         } catch (Throwable t) { SceneDriver.guard.fail(t); VirtualKeys.releaseAll(); }
+    }
+
+    /** Which virtual key codes are down, for the "car not moving" diagnosis. */
+    private static String heldCodes() {
+        StringBuilder b = new StringBuilder(", codes held");
+        for (int i = 0; i < 256; i++) if (VirtualKeys.held(i)) b.append(' ').append(i);
+        return b.toString();
+    }
+
+    private static String controls(zombie.vehicles.BaseVehicle v) {
+        try {
+            zombie.core.physics.CarController c = v.getController();
+            if (c == null || c.clientControls == null) return ", controller null";
+            zombie.core.physics.CarController.ClientControls k = c.clientControls;
+            return ", clientControls forward " + k.forward + " backward " + k.backward + " brake " + k.brake + " forceBrake " + k.forceBrake + " steering " + k.steering;
+        } catch (Throwable t) { return ", controls: " + t; }
     }
 
     @Override
