@@ -30,6 +30,7 @@ CD.DOG_REG_TICKS = 1000
 CD.FOLLOW_TICK_INTERVAL = 1000
 CD.COMPANION_TICK_INTERVAL = 5      -- slow lane on ticks 5, 10, 15, ...
 CD.hdSet = {}
+CD.hdDownCount = 1                   -- a downed dog: the srv.hd.down gate passes
 CD.TELEPORT_BRING_TRIES = 4         -- short mirror window so the stride resurfaces in-test
 CD.ownerKey = function() return "k" end
 CD.kennelGlobalGet = function() return nil end
@@ -136,6 +137,7 @@ CD2.pz = function(key, fn, a, b)
 end
 CD2.dogReg = { dogs = { "dog1" } }
 CD2.hdSet = { a = { st = "dormant" } }
+CD2.hdDownCount = 1
 CD2.bringCalls = {}
 CD2.bringActiveOnTeleport = function(p)
     CD2.bringCalls[p.id] = (CD2.bringCalls[p.id] or 0) + 1

@@ -1132,6 +1132,13 @@ end
 -- SKIP: processAnimClears, tickFenceHops, tickFenceSteer, tickFollowSteer, tickFenceLandPush, tickLandGlide, tickCareWatch, tickFallGuard, tickGunGuard, tickCompanionFire, tickDenseSync
 -- NEVER: tickMountedDogs (mounted dogs may be outside the animal list), tickCarriedGuard (carried dogs are found by id), tickNetAuthority (holds must expire), maintainFollowers + maintainCombat + tickFollowStream + tickLandStream (together they drop dogs that left and tell clients to stop streaming them), eachPlayerSlice (its ghost scan finds unregistered dogs), everything on the COMPANION_TICK_INTERVAL beat
 --
+-- Server gate: tickLandStream, tickNetAuthority and tickFollowStream only ever do work on a
+-- dedicated server (each begins `if not isServer() then ... end` and every landStreaming writer
+-- is isServer()-guarded), and GameServer.server is only ever set in the dedicated server's
+-- main(), so in SP they are no-ops anyway; the call sites skip them there. tickHostileDowned is
+-- gated on (CD.hdDownCount or 0) > 0, its own first check, so it is only called while a hostile
+-- dog is actually downed (hdDownCount is maintained by events, never by the tick).
+--
 -- CD-11 tick stride (CD_PerfPatchConfig.tickStride = false switches it off):
 --   bringActiveOnTeleport runs every 4th tick per player, and passes through when the
 --   player's tile changed or a bring can be pending. TELEPORT_BRING_TRIES counts calls,
@@ -1184,7 +1191,7 @@ local function companionTick()
         CD.pz("srv.fencelandpush", CD.tickFenceLandPush)
         CD.pz("srv.landglide", CD.tickLandGlide)
     end
-    CD.pz("srv.landstream", CD.tickLandStream)
+    if isServer() then CD.pz("srv.landstream", CD.tickLandStream) end
     if busy then
         CD.pz("srv.carewatch", CD.tickCareWatch)
         if not strided or (strideN % 2 == 1 and counter < CD.COMPANION_TICK_INTERVAL - 1) then
@@ -1215,10 +1222,10 @@ local function companionTick()
             end
         end
     end
-    CD.pz("srv.hd.down", CD.hdTickDowned)
-    CD.pz("srv.netauth", CD.tickNetAuthority)
+    if (CD.hdDownCount or 0) > 0 then CD.pz("srv.hd.down", CD.hdTickDowned) end
+    if isServer() then CD.pz("srv.netauth", CD.tickNetAuthority) end
     if busy then CD.pz("srv.densesync", CD.tickDenseSync) end
-    CD.pz("srv.followstream", CD.tickFollowStream)
+    if isServer() then CD.pz("srv.followstream", CD.tickFollowStream) end
     CD.pz("srv.companion", CD.eachPlayerSlice, CD.processNearbyDogs, CD.reapPhantomCompanions)
     counter = counter + 1
     if counter < CD.COMPANION_TICK_INTERVAL then
