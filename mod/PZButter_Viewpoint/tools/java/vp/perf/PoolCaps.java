@@ -5,8 +5,6 @@ import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import java.lang.invoke.VarHandle;
 
-import viewpoint.platform.Pool;
-
 /** G7c/G7d: pool caps by hardware tier, wall texture growth, wall array layers. Held: -Dpzbutter.vp.poolCaps=true / -Dpzbutter.vp.wallGrowth=true. Thread: game. */
 public final class PoolCaps {
     private PoolCaps() {}
@@ -55,46 +53,48 @@ public final class PoolCaps {
     }
 
     private static boolean bound;
+    private static Class<?> poolClass;
     private static VarHandle limitVH, raisedVH, nameVH, allVH, wallsVH;
     private static MethodHandle cap, used, chosen;
-    private static Pool walls;
+    private static Object walls;
     private static long[] savedLimit, savedRaised;
     private static boolean applied;
     private static int tick;
 
     public static synchronized void bind() throws ReflectiveOperationException {
         if (bound) return;
+        poolClass = Gate.cls("viewpoint.platform.Pool");
         var lk = MethodHandles.lookup();
         var pub = MethodHandles.publicLookup();
-        limitVH = Gate.field(Pool.class, "limit", long.class);
-        raisedVH = Gate.field(Pool.class, "raised", long.class);
-        nameVH = Gate.field(Pool.class, "name", String.class);
-        allVH = Gate.staticField(Pool.class, "ALL", Pool[].class);
-        wallsVH = Gate.staticField(Pool.class, "WALLS", Pool.class);
-        cap = pub.unreflect(Pool.class.getMethod("cap")).asType(MethodType.methodType(long.class, Object.class));
-        used = pub.unreflect(Pool.class.getMethod("used")).asType(MethodType.methodType(long.class, Object.class));
-        chosen = pub.unreflect(Pool.class.getMethod("chosen")).asType(MethodType.methodType(long.class, Object.class));
-        walls = (Pool) wallsVH.get(null);
+        limitVH = Gate.field(poolClass, "limit", long.class);
+        raisedVH = Gate.field(poolClass, "raised", long.class);
+        nameVH = Gate.field(poolClass, "name", String.class);
+        allVH = Gate.staticField(poolClass, "ALL", poolClass.arrayType());
+        wallsVH = Gate.staticField(poolClass, "WALLS", poolClass);
+        cap = pub.unreflect(poolClass.getMethod("cap")).asType(MethodType.methodType(long.class, Object.class));
+        used = pub.unreflect(poolClass.getMethod("used")).asType(MethodType.methodType(long.class, Object.class));
+        chosen = pub.unreflect(poolClass.getMethod("chosen")).asType(MethodType.methodType(long.class, Object.class));
+        walls = wallsVH.get();
         bound = true;
     }
 
     static void ensureBound() throws ReflectiveOperationException { if (!bound) bind(); }
 
-    static Pool[] all() {
-        try { return (Pool[]) allVH.get(null); }
-        catch (Throwable t) { return new Pool[0]; }
+    static Object[] all() {
+        try { return (Object[]) allVH.get(); }
+        catch (Throwable t) { return new Object[0]; }
     }
 
-    static long limitOf(Pool p) { try { return (long) limitVH.get(p); } catch (Throwable t) { return -1; } }
-    static long raisedOf(Pool p) { try { return (long) raisedVH.get(p); } catch (Throwable t) { return -1; } }
-    static long capOf(Pool p) { try { return (long) cap.invokeExact((Object) p); } catch (Throwable t) { return -1; } }
-    static String keyOf(Pool p) { try { return (String) nameVH.get(p); } catch (Throwable t) { return ""; } }
+    static long limitOf(Object p) { try { return (long) limitVH.get(p); } catch (Throwable t) { return -1; } }
+    static long raisedOf(Object p) { try { return (long) raisedVH.get(p); } catch (Throwable t) { return -1; } }
+    static long capOf(Object p) { try { return (long) cap.invokeExact((Object) p); } catch (Throwable t) { return -1; } }
+    static String keyOf(Object p) { try { return (String) nameVH.get(p); } catch (Throwable t) { return ""; } }
 
     public static synchronized void apply() {
         if (!gate.on) return;
         try {
             ensureBound();
-            Pool[] pools = all();
+            Object[] pools = all();
             if (!applied) {
                 savedLimit = new long[pools.length];
                 savedRaised = new long[pools.length];
@@ -115,7 +115,7 @@ public final class PoolCaps {
         catch (Throwable t) { gate.fail(t); }
     }
 
-    private static void set(Pool p, long target) throws Throwable {
+    private static void set(Object p, long target) throws Throwable {
         limitVH.set(p, target);
         raisedVH.set(p, Math.max(0, target - (long) chosen.invokeExact((Object) p)));
     }
@@ -123,7 +123,7 @@ public final class PoolCaps {
     public static synchronized void reset() {
         try {
             if (savedLimit == null) return;
-            Pool[] pools = all();
+            Object[] pools = all();
             for (int i = 0; i < pools.length && i < savedLimit.length; i++) {
                 limitVH.set(pools[i], savedLimit[i]);
                 raisedVH.set(pools[i], savedRaised[i]);
@@ -166,7 +166,7 @@ public final class PoolCaps {
     /** Σ used() over every pool; Task 26's MemoryCare reads it. */
     public static long poolBytes() {
         long total = 0;
-        for (Pool p : all()) {
+        for (Object p : all()) {
             try { total += (long) used.invokeExact((Object) p); }
             catch (Throwable ignored) { }
         }

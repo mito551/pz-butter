@@ -1,7 +1,6 @@
 package vp.perf;
 
 import java.lang.invoke.VarHandle;
-import viewpoint.platform.Pool;
 
 public class PoolCapsTest {
     public static void main(String[] args) throws Exception {
@@ -21,11 +20,11 @@ public class PoolCapsTest {
         try {
             Class.forName("viewpoint.platform.Pool");
             PoolCaps.bind();
-            Pool[] pools = PoolCaps.all();
+            Object[] pools = PoolCaps.all();
             long[][] before = new long[pools.length][];
             for (int i = 0; i < pools.length; i++) before[i] = new long[] { PoolCaps.limitOf(pools[i]), PoolCaps.raisedOf(pools[i]) };
             PoolCaps.apply();
-            for (Pool p : pools) {
+            for (Object p : pools) {
                 long t = PoolCaps.capMib(PoolCaps.keyOf(p), Tiers.ram(), Tiers.vram());
                 if (t > 0) T.check(PoolCaps.capOf(p) == t << 20, "cap applied: " + PoolCaps.keyOf(p));
             }
