@@ -22,6 +22,11 @@ final class Governor {
         int up;
         long holdUntilMs;
         int failedTier = -1;   // the tier a step down left behind: going back needs a clear margin, not a lucky window
+        // qualityVerifySteps: the step down being judged (verifyFrom -1: none), and the park after a useless one
+        boolean verify;
+        int verifyFrom = -1, uselessSteps;
+        double beforeP95, beforeP99;
+        long verifyAtMs, parkedUntilMs;
     }
 
     /**
@@ -35,14 +40,36 @@ final class Governor {
         return 1000.0 / fps;
     }
 
+    /** A step down pays when it cuts p95 by 5 % or p99 by 10 %. */
+    static boolean improved(double beforeP95, double beforeP99, double p95, double p99) {
+        return p95 <= 0.95 * beforeP95 || p99 <= 0.90 * beforeP99;
+    }
+
+    /** Frames in the window the caller reads (FrameWindow.last). */
+    static final int WINDOW_FRAMES = 300;
+
     /** One second's decision: p95 and p99 against the budget, nothing else. Returns the tier to be at (0-5). */
     static int step(State s, double p95, double p99, double budgetMs, long nowMs) {
         if (nowMs < s.holdUntilMs || Double.isNaN(p95)) return s.tier;
         int before = s.tier;
+        if (s.verifyFrom >= 0) {
+            if (nowMs < s.verifyAtMs) return s.tier;   // the window still holds frames from before the step
+            int from = s.verifyFrom;
+            s.verifyFrom = -1;
+            if (improved(s.beforeP95, s.beforeP99, p95, p99)) s.uselessSteps = 0;
+            else {
+                s.parkedUntilMs = nowMs + (++s.uselessSteps >= 2 ? 120_000 : 30_000);
+                s.tier = from;
+                s.down = 0;
+                s.up = 0;
+                s.holdUntilMs = nowMs + HOLD_MS;
+                return s.tier;
+            }
+        }
         if (p95 > 1.18 * budgetMs) {
             s.down++;
             s.up = 0;
-            if (s.tier < TIERS - 1) {
+            if (s.tier < TIERS - 1 && (!s.verify || nowMs >= s.parkedUntilMs)) {
                 if (p95 > 1.25 * budgetMs && !Double.isNaN(p99) && p99 > 2.5 * budgetMs) s.tier = Math.min(TIERS - 1, s.tier + 2);
                 else if (s.down >= 2) s.tier++;
             }
@@ -64,6 +91,12 @@ final class Governor {
             s.down = 0;
             s.up = 0;
             s.holdUntilMs = nowMs + HOLD_MS;
+            if (s.verify && s.tier > before) {
+                s.verifyFrom = before;
+                s.beforeP95 = p95;
+                s.beforeP99 = p99;
+                s.verifyAtMs = nowMs + Math.max(HOLD_MS, (long) (WINDOW_FRAMES * p95));
+            }
         }
         return s.tier;
     }

@@ -29,6 +29,7 @@ public final class Quality {
         guard.on = guard.arm();
         if (!guard.on) return;
         targetFps = Settings.num("qualityTargetFps", 60, 30, 144);
+        state.verify = Settings.flag("qualityVerifySteps");
         scaleBlood = Settings.flag("qualityScaleBlood");
         journal = Dirs.state("quality-baseline.properties");
         game = new CoreGame();
@@ -81,10 +82,16 @@ public final class Quality {
         state.up = 0;
         state.holdUntilMs = 0;
         state.failedTier = -1;
+        state.verifyFrom = -1;
+        state.uselessSteps = 0;
+        state.parkedUntilMs = 0;
         lastTier = 0;
         worldStartMs = nowMs;
         nextRunMs = nowMs + INTERVAL_MS;
     }
+
+    /** The governor currently has the quality lowered (zombieAnimDistantUnderLoad). */
+    static boolean underLoad() { return guard.on && lastTier > 0; }
 
     /** Every frame on the game thread: one compare on the fast path. */
     public static void onFrame() {
@@ -100,7 +107,7 @@ public final class Quality {
     private static void everySecond(long now) {
         if (worldStartMs < 0 || !Governor.shouldRun(guard.on, gamePaused(), hasPlayer(), now - worldStartMs)) return;
         tracker.adopt(game);
-        FrameWindow.Stats fs = FrameWindow.last(300);
+        FrameWindow.Stats fs = FrameWindow.last(Governor.WINDOW_FRAMES);
         if (fs.frames() == 0) return;
         double budget = Governor.budgetMs(targetFps, Caps.refreshHz, capFps());
         int tier = Governor.step(state, fs.p95Ms(), fs.p99Ms(), budget, now);

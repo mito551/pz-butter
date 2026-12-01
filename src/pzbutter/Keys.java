@@ -119,6 +119,8 @@ vehicleSendMs 16 150
 workers 0 15
 zbsKeyCacheHours 0 6
 zombieAnimDistantEvery 1 1000
+zombieAnimDistantFarEvery 1 1000
+zombieAnimDistantFarTiles 0 10000
 zombieAnimDistantTiles 1 10000
 zombieBoneSkipOffscreenEvery 1 1000
 zombieLodFixed3d 0 510
@@ -729,6 +731,14 @@ zoomRebakeBudget 1 1000
         r.key("bodyModelCache", FLAG, "false", CLIENT, false, "bodyModelCache: a character's body model (male, female, skeleton) is kept with the descriptor it was worked out from and reused while that descriptor is the same object and nothing that could change the answer has been written (gender, skeleton flag, the body models' load). Animals and debug sessions are never kept. Off by default.");
         r.key("animBatchAsync", FLAG, "false", CLIENT, false, "animBatchAsync: with animBonesParallel, the bone batch of the postupdate loop is started and the game thread carries on with the frame; the batch is joined at the next frame's postupdate. A game-thread read of a zombie's bones that a worker is still building waits for that zombie only; a zombie no worker has started is computed on the spot. Off by default.");
         r.key("skinPalettePrecompute", FLAG, "false", CLIENT, false, "skinPalettePrecompute: with skinTransformsPrecompute, the worker that computed a model's skin matrices also keeps them as the floats of the matrix palette, stamped with the set's version, and the render preparation copies them in one bulk put instead of 16 single puts per matrix; a set recomputed since gets the stock stores. Same floats. Off by default.");
+        r.free("#\n# Ideas ported from PZViewpointOptimizer (docs/specs/PZViewpointOptimizer.md Part C). All off by default.");
+        r.key("zombieAnimDistantFarTiles", NUM, "0", CLIENT, false, "zombieAnimDistantFarTiles: with zombieAnimDistantSkip, zombies farther than this use zombieAnimDistantFarEvery instead (0 = one tier only).");
+        r.key("zombieAnimDistantFarEvery", NUM, "8", CLIENT, false, "zombieAnimDistantFarEvery: the update interval past zombieAnimDistantFarTiles.");
+        r.key("zombieAnimDistantUnderLoad", FLAG, "false", CLIENT, false, "zombieAnimDistantUnderLoad: while qualityGovernor has the quality lowered, the distant distances move 6 tiles closer (not below 18) and the intervals grow by half.");
+        r.key("zombieAnimDistantChasing", FLAG, "false", CLIENT, false, "zombieAnimDistantChasing: distant zombies that are chasing or thumping may skip too; attacking, hit, highlighted and aimed-at ones never do. You may see far chasers move less smoothly.");
+        r.key("qualityVerifySteps", FLAG, "false", CLIENT, false, "qualityVerifySteps: with qualityGovernor, each step down is judged on the frames that follow it; one that does not cut the slow frames (p95 by 5 % or p99 by 10 %) is undone and no further step is tried for 30 s, then 120 s. A weak first step can then keep the stronger later ones from being reached.");
+        r.key("softHeapAdaptive", FLAG, "false", CLIENT, false, "softHeapAdaptive: moves Java's soft heap limit (SoftMaxHeapSize, used by ZGC and Shenandoah) with loading and with the memory the game keeps in use, never above the maximum heap. A lower limit makes the collector work earlier; it can cost frame time.");
+        r.key("gcForced", FLAG, "false", CLIENT, false, "gcForced: asks Java for a full memory cleanup at the main menu, after a world loads, and when memory is tight. Each one can freeze the game briefly.");
         r.reserved("serverPathfinding", SERVER);
         r.reserved("serverSqliteAsyncSave", SERVER);
         r.reserved("serverUdpBuffers", SERVER);

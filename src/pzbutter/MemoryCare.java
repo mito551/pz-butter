@@ -1,0 +1,181 @@
+package pzbutter;
+
+import java.lang.management.ManagementFactory;
+import java.lang.management.MemoryPoolMXBean;
+import java.lang.management.MemoryType;
+import java.lang.management.MemoryUsage;
+
+/**
+ * softHeapAdaptive and gcForced, ported in behaviour from PZViewpointOptimizer (docs/specs/PZViewpointOptimizer.md B4).
+ * The decisions are pure; once a second the game thread samples the heap, and a forced collection runs on its own thread.
+ * Sizes are MB.
+ */
+public final class MemoryCare {
+    private MemoryCare() {}
+
+    static final Guard softGuard = new Guard("softHeapAdaptive");
+    static final Guard gcGuard = new Guard("gcForced");
+
+    enum Phase { BOOT, LOADED, STEADY }
+
+    // by RAM tier 0..4
+    private static final long[] BOOT = {2048, 2560, 3072, 4096, 5120}, HEADROOM = {512, 640, 768, 1024, 1280},
+        FLOOR = {2048, 2560, 3072, 3584, 4096}, CEIL = {3584, 4608, 6144, 8192, 10240},
+        COMMITTED = {2048, 2600, 3400, 4600, 6144}, GROWTH = {768, 1024, 1536, 2304, 3072}, PHYS_FLOOR = {1500, 2200, 3000, 4000, 5500};
+
+    static final long LOAD_WINDOW_MS = 15_000, WORLD_GC_DELAY_MS = 3_000, MIN_COOLDOWN_MS = 25_000, MAX_COOLDOWN_MS = 120_000,
+        USELESS_COOLDOWN_MS = 600_000, MAX_DEFER_MS = 15_000;
+
+    static int tier(long ramMb) {
+        return ramMb > 36_864 ? 4 : ramMb > 22_500 ? 3 : ramMb > 14_500 ? 2 : ramMb > 10_500 ? 1 : 0;
+    }
+
+    /**
+     * The soft limit wanted now. applied 0: none set yet. A change under 256 MB is not made, and during a stutter the
+     * limit is not lowered unless the machine is short of physical memory.
+     */
+    static long softTargetMb(Phase phase, int tier, long liveMb, long maxMb, boolean stutter, boolean lowPhys, long applied) {
+        long cap = Math.max(1024, maxMb - 256);
+        long want;
+        if (phase == Phase.BOOT) want = Math.min(BOOT[tier], cap);
+        else if (phase == Phase.LOADED) want = Math.min(BOOT[tier] + 1024, cap);
+        else {
+            long low = Math.min(FLOOR[tier], cap), high = Math.max(low, Math.min(CEIL[tier], cap));
+            want = Math.max(low, Math.min(high, Math.round(Math.max(256, liveMb) * 1.45) + HEADROOM[tier]));
+        }
+        if (stutter && !lowPhys && applied > 0 && want < applied) return applied;
+        return applied > 0 && Math.abs(want - applied) < 256 ? applied : want;
+    }
+
+    /** The watchdog's memory between seconds. */
+    static final class Watch {
+        long baseMb, lastGcMs, firstWantedMs, cooldownMs = MIN_COOLDOWN_MS;
+        int useless;
+    }
+
+    /**
+     * True when a forced collection is due. Pressure: a large committed heap that is at least 1024 MB unused, or that grew
+     * well past what the last collection left; or little free physical memory with something to give back. During a
+     * stutter it waits up to 15 s, unless physical memory is short.
+     */
+    static boolean gcDue(Watch w, int tier, long usedMb, long committedMb, long freePhysMb, boolean stutter, long nowMs) {
+        if (w.baseMb == 0 || usedMb < w.baseMb) w.baseMb = Math.max(256, usedMb);
+        long unused = Math.max(0, committedMb - usedMb), grown = Math.max(0, usedMb - w.baseMb);
+        boolean big = committedMb >= COMMITTED[tier] && (unused >= 1024 || grown >= GROWTH[tier]);
+        boolean lowPhys = freePhysMb > 0 && freePhysMb < PHYS_FLOOR[tier] && (unused >= 512 || grown >= 1024);
+        if (w.lastGcMs != 0 && nowMs - w.lastGcMs < w.cooldownMs) return false;
+        if (!big && !lowPhys) { w.firstWantedMs = 0; return false; }
+        if (w.firstWantedMs == 0) w.firstWantedMs = nowMs;
+        if (stutter && !lowPhys && nowMs - w.firstWantedMs < MAX_DEFER_MS) return false;
+        w.lastGcMs = nowMs;
+        w.firstWantedMs = 0;
+        return true;
+    }
+
+    /** After a watchdog collection: the wait before the next grows while collections give little back. */
+    static void gcDone(Watch w, long committedBefore, long committedAfter, long usedAfter) {
+        w.baseMb = Math.max(256, usedAfter);
+        long freed = committedBefore - committedAfter;
+        w.useless = freed >= 256 ? 0 : freed < 128 ? w.useless + 1 : w.useless;
+        w.cooldownMs = freed >= 512 ? MIN_COOLDOWN_MS : w.useless >= 2 ? USELESS_COOLDOWN_MS : Math.min(MAX_COOLDOWN_MS, w.cooldownMs * 2);
+    }
+
+    // ---- the game side ----
+
+    private static final Watch watch = new Watch();
+    private static long nextMs, worldMs, applied;
+    private static boolean menuDone, worldGcDue;
+    private static int ramTier = -1;
+    private static volatile boolean collecting;
+
+    static void init() {
+        softGuard.on = softGuard.arm();
+        gcGuard.on = gcGuard.arm();
+    }
+
+    public static void onWorldStart() {
+        if (!softGuard.on && !gcGuard.on) return;
+        worldMs = System.nanoTime() / 1_000_000;
+        worldGcDue = gcGuard.on;
+    }
+
+    public static void onWorldExit() {
+        if (!softGuard.on && !gcGuard.on) return;
+        worldMs = 0;
+        worldGcDue = false;
+        menuDone = false;
+    }
+
+    public static void onFrame() {
+        if (!softGuard.on && !gcGuard.on) return;
+        long now = System.nanoTime() / 1_000_000;
+        if (now < nextMs) return;
+        nextMs = now + 1000;
+        MemoryUsage heap;
+        long freePhys = -1;
+        try {
+            heap = ManagementFactory.getMemoryMXBean().getHeapMemoryUsage();
+            if (ramTier < 0) {
+                long ram = 16_384;
+                if (ManagementFactory.getOperatingSystemMXBean() instanceof com.sun.management.OperatingSystemMXBean os) ram = os.getTotalMemorySize() >> 20;
+                ramTier = tier(ram);
+            }
+            if (ManagementFactory.getOperatingSystemMXBean() instanceof com.sun.management.OperatingSystemMXBean os) freePhys = os.getFreeMemorySize() >> 20;
+        } catch (Throwable t) { softGuard.fail(t); gcGuard.fail(t); return; }
+        FrameWindow.Stats fs = FrameWindow.last(120);
+        boolean stutter = fs.frames() > 0 && fs.p99Ms() > 50;
+        if (softGuard.on) try { soft(heap, freePhys, stutter, now); } catch (Throwable t) { softGuard.on = false; Log.say("softHeapAdaptive off: " + t); }
+        if (gcGuard.on) try { gc(heap, freePhys, stutter, now); } catch (Throwable t) { gcGuard.fail(t); }
+    }
+
+    private static void soft(MemoryUsage heap, long freePhys, boolean stutter, long now) {
+        long max = heap.getMax() >> 20;
+        if (max <= 0) return;
+        Phase phase = worldMs == 0 ? Phase.BOOT : now - worldMs < LOAD_WINDOW_MS ? Phase.LOADED : Phase.STEADY;
+        long live = liveMb();
+        long want = softTargetMb(phase, ramTier, live > 0 ? live : heap.getUsed() >> 20, max, stutter,
+            freePhys > 0 && freePhys < PHYS_FLOOR[ramTier], applied);
+        if (want == applied) return;
+        ManagementFactory.getPlatformMXBean(com.sun.management.HotSpotDiagnosticMXBean.class).setVMOption("SoftMaxHeapSize", Long.toString(want << 20));
+        Log.say("softHeapAdaptive: soft heap limit " + want + " MB (" + phase + ", " + (applied == 0 ? "first" : "was " + applied + " MB") + ")");
+        applied = want;
+    }
+
+    /** What the last collection of each heap pool left in use; 0 before one ran. */
+    private static long liveMb() {
+        long sum = 0;
+        for (MemoryPoolMXBean p : ManagementFactory.getMemoryPoolMXBeans()) {
+            if (p.getType() != MemoryType.HEAP) continue;
+            MemoryUsage u = p.getCollectionUsage();
+            if (u != null) sum += u.getUsed();
+        }
+        return sum >> 20;
+    }
+
+    private static void gc(MemoryUsage heap, long freePhys, boolean stutter, long now) {
+        if (collecting) return;
+        if (!menuDone && worldMs == 0) { menuDone = true; collect("main menu", false); return; }
+        if (worldGcDue && now - worldMs >= WORLD_GC_DELAY_MS) { worldGcDue = false; collect("world loaded", false); return; }
+        if (gcDue(watch, ramTier, heap.getUsed() >> 20, heap.getCommitted() >> 20, freePhys, stutter, now)) collect("memory pressure", true);
+    }
+
+    /** Menu and world-load cleanups collect twice, 300 ms apart; the watchdog once. */
+    private static void collect(String why, boolean watchdog) {
+        collecting = true;
+        Thread t = new Thread(() -> {
+            try {
+                var mem = ManagementFactory.getMemoryMXBean();
+                long before = mem.getHeapMemoryUsage().getCommitted() >> 20, start = System.nanoTime();
+                System.gc();
+                if (!watchdog) { Thread.sleep(300); System.gc(); }
+                Thread.sleep(300);
+                MemoryUsage after = mem.getHeapMemoryUsage();
+                if (watchdog) gcDone(watch, before, after.getCommitted() >> 20, after.getUsed() >> 20);
+                Log.say("gcForced (" + why + "): committed " + before + " -> " + (after.getCommitted() >> 20) + " MB in " + (System.nanoTime() - start) / 1_000_000 + " ms");
+            } catch (Throwable e) { gcGuard.fail(e); }
+            finally { collecting = false; }
+        }, "PZ Butter forced GC");
+        t.setDaemon(true);
+        t.start();
+    }
+}

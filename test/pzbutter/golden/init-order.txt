@@ -91,6 +91,7 @@ LoadFixes
 BootScreen
 LotRead
 Quality
+MemoryCare
 ModScanPatches
 ModReadAhead
 GpuPstate
