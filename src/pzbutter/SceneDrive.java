@@ -48,14 +48,6 @@ public final class SceneDrive implements SceneDriver.Action {
         public Object spawn(zombie.characters.IsoPlayer player, int targetKmh) { return vehicle; }
         public boolean inWorld(Object vehicle) { return inWorldOk; }
         public boolean alive(Object vehicle) { return inWorldOk; }
-        /** A car is about 2 x 5 tiles: the 5 x 5 squares around the spot must be outdoors, in no room and free (2026-12-01: S5's car was spawned inside a house, wedged in the walls). */
-        private static boolean clearOutdoors(zombie.iso.IsoCell cell, int x, int y, int z) {
-            for (int dx = -2; dx <= 2; dx++) for (int dy = -2; dy <= 2; dy++) {
-                zombie.iso.IsoGridSquare q = cell.getGridSquare(x + dx, y + dy, z);
-                if (q == null || !q.isOutside() || q.getRoom() != null || !q.isFree(false)) return false;
-            }
-            return true;
-        }
         public boolean enter(Object vehicle, zombie.characters.IsoPlayer player) { return enterOk; }
         public void hotwire(Object vehicle) { }
         public boolean startEngine(Object vehicle) { return engineOk; }
@@ -264,6 +256,14 @@ public final class SceneDrive implements SceneDriver.Action {
                 Log.say("devScene drive: no free outdoor spot for " + car + " within 40 tiles (" + tries + " tries)");
                 return null;
             } catch (Throwable t) { Log.say("devScene drive: spawn: " + t); SceneDriver.guard.fail(t); return null; }
+        }
+        /** A car is about 2 x 5 tiles: the 5 x 5 squares around the spot must be outdoors, in no room and free (2026-12-01: S5's car was spawned inside a house, wedged in the walls). */
+        private static boolean clearOutdoors(zombie.iso.IsoCell cell, int x, int y, int z) {
+            for (int dx = -2; dx <= 2; dx++) for (int dy = -2; dy <= 2; dy++) {
+                zombie.iso.IsoGridSquare q = cell.getGridSquare(x + dx, y + dy, z);
+                if (q == null || !q.isOutside() || q.getRoom() != null || !q.isFree(false)) return false;
+            }
+            return true;
         }
         public boolean enter(Object vehicle, zombie.characters.IsoPlayer player) {
             try {
