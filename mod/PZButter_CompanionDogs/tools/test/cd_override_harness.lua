@@ -84,7 +84,7 @@ local function makeEnv(W, opts)
   local env = setmetatable({}, { __index = _G })
   env._G = env
   env.print = function() end
-  env.isServer = function() return true end
+  env.isServer = function() return opts.isServer ~= false end
   env.isClient = function() return false end
   env.getNumActivePlayers = function() return 1 end
   env.getTimestampMs = function() return W.clock end
@@ -107,6 +107,7 @@ local function makeEnv(W, opts)
   CD.isFriendlyNPC = function() return false end
   CD.animKey = function(a) return a.getOnlineID and a:getOnlineID() or a end
   CD.hdSet = {}
+  CD.hdDownCount = opts.hdDownCount or 0
   CD.dogReg = { dogs = opts.dogs or {} }
   CD.registerDistraction = function(name, h) env.distractions = env.distractions or {}; env.distractions[name] = h end
   CD.evAdd = function(ev, fn, key) if key == "srv.tick" then env.companionTick = fn end end
@@ -200,8 +201,9 @@ local SKIPPED = { ["srv.animclears"] = true, ["srv.fencehop"] = true, ["srv.fenc
   ["srv.carewatch"] = true, ["srv.fallguard"] = true,
   ["srv.gunguard"] = true, ["srv.fire"] = true, ["srv.densesync"] = true }
 
-local function tickKeys(path, dogs, cfg)
-  local env = makeEnv(makeWorld(), { dogs = dogs, cfg = cfg })
+local function tickKeys(path, dogs, cfg, o)
+  local env = makeEnv(makeWorld(), { dogs = dogs, cfg = cfg,
+    isServer = o and o.isServer, hdDownCount = o and o.hdDownCount })
   env.loadFile(path)
   env.companionTick()
   return env.pzCalls
@@ -211,7 +213,7 @@ local function test_idle_gate_skips_exactly_documented_set()
   local orig = tickKeys(ORIG .. "server/CompanionDogs_Companion.lua", {})
   local ovr = tickKeys(OVR .. "server/CompanionDogs_Companion.lua", {})
   local expect = {}
-  for _, k in ipairs(orig) do if not SKIPPED[k] then expect[#expect + 1] = k end end
+  for _, k in ipairs(orig) do if not SKIPPED[k] and k ~= "srv.hd.down" then expect[#expect + 1] = k end end
   check("test_idle_gate_skips_exactly_documented_set", table.concat(expect, " ") == table.concat(ovr, " "),
     "\n  expected " .. table.concat(expect, " ") .. "\n  got      " .. table.concat(ovr, " "))
   -- the comment's SKIP list is the same set
@@ -225,10 +227,30 @@ end
 local function test_idle_gate_runs_everything_with_one_dog()
   local orig = tickKeys(ORIG .. "server/CompanionDogs_Companion.lua", { "dog" })
   -- CD-11's tick stride is tested in test/lua/cd_cd11_stride_test.lua; off here, so only the idle gate differs
-  local ovr = tickKeys(OVR .. "server/CompanionDogs_Companion.lua", { "dog" }, { tickStride = false })
-  local off = tickKeys(OVR .. "server/CompanionDogs_Companion.lua", {}, { idleGate = false, tickStride = false })
+  -- (hdDownCount = 1 so the srv.hd.down call-site gate also passes and nothing else differs)
+  local ovr = tickKeys(OVR .. "server/CompanionDogs_Companion.lua", { "dog" }, { tickStride = false }, { hdDownCount = 1 })
+  local off = tickKeys(OVR .. "server/CompanionDogs_Companion.lua", {}, { idleGate = false, tickStride = false }, { hdDownCount = 1 })
   check("test_idle_gate_runs_everything_with_one_dog", table.concat(orig, " ") == table.concat(ovr, " "), "differs with a dog loaded")
   check("test_idle_gate_runs_everything_with_one_dog", table.concat(orig, " ") == table.concat(off, " "), "idleGate=false still skips")
+end
+
+-- 3.9 call-site gates: tickLandStream, tickNetAuthority, tickFollowStream are isServer()-gated
+-- and tickHostileDowned is hdDownCount-gated. The target calls them unconditionally but their
+-- bodies no-op in those states, so orig's keys minus these four must equal the override's.
+local function test_server_and_downed_gates()
+  local base = tickKeys(ORIG .. "server/CompanionDogs_Companion.lua", {})
+  local drop = { ["srv.landstream"] = true, ["srv.netauth"] = true,
+    ["srv.followstream"] = true, ["srv.hd.down"] = true }
+  local expectSp = {}
+  for _, k in ipairs(base) do if not SKIPPED[k] and not drop[k] then expectSp[#expectSp + 1] = k end end
+  local sp = tickKeys(OVR .. "server/CompanionDogs_Companion.lua", {}, nil, { isServer = false })
+  check("test_server_and_downed_gates", table.concat(expectSp, " ") == table.concat(sp, " "),
+    "\n  expected " .. table.concat(expectSp, " ") .. "\n  got      " .. table.concat(sp, " "))
+  local expectMp = {}
+  for _, k in ipairs(base) do if not SKIPPED[k] then expectMp[#expectMp + 1] = k end end
+  local mp = tickKeys(OVR .. "server/CompanionDogs_Companion.lua", {}, nil, { hdDownCount = 1 })
+  check("test_server_and_downed_gates", table.concat(expectMp, " ") == table.concat(mp, " "),
+    "\n  expected " .. table.concat(expectMp, " ") .. "\n  got      " .. table.concat(mp, " "))
 end
 
 test_zsnap_equivalent()
@@ -236,6 +258,7 @@ test_zsnap_hostile_dogs()
 test_scanWildAnimals_equivalent_including_ties()
 test_idle_gate_skips_exactly_documented_set()
 test_idle_gate_runs_everything_with_one_dog()
+test_server_and_downed_gates()
 
 print(table.concat(results, "\n"))
 print(failures == 0 and "ALL OK" or ("FAILURES: " .. failures))

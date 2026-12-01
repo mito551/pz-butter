@@ -141,7 +141,6 @@ Fixes for other mods that are still separate mods ship in the same Workshop item
 
 | Fix mod | Target | Needs Butter Smooth Frames | What it does |
 |---|---|---|---|
-| `PZButter_LongTermPreservationExtended_Index` | Long Term Preservation Extended | no | Superseded, changes nothing. Its index-based mirroring added oat seed and sheaf entries to bag lists that LTPE itself does not, and it rebuilt the index on every call, which made it as slow as LTPE's own code (53 ms against 54.5 ms on a synthetic tree; `PZButter_LongTermPreservationExtended` takes 12 to 14 ms). Use `PZButter_LongTermPreservationExtended`. |
 
 `mod/UNSHIPPED` lists fix mods that are kept in the repository but not packed or installed: `PZButter_DamnSpawns` (damnlib's licence forbids redistributing a modified copy), `PZButter_ProjectALifeNPCs` (shelved; the target is unverified), `PZButter_HybridCombatOverhaul` (shelved) and, for 1.0, every fix mod marked "paused: no measured gain" (see the status list under 'Mods that get optimizations').
 
