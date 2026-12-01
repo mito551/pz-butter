@@ -96,7 +96,7 @@ final class TelemetryTest {
     }
 
     static void frameCountNotCapped() {
-        FrameWindow.Stats s = new FrameWindow.Stats(8192, 7, 7, 7, 7, 7, 7);
+        FrameWindow.Stats s = new FrameWindow.Stats(8192, 7, 7, 7, 7, 7, 7, 7);
         check(Telemetry.withCount(s, 8640).frames() == 8640 && Telemetry.withCount(s, 8640).p50Ms() == 7, "count from the gap counter");
     }
 
@@ -130,7 +130,7 @@ final class TelemetryTest {
     }
 
     static void minuteLine() {
-        String l = Telemetry.line(minute(new FrameWindow.Stats(3600, 16.7, 16.6, 17.5, 20.1, 40, 25.0), Double.NaN));
+        String l = Telemetry.line(minute(new FrameWindow.Stats(3600, 16.7, 16.6, 17.5, 20.1, 40, 25.0, 18), Double.NaN));
         String want = "telemetry: 3600 frames p50 16.6 p95 17.5 p99 20.1 1%low 25.0 ms | main 5.2 submit 4.1 gpu n/a/n/a ms | 1234.5 draws/frame uploads 2.0 MB/s"
             + " | alloc main 1.0 render 0.5 light 0.0 MB/s | gc 3 pauses 21 ms (worst 12), 1 concurrent | limited (main 0.31 submit 0.25 gpu n/a)";
         check(l.equals(want), l);
@@ -138,7 +138,7 @@ final class TelemetryTest {
 
     static void minuteNoFrames() {
         double nan = Double.NaN;
-        String l = Telemetry.line(minute(new FrameWindow.Stats(0, nan, nan, nan, nan, nan, nan), nan));
+        String l = Telemetry.line(minute(new FrameWindow.Stats(0, nan, nan, nan, nan, nan, nan, nan), nan));
         check(l.startsWith("telemetry: 0 frames") && !l.contains("NaN"), l);
     }
 
@@ -146,7 +146,7 @@ final class TelemetryTest {
         Locale old = Locale.getDefault();
         Locale.setDefault(Locale.GERMANY);
         try {
-            String row = Telemetry.csvRow(minute(new FrameWindow.Stats(3600, 16.7, 16.6, 17.5, 20.1, 40, 25.0), Double.NaN));
+            String row = Telemetry.csvRow(minute(new FrameWindow.Stats(3600, 16.7, 16.6, 17.5, 20.1, 40, 25.0, 18), Double.NaN));
             String[] f = row.split(",", -1), h = Telemetry.CSV_HEADER.split(",", -1);
             check(f.length == h.length, f.length + " vs " + h.length + " " + row);
             check(f[java.util.Arrays.asList(h).indexOf("p50_ms")].equals("16.600"), "dot " + row);
@@ -157,7 +157,7 @@ final class TelemetryTest {
 
     static void csvRotatesWithHeader() throws Exception {
         java.io.File f = new java.io.File(java.nio.file.Files.createTempDirectory("pzbtel").toFile(), "telemetry.csv");
-        String row = Telemetry.csvRow(minute(new FrameWindow.Stats(3600, 16.7, 16.6, 17.5, 20.1, 40, 25.0), 5.0));
+        String row = Telemetry.csvRow(minute(new FrameWindow.Stats(3600, 16.7, 16.6, 17.5, 20.1, 40, 25.0, 18), 5.0));
         for (int i = 0; i < 12_000 && !new java.io.File(f.getPath() + ".1").exists(); i++) Telemetry.writeCsv(f, row);
         check(new java.io.File(f.getPath() + ".1").exists(), "rotated");
         check(java.nio.file.Files.readAllLines(f.toPath()).get(0).equals(Telemetry.CSV_HEADER), "new file starts with the header");

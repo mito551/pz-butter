@@ -119,10 +119,10 @@ final class DevTest {
     }
 
     static void settleStable() {
-        FrameWindow.Stats ok = new FrameWindow.Stats(60, 16, 16, 17, 20, 25, 30);
+        FrameWindow.Stats ok = new FrameWindow.Stats(60, 16, 16, 17, 20, 25, 30, 18);
         assert Settle.stable(ok);
-        assert !Settle.stable(new FrameWindow.Stats(60, 16, 16, 17, 30, 40, 50));
-        assert !Settle.stable(new FrameWindow.Stats(10, 16, 16, 17, 18, 20, 21));
+        assert !Settle.stable(new FrameWindow.Stats(60, 16, 16, 17, 30, 40, 50, 35));
+        assert !Settle.stable(new FrameWindow.Stats(10, 16, 16, 17, 18, 20, 21, 19));
     }
 
     static void settleSequence() {

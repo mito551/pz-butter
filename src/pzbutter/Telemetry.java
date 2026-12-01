@@ -197,7 +197,7 @@ final class Telemetry {
 
     /** The minute's frame statistics with the frame count from the gap counter (the ring caps at 8192). */
     static FrameWindow.Stats withCount(FrameWindow.Stats s, long frames) {
-        return new FrameWindow.Stats((int) Math.min(Integer.MAX_VALUE, frames), s.avgMs(), s.p50Ms(), s.p95Ms(), s.p99Ms(), s.worstMs(), s.low1Ms());
+        return new FrameWindow.Stats((int) Math.min(Integer.MAX_VALUE, frames), s.avgMs(), s.p50Ms(), s.p95Ms(), s.p99Ms(), s.worstMs(), s.low1Ms(), s.p90Ms());
     }
 
     private static void loop() {

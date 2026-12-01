@@ -35,6 +35,7 @@ public final class SelfTest {
         claimsResolve();
         claimProtocol();
         FramePhase.run();
+FrameFeedTest.run();
         GetterMemo.run();
         PZButterSquares.run();
         settingsEntry();

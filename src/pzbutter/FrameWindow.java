@@ -28,7 +28,7 @@ final class FrameWindow {
         }
     }
 
-    record Stats(int frames, double avgMs, double p50Ms, double p95Ms, double p99Ms, double worstMs, double low1Ms) {}
+    record Stats(int frames, double avgMs, double p50Ms, double p95Ms, double p99Ms, double worstMs, double low1Ms, double p90Ms) {}
 
     /** Main thread. Values <= 0 or > 5 s are dropped. */
     static void add(long intervalNs) {
@@ -46,7 +46,7 @@ final class FrameWindow {
     static Stats last(int n) {
         long c = (long) COUNT.getAcquire();
         int m = (int) Math.min(Math.min(n, RING), c);
-        if (m <= 0) return new Stats(0, Double.NaN, Double.NaN, Double.NaN, Double.NaN, Double.NaN, Double.NaN);
+        if (m <= 0) return new Stats(0, Double.NaN, Double.NaN, Double.NaN, Double.NaN, Double.NaN, Double.NaN, Double.NaN);
         int[] a = new int[m];
         for (int i = 0; i < m; i++) a[i] = ring[(int) ((c - m + i) & (RING - 1))];
         Arrays.sort(a);
@@ -55,7 +55,7 @@ final class FrameWindow {
         int tail = Math.max(1, (int) Math.ceil(m * 0.01));
         long low = 0;
         for (int i = m - tail; i < m; i++) low += a[i];
-        return new Stats(m, sum / (double) m / 1e3, q(a, 0.50), q(a, 0.95), q(a, 0.99), a[m - 1] / 1e3, low / (double) tail / 1e3);
+        return new Stats(m, sum / (double) m / 1e3, q(a, 0.50), q(a, 0.95), q(a, 0.99), a[m - 1] / 1e3, low / (double) tail / 1e3, q(a, 0.90));
     }
 
     private static double q(int[] sorted, double p) {
