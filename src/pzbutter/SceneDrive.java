@@ -223,7 +223,7 @@ public final class SceneDrive implements SceneDriver.Action {
             zombie.core.physics.CarController c = v.getController();
             if (c == null || c.clientControls == null) return ", controller null";
             zombie.core.physics.CarController.ClientControls k = c.clientControls;
-            return ", clientControls forward " + k.forward + " backward " + k.backward + " brake " + k.brake + " forceBrake " + k.forceBrake + " steering " + k.steering + ", gasPedal " + c.isGasPedalPressed() + ", engineForce " + c.engineForce + ", brakingForce " + c.brakingForce + ", isBraking " + v.isBraking() + ", mass " + v.getMass();
+            return ", clientControls forward " + k.forward + " backward " + k.backward + " brake " + k.brake + " forceBrake " + k.forceBrake + " steering " + k.steering + ", gasPedal " + c.isGasPedalPressed() + ", engineForce " + c.engineForce + ", brakingForce " + c.brakingForce + ", isBraking " + v.isBraking() + ", mass " + v.getMass() + ", isActive " + v.isActive + ", engineWorking " + v.isEngineWorking() + ", maxSpeed " + v.getMaxSpeed() + ", brakeSpeedBetweenUpdate " + v.getBrakeSpeedBetweenUpdate() + ", at " + v.getX() + "," + v.getY() + "," + v.getZ();
         } catch (Throwable t) { return ", controls: " + t; }
     }
 
@@ -268,7 +268,7 @@ public final class SceneDrive implements SceneDriver.Action {
                         // a debug spawn has random missing parts (the seat, the battery...); the game's Trailer3 scenarios repair() it
                         v.repair();
                         watched = v;
-                        Log.say("devScene drive: " + car + " placed " + dist + " tiles " + d + " of the player after " + tries + " tries, square outdoors " + (v.getSquare() == null ? "?" : v.getSquare().isOutside() + " room " + v.getSquare().getRoom()));
+                        Log.say("devScene drive: car at " + v.getX() + "," + v.getY() + "," + v.getZ() + " isActive " + v.isActive); Log.say("devScene drive: " + car + " placed " + dist + " tiles " + d + " of the player after " + tries + " tries, square outdoors " + (v.getSquare() == null ? "?" : v.getSquare().isOutside() + " room " + v.getSquare().getRoom()));
                         return v;
                     }
                 }
