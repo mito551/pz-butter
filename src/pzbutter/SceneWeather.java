@@ -10,6 +10,8 @@ public final class SceneWeather {
     /** Seam so the tests answer without a game world; the real one calls the game. */
     public interface Weather {
         void storm();
+        /** Holds the fog intensity at v (0..1) with the admin override (a fog day for the fog A/Bs); v below 0 releases it. */
+        default void fog(float v) {}
         void setHour(int hour);
         /** Holds the wind intensity at v (0..1) with the admin override; v below 0 releases it. */
         default void wind(float v) {}
@@ -57,8 +59,11 @@ public final class SceneWeather {
         if ("storm".equalsIgnoreCase(k)) {
             w.storm();
             out = "storm";
+        } else if ("fog".equalsIgnoreCase(k)) {
+            w.fog(1.0f);
+            out = "fog";
         } else {
-            out = wOff ? "off" : k + " (only storm is built)";
+            out = wOff ? "off" : k + " (only storm and fog are built)";
         }
         if (hour >= 0 && hour <= 23) {
             w.setHour(hour);
@@ -77,6 +82,15 @@ public final class SceneWeather {
             // weather period already runs, which the console line then reports
             if (!cm.triggerCustomWeatherStage(zombie.iso.weather.WeatherPeriod.STAGE_STORM, 4.0f))
                 Log.say("devSceneWeather: storm not started (a weather period is already running)");
+        }
+
+        public void fog(float v) {
+            zombie.iso.weather.ClimateManager cm = zombie.iso.weather.ClimateManager.getInstance();
+            if (cm == null) return;
+            var f = cm.getClimateFloat(zombie.iso.weather.ClimateManager.FLOAT_FOG_INTENSITY);
+            if (v < 0f) { f.setEnableAdmin(false); return; }
+            f.setEnableAdmin(true);
+            f.setAdminValue(v);
         }
 
         public void wind(float v) {
