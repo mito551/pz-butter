@@ -640,4 +640,36 @@ public final class Patches {
             try { return ModelCache.onArtFree(model); } catch (Throwable t) { ModelCache.gate.fail(t); return false; }
         }
     }
+
+    /** FloorSlices.make (floorBc): eligible arrays are allocated as BC3 blocks instead of RGBA8. */
+    @Patch(className = "viewpoint.render.FloorSlices", methodName = "make")
+    public static class FloorMake {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.This Object s, @Patch.Local("r") Integer r) {
+            try { r = FloorBc.onMake(s); } catch (Throwable t) { FloorBc.gate.fail(t); r = null; }
+            return r != null;
+        }
+
+        @Patch.OnExit
+        public static void exit(@Patch.This Object s, @net.bytebuddy.asm.Advice.Return(readOnly = false) int ret, @Patch.Local("r") Integer r) {
+            if (r != null) ret = r;
+        }
+    }
+
+    @Patch(className = "viewpoint.render.FloorSlices", methodName = "sliceBytes")
+    public static class FloorBytes {
+        @Patch.OnExit
+        public static void exit(@Patch.This Object s, @net.bytebuddy.asm.Advice.Return(readOnly = false) long ret) {
+            try { ret = FloorBc.onSliceBytes(s, ret); } catch (Throwable t) { FloorBc.gate.fail(t); }
+        }
+    }
+
+    /** FloorBaker.copy (floorBc): the bake's mips are BC3-encoded on the GPU into layer index % 32. */
+    @Patch(className = "viewpoint.render.FloorBaker", methodName = "copy")
+    public static class FloorCopy {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.Argument(0) int arrayTex, @Patch.Argument(1) int srcTex, @Patch.Argument(2) Object slices, @Patch.Argument(3) int index) {
+            try { return FloorBc.onCopy(arrayTex, srcTex, slices, index); } catch (Throwable t) { FloorBc.gate.fail(t); return false; }
+        }
+    }
 }
