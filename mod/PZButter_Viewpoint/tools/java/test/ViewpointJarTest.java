@@ -10,10 +10,18 @@ import vp.perf.*;
  * a knob moved and restored on the real setting objects. Needs -Djdk.attach.allowAttachSelf=true.
  */
 public class ViewpointJarTest {
+    /** vp.perf unit classes with a bind(); every bind resolves its members against the installed jar. */
+    static String[] UNITS = {};
+
     public static void main(String[] args) throws Throwable {
         knobsBind();
         weave();
+        units();
         System.out.println("ViewpointJarTest ok");
+    }
+
+    static void units() throws ReflectiveOperationException {
+        for (String u : UNITS) Class.forName(u).getMethod("bind").invoke(null);
     }
 
     static void weave() throws Throwable {

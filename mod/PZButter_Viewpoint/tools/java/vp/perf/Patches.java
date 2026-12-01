@@ -123,7 +123,7 @@ public final class Patches {
     @Patch(className = "viewpoint.platform.LiveSettings", methodName = "save")
     public static class SettingsSave {
         @Patch.OnEnter
-        public static void enter() { try { VpQuality.beforeSave(); } catch (Throwable t) { VpQuality.gate.fail(t); } }
+        public static void enter() { try { Swap.restoreAll(); } catch (Throwable t) { } try { VpQuality.beforeSave(); } catch (Throwable t) { VpQuality.gate.fail(t); } }
 
         @Patch.OnExit(onThrowable = Throwable.class)
         public static void exit() { try { VpQuality.afterSave(); } catch (Throwable t) { VpQuality.gate.fail(t); } }
