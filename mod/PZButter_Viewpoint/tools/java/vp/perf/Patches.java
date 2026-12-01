@@ -297,4 +297,46 @@ public final class Patches {
             catch (Throwable t) { Outlines.halfGate.fail(t); }
         }
     }
+
+    /** PackChoice (held): the Low-preset model ring guard. */
+    @Patch(className = "viewpoint.packs.ModelPacks", methodName = "ring")
+    public static class RingGuard {
+        @Patch.OnExit
+        public static void exit(@Patch.Return(readOnly = false) int ret) {
+            ret = PackChoice.onRing(ret);
+        }
+    }
+
+    /** PackChoice (held): pack gathering skips while vanilla mode draws no 3D models. */
+    @Patch(className = "viewpoint.world.PackGather", methodName = "object")
+    public static class PackObject {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter() {
+            try { return PackChoice.skipGather(); } catch (Throwable t) { PackChoice.ringGate.fail(t); return false; }
+        }
+    }
+
+    @Patch(className = "viewpoint.world.PackGather", methodName = "part")
+    public static class PackPart {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter() {
+            try { return PackChoice.skipGather(); } catch (Throwable t) { PackChoice.ringGate.fail(t); return false; }
+        }
+    }
+
+    /** PackChoice (held): a pack the player disabled is never put. */
+    @Patch(className = "viewpoint.packs.ModelPacks", methodName = "put")
+    public static class PackPut {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.Argument(0) Object pack) {
+            try { return PackChoice.skipPut(pack); } catch (Throwable t) { PackChoice.toggleGate.fail(t); return false; }
+        }
+    }
+
+    /** PackChoice (held): after a rebind, disabled mods' models retire and the key list is logged. */
+    @Patch(className = "viewpoint.packs.ModelPacks", methodName = "rebind")
+    public static class RebindExit {
+        @Patch.OnExit
+        public static void exit() { try { PackChoice.afterRebind(); } catch (Throwable t) { PackChoice.toggleGate.fail(t); } }
+    }
 }
