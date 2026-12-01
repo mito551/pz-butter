@@ -25,6 +25,23 @@ public class ShellPackTest {
         T.check(ShellPack.patchVert("void main(){}") == null, "unknown shader text: no patch");
         T.check(ShellPack.patchVert(stockVert()) != null && ShellPack.patchVertexGlsl(stockVertexGlsl()) != null, "patches apply to the 0.1.7 text");
         T.check(ShellPack.cacheKey(1) != 1, "formats never share a cache key");
+        String once = ShellPack.patchVert(stockVert());
+        T.check(ShellPack.patchVert(once).equals(once), "patch is idempotent");
+        // Task 12: session latch
+        ShellPack.gate.on = true;
+        ShellPack.resetLatch();
+        ShellPack.noteVert("far_shell.vert", stockVert());
+        T.check(!ShellPack.active(), "one patch alone never latches on");
+        ShellPack.resetLatch();
+        ShellPack.noteIris("iris/far_shell_vertex.glsl", stockVertexGlsl());
+        T.check(!ShellPack.active(), "the other patch alone never latches on");
+        ShellPack.resetLatch();
+        ShellPack.noteVert("far_shell.vert", stockVert());
+        ShellPack.noteIris("iris/far_shell_vertex.glsl", stockVertexGlsl());
+        T.check(ShellPack.active(), "both patches latch on");
+        ShellPack.resetLatch();
+        ShellPack.latchIfShell();
+        T.check(!ShellPack.active(), "upload before both seen latches off");
         System.out.println("ShellPackTest ok");
     }
 

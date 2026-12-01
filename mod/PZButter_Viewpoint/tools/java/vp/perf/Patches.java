@@ -422,4 +422,117 @@ public final class Patches {
             try { ret = PackPump.onCeiling(ret); } catch (Throwable t) { PackPump.gate.fail(t); }
         }
     }
+
+    @Patch(className = "viewpoint.platform.Shaders", methodName = "read")
+    public static class ShadersRead {
+        @Patch.OnExit
+        public static void exit(@Patch.Argument(0) String path, @net.bytebuddy.asm.Advice.Return(readOnly = false) String ret) {
+            try { ret = ShellPack.noteVert(path, ret); } catch (Throwable t) { ShellPack.gate.fail(t); }
+        }
+    }
+
+    @Patch(className = "viewpoint.render.IrisLibrary", methodName = "piece")
+    public static class IrisPiece {
+        @Patch.OnExit
+        public static void exit(@Patch.Argument(0) String name, @net.bytebuddy.asm.Advice.Return(readOnly = false) String ret) {
+            try { ret = ShellPack.noteIris(name, ret); } catch (Throwable t) { ShellPack.gate.fail(t); }
+        }
+    }
+
+    @Patch(className = "viewpoint.render.ShellArena", methodName = "pack")
+    public static class ShellPackPack {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.Argument(0) java.nio.FloatBuffer src, @Patch.Local("r") java.nio.ByteBuffer r) {
+            try { r = ShellPack.onPack(src); } catch (Throwable t) { ShellPack.gate.fail(t); r = null; }
+            return r != null;
+        }
+
+        @Patch.OnExit
+        public static void exit(@net.bytebuddy.asm.Advice.Return(readOnly = false) java.nio.ByteBuffer ret, @Patch.Local("r") java.nio.ByteBuffer r) {
+            if (r != null) ret = r;
+        }
+    }
+
+    @Patch(className = "viewpoint.render.ShellArena", methodName = "upload")
+    public static class ShellUpload {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.Argument(0) java.nio.ByteBuffer data, @Patch.Argument(1) int vertices, @Patch.Local("r") Integer r) {
+            try { r = ShellPack.onUpload(data, vertices); } catch (Throwable t) { ShellPack.gate.fail(t); r = null; }
+            return r != null;
+        }
+
+        @Patch.OnExit
+        public static void exit(@net.bytebuddy.asm.Advice.Return(readOnly = false) int ret, @Patch.Local("r") Integer r) {
+            if (r != null) ret = r;
+        }
+    }
+
+    @Patch(className = "viewpoint.render.ShellArena", methodName = "pageBytes")
+    public static class ShellPageBytes {
+        @Patch.OnExit
+        public static void exit(@net.bytebuddy.asm.Advice.Return(readOnly = false) long ret) {
+            try { ret = ShellPack.onPageBytes(ret); } catch (Throwable t) { ShellPack.gate.fail(t); }
+        }
+    }
+
+    @Patch(className = "viewpoint.render.ShellArena", methodName = "pointAttributes")
+    public static class ShellPointAttrs {
+        @Patch.OnExit
+        public static void exit(@Patch.Argument(0) int vao, @Patch.Argument(1) int vbo) {
+            try { ShellPack.onPointAttrs(vao, vbo); } catch (Throwable t) { ShellPack.gate.fail(t); }
+        }
+    }
+
+    @Patch(className = "viewpoint.render.FarGpu$Shell", methodName = "bytes")
+    public static class ShellFarBytes {
+        @Patch.OnExit
+        public static void exit(@Patch.This Object shell, @net.bytebuddy.asm.Advice.Return(readOnly = false) long ret) {
+            try { ret = ShellPack.onShellBytes(shell, ret); } catch (Throwable t) { ShellPack.gate.fail(t); }
+        }
+    }
+
+    @Patch(className = "viewpoint.render.KeptShell", methodName = "cells")
+    public static class KeptCells {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.Argument(0) Object shell, @Patch.Local("r") int[] r) {
+            try { r = ShellPack.onKeptCells(shell); } catch (Throwable t) { ShellPack.gate.fail(t); r = null; }
+            return r != null;
+        }
+
+        @Patch.OnExit
+        public static void exit(@net.bytebuddy.asm.Advice.Return(readOnly = false) int[] ret, @Patch.Local("r") int[] r) {
+            if (r != null) ret = r;
+        }
+    }
+
+    @Patch(className = "viewpoint.render.KeptShell", methodName = "bytes")
+    public static class KeptBytes {
+        @Patch.OnExit
+        public static void exit(@Patch.Argument(0) Object shell, @Patch.Argument(1) int[] cells, @net.bytebuddy.asm.Advice.Return(readOnly = false) long ret) {
+            try { ret = ShellPack.onKeptBytes(shell, cells, ret); } catch (Throwable t) { ShellPack.gate.fail(t); }
+        }
+    }
+
+    @Patch(className = "viewpoint.render.KeptShell", methodName = "read")
+    public static class KeptRead {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.Argument(0) java.nio.ByteBuffer bb, @Patch.Argument(1) java.util.function.IntFunction pageFn,
+                                    @Patch.Argument(2) java.util.function.IntUnaryOperator cellFn, @Patch.Local("r") Object r) {
+            try { r = ShellPack.onKeptRead(bb, pageFn, cellFn); } catch (Throwable t) { ShellPack.gate.fail(t); r = null; }
+            return r != null;
+        }
+
+        @Patch.OnExit
+        public static void exit(@net.bytebuddy.asm.Advice.Return(readOnly = false, typing = net.bytebuddy.implementation.bytecode.assign.Assigner.Typing.DYNAMIC) Object ret, @Patch.Local("r") Object r) {
+            if (r != null) ret = r;
+        }
+    }
+
+    @Patch(className = "viewpoint.far.ShellCache", methodName = "key")
+    public static class ShellCacheKey {
+        @Patch.OnExit
+        public static void exit(@net.bytebuddy.asm.Advice.Return(readOnly = false) long ret) {
+            try { ret = ShellPack.onCacheKey(ret); } catch (Throwable t) { ShellPack.gate.fail(t); }
+        }
+    }
 }
