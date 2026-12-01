@@ -11,7 +11,7 @@ import vp.perf.*;
  */
 public class ViewpointJarTest {
     /** vp.perf unit classes with a bind(); every bind resolves its members against the installed jar. */
-    static String[] UNITS = {};
+    static String[] UNITS = {"vp.perf.FboRelease"};
 
     public static void main(String[] args) throws Throwable {
         knobsBind();
@@ -21,7 +21,11 @@ public class ViewpointJarTest {
     }
 
     static void units() throws ReflectiveOperationException {
-        for (String u : UNITS) Class.forName(u).getMethod("bind").invoke(null);
+        for (String u : UNITS) {
+            java.lang.reflect.Method m = Class.forName(u).getMethod("bind");
+            m.setAccessible(true);   // unit classes are package-private on purpose
+            m.invoke(null);
+        }
     }
 
     static void weave() throws Throwable {

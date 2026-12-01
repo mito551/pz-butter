@@ -104,7 +104,17 @@ public final class Patches {
     public static class ChunkClear {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter() {
+            FboRelease.reset();
             try { return KeepChunks.skipClear(); } catch (Throwable t) { KeepChunks.gate.fail(t); return false; }
+        }
+    }
+
+    /** FboRelease (held): idle 2D chunk framebuffers freed after a VRAM-tier wait, or under pressure. */
+    @Patch(className = "viewpoint.game.IsoChunkTextures", methodName = "update")
+    public static class FboReleaseUpdate {
+        @Patch.OnExit
+        public static void exit(@Patch.Argument(0) boolean in3d, @Patch.Return(readOnly = false) int ret) {
+            ret = FboRelease.onUpdate(in3d, ret);
         }
     }
 
