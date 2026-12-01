@@ -382,4 +382,44 @@ public final class Patches {
             if (r != null) ret = r;
         }
     }
+
+    @Patch(className = "viewpoint.packs.PackLoads", methodName = "frame")
+    public static class PackFrameExit {
+        @Patch.OnExit
+        public static void exit() {
+            try { PackPump.onFrame(); } catch (Throwable t) { PackPump.gate.fail(t); }
+        }
+    }
+
+    @Patch(className = "viewpoint.render.PackModels", methodName = "upload")
+    public static class PackUploadEnter {
+        @Patch.OnEnter
+        public static void enter() {
+            try { PackPump.onUploadEnter(); } catch (Throwable t) { PackPump.gate.fail(t); }
+        }
+    }
+
+    @Patch(className = "viewpoint.render.PackModels", methodName = "upload")
+    public static class PackUploadExit {
+        @Patch.OnExit(onThrowable = Throwable.class)
+        public static void exit() {
+            try { PackPump.onUploadExit(); } catch (Throwable t) { PackPump.gate.fail(t); }
+        }
+    }
+
+    @Patch(className = "viewpoint.render.PackData", methodName = "bytes")
+    public static class PackBytesExit {
+        @Patch.OnExit
+        public static void exit(@Patch.This Object data, @net.bytebuddy.asm.Advice.Return(readOnly = false, typing = net.bytebuddy.implementation.bytecode.assign.Assigner.Typing.DYNAMIC) long ret) {
+            try { ret = PackPump.onBytes(data, ret); } catch (Throwable t) { PackPump.gate.fail(t); }
+        }
+    }
+
+    @Patch(className = "viewpoint.render.PackModels", methodName = "ceiling")
+    public static class PackCeilingExit {
+        @Patch.OnExit
+        public static void exit(@net.bytebuddy.asm.Advice.Return(readOnly = false) long ret) {
+            try { ret = PackPump.onCeiling(ret); } catch (Throwable t) { PackPump.gate.fail(t); }
+        }
+    }
 }

@@ -31,6 +31,7 @@ if [ "${1:-}" = "test" ]; then
         java -ea -cp "$TEST_OUT:$OUT:$CP:$VP_JAR" vp.perf.OutlinesTest
         java -ea -cp "$TEST_OUT:$OUT:$CP:$VP_JAR" vp.perf.PackChoiceTest
         java -ea -cp "$TEST_OUT:$OUT:$CP:$VP_JAR" vp.perf.DdsTest
+        java -ea -cp "$TEST_OUT:$OUT:$CP:$VP_JAR" vp.perf.PackPumpTest
         java -ea -cp "$TEST_OUT:$OUT:$CP:$VP_JAR" PackLampJarTest
         java -ea -cp "$TEST_OUT:$OUT:$CP:$VP_JAR" VpCharactersTest
         java -ea -Djdk.attach.allowAttachSelf=true -XX:+EnableDynamicAgentLoading --sun-misc-unsafe-memory-access=allow -cp "$TEST_OUT:$OUT:$CP:$VP_JAR" ViewpointJarTest | grep -v '^\[ZB\]'
