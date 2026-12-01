@@ -87,3 +87,5 @@ Sandbox/pzb-test-PZButter_ViewpointVisibleLoot devRoute=-16,70;17,74;40,129;40,1
 Sandbox/pzb-test-PZButter_ViewpointVisibleLoot:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309
 Sandbox/pzb-test-PZButter_WhoseKeyIsThisLightKeys devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70
 Sandbox/pzb-test-PZButter_WhoseKeyIsThisLightKeys:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309
+Sandbox/pzb-test-PZButter_M24All devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70
+Sandbox/pzb-test-PZButter_M24All:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309
