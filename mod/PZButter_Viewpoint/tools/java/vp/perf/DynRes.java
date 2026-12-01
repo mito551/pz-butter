@@ -1,5 +1,7 @@
 package vp.perf;
 
+import java.lang.invoke.MethodHandles;
+
 /** G5: dynamic resolution controller (pure; hooks wire it in Task 16). Held: -Dpzbutter.vp.dynamicRes=true. */
 public final class DynRes {
     private DynRes() {}
@@ -22,7 +24,7 @@ public final class DynRes {
 
     /** One decision per sampling window. */
     static final class Controller {
-        int pct = 100;
+        volatile int pct = 100;
         private boolean pendingVerify;
         private long blockedUntil;
         private int hotStreak, coolStreak;
@@ -79,5 +81,106 @@ public final class DynRes {
             }
             return 100;
         }
+    }
+
+    // ---- Task 16: applying the scale through TargetFit.fit --------------------------------
+
+    private static boolean bound;
+    private static sun.misc.Unsafe U;
+    private static long scaleOffset;
+    private static java.lang.invoke.VarHandle fctxPipeline, pipeUpscaler, endFrameGen;
+    private static java.lang.invoke.MethodHandle irisActive, vanilla;
+    private static Object lastPipeline, lastFrameEnd;
+    private static long entryMs, lastSeen;
+    private static int userScale = -1;
+
+    static final Controller ctrl = new Controller();
+
+    public static synchronized void bind() throws ReflectiveOperationException, NoSuchFieldException {
+        if (bound) return;
+        Class<?> pipeline = Gate.cls("viewpoint.platform.Pipeline");
+        Class<?> fctx = Gate.cls("viewpoint.render.FrameContext");
+        Class<?> end = Gate.cls("viewpoint.render.FrameEnd");
+        Class<?> iris = Gate.cls("viewpoint.platform.IrisPacks");
+        Class<?> fgp = Gate.cls("viewpoint.render.FrameGenPass");
+        java.lang.reflect.Field f = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
+        f.setAccessible(true);
+        U = (sun.misc.Unsafe) f.get(null);
+        scaleOffset = U.objectFieldOffset(pipeline.getDeclaredField("renderScale"));
+        var pub = MethodHandles.publicLookup();
+        fctxPipeline = pub.findVarHandle(fctx, "pipeline", pipeline);
+        pipeUpscaler = pub.findVarHandle(pipeline, "upscaler", int.class);
+        endFrameGen = MethodHandles.privateLookupIn(end, MethodHandles.lookup()).findVarHandle(end, "frameGen", fgp);
+        irisActive = pub.unreflect(iris.getMethod("active"));
+        vanilla = pub.unreflect(Gate.cls("viewpoint.platform.Graphics").getMethod("vanilla"));
+        bound = true;
+    }
+
+    private static void ensureBound() throws ReflectiveOperationException, NoSuchFieldException { if (!bound) bind(); }
+
+    static void setPct(int pct) { ctrl.pct = pct; }
+
+    /** Enter hook: saves the user's bits and writes min(user, pct) into the final int for the duration of fit. */
+    static void onFitEnter(Object fc, Object frameEnd) throws Throwable {
+        ensureBound();
+        lastPipeline = fc == null ? lastPipeline : fctxPipeline.get(fc);
+        lastFrameEnd = frameEnd == null ? lastFrameEnd : frameEnd;
+        if (!gate.on || lastPipeline == null) return;
+        swapIn(lastPipeline);
+    }
+
+    /** Exit hook: the user's bits go back, whatever happened inside fit. */
+    static void onFitExit() {
+        if (lastPipeline == null || userScale < 0) return;
+        U.putInt(lastPipeline, scaleOffset, userScale);
+        userScale = -1;
+    }
+
+    static void swapIn(Object pipeline) {
+        int user = U.getInt(pipeline, scaleOffset);
+        int scaled = Math.min(user, ctrl.pct);
+        if (scaled != user) U.putInt(pipeline, scaleOffset, scaled);
+        userScale = user;
+    }
+
+    static void swapOut() {
+        if (lastPipeline == null || userScale < 0) return;
+        U.putInt(lastPipeline, scaleOffset, userScale);
+        userScale = -1;
+    }
+
+    /** One decision per new window, on the game thread. */
+    static void frame() throws Throwable {
+        if (!gate.on) { if (lastPipeline != null && userScale >= 0) swapOut(); if (ctrl.pct != 100) reset(); return; }
+        if (!vanillaOn() || !Feed.available()) return;
+        long now = System.currentTimeMillis();
+        if (now < entryMs) return;
+        Feed.Window w = Feed.window();
+        if (w == null || w.atMs() == lastSeen) return;
+        lastSeen = w.atMs();
+        ctrl.step(w, Tiers.gpu(), locked(iris(), upscaler(), frameGenOn(), !frameGenUnsafe()), now);
+    }
+
+    /** Back to 100 % with a fresh grace period; never throws (rides ChunkClear). */
+    static void reset() {
+        ctrl.pct = 100;
+        entryMs = System.currentTimeMillis() + 3000;
+        lastSeen = 0;
+    }
+
+    static boolean vanillaOn() {
+        try { return !(boolean) vanilla.invokeExact(); } catch (Throwable t) { return true; }
+    }
+
+    static boolean iris() {
+        try { return irisActive.invoke() != null; } catch (Throwable t) { return true; }
+    }
+
+    static int upscaler() {
+        try { return lastPipeline == null ? 0 : (int) pipeUpscaler.get(lastPipeline); } catch (Throwable t) { return 0; }
+    }
+
+    static boolean frameGenOn() {
+        try { return lastFrameEnd != null && endFrameGen.get(lastFrameEnd) != null; } catch (Throwable t) { return false; }
     }
 }

@@ -50,6 +50,7 @@ public final class Patches {
             try { VpQuality.frame(); } catch (Throwable t) { VpQuality.gate.off("cannot start or run: " + t); }
             try { Ladders.frame(); } catch (Throwable t) { Ladders.gate.fail(t); }
             try { PoolCaps.onTick(); } catch (Throwable t) { PoolCaps.gate.fail(t); }
+            try { DynRes.frame(); } catch (Throwable t) { DynRes.gate.fail(t); }
         }
     }
 
@@ -108,6 +109,7 @@ public final class Patches {
         public static boolean enter() {
             FboRelease.reset();
             try { PoolCaps.reset(); } catch (Throwable t) { PoolCaps.gate.fail(t); }
+            try { DynRes.reset(); } catch (Throwable t) { DynRes.gate.fail(t); }
             try { return KeepChunks.skipClear(); } catch (Throwable t) { KeepChunks.gate.fail(t); return false; }
         }
     }
@@ -545,6 +547,23 @@ public final class Patches {
         @Patch.OnExit
         public static void exit(@net.bytebuddy.asm.Advice.Return(readOnly = false) int ret) {
             try { ret = PoolCaps.onMost(ret); } catch (Throwable t) { PoolCaps.wallGate.fail(t); }
+        }
+    }
+
+    /** TargetFit.fit (dynamicRes): the scale value swaps to min(user, controller pct) while fit runs. */
+    @Patch(className = "viewpoint.render.TargetFit", methodName = "fit")
+    public static class FitEnter {
+        @Patch.OnEnter
+        public static void enter(@Patch.Argument(0) Object fc, @Patch.Argument(2) Object frameEnd) {
+            try { DynRes.onFitEnter(fc, frameEnd); } catch (Throwable t) { DynRes.gate.fail(t); }
+        }
+    }
+
+    @Patch(className = "viewpoint.render.TargetFit", methodName = "fit")
+    public static class FitExit {
+        @Patch.OnExit(onThrowable = Throwable.class)
+        public static void exit() {
+            try { DynRes.onFitExit(); } catch (Throwable t) { DynRes.gate.fail(t); }
         }
     }
 }

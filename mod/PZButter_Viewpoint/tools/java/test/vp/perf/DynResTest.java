@@ -2,7 +2,7 @@ package vp.perf;
 
 /** Task 15: G5 dynamic resolution controller (pure; spec G5). */
 public class DynResTest {
-    public static void main(String[] args) {
+    public static void main(String[] args) throws Exception {
         // win(gpuMs, p50, maxMs, bound): budget 16.7 ms (60 fps)
         DynRes.Controller c = new DynRes.Controller();
         Feed.Window hot = win(16.0, 17, 18, Feed.GPU);                       // gpu > 0.94 x 16.7
@@ -28,6 +28,32 @@ public class DynResTest {
         T.near(DynRes.effective(0.9f, 75), 0.75, 1e-6, "min(user, controller)");
         T.near(DynRes.effective(0.6f, 85), 0.6, 1e-6, "the user's lower scale wins");
         System.out.println("DynResTest ok");
+        // Task 16: the scale reaches fit and comes back bit for bit (jar-gated)
+        boolean jar = true;
+        try { Class.forName("viewpoint.platform.Pipeline"); } catch (ClassNotFoundException e) { jar = false; }
+        if (jar) {
+            DynRes.bind();
+            sun.misc.Unsafe uw = unsafe();
+            Class<?> pc = Class.forName("viewpoint.platform.Pipeline");
+            Object lib = pc.getField("LIBRARY").get(null);
+            long off = uw.objectFieldOffset(pc.getDeclaredField("renderScale"));
+            uw.putInt(lib, off, 100);
+            DynRes.setPct(75);
+            DynRes.swapIn(lib);
+            T.check(uw.getInt(lib, off) == 75, "fit sees the reduced scale");
+            DynRes.swapOut();
+            T.check(uw.getInt(lib, off) == 100, "bits restored after fit");
+            DynRes.reset();
+            DynRes.swapIn(lib);
+            T.check(uw.getInt(lib, off) == 100, "reset returns to 100 per cent");
+            DynRes.swapOut();
+        }
+    }
+
+    static sun.misc.Unsafe unsafe() throws Exception {
+        java.lang.reflect.Field f = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
+        f.setAccessible(true);
+        return (sun.misc.Unsafe) f.get(null);
     }
 
     static Feed.Window win(double gpuMs, double p50, double maxMs, int bound) {

@@ -11,7 +11,7 @@ import vp.perf.*;
  */
 public class ViewpointJarTest {
     /** vp.perf unit classes with a bind(); every bind resolves its members against the installed jar. */
-    static String[] UNITS = {"vp.perf.FboRelease", "vp.perf.Pacing", "vp.perf.Outlines", "vp.perf.PackChoice", "vp.perf.Dds", "vp.perf.PackPump", "vp.perf.PoolCaps", "vp.perf.ShellPack"};
+    static String[] UNITS = {"vp.perf.FboRelease", "vp.perf.Pacing", "vp.perf.Outlines", "vp.perf.PackChoice", "vp.perf.Dds", "vp.perf.PackPump", "vp.perf.PoolCaps", "vp.perf.ShellPack", "vp.perf.DynRes"};
 
     public static void main(String[] args) throws Throwable {
         knobsBind();
