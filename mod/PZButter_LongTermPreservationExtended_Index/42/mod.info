@@ -1,6 +1,0 @@
-name=Butter Smooth for Long Term Preservation Extended (no changes; safe to remove)
-id=PZButter_LongTermPreservationExtended_Index
-versionMin=42.21
-require=\ZombieBuddy,\LongTermPreservationExtended,\PZButter
-description=Superseded: changes nothing. Its index-based mirroring added oat seed and sheaf entries to bag lists that the original does not, and rebuilt its index on every call (as slow as the original). Use Butter Smooth for Long Term Preservation Extended instead.
-loadModAfter=LongTermPreservationExtended,PZButter
