@@ -1,0 +1,4 @@
+name=PZB dev: profile export
+id=PZB_DevProfileExport
+description=Test runs only, never packaged: calls the Performance Profiler export every 30 s so an unattended run leaves Zomboid/Lua/modprofile.json.
+versionMin=42.21
