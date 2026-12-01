@@ -114,6 +114,12 @@ public class AZPerf {
         SEEN.clear();
     }
 
+    /** Lua-side emptiness probe of LIGHTS (the idle scan interval in GlowstickGround). */
+    @LuaMethod(name = "AZ_Perf_groundLightsCount", global = true)
+    public static int groundLightsCount() {
+        return lastCell == null ? 0 : LIGHTS.size();
+    }
+
     /**
      * The once-a-minute drain of lit ground glowsticks around every local player
      * (updateGroundGlowsticks in server/AuthenticZ_Glowstick.lua, client/singleplayer branch).

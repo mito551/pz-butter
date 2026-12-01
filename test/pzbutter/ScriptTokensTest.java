@@ -12,6 +12,21 @@ final class ScriptTokensTest {
     static void run() throws Exception {
         braceSoup();
         vanillaScripts();
+        noInlineSplit();
+    }
+
+    /** I5ab 2026-11-30: splitting large texts on the loading thread made world load 9.0 % slower (S2, 5 pairs), so
+     *  parseTokens stays stock unless scriptParserParallel prepared the tokens ahead. */
+    private static void noInlineSplit() {
+        String big = "module Base {\n" + "item X { Weight = 1, }\n".repeat(4000) + "}\n";
+        check(big.length() >= LoadPatches.STRIP_MIN_CHARS, "input is large: " + big.length());
+        boolean was = ScriptComments.guard.on;
+        ScriptComments.guard.on = true;
+        try {
+            check(LoadPatches.onParseTokens(big) == null, "a large text without prepared tokens runs the game's own split");
+        } finally {
+            ScriptComments.guard.on = was;
+        }
     }
 
     /** Short strings of braces and letters, kept only where the game's loop ends: unbalanced input can make it add "" for ever. */

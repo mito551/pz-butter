@@ -406,3 +406,4 @@ BootPatches.Script	mod:PZButter_Boot.screen
 BootPatches.Token	mod:PZButter_Boot.screen
 BootPatches.Assets	mod:PZButter_Boot.screen
 BootPatches.Menu	mod:PZButter_Boot.screen
+LateGlobals.BeforeLuaDir	mod:PZButter_Boot.lateGlobals

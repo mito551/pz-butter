@@ -15,30 +15,80 @@ PZButterSquares = PZButterSquares or {
 }
 
 local S = PZButterSquares
-local BITS = { 1, 2, 4, 8, 16, 32, 64 }
 
 -- true when masks a and b share a bit (no bit library in Kahlua)
 local function shares(a, b)
-    for i = 1, #BITS do
-        local v = BITS[i]
+    local v = 1
+    while v <= a and v <= b do
         if a % (2 * v) >= v and b % (2 * v) >= v then return true end
+        v = v * 2
     end
     return false
 end
 S.shares = shares
 
-local function onSquare(square)
-    if not square then return end
-    local m = S.MASK_ALL
-    if pzbSquareMask then m = pzbSquareMask(square) end
+-- answer -> the handlers that run for it, in registration order; built on first sight, dropped by S.add
+local run = {}
+
+local function runFor(m)
+    local list = {}
     local hs = S.handlers
     for i = 1, #hs do
         local h = hs[i]
-        if h.mask == S.MASK_ALL or shares(h.mask, m) then
-            local ok, err = pcall(h.fn, square)
-            if not ok and not h.failed then h.failed = true print("[PZButter] square handler error: " .. tostring(err)) end
+        if h.mask == S.MASK_ALL or shares(h.mask, m) then list[#list + 1] = h end
+    end
+    run[m] = list
+    return list
+end
+
+local function call(h, square)
+    local ok, err = pcall(h.fn, square)
+    if not ok and not h.failed then h.failed = true print("[PZButter] square handler error: " .. tostring(err)) end
+end
+
+-- Safety net (dev): with the file Zomboid/Lua/PZButter_squaresaudit.on, one skipped handler call in 1000 is made
+-- anyway and logged when it changed the number of objects on the square.
+local audit = false
+if getFileReader then
+    local ok, marker = pcall(getFileReader, "PZButter_squaresaudit.on", false)
+    if ok and marker then
+        pcall(function() marker:close() end)
+        audit = true
+    end
+end
+
+local function objectCount(square)
+    return square:getObjects():size() + square:getWorldObjects():size()
+end
+
+local function auditSkipped(square, ran)
+    local hs, r = S.handlers, 1
+    for i = 1, #hs do
+        local h = hs[i]
+        if ran[r] == h then
+            r = r + 1
+        elseif ZombRand(1000) == 0 then
+            local before = objectCount(square)
+            call(h, square)
+            if objectCount(square) ~= before then
+                print("[PZButter] squares audit: a handler with mask " .. h.mask .. " changed a square it would have skipped at "
+                    .. square:getX() .. "," .. square:getY() .. "," .. square:getZ())
+            end
         end
     end
+end
+
+local function onSquare(square)
+    if not square then return end
+    local list
+    if pzbSquareMask then
+        local m = pzbSquareMask(square)
+        list = run[m] or runFor(m)
+    else
+        list = S.handlers
+    end
+    for i = 1, #list do call(list[i], square) end
+    if audit then auditSkipped(square, list) end
 end
 
 function S.add(mask, fn)
@@ -46,9 +96,32 @@ function S.add(mask, fn)
     -- a nil or non-number mask means "every square"
     if type(mask) ~= "number" then mask = S.MASK_ALL end
     S.handlers[#S.handlers + 1] = { mask = mask, fn = fn }
+    run = {}
     if not S.registered then
         S.registered = true
         Events.LoadGridsquare.Add(onSquare)
     end
     return true
+end
+
+-- For mod patches: at game start, take the one load-phase LoadGridsquare handler of fileSuffix and run it only on
+-- squares whose answer shares a bit with the mask. mask is a number, or a function called then that returns one
+-- (nil: leave the handler alone). The handler is not changed. Prints one on/off line under label.
+function S.route(label, fileSuffix, mask)
+    Events.OnGameStart.Add(function()
+        local function off(why) print("[" .. label .. "] squares off (" .. why .. ")") end
+        local C = PZButter and PZButter.Census
+        if not (C and pzbSquareMask) then off("needs PZ Butter's handlerCensus and square mask") return end
+        local bits = mask
+        if type(mask) == "function" then
+            local ok, v = pcall(mask)
+            bits = ok and v or nil
+        end
+        if type(bits) ~= "number" or bits <= 0 then off("no mask bit for this handler") return end
+        C.finish()
+        local fn, why = C.routeByFile("LoadGridsquare", fileSuffix)
+        if not fn then off("handler not found: " .. tostring(why)) return end
+        S.add(bits, fn)
+        print("[" .. label .. "] squares on (mask " .. bits .. ")")
+    end)
 end

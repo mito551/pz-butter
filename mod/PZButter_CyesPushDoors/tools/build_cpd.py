@@ -53,6 +53,8 @@ HOOK_HEADER = '''--[[
           cpdDrainDoorToggles() and observed at once; the poll then runs every 4 ticks
           instead of every 2 to pick up changes that arrive another way (network sync,
           double/garage doors, IsoThumpable.ToggleDoorSilent)
+      C1  updateDoorCrowdBlockedFeedback and updatePendingZombieDamage run only while
+          their Core-owned tables are non-empty; a pairs scan is the emptiness test
 ]]
 
 do
@@ -275,6 +277,29 @@ end''')
         scanNearbyDoors()
     end
     if (CPD._hookTick % 600) == 0 then pruneObservedDoors() end
+''')
+    # C1: both updaters scan Core-owned tables and are no-ops while those are empty
+    rep('''    if CPD.updateDoorCrowdBlockedFeedback then
+        CPD.updateDoorCrowdBlockedFeedback()
+    end
+    updatePendingDoorOpens()
+    CPD.updatePendingZombieDamage()
+''', '''    -- PZ Butter: C1 -- the two updaters only iterate their Core-owned tables; run them
+    -- just while those are non-empty (a pairs scan is the emptiness test). The tables are
+    -- read fresh each tick: Core.lua replaces _doorCrowdRenderPulses when it clears it.
+    if CPD._doorCrowdRenderPulses then
+        for _ in pairs(CPD._doorCrowdRenderPulses) do
+            if CPD.updateDoorCrowdBlockedFeedback then CPD.updateDoorCrowdBlockedFeedback() end
+            break
+        end
+    end
+    updatePendingDoorOpens()
+    if CPD._pendingZombieDamage then
+        for _ in pairs(CPD._pendingZombieDamage) do
+            CPD.updatePendingZombieDamage()
+            break
+        end
+    end
 ''')
     return HOOK_HEADER.replace("@VERSION@", built_version())
 

@@ -1,0 +1,33 @@
+-- PZ Butter patch for Vanilla Firearms Expansion (modopt-24 3.8). The weapon-light handler asks VFEHasTag for
+-- every inventory item on every player update, and each ask goes into Java. An item's script tags do not change,
+-- so the answer is kept per item and tag. The cache is bounded and emptied when full.
+require "VFE_WeaponScriptOverwrite_Shared"
+
+local stock = VFEHasTag
+if type(stock) ~= "function" then
+    print("[PZButter_VFE] tag cache off (VFEHasTag not found)")
+    return
+end
+
+local LIMIT = 2048
+local cache, size = {}, 0
+
+function VFEHasTag(item, name)
+    if not item or name == nil then return stock(item, name) end
+    local tags = cache[item]
+    if tags then
+        local answer = tags[name]
+        if answer ~= nil then return answer end
+    end
+    local answer = stock(item, name)
+    if size >= LIMIT then cache, size, tags = {}, 0, nil end
+    if not tags then
+        tags = {}
+        cache[item] = tags
+        size = size + 1
+    end
+    tags[name] = answer
+    return answer
+end
+
+print("[PZButter_VFE] tag cache on")

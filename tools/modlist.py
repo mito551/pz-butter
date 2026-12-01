@@ -58,8 +58,9 @@ def check(path):
     listed = [m.strip().lstrip("\\") for m in re.findall(r"^\s*mod\s*=\s*([^,\n]+),", open(path).read(), re.M)]
     bad = [i for i in listed if i not in info]
     for i in listed:
-        for r in {x for v in info.get(i, [[]]) for x in v}:
-            if r not in info:
+        sets = info.get(i, [[]])
+        if i in info and not any(all(r in info for r in v) for v in sets):   # a mod is fine when one of its version folders has every requirement installed (the game loads one of them; LTPE 42.20 needs nothing, 42.13 needs SKITTLE_LongTermPreservation)
+            for r in sorted({x for x in sets[0] if x not in info}):
                 bad.append("%s requires %s" % (i, r))
     return bad
 

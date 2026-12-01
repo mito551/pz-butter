@@ -6,10 +6,23 @@
 -- fall back to the original pure-Lua scan so glowsticks still light the ground.
 
 local SCAN_INTERVAL = 30
+local SCAN_INTERVAL_IDLE = 60
 local tickCounter = 0
 
 -- Pure-Lua fallback (target's original implementation), used only when the jar is absent.
 local groundLights = {}
+
+-- PZ Butter: no ground glowstick tracked (Java LIGHTS map, or the Lua fallback table)
+-- means nothing to maintain, so the scan runs every 60 ticks instead of 30. A freshly
+-- thrown stick lights up up to 1 s later; the moment a light exists the 30-tick
+-- interval returns.
+local function lightsActive()
+    if AZ_Perf_scanGroundGlowsticks then
+        return AZ_Perf_groundLightsCount ~= nil and AZ_Perf_groundLightsCount() > 0
+    end
+    for _ in pairs(groundLights) do return true end
+    return false
+end
 
 local workingGlowSticksData = {
     ["AuthenticGlowstick_Blue_On"]   = { 0.0,  0.0,  1.0 },
@@ -82,7 +95,7 @@ end
 
 local function onTick()
     tickCounter = tickCounter + 1
-    if tickCounter < SCAN_INTERVAL then return end
+    if tickCounter < (lightsActive() and SCAN_INTERVAL or SCAN_INTERVAL_IDLE) then return end
     tickCounter = 0
     if AZ_Perf_scanGroundGlowsticks then
         local player = getPlayer()

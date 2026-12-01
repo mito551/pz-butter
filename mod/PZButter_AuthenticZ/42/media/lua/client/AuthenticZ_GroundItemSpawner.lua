@@ -147,4 +147,21 @@ local function onLoadGridSquare(square)
         groundObject, groundModData = spawnItem(square, worldObjects, itemsToSpawn[i], groundObject, groundModData)
     end
 end
-Events.LoadGridsquare.Add(onLoadGridSquare)
+-- PZ Butter: modopt-24 3.1, 3.9: with PZ Butter's square mask, run only on the spawn coordinates. The index is built
+-- before the first square loads, not inside it.
+local added = false
+local function register()
+    if added then return end
+    added = true
+    local S = PZButterSquares
+    if S and S.add and pzbSquareCoords and GroundItemSpawnerItems then
+        InitializeGroundItemSpawner()
+        local bit = pzbSquareCoords(GroundItemSpawnerItems)
+        if bit > 0 then
+            S.add(bit, onLoadGridSquare)
+            return
+        end
+    end
+    Events.LoadGridsquare.Add(onLoadGridSquare)
+end
+Events.OnInitGlobalModData.Add(register)

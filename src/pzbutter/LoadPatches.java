@@ -140,16 +140,11 @@ public final class LoadPatches {
         } catch (Throwable t) { ScriptComments.guard.fail(t); return null; }
     }
 
+    /** Only tokens scriptParserParallel prepared ahead: splitting on the loading thread itself made world load 9.0 % slower (I5ab, S2, 2026-11-30). */
     public static Object onParseTokens(String s) {
         if (!ScriptComments.guard.on || s == null) return null;
         try {
-            Object ahead = ScriptPrep.takeTokens(s);
-            if (ahead != null) return ahead;
-            if (s.length() < STRIP_MIN_CHARS) return null;
-            long t0 = System.nanoTime();
-            Object r = ScriptComments.tokens(s);
-            ScriptComments.count(System.nanoTime() - t0);
-            return r;
+            return ScriptPrep.takeTokens(s);
         } catch (Throwable t) { ScriptComments.guard.fail(t); return null; }
     }
 
