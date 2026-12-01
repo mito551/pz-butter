@@ -245,6 +245,9 @@ public final class SceneDrive implements SceneDriver.Action {
                 zombie.iso.IsoCell cell = player.getCell();
                 if (cell == null && zombie.iso.IsoWorld.instance != null) cell = zombie.iso.IsoWorld.instance.getCell();
                 if (cell == null) { Log.say("devScene drive: no cell"); return null; }
+                zombie.iso.IsoGridSquare ps = player.getSquare();
+                Log.say("devScene drive: player at " + player.getX() + "," + player.getY() + "," + player.getZ() + ", indoors "
+                    + (ps != null && !ps.isOutside()) + ", room " + (ps == null ? null : ps.getRoom()));
                 int sx = (int) Math.floor(player.getX());
                 int sy = (int) Math.floor(player.getY());
                 int sz = (int) Math.floor(player.getZ());
@@ -279,7 +282,25 @@ public final class SceneDrive implements SceneDriver.Action {
                 zombie.iso.IsoGridSquare q = cell.getGridSquare(x + dx, y + dy, z);
                 if (q == null || !q.isOutside() || q.getRoom() != null || !q.isFree(false)) return false;
             }
-            return true;
+            return openArea(cell, x, y, z);
+        }
+        /** A fenced-off garden or a yard is a dead end for a car: from the spot, 800 free outdoor squares must be reachable (4-neighbour flood fill). */
+        private static boolean openArea(zombie.iso.IsoCell cell, int x, int y, int z) {
+            java.util.HashSet<Long> seen = new java.util.HashSet<>();
+            java.util.ArrayDeque<int[]> q = new java.util.ArrayDeque<>();
+            q.add(new int[] {x, y}); seen.add(((long) x << 32) ^ (y & 0xffffffffL));
+            int[][] nb = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+            while (!q.isEmpty() && seen.size() < 800) {
+                int[] c = q.poll();
+                for (int[] n : nb) {
+                    int nx = c[0] + n[0], ny = c[1] + n[1];
+                    if (!seen.add(((long) nx << 32) ^ (ny & 0xffffffffL))) continue;
+                    zombie.iso.IsoGridSquare sq = cell.getGridSquare(nx, ny, z);
+                    if (sq == null || !sq.isOutside() || sq.getRoom() != null || !sq.isFree(false)) continue;
+                    q.add(new int[] {nx, ny});
+                }
+            }
+            return seen.size() >= 800;
         }
         public boolean enter(Object vehicle, zombie.characters.IsoPlayer player) {
             try {
