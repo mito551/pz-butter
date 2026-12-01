@@ -48,6 +48,7 @@ public final class Patches {
         public static void enter() {
             try { LuaGate.frame(); } catch (Throwable t) { LuaGate.gate.fail(t); }
             try { VpQuality.frame(); } catch (Throwable t) { VpQuality.gate.off("cannot start or run: " + t); }
+            try { Ladders.frame(); } catch (Throwable t) { Ladders.gate.fail(t); }
         }
     }
 
@@ -133,10 +134,10 @@ public final class Patches {
     @Patch(className = "viewpoint.platform.LiveSettings", methodName = "save")
     public static class SettingsSave {
         @Patch.OnEnter
-        public static void enter() { try { Swap.restoreAll(); } catch (Throwable t) { } try { VpQuality.beforeSave(); } catch (Throwable t) { VpQuality.gate.fail(t); } }
+        public static void enter() { try { Swap.restoreAll(); } catch (Throwable t) { } try { VpQuality.beforeSave(); } catch (Throwable t) { VpQuality.gate.fail(t); } try { Ladders.assistBeforeSave(); } catch (Throwable t) { Ladders.assistGate.fail(t); } }
 
         @Patch.OnExit(onThrowable = Throwable.class)
-        public static void exit() { try { VpQuality.afterSave(); } catch (Throwable t) { VpQuality.gate.fail(t); } }
+        public static void exit() { try { VpQuality.afterSave(); } catch (Throwable t) { VpQuality.gate.fail(t); } try { Ladders.assistAfterSave(); } catch (Throwable t) { Ladders.assistGate.fail(t); } }
     }
 
     /** PackLamp (held): the shader-pack mesh piece as Viewpoint's loader returns it. */

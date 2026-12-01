@@ -21,8 +21,7 @@ public class TiersTest {
         Swap.restoreAll();
         T.check(Float.floatToRawIntBits(c.v) == Float.floatToRawIntBits(-0.0f) && !sw.active(), "restored bit for bit (a save sees the player's value)");
 
-        Ladders l = new Ladders();
-        T.check(l.throttle() == 0 && l.gpuScale() == 1 && l.rcpuScale() == 1 && !l.heavy(), "ladder stub: neutral values");
+        T.check(Ladders.throttle() == 0 && Ladders.gpuScale() == 1 && Ladders.rcpuScale() == 1 && !Ladders.heavy(), "ladders held off: neutral values");
         System.out.println("TiersTest ok");
     }
 
