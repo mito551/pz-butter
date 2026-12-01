@@ -19,22 +19,29 @@ public final class VpCharacters {
     public static final Gate poseGate = Gate.held("poseThin");
     public static final Gate cullGate = Gate.held("speedCull");
 
-    static final float THIN_TILES = 26, FAR_EXTRA = 16, CULL_FLOOR = 55;
+    static final float THIN_TILES = 26, THROTTLE_TILES = 20, FAR_EXTRA = 16, CULL_FLOOR = 55;
+    private static final float[] THROTTLE_MULT = {1f, 0.82f, 0.68f};
     private static long frame;
 
     // ---- pure rules ----
 
-    /** True on the frames a zombie at this distance keeps its last pose; the id spreads zombies across frames. */
-    static boolean thin(float distance, long frame, int id) {
-        if (distance < THIN_TILES) return false;
-        int every = distance >= THIN_TILES + FAR_EXTRA ? 8 : 4;
+    /** True on the frames a zombie at this distance keeps its last pose; the id spreads zombies across frames.
+     *  Throttled: starts at 20 tiles and poses one frame in 6 (12 from 16 further). Never below 18 either way. */
+    static boolean thin(float distance, long frame, int id, boolean throttled) {
+        float start = throttled ? THROTTLE_TILES : THIN_TILES;
+        if (distance < start) return false;
+        int every = throttled
+            ? (distance >= start + FAR_EXTRA ? 12 : 6)
+            : (distance >= THIN_TILES + FAR_EXTRA ? 8 : 4);
         return Math.floorMod(frame + (id & 255), every) != 0;
     }
 
-    /** 1 up to 5.5 tiles a second, falling to 0.58 at 22. */
-    static float cullFactor(float tilesPerSecond) {
-        if (tilesPerSecond <= 5.5f) return 1;
-        return 1 - 0.42f * Math.min(1, (tilesPerSecond - 5.5f) / 16.5f);
+    /** 1 up to 5.5 tiles a second, falling to 0.58 at 22; scaled down by throttle (0.82/0.68) and render-CPU pressure (0.72 at full). */
+    static float cullFactor(float tilesPerSecond, int throttle, float rcpuScale) {
+        float base = tilesPerSecond <= 5.5f ? 1 : 1 - 0.42f * Math.min(1, (tilesPerSecond - 5.5f) / 16.5f);
+        int t = Math.max(0, Math.min(2, throttle));
+        float pressure = 1 - 0.28f * (1 - Math.max(0, Math.min(1, rcpuScale)));
+        return base * THROTTLE_MULT[t] * pressure;
     }
 
     /** The scaled range, never under 55 tiles and never over Viewpoint's own. */
@@ -49,7 +56,7 @@ public final class VpCharacters {
         private float x, y, speed;
         float factor = 1;
 
-        void sample(float px, float py, long nowNs) {
+        void sample(float px, float py, long nowNs, int throttle, float rcpuScale) {
             if (!seen) { seen = true; x = px; y = py; atNs = nowNs; return; }
             double dt = (nowNs - atNs) * 1e-9;
             if (dt > 0.005) {
@@ -57,7 +64,7 @@ public final class VpCharacters {
                 x = px; y = py; atNs = nowNs;
                 speed = moved > 15 ? 0 : speed * 0.8f + (float) (moved / Math.min(dt, 0.25)) * 0.2f;   // a jump is a teleport
             }
-            factor += (cullFactor(speed) - factor) * 0.15f;
+            factor += (cullFactor(speed, throttle, rcpuScale) - factor) * 0.15f;
         }
     }
 
@@ -75,7 +82,7 @@ public final class VpCharacters {
             if (range == null) range = Gate.staticField(Gate.cls("viewpoint.models.ModelCull"), "range", float.class);
             zombie.characters.IsoPlayer p = zombie.characters.IsoPlayer.players[0];
             if (p == null) return;
-            speed.sample(p.getX(), p.getY(), System.nanoTime());
+            speed.sample(p.getX(), p.getY(), System.nanoTime(), Ladders.throttle(), Ladders.rcpuScale());
             if (speed.factor < 0.999f) {
                 float r = (float) range.getVolatile();
                 range.setVolatile(culled(r, speed.factor));
@@ -93,7 +100,7 @@ public final class VpCharacters {
     public static Object pose(Object character, Object slot, float distance, boolean flag, Object answer) {
         if (!poseGate.on || flag || answer == null || !(character instanceof zombie.characters.IsoZombie z)) return answer;
         try {
-            if (!((Enum<?>) answer).name().equals("PLAYER") || !thin(distance, frame, System.identityHashCode(z)) || busy(z)) return answer;
+            if (!((Enum<?>) answer).name().equals("PLAYER") || !thin(distance, frame, System.identityHashCode(z), Ladders.throttle() > 0) || busy(z)) return answer;
             if (poseClass == null) bind(((Enum<?>) answer).getDeclaringClass());
             // Viewpoint's own conditions for LAST: it keeps a render, for this model slot, and no texture is being built
             Object render = kept.invoke(z);
