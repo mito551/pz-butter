@@ -232,4 +232,36 @@ public final class Patches {
             try { ret = VpCharacters.pose(character, slot, distance, flag, ret); } catch (Throwable t) { VpCharacters.poseGate.fail(t); }
         }
     }
+
+    /** Pacing (held): a main-thread tick mark from the chunk cache, and Viewpoint's build budget rescaled. */
+    @Patch(className = "viewpoint.world.ChunkCache", methodName = "keep")
+    public static class CacheKeepEnter {
+        @Patch.OnEnter
+        public static void enter() { try { Pacing.onCacheEnter(); } catch (Throwable t) { Pacing.gate.fail(t); } }
+    }
+
+    @Patch(className = "viewpoint.world.ChunkCache", methodName = "update")
+    public static class CacheUpdateEnter {
+        @Patch.OnEnter
+        public static void enter() { try { Pacing.onCacheEnter(); } catch (Throwable t) { Pacing.gate.fail(t); } }
+    }
+
+    @Patch(className = "viewpoint.world.ChunkBuilds", methodName = "buildBudget")
+    public static class BuildBudget {
+        @Patch.OnExit
+        public static void exit(@Patch.Argument(0) int arg0, @Patch.Argument(1) boolean arg1,
+                                @Patch.Return(readOnly = false) long ret) {
+            ret = Pacing.onBuildBudget(arg0, arg1, ret);
+        }
+    }
+
+    /** Pacing (held): the far-world budget shrinks while the frame is hot, restored on exit. */
+    @Patch(className = "viewpoint.far.FarWorld", methodName = "update")
+    public static class FarBudget {
+        @Patch.OnEnter
+        public static void enter() { try { Pacing.onFarEnter(); } catch (Throwable t) { Pacing.gate.fail(t); } }
+
+        @Patch.OnExit(onThrowable = Throwable.class)
+        public static void exit() { try { Pacing.onFarExit(); } catch (Throwable t) { Pacing.gate.fail(t); } }
+    }
 }
