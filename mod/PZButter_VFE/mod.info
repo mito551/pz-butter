@@ -1,0 +1,6 @@
+name=Butter Smooth for Vanilla Firearms Expansion
+id=PZButter_VFE
+versionMin=42.21
+require=\VFExpansion1
+description=Load-after patch for Vanilla Firearms Expansion: removing vanilla guns from the loot tables at world load walks each table once instead of once per item, and its weapon-light item checks are remembered.
+loadModAfter=VFExpansion1

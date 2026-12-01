@@ -24,7 +24,9 @@ LuaEventManager = {AddEvent = function() end}
 local client = true
 function isClient() return client end
 local loadGridSquare
-Events = {LoadGridsquare = {Add = function(fn) loadGridSquare = fn end}}
+local initModData
+Events = {LoadGridsquare = {Add = function(fn) loadGridSquare = fn end},
+    OnInitGlobalModData = {Add = function(fn) initModData = fn end}}
 
 function instanceItem(fullType)
     assert(fullType == "Base.Axe")
@@ -58,6 +60,9 @@ local square = {
 }
 
 dofile(root .. "/mod/PZButter_AuthenticZ/42/media/lua/client/AuthenticZ_GroundItemSpawner.lua")
+assert(loadGridSquare == nil, "registration waits for the world")
+initModData()   -- no PZ Butter here: the plain event
+assert(loadGridSquare, "registered on LoadGridsquare")
 assert(loadGridSquare, "spawner did not register LoadGridsquare")
 loadGridSquare(square)
 

@@ -20,12 +20,13 @@ Events.OnGameStart.Add(function()
             return type(e.file) == "string" and e.file:gsub("\\", "/"):lower():find(name, 1, true) ~= nil
         end
     end
-    local alife = C.route("OnZombieUpdate", file("/shared/vsmalifeevents.lua"))
-    local morph = C.route("OnZombieUpdate", file("/client/vsmmorphzombies.lua"))
+    local alife, alifeWhy = C.route("OnZombieUpdate", file("/shared/vsmalifeevents.lua"))
+    local morph, morphWhy = C.route("OnZombieUpdate", file("/client/vsmmorphzombies.lua"))
     if not (alife and morph) then
         if alife then Events.OnZombieUpdate.Add(alife) end
         if morph then Events.OnZombieUpdate.Add(morph) end
-        print("[PZButter_SizeMatter] zombie gate off (handler not found)")
+        print("[PZButter_SizeMatter] zombie gate off (handler not found: alife " .. tostring(alifeWhy or "ok")
+            .. ", morph " .. tostring(morphWhy or "ok") .. ")")
         return
     end
     PZButter.smGate = true

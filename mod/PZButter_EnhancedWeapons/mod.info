@@ -1,0 +1,6 @@
+name=Butter Smooth for Enhanced Weapons
+id=PZButter_EnhancedWeapons
+versionMin=42.21
+require=\EnhancedWeapons
+description=Load-after patch for Enhanced Weapons: removing retired items from the loot tables at world load takes one pass, and item type names are looked up once.
+loadModAfter=EnhancedWeapons

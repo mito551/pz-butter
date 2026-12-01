@@ -1,0 +1,6 @@
+name=Butter Smooth for Convenience Large Gates
+id=PZButter_ConvenienceLargeGates
+versionMin=42.21
+require=\Convenience_LargeGates,\PZButter
+description=Load-after patch for Convenience Large Gates: its per-square check runs only on squares with gate-like objects. Needs PZ Butter.
+loadModAfter=Convenience_LargeGates

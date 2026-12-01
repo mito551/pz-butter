@@ -48,6 +48,7 @@ public final class SelfTest {
         DeliveryTest.run();
         GuardTest.run();
         BootScreenTest.run();
+        LateGlobalsTest.run();
         CacheDirTest.run();
         SlackWorkTest.run();
         LuaTickTest.run();

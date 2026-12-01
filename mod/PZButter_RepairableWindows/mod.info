@@ -1,0 +1,6 @@
+name=Butter Smooth for Repairable Windows
+id=PZButter_RepairableWindows
+versionMin=42.21
+require=\RepairableWindows,\PZButter
+description=Load-after patch for Repairable Windows: the list of broken window sprites is built when it is first needed, not during every world load. Needs PZ Butter.
+loadModAfter=RepairableWindows

@@ -6,6 +6,14 @@ local ETW_PerfTick = {}
 
 ---@type table<string, function>
 local fallbackHandlers = {}
+-- PZ Butter: modopt-24 0.1: one line per lane that falls back
+local warned = {}
+local function warnFallback(global)
+	if not warned[global] then
+		warned[global] = true
+		print("[PZButter_EvolvingTraitsWorld] " .. global .. " missing at register: stock events used")
+	end
+end
 
 ---@param id string
 ---@param fn function
@@ -16,6 +24,7 @@ function ETW_PerfTick.register(id, fn, gate, traits)
 		etwPerfTickRegister(id, fn, gate or "always", traits)
 		return
 	end
+	warnFallback("etwPerfTickRegister")
 	ETW_PerfTick.unregister(id)
 	local handler = fn
 	if gate == "players" then
