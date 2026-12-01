@@ -324,6 +324,53 @@ final class BakeRewrites {
         return on(cf, loader, PUDDLES_CLS, "puddlesGeometry", "(II)V", ct);
     }
 
+    /**
+     * fogMaskCache, ImprovedFog.renderRowsBehind: the span "chunkMap.getGridSquare(x, y, zLayer) .. covers (local 7)" becomes
+     * FogMask.covers(chunkMap, x, y, zLayer). The square (local 2) is not read after the span. Null unless the span is exactly there once.
+     */
+    static byte[] fogMask(byte[] cf, ClassLoader loader) {
+        ClassDesc fog = ClassDesc.of("zombie.iso.weather.fog.ImprovedFog"), map = ClassDesc.of("zombie.iso.IsoChunkMap");
+        int[] state = {0, 0};   // 0 before the span, 1 inside it; spans replaced
+        CodeTransform ct = (cb, e) -> {
+            if (state[0] == 0 && e instanceof java.lang.classfile.instruction.FieldInstruction f && f.opcode() == java.lang.classfile.Opcode.GETSTATIC
+                    && f.name().equalsString("chunkMap")) {
+                state[0] = 1;
+                return;
+            }
+            if (state[0] == 1) {
+                if (e instanceof java.lang.classfile.instruction.StoreInstruction s && s.slot() == 7) {
+                    cb.getstatic(fog, "chunkMap", map);
+                    cb.iload(5);
+                    cb.iload(6);
+                    cb.getstatic(fog, "zLayer", ConstantDescs.CD_int);
+                    cb.invokestatic(ClassDesc.of("pzbutter.FogMask"), "covers", MethodTypeDesc.of(ConstantDescs.CD_boolean, map,
+                        ConstantDescs.CD_int, ConstantDescs.CD_int, ConstantDescs.CD_int));
+                    cb.istore(7);
+                    state[0] = 0;
+                    state[1]++;
+                }
+                return;
+            }
+            cb.with(e);
+        };
+        byte[] out = on(cf, loader, "zombie/iso/weather/fog/ImprovedFog", "renderRowsBehind", "(Lzombie/iso/IsoGridSquare;)V", ct);
+        return out != null && state[0] == 0 && state[1] >= 1 ? out : null;
+    }
+
+    /** fogMaskCache (2/2): a cleared chunk level asks again. */
+    static byte[] fogMaskClear(byte[] cf, ClassLoader loader) {
+        int[] first = {0};
+        CodeTransform ct = (cb, e) -> {
+            if (first[0]++ == 0) {
+                cb.aload(0);
+                cb.iload(1);
+                cb.invokestatic(ClassDesc.of("pzbutter.FogMask"), "invalidate", MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_Object, ConstantDescs.CD_int));
+            }
+            cb.with(e);
+        };
+        return on(cf, loader, LEVELS_CLS, "clearCachedSquares", "(I)V", ct);
+    }
+
     /** fogPass, ImprovedFogDrawer.render(): a true from FogPass.render(this) ends the method before the stock per-rectangle draw. */
     static byte[] fogEntry(byte[] cf, ClassLoader loader) {
         int[] first = {0};

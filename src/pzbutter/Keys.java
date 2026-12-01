@@ -50,6 +50,7 @@ devSceneSec 0 86400
 devSceneSettleSec 0 86400
 fileInflight -1 256
 fileThreads -1 32
+fogMaskFrames 1 600
 fogScalePct 25 100
 frameThreads 0 32
 gcG1Cores 1 256
@@ -673,7 +674,7 @@ zoomRebakeBudget 1 1000
         r.key("uiDepsKeyIndex", FLAG, "false", CLIENT, false, "uiDepsKeyIndex: with uiRetained, a window's read record keeps each table key once and finds repeats through a per-table index (from 4 keys); the same picture decisions, a shorter list to re-read.");
         r.key("uiAnimate", FLAG, "false", CLIENT, false, "uiAnimate: with uiRetained, a window whose last redraw differed from the one before (under 100 ms ago) is redrawn every frame without checking its record, until one redraw comes out the same.");
         r.key("uiSlack", FLAG, "false", CLIENT, false, "uiSlack: with a frame cap (slackWork), hover- and motion-driven window redraws are done only while their cost fits the time left before the cap; a held back window redraws once 1/60 s has passed.");
-        r.key("uiMoveReplay", FLAG, "false", CLIENT, false, "uiMoveReplay: with uiRetained, a dragged top-level window that learned its picture is the same wherever it sits is drawn from its record shifted by the move instead of redrawn (inert with uiRetainedChildren).");
+        r.key("uiMoveReplay", FLAG, "false", CLIENT, false, "uiMoveReplay: with uiRetained, a dragged window (and, with uiRetainedChildren, each panel inside it) that learned its picture is the same wherever it sits is drawn from its record shifted by the move instead of redrawn.");
         r.key("modelLockPerInstance", FLAG, "false", CLIENT, false, "modelLockPerInstance: every 3D model instance gets its own lock object instead of the one shared string every instance used. Only the model slot update takes it, so it matters once the animator runs on frame workers; with the stock single thread nothing changes. Needs a restart.");
         r.key("entityUpdateParallel", FLAG, "false", CLIENT, false, "entityUpdateParallel: the calm zombies of each update bucket run their update (simulation level, pre-update, frame step, update) on PZ Butter's frame workers, one zombie per task, and the game thread waits for them. Players, animals, vehicles, physics objects and dead bodies stay on the game thread. Lua events fired on a worker are replayed on the game thread in queue order. A worker that throws switches the key off for the session. Needs frameThreads of 2 or more, luaWorkerGate and a restart; do not turn it on before the census gate of the worker plan has passed.");
         r.key("entityUpdateSafeStates", FLAG, "true", CLIENT, false, "entityUpdateSafeStates: with entityUpdateParallel, only calm zombies (idle, walking toward, sitting; no target; no player within 12 squares; not ragdolled, falling, burning, grappled or fake-dead; no ballistics target) run on workers. Off: every zombie except grappled, grappling and reanimated-player ones. A path finding zombie always stays on the game thread.");
@@ -739,6 +740,10 @@ zoomRebakeBudget 1 1000
         r.key("bodyModelCache", FLAG, "false", CLIENT, false, "bodyModelCache: a character's body model (male, female, skeleton) is kept with the descriptor it was worked out from and reused while that descriptor is the same object and nothing that could change the answer has been written (gender, skeleton flag, the body models' load). Animals and debug sessions are never kept. Off by default.");
         r.key("animBatchAsync", FLAG, "false", CLIENT, false, "animBatchAsync: with animBonesParallel, the bone batch of the postupdate loop is started and the game thread carries on with the frame; the batch is joined at the next frame's postupdate. A game-thread read of a zombie's bones that a worker is still building waits for that zombie only; a zombie no worker has started is computed on the spot. Off by default.");
         r.key("skinPalettePrecompute", FLAG, "false", CLIENT, false, "skinPalettePrecompute: with skinTransformsPrecompute, the worker that computed a model's skin matrices also keeps them as the floats of the matrix palette, stamped with the set's version, and the render preparation copies them in one bulk put instead of 16 single puts per matrix; a set recomputed since gets the stock stores. Same floats. Off by default.");
+        r.free("#");
+        r.key("fogDepthInPlace", FLAG, "false", CLIENT, false, "fogDepthInPlace: with fogPass, the scene depth is read where it is instead of copied first. If the scene's buffers do not allow it, the copy is used and the log says why. Needs a restart.");
+        r.key("fogMaskCache", FLAG, "false", CLIENT, false, "fogMaskCache: which squares the heavy fog covers (outdoors, not in a room) is kept per chunk level instead of looked up for every square every frame. After a wall or roof change the fog can lag by fogMaskFrames frames. Needs a restart.");
+        r.key("fogMaskFrames", NUM, "30", CLIENT, false, "fogMaskFrames: with fogMaskCache, a kept answer is looked up again after this many frames (1 to 600).");
         r.reserved("serverPathfinding", SERVER);
         r.reserved("serverSqliteAsyncSave", SERVER);
         r.reserved("serverUdpBuffers", SERVER);

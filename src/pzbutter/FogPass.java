@@ -20,9 +20,11 @@ public final class FogPass {
     static volatile boolean on;
     static int scalePct = 25;
     private static volatile boolean broken;
+    static boolean depthInPlace;
 
     static void init() {
         on = Settings.flag("fogPass");
+        depthInPlace = Settings.flag("fogDepthInPlace");
         scalePct = clampScale(Settings.num("fogScalePct", 25, 25, 100));
     }
 
@@ -56,6 +58,20 @@ public final class FogPass {
     }
 
     static boolean latched() { return broken; }
+
+    /**
+     * fogDepthInPlace: why the scene's own depth texture cannot be used, or null. The fog buffer's pixels start at 0,0, so the viewport must too;
+     * both scene attachments must be textures (the merge goes through a framebuffer that holds the color texture only, so that the merge never
+     * reads a texture attached to the framebuffer it draws into); and the depth texture must read as plain values.
+     */
+    static String inPlaceRefusal(int vpX, int vpY, int depthType, int colorType, int compareMode) {
+        final int texture = 0x1702;   // GL_TEXTURE
+        if (vpX != 0 || vpY != 0) return "the viewport does not start at 0,0";
+        if (depthType != texture) return "the scene depth is not a texture";
+        if (colorType != texture) return "the scene color is not a texture";
+        if (compareMode != 0) return "the scene depth is a comparison texture";
+        return null;
+    }
 
     static void fail(String why) {
         if (!broken) Log.say("fog pass: stock drawer for the rest of the session (" + why + ")");
@@ -118,6 +134,8 @@ public final class FogPass {
         private static int fogProg, reduceProg, compProg, fogFbo, copyFbo, reducedFbo, fogTex, copyTex, reducedTex, vbo, ebo;
         private static int fullW, fullH, fogW, fogH, depthInternal;
         private static boolean depthStencil;
+        private static int sceneDepth, sceneColor, builtDepth, builtColor, mergeFbo;   // fogDepthInPlace: 0 = the copy
+        private static boolean refusalSaid;
         private static int frames;
         private static float[] verts = new float[0];
         private static FloatBuffer vbuf;
@@ -163,17 +181,22 @@ public final class FogPass {
             wasStencil = org.lwjgl.opengl.GL11.glIsEnabled(org.lwjgl.opengl.GL11.GL_STENCIL_TEST);
             try {
                 org.lwjgl.opengl.GL13.glActiveTexture(org.lwjgl.opengl.GL13.GL_TEXTURE0);
+                chooseDepth(src, vp[0], vp[1]);
                 if (!ensure(src, w, h, sw, sh, reduce)) { fail("buffers"); restore(src, srcRead, vp, prevProg, prevVao, prevArray, prevActive, prevTex, wasBlend, wasDepth, wasMask, wasFunc, wasScissor); return false; }
                 org.lwjgl.opengl.GL11.glDisable(org.lwjgl.opengl.GL11.GL_SCISSOR_TEST);
                 org.lwjgl.opengl.GL11.glDisable(org.lwjgl.opengl.GL11.GL_STENCIL_TEST);
                 org.lwjgl.opengl.GL30.glBindVertexArray(vaoId());
 
-                // the scene depth, copied
-                org.lwjgl.opengl.GL30.glBindFramebuffer(org.lwjgl.opengl.GL30.GL_READ_FRAMEBUFFER, src);
-                org.lwjgl.opengl.GL30.glBindFramebuffer(org.lwjgl.opengl.GL30.GL_DRAW_FRAMEBUFFER, copyFbo);
-                org.lwjgl.opengl.GL11.glGetError();
-                org.lwjgl.opengl.GL30.glBlitFramebuffer(vp[0], vp[1], vp[0] + w, vp[1] + h, 0, 0, w, h, org.lwjgl.opengl.GL11.GL_DEPTH_BUFFER_BIT, org.lwjgl.opengl.GL11.GL_NEAREST);
-                if (frames++ < 10 && org.lwjgl.opengl.GL11.glGetError() != 0) { fail("depth blit refused"); restore(src, srcRead, vp, prevProg, prevVao, prevArray, prevActive, prevTex, wasBlend, wasDepth, wasMask, wasFunc, wasScissor); return false; }
+                if (sceneDepth == 0) {
+                    // the scene depth, copied
+                    org.lwjgl.opengl.GL30.glBindFramebuffer(org.lwjgl.opengl.GL30.GL_READ_FRAMEBUFFER, src);
+                    org.lwjgl.opengl.GL30.glBindFramebuffer(org.lwjgl.opengl.GL30.GL_DRAW_FRAMEBUFFER, copyFbo);
+                    org.lwjgl.opengl.GL11.glGetError();
+                    org.lwjgl.opengl.GL30.glBlitFramebuffer(vp[0], vp[1], vp[0] + w, vp[1] + h, 0, 0, w, h, org.lwjgl.opengl.GL11.GL_DEPTH_BUFFER_BIT, org.lwjgl.opengl.GL11.GL_NEAREST);
+                    if (frames < 10 && org.lwjgl.opengl.GL11.glGetError() != 0) { fail("depth blit refused"); restore(src, srcRead, vp, prevProg, prevVao, prevArray, prevActive, prevTex, wasBlend, wasDepth, wasMask, wasFunc, wasScissor); return false; }
+                }
+                int depthSource = sceneDepth != 0 ? sceneDepth : copyTex;
+                if (frames < 10) frames++;
 
                 if (reduce) {
                     org.lwjgl.opengl.GL30.glBindFramebuffer(org.lwjgl.opengl.GL30.GL_FRAMEBUFFER, reducedFbo);
@@ -184,7 +207,7 @@ public final class FogPass {
                     org.lwjgl.opengl.GL11.glDisable(org.lwjgl.opengl.GL11.GL_BLEND);
                     use(reduceProg);
                     org.lwjgl.opengl.GL13.glActiveTexture(org.lwjgl.opengl.GL13.GL_TEXTURE0);
-                    org.lwjgl.opengl.GL11.glBindTexture(org.lwjgl.opengl.GL11.GL_TEXTURE_2D, copyTex);
+                    org.lwjgl.opengl.GL11.glBindTexture(org.lwjgl.opengl.GL11.GL_TEXTURE_2D, depthSource);
                     org.lwjgl.opengl.GL20.glUniform1i(loc(reduceProg, "uDepth"), 0);
                     org.lwjgl.opengl.GL20.glUniform2f(loc(reduceProg, "uInvScale"), (float) w / sw, (float) h / sh);
                     org.lwjgl.opengl.GL20.glUniform2i(loc(reduceProg, "uFullSize"), w, h);
@@ -240,7 +263,7 @@ public final class FogPass {
                 org.lwjgl.opengl.GL20.glDisableVertexAttribArray(3);
 
                 // the buffer over the scene, once
-                org.lwjgl.opengl.GL30.glBindFramebuffer(org.lwjgl.opengl.GL30.GL_FRAMEBUFFER, src);
+                org.lwjgl.opengl.GL30.glBindFramebuffer(org.lwjgl.opengl.GL30.GL_FRAMEBUFFER, sceneDepth != 0 ? mergeFbo : src);
                 org.lwjgl.opengl.GL11.glViewport(vp[0], vp[1], w, h);
                 org.lwjgl.opengl.GL11.glDisable(org.lwjgl.opengl.GL11.GL_DEPTH_TEST);
                 org.lwjgl.opengl.GL11.glEnable(org.lwjgl.opengl.GL11.GL_BLEND);
@@ -249,9 +272,9 @@ public final class FogPass {
                 org.lwjgl.opengl.GL13.glActiveTexture(org.lwjgl.opengl.GL13.GL_TEXTURE0);
                 org.lwjgl.opengl.GL11.glBindTexture(org.lwjgl.opengl.GL11.GL_TEXTURE_2D, fogTex);
                 org.lwjgl.opengl.GL13.glActiveTexture(org.lwjgl.opengl.GL13.GL_TEXTURE1);
-                org.lwjgl.opengl.GL11.glBindTexture(org.lwjgl.opengl.GL11.GL_TEXTURE_2D, copyTex);
+                org.lwjgl.opengl.GL11.glBindTexture(org.lwjgl.opengl.GL11.GL_TEXTURE_2D, depthSource);
                 org.lwjgl.opengl.GL13.glActiveTexture(org.lwjgl.opengl.GL13.GL_TEXTURE2);
-                org.lwjgl.opengl.GL11.glBindTexture(org.lwjgl.opengl.GL11.GL_TEXTURE_2D, reduce ? reducedTex : copyTex);
+                org.lwjgl.opengl.GL11.glBindTexture(org.lwjgl.opengl.GL11.GL_TEXTURE_2D, reduce ? reducedTex : depthSource);
                 org.lwjgl.opengl.GL20.glUniform1i(loc(compProg, "uFog"), 0);
                 org.lwjgl.opengl.GL20.glUniform1i(loc(compProg, "uSceneDepth"), 1);
                 org.lwjgl.opengl.GL20.glUniform1i(loc(compProg, "uReduced"), 2);
@@ -330,23 +353,31 @@ public final class FogPass {
                 compProg = program(FogShaders.FULL_VERT, FogShaders.COMPOSITE_FRAG);
                 if (fogProg == 0 || reduceProg == 0 || compProg == 0) return false;
             }
-            if (w == fullW && h == fullH && sw == fogW && sh == fogH && copyFbo != 0 && (reducedFbo != 0 || !reduce)) return true;
+            if (w == fullW && h == fullH && sw == fogW && sh == fogH && fogFbo != 0 && builtDepth == sceneDepth && builtColor == sceneColor
+                    && (reducedFbo != 0 || !reduce)) return true;
             if (!queryDepthFormat(src)) return false;
             freeTargets();
             int type = depthStencil ? (depthInternal == 36013 ? 36269 : 34042) : (depthInternal == 36012 ? 5126 : 5125);
             int format = depthStencil ? org.lwjgl.opengl.GL30.GL_DEPTH_STENCIL : org.lwjgl.opengl.GL11.GL_DEPTH_COMPONENT;
             int attach = depthStencil ? org.lwjgl.opengl.GL30.GL_DEPTH_STENCIL_ATTACHMENT : org.lwjgl.opengl.GL30.GL_DEPTH_ATTACHMENT;
-            copyTex = texture(depthInternal, w, h, format, type);
-            copyFbo = org.lwjgl.opengl.GL30.glGenFramebuffers();
-            org.lwjgl.opengl.GL30.glBindFramebuffer(org.lwjgl.opengl.GL30.GL_FRAMEBUFFER, copyFbo);
-            org.lwjgl.opengl.GL30.glFramebufferTexture2D(org.lwjgl.opengl.GL30.GL_FRAMEBUFFER, attach, org.lwjgl.opengl.GL11.GL_TEXTURE_2D, copyTex, 0);
-            org.lwjgl.opengl.GL11.glDrawBuffer(org.lwjgl.opengl.GL11.GL_NONE);
-            org.lwjgl.opengl.GL11.glReadBuffer(org.lwjgl.opengl.GL11.GL_NONE);
-            if (org.lwjgl.opengl.GL30.glCheckFramebufferStatus(org.lwjgl.opengl.GL30.GL_FRAMEBUFFER) != org.lwjgl.opengl.GL30.GL_FRAMEBUFFER_COMPLETE) return false;
+            if (sceneDepth == 0) {
+                copyTex = texture(depthInternal, w, h, format, type);
+                copyFbo = org.lwjgl.opengl.GL30.glGenFramebuffers();
+                org.lwjgl.opengl.GL30.glBindFramebuffer(org.lwjgl.opengl.GL30.GL_FRAMEBUFFER, copyFbo);
+                org.lwjgl.opengl.GL30.glFramebufferTexture2D(org.lwjgl.opengl.GL30.GL_FRAMEBUFFER, attach, org.lwjgl.opengl.GL11.GL_TEXTURE_2D, copyTex, 0);
+                org.lwjgl.opengl.GL11.glDrawBuffer(org.lwjgl.opengl.GL11.GL_NONE);
+                org.lwjgl.opengl.GL11.glReadBuffer(org.lwjgl.opengl.GL11.GL_NONE);
+                if (org.lwjgl.opengl.GL30.glCheckFramebufferStatus(org.lwjgl.opengl.GL30.GL_FRAMEBUFFER) != org.lwjgl.opengl.GL30.GL_FRAMEBUFFER_COMPLETE) return false;
+            } else {
+                mergeFbo = org.lwjgl.opengl.GL30.glGenFramebuffers();
+                org.lwjgl.opengl.GL30.glBindFramebuffer(org.lwjgl.opengl.GL30.GL_FRAMEBUFFER, mergeFbo);
+                org.lwjgl.opengl.GL30.glFramebufferTexture2D(org.lwjgl.opengl.GL30.GL_FRAMEBUFFER, org.lwjgl.opengl.GL30.GL_COLOR_ATTACHMENT0, org.lwjgl.opengl.GL11.GL_TEXTURE_2D, sceneColor, 0);
+                if (org.lwjgl.opengl.GL30.glCheckFramebufferStatus(org.lwjgl.opengl.GL30.GL_FRAMEBUFFER) != org.lwjgl.opengl.GL30.GL_FRAMEBUFFER_COMPLETE) return false;
+            }
             fogTex = texture(org.lwjgl.opengl.GL11.GL_RGBA8, sw, sh, org.lwjgl.opengl.GL11.GL_RGBA, org.lwjgl.opengl.GL11.GL_UNSIGNED_BYTE);
             org.lwjgl.opengl.GL11.glTexParameteri(org.lwjgl.opengl.GL11.GL_TEXTURE_2D, org.lwjgl.opengl.GL11.GL_TEXTURE_MIN_FILTER, org.lwjgl.opengl.GL11.GL_LINEAR);
             org.lwjgl.opengl.GL11.glTexParameteri(org.lwjgl.opengl.GL11.GL_TEXTURE_2D, org.lwjgl.opengl.GL11.GL_TEXTURE_MAG_FILTER, org.lwjgl.opengl.GL11.GL_LINEAR);
-            int fogDepth = copyTex, fogAttach = attach;
+            int fogDepth = sceneDepth != 0 ? sceneDepth : copyTex, fogAttach = attach;
             if (reduce) {
                 reducedTex = texture(36012, sw, sh, org.lwjgl.opengl.GL11.GL_DEPTH_COMPONENT, 5126);
                 reducedFbo = org.lwjgl.opengl.GL30.glGenFramebuffers();
@@ -366,7 +397,37 @@ public final class FogPass {
             org.lwjgl.opengl.GL30.glBindFramebuffer(org.lwjgl.opengl.GL30.GL_FRAMEBUFFER, src);
             if (!ok) return false;
             fullW = w; fullH = h; fogW = sw; fogH = sh;
+            builtDepth = sceneDepth; builtColor = sceneColor;
             return true;
+        }
+
+        /** fogDepthInPlace: the scene's own depth and color textures for this draw, or 0 for the copy (said once why). */
+        private static void chooseDepth(int src, int vpX, int vpY) {
+            sceneDepth = sceneColor = 0;
+            if (!depthInPlace) return;
+            org.lwjgl.opengl.GL30.glBindFramebuffer(org.lwjgl.opengl.GL30.GL_READ_FRAMEBUFFER, src);
+            int depthType = attachment(org.lwjgl.opengl.GL30.GL_DEPTH_ATTACHMENT, org.lwjgl.opengl.GL30.GL_FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE);
+            int colorType = attachment(org.lwjgl.opengl.GL30.GL_COLOR_ATTACHMENT0, org.lwjgl.opengl.GL30.GL_FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE);
+            int depth = 0, compare = 0;
+            if (depthType == org.lwjgl.opengl.GL11.GL_TEXTURE) {
+                depth = attachment(org.lwjgl.opengl.GL30.GL_DEPTH_ATTACHMENT, org.lwjgl.opengl.GL30.GL_FRAMEBUFFER_ATTACHMENT_OBJECT_NAME);
+                int prev = org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL11.GL_TEXTURE_BINDING_2D);
+                org.lwjgl.opengl.GL11.glBindTexture(org.lwjgl.opengl.GL11.GL_TEXTURE_2D, depth);
+                compare = org.lwjgl.opengl.GL11.glGetTexParameteri(org.lwjgl.opengl.GL11.GL_TEXTURE_2D, org.lwjgl.opengl.GL14.GL_TEXTURE_COMPARE_MODE);
+                org.lwjgl.opengl.GL11.glBindTexture(org.lwjgl.opengl.GL11.GL_TEXTURE_2D, prev);
+            }
+            String no = inPlaceRefusal(vpX, vpY, depthType, colorType, compare);
+            if (no == null) {
+                sceneDepth = depth;
+                sceneColor = attachment(org.lwjgl.opengl.GL30.GL_COLOR_ATTACHMENT0, org.lwjgl.opengl.GL30.GL_FRAMEBUFFER_ATTACHMENT_OBJECT_NAME);
+            } else if (!refusalSaid) {
+                refusalSaid = true;
+                Log.say("fogDepthInPlace: the depth is copied: " + no);
+            }
+        }
+
+        private static int attachment(int point, int what) {
+            return org.lwjgl.opengl.GL30.glGetFramebufferAttachmentParameteri(org.lwjgl.opengl.GL30.GL_READ_FRAMEBUFFER, point, what);
         }
 
         /** The scene framebuffer's depth attachment: its internal format, so the copy can be a blit between equal formats. */
@@ -407,8 +468,8 @@ public final class FogPass {
 
         private static void freeTargets() {
             for (int t : new int[] {fogTex, copyTex, reducedTex}) if (t != 0) org.lwjgl.opengl.GL11.glDeleteTextures(t);
-            for (int f : new int[] {fogFbo, copyFbo, reducedFbo}) if (f != 0) org.lwjgl.opengl.GL30.glDeleteFramebuffers(f);
-            fogTex = copyTex = reducedTex = fogFbo = copyFbo = reducedFbo = 0;
+            for (int f : new int[] {fogFbo, copyFbo, reducedFbo, mergeFbo}) if (f != 0) org.lwjgl.opengl.GL30.glDeleteFramebuffers(f);
+            fogTex = copyTex = reducedTex = fogFbo = copyFbo = reducedFbo = mergeFbo = 0;
         }
 
         private static int program(String vert, String frag) {

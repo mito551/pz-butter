@@ -150,7 +150,7 @@ final class UiRetain {
         keyIndex = any && Settings.flag("uiDepsKeyIndex");
         animate = guard.on && Settings.flag("uiAnimate");
         slack = guard.on && Settings.flag("uiSlack");
-        moveReplay = guard.on && !children && Settings.flag("uiMoveReplay");
+        moveReplay = guard.on && Settings.flag("uiMoveReplay");
         if (guard.on || check.on) for (String c : TARGETS) Main.classPresent(c);
     }
 
@@ -480,6 +480,14 @@ final class UiRetain {
             if (o == null || n == null || o.hasParent || n.hasParent) return NONE;
             if (bits(o.width) != bits(n.width) || bits(o.height) != bits(n.height)) return SIZE;
             return !o.equals(n) && o.movedTo(n).equals(n) ? MOVED : NONE;
+        }
+
+        /** Did only the place change: {dx, dy}, else null. A window moves by its own x and y; a child moves with its window. */
+        static double[] moveBy(Geometry o, Geometry n) {
+            if (o == null || n == null) return null;
+            double dx = n.absX - o.absX, dy = n.absY - o.absY;
+            boolean moved = o.hasParent ? !o.equals(n) && o.shifted(dx, dy).equals(n) : moveKind(o, n) == MOVED;
+            return moved ? new double[] {dx, dy} : null;
         }
 
         boolean equals(Geometry o) {
@@ -1080,6 +1088,8 @@ final class UiRetain {
         Record fold;    // a cheap child: not recorded; what it reads is noted in its parent's record
         Record timed;   // the child's own record, for its render time
         int motionPieces;   // pieces the record held when this render began, replayable or not (uiAnimate)
+        int movePieces;   // pieces the record held when this render began after only a move by (dx, dy) (uiMoveReplay)
+        double dx, dy;
 
         void clear() { e = null; r = null; s = null; fold = null; timed = null; }
     }
@@ -1097,6 +1107,7 @@ final class UiRetain {
         f.s = s;
         f.wasPieces = 0;
         f.motionPieces = 0;
+        f.movePieces = 0;
         f.fold = null;
         f.timed = null;
         sync();
@@ -1146,17 +1157,27 @@ final class UiRetain {
         boolean fbo = UIManager.useUiFbo;
         boolean motion = animate && moving(r, clock.getAsLong());
         int prior = animate && r.slice != null ? r.nKids + 1 : 0;
-        long now = animate || slack || cheapNs > 0 ? clock.getAsLong() : 0;
+        long now = animate || slack || cheapNs > 0 || moveReplay ? clock.getAsLong() : 0;
         long checkFrom = cheapLearned && r.slice != null ? clock.getAsLong() : 0;
         boolean content = r.slice != null && !motion && verifyContent(r, e, stencil, ep, fbo);
         if (checkFrom != 0 && !motion) r.checkCost.learn(Math.max(0, clock.getAsLong() - checkFrom));
         boolean would = content && mouseClear(r, Mouse.getXA(), Mouse.getYA());
-        if (guard.on && !check.on && (would || r.slice != null && slack && held(r, e, stencil, ep, fbo, motion, content, now))) {
+        Geometry movedGeo = null;
+        double[] by = null;
+        if (moveReplay && r.slice != null && !would && !motion) {
+            movedGeo = Geometry.of(e);
+            by = Geometry.moveBy(r.geometry, movedGeo);
+            if (by == null && r.geometry != null && (r.geometry.width != movedGeo.width || r.geometry.height != movedGeo.height))
+                r.moveInvariant = false;   // a size change forgets what was learned
+        }
+        boolean moved = by != null && guard.on && !check.on && r.moveInvariant && moveReplayPieces(r, e, movedGeo, by, stencil, ep, fbo, now);
+        if (moved || guard.on && !check.on && (would || r.slice != null && slack && held(r, e, stencil, ep, fbo, motion, content, now))) {
             if (!replayParent(r, e, s)) return false;   // failed: everything open was dropped, stock draws
             if (parent != null) resume(top);
             return true;
         }
         int pieces = would ? r.nKids + 1 : 0;
+        int movePrior = by != null ? r.nKids + 1 : 0;
         r.slice = null;
         r.reset();
         r.geometry = Geometry.of(e);
@@ -1167,6 +1188,8 @@ final class UiRetain {
         Frame f = push(e, r, s);
         f.wasPieces = pieces;
         f.motionPieces = prior;
+        f.movePieces = movePrior;
+        if (by != null) { f.dx = by[0]; f.dy = by[1]; }
         f.startNs = now;
         f.timed = r;
         r.segFrom(0, s.numSprites, stencil);
@@ -1208,6 +1231,24 @@ final class UiRetain {
         }
     }
 
+    /** moveReplay for a record of pieces: its own pieces move with it; its children render through the hook and answer for themselves. */
+    private static boolean moveReplayPieces(Record r, UIElement e, Geometry g, double[] by, int stencil, long ep, boolean fbo, long now) {
+        if (now - r.lastFresh >= STOCK_NS) return false;
+        if (!verifyContent(r, e, stencil, ep, fbo, g, g, by[0], by[1]) || !mouseClear(r, Mouse.getXA(), Mouse.getYA())) return false;
+        for (int i = 0; i <= r.nKids; i++) UiSlice.translate(r.segs[i], by[0], by[1]);
+        r.geometry = g;
+        for (int i = 0; i < r.nKids; i++) r.kidGeo[i] = r.kidGeo[i].shifted(by[0], by[1]);
+        statMoved++;
+        return true;
+    }
+
+    /** The first fresh render after a move: every own piece equals the kept one shifted by the move. Read before the pieces are recorded over. */
+    private static boolean piecesShifted(Record r, GenericSpriteRenderState s, int k, double dx, double dy) {
+        for (int i = 0; i <= k; i++)
+            if (!UiSlice.sameShifted(r.segs[i], s, r.bounds[4 * i], r.bounds[4 * i + 1], dx, dy)) return false;
+        return true;
+    }
+
     private static void exitChild(UIElement e, boolean threw) {
         if (sp == 0) return;
         Frame f = stack[sp - 1];
@@ -1215,17 +1256,19 @@ final class UiRetain {
         Record r = f.r;
         if (f.timed != null && cheapNs > 0 && !threw) f.timed.drawCost.learn(Math.max(0, clock.getAsLong() - f.startNs));
         GenericSpriteRenderState s = f.s;
-        int pieces = f.wasPieces, prior = f.motionPieces;
+        int pieces = f.wasPieces, prior = f.motionPieces, movePrior = f.movePieces;
+        double dx = f.dx, dy = f.dy;
         long startNs = f.startNs;
         f.clear();
         sp--;
         Frame top = sp > 0 ? stack[sp - 1] : null;
         sync();
-        if (r != null) finishChild(e, r, s, pieces, prior, startNs, threw);
+        if (r != null) finishChild(e, r, s, pieces, prior, movePrior, dx, dy, startNs, threw);
         if (top != null && top.r != null) resume(top);
     }
 
-    private static void finishChild(UIElement e, Record r, GenericSpriteRenderState s, int pieces, int prior, long startNs, boolean threw) {
+    private static void finishChild(UIElement e, Record r, GenericSpriteRenderState s, int pieces, int prior, int movePrior, double dx, double dy,
+                                    long startNs, boolean threw) {
         GenericSpriteRenderState s2 = populating();
         int to = s2 == null ? -1 : s2.numSprites;
         int k = r.nKids;
@@ -1241,7 +1284,8 @@ final class UiRetain {
         for (int i = 0; ok && i < k; i++) ok = r.bounds[4 * i + 3] == r.bounds[4 * i + 6];   // a child must leave the stencil level as it found it
         if (ok && pieces == k + 1) checkPieces(e, r, s, k);
         if (ok && prior > 0) noteMotion(r, prior != k + 1 || piecesDiffer(r, s, k), clock.getAsLong());
-        if (ok && slack) learn(r, startNs, clock.getAsLong());
+        if (ok && movePrior > 0) r.moveInvariant = movePrior == k + 1 && piecesShifted(r, s, k, dx, dy);   // any mismatch clears it
+        if (ok && (slack || moveReplay)) learn(r, startNs, clock.getAsLong());
         if (ok && !r.errorSeen && !r.volatileSeen && Geometry.of(e).equals(r.geometry)) {
             boolean all = true;
             for (int i = 0; i <= k && all; i++) {

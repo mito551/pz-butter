@@ -149,6 +149,8 @@ final class Rewrites {
         ALL.add(new R("puddleCache", "zombie/iso/fboRenderChunk/FBORenderLevels", false, BakeRewrites::puddleClear));
         ALL.add(new R("puddleVbo", "zombie/iso/IsoPuddles", false, BakeRewrites::puddleGeometry));
         ALL.add(new R("fogPass", "zombie/iso/weather/fog/ImprovedFogDrawer", false, BakeRewrites::fogEntry));
+        ALL.add(new R("fogMaskCache", "zombie/iso/weather/fog/ImprovedFog", false, BakeRewrites::fogMask));
+        ALL.add(new R("fogMaskCache", "zombie/iso/fboRenderChunk/FBORenderLevels", false, BakeRewrites::fogMaskClear));
         ALL.add(new R("zombieAtlasFast", "zombie/characters/IsoGameCharacter", true, BakeRewrites::atlasFields));
         ALL.add(new R("zombieAtlasFast", "zombie/characters/IsoZombie", false, BakeRewrites::atlasInline));
         ALL.add(new R("entityUpdateParallel", "zombie/Lua/LuaEventManager", false, PipeRewrites::eventCapture));
