@@ -170,6 +170,7 @@ LoadPatches.ResolveRelativePath	xmlPathCase
 LoadPatches.StripComments	scriptParserFast
 LoadPatches.TakeOutTheTrash	meshBufferFree
 LoadPatches.TextureIDGenerateHwId	texCompress,spikeSpans,texCompressDiskCache
+LoadPatches.TextureIDSetData	texCompressLarge
 LoadPatches.TextureStartLoading	mipsOnLoader
 LoadPatches.WaitFileTask	textureBufferMb
 LoadPatches.WorldInit	hotsaveWarmup

@@ -234,7 +234,7 @@ public final class LoadPatches {
             catch (Throwable t) { TexCompress.guard.fail(t); }
             try { mips = LoaderMips.onImageExit(self, ret); }
             catch (Throwable t) { LoaderMips.guard.fail(t); }
-            try { TexCompress.onImageExit(ret, mips); }
+            try { TexCompress.onImageExit(ret, mips, TexCompress.imageName(self)); }
             catch (Throwable t) { TexCompress.guard.fail(t); }
             try { TexDiskCache.prepare(ret, mips); }
             catch (Throwable t) { TexDiskCache.guard.fail(t); }
@@ -278,6 +278,22 @@ public final class LoadPatches {
             catch (Throwable t) { TexCompress.guard.fail(t); }
             try { TexDiskCache.onDispose(self); }
             catch (Throwable t) { TexDiskCache.guard.fail(t); }
+        }
+    }
+
+    @Patch(className = "zombie.core.textures.TextureID", methodName = "setData")
+    @Uses({"texCompressLarge"})
+    public static class TextureIDSetData {
+        @Patch.OnEnter
+        public static void enter(@Patch.This Object self, @Patch.Local("rebuild") boolean rebuild) {
+            try { rebuild = TexCompress.onSetData(self); }
+            catch (Throwable t) { TexCompress.guard.fail(t); }
+        }
+
+        @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
+        public static void exit(@Patch.Local("rebuild") boolean rebuild) {
+            try { TexCompress.afterSetData(rebuild); }
+            catch (Throwable t) { TexCompress.guard.fail(t); }
         }
     }
 

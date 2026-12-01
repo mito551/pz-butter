@@ -165,6 +165,7 @@ public final class SelfTest {
         AnimSkipTest.run();
         PzvoYieldTest.run();
         MemoryCareTest.run();
+        Bc7Test.run();
         WorkerTest.run();
         RuntimeTest.run();
         CoresTest.run();
