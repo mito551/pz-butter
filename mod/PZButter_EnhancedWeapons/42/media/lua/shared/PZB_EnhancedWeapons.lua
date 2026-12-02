@@ -55,8 +55,28 @@ local function installPurge()
         return removed
     end
 
+    -- 1.1(b): the game's own passes (OnPostDistributionMerge, OnInitWorld, OnServerStarted, boot) all walk the same seven
+    -- roots with one shared `seen`. After a root was purged once, a later pass skips it while its sentinel (top-level key
+    -- count, and the entry count of its `list` table) is unchanged. A mod that adds loot to a root adds a key or a list
+    -- entry there, which changes the sentinel and gives the root a fresh walk. Calls without `seen` always walk.
+    local stamp = setmetatable({}, { __mode = "k" })
+    local function sentinel(t)
+        local n, m = 0, 0
+        for _ in pairs(t) do n = n + 1 end
+        local list = t.list
+        if type(list) == "table" then for _ in pairs(list) do m = m + 1 end end
+        return n * 1000003 + m
+    end
     local function fast(t, seen)
-        return walk(t, seen or {}, R.set())
+        if seen == nil or type(t) ~= "table" then return walk(t, seen or {}, R.set()) end
+        local before = sentinel(t)
+        if stamp[t] == before and not seen[t] then
+            seen[t] = true
+            return 0
+        end
+        local removed = walk(t, seen, R.set())
+        stamp[t] = sentinel(t)
+        return removed
     end
 
     -- both list shapes, runs of retired entries, a retired name without a weight, junk lists, a table reached twice
@@ -79,7 +99,7 @@ local function installPurge()
     end)
     if not (ok and equal) then return say("purge off (check differs from the target: " .. tostring(equal) .. ")") end
     R.purge = fast
-    say("purge on (one pass per list)")
+    say("purge on (one pass per list, a root unchanged since its last purge is skipped)")
 end
 
 -- 3.4: AR.full builds a string per call; item types are a small fixed set of strings.

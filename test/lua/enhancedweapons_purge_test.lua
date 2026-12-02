@@ -71,9 +71,27 @@ for seed = 1, 500 do
     local nb = fast(b)
     assert(na == nb and dump(a) == dump(b), "seed " .. seed .. ": " .. na .. " " .. nb .. "\n" .. dump(a) .. "\n" .. dump(b))
 end
+-- 1.1(b): a root purged once is skipped by a later pass while its sentinel (top-level keys, entries of `list`) is unchanged
+do
+    local root = { list = { a = { items = { "Old", 1, "Keep", 2 } } }, other = { items = { "Gone", 1 } } }
+    assert(fast(root, {}) == 2 and #root.list.a.items == 2, "first pass purges")
+    root.list.a.items[#root.list.a.items + 1] = "Old"   -- nested edit: the sentinel does not see it (accepted, see the code comment)
+    root.list.a.items[#root.list.a.items + 1] = 3
+    assert(fast(root, {}) == 0 and #root.list.a.items == 4, "unchanged sentinel: skipped")
+    root.later = { items = { "Old", 1 } }                -- a mod adds a root key: fresh walk
+    assert(fast(root, {}) == 2 and #root.later.items == 0 and #root.list.a.items == 2, "new key: purged again")
+    assert(fast(root, {}) == 0, "and skipped again")
+    root.list.b = { items = { "Gone", 1 } }              -- an entry added to `list`: fresh walk
+    assert(fast(root, {}) == 1 and #root.list.b.items == 0, "new list entry: purged again")
+    local seen = {}
+    assert(fast(root, seen) == 0 and seen[root] == true, "a skipped root is still marked seen")
+    assert(fast(root) == 0, "no seen table: always walks (nothing left to purge)")
+    root.list.c = { items = { "Old", 1 } }
+    assert(fast({ list = { x = root.list.c } }) == 1, "no seen table: walks even for a stamped shape")
+end
 for _, name in ipairs({ "Pistol", "Base.Pistol", "Shotgun", "Nothing", "Mod.Thing" }) do
     assert(AR.full(name) == stockFull(name) and AR.lower(name) == stockLower(name))
     assert(AR.isLower(name) == (stockLower(name) ~= nil))
 end
 assert(AR.full(nil) == nil and AR.full(12) == "Base.12")
-print("enhancedweapons_purge_test ok (500 worlds)")
+print("enhancedweapons_purge_test ok (500 worlds, sentinel skip)")
