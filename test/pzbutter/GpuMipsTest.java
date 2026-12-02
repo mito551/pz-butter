@@ -14,7 +14,7 @@ final class GpuMipsTest {
 
         // 2x2: one opaque red texel, three transparent -> mip 1 texel (64, 0, 0, 255): max alpha, premultiplied colour averaged
         byte[] two = new byte[2 * 2 * 4];
-        put(two, 0, 0, 255, 0, 0, 255);   // opaque red
+        put(two, 0, 255, 0, 0, 255);   // opaque red
         byte[][] chain = GpuMips.reference(two, 2, 2, 2);
         byte[] m1 = chain[1];
         check(m1.length == 4 && m1[0] == 64 && m1[1] == 0 && m1[2] == 0 && m1[3] == 255, "2x2 mip 1");
