@@ -19,6 +19,8 @@ public final class LuaBudgetTest {
         intervalUsesGameTime();
         ruleErrorDisablesRule();
         userRuleWins();
+        strideRule();
+        strideKey();
         LuaBudget.resetForTest();
     }
 
@@ -140,6 +142,62 @@ public final class LuaBudgetTest {
             assert !LuaBudget.shouldSkip(h, new Object[0]) : "the user rule has no pressure, so the call runs";
             assert !LuaBudget.shouldSkip(h, new Object[0]) : "and keeps running";
         } finally { LuaBudget.pathOf = wasPath; }
+    }
+
+    // zombieStride: an "always" rule runs a zombie's handler once in N of its own updates, a hot zombie every time
+    static void strideRule() {
+        LuaBudget.Rule r = LuaBudget.parse("trippingzombies.lua|6|OnZombieUpdate|always", 40);
+        assert r.always && r.over && r.every == 6;
+        try { LuaBudget.parse("x.lua|6|OnTick|always", 40); throw new AssertionError("always on a non-entity event accepted"); }
+        catch (IllegalArgumentException expected) { }
+        LuaBudget.resetForTest();
+        LuaBudget.rules = new java.util.ArrayList<>(java.util.List.of(r));
+        LuaBudget.shippedText = ""; LuaBudget.shippedLoaded = true; LuaBudget.shippedRules = LuaBudget.parseShipped("", java.util.Set.of());
+        LuaBudget.enabled = true;
+        LuaBudget.oldModChecked = true;
+        LuaBudget.frameStart();
+        LuaBudget.eventEnter(new Event("OnZombieUpdate"));
+        var wasPath = LuaBudget.pathOf;
+        try {
+            LuaBudget.pathOf = o -> "/mods/PZButter_TrippingZombies/42/media/lua/server/TrippingZombies/TrippingZombies.lua";
+            Object z = new Object(), other = new Object();
+            Object[] a = { z }, b = { other };
+            Object fn = new Object();   // one closure, one zombie: 60 updates, 10 runs
+            int ran = 0;
+            for (int i = 0; i < 60; i++) if (!LuaBudget.shouldSkip(fn, a)) ran++;
+            assert ran == 10 : "once in 6: " + ran;
+            LuaBudget.zombieHot(z, true);
+            for (int i = 0; i < 12; i++) assert !LuaBudget.shouldSkip(fn, a) : "a hot zombie runs every update";
+            LuaBudget.zombieHot(z, false);
+            ran = 0;
+            for (int i = 0; i < 60; i++) if (!LuaBudget.shouldSkip(fn, a)) ran++;
+            assert ran == 10 : "back to the stride: " + ran;
+            assert !LuaBudget.shouldSkip(fn, new Object[0]) : "no entity: runs";
+            ran = 0;
+            for (int i = 0; i < 60; i++) if (!LuaBudget.shouldSkip(fn, b)) ran++;
+            assert ran == 10 : "each zombie has its own count: " + ran;
+            LuaBudget.zombieHot(null, true);   // never throws
+            LuaBudget.pathOf = o -> "/mods/Other/x.lua";
+            for (int i = 0; i < 12; i++) assert !LuaBudget.shouldSkip(new Object(), a) : "another file is left alone";
+        } finally { LuaBudget.pathOf = wasPath; LuaBudget.resetForTest(); }
+    }
+
+    // the key adds the rule; without it (and with no other rule) the budget stays idle
+    static void strideKey() {
+        String was = LuaBudget.oldMod;
+        try {
+            LuaBudget.oldMod = "luabudget.NoSuchClass";
+            Settings.load(file("enabled=true\nluaBudget=true\nzombieStride=true\n"));
+            LuaBudget.resetForTest();
+            LuaBudget.shippedText = ""; LuaBudget.shippedLoaded = true; LuaBudget.shippedRules = LuaBudget.parseShipped("", java.util.Set.of());
+            LuaBudget.init(file("targetFps=40\n"));
+            assert LuaBudget.isEnabled() && LuaBudget.rules.size() == 1 && LuaBudget.rules.get(0).always : "stride on: one always rule";
+            Settings.load(file("enabled=true\nluaBudget=true\nzombieStride=false\n"));
+            LuaBudget.resetForTest();
+            LuaBudget.shippedText = ""; LuaBudget.shippedLoaded = true; LuaBudget.shippedRules = LuaBudget.parseShipped("", java.util.Set.of());
+            LuaBudget.init(file("targetFps=40\n"));
+            assert !LuaBudget.isEnabled() : "stride off: idle";
+        } finally { LuaBudget.oldMod = was; LuaBudget.resetForTest(); }
     }
 
     static File file(String text) {

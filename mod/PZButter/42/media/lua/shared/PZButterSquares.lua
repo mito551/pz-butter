@@ -80,17 +80,40 @@ local function auditSkipped(square, ran)
     end
 end
 
-local function onSquare(square)
-    if not square then return end
+local function dispatch(square, m)
     local list
-    if pzbSquareMask then
-        local m = pzbSquareMask(square)
-        list = run[m] or runFor(m)
-    else
-        list = S.handlers
-    end
+    if m then list = run[m] or runFor(m) else list = S.handlers end
     for i = 1, #list do call(list[i], square) end
     if audit then auditSkipped(square, list) end
+end
+
+local function onSquare(square)
+    if not square then return end
+    dispatch(square, pzbSquareMask and pzbSquareMask(square) or nil)
+end
+
+-- Key chunkDispatch: one LoadChunk entry per chunk; Java returns the squares some handler wants, with their masks.
+-- A handler then sees a square after the whole chunk has loaded, not during the load.
+local pairsOut = {}
+local function onChunk(chunk)
+    if not chunk then return end
+    local n = pzbChunkSquares(chunk, S.wantAll and -1 or S.wanted, pairsOut)
+    for i = 1, n do
+        local sq = pairsOut[2 * i - 1]
+        if sq then dispatch(sq, pairsOut[2 * i]) end
+    end
+end
+
+-- the bits any handler waits for (no bit library in Kahlua); a handler for every square makes it all of them
+S.wanted = S.wanted or 0
+local function addWanted(mask)
+    if mask == S.MASK_ALL then S.wantAll = true return end
+    local w, v = 0, 1
+    while v <= 536870912 do
+        if S.wanted % (2 * v) >= v or mask % (2 * v) >= v then w = w + v end
+        v = v * 2
+    end
+    S.wanted = w
 end
 
 function S.add(mask, fn)
@@ -98,10 +121,15 @@ function S.add(mask, fn)
     -- a nil or non-number mask means "every square"
     if type(mask) ~= "number" then mask = S.MASK_ALL end
     S.handlers[#S.handlers + 1] = { mask = mask, fn = fn }
+    addWanted(mask)
     for m in pairs(run) do run[m] = nil end
     if not S.registered then
         S.registered = true
-        Events.LoadGridsquare.Add(onSquare)
+        if pzbChunkDispatch and pzbChunkSquares and pzbChunkDispatch() then
+            Events.LoadChunk.Add(onChunk)
+        else
+            Events.LoadGridsquare.Add(onSquare)
+        end
     end
     return true
 end

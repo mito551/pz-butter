@@ -233,6 +233,8 @@ The mod creates `~/Zomboid/PZButter.properties` on first start and reads it once
 | `reflexCapFps` | With vsync: the frame cap (`0` = automatic, refresh minus refresh squared over 3600). Default `0`. |
 | `vblankLock` | With vsync: start frames a measured time before vblank (X11 and NVIDIA only). Off by default. |
 | `luaBudget` | The merged LuaBudget mod. Its rules stay in `Zomboid/LuaBudget.properties`; with no rules it has no effect. On by default. |
+| `zombieStride` | With `luaBudget` on and the Tripping Zombies fix mod loaded, that mod's handler for each zombie runs once in 6 of the zombie's own updates instead of every update. A zombie with a fall, a knockdown or an unstick pending still runs it every time, so nothing it started is delayed. Off by default until measured. Needs a restart. |
+| `chunkDispatch` | Fix mods that share PZ Butter's square filter get their square handlers once per loaded chunk instead of once per square: one Lua entry per chunk, and Java hands Lua only the squares a handler wants. A handler sees a square after its whole chunk has loaded, not during the load. Off by default until measured. Needs a restart. |
 | `luaSkipEmpty` | Do not call Lua functions with an empty body (`function() end`). On by default. |
 | `luaTiming` | Diagnostic. Once a minute, the ten slowest Lua event handlers go to the console, and to `lua.out` with `frameLog`. Off by default. |
 | `luaAdvise` | Names Lua handlers over `luaAdviseMs` per second once per session, with advice only: nothing is throttled. Off by default. |

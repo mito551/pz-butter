@@ -36,6 +36,8 @@ public final class LuaBudget {
         final String modId;        // a shipped rule's mod; null for a user rule
         final long intervalMs;     // > 0: skip until this much game time has passed (no frame pressure needed)
         boolean over, off;
+        /** zombieStride: always over; an entity event runs once in {@code every} of the entity's own updates, a hot entity every time. */
+        boolean always;
         long flippedNs;
         long eligible, skipped;
         Rule(String needle, int every, String[] events, double fps, String modId, long intervalMs) {
@@ -63,6 +65,21 @@ public final class LuaBudget {
     private static final Set<String> ALLOWED = new HashSet<>(Arrays.asList(
         "OnTick", "OnTickEvenPaused", "OnPlayerUpdate", "OnZombieUpdate"));
 
+    /** Zombies the Lua side wants updated every time (zombieStride's rule skips only the others). Main thread only. */
+    private static final Set<Object> hot = java.util.Collections.newSetFromMap(new WeakHashMap<>());
+    /** The built-in rule zombieStride adds: Tripping Zombies' handler runs once in STRIDE of a zombie's own updates. */
+    static final String STRIDE_NEEDLE = "trippingzombies.lua";
+    static final int STRIDE = 6;
+
+    /** Lua: pzbZombieHot(zombie, true) while something pending needs this zombie's handler every update. Never throws. */
+    @se.krka.kahlua.integration.annotations.LuaMethod(name = "pzbZombieHot", global = true)
+    public static void zombieHot(Object zombie, boolean on) {
+        try {
+            if (zombie == null) return;
+            if (on) hot.add(zombie); else hot.remove(zombie);
+        } catch (Throwable t) { /* never throws into Lua */ }
+    }
+
     private static final String DEFAULTS =
         "# Lua Budget. Takes effect at game start.\n"
       + "#\n"
@@ -73,7 +90,8 @@ public final class LuaBudget {
       + "#\n"
       + "# rule.<n>=<part of the Lua file path>|<run once every N frames>|<events>[|<fps for this rule>]\n"
       + "#   events: comma separated, only OnTick, OnTickEvenPaused, OnPlayerUpdate, OnZombieUpdate.\n"
-      + "#   fps: optional, overrides targetFps for this rule (10-240).\n"
+      + "#   fps: optional, overrides targetFps for this rule (10-240); the word always instead: the rule is always on and\n"
+      + "#   runs a zombie or player event once in N of that entity's own updates.\n"
       + "# Per-zombie/per-player events are skipped per entity, so each one still runs every Nth frame.\n"
       + "# Only skip handlers that refresh something. One that adds up a value per call (boredom, traits,\n"
       + "# timers) changes how fast that value moves. No rules means the mod does nothing.\n"
@@ -144,6 +162,11 @@ public final class LuaBudget {
             Shipped shipped = shipped();
             rules = new ArrayList<>(loaded);
             for (Rule r : shipped.rules()) if (!userMatches(loaded, r)) rules.add(r);
+            if (Settings.flag("zombieStride")) {
+                Rule st = new Rule(STRIDE_NEEDLE, STRIDE, new String[] { "OnZombieUpdate" }, fps, null, 0);
+                st.always = st.over = true;
+                if (!userMatches(loaded, st)) rules.add(st);
+            }
             enabled = !rules.isEmpty();
             Log.say("luaBudget: target " + fps + " fps, " + loaded.size() + " rule(s), " + shipped.rules().size() + " shipped"
                 + (enabled ? "" : ", idle") + (cpuBean == null ? ", no CPU timer, using wall time" : ""));
@@ -261,8 +284,14 @@ public final class LuaBudget {
         if (every < 2 || every > 60) throw new IllegalArgumentException("every must be 2-60");
         String[] events = Arrays.stream(parts[2].split(",")).map(String::trim).toArray(String[]::new);
         for (String e : events) if (!ALLOWED.contains(e)) throw new IllegalArgumentException("event " + e + " can't be skipped");
-        double fps = parts.length > 3 ? fps(parts[3], defaultFps) : defaultFps;
-        return new Rule(needle, every, events, fps, null, 0);
+        boolean always = parts.length > 3 && parts[3].trim().equalsIgnoreCase("always");
+        double fps = parts.length > 3 && !always ? fps(parts[3], defaultFps) : defaultFps;
+        Rule r = new Rule(needle, every, events, fps, null, 0);
+        if (always) {
+            for (String e : events) if (!ENTITY_EVENTS.contains(e)) throw new IllegalArgumentException("always needs entity events");
+            r.always = r.over = true;
+        }
+        return r;
     }
 
     /** The game's world clock in ms, monotonic and standing still while paused; once per frame. */
@@ -320,6 +349,7 @@ public final class LuaBudget {
             emaMs = emaMs == 0 ? ms : emaMs * 0.9 + ms * 0.1;
             boolean any = false;
             for (Rule r : rules) {
+                if (r.always) { any = true; continue; }
                 boolean want = r.over ? emaMs > r.budgetMs * 0.85 : emaMs > r.budgetMs;
                 if (want != r.over && now - r.flippedNs > 2_000_000_000L) { r.over = want; r.flippedNs = now; }
                 any |= r.over;
@@ -358,6 +388,7 @@ public final class LuaBudget {
             if (r.intervalMs > 0) return interval(r, s, entity);
             if (!r.over) return false;
             r.eligible++;
+            if (r.always) return always(r, s, entity);
             long[] last = null;
             if (entity != null) { last = s.entities.get(entity); if (last == null) { last = new long[] { frameNo - r.every }; s.entities.put(entity, last); } }
             long prev = last != null ? last[0] : s.lastFrame;
@@ -373,6 +404,16 @@ public final class LuaBudget {
             Log.say("luaBudget: rule " + (r.modId != null ? r.modId + " " + r.needle : r.needle) + " off after an error: " + t);
             return false;
         }
+    }
+
+    /** A stride rule: a hot entity (or a call with none) always runs; any other runs once in r.every of its own updates. */
+    private static boolean always(Rule r, State s, Object entity) {
+        if (entity == null || hot.contains(entity)) return false;
+        long[] last = s.entities.get(entity);
+        if (last == null) { last = new long[] { Math.floorMod(System.identityHashCode(entity), r.every) }; s.entities.put(entity, last); }   // spread, so the zombies of a pass do not all run on one update
+        if (last[0]++ % r.every == 0) return false;
+        r.skipped++;
+        return true;
     }
 
     /** An interval rule: run at most once per intervalMs of game time, whatever the frame rate. */

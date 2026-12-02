@@ -276,6 +276,16 @@ Events.OnTick.Add(function()
     tick = tick + 1
 end)
 
+-- PZ Butter: TZ-2 - with the core key zombieStride on, PZ Butter calls this file's OnZombieUpdate handler once in
+-- N of a zombie's own updates (the rule TrippingZombies.lua|6|OnZombieUpdate|always) - except for a "hot" zombie,
+-- which it calls every update. A zombie is hot while a staged fall is pending, a Real Limbs knockdown is armed, or an
+-- unstick is easing; this file marks it (markHot) and the handler un-marks it once none holds. Without the core
+-- function (pzbZombieHot) nothing is marked and every update runs, as before.
+local tzHot = {}
+local function markHot(z)
+    if z and pzbZombieHot and not tzHot[z] then tzHot[z] = true; pzbZombieHot(z, true) end
+end
+
 -- Shoulder-charging: flat chance to put a zombie down when the PLAYER runs into it.
 -- Global across every speed type rather than reading the per-speed bump chances, and
 -- not damped by angle or relative velocity - you chose to charge, that is the input.
@@ -1906,6 +1916,7 @@ local function fall(zombie, side, ragdoll, wpnClass, isShot, isHit)
     if ragdoll and side ~= SIDE_FRONT and zombie.setStaggerBack
             and not inStagger(zombie) and not inHitReaction(zombie) then
         beginStagger(zombie, side, wpnClass, isShot)
+        markHot(zombie)   -- PZ Butter: TZ-2
         pendingFalls[zombie] = {
             stage = STAGE_STAGGER, side = side,
             lead = STAGGER_LEAD_TICKS, wait = STAGGER_TIMEOUT_TICKS,
@@ -2391,7 +2402,7 @@ local function unstickFromVehicle(zombie, md, z)
                   and nearestVehicle(zombie)
         if v and stationary(v) and stepAwayFrom(zombie, v) then
             md.tzUnstick = t + 1
-            if z then tzUnstickActive[z] = true end
+            if z then tzUnstickActive[z] = true; markHot(z) end   -- PZ Butter: TZ-2
         else
             md.tzUnstick, md.tzUnder = nil, nil          -- free, blocked or gave up
             if z then tzUnstickActive[z] = nil end
@@ -2444,6 +2455,11 @@ local function onZombieUpdate(zombie)
     -- Aug 2026: "set it to 100% and they wouldn't trip or stagger or nothing".)
     -- PZ Butter: TZ-1 - no getModData and no counter writes on the per-tick path; the cooldown
     -- reads as a remaining count from the parallel table, and the bump cadence needs no work here
+    -- PZ Butter: TZ-2 - nothing pending any more: back to the stride
+    if tzHot[zombie] and not (pendingFalls[zombie] or rlKnockOnHit[zombie] or tzUnstickActive[zombie]) then
+        tzHot[zombie] = nil
+        pzbZombieHot(zombie, false)
+    end
     local cdDue = tzCd[zombie]
     local cd = (cdDue ~= nil) and math.max(0, cdDue - tick) or 0
 
@@ -2671,6 +2687,7 @@ local function queueHit(zombie, ax, ay, kind, attacker, weapon)
     local side = sideFrom(zombie, ax, ay)
 
 
+    markHot(zombie)   -- PZ Butter: TZ-2
     pendingFalls[zombie] = {
         stage = STAGE_HIT, wait = SB.hitDelay, side = side,
         kind = kind, isShot = isShot, isHit = true,
@@ -2700,6 +2717,7 @@ local function realLimbsHitFall(zombie, kind, attacker, weapon)
     -- already set by the game or another mod: it knocks down anyway, and it is not ours to clear
     if zombie.isAlwaysKnockedDown and zombie:isAlwaysKnockedDown() then return end
     zombie:setAlwaysKnockedDown(true)
+    markHot(zombie)   -- PZ Butter: TZ-2
     rlKnockOnHit[zombie] = getTimestampMs()
 end
 
@@ -2731,6 +2749,7 @@ local function onZombieDead(zombie)
     -- PZ Butter: TZ-1 - release the cadence stamps with the body
     tzCd[zombie], tzBump[zombie], tzScan[zombie], tzRoll[zombie], tzUnstickActive[zombie]
         = nil, nil, nil, nil, nil
+    if tzHot[zombie] then tzHot[zombie] = nil; pzbZombieHot(zombie, false) end   -- PZ Butter: TZ-2
     local killer = (zombie.getAttackedBy and zombie:getAttackedBy()) or nil
     local wpn = killer and killer.getPrimaryHandItem and killer:getPrimaryHandItem()
     local wClass = weaponClass(wpn, killer, zombie)

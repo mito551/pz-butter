@@ -191,6 +191,8 @@ zoomRebakeBudget 1 1000
         r.key("vblankLock", FLAG, "false", CLIENT, false, "vblankLock: with vsync, frames start a measured time before vblank (X11 + NVIDIA).");
         r.free("#");
         r.key("luaBudget", FLAG, "true", CLIENT, false, "luaBudget: the merged LuaBudget mod. Its rules stay in Zomboid/LuaBudget.properties; no rules, no effect.");
+        r.key("zombieStride", FLAG, "false", CLIENT, false, "zombieStride: with luaBudget on and the Tripping Zombies fix mod loaded, that mod's per-zombie handler runs once in 6 of a zombie's own updates; a zombie with a fall, knockdown or unstick pending runs every update.");
+        r.key("chunkDispatch", FLAG, "false", CLIENT, false, "chunkDispatch: fix mods that share the square filter get their square handlers once per loaded chunk (one Lua entry per chunk, only the squares a handler wants) instead of once per square. A handler sees a square after its whole chunk has loaded.");
         r.key("luaSkipEmpty", FLAG, "true", CLIENT, false, "luaSkipEmpty: Lua functions with an empty body (function() end) are not called.");
         r.key("luaTiming", FLAG, "false", CLIENT, false, "luaTiming: once a minute, the ten slowest Lua event handlers to the console (and lua.out with frameLog).");
         r.key("luaAdvise", FLAG, "false", CLIENT, false, "luaAdvise: once a minute, name each Lua handler that costs more than luaAdviseMs ms per second of Lua time, once per session (advice only).");

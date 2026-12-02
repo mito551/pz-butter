@@ -10,6 +10,7 @@ import java.util.Set;
 import se.krka.kahlua.integration.annotations.LuaMethod;
 import se.krka.kahlua.vm.KahluaTable;
 import se.krka.kahlua.vm.KahluaTableIterator;
+import zombie.iso.IsoChunk;
 import zombie.iso.IsoGridSquare;
 import zombie.iso.IsoObject;
 import zombie.iso.objects.IsoBarricade;
@@ -194,6 +195,45 @@ public final class PZButterSquares {
         }
     }
 
+    /** Key chunkDispatch: the Lua side listens to LoadChunk and gets only the squares a handler wants. */
+    @LuaMethod(name = "pzbChunkDispatch", global = true)
+    public static boolean chunkDispatch() {
+        try { return on && Settings.flag("chunkDispatch"); } catch (Throwable t) { return false; }
+    }
+
+    /**
+     * Fills {@code out} with pairs {@code out[2i-1] = square, out[2i] = its mask} for the squares of {@code chunk} (every
+     * level) whose mask shares a bit with {@code wanted} (-1: every square), and returns the pair count. Any failure
+     * refills {@code out} with every square, mask all bits, so every handler runs for each: the unfiltered behaviour.
+     */
+    @LuaMethod(name = "pzbChunkSquares", global = true)
+    public static int chunkSquares(IsoChunk chunk, int wanted, KahluaTable out) {
+        try { return fill(chunk, wanted, out); }
+        catch (Throwable t) {
+            try { return fill(chunk, -1, out, true); } catch (Throwable t2) { return 0; }
+        }
+    }
+
+    private static int fill(IsoChunk chunk, int wanted, KahluaTable out) { return fill(chunk, wanted, out, false); }
+
+    private static int fill(IsoChunk chunk, int wanted, KahluaTable out, boolean unfiltered) {
+        out.wipe();
+        int n = 0, every = unfiltered ? all() : 0;
+        for (int z = chunk.getMinLevel(); z <= chunk.getMaxLevel(); z++) {
+            IsoGridSquare[] level = chunk.getSquaresForLevel(z);
+            if (level == null) continue;
+            for (IsoGridSquare sq : level) {
+                if (sq == null) continue;
+                int m = unfiltered ? every : mask(sq);
+                if (wanted != -1 && (m & wanted) == 0) continue;
+                out.rawset(2 * n + 1, sq);
+                out.rawset(2 * n + 2, (Object) Double.valueOf(m));
+                n++;
+            }
+        }
+        return n;
+    }
+
     public static void run() {
         assert bits(false, false, false, 0, 0) == 0;
         assert bits(true, false, false, 0, 0) == MASK_DOOR;
@@ -219,6 +259,7 @@ public final class PZButterSquares {
         assert setCoords(java.util.Set.of(coordKey(12000, 900, -1))) == MASK_COORD;
         assert coordBits(12000, 900, -1) == MASK_COORD && coordBits(12000, 900, 0) == 0 && coordBits(900, 12000, -1) == 0;
         assert type("barricade") == MASK_BARRICADE && type("fireplace") == MASK_FIREPLACE && type("door") == 0;
+        assert chunkSquares(null, -1, null) == 0 : "never throws";
         assert mask(null) == (ALL | MASK_BARRICADE | MASK_FIREPLACE | MASK_COORD | a | b) : "a failure sets every asked bit";
         setBit.clear(); setNames.clear(); bySprite = Map.of(); coords = Set.of(); typeBits = 0; coordBit = 0;
     }

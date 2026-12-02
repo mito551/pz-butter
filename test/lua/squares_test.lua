@@ -115,4 +115,62 @@ t = routeCase(function() return 0 end); assert(t == 0, "no bit: not taken")
 t = routeCase(function() error("x") end); assert(t == 0)
 t = routeCase(8, false); assert(t == 0, "no census: not taken")
 
+-- chunkDispatch: one LoadChunk entry; Java hands over the squares a handler wants, with their masks
+local function chunkRun(on)
+    Events.LoadGridsquare, Events.LoadChunk = newEvent(), newEvent()
+    PZButterSquares = nil
+    pzbSquareMask = function(sq) return sq.mask end
+    pzbChunkDispatch = function() return on end
+    local asked
+    pzbChunkSquares = function(chunk, wanted, out)
+        asked = wanted
+        for k in pairs(out) do out[k] = nil end
+        local n = 0
+        for _, sq in ipairs(chunk) do
+            local w = wanted == -1
+            if not w then
+                local v = 1
+                while v <= 536870912 do
+                    if wanted % (2 * v) >= v and sq.mask % (2 * v) >= v then w = true break end
+                    v = v * 2
+                end
+            end
+            if w then out[2 * n + 1] = sq; out[2 * n + 2] = sq.mask; n = n + 1 end
+        end
+        return n
+    end
+    dofile(F)
+    local S2 = PZButterSquares
+    local out = {}
+    S2.add(1, function(sq) out[#out + 1] = "door" .. sq.mask end)
+    S2.add(2 + 1024, function(sq) out[#out + 1] = "other" .. sq.mask end)
+    local chunk = { { mask = 0 }, { mask = 1 }, { mask = 4 }, { mask = 1026 }, { mask = 3 } }
+    if on then
+        assert(#Events.LoadChunk.callbacks == 1 and #Events.LoadGridsquare.callbacks == 0, "chunk mode listens to LoadChunk only")
+        assert(S2.wanted == 1027, "wanted = union of handler masks, extended bits too: " .. tostring(S2.wanted))
+        for _, c in ipairs(Events.LoadChunk.callbacks) do c(chunk) end
+        assert(asked == 1027)
+    else
+        assert(#Events.LoadGridsquare.callbacks == 1 and #Events.LoadChunk.callbacks == 0, "off: per-square")
+        for _, sq in ipairs(chunk) do for _, c in ipairs(Events.LoadGridsquare.callbacks) do c(sq) end end
+    end
+    return table.concat(out, ","), S2
+end
+local onOut, S2 = chunkRun(true)
+assert(onOut == "door1,other1026,door3,other3", onOut)
+assert(onOut == (chunkRun(false)), "chunk dispatch makes the per-square dispatcher's calls")
+-- a handler for every square: all squares come over (wanted -1), even an empty one
+Events.LoadGridsquare, Events.LoadChunk = newEvent(), newEvent()
+PZButterSquares = nil
+pzbChunkDispatch = function() return true end
+local seenWanted
+pzbChunkSquares = function(chunk, wanted, out) seenWanted = wanted; out[1] = chunk[1]; out[2] = 0; return 1 end
+dofile(F)
+local all = 0
+PZButterSquares.add(nil, function() all = all + 1 end)
+Events.LoadChunk.callbacks[1]({ { mask = 0 } })
+assert(seenWanted == -1 and all == 1, "a MASK_ALL handler asks for every square")
+pzbChunkDispatch, pzbChunkSquares = nil, nil
+Events.LoadGridsquare = newEvent()
+
 Stubs.realPrint("ok")
