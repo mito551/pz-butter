@@ -64,7 +64,8 @@ DeliveryPatches.WorldEnter	reflexBoost
 DeliveryPatches.WorldExit	reflexBoost,qualityGovernor,slackWork
 DeliveryPatches.Composite	zombieFirstSightSprite
 DeliveryPatches.CompositeReset	zombieFirstSightSprite
-DeliveryPatches.CompositeBlend	devCompositeCensus
+DeliveryPatches.CompositeBlend	devCompositeCensus,compositeReuse
+DeliveryPatches.CompositeRelease	compositeReuse
 DevPatches.GameLoadingUpdate	devAutoContinue
 DevPatches.IngameEnter	devScene
 DevPatches.IngameExit	devScene
