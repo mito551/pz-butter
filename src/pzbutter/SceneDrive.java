@@ -168,7 +168,7 @@ public final class SceneDrive implements SceneDriver.Action {
                         Log.say("devScene drive: car not moving: engine " + v.getEngineState() + " running " + v.isEngineRunning()
                             + ", hotwired " + v.isHotwired() + ", speed " + v.getCurrentSpeedKmHour() + ", player's vehicle is it " + (player != null && player.getVehicle() == v)
                             + ", driver " + (player != null && v.isDriver(player)) + ", keyboard " + v.isKeyboardControlled() + ", keys held " + VirtualKeys.heldCount
-                            + " (forward code " + fwdCode + " held " + VirtualKeys.held(fwdCode) + ")");
+                            + " (forward code " + fwdCode + " held " + VirtualKeys.held(fwdCode) + ")" + heldCodes() + controls(v));
                     SceneDriver.end("car not moving"); return;
                 }
             } catch (Throwable t) { SceneDriver.guard.fail(t); SceneDriver.end("car not moving"); return; }
@@ -211,6 +211,22 @@ public final class SceneDrive implements SceneDriver.Action {
         } catch (Throwable t) { SceneDriver.guard.fail(t); VirtualKeys.releaseAll(); }
     }
 
+    /** Which virtual key codes are down, for the "car not moving" diagnosis. */
+    private static String heldCodes() {
+        StringBuilder b = new StringBuilder(", codes held");
+        for (int i = 0; i < 256; i++) if (VirtualKeys.held(i)) b.append(' ').append(i);
+        return b.toString();
+    }
+
+    private static String controls(zombie.vehicles.BaseVehicle v) {
+        try {
+            zombie.core.physics.CarController c = v.getController();
+            if (c == null || c.clientControls == null) return ", controller null";
+            zombie.core.physics.CarController.ClientControls k = c.clientControls;
+            return ", clientControls forward " + k.forward + " backward " + k.backward + " brake " + k.brake + " forceBrake " + k.forceBrake + " steering " + k.steering + ", gasPedal " + c.isGasPedalPressed() + ", engineForce " + c.engineForce + ", brakingForce " + c.brakingForce + ", isBraking " + v.isBraking() + ", mass " + v.getMass() + ", isActive " + v.isActive + ", engineWorking " + v.isEngineWorking() + ", maxSpeed " + v.getMaxSpeed() + ", brakeSpeedBetweenUpdate " + v.getBrakeSpeedBetweenUpdate() + ", at " + v.getX() + "," + v.getY() + "," + v.getZ();
+        } catch (Throwable t) { return ", controls: " + t; }
+    }
+
     @Override
     public void stop() {
         if (speedN > 0) Log.fmt("devScene drive: speed after 5 s: min %.1f mean %.1f max %.1f km/h over %d frames (target %d)",
@@ -229,6 +245,9 @@ public final class SceneDrive implements SceneDriver.Action {
                 zombie.iso.IsoCell cell = player.getCell();
                 if (cell == null && zombie.iso.IsoWorld.instance != null) cell = zombie.iso.IsoWorld.instance.getCell();
                 if (cell == null) { Log.say("devScene drive: no cell"); return null; }
+                zombie.iso.IsoGridSquare ps = player.getSquare();
+                Log.say("devScene drive: player at " + player.getX() + "," + player.getY() + "," + player.getZ() + ", indoors "
+                    + (ps != null && !ps.isOutside()) + ", room " + (ps == null ? null : ps.getRoom()));
                 int sx = (int) Math.floor(player.getX());
                 int sy = (int) Math.floor(player.getY());
                 int sz = (int) Math.floor(player.getZ());
@@ -238,24 +257,50 @@ public final class SceneDrive implements SceneDriver.Action {
                 zombie.iso.IsoDirections[] dirs = {facing, zombie.iso.IsoDirections.N, zombie.iso.IsoDirections.NE, zombie.iso.IsoDirections.E,
                     zombie.iso.IsoDirections.SE, zombie.iso.IsoDirections.S, zombie.iso.IsoDirections.SW, zombie.iso.IsoDirections.W, zombie.iso.IsoDirections.NW};
                 int tries = 0;
-                for (int dist = 3; dist <= 10; dist++) {
+                for (int dist = 3; dist <= 40; dist++) {
                     for (zombie.iso.IsoDirections d : dirs) {
                         if (d.dx() == 0 && d.dy() == 0) continue;
                         zombie.iso.IsoGridSquare sq = cell.getGridSquare(sx + d.dx() * dist, sy + d.dy() * dist, sz);
-                        if (sq == null) continue;
+                        if (sq == null || !clearOutdoors(cell, sx + d.dx() * dist, sy + d.dy() * dist, sz)) continue;
                         tries++;
                         zombie.vehicles.BaseVehicle v = zombie.Lua.LuaManager.GlobalObject.addVehicleDebug(car, d, null, sq);
                         if (v == null || CHUNK == null || CHUNK.get(v) == null) continue;
                         // a debug spawn has random missing parts (the seat, the battery...); the game's Trailer3 scenarios repair() it
                         v.repair();
                         watched = v;
-                        Log.say("devScene drive: " + car + " placed " + dist + " tiles " + d + " of the player after " + tries + " tries");
+                        Log.say("devScene drive: car at " + v.getX() + "," + v.getY() + "," + v.getZ() + " isActive " + v.isActive); Log.say("devScene drive: " + car + " placed " + dist + " tiles " + d + " of the player after " + tries + " tries, square outdoors " + (v.getSquare() == null ? "?" : v.getSquare().isOutside() + " room " + v.getSquare().getRoom()));
                         return v;
                     }
                 }
-                Log.say("devScene drive: no free spot for " + car + " within 10 tiles (" + tries + " tries)");
+                Log.say("devScene drive: no free outdoor spot for " + car + " within 40 tiles (" + tries + " tries)");
                 return null;
             } catch (Throwable t) { Log.say("devScene drive: spawn: " + t); SceneDriver.guard.fail(t); return null; }
+        }
+        /** A car is about 2 x 5 tiles: the 5 x 5 squares around the spot must be outdoors, in no room and free (2026-12-01: S5's car was spawned inside a house, wedged in the walls). */
+        private static boolean clearOutdoors(zombie.iso.IsoCell cell, int x, int y, int z) {
+            for (int dx = -2; dx <= 2; dx++) for (int dy = -2; dy <= 2; dy++) {
+                zombie.iso.IsoGridSquare q = cell.getGridSquare(x + dx, y + dy, z);
+                if (q == null || !q.isOutside() || q.getRoom() != null || !q.isFree(false)) return false;
+            }
+            return openArea(cell, x, y, z);
+        }
+        /** A fenced-off garden or a yard is a dead end for a car: from the spot, 800 free outdoor squares must be reachable (4-neighbour flood fill). */
+        private static boolean openArea(zombie.iso.IsoCell cell, int x, int y, int z) {
+            java.util.HashSet<Long> seen = new java.util.HashSet<>();
+            java.util.ArrayDeque<int[]> q = new java.util.ArrayDeque<>();
+            q.add(new int[] {x, y}); seen.add(((long) x << 32) ^ (y & 0xffffffffL));
+            int[][] nb = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+            while (!q.isEmpty() && seen.size() < 800) {
+                int[] c = q.poll();
+                for (int[] n : nb) {
+                    int nx = c[0] + n[0], ny = c[1] + n[1];
+                    if (!seen.add(((long) nx << 32) ^ (ny & 0xffffffffL))) continue;
+                    zombie.iso.IsoGridSquare sq = cell.getGridSquare(nx, ny, z);
+                    if (sq == null || !sq.isOutside() || sq.getRoom() != null || !sq.isFree(false)) continue;
+                    q.add(new int[] {nx, ny});
+                }
+            }
+            return seen.size() >= 800;
         }
         public boolean enter(Object vehicle, zombie.characters.IsoPlayer player) {
             try {
