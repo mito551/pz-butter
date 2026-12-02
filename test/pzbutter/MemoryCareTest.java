@@ -38,7 +38,8 @@ final class MemoryCareTest {
         check(!MemoryCare.gcDue(w, 2, 2000, 2500, 8000, false, 2_000, 64), "cooldown still applies");
         w = new MemoryCare.Watch();
         check(!MemoryCare.gcDue(w, 2, 2000, 2500, 8000, false, 1_000, 63), "63 MB is not enough");
-        check(MemoryCare.gcDue(w, 2, 2000, 2500, 8000, false, 26_000, 63), "but the cooldown still ends");
+        check(!MemoryCare.gcDue(w, 2, 2000, 2500, 8000, false, 26_000, 63), "63 MB is not enough later either");
+        check(MemoryCare.gcDue(w, 2, 2000, 2500, 8000, false, 27_000, 64), "64 MB is, with no cooldown running");
 
         // U2 cadence tiers
         check(AnimSkip.distantCadence(50 * 50, 50, 4, 0, 8, false) == 0, "exactly the distance is not distant");
