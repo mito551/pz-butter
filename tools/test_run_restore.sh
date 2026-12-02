@@ -11,7 +11,8 @@ Z="$T/Zomboid"; PZ="$T/game"; BAK="$T/run/.backup"
 mkdir -p "$Z/mods" "$Z/Lua" "$PZ" "$BAK/Lua"
 echo user > "$BAK/default.txt"; echo user > "$BAK/options.ini"; touch "$BAK/.absent.PZButter.properties" "$BAK/.absent.latestSave.ini"
 echo user > "$BAK/Lua/ModOptions.ini"; echo user > "$BAK/ProjectZomboid64.json"; touch "$BAK/done"
-for f in "$Z/mods/default.txt" "$Z/options.ini" "$Z/PZButter.properties" "$Z/Lua/ModOptions.ini" "$PZ/ProjectZomboid64.json"; do echo run > "$f"; done
+echo old > "$BAK/Lua/modprofile.json"
+for f in "$Z/mods/default.txt" "$Z/options.ini" "$Z/PZButter.properties" "$Z/Lua/ModOptions.ini" "$PZ/ProjectZomboid64.json" "$Z/Lua/modprofile.json"; do echo run > "$f"; done
 
 recover_pending "$Z" "$PZ" || { echo "FAIL: no pointer must be a success"; fail=1; }
 check "no pointer leaves files" "$(cat "$Z/options.ini")" run
@@ -19,6 +20,7 @@ check "no pointer leaves files" "$(cat "$Z/options.ini")" run
 mark_pending "$Z" "$BAK"
 recover_pending "$Z" "$PZ" >/dev/null || { echo "FAIL: recovery returned $?"; fail=1; }
 for f in "$Z/mods/default.txt" "$Z/options.ini" "$Z/Lua/ModOptions.ini" "$PZ/ProjectZomboid64.json"; do check "$f" "$(cat "$f")" user; done
+check "fresh profile export survives the restore" "$(cat "$Z/Lua/modprofile.json")" run
 check "file absent before the run is removed" "$([[ -e "$Z/PZButter.properties" ]] && echo there || echo gone)" gone
 check "pointer removed" "$([[ -e "$Z/$PENDING" ]] && echo there || echo gone)" gone
 
