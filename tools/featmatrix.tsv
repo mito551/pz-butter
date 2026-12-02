@@ -213,12 +213,10 @@ mod:PZButter_ExpandedStorage	mod			mod optimization	S4	ExpandedStorage,PZButter_
 mod:PZButter_Fletcher	mod			mod optimization	S4,S5	Fletcher,PZButter_Fletcher	Sandbox/pzb-test-PZButter_Fletcher	none	per-square handler
 mod:PZButter_GradualStress	mod			mod optimization	S3	GradualStress,PZButter_GradualStress	Sandbox/pzb-test-PZButter_GradualStress	none	per-update stress arithmetic
 mod:PZButter_HybridCombatOverhaul	mod			mod optimization	S3	HybridCombatOverhaul,PZButter_HybridCombatOverhaul	Sandbox/pzb-test-PZButter_HybridCombatOverhaul	none	projectile lists per tick
-mod:PZButter_ImmersiveSnow	mod			mod optimization	GAP:shelved by the user 2026-11-19 (list only, no runs)	ImmersiveSnow,PZButter_ImmersiveSnow	Sandbox/pzb-test-PZButter_ImmersiveSnow	none	
 mod:PZButter_KI5	mod			mod optimization	GAP:shim that only turns on the KI5 module; measured as mods:Ki5	damnlib,PZButter_KI5	Sandbox/pzb-test-PZButter_KI5	none	
 mod:PZButter_LivingWorld	mod			mod optimization	S6	LivingWorld,PZButter_LivingWorld	Sandbox/pzb-test-PZButter_LivingWorld	none	NPC driver zombie search; needs NPC drivers on the map
 mod:PZButter_Mods	mod			mod optimization	GAP:container of the mods: modules; measured per module	PZButter_Mods	Sandbox/pzb-test-PZButter_Mods	none	
 mod:PZButter_ProjectFullHD	mod			mod optimization	S4,S5	ProjectFullHD,PZButter_ProjectFullHD	Sandbox/pzb-test-PZButter_ProjectFullHD	none	per-square handler (True 3D Items)
-mod:PZButter_ProjectViewpointQOLLegacy	mod			mod optimization	GAP:placeholder patch that changes nothing	ProjectViewpointQOLLegacy0.1.6,PZButter_ProjectViewpointQOLLegacy	Sandbox/pzb-test-PZButter_ProjectViewpointQOLLegacy	none	
 mod:PZButter_QoLCompendium	mod			mod optimization	S3	QoLCompendium,PZButter_QoLCompendium	Sandbox/pzb-test-PZButter_QoLCompendium	none	overlay moodle sampling; always-on HUD
 mod:PZButter_Revival	mod			mod optimization	S6	JaxeRevival,PZButter_Revival	Sandbox/pzb-test-PZButter_Revival	none	per-zombie update handler
 mod:PZButter_SizeMatter	mod			mod optimization	S6	SizeMatter,PZButter_SizeMatter	Sandbox/pzb-test-PZButter_SizeMatter	none	zombie body assignment
