@@ -154,6 +154,7 @@ final class LuaGlobalsTest {
         LuaGlobals.install(e.env, true);
         assert e.env.rawget("getGameTime") == first : "a second install changes nothing";
         assert first instanceof LuaGlobals.Getter g && g.stock() == stock : "the Getter keeps the stock function";
+        assert first.toString().equals(stock.toString()) : "the Getter prints like the stock function";
     }
 
     /** UiRetain and UiCensus record each Lua-to-Java call through the invoker: with either on, the Getters stay out of the way. */

@@ -110,6 +110,8 @@ public final class LuaGlobals {
 
         JavaFunction stock() { return stock; }
 
+        @Override public String toString() { return stock.toString(); }   // tostring(fn) and logs look like the stock function
+
         @Override public int call(LuaCallFrame frame, int n) {
             if (n > 0) return stock.call(frame, n);
             Object v;
