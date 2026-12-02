@@ -146,7 +146,11 @@ final class ZombieLod {
         cap = gov.models(dynMin3d);
         blended = gov.blended(dynMinBlend);
         band = bandFor(bandKey, pricedOn, cap);
+        // the priced band moves with the cap, so it is logged once; a set zombieLodBand is logged on each change
+        if (bandLogged == -1 || (bandKey > 0 && band != bandLogged)) { bandLogged = band; Log.say("zombieLod: band kept " + band + (bandKey > 0 ? " (zombieLodBand)" : " (priced rule)")); }
     }
+
+    private static int bandLogged = -1;   // the last band written to the log: one line per change, not per frame
 
     /** The band for this cap: the key when set (it needs zombieLodDynamic, as dynTick only runs then), else the priced rule, else none. */
     static int bandFor(int key, boolean priced, int cap) { return key > 0 ? key : priced ? Math.max(5, cap / 10) : 0; }

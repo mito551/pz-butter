@@ -127,6 +127,7 @@ zombieBoneSkipOffscreenEvery 1 1000
 zombieLodFixed3d 0 510
 zombieLodMin3d 50 510
 zombieLodMinBlend 0 20
+zombieLodBand 0 64
 zombieLodUncappedFps 0 240
 zombieCompositeBudgetUs 50 50000
 zombieFirstSightMaxWaitMs 16 10000
