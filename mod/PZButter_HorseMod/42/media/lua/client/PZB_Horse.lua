@@ -1,6 +1,4 @@
 -- PZ Butter patch for The Horse Mod (modopt-24 3.16). The target's functions still do the work.
-require "HorseMod/HorseManager"
-
 local function say(text) print("[PZButter_HorseMod] " .. text) end
 
 -- retrieveNewHorses looks at one eighth of the cell's animals per tick. Here a whole pass (eight calls) is made when

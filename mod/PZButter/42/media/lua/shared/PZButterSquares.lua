@@ -27,8 +27,10 @@ local function shares(a, b)
 end
 S.shares = shares
 
--- answer -> the handlers that run for it, in registration order; built on first sight, dropped by S.add
-local run = {}
+-- answer -> the handlers that run for it, in registration order; built on first sight, dropped by S.add.
+-- Kept on S so a Lua reload shares the registered dispatcher's cache.
+local run = S.run or {}
+S.run = run
 
 local function runFor(m)
     local list = {}
@@ -96,7 +98,7 @@ function S.add(mask, fn)
     -- a nil or non-number mask means "every square"
     if type(mask) ~= "number" then mask = S.MASK_ALL end
     S.handlers[#S.handlers + 1] = { mask = mask, fn = fn }
-    run = {}
+    for m in pairs(run) do run[m] = nil end
     if not S.registered then
         S.registered = true
         Events.LoadGridsquare.Add(onSquare)
