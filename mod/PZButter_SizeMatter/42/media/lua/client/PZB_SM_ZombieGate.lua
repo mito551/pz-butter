@@ -51,6 +51,8 @@ Events.OnGameStart.Add(function()
     local models = C.route("OnZombieUpdate", file("/client/vsmzombiemodels.lua"))
     local modelsHot = models ~= nil
 
+    -- counters for the once-a-minute log line: memo hits (skipped real runs) and real runs, per policy; model handler skips
+    local stat = { hH = 0, rH = 0, hB = 0, rB = 0, mS = 0 }
     local HEIGHT = "ZomboidTest1_HeightCm_v1"
     -- gen: changes when the sandbox options change; prof: body-by-profession on this tick
     local gen = getTimestampMs()
@@ -92,6 +94,11 @@ Events.OnGameStart.Add(function()
     Events.OnTick.Add(function()
         ticks = ticks + 1
         if ticks % SAMPLE == 0 then sample() end
+        if ticks % 3600 == 0 then
+            print(string.format("[PZButter_SizeMatter] per minute: height memo %d skipped / %d run; body memo %d skipped / %d run; model handler %d skipped",
+                stat.hH, stat.rH, stat.hB, stat.rB, stat.mS))
+            stat.hH, stat.rH, stat.hB, stat.rB, stat.mS = 0, 0, 0, 0, 0
+        end
     end)
 
     -- What each original writes. With a zombie profile pool both of them write every field, so both watch all of them.
@@ -111,6 +118,7 @@ Events.OnGameStart.Add(function()
     end
 
     local function memo(original, key, own, body)
+        local hit, run = body and "hB" or "hH", body and "rB" or "rH"
         return function(z)
             if not z then return original(z) end
             local md = z:getModData()
@@ -118,8 +126,11 @@ Events.OnGameStart.Add(function()
             local id, female = z:getPersistentOutfitID(), z:isFemale()
             local fields = md.VSM_ZombieProfile ~= nil and POOLED or own
             local st = md[key]
-            if type(st) == "table" and st.n >= 2 and unchanged(st, md, fields, id, female, st.ret) then return st.ret end
-
+            if type(st) == "table" and st.n >= 2 and unchanged(st, md, fields, id, female, st.ret) then
+                stat[hit] = stat[hit] + 1
+                return st.ret
+            end
+            stat[run] = stat[run] + 1
             local ret = original(z)
 
             -- compare with what the previous real run left
@@ -154,7 +165,7 @@ Events.OnGameStart.Add(function()
         end
         -- for other zombies the A-Life handler does nothing, and the morph handler is this call behind a side check
         Morph.assignZombie(z)
-        if modelsHot then models(z) end
+        if modelsHot then models(z) else stat.mS = stat.mS + 1 end
     end
     Events.OnZombieUpdate.Add(gate)
     print("[PZButter_SizeMatter] zombie gate on")
