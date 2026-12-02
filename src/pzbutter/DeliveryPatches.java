@@ -798,14 +798,33 @@ public final class DeliveryPatches {
         public static void enter(@Patch.This Object self) { ZombieSight.forget(self); }
     }
 
-    // devCompositeCensus: both combine overloads match; only the command list one is counted.
+    // devCompositeCensus counts and compositeReuse serves; both combine overloads match, only the command list one is used.
+    // A texture served from the cache skips the draw; the exit then returns it. The census sees the call either way.
     @Patch(className = "zombie.core.textures.TextureCombiner", methodName = "combine")
-    @Uses({"devCompositeCensus"})
+    @Uses({"devCompositeCensus", "compositeReuse"})
+    @On(Threads.Kind.RENDER)
     public static class CompositeBlend {
-        @Patch.OnEnter
-        public static void enter(@Patch.Argument(0) Object commands) { CompositeCensus.before(commands); }
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.Argument(0) Object commands, @Patch.Local("r") zombie.core.textures.Texture r) {
+            CompositeCensus.before(commands);
+            r = (zombie.core.textures.Texture) CompositeReuse.serve(commands);
+            return r != null;
+        }
 
         @Patch.OnExit(suppress = Throwable.class)
-        public static void exit(@Patch.Return Object result) { CompositeCensus.after(result); }
+        public static void exit(@Patch.Return(readOnly = false) zombie.core.textures.Texture ret, @Patch.Local("r") zombie.core.textures.Texture r) {
+            if (r != null) { ret = r; return; }
+            CompositeCensus.after(ret);
+            CompositeReuse.built(ret);
+        }
+    }
+
+    // compositeReuse: a texture the cache owns is not given back to the game's pool while another blend still shares it.
+    @Patch(className = "zombie.core.textures.TextureCombiner", methodName = "releaseTexture")
+    @Uses({"compositeReuse"})
+    @On(Threads.Kind.ANY)
+    public static class CompositeRelease {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.Argument(0) Object texture) { return CompositeReuse.swallow(texture); }
     }
 }

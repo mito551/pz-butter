@@ -79,6 +79,7 @@ LuaIndex
 ZombieSpawn
 ZombieSight
 CompositeCensus
+CompositeReuse
 BodyModel
 SkinPalette
 GpuPatches

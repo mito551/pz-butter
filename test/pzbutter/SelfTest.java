@@ -60,6 +60,7 @@ public final class SelfTest {
         UiWritesTest.run();
         LuaIndexTest.run();
         ZombieSpawnTest.run();
+        BlendCacheTest.run();
         PstateGovernorTest.run();
         ZbOrderTest.run();
         HotSaveStagesTest.run();
