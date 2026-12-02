@@ -28,12 +28,20 @@ Events.OnGameStart.Add(function()
         print("[PZButter_SizeMatter] zombie gate off (module not found)")
         return
     end
-    local alife = C.route("OnZombieUpdate", file("/shared/vsmalifeevents.lua"))
-    local morph = C.route("OnZombieUpdate", file("/client/vsmmorphzombies.lua"))
+    local alife, whyAlife = C.route("OnZombieUpdate", file("/shared/vsmalifeevents.lua"))
+    local morph, whyMorph = C.route("OnZombieUpdate", file("/client/vsmmorphzombies.lua"))
     if not (alife and morph) then
         if alife then Events.OnZombieUpdate.Add(alife) end
         if morph then Events.OnZombieUpdate.Add(morph) end
-        print("[PZButter_SizeMatter] zombie gate off (handler not found)")
+        print("[PZButter_SizeMatter] zombie gate off (handler not found): a-life " .. tostring(whyAlife or "ok")
+            .. "; morph " .. tostring(whyMorph or "ok"))
+        -- what the census holds for the event, so the cause is readable from one log
+        local list = C.list and C.list("OnZombieUpdate") or {}
+        for i = 1, math.min(#list, 12) do
+            local e = list[i]
+            print("[PZButter_SizeMatter]   OnZombieUpdate handler " .. i .. ": " .. tostring(e.file) .. " x" .. tostring(e.count)
+                .. " owner " .. tostring(e.owner))
+        end
         return
     end
     PZButter.smGate = true

@@ -1,0 +1,7 @@
+id=PZB_DevProfileExportKey
+name=PZ Butter dev: Performance Profiler export on F10
+description=Dev only. Writes Performance Profiler's report (Zomboid/Lua/modprofile.json) every 20 s of real time, so an unattended scene that quits still leaves a report.
+modversion=0.1
+versionMin=42.12
+require=\modPerformanceProfiler42
+loadModAfter=modPerformanceProfiler42
