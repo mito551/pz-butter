@@ -202,4 +202,24 @@ public final class Patches {
         @Patch.OnExit
         public static void exit() { try { LightSplit.end(6); } catch (Throwable t) { LightSplit.gate.fail(t); } }
     }
+
+    /** speedCull and the frame count of poseThin. */
+    @Patch(className = "viewpoint.models.CharacterRate", methodName = "begin")
+    public static class CharactersBegin {
+        @Patch.OnEnter
+        public static void enter() {
+            try { VpCharacters.onBegin(); } catch (Throwable t) { VpCharacters.cullGate.fail(t); }
+        }
+    }
+
+    /** poseThin. Pose is Viewpoint's own enum, so the return is written with ByteBuddy's dynamic typing. */
+    @Patch(className = "viewpoint.models.CharacterRate", methodName = "pose")
+    public static class CharactersPose {
+        @Patch.OnExit
+        public static void exit(@net.bytebuddy.asm.Advice.Argument(0) Object character, @net.bytebuddy.asm.Advice.Argument(1) Object slot,
+                                @net.bytebuddy.asm.Advice.Argument(2) float distance, @net.bytebuddy.asm.Advice.Argument(3) boolean flag,
+                                @net.bytebuddy.asm.Advice.Return(readOnly = false, typing = net.bytebuddy.implementation.bytecode.assign.Assigner.Typing.DYNAMIC) Object ret) {
+            try { ret = VpCharacters.pose(character, slot, distance, flag, ret); } catch (Throwable t) { VpCharacters.poseGate.fail(t); }
+        }
+    }
 }

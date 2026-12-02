@@ -37,10 +37,18 @@ public final class AnimSkip {
     public static volatile int distEvery = 4;
     public static volatile int offEvery = 8;
 
+    /** zombieAnimDistantFarTiles (0 = no second tier) and its cadence; the two other U2 switches. */
+    public static volatile int farTiles, farEvery = 8;
+    public static volatile boolean underLoadOn, chasing;
+
     public static void init() {
         distGuard.arm();
         distTiles = Settings.num("zombieAnimDistantTiles", 50, 1, 10000);
         distEvery = Settings.num("zombieAnimDistantEvery", 4, 1, 1000);
+        farTiles = Settings.num("zombieAnimDistantFarTiles", 0, 0, 10000);
+        farEvery = Settings.num("zombieAnimDistantFarEvery", 8, 1, 1000);
+        underLoadOn = Settings.flag("zombieAnimDistantUnderLoad");
+        chasing = Settings.flag("zombieAnimDistantChasing");
         offGuard.arm();
         offEvery = Settings.num("zombieBoneSkipOffscreenEvery", 8, 1, 1000);
     }
@@ -67,6 +75,21 @@ public final class AnimSkip {
 
     public static boolean distantSq(float d2, int tiles) {
         return d2 > (float) tiles * tiles;
+    }
+
+    /**
+     * The distance cadence for a zombie at squared distance d2: 0 when not distant. farTiles above 0 adds a second tier
+     * with its own cadence. Under load both distances move 6 tiles in (never below 18, or the set distance if that is
+     * already less) and both cadences grow by half.
+     */
+    public static int distantCadence(float d2, int tiles, int every, int farTiles, int farEvery, boolean underLoad) {
+        if (underLoad) {
+            tiles = Math.max(Math.min(tiles, 18), tiles - 6);
+            if (farTiles > 0) farTiles = Math.max(Math.min(farTiles, 18), farTiles - 6);
+        }
+        if (!distantSq(d2, tiles)) return 0;
+        int n = farTiles > 0 && distantSq(d2, farTiles) ? Math.max(every, farEvery) : every;
+        return underLoad ? n * 3 / 2 : n;
     }
 
     /**

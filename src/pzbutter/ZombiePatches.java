@@ -514,7 +514,7 @@ public final class ZombiePatches {
                 try { onScreen = z.isOnScreen(); } catch (Throwable t) { onScreen = true; }
                 offTriggered = !onScreen;
             }
-            boolean distant = false;
+            int distantEvery = 0;
             if (AnimSkip.distGuard.on) {
                 zombie.characters.IsoPlayer[] ps = zombie.characters.IsoPlayer.players;
                 float best = Float.MAX_VALUE;
@@ -527,11 +527,12 @@ public final class ZombiePatches {
                     if (d2 < best) best = d2;
                     found = true;
                 }
-                distant = found && AnimSkip.distantSq(best, AnimSkip.distTiles);
+                if (found) distantEvery = AnimSkip.distantCadence(best, AnimSkip.distTiles, AnimSkip.distEvery, AnimSkip.farTiles,
+                    AnimSkip.farEvery, AnimSkip.underLoadOn && Quality.underLoad());
             }
-            int every = AnimSkip.every(AnimSkip.distGuard.on, AnimSkip.offGuard.on, distant, onScreen, localPlayers, AnimSkip.distEvery, AnimSkip.offEvery);
+            int every = AnimSkip.every(AnimSkip.distGuard.on, AnimSkip.offGuard.on, distantEvery > 0, onScreen, localPlayers, distantEvery, AnimSkip.offEvery);
             if (every == 0) return false;
-            if (AnimSkip.busy(stateBusy(z), hitTime(z), attachedItems(z), held(z), aimedAt(z), modelFrames(z), every)) return false;
+            if (AnimSkip.busy(stateBusy(z, AnimSkip.chasing && distantEvery > 0), hitTime(z), attachedItems(z), held(z), aimedAt(z), modelFrames(z), every)) return false;
             int id = System.identityHashCode(z) & 0x7fffffff;
             long tick = AnimSkip.ownTick(frameNo, zombie.GameTime.getInstance().perObjectMultiplier);
             if (AnimSkip.cadenceSkip(id, tick, every)) { AnimSkip.skipped++; return true; }
@@ -546,10 +547,12 @@ public final class ZombiePatches {
     }
 
     // busy inputs; a getter that throws counts as busy (the zombie rebuilds)
-    private static boolean stateBusy(zombie.characters.IsoZombie z) {
+    private static boolean stateBusy(zombie.characters.IsoZombie z, boolean chaserMaySkip) {
         try {
             if (z.isRagdoll() || z.isDead() || z.isFakeDead() || z.isOnFloor() || z.isKnockedDown() || z.isAttacking()
-                || z.isCrawling() || z.isOnFire() || z.getVehicle() != null || z.getTarget() != null || z.getThumpTarget() != null) return true;
+                || z.isCrawling() || z.isOnFire() || z.getVehicle() != null || z.hasHitReaction()) return true;
+            if (!chaserMaySkip && (z.getTarget() != null || z.getThumpTarget() != null)) return true;
+            for (int i = 0; i < zombie.characters.IsoPlayer.numPlayers; i++) if (z.isOutlineHighlight(i)) return true;
             zombie.core.skinnedmodel.IGrappleable g = z.getGrappleable();
             return g != null && (g.isGrappling() || g.isBeingGrappled());
         } catch (Throwable t) { return true; }

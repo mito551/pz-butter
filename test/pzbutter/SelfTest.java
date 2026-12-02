@@ -165,6 +165,9 @@ public final class SelfTest {
         CpuTest.run();
         ZombieTest.run();
         AnimSkipTest.run();
+        PzvoYieldTest.run();
+        MemoryCareTest.run();
+        Bc7Test.run();
         WorkerTest.run();
         RuntimeTest.run();
         CoresTest.run();

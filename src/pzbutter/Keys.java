@@ -120,6 +120,8 @@ vehicleSendMs 16 150
 workers 0 15
 zbsKeyCacheHours 0 6
 zombieAnimDistantEvery 1 1000
+zombieAnimDistantFarEvery 1 1000
+zombieAnimDistantFarTiles 0 10000
 zombieAnimDistantTiles 1 10000
 zombieBoneSkipOffscreenEvery 1 1000
 zombieLodFixed3d 0 510
@@ -745,6 +747,16 @@ zoomRebakeBudget 1 1000
         r.key("fogDepthInPlace", FLAG, "false", CLIENT, false, "fogDepthInPlace: with fogPass, the scene depth is read where it is instead of copied first. If the scene's buffers do not allow it, the copy is used and the log says why. Needs a restart.");
         r.key("fogMaskCache", FLAG, "false", CLIENT, false, "fogMaskCache: which squares the heavy fog covers (outdoors, not in a room) is kept per chunk level instead of looked up for every square every frame. After a wall or roof change the fog can lag by fogMaskFrames frames. Needs a restart.");
         r.key("fogMaskFrames", NUM, "30", CLIENT, false, "fogMaskFrames: with fogMaskCache, a kept answer is looked up again after this many frames (1 to 600).");
+        r.free("#\n# Ideas ported from PZViewpointOptimizer (docs/specs/PZViewpointOptimizer.md Part C). All off by default.");
+        r.key("zombieAnimDistantFarTiles", NUM, "0", CLIENT, false, "zombieAnimDistantFarTiles: with zombieAnimDistantSkip, zombies farther than this use zombieAnimDistantFarEvery instead (0 = one tier only).");
+        r.key("zombieAnimDistantFarEvery", NUM, "8", CLIENT, false, "zombieAnimDistantFarEvery: the update interval past zombieAnimDistantFarTiles.");
+        r.key("zombieAnimDistantUnderLoad", FLAG, "false", CLIENT, false, "zombieAnimDistantUnderLoad: while qualityGovernor has the quality lowered, the distant distances move 6 tiles closer (not below 18) and the intervals grow by half.");
+        r.key("zombieAnimDistantChasing", FLAG, "false", CLIENT, false, "zombieAnimDistantChasing: distant zombies that are chasing or thumping may skip too; attacking, hit, highlighted and aimed-at ones never do. You may see far chasers move less smoothly.");
+        r.key("qualityVerifySteps", FLAG, "false", CLIENT, false, "qualityVerifySteps: with qualityGovernor, each step down is judged on the frames that follow it; one that does not cut the slow frames (p95 by 5 % or p99 by 10 %) is undone and no further step is tried for 30 s, then 120 s. A weak first step can then keep the stronger later ones from being reached.");
+        r.key("softHeapAdaptive", FLAG, "false", CLIENT, false, "softHeapAdaptive: moves Java's soft heap limit (SoftMaxHeapSize, used by ZGC and Shenandoah) with loading and with the memory the game keeps in use, never above the maximum heap. A lower limit makes the collector work earlier; it can cost frame time.");
+        r.key("texCompressLarge", FLAG, "false", CLIENT, false, "texCompressLarge: with texCompress, textures of at least 512x512 are also compressed when the game would upload them uncompressed (fonts, cursors, UI, icons, masks, noise and lookup tables are left alone). Saves video memory; compression is lossy.");
+        r.key("texCompressBc7", FLAG, "false", CLIENT, false, "texCompressBc7: with texCompress, blocks are BC7 instead of BC3: the same memory, finer colour, slower to encode. Needs a graphics card with BPTC. Its blocks are not kept in texCompressDiskCache, and texCompressGpu stays off with it.");
+        r.key("gcForced", FLAG, "false", CLIENT, false, "gcForced: asks Java for a full memory cleanup at the main menu, after a world loads, and when memory is tight. Each one can freeze the game briefly.");
         r.reserved("serverPathfinding", SERVER);
         r.reserved("serverSqliteAsyncSave", SERVER);
         r.reserved("serverUdpBuffers", SERVER);

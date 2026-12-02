@@ -61,7 +61,7 @@ DeliveryPatches.Swap	gpuMaxFrames,gpuWaitAfterSwap,presentPacing,vblankLock,fram
 DeliveryPatches.Uncapped	vrrCap,reflexSleep,vsyncAdaptive
 DeliveryPatches.Vsync	vsyncAdaptive
 DeliveryPatches.WorldEnter	reflexBoost
-DeliveryPatches.WorldExit	reflexBoost,qualityGovernor,slackWork
+DeliveryPatches.WorldExit	reflexBoost,qualityGovernor,slackWork,softHeapAdaptive,gcForced
 DeliveryPatches.Composite	zombieFirstSightSprite
 DeliveryPatches.CompositeReset	zombieFirstSightSprite
 DeliveryPatches.CompositeBlend	devCompositeCensus,compositeReuse
@@ -159,7 +159,7 @@ LoadPatches.FadeToBlack	noLoadFade
 LoadPatches.FileTaskLoadImageDataCall	texCompress,mipsOnLoader,texCompressDiskCache
 LoadPatches.FileTaskLoadPackImageCall	texCompress,texCompressDiskCache
 LoadPatches.GameLoadingEnter	textureBufferMb
-LoadPatches.GameLoadingExit	noLoadFade,shaderCache,scriptParserFast,textureBufferMb,qualityGovernor,jitMode
+LoadPatches.GameLoadingExit	noLoadFade,shaderCache,scriptParserFast,textureBufferMb,qualityGovernor,jitMode,softHeapAdaptive,gcForced
 LoadPatches.ImageDataDispose	texCompress,texCompressDiskCache
 LoadPatches.LogoEnter	logoSkip
 LoadPatches.LogoRender	logoSkip
@@ -174,6 +174,7 @@ LoadPatches.ResolveRelativePath	xmlPathCase
 LoadPatches.StripComments	scriptParserFast
 LoadPatches.TakeOutTheTrash	meshBufferFree
 LoadPatches.TextureIDGenerateHwId	texCompress,spikeSpans,texCompressDiskCache
+LoadPatches.TextureIDSetData	texCompressLarge
 LoadPatches.TextureStartLoading	mipsOnLoader
 LoadPatches.WaitFileTask	textureBufferMb
 LoadPatches.WorldInit	hotsaveWarmup

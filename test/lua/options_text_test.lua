@@ -39,8 +39,8 @@ PZButter = {
 }
 dofile(root .. "/mod/PZButter/42/media/lua/client/PZButter/Options.lua")
 
-assert(#ticks == 309, "tick box count: " .. #ticks)
-assert(#nums == 93, "number box count: " .. #nums)
+assert(#ticks == 316, "tick box count: " .. #ticks)
+assert(#nums == 95, "number box count: " .. #nums)
 assert(#combos == 6, "dropdown count: " .. #combos)
 -- the warning is the first thing on the page: large, red, and it names both hazards and the way out of each
 assert(#notes == 1 and notes[1].boxesBefore == 0, "one warning, above every tick box")

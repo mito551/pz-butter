@@ -61,6 +61,14 @@ public final class TexCompress {
     /** Synchronized identity map: ImageData instance -> its encoded per-level BC3 blocks. */
     public static final Map<Object, Entry> encoded = Collections.synchronizedMap(new WeakHashMap<>());
 
+    /** texCompressLarge: images encoded although the game would upload them as plain RGBA. */
+    static final Map<Object, Boolean> large = Collections.synchronizedMap(new WeakHashMap<>());
+    /** texCompressLarge: textures now compressed that way, with each level's {w, h}, so setData can make them RGBA again. */
+    private static final Map<Object, int[][]> largeUploads = Collections.synchronizedMap(new WeakHashMap<>());
+    private static volatile boolean largeOn;
+    /** texCompressBc7, decided with s3tc on the render thread, before any worker may encode. */
+    static volatile boolean bc7On;
+
     private static java.lang.invoke.VarHandle flagsH, dataH, assetFlagsH;   // package-private / protected game fields
     private static volatile boolean flagsBound, uploadBound;
 
@@ -114,6 +122,7 @@ public final class TexCompress {
     /** Premain (the transform's switch) and Main. Loads no game class. */
     static void preInit() { init(); }
     public static void init() {
+        try { largeOn = Settings.flag("texCompressLarge"); } catch (Throwable t) { largeOn = false; }
         try { guard.on = Settings.enabled && Settings.flag("texCompress"); }
         catch (Throwable t) { guard.on = false; }
     }
@@ -131,17 +140,29 @@ public final class TexCompress {
         try { return zombie.core.textures.TextureID.useCompressionOption; } catch (Throwable t) { return false; }
     }
 
+    /** texCompressLarge: the size, flag and name rules of PzvoYield.takes, whatever the game's compression bit says. */
+    static boolean wouldCompressLarge(Object image, int flags, String name) {
+        return largeOn && guard.on && s3tc && !gpuOn && TexTransform.transformState && image instanceof zombie.core.textures.ImageData d
+            && PzvoYield.takes(d.getWidthHW(), d.getHeightHW(), flags, name);
+    }
+
+    private static void encodeLarge(Object image, boolean mips) {
+        large.put(image, true);
+        encode(image, mips);
+    }
+
     /** OnExit of FileTask_LoadPackImage.call(): task carries pack flags; ret is the ImageData. */
     public static void onPackImageExit(Object task, Object ret) {
         int flags = reflectFlags(task);
-        if (!wouldCompressPack(flags)) return;
-        encode(ret, packMips(flags));
+        if (yields(ret, flags, packName(task))) return;
+        if (wouldCompressPack(flags)) encode(ret, packMips(flags));
+        else if (wouldCompressLarge(ret, flags, packName(task))) encodeLarge(ret, packMips(flags));
     }
 
     /** The same exit, for texCompressDiskCache's driver store: only a pack page with the compression flag is uploaded compressed. */
     public static void onPackDecoded(Object task, Object ret) {
         int flags = reflectFlags(task);
-        if ((flags & 4) != 0) TexDiskCache.prepare(ret, packMips(flags));
+        if ((flags & 4) != 0 && !yields(ret, flags, packName(task))) TexDiskCache.prepare(ret, packMips(flags));
     }
 
     /**
@@ -150,9 +171,41 @@ public final class TexCompress {
      */
     static boolean packMips(int flags) { return (flags & 64) != 0 && (flags & 16) == 0; }
 
+    /** PZViewpointOptimizer will upload this image itself (PzvoYield). */
+    public static boolean yields(Object image, int flags, String name) {
+        return image instanceof zombie.core.textures.ImageData d && PzvoYield.yields(d.getWidthHW(), d.getHeightHW(), flags, name);
+    }
+
+    /** "pack/page" of a pack-image task: what the optimizer's name exclusions are matched against. */
+    static String packName(Object task) { return text(task, "packName") + "/" + text(task, "imageName"); }
+
+    /** The file name of an image task, or null. */
+    public static String imageName(Object task) { return text(task, "imageName"); }
+
+    private static final java.util.concurrent.ConcurrentHashMap<String, java.lang.reflect.Field> NAMES = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private static String text(Object task, String field) {
+        if (task == null) return null;
+        try {
+            java.lang.reflect.Field f = NAMES.get(task.getClass().getName() + "." + field);
+            if (f == null) {
+                f = task.getClass().getDeclaredField(field);
+                f.setAccessible(true);
+                NAMES.put(task.getClass().getName() + "." + field, f);
+            }
+            return (String) f.get(task);
+        } catch (Throwable t) { return null; }
+    }
+
     /** OnExit of FileTask_LoadImageData.call(): ret is the ImageData. */
-    public static void onImageExit(Object ret, boolean mips) {
-        if (!wouldCompressImage()) return;
+    public static void onImageExit(Object ret, boolean mips) { onImageExit(ret, mips, null); }
+
+    /** name: the file's name (texCompressLarge leaves some names alone). */
+    public static void onImageExit(Object ret, boolean mips, String name) {
+        if (!wouldCompressImage()) {
+            if (wouldCompressLarge(ret, 0, name)) encodeLarge(ret, mips);
+            return;
+        }
         // mips: mipsOnLoader built the chain, so its levels are final. Else the raw base: the TextureID's flags are known only
         // at upload, where onGenerateEnter checks the path.
         encode(ret, mips);
@@ -190,7 +243,8 @@ public final class TexCompress {
                 ByteBuffer bc3 = ByteBuffer.allocateDirect(size).order(java.nio.ByteOrder.LITTLE_ENDIAN);
                 TexDiskCache.Key key = null;
                 ByteBuffer cached = null;
-                if (TexDiskCache.guard.on) {
+                boolean seven = bc7On;
+                if (TexDiskCache.guard.on && !seven) {
                     key = TexDiskCache.Key.of(ByteBuffer.wrap(src, 0, n), w, h, i);
                     cached = TexDiskCache.bc3.lookup(key);
                     if (cached != null && cached.remaining() != size) cached = null;
@@ -199,7 +253,8 @@ public final class TexCompress {
                 if (cached != null) {
                     bc3.put(cached).flip();
                 } else {
-                    Bc3.encodeTo(src, w, h, dst);
+                    if (seven) Bc7.encodeTo(src, w, h, dst);
+                    else Bc3.encodeTo(src, w, h, dst);
                     bc3.put(dst, 0, size).flip();
                     if (key != null) TexDiskCache.bc3.put(key, BC3_FORMAT, bc3);
                 }
@@ -241,7 +296,12 @@ public final class TexCompress {
                 } catch (Throwable t) { capsErr = String.valueOf(t); }
             }
             s3tc = decideReady(caps);
-            if (s3tc && Settings.flag("texCompressGpu")) gpuOn = GpuBc3.init();
+            if (s3tc && Settings.flag("texCompressBc7")) {
+                try { bc7On = org.lwjglx.opengl.Display.capabilities.GL_ARB_texture_compression_bptc; }
+                catch (Throwable t) { bc7On = false; }
+                Log.say("texCompressBc7 " + (bc7On ? "on (the graphics-card encoder stays off: it makes BC3)" : "off: no BPTC; BC3 as usual"));
+            }
+            if (s3tc && !bc7On && Settings.flag("texCompressGpu")) gpuOn = GpuBc3.init();
             if (capsErr != null && offReason.equals("no S3TC")) offReason = capsErr;
         }
         if (!guard.on || !s3tc || encoded.isEmpty() || !(textureId instanceof zombie.core.textures.TextureID tid) || !bindUpload()) return;
@@ -257,6 +317,7 @@ public final class TexCompress {
             return;
         }
         current = data;
+        currentTexture = large.containsKey(data) ? textureId : null;
     }
 
     /**
@@ -290,8 +351,32 @@ public final class TexCompress {
         long start = spanStartNs;
         spanStartNs = 0;
         if (start != 0) Spans.addOff(Spans.TEXTURE, start, System.nanoTime());
+        Object tid = currentTexture, data = current;
+        if (tid != null && currentCompressed && data != null) {
+            Entry e = encoded.get(data);
+            if (e != null) largeUploads.put(tid, java.util.Arrays.stream(e.levels()).map(l -> new int[] {l.w, l.h}).toArray(int[][]::new));
+        }
+        currentTexture = null;
         current = null;
         currentCompressed = false;
+    }
+
+    private static Object currentTexture;
+
+    /**
+     * OnEnter of TextureID.setData (render thread): it writes RGBA into the existing texture, so one that texCompressLarge
+     * compressed gets plain RGBA storage first. True when the smaller levels must be rebuilt afterwards.
+     */
+    public static boolean onSetData(Object textureId) {
+        int[][] sizes = largeUploads.remove(textureId);
+        if (sizes == null || !(textureId instanceof zombie.core.textures.TextureID tid)) return false;
+        tid.bind();
+        for (int i = 0; i < sizes.length; i++) gl.texImage2D(0x0DE1, i, 6408, sizes[i][0], sizes[i][1], 0, 6408, 5121, null);
+        return sizes.length > 1;
+    }
+
+    public static void afterSetData(boolean rebuild) {
+        if (rebuild) org.lwjgl.opengl.GL30.glGenerateMipmap(0x0DE1);
     }
 
     /**
@@ -304,7 +389,7 @@ public final class TexCompress {
         try {
             Object cur = current;
             if (cur != null) {
-                if (internalFormat != 34030 || format != 6408 || type != 5121) fallbackFormatCount.incrementAndGet();
+                if (internalFormat != 34030 && !(internalFormat == 6408 && large.containsKey(cur)) || format != 6408 || type != 5121) fallbackFormatCount.incrementAndGet();
                 else if (!encoded.containsKey(cur)) fallbackNoEntryCount.incrementAndGet();
                 else {
                     Level L = pixels == null ? null : levelFor(cur, level, pixels, w, h);
@@ -317,7 +402,7 @@ public final class TexCompress {
                         // glGetError after the first compressed upload, and after the first one below 4x4 (a stricter driver may refuse those)
                         boolean small = w < 4 || h < 4, check = !firstCompressedDone || (small && !smallChecked);
                         if (check) drainErrors();
-                        gl.compressedTexImage2D(target, level, 0x83F3, w, h, border, L.bc3);
+                        gl.compressedTexImage2D(target, level, bc7On ? Bc7.GL_FORMAT : 0x83F3, w, h, border, L.bc3);
                         stock = false;
                         if (check) {
                             int err = gl.getError();
