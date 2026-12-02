@@ -32,7 +32,7 @@ final class GpuMipsTest {
         int a2c3 = g[2][0 * 4 * 4 + 3 * 4 + 3] & 255;
         check(a2c3 == 0, "mip 2 keeps the edge too: " + a2c3);
         // mip 3 (2x2): left column alpha 255, right column alpha 128 (average of mip 2 columns 2 and 3)
-        int a3l = g[3][0 * 2 * 4 + 3] & 255, a3r = g[3][1 * 2 * 4 + 3] & 255;
+        int a3l = g[3][0 * 2 * 4 + 3] & 255, a3r = g[3][1 * 4 + 3] & 255;
         check(a3l == 255 && a3r == 128, "mip 3 averages: left " + a3l + ", right " + a3r);
         System.out.println("GpuMipsTest ok");
     }
