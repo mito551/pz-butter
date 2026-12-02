@@ -1,6 +1,7 @@
 package pzbutter;
 
 import java.io.IOException;
+import java.nio.file.AccessDeniedException;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -176,6 +177,13 @@ final class JvmJson {
 
     // ---- file ----
 
+    /** The rename step; tests swap it to simulate Proton refusing a rename over a file the launcher holds open. */
+    interface Mover { void move(Path from, Path to) throws IOException; }
+    static Mover mover = (from, to) -> {
+        try { Files.move(from, to, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING); }
+        catch (AtomicMoveNotSupportedException e) { Files.move(from, to, StandardCopyOption.REPLACE_EXISTING); }
+    };
+
     /** Backs the file up once, writes a temp file beside it, reads it back, then renames over the original. */
     static void writeAtomic(Path file, String text) throws IOException {
         Path bak = file.resolveSibling(file.getFileName() + ".pzbutter.bak");
@@ -183,8 +191,14 @@ final class JvmJson {
         Path tmp = file.resolveSibling(file.getFileName() + ".pzbutter.tmp");
         Files.writeString(tmp, text);
         if (!Files.readString(tmp).equals(text)) { Files.deleteIfExists(tmp); throw new IOException("read-back mismatch"); }
-        try { Files.move(tmp, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING); }
-        catch (AtomicMoveNotSupportedException e) { Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING); }
+        try { mover.move(tmp, file); }
+        catch (AccessDeniedException e) {
+            // Proton: the launcher holds the json open, so a rename over it is refused; write in place (the .pzbutter.bak above is the safety net)
+            Files.writeString(file, text);   // an IOException here propagates: callers (JvmJson.run, ZbOrder) already catch it and leave the file alone
+            if (!Files.readString(file).equals(text)) throw new IOException("read-back mismatch");
+            Files.deleteIfExists(tmp);
+            Log.say("jvmJson: rename refused (" + e.getMessage() + "), wrote " + file.getFileName() + " in place");
+        }
     }
 
     /** Reads, edits, writes only when the text changed. Missing or unparsable file: logged or silent, never written. */
