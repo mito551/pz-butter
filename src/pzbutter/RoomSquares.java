@@ -13,6 +13,9 @@ import zombie.iso.IsoGridSquare;
  * re-stamp it, so the usual path never rebuilds. set and replaceAll do not bump modCount and mark the hash stale; subList (a view that can write
  * past us) switches the list to the plain scan for good. IsoGridSquare overrides neither equals nor hashCode, so identity is the stock answer.
  * The first VERIFY hashed answers and every VERIFY_EVERY-th after are compared with the scan; a difference fails the guard and that list scans.
+ * C-080 (server): the server's RecalcAllThread changes room lists off the main thread, and an identity hash is not safe to share. On the server
+ * a list is indexed only for the one thread that first used it; the first call from another thread switches that list to the plain scan for good
+ * (its own call never touches the hash). The client keeps the old rule: its loader and game threads both use a room, one after the other.
  */
 public final class RoomSquares extends ArrayList<IsoGridSquare> {
     static final Guard guard = new Guard("roomSquareIndex");
@@ -20,21 +23,37 @@ public final class RoomSquares extends ArrayList<IsoGridSquare> {
     static final int SMALL = 512;
     static final int VERIFY = 1000, VERIFY_EVERY = 4096;
     static long answered, rebuilds, mismatches;
+    /** True in a server process: a list belongs to the first thread that touches it. Set by init (Side is known once the settings are loaded). */
+    static volatile boolean ownerOnly;
 
     static void init() {
         try { guard.arm(); }
         catch (Throwable t) { guard.on = false; }
+        try { ownerOnly = Side.server(); } catch (Throwable t) { ownerOnly = true; }   // unsure: take the safe side
         answered = 0; rebuilds = 0; mismatches = 0;
     }
 
     private IdentityHashMap<Object, Boolean> idx;   // built on the first hashed question: almost no room reaches SMALL
-    private boolean valid, dup, plain;
+    private boolean valid, dup;
+    private volatile boolean plain;   // volatile: another thread may switch the list to the scan while the owner is between calls
     private int stamp;
+    private volatile Thread owner;
+
+    /** False when the hash must not be used or kept current by this call. The other thread only sets plain; it never touches idx. */
+    private boolean mine() {
+        if (plain) return false;
+        if (!ownerOnly) return true;
+        Thread t = Thread.currentThread(), o = owner;
+        if (o == t) return true;
+        if (o == null) { owner = t; return true; }
+        plain = true;
+        return false;
+    }
 
     public RoomSquares() { super(); }
 
     @Override public boolean contains(Object o) {
-        if (plain || !guard.on || size() < SMALL) return super.contains(o);
+        if (plain || !guard.on || size() < SMALL || !mine()) return super.contains(o);
         try {
             if (!valid || stamp != modCount) rebuild();
             boolean r = idx.containsKey(o);
@@ -66,6 +85,7 @@ public final class RoomSquares extends ArrayList<IsoGridSquare> {
     }
 
     @Override public boolean add(IsoGridSquare e) {
+        if (!mine()) return super.add(e);
         boolean fresh = valid && stamp == modCount;
         boolean r = super.add(e);
         if (fresh && r) {
@@ -76,6 +96,7 @@ public final class RoomSquares extends ArrayList<IsoGridSquare> {
     }
 
     @Override public boolean remove(Object o) {
+        if (!mine()) return super.remove(o);
         boolean fresh = valid && stamp == modCount;
         boolean r = super.remove(o);
         if (fresh && r) {
@@ -85,9 +106,9 @@ public final class RoomSquares extends ArrayList<IsoGridSquare> {
         return r;
     }
 
-    @Override public IsoGridSquare set(int i, IsoGridSquare e) { valid = false; return super.set(i, e); }
+    @Override public IsoGridSquare set(int i, IsoGridSquare e) { if (mine()) valid = false; return super.set(i, e); }
 
-    @Override public void replaceAll(java.util.function.UnaryOperator<IsoGridSquare> op) { valid = false; super.replaceAll(op); }
+    @Override public void replaceAll(java.util.function.UnaryOperator<IsoGridSquare> op) { if (mine()) valid = false; super.replaceAll(op); }
 
     @Override public List<IsoGridSquare> subList(int from, int to) { plain = true; valid = false; idx = null; return super.subList(from, to); }
 

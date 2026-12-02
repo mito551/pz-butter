@@ -111,6 +111,7 @@ final class ZombieLod {
 
     static boolean pricedOn;
     static int band;   // a zombie that already has its model keeps it this many ranks past the cap
+    static int bandKey;   // zombieLodBand: the user's band; 0 = the priced rule (max(5, cap / 10)) when priced, else none
     static final Pricer pricer = new Pricer();
 
     /** A model slot update (counted) or a model's draw data, on the game thread. */
@@ -144,8 +145,14 @@ final class ZombieLod {
         }
         cap = gov.models(dynMin3d);
         blended = gov.blended(dynMinBlend);
-        band = pricedOn ? Math.max(5, cap / 10) : 0;
+        band = bandFor(bandKey, pricedOn, cap);
     }
+
+    /** The band for this cap: the key when set (it needs zombieLodDynamic, as dynTick only runs then), else the priced rule, else none. */
+    static int bandFor(int key, boolean priced, int cap) { return key > 0 ? key : priced ? Math.max(5, cap / 10) : 0; }
+
+    /** Per-zombie hysteresis: a zombie that already has its model keeps it until its rank passes cap + band; one without gets it below cap. */
+    static boolean keep(boolean wasModelled, int rank, int cap, int band) { return rank < (wasModelled ? cap + band : cap); }
 
     static void init() {
         dynOn = Settings.enabled && Settings.flag("zombieLodDynamic");
@@ -154,6 +161,7 @@ final class ZombieLod {
         dynUncappedFps = Settings.num("zombieLodUncappedFps", 0, 0, 240);
         gov.level = 1;
         pricedOn = dynOn && Settings.flag("zombieLodPriced");
+        bandKey = dynOn ? Settings.num("zombieLodBand", 0, 0, 64) : 0;
         band = 0;
         blended = Settings.enabled ? Settings.num("numberZombiesBlended", 0, 0, 64) : 0;
         int c = Settings.enabled ? Settings.num("zombieLodFixed3d", 0, 0, 510) : 0;
@@ -218,7 +226,7 @@ final class ZombieLod {
     static boolean decide(boolean culled, boolean added) {
         if (culled) return false;
         int n = grants++;
-        if (effCap > 0 && n >= (added ? effCap + band : effCap)) { capped++; return true; }
+        if (effCap > 0 && !keep(added, n, effCap, band)) { capped++; return true; }
         if (budgetGuard.on && !added && (!ZombieSpawn.modelAddsAllowed() || budgetNs > 0 && adds > 0 && addNs >= budgetNs)) { deferred++; return true; }
         return false;
     }
