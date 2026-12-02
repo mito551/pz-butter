@@ -11,7 +11,17 @@ public class GateTest {
         keepChunks();
         lightSplit();
         packLamp();
+        gapGate();
         System.out.println("GateTest ok");
+    }
+
+    static void check(boolean ok, String what) { assert ok : what; }
+
+    static void gapGate() {
+        check(Gate.gapOn(true, false) && !Gate.gapOn(true, true) && !Gate.gapOn(false, false), "gap gate");
+        Gate g = new Gate("probe");
+        try { Gate.staticField(String.class, "noSuchField", int.class); } catch (ReflectiveOperationException e) { g.off("cannot bind: " + e); }
+        check(!g.on, "a missing member turns the unit off without throwing");
     }
 
     /** The held per-minute report (-Dpzbutter.vp.partsSum): the light split and the card counter. */

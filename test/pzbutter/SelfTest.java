@@ -35,6 +35,7 @@ public final class SelfTest {
         claimsResolve();
         claimProtocol();
         FramePhase.run();
+FrameFeedTest.run();
         GetterMemo.run();
         PZButterSquares.run();
         settingsEntry();
@@ -167,6 +168,7 @@ public final class SelfTest {
         AnimSkipTest.run();
         PzvoYieldTest.run();
         MemoryCareTest.run();
+        GpuMipsTest.run();
         Bc7Test.run();
         WorkerTest.run();
         RuntimeTest.run();

@@ -119,8 +119,8 @@ public final class Quality {
         lastTier = tier;
         tracker.apply(game, QualityOptions.target(tracker.baseline(), tier, viewpoint, scaleBlood, 3, 2));
         viewpointTier(tier);
-        Log.fmt("quality: tier %d -> %d (p95 %s ms, p99 %s ms, budget %s ms)",
-            was, tier, Fmt.f1(fs.p95Ms()), Fmt.f1(fs.p99Ms()), Fmt.f1(budget));
+        Log.fmt("quality: tier %d -> %d (p95 %s ms, p99 %s ms, budget %s ms, bound %s)",
+            was, tier, Fmt.f1(fs.p95Ms()), Fmt.f1(fs.p99Ms()), Fmt.f1(budget), boundName(FrameFeed.bound));
     }
 
     /** Back at the main menu, or on exit: the player's values come back. Public: called from the menu path and the shutdown hook. */
@@ -155,6 +155,15 @@ public final class Quality {
         } catch (Throwable t) { guard.fail(t); }
     }
 
+    static String boundName(int bound) {
+        return switch (bound) {
+            case FrameFeed.GPU -> "GPU";
+            case FrameFeed.MAIN -> "MAIN";
+            case FrameFeed.RCPU -> "RCPU";
+            default -> "BALANCED";
+        };
+    }
+
     private static boolean gamePaused() {
         if (pausedForTest != null) return pausedForTest;
         try { return zombie.GameTime.instance != null && zombie.GameTime.instance.isGamePaused(); }
@@ -167,7 +176,7 @@ public final class Quality {
         catch (Throwable t) { return false; }
     }
 
-    private static int capFps() {
+    static int capFps() {
         try {
             int fps = zombie.core.PerformanceSettings.getLockFPS();
             return fps <= 0 || fps > 1000 ? 0 : fps;

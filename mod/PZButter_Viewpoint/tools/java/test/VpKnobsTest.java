@@ -20,13 +20,14 @@ public class VpKnobsTest {
     }
 
     public static void main(String[] args) throws Exception {
-        assert VpKnobs.SPECS.length == 11 : "ten spec rows; the far detail row is three settings: " + VpKnobs.SPECS.length;
+        assert VpKnobs.SPECS.length == 12 : "the far detail row is three settings, plus BUILD_MIN for the throttle: " + VpKnobs.SPECS.length;
         scalingFormula();
         tiersAndExactRestore();
         playerEdits();
         crashJournal();
         saveSeesThePlayersValues();
         commitReaction();
+        throttleLevers();
         System.out.println("VpKnobsTest ok");
     }
 
@@ -134,5 +135,29 @@ public class VpKnobsTest {
         assert chosen.v != 2048 : "still trimming";
         k.commit(-1);
         assert cooking.v == 1 : "an unreadable value changes nothing";
+    }
+
+    /** G14: throttle 1/2 scale the pacing levers, never raise, floors hold; a save sees baselines; restore resets the throttle. */
+    static void throttleLevers() throws Exception {
+        VpKnobs k = new VpKnobs(journal());
+        Fake build = new Fake(7.3f, 1, 20, 0.1f), budget = new Fake(4f, 1, 20, 0.1f), other = new Fake(40, 0, 100, 1);
+        k.bind(spec("ChunkBuilds.BUILD_MAX"), build);
+        k.bind(spec("FarWorld.BUDGET"), budget);
+        k.bind(spec("Corpses.LIMIT"), other);
+        k.tier(5);
+        float reducedBuild = build.v, reducedBudget = budget.v, reducedOther = other.v;
+        k.throttle(2);
+        assert build.v == 2f : "throttle 2 floors BUILD_MAX at 2 (4.465 x 0.4 < 2): " + build.v;
+        assert budget.v <= reducedBudget : "the lever never raises: " + budget.v;
+        assert other.v == reducedOther : "corpses has no lever: unchanged by the throttle";
+        assert VpKnobs.throttled(10, 0.6f, 3.5f) == 6;
+        assert VpKnobs.throttled(5, 0.6f, 3.5f) == 3.5f : "floor, never a raise";
+        assert VpKnobs.throttled(2, 0.6f, 3.5f) == 2 : "floor never raises";
+        k.beforeSave();
+        assert build.v == 7.3f && budget.v == 4f : "a save sees the player's values while throttled";
+        k.afterSave();
+        assert build.v == 2f : "the throttle survives a save cycle";
+        k.restore();
+        assert build.v == 7.3f && budget.v == 4f : "restore resets the throttle level too";
     }
 }

@@ -11,3 +11,4 @@ tempo-spec/
 __pycache__/
 tools/Link to pz-java-profiler
 mod/PZButter_EvolvingTraitsWorld/tools/java/out/
+.build_classes/

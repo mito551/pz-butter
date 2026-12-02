@@ -1,0 +1,90 @@
+#version 430
+// G6 gpuCull — rewrites pack indirect draw commands just before PackDraws.multiDraw.
+// One thread per command: union of rotated instance AABBs, frustum + size + LOD rules
+// mirroring GpuCull.cullOrLod. Culled commands get instanceCount 0; kept ones are left alone.
+
+layout(local_size_x = 64) in;
+
+layout(std430, binding = 0) readonly buffer Runs { uint runData[]; };      // 4 uints per run
+layout(std430, binding = 1) readonly buffer Table { uint tableData[]; };   // 20 uints per model
+layout(std430, binding = 2) buffer Commands { uint cmdData[]; };           // 5 uints per command
+layout(std430, binding = 3) readonly buffer Slots { float slotData[]; };   // 10 floats per slot
+
+uniform float uPlanes[24];  // left,right,bottom,top,near,far (a,b,c,d)
+uniform vec3 uEye;
+uniform int uCommands;
+uniform int uModels;
+uniform int uKind;          // 0 camera, 1 outline, 2 shadow
+uniform float uLod0;
+uniform float uLod1;
+uniform float uShadow;
+uniform float uMinCaster;
+uniform float uRatio;
+uniform int uDebug;
+
+void main() {
+    uint id = gl_GlobalInvocationID.x;
+    if (id >= uint(uCommands)) return;
+    uint base = id * 5u;
+    uint ic = cmdData[base + 1u];
+    if (ic == 0u) return;
+    uint runBase = cmdData[base + 4u] * 4u;      // one run per command: baseInstance is the run index
+    uint firstSlot = runData[runBase + 1u];
+
+    // every instance of a command belongs to one model; entry 0 names it
+    int model = floatBitsToInt(slotData[firstSlot * 10u + 8u]);
+    if (model < 0 || model >= uModels) return;   // no table entry: leave the command alone
+    uint t = uint(model) * 20u;
+    uint f = tableData[t + 9u];
+    if ((f & (1u << 31)) == 0u) return;
+    bool thin = (f & 2u) != 0u;
+    bool emissive = (f & 4u) != 0u;
+    vec3 mn = vec3(intBitsToFloat(tableData[t + 10u]), intBitsToFloat(tableData[t + 11u]), intBitsToFloat(tableData[t + 12u]));
+    vec3 mx = vec3(intBitsToFloat(tableData[t + 13u]), intBitsToFloat(tableData[t + 14u]), intBitsToFloat(tableData[t + 15u]));
+    vec3 c = (mn + mx) * 0.5;
+    vec3 e = (mx - mn) * 0.5;
+
+    vec3 wlo = vec3(1e30), whi = vec3(-1e30);
+    for (uint i = 0u; i < ic; i++) {
+        uint s = (firstSlot + i) * 10u;
+        vec3 foot = vec3(slotData[s], slotData[s + 1u], slotData[s + 2u]);
+        float ca = abs(slotData[s + 3u]);
+        float sa = abs(slotData[s + 4u]);
+        float sc = slotData[s + 5u];
+        // conservative world AABB under either rotation sign convention
+        float hx = ca * (e.x + abs(c.x)) + sa * (e.z + abs(c.z));
+        float hy = e.y + abs(c.y);
+        float hz = sa * (e.x + abs(c.x)) + ca * (e.z + abs(c.z));
+        vec3 h = vec3(hx, hy, hz) * sc;
+        wlo = min(wlo, foot - h);
+        whi = max(whi, foot + h);
+    }
+
+    // frustum reject: beyond any plane's inside half-space (inside = dot <= 0; shadow skips the near plane)
+    bool outside = false;
+    for (int p = 0; p < 6; p++) {
+        if (uKind == 2 && p == 4) continue;
+        vec4 pl = vec4(uPlanes[p * 4], uPlanes[p * 4 + 1], uPlanes[p * 4 + 2], uPlanes[p * 4 + 3]);
+        vec3 corner = vec3(pl.x > 0.0 ? wlo.x : whi.x, pl.y > 0.0 ? wlo.y : whi.y, pl.z > 0.0 ? wlo.z : whi.z);
+        if (dot(pl.xyz, corner) + pl.w > 0.0) { outside = true; break; }
+    }
+
+    float dist = distance(uEye, clamp(uEye, wlo, whi));
+    float size = max(whi.x - wlo.x, max(whi.y - wlo.y, whi.z - wlo.z));
+
+    int decision;
+    if (outside) decision = -1;
+    else if (uKind == 2) {
+        if (dist > uShadow || (!thin && size < uMinCaster)) decision = -1;
+        else decision = dist <= 0.75 * uLod0 ? 1 : 2;
+    } else {
+        float l0 = thin ? uLod0 * 1.25 : uLod0;
+        float l1 = thin ? uLod1 * 1.25 : uLod1;
+        if (dist > l1 && !thin && !emissive && size < 0.85 && size < dist * uRatio) decision = -1;
+        else if (uKind == 1 && dist > max(0.75 * uLod1, 18.0) && size < 0.7 && size < dist * max(uRatio, 0.010)) decision = -1;
+        else decision = dist <= l0 ? 0 : (dist <= l1 ? 1 : 2);
+    }
+
+    if (uDebug == 1) cmdData[base + 1u] = (decision == -1) ? 1u : 0u;
+    else if (decision == -1) cmdData[base + 1u] = 0u;
+}

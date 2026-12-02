@@ -69,8 +69,11 @@ public final class TexCompress {
     /** texCompressBc7, decided with s3tc on the render thread, before any worker may encode. */
     static volatile boolean bc7On;
 
-    private static java.lang.invoke.VarHandle flagsH, dataH, assetFlagsH;   // package-private / protected game fields
+    private static java.lang.invoke.VarHandle flagsH, dataH, assetFlagsH, idH;   // package-private / protected game fields
     private static volatile boolean flagsBound, uploadBound;
+    /** texMipsGpu: the ImageData whose chain the card builds during this generateHwId, and the texture's GL name; render thread only. */
+    static Object mipsCurrent;
+    static int mipsTexture;
 
     /** The GL calls (tests replace them). */
     public interface Gl {
@@ -273,8 +276,9 @@ public final class TexCompress {
             uploadBound = true;
             dataH = Game.field(zombie.core.textures.TextureID.class, "data", zombie.core.textures.ImageData.class);
             assetFlagsH = Game.field(zombie.core.textures.TextureID.TextureIDAssetParams.class, "flags", int.class);
+            idH = Game.field(zombie.core.textures.TextureID.class, "id", int.class);
         }
-        return dataH != null && assetFlagsH != null;
+        return dataH != null && assetFlagsH != null && idH != null;
     }
 
     /**
@@ -285,6 +289,15 @@ public final class TexCompress {
         if (Spans.guard.on) spanStartNs = System.nanoTime();
         current = null;
         currentCompressed = false;
+        mipsCurrent = null;
+        mipsTexture = 0;
+        if (GpuMips.on() && GpuMips.any() && textureId instanceof zombie.core.textures.TextureID tid && bindUpload()) try {
+            Object data = dataH.get(tid);
+            if (data != null && GpuMips.takes(data)) {
+                mipsCurrent = data;
+                mipsTexture = (int) idH.get(tid);
+            }
+        } catch (Throwable t) { mipsCurrent = null; guard.fail(t); }
         if (!s3tcKnown) {
             s3tcKnown = true;
             boolean caps = false;
@@ -352,6 +365,10 @@ public final class TexCompress {
         spanStartNs = 0;
         if (start != 0) Spans.addOff(Spans.TEXTURE, start, System.nanoTime());
         Object tid = currentTexture, data = current;
+        Object mipsData = mipsCurrent;
+        mipsCurrent = null;
+        mipsTexture = 0;
+        if (mipsData != null) GpuMips.forget(mipsData);   // its chain is on the card; no level-0 upload will come again
         if (tid != null && currentCompressed && data != null) {
             Entry e = encoded.get(data);
             if (e != null) largeUploads.put(tid, java.util.Arrays.stream(e.levels()).map(l -> new int[] {l.w, l.h}).toArray(int[][]::new));
@@ -386,6 +403,7 @@ public final class TexCompress {
     public static void texImage2D(int target, int level, int internalFormat, int w, int h, int border, int format, int type, ByteBuffer pixels) {
         boolean stock = true;
         calls++;
+        if (mipsCurrent != null && level > 0) return;   // the stub levels generateHwId wants to upload are already built on the card
         try {
             Object cur = current;
             if (cur != null) {
@@ -437,6 +455,13 @@ public final class TexCompress {
             if (ok) { gpuUploads++; stock = false; }
             if (!GpuBc3.ready) gpuOn = false;
         } catch (Throwable t) { gpuOn = false; guard.fail(t); }
+        if (stock && mipsCurrent != null && level == 0 && pixels != null && internalFormat == 6408 && format == 6408 && type == 5121) try {
+            TexDiskCache.upload(gl, target, level, internalFormat, w, h, border, format, type, pixels);   // level 0 goes up the usual way
+            ImageData d = (ImageData) mipsCurrent;
+            if (GpuMips.build(d, mipsTexture, d.getMipMapCount(), w, h, Settings.flag("devTexMipsGpuCheck"))) stock = false;
+            else mipsCurrent = null;   // the card could not build: the stock level calls run (the stubs hold zeros)
+        } catch (Throwable t) { mipsCurrent = null; guard.fail(t); }
+        else if (stock && mipsCurrent != null && level == 0) mipsCurrent = null;   // no-data or odd-format path: stock rules
         if (stock) TexDiskCache.upload(gl, target, level, internalFormat, w, h, border, format, type, pixels);
     }
 
@@ -490,6 +515,9 @@ public final class TexCompress {
         gl = REAL_GL;
         gpuOn = false;
         gpuUploads = 0;
+        mipsCurrent = null;
+        mipsTexture = 0;
         GpuBc3.reset();
+        GpuMips.reset();
     }
 }

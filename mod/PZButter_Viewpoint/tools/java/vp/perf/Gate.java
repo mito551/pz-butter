@@ -18,6 +18,22 @@ public final class Gate {
         return g;
     }
 
+    /** A gap unit: held, and always off while the PZViewpointOptimizer mod is installed (its own copy would run next to ours). */
+    public static Gate gap(String name) {
+        Gate g = held(name);
+        if (g.on && !gapOn(true, optimizerPresent())) g.off("PZViewpointOptimizer is installed");
+        return g;
+    }
+
+    /** A unit runs only when its property is set and the optimizer mod is absent. */
+    public static boolean gapOn(boolean property, boolean optimizer) { return property && !optimizer; }
+
+    /** True when the PZViewpointOptimizer mod is on the classpath. */
+    public static boolean optimizerPresent() {
+        try { cls("pz.viewpoint.optimizer.OptimizerConfig"); return true; }
+        catch (ClassNotFoundException e) { return false; }
+    }
+
     public void fail(Throwable t) {
         if (!on) return;
         if (++fails >= 5) {

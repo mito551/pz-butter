@@ -544,6 +544,7 @@ These keys are declared here so the options page can show them; their code is on
 | `fogMaskCache` | Which squares the heavy fog covers is kept per chunk level instead of looked up for every square every frame. After a wall or roof change the fog can lag by `fogMaskFrames` frames. Off. |
 | `fogMaskFrames` | With fogMaskCache: frames before a kept answer is looked up again (1 to 600). Default `30`. |
 | `fogDepthInPlace` | With fogPass: the scene depth is read in place instead of copied; if the scene's buffers do not allow it the copy is used and the log says why. Off. |
+| `texMipsGpu` | With mipsOnLoader, builds a picture's mipmaps on the graphics card (OpenGL 4.3). Edges of see-through art stay crisper at a distance; changes how distant art looks. Textures taken by texCompress keep the loading-thread build. |
 
 ### Dev keys
 
@@ -610,3 +611,4 @@ These keys are declared here so the options page can show them; their code is on
 | `devWovenDump` | Developer trial: saves a copy of the game classes as the mods change them, for `devWovenUse`. Off by default. |
 | `devWovenUse` | Developer trial: loads that copy instead of changing the classes again. Needs `tools/woven_trial.py`; stops the start if the copy is out of date. Off by default. |
 | `devTexCompressGpuCheck` | `false` by default. with texCompressGpu, the first 32 levels are read back and compared with the worker encoder's blocks; the first difference switches the GPU encoder off and logs where. Diagnostic. |
+| `devTexMipsGpuCheck` | With texMipsGpu, reads the first three built chains back and compares them with the CPU reference (±1 per channel); turns texMipsGpu off on the first worse difference. |

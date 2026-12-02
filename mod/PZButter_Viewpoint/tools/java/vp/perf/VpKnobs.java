@@ -35,6 +35,7 @@ public final class VpKnobs {
 
     public static final Spec[] SPECS = {
         new Spec("viewpoint.world.ChunkBuilds", "BUILD_MAX", PACING, 0.55f, false, false),
+        new Spec("viewpoint.world.ChunkBuilds", "BUILD_MIN", PACING, 0.55f, false, false),
         new Spec("viewpoint.world.ChunkBuilds", "MAX_COOKING", PACING, 0.55f, true, false),
         new Spec("viewpoint.far.FarWorld", "BUDGET", PACING, 0.55f, false, false),
         new Spec("viewpoint.far.FarWorld", "JOBS", PACING, 0.55f, true, false),
@@ -55,6 +56,26 @@ public final class VpKnobs {
     };
 
     static final long LOW_MIB = 1536, OK_MIB = 2560;
+
+    // G14 levers: name, {mult1, mult2}, {floor1, floor2} — throttle levels 1 and 2.
+    private static final Object[][] LEVERS = {
+        {"viewpoint.world.ChunkBuilds.BUILD_MAX", 0.6f, 0.4f, 3.5f, 2f},
+        {"viewpoint.world.ChunkBuilds.BUILD_MIN", 0.7f, 0.5f, 1.5f, 1f},
+        {"viewpoint.far.FarWorld.BUDGET", 0.6f, 0.35f, 0.5f, 0.25f},
+        {"viewpoint.world.ChunkBuilds.MAX_COOKING", 1f, 0.4f, 48f, 48f},
+        {"viewpoint.far.FarWorld.JOBS", 1f, 0.5f, 1f, 1f},
+    };
+
+    /** A saved value scaled by a throttle level, never raised and never pushed below a lever floor. */
+    public static float throttled(float value, float mult, float floorAbs) {
+        float v = Math.min(value, value * mult);
+        return v < floorAbs ? Math.min(floorAbs, value) : v;
+    }
+
+    private static float lever(String name, float v, int level) {
+        for (Object[] row : LEVERS) if (row[0].equals(name)) return throttled(v, (Float) row[level], (Float) row[level + 2]);
+        return v;
+    }
 
     public static float factor(Spec s, int tier) {
         int t = Math.max(0, Math.min(5, tier));
@@ -128,6 +149,7 @@ public final class VpKnobs {
     private final Map<String, Knob> knobs = new LinkedHashMap<>();
     private final List<Trim> pools = new ArrayList<>();
     private int tier;
+    private int throttleLevel;
     private boolean emergency;
 
     public VpKnobs(File journal) {
@@ -159,6 +181,12 @@ public final class VpKnobs {
         apply();
     }
 
+    /** G14 main-thread throttle: 0 = off, 1 and 2 scale the pacing levers down. */
+    public void throttle(int level) {
+        throttleLevel = Math.max(0, Math.min(2, level));
+        apply();
+    }
+
     /** The OS commit left in MiB; 0 or less is unreadable and changes nothing. */
     public void commit(long leftMib) {
         if (leftMib <= 0) return;
@@ -181,6 +209,7 @@ public final class VpKnobs {
         for (Knob k : knobs.values()) {
             float v = emergency && k.spec.cooker() ? Math.min(k.num.min(), k.baseline)
                 : target(k.baseline, k.num.min(), k.num.max(), factor(k.spec, tier), k.spec.eight());
+            if (throttleLevel > 0) v = lever(k.name().substring(5), v, throttleLevel);
             want[i++] = v;
             any |= v != k.baseline;
         }
@@ -197,6 +226,7 @@ public final class VpKnobs {
     /** Everything back to the player's values (main menu, exit). */
     public void restore() {
         tier = 0;
+        throttleLevel = 0;
         emergency = false;
         for (Trim p : pools) p.restore();
         apply();
@@ -212,6 +242,17 @@ public final class VpKnobs {
     }
 
     public void afterSave() { apply(); }
+
+    /** Cap one knob at max (never above the player's baseline); used by the ladder assist. */
+    public void cap(String cls, String field, float max) {
+        Knob k = knobs.get("knob." + cls + "." + field);
+        if (k == null) return;
+        float v = Math.min(k.baseline, max);
+        if (k.num.get() != v) { k.write(v); k.reduced = v != k.baseline; }
+    }
+
+    /** Re-apply tier + throttle after an assist cap. */
+    public void reapply() { apply(); }
 
     private void save(boolean dirty) {
         if (knobs.isEmpty()) return;

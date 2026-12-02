@@ -25,7 +25,8 @@ public final class VpQuality {
     /** Every Viewpoint frame on the game thread. */
     public static void frame() throws Throwable {
         if (!gate.on) return;
-        if (knobs == null) start();
+        if (knobs == null) bindKnobs();
+        followGovernor();
         if (windows && System.nanoTime() >= nextCommitNs) {
             nextCommitNs = System.nanoTime() + 2_000_000_000L;
             if (java.lang.management.ManagementFactory.getOperatingSystemMXBean() instanceof com.sun.management.OperatingSystemMXBean os)
@@ -33,9 +34,27 @@ public final class VpQuality {
         }
     }
 
-    private static void start() throws Throwable {
-        Class<?> quality = Gate.cls("pzbutter.Quality");   // absent without PZ Butter: the caller turns the item off
+    /** The knob set, usable without PZ Butter (G14 ladders read it for the throttle). */
+    public static synchronized VpKnobs knobs() throws Throwable {
+        if (knobs == null) bindKnobs();
+        return knobs;
+    }
+
+    /** Wires the tier from PZ Butter's qualityGovernor; absent without PZ Butter (the caller turns the item off). */
+    public static synchronized void followGovernor() throws Throwable {
+        if (followed || knobs == null) return;
+        followed = true;
+        Class<?> quality = Gate.cls("pzbutter.Quality");
         VarHandle hook = MethodHandles.publicLookup().findStaticVarHandle(quality, "viewpointKnobs", IntConsumer.class);
+        VpKnobs k = knobs;
+        IntConsumer follow = t -> {
+            try { if (gate.on) { if (t == 0) k.restore(); else k.tier(t); } }
+            catch (Throwable e) { gate.fail(e); }
+        };
+        hook.setVolatile(follow);
+    }
+
+    private static void bindKnobs() throws Throwable {
         VpKnobs k = new VpKnobs(journalFile());
         for (VpKnobs.Spec s : VpKnobs.SPECS) {
             try {
@@ -50,13 +69,10 @@ public final class VpQuality {
         if (windows) k.pools(pools());
         knobs = k;
         Runtime.getRuntime().addShutdownHook(new Thread(k::restore, "PZ Butter Viewpoint knob restore"));
-        IntConsumer follow = t -> {
-            try { if (gate.on) { if (t == 0) k.restore(); else k.tier(t); } }
-            catch (Throwable e) { gate.fail(e); }
-        };
-        hook.setVolatile(follow);
         System.out.println("[PZ Butter Viewpoint] quality knobs bound: " + k.bound() + " of " + VpKnobs.SPECS.length);
     }
+
+    private static boolean followed;
 
     private static VpKnobs.Trim[] pools() throws Throwable {
         Class<?> pool = Gate.cls("viewpoint.platform.Pool"), number = Gate.cls("viewpoint.platform.LiveSettings$Number");

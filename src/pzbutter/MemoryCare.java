@@ -16,6 +16,9 @@ public final class MemoryCare {
     static final Guard softGuard = new Guard("softHeapAdaptive");
     static final Guard gcGuard = new Guard("gcForced");
 
+    /** The add-on's Viewpoint pool total (PoolCaps.poolBytes); sampled once a second, the drop since the last sample feeds gcDue. */
+    public static volatile java.util.function.LongSupplier viewpointPoolBytes;
+
     enum Phase { BOOT, LOADED, STEADY }
 
     // by RAM tier 0..4
@@ -59,9 +62,14 @@ public final class MemoryCare {
      * stutter it waits up to 15 s, unless physical memory is short.
      */
     static boolean gcDue(Watch w, int tier, long usedMb, long committedMb, long freePhysMb, boolean stutter, long nowMs) {
+        return gcDue(w, tier, usedMb, committedMb, freePhysMb, stutter, nowMs, 0);
+    }
+
+    /** poolShrinkMb: how much the Viewpoint pools lost since the last sample; 64+ MiB wants a collection on its own. */
+    static boolean gcDue(Watch w, int tier, long usedMb, long committedMb, long freePhysMb, boolean stutter, long nowMs, long poolShrinkMb) {
         if (w.baseMb == 0 || usedMb < w.baseMb) w.baseMb = Math.max(256, usedMb);
         long unused = Math.max(0, committedMb - usedMb), grown = Math.max(0, usedMb - w.baseMb);
-        boolean big = committedMb >= COMMITTED[tier] && (unused >= 1024 || grown >= GROWTH[tier]);
+        boolean big = (committedMb >= COMMITTED[tier] && (unused >= 1024 || grown >= GROWTH[tier])) || poolShrinkMb >= 64;
         boolean lowPhys = freePhysMb > 0 && freePhysMb < PHYS_FLOOR[tier] && (unused >= 512 || grown >= 1024);
         if (w.lastGcMs != 0 && nowMs - w.lastGcMs < w.cooldownMs) return false;
         if (!big && !lowPhys) { w.firstWantedMs = 0; return false; }
@@ -152,11 +160,20 @@ public final class MemoryCare {
         return sum >> 20;
     }
 
+    private static long lastPoolBytes;
+
     private static void gc(MemoryUsage heap, long freePhys, boolean stutter, long now) {
         if (collecting) return;
         if (!menuDone && worldMs == 0) { menuDone = true; collect("main menu", false); return; }
         if (worldGcDue && now - worldMs >= WORLD_GC_DELAY_MS) { worldGcDue = false; collect("world loaded", false); return; }
-        if (gcDue(watch, ramTier, heap.getUsed() >> 20, heap.getCommitted() >> 20, freePhys, stutter, now)) collect("memory pressure", true);
+        long shrink = 0;
+        java.util.function.LongSupplier sup = viewpointPoolBytes;
+        if (sup != null) try {
+            long b = sup.getAsLong();
+            if (lastPoolBytes > 0 && b < lastPoolBytes) shrink = (lastPoolBytes - b) >> 20;
+            lastPoolBytes = b;
+        } catch (Throwable ignored) { }
+        if (gcDue(watch, ramTier, heap.getUsed() >> 20, heap.getCommitted() >> 20, freePhys, stutter, now, shrink)) collect("memory pressure", true);
     }
 
     /** Menu and world-load cleanups collect twice, 300 ms apart; the watchdog once. */
