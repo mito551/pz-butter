@@ -593,20 +593,18 @@ final class BootRewrites {
         var maxT = mk.apply("max", cb -> { java.lang.classfile.Label stock = cb.newLabel();
             cb.aload(0).getfield(self, "preserveTransparentColor", ConstantDescs.CD_boolean).aload(1).aload(2)
               .invokestatic(bf, "mipMax", MethodTypeDesc.of(ConstantDescs.CD_boolean, ConstantDescs.CD_boolean, mip, mip)).ifeq(stock).return_().labelBinding(stock); });
-        var avgT = mk.apply("avg", cb -> { java.lang.classfile.Label stock = cb.newLabel();
-            cb.aload(1).aload(2).invokestatic(bf, "mipAverage", MethodTypeDesc.of(ConstantDescs.CD_boolean, mip, mip)).ifeq(stock).return_().labelBinding(stock); });
         var preT = mk.apply("pre", cb -> cb.aload(1).invokestatic(bf, "mipPremultiply", MethodTypeDesc.of(ConstantDescs.CD_void, mip)).return_());
         ClassTransform body = (cb, e) -> {
             if (e instanceof java.lang.classfile.MethodModel mm && mm.code().isPresent()) {
                 String n = mm.methodName().stringValue(), d = mm.methodType().stringValue();
                 if (n.equals("scaleMipLevelMaxAlpha")) { cb.transformMethod(mm, java.lang.classfile.MethodTransform.transformingCode(maxT)); return; }
-                if (n.equals("scaleMipLevelAverage")) { cb.transformMethod(mm, java.lang.classfile.MethodTransform.transformingCode(avgT)); return; }
+                // scaleMipLevelAverage stays stock: offline 1024->512 stock 1.25 ms, the array version 2.3 ms (C-143)
                 if (n.equals("performPreMultipliedAlpha") && d.equals("(Lzombie/core/textures/MipMapLevel;)V")) { cb.transformMethod(mm, java.lang.classfile.MethodTransform.transformingCode(preT)); return; }
             }
             cb.with(e);
         };
         byte[] out = WorkerTransform.classFile(loader).transformClass(m, body);
-        return seen[0] == 3 ? out : null;
+        return seen[0] == 2 ? out : null;
     }
 
     static final String ITEM = "zombie/scripting/objects/Item";
