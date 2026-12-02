@@ -13,6 +13,7 @@ import me.zed_0xff.zombie_buddy.Patch;
 /** wovenJar (Plan 33 I3): the saved jar and its list, what is left out of it, serving it, and the fallback to a normal start. */
 final class WovenJarTest {
     static void run() throws Exception {
+        WovenJar.verifyOthers = false;   // the tests feed fake bytes through wrap(); one case turns the check on
         manifestRoundTripAndStaleness();
         onlyTheCheckKeyDoesNotMakeItStale();
         modListAndRuntimeCount();
@@ -409,7 +410,10 @@ final class WovenJarTest {
             seen.clear();
             var pure = WovenJar.wrap(weaver, name -> false);
             check(pure.transform(null, null, "zombie/A", null, null, new byte[] {1}) == null && seen.isEmpty(), "a rewrite with no side effect does not run again");
-            check(pure.transform(null, null, "zombie/Other", null, null, new byte[] {1})[0] == 42, "and weaves what the jar does not hold");
+            WovenJar.verifyOthers = true;
+            check(pure.transform(null, null, "zombie/Other", null, null, new byte[] {1}) == null && !seen.isEmpty(), "and runs for what the jar does not hold, its result left stock when it does not verify (C-143)");
+            WovenJar.verifyOthers = false;
+            check(pure.transform(null, null, "zombie/Other", null, null, new byte[] {1})[0] == 42, "and weaves what the jar does not hold (check off)");
 
             check(WovenJar.checked("zombie/A", () -> "broken") == null, "bytes that are thrown away are not verified");
             check("broken".equals(WovenJar.checked("zombie/Other", () -> "broken")) && !WovenJar.unverified, "bytes the game gets are");

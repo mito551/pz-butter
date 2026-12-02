@@ -234,11 +234,20 @@ public final class WovenJar {
                     return null;
                 }
                 byte[] out = inner.transform(module, loader, name, redefining, pd, bytes);
+                // C-143: FastTransform checks each rewrite itself; the other transformers' output gets the same bytecode check (a bad class stays stock)
+                if (verifyOthers && out != null && name != null && !(inner instanceof FastTransform)) {
+                    final byte[] made = out;
+                    String bad = checked(name, () -> FastTransform.verifyError(made, loader));
+                    if (bad != null) { Log.say("wovenJar: " + inner.getClass().getSimpleName() + " " + name + " does not verify, left stock: " + bad); return null; }
+                }
                 if (out != null && mode == Mode.DUMP && name != null) changed.add(name);
                 return out;
             }
         };
     }
+
+    /** Test seam: the bytecode check of the non-FastTransform transformers' output (tests feed fake bytes). */
+    static volatile boolean verifyOthers = true;
 
     /** A rewrite of this launch failed the bytecode check while saving. */
     static volatile boolean unverified;
