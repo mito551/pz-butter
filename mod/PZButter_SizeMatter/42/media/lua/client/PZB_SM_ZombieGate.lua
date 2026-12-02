@@ -1,6 +1,8 @@
 if not PZButter then return end
--- PZ Butter fix for Size Matters 0.4.4: SM-1. The A-Life assign handler and the morph handler are replaced by one gate that
--- skips a zombie once two consecutive real runs changed nothing. Single player only.
+-- PZ Butter fix for Size Matters 0.4.4: SM-1 and SM-2. VSMPolicy.assignZombie (height) and VSMMorphPolicy.assignZombie (body)
+-- are wrapped in a memo that skips a zombie once two consecutive real runs changed nothing, so every caller is covered (the
+-- per-update handler and the once-a-second scan). The A-Life and morph handlers are replaced by one gate that goes straight to
+-- the memo (SM-3 below: the model handler is skipped while it has nothing to do). The stamps live in the zombie's mod data: Kahlua has no weak tables. Single player only.
 local BUILT_FOR = "0.4.4"
 
 Events.OnGameStart.Add(function()
@@ -20,17 +22,42 @@ Events.OnGameStart.Add(function()
             return type(e.file) == "string" and e.file:gsub("\\", "/"):lower():find(name, 1, true) ~= nil
         end
     end
-    local alife, alifeWhy = C.route("OnZombieUpdate", file("/shared/vsmalifeevents.lua"))
-    local morph, morphWhy = C.route("OnZombieUpdate", file("/client/vsmmorphzombies.lua"))
+    local okP, Height = pcall(require, "VSMPolicy")
+    local okM, Morph = pcall(require, "VSMMorphPolicy")
+    if not (okP and okM and type(Height) == "table" and type(Morph) == "table" and Height.assignZombie and Morph.assignZombie) then
+        print("[PZButter_SizeMatter] zombie gate off (module not found)")
+        return
+    end
+    local alife, whyAlife = C.route("OnZombieUpdate", file("/shared/vsmalifeevents.lua"))
+    local morph, whyMorph = C.route("OnZombieUpdate", file("/client/vsmmorphzombies.lua"))
     if not (alife and morph) then
         if alife then Events.OnZombieUpdate.Add(alife) end
         if morph then Events.OnZombieUpdate.Add(morph) end
-        print("[PZButter_SizeMatter] zombie gate off (handler not found: alife " .. tostring(alifeWhy or "ok")
-            .. ", morph " .. tostring(morphWhy or "ok") .. ")")
+        print("[PZButter_SizeMatter] zombie gate off (handler not found): a-life " .. tostring(whyAlife or "ok")
+            .. "; morph " .. tostring(whyMorph or "ok"))
+        -- what the census holds for the event, so the cause is readable from one log
+        local list = C.list and C.list("OnZombieUpdate") or {}
+        for i = 1, math.min(#list, 12) do
+            local e = list[i]
+            print("[PZButter_SizeMatter]   OnZombieUpdate handler " .. i .. ": " .. tostring(e.file) .. " x" .. tostring(e.count)
+                .. " owner " .. tostring(e.owner))
+        end
         return
     end
     PZButter.smGate = true
+    -- SM-3: VSMZombieModels' handler reads Size Matters' options on every zombie update and then does nothing unless its own
+    -- state.enabled is set (Tomb's Player Body active). While that holds it is skipped; sample() re-checks once a second and
+    -- lets it through at once when the state is on or the Tomb option no longer matches the state it keeps.
+    local models = C.route("OnZombieUpdate", file("/client/vsmzombiemodels.lua"))
+    local modelsHot = models ~= nil
+    -- SM-4: VSMServer's OnTick scan runs every tick (initControls, a clock read) and does its work once a second behind its own
+    -- 1000 ms check. Single player only (the gate is off in multiplayer): it is called every SCAN-th tick, its check still decides.
+    -- ponytail: a scan can come up to SCAN ticks after it was due.
+    local scan = C.route("OnTick", file("/server/vsmserver.lua"))
+    local SCAN = 20
 
+    -- counters for the once-a-minute log line: memo hits (skipped real runs) and real runs, per policy; model handler skips
+    local stat = { hH = 0, rH = 0, hB = 0, rB = 0, mS = 0 }
     local HEIGHT = "ZomboidTest1_HeightCm_v1"
     -- gen: changes when the sandbox options change; prof: body-by-profession on this tick
     local gen = getTimestampMs()
@@ -59,47 +86,92 @@ Events.OnGameStart.Add(function()
         end
         local ok, P = pcall(require, "VSMZombieProfession")
         prof = ok and type(P) == "table" and P.enabled and P.enabled() == true or false
+        if models then
+            local st = VSMZombieModelState
+            local okC, Ctl = pcall(require, "VSMControls")
+            local okO, opts = false, nil
+            if okC and type(Ctl) == "table" and Ctl.options then okO, opts = pcall(Ctl.options) end
+            modelsHot = type(st) ~= "table" or st.enabled ~= false or not okO or type(opts) ~= "table"
+                or (opts.ZombieTombBodies == true) ~= st.tomb
+        end
     end
     sample()
     Events.OnTick.Add(function()
         ticks = ticks + 1
+        if scan and ticks % SCAN == 1 then scan() end
         if ticks % SAMPLE == 0 then sample() end
+        if ticks % 3600 == 0 then
+            print(string.format("[PZButter_SizeMatter] per minute: height memo %d skipped / %d run; body memo %d skipped / %d run; model handler %d skipped",
+                stat.hH, stat.rH, stat.hB, stat.rB, stat.mS))
+            stat.hH, stat.rH, stat.hB, stat.rB, stat.mS = 0, 0, 0, 0, 0
+        end
     end)
+
+    -- What each original writes. With a zombie profile pool both of them write every field, so both watch all of them.
+    local POOLED = { HEIGHT, "VSM_BodyShape", "VSM_Muscular", "VSM_Details", "VSM_ZombieProfile", "VSM_ZombieProfileSlot",
+        "VSM_ZombieProfileToken", "VSM_MorphZombieToken", "VSM_ProfessionMorphToken" }
+    local HEIGHT_OWN = { HEIGHT, "VSM_ZombieProfile" }
+    local BODY_OWN = { "VSM_BodyShape", "VSM_Muscular", "VSM_Details", "VSM_ZombieProfile", "VSM_MorphZombieToken",
+        "VSM_ProfessionMorphToken" }
+
+    -- the stamp is saved with the zombie: it holds values only, no field list
+    local function unchanged(st, md, fields, id, female, ret)
+        if st.gen ~= gen or st.id ~= id or st.female ~= female or st.pooled ~= (fields == POOLED) or st.ret ~= ret then return false end
+        for i = 1, #fields do
+            if st[i] ~= md[fields[i]] then return false end
+        end
+        return true
+    end
+
+    local function memo(original, key, own, body)
+        local hit, run = body and "hB" or "hH", body and "rB" or "rH"
+        return function(z)
+            if not z then return original(z) end
+            local md = z:getModData()
+            if md.ProjectALifeOwned == true or md.ProjectALifeActor == true then return original(z) end
+            local id, female = z:getPersistentOutfitID(), z:isFemale()
+            local fields = md.VSM_ZombieProfile ~= nil and POOLED or own
+            local st = md[key]
+            if type(st) == "table" and st.n >= 2 and unchanged(st, md, fields, id, female, st.ret) then
+                stat[hit] = stat[hit] + 1
+                return st.ret
+            end
+            stat[run] = stat[run] + 1
+            local ret = original(z)
+
+            -- compare with what the previous real run left
+            id, female = z:getPersistentOutfitID(), z:isFemale()
+            fields = md.VSM_ZombieProfile ~= nil and POOLED or own
+            if type(st) ~= "table" then st = { n = 0 }; md[key] = st end
+            if unchanged(st, md, fields, id, female, ret) then
+                st.n = st.n + 1
+            else
+                st.gen, st.id, st.female, st.pooled, st.ret = gen, id, female, fields == POOLED, ret
+                for i = 1, #fields do st[i] = md[fields[i]] end
+                st.n = 1
+            end
+            -- a zombie still waiting for its outfit name to load has to be asked again every update
+            if body and prof and md.VSM_ZombieProfile == nil then
+                local token = md.VSM_ProfessionMorphToken
+                if token == nil or token ~= md.VSM_MorphZombieToken then st.n = 0 end
+            end
+            return ret
+        end
+    end
+
+    Height.assignZombie = memo(Height.assignZombie, "VSM_pzbHeight", HEIGHT_OWN, false)
+    Morph.assignZombie = memo(Morph.assignZombie, "VSM_pzbBody", BODY_OWN, true)
 
     local function gate(z)
         local md = z:getModData()
         if md.ProjectALifeOwned == true or md.ProjectALifeActor == true then
             alife(z); morph(z)
+            if modelsHot then models(z) end
             return
         end
-        local id, female = z:getPersistentOutfitID(), z:isFemale()
-        local s3, s4, s5, s6 = md.VSM_BodyShape, md.VSM_Muscular, md[HEIGHT], md.VSM_Details
-        local s7, s8, s9, s10 = md.VSM_MorphZombieToken, md.VSM_ProfessionMorphToken, md.VSM_ZombieProfile, md.VSM_ZombieProfileSlot
-        local same = md.VSM_pzbGen == gen and id == md.VSM_pzb1 and female == md.VSM_pzb2
-            and s3 == md.VSM_pzb3 and s4 == md.VSM_pzb4 and s5 == md.VSM_pzb5 and s6 == md.VSM_pzb6
-            and s7 == md.VSM_pzb7 and s8 == md.VSM_pzb8 and s9 == md.VSM_pzb9 and s10 == md.VSM_pzb10
-        if same and (md.VSM_pzbN or 0) >= 2 then return end
-
-        alife(z); morph(z)
-
-        -- snapshot after the real run
-        id, female = z:getPersistentOutfitID(), z:isFemale()
-        s3, s4, s5, s6 = md.VSM_BodyShape, md.VSM_Muscular, md[HEIGHT], md.VSM_Details
-        s7, s8, s9, s10 = md.VSM_MorphZombieToken, md.VSM_ProfessionMorphToken, md.VSM_ZombieProfile, md.VSM_ZombieProfileSlot
-        local n
-        if md.VSM_pzbGen == gen and id == md.VSM_pzb1 and female == md.VSM_pzb2
-            and s3 == md.VSM_pzb3 and s4 == md.VSM_pzb4 and s5 == md.VSM_pzb5 and s6 == md.VSM_pzb6
-            and s7 == md.VSM_pzb7 and s8 == md.VSM_pzb8 and s9 == md.VSM_pzb9 and s10 == md.VSM_pzb10 then
-            n = (md.VSM_pzbN or 0) + 1
-        else
-            md.VSM_pzb1, md.VSM_pzb2, md.VSM_pzb3, md.VSM_pzb4, md.VSM_pzb5 = id, female, s3, s4, s5
-            md.VSM_pzb6, md.VSM_pzb7, md.VSM_pzb8, md.VSM_pzb9, md.VSM_pzb10 = s6, s7, s8, s9, s10
-            md.VSM_pzbGen = gen
-            n = 1
-        end
-        -- a zombie still waiting for its outfit name to load has to be asked again every update
-        if prof and s9 == nil and (s8 == nil or s8 ~= s7) then n = 0 end
-        md.VSM_pzbN = n
+        -- for other zombies the A-Life handler does nothing, and the morph handler is this call behind a side check
+        Morph.assignZombie(z)
+        if modelsHot then models(z) else stat.mS = stat.mS + 1 end
     end
     Events.OnZombieUpdate.Add(gate)
     print("[PZButter_SizeMatter] zombie gate on")

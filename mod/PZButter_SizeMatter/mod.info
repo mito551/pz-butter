@@ -1,6 +1,9 @@
 name=Butter Smooth for Size Matters
 id=PZButter_SizeMatter
 versionMin=42.22
-require=\SizeMatter,\PZButter
-description=Load-after patch for Size Matters 0.4.3.4. Skips the body-assignment handlers for zombies whose assignment is already settled. Single player only; switches itself off for any other Size Matters version. Needs PZ Butter.
+require=\ZombieBuddy,\SizeMatter,\PZButter
+ZBVersionMin=2.3.0
+javaJarFile=media/java/client/SMPerf.jar
+javaPkgName=pzbutter.sm
+description=Load-after patch for Size Matters 0.4.4. Zombies whose size and body are already settled are not recalculated (single player), and the player body lookup is skipped while it cannot change anything. Switches itself off for any other Size Matters version. Needs PZ Butter.
 loadModAfter=SizeMatter
