@@ -117,7 +117,8 @@ restore_run() {
         fi
     done
     # mod settings (ModOptions.ini, XEG_prefs, ThisIsYourLife gates ...) live in Lua/; the game rewrites them during a run
-    if [[ -d "$bak/Lua" ]]; then rsync -a --exclude='*_qa_*' "$bak/Lua/" "$z/Lua/" || bad+=" Lua/"; fi
+    # modprofile.json is the run's own output (profiler export): the runner collects it after the restore
+    if [[ -d "$bak/Lua" ]]; then rsync -a --exclude='*_qa_*' --exclude='modprofile.json' "$bak/Lua/" "$z/Lua/" || bad+=" Lua/"; fi
     if [[ -n "$bad" ]]; then echo "[restore] FAILED for:$bad (backup: $bak)" >&2; return 1; fi
     rm -f "$z/$PENDING"
 }
