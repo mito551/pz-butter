@@ -41,7 +41,10 @@ public final class SepBatch {
     private static final ThreadLocal<ArrayList<Object>> tmp = ThreadLocal.withInitial(ArrayList::new);
 
     static void init() {
-        guard.on = Settings.enabled && Settings.flag("separateParallel");
+        boolean wanted = Settings.enabled && Settings.flag("separateParallel");
+        // C-002: playerLosFast adds fields to IsoMovingObject; the retransform that follows may be refused ("attempted to change the schema")
+        guard.on = wanted && !Settings.flag("playerLosFast");
+        if (wanted && !guard.on) Log.say("separateParallel: off, it needs playerLosFast=false (C-002)");
         dev = guard.on && Settings.flag("devSepCheck");
         active = false;
         failures = 0;

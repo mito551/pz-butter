@@ -144,7 +144,10 @@ public final class PostBatch {
     private static int devSlot = -1;
 
     static void init() {
-        guard.on = Settings.enabled && Settings.flag("postupdateParallel");
+        boolean wanted = Settings.enabled && Settings.flag("postupdateParallel");
+        // C-002: playerLosFast adds fields to IsoMovingObject; the retransform that follows may be refused ("attempted to change the schema")
+        guard.on = wanted && !Settings.flag("playerLosFast");
+        if (wanted && !guard.on) Log.say("postupdateParallel: off, it needs playerLosFast=false (C-002)");
         dev = guard.on && Settings.flag("devPostupdateCheck");
         active = false;
         failures = 0;

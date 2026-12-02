@@ -106,6 +106,7 @@ final class PipeTest {
             forcedWithBatch();
             emitterTests();
             batchNeedsEmitterDefer();
+            moverBatchesRefusePlayerLosFast();
         } finally { UpdateBatch.guard.on = on; UpdateBatch.access = null; UpdateBatch.batching = false; LuaReplay.clear(); }
     }
 
@@ -500,6 +501,23 @@ final class PipeTest {
             Settings.load(SelfTest.write("enabled=true\n"));
             UpdateBatch.init();
             UpdateBatch.guard.on = on; UpdateBatch.emitterOn = emitter;
+        }
+    }
+
+    // C-002: K7/K8 rewrite IsoMovingObject after playerLosFast added fields to it; the retransform can be refused, so they stay off while it is on
+    static void moverBatchesRefusePlayerLosFast() {
+        boolean sep = SepBatch.guard.on, post = PostBatch.guard.on;
+        try {
+            Settings.load(SelfTest.write("enabled=true\nseparateParallel=true\npostupdateParallel=true\nplayerLosFast=true\n"));
+            SepBatch.init(); PostBatch.init();
+            assert !SepBatch.guard.on && !PostBatch.guard.on : "refused while playerLosFast is on";
+            Settings.load(SelfTest.write("enabled=true\nseparateParallel=true\npostupdateParallel=true\nplayerLosFast=false\n"));
+            SepBatch.init(); PostBatch.init();
+            assert SepBatch.guard.on && PostBatch.guard.on : "allowed with playerLosFast off";
+        } finally {
+            Settings.load(SelfTest.write("enabled=true\n"));
+            SepBatch.init(); PostBatch.init();
+            SepBatch.guard.on = sep; PostBatch.guard.on = post;
         }
     }
 
