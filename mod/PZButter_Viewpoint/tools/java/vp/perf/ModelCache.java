@@ -626,7 +626,7 @@ public final class ModelCache {
   // ---------------------------------------------------------------- arena takeover (ours = ucache keys)
 
   /** null = not ours (stock runs); TRUE = placed; FALSE = ours but refused (skip stock, report failure). */
-  static Boolean onArenaPut(Object model, Object data, long cap) throws Throwable {
+  public static Boolean onArenaPut(Object model, Object data, long cap) throws Throwable {
     String artKey = (String) dataArt.invoke(data);
     if (!ours(artKey)) return null;
     Payload p = PAYLOADS.get(artKey);
@@ -696,7 +696,7 @@ public final class ModelCache {
     return -1;
   }
 
-  static boolean onArenaFree(Object model) throws Throwable {
+  public static boolean onArenaFree(Object model) throws Throwable {
     int modelIndex = (int) indexVH.get(model);
     ModelDesc d = MODELS.remove(modelIndex);
     if (d == null) return false;
@@ -714,7 +714,7 @@ public final class ModelCache {
   // ---------------------------------------------------------------- art takeover (ours = ucache keys)
 
   /** null = not ours (stock runs); TRUE = placed (or dedup'd); FALSE = ours but refused (skip stock, report failure). */
-  static Boolean onArtPut(Object model, Object data, long cap) throws Throwable {
+  public static Boolean onArtPut(Object model, Object data, long cap) throws Throwable {
     String artKey = (String) dataArt.invoke(data);
     if (!ours(artKey)) return null;
     Art a = ARTS.get(artKey);
@@ -786,7 +786,7 @@ public final class ModelCache {
     return Boolean.TRUE;
   }
 
-  static boolean onArtFree(Object model) throws Throwable {
+  public static boolean onArtFree(Object model) throws Throwable {
     String artKey = (String) artFileVH.get(model);
     if (!ours(artKey)) return false;
     Art a = ARTS.get(artKey);

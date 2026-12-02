@@ -8,10 +8,10 @@ import java.lang.invoke.VarHandle;
  * G3 outline savings: prune outlines too far away to be noticed, skip silhouette passes whose every
  * candidate lies outside the frustum, and halve the outline target on weak GPUs. Render thread only.
  */
-final class Outlines {
-    static final Gate pruneGate = Gate.gap("outlinePrune");
-    static final Gate silhouetteGate = Gate.gap("silhouetteSkip");
-    static final Gate halfGate = Gate.gap("outlineHalf");
+public final class Outlines {
+    public static final Gate pruneGate = Gate.gap("outlinePrune");
+    public static final Gate silhouetteGate = Gate.gap("silhouetteSkip");
+    public static final Gate halfGate = Gate.gap("outlineHalf");
 
     private static VarHandle valuesField, flagsField, countField, outlinedField, drawsField, plainVp, eyeX, eyeY, eyeZ;
     private static MethodHandle matrixGet;      // Matrix4f.get(float[]), column-major
@@ -86,7 +86,7 @@ final class Outlines {
     }
 
     /** Enter of ModelPass.outlines: hide far outlines by negating their alpha. */
-    static void onOutlines(Object pass, Object fc) throws Throwable {
+    public static void onOutlines(Object pass, Object fc) throws Throwable {
         if (!pruneGate.on) { prunedN = 0; prunedValues = null; return; }
         bind();
         Object draws = drawsField.get(pass);
@@ -118,7 +118,7 @@ final class Outlines {
     }
 
     /** Exit of ModelPass.outlines: restore the exact alpha bits, throwing exit included. */
-    static void afterOutlines() throws Throwable {
+    public static void afterOutlines() throws Throwable {
         if (prunedN == 0) return;
         float[] values = prunedValues;
         if (values == null) { prunedN = 0; return; }
@@ -127,7 +127,7 @@ final class Outlines {
     }
 
     /** Enter of ModelPass.silhouettes: skip only when every candidate silhouette is outside the frustum. */
-    static boolean skipSilhouettes(Object fc, Object draws, int first, int end) throws Throwable {
+    public static boolean skipSilhouettes(Object fc, Object draws, int first, int end) throws Throwable {
         if (!silhouetteGate.on) return false;
         bind();
         if (fc == null || draws == null) return false;
@@ -149,7 +149,7 @@ final class Outlines {
     }
 
     /** Enter of TargetOutline.ensure: the rewritten sizes, or null to keep the originals. */
-    static int[] onEnsure(int w, int h) {
+    public static int[] onEnsure(int w, int h) {
         if (!halfGate.on) return null;
         return half(w, h, Tiers.gpu());
     }

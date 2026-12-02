@@ -6,7 +6,7 @@ import java.lang.invoke.MethodHandles;
 public final class DynRes {
     private DynRes() {}
 
-    static final Gate gate = Gate.gap("dynamicRes");
+    public static final Gate gate = Gate.gap("dynamicRes");
 
     static final int[] TIERS = {100, 85, 75, 67};
 
@@ -121,7 +121,7 @@ public final class DynRes {
     static void setPct(int pct) { ctrl.pct = pct; }
 
     /** Enter hook: saves the user's bits and writes min(user, pct) into the final int for the duration of fit. */
-    static void onFitEnter(Object fc, Object frameEnd) throws Throwable {
+    public static void onFitEnter(Object fc, Object frameEnd) throws Throwable {
         ensureBound();
         lastPipeline = fc == null ? lastPipeline : fctxPipeline.get(fc);
         lastFrameEnd = frameEnd == null ? lastFrameEnd : frameEnd;
@@ -130,7 +130,7 @@ public final class DynRes {
     }
 
     /** Exit hook: the user's bits go back, whatever happened inside fit. */
-    static void onFitExit() {
+    public static void onFitExit() {
         if (lastPipeline == null || userScale < 0) return;
         U.putInt(lastPipeline, scaleOffset, userScale);
         userScale = -1;
@@ -150,7 +150,7 @@ public final class DynRes {
     }
 
     /** One decision per new window, on the game thread. */
-    static void frame() throws Throwable {
+    public static void frame() throws Throwable {
         if (!gate.on) { if (lastPipeline != null && userScale >= 0) swapOut(); if (ctrl.pct != 100) reset(); return; }
         if (!vanillaOn() || !Feed.available()) return;
         long now = System.currentTimeMillis();
@@ -162,7 +162,7 @@ public final class DynRes {
     }
 
     /** Back to 100 % with a fresh grace period; never throws (rides ChunkClear). */
-    static void reset() {
+    public static void reset() {
         ctrl.pct = 100;
         entryMs = System.currentTimeMillis() + 3000;
         lastSeen = 0;

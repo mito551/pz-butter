@@ -232,7 +232,7 @@ public final class Dds {
         return null;
     }
 
-    static Object onArt(Object f) {
+    public static Object onArt(Object f) {
         if (!gate.on) return null;
         try {
             ensureBound();
@@ -250,7 +250,7 @@ public final class Dds {
         }
     }
 
-    static Object onImage(Object f) {
+    public static Object onImage(Object f) {
         if (!gate.on) return null;
         try {
             ensureBound();
@@ -268,7 +268,7 @@ public final class Dds {
         }
     }
 
-    static int[] onSize(Object f) {
+    public static int[] onSize(Object f) {
         if (!gate.on) return null;
         try {
             ensureBound();

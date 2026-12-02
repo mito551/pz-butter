@@ -9,8 +9,8 @@ import java.lang.invoke.MethodType;
 public final class Ladders {
     private Ladders() {}
 
-    static final Gate gate = Gate.gap("ladders");
-    static final Gate assistGate = Gate.gap("ladderAssist");
+    public static final Gate gate = Gate.gap("ladders");
+    public static final Gate assistGate = Gate.gap("ladderAssist");
 
     private static final State live = new State();
     private static long lastSeen;
@@ -176,13 +176,13 @@ public final class Ladders {
     }
 
     /** Before Viewpoint saves its settings: hand back the player's grass quality. */
-    static void assistBeforeSave() {
+    public static void assistBeforeSave() {
         if (!assistOn || grassWas < 0) return;
         try { grassSet.invoke(grass, grassWas); } catch (Throwable t) { assistGate.fail(t); }
     }
 
     /** After the save: put the assist value back. */
-    static void assistAfterSave() {
+    public static void assistAfterSave() {
         if (!assistOn || grassWas < 0) return;
         try { grassSet.invoke(grass, 2); } catch (Throwable t) { assistGate.fail(t); }
     }

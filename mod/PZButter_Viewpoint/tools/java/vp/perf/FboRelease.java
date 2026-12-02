@@ -5,7 +5,7 @@ import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 
 /** G2: release Viewpoint's idle 2D chunk framebuffers after a wait by VRAM tier, or at once under VRAM pressure. */
-final class FboRelease {
+public final class FboRelease {
     static final Gate gate = Gate.gap("fboRelease");
 
     private static MethodHandle release;
@@ -34,7 +34,7 @@ final class FboRelease {
         return ret;
     }
 
-    static void reset() {
+    public static void reset() {
         try { stay.reset(); } catch (Throwable t) { gate.fail(t); }
     }
 

@@ -187,7 +187,7 @@ public final class FloorBc {
   }
 
   /** The compressed-array allocation (make replacement): same filters and anisotropy as stock, BC3 storage. */
-  static Integer onMake(Object s) throws Throwable {
+  public static Integer onMake(Object s) throws Throwable {
     if (!gate.on) return null;
     try {
       ensureBound();
@@ -223,7 +223,7 @@ public final class FloorBc {
   }
 
   /** sliceBytes override: compressed accounting for our arrays. */
-  static long onSliceBytes(Object s, long ret) {
+  public static long onSliceBytes(Object s, long ret) {
     if (!gate.on) return ret;
     try {
       ensureBound();
@@ -237,7 +237,7 @@ public final class FloorBc {
   }
 
   /** copy replacement: encode the bake's mips as BC3 blocks into layer index % 32. */
-  static boolean onCopy(int arrayTex, int srcTex, Object s, int index) {
+  public static boolean onCopy(int arrayTex, int srcTex, Object s, int index) {
     if (!gate.on) return false;
     try {
       ensureBound();

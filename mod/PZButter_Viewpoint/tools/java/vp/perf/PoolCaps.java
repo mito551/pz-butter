@@ -10,7 +10,7 @@ public final class PoolCaps {
     private PoolCaps() {}
 
     public static final Gate gate = Gate.gap("poolCaps");
-    static final Gate wallGate = Gate.gap("wallGrowth");
+    public static final Gate wallGate = Gate.gap("wallGrowth");
 
     private static final int[] PACKS = {192, 320, 512, 768, 1024};
     private static final int[] WALLS = {64, 112, 160, 224, 256};
@@ -159,7 +159,7 @@ public final class PoolCaps {
     }
 
     /** WallArray.most() @OnExit: never below what the wall cap can hold. */
-    static int onMost(int ret) {
+    public static int onMost(int ret) {
         if (!wallGate.on) return ret;
         try {
             ensureBound();

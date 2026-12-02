@@ -91,7 +91,7 @@ public final class ShellPack {
 
     // ---- Task 12: session latch + wiring -----------------------------------------------
 
-    static final Gate gate = Gate.gap("shellPack");
+    public static final Gate gate = Gate.gap("shellPack");
     /** 0 = no shells yet, 1 = off for this session, 2 = both shader edits applied. */
     static volatile int state;
     static boolean vertSeen, irisSeen;
@@ -109,7 +109,7 @@ public final class ShellPack {
     /** First shell activity before both shaders were seen: the session stays stock. */
     static void latchIfShell() { if (state == 0) latchOff("first shell before both shaders seen"); }
 
-    static String noteVert(String path, String text) {
+    public static String noteVert(String path, String text) {
         if (state == 1 || path == null || !path.endsWith("far_shell.vert")) return text;
         if (!gate.on) return text;
         String out = patchVert(text);
@@ -118,7 +118,7 @@ public final class ShellPack {
         return out;
     }
 
-    static String noteIris(String name, String text) {
+    public static String noteIris(String name, String text) {
         if (state == 1 || name == null || !name.endsWith("iris/far_shell_vertex.glsl")) return text;
         if (!gate.on) return text;
         String out = patchVertexGlsl(text);
@@ -207,7 +207,7 @@ public final class ShellPack {
 
     // ---- hook glue ----------------------------------------------------------------------
 
-    static ByteBuffer onPack(Object src) throws Throwable {
+    public static ByteBuffer onPack(Object src) throws Throwable {
         if (!shouldReplace()) return null;
         ensureBound();
         FloatBuffer fb = (FloatBuffer) src;
@@ -220,7 +220,7 @@ public final class ShellPack {
         return out;
     }
 
-    static Integer onUpload(Object data, int vertices) throws Throwable {
+    public static Integer onUpload(Object data, int vertices) throws Throwable {
         if (!shouldReplace()) return null;
         ensureBound();
         return upload28((ByteBuffer) data, vertices);
@@ -266,13 +266,13 @@ public final class ShellPack {
         return (int) pageSlotVH.get(page) * pv + first;
     }
 
-    static long onPageBytes(long ret) throws Throwable {
+    public static long onPageBytes(long ret) throws Throwable {
         if (!shouldReplace()) return ret;
         ensureBound();
         return (long) (int) pageVerticesVH.get() * BYTES;
     }
 
-    static void onPointAttrs(int vao, int vbo) throws Throwable {
+    public static void onPointAttrs(int vao, int vbo) throws Throwable {
         if (!shouldReplace()) return;
         ensureBound();
         gl30BindVao.invoke(vao);
@@ -292,13 +292,13 @@ public final class ShellPack {
         gl15BindBuffer.invoke(34962, 0);
     }
 
-    static long onShellBytes(Object shell, long ret) throws Throwable {
+    public static long onShellBytes(Object shell, long ret) throws Throwable {
         if (!shouldReplace()) return ret;
         ensureBound();
         return (long) (int) fgsVerticesVH.get(shell) * BYTES;
     }
 
-    static int[] onKeptCells(Object shell) throws Throwable {
+    public static int[] onKeptCells(Object shell) throws Throwable {
         if (!shouldReplace()) return null;
         ensureBound();
         ByteBuffer packed = ((ByteBuffer) fgsPackedVH.get(shell)).duplicate().order(ByteOrder.LITTLE_ENDIAN);
@@ -315,7 +315,7 @@ public final class ShellPack {
         return java.util.Arrays.copyOf(tmp, m);
     }
 
-    static long onKeptBytes(Object shell, int[] cells, long ret) throws Throwable {
+    public static long onKeptBytes(Object shell, int[] cells, long ret) throws Throwable {
         if (!shouldReplace()) return ret;
         ensureBound();
         Object[] pages = (Object[]) fgsPagesVH.get(shell);
@@ -323,7 +323,7 @@ public final class ShellPack {
         return 4L * (2 * pages.length + 3 + 2 * cells.length) + n * BYTES;
     }
 
-    static Object onKeptRead(Object bbObj, Object pageFnObj, Object cellFnObj) throws Throwable {
+    public static Object onKeptRead(Object bbObj, Object pageFnObj, Object cellFnObj) throws Throwable {
         if (!shouldReplace()) return null;
         ensureBound();
         ByteBuffer bb = (ByteBuffer) bbObj;
@@ -376,7 +376,7 @@ public final class ShellPack {
         return fgsCtor.invoke(pages, first, count, packed, vertices);
     }
 
-    static long onCacheKey(long ret) { return gate.on && active() ? cacheKey(ret) : ret; }
+    public static long onCacheKey(long ret) { return gate.on && active() ? cacheKey(ret) : ret; }
 
     private static float clamp(float v, float lo, float hi) { return v < lo ? lo : v > hi ? hi : v; }
 

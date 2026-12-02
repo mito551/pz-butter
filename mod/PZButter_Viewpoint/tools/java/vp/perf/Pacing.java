@@ -7,7 +7,7 @@ import java.util.Deque;
 
 /** G1 frame pacing (held): Viewpoint's build and far-world work get a share of what the frame has left. */
 public final class Pacing {
-    static final Gate gate = Gate.gap("framePacing");
+    public static final Gate gate = Gate.gap("framePacing");
     static final int STARVE_TICKS = 8;
 
     private static final Tick tick = new Tick();
@@ -68,13 +68,13 @@ public final class Pacing {
     // ---- hook side ----
 
     /** @Patch.OnEnter from ChunkCache.keep / ChunkCache.update. */
-    static void onCacheEnter() {
+    public static void onCacheEnter() {
         if (!gate.on) return;
         try { bind(); tick.enter(System.nanoTime()); } catch (Throwable t) { gate.fail(t); }
     }
 
     /** @Patch.OnExit from ChunkBuilds.buildBudget(int, boolean): rescale the returned nanoseconds. */
-    static long onBuildBudget(int arg0, boolean arg1, long ret) {
+    public static long onBuildBudget(int arg0, boolean arg1, long ret) {
         if (!gate.on) return ret;
         try {
             if (!Feed.available()) { gate.off("needs PZ Butter"); return ret; }
@@ -88,7 +88,7 @@ public final class Pacing {
     }
 
     /** @Patch.OnEnter from FarWorld.update: shrink the far-world budget while the frame is hot. */
-    static void onFarEnter() {
+    public static void onFarEnter() {
         if (!gate.on) return;
         try {
             bind();
@@ -107,7 +107,7 @@ public final class Pacing {
     }
 
     /** @Patch.OnExit (also on throwable) from FarWorld.update. */
-    static void onFarExit() {
+    public static void onFarExit() {
         if (!gate.on || swap == null) return;
         try { swap.restore(); } catch (Throwable t) { gate.fail(t); }
     }
