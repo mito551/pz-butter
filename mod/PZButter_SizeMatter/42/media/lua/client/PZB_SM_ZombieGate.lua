@@ -50,6 +50,11 @@ Events.OnGameStart.Add(function()
     -- lets it through at once when the state is on or the Tomb option no longer matches the state it keeps.
     local models = C.route("OnZombieUpdate", file("/client/vsmzombiemodels.lua"))
     local modelsHot = models ~= nil
+    -- SM-4: VSMServer's OnTick scan runs every tick (initControls, a clock read) and does its work once a second behind its own
+    -- 1000 ms check. Single player only (the gate is off in multiplayer): it is called every SCAN-th tick, its check still decides.
+    -- ponytail: a scan can come up to SCAN ticks after it was due.
+    local scan = C.route("OnTick", file("/server/vsmserver.lua"))
+    local SCAN = 20
 
     -- counters for the once-a-minute log line: memo hits (skipped real runs) and real runs, per policy; model handler skips
     local stat = { hH = 0, rH = 0, hB = 0, rB = 0, mS = 0 }
@@ -93,6 +98,7 @@ Events.OnGameStart.Add(function()
     sample()
     Events.OnTick.Add(function()
         ticks = ticks + 1
+        if scan and ticks % SCAN == 1 then scan() end
         if ticks % SAMPLE == 0 then sample() end
         if ticks % 3600 == 0 then
             print(string.format("[PZButter_SizeMatter] per minute: height memo %d skipped / %d run; body memo %d skipped / %d run; model handler %d skipped",

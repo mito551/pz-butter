@@ -31,6 +31,9 @@ local function setup(o)
     VSMZombieModelState = o.state or { enabled = false, tomb = false }
     env.models = function(z) env.log[#env.log + 1] = "models" end
     if o.models then Events.OnZombieUpdate.Add(env.models) end
+    env.vsmRuns = 0
+    env.vsm = function() env.vsmRuns = env.vsmRuns + 1 end
+    if o.vsm then Events.OnTick.Add(env.vsm) end
     Events.OnZombieUpdate.Add(alife); Events.OnZombieUpdate.Add(morph)
     require = function(name)
         if name == "VSMPolicy" then return not o.noModule and Height or nil end
@@ -41,6 +44,10 @@ local function setup(o)
     PZButter = nil
     if not o.noPZB then
         PZButter = { Census = { finish = function() end, route = function(event, match)
+            if event == "OnTick" then
+                if o.vsm and match({ file = "/m/42/media/lua/server/VSMServer.lua" }) then Events.OnTick.Remove(env.vsm) return env.vsm end
+                return nil
+            end
             assert(event == "OnZombieUpdate")
             if o.oneMissing and match({ file = "/m/42/media/lua/client/VSMMorphZombies.lua" }) then return nil end
             if match({ file = "/m/42/media/lua/shared/VSMALifeEvents.lua" }) then Events.OnZombieUpdate.Remove(alife) return alife end
@@ -129,6 +136,13 @@ VSMZombieModelState.tomb = true; sampleTick(); assert(e.call() == 0, "optionMatc
 e = setup({ models = true, state = false }); VSMZombieModelState = nil; sampleTick(); e.call(); e.call()
 assert(e.call() == 1 and e.log[1] == "models", "noStateRuns")
 e = setup(); assert(#Events.OnZombieUpdate.cbs == 1, "noModelsRouteGateOnly")
+
+-- SM-4: VSMServer's per-tick scan is called every 20th tick, the first one on the first tick
+e = setup({ vsm = true }); assert(#Events.OnTick.cbs == 1, "scanRoutedOut")
+fire(Events.OnTick); assert(e.vsmRuns == 1, "scanOnFirstTick")
+for _ = 1, 19 do fire(Events.OnTick) end; assert(e.vsmRuns == 1, "scanSkipsBetween")
+fire(Events.OnTick); assert(e.vsmRuns == 2, "scanEvery20th")
+e = setup(); fire(Events.OnTick); assert(e.vsmRuns == 0 and #Events.OnTick.cbs == 1, "noScanHandlerNoCall")
 
 e = setup({ noModule = true }); assert(printed("module not found") and #Events.OnZombieUpdate.cbs == 2, "moduleMissingOff")
 e = setup({ version = "0.4.5" }); assert(printed("zombie gate off") and #Events.OnZombieUpdate.cbs == 2, "wrongVersionOff")
