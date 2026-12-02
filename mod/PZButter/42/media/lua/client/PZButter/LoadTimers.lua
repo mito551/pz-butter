@@ -28,13 +28,13 @@ local SCREENS = {
 }
 
 -- reloadLuaFile inside doMapZones: the compile and run share of the map zone load
-local zonesMs, zonesFiles, inZones = 0, 0, false
+local zonesMs, zonesFiles = 0, 0
 local reload = reloadLuaFile
 local function wrapZones()
     local stock = doMapZones
     if type(stock) ~= "function" then return end
     doMapZones = function(...)
-        zonesMs, zonesFiles, inZones = 0, 0, true
+        zonesMs, zonesFiles = 0, 0
         local from = getTimestampMs()
         local stockReload = reloadLuaFile
         reloadLuaFile = function(...)
@@ -44,7 +44,7 @@ local function wrapZones()
             return unpack(result)
         end
         local done, err = pcall(stock, ...)
-        reloadLuaFile, inZones = stockReload, false
+        reloadLuaFile = stockReload
         log("doMapZones " .. (getTimestampMs() - from) .. " ms, of it reloadLuaFile " .. zonesMs .. " ms for " .. zonesFiles .. " files")
         if not done then error(err, 0) end
     end

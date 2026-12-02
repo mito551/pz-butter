@@ -86,6 +86,16 @@ end
 local late = false
 S.add(8, function() late = true end); fire({ mask = 8 }); assert(late)
 
+-- reloading the file keeps the registered dispatcher's memo in sync with later handlers
+S = setup(true); log = {}
+S.add(1, function() log[#log + 1] = "old" end)
+fire({ mask = 2 })   -- memoise an empty answer in the registered closure
+dofile(F)
+S = PZButterSquares
+S.add(2, function() log[#log + 1] = "new" end)
+log = {}; fire({ mask = 2 })
+assert(table.concat(log, ",") == "new", "reload does not leave a stale memo in the registered dispatcher")
+
 -- S.route: takes the routed file's handler at game start, leaves it alone without a bit
 local function routeCase(mask, census)
     S = setup(true)

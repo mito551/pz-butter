@@ -111,7 +111,7 @@ local function installNames()
             names[#names + 1] = (key:gsub("^Base%.", ""))
         end
         for _, name in ipairs(names) do
-            if full(name) ~= stockFull(name) or full(name) ~= stockFull(name) or lower(name) ~= stockLower(name) then
+            if full(name) ~= stockFull(name) or lower(name) ~= stockLower(name) then
                 return false
             end
         end

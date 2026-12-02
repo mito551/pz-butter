@@ -3,9 +3,9 @@ local here = debug.getinfo(1, "S").source:sub(2)
 local root = here:match("^(.*)/test/lua/") or "."
 local say = print
 print = function() end
-local now, asks = 0, 0
+local now, asks, stockAnswer = 0, 0, false
 function getTimestampMs() return now end
-ProjectViewpointQOL = { isDayZUiOpen = function() asks = asks + 1 return asks > 1 end }
+ProjectViewpointQOL = { isDayZUiOpen = function() asks = asks + 1 return stockAnswer end }
 local animals = 20
 function getCell() return { getAnimals = function() return { size = function() return animals end } end } end
 local calls = 0
@@ -17,7 +17,15 @@ dofile(root .. "/mod/PZButter_ProjectViewpointQOL/42/media/lua/client/PZB_PVQOL_
 local Q = ProjectViewpointQOL
 assert(Q.isDayZUiOpen() == false and Q.isDayZUiOpen() == false and asks == 1)
 now = 49; assert(Q.isDayZUiOpen() == false and asks == 1)
-now = 50; assert(Q.isDayZUiOpen() == true and asks == 2)
+stockAnswer = true; now = 50; assert(Q.isDayZUiOpen() == true and asks == 2)
+for _ = 5, 31 do Q.isDayZUiOpen() end
+assert(asks == 2, "sentinel waits for the 32nd cached call")
+assert(Q.isDayZUiOpen() == true and asks == 3, "every 32nd call checks the original")
+stockAnswer = false
+for _ = 1, 31 do Q.isDayZUiOpen() end
+assert(Q.isDayZUiOpen() == false and asks == 4, "a changed answer reaches the caller at the sentinel")
+stockAnswer = true
+assert(Q.isDayZUiOpen() == true and asks == 5, "drift permanently restores the stock function")
 
 PZButter = nil
 dofile(root .. "/mod/PZButter_HorseMod/42/media/lua/client/PZB_Horse.lua")

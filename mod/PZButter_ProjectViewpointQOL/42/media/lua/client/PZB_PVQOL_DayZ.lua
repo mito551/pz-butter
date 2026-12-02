@@ -1,5 +1,5 @@
 -- PZ Butter patch for Project Viewpoint QOL (modopt-24 3.15). isDayZUiOpen probes several global tables, with a
--- pcall per probe, and is asked many times a frame. Its answer is kept for 50 ms.
+-- pcall per probe, and is asked many times a frame. Its answer is kept for 50 ms, with a stock comparison every 32 calls.
 require "ProjectViewpointQOL"
 
 local Q = ProjectViewpointQOL
@@ -12,13 +12,24 @@ Q.pzbDayZDone = true
 
 local KEEP_MS = 50
 local ask = Q.isDayZUiOpen
-local at, answer
+local at, answer, calls = nil, nil, 0
 
 function Q.isDayZUiOpen()
+    calls = calls + 1
     local now = getTimestampMs()
-    if at and now >= at and now - at < KEEP_MS then return answer end
-    answer = ask()
-    at = now
+    local cached = at and now >= at and now - at < KEEP_MS
+    if calls % 32 == 0 then
+        local fresh = ask()
+        if cached and fresh ~= answer then
+            Q.isDayZUiOpen = ask
+            print("[PZButter_ProjectViewpointQOL] DayZ screen cache off (answer changed)")
+            return fresh
+        end
+        answer, at = fresh, now
+        return fresh
+    end
+    if cached then return answer end
+    answer, at = ask(), now
     return answer
 end
 
