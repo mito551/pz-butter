@@ -4,7 +4,41 @@ public class WindTest {
     public static void main(String[] a) {
         sound();
         shadow();
+        cover();
         System.out.println("WindTest ok");
+    }
+
+    /** P2: the cache returns the probe's answer, asks once per column while fresh, asks again after the TTL, and clamps the rows. */
+    static void cover() {
+        long[] t = {1000};
+        CoverCache.clockMs = () -> t[0];
+        CoverCache.forget();
+        int[] asked = {0};
+        CoverCache.Probe p = (x, y) -> { asked[0]++; return (x * 7 + y * 3) & 3; };
+        byte[] out = new byte[113 * 113];
+        CoverCache.fill(out, 100, 200, -56, -55, p);
+        assert asked[0] == 2 * 113 : "two rows of 113 columns asked once each: " + asked[0];
+        for (int row = -56; row <= -55; row++)
+            for (int col = 0; col < 113; col++)
+                assert out[(row + 56) * 113 + col] == (((100 + col) * 7 + (200 + 56 + row) * 3) & 3) : row + "," + col;
+        CoverCache.fill(out, 100, 200, -56, -55, p);
+        assert asked[0] == 2 * 113 : "second pass from the cache";
+        t[0] += CoverCache.TTL_MS + 1;
+        CoverCache.fill(out, 100, 200, -56, -56, p);
+        assert asked[0] == 3 * 113 : "after the TTL the row is asked again: " + asked[0];
+        CoverCache.fill(out, 100, 200, -90, -57, p);
+        assert asked[0] == 3 * 113 : "rows below -56 are not scanned";
+        CoverCache.fill(out, 100, 200, 56, 90, p);
+        assert asked[0] == 4 * 113 : "rows above 56 are clamped to 56";
+        t[0] = 0;   // the clock went backwards: entries are not trusted
+        CoverCache.fill(out, 100, 200, 56, 56, p);
+        assert asked[0] == 5 * 113 : "a clock reset asks again";
+        assert !CoverCache.gate.on : "held by default";
+        assert !CoverCache.skip(-56, 56) : "off: the original runs";
+        CoverCache.gate.on = true;
+        assert !CoverCache.skip(-56, 56) : "no game classes here: the original runs and the item turns itself off after five failures";
+        CoverCache.gate.on = false;
+        CoverCache.clockMs = () -> System.nanoTime() / 1_000_000;
     }
 
     static void sound() {

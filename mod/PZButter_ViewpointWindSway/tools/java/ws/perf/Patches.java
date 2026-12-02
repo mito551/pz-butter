@@ -38,4 +38,13 @@ public final class Patches {
             try { return ShadowRate.skip(index); } catch (Throwable t) { ShadowRate.gate.fail(t); return false; }
         }
     }
+
+    /* P2: the leaf scan's cover grid is filled from a per-block cache; held until the in-game check (cover bytes equal to a stock scan). */
+    @Patch(className = "viewpointwind.LeafFall", methodName = "coverRows")
+    public static class CoverRows {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.Argument(0) int from, @Patch.Argument(1) int to) {
+            return CoverCache.skip(from, to);
+        }
+    }
 }
