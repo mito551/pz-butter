@@ -2,7 +2,7 @@ if not PZButter then return end
 -- PZ Butter fix for Size Matters 0.4.4: SM-1 and SM-2. VSMPolicy.assignZombie (height) and VSMMorphPolicy.assignZombie (body)
 -- are wrapped in a memo that skips a zombie once two consecutive real runs changed nothing, so every caller is covered (the
 -- per-update handler and the once-a-second scan). The A-Life and morph handlers are replaced by one gate that goes straight to
--- the memo. The stamps live in the zombie's mod data: Kahlua has no weak tables. Single player only.
+-- the memo (SM-3 below: the model handler is skipped while it has nothing to do). The stamps live in the zombie's mod data: Kahlua has no weak tables. Single player only.
 local BUILT_FOR = "0.4.4"
 
 Events.OnGameStart.Add(function()
@@ -37,6 +37,11 @@ Events.OnGameStart.Add(function()
         return
     end
     PZButter.smGate = true
+    -- SM-3: VSMZombieModels' handler reads Size Matters' options on every zombie update and then does nothing unless its own
+    -- state.enabled is set (Tomb's Player Body active). While that holds it is skipped; sample() re-checks once a second and
+    -- lets it through at once when the state is on or the Tomb option no longer matches the state it keeps.
+    local models = C.route("OnZombieUpdate", file("/client/vsmzombiemodels.lua"))
+    local modelsHot = models ~= nil
 
     local HEIGHT = "ZomboidTest1_HeightCm_v1"
     -- gen: changes when the sandbox options change; prof: body-by-profession on this tick
@@ -66,6 +71,14 @@ Events.OnGameStart.Add(function()
         end
         local ok, P = pcall(require, "VSMZombieProfession")
         prof = ok and type(P) == "table" and P.enabled and P.enabled() == true or false
+        if models then
+            local st = VSMZombieModelState
+            local okC, Ctl = pcall(require, "VSMControls")
+            local okO, opts = false, nil
+            if okC and type(Ctl) == "table" and Ctl.options then okO, opts = pcall(Ctl.options) end
+            modelsHot = type(st) ~= "table" or st.enabled ~= false or not okO or type(opts) ~= "table"
+                or (opts.ZombieTombBodies == true) ~= st.tomb
+        end
     end
     sample()
     Events.OnTick.Add(function()
@@ -128,10 +141,12 @@ Events.OnGameStart.Add(function()
         local md = z:getModData()
         if md.ProjectALifeOwned == true or md.ProjectALifeActor == true then
             alife(z); morph(z)
+            if modelsHot then models(z) end
             return
         end
         -- for other zombies the A-Life handler does nothing, and the morph handler is this call behind a side check
         Morph.assignZombie(z)
+        if modelsHot then models(z) end
     end
     Events.OnZombieUpdate.Add(gate)
     print("[PZButter_SizeMatter] zombie gate on")

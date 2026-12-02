@@ -27,10 +27,15 @@ local function setup(o)
     local alife = function(z) env.log[#env.log + 1] = "alife" end
     local morph = function(z) env.log[#env.log + 1] = "morph"; Morph.assignZombie(z) end
     env.alife, env.morph = alife, morph
+    env.opts = { ZombieTombBodies = false }
+    VSMZombieModelState = o.state or { enabled = false, tomb = false }
+    env.models = function(z) env.log[#env.log + 1] = "models" end
+    if o.models then Events.OnZombieUpdate.Add(env.models) end
     Events.OnZombieUpdate.Add(alife); Events.OnZombieUpdate.Add(morph)
     require = function(name)
         if name == "VSMPolicy" then return not o.noModule and Height or nil end
         if name == "VSMMorphPolicy" then return Morph end
+        if name == "VSMControls" then return { options = function() return env.opts end } end
         assert(name == "VSMZombieProfession") return { enabled = function() return env.prof end }
     end
     PZButter = nil
@@ -40,6 +45,7 @@ local function setup(o)
             if o.oneMissing and match({ file = "/m/42/media/lua/client/VSMMorphZombies.lua" }) then return nil end
             if match({ file = "/m/42/media/lua/shared/VSMALifeEvents.lua" }) then Events.OnZombieUpdate.Remove(alife) return alife end
             if match({ file = "/m/42/media/lua/client/VSMMorphZombies.lua" }) then Events.OnZombieUpdate.Remove(morph) return morph end
+            if o.models and match({ file = "/m/42/media/lua/client/VSMZombieModels.lua" }) then Events.OnZombieUpdate.Remove(env.models) return env.models end
         end } }
     end
     Stubs.prints = {}
@@ -108,6 +114,21 @@ assert(e.call() == 1 and e.call() == 1 and e.call() == 0, "poolModeIgnoresProfes
 e = setup(); e.call(); e.call(); local saved = e.md; clock = clock + 5000
 e = setup(); for key, v in pairs(saved) do e.md[key] = v end
 assert(e.call() == 1, "stampFromAnEarlierSessionRuns")
+
+-- SM-3: the model handler is skipped while Size Matters' model state is off and its Tomb option matches the state
+e = setup({ models = true }); e.call(); e.call()
+for _ = 1, 3 do assert(e.call() == 0, "modelsSkippedWhileDisabled") end
+e.md.ProjectALifeOwned = true; assert(e.call() == 3 and e.log[3] == "body", "alifeZombieAlsoSkipsModels")
+e = setup({ models = true, state = { enabled = true, tomb = false } }); e.call(); e.call()
+assert(e.call() == 1 and e.log[1] == "models", "modelsRunWhileEnabled")
+e = setup({ models = true }); e.call(); e.call(); assert(e.call() == 0)
+VSMZombieModelState.enabled = true; sampleTick(); assert(e.call() == 1 and e.log[1] == "models", "enabledLaterRuns")
+e = setup({ models = true }); e.call(); e.call(); e.opts.ZombieTombBodies = true; sampleTick()
+assert(e.call() == 1 and e.log[1] == "models", "optionMismatchRuns")
+VSMZombieModelState.tomb = true; sampleTick(); assert(e.call() == 0, "optionMatchesAgainSkips")
+e = setup({ models = true, state = false }); VSMZombieModelState = nil; sampleTick(); e.call(); e.call()
+assert(e.call() == 1 and e.log[1] == "models", "noStateRuns")
+e = setup(); assert(#Events.OnZombieUpdate.cbs == 1, "noModelsRouteGateOnly")
 
 e = setup({ noModule = true }); assert(printed("module not found") and #Events.OnZombieUpdate.cbs == 2, "moduleMissingOff")
 e = setup({ version = "0.4.5" }); assert(printed("zombie gate off") and #Events.OnZombieUpdate.cbs == 2, "wrongVersionOff")
