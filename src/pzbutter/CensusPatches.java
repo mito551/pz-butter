@@ -74,6 +74,15 @@ public final class CensusPatches {
                 catch (Throwable t) { Census.guard.fail(t); }
             }
         }
+
+        /** updateWorld normally ends the window; this closes it when updateInternal returns or throws without reaching it. */
+        @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
+        public static void exit() {
+            if (Census.guard.on) {
+                try { Census.exitPre(); }
+                catch (Throwable t) { Census.guard.fail(t); }
+            }
+        }
     }
 
     @Patch(className = "zombie.iso.IsoWorld", methodName = "updateWorld")

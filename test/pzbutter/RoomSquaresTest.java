@@ -77,17 +77,21 @@ final class RoomSquaresTest {
             assert l.contains(p.get(3)) && RoomSquares.answered > 0 : "the owner is answered from the hash";
             long before = RoomSquares.answered;
             IsoGridSquare extra = sq();
-            Thread other = new Thread(() -> { l.add(extra); assert l.contains(extra); });
-            other.start(); other.join();
+            boolean[] other = new boolean[1];
+            Thread t = new Thread(() -> { l.add(extra); other[0] = l.contains(extra); });
+            t.start(); t.join();
+            assert other[0] : "the other thread sees its own add";
             assert RoomSquares.answered == before : "the other thread's question did not use the hash";
             assert l.contains(extra) && l.contains(p.get(3)) : "the owner still sees every square, from the scan now";
             assert RoomSquares.answered == before : "and the list stays on the scan";
             RoomSquares fresh = new RoomSquares();
             fresh.addAll(p);
             RoomSquares.ownerOnly = false;
-            Thread loader = new Thread(() -> { assert fresh.contains(p.get(1)); });
+            boolean[] seen = new boolean[1];
+            Thread loader = new Thread(() -> seen[0] = fresh.contains(p.get(1)));
             loader.start(); loader.join();
-            assert fresh.contains(p.get(2)) : "client rule: a second thread does not switch the list off";
+            long mid = RoomSquares.answered;
+            assert seen[0] && fresh.contains(p.get(2)) && RoomSquares.answered == mid + 1 : "client rule: a second thread does not switch the list off";
         } finally { RoomSquares.ownerOnly = false; RoomSquares.guard.on = false; }
     }
 
