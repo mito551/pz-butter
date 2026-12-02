@@ -328,6 +328,14 @@ public final class LoadPatches {
         public static void exit(@Patch.This Object self) { BootFast.skipLogos(self); }
     }
 
+    /** logoSkip: the state's one remaining frame draws nothing, so no logo flashes beside the boot progress bar. */
+    @Patch(className = "zombie.gameStates.TISLogoState", methodName = "render")
+    @Uses({"logoSkip"})
+    public static class LogoRender {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.This Object self) { return BootFast.logoDrawSkipped(self); }
+    }
+
     /** bootProgress: a progress frame while the mods, scripts and Lua files load (boot only; the pump's window gates it). */
     @Patch(className = "zombie.ZomboidFileSystem", methodName = "loadMod")
     @Uses({"bootProgress"})

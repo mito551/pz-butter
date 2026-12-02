@@ -1035,6 +1035,11 @@ public final class BootFast {
         } catch (Throwable t) { logoGuard.fail(t); }
     }
 
+    /** TISLogoState.render: true (skip the draw) while logoSkip is on. */
+    public static boolean logoDrawSkipped(Object state) {
+        try { return logoGuard.on && state instanceof zombie.gameStates.TISLogoState; } catch (Throwable t) { return false; }
+    }
+
     // ---- E9 packIndex ----
 
     /** The end offset of each page of one version-0 texture pack, kept in <cache>/packs/<pack>.idx (magic, version, size, mtime, entries). */

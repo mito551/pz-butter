@@ -43,6 +43,7 @@ final class DevTest {
         populationOffNoSpawn();
         weatherOffCallsNothing();
         stormAndHourSetOnce();
+        fogKindHoldsFog();
         hourOutOfRangeIgnored();
         weatherAppliedOnce();
         panParse();
@@ -621,10 +622,12 @@ final class DevTest {
 
     /** Records what apply() called, never touching the game. */
     static final class FakeWeather implements SceneWeather.Weather {
-        int storms, hours;
+        int storms, hours, fogs;
+        float lastFog = -1f;
         int lastHour = -99;
 
         public void storm() { storms++; }
+        public void fog(float v) { fogs++; lastFog = v; }
         public void setHour(int h) { hours++; lastHour = h; }
     }
 
@@ -644,6 +647,17 @@ final class DevTest {
         assert w.hours == 1 : w.hours;
         assert w.lastHour == 22 : w.lastHour;
         assert t.contains("storm") && t.contains("22") : t;
+        Settings.load(SelfTest.write("enabled=true\n"));
+        SceneDriver.resetForTest();
+    }
+
+    /** devWeather=fog holds the fog intensity at 1 once; storm is not triggered. */
+    static void fogKindHoldsFog() {
+        FakeWeather w = new FakeWeather();
+        String t = SceneWeather.apply("fog", 10, w);
+        assert w.fogs == 1 && w.lastFog == 1.0f : w.fogs + "," + w.lastFog;
+        assert w.storms == 0 : w.storms;
+        assert t.contains("fog") && t.contains("10") : t;
         Settings.load(SelfTest.write("enabled=true\n"));
         SceneDriver.resetForTest();
     }
