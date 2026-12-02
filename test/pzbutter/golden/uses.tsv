@@ -63,6 +63,8 @@ DeliveryPatches.Vsync	vsyncAdaptive
 DeliveryPatches.WorldEnter	reflexBoost
 DeliveryPatches.WorldExit	reflexBoost,qualityGovernor,slackWork
 DeliveryPatches.Composite	zombieFirstSightSprite
+DeliveryPatches.CompositeReset	zombieFirstSightSprite
+DeliveryPatches.CompositeBlend	devCompositeCensus
 DevPatches.GameLoadingUpdate	devAutoContinue
 DevPatches.IngameEnter	devScene
 DevPatches.IngameExit	devScene
@@ -311,6 +313,9 @@ StreamPatches.ChunkSave	spikeSpans
 StreamPatches.ChunkUpdate	chunkHandoffDivisor,chunkHandoffFrameBudgetUs,spikeSpans
 StreamPatches.DeferPointed	devRecalcDeferCheck
 StreamPatches.DeferWindow	devRecalcDeferCheck,handoffLinkDefer
+StreamPatches.PairWindow	handoffPairMemo,devPairMemoCheck
+StreamPatches.BorderWindow	handoffBorderBits,devBorderBitsCheck
+StreamPatches.BorderPrepare	handoffBorderBits,devBorderBitsCheck
 StreamPatches.HotSaveAncillary	hotsaveIntervalSec
 StreamPatches.HotSaveFullSave	hotsaveStaged,hotsaveSlack
 StreamPatches.HotSaveInit	hotsaveFlagIntervalSec
@@ -378,6 +383,8 @@ ZombiePatches.HotSimLevel	indexedHotLoops
 ZombiePatches.IsLocal	isLocalFast
 ZombiePatches.SceneCull	numberZombiesBlended,zombieLodFixed3d,zombieLodDynamic,zombieModelAddBudgetUs,entityTiming,zombieCullSortFast
 ZombiePatches.SceneCulled	zombieLodFixed3d,zombieLodDynamic,zombieModelAddBudgetUs
+ZombiePatches.ModelSlotCost	zombieLodPriced
+ZombiePatches.ModelDrawCost	zombieLodPriced
 ZombiePatches.SchedPost	entityTiming,animBonesParallel
 ZombiePatches.SchedStart	entityTiming,schedulerClassifyParallel
 ZombiePatches.SchedUpdate	entityTiming,zombieStatsFold

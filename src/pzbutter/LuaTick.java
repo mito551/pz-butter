@@ -129,6 +129,7 @@ final class LuaTick {
         slotCache.clear();
         fnBits.clear();
         slotFires = new long[0];
+        slotCalls = new int[0];
         scaledCalls = 0;
         lastEvent = null;
         lastSlot = -1;
@@ -194,6 +195,7 @@ final class LuaTick {
         if (fired >= 0) {
             if (fired >= slotFires.length) slotFires = Arrays.copyOf(slotFires, Math.max(fired + 1, eventNames.length));
             slotFires[fired]++;
+            if (slackOn) plan(fired, frame);
         }
         evBase[evTop] = callTop;
         evNext[evTop] = 0;
@@ -201,7 +203,13 @@ final class LuaTick {
     }
 
     static void eventExit() {
-        if (evTop > 0) evTop--;
+        if (evTop == 0) return;
+        evTop--;
+        int slot = evSlot[evTop];
+        if (slot >= 0) {
+            if (slot >= slotCalls.length) slotCalls = Arrays.copyOf(slotCalls, Math.max(slot + 1, eventNames.length));
+            slotCalls[slot] = evNext[evTop];
+        }
     }
 
     static boolean callEnter(Object fn, boolean alreadySkipped) {
@@ -319,6 +327,7 @@ final class LuaTick {
                 lastFire[i] = 0;
                 lastRunNs[i] = prevNs;
                 runs[i] = 0;
+                planned[i] = -1;
                 count++;
                 return i;
             }
@@ -336,6 +345,8 @@ final class LuaTick {
         lastFire = new long[cap];
         lastRunNs = new long[cap];
         runs = new int[cap];
+        long[] oldPlanned = planned;
+        planned = newPlanned(cap);
         for (int i = 0; i < cap; i++) tab[3 * i] = EMPTY;
         for (int j = 0; j < oldCap; j++) {
             long k = old[3 * j];
@@ -350,6 +361,7 @@ final class LuaTick {
             lastFire[i] = oldFire[j];
             lastRunNs[i] = oldNs[j];
             runs[i] = oldRuns[j];
+            planned[i] = oldPlanned[j];
         }
     }
 
@@ -376,7 +388,8 @@ final class LuaTick {
     /**
      * luaTickSlack (Plan 34 L-ADAPT): the frame's mod-Lua budget is the slack left before the cap when the first due handler asks (SlackWork.roomNs);
      * a due handler whose measured cost still fits is admitted and its cost booked, one that does not fit waits a frame (a stale one never waits).
-     * ponytail: admitted in call order, not cheapest first; a costly handler ahead of cheap ones can use the room, the staleness bound still holds.
+     * Before an event runs, plan() offers its due handlers to the gate cheapest first (water-filling over indivisible costs), so a costly
+     * handler early in the list cannot use the room of the cheap ones behind it. A handler the plan did not see asks at its call.
      */
     static final class Gate {
         private long frameNo = -1, spent, budget;
@@ -393,14 +406,55 @@ final class LuaTick {
     static final Gate gate = new Gate();
     static boolean slackOn;
 
+    // the plan per handler: frame << 1 | admitted (-1: never planned); calls per event slot at its last fire; sort scratch cost << 20 | handler
+    private static long[] planned = newPlanned(64);
+    private static int[] slotCalls = new int[0];
+    private static long[] order = new long[64];
+
+    private static long[] newPlanned(int n) {
+        long[] a = new long[n];
+        Arrays.fill(a, -1);
+        return a;
+    }
+
+    /** Offers the slot's due handlers to the gate, cheapest first; dueAt reads the answers. Stale and every-frame handlers need none. */
+    private static void plan(int slot, long frameNo) {
+        int n = slot < slotCalls.length ? slotCalls[slot] : 0;
+        if (order.length < n) order = new long[2 * n];
+        int m = 0;
+        for (int h = 0; h < n; h++) {
+            int i = find(key(slot, h), false);
+            if (i < 0 || every(flags[i], tab[3 * i + 2]) || stale(i) || !timeDue(i, frameNo)) continue;
+            order[m++] = Math.min(tab[3 * i + 2], 1L << 40) << 20 | h;
+        }
+        Arrays.sort(order, 0, m);
+        for (int k = 0; k < m; k++) {
+            int i = find(key(slot, (int) (order[k] & 0xFFFFF)), false);
+            planned[i] = frameNo << 1 | (gate.admit(frameNo, order[k] >>> 20) ? 1 : 0);
+        }
+    }
+
+    private static boolean fits(int i, long frameNo) {
+        long p = planned[i];
+        return p >>> 1 == frameNo ? (p & 1) != 0 : gate.admit(frameNo, tab[3 * i + 2]);
+    }
+
+    /** Due whatever the frames say: waited long enough in time, or waiting for input and there is some. */
+    private static boolean stale(int i) {
+        return prevNs - lastRunNs[i] >= maxStaleNs || (flags[i] & WAKE) != 0 && inputNow.getAsBoolean();
+    }
+
+    private static boolean timeDue(int i, long frameNo) {
+        return stagger ? frameNo >= dueFrame[i] : frameNo - tab[3 * i + 1] >= spacing();
+    }
+
     private static boolean dueAt(int i, long frameNo) {
         if (!every(flags[i], tab[3 * i + 2])) {
             int n = spacing();
-            // due whatever the frames say: waited long enough in time, or waiting for input and there is some
-            boolean stale = prevNs - lastRunNs[i] >= maxStaleNs || (flags[i] & WAKE) != 0 && inputNow.getAsBoolean();
+            boolean stale = stale(i);
+            if (!stale && !timeDue(i, frameNo)) return false;
+            if (slackOn && !stale && !fits(i, frameNo)) return false;   // kept due: asked again next frame
             if (stagger) {
-                if (!stale && frameNo < dueFrame[i]) return false;
-                if (slackOn && !stale && !gate.admit(frameNo, tab[3 * i + 2])) return false;   // kept due: asked again next frame
                 tab[3 * i + 1] = frameNo;
                 int window = Math.min(n / 2, maxStale - n);
                 long k = tab[3 * i];
@@ -408,8 +462,6 @@ final class LuaTick {
                 lastRunNs[i] = prevNs;
                 return true;
             }
-            if (!stale && frameNo - tab[3 * i + 1] < n) return false;
-            if (slackOn && !stale && !gate.admit(frameNo, tab[3 * i + 2])) return false;
         }
         tab[3 * i + 1] = frameNo;
         lastRunNs[i] = prevNs;

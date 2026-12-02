@@ -56,6 +56,7 @@ final class LightChecks {
         RenderPrewarm.init();
         PuddleVbo.init();
         FogPass.init();
+        FogMask.init();
         if (Settings.enabled) initHandles();
     }
 

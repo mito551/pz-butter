@@ -88,6 +88,7 @@ final class UiRetainTest {
         noCapNoGating();
         learnInvarianceExact();
         mismatchClears();
+        moveReplayChildren();
         childNeverQualifies();
         shiftAppliesToBoundsAndHash();
     }
@@ -1464,6 +1465,40 @@ final class UiRetainTest {
         e.setX(x);
         now[0] += 1_000_000L;
         rig.frame(e);
+    }
+
+    /** uiRetainedChildren: the window and each child learn on their own; a child that draws at a fixed place keeps rendering. */
+    static void moveReplayChildren() {
+        boolean m = UiRetain.moveReplay;
+        var c = UiRetain.clock;
+        long[] now = {1_000_000_000L};
+        UiRetain.moveReplay = true;
+        UiRetain.clock = () -> now[0];
+        try {
+            withChildren(new Rig(), rig -> {
+                zombie.ui.UIElement p = new zombie.ui.UIElement(), follows = new zombie.ui.UIElement(), pinned = new zombie.ui.UIElement();
+                p.AddChild(follows);
+                p.AddChild(pinned);
+                rig.bodies.put(p, () -> {
+                    quad(rig, p.getAbsoluteX(), p.getAbsoluteY(), 1);
+                    for (zombie.ui.UIElement k : p.getControls()) rig.render(k);
+                    quad(rig, p.getAbsoluteX() + 1, p.getAbsoluteY(), 1);
+                });
+                rig.bodies.put(follows, () -> quad(rig, follows.getAbsoluteX(), follows.getAbsoluteY(), 2));
+                rig.bodies.put(pinned, () -> quad(rig, 100, 100, 3));
+                p.setX(10.0);
+                rig.frame(p);
+                drag(rig, now, p, 30.0);   // everything fresh once: learns
+                assert rig.count(p) == 2 && rig.count(follows) == 2 && rig.count(pinned) == 2;
+                long moved = UiRetain.statMoved;
+                drag(rig, now, p, 50.0);
+                assert rig.count(p) == 2 && rig.count(follows) == 2 : "the window and the child that follows it are replayed shifted";
+                assert rig.count(pinned) == 3 : "a child that does not move with the window renders fresh";
+                assert UiRetain.statMoved == moved + 2;
+                float[] xs = rig.xs();
+                assert xs.length == 4 && xs[0] == 50f && xs[1] == 50f && xs[2] == 100f && xs[3] == 51f : java.util.Arrays.toString(xs);
+            });
+        } finally { UiRetain.moveReplay = m; UiRetain.clock = c; }
     }
 
     static void learnInvarianceExact() {

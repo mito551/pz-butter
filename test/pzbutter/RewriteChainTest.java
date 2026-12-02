@@ -75,7 +75,8 @@ final class RewriteChainTest {
     private static byte[] chain(String cls, byte[] cur, ClassLoader cl) {
         for (Rewrites.R r : Rewrites.forClass(cls)) {
             byte[] out = r.fn().apply(cur, cl);
-            assert out != null || !r.key().equals("handoffLinkDefer") : "handoffLinkDefer did not apply to " + cls;
+            assert out != null || !r.key().equals("handoffLinkDefer") && !r.key().equals("handoffPairMemo")
+                && !r.key().equals("separateEdgeBits") && !r.key().equals("handoffBorderBits") : r.key() + " did not apply to " + cls;
             if (out != null) {
                 assert FastTransform.verifyError(out, cl) == null : r.key() + "|" + cls;
                 cur = out;

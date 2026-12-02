@@ -405,11 +405,14 @@ public final class ZombieMemo {
 
     static final Guard edgeGuard = new Guard("separateEdgeCache");
 
-    /** Direct-mapped table of square-to-square "blocked" answers for one frame. Game thread only; a slot is valid only for its frame and its two squares. */
+    /**
+     * Direct-mapped table of square-to-square "blocked" answers. Game thread only; a slot is valid only for its two squares and its
+     * stamp: the frame, or with separateEdgeBits EdgeBits' change counter.
+     */
     static final class Edges {
         static final int SIZE = 4096;
         final Object[] a = new Object[SIZE], b = new Object[SIZE];
-        final long[] frame = new long[SIZE];
+        final long[] stamp = new long[SIZE];
         final boolean[] blocked = new boolean[SIZE];
     }
 

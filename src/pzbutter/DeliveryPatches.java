@@ -783,10 +783,29 @@ public final class DeliveryPatches {
         }
 
         @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
-        public static void exit() {
+        public static void exit(@Patch.This Object self) {
             long t0 = ZombieSight.t0;
             ZombieSight.t0 = 0;
-            if (t0 != 0 && ZombieSight.guard.on) ZombieSight.spent(System.nanoTime() - t0);
+            if (t0 != 0 && ZombieSight.guard.on) ZombieSight.done(self, System.nanoTime() - t0);
         }
+    }
+
+    // zombieFirstSightSprite: a reset model instance goes back to the pool, so what it wore is forgotten.
+    @Patch(className = "zombie.core.skinnedmodel.model.ModelInstance", methodName = "reset")
+    @Uses({"zombieFirstSightSprite"})
+    public static class CompositeReset {
+        @Patch.OnEnter
+        public static void enter(@Patch.This Object self) { ZombieSight.forget(self); }
+    }
+
+    // devCompositeCensus: both combine overloads match; only the command list one is counted.
+    @Patch(className = "zombie.core.textures.TextureCombiner", methodName = "combine")
+    @Uses({"devCompositeCensus"})
+    public static class CompositeBlend {
+        @Patch.OnEnter
+        public static void enter(@Patch.Argument(0) Object commands) { CompositeCensus.before(commands); }
+
+        @Patch.OnExit(suppress = Throwable.class)
+        public static void exit(@Patch.Return Object result) { CompositeCensus.after(result); }
     }
 }

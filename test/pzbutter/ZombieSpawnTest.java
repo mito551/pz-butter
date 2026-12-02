@@ -8,10 +8,14 @@ final class ZombieSpawnTest {
 
     static void run() throws Exception {
         queueing();
+        shellPool();
         budget();
         burst();
         lod();
+        lodPriced();
         sight();
+        sightPaced();
+        compositeRepeats();
         bodyModel();
         skinPalette();
         rewrite();
@@ -59,6 +63,55 @@ final class ZombieSpawnTest {
             ZombieSpawn.guard.on = on;
             ZombieSpawn.queue.clear();
             ZombieSpawn.firstNs = 0;
+        }
+    }
+
+    /** zombieSpawnShells: spare time fills the game's own reuse queue up to the target, never in the load window, in multiplayer or when off. */
+    static void shellPool() {
+        var was = new Object[] { ZombieSpawn.clock, ZombieSpawn.single, ZombieSpawn.pooled, ZombieSpawn.shellMaker };
+        boolean on = ZombieSpawn.guard.on;
+        int wasShells = ZombieSpawn.shells;
+        long wasFirst = ZombieSpawn.firstNs, wasLoad = ZombieSpawn.loadNs;
+        long[] now = { 10_000_000_000L };
+        int[] queue = { 0 };
+        boolean[] sp = { true };
+        try {
+            ZombieSpawn.guard.on = true;
+            ZombieSpawn.clock = () -> now[0];
+            ZombieSpawn.single = () -> sp[0];
+            ZombieSpawn.pooled = () -> queue[0];
+            ZombieSpawn.shellMaker = () -> queue[0]++;
+            ZombieSpawn.shells = 3;
+            ZombieSpawn.loadNs = 3_000_000_000L;
+            ZombieSpawn.firstNs = 0;
+            var p = ZombieSpawn.SHELLS;
+            assert !p.pending() : "no population update yet";
+            ZombieSpawn.firstNs = now[0] - 1_000_000_000L;
+            assert !p.pending() : "load window";
+            ZombieSpawn.firstNs = now[0] - 4_000_000_000L;
+            int made = 0;
+            while (p.pending() && made < 10) { p.runOne(); made++; }
+            assert made == 3 && queue[0] == 3 : "up to the target: " + made;
+            queue[0] = 1;
+            assert p.pending() : "refills after the game takes some";
+            assert p.maxWaitFrames() == Integer.MAX_VALUE : "never forced into a full frame";
+            sp[0] = false;
+            assert !p.pending() : "multiplayer";
+            sp[0] = true;
+            ZombieSpawn.guard.on = false;
+            assert !p.pending() : "off";
+            ZombieSpawn.guard.on = true;
+            ZombieSpawn.shells = 0;
+            assert !p.pending() : "no pool asked for";
+        } finally {
+            ZombieSpawn.clock = (java.util.function.LongSupplier) was[0];
+            ZombieSpawn.single = (java.util.function.BooleanSupplier) was[1];
+            ZombieSpawn.pooled = (java.util.function.IntSupplier) was[2];
+            ZombieSpawn.shellMaker = (Runnable) was[3];
+            ZombieSpawn.guard.on = on;
+            ZombieSpawn.shells = wasShells;
+            ZombieSpawn.firstNs = wasFirst;
+            ZombieSpawn.loadNs = wasLoad;
         }
     }
 
@@ -110,6 +163,47 @@ final class ZombieSpawnTest {
         assert lo.models(100) == 100 && lo.blended(4) == 4 : "level 0 is the minimum";
     }
 
+    /** One decision window of a machine where every modelled zombie really costs trueMs on top of otherMs; the price seen is seenMs. */
+    private static int priced(ZombieLod.Pricer p, int cap, double otherMs, double trueMs, double seenMs, int demand) {
+        int n = Math.min(cap, demand);
+        for (int f = 0; f < 60; f++) {
+            p.frame(otherMs + trueMs * n);
+            for (int i = 0; i < n; i++) p.cost((long) (seenMs * 1e6), true);
+        }
+        int next = p.decide(16.7, cap, 50);
+        return next < 0 ? cap : next;
+    }
+
+    static void lodPriced() {
+        var p = new ZombieLod.Pricer();
+        assert p.decide(16.7, 510, 50) == -1 : "nothing measured: no price";
+        // 10 ms of other work, 0.05 ms a model, budget 16.7 x 0.9 = 15.03 ms: room for 100 models
+        int cap = 510;
+        for (int s = 0; s < 12; s++) cap = priced(p, cap, 10, 0.05, 0.05, 400);
+        assert Math.abs(cap - 100) <= 3 : "converges on what the frame can pay: " + cap;
+        // the render thread makes each model cost 2.5 times the price seen: still settles, at the true room (40, held at the minimum 50)
+        cap = 510;
+        int prev = 0;
+        for (int s = 0; s < 30; s++) { prev = cap; cap = priced(p, cap, 10, 0.125, 0.05, 400); }
+        assert Math.abs(cap - prev) <= 2 && cap <= 55 : "no oscillation with an under-seen price: " + prev + " then " + cap;
+        for (int s = 0; s < 12; s++) cap = priced(p, cap, 2, 0.01, 0.01, 400);
+        assert cap == 510 : "plenty of room: the game's own limit: " + cap;
+
+        // per-zombie hysteresis: a zombie that has its model keeps it a little past the cap
+        ZombieLod.resetForTest();
+        try {
+            ZombieLod.capGuard.on = true;
+            ZombieLod.cap = 40;
+            ZombieLod.band = 5;
+            ZombieLod.beginCull(0);
+            for (int i = 0; i < 40; i++) assert !ZombieLod.decide(false, false);
+            assert !ZombieLod.decide(false, true) : "rank 40, has its model: keeps it";
+            assert ZombieLod.decide(false, false) : "rank 41, new: culled";
+            for (int i = 42; i < 45; i++) ZombieLod.decide(false, true);
+            assert ZombieLod.decide(false, true) : "past the band: culled";
+        } finally { ZombieLod.resetForTest(); }
+    }
+
     static void sight() {
         boolean on = ZombieSight.guard.on;
         long[] now = { 1_000_000_000L }, frame = { 1 };
@@ -136,6 +230,59 @@ final class ZombieSpawnTest {
             ZombieSight.guard.on = false;
             assert !ZombieSight.hold(z[5]) : "off is stock";
         } finally { ZombieSight.clock = c; ZombieSight.frameNo = f; ZombieSight.guard.on = on; ZombieSight.waiting.clear(); }
+    }
+
+    /** A horde met in one frame is granted at an even rate before its deadline; a model already clothed once never waits. */
+    static void sightPaced() {
+        boolean on = ZombieSight.guard.on;
+        long[] now = { 1_000_000_000L }, frame = { 100 };
+        var c = ZombieSight.clock; var f = ZombieSight.frameNo; var m = ZombieSight.modelOf;
+        var models = new java.util.IdentityHashMap<Object, Object>();
+        try {
+            ZombieSight.guard.on = true;
+            ZombieSight.clock = () -> now[0];
+            ZombieSight.frameNo = () -> frame[0];
+            ZombieSight.modelOf = models::get;
+            ZombieSight.reset();
+            ZombieSight.budgetNs = 600_000; ZombieSight.maxWaitNs = 100_000_000L;
+            var pending = new java.util.ArrayList<Object>();
+            for (int i = 0; i < 40; i++) pending.add(new Object());
+            long start = now[0];
+            int worst = 0, frames = 0;
+            while (!pending.isEmpty() && frames < 40) {
+                frames++; frame[0]++; now[0] += 10_000_000L;
+                int granted = 0;
+                for (var it = pending.iterator(); it.hasNext(); ) {
+                    Object z = it.next();
+                    if (!ZombieSight.hold(z)) { granted++; ZombieSight.spent(1_000_000); it.remove(); }
+                }
+                worst = Math.max(worst, granted);
+            }
+            assert pending.isEmpty() && now[0] - start <= 120_000_000L : "all within the wait and a frame: " + (now[0] - start) / 1_000_000 + " ms";
+            assert worst <= 6 : "even rate, no deadline burst: " + worst;
+
+            Object model = new Object(), first = new Object(), rebuilt = new Object(), other = new Object();
+            models.put(first, model); models.put(rebuilt, model);
+            frame[0]++; now[0] += 10_000_000L;
+            assert !ZombieSight.hold(first);
+            ZombieSight.done(first, 700_000);
+            assert !ZombieSight.hold(rebuilt) : "this model was drawn clothed: no wait";
+            assert ZombieSight.hold(other) : "an unseen model still waits";
+            ZombieSight.forget(model);
+            assert ZombieSight.hold(rebuilt) : "a reset model is new again";
+        } finally { ZombieSight.clock = c; ZombieSight.frameNo = f; ZombieSight.modelOf = m; ZombieSight.guard.on = on; ZombieSight.reset(); }
+    }
+
+    /** devCompositeCensus counts exact repeats only: a blend with a random value never counts as one. */
+    static void compositeRepeats() {
+        CompositeCensus.reset();
+        CompositeCensus.note("shirt|0,0;", false);
+        CompositeCensus.note("shirt|0,0;", false);
+        CompositeCensus.note("coat|0,0;", false);
+        CompositeCensus.note("dirty|r=0.0:1.0;", true);
+        CompositeCensus.note("dirty|r=0.0:1.0;", true);
+        assert CompositeCensus.blends == 5 && CompositeCensus.repeats == 1 && CompositeCensus.random == 2 : CompositeCensus.line();
+        CompositeCensus.reset();
     }
 
     static byte[] res(String cls) throws Exception {

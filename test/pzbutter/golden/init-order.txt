@@ -78,6 +78,7 @@ LuaFastCall
 LuaIndex
 ZombieSpawn
 ZombieSight
+CompositeCensus
 BodyModel
 SkinPalette
 GpuPatches
@@ -130,6 +131,9 @@ MpClientPatches.initDropItems
 StreamPatches
 RecalcMemo
 RecalcDefer
+PairMemo
+EdgeBits
+BorderBits
 CameraPatches
 DriveTrace
 ClockPatches

@@ -29,6 +29,10 @@ final class WeatherTest {
         fogScaleClamp();
         fogFallbackLatched();
         fogRewrite();
+        fogMaskMatchesStock();
+        fogMaskRefreshes();
+        fogMaskRewrite();
+        fogInPlaceRules();
         rewrites();
     }
 
@@ -257,6 +261,54 @@ final class WeatherTest {
         } catch (Exception e) {
             throw new AssertionError(e);
         }
+    }
+
+    static void fogMaskMatchesStock() {
+        FogMask.reset();
+        Object map = new Object();
+        FogMask.Source world = (m, x, y, z) -> Math.floorMod(x * 31 + y * 17 + z, 5) < 2;
+        for (int pass = 0; pass < 2; pass++)   // the second pass answers from the words
+            for (int z = -2; z <= 3; z++) for (int x = -20; x < 40; x++) for (int y = -20; y < 40; y++)
+                assert FogMask.cached(map, x, y, z, 1, world) == world.covers(map, x, y, z) : x + "," + y + "," + z + " pass " + pass;
+        Object other = new Object();
+        assert !FogMask.cached(other, 0, 0, 0, 1, (m, x, y, z) -> false) && FogMask.cached(other, 0, 0, 0, 1, (m, x, y, z) -> true) == false : "another chunk map does not read this one's words";
+    }
+
+    static void fogMaskRefreshes() {
+        FogMask.reset();
+        FogMask.frames = 30;
+        Object map = new Object();
+        boolean[] open = {true};
+        FogMask.Source world = (m, x, y, z) -> open[0];
+        assert FogMask.cached(map, 9, 9, 1, 100, world);
+        open[0] = false;
+        assert FogMask.cached(map, 9, 9, 1, 129, world) : "29 frames old: kept";
+        assert !FogMask.cached(map, 9, 9, 1, 130, world) : "30 frames old: asked again";
+        open[0] = true;
+        FogMask.forget(1, 1, 0);   // clearCachedSquares(0) clears levels 0 and 1
+        assert FogMask.cached(map, 9, 9, 1, 131, world) : "a cleared level pair is asked again";
+        open[0] = false;
+        FogMask.forget(1, 1, 2);
+        assert FogMask.cached(map, 9, 9, 1, 132, world) : "another pair leaves it";
+        FogMask.reset();
+    }
+
+    static void fogMaskRewrite() {
+        var cl = ClassLoader.getSystemClassLoader();
+        byte[] f = BakeRewrites.fogMask(FastTest.bytes("zombie/iso/weather/fog/ImprovedFog.class"), cl);
+        assert f != null : "the span is not found exactly once";
+        assert ZombieMemoTest.verified(f) : "the rewritten renderRowsBehind does not verify";
+        byte[] c = BakeRewrites.fogMaskClear(FastTest.bytes("zombie/iso/fboRenderChunk/FBORenderLevels.class"), cl);
+        assert c != null && ZombieMemoTest.verified(c) : "fogMaskClear";
+        assert BakeRewrites.fogMask(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null;
+    }
+
+    static void fogInPlaceRules() {
+        int tex = 0x1702, buffer = 0x8D41;
+        assert FogPass.inPlaceRefusal(0, 0, tex, tex, 0) == null;
+        assert FogPass.inPlaceRefusal(960, 0, tex, tex, 0) != null : "a second player's viewport";
+        assert FogPass.inPlaceRefusal(0, 0, buffer, tex, 0) != null && FogPass.inPlaceRefusal(0, 0, tex, buffer, 0) != null;
+        assert FogPass.inPlaceRefusal(0, 0, tex, tex, 0x884E) != null : "GL_COMPARE_REF_TO_TEXTURE";
     }
 
     static void rewrites() {

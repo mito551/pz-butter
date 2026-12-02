@@ -197,6 +197,47 @@ public final class ZombiePatches {
         public static void exit(@Patch.This Object self) { ZombiePatches.onCulledExit(self); }
     }
 
+    // ---- zombieLodPriced: what one modelled zombie costs a frame on the game thread ----
+
+    /** Game thread only: the start of the model work being timed (0: none). Neither method calls itself or the other. */
+    public static long modelT0;
+
+    // the advice below is inlined into game classes: it may call only these public methods, which do the checks
+    public static void modelStart(Object zombie) {
+        modelT0 = ZombieLod.pricedOn && zombie instanceof zombie.characters.IsoZombie && Threads.main() ? System.nanoTime() : 0;
+    }
+
+    public static void modelEnd(boolean counted) {
+        long t0 = modelT0;
+        if (t0 == 0 || !Threads.main()) return;
+        modelT0 = 0;
+        ZombieLod.modelCost(System.nanoTime() - t0, counted);
+    }
+
+    @Patch(className = "zombie.characters.IsoGameCharacter", methodName = "updateModelSlot")
+    @Uses({"zombieLodPriced"})
+    public static class ModelSlotCost {
+        @Patch.OnEnter
+        public static void enter(@Patch.This Object self) { ZombiePatches.modelStart(self); }
+
+        @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
+        public static void exit() { ZombiePatches.modelEnd(true); }
+    }
+
+    @Patch(className = "zombie.core.skinnedmodel.model.ModelSlotRenderData", methodName = "init")
+    @Uses({"zombieLodPriced"})
+    public static class ModelDrawCost {
+        @Patch.OnEnter
+        public static void enter(@Patch.Argument(0) Object slot) { ZombiePatches.modelStart(ZombiePatches.modelOwner(slot)); }
+
+        @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
+        public static void exit() { ZombiePatches.modelEnd(false); }
+    }
+
+    public static Object modelOwner(Object slot) {
+        return slot instanceof zombie.core.skinnedmodel.ModelManager.ModelSlot s ? s.character : null;
+    }
+
     // ---- zombieSimLodTiles, zombieSimLodSteps: one more update tier ----
 
     /**
@@ -907,12 +948,16 @@ public final class ZombiePatches {
         if (!ZombieMemo.edgeGuard.on || a == null || b == null) return a.isBlockedTo(b);
         try {
             if (!Threads.main()) return a.isBlockedTo(b);
-            long frame = zombie.MovingObjectUpdateScheduler.instance.getFrameCounter();
+            // separateEdgeBits: the stamp is the change counter, so an answer outlives the frame; read before the grid is asked
+            boolean keep = EdgeBits.keeping();
+            long stamp = keep ? EdgeBits.epoch() : zombie.MovingObjectUpdateScheduler.instance.getFrameCounter();
             ZombieMemo.Edges e = ZombieMemo.EDGES;
             int i = ZombieMemo.edgeSlot(a.getX(), a.getY(), a.getZ(), b.getX(), b.getY(), b.getZ());
-            if (e.frame[i] == frame && e.a[i] == a && e.b[i] == b) return e.blocked[i];
+            boolean hit = e.stamp[i] == stamp && e.a[i] == a && e.b[i] == b;
+            if (hit && !(keep && EdgeBits.checking())) return e.blocked[i];
             boolean r = a.isBlockedTo(b);
-            e.frame[i] = frame; e.a[i] = a; e.b[i] = b; e.blocked[i] = r;
+            if (hit) EdgeBits.compared(r != e.blocked[i]);
+            e.stamp[i] = stamp; e.a[i] = a; e.b[i] = b; e.blocked[i] = r;
             return r;
         } catch (Throwable t) { ZombieMemo.edgeGuard.fail(t); return a.isBlockedTo(b); }
     }
