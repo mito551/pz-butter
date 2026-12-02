@@ -17,6 +17,7 @@ final class JvmJsonTest {
         jsonHeapPlayerEditKept();
         jsonUnchangedNoWrite();
         jsonAtomicBackupOnce();
+        jsonRenameRefusedWritesInPlace();
         jsonMissingFileNoop();
         jsonCorruptNoop();
     }
@@ -86,6 +87,18 @@ final class JvmJsonTest {
         assert Files.readString(bak).equals(BASE) : "backup written once";
         assert Files.readString(f).equals(BASE) : "undone";
         assert !Files.exists(f.resolveSibling(f.getFileName() + ".pzbutter.tmp")) : "temp gone";
+    }
+
+    static void jsonRenameRefusedWritesInPlace() throws Exception {
+        Path dir = Files.createTempDirectory("pzb-json"), f = dir.resolve("ProjectZomboid64.json");
+        Files.writeString(f, BASE);
+        JvmJson.Mover saved = JvmJson.mover;
+        JvmJson.mover = (from, to) -> { throw new java.nio.file.AccessDeniedException(to.toString()); };
+        try { JvmJson.writeAtomic(f, "new"); }
+        finally { JvmJson.mover = saved; }
+        assert Files.readString(f).equals("new") : "written in place when the rename is refused";
+        assert !Files.exists(dir.resolve("ProjectZomboid64.json.pzbutter.tmp")) : "temp file removed";
+        assert Files.readString(dir.resolve("ProjectZomboid64.json.pzbutter.bak")).equals(BASE) : "backup kept";
     }
 
     static void jsonMissingFileNoop() {
