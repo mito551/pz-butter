@@ -10,14 +10,14 @@ final class GpuMipsTest {
         // premultiply: the game's performPreMultipliedAlpha rounding (c*a)/255, floor
         byte[] one = texel(200, 100, 50, 128);
         byte[] pre = GpuMips.reference(one, 1, 1, 1)[0];
-        check(pre[0] == 100 && pre[1] == 50 && pre[2] == 25 && pre[3] == 128, "premultiplied base level");
+        check(pre[0] == 100 && pre[1] == 50 && pre[2] == 25 && (pre[3] & 255) == 128, "premultiplied base level");
 
         // 2x2: one opaque red texel, three transparent -> mip 1 texel (64, 0, 0, 255): max alpha, premultiplied colour averaged
         byte[] two = new byte[2 * 2 * 4];
         put(two, 0, 255, 0, 0, 255);   // opaque red
         byte[][] chain = GpuMips.reference(two, 2, 2, 2);
         byte[] m1 = chain[1];
-        check(m1.length == 4 && m1[0] == 64 && m1[1] == 0 && m1[2] == 0 && m1[3] == 255, "2x2 mip 1");
+        check(m1.length == 4 && m1[0] == 64 && m1[1] == 0 && m1[2] == 0 && (m1[3] & 255) == 255, "2x2 mip 1");
 
         // 16x16, columns 0-11 opaque, 12-15 transparent; each mip is built from the one above it
         byte[] grid = new byte[16 * 16 * 4];
