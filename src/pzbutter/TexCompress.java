@@ -457,7 +457,7 @@ public final class TexCompress {
         } catch (Throwable t) { gpuOn = false; guard.fail(t); }
         if (stock && mipsCurrent != null && level == 0 && pixels != null && internalFormat == 6408 && format == 6408 && type == 5121) try {
             TexDiskCache.upload(gl, target, level, internalFormat, w, h, border, format, type, pixels);   // level 0 goes up the usual way
-            ImageData d = (ImageData) mipsCurrent;
+            zombie.core.textures.ImageData d = (zombie.core.textures.ImageData) mipsCurrent;
             if (GpuMips.build(d, mipsTexture, d.getMipMapCount(), w, h, Settings.flag("devTexMipsGpuCheck"))) stock = false;
             else mipsCurrent = null;   // the card could not build: the stock level calls run (the stubs hold zeros)
         } catch (Throwable t) { mipsCurrent = null; guard.fail(t); }
