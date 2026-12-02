@@ -7,6 +7,7 @@ import shelf.perf.CheckGate;
 public class WeaveTest {
     public static void main(String[] args) throws Throwable {
         rule();
+        cull();
         weaves();
         System.out.println("WeaveTest ok");
     }
@@ -22,11 +23,20 @@ public class WeaveTest {
         assert !CheckGate.skip() && CheckGate.ran == was + 1 : "the backstop runs it after 2 s";
     }
 
+    /** The size-over-distance test: a piece 10 cm wide at 20 m is 0.005; at threshold 0.004 it stays, at 0.006 it goes. Off by default. */
+    static void cull() throws Throwable {
+        assert shelf.perf.CullGate.THRESHOLD == 0f : "held: no threshold property, no drops";
+        assert !shelf.perf.CullGate.tooSmallForTest(0.004f, 20, 0, 0, 0.1f, 0, 0);
+        assert shelf.perf.CullGate.tooSmallForTest(0.006f, 20, 0, 0, 0.1f, 0, 0);
+        assert shelf.perf.CullGate.drop(new Object(), new org.joml.Matrix4f()) == -1 : "off: the add runs";
+    }
+
     static void weaves() throws Throwable {
         java.lang.reflect.Field g = Class.forName("me.zed_0xff.zombie_buddy.Loader").getDeclaredField("g_instrumentation");
         g.setAccessible(true);
         g.set(null, net.bytebuddy.agent.ByteBuddyAgent.install());
-        Class.forName("shelfcontents.Tracker", false, WeaveTest.class.getClassLoader());
+        for (String c : new String[]{"shelfcontents.Tracker", "shelfcontents.Draw", "viewpoint.render.ModelDraws"})
+            Class.forName(c, false, WeaveTest.class.getClassLoader());
         PrintStream out = System.out, err = System.err;
         ByteArrayOutputStream buf = new ByteArrayOutputStream();
         PrintStream cap = new PrintStream(buf, true);
@@ -35,7 +45,8 @@ public class WeaveTest {
         try { me.zed_0xff.zombie_buddy.PatchEngine.applyPatches("shelf.perf", WeaveTest.class.getClassLoader()); }
         finally { System.setOut(out); System.setErr(err); }
         String log = buf.toString();
-        assert !log.contains("ERROR") && !log.contains("Exception") && log.contains("Transformed: shelfcontents.Tracker") : log;
+        assert !log.contains("ERROR") && !log.contains("Exception") && log.contains("Transformed: shelfcontents.Tracker")
+            && log.contains("Transformed: shelfcontents.Draw") && log.contains("Transformed: viewpoint.render.ModelDraws") : log;
         // both target methods exist with no arguments the advice depends on
         Class<?> t = Class.forName("shelfcontents.Tracker", false, WeaveTest.class.getClassLoader());
         assert java.util.Arrays.stream(t.getDeclaredMethods()).filter(m -> m.getName().equals("check") || m.getName().equals("scan")).count() == 2;
