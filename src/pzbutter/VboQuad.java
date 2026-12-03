@@ -38,7 +38,7 @@ public final class VboQuad {
 
         static {
             try {
-                var l = MethodHandles.privateLookupIn(VBORenderer.class, MethodHandles.lookup());
+                var l = Game.lookup(VBORenderer.class);
                 ELEMENTS = l.findVarHandle(VBORenderer.class, "elements", ByteBuffer.class);
                 INDICES = l.findVarHandle(VBORenderer.class, "indices", ByteBuffer.class);
                 SIZE = l.findVarHandle(VBORenderer.class, "elementSize", int.class);
@@ -50,7 +50,7 @@ public final class VboQuad {
                 DY = l.findVarHandle(VBORenderer.class, "dy", float.class);
                 DZ = l.findVarHandle(VBORenderer.class, "dz", float.class);
                 Class<?> run = Class.forName("zombie.core.opengl.VBORenderer$Run", false, VBORenderer.class.getClassLoader());
-                var r = MethodHandles.privateLookupIn(run, MethodHandles.lookup());
+                var r = Game.lookup(run);
                 MODE = r.findVarHandle(run, "mode", int.class);
                 VERTICES = r.findVarHandle(run, "vertexCount", int.class);
                 RUN = l.findVirtual(VBORenderer.class, "currentRun", MethodType.methodType(run)).asType(MethodType.methodType(Object.class, VBORenderer.class));

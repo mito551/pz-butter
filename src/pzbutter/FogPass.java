@@ -91,7 +91,7 @@ public final class FogPass {
         bound = true;
         try {
             var c = zombie.iso.weather.fog.ImprovedFogDrawer.class;
-            var lk = MethodHandles.privateLookupIn(c, MethodHandles.lookup());
+            var lk = Game.lookup(c);
             F_BUF = h(lk, c, "rectangleBuffer", ByteBuffer.class);
             Class<?> f = float.class;
             F_SCREEN1 = h(lk, c, "screenInfo1", f); F_SCREEN2 = h(lk, c, "screenInfo2", f); F_SCREEN3 = h(lk, c, "screenInfo3", f);

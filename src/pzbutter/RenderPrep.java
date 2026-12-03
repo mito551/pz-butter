@@ -109,13 +109,13 @@ public final class RenderPrep {
 
     private static void bind() {
         try {
-            var vp = MethodHandles.privateLookupIn(zombie.vispoly.VisibilityPolygon2.class, MethodHandles.lookup());
+            var vp = Game.lookup(zombie.vispoly.VisibilityPolygon2.class);
             var dc = Class.forName("zombie.vispoly.VisibilityPolygon2$Drawer");
             drawers = vp.findVarHandle(zombie.vispoly.VisibilityPolygon2.class, "drawers", dc.arrayType().arrayType());
-            var dl = MethodHandles.privateLookupIn(dc, MethodHandles.lookup());
+            var dl = Game.lookup(dc);
             calc = dl.findVirtual(dc, "calculateVisibilityPolygon", MethodType.methodType(void.class, int.class)).asType(MethodType.methodType(void.class, Object.class, int.class));
             dirty = dl.findVarHandle(dc, "clipperPolygonsDirty", boolean.class);
-            var cl = MethodHandles.privateLookupIn(zombie.iso.IsoChunk.class, MethodHandles.lookup());
+            var cl = Game.lookup(zombie.iso.IsoChunk.class);
             chunkLevels = cl.findVarHandle(zombie.iso.IsoChunk.class, "renderLevels", zombie.iso.fboRenderChunk.FBORenderLevels[].class);
             offScreen = new zombie.iso.fboRenderChunk.FBORenderLevels(0, null);
             bound = true;
@@ -245,7 +245,7 @@ public final class RenderPrep {
     private static Grid grid() throws Throwable {
         if (gCells == null) {
             var oc = zombie.iso.fboRenderChunk.FBORenderOcclusion.class;
-            var lk = MethodHandles.privateLookupIn(oc, MethodHandles.lookup());
+            var lk = Game.lookup(oc);
             gX1 = lk.findVarHandle(oc, "occludedGridX1", int.class);
             gY1 = lk.findVarHandle(oc, "occludedGridY1", int.class);
             gX2 = lk.findVarHandle(oc, "occludedGridX2", int.class);
@@ -431,7 +431,7 @@ public final class RenderPrep {
             if (!charOn || charBroken || FrameBatch.width() <= 1 || !charApplied()) return;
             if (zombie.core.PerformanceSettings.fboRenderChunk == false || zombie.network.GameServer.server || zombie.iso.fboRenderChunk.FBORenderCell.instance.renderDebugChunkState) return;
             if (!charBound) {
-                var cl = MethodHandles.privateLookupIn(zombie.iso.fboRenderChunk.FBORenderCell.class, MethodHandles.lookup());
+                var cl = Game.lookup(zombie.iso.fboRenderChunk.FBORenderCell.class);
                 shouldRender = cl.findVirtual(zombie.iso.fboRenderChunk.FBORenderCell.class, "shouldRenderSquare", MethodType.methodType(boolean.class, zombie.iso.IsoGridSquare.class))
                     .asType(MethodType.methodType(boolean.class, zombie.iso.fboRenderChunk.FBORenderCell.class, zombie.iso.IsoGridSquare.class));
                 charBound = true;

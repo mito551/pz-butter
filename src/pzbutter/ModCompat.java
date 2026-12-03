@@ -303,7 +303,7 @@ final class ModCompat {
     static List<Path> jarList() {
         try {
             Class<?> loader = Class.forName("me.zed_0xff.zombie_buddy.Loader", false, ModCompat.class.getClassLoader());
-            VarHandle status = MethodHandles.privateLookupIn(loader, MethodHandles.lookup()).findStaticVarHandle(loader, "g_jarLoadStatus", Map.class);
+            VarHandle status = Game.lookup(loader).findStaticVarHandle(loader, "g_jarLoadStatus", Map.class);
             return jarsFrom((Map<?, ?>) status.get(), ownJar());
         } catch (Throwable t) {
             Log.say("modCompat: no ZombieBuddy jar list");
@@ -325,7 +325,7 @@ final class ModCompat {
         for (Object s : states) {
             if (s == null) continue;
             if (decision == null) {
-                MethodHandles.Lookup l = MethodHandles.privateLookupIn(s.getClass(), MethodHandles.lookup());
+                MethodHandles.Lookup l = Game.lookup(s.getClass());
                 decision = l.findVirtual(s.getClass(), "decision", MethodType.methodType(Boolean.class));
                 jarPath = l.findVirtual(s.getClass(), "jarPath", MethodType.methodType(Path.class));
             }

@@ -16,6 +16,7 @@ mapfile -t SRC < <(find "$HERE/src" -name '*.java')
 "$JDK/bin/javac" --release 25 -cp "$CP" -d "$B/test-classes" "${SRC[@]}" $(find "$HERE/test" -name '*.java')
 # Plan 38b D2: @Guarded methods get their guard check and catch-all woven in, in both outputs (tests run what ships)
 "$JDK/bin/java" "$HERE/tools/GuardWeave.java" "$CP" "$B/classes" "$B/test-classes"
+"$JDK/bin/java" "$HERE/tools/Footprints.java" --selftest   # Plan 38b F1 (the full table: tools/footprints.sh, offline)
 mkdir -p "$B/classes/pzbutter" "$B/test-classes/pzbutter"
 cp "$HERE"/src/pzbutter/workers-*.txt "$B/classes/pzbutter/"
 cp "$HERE"/src/pzbutter/workers-*.txt "$B/test-classes/pzbutter/"

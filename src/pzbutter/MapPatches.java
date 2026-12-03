@@ -144,7 +144,7 @@ public final class MapPatches {
                 x1 = Game.field(c, "changeX1", int.class); x2 = Game.field(c, "changeX2", int.class);
                 y1 = Game.field(c, "changeY1", int.class); y2 = Game.field(c, "changeY2", int.class);
                 visited = Game.field(c, "visited", byte[].class);
-                flags = MethodHandles.privateLookupIn(c, MethodHandles.lookup())
+                flags = Game.lookup(c)
                     .findStatic(c, "getFlags", MethodType.methodType(int.class, int.class, int.class, byte[].class));
             }
             if (changed == null || x1 == null || x2 == null || y1 == null || y2 == null || visited == null) return null;

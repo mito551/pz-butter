@@ -32,7 +32,7 @@ public final class ChunkSlack {
 
     private static MethodHandle update() {
         try {
-            var l = MethodHandles.privateLookupIn(zombie.iso.IsoChunkMap.class, MethodHandles.lookup());
+            var l = Game.lookup(zombie.iso.IsoChunkMap.class);
             return l.findVirtual(zombie.iso.IsoChunkMap.class, "updateInternal", MethodType.methodType(void.class));
         } catch (Throwable t) {
             return null;

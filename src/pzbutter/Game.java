@@ -29,7 +29,8 @@ final class Game {
         catch (Throwable t) { return missing(owner, name, t); }
     }
 
-    private static MethodHandles.Lookup lookup(Class<?> owner) throws IllegalAccessException {
+    /** The private lookup every PZ Butter class uses for a game class (one place for the unnamed-module rule). */
+    static MethodHandles.Lookup lookup(Class<?> owner) throws IllegalAccessException {
         return MethodHandles.privateLookupIn(owner, MethodHandles.lookup());
     }
 

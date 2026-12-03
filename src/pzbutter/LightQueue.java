@@ -160,7 +160,7 @@ final class LightQueue {
     /** FBORenderCell.updateChunkLevelLighting (private), for the flush. */
     static boolean refreshLevel(int p, zombie.iso.IsoChunk c, int level) throws Throwable {
         if (levelRefresh == null) {
-            var lk = MethodHandles.privateLookupIn(zombie.iso.fboRenderChunk.FBORenderCell.class, MethodHandles.lookup());
+            var lk = Game.lookup(zombie.iso.fboRenderChunk.FBORenderCell.class);
             levelRefresh = lk.findVirtual(zombie.iso.fboRenderChunk.FBORenderCell.class, "updateChunkLevelLighting",
                 MethodType.methodType(boolean.class, int.class, zombie.iso.IsoChunk.class, int.class));
         }

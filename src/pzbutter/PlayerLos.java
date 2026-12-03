@@ -191,11 +191,11 @@ public final class PlayerLos {
         private final VarHandle vis, tick, pidx, counter;
 
         Real() throws ReflectiveOperationException {
-            MethodHandles.Lookup l = MethodHandles.privateLookupIn(zombie.iso.LightingJNI.JNILighting.class, MethodHandles.lookup());
+            MethodHandles.Lookup l = Game.lookup(zombie.iso.LightingJNI.JNILighting.class);
             vis = l.findVarHandle(zombie.iso.LightingJNI.JNILighting.class, "vis", byte.class);
             tick = l.findVarHandle(zombie.iso.LightingJNI.JNILighting.class, "updateTick", int.class);
             pidx = l.findVarHandle(zombie.iso.LightingJNI.JNILighting.class, "playerIndex", int.class);
-            counter = MethodHandles.privateLookupIn(zombie.iso.LightingJNI.class, MethodHandles.lookup())
+            counter = Game.lookup(zombie.iso.LightingJNI.class)
                 .findStaticVarHandle(zombie.iso.LightingJNI.class, "updateCounter", int[].class);
         }
 

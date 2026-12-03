@@ -60,8 +60,8 @@ public final class SkinPre {
         Real() throws ReflectiveOperationException {
             Class<?> ap = zombie.core.skinnedmodel.animation.AnimationPlayer.class;
             Class<?> std = Class.forName("zombie.core.skinnedmodel.animation.AnimationPlayer$SkinTransformData", false, ap.getClassLoader());
-            head = MethodHandles.privateLookupIn(ap, MethodHandles.lookup()).findVarHandle(ap, "skinTransformDataPool", std);
-            MethodHandles.Lookup l = MethodHandles.privateLookupIn(std, MethodHandles.lookup());
+            head = Game.lookup(ap).findVarHandle(ap, "skinTransformDataPool", std);
+            MethodHandles.Lookup l = Game.lookup(std);
             next = l.findVarHandle(std, "next", std);
             skinnedTo = l.findVarHandle(std, "skinnedTo", zombie.core.skinnedmodel.model.SkinningData.class);
         }

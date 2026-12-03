@@ -185,7 +185,7 @@ public final class ZombieSpawn {
     private static void create(Item it) {
         try {
             if (standingH == null) {
-                var l = java.lang.invoke.MethodHandles.privateLookupIn(zombie.popman.ZombiePopulationManager.class, java.lang.invoke.MethodHandles.lookup());
+                var l = Game.lookup(zombie.popman.ZombiePopulationManager.class);
                 standingH = l.findVirtual(zombie.popman.ZombiePopulationManager.class, "addZombieStanding", java.lang.invoke.MethodType.methodType(void.class, float.class, float.class, float.class, zombie.iso.IsoDirections.class, int.class, zombie.popman.ZombieStateFlags.class, int.class));
                 movingH = l.findVirtual(zombie.popman.ZombiePopulationManager.class, "addZombieMoving", java.lang.invoke.MethodType.methodType(void.class, float.class, float.class, float.class, zombie.iso.IsoDirections.class, int.class, zombie.popman.ZombieStateFlags.class, int.class, int.class, int.class));
             }

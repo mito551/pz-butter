@@ -139,7 +139,7 @@ public final class Scratch {
             if (h == null) {
                 Class<?> owner = Class.forName(e.owner.replace('/', '.'), false, loader);
                 Class<?> type = MethodType.fromMethodDescriptorString("()" + e.desc, loader).returnType();
-                e.handle = h = MethodHandles.privateLookupIn(owner, MethodHandles.lookup()).findStaticVarHandle(owner, e.field, type);
+                e.handle = h = Game.lookup(owner).findStaticVarHandle(owner, e.field, type);
             }
             Object o = h.get();
             if (o != null) e.original = o;   // null during a class-init cycle: ask again next time
@@ -171,7 +171,7 @@ public final class Scratch {
                 String desc = e.desc;
                 String typeName = desc.startsWith("L") && desc.endsWith(";") ? desc.substring(1, desc.length() - 1) : desc;
                 Class<?> owner = Class.forName(typeName.replace('/', '.'), false, Scratch.loader);
-                MethodHandles.Lookup priv = MethodHandles.privateLookupIn(owner, MethodHandles.lookup());
+                MethodHandles.Lookup priv = Game.lookup(owner);
                 e.ctor = priv.findConstructor(owner, MethodType.methodType(void.class));
                 if (e.init != null) e.initHandle = priv.findVirtual(owner, e.init, MethodType.methodType(void.class));
             }

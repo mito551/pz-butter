@@ -197,14 +197,14 @@ public final class PuddleCache {
     static void bind() {
         try {
             var rd = Class.forName("zombie.iso.IsoPuddles$RenderData");
-            var lk = MethodHandles.privateLookupIn(rd, MethodHandles.lookup());
+            var lk = Game.lookup(rd);
             RD_NUM = lk.findVarHandle(rd, "numSquares", int.class);
             RD_CAP = lk.findVarHandle(rd, "capacity", int.class);
             RD_DATA = lk.findVarHandle(rd, "data", float[].class);
             RD_SPL = lk.findVarHandle(rd, "squaresPerLevel", int[].class);
-            var pl = MethodHandles.privateLookupIn(zombie.iso.IsoPuddles.class, MethodHandles.lookup());
+            var pl = Game.lookup(zombie.iso.IsoPuddles.class);
             PD_RENDER = pl.findVarHandle(zombie.iso.IsoPuddles.class, "renderData", rd.arrayType().arrayType());
-            var gl = MethodHandles.privateLookupIn(zombie.iso.IsoPuddlesGeometry.class, MethodHandles.lookup());
+            var gl = Game.lookup(zombie.iso.IsoPuddlesGeometry.class);
             var g = zombie.iso.IsoPuddlesGeometry.class;
             G_PDNE = gl.findVarHandle(g, "pdne", float[].class);
             G_PDNW = gl.findVarHandle(g, "pdnw", float[].class);

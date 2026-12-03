@@ -388,7 +388,7 @@ final class Cutaways {
     private static java.lang.invoke.VarHandle field(Class<?> c) {
         if (!looked) {
             looked = true;
-            try { field = java.lang.invoke.MethodHandles.privateLookupIn(c, java.lang.invoke.MethodHandles.lookup()).findVarHandle(c, "pzb$cut", Object.class); }
+            try { field = Game.lookup(c).findVarHandle(c, "pzb$cut", Object.class); }
             catch (Throwable t) { field = null; }
         }
         return field;

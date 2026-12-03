@@ -108,7 +108,7 @@ public final class PostBatch {
 
     private static VarHandle stockTempo() {
         try {
-            return java.lang.invoke.MethodHandles.privateLookupIn(zombie.iso.IsoMovingObject.class, java.lang.invoke.MethodHandles.lookup())
+            return Game.lookup(zombie.iso.IsoMovingObject.class)
                 .findStaticVarHandle(zombie.iso.IsoMovingObject.class, "tempo", zombie.iso.Vector2.class);
         } catch (Throwable t) { return null; }
     }

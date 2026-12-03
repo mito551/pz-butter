@@ -108,7 +108,7 @@ public final class TileDefs {
             var m = new zombie.iso.sprite.IsoSpriteManager();
             priv = m;
             w.getTileImageNames().clear();
-            var lk = java.lang.invoke.MethodHandles.privateLookupIn(zombie.iso.IsoWorld.class, java.lang.invoke.MethodHandles.lookup());
+            var lk = Game.lookup(zombie.iso.IsoWorld.class);
             var gen = lk.findVirtual(zombie.iso.IsoWorld.class, "GenerateTilePropertyLookupTables", java.lang.invoke.MethodType.methodType(void.class));
             var jumbo = lk.findVirtual(zombie.iso.IsoWorld.class, "registerFakeJumboTree",
                 java.lang.invoke.MethodType.methodType(void.class, zombie.iso.sprite.IsoSpriteManager.class, int.class));

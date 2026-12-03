@@ -556,7 +556,7 @@ public final class BootFast {
         warmQueued = true;
         try {
             var mm = zombie.core.skinnedmodel.ModelManager.instance;
-            var h = java.lang.invoke.MethodHandles.privateLookupIn(zombie.core.skinnedmodel.ModelManager.class, java.lang.invoke.MethodHandles.lookup())
+            var h = Game.lookup(zombie.core.skinnedmodel.ModelManager.class)
                 .findVirtual(zombie.core.skinnedmodel.ModelManager.class, "modifyShaderName", java.lang.invoke.MethodType.methodType(String.class, String.class));
             var scripts = new java.util.ArrayList<String[]>();
             for (var s : zombie.scripting.ScriptManager.instance.getAllModelScripts()) scripts.add(new String[] {s.shaderName, String.valueOf(s.isStatic)});
@@ -747,8 +747,8 @@ public final class BootFast {
         final java.lang.invoke.VarHandle tilesets;
         final java.lang.invoke.MethodHandle rows, make, exists, load;
         Depth() throws Exception {
-            var lt = java.lang.invoke.MethodHandles.privateLookupIn(zombie.tileDepth.TileDepthTextures.class, java.lang.invoke.MethodHandles.lookup());
-            var ls = java.lang.invoke.MethodHandles.privateLookupIn(zombie.tileDepth.TilesetDepthTexture.class, java.lang.invoke.MethodHandles.lookup());
+            var lt = Game.lookup(zombie.tileDepth.TileDepthTextures.class);
+            var ls = Game.lookup(zombie.tileDepth.TilesetDepthTexture.class);
             tilesets = lt.findVarHandle(zombie.tileDepth.TileDepthTextures.class, "tilesets", java.util.HashMap.class);
             rows = lt.findVirtual(zombie.tileDepth.TileDepthTextures.class, "getTilesetRows", java.lang.invoke.MethodType.methodType(int.class, String.class, boolean.class));
             make = ls.findConstructor(zombie.tileDepth.TilesetDepthTexture.class, java.lang.invoke.MethodType.methodType(void.class, zombie.tileDepth.TileDepthTextures.class, String.class, int.class, int.class, boolean.class));

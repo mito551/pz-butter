@@ -72,7 +72,7 @@ public final class FishNoise {
 
     private static void bind() throws ReflectiveOperationException {
         if (bound) return;
-        var in = MethodHandles.privateLookupIn(FishSchoolManager.class, MethodHandles.lookup());
+        var in = Game.lookup(FishSchoolManager.class);
         fishPoint = in.findVirtual(FishSchoolManager.class, "isFishPoint", MethodType.methodType(boolean.class, int.class, int.class, ArrayList.class));
         noFishAt = in.findVirtual(FishSchoolManager.class, "isNoFishZone", MethodType.methodType(boolean.class, int.class, int.class));
         hash = in.findVirtual(FishSchoolManager.class, "coordsToHash", MethodType.methodType(long.class, int.class, int.class));
