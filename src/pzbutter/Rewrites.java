@@ -2,6 +2,7 @@ package pzbutter;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.function.BiFunction;
 
 /**
@@ -13,24 +14,39 @@ import java.util.function.BiFunction;
  * that changes the class's shape says so.
  */
 final class Rewrites {
-    record R(String key, String cls, boolean addsFields, BiFunction<byte[], ClassLoader, byte[]> fn) {
+    /**
+     * Keys that also switch a rewrite on besides its own key: one call-site swap serves both, or a dev check compares at the
+     * same hooks. vehicleSmooth's own value is the word "locked", the one named special case in R.enabled.
+     */
+    static final Map<String, List<String>> ALSO_BY = Map.ofEntries(
+            Map.entry("lightingBudget", List.of("lightInfoChunkGate")),
+            Map.entry("hotsaveStaged", List.of("hotsaveSlack")),
+            Map.entry("vehicleSmooth", List.of("physicsStepHz", "devPhysicsStepLog")),
+            Map.entry("handoffLinkDefer", List.of("devRecalcDeferCheck")),
+            Map.entry("handoffPairMemo", List.of("devPairMemoCheck")),
+            Map.entry("handoffBorderBits", List.of("devBorderBitsCheck")),
+            Map.entry("separateEdgeBits", List.of("devEdgeBitsCheck")),
+            Map.entry("zombieStatsFold", List.of("entityUpdateParallel")),   // the batch's statistics hand-off is this call swap
+            Map.entry("puddleEarlyZ", List.of("fogEarlyZ")));
+
+    record R(String key, String cls, boolean addsFields, BiFunction<byte[], ClassLoader, byte[]> fn, List<String> alsoBy) {
+        R(String key, String cls, boolean addsFields, BiFunction<byte[], ClassLoader, byte[]> fn) {
+            this(key, cls, addsFields, fn, ALSO_BY.getOrDefault(key, List.of()));
+        }
+
         boolean enabled() {
             if (cls.equals(BootRewrites.GS)) return Settings.enabled && "true".equalsIgnoreCase(String.valueOf(Settings.raw("luaPrecompile")).trim());   // GameServer is being defined: Settings.flag would resolve Side, which loads GameServer again (the hook checks the key at run time)
-            return switch (key) {
-                case "lightingBudget" -> Settings.enabled && Settings.num("lightingBudget") > 0 || Settings.flag("lightInfoChunkGate");
-                case "renderChunkTopUp" -> Settings.enabled && Settings.num(key) > 0;
-                case "lightingNewChunkBudget" -> Settings.enabled && Settings.num(key) > 0;
-                case "hotsaveStaged" -> Settings.flag(key) || Settings.flag("hotsaveSlack");   // one call-site swap serves both
-                case "vehicleSmooth" -> Settings.enabled && ("locked".equalsIgnoreCase(Settings.text(key).trim()) || Settings.num("physicsStepHz") > 0) || Settings.flag("devPhysicsStepLog");
-                case "handoffLinkDefer" -> Settings.flag(key) || Settings.flag("devRecalcDeferCheck");   // the check compares at the same hooks
-                case "handoffPairMemo" -> Settings.flag(key) || Settings.flag("devPairMemoCheck");
-                case "handoffBorderBits" -> Settings.flag(key) || Settings.flag("devBorderBitsCheck");
-                case "separateEdgeBits" -> Settings.flag(key) || Settings.flag("devEdgeBitsCheck");
-                case "zombieStatsFold" -> Settings.flag(key) || Settings.flag("entityUpdateParallel");   // the batch's statistics hand-off is this call swap
-                case "puddleEarlyZ" -> Settings.flag("puddleEarlyZ") || Settings.flag("fogEarlyZ");
-                default -> Settings.flag(key);
-            };
+            boolean own = key.equals("vehicleSmooth") ? Settings.enabled && "locked".equalsIgnoreCase(Settings.text(key).trim()) : on(key);
+            if (own) return true;
+            for (String k : alsoBy) if (on(k)) return true;
+            return false;
         }
+    }
+
+    /** A number key is on above 0, any other key when Settings.flag says so. */
+    static boolean on(String k) {
+        Keys.Key key = Keys.BY_NAME.get(k);
+        return key != null && key.type() == Keys.Type.NUM ? Settings.enabled && Settings.num(k) > 0 : Settings.flag(k);
     }
 
     static final List<R> ALL = new ArrayList<>();
