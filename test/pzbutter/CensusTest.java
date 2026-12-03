@@ -28,6 +28,54 @@ final class CensusTest {
         censusDumpFormat();
         censusStatusLine();
         censusReportTables();
+        preContextCounts();
+        zombieInsidePreCountsAsZombie();
+        preOffIsStock();
+        preColumnIsLast();
+    }
+
+    static final Calm.Facts CALM = new Calm.Facts(true, false, false, true, false, false, false, false, false, false, false, false, false, false, false, 20f);
+
+    static void preContextCounts() {
+        Census.resetForTest();
+        Census.guard.on = true;
+        Census.enterPre(); Census.hit(5); Census.exitPre();
+        assert Census.pre[5] == 1L && Census.calm[5] == 0L && Census.other[5] == 0L;
+        Census.hit(5);
+        assert Census.pre[5] == 1L : "after exitPre nothing counts as pre";
+    }
+
+    static void zombieInsidePreCountsAsZombie() {
+        Census.resetForTest();
+        Census.guard.on = true;
+        Census.facts = o -> CALM;
+        Census.enterPre();
+        Census.enter(new Object()); Census.hit(7); Census.exit(new Object());
+        Census.exitPre();
+        assert Census.calm[7] == 1L && Census.pre[7] == 0L;
+    }
+
+    static void preOffIsStock() {
+        Census.resetForTest();
+        Census.guard.on = false;
+        // with the guard off the patch bodies never call in; hit outside any context counts nothing
+        Census.hit(3);
+        assert Census.pre[3] == 0L && Census.calm[3] == 0L && Census.other[3] == 0L;
+    }
+
+    static void preColumnIsLast() throws Exception {
+        Census.resetForTest();
+        Census.guard.on = true;
+        Census.dir = SelfTest.tmp("census/pre");
+        Census.sites = CensusSites.load(Preload.gameRevision());
+        Census.allocate(Census.sites.size());
+        Census.enterPre(); Census.hit(2); Census.exitPre();
+        Census.frameEnd(5_000_000_000L);
+        Census.frameEnd(65_000_000_000L);
+        String got = java.nio.file.Files.readString(new java.io.File(Census.dir, "census.out").toPath());
+        String row = got.lines().filter(l -> l.startsWith("2 ")).findFirst().orElseThrow();
+        String[] p = row.split(" ");
+        assert p.length == 9 && p[2].equals("0") && p[3].equals("0") && p[8].equals("1") : row;
     }
 
     static void calmPredicate() {
@@ -284,6 +332,8 @@ final class CensusTest {
         var wanted = new java.util.TreeSet<String>();
         for (String name : new String[] {"preupdate", "frameStep", "update"})
             wanted.add(zombie.getMethod(name).getDeclaringClass().getName() + "." + name);
+        wanted.add("zombie.iso.IsoWorld.updateInternal");   // C-010: the pre-work window
+        wanted.add("zombie.iso.IsoWorld.updateWorld");
         if (!targets.equals(wanted)) throw new AssertionError("census advice on " + targets + ", a zombie runs " + wanted);
     }
 

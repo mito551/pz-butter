@@ -14,8 +14,11 @@ public final class Census {
     static volatile CensusSites sites;
     static volatile long[] calm;
     static volatile long[] other;
+    /** C-010: hits while IsoWorld.updateInternal runs before updateWorld, outside any zombie update (the A1 "reverse runway" pre-work). */
+    static volatile long[] pre;
     static int calmDepth;
     static int otherDepth;
+    static int preDepth;
     static long calmUpdates;
     static long otherUpdates;
     static long minutes;
@@ -33,6 +36,7 @@ public final class Census {
         // Defer the census list parse (2.7 MB) until install() / resetForTest(); never parse on class init.
         calm = new long[0];
         other = new long[0];
+        pre = new long[0];
     }
 
     public static void install(java.lang.instrument.Instrumentation inst) {
@@ -67,7 +71,22 @@ public final class Census {
         } else if (otherDepth > 0) {
             long[] a = other;
             if (a != null && id >= 0 && id < a.length) a[id]++;
+        } else if (preDepth > 0) {
+            long[] a = pre;
+            if (a != null && id >= 0 && id < a.length) a[id]++;
         }
+    }
+
+    /** IsoWorld.updateInternal's entry: the pre-work starts. Game thread only. */
+    public static void enterPre() {
+        Thread t = Thread.currentThread();
+        if (gameThread == null) gameThread = t;
+        if (t == gameThread) preDepth = 1;
+    }
+
+    /** IsoWorld.updateWorld's entry: the pre-work is over. */
+    public static void exitPre() {
+        if (Thread.currentThread() == gameThread) preDepth = 0;
     }
 
     public static void enter(Object self) {
@@ -114,13 +133,14 @@ public final class Census {
                 w.write(hdr.toString());
                 w.write("\n");
                 if (s != null) {
-                    long[] c = calm, o = other;
+                    long[] c = calm, o = other, pr = pre;
                     for (int i = 0; i < s.size(); i++) {
                         long ch = (c != null && i < c.length) ? c[i] : 0L;
                         long oh = (o != null && i < o.length) ? o[i] : 0L;
-                        if (ch == 0 && oh == 0) continue;
+                        long ph = (pr != null && i < pr.length) ? pr[i] : 0L;
+                        if (ch == 0 && oh == 0 && ph == 0) continue;
                         CensusSites.Site st = s.site(i);
-                        w.write(i + " " + st.family() + " " + ch + " " + oh + " " + st.owner() + " " + st.method() + " " + st.offset() + " " + st.target());
+                        w.write(i + " " + st.family() + " " + ch + " " + oh + " " + st.owner() + " " + st.method() + " " + st.offset() + " " + st.target() + " " + ph);   // pre is the last column: the older ones keep their places
                         w.write("\n");
                     }
                 }
@@ -137,6 +157,7 @@ public final class Census {
         gameThread = null;
         calmDepth = 0;
         otherDepth = 0;
+        preDepth = 0;
         calmUpdates = 0;
         otherUpdates = 0;
         minutes = 0;
@@ -146,6 +167,7 @@ public final class Census {
         if (sites == null) {
             calm = new long[0];
             other = new long[0];
+            pre = new long[0];
         } else {
             allocate(sites.size());
         }
@@ -157,6 +179,7 @@ public final class Census {
         if (n < 0) n = 0;
         calm = new long[n];
         other = new long[n];
+        pre = new long[n];
     }
 
     public static String status() {

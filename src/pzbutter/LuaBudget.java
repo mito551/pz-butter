@@ -165,7 +165,9 @@ public final class LuaBudget {
             if (Settings.flag("zombieStride")) {
                 Rule st = new Rule(STRIDE_NEEDLE, STRIDE, new String[] { "OnZombieUpdate" }, fps, null, 0);
                 st.always = st.over = true;
-                if (!userMatches(loaded, st)) rules.add(st);
+                boolean own = userMatches(loaded, st);
+                if (!own) rules.add(st);
+                Log.say("LuaBudget: stride rule " + (own ? "left to your own rule (" : "on (") + STRIDE_NEEDLE + ", once in " + STRIDE + ")");
             }
             enabled = !rules.isEmpty();
             Log.say("luaBudget: target " + fps + " fps, " + loaded.size() + " rule(s), " + shipped.rules().size() + " shipped"

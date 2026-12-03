@@ -71,6 +71,9 @@ public final class UpdateBatch {
         if (wanted && !guard.on) Log.say("entityUpdateParallel: off, it needs emitterDefer=true");
         safeStates = Settings.flag("entityUpdateSafeStates");
         emitterOn = guard.on;
+        pipeGuard.on = guard.on && Settings.flag("entityUpdatePipeline");
+        combined = false;
+        fN = iN = 0;
         access = null;
         batching = false;
         failedOnce = false;
@@ -78,6 +81,11 @@ public final class UpdateBatch {
     }
 
     static String status() {
+        if (pipeGuard.on) return pipeStatus() + "; " + base();
+        return base();
+    }
+
+    private static String base() {
         return String.format(java.util.Locale.ROOT, "entityUpdateParallel: %d batches, %d zombies on workers, %d inline, %d failures; deferred: %d ragdoll, %d ballistics, %d emitter",
             batches, queued, inline, failures, ragdollsDeferred, ballisticsDeferred, emittersDeferred);
     }
@@ -166,6 +174,51 @@ public final class UpdateBatch {
     static float snapY(int i) { return snap[3 * i + 1]; }
     static float snapZ(int i) { return snap[3 * i + 2]; }
 
+    /** The access, made on first use after every safety check passed; null (and the key latched off) when one did not. */
+    static Access ready() {
+        Access a = access;
+        if (a != null) return a;
+        try {
+            if (!linesLocked(zombie.pathfind.PolygonalMap2.class)) {   // without the lock, workers corrupt the point pool for good
+                guard.on = false;
+                Log.say("entityUpdateParallel off: PolygonalMap2's line checks are not locked");
+                return null;
+            }
+            if (!requestsLocked(zombie.pathfind.PolygonalMap2.class) || !requestsLocked(zombie.pathfind.nativeCode.PathfindNative.class)) {
+                guard.on = false;
+                Log.say("entityUpdateParallel off: the path requests are not locked");
+                return null;
+            }
+            if (!puddlesLocked(zombie.iso.IsoPuddlesCompute.class)) {
+                guard.on = false;
+                Log.say("entityUpdateParallel off: the puddle computation is not locked");
+                return null;
+            }
+            if (!methodsLocked(zombie.core.properties.PropertyContainer.class, "initSurface")
+                    || !methodsLocked(zombie.iso.IsoGridSquare.class, "isFree", "isNotBlocked")
+                    || !methodsLocked(zombie.iso.areas.isoregion.data.DataRoot.class, "getSquareFlags", "getIsoChunkRegion", "getIsoWorldRegion")) {
+                guard.on = false;
+                Log.say("entityUpdateParallel off: the surface, is-free and region lookups are not locked");
+                return null;
+            }
+            // calm zombies walk; with entityUpdateSafeStates off, the other states with shared temporaries run on workers too
+            for (String state : safeStates ? PipeRewrites.CALM_TEMPS : PipeRewrites.STATE_TEMPS.keySet()) {
+                Class.forName(state.replace('/', '.'), true, UpdateBatch.class.getClassLoader());   // defined: its rewrite has run or never will
+                if (!FastTransform.applied.contains("entityUpdateParallel|" + state)) {
+                    guard.on = false;
+                    Log.say("entityUpdateParallel off: the temporaries of " + state + " are not per worker");
+                    return null;
+                }
+            }
+            access = new Real();
+            return access;
+        } catch (Throwable t) {
+            guard.on = false;
+            Log.say("entityUpdateParallel off: " + t);
+            return null;
+        }
+    }
+
     /**
      * Replaces the bucket's update(frame) body. Returns true when it ran the frame (the stock body is skipped); false leaves
      * everything to stock. Game thread, never throws.
@@ -173,41 +226,9 @@ public final class UpdateBatch {
     public static boolean onBucket(Object bucket, int frame) {
         try {
             if (!enabled()) return false;
-            Access a = access;
-            if (a == null) {
-                if (!linesLocked(zombie.pathfind.PolygonalMap2.class)) {   // without the lock, workers corrupt the point pool for good
-                    guard.on = false;
-                    Log.say("entityUpdateParallel off: PolygonalMap2's line checks are not locked");
-                    return false;
-                }
-                if (!requestsLocked(zombie.pathfind.PolygonalMap2.class) || !requestsLocked(zombie.pathfind.nativeCode.PathfindNative.class)) {
-                    guard.on = false;
-                    Log.say("entityUpdateParallel off: the path requests are not locked");
-                    return false;
-                }
-                if (!puddlesLocked(zombie.iso.IsoPuddlesCompute.class)) {
-                    guard.on = false;
-                    Log.say("entityUpdateParallel off: the puddle computation is not locked");
-                    return false;
-                }
-                if (!methodsLocked(zombie.core.properties.PropertyContainer.class, "initSurface")
-                        || !methodsLocked(zombie.iso.IsoGridSquare.class, "isFree", "isNotBlocked")
-                        || !methodsLocked(zombie.iso.areas.isoregion.data.DataRoot.class, "getSquareFlags", "getIsoChunkRegion", "getIsoWorldRegion")) {
-                    guard.on = false;
-                    Log.say("entityUpdateParallel off: the surface, is-free and region lookups are not locked");
-                    return false;
-                }
-                // calm zombies walk; with entityUpdateSafeStates off, the other states with shared temporaries run on workers too
-                for (String state : safeStates ? PipeRewrites.CALM_TEMPS : PipeRewrites.STATE_TEMPS.keySet()) {
-                    Class.forName(state.replace('/', '.'), true, UpdateBatch.class.getClassLoader());   // defined: its rewrite has run or never will
-                    if (!FastTransform.applied.contains("entityUpdateParallel|" + state)) {
-                        guard.on = false;
-                        Log.say("entityUpdateParallel off: the temporaries of " + state + " are not per worker");
-                        return false;
-                    }
-                }
-                access = a = new Real();
-            }
+            Access a = ready();
+            if (a == null) return false;
+            if (combined && a instanceof Real r0) return queue(r0, bucket, frame);
             if (!(a instanceof Real r)) return false;
             List<?> list = r.list(bucket, frame);
             if (list == null) return false;
@@ -252,14 +273,19 @@ public final class UpdateBatch {
         a.multiplier(1.0f);
     }
 
-    private static void dispatch(int n, Object level, int frameMod, Access a) {
+    /** Room for n slots and snapshots; each queued entity's start position and a fresh slot. */
+    private static void prep(int n, Object[] its, Access a) {
         if (snap.length < 3 * n) snap = new float[3 * Math.max(n, snap.length / 3 * 2)];
         if (slots.length < n) {
             int old = slots.length;
             slots = java.util.Arrays.copyOf(slots, Math.max(n, old * 2));
             for (int i = old; i < slots.length; i++) slots[i] = new Slot();
         }
-        for (int i = 0; i < n; i++) { a.position(items[i], snap, 3 * i); slots[i].reset(i); slots[i].clear(); }
+        for (int i = 0; i < n; i++) { a.position(its[i], snap, 3 * i); slots[i].reset(i); slots[i].clear(); }
+    }
+
+    private static void dispatch(int n, Object level, int frameMod, Access a) {
+        prep(n, items, a);
         final Object[] its = items;
         final Slot[] sl = slots;
         batching = true;
@@ -310,6 +336,153 @@ public final class UpdateBatch {
         failedOnce = true;
         Log.say("entityUpdateParallel off for the session: a task threw " + t);
         try { zombie.core.logger.ExceptionLogger.logException(t); } catch (Throwable ignored) { }
+    }
+
+    // ---- entityUpdatePipeline (Plan 33 A1): one combined flight per frame ----
+    //
+    // At the scheduler's update entry the frame is latched "combined" (never re-read mid-frame). Every bucket then only queues:
+    // a batchable zombie goes to the frame queue with its bucket's multiplier and level next to it, everything else (players,
+    // vehicles, animals, non-calm zombies) to the inline queue in walk order. At the scheduler's update exit the frame queue
+    // flies on the workers (FrameBatch.startPipe) while the game thread runs the inline queue, each entity under its own bucket's
+    // multiplier; then the join and the drain, in queue order, each slot under its own bucket's multiplier.
+    // A worker reads its task's multiplier from its Worker.pom through the rewritten GameTime/IsoZombie/FrameDelay reads ({@link #pom});
+    // the game thread keeps using GameTime's shared field, as stock.
+    // After the inline queue the game thread claims any task no worker has started (FrameBatch.Pipe.help). Not built: devEntityOrderCheck.
+
+    static final Guard pipeGuard = new Guard("entityUpdatePipeline");
+    private static volatile boolean combined;                        // latched by begin(), cleared by end(); game thread
+    private static Object[] fItems = new Object[256], fLevel = new Object[256], iItems = new Object[256], iLevel = new Object[256];
+    private static float[] fPom = new float[256], iPom = new float[256];
+    private static int fN, iN;
+    static long combinedFrames, stockFrames, flown, inlineFlown;
+
+    static String pipeStatus() {
+        return String.format(java.util.Locale.ROOT, "entityUpdatePipeline: %d combined frames, %d on the flight, %d inline in them, %d frames stock (a player aims or attacks)",
+            combinedFrames, flown, inlineFlown, stockFrames);
+    }
+
+    /** The per-object multiplier the calling thread's update should see: a worker's task value, else GameTime's shared field. Rewritten reads call this. */
+    public static float pom(zombie.GameTime g) {
+        return Thread.currentThread() instanceof LuaGate.Worker w && w.pom != 0f ? w.pom : g.perObjectMultiplier;
+    }
+
+    /** No local player aims or attacks: calm zombies stay 12 squares off, but a firearm hit is not bound by that, so such a frame runs stock. */
+    static boolean playersQuiet() {
+        zombie.characters.IsoPlayer[] ps = zombie.characters.IsoPlayer.players;
+        int n = zombie.characters.IsoPlayer.numPlayers;
+        for (int i = 0; ps != null && i < n && i < ps.length; i++) {
+            zombie.characters.IsoPlayer p = ps[i];
+            if (p != null && (p.isAiming() || p.isAttacking())) return false;
+        }
+        return true;
+    }
+
+    /** MovingObjectUpdateScheduler.update entry (game thread, never throws): latches the frame combined or stock. */
+    public static void begin() {
+        try {
+            combined = false;
+            fN = iN = 0;
+            if (!pipeGuard.on) return;
+            if (!enabled() || ready() == null) return;
+            if (!playersQuiet()) { stockFrames++; return; }
+            combined = true;
+        } catch (Throwable t) { combined = false; pipeGuard.fail(t); }
+    }
+
+    private static boolean queue(Real a, Object bucket, int frame) {
+        List<?> list = a.list(bucket, frame);
+        if (list == null) return false;   // stock runs this bucket; the queue so far still flies at the exit
+        float fm = a.frameMod(bucket);
+        Object lv = a.level(bucket);
+        for (int i = 0; i < list.size(); i++) {
+            Object o = list.get(i);
+            switch (a.classify(o)) {
+                case REMOVE -> a.remove(o);
+                case SKIP -> a.reused(o);
+                case BATCH -> {
+                    if (fN == fItems.length) { fItems = java.util.Arrays.copyOf(fItems, fN << 1); fLevel = java.util.Arrays.copyOf(fLevel, fN << 1); fPom = java.util.Arrays.copyOf(fPom, fN << 1); }
+                    fItems[fN] = o; fLevel[fN] = lv; fPom[fN++] = fm;
+                }
+                default -> {
+                    if (iN == iItems.length) { iItems = java.util.Arrays.copyOf(iItems, iN << 1); iLevel = java.util.Arrays.copyOf(iLevel, iN << 1); iPom = java.util.Arrays.copyOf(iPom, iN << 1); }
+                    iItems[iN] = o; iLevel[iN] = lv; iPom[iN++] = fm;
+                }
+            }
+        }
+        return true;
+    }
+
+    /** MovingObjectUpdateScheduler.update exit (game thread, never throws): flies the frame queue, runs the inline queue, joins, drains. */
+    public static void end() {
+        if (!combined) return;
+        combined = false;
+        Access a = access;
+        try {
+            if (a == null) return;
+            fly(a, fN, fItems, fLevel, fPom, iN, iItems, iLevel, iPom);
+            combinedFrames++;
+        } catch (Throwable t) {
+            pipeGuard.on = false;
+            Log.say("entityUpdatePipeline off: " + t);
+        } finally {
+            java.util.Arrays.fill(fItems, 0, fN, null);
+            java.util.Arrays.fill(iItems, 0, iN, null);
+            try { if (a != null) a.multiplier(1.0f); } catch (Throwable ignored) { }
+            fN = iN = 0;
+        }
+    }
+
+    /** The combined frame: n queued zombies fly while the game thread runs the m inline entities; package-private for the tests. */
+    static void fly(Access a, int n, Object[] its, Object[] lv, float[] pom, int m, Object[] inl, Object[] inlLv, float[] inlPom) {
+        prep(n, its, a);
+        final Slot[] sl = slots;
+        java.util.function.IntConsumer task = i -> {
+            Slot s = sl[i];
+            slot.set(s);
+            LuaGate.Worker w = Thread.currentThread() instanceof LuaGate.Worker x ? x : null;
+            if (w != null) w.pom = pom[i]; else a.multiplier(pom[i]);   // the game thread running a task (pool busy) uses the shared field
+            try { a.step(its[i], lv[i]); }
+            catch (Throwable t) { s.failed = t; }
+            finally { if (w != null) w.pom = 0f; slot.remove(); }
+        };
+        FrameBatch.Pipe pipe = null;
+        batching = true;
+        try {
+            if (n > 0) {
+                pipe = FrameBatch.startPipe(n, task);
+                if (pipe == null) FrameBatch.run(n, task);   // the pool is busy: fly the old way, then the inline queue
+            }
+            for (int k = 0; k < m; k++) { a.multiplier(inlPom[k]); a.step(inl[k], inlLv[k]); inline++; inlineFlown++; }
+            a.multiplier(1.0f);
+            if (pipe != null) pipe.help();   // the workers' tail: tasks nobody has started run here, under the shared field
+            a.multiplier(1.0f);
+        } catch (Throwable t) {
+            sl[0].failed = sl[0].failed == null ? t : sl[0].failed;
+        } finally {
+            try { if (pipe != null) pipe.finish(); }
+            catch (Throwable t) { if (n > 0) sl[0].failed = sl[0].failed == null ? t : sl[0].failed; }
+            try { drainCombined(n, pom, a); } finally { batching = false; }
+        }
+        batches++;
+        queued += n;
+        flown += n;
+        Throwable bad = null;
+        for (int i = 0; i < n && bad == null; i++) bad = sl[i].failed;
+        if (bad != null) fail(bad);
+    }
+
+    /** Ragdoll contacts, then ballistics, then emitters, in queue order, each slot under its own bucket's multiplier; then the Lua events likewise. */
+    private static void drainCombined(int n, float[] pom, Access a) {
+        try {
+            for (int i = 0; i < n; i++) { a.multiplier(pom[i]); runAll(slots[i].ragdolls); }
+            for (int i = 0; i < n; i++) { a.multiplier(pom[i]); runAll(slots[i].ballistics); }
+            for (int i = 0; i < n; i++) { a.multiplier(pom[i]); runAll(slots[i].emitters); }
+        } finally {
+            for (int i = 0; i < n; i++) slots[i].clear();
+            batching = false;
+            LuaReplay.replay(c -> { int k = LuaReplay.current; if (k >= 0 && k < n) a.multiplier(pom[k]); a.fire(c); });
+            a.multiplier(1.0f);
+        }
     }
 
     // ---- capture (events and deferred calls on a task thread) ----

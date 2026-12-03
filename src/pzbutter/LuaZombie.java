@@ -25,6 +25,7 @@ public final class LuaZombie {
 
     static void init() {
         on = Settings.flag("luaZombieLod");
+        rsOn = on && Settings.flag("luaZombieReadSkip");
         near = Settings.num("luaZombieNear", 12, 1, 100);
         budgetNs = Settings.num("luaZombieBudgetUs", 2000, 100, 100_000) * 1000L;
         hotNs = Settings.num("luaZombieHotMs", 1000, 0, 60_000) * 1_000_000L;
@@ -86,7 +87,13 @@ public final class LuaZombie {
     private static boolean[] evZ = new boolean[16];
     private static int evTop;
     /** windowNs: what its deferred calls cost this window; fullNs: a frame's cost at no stretch (smoothed); periods: its own, when shared. */
-    static final class H { int id; boolean exempt; long hotUntilNs; long windowNs; double fullNs, stretch = 1; int[] periods; }
+    static final class H {
+        int id; boolean exempt; long hotUntilNs; long windowNs; double fullNs, stretch = 1; int[] periods;
+        // luaZombieReadSkip: learned runs, whether every Java call so far was a read of the zombie, and the last run's outcome per zombie
+        int learnedRuns, skipsSinceCheck;
+        boolean readOnly, disabled;
+        WeakHashMap<Object, long[]> seen;
+    }
     static boolean share;
     private static final WeakHashMap<Object, H> handlers = new WeakHashMap<>();
     private static int nextId;
@@ -99,7 +106,7 @@ public final class LuaZombie {
     static void reset() {
         frame = 0; frameNs = prevNs = winStartNs = 0; deferredNs = 0; winFrames = 0;
         fps = 60; stretch = 1; periodsNow = periods(1, 60);
-        evTop = 0; depth = 0; handlers.clear(); pendH = null; pendZ = null; nextId = 0; main = null; pendPom = Float.NaN;
+        evTop = 0; depth = 0; handlers.clear(); rsH = null; rsZ = null; readSkips = readQualified = readDisabled = 0; pendH = null; pendZ = null; nextId = 0; main = null; pendPom = Float.NaN;
     }
 
     public static void frameEnd(long nowNs) {
@@ -176,8 +183,8 @@ public final class LuaZombie {
         return best;
     }
 
-    /** LuaCaller.protectedCallVoid entry: true skips this handler call. */
-    public static boolean skip(Object fn, Object[] args) {
+    /** The rate throttle (luaZombieLod): true skips this handler call. */
+    static boolean throttle(Object fn, Object[] args) {
         if (!on || evTop == 0 || !evZ[evTop - 1] || args == null || args.length != 1 || !(args[0] instanceof zombie.characters.IsoZombie z) || Thread.currentThread() != main) return false;
         H h = handlers.get(fn);
         if (h == null) { h = new H(); h.id = nextId++; h.exempt = isExempt(fn); handlers.put(fn, h); }
@@ -199,6 +206,110 @@ public final class LuaZombie {
         return false;
     }
 
+    // ---- luaZombieReadSkip (Plan 34 L-DIRTY Beat): skip a handler call whose inputs did not change ----
+    //
+    // A handler qualifies after LEARN_RUNS runs in which every Java call it made was an allow-listed read of its own zombie (any other
+    // call disqualifies it for good). A call is then skipped when the zombie's last run of that handler had no effect (no off-list Java
+    // call, no table write anywhere, the zombie unchanged) and the zombie's fingerprint is what that run left. Every CHECK_EVERY-th skip
+    // runs anyway; a run with an effect there stops the handler qualifying. What a handler reads from Lua globals is not seen: the sampled
+    // check is what catches those.
+
+    static boolean rsOn;
+    static final int LEARN_RUNS = 32, CHECK_EVERY = 64;
+    static long tableWrites, readSkips, readQualified, readDisabled;
+    /** Methods a qualifying handler may call, on its own zombie only. */
+    static final java.util.Set<String> READS = java.util.Set.of("getX", "getY", "getZ", "getCurrentSquare", "getSquare", "getHealth", "isDead",
+        "getTarget", "getModData", "getCurrentState");
+
+    // the handler run being watched (main thread)
+    private static H rsH; private static Object rsZ;
+    private static int rsDepth; private static long rsW0, rsSnap0, rsFp0;
+    private static boolean rsOff, rsLearning, rsChecking, rsCheckNext;
+
+    /** Called by the table-write rewrite before every write path of a Lua table. */
+    public static void wrote() { tableWrites++; }
+
+    /** True while a handler run is watched: the Java-call hook asks this before it builds the method name. */
+    public static boolean watching() { return rsH != null; }
+
+    /** Kahlua to Java call while a handler runs: anything but an allow-listed read of the handler's own zombie is an outside effect. */
+    public static void javaCall(Object receiver, String method) {
+        H h = rsH;
+        if (h == null) return;
+        if (receiver == rsZ && READS.contains(method)) return;
+        rsOff = true;
+        if (rsLearning) h.disabled = true;
+    }
+
+    /** True when this call can be skipped: the handler is read-only, z's last run of it changed nothing and fp is what it left. */
+    static boolean readSkip(H h, Object z, long fp) {
+        if (!h.readOnly || h.disabled || h.seen == null) return false;
+        long[] st = h.seen.get(z);
+        if (st == null || st[1] == 0 || st[0] != fp) return false;
+        if (++h.skipsSinceCheck >= CHECK_EVERY) { h.skipsSinceCheck = 0; rsCheckNext = true; return false; }
+        readSkips++;
+        return true;
+    }
+
+    /** The handler call that was let run starts: what it will be judged against. */
+    static void runBegin(H h, Object z, long fp, long snap) {
+        rsH = h; rsZ = z; rsDepth = depth; rsW0 = tableWrites; rsSnap0 = snap; rsFp0 = fp; rsOff = false;
+        rsLearning = !h.disabled && !h.readOnly && h.learnedRuns < LEARN_RUNS;
+        rsChecking = rsCheckNext;
+        rsCheckNext = false;
+    }
+
+    /** The watched run ended: effect or none, what it left, and the learning and sampling rules. */
+    static void runEnd(long fpAfter, long snapAfter) {
+        H h = rsH; Object z = rsZ;
+        rsH = null; rsZ = null;
+        boolean effect = rsOff || tableWrites != rsW0 || snapAfter != rsSnap0 || fpAfter != rsFp0;
+        if (rsLearning) {
+            if (++h.learnedRuns >= LEARN_RUNS && !h.disabled) { h.readOnly = true; readQualified++; }
+        } else if (rsChecking && effect && h.readOnly) {
+            h.readOnly = false; h.disabled = true; readDisabled++;
+            Log.say("luaZombieReadSkip: handler " + h.id + " stopped qualifying (a sampled run had an effect)");
+        }
+        if (h.seen == null) h.seen = new WeakHashMap<>();
+        long[] st = h.seen.get(z);
+        if (st == null) h.seen.put(z, st = new long[2]);
+        st[0] = fpAfter;
+        st[1] = effect ? 0 : 1;
+    }
+
+    /** What the handler's reads depend on, as one number: the zombie's square, state and target, its health, and its mod-data table's writes. */
+    static long fingerprint(zombie.characters.IsoZombie z) {
+        long h = System.identityHashCode(z.getCurrentSquare());
+        h = h * 31 + System.identityHashCode(z.getCurrentState());
+        h = h * 31 + System.identityHashCode(z.getTarget());
+        h = h * 31 + Float.floatToIntBits(z.getHealth());
+        int w = UiWrites.snapshot(z.getModData());
+        return h * 31 + (w >= 0 ? w : tableWrites);   // no per-table count: any write anywhere moves it (fewer skips, never a wrong one)
+    }
+
+    /** At world exit: the applied line, once the key was on. */
+    static void reportReadSkip() {
+        if (rsOn) Log.say(readSkipStatus());
+    }
+
+    static String readSkipStatus() {
+        return "luaZombieReadSkip: " + readQualified + " handlers qualify, " + readSkips + " skips, " + readDisabled + " disabled";
+    }
+
+    /** LuaCaller.protectedCallVoid entry: true skips this handler call. */
+    public static boolean skip(Object fn, Object[] args) {
+        if (!rsOn || !on || evTop == 0 || !evZ[evTop - 1] || args == null || args.length != 1 || !(args[0] instanceof zombie.characters.IsoZombie z) || Thread.currentThread() != main)
+            return throttle(fn, args);
+        H h = handlers.get(fn);
+        if (h == null) { h = new H(); h.id = nextId++; h.exempt = isExempt(fn); handlers.put(fn, h); }
+        if (h.exempt) return throttle(fn, args);
+        long fp = fingerprint(z);
+        if (readSkip(h, z, fp)) return true;
+        boolean t = throttle(fn, args);
+        if (!t) runBegin(h, z, fp, snap(z));
+        return t;
+    }
+
     /** LuaCaller.protectedCallVoid exit: the call we let run is measured, and a handler that changed the zombie is hot. */
     public static void callEnter() { depth++; }
 
@@ -212,6 +323,10 @@ public final class LuaZombie {
 
     public static void callExit() {
         int d = depth > 0 ? depth-- : 0;
+        if (rsH != null && d == rsDepth) {
+            try { runEnd(rsZ instanceof zombie.characters.IsoZombie z ? fingerprint(z) : rsFp0, rsZ instanceof zombie.characters.IsoZombie z2 ? snap(z2) : rsSnap0); }
+            catch (Throwable t) { rsOn = false; rsH = null; rsZ = null; }
+        }
         H h = pendH;
         if (h == null || d != pendDepth) return;   // a nested Lua call inside the handler is not the handler's end
         pendH = null;

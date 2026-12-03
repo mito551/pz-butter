@@ -39,6 +39,9 @@ final class Rewrites {
 
     static {
         ALL.add(new R("cutawayFast", BakeRewrites.CUT_LEVEL, true, BakeRewrites::cutawayField));
+        ALL.add(new R("entityUpdatePipeline", "zombie/GameTime", false, PipeRewrites::pomReads));
+        ALL.add(new R("entityUpdatePipeline", "zombie/characters/IsoZombie", false, PipeRewrites::pomReads));
+        ALL.add(new R("entityUpdatePipeline", "zombie/util/FrameDelay", false, PipeRewrites::pomReads));
         ALL.add(new R("actionGroupCache", "zombie/characters/IsoZombie", false, ZombieRewrites::actionGroup));
         ALL.add(new R("emitterParamSkip", "zombie/characters/IsoGameCharacter", false, ZombieRewrites::emitterParams));
         ALL.add(new R("renderLastFast", "zombie/characters/IsoGameCharacter", false, ZombieRewrites::renderLast));
@@ -46,6 +49,7 @@ final class Rewrites {
         ALL.add(new R("puddleEarlyZ", EarlyZ.UNIT, false, EarlyZ::compileHook));   // also fogEarlyZ (enabled())
         ALL.add(new R("uiWriteCounter", LuaRewrites.TABLE, true, LuaRewrites::writeCounter));
         ALL.add(new R("luaIndexCache", LuaRewrites.TABLE, true, LuaRewrites::indexMarks));
+        ALL.add(new R("luaZombieReadSkip", LuaRewrites.TABLE, false, LuaRewrites::tableWrites));
         ALL.add(new R("zombieSpawnSpread", ZombieSpawn.ZPM, false, ZombieSpawn::rewrite));
         ALL.add(new R("bodyModelCache", BodyModel.CHR, true, BodyModel::character));
         ALL.add(new R("bodyModelCache", "zombie/characters/SurvivorDesc", false, BodyModel::desc));
@@ -157,6 +161,7 @@ final class Rewrites {
         ALL.add(new R("luaListenerGate", PipeRewrites.EVENTS, false, ListenerGate::rewrite));   // after the capture, so it comes first
         ALL.add(new R("luaErrorThrottle", LuaErrorThrottle.THREAD, false, LuaErrorThrottle::rewriteThread));
         ALL.add(new R("devLuaOpCensus", LuaErrorThrottle.THREAD, false, LuaOpCensus::rewrite));
+        ALL.add(new R("luaSuperOps", LuaErrorThrottle.THREAD, false, LuaSuperOps::rewrite));
         ALL.add(new R("scriptParserParallel", ScriptPrep.MANAGER, false, ScriptPrep::rewrite));
         ALL.add(new R("lazyPose", LazyPose.TRACK, true, LazyPose::rewrite));
         ALL.add(new R("shadowPrep", "zombie/characters/IsoGameCharacter", false, ShadowPrep::rewrite));

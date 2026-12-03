@@ -63,4 +63,36 @@ public final class CensusPatches {
             }
         }
     }
+
+    /** C-010: the pre-work is everything IsoWorld.updateInternal does before its single call to updateWorld (R0, javap, 42.22: offset 367). */
+    @Patch(className = "zombie.iso.IsoWorld", methodName = "updateInternal")
+    public static class PreStart {
+        @Patch.OnEnter
+        public static void enter() {
+            if (Census.guard.on) {
+                try { Census.enterPre(); }
+                catch (Throwable t) { Census.guard.fail(t); }
+            }
+        }
+
+        /** updateWorld normally ends the window; this closes it when updateInternal returns or throws without reaching it. */
+        @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
+        public static void exit() {
+            if (Census.guard.on) {
+                try { Census.exitPre(); }
+                catch (Throwable t) { Census.guard.fail(t); }
+            }
+        }
+    }
+
+    @Patch(className = "zombie.iso.IsoWorld", methodName = "updateWorld")
+    public static class PreEnd {
+        @Patch.OnEnter
+        public static void enter() {
+            if (Census.guard.on) {
+                try { Census.exitPre(); }
+                catch (Throwable t) { Census.guard.fail(t); }
+            }
+        }
+    }
 }

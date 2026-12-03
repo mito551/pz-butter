@@ -4,7 +4,7 @@ package pzbutter;
 final class LuaZombieTest {
     private LuaZombieTest() {}
 
-    static void run() {
+    static void run() throws Exception {
         tierFunction();
         phasesSpreadEvenly();
         slowBucketsNeverStarve();
@@ -13,6 +13,14 @@ final class LuaZombieTest {
         exemptFullRate();
         allOffSingleTrigger();
         nestedCallKeepsPending();
+        readSkipSkipsUnchanged();
+        readSkipRunsOnFingerprintChange();
+        outsideReadDisables();
+        effectfulCallNeverSkipped();
+        sampledRerunMismatchDisables();
+        readSkipNewClosureRelearns();
+        luaZombieReadSkipOffIsStock();
+        tableWritesRewrite();
     }
 
     static void nestedCallKeepsPending() {
@@ -94,5 +102,117 @@ final class LuaZombieTest {
     static void allOffSingleTrigger() {
         LuaZombie.on = false;
         assert !LuaZombie.skip(new Object(), new Object[] {"z"}) : "off: never skips";
+    }
+
+    // ---- luaZombieReadSkip ----
+
+    /** One watched handler run on z: reads (method names called on z), then whether it wrote a table. */
+    private static void run(LuaZombie.H h, Object z, long fp, String[] reads, boolean writes) {
+        LuaZombie.callEnter();
+        LuaZombie.runBegin(h, z, fp, 1L);
+        for (String r : reads) LuaZombie.javaCall(z, r);
+        if (writes) LuaZombie.wrote();
+        LuaZombie.callExit();
+    }
+
+    private static LuaZombie.H learned(Object z) {
+        LuaZombie.reset();
+        LuaZombie.H h = new LuaZombie.H();
+        for (int i = 0; i < LuaZombie.LEARN_RUNS; i++) run(h, z, 5L, new String[] {"getX", "getHealth", "getModData"}, false);
+        return h;
+    }
+
+    static void readSkipSkipsUnchanged() {
+        Object z = new Object();
+        LuaZombie.H h = learned(z);
+        assert h.readOnly && !h.disabled && LuaZombie.readQualified == 1 : "32 runs of allow-listed reads qualify";
+        assert LuaZombie.readSkip(h, z, 5L) : "same fingerprint, last run had no effect: skipped";
+        assert LuaZombie.readSkips == 1;
+        assert !LuaZombie.readSkip(h, new Object(), 5L) : "a zombie never seen runs";
+    }
+
+    static void readSkipRunsOnFingerprintChange() {
+        Object z = new Object();
+        LuaZombie.H h = learned(z);
+        assert !LuaZombie.readSkip(h, z, 6L) : "the target (or anything in the fingerprint) changed: runs";
+        run(h, z, 6L, new String[] {"getX"}, false);
+        assert LuaZombie.readSkip(h, z, 6L) : "and skips again once that run left nothing";
+    }
+
+    static void outsideReadDisables() {
+        Object z = new Object();
+        LuaZombie.reset();
+        LuaZombie.H h = new LuaZombie.H();
+        run(h, z, 5L, new String[] {"getX", "setHealth"}, false);
+        assert h.disabled : "a call off the list during learning: never qualifies";
+        for (int i = 0; i < LuaZombie.LEARN_RUNS * 2; i++) run(h, z, 5L, new String[] {"getX"}, false);
+        assert !h.readOnly && !LuaZombie.readSkip(h, z, 5L);
+        LuaZombie.H g = new LuaZombie.H();
+        LuaZombie.callEnter();
+        LuaZombie.runBegin(g, z, 5L, 1L);
+        LuaZombie.javaCall(new Object(), "getX");   // a read, but of another object
+        LuaZombie.callExit();
+        assert g.disabled : "the allow-list holds for the handler's own zombie only";
+    }
+
+    static void effectfulCallNeverSkipped() {
+        Object z = new Object();
+        LuaZombie.H h = learned(z);
+        run(h, z, 5L, new String[] {"getX"}, true);   // moved tableWrites
+        assert !LuaZombie.readSkip(h, z, 5L) : "a run that wrote a table is followed by a run";
+        run(h, z, 5L, new String[] {"getX", "setX"}, false);   // off-list call after qualifying
+        assert !LuaZombie.readSkip(h, z, 5L) : "an off-list call counts as an effect";
+        run(h, z, 5L, new String[] {"getX"}, false);
+        assert LuaZombie.readSkip(h, z, 5L);
+    }
+
+    static void sampledRerunMismatchDisables() {
+        Object z = new Object();
+        LuaZombie.H h = learned(z);
+        for (int i = 1; i < LuaZombie.CHECK_EVERY; i++) assert LuaZombie.readSkip(h, z, 5L) : "skip " + i;
+        assert !LuaZombie.readSkip(h, z, 5L) : "the 64th call runs as a check";
+        LuaZombie.callEnter();
+        LuaZombie.runBegin(h, z, 5L, 1L);
+        LuaZombie.wrote();   // the check run had an effect
+        LuaZombie.callExit();
+        assert h.disabled && !h.readOnly && LuaZombie.readDisabled == 1 : "the handler stops qualifying";
+        assert !LuaZombie.readSkip(h, z, 5L);
+    }
+
+    static void readSkipNewClosureRelearns() {
+        Object z = new Object();
+        LuaZombie.H old = learned(z);
+        LuaZombie.H fresh = new LuaZombie.H();   // a new closure (a new function object) has its own handler record
+        assert old.readOnly && !fresh.readOnly && !LuaZombie.readSkip(fresh, z, 5L) : "a new closure starts unlearned";
+    }
+
+    static void luaZombieReadSkipOffIsStock() {
+        LuaZombie.reset();
+        boolean on = LuaZombie.on, rs = LuaZombie.rsOn;
+        LuaZombie.on = false;
+        LuaZombie.rsOn = false;
+        try {
+            assert !LuaZombie.skip(new Object(), new Object[] {new Object()}) && !LuaZombie.watching();
+            LuaZombie.javaCall(new Object(), "setHealth");   // nothing watched: nothing happens
+        } finally { LuaZombie.on = on; LuaZombie.rsOn = rs; }
+    }
+
+    static void tableWritesRewrite() throws Exception {
+        byte[] stock;
+        try (java.io.InputStream in = ClassLoader.getSystemResourceAsStream("se/krka/kahlua/j2se/KahluaTableImpl.class")) {
+            if (in == null) { System.out.println("[test] LuaZombie: KahluaTableImpl not on the class path, skipped"); return; }
+            stock = in.readAllBytes();
+        }
+        ClassLoader cl = LuaZombieTest.class.getClassLoader();
+        byte[] out = LuaRewrites.tableWrites(stock, cl);
+        assert out != null && ZombieMemoTest.verified(out) : "the rewrite applies and verifies";
+        assert LuaRewrites.tableWrites(out, cl) == null : "a class already rewritten is left alone";
+        Class<?> c = new UiWritesTest.Loader(out).loadClass("se.krka.kahlua.j2se.KahluaTableImpl");
+        Object t = c.getConstructor(java.util.Map.class).newInstance(new java.util.HashMap<>());
+        long w = LuaZombie.tableWrites;
+        c.getMethod("rawset", Object.class, Object.class).invoke(t, "a", 1.0);
+        assert LuaZombie.tableWrites == w + 1 : "rawset counts";
+        c.getMethod("wipe").invoke(t);
+        assert LuaZombie.tableWrites == w + 2 : "wipe counts";
     }
 }

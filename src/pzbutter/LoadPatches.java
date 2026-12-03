@@ -50,13 +50,13 @@ public final class LoadPatches {
     }
 
     @Patch(className = "zombie.gameStates.GameLoadingState", methodName = "exit")
-    @Uses({"noLoadFade", "shaderCache", "scriptParserFast", "textureBufferMb", "qualityGovernor", "jitMode", "softHeapAdaptive", "gcForced"})
+    @Uses({"noLoadFade", "shaderCache", "scriptParserFast", "textureBufferMb", "qualityGovernor", "jitMode", "softHeapAdaptive", "gcForced", "luaSuperOps"})
     public static class GameLoadingExit {
         @Patch.OnEnter
         public static void enter() { LoadFixes.loadExitEnter(); }
 
         @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
-        public static void exit() { LoadFixes.loadExitLeave(); FileKnobs.onLoadExit(); Quality.onWorldStart(); MemoryCare.onWorldStart(); JitGovernor.onWorldStart(); ShaderReuse.printSummaryOnce(); ScriptComments.printSummaryOnce(); ModWatch.printSummaryOnce(); TexCompress.printSummaryOnce(); }
+        public static void exit() { LoadFixes.loadExitLeave(); FileKnobs.onLoadExit(); Quality.onWorldStart(); MemoryCare.onWorldStart(); JitGovernor.onWorldStart(); ShaderReuse.printSummaryOnce(); LuaSuperOps.printSummaryOnce(); ScriptComments.printSummaryOnce(); ModWatch.printSummaryOnce(); TexCompress.printSummaryOnce(); }
     }
 
     /** TextureIDAssetManager.waitFileTask entry: true skips stock wait. */
@@ -213,10 +213,20 @@ public final class LoadPatches {
     }
 
     @Patch(className = "zombie.asset.FileTask_LoadPackImage", methodName = "call")
-    @Uses({"texCompress", "texCompressDiskCache"})
+    @Uses({"texCompress", "texCompressDiskCache", "texCompressSkipDecode"})
     public static class FileTaskLoadPackImageCall {
+        /** texCompressSkipDecode: a page whose compressed blocks are cached gets a placeholder ImageData and call() is skipped. */
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.This Object self, @Patch.Local("stub") Object stub) {
+            stub = TexDiskCache.onPackEnter(self);
+            return stub != null;
+        }
+
         @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
-        public static void exit(@Patch.Return Object ret, @Patch.This Object self) {
+        public static void exit(@Patch.Return(readOnly = false) Object ret, @Patch.This Object self, @Patch.Local("stub") Object stub) {
+            if (stub != null) { ret = stub; return; }
+            try { TexDiskCache.onPackDecodedKey(self, ret); }
+            catch (Throwable t) { TexDiskCache.skipGuard.fail(t); }
             try { TexCompress.onPackImageExit(self, ret); }
             catch (Throwable t) { TexCompress.guard.fail(t); }
             try { TexCompress.onPackDecoded(self, ret); }

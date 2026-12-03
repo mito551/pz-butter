@@ -28,6 +28,7 @@ import java.util.zip.CRC32C;
 
 import zombie.core.textures.ImageData;
 import zombie.core.textures.MipMapLevel;
+import zombie.core.utils.WrappedBuffer;
 
 /**
  * texCompressDiskCache (Plan 35 Task 7): compressed texture blocks kept on disk, keyed by the exact pixels they came from, so
@@ -39,6 +40,8 @@ public final class TexDiskCache {
     private TexDiskCache() {}
 
     public static final Guard guard = new Guard("texCompressDiskCache");
+    /** texCompressSkipDecode (Plan 33 I7 Beat): later boots build a pack page's ImageData from the cached blocks without decoding it. */
+    public static final Guard skipGuard = new Guard("texCompressSkipDecode");
 
     static final int KIND_BC3 = 1, KIND_DRIVER = 2;
     private static final int MAGIC = 0x505A4254 /* PZBT */, FORMAT = 1;
@@ -60,6 +63,8 @@ public final class TexDiskCache {
 
     static void init() {
         guard.arm();
+        skipGuard.arm();
+        if (!guard.on) skipGuard.on = false;   // inert without the cache it reads
         if (guard.on) capBytes = (long) Settings.num("texCompressDiskCacheMb", 2048, 64, 65536) << 20;
     }
 
@@ -272,6 +277,20 @@ public final class TexDiskCache {
             }
         }
 
+        /** A small side file next to the blocks (a source index entry); null when absent or the index is not read yet. */
+        byte[] readSide(String name) {
+            if (!ready) { start(); return null; }
+            try { return Files.readAllBytes(dir.resolve(name)); }
+            catch (IOException e) { return null; }
+            catch (Throwable t) { guard.fail(t); return null; }
+        }
+
+        /** Queues a side file. Side files are not counted by the prune (a few dozen bytes each). */
+        void putSide(String name, byte[] bytes) {
+            try { if (ready) CacheDir.queueWrite(dir.resolve(name), bytes, memoryCap(), () -> { }); }
+            catch (Throwable t) { guard.fail(t); }
+        }
+
         private void saveManifest() {
             try {
                 var out = new ByteArrayOutputStream();
@@ -347,6 +366,7 @@ public final class TexDiskCache {
         if (!guard.on || !TexTransform.transformState) return;
         try {
             if (!(imageData instanceof ImageData image) || image.data == null) return;
+            if (stubs.containsKey(image)) return;
             if (!zombie.core.textures.TextureID.useCompressionOption) return;
             if (TexCompress.encoded.containsKey(image)) return;   // texCompress's blocks serve it
             int count = mips ? image.getMipMapCount() : 1;
@@ -440,13 +460,17 @@ public final class TexDiskCache {
 
     /** OnExit of generateHwId, also on a throw. */
     public static void endUpload() {
-        if (uploading != null) prepared.remove(uploading);
+        Object image = uploading;
+        if (image != null) {
+            recordSrc(image, current);
+            prepared.remove(image);
+        }
         uploading = null;
         current = null;
     }
 
     public static void onDispose(Object imageData) {
-        if (imageData != null) prepared.remove(imageData);
+        if (imageData != null) { prepared.remove(imageData); srcKeys.remove(imageData); }
     }
 
     /** Stands where generateHwId's upload would be stock's: the cached payload, or stock's call and a readback of the result. */
@@ -507,9 +531,178 @@ public final class TexDiskCache {
         }
     }
 
+    // ---- texCompressSkipDecode: a pack page's blocks found by its source bytes, no decode ----
+
+    static final AtomicLong decodeSkipped = new AtomicLong(), srcWritten = new AtomicLong();
+    private static final int MAGIC_SRC = 0x505A4253 /* PZBS */;
+    private static final String SRC_SUFFIX = ".pzbs";
+
+    /** The images made without a decode: their pixel buffers are placeholders, so nothing but the cached upload may read them. */
+    private static final Map<Object, Boolean> stubs = Collections.synchronizedMap(new WeakHashMap<>());
+    /** A pack task to the key of the page it read, until its decode finished; then the image to the key, until its upload. */
+    private static final Map<Object, Long> srcByTask = Collections.synchronizedMap(new WeakHashMap<>());
+    private static final Map<Object, Long> srcKeys = Collections.synchronizedMap(new WeakHashMap<>());
+
+    /** Test seam: what onGenerateEnter does after it found the image prepared. */
+    static void onGenerateEnterForTest(Object image, boolean mipPath, int levels) { beginUpload(image, mipPath, levels); }
+
+    /** Test seam: the first cached upload has been checked, so stubs may be made. */
+    static void setReplayCheckedForTest(boolean v) { firstReplayChecked = v; }
+
+    static boolean isStub(Object imageData) { return imageData != null && stubs.containsKey(imageData); }
+
+    /** What the cache knows of one source page: how the upload goes and the key of every level. */
+    record SrcMeta(boolean mips, int width, int height, boolean solid, Key[] keys) {}
+
+    /** The hash of the page's undecoded bytes and its name: a changed file or a renamed page is another key. */
+    static long srcKey(ByteBuffer srcBytes, String name) {
+        long h = hash64(srcBytes);
+        h ^= hash64(ByteBuffer.wrap(name.getBytes(StandardCharsets.UTF_8))) * 0x9E3779B97F4A7C15L;
+        h *= 0xBF58476D1CE4E5B9L;
+        return h ^ (h >>> 31);
+    }
+
+    static String srcFileName(long srcKey) { return String.format("%016x" + SRC_SUFFIX, srcKey); }
+
+    static byte[] srcBytes(Store store, SrcMeta m) {
+        try {
+            var out = new ByteArrayOutputStream();
+            var d = new DataOutputStream(out);
+            d.writeInt(MAGIC_SRC);
+            d.writeInt(FORMAT);
+            d.writeUTF(store.driver);
+            d.writeBoolean(m.mips);
+            d.writeInt(m.width);
+            d.writeInt(m.height);
+            d.writeBoolean(m.solid);
+            d.writeInt(m.keys.length);
+            for (Key k : m.keys) { d.writeInt(k.crc32c); d.writeLong(k.hash64); d.writeInt(k.w); d.writeInt(k.h); d.writeInt(k.level); }
+            d.writeInt(crc(ByteBuffer.wrap(out.toByteArray())));   // over everything above
+            return out.toByteArray();
+        } catch (IOException e) { return null; }
+    }
+
+    /** The meta of file bytes; null when the file is short, of another format or driver, or does not check out. */
+    static SrcMeta parseSrc(byte[] file, String driver) {
+        try {
+            if (file == null || file.length < 8) return null;
+            var in = new DataInputStream(new ByteArrayInputStream(file));
+            if (in.readInt() != MAGIC_SRC || in.readInt() != FORMAT || !in.readUTF().equals(driver)) return null;
+            boolean mips = in.readBoolean();
+            int w = in.readInt(), h = in.readInt();
+            boolean solid = in.readBoolean();
+            int n = in.readInt();
+            if (n <= 0 || n > 20 || w <= 0 || h <= 0) return null;
+            Key[] keys = new Key[n];
+            for (int i = 0; i < n; i++) keys[i] = new Key(in.readInt(), in.readLong(), in.readInt(), in.readInt(), in.readInt());
+            int check = in.readInt();
+            if (in.available() != 0 || crc(ByteBuffer.wrap(file, 0, file.length - 4)) != check) return null;
+            return new SrcMeta(mips, w, h, solid, keys);
+        } catch (IOException e) { return null; }
+    }
+
+    static SrcMeta readSrc(Store store, long srcKey) {
+        return parseSrc(store.readSide(srcFileName(srcKey)), store.driver);
+    }
+
+    /** At the end of an upload that was not a stub: the page's meta, so a later boot can skip its decode. */
+    private static void recordSrc(Object image, Preloaded p) {
+        Long key = srcKeys.remove(image);
+        if (key == null || p == null || !skipGuard.on || stubs.containsKey(image) || !(image instanceof ImageData img)) return;
+        Store store = driverStore;
+        if (store == null || !store.ready()) return;
+        byte[] bytes = srcBytes(store, new SrcMeta(p.mips, img.getWidth(), img.getHeight(), img.isSolid(), p.keys));
+        if (bytes == null) return;
+        store.putSide(srcFileName(key), bytes);
+        srcWritten.incrementAndGet();
+    }
+
+    private static final class Img {
+        static final VarHandle MIPS = Game.field(ImageData.class, "mipMaps", MipMapLevel[].class);
+        static final VarHandle PREMUL = Game.field(ImageData.class, "preMultipliedAlphaDone", boolean.class);
+        static final VarHandle SOLID = Game.field(ImageData.class, "solid", boolean.class);
+        static final VarHandle FS = Game.field(zombie.fileSystem.FileTask.class, "fileSystem", zombie.fileSystem.FileSystem.class);
+        static final VarHandle MASK = Game.field(zombie.asset.FileTask_LoadPackImage.class, "mask", boolean.class);
+    }
+
+    /**
+     * An ImageData for the page with placeholder pixel buffers (4 bytes each) and the dimensions, level count and flags the real one
+     * would have, registered with the payloads of every level; null (and nothing left behind) when any piece does not fit. Its only
+     * reader may be the cached upload (beginUpload checks the path and level count, so a mismatch is refused here instead).
+     */
+    static ImageData makeStub(SrcMeta m, int flags, String name) {
+        Store store = driverStore;
+        if (store == null || !store.ready() || !firstReplayChecked || (flags & 384) != 0) return null;
+        boolean mipPath = TexCompress.packMips(flags);
+        if (m.mips != mipPath || PzvoYield.yields(m.keys[0].w, m.keys[0].h, flags, name)) return null;
+        ImageData img = new ImageData(m.width, m.height, new WrappedBuffer(4));
+        try {
+            MipMapLevel base = img.data;
+            int expect = mipPath ? ImageData.calculateNumMips(base.width, base.height) : 1;
+            if (m.keys.length != expect || m.keys[0].w != base.width || m.keys[0].h != base.height) { img.dispose(); return null; }
+            ByteBuffer[] buffers = new ByteBuffer[expect];
+            buffers[0] = base.getBuffer();
+            if (expect > 1) {
+                MipMapLevel[] rest = new MipMapLevel[expect - 1];
+                for (int i = 1; i < expect; i++) {
+                    rest[i - 1] = new MipMapLevel(m.keys[i].w, m.keys[i].h, new WrappedBuffer(4));
+                    buffers[i] = rest[i - 1].getBuffer();
+                }
+                Img.MIPS.set(img, rest);
+            }
+            Img.PREMUL.set(img, true);
+            Img.SOLID.set(img, m.solid);
+            img.alphaPaddingDone = true;
+            Preloaded p = preload(m.mips, m.keys, buffers);
+            if (p.payloads == null) { img.dispose(); return null; }
+            stubs.put(img, Boolean.TRUE);
+            prepared.put(img, p);
+            return img;
+        } catch (Throwable t) {
+            try { img.dispose(); } catch (Throwable ignored) { }
+            skipGuard.fail(t);
+            return null;
+        }
+    }
+
+    /**
+     * OnEnter of FileTask_LoadPackImage.call (file worker): the stub for a page whose blocks are cached, else null and stock decodes
+     * (the page's key is kept for the upload's record). Reads the page's bytes once to key it; a decode costs far more than that.
+     */
+    public static Object onPackEnter(Object task) {
+        if (!skipGuard.on || !guard.on || !TexTransform.transformState || !zombie.core.textures.TextureID.useCompressionOption) return null;
+        try {
+            Store store = driverStore;
+            if (store == null || !store.ready() || !firstReplayChecked) return null;
+            int flags = TexCompress.reflectFlags(task);
+            if ((flags & 4) == 0 || (flags & 384) != 0 || (boolean) Img.MASK.get(task)) return null;
+            String pack = TexCompress.text(task, "packName"), page = TexCompress.text(task, "imageName");
+            var fs = (zombie.fileSystem.FileSystem) Img.FS.get(task);
+            if (pack == null || page == null || fs == null) return null;
+            byte[] bytes;
+            try (var in = fs.openStream(fs.getTexturePackDevice(pack), page)) { bytes = in.readAllBytes(); }
+            long key = srcKey(ByteBuffer.wrap(bytes), pack + "/" + page);
+            SrcMeta m = readSrc(store, key);
+            ImageData stub = m == null ? null : makeStub(m, flags, pack + "/" + page);
+            if (stub == null) { srcByTask.put(task, key); return null; }
+            zombie.core.textures.TextureIDAssetManager.instance.waitFileTask();   // what call() does first
+            decodeSkipped.incrementAndGet();
+            return stub;
+        } catch (Throwable t) {
+            skipGuard.fail(t);
+            return null;
+        }
+    }
+
+    /** OnExit of that call, after a decode: the image takes over its page's key. */
+    public static void onPackDecodedKey(Object task, Object ret) {
+        Long key = srcByTask.remove(task);
+        if (key != null && ret instanceof ImageData && !stubs.containsKey(ret)) srcKeys.put(ret, key);
+    }
+
     static String stats() {
         return "texCompressDiskCache: bc3 hits " + bc3Hits.get() + " misses " + bc3Misses.get() + ", driver hits " + driverHits.get()
-            + " misses " + driverMisses.get() + " readbacks " + readbacks.get() + ", " + badFiles.get() + " bad files, store "
+            + " misses " + driverMisses.get() + " readbacks " + readbacks.get() + ", decode skipped " + decodeSkipped.get() + ", " + badFiles.get() + " bad files, store "
             + Fmt.f1(totalBytes() / 1048576.0) + " MB";
     }
 

@@ -6,9 +6,21 @@ import me.zed_0xff.zombie_buddy.Patch;
 public final class PipePatches {
     private PipePatches() {}
 
+    /** MovingObjectUpdateScheduler.update(): entityUpdatePipeline latches the frame combined at the entry and flies the queue at the exit. */
+    @Patch(className = "zombie.MovingObjectUpdateScheduler", methodName = "update", strictMatch = true)
+    @Uses({"entityUpdatePipeline"})
+    @On(Threads.Kind.MAIN)
+    public static class Scheduler {
+        @Patch.OnEnter
+        public static void enter() { UpdateBatch.begin(); }
+
+        @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
+        public static void exit() { UpdateBatch.end(); }
+    }
+
     /** MovingObjectUpdateSchedulerUpdateBucket.update(int): entityUpdateParallel runs the bucket's frame itself. */
     @Patch(className = "zombie.MovingObjectUpdateSchedulerUpdateBucket", methodName = "update", strictMatch = true)
-    @Uses({"entityUpdateParallel", "separateParallel", "devSepCheck"})
+    @Uses({"entityUpdateParallel", "entityUpdatePipeline", "separateParallel", "devSepCheck"})
     @On(Threads.Kind.MAIN)
     public static class Bucket {
         @Patch.OnEnter(skipOn = true)

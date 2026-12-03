@@ -203,6 +203,9 @@ final class FrameBatch {
             if (b.doneFlags.get(k) == 0) LuaGate.awaitYielding(() -> b.doneFlags.get(k) != 0);
         }
 
+        /** The caller takes the tasks no worker has started yet, in queue order (slot 0 owns no range in an ordered batch). */
+        void help() { b.work(0); }
+
         void finish() {
             Throwable first;
             try {

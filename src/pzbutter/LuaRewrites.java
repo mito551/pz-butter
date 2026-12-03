@@ -269,4 +269,37 @@ final class LuaRewrites {
         byte[] out = WorkerTransform.classFile(loader).transformClass(m, body.andThen(field));
         return seen[0] > 0 && seen[1] > 0 ? out : null;   // a class with no put or no remove in rawset has another shape
     }
+
+    /**
+     * luaZombieReadSkip: every write path of KahluaTableImpl (rawset, wipe, setMetatable, load) tells LuaZombie.wrote() first, so a handler
+     * run that wrote any table anywhere is seen. No field is added. A write of an unchanged value counts too: that only costs a skip.
+     */
+    static byte[] tableWrites(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(TABLE)) return null;
+        String rawset = "(Ljava/lang/Object;Ljava/lang/Object;)V";
+        for (java.lang.classfile.MethodModel mm : m.methods()) {
+            if (mm.methodName().equalsString("rawset") && mm.methodType().equalsString(rawset) && mm.code().isPresent()
+                    && mm.code().get().elementList().stream().anyMatch(e -> e instanceof java.lang.classfile.instruction.InvokeInstruction ii
+                        && ii.owner().asInternalName().equals("pzbutter/LuaZombie") && ii.name().equalsString("wrote"))) return null;   // done
+        }
+        ClassDesc lz = ClassDesc.of("pzbutter.LuaZombie");
+        int[] hits = {0};
+        java.lang.classfile.CodeTransform entry = new java.lang.classfile.CodeTransform() {
+            @Override public void atStart(java.lang.classfile.CodeBuilder cb) { cb.invokestatic(lz, "wrote", MethodTypeDesc.of(ConstantDescs.CD_void)); hits[0]++; }
+            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) { cb.with(e); }
+        };
+        ClassTransform body = (cb, e) -> {
+            if (e instanceof java.lang.classfile.MethodModel mm && mm.code().isPresent()) {
+                String n = mm.methodName().stringValue();
+                if (n.equals("rawset") && mm.methodType().equalsString(rawset) || n.equals("wipe") || n.equals("setMetatable") || n.equals("load")) {
+                    cb.transformMethod(mm, java.lang.classfile.MethodTransform.transformingCode(entry));
+                    return;
+                }
+            }
+            cb.with(e);
+        };
+        byte[] out = WorkerTransform.classFile(loader).transformClass(m, body);
+        return hits[0] >= 2 ? out : null;
+    }
 }

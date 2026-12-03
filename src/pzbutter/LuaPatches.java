@@ -90,9 +90,14 @@ public final class LuaPatches {
 
     /** The Kahlua compiler's load methods exit: intern the new chunk's string constants. */
     public static void onCompiled(Object closure) {
-        if (!LuaFast.internConstants) return;
-        try { if (closure instanceof LuaClosure c) LuaFast.internConstants(c.prototype); }
-        catch (Throwable t) { /* interning is an optimisation only */ }
+        if (LuaFast.internConstants) {
+            try { if (closure instanceof LuaClosure c) LuaFast.internConstants(c.prototype); }
+            catch (Throwable t) { /* interning is an optimisation only */ }
+        }
+        if (LuaSuperOps.guard.on) {
+            try { if (closure instanceof LuaClosure c) LuaSuperOps.fuseTree(c.prototype); }
+            catch (Throwable t) { LuaSuperOps.guard.fail(t); }
+        }
     }
 
     /** rawget's answer, after the fast path: a table read counts for the open UI element (uiCensus, uiRetained). */
@@ -153,14 +158,14 @@ public final class LuaPatches {
     }
 
     @Patch(className = "se.krka.kahlua.luaj.compiler.LuaCompiler", methodName = "loadis")
-    @Uses({"luaInternConstants"})
+    @Uses({"luaInternConstants", "luaSuperOps"})
     public static class LoadStream {
         @Patch.OnExit
         public static void exit(@Patch.Return Object closure) { onCompiled(closure); }
     }
 
     @Patch(className = "se.krka.kahlua.luaj.compiler.LuaCompiler", methodName = "loadstring")
-    @Uses({"luaInternConstants"})
+    @Uses({"luaInternConstants", "luaSuperOps"})
     public static class LoadString {
         @Patch.OnExit
         public static void exit(@Patch.Return Object closure) { onCompiled(closure); }

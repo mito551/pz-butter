@@ -82,7 +82,43 @@ final class UiRetain {
     private static double openDx, openDy;
     /** Time left before the frame cap in ns (negative: past it), or Long.MAX_VALUE with no cap in force; tests replace it. */
     static java.util.function.LongSupplier roomNs = () -> SlackWork.active() ? SlackWork.roomNs(clock.getAsLong()) : Long.MAX_VALUE;
+    /** uiSlackBudget=ema: the budget comes from the base-work EMA (Plan 31 J3) instead of the plain room before the cap. */
+    static boolean emaBudget;
+    /** The frame cap interval in ns, 0 with none; tests replace it. */
+    static java.util.function.LongSupplier capNs = SlackWork::capNs;
+    static final Budget budget = new Budget();
+    static long frameBudget;
+    private static long uiFrameStartNs, freshNs, lastFreshNs;
     private static long spent;   // estimated cost of the redraws granted this UI frame
+
+    /**
+     * Base-work and overhead EMAs (weight 1/8, seeded by their first sample). Base: the game step minus the fresh UI render time
+     * in it. Overhead: a UI frame's own time minus its fresh renders. The budget for hover redraws: capped, 0.85 of the cap minus
+     * both; uncapped, a fifth of the base minus the overhead; 0 until a base sample exists (only floor renders run).
+     */
+    static final class Budget {
+        private double base, over;
+        private boolean haveBase, haveOver;
+
+        void step(long stepNs, long freshNs) {
+            double x = Math.max(0, stepNs - freshNs);
+            base = haveBase ? base + (x - base) / 8 : x;
+            haveBase = true;
+        }
+
+        void uiFrame(long frameNs, long freshNs) {
+            double x = Math.max(0, frameNs - freshNs);
+            over = haveOver ? over + (x - over) / 8 : x;
+            haveOver = true;
+        }
+
+        long budgetNs(long capNs) {
+            if (!haveBase) return 0;
+            return (long) (capNs > 0 ? capNs * 0.85 - base - over : base / 5 - over);
+        }
+
+        boolean sampled() { return haveBase; }
+    }
     static long statDenied;
     /** True while the UI draws in the game (not a menu); tests replace it. */
     static java.util.function.BooleanSupplier playing = () -> GameWindow.states.current instanceof IngameState;
@@ -150,6 +186,7 @@ final class UiRetain {
         keyIndex = any && Settings.flag("uiDepsKeyIndex");
         animate = guard.on && Settings.flag("uiAnimate");
         slack = guard.on && Settings.flag("uiSlack");
+        emaBudget = slack && "ema".equals(Settings.text("uiSlackBudget", "room"));
         moveReplay = guard.on && Settings.flag("uiMoveReplay");
         if (guard.on || check.on) for (String c : TARGETS) Main.classPresent(c);
     }
@@ -768,7 +805,7 @@ final class UiRetain {
      * fresh render. A granted redraw is added to this UI frame's spend.
      */
     static boolean holds(Record r, long now) {
-        long room = roomNs.getAsLong();
+        long room = emaBudget ? frameBudget : roomNs.getAsLong();
         if (room == Long.MAX_VALUE) return false;
         long est = r.cost.estimate();
         if (est <= room - spent || now - r.lastFresh >= STOCK_NS) { spent += est; return false; }
@@ -913,7 +950,22 @@ final class UiRetain {
     static void frameStart() {
         if (root != null || sp > 0) abort();
         spent = 0;
+        if (emaBudget) { uiFrameStartNs = clock.getAsLong(); freshNs = 0; frameBudget = budget.budgetNs(capNs.getAsLong()); }
         if (++uiFrame % PRUNE_EVERY == 0) records.values().removeIf(r -> uiFrame - r.lastFrame > PRUNE_EVERY);   // destroyed windows
+    }
+
+    /** UIManager.render exit: the UI frame's own time and fresh render time feed the budget (never throws into the game). */
+    static void frameEnd() {
+        if (!emaBudget || uiFrameStartNs == 0) return;
+        budget.uiFrame(clock.getAsLong() - uiFrameStartNs, freshNs);
+        lastFreshNs = freshNs;
+        uiFrameStartNs = 0;
+    }
+
+    /** FrameClock.end: the game step length, less the fresh UI render time of this frame. */
+    static void stepEnded(long stepNs) {
+        if (emaBudget) budget.step(stepNs, lastFreshNs);
+        lastFreshNs = 0;
     }
 
     private static void abort() {
@@ -1348,6 +1400,7 @@ final class UiRetain {
 
     private static void learn(Record r, long from, long to) {
         r.cost.learn(Math.max(0, to - from));
+        freshNs += Math.max(0, to - from);
         r.lastFresh = to;
     }
 
