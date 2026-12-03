@@ -110,6 +110,8 @@ final class ZombieLod {
     }
 
     static boolean pricedOn;
+    /** zombieLodBand (0 = the priced rule's own band): with zombieLodDynamic, ranks past the cap a modelled zombie keeps its model. */
+    static int bandKey;
     static int band;   // a zombie that already has its model keeps it this many ranks past the cap
     static final Pricer pricer = new Pricer();
 
@@ -144,7 +146,7 @@ final class ZombieLod {
         }
         cap = gov.models(dynMin3d);
         blended = gov.blended(dynMinBlend);
-        band = pricedOn ? Math.max(5, cap / 10) : 0;
+        band = bandKey > 0 ? bandKey : pricedOn ? Math.max(5, cap / 10) : 0;
     }
 
     static void init() {
@@ -154,6 +156,7 @@ final class ZombieLod {
         dynUncappedFps = Settings.num("zombieLodUncappedFps", 0, 0, 240);
         gov.level = 1;
         pricedOn = dynOn && Settings.flag("zombieLodPriced");
+        bandKey = dynOn ? Settings.num("zombieLodBand", 0, 0, 100) : 0;
         band = 0;
         blended = Settings.enabled ? Settings.num("numberZombiesBlended", 0, 0, 64) : 0;
         int c = Settings.enabled ? Settings.num("zombieLodFixed3d", 0, 0, 510) : 0;
@@ -218,9 +221,14 @@ final class ZombieLod {
     static boolean decide(boolean culled, boolean added) {
         if (culled) return false;
         int n = grants++;
-        if (effCap > 0 && n >= (added ? effCap + band : effCap)) { capped++; return true; }
+        if (effCap > 0 && !keep(added, n, effCap, band)) { capped++; return true; }
         if (budgetGuard.on && !added && (!ZombieSpawn.modelAddsAllowed() || budgetNs > 0 && adds > 0 && addNs >= budgetNs)) { deferred++; return true; }
         return false;
+    }
+
+    /** Per-zombie hysteresis: a zombie with a model keeps it up to band ranks past the cap; one without gets one only inside the cap. rank counts from 0. */
+    static boolean keep(boolean wasModelled, int rank, int cap, int band) {
+        return rank < (wasModelled ? cap + band : cap);
     }
 
     /** After a grant that was not rewritten: a first-time add costs its time against the cull's budget. */
@@ -238,7 +246,7 @@ final class ZombieLod {
         inCull = false;
         cullThread = null;
         pricedOn = false;
-        band = 0;
+        band = bandKey = 0;
         grants = adds = effCap = depth = 0;
         addNs = 0;
         inflightRewrite = false;

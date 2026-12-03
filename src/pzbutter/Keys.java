@@ -126,6 +126,7 @@ zombieAnimDistantTiles 1 10000
 zombieBoneSkipOffscreenEvery 1 1000
 zombieLodFixed3d 0 510
 zombieLodMin3d 50 510
+zombieLodBand 0 100
 zombieLodMinBlend 0 20
 zombieLodUncappedFps 0 240
 zombieCompositeBudgetUs 50 50000
@@ -742,6 +743,7 @@ zoomRebakeBudget 1 1000
         r.key("zombieLodMinBlend", NUM, "4", CLIENT, false, "zombieLodMinBlend: with zombieLodDynamic, the fewest blended animations at the lowest detail level.");
         r.key("zombieLodUncappedFps", NUM, "0", CLIENT, false, "zombieLodUncappedFps: with zombieLodDynamic and no frame cap, the frame rate to hold (0 = stock detail).");
         r.key("zombieLodPriced", FLAG, "false", CLIENT, false, "zombieLodPriced: with zombieLodDynamic, the model cap is solved from a measured price instead of stepped from the frame time: the game-thread work each modelled zombie costs a frame is timed, and once a second the cap moves halfway to the number the unused frame budget buys. A zombie that already has its 3D model keeps it a tenth past the cap, so models do not swap back and forth. Render-thread model time is not in the price. Off by default.");
+        r.key("zombieLodBand", NUM, "0", CLIENT, false, "zombieLodBand: with zombieLodDynamic, how many ranks past the model cap a zombie that already has its model keeps it (the swap needs a margin, so zombies at the edge stop flickering between model and nothing). 0 = off, or the priced rule's own margin when zombieLodPriced is on.");
         r.key("animatorPipeline", FLAG, "false", CLIENT, false, "animatorPipeline: with animatorParallel, the workers take the zombies' animator tasks in queue order and the game thread replays each zombie's recorded animation events and runs its last piece as soon as that zombie's task has ended, instead of after the whole batch joined; the replay overlaps the workers' tail. Off by default.");
         r.key("zombieFirstSightSprite", FLAG, "false", CLIENT, false, "zombieFirstSightSprite: when a horde comes into view, the clothing composites of its zombies are built a few at a time (zombieCompositeBudgetUs of render-thread time a frame, at least one) instead of all in the frame they are first drawn; a zombie that has to wait is not drawn that frame (the game's own not-ready state, no body sprite) and waits at most zombieFirstSightMaxWaitMs; when the budget cannot clothe all waiting ones in that time, a frame builds the even share that can. A zombie already clothed once does not wait. Off by default.");
         r.key("devCompositeCensus", FLAG, "false", CLIENT, false, "devCompositeCensus: diagnostic, changes nothing: counts how often a zombie clothing texture blend repeats an earlier one exactly, and how many hold a random value, in the log.");
