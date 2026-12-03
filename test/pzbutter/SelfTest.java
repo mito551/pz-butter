@@ -173,6 +173,7 @@ FrameFeedTest.run();
         FoldTest.run();
         GuardedTest.run();
         ModJarsTest.run();
+        ModCallSitesTest.run();
         BoostTest.run();
         CpuTest.run();
         ZombieTest.run();

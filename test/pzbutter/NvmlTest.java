@@ -71,7 +71,8 @@ final class NvmlTest {
             waitFor(() -> Reflex.boosted);
             assert Reflex.boosted && log.equals(List.of("A:read", "B:read", "B:write1")) : "falls through to the second: " + log;
             Reflex.exitWorld();
-            waitFor(() -> !Reflex.boosted);
+            // restoreNow clears boosted before it writes the mode back: wait for the write too (C-166: the check raced the write)
+            waitFor(() -> !Reflex.boosted && !log.isEmpty() && log.get(log.size() - 1).equals("B:write0"));
             assert !Reflex.boosted && log.get(log.size() - 1).equals("B:write0") : "restored through B: " + log;
             // no backend reads: the key switches itself off
             Reflex.modes = List.of(fake("A", null, false, log), fake("B", null, false, log));

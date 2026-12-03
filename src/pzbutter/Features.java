@@ -13,6 +13,7 @@ final class Features {
 
     static final List<Feature> ALL = List.of(
         row("ModCompat", ModCompat::init),
+        row("ModCallSites", ModCallSites::init),   // Plan 38c M4: before mod jars load (ZombieBuddy loads the non-preload ones at game start)
         row("PatchTable", PatchTable::init),
         row("FrameClock", FrameClock::init),
         row("SpikeContext", SpikeContext::init),

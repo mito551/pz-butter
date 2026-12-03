@@ -1,0 +1,99 @@
+package pzbutter;
+
+import java.lang.instrument.ClassFileTransformer;
+import java.lang.instrument.Instrumentation;
+import java.nio.file.Path;
+import java.security.ProtectionDomain;
+import java.util.List;
+import java.util.Set;
+import java.util.function.BiFunction;
+import java.util.function.Predicate;
+
+/**
+ * modCallSites (Plan 38c M4, off): PZ Butter's call-site rewrites that are valid in any caller, applied inside installed Java
+ * mods' classes as they load. R0 (2026-12-03): of the 194 rewrite functions in Rewrites.ALL only EcsFast.rewrite
+ * (ecsLookupFast: a component lookup with a class literal becomes one cached call) swaps a call wherever it occurs; the others
+ * change a game method's own body or are patches on the game method, which a mod calling that method already gets.
+ * <p>Each swap runs only while its own key is on; only classes from a jar ZombieBuddy put on the class path (never ours);
+ * a result that does not verify leaves the class stock with one line. One line per mod jar the first time it changes.
+ */
+final class ModCallSites {
+    private ModCallSites() {}
+
+    static final Guard guard = new Guard("modCallSites");
+
+    record Swap(String key, BiFunction<byte[], ClassLoader, byte[]> fn) {}
+
+    static final List<Swap> SWAPS = List.of(new Swap("ecsLookupFast", EcsFast::rewrite));
+
+    /** Is this jar a mod jar ZombieBuddy loaded (and not PZ Butter's own)? A seam: the test swaps it. */
+    static volatile Predicate<Path> modJar = ModCallSites::realModJar;
+
+    private static final Set<String> announced = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    static void init() {
+        guard.arm();
+        if (!guard.on) return;
+        Instrumentation inst = ZbAccess.instrumentation();
+        if (inst == null) { Log.say("modCallSites: no Instrumentation, off"); guard.on = false; return; }
+        inst.addTransformer(new ClassFileTransformer() {
+            @Override public byte[] transform(Module m, ClassLoader l, String name, Class<?> redefining, ProtectionDomain pd, byte[] bytes) {
+                return redefining == null ? ModCallSites.transform(l, name, pd, bytes) : null;
+            }
+        });
+    }
+
+    /** The class with every enabled swap applied, or null: not from a mod jar, nothing to swap, or the result does not verify. */
+    @Guarded(value = "guard", orElse = "null", check = true)
+    static byte[] transform(ClassLoader l, String name, ProtectionDomain pd, byte[] bytes) {
+        Path jar = name == null ? null : jarOf(pd);
+        if (jar == null || !modJar.test(jar)) return null;
+        byte[] cur = bytes;
+        for (Swap s : SWAPS) {
+            if (!Settings.flag(s.key())) continue;
+            byte[] out = s.fn().apply(cur, l);
+            if (out == null) continue;
+            String bad = FastTransform.verifyError(out, l);
+            if (bad != null) { Log.say("modCallSites: " + name + " left stock (" + s.key() + " does not verify: " + bad + ")"); return null; }
+            cur = out;
+        }
+        if (cur == bytes) return null;
+        if (announced.add(jar.getFileName().toString())) Log.say("modCallSites: rewriting call sites in " + jar.getFileName() + " (first: " + name + ")");
+        return cur;
+    }
+
+    /** The jar a class comes from, or null (no code source, not a file). */
+    static Path jarOf(ProtectionDomain pd) {
+        try { return Path.of(pd.getCodeSource().getLocation().toURI()); }
+        catch (Throwable t) { return null; }
+    }
+
+    private static final Path SELF = selfJar();
+
+    private static Path selfJar() {
+        try { return Path.of(ModCallSites.class.getProtectionDomain().getCodeSource().getLocation().toURI()).toAbsolutePath().normalize(); }
+        catch (Throwable t) { return null; }
+    }
+
+    /**
+     * Yes answers are kept (a jar ZombieBuddy put on the class path stays there). No is kept only for our jar and the game's:
+     * with wovenJarMods a mod jar is on the launch class path, and its first classes can load before ZombieBuddy lists it.
+     */
+    private static final Set<Path> mods = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private static final Path GAME = gameJar();
+
+    private static Path gameJar() {
+        try { return Path.of(Class.forName("zombie.GameWindow", false, ClassLoader.getSystemClassLoader()).getProtectionDomain().getCodeSource().getLocation().toURI()).toAbsolutePath().normalize(); }
+        catch (Throwable t) { return null; }
+    }
+
+    static boolean realModJar(Path jar) {
+        Path p = jar.toAbsolutePath().normalize();
+        if (mods.contains(p)) return true;
+        if (p.equals(SELF) || p.equals(GAME)) return false;
+        List<Path> cp = ZbScan.realClasspath();   // ZombieBuddy's own jar first, then the jars it put on the class path
+        for (int i = 1; i < cp.size(); i++)
+            if (cp.get(i) != null && cp.get(i).toAbsolutePath().normalize().equals(p)) { mods.add(p); return true; }
+        return false;
+    }
+}

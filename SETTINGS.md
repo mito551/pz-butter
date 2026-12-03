@@ -616,6 +616,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | Id | Kind | Default | Where | What it does |
 |---|---|---|---|---|
 | `chunkDispatch` | tradeoff | `false` | line | fix mods that share the square filter get their square handlers once per loaded chunk (one Lua entry per chunk, only the squares a handler wants) instead of once per square. A handler sees a square after its whole chunk has loaded. |
+| `modCallSites` | speedup | `false` | overrides | PZ Butter's call-site speedups that are valid in any caller (today ecsLookupFast's component lookup) are also applied inside installed Java mods' classes as they load, each only while its own key is on. A class whose rewrite does not verify stays as its mod wrote it. Off by default. |
 | `modProfile` | tradeoff | `custom` | line | custom uses modCompat and uiRetainedMods as written; performance = modCompat report and uiRetainedMods true; compatibility = modCompat auto and uiRetainedMods false. |
 | `modCompat` | tradeoff | `off` | line | other Java mods that patch a game method PZ Butter replaces, or replace one PZ Butter patches. off; report (list them at start); auto (also switch those PZ Butter features off). |
 | `windSwayAutoTreeDetail` | speedup | `true` | overrides | auto-tune WindSway tree detail from PZ Butter's GPU timer (PZButter_WindSway WS-2). |
