@@ -346,7 +346,7 @@ public final class LuaPatches {
     }
 
     @Patch(className = "zombie.Lua.Event", methodName = "trigger")
-    @Uses({"luaBudget", "luaTiming", "luaAdvise", "luaTickHz", "luaZombieLod"})
+    @Uses({"luaBudget", "luaTiming", "luaAdvise", "luaBudgetAuto", "luaTickHz", "luaZombieLod"})
     @On(Threads.Kind.MAIN)
     public static class Trigger {
         @Patch.OnEnter
@@ -390,7 +390,7 @@ public final class LuaPatches {
 
     // every overload: (thread, fn, arg) ... (thread, fn, Object[]); the third argument is typed Object for all
     @Patch(className = "se.krka.kahlua.integration.LuaCaller", methodName = "protectedCallVoid")
-    @Uses({"luaBudget", "luaSkipEmpty", "luaTiming", "luaWorkerGate", "luaAdvise", "luaTickHz", "luaZombieLod", "mod:PZButter_Mods.damnlib"})
+    @Uses({"luaBudget", "luaSkipEmpty", "luaTiming", "luaWorkerGate", "luaAdvise", "luaBudgetAuto", "luaTickHz", "luaZombieLod", "mod:PZButter_Mods.damnlib"})
     @On(Threads.Kind.MAIN)
     public static class Call {
         @Patch.OnEnter(skipOn = true)

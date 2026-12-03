@@ -50,6 +50,8 @@ final class LuaTiming {
     private static java.util.function.LongSupplier allocReader = AllocGc::allocated;
     /** luaAdvise, cached: reading the key costs a couple of hundred nanoseconds and this runs per Lua call. */
     private static volatile boolean advise;
+    /** luaBudgetAuto, cached like advise; it switches advise on, since it acts on what advise names. */
+    private static volatile boolean auto;
 
     static boolean on() {
         return guard.on || Spans.guard.on || advise;
@@ -59,7 +61,10 @@ final class LuaTiming {
 
     static void init() {
         guard.arm();
-        try { advise = Settings.flag("luaAdvise"); } catch (Throwable t) { guard.fail(t); }
+        try {
+            auto = Settings.flag("luaBudgetAuto");
+            advise = auto || Settings.flag("luaAdvise");
+        } catch (Throwable t) { guard.fail(t); }
         lastSeenFrameNo = FrameClock.frameNo;
         curFrame = 1;
     }
@@ -268,7 +273,9 @@ final class LuaTiming {
         if (advise) {
             try {
                 int budget = Settings.num("luaAdviseMs", 5, 1, 100);
-                for (String l : LuaAdvice.advise(stats.values(), seconds, budget, advised)) Log.say(l);
+                List<Stat> named = new ArrayList<>();
+                for (String l : LuaAdvice.advise(stats.values(), seconds, budget, advised, named)) Log.say(l);
+                if (auto) LuaBudgetAuto.named(named, seconds, budget);
             } catch (Throwable t) { guard.fail(t); }
         }
         stats.clear();
