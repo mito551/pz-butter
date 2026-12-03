@@ -12,7 +12,22 @@ final class SideTest {
         clientKeyOffOnServer();
         serverKeyOffOnClient();
         bothKeyEverywhere();
+        noLoadInsideTransformer();
         Side.resetForTest();
+    }
+
+    /** C-157: inside a transformer call the side comes from the command line and no game class is touched. */
+    private static void noLoadInsideTransformer() {
+        Side.resetForTest();
+        assert !Side.noLoad();
+        Side.enterTransform();
+        try {
+            assert Side.noLoad();
+            assert Side.server() == Side.serverCommand(System.getProperty("sun.java.command")) && !Side.mpClient();
+            Side.enterTransform(); Side.exitTransform();
+            assert Side.noLoad() : "nested exit must keep the outer call's guard";
+        } finally { Side.exitTransform(); }
+        assert !Side.noLoad();
     }
 
     private static void clientKeyOffOnServer() {

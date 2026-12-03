@@ -34,10 +34,20 @@ public final class Side {
 
     private Side() {}
 
+    /** Depth of ClassFileTransformer calls on this thread. A class defined while a transformer runs is not offered to the transformers (the instrument agent's reentrancy guard), so nothing here may load a game class then. */
+    private static final ThreadLocal<int[]> IN_TRANSFORM = ThreadLocal.withInitial(() -> new int[1]);
+
+    static void enterTransform() { IN_TRANSFORM.get()[0]++; }
+
+    static void exitTransform() { IN_TRANSFORM.get()[0]--; }
+
+    /** True when reading the side must not touch the game's classes: preloading, or inside a transformer call. */
+    static boolean noLoad() { return Preload.running || IN_TRANSFORM.get()[0] > 0; }
+
     /** True in a dedicated or hosted server process. */
     public static boolean server() {
         if (testSet) return testServer;
-        if (Preload.running) return serverCommand(System.getProperty("sun.java.command"));   // resolving GameServer/GameClient fields loads worker-listed types: ask the command line
+        if (noLoad()) return serverCommand(System.getProperty("sun.java.command"));   // resolving GameServer/GameClient fields loads their field types (IsoPlayer, IsoGameCharacter ...): ask the command line
         return read(serverHandle());
     }
 
@@ -47,7 +57,7 @@ public final class Side {
     /** True in a multiplayer client process (connected or not); false on a server and in single player. */
     public static boolean mpClient() {
         if (testSet) return testMpClient;
-        if (Preload.running) return false;   // resolving GameServer/GameClient fields loads worker-listed types
+        if (noLoad()) return false;   // resolving GameServer/GameClient fields loads their field types
         return read(clientHandle());
     }
 

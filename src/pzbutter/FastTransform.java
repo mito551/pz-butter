@@ -67,7 +67,8 @@ final class FastTransform implements ClassFileTransformer {
 
     @Override public byte[] transform(Module module, ClassLoader loader, String className, Class<?> redefining, ProtectionDomain pd, byte[] bytes) {
         C157Trace.enter(className, redefining);
-        try { return transform0(module, loader, className, redefining, pd, bytes); } finally { C157Trace.exit(className, redefining); }
+        Side.enterTransform();   // the side must be read from the command line in here: reflecting on GameServer loads IsoPlayer and IsoGameCharacter, which then miss their first-definition rewrites (C-157)
+        try { return transform0(module, loader, className, redefining, pd, bytes); } finally { Side.exitTransform(); C157Trace.exit(className, redefining); }
     }
 
     private byte[] transform0(Module module, ClassLoader loader, String className, Class<?> redefining, ProtectionDomain pd, byte[] bytes) {
