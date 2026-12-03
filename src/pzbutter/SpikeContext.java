@@ -27,8 +27,7 @@ public final class SpikeContext {
     static int driving, moving, chunk, menu, uncat;
     static long streamBurst;
 
-    private static long minuteStartMs;
-    private static boolean minuteStarted;
+    private static final Window window = new Window(MINUTE_MS);
 
     // test seams: a chosen player state and output file, and a counter proving the off path reads nothing
     static volatile boolean seamOn, seamMoving;
@@ -123,13 +122,7 @@ public final class SpikeContext {
 
     /** The minute line prints on the first activity after a minute, so an idle game writes none. */
     private static void minute(long epochMs) {
-        if (!minuteStarted) {
-            minuteStarted = true;
-            minuteStartMs = epochMs;
-            return;
-        }
-        if (epochMs - minuteStartMs < MINUTE_MS) return;
-        minuteStartMs = epochMs;
+        if (window.due(epochMs) < 0) return;
         System.out.println(summary());
         driving = moving = chunk = menu = uncat = 0;
         streamBurst = 0;
@@ -150,8 +143,7 @@ public final class SpikeContext {
         lastChunkMs = lastMenuMs = 0;
         driving = moving = chunk = menu = uncat = 0;
         streamBurst = 0;
-        minuteStarted = false;
-        minuteStartMs = 0;
+        window.reset();
         thresholdMs = 50;
         windowMs = 750;
     }

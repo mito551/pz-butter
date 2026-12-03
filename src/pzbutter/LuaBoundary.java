@@ -27,7 +27,7 @@ public final class LuaBoundary {
     private static int frameNo = 1;
 
     private static long otherCalls;
-    private static long minuteMs, lastReportMs;
+    private static final Window minute = new Window(60_000L);
 
     private LuaBoundary() {}
 
@@ -75,12 +75,8 @@ public final class LuaBoundary {
         touchedCount = 0;
         frameNo++;
         long now = System.currentTimeMillis();
-        if (minuteMs == 0) { minuteMs = lastReportMs = now; }
-        else if (now - minuteMs >= 60_000L) {
-            minuteMs = now;
-            for (String l : reportLines((now - lastReportMs) / 1e3, TOP)) Log.say(l);
-            lastReportMs = now;
-        }
+        long e = minute.due(now);
+        if (e >= 0) for (String l : reportLines(e / 1e3, TOP)) Log.say(l);
     }
 
     /**
@@ -139,7 +135,7 @@ public final class LuaBoundary {
         java.util.Arrays.fill(handler, null);
         touchedCount = 0;
         otherCalls = 0;
-        minuteMs = lastReportMs = 0;
+        minute.reset();
         frameNo = 1;
         guard.on = false;
     }

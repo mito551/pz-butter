@@ -43,8 +43,9 @@ final class UiTiming {
     private static final int[] drawsAt = new int[MAX_DEPTH];
     private static final Stat[] wins = new Stat[MAX_DEPTH];
     private static int depth;
-    private static long uiStartNs, uiNs, frames, windowStartNs;
-    private static boolean uiOpen, windowSet;
+    private static long uiStartNs, uiNs, frames;
+    private static boolean uiOpen;
+    private static final Window window = new Window(WINDOW_NS);
 
     private UiTiming() {}
 
@@ -143,13 +144,14 @@ final class UiTiming {
     }
 
     private static void windowDone(long now) {
-        if (!windowSet) { windowStartNs = now; windowSet = true; uiNs = 0; frames = 0; }
-        else if (now - windowStartNs >= WINDOW_NS) report(now);
+        long e = window.due(now);
+        if (e == Window.FIRST) { uiNs = 0; frames = 0; }
+        else if (e >= 0) report(e);
     }
 
-    private static void report(long now) {
-        List<String> lines = reportLines(stats.values(), now - windowStartNs, uiNs, frames);
-        if (UiCensus.guard.on) lines.addAll(UiCensus.report(stats, now - windowStartNs));
+    private static void report(long elapsedNs) {
+        List<String> lines = reportLines(stats.values(), elapsedNs, uiNs, frames);
+        if (UiCensus.guard.on) lines.addAll(UiCensus.report(stats, elapsedNs));
         for (String l : lines) System.out.println(l);
         if (Settings.frameLog) {
             try { LogSink.append(Dirs.out("ui.out"), LogSink.block("# " + System.currentTimeMillis(), lines)); }
@@ -158,7 +160,6 @@ final class UiTiming {
         stats.clear();
         uiNs = 0;
         frames = 0;
-        windowStartNs = now;
     }
 
     /** The UI total, then the 15 windows with the most inclusive time, slowest first. */
@@ -190,7 +191,8 @@ final class UiTiming {
         names.clear();
         depth = 0;
         uiNs = frames = 0;
-        uiOpen = windowSet = false;
+        uiOpen = false;
+        window.reset();
     }
 
     static Stat statForTest(String name) { return stats.get(name); }

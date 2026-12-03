@@ -35,8 +35,7 @@ final class EntityTiming {
     private static long[][] smp;
     private static int count, zombiesMax;
     private static long zombiesSum, dropped;
-    private static long minuteStartNs;
-    private static boolean started;
+    private static final Window minute = new Window(MINUTE_NS);
 
     static void init() {
         guard.arm();
@@ -74,7 +73,6 @@ final class EntityTiming {
      * first frame the minute line goes to the console and the samples are cleared. A frame with no phase seen stores nothing.
      */
     static void frameEnd(long nowNs, long epochMs, long frameNo) {
-        if (!started) { started = true; minuteStartNs = nowNs; }
         if (seen) {
             try {
                 if (count < CAPACITY) {
@@ -97,8 +95,7 @@ final class EntityTiming {
             Arrays.fill(depth, 0);
             Arrays.fill(total, 0);
         }
-        if (nowNs - minuteStartNs >= MINUTE_NS) {
-            minuteStartNs = nowNs;
+        if (minute.due(nowNs) >= 0) {
             try {
                 if (count > 0) {
                     System.out.println(minuteLine(count, zombiesSum / (double) count, zombiesMax, smp, count));
@@ -157,7 +154,6 @@ final class EntityTiming {
         smp = null;
         count = zombiesMax = 0;
         zombiesSum = dropped = 0;
-        minuteStartNs = 0;
-        started = false;
+        minute.reset();
     }
 }
