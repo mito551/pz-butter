@@ -92,8 +92,8 @@ public final class SceneDrive implements SceneDriver.Action {
     public void prepare() {
         try {
             player = driver.player();
-            targetKmh = Settings.num("devDriveKmh", 60, 0, 10000);
-            route = SceneDriver.parseRoute(Settings.text("devRoute", ""));
+            targetKmh = Settings.num("devDriveKmh");
+            route = SceneDriver.parseRoute(Settings.text("devRoute"));
             hasRoute = route != null && route.length > 0;
             originX = originY = originZ = 0;
             if (player != null) {
@@ -251,7 +251,7 @@ public final class SceneDrive implements SceneDriver.Action {
                 int sx = (int) Math.floor(player.getX());
                 int sy = (int) Math.floor(player.getY());
                 int sz = (int) Math.floor(player.getZ());
-                String car = Settings.text("devDriveCar", "Base.CarNormal");
+                String car = Settings.text("devDriveCar");
                 // addVehicleDebug returns the car even when the spot is blocked (doSpawnedVehiclesInInvalidPosition false),
                 // without placing it: only a placed car gets its chunk. Try the facing direction first, then the others, 3-10 tiles out.
                 zombie.iso.IsoDirections[] dirs = {facing, zombie.iso.IsoDirections.N, zombie.iso.IsoDirections.NE, zombie.iso.IsoDirections.E,

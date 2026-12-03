@@ -70,7 +70,7 @@ public final class ZbsKeys {
     }
 
     /** The cache lifetime: the setting clamped to 0..6. */
-    static int hours() { return Settings.num("zbsKeyCacheHours", 0, 0, MAX_HOURS); }
+    static int hours() { return Settings.num("zbsKeyCacheHours"); }
 
     // ---- sites ----
 

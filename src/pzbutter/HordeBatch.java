@@ -16,7 +16,7 @@ public final class HordeBatch {
 
     static void init() {
         on = Settings.flag("hordeBatch") && eligiblePlatform(System.getProperty("os.name", ""));
-        threshold = Settings.num("hordeBatchThreshold", 10, 2, 1000);
+        threshold = Settings.num("hordeBatchThreshold");
         glState = 0;
     }
 

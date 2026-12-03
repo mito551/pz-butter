@@ -95,7 +95,7 @@ public final class Cores {
         workerQos = -1;
         qosLooked = false;
         qosHandle = null;
-        String qosVal = Settings.enabled ? Settings.text("workerQosMac", "off") : "off";
+        String qosVal = Settings.enabled ? Settings.text("workerQosMac") : "off";
         int q = qosClass(qosVal);
         String osName = System.getProperty("os.name", "");
         boolean mac = osName.startsWith("Mac");

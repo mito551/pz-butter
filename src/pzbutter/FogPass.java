@@ -25,7 +25,7 @@ public final class FogPass {
     static void init() {
         on = Settings.flag("fogPass");
         depthInPlace = Settings.flag("fogDepthInPlace");
-        scalePct = clampScale(Settings.num("fogScalePct", 25, 25, 100));
+        scalePct = clampScale(Settings.num("fogScalePct"));
     }
 
     // ---- pure ----

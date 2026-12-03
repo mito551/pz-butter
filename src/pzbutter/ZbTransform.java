@@ -52,7 +52,7 @@ final class ZbTransform implements ClassFileTransformer {
     static boolean armed(String key) {
         for (String k : key.split("\\|")) {
             var def = Keys.BY_NAME.get(k);
-            if (def != null && def.type() == Keys.Type.NUM ? Settings.num(k, 0, 0, Integer.MAX_VALUE) > 0 : Settings.flag(k)) return true;   // a number key arms the site when above 0
+            if (def != null && def.type() == Keys.Type.NUM ? Settings.num(k) > 0 : Settings.flag(k)) return true;   // a number key arms the site when above 0
         }
         return false;
     }

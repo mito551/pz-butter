@@ -68,19 +68,19 @@ final class LuaTick {
     private LuaTick() {}
 
     static void init() {
-        int hzv = Settings.enabled ? Settings.num("luaTickHz", 0, 0, 240) : 0;
-        String[] evs = split(Settings.text("luaTickEvents", "OnTick,OnPlayerUpdate,OnTickEvenPaused"));
-        int stale = Settings.num("luaTickMaxStaleFrames", 8, 1, 600);
-        long cheap = Settings.num("luaTickCheapUs", 20, 0, 10000) * 1000L;
-        String[] mods = split(Settings.text("luaTickModsEveryFrame", ""));
+        int hzv = Settings.enabled ? Settings.num("luaTickHz") : 0;
+        String[] evs = split(Settings.text("luaTickEvents"));
+        int stale = Settings.num("luaTickMaxStaleFrames");
+        long cheap = Settings.num("luaTickCheapUs") * 1000L;
+        String[] mods = split(Settings.text("luaTickModsEveryFrame"));
         configure(hzv, new TreeSet<>(Arrays.asList(evs)), stale, cheap, mods);
-        maxStaleNs = Settings.num("luaTickMaxStaleMs", 250, 16, 10000) * 1_000_000L;
-        cappedList = split(Settings.text("luaTickModsCapped", ""));
+        maxStaleNs = Settings.num("luaTickMaxStaleMs") * 1_000_000L;
+        cappedList = split(Settings.text("luaTickModsCapped"));
         setWake(Settings.flag("luaTickInputWake"));
         slackOn = Settings.flag("luaTickSlack");
         stagger = Settings.flag("luaTickStagger");
         costAware = Settings.flag("luaTickCostAware");
-        setScan(Settings.flag("luaTickScan"), new TreeSet<>(Arrays.asList(split(Settings.text("luaTickScanKinds", LuaTickScan.KINDS)))));
+        setScan(Settings.flag("luaTickScan"), new TreeSet<>(Arrays.asList(split(Settings.text("luaTickScanKinds")))));
     }
 
     static void setScan(boolean on, Set<String> kinds) {

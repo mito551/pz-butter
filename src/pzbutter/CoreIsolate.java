@@ -123,7 +123,7 @@ final class CoreIsolate {
                 start(Path.of("/proc/self/task"), null, (tid, kind, mask) -> setClamp(sys, nr, tid, kind));
                 return;
             }
-            BitSet[] m = masks(cores, Settings.num("coreIsolateCores", 2, 1, 8), Settings.flag("coreIsolateL3"));
+            BitSet[] m = masks(cores, Settings.num("coreIsolateCores"), Settings.flag("coreIsolateL3"));
             if (m == null) { guard.on = false; Log.say("coreIsolate off: no SMT, or no core left over (" + cores.size() + " cores)"); return; }
             MethodHandle set = setAffinityHandle();
             if (set == null) { guard.on = false; Log.say("coreIsolate off: sched_setaffinity not found"); return; }

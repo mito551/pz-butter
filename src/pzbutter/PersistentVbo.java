@@ -162,7 +162,7 @@ final class PersistentVbo {
     static void init() {
         guard.arm();
         frameSync = Settings.flag("persistentVboFrameSync");
-        wantSlots = Settings.num("persistentVboSlots", 4, 1, 8);
+        wantSlots = Settings.num("persistentVboSlots");
         if (guard.on) Log.say("persistentVbo on: up to " + wantSlots + " storages per buffer, a fence per " + (frameSync ? "frame" : "batch"));
     }
 

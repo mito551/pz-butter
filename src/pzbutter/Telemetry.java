@@ -140,7 +140,7 @@ final class Telemetry {
     private static long minuteStartNs;
 
     static void init() {
-        level = Settings.enabled ? parseLevel(Settings.text("telemetryLevel", "off")) : 0;
+        level = Settings.enabled ? parseLevel(Settings.text("telemetryLevel")) : 0;
         guard.on = level > 0;
         GcPauses.start();   // the key alone is enough; level full also asks for it
         if (level == 0 && !Settings.flag("stallCapture")) return;
@@ -277,7 +277,7 @@ final class Telemetry {
             double main = median(steps, nSteps), submit = median(renders, nRenders);
             double gp50 = quantile(gpus, nGpus, 0.5), gp95 = quantile(gpus, nGpus, 0.95);
             nSteps = nRenders = nGpus = 0;
-            int bound = Settings.num("telemetryBoundPct", 90, 50, 100), free = Settings.num("telemetryFreePct", 70, 10, 100);
+            int bound = Settings.num("telemetryBoundPct"), free = Settings.num("telemetryFreePct");
             double cap = capMs();
             String cls = fs.frames() == 0 ? "idle" : FrameClass.of(fs.p50Ms(), main, submit, gp50, cap, bound, free);
             String ratios = fs.frames() == 0 ? "n/a" : FrameClass.ratios(fs.p50Ms(), main, submit, gp50);

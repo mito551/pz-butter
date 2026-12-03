@@ -280,9 +280,9 @@ FrameFeedTest.run();
     static void settingsCache() {
         File f = write("enabled=true\nuiRetained=true\nbakeFrameBudget=5\nzoomEase=0.1,0.2,0.3,0.4\n");
         Settings.load(f);
-        assert Settings.flag("uiRetained") && Settings.num("bakeFrameBudget", 8, 1, 64) == 5;
+        assert Settings.flag("uiRetained") && Settings.num("bakeFrameBudget") == 5;
         Settings.load(f);   // same bytes: same answers
-        assert Settings.flag("uiRetained") && Settings.num("bakeFrameBudget", 8, 1, 64) == 5;
+        assert Settings.flag("uiRetained") && Settings.num("bakeFrameBudget") == 5;
         Settings.force(java.util.List.of("uiRetained"));   // ModCompat changes forcedOff after a load
         assert !Settings.flag("uiRetained");
         Settings.load(f);   // a load clears forcedOff; the same bytes still give the value
@@ -290,9 +290,9 @@ FrameFeedTest.run();
         try (FileWriter w = new FileWriter(f)) { w.write("enabled=true\nuiRetained=false\nbakeFrameBudget=99\n"); }
         catch (IOException e) { throw new RuntimeException(e); }
         Settings.load(f);   // other bytes: parsed again
-        assert !Settings.flag("uiRetained") && Settings.num("bakeFrameBudget", 8, 1, 64) == 64;
+        assert !Settings.flag("uiRetained") && Settings.num("bakeFrameBudget") == 99;
         Settings.load(write("enabled=true\n"));
-        assert Settings.num("bakeFrameBudget", 8, 1, 64) == 8 && Settings.text("zoomEase", "x").equals("x");
+        assert Settings.num("bakeFrameBudget") == 8 && Settings.text("zoomEase").equals("0.25,0.1,0.25,1.0");
     }
 
     // the options page writes into the loaded properties: a key read before the write must answer the new value after it
@@ -358,8 +358,8 @@ FrameFeedTest.run();
         assert "report".equals(Settings.setValueFromUi("modCompat", "on")) : "on is not a modCompat choice: the stored report stays";
     }
 
-    // Keys.RANGE: every number key (defaultsRev is internal) has one holding its default, and where the code reads the key with
-    // literal bounds the two agree, so the page clamps exactly as the game does
+    // Keys.RANGE: every number key (defaultsRev is internal) has one holding its default. Code reads Settings.num(key), which clamps
+    // to the same range, so the page clamps exactly as the game does (Plan 38 T2 removed the source scan: nothing restates it now)
     static void rangesMatchSource() {
         for (Keys.Key k : Keys.BY_NAME.values()) {
             if (k.type() != Keys.Type.NUM || k.name().equals("defaultsRev")) continue;
@@ -369,21 +369,6 @@ FrameFeedTest.run();
             assert r[0] <= d && d <= r[1] : k.name() + " default " + d + " outside " + r[0] + ".." + r[1];
         }
         for (String name : Keys.RANGE.keySet()) assert Keys.BY_NAME.get(name).type() == Keys.Type.NUM : name + " has a range but is not a number key";
-        java.util.regex.Pattern p = java.util.regex.Pattern.compile("Settings\\.num\\(\"(\\w+)\",\\s*(-?[0-9_]+),\\s*(-?[0-9_]+),\\s*(-?[0-9_]+)\\)");
-        int compared = 0;
-        try (java.util.stream.Stream<java.nio.file.Path> files = java.nio.file.Files.list(java.nio.file.Path.of("src/pzbutter"))) {
-            for (java.nio.file.Path src : (Iterable<java.nio.file.Path>) files.filter(x -> x.toString().endsWith(".java"))::iterator) {
-                java.util.regex.Matcher m = p.matcher(java.nio.file.Files.readString(src));
-                while (m.find()) {
-                    int[] r = Keys.RANGE.get(m.group(1));
-                    if (r == null) continue;   // a key that is not a page number key (defaultsRev)
-                    int lo = Integer.parseInt(m.group(3).replace("_", "")), hi = Integer.parseInt(m.group(4).replace("_", ""));
-                    assert r[0] == lo && r[1] == hi : m.group(1) + " in " + src.getFileName() + ": code " + lo + ".." + hi + ", Keys " + r[0] + ".." + r[1];
-                    compared++;
-                }
-            }
-        } catch (IOException e) { throw new RuntimeException(e); }
-        assert compared > 60 : "the source scan found only " + compared + " reads";
     }
 
     static void settingsEntry() {

@@ -54,7 +54,7 @@ final class Preload {
         if (!ran) {
             try {
                 if (!Settings.enabled) return "off (enabled=false)";
-                int n = Settings.num("frameThreads", 0, 0, 32);
+                int n = Settings.num("frameThreads");
                 if (n <= 1) return "off (frameThreads=" + n + ")";
                 if (!Settings.flag("luaWorkerGate")) return "off (luaWorkerGate=false)";
             } catch (Throwable ignored) {}
@@ -118,7 +118,7 @@ final class Preload {
                     }
                 }
             }
-            if (Settings.enabled && (Settings.flag("bootPump") || FileKnobs.resolveInflight(Settings.num("fileInflight", -1, -1, 256), Runtime.getRuntime().availableProcessors()) > 0)) {
+            if (Settings.enabled && (Settings.flag("bootPump") || FileKnobs.resolveInflight(Settings.num("fileInflight"), Runtime.getRuntime().availableProcessors()) > 0)) {
                 if (loaded.contains("zombie.fileSystem.FileSystemImpl")) {
                     try (var log = Preload.log()) {
                         log.begin(System.currentTimeMillis()).text("fileInflight skipped FileSystemImpl loaded before premain").end(System.currentTimeMillis());
@@ -170,7 +170,7 @@ final class Preload {
                 catch (Throwable t) { try { Log.say("fastTransform install " + t); } catch (Throwable ignored) {} }
             }
             var list = WorkerList.load(gameRevision());
-            var d = decide(gameRevision(), list, Settings.num("frameThreads", 0, 0, 32), Settings.flag("luaWorkerGate"),
+            var d = decide(gameRevision(), list, Settings.num("frameThreads"), Settings.flag("luaWorkerGate"),
                     Settings.enabled, ManagementFactory.getRuntimeMXBean().getInputArguments(), inst != null, loaded);
             if (!d.install()) { reason = d.reason(); state = State.OFF; return; }
             install(inst, list);

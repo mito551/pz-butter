@@ -52,7 +52,7 @@ final class Cutaways {
     static void init() {
         changedOnly = Settings.flag("cutawayInvalidateChanged");
         prefilter = Settings.flag("cutawayVisitPrefilter");
-        radius = Settings.num("cutawayRadius", 0, 0, 64);
+        radius = Settings.num("cutawayRadius");
         WorldPatches.cutawayGuard.on = Settings.enabled && (changedOnly || prefilter || radius > 0) && resolveHandles();
         WorldPatches.fastGuard.arm();
     }

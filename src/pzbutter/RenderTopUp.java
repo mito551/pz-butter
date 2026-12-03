@@ -21,8 +21,8 @@ public final class RenderTopUp {
     private static boolean broken;
 
     static void init() {
-        target = Settings.num("renderChunkTopUp", 0, 0, 100000);
-        perFrame = Settings.num("renderChunkTopUpPerFrame", 2, 1, 1000);
+        target = Settings.num("renderChunkTopUp");
+        perFrame = Settings.num("renderChunkTopUpPerFrame");
         broken = false;
     }
 

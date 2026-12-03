@@ -25,7 +25,7 @@ final class BatchSize {
     private static volatile boolean bound;
 
     static void init() {
-        int v = Settings.enabled ? Settings.num("vboBatchKb", 0, 0, 1792) : 0;
+        int v = Settings.enabled ? Settings.num("vboBatchKb") : 0;
         kb = v == 0 ? 0 : Math.max(8, v);
         guard.on = kb > 0;
     }

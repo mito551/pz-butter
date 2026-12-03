@@ -28,7 +28,7 @@ public final class Quality {
     static void init() {
         guard.on = guard.arm();
         if (!guard.on) return;
-        targetFps = Settings.num("qualityTargetFps", 60, 30, 144);
+        targetFps = Settings.num("qualityTargetFps");
         state.verify = Settings.flag("qualityVerifySteps");
         scaleBlood = Settings.flag("qualityScaleBlood");
         journal = Dirs.state("quality-baseline.properties");

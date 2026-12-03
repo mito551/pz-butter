@@ -212,8 +212,8 @@ final class JvmFlags {
     static List<JvmJson.Edit> all(String json, boolean jvmJson, AotPaths aot) {
         List<JvmJson.Edit> out = new ArrayList<>();
         try {
-            out.addAll(gcEdits(Settings.text("gcMode", "stock"), Runtime.getRuntime().availableProcessors(), Settings.num("gcG1Cores", 4, 1, 256),
-                Settings.flag("gcG1Tuned"), Settings.num("gcPauseMs", 0, 0, 1000), Runtime.version().feature(), JvmFlags::knownFlag));
+            out.addAll(gcEdits(Settings.text("gcMode"), Runtime.getRuntime().availableProcessors(), Settings.num("gcG1Cores"),
+                Settings.flag("gcG1Tuned"), Settings.num("gcPauseMs"), Runtime.version().feature(), JvmFlags::knownFlag));
         } catch (Throwable t) { Log.say("gcMode: " + t); out.addAll(List.of(undo("gc"), undo("gcpause"), undo("gctune"))); }
         boolean steady = Settings.flag("jitSteady") && Runtime.version().feature() >= 25;
         for (String f : STEADY) if (!knownFlag(name(f))) steady = false;

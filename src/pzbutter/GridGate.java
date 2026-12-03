@@ -34,8 +34,8 @@ final class GridGate {
     private static boolean spatialOn;
 
     static void init() {
-        interval = Settings.num("gridStackInterval", 0, 0, 600);
-        roofFrames = Settings.num("roofHideDebounceFrames", 0, 0, 600);
+        interval = Settings.num("gridStackInterval");
+        roofFrames = Settings.num("roofHideDebounceFrames");
         spatialOn = Settings.flag("roofHideSpatial");
         WorldPatches.gridGuard.on = Settings.enabled && interval > 0;
         WorldPatches.roofGuard.on = Settings.enabled && roofFrames > 0;

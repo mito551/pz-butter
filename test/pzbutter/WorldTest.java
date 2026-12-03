@@ -388,7 +388,7 @@ final class WorldTest {
                                       "cutawayFast", "rainSplashesFast", "rainTiles", "weatherMaskIdleSkip", "puddleEarlyZ", "fogEarlyZ"})
             assert !Settings.flag(k) : k;
         for (String k : new String[] {"lightSwitchCheckFrames", "lightingFps", "gridStackInterval", "roofHideDebounceFrames", "cutawayRadius"})
-            assert Settings.num(k, 0, 0, 1000) == 0 : k;
+            assert Settings.num(k) == 0 : k;
     }
 
     static final String PUD_VERT = "void main(){ gl_Position = ModelViewProjection * vec4(vertex.xy, 0, 1);\n vDepth = aFragDepth; }";

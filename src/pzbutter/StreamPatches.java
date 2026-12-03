@@ -19,7 +19,7 @@ public final class StreamPatches {
         Features.run("ChunkPacer", ChunkPacer::init);
         Features.run("StreamWake", StreamWake::init);
         try {
-            int sec = Settings.num("hotsaveIntervalSec", 0, 0, 600);
+            int sec = Settings.num("hotsaveIntervalSec");
             ancillaryPeriodNs = sec * 1_000_000_000L;
             hotsaveGuard.on = Settings.enabled && sec > 0;
         } catch (Throwable t) {
@@ -37,7 +37,7 @@ public final class StreamPatches {
             HotSaveSlack.guard.fail(t);
         }
         try {
-            hotsaveFlagGuard.on = Settings.enabled && Settings.num("hotsaveFlagIntervalSec", 0, 0, 600) > 0;
+            hotsaveFlagGuard.on = Settings.enabled && Settings.num("hotsaveFlagIntervalSec") > 0;
         } catch (Throwable t) {
             hotsaveFlagGuard.fail(t);
             hotsaveFlagGuard.on = false;
@@ -232,7 +232,7 @@ public final class StreamPatches {
             java.lang.reflect.Field f = self.getClass().getDeclaredField("hotSaveFrequency");
             f.setAccessible(true);
             Object ul = f.get(self);
-            int sec = Settings.num("hotsaveFlagIntervalSec", 0, 0, 600);
+            int sec = Settings.num("hotsaveFlagIntervalSec");
             ((zombie.core.utils.UpdateLimit) ul).setUpdatePeriod(hotsaveMs(sec));
         } catch (Throwable t) {
             hotsaveFlagGuard.fail(t);

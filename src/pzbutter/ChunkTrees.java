@@ -29,7 +29,7 @@ final class ChunkTrees {
         ChunkPatches.treeBakeGuard.arm();
         stockDriving = Settings.flag("driveTreeCutaway");
         ChunkPatches.driveCutGuard.on = Settings.enabled && !stockDriving;
-        maxPerSec = Settings.num("treeBakeMaxChunksPerSec", 0, 0, 1000);
+        maxPerSec = Settings.num("treeBakeMaxChunksPerSec");
         ChunkPatches.treeRateGuard.on = ChunkPatches.treeBakeGuard.on && maxPerSec > 0;
         marks.clear();
         follows.clear();

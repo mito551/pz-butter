@@ -77,10 +77,10 @@ public final class JoinSteps {
 
     static void init() {
         on = Settings.flag("luaLoadStream");
-        int b = Settings.num("luaLoadBudgetUs", 0, 0, 100_000);
+        int b = Settings.num("luaLoadBudgetUs");
         budgetUs = b > 0 ? b : 1500;
-        drainMs = Settings.num("luaLoadDrainMs", 500, 50, 10_000);
-        maxFramePct = Settings.num("luaLoadMaxFramePct", 25, 1, 100);
+        drainMs = Settings.num("luaLoadDrainMs");
+        maxFramePct = Settings.num("luaLoadMaxFramePct");
         edgeFirst = Settings.flag("luaLoadEdgeFirst");
         reset();
     }

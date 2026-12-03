@@ -35,10 +35,10 @@ public final class FileKnobs {
             if (Settings.enabled) {
                 int cores = Runtime.getRuntime().availableProcessors();
                 // a key forced off by modCompat answers stock (Settings.num would give the call-site default)
-                int tb = Settings.forced("textureBufferMb") ? 0 : Settings.num("textureBufferMb", -1, -1, 2048);
-                fileThreads = resolveThreads(Settings.num("fileThreads", -1, -1, 32), cores);
+                int tb = Settings.forced("textureBufferMb") ? 0 : Settings.num("textureBufferMb");
+                fileThreads = resolveThreads(Settings.num("fileThreads"), cores);
                 textureBufferMb = resolveBuffer(tb, cores);
-                fileInflight = resolveInflight(Settings.num("fileInflight", -1, -1, 256), cores);
+                fileInflight = resolveInflight(Settings.num("fileInflight"), cores);
             }
             guard.on = textureBufferMb > 0 || fileThreads > 0 || fileInflight > 0;
             if (guard.on) Log.say("filePipeline (world load only): buffer " + (textureBufferMb > 0 ? textureBufferMb + " MB" : "stock")

@@ -33,9 +33,9 @@ final class LightChecks {
     static void init() {
         WorldPatches.occlusionGuard.arm();
         WorldPatches.infoGuard.arm();
-        switchTtl = Settings.num("lightSwitchCheckFrames", 0, 0, 120);
+        switchTtl = Settings.num("lightSwitchCheckFrames");
         WorldPatches.switchGuard.on = Settings.enabled && switchTtl > 0;
-        lightingFps = Settings.num("lightingFps", 0, 0, 120);
+        lightingFps = Settings.num("lightingFps");
         WorldPatches.fpsGuard.on = Settings.enabled && lightingFps > 0;
         LightQueue.init();
         LightRead.guard.arm();

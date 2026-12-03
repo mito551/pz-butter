@@ -41,8 +41,8 @@ public final class SpikeContext {
 
     static void init() {
         guard.arm();
-        thresholdMs = Settings.num("spikeThresholdMs", 50, 1, 10_000);
-        windowMs = Settings.num("spikeContextWindowMs", 750, 0, 60_000);
+        thresholdMs = Settings.num("spikeThresholdMs");
+        windowMs = Settings.num("spikeContextWindowMs");
     }
 
     /** Called from FrameClock.end: one flag check and one compare per frame when off or fast. */

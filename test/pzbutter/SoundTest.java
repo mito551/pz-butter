@@ -193,7 +193,7 @@ final class SoundTest {
         for (String k : new String[] {"emitterIdleSkip", "worldSoundCleanupFast", "hearingHoist", "worldSoundFast", "soundZoneCache",
                                       "electricityLevelRange", "fliesToggleFix", "fmodNullHandleFix", "corpseFliesCap", "audioLimiter"})
             assert !Settings.flag(k) : k;
-        assert Settings.num("soundTickHz", 0, 0, 240) == 0;
+        assert Settings.num("soundTickHz") == 0;
     }
 
     static void cleanupSweepsBeforeRelease() {

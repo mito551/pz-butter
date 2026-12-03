@@ -968,7 +968,7 @@ public final class BootFast {
     /** The GameWindow.init hook: the real file system. */
     public static void pumpStartNow() {
         try {
-            FileKnobs.bootPool(bootThreads(Settings.num("bootFileThreads", -1, -1, 64), Runtime.getRuntime().availableProcessors()));
+            FileKnobs.bootPool(bootThreads(Settings.num("bootFileThreads"), Runtime.getRuntime().availableProcessors()));
             pumpStart(() -> { var fs = zombie.GameWindow.fileSystem; if (fs != null) fs.updateAsyncTransactions(); },
                 () -> { var fs = zombie.GameWindow.fileSystem; return fs != null && fs.hasWork(); });
         } catch (Throwable t) {
@@ -986,8 +986,8 @@ public final class BootFast {
         noIntro = Settings.flag("noIntroWait");
         noClick = Settings.flag("noClickToStart");
         noLoad = Settings.flag("noLoadingScreen");
-        prewarmPerFrame = Settings.num("bodyAtlasPrewarmPerFrame", 2, 1, 128);
-        prewarmDelay = Settings.num("bodyAtlasPrewarmDelayFrames", 60, 0, 100000);
+        prewarmPerFrame = Settings.num("bodyAtlasPrewarmPerFrame");
+        prewarmDelay = Settings.num("bodyAtlasPrewarmDelayFrames");
         resetPrewarm();
     }
 

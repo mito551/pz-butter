@@ -160,23 +160,23 @@ final class ZombieLod {
 
     static void init() {
         dynOn = Settings.enabled && Settings.flag("zombieLodDynamic");
-        dynMin3d = Settings.num("zombieLodMin3d", 100, 50, 510);
-        dynMinBlend = Settings.num("zombieLodMinBlend", 4, 0, 20);
-        dynUncappedFps = Settings.num("zombieLodUncappedFps", 0, 0, 240);
+        dynMin3d = Settings.num("zombieLodMin3d");
+        dynMinBlend = Settings.num("zombieLodMinBlend");
+        dynUncappedFps = Settings.num("zombieLodUncappedFps");
         gov.level = 1;
         pricedOn = dynOn && Settings.flag("zombieLodPriced");
-        bandKey = dynOn ? Settings.num("zombieLodBand", 0, 0, 64) : 0;
+        bandKey = dynOn ? Settings.num("zombieLodBand") : 0;
         band = 0;
-        blended = Settings.enabled ? Settings.num("numberZombiesBlended", 0, 0, 64) : 0;
-        int c = Settings.enabled ? Settings.num("zombieLodFixed3d", 0, 0, 510) : 0;
+        blended = Settings.enabled ? Settings.num("numberZombiesBlended") : 0;
+        int c = Settings.enabled ? Settings.num("zombieLodFixed3d") : 0;
         cap = c == 0 ? 0 : Math.max(50, c);
-        budgetNs = Settings.enabled ? Settings.num("zombieModelAddBudgetUs", 0, 0, 100_000) * 1000L : 0;
+        budgetNs = Settings.enabled ? Settings.num("zombieModelAddBudgetUs") * 1000L : 0;
         if (dynOn) { cap = 510; blended = 20; }
         blendGuard.on = blended > 0;
         capGuard.on = cap > 0;
         budgetGuard.on = budgetNs > 0;
-        simTiles = Settings.enabled ? Settings.num("zombieSimLodTiles", 0, 0, 200) : 0;
-        simSteps = Settings.num("zombieSimLodSteps", 1, 1, 3);
+        simTiles = Settings.enabled ? Settings.num("zombieSimLodTiles") : 0;
+        simSteps = Settings.num("zombieSimLodSteps");
         simGuard.on = simTiles > 0;
     }
 

@@ -19,7 +19,7 @@ final class SoundTick {
     private SoundTick() {}
 
     static void init() {
-        hz = Settings.num("soundTickHz", 0, 0, 240);
+        hz = Settings.num("soundTickHz");
         on = Settings.enabled && hz > 0;
         idle = Settings.flag("emitterIdleSkip");
         lazy = idle && Settings.flag("emitterLazyPosition");

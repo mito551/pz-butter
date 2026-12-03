@@ -23,7 +23,7 @@ public final class PuddleCache {
 
     static void init() {
         on = Settings.flag("puddleCache");
-        frames = Settings.num("puddleCacheFrames", 60, 1, 600);
+        frames = Settings.num("puddleCacheFrames");
     }
 
     // ---- pure ----

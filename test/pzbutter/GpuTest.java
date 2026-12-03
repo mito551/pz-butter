@@ -97,8 +97,8 @@ final class GpuTest {
         Settings.load(SelfTest.write(Settings.render(new java.util.Properties()).replace("\nenabled=false\n", "\nenabled=true\n")));
         for (String k : PLAN9_FLAGS) assert !Settings.flag(k) : k;
         assert Settings.flag("persistentVboFrameSync");
-        assert Settings.num("persistentVboSlots", -1, -1, 99) == 4 && Settings.num("vboBatchKb", -1, -1, 9999) == 0;
-        assert Settings.num("vboSizeClassMinKb", -1, -1, 9999) == 64 && Settings.text("vboSizeClasses", "?").equals("off");
+        assert Settings.num("persistentVboSlots") == 4 && Settings.num("vboBatchKb") == 0;
+        assert Settings.num("vboSizeClassMinKb") == 64 && Settings.text("vboSizeClasses").equals("off");
     }
 
     static void settingsTemplateHasPlan9Keys() {

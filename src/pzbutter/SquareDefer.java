@@ -366,8 +366,8 @@ public final class SquareDefer {
 
     /** Reads the settings and arms the gate; init calls this from the Features row, and a main menu again. */
     static void rearm() {
-        maxBudgetMs = Settings.num("squareDeferBudgetMs", 4, 1, 8);
-        minFpsSetting = Settings.num("squareDeferMinFps", 0, 0, 244);
+        maxBudgetMs = Settings.num("squareDeferBudgetMs");
+        minFpsSetting = Settings.num("squareDeferMinFps");
         deferOnFoot = Settings.flag("squareDeferOnFoot");
         timing = Settings.flag("squareDeferTiming");
         guard.arm();

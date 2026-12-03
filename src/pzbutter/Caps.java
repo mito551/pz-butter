@@ -18,7 +18,7 @@ final class Caps {
     static void init() {
         vrrCap = Settings.flag("vrrCap");
         reflex = Settings.flag("reflexSleep");
-        reflexCapFps = Settings.num("reflexCapFps", 0, 0, 1000);
+        reflexCapFps = Settings.num("reflexCapFps");
         adaptive = Settings.flag("vsyncAdaptive");
         guard.on = vrrCap || reflex || adaptive;
     }

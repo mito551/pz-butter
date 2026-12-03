@@ -12,7 +12,7 @@ final class AimHold {
     private AimHold() {}
 
     static void init() {
-        holdMs = Settings.num("aimHoldMs", 150, 0, 5000);
+        holdMs = Settings.num("aimHoldMs");
         guard.on = Settings.enabled && holdMs != 150;
     }
 

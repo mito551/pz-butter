@@ -55,7 +55,7 @@ public final class ChunkDump {
         int w = zombie.iso.IsoChunkMap.chunkGridWidth;
         for (int y = 0; y < w; y++) for (int x = 0; x < w; x++) { var c = map.getChunk(x, y); if (c != null && c.loaded) chunks.add(c); }
         chunks.sort(java.util.Comparator.<zombie.iso.IsoChunk>comparingInt(c -> c.wx).thenComparingInt(c -> c.wy));
-        File f = Dirs.out("chunkdump-p" + (Settings.flag("parallel") ? 1 : 0) + "w" + Settings.num("workers", 0, 0, 15) + ".out");
+        File f = Dirs.out("chunkdump-p" + (Settings.flag("parallel") ? 1 : 0) + "w" + Settings.num("workers") + ".out");
         f.getParentFile().mkdirs();
         try (PrintWriter out = new PrintWriter(f, StandardCharsets.UTF_8)) {
             for (var c : chunks) {

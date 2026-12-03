@@ -67,7 +67,7 @@ public final class JitGovernor {
     /** GameLoadingState.exit: the world starts. */
     public static void onWorldStart() {
         try {
-            String mode = Settings.text("jitMode", "tiered");
+            String mode = Settings.text("jitMode");
             if (mode.equalsIgnoreCase("tiered")) return;
             apply(mode, Runtime.getRuntime().availableProcessors(), JitGovernor::addDirective, JitGovernor::idleC2);
         } catch (Throwable t) { Log.say("jitMode: " + t); }

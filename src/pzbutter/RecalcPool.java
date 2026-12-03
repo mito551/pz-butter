@@ -19,8 +19,8 @@ public final class RecalcPool {
 
     static void init() {
         on = Settings.flag("parallel");
-        workers = Settings.num("workers", 0, 0, 15);
-        loadWorkers = Settings.num("loadWorkers", 0, 0, 15);
+        workers = Settings.num("workers");
+        loadWorkers = Settings.num("loadWorkers");
     }
 
     // ---- widths (pure) ----

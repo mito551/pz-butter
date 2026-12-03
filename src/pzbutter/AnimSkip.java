@@ -43,14 +43,14 @@ public final class AnimSkip {
 
     public static void init() {
         distGuard.arm();
-        distTiles = Settings.num("zombieAnimDistantTiles", 50, 1, 10000);
-        distEvery = Settings.num("zombieAnimDistantEvery", 4, 1, 1000);
-        farTiles = Settings.num("zombieAnimDistantFarTiles", 0, 0, 10000);
-        farEvery = Settings.num("zombieAnimDistantFarEvery", 8, 1, 1000);
+        distTiles = Settings.num("zombieAnimDistantTiles");
+        distEvery = Settings.num("zombieAnimDistantEvery");
+        farTiles = Settings.num("zombieAnimDistantFarTiles");
+        farEvery = Settings.num("zombieAnimDistantFarEvery");
         underLoadOn = Settings.flag("zombieAnimDistantUnderLoad");
         chasing = Settings.flag("zombieAnimDistantChasing");
         offGuard.arm();
-        offEvery = Settings.num("zombieBoneSkipOffscreenEvery", 8, 1, 1000);
+        offEvery = Settings.num("zombieBoneSkipOffscreenEvery");
     }
 
     /** True when this update skips the matrix fill. Never true when every < 2. tick counts this zombie's own updates. */

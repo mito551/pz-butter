@@ -111,7 +111,7 @@ public final class SceneWalk implements SceneDriver.Action {
     @Override
     public void start() {
         try {
-            route = SceneDriver.parseRoute(Settings.text("devRoute", ""));
+            route = SceneDriver.parseRoute(Settings.text("devRoute"));
             if (route == null || route.length == 0) {
                 Log.say("devScene walk: no devRoute, standing");
                 hasRoute = false;

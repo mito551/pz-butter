@@ -26,9 +26,9 @@ final class PatchTable {
         if (key == null) return false;
         return switch (key.type()) {
             case FLAG -> Settings.flag(k);
-            case NUM -> Settings.num(k, Integer.parseInt(key.dflt()), Integer.MIN_VALUE, Integer.MAX_VALUE) != Integer.parseInt(key.dflt());
+            case NUM -> Settings.num(k) != Integer.parseInt(key.dflt());
             case MODE -> !Settings.mode(k).equals(key.dflt());
-            case TEXT -> !Settings.text(k, key.dflt()).equals(key.dflt());
+            case TEXT -> !Settings.text(k).equals(key.dflt());
         };
     }
 

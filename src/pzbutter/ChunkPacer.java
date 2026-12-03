@@ -33,8 +33,8 @@ public final class ChunkPacer {
 
     static void init() {
         try {
-            divisor = Settings.num("chunkHandoffDivisor", 0, 0, 100);
-            budgetNs = (long) Settings.num("chunkHandoffFrameBudgetUs", 0, 0, 100000) * 1000L;
+            divisor = Settings.num("chunkHandoffDivisor");
+            budgetNs = (long) Settings.num("chunkHandoffFrameBudgetUs") * 1000L;
             // chunkHandoffSlackMaxWait not built: the first join of each frame already guarantees progress.
             guard.on = Settings.enabled && (divisor > 0 || budgetNs > 0);
         } catch (Throwable t) {

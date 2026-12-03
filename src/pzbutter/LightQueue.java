@@ -20,11 +20,11 @@ final class LightQueue {
     static boolean flushOn, gateOn;
 
     static void init() {
-        budget = Settings.num("lightingBudget", 0, 0, 1000);
+        budget = Settings.num("lightingBudget");
         flushOn = Settings.flag("lightingFlush");
         gateOn = Settings.flag("lightInfoChunkGate");
-        newBudget = Settings.num("lightingNewChunkBudget", 0, 0, 1000);
-        backlog = Settings.num("lightingNewChunkBacklog", 8, 1, 100000);
+        newBudget = Settings.num("lightingNewChunkBudget");
+        backlog = Settings.num("lightingNewChunkBacklog");
         reset();
     }
 

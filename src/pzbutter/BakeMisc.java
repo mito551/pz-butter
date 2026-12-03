@@ -17,7 +17,7 @@ final class BakeMisc {
 
     static void init() {
         ChunkPatches.bloodFadeGuard.arm();
-        mipLevels = Settings.num("bakeMipLevels", 0, 0, 12);
+        mipLevels = Settings.num("bakeMipLevels");
         ChunkPatches.mipGuard.on = Settings.enabled && mipLevels > 0;
     }
 

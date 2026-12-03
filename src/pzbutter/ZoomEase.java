@@ -25,8 +25,8 @@ final class ZoomEase {
     private static final boolean[] active = new boolean[4];
 
     static void init() {
-        ms = Settings.num("zoomEaseMs", 0, 0, 2000);
-        curve = parse(Settings.text("zoomEase", "0.25,0.1,0.25,1.0"));
+        ms = Settings.num("zoomEaseMs");
+        curve = parse(Settings.text("zoomEase"));
         ChunkPatches.zoomGuard.on = false;
         resetForTest();
         if (!Settings.enabled || ms <= 0) return;

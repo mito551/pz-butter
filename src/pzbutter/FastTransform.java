@@ -78,7 +78,7 @@ final class FastTransform implements ClassFileTransformer {
             byte[] out = null;
             if (className.equals(ECS) && Settings.flag("ecsLookupFast")) { key = "ecsLookupFast"; out = ecs(bytes, l); }
             else if (className.equals(PLAYER) && Settings.flag("sleepCheckMemo")) { key = "sleepCheckMemo"; out = sleep(bytes, l); }
-            else if (className.equals(SWITCH) && addsSwitchField(redefining) && Settings.num("lightSwitchCheckFrames", 0, 0, 120) > 0) { key = "lightSwitchCheckFrames"; out = lightSwitch(bytes, l); }
+            else if (className.equals(SWITCH) && addsSwitchField(redefining) && Settings.num("lightSwitchCheckFrames") > 0) { key = "lightSwitchCheckFrames"; out = lightSwitch(bytes, l); }
             else if (className.equals(ANIM) && addsAnimField(redefining) && Settings.flag("animBonesParallel")) { key = "animBonesParallel"; out = anim(bytes, l); }
             else if (className.equals(PROFILER) && Settings.flag("profilerThreadMemo")) { key = "profilerThreadMemo"; out = profiler(bytes, l); }
             else if (className.equals(PUDDLE) && Settings.flag("puddleDepthFast")) { key = "puddleDepthFast"; out = puddle(bytes, l); }
@@ -129,7 +129,7 @@ final class FastTransform implements ClassFileTransformer {
     static void install(java.lang.instrument.Instrumentation inst, Set<String> loaded) {
         boolean any = false;
         for (String[] t : TARGETS) { boolean on = Settings.flag(t[0]); status.put(t[0], on ? "waiting" : "off"); any |= on; }
-        boolean sw = Settings.num("lightSwitchCheckFrames", 0, 0, 120) > 0;
+        boolean sw = Settings.num("lightSwitchCheckFrames") > 0;
         status.put("lightSwitchCheckFrames", sw ? "waiting" : "off");
         if (sw && loaded.contains(SWITCH.replace('/', '.'))) { status.put("lightSwitchCheckFrames", "failed: loaded before premain"); sw = false; }   // a field can only be added at first definition
         boolean animOn = Settings.flag("animBonesParallel");

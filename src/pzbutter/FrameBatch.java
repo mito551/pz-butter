@@ -29,7 +29,7 @@ final class FrameBatch {
     private static int pending;                                 // width to start at the first frame after the claim
 
     static void init() {
-        int w = Settings.enabled ? Settings.num("frameThreads", 0, 0, 32) : 0;
+        int w = Settings.enabled ? Settings.num("frameThreads") : 0;
         pending = w > 1 && Preload.active() && LuaGate.guard.on ? w : 0;
         guard.on = false;
     }

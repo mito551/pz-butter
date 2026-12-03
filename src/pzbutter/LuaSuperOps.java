@@ -139,7 +139,7 @@ public final class LuaSuperOps {
                 Log.say("luaSuperOps off (devLuaOpCensus counts raw pairs)");
                 r = 2;
             } else {
-                wanted = mask(Settings.text("luaSuperOpsPairs", "all"));
+                wanted = mask(Settings.text("luaSuperOpsPairs"));
                 if (!selfCheck(wanted & emitted)) r = 2;
             }
             state = r;

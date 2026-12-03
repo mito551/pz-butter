@@ -25,8 +25,8 @@ public final class ZoomRetain {
 
     static void init() {
         on = Settings.flag("zoomRetain");
-        budgetMax = Settings.num("zoomRebakeBudget", 12, 1, 1000);
-        frameMs = Settings.num("zoomFrameMs", 10, 1, 1000);
+        budgetMax = Settings.num("zoomRebakeBudget");
+        frameMs = Settings.num("zoomFrameMs");
         reset();
     }
 

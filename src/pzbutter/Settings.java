@@ -258,8 +258,14 @@ public final class Settings {
         return p.getProperty(key);
     }
 
-    /** A number key, clamped to [min, max]; the default when missing or unreadable. */
-    public static int num(String key, int dflt, int min, int max) {
+    /** A number key, clamped to its Keys range; its Keys default when missing or unreadable. Unknown key: IllegalArgumentException. */
+    public static int num(String key) {
+        Keys.Key k = Keys.BY_NAME.get(key);
+        if (k == null) throw new IllegalArgumentException("unknown settings key " + key);
+        return num(key, Integer.parseInt(k.dflt()), k.min(), k.max());
+    }
+
+    private static int num(String key, int dflt, int min, int max) {
         Gate g = gate(key);
         if (g == Gate.OFF) return dflt;
         if (REVISION_GATED.contains(key) && !revisionVerified()) return dflt;
@@ -277,8 +283,14 @@ public final class Settings {
         try { return Integer.parseInt(v.trim()); } catch (NumberFormatException e) { return ABSENT; }
     }
 
-    /** A text key; the default when missing. */
-    public static String text(String key, String dflt) {
+    /** A text key; its Keys default when missing. Unknown key: IllegalArgumentException. */
+    public static String text(String key) {
+        Keys.Key k = Keys.BY_NAME.get(key);
+        if (k == null) throw new IllegalArgumentException("unknown settings key " + key);
+        return text(key, k.dflt());
+    }
+
+    private static String text(String key, String dflt) {
         if (gate(key) != Gate.LIVE) return dflt;
         if (REVISION_GATED.contains(key) && !revisionVerified()) return dflt;
         Object c = textMemo.get(key);

@@ -35,7 +35,7 @@ final class AudioLimiter {
 
     static void init() {
         on = Settings.flag("audioLimiter");
-        ceilingDb = Settings.num("audioLimiterCeilingDb", -2, -12, 0);
+        ceilingDb = Settings.num("audioLimiterCeilingDb");
         fold = Settings.flag("audioLimiterStereoFold");
     }
 

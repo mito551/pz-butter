@@ -25,7 +25,7 @@ public final class CutawayReach {
 
     static void init() {
         on = Settings.flag("treeCutawayReach") && Settings.flag("treeRebakeLazy") && Settings.flag("treesInChunkTexture");
-        marginPx = Settings.num("treeCutawayReachPx", 256, 0, 4096);
+        marginPx = Settings.num("treeCutawayReachPx");
         java.util.Arrays.fill(boxes, null);
         kept = 0; reachedCount = 0;
         if (on) {

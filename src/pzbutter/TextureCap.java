@@ -14,7 +14,7 @@ public final class TextureCap {
 
     static void init() {
         try {
-            cap = Settings.num("textureCap", 0, 0, 8192);
+            cap = Settings.num("textureCap");
             guard.on = Settings.enabled && cap > 0;
         } catch (Throwable t) { guard.on = false; cap = 0; }
     }

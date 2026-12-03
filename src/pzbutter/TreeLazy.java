@@ -22,7 +22,7 @@ public final class TreeLazy {
 
     static void init() {
         on = Settings.flag("treeRebakeLazy") && Settings.flag("treesInChunkTexture");
-        lingerMs = Settings.num("treeRebakeLingerMs", 0, 0, 60000);
+        lingerMs = Settings.num("treeRebakeLingerMs");
         reset();
     }
 

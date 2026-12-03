@@ -39,7 +39,7 @@ public final class StreamFast {
         try {
             if (zombie.network.GameClient.client) { stockWidth = 0; return stock; }   // not tested against a server yet
             zombie.core.Core c = zombie.core.Core.getInstance();
-            int w = gridWidth(Settings.text("chunkGridWidth", "0"), stock, c.getScreenWidth(), c.getScreenHeight(), c.getMaxZoom());
+            int w = gridWidth(Settings.text("chunkGridWidth"), stock, c.getScreenWidth(), c.getScreenHeight(), c.getMaxZoom());
             stockWidth = w > stock ? stock : 0;
             return w;
         } catch (Throwable t) {

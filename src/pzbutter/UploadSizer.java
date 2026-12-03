@@ -23,9 +23,9 @@ final class UploadSizer {
     static long minBytes = 65_536L;
 
     static void init() {
-        String m = Settings.enabled ? Settings.text("vboSizeClasses", "off").toLowerCase(Locale.ROOT) : "off";
+        String m = Settings.enabled ? Settings.text("vboSizeClasses").toLowerCase(Locale.ROOT) : "off";
         mode = m.equals("orphan") ? ORPHAN : m.equals("subdata") ? SUBDATA : OFF;
-        int kb = Integer.highestOneBit(Settings.num("vboSizeClassMinKb", 64, 4, 4096));
+        int kb = Integer.highestOneBit(Settings.num("vboSizeClassMinKb"));
         minBytes = kb * 1024L;
         guard.on = mode != OFF;
         if (guard.on) Log.say("vboSizeClasses " + (mode == ORPHAN ? "orphan" : "subdata") + ", size classes from " + kb + " KB");

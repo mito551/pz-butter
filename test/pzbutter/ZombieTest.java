@@ -77,9 +77,9 @@ final class ZombieTest {
     static void plan8KeysDefaults() {
         Settings.load(SelfTest.write(Settings.render(new java.util.Properties()).replace("\nenabled=false\n", "\nenabled=true\n")));
         for (String k : PLAN8_FLAGS) assert Settings.flag(k) == PLAN8_ON.contains(k) : k;
-        assert Settings.num("numberZombiesBlended", -1, -1, 99) == 0 && Settings.num("zombieLodFixed3d", -1, -1, 999) == 0;
-        assert Settings.num("zombieModelAddBudgetUs", -1, -1, 99999) == 0 && Settings.num("zombieSimLodTiles", -1, -1, 999) == 0;
-        assert Settings.num("zombieSimLodSteps", -1, -1, 9) == 1;
+        assert Settings.num("numberZombiesBlended") == 0 && Settings.num("zombieLodFixed3d") == 0;
+        assert Settings.num("zombieModelAddBudgetUs") == 0 && Settings.num("zombieSimLodTiles") == 0;
+        assert Settings.num("zombieSimLodSteps") == 1;
     }
 
     static void settingsTemplateHasPlan8Keys() {

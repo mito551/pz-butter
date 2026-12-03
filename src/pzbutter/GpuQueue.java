@@ -24,7 +24,7 @@ final class GpuQueue {
     private GpuQueue() {}
 
     static void init() {
-        maxFrames = Settings.num("gpuMaxFrames", 2, 0, 8);
+        maxFrames = Settings.num("gpuMaxFrames");
         afterSwapWait = Settings.flag("gpuWaitAfterSwap");
         guard.on = Settings.enabled && maxFrames > 0 && !Settings.forced("gpuMaxFrames");   // number keys don't check the master switch themselves; forced off (modCompat=auto) answers the default 2, which is on
     }

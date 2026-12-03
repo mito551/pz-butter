@@ -24,7 +24,7 @@ public final class FogMask {
     static volatile int frames = 30;
     private static volatile boolean broken;
 
-    static void init() { frames = Settings.num("fogMaskFrames", 30, 1, 600); }
+    static void init() { frames = Settings.num("fogMaskFrames"); }
 
     /** The stock expression of renderRowsBehind. */
     interface Source { boolean covers(Object map, int x, int y, int z); }

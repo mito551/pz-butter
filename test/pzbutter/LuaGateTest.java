@@ -120,7 +120,7 @@ final class LuaGateTest {
         // the written template itself, master on: every Plan 7 key at its shipped value
         Settings.load(SelfTest.write(Settings.render(new java.util.Properties()).replace("\nenabled=false\n", "\nenabled=true\n")));
         for (String k : new String[] {"luaWorkerGate", "luaFileWriteThrottle", "logDedupe", "quietLog", "errorBoxOff", "fboChunkMisc", "lightVisionOnce", "idleBakeBoost", "zombieFovAwareness", "characterTexturePaths", "characterMaskLookup", "modelPathCache", "animTransformPool", "indexedHotLoops", "modReadAhead", "modFloorPackCompress", "windowPump", "serverNioPool"}) assert !Settings.flag(k) : k;
-        assert Settings.text("modProfile", "?").equals("custom") && Settings.text("modCompat", "?").equals("off");
+        assert Settings.text("modProfile").equals("custom") && Settings.text("modCompat").equals("off");
         assert Settings.flag("uiRetainedMods");
     }
 
@@ -1318,10 +1318,10 @@ final class LuaGateTest {
 
     static void forcedOffAnswersStock() {
         Settings.load(SelfTest.write("enabled=true\nlimiterSleep=true\nsoundTickHz=60\npresentPacing=on\nzoomEase=0.1,0.2,0.3,0.4\n"));
-        assert Settings.flag("limiterSleep") && Settings.num("soundTickHz", 0, 0, 1000) == 60 && Settings.mode("presentPacing").equals("on");
+        assert Settings.flag("limiterSleep") && Settings.num("soundTickHz") == 60 && Settings.mode("presentPacing").equals("on");
         Settings.force(java.util.Set.of("limiterSleep", "soundTickHz", "presentPacing", "zoomEase"));
-        assert !Settings.flag("limiterSleep") && Settings.num("soundTickHz", 0, 0, 1000) == 0 && Settings.mode("presentPacing").equals("off");
-        assert Settings.text("zoomEase", "0.25,0.1,0.25,1.0").equals("0.25,0.1,0.25,1.0");
+        assert !Settings.flag("limiterSleep") && Settings.num("soundTickHz") == 0 && Settings.mode("presentPacing").equals("off");
+        assert Settings.text("zoomEase").equals("0.25,0.1,0.25,1.0");
         assert Settings.flag("luaBudget");                                         // keys not forced answer as before
         Settings.load(SelfTest.write("enabled=true\nlimiterSleep=true\n"));
         assert Settings.forcedSnapshot().isEmpty() && Settings.flag("limiterSleep");
@@ -1432,7 +1432,7 @@ final class LuaGateTest {
             assert BakeMisc.mipLevels == 0 && ChunkTrees.maxPerSec == 0 && !SoundPatches.tickGuard.on && LightChecks.switchTtl == 0 && LightChecks.lightingFps == 0;
             assert SwapHold.pacing.equals("off") && Vrr.mode.equals("off") && Vrr.fullscreenWindow.equals("off") && !Vrr.guard.on;
             assert !LuaTick.guard.on;                                               // luaTickHz: stock 0
-            assert Settings.text("jitMode", "tiered").equals("tiered");              // jitMode: forced off answers the default
+            assert Settings.text("jitMode").equals("tiered");              // jitMode: forced off answers the default
             assert MpClient.mode().equals("off");                                // vehicleEarlyParse: stock drops the early packet
             RemoteVehicles.frameEnter();
             assert RemoteVehicles.sendMs == 150;                                 // vehicleSendMs: stock's 150 ms period

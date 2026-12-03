@@ -24,7 +24,7 @@ public final class DevMarks {
         markJvmStart();
         guard.arm();
         if (!guard.on) return;
-        String name = Settings.text("devMarkKey", "F9");
+        String name = Settings.text("devMarkKey");
         key = org.lwjglx.input.Keyboard.getKeyIndex(name);
         if (key == org.lwjglx.input.Keyboard.KEY_NONE) {
             guard.on = false;

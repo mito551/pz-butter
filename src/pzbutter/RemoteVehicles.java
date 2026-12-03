@@ -75,7 +75,7 @@ public final class RemoteVehicles {
         try {
             frame++;
             keyOn = Settings.flag("vehicleRemoteSmooth");
-            sendMs = Settings.enabled ? Settings.num("vehicleSendMs", 150, 16, 150) : 150;
+            sendMs = Settings.enabled ? Settings.num("vehicleSendMs") : 150;
             if (!keyOn && sendMs >= 150) return;
             if (!online()) return;
             nowMs = zombie.GameTime.getServerTimeMills();

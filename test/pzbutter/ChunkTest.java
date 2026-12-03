@@ -279,7 +279,7 @@ final class ChunkTest {
         for (String k : new String[] {"driveTreeCutaway", "glassTilesPerFrame", "translucentLightsPerFrame"})
             assert Settings.flag(k) : k;
         for (String k : new String[] {"treeBakeMaxChunksPerSec", "bakeMipLevels", "zoomEaseMs"})
-            assert Settings.num(k, 0, 0, 100000) == 0 : k;
+            assert Settings.num(k) == 0 : k;
         ChunkTrees.init();
         assert ChunkPatches.treeBakeGuard.on == false && ChunkPatches.driveCutGuard.on == false;
         Settings.load(SelfTest.write("enabled=true\ndriveTreeCutaway=false\ntreesInChunkTexture=true\n"));

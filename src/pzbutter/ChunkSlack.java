@@ -25,8 +25,8 @@ public final class ChunkSlack {
     static void init() {
         on = Settings.flag("chunkHandoffSlackWork");
         forceAny = Settings.flag("chunkHandoffForceAnyFrame");
-        backlog = Settings.num("chunkHandoffSlackBacklog", 24, 1, 10_000);
-        maxWait = Settings.num("chunkHandoffSlackMaxWait", 6, 1, 600);
+        backlog = Settings.num("chunkHandoffSlackBacklog");
+        maxWait = Settings.num("chunkHandoffSlackMaxWait");
         PRODS.clear();
     }
 

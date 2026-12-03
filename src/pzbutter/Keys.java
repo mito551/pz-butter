@@ -615,7 +615,7 @@ vehicleZoneKey SERVER SPEEDUP
         for (String line : META.split("\n")) {
             if (line.isBlank()) continue;
             String[] p = line.split(" ");
-            int i = 3, min = 0, max = 0;
+            int i = 3, min = Integer.MIN_VALUE, max = Integer.MAX_VALUE;
             String stock = null;
             List<String> needs = List.of();
             if (p.length > 4 && !p[3].contains("=")) {

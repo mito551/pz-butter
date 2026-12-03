@@ -17,11 +17,11 @@ final class Rewrites {
         boolean enabled() {
             if (cls.equals(BootRewrites.GS)) return Settings.enabled && "true".equalsIgnoreCase(String.valueOf(Settings.raw("luaPrecompile")).trim());   // GameServer is being defined: Settings.flag would resolve Side, which loads GameServer again (the hook checks the key at run time)
             return switch (key) {
-                case "lightingBudget" -> Settings.enabled && Settings.num("lightingBudget", 0, 0, 1000) > 0 || Settings.flag("lightInfoChunkGate");
-                case "renderChunkTopUp" -> Settings.enabled && Settings.num(key, 0, 0, 100000) > 0;
-                case "lightingNewChunkBudget" -> Settings.enabled && Settings.num(key, 0, 0, 1000) > 0;
+                case "lightingBudget" -> Settings.enabled && Settings.num("lightingBudget") > 0 || Settings.flag("lightInfoChunkGate");
+                case "renderChunkTopUp" -> Settings.enabled && Settings.num(key) > 0;
+                case "lightingNewChunkBudget" -> Settings.enabled && Settings.num(key) > 0;
                 case "hotsaveStaged" -> Settings.flag(key) || Settings.flag("hotsaveSlack");   // one call-site swap serves both
-                case "vehicleSmooth" -> Settings.enabled && ("locked".equalsIgnoreCase(Settings.text(key, "off").trim()) || Settings.num("physicsStepHz", 0, 0, 1000) > 0) || Settings.flag("devPhysicsStepLog");
+                case "vehicleSmooth" -> Settings.enabled && ("locked".equalsIgnoreCase(Settings.text(key).trim()) || Settings.num("physicsStepHz") > 0) || Settings.flag("devPhysicsStepLog");
                 case "handoffLinkDefer" -> Settings.flag(key) || Settings.flag("devRecalcDeferCheck");   // the check compares at the same hooks
                 case "handoffPairMemo" -> Settings.flag(key) || Settings.flag("devPairMemoCheck");
                 case "handoffBorderBits" -> Settings.flag(key) || Settings.flag("devBorderBitsCheck");

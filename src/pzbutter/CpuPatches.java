@@ -22,7 +22,7 @@ public final class CpuPatches {
 
     static void init() {
         try {
-            guard.on = Settings.num("lowerCpuMode", 0, 0, 4) >= 1 && Settings.num("lowerCpuMode", 0, 0, 4) <= 3;
+            guard.on = Settings.num("lowerCpuMode") >= 1 && Settings.num("lowerCpuMode") <= 3;
         } catch (Throwable t) {
             guard.fail(t);
         }
@@ -41,7 +41,7 @@ public final class CpuPatches {
 
     public static int mode() {
         try {
-            return Settings.num("lowerCpuMode", 0, 0, 4);
+            return Settings.num("lowerCpuMode");
         } catch (Throwable t) {
             return 0;
         }

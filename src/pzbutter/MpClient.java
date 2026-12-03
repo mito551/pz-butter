@@ -40,7 +40,7 @@ public final class MpClient {
 
     /** Default off; "verify" keeps and compares, "on" also places the car early. */
     public static String mode() {
-        String m = testMode != null ? testMode : Settings.text("vehicleEarlyParse", "off");
+        String m = testMode != null ? testMode : Settings.text("vehicleEarlyParse");
         m = m == null ? "off" : m.trim().toLowerCase(Locale.ROOT);
         return m.equals("on") || m.equals("verify") ? m : "off";
     }

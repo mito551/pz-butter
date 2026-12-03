@@ -20,7 +20,7 @@ public final class ScenePan implements SceneDriver.Action {
 
     /** Settings constructor used by SceneDriver. */
     public ScenePan() {
-        this(load(Settings.text("devRoute", "")), new GameCamera());
+        this(load(Settings.text("devRoute")), new GameCamera());
     }
 
     ScenePan(List<double[]> path, Camera camera) {

@@ -171,7 +171,7 @@ final class UiRetain {
             want = false;
         }
         boolean diag = Settings.flag("uiRetainCheck");
-        excluded = parseNames(Settings.text("uiRetainExclude", "ObjectTooltip,ISToolTip,ISToolTipInv"));
+        excluded = parseNames(Settings.text("uiRetainExclude"));
         excluded.addAll(ALWAYS_LIVE);
         modsToo = Settings.flag("uiRetainedMods");
         boolean ready = true;
@@ -181,12 +181,12 @@ final class UiRetain {
         check.on = diag && ready;
         any = guard.on || check.on;
         children = any && Settings.flag("uiRetainedChildren");
-        cheapNs = children && !check.on ? Settings.num("uiRetainedChildCheapUs", 2, 0, 1000) * 1000L : 0;   // the check covers every child
+        cheapNs = children && !check.on ? Settings.num("uiRetainedChildCheapUs") * 1000L : 0;   // the check covers every child
         cheapLearned = cheapNs > 0 && Settings.flag("uiRetainedChildLearned");
         keyIndex = any && Settings.flag("uiDepsKeyIndex");
         animate = guard.on && Settings.flag("uiAnimate");
         slack = guard.on && Settings.flag("uiSlack");
-        emaBudget = slack && "ema".equals(Settings.text("uiSlackBudget", "room"));
+        emaBudget = slack && "ema".equals(Settings.text("uiSlackBudget"));
         moveReplay = guard.on && Settings.flag("uiMoveReplay");
         if (guard.on || check.on) for (String c : TARGETS) Main.classPresent(c);
     }

@@ -65,7 +65,7 @@ public final class TexDiskCache {
         guard.arm();
         skipGuard.arm();
         if (!guard.on) skipGuard.on = false;   // inert without the cache it reads
-        if (guard.on) capBytes = (long) Settings.num("texCompressDiskCacheMb", 2048, 64, 65536) << 20;
+        if (guard.on) capBytes = (long) Settings.num("texCompressDiskCacheMb") << 20;
     }
 
     /**

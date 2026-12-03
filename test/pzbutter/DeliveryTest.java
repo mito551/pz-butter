@@ -751,7 +751,7 @@ final class DeliveryTest {
         assert Settings.enabled;
         for (String k : FLAGS) assert Settings.flag(k) == Settings.ON_BY_DEFAULT.contains(k) : k;
         for (String k : MODES) assert Settings.mode(k).equals("off") : k;
-        assert Settings.num("presentPacingMaxPct", -1, 0, 1000) == 100 && Settings.num("aimHoldMs", -1, 0, 5000) == 150;
+        assert Settings.num("presentPacingMaxPct") == 100 && Settings.num("aimHoldMs") == 150;
         assert readAll(f).contains("frameStartGate=true") && readAll(f).contains("vrrCap=false") && readAll(f).contains("gpuMaxFrames=2");
     }
 
@@ -882,9 +882,11 @@ final class DeliveryTest {
 
     static void settingsNumClamped() {
         Settings.load(write("enabled=true\npresentPacingMaxPct=9999\ngpuMaxFrames=abc\n"));
-        assert Settings.num("presentPacingMaxPct", 100, 10, 1000) == 1000;
-        assert Settings.num("gpuMaxFrames", 0, 0, 8) == 0;
-        assert Settings.num("soundTickHz", 7, 0, 8) == 7;
+        assert Settings.num("presentPacingMaxPct") == 100;   // clamped to its Keys range
+        assert Settings.num("gpuMaxFrames") == 2;            // unreadable: the Keys default
+        assert Settings.num("soundTickHz") == 0;             // missing: the Keys default
+        try { Settings.num("noSuchKey"); assert false; } catch (IllegalArgumentException expected) {}
+        try { Settings.text("noSuchKey"); assert false; } catch (IllegalArgumentException expected) {}
     }
 
     // master switch off: every feature reads as off, whatever its own key says

@@ -38,8 +38,8 @@ public final class ZombieSight {
 
     static void init() {
         guard.arm();
-        budgetNs = Settings.num("zombieCompositeBudgetUs", 600, 50, 50000) * 1000L;
-        maxWaitNs = Settings.num("zombieFirstSightMaxWaitMs", 250, 16, 10000) * 1_000_000L;
+        budgetNs = Settings.num("zombieCompositeBudgetUs") * 1000L;
+        maxWaitNs = Settings.num("zombieFirstSightMaxWaitMs") * 1_000_000L;
         reset();
     }
 

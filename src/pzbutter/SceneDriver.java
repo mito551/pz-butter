@@ -90,23 +90,23 @@ public final class SceneDriver {
     private static boolean joinStarted, joinDone;
 
     static void init() {
-        guard.on = Settings.enabled && !"off".equalsIgnoreCase(Settings.text("devScene", "off"));
+        guard.on = Settings.enabled && !"off".equalsIgnoreCase(Settings.text("devScene"));
         sceneSet = guard.on;
         devSceneQuit = Settings.flag("devSceneQuit");
-        settleSec = Settings.num("devSceneSettleSec", 20, 0, 86400);
-        sceneSec = Math.max(1, Settings.num("devSceneSec", 60, 0, 86400));
-        settleAuto = "auto".equalsIgnoreCase(Settings.text("devSceneSettle", "fixed"));
+        settleSec = Settings.num("devSceneSettleSec");
+        sceneSec = Math.max(1, Settings.num("devSceneSec"));
+        settleAuto = "auto".equalsIgnoreCase(Settings.text("devSceneSettle"));
         autoContinue = Settings.flag("devAutoContinue");
         autoGuard.on = autoContinue;
         if (autoContinue) Log.say("devAutoContinue: presses Continue and Click to Start once");
-        newSave = Settings.enabled ? Settings.text("devNewSave", "").trim() : "";
-        newSaveAt = Settings.text("devNewSaveAt", "13652,3136,0").trim();
-        join = Settings.enabled ? Settings.text("devJoin", "").trim() : "";
+        newSave = Settings.enabled ? Settings.text("devNewSave").trim() : "";
+        newSaveAt = Settings.text("devNewSaveAt").trim();
+        join = Settings.enabled ? Settings.text("devJoin").trim() : "";
         if (!newSave.isEmpty() && autoContinue)
             Log.say("devNewSave: creates Sandbox world " + newSave + " at " + newSaveAt + " instead of Continue");
         if (!guard.on) return;
-        Log.say("devScene: " + Settings.text("devScene", "off") + " settle=" + settleSec + " scene=" + sceneSec);
-        String scene = Settings.text("devScene", "off");
+        Log.say("devScene: " + Settings.text("devScene") + " settle=" + settleSec + " scene=" + sceneSec);
+        String scene = Settings.text("devScene");
         if ("walk".equalsIgnoreCase(scene)) action = new SceneWalk();
         else if ("drive".equalsIgnoreCase(scene)) action = new SceneDrive();
         else if ("pan".equalsIgnoreCase(scene)) action = new ScenePan();
@@ -270,15 +270,15 @@ public final class SceneDriver {
     private static void applyWeatherOnce() {
         if (weatherApplied) return;
         weatherApplied = true;
-        String kind = Settings.text("devWeather", "off");
+        String kind = Settings.text("devWeather");
         int hour;
-        try { hour = Integer.parseInt(Settings.text("devHour", "-1").trim()); }
+        try { hour = Integer.parseInt(Settings.text("devHour").trim()); }
         catch (NumberFormatException e) { hour = -1; }
         String t = SceneWeather.apply(kind, hour, SceneWeather.weather);
         if (!t.isEmpty()) Log.say("devScene: weather " + t);
-        String wi = SceneWeather.applyWind(Settings.text("devWind", "off"), SceneWeather.weather);
+        String wi = SceneWeather.applyWind(Settings.text("devWind"), SceneWeather.weather);
         if (!wi.isEmpty()) Log.say("devScene: " + wi);
-        String tp = SceneWeather.applyTeleport(Settings.text("devTeleport", "off"), SceneWeather.weather);
+        String tp = SceneWeather.applyTeleport(Settings.text("devTeleport"), SceneWeather.weather);
         if (!tp.isEmpty()) Log.say("devScene: " + tp);
     }
 
@@ -429,7 +429,7 @@ public final class SceneDriver {
     static void spawnPopulationIfNeeded() {
         if (populationSpawned) return;
         populationSpawned = true;
-        int count = Settings.num("devPopulation", 0, 0, 1000000);
+        int count = Settings.num("devPopulation");
         if (count <= 0) return;
         Spawner s = resolveSpawner();
         int[] c; // centre = the player's square
