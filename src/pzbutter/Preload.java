@@ -172,8 +172,9 @@ final class Preload {
             var list = WorkerList.load(gameRevision());
             var d = decide(gameRevision(), list, Settings.num("frameThreads"), Settings.flag("luaWorkerGate"),
                     Settings.enabled, ManagementFactory.getRuntimeMXBean().getInputArguments(), inst != null, loaded);
-            if (!d.install()) { reason = d.reason(); state = State.OFF; return; }
+            if (!d.install()) { reason = d.reason(); state = State.OFF; if (Settings.enabled) FastTransform.predefine(loaded); return; }
             install(inst, list);
+            if (Settings.enabled) FastTransform.predefine(loaded);
         } catch (Throwable t) {
             reason = "premain: " + t; state = State.OFF;
         } finally {

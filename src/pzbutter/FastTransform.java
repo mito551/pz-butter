@@ -155,9 +155,15 @@ final class FastTransform implements ClassFileTransformer {
             try { inst.retransformClasses(Class.forName(dotted, false, ClassLoader.getSystemClassLoader())); }
             catch (Throwable t) { rejected(r.key(), r.cls(), t); }
         }
-        // A class first defined while another transformer runs (ZombieBuddy's retransform of IsoGridSquare at Main loads PropertyContainer) is
-        // never offered to this one, so a rewrite that only works at first definition (a field, a synchronized flag) is lost: define those
-        // targets here, in premain, outside any transformer, where this one is offered them (A1: initSurface was left unlocked).
+    }
+
+    /**
+     * Called from Preload after the worker transformer has defined its classes (defining them earlier would skip its marker field).
+     * A class first defined while another transformer runs (ZombieBuddy's retransform of IsoGridSquare at Main loads PropertyContainer) is
+     * never offered to this one, so a rewrite that only works at first definition (a field, a synchronized flag) is lost: define those
+     * targets here, in premain, outside any transformer, where this one is offered them (A1: initSurface was left unlocked).
+     */
+    static void predefine(Set<String> loaded) {
         for (Rewrites.R r : Rewrites.ALL) {
             String dotted = r.cls().replace('/', '.');
             if (!r.enabled() || !r.addsFields() || loaded.contains(dotted)) continue;
