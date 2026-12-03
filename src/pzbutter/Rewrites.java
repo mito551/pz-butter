@@ -49,6 +49,7 @@ final class Rewrites {
         ALL.add(new R("puddleEarlyZ", EarlyZ.UNIT, false, EarlyZ::compileHook));   // also fogEarlyZ (enabled())
         ALL.add(new R("uiWriteCounter", LuaRewrites.TABLE, true, LuaRewrites::writeCounter));
         ALL.add(new R("luaIndexCache", LuaRewrites.TABLE, true, LuaRewrites::indexMarks));
+        ALL.add(new R("luaZombieReadSkip", LuaRewrites.TABLE, false, LuaRewrites::tableWrites));
         ALL.add(new R("zombieSpawnSpread", ZombieSpawn.ZPM, false, ZombieSpawn::rewrite));
         ALL.add(new R("bodyModelCache", BodyModel.CHR, true, BodyModel::character));
         ALL.add(new R("bodyModelCache", "zombie/characters/SurvivorDesc", false, BodyModel::desc));

@@ -164,6 +164,7 @@ public final class UiPatches {
         if (UiRetain.noting) { try { UiRetain.noteCall(caller, self, args); } catch (Throwable t) { UiRetain.fail(t); } }
         if (UiRetain.any) try { UiRetain.callTrackEnter(self); } catch (Throwable t) { UiRetain.fail(t); }
         if (LuaBoundary.guard.on) LuaBoundary.count(caller);
+        if (LuaZombie.watching()) { try { LuaZombie.javaCall(self, UiCensus.methodName(caller)); } catch (Throwable t) { LuaZombie.rsOn = false; } }
     }
 
     /** MethodCaller.call exit, also when it threw. */
@@ -210,7 +211,7 @@ public final class UiPatches {
     public static void onResize() { UiRetain.onResize(); }
 
     @Patch(className = "se.krka.kahlua.integration.expose.caller.MethodCaller", methodName = "call")
-    @Uses({"uiCensus", "uiRetained", "uiRetainCheck", "luaBoundary"})
+    @Uses({"uiCensus", "uiRetained", "uiRetainCheck", "luaBoundary", "luaZombieReadSkip"})
     @On(Threads.Kind.MAIN)
     public static class JavaCall {
         @Patch.OnEnter

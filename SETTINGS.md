@@ -381,6 +381,7 @@ Off by default until a frame-log test sets a default.
 | `luaZombieHotMs` | With `luaZombieLod`, a handler seen changing a zombie keeps full rate this many milliseconds. Default `1000`. |
 | `luaZombieExempt` | With `luaZombieLod`, comma list of parts of Lua file paths whose `OnZombieUpdate` handlers always run every update. Default: empty. |
 | `luaZombieWriters` | With `luaZombieLod`, `learn` (a handler seen changing a zombie keeps full rate for a while) or `off`. Default `learn`. |
+| `luaZombieReadSkip` | With `luaZombieLod`: an `OnZombieUpdate` handler that only reads its own zombie (position, health, target, state, square, mod data) is not called again until one of those changed, once it was seen to read only those in 32 runs and its last run changed nothing. Every 64th skipped call runs anyway; if that run had an effect the handler is never skipped again. A handler that calls anything else always runs. Off by default. |
 | `worldgenPatternCache` | The world generator's floor placement rules compile each pattern once instead of on every check. Same answers. Inspired by PZO. Off by default. |
 | `zoneEdgePrefilter` | When map zones are tested against a chunk's sides, polygon edges far from the tested side skip the intersection arithmetic. Same answers. Inspired by PZO. Off by default. |
 | `kidsRoomMemo` | While a house is being trashed during chunk generation, each room's 'is it a kids room' answer is scanned once instead of once per wall square. Same answers. Inspired by PZO. Off by default. |

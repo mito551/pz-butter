@@ -359,7 +359,7 @@ UiPatches.ElementUpdate	uiElementUpdateSkip
 UiPatches.FontsInit	textWidthCache,uiRetained,uiRetainCheck,mapStreetMemo,mapStreetCache
 UiPatches.ItemIcon	uiCensus,uiRetained,uiRetainCheck
 UiPatches.JavaAnswer	uiCensus,uiRetained,uiRetainCheck
-UiPatches.JavaCall	uiCensus,uiRetained,uiRetainCheck,luaBoundary
+UiPatches.JavaCall	uiCensus,uiRetained,uiRetainCheck,luaBoundary,luaZombieReadSkip
 UiPatches.LuaError	uiRetained,uiRetainCheck
 UiPatches.MeasureX	textWidthCache
 UiPatches.OptionFbo	uiRetained,uiRetainCheck
