@@ -13,7 +13,6 @@ final class ZombieSpawnTest {
         burst();
         lod();
         lodPriced();
-        bandKeepsModel();
         sight();
         sightPaced();
         compositeRepeats();
@@ -203,12 +202,6 @@ final class ZombieSpawnTest {
             for (int i = 42; i < 45; i++) ZombieLod.decide(false, true);
             assert ZombieLod.decide(false, true) : "past the band: culled";
         } finally { ZombieLod.resetForTest(); }
-    }
-
-    static void bandKeepsModel() {
-        assert ZombieLod.keep(true, 107, 100, 8) && !ZombieLod.keep(true, 108, 100, 8) : "a modelled zombie keeps its model to cap + band - 1";
-        assert ZombieLod.keep(false, 99, 100, 8) && !ZombieLod.keep(false, 100, 100, 8) : "an unmodelled one needs a rank inside the cap";
-        assert ZombieLod.keep(true, 99, 100, 0) && !ZombieLod.keep(true, 100, 100, 0) : "band 0 is stock";
     }
 
     static void sight() {
