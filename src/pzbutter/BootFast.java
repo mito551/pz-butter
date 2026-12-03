@@ -238,7 +238,16 @@ public final class BootFast {
             if (f != null) { p = f.get(); preHits.incrementAndGet(); } else preMisses.incrementAndGet();
         } catch (Throwable t) { p = null; }
         if (p == null) p = preCompile(text, len[0], name, src);
+        else stampFiles(p, org.luaj.kahluafork.compiler.FuncState.currentFile, org.luaj.kahluafork.compiler.FuncState.currentfullFile);
         return new se.krka.kahlua.vm.LuaClosure(p, env);
+    }
+
+    /** A worker-compiled prototype carries the compiler file statics of its own thread (null, or another file's): give the tree the ones RunLuaInternal set for this load. Stock LuaEventManager.reroute NPEs on a null filename. */
+    static void stampFiles(se.krka.kahlua.vm.Prototype p, String file, String fullFile) {
+        if (p == null || fullFile == null) return;
+        p.file = file;
+        p.filename = fullFile;
+        if (p.prototypes != null) for (se.krka.kahlua.vm.Prototype q : p.prototypes) stampFiles(q, file, fullFile);
     }
 
     /** The game's media folders, then every lua file under lua/{shared,client,server} and every maps folder's objects.lua. */
