@@ -1,0 +1,45 @@
+package pzbutter;
+
+import java.io.InputStream;
+import java.util.Arrays;
+
+/**
+ * luaSuperOps microbenchmark (the offline decision signal; the in-game A/B only has to show "no loss").
+ * Run (after ./build.sh): java -cp build/test-classes:$PZ/projectzomboid.jar:$PZ/ZombieBuddy.jar pzbutter.LuaSuperOpsBench <arm> <workload> [warmSeconds] [rounds] [n]
+ * arm: stock (the game's interpreter), woven (rewritten, nothing fused), fused (rewritten, every pair fused). workload: W1 UI-like, W2 world-like, W3 census mix.
+ * One JVM per arm and workload (no shared JIT profile); tools/lsbench.sh runs the arms alternately, 3 JVMs each.
+ * Prints: arm workload median_ms rounds... result. Run only while no game runs: it uses every core's worth of JIT threads.
+ */
+public final class LuaSuperOpsBench {
+    private LuaSuperOpsBench() {}
+
+    private static final class Woven extends ClassLoader {
+        final boolean rewrite;
+        Woven(boolean rewrite) { super(ClassLoader.getPlatformClassLoader()); this.rewrite = rewrite; }
+
+        @Override protected Class<?> findClass(String name) throws ClassNotFoundException {
+            String file = name.replace('.', '/') + ".class";
+            try (InputStream in = ClassLoader.getSystemResourceAsStream(file)) {
+                if (in == null) throw new ClassNotFoundException(name);
+                byte[] b = in.readAllBytes();
+                if (rewrite && name.equals("se.krka.kahlua.vm.KahluaThread")) {
+                    ClassLoader l = ClassLoader.getSystemClassLoader();
+                    b = LuaSuperOps.rewrite(LuaErrorThrottle.rewriteThread(LuaLoadGate.rewriteThread(b, l), l), l);
+                }
+                return defineClass(name, b, 0, b.length);
+            } catch (java.io.IOException e) { throw new ClassNotFoundException(name, e); }
+        }
+    }
+
+    public static void main(String[] a) throws Exception {
+        String arm = a[0], workload = a[1];
+        int warm = a.length > 2 ? Integer.parseInt(a[2]) : 20, rounds = a.length > 3 ? Integer.parseInt(a[3]) : 9, n = a.length > 4 ? Integer.parseInt(a[4]) : 20_000;
+        Woven w = new Woven(!arm.equals("stock"));
+        long[] r = (long[]) w.loadClass("pzbutter.LuaSuperOpsBenchRun").getMethod("run", String.class, int.class, int.class, int.class, int.class)
+            .invoke(null, workload, arm.equals("fused") ? LuaSuperOps.ALL : 0, warm * 1000, rounds, n);
+        long[] ns = Arrays.copyOf(r, rounds);
+        Arrays.sort(ns);
+        System.out.printf("%s %s median_ms %.2f rounds_ms %s result %d%n", arm, workload, ns[rounds / 2] / 1e6,
+            Arrays.stream(Arrays.copyOf(r, rounds)).mapToObj(x -> String.format("%.1f", x / 1e6)).toList(), r[rounds]);
+    }
+}

@@ -120,8 +120,22 @@ final class InputLatch {
             parks++;
             waitServed.park(left);
         }
-        if (served >= want) spinNs = p90Step(spinNs, System.nanoTime() - start);
-        else if (renderIdle) spinNs = p90Step(spinNs, maxNs);   // not served in time: it takes at least that long
+        long end = System.nanoTime();
+        waits++; waitNs += end - start;
+        if (served >= want) { servedN++; spinNs = p90Step(spinNs, end - start); }
+        else if (renderIdle) { timedOut++; spinNs = p90Step(spinNs, maxNs); }   // not served in time: it takes at least that long
+        else leftBusy++;                                                         // the render thread started drawing: the wait ended at once
+    }
+
+    /** Game thread only: what the waits cost (the C-030 measurement). */
+    static long waits, servedN, timedOut, leftBusy, waitNs;
+
+    /** World exit, game thread: one log line, then the counters restart. */
+    static void report() {
+        if (waits == 0) return;
+        Log.say("inputLatch: " + waits + " waits, " + servedN + " served, " + leftBusy + " ended by the render thread drawing, " + timedOut
+            + " timed out, mean " + (waitNs / waits / 1000) + " us, total " + (waitNs / 1_000_000) + " ms, parks " + parks + ", spin " + (spinNs / 1000) + " us");
+        waits = servedN = timedOut = leftBusy = waitNs = parks = 0;
     }
 
     /** Render thread: is a request waiting? */

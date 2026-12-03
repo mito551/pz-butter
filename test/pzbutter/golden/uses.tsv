@@ -177,7 +177,7 @@ LoadPatches.FadeToBlack	noLoadFade
 LoadPatches.FileTaskLoadImageDataCall	texCompress,mipsOnLoader,texCompressDiskCache
 LoadPatches.FileTaskLoadPackImageCall	texCompress,texCompressDiskCache,texCompressSkipDecode
 LoadPatches.GameLoadingEnter	textureBufferMb
-LoadPatches.GameLoadingExit	noLoadFade,shaderCache,scriptParserFast,textureBufferMb,qualityGovernor,jitMode,softHeapAdaptive,gcForced
+LoadPatches.GameLoadingExit	noLoadFade,shaderCache,scriptParserFast,textureBufferMb,qualityGovernor,jitMode,softHeapAdaptive,gcForced,luaSuperOps
 LoadPatches.ImageDataDispose	texCompress,texCompressDiskCache
 LoadPatches.LogoEnter	logoSkip
 LoadPatches.LogoRender	logoSkip
@@ -214,8 +214,8 @@ LuaPatches.IndexGet	luaIndexCache
 LuaPatches.Iterate	uiCensus,uiRetained,uiRetainCheck
 LuaPatches.ListWalk	luaListWalk,bootDirCache
 LuaPatches.LoadMods	mod:PZButter_Mods.list
-LuaPatches.LoadStream	luaInternConstants
-LuaPatches.LoadString	luaInternConstants
+LuaPatches.LoadStream	luaInternConstants,luaSuperOps
+LuaPatches.LoadString	luaInternConstants,luaSuperOps
 LuaPatches.LoadedIndex	luaRequireIndex
 LuaPatches.LuaLoad	uiLuaFast,luaFastGlobals
 LuaPatches.Pcall	luaSkipEmpty,luaWorkerGate

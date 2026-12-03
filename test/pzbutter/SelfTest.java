@@ -83,6 +83,7 @@ FrameFeedTest.run();
         LuaLoadGateTest.run();
         LuaErrorThrottleTest.run();
         LuaOpCensusTest.run();
+        LuaSuperOpsTest.run();
         MapGateTest.run();
         WovenJarTest.run();
         TrainingTest.run();

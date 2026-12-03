@@ -121,7 +121,7 @@ final class LuaTickScan {
             Object[] k = p.constants;
             Object[] held = new Object[256];
             for (int pc = 0; pc < code.length; pc++) {
-                int ins = code[pc], op = ins & 0x3F, a = (ins >>> 6) & 0xFF, b = (ins >>> 23) & 0x1FF, c = (ins >>> 14) & 0x1FF;
+                int ins = LuaSuperOps.orig(code[pc]), op = ins & 0x3F, a = (ins >>> 6) & 0xFF, b = (ins >>> 23) & 0x1FF, c = (ins >>> 14) & 0x1FF;
                 if (op == MOVE) held[a] = b < 256 ? held[b] : null;
                 else if (op == GETUPVAL) held[a] = ups != null && b < ups.length && ups[b] != null ? ups[b].getValue() : null;
                 else if (op == GETGLOBAL) {

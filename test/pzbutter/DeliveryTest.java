@@ -182,8 +182,10 @@ final class DeliveryTest {
         assert InputLatch.wantPoll(Long.MAX_VALUE - 4);
         Thread render = new Thread(() -> { SelfTest.sleep(2); InputLatch.renderIdle(false); });
         render.start();
+        long busyWas = InputLatch.leftBusy, waitsWas = InputLatch.waits;
         long t0 = System.nanoTime();
         InputLatch.awaitServed(200_000_000L);
+        assert InputLatch.leftBusy == busyWas + 1 && InputLatch.waits == waitsWas + 1;
         long took = System.nanoTime() - t0;
         try { render.join(); } catch (InterruptedException e) { throw new RuntimeException(e); }
         InputLatch.markServed();
