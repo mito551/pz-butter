@@ -347,7 +347,7 @@ public final class UpdateBatch {
     // multiplier; then the join and the drain, in queue order, each slot under its own bucket's multiplier.
     // A worker reads its task's multiplier from its Worker.pom through the rewritten GameTime/IsoZombie/FrameDelay reads ({@link #pom});
     // the game thread keeps using GameTime's shared field, as stock.
-    // Not built: the game thread claiming leftover tasks from the flight's tail (the join waits), and devEntityOrderCheck.
+    // After the inline queue the game thread claims any task no worker has started (FrameBatch.Pipe.help). Not built: devEntityOrderCheck.
 
     static final Guard pipeGuard = new Guard("entityUpdatePipeline");
     private static volatile boolean combined;                        // latched by begin(), cleared by end(); game thread
@@ -453,6 +453,8 @@ public final class UpdateBatch {
                 if (pipe == null) FrameBatch.run(n, task);   // the pool is busy: fly the old way, then the inline queue
             }
             for (int k = 0; k < m; k++) { a.multiplier(inlPom[k]); a.step(inl[k], inlLv[k]); inline++; inlineFlown++; }
+            a.multiplier(1.0f);
+            if (pipe != null) pipe.help();   // the workers' tail: tasks nobody has started run here, under the shared field
             a.multiplier(1.0f);
         } catch (Throwable t) {
             sl[0].failed = sl[0].failed == null ? t : sl[0].failed;

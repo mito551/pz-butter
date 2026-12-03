@@ -47,6 +47,7 @@ final class WorkerTest {
         batchRunsEachIndexOnce();
         batchUsesWorkersAndCaller();
         batchRethrowsAfterAllFinish();
+        pipeHelpTakesTail();
         batchNestedRunsInline();
         batchWorkerReachesLuaThroughGate();
         bucketMultiplierWindow();
@@ -394,6 +395,25 @@ final class WorkerTest {
         java.util.concurrent.CountDownLatch all = new java.util.concurrent.CountDownLatch(4);
         FrameBatch.run(4, i -> { seen.add(Thread.currentThread()); all.countDown(); try { all.await(5, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException e) { throw new RuntimeException(e); } });
         assert seen.size() == 4 && seen.contains(Thread.currentThread());
+        FrameBatch.stopForTest(); LuaGate.resetForTest();
+    }
+
+    static void pipeHelpTakesTail() throws Exception {
+        LuaGate.resetForTest(); LuaGate.guard.on = true; LuaGate.claim();
+        FrameBatch.start(2);
+        java.util.concurrent.atomic.AtomicIntegerArray hits = new java.util.concurrent.atomic.AtomicIntegerArray(400);
+        java.util.concurrent.atomic.AtomicInteger onCaller = new java.util.concurrent.atomic.AtomicInteger();
+        Thread me = Thread.currentThread();
+        FrameBatch.Pipe pipe = FrameBatch.startPipe(400, i -> {
+            hits.incrementAndGet(i);
+            if (Thread.currentThread() == me) onCaller.incrementAndGet();
+            else try { Thread.sleep(1); } catch (InterruptedException e) { throw new RuntimeException(e); }   // the worker is slow: a tail is left
+        });
+        assert pipe != null;
+        pipe.help();
+        pipe.finish();
+        for (int i = 0; i < 400; i++) assert hits.get(i) == 1 : "task " + i + " ran " + hits.get(i);
+        assert onCaller.get() > 0 : "the caller took part of the tail";
         FrameBatch.stopForTest(); LuaGate.resetForTest();
     }
 
