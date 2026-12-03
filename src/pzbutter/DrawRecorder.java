@@ -240,6 +240,7 @@ public final class DrawRecorder {
         mismatches = 0;
         stateMismatches = 0;
         if (line != null) Log.say(line);
+        else if (guard.on) Log.say("devBakeRecordCheck: 0 mismatches in 0 draws, 0 state mismatches");   // on but nothing checked: say so, silence reads as not run
     }
 
     static String line() {

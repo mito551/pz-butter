@@ -350,6 +350,7 @@ public final class SceneDriver {
                 DevMarks.write(f, DevMarks.line("measure.end", nowMs, null));
                 DevMarks.write(f, DevMarks.line("scene.end", nowMs, null));
                 FastTransform.report("fast at scene end: ");
+                try { DrawRecorder.report(); } catch (Throwable t) { guard.fail(t); }
                 scheduleQuit(nowMs);
                 fireQuitIfNeeded(nowMs);
                 return;
