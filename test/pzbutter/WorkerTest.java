@@ -25,6 +25,7 @@ final class WorkerTest {
         transformMismatchLeavesClassUntouched();
         transformerSkipsRedefinition();
         transformRewritesScratchRead();
+        typeAccessibleNeverLoads();
         scratchListFindsMutableStatics();
         workerListRepeatedK();
         workerListRejectsDuplicateField();
@@ -122,6 +123,22 @@ final class WorkerTest {
     static void transformerSkipsRedefinition() throws Exception {
         WorkerTransform t = new WorkerTransform(WorkerTestSynth.list(), null);
         assert t.transform(null, null, "t/A", Object.class, null, WorkerTestSynth.classA()) == null;
+    }
+
+    /** A scratch field's type is judged from its class file: no class is loaded inside the transformer (C-157: a class defined there is never offered to transformers). */
+    static void typeAccessibleNeverLoads() {
+        java.util.List<String> loaded = new java.util.ArrayList<>();
+        ClassLoader l = new ClassLoader(ClassLoader.getSystemClassLoader()) {
+            @Override public Class<?> loadClass(String name) throws ClassNotFoundException { loaded.add(name); return super.loadClass(name); }
+            @Override protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException { loaded.add(name); return super.loadClass(name, resolve); }
+        };
+        assert WorkerTransform.typeAccessible("Lzombie/iso/IsoGridSquare;", l);
+        assert WorkerTransform.typeAccessible("[Lzombie/iso/IsoMovingObject;", l);
+        assert WorkerTransform.typeAccessible("Ljava/util/Map$Entry;", l);         // nested, public
+        assert WorkerTransform.typeAccessible("I", l);
+        assert !WorkerTransform.typeAccessible("Lpzbutter/WorkerTest;", l);        // package-private
+        assert !WorkerTransform.typeAccessible("Lno/such/Type;", l);
+        assert loaded.isEmpty() : loaded;
     }
 
     static void transformRewritesScratchRead() throws Exception {
@@ -482,6 +499,9 @@ final class WorkerTest {
                 if (n.equals("t.Rdr")) return defineClass(n, reader, 0, reader.length);
                 if (n.equals(typeName)) return defineClass(n, type, 0, type.length);
                 throw new ClassNotFoundException(n);
+            }
+            @Override public java.io.InputStream getResourceAsStream(String n) {   // typeAccessible reads the class file, it does not load the class
+                return n.equals(typeName.replace('.', '/') + ".class") ? new java.io.ByteArrayInputStream(type) : super.getResourceAsStream(n);
             }
         };
     }
