@@ -57,7 +57,7 @@ public final class WindGate {
     static int flips, staleFlips;
     static long gated;
     static boolean resolved;
-    private static long windowStartNs;
+    private static final Window minute = new Window(60_000_000_000L);
     private static int windowFlips;
 
     /** Test seams: whether one effect is at rest, and what a flip invalidates. */
@@ -90,7 +90,7 @@ public final class WindGate {
         calm[0] = calm[1] = false;
         agree[0] = agree[1] = 0;
         flips = 0; staleFlips = 0; gated = 0;
-        windowStartNs = 0; windowFlips = 0;
+        minute.reset(); windowFlips = 0;
         resolved = false;
     }
 
@@ -140,11 +140,10 @@ public final class WindGate {
             tripped();
         }
         long now = System.nanoTime();
-        if (windowStartNs == 0) windowStartNs = now;
         windowFlips++;
-        if (now - windowStartNs >= 60_000_000_000L) {
-            Log.say("windGate: " + windowFlips + " flips in " + (now - windowStartNs) / 1_000_000_000L + " s");
-            windowStartNs = now;
+        long e = minute.due(now);
+        if (e >= 0) {
+            Log.say("windGate: " + windowFlips + " flips in " + e / 1_000_000_000L + " s");
             windowFlips = 0;
         }
         if (++flips <= 20) Log.say("windGate: pool " + pool + (calm[pool] ? " calm (baked)" : " windy (per frame)") + ", flip " + flips);

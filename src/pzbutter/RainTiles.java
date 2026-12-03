@@ -120,15 +120,13 @@ final class RainTiles {
         cells.put(drawer, new Cells(grid[0], grid[1], grid[2], grid[3], w, h, screenW, screenH));
     }
 
-    private static long lastLineNs;
+    private static final Window minute = new Window(60_000_000_000L);
 
     /** Game thread: a new frame for this drawer starts; an unused grid is dropped. */
     static void startFrame(Object drawer) {
         disarm(drawer);
         long now = System.nanoTime();
-        if (lastLineNs == 0) { lastLineNs = now; return; }
-        if (now - lastLineNs < 60_000_000_000L) return;
-        lastLineNs = now;
+        if (minute.due(now) < 0) return;
         if (frames > 0) { Log.say(status()); frames = 0; copies = 0; }
     }
 

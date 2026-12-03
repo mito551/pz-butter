@@ -24,12 +24,11 @@ final class GpuStats {
 
     private static long[] last = new long[N];
     private static double lastSumMs;
-    private static long nextMs;
-    private static boolean started;
+    private static final Window minute = new Window(MINUTE_MS);
 
     static void init() {
         guard.arm();
-        started = false;
+        minute.reset();
         last = new long[N];
         lastSumMs = 0;
     }
@@ -86,15 +85,13 @@ final class GpuStats {
     static void tick() { tick(System.nanoTime() / 1_000_000L); }
 
     static void tick(long nowMs) {
-        if (!started) {
-            started = true;
-            nextMs = nowMs + MINUTE_MS;
+        long e = minute.due(nowMs);
+        if (e == Window.FIRST) {
             last = snapshot();
             lastSumMs = GpuTimer.sumMs;
             return;
         }
-        if (nowMs < nextMs) return;
-        nextMs = nowMs + MINUTE_MS;
+        if (e < 0) return;
         String l = line(nowMs);
         out.accept(l);
         if (Settings.frameLog) file.accept(l);
@@ -107,10 +104,9 @@ final class GpuStats {
 
     static void resetForTest() {
         guard.on = false;
-        started = false;
+        minute.reset();
         last = new long[N];
         lastSumMs = 0;
-        nextMs = 0;
         out = System.out::println;
         file = GpuStats::appendToFile;
     }

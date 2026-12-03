@@ -84,7 +84,7 @@ public final class LuaLoadGate {
     private static final IdentityHashMap<Object, Boolean> reached = new IdentityHashMap<>();
 
     static long skipped, ran, wrong;
-    private static long reportAt;
+    private static final Window minute = new Window(60_000_000_000L);
 
     static void reset() { LEARNED.clear(); environment = null; skipped = ran = wrong = 0; tracing = false; }
 
@@ -154,9 +154,7 @@ public final class LuaLoadGate {
 
     private static void report() {
         long now = System.nanoTime();
-        if (reportAt == 0) reportAt = now + 60_000_000_000L;
-        else if (now >= reportAt) {
-            reportAt = now + 60_000_000_000L;
+        if (minute.due(now) >= 0) {
             Log.say("luaLoadPrefilter: " + skipped + " handler calls skipped, " + ran + " traced, " + wrong + " wrong skips caught");
         }
     }

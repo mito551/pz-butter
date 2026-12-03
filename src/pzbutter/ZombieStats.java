@@ -22,13 +22,12 @@ final class ZombieStats {
     private static final int CULLS = 0, GRANTS = 1, CAPPED = 2, DEFERRED = 3, SORTS = 4, MISSES = 5, SWAPS = 6, REBUILDS = 7, KEPT = 8, N = 9;
 
     private static long[] last = new long[N];
-    private static long nextNs;
-    private static boolean started;
+    private static final Window minute = new Window(MINUTE_NS);
 
     static void init() {
         guard.on = FacingFix.guard.on || ZombieLod.blendGuard.on || ZombieLod.capGuard.on || ZombieLod.budgetGuard.on
             || ZombiePatches.losGuard.on || CullSort.guard.on || AnimSkip.distGuard.on || AnimSkip.offGuard.on;
-        started = false;
+        minute.reset();
         last = new long[N];
     }
 
@@ -57,14 +56,9 @@ final class ZombieStats {
     /** Frame end: every 60 s from the first call, the line for the minute's counts when any of them is not zero. */
     static void tick(long nowNs) {
         long[] cur = snapshot();
-        if (!started) {
-            started = true;
-            nextNs = nowNs + MINUTE_NS;
-            last = cur;
-            return;
-        }
-        if (nowNs < nextNs) return;
-        nextNs = nowNs + MINUTE_NS;
+        long e = minute.due(nowNs);
+        if (e == Window.FIRST) { last = cur; return; }
+        if (e < 0) return;
         long[] d = new long[N];
         boolean any = false;
         for (int i = 0; i < N; i++) {
@@ -88,8 +82,7 @@ final class ZombieStats {
         guard.on = false;
         ZombiePatches.losSwaps = 0;
         out = System.out::println;
-        started = false;
+        minute.reset();
         last = new long[N];
-        nextNs = 0;
     }
 }

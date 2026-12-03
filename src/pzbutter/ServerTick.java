@@ -38,7 +38,7 @@ public final class ServerTick {
     private static final int WINDOW = 4096;
     private static final long[] window = new long[WINDOW];
     private static int windowN;
-    private static long windowStartMs;
+    private static final Window minute = new Window(60_000);
 
     private ServerTick() {}
 
@@ -134,9 +134,8 @@ public final class ServerTick {
     /** One line a minute: ticks seen, median, 99th percentile and worst, all in whole ms. */
     private static void minute(long tickNs) {
         long now = System.currentTimeMillis();
-        if (windowStartMs == 0) windowStartMs = now;
         if (windowN < WINDOW) window[windowN++] = Math.round(tickNs / 1e6);
-        if (now - windowStartMs < 60_000) return;
+        if (minute.due(now) < 0) return;
         if (windowN > 0) {
             long[] a = java.util.Arrays.copyOf(window, windowN);
             java.util.Arrays.sort(a);
@@ -145,7 +144,6 @@ public final class ServerTick {
             System.out.println("serverTick: " + a.length + " " + p50 + " " + p99 + " " + a[a.length - 1]);
         }
         windowN = 0;
-        windowStartMs = now;
     }
 
     /** Flush and close; safe to call twice and from a shutdown hook. */
@@ -176,7 +174,7 @@ public final class ServerTick {
         luaDepth = 0;
         running = false;
         windowN = 0;
-        windowStartMs = 0;
+        minute.reset();
     }
 
     /** Test seam: open a log at a chosen path (LogSink form) and switch the writer on. */

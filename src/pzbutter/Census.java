@@ -22,8 +22,7 @@ public final class Census {
     static long calmUpdates;
     static long otherUpdates;
     static long minutes;
-    static long minuteStartNs;
-    static boolean started;
+    static final Window minute = new Window(MINUTE_NS);
 
     static File dir = Dirs.out("");
     static Function<Object, Calm.Facts> facts = Calm::of;
@@ -116,9 +115,7 @@ public final class Census {
 
     public static void frameEnd(long nowNs) {
         try {
-            if (!started) { started = true; minuteStartNs = nowNs; return; }
-            if (nowNs - minuteStartNs < MINUTE_NS) return;
-            minuteStartNs = nowNs;
+            if (minute.due(nowNs) < 0) return;
             minutes++;
             if (dir != null) dir.mkdirs();
             File f = new File(dir, "census.out");
@@ -161,8 +158,7 @@ public final class Census {
         calmUpdates = 0;
         otherUpdates = 0;
         minutes = 0;
-        minuteStartNs = 0;
-        started = false;
+        minute.reset();
         if (sites == null) sites = CensusSites.load(Preload.gameRevision());
         if (sites == null) {
             calm = new long[0];
