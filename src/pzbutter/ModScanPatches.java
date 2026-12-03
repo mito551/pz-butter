@@ -191,17 +191,21 @@ public final class ModScanPatches {
 
     private static Field loadListField;
 
-    @Guarded(value = "guard", orElse = "false")
     static boolean append(Object self, List<String> els) {
-        if (loadListField == null) {
-            loadListField = self.getClass().getDeclaredField("loadList");
-            loadListField.setAccessible(true);
+        try {
+            if (loadListField == null) {
+                loadListField = self.getClass().getDeclaredField("loadList");
+                loadListField.setAccessible(true);
+            }
+            List<?> list = (List<?>) loadListField.get(self);
+            if (list == null) return false;
+            @SuppressWarnings("unchecked") List<String> l = (List<String>) list;
+            l.addAll(els);
+            return true;
+        } catch (Throwable t) {
+            guard.fail(t);
+            return false;
         }
-        List<?> list = (List<?>) loadListField.get(self);
-        if (list == null) return false;
-        @SuppressWarnings("unchecked") List<String> l = (List<String>) list;
-        l.addAll(els);
-        return true;
     }
 
     // ---- holders ----

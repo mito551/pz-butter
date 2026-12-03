@@ -393,17 +393,22 @@ public final class ChunkPatches {
     }
 
     /** Null when the guard is off or the shape cannot be trusted (the caller then runs stock contains). */
-    @Guarded(value = "fboGuard", orElse = "null", check = true)
     public static Boolean containsFast(Object self, Object key) {
-        pzaFields();
-        Object[] a = (Object[]) pzaElements.get(self);
-        int n = pzaNum.getInt(self);
-        if (a == null || n < 0 || n > a.length) return null;
-        for (int i = 0; i < n; i++) {
-            Object e = a[i];
-            if (e == key || (key != null && key.equals(e))) return Boolean.TRUE;
+        if (!fboGuard.on) return null;
+        try {
+            pzaFields();
+            Object[] a = (Object[]) pzaElements.get(self);
+            int n = pzaNum.getInt(self);
+            if (a == null || n < 0 || n > a.length) return null;
+            for (int i = 0; i < n; i++) {
+                Object e = a[i];
+                if (e == key || (key != null && key.equals(e))) return Boolean.TRUE;
+            }
+            return Boolean.FALSE;
+        } catch (Throwable t) {
+            fboGuard.fail(t);
+            return null;
         }
-        return Boolean.FALSE;
     }
 
     @Patch(className = "zombie.util.list.PZArrayList", methodName = "contains", strictMatch = true)

@@ -222,13 +222,17 @@ public final class StreamPatches {
         public static void exit(@Patch.This Object self) { onHotSaveInit(self); }
     }
 
-    @Guarded(value = "hotsaveFlagGuard", check = true)
     public static void onHotSaveInit(Object self) {
-        java.lang.reflect.Field f = self.getClass().getDeclaredField("hotSaveFrequency");
-        f.setAccessible(true);
-        Object ul = f.get(self);
-        int sec = Settings.num("hotsaveFlagIntervalSec");
-        ((zombie.core.utils.UpdateLimit) ul).setUpdatePeriod(hotsaveMs(sec));
+        if (!hotsaveFlagGuard.on) return;
+        try {
+            java.lang.reflect.Field f = self.getClass().getDeclaredField("hotSaveFrequency");
+            f.setAccessible(true);
+            Object ul = f.get(self);
+            int sec = Settings.num("hotsaveFlagIntervalSec");
+            ((zombie.core.utils.UpdateLimit) ul).setUpdatePeriod(hotsaveMs(sec));
+        } catch (Throwable t) {
+            hotsaveFlagGuard.fail(t);
+        }
     }
 
     private static final long MINUTE_NS = 60_000_000_000L;

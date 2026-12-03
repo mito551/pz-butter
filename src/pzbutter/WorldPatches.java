@@ -210,9 +210,10 @@ public final class WorldPatches {
     }
 
     /** FBORenderCutaways.doCutawayVisitSquares(int, ArrayList) entry: true when the rewrite ran (stock skipped); false runs stock. */
-    @Guarded(value = "cutawayGuard", orElse = "false", check = true)
     public static boolean onCutawayEnter(Object cutaways, int p, ArrayList<?> chunks) {
-        return Cutaways.visit(cutaways, p, chunks);
+        if (!cutawayGuard.on) return false;
+        try { return Cutaways.visit(cutaways, p, chunks); }
+        catch (Throwable t) { cutawayGuard.fail(t); return false; }
     }
 
     /** Public overload only: the private (IsoGridSquare, long, ArrayList) overload fails the int/ArrayList argument filter. */

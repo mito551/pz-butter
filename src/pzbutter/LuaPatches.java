@@ -760,14 +760,18 @@ public final class LuaPatches {
     }
 
     /** True when every named KahluaThread map reads empty (also when the thread reads null: nothing is configured). */
-    @Guarded(value = "bpGuard", orElse = "false")
     public static boolean mapsEmpty(Object thread, String[] names) {
-        if (thread == null) return true;
-        for (String n : names) {
-            java.util.Map<?, ?> m = bpMap(thread, n);
-            if (m == null || !m.isEmpty()) return false;
+        try {
+            if (thread == null) return true;
+            for (String n : names) {
+                java.util.Map<?, ?> m = bpMap(thread, n);
+                if (m == null || !m.isEmpty()) return false;
+            }
+            return true;
+        } catch (Throwable t) {
+            bpGuard.fail(t);
+            return false;
         }
-        return true;
     }
 
     public static final String[] BP_ALL = {"breakpointMap", "breakpointDataMap", "breakpointReadDataMap"};

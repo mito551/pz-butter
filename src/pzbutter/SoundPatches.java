@@ -128,9 +128,10 @@ public final class SoundPatches {
     }
 
     /** addSoundNoise entry: true when the walk was done here (or repeats one that changes nothing); the game's is skipped. */
-    @Guarded(value = "fishGuard", orElse = "false", check = true)
     public static boolean onFishNoise(Object manager, int x, int y, int r) {
-        return pzbutter.FishNoise.walk((zombie.iso.FishSchoolManager) manager, x, y, r);
+        if (!fishGuard.on) return false;
+        try { return pzbutter.FishNoise.walk((zombie.iso.FishSchoolManager) manager, x, y, r); }
+        catch (Throwable t) { fishGuard.fail(t); return false; }
     }
 
     /** ParameterZone.calculateCurrentValue entry: the cached value on a hit, null on a miss (the stock body then runs). */

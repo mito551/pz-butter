@@ -144,18 +144,21 @@ public final class CharacterTexPatches {
     // SmartTexture.setDirty is protected; a method handle keeps the advice lint clean.
     private static volatile MethodHandle DIRTY;
 
-    @Guarded("guard")
     static void dirty(SmartTexture t) {
-        if (DIRTY == null) {
-            synchronized (CharacterTexPatches.class) {
-                if (DIRTY == null) {
-                    java.lang.reflect.Method m = SmartTexture.class.getDeclaredMethod("setDirty");
-                    m.setAccessible(true);
-                    DIRTY = MethodHandles.lookup().unreflect(m);
+        try {
+            if (DIRTY == null) {
+                synchronized (CharacterTexPatches.class) {
+                    if (DIRTY == null) {
+                        java.lang.reflect.Method m = SmartTexture.class.getDeclaredMethod("setDirty");
+                        m.setAccessible(true);
+                        DIRTY = MethodHandles.lookup().unreflect(m);
+                    }
                 }
             }
+            DIRTY.invoke(t);
+        } catch (Throwable x) {
+            guard.fail(x);
         }
-        DIRTY.invoke(t);
     }
 
     @Patch(className = "zombie.characterTextures.CharacterSmartTexture", methodName = "setBlood")

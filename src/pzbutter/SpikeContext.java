@@ -113,11 +113,12 @@ public final class SpikeContext {
         }
     }
 
-    @Guarded("guard")
     private static void write(long epochMs, long frameNo, double ms, String context) {
-        Path f = spikesPath;
-        if (f == null) f = Dirs.out("spikes.out").toPath();
-        LogSink.append(f.toFile(), epochMs + " " + frameNo + " " + Math.round(ms) + " " + context);
+        try {
+            Path f = spikesPath;
+            if (f == null) f = Dirs.out("spikes.out").toPath();
+            LogSink.append(f.toFile(), epochMs + " " + frameNo + " " + Math.round(ms) + " " + context);
+        } catch (Throwable t) { guard.fail(t); }
     }
 
     /** The minute line prints on the first activity after a minute, so an idle game writes none. */

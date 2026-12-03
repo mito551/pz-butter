@@ -97,25 +97,26 @@ public final class FrameClock {
      * The next frame's start closes the interval that began at the previous one: its work and the wait after it, which is
      * what makes a frame a spike. The spans collected since the last call are exactly that window's.
      */
-    @Guarded("Telemetry.guard")
     private static void intervalEnded(long nowNs) {
-        long ns = nowNs - prevStartNs;
-        long now = System.currentTimeMillis();
-        SpikeContext.onFrame(now, frameNo, ns / 1e6);
-        if (!Spans.guard.on) return;
-        long minute = now / 60_000L;
-        if (minute != attrMinute) {
-            attrMinute = minute;
-            for (String line : SpikeAttribution.minuteLines()) {
-                Log.say(line);
-                if (Settings.frameLog) {
-                    java.nio.file.Path f = SpikeContext.spikesPath;
-                    if (f == null) f = Dirs.out("spikes.out").toPath();
-                    LogSink.append(f.toFile(), now + " " + line);
+        try {
+            long ns = nowNs - prevStartNs;
+            long now = System.currentTimeMillis();
+            SpikeContext.onFrame(now, frameNo, ns / 1e6);
+            if (!Spans.guard.on) return;
+            long minute = now / 60_000L;
+            if (minute != attrMinute) {
+                attrMinute = minute;
+                for (String line : SpikeAttribution.minuteLines()) {
+                    Log.say(line);
+                    if (Settings.frameLog) {
+                        java.nio.file.Path f = SpikeContext.spikesPath;
+                        if (f == null) f = Dirs.out("spikes.out").toPath();
+                        LogSink.append(f.toFile(), now + " " + line);
+                    }
                 }
             }
-        }
-        SpikeAttribution.frame(prevStartNs, nowNs, now, frameNo);
+            SpikeAttribution.frame(prevStartNs, nowNs, now, frameNo);
+        } catch (Throwable t) { Telemetry.guard.fail(t); }
     }
 
     static void openLog(File f) {
@@ -128,10 +129,11 @@ public final class FrameClock {
         }
     }
 
-    @Guarded("guard")
     static void flush() {
-        LogSink s = log;
-        if (s != null) s.flushBuf();
+        try {
+            LogSink s = log;
+            if (s != null) s.flushBuf();
+        } catch (Throwable t) { guard.fail(t); }
     }
 
     private static void closeLog() {

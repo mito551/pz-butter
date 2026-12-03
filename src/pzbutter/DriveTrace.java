@@ -44,43 +44,45 @@ public final class DriveTrace {
         return true;
     }
 
-    @Guarded(value = "guard", check = true)
     public static void record(Object self) {
-        if (!bind() || !(self instanceof zombie.iso.PlayerCamera cam)) return;
-        zombie.characters.IsoPlayer[] ps = zombie.characters.IsoPlayer.players;
-        int pi = cam.playerIndex;
-        if (pi < 0 || pi >= ps.length) return;
-        zombie.characters.IsoPlayer p = ps[pi];
-        if (p == null) return;
-        zombie.vehicles.BaseVehicle v = (zombie.vehicles.BaseVehicle) vehicleH.get(p);
-        if (v == null) return;
-        long frameNo = FrameClock.frameNo;
-        long now = System.nanoTime();
-        float carX = v.getX(), carY = v.getY();
-        float playerX = p.getX(), playerY = p.getY();
-        float xf = (float) xfH.get(cam);
-        float rightClickX = cam.rightClickX;
-        zombie.GameTime gt = (zombie.GameTime) gameTimeInstanceH.get();
-        float fps = (gt == null) ? 1.0f : gt.fpsMultiplier;
-        zombie.core.physics.WorldSimulation ws = (zombie.core.physics.WorldSimulation) worldSimInstanceH.get();
-        int bullet = (ws == null) ? 0 : ws.getBulletFrameNo();
-        String ln = line(frameNo, pi, now, carX, carY, playerX, playerY, xf, rightClickX, fps, bullet);
-        LogSink s = log;
-        if (s == null) {
-            try {
-                File f = Dirs.state("drivetrace.csv");
-                s = new LogSink(f, FrameClock.logLimit);
-                log = s;
-                long e = System.currentTimeMillis();
-                s.begin(e).text("frameNo,playerIndex,nanoTime,carX,carY,playerX,playerY,rightClickXf,rightClickX,fpsMultiplier,bulletFrameNo").end(e);
-            } catch (Throwable t) {
-                guard.fail(t);
-                log = null;
-                return;
+        if (!guard.on) return;
+        try {
+            if (!bind() || !(self instanceof zombie.iso.PlayerCamera cam)) return;
+            zombie.characters.IsoPlayer[] ps = zombie.characters.IsoPlayer.players;
+            int pi = cam.playerIndex;
+            if (pi < 0 || pi >= ps.length) return;
+            zombie.characters.IsoPlayer p = ps[pi];
+            if (p == null) return;
+            zombie.vehicles.BaseVehicle v = (zombie.vehicles.BaseVehicle) vehicleH.get(p);
+            if (v == null) return;
+            long frameNo = FrameClock.frameNo;
+            long now = System.nanoTime();
+            float carX = v.getX(), carY = v.getY();
+            float playerX = p.getX(), playerY = p.getY();
+            float xf = (float) xfH.get(cam);
+            float rightClickX = cam.rightClickX;
+            zombie.GameTime gt = (zombie.GameTime) gameTimeInstanceH.get();
+            float fps = (gt == null) ? 1.0f : gt.fpsMultiplier;
+            zombie.core.physics.WorldSimulation ws = (zombie.core.physics.WorldSimulation) worldSimInstanceH.get();
+            int bullet = (ws == null) ? 0 : ws.getBulletFrameNo();
+            String ln = line(frameNo, pi, now, carX, carY, playerX, playerY, xf, rightClickX, fps, bullet);
+            LogSink s = log;
+            if (s == null) {
+                try {
+                    File f = Dirs.state("drivetrace.csv");
+                    s = new LogSink(f, FrameClock.logLimit);
+                    log = s;
+                    long e = System.currentTimeMillis();
+                    s.begin(e).text("frameNo,playerIndex,nanoTime,carX,carY,playerX,playerY,rightClickXf,rightClickX,fpsMultiplier,bulletFrameNo").end(e);
+                } catch (Throwable t) {
+                    guard.fail(t);
+                    log = null;
+                    return;
+                }
             }
-        }
-        long e = System.currentTimeMillis();
-        s.begin(e).text(ln).end(e);
+            long e = System.currentTimeMillis();
+            s.begin(e).text(ln).end(e);
+        } catch (Throwable t) { guard.fail(t); }
     }
 
     static void resetForTest() {

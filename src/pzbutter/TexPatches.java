@@ -41,44 +41,56 @@ public final class TexPatches {
     }
 
     /** Texture.collectAllIcons over an ordered snapshot of the table; true = the maps are filled. */
-    @Guarded(value = "guard", orElse = "false")
     public static boolean collectAllIconsSnapshot(HashMap<String, String> names, HashMap<String, String> icons) {
-        ArrayList<String> keys;
-        synchronized (LOCK) {
-            keys = new ArrayList<>(table().keySet());
-        }
-        for (String key : keys) {
-            if (!key.startsWith("media/ui/Container_") && !key.startsWith("Item_")) continue;
-            String name;
-            if (key.startsWith("Item_")) {
-                name = key.replaceFirst("Item_", "");
-            } else {
-                name = key.replaceFirst("media/ui/Container_", "").replaceAll("\\.png", "");
-                zombie.debug.DebugType.General.debugln("Adding %s, value = %s", name.toLowerCase(), key);
+        try {
+            ArrayList<String> keys;
+            synchronized (LOCK) {
+                keys = new ArrayList<>(table().keySet());
             }
-            names.put(name.toLowerCase(), name);
-            icons.put(name.toLowerCase(), key);
+            for (String key : keys) {
+                if (!key.startsWith("media/ui/Container_") && !key.startsWith("Item_")) continue;
+                String name;
+                if (key.startsWith("Item_")) {
+                    name = key.replaceFirst("Item_", "");
+                } else {
+                    name = key.replaceFirst("media/ui/Container_", "").replaceAll("\\.png", "");
+                    zombie.debug.DebugType.General.debugln("Adding %s, value = %s", name.toLowerCase(), key);
+                }
+                names.put(name.toLowerCase(), name);
+                icons.put(name.toLowerCase(), key);
+            }
+            return true;
+        } catch (Throwable t) {
+            guard.fail(t);
+            return false;
         }
-        return true;
     }
 
     /** setSharedTextureInternal body under the collector's lock; true = the put happened. */
-    @Guarded(value = "guard", orElse = "false")
     public static boolean putSharedUnderLock(String name, Object tex) {
-        synchronized (LOCK) {
-            table().put(name, tex);
+        try {
+            synchronized (LOCK) {
+                table().put(name, tex);
+            }
+            return true;
+        } catch (Throwable t) {
+            guard.fail(t);
+            return false;
         }
-        return true;
     }
 
     /** onTexturePacksChanged body under the collector's lock; true = the clears happened. */
-    @Guarded(value = "guard", orElse = "false")
     public static boolean clearSharedUnderLock() {
-        synchronized (LOCK) {
-            nullTextures().clear();
-            table().clear();
+        try {
+            synchronized (LOCK) {
+                nullTextures().clear();
+                table().clear();
+            }
+            return true;
+        } catch (Throwable t) {
+            guard.fail(t);
+            return false;
         }
-        return true;
     }
 
     @Patch(className = "zombie.core.textures.Texture", methodName = "collectAllIcons")

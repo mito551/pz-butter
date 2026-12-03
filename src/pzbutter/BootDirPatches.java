@@ -145,22 +145,24 @@ public final class BootDirPatches {
     private static int hashedUpTo;
 
     /** Dev check: sha256 of the loadList entries this mod added (list order), one log line per mod. Only with bootSampler on. */
-    @Guarded("BootSampler.guard")
     public static void listHash(Object self, String id) {
-        if (!BootSampler.guard.on) return;
-        if (loadListField == null) { loadListField = self.getClass().getDeclaredField("loadList"); loadListField.setAccessible(true); }
-        List<?> list = (List<?>) loadListField.get(self);
-        if (list == null) return;
-        if (list.size() < hashedUpTo) hashedUpTo = 0;   // ponytail: assumes the list only grows during boot; a reset hashes from 0
-        Log.say("listhash " + id + " " + sha(list.subList(hashedUpTo, list.size())));
-        hashedUpTo = list.size();
+        try {
+            if (!BootSampler.guard.on) return;
+            if (loadListField == null) { loadListField = self.getClass().getDeclaredField("loadList"); loadListField.setAccessible(true); }
+            List<?> list = (List<?>) loadListField.get(self);
+            if (list == null) return;
+            if (list.size() < hashedUpTo) hashedUpTo = 0;   // ponytail: assumes the list only grows during boot; a reset hashes from 0
+            Log.say("listhash " + id + " " + sha(list.subList(hashedUpTo, list.size())));
+            hashedUpTo = list.size();
+        } catch (Throwable t) { BootSampler.guard.fail(t); }
     }
 
     /** Dev check: sha256 of LuaManager.loadList at LoadDirBase exit. Only with bootSampler on. */
-    @Guarded("BootSampler.guard")
     public static void luaHash() {
-        if (!BootSampler.guard.on || zombie.Lua.LuaManager.loadList == null) return;
-        Log.say("luahash " + sha(zombie.Lua.LuaManager.loadList));
+        try {
+            if (!BootSampler.guard.on || zombie.Lua.LuaManager.loadList == null) return;
+            Log.say("luahash " + sha(zombie.Lua.LuaManager.loadList));
+        } catch (Throwable t) { BootSampler.guard.fail(t); }
     }
 
     static String sha(List<?> list) throws Exception {

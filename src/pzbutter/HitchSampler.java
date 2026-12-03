@@ -115,15 +115,16 @@ final class HitchSampler {
     }
 
     /** One line per long server period; the running Lua function comes from LuaTiming, as on the client. */
-    @Guarded("ServerTick.luaGuard")
     private static void writeServer(long tickNo, double periodMs, String mainFrames) {
-        if (periodMs < 100) return;   // the spec's floor: a busy stretch over 100 ms
-        String line = System.currentTimeMillis() + " " + tickNo + " " + Math.round(periodMs) + "ms"
-            + " lua=" + LuaTiming.currentFunction()
-            + " main=" + mainFrames;
-        Path f = hitchesPath;
-        if (f == null) f = Dirs.out("hitches.out").toPath();
-        LogSink.append(f.toFile(), line);
+        try {
+            if (periodMs < 100) return;   // the spec's floor: a busy stretch over 100 ms
+            String line = System.currentTimeMillis() + " " + tickNo + " " + Math.round(periodMs) + "ms"
+                + " lua=" + LuaTiming.currentFunction()
+                + " main=" + mainFrames;
+            Path f = hitchesPath;
+            if (f == null) f = Dirs.out("hitches.out").toPath();
+            LogSink.append(f.toFile(), line);
+        } catch (Throwable t) { ServerTick.luaGuard.fail(t); }
     }
 
     private static void loop() {
@@ -182,16 +183,17 @@ final class HitchSampler {
         medianMs = sorted[recentN / 2];
     }
 
-    @Guarded("guard")
     private static void write(long frameNo, double frameMs, String mainFrames, String renderFrames) {
-        String line = System.currentTimeMillis() + " " + frameNo + " " + Math.round(frameMs) + "ms"
-            + " lua=" + LuaTiming.currentFunction()
-            + " waitRender=" + waitsForRender()
-            + " main=" + mainFrames
-            + " render=" + renderFrames;
-        Path f = hitchesPath;
-        if (f == null) f = Dirs.out("hitches.out").toPath();
-        LogSink.append(f.toFile(), line);
+        try {
+            String line = System.currentTimeMillis() + " " + frameNo + " " + Math.round(frameMs) + "ms"
+                + " lua=" + LuaTiming.currentFunction()
+                + " waitRender=" + waitsForRender()
+                + " main=" + mainFrames
+                + " render=" + renderFrames;
+            Path f = hitchesPath;
+            if (f == null) f = Dirs.out("hitches.out").toPath();
+            LogSink.append(f.toFile(), line);
+        } catch (Throwable t) { guard.fail(t); }
     }
 
     /** The game's own answer for the game thread waiting on a render state (SpriteRenderer). */

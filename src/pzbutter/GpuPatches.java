@@ -736,23 +736,28 @@ public final class GpuPatches {
     /**
      * The invoke advice face: true = skip the stock body (a 1f/1i already on the program); anything else stocks it.
      */
-    @Guarded(value = "ucGuard", orElse = "false", check = true)
     public static boolean ucInvoke(Object self) {
-        ucReflect();
-        int ord = ((Enum<?>) ucType.get(self)).ordinal(); // 1 = 1f, 2 = 1i (the game's tableswitch order)
-        if (ord == 1) {
-            int loc = ucLocation.getInt(self);
-            if (ucSame(loc, ucF1.getFloat(self), true)) return true;
-            ucThrough(loc, ucF1.getFloat(self), true);
+        if (!ucGuard.on) return false;
+        try {
+            ucReflect();
+            int ord = ((Enum<?>) ucType.get(self)).ordinal(); // 1 = 1f, 2 = 1i (the game's tableswitch order)
+            if (ord == 1) {
+                int loc = ucLocation.getInt(self);
+                if (ucSame(loc, ucF1.getFloat(self), true)) return true;
+                ucThrough(loc, ucF1.getFloat(self), true);
+                return false;
+            }
+            if (ord == 2) {
+                int loc = ucLocation.getInt(self);
+                if (ucSame(loc, (float) ucI1.getInt(self), false)) return true;
+                ucThrough(loc, (float) ucI1.getInt(self), false);
+                return false;
+            }
+            return false;
+        } catch (Throwable t) {
+            ucGuard.fail(t);
             return false;
         }
-        if (ord == 2) {
-            int loc = ucLocation.getInt(self);
-            if (ucSame(loc, (float) ucI1.getInt(self), false)) return true;
-            ucThrough(loc, (float) ucI1.getInt(self), false);
-            return false;
-        }
-        return false;
     }
 
     @Patch(className = "zombie.core.opengl.ShaderUniformSetter", methodName = "invoke")
@@ -897,19 +902,24 @@ public final class GpuPatches {
      * releaseUnusedSprites without the null-out: the live count still shrinks (so the next frames stop using the tail), but the objects
      * stay in the array for the next CheckSpriteSlots allocation to find and reuse. Returns true when the advice must skip the stock body.
      */
-    @Guarded(value = "spriteReuseGuard", orElse = "false", check = true)
     public static boolean spriteReuseKeep(Object state) {
-        if (suSprite == null) suFields();
-        int num = suNum.getInt(state);
-        int live = suLive.getInt(state);
-        Object[] arr = (Object[]) suSprite.get(state);
-        int n = 0;
-        while (n < 8 && live > num) {
-            live--;
-            n++;
+        if (!spriteReuseGuard.on) return false;
+        try {
+            if (suSprite == null) suFields();
+            int num = suNum.getInt(state);
+            int live = suLive.getInt(state);
+            Object[] arr = (Object[]) suSprite.get(state);
+            int n = 0;
+            while (n < 8 && live > num) {
+                live--;
+                n++;
+            }
+            suLive.setInt(state, live);
+            return true;
+        } catch (Throwable t) {
+            spriteReuseGuard.fail(t);
+            return false;
         }
-        suLive.setInt(state, live);
-        return true;
     }
 
     @Patch(className = "zombie.core.sprite.GenericSpriteRenderState", methodName = "releaseUnusedSprites")
