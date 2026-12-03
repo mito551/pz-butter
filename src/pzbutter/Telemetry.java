@@ -219,28 +219,27 @@ final class Telemetry {
 
     private static void add(double[] a, int n, double v) { if (n < a.length) a[n] = v; }
 
+    @Guarded("guard")
     private static void tick() {
-        try {
-            if (level == 0) {   // the worker runs for stallCapture alone: no minute will reset the gap, so take it here
-                FrameGap.Read g = FrameGap.readAndReset();
-                if (g.gapEndEpochMs() != 0) StallCapture.offer(g.gapEndEpochMs(), g.gapMs());
-                return;
-            }
-            if (!guard.on) return;   // tripped: stop sampling (the worker lives on only for stallCapture's gap, above)
-            host = HostMem.sample();
-            String w = HostMem.warn(host, commitLow);
-            if (w != null) { commitLow = !commitLow; Log.say(w); }
-            long frames = FrameWindow.count();
-            long df = frames - prevFrames;
-            prevFrames = frames;
-            if (nSteps < steps.length && df > 0 && mainSample() > 0) steps[nSteps++] = mainSample();
-            double sub = takeSubmitMs();
-            if (!Double.isNaN(sub) && nRenders < renders.length) renders[nRenders++] = sub;
-            if (GpuTimer.guard.on && GpuTimer.lastGpuMs >= 0 && nGpus < gpus.length) gpus[nGpus++] = GpuTimer.lastGpuMs;
-            if (level >= 2) threads = ThreadCpu.sample();
-            FrameGap.Read g = FrameGap.peek();
+        if (level == 0) {   // the worker runs for stallCapture alone: no minute will reset the gap, so take it here
+            FrameGap.Read g = FrameGap.readAndReset();
             if (g.gapEndEpochMs() != 0) StallCapture.offer(g.gapEndEpochMs(), g.gapMs());
-        } catch (Throwable t) { guard.fail(t); }
+            return;
+        }
+        if (!guard.on) return;   // tripped: stop sampling (the worker lives on only for stallCapture's gap, above)
+        host = HostMem.sample();
+        String w = HostMem.warn(host, commitLow);
+        if (w != null) { commitLow = !commitLow; Log.say(w); }
+        long frames = FrameWindow.count();
+        long df = frames - prevFrames;
+        prevFrames = frames;
+        if (nSteps < steps.length && df > 0 && mainSample() > 0) steps[nSteps++] = mainSample();
+        double sub = takeSubmitMs();
+        if (!Double.isNaN(sub) && nRenders < renders.length) renders[nRenders++] = sub;
+        if (GpuTimer.guard.on && GpuTimer.lastGpuMs >= 0 && nGpus < gpus.length) gpus[nGpus++] = GpuTimer.lastGpuMs;
+        if (level >= 2) threads = ThreadCpu.sample();
+        FrameGap.Read g = FrameGap.peek();
+        if (g.gapEndEpochMs() != 0) StallCapture.offer(g.gapEndEpochMs(), g.gapMs());
     }
 
     static double median(double[] a, int n) { return quantile(a, n, 0.5); }

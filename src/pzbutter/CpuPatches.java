@@ -20,12 +20,9 @@ public final class CpuPatches {
 
     CpuPatches() {}
 
+    @Guarded("guard")
     static void init() {
-        try {
-            guard.on = Settings.num("lowerCpuMode") >= 1 && Settings.num("lowerCpuMode") <= 3;
-        } catch (Throwable t) {
-            guard.fail(t);
-        }
+        guard.on = Settings.num("lowerCpuMode") >= 1 && Settings.num("lowerCpuMode") <= 3;
     }
 
     public static java.util.function.BooleanSupplier PAUSED = () -> zombie.GameTime.isGamePaused();

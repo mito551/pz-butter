@@ -93,25 +93,23 @@ public final class LoadPatches {
     }
 
     /** Vehicle zones: true skips stock. */
+    @Guarded(value = "VehicleZones.guard", orElse = "false", check = true)
     public static boolean onVehicleZones(Object self) {
-        if (!VehicleZones.guard.on) return false;
-        try {
-            if (!(self instanceof zombie.iso.IsoMetaGrid grid)) return false;
-            java.util.List<zombie.iso.zones.VehicleZone> zones = grid.vehiclesZones;
-            java.util.function.BiConsumer<zombie.iso.zones.VehicleZone, zombie.iso.zones.VehicleZone> debug = null;
-            // stock's debugln prints only with Core.debug and Vehicle at Debug severity (DebugLogStream.debuglnWithTraceOffset 0-3, writeWithCallerPrefixln 0-5);
-            // the line's caller prefix names this holder instead of IsoMetaGrid.checkVehiclesZones (debug runs only)
-            if (zombie.core.Core.debug && zombie.debug.DebugLog.isLogEnabled(zombie.debug.DebugType.Vehicle, zombie.debug.LogSeverity.Debug)) {
-                debug = (removed, kept) -> zombie.debug.DebugType.Vehicle.debugln(
-                    "checkVehiclesZones: ERROR! Zone '" + removed.name + "':'" + removed.type + "' (" + removed.x + ", " + removed.y
-                        + ") duplicate with Zone '" + kept.name + "':'" + kept.type + "' (" + kept.x + ", " + kept.y + ")");
-            }
-            VehicleZones.dedupe(zones,
-                z -> (((long) z.x) << 32) | (z.y & 0xffffffffL),
-                z -> (((long) z.h) << 32) | (z.w & 0xffffffffL),
-                debug);
-            return true;
-        } catch (Throwable t) { VehicleZones.guard.fail(t); return false; }
+        if (!(self instanceof zombie.iso.IsoMetaGrid grid)) return false;
+        java.util.List<zombie.iso.zones.VehicleZone> zones = grid.vehiclesZones;
+        java.util.function.BiConsumer<zombie.iso.zones.VehicleZone, zombie.iso.zones.VehicleZone> debug = null;
+        // stock's debugln prints only with Core.debug and Vehicle at Debug severity (DebugLogStream.debuglnWithTraceOffset 0-3, writeWithCallerPrefixln 0-5);
+        // the line's caller prefix names this holder instead of IsoMetaGrid.checkVehiclesZones (debug runs only)
+        if (zombie.core.Core.debug && zombie.debug.DebugLog.isLogEnabled(zombie.debug.DebugType.Vehicle, zombie.debug.LogSeverity.Debug)) {
+            debug = (removed, kept) -> zombie.debug.DebugType.Vehicle.debugln(
+                "checkVehiclesZones: ERROR! Zone '" + removed.name + "':'" + removed.type + "' (" + removed.x + ", " + removed.y
+                    + ") duplicate with Zone '" + kept.name + "':'" + kept.type + "' (" + kept.x + ", " + kept.y + ")");
+        }
+        VehicleZones.dedupe(zones,
+            z -> (((long) z.x) << 32) | (z.y & 0xffffffffL),
+            z -> (((long) z.h) << 32) | (z.w & 0xffffffffL),
+            debug);
+        return true;
     }
 
     @Patch(className = "zombie.iso.IsoMetaGrid", methodName = "checkVehiclesZones")

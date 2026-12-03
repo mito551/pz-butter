@@ -110,12 +110,9 @@ public final class ServerPatches {
     private static sun.misc.Unsafe theUnsafe;
     private static long bufferOffset = -1;
 
+    @Guarded("nioGuard")
     public static void initNioPool() {
-        try {
-            nioGuard.arm();
-        } catch (Throwable t) {
-            nioGuard.fail(t);
-        }
+        nioGuard.arm();
     }
 
     static int bigPoolCount() {

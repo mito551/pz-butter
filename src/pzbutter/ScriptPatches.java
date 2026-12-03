@@ -18,12 +18,9 @@ public final class ScriptPatches {
 
     public static final Guard onceGuard = new Guard("findItemOnce");
 
+    @Guarded("onceGuard")
     static void initOnce() {
-        try {
-            onceGuard.arm();
-        } catch (Throwable t) {
-            onceGuard.fail(t);
-        }
+        onceGuard.arm();
     }
 
     static Field itemsField;
@@ -65,12 +62,9 @@ public final class ScriptPatches {
     static Field allScriptsField;
     public static final Object LOCK = new Object();
 
+    @Guarded("keptGuard")
     static void initKept() {
-        try {
-            keptGuard.arm();
-        } catch (Throwable t) {
-            keptGuard.fail(t);
-        }
+        keptGuard.arm();
     }
 
     static ScriptBucketCollection<?> itemsMemo(ScriptManager m) throws Exception {
@@ -115,12 +109,9 @@ public final class ScriptPatches {
 
     public static final Guard missGuard = new Guard("findItemMiss");
 
+    @Guarded("missGuard")
     static void initMiss() {
-        try {
-            missGuard.arm();
-        } catch (Throwable t) {
-            missGuard.fail(t);
-        }
+        missGuard.arm();
     }
 
     record Miss(long gen, Object item) {}

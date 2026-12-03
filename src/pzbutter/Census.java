@@ -114,39 +114,36 @@ public final class Census {
         }
     }
 
+    @Guarded("guard")
     public static void frameEnd(long nowNs) {
-        try {
-            if (!started) { started = true; minuteStartNs = nowNs; return; }
-            if (nowNs - minuteStartNs < MINUTE_NS) return;
-            minuteStartNs = nowNs;
-            minutes++;
-            if (dir != null) dir.mkdirs();
-            File f = new File(dir, "census.out");
-            try (FileWriter w = new FileWriter(f, StandardCharsets.UTF_8, false)) {
-                CensusSites s = sites;
-                if (s == null) s = CensusSites.load(Preload.gameRevision());
-                StringBuilder hdr = new StringBuilder();
-                hdr.append("revision ").append(s == null ? "" : s.revision()).append(" minutes ").append(minutes)
-                    .append(" calmUpdates ").append(calmUpdates).append(" otherUpdates ").append(otherUpdates)
-                    .append(" missed ").append(CensusTransform.missed())   // classes, not sites; the 8b-2 gate is missed < 5 % of classes
-                    .append(" classes ").append(s == null ? 0 : s.classCount());
-                w.write(hdr.toString());
-                w.write("\n");
-                if (s != null) {
-                    long[] c = calm, o = other, pr = pre;
-                    for (int i = 0; i < s.size(); i++) {
-                        long ch = (c != null && i < c.length) ? c[i] : 0L;
-                        long oh = (o != null && i < o.length) ? o[i] : 0L;
-                        long ph = (pr != null && i < pr.length) ? pr[i] : 0L;
-                        if (ch == 0 && oh == 0 && ph == 0) continue;
-                        CensusSites.Site st = s.site(i);
-                        w.write(i + " " + st.family() + " " + ch + " " + oh + " " + st.owner() + " " + st.method() + " " + st.offset() + " " + st.target() + " " + ph);   // pre is the last column: the older ones keep their places
-                        w.write("\n");
-                    }
+        if (!started) { started = true; minuteStartNs = nowNs; return; }
+        if (nowNs - minuteStartNs < MINUTE_NS) return;
+        minuteStartNs = nowNs;
+        minutes++;
+        if (dir != null) dir.mkdirs();
+        File f = new File(dir, "census.out");
+        try (FileWriter w = new FileWriter(f, StandardCharsets.UTF_8, false)) {
+            CensusSites s = sites;
+            if (s == null) s = CensusSites.load(Preload.gameRevision());
+            StringBuilder hdr = new StringBuilder();
+            hdr.append("revision ").append(s == null ? "" : s.revision()).append(" minutes ").append(minutes)
+                .append(" calmUpdates ").append(calmUpdates).append(" otherUpdates ").append(otherUpdates)
+                .append(" missed ").append(CensusTransform.missed())   // classes, not sites; the 8b-2 gate is missed < 5 % of classes
+                .append(" classes ").append(s == null ? 0 : s.classCount());
+            w.write(hdr.toString());
+            w.write("\n");
+            if (s != null) {
+                long[] c = calm, o = other, pr = pre;
+                for (int i = 0; i < s.size(); i++) {
+                    long ch = (c != null && i < c.length) ? c[i] : 0L;
+                    long oh = (o != null && i < o.length) ? o[i] : 0L;
+                    long ph = (pr != null && i < pr.length) ? pr[i] : 0L;
+                    if (ch == 0 && oh == 0 && ph == 0) continue;
+                    CensusSites.Site st = s.site(i);
+                    w.write(i + " " + st.family() + " " + ch + " " + oh + " " + st.owner() + " " + st.method() + " " + st.offset() + " " + st.target() + " " + ph);   // pre is the last column: the older ones keep their places
+                    w.write("\n");
                 }
             }
-        } catch (Throwable t) {
-            guard.fail(t);
         }
     }
 

@@ -11,15 +11,10 @@ public final class RuntimePatches {
     }
 
     /** BaseLib.collectgarbage entry: true skips the body (stock's System.gc() path). */
+    @Guarded(value = "RuntimeFixes.gcGuard", orElse = "false", check = true)
     public static boolean onCollect(Object frame, int nArguments) {
-        if (!RuntimeFixes.gcGuard.on) return false;
-        try {
-            Object option = nArguments > 0 ? ((se.krka.kahlua.vm.LuaCallFrame) frame).get(0) : null;
-            return RuntimeFixes.skipCollect(option);
-        } catch (Throwable t) {
-            RuntimeFixes.gcGuard.fail(t);
-            return false;
-        }
+        Object option = nArguments > 0 ? ((se.krka.kahlua.vm.LuaCallFrame) frame).get(0) : null;
+        return RuntimeFixes.skipCollect(option);
     }
 
     @Patch(className = "se.krka.kahlua.stdlib.BaseLib", methodName = "collectgarbage")

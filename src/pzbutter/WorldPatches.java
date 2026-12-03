@@ -171,12 +171,9 @@ public final class WorldPatches {
         return m.contains("isLocalPlayer()") && m.contains("because") && m.contains("is null");
     }
 
+    @Guarded("doorGuard")
     static void initDoorNpe() {
-        try {
-            doorGuard.arm();
-        } catch (Throwable t) {
-            doorGuard.fail(t);
-        }
+        doorGuard.arm();
     }
 
     /** ShaderUnit.preProcessShaderFile exit: the file's text, includes already inlined, goes through ShaderEdits (early-Z for puddles and fog). */

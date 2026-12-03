@@ -41,18 +41,14 @@ public final class ShadowPrep {
     private static final ThreadLocal<float[]> answer = ThreadLocal.withInitial(() -> new float[3]);
 
     /** AnimBatch worker job, after the bones of {@code player} were rebuilt. Any thread; never throws. */
+    @Guarded(value = "guard", check = true)
     static void after(Object player) {
-        if (!guard.on) return;
-        try {
-            AnimationPlayer p = (AnimationPlayer) player;
-            float angle = p.getAngle();
-            // zombies only reach the batch, and the game passes size 1 for everything but animals
-            ShadowParams s = IsoGameCharacter.calculateShadowParams(p, 1f, false, scratch.get());
-            store(p, angle, s.w, s.fm, s.bm);
-            prepared.increment();
-        } catch (Throwable t) {
-            guard.fail(t);
-        }
+        AnimationPlayer p = (AnimationPlayer) player;
+        float angle = p.getAngle();
+        // zombies only reach the batch, and the game passes size 1 for everything but animals
+        ShadowParams s = IsoGameCharacter.calculateShadowParams(p, 1f, false, scratch.get());
+        store(p, angle, s.w, s.fm, s.bm);
+        prepared.increment();
     }
 
     static void store(Object player, float angle, float w, float fm, float bm) {
@@ -75,20 +71,15 @@ public final class ShadowPrep {
     }
 
     /** Head of calculateShadowParams(ShadowParams): true when {@code out} holds the answer. */
+    @Guarded(value = "guard", orElse = "false", check = true)
     public static boolean serve(IsoGameCharacter self, ShadowParams out) {
-        if (!guard.on) return false;
-        try {
-            if (!Threads.main() || !self.hasAnimationPlayer()) return false;
-            AnimationPlayer p = self.getAnimationPlayer();   // the call the game's method makes, with the same effects
-            float[] a = answer.get();
-            if (!lookup(p, p.getAngle(), a)) return false;
-            out.set(a[0], a[1], a[2]);
-            served++;
-            return true;
-        } catch (Throwable t) {
-            guard.fail(t);
-            return false;
-        }
+        if (!Threads.main() || !self.hasAnimationPlayer()) return false;
+        AnimationPlayer p = self.getAnimationPlayer();   // the call the game's method makes, with the same effects
+        float[] a = answer.get();
+        if (!lookup(p, p.getAngle(), a)) return false;
+        out.set(a[0], a[1], a[2]);
+        served++;
+        return true;
     }
 
     static String status() { return "shadowPrep: " + prepared.sum() + " prepared, " + served + " served"; }

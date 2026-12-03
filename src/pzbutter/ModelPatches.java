@@ -18,12 +18,9 @@ public final class ModelPatches {
 
     private ModelPatches() {}
 
+    @Guarded("guard")
     static void init() {
-        try {
-            guard.arm();
-        } catch (Throwable t) {
-            guard.fail(t);
-        }
+        guard.arm();
     }
 
     /**
@@ -91,12 +88,9 @@ public final class ModelPatches {
 
     public static final Guard animFolderGuard = new Guard("animFolderMissing");
 
+    @Guarded("animFolderGuard")
     static void initAnimFolder() {
-        try {
-            animFolderGuard.arm();
-        } catch (Throwable t) {
-            animFolderGuard.fail(t);
-        }
+        animFolderGuard.arm();
     }
 
     /** True when the walk target does not exist (null or a broken path stays stock). */
@@ -135,12 +129,9 @@ public final class ModelPatches {
 
     public static final Guard scopeGuard = new Guard("animFolderScope");
 
+    @Guarded("scopeGuard")
     static void initAnimScope() {
-        try {
-            scopeGuard.arm();
-        } catch (Throwable t) {
-            scopeGuard.fail(t);
-        }
+        scopeGuard.arm();
     }
 
     static volatile boolean animScopeWindow;
@@ -223,13 +214,10 @@ public final class ModelPatches {
 
     public static final Guard suGuard = new Guard("skinnedUniformSkip");
 
+    @Guarded("suGuard")
     static void initSkinnedUniform() {
-        try {
-            suGuard.arm();
-            if (!suGuard.on) suLast.clear();
-        } catch (Throwable t) {
-            suGuard.fail(t);
-        }
+        suGuard.arm();
+        if (!suGuard.on) suLast.clear();
     }
 
     static final java.util.IdentityHashMap<Object, float[]> suLast = new java.util.IdentityHashMap<>();
@@ -248,32 +236,22 @@ public final class ModelPatches {
         return l;
     }
 
+    @Guarded(value = "suGuard", orElse = "false", check = true)
     public static boolean suSkip1(Object s, int slot, float v) {
-        if (!suGuard.on) return false;
-        try {
-            float[] l = suLastOf(s);
-            if (l[slot] == v) return true;
-            l[slot] = v;
-            return false;
-        } catch (Throwable t) {
-            suGuard.fail(t);
-            return false;
-        }
+        float[] l = suLastOf(s);
+        if (l[slot] == v) return true;
+        l[slot] = v;
+        return false;
     }
 
+    @Guarded(value = "suGuard", orElse = "false", check = true)
     public static boolean suSkip3(Object s, int slot, float a, float b, float c) {
-        if (!suGuard.on) return false;
-        try {
-            float[] l = suLastOf(s);
-            if (l[slot] == a && l[slot + 1] == b && l[slot + 2] == c) return true;
-            l[slot] = a;
-            l[slot + 1] = b;
-            l[slot + 2] = c;
-            return false;
-        } catch (Throwable t) {
-            suGuard.fail(t);
-            return false;
-        }
+        float[] l = suLastOf(s);
+        if (l[slot] == a && l[slot + 1] == b && l[slot + 2] == c) return true;
+        l[slot] = a;
+        l[slot + 1] = b;
+        l[slot + 2] = c;
+        return false;
     }
 
     @Patch(className = "zombie.core.skinnedmodel.shader.Shader", methodName = "setAlpha")
@@ -361,12 +339,9 @@ public final class ModelPatches {
 
     public static final Guard maskGuard = new Guard("characterMaskLookup");
 
+    @Guarded("maskGuard")
     static void initMask() {
-        try {
-            maskGuard.arm();
-        } catch (Throwable t) {
-            maskGuard.fail(t);
-        }
+        maskGuard.arm();
     }
 
     /** The enum's constants, read once. Stock values() clones the backing array on every call. */
@@ -437,12 +412,9 @@ public final class ModelPatches {
 
     public static final Guard pathGuard = new Guard("modelPathCache");
 
+    @Guarded("pathGuard")
     static void initPath() {
-        try {
-            pathGuard.arm();
-        } catch (Throwable t) {
-            pathGuard.fail(t);
-        }
+        pathGuard.arm();
     }
 
     private static final java.util.concurrent.ConcurrentHashMap<String, String> PATHS = new java.util.concurrent.ConcurrentHashMap<>();
@@ -499,12 +471,9 @@ public final class ModelPatches {
 
     public static final Guard atpGuard = new Guard("animTransformPool");
 
+    @Guarded("atpGuard")
     static void initATP() {
-        try {
-            atpGuard.arm();
-        } catch (Throwable t) {
-            atpGuard.fail(t);
-        }
+        atpGuard.arm();
     }
 
     private static final Object POOL_LOCK = new Object();

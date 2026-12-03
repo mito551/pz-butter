@@ -71,21 +71,20 @@ public final class RemoteVehicles {
 
     // ---- frame boundary ----
 
+    @Guarded("guard")
     public static void frameEnter() {
-        try {
-            frame++;
-            keyOn = Settings.flag("vehicleRemoteSmooth");
-            sendMs = Settings.enabled ? Settings.num("vehicleSendMs") : 150;
-            if (!keyOn && sendMs >= 150) return;
-            if (!online()) return;
-            nowMs = zombie.GameTime.getServerTimeMills();
-            if (probe == 0) probe();
-            if (keyOn && probe == 1 && selfTest == 0) selfTest();
-            if (nowMs >= nextReportMs) {
-                if (nextReportMs != 0) report();
-                nextReportMs = nowMs + 60_000;
-            }
-        } catch (Throwable t) { guard.fail(t); }
+        frame++;
+        keyOn = Settings.flag("vehicleRemoteSmooth");
+        sendMs = Settings.enabled ? Settings.num("vehicleSendMs") : 150;
+        if (!keyOn && sendMs >= 150) return;
+        if (!online()) return;
+        nowMs = zombie.GameTime.getServerTimeMills();
+        if (probe == 0) probe();
+        if (keyOn && probe == 1 && selfTest == 0) selfTest();
+        if (nowMs >= nextReportMs) {
+            if (nextReportMs != 0) report();
+            nextReportMs = nowMs + 60_000;
+        }
     }
 
     static void probe() {
@@ -149,43 +148,41 @@ public final class RemoteVehicles {
     // ---- driver side ----
 
     /** Exit of BaseVehicle.updatePhysicsNetwork: a packet went out at 150 ms, so the next one goes out at sendMs. */
+    @Guarded("sendGuard")
     public static void afterSend(Object vehicle) {
-        try {
-            if (sendMs >= 150 || probe != 1 || !sendGuard.on || !(vehicle instanceof BaseVehicle v)) return;
-            if (!fNetworkUpdated.getBoolean(v)) return;
-            UpdateLimit limit = (UpdateLimit) fLimit.get(v);
-            if (limit == null) return;
-            long period = limit.getDelay();
-            long next = retime(period, sendMs);
-            if (next != period) { limit.setUpdatePeriod(next); retimed++; }
-        } catch (Throwable t) { sendGuard.fail(t); }
+        if (sendMs >= 150 || probe != 1 || !sendGuard.on || !(vehicle instanceof BaseVehicle v)) return;
+        if (!fNetworkUpdated.getBoolean(v)) return;
+        UpdateLimit limit = (UpdateLimit) fLimit.get(v);
+        if (limit == null) return;
+        long period = limit.getDelay();
+        long next = retime(period, sendMs);
+        if (next != period) { limit.setUpdatePeriod(next); retimed++; }
     }
 
     // ---- receiver side ----
 
     /** Enter of interpolationDataAdd. True: the track took the sample (or dropped a server echo) and vanilla skips it. */
+    @Guarded(value = "guard", orElse = "false")
     public static boolean onIntake(Object interpolation, Object vehicle, Object data, long arrivalMs) {
-        try {
-            if (!active() || interpolation == null || !(vehicle instanceof BaseVehicle v) || !(data instanceof VehicleInterpolationData d)) return false;
-            VehTrack t = TRACKS.computeIfAbsent(interpolation, k -> new VehTrack());
-            if (parseDepth > 0 && remoteDriven(v) && t.hasArrival() && arrivalMs - t.lastArrival() <= VehTrack.BRIDGE_MS) {
-                echoes++;   // the server's own position update for a car another player drives: older than his packets
-                return true;
-            }
-            float[] s = VehTrack.newSample();
-            read(d, s);
-            VehTrack.Insert r = t.add(fTime.getLong(d), arrivalMs, s, false);
-            if (r == VehTrack.Insert.REFUSED) return false;
-            if (r == VehTrack.Insert.IDLE_RESTART) {
-                VehicleInterpolationData drawn = new VehicleInterpolationData();
-                drawn.set(v);   // the pose the game draws now: the curve starts where the car stands
-                float[] seed = VehTrack.newSample();
-                read(drawn, seed);
-                t.seed(seed);
-            }
-            taken++;
+        if (!active() || interpolation == null || !(vehicle instanceof BaseVehicle v) || !(data instanceof VehicleInterpolationData d)) return false;
+        VehTrack t = TRACKS.computeIfAbsent(interpolation, k -> new VehTrack());
+        if (parseDepth > 0 && remoteDriven(v) && t.hasArrival() && arrivalMs - t.lastArrival() <= VehTrack.BRIDGE_MS) {
+            echoes++;   // the server's own position update for a car another player drives: older than his packets
             return true;
-        } catch (Throwable t) { guard.fail(t); return false; }
+        }
+        float[] s = VehTrack.newSample();
+        read(d, s);
+        VehTrack.Insert r = t.add(fTime.getLong(d), arrivalMs, s, false);
+        if (r == VehTrack.Insert.REFUSED) return false;
+        if (r == VehTrack.Insert.IDLE_RESTART) {
+            VehicleInterpolationData drawn = new VehicleInterpolationData();
+            drawn.set(v);   // the pose the game draws now: the curve starts where the car stands
+            float[] seed = VehTrack.newSample();
+            read(drawn, seed);
+            t.seed(seed);
+        }
+        taken++;
+        return true;
     }
 
     private static boolean remoteDriven(BaseVehicle v) {
@@ -239,11 +236,10 @@ public final class RemoteVehicles {
     }
 
     /** Enter of VehicleInterpolation.clear: the track's samples and correction go. */
+    @Guarded("guard")
     public static void onClear(Object interpolation) {
-        try {
-            VehTrack t = TRACKS.get(interpolation);
-            if (t != null) t.clear();
-        } catch (Throwable x) { guard.fail(x); }
+        VehTrack t = TRACKS.get(interpolation);
+        if (t != null) t.clear();
     }
 
     // ---- minute line ----

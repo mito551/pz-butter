@@ -110,18 +110,16 @@ public final class LotRead {
         return v;
     }
 
+    @Guarded(value = "guard", orElse = "NONE", check = true)
     private static long take(RandomAccessFile f, int n) {
-        if (!guard.on) return NONE;
-        try {
-            if (!(f instanceof BufferedRandomAccessFile bf)) return NONE;
-            byte[] buf = (byte[]) Fields.BUFFER.get(bf);
-            int pos = (int) Fields.BUF_POS.get(bf);
-            int end = (int) Fields.BUF_END.get(bf);
-            long v = n == 4 ? int32(buf, pos, end) : int16(buf, pos, end);
-            if (v == NONE) return NONE;
-            Fields.BUF_POS.set(bf, pos + n);
-            fastTakes++;
-            return v;
-        } catch (Throwable t) { guard.fail(t); return NONE; }
+        if (!(f instanceof BufferedRandomAccessFile bf)) return NONE;
+        byte[] buf = (byte[]) Fields.BUFFER.get(bf);
+        int pos = (int) Fields.BUF_POS.get(bf);
+        int end = (int) Fields.BUF_END.get(bf);
+        long v = n == 4 ? int32(buf, pos, end) : int16(buf, pos, end);
+        if (v == NONE) return NONE;
+        Fields.BUF_POS.set(bf, pos + n);
+        fastTakes++;
+        return v;
     }
 }

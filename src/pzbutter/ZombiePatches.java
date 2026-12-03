@@ -871,26 +871,24 @@ public final class ZombiePatches {
      * holds a vehicle, so the stock loop would find nothing. The table of vehicle chunks is rebuilt once per frame, on the first query;
      * a vehicle added to a chunk later in the same frame is seen one frame late. Main thread only; servers run stock.
      */
+    @Guarded(value = "ZombieMemo.nearGuard", orElse = "false", check = true)
     public static boolean nearVehicleEmpty(zombie.characters.IsoGameCharacter c, int r) {
-        if (!ZombieMemo.nearGuard.on) return false;
-        try {
-            if (zombie.network.GameServer.server || !Threads.main()) return false;
-            ZombieMemo.VehicleGrid set = ZombieMemo.VEHICLE_CHUNKS;
-            long frame = zombie.MovingObjectUpdateScheduler.instance.getFrameCounter();
-            zombie.iso.IsoCell cell = zombie.iso.IsoWorld.instance.currentCell;
-            if (set.frame != frame || set.cell != cell) {   // a new world (cell) never reuses the old table, whatever the frame counter says
-                set.clear();
-                for (int i = 0; i < zombie.characters.IsoPlayer.numPlayers; i++) {
-                    zombie.iso.IsoChunkMap map = cell.getChunkMap(i);
-                    if (map.ignore) continue;
-                    for (zombie.iso.IsoChunk ch : map.getChunks()) if (ch != null && !ch.vehicles.isEmpty()) set.add(ch.wx, ch.wy, ch);
-                }
-                set.build();
-                set.frame = frame; set.cell = cell;
+        if (zombie.network.GameServer.server || !Threads.main()) return false;
+        ZombieMemo.VehicleGrid set = ZombieMemo.VEHICLE_CHUNKS;
+        long frame = zombie.MovingObjectUpdateScheduler.instance.getFrameCounter();
+        zombie.iso.IsoCell cell = zombie.iso.IsoWorld.instance.currentCell;
+        if (set.frame != frame || set.cell != cell) {   // a new world (cell) never reuses the old table, whatever the frame counter says
+            set.clear();
+            for (int i = 0; i < zombie.characters.IsoPlayer.numPlayers; i++) {
+                zombie.iso.IsoChunkMap map = cell.getChunkMap(i);
+                if (map.ignore) continue;
+                for (zombie.iso.IsoChunk ch : map.getChunks()) if (ch != null && !ch.vehicles.isEmpty()) set.add(ch.wx, ch.wy, ch);
             }
-            float x = c.getX(), y = c.getY();
-            return set.emptyWindow(ZombieMemo.winLo(x, r), ZombieMemo.winLo(y, r), ZombieMemo.winHi(x, r), ZombieMemo.winHi(y, r));
-        } catch (Throwable t) { ZombieMemo.nearGuard.fail(t); return false; }
+            set.build();
+            set.frame = frame; set.cell = cell;
+        }
+        float x = c.getX(), y = c.getY();
+        return set.emptyWindow(ZombieMemo.winLo(x, r), ZombieMemo.winLo(y, r), ZombieMemo.winHi(x, r), ZombieMemo.winHi(y, r));
     }
 
     /**
@@ -914,14 +912,12 @@ public final class ZombiePatches {
      * Called by the rewritten IsoZombie.isVehicleBetween for each vehicle before its exact box test: true = the vehicle's bounding circle
      * cannot reach the segment a-b, skip the exact test. A vehicle without a script, or any failure, is never skipped. Hot path: no logging.
      */
+    @Guarded(value = "ZombieMemo.vehicleGuard", orElse = "false", check = true)
     public static boolean vehicleMisses(zombie.vehicles.BaseVehicle v, float ax, float ay, float bx, float by) {
-        if (!ZombieMemo.vehicleGuard.on) return false;
-        try {
-            zombie.scripting.objects.VehicleScript sc = v.getScript();
-            if (sc == null) return false;
-            org.joml.Vector3f e = sc.getExtents(), c = sc.getCenterOfMassOffset();
-            return ZombieMemo.circleMissesSegment(v.getX(), v.getY(), ZombieMemo.vehicleRadius(e, c), ax, ay, bx, by);
-        } catch (Throwable t) { ZombieMemo.vehicleGuard.fail(t); return false; }
+        zombie.scripting.objects.VehicleScript sc = v.getScript();
+        if (sc == null) return false;
+        org.joml.Vector3f e = sc.getExtents(), c = sc.getCenterOfMassOffset();
+        return ZombieMemo.circleMissesSegment(v.getX(), v.getY(), ZombieMemo.vehicleRadius(e, c), ax, ay, bx, by);
     }
 
     // ---- actionConditionFast (B20) ----
@@ -930,14 +926,12 @@ public final class ZombiePatches {
      * The typed operand of an action condition's animation variable (the rewritten CharacterVariableCondition.resolveValue asks first):
      * a boolean or int slot is read by its typed getter, anything else returns null and takes the stock print-and-parse path.
      */
+    @Guarded(value = "ZombieMemo.condGuard", orElse = "null", check = true)
     public static Object operand(zombie.core.skinnedmodel.advancedanimation.IAnimationVariableSlot slot) {
-        if (!ZombieMemo.condGuard.on) return null;
-        try {
-            zombie.core.skinnedmodel.advancedanimation.AnimationVariableType t = slot.getType();
-            if (t == zombie.core.skinnedmodel.advancedanimation.AnimationVariableType.Boolean) return ZombieMemo.typedOperand(1, slot.getValueBool(), 0);
-            if (t == zombie.core.skinnedmodel.advancedanimation.AnimationVariableType.Int) return ZombieMemo.typedOperand(2, false, slot.getValueInt());
-            return null;
-        } catch (Throwable e) { ZombieMemo.condGuard.fail(e); return null; }
+        zombie.core.skinnedmodel.advancedanimation.AnimationVariableType t = slot.getType();
+        if (t == zombie.core.skinnedmodel.advancedanimation.AnimationVariableType.Boolean) return ZombieMemo.typedOperand(1, slot.getValueBool(), 0);
+        if (t == zombie.core.skinnedmodel.advancedanimation.AnimationVariableType.Int) return ZombieMemo.typedOperand(2, false, slot.getValueInt());
+        return null;
     }
 
     // ---- separateEdgeCache (B16) ----

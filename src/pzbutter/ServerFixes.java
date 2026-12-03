@@ -35,15 +35,11 @@ public final class ServerFixes {
     }
 
     /** OnEnter(skipOn = true): true skips a call stock would only drop. Any doubt lets stock run. */
+    @Guarded(value = "sendGuard", orElse = "false")
     public static boolean skipSend(ItemContainer c) {
-        try {
-            if (sendable(c)) return false;
-            skipped.incrementAndGet();
-            return true;
-        } catch (Throwable t) {
-            sendGuard.fail(t);
-            return false;
-        }
+        if (sendable(c)) return false;
+        skipped.incrementAndGet();
+        return true;
     }
 
     public static long skipped() { return skipped.get(); }

@@ -22,17 +22,13 @@ public final class HotSaveWarm {
     }
 
     /** IsoWorld.init exit. */
+    @Guarded(value = "guard", check = true)
     public static void onWorldInit() {
-        if (!guard.on) return;
-        try {
-            if (zombie.network.GameClient.client || zombie.network.GameServer.server) return;
-            var grid = zombie.iso.IsoWorld.instance.getMetaGrid();
-            long t0 = System.nanoTime();
-            warm(List.of(grid::save, grid::saveZone, grid::saveAnimalZones), BYTES);
-            Log.say("hot save warm-up: " + PASSES + " passes in " + (System.nanoTime() - t0) / 1_000_000 + " ms");
-        } catch (Throwable t) {
-            guard.fail(t);
-        }
+        if (zombie.network.GameClient.client || zombie.network.GameServer.server) return;
+        var grid = zombie.iso.IsoWorld.instance.getMetaGrid();
+        long t0 = System.nanoTime();
+        warm(List.of(grid::save, grid::saveZone, grid::saveAnimalZones), BYTES);
+        Log.say("hot save warm-up: " + PASSES + " passes in " + (System.nanoTime() - t0) / 1_000_000 + " ms");
     }
 
     /** Each serialiser PASSES times, from the start of one scratch buffer. */

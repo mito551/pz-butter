@@ -90,17 +90,14 @@ public final class MpClient {
     }
 
     /** Called before the answer packet is parsed, so a replace can remove the early car first. */
+    @Guarded("guard")
     public static void beforeAnswer(byte[] body, long nowMs) {
-        try {
-            if (!mode().equals("on") || body == null || body.length < 2) return;
-            short id = (short) (((body[0] & 0xff) << 8) | (body[1] & 0xff));
-            Kept k = KEPT.get(id);
-            if (k == null) return;
-            if (decide(k.bytes, body) == Action.REPLACE) removeVehicle(id);
-            KEPT.remove(id);
-        } catch (Throwable t) {
-            guard.fail(t);
-        }
+        if (!mode().equals("on") || body == null || body.length < 2) return;
+        short id = (short) (((body[0] & 0xff) << 8) | (body[1] & 0xff));
+        Kept k = KEPT.get(id);
+        if (k == null) return;
+        if (decide(k.bytes, body) == Action.REPLACE) removeVehicle(id);
+        KEPT.remove(id);
     }
 
     /** Called after a full update was parsed; counts the verify comparison when one was kept. */
@@ -122,15 +119,12 @@ public final class MpClient {
     public static long parseAttemptsForTest() { return parseAttempts; }
     public static int keptCountForTest() { return KEPT.size(); }
 
+    @Guarded("guard")
     private static void removeVehicle(short id) {
-        try {
-            VehicleManager vm = VehicleManager.instance;
-            if (vm == null) return;
-            BaseVehicle v = vm.getVehicleByID(id);
-            if (v != null) vm.removeFromWorld(v);
-        } catch (Throwable t) {
-            guard.fail(t);
-        }
+        VehicleManager vm = VehicleManager.instance;
+        if (vm == null) return;
+        BaseVehicle v = vm.getVehicleByID(id);
+        if (v != null) vm.removeFromWorld(v);
     }
 
     /** The end-of-update work: early parse in "on", and chunk holes when chunkRefill is on. */
@@ -167,27 +161,24 @@ public final class MpClient {
         return REFILL.pass(nowMs, busy);
     }
 
+    @Guarded("refillGuard")
     private static void refill(long now) {
+        if (IsoWorld.instance == null || IsoWorld.instance.currentCell == null) return;
+        // ponytail: streamer busy is not observable here; the quiet 4 s rule is the
+        // safe one, and moving within one chunk is rare enough to wait for it.
+        List<Hole> due = holes(now, false);
+        if (due.isEmpty()) return;
+        IsoCell cell = IsoWorld.instance.currentCell;
+        IsoChunkMap map = cell.getChunkMap(0);
+        if (map == null) return;
+        IsoChunkMap.bSettingChunk.lock();
         try {
-            if (IsoWorld.instance == null || IsoWorld.instance.currentCell == null) return;
-            // ponytail: streamer busy is not observable here; the quiet 4 s rule is the
-            // safe one, and moving within one chunk is rare enough to wait for it.
-            List<Hole> due = holes(now, false);
-            if (due.isEmpty()) return;
-            IsoCell cell = IsoWorld.instance.currentCell;
-            IsoChunkMap map = cell.getChunkMap(0);
-            if (map == null) return;
-            IsoChunkMap.bSettingChunk.lock();
-            try {
-                for (Hole h : due) {
-                    IsoChunkMap.SharedChunks.remove((h.x() << 16) + h.y());
-                    map.LoadChunkForLater(h.x(), h.y(), 0, 0);
-                }
-            } finally {
-                IsoChunkMap.bSettingChunk.unlock();
+            for (Hole h : due) {
+                IsoChunkMap.SharedChunks.remove((h.x() << 16) + h.y());
+                map.LoadChunkForLater(h.x(), h.y(), 0, 0);
             }
-        } catch (Throwable t) {
-            refillGuard.fail(t);
+        } finally {
+            IsoChunkMap.bSettingChunk.unlock();
         }
     }
 

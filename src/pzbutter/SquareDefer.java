@@ -78,11 +78,10 @@ public final class SquareDefer {
     }
 
     /** The world-level events: the drain on entry, the reset on the main menu. */
+    @Guarded("guard")
     public static void onEvent1(String event) {
-        try {
-            if ("OnGameStart".equals(event) || "OnServerStarted".equals(event)) enterWorld();
-            else if ("OnMainMenuEnter".equals(event)) { rearm(); mainMenu(); }
-        } catch (Throwable t) { guard.fail(t); }
+        if ("OnGameStart".equals(event) || "OnServerStarted".equals(event)) enterWorld();
+        else if ("OnMainMenuEnter".equals(event)) { rearm(); mainMenu(); }
     }
 
     /** While the gate is off, a queue left behind still has to run: one draining tick and it is gone. */
@@ -411,12 +410,11 @@ public final class SquareDefer {
     }
 
     /** Features.ALL row. */
+    @Guarded("guard")
     static void init() {
-        try {
-            world = new GameWorld();
-            lmdActive = () -> ThirdParty.active("LetMeDrive");
-            rearm();
-            mainMenu();
-        } catch (Throwable t) { guard.fail(t); }
+        world = new GameWorld();
+        lmdActive = () -> ThirdParty.active("LetMeDrive");
+        rearm();
+        mainMenu();
     }
 }

@@ -56,15 +56,13 @@ public final class FileKnobs {
     static int resolveInflight(int raw, int cores) { int v = raw < 0 ? (autoThreads(cores) > 0 ? 64 : 0) : raw; return v <= 0 ? 0 : Math.max(4, v); }
 
     /** GameLoadingState.enter (game thread): the world load starts. */
+    @Guarded(value = "guard", check = true)
     public static void onLoadEnter() {
-        if (!guard.on) return;
-        try {
-            inLoad = true;
-            if (fileThreads > 0) {
-                String line = resize(zombie.GameWindow.fileSystem, fileThreads);
-                if (line != null && !poolPrinted) { poolPrinted = true; Log.say("" + line); }
-            }
-        } catch (Throwable t) { guard.fail(t); }
+        inLoad = true;
+        if (fileThreads > 0) {
+            String line = resize(zombie.GameWindow.fileSystem, fileThreads);
+            if (line != null && !poolPrinted) { poolPrinted = true; Log.say("" + line); }
+        }
     }
 
     /** GameLoadingState.exit: back to stock for play. */

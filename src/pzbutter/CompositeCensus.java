@@ -24,27 +24,25 @@ public final class CompositeCensus {
 
     static void init() { guard.on = Settings.enabled && Settings.flag("devCompositeCensus"); }
 
+    @Guarded(value = "guard", check = true)
     public static void before(Object commands) {
-        if (!guard.on) return;
-        try {
-            pending = null;
-            if (!(commands instanceof ArrayList<?> list)) return;
-            StringBuilder s = new StringBuilder();
-            boolean varies = false;
-            for (Object o : list) {
-                var c = (zombie.core.textures.TextureCombinerCommand) o;
-                s.append(name(c.tex)).append('|').append(name(c.mask)).append('|').append(c.x).append(',').append(c.y).append(',')
-                        .append(c.w).append(',').append(c.h).append('|').append(c.blendSrc).append(',').append(c.blendDest).append(',')
-                        .append(c.blendSrcA).append(',').append(c.blendDestA).append('|').append(c.shader == null ? 0 : System.identityHashCode(c.shader));
-                if (c.shaderParams != null)
-                    for (var p : c.shaderParams) {
-                        s.append('|').append(p.name).append('=').append(p.min).append(':').append(p.max);
-                        varies |= p.min != p.max;
-                    }
-                s.append(';');
-            }
-            note(s.toString(), varies);
-        } catch (Throwable t) { guard.fail(t); }
+        pending = null;
+        if (!(commands instanceof ArrayList<?> list)) return;
+        StringBuilder s = new StringBuilder();
+        boolean varies = false;
+        for (Object o : list) {
+            var c = (zombie.core.textures.TextureCombinerCommand) o;
+            s.append(name(c.tex)).append('|').append(name(c.mask)).append('|').append(c.x).append(',').append(c.y).append(',')
+                    .append(c.w).append(',').append(c.h).append('|').append(c.blendSrc).append(',').append(c.blendDest).append(',')
+                    .append(c.blendSrcA).append(',').append(c.blendDestA).append('|').append(c.shader == null ? 0 : System.identityHashCode(c.shader));
+            if (c.shaderParams != null)
+                for (var p : c.shaderParams) {
+                    s.append('|').append(p.name).append('=').append(p.min).append(':').append(p.max);
+                    varies |= p.min != p.max;
+                }
+            s.append(';');
+        }
+        note(s.toString(), varies);
     }
 
     /** One blend's description; varies: it holds a value picked at random, so it never repeats. */
@@ -62,14 +60,12 @@ public final class CompositeCensus {
     }
 
     /** The texture the blend returned, so that a later blend using it is described by what made it. */
+    @Guarded(value = "guard", check = true)
     public static void after(Object result) {
-        if (!guard.on) return;
-        try {
-            if (result == null || pending == null) return;
-            if (made.size() >= MAX) made.clear();
-            made.put(result, "(" + Integer.toHexString(pending.hashCode()) + ":" + pending.length() + ")");
-            pending = null;
-        } catch (Throwable t) { guard.fail(t); }
+        if (result == null || pending == null) return;
+        if (made.size() >= MAX) made.clear();
+        made.put(result, "(" + Integer.toHexString(pending.hashCode()) + ":" + pending.length() + ")");
+        pending = null;
     }
 
     private static String name(Object texture) {

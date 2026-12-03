@@ -140,30 +140,26 @@ public final class HostLaunch {
      * The string CoopMaster adds after -Xms/-Xmx, or null to leave stock alone.
      * Only used when the client has no GC flag of its own (getGarbageCollector null).
      */
+    @Guarded(value = "guard", orElse = "null")
     public static String hostArg() {
-        try {
-            if (!Settings.enabled) return null;
-            boolean jvm = Settings.flag("hostJvmArgs");
-            boolean zb = Settings.flag("hostZombieBuddy");
-            if (!jvm && !zb) return null;
-            List<String> client = ManagementFactory.getRuntimeMXBean().getInputArguments();
-            List<String> agents = zb ? agentArgs(client) : List.of();
-            if (zb && agents.isEmpty() && hasZbAgent(client) && !toldTrust) {
-                toldTrust = true;
-                Log.say("hostZombieBuddy: off (no headless trust)");
-            }
-            Path file = userFile();
-            List<String> user = jvm && file != null ? userLines(file, Runtime.getRuntime().maxMemory()).orElse(List.of()) : List.of();
-            if (agents.isEmpty() && user.isEmpty()) {
-                if (jvm) Log.say("hostJvmArgs: off (no " + file + ")");
-                return null;
-            }
-            if (agents.isEmpty()) return "@" + file.toAbsolutePath();
-            return "@" + merged(agents, user);
-        } catch (Throwable t) {
-            guard.fail(t);
+        if (!Settings.enabled) return null;
+        boolean jvm = Settings.flag("hostJvmArgs");
+        boolean zb = Settings.flag("hostZombieBuddy");
+        if (!jvm && !zb) return null;
+        List<String> client = ManagementFactory.getRuntimeMXBean().getInputArguments();
+        List<String> agents = zb ? agentArgs(client) : List.of();
+        if (zb && agents.isEmpty() && hasZbAgent(client) && !toldTrust) {
+            toldTrust = true;
+            Log.say("hostZombieBuddy: off (no headless trust)");
+        }
+        Path file = userFile();
+        List<String> user = jvm && file != null ? userLines(file, Runtime.getRuntime().maxMemory()).orElse(List.of()) : List.of();
+        if (agents.isEmpty() && user.isEmpty()) {
+            if (jvm) Log.say("hostJvmArgs: off (no " + file + ")");
             return null;
         }
+        if (agents.isEmpty()) return "@" + file.toAbsolutePath();
+        return "@" + merged(agents, user);
     }
 
     public static Path userFile() {

@@ -56,19 +56,18 @@ public final class BootProgress {
     }
 
     /** A hook at one of the three places. */
+    @Guarded("guard")
     public static void tick(int kind) {
-        try {
-            if (!guard.on) return;
-            counts[kind]++;
-            long now = System.nanoTime();
-            if (!due(true, running, Thread.currentThread() == initThread, lastNs, now)) return;
-            lastNs = now;
-            BootFast.pumpPause(true);   // no file task runs while the frame is built
-            try { paint(); }
-            finally { BootFast.pumpPause(false); }
-            paints++;
-            paintNs += System.nanoTime() - now;
-        } catch (Throwable t) { guard.fail(t); }
+        if (!guard.on) return;
+        counts[kind]++;
+        long now = System.nanoTime();
+        if (!due(true, running, Thread.currentThread() == initThread, lastNs, now)) return;
+        lastNs = now;
+        BootFast.pumpPause(true);   // no file task runs while the frame is built
+        try { paint(); }
+        finally { BootFast.pumpPause(false); }
+        paints++;
+        paintNs += System.nanoTime() - now;
     }
 
     private static void paint() {

@@ -18,12 +18,9 @@ public final class EnumPatches {
 
     public static final Guard guard = new Guard("enumParseCache");
 
+    @Guarded("guard")
     static void init() {
-        try {
-            guard.arm();
-        } catch (Throwable t) {
-            guard.fail(t);
-        }
+        guard.arm();
     }
 
     static final ConcurrentHashMap<Class<?>, HashMap<String, Object>> NAME = new ConcurrentHashMap<>();

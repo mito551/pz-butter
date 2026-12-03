@@ -67,14 +67,10 @@ public final class CompositeReuse {
     }
 
     /** TextureCombiner.releaseTexture entry: true = the cache owns the texture, so the game must not pool it. Never throws. */
+    @Guarded(value = "guard", orElse = "false")
     public static synchronized boolean swallow(Object texture) {
-        try {
-            if (!guard.on && !cache.owns()) return false;   // a tripped or switched-off guard still hands back what the cache holds
-            return cache.release(texture);
-        } catch (Throwable t) {
-            guard.fail(t);
-            return false;
-        }
+        if (!guard.on && !cache.owns()) return false;   // a tripped or switched-off guard still hands back what the cache holds
+        return cache.release(texture);
     }
 
     /** null = this blend cannot be reused: a random value, an unnamed input, or a destroyed one. */

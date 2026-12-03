@@ -70,26 +70,25 @@ public final class BootDirs {
     // ---- start / end ----
 
     /** One walk per root, in list order, on {@code threads} daemon min-priority workers. */
+    @Guarded("guard")
     public static void start(List<File> rootDirs, int threads) {
-        try {
-            end(null);
-            TreeMap<String, CompletableFuture<Table>> idx = new TreeMap<>();
-            ExecutorService ex = Executors.newFixedThreadPool(Math.max(1, threads), r -> {
-                Thread t = new Thread(r, "PZButter bootDirs");
-                t.setDaemon(true);
-                t.setPriority(Thread.MIN_PRIORITY);
-                return t;
-            });
-            answers.set(0); verified.set(0); differ.set(0);
-            for (File r : rootDirs) {
-                String p = abs(r);
-                if (p == null) continue;
-                String k = key(p);
-                if (idx.containsKey(k)) continue;
-                idx.put(k, CompletableFuture.supplyAsync(() -> walk(p, k), ex));
-            }
-            synchronized (BootDirs.class) { pool = ex; roots = idx; }
-        } catch (Throwable t) { guard.fail(t); }
+        end(null);
+        TreeMap<String, CompletableFuture<Table>> idx = new TreeMap<>();
+        ExecutorService ex = Executors.newFixedThreadPool(Math.max(1, threads), r -> {
+            Thread t = new Thread(r, "PZButter bootDirs");
+            t.setDaemon(true);
+            t.setPriority(Thread.MIN_PRIORITY);
+            return t;
+        });
+        answers.set(0); verified.set(0); differ.set(0);
+        for (File r : rootDirs) {
+            String p = abs(r);
+            if (p == null) continue;
+            String k = key(p);
+            if (idx.containsKey(k)) continue;
+            idx.put(k, CompletableFuture.supplyAsync(() -> walk(p, k), ex));
+        }
+        synchronized (BootDirs.class) { pool = ex; roots = idx; }
     }
 
     /** Drops the table. With a reason it logs the counts; null drops silently (a restart). */
@@ -173,25 +172,24 @@ public final class BootDirs {
     private static boolean verifyNow() { return answers.incrementAndGet() % 64 == 0; }
 
     /** The folder's names in stock order, or null: take stock. */
+    @Guarded(value = "guard", orElse = "null")
     public static String[] list(File dir) {
-        try {
-            if (!guard.on) return null;
-            String p = abs(dir);
-            if (p == null) return null;
-            String k = key(p);
-            Table t = tableFor(k);
-            if (t == null) return null;
-            Entry[] es = t.dirs.get(k);
-            if (es == null) return null;
-            String[] out = new String[es.length];
-            for (int i = 0; i < es.length; i++) out[i] = es[i].name();
-            if (verifyNow()) {
-                verified.incrementAndGet();
-                String[] os = dir.list();
-                if (!Arrays.equals(os, out)) { differ.incrementAndGet(); return os == null ? null : os; }
-            }
-            return out;
-        } catch (Throwable x) { guard.fail(x); return null; }
+        if (!guard.on) return null;
+        String p = abs(dir);
+        if (p == null) return null;
+        String k = key(p);
+        Table t = tableFor(k);
+        if (t == null) return null;
+        Entry[] es = t.dirs.get(k);
+        if (es == null) return null;
+        String[] out = new String[es.length];
+        for (int i = 0; i < es.length; i++) out[i] = es[i].name();
+        if (verifyNow()) {
+            verified.incrementAndGet();
+            String[] os = dir.list();
+            if (!Arrays.equals(os, out)) { differ.incrementAndGet(); return os == null ? null : os; }
+        }
+        return out;
     }
 
     private static boolean okNameStr(String name) {
@@ -199,33 +197,32 @@ public final class BootDirs {
     }
 
     /** 1 / 0, or -1: take stock. */
+    @Guarded(value = "guard", orElse = "-1")
     public static int isDir(String absPath) {
-        try {
-            if (!guard.on || absPath == null || !new File(absPath).isAbsolute()) return -1;
-            String k = key(absPath);
-            Table t = tableFor(k);
-            if (t == null) return -1;
-            int r;
-            if (t.dirs.containsKey(k)) r = 1;
-            else {
-                int slash = k.lastIndexOf('/');
-                Entry[] parent = slash > 0 ? t.dirs.get(k.substring(0, slash)) : null;
-                if (parent == null) return -1;
-                String name = k.substring(slash + 1);
-                r = -1;
-                for (Entry e : parent) if (key(e.name()).equals(name)) { r = e.dir() ? 1 : 0; break; }
-                if (r < 0) {
-                    if (sep != '\\' || !okNameStr(name)) return -1;   // no exact entry on a case-sensitive system, or a name Windows would strip or resolve: stock
-                    r = 0;
-                }
+        if (!guard.on || absPath == null || !new File(absPath).isAbsolute()) return -1;
+        String k = key(absPath);
+        Table t = tableFor(k);
+        if (t == null) return -1;
+        int r;
+        if (t.dirs.containsKey(k)) r = 1;
+        else {
+            int slash = k.lastIndexOf('/');
+            Entry[] parent = slash > 0 ? t.dirs.get(k.substring(0, slash)) : null;
+            if (parent == null) return -1;
+            String name = k.substring(slash + 1);
+            r = -1;
+            for (Entry e : parent) if (key(e.name()).equals(name)) { r = e.dir() ? 1 : 0; break; }
+            if (r < 0) {
+                if (sep != '\\' || !okNameStr(name)) return -1;   // no exact entry on a case-sensitive system, or a name Windows would strip or resolve: stock
+                r = 0;
             }
-            if (verifyNow()) {
-                verified.incrementAndGet();
-                int os = new File(absPath).isDirectory() ? 1 : 0;
-                if (os != r) { differ.incrementAndGet(); return os; }
-            }
-            return r;
-        } catch (Throwable x) { guard.fail(x); return -1; }
+        }
+        if (verifyNow()) {
+            verified.incrementAndGet();
+            int os = new File(absPath).isDirectory() ? 1 : 0;
+            if (os != r) { differ.incrementAndGet(); return os; }
+        }
+        return r;
     }
 
     /** The exact string of {@code new File(absPath).toURI()}, or null: take stock. */

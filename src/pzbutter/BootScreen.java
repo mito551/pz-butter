@@ -76,15 +76,13 @@ public final class BootScreen {
     // ---- hooks ----
 
     /** GameWindow.DoLoadingText: the game's own stage text. */
+    @Guarded(value = "guard", check = true)
     public static void stage(String text) {
-        if (!guard.on) return;
-        try {
-            if (Settings.forced(COMPAT)) { guard.on = false; return; }
-            long now = System.nanoTime();
-            if (owner == null) owner = Thread.currentThread();
-            enter(text, now);
-            if (Thread.currentThread() == owner) paint(now);
-        } catch (Throwable t) { guard.fail(t); }
+        if (Settings.forced(COMPAT)) { guard.on = false; return; }
+        long now = System.nanoTime();
+        if (owner == null) owner = Thread.currentThread();
+        enter(text, now);
+        if (Thread.currentThread() == owner) paint(now);
     }
 
     /** Forgets this boot's stage record (tests). */
@@ -112,13 +110,11 @@ public final class BootScreen {
     }
 
     /** A call that repeats during loading: forces a frame when the gate is open. */
+    @Guarded(value = "guard", check = true)
     public static void pulse() {
-        if (!guard.on) return;
-        try {
-            long now = System.nanoTime();
-            if (now < nextAt || Thread.currentThread() != owner) return;
-            paint(now);
-        } catch (Throwable t) { guard.fail(t); }
+        long now = System.nanoTime();
+        if (now < nextAt || Thread.currentThread() != owner) return;
+        paint(now);
     }
 
     /** GameWindow.doEpilepsyWarningText exit: the game drew its warning; keep it on screen for a while. */

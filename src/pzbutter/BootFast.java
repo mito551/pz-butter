@@ -1027,12 +1027,11 @@ public final class BootFast {
     static int logoStage(boolean on, int stage) { return on ? LOGO_END : stage; }
 
     /** TISLogoState.enter exit: the studio logos and the attribution screen are skipped. */
+    @Guarded("logoGuard")
     public static void skipLogos(Object state) {
-        try {
-            if (!logoChecked) { logoChecked = true; logoGuard.arm(); }
-            if (!logoGuard.on || !(state instanceof zombie.gameStates.TISLogoState s)) return;
-            s.stage = logoStage(true, s.stage);
-        } catch (Throwable t) { logoGuard.fail(t); }
+        if (!logoChecked) { logoChecked = true; logoGuard.arm(); }
+        if (!logoGuard.on || !(state instanceof zombie.gameStates.TISLogoState s)) return;
+        s.stage = logoStage(true, s.stage);
     }
 
     /** TISLogoState.render: true (skip the draw) while logoSkip is on. */

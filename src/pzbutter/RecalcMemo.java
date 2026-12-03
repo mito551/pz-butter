@@ -58,28 +58,25 @@ public final class RecalcMemo {
     }
 
     /** Synchronized with exit: loadInMainThread also runs on the streamer (Convert/SoftReset jobs) and addJobInstant callers. */
+    @Guarded(value = "guard", check = true)
     public static synchronized void enter() {
-        if (!guard.on) return;
-        try {
-            Thread cur = Thread.currentThread();
-            if (active) {
-                if (cur == owner) depth++;   // nested: keep the window
-                return;                      // another thread: not its window
-            }
-            owner = cur;
-            depth = 1;
-            active = true;
-        } catch (Throwable t) { guard.fail(t); }
+        Thread cur = Thread.currentThread();
+        if (active) {
+            if (cur == owner) depth++;   // nested: keep the window
+            return;                      // another thread: not its window
+        }
+        owner = cur;
+        depth = 1;
+        active = true;
     }
 
+    @Guarded("guard")
     public static synchronized void exit() {
-        try {
-            if (!active || Thread.currentThread() != owner) return;
-            if (--depth > 0) return;
-            active = false;
-            owner = null;
-            forget();
-        } catch (Throwable t) { guard.fail(t); }
+        if (!active || Thread.currentThread() != owner) return;
+        if (--depth > 0) return;
+        active = false;
+        owner = null;
+        forget();
     }
 
     public static boolean skip(Object square, long roomId) {

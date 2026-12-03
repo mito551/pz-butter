@@ -322,23 +322,16 @@ public final class UiPatches {
 
     public static final Guard plainGuard = new Guard("translatorPlainText");
 
+    @Guarded("plainGuard")
     static void initPlain() {
-        try {
-            plainGuard.arm();
-        } catch (Throwable t) {
-            plainGuard.fail(t);
-        }
+        plainGuard.arm();
     }
 
     /** True when String.formatted would return s unchanged (no percent, no arguments). */
+    @Guarded(value = "plainGuard", orElse = "false")
     public static boolean plain(String text, Object[] args) {
-        try {
-            if (!plainGuard.on) return false;
-            return text != null && args != null && args.length == 0 && text.indexOf('%') < 0;
-        } catch (Throwable t) {
-            plainGuard.fail(t);
-            return false;
-        }
+        if (!plainGuard.on) return false;
+        return text != null && args != null && args.length == 0 && text.indexOf('%') < 0;
     }
 
     @Patch(className = "zombie.core.Translator", methodName = "reportMissingArgumentsFromPastAbuse")
@@ -367,22 +360,15 @@ public final class UiPatches {
 
     public static final Guard skipGuard = new Guard("uiElementUpdateSkip");
 
+    @Guarded("skipGuard")
     static void initSkip() {
-        try {
-            skipGuard.arm();
-        } catch (Throwable t) {
-            skipGuard.fail(t);
-        }
+        skipGuard.arm();
     }
 
+    @Guarded(value = "skipGuard", orElse = "false")
     public static boolean skipElementUpdate(zombie.ui.UIElement e) {
-        try {
-            if (!skipGuard.on) return false;
-            return !e.visible && e.getControls().isEmpty();
-        } catch (Throwable t) {
-            skipGuard.fail(t);
-            return false;
-        }
+        if (!skipGuard.on) return false;
+        return !e.visible && e.getControls().isEmpty();
     }
 
     @Patch(className = "zombie.ui.UIElement", methodName = "update")

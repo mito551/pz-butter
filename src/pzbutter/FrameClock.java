@@ -33,12 +33,11 @@ public final class FrameClock {
         try { return ManagementFactory.getThreadMXBean(); } catch (Throwable t) { return null; }
     }
 
+    @Guarded("guard")
     static void init() {
-        try {
-            on = Settings.enabled;
-            guard.on = on;
-            if (on && Settings.frameLog) openLog(Dirs.out("frames.out"));
-        } catch (Throwable t) { guard.fail(t); }
+        on = Settings.enabled;
+        guard.on = on;
+        if (on && Settings.frameLog) openLog(Dirs.out("frames.out"));
     }
 
     public static void enter() {
@@ -98,26 +97,25 @@ public final class FrameClock {
      * The next frame's start closes the interval that began at the previous one: its work and the wait after it, which is
      * what makes a frame a spike. The spans collected since the last call are exactly that window's.
      */
+    @Guarded("Telemetry.guard")
     private static void intervalEnded(long nowNs) {
-        try {
-            long ns = nowNs - prevStartNs;
-            long now = System.currentTimeMillis();
-            SpikeContext.onFrame(now, frameNo, ns / 1e6);
-            if (!Spans.guard.on) return;
-            long minute = now / 60_000L;
-            if (minute != attrMinute) {
-                attrMinute = minute;
-                for (String line : SpikeAttribution.minuteLines()) {
-                    Log.say(line);
-                    if (Settings.frameLog) {
-                        java.nio.file.Path f = SpikeContext.spikesPath;
-                        if (f == null) f = Dirs.out("spikes.out").toPath();
-                        LogSink.append(f.toFile(), now + " " + line);
-                    }
+        long ns = nowNs - prevStartNs;
+        long now = System.currentTimeMillis();
+        SpikeContext.onFrame(now, frameNo, ns / 1e6);
+        if (!Spans.guard.on) return;
+        long minute = now / 60_000L;
+        if (minute != attrMinute) {
+            attrMinute = minute;
+            for (String line : SpikeAttribution.minuteLines()) {
+                Log.say(line);
+                if (Settings.frameLog) {
+                    java.nio.file.Path f = SpikeContext.spikesPath;
+                    if (f == null) f = Dirs.out("spikes.out").toPath();
+                    LogSink.append(f.toFile(), now + " " + line);
                 }
             }
-            SpikeAttribution.frame(prevStartNs, nowNs, now, frameNo);
-        } catch (Throwable t) { Telemetry.guard.fail(t); }
+        }
+        SpikeAttribution.frame(prevStartNs, nowNs, now, frameNo);
     }
 
     static void openLog(File f) {
@@ -130,11 +128,10 @@ public final class FrameClock {
         }
     }
 
+    @Guarded("guard")
     static void flush() {
-        try {
-            LogSink s = log;
-            if (s != null) s.flushBuf();
-        } catch (Throwable t) { guard.fail(t); }
+        LogSink s = log;
+        if (s != null) s.flushBuf();
     }
 
     private static void closeLog() {

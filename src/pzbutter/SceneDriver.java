@@ -202,11 +202,10 @@ public final class SceneDriver {
         } catch (Throwable t) { guard.fail(t); }
     }
 
+    @Guarded("guard")
     public static void onWorldExit() {
-        try {
-            if (sceneSet && worldReady && phase != Phase.IDLE && phase != Phase.DONE) end("left world");
-            worldReady = false;
-        } catch (Throwable t) { guard.fail(t); }
+        if (sceneSet && worldReady && phase != Phase.IDLE && phase != Phase.DONE) end("left world");
+        worldReady = false;
     }
 
     private static void prepareAction(long nowMs) {

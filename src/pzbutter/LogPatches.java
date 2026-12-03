@@ -34,12 +34,9 @@ public final class LogPatches {
 
     public static final Guard quietGuard = new Guard("quietLog");
 
+    @Guarded("quietGuard")
     static void initQuiet() {
-        try {
-            quietGuard.arm();
-        } catch (Throwable t) {
-            quietGuard.fail(t);
-        }
+        quietGuard.arm();
     }
 
     static final String[] QUIET_PREFIXES = {
@@ -98,12 +95,10 @@ public final class LogPatches {
     }
 
     /** GameWindow.frameStep exit: a window that ended with no line after it still gets its summaries. */
+    @Guarded(value = "LogDedupe.guard", check = true)
     public static void onFrameEnd() {
-        if (!LogDedupe.guard.on) return;
-        try {
-            long now = System.nanoTime();
-            if (LogDedupe.due(now)) printSummaries(now);
-        } catch (Throwable t) { LogDedupe.guard.fail(t); }
+        long now = System.nanoTime();
+        if (LogDedupe.due(now)) printSummaries(now);
     }
 
     /** {@code writeln(PrintStream, LogSeverity, Object, Object...)}: every println of a DebugLogStream ends here. */
@@ -135,12 +130,9 @@ public final class LogPatches {
 
     public static final Guard boxGuard = new Guard("errorBoxOff");
 
+    @Guarded("boxGuard")
     static void initErrorBox() {
-        try {
-            boxGuard.arm();
-        } catch (Throwable t) {
-            boxGuard.fail(t);
-        }
+        boxGuard.arm();
     }
 
     @Patch(className = "zombie.core.logger.ExceptionLogger", methodName = "render")

@@ -134,14 +134,12 @@ public final class DeliveryPatches {
     }
 
     /** GameKeyboard.update entry (game thread): keyboardFresh swaps first; remember which state update reads. */
+    @Guarded(value = "InputLatch.guard", check = true)
     public static void onKeyboardUpdate() {
-        if (!InputLatch.guard.on) return;
-        try {
-            if (!bindInput()) return;
-            KeyboardStateCache c = (KeyboardStateCache) kbCache.get();
-            if (InputLatch.fresh) c.swap();
-            lastKeyboardReadPollNs = InputLatch.pollTimeOf(c.getState());
-        } catch (Throwable t) { InputLatch.guard.fail(t); }
+        if (!bindInput()) return;
+        KeyboardStateCache c = (KeyboardStateCache) kbCache.get();
+        if (InputLatch.fresh) c.swap();
+        lastKeyboardReadPollNs = InputLatch.pollTimeOf(c.getState());
     }
 
     /** KeyboardStateCache.swap / MouseStateCache.swap entry (game thread): inputLatch's fresh poll, once a frame. */
@@ -279,19 +277,18 @@ public final class DeliveryPatches {
         cursorSpritesBefore = -1;
     }
 
+    @Guarded("CursorLatch.guard")
     private static void moveCursor() {
-        try {
-            CursorLatch.Snapshot cursor = CursorLatch.find(FrameStamps.renderFrameNo);
-            if (cursor == null) return;
-            GLFW.glfwGetCursorPos(Display.getWindow(), cursorX, cursorY);   // asks the window system: fresher than the event queue
-            int nx = (int) cursorX[0];
-            int ny = Core.getInstance().getScreenHeight() - (Display.getHeight() - (int) cursorY[0]) - 1;   // as Mouse.update
-            float dx = nx - cursor.x, dy = ny - cursor.y;
-            if (dx == 0 && dy == 0) return;
-            TextureDraw d = (TextureDraw) cursor.draw;
-            d.x0 += dx; d.x1 += dx; d.x2 += dx; d.x3 += dx;
-            d.y0 += dy; d.y1 += dy; d.y2 += dy; d.y3 += dy;
-        } catch (Throwable t) { CursorLatch.guard.fail(t); }
+        CursorLatch.Snapshot cursor = CursorLatch.find(FrameStamps.renderFrameNo);
+        if (cursor == null) return;
+        GLFW.glfwGetCursorPos(Display.getWindow(), cursorX, cursorY);   // asks the window system: fresher than the event queue
+        int nx = (int) cursorX[0];
+        int ny = Core.getInstance().getScreenHeight() - (Display.getHeight() - (int) cursorY[0]) - 1;   // as Mouse.update
+        float dx = nx - cursor.x, dy = ny - cursor.y;
+        if (dx == 0 && dy == 0) return;
+        TextureDraw d = (TextureDraw) cursor.draw;
+        d.x0 += dx; d.x1 += dx; d.x2 += dx; d.x3 += dx;
+        d.y0 += dy; d.y1 += dy; d.y2 += dy; d.y3 += dy;
     }
 
     /** Mouse.isRightDelay exit: the hold before aiming, from aimHoldMs. */
@@ -334,20 +331,19 @@ public final class DeliveryPatches {
         try { PresentLog.swapStart(); } catch (Throwable t) { PresentLog.guard.fail(t); }
     }
 
+    @Guarded("SwapHold.guard")
     private static void holdSwap() {
-        try {
-            if (!SwapHold.holding() || FrameStamps.renderFrameNo < 0) return;
-            int fps = PerformanceSettings.getLockFPS();
-            int cap = PerformanceSettings.instance.isFramerateUncapped() ? 0 : fps;
-            if (cap <= 0) return;
-            long period = 1_000_000_000L / cap, start = FrameStamps.renderFrameStartNs, now = System.nanoTime();
-            long ready = SwapHold.readySample(start, now);   // stamps this frame; the glFlush below submits the stamp
-            long w = SwapHold.holdWaitNs(now, start, period, cap, SwapHold.learner, SwapHold.config, ready);
-            if (w > 0) {
-                org.lwjgl.opengl.GL11.glFlush();   // the GPU works on the frame while its swap is held
-                SwapHold.waitPrecise(w);
-            }
-        } catch (Throwable t) { SwapHold.guard.fail(t); }
+        if (!SwapHold.holding() || FrameStamps.renderFrameNo < 0) return;
+        int fps = PerformanceSettings.getLockFPS();
+        int cap = PerformanceSettings.instance.isFramerateUncapped() ? 0 : fps;
+        if (cap <= 0) return;
+        long period = 1_000_000_000L / cap, start = FrameStamps.renderFrameStartNs, now = System.nanoTime();
+        long ready = SwapHold.readySample(start, now);   // stamps this frame; the glFlush below submits the stamp
+        long w = SwapHold.holdWaitNs(now, start, period, cap, SwapHold.learner, SwapHold.config, ready);
+        if (w > 0) {
+            org.lwjgl.opengl.GL11.glFlush();   // the GPU works on the frame while its swap is held
+            SwapHold.waitPrecise(w);
+        }
     }
 
     /** Display.swapBuffers exit (render thread). */
@@ -378,34 +374,33 @@ public final class DeliveryPatches {
     private static long glxDisplay, glxDrawable, wglDc;
     private static boolean vblankChecked, vblankWgl;
 
+    @Guarded("VblankLock.guard")
     private static void vblankWait() {
-        try {
-            if (!vblankChecked) {
-                vblankChecked = true;
-                int platform = GLFW.glfwGetPlatform();
-                boolean ext = false;
-                if (platform == GLFW.GLFW_PLATFORM_X11) {
-                    long dpy = GLFWNativeX11.glfwGetX11Display();
-                    ext = dpy != 0 && GL.createCapabilitiesGLX(dpy).GLX_NV_delay_before_swap;
-                    if (ext) { glxDisplay = dpy; glxDrawable = GLFWNativeGLX.glfwGetGLXWindow(Display.getWindow()); if (VblankLock.frameGuard.on) OmlSync.init(dpy, glxDrawable); }
-                } else if (platform == GLFW.GLFW_PLATFORM_WIN32) {   // Proton: Wine's WGL_NV_delay_before_swap
-                    ext = GL.createCapabilitiesWGL().WGL_NV_delay_before_swap;
-                    wglDc = ext ? org.lwjgl.opengl.WGL.wglGetCurrentDC() : 0;
-                    ext = ext && wglDc != 0;
-                    vblankWgl = true;
-                }
-                if (!VblankLock.available(ext, platform, GLFW.GLFW_PLATFORM_X11, GLFW.GLFW_PLATFORM_WIN32)) {
-                    VblankLock.guard.on = false;
-                    Log.say("vblankLock off: needs GLFW on X11 or Win32 and the delay-before-swap extension (GLX_NV / WGL_NV)");
-                    return;
-                }
-                Log.say("vblankLock: " + (vblankWgl ? "wglDelayBeforeSwapNV" : "glXDelayBeforeSwapNV"));
+        if (!vblankChecked) {
+            vblankChecked = true;
+            int platform = GLFW.glfwGetPlatform();
+            boolean ext = false;
+            if (platform == GLFW.GLFW_PLATFORM_X11) {
+                long dpy = GLFWNativeX11.glfwGetX11Display();
+                ext = dpy != 0 && GL.createCapabilitiesGLX(dpy).GLX_NV_delay_before_swap;
+                if (ext) { glxDisplay = dpy; glxDrawable = GLFWNativeGLX.glfwGetGLXWindow(Display.getWindow()); if (VblankLock.frameGuard.on) OmlSync.init(dpy, glxDrawable); }
+            } else if (platform == GLFW.GLFW_PLATFORM_WIN32) {   // Proton: Wine's WGL_NV_delay_before_swap
+                ext = GL.createCapabilitiesWGL().WGL_NV_delay_before_swap;
+                wglDc = ext ? org.lwjgl.opengl.WGL.wglGetCurrentDC() : 0;
+                ext = ext && wglDc != 0;
+                vblankWgl = true;
             }
-            if (!vsyncOn()) return;
-            float seconds = VblankLock.seconds(VblankLock.smoothedSwapNs);
-            if (vblankWgl) org.lwjgl.opengl.WGLNVDelayBeforeSwap.wglDelayBeforeSwapNV(wglDc, seconds);
-            else GLXNVDelayBeforeSwap.glXDelayBeforeSwapNV(glxDisplay, glxDrawable, seconds);
-        } catch (Throwable t) { VblankLock.guard.fail(t); }
+            if (!VblankLock.available(ext, platform, GLFW.GLFW_PLATFORM_X11, GLFW.GLFW_PLATFORM_WIN32)) {
+                VblankLock.guard.on = false;
+                Log.say("vblankLock off: needs GLFW on X11 or Win32 and the delay-before-swap extension (GLX_NV / WGL_NV)");
+                return;
+            }
+            Log.say("vblankLock: " + (vblankWgl ? "wglDelayBeforeSwapNV" : "glXDelayBeforeSwapNV"));
+        }
+        if (!vsyncOn()) return;
+        float seconds = VblankLock.seconds(VblankLock.smoothedSwapNs);
+        if (vblankWgl) org.lwjgl.opengl.WGLNVDelayBeforeSwap.wglDelayBeforeSwapNV(wglDc, seconds);
+        else GLXNVDelayBeforeSwap.glXDelayBeforeSwapNV(glxDisplay, glxDrawable, seconds);
     }
 
     // ---- caps (Caps) ----
@@ -529,41 +524,39 @@ public final class DeliveryPatches {
         Log.say("borderlessFullscreen: the window is a plain window again");
     }
 
+    @Guarded("Vrr.guard")
     private static void applyFullscreenWindow(boolean fullscreen) {
-        try {
-            if (Vrr.fullscreenWindowApplied
-                || !Vrr.wantFullscreenWindow(Vrr.fullscreenWindow, Vrr.active(), Display.isBorderlessWindow(), fullscreen)) return;
-            long m = windowMonitor != 0 ? windowMonitor : GLFW.glfwGetPrimaryMonitor();
-            GLFWVidMode v = GLFW.glfwGetVideoMode(m);
-            if (v == null) return;
-            // a GLFW fullscreen window iconifies on focus loss by default; a borderless window must not
-            GLFW.glfwSetWindowAttrib(Display.getWindow(), GLFW.GLFW_AUTO_ICONIFY, GLFW.GLFW_FALSE);
-            if (Settings.flag("borderlessBypass") && GLFW.glfwGetPlatform() == GLFW.GLFW_PLATFORM_X11) {   // F7 Beat: no mode switch, only the hint
-                if (!bypassSet) {
-                    bypassSet = X11Hint.setBypass(GLFWNativeX11.glfwGetX11Display(), GLFWNativeX11.glfwGetX11Window(Display.getWindow()), true);
-                    Log.say(bypassSet ? "borderlessFullscreen: compositor bypass hint set, the window stays a plain borderless window" : "borderlessFullscreen: the bypass hint could not be set");
-                }
-                return;
+        if (Vrr.fullscreenWindowApplied
+            || !Vrr.wantFullscreenWindow(Vrr.fullscreenWindow, Vrr.active(), Display.isBorderlessWindow(), fullscreen)) return;
+        long m = windowMonitor != 0 ? windowMonitor : GLFW.glfwGetPrimaryMonitor();
+        GLFWVidMode v = GLFW.glfwGetVideoMode(m);
+        if (v == null) return;
+        // a GLFW fullscreen window iconifies on focus loss by default; a borderless window must not
+        GLFW.glfwSetWindowAttrib(Display.getWindow(), GLFW.GLFW_AUTO_ICONIFY, GLFW.GLFW_FALSE);
+        if (Settings.flag("borderlessBypass") && GLFW.glfwGetPlatform() == GLFW.GLFW_PLATFORM_X11) {   // F7 Beat: no mode switch, only the hint
+            if (!bypassSet) {
+                bypassSet = X11Hint.setBypass(GLFWNativeX11.glfwGetX11Display(), GLFWNativeX11.glfwGetX11Window(Display.getWindow()), true);
+                Log.say(bypassSet ? "borderlessFullscreen: compositor bypass hint set, the window stays a plain borderless window" : "borderlessFullscreen: the bypass hint could not be set");
             }
-            int[] x = new int[1], y = new int[1], ww = new int[1], hh = new int[1];
-            GLFW.glfwGetWindowPos(Display.getWindow(), x, y);
-            GLFW.glfwGetWindowSize(Display.getWindow(), ww, hh);
-            savedRect[0] = x[0]; savedRect[1] = y[0]; savedRect[2] = ww[0]; savedRect[3] = hh[0];
-            GLFW.glfwSetWindowMonitor(Display.getWindow(), m, 0, 0, v.width(), v.height(), v.refreshRate());
-            Vrr.fullscreenWindowApplied = true;
-            Log.say("borderlessFullscreen: fullscreen window at " + v.width() + "x" + v.height() + "@" + v.refreshRate());
-        } catch (Throwable t) { Vrr.guard.fail(t); }
+            return;
+        }
+        int[] x = new int[1], y = new int[1], ww = new int[1], hh = new int[1];
+        GLFW.glfwGetWindowPos(Display.getWindow(), x, y);
+        GLFW.glfwGetWindowSize(Display.getWindow(), ww, hh);
+        savedRect[0] = x[0]; savedRect[1] = y[0]; savedRect[2] = ww[0]; savedRect[3] = hh[0];
+        GLFW.glfwSetWindowMonitor(Display.getWindow(), m, 0, 0, v.width(), v.height(), v.refreshRate());
+        Vrr.fullscreenWindowApplied = true;
+        Log.say("borderlessFullscreen: fullscreen window at " + v.width() + "x" + v.height() + "@" + v.refreshRate());
     }
 
     /** A borderless window the desktop moved off its monitor's origin goes back to it (rate-limited by updateRefresh's second). */
+    @Guarded("Vrr.guard")
     private static void replaceOffOrigin() {
-        try {
-            if (!Vrr.guard.on || Vrr.fullscreenWindowApplied || !Display.isBorderlessWindow() || Caps.monitorRect == null) return;
-            int[] x = new int[1], y = new int[1];
-            GLFW.glfwGetWindowPos(Display.getWindow(), x, y);
-            int[] r = Caps.monitorRect;
-            if (Vrr.offOrigin(x[0], y[0], r[0], r[1])) GLFW.glfwSetWindowPos(Display.getWindow(), r[0], r[1]);
-        } catch (Throwable t) { Vrr.guard.fail(t); }
+        if (!Vrr.guard.on || Vrr.fullscreenWindowApplied || !Display.isBorderlessWindow() || Caps.monitorRect == null) return;
+        int[] x = new int[1], y = new int[1];
+        GLFW.glfwGetWindowPos(Display.getWindow(), x, y);
+        int[] r = Caps.monitorRect;
+        if (Vrr.offOrigin(x[0], y[0], r[0], r[1])) GLFW.glfwSetWindowPos(Display.getWindow(), r[0], r[1]);
     }
 
     /** Display.isFullscreen exit: the window made fullscreen by borderlessFullscreen is still borderless to the game. */

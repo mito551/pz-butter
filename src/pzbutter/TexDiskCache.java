@@ -488,47 +488,40 @@ public final class TexDiskCache {
         if (known && !replay) readBack(gl, p.keys[level], target, level);
     }
 
+    @Guarded(value = "guard", orElse = "false")
     private static boolean replayUpload(TexCompress.Gl gl, Preloaded p, int target, int level, int w, int h, int border) {
-        try {
-            boolean check = !firstReplayChecked;
-            if (check) for (int i = 0; i < 8 && gl.getError() != 0; i++) { }
-            gl.compressedTexImage2D(target, level, p.formats[level], w, h, border, p.payloads[level]);
-            if (check) {
-                firstReplayChecked = true;
-                int error = gl.getError();
-                if (error != 0) {
-                    guard.on = false;
-                    Log.say("texCompressDiskCache off: a cached upload gave GL error 0x" + Integer.toHexString(error));
-                    return false;
-                }
+        boolean check = !firstReplayChecked;
+        if (check) for (int i = 0; i < 8 && gl.getError() != 0; i++) { }
+        gl.compressedTexImage2D(target, level, p.formats[level], w, h, border, p.payloads[level]);
+        if (check) {
+            firstReplayChecked = true;
+            int error = gl.getError();
+            if (error != 0) {
+                guard.on = false;
+                Log.say("texCompressDiskCache off: a cached upload gave GL error 0x" + Integer.toHexString(error));
+                return false;
             }
-            replayed = true;
-            driverHits.incrementAndGet();
-            return true;
-        } catch (Throwable t) {
-            guard.fail(t);
-            return false;
         }
+        replayed = true;
+        driverHits.incrementAndGet();
+        return true;
     }
 
+    @Guarded("guard")
     private static void readBack(TexCompress.Gl gl, Key key, int target, int level) {
-        try {
-            driverMisses.incrementAndGet();
-            Store store = driverStore;
-            if (store == null || !store.ready() || store.contains(key) || gl.getTexLevelParameteri(target, level, GL_TEXTURE_COMPRESSED) == 0) return;
-            int format = gl.getTexLevelParameteri(target, level, GL_TEXTURE_INTERNAL_FORMAT);
-            int size = gl.getTexLevelParameteri(target, level, GL_TEXTURE_COMPRESSED_IMAGE_SIZE);
-            // no readback and no allocation when the writer's queue has no room
-            if (size <= 0 || !CacheDir.canQueue(size, memoryCap())) return;
-            if (readBuffer == null || readBuffer.capacity() < size) readBuffer = ByteBuffer.allocateDirect(size).order(ByteOrder.nativeOrder());
-            readBuffer.clear().limit(size);
-            if (!gl.getCompressedTexImage(target, level, readBuffer)) return;
-            readBuffer.position(0).limit(size);
-            store.put(key, format, readBuffer);
-            readbacks.incrementAndGet();
-        } catch (Throwable t) {
-            guard.fail(t);
-        }
+        driverMisses.incrementAndGet();
+        Store store = driverStore;
+        if (store == null || !store.ready() || store.contains(key) || gl.getTexLevelParameteri(target, level, GL_TEXTURE_COMPRESSED) == 0) return;
+        int format = gl.getTexLevelParameteri(target, level, GL_TEXTURE_INTERNAL_FORMAT);
+        int size = gl.getTexLevelParameteri(target, level, GL_TEXTURE_COMPRESSED_IMAGE_SIZE);
+        // no readback and no allocation when the writer's queue has no room
+        if (size <= 0 || !CacheDir.canQueue(size, memoryCap())) return;
+        if (readBuffer == null || readBuffer.capacity() < size) readBuffer = ByteBuffer.allocateDirect(size).order(ByteOrder.nativeOrder());
+        readBuffer.clear().limit(size);
+        if (!gl.getCompressedTexImage(target, level, readBuffer)) return;
+        readBuffer.position(0).limit(size);
+        store.put(key, format, readBuffer);
+        readbacks.incrementAndGet();
     }
 
     // ---- texCompressSkipDecode: a pack page's blocks found by its source bytes, no decode ----

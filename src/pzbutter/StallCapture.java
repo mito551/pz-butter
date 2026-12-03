@@ -17,13 +17,10 @@ final class StallCapture {
     private static int slot = -1;
     private static long lastDumpMs;
 
+    @Guarded("guard")
     static void init() {
-        try {
-            guard.arm();
-            if (guard.on) start();
-        } catch (Throwable t) {
-            guard.fail(t);
-        }
+        guard.arm();
+        if (guard.on) start();
     }
 
     static boolean start() {

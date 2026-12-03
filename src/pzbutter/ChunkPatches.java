@@ -337,12 +337,9 @@ public final class ChunkPatches {
 
     public static final Guard extentsGuard = new Guard("chunkZExtentsFast");
 
+    @Guarded("extentsGuard")
     static void initChunkZExtents() {
-        try {
-            extentsGuard.arm();
-        } catch (Throwable t) {
-            extentsGuard.fail(t);
-        }
+        extentsGuard.arm();
     }
 
     public static void calculateZExtents(zombie.iso.IsoChunkMap m) {
@@ -384,12 +381,9 @@ public final class ChunkPatches {
 
     public static final Guard fboGuard = new Guard("fboChunkMisc");
 
+    @Guarded("fboGuard")
     static void initFboChunkMisc() {
-        try {
-            fboGuard.arm();
-        } catch (Throwable t) {
-            fboGuard.fail(t);
-        }
+        fboGuard.arm();
     }
 
     private static java.lang.reflect.Field pzaElements;
@@ -407,22 +401,17 @@ public final class ChunkPatches {
     }
 
     /** Null when the guard is off or the shape cannot be trusted (the caller then runs stock contains). */
+    @Guarded(value = "fboGuard", orElse = "null", check = true)
     public static Boolean containsFast(Object self, Object key) {
-        if (!fboGuard.on) return null;
-        try {
-            pzaFields();
-            Object[] a = (Object[]) pzaElements.get(self);
-            int n = pzaNum.getInt(self);
-            if (a == null || n < 0 || n > a.length) return null;
-            for (int i = 0; i < n; i++) {
-                Object e = a[i];
-                if (e == key || (key != null && key.equals(e))) return Boolean.TRUE;
-            }
-            return Boolean.FALSE;
-        } catch (Throwable t) {
-            fboGuard.fail(t);
-            return null;
+        pzaFields();
+        Object[] a = (Object[]) pzaElements.get(self);
+        int n = pzaNum.getInt(self);
+        if (a == null || n < 0 || n > a.length) return null;
+        for (int i = 0; i < n; i++) {
+            Object e = a[i];
+            if (e == key || (key != null && key.equals(e))) return Boolean.TRUE;
         }
+        return Boolean.FALSE;
     }
 
     @Patch(className = "zombie.util.list.PZArrayList", methodName = "contains", strictMatch = true)
@@ -444,12 +433,9 @@ public final class ChunkPatches {
 
     public static final Guard hotLoopsGuard = new Guard("indexedHotLoops");
 
+    @Guarded("hotLoopsGuard")
     static void initHotLoops() {
-        try {
-            hotLoopsGuard.arm();
-        } catch (Throwable t) {
-            hotLoopsGuard.fail(t);
-        }
+        hotLoopsGuard.arm();
     }
 
     private static volatile java.lang.reflect.Field fStencilAreas, fZones;

@@ -107,11 +107,10 @@ final class PresentLog {
         return elapsedNs <= 0 ? 0 : Math.round(cpuNs * 100_000.0 / elapsedNs);
     }
 
+    @Guarded("guard")
     static void flush() {
-        try {
-            if (present != null) present.flushBuf();
-            if (threads != null) threads.flushBuf();
-        } catch (Throwable t) { guard.fail(t); }
+        if (present != null) present.flushBuf();
+        if (threads != null) threads.flushBuf();
     }
 
     private static void close() {

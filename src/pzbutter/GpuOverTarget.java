@@ -24,13 +24,12 @@ final class GpuOverTarget {
     private static long overSince = -1;
     private static long underSince = -1;
 
+    @Guarded("guard")
     static void init() {
-        try {
-            on = Settings.enabled && Settings.flag("windSwayAutoTreeDetail");
-            // WS-2 reads GpuTimer.lastGpuMs; make sure that timer runs even when
-            // the build-time GPU bake planner (bakeBudgetGpu) is off.
-            if (on) GpuTimer.guard.on = true;
-        } catch (Throwable t) { guard.fail(t); }
+        on = Settings.enabled && Settings.flag("windSwayAutoTreeDetail");
+        // WS-2 reads GpuTimer.lastGpuMs; make sure that timer runs even when
+        // the build-time GPU bake planner (bakeBudgetGpu) is off.
+        if (on) GpuTimer.guard.on = true;
     }
 
     static void tick() {

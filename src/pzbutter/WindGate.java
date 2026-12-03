@@ -201,25 +201,23 @@ public final class WindGate {
     }
 
     /** ObjectRenderEffects.updateStatic exit (game thread, once per tick): the pools were just updated. */
+    @Guarded(value = "guard", check = true)
     public static void observe() {
-        if (!guard.on) return;
-        try {
-            if (!resolvePools()) return;
-            boolean[] allRest = {true, true};
-            for (var en : POOL_OF.entrySet()) {
-                int p = en.getValue();
-                if (allRest[p] && !rest.test(en.getKey())) allRest[p] = false;
+        if (!resolvePools()) return;
+        boolean[] allRest = {true, true};
+        for (var en : POOL_OF.entrySet()) {
+            int p = en.getValue();
+            if (allRest[p] && !rest.test(en.getKey())) allRest[p] = false;
+        }
+        boolean flipped = false;
+        for (int p = 0; p < 2; p++) if (step(p, allRest[p])) { note(p, false); flipped = true; }
+        if (flipped) {
+            try { invalidate.run(); }
+            catch (Throwable t) {
+                guard.on = false;
+                Log.say("windGate off: the chunk invalidation failed: " + t);
             }
-            boolean flipped = false;
-            for (int p = 0; p < 2; p++) if (step(p, allRest[p])) { note(p, false); flipped = true; }
-            if (flipped) {
-                try { invalidate.run(); }
-                catch (Throwable t) {
-                    guard.on = false;
-                    Log.say("windGate off: the chunk invalidation failed: " + t);
-                }
-            }
-        } catch (Throwable t) { guard.fail(t); }
+        }
     }
 
     static void invalidateLoadedChunks() {

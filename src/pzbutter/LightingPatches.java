@@ -25,33 +25,24 @@ public final class LightingPatches {
     private static final ThreadLocal<IdentityHashMap<Object, HashMap<Long, Object>>> MEMO =
             ThreadLocal.withInitial(IdentityHashMap::new);
 
+    @Guarded("guard")
     static void init() {
-        try {
-            guard.arm();
-        } catch (Throwable t) {
-            guard.fail(t);
-        }
+        guard.arm();
     }
 
+    @Guarded("guard")
     public static void windowBegin() {
-        try {
-            if (!guard.on) {
-                return;
-            }
-            MEMO.get().clear();
-            ACTIVE.set(Boolean.TRUE);
-        } catch (Throwable t) {
-            guard.fail(t);
+        if (!guard.on) {
+            return;
         }
+        MEMO.get().clear();
+        ACTIVE.set(Boolean.TRUE);
     }
 
+    @Guarded("guard")
     public static void windowEnd() {
-        try {
-            ACTIVE.set(Boolean.FALSE);
-            MEMO.get().clear();
-        } catch (Throwable t) {
-            guard.fail(t);
-        }
+        ACTIVE.set(Boolean.FALSE);
+        MEMO.get().clear();
     }
 
     static boolean active() {

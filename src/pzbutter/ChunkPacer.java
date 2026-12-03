@@ -64,50 +64,46 @@ public final class ChunkPacer {
         }
     }
 
+    @Guarded("guard")
     public static void enter() {
-        try {
-            inUpdate = true;
-            enterThread = Thread.currentThread();
-            if (queueRef == null) queueRef = IsoChunk.loadGridSquare;
-            long fn = FrameClock.frameNo;
-            if (fn != lastFrameNo) {
-                lastFrameNo = fn;
-                finishedThisFrame = 0;
-                heldThisFrame = false;
-            }
-        } catch (Throwable t) { guard.fail(t); }
+        inUpdate = true;
+        enterThread = Thread.currentThread();
+        if (queueRef == null) queueRef = IsoChunk.loadGridSquare;
+        long fn = FrameClock.frameNo;
+        if (fn != lastFrameNo) {
+            lastFrameNo = fn;
+            finishedThisFrame = 0;
+            heldThisFrame = false;
+        }
     }
 
+    @Guarded("guard")
     public static void exit() {
-        try {
-            inUpdate = false;
-            enterThread = null;
-        } catch (Throwable t) { guard.fail(t); }
+        inUpdate = false;
+        enterThread = null;
     }
 
+    @Guarded("guard")
     public static void joinStart() {
-        try {
-            if (!inUpdate) return;
-            if (Thread.currentThread() != enterThread) return;
-            joinStartNs = System.nanoTime();
-        } catch (Throwable t) { guard.fail(t); }
+        if (!inUpdate) return;
+        if (Thread.currentThread() != enterThread) return;
+        joinStartNs = System.nanoTime();
     }
 
+    @Guarded("guard")
     public static void joinEnd() {
-        try {
-            if (!inUpdate) return;
-            if (Thread.currentThread() != enterThread) return;
-            long s = joinStartNs;
-            if (s != 0) {
-                joinStartNs = 0;
-                long dur = System.nanoTime() - s;
-                if (Spans.guard.on) Spans.add(Spans.CHUNK, s, s + dur);
-                if (meanJoinNs == 0) meanJoinNs = dur;
-                else meanJoinNs = (meanJoinNs * 15 + dur) / 16;
-                finishedThisFrame++;
-                joins++;
-            }
-        } catch (Throwable t) { guard.fail(t); }
+        if (!inUpdate) return;
+        if (Thread.currentThread() != enterThread) return;
+        long s = joinStartNs;
+        if (s != 0) {
+            joinStartNs = 0;
+            long dur = System.nanoTime() - s;
+            if (Spans.guard.on) Spans.add(Spans.CHUNK, s, s + dur);
+            if (meanJoinNs == 0) meanJoinNs = dur;
+            else meanJoinNs = (meanJoinNs * 15 + dur) / 16;
+            finishedThisFrame++;
+            joins++;
+        }
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})

@@ -15,15 +15,14 @@ import zombie.vehicles.VehiclePart;
 public final class ThirdPartyPatches {
     private ThirdPartyPatches() {}
 
+    @Guarded(value = "ThirdParty.guard", orElse = "false")
     public static boolean onPartModData(BaseVehicle self, VehiclePart part) {
-        try {
-            if (self == null || part == null) return false;
-            long id = self.getId();
-            int index = part.getIndex();
-            if (ThirdParty.partModGate(id, index, System.currentTimeMillis())) return false;
-            ThirdParty.notePart(id, index, self, part);
-            return true;
-        } catch (Throwable t) { ThirdParty.guard.fail(t); return false; }
+        if (self == null || part == null) return false;
+        long id = self.getId();
+        int index = part.getIndex();
+        if (ThirdParty.partModGate(id, index, System.currentTimeMillis())) return false;
+        ThirdParty.notePart(id, index, self, part);
+        return true;
     }
 
     @Patch(className = "zombie.vehicles.BaseVehicle", methodName = "transmitPartModData")

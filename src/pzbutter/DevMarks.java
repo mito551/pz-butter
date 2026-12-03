@@ -69,12 +69,9 @@ public final class DevMarks {
     }
 
     /** Package-private seam: appends one line to {@code file}. */
+    @Guarded("guard")
     static void write(Path file, String text) {
-        try {
-            LogSink.append(file.toFile(), text);
-        } catch (Throwable t) {
-            guard.fail(t);
-        }
+        LogSink.append(file.toFile(), text);
     }
 
     public static void poll() {

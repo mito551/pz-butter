@@ -44,14 +44,13 @@ public final class Quality {
     }
 
     /** Writes a journal baseline to the game, then makes it the tracked baseline and marks the journal clean. */
+    @Guarded("guard")
     static void recover(QualityOptions.Game g, File f, QualityOptions.Values dirty) {
-        try {
-            if (tracker == null) tracker = new QualityOptions.Tracker();
-            tracker.capture(g);
-            tracker.apply(g, dirty);
-            tracker.capture(g);
-            QualityJournal.write(f, tracker.baseline(), false);
-        } catch (Throwable t) { guard.fail(t); }
+        if (tracker == null) tracker = new QualityOptions.Tracker();
+        tracker.capture(g);
+        tracker.apply(g, dirty);
+        tracker.capture(g);
+        QualityJournal.write(f, tracker.baseline(), false);
     }
 
     /** The world started: capture the player's values and start the grace. Public: called from the load path. */
@@ -149,10 +148,9 @@ public final class Quality {
         try { k.accept(tier); } catch (Throwable t) { guard.fail(t); }
     }
 
+    @Guarded("guard")
     private static void journalDirty(boolean dirty) {
-        try {
-            if (journal != null) QualityJournal.writeIfChanged(journal, tracker.baseline(), dirty);
-        } catch (Throwable t) { guard.fail(t); }
+        if (journal != null) QualityJournal.writeIfChanged(journal, tracker.baseline(), dirty);
     }
 
     static String boundName(int bound) {

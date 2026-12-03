@@ -572,18 +572,15 @@ public final class GpuPatches {
 
     static final java.util.HashMap<Integer, Integer> bound = new java.util.HashMap<>();
 
+    @Guarded("bcGuard")
     static void initBindCache() {
-        try {
-            // TODO(glBufferBindCache): dead code for now, the setting is ignored. With persistentVbo on, the cache made the stock
-            // renderer fault the GPU (Xid 13, Shader Program Header error, run 2026-11-16 13:53; same session with the cache off was clean
-            // for 12 minutes). Find the bind it wrongly skips (suspect: GL30.glBindBufferBase in ShaderBuffer changes the generic binding
-            // without passing the hook), verify with a debug check that queries the real binding on each skip, then re-enable the key.
-            // PZO has no bind cache, and ours measured about 12 % slower, so it may never come back.
-            bcGuard.on = false;
-            bound.clear();
-        } catch (Throwable t) {
-            bcGuard.fail(t);
-        }
+        // TODO(glBufferBindCache): dead code for now, the setting is ignored. With persistentVbo on, the cache made the stock
+        // renderer fault the GPU (Xid 13, Shader Program Header error, run 2026-11-16 13:53; same session with the cache off was clean
+        // for 12 minutes). Find the bind it wrongly skips (suspect: GL30.glBindBufferBase in ShaderBuffer changes the generic binding
+        // without passing the hook), verify with a debug check that queries the real binding on each skip, then re-enable the key.
+        // PZO has no bind cache, and ours measured about 12 % slower, so it may never come back.
+        bcGuard.on = false;
+        bound.clear();
     }
 
     public static boolean sameBind(int target, int buffer) {
@@ -603,16 +600,11 @@ public final class GpuPatches {
     }
 
     /** The bind advice face: true skips the stock bind (same buffer already bound). */
+    @Guarded(value = "bcGuard", orElse = "false", check = true)
     public static boolean onBind(int target, int buffer) {
-        if (!bcGuard.on) return false;
-        try {
-            if (sameBind(target, buffer)) return true;
-            bindThrough(target, buffer);
-            return false;
-        } catch (Throwable t) {
-            bcGuard.fail(t);
-            return false;
-        }
+        if (sameBind(target, buffer)) return true;
+        bindThrough(target, buffer);
+        return false;
     }
 
     @Patch(className = "org.lwjgl.opengl.GL15", methodName = "glBindBuffer")
@@ -685,13 +677,10 @@ public final class GpuPatches {
 
     public static final Guard ucGuard = new Guard("uniformCache");
 
+    @Guarded("ucGuard")
     static void initUc() {
-        try {
-            ucGuard.arm();
-            if (!ucGuard.on) ucClear();
-        } catch (Throwable t) {
-            ucGuard.fail(t);
-        }
+        ucGuard.arm();
+        if (!ucGuard.on) ucClear();
     }
 
     static final java.util.HashMap<Integer, Long> ucF = new java.util.HashMap<>();
@@ -703,36 +692,23 @@ public final class GpuPatches {
     }
 
     /** The glUseProgram advice face: the cache means the CURRENT program only. */
+    @Guarded(value = "ucGuard", check = true)
     public static void ucUse() {
-        if (!ucGuard.on) return;
-        try {
-            ucClear();
-        } catch (Throwable t) {
-            ucGuard.fail(t);
-        }
+        ucClear();
     }
 
     /** True when the exact same value is already uploaded at that location. kind: true = 1f, false = 1i. */
+    @Guarded(value = "ucGuard", orElse = "false", check = true)
     public static boolean ucSame(int location, float v, boolean kind) {
-        if (!ucGuard.on) return false;
-        try {
-            java.util.HashMap<Integer, Long> m = kind ? ucF : ucI;
-            long raw = kind ? (long) Float.floatToRawIntBits(v) : (long) v;
-            Long cur = m.get(location);
-            return cur != null && cur.longValue() == raw;
-        } catch (Throwable t) {
-            ucGuard.fail(t);
-            return false;
-        }
+        java.util.HashMap<Integer, Long> m = kind ? ucF : ucI;
+        long raw = kind ? (long) Float.floatToRawIntBits(v) : (long) v;
+        Long cur = m.get(location);
+        return cur != null && cur.longValue() == raw;
     }
 
+    @Guarded(value = "ucGuard", check = true)
     public static void ucThrough(int location, float v, boolean kind) {
-        if (!ucGuard.on) return;
-        try {
-            (kind ? ucF : ucI).put(location, kind ? (long) Float.floatToRawIntBits(v) : (long) v);
-        } catch (Throwable t) {
-            ucGuard.fail(t);
-        }
+        (kind ? ucF : ucI).put(location, kind ? (long) Float.floatToRawIntBits(v) : (long) v);
     }
 
     @Patch(className = "org.lwjgl.opengl.GL20", methodName = "glUseProgram")
@@ -760,28 +736,23 @@ public final class GpuPatches {
     /**
      * The invoke advice face: true = skip the stock body (a 1f/1i already on the program); anything else stocks it.
      */
+    @Guarded(value = "ucGuard", orElse = "false", check = true)
     public static boolean ucInvoke(Object self) {
-        if (!ucGuard.on) return false;
-        try {
-            ucReflect();
-            int ord = ((Enum<?>) ucType.get(self)).ordinal(); // 1 = 1f, 2 = 1i (the game's tableswitch order)
-            if (ord == 1) {
-                int loc = ucLocation.getInt(self);
-                if (ucSame(loc, ucF1.getFloat(self), true)) return true;
-                ucThrough(loc, ucF1.getFloat(self), true);
-                return false;
-            }
-            if (ord == 2) {
-                int loc = ucLocation.getInt(self);
-                if (ucSame(loc, (float) ucI1.getInt(self), false)) return true;
-                ucThrough(loc, (float) ucI1.getInt(self), false);
-                return false;
-            }
-            return false;
-        } catch (Throwable t) {
-            ucGuard.fail(t);
+        ucReflect();
+        int ord = ((Enum<?>) ucType.get(self)).ordinal(); // 1 = 1f, 2 = 1i (the game's tableswitch order)
+        if (ord == 1) {
+            int loc = ucLocation.getInt(self);
+            if (ucSame(loc, ucF1.getFloat(self), true)) return true;
+            ucThrough(loc, ucF1.getFloat(self), true);
             return false;
         }
+        if (ord == 2) {
+            int loc = ucLocation.getInt(self);
+            if (ucSame(loc, (float) ucI1.getInt(self), false)) return true;
+            ucThrough(loc, (float) ucI1.getInt(self), false);
+            return false;
+        }
+        return false;
     }
 
     @Patch(className = "zombie.core.opengl.ShaderUniformSetter", methodName = "invoke")
@@ -798,13 +769,10 @@ public final class GpuPatches {
 
     public static final Guard tcGuard = new Guard("texParamCache");
 
+    @Guarded("tcGuard")
     static void initTc2() {
-        try {
-            tcGuard.arm();
-            if (!tcGuard.on) tcClearAll();
-        } catch (Throwable t) {
-            tcGuard.fail(t);
-        }
+        tcGuard.arm();
+        if (!tcGuard.on) tcClearAll();
     }
 
     static final java.util.HashMap<Long, Integer> tcBound = new java.util.HashMap<>();   // (unit, target) -> name
@@ -818,13 +786,9 @@ public final class GpuPatches {
         tcParams.clear();
     }
 
+    @Guarded(value = "tcGuard", check = true)
     public static void tcBind(int target, int name) {
-        if (!tcGuard.on) return;
-        try {
-            tcBound.put(((long) tcUnit << 32) | target, name);
-        } catch (Throwable t) {
-            tcGuard.fail(t);
-        }
+        tcBound.put(((long) tcUnit << 32) | target, name);
     }
 
     /** Tracked with the key off too, so the unit is right whenever the cache is on. */
@@ -832,13 +796,9 @@ public final class GpuPatches {
         tcUnit = unit;
     }
 
+    @Guarded(value = "tcGuard", check = true)
     public static void tcDeleted2(int name) {
-        if (!tcGuard.on) return;
-        try {
-            tcParams.keySet().removeIf(k -> (k >>> 32) == (name & 0xffffffffL));
-        } catch (Throwable t) {
-            tcGuard.fail(t);
-        }
+        tcParams.keySet().removeIf(k -> (k >>> 32) == (name & 0xffffffffL));
     }
 
     public static boolean tcParam(int name, int target, int pname, int value) {
@@ -855,21 +815,16 @@ public final class GpuPatches {
     }
 
     /** The param advice face: true = skip the stock send (same value for that texture already sent). */
+    @Guarded(value = "tcGuard", orElse = "false", check = true)
     public static boolean onParam(int target, int pname, int value) {
-        if (!tcGuard.on) return false;
-        try {
-            Integer name = tcBound.get(((long) tcUnit << 32) | target);
-            if (name == null) {   // the send reaches a texture we cannot name: no recorded value is safe any more
-                tcParams.clear();
-                return false;
-            }
-            if (tcParam(name, target, pname, value)) return true;
-            tcParamThrough(name, target, pname, value);
-            return false;
-        } catch (Throwable t) {
-            tcGuard.fail(t);
+        Integer name = tcBound.get(((long) tcUnit << 32) | target);
+        if (name == null) {   // the send reaches a texture we cannot name: no recorded value is safe any more
+            tcParams.clear();
             return false;
         }
+        if (tcParam(name, target, pname, value)) return true;
+        tcParamThrough(name, target, pname, value);
+        return false;
     }
 
     @Patch(className = "org.lwjgl.opengl.GL11", methodName = "glBindTexture")
@@ -921,12 +876,9 @@ public final class GpuPatches {
     /** Core + holder state, guarded like every other hook. */
     public static final Guard spriteReuseGuard = new Guard("spriteDrawReuse");
 
+    @Guarded("spriteReuseGuard")
     static void initSpriteReuse() {
-        try {
-            spriteReuseGuard.arm();
-        } catch (Throwable t) {
-            spriteReuseGuard.fail(t);
-        }
+        spriteReuseGuard.arm();
     }
 
     static java.lang.reflect.Field suSprite, suLive, suNum;
@@ -945,24 +897,19 @@ public final class GpuPatches {
      * releaseUnusedSprites without the null-out: the live count still shrinks (so the next frames stop using the tail), but the objects
      * stay in the array for the next CheckSpriteSlots allocation to find and reuse. Returns true when the advice must skip the stock body.
      */
+    @Guarded(value = "spriteReuseGuard", orElse = "false", check = true)
     public static boolean spriteReuseKeep(Object state) {
-        if (!spriteReuseGuard.on) return false;
-        try {
-            if (suSprite == null) suFields();
-            int num = suNum.getInt(state);
-            int live = suLive.getInt(state);
-            Object[] arr = (Object[]) suSprite.get(state);
-            int n = 0;
-            while (n < 8 && live > num) {
-                live--;
-                n++;
-            }
-            suLive.setInt(state, live);
-            return true;
-        } catch (Throwable t) {
-            spriteReuseGuard.fail(t);
-            return false;
+        if (suSprite == null) suFields();
+        int num = suNum.getInt(state);
+        int live = suLive.getInt(state);
+        Object[] arr = (Object[]) suSprite.get(state);
+        int n = 0;
+        while (n < 8 && live > num) {
+            live--;
+            n++;
         }
+        suLive.setInt(state, live);
+        return true;
     }
 
     @Patch(className = "zombie.core.sprite.GenericSpriteRenderState", methodName = "releaseUnusedSprites")

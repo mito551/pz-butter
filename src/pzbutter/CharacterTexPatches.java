@@ -24,12 +24,9 @@ public final class CharacterTexPatches {
 
     public static final Guard guard = new Guard("characterTexturePaths");
 
+    @Guarded("guard")
     static void init() {
-        try {
-            guard.arm();
-        } catch (Throwable t) {
-            guard.fail(t);
-        }
+        guard.arm();
     }
 
     // once-per-(array, part) string caches. Identity keyed: a replaced mask array
@@ -147,21 +144,18 @@ public final class CharacterTexPatches {
     // SmartTexture.setDirty is protected; a method handle keeps the advice lint clean.
     private static volatile MethodHandle DIRTY;
 
+    @Guarded("guard")
     static void dirty(SmartTexture t) {
-        try {
-            if (DIRTY == null) {
-                synchronized (CharacterTexPatches.class) {
-                    if (DIRTY == null) {
-                        java.lang.reflect.Method m = SmartTexture.class.getDeclaredMethod("setDirty");
-                        m.setAccessible(true);
-                        DIRTY = MethodHandles.lookup().unreflect(m);
-                    }
+        if (DIRTY == null) {
+            synchronized (CharacterTexPatches.class) {
+                if (DIRTY == null) {
+                    java.lang.reflect.Method m = SmartTexture.class.getDeclaredMethod("setDirty");
+                    m.setAccessible(true);
+                    DIRTY = MethodHandles.lookup().unreflect(m);
                 }
             }
-            DIRTY.invoke(t);
-        } catch (Throwable x) {
-            guard.fail(x);
         }
+        DIRTY.invoke(t);
     }
 
     @Patch(className = "zombie.characterTextures.CharacterSmartTexture", methodName = "setBlood")

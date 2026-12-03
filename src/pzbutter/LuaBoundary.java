@@ -31,29 +31,26 @@ public final class LuaBoundary {
 
     private LuaBoundary() {}
 
+    @Guarded("guard")
     static void init() {
-        try {
-            guard.on = guard.arm() && Telemetry.level >= 3;
-            if (guard.on) Log.say("luaBoundary: java calls from lua counted at level deep");
-        } catch (Throwable t) { guard.fail(t); }
+        guard.on = guard.arm() && Telemetry.level >= 3;
+        if (guard.on) Log.say("luaBoundary: java calls from lua counted at level deep");
     }
 
     /** Main thread, MethodCaller.call entry. */
+    @Guarded(value = "guard", check = true)
     static void count(Object caller) {
-        if (!guard.on) return;
-        try {
-            if (!Threads.main()) return;
-            int i = slot(caller);
-            if (i < 0) { otherCalls++; return; }
-            minuteCalls[i]++;
-            if (frameStamp[i] != frameNo) {
-                frameStamp[i] = frameNo;
-                frameCalls[i] = 0;
-                if (touchedCount < SLOTS) touched[touchedCount++] = i;
-            }
-            frameCalls[i]++;
-            if (inTop[i]) handler[i] = LuaTiming.currentClosure();   // a reference, not a String: this is a hot path
-        } catch (Throwable t) { guard.fail(t); }
+        if (!Threads.main()) return;
+        int i = slot(caller);
+        if (i < 0) { otherCalls++; return; }
+        minuteCalls[i]++;
+        if (frameStamp[i] != frameNo) {
+            frameStamp[i] = frameNo;
+            frameCalls[i] = 0;
+            if (touchedCount < SLOTS) touched[touchedCount++] = i;
+        }
+        frameCalls[i]++;
+        if (inTop[i]) handler[i] = LuaTiming.currentClosure();   // a reference, not a String: this is a hot path
     }
 
     private static int slot(Object caller) {
@@ -69,23 +66,21 @@ public final class LuaBoundary {
     }
 
     /** Main thread, once a frame: every slot touched this frame adds its repeats, then the frame starts over. */
+    @Guarded(value = "guard", check = true)
     public static void frameEnd() {
-        if (!guard.on) return;
-        try {
-            for (int n = 0; n < touchedCount; n++) {
-                int i = touched[n];
-                minuteRepeats[i] += Math.max(0, frameCalls[i] - 1);
-            }
-            touchedCount = 0;
-            frameNo++;
-            long now = System.currentTimeMillis();
-            if (minuteMs == 0) { minuteMs = lastReportMs = now; }
-            else if (now - minuteMs >= 60_000L) {
-                minuteMs = now;
-                for (String l : reportLines((now - lastReportMs) / 1e3, TOP)) Log.say(l);
-                lastReportMs = now;
-            }
-        } catch (Throwable t) { guard.fail(t); }
+        for (int n = 0; n < touchedCount; n++) {
+            int i = touched[n];
+            minuteRepeats[i] += Math.max(0, frameCalls[i] - 1);
+        }
+        touchedCount = 0;
+        frameNo++;
+        long now = System.currentTimeMillis();
+        if (minuteMs == 0) { minuteMs = lastReportMs = now; }
+        else if (now - minuteMs >= 60_000L) {
+            minuteMs = now;
+            for (String l : reportLines((now - lastReportMs) / 1e3, TOP)) Log.say(l);
+            lastReportMs = now;
+        }
     }
 
     /**

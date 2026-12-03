@@ -21,22 +21,17 @@ public final class VehiclePatches {
     }
 
     /** BaseVehicle.addKeyToGloveBox entry: true skips the body (no container to add into). */
+    @Guarded(value = "VehicleFixes.gloveGuard", orElse = "false", check = true)
     public static boolean onGloveBox(Object vehicle) {
-        if (!VehicleFixes.gloveGuard.on) return false;
-        try {
-            zombie.vehicles.BaseVehicle v = (zombie.vehicles.BaseVehicle) vehicle;
-            zombie.vehicles.VehiclePart part = v.getPartById("GloveBox");
-            boolean partExists = part != null;
-            boolean containerNull = part != null && part.getItemContainer() == null;
-            if (VehicleFixes.skipGloveBox(partExists, containerNull)) {
-                VehicleFixes.gloveSkipped++;
-                return true;
-            }
-            return false;
-        } catch (Throwable t) {
-            VehicleFixes.gloveGuard.fail(t);
-            return false;
+        zombie.vehicles.BaseVehicle v = (zombie.vehicles.BaseVehicle) vehicle;
+        zombie.vehicles.VehiclePart part = v.getPartById("GloveBox");
+        boolean partExists = part != null;
+        boolean containerNull = part != null && part.getItemContainer() == null;
+        if (VehicleFixes.skipGloveBox(partExists, containerNull)) {
+            VehicleFixes.gloveSkipped++;
+            return true;
         }
+        return false;
     }
 
     /** Called by the updateAnimationPlayer holder to track the exact part player being processed. */

@@ -30,15 +30,12 @@ public final class ModScanPatches {
 
     public static final Guard guard = new Guard("modScanWalk");
 
+    @Guarded("guard")
     static void init() {
-        try {
-            guard.arm();
-            floorGuard.arm();
-            ModInfoPrefetch.guard.arm();
-            BootDirs.guard.arm();
-        } catch (Throwable t) {
-            guard.fail(t);
-        }
+        guard.arm();
+        floorGuard.arm();
+        ModInfoPrefetch.guard.arm();
+        BootDirs.guard.arm();
     }
 
     // ---- loadMod window ----
@@ -194,21 +191,17 @@ public final class ModScanPatches {
 
     private static Field loadListField;
 
+    @Guarded(value = "guard", orElse = "false")
     static boolean append(Object self, List<String> els) {
-        try {
-            if (loadListField == null) {
-                loadListField = self.getClass().getDeclaredField("loadList");
-                loadListField.setAccessible(true);
-            }
-            List<?> list = (List<?>) loadListField.get(self);
-            if (list == null) return false;
-            @SuppressWarnings("unchecked") List<String> l = (List<String>) list;
-            l.addAll(els);
-            return true;
-        } catch (Throwable t) {
-            guard.fail(t);
-            return false;
+        if (loadListField == null) {
+            loadListField = self.getClass().getDeclaredField("loadList");
+            loadListField.setAccessible(true);
         }
+        List<?> list = (List<?>) loadListField.get(self);
+        if (list == null) return false;
+        @SuppressWarnings("unchecked") List<String> l = (List<String>) list;
+        l.addAll(els);
+        return true;
     }
 
     // ---- holders ----
@@ -272,16 +265,11 @@ public final class ModScanPatches {
     public static final Guard floorGuard = new Guard("modFloorPackCompress");
 
     /** The decision: this pack line is a mod floor pack and needs its compression bit set. */
+    @Guarded(value = "floorGuard", orElse = "false", check = true)
     public static boolean floorSet(String name, int flags) {
-        if (!floorGuard.on) return false;
-        try {
-            return zombie.core.textures.TextureID.useCompressionOption
-                    && name != null && name.endsWith(".floor")
-                    && (flags & 4) == 0;
-        } catch (Throwable t) {
-            floorGuard.fail(t);
-            return false;
-        }
+        return zombie.core.textures.TextureID.useCompressionOption
+                && name != null && name.endsWith(".floor")
+                && (flags & 4) == 0;
     }
 
     @Patch(className = "zombie.gameStates.ChooseGameInfo$Mod", methodName = "addPack")

@@ -51,13 +51,12 @@ public final class ModReadAhead {
         } catch (Throwable t) { guard.fail(t); }
     }
 
+    @Guarded("guard")
     static void warmDir(File root) {
-        try {
-            for (String sub : SUBTREES) {
-                File d = new File(root, sub);
-                if (d.isDirectory()) readTree(d);
-            }
-        } catch (Throwable t) { guard.fail(t); }
+        for (String sub : SUBTREES) {
+            File d = new File(root, sub);
+            if (d.isDirectory()) readTree(d);
+        }
     }
 
     static void readTree(File dir) {

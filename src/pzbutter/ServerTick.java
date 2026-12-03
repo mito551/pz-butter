@@ -42,21 +42,20 @@ public final class ServerTick {
 
     private ServerTick() {}
 
+    @Guarded("guard")
     static void init() {
-        try {
-            on = Settings.flag("serverTickLog");
-            guard.on = on;
-            if (on) {
-                openLog(Dirs.out("ticks.out"));
-                try {
-                    Runtime.getRuntime().addShutdownHook(new Thread(ServerTick::stop, "PZButter tick flush"));
-                } catch (Throwable t) { guard.fail(t); }   // already shutting down: stop() still runs on exit
-            }
-            if (Settings.flag("serverLuaSample")) {
-                luaGuard.on = true;
-                HitchSampler.initServer(Thread.currentThread());
-            }
-        } catch (Throwable t) { guard.fail(t); }
+        on = Settings.flag("serverTickLog");
+        guard.on = on;
+        if (on) {
+            openLog(Dirs.out("ticks.out"));
+            try {
+                Runtime.getRuntime().addShutdownHook(new Thread(ServerTick::stop, "PZButter tick flush"));
+            } catch (Throwable t) { guard.fail(t); }   // already shutting down: stop() still runs on exit
+        }
+        if (Settings.flag("serverLuaSample")) {
+            luaGuard.on = true;
+            HitchSampler.initServer(Thread.currentThread());
+        }
     }
 
     /** Tick start: PoolCaps.updateServerCaps, the first server call after the loop's nanoTime. */

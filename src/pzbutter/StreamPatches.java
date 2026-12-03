@@ -45,16 +45,12 @@ public final class StreamPatches {
     }
 
     /** True: skip this HotsaveAncilliarySystems call. Explicit saves and quitting use GameWindow.save, which never comes here. */
+    @Guarded(value = "hotsaveGuard", orElse = "false", check = true)
     public static boolean skipAncillary(long nowNs) {
-        if (!hotsaveGuard.on) return false;
-        try {
-            if (ancillarySaved && nowNs - ancillaryLastNs < ancillaryPeriodNs) { ancillarySkipped++; return true; }
-            ancillarySaved = true;
-            ancillaryLastNs = nowNs;
-            ancillaryRan++;
-        } catch (Throwable t) {
-            hotsaveGuard.fail(t);
-        }
+        if (ancillarySaved && nowNs - ancillaryLastNs < ancillaryPeriodNs) { ancillarySkipped++; return true; }
+        ancillarySaved = true;
+        ancillaryLastNs = nowNs;
+        ancillaryRan++;
         return false;
     }
 
@@ -226,17 +222,13 @@ public final class StreamPatches {
         public static void exit(@Patch.This Object self) { onHotSaveInit(self); }
     }
 
+    @Guarded(value = "hotsaveFlagGuard", check = true)
     public static void onHotSaveInit(Object self) {
-        if (!hotsaveFlagGuard.on) return;
-        try {
-            java.lang.reflect.Field f = self.getClass().getDeclaredField("hotSaveFrequency");
-            f.setAccessible(true);
-            Object ul = f.get(self);
-            int sec = Settings.num("hotsaveFlagIntervalSec");
-            ((zombie.core.utils.UpdateLimit) ul).setUpdatePeriod(hotsaveMs(sec));
-        } catch (Throwable t) {
-            hotsaveFlagGuard.fail(t);
-        }
+        java.lang.reflect.Field f = self.getClass().getDeclaredField("hotSaveFrequency");
+        f.setAccessible(true);
+        Object ul = f.get(self);
+        int sec = Settings.num("hotsaveFlagIntervalSec");
+        ((zombie.core.utils.UpdateLimit) ul).setUpdatePeriod(hotsaveMs(sec));
     }
 
     private static final long MINUTE_NS = 60_000_000_000L;

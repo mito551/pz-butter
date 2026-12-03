@@ -81,13 +81,11 @@ public final class SpikeContext {
     }
 
     /** LoadGridsquare and the two context-menu events, from the triggerEvent holder. */
+    @Guarded(value = "guard", check = true)
     public static void noteEvent(String event) {
-        if (!guard.on) return;
-        try {
-            long now = System.currentTimeMillis();
-            if ("LoadGridsquare".equals(event)) lastChunkMs = now;
-            else if ("OnFillWorldObjectContextMenu".equals(event) || "OnFillInventoryObjectContextMenu".equals(event)) lastMenuMs = now;
-        } catch (Throwable t) { guard.fail(t); }
+        long now = System.currentTimeMillis();
+        if ("LoadGridsquare".equals(event)) lastChunkMs = now;
+        else if ("OnFillWorldObjectContextMenu".equals(event) || "OnFillInventoryObjectContextMenu".equals(event)) lastMenuMs = now;
     }
 
     private static void readState() {
@@ -115,12 +113,11 @@ public final class SpikeContext {
         }
     }
 
+    @Guarded("guard")
     private static void write(long epochMs, long frameNo, double ms, String context) {
-        try {
-            Path f = spikesPath;
-            if (f == null) f = Dirs.out("spikes.out").toPath();
-            LogSink.append(f.toFile(), epochMs + " " + frameNo + " " + Math.round(ms) + " " + context);
-        } catch (Throwable t) { guard.fail(t); }
+        Path f = spikesPath;
+        if (f == null) f = Dirs.out("spikes.out").toPath();
+        LogSink.append(f.toFile(), epochMs + " " + frameNo + " " + Math.round(ms) + " " + context);
     }
 
     /** The minute line prints on the first activity after a minute, so an idle game writes none. */

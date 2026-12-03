@@ -135,60 +135,56 @@ public final class LuaFastCall {
     }
 
     /** The number of results of the call, or -1 when stock must run it. Never throws. */
+    @Guarded(value = "guard", orElse = "-1")
     public static int fast(LuaJavaInvoker inv, LuaCallFrame f, int n) {
-        try {
-            if (!guard.on) return -1;
-            State s = states.computeIfAbsent(inv, k -> new State());
-            Plan p = s.plan;
-            if (p == null) {
-                if (s.none || ++s.calls < AFTER) return -1;
-                try { p = planOf(inv); } catch (Throwable t) { p = null; }
-                if (p == null) { s.none = true; return -1; }
-                s.plan = p;
-            }
-            int off = p.hasSelf ? 1 : 0, np = p.types.length;
-            if (n - off != np) return -1;                                  // too few or too many: stock reports or tolerates it
-            Object self = null;
-            if (p.hasSelf) {
-                self = n > 0 ? f.get(0) : null;
-                if (self == null || !p.clazz.isInstance(self)) return -1;  // stock's syntax error
-            }
-            if (p.stub != null) {
-                Object r;
-                try { r = p.stub.call(p.hasSelf ? self : p.inv.owner, f, off); }   // FALL comes back before the method ran
-                catch (Throwable t) { LuaPatches.logCallerError(t); return 0; }
-                if (r == LuaStubs.FALL) return -1;
-                return p.inv.hasRet ? f.push(p.manager.fromJavaToLua(r)) : 0;
-            }
-            Object[] a = new Object[np];
-            for (int i = 0; i < np; i++) {
-                Object v = f.get(off + i);
-                Class<?> t = p.types[i];
-                Object c = v;
-                var nc = p.conv[i];
-                if (nc != null && v instanceof Double) c = nc.apply(v);        // a probed number, no manager call
-                else if (p.bool[i] && v instanceof Boolean) c = v;             // a boolean into a boolean parameter: the value itself, as probed
-                else if (!t.isInstance(v)) {
-                    if (v == null) { if (t.isPrimitive()) return -1; }     // a null into a primitive: stock's exception
-                    else {
-                        c = p.manager.fromLuaToJava(v, t);
-                        if (c == null) return -1;                           // stock's "expected argument of type"
-                    }
-                }
-                a[i] = c;
-            }
-            Object recv = p.hasSelf ? self : p.inv.owner;
-            Object r;
-            try {
-                r = p.inv.apply(recv, a);
-            } catch (Throwable t) {
-                LuaPatches.logCallerError(t);
-                return 0;
-            }
-            return p.inv.hasRet ? f.push(p.manager.fromJavaToLua(r)) : 0;
-        } catch (Throwable t) {
-            guard.fail(t);
-            return -1;
+        if (!guard.on) return -1;
+        State s = states.computeIfAbsent(inv, k -> new State());
+        Plan p = s.plan;
+        if (p == null) {
+            if (s.none || ++s.calls < AFTER) return -1;
+            try { p = planOf(inv); } catch (Throwable t) { p = null; }
+            if (p == null) { s.none = true; return -1; }
+            s.plan = p;
         }
+        int off = p.hasSelf ? 1 : 0, np = p.types.length;
+        if (n - off != np) return -1;                                  // too few or too many: stock reports or tolerates it
+        Object self = null;
+        if (p.hasSelf) {
+            self = n > 0 ? f.get(0) : null;
+            if (self == null || !p.clazz.isInstance(self)) return -1;  // stock's syntax error
+        }
+        if (p.stub != null) {
+            Object r;
+            try { r = p.stub.call(p.hasSelf ? self : p.inv.owner, f, off); }   // FALL comes back before the method ran
+            catch (Throwable t) { LuaPatches.logCallerError(t); return 0; }
+            if (r == LuaStubs.FALL) return -1;
+            return p.inv.hasRet ? f.push(p.manager.fromJavaToLua(r)) : 0;
+        }
+        Object[] a = new Object[np];
+        for (int i = 0; i < np; i++) {
+            Object v = f.get(off + i);
+            Class<?> t = p.types[i];
+            Object c = v;
+            var nc = p.conv[i];
+            if (nc != null && v instanceof Double) c = nc.apply(v);        // a probed number, no manager call
+            else if (p.bool[i] && v instanceof Boolean) c = v;             // a boolean into a boolean parameter: the value itself, as probed
+            else if (!t.isInstance(v)) {
+                if (v == null) { if (t.isPrimitive()) return -1; }     // a null into a primitive: stock's exception
+                else {
+                    c = p.manager.fromLuaToJava(v, t);
+                    if (c == null) return -1;                           // stock's "expected argument of type"
+                }
+            }
+            a[i] = c;
+        }
+        Object recv = p.hasSelf ? self : p.inv.owner;
+        Object r;
+        try {
+            r = p.inv.apply(recv, a);
+        } catch (Throwable t) {
+            LuaPatches.logCallerError(t);
+            return 0;
+        }
+        return p.inv.hasRet ? f.push(p.manager.fromJavaToLua(r)) : 0;
     }
 }

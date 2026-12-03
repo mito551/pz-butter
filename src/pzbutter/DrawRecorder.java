@@ -170,13 +170,12 @@ public final class DrawRecorder {
     }
 
     /** OnExit: run the same call again recorded, splice, compare. */
+    @Guarded("guard")
     public static void floorCheck(Object cell, zombie.iso.IsoGridSquare square, int start) {
-        try {
-            var st = zombie.core.SpriteRenderer.instance.states.getPopulatingActiveState();
-            inCheck = true;
-            try { compareRerun(st, start, new Runnable[] {() -> ((zombie.iso.fboRenderChunk.FBORenderCell) cell).renderFloor(square)}); }
-            finally { inCheck = false; }
-        } catch (Throwable t) { guard.fail(t); }
+        var st = zombie.core.SpriteRenderer.instance.states.getPopulatingActiveState();
+        inCheck = true;
+        try { compareRerun(st, start, new Runnable[] {() -> ((zombie.iso.fboRenderChunk.FBORenderCell) cell).renderFloor(square)}); }
+        finally { inCheck = false; }
     }
 
     /** At world exit: the applied line, then the counts start over. */

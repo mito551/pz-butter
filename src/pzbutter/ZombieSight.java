@@ -53,27 +53,25 @@ public final class ZombieSight {
     }
 
     /** ModelInstanceTextureCreator.render entry: true = skip it (the zombie waits a frame). */
+    @Guarded(value = "guard", orElse = "false", check = true)
     public static boolean hold(Object creator) {
-        if (!guard.on) return false;
-        try {
-            long f = frameNo.getAsLong(), now = clock.getAsLong();
-            if (f != frame) newFrame(f, now);
-            Object model = modelOf.apply(creator);
-            if (model != null && clothed.containsKey(model)) { waiting.remove(creator); return false; }
-            Long first = waiting.get(creator);
-            boolean overdue = first != null && now - first >= maxWaitNs;
-            if (grantedThisFrame == 0 || grantedThisFrame < quota || spentNs < budgetNs || overdue) {
-                grantedThisFrame++;
-                waiting.remove(creator);
-                return false;
-            }
-            if (first == null) {
-                if (waiting.size() > 4096) waiting.clear();   // creators that never came back (the zombie died or left)
-                waiting.put(creator, now);
-            }
-            held++;
-            return true;
-        } catch (Throwable t) { guard.fail(t); return false; }
+        long f = frameNo.getAsLong(), now = clock.getAsLong();
+        if (f != frame) newFrame(f, now);
+        Object model = modelOf.apply(creator);
+        if (model != null && clothed.containsKey(model)) { waiting.remove(creator); return false; }
+        Long first = waiting.get(creator);
+        boolean overdue = first != null && now - first >= maxWaitNs;
+        if (grantedThisFrame == 0 || grantedThisFrame < quota || spentNs < budgetNs || overdue) {
+            grantedThisFrame++;
+            waiting.remove(creator);
+            return false;
+        }
+        if (first == null) {
+            if (waiting.size() > 4096) waiting.clear();   // creators that never came back (the zombie died or left)
+            waiting.put(creator, now);
+        }
+        held++;
+        return true;
     }
 
     /** The k-th oldest waiting creator has framesLeft frames: this frame owes at least k / framesLeft grants, for every k. */
@@ -111,12 +109,9 @@ public final class ZombieSight {
     static void spent(long ns) { spentNs += ns; granted++; }
 
     /** ModelInstance.reset: the instance goes back to the game's pool and may become another character's. */
+    @Guarded("guard")
     public static void forget(Object model) {
-        try {
-            if (guard.on) clothed.remove(model);
-        } catch (Throwable t) {
-            guard.fail(t);
-        }
+        if (guard.on) clothed.remove(model);
     }
 
     private static Field chrData, modelInstance;

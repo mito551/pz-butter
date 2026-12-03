@@ -567,12 +567,9 @@ public final class LuaPatches {
 
     public static final Guard poolGuard = new Guard("kahluaPoolDoublePut");
 
+    @Guarded("poolGuard")
     static void initPoolPut() {
-        try {
-            poolGuard.arm();
-        } catch (Throwable t) {
-            poolGuard.fail(t);
-        }
+        poolGuard.arm();
     }
 
     static ArrayList<?>[] pools;
@@ -613,12 +610,9 @@ public final class LuaPatches {
 
     public static final Guard bodyLocGuard = new Guard("bodyLocationOnce");
 
+    @Guarded("bodyLocGuard")
     static void initBodyLoc() {
-        try {
-            bodyLocGuard.arm();
-        } catch (Throwable t) {
-            bodyLocGuard.fail(t);
-        }
+        bodyLocGuard.arm();
     }
 
     /** All item full names equippable by a body location, in the given order; null/blank gives an empty fresh table. */
@@ -668,12 +662,9 @@ public final class LuaPatches {
 
     public static final Guard walkGuard = new Guard("luaListWalk");
 
+    @Guarded("walkGuard")
     static void initWalk() {
-        try {
-            walkGuard.arm();
-        } catch (Throwable t) {
-            walkGuard.fail(t);
-        }
+        walkGuard.arm();
     }
 
     /** Same list and order as stock searchFolders; symlink/junction entries walk the game's code. */
@@ -699,13 +690,12 @@ public final class LuaPatches {
     }
 
     /** bootDirCache only: the same list with no OS call; false (nothing added) when any node is not answered by the table. */
+    @Guarded(value = "BootDirs.guard", orElse = "false")
     public static boolean tableWalkFolders(java.net.URI uri, java.io.File dir, java.util.List<String> out) {
-        try {
-            java.util.List<String> tmp = new ArrayList<>();
-            if (!tableRec(uri, dir, tmp)) return false;
-            out.addAll(tmp);
-            return true;
-        } catch (Throwable t) { BootDirs.guard.fail(t); return false; }
+        java.util.List<String> tmp = new ArrayList<>();
+        if (!tableRec(uri, dir, tmp)) return false;
+        out.addAll(tmp);
+        return true;
     }
 
     private static boolean tableRec(java.net.URI uri, java.io.File f, java.util.List<String> out) {
@@ -752,12 +742,9 @@ public final class LuaPatches {
 
     public static final Guard bpGuard = new Guard("luaBreakpointSkip");
 
+    @Guarded("bpGuard")
     static void initBp() {
-        try {
-            bpGuard.arm();
-        } catch (Throwable t) {
-            bpGuard.fail(t);
-        }
+        bpGuard.arm();
     }
 
     private static final java.util.Map<String, java.lang.reflect.Field> bpFields = new java.util.HashMap<>();
@@ -773,42 +760,30 @@ public final class LuaPatches {
     }
 
     /** True when every named KahluaThread map reads empty (also when the thread reads null: nothing is configured). */
+    @Guarded(value = "bpGuard", orElse = "false")
     public static boolean mapsEmpty(Object thread, String[] names) {
-        try {
-            if (thread == null) return true;
-            for (String n : names) {
-                java.util.Map<?, ?> m = bpMap(thread, n);
-                if (m == null || !m.isEmpty()) return false;
-            }
-            return true;
-        } catch (Throwable t) {
-            bpGuard.fail(t);
-            return false;
+        if (thread == null) return true;
+        for (String n : names) {
+            java.util.Map<?, ?> m = bpMap(thread, n);
+            if (m == null || !m.isEmpty()) return false;
         }
+        return true;
     }
 
     public static final String[] BP_ALL = {"breakpointMap", "breakpointDataMap", "breakpointReadDataMap"};
 
     /** The instance methods' shared advice body: skip the stock body while the relevant map is empty. */
+    @Guarded(value = "bpGuard", orElse = "null")
     public static Object bpSingle(Object self, String mapName) {
-        try {
-            if (!bpGuard.on) return null;
-            return mapsEmpty(self, new String[] {mapName}) ? Boolean.TRUE : null;
-        } catch (Throwable t) {
-            bpGuard.fail(t);
-            return null;
-        }
+        if (!bpGuard.on) return null;
+        return mapsEmpty(self, new String[] {mapName}) ? Boolean.TRUE : null;
     }
 
     /** The write-side methods' shared advice body: skip only while nothing is configured at all. */
+    @Guarded(value = "bpGuard", orElse = "null")
     public static Object bpAll(Object self) {
-        try {
-            if (!bpGuard.on) return null;
-            return mapsEmpty(self, BP_ALL) ? Boolean.TRUE : null;
-        } catch (Throwable t) {
-            bpGuard.fail(t);
-            return null;
-        }
+        if (!bpGuard.on) return null;
+        return mapsEmpty(self, BP_ALL) ? Boolean.TRUE : null;
     }
 
     @Patch(className = "se.krka.kahlua.vm.KahluaThread", methodName = "hasDataBreakpoint")
@@ -878,12 +853,9 @@ public final class LuaPatches {
 
     public static final Guard taGuard = new Guard("kahluaTableAlloc");
 
+    @Guarded("taGuard")
     static void initTa() {
-        try {
-            taGuard.arm();
-        } catch (Throwable t) {
-            taGuard.fail(t);
-        }
+        taGuard.arm();
     }
 
     /** The pre-sized answer for the table constructor; iteration order stays the stock LinkedHashMap's. */
@@ -917,12 +889,9 @@ public final class LuaPatches {
 
     public static final Guard liGuard = new Guard("luaRequireIndex");
 
+    @Guarded("liGuard")
     static void initLi() {
-        try {
-            liGuard.arm();
-        } catch (Throwable t) {
-            liGuard.fail(t);
-        }
+        liGuard.arm();
     }
 
     public static final class IndexList<E> extends java.util.ArrayList<E> {
@@ -946,17 +915,13 @@ public final class LuaPatches {
     }
 
     /** The advice face: wrap the live require list (called from a LuaManager.init exit). */
+    @Guarded(value = "liGuard", check = true)
     public static void swapLoadedIndex() {
-        if (!liGuard.on) return;
-        try {
-            if (!(zombie.Lua.LuaManager.loaded instanceof IndexList)) {
-                @SuppressWarnings("unchecked")
-                IndexList<String> l = new IndexList<>();
-                l.addAll((java.util.List<String>) zombie.Lua.LuaManager.loaded);
-                zombie.Lua.LuaManager.loaded = l;
-            }
-        } catch (Throwable t) {
-            liGuard.fail(t);
+        if (!(zombie.Lua.LuaManager.loaded instanceof IndexList)) {
+            @SuppressWarnings("unchecked")
+            IndexList<String> l = new IndexList<>();
+            l.addAll((java.util.List<String>) zombie.Lua.LuaManager.loaded);
+            zombie.Lua.LuaManager.loaded = l;
         }
     }
 
@@ -974,12 +939,9 @@ public final class LuaPatches {
 
     public static final Guard invGuard = new Guard("luaCallInvoker");
 
+    @Guarded("invGuard")
     static void initInv() {
-        try {
-            invGuard.arm();
-        } catch (Throwable t) {
-            invGuard.fail(t);
-        }
+        invGuard.arm();
     }
 
     static final java.util.concurrent.ConcurrentHashMap<se.krka.kahlua.integration.expose.caller.MethodCaller, long[]> invCounts =

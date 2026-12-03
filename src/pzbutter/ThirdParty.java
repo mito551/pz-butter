@@ -42,12 +42,11 @@ public final class ThirdParty {
     static void resetActive() { activeIds = null; }
 
     /** The mod list or a switch may have changed (ResetLua): drop the vehicle references and the held state. */
+    @Guarded("guard")
     static void clearForReload() {
-        try {
-            everyDepth = 0;
-            allowed.clear();
-            pending.clear();
-        } catch (Throwable t) { guard.fail(t); }
+        everyDepth = 0;
+        allowed.clear();
+        pending.clear();
     }
 
     static boolean on() {
@@ -67,29 +66,22 @@ public final class ThirdParty {
     }
 
     /** True when the call may go through; false when it is suppressed for this window. */
+    @Guarded(value = "guard", orElse = "true")
     public static boolean partModGate(long vehicleId, int part, long nowMs) {
-        try {
-            if (everyDepth <= 0 || !on()) return true;
-            long key = key(vehicleId, part);
-            Long at = allowed.get(key);
-            if (at == null || nowMs - at >= WINDOW_MS || nowMs < at) {
-                allowed.put(key, nowMs);
-                return true;
-            }
-            return false;
-        } catch (Throwable t) {
-            guard.fail(t);
+        if (everyDepth <= 0 || !on()) return true;
+        long key = key(vehicleId, part);
+        Long at = allowed.get(key);
+        if (at == null || nowMs - at >= WINDOW_MS || nowMs < at) {
+            allowed.put(key, nowMs);
             return true;
         }
+        return false;
     }
 
     /** Remember a suppressed call so the last state can be sent when the window closes. */
+    @Guarded("guard")
     public static void notePart(long vehicleId, int part, BaseVehicle v, VehiclePart p) {
-        try {
-            pending.put(key(vehicleId, part), new Pending(v, p));
-        } catch (Throwable t) {
-            guard.fail(t);
-        }
+        pending.put(key(vehicleId, part), new Pending(v, p));
     }
 
     static void flush() {

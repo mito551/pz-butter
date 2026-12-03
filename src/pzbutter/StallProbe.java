@@ -112,11 +112,10 @@ final class StallProbe {
         catch (Throwable ignored) { return -1; /* n/a */ }
     }
 
+    @Guarded("guard")
     private static void write(String line) {
-        try {
-            Path f = stallsPath;
-            if (f == null) f = Dirs.out("stalls.out").toPath();
-            LogSink.append(f.toFile(), line);
-        } catch (Throwable t) { guard.fail(t); }
+        Path f = stallsPath;
+        if (f == null) f = Dirs.out("stalls.out").toPath();
+        LogSink.append(f.toFile(), line);
     }
 }

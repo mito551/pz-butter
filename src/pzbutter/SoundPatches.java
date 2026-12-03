@@ -136,25 +136,21 @@ public final class SoundPatches {
     }
 
     /** ParameterZone.calculateCurrentValue entry: the cached value on a hit, null on a miss (the stock body then runs). */
+    @Guarded(value = "zoneGuard", orElse = "null", check = true)
     public static Float onZoneEnter(Object param) {
-        if (!zoneGuard.on) return null;
-        try {
-            IsoGameCharacter l = FMODParameterUtils.getFirstListener();
-            if (l == null) return null;
-            return SoundFixes.zoneCached(param, l, SoundFixes.square(l.getX()), SoundFixes.square(l.getY()),
-                                         SoundFixes.zoneVersion());
-        } catch (Throwable t) { zoneGuard.fail(t); return null; }
+        IsoGameCharacter l = FMODParameterUtils.getFirstListener();
+        if (l == null) return null;
+        return SoundFixes.zoneCached(param, l, SoundFixes.square(l.getX()), SoundFixes.square(l.getY()),
+                                     SoundFixes.zoneVersion());
     }
 
     /** ParameterZone.calculateCurrentValue exit on a miss: stores the value the stock body just computed. */
+    @Guarded(value = "zoneGuard", check = true)
     public static void onZoneExit(Object param, float value) {
-        if (!zoneGuard.on) return;
-        try {
-            IsoGameCharacter l = FMODParameterUtils.getFirstListener();
-            if (l == null) return;
-            SoundFixes.zoneStore(param, l, SoundFixes.square(l.getX()), SoundFixes.square(l.getY()),
-                                 SoundFixes.zoneVersion(), value);
-        } catch (Throwable t) { zoneGuard.fail(t); }
+        IsoGameCharacter l = FMODParameterUtils.getFirstListener();
+        if (l == null) return;
+        SoundFixes.zoneStore(param, l, SoundFixes.square(l.getX()), SoundFixes.square(l.getY()),
+                             SoundFixes.zoneVersion(), value);
     }
 
     /** IsoMetaGrid.addZone / removeZone exit: the zone set changed, so cached zone values are stale. */

@@ -380,12 +380,11 @@ public final class GlPatches {
         try { if (Spans.guard.on) shaderStartNs = System.nanoTime(); } catch (Throwable t) { Spans.guard.fail(t); }
     }
 
+    @Guarded("Spans.guard")
     public static void onShaderExit() {
-        try {
-            long s = shaderStartNs;
-            shaderStartNs = 0;
-            if (s != 0) Spans.addOff(Spans.SHADER, s, System.nanoTime());
-        } catch (Throwable t) { Spans.guard.fail(t); }
+        long s = shaderStartNs;
+        shaderStartNs = 0;
+        if (s != 0) Spans.addOff(Spans.SHADER, s, System.nanoTime());
     }
 
     @Patch(className = "zombie.core.opengl.ShaderProgram", methodName = "compile")

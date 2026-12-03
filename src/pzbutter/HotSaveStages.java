@@ -56,13 +56,9 @@ public final class HotSaveStages {
     }
 
     /** Null when the game side cannot be reached: then the stock task runs. */
+    @Guarded(value = "guard", orElse = "null")
     static Runnable[] gameStages() {
-        try {
-            return HotSaveGame.STAGES;
-        } catch (Throwable t) {
-            guard.fail(t);
-            return null;
-        }
+        return HotSaveGame.STAGES;
     }
 
     static boolean stopped() { return aborted; }

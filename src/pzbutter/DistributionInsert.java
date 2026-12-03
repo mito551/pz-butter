@@ -24,17 +24,14 @@ public final class DistributionInsert {
 
     private DistributionInsert() {}
 
+    @Guarded("guard")
     public static void init() {
-        try {
-            guard.on = Settings.enabled && Settings.flag("ltpeVirtualInsertion");
-        } catch (Throwable t) { guard.fail(t); }
+        guard.on = Settings.enabled && Settings.flag("ltpeVirtualInsertion");
     }
 
+    @Guarded(value = "guard", check = true)
     public static void apply() {
-        if (!guard.on) return;
-        try {
-            insertAll();
-        } catch (Throwable t) { guard.fail(t); }
+        insertAll();
     }
 
     public static void insertAll() {

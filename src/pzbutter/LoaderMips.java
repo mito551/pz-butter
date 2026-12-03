@@ -53,16 +53,12 @@ public final class LoaderMips {
     }
 
     /** OnEnter of TextureIDAssetManager.startLoading: before the load task exists. A pack texture (subTexture) loads elsewhere. */
+    @Guarded(value = "guard", check = true)
     public static void onStartLoading(Object asset) {
-        if (!guard.on) return;
-        try {
-            if (!(asset instanceof zombie.core.textures.TextureID texture)) return;
-            Object params = Fields.PARAMS.get(texture);
-            if (params == null || Fields.SUB.get(params) != null) return;
-            remember(texture.getPath().getPath(), (int) Fields.FLAGS.get(params));
-        } catch (Throwable t) {
-            guard.fail(t);
-        }
+        if (!(asset instanceof zombie.core.textures.TextureID texture)) return;
+        Object params = Fields.PARAMS.get(texture);
+        if (params == null || Fields.SUB.get(params) != null) return;
+        remember(texture.getPath().getPath(), (int) Fields.FLAGS.get(params));
     }
 
     static void remember(String path, int flags) {
@@ -81,39 +77,34 @@ public final class LoaderMips {
     }
 
     /** OnExit of FileTask_LoadImageData.call(): task is the call's own object, imageData its result (null when it threw). */
+    @Guarded(value = "guard", orElse = "false", check = true)
     public static boolean onImageExit(Object task, Object imageData) {
-        if (!guard.on) return false;
-        try {
-            String name = (String) Fields.NAME.get((zombie.asset.FileTask_LoadImageData) task);
-            Integer flags = take(name);
-            if (!(imageData instanceof ImageData image) || image.data == null) return false;
-            if (flags == null) {
-                noFlags.incrementAndGet();
-                return false;
-            }
-            java.util.ArrayList<?> frames = (java.util.ArrayList<?>) Fields.FRAMES.get(image);
-            if (!mipPath(flags) || frames != null && !frames.isEmpty()) {
-                notMipPath.incrementAndGet();
-                return false;
-            }
-            if ((flags & LIMIT_FLAGS) != 0) {
-                int max = maxSize.applyAsInt(flags);
-                if (image.getWidth() > max || image.getHeight() > max) {
-                    oversize.incrementAndGet();
-                    return false;
-                }
-            }
-            if (GpuMips.takesOver(image, flags, name)) {   // texMipsGpu: the graphics card makes the chain at the level-0 upload
-                built.incrementAndGet();
-                return true;
-            }
-            image.getMipMapData(0);   // the call generateHwId makes
-            built.incrementAndGet();
-            return true;
-        } catch (Throwable t) {
-            guard.fail(t);
+        String name = (String) Fields.NAME.get((zombie.asset.FileTask_LoadImageData) task);
+        Integer flags = take(name);
+        if (!(imageData instanceof ImageData image) || image.data == null) return false;
+        if (flags == null) {
+            noFlags.incrementAndGet();
             return false;
         }
+        java.util.ArrayList<?> frames = (java.util.ArrayList<?>) Fields.FRAMES.get(image);
+        if (!mipPath(flags) || frames != null && !frames.isEmpty()) {
+            notMipPath.incrementAndGet();
+            return false;
+        }
+        if ((flags & LIMIT_FLAGS) != 0) {
+            int max = maxSize.applyAsInt(flags);
+            if (image.getWidth() > max || image.getHeight() > max) {
+                oversize.incrementAndGet();
+                return false;
+            }
+        }
+        if (GpuMips.takesOver(image, flags, name)) {   // texMipsGpu: the graphics card makes the chain at the level-0 upload
+            built.incrementAndGet();
+            return true;
+        }
+        image.getMipMapData(0);   // the call generateHwId makes
+        built.incrementAndGet();
+        return true;
     }
 
     static String stats() {
