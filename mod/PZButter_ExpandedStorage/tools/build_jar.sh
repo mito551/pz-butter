@@ -1,9 +1,5 @@
-#!/bin/sh
-set -e
-cd "$(dirname "$0")/.."
-PZ=${PZ:-$HOME/.steam/steam/steamapps/common/ProjectZomboid}
-OUT=$(mktemp -d)
-trap 'rm -rf "$OUT"' EXIT
+#!/usr/bin/env bash
+source "$(dirname "$0")/../../../tools/addon.sh"
 mkdir -p 42/media/java/common
 javac --release 25 -proc:none -cp "$PZ/projectzomboid.jar:$PZ/ZombieBuddy.jar" -d "$OUT" $(find tools/java -name '*.java')
 cp -r tools/resources/. "$OUT"/

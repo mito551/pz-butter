@@ -1,10 +1,6 @@
-#!/bin/sh
+#!/usr/bin/env bash
+source "$(dirname "$0")/../../../tools/addon.sh"
 # Builds 42/media/java/client/XEGFix.jar from tools/java (main sources + optional test).
-set -e
-cd "$(dirname "$0")/.."
-PZ=${PZ:-/home/mitori/.local/share/Steam/steamapps/common/ProjectZomboid}
-OUT=$(mktemp -d)
-trap 'rm -rf "$OUT"' EXIT
 
 mkdir -p 42/media/java/client
 MAIN=$(find tools/java -path 'tools/java/test' -prune -o -name '*.java' -print)

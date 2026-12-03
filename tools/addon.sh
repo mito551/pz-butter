@@ -1,0 +1,14 @@
+# Plan 38 T19: the set-up every mod/PZButter_*/tools/build_jar.sh repeated. Sourced as the first line of each:
+#   source "$(dirname "$0")/../../../tools/addon.sh"
+# Gives: MOD_DIR (the add-on folder, also the working directory), PZ_GAME and PZ (the game folder), CP (game + ZombieBuddy jars),
+# SRC (tools/java), OUT and TEST_OUT (fresh temporary folders, removed on exit). Each script keeps its own build and test lines.
+set -eo pipefail   # no -u: the older scripts read "$1" with no argument given
+MOD_DIR="$(cd "$(dirname "${BASH_SOURCE[1]}")/.." && pwd)"
+PZ_GAME="${PZ_GAME:-${PZ:-$HOME/.steam/steam/steamapps/common/ProjectZomboid}}"
+PZ="$PZ_GAME"
+CP="$PZ_GAME/projectzomboid.jar:$PZ_GAME/ZombieBuddy.jar"
+SRC="$MOD_DIR/tools/java"
+OUT="$(mktemp -d)"
+TEST_OUT="$(mktemp -d)"
+trap 'rm -rf "$OUT" "$TEST_OUT"' EXIT
+cd "$MOD_DIR"
