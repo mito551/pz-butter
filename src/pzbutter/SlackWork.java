@@ -33,6 +33,7 @@ final class SlackWork {
     }
 
     static void init() {
+        FrameBudget.guard.arm();   // Plan 38 T22: the shared deadline reads this class's cap
         if (!guard.arm()) return;
         marginNs = 700 * 1000L;
     }

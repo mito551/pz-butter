@@ -275,7 +275,7 @@ public final class SquareDefer {
         int nc = 0, ci = 0, dispatched = 0;
         doneN = 0;
         while (q.depth > 0) {
-            if (!unlimited && clock.getAsLong() >= end) break;
+            if (!unlimited && (clock.getAsLong() >= end || dispatched > 0 && !FrameBudget.allows(0))) break;   // Plan 38 T22, off by default
             if (ci >= nc) {
                 if (hasPlayer) {
                     nc = q.pickN(px, py, headingX, headingY, HEADING_BONUS, cand, PICK_N);

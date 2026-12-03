@@ -163,7 +163,7 @@ public final class ZombieSpawn {
                 Item it = queue.peekFirst();
                 long now = clock.getAsLong();
                 boolean aged = now - it.ns >= maxAgeNs;
-                if (!aged && now - start >= budget) break;
+                if (!aged && (now - start >= budget || made > 0 && !FrameBudget.allows(avgCostNs))) break;   // Plan 38 T22: shared deadline, off by default
                 queue.pollFirst();
                 long t0 = clock.getAsLong();
                 creator.accept(it);

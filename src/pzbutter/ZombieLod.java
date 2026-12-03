@@ -232,6 +232,7 @@ final class ZombieLod {
         int n = grants++;
         if (effCap > 0 && !keep(added, n, effCap, band)) { capped++; return true; }
         if (budgetGuard.on && !added && (!ZombieSpawn.modelAddsAllowed() || budgetNs > 0 && adds > 0 && addNs >= budgetNs)) { deferred++; return true; }
+        if (!added && adds > 0 && !FrameBudget.allows(addNs / adds)) { deferred++; return true; }   // Plan 38 T22, off by default
         return false;
     }
 

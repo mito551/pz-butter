@@ -371,6 +371,7 @@ serverNioPool SERVER SPEEDUP
 vehicleSendMs SERVER TRADEOFF 16 150
 vehicleRemoteSmooth WORLD SPEEDUP
 slackWork FRAME TRADEOFF
+frameBudgetShared FRAME TRADEOFF needs=slackWork
 luaTickHz LUA TRADEOFF 0 240
 luaTickMaxStaleMs LUA TRADEOFF 16 10000 needs=luaTickHz
 luaTickModsCapped LUA TRADEOFF needs=luaTickHz
@@ -947,6 +948,7 @@ vehicleZoneKey SERVER SPEEDUP
         r.key("vehicleSendMs", NUM, "150", CLIENT, false, "Remote vehicles (covers SmoothRide). vehicleSendMs: driver physics send period, 16-150, 150 = stock. vehicleRemoteSmooth: buffer and draw other players' cars smoothly.");
         r.key("vehicleRemoteSmooth", FLAG, "false", CLIENT, false, "");
         r.key("slackWork", FLAG, "false", CLIENT, false, "slackWork: at a frame cap, deferred jobs (chunk hand-offs, Lua load steps) run in the parked time before the next step, one at a time while they fit.");
+        r.key("frameBudgetShared", FLAG, "false", CLIENT, false, "frameBudgetShared: with slackWork (a frame cap), chunk hand-offs, new zombie models, zombie spawns and deferred mod square handlers also stop for the frame when the next one no longer fits the time left before the cap, instead of each assuming the whole frame is theirs (each keeps its own budget too; the first of a frame always runs). Off until a frame-log A/B sets a default.");
         r.key("luaTickHz", NUM, "0", CLIENT, false, "luaTickHz: handlers of OnTick, OnPlayerUpdate and OnTickEvenPaused run at this rate when the frame rate is higher (0 = stock; 60 = about 60 Hz).");
         r.key("luaTickMaxStaleMs", NUM, "250", CLIENT, false, "luaTickMaxStaleMs: no spaced handler waits longer than this many milliseconds, whatever the frame rate.");
         r.key("luaTickModsCapped", TEXT, "", CLIENT, false, "luaTickModsCapped: comma list of mod folders whose handlers are always spaced by luaTickHz, even when cheap or when luaTickScan would keep them.");
