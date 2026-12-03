@@ -69,6 +69,11 @@ final class FastTransform implements ClassFileTransformer {
         String key = null;
         try {
             if (className == null) return null;
+            if (className.equals("zombie/characters/IsoGameCharacter") || className.equals("zombie/iso/IsoMovingObject")) {   // C-157 diagnostic: stdout, because Log may not be ready this early
+                StringBuilder sb = new StringBuilder("PZB-C157 transform " + className + " redefining=" + (redefining != null) + " thread=" + Thread.currentThread().getName() + " t=" + System.currentTimeMillis());
+                for (Rewrites.R r : Rewrites.forClass(className)) sb.append(" [").append(r.key()).append(" adds=").append(r.addsFields()).append(" enabled=").append(r.enabled()).append(']');
+                System.out.println(sb);
+            }
             ClassLoader l = loader == null ? ClassLoader.getSystemClassLoader() : loader;
             byte[] out = null;
             if (className.equals(ECS) && Settings.flag("ecsLookupFast")) { key = "ecsLookupFast"; out = ecs(bytes, l); }
