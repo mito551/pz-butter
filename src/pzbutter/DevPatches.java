@@ -96,4 +96,18 @@ public final class DevPatches {
             if (cheat == zombie.characters.CheatType.GOD_MODE) ret = true;
         }
     }
+
+    /** The recorder's scratch state stands in for the populating state on a thread that is recording (DrawRecorder). */
+    @me.zed_0xff.zombie_buddy.Patch(className = "zombie.core.sprite.SpriteRendererStates", methodName = "getPopulatingActiveState")
+    @Uses({"devBakeRecordCheck"})
+    public static class RecorderState {
+        @me.zed_0xff.zombie_buddy.Patch.OnExit(suppress = Throwable.class)
+        public static void exit(@me.zed_0xff.zombie_buddy.Patch.Return(readOnly = false) zombie.core.sprite.GenericSpriteRenderState ret) {
+            if (DrawRecorder.open.get() == 0) return;
+            try {
+                zombie.core.sprite.GenericSpriteRenderState s = DrawRecorder.state();
+                if (s != null) ret = s;
+            } catch (Throwable t) { DrawRecorder.guard.fail(t); }
+        }
+    }
 }

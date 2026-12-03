@@ -71,6 +71,7 @@ DevPatches.GodModeSet	devScene
 DevPatches.IngameEnter	devScene
 DevPatches.IngameExit	devScene
 DevPatches.KeyDown	devScene
+DevPatches.RecorderState	devBakeRecordCheck
 DevPatches.SpeedSet	devScene
 DevPatches.VehicleRemoved	devScene
 DistributionInsertPatches.AfterParse	ltpeVirtualInsertion

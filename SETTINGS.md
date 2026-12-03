@@ -580,6 +580,7 @@ These keys are declared here so the options page can show them; their code is on
 | `bootSampler` | Diagnostic. From premain until the world's first frame (at most 900 s) the main thread's stack is read every 50 ms and written to `Zomboid/pzbutter/bootstacks.out` (`tools/bootstacks.py` summarises it). Off by default. |
 | `stallProbe` | Diagnostic. A sleeper outside the game threads writes one line to `Zomboid/pzbutter/stalls.out` when a 2 ms sleep returns 50 ms or more late: how late, safepoint count/time deltas, GC collection deltas per collector, major page-fault delta and `MemAvailable`. Off by default. |
 | `devAutoContinue` | Dev. On the main menu, presses Continue once per process. Off by default. |
+| `devBakeRecordCheck` | Dev. Check for the per-thread draw recorder: runs draw units serially both ways (straight, and recorded then spliced in stock order) and logs how many draws differ. Needs a caller that supplies units. Off by default. |
 | `devScene` | Dev. `off`/`stand`/`walk`/`drive`/`ui`/`map` scene driver that writes scene.start and scene.end marks; needs a scene. `ui` cycles inventory with loot, crafting, character info and a context menu every 5 s; `map` opens the world map and pans and zooms it every 5 s. Off by default. |
 | `devSceneSettle` | Dev. `fixed` or `auto`: auto starts the scene when frame time is stable and chunks have loaded, with a 60 s timeout (default `fixed`); needs devScene. |
 | `devSceneSettleSec` | Dev. Seconds after world ready before `scene.start` (default 20); needs devScene. |

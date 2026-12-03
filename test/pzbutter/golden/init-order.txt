@@ -166,3 +166,4 @@ PathCase
 MeshFree
 LoaderMips
 TexDiskCache
+DrawRecorder
