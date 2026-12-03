@@ -39,7 +39,7 @@ public final class Training {
             boolean asked = Settings.flag("aotTraining") && Settings.flag("aotCache") && Settings.flag("jvmJson") && !Side.server();
             if (begin(asked, java.lang.management.ManagementFactory.getRuntimeMXBean().getInputArguments(), WovenJar.mode == WovenJar.Mode.DUMP,
                     zomboid, state, System.currentTimeMillis() / 1000, () -> Settings.setFromUi("aotTraining", "false")))
-                Runtime.getRuntime().addShutdownHook(new Thread(() -> restoreLatestSave(zomboid, state), "PZButter-training"));
+                Threads.onExit(() -> restoreLatestSave(zomboid, state), "PZButter-training");
         } catch (Throwable t) {
             reset();
             Log.say("aotTraining off: " + t);

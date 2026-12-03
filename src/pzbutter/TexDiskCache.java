@@ -147,8 +147,7 @@ public final class TexDiskCache {
             if (started) return;
             started = true;
             STORES.add(this);
-            Thread t = new Thread(this::readIndex, "PZButter-texcache-index");
-            t.setDaemon(true);
+            Thread t = Threads.daemon(this::readIndex, "PZButter-texcache-index");
             t.start();
         }
 

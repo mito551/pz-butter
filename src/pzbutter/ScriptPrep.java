@@ -54,8 +54,7 @@ public final class ScriptPrep {
         stop();
         used = 0;
         ExecutorService p = Executors.newFixedThreadPool(threads, r -> {
-            Thread t = new Thread(r, "pzb-script-prep");
-            t.setDaemon(true);
+            Thread t = Threads.daemon(r, "pzb-script-prep");
             return t;
         });
         pool = p;

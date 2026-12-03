@@ -280,7 +280,7 @@ final class JvmJson {
     static synchronized void init() {
         Thread before = writer;
         boolean on = Settings.flag("jvmJson");
-        Thread t = new Thread(() -> {
+        Thread t = Threads.daemon(() -> {
             try {
                 if (before != null) before.join();
                 long ram = ((com.sun.management.OperatingSystemMXBean) java.lang.management.ManagementFactory.getOperatingSystemMXBean()).getTotalMemorySize() >> 20;
@@ -300,7 +300,6 @@ final class JvmJson {
                 run(file, edits);
             } catch (Throwable t2) { Log.say("jvmJson: " + t2); }
         }, "PZButter-jvmJson");
-        t.setDaemon(true);
         writer = t;
         t.start();
     }

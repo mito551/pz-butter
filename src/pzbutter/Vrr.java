@@ -95,7 +95,7 @@ final class Vrr {
      */
     static void update(int[] monitorRect, int refreshHz) {
         if (!mode.equals("auto") || monitorRect == null || !probing.compareAndSet(false, true)) return;
-        Thread t = new Thread(() -> {
+        Thread t = Threads.daemon(() -> {
             try {
                 int[][] o = prober.get();
                 Boolean v = o == null ? null : pick(o, monitorRect[2], monitorRect[3], refreshHz);
@@ -108,7 +108,6 @@ final class Vrr {
                 probing.set(false);
             }
         }, "PZButter vrr probe");
-        t.setDaemon(true);
         t.start();
     }
 

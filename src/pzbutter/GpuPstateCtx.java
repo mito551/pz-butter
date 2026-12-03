@@ -21,11 +21,10 @@ final class GpuPstateCtx {
         AmdCtx ctx = AmdCtx.open(node);
         if (ctx == null) { guard.on = false; Log.say("gpuPstateCtx off: " + node + " cannot be opened or gives no context"); return; }
         Log.say("gpuPstateCtx on: " + node);
-        Thread t = new Thread(() -> run(ctx), "PZButter gpuPstateCtx");
-        t.setDaemon(true);
+        Thread t = Threads.daemon(() -> run(ctx), "PZButter gpuPstateCtx");
         thread = t;
         t.start();
-        Runtime.getRuntime().addShutdownHook(new Thread(ctx::close, "PZButter gpuPstateCtx close"));
+        Threads.onExit(ctx::close, "PZButter gpuPstateCtx close");
     }
 
     private static void run(AmdCtx ctx) {

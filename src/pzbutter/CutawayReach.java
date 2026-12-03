@@ -29,8 +29,7 @@ public final class CutawayReach {
         java.util.Arrays.fill(boxes, null);
         kept = 0; reachedCount = 0;
         if (on) {
-            Thread t = new Thread(CutawayReach::prefetch, "PZB CutawayMask");
-            t.setDaemon(true);
+            Thread t = Threads.daemon(CutawayReach::prefetch, "PZB CutawayMask");
             t.start();
         }
     }

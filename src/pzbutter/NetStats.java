@@ -45,8 +45,7 @@ public final class NetStats {
             prevInBytes = new long[n];
             prevOutBytes = new long[n];
             log = new LogSink(Dirs.out(side.equals("server") ? "net-server.out" : "net.out"), logLimit);
-            Thread t = new Thread(NetStats::loop, "PZButter net");
-            t.setDaemon(true);
+            Thread t = Threads.daemon(NetStats::loop, "PZButter net");
             thread = t;
             t.start();
         } catch (Throwable e) {

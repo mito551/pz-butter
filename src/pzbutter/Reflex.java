@@ -27,7 +27,7 @@ final class Reflex {
         sleepGuard.arm();
         boostGuard.arm();
         if (sleepGuard.on) { PresentLog.guard.on = true; FrameStamps.guard.on = true; }
-        if (boostGuard.on) Runtime.getRuntime().addShutdownHook(new Thread(Reflex::restoreNow, "PZButter reflexBoost restore"));
+        if (boostGuard.on) Threads.onExit(Reflex::restoreNow, "PZButter reflexBoost restore");
     }
 
     static long ewma(long prev, long sample) { return prev + (sample - prev) / 8; }
@@ -152,7 +152,7 @@ final class Reflex {
 
     private static void adaptive(Mode b) {
         BoostGate gate = new BoostGate();
-        Thread t = new Thread(() -> {
+        Thread t = Threads.daemon(() -> {
             try {
                 while (boosted && boostGuard.on) {
                     Thread.sleep(250);
@@ -166,13 +166,11 @@ final class Reflex {
                 }
             } catch (Throwable e) { boostGuard.fail(e); }
         }, "PZButter reflexBoost adaptive");
-        t.setDaemon(true);
         t.start();
     }
 
     private static void background(Runnable r) {
-        Thread t = new Thread(() -> { try { r.run(); } catch (Throwable e) { boostGuard.fail(e); } }, "PZButter reflexBoost");
-        t.setDaemon(true);
+        Thread t = Threads.daemon(() -> { try { r.run(); } catch (Throwable e) { boostGuard.fail(e); } }, "PZButter reflexBoost");
         t.start();
     }
 

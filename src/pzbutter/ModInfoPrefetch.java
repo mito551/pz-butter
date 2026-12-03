@@ -50,8 +50,7 @@ public final class ModInfoPrefetch {
         if (todo.isEmpty()) return out;
         int[] n = {0};
         ExecutorService pool = Executors.newFixedThreadPool(Math.min(width, todo.size()), r -> {
-            Thread t = new Thread(r, "PZB ModInfo-" + n[0]++);
-            t.setDaemon(true);
+            Thread t = Threads.daemon(r, "PZB ModInfo-" + n[0]++);
             return t;
         });
         try {

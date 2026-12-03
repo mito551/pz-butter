@@ -75,8 +75,7 @@ public final class BootDirs {
         end(null);
         TreeMap<String, CompletableFuture<Table>> idx = new TreeMap<>();
         ExecutorService ex = Executors.newFixedThreadPool(Math.max(1, threads), r -> {
-            Thread t = new Thread(r, "PZButter bootDirs");
-            t.setDaemon(true);
+            Thread t = Threads.daemon(r, "PZButter bootDirs");
             t.setPriority(Thread.MIN_PRIORITY);
             return t;
         });

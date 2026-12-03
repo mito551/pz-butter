@@ -58,7 +58,7 @@ final class LuaFiles {
     static void init() {
         guard.arm();
         cacheDir = zombie.Lua.LuaManager::getLuaCacheDir;
-        if (guard.on) Runtime.getRuntime().addShutdownHook(new Thread(LuaFiles::flushAll, "PZButter-luafiles"));
+        if (guard.on) Threads.onExit(LuaFiles::flushAll, "PZButter-luafiles");
     }
 
     /** The throttle is on, or text is still held from before it went off (it still has to reach the disk). */

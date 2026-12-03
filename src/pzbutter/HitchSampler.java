@@ -36,8 +36,7 @@ final class HitchSampler {
     static void init() {
         guard.arm();
         if (!guard.on) return;
-        Thread t = new Thread(HitchSampler::loop, "PZButter hitch");
-        t.setDaemon(true);
+        Thread t = Threads.daemon(HitchSampler::loop, "PZButter hitch");
         t.start();
     }
 
@@ -74,8 +73,7 @@ final class HitchSampler {
     /** serverLuaSample: the same sampler, watching the server main thread against ServerTick's tick start. */
     static void initServer(Thread watched) {
         if (watched == null) return;
-        Thread t = new Thread(() -> serverLoop(watched), "PZButter lua sample");
-        t.setDaemon(true);
+        Thread t = Threads.daemon(() -> serverLoop(watched), "PZButter lua sample");
         t.start();
     }
 

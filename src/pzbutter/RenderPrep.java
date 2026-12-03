@@ -50,8 +50,7 @@ public final class RenderPrep {
             if (failed) return false;
             if (ex == null) {
                 ex = Executors.newSingleThreadExecutor(r -> {
-                    Thread t = new Thread(r, name);
-                    t.setDaemon(true);
+                    Thread t = Threads.daemon(r, name);
                     thread = t;
                     return t;
                 });

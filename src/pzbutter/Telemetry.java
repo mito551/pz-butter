@@ -154,8 +154,7 @@ final class Telemetry {
             GpuTimer.guard.on = true;
         }
         if (level > 0) Log.say("telemetry level " + (level == 1 ? "light" : level == 2 ? "full" : "deep"));
-        worker = new Thread(Telemetry::loop, "PZ Butter telemetry");
-        worker.setDaemon(true);
+        worker = Threads.daemon(Telemetry::loop, "PZ Butter telemetry");
         worker.start();
     }
 

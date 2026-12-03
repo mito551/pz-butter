@@ -49,8 +49,7 @@ public final class BootSampler {
             }
             mark("premain");
             target = main;
-            Thread t = new Thread(BootSampler::loop, "PZButter bootSampler");
-            t.setDaemon(true);
+            Thread t = Threads.daemon(BootSampler::loop, "PZButter bootSampler");
             t.setPriority(Thread.MAX_PRIORITY);
             t.start();
         } catch (Throwable t) { guard.fail(t); stopped = true; }

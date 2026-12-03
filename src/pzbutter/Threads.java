@@ -25,4 +25,16 @@ public final class Threads {
     public static void assertRender(String who) {
         assert PresentLog.renderThread == null || render() : who + " off the render thread";
     }
+
+    /** A new, unstarted daemon thread (Plan 38 T10): the one way PZ Butter makes its background threads. Same argument order as Thread's. */
+    static Thread daemon(Runnable r, String name) {
+        Thread t = new Thread(r, name);
+        t.setDaemon(true);
+        return t;
+    }
+
+    /** A JVM exit hook on its own thread, as Runtime.addShutdownHook does it. */
+    static void onExit(Runnable r, String name) {
+        Runtime.getRuntime().addShutdownHook(new Thread(r, name));
+    }
 }

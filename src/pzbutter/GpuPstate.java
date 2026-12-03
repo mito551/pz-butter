@@ -101,12 +101,11 @@ public final class GpuPstate {
         try { currentLevel = currentLevel(Files.readString(sclk)); } catch (Throwable t) { currentLevel = 1; }
         if (currentLevel < 0) currentLevel = 1;
         lowFrames = 0;
-        thread = new Thread(GpuPstate::run, "PZButter gpuPstate");
-        thread.setDaemon(true);
+        thread = Threads.daemon(GpuPstate::run, "PZButter gpuPstate");
         thread.start();
         // shutdown hook
         try {
-            Runtime.getRuntime().addShutdownHook(new Thread(GpuPstate::restore, "PZButter gpuPstate restore"));
+            Threads.onExit(GpuPstate::restore, "PZButter gpuPstate restore");
         } catch (Throwable ignored) { }
         Log.say("gpuPstate on");
     }

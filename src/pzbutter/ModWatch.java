@@ -99,8 +99,7 @@ public final class ModWatch {
 
     private static synchronized void ensureWorker() {
         if (worker != null && worker.isAlive()) return;
-        worker = new Thread(ModWatch::loop, "PZButter modWatch");
-        worker.setDaemon(true);
+        worker = Threads.daemon(ModWatch::loop, "PZButter modWatch");
         worker.start();
     }
 

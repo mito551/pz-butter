@@ -78,7 +78,7 @@ public final class LuaOpCensus {
     private static synchronized void writeAtExit() {
         if (hooked) return;
         hooked = true;
-        Runtime.getRuntime().addShutdownHook(new Thread(LuaOpCensus::write, "PZButter luaops"));
+        Threads.onExit(LuaOpCensus::write, "PZButter luaops");
     }
 
     static byte[] rewrite(byte[] classFile, ClassLoader loader) {

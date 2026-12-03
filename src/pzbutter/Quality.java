@@ -38,7 +38,7 @@ public final class Quality {
         // Not here: this runs at premain, before Core.loadOptions() has read the player's file, so a write now lands on
         // a default Core and is overwritten. The journal is kept and applied when the world starts.
         pending = QualityJournal.readDirty(journal);
-        Runtime.getRuntime().addShutdownHook(new Thread(Quality::onMainMenu, "PZ Butter quality restore"));
+        Threads.onExit(Quality::onMainMenu, "PZ Butter quality restore");
         Log.say("qualityGovernor on: target " + targetFps + " fps, " + (viewpoint ? "Viewpoint active, blood only" : "four vanilla options")
             + (pending != null ? ", a crash left the settings reduced; they come back when a world loads" : ""));
     }

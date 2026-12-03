@@ -49,7 +49,7 @@ public final class ServerTick {
         if (on) {
             openLog(Dirs.out("ticks.out"));
             try {
-                Runtime.getRuntime().addShutdownHook(new Thread(ServerTick::stop, "PZButter tick flush"));
+                Threads.onExit(ServerTick::stop, "PZButter tick flush");
             } catch (Throwable t) { guard.fail(t); }   // already shutting down: stop() still runs on exit
         }
         if (Settings.flag("serverLuaSample")) {

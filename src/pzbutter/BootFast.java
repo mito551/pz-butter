@@ -297,11 +297,10 @@ public final class BootFast {
     static synchronized void logStatsLater() {
         if (statsScheduled) return;
         statsScheduled = true;
-        Thread t = new Thread(() -> {
+        Thread t = Threads.daemon(() -> {
             try { Thread.sleep(90_000); } catch (InterruptedException e) { return; }
             Log.say("boot caches: lua precompile " + precompileStats() + "; anim clips " + clipStats());
         }, "PZButter-boot-stats");
-        t.setDaemon(true);
         t.start();
     }
 
@@ -583,10 +582,9 @@ public final class BootFast {
         synchronized (BootFast.class) {
             if (fmodThread != null) return;
             fmodStartNs = System.nanoTime();
-            fmodThread = new Thread(() -> {
+            fmodThread = Threads.daemon(() -> {
                 try { fmod.fmod.FMODManager.instance.init(); } catch (Throwable t) { fmodFailure = t; }
             }, "PZButter-fmod-init");
-            fmodThread.setDaemon(true);
             fmodThread.start();
         }
     }
@@ -814,14 +812,13 @@ public final class BootFast {
 
     static synchronized void startAnimSets(java.util.function.Consumer<String> load) {
         if (animThread != null) return;
-        Thread t = new Thread(() -> {
+        Thread t = Threads.daemon(() -> {
             long t0 = System.nanoTime();
             for (String n : ANIM_SETS) {
                 try { load.accept(n); } catch (Throwable e) { Log.say("preload anim set " + n + ": " + e); }
             }
             Log.say("preload anim sets: " + (System.nanoTime() - t0) / 1_000_000 + " ms");
         }, "PZButter-animset-preload");
-        t.setDaemon(true);
         animThread = t;
         t.start();
     }
@@ -856,14 +853,13 @@ public final class BootFast {
 
     static synchronized void startAnimalSets(java.util.List<String> names, java.util.function.Consumer<String> load) {
         if (animalThread != null || names.isEmpty()) return;
-        Thread t = new Thread(() -> {
+        Thread t = Threads.daemon(() -> {
             long t0 = System.nanoTime();
             for (String n : names) {
                 try { load.accept(n); } catch (Throwable e) { Log.say("preload anim set " + n + ": " + e); }
             }
             Log.say("preload anim sets: animals " + names.size() + " in " + (System.nanoTime() - t0) / 1_000_000 + " ms");
         }, "PZButter-animal-animset-preload");
-        t.setDaemon(true);
         animalThread = t;
         t.start();
     }
@@ -905,8 +901,7 @@ public final class BootFast {
             try { BootProgress.begin(); } catch (Throwable e) { BootProgress.guard.fail(e); }
             pumpDone.drainPermits();
             FileKnobs.pumping = true;
-            Thread t = new Thread(BootFast::pumpLoop, "PZButter-boot-pump");
-            t.setDaemon(true);
+            Thread t = Threads.daemon(BootFast::pumpLoop, "PZButter-boot-pump");
             pumpThread = t;
             t.start();
         }

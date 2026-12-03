@@ -158,12 +158,11 @@ final class CoreIsolate {
         if (started) return;
         started = true;
         java.util.Set<Integer> done = new java.util.HashSet<>();
-        Thread t = new Thread(() -> {
+        Thread t = Threads.daemon(() -> {
             try {
                 while (guard.on) { scan(tasks, m, done, setter); Thread.sleep(500); }
             } catch (Throwable e) { guard.on = false; Log.say("coreIsolate off: " + e); }
         }, "PZButter-coreIsolate");
-        t.setDaemon(true);
         t.start();
     }
 

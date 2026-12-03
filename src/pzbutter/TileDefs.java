@@ -60,8 +60,7 @@ public final class TileDefs {
             modIds = new ArrayList<>(zombie.ZomboidFileSystem.instance.getModIDs());
             lang = language();
             modFiles = collectMods(modIds);
-            Thread t = new Thread(TileDefs::build, "PZB TileDefs");
-            t.setDaemon(true);
+            Thread t = Threads.daemon(TileDefs::build, "PZB TileDefs");
             builder = t;
             t.start();
         } catch (Throwable t) {

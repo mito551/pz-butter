@@ -160,8 +160,7 @@ public final class ZbsKeys {
     static void prefetch(Collection<Object> sids) {
         if (!par.on || sids.isEmpty()) return;
         ExecutorService ex = Executors.newFixedThreadPool(Math.min(POOL, sids.size()), r -> {
-            Thread t = new Thread(r, "PZButter zbsFetch");
-            t.setDaemon(true);
+            Thread t = Threads.daemon(r, "PZButter zbsFetch");
             return t;
         });
         for (Object sid : sids) {

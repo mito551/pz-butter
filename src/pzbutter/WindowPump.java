@@ -40,8 +40,7 @@ public final class WindowPump {
     }
 
     static void start() {
-        Thread t = new Thread(WindowPump::daemon, "pzbutter-windowPump");
-        t.setDaemon(true);
+        Thread t = Threads.daemon(WindowPump::daemon, "pzbutter-windowPump");
         t.setPriority(Thread.MIN_PRIORITY);
         LAUNCH.accept(t);
         pump = t;

@@ -179,7 +179,7 @@ public final class MemoryCare {
     /** Menu and world-load cleanups collect twice, 300 ms apart; the watchdog once. */
     private static void collect(String why, boolean watchdog) {
         collecting = true;
-        Thread t = new Thread(() -> {
+        Thread t = Threads.daemon(() -> {
             try {
                 var mem = ManagementFactory.getMemoryMXBean();
                 long before = mem.getHeapMemoryUsage().getCommitted() >> 20, start = System.nanoTime();
@@ -192,7 +192,6 @@ public final class MemoryCare {
             } catch (Throwable e) { gcGuard.fail(e); }
             finally { collecting = false; }
         }, "PZ Butter forced GC");
-        t.setDaemon(true);
         t.start();
     }
 }

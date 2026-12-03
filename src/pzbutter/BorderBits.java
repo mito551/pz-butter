@@ -299,8 +299,7 @@ public final class BorderBits {
 
     private static ExecutorService executor() {
         if (worker == null) worker = Executors.newSingleThreadExecutor(r -> {
-            Thread t = new Thread(r, "PZButter-border-bits");
-            t.setDaemon(true);
+            Thread t = Threads.daemon(r, "PZButter-border-bits");
             return t;
         });
         return worker;

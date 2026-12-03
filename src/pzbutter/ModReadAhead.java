@@ -45,8 +45,7 @@ public final class ModReadAhead {
         try {
             if (budget.get() >= BUDGET) return;
             if (!warmed.add(dir.getPath())) return;
-            Thread t = new Thread(() -> warmDir(dir), "pzbutter-modReadAhead");
-            t.setDaemon(true);
+            Thread t = Threads.daemon(() -> warmDir(dir), "pzbutter-modReadAhead");
             t.setPriority(Thread.MIN_PRIORITY);
             LAUNCH.accept(t);
         } catch (Throwable t) { guard.fail(t); }

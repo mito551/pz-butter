@@ -64,7 +64,7 @@ public final class CacheDir {
     /** Runs a task on the writer thread, after the writes queued before it. */
     static synchronized void queueTask(Runnable task) {
         if (writer == null) {
-            writer = new Thread(() -> {
+            writer = Threads.daemon(() -> {
                 for (;;) {
                     try {
                         TASKS.take().run();
@@ -75,7 +75,6 @@ public final class CacheDir {
                     }
                 }
             }, "PZButter-cache-writer");
-            writer.setDaemon(true);
             writer.start();
         }
         TASKS.add(task);

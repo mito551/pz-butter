@@ -126,7 +126,7 @@ public final class JitGovernor {
         Set<Integer> done = new java.util.HashSet<>();
         Log.say("jitMode: c2idle set " + idleNew(tasks, done, setIdle) + " C2 threads");
         // ponytail: rescans stop after 10 minutes; a C2 thread the JVM starts later keeps normal priority
-        Thread t = new Thread(() -> {
+        Thread t = Threads.daemon(() -> {
             try {
                 for (int i = 0; i < RESCANS; i++) {
                     Thread.sleep(RESCAN_MS);
@@ -135,7 +135,6 @@ public final class JitGovernor {
                 }
             } catch (Throwable e) { Log.say("jitMode: c2idle rescan: " + e); }
         }, "PZButter-c2idle");
-        t.setDaemon(true);
         t.start();
     }
 }
