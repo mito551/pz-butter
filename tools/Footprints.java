@@ -35,7 +35,7 @@ import java.util.jar.JarFile;
  * Reads/writes are "owner.field"; "[]" is a store into some array. A call is followed: static/special exactly, virtual and
  * interface into every implementation in the jar when there are at most MAX_TARGETS, to MAX_DEPTH. UNKNOWN (may touch
  * anything): a native method, reflection, Lua (se/krka/kahlua), too many targets, depth exceeded, a method not found.
- * Calls into the JDK are listed, not followed; java/lang/{String,Math,StringBuilder,Integer,Long,Float,Double,Boolean,
+ * Calls into the JDK and Trove (gnu/trove) are listed, not followed; java/lang/{String,Math,StringBuilder,Integer,Long,Float,Double,Boolean,
  * Objects} are treated as pure.
  */
 public final class Footprints {
@@ -107,15 +107,25 @@ public final class Footprints {
         if (done != null) return done;
         Fp fp = new Fp();
         if (cls.startsWith("se/krka/kahlua")) { fp.why.add("lua"); return fp; }
-        if (!bytes.containsKey(cls)) {
+        if (!bytes.containsKey(cls) || cls.startsWith("gnu/trove/")) {   // the JDK, another jar, or a bundled collection library: listed, not followed
             if (!PURE.contains(cls)) fp.external.add(cls + "." + name);
             return fp;
         }
         if (depth > MAX_DEPTH) { fp.why.add("depth"); return fp; }
         if (!stack.add(key)) return fp;   // recursion: the outer visit collects the rest
-        MethodModel m = find(cls, name, desc);
-        if (m == null) fp.why.add("not found " + key);
-        else if (m.flags().has(AccessFlag.NATIVE)) fp.why.add("native " + key);
+        String decl = declaring(cls, name, desc);
+        MethodModel m = decl == null ? null : find(decl, name, desc);
+        if (m == null) {
+            String top = cls;   // inherited from a class outside the jar (a JDK superclass): an external call, listed
+            while (superOf.containsKey(top) && bytes.containsKey(superOf.get(top))) top = superOf.get(top);
+            if (superOf.containsKey(top) && !bytes.containsKey(superOf.get(top))) fp.external.add(superOf.get(top) + "." + name);
+            else fp.why.add("not found " + key);
+        }
+        else if (m.flags().has(AccessFlag.NATIVE)) {
+            // OpenGL, OpenAL and FMOD bindings do not write Java fields; the game's own natives (lighting JNI) may: unknown
+            if (decl.startsWith("org/lwjgl/") || decl.startsWith("fmod/")) fp.external.add(decl + "." + name);
+            else fp.why.add("native " + key);
+        }
         else if (m.flags().has(AccessFlag.ABSTRACT)) { /* reached only through implementations */ }
         else m.code().ifPresent(code -> walk((CodeModel) code, fp, depth, stack));
         stack.remove(key);
