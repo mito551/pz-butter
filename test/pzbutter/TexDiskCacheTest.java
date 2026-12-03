@@ -282,7 +282,9 @@ final class TexDiskCacheTest {
             texCompressEntryNotPrepared();
             mipUploadOfRawKeyNotReadBack();
             level0MismatchKeepsRestStock();
+            skipDecode();
         } finally {
+            TexDiskCache.setReplayCheckedForTest(false);
             TexDiskCache.endUpload();
             TexDiskCache.driverStore = was;
             TexCompress.resetForTest();
@@ -436,5 +438,112 @@ final class TexDiskCacheTest {
         var level = img.getData();
         level.getBuffer().put(0, random(level.width * level.height * 4, 31).array());
         return img;
+    }
+
+    // ---- texCompressSkipDecode ----
+
+    static void skipDecode() throws Exception {
+        boolean was = TexDiskCache.skipGuard.on;
+        TexDiskCache.skipGuard.on = true;
+        try {
+            srcKeyChangesWithBytes();
+            truncatedEntryMisses();
+            stubReplaysCachedLevels();
+            stubRefusedWhenNothingFits();
+            stubOnlyForPackPages();
+            skipDecodeOffIsStock();
+        } finally {
+            TexDiskCache.skipGuard.on = was;
+        }
+    }
+
+    static void srcKeyChangesWithBytes() {
+        byte[] a = new byte[4096];
+        new java.util.Random(7).nextBytes(a);
+        byte[] b = a.clone();
+        b[1000] ^= 1;
+        long k = TexDiskCache.srcKey(ByteBuffer.wrap(a), "p/x");
+        assert k == TexDiskCache.srcKey(ByteBuffer.wrap(a.clone()), "p/x") : "same bytes and name, same key";
+        assert k != TexDiskCache.srcKey(ByteBuffer.wrap(b), "p/x") : "one changed byte";
+        assert k != TexDiskCache.srcKey(ByteBuffer.wrap(a), "p/y") : "another name";
+    }
+
+    private static TexDiskCache.SrcMeta metaOf(zombie.core.textures.ImageData img, boolean mips, int levels) {
+        Key[] keys = new Key[levels];
+        for (int i = 0; i < levels; i++) keys[i] = keyOf(img, i);
+        return new TexDiskCache.SrcMeta(mips, img.getWidth(), img.getHeight(), img.isSolid(), keys);
+    }
+
+    static void truncatedEntryMisses() throws Exception {
+        Store s = driverStore(tmp(), "A");
+        var img = mipImage();
+        var meta = metaOf(img, true, img.getMipMapCount());
+        byte[] file = TexDiskCache.srcBytes(s, meta);
+        var back = TexDiskCache.parseSrc(file, "A");
+        assert back != null && back.mips() && back.width() == meta.width() && back.keys().length == meta.keys().length && back.keys()[0].equals(meta.keys()[0]);
+        assert TexDiskCache.parseSrc(java.util.Arrays.copyOf(file, file.length - 1), "A") == null : "a level file one byte short";
+        byte[] flipped = file.clone();
+        flipped[flipped.length / 2] ^= 1;
+        assert TexDiskCache.parseSrc(flipped, "A") == null : "a flipped byte fails the check";
+        assert TexDiskCache.parseSrc(file, "B") == null : "another driver";
+        s.putSide(TexDiskCache.srcFileName(5L), file);
+        flush();
+        assert TexDiskCache.readSrc(s, 5L) != null && TexDiskCache.readSrc(s, 6L) == null : "a miss falls back to the decode";
+    }
+
+    static void stubReplaysCachedLevels() throws Exception {
+        Store s = TexDiskCache.driverStore = driverStore(tmp(), "A");
+        var img = mipImage();
+        int levels = img.getMipMapCount();
+        var meta = metaOf(img, true, levels);
+        for (int i = 0; i < levels; i++) s.put(meta.keys()[i], 0x83F1, random(16, 300 + i));
+        flush();
+        TexDiskCache.setReplayCheckedForTest(true);
+        var stub = TexDiskCache.makeStub(meta, 4 | 64, "p/x");
+        assert stub != null && TexDiskCache.isStub(stub) && stub.getMipMapCount() == levels : "the stub has the real level count";
+        assert stub.getWidthHW() == img.getWidthHW() && stub.getHeightHW() == img.getHeightHW();
+        FakeGl gl = new FakeGl();
+        TexCompress.gl = gl;
+        TexDiskCache.onGenerateEnterForTest(stub, true, levels);
+        for (int i = 0; i < levels; i++) upload(stub, i);
+        TexDiskCache.endUpload();
+        assert gl.stock == 0 && gl.uploaded.size() == levels : "every level is the cached block, none stock: " + gl.stock;
+        for (int i = 0; i < levels; i++) assert gl.uploaded.get(i).equals(random(16, 300 + i)) : "level " + i;
+        TexDiskCache.prepare(stub, true);
+        assert TexDiskCache.isStub(stub) : "prepare leaves a stub alone";
+    }
+
+    static void stubRefusedWhenNothingFits() throws Exception {
+        Store s = TexDiskCache.driverStore = driverStore(tmp(), "A");
+        var img = mipImage();
+        int levels = img.getMipMapCount();
+        var meta = metaOf(img, true, levels);
+        for (int i = 0; i < levels - 1; i++) s.put(meta.keys()[i], 0x83F1, random(16, 400 + i));   // the last level is missing
+        flush();
+        TexDiskCache.setReplayCheckedForTest(true);
+        assert TexDiskCache.makeStub(meta, 4 | 64, "p/x") == null : "a missing level is a miss";
+        s.put(meta.keys()[levels - 1], 0x83F1, random(16, 499));
+        flush();
+        assert TexDiskCache.makeStub(meta, 4 | 64 | 128, "p/x") == null : "a size-limited upload reads the pixels";
+        assert TexDiskCache.makeStub(meta, 4, "p/x") == null : "the meta was for the mip path";
+        TexDiskCache.setReplayCheckedForTest(false);
+        assert TexDiskCache.makeStub(meta, 4 | 64, "p/x") == null : "not before the first cached upload was checked";
+        TexDiskCache.setReplayCheckedForTest(true);
+        assert TexDiskCache.makeStub(meta, 4 | 64, "p/x") != null : "all there: a stub";
+    }
+
+    static void stubOnlyForPackPages() {
+        for (Class<?> c : LoadPatches.class.getDeclaredClasses()) {
+            var patch = c.getAnnotation(me.zed_0xff.zombie_buddy.Patch.class);
+            if (patch == null) continue;
+            var uses = c.getAnnotation(Uses.class);
+            if (uses != null && java.util.Arrays.asList(uses.value()).contains("texCompressSkipDecode"))
+                assert patch.className().equals("zombie.asset.FileTask_LoadPackImage") : "the image-file path never stubs: " + patch.className();
+        }
+    }
+
+    static void skipDecodeOffIsStock() {
+        TexDiskCache.skipGuard.on = false;
+        assert TexDiskCache.onPackEnter(new Object()) == null : "off: no stub, no read";
     }
 }

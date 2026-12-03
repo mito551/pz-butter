@@ -156,6 +156,7 @@ public final class TexCompress {
 
     /** OnExit of FileTask_LoadPackImage.call(): task carries pack flags; ret is the ImageData. */
     public static void onPackImageExit(Object task, Object ret) {
+        if (TexDiskCache.isStub(ret)) return;   // texCompressSkipDecode's stand-in holds no pixels
         int flags = reflectFlags(task);
         if (yields(ret, flags, packName(task))) return;
         if (wouldCompressPack(flags)) encode(ret, packMips(flags));
@@ -164,6 +165,7 @@ public final class TexCompress {
 
     /** The same exit, for texCompressDiskCache's driver store: only a pack page with the compression flag is uploaded compressed. */
     public static void onPackDecoded(Object task, Object ret) {
+        if (TexDiskCache.isStub(ret)) return;
         int flags = reflectFlags(task);
         if ((flags & 4) != 0 && !yields(ret, flags, packName(task))) TexDiskCache.prepare(ret, packMips(flags));
     }
@@ -187,7 +189,7 @@ public final class TexCompress {
 
     private static final java.util.concurrent.ConcurrentHashMap<String, java.lang.reflect.Field> NAMES = new java.util.concurrent.ConcurrentHashMap<>();
 
-    private static String text(Object task, String field) {
+    static String text(Object task, String field) {
         if (task == null) return null;
         try {
             java.lang.reflect.Field f = NAMES.get(task.getClass().getName() + "." + field);
@@ -214,7 +216,7 @@ public final class TexCompress {
         encode(ret, mips);
     }
 
-    private static int reflectFlags(Object task) {
+    static int reflectFlags(Object task) {
         if (task == null) return 0;
         if (!flagsBound) { flagsH = Game.field(zombie.asset.FileTask_LoadPackImage.class, "flags", int.class); flagsBound = true; }
         if (flagsH == null || !(task instanceof zombie.asset.FileTask_LoadPackImage)) return 0;
