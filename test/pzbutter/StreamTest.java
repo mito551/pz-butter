@@ -188,10 +188,13 @@ final class StreamTest {
         f.delete();
         Settings.load(f);
         java.util.Set<String> on = new java.util.TreeSet<>();
-        for (Keys.Key k : Keys.BY_NAME.values())   // the file's values as Settings resolves them (most keys have no line: Plan 38 T7)
-            if (k.type() == Keys.Type.FLAG && "true".equals(Settings.raw(k.name()))) on.add(k.name());
+        try {   // the written file: every visible flag line reads true exactly when the key is on by default (Plan 38 T7: only visible keys get a line)
+            for (String line : java.nio.file.Files.readAllLines(f.toPath()))
+                if (!line.startsWith("#") && line.endsWith("=true")) on.add(line.substring(0, line.length() - 5));
+        } catch (java.io.IOException e) { throw new RuntimeException(e); }
         on.remove("enabled");   // the master switch is not a feature flag
         java.util.Set<String> set = new java.util.TreeSet<>(Settings.ON_BY_DEFAULT);
+        set.removeIf(k -> !Keys.visible(Keys.BY_NAME.get(k)));
         assert on.equals(set) : "DEFAULTS =true " + on + " vs ON_BY_DEFAULT " + set;
     }
 

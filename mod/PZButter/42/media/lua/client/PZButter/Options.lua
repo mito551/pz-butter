@@ -9,6 +9,7 @@ if not api or not PZButter or not PZButter.setting or not PZButter.setFromUi or 
 -- The name each tick box shows, and what it does. The default is added from Java (settingDefault), so it stays correct.
 local TEXT = {
 	borderlessFullscreen = { "Borderless window as true fullscreen", "The borderless window becomes a fullscreen window at the desktop mode (auto: with VRR)." },
+	-- not a page row today (a parameter of audioLimiter, set in overrides); options_text_test uses it for the negative-range number box
 	audioLimiterCeilingDb = { "Audio Limiter Ceiling (dB)", "The highest level the limiter lets through, in dB (-12 to 0; -2 leaves some headroom)." },
 	vrr = { "Variable refresh rate (G-Sync or FreeSync)", "Variable refresh (auto: detected from the display driver)." },
 	fogMaskCache = { "Remember where fog lies", "Which squares the heavy fog covers is kept per chunk level instead of looked up every frame. After a wall or roof change the fog can lag a little." },
@@ -174,7 +175,7 @@ opts:addDescription(" <SIZE:large> <RGB:1,0.15,0.15> WARNING: READ BEFORE USING 
 	.. "1. Before you remove PZ Butter or ZombieBuddy with wovenJar on, turn wovenJar off and start the game once. "
 	.. "Otherwise the game will not start. If that happens, delete Zomboid/pzbutter/woven/woven.jar or let Steam verify the game files. <LINE> "
 	.. "2. aotUnsigned starts the game without the game's signature, and the game then reports its jar as unverified. "
-	.. "To join servers with the stock game jar, untick it below and restart the game. <LINE> <RGB:1,1,1> <SIZE:medium> ")
+	.. "To join servers with the stock game jar, write -aotUnsigned into the overrides line of Zomboid/PZButter.properties and restart the game. <LINE> <RGB:1,1,1> <SIZE:medium> ")
 for _, row in ipairs(rows) do
 	local key = row.key
 	if row.kind == "title" then

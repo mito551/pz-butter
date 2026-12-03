@@ -43,5 +43,13 @@ final class KeysMetaTest {
             assert lua.contains("\n\t" + f[1] + " = { \"") : "no page name for " + f[1];
         }
         assert onPage < 100 : "page rows: " + onPage;
+        // the page shows the master switch, the group switches and trade-off parents only: no dev, diagnostic or parameter key
+        java.util.Set<String> page = new java.util.HashSet<>();
+        for (String row : Keys.pageRows().split("\n")) { String[] f = row.split("\t"); if (!f[0].equals("title")) page.add(f[1]); }
+        for (Keys.Key k : Keys.BY_NAME.values()) {
+            boolean want = k.name().equals("enabled") || k.name().endsWith("Features") && k.kind() == Keys.Kind.TOP
+                || Keys.visible(k) && k.kind() == Keys.Kind.TRADEOFF && k.type() != Keys.Type.TEXT;
+            assert page.contains(k.name()) == want : k.name() + (want ? " missing from" : " should not be on") + " the page";
+        }
     }
 }

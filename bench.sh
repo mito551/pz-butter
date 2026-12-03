@@ -14,14 +14,17 @@ trap 'rm -rf "$O"' EXIT
 mapfile -t SRC < <(find "$R/src" -name '*.java')
 if [[ "${2:-}" == globals ]]; then   # Plan 29: standalone (DeliveryBench does not compile on every branch)
     "$JDK/bin/javac" --release 25 -cp "$CP" -d "$O" "${SRC[@]}" "$HERE"/bench/pzbutter/LuaGlobalsBench.java
+    "$JDK/bin/java" "$HERE/tools/GuardWeave.java" "$CP" "$O" >/dev/null   # bench what ships: @Guarded methods woven (Plan 38b D2)
     "$JDK/bin/java" -cp "$O:$CP" pzbutter.LuaGlobalsBench; exit
 fi
 if [[ "${2:-}" == roomsquares || "${2:-}" == windgate ]]; then   # Plan 32: standalone benches
     B=RoomSquaresBench; [[ "$2" == windgate ]] && B=WindGateBench
     "$JDK/bin/javac" --release 25 -nowarn -cp "$CP" -d "$O" "${SRC[@]}" "$HERE"/bench/pzbutter/$B.java
+    "$JDK/bin/java" "$HERE/tools/GuardWeave.java" "$CP" "$O" >/dev/null   # bench what ships: @Guarded methods woven (Plan 38b D2)
     "$JDK/bin/java" -cp "$O:$CP" pzbutter.$B; exit
 fi
 "$JDK/bin/javac" --release 25 -cp "$CP" -d "$O" "${SRC[@]}" "$HERE"/bench/pzbutter/*.java
+"$JDK/bin/java" "$HERE/tools/GuardWeave.java" "$CP" "$O" >/dev/null   # bench what ships: @Guarded methods woven (Plan 38b D2)
 if [[ "${2:-}" == ecs ]]; then "$JDK/bin/java" -cp "$O:$CP" pzbutter.EcsBench
 elif [[ -n "${2:-}" ]]; then "$JDK/bin/java" -cp "$O:$CP" pzbutter.DeliveryBench "$2"
 else "$JDK/bin/java" -cp "$O:$CP" pzbutter.FrameBench; fi

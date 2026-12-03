@@ -35,6 +35,8 @@ import java.util.jar.JarFile;
  * Reads/writes are "owner.field"; "[]" is a store into some array. A call is followed: static/special exactly, virtual and
  * interface into every implementation in the jar when there are at most MAX_TARGETS, to MAX_DEPTH. UNKNOWN (may touch
  * anything): a native method, reflection, Lua (se/krka/kahlua), too many targets, depth exceeded, a method not found.
+ * A known footprint can still change game state through an external call (ArrayList.add or a Trove put on a game field): a
+ * consumer that relies on writes (memo invalidation) must count every listed external call as a possible write to its receiver.
  * Calls into the JDK and Trove (gnu/trove) are listed, not followed; java/lang/{String,Math,StringBuilder,Integer,Long,Float,Double,Boolean,
  * Objects} are treated as pure.
  */

@@ -60,10 +60,18 @@ public final class GuardWeave {
                     if (ce instanceof MethodModel mm && spec(mm) != null) {
                         Spec sp = spec(mm);
                         try {
+                            if (mm.code().isEmpty()) throw new IllegalStateException("abstract or native: nothing to weave");
                             Target t = target(cm, sp.guard());
+                            checkField(cf, cl, cm, t.owner(), t.field(), GUARD, "guard");
+                            checkOrElse(cm, mm.methodTypeSymbol().returnType(), sp.orElse());
                             cb.withMethod(mm.methodName(), mm.methodType(), mm.flags().flagsMask(), mb -> {
                                 for (MethodElement me : mm) {
                                     if (me instanceof CodeModel code) mb.withCode(c -> weave(c, code, cm, mm, t, sp));
+                                    else if (me instanceof RuntimeInvisibleAnnotationsAttribute ra) {
+                                        // drop @Guarded once woven: a second run leaves the method alone
+                                        List<Annotation> rest = ra.annotations().stream().filter(x -> !x.className().stringValue().equals(ANN)).toList();
+                                        if (!rest.isEmpty()) mb.with(RuntimeInvisibleAnnotationsAttribute.of(rest));
+                                    }
                                     else mb.with(me);
                                 }
                             });
@@ -104,6 +112,37 @@ public final class GuardWeave {
     }
 
     record Target(ClassDesc owner, String field) {}
+
+    /** The named field must exist on owner, be static and have the given type: javac cannot see the annotation's strings. */
+    static void checkField(ClassFile cf, ClassLoader cl, ClassModel self, ClassDesc owner, String name, ClassDesc type, String what) {
+        ClassModel m = owner.equals(self.thisClass().asSymbol()) ? self : null;
+        if (m == null) {
+            String res = owner.descriptorString().substring(1, owner.descriptorString().length() - 1) + ".class";
+            try (var in = cl.getResourceAsStream(res)) {
+                if (in == null) throw new IllegalStateException(what + " class not found: " + res);
+                m = cf.parse(in.readAllBytes());
+            } catch (IOException e) { throw new IllegalStateException(e); }
+        }
+        for (FieldModel f : m.fields())
+            if (f.fieldName().stringValue().equals(name)) {
+                if (!f.flags().has(java.lang.reflect.AccessFlag.STATIC)) throw new IllegalStateException(what + " " + name + " is not static");
+                if (!f.fieldTypeSymbol().equals(type)) throw new IllegalStateException(what + " " + name + " is " + f.fieldTypeSymbol().displayName() + ", not " + type.displayName());
+                return;
+            }
+        throw new IllegalStateException(what + " field " + owner.displayName() + "." + name + " does not exist");
+    }
+
+    /** A named orElse must be a static field of this class whose type is the method's return type. */
+    static void checkOrElse(ClassModel cm, ClassDesc rt, String v) {
+        if (v.isEmpty() || v.equals("null") || v.equals("true") || v.equals("false") || v.matches("-?\\d+")) return;
+        for (FieldModel f : cm.fields())
+            if (f.fieldName().stringValue().equals(v)) {
+                if (!f.flags().has(java.lang.reflect.AccessFlag.STATIC)) throw new IllegalStateException("orElse " + v + " is not static");
+                if (!f.fieldTypeSymbol().equals(rt)) throw new IllegalStateException("orElse " + v + " is " + f.fieldTypeSymbol().displayName() + ", the method returns " + rt.displayName());
+                return;
+            }
+        throw new IllegalStateException("orElse " + v + ": no such field in " + cm.thisClass().asInternalName());
+    }
 
     /** "guard" (this class) or "A.guard" / "A.B.guard" (pzbutter.A, pzbutter.A$B). */
     static Target target(ClassModel cm, String g) {

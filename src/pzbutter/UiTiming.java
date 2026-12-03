@@ -144,9 +144,9 @@ final class UiTiming {
     }
 
     private static void windowDone(long now) {
-        long e = window.due(now);
+        long e = window.ready(now);
         if (e == Window.FIRST) { uiNs = 0; frames = 0; }
-        else if (e >= 0) report(e);
+        else if (e >= 0) { report(e); window.restart(now); }   // after the report, as before: a throw is retried
     }
 
     private static void report(long elapsedNs) {

@@ -105,16 +105,10 @@ public final class Settings {
             clearMemo();
             props = new Properties();
             resolved = java.util.Map.of();
-            loadedFile = null;
             Log.say("settings failed, all features off: " + t);
         }
     }
 
-    /**
-     * Brings the file up to the current template: every known key with its comment and the user's value (or the
-     * default), then any keys this version doesn't know, as they were. A one-time .bak keeps the original.
-     * Nothing is written when the file is already current. A failure here leaves the file and the loaded values alone.
-     */
     /** Keys whose default changed in revision N: a file older than N loses its stored value once. */
     static final java.util.Map<Integer, java.util.List<String>> DEFAULT_RESETS = java.util.Map.of(1, java.util.List.of("reflexSleep"),
         2, java.util.List.of("zombieAnimDistantSkip", "zombieBoneSkipOffscreen"));   // 2026-11-19: on by mistake while inert; off until measured
@@ -144,14 +138,29 @@ public final class Settings {
             Keys.Key k = Keys.BY_NAME.get(n);
             if (k == null || n.equals("overrides") || Keys.visible(k)) continue;
             String v = p.getProperty(n).trim();
+            if (v.chars().anyMatch(Character::isWhitespace)) continue;   // an overrides token cannot hold a space: the line stays
             p.remove(n);
             if (v.equals(k.dflt())) ov.remove(n);
             else ov.put(n, v);
             changed = true;
         }
+        // a visible key belongs on its own line: an overrides token for it moves there (its own line, if any, is newer and wins)
+        for (String n : java.util.List.copyOf(ov.keySet())) {
+            Keys.Key k = Keys.BY_NAME.get(n);
+            if (k == null || !Keys.visible(k)) continue;
+            String v = ov.remove(n);
+            if (!p.containsKey(n)) p.setProperty(n, v);
+            changed = true;
+        }
         if (changed || p.containsKey("overrides")) p.setProperty("overrides", Overrides.render(ov));
     }
 
+    /**
+     * Brings the file up to the current template (render): every visible key with its comment and the user's value (or the
+     * default), the overrides line, then add-on lines and values with a space; other unknown lines are dropped. A one-time
+     * .bak keeps the original. Nothing is written when the file is already current. A failure leaves the file and the
+     * loaded values alone.
+     */
     static void upgrade(File f, Properties p) {
         try {
             String text = render(p);
@@ -177,7 +186,19 @@ public final class Settings {
             String v = p.getProperty(key);
             b.append(v != null ? entry(key, v) : line).append('\n');
         }
-        return b.toString();   // lines no key knows are dropped (Plan 38: backwards compatibility is not a goal)
+        // kept as lines: add-on ids (a dot in the name, such as sm.<id>, read by the add-ons themselves) and settings whose value
+        // has a space (an overrides token cannot hold one); any other line no key knows is dropped (Plan 38: no backwards compatibility)
+        java.util.List<String> extra = new java.util.ArrayList<>();
+        for (String k : p.stringPropertyNames()) {
+            Keys.Key key = Keys.BY_NAME.get(k);
+            if (k.contains(".") || key != null && !Keys.visible(key) && !k.equals("overrides")) extra.add(k);
+        }
+        if (!extra.isEmpty()) {
+            java.util.Collections.sort(extra);
+            b.append("#\n# Add-on settings and values with a space (kept as written):\n");
+            for (String k : extra) b.append(entry(k, p.getProperty(k))).append('\n');
+        }
+        return b.toString();
     }
 
     /** key=value escaped the way Properties.store writes it. Plain keys and values need no escaping and skip the store call. */
@@ -278,14 +299,18 @@ public final class Settings {
         String training = Training.overlay(key);   // aotTraining's run, in memory only
         if (training != null) return training;
         Properties p = props;
-        String profile = p.getProperty("modProfile");
+        String profile = resolved.get("modProfile");   // modsFeatures=false puts the profile back to stock too
         if (profile != null) {
             java.util.Map<String, String> m = switch (profile.trim().toLowerCase(Locale.ROOT)) {
                 case "performance" -> PERFORMANCE;
                 case "compatibility" -> COMPATIBILITY;
                 default -> null;
             };
-            if (m != null && m.containsKey(key)) return m.get(key);
+            if (m != null && m.containsKey(key)) {
+                Keys.Key k = Keys.BY_NAME.get(key);
+                String sw = k == null ? null : Overrides.groupSwitch(k.group());
+                if (sw == null || bool(resolved.get(sw), true)) return m.get(key);   // a group switched off keeps its stock value
+            }
         }
         String v = resolved.get(key);
         return v != null ? v : p.getProperty(key);   // ids outside the registry (mod:...) read the file as before

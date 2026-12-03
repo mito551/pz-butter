@@ -7,4 +7,5 @@ R="$(cd "$1" && pwd)"; CP="$PZ_GAME/projectzomboid.jar:$PZ_GAME/ZombieBuddy.jar"
 mapfile -t SRC < <(find "$R/src" -name '*.java')
 case "$2" in slack) B=SlackWorkBench;; tick) B=LuaTickBench;; esac
 "$JDK/bin/javac" --release 25 -nowarn -cp "$CP" -d "$O" "${SRC[@]}" "$R/bench/pzbutter/$B.java" 2>&1 | grep -v "^Note\|warning\|Unsafe\|\^" || true
+"$JDK/bin/java" "$(dirname "$0")/../tools/GuardWeave.java" "$CP" "$O" >/dev/null   # bench what ships: @Guarded methods woven (Plan 38b D2)
 "$JDK/bin/java" -cp "$O:$CP" pzbutter.$B

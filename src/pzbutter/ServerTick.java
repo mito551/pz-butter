@@ -135,7 +135,7 @@ public final class ServerTick {
     private static void minute(long tickNs) {
         long now = System.currentTimeMillis();
         if (windowN < WINDOW) window[windowN++] = Math.round(tickNs / 1e6);
-        if (minute.due(now) < 0) return;
+        if (minute.ready(now) < 0) return;
         if (windowN > 0) {
             long[] a = java.util.Arrays.copyOf(window, windowN);
             java.util.Arrays.sort(a);
@@ -144,6 +144,7 @@ public final class ServerTick {
             System.out.println("serverTick: " + a.length + " " + p50 + " " + p99 + " " + a[a.length - 1]);
         }
         windowN = 0;
+        minute.restart(now);
     }
 
     /** Flush and close; safe to call twice and from a shutdown hook. */

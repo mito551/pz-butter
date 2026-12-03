@@ -23,5 +23,13 @@ final class Window {
         return e;
     }
 
+    /** Like due, but the window stays open: the caller restarts it after its report, so a report that throws is tried again next call. */
+    long ready(long now) {
+        if (!started) { started = true; start = now; return FIRST; }
+        return now - start < period ? NOT_DUE : now - start;
+    }
+
+    void restart(long now) { start = now; }
+
     void reset() { started = false; start = 0; }
 }

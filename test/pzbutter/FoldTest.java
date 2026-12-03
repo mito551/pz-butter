@@ -31,6 +31,15 @@ final class FoldTest {
         assert Settings.flag("cutawayFast") && Settings.num("bakeFrameBudget") == 5;
         Settings.load(f);
         assert once.equals(Files.readString(f.toPath(), java.nio.charset.StandardCharsets.ISO_8859_1));
+        // add-on ids (sm.<id>) and values with a space stay lines; a visible key's overrides token moves to its line (review 2026-12-03)
+        File g = SelfTest.write("enabled=true\nsm.ArmorFix=false\ndevNewSave=My World\noverrides=-treesInChunkTexture +cutawayFast\nnoSuchKey=1\n");
+        Settings.load(g);
+        String t = Files.readString(g.toPath(), java.nio.charset.StandardCharsets.ISO_8859_1);
+        assert t.contains("\nsm.ArmorFix=false\n") && t.contains("\ndevNewSave=My World\n") && !t.contains("noSuchKey") : t;
+        assert t.contains("\ntreesInChunkTexture=false\n") && t.contains("\noverrides=+cutawayFast\n") : t;
+        assert Settings.text("devNewSave").equals("My World") && Settings.flag("cutawayFast");
+        Settings.load(g);
+        assert t.equals(Files.readString(g.toPath(), java.nio.charset.StandardCharsets.ISO_8859_1)) : "second load rewrites nothing";
         Settings.load(SelfTest.write("enabled=true\n"));
         System.out.println("[FoldTest] ok");
     }

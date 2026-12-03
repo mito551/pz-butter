@@ -4,7 +4,7 @@ frameLog	diag	frameLog=true		diagnostic / dev	S3	bare	Sandbox/pzb-test-bare	none
 limiterSleep	perf	limiterSleep=true		frame pacing / delivery	S3,S6	bare	Sandbox/pzb-test-bare	none	default on; capped pass Task 7
 lowerCpuMode	perf	lowerCpuMode=1		frame pacing / delivery	GAP:acts only while the window is behind or the game paused; no scene does either	bare	Sandbox/pzb-test-bare	none	
 renderIdleWait	perf	renderIdleWait=true		frame pacing / delivery	S3,S6	bare	Sandbox/pzb-test-bare	none	capped pass Task 7
-presentPacing	perf	presentPacing=on		frame pacing / delivery	S3,S6	bare	Sandbox/pzb-test-bare	none	sub-keys: presentPacingMaxPct presentPacingMarginPct; capped pass Task 7
+presentPacing	perf	presentPacing=on		frame pacing / delivery	S3,S6	bare	Sandbox/pzb-test-bare	none	capped pass Task 7
 vrr	platform	vrr=on		frame pacing / delivery	GAP:needs a VRR display; none confirmed on the test rig	bare	Sandbox/pzb-test-bare	none	sub-keys: vrrCap
 borderlessFullscreen	platform	borderlessFullscreen=on		frame pacing / delivery	GAP:changes the window mode (needs VRR; unattended run must not change the window)	bare	Sandbox/pzb-test-bare	none	
 vsyncAdaptive	perf	vsyncAdaptive=true		frame pacing / delivery	S3,S6	bare	Sandbox/pzb-test-bare	none	default on; only acts with vsync: Task 7 S3v/S6v
@@ -15,7 +15,7 @@ vblankLock	platform	vblankLock=true		frame pacing / delivery	GAP:X11 + NVIDIA + 
 luaBudget	perf	luaBudget=true		Lua runtime / general game thread	GAP:no rules file in the test setup, so no effect (LuaBudget.properties rules needed)	bare	Sandbox/pzb-test-bare	none	
 luaSkipEmpty	perf	luaSkipEmpty=true		Lua runtime / general game thread	S3,S6	bare	Sandbox/pzb-test-bare	luaEventSkipEmpty	default on
 luaTiming	diag	luaTiming=true		diagnostic / dev	S3	bare	Sandbox/pzb-test-bare	none	smoke: lua.out
-luaAdvise	diag	luaAdvise=true		diagnostic / dev	S3	bare	Sandbox/pzb-test-bare	none	sub-keys: luaAdviseMs; smoke: console advice line
+luaAdvise	diag	luaAdvise=true		diagnostic / dev	S3	bare	Sandbox/pzb-test-bare	none	smoke: console advice line
 luaBoundary	diag	luaBoundary=true	telemetryLevel=deep	diagnostic / dev	S3	bare	Sandbox/pzb-test-bare	none	smoke
 uiTiming	diag	uiTiming=true		diagnostic / dev	S9	bare	Sandbox/pzb-test-bare	none	smoke: ui.out; also used in both arms of S9
 uiCensus	diag	uiCensus=true	uiTiming=true	diagnostic / dev	S9	bare	Sandbox/pzb-test-bare	none	smoke
@@ -100,7 +100,7 @@ zombieAnimDistantSkip	perf	zombieAnimDistantSkip=true		zombie simulation, zombie
 zombieBoneSkipOffscreen	perf	zombieBoneSkipOffscreen=true		zombie simulation, zombie render, animation	S6,S4	bare	Sandbox/pzb-test-bare	none	sub-keys: zombieBoneSkipOffscreenEvery; Plan 8c-a check; delete if it skips almost nothing
 entityTiming	diag	entityTiming=true		diagnostic / dev	S6	bare	Sandbox/pzb-test-bare	none	smoke: zombies: minute line
 spikeContext	diag	spikeContext=true		diagnostic / dev	S3	bare	Sandbox/pzb-test-bare	none	sub-keys: spikeThresholdMs spikeContextWindowMs; smoke
-spikeSpans	diag	spikeSpans=true	spikeContext=true	diagnostic / dev	S3	bare	Sandbox/pzb-test-bare	none	sub-keys: spikeMedianFactor; smoke
+spikeSpans	diag	spikeSpans=true	spikeContext=true	diagnostic / dev	S3	bare	Sandbox/pzb-test-bare	none	smoke
 stallCapture	diag	stallCapture=true		diagnostic / dev	S3	bare	Sandbox/pzb-test-bare	none	smoke: JFR file
 hitchSampler	diag	hitchSampler=true		diagnostic / dev	S3	bare	Sandbox/pzb-test-bare	none	smoke
 bootSampler	diag	bootSampler=true		diagnostic / dev	S2	bare	Sandbox/pzb-test-bare	none	smoke
@@ -130,7 +130,7 @@ modWatchAsync	perf	modWatchAsync=true		boot / load / asset pipeline	S2	bare	Sand
 texCompress	perf	texCompress=true		boot / load / asset pipeline	S2	bare	Sandbox/pzb-test-bare	texCompressGpu	default on; acts only with the game's texture-compression option on: set it in options.ini for both arms
 ecsLookupFast	perf	ecsLookupFast=true		zombie simulation, zombie render, animation	S6	bare	Sandbox/pzb-test-bare	ecsLookupFast	microbenchmark ~10%; off
 profilerThreadMemo	perf	profilerThreadMemo=true		Lua runtime / general game thread	S3,S6	bare	Sandbox/pzb-test-bare	profilerThreadMemo	needs a restart
-squareDefer	perf	squareDefer=true		chunk streaming, handoff	GAP:defers other mods' chunk/square handlers; the bare list has none (use the full list later)	bare	Sandbox/pzb-test-bare	none	sub-keys: squareDeferBudgetMs squareDeferMinFps squareDeferOnFoot
+squareDefer	perf	squareDefer=true		chunk streaming, handoff	GAP:defers other mods' chunk/square handlers; the bare list has none (use the full list later)	bare	Sandbox/pzb-test-bare	none	sub-keys: squareDeferOnFoot
 squareDeferTiming	diag	squareDeferTiming=true	squareDefer=true	diagnostic / dev	GAP:needs squareDefer, which has no handlers on the bare list	bare	Sandbox/pzb-test-bare	none	
 sleepCheckMemo	perf	sleepCheckMemo=true		zombie simulation, zombie render, animation	S3,S6	bare	Sandbox/pzb-test-bare	sleepCheckMemo	needs a restart
 gloveBoxFix	fix	gloveBoxFix=true		fix / guard (no perf intent)	GAP:trigger is a vehicle whose GloveBox part has no container; the driven car has one	bare	Sandbox/pzb-test-bare	none	Plan 10b check
@@ -205,7 +205,7 @@ gpuStats	diag	gpuStats=true		diagnostic / dev	S3	bare	Sandbox/pzb-test-bare	none
 glCounters	diag	glCounters=true		diagnostic / dev	S3	bare	Sandbox/pzb-test-bare	none	smoke
 patchTable	diag	patchTable=true		diagnostic / dev	S3	bare	Sandbox/pzb-test-bare	none	smoke: patch lines
 gcPauseStream	diag	gcPauseStream=true		diagnostic / dev	S3	bare	Sandbox/pzb-test-bare	none	smoke
-telemetryLevel	diag	telemetryLevel=light		diagnostic / dev	S3	bare	Sandbox/pzb-test-bare	none	sub-keys: telemetryBoundPct telemetryFreePct; smoke: telemetry.csv
+telemetryLevel	diag	telemetryLevel=light		diagnostic / dev	S3	bare	Sandbox/pzb-test-bare	none	smoke: telemetry.csv
 mod:PZButter_AuthenticZ	mod			mod optimization	S3	Authentic Z - Current,PZButter_AuthenticZ	Sandbox/pzb-test-PZButter_AuthenticZ	none	glowstick ground-light scan + hotbar visibility; a glowstick on the ground may be absent: check handler calls
 mod:PZButter_BetterGeneratorInfo	mod			mod optimization	S4	BetterGeneratorInfo,PZButter_BetterGeneratorInfo	Sandbox/pzb-test-PZButter_BetterGeneratorInfo	none	electricity check / edge rebuilds; no generator in a fresh save: likely void
 mod:PZButter_DamnLib	mod			mod optimization	GAP:shim that only turns on the DamnLib module; measured as mods:DamnLib	damnlib,PZButter_DamnLib	Sandbox/pzb-test-PZButter_DamnLib	none	

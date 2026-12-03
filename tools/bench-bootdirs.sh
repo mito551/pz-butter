@@ -9,4 +9,5 @@ CP="$PZ_GAME/projectzomboid.jar:$PZ_GAME/ZombieBuddy.jar"
 O="$(mktemp -d)"; trap 'rm -rf "$O"' EXIT
 mapfile -t SRC < <(find "$R/src" -name '*.java')
 "$JDK/bin/javac" --release 25 -nowarn -cp "$CP" -d "$O" "${SRC[@]}" "$HERE/bench/pzbutter/BootDirsBench.java" >/dev/null 2>&1
+"$JDK/bin/java" "$HERE/tools/GuardWeave.java" "$CP" "$O" >/dev/null   # bench what ships: @Guarded methods woven (Plan 38b D2)
 "$JDK/bin/java" -Duser.home="$O" -cp "$O:$CP" pzbutter.BootDirsBench 2>&1 | grep "^bootdirs"

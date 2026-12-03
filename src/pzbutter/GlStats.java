@@ -33,12 +33,13 @@ final class GlStats {
 
     static void tick(long nowMs) {
         frames++;
-        long e = minute.due(nowMs);
+        long e = minute.ready(nowMs);
         if (e == Window.FIRST) { prev = GlCounts.total(); frames = 0; return; }
         if (e < 0) return;
         long[] now = GlCounts.total();
         out.accept(line(now, prev, frames, e / 1000.0));
         prev = now;
         frames = 0;
+        minute.restart(nowMs);
     }
 }
