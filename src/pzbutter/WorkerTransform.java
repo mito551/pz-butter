@@ -161,7 +161,10 @@ final class WorkerTransform implements ClassFileTransformer {
         if (desc.length() == 1) return true;
         String self = desc.substring(1, desc.length() - 1);
         try (var in = l.getResourceAsStream(self + ".class")) {
-            if (in == null) return false;
+            if (in == null) {   // no class file (a loader that defines types in memory): the old check; a real game class always has one
+                try { return java.lang.reflect.Modifier.isPublic(Class.forName(self.replace('/', '.'), false, l).getModifiers()); }
+                catch (Throwable t) { return false; }
+            }
             ClassModel m = ClassFile.of().parse(in.readAllBytes());
             if (self.indexOf('$') >= 0) {   // a nested class: its own flags are in the InnerClasses attribute (protected shows as public in the class file)
                 var inner = m.findAttribute(java.lang.classfile.Attributes.innerClasses());

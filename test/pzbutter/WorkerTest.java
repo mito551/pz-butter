@@ -137,8 +137,8 @@ final class WorkerTest {
         assert WorkerTransform.typeAccessible("Ljava/util/Map$Entry;", l);         // nested, public
         assert WorkerTransform.typeAccessible("I", l);
         assert !WorkerTransform.typeAccessible("Lpzbutter/WorkerTest;", l);        // package-private
-        assert !WorkerTransform.typeAccessible("Lno/such/Type;", l);
         assert loaded.isEmpty() : loaded;
+        assert !WorkerTransform.typeAccessible("Lno/such/Type;", l);               // no class file: falls back to the loading check, after the no-load assertion
     }
 
     static void transformRewritesScratchRead() throws Exception {
