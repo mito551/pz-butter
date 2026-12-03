@@ -221,7 +221,6 @@ mod:PZButter_QoLCompendium	mod			mod optimization	S3	QoLCompendium,PZButter_QoLC
 mod:PZButter_Revival	mod			mod optimization	S6	JaxeRevival,PZButter_Revival	Sandbox/pzb-test-PZButter_Revival	none	per-zombie update handler
 mod:PZButter_SizeMatter	mod			mod optimization	S6	SizeMatter,PZButter_SizeMatter	Sandbox/pzb-test-PZButter_SizeMatter	none	zombie body assignment
 mod:PZButter_SMBSteps	mod			mod optimization	S3	SMB_steps,PZButter_SMBSteps	Sandbox/pzb-test-PZButter_SMBSteps	none	network handlers off in single player; likely no frame effect
-mod:PZButter_SuperGore	mod			mod optimization	S6,S4	Super_Gore_by_mrdocs,PZButter_SuperGore	Sandbox/pzb-test-PZButter_SuperGore	none	zombie dismemberment handler + LoadGridsquare
 mod:PZButter_TienCoolers	mod			mod optimization	S9	TienCoolers,PZButter_TienCoolers	Sandbox/pzb-test-PZButter_TienCoolers	none	item classification on container walks
 mod:PZButter_TrippingZombies	mod			mod optimization	S6	TrippingZombies,PZButter_TrippingZombies	Sandbox/pzb-test-PZButter_TrippingZombies	none	per-zombie ModData per tick
 mod:PZButter_Viewpoint	mod			mod optimization	S6	Viewpoint,PZButter_Viewpoint	Sandbox/pzb-test-PZButter_Viewpoint	none	model pack path lookup
