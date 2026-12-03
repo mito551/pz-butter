@@ -151,13 +151,25 @@ final class WorkerTransform implements ClassFileTransformer {
             ClassHierarchyResolver.ofResourceParsing(l).orElse(ClassHierarchyResolver.defaultResolver())));
     }
 
-    private static boolean typeAccessible(String desc, ClassLoader l) {
+    /**
+     * Is the type of a scratch field public? Read from its class file, never loaded: this runs inside a transformer, and a class
+     * defined there is not offered to the transformers (a field-adding rewrite of it is then refused as a redefinition).
+     * Package-private for the test.
+     */
+    static boolean typeAccessible(String desc, ClassLoader l) {
         if (desc.startsWith("[")) return typeAccessible(desc.substring(1), l);
         if (desc.length() == 1) return true;
-        String name = desc.substring(1, desc.length() - 1).replace('/', '.');
-        try {
-            Class<?> c = Class.forName(name, false, l);
-            return java.lang.reflect.Modifier.isPublic(c.getModifiers());
+        String self = desc.substring(1, desc.length() - 1);
+        try (var in = l.getResourceAsStream(self + ".class")) {
+            if (in == null) return false;
+            ClassModel m = ClassFile.of().parse(in.readAllBytes());
+            if (self.indexOf('$') >= 0) {   // a nested class: its own flags are in the InnerClasses attribute (protected shows as public in the class file)
+                var inner = m.findAttribute(java.lang.classfile.Attributes.innerClasses());
+                if (inner.isPresent())
+                    for (var ic : inner.get().classes())
+                        if (ic.innerClass().asInternalName().equals(self)) return ic.flags().contains(java.lang.reflect.AccessFlag.PUBLIC);
+            }
+            return m.flags().has(java.lang.reflect.AccessFlag.PUBLIC);
         } catch (Throwable t) {
             return false;
         }
