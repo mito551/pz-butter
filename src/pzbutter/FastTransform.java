@@ -66,22 +66,14 @@ final class FastTransform implements ClassFileTransformer {
     }
 
     @Override public byte[] transform(Module module, ClassLoader loader, String className, Class<?> redefining, ProtectionDomain pd, byte[] bytes) {
-        C157Trace.enter(className, redefining);
         Side.enterTransform();   // the side must be read from the command line in here: reflecting on GameServer loads IsoPlayer and IsoGameCharacter, which then miss their first-definition rewrites (C-157)
-        try { return transform0(module, loader, className, redefining, pd, bytes); } finally { Side.exitTransform(); C157Trace.exit(className, redefining); }
+        try { return transform0(module, loader, className, redefining, pd, bytes); } finally { Side.exitTransform(); }
     }
 
     private byte[] transform0(Module module, ClassLoader loader, String className, Class<?> redefining, ProtectionDomain pd, byte[] bytes) {
         String key = null;
         try {
             if (className == null) return null;
-            if (className.equals("zombie/characters/IsoGameCharacter") || className.equals("zombie/iso/IsoMovingObject")) {   // C-157 diagnostic: stdout, because Log may not be ready this early
-                StringBuilder sb = new StringBuilder("PZB-C157 transform " + className + " redefining=" + (redefining != null) + " thread=" + Thread.currentThread().getName() + " t=" + System.currentTimeMillis());
-                for (Rewrites.R r : Rewrites.forClass(className)) sb.append(" [").append(r.key()).append(" adds=").append(r.addsFields()).append(" enabled=").append(r.enabled()).append(']');
-                sb.append(" settingsEnabled=").append(Settings.flag("bodyModelCache")).append(" stack=");
-                for (StackTraceElement e : new Throwable().getStackTrace()) { String c = e.getClassName(); if (!c.startsWith("pzbutter.FastTransform")) sb.append(c).append('.').append(e.getMethodName()).append(';'); if (sb.length() > 1500) break; }
-                try { java.nio.file.Files.writeString(java.nio.file.Path.of(System.getProperty("java.io.tmpdir"), "pzb-c157-trace.txt"), sb + "\n", java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND); } catch (Throwable ignored) {}
-            }
             ClassLoader l = loader == null ? ClassLoader.getSystemClassLoader() : loader;
             byte[] out = null;
             if (className.equals(ECS) && Settings.flag("ecsLookupFast")) { key = "ecsLookupFast"; out = ecs(bytes, l); }
