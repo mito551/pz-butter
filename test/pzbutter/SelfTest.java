@@ -166,6 +166,7 @@ FrameFeedTest.run();
         BootDirPatchesTest.run();
         ZbScanTest.run();
         ZbsKeysTest.run();
+        KeysMetaTest.run();
         BoostTest.run();
         CpuTest.run();
         ZombieTest.run();

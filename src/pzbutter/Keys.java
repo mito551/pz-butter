@@ -16,141 +16,625 @@ final class Keys {
     enum Where { CLIENT, SERVER, BOTH }
 
     /** doc: the comment lines above the key in the template, joined by newline, without the leading "# "; null: declared, not written. */
-    record Key(String name, Type type, String dflt, Where side, boolean stockOn, String doc) {}
+    /** The subsystem a key belongs to: what a group switch turns off, what a report line and a budget are named after. */
+    enum Group { TOP, FRAME, SYSTEM, BOOT, LUA, UI, RENDER, ENTITIES, SOUND, WORLD, ENGINE, SERVER, MODS, DIAG, DEV }
+
+    /** SPEEDUP: only cost changes. TRADEOFF: the player could notice something besides speed. DIAG: logs and files only. DEV: dev* keys. */
+    enum Kind { TOP, SPEEDUP, TRADEOFF, DIAG, DEV }
+
+    record Key(String name, Type type, String dflt, Where side, boolean stockOn, String doc,
+               Group group, Kind kind, int min, int max, String stock, List<String> needs) {
+        /** The value at which this key changes nothing compared with the unmodded game. */
+        String stockValue() { return type == Type.FLAG ? String.valueOf(stockOn) : stock != null ? stock : dflt; }
+    }
+
+    private record Meta(Group group, Kind kind, int min, int max, String stock, List<String> needs) {}
 
     /** The template in order: a Key or a String holding a free comment block (header, headings, "#" spacers). */
     static final List<Object> LAYOUT;
     static final Map<String, Key> BY_NAME;
 
-    /** The accepted range of each NUM key (defaultsRev excepted): what its Settings.num read clamps to. ArchTest compares them with the source. */
-    private static final String RANGES = """
-aimHoldMs 0 5000
-audioLimiterCeilingDb -12 0
-bakeArrivalQuota 0 256
-bakeBudgetUs 100 100000
-bakeDeadlinePct 0 100
-bakeFrameBudget 1 256
-bakeFrameBudgetMin 1 256
-bakeMaxWaitArrival 1 600
-bakeMipLevels 0 12
-bloodRebakeCoalesceMs 0 10000
-bodyAtlasPrewarmDelayFrames 0 100000
-bodyAtlasPrewarmPerFrame 1 128
-bootFileThreads -1 64
-centerFirstEntryRadius 0 3
-chunkHandoffDivisor 0 100
-chunkHandoffFrameBudgetUs 0 100000
-chunkHandoffSlackBacklog 1 10000
-chunkHandoffSlackMaxWait 1 600
-coreIsolateCores 1 8
-cutawayRadius 0 64
-devDriveKmh 0 10000
-devPopulation 0 1000000
-devSceneSec 0 86400
-devSceneSettleSec 0 86400
-fileInflight -1 256
-fileThreads -1 32
-fogMaskFrames 1 600
-fogScalePct 25 100
-frameThreads 0 32
-gcG1Cores 1 256
-gcPauseMs 0 1000
-gpuMaxFrames 0 8
-gridStackInterval 0 600
-hordeBatchThreshold 2 1000
-hotsaveFlagIntervalSec 0 600
-hotsaveIntervalSec 0 600
-lightSwitchCheckFrames 0 120
-lightingBudget 0 1000
-lightingFps 0 120
-lightingGlobalDeltaPct 0 100
-lightingNewChunkBacklog 1 100000
-lightingNewChunkBudget 0 1000
-lightingRebakeBudget 0 256
-lightingRebakeMaxFrames 1 600
-lightingRebakeMs 0 10000
-lightingStrongBudget 0 256
-lightingStrongDelta 0 255
-lightingStrongFrameMs 0 1000
-loadWorkers 0 15
-lowerCpuMode 0 4
-luaAdviseMs 1 100
-luaLoadBudgetUs 0 100000
-luaLoadDrainMs 50 10000
-luaLoadMaxFramePct 1 100
-luaTickCheapUs 0 10000
-luaTickHz 0 240
-luaTickMaxStaleFrames 1 600
-luaTickMaxStaleMs 16 10000
-luaZombieBudgetUs 100 100000
-luaZombieHotMs 0 60000
-luaZombieNear 1 100
-numberZombiesBlended 0 64
-persistentVboSlots 1 8
-physicsStepHz 0 1000
-presentPacingMarginPct 0 100
-presentPacingMaxPct 0 100
-puddleCacheFrames 1 600
-qualityTargetFps 30 144
-rebakeBudget 0 256
-rebakeMaxFrames 1 600
-reflexCapFps 0 1000
-renderChunkTopUp 0 100000
-renderChunkTopUpPerFrame 1 1000
-roofHideDebounceFrames 0 600
-slackMarginUs 0 5000
-soundTickHz 0 240
-spikeContextWindowMs 0 60000
-spikeMedianFactor 1 10
-spikeThresholdMs 1 10000
-squareDeferBudgetMs 1 8
-squareDeferMinFps 0 244
-telemetryBoundPct 50 100
-telemetryFreePct 10 100
-texCompressDiskCacheMb 64 65536
-textureBufferMb -1 2048
-textureCap 0 8192
-treeBakeMaxChunksPerSec 0 1000
-treeCutawayReachPx 0 4096
-treeRebakeLingerMs 0 60000
-uiRetainedChildCheapUs 0 1000
-vboBatchKb 0 1792
-vboSizeClassMinKb 4 4096
-vehicleSendMs 16 150
-workers 0 15
-zbsKeyCacheHours 0 6
-zombieAnimDistantEvery 1 1000
-zombieAnimDistantFarEvery 1 1000
-zombieAnimDistantFarTiles 0 10000
-zombieAnimDistantTiles 1 10000
-zombieBoneSkipOffscreenEvery 1 1000
-zombieLodFixed3d 0 510
-zombieLodMin3d 50 510
-zombieLodMinBlend 0 20
-zombieLodBand 0 64
-zombieLodUncappedFps 0 240
-zombieCompositeBudgetUs 50 50000
-zombieFirstSightMaxWaitMs 16 10000
-zombieModelAddBudgetUs 0 100000
-zombieSimLodSteps 1 3
-zombieSimLodTiles 0 200
-zombieSpawnBudgetUs 50 20000
-zombieSpawnDrainFrames 1 3600
-zombieSpawnLoadMs 0 60000
-zombieSpawnShells 0 64
-zombieSpawnMaxAgeMs 100 60000
-zombieSpawnMaxUs 100 50000
-zombieSpawnNear 0 200
-zoomEaseMs 0 2000
-zoomFrameMs 1 1000
-zoomRebakeBudget 1 1000
+    /**
+     * One row per key: id group kind [min max] [stock=v] [needs=a,b]. min max: the accepted range of a NUM key (what its
+     * Settings.num read clamps to). stock=: the value at which the key changes nothing, when it is not the default.
+     * needs=: keys this one only acts with. Seeded from docs/superpowers/plans/2026-12-01-pz-butter-plan-38-keys.tsv.
+     */
+    private static final String META = """
+enabled TOP TOP
+defaultsRev TOP TOP
+frameLog DIAG DIAG
+limiterSleep FRAME SPEEDUP
+lowerCpuMode FRAME TRADEOFF 0 4
+renderIdleWait FRAME SPEEDUP
+presentPacing FRAME TRADEOFF
+presentPacingMaxPct FRAME SPEEDUP 0 100
+presentPacingMarginPct FRAME SPEEDUP 0 100
+vrr FRAME SPEEDUP
+vrrCap FRAME TRADEOFF
+borderlessFullscreen FRAME SPEEDUP
+vsyncAdaptive FRAME TRADEOFF
+gpuWaitAfterSwap FRAME SPEEDUP needs=gpuMaxFrames
+gpuMaxFrames FRAME SPEEDUP 0 8 stock=0
+reflexSleep FRAME TRADEOFF
+reflexBoost FRAME TRADEOFF
+reflexCapFps FRAME TRADEOFF 0 1000
+vblankLock FRAME TRADEOFF
+luaBudget LUA TRADEOFF
+zombieStride ENTITIES TRADEOFF needs=luaBudget
+chunkDispatch MODS TRADEOFF
+luaSkipEmpty LUA SPEEDUP
+luaTiming DIAG DIAG
+luaAdvise DIAG DIAG
+luaAdviseMs DIAG DIAG 1 100 needs=luaAdvise
+luaBudgetAuto LUA TRADEOFF
+luaBoundary DIAG DIAG
+uiTiming DIAG DIAG
+uiCensus DIAG DIAG
+uiRetained UI TRADEOFF
+uiWriteCounter UI SPEEDUP
+uiRetainHandles UI SPEEDUP needs=uiRetained
+uiQuietEpoch UI SPEEDUP needs=uiWriteCounter,uiRetained
+uiOpaqueBackoff UI SPEEDUP needs=uiRetained
+uiRetainedChildren UI SPEEDUP
+uiRetainedChildCheapUs UI SPEEDUP 0 1000 needs=uiRetainedChildren
+uiRetainedChildLearned UI SPEEDUP needs=uiRetainedChildren
+uiVerify UI SPEEDUP
+uiRetainedMods UI SPEEDUP
+uiRetainExclude UI SPEEDUP
+uiRetainCheck DIAG DIAG
+luaRawgetFast LUA SPEEDUP
+luaInternConstants LUA SPEEDUP
+luaWorkerGate LUA SPEEDUP
+luaFileWriteThrottle LUA TRADEOFF
+quietLog ENGINE TRADEOFF
+errorBoxOff LUA TRADEOFF
+luaErrorThrottle LUA TRADEOFF
+luaSuperOps LUA SPEEDUP
+luaSuperOpsPairs LUA SPEEDUP needs=luaSuperOps
+mapObjectsFast BOOT SPEEDUP
+hotsaveWarmup WORLD SPEEDUP
+animalLosFast ENTITIES SPEEDUP
+scriptParserParallel BOOT SPEEDUP needs=scriptParserFast
+wovenJar BOOT TRADEOFF
+aotTraining BOOT TRADEOFF
+devWovenCheck DEV DEV
+logDedupe LUA TRADEOFF
+luaGcNoop SYSTEM SPEEDUP
+lightingSyncPark SYSTEM SPEEDUP
+corePlacement SYSTEM SPEEDUP
+coreIsolate SYSTEM SPEEDUP
+coreIsolateCores SYSTEM SPEEDUP 1 8 needs=coreIsolate
+coreIsolateClamp SYSTEM SPEEDUP needs=coreIsolate
+coreIsolateL3 SYSTEM SPEEDUP needs=coreIsolate
+gpuPstate SYSTEM SPEEDUP
+gpuPstateCtx SYSTEM TRADEOFF
+workerQosMac SYSTEM SPEEDUP
+modProfile MODS TRADEOFF
+modCompat MODS TRADEOFF
+uiTickStagger UI SPEEDUP
+luaFastGlobals LUA SPEEDUP
+uiLuaFast UI SPEEDUP
+modOptionsFast BOOT SPEEDUP
+windSwayAutoTreeDetail MODS SPEEDUP
+ltpeVirtualInsertion MODS SPEEDUP
+textWidthCache UI SPEEDUP
+mapStreetMemo UI SPEEDUP
+mapStreetCache UI SPEEDUP
+mapVisitedFast UI SPEEDUP
+soundTickHz SOUND TRADEOFF 0 240
+emitterIdleSkip SOUND SPEEDUP
+emitterLazyPosition SOUND SPEEDUP needs=emitterIdleSkip
+worldSoundCleanupFast SOUND SPEEDUP
+hearingHoist SOUND SPEEDUP
+worldSoundFast SOUND SPEEDUP
+soundZoneCache SOUND SPEEDUP
+electricityLevelRange SOUND SPEEDUP
+fliesToggleFix SOUND SPEEDUP
+fmodNullHandleFix SOUND SPEEDUP
+corpseFliesCap SOUND TRADEOFF
+audioLimiter SOUND TRADEOFF
+audioLimiterCeilingDb SOUND SPEEDUP -12 0
+audioLimiterStereoFold SOUND SPEEDUP
+occlusionSkipLightingOnly RENDER SPEEDUP
+lightInfoOncePerFrame RENDER SPEEDUP
+lightSwitchCheckFrames RENDER TRADEOFF 0 120
+lightingFps RENDER TRADEOFF 0 120
+gridStackInterval RENDER TRADEOFF 0 600
+roofHideDebounceFrames RENDER TRADEOFF 0 600
+roofHideSpatial RENDER SPEEDUP needs=roofHideDebounceFrames
+cutawayInvalidateChanged RENDER SPEEDUP
+cutawayVisitPrefilter RENDER SPEEDUP
+cutawayRadius RENDER TRADEOFF 0 64
+cutawayFast RENDER SPEEDUP
+rainSplashesFast RENDER TRADEOFF
+rainTiles RENDER SPEEDUP
+weatherMaskIdleSkip RENDER SPEEDUP
+puddleEarlyZ RENDER SPEEDUP
+fogEarlyZ RENDER SPEEDUP
+treesInChunkTexture RENDER TRADEOFF
+driveTreeCutaway RENDER TRADEOFF
+treeBakeMaxChunksPerSec RENDER SPEEDUP 0 1000 needs=treesInChunkTexture
+edgeTestFast RENDER SPEEDUP
+translucentTilesInChunkTexture RENDER TRADEOFF
+glassTilesPerFrame RENDER TRADEOFF needs=translucentTilesInChunkTexture
+translucentLightsPerFrame RENDER SPEEDUP needs=translucentTilesInChunkTexture
+bloodFadeFix RENDER TRADEOFF
+bakeMipLevels RENDER TRADEOFF 0 12
+zoomEaseMs FRAME TRADEOFF 0 2000
+zoomEase FRAME SPEEDUP needs=zoomEaseMs
+bakeScheduler RENDER TRADEOFF
+bakeFrameBudget RENDER TRADEOFF 1 256 needs=bakeScheduler
+bakeBudgetAdaptive RENDER TRADEOFF needs=bakeScheduler
+bakeArrivalQuota RENDER TRADEOFF 0 256 needs=bakeScheduler
+bakeMaxWaitArrival RENDER TRADEOFF 1 600 needs=bakeArrivalQuota
+bakeDeadlinePct RENDER TRADEOFF 0 100 needs=bakeScheduler
+bakeBudgetPriced RENDER TRADEOFF needs=bakeScheduler
+bakeBudgetUs RENDER TRADEOFF 100 100000 needs=bakeBudgetPriced
+bakeBudgetFence RENDER TRADEOFF needs=bakeBudgetAdaptive
+bakeFrameBudgetMin RENDER SPEEDUP 1 256
+occlusionGrantedOnly RENDER TRADEOFF needs=bakeScheduler
+idleBakeBoost RENDER TRADEOFF
+rebakeBudget RENDER SPEEDUP 0 256 needs=bakeScheduler
+rebakeMaxFrames RENDER TRADEOFF 1 600 needs=bakeScheduler
+lightingRebakeBudget RENDER SPEEDUP 0 256 needs=bakeScheduler
+lightingRebakeMaxFrames RENDER TRADEOFF 1 600 needs=bakeScheduler
+lightingRebakeMs RENDER SPEEDUP 0 10000 needs=bakeScheduler
+lightingStrongDelta RENDER SPEEDUP 0 255 needs=bakeScheduler
+lightingStrongBudget RENDER SPEEDUP 0 256 needs=bakeScheduler
+lightingStrongFrameMs RENDER SPEEDUP 0 1000 needs=bakeScheduler
+lightingGlobalDeltaPct RENDER SPEEDUP 0 100 needs=bakeScheduler
+bloodRebakeCoalesceMs RENDER TRADEOFF 0 10000 needs=bakeScheduler
+zeroFacingFix ENTITIES SPEEDUP
+numberZombiesBlended ENTITIES TRADEOFF 0 64
+zombieLodFixed3d ENTITIES TRADEOFF 0 510
+zombieModelAddBudgetUs ENTITIES TRADEOFF 0 100000
+zombieSimLodTiles ENTITIES TRADEOFF 0 200
+zombieSimLodSteps ENTITIES TRADEOFF 1 3 needs=zombieSimLodTiles
+playerLosFast ENTITIES SPEEDUP
+zombieCullSortFast ENTITIES SPEEDUP
+stateMachineNoIter ENTITIES SPEEDUP
+luaListenerGate LUA SPEEDUP
+luaLoadPrefilter BOOT TRADEOFF
+devLuaLoadCheck DEV DEV needs=luaLoadPrefilter
+statsNoBox ENTITIES SPEEDUP
+zombieFovAwareness ENTITIES TRADEOFF
+zombieVocalSet ENTITIES SPEEDUP
+indexedHotLoops ENTITIES SPEEDUP
+modReadAhead BOOT SPEEDUP
+modFloorPackCompress BOOT SPEEDUP
+windowPump FRAME SPEEDUP
+entityTiming DIAG DIAG
+frameThreads FRAME SPEEDUP 0 32
+animBonesParallel ENTITIES SPEEDUP
+devCensus DEV DEV
+zombieAnimDistantSkip ENTITIES TRADEOFF
+zombieAnimDistantTiles ENTITIES SPEEDUP 1 10000
+zombieAnimDistantEvery ENTITIES SPEEDUP 1 1000
+zombieBoneSkipOffscreen ENTITIES TRADEOFF
+zombieBoneSkipOffscreenEvery ENTITIES TRADEOFF 1 1000
+devMark DEV DEV
+devMarkKey DEV DEV
+spikeContext DIAG DIAG
+spikeThresholdMs DIAG DIAG 1 10000 needs=spikeContext
+spikeMedianFactor DIAG DIAG 1 10 needs=spikeSpans
+spikeContextWindowMs DIAG DIAG 0 60000 needs=spikeContext
+spikeSpans DIAG DIAG
+stallCapture DIAG DIAG
+hitchSampler DIAG DIAG
+bootSampler DIAG DIAG
+zbScanCache BOOT SPEEDUP
+zbsFetchParallel BOOT SPEEDUP
+zbsKeyCacheHours BOOT SPEEDUP 0 6
+netStats DIAG DIAG
+stallProbe DIAG DIAG
+devAutoContinue DEV DEV
+devBakeRecordCheck DEV DEV
+devScene DEV DEV
+devSceneSettle DEV DEV
+devSceneSettleSec DEV DEV 0 86400
+devSceneSec DEV DEV 0 86400
+devSceneQuit DEV DEV
+devNewSave DEV DEV needs=devAutoContinue
+devNewSaveAt DEV DEV
+devJoin DEV DEV needs=devAutoContinue
+devPopulation DEV DEV 0 1000000
+devRoute DEV DEV
+devDriveCar DEV DEV
+devDriveKmh DEV DEV 0 10000
+devWeather DEV DEV
+devHour DEV DEV
+persistentVbo RENDER SPEEDUP
+persistentVboSlots RENDER SPEEDUP 1 8 needs=persistentVbo
+persistentVboFrameSync RENDER SPEEDUP
+vboBatchKb RENDER SPEEDUP 0 1792
+vboSizeClasses RENDER SPEEDUP
+vboSizeClassMinKb RENDER SPEEDUP 4 4096 needs=vboSizeClasses
+smartTextureRelease RENDER SPEEDUP
+bakeNoSync RENDER SPEEDUP
+bakeNoSyncCheck DIAG DIAG
+bakeNoSyncState RENDER SPEEDUP
+spriteDrawReuse RENDER SPEEDUP
+fboChunkMisc RENDER SPEEDUP
+lightVisionOnce RENDER SPEEDUP
+bakeBudgetGpu RENDER TRADEOFF needs=bakeBudgetAdaptive
+gpuStats DIAG DIAG
+glCounters DIAG DIAG
+patchTable DIAG DIAG
+gcPauseStream DIAG DIAG
+telemetryLevel DIAG DIAG
+telemetryBoundPct DIAG DIAG 50 100
+telemetryFreePct DIAG DIAG 10 100
+inputLatch FRAME SPEEDUP
+keyboardFresh FRAME SPEEDUP
+frameStartGate FRAME SPEEDUP
+cursorLatch FRAME SPEEDUP
+aimHoldMs FRAME SPEEDUP 0 5000
+skipIdChecks BOOT SPEEDUP
+vboQuadFast RENDER SPEEDUP
+noLoadFade BOOT SPEEDUP
+shaderCache BOOT SPEEDUP
+lotReadFast BOOT SPEEDUP
+qualityGovernor RENDER TRADEOFF
+qualityTargetFps RENDER TRADEOFF 30 144
+qualityScaleBlood RENDER SPEEDUP
+nullModelGuard RENDER TRADEOFF
+doorToggleNpeGuard WORLD SPEEDUP
+loaderCpuFixes BOOT SPEEDUP
+scriptParserFast BOOT SPEEDUP
+textureBufferMb BOOT SPEEDUP -1 2048
+fileThreads BOOT SPEEDUP -1 32
+fileInflight BOOT SPEEDUP -1 256
+modWatchAsync BOOT SPEEDUP
+texCompress BOOT TRADEOFF
+ecsLookupFast ENTITIES SPEEDUP
+profilerThreadMemo ENGINE SPEEDUP
+puddleDepthFast RENDER SPEEDUP
+squareDefer WORLD TRADEOFF
+squareDeferBudgetMs WORLD TRADEOFF 1 8
+squareDeferMinFps WORLD TRADEOFF 0 244
+squareDeferOnFoot WORLD SPEEDUP
+squareDeferTiming DIAG DIAG
+sleepCheckMemo ENGINE SPEEDUP
+gloveBoxFix WORLD SPEEDUP
+vehicleAnimIdleSkip WORLD SPEEDUP
+chunkHandoffDivisor WORLD TRADEOFF 0 100
+chunkHandoffFrameBudgetUs WORLD SPEEDUP 0 100000
+handoffRecalcFast WORLD SPEEDUP
+driveLookSmooth FRAME TRADEOFF
+cameraScreenPixels FRAME TRADEOFF
+wake WORLD SPEEDUP
+streamTiming DIAG DIAG
+driveTrace DIAG DIAG
+frameClockSmooth FRAME TRADEOFF
+hotsaveIntervalSec WORLD TRADEOFF 0 600
+hotsaveFlagIntervalSec WORLD SPEEDUP 0 600
+hotsaveStaged WORLD SPEEDUP
+hotsaveSlack WORLD TRADEOFF
+vehicleSmooth WORLD TRADEOFF
+physicsStepHz WORLD SPEEDUP 0 1000
+shadowPrep RENDER SPEEDUP needs=animBonesParallel
+lazyPose ENTITIES SPEEDUP
+poolStatsBatched ENGINE SPEEDUP
+devLightingReadCheck DEV DEV
+lightingReadParallel RENDER SPEEDUP
+handlerCensus DIAG DIAG
+serverTickLog DIAG DIAG
+serverLuaSample DIAG DIAG
+containerSendGuard SERVER SPEEDUP
+processItemsMerge SERVER SPEEDUP
+serverPrewarm SERVER SPEEDUP
+serverClassPrewarm SERVER SPEEDUP
+hostZombieBuddy SERVER SPEEDUP
+hostJvmArgs SERVER TRADEOFF
+vehicleEarlyParse WORLD SPEEDUP
+chunkRefill WORLD SPEEDUP
+zombieDropItemsGuard ENTITIES TRADEOFF
+kahluaPoolDoublePut LUA TRADEOFF
+chatIconsRace UI SPEEDUP
+characterTexturePaths BOOT SPEEDUP
+characterMaskLookup ENTITIES SPEEDUP
+modelPathCache BOOT SPEEDUP
+animTransformPool BOOT SPEEDUP
+bodyLocationOnce ENTITIES SPEEDUP
+findItemOnce ENTITIES SPEEDUP
+findItemKept ENTITIES SPEEDUP
+findItemMiss ENTITIES SPEEDUP
+luaBreakpointSkip LUA SPEEDUP
+kahluaTableAlloc LUA SPEEDUP
+luaRequireIndex LUA SPEEDUP
+luaCallInvoker LUA SPEEDUP
+luaJavaFast LUA SPEEDUP
+luaJavaFastNumbers LUA SPEEDUP needs=luaJavaFast
+translatorPlainText UI SPEEDUP
+uiElementUpdateSkip UI SPEEDUP
+glBufferBindCache RENDER SPEEDUP
+skinnedUniformSkip RENDER SPEEDUP
+uniformCache RENDER SPEEDUP
+texParamCache RENDER SPEEDUP
+chunkZExtentsFast RENDER SPEEDUP
+enumParseCache BOOT SPEEDUP
+animFolderMissing BOOT TRADEOFF
+animFolderScope BOOT SPEEDUP
+workshopAutoInstall BOOT TRADEOFF
+rightDoubleTap FRAME SPEEDUP
+invTooltipCache UI SPEEDUP
+luaListWalk LUA SPEEDUP
+modScanWalk BOOT SPEEDUP
+bootDirCache BOOT SPEEDUP
+serverCellSpread SERVER SPEEDUP
+serverNioPool SERVER SPEEDUP
+vehicleSendMs SERVER TRADEOFF 16 150
+vehicleRemoteSmooth WORLD SPEEDUP
+slackWork FRAME TRADEOFF
+slackMarginUs FRAME SPEEDUP 0 5000
+luaTickHz LUA TRADEOFF 0 240
+luaTickEvents LUA TRADEOFF
+luaTickMaxStaleFrames LUA TRADEOFF 1 600
+luaTickMaxStaleMs LUA TRADEOFF 16 10000
+luaTickModsCapped LUA TRADEOFF
+luaTickCheapUs LUA TRADEOFF 0 10000
+luaTickModsEveryFrame LUA TRADEOFF
+jvmJson BOOT TRADEOFF
+gcMode BOOT TRADEOFF
+gcG1Cores BOOT TRADEOFF 1 256
+gcG1Tuned BOOT TRADEOFF
+gcPauseMs BOOT TRADEOFF 0 1000
+jitSteady BOOT TRADEOFF
+aotCache BOOT TRADEOFF
+aotUnsigned BOOT TRADEOFF needs=aotCache
+aotNoIndy BOOT TRADEOFF needs=aotCache
+jitMode BOOT TRADEOFF
+actionGroupCache ENTITIES SPEEDUP
+isLocalFast ENGINE SPEEDUP
+emitterParamSkip SOUND SPEEDUP
+renderLastFast RENDER SPEEDUP
+stateParamMemo ENTITIES SPEEDUP
+luaStringFast LUA SPEEDUP
+ragdollGate ENTITIES SPEEDUP
+boneIndexCache ENTITIES SPEEDUP
+propIdCache ENGINE SPEEDUP
+zombieSpotFast ENTITIES TRADEOFF
+zombieStatsFold ENTITIES SPEEDUP
+nearVehicleGrid WORLD SPEEDUP
+vehicleCull WORLD SPEEDUP
+lookupMemo ENGINE SPEEDUP
+ecsValuesCache ENTITIES SPEEDUP
+propertySurfaceNoAlloc ENGINE SPEEDUP
+chunkMapFast WORLD SPEEDUP
+actionConditionFast ENTITIES SPEEDUP
+separateEdgeCache ENTITIES SPEEDUP
+separateEdgeBits ENTITIES SPEEDUP needs=separateEdgeCache
+devEdgeBitsCheck DEV DEV
+luaPatternFast LUA SPEEDUP
+luaPatternNoPool LUA SPEEDUP needs=luaPatternFast
+luaPatternSingle LUA SPEEDUP needs=luaPatternFast
+luaEventDispatchFast LUA SPEEDUP
+luaJavaConvertCache LUA SPEEDUP
+luaTickStagger LUA SPEEDUP
+luaTickCostAware LUA SPEEDUP needs=luaTickStagger
+luaTickScan LUA SPEEDUP needs=luaTickHz
+luaTickInputWake LUA SPEEDUP needs=luaTickScan
+luaTickScanKinds LUA TRADEOFF
+luaZombieLod LUA TRADEOFF
+luaZombieNear LUA TRADEOFF 1 100 needs=luaZombieLod
+luaZombieBudgetUs LUA TRADEOFF 100 100000 needs=luaZombieLod
+luaZombieCostShare LUA SPEEDUP needs=luaZombieLod
+luaZombieHotMs LUA TRADEOFF 0 60000 needs=luaZombieLod
+luaZombieExempt LUA SPEEDUP needs=luaZombieLod
+luaZombieWriters LUA SPEEDUP needs=luaZombieLod
+luaZombieReadSkip LUA SPEEDUP needs=luaZombieLod
+worldgenPatternCache BOOT SPEEDUP
+zoneEdgePrefilter BOOT SPEEDUP
+kidsRoomMemo BOOT SPEEDUP
+voronoiFast BOOT SPEEDUP
+chunkGridWidth WORLD TRADEOFF
+chunkGridFollowView WORLD SPEEDUP
+chunkHandoffSlackWork WORLD TRADEOFF
+chunkHandoffSlackBacklog WORLD TRADEOFF 1 10000 needs=chunkHandoffSlackWork
+chunkHandoffSlackMaxWait WORLD TRADEOFF 1 600 needs=chunkHandoffSlackWork
+chunkHandoffForceAnyFrame WORLD SPEEDUP needs=chunkHandoffSlackWork
+depthMapFast BOOT SPEEDUP
+pngPaethFast BOOT SPEEDUP
+packIndex BOOT SPEEDUP
+noIntroWait BOOT TRADEOFF
+noClickToStart BOOT TRADEOFF
+bootFileThreads BOOT SPEEDUP -1 64 needs=bootPump
+bootPump BOOT SPEEDUP
+earlyModels BOOT SPEEDUP
+preloadAnimSets BOOT SPEEDUP
+parallelDepthMaps BOOT SPEEDUP
+earlyTilePacks BOOT SPEEDUP
+bodyAtlasPrewarm BOOT SPEEDUP
+bodyAtlasPrewarmPerFrame BOOT SPEEDUP 1 128 needs=bodyAtlasPrewarm
+bodyAtlasPrewarmDelayFrames BOOT SPEEDUP 0 100000 needs=bodyAtlasPrewarm
+fmodAsync SOUND SPEEDUP
+shaderWarmup RENDER SPEEDUP
+noLoadingScreen BOOT TRADEOFF
+itemParamSwitch BOOT SPEEDUP
+mipmapArrays RENDER SPEEDUP
+luaPrecompile BOOT SPEEDUP
+animClipCache BOOT SPEEDUP
+parallel ENGINE SPEEDUP
+workers FRAME SPEEDUP 0 15 needs=parallel
+loadWorkers BOOT SPEEDUP 0 15 needs=parallel
+texCompressDiskCache BOOT SPEEDUP
+texCompressDiskCacheMb BOOT SPEEDUP 64 65536 needs=texCompressDiskCache
+texCompressSkipDecode BOOT SPEEDUP needs=texCompressDiskCache
+mipsOnLoader BOOT SPEEDUP
+texMipsGpu RENDER TRADEOFF needs=mipsOnLoader
+devTexMipsGpuCheck DEV DEV needs=texMipsGpu
+meshBufferFree BOOT SPEEDUP
+xmlPathCase BOOT TRADEOFF
+squareFlagsHelper WORLD SPEEDUP
+chunkSaveBulkWrite BOOT SPEEDUP
+tileDefPreload BOOT SPEEDUP
+centerFirstLoad WORLD TRADEOFF
+centerFirstEntryRadius WORLD SPEEDUP 0 3 needs=centerFirstLoad
+luaLoadStream BOOT TRADEOFF
+luaLoadBudgetUs BOOT SPEEDUP 0 100000 needs=luaLoadStream
+luaLoadDrainMs BOOT TRADEOFF 50 10000 needs=luaLoadStream
+luaLoadMaxFramePct BOOT TRADEOFF 1 100 needs=luaLoadStream
+luaLoadEdgeFirst BOOT TRADEOFF needs=luaLoadStream
+devPhysicsStepLog DEV DEV
+devChunkDump DEV DEV
+lightingBudget RENDER TRADEOFF 0 1000
+lightingFlush RENDER TRADEOFF needs=lightingBudget
+lightInfoChunkGate RENDER SPEEDUP
+lightingNewChunkBudget RENDER TRADEOFF 0 1000
+lightingNewChunkBacklog RENDER TRADEOFF 1 100000 needs=lightingNewChunkBudget
+renderChunkTopUp RENDER SPEEDUP 0 100000
+renderChunkTopUpPerFrame RENDER SPEEDUP 1 1000 needs=renderChunkTopUp
+zoomRetain FRAME SPEEDUP
+zoomRebakeBudget FRAME SPEEDUP 1 1000 needs=zoomRetain
+zoomFrameMs FRAME SPEEDUP 1 1000 needs=zoomRetain
+translucentOrderCache RENDER SPEEDUP
+handoffLinkDefer WORLD SPEEDUP
+devRecalcDeferCheck DEV DEV
+handoffPairMemo WORLD SPEEDUP
+devPairMemoCheck DEV DEV
+handoffBorderBits WORLD SPEEDUP
+devBorderBitsCheck DEV DEV
+devTlOrderCheck DEV DEV
+devLuaOpCensus DEV DEV
+treeRebakeLazy RENDER TRADEOFF needs=treesInChunkTexture
+treeRebakeLingerMs RENDER TRADEOFF 0 60000 needs=treeRebakeLazy
+treeCutawayReach RENDER TRADEOFF needs=treeRebakeLazy,treesInChunkTexture
+treeCutawayReachPx RENDER SPEEDUP 0 4096 needs=treeCutawayReach
+treeBakeDirect RENDER SPEEDUP needs=treesInChunkTexture
+stencilMaskProgram RENDER SPEEDUP
+weatherNoGlGet RENDER SPEEDUP
+devGlStateCheck DEV DEV
+puddleCache RENDER SPEEDUP
+puddleCacheFrames RENDER SPEEDUP 1 600 needs=puddleCache
+puddleVbo RENDER SPEEDUP needs=puddleCache
+fogPass RENDER SPEEDUP
+fogScalePct RENDER SPEEDUP 25 100 needs=fogPass
+visPolyAsync RENDER SPEEDUP
+occlusionCountParallel RENDER SPEEDUP
+devOcclusionCountCheck DEV DEV
+charDrawPrep RENDER SPEEDUP
+zombieAtlasFast ENTITIES SPEEDUP
+hordeBatch RENDER SPEEDUP
+hordeBatchThreshold RENDER SPEEDUP 2 1000 needs=hordeBatch
+atlasBatch RENDER SPEEDUP
+atlasBatchFlush RENDER SPEEDUP needs=atlasBatch
+renderPrewarm RENDER SPEEDUP
+renderPrewarmOutlines RENDER SPEEDUP needs=renderPrewarm
+uiDepsKeyIndex UI SPEEDUP needs=uiRetained
+uiAnimate UI SPEEDUP needs=uiRetained
+uiSlack UI TRADEOFF
+uiSlackBudget UI TRADEOFF needs=uiSlack
+uiMoveReplay UI SPEEDUP needs=uiRetained
+modelLockPerInstance ENTITIES SPEEDUP
+entityUpdateParallel ENTITIES TRADEOFF
+entityUpdatePipeline ENTITIES SPEEDUP needs=entityUpdateParallel
+entityUpdateSafeStates ENTITIES SPEEDUP needs=entityUpdateParallel
+emitterDefer SOUND TRADEOFF needs=entityUpdateParallel
+schedulerClassifyParallel ENTITIES SPEEDUP
+schedulerFillParallel ENTITIES SPEEDUP needs=schedulerClassifyParallel
+devSchedCheck DEV DEV
+devSchedFillCheck DEV DEV
+playerLosParallel ENTITIES TRADEOFF
+devLosCheck DEV DEV
+skinTransformsPrecompute RENDER SPEEDUP needs=animBonesParallel
+separateParallel ENTITIES TRADEOFF
+devSepCheck DEV DEV
+postupdateParallel ENTITIES SPEEDUP
+devPostupdateCheck DEV DEV
+actionEvalParallel ENTITIES TRADEOFF
+devActionEvalCheck DEV DEV
+animatorParallel ENTITIES TRADEOFF needs=actionEvalParallel
+windGate BOOT SPEEDUP
+devWind DEV DEV
+devTeleport DEV DEV
+modInfoPrefetch BOOT SPEEDUP
+roomSquareIndex BOOT SPEEDUP
+logoSkip BOOT TRADEOFF
+bootProgress BOOT TRADEOFF needs=bootPump
+textureCap BOOT SPEEDUP 0 8192
+devWovenDump DEV DEV
+devWovenUse DEV DEV
+smoothDamnLib MODS TRADEOFF
+smoothKi5 MODS TRADEOFF
+smoothTsarsLib MODS TRADEOFF
+gpuPstateFeed SYSTEM TRADEOFF needs=gpuPstateCtx
+reflexBoostAdaptive FRAME TRADEOFF needs=reflexBoost
+luaJavaFastStubs LUA SPEEDUP needs=luaJavaFastNumbers
+vblankLockFrame FRAME TRADEOFF needs=vblankLock
+texCompressGpu BOOT SPEEDUP needs=texCompress
+devTexCompressGpuCheck DEV DEV needs=texCompressGpu
+rainTilesInstanced RENDER SPEEDUP needs=rainTiles
+borderlessBypass FRAME SPEEDUP needs=borderlessFullscreen
+luaIndexCache LUA SPEEDUP
+luaTickSlack LUA TRADEOFF needs=luaTickHz
+zombieSpawnSpread ENTITIES TRADEOFF
+zombieSpawnBudgetUs ENTITIES TRADEOFF 50 20000 needs=zombieSpawnSpread
+zombieSpawnMaxUs ENTITIES TRADEOFF 100 50000 needs=zombieSpawnSpread
+zombieSpawnDrainFrames ENTITIES TRADEOFF 1 3600 needs=zombieSpawnSpread
+zombieSpawnNear ENTITIES TRADEOFF 0 200 needs=zombieSpawnSpread
+zombieSpawnMaxAgeMs ENTITIES TRADEOFF 100 60000 needs=zombieSpawnSpread
+zombieSpawnLoadMs ENTITIES TRADEOFF 0 60000 needs=zombieSpawnSpread
+zombieSpawnShells ENTITIES SPEEDUP 0 64 needs=zombieSpawnSpread,slackWork
+burstGovernor FRAME TRADEOFF needs=zombieSpawnSpread
+zombieLodDynamic ENTITIES TRADEOFF
+zombieLodMin3d ENTITIES SPEEDUP 50 510 needs=zombieLodDynamic
+zombieLodMinBlend ENTITIES SPEEDUP 0 20 needs=zombieLodDynamic
+zombieLodUncappedFps ENTITIES TRADEOFF 0 240 needs=zombieLodDynamic
+zombieLodBand ENTITIES TRADEOFF 0 64 needs=zombieLodDynamic
+zombieLodPriced ENTITIES TRADEOFF needs=zombieLodDynamic
+animatorPipeline ENTITIES SPEEDUP needs=animatorParallel
+zombieFirstSightSprite ENTITIES TRADEOFF
+devCompositeCensus DEV DEV
+compositeReuse RENDER SPEEDUP
+zombieCompositeBudgetUs ENTITIES TRADEOFF 50 50000 needs=zombieFirstSightSprite
+zombieFirstSightMaxWaitMs ENTITIES TRADEOFF 16 10000 needs=zombieFirstSightSprite
+bodyModelCache RENDER SPEEDUP
+animBatchAsync ENTITIES TRADEOFF needs=animBonesParallel
+skinPalettePrecompute RENDER SPEEDUP needs=skinTransformsPrecompute
+fogDepthInPlace RENDER SPEEDUP needs=fogPass
+fogMaskCache RENDER TRADEOFF
+fogMaskFrames RENDER TRADEOFF 1 600 needs=fogMaskCache
+zombieAnimDistantFarTiles ENTITIES TRADEOFF 0 10000 needs=zombieAnimDistantSkip
+zombieAnimDistantFarEvery ENTITIES TRADEOFF 1 1000
+zombieAnimDistantUnderLoad ENTITIES TRADEOFF
+zombieAnimDistantChasing ENTITIES TRADEOFF
+qualityVerifySteps RENDER TRADEOFF needs=qualityGovernor
+softHeapAdaptive SYSTEM TRADEOFF
+texCompressLarge BOOT TRADEOFF needs=texCompress
+texCompressBc7 BOOT TRADEOFF needs=texCompress
+gcForced SYSTEM TRADEOFF
+serverPathfinding SERVER SPEEDUP
+serverSqliteAsyncSave SERVER SPEEDUP
+serverUdpBuffers SERVER SPEEDUP
+vehicleZoneKey SERVER SPEEDUP
 """;
+    private static final Map<String, Meta> METAS = new LinkedHashMap<>();
+    /** The accepted range of each NUM key that has one (defaultsRev excepted), from META. */
     static final Map<String, int[]> RANGE = new LinkedHashMap<>();
     static {
-        for (String line : RANGES.split("\n")) {
+        for (String line : META.split("\n")) {
+            if (line.isBlank()) continue;
             String[] p = line.split(" ");
-            if (p.length == 3) RANGE.put(p[0], new int[] { Integer.parseInt(p[1]), Integer.parseInt(p[2]) });
+            int i = 3, min = 0, max = 0;
+            String stock = null;
+            List<String> needs = List.of();
+            if (p.length > 4 && !p[3].contains("=")) {
+                min = Integer.parseInt(p[3]); max = Integer.parseInt(p[4]); i = 5;
+                RANGE.put(p[0], new int[] { min, max });
+            }
+            for (; i < p.length; i++) {
+                if (p[i].startsWith("stock=")) stock = p[i].substring(6);
+                else if (p[i].startsWith("needs=")) needs = List.of(p[i].substring(6).split(","));
+                else throw new IllegalStateException("META " + p[0] + ": " + p[i]);
+            }
+            METAS.put(p[0], new Meta(Group.valueOf(p[1]), Kind.valueOf(p[2]), min, max, stock, needs));
         }
+    }
+
+    private static Key make(String n, Type t, String d, Where w, boolean stock, String doc) {
+        Meta x = METAS.get(n);
+        if (x == null) throw new IllegalStateException("no META row for key " + n);
+        return new Key(n, t, d, w, stock, doc, x.group(), x.kind(), x.min(), x.max(), x.stock(), x.needs());
     }
 
     /** What a MODE key accepts, in the order a dropdown lists it. modCompat has its own words; the others are off, on or auto. */
@@ -785,12 +1269,12 @@ zoomRebakeBudget 1 1000
         void free(String s) { l.add(s); }
 
         void key(String n, Type t, String d, Where w, boolean stock, String doc) {
-            Key k = new Key(n, t, d, w, stock, doc);
+            Key k = make(n, t, d, w, stock, doc);
             l.add(k);
             m.put(n, k);
         }
 
-        void reserved(String n, Where w) { m.put(n, new Key(n, Type.FLAG, "false", w, false, null)); }
+        void reserved(String n, Where w) { m.put(n, make(n, Type.FLAG, "false", w, false, null)); }
     }
 
     /** Renders LAYOUT: the text a first run writes to PZButter.properties. */
