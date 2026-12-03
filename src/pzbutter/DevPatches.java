@@ -83,4 +83,17 @@ public final class DevPatches {
             try { if (VirtualKeys.held(key)) ret = true; } catch (Throwable t) { SceneDriver.guard.fail(t); }
         }
     }
+
+    /** The scene player's god mode: PlayerCheats.isSet is false whenever the game is not in debug, a client or a server, whatever the cheat set holds. */
+    @me.zed_0xff.zombie_buddy.Patch(className = "zombie.characters.PlayerCheats", methodName = "isSet")
+    @Uses({"devScene"})
+    public static class GodModeSet {
+        @me.zed_0xff.zombie_buddy.Patch.OnExit
+        public static void exit(@me.zed_0xff.zombie_buddy.Patch.This Object self,
+                                @me.zed_0xff.zombie_buddy.Patch.Argument(0) Object cheat,
+                                @me.zed_0xff.zombie_buddy.Patch.Return(readOnly = false) boolean ret) {
+            if (ret || self != SceneDriver.godCheats) return;
+            if (cheat == zombie.characters.CheatType.GOD_MODE) ret = true;
+        }
+    }
 }
