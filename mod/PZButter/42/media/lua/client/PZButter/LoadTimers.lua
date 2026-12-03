@@ -1,4 +1,4 @@
--- PZ Butter dev timers (modopt-24 1.3, 1.7, 1.9): what the main menu screens, the map zones and the XEG
+-- PZ Butter dev timers (modopt-24 1.3, 1.7, 1.9, 2.2): what the main menu screens, the map zones and the XEG
 -- front-screen parts cost. Off unless the file Zomboid/Lua/PZButter_loadtimers.on exists. Logs only.
 local ok, marker = pcall(getFileReader, "PZButter_loadtimers.on", false)
 if not (ok and marker) then return end
@@ -50,6 +50,36 @@ local function wrapZones()
     end
 end
 
+-- NeatUI Search.apply / restore (2.2): ms, and how many luautils.indexOf scans ran inside it and over how many elements
+local function wrapSearch()
+    local S = NGO and NGO.Search
+    if not S then return end
+    local calls, scanned, inside = 0, 0, false
+    local stockIndexOf = luautils.indexOf
+    luautils.indexOf = function(t, v)
+        if inside then
+            calls = calls + 1
+            if type(t) == "table" then scanned = scanned + #t end
+        end
+        return stockIndexOf(t, v)
+    end
+    for _, name in ipairs({ "apply", "restore" }) do
+        local fn = S[name]
+        if type(fn) == "function" then
+            S[name] = function(...)
+                local was = inside
+                inside, calls, scanned = true, 0, 0
+                local from = getTimestampMs()
+                local result = { pcall(fn, ...) }
+                inside = was
+                log("NeatUI Search." .. name .. " " .. (getTimestampMs() - from) .. " ms, indexOf calls " .. calls .. ", elements scanned " .. scanned)
+                if not result[1] then error(result[2], 0) end
+                return unpack(result, 2)
+            end
+        end
+    end
+end
+
 local installed = false
 local function install()
     if installed then return end
@@ -63,6 +93,7 @@ local function install()
             timed(part, "attach", function(ms) log("XEG attach " .. tostring(id) .. " " .. ms .. " ms") end)
         end
     end
+    wrapSearch()
     log("on")
 end
 
