@@ -117,6 +117,7 @@ FrameFeedTest.run();
         GameFieldsTest.run();
         LuaBudgetTest.run();
         LuaAdviceTest.run();
+        LuaBudgetAutoTest.run();
         LuaUiTest.run();
         UiRetainTest.run();
         PipeTest.run();

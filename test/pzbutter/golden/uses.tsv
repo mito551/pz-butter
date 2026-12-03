@@ -182,7 +182,7 @@ LogPatches.ErrorBox	errorBoxOff
 LogPatches.PrefixLine	logDedupe,quietLog
 LogPatches.Writeln	logDedupe,quietLog
 LuaPatches.BodyLocation	bodyLocationOnce
-LuaPatches.Call	luaBudget,luaSkipEmpty,luaTiming,luaWorkerGate,luaAdvise,luaTickHz,luaZombieLod,mod:PZButter_Mods.damnlib
+LuaPatches.Call	luaBudget,luaSkipEmpty,luaTiming,luaWorkerGate,luaAdvise,luaBudgetAuto,luaTickHz,luaZombieLod,mod:PZButter_Mods.damnlib
 LuaPatches.CallInvoker	luaCallInvoker
 LuaPatches.FastCall	luaJavaFast
 LuaPatches.IndexGet	luaIndexCache
@@ -211,7 +211,7 @@ LuaPatches.Rawset	uiRetained,uiRetainCheck
 LuaPatches.SetLocalVar	luaBreakpointSkip
 LuaPatches.TableAlloc	kahluaTableAlloc
 LuaPatches.ToggleRead	luaBreakpointSkip
-LuaPatches.Trigger	luaBudget,luaTiming,luaAdvise,luaTickHz,luaZombieLod
+LuaPatches.Trigger	luaBudget,luaTiming,luaAdvise,luaBudgetAuto,luaTickHz,luaZombieLod
 LuaPatches.TriggerEvent	luaWorkerGate,squareDefer
 LuaPatches.TriggerHook	luaWorkerGate
 MapPatches.Compare	mapStreetMemo

@@ -62,7 +62,7 @@ public final class LuaBudget {
     // Per-frame events whose first argument is the entity being updated.
     private static final Set<String> ENTITY_EVENTS = new HashSet<>(Arrays.asList("OnZombieUpdate", "OnPlayerUpdate"));
     // Only these may be skipped. One-shot events (OnGameStart, OnSave, OnCreatePlayer...) must always run.
-    private static final Set<String> ALLOWED = new HashSet<>(Arrays.asList(
+    static final Set<String> ALLOWED = new HashSet<>(Arrays.asList(
         "OnTick", "OnTickEvenPaused", "OnPlayerUpdate", "OnZombieUpdate"));
 
     /** Zombies the Lua side wants updated every time (zombieStride's rule skips only the others). Main thread only. */
@@ -80,7 +80,7 @@ public final class LuaBudget {
         } catch (Throwable t) { /* never throws into Lua */ }
     }
 
-    private static final String DEFAULTS =
+    static final String DEFAULTS =
         "# Lua Budget. Takes effect at game start.\n"
       + "#\n"
       + "# targetFps: the frame rate you want to keep. A rule starts skipping when the main thread's CPU work\n"
@@ -146,6 +146,7 @@ public final class LuaBudget {
         if (oldModPresent()) return;
         try {
             if (!f.exists()) try (FileWriter w = new FileWriter(f)) { w.write(DEFAULTS); }
+            if (Settings.flag("luaBudgetAuto")) LuaBudgetAuto.prune(f, LuaBudgetAuto.memoryFile(), modDirs().values());
             Properties p = new Properties();
             try (FileInputStream in = new FileInputStream(f)) { p.load(in); }
             double fps = fps(p.getProperty("targetFps", "40"), 40);

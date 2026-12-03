@@ -39,6 +39,12 @@ final class LuaAdvice {
      * each key is added to {@code alreadyTold} so a second minute does not repeat it.
      */
     static List<String> advise(Collection<LuaTiming.Stat> minute, double seconds, int budgetMs, Set<String> alreadyTold) {
+        return advise(minute, seconds, budgetMs, alreadyTold, new ArrayList<>());
+    }
+
+    /** As above; {@code named} gains each handler a line names (luaBudgetAuto turns them into rules). */
+    static List<String> advise(Collection<LuaTiming.Stat> minute, double seconds, int budgetMs, Set<String> alreadyTold,
+                               List<LuaTiming.Stat> named) {
         double s = Math.max(1e-9, seconds);
         List<LuaTiming.Stat> over = new ArrayList<>();
         for (LuaTiming.Stat st : minute) {
@@ -52,6 +58,7 @@ final class LuaAdvice {
         for (int i = 0; i < over.size() && i < MAX_LINES; i++) {
             LuaTiming.Stat st = over.get(i);
             alreadyTold.add(st.file + ":" + st.line + "|" + st.event);
+            named.add(st);
             out.add(String.format(Locale.ROOT, "lua advise: %s %s:%d on %s: %s ms/s in %s calls/s (over %d ms/s)",
                 modOf(st.file), st.file, st.line, st.event, Fmt.f1(st.ns / 1e6 / s), Fmt.f1(st.calls / s), budgetMs));
         }
