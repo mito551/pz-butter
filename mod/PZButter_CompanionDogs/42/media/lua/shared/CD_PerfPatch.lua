@@ -63,6 +63,35 @@ if PIN_PERF_OFF then
     -- six arguments like the original, so call sites do not allocate closures
     CD.pz = function(_k, fn, a, b, c, d, e, f) return fn(a, b, c, d, e, f) end
     CD.pzd = CD.pz
+    -- dev: with the marker file Zomboid/Lua/PZButter_cdzones.on, every CD.pz section is timed and the top 12 by total are printed once a
+    -- minute (`[PZButter_CompanionDogs] zone ...`). getTimestampMs is whole milliseconds, so one call reads 0 or 1; a call of d ms
+    -- crosses a boundary with probability d, so the sum over a minute is unbiased (noisy for rare sections). Off: nothing changes.
+    local okZ, zm = pcall(getFileReader, "PZButter_cdzones.on", false)
+    if okZ and zm then
+        pcall(function() zm:close() end)
+        local tot, cnt = {}, {}
+        CD.pz = function(k, fn, a, b, c, d, e, f)
+            local t = getTimestampMs()
+            local r = fn(a, b, c, d, e, f)
+            tot[k] = (tot[k] or 0) + (getTimestampMs() - t)
+            cnt[k] = (cnt[k] or 0) + 1
+            return r
+        end
+        local last = getTimestampMs()
+        Events.OnTick.Add(function()
+            local now = getTimestampMs()
+            if now - last < 60000 then return end
+            last = now
+            local keys = {}
+            for k in pairs(tot) do keys[#keys + 1] = k end
+            table.sort(keys, function(x, y) return tot[x] > tot[y] end)
+            for i = 1, math.min(12, #keys) do
+                print(("[PZButter_CompanionDogs] zone %d/%d ms %s n=%d"):format(i, tot[keys[i]], keys[i], cnt[keys[i]]))
+            end
+            tot, cnt = {}, {}
+        end)
+        print("[PZButter_CompanionDogs] zone timing on")
+    end
     CD.pzWrap = function(_k, fn) return fn end
     CD.perfEnter = function() end
     CD.perfExit = function() end
