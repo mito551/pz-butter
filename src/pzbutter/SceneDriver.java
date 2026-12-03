@@ -65,6 +65,8 @@ public final class SceneDriver {
     private static volatile Phase phase = Phase.IDLE;
     private static volatile boolean worldReady;
     private static volatile boolean sceneSet;
+    /** The scene player's cheat set: PlayerCheats.isSet answers true for GOD_MODE on this object only (DevPatches.GodModeSet). */
+    public static volatile Object godCheats;
     private static volatile boolean populationSpawned;
     private static volatile boolean weatherApplied;
     private static volatile boolean prepared;
@@ -246,6 +248,9 @@ public final class SceneDriver {
             @SuppressWarnings("unchecked") java.util.EnumSet<zombie.characters.CheatType> set = (java.util.EnumSet<zombie.characters.CheatType>) cf.get(p.getCheats());
             set.add(zombie.characters.CheatType.GOD_MODE);
         }
+        // adding to the set is not enough: PlayerCheats.isSet itself returns false unless isCheatAllowed (Core.debug, client or server), so
+        // isGodMod() stayed false in every single-player run even with the set filled (2026-12-03 logs, godmode-scene merged); DevPatches.GodModeSet answers true
+        if (!p.isGodMod()) godCheats = p.getCheats();
         Log.say("devScene: player invincible " + p.isInvincible() + ", god mode " + p.isGodMod());
     }
 
