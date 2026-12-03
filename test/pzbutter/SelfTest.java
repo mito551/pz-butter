@@ -176,6 +176,7 @@ FrameFeedTest.run();
         ModCallSitesTest.run();
         HookSafetyTest.run();
         FrameBudgetTest.run();
+        LadderTest.run();
         BoostTest.run();
         CpuTest.run();
         ZombieTest.run();

@@ -26,6 +26,7 @@ public final class Quality {
     private static boolean viewpoint;
 
     static void init() {
+        PressureLadder.guard.arm();   // Plan 38 T23
         guard.on = guard.arm();
         if (!guard.on) return;
         targetFps = Settings.num("qualityTargetFps");
@@ -93,6 +94,8 @@ public final class Quality {
     /** The governor currently has the quality lowered (zombieAnimDistantUnderLoad). */
     static boolean underLoad() { return guard.on && lastTier > 0; }
 
+    static int tier() { return lastTier; }
+
     /** Every frame on the game thread: one compare on the fast path. */
     public static void onFrame() {
         if (!guard.on || game == null) return;
@@ -111,6 +114,7 @@ public final class Quality {
         if (fs.frames() == 0) return;
         double budget = Governor.budgetMs(targetFps, Caps.refreshHz, capFps());
         int tier = Governor.step(state, fs.p95Ms(), fs.p99Ms(), budget, now);
+        if (tier > lastTier && !PressureLadder.mayDown("quality") || tier < lastTier && !PressureLadder.mayUp("quality")) { state.tier = lastTier; return; }   // T23, off by default
         if (tier == lastTier) return;
         int was = lastTier;
         // Dirty and recorded before the options move: a throw between these lines must not leave lastTier saying 0

@@ -45,6 +45,7 @@ public final class GpuPstate {
 
     /** Current applied level (index). */
     static volatile int currentLevel = -1;
+    static volatile int maxSeen;   // the highest level the last poll read (PressureLadder)
 
     /** Whether restore has already happened. */
     static final AtomicBoolean restored = new AtomicBoolean(false);
@@ -57,6 +58,7 @@ public final class GpuPstate {
     }
 
     public static void init(Path inRoot) {
+        PressureLadder.guard.arm();   // Plan 38 T23
         guard.arm();
         resetRuntime();
         if (!guard.on) {
@@ -258,9 +260,11 @@ public final class GpuPstate {
                 if (cur < 0) cur = currentLevel;
                 int max = maxLevel(text);
                 if (max <= 0) continue;
+                maxSeen = max;
                 int[] r = step(cur, max, gpu, period, lowFrames);
                 lowFrames = r[1];
                 int next = r[0];
+                if (next > cur && !PressureLadder.mayDown("gpuPstate") || next < cur && !PressureLadder.mayUp("gpuPstate")) next = cur;   // T23, off by default
                 if (next != cur) {
                     Files.writeString(sp, String.valueOf(next));
                     currentLevel = next;

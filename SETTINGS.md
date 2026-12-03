@@ -148,6 +148,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `frameStartGate` | speedup | `true` | overrides | wait for the render thread before reading input. |
 | `cursorLatch` | speedup | `false` | overrides | the cursor is moved to the newest pointer position just before the frame is drawn. |
 | `aimHoldMs` | speedup | `150` | overrides | right-button hold before aiming starts. |
+| `pressureLadder` | tradeoff | `false` | overrides | with qualityGovernor, the governors step in one order, cheapest visible loss first: the GPU clock level (gpuPstate) steps up only once the quality tiers are at their last; back up in reverse. Each keeps its own measurements. Off until a frame-log A/B sets a default. |
 | `driveLookSmooth` | tradeoff | `false` | line | the camera follows its offset at the same speed at every frame rate, and keeps the fraction of the look-ahead (driving, aiming, panning); models, trees, shadows and overlays follow it in fractional pixels, the ground keeps whole pixels. |
 | `cameraScreenPixels` | tradeoff | `false` | line | zoomed in, the look-ahead that models, trees, shadows and overlays follow moves in whole screen pixels; the ground keeps whole offscreen pixels. |
 | `frameClockSmooth` | tradeoff | `false` | line | each frame's simulated time is a whole number of frame periods, with the period learned from the frames; the remainder carries and is fed back at most 1 % of a period per frame. Changes simulation timing. |
