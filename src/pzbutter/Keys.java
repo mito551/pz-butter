@@ -106,6 +106,7 @@ hotsaveWarmup WORLD SPEEDUP
 animalLosFast ENTITIES SPEEDUP
 scriptParserParallel BOOT SPEEDUP needs=scriptParserFast
 wovenJar BOOT TRADEOFF
+wovenJarMods BOOT TRADEOFF needs=wovenJar
 aotTraining BOOT TRADEOFF needs=aotCache
 devWovenCheck DEV DEV
 logDedupe LUA TRADEOFF
@@ -679,6 +680,7 @@ vehicleZoneKey SERVER SPEEDUP
         r.key("animalLosFast", FLAG, "false", CLIENT, false, "animalLosFast: an animal's sight pass counts the zombies that cannot affect it (it does not flee zombies, or they are more than 10 squares away) and applies them in one step, in order, instead of one call each.");
         r.key("scriptParserParallel", FLAG, "false", CLIENT, false, "scriptParserParallel: with scriptParserFast, a few threads read the script files and strip and tokenize them ahead of the game's loading loop; a result is used only for text equal to what the game read.");
         r.key("wovenJar", FLAG, "false", CLIENT, false, "wovenJar: !!! WARNING: before removing PZ Butter or ZombieBuddy, turn this off and start the game once, or delete Zomboid/pzbutter/woven/woven.jar. Otherwise the game does not start !!! One launch saves the game classes as ZombieBuddy and PZ Butter change them into Zomboid/pzbutter/woven/woven.jar; with jvmJson, aotCache and aotUnsigned the launcher then loads them from it, so the AOT cache can hold them. A changed game, mod or setting gives a normal start and a new jar.");
+        r.key("wovenJarMods", FLAG, "false", CLIENT, false, "wovenJarMods: with wovenJar, the jars of installed Java mods that ZombieBuddy accepted last session also go on the launcher class path (after the game), so the startup cache can hold their classes too. At every start each jar is checked again (the same file, the mod still active, ZombieBuddy's approval still given); one that fails is left out and is gone from the class path at the next launch. Off by default.");
         r.key("aotTraining", FLAG, "false", CLIENT, false, "aotTraining: once, with jvmJson and aotCache. The next launch that records the AOT cache creates a new world (PZButterTraining-...), walks, drops an item so the game saves, crafts, drives a spawned car and meets a horde in it for about 4 minutes, then quits; the cache then holds profiles of play. It opens none of your saves, acts in no other world and puts Continue back; the new world stays in your load list. Do not press anything during the run. The key turns itself off when the run starts.");
         r.key("devWovenCheck", FLAG, "false", CLIENT, false, "devWovenCheck: in a launch served from woven.jar, compares the hook calls of every served class with the jar's copy at the first frame. It redefines those classes, so such a launch caches none of them.");
         r.key("logDedupe", FLAG, "false", CLIENT, false, "logDedupe: changes the log. A line printed again within 3 s is dropped and counted; one summary line per repeated line every 3 s.");

@@ -252,6 +252,12 @@ final class JvmFlags {
                 cp = woven + java.io.File.pathSeparator + cp;
                 inputs = Arrays.copyOf(inputs, inputs.length + 1);
                 inputs[inputs.length - 1] = woven;   // a new jar means a new recording
+                if (Settings.flag("wovenJarMods")) {   // Plan 38c M2: accepted mod jars after the game, where ZombieBuddy appends them
+                    List<Path> mods = ModJars.forLauncher(woven.getParent());
+                    cp = ModJars.appendTo(cp, mods, java.io.File.pathSeparator);
+                    inputs = Arrays.copyOf(inputs, inputs.length + mods.size());
+                    for (int i = 0; i < mods.size(); i++) inputs[inputs.length - mods.size() + i] = mods.get(i);   // a changed mod list records again
+                }
             } else if (Settings.flag("wovenJar") && !Settings.flag("aotUnsigned")) Log.say("wovenJar: the launcher leaves it out without aotUnsigned");
             String fp = fingerprint(inputs);
             Files.createDirectories(cache.getParent());

@@ -490,10 +490,12 @@ public final class WovenJar {
         if (mode != Mode.DUMP && mode != Mode.SERVE) return;
         try {
             Instrumentation inst = ZbAccess.instrumentation();
+            boolean modsChanged = Settings.flag("wovenJarMods") && jar != null && ModJars.record(jar.getParent());   // Plan 38c M2
             if (mode == Mode.DUMP) {
                 dump(inst);
                 JvmJson.init();   // the launcher edit again: it can now put the jar on the class path
             } else {
+                if (modsChanged) JvmJson.init();   // a new mod jar list for the next launch
                 reachedFirstFrame();
                 if (Settings.flag("devWovenCheck")) verify(inst);   // redefines every served class: never in a launch that records
                 else Log.say("wovenJar: " + fromJar(inst).size() + " classes loaded from the jar (" + served.size() + " in it)");
