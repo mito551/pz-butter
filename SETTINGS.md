@@ -113,6 +113,7 @@ The mod creates `~/Zomboid/PZButter.properties` on first start and reads it once
 | `hostJvmArgs` | `false` | pass a small jvm.args file (<=4 KB, ASCII, <=16 lines) to the hosted server after the game's -Xms/-Xmx. |
 | `vehicleSendMs` | `150` | Remote vehicles (covers SmoothRide). vehicleSendMs: driver physics send period, 16-150, 150 = stock. vehicleRemoteSmooth: buffer and draw other players' cars smoothly. |
 | `chunkDispatch` | `false` | fix mods that share the square filter get their square handlers once per loaded chunk (one Lua entry per chunk, only the squares a handler wants) instead of once per square. A handler sees a square after its whole chunk has loaded. |
+| `modHookSafety` | `false` | a hook of another installed Java mod that throws an error no longer reaches the game code it runs in: the error is logged once per hook class and that call of the hook does nothing, as if the mod had caught it. Changes what happens when another mod fails, so it is off by default. PZ Butter's own hooks are not touched. |
 | `modProfile` | `custom` | custom uses modCompat and uiRetainedMods as written; performance = modCompat report and uiRetainedMods true; compatibility = modCompat auto and uiRetainedMods false. |
 | `modCompat` | `off` | other Java mods that patch a game method PZ Butter replaces, or replace one PZ Butter patches. off; report (list them at start); auto (also switch those PZ Butter features off). |
 
@@ -617,6 +618,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 |---|---|---|---|---|
 | `chunkDispatch` | tradeoff | `false` | line | fix mods that share the square filter get their square handlers once per loaded chunk (one Lua entry per chunk, only the squares a handler wants) instead of once per square. A handler sees a square after its whole chunk has loaded. |
 | `modCallSites` | speedup | `false` | overrides | PZ Butter's call-site speedups that are valid in any caller (today ecsLookupFast's component lookup) are also applied inside installed Java mods' classes as they load, each only while its own key is on. A class whose rewrite does not verify stays as its mod wrote it. Off by default. |
+| `modHookSafety` | tradeoff | `false` | line | a hook of another installed Java mod that throws an error no longer reaches the game code it runs in: the error is logged once per hook class and that call of the hook does nothing, as if the mod had caught it. Changes what happens when another mod fails, so it is off by default. PZ Butter's own hooks are not touched. |
 | `modProfile` | tradeoff | `custom` | line | custom uses modCompat and uiRetainedMods as written; performance = modCompat report and uiRetainedMods true; compatibility = modCompat auto and uiRetainedMods false. |
 | `modCompat` | tradeoff | `off` | line | other Java mods that patch a game method PZ Butter replaces, or replace one PZ Butter patches. off; report (list them at start); auto (also switch those PZ Butter features off). |
 | `windSwayAutoTreeDetail` | speedup | `true` | overrides | auto-tune WindSway tree detail from PZ Butter's GPU timer (PZButter_WindSway WS-2). |

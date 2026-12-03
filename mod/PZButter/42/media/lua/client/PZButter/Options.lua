@@ -8,6 +8,7 @@ if not api or not PZButter or not PZButter.setting or not PZButter.setFromUi or 
 
 -- The name each tick box shows, and what it does. The default is added from Java (settingDefault), so it stays correct.
 local TEXT = {
+	modHookSafety = { "Catch errors in other mods' hooks", "When a hook of another Java mod throws an error, it is logged once and that call does nothing, instead of the error reaching the game." },
 	borderlessFullscreen = { "Borderless window as true fullscreen", "The borderless window becomes a fullscreen window at the desktop mode (auto: with VRR)." },
 	-- not a page row today (a parameter of audioLimiter, set in overrides); options_text_test uses it for the negative-range number box
 	audioLimiterCeilingDb = { "Audio Limiter Ceiling (dB)", "The highest level the limiter lets through, in dB (-12 to 0; -2 leaves some headroom)." },

@@ -108,6 +108,7 @@ scriptParserParallel BOOT SPEEDUP needs=scriptParserFast
 wovenJar BOOT TRADEOFF
 wovenJarMods BOOT TRADEOFF needs=wovenJar
 modCallSites MODS SPEEDUP
+modHookSafety MODS TRADEOFF
 aotTraining BOOT TRADEOFF needs=aotCache
 devWovenCheck DEV DEV
 logDedupe LUA TRADEOFF
@@ -683,6 +684,7 @@ vehicleZoneKey SERVER SPEEDUP
         r.key("wovenJar", FLAG, "false", CLIENT, false, "wovenJar: !!! WARNING: before removing PZ Butter or ZombieBuddy, turn this off and start the game once, or delete Zomboid/pzbutter/woven/woven.jar. Otherwise the game does not start !!! One launch saves the game classes as ZombieBuddy and PZ Butter change them into Zomboid/pzbutter/woven/woven.jar; with jvmJson, aotCache and aotUnsigned the launcher then loads them from it, so the AOT cache can hold them. A changed game, mod or setting gives a normal start and a new jar.");
         r.key("wovenJarMods", FLAG, "false", CLIENT, false, "wovenJarMods: with wovenJar, the jars of installed Java mods that ZombieBuddy accepted last session also go on the launcher class path (after the game), so the startup cache can hold their classes too. At every start each jar is checked again (the same file, the mod still active, ZombieBuddy's approval still given); one that fails is left out and is gone from the class path at the next launch. Off by default.");
         r.key("modCallSites", FLAG, "false", CLIENT, false, "modCallSites: PZ Butter's call-site speedups that are valid in any caller (today ecsLookupFast's component lookup) are also applied inside installed Java mods' classes as they load, each only while its own key is on. A class whose rewrite does not verify stays as its mod wrote it. Off by default.");
+        r.key("modHookSafety", FLAG, "false", CLIENT, false, "modHookSafety: a hook of another installed Java mod that throws an error no longer reaches the game code it runs in: the error is logged once per hook class and that call of the hook does nothing, as if the mod had caught it. Changes what happens when another mod fails, so it is off by default. PZ Butter's own hooks are not touched.");
         r.key("aotTraining", FLAG, "false", CLIENT, false, "aotTraining: once, with jvmJson and aotCache. The next launch that records the AOT cache creates a new world (PZButterTraining-...), walks, drops an item so the game saves, crafts, drives a spawned car and meets a horde in it for about 4 minutes, then quits; the cache then holds profiles of play. It opens none of your saves, acts in no other world and puts Continue back; the new world stays in your load list. Do not press anything during the run. The key turns itself off when the run starts.");
         r.key("devWovenCheck", FLAG, "false", CLIENT, false, "devWovenCheck: in a launch served from woven.jar, compares the hook calls of every served class with the jar's copy at the first frame. It redefines those classes, so such a launch caches none of them.");
         r.key("logDedupe", FLAG, "false", CLIENT, false, "logDedupe: changes the log. A line printed again within 3 s is dropped and counted; one summary line per repeated line every 3 s.");

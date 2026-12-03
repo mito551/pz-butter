@@ -36,7 +36,7 @@ final class ZbTransform implements ClassFileTransformer {
     }
 
     private static final ClassDesc HOOKS = ClassDesc.of("pzbutter.ZbHooks"), SCAN = ClassDesc.of("pzbutter.ZbScan"), KEYS = ClassDesc.of("pzbutter.ZbsKeys"),
-        WOVEN = ClassDesc.of("pzbutter.WovenJar");
+        WOVEN = ClassDesc.of("pzbutter.WovenJar"), SAFETY = ClassDesc.of("pzbutter.HookSafety");
     private static final String PE = "me.zed_0xff.zombie_buddy.PatchEngine", EX = "me.zed_0xff.zombie_buddy.Exposer", ZV = "me.zed_0xff.zombie_buddy.ZBSVerifier", LD = "me.zed_0xff.zombie_buddy.Loader";
     private static final String SID = "Lme/zed_0xff/zombie_buddy/SteamWorkshop$SteamID64;";
     static final List<Site> SITES = List.of(
@@ -46,7 +46,10 @@ final class ZbTransform implements ClassFileTransformer {
         new Site(EX, "addClassWithGlobalLuaMethod", "(Ljava/lang/Class;)V", "zbScanCache", SCAN, "onGlobal"),
         new Site(ZV, "fetchJavaModZBSHexesFromSteam", "(" + SID + ")Ljava/util/List;", "zbsFetchParallel|zbsKeyCacheHours", KEYS, "fetch"),
         new Site(ZV, "verify", "(Ljava/nio/file/Path;Ljava/nio/file/Path;Ljava/lang/String;" + SID + "Ljava/util/Map;)Lme/zed_0xff/zombie_buddy/ZBSVerifier$Verification;", "zbsFetchParallel|zbsKeyCacheHours", KEYS, "verify"),
-        new Site(LD, "loadZBSContext", "(Ljava/lang/Iterable;)Lme/zed_0xff/zombie_buddy/Loader$ZBSContext;", "zbsFetchParallel", KEYS, "context"));
+        new Site(LD, "loadZBSContext", "(Ljava/lang/Iterable;)Lme/zed_0xff/zombie_buddy/Loader$ZBSContext;", "zbsFetchParallel", KEYS, "context"),
+        // Plan 38c M1: other mods' hooks get ByteBuddy's suppress and a logging handler
+        new Site("me.zed_0xff.zombie_buddy.PatchTransformer", "transformPatchClass", "(Ljava/lang/Class;Ljava/lang/instrument/Instrumentation;IZ)Ljava/lang/Class;", "modHookSafety", SAFETY, "transformPatchClass"),
+        new Site("net.bytebuddy.asm.Advice", "to", "(Ljava/lang/Class;)Lnet/bytebuddy/asm/Advice;", "modHookSafety", SAFETY, "adviceTo"));
 
     /** A site key may name several settings keys joined by '|'; any one that is on arms the site. */
     static boolean armed(String key) {
@@ -122,7 +125,7 @@ final class ZbTransform implements ClassFileTransformer {
     /** Adds the transformer when a site's key is on, then retransforms the site classes that are already loaded, in one batch. */
     static void install(Instrumentation inst) {
         boolean any = false;
-        try { ZbScan.guard.arm(); ZbsKeys.arm(); BootDirs.guard.arm(); } catch (Throwable t) { Log.say("zbs keys arm " + t); }
+        try { ZbScan.guard.arm(); ZbsKeys.arm(); BootDirs.guard.arm(); HookSafety.guard.arm(); } catch (Throwable t) { Log.say("zbs keys arm " + t); }
         for (Site s : SITES) { boolean on = armed(s.key()); status.put(s.id(), on ? "waiting" : "off"); any |= on; }
         if (!any || inst == null) return;
         try { inst.addTransformer(new ZbTransform(SITES), true); }
