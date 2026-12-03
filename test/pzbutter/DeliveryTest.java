@@ -752,7 +752,7 @@ final class DeliveryTest {
         for (String k : FLAGS) assert Settings.flag(k) == Settings.ON_BY_DEFAULT.contains(k) : k;
         for (String k : MODES) assert Settings.mode(k).equals("off") : k;
         assert Settings.num("aimHoldMs") == 150;
-        assert readAll(f).contains("frameStartGate=true") && readAll(f).contains("vrrCap=false") && readAll(f).contains("gpuMaxFrames=2");
+        assert Settings.num("gpuMaxFrames") == 2 && !readAll(f).contains("\nframeStartGate=");   // only visible keys get a line (Plan 38 T7)
     }
 
     // gpuMaxFrames defaults to 2 (user, 2026-10-21), and like every feature never acts without the master switch
@@ -811,8 +811,8 @@ final class DeliveryTest {
         java.io.File f = write("enabled=true\nframeLog=true\n");
         Settings.load(f);
         String t = readAll(f);
-        assert t.contains("enabled=true") && t.contains("frameLog=true") : t;
-        assert t.contains("# limiterSleep:") && t.contains("limiterSleep=true") && t.contains("gpuMaxFrames=2") && t.contains("vrr=off");
+        assert t.contains("enabled=true") && t.contains("\noverrides=+frameLog\n") : t;   // frameLog has no line of its own (Plan 38 T6)
+        assert t.contains("# vrr:") && t.contains("\nvrr=off\n") && t.contains("\nrenderFeatures=true\n") && !t.contains("\nlimiterSleep=");
         assert Settings.enabled && Settings.frameLog && Settings.flag("limiterSleep");
     }
 
@@ -821,17 +821,15 @@ final class DeliveryTest {
         java.io.File f = write("enabled=true\nlimiterSleep=false\nvrr=auto\ngpuMaxFrames=4\n");
         Settings.load(f);
         String t = readAll(f);
-        assert t.contains("limiterSleep=false") && t.contains("vrr=auto") && t.contains("gpuMaxFrames=4") : t;
-        assert !t.contains("limiterSleep=true") && !t.contains("gpuMaxFrames=2");
+        assert t.contains("\nvrr=auto\n") && t.contains("\noverrides=gpuMaxFrames=4 -limiterSleep\n") : t;   // ids sorted in overrides
         assert !Settings.flag("limiterSleep") && Settings.mode("vrr").equals("auto");
     }
 
-    // keys this version doesn't know (removed features, typos) are kept at the end
+    // keys this version doesn't know (removed features, typos) are dropped (Plan 38: backwards compatibility is not a goal)
     static void settingsUpgradeKeepsUnknownKeys() {
         java.io.File f = write("enabled=true\nframeQueue=true\n");
         Settings.load(f);
-        String t = readAll(f);
-        assert t.contains("frameQueue=true") && t.indexOf("frameQueue=true") > t.indexOf("frameLog=") : t;
+        assert !readAll(f).contains("frameQueue");
     }
 
     // the first rewrite keeps a copy of the original; later rewrites don't overwrite it
@@ -850,14 +848,14 @@ final class DeliveryTest {
     // a file that is already current is not written again
     // backslashes, escaped characters and non-Latin-1 text read back the same after the rewrite, and after a second one
     static void settingsUpgradeKeepsEscapes() {
-        java.io.File f = write("enabled=true\nmyPath=C:\\\\games\\\\pz\nmulti=a\\u00e9\\u4e2d\\nb\n#x=1\n");
+        java.io.File f = write("enabled=true\nchunkGridWidth=C:\\\\games\\\\pz\nmodProfile=a\\u00e9\\u4e2d\\nb\n#x=1\n");
         for (int i = 0; i < 2; i++) {
             Settings.load(f);
             java.util.Properties p = new java.util.Properties();
             try (java.io.FileInputStream in = new java.io.FileInputStream(f)) { p.load(in); }
             catch (java.io.IOException e) { throw new RuntimeException(e); }
-            assert "C:\\games\\pz".equals(p.getProperty("myPath")) : p;
-            assert "a\u00e9\u4e2d\nb".equals(p.getProperty("multi")) : p;
+            assert "C:\\games\\pz".equals(p.getProperty("chunkGridWidth")) : p;
+            assert "a\u00e9\u4e2d\nb".equals(p.getProperty("modProfile")) : p;
         }
     }
 

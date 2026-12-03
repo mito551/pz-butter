@@ -39,8 +39,8 @@ final class RuntimeTest {
 
     static void settingsTemplateHasPlan12Keys() {
         String t = Settings.render(new java.util.Properties());
-        assert t.contains("\nluaGcNoop=false\n");
-        assert t.contains("\nlightingSyncPark=false\n");
+        assert SelfTest.dflt("luaGcNoop=false");
+        assert SelfTest.dflt("lightingSyncPark=false");
     }
 
     static void luaGcSkipsCollectStepNil() {

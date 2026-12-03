@@ -178,7 +178,7 @@ final class GpuPstateTest {
         GpuPstate.init();
         assert !GpuPstate.guard.on;
         String t = Settings.render(new java.util.Properties());
-        assert t.contains("\ngpuPstate=false\n");
+        assert SelfTest.dflt("gpuPstate=false");
         // default key off
         Settings.load(SelfTest.write(Settings.render(new java.util.Properties()).replace("\nenabled=false\n", "\nenabled=true\n")));
         assert !Settings.flag("gpuPstate");

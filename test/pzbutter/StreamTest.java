@@ -188,10 +188,8 @@ final class StreamTest {
         f.delete();
         Settings.load(f);
         java.util.Set<String> on = new java.util.TreeSet<>();
-        try {
-            for (String line : java.nio.file.Files.readAllLines(f.toPath()))
-                if (!line.startsWith("#") && line.endsWith("=true")) on.add(line.substring(0, line.length() - 5));
-        } catch (java.io.IOException e) { throw new RuntimeException(e); }
+        for (Keys.Key k : Keys.BY_NAME.values())   // the file's values as Settings resolves them (most keys have no line: Plan 38 T7)
+            if (k.type() == Keys.Type.FLAG && "true".equals(Settings.raw(k.name()))) on.add(k.name());
         on.remove("enabled");   // the master switch is not a feature flag
         java.util.Set<String> set = new java.util.TreeSet<>(Settings.ON_BY_DEFAULT);
         assert on.equals(set) : "DEFAULTS =true " + on + " vs ON_BY_DEFAULT " + set;
@@ -348,7 +346,7 @@ final class StreamTest {
         String t = "";
         try { t = java.nio.file.Files.readString(f.toPath()); }
         catch (java.io.IOException e) { throw new RuntimeException(e); }
-        assert t.contains("\nframeClockSmooth=false\n") : t;
+        assert SelfTest.dflt("frameClockSmooth=false") : t;
     }
 
     static void cameraTests() throws Throwable {
@@ -467,8 +465,8 @@ final class StreamTest {
         String t = "";
         try { t = java.nio.file.Files.readString(f.toPath()); }
         catch (java.io.IOException e) { throw new RuntimeException(e); }
-        assert t.contains("\ndriveLookSmooth=false\n") : t;
-        assert t.contains("\ncameraScreenPixels=false\n") : t;
+        assert SelfTest.dflt("driveLookSmooth=false") : t;
+        assert SelfTest.dflt("cameraScreenPixels=false") : t;
     }
 
     static void pacingTests() throws Throwable {
@@ -579,8 +577,8 @@ final class StreamTest {
         String t = "";
         try { t = java.nio.file.Files.readString(f.toPath()); }
         catch (java.io.IOException e) { throw new RuntimeException(e); }
-        assert t.contains("\nchunkHandoffDivisor=0\n") : t;
-        assert t.contains("\nchunkHandoffFrameBudgetUs=0\n") : t;
+        assert SelfTest.dflt("chunkHandoffDivisor=0") : t;
+        assert SelfTest.dflt("chunkHandoffFrameBudgetUs=0") : t;
     }
 
     static void recalcTests() throws Throwable {
@@ -883,7 +881,7 @@ final class StreamTest {
         String t = "";
         try { t = java.nio.file.Files.readString(f.toPath()); }
         catch (java.io.IOException e) { throw new RuntimeException(e); }
-        assert t.contains("\nhandoffRecalcFast=true\n") : t;
+        assert SelfTest.dflt("handoffRecalcFast=true") : t;
     }
 
     static void gloveBoxSkipsOnlyNullContainer() {
@@ -907,10 +905,10 @@ final class StreamTest {
         String t = "";
         try { t = java.nio.file.Files.readString(f.toPath()); }
         catch (java.io.IOException e) { throw new RuntimeException(e); }
-        assert t.contains("\ngloveBoxFix=false\n") : t;
-        assert t.contains("\nhandoffRecalcFast=true\n") : t;
-        assert t.contains("\ndriveLookSmooth=false\n") : t;
-        assert t.contains("\ncameraScreenPixels=false\n") : t;
+        assert SelfTest.dflt("gloveBoxFix=false") : t;
+        assert SelfTest.dflt("handoffRecalcFast=true") : t;
+        assert SelfTest.dflt("driveLookSmooth=false") : t;
+        assert SelfTest.dflt("cameraScreenPixels=false") : t;
     }
 
     static void hotsaveMsClamps() {
@@ -944,8 +942,8 @@ final class StreamTest {
         String t = "";
         try { t = java.nio.file.Files.readString(f.toPath()); }
         catch (java.io.IOException e) { throw new RuntimeException(e); }
-        assert t.contains("\nhotsaveIntervalSec=0\n") : t;
-        assert t.contains("\nhotsaveFlagIntervalSec=0\n") : t;
+        assert SelfTest.dflt("hotsaveIntervalSec=0") : t;
+        assert SelfTest.dflt("hotsaveFlagIntervalSec=0") : t;
     }
 
     static void vehicleAnimSkipsThirdIdentical() {
@@ -1024,7 +1022,7 @@ final class StreamTest {
         String t = "";
         try { t = java.nio.file.Files.readString(f.toPath()); }
         catch (java.io.IOException e) { throw new RuntimeException(e); }
-        assert t.contains("\nvehicleAnimIdleSkip=true\n") : t;
+        assert SelfTest.dflt("vehicleAnimIdleSkip=true") : t;
     }
 
     static void masterSwitchOffDisablesStreamKeys() throws Exception {
@@ -1206,8 +1204,8 @@ final class StreamTest {
         String t = "";
         try { t = java.nio.file.Files.readString(f.toPath()); }
         catch (java.io.IOException e) { throw new RuntimeException(e); }
-        assert t.contains("\nwake=true\n") : t;
-        assert t.contains("\nstreamTiming=false\n") : t;
+        assert SelfTest.dflt("wake=true") : t;
+        assert SelfTest.dflt("streamTiming=false") : t;
     }
 
     static void driveTraceLineFormat() {
@@ -1222,6 +1220,6 @@ final class StreamTest {
         String t = "";
         try { t = java.nio.file.Files.readString(f.toPath()); }
         catch (java.io.IOException e) { throw new RuntimeException(e); }
-        assert t.contains("\ndriveTrace=false\n") : t;
+        assert SelfTest.dflt("driveTrace=false") : t;
     }
 }

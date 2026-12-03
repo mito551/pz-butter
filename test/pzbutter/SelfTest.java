@@ -229,6 +229,13 @@ FrameFeedTest.run();
         return f;
     }
 
+    /** "key=value": the key exists and value is its default (Plan 38: most keys have no template line, so tests ask Keys). */
+    static boolean dflt(String kv) {
+        int e = kv.indexOf('=');
+        Keys.Key k = Keys.BY_NAME.get(kv.substring(0, e));
+        return k != null && k.dflt().equals(kv.substring(e + 1));
+    }
+
     static File write(String text) {
         File f = tmp("s" + System.nanoTime() + ".properties");
         try (FileWriter w = new FileWriter(f)) { w.write(text); }
@@ -314,7 +321,7 @@ FrameFeedTest.run();
         Settings.load(f);
         String r = Settings.setFromUi("uiTiming", "true");
         assert "true".equals(r) && "true".equals(Settings.raw("uiTiming")) && !new File(f.getPath() + ".tmp").exists();
-        assert read(f).contains("uiTiming=true");
+        assert read(f).contains("\noverrides=+uiTiming\n");   // a key without a line of its own is written into overrides (Plan 38 T6)
         Settings.load(f);   // the written file loads it back
         assert "true".equals(Settings.raw("uiTiming"));
     }
@@ -378,7 +385,11 @@ FrameFeedTest.run();
     static void settingsEntry() {
         // entry() writes plain text the way Properties.store does, and falls back to it for the rest
         String[] samples = {"0", "0.25,0.1,0.25,1.0", "a b", "k=v", "t\tx", "u\u00e9", "#c", "", "ObjectTooltip,ISToolTip"};
-        for (String s : samples) assert Settings.entry("key", s).equals(Settings.entrySlow("key", s)) : s;
+        for (String s : samples) {   // every value reads back as written (entry may skip escapes Properties.load does not need)
+            java.util.Properties p = new java.util.Properties();
+            try { p.load(new java.io.StringReader(Settings.entry("key", s) + "\n")); } catch (IOException e) { throw new RuntimeException(e); }
+            assert s.equals(p.getProperty("key")) : s;
+        }
         for (String line : Settings.render(new java.util.Properties()).split("\n")) {
             int eq = line.indexOf('=');
             if (eq > 0 && !line.startsWith("#"))

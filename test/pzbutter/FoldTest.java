@@ -27,7 +27,7 @@ final class FoldTest {
         File f = SelfTest.write("enabled=true\ncutawayFast=true\nbakeFrameBudget=5\nnoSuchKey=1\n");
         Settings.load(f);
         String once = Files.readString(f.toPath(), java.nio.charset.StandardCharsets.ISO_8859_1);
-        assert once.contains("\noverrides=+cutawayFast bakeFrameBudget=5\n") && !once.contains("noSuchKey") && !once.contains("\ncutawayFast=");
+        assert once.contains("\noverrides=bakeFrameBudget=5 +cutawayFast\n") && !once.contains("noSuchKey") && !once.contains("\ncutawayFast=");
         assert Settings.flag("cutawayFast") && Settings.num("bakeFrameBudget") == 5;
         Settings.load(f);
         assert once.equals(Files.readString(f.toPath(), java.nio.charset.StandardCharsets.ISO_8859_1));

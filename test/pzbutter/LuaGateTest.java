@@ -127,8 +127,7 @@ final class LuaGateTest {
     static void settingsTemplateHasPlan7Keys() {
         String t = Settings.render(new java.util.Properties());
         for (String k : new String[] {"luaWorkerGate=false", "luaFileWriteThrottle=false", "logDedupe=false", "quietLog=false", "errorBoxOff=false", "fboChunkMisc=false", "lightVisionOnce=false", "idleBakeBoost=false", "zombieFovAwareness=false", "characterTexturePaths=false", "characterMaskLookup=false", "modelPathCache=false", "animTransformPool=false", "zombieVocalSet=true", "indexedHotLoops=false", "modReadAhead=false", "modFloorPackCompress=false", "windowPump=false", "serverNioPool=false", "modProfile=custom", "modCompat=off"})
-            assert t.contains("\n" + k + "\n") : k;
-        assert t.indexOf("\nluaInternConstants=true\n") < t.indexOf("\nluaWorkerGate=false\n");
+            assert SelfTest.dflt(k) : k;
     }
 
     // ---- Tasks 2-3: the Lua token ----
@@ -1408,8 +1407,7 @@ final class LuaGateTest {
         for (String[] ks : ModCompat.KEYS.values()) all.addAll(java.util.Arrays.asList(ks));
         all.removeIf(k -> k.startsWith("mod:"));   // a fix mod has no key: ThirdPartyTest.forcedOffModIsOff checks it
         for (String k : all) {
-            int i = template.indexOf("\n" + k + "=");
-            String v = template.substring(i + k.length() + 2, template.indexOf('\n', i + 1));
+            String v = Keys.BY_NAME.get(k).dflt();
             if (!v.equals("true") && !v.equals("false")) values.add(k);
         }
         assert values.equals(VALUE_KEYS) : "a number or mode key joined or left the table, add its stock check: " + values;

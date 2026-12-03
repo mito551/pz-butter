@@ -46,7 +46,7 @@ PZButter = {
 }
 dofile(root .. "/mod/PZButter/42/media/lua/client/PZButter/Options.lua")
 
-assert(#ticks == 6, "tick box count: " .. #ticks)
+assert(#ticks == 7, "tick box count: " .. #ticks)
 assert(#nums == 2, "number box count: " .. #nums)
 assert(#combos == 3, "dropdown count: " .. #combos)
 assert(#titles == 4 and titles[1] == "Frame delivery and pacing", "one section title per group, in Java's order")

@@ -78,8 +78,8 @@ public final class Settings {
             if (!f.exists()) { f.getParentFile().mkdirs(); try (FileWriter w = new FileWriter(f)) { w.write(DEFAULTS); } }
             byte[] bytes = Files.readAllBytes(f.toPath());
             if (f.equals(loadedFile) && Arrays.equals(bytes, loadedBytes)) {
-                enabled = bool(props, "enabled", true);
-                frameLog = bool(props, "frameLog", false);
+                enabled = bool(resolved.get("enabled"), true);
+                frameLog = bool(resolved.get("frameLog"), false);
                 return;
             }
             loadedFile = null;
@@ -94,8 +94,8 @@ public final class Settings {
             applyDefaultResets(p);
             upgrade(f, p);
             resolved = Overrides.resolve(p);
-            enabled = bool(p, "enabled", true);
-            frameLog = bool(p, "frameLog", false);
+            enabled = bool(resolved.get("enabled"), true);
+            frameLog = bool(resolved.get("frameLog"), false);
             loadedBytes = bytes;
             loadedFile = f;
         } catch (Throwable t) {
@@ -182,8 +182,22 @@ public final class Settings {
 
     /** key=value escaped the way Properties.store writes it. Plain keys and values need no escaping and skip the store call. */
     static String entry(String key, String value) {
-        if (plain(key) && plain(value)) return key + "=" + value;
+        if (plain(key) && plainValue(value)) return key + "=" + value;
         return entrySlow(key, value);
+    }
+
+    /** A value may also hold '=', '+' and inner spaces unescaped (Properties.load reads them back as written): the overrides line stays readable. */
+    private static boolean plainValue(String s) {
+        if (s.startsWith(" ")) return false;
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (!(plainChar(c) || c == '=' || c == '+' || c == ' ')) return false;
+        }
+        return true;
+    }
+
+    private static boolean plainChar(char c) {
+        return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '.' || c == ',' || c == '-';
     }
 
     private static boolean plain(String s) {

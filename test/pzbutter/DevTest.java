@@ -141,17 +141,17 @@ final class DevTest {
 
     static void defaultsHaveKeys() {
         String t = Settings.render(new java.util.Properties());
-        assert t.contains("\ndevMark=false\n") : t;
-        assert t.contains("\ndevMarkKey=F9\n") : t;
-        assert t.contains("\ndevAutoContinue=false\n") : t;
-        assert t.contains("\ndevScene=off\n") : t;
-        assert t.contains("\ndevSceneSettleSec=20\n") : t;
-        assert t.contains("\ndevSceneSec=60\n") : t;
-        assert t.contains("\ndevSceneQuit=false\n") : t;
-        assert t.contains("\ndevPopulation=0\n") : t;
-        assert t.contains("\ndevRoute=\n") : t;
-        assert t.contains("\ndevWeather=off\n") : t;
-        assert t.contains("\ndevHour=-1\n") : t;
+        assert SelfTest.dflt("devMark=false") : t;
+        assert SelfTest.dflt("devMarkKey=F9") : t;
+        assert SelfTest.dflt("devAutoContinue=false") : t;
+        assert SelfTest.dflt("devScene=off") : t;
+        assert SelfTest.dflt("devSceneSettleSec=20") : t;
+        assert SelfTest.dflt("devSceneSec=60") : t;
+        assert SelfTest.dflt("devSceneQuit=false") : t;
+        assert SelfTest.dflt("devPopulation=0") : t;
+        assert SelfTest.dflt("devRoute=") : t;
+        assert SelfTest.dflt("devWeather=off") : t;
+        assert SelfTest.dflt("devHour=-1") : t;
     }
 
     static void scenePhases() {

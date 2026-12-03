@@ -156,7 +156,7 @@ def _expand_overrides(line):
     if not line.startswith("overrides="):
         return [line]
     out = []
-    for tok in line[len("overrides="):].replace(",", " ").split():
+    for tok in line[len("overrides="):].split():
         if "=" in tok:
             out.append(tok)
         elif len(tok) > 1 and tok[0] in "+-":

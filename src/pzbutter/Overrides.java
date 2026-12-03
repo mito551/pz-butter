@@ -7,7 +7,7 @@ import java.util.Properties;
 import java.util.TreeMap;
 
 /**
- * The overrides line of PZButter.properties: "+id" (true), "-id" (false) or "id=value", separated by whitespace or commas.
+ * The overrides line of PZButter.properties: "+id" (true), "-id" (false) or "id=value", separated by whitespace (a value may hold commas: uiRetainExclude=A,B).
  * The last token for an id wins. Unknown ids (add-on ids such as vp.fboRelease) are ordinary tokens.
  */
 final class Overrides {
@@ -16,7 +16,7 @@ final class Overrides {
     static Map<String, String> parse(String line) {
         Map<String, String> m = new LinkedHashMap<>();
         if (line == null) return m;
-        for (String t : line.split("[\\s,]+")) {
+        for (String t : line.trim().split("\\s+")) {
             if (t.isEmpty()) continue;
             int eq = t.indexOf('=');
             if (eq > 0) m.put(t.substring(0, eq), t.substring(eq + 1));

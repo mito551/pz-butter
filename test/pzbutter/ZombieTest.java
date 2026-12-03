@@ -87,10 +87,9 @@ final class ZombieTest {
         for (String k : new String[] {"zeroFacingFix=false", "numberZombiesBlended=0", "zombieLodFixed3d=0", "zombieModelAddBudgetUs=0",
                 "zombieSimLodTiles=0", "zombieSimLodSteps=1", "playerLosFast=true", "zombieCullSortFast=true", "statsNoBox=false",
                 "entityTiming=false", "zombieFovAwareness=false", "zombieVocalSet=true"})
-            assert t.contains("\n" + k + "\n") : k;
-        assert t.indexOf("\nbloodRebakeCoalesceMs=250\n") < t.indexOf("\nzeroFacingFix=false\n") && t.indexOf("\nentityTiming=false\n") < t.indexOf("\ninputLatch=false\n");
+            assert SelfTest.dflt(k) : k;
         for (String k : new String[] {"zombieLodFixed3d", "zombieModelAddBudgetUs", "zombieSimLodTiles"})
-            assert t.contains("# " + k + ": changes the simulation") : k;
+            assert Keys.BY_NAME.get(k).doc().startsWith(k + ": changes the simulation") : k;
     }
 
     // ---- Task 2: zero-length facing ----
@@ -705,7 +704,7 @@ final class ZombieTest {
         java.util.Properties p = new java.util.Properties();
         p.setProperty("popmanFlagsFlyweight", "true");
         String t = Settings.render(p);
-        assert !Settings.render(new java.util.Properties()).contains("popmanFlagsFlyweight") && t.contains("\npopmanFlagsFlyweight=true\n") : t;
+        assert !t.contains("popmanFlagsFlyweight") : t;   // Plan 38: unknown lines are dropped
         Settings.load(SelfTest.write("enabled=true\npopmanFlagsFlyweight=true\n"));
         ZombiePatches.init();
         Settings.load(SelfTest.write("enabled=true\n"));

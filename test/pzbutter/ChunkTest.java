@@ -292,9 +292,10 @@ final class ChunkTest {
 
     static void settingsTemplateHasPlan6Keys() {
         String t = Settings.render(new java.util.Properties());
-        for (String k : new String[] {"treesInChunkTexture=false", "driveTreeCutaway=true", "zoomEase=0.25,0.1,0.25,1.0",
-                                      "bakeFrameBudget=8", "bloodRebakeCoalesceMs=250"})
-            assert t.contains("\n" + k + "\n") : k;
+        for (String k : new String[] {"treesInChunkTexture=false", "driveTreeCutaway=true"})
+            assert SelfTest.dflt(k) : k;
+        for (String k : new String[] {"zoomEase=", "bakeFrameBudget=", "bloodRebakeCoalesceMs="})   // parameters live in overrides (Plan 38 T7)
+            assert !t.contains("\n" + k) : k;
     }
 
     static void edgeKeyOffByDefault() {

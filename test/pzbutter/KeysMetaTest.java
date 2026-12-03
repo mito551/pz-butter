@@ -32,7 +32,7 @@ final class KeysMetaTest {
         String t = Keys.template();
         for (Keys.Key k : Keys.BY_NAME.values())
             assert t.contains("\n" + k.name() + "=") == Keys.visible(k) : k.name();
-        assert t.contains("\noverrides=\n");
+        assert SelfTest.dflt("overrides=");
         // every setting on the options page has a human name in Options.lua's TEXT table
         String lua = java.nio.file.Files.readString(java.nio.file.Path.of("mod/PZButter/42/media/lua/client/PZButter/Options.lua"));
         int onPage = 0;

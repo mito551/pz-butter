@@ -106,9 +106,8 @@ final class GpuTest {
         for (String k : new String[] {"persistentVbo=false", "persistentVboSlots=4", "persistentVboFrameSync=true", "vboBatchKb=0",
                 "vboSizeClasses=off", "vboSizeClassMinKb=64", "smartTextureRelease=false", "bakeNoSync=false",
                 "bakeNoSyncCheck=false", "bakeBudgetGpu=false", "gpuStats=false"})
-            assert t.contains("\n" + k + "\n") : k;
-        assert t.indexOf("\nentityTiming=false\n") < t.indexOf("\npersistentVbo=false\n") && t.indexOf("\ngpuStats=false\n") < t.indexOf("\ninputLatch=false\n");
-        assert t.contains("# persistentVboFrameSync: acts only with persistentVbo");
+            assert SelfTest.dflt(k) : k;
+        assert Keys.BY_NAME.get("persistentVboFrameSync").doc().startsWith("persistentVboFrameSync: acts only with persistentVbo");
     }
 
     // ---- Task 3: smartTextureRelease ----
@@ -351,12 +350,12 @@ final class GpuTest {
         UploadSizer.resetForTest();
     }
 
-    // vboFastQuads was dropped (no gain on the hooked path): a settings file that still names it keeps the line (as an unknown key) and loads
+    // vboFastQuads was dropped (no gain on the hooked path): a settings file that still names it loses the line (Plan 38: unknown lines are dropped) and loads
     static void removedFastQuadsKeyIsKept() {
         java.util.Properties p = new java.util.Properties();
         p.setProperty("vboFastQuads", "true");
         String t = Settings.render(p);
-        assert !Settings.render(new java.util.Properties()).contains("vboFastQuads") && t.contains("\nvboFastQuads=true\n") : t;
+        assert !t.contains("vboFastQuads") : t;
         Settings.load(SelfTest.write("enabled=true\nvboFastQuads=true\n"));
         GpuPatches.init();
         Settings.load(SelfTest.write("enabled=true\n"));

@@ -232,7 +232,7 @@ final class CoresTest {
         Cores.init();
         assert !Cores.qosGuard.on;
         String t = Settings.render(new java.util.Properties());
-        assert t.contains("\nworkerQosMac=off\n");
+        assert SelfTest.dflt("workerQosMac=off");
         Settings.load(SelfTest.write(Settings.render(new java.util.Properties()).replace("\nenabled=false\n", "\nenabled=true\n")));
         Cores.resetForTest();
         Cores.init();

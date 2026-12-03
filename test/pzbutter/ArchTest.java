@@ -156,11 +156,8 @@ public final class ArchTest {
     }
 
     static void keySetsOnlyNameTemplateKeys() {
-        java.util.Set<String> t = new java.util.HashSet<>();
-        for (String line : Settings.DEFAULTS.split("\n")) {
-            int eq = line.indexOf('=');
-            if (!line.startsWith("#") && eq > 0) t.add(line.substring(0, eq));
-        }
+        java.util.Set<String> t = new java.util.HashSet<>();   // every written key: a line of its own or an overrides id (Plan 38 T7)
+        for (Keys.Key k : Keys.BY_NAME.values()) if (k.doc() != null) t.add(k.name());
         java.util.function.BiConsumer<String, java.util.Collection<String>> sub = (what, ks) -> {
             for (String k : ks) check(t.contains(k), what + " names a key the template lacks: " + k);
         };

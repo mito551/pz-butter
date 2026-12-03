@@ -122,11 +122,11 @@ final class LoadTest {
     }
 
     static void loadDefaultsWritten() {
-        assert Settings.render(new java.util.Properties()).contains("\nskipIdChecks=false\n");
-        assert Settings.render(new java.util.Properties()).contains("\nnoLoadFade=false\n");
-        assert Settings.render(new java.util.Properties()).contains("\nnoLoadingScreen=false\n") : "re-planned off in Plan 31 (E19)";
-        assert Settings.render(new java.util.Properties()).contains("\nshaderCache=false\n");
-        assert Settings.render(new java.util.Properties()).contains("\nloaderCpuFixes=true\n");
+        assert SelfTest.dflt("skipIdChecks=false");
+        assert SelfTest.dflt("noLoadFade=false");
+        assert SelfTest.dflt("noLoadingScreen=false") : "re-planned off in Plan 31 (E19)";
+        assert SelfTest.dflt("shaderCache=false");
+        assert SelfTest.dflt("loaderCpuFixes=true");
     }
 
     static void textureBufferWaitsLikeStock() {
@@ -214,7 +214,7 @@ final class LoadTest {
         String t = "";
         try { t = java.nio.file.Files.readString(f.toPath()); }
         catch (java.io.IOException e) { throw new RuntimeException(e); }
-        assert t.contains("\ntextureBufferMb=-1\n") && t.contains("\nfileThreads=-1\n") : t;
+        assert SelfTest.dflt("textureBufferMb=-1") && SelfTest.dflt("fileThreads=-1") : t;
         assert FileKnobs.autoThreads(12) == 8 && FileKnobs.autoThreads(16) == 8 && FileKnobs.autoThreads(10) == 6;
         assert FileKnobs.autoThreads(8) == 0 && FileKnobs.autoThreads(6) == 0 && FileKnobs.autoThreads(4) == 0 && FileKnobs.autoThreads(2) == 0;   // stock kept
     }
@@ -282,7 +282,7 @@ final class LoadTest {
         String t = "";
         try { t = java.nio.file.Files.readString(f.toPath()); }
         catch (java.io.IOException e) { throw new RuntimeException(e); }
-        assert t.contains("\nfileInflight=-1\n") : t;
+        assert SelfTest.dflt("fileInflight=-1") : t;
     }
 
     static class FakeModel { public boolean isStatic; public Object effect; }
@@ -347,7 +347,7 @@ final class LoadTest {
         String t = "";
         try { t = java.nio.file.Files.readString(f.toPath()); }
         catch (java.io.IOException e) { throw new RuntimeException(e); }
-        assert t.contains("\nshaderCache=false\n") : t;
+        assert SelfTest.dflt("shaderCache=false") : t;
     }
 
     static final class VZone {
@@ -448,7 +448,7 @@ final class LoadTest {
         String t = "";
         try { t = java.nio.file.Files.readString(f.toPath()); }
         catch (java.io.IOException e) { throw new RuntimeException(e); }
-        assert t.contains("\nloaderCpuFixes=true\n") : t;
+        assert SelfTest.dflt("loaderCpuFixes=true") : t;
     }
 
     /** Test-only transcription of stock stripComments, offset by offset. */
@@ -539,7 +539,7 @@ final class LoadTest {
         String t = "";
         try { t = java.nio.file.Files.readString(f.toPath()); }
         catch (java.io.IOException e) { throw new RuntimeException(e); }
-        assert t.contains("\nscriptParserFast=true\n") : t;
+        assert SelfTest.dflt("scriptParserFast=true") : t;
     }
 
     static void modWatchVisitsLikeStock() throws Exception {
@@ -639,8 +639,8 @@ final class LoadTest {
         String t = "";
         try { t = java.nio.file.Files.readString(f.toPath()); }
         catch (java.io.IOException e) { throw new RuntimeException(e); }
-        assert t.contains("\nmodWatchAsync=true\n") : t;
-        assert t.contains("\ntexCompress=true\n") : t;
+        assert SelfTest.dflt("modWatchAsync=true") : t;
+        assert SelfTest.dflt("texCompress=true") : t;
     }
 
     static void texCompressOffIsStock() {

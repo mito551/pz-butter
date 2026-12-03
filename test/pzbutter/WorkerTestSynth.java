@@ -76,6 +76,10 @@ final class WorkerTestSynth {
                 if (n.equals("t.Gen")) { byte[] b = classGen(); return defineClass(n, b, 0, b.length); }
                 throw new ClassNotFoundException(n);
             }
+            // WorkerTransform.typeAccessible reads the class file instead of loading it (C-157)
+            @Override public java.io.InputStream getResourceAsStream(String n) {
+                return n.equals("t/Gen.class") ? new java.io.ByteArrayInputStream(classGen()) : super.getResourceAsStream(n);
+            }
         };
         byte[] g = WorkerTransform.transform(classG(), WorkerList.parse(FRESH_LIST_TEXT), tl);
         assert g != null;
