@@ -34,7 +34,7 @@ final class SlackWork {
 
     static void init() {
         if (!guard.arm()) return;
-        marginNs = Settings.num("slackMarginUs") * 1000L;
+        marginNs = 700 * 1000L;
     }
 
     /** Idempotent. reset() (world exit) forgets every producer, so a producer calls this on every enqueue, not once. */

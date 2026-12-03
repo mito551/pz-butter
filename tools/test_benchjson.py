@@ -24,6 +24,16 @@ class BenchJsonTest(unittest.TestCase):
         with open(self.definition, "w") as f:
             f.write("save=Survivor/One\nlabel=walk\nset.frameLog=true\n")
 
+    def test_settings_hash_reads_overrides(self):
+        a = os.path.join(self.dir.name, "a.properties")
+        b = os.path.join(self.dir.name, "b.properties")
+        with open(a, "w") as f:
+            f.write("enabled=true\ncutawayFast=true\nbakeFrameBudget=4\n")
+        with open(b, "w") as f:
+            f.write("enabled=true\noverrides=+cutawayFast bakeFrameBudget=4\n")
+        self.assertEqual(benchjson.settings_hash(a), benchjson.settings_hash(b))
+        self.assertEqual(benchjson.settings_hash(a, {"cutawayFast"}), benchjson.settings_hash(b, {"cutawayFast"}))
+
     def path(self, name):
         return os.path.join(self.run_dir, name)
 

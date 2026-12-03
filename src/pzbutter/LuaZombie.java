@@ -26,9 +26,9 @@ public final class LuaZombie {
     static void init() {
         on = Settings.flag("luaZombieLod");
         rsOn = on && Settings.flag("luaZombieReadSkip");
-        near = Settings.num("luaZombieNear");
-        budgetNs = Settings.num("luaZombieBudgetUs") * 1000L;
-        hotNs = Settings.num("luaZombieHotMs") * 1_000_000L;
+        near = 12;
+        budgetNs = 2000 * 1000L;
+        hotNs = 1000 * 1_000_000L;
         share = Settings.flag("luaZombieCostShare");
         learn = !"off".equalsIgnoreCase(Settings.text("luaZombieWriters"));
         exempt = Arrays.stream(Settings.text("luaZombieExempt").split(",")).map(String::trim).filter(s -> !s.isEmpty()).toArray(String[]::new);

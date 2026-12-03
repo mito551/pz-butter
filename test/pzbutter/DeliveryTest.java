@@ -751,7 +751,7 @@ final class DeliveryTest {
         assert Settings.enabled;
         for (String k : FLAGS) assert Settings.flag(k) == Settings.ON_BY_DEFAULT.contains(k) : k;
         for (String k : MODES) assert Settings.mode(k).equals("off") : k;
-        assert Settings.num("presentPacingMaxPct") == 100 && Settings.num("aimHoldMs") == 150;
+        assert Settings.num("aimHoldMs") == 150;
         assert readAll(f).contains("frameStartGate=true") && readAll(f).contains("vrrCap=false") && readAll(f).contains("gpuMaxFrames=2");
     }
 
@@ -881,8 +881,8 @@ final class DeliveryTest {
     }
 
     static void settingsNumClamped() {
-        Settings.load(write("enabled=true\npresentPacingMaxPct=9999\ngpuMaxFrames=abc\n"));
-        assert Settings.num("presentPacingMaxPct") == 100;   // clamped to its Keys range
+        Settings.load(write("enabled=true\naimHoldMs=99999\ngpuMaxFrames=abc\n"));
+        assert Settings.num("aimHoldMs") == 5000;            // clamped to its Keys range
         assert Settings.num("gpuMaxFrames") == 2;            // unreadable: the Keys default
         assert Settings.num("soundTickHz") == 0;             // missing: the Keys default
         try { Settings.num("noSuchKey"); assert false; } catch (IllegalArgumentException expected) {}

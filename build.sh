@@ -32,10 +32,9 @@ TEST_JAVA=("$JDK/bin/java" -Duser.home="$TEST_HOME" -Djava.io.tmpdir="$TEST_TMP"
 # every hook woven by the real ZombieBuddy onto the game jar (own JVM: it rewrites loaded game classes)
 "${TEST_JAVA[@]}" -ea -Djdk.attach.allowAttachSelf=true -XX:+EnableDynamicAgentLoading -cp "$B/test-classes:$CP" pzbutter.WeaveCheck
 "$HERE"/tools/test_lua.sh
-"${TEST_JAVA[@]}" -cp "$B/test-classes:$CP" pzbutter.Dump keys > "$B/keys.tsv"
 "${TEST_JAVA[@]}" -cp "$B/test-classes:$CP" pzbutter.Dump targets > "$B/targets.tsv"
 python3 "$HERE/tools/check_arm.py"
-python3 "$HERE/tools/check_readme.py" --keys "$B/keys.tsv" --options "$HERE/mod/PZButter/42/media/lua/client/PZButter/Options.lua"
+python3 "$HERE/tools/doc_row.py" --check || { echo "SETTINGS.md is out of date: run python3 tools/doc_row.py" >&2; exit 1; }
 # fix mods (Plan 17): every mod/PZButter_<Target>, shipped or not, must pass the package rules
 mapfile -t FIXMODS < <(find "$HERE/mod" -mindepth 1 -maxdepth 1 -type d -name 'PZButter_*' | sort)
 INSTALL_ARGS=()

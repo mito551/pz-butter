@@ -17,6 +17,7 @@ public final class Settings {
     public static volatile boolean enabled;
     public static volatile boolean frameLog;
     private static volatile Properties props = new Properties();
+    private static volatile java.util.Map<String, String> resolved = java.util.Map.of();   // Overrides.resolve(props), rebuilt with props
     private static volatile File file;   // the loaded file's path: the page's writes go back there (setFromUi)
 
     /** Keys modCompat=auto switched off (ModCompat.init, after load): they answer the stock value whatever the file says. Cleared by load. */
@@ -89,8 +90,10 @@ public final class Settings {
             p.load(new java.io.ByteArrayInputStream(bytes, bom, bytes.length - bom));   // a UTF-8 mark (Notepad) is not a key
             props = p;
             flagMemo.clear(); numMemo.clear(); textMemo.clear(); modeMemo.clear();
+            fold(p);
             applyDefaultResets(p);
             upgrade(f, p);
+            resolved = Overrides.resolve(p);
             enabled = bool(p, "enabled", true);
             frameLog = bool(p, "frameLog", false);
             loadedBytes = bytes;
@@ -101,6 +104,7 @@ public final class Settings {
             loadedFile = null;
             clearMemo();
             props = new Properties();
+            resolved = java.util.Map.of();
             loadedFile = null;
             Log.say("settings failed, all features off: " + t);
         }
@@ -118,11 +122,34 @@ public final class Settings {
     static void applyDefaultResets(Properties p) {
         int have = 0, top = 0;
         try { have = Integer.parseInt(p.getProperty("defaultsRev", "0").trim()); } catch (NumberFormatException e) { }
+        java.util.Map<String, String> ov = Overrides.parse(p.getProperty("overrides"));
+        boolean ovChanged = false;
         for (var e : DEFAULT_RESETS.entrySet()) {
             top = Math.max(top, e.getKey());
-            if (e.getKey() > have) for (String k : e.getValue()) p.remove(k);
+            if (e.getKey() > have) for (String k : e.getValue()) { p.remove(k); ovChanged |= ov.remove(k) != null; }
         }
+        if (ovChanged) p.setProperty("overrides", Overrides.render(ov));
         p.setProperty("defaultsRev", Integer.toString(Math.max(top, have)));
+    }
+
+    /**
+     * Plan 38 T6: a line for a registry id that is not a visible key moves into the overrides line, where it beats an
+     * existing token; a value equal to the default drops the id from overrides instead (run.sh --props appends lines
+     * after a written file). Other lines stay here; render drops the ones no key knows.
+     */
+    static void fold(Properties p) {
+        java.util.Map<String, String> ov = Overrides.parse(p.getProperty("overrides"));
+        boolean changed = false;
+        for (String n : p.stringPropertyNames()) {
+            Keys.Key k = Keys.BY_NAME.get(n);
+            if (k == null || n.equals("overrides") || Keys.visible(k)) continue;
+            String v = p.getProperty(n).trim();
+            p.remove(n);
+            if (v.equals(k.dflt())) ov.remove(n);
+            else ov.put(n, v);
+            changed = true;
+        }
+        if (changed || p.containsKey("overrides")) p.setProperty("overrides", Overrides.render(ov));
     }
 
     static void upgrade(File f, Properties p) {
@@ -140,26 +167,17 @@ public final class Settings {
         }
     }
 
-    /** The template with p's values in place, then p's unknown keys. */
+    /** The template with p's values in place. */
     static String render(Properties p) {
         StringBuilder b = new StringBuilder();
-        java.util.Set<String> known = new java.util.HashSet<>();
         for (String line : DEFAULTS.split("\n")) {
             int eq = line.indexOf('=');
             if (line.startsWith("#") || eq < 0) { b.append(line).append('\n'); continue; }
             String key = line.substring(0, eq);
-            known.add(key);
             String v = p.getProperty(key);
             b.append(v != null ? entry(key, v) : line).append('\n');
         }
-        java.util.List<String> unknown = new java.util.ArrayList<>();
-        for (String k : p.stringPropertyNames()) if (!known.contains(k)) unknown.add(k);
-        if (!unknown.isEmpty()) {
-            java.util.Collections.sort(unknown);
-            b.append("#\n# Keys this version of PZ Butter doesn't use (kept as they were):\n");
-            for (String k : unknown) b.append(entry(k, p.getProperty(k))).append('\n');
-        }
-        return b.toString();
+        return b.toString();   // lines no key knows are dropped (Plan 38: backwards compatibility is not a goal)
     }
 
     /** key=value escaped the way Properties.store writes it. Plain keys and values need no escaping and skip the store call. */
@@ -255,7 +273,8 @@ public final class Settings {
             };
             if (m != null && m.containsKey(key)) return m.get(key);
         }
-        return p.getProperty(key);
+        String v = resolved.get(key);
+        return v != null ? v : p.getProperty(key);   // ids outside the registry (mod:...) read the file as before
     }
 
     /** A number key, clamped to its Keys range; its Keys default when missing or unreadable. Unknown key: IllegalArgumentException. */
@@ -352,6 +371,8 @@ public final class Settings {
         File f = file;
         if (f != null && BOOLEAN_KEYS.contains(key) && (v.equals("true") || v.equals("false"))) {
             props.setProperty(key, v);
+            fold(props);   // a key without a line of its own goes into overrides
+            resolved = Overrides.resolve(props);
             clearMemo();   // a live key read after this must see the new value
             upgrade(f, props);
             return v;
@@ -400,6 +421,8 @@ public final class Settings {
         }
         if (stored != null) {
             props.setProperty(key, stored);
+            fold(props);
+            resolved = Overrides.resolve(props);
             clearMemo();
             upgrade(f, props);
             return stored;

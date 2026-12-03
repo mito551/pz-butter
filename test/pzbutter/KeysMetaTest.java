@@ -28,5 +28,20 @@ final class KeysMetaTest {
             assert Arrays.equals(Keys.RANGE.get(p[0]), new int[] { Integer.parseInt(p[1]), Integer.parseInt(p[2]) }) : p[0];
         }
         assert Keys.RANGE.size() == ArchTest.golden("ranges-before-38.txt").split("\n").length : "range count";
+        // Plan 38 T7: only visible keys get a line in the template, and the overrides line is there
+        String t = Keys.template();
+        for (Keys.Key k : Keys.BY_NAME.values())
+            assert t.contains("\n" + k.name() + "=") == Keys.visible(k) : k.name();
+        assert t.contains("\noverrides=\n");
+        // every setting on the options page has a human name in Options.lua's TEXT table
+        String lua = java.nio.file.Files.readString(java.nio.file.Path.of("mod/PZButter/42/media/lua/client/PZButter/Options.lua"));
+        int onPage = 0;
+        for (String row : Keys.pageRows().split("\n")) {
+            String[] f = row.split("\t");
+            if (f[0].equals("title")) continue;
+            onPage++;
+            assert lua.contains("\n\t" + f[1] + " = { \"") : "no page name for " + f[1];
+        }
+        assert onPage < 100 : "page rows: " + onPage;
     }
 }

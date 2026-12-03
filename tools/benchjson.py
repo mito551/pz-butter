@@ -151,6 +151,19 @@ def _digest(text):
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
+def _expand_overrides(line):
+    """The overrides line (Plan 38) as id=value entries, so a key hashes the same in it or on its own line."""
+    if not line.startswith("overrides="):
+        return [line]
+    out = []
+    for tok in line[len("overrides="):].replace(",", " ").split():
+        if "=" in tok:
+            out.append(tok)
+        elif len(tok) > 1 and tok[0] in "+-":
+            out.append(tok[1:] + ("=true" if tok[0] == "+" else "=false"))
+    return out
+
+
 def settings_hash(path, skip=()):
     try:
         with open(path) as f:
@@ -158,6 +171,7 @@ def settings_hash(path, skip=()):
     except OSError:
         return None
     lines = [line for line in lines if line and not line.startswith("#") and not line.startswith("!")]
+    lines = [entry for line in lines for entry in _expand_overrides(line)]
     lines = [line for line in lines if line.split("=", 1)[0].strip() not in skip]
     return _digest("\n".join(sorted(lines)))
 

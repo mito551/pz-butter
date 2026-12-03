@@ -96,7 +96,7 @@ final class SpikeAttribution {
             lastDropped = view.dropped();
 
             int floor = floorOverride >= 0 ? floorOverride : Settings.num("spikeThresholdMs");
-            int factor = factorOverride >= 0 ? factorOverride : Settings.num("spikeMedianFactor");
+            int factor = factorOverride >= 0 ? factorOverride : 3;
             // the median (a copy and sort of 300 frames) only once the frame is past the floor: below it no median makes a spike
             boolean spike = frameMs > floor
                     && isSpike(frameMs, Double.isNaN(medianOverride) ? FrameWindow.last(300).p50Ms() : medianOverride, floor, factor);

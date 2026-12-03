@@ -69,9 +69,9 @@ final class LuaTick {
 
     static void init() {
         int hzv = Settings.enabled ? Settings.num("luaTickHz") : 0;
-        String[] evs = split(Settings.text("luaTickEvents"));
-        int stale = Settings.num("luaTickMaxStaleFrames");
-        long cheap = Settings.num("luaTickCheapUs") * 1000L;
+        String[] evs = split("OnTick,OnPlayerUpdate,OnTickEvenPaused");
+        int stale = 8;
+        long cheap = 20 * 1000L;
         String[] mods = split(Settings.text("luaTickModsEveryFrame"));
         configure(hzv, new TreeSet<>(Arrays.asList(evs)), stale, cheap, mods);
         maxStaleNs = Settings.num("luaTickMaxStaleMs") * 1_000_000L;
@@ -80,7 +80,7 @@ final class LuaTick {
         slackOn = Settings.flag("luaTickSlack");
         stagger = Settings.flag("luaTickStagger");
         costAware = Settings.flag("luaTickCostAware");
-        setScan(Settings.flag("luaTickScan"), new TreeSet<>(Arrays.asList(split(Settings.text("luaTickScanKinds")))));
+        setScan(Settings.flag("luaTickScan"), new TreeSet<>(Arrays.asList(split(LuaTickScan.KINDS))));
     }
 
     static void setScan(boolean on, Set<String> kinds) {

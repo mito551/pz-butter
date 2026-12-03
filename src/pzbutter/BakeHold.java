@@ -315,12 +315,12 @@ final class BakeHold {
         globalPct = Settings.num("lightingGlobalDeltaPct");
         bloodMs = Settings.num("bloodRebakeCoalesceMs");
         adaptiveOn = Settings.flag("bakeBudgetAdaptive");
-        budgetFloor = Settings.num("bakeFrameBudgetMin");
+        budgetFloor = 2;
         occlusionGranted = Settings.flag("occlusionGrantedOnly");
         arrivalQuota = Settings.num("bakeArrivalQuota");
-        arrivalMaxFrames = Settings.num("bakeMaxWaitArrival");
+        arrivalMaxFrames = 8;
         deadlinePct = Settings.num("bakeDeadlinePct");
-        budgetUs = Settings.num("bakeBudgetUs");
+        budgetUs = 2000;
         BakePrice.reset();
         java.util.Arrays.fill(lastFloor, Integer.MIN_VALUE);
         idleBoostOn = Settings.flag("idleBakeBoost");

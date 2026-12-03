@@ -272,7 +272,7 @@ final class LuaTiming {
         }
         if (advise) {
             try {
-                int budget = Settings.num("luaAdviseMs");
+                int budget = 5;
                 List<Stat> named = new ArrayList<>();
                 for (String l : LuaAdvice.advise(stats.values(), seconds, budget, advised, named)) Log.say(l);
                 if (auto) LuaBudgetAuto.named(named, seconds, budget);

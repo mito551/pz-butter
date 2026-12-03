@@ -241,6 +241,13 @@ public final class LuaPatches {
                     return 1;
                 }
             });
+            // the options page's rows, one per line (Keys.pageRows): sections, group switches, visible trade-offs
+            t.rawset("settingRows", new JavaFunction() {
+                public int call(LuaCallFrame frame, int n) {
+                    frame.push(Keys.pageRows());
+                    return 1;
+                }
+            });
             t.rawset("settingRange", new JavaFunction() {
                 public int call(LuaCallFrame frame, int n) {
                     Object key = n > 0 ? frame.get(0) : null;

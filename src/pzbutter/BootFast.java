@@ -986,8 +986,8 @@ public final class BootFast {
         noIntro = Settings.flag("noIntroWait");
         noClick = Settings.flag("noClickToStart");
         noLoad = Settings.flag("noLoadingScreen");
-        prewarmPerFrame = Settings.num("bodyAtlasPrewarmPerFrame");
-        prewarmDelay = Settings.num("bodyAtlasPrewarmDelayFrames");
+        prewarmPerFrame = 2;
+        prewarmDelay = 60;
         resetPrewarm();
     }
 

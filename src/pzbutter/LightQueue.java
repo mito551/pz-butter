@@ -24,7 +24,7 @@ final class LightQueue {
         flushOn = Settings.flag("lightingFlush");
         gateOn = Settings.flag("lightInfoChunkGate");
         newBudget = Settings.num("lightingNewChunkBudget");
-        backlog = Settings.num("lightingNewChunkBacklog");
+        backlog = 8;
         reset();
     }
 

@@ -25,7 +25,7 @@ public final class CenterFirst {
 
     static void init() {
         on = Settings.flag("centerFirstLoad");
-        entryRadius = Settings.num("centerFirstEntryRadius");
+        entryRadius = 3;
         reset();
     }
 

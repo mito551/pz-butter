@@ -22,7 +22,7 @@ public final class RenderTopUp {
 
     static void init() {
         target = Settings.num("renderChunkTopUp");
-        perFrame = Settings.num("renderChunkTopUpPerFrame");
+        perFrame = 2;
         broken = false;
     }
 

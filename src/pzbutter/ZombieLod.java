@@ -160,8 +160,8 @@ final class ZombieLod {
 
     static void init() {
         dynOn = Settings.enabled && Settings.flag("zombieLodDynamic");
-        dynMin3d = Settings.num("zombieLodMin3d");
-        dynMinBlend = Settings.num("zombieLodMinBlend");
+        dynMin3d = 100;
+        dynMinBlend = 4;
         dynUncappedFps = Settings.num("zombieLodUncappedFps");
         gov.level = 1;
         pricedOn = dynOn && Settings.flag("zombieLodPriced");

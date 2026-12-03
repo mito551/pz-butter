@@ -1,10 +1,11 @@
 -- Butter Smooth Frames options page: every widget has its own human name and a tooltip that states the default.
 -- Tick boxes for booleans, number boxes that take digits and are clamped by Java, dropdowns for off/on/auto.
 local root = arg[0]:match("^(.*)/test/lua/[^/]+$") or "."
-local widgets, ticks, nums, combos, notes = {}, {}, {}, {}, {}
+local widgets, ticks, nums, combos, notes, titles = {}, {}, {}, {}, {}, {}
 local function add(list, w) list[#list + 1] = w; widgets[#widgets + 1] = w; return w end
 PZAPI = { ModOptions = { create = function() return {
     addDescription = function(_, text) notes[#notes + 1] = { text = text, boxesBefore = #ticks } end,
+    addTitle = function(_, text) titles[#titles + 1] = text end,
     addTickBox = function(_, key, label, default, tip) return add(ticks, { key = key, label = label, default = default, tip = tip }) end,
     addTextEntry = function(_, key, label, value, tip) return add(nums, { key = key, label = label, value = value, tip = tip }) end,
     addComboBox = function(_, key, label, tip)
@@ -16,6 +17,12 @@ PZAPI = { ModOptions = { create = function() return {
 local RANGE = { audioLimiterCeilingDb = { -12, 0 } }
 local stored = {}
 PZButter = {
+    -- Keys.pageRows as Java sends it (Plan 38 T7): a section title, the group switch, then the group's trade-offs
+    settingRows = function() return table.concat({
+        "flag\tenabled\tTOP", "title\tFRAME\tFrame delivery and pacing", "flag\tframeFeatures\tFRAME", "mode\tpresentPacing\tFRAME",
+        "mode\tvrr\tFRAME", "title\tRENDER\tRendering", "flag\trenderFeatures\tRENDER", "num\tlightingFps\tRENDER",
+        "flag\ttreesInChunkTexture\tRENDER", "title\tSOUND\tSound", "flag\tsoundFeatures\tSOUND", "flag\taudioLimiter\tSOUND",
+        "num\taudioLimiterCeilingDb\tSOUND", "title\tMODS\tOther mods", "flag\tmodsFeatures\tMODS", "mode\tmodCompat\tMODS" }, "\n") end,
     setting = function() return false end,
     setFromUi = function() return false end,
     settingDefault = function(key) return key == "enabled" or key == "limiterSleep" end,
@@ -39,9 +46,11 @@ PZButter = {
 }
 dofile(root .. "/mod/PZButter/42/media/lua/client/PZButter/Options.lua")
 
-assert(#ticks == 321, "tick box count: " .. #ticks)
-assert(#nums == 96, "number box count: " .. #nums)
-assert(#combos == 6, "dropdown count: " .. #combos)
+assert(#ticks == 6, "tick box count: " .. #ticks)
+assert(#nums == 2, "number box count: " .. #nums)
+assert(#combos == 3, "dropdown count: " .. #combos)
+assert(#titles == 4 and titles[1] == "Frame delivery and pacing", "one section title per group, in Java's order")
+assert(ticks[1].key == "enabled" and ticks[2].key == "frameFeatures", "master switch first, then each group's switch first")
 -- the warning is the first thing on the page: large, red, and it names both hazards and the way out of each
 assert(#notes == 1 and notes[1].boxesBefore == 0, "one warning, above every tick box")
 for _, part in ipairs({ "<SIZE:large>", "<RGB:1,0", "WARNING", "wovenJar", "woven.jar", "ZombieBuddy", "will not start", "unverified", "join" }) do
@@ -64,12 +73,11 @@ local function find(list, key)
     for _, w in ipairs(list) do if w.key == key then return w end end
 end
 assert(find(ticks, "enabled").tip:find("Default: on.", 1, true), "enabled defaults on")
-assert(find(ticks, "frameLog").tip:find("Default: off.", 1, true), "frameLog defaults off")
+assert(find(ticks, "treesInChunkTexture").tip:find("Default: off.", 1, true), "treesInChunkTexture defaults off")
 assert(find(ticks, "devScene") == nil and find(nums, "devPopulation") == nil, "dev keys are not on the page")
 assert(find(nums, "lightingFps").label:find(" [0 to 100]", 1, true), "range in the name")
 assert(find(nums, "audioLimiterCeilingDb").label:find(" [-12 to 0]", 1, true), "negative range in the name")
 assert(not find(nums, "lightingFps").tip:find("Range", 1, true), "range is not in the tooltip")
-for i = 2, #names do assert(names[i - 1] < names[i], "not sorted by name at " .. names[i]) end
 
 -- a dropdown lists Java's choices and starts on the stored one
 local mod = find(combos, "modCompat")

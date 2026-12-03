@@ -277,7 +277,7 @@ final class Telemetry {
             double main = median(steps, nSteps), submit = median(renders, nRenders);
             double gp50 = quantile(gpus, nGpus, 0.5), gp95 = quantile(gpus, nGpus, 0.95);
             nSteps = nRenders = nGpus = 0;
-            int bound = Settings.num("telemetryBoundPct"), free = Settings.num("telemetryFreePct");
+            int bound = 90, free = 70;
             double cap = capMs();
             String cls = fs.frames() == 0 ? "idle" : FrameClass.of(fs.p50Ms(), main, submit, gp50, cap, bound, free);
             String ratios = fs.frames() == 0 ? "n/a" : FrameClass.ratios(fs.p50Ms(), main, submit, gp50);

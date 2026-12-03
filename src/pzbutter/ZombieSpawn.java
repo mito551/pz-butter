@@ -77,12 +77,12 @@ public final class ZombieSpawn {
         guard.arm();
         shells = Settings.num("zombieSpawnShells");
         shellCost.forget();
-        budgetUs = Settings.num("zombieSpawnBudgetUs");
-        maxUs = Settings.num("zombieSpawnMaxUs");
-        drainFrames = Settings.num("zombieSpawnDrainFrames");
-        near = Settings.num("zombieSpawnNear");
-        maxAgeNs = Settings.num("zombieSpawnMaxAgeMs") * 1_000_000L;
-        loadNs = Settings.num("zombieSpawnLoadMs") * 1_000_000L;
+        budgetUs = 600;
+        maxUs = 1500;
+        drainFrames = 240;
+        near = 25;
+        maxAgeNs = 3000 * 1_000_000L;
+        loadNs = 3000 * 1_000_000L;
         queue.clear();
         firstNs = 0;
         burstOn = guard.on && Settings.flag("burstGovernor");
