@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # luaSuperOps microbenchmark: arms alternate, one JVM per arm and workload, 3 JVMs each. Only while no game runs.
-# usage: tools/lsbench.sh [warmSeconds] [rounds] [n]    (needs build/test-classes from ./build.sh)
+# usage: [CLASSES=dir] tools/lsbench.sh [warmSeconds] [rounds] [n]    (CLASSES defaults to build/test-classes from ./build.sh)
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 PZ="${PZ_GAME:-/home/mitori/.steam/steam/steamapps/common/ProjectZomboid}"
-CP="$HERE/build/test-classes:$PZ/projectzomboid.jar:$PZ/ZombieBuddy.jar"
+CP="${CLASSES:-$HERE/build/test-classes}:$PZ/projectzomboid.jar:$PZ/ZombieBuddy.jar"
 for rep in 1 2 3; do
   for w in W1 W2 W3; do
     for arm in stock woven fused; do
