@@ -48,7 +48,12 @@ public final class VpQuality {
         VarHandle hook = MethodHandles.publicLookup().findStaticVarHandle(quality, "viewpointKnobs", IntConsumer.class);
         VpKnobs k = knobs;
         IntConsumer follow = t -> {
-            try { if (gate.on) { if (t == 0) k.restore(); else k.tier(t); } }
+            try {
+                if (gate.on) {
+                    if (t == 0) k.restore(); else k.tier(t);
+                    System.out.println("[PZ Butter Viewpoint] quality tier " + t + (t == 0 ? " (player's values restored)" : "") + ": " + k.bound() + " knobs bound");   // R-121: the run reads the tier changes here and the values in viewpoint-live.properties
+                }
+            }
             catch (Throwable e) { gate.fail(e); }
         };
         hook.setVolatile(follow);
