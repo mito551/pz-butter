@@ -66,6 +66,11 @@ final class FastTransform implements ClassFileTransformer {
     }
 
     @Override public byte[] transform(Module module, ClassLoader loader, String className, Class<?> redefining, ProtectionDomain pd, byte[] bytes) {
+        C157Trace.enter(className, redefining);
+        try { return transform0(module, loader, className, redefining, pd, bytes); } finally { C157Trace.exit(className, redefining); }
+    }
+
+    private byte[] transform0(Module module, ClassLoader loader, String className, Class<?> redefining, ProtectionDomain pd, byte[] bytes) {
         String key = null;
         try {
             if (className == null) return null;
