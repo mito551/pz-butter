@@ -73,8 +73,9 @@ public final class Targets {
     }
 
     /** ZomboidFileSystem.loadMods exit: the mod list is final. */
+    @Guarded("guard")
     public static void onLoadMods() {
-        try { recompute(); } catch (Throwable t) { guard.fail(t); }
+        recompute();
     }
 
     static void resetForTest() {

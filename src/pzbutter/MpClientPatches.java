@@ -191,9 +191,9 @@ public final class MpClientPatches {
     /** A zombie's network component makes isLocal() true, so dropHeavyItems sends PlayerDropHeldItems and setData throws. */
     public static final Guard dropGuard = new Guard("zombieDropItemsGuard");
 
+    @Guarded("dropGuard")
     static void initDropItems() {
-        try { dropGuard.arm(); }
-        catch (Throwable t) { dropGuard.fail(t); }
+        dropGuard.arm();
     }
 
     public static boolean skipDrop(PacketTypes.PacketType type, Object[] args) {

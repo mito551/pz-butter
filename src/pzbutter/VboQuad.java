@@ -59,35 +59,30 @@ public final class VboQuad {
     }
 
     /** True: the quad is written. False: nothing was touched, and the game's method goes on. */
+    @Guarded(value = "guard", orElse = "false", check = true)
     public static boolean write(Object renderer, float x0, float y0, float z0, float u0, float v0, float x1, float y1, float z1, float u1, float v1,
                                 float x2, float y2, float z2, float u2, float v2, float x3, float y3, float z3, float u3, float v3,
                                 float r, float g, float b, float a) {
-        if (!guard.on) return false;
-        try {
-            VBORenderer self = (VBORenderer) renderer;
-            ByteBuffer elements = (ByteBuffer) Fields.ELEMENTS.get(self), indices = (ByteBuffer) Fields.INDICES.get(self);
-            if (elements == null || indices == null) return false;
-            Object run = (Object) Fields.RUN.invokeExact(self);
-            int mode = (int) Fields.MODE.get(run);
-            if (mode == 1 || mode == 4) return false;
-            int size = (int) Fields.SIZE.get(self), pos = elements.position();
-            if (pos + 4 * size > size * (int) Fields.COUNT.get(self) || indices.remaining() < 8) return false;
-            int vertex = (int) Fields.VERTEX.get(self), color = (int) Fields.COLOR.get(self), uv = (int) Fields.UV1.get(self);
-            float dx = (float) Fields.DX.get(self), dy = (float) Fields.DY.get(self), dz = (float) Fields.DZ.get(self);
-            int first = pos / size, at = indices.position();
-            for (int i = 0; i < 4; i++) indices.putShort(at + 2 * i, (short) (first + i));
-            indices.position(at + 8);
-            put(elements, pos, vertex, color, uv, dx + x0, dy + y0, dz + z0, u0, v0, r, g, b, a);
-            put(elements, pos + size, vertex, color, uv, dx + x1, dy + y1, dz + z1, u1, v1, r, g, b, a);
-            put(elements, pos + 2 * size, vertex, color, uv, dx + x2, dy + y2, dz + z2, u2, v2, r, g, b, a);
-            put(elements, pos + 3 * size, vertex, color, uv, dx + x3, dy + y3, dz + z3, u3, v3, r, g, b, a);
-            elements.position(pos + 4 * size);
-            Fields.VERTICES.set(run, (int) Fields.VERTICES.get(run) + 4);
-            return true;
-        } catch (Throwable t) {
-            guard.fail(t);
-            return false;
-        }
+        VBORenderer self = (VBORenderer) renderer;
+        ByteBuffer elements = (ByteBuffer) Fields.ELEMENTS.get(self), indices = (ByteBuffer) Fields.INDICES.get(self);
+        if (elements == null || indices == null) return false;
+        Object run = (Object) Fields.RUN.invokeExact(self);
+        int mode = (int) Fields.MODE.get(run);
+        if (mode == 1 || mode == 4) return false;
+        int size = (int) Fields.SIZE.get(self), pos = elements.position();
+        if (pos + 4 * size > size * (int) Fields.COUNT.get(self) || indices.remaining() < 8) return false;
+        int vertex = (int) Fields.VERTEX.get(self), color = (int) Fields.COLOR.get(self), uv = (int) Fields.UV1.get(self);
+        float dx = (float) Fields.DX.get(self), dy = (float) Fields.DY.get(self), dz = (float) Fields.DZ.get(self);
+        int first = pos / size, at = indices.position();
+        for (int i = 0; i < 4; i++) indices.putShort(at + 2 * i, (short) (first + i));
+        indices.position(at + 8);
+        put(elements, pos, vertex, color, uv, dx + x0, dy + y0, dz + z0, u0, v0, r, g, b, a);
+        put(elements, pos + size, vertex, color, uv, dx + x1, dy + y1, dz + z1, u1, v1, r, g, b, a);
+        put(elements, pos + 2 * size, vertex, color, uv, dx + x2, dy + y2, dz + z2, u2, v2, r, g, b, a);
+        put(elements, pos + 3 * size, vertex, color, uv, dx + x3, dy + y3, dz + z3, u3, v3, r, g, b, a);
+        elements.position(pos + 4 * size);
+        Fields.VERTICES.set(run, (int) Fields.VERTICES.get(run) + 4);
+        return true;
     }
 
     /** One vertex in the game's order (position, colour, first UV); an offset of -1 is an attribute the format lacks. */

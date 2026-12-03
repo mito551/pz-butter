@@ -11,9 +11,9 @@ import me.zed_0xff.zombie_buddy.Patch;
 public final class SquareDeferPatches {
     private SquareDeferPatches() {}
 
+    @Guarded(value = "SquareDefer.guard", orElse = "false")
     public static boolean onEvent2(String event, Object arg) {
-        try { return SquareDefer.onEvent(event, arg); }
-        catch (Throwable t) { SquareDefer.guard.fail(t); return false; }
+        return SquareDefer.onEvent(event, arg);
     }
 
     @Patch(className = "zombie.Lua.LuaEventManager", methodName = "triggerEvent", strictMatch = true)

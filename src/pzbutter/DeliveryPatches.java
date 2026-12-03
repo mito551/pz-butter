@@ -196,13 +196,16 @@ public final class DeliveryPatches {
     }
 
     /** KeyboardState.poll entry (render thread): when this state's input was read. */
+    @Guarded(value = "InputLatch.guard", check = true)
     public static void onKeyboardPolled(Object state) {
-        if (!InputLatch.guard.on) return;
-        try { InputLatch.notePoll(state, System.nanoTime()); } catch (Throwable t) { InputLatch.guard.fail(t); }
+        InputLatch.notePoll(state, System.nanoTime());
     }
 
     /** MainThread.invokeOnMainThread / invokeQueryOnMainThread / queueInvokeOnMainThread entry (any thread). */
-    public static void onMainQueue() { try { LimiterSleep.wake(); } catch (Throwable t) { LimiterSleep.guard.fail(t); } }
+    @Guarded("LimiterSleep.guard")
+    public static void onMainQueue() {
+        LimiterSleep.wake();
+    }
 
     /** IngameState.enter exit / exit entry (game thread): reflexBoost. */
     public static void onWorldEnter() { Reflex.enterWorld(); }
@@ -213,10 +216,9 @@ public final class DeliveryPatches {
     public static void onWorldExit() { quiet(ChunkSlack::reset); quiet(DrawRecorder::report); quiet(InputLatch::report); quiet(LuaZombie::reportReadSkip); quiet(CenterFirst::reset); quiet(JoinSteps::reset); quiet(ChunkDump::reset); quiet(LightQueue::reset); quiet(ZoomRetain::reset); quiet(TreeLazy::reset); quiet(WindGate::reset); quiet(PuddleCache::reset); quiet(RenderPrep::reset); quiet(AtlasBatch::reset); quiet(RenderPrewarm::reset); try { SlackWork.reset(); } catch (Throwable t) { SlackWork.guard.fail(t); } try { Reflex.exitWorld(); } catch (Throwable t) { Reflex.boostGuard.fail(t); } Quality.onMainMenu(); MemoryCare.onWorldExit(); quiet(ChunkSave::report); quiet(PathCase::report); quiet(MeshFree::report); quiet(LoaderMips::report); quiet(TexDiskCache::report); }
 
     /** SpriteRenderer.pushFrameDown entry (game thread). */
+    @Guarded(value = "FrameStamps.guard", check = true)
     public static void onPush() {
-        if (!FrameStamps.guard.on) return;
-        try { FrameStamps.onPush(SpriteRenderer.instance.getPopulatingState()); }
-        catch (Throwable t) { FrameStamps.guard.fail(t); }
+        FrameStamps.onPush(SpriteRenderer.instance.getPopulatingState());
     }
 
     /** SpriteRenderer.acquireStateForRendering exit (render thread), with the state it returns. */

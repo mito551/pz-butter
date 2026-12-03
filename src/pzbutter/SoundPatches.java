@@ -122,17 +122,15 @@ public final class SoundPatches {
     }
 
     /** getBiggestSoundZomb entry: a non-null result replaces the stock body; null runs stock (it has no side effects). */
+    @Guarded(value = "hearingGuard", orElse = "null", check = true)
     public static ResultBiggestSound onBiggestSoundZomb(int x, int y, int z, boolean ignoreZombieSources, IsoZombie zombie) {
-        if (!hearingGuard.on) return null;
-        try { return WorldSounds.biggestSoundZomb(x, y, z, ignoreZombieSources, zombie); }
-        catch (Throwable t) { hearingGuard.fail(t); return null; }
+        return WorldSounds.biggestSoundZomb(x, y, z, ignoreZombieSources, zombie);
     }
 
     /** addSoundNoise entry: true when the walk was done here (or repeats one that changes nothing); the game's is skipped. */
+    @Guarded(value = "fishGuard", orElse = "false", check = true)
     public static boolean onFishNoise(Object manager, int x, int y, int r) {
-        if (!fishGuard.on) return false;
-        try { return pzbutter.FishNoise.walk((zombie.iso.FishSchoolManager) manager, x, y, r); }
-        catch (Throwable t) { fishGuard.fail(t); return false; }
+        return pzbutter.FishNoise.walk((zombie.iso.FishSchoolManager) manager, x, y, r);
     }
 
     /** ParameterZone.calculateCurrentValue entry: the cached value on a hit, null on a miss (the stock body then runs). */
@@ -154,10 +152,9 @@ public final class SoundPatches {
     }
 
     /** IsoMetaGrid.addZone / removeZone exit: the zone set changed, so cached zone values are stale. */
+    @Guarded(value = "zoneGuard", check = true)
     public static void onZonesChanged() {
-        if (!zoneGuard.on) return;
-        try { SoundFixes.zonesChanged(); }
-        catch (Throwable t) { zoneGuard.fail(t); }
+        SoundFixes.zonesChanged();
     }
 
     /** AmbientStreamManager.checkHaveElectricity entry: true skips stock after the re-implemented scan (also on failure). */
@@ -168,36 +165,32 @@ public final class SoundPatches {
     }
 
     /** ChunkLevelData.update entry: opens the update's deferred-clear state. */
+    @Guarded(value = "fliesGuard", check = true)
     public static void onFliesEnter() {
-        if (!fliesGuard.on) return;
-        try { SoundFixes.fliesEnter(); }
-        catch (Throwable t) { fliesGuard.fail(t); }
+        SoundFixes.fliesEnter();
     }
 
     /** ChunkLevelData.update exit (also on a throwable): clears the square whose clear was deferred, for real. */
+    @Guarded("fliesGuard")
     public static void onFliesExit() {
-        try { SoundFixes.clearPendingFlies(); }
-        catch (Throwable t) { fliesGuard.fail(t); }
+        SoundFixes.clearPendingFlies();
     }
 
     /** IsoGridSquare.setHasFlies entry: true skips a clear deferred by the current update. */
+    @Guarded(value = "fliesGuard", orElse = "false", check = true)
     public static boolean onFliesSet(Object square, boolean value) {
-        if (!fliesGuard.on) return false;
-        try { return SoundFixes.fliesSet(square, value); }
-        catch (Throwable t) { fliesGuard.fail(t); return false; }
+        return SoundFixes.fliesSet(square, value);
     }
 
     /** FMODSoundEmitter.addSound entry and exit: the NULL-handle depth counter. */
+    @Guarded(value = "nullGuard", check = true)
     public static void onAddSoundEnter() {
-        if (!nullGuard.on) return;
-        try { SoundFixes.addSoundEnter(); }
-        catch (Throwable t) { nullGuard.fail(t); }
+        SoundFixes.addSoundEnter();
     }
 
+    @Guarded(value = "nullGuard", check = true)
     public static void onAddSoundExit() {
-        if (!nullGuard.on) return;
-        try { SoundFixes.addSoundExit(); }
-        catch (Throwable t) { nullGuard.fail(t); }
+        SoundFixes.addSoundExit();
     }
 
     /** FMOD_Studio_System_CreateEventInstance exit: a 0 handle becomes -1 inside addSound only. */

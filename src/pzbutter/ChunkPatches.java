@@ -39,17 +39,15 @@ public final class ChunkPatches {
 
 
     /** FBORenderCell.isTreeRenderedEveryFrame entry: the answer when treesInChunkTexture is on; null runs stock. */
+    @Guarded(value = "treeBakeGuard", orElse = "null", check = true)
     public static Boolean onTreeEveryFrame(Object obj) {
-        if (!treeBakeGuard.on) return null;
-        try { return ChunkTrees.everyFrame(obj); }
-        catch (Throwable t) { treeBakeGuard.fail(t); return null; }
+        return ChunkTrees.everyFrame(obj);
     }
 
     /** FBORenderCell.isTranslucentTree entry: the answer when driveTreeCutaway is false; null runs stock. */
+    @Guarded(value = "driveCutGuard", orElse = "null", check = true)
     public static Boolean onTranslucentTree(Object obj) {
-        if (!driveCutGuard.on) return null;
-        try { return ChunkTrees.translucentTree(obj); }
-        catch (Throwable t) { driveCutGuard.fail(t); return null; }
+        return ChunkTrees.translucentTree(obj);
     }
 
     /** FBORenderCell.renderOneLevel_Blood entry (both overloads): clears the chunk's fading splats when bloodFadeFix is on. */
@@ -60,17 +58,15 @@ public final class ChunkPatches {
     }
 
     /** IsoGridSquare.isBlockedTo(IsoGridSquare, GetSquare) entry: the answer when edgeTestFast is on; null runs stock. */
+    @Guarded(value = "edgeGuard", orElse = "null", check = true)
     public static Boolean onBlockedTo(IsoGridSquare self, IsoGridSquare o, IsoGridSquare.GetSquare gs) {
-        if (!edgeGuard.on) return null;
-        try { return EdgeTest.blockedTo(self, o, gs) ? Boolean.TRUE : Boolean.FALSE; }
-        catch (Throwable t) { edgeGuard.fail(t); return null; }
+        return EdgeTest.blockedTo(self, o, gs) ? Boolean.TRUE : Boolean.FALSE;
     }
 
     /** FBORenderChunk.endRenderThread entry: sets the mip chain's last level before stock builds the mips. */
+    @Guarded(value = "mipGuard", check = true)
     public static void onEndRenderThread(Object self) {
-        if (!mipGuard.on) return;
-        try { BakeMisc.mipBeforeGenerate((FBORenderChunk) self); }
-        catch (Throwable t) { mipGuard.fail(t); }
+        BakeMisc.mipBeforeGenerate((FBORenderChunk) self);
     }
 
     /** FBORenderChunk.endRenderThread exit: bakeBudgetFence's fence behind the bake. */
@@ -82,10 +78,9 @@ public final class ChunkPatches {
     }
 
     /** FBORenderChunk.beginRenderThread entry: the GPU timer's bake start (bakeBudgetPriced). */
+    @Guarded(value = "GpuTimer.guard", check = true)
     public static void onBakeStart() {
-        if (!GpuTimer.guard.on) return;
-        try { GpuTimer.bakeBegin(); }
-        catch (Throwable t) { GpuTimer.guard.fail(t); }
+        GpuTimer.bakeBegin();
     }
 
     /** FBORenderChunkManager.beginRenderChunkLevel exit, when it started a bake / endRenderChunkLevel entry: the bake's sprite count. */
@@ -122,10 +117,9 @@ public final class ChunkPatches {
     }
 
     /** MultiTextureFBO2.doZoomScroll entry: the zoom and target before the wheel step (null when off or on failure). */
+    @Guarded(value = "zoomGuard", orElse = "null", check = true)
     public static Object onZoomScrollEnter(Object fbo, int p) {
-        if (!zoomGuard.on) return null;
-        try { return ZoomEase.scrollEnter(fbo, p); }
-        catch (Throwable t) { zoomGuard.fail(t); return null; }
+        return ZoomEase.scrollEnter(fbo, p);
     }
 
     /** MultiTextureFBO2.doZoomScroll exit: starts the ease when the wheel moved the target. */
@@ -136,10 +130,9 @@ public final class ChunkPatches {
     }
 
     /** MultiTextureFBO2.update exit: an active ease sets the zoom for this frame. */
+    @Guarded(value = "zoomGuard", check = true)
     public static void onZoomUpdate(Object fbo) {
-        if (!zoomGuard.on) return;
-        try { ZoomEase.updateExit(fbo); }
-        catch (Throwable t) { zoomGuard.fail(t); }
+        ZoomEase.updateExit(fbo);
     }
 
     /** FBORenderCell.prepareChunksForUpdating entry: the bake-hold plan for player p, before the stock prepare step. */
@@ -176,10 +169,9 @@ public final class ChunkPatches {
     }
 
     /** FBORenderCell.prepareChunkForUpdating entry (holder in WorldPatches): true when the pair waits this frame. */
+    @Guarded(value = "holdGuard", orElse = "false", check = true)
     public static boolean onPrepareEnter(int p, IsoChunk chunk, int level) {
-        if (!holdGuard.on) return false;
-        try { return BakeHold.prepareHeld(p, chunk, level); }
-        catch (Throwable t) { holdGuard.fail(t); return false; }
+        return BakeHold.prepareHeld(p, chunk, level);
     }
 
     /** FBORenderCell.renderOneLevel entry: true leaves out a never-drawn level that waits for its place in bakeArrivalQuota. */

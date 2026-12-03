@@ -100,9 +100,9 @@ final class GpuStats {
         if (Settings.frameLog) file.accept(l);
     }
 
+    @Guarded("guard")
     private static void appendToFile(String l) {
-        try { LogSink.append(Dirs.out("gpu.out"), System.currentTimeMillis() + " " + l); }
-        catch (Throwable t) { guard.fail(t); }
+        LogSink.append(Dirs.out("gpu.out"), System.currentTimeMillis() + " " + l);
     }
 
     static void resetForTest() {

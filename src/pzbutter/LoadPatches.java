@@ -8,17 +8,15 @@ public final class LoadPatches {
     private LoadPatches() {}
 
     /** BuildingRoomsEditor.checkBuildingAndRoomIDs entry (both overloads): true skips the walk. */
+    @Guarded(value = "LoadFixes.idGuard", orElse = "false", check = true)
     public static boolean onIdCheck() {
-        if (!LoadFixes.idGuard.on) return false;
-        try { return LoadFixes.skipIdCheck(zombie.core.Core.debug); }
-        catch (Throwable t) { LoadFixes.idGuard.fail(t); return false; }
+        return LoadFixes.skipIdCheck(zombie.core.Core.debug);
     }
 
     /** ScreenFader.startFadeToBlack entry: true skips the pre-load fade (only inside GameLoadingState.exit). */
+    @Guarded(value = "LoadFixes.noLoadFadeGuard", orElse = "false", check = true)
     public static boolean onLoadFade() {
-        if (!LoadFixes.noLoadFadeGuard.on) return false;
-        try { return LoadFixes.skipLoadFade(); }
-        catch (Throwable t) { LoadFixes.noLoadFadeGuard.fail(t); return false; }
+        return LoadFixes.skipLoadFade();
     }
 
     @Patch(className = "zombie.iso.IsoWorld", methodName = "init")
@@ -60,9 +58,9 @@ public final class LoadPatches {
     }
 
     /** TextureIDAssetManager.waitFileTask entry: true skips stock wait. */
+    @Guarded(value = "FileKnobs.guard", orElse = "false")
     public static boolean onWaitFileTask() {
-        try { return FileKnobs.onWaitFileTask(); }
-        catch (Throwable t) { FileKnobs.guard.fail(t); return false; }
+        return FileKnobs.onWaitFileTask();
     }
 
     @Patch(className = "zombie.core.textures.TextureIDAssetManager", methodName = "startLoading")

@@ -167,8 +167,9 @@ final class HitchSampler {
         }
     }
 
+    @Guarded(value = "guard", orElse = "null")
     private static StackTraceElement[] stack(Thread t) {
-        try { return t == null ? null : t.getStackTrace(); } catch (Throwable x) { guard.fail(x); return null; }
+        return t == null ? null : t.getStackTrace();
     }
 
     /** One small copy per frame on the watchdog; the frame's own samples are the ones that matter. */
@@ -194,8 +195,8 @@ final class HitchSampler {
     }
 
     /** The game's own answer for the game thread waiting on a render state (SpriteRenderer). */
+    @Guarded(value = "guard", orElse = "false")
     private static boolean waitsForRender() {
-        try { return zombie.core.SpriteRenderer.instance.isWaitingForRenderState(); }
-        catch (Throwable t) { guard.fail(t); return false; }
+        return zombie.core.SpriteRenderer.instance.isWaitingForRenderState();
     }
 }

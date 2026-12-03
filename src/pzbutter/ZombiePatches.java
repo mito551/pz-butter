@@ -29,9 +29,9 @@ public final class ZombiePatches {
     }
 
     /** IsoGameCharacter.setForwardDirection(float, float) entry: true skips the body (the character keeps its facing). */
+    @Guarded(value = "FacingFix.guard", orElse = "false")
     public static boolean onForward(float x, float y) {
-        try { return FacingFix.onSet(x, y); }
-        catch (Throwable t) { FacingFix.guard.fail(t); return false; }
+        return FacingFix.onSet(x, y);
     }
 
     /** Binds the float pair, so the (float, float) overload only; the Vector2 overload calls it and needs no hook of its own. */
@@ -72,10 +72,9 @@ public final class ZombiePatches {
     }
 
     /** IsoZombie.spotted entry (any caller): true rejects the target as outside the sight cone. */
+    @Guarded(value = "fovGuard", orElse = "false", check = true)
     public static boolean onSpotted(Object self, Object target) {
-        if (!fovGuard.on) return false;
-        try { return fovReject((zombie.characters.IsoZombie) self, (zombie.iso.IsoMovingObject) target); }
-        catch (Throwable t) { fovGuard.fail(t); return false; }
+        return fovReject((zombie.characters.IsoZombie) self, (zombie.iso.IsoMovingObject) target);
     }
 
     /** The sight-test dispatcher (one signature; spottedNew/spottedOld ride behind it, so every caller is gated alike). */
@@ -365,10 +364,9 @@ public final class ZombiePatches {
     // ---- statsNoBox: an allocation saver ----
 
     /** Stats.get entry: -1 runs stock; else the answer packed by ZombieMisc.statsGet. Any thread. */
+    @Guarded(value = "ZombieMisc.statsGuard", orElse = "-1", check = true)
     public static long onStatsGet(Object self, Object stat) {
-        if (!ZombieMisc.statsGuard.on) return -1;
-        try { return ZombieMisc.statsGet(self, stat); }
-        catch (Throwable t) { ZombieMisc.statsGuard.fail(t); return -1; }
+        return ZombieMisc.statsGet(self, stat);
     }
 
     /** The only overload. The answer rides in a long local (bit 32 set) so nothing is boxed. */
@@ -773,10 +771,9 @@ public final class ZombiePatches {
     // ---- isLocalFast (Plan 31 B2): single player only ----
 
     /** IsoGameCharacter.isLocal() entry: true answers true without the NetworkComponent lookup. */
+    @Guarded(value = "ZombieMemo.isLocalGuard", orElse = "false", check = true)
     public static boolean onIsLocal() {
-        if (!ZombieMemo.isLocalGuard.on) return false;
-        try { return ZombieMemo.isLocalAnswer(zombie.network.GameClient.client, zombie.network.GameServer.server) == 1; }
-        catch (Throwable t) { ZombieMemo.isLocalGuard.fail(t); return false; }
+        return ZombieMemo.isLocalAnswer(zombie.network.GameClient.client, zombie.network.GameServer.server) == 1;
     }
 
     @Patch(className = "zombie.characters.IsoGameCharacter", methodName = "isLocal")
@@ -805,9 +802,9 @@ public final class ZombiePatches {
 
     // ---- propIdCache (Plan 31 B17): the alias map was regenerated, cached property ids are stale ----
 
+    @Guarded(value = "ZombieMemo.propGuard", check = true)
     public static void onAliasGenerate() {
-        if (!ZombieMemo.propGuard.on) return;
-        try { ZombieMemo.propGen++; } catch (Throwable t) { ZombieMemo.propGuard.fail(t); }
+        ZombieMemo.propGen++;
     }
 
     @Patch(className = "zombie.core.TilePropertyAliasMap", methodName = "Generate")
@@ -820,9 +817,9 @@ public final class ZombiePatches {
     // ---- zombieStatsFold (B14) ----
 
     /** The scheduler's update loop starts: travel statistics fold until it ends. Game thread only. */
+    @Guarded(value = "ZombieMemo.statsGuard", check = true)
     public static void statsBegin() {
-        if (!ZombieMemo.statsGuard.on) return;
-        try { if (Threads.main()) ZombieMemo.FOLD.begin(); } catch (Throwable t) { ZombieMemo.statsGuard.fail(t); }
+        if (Threads.main()) ZombieMemo.FOLD.begin();
     }
 
     /** The loop ended (or threw): each statistic that folded more than its first add is written back once and checked once. */

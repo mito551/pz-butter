@@ -13,61 +13,75 @@ public final class GlPatches {
 
     // ---- shadow shims: render thread only (the shadow is the context owner's state); each carries its own try ----
 
+    @Guarded("GlCounts.guard")
     public static void onActiveTexture(int unit) {
-        try { GlCounts.C[GlCounts.ACTIVE_TEXTURE]++; if (Threads.render()) GlShadow.activeTexture(unit); } catch (Throwable t) { GlCounts.guard.fail(t); }
+        GlCounts.C[GlCounts.ACTIVE_TEXTURE]++; if (Threads.render()) GlShadow.activeTexture(unit);
     }
 
+    @Guarded("GlCounts.guard")
     public static void onBindTexture(int target, int id) {
-        try { if (Threads.render()) GlShadow.texture(target, id); } catch (Throwable t) { GlCounts.guard.fail(t); }
+        if (Threads.render()) GlShadow.texture(target, id);
     }
 
+    @Guarded("GlCounts.guard")
     public static void onBindBuffer(int target, int id) {
-        try { GlCounts.C[GlCounts.BUFFER_BIND]++; if (Threads.render()) GlShadow.buffer(target, id); } catch (Throwable t) { GlCounts.guard.fail(t); }
+        GlCounts.C[GlCounts.BUFFER_BIND]++; if (Threads.render()) GlShadow.buffer(target, id);
     }
 
+    @Guarded("GlCounts.guard")
     public static void onBindFramebuffer(int target, int id) {
-        try { GlCounts.C[GlCounts.FBO_BIND]++; if (Threads.render()) GlShadow.framebuffer(target, id); } catch (Throwable t) { GlCounts.guard.fail(t); }
+        GlCounts.C[GlCounts.FBO_BIND]++; if (Threads.render()) GlShadow.framebuffer(target, id);
     }
 
+    @Guarded("GlCounts.guard")
     public static void onViewport(int x, int y, int w, int h) {
-        try { GlCounts.C[GlCounts.VIEWPORT]++; if (Threads.render()) GlShadow.viewport(x, y, w, h); } catch (Throwable t) { GlCounts.guard.fail(t); }
+        GlCounts.C[GlCounts.VIEWPORT]++; if (Threads.render()) GlShadow.viewport(x, y, w, h);
     }
 
+    @Guarded("GlCounts.guard")
     public static void onScissor(int x, int y, int w, int h) {
-        try { GlCounts.C[GlCounts.SCISSOR]++; if (Threads.render()) GlShadow.scissor(x, y, w, h); } catch (Throwable t) { GlCounts.guard.fail(t); }
+        GlCounts.C[GlCounts.SCISSOR]++; if (Threads.render()) GlShadow.scissor(x, y, w, h);
     }
 
+    @Guarded("GlCounts.guard")
     public static void onDepthFunc(int func) {
-        try { if (Threads.render()) GlShadow.depthFunc(func); } catch (Throwable t) { GlCounts.guard.fail(t); }
+        if (Threads.render()) GlShadow.depthFunc(func);
     }
 
+    @Guarded("GlCounts.guard")
     public static void onDepthMask(boolean on) {
-        try { if (Threads.render()) GlShadow.depthMask(on); } catch (Throwable t) { GlCounts.guard.fail(t); }
+        if (Threads.render()) GlShadow.depthMask(on);
     }
 
+    @Guarded("GlCounts.guard")
     public static void onBlendFunc(int s, int d) {
-        try { if (Threads.render()) GlShadow.blendFunc(s, d); } catch (Throwable t) { GlCounts.guard.fail(t); }
+        if (Threads.render()) GlShadow.blendFunc(s, d);
     }
 
+    @Guarded("GlCounts.guard")
     public static void onProgram(int id) {
-        try { if (Threads.render()) GlShadow.program(id); } catch (Throwable t) { GlCounts.guard.fail(t); }
+        if (Threads.render()) GlShadow.program(id);
     }
 
+    @Guarded("GlCounts.guard")
     public static void onUniformF(int loc, float a, float b, float c, float d, int n) {
-        try { if (Threads.render()) GlShadow.uniform(loc, a, b, c, d, n); } catch (Throwable t) { GlCounts.guard.fail(t); }
+        if (Threads.render()) GlShadow.uniform(loc, a, b, c, d, n);
     }
 
+    @Guarded("GlCounts.guard")
     public static void onUniformI(int loc, int a, int b, int c, int d, int n) {
-        try { if (Threads.render()) GlShadow.uniformI(loc, a, b, c, d, n); } catch (Throwable t) { GlCounts.guard.fail(t); }
+        if (Threads.render()) GlShadow.uniformI(loc, a, b, c, d, n);
     }
 
+    @Guarded("GlCounts.guard")
     public static void onDeleteBuffer(int id) {
-        try { GlBuffers.deleted(id); } catch (Throwable t) { GlCounts.guard.fail(t); }
+        GlBuffers.deleted(id);
     }
 
     /** A program link or a context reset: every shadowed value is unknown until set again. Render thread. */
+    @Guarded("GlCounts.guard")
     public static void onInvalidate() {
-        try { if (Threads.render()) GlShadow.invalidate(); } catch (Throwable t) { GlCounts.guard.fail(t); }
+        if (Threads.render()) GlShadow.invalidate();
     }
 
     @Patch(className = "org.lwjgl.opengl.GL13", methodName = "glActiveTexture", strictMatch = true)
@@ -376,8 +390,9 @@ public final class GlPatches {
 
     private static long shaderStartNs;
 
+    @Guarded("Spans.guard")
     public static void onShaderEnter() {
-        try { if (Spans.guard.on) shaderStartNs = System.nanoTime(); } catch (Throwable t) { Spans.guard.fail(t); }
+        if (Spans.guard.on) shaderStartNs = System.nanoTime();
     }
 
     @Guarded("Spans.guard")

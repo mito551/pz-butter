@@ -60,8 +60,9 @@ public final class NetStatsPatches {
         }
     }
 
+    @Guarded("NetStats")
     public static void received(ZomboidNetData d) {
-        try { if (d != null) NetStats.in(d.type, d.length); } catch (Throwable t) { NetStats.fail(t); }
+        if (d != null) NetStats.in(d.type, d.length);
     }
 
     @Patch(className = "zombie.network.PacketTypes$PacketType", methodName = "send")

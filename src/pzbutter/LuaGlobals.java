@@ -76,8 +76,9 @@ public final class LuaGlobals {
     public static void init() { guard.arm(); }
 
     /** Called from the Lua load entry, after the PZButter table is set: with the key on, replaces the stock invokers. */
+    @Guarded("guard")
     public static void install(KahluaTable env) {
-        try { install(env, wanted()); } catch (Throwable t) { guard.fail(t); }
+        install(env, wanted());
     }
 
     /** On, and not while UiRetain or UiCensus record the Lua-to-Java calls (they hook the invoker, which a Getter skips). */

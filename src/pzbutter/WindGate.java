@@ -195,9 +195,9 @@ public final class WindGate {
     }
 
     /** The holder's entry: observes only when both call-site rewrites applied. */
+    @Guarded("guard")
     public static void tick() {
-        try { if (applied == BOTH) observe(); }
-        catch (Throwable t) { guard.fail(t); }
+        if (applied == BOTH) observe();
     }
 
     /** ObjectRenderEffects.updateStatic exit (game thread, once per tick): the pools were just updated. */

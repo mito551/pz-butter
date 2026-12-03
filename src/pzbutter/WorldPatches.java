@@ -42,10 +42,9 @@ public final class WorldPatches {
     }
 
     /** JNILighting.updateFBORenderChunk exit: stamps a clean square with the current lighting counter. */
+    @Guarded(value = "infoGuard", check = true)
     public static void onLightInfoExit(Object jni) {
-        if (!infoGuard.on) return;
-        try { LightChecks.lightInfoStamp(jni); }
-        catch (Throwable t) { infoGuard.fail(t); }
+        LightChecks.lightInfoStamp(jni);
     }
 
     /** IsoLightSwitch.hasElectricityAround entry: a fresh stored answer, or null (stock runs). */
@@ -63,10 +62,9 @@ public final class WorldPatches {
     }
 
     /** IngameState.enter exit: applies lightingFps once. */
+    @Guarded(value = "fpsGuard", check = true)
     public static void onIngameEnter() {
-        if (!fpsGuard.on) return;
-        try { LightChecks.applyLightingFps(); }
-        catch (Throwable t) { fpsGuard.fail(t); }
+        LightChecks.applyLightingFps();
     }
 
     @Patch(className = "zombie.iso.fboRenderChunk.FBORenderCell", methodName = "hasAnyDirtyChunkTextures")
@@ -85,12 +83,12 @@ public final class WorldPatches {
     }
 
     /** CalculatePointsOfInterest entry: true skips it, and the two scans after it. */
+    @Guarded(value = "gridGuard", orElse = "false")
     public static boolean onPointsEnter() {
-        try {
-            if (gridGuard.on && FrameClock.on) return GridGate.decide(FrameClock.frameNo);
-            GridGate.runAll();
-            return false;
-        } catch (Throwable t) { gridGuard.fail(t); return false; }   // the guard is then off, so the other two run too
+        if (gridGuard.on && FrameClock.on) return GridGate.decide(FrameClock.frameNo);
+        GridGate.runAll();
+        return false;
+        // the guard is then off, so the other two run too
     }
 
     /** CalculateBuildingsToCollapse and checkHiddenBuildingLevels entry: Boolean.FALSE (nothing changed) skips; null runs stock. */
@@ -130,10 +128,9 @@ public final class WorldPatches {
     }
 
     /** CalculateBuildingsToCollapse skipped: the cell's roof flag goes back to this player's held value. */
+    @Guarded(value = "gridGuard", check = true)
     public static void onGridScanSkipped(Object cutaways) {
-        if (!gridGuard.on) return;
-        try { GridGate.skippedScan(cutaways); }
-        catch (Throwable t) { gridGuard.fail(t); }
+        GridGate.skippedScan(cutaways);
     }
 
     @Patch(className = "zombie.iso.fboRenderChunk.FBORenderCutaways", methodName = "CalculateBuildingsToCollapse")
@@ -213,10 +210,9 @@ public final class WorldPatches {
     }
 
     /** FBORenderCutaways.doCutawayVisitSquares(int, ArrayList) entry: true when the rewrite ran (stock skipped); false runs stock. */
+    @Guarded(value = "cutawayGuard", orElse = "false", check = true)
     public static boolean onCutawayEnter(Object cutaways, int p, ArrayList<?> chunks) {
-        if (!cutawayGuard.on) return false;
-        try { return Cutaways.visit(cutaways, p, chunks); }
-        catch (Throwable t) { cutawayGuard.fail(t); return false; }
+        return Cutaways.visit(cutaways, p, chunks);
     }
 
     /** Public overload only: the private (IsoGridSquare, long, ArrayList) overload fails the int/ArrayList argument filter. */
@@ -230,17 +226,15 @@ public final class WorldPatches {
     }
 
     /** ChunkLevelData.calculateOccludingSquares entry: stock's answer when a current stored mask was replayed (stock skipped); null runs stock. */
+    @Guarded(value = "fastGuard", orElse = "null", check = true)
     public static Boolean onOccludingEnter(Object level, int p, int gx1, int gy1, int gx2, int gy2, int[] grid) {
-        if (!fastGuard.on) return null;
-        try { return Cutaways.occludingEnter(level, p, gx1, gy1, gx2, gy2, grid); }
-        catch (Throwable t) { fastGuard.fail(t); return null; }
+        return Cutaways.occludingEnter(level, p, gx1, gy1, gx2, gy2, grid);
     }
 
     /** calculateOccludingSquares exit after a stock compute: marks the stored mask current for its box. */
+    @Guarded(value = "fastGuard", check = true)
     public static void onOccludingExit(Object level, int p) {
-        if (!fastGuard.on) return;
-        try { Cutaways.occludingExit(level, p); }
-        catch (Throwable t) { fastGuard.fail(t); }
+        Cutaways.occludingExit(level, p);
     }
 
     /** prepareChunkForUpdating exit: the chunk's stored masks for player p are stale. */
@@ -298,17 +292,15 @@ public final class WorldPatches {
     }
 
     /** IsoChunkLevel.updateRainSplashes entry: true when the rewrite ran (stock skipped); false runs stock. */
+    @Guarded(value = "splashGuard", orElse = "false", check = true)
     public static boolean onSplashEnter(IsoChunkLevel level) {
-        if (!splashGuard.on) return false;
-        try { Weather.splashes(level); return true; }
-        catch (Throwable t) { splashGuard.fail(t); return false; }
+        Weather.splashes(level); return true;
     }
 
     /** WeatherFxMask.renderFxMask entry: true when no weather is active (stock skipped); false runs stock. */
+    @Guarded(value = "maskGuard", orElse = "false", check = true)
     public static boolean onMaskEnter() {
-        if (!maskGuard.on) return false;
-        try { return Weather.maskSkip(); }
-        catch (Throwable t) { maskGuard.fail(t); return false; }
+        return Weather.maskSkip();
     }
 
     @Patch(className = "zombie.iso.IsoChunkLevel", methodName = "updateRainSplashes")
@@ -330,38 +322,32 @@ public final class WorldPatches {
     static final Guard rainGuard = RainTiles.guard;
 
     /** ParticleRectangle.render entry: true skips stock's cell loop (the particles were packed once). */
+    @Guarded(value = "rainGuard", orElse = "false", check = true)
     public static boolean onRainRect(zombie.iso.weather.fx.ParticleRectangle self) {
-        if (!rainGuard.on) return false;
-        try { return RainTiles.pack(self); }
-        catch (Throwable t) { rainGuard.fail(t); return false; }
+        return RainTiles.pack(self);
     }
 
     /** WeatherParticleDrawer.startFrame entry: a new frame drops a grid nobody used. */
+    @Guarded(value = "rainGuard", check = true)
     public static void onRainStart(Object self) {
-        if (!rainGuard.on) return;
-        try { RainTiles.startFrame(self); }
-        catch (Throwable t) { rainGuard.fail(t); }
+        RainTiles.startFrame(self);
     }
 
     /** WeatherParticleDrawer.render entry (render thread): expand the packed template. */
+    @Guarded(value = "rainGuard", check = true)
     public static void onRainDraw(Object self) {
-        if (!rainGuard.on) return;
-        try {
-            if (RainInstanced.guard.on) {
-                var c = RainTiles.take(self);
-                if (c != null && RainInstanced.prepare(self, c)) return;
-                if (c != null) RainTiles.cells.put(self, c);   // stage 1 expands its copies as before
-            }
-            RainTiles.draw(self);
+        if (RainInstanced.guard.on) {
+            var c = RainTiles.take(self);
+            if (c != null && RainInstanced.prepare(self, c)) return;
+            if (c != null) RainTiles.cells.put(self, c);   // stage 1 expands its copies as before
         }
-        catch (Throwable t) { rainGuard.fail(t); }
+        RainTiles.draw(self);
     }
 
     /** WeatherParticleDrawer.render exit (render thread): the instanced draw. */
+    @Guarded(value = "RainInstanced.guard", check = true)
     public static void onRainDrawEnd(Object self) {
-        if (!RainInstanced.guard.on) return;
-        try { RainInstanced.draw(self); }
-        catch (Throwable t) { RainInstanced.guard.fail(t); }
+        RainInstanced.draw(self);
     }
 
     @Patch(className = "zombie.iso.weather.fx.ParticleRectangle", methodName = "render")

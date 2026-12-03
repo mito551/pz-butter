@@ -369,10 +369,9 @@ public final class LuaPatches {
      * Entry of every gated Lua entry point: true when this call took the Lua token (the exit must release it).
      * kt is the call's KahluaThread, or null for the static entries (they use LuaManager.thread).
      */
+    @Guarded(value = "LuaGate.guard", orElse = "false", check = true)
     public static boolean gateEnter(Object kt) {
-        if (!LuaGate.guard.on) return false;
-        try { return LuaGate.enter(kt instanceof se.krka.kahlua.vm.KahluaThread k ? k : zombie.Lua.LuaManager.thread); }
-        catch (Throwable t) { LuaGate.guard.fail(t); return false; }
+        return LuaGate.enter(kt instanceof se.krka.kahlua.vm.KahluaThread k ? k : zombie.Lua.LuaManager.thread);
     }
 
     /**
@@ -386,8 +385,9 @@ public final class LuaPatches {
     }
 
     /** Releases one hold taken by gateEnter; never checks the key (a hold taken before a switch-off is still released). */
+    @Guarded("LuaGate.guard")
     public static void gateExit() {
-        try { LuaGate.exit(); } catch (Throwable t) { LuaGate.guard.fail(t); }
+        LuaGate.exit();
     }
 
     /** GameWindow.frameStep entry (game thread): claim the token, hand it to stray waiters. */
@@ -1025,37 +1025,33 @@ public final class LuaPatches {
         }
     }
 
+    @Guarded(value = "invGuard", orElse = "false")
     public static boolean callThrough(se.krka.kahlua.integration.expose.caller.MethodCaller mc, Object self,
                                       se.krka.kahlua.integration.expose.ReturnValues rv, Object[] args) {
-        try {
-            if (!invGuard.on || args == null) return false;
-            Invoker inv = invokers.get(mc);
-            if (inv == null) {
-                long[] c = invCounts.computeIfAbsent(mc, k -> new long[1]);
-                if (++c[0] < 64) return false;
-                try {
-                    inv = invokerOf(mc);
-                    invokers.put(mc, inv);
-                } catch (Throwable t) {
-                    invGuard.fail(t);
-                    c[0] = 0; // the build failed: try again after another 64 calls
-                    return false;
-                }
-            }
-            Object recv = inv.hasSelf ? self : inv.owner;
-            Object r;
+        if (!invGuard.on || args == null) return false;
+        Invoker inv = invokers.get(mc);
+        if (inv == null) {
+            long[] c = invCounts.computeIfAbsent(mc, k -> new long[1]);
+            if (++c[0] < 64) return false;
             try {
-                r = inv.apply(recv, args);
+                inv = invokerOf(mc);
+                invokers.put(mc, inv);
             } catch (Throwable t) {
-                logCallerError(t);
-                return true;
+                invGuard.fail(t);
+                c[0] = 0; // the build failed: try again after another 64 calls
+                return false;
             }
-            if (inv.hasRet) rv.push(r);
-            return true;
-        } catch (Throwable t) {
-            invGuard.fail(t);
-            return false;
         }
+        Object recv = inv.hasSelf ? self : inv.owner;
+        Object r;
+        try {
+            r = inv.apply(recv, args);
+        } catch (Throwable t) {
+            logCallerError(t);
+            return true;
+        }
+        if (inv.hasRet) rv.push(r);
+        return true;
     }
 
     @Patch(className = "se.krka.kahlua.integration.expose.caller.MethodCaller", methodName = "call")

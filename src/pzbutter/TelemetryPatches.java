@@ -36,8 +36,9 @@ public final class TelemetryPatches {
      * SpriteRenderer.buildStateDrawBuffer entry, render thread: the BEFORE_UI mark. postRender builds the UI state's draw buffer first and
      * the world's second, so this entry is the UI/world boundary: segments 1 and 2 stay n/a, segment 3 is the world pass (its bakes included).
      */
+    @Guarded("GpuTimer.guard")
     public static void onWorldBuild() {
-        try { if (GpuTimer.segmentsOn && Threads.render()) GpuTimer.mark(GpuTimer.BEFORE_UI); } catch (Throwable t) { GpuTimer.guard.fail(t); }
+        if (GpuTimer.segmentsOn && Threads.render()) GpuTimer.mark(GpuTimer.BEFORE_UI);
     }
 
     @Patch(className = "zombie.core.SpriteRenderer", methodName = "buildStateDrawBuffer")
