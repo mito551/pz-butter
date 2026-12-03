@@ -66,6 +66,7 @@ DeliveryPatches.Composite	zombieFirstSightSprite
 DeliveryPatches.CompositeReset	zombieFirstSightSprite
 DeliveryPatches.CompositeBlend	devCompositeCensus,compositeReuse
 DeliveryPatches.CompositeRelease	compositeReuse
+DevPatches.FloorCheck	devBakeRecordCheck
 DevPatches.GameLoadingUpdate	devAutoContinue
 DevPatches.GodModeSet	devScene
 DevPatches.IngameEnter	devScene

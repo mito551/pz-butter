@@ -106,10 +106,20 @@ public final class DrawRecorder {
         var st = (GenericSpriteRenderState) genericSpriteRenderState;
         int start = st.numSprites;
         for (Runnable u : units) u.run();
+        return compareRerun(st, start, units);
+    }
+
+    /**
+     * The units already ran straight into state from start on. Takes that list, cuts it back, runs the units again recorded and
+     * spliced in order, and compares the two lists. state's list ends as the straight run left it (the recorded copy is dropped).
+     */
+    static int compareRerun(GenericSpriteRenderState st, int start, Runnable[] units) {
         int n = st.numSprites - start;
+        TextureDraw[] keep = Arrays.copyOfRange(st.sprite, start, start + n);
+        Style[] keepStyle = Arrays.copyOfRange(st.style, start, start + n);
         List<Object[]> stock = new ArrayList<>(n);
-        for (int i = 0; i < n; i++) stock.add(snapshot(st.sprite[start + i], st.style[start + i]));
-        st.numSprites = start;   // the slots stay: the recorded run's splice overwrites them
+        for (int i = 0; i < n; i++) stock.add(snapshot(keep[i], keepStyle[i]));
+        st.numSprites = start;
         int[] order = new int[units.length];
         for (int u = 0; u < units.length; u++) {
             order[u] = u;
@@ -117,9 +127,13 @@ public final class DrawRecorder {
             try { units[u].run(); } finally { end(); }
         }
         splice(st, order);
-        int bad = st.numSprites - start == n ? 0 : 1;
-        for (int i = 0; i < Math.min(n, st.numSprites - start); i++)
+        int got = st.numSprites - start;
+        int bad = got == n ? 0 : 1;
+        for (int i = 0; i < Math.min(n, got); i++)
             if (!Arrays.deepEquals(stock.get(i), snapshot(st.sprite[start + i], st.style[start + i]))) bad++;
+        // the straight run's draws are the ones the game keeps
+        for (int i = 0; i < n; i++) { st.numSprites = start + i; st.CheckSpriteSlots(); st.sprite[start + i] = keep[i]; st.style[start + i] = keepStyle[i]; }
+        st.numSprites = start + n;
         checkedDraws += n;
         mismatches += bad;
         return bad;
@@ -146,7 +160,34 @@ public final class DrawRecorder {
         return v;
     }
 
-    static String report() {
+    private static boolean inCheck;
+
+    /** OnEnter of renderFloor(IsoGridSquare): where the call's draws begin, or -1 when not checking. */
+    public static int floorStart() {
+        if (!guard.on || inCheck || active()) return -1;
+        try { return zombie.core.SpriteRenderer.instance.states.getPopulatingActiveState().numSprites; }
+        catch (Throwable t) { guard.fail(t); return -1; }
+    }
+
+    /** OnExit: run the same call again recorded, splice, compare. */
+    public static void floorCheck(Object cell, zombie.iso.IsoGridSquare square, int start) {
+        try {
+            var st = zombie.core.SpriteRenderer.instance.states.getPopulatingActiveState();
+            inCheck = true;
+            try { compareRerun(st, start, new Runnable[] {() -> ((zombie.iso.fboRenderChunk.FBORenderCell) cell).renderFloor(square)}); }
+            finally { inCheck = false; }
+        } catch (Throwable t) { guard.fail(t); }
+    }
+
+    /** At world exit: the applied line, then the counts start over. */
+    public static void report() {
+        String line = line();
+        checkedDraws = 0;
+        mismatches = 0;
+        if (line != null) Log.say(line);
+    }
+
+    static String line() {
         return checkedDraws == 0 && mismatches == 0 ? null : "devBakeRecordCheck: " + mismatches + " mismatches in " + checkedDraws + " draws";
     }
 }
