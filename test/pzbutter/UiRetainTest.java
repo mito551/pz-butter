@@ -86,6 +86,11 @@ final class UiRetainTest {
         deniedFloorRendersAtStockRate();
         inputNotGated();
         noCapNoGating();
+        emaBudgetCapped();
+        emaBudgetUncapped();
+        emaNoSampleZero();
+        emaWeightEighth();
+        emaExcludesFresh();
         learnInvarianceExact();
         mismatchClears();
         moveReplayChildren();
@@ -1430,6 +1435,52 @@ final class UiRetainTest {
         });
         // the real source reads uncapped as no gating
         assert !SlackWork.active() && UiRetain.roomNs.getAsLong() == Long.MAX_VALUE;
+    }
+
+    // ---- uiSlackBudget=ema ----
+
+    private static UiRetain.Budget settled() {
+        var b = new UiRetain.Budget();
+        for (int i = 0; i < 64; i++) { b.step(10_000_000L, 0); b.uiFrame(500_000L, 0); }
+        return b;
+    }
+
+    static void emaBudgetCapped() {
+        long got = settled().budgetNs(16_666_667L);
+        assert Math.abs(got - 3_667_000L) <= 2_000 : got;
+    }
+
+    static void emaBudgetUncapped() {
+        long got = settled().budgetNs(0);
+        assert Math.abs(got - 1_500_000L) <= 2_000 : got;
+    }
+
+    static void emaNoSampleZero() {
+        var b = new UiRetain.Budget();
+        assert !b.sampled() && b.budgetNs(16_666_667L) == 0 && b.budgetNs(0) == 0;
+        boolean was = UiRetain.emaBudget;
+        long frame = UiRetain.frameBudget;
+        UiRetain.emaBudget = true;
+        UiRetain.frameBudget = 0;
+        try {
+            UiRetain.Record r = new UiRetain.Record();
+            r.cost.learn(2_000_000L);
+            assert UiRetain.holds(r, 1_000_000L) : "no base sample: a hover render waits";
+            assert !UiRetain.holds(r, 1_000_000L + UiRetain.STOCK_NS) : "the floor render runs at the stock rate";
+        } finally { UiRetain.emaBudget = was; UiRetain.frameBudget = frame; }
+    }
+
+    static void emaWeightEighth() {
+        var b = new UiRetain.Budget();
+        b.step(0, 0);   // seeded at 0
+        b.step(8_000_000L, 0);
+        assert b.budgetNs(1_000_000_000L) == (long) (1_000_000_000L * 0.85 - 1_000_000L) : b.budgetNs(1_000_000_000L);
+    }
+
+    static void emaExcludesFresh() {
+        var b = new UiRetain.Budget();
+        b.step(10_000_000L, 4_000_000L);
+        assert b.budgetNs(100_000_000L) == (long) (100_000_000L * 0.85 - 6_000_000L) : b.budgetNs(100_000_000L);
     }
 
     // ---- uiMoveReplay ----

@@ -118,6 +118,7 @@ public final class UiPatches {
 
     /** UIManager.render exit, also when it threw. */
     public static void onUiRenderExit() {
+        if (UiRetain.emaBudget) try { UiRetain.frameEnd(); } catch (Throwable t) { UiRetain.fail(t); }
         if (!UiTiming.on()) return;
         try { UiTiming.uiExit(); } catch (Throwable t) { UiTiming.guard.fail(t); }
     }

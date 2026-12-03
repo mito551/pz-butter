@@ -76,6 +76,7 @@ public final class FrameClock {
             frameNo++;
             intervalMs = intervalNs / 1e6;
             stepMs = stepNs / 1e6;
+            if (UiRetain.emaBudget) try { UiRetain.stepEnded(stepNs); } catch (Throwable t) { UiRetain.fail(t); }
             cpuMs = cpuNs / 1e6;
             LogSink s = log;
             if (s != null) {
