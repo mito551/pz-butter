@@ -165,6 +165,7 @@ final class Preload {
                 }
             }
             if (Settings.enabled && System.getProperty("pzbutter.harness") == null) ZbOrder.install();
+            DefDiag.maybeStart(inst);
             if (Settings.enabled) {
                 try { FastTransform.install(inst, loaded); }
                 catch (Throwable t) { try { Log.say("fastTransform install " + t); } catch (Throwable ignored) {} }
