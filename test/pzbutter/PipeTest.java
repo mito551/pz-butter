@@ -108,6 +108,8 @@ final class PipeTest {
             emitterTests();
             batchNeedsEmitterDefer();
             moverBatchesRefusePlayerLosFast();
+            pipelineFlight();
+            pipelinePomRewrite();
         } finally { UpdateBatch.guard.on = on; UpdateBatch.access = null; UpdateBatch.batching = false; LuaReplay.clear(); }
     }
 
@@ -309,6 +311,53 @@ final class PipeTest {
         assert sync.equals(java.util.Set.of("computePuddle")) : sync;
         assert PipeRewrites.puddleLock(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null;
         assert UpdateBatch.puddlesLocked(LockedPuddles.class) && !UpdateBatch.puddlesLocked(UnlockedPuddles.class);
+    }
+
+    /** entityUpdatePipeline: the combined frame. No pool here, so the flight runs the old way on the game thread, each task under its own multiplier. */
+    static void pipelineFlight() {
+        Fake f = new Fake();
+        Object[] its = {new int[] {1, 0, 0}, new int[] {1, 1, 1}, new int[] {1, 2, 2}};
+        float[] pom = {1f, 2f, 4f};
+        Object[] inl = {new int[] {0, 0, 10}, new int[] {0, 0, 11}};
+        float[] ipom = {2f, 4f};
+        UpdateBatch.fly(f, 3, its, new Object[3], pom, 2, inl, new Object[2], ipom);
+        assert f.multsSeen.equals(java.util.List.of(1f, 2f, 4f, 2f, 4f)) : "each entity under its own bucket's multiplier: " + f.multsSeen;
+        assert f.fired.size() == 3 && f.fired.get(0)[1].equals(0) && f.fired.get(2)[1].equals(2) : "events replay in queue order";
+        assert f.mult == 1.0f : "the multiplier is back at 1 after the drain";
+        int fireAt = f.log.indexOf("fire 1");
+        assert f.log.get(fireAt - 1).equals("mult 2.0") : "an event fires under its slot's multiplier: " + f.log;
+        assert !UpdateBatch.batching : "capture is off after the join";
+        // a throwing task fails the batch (the key latches off), and the frame still finishes
+        boolean on = UpdateBatch.guard.on;
+        UpdateBatch.guard.on = true;
+        Fake g = new Fake();
+        g.throwOn = 1;
+        UpdateBatch.fly(g, 3, new Object[] {new int[] {1, 0, 0}, new int[] {1, 1, 1}, new int[] {1, 2, 2}}, new Object[3], pom, 0, new Object[0], new Object[0], new float[0]);
+        assert !UpdateBatch.guard.on : "a throwing task latches entityUpdateParallel off";
+        UpdateBatch.guard.on = on;
+        UpdateBatch.failures = 0;
+    }
+
+    /** The pom rewrite: no read of the shared field is left in the three classes, each calls UpdateBatch.pom, and the classes verify. */
+    static void pipelinePomRewrite() {
+        var cl = ClassLoader.getSystemClassLoader();
+        for (String c : new String[] {"zombie/GameTime", "zombie/characters/IsoZombie", "zombie/util/FrameDelay"}) {
+            byte[] out = PipeRewrites.pomReads(FastTest.bytes(c + ".class"), cl);
+            assert out != null && ZombieMemoTest.verified(out) : c + " rewritten and verifies";
+            int[] reads = {0}, calls = {0};
+            for (MethodModel m : ClassFile.of().parse(out).methods()) {
+                if (m.code().isEmpty()) continue;
+                for (var e : m.code().get().elementList()) {
+                    if (e instanceof java.lang.classfile.instruction.FieldInstruction fi && fi.opcode() == java.lang.classfile.Opcode.GETFIELD
+                            && fi.name().equalsString("perObjectMultiplier")) reads[0]++;
+                    if (e instanceof java.lang.classfile.instruction.InvokeInstruction ii && ii.owner().asInternalName().equals("pzbutter/UpdateBatch") && ii.name().equalsString("pom")) calls[0]++;
+                }
+            }
+            assert reads[0] == 0 && calls[0] > 0 : c + " reads " + reads[0] + " calls " + calls[0];
+        }
+        assert PipeRewrites.pomReads(FastTest.bytes("zombie/GameWindow.class"), cl) == null : "a class without a read is left alone";
+        // GameTime's reads are only in the getters: the rewrite is registered, does not add members, and is off by default
+        assert Rewrites.ALL.stream().filter(r -> r.key().equals("entityUpdatePipeline")).allMatch(r -> !r.addsFields());
     }
 
     /** A rewrite that changes method flags cannot be applied to a loaded class: it must be registered as such. */

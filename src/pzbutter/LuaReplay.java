@@ -26,6 +26,8 @@ final class LuaReplay {
 
     /** Calls whose fire threw. Written by the replaying thread only. */
     static long failures;
+    /** The order of the call the running {@link #replay} is firing (entityUpdatePipeline sets the call's bucket multiplier from it). Replay thread only. */
+    static int current;
 
     /** call[0] is the event name, the rest its arguments (kept by reference). order is the caller's loop index. */
     static void capture(int order, Object[] call) {
@@ -50,6 +52,7 @@ final class LuaReplay {
      * thread while no thread captures. A fire that throws is counted in failures and the replay goes on.
      */
     static int replay(Consumer<Object[]> fire) {
+        current = 0;
         Buf[] bufs;
         synchronized (ALL) { bufs = ALL.toArray(new Buf[0]); }
         int total = 0;
@@ -71,6 +74,7 @@ final class LuaReplay {
         prune(bufs);
         Arrays.sort(key);
         for (long k : key) {
+            current = (int) (k >> 32);
             try { fire.accept(flat[(int) k]); }
             catch (Throwable t) { failures++; }
         }

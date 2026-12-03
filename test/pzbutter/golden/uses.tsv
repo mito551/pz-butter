@@ -263,10 +263,11 @@ Patches.Frame	luaWorkerGate,luaFileWriteThrottle,logDedupe,luaBudget,luaBoundary
 PathPatches.BehaviorUpdate	spikeSpans
 PathPatches.NativeSearch	spikeSpans
 PipePatches.Ballistics	entityUpdateParallel
-PipePatches.Bucket	entityUpdateParallel,separateParallel,devSepCheck
+PipePatches.Bucket	entityUpdateParallel,entityUpdatePipeline,separateParallel,devSepCheck
 PipePatches.Move	postupdateParallel,devPostupdateCheck
 PipePatches.PostBucket	postupdateParallel,actionEvalParallel,devActionEvalCheck,animatorParallel
 PipePatches.RagdollVehicle	entityUpdateParallel
+PipePatches.Scheduler	entityUpdatePipeline
 PipePatches.Separate	separateParallel
 PipePatches.Swallowed	entityUpdateParallel
 RuntimePatches.CollectGarbage	luaGcNoop

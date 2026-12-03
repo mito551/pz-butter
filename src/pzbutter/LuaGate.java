@@ -42,6 +42,8 @@ final class LuaGate {
         /** Fixed slot of this worker (FrameBatch pool slot, or the next slot for a worker created outside a batch). Set before start(). */
         int slot;
         boolean warned;
+        /** entityUpdatePipeline: this task's per-object multiplier (0 = none, GameTime's shared field applies); this thread only. */
+        float pom;
 
         Worker(Runnable r, String name) { this(r, name, NEXT_SLOT.getAndIncrement()); }
         Worker(Runnable r, String name, int slot) { super(r, name); setDaemon(true); this.slot = slot; }

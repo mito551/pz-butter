@@ -248,4 +248,23 @@ final class PipeRewrites {
             return null;
         }
     }
+
+    /**
+     * entityUpdatePipeline: every read of GameTime.perObjectMultiplier in the class (GameTime's getters, IsoZombie.allowsInvisibleAnimationSkips,
+     * FrameDelay.update: R0 2026-12-03 scanned the jar, the bucket only writes it) becomes {@code UpdateBatch.pom(gameTime)}, which answers a worker's
+     * task value or the shared field. Same stack shape (the GameTime is on the stack for the getfield). Null when the class has no read.
+     */
+    static byte[] pomReads(byte[] cf, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(cf);
+        int[] found = {0};
+        CodeTransform ct = (cb, e) -> {
+            if (e instanceof java.lang.classfile.instruction.FieldInstruction f && f.opcode() == java.lang.classfile.Opcode.GETFIELD
+                    && f.owner().asInternalName().equals("zombie/GameTime") && f.name().equalsString("perObjectMultiplier")) {
+                found[0]++;
+                cb.invokestatic(ClassDesc.of("pzbutter.UpdateBatch"), "pom", MethodTypeDesc.of(ConstantDescs.CD_float, ClassDesc.of("zombie.GameTime")));
+            } else cb.with(e);
+        };
+        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(ct));
+        return found[0] > 0 ? out : null;
+    }
 }
