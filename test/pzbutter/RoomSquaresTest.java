@@ -13,6 +13,7 @@ final class RoomSquaresTest {
         roomSquareIndexDefaultsOff();
         containsMatchesScan();
         setMarksStale();
+        serverOtherThreadFallsBack();
         sameSizeSwapSeen();
         belowThresholdNoHash();
         verifyMismatchFallsBack();
@@ -63,6 +64,35 @@ final class RoomSquaresTest {
             assert RoomSquares.guard.on : "no mismatch, the guard stays on";
         }
         RoomSquares.guard.on = false;
+    }
+
+    /** C-080: on the server a second thread's first call switches that list to the scan; the owner's answers stay right. */
+    static void serverOtherThreadFallsBack() throws Exception {
+        RoomSquares.guard.on = true;
+        RoomSquares.ownerOnly = true;
+        try {
+            RoomSquares l = new RoomSquares();
+            List<IsoGridSquare> p = make(RoomSquares.SMALL + 8);
+            l.addAll(p);
+            assert l.contains(p.get(3)) && RoomSquares.answered > 0 : "the owner is answered from the hash";
+            long before = RoomSquares.answered;
+            IsoGridSquare extra = sq();
+            boolean[] other = new boolean[1];
+            Thread t = new Thread(() -> { l.add(extra); other[0] = l.contains(extra); });
+            t.start(); t.join();
+            assert other[0] : "the other thread sees its own add";
+            assert RoomSquares.answered == before : "the other thread's question did not use the hash";
+            assert l.contains(extra) && l.contains(p.get(3)) : "the owner still sees every square, from the scan now";
+            assert RoomSquares.answered == before : "and the list stays on the scan";
+            RoomSquares fresh = new RoomSquares();
+            fresh.addAll(p);
+            RoomSquares.ownerOnly = false;
+            boolean[] seen = new boolean[1];
+            Thread loader = new Thread(() -> seen[0] = fresh.contains(p.get(1)));
+            loader.start(); loader.join();
+            long mid = RoomSquares.answered;
+            assert seen[0] && fresh.contains(p.get(2)) && RoomSquares.answered == mid + 1 : "client rule: a second thread does not switch the list off";
+        } finally { RoomSquares.ownerOnly = false; RoomSquares.guard.on = false; }
     }
 
     static void setMarksStale() throws Exception {

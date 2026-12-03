@@ -58,7 +58,7 @@ final class CensusReport {
         for (String raw : censusText.lines().skip(1).toList()) {
             String line = raw.strip();
             if (line.isEmpty()) continue;
-            String[] p = line.split(" ", 8);
+            String[] p = line.split(" ");   // id family calm other owner method offset target [pre]: the target has no spaces
             if (p.length < 8) continue;
             int id = Integer.parseInt(p[0]);
             String family = p[1];
