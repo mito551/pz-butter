@@ -168,6 +168,7 @@ FrameFeedTest.run();
         ZbsKeysTest.run();
         KeysMetaTest.run();
         RewritesEnabledTest.run();
+        OverridesTest.run();
         BoostTest.run();
         CpuTest.run();
         ZombieTest.run();
