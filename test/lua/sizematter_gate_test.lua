@@ -43,7 +43,7 @@ local function setup(o)
     end
     PZButter = nil
     if not o.noPZB then
-        PZButter = { Census = { finish = function() end, route = function(event, match)
+        PZButter = { smGateStride = o.stride or 1, Census = { finish = function() end, route = function(event, match)
             if event == "OnTick" then
                 if o.vsm and match({ file = "/m/42/media/lua/server/VSMServer.lua" }) then Events.OnTick.Remove(env.vsm) return env.vsm end
                 return nil
@@ -151,3 +151,16 @@ e = setup({ noPZB = true }); assert(#Events.OnZombieUpdate.cbs == 2, "noPZButter
 e = setup({ oneMissing = true }); assert(printed("handler not found") and #Events.OnZombieUpdate.cbs == 2, "oneRouteMissingRestores")
 assert(Events.OnZombieUpdate.cbs[2] == e.alife or Events.OnZombieUpdate.cbs[1] == e.alife)
 Stubs.realPrint("ok")
+
+-- stride: a zombie whose memo held twice is looked at once in STRIDE updates; a change shows at the next look
+e = setup({ stride = 3 }); e.call(); e.call()
+e.ids = 0
+assert(e.call() == 0 and e.call() == 0 and e.ids == 0, "two updates skip without reading the outfit id")
+assert(e.call() == 0 and e.ids == 1, "the next one is a real memo check")
+e.call(); e.call(); assert(e.call() == 0 and e.ids == 2, "and again after STRIDE updates")
+e.id = 9; e.call(); e.call(); assert(e.call() == 1, "a change is seen within STRIDE updates")
+assert(e.call() == 1, "after a change the memo needs a second real run")
+assert(e.call() == 0 and e.call() == 0 and e.call() == 0, "then it skips and holds again")
+e = setup({ stride = 3 }); e.call(); e.call(); e.md.ProjectALifeOwned = true
+assert(e.call() == 3, "an A-Life zombie never skips")
+print("ok sizematter stride")

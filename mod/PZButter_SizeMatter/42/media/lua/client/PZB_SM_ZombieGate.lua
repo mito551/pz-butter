@@ -147,6 +147,7 @@ Events.OnGameStart.Add(function()
                 st.n = st.n + 1
             else
                 st.gen, st.id, st.female, st.pooled, st.ret = gen, id, female, fields == POOLED, ret
+                st.skip = 0
                 for i = 1, #fields do st[i] = md[fields[i]] end
                 st.n = 1
             end
@@ -162,6 +163,7 @@ Events.OnGameStart.Add(function()
     Height.assignZombie = memo(Height.assignZombie, "VSM_pzbHeight", HEIGHT_OWN, false)
     Morph.assignZombie = memo(Morph.assignZombie, "VSM_pzbBody", BODY_OWN, true)
 
+    local STRIDE = tonumber(PZButter.smGateStride) or 6   -- the Lua tests set 1 (every update checks)
     local function gate(z)
         local md = z:getModData()
         if md.ProjectALifeOwned == true or md.ProjectALifeActor == true then
@@ -169,8 +171,20 @@ Events.OnGameStart.Add(function()
             if modelsHot then models(z) end
             return
         end
-        -- for other zombies the A-Life handler does nothing, and the morph handler is this call behind a side check
+        -- for other zombies the A-Life handler does nothing, and the morph handler is this call behind a side check.
+        -- A zombie whose body memo held on two real runs in a row is looked at once in STRIDE of its own updates: the other
+        -- updates cost one mod-data read and a counter (the memo's hit path reads the outfit id, the sex and up to nine fields).
+        -- ponytail: a changed option or outfit shows up to STRIDE zombie updates late (about 0.1 s); the stamp's gen still decides.
+        local st = md.VSM_pzbBody
+        if type(st) == "table" and st.n >= 2 and (st.skip or 0) > 0 then
+            st.skip = st.skip - 1
+            stat.hB = stat.hB + 1
+            if modelsHot then models(z) else stat.mS = stat.mS + 1 end
+            return
+        end
         Morph.assignZombie(z)
+        st = md.VSM_pzbBody
+        if type(st) == "table" and st.n >= 2 then st.skip = STRIDE - 1 end
         if modelsHot then models(z) else stat.mS = stat.mS + 1 end
     end
     Events.OnZombieUpdate.Add(gate)
