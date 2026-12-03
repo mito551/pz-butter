@@ -46,6 +46,8 @@ final class FastTransform implements ClassFileTransformer {
 
     /** "key|class" of the field-adding rewrites applied at a class's first definition. */
     private static final Set<String> ADDED = ConcurrentHashMap.newKeySet();
+    /** "key|class" of the field-adding rewrites this transformer was called for at a first definition (a class defined inside another transformer's call never gets here). */
+    private static final Set<String> SEEN = ConcurrentHashMap.newKeySet();
 
     private static final String ECS = "zombie/characters/ecs/ECSComponent", PROFILER = "zombie/GameProfiler", PLAYER = "zombie/characters/IsoPlayer", SWITCH = "zombie/iso/objects/IsoLightSwitch", ANIM = "zombie/core/skinnedmodel/animation/AnimationPlayer",
         PUDDLE = "zombie/iso/IsoPuddles$RenderData", DEPTH = "zombie/iso/IsoDepthHelper";
@@ -64,6 +66,11 @@ final class FastTransform implements ClassFileTransformer {
     }
 
     @Override public byte[] transform(Module module, ClassLoader loader, String className, Class<?> redefining, ProtectionDomain pd, byte[] bytes) {
+        Side.enterTransform();   // the side must be read from the command line in here: reflecting on GameServer loads IsoPlayer and IsoGameCharacter, which then miss their first-definition rewrites (C-157)
+        try { return transform0(module, loader, className, redefining, pd, bytes); } finally { Side.exitTransform(); }
+    }
+
+    private byte[] transform0(Module module, ClassLoader loader, String className, Class<?> redefining, ProtectionDomain pd, byte[] bytes) {
         String key = null;
         try {
             if (className == null) return null;
@@ -77,16 +84,23 @@ final class FastTransform implements ClassFileTransformer {
             else if (className.equals(PUDDLE) && Settings.flag("puddleDepthFast")) { key = "puddleDepthFast"; out = puddle(bytes, l); }
             if (key != null) status.put(key, out != null ? "on" : "failed: method not found");
             for (Rewrites.R r : Rewrites.forClass(className)) {
-                if (!r.enabled()) continue;
                 String id = r.key() + "|" + className;
+                if (!r.enabled()) { if (r.addsFields()) Log.say("fastTransform " + r.key() + " " + className + (redefining == null ? " first definition" : " retransform") + ": rewrite not enabled"); continue; }
+                if (r.addsFields() && redefining == null) { SEEN.add(id); Log.say("fastTransform " + r.key() + " " + className + " first definition: enabled, rewriting"); }
                 // A field-adding rewrite works at the first definition only; a later retransform of a class we did add to must add the same members again.
-                if (r.addsFields() && redefining != null && !ADDED.contains(id)) { mark(r.key(), className, "failed: loaded before premain"); continue; }
+                if (r.addsFields() && redefining != null && !ADDED.contains(id)) {
+                    String why = SEEN.contains(id) ? "first definition seen, rewrite did not apply (" + failures.get(id) + ")" : "first definition never reached this transformer (class defined before it ran or inside another transformer's call)";
+                    Log.say("fastTransform " + r.key() + " " + className + " retransform refused: " + why);
+                    if (!failures.containsKey(id)) mark(r.key(), className, "failed: " + why);
+                    continue;
+                }
                 try {
                     byte[] o = r.fn().apply(out != null ? out : bytes, l);
                     byte[] made = o;
                     String bad = o == null ? null : WovenJar.checked(className, () -> verifyError(made, l));
                     if (bad != null) { o = null; Log.say("fastTransform " + r.key() + " " + className + " does not verify, left stock: " + bad); }
                     mark(r.key(), className, bad != null ? "failed: verify" : o != null ? "on" : "failed: method not found");
+                    if (r.addsFields() && redefining == null) Log.say("fastTransform " + r.key() + " " + className + " first definition: result " + (o == null ? "null" : "returned") + ", verify " + (bad == null ? "ok" : bad));
                     // A retransform that does not give an added member back is refused as a schema change (IsoMovingObject at Main).
                     if (r.addsFields() && redefining != null) Log.say("fastTransform " + r.key() + " " + className + " redefined: " + (o != null ? "members added again" : "nothing returned"));
                     if (o != null) { out = o; applied.add(id); if (r.addsFields()) ADDED.add(id); }
