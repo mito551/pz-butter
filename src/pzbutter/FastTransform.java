@@ -72,7 +72,9 @@ final class FastTransform implements ClassFileTransformer {
             if (className.equals("zombie/characters/IsoGameCharacter") || className.equals("zombie/iso/IsoMovingObject")) {   // C-157 diagnostic: stdout, because Log may not be ready this early
                 StringBuilder sb = new StringBuilder("PZB-C157 transform " + className + " redefining=" + (redefining != null) + " thread=" + Thread.currentThread().getName() + " t=" + System.currentTimeMillis());
                 for (Rewrites.R r : Rewrites.forClass(className)) sb.append(" [").append(r.key()).append(" adds=").append(r.addsFields()).append(" enabled=").append(r.enabled()).append(']');
-                System.out.println(sb);
+                sb.append(" settingsEnabled=").append(Settings.flag("bodyModelCache")).append(" stack=");
+                for (StackTraceElement e : new Throwable().getStackTrace()) { String c = e.getClassName(); if (!c.startsWith("pzbutter.FastTransform")) sb.append(c).append('.').append(e.getMethodName()).append(';'); if (sb.length() > 1500) break; }
+                try { java.nio.file.Files.writeString(java.nio.file.Path.of(System.getProperty("java.io.tmpdir"), "pzb-c157-trace.txt"), sb + "\n", java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND); } catch (Throwable ignored) {}
             }
             ClassLoader l = loader == null ? ClassLoader.getSystemClassLoader() : loader;
             byte[] out = null;
