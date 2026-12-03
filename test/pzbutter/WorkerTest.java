@@ -480,6 +480,9 @@ final class WorkerTest {
                 if (n.equals(typeName)) return defineClass(n, type, 0, type.length);
                 throw new ClassNotFoundException(n);
             }
+            @Override public java.io.InputStream getResourceAsStream(String n) {   // typeAccessible reads the class file, it does not load the class
+                return n.equals(typeName.replace('.', '/') + ".class") ? new java.io.ByteArrayInputStream(type) : super.getResourceAsStream(n);
+            }
         };
     }
 
