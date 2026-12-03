@@ -6,8 +6,8 @@ final class GlStats {
 
     static final long MINUTE_MS = 60_000L;
     private static long[] prev = new long[GlCounts.N];
-    private static long frames, nextMs;
-    private static boolean started;
+    private static long frames;
+    private static final Window minute = new Window(MINUTE_MS);
     static java.util.function.Consumer<String> out = Log::say;
 
     private static long sum(long[] a, int from, int to) { long s = 0; for (int i = from; i <= to; i++) s += a[i]; return s; }
@@ -33,12 +33,12 @@ final class GlStats {
 
     static void tick(long nowMs) {
         frames++;
-        if (!started) { started = true; nextMs = nowMs + MINUTE_MS; prev = GlCounts.total(); frames = 0; return; }
-        if (nowMs < nextMs) return;
+        long e = minute.due(nowMs);
+        if (e == Window.FIRST) { prev = GlCounts.total(); frames = 0; return; }
+        if (e < 0) return;
         long[] now = GlCounts.total();
-        out.accept(line(now, prev, frames, (nowMs - (nextMs - MINUTE_MS)) / 1000.0));
+        out.accept(line(now, prev, frames, e / 1000.0));
         prev = now;
         frames = 0;
-        nextMs = nowMs + MINUTE_MS;
     }
 }

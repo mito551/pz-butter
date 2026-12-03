@@ -203,13 +203,11 @@ public final class SquareDefer {
 
     /** The last minute line, kept for the test. */
     static String lastReport;
-    private static long reportStart;
+    private static final Window minute = new Window(60_000_000_000L);
 
     /** Once a minute, the counters of the window just gone, then zero them. */
     private static void maybeReport(long now) {
-        if (reportStart == 0) { reportStart = now; return; }
-        if (now - reportStart < 60_000_000_000L) return;
-        reportStart = now;
+        if (minute.due(now) < 0) return;
         String line = "squareDefer: last 60s: arrived " + arrived + ", deferred " + deferred + ", ran " + ran
             + ", moved " + moved + ", stale " + stale + ", dropped " + dropped
             + ", depth " + q.depth + " (max " + maxDepth + "), longest drain " + Fmt.f1(longestDrainNs / 1e6) + " ms"
@@ -356,7 +354,7 @@ public final class SquareDefer {
         ticks = stalls = stallsWithArrivals = freezes = 0;
         lastTick = lastPx = lastPy = headingX = headingY = 0;
         windowStart = sweepLeft = 0;
-        reportStart = 0;
+        minute.reset();
         lastReport = null;
         guard.rearm();
     }

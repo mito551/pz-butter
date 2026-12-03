@@ -34,7 +34,7 @@ public final class RemoteVehicles {
     static long nowMs;
     public static int parseDepth;
     static boolean answered;
-    private static long nextReportMs;
+    private static final Window minute = new Window(60_000);
 
     // ---- reflection: 0 not tried, 1 ok, -1 failed ----
     static int probe;
@@ -81,10 +81,7 @@ public final class RemoteVehicles {
         nowMs = zombie.GameTime.getServerTimeMills();
         if (probe == 0) probe();
         if (keyOn && probe == 1 && selfTest == 0) selfTest();
-        if (nowMs >= nextReportMs) {
-            if (nextReportMs != 0) report();
-            nextReportMs = nowMs + 60_000;
-        }
+        if (minute.due(nowMs) >= 0) report();
     }
 
     static void probe() {
@@ -280,7 +277,7 @@ public final class RemoteVehicles {
     static void resetForTest() {
         TRACKS.clear();
         probe = 0; selfTest = 0; selfTesting = false; answered = false; parseDepth = 0;
-        keyOn = false; sendMs = 150; frame = 0; nowMs = 0; nextReportMs = 0;
+        keyOn = false; sendMs = 150; frame = 0; nowMs = 0; minute.reset();
         echoes = retimed = taken = 0;
         guard.on = true; sendGuard.on = true;
         selfTestGet = GAME_GET;
