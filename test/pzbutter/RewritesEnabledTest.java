@@ -64,7 +64,7 @@ final class RewritesEnabledTest {
                 }
         }
         Settings.load(SelfTest.write("enabled=true\nrenderChunkTopUp=3\n"));
-        assert Rewrites.on("renderChunkTopUp") && !Rewrites.on("cutawayFast");
+        assert Rewrites.on("renderChunkTopUp") && !Rewrites.on("propIdCache");   // a flag that is off by default (cutawayFast is on by default since defaultsRev 3)
         Settings.load(SelfTest.write("enabled=true\n"));
         System.out.println("[RewritesEnabledTest] ok, " + compared + " combinations");
     }
