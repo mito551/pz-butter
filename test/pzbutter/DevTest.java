@@ -44,6 +44,7 @@ final class DevTest {
         weatherOffCallsNothing();
         stormAndHourSetOnce();
         fogKindHoldsFog();
+        puddlesKindHoldsPuddles();
         hourOutOfRangeIgnored();
         weatherAppliedOnce();
         panParse();
@@ -622,12 +623,13 @@ final class DevTest {
 
     /** Records what apply() called, never touching the game. */
     static final class FakeWeather implements SceneWeather.Weather {
-        int storms, hours, fogs;
-        float lastFog = -1f;
+        int storms, hours, fogs, puddles;
+        float lastFog = -1f, lastPuddles = -1f;
         int lastHour = -99;
 
         public void storm() { storms++; }
         public void fog(float v) { fogs++; lastFog = v; }
+        public void puddles(float v) { puddles++; lastPuddles = v; }
         public void setHour(int h) { hours++; lastHour = h; }
     }
 
@@ -660,6 +662,15 @@ final class DevTest {
         assert t.contains("fog") && t.contains("10") : t;
         Settings.load(SelfTest.write("enabled=true\n"));
         SceneDriver.resetForTest();
+    }
+
+    /** devWeather=puddles holds puddle size and wet ground at 1 once (C-104); an unknown kind names the three built ones. */
+    static void puddlesKindHoldsPuddles() {
+        FakeWeather w = new FakeWeather();
+        String t = SceneWeather.apply("puddles", -1, w);
+        assert w.puddles == 1 && w.lastPuddles == 1.0f && w.storms == 0 && w.fogs == 0 : w.puddles + "," + w.lastPuddles;
+        assert t.equals("puddles") : t;
+        assert SceneWeather.apply("rain", -1, w).endsWith("(only storm, fog and puddles are built)");
     }
 
     static void hourOutOfRangeIgnored() {

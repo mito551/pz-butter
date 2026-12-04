@@ -688,7 +688,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `devRoute` | dev | `` | overrides | square offsets for devScene=walk, "dx,dy;dx,dy;..." (default empty = stand) (needs devScene). |
 | `devDriveCar` | dev | `Base.CarNormal` | overrides | vehicle script name for devScene=drive. |
 | `devDriveKmh` | dev | `60` | overrides | target speed for devScene=drive. |
-| `devWeather` | dev | `off` | overrides | weather applied once at settle start (off = nothing; storm = the game's own debug storm trigger; fog = fog intensity held at 1) (needs devScene). |
+| `devWeather` | dev | `off` | overrides | weather applied once at settle start (off = nothing; storm = the game's own debug storm trigger; fog = fog intensity held at 1; puddles = puddle size and wet ground held at 1, so puddles form at once) (needs devScene). |
 | `devHour` | dev | `-1` | overrides | hour of day set once at settle start (-1 = leave it; 0-23; anything else is ignored) (needs devScene). |
 | `devLightingReadCheck` | dev | `false` | overrides | diagnostic with lightingReadParallel; for 1 square in 16 the game thread asks the lighting library again after the workers and logs (first 10) any different answer. |
 | `devEdgeBitsCheck` | dev | `false` | overrides | diagnostic, with separateEdgeCache: each answer separateEdgeBits would reuse is computed again, the game's result is used, and differences are counted in the log. |

@@ -12,6 +12,8 @@ public final class SceneWeather {
         void storm();
         /** Holds the fog intensity at v (0..1) with the admin override (a fog day for the fog A/Bs); v below 0 releases it. */
         default void fog(float v) {}
+        /** Holds puddle size and wet ground at v (0..1) with IsoPuddles' admin override, so puddles form at once; v below 0 releases it (C-104). */
+        default void puddles(float v) {}
         void setHour(int hour);
         /** Holds the wind intensity at v (0..1) with the admin override; v below 0 releases it. */
         default void wind(float v) {}
@@ -62,8 +64,11 @@ public final class SceneWeather {
         } else if ("fog".equalsIgnoreCase(k)) {
             w.fog(1.0f);
             out = "fog";
+        } else if ("puddles".equalsIgnoreCase(k)) {
+            w.puddles(1.0f);
+            out = "puddles";
         } else {
-            out = wOff ? "off" : k + " (only storm and fog are built)";
+            out = wOff ? "off" : k + " (only storm, fog and puddles are built)";
         }
         if (hour >= 0 && hour <= 23) {
             w.setHour(hour);
@@ -91,6 +96,22 @@ public final class SceneWeather {
             if (v < 0f) { f.setEnableAdmin(false); return; }
             f.setEnableAdmin(true);
             f.setAdminValue(v);
+        }
+
+        /**
+         * Puddles render only with shaders on, a puddle quality other than off (Core.getPerfPuddles) and the debug option
+         * weather.waterPuddles on (the default), and once wet ground or puddle size is above 0: this sets those two.
+         */
+        public void puddles(float v) {
+            zombie.iso.IsoPuddles ip = zombie.iso.IsoPuddles.getInstance();
+            if (ip == null) return;
+            for (int id : new int[] {zombie.iso.IsoPuddles.FLOAT_PUDDLESSIZE, zombie.iso.IsoPuddles.FLOAT_WETGROUND}) {
+                var f = ip.getPuddlesFloat(id);
+                if (f == null) continue;
+                if (v < 0f) { f.setEnableAdmin(false); continue; }
+                f.setEnableAdmin(true);
+                f.setAdminValue(v);
+            }
         }
 
         public void wind(float v) {

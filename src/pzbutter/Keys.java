@@ -828,7 +828,7 @@ vehicleZoneKey SERVER SPEEDUP
         r.key("devRoute", TEXT, "", CLIENT, false, "devRoute: square offsets for devScene=walk, \"dx,dy;dx,dy;...\" (default empty = stand) (needs devScene).");
         r.key("devDriveCar", TEXT, "Base.CarNormal", CLIENT, false, "devDriveCar: vehicle script name for devScene=drive.");
         r.key("devDriveKmh", NUM, "60", CLIENT, false, "devDriveKmh: target speed for devScene=drive.");
-        r.key("devWeather", TEXT, "off", CLIENT, false, "devWeather: weather applied once at settle start (off = nothing; storm = the game's own debug storm trigger; fog = fog intensity held at 1) (needs devScene).");
+        r.key("devWeather", TEXT, "off", CLIENT, false, "devWeather: weather applied once at settle start (off = nothing; storm = the game's own debug storm trigger; fog = fog intensity held at 1; puddles = puddle size and wet ground held at 1, so puddles form at once) (needs devScene).");
         r.key("devHour", TEXT, "-1", CLIENT, false, "devHour: hour of day set once at settle start (-1 = leave it; 0-23; anything else is ignored) (needs devScene).");
         r.key("persistentVbo", FLAG, "false", CLIENT, false, "persistentVbo: the sprite and puddle ring buffers keep persistently mapped storage (OpenGL 4.4) instead of new storage and a map per 64 KB batch.");
         r.key("persistentVboSlots", NUM, "4", CLIENT, false, "persistentVboSlots: with persistentVbo, storages per buffer, used in turn (1 to 8; fewer when the rings would pass 64 MB).");
