@@ -311,6 +311,22 @@ public final class WorldPatches {
         public static boolean enter(@Patch.This IsoChunkLevel self) { return onSplashEnter(self); }
     }
 
+    // weatherFxAuto (Plan 38 T28): one decision a second while weather effects draw; the viewport fix after each effects frame start
+    @Patch(className = "zombie.iso.weather.fx.WeatherFxMask", methodName = "drawFxLayered")
+    @Uses({"weatherFxAuto"})
+    public static class WeatherFxTick {
+        @Patch.OnEnter
+        public static void enter() { WeatherFxScale.tick(); }
+    }
+
+    @Patch(className = "zombie.core.Core", methodName = "DoStartFrameStuffSmartTextureFx")
+    @Uses({"weatherFxAuto"})
+    @On(Threads.Kind.RENDER)
+    public static class WeatherFxViewport {
+        @Patch.OnExit
+        public static void exit() { WeatherFxScale.viewport(); }
+    }
+
     @Patch(className = "zombie.iso.weather.fx.WeatherFxMask", methodName = "renderFxMask")
     @Uses({"weatherMaskIdleSkip"})
     public static class WeatherMask {

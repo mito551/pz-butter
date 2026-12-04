@@ -177,6 +177,7 @@ FrameFeedTest.run();
         HookSafetyTest.run();
         FrameBudgetTest.run();
         LadderTest.run();
+        WeatherFxScaleTest.run();
         BoostTest.run();
         CpuTest.run();
         ZombieTest.run();

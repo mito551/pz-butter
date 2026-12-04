@@ -77,6 +77,7 @@ A held unit of an add-on mod (VehicleHandling `vh`, PhysicsProps `vpp`, WindSway
 | `roofHideDebounceFrames` | `0` | a carport roof's hide or show must hold this many frames before it changes (0 = stock; 8), so it doesn't flicker. |
 | `cutawayRadius` | `0` | cutaway wall checks only reach chunks this close to you (0 = stock; 6); only far zoomed-out views change. |
 | `rainSplashesFast` | `false` | rain splashes start by skipping idle squares with a local random generator; the same odds, with less work per frame. |
+| `weatherFxAuto` | `false` | while frames are limited by the graphics card, rain, snow and fog effects are drawn at half the screen size and stretched back (softer edges); full size again after 3 calm seconds. Off by default: it changes the picture. |
 | `treesInChunkTexture` | `false` | trees that are not fading or cut away are drawn into the chunk textures instead of every frame (the game's own tree bake, switched on). |
 | `driveTreeCutaway` | `true` | true is the game's rule (while driving every tree near the car turns see-through); false uses Build 42.20's rule while driving. |
 | `translucentTilesInChunkTexture` | `false` | fences, railings, signs and wall decorations are drawn into the chunk textures instead of every frame. |
@@ -367,6 +368,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `rainSplashesFast` | tradeoff | `false` | line | rain splashes start by skipping idle squares with a local random generator; the same odds, with less work per frame. |
 | `rainTiles` | speedup | `false` | overrides | rain and snow particles are packed once per frame; the copies for the other screen cells are made on the render thread. |
 | `weatherMaskIdleSkip` | speedup | `false` | overrides | with no clouds, fog or precipitation active (and none fading out), the weather mask is not drawn. |
+| `weatherFxAuto` | tradeoff | `false` | line | while frames are limited by the graphics card, rain, snow and fog effects are drawn at half the screen size and stretched back (softer edges); full size again after 3 calm seconds. Off by default: it changes the picture. |
 | `puddleEarlyZ` | speedup | `false` | overrides | puddles take their depth from the vertex, so hidden wet ground is rejected before the costly shader; the look is the same. |
 | `fogEarlyZ` | speedup | `false` | overrides | fog takes its depth from the vertex, so hidden fog is rejected before the costly shader; the look is the same. |
 | `treesInChunkTexture` | tradeoff | `false` | line | trees that are not fading or cut away are drawn into the chunk textures instead of every frame (the game's own tree bake, switched on). |

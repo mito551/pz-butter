@@ -391,6 +391,8 @@ WorldPatches.RainSplashes	rainSplashesFast
 WorldPatches.RainStart	rainTiles
 WorldPatches.ShaderSource	puddleEarlyZ,fogEarlyZ
 WorldPatches.SwitchPower	lightSwitchCheckFrames
+WorldPatches.WeatherFxTick	weatherFxAuto
+WorldPatches.WeatherFxViewport	weatherFxAuto
 WorldPatches.WeatherMask	weatherMaskIdleSkip
 ZombiePatches.AliasGenerate	propIdCache
 ZombiePatches.AnimModelTransforms	zombieAnimDistantSkip,zombieBoneSkipOffscreen

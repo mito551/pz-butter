@@ -150,6 +150,7 @@ GridGate
 Cutaways
 BakeHold
 Weather
+WeatherFxScale
 ChunkTrees
 BakeMisc
 EdgeTest

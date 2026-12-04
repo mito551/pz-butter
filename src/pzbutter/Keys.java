@@ -162,6 +162,7 @@ cutawayFast RENDER SPEEDUP
 rainSplashesFast RENDER TRADEOFF
 rainTiles RENDER SPEEDUP
 weatherMaskIdleSkip RENDER SPEEDUP
+weatherFxAuto RENDER TRADEOFF
 puddleEarlyZ RENDER SPEEDUP
 fogEarlyZ RENDER SPEEDUP
 treesInChunkTexture RENDER TRADEOFF
@@ -740,6 +741,7 @@ vehicleZoneKey SERVER SPEEDUP
         r.key("rainSplashesFast", FLAG, "false", CLIENT, false, "rainSplashesFast: rain splashes start by skipping idle squares with a local random generator; the same odds, with less work per frame.");
         r.key("rainTiles", FLAG, "false", CLIENT, false, "rainTiles: rain and snow particles are packed once per frame; the copies for the other screen cells are made on the render thread.");
         r.key("weatherMaskIdleSkip", FLAG, "false", CLIENT, false, "weatherMaskIdleSkip: with no clouds, fog or precipitation active (and none fading out), the weather mask is not drawn.");
+        r.key("weatherFxAuto", FLAG, "false", CLIENT, false, "weatherFxAuto: while frames are limited by the graphics card, rain, snow and fog effects are drawn at half the screen size and stretched back (softer edges); full size again after 3 calm seconds. Off by default: it changes the picture.");
         r.key("puddleEarlyZ", FLAG, "false", CLIENT, false, "puddleEarlyZ: puddles take their depth from the vertex, so hidden wet ground is rejected before the costly shader; the look is the same.");
         r.key("fogEarlyZ", FLAG, "false", CLIENT, false, "fogEarlyZ: fog takes its depth from the vertex, so hidden fog is rejected before the costly shader; the look is the same.");
         r.key("treesInChunkTexture", FLAG, "false", CLIENT, false, "treesInChunkTexture: trees that are not fading or cut away are drawn into the chunk textures instead of every frame (the game's own tree bake, switched on).");

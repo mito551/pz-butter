@@ -165,6 +165,7 @@ final class Rewrites {
         ALL.add(new R("roomSquareIndex", RoomRewrites.ROOM, false, RoomRewrites::squares));
         ALL.add(new R("treeCutawayReach", LightRewrites.CELL, false, BakeRewrites::reach));
         ALL.add(new R("treeBakeDirect", LightRewrites.CELL, false, BakeRewrites::treeDirect));
+        ALL.add(new R("weatherFxAuto", "zombie/iso/weather/fx/WeatherFxMask", false, WeatherFxScale::rewrite));   // Plan 38 T28
         ALL.add(new R("puddleCache", LightRewrites.CELL, false, BakeRewrites::puddleEntry));
         ALL.add(new R("puddleCache", "zombie/iso/fboRenderChunk/FBORenderLevels", false, BakeRewrites::puddleClear));
         ALL.add(new R("puddleVbo", "zombie/iso/IsoPuddles", false, BakeRewrites::puddleGeometry));
