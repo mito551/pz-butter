@@ -383,7 +383,9 @@ end
 -- getGenerator() is the engine's own lookup (it checks only the square's special
 -- objects, in Java), so a streamed-in square costs one call instead of a Lua loop
 -- over every object.
-Events.LoadGridsquare.Add(function(sq)
+-- PZ Butter (Plan 38 T32): a generator is one of a square's special objects (getGenerator() looks nowhere else), so with
+-- PZ Butter's shared square filter this handler runs only on squares that have special objects; same result, far fewer calls.
+local function onLoadGridsquare(sq)
     local gen = sq and sq:getGenerator()
     if not gen then return end
 
@@ -395,7 +397,12 @@ Events.LoadGridsquare.Add(function(sq)
     else
         BGI_PowerRange._needsUnionRebuild = true
     end
-end)
+end
+if PZButterSquares and PZButterSquares.add and PZButterSquares.MASK_SPECIAL then
+    PZButterSquares.add(PZButterSquares.MASK_SPECIAL, onLoadGridsquare)
+else
+    Events.LoadGridsquare.Add(onLoadGridsquare)
+end
 
 Events.OnObjectAboutToBeRemoved.Add(function(o)
     -- DebugLog.log(DebugType.General, "[BGI] Object Removed: " .. tostring(o))
