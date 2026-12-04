@@ -7,7 +7,7 @@ public final class Main {
     public static void main(String[] args) {
         Compat.install();   // first: the target's classes must not run before they are rewritten
         try {
-            try { Gate.found = String.valueOf(Gate.cls("vpp.Main").getField("VERSION").get(null)); } catch (Throwable ignored) { }
+            try { GateConfig.found = String.valueOf(Gate.cls("vpp.Main").getField("VERSION").get(null)); } catch (Throwable ignored) { }
             Targets.check(Main::bytes);
         } catch (Throwable t) {
             System.out.println("[PZ Butter VPP] target check failed: " + t);

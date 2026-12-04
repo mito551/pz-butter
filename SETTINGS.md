@@ -9,6 +9,8 @@ The mod creates `~/Zomboid/PZButter.properties` on first start and reads it once
 > 1. **Before you remove PZ Butter or ZombieBuddy with `wovenJar` on, turn `wovenJar` off and start the game once. Otherwise the game will not start.** If that happens, delete `Zomboid/pzbutter/woven/woven.jar` or let Steam verify the game files.
 > 2. **`aotUnsigned` starts the game from a copy of its jar without the signature files, and the game then reports the jar as unverified.** To join servers with the stock game jar, turn `aotUnsigned` off (in-game options, or `PZButter.properties`) and restart. This also keeps the launcher from using `woven.jar`.
 
+A held unit of an add-on mod (VehicleHandling `vh`, PhysicsProps `vpp`, WindSway `ws`, Atmospherics `atm`) is switched on with `+<prefix>.<name>` in the `overrides` line (for example `overrides=+ws.coverCache`) or, as before, with the JVM property `-Dpzbutter.<prefix>.<name>=true`.
+
 <!-- keys:begin -->
 ## The file
 

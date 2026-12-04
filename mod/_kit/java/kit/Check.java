@@ -1,4 +1,4 @@
-package vpp.perf;
+package kit;
 
 /** Runtime proof that a swapped helper answers like the original: proven after `needed` matches in a row; one mismatch switches the item off. */
 public final class Check {

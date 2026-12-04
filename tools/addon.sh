@@ -12,3 +12,12 @@ OUT="$(mktemp -d)"
 TEST_OUT="$(mktemp -d)"
 trap 'rm -rf "$OUT" "$TEST_OUT"' EXIT
 cd "$MOD_DIR"
+
+# kit_src <package>: the add-on kit (mod/_kit/java/kit: Gate, Check) copied into the add-on's package; prints the files to compile.
+kit_src() {
+    local dir="$OUT.kit/${1//.//}"
+    mkdir -p "$dir"
+    for f in "$MOD_DIR/../_kit/java/kit/"*.java; do sed "s/^package kit;/package $1;/" "$f" > "$dir/$(basename "$f")"; done
+    find "$dir" -name '*.java' | sort
+}
+trap 'rm -rf "$OUT" "$TEST_OUT" "$OUT.kit"' EXIT
