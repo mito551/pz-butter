@@ -26,13 +26,13 @@ final class ResolveTest {
     }
 
     static void run() throws Exception {
-        Map<String, String> r = Overrides.resolve(props("renderFeatures=false\noverrides=+cutawayFast\ntreesInChunkTexture=true\n"));
-        assert r.get("cutawayFast").equals("false");            // group off beats an override (Review Focus 4)
+        Map<String, String> r = Overrides.resolve(props("renderFeatures=false\noverrides=+renderLastFast\ntreesInChunkTexture=true\n"));
+        assert r.get("renderLastFast").equals("false");            // group off beats an override (Review Focus 4)
         assert r.get("treesInChunkTexture").equals("false");    // group off beats a visible trade-off
         assert r.get("driveTreeCutaway").equals("true");        // stockOn key: its stock value is true
         assert r.get("limiterSleep").equals("true");            // FRAME group still on: default
-        r = Overrides.resolve(props("overrides=+cutawayFast bakeFrameBudget=4\n"));
-        assert r.get("cutawayFast").equals("true") && r.get("bakeFrameBudget").equals("4");
+        r = Overrides.resolve(props("overrides=+renderLastFast bakeFrameBudget=4\n"));
+        assert r.get("renderLastFast").equals("true") && r.get("bakeFrameBudget").equals("4");
         assert r.get("limiterSleep").equals("true");            // default
         r = Overrides.resolve(props("frameFeatures=false\n"));
         assert r.get("limiterSleep").equals("false") && r.get("gpuMaxFrames").equals("0");   // stock values, stock= honoured
@@ -42,17 +42,17 @@ final class ResolveTest {
         r = Overrides.resolve(props("overrides=-limiterSleep\nlimiterSleep=true\n"));
         assert r.get("limiterSleep").equals("false");           // overrides beat a key's own line
         // through Settings: a loaded file reads the resolved values
-        Settings.load(SelfTest.write("enabled=true\nrenderFeatures=false\ncutawayFast=true\noverrides=bakeFrameBudget=7\n"));
-        assert !Settings.flag("cutawayFast") && Settings.num("bakeFrameBudget") == 8;   // group off: stock / default
-        Settings.load(SelfTest.write("enabled=true\noverrides=+cutawayFast bakeFrameBudget=7\n"));
-        assert Settings.flag("cutawayFast") && Settings.num("bakeFrameBudget") == 7;
+        Settings.load(SelfTest.write("enabled=true\nrenderFeatures=false\nrenderLastFast=true\noverrides=bakeFrameBudget=7\n"));
+        assert !Settings.flag("renderLastFast") && Settings.num("bakeFrameBudget") == 8;   // group off: stock / default
+        Settings.load(SelfTest.write("enabled=true\noverrides=+renderLastFast bakeFrameBudget=7\n"));
+        assert Settings.flag("renderLastFast") && Settings.num("bakeFrameBudget") == 7;
         // Review Focus 4 with a profile: a group switched off keeps its keys at stock whatever modProfile sets
         Settings.load(SelfTest.write("enabled=true\nmodProfile=performance\nmodsFeatures=false\nuiFeatures=false\n"));
         assert Settings.raw("modCompat").equals(Keys.BY_NAME.get("modCompat").stockValue()) : Settings.raw("modCompat");
         assert Settings.raw("uiRetainedMods").equals(Keys.BY_NAME.get("uiRetainedMods").stockValue()) : Settings.raw("uiRetainedMods");
         // a visible key written into overrides moves to its own line; a group switch there still switches the group
         Settings.load(SelfTest.write("enabled=true\noverrides=-renderFeatures -treesInChunkTexture\n"));
-        assert !Settings.flag("renderFeatures") && !Settings.flag("cutawayFast") : "renderFeatures in overrides switches the group";
+        assert !Settings.flag("renderFeatures") && !Settings.flag("renderLastFast") : "renderFeatures in overrides switches the group";
         Settings.load(SelfTest.write("enabled=true\n"));
         // early reads (Review Focus 3): resolving loads no game class
         assert noGameClassReferences(Overrides.class, Keys.class);
