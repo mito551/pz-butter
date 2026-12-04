@@ -10,6 +10,7 @@ final class DrawRecorderTest {
         recordedEqualsStock();
         recorderOffIsStock();
         threadsKeepApart();
+        stateCarried();
     }
 
     /** A draw as the game's render code makes it: a slot of the current state, written in place. */
@@ -89,6 +90,31 @@ final class DrawRecorderTest {
         } finally { DrawRecorder.end(); }
         DrawRecorder.splice(st, new int[] {0, 1});
         assert st.numSprites == 4 && st.sprite[0].col0 == 0 && st.sprite[2].col0 == 1 : "each thread its own scratch";
+        DrawRecorder.dropAll();
+    }
+
+    /** Map ticket 04: the state values go in at begin, the last unit's come out at splice; a stale start is counted; postRender follows. */
+    static void stateCarried() {
+        var st = fresh();
+        st.setUseVertColorsArray((byte) 1, 11, 12, 13, 14);
+        long before = DrawRecorder.stateMismatches;
+        DrawRecorder.begin(0, st);
+        try {
+            assert DrawRecorder.values(DrawRecorder.state())[1].equals(11) : "unit starts from main's values";
+            DrawRecorder.state().setUseVertColorsArray((byte) 2, 21, 22, 23, 24);
+            DrawRecorder.state().CheckSpriteSlots();
+            DrawRecorder.state().postRender.add(DrawRecorder.state().sprite[0]);
+        } finally { DrawRecorder.end(); }
+        DrawRecorder.begin(1, st);   // started from main's old values: a serial run would have given it unit 0's
+        try { draw(1, 1); } finally { DrawRecorder.end(); }
+        DrawRecorder.splice(st, new int[] {0, 1});
+        assert DrawRecorder.stateMismatches == before + 1 : "unit 1's stale start counted";
+        assert DrawRecorder.values(st)[1].equals(11) : "main takes the last unit's end values (unit 1 kept the old ones)";
+        assert st.postRender.size() == 1 : "postRender entry spliced";
+        DrawRecorder.begin(2, st);
+        try { DrawRecorder.state().clearUseVertColorsArray(); } finally { DrawRecorder.end(); }
+        DrawRecorder.splice(st, new int[] {2});
+        assert DrawRecorder.stateMismatches == before + 1 && DrawRecorder.values(st)[0].equals((byte) -1) : "clean unit, values out";
         DrawRecorder.dropAll();
     }
 }

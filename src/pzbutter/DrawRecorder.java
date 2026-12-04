@@ -17,9 +17,11 @@ import zombie.core.textures.TextureDraw;
  * Per-thread draw recorder (Plan 38 pre Task 10.1, C-005). Between begin(unit) and end() every draw this thread makes goes to
  * the thread's own scratch state (SpriteRendererStates.getPopulatingActiveState answers it), so render code can run on a
  * worker. end() lifts the recorded TextureDraw and Style slots out as one segment; splice appends segments to the real state in
- * the order the caller names, so the draw list is the one a serial run would have made. Not replayed: the state's own flags
- * (vertex-colour mode, cutaway textures, wall shader), which the unit's code would set on the state: units that set them stay
- * on the game thread. devBakeRecordCheck compares recorded+spliced with a direct run. Nothing here throws into the game.
+ * the order the caller names, so the draw list is the one a serial run would have made; postRender entries follow in the same
+ * order. The state's own values that every draw bakes in (vertex colours, cutaway textures, wall shader: {@link #STATE}, map
+ * ticket 04) are copied from the real state at begin(unit, main) and the last unit's end values go back at splice; a unit
+ * that started from other values than a serial run would have given it counts as a state mismatch. devBakeRecordCheck
+ * compares recorded+spliced with a direct run. Nothing here throws into the game.
  */
 public final class DrawRecorder {
     private DrawRecorder() {}
@@ -34,20 +36,58 @@ public final class DrawRecorder {
     private static final class Local {
         SpriteRenderState scratch;
         int unit = -1;
+        Object[] start;
     }
 
     private static final ThreadLocal<Local> LOCAL = ThreadLocal.withInitial(Local::new);
 
-    private record Segment(TextureDraw[] sprite, Style[] style) {}
+    /** One unit's draws, postRender entries, and its state values at start and end (null when begun without a main state). */
+    private record Segment(TextureDraw[] sprite, Style[] style, TextureDraw[] post, Object[] start, Object[] end) {}
+
+    /** GenericSpriteRenderState's private values that render(...) bakes into each draw; written only by their set/clear methods. */
+    static final Field[] STATE = stateFields();
+
+    private static Field[] stateFields() {
+        String[] n = {"useVertColorsArray", "texture2Color0", "texture2Color1", "texture2Color2", "texture2Color3",
+            "wallShaderTexRender", "texture1Cutaway", "texture1CutawayX", "texture1CutawayY", "texture1CutawayW",
+            "texture1CutawayH", "texture2Cutaway"};
+        try {
+            Field[] f = new Field[n.length];
+            for (int i = 0; i < n.length; i++) { f[i] = GenericSpriteRenderState.class.getDeclaredField(n[i]); f[i].setAccessible(true); }
+            return f;
+        } catch (Throwable t) {
+            Log.say("devBakeRecordCheck: state values not reachable, not carried: " + t);
+            return new Field[0];
+        }
+    }
+
+    static Object[] values(GenericSpriteRenderState s) {
+        Object[] v = new Object[STATE.length];
+        try { for (int i = 0; i < v.length; i++) v[i] = STATE[i].get(s); } catch (IllegalAccessException e) { throw new IllegalStateException(e); }
+        return v;
+    }
+
+    static void setValues(GenericSpriteRenderState s, Object[] v) {
+        try { for (int i = 0; i < v.length; i++) STATE[i].set(s, v[i]); } catch (IllegalAccessException e) { throw new IllegalStateException(e); }
+    }
 
     private static final ConcurrentHashMap<Integer, Segment> SEGMENTS = new ConcurrentHashMap<>();
 
-    /** Draws made by this thread from here until end() are recorded as unit. */
-    public static void begin(int unit) {
+    /** Draws made by this thread from here until end() are recorded as unit; the state values are not carried. */
+    public static void begin(int unit) { begin(unit, null); }
+
+    /**
+     * As begin(unit), starting from main's state values. Read main where nothing writes it at the same time (the thread that
+     * owns it, before handing the unit out).
+     */
+    public static void begin(int unit, GenericSpriteRenderState main) {
         Local l = LOCAL.get();
         if (l.unit >= 0) throw new IllegalStateException("recording unit " + l.unit);
         if (l.scratch == null) l.scratch = new SpriteRenderState(3);
         l.scratch.numSprites = 0;
+        l.scratch.postRender.clear();
+        l.start = null;
+        if (main != null) { l.start = values(main); setValues(l.scratch, l.start); }
         l.unit = unit;
         open.incrementAndGet();
     }
@@ -58,7 +98,9 @@ public final class DrawRecorder {
         if (l.unit < 0) return;
         SpriteRenderState s = l.scratch;
         int n = s.numSprites;
-        Segment seg = new Segment(Arrays.copyOf(s.sprite, n), Arrays.copyOf(s.style, n));
+        Segment seg = new Segment(Arrays.copyOf(s.sprite, n), Arrays.copyOf(s.style, n), s.postRender.toArray(new TextureDraw[0]),
+            l.start, l.start == null ? null : values(s));
+        s.postRender.clear();
         Arrays.fill(s.sprite, 0, n, null);   // the segment owns them now: the scratch makes its own next time
         Arrays.fill(s.style, 0, n, null);
         s.numSprites = 0;
@@ -76,12 +118,24 @@ public final class DrawRecorder {
         return l.unit >= 0 ? l.scratch : null;
     }
 
-    /** Appends the recorded units to state in unitOrder; each unit's segment is used once. */
+    static long stateMismatches;
+
+    /**
+     * Appends the recorded units to state in unitOrder; each unit's segment is used once. A unit that carried state values
+     * must have started from the values the units before it left (else one state mismatch); state ends with the last ones.
+     */
     public static void splice(Object genericSpriteRenderState, int[] unitOrder) {
         var st = (GenericSpriteRenderState) genericSpriteRenderState;
+        Object[] expect = null;
         for (int unit : unitOrder) {
             Segment seg = SEGMENTS.remove(unit);
             if (seg == null) continue;
+            if (seg.start != null) {
+                if (expect == null) expect = values(st);
+                if (!Arrays.equals(expect, seg.start)) stateMismatches++;
+                expect = seg.end;
+            }
+            java.util.Collections.addAll(st.postRender, seg.post);
             for (int i = 0; i < seg.sprite.length; i++) {
                 st.CheckSpriteSlots();   // room for one more
                 st.sprite[st.numSprites] = seg.sprite[i];
@@ -89,6 +143,7 @@ public final class DrawRecorder {
                 st.numSprites++;
             }
         }
+        if (expect != null) setValues(st, expect);
     }
 
     /** Test seam and cleanup: segments of units that were never spliced. */
@@ -123,7 +178,7 @@ public final class DrawRecorder {
         int[] order = new int[units.length];
         for (int u = 0; u < units.length; u++) {
             order[u] = u;
-            begin(u);
+            begin(u, st);
             try { units[u].run(); } finally { end(); }
         }
         splice(st, order);
@@ -183,10 +238,12 @@ public final class DrawRecorder {
         String line = line();
         checkedDraws = 0;
         mismatches = 0;
+        stateMismatches = 0;
         if (line != null) Log.say(line);
     }
 
     static String line() {
-        return checkedDraws == 0 && mismatches == 0 ? null : "devBakeRecordCheck: " + mismatches + " mismatches in " + checkedDraws + " draws";
+        return checkedDraws == 0 && mismatches == 0 && stateMismatches == 0 ? null
+            : "devBakeRecordCheck: " + mismatches + " mismatches in " + checkedDraws + " draws, " + stateMismatches + " state mismatches";
     }
 }
