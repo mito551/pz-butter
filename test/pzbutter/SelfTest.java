@@ -141,6 +141,7 @@ FrameFeedTest.run();
         LoaderMipsTest.run();
         TexDiskCacheTest.run();
         DrawRecorderTest.run();
+        WindowTest.run();
         ModelTest.run();
         NetTest.run();
         TexTest.run();
