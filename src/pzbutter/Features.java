@@ -3,7 +3,10 @@ package pzbutter;
 import java.util.ArrayList;
 import java.util.List;
 
-/** The startup order: one row per feature init, run in sequence by Main. One init that throws does not stop the rest. */
+/** The startup order: one row per feature init, run in sequence by Main. One init that throws does not stop the rest.
+ *  <p>F-011 contract: init happens from ALL and from inside other inits. A feature whose init needs another must call
+ *  {@link #run} for it from its own init, and the callee must not also be a row in ALL (or it would init twice).
+ *  {@code after} is an ordering assertion pinned by ArchTest.featuresAfter, not a scheduler: start ignores it. */
 final class Features {
     record Feature(String name, Runnable init, String... after) {}
 
