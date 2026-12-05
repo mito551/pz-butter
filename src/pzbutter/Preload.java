@@ -230,8 +230,19 @@ final class Preload {
 
     private static Decision no(String why) { return new Decision(false, why); }
 
-    /** The game's REVISION from zombie/GitVersion.class, read as bytes so the class is never loaded. "" on failure. */
+    /** The game's REVISION from zombie/GitVersion.class, read as bytes so the class is never loaded. "" on failure.
+     *  A constant of the installed game, so parsed once and cached; a failed read is not cached. */
+    private static volatile String revision;
+
     static String gameRevision() {
+        String r = revision;
+        if (r != null) return r;
+        r = readRevision();
+        if (!r.isEmpty()) revision = r;
+        return r;
+    }
+
+    private static String readRevision() {
         try (var in = ClassLoader.getSystemResourceAsStream("zombie/GitVersion.class")) {
             var cls = ClassFile.of().parse(in.readAllBytes());
             for (var field : cls.fields()) {
