@@ -143,10 +143,33 @@ needs: [budget, pool, demand, vehtex, small]
   by: claude
   from: agent
   tech: ./build.sh + the project's test runner; fix what breaks
-- [ ] progress ledger + variant round for hot-path code {#ship-variants}
+- [~] progress ledger + variant round for hot-path code {#ship-variants}
+  by: claude
   from: agent
   tech: standing low-probability-variants rule on onWaitFileTask + DemandPrio enter (in-game frame-log
        benchmark needs the user to confirm the PC is unattended first)
+
+## variant round (onWaitFileTask + DemandPrio.reband)
+
+Inventory (p = how often I would write it that way):
+
+- onWaitFileTask open points:
+  - staleness compare shape `now - liveAt > LIVE_MS` (p 0.85)
+  - cache-then-return (live() caches getBytesAllocated) vs read-per-call (p 0.70 — I chose cache)
+  - demand gate placed before the loop (p 0.80)
+  - settled: sleep(20) loop shape, false = run stock wait, true = stock-wait replaced,
+    seams (bytes / sleeper / nanos / DemandPrio.demandPending), LIVE_MS = 20, catch → guard.fail
+- DemandPrio.reband open points:
+  - if-chain vs switch/lookup (p 0.90 — I chose if-chain)
+  - demandPending via `lastDemandAt != 0` sentinel (p 0.85)
+  - stamp lastDemandAt before returning DEMAND (p 0.90)
+  - settled: volatile bulk flag, clockMs seam, band constants 3/7/8/9, TEXTURE=7 engine-fixed,
+    reband(int)→int semantics, only band 7 rewritten
+
+Benchmark: one shared microbenchmark (warm-up, 7 runs, median) with two scenarios:
+reband stream (mixed 7/8/3 with menu off; and menu-on 7) × 1M calls; waitFileTask fast path
+(under cap, demand off) × 100k calls via seams. Win condition: pass all tests, beat median
+by ≥5% in ≥1 scenario on two consecutive rounds, not slower elsewhere, identical output.
 
 ## decisions
 
