@@ -20,9 +20,11 @@ public final class FileKnobs {
     interface Sleeper { void sleep(long ms) throws InterruptedException; }
     static Sleeper sleeper = Thread::sleep;
 
+    /** Package-private seam: default System::nanoTime (liveBytes cache window). */
+    static LongSupplier nanos = System::nanoTime;
+
     /** True from GameLoadingState.enter to its exit: the raised limits act only during the world load (in play they stay stock). */
     static volatile boolean inLoad;
-    private static int stockPool;
     private static boolean poolPrinted;
 
     /** Parses the keys (-1 = auto). Nothing changes until the world load starts. */
@@ -37,7 +39,7 @@ public final class FileKnobs {
                 // a key forced off by modCompat answers stock (Settings.num would give the call-site default)
                 int tb = Settings.forced("textureBufferMb") ? 0 : Settings.num("textureBufferMb");
                 fileThreads = resolveThreads(Settings.num("fileThreads"), cores);
-                textureBufferMb = resolveBuffer(tb, cores);
+                textureBufferMb = resolveBuffer(tb, Runtime.getRuntime().maxMemory());
                 fileInflight = resolveInflight(Settings.num("fileInflight"), cores);
             }
             guard.on = textureBufferMb > 0 || fileThreads > 0 || fileInflight > 0;
@@ -48,12 +50,23 @@ public final class FileKnobs {
     }
 
     /**
-     * -1 (auto): the measured setting (12 cores: 8 threads, 64 in flight, 256 MB; the load fell from ~54 s to ~45 s) only where the
-     * pool widens; otherwise all three stay stock (never measured with a stock pool). 0: stock. Other values: as set.
+     * -1 (auto): threads = Lugli's pool rule (##pool), in flight = 64 where the pool widens, buffer = Lugli's budget rule
+     * (##budget, independent of the pool). 0: stock. Other values: as set.
      */
     static int resolveThreads(int raw, int cores) { return raw < 0 ? autoThreads(cores) : raw; }
-    static int resolveBuffer(int raw, int cores) { int v = raw < 0 ? (autoThreads(cores) > 0 ? 256 : 0) : raw; return v <= 0 ? 0 : Math.max(16, v); }
     static int resolveInflight(int raw, int cores) { int v = raw < 0 ? (autoThreads(cores) > 0 ? 64 : 0) : raw; return v <= 0 ? 0 : Math.max(4, v); }
+
+    /**
+     * -1 (auto): Lugli's measured rule (heap/4 under a 4 GB heap, else heap/2; 64 MB..2048 MB — the
+     * wait dropped from 433.7 s to ~40 s on a 300+ mod list). 0: stock. Above 2048 allowed (the
+     * ceiling itself is testable), never below 64 MB.
+     */
+    static int resolveBuffer(int raw, long maxHeapBytes) {
+        if (raw == 0) return 0;   // 0 = stock: not floored to the 64 MB minimum (forced off answers stock)
+        long b = raw < 0 ? Math.min(maxHeapBytes < 4L << 30 ? maxHeapBytes / 4 : maxHeapBytes / 2, 2048L << 20) : raw << 20;
+        if (b < 64L << 20) b = 64L << 20;
+        return (int) Math.min(Integer.MAX_VALUE >> 1, b >> 20);
+    }
 
     /** GameLoadingState.enter (game thread): the world load starts. */
     @Guarded(value = "guard", check = true)
@@ -65,12 +78,9 @@ public final class FileKnobs {
         }
     }
 
-    /** GameLoadingState.exit: back to stock for play. */
+    /** GameLoadingState.exit: the world starts. The pool stays widened (Lugli: raise-only, never reverted). */
     public static void onLoadExit() {
-        if (!inLoad) return;
         inLoad = false;
-        try { if (fileThreads > 0 && stockPool > 0) resize(zombie.GameWindow.fileSystem, stockPool); }
-        catch (Throwable t) { guard.fail(t); }
     }
 
     static final int BOOT_INFLIGHT = 128;
@@ -100,23 +110,37 @@ public final class FileKnobs {
         return inLoad && fileInflight > 0 ? fileInflight : 16;
     }
 
-    /** fileThreads=-1 (auto): stock's pool (cores > 4 ? 4 : 2) widened to cores - 4, at most 8; 0 when that is not wider than stock. */
+    /** fileThreads=-1 (auto): Lugli's measured rule — cores < 6 leaves the stock pool alone, else cores - 2 in [5, 12]. */
     static int autoThreads(int cores) {
-        int stock = cores > 4 ? 4 : 2;
-        int want = Math.min(8, cores - 4);
-        return want > stock ? want : 0;   // 0: leave the pool alone
+        if (cores < 6) return 0;
+        return Math.min(12, Math.max(5, cores - 2));
     }
+
+    /** The cached live direct-buffer reading, for callers pacing background work (vehicleWarm). */
+    public static long liveBytes() { return live(); }
 
     public static long bufferCapBytes() {
         return textureBufferMb <= 0 ? 52428800L : (long) textureBufferMb * 1024L * 1024L;
+    }
+
+    /** Live bytes read at most every 20 ms: getBytesAllocated takes the allocator's global monitor, which contends with render uploads. */
+    static final long LIVE_MS = 20;
+    private static long liveBytes;
+    private static long liveAt;
+
+    private static long live() {
+        long now = nanos.getAsLong();
+        if (now - liveAt > LIVE_MS * 1_000_000L) { liveBytes = bytes.getAsLong(); liveAt = now; }
+        return liveBytes;
     }
 
     /** OnEnter (skipOn) of TextureIDAssetManager.waitFileTask: stock's loop (0-23) with the configured cap. */
     public static boolean onWaitFileTask() {
         if (!guard.on || textureBufferMb <= 0 || !inLoad) return false;
         try {
+            if (DemandPrio.demandPending()) return true;   // a demand task is waiting for a slot: stand down
             long cap = bufferCapBytes();
-            while (bytes.getAsLong() > cap) {
+            while (live() > cap) {
                 try { sleeper.sleep(20); }
                 catch (InterruptedException e) { }   // stock catches it and loops (19-20)
             }
@@ -144,7 +168,6 @@ public final class FileKnobs {
             if (executorH == null || !(fs instanceof zombie.fileSystem.FileSystemImpl)) return null;
             if (!(executorH.get(fs) instanceof java.util.concurrent.ThreadPoolExecutor pool)) return null;
             int stock = pool.getCorePoolSize();
-            if (stockPool == 0) stockPool = stock;
             if (resizeOrder(stock, target)[0] == 0) { pool.setMaximumPoolSize(target); pool.setCorePoolSize(target); }
             else { pool.setCorePoolSize(target); pool.setMaximumPoolSize(target); }
             return "fileThreads: pool " + target + " (stock " + stock + ")";
@@ -164,11 +187,13 @@ public final class FileKnobs {
         inLoad = false;
         pumping = false;
         widenedFrom = 0;
-        stockPool = 0;
         poolPrinted = false;
         bound = false;
         executorH = null;
         bytes = () -> zombie.core.utils.DirectBufferAllocator.getBytesAllocated();
         sleeper = Thread::sleep;
+        nanos = System::nanoTime;
+        liveBytes = 0;
+        liveAt = 0;
     }
 }

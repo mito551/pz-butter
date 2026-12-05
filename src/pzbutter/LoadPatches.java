@@ -57,6 +57,17 @@ public final class LoadPatches {
         public static void exit() { LoadFixes.loadExitLeave(); FileKnobs.onLoadExit(); Quality.onWorldStart(); MemoryCare.onWorldStart(); JitGovernor.onWorldStart(); ShaderReuse.printSummaryOnce(); LuaSuperOps.printSummaryOnce(); ScriptComments.printSummaryOnce(); ModWatch.printSummaryOnce(); TexCompress.printSummaryOnce(); }
     }
 
+    /** demandPrio: the engine queues every texture at band 7; at the menu it becomes 9, bulk slices mark it 3. */
+    @Patch(className = "zombie.fileSystem.FileTask", methodName = "setPriority")
+    @Uses({"demandPrio"})
+    public static class FileTaskSetPriority {
+        @Patch.OnEnter
+        public static void enter(@Patch.Argument(value = 0, readOnly = false) int priority) {
+            try { priority = DemandPrio.reband(priority); }
+            catch (Throwable t) { DemandPrio.guard.fail(t); }
+        }
+    }
+
     /** TextureIDAssetManager.waitFileTask entry: true skips stock wait. */
     @Guarded(value = "FileKnobs.guard", orElse = "false")
     public static boolean onWaitFileTask() {
@@ -389,5 +400,27 @@ public final class LoadPatches {
     public static class MaxTextureSize {
         @Patch.OnExit
         public static void exit(@Patch.Return(readOnly = false) int ret) { ret = TextureCap.max(ret); }
+    }
+
+    /** tileGeoPrefetch: started from initShared, the first point the mod tree is resolvable. */
+    @Patch(className = "zombie.GameWindow", methodName = "initShared")
+    @Uses({"tileGeoPrefetch"})
+    public static class TileGeoStart {
+        @Patch.OnEnter public static void enter() { TileGeo.start(); }
+    }
+
+    /** tileGeoPrefetch: true skips the engine's parse because the worker already did it. */
+    @Patch(className = "zombie.tileDepth.TileGeometryManager", methodName = "init")
+    @Uses({"tileGeoPrefetch"})
+    public static class TileGeoJoin {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter() { return TileGeo.join(); }
+    }
+
+    /** tileGeoPrefetch: rebuild cleanly if the prefetch was never consumed (its data would be duplicated). */
+    @Patch(className = "zombie.tileDepth.TileDepthTextureAssignmentManager", methodName = "init")
+    @Uses({"tileGeoPrefetch"})
+    public static class TileGeoVerify {
+        @Patch.OnEnter public static void enter() { TileGeo.verify(); }
     }
 }

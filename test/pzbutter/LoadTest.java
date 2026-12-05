@@ -134,10 +134,16 @@ final class LoadTest {
         FileKnobs.textureBufferMb = 256;
         FileKnobs.guard.on = true;
         FileKnobs.inLoad = true;
+        DemandPrio.resetForTest();                              // the gate stands down while a demand task is pending
         long cap = 256L << 20;
         long[] seq = {cap + 1, cap + 1, cap + 1, cap};          // above the cap three times, then at it
         int[] i = {0}, sleeps = {0}, interrupts = {0};
         FileKnobs.bytes = () -> seq[Math.min(i[0]++, seq.length - 1)];
+        // the live-bytes read is cached for 20 ms: advance the clock past the window per read so the loop re-reads like stock
+        FileKnobs.nanos = new java.util.function.LongSupplier() {
+            long t = 0;
+            public long getAsLong() { return t += 21_000_000L; }
+        };
         FileKnobs.sleeper = ms -> {
             assert ms == 20;
             sleeps[0]++;
@@ -192,13 +198,15 @@ final class LoadTest {
         FileKnobs.resetForTest();
     }
 
-    /** -1: the measured setting only where the auto pool widens (more than 8 cores); otherwise stock. Explicit values stay. */
+    /** -1: Lugli's measured rules — pool cores-2 in [5, 12] (nothing under 6 cores), buffer from the heap, 64 in flight where the pool widens. */
     static void autoRuleResolves() {
-        assert FileKnobs.resolveThreads(-1, 12) == 8 && FileKnobs.resolveBuffer(-1, 12) == 256 && FileKnobs.resolveInflight(-1, 12) == 64;
-        assert FileKnobs.resolveThreads(-1, 8) == 0 && FileKnobs.resolveBuffer(-1, 8) == 0 && FileKnobs.resolveInflight(-1, 8) == 0;
-        assert FileKnobs.resolveBuffer(128, 4) == 128 && FileKnobs.resolveInflight(32, 4) == 32 && FileKnobs.resolveThreads(6, 4) == 6;
-        assert FileKnobs.resolveBuffer(0, 12) == 0 && FileKnobs.resolveInflight(0, 12) == 0 && FileKnobs.resolveThreads(0, 12) == 0;
-        assert FileKnobs.resolveBuffer(5, 12) == 16 && FileKnobs.resolveInflight(2, 12) == 4;   // the floors
+        assert FileKnobs.resolveThreads(-1, 12) == 10 && FileKnobs.resolveThreads(-1, 16) == 12
+            && FileKnobs.resolveThreads(-1, 6) == 5 && FileKnobs.resolveThreads(-1, 4) == 0;
+        assert FileKnobs.resolveBuffer(-1, 3L << 30) == 768 && FileKnobs.resolveBuffer(-1, 8L << 30) == 2048 && FileKnobs.resolveBuffer(-1, 2L << 30) == 512;
+        assert FileKnobs.resolveBuffer(0, 8L << 30) == 0 && FileKnobs.resolveBuffer(128, 8L << 30) == 128 && FileKnobs.resolveBuffer(5, 8L << 30) == 64;
+        assert FileKnobs.resolveInflight(-1, 12) == 64 && FileKnobs.resolveInflight(-1, 4) == 0;
+        assert FileKnobs.resolveInflight(32, 4) == 32 && FileKnobs.resolveInflight(0, 12) == 0 && FileKnobs.resolveInflight(2, 12) == 4;
+        assert FileKnobs.resolveThreads(6, 4) == 6;
     }
 
     static void filePoolResizeOrder() {
@@ -215,8 +223,8 @@ final class LoadTest {
         try { t = java.nio.file.Files.readString(f.toPath()); }
         catch (java.io.IOException e) { throw new RuntimeException(e); }
         assert SelfTest.dflt("textureBufferMb=-1") && SelfTest.dflt("fileThreads=-1") : t;
-        assert FileKnobs.autoThreads(12) == 8 && FileKnobs.autoThreads(16) == 8 && FileKnobs.autoThreads(10) == 6;
-        assert FileKnobs.autoThreads(8) == 0 && FileKnobs.autoThreads(6) == 0 && FileKnobs.autoThreads(4) == 0 && FileKnobs.autoThreads(2) == 0;   // stock kept
+        assert FileKnobs.autoThreads(12) == 10 && FileKnobs.autoThreads(16) == 12 && FileKnobs.autoThreads(13) == 11;
+        assert FileKnobs.autoThreads(8) == 6 && FileKnobs.autoThreads(6) == 5 && FileKnobs.autoThreads(4) == 0 && FileKnobs.autoThreads(2) == 0;   // stock kept under 6 cores
     }
 
     static void fileTransformRewritesOnlyInflight() {

@@ -99,6 +99,10 @@ ModScanPatches
 ModReadAhead
 GpuPstate
 ModWatch
+DemandPrio
+QueryCache
+StringPool
+TileJit
 ShaderReuse
 ShaderEdits
 ModelPatches
@@ -113,6 +117,7 @@ ChunkPatches.initFboChunkMisc
 ChunkPatches.initHotLoops
 VehicleZones
 ScriptComments
+TileGeo
 HotSaveWarm
 FileKnobs
 TexCompress

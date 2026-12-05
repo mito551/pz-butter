@@ -201,7 +201,7 @@ The table lists what the project aims to cover; not everything each mod does is 
 
 **Keys inspired by Lugli - Optimizations:** `windGate`, `roomSquareIndex`; covered by existing keys: `chunkZExtentsFast`, `uiTickStagger`, `squareDefer`.
 
-**Keys inspired by Lugli - Fast Loading:** `modInfoPrefetch`, `logoSkip`; covered by existing keys: `luaListWalk`, `modScanWalk`, `bootDirCache`, `modReadAhead`, `texCompress`, `fileInflight`, `textureBufferMb`, `skipIdChecks`, `mipmapArrays`, `findItemOnce`, `scriptParserFast`, `luaRequireIndex`, `luaStringFast`, `shaderCache`, `pngPaethFast`, `parallelDepthMaps`, `depthMapFast`, `earlyTilePacks`, `modWatchAsync`, `bootPump`, and the vehicle-zone duplicate check.
+**Keys inspired by Lugli - Fast Loading:** `modInfoPrefetch`, `logoSkip`; covered by existing keys: `luaListWalk`, `modScanWalk`, `bootDirCache`, `modReadAhead`, `texCompress`, `fileInflight`, `textureBufferMb`, `skipIdChecks`, `mipmapArrays`, `findItemOnce`, `scriptParserFast`, `luaRequireIndex`, `luaStringFast`, `shaderCache`, `pngPaethFast`, `parallelDepthMaps`, `depthMapFast`, `earlyTilePacks`, `modWatchAsync`, `bootPump`, the vehicle-zone duplicate check, and the Lugli round: `demandPrio`, `vehicleWarm`, `queryCache`, `luaStringPool`, `tileJit`, `tileGeoPrefetch`, plus the Lugli buffer and pool sizing rules in `textureBufferMb` and `fileThreads`.
 
 ## Mods that get optimizations
 

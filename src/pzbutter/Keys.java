@@ -105,6 +105,10 @@ mapObjectsFast BOOT SPEEDUP
 hotsaveWarmup WORLD SPEEDUP
 animalLosFast ENTITIES SPEEDUP
 scriptParserParallel BOOT SPEEDUP needs=scriptParserFast
+demandPrio BOOT SPEEDUP
+vehicleWarm BOOT SPEEDUP needs=demandPrio
+queryCache UI SPEEDUP
+luaStringPool LUA SPEEDUP
 wovenJar BOOT TRADEOFF
 wovenJarMods BOOT TRADEOFF needs=wovenJar
 modCallSites MODS SPEEDUP
@@ -387,6 +391,8 @@ aotCache BOOT TRADEOFF needs=jvmJson
 aotUnsigned BOOT TRADEOFF needs=aotCache
 aotNoIndy BOOT TRADEOFF needs=aotCache
 jitMode BOOT TRADEOFF
+tileJit BOOT SPEEDUP
+tileGeoPrefetch BOOT SPEEDUP needs=scriptParserFast
 actionGroupCache ENTITIES SPEEDUP
 isLocalFast ENGINE SPEEDUP
 emitterParamSkip SOUND SPEEDUP
@@ -623,7 +629,7 @@ vehicleZoneKey SERVER SPEEDUP
         Map<String, Key> m = new LinkedHashMap<>();
         Reg r = new Reg(l, m);
         r.key("enabled", FLAG, "true", BOTH, false, "enabled: master switch. When false every feature below stays off and the game runs stock.");
-        r.key("defaultsRev", NUM, "3", CLIENT, false, "defaultsRev: written by PZ Butter; do not edit.");
+        r.key("defaultsRev", NUM, "4", CLIENT, false, "defaultsRev: written by PZ Butter; do not edit.");
         r.key("overrides", TEXT, "", BOTH, false, "overrides: every other setting, as +id (on), -id (off) or id=value, separated by spaces.\nExample: overrides=+cutawayFast -limiterSleep bakeFrameBudget=4\nThe ids and what they do are listed in SETTINGS.md. A group switch set to false beats this line.");
         for (Group g : Group.values()) {
             String sw = Overrides.groupSwitch(g);
@@ -679,6 +685,11 @@ vehicleZoneKey SERVER SPEEDUP
         r.key("hotsaveWarmup", FLAG, "false", CLIENT, false, "hotsaveWarmup: single player; right after the world loads, the map metadata, zone and animal zone serialisers run three times into a throwaway buffer, so the first hot save of the session does not run them cold.");
         r.key("animalLosFast", FLAG, "false", CLIENT, false, "animalLosFast: an animal's sight pass counts the zombies that cannot affect it (it does not flee zombies, or they are more than 10 squares away) and applies them in one step, in order, instead of one call each.");
         r.key("scriptParserParallel", FLAG, "false", CLIENT, false, "scriptParserParallel: with scriptParserFast, a few threads read the script files and strip and tokenize them ahead of the game's loading loop; a result is used only for text equal to what the game read.");
+
+        r.key("demandPrio", FLAG, "true", CLIENT, false, "demandPrio: the engine queues every texture at priority 7 and inserts on a strict greater-than, so a menu request lands behind the whole boot backlog; at the menu band 7 becomes 9 (demand) and bulk slices mark it 3; other bands untouched.");
+        r.key("vehicleWarm", FLAG, "true", CLIENT, false, "vehicleWarm: warms car textures at the menu a few cars at a time (32 scripts per 100 ms), so loading the world does not decode them behind the loading bar. It steps aside when the texture budget fills, when a menu click is waiting, and in the first seconds of the menu; cars it did not reach load the old way during the world load.");
+        r.key("queryCache", FLAG, "true", CLIENT, false, "queryCache: the texture-compression capability question is answered once instead of one blocking render-thread trip per ask (the options screen asks several times per open), and an unchanged display-mode request is skipped the same way.");
+        r.key("luaStringPool", FLAG, "true", CLIENT, false, "luaStringPool: Lua pattern matching (string.find/match/gmatch/gsub) clones its string pointers as plain objects instead of passing them through the engine's synchronized pool, until the game reaches play; loading only.");
         r.key("wovenJar", FLAG, "false", CLIENT, false, "wovenJar: !!! WARNING: before removing PZ Butter or ZombieBuddy, turn this off and start the game once, or delete Zomboid/pzbutter/woven/woven.jar. Otherwise the game does not start !!! One launch saves the game classes as ZombieBuddy and PZ Butter change them into Zomboid/pzbutter/woven/woven.jar; with jvmJson, aotCache and aotUnsigned the launcher then loads them from it, so the AOT cache can hold them. A changed game, mod or setting gives a normal start and a new jar.");
         r.key("wovenJarMods", FLAG, "false", CLIENT, false, "wovenJarMods: with wovenJar, the jars of installed Java mods that ZombieBuddy accepted last session also go on the launcher class path (after the game), so the startup cache can hold their classes too. At every start each jar is checked again (the same file, the mod still active, ZombieBuddy's approval still given); one that fails is left out and is gone from the class path at the next launch. Off by default.");
         r.key("modCallSites", FLAG, "false", CLIENT, false, "modCallSites: PZ Butter's call-site speedups that are valid in any caller (today ecsLookupFast's component lookup) are also applied inside installed Java mods' classes as they load, each only while its own key is on. A class whose rewrite does not verify stays as its mod wrote it. Off by default.");
@@ -864,8 +875,8 @@ vehicleZoneKey SERVER SPEEDUP
         r.key("doorToggleNpeGuard", FLAG, "true", CLIENT, false, "doorToggleNpeGuard: a zombie toggling a door no longer throws in the music-intensity call that ends ToggleDoorActual; the toggle and its sync already happened.");
         r.key("loaderCpuFixes", FLAG, "true", BOTH, false, "loaderCpuFixes: vehicle zones are de-duplicated in one pass (debug string built only when vehicle debug is on), and the load waits for the world streamer in 2 ms steps instead of 100 ms.");
         r.key("scriptParserFast", FLAG, "true", BOTH, false, "scriptParserFast: large script texts have their comments stripped in one pass, with the same result.");
-        r.key("textureBufferMb", NUM, "-1", CLIENT, false, "textureBufferMb: during the world load, decoded texture data that may wait for upload before decoders pause, in MB (0 = stock 50; -1 = 256 where fileThreads auto widens the pool, else stock).");
-        r.key("fileThreads", NUM, "-1", CLIENT, false, "fileThreads: during the world load, width of the file thread pool (0 = stock 2-4; -1 = cores minus 4, at most 8, never below stock).");
+        r.key("textureBufferMb", NUM, "-1", CLIENT, false, "textureBufferMb: during the world load, decoded texture data that may wait for upload before decoders pause, in MB (0 = stock 50; -1 = Lugli's measured rule: heap below 4 GB / 4, else / 2, 64-2048 MB).");
+        r.key("fileThreads", NUM, "-1", CLIENT, false, "fileThreads: width of the file thread pool (0 = stock 2-4; -1 = Lugli's rule: 0 when cores < 6, else cores minus 2, 5-12; raised only, not reverted after the load).");
         r.key("fileInflight", NUM, "-1", CLIENT, false, "fileInflight: during the world load, file tasks in flight at once (0 = stock 16; -1 = 64 where fileThreads auto widens the pool, else stock; needs the preload start).");
         r.key("modWatchAsync", FLAG, "true", BOTH, false, "modWatchAsync: mod media folders are watched from a background thread; the game thread no longer walks them at boot.");
         r.key("texCompress", FLAG, "true", CLIENT, false, "texCompress: textures are BC3-encoded on the file pool instead of compressed on the render thread. Acts only with the game's texture compression on, where the driver compresses to S3TC itself. Needs one restart after a change.");
@@ -922,7 +933,7 @@ vehicleZoneKey SERVER SPEEDUP
         r.key("findItemMiss", FLAG, "false", CLIENT, false, "findItemMiss: a name that has no item is answered from a small memory cleared whenever the\ngame reloads its scripts.");
         r.key("luaBreakpointSkip", FLAG, "false", CLIENT, false, "luaBreakpointSkip: the Lua debug-breakpoint checks answer at once while no breakpoint is set\nanywhere; the debugger keeps working once one is.");
         r.key("kahluaTableAlloc", FLAG, "false", CLIENT, false, "kahluaTableAlloc: Lua table constructors build tables whose backing store is pre-sized,\nso the usual first growth step is gone; iteration order is unchanged.");
-        r.key("luaRequireIndex", FLAG, "false", CLIENT, false, "luaRequireIndex: the Lua require list answers contains from a name hash rebuilt when a\nchange of the list shows up in its size.");
+        r.key("luaRequireIndex", FLAG, "true", CLIENT, false, "luaRequireIndex: the Lua require list answers contains from a name hash rebuilt when a\nchange of the list shows up in its size.");
         r.key("luaCallInvoker", FLAG, "false", CLIENT, false, "luaCallInvoker: Java methods Lua has called 64 times run through a MethodHandle instead of\nreflection; the arguments, return values and the logged-throw behaviour stay the same.");
         r.key("luaJavaFast", FLAG, "false", CLIENT, false, "luaJavaFast: a Lua call of a Java method that has run 64 times skips the pooled argument and return objects (plain methods only: fixed arity, as many Lua arguments as parameters); arguments are checked and converted as stock does, and anything stock would report runs stock.");
         r.key("luaJavaFastNumbers", FLAG, "false", CLIENT, false, "luaJavaFastNumbers: with luaJavaFast, a Lua number given to a numeric Java parameter is converted inline when the game's converter manager is seen to give the same answer on a probe set of values (rounding, truncation, NaN, infinities, out-of-range), instead of through the manager's lookups. Off by default.");
@@ -961,6 +972,8 @@ vehicleZoneKey SERVER SPEEDUP
         r.key("aotUnsigned", FLAG, "false", CLIENT, false, "aotUnsigned: with aotCache, the launcher starts the game from a copy of projectzomboid.jar without its signature files (made in Zomboid/pzbutter/aot, about 70 MB). The JVM never caches classes of a signed jar, so without this the cache holds only Java's own classes; with it about 80 % of the game's classes come from the cache. The game's own integrity check (zombie.core.IntegrityReport) then reports the jar as unverified in its version string; servers may see that. After a game update the first launch still runs the old copy (it is rebuilt for the next one). Off puts the stock jar back.");
         r.key("aotNoIndy", FLAG, "true", CLIENT, false, "aotNoIndy: with aotCache, record without AOT class linking (-XX:-AOTClassLinking), which keeps the recording JVM from crashing on exit on some Java 25 builds.");
         r.key("jitMode", MODE, "tiered", CLIENT, false, "jitMode: tiered = stock; c1play = no C2 compilation after the world starts (fewer compile bursts on 4 cores, about 7 % less fps); c2idle = C2 compiler threads at idle priority (Linux JVM only); auto = c1play at 4 logical cores or fewer.");
+        r.key("tileJit", FLAG, "true", CLIENT, false, "tileJit: a compiler directive keeps the small compiler on IsoWorld.LoadTileDefinitions, which the big one bails out of (about 12s of OSR compilation); with inlining into it disabled the small compiler finishes in about 4s.");
+        r.key("tileGeoPrefetch", FLAG, "true", CLIENT, false, "tileGeoPrefetch: tileGeometry.txt is parsed on a background thread from the start of boot and awaited where the engine would parse it inline (several megabytes); needs the one-pass script parser.");
         r.key("actionGroupCache", FLAG, "false", CLIENT, false, "actionGroupCache: a zombie's two action groups are looked up once and kept instead of by name every update.");
         r.key("isLocalFast", FLAG, "false", CLIENT, false, "isLocalFast: single player only: a character is local without the network component lookup.");
         r.key("emitterParamSkip", FLAG, "false", CLIENT, false, "emitterParamSkip: a character with no sound playing, waiting or stopping skips its sound parameters (their values reach only its own playing sounds); a sound about to start always gets fresh values, and a playing one refreshes at the sound tick (soundTickHz).");

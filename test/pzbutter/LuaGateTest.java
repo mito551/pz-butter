@@ -1730,7 +1730,7 @@ final class LuaGateTest {
     static void luaRequireIndex() throws Exception {
         Settings.load(SelfTest.write("enabled=true\n"));
         LuaPatches.initLi();
-        assert !LuaPatches.liGuard.on : "luaRequireIndex defaults off";
+        assert LuaPatches.liGuard.on : "luaRequireIndex defaults on";
 
         LuaPatches.IndexList<String> l = new LuaPatches.IndexList<>();
         l.add("x.lua");
@@ -1769,7 +1769,7 @@ final class LuaGateTest {
 
         Settings.load(SelfTest.write("enabled=true\n"));
         LuaPatches.initLi();
-        assert !LuaPatches.liGuard.on : "defaults restored";
+        assert LuaPatches.liGuard.on : "defaults restored";
     }
 
     static boolean luaLoadedIsIndexed() {

@@ -914,7 +914,16 @@ public final class LuaPatches {
             return names.contains(s);
         }
 
+        @Override public boolean add(E e) { namesOf = -1; return super.add(e); }
+        @Override public void add(int i, E e) { namesOf = -1; super.add(i, e); }
+        @Override public boolean addAll(java.util.Collection<? extends E> c) { namesOf = -1; return super.addAll(c); }
+        @Override public boolean addAll(int i, java.util.Collection<? extends E> c) { namesOf = -1; return super.addAll(i, c); }
+        @Override public boolean remove(Object o) { namesOf = -1; return super.remove(o); }
+        @Override public E remove(int i) { namesOf = -1; return super.remove(i); }
         @Override public E set(int i, E e) { namesOf = -1; return super.set(i, e); }
+        @Override public boolean removeAll(java.util.Collection<?> c) { namesOf = -1; return super.removeAll(c); }
+        @Override public boolean retainAll(java.util.Collection<?> c) { namesOf = -1; return super.retainAll(c); }
+        @Override public void replaceAll(java.util.function.UnaryOperator<E> op) { namesOf = -1; super.replaceAll(op); }
         @Override public void clear() { namesOf = -1; super.clear(); }
     }
 
@@ -935,6 +944,31 @@ public final class LuaPatches {
         @Patch.OnExit
         public static void exit() {
             swapLoadedIndex();
+        }
+    }
+
+    // ---- luaStringPool: string pattern matching clones pointers without the synchronized pool during load ----
+
+    @Patch(className = "se.krka.kahlua.stdlib.StringLib$Allocations", methodName = "allocStringPointer")
+    @Uses({"luaStringPool"})
+    public static class StringPointerAlloc {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter() {
+            try { return StringPool.skip(); } catch (Throwable t) { StringPool.guard.fail(t); return false; }
+        }
+
+        @Patch.OnExit
+        public static void exit(@Patch.This Object allocations, @Patch.Return(readOnly = false) se.krka.kahlua.stdlib.StringLib.StringPointer pointer) {
+            if (pointer == null) pointer = StringPool.fresh(allocations);
+        }
+    }
+
+    @Patch(className = "se.krka.kahlua.stdlib.StringLib", methodName = "onLoadingFinished")
+    @Uses({"luaStringPool"})
+    public static class StringPoolInPlay {
+        @Patch.OnExit
+        public static void exit() {
+            StringPool.loadingFinished();
         }
     }
 
