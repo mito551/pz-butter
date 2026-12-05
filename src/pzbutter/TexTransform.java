@@ -10,33 +10,25 @@ import java.lang.classfile.Opcode;
 import java.lang.classfile.instruction.InvokeInstruction;
 import java.lang.constant.ClassDesc;
 import java.lang.constant.MethodTypeDesc;
-import java.lang.instrument.ClassFileTransformer;
-import java.security.ProtectionDomain;
-
 /** Plan 11e route C: generateHwId(Z)'s three GL11.glTexImage2D calls become TexCompress.texImage2D (same descriptor); nothing else changes. */
-final class TexTransform implements ClassFileTransformer {
+final class TexTransform extends ClassTransformer {
     static volatile boolean transformState = false;
     static volatile String transformReason = "";
 
     private static final ClassDesc TEXCOMPRESS = ClassDesc.of("pzbutter.TexCompress");
 
-    TexTransform() {}
+    TexTransform() { super("zombie/core/textures/TextureID", "texTransform"); }
 
-    @Override public byte[] transform(Module module, ClassLoader loader, String className, Class<?> redefining, ProtectionDomain pd, byte[] bytes) {
-        try {
-            if (className == null || !className.equals("zombie/core/textures/TextureID")) return null;
-            byte[] out = transform(bytes, loader == null ? ClassLoader.getSystemClassLoader() : loader);
-            if (out == null) { transformState = false; if (transformReason.isEmpty()) transformReason = "generateHwId not found"; }
-            // TextureID loads before ZombieBuddy's patches and is retransformed for the generateHwId holder: this transformer is
-            // retransform-capable, so it runs again there (after ZombieBuddy's, on its output)
-            Log.say("texTransform: TextureID " + (out != null ? "rewritten" : "untouched: " + transformReason) + (redefining != null ? " (retransform)" : " (load)"));
-            return out;
-        } catch (Throwable t) {
-            transformState = false;
-            transformReason = String.valueOf(t);
-            try { Log.say("texTransform " + t); } catch (Throwable ignored) {}
-            return null;
-        }
+    @Override byte[] rewrite(byte[] bytes, ClassLoader loader) { return transform(bytes, loader); }
+
+    @Override void state(boolean ok, String reason) { transformState = ok; transformReason = reason; }
+
+    // TextureID loads before ZombieBuddy's patches and is retransformed for the generateHwId holder: this transformer is
+    // retransform-capable, so it runs again there (after ZombieBuddy's, on its output)
+    @Override String notFound() { return transformReason.isEmpty() ? "generateHwId not found" : transformReason; }
+
+    @Override String successLine(byte[] out, Class<?> redefining) {
+        return "texTransform: TextureID " + (out != null ? "rewritten" : "untouched: " + transformReason) + (redefining != null ? " (retransform)" : " (load)");
     }
 
     static int sites(MethodModel mm) {
