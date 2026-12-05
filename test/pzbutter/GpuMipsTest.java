@@ -12,12 +12,12 @@ final class GpuMipsTest {
         byte[] pre = GpuMips.reference(one, 1, 1, 1)[0];
         check(pre[0] == 100 && pre[1] == 50 && pre[2] == 25 && (pre[3] & 255) == 128, "premultiplied base level");
 
-        // 2x2: one opaque red texel, three transparent -> mip 1 texel (64, 0, 0, 255): max alpha, premultiplied colour averaged
+        // 2x2: one opaque red texel, three transparent -> mip 1 texel (63, 0, 0, 255): max alpha, premultiplied colour averaged (stock truncates)
         byte[] two = new byte[2 * 2 * 4];
         put(two, 0, 255, 0, 0, 255);   // opaque red
         byte[][] chain = GpuMips.reference(two, 2, 2, 2);
         byte[] m1 = chain[1];
-        check(m1.length == 4 && m1[0] == 64 && m1[1] == 0 && m1[2] == 0 && (m1[3] & 255) == 255, "2x2 mip 1");
+        check(m1.length == 4 && m1[0] == 63 && m1[1] == 0 && m1[2] == 0 && (m1[3] & 255) == 255, "2x2 mip 1");
 
         // 16x16, columns 0-11 opaque, 12-15 transparent; each mip is built from the one above it
         byte[] grid = new byte[16 * 16 * 4];
@@ -31,9 +31,9 @@ final class GpuMipsTest {
         // mip 2 (4x4): col 3 covers mip 1 cols 6 and 7 -> still 0 (max alpha)
         int a2c3 = g[2][0 * 4 * 4 + 3 * 4 + 3] & 255;
         check(a2c3 == 0, "mip 2 keeps the edge too: " + a2c3);
-        // mip 3 (2x2): left column alpha 255, right column alpha 128 (average of mip 2 columns 2 and 3)
+        // mip 3 (2x2): left column alpha 255, right column alpha 127 (stock truncates the average of mip 2 columns 2 and 3)
         int a3l = g[3][0 * 2 * 4 + 3] & 255, a3r = g[3][1 * 4 + 3] & 255;
-        check(a3l == 255 && a3r == 128, "mip 3 averages: left " + a3l + ", right " + a3r);
+        check(a3l == 255 && a3r == 127, "mip 3 averages: left " + a3l + ", right " + a3r);
         System.out.println("GpuMipsTest ok");
     }
 

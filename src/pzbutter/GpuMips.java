@@ -233,8 +233,8 @@ final class GpuMips {
         if (worst > 1) ready = false;
     }
 
-    /** The CPU chain mips.comp builds: level 0 premultiplied (the game's floor(c*a/255)), then each level the plain average of its
-     *  four input texels with max alpha for mips 1 and 2 and average alpha from mip 3. */
+    /** The CPU chain mips.comp should reproduce (the stock mip build): level 0 premultiplied (the game's floor(c*a/255)), then each level
+     *  the plain truncated average of its four input texels with max alpha for mips 1 and 2 and average alpha from mip 3. */
     static byte[][] reference(byte[] rgba, int w, int h, int levels) {
         byte[][] out = new byte[levels][];
         byte[] cur = new byte[w * h * 4];
@@ -263,10 +263,10 @@ final class GpuMips {
                         int a = cur[p + 3] & 255;
                         sumA += a; maxA = Math.max(maxA, a);
                     }
-                    next[o] = (byte) ((sumR + 2) >> 2);
-                    next[o + 1] = (byte) ((sumG + 2) >> 2);
-                    next[o + 2] = (byte) ((sumB + 2) >> 2);
-                    next[o + 3] = (byte) (max ? maxA : (sumA + 2) >> 2);
+                    next[o] = (byte) (sumR / 4);
+                    next[o + 1] = (byte) (sumG / 4);
+                    next[o + 2] = (byte) (sumB / 4);
+                    next[o + 3] = (byte) (max ? maxA : (sumA / 4));
                 }
             out[i] = next;
             cur = next;
