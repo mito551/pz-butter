@@ -3,10 +3,10 @@ local handlers, capSet = {}, 0
 local removed, starts = {}, {}
 local function collect(name)
     return { Add = function(f) handlers[name] = f; if name == "start" then starts[#starts + 1] = f end end,
-             Remove = function(f) if handlers[name] == f then removed[name] = true end end }
+             Remove = function(f) if handlers[name] == f then handlers[name] = nil; removed[name] = true end end }
 end
 Events = { OnGameBoot = collect("boot"), OnGameStart = collect("start"), OnServerStarted = collect("srv"),
-           OnObjectAdded = collect("added"), LoadGridsquare = collect("square") }
+           OnObjectAdded = collect("added"), LoadGridsquare = collect("square"), OnTick = collect("tick") }
 IsoSpriteManager = { instance = { getSprite = function() return nil end } }
 dofile("42/media/lua/shared/ExpandedStorage/ExpandedStorage.lua")
 
@@ -43,4 +43,15 @@ handlers.added(o3); assert(o3.c.cap == 10, "latch")
 assert(not removed.added and not removed.square, "listeners dropped too early")
 for _, f in ipairs(starts) do f() end
 assert(removed.added and removed.square, "live Java: both listeners should be removed at game start")
+
+-- 4) Java flips live after game start: the OnTick retry drops them.
+esZBActive = function() return false end
+dofile("42/media/lua/shared/ExpandedStorage/ExpandedStorage.lua") -- fresh closure, latch reset
+removed.added, removed.square = nil, nil
+for _, f in ipairs(starts) do f() end
+assert(not removed.added and not removed.square, "no Java yet: listeners must stay")
+esZBActive = function() return true end
+handlers.tick()
+assert(removed.added and removed.square, "late Java: tick retry should drop both listeners")
+assert(not handlers.tick or handlers.tick == nil, "retry handler should be gone")
 print("fallback ok")

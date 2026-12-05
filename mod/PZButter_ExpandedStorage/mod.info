@@ -7,5 +7,4 @@ require=\ExpandedStorage,\ZombieBuddy
 ZBVersionMin=2.0.0
 javaJarFile=media/java/common/ExpandedStorageZB.jar
 javaPkgName=expandedstorage
-javaPreload=true
 loadModAfter=ExpandedStorage

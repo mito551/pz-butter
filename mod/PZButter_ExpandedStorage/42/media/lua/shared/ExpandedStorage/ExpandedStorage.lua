@@ -175,9 +175,22 @@ Events.LoadGridsquare.Add(applySquareCapacities)
 -- per-square listeners have nothing left to do: drop them, so a streamed square costs
 -- no Lua call at all. (Not done from inside the listeners: removing a listener while
 -- its event is being dispatched can make the engine skip the next one.)
+-- The Java hook only flips live on the first container object it sees (chunk load),
+-- which can land after OnGameStart — so the removal retries on the first tick after
+-- the flip, then takes itself off the tick event.
+local function removeListeners()
+    if not javaHandlesContainers() then
+        return
+    end
+    Events.OnObjectAdded.Remove(onObjectAdded)
+    Events.LoadGridsquare.Remove(applySquareCapacities)
+    Events.OnTick.Remove(removeListeners)
+end
+
 Events.OnGameStart.Add(function()
     if javaHandlesContainers() then
-        Events.OnObjectAdded.Remove(onObjectAdded)
-        Events.LoadGridsquare.Remove(applySquareCapacities)
+        removeListeners()
+    else
+        Events.OnTick.Add(removeListeners)
     end
 end)
