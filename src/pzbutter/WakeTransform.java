@@ -12,32 +12,19 @@ import java.lang.classfile.instruction.InvokeInstruction;
 import java.lang.constant.ClassDesc;
 import java.lang.constant.ConstantDescs;
 import java.lang.constant.MethodTypeDesc;
-import java.lang.instrument.ClassFileTransformer;
-import java.security.ProtectionDomain;
-
 /** Rewrites every Thread.sleep(J)V inside WorldStreamer.threadLoop to StreamWake.sleep(J)V and calls StreamWake.loopStart() at its entry; nothing else changes. */
-final class WakeTransform implements ClassFileTransformer {
+final class WakeTransform extends ClassTransformer {
     private static final ClassDesc STREAMWAKE = ClassDesc.of("pzbutter.StreamWake");
     private static final MethodTypeDesc SLEEP = MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_long);
     private static final MethodTypeDesc LOOP = MethodTypeDesc.of(ConstantDescs.CD_void);
 
-    WakeTransform() {}
+    WakeTransform() { super("zombie/iso/WorldStreamer", "wakeTransform"); }
 
-    @Override public byte[] transform(Module module, ClassLoader loader, String className, Class<?> redefining, ProtectionDomain pd, byte[] bytes) {
-        try {
-            // a redefine is transformed again (idempotent); a retransform never reaches a non-retransformable transformer
-            if (className == null || !className.equals("zombie/iso/WorldStreamer")) return null;
-            byte[] out = transform(bytes, loader == null ? ClassLoader.getSystemClassLoader() : loader);
-            if (out == null) { StreamWake.transformState = false; StreamWake.transformReason = "threadLoop not found"; }
-            else { StreamWake.transformState = true; StreamWake.transformReason = ""; }
-            return out;
-        } catch (Throwable t) {
-            StreamWake.transformState = false;
-            StreamWake.transformReason = String.valueOf(t);
-            try { Log.say("wakeTransform " + t); } catch (Throwable ignored) {}
-            return null;
-        }
-    }
+    @Override byte[] rewrite(byte[] bytes, ClassLoader loader) { return transform(bytes, loader); }
+
+    @Override void state(boolean ok, String reason) { StreamWake.transformState = ok; StreamWake.transformReason = reason; }
+
+    @Override String notFound() { return "threadLoop not found"; }
 
     static byte[] transform(byte[] classFile) {
         return transform(classFile, ClassLoader.getSystemClassLoader());
