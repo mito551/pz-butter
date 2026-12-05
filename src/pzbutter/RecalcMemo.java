@@ -9,9 +9,10 @@ public final class RecalcMemo {
     public static volatile long recalcSkipped;
 
     /** Active only inside loadInMainThread on the thread that entered; a nested call keeps the window, another thread's call is ignored. */
-    private static volatile boolean active;
-    private static volatile Thread owner;
-    private static int depth;   // owner thread only
+    private static final OwnerWindow WIN = new OwnerWindow() {
+        @Override protected boolean admit() { return true; }
+        @Override protected void close() { forget(); }
+    };
 
     // identity table, square -> the room id it was last recomputed with in this window: open addressing, no box per square
     private static Object[] keys = new Object[2048];
@@ -59,30 +60,15 @@ public final class RecalcMemo {
 
     /** Synchronized with exit: loadInMainThread also runs on the streamer (Convert/SoftReset jobs) and addJobInstant callers. */
     @Guarded(value = "guard", check = true)
-    public static synchronized void enter() {
-        Thread cur = Thread.currentThread();
-        if (active) {
-            if (cur == owner) depth++;   // nested: keep the window
-            return;                      // another thread: not its window
-        }
-        owner = cur;
-        depth = 1;
-        active = true;
-    }
+    public static synchronized void enter() { WIN.enterShared(); }
 
     @Guarded("guard")
-    public static synchronized void exit() {
-        if (!active || Thread.currentThread() != owner) return;
-        if (--depth > 0) return;
-        active = false;
-        owner = null;
-        forget();
-    }
+    public static synchronized void exit() { WIN.exitShared(); }
 
     public static boolean skip(Object square, long roomId) {
         if (!guard.on) return false;
-        if (!active) return false;
-        if (Thread.currentThread() != owner) return false;
+        if (WIN.owner == null) return false;
+        if (Thread.currentThread() != WIN.owner) return false;
         try {
             if (seen(square, roomId)) {
                 recalcSkipped++;
@@ -98,9 +84,8 @@ public final class RecalcMemo {
 
     static void resetForTest() {
         guard.on = false;
-        active = false;
-        owner = null;
-        depth = 0;
+        WIN.owner = null;
+        WIN.depth = 0;
         forget();
         recalcRun = 0;
         recalcSkipped = 0;

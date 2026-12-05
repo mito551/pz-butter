@@ -50,8 +50,19 @@ public final class PairMemo {
     private static final long[] recalcAt = new long[SLOTS], knownAt = new long[SLOTS * 27];
     private static long seq, floor, beganAt;
     private static Object windowGetter;
-    private static volatile Thread owner;
-    private static int depth;
+    private static final OwnerWindow WIN = new OwnerWindow() {
+        @Override protected boolean admit() {
+            if (!ready()) return false;
+            floor = ++seq;
+            windowGetter = null;
+            comparing = false;
+            return true;
+        }
+        @Override protected void close() {
+            windowGetter = null;
+            Arrays.fill(owners, null);   // drops the references to the squares
+        }
+    };
 
     private static boolean comparing;
     private static final int[] before = new int[6], after = new int[6];
@@ -77,34 +88,21 @@ public final class PairMemo {
 
     public static synchronized void enter() {
         if (!guard.on && !check.on) return;
-        Thread t = Thread.currentThread();
-        if (owner == null) {
-            if (!ready()) return;
-            floor = ++seq;
-            windowGetter = null;
-            comparing = false;
-            owner = t;
-            depth = 1;
-        } else if (owner == t) depth++;
+        try { WIN.enterShared(); } catch (Throwable t) { guard.fail(t); }
     }
 
-    public static synchronized void exit() {
-        if (owner != Thread.currentThread() || --depth > 0) return;
-        owner = null;
-        windowGetter = null;
-        Arrays.fill(owners, null);   // drops the references to the squares
-    }
+    public static synchronized void exit() { WIN.exitShared(); }
 
     /** At RecalcProperties' start: whatever was computed over this square before is out of date. */
     public static void recalculated(Object square) {
-        if (owner == null || owner != Thread.currentThread()) return;
+        if (WIN.owner == null || WIN.owner != Thread.currentThread()) return;
         try { recalcAt[slot(squares.x(square), squares.y(square), squares.z(square))] = ++seq; }
         catch (Throwable t) { fail(t); }
     }
 
     /** Before ReCalculateAll's first calculation: true skips all of them. {@code both}: it computes b towards a too. */
     public static boolean begin(Object a, Object b, Object getter, boolean both) {
-        if (owner == null || owner != Thread.currentThread() || a == null || b == null) return false;
+        if (WIN.owner == null || WIN.owner != Thread.currentThread() || a == null || b == null) return false;
         try {
             if (getter != windowGetter) {   // another getter may answer with other squares: nothing known holds for it
                 windowGetter = getter;
@@ -125,7 +123,7 @@ public final class PairMemo {
 
     /** After the calculations (also when they were skipped, which records nothing). */
     public static void end(Object a, Object b, Object getter, boolean both) {
-        if (owner == null || owner != Thread.currentThread() || a == null || b == null || beganAt == 0) return;
+        if (WIN.owner == null || WIN.owner != Thread.currentThread() || a == null || b == null || beganAt == 0) return;
         long at = beganAt;
         beganAt = 0;
         try {
@@ -209,9 +207,9 @@ public final class PairMemo {
     }
 
     static void reset() {
-        owner = null;
+        WIN.owner = null;
         windowGetter = null;
-        depth = 0;
+        WIN.depth = 0;
         beganAt = 0;
         comparing = false;
         floor = ++seq;

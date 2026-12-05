@@ -50,8 +50,21 @@ public final class RecalcDefer {
     static long held, ranWrite, ranRead, ranEnd;                       // handoffLinkDefer: calls put off, updates run
     private static int described;
 
-    private static volatile Thread owner;
-    private static int depth;
+    private static final OwnerWindow WIN = new OwnerWindow() {
+        @Override protected boolean admit() {
+            boolean hooked = ready();   // devRecalcDeferCheck goes on without them, and the log says it misses points
+            delaying = defer.on && hooked;
+            return guard.on || delaying;
+        }
+        @Override protected void close() {
+            try {
+                if (delaying) { ranEnd += pending.size(); runAll(); }
+                else for (var e : pending.entrySet()) if (differs(e.getKey(), e.getValue())) differEnd++;
+                if (++chunks % 500 == 0 && !delaying) Log.say(line());
+            } catch (Throwable t) { guard.fail(t); }
+            finally { pending.clear(); running = false; delaying = false; }
+        }
+    };
     private static boolean delaying;   // this window puts updates off
     private static final IdentityHashMap<Object, Object> pending = new IdentityHashMap<>();   // square -> its last call's getter
     private static boolean running;    // inside a delayed or repeated update: the hooks stand aside
@@ -82,43 +95,28 @@ public final class RecalcDefer {
 
     public static synchronized void enter() {
         if (!guard.on && !defer.on) return;
-        Thread t = Thread.currentThread();
-        if (owner == null) {
-            boolean hooked = ready();   // devRecalcDeferCheck goes on without them, and the log says it misses points
-            delaying = defer.on && hooked;
-            if (!guard.on && !delaying) return;
-            owner = t;
-            depth = 1;
-        } else if (owner == t) depth++;
+        try { WIN.enterShared(); } catch (Throwable t) { guard.fail(t); }
     }
 
-    public static synchronized void exit() {
-        if (owner != Thread.currentThread() || --depth > 0) return;
-        try {
-            if (delaying) { ranEnd += pending.size(); runAll(); }
-            else for (var e : pending.entrySet()) if (differs(e.getKey(), e.getValue())) differEnd++;
-            if (++chunks % 500 == 0 && !delaying) Log.say(line());
-        } catch (Throwable t) { guard.fail(t); }
-        finally { pending.clear(); running = false; delaying = false; owner = null; }
-    }
+    public static synchronized void exit() { WIN.exitShared(); }
 
     /** At setBlockedGridPointers' start: true puts this call off (the method returns at once). */
     public static boolean hold(Object square, Object getter) {
-        if (owner == null || !delaying || !defer.on || running || owner != Thread.currentThread()) return false;
+        if (WIN.owner == null || !delaying || !defer.on || running || WIN.owner != Thread.currentThread()) return false;
         try { pending.put(square, getter); held++; return true; }
         catch (Throwable t) { defer.fail(t); return false; }
     }
 
     /** devRecalcDeferCheck: setBlockedGridPointers ran for the square. */
     public static void pointed(Object square, Object getter) {
-        if (!guard.on || owner != Thread.currentThread() || running) return;
+        if (!guard.on || WIN.owner != Thread.currentThread() || running) return;
         try { pending.put(square, getter); }
         catch (Throwable t) { guard.fail(t); }
     }
 
     /** At the start of every other method that reads or writes a link: all pending updates are due. */
     public static void flushAll() {
-        if (owner == null || owner != Thread.currentThread() || running || pending.isEmpty()) return;
+        if (WIN.owner == null || WIN.owner != Thread.currentThread() || running || pending.isEmpty()) return;
         if (delaying) { ranRead += pending.size(); runAll(); return; }
         try {
             for (var e : pending.entrySet()) {
@@ -131,7 +129,7 @@ public final class RecalcDefer {
 
     /** A link of the square is about to be written directly: its delayed update has to run first. */
     public static void flush(Object square) {
-        if (owner == null || owner != Thread.currentThread() || running || square == null) return;
+        if (WIN.owner == null || WIN.owner != Thread.currentThread() || running || square == null) return;
         Object getter = pending.remove(square);
         if (getter == null) return;
         if (delaying) { ranWrite++; run(square, getter); return; }
@@ -141,7 +139,7 @@ public final class RecalcDefer {
 
     /** RecalcAllWithNeighbour(square, dir, dz) writes links of both squares: finds the neighbour the way it does. */
     public static void beforeDirectWrite(IsoGridSquare square, IsoDirections dir, int dz) {
-        if (owner == null || owner != Thread.currentThread() || running || square == null) return;
+        if (WIN.owner == null || WIN.owner != Thread.currentThread() || running || square == null) return;
         try {
             IsoCell cell = IsoWorld.instance.currentCell;
             IsoGridSquare other = dz == 0 ? square.getAdjacentSquare(dir)
@@ -192,8 +190,8 @@ public final class RecalcDefer {
 
     static void reset() {
         pending.clear();
-        owner = null;
-        depth = 0;
+        WIN.owner = null;
+        WIN.depth = 0;
         running = false;
         delaying = false;
         described = 0;
