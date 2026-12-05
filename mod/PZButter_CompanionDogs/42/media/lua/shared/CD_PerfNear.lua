@@ -126,25 +126,27 @@ local function walk(b, n)
     return b.dx > R, used
 end
 
+local buildCount = 0   -- #builds, kept by hand: Kahlua has no cheap "#" for hash tables
+
+local function clearBuild(dog)
+    if builds[dog] ~= nil then buildCount = buildCount - 1 end
+    builds[dog] = nil
+end
+
 local function finish(dog, b)
     b.at = getTimestampMs()
     snapshots[dog] = b
-    builds[dog] = nil
+    clearBuild(dog)
     safetyLast[dog] = b.at
 end
 
 local function forget(dog)
-    safetyLast[dog], snapshots[dog], builds[dog], recent[dog], lastQuery[dog] = nil, nil, nil, nil, nil
+    safetyLast[dog], snapshots[dog], recent[dog], lastQuery[dog] = nil, nil, nil, nil
+    clearBuild(dog)
     if type(cdWatch) == "function" then pcall(cdWatch, dog, false) end
 end
 
 local stepCount = 0
-
--- Kahlua has no global next()
-local function isEmpty(t)
-    for _ in pairs(t) do return false end
-    return true
-end
 
 --- Advances the sliced walks, sharing SLICE_BUDGET squares fairly between dogs, and
 --- every 600 ticks forgets dogs nobody asked about for FORGET_MS.
@@ -158,7 +160,7 @@ function M.step()
         end
         for i = 1, #gone do forget(gone[i]) end
     end
-    if isEmpty(builds) then return end
+    if buildCount == 0 then return end
     local budget = SLICE_BUDGET
     while budget > 0 do
         local dogs = {}
@@ -212,7 +214,7 @@ local function source(dog, cat, cx, cy, z, R)
         local age = now - s.at
         if age <= FRESH_MS[cat] then return s end
         if age <= STALE_MAX_MS then
-            if not builds[dog] then builds[dog] = newBox(cx, cy, z, boxR, want) end
+            if not builds[dog] then buildCount = buildCount + 1; builds[dog] = newBox(cx, cy, z, boxR, want) end
             return s
         end
     end
@@ -220,7 +222,7 @@ local function source(dog, cat, cx, cy, z, R)
     local b = newBox(cx, cy, z, R, { [cat] = true })
     walk(b, (2 * R + 1) * (2 * R + 1))
     finish(dog, b)
-    if not builds[dog] then builds[dog] = newBox(cx, cy, z, boxR, want) end
+    if not builds[dog] then buildCount = buildCount + 1; builds[dog] = newBox(cx, cy, z, boxR, want) end
     return b
 end
 

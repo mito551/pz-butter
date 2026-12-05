@@ -33,7 +33,9 @@ local function makeEnv(opts)
     end,
   })
   -- OnTick is a separate event that never fires here: only OnTickEvenPaused advances frames
-  env.Events = { OnTickEvenPaused = pausedEv, OnTick = { Add = function() end, Remove = function() end } }
+  -- OnTick is a separate event that never fires here: only OnTickEvenPaused advances frames
+  env.Events = { OnTickEvenPaused = pausedEv, OnGameStart = { Add = function(fn) fn() end },
+                 OnTick = { Add = function() end, Remove = function() end } }
   env.onTickEvenPaused = function() pausedEv() end
 
   env.getModInfoByID = function() return nil end

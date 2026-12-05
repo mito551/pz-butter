@@ -204,8 +204,12 @@ if cfg.dataMemo ~= false then
     local keyOf, keyFrame = {}, {}       -- player -> owner key, frame it was computed
     local PRUNE_FRAMES = 600
 
-    Events.OnTickEvenPaused.Add(function()
-        if frame == 0 then memoOn = not isClient() end
+    -- register only off the client: the handler's cost is the per-tick dispatch, and
+    -- memoOn is always false on a client anyway.
+    Events.OnGameStart.Add(function()
+        if isClient() then memoOn = false; return end
+        Events.OnTickEvenPaused.Add(function()
+            if frame == 0 then memoOn = not isClient() end
         frame = frame + 1
         if frame % PRUNE_FRAMES == 0 then
             for a, f in pairs(dataFrame) do
@@ -215,6 +219,7 @@ if cfg.dataMemo ~= false then
                 if frame - f > PRUNE_FRAMES then keyFrame[pl], keyOf[pl] = nil, nil end
             end
         end
+    end)
     end)
 
     function CD.data(animal)

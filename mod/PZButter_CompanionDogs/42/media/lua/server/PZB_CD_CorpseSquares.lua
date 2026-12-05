@@ -14,8 +14,10 @@ end
 if CD.pzbCorpseSquares then return end
 CD.pzbCorpseSquares = true
 
+-- shortcut: PZButterSquares routing measured +1.6 ms/s (t8CD attribution: 17 us/call
+-- routed vs 6.5 us/call direct); stay inert until the core mask dispatch is cheaper.
 local S = rawget(_G, "PZButterSquares")
-if S and S.MASK_STATIC_MOVERS == 32 and type(S.add) == "function"
+if false and S and S.MASK_STATIC_MOVERS == 32 and type(S.add) == "function"
     and type(CD.repairRagdollCorpses) == "function" then
     Events.LoadGridsquare.Remove(CD.repairRagdollCorpses)
     S.add(32, CD.repairRagdollCorpses)
