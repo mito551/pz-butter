@@ -26,6 +26,15 @@ public final class Threads {
         assert PresentLog.renderThread == null || render() : who + " off the render thread";
     }
 
+    /** A fixed daemon pool whose threads carry the PZ Butter name and the given priority. */
+    static java.util.concurrent.ExecutorService daemonPool(int n, String name, int priority) {
+        return java.util.concurrent.Executors.newFixedThreadPool(Math.max(1, n), r -> {
+            Thread t = daemon(r, name);
+            t.setPriority(priority);
+            return t;
+        });
+    }
+
     /** A new, unstarted daemon thread (Plan 38 T10): the one way PZ Butter makes its background threads. Same argument order as Thread's. */
     static Thread daemon(Runnable r, String name) {
         Thread t = new Thread(r, name);

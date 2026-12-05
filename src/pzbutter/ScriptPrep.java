@@ -19,7 +19,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 /**
  * scriptParserParallel (with scriptParserFast), Plan 33 I5 beat: as soon as ScriptManager.loadScripts has its file list, a few threads read every file and do
@@ -53,10 +52,7 @@ public final class ScriptPrep {
     static ExecutorService begin(List<Path> paths, int threads) {
         stop();
         used = 0;
-        ExecutorService p = Executors.newFixedThreadPool(threads, r -> {
-            Thread t = Threads.daemon(r, "pzb-script-prep");
-            return t;
-        });
+        ExecutorService p = Threads.daemonPool(threads, "pzb-script-prep", Thread.NORM_PRIORITY);
         pool = p;
         for (Path path : paths) p.execute(() -> prepare(path, p));
         p.shutdown();

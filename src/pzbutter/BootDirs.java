@@ -16,7 +16,6 @@ import java.util.TreeMap;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -74,11 +73,7 @@ public final class BootDirs {
     public static void start(List<File> rootDirs, int threads) {
         end(null);
         TreeMap<String, CompletableFuture<Table>> idx = new TreeMap<>();
-        ExecutorService ex = Executors.newFixedThreadPool(Math.max(1, threads), r -> {
-            Thread t = Threads.daemon(r, "PZButter bootDirs");
-            t.setPriority(Thread.MIN_PRIORITY);
-            return t;
-        });
+        ExecutorService ex = Threads.daemonPool(threads, "PZButter bootDirs", Thread.MIN_PRIORITY);
         answers.set(0); verified.set(0); differ.set(0);
         for (File r : rootDirs) {
             String p = abs(r);

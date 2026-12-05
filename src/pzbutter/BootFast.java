@@ -199,7 +199,7 @@ public final class BootFast {
         synchronized (PRE) {
             if (prePool == null) {
                 int n = Math.max(1, Runtime.getRuntime().availableProcessors() - 2);
-                prePool = java.util.concurrent.Executors.newFixedThreadPool(n, r -> { Thread t = new Thread(r, "PZButter-lua-precompile"); t.setDaemon(true); t.setPriority(Math.max(Thread.MIN_PRIORITY, Thread.NORM_PRIORITY - 1)); return t; });
+                prePool = Threads.daemonPool(n, "PZButter-lua-precompile", Math.max(Thread.MIN_PRIORITY, Thread.NORM_PRIORITY - 1));
             }
         }
         for (java.io.File f : files) {

@@ -17,7 +17,6 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 
@@ -159,10 +158,7 @@ public final class ZbsKeys {
     /** Starts every author's fetch, at most POOL at a time; a fresh cache entry is not fetched. */
     static void prefetch(Collection<Object> sids) {
         if (!par.on || sids.isEmpty()) return;
-        ExecutorService ex = Executors.newFixedThreadPool(Math.min(POOL, sids.size()), r -> {
-            Thread t = Threads.daemon(r, "PZButter zbsFetch");
-            return t;
-        });
+        ExecutorService ex = Threads.daemonPool(Math.min(POOL, sids.size()), "PZButter zbsFetch", Thread.NORM_PRIORITY);
         for (Object sid : sids) {
             String k = sid.toString();
             if (fresh(k) != null) continue;
