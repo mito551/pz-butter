@@ -12,33 +12,25 @@ import java.lang.classfile.instruction.ConstantInstruction;
 import java.lang.constant.ClassDesc;
 import java.lang.constant.ConstantDescs;
 import java.lang.constant.MethodTypeDesc;
-import java.lang.instrument.ClassFileTransformer;
-import java.security.ProtectionDomain;
 
 /** Rewrites the two bipush 16 in-flight limits in FileSystemImpl.updateAsyncTransactions to FileKnobs.inflight(); nothing else changes. */
-final class FileTransform implements ClassFileTransformer {
+final class FileTransform extends ClassTransformer {
     private static final ClassDesc FILEKNOBS = ClassDesc.of("pzbutter.FileKnobs");
     private static final MethodTypeDesc INFLIGHT = MethodTypeDesc.of(ConstantDescs.CD_int);
 
     static volatile boolean transformState = false;
     static volatile String transformReason = "";
 
-    FileTransform() {}
+    FileTransform() { super("zombie/fileSystem/FileSystemImpl", "fileTransform"); }
 
-    @Override public byte[] transform(Module module, ClassLoader loader, String className, Class<?> redefining, ProtectionDomain pd, byte[] bytes) {
-        try {
-            if (className == null || !className.equals("zombie/fileSystem/FileSystemImpl")) return null;
-            byte[] out = transform(bytes, loader == null ? ClassLoader.getSystemClassLoader() : loader);
-            if (out == null) { transformState = false; transformReason = "updateAsyncTransactions not found"; }
-            else { transformState = true; transformReason = ""; }
-            Log.say("fileTransform: FileSystemImpl " + (out != null ? "rewritten" : "untouched: " + transformReason) + (redefining != null ? " (retransform)" : " (load)"));
-            return out;
-        } catch (Throwable t) {
-            transformState = false;
-            transformReason = String.valueOf(t);
-            try { Log.say("fileTransform " + t); } catch (Throwable ignored) {}
-            return null;
-        }
+    @Override byte[] rewrite(byte[] bytes, ClassLoader loader) { return transform(bytes, loader); }
+
+    @Override void state(boolean ok, String reason) { transformState = ok; transformReason = reason; }
+
+    @Override String notFound() { return "updateAsyncTransactions not found"; }
+
+    @Override String successLine(byte[] out, Class<?> redefining) {
+        return "fileTransform: FileSystemImpl " + (out != null ? "rewritten" : "untouched: " + transformReason) + (redefining != null ? " (retransform)" : " (load)");
     }
 
     /** The bipush 16 sites in the method (stock 42.21: 7 = Math.min(inProgress.size(), 16), 288 = 16 - inProgress.size()). */
