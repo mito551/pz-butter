@@ -267,9 +267,18 @@ final class Rewrites {
         ALL.add(new R("lightingReadParallel", LightRead.CELL, false, LightRead::rewriteLoop));
     }
 
+    /** Rewrites keyed by class name so each transformed class pays a map lookup, not a scan of ALL (207 entries). */
+    private static final Map<String, List<R>> BY_CLASS = byClass();
+
+    private static Map<String, List<R>> byClass() {
+        Map<String, List<R>> m = new java.util.HashMap<>();
+        for (R r : ALL) m.computeIfAbsent(r.cls(), k -> new ArrayList<>(2)).add(r);
+        for (Map.Entry<String, List<R>> e : m.entrySet()) e.setValue(List.copyOf(e.getValue()));
+        return java.util.Map.copyOf(m);
+    }
+
     static List<R> forClass(String cls) {
-        List<R> out = new ArrayList<>(2);
-        for (R r : ALL) if (r.cls().equals(cls)) out.add(r);
-        return out;
+        List<R> out = BY_CLASS.get(cls);
+        return out == null ? List.of() : out;
     }
 }
