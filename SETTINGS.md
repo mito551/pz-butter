@@ -629,9 +629,6 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `modCompat` | tradeoff | `off` | line | other Java mods that patch a game method PZ Butter replaces, or replace one PZ Butter patches. off; report (list them at start); auto (also switch those PZ Butter features off). |
 | `windSwayAutoTreeDetail` | speedup | `true` | overrides | auto-tune WindSway tree detail from PZ Butter's GPU timer (PZButter_WindSway WS-2). |
 | `ltpeVirtualInsertion` | speedup | `false` | overrides | LTPE-3 core variant inserts oats into parsed distribution data instead of mutating the Lua tables. Off by default; mutually exclusive with the LTPE fix mods in practice. |
-| `smoothDamnLib` | tradeoff | `true` | overrides | Butter Smooth Mods keeps a square index for damnlib's spawn check (needs PZButter_Mods and damnlib). |
-| `smoothKi5` | tradeoff | `true` | overrides | Butter Smooth Mods runs the KI5 vehicle mods' per-frame handlers from one dispatcher (needs PZButter_Mods and damnlib). |
-| `smoothTsarsLib` | tradeoff | `false` | overrides | Butter Smooth Mods removes tsarslib's per-tick poll outside multiplayer (needs PZButter_Mods and tsarslib). Off until a measured gain; an enabled PZButter_TsarsLib turns it on. |
 
 ### Logs and diagnostics
 
@@ -712,8 +709,6 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `devActionEvalCheck` | dev | `false` | overrides | diagnostic for actionEvalParallel; the game thread evaluates every queued zombie's transitions as stock as well and the results are compared (differences are counted in the log). Off by default. |
 | `devWind` | dev | `off` | overrides | wind applied once at settle start (off = nothing; calm = wind intensity 0 held by the admin override; windy = intensity 0.5) (needs devScene). |
 | `devTeleport` | dev | `off` | overrides | the player is moved once at settle start to x,y,z world coordinates (off = nothing; for example 10600,9400,0) (needs devScene). |
-| `devWovenDump` | dev | `false` | overrides | trial (Plan 33 I3); at the first frame, saves the final bytes of the classes ZombieBuddy and PZ Butter change into Zomboid/pzbutter/woven/woven.jar. |
-| `devWovenUse` | dev | `false` | overrides | trial; with woven.jar first on the class path (tools/woven_trial.py), those classes load from it and are not woven again. A jar that is out of date, or one this key did not ask for, stops the start. |
 | `devTexCompressGpuCheck` | dev | `false` | overrides | with texCompressGpu, the first 32 levels are read back and compared with the worker encoder's blocks; the first difference switches the GPU encoder off and logs where. Diagnostic. |
 | `devCompositeCensus` | dev | `false` | overrides | diagnostic, changes nothing: counts how often a zombie clothing texture blend repeats an earlier one exactly, and how many hold a random value, in the log. |
 <!-- keys:end -->

@@ -202,7 +202,7 @@ public final class ArchTest {
             "serverPathfinding", "serverSqliteAsyncSave")), "Side SERVER");
         check(Side.bothKeys().equals(java.util.Set.of("enabled", "frameLog", "modCompat", "loaderCpuFixes", "scriptParserFast",
             "modWatchAsync", "handlerCensus", "patchTable", "squareDefer",
-            "squareDeferOnFoot", "squareDeferTiming", "luaFastGlobals", "luaPrecompile", "smoothDamnLib", "roomSquareIndex",
+            "squareDeferOnFoot", "squareDeferTiming", "luaFastGlobals", "luaPrecompile", "roomSquareIndex",
             "overrides", "frameFeatures", "systemFeatures", "bootFeatures", "luaFeatures", "uiFeatures", "renderFeatures", "entitiesFeatures", "soundFeatures", "worldFeatures", "engineFeatures", "serverFeatures", "modsFeatures")), "Side BOTH");
     }
 

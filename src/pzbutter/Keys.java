@@ -537,11 +537,6 @@ roomSquareIndex BOOT SPEEDUP
 logoSkip BOOT TRADEOFF
 bootProgress BOOT TRADEOFF needs=bootPump
 textureCap BOOT SPEEDUP 0 8192
-devWovenDump DEV DEV
-devWovenUse DEV DEV
-smoothDamnLib MODS TRADEOFF needs=modsFeatures
-smoothKi5 MODS TRADEOFF needs=modsFeatures
-smoothTsarsLib MODS TRADEOFF needs=modsFeatures
 gpuPstateFeed SYSTEM TRADEOFF needs=gpuPstateCtx
 reflexBoostAdaptive FRAME TRADEOFF needs=reflexBoost
 luaJavaFastStubs LUA SPEEDUP needs=luaJavaFastNumbers
@@ -1116,11 +1111,6 @@ vehicleZoneKey SERVER SPEEDUP
         r.key("logoSkip", FLAG, "true", CLIENT, false, "logoSkip: the studio logo and attribution screens at game start are skipped.");
         r.key("bootProgress", FLAG, "false", CLIENT, false, "bootProgress: with bootPump, the window shows a progress line (mods, scripts and Lua files loaded) while the game boots instead of staying blank; at most ten frames a second.");
         r.key("textureCap", NUM, "0", CLIENT, false, "textureCap: textures the game limits by its texture size option (items, clothing, vehicles) are scaled down to at most this many pixels on a side, also below the option's lowest value of 256 (0 = off; try 128). Tile packs are not affected. Less video memory and load time for less texture detail.");
-        r.key("devWovenDump", FLAG, "false", CLIENT, false, "devWovenDump: trial (Plan 33 I3); at the first frame, saves the final bytes of the classes ZombieBuddy and PZ Butter change into Zomboid/pzbutter/woven/woven.jar.");
-        r.key("devWovenUse", FLAG, "false", CLIENT, false, "devWovenUse: trial; with woven.jar first on the class path (tools/woven_trial.py), those classes load from it and are not woven again. A jar that is out of date, or one this key did not ask for, stops the start.");
-        r.key("smoothDamnLib", FLAG, "true", BOTH, false, "smoothDamnLib: Butter Smooth Mods keeps a square index for damnlib's spawn check (needs PZButter_Mods and damnlib).");
-        r.key("smoothKi5", FLAG, "true", CLIENT, false, "smoothKi5: Butter Smooth Mods runs the KI5 vehicle mods' per-frame handlers from one dispatcher (needs PZButter_Mods and damnlib).");
-        r.key("smoothTsarsLib", FLAG, "false", CLIENT, false, "smoothTsarsLib: Butter Smooth Mods removes tsarslib's per-tick poll outside multiplayer (needs PZButter_Mods and tsarslib). Off until a measured gain; an enabled PZButter_TsarsLib turns it on.");
         r.key("gpuPstateFeed", FLAG, "false", CLIENT, false, "gpuPstateFeed: with gpuPstateCtx, a feed-forward rung choice: GPU ms is fitted online from the frame's draw and bake counts (recursive least squares on the GPU timer's samples) and the rung goes up as soon as the predicted load of the frame just issued passes 85 % of the frame interval, without waiting for the second's p90. Needs a frame cap. Off by default.");
         r.key("reflexBoostAdaptive", FLAG, "false", CLIENT, false, "reflexBoostAdaptive: with reflexBoost, hold prefer-maximum-performance only while the GPU frame time is above 70 % of the frame interval and release it after 2 s under 50 %, so a menu, a pause or a light scene does not pin the clock. Needs a frame cap. Off by default.");
         r.key("luaJavaFastStubs", FLAG, "false", CLIENT, false, "luaJavaFastStubs: with luaJavaFastNumbers, a hidden class per exposed Java method reads the Lua arguments straight off the stack, unboxes numbers into primitive parameters and calls the method directly so the JIT can inline it. Only public methods of public classes; anything stock would convert or reject runs stock. Off by default.");
