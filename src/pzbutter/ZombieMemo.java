@@ -80,7 +80,7 @@ public final class ZombieMemo {
                 byte[] b;
                 try (var in = ClassLoader.getSystemResourceAsStream(n + ".class")) { if (in == null) return false; b = in.readAllBytes(); }
                 var m = java.lang.classfile.ClassFile.of().parse(b);
-                var mm = m.methods().stream().filter(x -> x.methodName().equalsString("renderlast") && x.methodType().equalsString("()V")).findFirst().orElse(null);
+                var mm = Rewrites.method(m, "renderlast", "()V");
                 if (mm != null) {
                     var code = mm.code().orElse(null);
                     if (code == null) return false;

@@ -23,7 +23,7 @@ final class StateLevels {
         ClassModel m = ClassFile.of().parse(classFile);
         if (!m.thisClass().asInternalName().equals(OWNER)) return null;
         if (m.fields().stream().filter(x -> x.fieldName().equalsString("currentState") || x.fieldName().equalsString("subStates")).count() != 2) return null;
-        var method = m.methods().stream().filter(x -> x.methodName().equalsString("getMinimumSimulationLevel") && x.methodType().equalsString(GET)).findFirst().orElse(null);
+        var method = Rewrites.method(m, "getMinimumSimulationLevel", GET);
         // already rewritten (or another shape): stock walks the substates through an iterator
         if (method == null || method.code().isEmpty() || method.code().get().elementList().stream().noneMatch(e ->
                 e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.name().equalsString("iterator"))) return null;

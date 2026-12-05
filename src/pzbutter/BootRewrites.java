@@ -330,7 +330,7 @@ final class BootRewrites {
     static byte[] blackFrame(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
         if (!m.thisClass().asInternalName().equals(GLS)) return null;
-        var rm = m.methods().stream().filter(x -> x.methodName().equalsString("render") && x.methodType().equalsString("()V")).findFirst().orElse(null);
+        var rm = Rewrites.method(m, "render", "()V");
         if (rm == null || rm.code().isEmpty()) return null;
         int fboSlot = -1;
         {

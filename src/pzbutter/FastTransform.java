@@ -194,7 +194,7 @@ final class FastTransform implements ClassFileTransformer {
     static byte[] profiler(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
         if (!m.thisClass().asInternalName().equals(PROFILER)) return null;
-        var mm = m.methods().stream().filter(x -> x.methodName().equalsString("getInstance") && x.methodType().equalsString("()Lzombie/GameProfiler;")).findFirst().orElse(null);
+        var mm = Rewrites.method(m, "getInstance", "()Lzombie/GameProfiler;");
         if (mm == null || mm.code().isEmpty()) return null;
         long calls = mm.code().get().elementList().stream().filter(FastTransform::isThreadLocalGet).count();
         if (calls != 1) return null;
@@ -237,7 +237,7 @@ final class FastTransform implements ClassFileTransformer {
         ClassModel m = ClassFile.of().parse(classFile);
         if (!m.thisClass().asInternalName().equals(PUDDLE)) return null;
         String desc = "(ILzombie/iso/IsoPuddlesGeometry;Lzombie/tileDepth/TileSeamManager$Tiles;)V";
-        var mm = m.methods().stream().filter(x -> x.methodName().equalsString("addSquare") && x.methodType().equalsString(desc)).findFirst().orElse(null);
+        var mm = Rewrites.method(m, "addSquare", desc);
         if (mm == null || mm.code().isEmpty()) return null;
         java.util.List<CodeElement> els = mm.code().get().elementList();
         int square = -1, chunk = -1, squareField = -1, chunkField = -1;
@@ -304,7 +304,7 @@ final class FastTransform implements ClassFileTransformer {
         ClassModel m = ClassFile.of().parse(classFile);
         if (!m.thisClass().asInternalName().equals(ANIM) || m.fields().stream().anyMatch(f -> f.fieldName().equalsString("pzb$pending"))) return null;
         if (m.methods().stream().noneMatch(x -> x.methodName().equalsString("updateAnimation_StandardAnimation") && x.methodType().equalsString("(F)V"))) return null;
-        MethodModel internal = m.methods().stream().filter(x -> x.methodName().equalsString("updateInternal") && x.methodType().equalsString("(F)V")).findFirst().orElse(null);
+        MethodModel internal = Rewrites.method(m, "updateInternal", "(F)V");
         if (internal == null || internal.code().isEmpty()) return null;
         long calls = internal.code().get().elementList().stream().filter(FastTransform::isBoneCall).count();
         if (calls != 1) return null;

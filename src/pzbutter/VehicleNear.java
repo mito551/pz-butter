@@ -156,8 +156,7 @@ public final class VehicleNear {
     static byte[] rewrite(byte[] classFile, ClassLoader loader) {
         var m = ClassFile.of().parse(classFile);
         if (!m.thisClass().asInternalName().equals(ZombieRewrites.ZOMBIE)) return null;
-        var method = m.methods().stream().filter(x -> x.methodName().equalsString("isVehicleBetween") && x.methodType().equalsString("(FFF)Z"))
-            .findFirst().orElse(null);
+        var method = Rewrites.method(m, "isVehicleBetween", "(FFF)Z");
         if (method == null || method.code().isEmpty()) return null;
         var real = method.code().get().elementList().stream().filter(e -> e instanceof java.lang.classfile.Instruction).toList();
         int calls = 0;

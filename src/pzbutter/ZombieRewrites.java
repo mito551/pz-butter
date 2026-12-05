@@ -53,7 +53,7 @@ final class ZombieRewrites {
         ClassModel m = java.lang.classfile.ClassFile.of().parse(classFile);
         if (!m.thisClass().asInternalName().equals(WSM)) return null;
         String desc = "(Ljava/lang/Object;IIIIIFFZZZZS)Lzombie/WorldSoundManager$WorldSound;";
-        var mm = m.methods().stream().filter(x -> x.methodName().equalsString("addSound") && x.methodType().equalsString(desc)).findFirst().orElse(null);
+        var mm = Rewrites.method(m, "addSound", desc);
         if (mm == null || mm.code().isEmpty()) return null;
         var ins = mm.code().get().elementList().stream().filter(e -> e instanceof java.lang.classfile.Instruction).toList();
         int g = -1;
@@ -117,7 +117,7 @@ final class ZombieRewrites {
     static byte[] emitterParams(byte[] classFile, ClassLoader loader) {
         ClassModel m = java.lang.classfile.ClassFile.of().parse(classFile);
         if (!m.thisClass().asInternalName().equals("zombie/characters/IsoGameCharacter")) return null;
-        var mm = m.methods().stream().filter(x -> x.methodName().equalsString("updateEmitter") && x.methodType().equalsString("()V")).findFirst().orElse(null);
+        var mm = Rewrites.method(m, "updateEmitter", "()V");
         if (mm == null || mm.code().isEmpty() || mm.code().get().elementList().stream().filter(ZombieRewrites::isParamUpdate).count() != 1) return null;
         ClassDesc list = ClassDesc.of("zombie.audio.FMODParameterList"), chr = ClassDesc.of("zombie.characters.IsoGameCharacter");
         CodeTransform ct = (cb, e) -> {
@@ -132,7 +132,7 @@ final class ZombieRewrites {
     static byte[] renderLast(byte[] classFile, ClassLoader loader) {
         ClassModel m = java.lang.classfile.ClassFile.of().parse(classFile);
         if (!m.thisClass().asInternalName().equals("zombie/characters/IsoGameCharacter")) return null;
-        var mm = m.methods().stream().filter(x -> x.methodName().equalsString("renderlast") && x.methodType().equalsString("()V")).findFirst().orElse(null);
+        var mm = Rewrites.method(m, "renderlast", "()V");
         if (mm == null || mm.code().isEmpty()) return null;
         var els = mm.code().get().elementList();
         int sites = 0;
@@ -334,8 +334,7 @@ final class ZombieRewrites {
     static byte[] spotFast(byte[] classFile, ClassLoader loader) {
         ClassModel m = java.lang.classfile.ClassFile.of().parse(classFile);
         if (!m.thisClass().asInternalName().equals(ZOMBIE)) return null;
-        var mm = m.methods().stream().filter(x -> x.methodName().equalsString("spottedNew")
-            && x.methodType().equalsString("(Lzombie/iso/IsoMovingObject;Z)V")).findFirst().orElse(null);
+        var mm = Rewrites.method(m, "spottedNew", "(Lzombie/iso/IsoMovingObject;Z)V");
         if (mm == null || mm.code().isEmpty()) return null;
         var el = mm.code().get().elementList();
         int n = el.size();
@@ -438,7 +437,7 @@ final class ZombieRewrites {
         String d = "(Lzombie/statistics/StatisticType;Lzombie/statistics/StatisticCategory;Ljava/lang/String;F)V";
         java.util.function.Predicate<java.lang.classfile.CodeElement> inc = e -> e instanceof InvokeInstruction i && i.opcode() == java.lang.classfile.Opcode.INVOKEVIRTUAL
             && i.owner().asInternalName().equals("zombie/statistics/StatisticsManager") && i.name().equalsString("incrementStatistic") && i.type().equalsString(d);
-        var mm = m.methods().stream().filter(x -> x.methodName().equalsString("updateMovementStatistics") && x.methodType().equalsString("()V")).findFirst().orElse(null);
+        var mm = Rewrites.method(m, "updateMovementStatistics", "()V");
         if (mm == null || mm.code().isEmpty() || mm.code().get().elementList().stream().noneMatch(inc)) return null;
         ClassDesc mgr = ClassDesc.of("zombie.statistics.StatisticsManager"), ty = ClassDesc.of("zombie.statistics.StatisticType"),
             ca = ClassDesc.of("zombie.statistics.StatisticCategory");
@@ -459,8 +458,8 @@ final class ZombieRewrites {
         ClassModel m = java.lang.classfile.ClassFile.of().parse(classFile);
         String chr = "zombie/characters/IsoGameCharacter";
         if (!m.thisClass().asInternalName().equals(chr)) return null;
-        var near = m.methods().stream().filter(x -> x.methodName().equalsString("getNearVehicle") && x.methodType().equalsString("()Lzombie/vehicles/BaseVehicle;")).findFirst().orElse(null);
-        var siren = m.methods().stream().filter(x -> x.methodName().equalsString("isNearSirenVehicle") && x.methodType().equalsString("()Z")).findFirst().orElse(null);
+        var near = Rewrites.method(m, "getNearVehicle", "()Lzombie/vehicles/BaseVehicle;");
+        var siren = Rewrites.method(m, "isNearSirenVehicle", "()Z");
         if (near == null || siren == null || near.code().isEmpty() || siren.code().isEmpty()) return null;
         boolean done = near.code().get().elementList().stream().anyMatch(e -> e instanceof InvokeInstruction i && i.name().equalsString("nearVehicleEmpty"));
         if (done) return null;
@@ -509,7 +508,7 @@ final class ZombieRewrites {
     static byte[] vehicleCull(byte[] classFile, ClassLoader loader) {
         ClassModel m = java.lang.classfile.ClassFile.of().parse(classFile);
         if (!m.thisClass().asInternalName().equals(ZOMBIE)) return null;
-        var mm = m.methods().stream().filter(x -> x.methodName().equalsString("isVehicleBetween") && x.methodType().equalsString("(FFF)Z")).findFirst().orElse(null);
+        var mm = Rewrites.method(m, "isVehicleBetween", "(FFF)Z");
         if (mm == null || mm.code().isEmpty()) return null;
         var el = mm.code().get().elementList();
         int store = -1;
@@ -599,8 +598,7 @@ final class ZombieRewrites {
     static byte[] handleMemo(byte[] classFile, ClassLoader loader) {
         ClassModel m = java.lang.classfile.ClassFile.of().parse(classFile);
         if (!m.thisClass().asInternalName().equals(HANDLEPOOL)) return null;
-        var mm = m.methods().stream().filter(x -> x.methodName().equalsString("getOrCreate")
-            && x.methodType().equalsString("(Ljava/lang/String;)Lzombie/core/skinnedmodel/advancedanimation/AnimationVariableHandle;")).findFirst().orElse(null);
+        var mm = Rewrites.method(m, "getOrCreate", "(Ljava/lang/String;)Lzombie/core/skinnedmodel/advancedanimation/AnimationVariableHandle;");
         if (mm == null || mm.code().isEmpty()) return null;
         if (mm.code().get().elementList().stream().filter(e -> e instanceof java.lang.classfile.instruction.ReturnInstruction r && r.opcode() == java.lang.classfile.Opcode.ARETURN).count() != 1) return null;
         ClassDesc memo = ClassDesc.of("pzbutter.ZombieMemo"), h = ClassDesc.of("zombie.core.skinnedmodel.advancedanimation.AnimationVariableHandle");
@@ -720,7 +718,7 @@ final class ZombieRewrites {
         ClassModel m = java.lang.classfile.ClassFile.of().parse(classFile);
         if (!m.thisClass().asInternalName().equals("zombie/core/properties/PropertyContainer")) return null;
         if (m.methods().stream().noneMatch(x -> x.methodName().equalsString("lambda$initSurface$0") && x.methodType().equalsString("(SS)Z"))) return null;
-        var mm = m.methods().stream().filter(x -> x.methodName().equalsString("initSurface") && x.methodType().equalsString("()V")).findFirst().orElse(null);
+        var mm = Rewrites.method(m, "initSurface", "()V");
         if (mm == null || mm.code().isEmpty()) return null;
         var el = mm.code().get().elementList();
         if (el.stream().filter(e -> e instanceof java.lang.classfile.instruction.InvokeDynamicInstruction).count() != 1
@@ -752,7 +750,7 @@ final class ZombieRewrites {
     static byte[] chunkExtents(byte[] classFile, ClassLoader loader) {
         ClassModel m = java.lang.classfile.ClassFile.of().parse(classFile);
         if (!m.thisClass().asInternalName().equals("zombie/iso/IsoChunkMap")) return null;
-        var mm = m.methods().stream().filter(x -> x.methodName().equalsString("calculateZExtentsForChunkMap") && x.methodType().equalsString("()V")).findFirst().orElse(null);
+        var mm = Rewrites.method(m, "calculateZExtentsForChunkMap", "()V");
         if (mm == null || mm.code().isEmpty()) return null;
         java.util.function.Predicate<java.lang.classfile.CodeElement> arr = e -> e instanceof java.lang.classfile.instruction.FieldInstruction f && f.opcode() == java.lang.classfile.Opcode.GETFIELD
             && f.name().equalsString("chunksSwapA");
@@ -780,7 +778,7 @@ final class ZombieRewrites {
         ClassModel m = java.lang.classfile.ClassFile.of().parse(classFile);
         if (!m.thisClass().asInternalName().equals("zombie/iso/IsoChunkMap")) return null;
         String desc = "(III)Lzombie/iso/IsoGridSquare;";
-        var mm = m.methods().stream().filter(x -> x.methodName().equalsString("getGridSquareDirect") && x.methodType().equalsString(desc)).findFirst().orElse(null);
+        var mm = Rewrites.method(m, "getGridSquareDirect", desc);
         if (mm == null || mm.code().isEmpty()) return null;
         var calls = mm.code().get().elementList().stream().filter(e -> e instanceof InvokeInstruction)
             .map(e -> ((InvokeInstruction) e).name().stringValue()).toList();
@@ -825,7 +823,7 @@ final class ZombieRewrites {
         if (!m.thisClass().asInternalName().equals("zombie/iso/IsoMovingObject")) return null;
         java.util.function.Predicate<java.lang.classfile.CodeElement> blocked = e -> e instanceof InvokeInstruction i && i.opcode() == java.lang.classfile.Opcode.INVOKEVIRTUAL
             && i.owner().asInternalName().equals("zombie/iso/IsoGridSquare") && i.name().equalsString("isBlockedTo") && i.type().equalsString("(Lzombie/iso/IsoGridSquare;)Z");
-        var mm = m.methods().stream().filter(x -> x.methodName().equalsString("separate") && x.methodType().equalsString("()V")).findFirst().orElse(null);
+        var mm = Rewrites.method(m, "separate", "()V");
         if (mm == null || mm.code().isEmpty() || mm.code().get().elementList().stream().filter(blocked).count() != 1) return null;
         ClassDesc sq = ClassDesc.of("zombie.iso.IsoGridSquare");
         CodeTransform ct = (cb, e) -> {
@@ -848,7 +846,7 @@ final class ZombieRewrites {
             e instanceof InvokeInstruction i && i.opcode() == java.lang.classfile.Opcode.INVOKEVIRTUAL && i.owner().asInternalName().equals("zombie/iso/IsoGridSquare")
                 && i.name().equalsString(n) && i.type().equalsString("(I)Z");
         var could = call.apply("isCouldSee"); var get = call.apply("getCanSee"); var is = call.apply("isCanSee");
-        var mm = m.methods().stream().filter(x -> x.methodName().equalsString("updateLOS") && x.methodType().equalsString("()V")).findFirst().orElse(null);
+        var mm = Rewrites.method(m, "updateLOS", "()V");
         if (mm == null || mm.code().isEmpty()) return null;
         var els = mm.code().get().elementList();
         if (els.stream().filter(could).count() != 1 || els.stream().filter(get).count() != 1 || els.stream().filter(is).count() != 1) return null;

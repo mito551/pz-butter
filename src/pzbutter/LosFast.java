@@ -84,7 +84,7 @@ public final class LosFast {
     static byte[] list(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
         if (!m.thisClass().asInternalName().equals(PLAYER)) return null;
-        var method = m.methods().stream().filter(x -> x.methodName().equalsString("updateLOS") && x.methodType().equalsString("()V")).findFirst().orElse(null);
+        var method = Rewrites.method(m, "updateLOS", "()V");
         if (method == null || method.code().isEmpty()) return null;
         var real = method.code().get().elementList().stream().filter(e -> e instanceof java.lang.classfile.Instruction).toList();
         int adds = 0;

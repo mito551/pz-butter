@@ -39,10 +39,6 @@ final class ActionRewrites {
     static final String REST = "pzb$rest", TAIL = "pzb$tail";
     private static final ClassDesc AB = ClassDesc.of("pzbutter.ActionBatch"), PB = ClassDesc.of("pzbutter.PostBatch");
 
-    private static MethodModel find(ClassModel m, String name, String desc) {
-        return m.methods().stream().filter(x -> x.methodName().equalsString(name) && x.methodType().equalsString(desc)).findFirst().orElse(null);
-    }
-
     /** Index of the element where the second part starts: the aload_0 before getActionContext().update(); -1 when the shape is not found. */
     static int splitIndex(List<CodeElement> els) {
         for (int j = 0; j < els.size(); j++) {
@@ -114,7 +110,7 @@ final class ActionRewrites {
     static byte[] split(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
         if (!m.thisClass().asInternalName().equals(IGC) || m.methods().stream().anyMatch(x -> x.methodName().equalsString(REST))) return null;
-        MethodModel post = find(m, "postUpdateAnimating", "()V");
+        MethodModel post = Rewrites.method(m, "postUpdateAnimating", "()V");
         if (post == null || post.code().isEmpty()) return null;
         List<CodeElement> els = post.code().get().elementList();
         int[] c = cuts(els);
@@ -154,7 +150,7 @@ final class ActionRewrites {
      */
     private static byte[] tail(byte[] cls, ClassFile cf, MethodTypeDesc v, ClassDesc igc, int flags) {
         ClassModel m = cf.parse(cls);
-        if (find(m, "postUpdateInternal", "()V") == null || find(m, "clearHitInfo", "()V") == null || find(m, "clearAttackVars", "()V") == null
+        if (Rewrites.method(m, "postUpdateInternal", "()V") == null || Rewrites.method(m, "clearHitInfo", "()V") == null || Rewrites.method(m, "clearAttackVars", "()V") == null
             || m.fields().stream().noneMatch(f -> f.fieldName().equalsString("ballisticsController"))) return null;
         ClassDesc ball = ClassDesc.of("zombie.core.physics.BallisticsController"), imo = ClassDesc.of("zombie.iso.IsoMovingObject");
         byte[] one = cf.transformClass(m, ClassTransform.endHandler(cb -> cb.withMethod(TAIL, v, flags, mb -> mb.withCode(code -> {
@@ -180,7 +176,7 @@ final class ActionRewrites {
     static byte[] events(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
         String d = "(Lzombie/core/skinnedmodel/advancedanimation/AnimLayer;Lzombie/core/skinnedmodel/animation/AnimationTrack;Lzombie/core/skinnedmodel/advancedanimation/AnimEvent;)V";
-        if (!m.thisClass().asInternalName().equals(IGC) || find(m, "OnAnimEvent", d) == null) return null;
+        if (!m.thisClass().asInternalName().equals(IGC) || Rewrites.method(m, "OnAnimEvent", d) == null) return null;
         CodeTransform first = new CodeTransform() {
             @Override public void atStart(CodeBuilder cb) {
                 Label go = cb.newLabel();
@@ -198,7 +194,7 @@ final class ActionRewrites {
     static byte[] nodeIds(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
         String self = "zombie/core/skinnedmodel/advancedanimation/LiveAnimNode";
-        if (!m.thisClass().asInternalName().equals(self) || find(m, "generateId", "()V") == null || find(m, "pzb$nextId", "()I") != null) return null;
+        if (!m.thisClass().asInternalName().equals(self) || Rewrites.method(m, "generateId", "()V") == null || Rewrites.method(m, "pzb$nextId", "()I") != null) return null;
         ClassDesc live = ClassDesc.of("zombie.core.skinnedmodel.advancedanimation.LiveAnimNode");
         ClassFile cf = WorkerTransform.classFile(loader);
         byte[] one = cf.transformClass(m, ClassTransform.endHandler(cb -> cb.withMethod("pzb$nextId", MethodTypeDesc.of(ConstantDescs.CD_int),
@@ -219,7 +215,7 @@ final class ActionRewrites {
     /** AnimationVariableSlotCallback.getValue(): on an animator task a snapshot taken on the game thread is returned in place of a callback that must not run there. */
     static byte[] slotSnapshot(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(SLOT) || find(m, "getValue", "()Ljava/lang/Object;") == null) return null;
+        if (!m.thisClass().asInternalName().equals(SLOT) || Rewrites.method(m, "getValue", "()Ljava/lang/Object;") == null) return null;
         CodeTransform first = new CodeTransform() {
             @Override public void atStart(CodeBuilder cb) {
                 Label go = cb.newLabel();
@@ -234,7 +230,7 @@ final class ActionRewrites {
     static byte[] context(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
         if (!m.thisClass().asInternalName().equals(CTX)) return null;
-        MethodModel upd = find(m, "updateInternal", "()V"), transfer = find(m, "transferActionState", "(Lzombie/characters/action/ActionStateContainer;)V");
+        MethodModel upd = Rewrites.method(m, "updateInternal", "()V"), transfer = Rewrites.method(m, "transferActionState", "(Lzombie/characters/action/ActionStateContainer;)V");
         if (upd == null || upd.code().isEmpty() || transfer == null || m.fields().stream().noneMatch(f -> f.fieldName().equalsString("nextActionStateContainer"))
             || m.fields().stream().noneMatch(f -> f.fieldName().equalsString("actionStateContainer"))) return null;
         if (upd.code().get().elementList().stream().anyMatch(e -> e instanceof InvokeInstruction i && i.owner().asSymbol().equals(AB) && i.name().equalsString("stamped"))) return null;   // not twice
@@ -270,7 +266,7 @@ final class ActionRewrites {
 
     static byte[] luaCall(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(LUACALL) || find(m, "passes", "(Lzombie/characters/action/ActionContext;Lzombie/characters/action/ActionState;)Z") == null) return null;
+        if (!m.thisClass().asInternalName().equals(LUACALL) || Rewrites.method(m, "passes", "(Lzombie/characters/action/ActionContext;Lzombie/characters/action/ActionState;)Z") == null) return null;
         CodeTransform first = new CodeTransform() {
             @Override public void atStart(CodeBuilder cb) { cb.invokestatic(PB, "hazard", MethodTypeDesc.of(ConstantDescs.CD_void)); }
             @Override public void accept(CodeBuilder cb, CodeElement e) { cb.with(e); }

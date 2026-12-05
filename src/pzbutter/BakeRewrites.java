@@ -643,7 +643,7 @@ final class BakeRewrites {
             if (!loadedGate(loader)) return null;
             byte[] igc = siblingWithRewrites(IGC, loader, "zombieAtlasFast");
             if (igc == null) return null;
-            var render = ClassFile.of().parse(igc).methods().stream().filter(x -> x.methodName().equalsString("render") && x.methodType().equalsString(RENDER_DESC)).findFirst().orElse(null);
+            var render = Rewrites.method(ClassFile.of().parse(igc), "render", RENDER_DESC);
             if (render == null || render.code().isEmpty()) return null;
             var body = render.code().get();
             if (body.exceptionHandlers().size() != 0) return null;

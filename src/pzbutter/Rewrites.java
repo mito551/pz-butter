@@ -1,5 +1,7 @@
 package pzbutter;
 
+import java.lang.classfile.ClassModel;
+import java.lang.classfile.MethodModel;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -280,5 +282,12 @@ final class Rewrites {
     static List<R> forClass(String cls) {
         List<R> out = BY_CLASS.get(cls);
         return out == null ? List.of() : out;
+    }
+
+    /** The method with this name and descriptor, or null. */
+    static MethodModel method(ClassModel m, String name, String desc) {
+        return m.methods().stream()
+            .filter(x -> x.methodName().equalsString(name) && x.methodType().equalsString(desc))
+            .findFirst().orElse(null);
     }
 }

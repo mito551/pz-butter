@@ -87,7 +87,7 @@ final class ZbTransform implements ClassFileTransformer {
     /** The class with the site's prefix in; null when the method is missing. */
     static byte[] prefix(byte[] classFile, ClassLoader loader, Site s) {
         ClassModel m = java.lang.classfile.ClassFile.of().parse(classFile);
-        var mm = m.methods().stream().filter(x -> x.methodName().equalsString(s.method()) && x.methodType().equalsString(s.desc())).findFirst().orElse(null);
+        var mm = Rewrites.method(m, s.method(), s.desc());
         if (mm == null || mm.code().isEmpty()) return null;
         MethodTypeDesc mt = MethodTypeDesc.ofDescriptor(s.desc());
         ClassDesc ret = mt.returnType();

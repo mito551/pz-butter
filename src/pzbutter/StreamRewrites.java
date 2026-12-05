@@ -429,7 +429,7 @@ final class StreamRewrites {
         try {
             ClassModel m = ClassFile.of().parse(classFile);
             if (!m.thisClass().asInternalName().equals(owner)) return null;
-            java.lang.classfile.MethodModel mm = m.methods().stream().filter(x -> x.methodName().equalsString(method) && x.methodType().equalsString(desc)).findFirst().orElse(null);
+            java.lang.classfile.MethodModel mm = Rewrites.method(m, method, desc);
             if (mm == null || mm.code().isEmpty()) return null;
             java.lang.classfile.CodeModel code = mm.code().get();
             var smt = code.findAttribute(java.lang.classfile.Attributes.stackMapTable()).orElse(null);

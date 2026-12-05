@@ -71,8 +71,8 @@ final class PostRewrites {
     static byte[] move(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
         if (!m.thisClass().asInternalName().equals(IMO) || m.methods().stream().anyMatch(x -> x.methodName().equalsString(MOVE))) return null;
-        MethodModel post = find(m, "postupdate", "()V");
-        MethodModel collide = find(m, "DoCollide", "(I)Z"), hit = find(m, "checkHitWall", "()V"), ensure = find(m, "ensureOnTile", "()V");
+        MethodModel post = Rewrites.method(m, "postupdate", "()V");
+        MethodModel collide = Rewrites.method(m, "DoCollide", "(I)Z"), hit = Rewrites.method(m, "checkHitWall", "()V"), ensure = Rewrites.method(m, "ensureOnTile", "()V");
         if (post == null || collide == null || hit == null || ensure == null || post.code().isEmpty()) return null;
         // with frame workers on, WorkerTransform has already made tempo per-thread (Scratch.get): that read stays as it is
         if (!new WorkerTransform.StaticRead(IMO, "tempo", "Lzombie/iso/Vector2;").in(post)) return null;
@@ -111,7 +111,4 @@ final class PostRewrites {
         return n[0] > 0 ? out : null;
     }
 
-    private static MethodModel find(ClassModel m, String name, String desc) {
-        return m.methods().stream().filter(x -> x.methodName().equalsString(name) && x.methodType().equalsString(desc)).findFirst().orElse(null);
-    }
 }
