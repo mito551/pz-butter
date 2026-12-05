@@ -604,6 +604,7 @@ final class UiRetain {
         final boolean hasSelf;
         final int kind;
         final boolean reinvoke;
+        int lastFrame;   // the uiFrame info() last answered from this entry; drives the infos prune
 
         private java.lang.invoke.MethodHandle handle;
         private boolean handleTried;
@@ -951,7 +952,10 @@ final class UiRetain {
         if (root != null || sp > 0) abort();
         spent = 0;
         if (emaBudget) { uiFrameStartNs = clock.getAsLong(); freshNs = 0; frameBudget = budget.budgetNs(capNs.getAsLong()); }
-        if (++uiFrame % PRUNE_EVERY == 0) records.values().removeIf(r -> uiFrame - r.lastFrame > PRUNE_EVERY);   // destroyed windows
+        if (++uiFrame % PRUNE_EVERY == 0) {
+            records.values().removeIf(r -> uiFrame - r.lastFrame > PRUNE_EVERY);   // destroyed windows
+            infos.values().removeIf(ci -> ci == null || uiFrame - ci.lastFrame > PRUNE_EVERY);   // stale caller info: recomputed on demand
+        }
     }
 
     /** UIManager.render exit: the UI frame's own time and fresh render time feed the budget (never throws into the game). */
@@ -1605,7 +1609,7 @@ final class UiRetain {
 
     private static final Call MOUSE_CALL = new Call(null, null, null);   // a mouse answer: kept as the position it came from
 
-    private static CallInfo info(Object caller) {
+    static CallInfo info(Object caller) {
         CallInfo ci = infos.get(caller);
         if (ci == null && !infos.containsKey(caller)) {
             try {
@@ -1615,6 +1619,7 @@ final class UiRetain {
             } catch (Throwable t) { ci = null; }
             infos.put(caller, ci);
         }
+        if (ci != null) ci.lastFrame = uiFrame;
         return ci;
     }
 
@@ -1638,6 +1643,7 @@ final class UiRetain {
     static int stackForTest() { return sp; }
 
     static int recordCountForTest() { return records.size(); }
+    static int infoCountForTest() { return infos.size(); }
 
     static void resetFramesForTest() { uiFrame = 0; }
 

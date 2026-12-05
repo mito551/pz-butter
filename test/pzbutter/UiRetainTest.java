@@ -72,6 +72,7 @@ final class UiRetainTest {
         segmentsReplayOrder();
         retainOverrideChildKeepsParentLive();
         retainPrunesStaleRecords();
+        infoPrunesStaleEntries();
         retainChildrenReplayBalanced();
         retainChildrenUnobservedControlIsLive();
         retainChildrenUnbalancedStencilIsLive();
@@ -1722,6 +1723,20 @@ final class UiRetainTest {
             assert r.count(p) == 2 : "parent of an override is live: " + r.count(p);
             assert r.count(gc) == 1 : "the grandchild below the override replays: " + r.count(gc);
         });
+    }
+
+    // infos entries untouched for 600 UI frames go; the next lookup recreates them
+    static void infoPrunesStaleEntries() {
+        java.lang.reflect.Method hashCode;
+        try { hashCode = Object.class.getMethod("hashCode"); } catch (ReflectiveOperationException e) { throw new AssertionError(e); }
+        var caller = new se.krka.kahlua.integration.expose.caller.MethodCaller(hashCode, null, false);
+        UiRetain.resetFramesForTest();
+        UiRetain.info(caller);
+        assert UiRetain.infoCountForTest() == 1;
+        for (int i = 0; i < 1300; i++) UiRetain.frameStart();   // the prune runs at frame 1200 (600+600), not at 600
+        assert UiRetain.infoCountForTest() == 0;
+        UiRetain.info(caller);   // recreated on demand after the prune
+        assert UiRetain.infoCountForTest() == 1;
     }
 
     // records of windows not rendered for 600 UI frames go; fresh ones stay
