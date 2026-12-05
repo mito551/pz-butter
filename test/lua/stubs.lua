@@ -1,6 +1,8 @@
 -- Minimal Kahlua-shaped stubs for the Lua tests. Not loaded by the game.
 PZButter = { handlerCensus = true }
 
+unpack = unpack or table.unpack
+
 Stubs = { files = {}, lines = {}, prints = {} }
 
 function Stubs.setSource(fn, file, line)
