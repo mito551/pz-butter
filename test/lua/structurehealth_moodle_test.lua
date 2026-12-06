@@ -8,7 +8,7 @@ local now, scans, hooks = 5000, 0, {}
 function getTimestampMs() return now end
 Events = { OnObjectAdded = { Add = function(f) hooks.added = f end } }
 ConvHealth = { scan = function() scans = scans + 1 return { scans } end }
-PZButter = PZButter or {}; PZButter.smooth = { conveniencestructurehealth = true }; dofile(root .. "/mod/PZButter/42/media/lua/client/PZButter/Mods/ConvenienceStructureHealth/PZB_ConvHealth_Scan.lua")
+PZButter = PZButter or {}; PZButter.smooth = { conveniencestructurehealth = true }; PZButter.Fix = { owns = function(t, n) return type(t) == "table" and type(t[n]) == "function" end }; dofile(root .. "/mod/PZButter/42/media/lua/client/PZButter/Mods/ConvenienceStructureHealth/PZB_ConvHealth_Scan.lua")
 local px = 10.2
 local player = { getX = function() return px end, getY = function() return 4.5 end, getZ = function() return 0 end }
 local cfg = { Radius = 8 }

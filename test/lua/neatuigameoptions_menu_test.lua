@@ -45,7 +45,7 @@ function Search.restore(options) if script and script.restore then script.restor
 function Search.apply(options, q) Search.restore(options) return script.apply(options, q) end
 function NGO.Main.applySectionSize(view) sizes = sizes + 1 view.ngoScrollShift = view.shiftTo end
 
-PZButter = PZButter or {}; PZButter.smooth = { neatuigameoptions = true }; dofile(root .. "/mod/PZButter/42/media/lua/client/PZButter/Mods/NeatUIGameOptions/PZB_NeatUIGameOptions_Menu.lua")
+PZButter = PZButter or {}; PZButter.smooth = { neatuigameoptions = true }; PZButter.Fix = { owns = function(t, n) return type(t) == "table" and type(t[n]) == "function" end }; dofile(root .. "/mod/PZButter/42/media/lua/client/PZButter/Mods/NeatUIGameOptions/PZB_NeatUIGameOptions_Menu.lua")
 
 -- 2.1 cache
 local view = element("view")

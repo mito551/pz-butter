@@ -13,7 +13,7 @@ HorseManager = { retrieveNewHorses = function() calls = calls + 1 end }
 local realRequire = require
 require = function() end
 Events = {}
-PZButter = PZButter or {}; PZButter.smooth = { projectviewpointqol = true }; dofile(root .. "/mod/PZButter/42/media/lua/client/PZButter/Mods/ProjectViewpointQOL/PZB_PVQOL_DayZ.lua")
+PZButter = PZButter or {}; PZButter.smooth = { projectviewpointqol = true }; PZButter.Fix = { owns = function(t, n) return type(t) == "table" and type(t[n]) == "function" end }; dofile(root .. "/mod/PZButter/42/media/lua/client/PZButter/Mods/ProjectViewpointQOL/PZB_PVQOL_DayZ.lua")
 local Q = ProjectViewpointQOL
 assert(Q.isDayZUiOpen() == false and Q.isDayZUiOpen() == false and asks == 1)
 now = 49; assert(Q.isDayZUiOpen() == false and asks == 1)

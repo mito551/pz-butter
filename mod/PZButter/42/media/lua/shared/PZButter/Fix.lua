@@ -39,10 +39,9 @@ function Fix.once(id)
     return true
 end
 
--- Wrap tbl[name]: original first, then afterFn under pcall. The original's
--- return values pass through unchanged. ponytail: {orig(...)} drops trailing
--- nil returns; no current fix needs them.
-function Fix.wrapAfter(tbl, name, expectFile, afterFn)
+-- True when tbl[name] is a function still defined by expectFile; otherwise says why the fix stays off.
+-- A fix that wraps around (cache, gate) calls this before it replaces the function.
+function Fix.owns(tbl, name, expectFile)
     if type(tbl) ~= "table" or type(tbl[name]) ~= "function" then
         print("[PZButter] " .. tostring(name) .. ": off (missing function)")
         return false
@@ -53,6 +52,14 @@ function Fix.wrapAfter(tbl, name, expectFile, afterFn)
             .. tostring(ok and file or "unknown file") .. ")")
         return false
     end
+    return true
+end
+
+-- Wrap tbl[name]: original first, then afterFn under pcall. The original's
+-- return values pass through unchanged. ponytail: {orig(...)} drops trailing
+-- nil returns; no current fix needs them.
+function Fix.wrapAfter(tbl, name, expectFile, afterFn)
+    if not Fix.owns(tbl, name, expectFile) then return false end
     local original = tbl[name]
     tbl[name] = function(...)
         local result = { original(...) }

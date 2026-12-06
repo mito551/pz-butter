@@ -13,6 +13,10 @@ if not (Search and Search.buildPage and Search.apply and Search.restore and Sear
     return
 end
 if Search.pzbDone then return end
+for _, name in ipairs({ "buildPage", "apply", "restore", "getIndex", "refreshSelfPages", "invalidateText" }) do
+    if not PZButter.Fix.owns(Search, name, "NeatGameOptions/NGO_Search.lua") then return end
+end
+if not PZButter.Fix.owns(Main, "applySectionSize", "NeatGameOptions/NGO_MainOptions.lua") then return end
 Search.pzbDone = true
 
 -- 2.1: one built page per view. A hit needs the same set of children (order may differ: restore appends

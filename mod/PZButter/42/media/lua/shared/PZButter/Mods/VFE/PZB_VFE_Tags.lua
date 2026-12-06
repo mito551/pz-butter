@@ -4,6 +4,7 @@ if not (PZButter and PZButter.smooth and PZButter.smooth.vfe) then return end
 -- so the answer is kept per item and tag. The cache is bounded and emptied when full.
 require "VFE_WeaponScriptOverwrite_Shared"
 
+if not PZButter.Fix.owns(_G, "VFEHasTag", "VFE_WeaponScriptOverwrite_Shared.lua") then return end
 local stock = VFEHasTag
 if type(stock) ~= "function" then
     print("[PZButter_VFE] tag cache off (VFEHasTag not found)")

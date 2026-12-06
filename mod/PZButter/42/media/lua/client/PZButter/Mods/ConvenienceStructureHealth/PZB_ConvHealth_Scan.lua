@@ -10,6 +10,7 @@ if not (M and type(M.scan) == "function" and getTimestampMs) then
     return
 end
 if M.pzbDone then return end
+if not PZButter.Fix.owns(M, "scan", "ConvHealth_Client.lua") then return end
 M.pzbDone = true
 
 local KEEP_MS = 1000

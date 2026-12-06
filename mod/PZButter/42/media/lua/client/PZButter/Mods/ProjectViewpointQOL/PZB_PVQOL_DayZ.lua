@@ -9,6 +9,7 @@ if not (Q and type(Q.isDayZUiOpen) == "function" and getTimestampMs) then
     return
 end
 if Q.pzbDayZDone then return end
+if not PZButter.Fix.owns(Q, "isDayZUiOpen", "ProjectViewpointQOL.lua") then return end
 Q.pzbDayZDone = true
 
 local KEEP_MS = 50

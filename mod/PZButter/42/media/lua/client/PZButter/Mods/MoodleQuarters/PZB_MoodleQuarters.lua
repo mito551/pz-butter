@@ -10,6 +10,7 @@ if not (UI and type(UI.updateSlots) == "function") then
     return
 end
 if UI.pzbDone then return end
+if not PZButter.Fix.owns(UI, "updateSlots", "MoodleQuarters.lua") then return end
 UI.pzbDone = true
 
 local STRIDE = 6

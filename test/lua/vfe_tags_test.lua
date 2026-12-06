@@ -6,7 +6,7 @@ local asks = 0
 function VFEHasTag(item, name) if not item then return false end asks = asks + 1 return item.tags[name] == true end
 local realPrint = print
 print = function() end
-PZButter = PZButter or {}; PZButter.smooth = { vfe = true }; dofile(root .. "/mod/PZButter/42/media/lua/shared/PZButter/Mods/VFE/PZB_VFE_Tags.lua")
+PZButter = PZButter or {}; PZButter.smooth = { vfe = true }; PZButter.Fix = { owns = function(t, n) return type(t) == "table" and type(t[n]) == "function" end }; dofile(root .. "/mod/PZButter/42/media/lua/shared/PZButter/Mods/VFE/PZB_VFE_Tags.lua")
 print = realPrint
 local light, plain = { tags = { WeaponLight = true } }, { tags = {} }
 for _ = 1, 3 do

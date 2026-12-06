@@ -5,6 +5,7 @@ require "GradualStress_Runtime"
 
 local R = GradualStress.Runtime
 if R.pzbDone then return end
+if not PZButter.Fix.owns(R, "updatePlayer", "GradualStress_Runtime.lua") then return end
 R.pzbDone = true
 
 if not gsStressUpdate then print("[PZButter_GradualStress] runtime off (jar not loaded)") return end

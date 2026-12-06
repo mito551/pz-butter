@@ -5,6 +5,7 @@ if not (PZButter and PZButter.smooth and PZButter.smooth.vfe) then return end
 -- function, at once and non-recursive, only on the lists that hold the name. Until the distribution merge ends.
 require "Items/SuburbsDistributions"
 
+if not PZButter.Fix.owns(_G, "RemoveItemFromDistribution", "Items/SuburbsDistributions.lua") then return end
 local stock = RemoveItemFromDistribution
 if type(stock) ~= "function" or not (Events and Events.OnPostDistributionMerge) then
     print("[PZButter_VFE] distribution removal off (game function not found)")

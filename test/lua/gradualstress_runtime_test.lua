@@ -15,7 +15,7 @@ local function setup(noJar)
     gsStressUpdate = nil
     if not noJar then gsStressUpdate = function(...) javaArgs = { n = select("#", ...), ... } return javaRet end end
     Stubs.prints = {}
-    PZButter = PZButter or {}; PZButter.smooth = { gradualstress = true }
+    PZButter = PZButter or {}; PZButter.smooth = { gradualstress = true }; PZButter.Fix = { owns = function(t, n) return type(t) == "table" and type(t[n]) == "function" end }
     dofile(F)
 end
 local function same(got, want) assert(got and got.n == #want); for i = 1, #want do assert(got[i] == want[i], "arg " .. i) end end

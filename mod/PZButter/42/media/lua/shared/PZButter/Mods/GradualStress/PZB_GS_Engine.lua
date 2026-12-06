@@ -12,6 +12,7 @@ Engine.pzbDone = true
 -- through getState first, on every player update. While the same ledger is still the one on the player and no new
 -- character is pending, that call is answered here.
 local function installGate()
+    if not PZButter.Fix.owns(Engine, "processPlayer", "GradualStress_Engine.lua") then return end
     local stock = Engine.processPlayer
     if type(stock) ~= "function" or type(GS.getWorldMinute) ~= "function"
             or type(GS.MOD_DATA_KEY) ~= "string" or type(GS.NEW_CHARACTER_PENDING_KEY) ~= "string"
@@ -49,6 +50,7 @@ end
 
 -- clamp calls isFinite up to three times; the same test, written in.
 local function installClamp()
+    if not PZButter.Fix.owns(GS, "clamp", "GradualStress_Config.lua") then return end
     local stock = GS.clamp
     if type(stock) ~= "function" then return say("clamp off (target function not found)") end
     local abs, huge = math.abs, math.huge
