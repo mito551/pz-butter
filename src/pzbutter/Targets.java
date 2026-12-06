@@ -8,20 +8,22 @@ package pzbutter;
 public final class Targets {
     static final Guard guard = new Guard("Butter Smooth Mods targets");
 
-    /** modId: the mod patched; clientOnly: off in a server process; lua: its name in PZButter.smooth. No settings key:
-     *  a module runs whenever its target is enabled (mod patches have no switches). */
+    /** modId: the mod patched; clientOnly: off in a server process; lua: its name in PZButter.smooth; key: the hidden settings key
+     *  (kind MODPATCH, never on the options page; set -mod<Target> in overrides to turn the patch off). A module runs while its
+     *  target is enabled and its key is on. */
     public enum Target {
-        DAMNLIB("damnlib", false, "damnlib"),
-        KI5("damnlib", true, "ki5"),
-        TSARSLIB("tsarslib", true, "tsarslib");
+        DAMNLIB("damnlib", false, "damnlib", "modDamnlib"),
+        KI5("damnlib", true, "ki5", "modKi5"),
+        TSARSLIB("tsarslib", true, "tsarslib", "modTsarslib");
 
-        final String modId, lua;
+        final String modId, lua, key;
         final boolean clientOnly;
 
-        Target(String modId, boolean clientOnly, String lua) {
+        Target(String modId, boolean clientOnly, String lua, String key) {
             this.modId = modId;
             this.clientOnly = clientOnly;
             this.lua = lua;
+            this.key = key;
         }
     }
 
@@ -67,8 +69,8 @@ public final class Targets {
     private static boolean eval(Target t) {
         if (!Settings.enabled || !ThirdParty.active(t.modId) || !ThirdParty.active("PZButter_Mods")) return false;
         if (t.clientOnly && Side.server()) return false;
-        // Held for 1.0 (user 2026-11-19): the 2026-11-08 A/B showed no gain; it returns after a refinery round shows one.
-        if (t == Target.TSARSLIB) return false;
+        // TSARSLIB is held for 1.0 (user 2026-11-19): the 2026-11-08 A/B showed no gain; its key defaults off until a refinery round shows one.
+        if (!Settings.flag(t.key)) return false;
         return t != Target.KI5 || !Settings.forced(KI5_COMPAT);
     }
 

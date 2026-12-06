@@ -625,6 +625,9 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `modCompat` | tradeoff | `off` | line | other Java mods that patch a game method PZ Butter replaces, or replace one PZ Butter patches. off; report (list them at start); auto (also switch those PZ Butter features off). |
 | `windSwayAutoTreeDetail` | speedup | `true` | overrides | auto-tune WindSway tree detail from PZ Butter's GPU timer (PZButter_WindSway WS-2). |
 | `ltpeVirtualInsertion` | speedup | `false` | overrides | LTPE-3 core variant inserts oats into parsed distribution data instead of mutating the Lua tables. Off by default; mutually exclusive with the LTPE fix mods in practice. |
+| `modDamnlib` | modpatch | `true` | overrides | patch for DAMN Lib: runs while that mod is enabled. Set -modDamnlib in overrides to turn it off. |
+| `modKi5` | modpatch | `true` | overrides | patch for KI5's vehicle mods: runs while that mod is enabled. Set -modKi5 in overrides to turn it off. |
+| `modTsarslib` | modpatch | `false` | overrides | patch for Tsar's Common Library: held (no measured gain yet, refinery round first); runs while that mod is enabled once on. Set +modTsarslib in overrides to turn it on. |
 
 ### Logs and diagnostics
 

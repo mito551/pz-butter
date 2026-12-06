@@ -10,6 +10,7 @@ public final class TargetsTest {
         flipBothWays();
         needsModsMod();
         noSwitch();
+        absentOrOverriddenStaysOff();
         serverSide();
         forcedOff();
         unreadableList();
@@ -52,7 +53,27 @@ public final class TargetsTest {
         assert !Targets.damnLib && !Targets.ki5 : "no PZButter_Mods, no module";
     }
 
-    /** No key: a module runs whenever its target and PZButter_Mods are enabled; the master switch still wins. */
+    /** Plan 39 C9: one hidden key per target: absent -> off; present -> on; present plus overrides=-mod<Target> -> off; a plain line moves into overrides. */
+    static void absentOrOverriddenStaysOff() {
+        fresh("");
+        list("PZButter_Mods");
+        assert !Targets.damnLib && !Targets.ki5 : "target absent";
+        list("PZButter_Mods", "damnlib");
+        assert Targets.damnLib && Targets.ki5 : "target present";
+        fresh("overrides=-modKi5\n");
+        list("PZButter_Mods", "damnlib");
+        assert Targets.damnLib && !Targets.ki5 : "-modKi5 in overrides turns that one off";
+        fresh("modKi5=false\n");
+        list("PZButter_Mods", "damnlib");
+        assert !Targets.ki5 && Targets.damnLib : "a plain line reads false too";
+        assert !Keys.visible(Keys.BY_NAME.get("modKi5")) && Unit.of("modKi5") == null : "no page row, no unit";
+        fresh("overrides=+modTsarslib\n");
+        list("PZButter_Mods", "tsarslib");
+        assert Targets.tsarsLib : "the held target runs once its key is on";
+        fresh("");
+    }
+
+    /** A module runs whenever its target and PZButter_Mods are enabled and its key is on; the master switch still wins. */
     static void noSwitch() {
         fresh("");
         list("PZButter_Mods", "damnlib");

@@ -19,7 +19,7 @@ final class Keys {
     enum Group { TOP, FRAME, SYSTEM, BOOT, LUA, UI, RENDER, ENTITIES, SOUND, WORLD, ENGINE, SERVER, MODS, DIAG, DEV }
 
     /** SPEEDUP: only cost changes. TRADEOFF: the player could notice something besides speed. DIAG: logs and files only. DEV: dev* keys. */
-    enum Kind { TOP, SPEEDUP, TRADEOFF, DIAG, DEV }
+    enum Kind { TOP, SPEEDUP, TRADEOFF, DIAG, DEV, MODPATCH }
 
     /** What a key is to its unit (Plan 39). PART: follows the unit. OPTION: own line (until Task 5). PARAM: constant. FIX: always on. COMPONENT: configures a shared component. TOP: everything else. */
     enum Role { PART, OPTION, PARAM, FIX, COMPONENT, TOP }
@@ -315,6 +315,9 @@ lotReadFast BOOT SPEEDUP unit=parsers role=part
 qualityGovernor RENDER TRADEOFF unit=present role=part
 pressureLadder FRAME TRADEOFF needs=qualityGovernor unit=present role=part
 qualityMayLower RENDER TRADEOFF unit=present role=option
+modDamnlib MODS MODPATCH role=top
+modKi5 MODS MODPATCH role=top
+modTsarslib MODS MODPATCH role=top
 qualityTargetFps RENDER TRADEOFF 30 144 needs=qualityGovernor role=component
 qualityScaleBlood RENDER SPEEDUP role=component
 nullModelGuard RENDER TRADEOFF needs=renderFeatures unit=fixes role=fix
@@ -906,6 +909,9 @@ vehicleZoneKey SERVER SPEEDUP
         r.key("shaderCache", FLAG, "false", CLIENT, false, "shaderCache: a model whose shader is already built takes it without a render-thread round trip.");
         r.key("lotReadFast", FLAG, "false", CLIENT, false, "lotReadFast: lot files' integers are read from the file buffer already in memory; same values, fewer calls.");
         r.key("qualityGovernor", FLAG, "true", CLIENT, false, "qualityGovernor: lowers blood decals, puddles, skybox and reflections in steps while the frame rate is under qualityTargetFps, and restores your settings afterwards (see qualityMayLower).");
+        r.key("modDamnlib", FLAG, "true", BOTH, false, "modDamnlib: patch for DAMN Lib: runs while that mod is enabled. Set -modDamnlib in overrides to turn it off.");
+        r.key("modKi5", FLAG, "true", CLIENT, false, "modKi5: patch for KI5's vehicle mods: runs while that mod is enabled. Set -modKi5 in overrides to turn it off.");
+        r.key("modTsarslib", FLAG, "false", CLIENT, false, "modTsarslib: patch for Tsar's Common Library: held (no measured gain yet, refinery round first); runs while that mod is enabled once on. Set +modTsarslib in overrides to turn it on.");
         r.key("qualityMayLower", FLAG, "true", CLIENT, false, "qualityMayLower: the quality governor may lower blood decals, puddles, skybox and reflections while the frame rate is under target; off keeps every step at your settings (the other governors are unaffected).");
         r.key("pressureLadder", FLAG, "true", CLIENT, false, "pressureLadder: with qualityGovernor, the governors step in one order, cheapest visible loss first: the GPU clock level (gpuPstate) steps up only once the quality tiers are at their last; back up in reverse. Each keeps its own measurements.");
         r.key("qualityTargetFps", NUM, "60", CLIENT, false, "qualityTargetFps: the frame rate the quality governor aims for, 30-144; the display's refresh rate and the game's cap lower it.");
