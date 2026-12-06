@@ -1,4 +1,4 @@
-package gsfix;
+package pzbutter;
 
 import se.krka.kahlua.integration.annotations.LuaMethod;
 import zombie.GameTime;
@@ -28,8 +28,8 @@ import zombie.scripting.objects.MoodleType;
  *   GameClient.client, GameServer.server (what the Lua isClient()/isServer() read)
  * Every float is widened to double at once; sums and products run left to right as the Lua lines are written.
  */
-public final class Stress {
-    private Stress() {}
+public final class GsStress {
+    private GsStress() {}
 
     static double soundPart(double stressFromSounds, double bSounds, double soundScale) {
         return stressFromSounds * bSounds * soundScale;

@@ -1,3 +1,4 @@
+if not (PZButter and PZButter.smooth and PZButter.smooth.gradualstress) then return end
 -- PZ Butter patch for Gradual Stress (modopt-24 3.3). Two swaps; the target's rules are not touched.
 require "GradualStress_Engine"
 

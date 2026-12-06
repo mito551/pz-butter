@@ -1,5 +1,5 @@
 dofile("test/lua/stubs.lua")
-local F = "mod/PZButter_GradualStress/42/media/lua/shared/PZB_GS_Runtime.lua"
+local F = "mod/PZButter/42/media/lua/shared/PZButter/Mods/GradualStress/PZB_GS_Runtime.lua"
 function require() end
 local function printed(s) for _, l in ipairs(Stubs.prints) do if l:find(s, 1, true) then return true end end end
 
@@ -15,6 +15,7 @@ local function setup(noJar)
     gsStressUpdate = nil
     if not noJar then gsStressUpdate = function(...) javaArgs = { n = select("#", ...), ... } return javaRet end end
     Stubs.prints = {}
+    PZButter = PZButter or {}; PZButter.smooth = { gradualstress = true }
     dofile(F)
 end
 local function same(got, want) assert(got and got.n == #want); for i = 1, #want do assert(got[i] == want[i], "arg " .. i) end end

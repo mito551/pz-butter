@@ -210,7 +210,6 @@ mod:PZButter_AuthenticZ	mod			mod optimization	S3	Authentic Z - Current,PZButter
 mod:PZButter_BetterGeneratorInfo	mod			mod optimization	S4	BetterGeneratorInfo,PZButter_BetterGeneratorInfo	Sandbox/pzb-test-PZButter_BetterGeneratorInfo	none	electricity check / edge rebuilds; no generator in a fresh save: likely void	
 mod:PZButter_DamnLib	mod			mod optimization	GAP:shim that only turns on the DamnLib module; measured as mods:DamnLib	damnlib,PZButter_DamnLib	Sandbox/pzb-test-PZButter_DamnLib	none		
 mod:PZButter_ExpandedStorage	mod			mod optimization	S4	ExpandedStorage,PZButter_ExpandedStorage	Sandbox/pzb-test-PZButter_ExpandedStorage	none	per-square container capacity scan	
-mod:PZButter_GradualStress	mod			mod optimization	S3	GradualStress,PZButter_GradualStress	Sandbox/pzb-test-PZButter_GradualStress	none	per-update stress arithmetic	
 mod:PZButter_HybridCombatOverhaul	mod			mod optimization	S3	HybridCombatOverhaul,PZButter_HybridCombatOverhaul	Sandbox/pzb-test-PZButter_HybridCombatOverhaul	none	projectile lists per tick	
 mod:PZButter_KI5	mod			mod optimization	GAP:shim that only turns on the KI5 module; measured as mods:Ki5	damnlib,PZButter_KI5	Sandbox/pzb-test-PZButter_KI5	none		
 mod:PZButter_LivingWorld	mod			mod optimization	S6	LivingWorld,PZButter_LivingWorld	Sandbox/pzb-test-PZButter_LivingWorld	none	NPC driver zombie search; needs NPC drivers on the map	

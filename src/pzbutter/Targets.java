@@ -16,6 +16,7 @@ public final class Targets {
         KI5("damnlib", true, "ki5", "modKi5", true),
         TSARSLIB("tsarslib", true, "tsarslib", "modTsarslib", true),
         SIZEMATTER("SizeMatter", false, "sizematter", "modSizeMatter", false),
+        GRADUALSTRESS("GradualStress", true, "gradualstress", "modGradualStress", false),
         REVIVAL("JaxeRevival", true, "revival", "modRevival", false),
         PRREFRESH("ProjectReflectionsV2", true, "prrefresh", "modProjectReflectionsRefresh", false),
         PRBACK("ProjectReflectionsV2", true, "prback", "modProjectReflectionsBack", false),

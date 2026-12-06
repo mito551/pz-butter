@@ -30,7 +30,8 @@ end
 Events = { OnCreatePlayer = { Add = function(fn) hooks.create = fn end }, OnPlayerDeath = { Add = function(fn) hooks.death = fn end } }
 local stockClamp = GS.clamp
 print = function() end
-dofile(root .. "/mod/PZButter_GradualStress/42/media/lua/shared/PZB_GS_Engine.lua")
+PZButter = PZButter or {}; PZButter.smooth = { gradualstress = true }
+dofile(root .. "/mod/PZButter/42/media/lua/shared/PZButter/Mods/GradualStress/PZB_GS_Engine.lua")
 print = say
 local run = GS.Engine.processPlayer
 local on = { Enabled = true }

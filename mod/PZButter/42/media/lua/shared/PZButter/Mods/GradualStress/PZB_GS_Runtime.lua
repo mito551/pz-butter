@@ -1,3 +1,4 @@
+if not (PZButter and PZButter.smooth and PZButter.smooth.gradualstress) then return end
 -- TODO: Variant rounds (V-012)
 -- PZ Butter fix for Gradual Stress: GS-1. Runtime.updatePlayer as one Java call (GSFix.jar).
 require "GradualStress_Runtime"

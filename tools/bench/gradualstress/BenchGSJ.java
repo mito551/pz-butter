@@ -1,4 +1,4 @@
-package gsfix;
+package pzbutter;
 
 /** Micro-bench of the pure arithmetic the wrapper's single crossing runs. Inputs vary with i: constant args would be constant-folded. */
 public class BenchGSJ {
@@ -10,15 +10,15 @@ public class BenchGSJ {
         for (int round = -15; round < 7; round++) {
             long t0 = System.nanoTime(), t1, t2;
             double acc = 0;
-            for (int i = 0; i < n; i++) acc += Stress.modifier(0.4 + (i & 7), 0.2, true, true, beds[i & 3], 1, 0, 2, 42);
+            for (int i = 0; i < n; i++) acc += GsStress.modifier(0.4 + (i & 7), 0.2, true, true, beds[i & 3], 1, 0, 2, 42);
             t1 = System.nanoTime();
-            for (int i = 0; i < n; i++) acc += Stress.modifier(0.4 + (i & 7), 0.2, true, false, null, 0, 0, 0, 0);
+            for (int i = 0; i < n; i++) acc += GsStress.modifier(0.4 + (i & 7), 0.2, true, false, null, 0, 0, 0, 0);
             t2 = System.nanoTime();
             for (int i = 0; i < n; i++) {
-                double d = Stress.soundPart(0.5, 0.002 + (i & 7) * 1e-9, 1.5) + Stress.bloodPart(2, 0.001, 1.6, 0.25, 1.5)
-                    + Stress.discomfortPart(3, 0.5, 1.2, 1.6, 0.25, 1.5)
-                    - Stress.decreasePart(1, 1.6, 0.25);
-                acc += Stress.clamp01(0.3 + d);
+                double d = GsStress.soundPart(0.5, 0.002 + (i & 7) * 1e-9, 1.5) + GsStress.bloodPart(2, 0.001, 1.6, 0.25, 1.5)
+                    + GsStress.discomfortPart(3, 0.5, 1.2, 1.6, 0.25, 1.5)
+                    - GsStress.decreasePart(1, 1.6, 0.25);
+                acc += GsStress.clamp01(0.3 + d);
             }
             long t3 = System.nanoTime();
             sink += acc;
