@@ -65,7 +65,7 @@ A held unit of an add-on mod (VehicleHandling `vh`, PhysicsProps `vpp`, WindSway
 | `driveTreeCutaway` | `true` | true is the game's rule (while driving every tree near the car turns see-through); false uses Build 42.20's rule while driving. |
 | `translucentTilesInChunkTexture` | `false` | fences, railings, signs and wall decorations are drawn into the chunk textures instead of every frame. |
 | `bakeScheduler` | `false` | chunk texture redraws are spread over frames under the budgets below; a waiting texture keeps its last picture. New chunks and object changes never wait. |
-| `qualityGovernor` | `false` | lowers blood decals, puddles, skybox and reflections in steps while the frame rate is under qualityTargetFps, and restores your settings afterwards. Off by default: it changes how the game looks. |
+| `qualityMayLower` | `true` | the quality governor may lower blood decals, puddles, skybox and reflections while the frame rate is under target; off keeps every step at your settings (the other governors are unaffected). |
 | `characters` | `true` | unit switch for Characters on screen. false: every part of this unit acts as in the unmodded game. |
 | `entity` | `true` | unit switch for Entity update. false: every part of this unit acts as in the unmodded game. |
 | `zombieFovAwareness` | `false` | a zombie's sight test rejects targets outside a 90 degree cone around its facing. Changes which zombies notice the player, so it is off by default. |
@@ -118,7 +118,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `frameStartGate` | speedup | `true` | overrides | wait for the render thread before reading input. |
 | `cursorLatch` | speedup | `false` | overrides | the cursor is moved to the newest pointer position just before the frame is drawn. |
 | `aimHoldMs` | speedup | `150` | overrides | right-button hold before aiming starts. |
-| `pressureLadder` | tradeoff | `false` | overrides | with qualityGovernor, the governors step in one order, cheapest visible loss first: the GPU clock level (gpuPstate) steps up only once the quality tiers are at their last; back up in reverse. Each keeps its own measurements. Off until a frame-log A/B sets a default. |
+| `pressureLadder` | tradeoff | `true` | overrides | with qualityGovernor, the governors step in one order, cheapest visible loss first: the GPU clock level (gpuPstate) steps up only once the quality tiers are at their last; back up in reverse. Each keeps its own measurements. |
 | `driveLookSmooth` | tradeoff | `false` | line | the camera follows its offset at the same speed at every frame rate, and keeps the fraction of the look-ahead (driving, aiming, panning); models, trees, shadows and overlays follow it in fractional pixels, the ground keeps whole pixels. |
 | `cameraScreenPixels` | tradeoff | `false` | line | zoomed in, the look-ahead that models, trees, shadows and overlays follow moves in whole screen pixels; the ground keeps whole offscreen pixels. |
 | `frameClockSmooth` | tradeoff | `false` | overrides | each frame's simulated time is a whole number of frame periods, with the period learned from the frames; the remainder carries and is fed back at most 1 % of a period per frame. Changes simulation timing. |
@@ -402,7 +402,8 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `lightVisionOnce` | speedup | `false` | overrides | the lighting pass asks every square's line-of-sight answer once per chunk update instead of asking the same squares and directions again through each diagonal check. |
 | `bakeBudgetGpu` | tradeoff | `false` | overrides | with bakeBudgetAdaptive, the bake budget also counts the GPU's time for the frame (GPU timestamps read three frames later, never waited for). |
 | `vboQuadFast` | speedup | `false` | overrides | the game's four-corner shapes (rain, effects) are written to the vertex buffer in one go, with the same bytes. Needs a restart. |
-| `qualityGovernor` | tradeoff | `false` | line | lowers blood decals, puddles, skybox and reflections in steps while the frame rate is under qualityTargetFps, and restores your settings afterwards. Off by default: it changes how the game looks. |
+| `qualityGovernor` | tradeoff | `true` | overrides | lowers blood decals, puddles, skybox and reflections in steps while the frame rate is under qualityTargetFps, and restores your settings afterwards (see qualityMayLower). |
+| `qualityMayLower` | tradeoff | `true` | line | the quality governor may lower blood decals, puddles, skybox and reflections while the frame rate is under target; off keeps every step at your settings (the other governors are unaffected). |
 | `qualityTargetFps` | tradeoff | `60` | overrides | the frame rate the quality governor aims for, 30-144; the display's refresh rate and the game's cap lower it. |
 | `qualityScaleBlood` | speedup | `true` | overrides | the governor also reduces blood decals with the frame rate; off leaves them at your setting. |
 | `nullModelGuard` | tradeoff | `true` | overrides | a model slot whose model is not loaded yet (a freshly spawned NPC) is skipped for one pass instead of stopping the render loop and killing the character's 3D view for the session. |

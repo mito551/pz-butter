@@ -312,8 +312,9 @@ vboQuadFast RENDER SPEEDUP unit=gpu role=part
 noLoadFade BOOT SPEEDUP unit=bootscreens role=part
 shaderCache BOOT SPEEDUP unit=loadcache role=part
 lotReadFast BOOT SPEEDUP unit=parsers role=part
-qualityGovernor RENDER TRADEOFF role=component
-pressureLadder FRAME TRADEOFF needs=qualityGovernor role=component
+qualityGovernor RENDER TRADEOFF unit=present role=part
+pressureLadder FRAME TRADEOFF needs=qualityGovernor unit=present role=part
+qualityMayLower RENDER TRADEOFF unit=present role=option
 qualityTargetFps RENDER TRADEOFF 30 144 needs=qualityGovernor role=component
 qualityScaleBlood RENDER SPEEDUP role=component
 nullModelGuard RENDER TRADEOFF needs=renderFeatures unit=fixes role=fix
@@ -904,8 +905,9 @@ vehicleZoneKey SERVER SPEEDUP
         r.key("noLoadFade", FLAG, "false", CLIENT, false, "noLoadFade: no 350 ms fade to black between the finished load and the first game frame (not on the first new game of a session).");
         r.key("shaderCache", FLAG, "false", CLIENT, false, "shaderCache: a model whose shader is already built takes it without a render-thread round trip.");
         r.key("lotReadFast", FLAG, "false", CLIENT, false, "lotReadFast: lot files' integers are read from the file buffer already in memory; same values, fewer calls.");
-        r.key("qualityGovernor", FLAG, "false", CLIENT, false, "qualityGovernor: lowers blood decals, puddles, skybox and reflections in steps while the frame rate is under qualityTargetFps, and restores your settings afterwards. Off by default: it changes how the game looks.");
-        r.key("pressureLadder", FLAG, "false", CLIENT, false, "pressureLadder: with qualityGovernor, the governors step in one order, cheapest visible loss first: the GPU clock level (gpuPstate) steps up only once the quality tiers are at their last; back up in reverse. Each keeps its own measurements. Off until a frame-log A/B sets a default.");
+        r.key("qualityGovernor", FLAG, "true", CLIENT, false, "qualityGovernor: lowers blood decals, puddles, skybox and reflections in steps while the frame rate is under qualityTargetFps, and restores your settings afterwards (see qualityMayLower).");
+        r.key("qualityMayLower", FLAG, "true", CLIENT, false, "qualityMayLower: the quality governor may lower blood decals, puddles, skybox and reflections while the frame rate is under target; off keeps every step at your settings (the other governors are unaffected).");
+        r.key("pressureLadder", FLAG, "true", CLIENT, false, "pressureLadder: with qualityGovernor, the governors step in one order, cheapest visible loss first: the GPU clock level (gpuPstate) steps up only once the quality tiers are at their last; back up in reverse. Each keeps its own measurements.");
         r.key("qualityTargetFps", NUM, "60", CLIENT, false, "qualityTargetFps: the frame rate the quality governor aims for, 30-144; the display's refresh rate and the game's cap lower it.");
         r.key("qualityScaleBlood", FLAG, "true", CLIENT, false, "qualityScaleBlood: the governor also reduces blood decals with the frame rate; off leaves them at your setting.");
         r.key("nullModelGuard", FLAG, "true", CLIENT, false, "nullModelGuard: a model slot whose model is not loaded yet (a freshly spawned NPC) is skipped for one pass instead of stopping the render loop and killing the character's 3D view for the session.");
