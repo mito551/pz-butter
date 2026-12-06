@@ -16,6 +16,7 @@ public final class Targets {
         KI5("damnlib", true, "ki5", "modKi5", true),
         TSARSLIB("tsarslib", true, "tsarslib", "modTsarslib", true),
         SIZEMATTER("SizeMatter", false, "sizematter", "modSizeMatter", false),
+        VIEWPOINTATMOSPHERICS("ViewpointAtmospherics", false, "viewpointatmospherics", "modViewpointAtmospherics", false),
         VIEWPOINTVEHICLEHANDLING("ViewpointImmersiveWeathers", true, "viewpointvehiclehandling", "modViewpointVehicleHandling", false),
         VIEWPOINTPHYSICSPROPS("ViewpointPhysicsProps", true, "viewpointphysicsprops", "modViewpointPhysicsProps", false),
         GRADUALSTRESS("GradualStress", true, "gradualstress", "modGradualStress", false),

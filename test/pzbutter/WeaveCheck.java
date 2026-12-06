@@ -22,7 +22,7 @@ public final class WeaveCheck {
     private WeaveCheck() {}
 
     /** Classes the game jar lacks: PZArrayList is newer than the jar, PlayerModels belongs to the Size Matters mod (SmTest checks it against that mod's jar). */
-    static final Set<String> ABSENT = Set.of("zombie.util.list.PZArrayList", "igorgogolev.zombieheight.PlayerModels", "prv2.Settings", "vpp.Render", "vpp.RealCollision", "vpp.Steps", "vpp.Posed", "wt.atmospherics.world.DoorPhysics", "wt.immersive.Access", "wt.immersive.SoftBody", "wt.immersive.StructuralNetwork", "wt.immersive.StructuralTowing", "wt.immersive.StructuralVehicles", "wt.immersive.WeatherLink");
+    static final Set<String> ABSENT = Set.of("zombie.util.list.PZArrayList", "igorgogolev.zombieheight.PlayerModels", "prv2.Settings", "vpp.Render", "vpp.RealCollision", "vpp.Steps", "vpp.Posed", "viewpoint.render.FrameUniforms", "wt.atmospherics.Access", "wt.atmospherics.FoliageWind", "wt.atmospherics.Main", "wt.atmospherics.SnowDrifts", "wt.atmospherics.world.Access", "wt.atmospherics.world.Clouds", "wt.atmospherics.world.Renderer", "wt.atmospherics.world.SnowActors", "wt.atmospherics.world.SnowColour", "wt.atmospherics.world.SnowDrifts", "wt.atmospherics.world.SnowLighting", "wt.atmospherics.world.SnowMotion", "wt.atmospherics.world.TreeShader", "wt.atmospherics.world.DoorPhysics", "wt.immersive.Access", "wt.immersive.SoftBody", "wt.immersive.StructuralNetwork", "wt.immersive.StructuralTowing", "wt.immersive.StructuralVehicles", "wt.immersive.WeatherLink");
 
     public static void main(String[] args) throws Throwable {
         unboundSelfCheck();

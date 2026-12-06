@@ -2,7 +2,7 @@
 -- sandbox options and broadcasts the weather policy to every client each game minute; with gameplay extras off (the default)
 -- that is all it does. Its handler is taken over through PZ Butter's census and run every 10th minute, at once when the
 -- sandbox options change, and every minute while gameplay extras are on. Clients still ask for the policy when they join.
-if not PZButter then return end
+if not (PZButter and PZButter.smooth and PZButter.smooth.viewpointatmospherics) then return end
 
 local EVERY = 10
 local EMPTY = {}

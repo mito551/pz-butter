@@ -33,6 +33,7 @@ final class Addons {
 
     static {
         // one line per merged add-on, added by its merge commit
+        add(Targets.Target.VIEWPOINTATMOSPHERICS, AtmGateConfig.CFG, null);
         add(Targets.Target.VIEWPOINTVEHICLEHANDLING, VhGateConfig.CFG, null);
         add(Targets.Target.VIEWPOINTPHYSICSPROPS, VppGateConfig.CFG, () -> VppMain.main(null));
     }

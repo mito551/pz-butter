@@ -1,4 +1,4 @@
-package atm.perf;
+package pzbutter;
 
 import java.lang.invoke.VarHandle;
 import java.util.IdentityHashMap;
@@ -10,10 +10,10 @@ import java.util.IdentityHashMap;
  * least every 2 s. Not in the key: the squares' wood-edge flags (a scan), so a change there can lag by those 2 s.
  * A grid that reset() cleared (originX = MIN_VALUE) is never skipped.
  */
-public final class DriftGate {
-    private DriftGate() {}
+public final class AtmDriftGate {
+    private AtmDriftGate() {}
 
-    public static final Gate gate = Gate.held("driftGate");
+    public static final AddonGate gate = AddonGate.held(AtmGateConfig.CFG, "driftGate");
 
     static final long FLOOR_MS = 2000;
     static final int CALM = Integer.MIN_VALUE;
@@ -49,16 +49,16 @@ public final class DriftGate {
         final VarHandle originX, wx, wy, wind, px, py, depth, enabled, ground;
 
         Inputs(String drifts, String sim, String settings) throws ReflectiveOperationException {
-            Class<?> d = Gate.cls(drifts), s = Gate.cls(sim);
-            originX = Gate.field(d, "originX", int.class);
-            wx = Gate.field(d, "wx", float.class);
-            wy = Gate.field(d, "wy", float.class);
-            wind = Gate.field(d, "wind", float.class);
-            px = Gate.field(s, "px", float.class);
-            py = Gate.field(s, "py", float.class);
-            depth = Gate.field(s, "snowDepth", float.class);
-            enabled = Gate.staticField(Gate.cls(settings), "enabled", boolean[].class);
-            ground = Gate.staticField(d, "ground", Gate.cls(drifts + "$Ground"));
+            Class<?> d = AddonGate.cls(drifts), s = AddonGate.cls(sim);
+            originX = AddonGate.field(d, "originX", int.class);
+            wx = AddonGate.field(d, "wx", float.class);
+            wy = AddonGate.field(d, "wy", float.class);
+            wind = AddonGate.field(d, "wind", float.class);
+            px = AddonGate.field(s, "px", float.class);
+            py = AddonGate.field(s, "py", float.class);
+            depth = AddonGate.field(s, "snowDepth", float.class);
+            enabled = AddonGate.staticField(AddonGate.cls(settings), "enabled", boolean[].class);
+            ground = AddonGate.staticField(d, "ground", AddonGate.cls(drifts + "$Ground"));
         }
 
         /** Settings.enabled[2] is the switch both rebuild copies read (bytecode, 0.2.19). */

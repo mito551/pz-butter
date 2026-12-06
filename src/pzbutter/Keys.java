@@ -319,6 +319,7 @@ modDamnlib MODS MODPATCH role=top
 modKi5 MODS MODPATCH role=top
 modTsarslib MODS MODPATCH role=top
 modSizeMatter MODS MODPATCH role=top
+modViewpointAtmospherics MODS MODPATCH role=top
 modViewpointVehicleHandling MODS MODPATCH role=top
 modViewpointPhysicsProps MODS MODPATCH role=top
 modGradualStress MODS MODPATCH role=top
@@ -957,6 +958,7 @@ vehicleZoneKey SERVER SPEEDUP
         r.key("modGradualStress", FLAG, "true", CLIENT, false, "modGradualStress: patch for GradualStress: runs while that mod is enabled. Set -modGradualStress in overrides to turn it off.");
         r.key("modViewpointPhysicsProps", FLAG, "true", CLIENT, false, "modViewpointPhysicsProps: patch for ViewpointPhysicsProps: runs while that mod is enabled. Set -modViewpointPhysicsProps in overrides to turn it off.");
         r.key("modViewpointVehicleHandling", FLAG, "true", CLIENT, false, "modViewpointVehicleHandling: patch for ViewpointVehicleHandling: runs while that mod is enabled. Set -modViewpointVehicleHandling in overrides to turn it off.");
+        r.key("modViewpointAtmospherics", FLAG, "false", BOTH, false, "modViewpointAtmospherics: patch for ViewpointAtmospherics: held (no measured gain yet, refinery round first); runs while that mod is enabled once on. Set +modViewpointAtmospherics in overrides to turn it on.");
         r.key("modSizeMatter", FLAG, "true", BOTH, false, "modSizeMatter: patch for Size Matters: runs while that mod is enabled. Set -modSizeMatter in overrides to turn it off.");
         r.key("qualityMayLower", FLAG, "true", CLIENT, false, "qualityMayLower: the quality governor may lower blood decals, puddles, skybox and reflections while the frame rate is under target; off keeps every step at your settings (the other governors are unaffected).");
         r.key("pressureLadder", FLAG, "true", CLIENT, false, "pressureLadder: with qualityGovernor, the governors step in one order, cheapest visible loss first: the GPU clock level (gpuPstate) steps up only once the quality tiers are at their last; back up in reverse. Each keeps its own measurements.");

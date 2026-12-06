@@ -1,4 +1,4 @@
-package atm.perf;
+package pzbutter;
 
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
@@ -10,10 +10,10 @@ import java.lang.invoke.VarHandle;
  * argument, active(Main.sim), a non-null character whose class is exactly IsoZombie, tag "LAST"); any false one returns without
  * effect. Run the same pure tests before the lock and skip the call when the original would return. Render thread.
  */
-public final class ActorsEarlyOut {
-    private ActorsEarlyOut() {}
+public final class AtmActorsEarlyOut {
+    private AtmActorsEarlyOut() {}
 
-    public static final Gate gate = new Gate("actorsEarlyOut");
+    public static final AddonGate gate = new AddonGate(AtmGateConfig.CFG, "actorsEarlyOut");
 
     static final String ZOMBIE = "zombie.characters.IsoZombie";
 
@@ -29,10 +29,10 @@ public final class ActorsEarlyOut {
     private static boolean bind() {
         if (bound) return true;
         try {
-            Class<?> main = Gate.cls("wt.atmospherics.world.Main");
-            Class<?> sim = Gate.cls("wt.atmospherics.world.Simulation");
-            Class<?> actors = Gate.cls("wt.atmospherics.world.SnowActors");
-            SIM = Gate.staticField(main, "sim", sim);
+            Class<?> main = AddonGate.cls("wt.atmospherics.world.Main");
+            Class<?> sim = AddonGate.cls("wt.atmospherics.world.Simulation");
+            Class<?> actors = AddonGate.cls("wt.atmospherics.world.SnowActors");
+            SIM = AddonGate.staticField(main, "sim", sim);
             ACTIVE = MethodHandles.privateLookupIn(actors, MethodHandles.lookup())
                     .findStatic(actors, "active", MethodType.methodType(boolean.class, sim))
                     .asType(MethodType.methodType(boolean.class, Object.class));

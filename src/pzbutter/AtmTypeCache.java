@@ -1,4 +1,4 @@
-package atm.perf;
+package pzbutter;
 
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -7,16 +7,16 @@ import java.util.concurrent.ConcurrentHashMap;
  * 5000 cache hits still run the original and must return the same Class object, else the item switches off.
  * Render and update threads both call it.
  */
-public final class TypeCache {
-    public static final TypeCache TOP = new TypeCache("typeCache.top"), WORLD = new TypeCache("typeCache.world");
+public final class AtmTypeCache {
+    public static final AtmTypeCache TOP = new AtmTypeCache("typeCache.top"), WORLD = new AtmTypeCache("typeCache.world");
 
-    public final Gate gate;
-    public final Check check;
+    public final AddonGate gate;
+    public final AddonCheck check;
     private final ConcurrentHashMap<String, Class<?>> map = new ConcurrentHashMap<>();
 
-    public TypeCache(String name) {
-        gate = new Gate(name);
-        check = new Check(gate, 5000);
+    public AtmTypeCache(String name) {
+        gate = new AddonGate(AtmGateConfig.CFG, name);
+        check = new AddonCheck(gate, 5000);
     }
 
     public Class<?> get(String name) { return name == null ? null : map.get(name); }

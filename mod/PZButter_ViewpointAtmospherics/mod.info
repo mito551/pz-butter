@@ -1,9 +1,0 @@
-name=Butter Smooth for Atmospherics
-id=PZButter_ViewpointAtmospherics
-versionMin=42.22
-require=\ZombieBuddy,\Viewpoint,\ViewpointAtmospherics,\PZButter
-ZBVersionMin=2.3.0
-javaJarFile=media/java/client/AtmPerf.jar
-javaPkgName=atm.perf
-description=Mod patch that makes Atmospherics cheaper per frame and per tick. Its weather, snow, mud and rendering rules are unchanged.
-loadModAfter=ViewpointAtmospherics

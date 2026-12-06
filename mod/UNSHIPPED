@@ -16,8 +16,6 @@ PZButter_ProjectALifeNPCs
 # Bicycle: its Workshop page says the mod "can only be added to and extended with the express permission
 # from the original creator... If no permission received you may not alter the mod" (Plan 22 BI-1).
 PZButter_Bicycle
-# ViewpointAtmospherics: held until the Plan 31 A/B
-PZButter_ViewpointAtmospherics
 # LivingWorld: shelved (user, 2026-11-25); not part of this release. Its Lua tests are renamed *.shelved so build.sh skips them.
 PZButter_LivingWorld
 # HybridCombatOverhaul: shelved (user, 2026-11-27).

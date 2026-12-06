@@ -1,4 +1,4 @@
-package atm.perf;
+package pzbutter;
 
 /**
  * P7: wt.atmospherics.Main.tick runs Simulation.build on every call, though Simulation.advance steps only at 30 Hz. Run it
@@ -6,10 +6,10 @@ package atm.perf;
  * tick and 45 fps two of three, never dropping below 30 Hz above 30 fps. tick takes dt from its own lastTick, so skipped
  * calls lose no simulated time. Update thread only (inside Main's monitor).
  */
-public final class TickRate {
-    private TickRate() {}
+public final class AtmTickRate {
+    private AtmTickRate() {}
 
-    public static final Gate gate = Gate.held("tickRate");
+    public static final AddonGate gate = AddonGate.held(AtmGateConfig.CFG, "tickRate");
 
     static final long STEP = 33_333_333L;
     private static boolean init;

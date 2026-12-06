@@ -1,4 +1,4 @@
-package atm.perf;
+package pzbutter;
 
 import java.lang.invoke.VarHandle;
 
@@ -11,10 +11,10 @@ import java.lang.invoke.VarHandle;
  * in-game check (fade ring while walking slowly at 144 fps, stairs); if it steps, add a quarter-tile position term to the key.
  * Render thread only.
  */
-public final class CaptureGate {
-    private CaptureGate() {}
+public final class AtmCaptureGate {
+    private AtmCaptureGate() {}
 
-    public static final Gate gate = Gate.held("captureGate");
+    public static final AddonGate gate = AddonGate.held(AtmGateConfig.CFG, "captureGate");
 
     private static boolean have;
     private static long lastTick, lastEpoch, lastCaptured;
@@ -41,16 +41,16 @@ public final class CaptureGate {
     private static boolean bind() {
         if (bound) return true;
         try {
-            Class<?> main = Gate.cls("wt.atmospherics.world.Main");
-            Class<?> sim = Gate.cls("wt.atmospherics.world.Simulation");
-            Class<?> renderer = Gate.cls("wt.atmospherics.world.Renderer");
-            STARTED = Gate.staticField(main, "started", boolean.class);
-            SIM = Gate.staticField(main, "sim", sim);
-            EPOCH = Gate.staticField(main, "epoch", long.class);
-            TICK = Gate.field(sim, "tick", long.class);
-            PX = Gate.field(sim, "px", float.class);
-            PY = Gate.field(sim, "py", float.class);
-            CAPTURED = Gate.staticField(renderer, "capturedFrame", long.class);
+            Class<?> main = AddonGate.cls("wt.atmospherics.world.Main");
+            Class<?> sim = AddonGate.cls("wt.atmospherics.world.Simulation");
+            Class<?> renderer = AddonGate.cls("wt.atmospherics.world.Renderer");
+            STARTED = AddonGate.staticField(main, "started", boolean.class);
+            SIM = AddonGate.staticField(main, "sim", sim);
+            EPOCH = AddonGate.staticField(main, "epoch", long.class);
+            TICK = AddonGate.field(sim, "tick", long.class);
+            PX = AddonGate.field(sim, "px", float.class);
+            PY = AddonGate.field(sim, "py", float.class);
+            CAPTURED = AddonGate.staticField(renderer, "capturedFrame", long.class);
             bound = true;
         } catch (Throwable t) {
             gate.off("lookup: " + t);

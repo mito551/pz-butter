@@ -1,4 +1,4 @@
-package atm.perf;
+package pzbutter;
 
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
@@ -6,10 +6,10 @@ import java.lang.invoke.MethodType;
 import java.util.IdentityHashMap;
 
 /** P1: each per-bind uniform handler uploads once per program per frame (uniform values persist per GL program). Render thread only: no locking. */
-public final class UniformOnce {
-    private UniformOnce() {}
+public final class AtmUniformOnce {
+    private AtmUniformOnce() {}
 
-    public static final Gate gate = Gate.held("uniformOnce");
+    public static final AddonGate gate = AddonGate.held(AtmGateConfig.CFG, "uniformOnce");
 
     public static final int FOLIAGE = 0, CLOUDS = 1, LIGHTING = 2, TREES = 3, COLOUR = 4;
 

@@ -1,8 +1,8 @@
-package atm.perf;
+package pzbutter;
 
 /** Rendered-frame counter, advanced by Viewpoint's FrameUniforms.set (render thread). */
-public final class Frame {
-    private Frame() {}
+public final class AtmFrame {
+    private AtmFrame() {}
 
     public static volatile long no;
 

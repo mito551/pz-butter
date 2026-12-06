@@ -1,7 +1,7 @@
 -- Butter Smooth for Atmospherics, P2: the weather server's minute handler (policy broadcast) every 10th minute.
 local here = debug.getinfo(1, "S").source:sub(2)
 local root = here:match("^(.*)/test/lua/") or "."
-local FILE = root .. "/mod/PZButter_ViewpointAtmospherics/42/media/lua/server/PZB_ATM_Policy.lua"
+local FILE = root .. "/mod/PZButter/42/media/lua/server/PZButter/Mods/ViewpointAtmospherics/PZB_ATM_Policy.lua"
 
 local calls, routed, finished, P
 
@@ -12,6 +12,7 @@ local function fresh(opts)
     isClient = function() return opts.client == true end
     calls, routed, finished = 0, nil, 0
     local original = function() calls = calls + 1 end
+    PZButter.smooth = { viewpointatmospherics = true }
     PZButter.Census = {
         finish = function() finished = finished + 1 end,
         routeByFile = function(event, suffix)

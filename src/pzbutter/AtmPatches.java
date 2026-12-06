@@ -1,18 +1,20 @@
-package atm.perf;
+package pzbutter;
 
 import me.zed_0xff.zombie_buddy.Patch;
 import zombie.characters.IsoPlayer;
 
 /** One advice class per item; nothing else. Every body is swallowed on failure. Only the target's real methods are patched, never its own advice classes. */
-public final class Patches {
-    private Patches() {}
+@Uses({"modViewpointAtmospherics"})
+@On(Threads.Kind.ANY)
+public final class AtmPatches {
+    private AtmPatches() {}
 
-    /** Frame counter for P1 and P11. If Viewpoint calls set more than once a frame, those items only save less. */
+    /** AtmFrame counter for P1 and P11. If Viewpoint calls set more than once a frame, those items only save less. */
     @Patch(className = "viewpoint.render.FrameUniforms", methodName = "set")
     public static class FrameTick {
         @Patch.OnEnter
         public static void enter() {
-            try { Frame.next(); } catch (Throwable t) { /* never throws */ }
+            try { AtmFrame.next(); } catch (Throwable t) { /* never throws */ }
         }
     }
 
@@ -23,7 +25,7 @@ public final class Patches {
     public static class FoliageUse {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(0) Object program, @Patch.Argument(1) Object arg1) {
-            try { return UniformOnce.skip(UniformOnce.FOLIAGE, program, Frame.no); } catch (Throwable t) { UniformOnce.gate.fail(t); return false; }
+            try { return AtmUniformOnce.skip(AtmUniformOnce.FOLIAGE, program, AtmFrame.no); } catch (Throwable t) { AtmUniformOnce.gate.fail(t); return false; }
         }
     }
 
@@ -31,7 +33,7 @@ public final class Patches {
     public static class CloudsUse {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(0) Object program) {
-            try { return UniformOnce.skip(UniformOnce.CLOUDS, program, Frame.no); } catch (Throwable t) { UniformOnce.gate.fail(t); return false; }
+            try { return AtmUniformOnce.skip(AtmUniformOnce.CLOUDS, program, AtmFrame.no); } catch (Throwable t) { AtmUniformOnce.gate.fail(t); return false; }
         }
     }
 
@@ -39,7 +41,7 @@ public final class Patches {
     public static class LightingUse {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(0) Object program, @Patch.Argument(1) Object arg1) {
-            try { return UniformOnce.skip(UniformOnce.LIGHTING, program, Frame.no); } catch (Throwable t) { UniformOnce.gate.fail(t); return false; }
+            try { return AtmUniformOnce.skip(AtmUniformOnce.LIGHTING, program, AtmFrame.no); } catch (Throwable t) { AtmUniformOnce.gate.fail(t); return false; }
         }
     }
 
@@ -47,7 +49,7 @@ public final class Patches {
     public static class TreesUse {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(0) Object program, @Patch.Argument(1) Object arg1) {
-            try { return UniformOnce.skip(UniformOnce.TREES, program, Frame.no); } catch (Throwable t) { UniformOnce.gate.fail(t); return false; }
+            try { return AtmUniformOnce.skip(AtmUniformOnce.TREES, program, AtmFrame.no); } catch (Throwable t) { AtmUniformOnce.gate.fail(t); return false; }
         }
     }
 
@@ -55,7 +57,7 @@ public final class Patches {
     public static class ColourUse {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(0) Object program, @Patch.Argument(1) Object arg1) {
-            try { return UniformOnce.skip(UniformOnce.COLOUR, program, Frame.no); } catch (Throwable t) { UniformOnce.gate.fail(t); return false; }
+            try { return AtmUniformOnce.skip(AtmUniformOnce.COLOUR, program, AtmFrame.no); } catch (Throwable t) { AtmUniformOnce.gate.fail(t); return false; }
         }
     }
 
@@ -64,12 +66,12 @@ public final class Patches {
     public static class Capture {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(0) Object frame, @Patch.Local("s") boolean s) {
-            try { s = CaptureGate.enter(); return s; } catch (Throwable t) { CaptureGate.gate.fail(t); return false; }
+            try { s = AtmCaptureGate.enter(); return s; } catch (Throwable t) { AtmCaptureGate.gate.fail(t); return false; }
         }
 
         @Patch.OnExit
         public static void exit(@Patch.Local("s") boolean s) {
-            try { if (!s) CaptureGate.exit(); } catch (Throwable t) { CaptureGate.gate.fail(t); }
+            try { if (!s) AtmCaptureGate.exit(); } catch (Throwable t) { AtmCaptureGate.gate.fail(t); }
         }
     }
 
@@ -78,12 +80,12 @@ public final class Patches {
     public static class DriftsTop {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self, @Patch.Argument(0) Object sim, @Patch.Local("s") boolean s) {
-            try { s = DriftGate.enter(false, self, sim); return s; } catch (Throwable t) { DriftGate.gate.fail(t); return false; }
+            try { s = AtmDriftGate.enter(false, self, sim); return s; } catch (Throwable t) { AtmDriftGate.gate.fail(t); return false; }
         }
 
         @Patch.OnExit
         public static void exit(@Patch.This Object self, @Patch.Argument(0) Object sim, @Patch.Local("s") boolean s) {
-            try { if (!s) DriftGate.exit(false, self, sim); } catch (Throwable t) { DriftGate.gate.fail(t); }
+            try { if (!s) AtmDriftGate.exit(false, self, sim); } catch (Throwable t) { AtmDriftGate.gate.fail(t); }
         }
     }
 
@@ -91,12 +93,12 @@ public final class Patches {
     public static class DriftsWorld {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self, @Patch.Argument(0) Object sim, @Patch.Local("s") boolean s) {
-            try { s = DriftGate.enter(true, self, sim); return s; } catch (Throwable t) { DriftGate.gate.fail(t); return false; }
+            try { s = AtmDriftGate.enter(true, self, sim); return s; } catch (Throwable t) { AtmDriftGate.gate.fail(t); return false; }
         }
 
         @Patch.OnExit
         public static void exit(@Patch.This Object self, @Patch.Argument(0) Object sim, @Patch.Local("s") boolean s) {
-            try { if (!s) DriftGate.exit(true, self, sim); } catch (Throwable t) { DriftGate.gate.fail(t); }
+            try { if (!s) AtmDriftGate.exit(true, self, sim); } catch (Throwable t) { AtmDriftGate.gate.fail(t); }
         }
     }
 
@@ -105,7 +107,7 @@ public final class Patches {
     public static class Tick {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter() {
-            try { return TickRate.skip(System.nanoTime()); } catch (Throwable t) { TickRate.gate.fail(t); return false; }
+            try { return AtmTickRate.skip(System.nanoTime()); } catch (Throwable t) { AtmTickRate.gate.fail(t); return false; }
         }
     }
 
@@ -115,11 +117,11 @@ public final class Patches {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(0) String name, @Patch.Local("c") Class<?> c, @Patch.Local("s") boolean s) {
             try {
-                if (!TypeCache.TOP.gate.on) return false;
-                c = TypeCache.TOP.get(name);
-                s = c != null && TypeCache.TOP.check.proven();
+                if (!AtmTypeCache.TOP.gate.on) return false;
+                c = AtmTypeCache.TOP.get(name);
+                s = c != null && AtmTypeCache.TOP.check.proven();
                 return s;
-            } catch (Throwable t) { TypeCache.TOP.gate.fail(t); return false; }
+            } catch (Throwable t) { AtmTypeCache.TOP.gate.fail(t); return false; }
         }
 
         @Patch.OnExit
@@ -127,10 +129,10 @@ public final class Patches {
                                 @Patch.Local("c") Class<?> c, @Patch.Local("s") boolean s) {
             if (s) { ret = c; return; }
             try {
-                if (!TypeCache.TOP.gate.on || ret == null) return;
-                if (c != null) TypeCache.TOP.check.observe(c == ret);
-                TypeCache.TOP.put(name, ret);
-            } catch (Throwable t) { TypeCache.TOP.gate.fail(t); }
+                if (!AtmTypeCache.TOP.gate.on || ret == null) return;
+                if (c != null) AtmTypeCache.TOP.check.observe(c == ret);
+                AtmTypeCache.TOP.put(name, ret);
+            } catch (Throwable t) { AtmTypeCache.TOP.gate.fail(t); }
         }
     }
 
@@ -139,11 +141,11 @@ public final class Patches {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(0) String name, @Patch.Local("c") Class<?> c, @Patch.Local("s") boolean s) {
             try {
-                if (!TypeCache.WORLD.gate.on) return false;
-                c = TypeCache.WORLD.get(name);
-                s = c != null && TypeCache.WORLD.check.proven();
+                if (!AtmTypeCache.WORLD.gate.on) return false;
+                c = AtmTypeCache.WORLD.get(name);
+                s = c != null && AtmTypeCache.WORLD.check.proven();
                 return s;
-            } catch (Throwable t) { TypeCache.WORLD.gate.fail(t); return false; }
+            } catch (Throwable t) { AtmTypeCache.WORLD.gate.fail(t); return false; }
         }
 
         @Patch.OnExit
@@ -151,10 +153,10 @@ public final class Patches {
                                 @Patch.Local("c") Class<?> c, @Patch.Local("s") boolean s) {
             if (s) { ret = c; return; }
             try {
-                if (!TypeCache.WORLD.gate.on || ret == null) return;
-                if (c != null) TypeCache.WORLD.check.observe(c == ret);
-                TypeCache.WORLD.put(name, ret);
-            } catch (Throwable t) { TypeCache.WORLD.gate.fail(t); }
+                if (!AtmTypeCache.WORLD.gate.on || ret == null) return;
+                if (c != null) AtmTypeCache.WORLD.check.observe(c == ret);
+                AtmTypeCache.WORLD.put(name, ret);
+            } catch (Throwable t) { AtmTypeCache.WORLD.gate.fail(t); }
         }
     }
 
@@ -164,7 +166,7 @@ public final class Patches {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(0) Object model, @Patch.Argument(1) Object character,
                                     @Patch.Argument(2) Object tag, @Patch.Argument(3) boolean flag) {
-            try { return ActorsEarlyOut.enter(character, tag, flag); } catch (Throwable t) { ActorsEarlyOut.gate.fail(t); return false; }
+            try { return AtmActorsEarlyOut.enter(character, tag, flag); } catch (Throwable t) { AtmActorsEarlyOut.gate.fail(t); return false; }
         }
     }
 
@@ -175,11 +177,11 @@ public final class Patches {
         public static boolean enter(@Patch.Argument(0) Object cond, @Patch.Argument(1) Object chr, @Patch.Argument(2) boolean result,
                                     @Patch.Local("p") boolean p, @Patch.Local("s") boolean s) {
             try {
-                if (!AnimCond.gate.on) return false;
-                p = AnimCond.predictsUnchanged(chr instanceof IsoPlayer);
-                s = p && AnimCond.check.proven();
+                if (!AtmAnimCond.gate.on) return false;
+                p = AtmAnimCond.predictsUnchanged(chr instanceof IsoPlayer);
+                s = p && AtmAnimCond.check.proven();
                 return s;
-            } catch (Throwable t) { AnimCond.gate.fail(t); return false; }
+            } catch (Throwable t) { AtmAnimCond.gate.fail(t); return false; }
         }
 
         @Patch.OnExit
@@ -187,8 +189,8 @@ public final class Patches {
                                 @Patch.Local("p") boolean p, @Patch.Local("s") boolean s) {
             try {
                 if (s) ret = result;
-                else if (p) AnimCond.check.observe(ret == result);
-            } catch (Throwable t) { AnimCond.gate.fail(t); }
+                else if (p) AtmAnimCond.check.observe(ret == result);
+            } catch (Throwable t) { AtmAnimCond.gate.fail(t); }
         }
     }
 }
