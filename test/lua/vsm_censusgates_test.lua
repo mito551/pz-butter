@@ -50,7 +50,7 @@ local function routeByFile(event, suffix)
     return found
 end
 local finishCalls = 0
-PZButter = { Census = { routeByFile = routeByFile, finish = function() finishCalls = finishCalls + 1 finished = true end } }
+PZButter = { smooth = { sizematter = true }, Census = { routeByFile = routeByFile, finish = function() finishCalls = finishCalls + 1 finished = true end } }
 
 function isClient() return false end
 function isServer() return false end
@@ -61,7 +61,7 @@ function getActivatedMods() return { contains = function(_, id) return id == "To
 local startFns = {}
 Events.OnGameStart = { Add = function(fn) startFns[#startFns + 1] = fn end }
 
-dofile("mod/PZButter_SizeMatter/42/media/lua/client/PZB_SM_CensusGates.lua")
+dofile("mod/PZButter/42/media/lua/client/PZButter/Mods/SizeMatter/CensusGates.lua")
 
 -- nothing taken before the game starts
 assert(#registered.OnPreUIDraw == 2 and #registered.OnZombieUpdate == 1, "untouched before game start")

@@ -317,6 +317,9 @@ ServerPatches.StopOnClose	serverTickLog,serverLuaSample
 ServerPatches.StopOnExit	serverTickLog,serverLuaSample
 ServerPatches.TickEnd	serverTickLog,serverLuaSample
 ServerPatches.TickStart	serverTickLog,serverLuaSample,server
+SmPatchesModels.BindAtlasVisual	modSizeMatter
+SmPatchesModels.SelectCharacter	modSizeMatter
+SmPatchesModels.SelectVisual	modSizeMatter
 SoundPatches.AddSound	sound
 SoundPatches.AmbientWallsUpdate	sound
 SoundPatches.BiggestSoundZomb	sound

@@ -1,4 +1,4 @@
-if not PZButter then return end
+if not (PZButter and PZButter.smooth and PZButter.smooth.sizematter) then return end
 -- PZ Butter fix for Size Matters 0.4.4: SM-1 and SM-2. VSMPolicy.assignZombie (height) and VSMMorphPolicy.assignZombie (body)
 -- are wrapped in a memo that skips a zombie once two consecutive real runs changed nothing, so every caller is covered (the
 -- per-update handler and the once-a-second scan). The A-Life and morph handlers are replaced by one gate that goes straight to
@@ -7,12 +7,12 @@ local BUILT_FOR = "0.4.4"
 
 Events.OnGameStart.Add(function()
     local C = PZButter.Census
-    if not C then print("[PZButter_SizeMatter] zombie gate off (needs PZ Butter census)") return end
-    if isClient() or isServer() then print("[PZButter_SizeMatter] zombie gate off (multiplayer)") return end
+    if not C then print("[PZButter sizeMatter] zombie gate off (needs PZ Butter census)") return end
+    if isClient() or isServer() then print("[PZButter sizeMatter] zombie gate off (multiplayer)") return end
     local info = getModInfoByID and getModInfoByID("SizeMatter")
     local v = info and info:getModVersion()
     if v ~= BUILT_FOR then
-        print("[PZButter_SizeMatter] zombie gate off (Size Matters is " .. tostring(v) .. ", built for " .. BUILT_FOR .. ")")
+        print("[PZButter sizeMatter] zombie gate off (Size Matters is " .. tostring(v) .. ", built for " .. BUILT_FOR .. ")")
         return
     end
     if PZButter.smGate then return end
@@ -25,7 +25,7 @@ Events.OnGameStart.Add(function()
     local okP, Height = pcall(require, "VSMPolicy")
     local okM, Morph = pcall(require, "VSMMorphPolicy")
     if not (okP and okM and type(Height) == "table" and type(Morph) == "table" and Height.assignZombie and Morph.assignZombie) then
-        print("[PZButter_SizeMatter] zombie gate off (module not found)")
+        print("[PZButter sizeMatter] zombie gate off (module not found)")
         return
     end
     local alife, whyAlife = C.route("OnZombieUpdate", file("/shared/vsmalifeevents.lua"))
@@ -33,13 +33,13 @@ Events.OnGameStart.Add(function()
     if not (alife and morph) then
         if alife then Events.OnZombieUpdate.Add(alife) end
         if morph then Events.OnZombieUpdate.Add(morph) end
-        print("[PZButter_SizeMatter] zombie gate off (handler not found): a-life " .. tostring(whyAlife or "ok")
+        print("[PZButter sizeMatter] zombie gate off (handler not found): a-life " .. tostring(whyAlife or "ok")
             .. "; morph " .. tostring(whyMorph or "ok"))
         -- what the census holds for the event, so the cause is readable from one log
         local list = C.list and C.list("OnZombieUpdate") or {}
         for i = 1, math.min(#list, 12) do
             local e = list[i]
-            print("[PZButter_SizeMatter]   OnZombieUpdate handler " .. i .. ": " .. tostring(e.file) .. " x" .. tostring(e.count)
+            print("[PZButter sizeMatter]   OnZombieUpdate handler " .. i .. ": " .. tostring(e.file) .. " x" .. tostring(e.count)
                 .. " owner " .. tostring(e.owner))
         end
         return
@@ -101,7 +101,7 @@ Events.OnGameStart.Add(function()
         if scan and ticks % SCAN == 1 then scan() end
         if ticks % SAMPLE == 0 then sample() end
         if ticks % 3600 == 0 then
-            print(string.format("[PZButter_SizeMatter] per minute: height memo %d skipped / %d run; body memo %d skipped / %d run; model handler %d skipped",
+            print(string.format("[PZButter sizeMatter] per minute: height memo %d skipped / %d run; body memo %d skipped / %d run; model handler %d skipped",
                 stat.hH, stat.rH, stat.hB, stat.rB, stat.mS))
             stat.hH, stat.rH, stat.hB, stat.rB, stat.mS = 0, 0, 0, 0, 0
         end
@@ -188,5 +188,5 @@ Events.OnGameStart.Add(function()
         if modelsHot then models(z) else stat.mS = stat.mS + 1 end
     end
     Events.OnZombieUpdate.Add(gate)
-    print("[PZButter_SizeMatter] zombie gate on")
+    print("[PZButter sizeMatter] zombie gate on")
 end)

@@ -1,6 +1,6 @@
 -- PZ Butter fix for Size Matters 0.4.4. Two census takeovers, single player only:
 --  1. VSMModOrderGuard + VSMVersionWarning answer OnPreUIDraw for the whole session; the
-if not PZButter then return end
+if not (PZButter and PZButter.smooth and PZButter.smooth.sizematter) then return end
 --     guard only matters while the mod selector exists and the warning is a one-shot.
 --     They are routed away and dispatched once more on the first frame after game
 --     start, then unregistered (the target's own OnMainMenuEnter install stays).
@@ -12,12 +12,12 @@ local BUILT_FOR = "0.4.4"
 
 Events.OnGameStart.Add(function()
     local C = PZButter and PZButter.Census
-    if not C then print("[PZButter_SizeMatter] census gates off (needs PZ Butter census)") return end
-    if isClient() or isServer() then print("[PZButter_SizeMatter] census gates off (multiplayer)") return end
+    if not C then print("[PZButter sizeMatter] census gates off (needs PZ Butter census)") return end
+    if isClient() or isServer() then print("[PZButter sizeMatter] census gates off (multiplayer)") return end
     local info = getModInfoByID and getModInfoByID("SizeMatter")
     local v = info and info:getModVersion()
     if v ~= BUILT_FOR then
-        print("[PZButter_SizeMatter] census gates off (Size Matters is " .. tostring(v) .. ", built for " .. BUILT_FOR .. ")")
+        print("[PZButter sizeMatter] census gates off (Size Matters is " .. tostring(v) .. ", built for " .. BUILT_FOR .. ")")
         return
     end
     C.finish()
@@ -45,7 +45,7 @@ Events.OnGameStart.Add(function()
             if tomb then zmD(z) end
         end)
     else
-        print("[PZButter_SizeMatter] zombie-models takeover off (" .. tostring(zmWhy) .. ")")
+        print("[PZButter sizeMatter] zombie-models takeover off (" .. tostring(zmWhy) .. ")")
     end
 
     -- 2. the OnPreUIDraw pair: one more dispatch after game start, then gone
@@ -62,10 +62,10 @@ Events.OnGameStart.Add(function()
         -- fail-safe: hand back whatever was routed when the other half is missing
         if guardD then Events.OnPreUIDraw.Add(guardD) end
         if warnD then Events.OnPreUIDraw.Add(warnD) end
-        print("[PZButter_SizeMatter] PreUIDraw takeover off (guard " .. tostring(guardWhy or "ok")
+        print("[PZButter sizeMatter] PreUIDraw takeover off (guard " .. tostring(guardWhy or "ok")
             .. ", warning " .. tostring(warnWhy or "ok") .. ")")
     end
 
     PZButter.smCensusGates = true
-    print("[PZButter_SizeMatter] census gates on")
+    print("[PZButter sizeMatter] census gates on")
 end)

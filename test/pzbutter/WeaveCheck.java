@@ -21,8 +21,8 @@ import me.zed_0xff.zombie_buddy.Patch;
 public final class WeaveCheck {
     private WeaveCheck() {}
 
-    /** Targets this game build does not have; their holders stay dormant. */
-    static final Set<String> ABSENT = Set.of("zombie.util.list.PZArrayList");
+    /** Classes the game jar lacks: PZArrayList is newer than the jar, PlayerModels belongs to the Size Matters mod (SmTest checks it against that mod's jar). */
+    static final Set<String> ABSENT = Set.of("zombie.util.list.PZArrayList", "igorgogolev.zombieheight.PlayerModels");
 
     public static void main(String[] args) throws Throwable {
         unboundSelfCheck();

@@ -1,5 +1,5 @@
 dofile("test/lua/stubs.lua")
-local F = "mod/PZButter_SizeMatter/42/media/lua/client/PZB_SM_ZombieGate.lua"
+local F = "mod/PZButter/42/media/lua/client/PZButter/Mods/SizeMatter/ZombieGate.lua"
 local clock = 1000
 function getTimestampMs() return clock end
 local function mkEvent()
@@ -43,7 +43,7 @@ local function setup(o)
     end
     PZButter = nil
     if not o.noPZB then
-        PZButter = { smGateStride = o.stride or 1, Census = { finish = function() end, route = function(event, match)
+        PZButter = { smooth = { sizematter = true }, smGateStride = o.stride or 1, Census = { finish = function() end, route = function(event, match)
             if event == "OnTick" then
                 if o.vsm and match({ file = "/m/42/media/lua/server/VSMServer.lua" }) then Events.OnTick.Remove(env.vsm) return env.vsm end
                 return nil

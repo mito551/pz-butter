@@ -12,25 +12,28 @@ public final class Targets {
      *  (kind MODPATCH, never on the options page; set -mod<Target> in overrides to turn the patch off). A module runs while its
      *  target is enabled and its key is on. */
     public enum Target {
-        DAMNLIB("damnlib", false, "damnlib", "modDamnlib"),
-        KI5("damnlib", true, "ki5", "modKi5"),
-        TSARSLIB("tsarslib", true, "tsarslib", "modTsarslib");
+        DAMNLIB("damnlib", false, "damnlib", "modDamnlib", true),
+        KI5("damnlib", true, "ki5", "modKi5", true),
+        TSARSLIB("tsarslib", true, "tsarslib", "modTsarslib", true),
+        SIZEMATTER("SizeMatter", false, "sizematter", "modSizeMatter", false);
 
         final String modId, lua, key;
-        final boolean clientOnly;
+        final boolean clientOnly, viaShim;
 
-        Target(String modId, boolean clientOnly, String lua, String key) {
+        /** viaShim: the module still lives in PZButter_Mods, which must be enabled too; a merged patch lives in PZ Butter itself. */
+        Target(String modId, boolean clientOnly, String lua, String key, boolean viaShim) {
             this.modId = modId;
             this.clientOnly = clientOnly;
             this.lua = lua;
             this.key = key;
+            this.viaShim = viaShim;
         }
     }
 
     /** modCompat=auto forces this off when another Java mod patches BaseVehicle.transmitPartModData (ThirdPartyPatches). */
     static final String KI5_COMPAT = "mod:PZButter_Mods.ki5";
 
-    public static volatile boolean damnLib, ki5, tsarsLib;
+    public static volatile boolean damnLib, ki5, tsarsLib, sizeMatter;
 
     private Targets() {}
 
@@ -39,6 +42,7 @@ public final class Targets {
             case DAMNLIB -> damnLib;
             case KI5 -> ki5;
             case TSARSLIB -> tsarsLib;
+            case SIZEMATTER -> sizeMatter;
         };
     }
 
@@ -47,18 +51,20 @@ public final class Targets {
     /** on = target mod active AND PZButter_Mods active AND the master switch AND the side (client-only modules stay off on a server). */
     static synchronized void recompute() {
         ThirdParty.resetActive();
-        boolean d = false, k = false, s = false;
+        boolean d = false, k = false, s = false, m = false;
         try {
             d = eval(Target.DAMNLIB);
             k = eval(Target.KI5);
             s = eval(Target.TSARSLIB);
+            m = eval(Target.SIZEMATTER);
         } catch (Throwable t) {
             guard.fail(t);
-            d = k = s = false;
+            d = k = s = m = false;
         }
         damnLib = d;
         ki5 = k;
         tsarsLib = s;
+        sizeMatter = m;
         // ponytail: cleared on every call (about 5 per Lua reset) rather than diffed; the maps are tiny and the call is cold.
         ThirdParty.clearForReload();
         TsarThrottle.reset();
@@ -67,7 +73,7 @@ public final class Targets {
     }
 
     private static boolean eval(Target t) {
-        if (!Settings.enabled || !ThirdParty.active(t.modId) || !ThirdParty.active("PZButter_Mods")) return false;
+        if (!Settings.enabled || !ThirdParty.active(t.modId) || t.viaShim && !ThirdParty.active("PZButter_Mods")) return false;
         if (t.clientOnly && Side.server()) return false;
         // TSARSLIB is held for 1.0 (user 2026-11-19): the 2026-11-08 A/B showed no gain; its key defaults off until a refinery round shows one.
         if (!Settings.flag(t.key)) return false;
@@ -81,6 +87,6 @@ public final class Targets {
     }
 
     static void resetForTest() {
-        damnLib = ki5 = tsarsLib = false;
+        damnLib = ki5 = tsarsLib = sizeMatter = false;
     }
 }

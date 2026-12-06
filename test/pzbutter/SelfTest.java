@@ -130,6 +130,7 @@ FrameFeedTest.run();
         SkinPreTest.run();
         FrameBatchTest.run();
         GlShadowTest.run();
+        SmTest.run();
         SepBatchTest.run();
         PostBatchTest.run();
         RewriteChainTest.run();

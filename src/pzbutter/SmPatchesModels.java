@@ -1,16 +1,18 @@
-package pzbutter.sm;
+package pzbutter;
 
 import me.zed_0xff.zombie_buddy.Patch;
 
 /** U1, on Size Matters' own class. Every advice body swallows failures: it never reaches Size Matters' code. */
-public final class PatchesModels {
-    private PatchesModels() {}
+@Uses({"modSizeMatter"})
+@On(Threads.Kind.ANY)
+public final class SmPatchesModels {
+    private SmPatchesModels() {}
 
     @Patch(className = "igorgogolev.zombieheight.PlayerModels", methodName = "selectVisual")
     public static class SelectVisual {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Local("pzbSkip") boolean skip) {
-            try { skip = ModelGate.idle(); } catch (Throwable t) { skip = false; Gate.fail("U1", t); }
+            skip = SmModelGate.skip();
             return skip;
         }
 
@@ -25,7 +27,7 @@ public final class PatchesModels {
     public static class SelectCharacter {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Local("pzbSkip") boolean skip) {
-            try { skip = ModelGate.idle(); } catch (Throwable t) { skip = false; Gate.fail("U1", t); }
+            skip = SmModelGate.skip();
             return skip;
         }
 
@@ -37,9 +39,7 @@ public final class PatchesModels {
 
     @Patch(className = "igorgogolev.zombieheight.PlayerModels", methodName = "bindAtlasVisual")
     public static class BindAtlasVisual {
-        @Patch.OnExit(onThrowable = Throwable.class)
-        public static void exit() {
-            try { ModelGate.bound(); } catch (Throwable t) { Gate.fail("U1", t); }
-        }
+        @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
+        public static void exit() { SmModelGate.boundQuiet(); }
     }
 }

@@ -60,11 +60,11 @@ Events = {
 
 function getModInfoByID() return { getModVersion = function() return "0.4.4" end } end
 
-PZButter = {}
+PZButter = { smooth = { sizematter = true } }
 
 local P, Morph = modules.VSMPolicy, modules.VSMMorphPolicy
 local origP, origM = P.assignZombie, Morph.assignZombie
-dofile("mod/PZButter_SizeMatter/42/media/lua/shared/PZB_SM_ServerScanGate.lua")
+dofile("mod/PZButter/42/media/lua/shared/PZButter/Mods/SizeMatter/ServerScanGate.lua")
 assert(P.assignZombie ~= origP, "P.assignZombie wrapped")
 assert(Morph.assignZombie ~= origM, "Morph.assignZombie wrapped")
 

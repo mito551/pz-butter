@@ -1,7 +1,7 @@
 -- PZ Butter fix for Size Matters 0.4.4 (SM-1 server half). VSMServer's scan asks
 -- P.assignZombie and Morph.assignZombie for every managed zombie once a second; the
 -- two assignments are deterministic, so each zombie is stamped in its modData and the
-if not PZButter then return end
+if not (PZButter and PZButter.smooth and PZButter.smooth.sizematter) then return end
 -- calls are skipped once two consecutive runs changed nothing under the same sandbox
 -- generation. A-Life-owned zombies always run. Single player and dedicated servers.
 local BUILT_FOR = "0.4.4"
@@ -13,13 +13,13 @@ local okP, P = pcall(require, "VSMPolicy")
 local okM, Morph = pcall(require, "VSMMorphPolicy")
 if not (okP and type(P) == "table" and type(P.assignZombie) == "function"
         and okM and type(Morph) == "table" and type(Morph.assignZombie) == "function") then
-    print("[PZButter_SizeMatter] server scan gate off (policy modules not found)")
+    print("[PZButter sizeMatter] server scan gate off (policy modules not found)")
     return
 end
 local info = getModInfoByID and getModInfoByID("SizeMatter")
 local v = info and info:getModVersion()
 if v ~= BUILT_FOR then
-    print("[PZButter_SizeMatter] server scan gate off (Size Matters is " .. tostring(v) .. ", built for " .. BUILT_FOR .. ")")
+    print("[PZButter sizeMatter] server scan gate off (Size Matters is " .. tostring(v) .. ", built for " .. BUILT_FOR .. ")")
     return
 end
 
@@ -132,4 +132,4 @@ end
 P.assignZombie = gate(op, "VSM_pzbA", pField, 9, function(md) return md[HEIGHT] end)
 Morph.assignZombie = gate(om, "VSM_pzbB", mField, 9, function() return nil end)
 PZButter.smServerGate = true
-print("[PZButter_SizeMatter] server scan gate on")
+print("[PZButter sizeMatter] server scan gate on")
