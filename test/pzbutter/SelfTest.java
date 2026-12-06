@@ -51,6 +51,7 @@ FrameFeedTest.run();
         DeliveryTest.run();
         GuardTest.run();
         UnitTest.run();
+        NearnessTest.run();
         BootScreenTest.run();
         LateGlobalsTest.run();
         CacheDirTest.run();

@@ -173,14 +173,7 @@ public final class LuaZombie {
     }
 
     private static float nearestPlayer(zombie.characters.IsoZombie z) {
-        float best = Float.MAX_VALUE;
-        for (int i = 0; i < zombie.characters.IsoPlayer.numPlayers; i++) {
-            zombie.characters.IsoPlayer p = zombie.characters.IsoPlayer.players[i];
-            if (p == null || p.isDead()) continue;
-            float dx = p.getX() - z.getX(), dy = p.getY() - z.getY();
-            best = Math.min(best, (float) Math.sqrt(dx * dx + dy * dy));
-        }
-        return best;
+        return Nearness.dist(z, true);
     }
 
     // TODO: Variant rounds (V-004)

@@ -251,15 +251,9 @@ public final class ZombiePatches {
             if (ret == zombie.UpdateSchedulerSimulationLevel.SIXTEENTH) return ret;
             if (!((zombie.MovingObjectUpdateScheduler) scheduler).isEnabled() || zombie.network.GameServer.server) return ret;
             zombie.iso.IsoMovingObject o = (zombie.iso.IsoMovingObject) obj;
-            float minDist = 1e8f;
-            zombie.characters.IsoPlayer[] ps = zombie.characters.IsoPlayer.players;
-            for (int i = 0, n = zombie.characters.IsoPlayer.numPlayers; i < n; i++) {
-                zombie.characters.IsoPlayer p = ps[i];
-                if (p == null) continue;
-                if (p == o) return ret;
-                float d = o.DistTo(p);
-                if (d < minDist) minDist = d;
-            }
+            if (Nearness.isLocalPlayer(o)) return ret;
+            float minDist = Nearness.distTo(o);
+            if (minDist == Float.MAX_VALUE) minDist = 1e8f;
             zombie.UpdateSchedulerSimulationLevel l = ZombieLod.lower(ret, minDist, ZombieLod.simTiles, ZombieLod.simSteps);
             return l == ret ? ret : l.max(o.getMinimumSimulationLevel());
         } catch (Throwable t) {
@@ -514,17 +508,8 @@ public final class ZombiePatches {
             }
             int distantEvery = 0;
             if (AnimSkip.distGuard.on) {
-                zombie.characters.IsoPlayer[] ps = zombie.characters.IsoPlayer.players;
-                float best = Float.MAX_VALUE;
-                boolean found = false;
-                for (int i = 0; i < localPlayers && ps != null && i < ps.length; i++) {
-                    zombie.characters.IsoPlayer p = ps[i];
-                    if (p == null) continue;
-                    float dx = z.getX() - p.getX(), dy = z.getY() - p.getY();
-                    float d2 = dx * dx + dy * dy;
-                    if (d2 < best) best = d2;
-                    found = true;
-                }
+                float best = Nearness.distSq(z, false, localPlayers);
+                boolean found = best != Float.MAX_VALUE;
                 if (found) distantEvery = AnimSkip.distantCadence(best, AnimSkip.distTiles, AnimSkip.distEvery, AnimSkip.farTiles,
                     AnimSkip.farEvery, AnimSkip.underLoadOn && Quality.underLoad());
             }

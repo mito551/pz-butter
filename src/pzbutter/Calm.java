@@ -60,17 +60,8 @@ final class Calm {
         try { knockedDown = z.isKnockedDown(); } catch (Throwable t) { knockedDown = true; }
         try { crawling = z.isCrawling(); } catch (Throwable t) { crawling = true; }
         try { attacking = z.isAttacking(); } catch (Throwable t) { attacking = true; }
-        float nearest = Float.MAX_VALUE;
-        try {
-            zombie.characters.IsoPlayer[] ps = IsoPlayer.players;
-            int n = IsoPlayer.numPlayers;
-            for (int i = 0; i < n; i++) {
-                IsoPlayer p = (ps == null || i >= ps.length) ? null : ps[i];
-                if (p == null) continue;
-                float d = z.DistTo(p);
-                if (d < nearest) nearest = d;
-            }
-        } catch (Throwable t) { nearest = Float.MAX_VALUE; }
+        float nearest;
+        try { nearest = Nearness.distTo(z); } catch (Throwable t) { nearest = Float.MAX_VALUE; }
         return new Facts(true, dead, fakeDead, stateOk, hasTarget, inVehicle, onFire, ragdoll, thumping,
                 grappling, grappled, onFloor, knockedDown, crawling, attacking, nearest);
         } catch (Throwable t) {
