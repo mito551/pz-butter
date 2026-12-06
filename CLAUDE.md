@@ -25,6 +25,8 @@ Where code lives and what connects to what: the floorplan map (`floorplan/` in t
 - Do not list or mention shelved mods in user-facing documentation at all.
 - Do not start any build while a test run is in progress.
 - Refine no-gain mod patches or features until they gain speed or proof shows none is possible; drop only if no inspiration mod does better.
+- Reuse existing main mod components in mod patch code whenever applicable instead of duplicating them.
+- Merge the component-reusing mod into PZ Butter; activate it only when its mod is present, with a properties override not exposed in options.
 <!-- end claude-reflect -->
 
 ## Low-probability variants (hot path)
