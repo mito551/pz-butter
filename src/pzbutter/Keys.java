@@ -283,7 +283,7 @@ devDriveCar DEV DEV
 devDriveKmh DEV DEV 0 10000
 devWeather DEV DEV
 devHour DEV DEV
-persistentVbo RENDER SPEEDUP unit=gpu role=part
+persistentVbo RENDER SPEEDUP unit=gpu role=option
 persistentVboSlots RENDER SPEEDUP 1 8 needs=persistentVbo unit=gpu role=param
 persistentVboFrameSync RENDER SPEEDUP unit=gpu role=part
 vboBatchKb RENDER SPEEDUP 0 1792 unit=gpu role=param
@@ -385,7 +385,7 @@ luaJavaFast LUA SPEEDUP unit=luaengine role=part
 luaJavaFastNumbers LUA SPEEDUP needs=luaJavaFast unit=luaengine role=part
 translatorPlainText UI SPEEDUP unit=ui role=part
 uiElementUpdateSkip UI SPEEDUP unit=ui role=part
-glBufferBindCache RENDER SPEEDUP unit=gpu role=part
+glBufferBindCache RENDER SPEEDUP unit=gpu role=option
 skinnedUniformSkip RENDER SPEEDUP unit=characters role=part
 uniformCache RENDER SPEEDUP unit=gpu role=part
 texParamCache RENDER SPEEDUP unit=gpu role=part
@@ -480,7 +480,7 @@ fmodAsync SOUND SPEEDUP unit=sound role=part
 shaderWarmup RENDER SPEEDUP unit=gpu role=part
 noLoadingScreen BOOT TRADEOFF unit=bootscreens role=option
 itemParamSwitch BOOT SPEEDUP unit=lookups role=part
-mipmapArrays RENDER SPEEDUP unit=gpu role=part
+mipmapArrays RENDER SPEEDUP unit=gpu role=option
 luaPrecompile BOOT SPEEDUP unit=luaengine role=part
 animClipCache BOOT SPEEDUP unit=loadcache role=part
 parallel ENGINE SPEEDUP role=component

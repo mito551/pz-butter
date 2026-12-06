@@ -11,6 +11,8 @@ final class UnitTest {
             partFailureStaysLocal();
             modCompatForcesUnit();
             everyKeyHasUnitOrRole();
+            componentsWorkWithUnitsOff();
+            crashersStayOff();
         } finally {
             Settings.legacyLines = true;
             Side.forTest(false, false);
@@ -57,6 +59,37 @@ final class UnitTest {
         try { for (int i = 0; i < 5; i++) a.fail(new RuntimeException("x")); } finally { System.setOut(saved); }
         assert !a.on && b.on : "five failures switch off that part only";
         Guard.ALL.remove(a); Guard.ALL.remove(b);
+    }
+
+    /** persistentVbo, mipmapArrays and glBufferBindCache crashed or faulted the game: the gpu unit being on does not turn them on; overrides still can. */
+    private static void crashersStayOff() {
+        Settings.load(SelfTest.write("enabled=true\n"));
+        for (String k : new String[] {"persistentVbo", "mipmapArrays", "glBufferBindCache"})
+            assert !Settings.flag(k) && Settings.flag("uniformCache") : k + " is off by default while its unit is on";
+        Settings.load(SelfTest.write("enabled=true\noverrides=+persistentVbo +mipmapArrays\n"));
+        assert Settings.flag("persistentVbo") && Settings.flag("mipmapArrays") : "an override still turns them on for an investigation";
+        Settings.load(SelfTest.write("enabled=true\n"));
+    }
+
+    /** Merged patches depend on components, not on units: with every unit off, the frame clock still counts and the budget still serves. */
+    private static void componentsWorkWithUnitsOff() {
+        StringBuilder s = new StringBuilder("enabled=true\n");
+        for (Unit u : Unit.values()) s.append(u.key()).append("=false\n");
+        Settings.load(SelfTest.write(s.toString()));
+        boolean wasOn = FrameClock.on;
+        long no = FrameClock.frameNo;
+        try {
+            FrameClock.on = true;
+            FrameClock.end(16_000_000L, 5_000_000L, 5_000_000L);
+            assert FrameClock.frameNo == no + 1 : "one frame through the clock moves frameNo by 1 with every unit off";
+            FrameBudget.resetForTest();
+            FrameBudget.frameStart(System.nanoTime());
+            assert FrameBudget.take(FrameBudget.Lane.BAKE, 1) : "an empty frame serves the first lane";
+        } finally {
+            FrameClock.on = wasOn;
+            FrameBudget.resetForTest();
+            Settings.load(SelfTest.write("enabled=true\n"));
+        }
     }
 
     private static void modCompatForcesUnit() {
