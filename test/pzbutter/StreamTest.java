@@ -778,7 +778,7 @@ final class StreamTest {
         RecalcMemo.enter();
         assert !RecalcMemo.skip(a, 5);
         RecalcMemo.exit();
-        me.zed_0xff.zombie_buddy.Patch.OnExit x = StreamPatches.RecalcMemoWindow.class.getMethod("exit").getAnnotation(me.zed_0xff.zombie_buddy.Patch.OnExit.class);
+        me.zed_0xff.zombie_buddy.Patch.OnExit x = StreamPatches.LoadWindow.class.getMethod("exit", Object.class).getAnnotation(me.zed_0xff.zombie_buddy.Patch.OnExit.class);
         assert x != null && x.onThrowable() == Throwable.class;
         RecalcMemo.resetForTest();
     }

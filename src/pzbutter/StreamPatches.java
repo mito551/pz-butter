@@ -87,14 +87,22 @@ public final class StreamPatches {
         public static void exit() { ChunkPacer.joinEnd(); }
     }
 
+    /** The windows of loadInMainThread, one holder: recalc memo, recalc defer check, pair memo, border bits (each guarded inside). */
     @Patch(className = "zombie.iso.IsoChunk", methodName = "loadInMainThread")
-    @Uses({"streaming"})
-    public static class RecalcMemoWindow {
+    @Uses({"streaming", "devRecalcDeferCheck", "devPairMemoCheck", "devBorderBitsCheck"})
+    public static class LoadWindow {
         @Patch.OnEnter
-        public static void enter() { RecalcMemo.enter(); }
+        public static void enter(@Patch.This Object self) {
+            RecalcMemo.enter();
+            RecalcDefer.enter();
+            PairMemo.enter();
+            BorderBits.enter(self);
+        }
 
         @OnExit(suppress = Throwable.class, onThrowable = Throwable.class)
-        public static void exit() { RecalcMemo.exit(); }
+        public static void exit(@Patch.This Object self) {
+            try { BorderBits.exit(self); } finally { try { PairMemo.exit(); } finally { try { RecalcDefer.exit(); } finally { RecalcMemo.exit(); } } }
+        }
     }
 
     @Patch(className = "zombie.iso.IsoGridSquare", methodName = "RecalcProperties")
@@ -110,36 +118,6 @@ public final class StreamPatches {
             } catch (Throwable t) { RecalcMemo.guard.fail(t); }
             return false;
         }
-    }
-
-    @Patch(className = "zombie.iso.IsoChunk", methodName = "loadInMainThread")
-    @Uses({"devRecalcDeferCheck", "streaming"})
-    public static class DeferWindow {
-        @Patch.OnEnter
-        public static void enter() { RecalcDefer.enter(); }
-
-        @OnExit(suppress = Throwable.class, onThrowable = Throwable.class)
-        public static void exit() { RecalcDefer.exit(); }
-    }
-
-    @Patch(className = "zombie.iso.IsoChunk", methodName = "loadInMainThread")
-    @Uses({"streaming", "devPairMemoCheck"})
-    public static class PairWindow {
-        @Patch.OnEnter
-        public static void enter() { PairMemo.enter(); }
-
-        @OnExit(suppress = Throwable.class, onThrowable = Throwable.class)
-        public static void exit() { PairMemo.exit(); }
-    }
-
-    @Patch(className = "zombie.iso.IsoChunk", methodName = "loadInMainThread")
-    @Uses({"streaming", "devBorderBitsCheck"})
-    public static class BorderWindow {
-        @Patch.OnEnter
-        public static void enter(@Patch.This Object self) { BorderBits.enter(self); }
-
-        @OnExit(suppress = Throwable.class, onThrowable = Throwable.class)
-        public static void exit(@Patch.This Object self) { BorderBits.exit(self); }
     }
 
     @Patch(className = "zombie.iso.IsoChunkMap", methodName = "updateInternal")

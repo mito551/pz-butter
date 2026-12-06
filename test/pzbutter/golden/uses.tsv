@@ -7,7 +7,7 @@ BootDirPatches.WorldEnter	bootSampler,loadCache
 BootPatches.Assets	mod:PZButter_Boot.screen
 BootPatches.Lua	mod:PZButter_Boot.screen
 BootPatches.Menu	mod:PZButter_Boot.screen
-BootPatches.Mod	mod:PZButter_Boot.screen
+BootPatches.Mod	mod:PZButter_Boot.screen,bootScreens
 BootPatches.Script	mod:PZButter_Boot.screen
 BootPatches.Stage	mod:PZButter_Boot.screen
 BootPatches.Token	mod:PZButter_Boot.screen
@@ -189,7 +189,6 @@ LoadPatches.LotReadShort	parsers
 LoadPatches.MaxTextureSize	parsers
 LoadPatches.ParseTokens	parsers
 LoadPatches.ProgressLua	bootScreens
-LoadPatches.ProgressMod	bootScreens
 LoadPatches.ProgressScript	bootScreens
 LoadPatches.ResolveRelativePath	loadCache
 LoadPatches.StripComments	parsers
@@ -340,18 +339,15 @@ SoundPatches.ZoneRemoved	sound
 SoundPatches.ZoneValue	sound
 SquareDeferPatches.Event2	streaming
 StreamPatches.BorderPrepare	streaming,devBorderBitsCheck
-StreamPatches.BorderWindow	streaming,devBorderBitsCheck
 StreamPatches.ChunkSave	spikeSpans
 StreamPatches.ChunkUpdate	streaming,spikeSpans
 StreamPatches.DeferPointed	devRecalcDeferCheck
-StreamPatches.DeferWindow	devRecalcDeferCheck,streaming
 StreamPatches.HotSaveAncillary	streaming
 StreamPatches.HotSaveFullSave	streaming
 StreamPatches.HotSaveInit	streaming
 StreamPatches.Join	streaming,spikeSpans
-StreamPatches.PairWindow	streaming,devPairMemoCheck
+StreamPatches.LoadWindow	streaming,devRecalcDeferCheck,devPairMemoCheck,devBorderBitsCheck
 StreamPatches.Poll	streaming
-StreamPatches.RecalcMemoWindow	streaming
 StreamPatches.RecalcProperties	streaming
 StreamPatches.WakeJobAdded	streaming,streamTiming
 StreamPatches.WakePickup	streamTiming

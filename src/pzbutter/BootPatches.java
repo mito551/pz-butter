@@ -26,9 +26,14 @@ public final class BootPatches {
     }
 
     @Patch(className = "zombie.ZomboidFileSystem", methodName = "loadMod")
+    @Uses({BootScreen.COMPAT, "bootScreens"})
     public static class Mod {
         @Patch.OnEnter
         public static void enter(@Patch.Argument(0) String id) { BootScreen.file(id); }
+
+        /** The progress bar's mod tick (was LoadPatches.ProgressMod: one holder for the unit). */
+        @Patch.OnExit
+        public static void exit() { BootProgress.tick(BootProgress.MOD); }
     }
 
     @Patch(className = "zombie.Lua.LuaManager", methodName = "RunLua")

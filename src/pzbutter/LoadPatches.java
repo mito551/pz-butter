@@ -372,13 +372,6 @@ public final class LoadPatches {
     }
 
     /** bootProgress: a progress frame while the mods, scripts and Lua files load (boot only; the pump's window gates it). */
-    @Patch(className = "zombie.ZomboidFileSystem", methodName = "loadMod")
-    @Uses({"bootScreens"})
-    public static class ProgressMod {
-        @Patch.OnExit
-        public static void exit() { BootProgress.tick(BootProgress.MOD); }
-    }
-
     @Patch(className = "zombie.scripting.ScriptManager", methodName = "LoadFile")
     @Uses({"bootScreens"})
     public static class ProgressScript {
