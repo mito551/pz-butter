@@ -118,6 +118,7 @@ public final class LuaSuperOps {
 
     // ---- fuser ----
 
+    // TODO: Variant rounds (V-024)
     /** Compiled code of a chunk, load time, on the loading thread: fuses the prototype and the ones inside it. Hooks never throw. */
     static void fuseTree(Prototype p) {
         if (p == null) return;
@@ -293,6 +294,7 @@ public final class LuaSuperOps {
         boolean pcMoves, readsOpcode;
     }
 
+    // TODO: Variant rounds (V-024)
     static byte[] rewrite(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
         if (!m.thisClass().asInternalName().equals(THREAD)) return null;

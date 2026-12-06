@@ -1,3 +1,4 @@
+-- TODO: Variant rounds (V-013)
 -- PZ Butter fix for Companion Dogs: CD-5. The paw-button layout in the HUD prerender runs every 8th frame.
 -- Companion Dogs' wrapper returns at once when self.cdDogStatusBtn is nil (its only reader), so this
 -- outermost wrapper hides the field on 7 of 8 frames and puts it back after the call.

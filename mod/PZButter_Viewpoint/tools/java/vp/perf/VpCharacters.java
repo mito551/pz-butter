@@ -5,6 +5,7 @@ import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import java.lang.invoke.VarHandle;
 
+// TODO: Variant rounds (V-023)
 /**
  * Two held items on Viewpoint's character capture, ported in behaviour from PZViewpointOptimizer
  * (docs/specs/PZViewpointOptimizer.md B2).

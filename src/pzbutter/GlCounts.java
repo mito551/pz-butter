@@ -1,5 +1,6 @@
 package pzbutter;
 
+// TODO: Variant rounds (V-001)
 /**
  * Per-frame GL call counters (OWN 2.4). Advice bumps {@link #C} directly; the render thread publishes the frame's deltas
  * and the running totals at swap. Increments are not atomic by design (OWN rule 4): the GL context has one owner at a time

@@ -1,3 +1,4 @@
+-- TODO: Variant rounds (V-021)
 -- PZ Butter patch for NeatUI Game Options (modopt-24 2.1-2.3). The target's own functions still do the work.
 require "ISUI/ISUIElement"
 require "NeatGameOptions/NGO_Search"

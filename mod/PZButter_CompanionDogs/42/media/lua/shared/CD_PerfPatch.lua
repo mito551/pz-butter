@@ -1,3 +1,4 @@
+-- TODO: Variant rounds (V-013)
 --[[
     CD_Perf: load-after performance patch for Companion Dogs.
 

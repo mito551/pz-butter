@@ -1,3 +1,4 @@
+-- TODO: Variant rounds (V-013)
 -- Butter Smooth Mods: TsarsLib module (runs when tsarslib is enabled; PZButter.smooth.tsarslib comes from Java).
 -- tsarslib's tsarlibModDataRequest.lua counts every tick and, every 100th, asks the server for
 -- "tsaranimations" - but only `if isClient()`. No Lua reads that table on the client (checked

@@ -30,6 +30,7 @@ import zombie.core.textures.ImageData;
 import zombie.core.textures.MipMapLevel;
 import zombie.core.utils.WrappedBuffer;
 
+// TODO: Variant rounds (V-009)
 /**
  * texCompressDiskCache (Plan 35 Task 7): compressed texture blocks kept on disk, keyed by the exact pixels they came from, so
  * a later launch skips making them again. One file per mip level. A file is used only when its header repeats the key (and the

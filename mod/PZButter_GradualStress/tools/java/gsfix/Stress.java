@@ -12,6 +12,7 @@ import zombie.network.GameServer;
 import zombie.scripting.objects.CharacterTrait;
 import zombie.scripting.objects.MoodleType;
 
+// TODO: Variant rounds (V-012)
 /**
  * GS-1: GradualStress_Runtime.lua Runtime.updatePlayer (lines 61-106) in one Lua-to-Java call.
  *

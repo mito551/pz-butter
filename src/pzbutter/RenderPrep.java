@@ -8,6 +8,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
+// TODO: Variant rounds (V-006)
 /**
  * Phase H: render preparation off the game thread. H1 visPolyAsync: the vision cone's polygon is computed by the game's own Drawer method on one daemon
  * thread, started at the top of the tile render and joined where the game would compute it. The hooks are public statics that catch Throwable; a failure

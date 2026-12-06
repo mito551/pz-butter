@@ -13,6 +13,7 @@ import java.lang.constant.ConstantDescs;
 import java.lang.constant.MethodTypeDesc;
 import java.util.Arrays;
 
+// TODO: Variant rounds (V-019)
 /**
  * Plan 33 E4 step 3: handoffPairMemo. While a map chunk joins, RecalcAllWithNeighbours runs from every square, so most neighbouring
  * pairs get their collide, path and vision bits computed from both sides. IsoGridSquare.ReCalculateAll skips the six calculations

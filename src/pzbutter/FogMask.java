@@ -49,6 +49,7 @@ public final class FogMask {
 
     private static int slot(int cx, int cy, int z) { return (cx & 31) | (cy & 31) << 5 | (z & 3) << 10; }
 
+    // TODO: Variant rounds (V-018)
     static boolean cached(Object map, int x, int y, int z, long frame, Source source) {
         int cx = x >> 3, cy = y >> 3, i = slot(cx, cy, z);
         Entry e = TABLE[i];

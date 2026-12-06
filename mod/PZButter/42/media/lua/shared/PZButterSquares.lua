@@ -1,3 +1,4 @@
+-- TODO: Variant rounds (V-021)
 -- PZ Butter shared LoadGridsquare prefilter (G3). Other mods register handlers with a mask instead of
 -- Events.LoadGridsquare directly. One Java call per square (pzbSquareMask) answers which kinds of thing lie on it, and a
 -- handler runs only when its mask shares a bit with the answer. Without the Java global every handler runs for every square.

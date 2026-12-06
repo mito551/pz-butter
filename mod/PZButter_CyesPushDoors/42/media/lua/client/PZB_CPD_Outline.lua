@@ -1,3 +1,4 @@
+-- TODO: Variant rounds (V-013)
 -- CPD-6: with outlines off and nothing drawn, maintainImpactTargetOutlines is a no-op
 -- (clearImpactTargetOutlines loops nothing and replaces an empty table with another empty
 -- table), so the per-tick call is skipped instead of dispatched. Hook.lua reads the field

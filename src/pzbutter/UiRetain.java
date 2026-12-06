@@ -1287,6 +1287,7 @@ final class UiRetain {
         }
     }
 
+    // TODO: Variant rounds (V-018)
     /** moveReplay for a record of pieces: its own pieces move with it; its children render through the hook and answer for themselves. */
     private static boolean moveReplayPieces(Record r, UIElement e, Geometry g, double[] by, int stencil, long ep, boolean fbo, long now) {
         if (now - r.lastFresh >= STOCK_NS) return false;

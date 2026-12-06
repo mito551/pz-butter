@@ -1,3 +1,4 @@
+-- TODO: Variant rounds (V-013)
 --[[
     CD_Perf build of Companion Dogs. Same behaviour, much less work per tick.
     Regenerate with tools/build_cd.py after every update of Companion Dogs.

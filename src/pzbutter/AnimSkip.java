@@ -77,6 +77,7 @@ public final class AnimSkip {
         return d2 > (float) tiles * tiles;
     }
 
+    // TODO: Variant rounds (V-023)
     /**
      * The distance cadence for a zombie at squared distance d2: 0 when not distant. farTiles above 0 adds a second tier
      * with its own cadence. Under load both distances move 6 tiles in (never below 18, or the set distance if that is

@@ -229,6 +229,7 @@ public final class ZombieMemo {
 
         void begin() { open = true; for (int i = 0; i < 3; i++) { live[i] = false; extra[i] = 0; stat[i] = null; } }
         void start(int w, float current, Object st) { acc[w] = current; live[w] = true; extra[w] = 0; stat[w] = st; }
+        // TODO: Variant rounds (V-005)
         boolean add(int w, float amount) {
             if (!open || w < 0 || !live[w]) return false;
             acc[w] += amount; extra[w]++;
@@ -323,6 +324,7 @@ public final class ZombieMemo {
             return x >= 0 && x < w && y >= 0 && y < h ? grid[y * w + x] : null;
         }
 
+        // TODO: Variant rounds (V-005)
         /** True when no chunk of [wx0, wx1) x [wy0, wy1) holds a vehicle: the stock loop would find nothing. */
         boolean emptyWindow(int wx0, int wy0, int wx1, int wy1) {
             if (n == 0) return true;

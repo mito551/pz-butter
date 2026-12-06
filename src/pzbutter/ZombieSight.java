@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.WeakHashMap;
 import zombie.core.skinnedmodel.model.ModelInstanceTextureCreator;
 
+// TODO: Variant rounds (V-019)
 /**
  * zombieFirstSightSprite (Plan 34 Z-SIGHT). A horde coming into view makes dozens of zombies build their clothing composite
  * (ModelInstanceTextureCreator.render) in the frame they are first drawn, ~120 us each on the render thread. The hook of that call grants

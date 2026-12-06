@@ -33,6 +33,7 @@ public final class StepMemo {
         if (f != memoFrame) { memo.clear(); memoFrame = f; }
     }
 
+    // TODO: Variant rounds (V-014)
     public static Float get(Object c, float x, float y, float z, float vanilla) {
         roll();
         float[] e = memo.get(c);

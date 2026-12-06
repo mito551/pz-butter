@@ -1,3 +1,4 @@
+-- TODO: Variant rounds (V-021)
 -- PZ Butter: modopt-24 2.4. The front-screen skinner re-walks the whole widget tree under every screen root
 -- every 250 ms, as a safety net behind its addChild hook. Here both walks run at most once a second.
 -- A switched part or group, another main screen, or a root marked from outside passes through at once.

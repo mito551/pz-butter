@@ -12,6 +12,7 @@ import zombie.inventory.types.Key;
 import zombie.scripting.objects.ItemTag;
 import zombie.scripting.objects.ItemType;
 
+// TODO: Variant rounds (V-013)
 public final class Keys {
     private Keys() {}
 

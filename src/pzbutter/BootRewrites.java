@@ -580,6 +580,7 @@ final class BootRewrites {
 
     static final String IMAGEDATA = "zombie/core/textures/ImageData";
 
+    // TODO: Variant rounds (V-025)
     /** E12 mipmapArrays: the two mip scalers and the per-level premultiply ask BootFast first (stock runs while the mip-colour debug option is on). */
     static byte[] mipmaps(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);

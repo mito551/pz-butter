@@ -7,6 +7,7 @@ import java.util.function.IntUnaryOperator;
 
 import zombie.core.textures.ImageData;
 
+// TODO: Variant rounds (V-009)
 /**
  * mipsOnLoader (Plan 35 Task 6): a plain image is decoded on a file worker, but its mipmaps and premultiplied alpha are made
  * later in TextureID.generateHwId, on the render or main thread, by the first ImageData.getMipMapData. When the texture will

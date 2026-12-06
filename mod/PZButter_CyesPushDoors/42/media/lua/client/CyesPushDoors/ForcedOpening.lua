@@ -1,3 +1,4 @@
+-- TODO: Variant rounds (V-013)
 --[[
     CPD_Perf build of CyesPushDoors/ForcedOpening.lua. Same behaviour, far fewer key polls.
     It replaces the original at the same path because inputDown/chord are file-local.

@@ -5,6 +5,7 @@ import java.util.IdentityHashMap;
 import java.util.Set;
 import java.util.TreeSet;
 
+// TODO: Variant rounds (V-004)
 /** Spaces the handlers of listed Lua events to luaTickHz when the frame rate is higher. Main thread only. */
 final class LuaTick {
     static final Guard guard = new Guard("luaTickHz");
@@ -395,6 +396,7 @@ final class LuaTick {
         private long frameNo = -1, spent, budget;
         java.util.function.LongSupplier room = () -> SlackWork.active() ? SlackWork.roomNs(System.nanoTime()) : Long.MAX_VALUE;
 
+        // TODO: Variant rounds (V-019)
         boolean admit(long frame, long costNs) {
             if (frame != frameNo) { frameNo = frame; spent = 0; budget = room.getAsLong(); }
             if (spent + costNs > budget) return false;

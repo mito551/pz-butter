@@ -6,6 +6,7 @@ import java.lang.invoke.VarHandle;
 import java.util.ArrayList;
 import java.util.List;
 
+// TODO: Variant rounds (V-008)
 /**
  * Phase K worker pipeline, the scheduler's start of frame (K6): {@code schedulerClassifyParallel} and {@code schedulerFillParallel}.
  * <ul>

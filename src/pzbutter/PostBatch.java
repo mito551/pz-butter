@@ -47,6 +47,7 @@ public final class PostBatch {
         throw BAIL;
     }
 
+    // TODO: Variant rounds (V-002)
     /** In place of the movement code's setMovingSquare: on a task, a bail only when the call would change the zombie or a square's list. */
     public static void setMovingSquare(zombie.iso.IsoMovingObject o, zombie.iso.IsoGridSquare to) {
         if (!inTask()) { o.setMovingSquare(to); return; }

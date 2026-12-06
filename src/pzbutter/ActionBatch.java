@@ -8,6 +8,7 @@ import java.util.Arrays;
 import java.util.Map;
 import java.util.Set;
 
+// TODO: Variant rounds (V-003)
 /**
  * Phase K9, {@code actionEvalParallel}: a zombie's action-state transitions ({@code ActionContext.updateInternal}'s evaluation half) on
  * the frame workers. Inside a zombie post-update bucket loop an eligible zombie runs the first part of {@code postUpdateAnimating}

@@ -331,6 +331,7 @@ public final class BootFast {
         return a[(x + y * w) * 4 + c] & 255;
     }
 
+    // TODO: Variant rounds (V-025)
     /** ImageData.scaleMipLevelMaxAlpha on arrays: a texel with alpha 0 does not count in the average unless transparent colours are preserved. */
     static void scaleMaxAlpha(byte[] src, int sw, int sh, byte[] dst, int dw, int dh, boolean preserve) {
         int[] res = new int[4];
@@ -379,6 +380,7 @@ public final class BootFast {
         return 1;
     }
 
+    // TODO: Variant rounds (V-025)
     /** ImageData.performPreMultipliedAlpha(level): colour * alpha / 255 as the stock float division, in place. */
     static void premultiply(byte[] a, int w, int h) {
         for (int i = 0, n = w * h * 4; i < n; i += 4) {

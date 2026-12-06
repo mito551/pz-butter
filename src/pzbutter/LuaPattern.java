@@ -5,6 +5,7 @@ import se.krka.kahlua.vm.KahluaTable;
 import se.krka.kahlua.vm.KahluaUtil;
 import se.krka.kahlua.vm.LuaCallFrame;
 
+// TODO: Variant rounds (V-004)
 /**
  * C2 luaPatternFast: string.find, match, gmatch (which calls those two) and gsub on int positions instead of one StringPointer
  * object per matching step. A port of Kahlua's StringLib matcher, read from the game's bytecode: same steps, same quirks (a NUL in a

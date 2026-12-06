@@ -13,6 +13,7 @@ final class Bc7 {
 
     private static final int[] WEIGHT = {0, 4, 9, 13, 17, 21, 26, 30, 34, 38, 43, 47, 51, 55, 60, 64};
 
+    // TODO: Variant rounds (V-023)
     /** dst takes Bc3.encodedSize(w, h) bytes. Pixels past the edge repeat the last row and column. Any thread. */
     static void encodeTo(byte[] src, int w, int h, byte[] dst) {
         int[] px = new int[64], e0 = new int[4], e1 = new int[4], q0 = new int[4], q1 = new int[4], idx = new int[16], pal = new int[64];

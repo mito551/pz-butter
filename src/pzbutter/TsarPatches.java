@@ -2,6 +2,7 @@ package pzbutter;
 
 import me.zed_0xff.zombie_buddy.Patch;
 
+// TODO: Variant rounds (V-013)
 /**
  * KP-1: the tsarslib throttle's hook. ModData.request(String) only forwards to
  * GlobalModData.instance.request(key), so a skipped call returns nothing, as Lua expects.

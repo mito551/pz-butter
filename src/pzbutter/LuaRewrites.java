@@ -71,6 +71,7 @@ final class LuaRewrites {
 
     static final String EVENT = "zombie/Lua/Event";
 
+    // TODO: Variant rounds (V-004)
     /**
      * C3 luaEventDispatchFast: in Event.trigger's two handler loops, "Lua - " + name is built only while the profiler runs and
      * callbacks.contains(handler) asks the handler's own slot first (LuaDispatch).
@@ -131,6 +132,7 @@ final class LuaRewrites {
 
     static final String RETVALS = "se/krka/kahlua/integration/expose/ReturnValues", CONVMGR = "se/krka/kahlua/converter/KahluaConverterManager";
 
+    // TODO: Variant rounds (V-004)
     /** C4 luaJavaConvertCache (1/2): ReturnValues.push asks LuaConvert.toLua(manager, result) instead of manager.fromJavaToLua(result). */
     static byte[] convertPush(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);

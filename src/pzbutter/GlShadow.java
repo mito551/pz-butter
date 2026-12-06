@@ -1,5 +1,6 @@
 package pzbutter;
 
+// TODO: Variant rounds (V-001)
 /**
  * Shadow of the GL state the game sets, to count redundant calls (OWN 7.2). Hits and misses only: nothing is skipped.
  * Render thread, no allocation. A value of UNKNOWN makes the next call of its kind a miss. Blend is tracked, never counted.

@@ -19,6 +19,7 @@ import java.util.concurrent.Executors;
 
 import zombie.iso.IsoGridSquare;
 
+// TODO: Variant rounds (V-020)
 /**
  * handoffBorderBits (Plan 33 E4 Beat): the collide, path and sight results of the pairs that cross a joining chunk's edge are computed
  * ahead on a worker.

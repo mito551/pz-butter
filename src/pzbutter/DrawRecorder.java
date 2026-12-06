@@ -13,6 +13,7 @@ import zombie.core.sprite.GenericSpriteRenderState;
 import zombie.core.sprite.SpriteRenderState;
 import zombie.core.textures.TextureDraw;
 
+// TODO: Variant rounds (V-028)
 /**
  * Per-thread draw recorder (Plan 38 pre Task 10.1, C-005). Between begin(unit) and end() every draw this thread makes goes to
  * the thread's own scratch state (SpriteRendererStates.getPopulatingActiveState answers it), so render code can run on a

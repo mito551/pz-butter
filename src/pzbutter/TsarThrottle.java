@@ -1,5 +1,6 @@
 package pzbutter;
 
+// TODO: Variant rounds (V-013)
 /** KP-1: on a multiplayer client, tsarslib's "tsaranimations" ModData.request passes once per 5 minutes. */
 public final class TsarThrottle {
     private TsarThrottle() {}

@@ -48,6 +48,7 @@ public final class Bake {
         return bake(true, hidden(o), ride(o), o.hasModData() && o.getModData().rawget("vppPose") != null);
     }
 
+    // TODO: Variant rounds (V-014)
     @SuppressWarnings("unchecked")
     public static boolean skipSquare(IsoGridSquare g) {
         return skipTake((List<Object>) objects(g), BAKES, NEEDS_TAKE);

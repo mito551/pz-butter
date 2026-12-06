@@ -38,6 +38,7 @@ public final class WeatherFxScale {
         scale = 1f;
     }
 
+    // TODO: Variant rounds (V-032)
     /** drawFxLayered entry (game thread): one decision a second while weather effects draw. */
     @Guarded(value = "guard", check = true)
     public static void tick() {
@@ -74,6 +75,7 @@ public final class WeatherFxScale {
 
     private static final int[] vp = new int[4];
 
+    // TODO: Variant rounds (V-032)
     /** Render thread, after Core.DoStartFrameStuffSmartTextureFx: viewport and scissor at the scale (the projection stays). */
     @Guarded(value = "guard", check = true)
     public static void viewport() {

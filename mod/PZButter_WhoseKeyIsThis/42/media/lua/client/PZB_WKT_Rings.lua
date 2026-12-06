@@ -51,6 +51,7 @@ function WKT.getLostRings()
     return origGetLostRings()
 end
 
+-- TODO: Variant rounds (V-013)
 function WKT.Rings.follow()
     if store ~= nil then
         for _ in pairs(store) do return origFollow() end

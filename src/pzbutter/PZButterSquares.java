@@ -170,6 +170,7 @@ public final class PZButterSquares {
         return m;
     }
 
+    // TODO: Variant rounds (V-009, V-021)
     /**
      * The door bit is set for any door (IsoDoor, or an IsoThumpable door) in either orientation: a superset of the
      * {@code square:HasDoor(true)} the Lua prefilter used, so a handler is never skipped that it would have run for.
@@ -201,6 +202,7 @@ public final class PZButterSquares {
         try { return on && Settings.flag("chunkDispatch"); } catch (Throwable t) { return false; }
     }
 
+    // TODO: Variant rounds (V-011, V-027)
     /**
      * Fills {@code out} with pairs {@code out[2i-1] = square, out[2i] = its mask} for the squares of {@code chunk} (every
      * level) whose mask shares a bit with {@code wanted} (-1: every square), and returns the pair count. Any failure

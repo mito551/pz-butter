@@ -1,5 +1,6 @@
 package pzbutter;
 
+// TODO: Variant rounds (V-017)
 /**
  * Frame clock snapped to the frame grid (SPEC Plan 10b Task 6, frameClockSmooth).
  * Each frame within 20 % of a whole number of grid periods steps exactly that many; any other frame keeps its measured time. The
@@ -38,6 +39,7 @@ public final class FrameGrid {
     static boolean predict;
     private static double predicted;
 
+    // TODO: Variant rounds (V-017)
     /** A frame with no grid to snap to: step the predicted interval plus at most 1 % feedback; an outlier keeps its measured time. */
     private static float predictStep(float stockMultiplier) {
         double dt = stockMultiplier / 60.0;

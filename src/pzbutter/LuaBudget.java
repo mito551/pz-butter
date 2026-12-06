@@ -374,6 +374,7 @@ public final class LuaBudget {
         if (depth > 0) { depth--; if (depth < eventStack.length) eventStack[depth] = null; }
     }
 
+    // TODO: Variant rounds (V-011, V-027)
     /** True when this Lua call should be skipped. */
     public static boolean shouldSkip(Object fn, Object[] args) {
         if (!enabled) return false;

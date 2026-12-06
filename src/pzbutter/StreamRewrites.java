@@ -49,6 +49,7 @@ final class StreamRewrites {
             x -> x.methodName().equalsString("isKidsRoom") && x.methodType().equalsString("()Z"), ct));
     }
 
+    // TODO: Variant rounds (V-007)
     /**
      * D10 zoneEdgePrefilter: in Zone.lineSegmentIntersects and polylineOutlineSegmentIntersects, an edge whose bounding box (plus a tile) misses
      * the tested segment's skips the intersection arithmetic. Stock fall-through stays.
@@ -174,6 +175,7 @@ final class StreamRewrites {
 
     static final String VORONOI = "zombie/iso/worldgen/zombie/ZombieVoronoi";
 
+    // TODO: Variant rounds (V-007)
     /**
      * D9 voronoiFast: evaluateCellNoise asks StreamFast.cellNoise before its sample loop; an answer replaces the loop (the cell cache
      * handling after it stays), null runs the stock loop.

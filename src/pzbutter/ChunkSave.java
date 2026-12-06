@@ -9,6 +9,7 @@ import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
 import java.util.concurrent.atomic.AtomicLong;
 
+// TODO: Variant rounds (V-009)
 /**
  * chunkSaveBulkWrite (Plan 35 Task 1): the body of ChunkSaveWorker.writeBufferToDisk. That method writes the autosave's data files (meta
  * grid, animals, game time, visited map; map chunk files go through IsoChunk.SafeWrite, already one write). Stock hands a

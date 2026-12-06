@@ -74,6 +74,7 @@ final class ZombieLod {
         int blended(int minBlend) { return (int) Math.round(minBlend + level * (20 - minBlend)); }
     }
 
+    // TODO: Variant rounds (V-019)
     /**
      * zombieLodPriced (the plan's Beat): price the zombies, not the frame. The game-thread work each modelled zombie costs a frame is
      * measured (its model slot update and its draw data), so the cap is solved for directly: the models there are plus what the unused
@@ -223,6 +224,7 @@ final class ZombieLod {
     /** Tempo: the cap never starves the blend budget. 0 stays 0 (no cap). */
     static int effectiveCap(int cap, int blendNow) { return cap <= 0 ? 0 : Math.max(cap, blendNow); }
 
+    // TODO: Variant rounds (V-026)
     /**
      * The stock call {@code setSceneCulled(culled)} of the cull loop for a zombie ({@code added}: it is already in the model manager).
      * Returns true when a grant must become a culled call. Culled calls are stock's own and pass uncounted.

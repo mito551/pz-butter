@@ -183,6 +183,7 @@ public final class LuaZombie {
         return best;
     }
 
+    // TODO: Variant rounds (V-004)
     /** The rate throttle (luaZombieLod): true skips this handler call. */
     static boolean throttle(Object fn, Object[] args) {
         if (!on || evTop == 0 || !evZ[evTop - 1] || args == null || args.length != 1 || !(args[0] instanceof zombie.characters.IsoZombie z) || Thread.currentThread() != main) return false;
@@ -296,6 +297,7 @@ public final class LuaZombie {
         return "luaZombieReadSkip: " + readQualified + " handlers qualify, " + readSkips + " skips, " + readDisabled + " disabled";
     }
 
+    // TODO: Variant rounds (V-029)
     /** LuaCaller.protectedCallVoid entry: true skips this handler call. */
     public static boolean skip(Object fn, Object[] args) {
         if (!rsOn || !on || evTop == 0 || !evZ[evTop - 1] || args == null || args.length != 1 || !(args[0] instanceof zombie.characters.IsoZombie z) || Thread.currentThread() != main)

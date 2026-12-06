@@ -4,6 +4,7 @@ import java.lang.invoke.VarHandle;
 import java.util.ArrayList;
 import java.util.List;
 
+// TODO: Variant rounds (V-008, V-030)
 /**
  * entityUpdateParallel (Plan 31 K1): the simulation bucket's update loop with the calm zombies run on the frame workers.
  * <ul>
