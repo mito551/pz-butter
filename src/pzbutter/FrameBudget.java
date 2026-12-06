@@ -1,4 +1,5 @@
 package pzbutter;
+// TODO: Variant rounds (V-031)
 
 /**
  * Shared frame deadline in lanes (Plan 39 C1; was frameBudgetShared, Plan 38 T22). The in-frame work queues stop for the frame
