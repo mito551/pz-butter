@@ -775,8 +775,8 @@ final class DeliveryTest {
         java.io.File f = write("enabled=true\nreflexSleep=true\n");
         Settings.load(f);
         assert !Settings.flag("reflexSleep");
-        assert readAll(f).contains("defaultsRev=4") && readAll(f).contains("reflexSleep=false");
-        try { java.nio.file.Files.writeString(f.toPath(), readAll(f).replace("reflexSleep=false", "reflexSleep=true"), java.nio.charset.StandardCharsets.ISO_8859_1); }
+        assert readAll(f).contains("defaultsRev=4") && !readAll(f).contains("+reflexSleep");   // Plan 39: reflexSleep has no line of its own; the reset drops it from overrides
+        try { java.nio.file.Files.writeString(f.toPath(), readAll(f) + "reflexSleep=true\n", java.nio.charset.StandardCharsets.ISO_8859_1); }
         catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
         Settings.load(f);
         assert Settings.flag("reflexSleep");
