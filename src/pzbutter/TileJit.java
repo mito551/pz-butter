@@ -23,9 +23,7 @@ public final class TileJit {
     public static void init() {
         if (tried) return;
         tried = true;
-        Thread t = new Thread(TileJit::install, "pzbutter-tileJit");
-        t.setDaemon(true);
-        t.start();
+        Threads.daemon(TileJit::install, "pzbutter-tileJit").start();
     }
 
     static void install() {

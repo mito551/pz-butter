@@ -15,6 +15,7 @@ public final class VpGpuCull {
   private VpGpuCull() {}
 
   public static final AddonGate gate = VpGates.gap("gpuCull");
+  private static final float[] VIEW_PROJ = new float[16];   // render thread: refilled on each draw
   static final boolean DEBUG = System.getProperty("pzbutter.vp.gpuCullDebug") != null;
 
   private static final float[] L0 = {8f, 11.5f, 15f, 18.5f, 22f};
@@ -275,9 +276,8 @@ public final class VpGpuCull {
       // frustum planes from the program's own uViewProjection
       int loc = (int) getUniformLoc.invoke(progId, "uViewProjection");
       if (loc < 0) return;
-      float[] vp = new float[16];
-      getUniformfv.invoke(progId, loc, vp);
-      float[] planeArr = planes(vp);
+      getUniformfv.invoke(progId, loc, VIEW_PROJ);
+      float[] planeArr = planes(VIEW_PROJ);
 
       // eye: latched from non-shadow passes
       if (kind != 2) {

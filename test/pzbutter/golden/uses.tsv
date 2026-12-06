@@ -382,7 +382,6 @@ TexPatches.SetShared	chatIconsRace
 ThirdPartyPatches.PartModData	mod:PZButter_Mods.ki5
 TsarPatches.ModDataRequest	mod:PZButter_Mods.tsarslib
 UiPatches.ElementRender	uiTiming,uiCensus,ui,uiRetainCheck
-UiPatches.ElementUpdate	ui
 UiPatches.FontsInit	ui,uiRetainCheck
 UiPatches.ItemIcon	uiCensus,ui,uiRetainCheck
 UiPatches.JavaAnswer	uiCensus,ui,uiRetainCheck

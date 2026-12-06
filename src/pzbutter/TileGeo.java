@@ -41,7 +41,7 @@ public final class TileGeo {
                 if (new File(mod.mediaFile.common.absoluteFile, "tileGeometry.txt").exists()) mods.add(mod);
             }
 
-            Thread t = new Thread(() -> {
+            Thread t = Threads.daemon(() -> {
                 long t0 = System.nanoTime();
                 try {
                     mgr.initGameData();
@@ -52,7 +52,6 @@ public final class TileGeo {
                 }
                 parseMs = (System.nanoTime() - t0) / 1_000_000L;
             }, "pzbutter-tileGeometry");
-            t.setDaemon(true);
             worker = t;
             t.start();
         } catch (Throwable e) {

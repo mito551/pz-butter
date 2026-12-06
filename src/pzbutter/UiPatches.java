@@ -100,8 +100,11 @@ public final class UiPatches {
     @Patch(className = "zombie.ui.UIElement", methodName = "update")
     @Uses({"ui"})
     public static class Update {
-        @Patch.OnEnter
-        public static void enter(@Patch.This Object element) { onUpdateEnter(element); }
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.This zombie.ui.UIElement element) {
+            onUpdateEnter(element);
+            return skipElementUpdate(element);
+        }
 
         @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
         public static void exit(@Patch.This Object element) { onUpdateExit(element); }
@@ -371,12 +374,4 @@ public final class UiPatches {
         return !e.visible && e.getControls().isEmpty();
     }
 
-    @Patch(className = "zombie.ui.UIElement", methodName = "update")
-    @Uses({"ui"})
-    public static class ElementUpdate {
-        @Patch.OnEnter(skipOn = true)
-        public static boolean enter(@Patch.This zombie.ui.UIElement self) {
-            return skipElementUpdate(self);
-        }
-    }
 }
