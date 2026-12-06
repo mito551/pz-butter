@@ -46,19 +46,16 @@ dofile(PATCH)
 assert(Stubs.count("LoadGridsquare", handler) == 1 and #recorded == 0,
     "old core: the handler stays on Events.LoadGridsquare")
 
--- (3) the core knows bit 32 -> removed from the event exactly once, added with the bit
+-- (3) routing is off (82ffaa8a: PZButterSquares routing measured +1.6 ms/s): even a core that knows bit 32 leaves the
+-- handler on Events.LoadGridsquare and registers nothing
 clear()
 CompanionDogs = { repairRagdollCorpses = handler }
 Events.LoadGridsquare.Add(handler)
 recorded = {}
 PZButterSquares = freshCore(true)
 dofile(PATCH)
-assert(Stubs.count("LoadGridsquare", handler) == 0, "removed from Events.LoadGridsquare")
-assert(#recorded == 1 and recorded[1].mask == 32 and recorded[1].fn == handler,
-    "registered through PZButterSquares.add with the static-movers bit")
-dofile(PATCH)   -- installs once
-assert(Stubs.count("LoadGridsquare", handler) == 0 and #recorded == 1,
-    "the removal happens exactly once")
+assert(Stubs.count("LoadGridsquare", handler) == 1 and #recorded == 0,
+    "routing off: the handler stays on Events.LoadGridsquare")
 
 -- (4) the routing contract: the handler runs only for squares with static movers
 local ran = 0
