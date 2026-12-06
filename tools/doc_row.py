@@ -65,7 +65,7 @@ def tables(java):
                 b.append(f"| `{k[0]}` | `{k[2]}` | {cell(k[3])} |")
     b += ["", "## Every setting, by group", "",
           "Kind: speedup (only cost changes), trade-off (you could notice something besides speed), diagnostic (logs and files only), "
-          "dev (developer tools). Where: `line` = its own line in the file, `overrides` = set it in the overrides line.", ""]
+          "dev (developer tools). Default `always on`: a fix, applied whatever the file says. Where: `line` = its own line in the file, `overrides` = set it in the overrides line, `its unit` = follows the unit's switch, `fixed` = not settable (a line for it is dropped).", ""]
     for g in GROUPS[1:]:
         rows = [k for k in ks if k[4] == g]
         if not rows:
@@ -73,8 +73,9 @@ def tables(java):
         sw = f" (switch: `{g.lower()}Features`)" if g not in ("DIAG", "DEV") else ""
         b += [f"### {titles[g]}{sw}", "", "| Id | Kind | Default | Where | What it does |", "|---|---|---|---|---|"]
         for k in rows:
-            where = "line" if visible(k) else "overrides"
-            b.append(f"| `{k[0]}` | {k[5].lower()} | `{k[2]}` | {where} | {cell(k[3])} |")
+            where = "line" if visible(k) else {"part": "its unit", "param": "fixed", "fix": "fixed"}.get(k[7], "overrides")
+            default = "always on" if k[7] == "fix" else f"`{k[2]}`"
+            b.append(f"| `{k[0]}` | {k[5].lower()} | {default} | {where} | {cell(k[3])} |")
         b.append("")
     return "\n".join(b).rstrip("\n") + "\n"
 
