@@ -776,11 +776,13 @@ public final class LuaPatches {
 
     public static final String[] BP_ALL = {"breakpointMap", "breakpointDataMap", "breakpointReadDataMap"};
 
+    private static final String[] BP_DATA = {"breakpointDataMap"}, BP_READ = {"breakpointReadDataMap"};
+
     /** The instance methods' shared advice body: skip the stock body while the relevant map is empty. */
     @Guarded(value = "bpGuard", orElse = "null")
     public static Object bpSingle(Object self, String mapName) {
         if (!bpGuard.on) return null;
-        return mapsEmpty(self, new String[] {mapName}) ? Boolean.TRUE : null;
+        return mapsEmpty(self, BP_DATA[0].equals(mapName) ? BP_DATA : BP_READ) ? Boolean.TRUE : null;
     }
 
     /** The write-side methods' shared advice body: skip only while nothing is configured at all. */

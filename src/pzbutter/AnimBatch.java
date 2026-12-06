@@ -38,7 +38,8 @@ public final class AnimBatch {
     /** animBatchAsync: flush returns after starting the batch; touch waits for a player a worker holds; the next begin() (or a join) ends the batch. */
     static volatile boolean asyncOn;
     private static FrameBatch.Pipe inflight;
-    private static Object[] inflightQ = new Object[0];
+    private static final Object[] NONE = new Object[0];
+    private static Object[] inflightQ = NONE;
     static volatile boolean flying;
 
     private static Object[] queue = new Object[256];
@@ -212,7 +213,7 @@ public final class AnimBatch {
             Failure f;
             while ((f = errors.poll()) != null) access.failed(f.p(), f.t());
         } catch (Throwable t) { guard.fail(t); }
-        finally { flying = false; inflightQ = new Object[0]; }
+        finally { flying = false; inflightQ = NONE; }
     }
 
     static String status() {
