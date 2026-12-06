@@ -1,4 +1,4 @@
-package shelf.perf;
+package pzbutter;
 
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
@@ -12,8 +12,8 @@ import zombie.core.skinnedmodel.model.ModelMesh;
  * arrays are full (no free slot) the add runs. Matrix m is the piece's camera-relative world matrix: translation = column 3,
  * size = length of column 0.
  */
-public final class CullGate {
-    private CullGate() {}
+public final class ShelfCullGate {
+    private ShelfCullGate() {}
 
     public static final float THRESHOLD = Float.parseFloat(System.getProperty("pzbutter.shelf.cull", "0"));
     private static final ThreadLocal<boolean[]> inside = ThreadLocal.withInitial(() -> new boolean[1]);
@@ -34,7 +34,7 @@ public final class CullGate {
     public static boolean tooSmallForTest(float t, float tx, float ty, float tz, float sx, float sy, float sz) { return tooSmall(t, tx, ty, tz, sx, sy, sz); }
 
     public static int drop(Object draws, org.joml.Matrix4f m) {
-        if (THRESHOLD <= 0 || broken || !inside.get()[0] || m == null) return -1;
+        if (!ShelfGateConfig.GATE.on || THRESHOLD <= 0 || broken || !inside.get()[0] || m == null) return -1;
         try {
             if (count == null) {
                 Class<?> c = draws.getClass();
@@ -49,7 +49,7 @@ public final class CullGate {
             return n;
         } catch (Throwable t) {
             broken = true;
-            System.out.println("[PZ Butter ShelfContents3D] cull off: " + t);
+            Log.say("shelf: cull off: " + t);
             return -1;
         }
     }

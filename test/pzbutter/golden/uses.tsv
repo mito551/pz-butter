@@ -333,6 +333,10 @@ ServerPatches.StopOnClose	serverTickLog,serverLuaSample
 ServerPatches.StopOnExit	serverTickLog,serverLuaSample
 ServerPatches.TickEnd	serverTickLog,serverLuaSample
 ServerPatches.TickStart	serverTickLog,serverLuaSample,server
+ShelfPatches.AddonCheck	modShelfContents3D
+ShelfPatches.DrawAdd	modShelfContents3D
+ShelfPatches.DrawFlag	modShelfContents3D
+ShelfPatches.Scan	modShelfContents3D
 SmPatchesModels.BindAtlasVisual	modSizeMatter
 SmPatchesModels.SelectCharacter	modSizeMatter
 SmPatchesModels.SelectVisual	modSizeMatter
@@ -433,6 +437,7 @@ WorldPatches.SwitchPower	lighting
 WorldPatches.WeatherFxTick	weather
 WorldPatches.WeatherFxViewport	weather
 WorldPatches.WeatherMask	weather
+XegPatches.Lookup	modXensEnhancedGUIViewpoint
 ZombiePatches.AliasGenerate	lookups
 ZombiePatches.AnimModelTransforms	characters
 ZombiePatches.AnimMultiTrackBones	characters

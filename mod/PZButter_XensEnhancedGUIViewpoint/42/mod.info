@@ -1,9 +1,0 @@
-name=Butter Smooth for Xen's Enhanced GUI + Viewpoint
-id=PZButter_XensEnhancedGUIViewpoint
-versionMin=42.22
-require=\ZombieBuddy,\XensEnhancedGUI,\Viewpoint
-ZBVersionMin=2.3.0
-javaJarFile=media/java/client/XEGViewpointFix.jar
-javaPkgName=xegvp.fix
-description=Mod patch that brings back Xen's Enhanced GUI's own look-at prompt on current Viewpoint versions, where the functions it reads have moved.
-loadModAfter=XensEnhancedGUI,Viewpoint

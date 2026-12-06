@@ -1,4 +1,4 @@
-package xegvp.fix;
+package pzbutter;
 
 import java.lang.reflect.Field;
 import java.util.Arrays;
@@ -9,29 +9,30 @@ import java.util.List;
  * signatures, and the menu-wide locked() became a flag Viewpoint copies from the looked-at target onto its row. A class
  * that still has the method asked for is left alone, so on a Viewpoint XEG already understands this does nothing.
  */
-public final class Moved {
-    private Moved() {}
+public final class XegMoved {
+    private XegMoved() {}
 
     private static Field menuRows, rowList, rowLocked;
     private static boolean told;
 
     public static Class<?> owner(Class<?> owner, String name) {
         try {
+            if (!XegGateConfig.GATE.on) return owner;
             if (declares(owner, name)) return owner;
             Class<?> to = switch (owner.getName() + "." + name) {
                 case "viewpoint.interact.LootPanel.left", "viewpoint.interact.LootPanel.progress",
                      "viewpoint.interact.LootPanel.weight" -> Class.forName("viewpoint.interact.PanelRows", false, owner.getClassLoader());
-                case "viewpoint.interact.LootMenu.locked" -> locked(owner.getClassLoader()) ? Moved.class : null;
+                case "viewpoint.interact.LootMenu.locked" -> locked(owner.getClassLoader()) ? XegMoved.class : null;
                 default -> null;
             };
             if (to == null || !declares(to, name)) return owner;
             if (!told) {
                 told = true;
-                System.out.println("[PZButter_XensEnhancedGUIViewpoint] on: XEG's look-at prompt reads Viewpoint's current classes");
+                Log.say("xeg: XEG's look-at prompt reads Viewpoint's current classes");
             }
             return to;
         } catch (Throwable t) {
-            System.out.println("[PZButter_XensEnhancedGUIViewpoint] off for " + name + ": " + t);
+            Log.say("xeg: off for " + name + ": " + t);
             return owner;   // XEG then reports its prompt unavailable, as without this patch
         }
     }

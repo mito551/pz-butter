@@ -1,3 +1,5 @@
+package pzbutter;
+
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.lang.reflect.Constructor;
@@ -5,7 +7,7 @@ import java.lang.reflect.Field;
 import java.util.List;
 
 /** XEG's own lookup and accessors on the installed Viewpoint, with the advice woven by the real ZombieBuddy. */
-public class WeaveTest {
+final class XegXegWeaveTest {
     public static void main(String[] args) throws Throwable {
         if (!List.of(args).contains("--unpatched")) weave();
         Class<?> look = Class.forName("xeg.camera.XEGLook");
@@ -26,7 +28,7 @@ public class WeaveTest {
         assert !(boolean) look.getMethod("locked").invoke(null) : "an unlocked container";
         set(rowClass, "locked", row, true);
         assert (boolean) look.getMethod("locked").invoke(null) : "Viewpoint marks the row of a locked container";
-        System.out.println("WeaveTest ok");
+        System.out.println("XegWeaveTest ok");
     }
 
     static Object call(Class<?> look, String name, int i) throws Exception {
@@ -49,13 +51,13 @@ public class WeaveTest {
         Field g = Class.forName("me.zed_0xff.zombie_buddy.Loader").getDeclaredField("g_instrumentation");
         g.setAccessible(true);
         g.set(null, net.bytebuddy.agent.ByteBuddyAgent.install());
-        Class.forName("xeg.camera.XEGLook", false, WeaveTest.class.getClassLoader());
+        Class.forName("xeg.camera.XEGLook", false, XegWeaveTest.class.getClassLoader());
         PrintStream out = System.out, err = System.err;
         ByteArrayOutputStream buf = new ByteArrayOutputStream();
         PrintStream cap = new PrintStream(buf, true);
         System.setOut(cap);
         System.setErr(cap);
-        try { me.zed_0xff.zombie_buddy.PatchEngine.applyPatches("xegvp.fix", WeaveTest.class.getClassLoader()); }
+        try { me.zed_0xff.zombie_buddy.PatchEngine.applyPatches("xegvp.fix", XegWeaveTest.class.getClassLoader()); }
         finally { System.setOut(out); System.setErr(err); }
         String log = buf.toString();
         assert !log.contains("ERROR") && !log.contains("Exception") && log.contains("Transformed: xeg.camera.XEGLook") : log;

@@ -20,8 +20,6 @@ PZButter_Bicycle
 PZButter_LivingWorld
 # HybridCombatOverhaul: shelved (user, 2026-11-27).
 PZButter_HybridCombatOverhaul
-# XEG + Viewpoint compat: built 2026-11-29, offline test only; ships after an in-game check.
-PZButter_XensEnhancedGUIViewpoint
 # BetterGeneratorInfo: held 2026-11-30; the Workshop update rewrote its six overridden files (new 42.15/42.19 folders), so the copies would revert it. Rebase before it ships.
 PZButter_BetterGeneratorInfo
 # FrostRevolution, ViewpointExtendedSupport: targets shelved (user, 2026-11-30), not installed here.
