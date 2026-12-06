@@ -1,6 +1,0 @@
-name=Butter Smooth for Whose Key Is This Light Keys
-id=PZButter_WhoseKeyIsThisLightKeys
-versionMin=42.21
-require=\WhoseKeyIsThisLightKeys
-description=Load-after patch for Whose Key Is This (Light Keys): the keys, key rings and wallets found on the first run are remembered, so later world loads do not look through every item again.
-loadModAfter=WhoseKeyIsThisLightKeys

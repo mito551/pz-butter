@@ -1,3 +1,4 @@
+if not getActivatedMods():contains("WhoseKeyIsThisLightKeys") then return end
 -- PZ Butter patch for Whose Key Is This? [Light Keys] (modopt-24 1.6). WKTL.apply classifies every item script on
 -- each run. The target's function still does all of the classifying and writing; here it is only handed a shorter
 -- list. First run: every item through recording stand-ins, and the names it wrote to are saved. Later runs with the

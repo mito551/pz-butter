@@ -32,7 +32,8 @@ function getScriptManager()
 end
 local version = "42.22"
 function getCore() return { getVersionNumber = function() return version end } end
-function getActivatedMods() return { size = function() return 1 end, get = function() return "WhoseKeyIsThisLightKeys" end } end
+function getActivatedMods() return { size = function() return 1 end, get = function() return "WhoseKeyIsThisLightKeys" end,
+    contains = function(_, id) return id == "WhoseKeyIsThisLightKeys" end } end
 require = function() end
 Events = nil
 dofile(TARGET)
@@ -43,7 +44,7 @@ local want = table.concat(written, "\n")
 local stockList = getAllItems
 
 print = function() end
-dofile(root .. "/mod/PZButter_WhoseKeyIsThisLightKeys/42/media/lua/shared/PZB_WKTL_Cache.lua")
+dofile(root .. "/mod/PZButter_WhoseKeyIsThis/42/media/lua/shared/PZB_WKTL_Cache.lua")
 print = say
 local function run(v)
     written, asked = {}, 0
