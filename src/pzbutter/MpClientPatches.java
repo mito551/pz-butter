@@ -43,7 +43,7 @@ public final class MpClientPatches {
     }
 
     @Patch(className = "zombie.network.packets.vehicle.VehicleFullUpdatePacket", methodName = "parse")
-    @Uses({"vehicleEarlyParse"})
+    @Uses({"streaming"})
     public static class VehicleAnswer {
         @Patch.OnEnter
         public static void enter(@Patch.Argument(0) ByteBufferReader r) {
@@ -67,7 +67,7 @@ public final class MpClientPatches {
 
     /** A failed IsoChunk.LoadChunk leaves a dead SharedChunks entry; remember it as a hole. */
     @Patch(className = "zombie.iso.IsoChunk", methodName = "LoadChunk")
-    @Uses({"chunkRefill"})
+    @Uses({"streaming"})
     public static class ChunkLoad {
         @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
         public static void exit(@Patch.This IsoChunk chunk, @Patch.Return boolean ok) {
@@ -81,7 +81,7 @@ public final class MpClientPatches {
 
     /** End of the client update: early vehicle parse and re-request of dead chunk slots. */
     @Patch(className = "zombie.network.GameClient", methodName = "update")
-    @Uses({"vehicleEarlyParse", "chunkRefill"})
+    @Uses({"streaming"})
     public static class ClientTick {
         @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
         public static void exit() {
@@ -106,7 +106,7 @@ public final class MpClientPatches {
 
     /** Remote vehicle intake advice (skip on true means mod took the sample). */
     @Patch(className = "zombie.vehicles.VehicleInterpolation", methodName = "interpolationDataAdd", strictMatch = true)
-    @Uses({"vehicleRemoteSmooth"})
+    @Uses({"server"})
     public static class VehicleIntake {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self, @Patch.Argument(0) Object vehicle,
@@ -118,7 +118,7 @@ public final class MpClientPatches {
 
     /** The 3-argument overload the manager draws a remote car with (strict match: other callers keep vanilla). */
     @Patch(className = "zombie.vehicles.VehicleInterpolation", methodName = "interpolationDataGet", strictMatch = true)
-    @Uses({"vehicleRemoteSmooth"})
+    @Uses({"server"})
     public static class VehiclePose {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self, @Patch.Argument(0) float[] out,
@@ -137,7 +137,7 @@ public final class MpClientPatches {
 
     /** vehicleSendMs: after vanilla sent and set its 150 ms period, the next send waits sendMs instead. */
     @Patch(className = "zombie.vehicles.BaseVehicle", methodName = "updatePhysicsNetwork")
-    @Uses({"vehicleSendMs"})
+    @Uses({"server"})
     public static class VehicleSend {
         @Patch.OnExit
         public static void exit(@Patch.This Object self) {
@@ -147,7 +147,7 @@ public final class MpClientPatches {
     }
 
     @Patch(className = "zombie.vehicles.VehicleInterpolation", methodName = "clear")
-    @Uses({"vehicleRemoteSmooth"})
+    @Uses({"server"})
     public static class VehicleClear {
         @Patch.OnEnter
         public static void enter(@Patch.This Object self) {
@@ -157,7 +157,7 @@ public final class MpClientPatches {
     }
 
     @Patch(className = "zombie.network.packets.vehicle.VehicleUpdatePacket", methodName = "parse")
-    @Uses({"vehicleRemoteSmooth"})
+    @Uses({"server"})
     public static class VehicleParse {
         @Patch.OnEnter
         public static void enter() {
@@ -173,7 +173,7 @@ public final class MpClientPatches {
     }
 
     @Patch(className = "zombie.vehicles.VehicleManager", methodName = "clientUpdate")
-    @Uses({"vehicleRemoteSmooth", "vehicleSendMs"})
+    @Uses({"server"})
     public static class VehicleFrame {
         @Patch.OnEnter
         public static void enter() {

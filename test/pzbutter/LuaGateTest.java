@@ -1382,11 +1382,11 @@ final class LuaGateTest {
             assert e.getValue().length > 0 : e.getKey();
             for (String k : e.getValue()) assert !k.equals("enabled") && !k.equals("frameLog") && (k.startsWith("mod:PZButter_") || Keys.BY_NAME.containsKey(k)) : e.getKey() + " " + k;
         }
-        // every PZ Butter Plan 7 holder names its own key
-        assert java.util.Arrays.asList(ModCompat.KEYS.get("LuaPatches.FileWriter")).equals(java.util.List.of("luaFileWriteThrottle"));
-        assert java.util.Arrays.asList(ModCompat.KEYS.get("LogPatches.Writeln")).equals(java.util.List.of("logDedupe", "quietLog"));
-        assert java.util.Arrays.asList(ModCompat.KEYS.get("LogPatches.PrefixLine")).equals(java.util.List.of("logDedupe", "quietLog"));
-        assert java.util.Arrays.asList(ModCompat.KEYS.get("LuaPatches.TriggerHook")).equals(java.util.List.of("luaWorkerGate"));
+        // every PZ Butter Plan 7 holder names its unit (Plan 39 T4)
+        assert java.util.Arrays.asList(ModCompat.KEYS.get("LuaPatches.FileWriter")).equals(java.util.List.of("logs"));
+        assert java.util.Arrays.asList(ModCompat.KEYS.get("LogPatches.Writeln")).equals(java.util.List.of("logs"));
+        assert java.util.Arrays.asList(ModCompat.KEYS.get("LogPatches.PrefixLine")).equals(java.util.List.of("logs"));
+        assert java.util.Arrays.asList(ModCompat.KEYS.get("LuaPatches.TriggerHook")).equals(java.util.List.of("luaEngine"));
     }
 
     /** Keys of the table that are numbers or modes (not switches); every one needs its stock answer checked below. */
@@ -1410,9 +1410,9 @@ final class LuaGateTest {
             String v = Keys.BY_NAME.get(k).dflt();
             if (!v.equals("true") && !v.equals("false")) values.add(k);
         }
-        assert values.equals(VALUE_KEYS) : "a number or mode key joined or left the table, add its stock check: " + values;
+        assert values.equals(java.util.Set.of("devScene", "spikeContextWindowMs", "spikeThresholdMs", "telemetryLevel")) : "a number or mode key joined or left the table (Plan 39: holders name units): " + values;   // the other value keys are checked below by forcing VALUE_KEYS themselves
         Settings.force(all);
-        for (String k : all) if (!VALUE_KEYS.contains(k)) assert !Settings.flag(k) == !Settings.STOCK_ON.contains(k) : k;
+        for (String k : all) if (!values.contains(k)) assert !Settings.flag(k) == !Settings.STOCK_ON.contains(k) : k;
         // the numbers and modes, through the features' own init, with values in the file that are not stock
         Settings.load(SelfTest.write("enabled=true\naimHoldMs=999\ncutawayRadius=9\ngridStackInterval=9\nroofHideDebounceFrames=9\nzoomEaseMs=9\n"
             + "bakeMipLevels=9\ntreeBakeMaxChunksPerSec=9\nsoundTickHz=9\nluaTickHz=9\njitMode=c1play\nlightSwitchCheckFrames=9\nlightingFps=9\npresentPacing=on\nvrr=on\nborderlessFullscreen=on\n"
@@ -1474,7 +1474,7 @@ final class LuaGateTest {
         // protectedCallVoid is hooked by LuaPatches.Call only; the other LuaCaller holders stay
         assert off.equals(new java.util.HashSet<>(java.util.Arrays.asList(ModCompat.KEYS.get("LuaPatches.Call")))) : off;
         assert log.get(0).startsWith("[PZButter] modCompat: other.jar patches se.krka.kahlua.integration.LuaCaller.protectedCallVoid") && log.get(log.size() - 1).contains("switched off");
-        assert log.get(0).contains("LuaPatches.Call: luaBudget, luaSkipEmpty, luaTiming, luaWorkerGate") && log.get(0).contains("both replace the game method");
+        assert log.get(0).contains("LuaPatches.Call: luaBudget, luaEngine, luaTiming, luaAdvise") && log.get(0).contains("both replace the game method");
         log.clear();
         assert ModCompat.apply("report", ours, theirs, log::add).isEmpty() && log.size() == 1;
         // an observing mod on a method where we only observe: no conflict at all
@@ -1520,6 +1520,11 @@ final class LuaGateTest {
 
     /** The forced set reaches the settings: a forced key answers stock to the feature's own init. */
     static void autoFeedsSettings() {
+        Settings.legacyLines = false;   // Plan 39: the forced unit is what switches the parts off
+        try { autoFeedsSettings0(); } finally { Settings.legacyLines = true; }
+    }
+
+    private static void autoFeedsSettings0() {
         Settings.load(SelfTest.write("enabled=true\nluaTiming=true\nluaSkipEmpty=true\nlimiterSleep=true\n"));
         assert Settings.flag("luaTiming") && Settings.flag("luaSkipEmpty");
         Settings.force(ModCompat.apply("auto", ModCompat.ours(),

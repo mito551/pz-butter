@@ -8,7 +8,7 @@ public final class PipePatches {
 
     /** MovingObjectUpdateScheduler.update(): entityUpdatePipeline latches the frame combined at the entry and flies the queue at the exit. */
     @Patch(className = "zombie.MovingObjectUpdateScheduler", methodName = "update", strictMatch = true)
-    @Uses({"entityUpdatePipeline"})
+    @Uses({"entity"})
     @On(Threads.Kind.MAIN)
     public static class Scheduler {
         @Patch.OnEnter
@@ -20,7 +20,7 @@ public final class PipePatches {
 
     /** MovingObjectUpdateSchedulerUpdateBucket.update(int): entityUpdateParallel runs the bucket's frame itself. */
     @Patch(className = "zombie.MovingObjectUpdateSchedulerUpdateBucket", methodName = "update", strictMatch = true)
-    @Uses({"entityUpdateParallel", "entityUpdatePipeline", "separateParallel", "devSepCheck"})
+    @Uses({"entity", "devSepCheck"})
     @On(Threads.Kind.MAIN)
     public static class Bucket {
         @Patch.OnEnter(skipOn = true)
@@ -38,7 +38,7 @@ public final class PipePatches {
      * exception the game catches inside a task for that task's failure.
      */
     @Patch(className = "zombie.debug.DebugLogStream", methodName = "printException", strictMatch = true)
-    @Uses({"entityUpdateParallel"})
+    @Uses({"entity"})
     @On(Threads.Kind.ANY)
     public static class Swallowed {
         @Patch.OnEnter
@@ -50,7 +50,7 @@ public final class PipePatches {
 
     /** The zombie post-update bucket: postupdateParallel runs the zombies' movement on the workers before the loop. */
     @Patch(className = "zombie.MovingObjectUpdateSchedulerUpdateBucket", methodName = "postupdate", strictMatch = true)
-    @Uses({"postupdateParallel", "actionEvalParallel", "devActionEvalCheck", "animatorParallel"})
+    @Uses({"entity", "devActionEvalCheck", "characters"})
     @On(Threads.Kind.MAIN)
     public static class PostBucket {
         @Patch.OnEnter
@@ -62,7 +62,7 @@ public final class PipePatches {
 
     /** IsoMovingObject.postupdate (the movement body): skipped for a zombie whose movement a worker already did. */
     @Patch(className = "zombie.iso.IsoMovingObject", methodName = "postupdate", strictMatch = true)
-    @Uses({"postupdateParallel", "devPostupdateCheck"})
+    @Uses({"entity", "devPostupdateCheck"})
     @On(Threads.Kind.ANY)
     public static class Move {
         @Patch.OnEnter(skipOn = true)
@@ -74,7 +74,7 @@ public final class PipePatches {
 
     /** IsoMovingObject.separate(): separateParallel replays a zombie's push-apart from the list the workers made. */
     @Patch(className = "zombie.iso.IsoMovingObject", methodName = "separate", strictMatch = true)
-    @Uses({"separateParallel"})
+    @Uses({"entity"})
     @On(Threads.Kind.ANY)
     public static class Separate {
         @Patch.OnEnter(skipOn = true)
@@ -83,7 +83,7 @@ public final class PipePatches {
 
     /** IsoGameCharacter.updateBallisticsTarget (private): physicsDefer queues it on a batch task. Forced on with entityUpdateParallel. */
     @Patch(className = "zombie.characters.IsoGameCharacter", methodName = "updateBallisticsTarget", strictMatch = true)
-    @Uses({"entityUpdateParallel"})
+    @Uses({"entity"})
     @On(Threads.Kind.ANY)
     public static class Ballistics {
         @Patch.OnEnter(skipOn = true)
@@ -92,7 +92,7 @@ public final class PipePatches {
 
     /** RagdollController.vehicleCollision: physicsDefer queues the contact test on a batch task. */
     @Patch(className = "zombie.core.physics.RagdollController", methodName = "vehicleCollision", strictMatch = true)
-    @Uses({"entityUpdateParallel"})
+    @Uses({"entity"})
     @On(Threads.Kind.ANY)
     public static class RagdollVehicle {
         @Patch.OnEnter(skipOn = true)

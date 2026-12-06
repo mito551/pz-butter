@@ -96,14 +96,14 @@ public final class ChunkPatches {
     }
 
     @Patch(className = "zombie.iso.fboRenderChunk.FBORenderChunk", methodName = "beginRenderThread")
-    @Uses({"bakeBudgetPriced"})
+    @Uses({"bakes"})
     public static class BakeStart {
         @Patch.OnEnter
         public static void enter() { onBakeStart(); }
     }
 
     @Patch(className = "zombie.iso.fboRenderChunk.FBORenderChunkManager", methodName = "endRenderChunkLevel")
-    @Uses({"bakeBudgetPriced"})
+    @Uses({"bakes"})
     public static class BakeSprites {
         @Patch.OnEnter
         public static void enter(@Patch.Argument(0) IsoChunk chunk, @Patch.Argument(1) int level) { onBakeSprites(chunk, level, false); }
@@ -184,7 +184,7 @@ public final class ChunkPatches {
     }
 
     @Patch(className = "zombie.iso.fboRenderChunk.FBORenderCell", methodName = "renderOneLevel")
-    @Uses({"bakeScheduler"})
+    @Uses({"bakes"})
     public static class ArrivalDraw {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(0) IsoChunk chunk, @Patch.Argument(1) int level) { return onLevelDraw(chunk, level); }
@@ -208,7 +208,7 @@ public final class ChunkPatches {
      * IsoGridSquare transform fails, dropping every mod's patches on the class (seen in-game 2026-10-28).
      */
     @Patch(className = "zombie.iso.IsoGridSquare", methodName = "isBlockedTo", strictMatch = true)
-    @Uses({"edgeTestFast"})
+    @Uses({"cutaway"})
     public static class BlockedTo {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This IsoGridSquare self, @Patch.Argument(0) IsoGridSquare o,
@@ -224,7 +224,7 @@ public final class ChunkPatches {
     }
 
     @Patch(className = "zombie.iso.fboRenderChunk.FBORenderChunk", methodName = "endRenderThread")
-    @Uses({"bakeMipLevels", "bakeBudgetFence", "bakeBudgetPriced", "telemetryLevel"})
+    @Uses({"bakes", "telemetryLevel"})
     public static class BakeMips {
         @Patch.OnEnter
         public static void enter(@Patch.This Object self) { onEndRenderThread(self); }
@@ -234,7 +234,7 @@ public final class ChunkPatches {
     }
 
     @Patch(className = "zombie.iso.fboRenderChunk.FBORenderCell", methodName = "isTreeRenderedEveryFrame")
-    @Uses({"treesInChunkTexture"})
+    @Uses({"cutaway"})
     public static class TreeEveryFrame {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(0) IsoObject obj, @Patch.Local("v") Object v) {
@@ -249,7 +249,7 @@ public final class ChunkPatches {
     }
 
     @Patch(className = "zombie.iso.fboRenderChunk.FBORenderCell", methodName = "isTranslucentTree")
-    @Uses({"driveTreeCutaway"})
+    @Uses({"cutaway"})
     public static class TranslucentTree {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(0) IsoObject obj, @Patch.Local("v") Object v) {
@@ -265,7 +265,7 @@ public final class ChunkPatches {
 
     /** Private single-overload method; the object is argument 0 and the stock layer is the return value. */
     @Patch(className = "zombie.iso.fboRenderChunk.FBORenderCell", methodName = "calculateObjectRenderLayer")
-    @Uses({"translucentTilesInChunkTexture"})
+    @Uses({"bakes"})
     public static class ObjectLayer {
         @Patch.OnExit
         public static void exit(@Patch.Argument(0) IsoObject obj, @Patch.Return(readOnly = false) ObjectRenderLayer ret) {
@@ -275,7 +275,7 @@ public final class ChunkPatches {
 
     /** Private, one caller, once per player per frame: the planner runs before stock prepares the dirty pairs. */
     @Patch(className = "zombie.iso.fboRenderChunk.FBORenderCell", methodName = "prepareChunksForUpdating")
-    @Uses({"bakeScheduler", "treeBakeMaxChunksPerSec"})
+    @Uses({"bakes", "cutaway"})
     public static class Plan {
         @Patch.OnEnter
         public static void enter(@Patch.This Object self, @Patch.Argument(0) int p) { onPlan(self, p); }
@@ -286,7 +286,7 @@ public final class ChunkPatches {
      * OnExit rewrite is not enough here (at the pair's first level the stock body would already have opened the recording).
      */
     @Patch(className = "zombie.iso.fboRenderChunk.FBORenderChunkManager", methodName = "beginRenderChunkLevel")
-    @Uses({"bakeScheduler", "treeBakeMaxChunksPerSec", "treeRebakeLazy", "bakeBudgetPriced"})
+    @Uses({"bakes", "cutaway"})
     public static class BakeGate {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self, @Patch.Argument(0) IsoChunk chunk, @Patch.Argument(1) int level,
@@ -304,7 +304,7 @@ public final class ChunkPatches {
     }
 
     @Patch(className = "zombie.core.textures.MultiTextureFBO2", methodName = "doZoomScroll")
-    @Uses({"zoomEaseMs"})
+    @Uses({"present"})
     public static class ZoomScroll {
         @Patch.OnEnter
         public static void enter(@Patch.This Object self, @Patch.Argument(0) int p, @Patch.Local("z") Object z) {
@@ -318,7 +318,7 @@ public final class ChunkPatches {
     }
 
     @Patch(className = "zombie.core.textures.MultiTextureFBO2", methodName = "update")
-    @Uses({"zoomEaseMs"})
+    @Uses({"present"})
     public static class ZoomUpdate {
         @Patch.OnExit
         public static void exit(@Patch.This Object self) { onZoomUpdate(self); }
@@ -352,7 +352,7 @@ public final class ChunkPatches {
     }
 
     @Patch(className = "zombie.iso.IsoChunkMap", methodName = "calculateZExtentsForChunkMap")
-    @Uses({"chunkZExtentsFast"})
+    @Uses({"bakes"})
     public static class ZExtents {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self) {
@@ -412,7 +412,7 @@ public final class ChunkPatches {
     }
 
     @Patch(className = "zombie.util.list.PZArrayList", methodName = "contains", strictMatch = true)
-    @Uses({"fboChunkMisc"})
+    @Uses({"bakes"})
     public static class FastContains {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self, @Patch.Argument(0) Object key, @Patch.Local("v") Object v) {
@@ -497,7 +497,7 @@ public final class ChunkPatches {
     }
 
     @Patch(className = "zombie.iso.IsoCell", methodName = "isInStencil")
-    @Uses({"indexedHotLoops"})
+    @Uses({"lookups"})
     public static class IsInStencil {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self, @Patch.Argument(0) float x, @Patch.Argument(1) float y,
@@ -519,7 +519,7 @@ public final class ChunkPatches {
     }
 
     @Patch(className = "zombie.iso.IsoMetaChunk", methodName = "doesHaveForaging")
-    @Uses({"indexedHotLoops"})
+    @Uses({"lookups"})
     public static class MetaForaging {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self, @Patch.Local("r") Object r) {
@@ -540,7 +540,7 @@ public final class ChunkPatches {
     }
 
     @Patch(className = "zombie.iso.IsoMetaChunk", methodName = "doesHaveZone")
-    @Uses({"indexedHotLoops"})
+    @Uses({"lookups"})
     public static class MetaZone {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self, @Patch.Argument(0) String name,

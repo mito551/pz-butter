@@ -78,28 +78,28 @@ public final class SoundPatches {
     }
 
     @Patch(className = "zombie.characters.CharacterSoundEmitter", methodName = "playVocals")
-    @Uses({"emitterIdleSkip", "emitterLazyPosition"})
+    @Uses({"sound"})
     public static class PlayVocals {
         @Patch.OnEnter
         public static void enter(@Patch.This Object self) { onPlayStart(self); }
     }
 
     @Patch(className = "zombie.characters.CharacterSoundEmitter", methodName = "playFootsteps")
-    @Uses({"emitterIdleSkip", "emitterLazyPosition"})
+    @Uses({"sound"})
     public static class PlayFootsteps {
         @Patch.OnEnter
         public static void enter(@Patch.This Object self) { onPlayStart(self); }
     }
 
     @Patch(className = "zombie.characters.CharacterSoundEmitter", methodName = "playSound")
-    @Uses({"emitterIdleSkip", "emitterLazyPosition"})
+    @Uses({"sound"})
     public static class PlaySound {
         @Patch.OnEnter
         public static void enter(@Patch.This Object self) { onPlayStart(self); }
     }
 
     @Patch(className = "zombie.characters.CharacterSoundEmitter", methodName = "playSoundImpl")
-    @Uses({"emitterIdleSkip", "emitterLazyPosition"})
+    @Uses({"sound"})
     public static class PlaySoundImpl {
         @Patch.OnEnter
         public static void enter(@Patch.This Object self) { onPlayStart(self); }
@@ -202,42 +202,42 @@ public final class SoundPatches {
     }
 
     @Patch(className = "zombie.audio.FMODParameter", methodName = "update")
-    @Uses({"soundTickHz"})
+    @Uses({"sound"})
     public static class ParameterUpdate {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter() { return skipTick(); }
     }
 
     @Patch(className = "zombie.audio.ObjectAmbientEmitters", methodName = "update")
-    @Uses({"soundTickHz"})
+    @Uses({"sound"})
     public static class ObjectEmittersUpdate {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter() { return skipTick(); }
     }
 
     @Patch(className = "zombie.audio.FMODAmbientWalls", methodName = "update")
-    @Uses({"soundTickHz"})
+    @Uses({"sound"})
     public static class AmbientWallsUpdate {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter() { return skipTick(); }
     }
 
     @Patch(className = "zombie.characters.IsoGameCharacter", methodName = "updateEmitter")
-    @Uses({"soundTickHz", "emitterIdleSkip", "entityUpdateParallel"})
+    @Uses({"sound", "entity"})
     public static class EmitterIdle {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self) { return onEmitter(self); }
     }
 
     @Patch(className = "zombie.WorldSoundManager", methodName = "update")
-    @Uses({"worldSoundCleanupFast"})
+    @Uses({"sound"})
     public static class WorldUpdate {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter() { return onWorldUpdate(); }
     }
 
     @Patch(className = "zombie.WorldSoundManager", methodName = "getBiggestSoundZomb")
-    @Uses({"hearingHoist"})
+    @Uses({"sound"})
     public static class BiggestSoundZomb {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(0) int x, @Patch.Argument(1) int y, @Patch.Argument(2) int z,
@@ -254,7 +254,7 @@ public final class SoundPatches {
     }
 
     @Patch(className = "zombie.iso.FishSchoolManager", methodName = "addSoundNoise")
-    @Uses({"worldSoundFast"})
+    @Uses({"sound"})
     public static class FishNoise {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self, @Patch.Argument(0) int x, @Patch.Argument(1) int y, @Patch.Argument(2) int r) {
@@ -263,7 +263,7 @@ public final class SoundPatches {
     }
 
     @Patch(className = "zombie.audio.parameters.ParameterZone", methodName = "calculateCurrentValue")
-    @Uses({"soundZoneCache"})
+    @Uses({"sound"})
     public static class ZoneValue {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self, @Patch.Local("v") Object v) {
@@ -280,14 +280,14 @@ public final class SoundPatches {
     }
 
     @Patch(className = "zombie.iso.IsoMetaGrid", methodName = "addZone")
-    @Uses({"soundZoneCache"})
+    @Uses({"sound"})
     public static class ZoneAdded {
         @Patch.OnExit
         public static void exit() { onZonesChanged(); }
     }
 
     @Patch(className = "zombie.iso.IsoMetaGrid", methodName = "removeZone")
-    @Uses({"soundZoneCache"})
+    @Uses({"sound"})
     public static class ZoneRemoved {
         @Patch.OnExit
         public static void exit() { onZonesChanged(); }
@@ -320,7 +320,7 @@ public final class SoundPatches {
     }
 
     @Patch(className = "fmod.fmod.FMODSoundEmitter", methodName = "addSound")
-    @Uses({"fmodNullHandleFix"})
+    @Uses({"sound"})
     public static class AddSound {
         @Patch.OnEnter
         public static void enter() { onAddSoundEnter(); }
@@ -348,14 +348,14 @@ public final class SoundPatches {
     }
 
     @Patch(className = "fmod.javafmod", methodName = "FMOD_Studio_System_CreateEventInstance")
-    @Uses({"fmodNullHandleFix"})
+    @Uses({"sound"})
     public static class EventInstance {
         @Patch.OnExit
         public static void exit(@Patch.Return(readOnly = false) long ret) { ret = onEventInstance(ret); }
     }
 
     @Patch(className = "fmod.fmod.FMODManager", methodName = "init")
-    @Uses({"audioLimiter"})
+    @Uses({"sound"})
     public static class LimiterInit {
         @Patch.OnExit(suppress = Throwable.class)
         public static void exit() { onFmodInit(); }

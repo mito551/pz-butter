@@ -66,7 +66,7 @@ public final class BootDirPatches {
     }
 
     @Patch(className = "zombie.ZomboidFileSystem", methodName = "loadMods")
-    @Uses({"bootSampler", "bootDirCache"})
+    @Uses({"bootSampler", "loadCache"})
     public static class LoadModsStart {
         @Patch.OnEnter
         public static void enter(@Patch.Argument(0) Object ids) {
@@ -79,7 +79,7 @@ public final class BootDirPatches {
     }
 
     @Patch(className = "zombie.ZomboidFileSystem", methodName = "getCanonicalFile", strictMatch = true)
-    @Uses({"bootDirCache"})
+    @Uses({"loadCache"})
     public static class CanonicalAnswer {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(0) File dir, @Patch.Argument(1) String name, @Patch.Local("r") File r) {
@@ -96,7 +96,7 @@ public final class BootDirPatches {
     // ---- marks and the bootSampler dev check ----
 
     @Patch(className = "zombie.Lua.LuaManager", methodName = "LoadDirBase")
-    @Uses({"bootSampler", "bootDirCache"})
+    @Uses({"bootSampler", "loadCache"})
     public static class LuaLoadMark {
         @Patch.OnEnter
         public static void enter() {
@@ -112,7 +112,7 @@ public final class BootDirPatches {
     public static void onMainMenu() { BootDirs.end("menu"); }
 
     @Patch(className = "zombie.gameStates.MainScreenState", methodName = "enter")
-    @Uses({"bootDirCache"})
+    @Uses({"loadCache"})
     public static class MainMenu {
         @Patch.OnEnter
         public static void enter() {
@@ -121,7 +121,7 @@ public final class BootDirPatches {
     }
 
     @Patch(className = "zombie.gameStates.IngameState", methodName = "enter")
-    @Uses({"bootSampler", "bootDirCache"})   // the two reports only read counters
+    @Uses({"bootSampler", "loadCache"})   // the two reports only read counters
     public static class WorldEnter {
         @Patch.OnEnter
         public static void enter() {

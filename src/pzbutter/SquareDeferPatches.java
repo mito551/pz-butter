@@ -6,7 +6,7 @@ import me.zed_0xff.zombie_buddy.Patch;
  * SquareDefer's hook on the event bus: the two Load events are the only ones that can be queued. The world events ride
  * on LuaPatches.TriggerEvent, which already holds an advice on the same method.
  */
-@Uses({"squareDefer"})
+@Uses({"streaming"})
 @On(Threads.Kind.ANY)
 public final class SquareDeferPatches {
     private SquareDeferPatches() {}

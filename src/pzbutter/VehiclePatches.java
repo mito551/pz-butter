@@ -87,7 +87,7 @@ public final class VehiclePatches {
     }
 
     @Patch(className = "zombie.vehicles.BaseVehicle", methodName = "updateAnimationPlayer")
-    @Uses({"vehicleAnimIdleSkip"})
+    @Uses({"entity"})
     public static class UpdateAnimationPlayer {
         @Patch.OnEnter
         public static void enter(Object player, Object part) {
@@ -101,7 +101,7 @@ public final class VehiclePatches {
     }
 
     @Patch(className = "zombie.core.skinnedmodel.animation.AnimationPlayer", methodName = "Update")
-    @Uses({"vehicleAnimIdleSkip"})
+    @Uses({"entity"})
     public static class AnimationUpdate {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(float dt, @Patch.This Object player) {

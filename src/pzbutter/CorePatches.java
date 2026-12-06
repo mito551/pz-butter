@@ -9,7 +9,7 @@ public final class CorePatches {
 
     /** queryCache: the first texture-compression answer is kept; later calls return it without a render trip. */
     @Patch(className = "zombie.core.Core", methodName = "allowOptionTextureCompression")
-    @Uses({"queryCache"})
+    @Uses({"gpu"})
     public static class TextureCompression {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter() { return QueryCache.texCompressionSkip(); }
@@ -21,7 +21,7 @@ public final class CorePatches {
 
     /** queryCache: a display mode equal to the live one needs no render round-trip (the engine's own early-out test). */
     @Patch(className = "zombie.core.Core", methodName = "setDisplayMode")
-    @Uses({"queryCache"})
+    @Uses({"gpu"})
     public static class DisplayMode {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(0) int width,

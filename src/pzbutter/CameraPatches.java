@@ -16,7 +16,7 @@ public final class CameraPatches {
     private static VarHandle xfH, yfH;
 
     @Patch(className = "zombie.iso.PlayerCamera", methodName = "update")
-    @Uses({"driveLookSmooth", "cameraScreenPixels", "driveTrace"})
+    @Uses({"present", "driveTrace"})
     public static class Update {
         @Patch.OnEnter
         public static void enter(@Patch.This Object self) { CameraPatches.onEnter(self); }

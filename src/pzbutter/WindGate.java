@@ -24,7 +24,7 @@ public final class WindGate {
 
     /** ObjectRenderEffects.updateStatic runs once per game tick and moves the sway pools; the gate looks at them right after. */
     @Patch(className = "zombie.iso.objects.ObjectRenderEffects", methodName = "updateStatic")
-    @Uses({"windGate"})
+    @Uses({"cutaway"})
     public static class Observe {
         @Patch.OnExit
         public static void exit() { tick(); }

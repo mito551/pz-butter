@@ -565,7 +565,7 @@ public final class DeliveryPatches {
     public static boolean reportFullscreen(boolean stock) { return stock && !Vrr.fullscreenWindowApplied; }
 
     @Patch(className = "zombie.GameWindow", methodName = "mainThreadStep")
-    @Uses({"limiterSleep", "reflexSleep", "slackWork"})
+    @Uses({"present", "slackWork"})
     public static class Step {
         @Patch.OnEnter
         public static void enter() { onMainThreadStep(); }
@@ -573,35 +573,35 @@ public final class DeliveryPatches {
 
     // anything queued for the main thread wakes the limiter, so callers that wait for it are not held a frame
     @Patch(className = "zombie.MainThread", methodName = "invokeOnMainThread")
-    @Uses({"limiterSleep", "reflexSleep"})
+    @Uses({"present"})
     public static class InvokeWake {
         @Patch.OnEnter
         public static void enter() { onMainQueue(); }
     }
 
     @Patch(className = "zombie.MainThread", methodName = "invokeQueryOnMainThread")
-    @Uses({"limiterSleep", "reflexSleep"})
+    @Uses({"present"})
     public static class QueryWake {
         @Patch.OnEnter
         public static void enter() { onMainQueue(); }
     }
 
     @Patch(className = "zombie.MainThread", methodName = "queueInvokeOnMainThread")
-    @Uses({"limiterSleep", "reflexSleep"})
+    @Uses({"present"})
     public static class QueueWake {
         @Patch.OnEnter
         public static void enter() { onMainQueue(); }
     }
 
     @Patch(className = "zombie.core.SpriteRenderer", methodName = "pushFrameDown")
-    @Uses({"frameStartGate", "presentPacing", "cursorLatch", "driveLookSmooth", "reflexSleep"})
+    @Uses({"present"})
     public static class Push {
         @Patch.OnEnter
         public static void enter() { onPush(); }
     }
 
     @Patch(className = "zombie.core.SpriteRenderer", methodName = "acquireStateForRendering")
-    @Uses({"renderIdleWait", "frameStartGate", "vblankLockFrame", "presentPacing", "cursorLatch", "driveLookSmooth", "bakeBudgetAdaptive", "reflexSleep"})
+    @Uses({"present", "bakes"})
     public static class Acquire {
         @Patch.OnEnter
         public static void enter() { onAcquireEnter(); }
@@ -611,42 +611,42 @@ public final class DeliveryPatches {
     }
 
     @Patch(className = "zombie.input.GameKeyboard", methodName = "update")
-    @Uses({"inputLatch", "keyboardFresh", "frameStartGate"})
+    @Uses({"present"})
     public static class KeyboardUpdate {
         @Patch.OnEnter
         public static void enter() { onKeyboardUpdate(); }
     }
 
     @Patch(className = "zombie.input.KeyboardStateCache", methodName = "swap")
-    @Uses({"inputLatch"})
+    @Uses({"present"})
     public static class KeyboardSwap {
         @Patch.OnEnter
         public static void enter() { onInputSwap(); }
     }
 
     @Patch(className = "zombie.input.MouseStateCache", methodName = "swap")
-    @Uses({"inputLatch"})
+    @Uses({"present"})
     public static class MouseSwap {
         @Patch.OnEnter
         public static void enter() { onInputSwap(); }
     }
 
     @Patch(className = "zombie.core.opengl.RenderThread", methodName = "flushInvokeQueue")
-    @Uses({"inputLatch"})
+    @Uses({"present"})
     public static class RenderFlush {
         @Patch.OnEnter
         public static void enter() { onRenderFlush(); }
     }
 
     @Patch(className = "zombie.input.KeyboardState", methodName = "poll")
-    @Uses({"inputLatch", "keyboardFresh", "frameStartGate"})
+    @Uses({"present"})
     public static class KeyboardPolled {
         @Patch.OnEnter
         public static void enter(@Patch.This Object state) { onKeyboardPolled(state); }
     }
 
     @Patch(className = "zombie.input.Mouse", methodName = "renderCursorTexture")
-    @Uses({"cursorLatch"})
+    @Uses({"present"})
     public static class CursorRecord {
         @Patch.OnEnter
         public static void enter() { onCursorRecordStart(); }
@@ -656,14 +656,14 @@ public final class DeliveryPatches {
     }
 
     @Patch(className = "zombie.input.Mouse", methodName = "isRightDelay")
-    @Uses({"aimHoldMs"})
+    @Uses({"present"})
     public static class RightDelay {
         @Patch.OnExit
         public static void exit(@Patch.Return(readOnly = false) boolean ret) { ret = aimDelay(ret); }
     }
 
     @Patch(className = "zombie.core.SpriteRenderer", methodName = "postRender")
-    @Uses({"cursorLatch", "bakeBudgetGpu", "bakeBudgetPriced", "gpuPstate", "gpuPstateCtx"})
+    @Uses({"present", "bakes", "power"})
     public static class PostRender {
         @Patch.OnEnter
         public static void enter() { onPostRenderStart(); }
@@ -671,14 +671,14 @@ public final class DeliveryPatches {
 
     // the game's own wake-up for a waiting render thread also ends renderIdleWait's park
     @Patch(className = "zombie.core.SpriteRenderer", methodName = "notifyRenderStateQueue")
-    @Uses({"renderIdleWait"})
+    @Uses({"present"})
     public static class SpriteNotify {
         @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
         public static void exit() { onRenderNotify(); }
     }
 
     @Patch(className = "zombie.core.opengl.RenderThread", methodName = "notifyRenderStateQueue")
-    @Uses({"renderIdleWait"})
+    @Uses({"present"})
     public static class RenderNotify {
         @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
         public static void exit() { onRenderNotify(); }
@@ -687,28 +687,28 @@ public final class DeliveryPatches {
     // a thread that wants the GL context waits for RenderThread.m_contextLock, which renderIdleWait's park
     // holds; waking the park first lets the render thread finish its pass and release the lock, as the spin does
     @Patch(className = "zombie.core.opengl.RenderThread", methodName = "acquireContextReentrant")
-    @Uses({"renderIdleWait"})
+    @Uses({"present"})
     public static class ContextWake {
         @Patch.OnEnter
         public static void enter() { onRenderNotify(); }
     }
 
     @Patch(className = "zombie.gameStates.IngameState", methodName = "enter")
-    @Uses({"reflexBoost"})
+    @Uses({"present"})
     public static class WorldEnter {
         @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
         public static void exit() { onWorldEnter(); }
     }
 
     @Patch(className = "zombie.gameStates.IngameState", methodName = "exit")
-    @Uses({"reflexBoost", "qualityGovernor", "slackWork", "softHeapAdaptive", "gcForced"})
+    @Uses({"present", "qualityGovernor", "slackWork", "memory", "launch"})
     public static class WorldExit {
         @Patch.OnEnter
         public static void enter() { onWorldExit(); }
     }
 
     @Patch(className = "zombie.core.Core", methodName = "addFakeOptionsForWriting")
-    @Uses({"vrrCap", "reflexSleep", "vsyncAdaptive"})
+    @Uses({"present"})
     public static class OptionsWrite {
         @Patch.OnEnter
         public static void enter() { onOptionsWriteStart(); }
@@ -718,42 +718,42 @@ public final class DeliveryPatches {
     }
 
     @Patch(className = "zombie.core.PerformanceSettings", methodName = "getLockFPS")
-    @Uses({"vrrCap", "reflexSleep", "vsyncAdaptive"})
+    @Uses({"present"})
     public static class LockFps {
         @Patch.OnExit
         public static void exit(@Patch.Return(readOnly = false) int ret) { ret = capLockFps(ret); }
     }
 
     @Patch(className = "zombie.core.PerformanceSettings", methodName = "isFramerateUncapped")
-    @Uses({"vrrCap", "reflexSleep", "vsyncAdaptive"})
+    @Uses({"present"})
     public static class Uncapped {
         @Patch.OnExit
         public static void exit(@Patch.Return(readOnly = false) boolean ret) { ret = capUncapped(ret); }
     }
 
     @Patch(className = "org.lwjglx.opengl.Display", methodName = "setVSyncEnabled")
-    @Uses({"vsyncAdaptive"})
+    @Uses({"present"})
     public static class Vsync {
         @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
         public static void exit(@Patch.Argument(0) boolean enabled) { onVsyncSet(enabled); }
     }
 
     @Patch(className = "org.lwjglx.opengl.Display", methodName = "setDisplayModeAndFullscreenInternal")
-    @Uses({"borderlessFullscreen", "glCounters"})
+    @Uses({"present", "glCounters"})
     public static class DisplayModeSet {
         @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
         public static void exit(@Patch.Argument(1) boolean fullscreen) { onDisplayModeSet(fullscreen); }
     }
 
     @Patch(className = "org.lwjglx.opengl.Display", methodName = "isFullscreen")
-    @Uses({"borderlessFullscreen"})
+    @Uses({"present"})
     public static class IsFullscreen {
         @Patch.OnExit
         public static void exit(@Patch.Return(readOnly = false) boolean ret) { ret = reportFullscreen(ret); }
     }
 
     @Patch(className = "org.lwjglx.opengl.Display", methodName = "swapBuffers")
-    @Uses({"gpuMaxFrames", "gpuWaitAfterSwap", "presentPacing", "vblankLock", "frameStartGate", "reflexSleep", "vrrCap", "vsyncAdaptive", "vrr", "borderlessFullscreen", "persistentVbo", "bakeNoSync", "bakeBudgetGpu", "bakeBudgetAdaptive", "bakeBudgetFence", "bakeBudgetPriced", "gpuPstate", "glCounters", "telemetryLevel", "spikeSpans", "renderPrewarm", "driveLookSmooth"})
+    @Uses({"present", "gpu", "bakes", "power", "glCounters", "telemetryLevel", "spikeSpans", "characters"})
     @On(Threads.Kind.RENDER)
     public static class Swap {
         @Patch.OnEnter
@@ -765,7 +765,7 @@ public final class DeliveryPatches {
 
     // zombieFirstSightSprite (Plan 34 Z-SIGHT): the clothing composite of a model, built on the render thread in the frame it is first drawn.
     @Patch(className = "zombie.core.skinnedmodel.model.ModelInstanceTextureCreator", methodName = "render")
-    @Uses({"zombieFirstSightSprite"})
+    @Uses({"characters"})
     @On(Threads.Kind.RENDER)
     public static class Composite {
         @Patch.OnEnter(skipOn = true)
@@ -787,7 +787,7 @@ public final class DeliveryPatches {
 
     // zombieFirstSightSprite: a reset model instance goes back to the pool, so what it wore is forgotten.
     @Patch(className = "zombie.core.skinnedmodel.model.ModelInstance", methodName = "reset")
-    @Uses({"zombieFirstSightSprite"})
+    @Uses({"characters"})
     public static class CompositeReset {
         @Patch.OnEnter
         public static void enter(@Patch.This Object self) { ZombieSight.forget(self); }
@@ -796,7 +796,7 @@ public final class DeliveryPatches {
     // devCompositeCensus counts and compositeReuse serves; both combine overloads match, only the command list one is used.
     // A texture served from the cache skips the draw; the exit then returns it. The census sees the call either way.
     @Patch(className = "zombie.core.textures.TextureCombiner", methodName = "combine")
-    @Uses({"devCompositeCensus", "compositeReuse"})
+    @Uses({"devCompositeCensus", "bakes"})
     @On(Threads.Kind.RENDER)
     public static class CompositeBlend {
         @Patch.OnEnter(skipOn = true)
@@ -816,7 +816,7 @@ public final class DeliveryPatches {
 
     // compositeReuse: a texture the cache owns is not given back to the game's pool while another blend still shares it.
     @Patch(className = "zombie.core.textures.TextureCombiner", methodName = "releaseTexture")
-    @Uses({"compositeReuse"})
+    @Uses({"bakes"})
     @On(Threads.Kind.ANY)
     public static class CompositeRelease {
         @Patch.OnEnter(skipOn = true)

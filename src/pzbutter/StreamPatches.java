@@ -68,7 +68,7 @@ public final class StreamPatches {
     }
 
     @Patch(className = "zombie.iso.IsoChunkMap", methodName = "updateInternal")
-    @Uses({"chunkHandoffDivisor", "chunkHandoffFrameBudgetUs", "spikeSpans"})
+    @Uses({"streaming", "spikeSpans"})
     public static class ChunkUpdate {
         @Patch.OnEnter
         public static void enter() { ChunkPacer.enter(); }
@@ -78,7 +78,7 @@ public final class StreamPatches {
     }
 
     @Patch(className = "zombie.iso.IsoChunk", methodName = "doLoadGridsquare")
-    @Uses({"chunkHandoffDivisor", "chunkHandoffFrameBudgetUs", "spikeSpans"})
+    @Uses({"streaming", "spikeSpans"})
     public static class Join {
         @Patch.OnEnter
         public static void enter() { ChunkPacer.joinStart(); }
@@ -88,7 +88,7 @@ public final class StreamPatches {
     }
 
     @Patch(className = "zombie.iso.IsoChunk", methodName = "loadInMainThread")
-    @Uses({"handoffRecalcFast"})
+    @Uses({"streaming"})
     public static class RecalcMemoWindow {
         @Patch.OnEnter
         public static void enter() { RecalcMemo.enter(); }
@@ -98,7 +98,7 @@ public final class StreamPatches {
     }
 
     @Patch(className = "zombie.iso.IsoGridSquare", methodName = "RecalcProperties")
-    @Uses({"handoffRecalcFast"})
+    @Uses({"streaming"})
     public static class RecalcProperties {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self) {
@@ -113,7 +113,7 @@ public final class StreamPatches {
     }
 
     @Patch(className = "zombie.iso.IsoChunk", methodName = "loadInMainThread")
-    @Uses({"devRecalcDeferCheck", "handoffLinkDefer"})
+    @Uses({"devRecalcDeferCheck", "streaming"})
     public static class DeferWindow {
         @Patch.OnEnter
         public static void enter() { RecalcDefer.enter(); }
@@ -123,7 +123,7 @@ public final class StreamPatches {
     }
 
     @Patch(className = "zombie.iso.IsoChunk", methodName = "loadInMainThread")
-    @Uses({"handoffPairMemo", "devPairMemoCheck"})
+    @Uses({"streaming", "devPairMemoCheck"})
     public static class PairWindow {
         @Patch.OnEnter
         public static void enter() { PairMemo.enter(); }
@@ -133,7 +133,7 @@ public final class StreamPatches {
     }
 
     @Patch(className = "zombie.iso.IsoChunk", methodName = "loadInMainThread")
-    @Uses({"handoffBorderBits", "devBorderBitsCheck"})
+    @Uses({"streaming", "devBorderBitsCheck"})
     public static class BorderWindow {
         @Patch.OnEnter
         public static void enter(@Patch.This Object self) { BorderBits.enter(self); }
@@ -143,7 +143,7 @@ public final class StreamPatches {
     }
 
     @Patch(className = "zombie.iso.IsoChunkMap", methodName = "updateInternal")
-    @Uses({"handoffBorderBits", "devBorderBitsCheck"})
+    @Uses({"streaming", "devBorderBitsCheck"})
     public static class BorderPrepare {
         @OnExit(suppress = Throwable.class, onThrowable = Throwable.class)
         public static void exit() { BorderBits.prepare(); }
@@ -157,7 +157,7 @@ public final class StreamPatches {
     }
 
     @Patch(className = "zombie.iso.WorldStreamer", methodName = "addJob")
-    @Uses({"wake", "streamTiming"})
+    @Uses({"streaming", "streamTiming"})
     public static class WakeJobAdded {
         @Patch.OnExit
         public static void exit() { try { StreamWake.jobAdded(); } catch (Throwable t) { StreamWake.guard.fail(t); } }
@@ -171,7 +171,7 @@ public final class StreamPatches {
     }
 
     @Patch(className = "zombie.util.CappedConcurrentQueue", methodName = "poll")
-    @Uses({"chunkHandoffDivisor", "chunkHandoffFrameBudgetUs"})
+    @Uses({"streaming"})
     public static class Poll {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object queue) { return ChunkPacer.onPoll(queue); }
@@ -202,21 +202,21 @@ public final class StreamPatches {
     }
 
     @Patch(className = "zombie.iso.ChunkSaveWorker", methodName = "HotsaveAncilliarySystems")
-    @Uses({"hotsaveIntervalSec"})
+    @Uses({"streaming"})
     public static class HotSaveAncillary {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter() { return StreamPatches.skipAncillary(System.nanoTime()); }
     }
 
     @Patch(className = "zombie.GameWindow", methodName = "save")
-    @Uses({"hotsaveStaged", "hotsaveSlack"})
+    @Uses({"streaming"})
     public static class HotSaveFullSave {
         @Patch.OnEnter
         public static void enter() { HotSaveStages.beforeFullSave(); }
     }
 
     @Patch(className = "zombie.iso.IsoChunkMap", methodName = "<init>")
-    @Uses({"hotsaveFlagIntervalSec"})
+    @Uses({"streaming"})
     public static class HotSaveInit {
         @Patch.OnExit
         public static void exit(@Patch.This Object self) { onHotSaveInit(self); }

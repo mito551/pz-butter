@@ -140,7 +140,7 @@ final class GlTest {
             if (!c.isAnnotationPresent(me.zed_0xff.zombie_buddy.Patch.class)) continue;
             n++;
             check(Threads.of(c) == Threads.Kind.ANY, c + " thread");
-            String[] want = c == GlPatches.DeleteBuffers.class ? new String[] {"persistentVbo", "vboSizeClasses"}
+            String[] want = c == GlPatches.DeleteBuffers.class ? new String[] {"gpu"}
                     : c == GlPatches.ShaderCompile.class ? new String[] {"spikeSpans"}
                     : new String[] {"glCounters"};
             check(java.util.Arrays.equals(ModCompat.keysOf(c), want), c + " keys");

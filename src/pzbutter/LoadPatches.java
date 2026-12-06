@@ -20,35 +20,35 @@ public final class LoadPatches {
     }
 
     @Patch(className = "zombie.iso.IsoWorld", methodName = "init")
-    @Uses({"hotsaveWarmup"})
+    @Uses({"streaming"})
     public static class WorldInit {
         @Patch.OnExit
         public static void exit() { HotSaveWarm.onWorldInit(); }
     }
 
     @Patch(className = "zombie.buildingRooms.BuildingRoomsEditor", methodName = "checkBuildingAndRoomIDs")
-    @Uses({"skipIdChecks"})
+    @Uses({"parsers"})
     public static class CheckBuildingAndRoomIDs {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter() { return LoadPatches.onIdCheck(); }
     }
 
     @Patch(className = "zombie.ui.ScreenFader", methodName = "startFadeToBlack")
-    @Uses({"noLoadFade"})
+    @Uses({"bootScreens"})
     public static class FadeToBlack {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter() { return LoadPatches.onLoadFade(); }
     }
 
     @Patch(className = "zombie.gameStates.GameLoadingState", methodName = "enter")
-    @Uses({"textureBufferMb"})
+    @Uses({"parsers"})
     public static class GameLoadingEnter {
         @Patch.OnEnter
         public static void enter() { try { FileKnobs.onLoadEnter(); } catch (Throwable t) { FileKnobs.guard.fail(t); } }
     }
 
     @Patch(className = "zombie.gameStates.GameLoadingState", methodName = "exit")
-    @Uses({"noLoadFade", "shaderCache", "scriptParserFast", "textureBufferMb", "qualityGovernor", "jitMode", "softHeapAdaptive", "gcForced", "luaSuperOps"})
+    @Uses({"bootScreens", "loadCache", "parsers", "qualityGovernor", "launch", "memory", "luaEngine"})
     public static class GameLoadingExit {
         @Patch.OnEnter
         public static void enter() { LoadFixes.loadExitEnter(); }
@@ -59,7 +59,7 @@ public final class LoadPatches {
 
     /** demandPrio: the engine queues every texture at band 7; at the menu it becomes 9, bulk slices mark it 3. */
     @Patch(className = "zombie.fileSystem.FileTask", methodName = "setPriority")
-    @Uses({"demandPrio"})
+    @Uses({"loadParallel"})
     public static class FileTaskSetPriority {
         @Patch.OnEnter
         public static void enter(@Patch.Argument(value = 0, readOnly = false) int priority) {
@@ -75,7 +75,7 @@ public final class LoadPatches {
     }
 
     @Patch(className = "zombie.core.textures.TextureIDAssetManager", methodName = "startLoading")
-    @Uses({"mipsOnLoader"})
+    @Uses({"parsers"})
     public static class TextureStartLoading {
         @Patch.OnEnter
         public static void enter(@Patch.Argument(0) Object asset) {
@@ -85,14 +85,14 @@ public final class LoadPatches {
     }
 
     @Patch(className = "zombie.core.textures.TextureIDAssetManager", methodName = "waitFileTask")
-    @Uses({"textureBufferMb"})
+    @Uses({"parsers"})
     public static class WaitFileTask {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter() { return LoadPatches.onWaitFileTask(); }
     }
 
     @Patch(className = "zombie.core.skinnedmodel.model.Model", methodName = "CreateShader")
-    @Uses({"shaderCache"})
+    @Uses({"loadCache"})
     public static class CreateShader {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self, @Patch.Argument(0) String name) {
@@ -156,7 +156,7 @@ public final class LoadPatches {
     }
 
     @Patch(className = "zombie.scripting.ScriptParser", methodName = "parseTokens")
-    @Uses({"scriptParserFast"})
+    @Uses({"parsers"})
     public static class ParseTokens {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(0) String s, @Patch.Local("v") Object v) {
@@ -173,7 +173,7 @@ public final class LoadPatches {
     }
 
     @Patch(className = "zombie.scripting.ScriptParser", methodName = "stripComments")
-    @Uses({"scriptParserFast"})
+    @Uses({"parsers"})
     public static class StripComments {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(0) String s, @Patch.Local("v") Object v) {
@@ -191,7 +191,7 @@ public final class LoadPatches {
 
     /** DebugFileWatcher maps: take the shared lock only while modWatchAsync is on. */
     @Patch(className = "zombie.DebugFileWatcher", methodName = "registerDir")
-    @Uses({"modWatchAsync"})
+    @Uses({"loadParallel"})
     public static class DFWRegisterDir {
         @Patch.OnEnter
         public static void enter(@Patch.Local("locked") boolean locked) { try { locked = ModWatch.lockEnter(); } catch (Throwable t) { locked = false; } }
@@ -200,7 +200,7 @@ public final class LoadPatches {
     }
 
     @Patch(className = "zombie.DebugFileWatcher", methodName = "update")
-    @Uses({"modWatchAsync"})
+    @Uses({"loadParallel"})
     public static class DFWUpdate {
         @Patch.OnEnter
         public static void enter(@Patch.Local("locked") boolean locked) { try { locked = ModWatch.lockEnter(); } catch (Throwable t) { locked = false; } }
@@ -210,7 +210,7 @@ public final class LoadPatches {
 
     /** addDirectoryRecurse: hand the path to the background worker when the key is on. */
     @Patch(className = "zombie.DebugFileWatcher", methodName = "addDirectoryRecurse")
-    @Uses({"modWatchAsync"})
+    @Uses({"loadParallel"})
     public static class DFWAddDirectoryRecurse {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(0) String path) {
@@ -220,7 +220,7 @@ public final class LoadPatches {
     }
 
     @Patch(className = "zombie.asset.FileTask_LoadPackImage", methodName = "call")
-    @Uses({"texCompress", "texCompressDiskCache", "texCompressSkipDecode"})
+    @Uses({"parsers", "loadCache"})
     public static class FileTaskLoadPackImageCall {
         /** texCompressSkipDecode: a page whose compressed blocks are cached gets a placeholder ImageData and call() is skipped. */
         @Patch.OnEnter(skipOn = true)
@@ -242,7 +242,7 @@ public final class LoadPatches {
     }
 
     @Patch(className = "zombie.asset.FileTask_LoadImageData", methodName = "call")
-    @Uses({"texCompress", "mipsOnLoader", "texCompressDiskCache"})
+    @Uses({"parsers", "loadCache"})
     public static class FileTaskLoadImageDataCall {
         @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
         public static void exit(@Patch.This Object self, @Patch.Return Object ret) {
@@ -259,7 +259,7 @@ public final class LoadPatches {
     }
 
     @Patch(className = "zombie.core.skinnedmodel.model.jassimp.JAssImpImporter", methodName = "takeOutTheTrash")
-    @Uses({"meshBufferFree"})
+    @Uses({"parsers"})
     public static class TakeOutTheTrash {
         @Patch.OnEnter
         public static void enter(@Patch.Argument(0) Object scene) {
@@ -270,14 +270,14 @@ public final class LoadPatches {
     }
 
     @Patch(className = "zombie.ZomboidFileSystem", methodName = "resolveRelativePath")
-    @Uses({"xmlPathCase"})
+    @Uses({"loadCache"})
     public static class ResolveRelativePath {
         @Patch.OnExit(suppress = Throwable.class)
         public static void exit(@Patch.Return(readOnly = false) String ret) { ret = PathCase.onResolved(ret); }
     }
 
     @Patch(className = "zombie.characters.animals.AnimalDefinitions", methodName = "loadAnimalDefinitions")
-    @Uses({"preloadAnimSets"})
+    @Uses({"loadParallel"})
     public static class AnimalDefinitionsLoad {
         @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
         public static void exit() {
@@ -287,7 +287,7 @@ public final class LoadPatches {
     }
 
     @Patch(className = "zombie.core.textures.ImageData", methodName = "dispose")
-    @Uses({"texCompress", "texCompressDiskCache"})
+    @Uses({"parsers", "loadCache"})
     public static class ImageDataDispose {
         @Patch.OnEnter
         public static void enter(@Patch.This Object self) {
@@ -299,7 +299,7 @@ public final class LoadPatches {
     }
 
     @Patch(className = "zombie.core.textures.TextureID", methodName = "setData")
-    @Uses({"texCompressLarge"})
+    @Uses({"parsers"})
     public static class TextureIDSetData {
         @Patch.OnEnter
         public static void enter(@Patch.This Object self, @Patch.Local("rebuild") boolean rebuild) {
@@ -315,7 +315,7 @@ public final class LoadPatches {
     }
 
     @Patch(className = "zombie.core.textures.TextureID", methodName = "generateHwId")
-    @Uses({"texCompress", "spikeSpans", "texCompressDiskCache"})
+    @Uses({"parsers", "spikeSpans", "loadCache"})
     public static class TextureIDGenerateHwId {
         @Patch.OnEnter
         public static void enter(@Patch.This Object self, @Patch.Argument(0) boolean arg) {
@@ -336,7 +336,7 @@ public final class LoadPatches {
     // ---- lotReadFast: the value is taken in the shim and handed back at the exit, since the stock method has no local table to bind.
 
     @Patch(className = "zombie.iso.IsoLot", methodName = "readInt")
-    @Uses({"lotReadFast"})
+    @Uses({"parsers"})
     public static class LotReadInt {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(0) java.io.RandomAccessFile f) { return LotRead.onReadInt(f); }
@@ -346,7 +346,7 @@ public final class LoadPatches {
     }
 
     @Patch(className = "zombie.iso.IsoLot", methodName = "readShort")
-    @Uses({"lotReadFast"})
+    @Uses({"parsers"})
     public static class LotReadShort {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(0) java.io.RandomAccessFile f) { return LotRead.onReadShort(f); }
@@ -357,7 +357,7 @@ public final class LoadPatches {
 
     /** logoSkip: after TISLogoState.enter the state is set to the stage a click ends it at. */
     @Patch(className = "zombie.gameStates.TISLogoState", methodName = "enter")
-    @Uses({"logoSkip"})
+    @Uses({"bootScreens"})
     public static class LogoEnter {
         @Patch.OnExit
         public static void exit(@Patch.This Object self) { BootFast.skipLogos(self); }
@@ -365,7 +365,7 @@ public final class LoadPatches {
 
     /** logoSkip: the state's one remaining frame draws nothing, so no logo flashes beside the boot progress bar. */
     @Patch(className = "zombie.gameStates.TISLogoState", methodName = "render")
-    @Uses({"logoSkip"})
+    @Uses({"bootScreens"})
     public static class LogoRender {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self) { return BootFast.logoDrawSkipped(self); }
@@ -373,14 +373,14 @@ public final class LoadPatches {
 
     /** bootProgress: a progress frame while the mods, scripts and Lua files load (boot only; the pump's window gates it). */
     @Patch(className = "zombie.ZomboidFileSystem", methodName = "loadMod")
-    @Uses({"bootProgress"})
+    @Uses({"bootScreens"})
     public static class ProgressMod {
         @Patch.OnExit
         public static void exit() { BootProgress.tick(BootProgress.MOD); }
     }
 
     @Patch(className = "zombie.scripting.ScriptManager", methodName = "LoadFile")
-    @Uses({"bootProgress"})
+    @Uses({"bootScreens"})
     public static class ProgressScript {
         @Patch.OnExit
         public static void exit() { BootProgress.tick(BootProgress.SCRIPT); }
@@ -388,7 +388,7 @@ public final class LoadPatches {
 
     /** RunLua(String) calls RunLua(String, boolean): only the two-argument overload is counted, once per file. */
     @Patch(className = "zombie.Lua.LuaManager", methodName = "RunLua", strictMatch = true)
-    @Uses({"bootProgress"})
+    @Uses({"bootScreens"})
     public static class ProgressLua {
         @Patch.OnExit
         public static void exit(@Patch.Argument(0) String file, @Patch.Argument(1) boolean flag) { BootProgress.tick(BootProgress.LUA); }
@@ -396,7 +396,7 @@ public final class LoadPatches {
 
     /** textureCap: the largest texture the game allows is at most the cap (textures the game already limits; tile packs are not flagged). */
     @Patch(className = "zombie.core.Core", methodName = "getMaxTextureSize")
-    @Uses({"textureCap"})
+    @Uses({"parsers"})
     public static class MaxTextureSize {
         @Patch.OnExit
         public static void exit(@Patch.Return(readOnly = false) int ret) { ret = TextureCap.max(ret); }
@@ -404,14 +404,14 @@ public final class LoadPatches {
 
     /** tileGeoPrefetch: started from initShared, the first point the mod tree is resolvable. */
     @Patch(className = "zombie.GameWindow", methodName = "initShared")
-    @Uses({"tileGeoPrefetch"})
+    @Uses({"loadParallel"})
     public static class TileGeoStart {
         @Patch.OnEnter public static void enter() { TileGeo.start(); }
     }
 
     /** tileGeoPrefetch: true skips the engine's parse because the worker already did it. */
     @Patch(className = "zombie.tileDepth.TileGeometryManager", methodName = "init")
-    @Uses({"tileGeoPrefetch"})
+    @Uses({"loadParallel"})
     public static class TileGeoJoin {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter() { return TileGeo.join(); }
@@ -419,7 +419,7 @@ public final class LoadPatches {
 
     /** tileGeoPrefetch: rebuild cleanly if the prefetch was never consumed (its data would be duplicated). */
     @Patch(className = "zombie.tileDepth.TileDepthTextureAssignmentManager", methodName = "init")
-    @Uses({"tileGeoPrefetch"})
+    @Uses({"loadParallel"})
     public static class TileGeoVerify {
         @Patch.OnEnter public static void enter() { TileGeo.verify(); }
     }

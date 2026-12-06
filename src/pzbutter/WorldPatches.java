@@ -68,7 +68,7 @@ public final class WorldPatches {
     }
 
     @Patch(className = "zombie.iso.fboRenderChunk.FBORenderCell", methodName = "hasAnyDirtyChunkTextures")
-    @Uses({"occlusionSkipLightingOnly", "occlusionGrantedOnly", "bakeScheduler"})
+    @Uses({"lighting", "bakes"})
     public static class DirtyChunks {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self, @Patch.Argument(0) int p, @Patch.Local("v") Object v) {
@@ -99,14 +99,14 @@ public final class WorldPatches {
     }
 
     @Patch(className = "zombie.iso.fboRenderChunk.FBORenderCutaways", methodName = "CalculatePointsOfInterest")
-    @Uses({"gridStackInterval"})
+    @Uses({"cutaway"})
     public static class PointsOfInterest {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter() { return onPointsEnter(); }
     }
 
     @Patch(className = "zombie.iso.fboRenderChunk.FBORenderCutaways", methodName = "checkHiddenBuildingLevels")
-    @Uses({"gridStackInterval"})
+    @Uses({"cutaway"})
     public static class HiddenLevels {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Local("v") Object v) {
@@ -134,7 +134,7 @@ public final class WorldPatches {
     }
 
     @Patch(className = "zombie.iso.fboRenderChunk.FBORenderCutaways", methodName = "CalculateBuildingsToCollapse")
-    @Uses({"gridStackInterval", "roofHideDebounceFrames", "roofHideSpatial"})
+    @Uses({"cutaway"})
     public static class BuildingsInFront {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Local("v") Object v) {
@@ -150,7 +150,7 @@ public final class WorldPatches {
     }
 
     @Patch(className = "zombie.iso.LightingJNI$JNILighting", methodName = "updateFBORenderChunk")
-    @Uses({"lightInfoOncePerFrame"})
+    @Uses({"lighting"})
     public static class LightInfoStamp {
         @Patch.OnExit
         public static void exit(@Patch.This Object self) { onLightInfoExit(self); }
@@ -175,7 +175,7 @@ public final class WorldPatches {
 
     /** ShaderUnit.preProcessShaderFile exit: the file's text, includes already inlined, goes through ShaderEdits (early-Z for puddles and fog). */
     @Patch(className = "zombie.core.opengl.ShaderUnit", methodName = "preProcessShaderFile")
-    @Uses({"puddleEarlyZ", "fogEarlyZ"})
+    @Uses({"weather"})
     public static class ShaderSource {
         @Patch.OnExit
         public static void exit(@Patch.Argument(0) String fileName, @Patch.Return(readOnly = false) String ret) {
@@ -194,7 +194,7 @@ public final class WorldPatches {
     }
 
     @Patch(className = "zombie.iso.objects.IsoLightSwitch", methodName = "hasElectricityAround")
-    @Uses({"lightSwitchCheckFrames"})
+    @Uses({"lighting"})
     public static class SwitchPower {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self, @Patch.Local("v") Object v) {
@@ -218,7 +218,7 @@ public final class WorldPatches {
 
     /** Public overload only: the private (IsoGridSquare, long, ArrayList) overload fails the int/ArrayList argument filter. */
     @Patch(className = "zombie.iso.fboRenderChunk.FBORenderCutaways", methodName = "doCutawayVisitSquares")
-    @Uses({"cutawayInvalidateChanged", "cutawayVisitPrefilter", "cutawayRadius"})
+    @Uses({"cutaway"})
     public static class CutawayVisit {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self, @Patch.Argument(0) int p, @Patch.Argument(1) ArrayList<?> chunks) {
@@ -247,7 +247,7 @@ public final class WorldPatches {
 
     /** ChunkLevelData.calculateOccludingSquares: a replayed mask skips stock (returns false); a stock compute marks its box. */
     @Patch(className = "zombie.iso.fboRenderChunk.FBORenderCutaways$ChunkLevelData", methodName = "calculateOccludingSquares")
-    @Uses({"cutawayFast"})
+    @Uses({"cutaway"})
     public static class OccluderReplay {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self, @Patch.Argument(0) int p, @Patch.Argument(1) int gx1,
@@ -270,7 +270,7 @@ public final class WorldPatches {
      * the body); a prepared chunk's stored masks are stale for that player (exit, only when the body ran).
      */
     @Patch(className = "zombie.iso.fboRenderChunk.FBORenderCell", methodName = "prepareChunkForUpdating")
-    @Uses({"cutawayFast", "bakeScheduler"})
+    @Uses({"cutaway", "bakes"})
     public static class ChunkPrepared {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(0) int p, @Patch.Argument(1) IsoChunk chunk, @Patch.Argument(2) int level,
@@ -286,7 +286,7 @@ public final class WorldPatches {
     }
 
     @Patch(className = "zombie.gameStates.IngameState", methodName = "enter")
-    @Uses({"lightingFps"})
+    @Uses({"lighting"})
     public static class IngameEnter {
         @Patch.OnExit
         public static void exit() { onIngameEnter(); }
@@ -305,7 +305,7 @@ public final class WorldPatches {
     }
 
     @Patch(className = "zombie.iso.IsoChunkLevel", methodName = "updateRainSplashes")
-    @Uses({"rainSplashesFast"})
+    @Uses({"weather"})
     public static class RainSplashes {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This IsoChunkLevel self) { return onSplashEnter(self); }
@@ -313,14 +313,14 @@ public final class WorldPatches {
 
     // weatherFxAuto (Plan 38 T28): one decision a second while weather effects draw; the viewport fix after each effects frame start
     @Patch(className = "zombie.iso.weather.fx.WeatherFxMask", methodName = "drawFxLayered")
-    @Uses({"weatherFxAuto"})
+    @Uses({"weather"})
     public static class WeatherFxTick {
         @Patch.OnEnter
         public static void enter() { WeatherFxScale.tick(); }
     }
 
     @Patch(className = "zombie.core.Core", methodName = "DoStartFrameStuffSmartTextureFx")
-    @Uses({"weatherFxAuto"})
+    @Uses({"weather"})
     @On(Threads.Kind.RENDER)
     public static class WeatherFxViewport {
         @Patch.OnExit
@@ -328,7 +328,7 @@ public final class WorldPatches {
     }
 
     @Patch(className = "zombie.iso.weather.fx.WeatherFxMask", methodName = "renderFxMask")
-    @Uses({"weatherMaskIdleSkip"})
+    @Uses({"weather"})
     public static class WeatherMask {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter() { return onMaskEnter(); }
@@ -368,21 +368,21 @@ public final class WorldPatches {
     }
 
     @Patch(className = "zombie.iso.weather.fx.ParticleRectangle", methodName = "render")
-    @Uses({"rainTiles"})
+    @Uses({"weather"})
     public static class RainRect {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This zombie.iso.weather.fx.ParticleRectangle self) { return onRainRect(self); }
     }
 
     @Patch(className = "zombie.iso.weather.fx.WeatherParticleDrawer", methodName = "startFrame")
-    @Uses({"rainTiles"})
+    @Uses({"weather"})
     public static class RainStart {
         @Patch.OnEnter
         public static void enter(@Patch.This Object self) { onRainStart(self); }
     }
 
     @Patch(className = "zombie.iso.weather.fx.WeatherParticleDrawer", methodName = "render")
-    @Uses({"rainTiles", "rainTilesInstanced"})
+    @Uses({"weather"})
     public static class RainDraw {
         @Patch.OnEnter
         public static void enter(@Patch.This Object self) { onRainDraw(self); }

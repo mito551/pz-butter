@@ -79,7 +79,7 @@ public final class ZombiePatches {
 
     /** The sight-test dispatcher (one signature; spottedNew/spottedOld ride behind it, so every caller is gated alike). */
     @Patch(className = "zombie.characters.IsoZombie", methodName = "spotted")
-    @Uses({"zombieFovAwareness"})
+    @Uses({"visibility"})
     public static class FovGate {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self, @Patch.Argument(0) Object target) { return ZombiePatches.onSpotted(self, target); }
@@ -173,7 +173,7 @@ public final class ZombiePatches {
     }
 
     @Patch(className = "zombie.iso.IsoWorld", methodName = "sceneCullZombies")
-    @Uses({"numberZombiesBlended", "zombieLodFixed3d", "zombieLodDynamic", "zombieModelAddBudgetUs", "entityTiming", "zombieCullSortFast"})
+    @Uses({"characters", "entity", "entityTiming"})
     @On(Threads.Kind.MAIN)
     public static class SceneCull {
         @Patch.OnEnter
@@ -185,7 +185,7 @@ public final class ZombiePatches {
 
     /** The only overload; IsoMovingObject.setSceneCulled is a different class and is not hooked. */
     @Patch(className = "zombie.characters.IsoGameCharacter", methodName = "setSceneCulled")
-    @Uses({"zombieLodFixed3d", "zombieLodDynamic", "zombieModelAddBudgetUs"})
+    @Uses({"characters", "entity"})
     public static class SceneCulled {
         @Patch.OnEnter
         public static void enter(@Patch.This Object self, @Patch.Argument(value = 0, readOnly = false) boolean culled) {
@@ -214,7 +214,7 @@ public final class ZombiePatches {
     }
 
     @Patch(className = "zombie.characters.IsoGameCharacter", methodName = "updateModelSlot")
-    @Uses({"zombieLodPriced"})
+    @Uses({"entity"})
     public static class ModelSlotCost {
         @Patch.OnEnter
         public static void enter(@Patch.This Object self) { ZombiePatches.modelStart(self); }
@@ -224,7 +224,7 @@ public final class ZombiePatches {
     }
 
     @Patch(className = "zombie.core.skinnedmodel.model.ModelSlotRenderData", methodName = "init")
-    @Uses({"zombieLodPriced"})
+    @Uses({"entity"})
     public static class ModelDrawCost {
         @Patch.OnEnter
         public static void enter(@Patch.Argument(0) Object slot) { ZombiePatches.modelStart(ZombiePatches.modelOwner(slot)); }
@@ -270,7 +270,7 @@ public final class ZombiePatches {
 
     /** The private classifier; no onThrowable, so its own exception passes unchanged. */
     @Patch(className = "zombie.MovingObjectUpdateScheduler", methodName = "getUpdateSchedulerSimulationLevelForObject")
-    @Uses({"zombieSimLodTiles", "zombieSimLodSteps"})
+    @Uses({"entity"})
     @On(Threads.Kind.MAIN)
     public static class SimLevel {
         @Patch.OnExit
@@ -321,7 +321,7 @@ public final class ZombiePatches {
 
     /** IsoAnimal declares its own updateLOS, so only IsoPlayer's body is instrumented. */
     @Patch(className = "zombie.characters.IsoPlayer", methodName = "updateLOS")
-    @Uses({"playerLosFast", "entityTiming", "playerLosParallel", "devLosCheck"})
+    @Uses({"visibility", "entityTiming", "devLosCheck"})
     @On(Threads.Kind.MAIN)
     public static class UpdateLos {
         @Patch.OnEnter
@@ -345,7 +345,7 @@ public final class ZombiePatches {
 
     /** Both compare overloads (the typed one and the bridge); every other comparator and every call outside a cull runs stock. */
     @Patch(className = "zombie.iso.IsoWorld$CompScoreToPlayer", methodName = "compare")
-    @Uses({"zombieCullSortFast"})
+    @Uses({"characters"})
     @On(Threads.Kind.MAIN)
     public static class CullSortCompare {
         @Patch.OnEnter(skipOn = true)
@@ -371,7 +371,7 @@ public final class ZombiePatches {
 
     /** The only overload. The answer rides in a long local (bit 32 set) so nothing is boxed. */
     @Patch(className = "zombie.characters.Stats", methodName = "get")
-    @Uses({"statsNoBox"})
+    @Uses({"lookups"})
     public static class StatsGet {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self, @Patch.Argument(0) Object stat, @Patch.Local("r") long r) {
@@ -448,7 +448,7 @@ public final class ZombiePatches {
 
     /** MovingObjectUpdateScheduler.startFrame: sorts every object into its update tier (the classify phase). */
     @Patch(className = "zombie.MovingObjectUpdateScheduler", methodName = "startFrame")
-    @Uses({"entityTiming", "schedulerClassifyParallel"})
+    @Uses({"entityTiming", "entity"})
     @On(Threads.Kind.MAIN)
     public static class SchedStart {
         /** True when schedulerClassifyParallel did the frame's start (the stock body is skipped; the timing still brackets it). */
@@ -461,7 +461,7 @@ public final class ZombiePatches {
 
     /** MovingObjectUpdateScheduler.update: the four-step update of every due object. */
     @Patch(className = "zombie.MovingObjectUpdateScheduler", methodName = "update")
-    @Uses({"entityTiming", "zombieStatsFold"})
+    @Uses({"entityTiming", "lookups"})
     @On(Threads.Kind.MAIN)
     public static class SchedUpdate {
         @Patch.OnEnter
@@ -473,7 +473,7 @@ public final class ZombiePatches {
 
     /** MovingObjectUpdateScheduler.postupdate: movement commit and animation of every due object. */
     @Patch(className = "zombie.MovingObjectUpdateScheduler", methodName = "postupdate")
-    @Uses({"entityTiming", "animBonesParallel"})
+    @Uses({"entityTiming", "characters"})
     @On(Threads.Kind.MAIN)
     public static class SchedPost {
         @Patch.OnEnter
@@ -586,7 +586,7 @@ public final class ZombiePatches {
     }
 
     @Patch(className = "zombie.core.skinnedmodel.animation.AnimationPlayer", methodName = "updateAnimation_StandardAnimation")
-    @Uses({"zombieAnimDistantSkip", "zombieBoneSkipOffscreen"})
+    @Uses({"characters"})
     @On(Threads.Kind.MAIN)
     public static class AnimStandard {
         @Patch.OnEnter
@@ -608,23 +608,23 @@ public final class ZombiePatches {
     }
 
     @Patch(className = "zombie.core.skinnedmodel.animation.AnimationPlayer", methodName = "updateMultiTrackBoneTransforms")
-    @Uses({"zombieAnimDistantSkip", "zombieBoneSkipOffscreen"})
+    @Uses({"characters"})
     public static class AnimMultiTrackBones { @Patch.OnEnter(skipOn = true) public static boolean enter(@Patch.This Object self) { return ZombiePatches.onMultiTrackBones(self); } }
 
     @Patch(className = "zombie.core.skinnedmodel.animation.AnimationPlayer", methodName = "updateTwistBone")
-    @Uses({"zombieAnimDistantSkip", "zombieBoneSkipOffscreen"})
+    @Uses({"characters"})
     public static class AnimTwist { @Patch.OnEnter(skipOn = true) public static boolean enter(@Patch.This Object self) { return self == AnimSkip.skipFor; } }
 
     @Patch(className = "zombie.core.skinnedmodel.animation.AnimationPlayer", methodName = "applyBoneReParenting")
-    @Uses({"zombieAnimDistantSkip", "zombieBoneSkipOffscreen"})
+    @Uses({"characters"})
     public static class AnimReParent { @Patch.OnEnter(skipOn = true) public static boolean enter(@Patch.This Object self) { return self == AnimSkip.skipFor; } }
 
     @Patch(className = "zombie.core.skinnedmodel.animation.AnimationPlayer", methodName = "updateModelTransforms")
-    @Uses({"zombieAnimDistantSkip", "zombieBoneSkipOffscreen"})
+    @Uses({"characters"})
     public static class AnimModelTransforms { @Patch.OnEnter(skipOn = true) public static boolean enter(@Patch.This Object self) { return self == AnimSkip.skipFor; } }
 
     @Patch(className = "zombie.core.skinnedmodel.animation.AnimationPlayer", methodName = "UpdateSkinTransforms")
-    @Uses({"zombieAnimDistantSkip", "zombieBoneSkipOffscreen"})
+    @Uses({"characters"})
     public static class AnimSkinTransforms { @Patch.OnEnter(skipOn = true) public static boolean enter(@Patch.This Object self) { return self == AnimSkip.skipFor; } }
 
     // ---- zombieVocalSet: vocal emitters tracked in a working set ----
@@ -691,7 +691,7 @@ public final class ZombiePatches {
     }
 
     @Patch(className = "zombie.characters.ZombieVocalsManager", methodName = "addCharacter")
-    @Uses({"zombieVocalSet"})
+    @Uses({"sound"})
     public static class VocalsAdd {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self, @Patch.Argument(0) zombie.characters.IsoZombie c) {
@@ -702,7 +702,7 @@ public final class ZombiePatches {
     }
 
     @Patch(className = "zombie.characters.ZombieVocalsManager", methodName = "update")
-    @Uses({"zombieVocalSet"})
+    @Uses({"sound"})
     public static class VocalsTick {
         @Patch.OnEnter
         public static void enter(@Patch.This Object self) {
@@ -747,7 +747,7 @@ public final class ZombiePatches {
     }
 
     @Patch(className = "zombie.ai.StateMachine", methodName = "getMinimumSimulationLevel")
-    @Uses({"indexedHotLoops"})
+    @Uses({"lookups"})
     public static class HotSimLevel {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self, @Patch.Local("r") Object r) {
@@ -777,7 +777,7 @@ public final class ZombiePatches {
     }
 
     @Patch(className = "zombie.characters.IsoGameCharacter", methodName = "isLocal")
-    @Uses({"isLocalFast"})
+    @Uses({"lookups"})
     public static class IsLocal {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Local("v") boolean v) {
@@ -808,7 +808,7 @@ public final class ZombiePatches {
     }
 
     @Patch(className = "zombie.core.TilePropertyAliasMap", methodName = "Generate")
-    @Uses({"propIdCache"})
+    @Uses({"lookups"})
     public static class AliasGenerate {
         @Patch.OnExit
         public static void exit() { onAliasGenerate(); }

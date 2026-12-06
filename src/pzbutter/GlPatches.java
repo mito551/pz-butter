@@ -382,7 +382,7 @@ public final class GlPatches {
 
     /** Ownership must follow every delete, so this holder is on whenever either upload feature is. */
     @Patch(className = "org.lwjgl.opengl.GL15", methodName = "glDeleteBuffers", strictMatch = true)
-    @Uses({"persistentVbo", "vboSizeClasses"})
+    @Uses({"gpu"})
     public static class DeleteBuffers {
         @Patch.OnEnter
         public static void enter(@Patch.Argument(0) int a0) { GlPatches.onDeleteBuffer(a0); }

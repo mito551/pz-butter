@@ -26,7 +26,7 @@ public final class ServerPatches {
     private ServerPatches() {}
 
     @Patch(className = "zombie.popman.PoolCaps", methodName = "updateServerCaps")
-    @Uses({"serverTickLog", "serverLuaSample", "serverPrewarm", "serverClassPrewarm"})
+    @Uses({"serverTickLog", "serverLuaSample", "server"})
     public static class TickStart {
         @Patch.OnEnter
         public static void enter() { ServerTick.begin(); }
@@ -34,7 +34,7 @@ public final class ServerPatches {
 
     /** serverCellSpread: Load2's RecalcAll2 body runs budgeted per tick (state lives in CellSpread). */
     @Patch(className = "zombie.network.ServerMap$ServerCell", methodName = "Load2")
-    @Uses({"serverCellSpread"})
+    @Uses({"server"})
     public static class Load2Spread {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This zombie.network.ServerMap.ServerCell cell) { return CellSpread.onLoad2Enter(cell); }
@@ -42,7 +42,7 @@ public final class ServerPatches {
 
     /** serverCellSpread: while a cell is mid-spread, a direct RecalcAll2 call waits for the slices. */
     @Patch(className = "zombie.network.ServerMap$ServerCell", methodName = "RecalcAll2")
-    @Uses({"serverCellSpread"})
+    @Uses({"server"})
     public static class RecalcAll2Spread {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This zombie.network.ServerMap.ServerCell cell) { return CellSpread.onRecalcAll2Enter(cell); }
@@ -86,7 +86,7 @@ public final class ServerPatches {
 
     /** Batch process-item adds in one pass; stock scans the whole list once per item. */
     @Patch(className = "zombie.iso.IsoCell", methodName = "addToProcessItems", strictMatch = true)
-    @Uses({"processItemsMerge"})
+    @Uses({"server"})
     public static class ProcessItems {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This IsoCell self, @Patch.Argument(0) ArrayList<InventoryItem> list) {
@@ -168,7 +168,7 @@ public final class ServerPatches {
     }
 
     @Patch(className = "zombie.network.ZomboidNetDataPool", methodName = "getLong")
-    @Uses({"serverNioPool"})
+    @Uses({"server"})
     public static class NioBig {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(0) int n, @Patch.Local("r") Object r) {
@@ -189,7 +189,7 @@ public final class ServerPatches {
     }
 
     @Patch(className = "zombie.network.ZomboidNetDataPool", methodName = "discard")
-    @Uses({"serverNioPool"})
+    @Uses({"server"})
     public static class NioRecycle {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(0) zombie.network.ZomboidNetData d) {

@@ -9,7 +9,7 @@ import me.zed_0xff.zombie_buddy.Patch;
  * 4 = never. A fully inactive game sleeps 32 ms (main), 100 ms (lighting), 16 ms (render);
  * otherwise 1 ms. lowerCpuMode = 0 / anything unreadable = stock.
  */
-@Uses({"lowerCpuMode"})
+@Uses({"present"})
 @On(Threads.Kind.ANY)
 public final class CpuPatches {
     public static final Guard guard = new Guard("lowerCpuMode");
