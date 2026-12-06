@@ -67,14 +67,18 @@ final class FrameBatch {
 
         /** Game thread, before the semaphore release that wakes the workers (that release publishes every field). */
         void reset(int n, IntConsumer task, boolean ordered) {
+            // A worker still inside the last batch (finishing its last steal or its wake call) must be out before its slot
+            // identity can be handed out again; one that has not entered yet reads the new batch and is fine.
+            while (active.get() != 0) Thread.onSpinWait();
             this.n = n; this.task = task; this.ordered = ordered;
-            for (int i = 0; i < a.length(); i++) a.set(i, 0);
             ticket.set(0); err.set(null); supp.set(0); next.set(0);
+            remaining.set(n);
             if (ordered) {
                 if (doneFlags == null || doneFlags.length() < n) doneFlags = new java.util.concurrent.atomic.AtomicIntegerArray(Math.max(n, 64));
                 else for (int i = 0; i < n; i++) doneFlags.set(i, 0);
-                return;
             }
+            for (int i = 0; i < a.length(); i++) a.set(i, 0);
+            if (ordered) return;
             int w = slots - 1, per = n / w, rem = n % w, lo = 0;
             for (int s = 1; s <= w; s++) {                      // slot 0 is the caller: it owns no range
                 int hi = lo + per + (s <= rem ? 1 : 0);
@@ -83,11 +87,10 @@ final class FrameBatch {
             }
         }
 
-        boolean done() {
-            long sum = 0;
-            for (int s = 0; s < slots; s++) sum += a.get(s * STRIDE + 1);
-            return sum == n;
-        }
+        /** Tasks not yet ended. */
+        final java.util.concurrent.atomic.AtomicInteger remaining = new java.util.concurrent.atomic.AtomicInteger();
+
+        boolean done() { return remaining.get() == 0; }
 
         /** Own front, one index; -1 when the own range is empty. */
         int takeOwn(int slot) {
@@ -118,27 +121,24 @@ final class FrameBatch {
         }
 
         void work(int slot) {
-            long cnt = 0;
-            try {
-                if (ordered) {
-                    for (;;) {
-                        int i = next.getAndIncrement();
-                        if (i >= n) break;
-                        try { task.accept(i); }
-                        catch (Throwable t) { if (!err.compareAndSet(null, t)) supp.incrementAndGet(); }
-                        doneFlags.set(i, 1);
-                        cnt++;
-                    }
-                    return;
+            if (ordered) {
+                for (;;) {
+                    int i = next.getAndIncrement();
+                    if (i >= n) break;
+                    try { task.accept(i); }
+                    catch (Throwable t) { if (!err.compareAndSet(null, t)) supp.incrementAndGet(); }
+                    doneFlags.set(i, 1);
+                    remaining.decrementAndGet();
                 }
+            } else {
                 for (;;) {
                     int i = takeOwn(slot);
                     if (i < 0 && (i = steal(slot)) < 0) break;
                     try { task.accept(i); }
                     catch (Throwable t) { if (!err.compareAndSet(null, t)) supp.incrementAndGet(); }
-                    cnt++;
+                    remaining.decrementAndGet();
                 }
-            } finally { a.set(slot * STRIDE + 1, cnt); }
+            }
             if (done()) LuaGate.wakeOwner();
         }
     }
@@ -147,19 +147,23 @@ final class FrameBatch {
     private static final java.util.concurrent.atomic.AtomicBoolean busy = new java.util.concurrent.atomic.AtomicBoolean();
     private static Thread[] pool;
     private static volatile boolean stopping;
+    private static final java.util.concurrent.atomic.AtomicInteger active = new java.util.concurrent.atomic.AtomicInteger();   // workers between wake and leaving a batch
     private static Batch shared;                                // made with the pool
     private static Batch cur;                                   // plain: ordered by the semaphore's release/acquire
 
     private static void workerLoop() {
         while (!stopping) {
             try { wake.acquire(); } catch (InterruptedException e) { continue; }
-            Batch b = cur;
-            if (b == null) continue;
-            int slot = 1 + b.ticket.getAndIncrement();
-            if (slot < b.slots) {
-                try { b.work(slot); }
-                catch (Throwable t) { try { guard.fail(t); } catch (Throwable ignored) {} }
-            }
+            active.incrementAndGet();
+            try {
+                Batch b = cur;
+                if (b == null) continue;
+                int slot = 1 + b.ticket.getAndIncrement();
+                if (slot < b.slots) {
+                    try { b.work(slot); }
+                    catch (Throwable t) { try { guard.fail(t); } catch (Throwable ignored) {} }
+                }
+            } finally { active.decrementAndGet(); }
         }
     }
 
