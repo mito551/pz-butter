@@ -121,7 +121,7 @@ public final class VpGpuCull {
 
   private static MethodHandle createShader, shaderSource, compileShader, getShaderi, shaderLog;
   private static MethodHandle createProgram, attachShader, linkProgram, getProgrami, programLog, deleteShader;
-  private static MethodHandle getUniformLoc, getUniformfv, useProgram, getIntegerv, getError;
+  private static MethodHandle getUniformLoc, getUniformfv, useProgram, getError;
   private static MethodHandle uniform1i, uniform1f, uniform3f, uniform4fv;
   private static MethodHandle genBuffers, bindBuffer, bufferData, bufferSubData;
   private static MethodHandle bindBufferBase, bindBufferRange, dispatchCompute, memoryBarrier;
@@ -217,7 +217,6 @@ public final class VpGpuCull {
       getMH = pub.unreflect(packModels.getMethod("get", int.class));
 
       getError = gl(gl11, "glGetError");
-      getIntegerv = gl(gl11, "glGetIntegerv", int.class, int[].class);
       getUniformLoc = gl(gl20, "glGetUniformLocation", int.class, CharSequence.class);
       getUniformfv = gl(gl20, "glGetUniformfv", int.class, int.class, float[].class);
       useProgram = gl(gl20, "glUseProgram", int.class);
@@ -300,8 +299,7 @@ public final class VpGpuCull {
       int vb = (int) vertexBufferVH.get();
       if (fb == 0 || vb == 0) return;
 
-      int[] cur = new int[1];
-      getIntegerv.invoke(0x82B9 /* GL_CURRENT_PROGRAM */, cur);
+      int cur = GlShadow.readProgram();
       useProgram.invoke(prog);
       uniform1i.invoke(uniform("uCommands"), commands);
       uniform1i.invoke(uniform("uModels"), tableModels);
@@ -325,7 +323,7 @@ public final class VpGpuCull {
       bindBufferBase.invoke(0x90D2, 1, 0);
       bindBufferBase.invoke(0x90D2, 2, 0);
       bindBufferBase.invoke(0x90D2, 3, 0);
-      useProgram.invoke(cur[0]);
+      useProgram.invoke(cur);
 
       dispatches++;
       if (dispatches <= 3 || dispatches % 600 == 0) {

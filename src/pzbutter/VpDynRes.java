@@ -152,7 +152,7 @@ public final class VpDynRes {
     /** One decision per new window, on the game thread. */
     public static void frame() throws Throwable {
         if (!gate.on) { if (lastPipeline != null && userScale >= 0) swapOut(); if (ctrl.pct != 100) reset(); return; }
-        if (!vanillaOn() || !VpFeed.available()) return;
+        if (!vanillaOn()) return;
         long now = System.currentTimeMillis();
         if (now < entryMs) return;
         VpFeed.Window w = VpFeed.window();

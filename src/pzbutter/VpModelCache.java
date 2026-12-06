@@ -435,10 +435,6 @@ public final class VpModelCache {
       gate.off("cannot bind: " + e);
       return null;
     }
-    if (!VpFeed.available()) {
-      gate.off("needs PZ Butter");
-      return null;
-    }
     String canonical;
     try {
       canonical = obj.getCanonicalPath();

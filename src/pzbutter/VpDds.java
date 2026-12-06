@@ -203,22 +203,28 @@ public final class VpDds {
 
     // ---- binding and hooks -------------------------------------------------
 
-    private static MethodHandle artCtor, imageCtor;
     private static final Set<String> LOGGED = new HashSet<>();
 
-    /** Resolves every Viewpoint member this unit touches. Called on the first hook call and by VpViewpointJarTest. */
-    public static synchronized void bind() throws ReflectiveOperationException {
-        if (artCtor != null) return;
-        Class<?> art = AddonGate.cls("viewpoint.packs.ArtReader$Art");
-        Class<?> image = AddonGate.cls("viewpoint.packs.ArtReader$Image");
-        artCtor = MethodHandles.privateLookupIn(art, MethodHandles.lookup())
-            .findConstructor(art, MethodType.methodType(void.class, int.class, int.class, int.class, int.class, byte[][].class));
-        imageCtor = MethodHandles.privateLookupIn(image, MethodHandles.lookup())
-            .findConstructor(image, MethodType.methodType(void.class, int.class, int.class, byte[].class));
+    /** The Viewpoint members this unit touches, resolved once on first use (JVM class init: no lock afterwards). */
+    private static final class H {
+        static final MethodHandle ART, IMAGE;
+        static {
+            try {
+                Class<?> art = AddonGate.cls("viewpoint.packs.ArtReader$Art");
+                Class<?> image = AddonGate.cls("viewpoint.packs.ArtReader$Image");
+                ART = MethodHandles.privateLookupIn(art, MethodHandles.lookup())
+                    .findConstructor(art, MethodType.methodType(void.class, int.class, int.class, int.class, int.class, byte[][].class));
+                IMAGE = MethodHandles.privateLookupIn(image, MethodHandles.lookup())
+                    .findConstructor(image, MethodType.methodType(void.class, int.class, int.class, byte[].class));
+            } catch (ReflectiveOperationException e) { throw new ExceptionInInitializerError(e); }
+        }
+        static void load() {}
     }
 
-    private static synchronized void ensureBound() throws ReflectiveOperationException {
-        if (artCtor == null) bind();
+    /** Resolves {@link H} now; a failure is final. Called on every hook call and by VpViewpointJarTest. */
+    public static void bind() throws ReflectiveOperationException {
+        try { H.load(); }
+        catch (ExceptionInInitializerError | NoClassDefFoundError e) { throw new ReflectiveOperationException(e); }
     }
 
     /** The .dds to serve for an art request: the name itself, or the sibling beside a named .png. */
@@ -235,7 +241,7 @@ public final class VpDds {
     public static Object onArt(Object f) {
         if (!gate.on) return null;
         try {
-            ensureBound();
+            bind();
             File d = ddsFor((File) f);
             return d == null ? null : art(d);
         } catch (IOException e) {
@@ -253,7 +259,7 @@ public final class VpDds {
     public static Object onImage(Object f) {
         if (!gate.on) return null;
         try {
-            ensureBound();
+            bind();
             File d = ddsFor((File) f);
             return d == null ? null : image(d);
         } catch (IOException e) {
@@ -271,7 +277,7 @@ public final class VpDds {
     public static int[] onSize(Object f) {
         if (!gate.on) return null;
         try {
-            ensureBound();
+            bind();
             File d = ddsFor((File) f);
             if (d == null) return null;
             Info in = parse(ByteBuffer.wrap(Files.readAllBytes(d.toPath())));
@@ -298,7 +304,7 @@ public final class VpDds {
             levels[i] = decodeMip(b, Math.max(1, in.width() >> i), Math.max(1, in.height() >> i),
                 Math.max(1, pw >> i), Math.max(1, ph >> i));
         }
-        return artCtor.invoke(in.width(), in.height(), pw, ph, levels);
+        return H.ART.invoke(in.width(), in.height(), pw, ph, levels);
     }
 
     static Object image(File d) throws Throwable {
@@ -306,7 +312,7 @@ public final class VpDds {
         Info in = parse(b);
         b.position(in.dataOffset());
         byte[] rgba = decodeMip(b, in.width(), in.height(), in.width(), in.height());
-        return imageCtor.invoke(in.width(), in.height(), rgba);
+        return H.IMAGE.invoke(in.width(), in.height(), rgba);
     }
 
     static byte[] decodeMip(ByteBuffer b, int tw, int th, int pw, int ph) {

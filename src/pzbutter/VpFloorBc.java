@@ -129,7 +129,7 @@ public final class VpFloorBc {
   private static final int GL_TEXTURE_2D_ARRAY = 35866, GL_TEXTURE_BINDING_2D_ARRAY = 35869,
       GL_TEXTURE_2D_ARRAY_TARGET = 35874, GL_RGBA8 = 32856, GL_BC3 = 0x83F3, GL_MIN_FILTER = 10241,
       GL_MAG_FILTER = 10240, GL_WRAP_S = 10242, GL_WRAP_T = 10243, GL_CLAMP_EDGE = 33071, GL_MAX_LEVEL = 33085,
-      GL_MAX_ANISOTROPY = 34047, GL_TEXTURE_MAX_ANISOTROPY = 34046, GL_CURRENT_PROGRAM = 35725,
+      GL_MAX_ANISOTROPY = 34047, GL_TEXTURE_MAX_ANISOTROPY = 34046,
       GL_PIXEL_UNPACK_BUFFER = 0x88EC, GL_SHADER_STORAGE_BUFFER = 0x90D2, GL_READ_ONLY = 0x88B8,
       GL_SHADER_STORAGE_BARRIER = 0x2000, GL_BUFFER_UPDATE_BARRIER = 0x200, GL_PIXEL_BUFFER_BARRIER = 0x80;
 
@@ -249,7 +249,7 @@ public final class VpFloorBc {
         return true;
       }
       int layer = index % 32;
-      int prevProgram = (int) glGetInteger.invoke(GL_CURRENT_PROGRAM);
+      int prevProgram = GlShadow.readProgram();
       int prevArray = (int) glGetInteger.invoke(GL_TEXTURE_BINDING_2D_ARRAY);
       try {
         glBindTexture.invoke(GL_TEXTURE_2D_ARRAY_TARGET, arrayTex);

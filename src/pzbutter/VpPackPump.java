@@ -21,14 +21,14 @@ public final class VpPackPump {
     private static final long[] CEILINGS = {192, 320, 512, 768, 1024};
 
     // pure rules
-    static int workers(int cpuTier) { return WORKERS[tier(cpuTier)]; }
+    static int workers(int cpuTier) { return WORKERS[VpPoolCaps.tier(cpuTier)]; }
 
-    static int inFlightCap(int cpuTier, boolean throttled) { return throttled ? 8 : CAPS[tier(cpuTier)]; }
+    static int inFlightCap(int cpuTier, boolean throttled) { return throttled ? 8 : CAPS[VpPoolCaps.tier(cpuTier)]; }
 
     static double uploadMs(double targetFps, int cpuTier, boolean stutter) {
         if (stutter) return 0.5;
         double ms = targetFps >= 110 ? 0.8 : targetFps >= 75 ? 1.2 : targetFps >= 55 ? 1.6 : 2.2;
-        return ms * FACTOR[tier(cpuTier)];
+        return ms * FACTOR[VpPoolCaps.tier(cpuTier)];
     }
 
     static long uploadBytes(double targetFps, boolean stutter) {
@@ -36,9 +36,7 @@ public final class VpPackPump {
         return targetFps >= 110 ? 1L << 20 : targetFps >= 75 ? 3L << 19 : targetFps >= 55 ? 2L << 20 : 3L << 20;
     }
 
-    static long ceilingMib(int vramTier) { return CEILINGS[tier(vramTier)]; }
-
-    private static int tier(int t) { return Math.max(0, Math.min(4, t)); }
+    static long ceilingMib(int vramTier) { return CEILINGS[VpPoolCaps.tier(vramTier)]; }
 
     // bound members
     private static boolean bound;
@@ -82,7 +80,6 @@ public final class VpPackPump {
         if (!gate.on) return;
         try {
             ensureBound();
-            if (!VpFeed.available()) { gate.off("needs PZ Butter"); return; }
             if (!resized) {
                 ThreadPoolExecutor w = (ThreadPoolExecutor) workerVH.get();
                 int n = workers(VpTiers.cpu());

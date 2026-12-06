@@ -77,7 +77,6 @@ public final class VpPacing {
     public static long onBuildBudget(int arg0, boolean arg1, long ret) {
         if (!gate.on) return ret;
         try {
-            if (!VpFeed.available()) { gate.off("needs PZ Butter"); return ret; }
             VpFeed.Window w = VpFeed.window();
             if (w == null) return ret;
             long now = System.nanoTime();
@@ -92,7 +91,6 @@ public final class VpPacing {
         if (!gate.on) return;
         try {
             bind();
-            if (!VpFeed.available()) { gate.off("needs PZ Butter"); return; }
             VpFeed.Window w = VpFeed.window();
             if (w == null) return;
             if (owner == null) {

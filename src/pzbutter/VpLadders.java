@@ -102,7 +102,7 @@ public final class VpLadders {
 
     /** Rides the LuaTimes.frame hook (game thread). */
     public static void frame() throws Throwable {
-        if (!gate.on || !VpFeed.available()) return;
+        if (!gate.on) return;
         VpFeed.Window w = VpFeed.window();
         if (w == null) return;
         long now = System.currentTimeMillis();
