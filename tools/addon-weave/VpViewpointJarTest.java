@@ -12,7 +12,7 @@ import me.zed_0xff.zombie_buddy.Patch;
  */
 final class VpViewpointJarTest {
     /** vp.perf unit classes with a bind(); every bind resolves its members against the installed jar. */
-    static String[] UNITS = {"vp.perf.FboRelease", "vp.perf.Pacing", "vp.perf.Outlines", "vp.perf.PackChoice", "vp.perf.Dds", "vp.perf.PackPump", "vp.perf.PoolCaps", "vp.perf.ShellPack", "vp.perf.DynRes", "vp.perf.GpuCull", "vp.perf.ModelCache", "vp.perf.FloorBc"};
+    static String[] UNITS = {"pzbutter.VpFboRelease", "pzbutter.VpPacing", "pzbutter.VpOutlines", "pzbutter.VpPackChoice", "pzbutter.VpDds", "pzbutter.VpPackPump", "pzbutter.VpPoolCaps", "pzbutter.VpShellPack", "pzbutter.VpDynRes", "pzbutter.VpGpuCull", "pzbutter.VpModelCache", "pzbutter.VpFloorBc"};
 
     public static void main(String[] args) throws Throwable {
         knobsBind();
@@ -42,7 +42,7 @@ final class VpViewpointJarTest {
         PrintStream cap = new PrintStream(buf, true);
         System.setOut(cap);
         System.setErr(cap);
-        try { me.zed_0xff.zombie_buddy.PatchEngine.applyPatches("vp.perf", VpViewpointJarTest.class.getClassLoader()); }
+        try { me.zed_0xff.zombie_buddy.PatchEngine.applyPatches("pzbutter", VpViewpointJarTest.class.getClassLoader()); }
         finally { System.setOut(out); System.setErr(err); }
         String log = buf.toString();
         assert !log.contains("[!]") : log;
@@ -54,7 +54,7 @@ final class VpViewpointJarTest {
 
     static void knobsBind() throws Throwable {
         Class<?> number = Class.forName("viewpoint.platform.LiveSettings$Number");
-        Class<?> live = Class.forName("vp.perf.VpQuality$Live");
+        Class<?> live = Class.forName("pzbutter.VpQuality$Live");
         Constructor<?> make = live.getDeclaredConstructor(Object.class);
         make.setAccessible(true);
         java.io.File journal = java.io.File.createTempFile("pzb-vp", ".properties");
@@ -76,7 +76,7 @@ final class VpViewpointJarTest {
         assert moved >= 8 : "tier 5 lowers the real settings: " + moved;
         knobs.restore();
         for (int i = 0; i < stock.length; i++) assert nums.get(i).get() == stock[i] : VpKnobs.SPECS[i] + " " + stock[i] + " -> " + nums.get(i).get();
-        Method pools = Class.forName("vp.perf.VpQuality").getDeclaredMethod("pools");
+        Method pools = Class.forName("pzbutter.VpQuality").getDeclaredMethod("pools");
         pools.setAccessible(true);
         assert ((Object[]) pools.invoke(null)).length == 5;
     }

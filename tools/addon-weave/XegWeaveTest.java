@@ -7,7 +7,7 @@ import java.lang.reflect.Field;
 import java.util.List;
 
 /** XEG's own lookup and accessors on the installed Viewpoint, with the advice woven by the real ZombieBuddy. */
-final class XegXegWeaveTest {
+final class XegWeaveTest {
     public static void main(String[] args) throws Throwable {
         if (!List.of(args).contains("--unpatched")) weave();
         Class<?> look = Class.forName("xeg.camera.XEGLook");
@@ -57,9 +57,9 @@ final class XegXegWeaveTest {
         PrintStream cap = new PrintStream(buf, true);
         System.setOut(cap);
         System.setErr(cap);
-        try { me.zed_0xff.zombie_buddy.PatchEngine.applyPatches("xegvp.fix", XegWeaveTest.class.getClassLoader()); }
+        try { me.zed_0xff.zombie_buddy.PatchEngine.applyPatches("pzbutter", XegWeaveTest.class.getClassLoader()); }
         finally { System.setOut(out); System.setErr(err); }
-        String log = buf.toString();
+        String log = buf.toString().replaceAll("(?m)^\\[ZB\\] (patching|Found patch class).*$", "");
         assert !log.contains("ERROR") && !log.contains("Exception") && log.contains("Transformed: xeg.camera.XEGLook") : log;
     }
 }

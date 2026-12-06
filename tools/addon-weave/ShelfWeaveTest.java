@@ -5,7 +5,7 @@ import java.io.PrintStream;
 
 
 /** The gate's rule, then the advice woven by the real ZombieBuddy onto the installed target jar (agent self-attach). */
-final class ShelfShelfWeaveTest {
+final class ShelfWeaveTest {
     public static void main(String[] args) throws Throwable {
         rule();
         cull();
@@ -26,10 +26,10 @@ final class ShelfShelfWeaveTest {
 
     /** The size-over-distance test: a piece 10 cm wide at 20 m is 0.005; at threshold 0.004 it stays, at 0.006 it goes. Off by default. */
     static void cull() throws Throwable {
-        assert shelf.perf.CullGate.THRESHOLD == 0f : "held: no threshold property, no drops";
-        assert !shelf.perf.CullGate.tooSmallForTest(0.004f, 20, 0, 0, 0.1f, 0, 0);
-        assert shelf.perf.CullGate.tooSmallForTest(0.006f, 20, 0, 0, 0.1f, 0, 0);
-        assert shelf.perf.CullGate.drop(new Object(), new org.joml.Matrix4f()) == -1 : "off: the add runs";
+        assert ShelfCullGate.THRESHOLD == 0f : "held: no threshold property, no drops";
+        assert !ShelfCullGate.tooSmallForTest(0.004f, 20, 0, 0, 0.1f, 0, 0);
+        assert ShelfCullGate.tooSmallForTest(0.006f, 20, 0, 0, 0.1f, 0, 0);
+        assert ShelfCullGate.drop(new Object(), new org.joml.Matrix4f()) == -1 : "off: the add runs";
     }
 
     static void weaves() throws Throwable {
@@ -43,9 +43,9 @@ final class ShelfShelfWeaveTest {
         PrintStream cap = new PrintStream(buf, true);
         System.setOut(cap);
         System.setErr(cap);
-        try { me.zed_0xff.zombie_buddy.PatchEngine.applyPatches("shelf.perf", ShelfWeaveTest.class.getClassLoader()); }
+        try { me.zed_0xff.zombie_buddy.PatchEngine.applyPatches("pzbutter", ShelfWeaveTest.class.getClassLoader()); }
         finally { System.setOut(out); System.setErr(err); }
-        String log = buf.toString();
+        String log = buf.toString().replaceAll("(?m)^\\[ZB\\] (patching|Found patch class).*$", "");
         assert !log.contains("ERROR") && !log.contains("Exception") && log.contains("Transformed: shelfcontents.Tracker")
             && log.contains("Transformed: shelfcontents.Draw") && log.contains("Transformed: viewpoint.render.ModelDraws") : log;
         // both target methods exist with no arguments the advice depends on

@@ -4,10 +4,10 @@ import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 
 /**
- * The advice in vh.perf.Patches woven by the real ZombieBuddy onto the installed target jar, in a plain JVM (no game):
+ * The advice in VhPatches woven by the real ZombieBuddy onto the installed target jar, in a plain JVM (no game):
  * ZombieBuddy's PatchEngine on an Instrumentation from its bundled ByteBuddyAgent. Needs -Djdk.attach.allowAttachSelf=true.
  */
-final class VhVhWeaveTest {
+final class VhWeaveTest {
     static String log;
 
     public static void main(String[] args) throws Throwable {
@@ -28,7 +28,7 @@ final class VhVhWeaveTest {
         java.lang.reflect.Field g = Class.forName("me.zed_0xff.zombie_buddy.Loader").getDeclaredField("g_instrumentation");
         g.setAccessible(true);
         g.set(null, net.bytebuddy.agent.ByteBuddyAgent.install());
-        for (Class<?> a : vh.perf.Patches.class.getDeclaredClasses()) {
+        for (Class<?> a : VhPatches.class.getDeclaredClasses()) {
             me.zed_0xff.zombie_buddy.Patch p = a.getAnnotation(me.zed_0xff.zombie_buddy.Patch.class);
             if (p != null) Class.forName(p.className(), false, VhWeaveTest.class.getClassLoader());
         }
@@ -37,15 +37,15 @@ final class VhVhWeaveTest {
         PrintStream cap = new PrintStream(buf, true);
         System.setOut(cap);
         System.setErr(cap);
-        try { me.zed_0xff.zombie_buddy.PatchEngine.applyPatches("vh.perf", VhWeaveTest.class.getClassLoader()); }
+        try { me.zed_0xff.zombie_buddy.PatchEngine.applyPatches("pzbutter", VhWeaveTest.class.getClassLoader()); }
         finally { System.setOut(out); System.setErr(err); }
-        log = buf.toString();
+        log = buf.toString().replaceAll("(?m)^\\[ZB\\] (patching|Found patch class).*$", "");
     }
 
     /** Every advised class is transformed and Byte Buddy reports no error (a bad binding fails the whole class). */
     static void weavesClean() {
         assert !log.contains("ERROR") && !log.contains("Exception") : log;
-        for (Class<?> a : vh.perf.Patches.class.getDeclaredClasses()) {
+        for (Class<?> a : VhPatches.class.getDeclaredClasses()) {
             me.zed_0xff.zombie_buddy.Patch p = a.getAnnotation(me.zed_0xff.zombie_buddy.Patch.class);
             if (p != null) assert log.contains("Transformed: " + p.className()) : p.className() + " not woven:\n" + log;
         }
@@ -127,16 +127,16 @@ final class VhVhWeaveTest {
         Class<?> sv = Class.forName("wt.immersive.StructuralVehicles");
         var adv = sv.getDeclaredMethod("advance", double.class);
         adv.setAccessible(true);
-        assert vh.perf.OccupiedSleep.scanning == null;
-        vh.perf.OccupiedSleep.gate.on = true;
-        try { adv.invoke(null, 0.016); } finally { vh.perf.OccupiedSleep.gate.on = false; }
-        assert vh.perf.OccupiedSleep.scanning == null : "closed after advance (at wake or on exit)";
+        assert VhOccupiedSleep.scanning == null;
+        VhOccupiedSleep.gate.on = true;
+        try { adv.invoke(null, 0.016); } finally { VhOccupiedSleep.gate.on = false; }
+        assert VhOccupiedSleep.scanning == null : "closed after advance (at wake or on exit)";
         Class<?> st = Class.forName("wt.immersive.StructuralTowing");
         var wake = st.getDeclaredMethod("wake", Class.forName("[Lwt.immersive.StructuralVehicles$Rig;"), boolean[].class);
         wake.setAccessible(true);
-        vh.perf.OccupiedSleep.scanning = Thread.currentThread();
+        VhOccupiedSleep.scanning = Thread.currentThread();
         wake.invoke(null, java.lang.reflect.Array.newInstance(Class.forName("wt.immersive.StructuralVehicles$Rig"), 0), new boolean[0]);
-        assert vh.perf.OccupiedSleep.scanning == null : "closed at wake";
+        assert VhOccupiedSleep.scanning == null : "closed at wake";
     }
 
     public static class NotACar { public Object getDriver() { return "driver"; } }
@@ -144,10 +144,10 @@ final class VhVhWeaveTest {
     /** Inside the window, a getDriver read on anything that is not an engine-off BaseVehicle is untouched. */
     static void sleepLeavesOtherCars() throws Throwable {
         var call = Class.forName("wt.immersive.Access").getMethod("call", Object.class, String.class);
-        vh.perf.OccupiedSleep.gate.on = true;
-        vh.perf.OccupiedSleep.scanning = Thread.currentThread();
+        VhOccupiedSleep.gate.on = true;
+        VhOccupiedSleep.scanning = Thread.currentThread();
         try { assert "driver".equals(call.invoke(null, new NotACar(), "getDriver")); }
-        finally { vh.perf.OccupiedSleep.scanning = null; vh.perf.OccupiedSleep.gate.on = false; }
+        finally { VhOccupiedSleep.scanning = null; VhOccupiedSleep.gate.on = false; }
     }
 
     /**
@@ -166,10 +166,10 @@ final class VhVhWeaveTest {
         java.lang.reflect.Field uf = Class.forName("sun.misc.Unsafe").getDeclaredField("theUnsafe");
         uf.setAccessible(true);
         Object near = uf.getType().getMethod("allocateInstance", Class.class).invoke(uf.get(null), ec);
-        vh.perf.DoorFilter.gate.on = true;
+        VhDoorFilter.gate.on = true;
         try {
             long g0 = (long) gen.invoke(null);
-            vh.perf.DoorFilter.it.event(false);
+            VhDoorFilter.it.event(false);
             bump.invoke(null);
             assert (long) gen.invoke(null) == g0 : "a far door does not move what the vehicle mod reads";
             dirty.invoke(null, near);
@@ -177,7 +177,7 @@ final class VhVhWeaveTest {
             assert g1 == g0 + 1 : "a door with no square moves it: " + g0 + " -> " + g1;
             bump.invoke(null);
             assert (long) gen.invoke(null) == g1 + 1 : "a bump with no door seen moves it";
-        } finally { vh.perf.DoorFilter.gate.on = false; }
+        } finally { VhDoorFilter.gate.on = false; }
     }
 
     /** A Prog whose has() lets a binding appear mid-call, as the main thread's capture could between C1's check and the body's own lookup. */

@@ -9,10 +9,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The advice in atm.perf.Patches woven by the real ZombieBuddy onto the installed Atmospherics and Viewpoint jars, in a plain
+ * The advice in AtmPatches woven by the real ZombieBuddy onto the installed Atmospherics and Viewpoint jars, in a plain
  * JVM (no game): ZombieBuddy's PatchEngine on an Instrumentation from its bundled ByteBuddyAgent. Needs -Djdk.attach.allowAttachSelf=true.
  */
-final class AtmAtmWeaveTest {
+final class AtmWeaveTest {
     static String log;
 
     public static void main(String[] args) throws Throwable {
@@ -40,9 +40,9 @@ final class AtmAtmWeaveTest {
         PrintStream cap = new PrintStream(buf, true);
         System.setOut(cap);
         System.setErr(cap);
-        try { me.zed_0xff.zombie_buddy.PatchEngine.applyPatches("atm.perf", AtmWeaveTest.class.getClassLoader()); }
+        try { me.zed_0xff.zombie_buddy.PatchEngine.applyPatches("pzbutter", AtmWeaveTest.class.getClassLoader()); }
         finally { System.setOut(out); System.setErr(err); }
-        log = buf.toString();
+        log = buf.toString().replaceAll("(?m)^\\[ZB\\] (patching|Found patch class).*$", "");
     }
 
     /** Every advised class is transformed and Byte Buddy reports no error (a bad binding fails the whole class). */
@@ -131,11 +131,11 @@ final class AtmAtmWeaveTest {
     static void captureRecordsNothingBeforeStart() throws Throwable {
         var field = Class.forName("wt.atmospherics.world.Renderer").getDeclaredField("capturedFrame");
         field.setAccessible(true);
-        atm.perf.CaptureGate.gate.on = true;
+        AtmCaptureGate.gate.on = true;
         try {
-            assert !atm.perf.CaptureGate.enter() : "not started: never skip";
-            atm.perf.CaptureGate.exit();
-            assert !atm.perf.CaptureGate.skip(0, 0, 0, 0, field.getLong(null)) : "nothing was recorded";
-        } finally { atm.perf.CaptureGate.gate.on = false; }
+            assert !AtmCaptureGate.enter() : "not started: never skip";
+            AtmCaptureGate.exit();
+            assert !AtmCaptureGate.skip(0, 0, 0, 0, field.getLong(null)) : "nothing was recorded";
+        } finally { AtmCaptureGate.gate.on = false; }
     }
 }

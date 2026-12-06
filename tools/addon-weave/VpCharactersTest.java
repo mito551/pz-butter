@@ -5,7 +5,7 @@ import java.lang.reflect.Method;
 /** poseThin and speedCull rules; with Viewpoint.jar on the path, every member they bind. */
 final class VpCharactersTest {
     public static void main(String[] args) throws Exception {
-        Class<?> c = Class.forName("vp.perf.VpCharacters");
+        Class<?> c = Class.forName("pzbutter.VpCharacters");
         Method thin = of(c, "thin", float.class, long.class, int.class, boolean.class), factor = of(c, "cullFactor", float.class, int.class, float.class),
             culled = of(c, "culled", float.class, float.class);
         for (long f = 0; f < 16; f++) check(!(boolean) thin.invoke(null, 25.9f, f, 7, false), "near zombies pose every frame");

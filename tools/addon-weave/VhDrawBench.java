@@ -6,7 +6,7 @@ import java.lang.invoke.MethodType;
 import java.util.Arrays;
 
 /** Woven microbenchmark for C1: SoftBody.uniforms on zero draws (zombies, players), gate off vs on. `build_jar.sh bench`. */
-final class VhVhDrawBench {
+final class VhDrawBench {
     static final int N = 2_000_000, RUNS = 9;
 
     public static void main(String[] a) throws Throwable {
@@ -14,9 +14,9 @@ final class VhVhDrawBench {
         g.setAccessible(true);
         g.set(null, net.bytebuddy.agent.ByteBuddyAgent.install());
         Class<?> sb = Class.forName("wt.immersive.SoftBody");
-        me.zed_0xff.zombie_buddy.PatchEngine.applyPatches("vh.perf", VhDrawBench.class.getClassLoader());
+        me.zed_0xff.zombie_buddy.PatchEngine.applyPatches("pzbutter", VhDrawBench.class.getClassLoader());
         MethodHandle u = MethodHandles.lookup().findStatic(sb, "uniforms", MethodType.methodType(void.class, Object.class, Object.class, int.class));
-        WeaveTest.Prog p = new WeaveTest.Prog();
+        VhWeaveTest.Prog p = new VhWeaveTest.Prog();
         Object draws = new Object();
         for (int i = 0; i < 3000; i++) u.invokeExact((Object) p, draws, i & 63);   // prove
         double[] off = new double[RUNS], on = new double[RUNS];
