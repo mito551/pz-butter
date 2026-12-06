@@ -1,3 +1,4 @@
+if not (PZButter and PZButter.smooth and PZButter.smooth.viewpointphysicsprops) then return end
 -- P1: Viewpoint - Physics & Collision writes its event trail all the time. Switch it off in normal play;
 -- debug mode and admins keep it, so the author's bug reports still work.
 Events.OnGameStart.Add(function()

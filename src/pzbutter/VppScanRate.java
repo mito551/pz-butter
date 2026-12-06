@@ -1,8 +1,8 @@
-package vpp.perf;
+package pzbutter;
 
 /** P5: how often the target's safety sweep (vpp.Posed.scan) runs. */
-public final class ScanRate {
-    public static final Gate gate = Gate.held("scanRate");
+public final class VppScanRate {
+    public static final AddonGate gate = AddonGate.held(VppGateConfig.CFG, "scanRate");
     public static int every = Math.max(1, Integer.getInteger("pzbutter.vpp.scanEvery", 4));
     private static int calls;
 
@@ -12,5 +12,5 @@ public final class ScanRate {
         return calls != 0;
     }
 
-    private ScanRate() {}
+    private VppScanRate() {}
 }

@@ -1,6 +1,6 @@
 -- P1 of PZButter_ViewpointPhysicsProps: the target's trail is off in normal play, on in debug mode and for admins.
 dofile("test/lua/stubs.lua")
-local FILE = "mod/PZButter_ViewpointPhysicsProps/42/media/lua/client/PZB_VPP_Trace.lua"
+local FILE = "mod/PZButter/42/media/lua/client/PZButter/Mods/ViewpointPhysicsProps/PZB_VPP_Trace.lua"
 
 local function run(debug, admin, api)
     local calls, started = {}, nil
@@ -9,7 +9,7 @@ local function run(debug, admin, api)
     VPP_traceOn = api ~= false and function(v) calls[#calls + 1] = v; return v end or nil
     isDebugEnabled = function() return debug end
     isAdmin = function() return admin end
-    PZButter = nil -- this mod does not require PZ Butter
+    PZButter = { smooth = { viewpointphysicsprops = true } }
     dofile(FILE)
     started()
     return calls

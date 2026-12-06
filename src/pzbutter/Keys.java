@@ -319,6 +319,7 @@ modDamnlib MODS MODPATCH role=top
 modKi5 MODS MODPATCH role=top
 modTsarslib MODS MODPATCH role=top
 modSizeMatter MODS MODPATCH role=top
+modViewpointPhysicsProps MODS MODPATCH role=top
 modGradualStress MODS MODPATCH role=top
 modRevival MODS MODPATCH role=top
 modProjectReflectionsRefresh MODS MODPATCH role=top
@@ -953,6 +954,7 @@ vehicleZoneKey SERVER SPEEDUP
         r.key("modProjectReflectionsBack", FLAG, "false", CLIENT, false, "modProjectReflectionsBack: patch for Project Reflections V2: draws one surround cube face per frame. Changes the picture, so it is held until checked by eye. Set +modProjectReflectionsBack in overrides to turn it on.");
         r.key("modRevival", FLAG, "true", CLIENT, false, "modRevival: patch for Revival: runs while that mod is enabled. Set -modRevival in overrides to turn it off.");
         r.key("modGradualStress", FLAG, "true", CLIENT, false, "modGradualStress: patch for GradualStress: runs while that mod is enabled. Set -modGradualStress in overrides to turn it off.");
+        r.key("modViewpointPhysicsProps", FLAG, "true", CLIENT, false, "modViewpointPhysicsProps: patch for ViewpointPhysicsProps: runs while that mod is enabled. Set -modViewpointPhysicsProps in overrides to turn it off.");
         r.key("modSizeMatter", FLAG, "true", BOTH, false, "modSizeMatter: patch for Size Matters: runs while that mod is enabled. Set -modSizeMatter in overrides to turn it off.");
         r.key("qualityMayLower", FLAG, "true", CLIENT, false, "qualityMayLower: the quality governor may lower blood decals, puddles, skybox and reflections while the frame rate is under target; off keeps every step at your settings (the other governors are unaffected).");
         r.key("pressureLadder", FLAG, "true", CLIENT, false, "pressureLadder: with qualityGovernor, the governors step in one order, cheapest visible loss first: the GPU clock level (gpuPstate) steps up only once the quality tiers are at their last; back up in reverse. Each keeps its own measurements.");

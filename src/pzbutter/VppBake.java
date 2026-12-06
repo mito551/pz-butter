@@ -1,4 +1,4 @@
-package vpp.perf;
+package pzbutter;
 
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
@@ -14,8 +14,8 @@ import zombie.iso.sprite.IsoSprite;
  * the original also registers the prop for its own drawing. A prop the target registers anyway (it was knocked and came
  * back) stays drawn by the target: its PackGather advice excludes everything registered from the mesh.
  */
-public final class Bake {
-    public static final Gate gate = Gate.held("bake");
+public final class VppBake {
+    public static final AddonGate gate = AddonGate.held(VppGateConfig.CFG, "bake");
 
     public static boolean bake(boolean isProp, boolean hidden, boolean ride, boolean posed) {
         return isProp && !hidden && !ride && !posed;
@@ -82,7 +82,7 @@ public final class Bake {
                 // looked up by name: the return type is PZArrayList on some game builds and List on others
                 OBJECTS = MethodHandles.lookup().unreflect(IsoGridSquare.class.getMethod("getObjects"))
                     .asType(MethodType.methodType(Object.class, IsoGridSquare.class));
-                Class<?> kind = Gate.cls("vpp.Props$Kind");
+                Class<?> kind = AddonGate.cls("vpp.Props$Kind");
                 KIND = find("vpp.Props", "kind", kind, IsoObject.class).asType(MethodType.methodType(Object.class, IsoObject.class));
                 HIDDEN = find("vpp.Engine", "hidden", boolean.class, IsoObject.class);
                 REGISTERED = find("vpp.Posed", "registered", boolean.class, IsoObject.class);
@@ -91,10 +91,10 @@ public final class Bake {
         }
 
         private static MethodHandle find(String owner, String name, Class<?> ret, Class<?> arg) throws ReflectiveOperationException {
-            Class<?> c = Gate.cls(owner);
+            Class<?> c = AddonGate.cls(owner);
             return MethodHandles.privateLookupIn(c, MethodHandles.lookup()).findStatic(c, name, MethodType.methodType(ret, arg));
         }
     }
 
-    private Bake() {}
+    private VppBake() {}
 }

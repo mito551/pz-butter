@@ -1,4 +1,4 @@
-package vpp.perf;
+package pzbutter;
 
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
@@ -7,16 +7,16 @@ import java.util.IdentityHashMap;
 import java.util.function.IntSupplier;
 
 /** P4: vpp.Steps.heightAboveFloor's answer, reused while nothing in its inputs changed within one of the target's frames. */
-public final class StepMemo {
-    public static final Gate gate = new Gate("stepMemo");
-    public static final Check check = new Check(gate, 5000);
+public final class VppStepMemo {
+    public static final AddonGate gate = new AddonGate(VppGateConfig.CFG, "stepMemo");
+    public static final AddonCheck check = new AddonCheck(gate, 5000);
     /** The target's frame number; tests replace it. */
     public static IntSupplier frame = new IntSupplier() {
         private MethodHandle h;
         @Override public int getAsInt() {
             try {
                 if (h == null) {
-                    Class<?> engine = Gate.cls("vpp.Engine");
+                    Class<?> engine = AddonGate.cls("vpp.Engine");
                     h = MethodHandles.privateLookupIn(engine, MethodHandles.lookup()).findStatic(engine, "frameNo", MethodType.methodType(int.class));
                 }
                 return (int) h.invokeExact();
@@ -45,5 +45,5 @@ public final class StepMemo {
         memo.put(c, new float[] {x, y, z, vanilla, result});
     }
 
-    private StepMemo() {}
+    private VppStepMemo() {}
 }

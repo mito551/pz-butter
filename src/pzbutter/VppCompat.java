@@ -1,4 +1,4 @@
-package vpp.perf;
+package pzbutter;
 
 import java.lang.classfile.ClassElement;
 import java.lang.classfile.ClassFile;
@@ -28,14 +28,14 @@ import java.util.ArrayList;
  * (getObjects, then get, size, contains), so each {@code vpp.*} class is rewritten as it loads (or retransformed when it already
  * has): the type becomes {@code java.util.List} and its calls interface calls. Inert when the game still has PZArrayList.
  */
-public final class Compat implements ClassFileTransformer {
+public final class VppCompat implements ClassFileTransformer {
     static final String OLD = "zombie/util/list/PZArrayList";
     static final ClassDesc LIST = ClassDesc.of("java.util.List");
-    public static final Gate gate = new Gate("gameBuildCompat");
+    public static final AddonGate gate = new AddonGate(VppGateConfig.CFG, "gameBuildCompat");
     /** Classes rewritten so far (for the log line and tests). */
     public static volatile int rewritten;
 
-    private Compat() {}
+    private VppCompat() {}
 
     /** Registers the rewrite when the game lacks PZArrayList; retransforms target classes that loaded first. */
     public static void install() {
@@ -43,7 +43,7 @@ public final class Compat implements ClassFileTransformer {
             if (ClassLoader.getSystemResource(OLD + ".class") != null) { gate.on = false; return; }   // an older game build: nothing to fix
             Instrumentation inst = instrumentation();
             if (inst == null) { gate.off("no instrumentation from ZombieBuddy"); return; }
-            inst.addTransformer(new Compat(), true);
+            inst.addTransformer(new VppCompat(), true);
             var loaded = new ArrayList<Class<?>>();
             for (Class<?> c : inst.getAllLoadedClasses()) if (target(c.getName().replace('.', '/')) && inst.isModifiableClass(c)) loaded.add(c);
             if (!loaded.isEmpty()) inst.retransformClasses(loaded.toArray(new Class<?>[0]));

@@ -16,6 +16,7 @@ public final class Targets {
         KI5("damnlib", true, "ki5", "modKi5", true),
         TSARSLIB("tsarslib", true, "tsarslib", "modTsarslib", true),
         SIZEMATTER("SizeMatter", false, "sizematter", "modSizeMatter", false),
+        VIEWPOINTPHYSICSPROPS("ViewpointPhysicsProps", true, "viewpointphysicsprops", "modViewpointPhysicsProps", false),
         GRADUALSTRESS("GradualStress", true, "gradualstress", "modGradualStress", false),
         REVIVAL("JaxeRevival", true, "revival", "modRevival", false),
         PRREFRESH("ProjectReflectionsV2", true, "prrefresh", "modProjectReflectionsRefresh", false),
@@ -77,6 +78,7 @@ public final class Targets {
             damnLib = now[Target.DAMNLIB.ordinal()];
             ki5 = now[Target.KI5.ordinal()];
             tsarsLib = now[Target.TSARSLIB.ordinal()];
+            Addons.refresh(now);
             PrRates.refreshOn = now[Target.PRREFRESH.ordinal()];
             PrRates.backOn = now[Target.PRBACK.ordinal()];
         } catch (Throwable t) {

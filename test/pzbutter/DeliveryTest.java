@@ -615,7 +615,12 @@ final class DeliveryTest {
         try {
             Class<?> k = Class.forName(cls, false, DeliveryTest.class.getClassLoader());
             if (!java.lang.reflect.Modifier.isPublic(k.getModifiers())) return false;
-            if (field) return java.lang.reflect.Modifier.isPublic(k.getDeclaredField(name).getModifiers());
+            if (field) {
+                try { return java.lang.reflect.Modifier.isPublic(k.getDeclaredField(name).getModifiers()); }
+                catch (NoSuchFieldException e) { k.getField(name); return true; }   // a public field of a superclass resolves through the owner
+            }
+            for (java.lang.reflect.Method mt : k.getMethods())   // public members, inherited ones included: the owner of an invokevirtual may be a subclass
+                if (mt.getName().equals(name)) return true;
             for (java.lang.reflect.Method mt : k.getDeclaredMethods())
                 if (mt.getName().equals(name) && java.lang.reflect.Modifier.isPublic(mt.getModifiers())) return true;
             return false;

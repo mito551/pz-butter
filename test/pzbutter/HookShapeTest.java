@@ -166,7 +166,7 @@ final class HookShapeTest {
         if (o.startsWith("java/nio/") && n.equals("remaining")) return true;   // a counting advice reads the buffer it was handed
         if (o.equals("java/lang/ThreadLocal") && (n.equals("get") || n.equals("set") || n.equals("remove"))) return true;
         if (o.equals("java/lang/String") && (n.equals("valueOf") || n.equals("contains")) || o.equals("java/lang/Throwable") && n.equals("getMessage")) return true;   // total on the values the shims pass
-        return o.equals("pzbutter/Guard") || o.equals("pzbutter/Log") || o.equals("pzbutter/Threads") && (n.equals("main") || n.equals("render"));
+        return o.equals("pzbutter/Guard") || o.equals("pzbutter/AddonGate") && (n.equals("fail") || n.equals("off")) || o.equals("pzbutter/Log") || o.equals("pzbutter/Threads") && (n.equals("main") || n.equals("render"));
     }
 
     private record Open(InvokeInstruction invoke) {}

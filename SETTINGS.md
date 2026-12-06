@@ -648,6 +648,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `modProjectReflectionsBack` | modpatch | `false` | overrides | patch for Project Reflections V2: draws one surround cube face per frame. Changes the picture, so it is held until checked by eye. Set +modProjectReflectionsBack in overrides to turn it on. |
 | `modRevival` | modpatch | `true` | overrides | patch for Revival: runs while that mod is enabled. Set -modRevival in overrides to turn it off. |
 | `modGradualStress` | modpatch | `true` | overrides | patch for GradualStress: runs while that mod is enabled. Set -modGradualStress in overrides to turn it off. |
+| `modViewpointPhysicsProps` | modpatch | `true` | overrides | patch for ViewpointPhysicsProps: runs while that mod is enabled. Set -modViewpointPhysicsProps in overrides to turn it off. |
 | `modSizeMatter` | modpatch | `true` | overrides | patch for Size Matters: runs while that mod is enabled. Set -modSizeMatter in overrides to turn it off. |
 
 ### Logs and diagnostics

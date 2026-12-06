@@ -1,4 +1,4 @@
-package vpp.perf;
+package pzbutter;
 
 import me.zed_0xff.zombie_buddy.Patch;
 import zombie.characters.IsoGameCharacter;
@@ -7,15 +7,17 @@ import zombie.iso.IsoGridSquare;
 import zombie.iso.IsoObject;
 
 /** One advice class per item; nothing else. Every body is swallowed on failure. */
-public final class Patches {
-    private Patches() {}
+@Uses({"modViewpointPhysicsProps"})
+@On(Threads.Kind.ANY)
+public final class VppPatches {
+    private VppPatches() {}
 
     /** P2 */
     @Patch(className = "vpp.Render", methodName = "follow")
     public static class RenderFollow {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(0) Object md, @Patch.Argument(1) int n, @Patch.Argument(2) Object key) {
-            try { return Follow.call(md, n, key); } catch (Throwable t) { Follow.gate.fail(t); return false; }
+            try { return VppFollow.call(md, n, key); } catch (Throwable t) { VppFollow.gate.fail(t); return false; }
         }
     }
 
@@ -25,12 +27,12 @@ public final class Patches {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(0) IsoGameCharacter c, @Patch.Local("p") boolean p, @Patch.Local("s") boolean s) {
             try {
-                if (!ZombieGuard.gate.on) return false;
+                if (!VppZombieGuard.gate.on) return false;
                 boolean player = c instanceof IsoPlayer;
-                p = ZombieGuard.predicts(player, player && ((IsoPlayer) c).isLocalPlayer());
-                s = p && ZombieGuard.check.proven();
+                p = VppZombieGuard.predicts(player, player && ((IsoPlayer) c).isLocalPlayer());
+                s = p && VppZombieGuard.check.proven();
                 return s;
-            } catch (Throwable t) { ZombieGuard.gate.fail(t); return false; }
+            } catch (Throwable t) { VppZombieGuard.gate.fail(t); return false; }
         }
 
         @Patch.OnExit
@@ -38,8 +40,8 @@ public final class Patches {
                                 @Patch.Local("p") boolean p, @Patch.Local("s") boolean s) {
             try {
                 if (s) ret = vanilla;
-                else if (p) ZombieGuard.check.observe(ret == vanilla);
-            } catch (Throwable t) { ZombieGuard.gate.fail(t); }
+                else if (p) VppZombieGuard.check.observe(ret == vanilla);
+            } catch (Throwable t) { VppZombieGuard.gate.fail(t); }
         }
     }
 
@@ -50,11 +52,11 @@ public final class Patches {
         public static boolean enter(@Patch.Argument(0) IsoGameCharacter c, @Patch.Argument(1) float vanilla,
                                     @Patch.Local("v") Float v, @Patch.Local("s") boolean s) {
             try {
-                if (!StepMemo.gate.on || !(c instanceof IsoPlayer) || vanilla <= 0.005f) return false;
-                v = StepMemo.get(c, c.getX(), c.getY(), c.getZ(), vanilla);
-                s = v != null && StepMemo.check.proven();
+                if (!VppStepMemo.gate.on || !(c instanceof IsoPlayer) || vanilla <= 0.005f) return false;
+                v = VppStepMemo.get(c, c.getX(), c.getY(), c.getZ(), vanilla);
+                s = v != null && VppStepMemo.check.proven();
                 return s;
-            } catch (Throwable t) { StepMemo.gate.fail(t); return false; }
+            } catch (Throwable t) { VppStepMemo.gate.fail(t); return false; }
         }
 
         @Patch.OnExit
@@ -62,11 +64,11 @@ public final class Patches {
                                 @Patch.Return(readOnly = false) float ret, @Patch.Local("v") Float v, @Patch.Local("s") boolean s) {
             try {
                 if (s) { ret = v; return; }
-                if (!StepMemo.gate.on || !(c instanceof IsoPlayer) || vanilla <= 0.005f) return;
-                if (v != null) StepMemo.check.observe(v == ret);
-                StepMemo.put(c, c.getX(), c.getY(), c.getZ(), vanilla, ret);
+                if (!VppStepMemo.gate.on || !(c instanceof IsoPlayer) || vanilla <= 0.005f) return;
+                if (v != null) VppStepMemo.check.observe(v == ret);
+                VppStepMemo.put(c, c.getX(), c.getY(), c.getZ(), vanilla, ret);
             } catch (Throwable t) {
-                StepMemo.gate.fail(t);
+                VppStepMemo.gate.fail(t);
                 if (s) ret = vanilla;
             }
         }
@@ -77,7 +79,7 @@ public final class Patches {
     public static class PosedScan {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter() {
-            try { return ScanRate.skip(); } catch (Throwable t) { ScanRate.gate.fail(t); return false; }
+            try { return VppScanRate.skip(); } catch (Throwable t) { VppScanRate.gate.fail(t); return false; }
         }
     }
 
@@ -87,9 +89,9 @@ public final class Patches {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(0) Object o, @Patch.Local("baked") boolean baked) {
             try {
-                baked = Bake.gate.on && o instanceof IsoObject && Bake.bakeable((IsoObject) o);
+                baked = VppBake.gate.on && o instanceof IsoObject && VppBake.bakeable((IsoObject) o);
                 return baked;
-            } catch (Throwable t) { Bake.gate.fail(t); return false; }
+            } catch (Throwable t) { VppBake.gate.fail(t); return false; }
         }
 
         @Patch.OnExit
@@ -103,7 +105,7 @@ public final class Patches {
     public static class PosedTake {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(0) IsoGridSquare g) {
-            try { return Bake.gate.on && Bake.skipSquare(g); } catch (Throwable t) { Bake.gate.fail(t); return false; }
+            try { return VppBake.gate.on && VppBake.skipSquare(g); } catch (Throwable t) { VppBake.gate.fail(t); return false; }
         }
     }
 }

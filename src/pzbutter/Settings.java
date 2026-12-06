@@ -303,6 +303,11 @@ public final class Settings {
         return (Boolean) c;
     }
 
+    /** A token of the overrides line that no registry key owns (an add-on item such as vpp.bake): "true" for +id, "false" for -id, else null. */
+    static String overrideValue(String id) {
+        return Overrides.parse(props.getProperty("overrides")).get(id);
+    }
+
     /**
      * The value for a key: the one modProfile sets (performance, compatibility) for the two keys it owns, else the file's;
      * null when missing.

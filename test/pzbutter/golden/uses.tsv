@@ -383,6 +383,12 @@ UiPatches.Update	ui
 VehiclePatches.AnimationUpdate	entity
 VehiclePatches.GloveBox	gloveBoxFix
 VehiclePatches.UpdateAnimationPlayer	entity
+VppPatches.IgnoreSquare	modViewpointPhysicsProps
+VppPatches.PosedClaim	modViewpointPhysicsProps
+VppPatches.PosedScan	modViewpointPhysicsProps
+VppPatches.PosedTake	modViewpointPhysicsProps
+VppPatches.RenderFollow	modViewpointPhysicsProps
+VppPatches.StepHeight	modViewpointPhysicsProps
 WindGate.Observe	cutaway
 WorldPatches.BuildingsInFront	cutaway
 WorldPatches.ChunkPrepared	cutaway,bakes
