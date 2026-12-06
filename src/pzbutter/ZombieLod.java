@@ -234,13 +234,13 @@ final class ZombieLod {
         int n = grants++;
         if (effCap > 0 && !keep(added, n, effCap, band)) { capped++; return true; }
         if (budgetGuard.on && !added && (!ZombieSpawn.modelAddsAllowed() || budgetNs > 0 && adds > 0 && addNs >= budgetNs)) { deferred++; return true; }
-        if (!added && adds > 0 && !FrameBudget.allows(addNs / adds)) { deferred++; return true; }   // Plan 38 T22, off by default
+        if (!added && adds > 0 && !FrameBudget.take(FrameBudget.Lane.MODEL_ADD, addNs / adds)) { deferred++; return true; }
         return false;
     }
 
     /** After a grant that was not rewritten: a first-time add costs its time against the cull's budget. */
     static void granted(boolean added, long ns) {
-        if (!added) { adds++; addNs += ns; }
+        if (!added) { adds++; addNs += ns; FrameBudget.spent(FrameBudget.Lane.MODEL_ADD, ns); }
     }
 
     static void resetForTest() {

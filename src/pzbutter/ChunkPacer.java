@@ -49,7 +49,7 @@ public final class ChunkPacer {
         if (queued > Math.max(gridWidth, 16)) return false;
         boolean divisorHolds = divisor > 0 && finishedThisFrame >= 1 + queued / divisor;
         boolean budgetHolds = budgetNs > 0 && sinceFrameStartNs <= 1_000_000_000L && sinceFrameStartNs + meanJoinNs > budgetNs;
-        return divisorHolds || budgetHolds || !FrameBudget.allows(meanJoinNs);   // Plan 38 T22, off by default
+        return divisorHolds || budgetHolds || !FrameBudget.take(FrameBudget.Lane.CHUNK_HANDOFF, meanJoinNs);
     }
 
     static java.util.function.BooleanSupplier queueIsEmpty = () -> IsoChunk.loadGridSquare.isEmpty();   // replaced in tests
@@ -97,6 +97,7 @@ public final class ChunkPacer {
             if (Spans.guard.on) Spans.add(Spans.CHUNK, s, s + dur);
             if (meanJoinNs == 0) meanJoinNs = dur;
             else meanJoinNs = (meanJoinNs * 15 + dur) / 16;
+            FrameBudget.spent(FrameBudget.Lane.CHUNK_HANDOFF, dur);
             finishedThisFrame++;
             joins++;
         }

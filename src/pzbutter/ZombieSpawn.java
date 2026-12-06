@@ -163,12 +163,13 @@ public final class ZombieSpawn {
                 Item it = queue.peekFirst();
                 long now = clock.getAsLong();
                 boolean aged = now - it.ns >= maxAgeNs;
-                if (!aged && (now - start >= budget || made > 0 && !FrameBudget.allows(avgCostNs))) break;   // Plan 38 T22: shared deadline, off by default
+                if (!aged && (now - start >= budget || made > 0 && !FrameBudget.take(FrameBudget.Lane.SPAWN, avgCostNs))) break;
                 queue.pollFirst();
                 long t0 = clock.getAsLong();
                 creator.accept(it);
                 long dt = clock.getAsLong() - t0;
                 avgCostNs += (dt - avgCostNs) >> 3;
+                FrameBudget.spent(FrameBudget.Lane.SPAWN, dt);
                 made++;
             }
         } catch (Throwable t) { guard.fail(t); flush(); }

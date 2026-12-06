@@ -403,7 +403,7 @@ serverNioPool SERVER SPEEDUP unit=server role=part
 vehicleSendMs SERVER TRADEOFF 16 150 unit=server role=param
 vehicleRemoteSmooth WORLD SPEEDUP unit=server role=part
 slackWork FRAME TRADEOFF role=component
-frameBudgetShared FRAME TRADEOFF needs=slackWork role=component
+frameBudgetShared FRAME TRADEOFF needs=slackWork unit=present role=part
 luaTickHz LUA TRADEOFF 0 240 unit=luabudget role=param
 luaTickMaxStaleMs LUA TRADEOFF 16 10000 needs=luaTickHz unit=luabudget role=param
 luaTickModsCapped LUA TRADEOFF needs=luaTickHz unit=luabudget role=param

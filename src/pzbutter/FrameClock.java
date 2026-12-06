@@ -50,6 +50,7 @@ public final class FrameClock {
             if (m != t) return;
             armed = true;
             frameStartNs = startNs = System.nanoTime();
+            FrameBudget.frameStart(startNs);
             if (havePrev) intervalEnded(startNs);
             if (CPU) startCpu = MX.getCurrentThreadCpuTime();
         } catch (Throwable t) { guard.fail(t); }
