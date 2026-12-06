@@ -151,8 +151,9 @@ public final class FogPass {
         private static float[] savedClear = new float[4];
         private static boolean wasStencil;
 
+        private static final int[] vp = new int[4], prevTex = new int[3];   // render thread: refilled on every draw
+
         static boolean draw(zombie.iso.weather.fog.ImprovedFogDrawer d, ByteBuffer rb, int noiseId) {
-            int[] vp = new int[4];
             GlShadow.readViewport(vp);
             int w = vp[2], h = vp[3];
             if (w <= 0 || h <= 0) return false;
@@ -169,14 +170,12 @@ public final class FogPass {
             int prevVao = org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL30.GL_VERTEX_ARRAY_BINDING);
             int prevArray = GlShadow.readArrayBuffer();
             int prevActive = GlShadow.readActiveTexture();
-            int[] prevTex = new int[3];
             for (int u = 0; u < 3; u++) { org.lwjgl.opengl.GL13.glActiveTexture(org.lwjgl.opengl.GL13.GL_TEXTURE0 + u); prevTex[u] = GlShadow.readTexture2d(org.lwjgl.opengl.GL13.GL_TEXTURE0 + u - 0x84C0); }
             boolean wasBlend = org.lwjgl.opengl.GL11.glIsEnabled(org.lwjgl.opengl.GL11.GL_BLEND), wasDepth = org.lwjgl.opengl.GL11.glIsEnabled(org.lwjgl.opengl.GL11.GL_DEPTH_TEST);
             boolean wasMask = org.lwjgl.opengl.GL11.glGetBoolean(org.lwjgl.opengl.GL11.GL_DEPTH_WRITEMASK);
             int wasFunc = org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL11.GL_DEPTH_FUNC);
             boolean wasScissor = org.lwjgl.opengl.GL11.glIsEnabled(org.lwjgl.opengl.GL11.GL_SCISSOR_TEST);
 
-            savedClear = new float[4];
             org.lwjgl.opengl.GL11.glGetFloatv(org.lwjgl.opengl.GL11.GL_COLOR_CLEAR_VALUE, savedClear);
             wasStencil = org.lwjgl.opengl.GL11.glIsEnabled(org.lwjgl.opengl.GL11.GL_STENCIL_TEST);
             try {
