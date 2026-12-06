@@ -1,4 +1,4 @@
-package vh.perf;
+package pzbutter;
 
 import zombie.vehicles.BaseVehicle;
 
@@ -9,12 +9,12 @@ import zombie.vehicles.BaseVehicle;
  * (spec C2), so the target's own parked-car rule applies: low velocity and no moving panel for 2 s, then sleep. Starting
  * the engine, steering, a pedal or the handbrake key reports the driver again and wakes the rig on the next step.
  */
-public final class OccupiedSleep {
-    public static final Gate gate = Gate.held("occupiedSleep");
+public final class VhOccupiedSleep {
+    public static final AddonGate gate = AddonGate.held(VhGateConfig.CFG, "occupiedSleep");
     /** The thread inside advance's sleep scan, else null: other threads' getDriver reads are never touched. */
     public static Thread scanning;
 
-    private OccupiedSleep() {}
+    private VhOccupiedSleep() {}
 
     public static boolean hide(boolean scanning, String name, Object driver, boolean quiet) {
         return scanning && driver != null && quiet && "getDriver".equals(name);

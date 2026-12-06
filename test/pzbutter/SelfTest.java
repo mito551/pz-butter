@@ -135,6 +135,7 @@ FrameFeedTest.run();
         RevivalTest.run();
         GsTest.run();
         VppPhysicsGateTest.run();
+        VhGateTest.run();
         SepBatchTest.run();
         PostBatchTest.run();
         RewriteChainTest.run();

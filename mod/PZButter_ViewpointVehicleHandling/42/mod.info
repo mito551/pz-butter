@@ -1,9 +1,0 @@
-name=Butter Smooth for Vehicle Handling & Crash Physics
-id=PZButter_ViewpointVehicleHandling
-versionMin=42.22
-require=\ZombieBuddy,\Viewpoint,\ViewpointImmersiveWeathers
-ZBVersionMin=2.3.0
-javaJarFile=media/java/client/VHPerf.jar
-javaPkgName=vh.perf
-description=Mod patch that makes Vehicle Handling & Crash Physics skip idle work. Its physics, deformation and network rules are unchanged.
-loadModAfter=ViewpointImmersiveWeathers

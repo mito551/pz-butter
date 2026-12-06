@@ -1,4 +1,5 @@
-import vh.perf.DrawGate;
+package pzbutter;
+
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 
@@ -6,7 +7,7 @@ import java.io.PrintStream;
  * The advice in vh.perf.Patches woven by the real ZombieBuddy onto the installed target jar, in a plain JVM (no game):
  * ZombieBuddy's PatchEngine on an Instrumentation from its bundled ByteBuddyAgent. Needs -Djdk.attach.allowAttachSelf=true.
  */
-public class WeaveTest {
+final class VhVhWeaveTest {
     static String log;
 
     public static void main(String[] args) throws Throwable {
@@ -19,7 +20,7 @@ public class WeaveTest {
         sleepWindow();
         sleepLeavesOtherCars();
         doorGenerationFiltered();
-        System.out.println("WeaveTest ok");
+        System.out.println("VhWeaveTest ok");
     }
 
     /** Loads every class the advice names, then weaves; ZombieBuddy's and Byte Buddy's output is kept for the checks. */
@@ -29,14 +30,14 @@ public class WeaveTest {
         g.set(null, net.bytebuddy.agent.ByteBuddyAgent.install());
         for (Class<?> a : vh.perf.Patches.class.getDeclaredClasses()) {
             me.zed_0xff.zombie_buddy.Patch p = a.getAnnotation(me.zed_0xff.zombie_buddy.Patch.class);
-            if (p != null) Class.forName(p.className(), false, WeaveTest.class.getClassLoader());
+            if (p != null) Class.forName(p.className(), false, VhWeaveTest.class.getClassLoader());
         }
         PrintStream out = System.out, err = System.err;
         ByteArrayOutputStream buf = new ByteArrayOutputStream();
         PrintStream cap = new PrintStream(buf, true);
         System.setOut(cap);
         System.setErr(cap);
-        try { me.zed_0xff.zombie_buddy.PatchEngine.applyPatches("vh.perf", WeaveTest.class.getClassLoader()); }
+        try { me.zed_0xff.zombie_buddy.PatchEngine.applyPatches("vh.perf", VhWeaveTest.class.getClassLoader()); }
         finally { System.setOut(out); System.setErr(err); }
         log = buf.toString();
     }
@@ -74,7 +75,7 @@ public class WeaveTest {
         Prog p = new Prog();
         Object draws = new Object();
         for (int i = 0; i < 2100; i++) u.invokeExact((Object) p, draws, i & 15);
-        assert DrawGate.check.proven() && DrawGate.gate.on : "proven on unchanged uniforms";
+        assert VhDrawGate.check.proven() && VhDrawGate.gate.on : "proven on unchanged uniforms";
         int before = p.hasCalls;
         for (int i = 0; i < 100; i++) u.invokeExact((Object) p, draws, i & 15);
         assert p.hasCalls == before : "repeated zero draws skipped: " + (p.hasCalls - before);

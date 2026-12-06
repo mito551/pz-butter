@@ -1,4 +1,4 @@
-package vh.perf;
+package pzbutter;
 
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
@@ -14,9 +14,9 @@ import zombie.vehicles.BaseVehicle;
  * vehicle mod reads moves unless the raw change is exactly the number of doors seen far from every rig; anything
  * unexplained moves it, as stock would.
  */
-public final class DoorFilter {
-    public static final Gate gate = Gate.held("doorFilter");
-    public static final DoorFilter it = new DoorFilter();
+public final class VhDoorFilter {
+    public static final AddonGate gate = AddonGate.held(VhGateConfig.CFG, "doorFilter");
+    public static final VhDoorFilter it = new VhDoorFilter();
     /** Window half-size 25 + recentre slack 5 + margin. */
     static final double RADIUS = 34;
 
@@ -51,11 +51,11 @@ public final class DoorFilter {
         static final VarHandle RIGS, CAR, ENTRY_SQUARE;
         static {
             try {
-                Class<?> sv = Gate.cls("wt.immersive.StructuralVehicles"), rig = Gate.cls("wt.immersive.StructuralVehicles$Rig");
+                Class<?> sv = AddonGate.cls("wt.immersive.StructuralVehicles"), rig = AddonGate.cls("wt.immersive.StructuralVehicles$Rig");
                 RIGS = MethodHandles.privateLookupIn(sv, MethodHandles.lookup()).findStaticVarHandle(sv, "rigs", rig.arrayType());
-                CAR = Gate.field(rig, "car", Object.class);
-                Class<?> entry = Gate.cls("wt.atmospherics.world.DoorPhysics$Entry");
-                ENTRY_SQUARE = Gate.field(entry, "square", IsoGridSquare.class);
+                CAR = AddonGate.field(rig, "car", Object.class);
+                Class<?> entry = AddonGate.cls("wt.atmospherics.world.DoorPhysics$Entry");
+                ENTRY_SQUARE = AddonGate.field(entry, "square", IsoGridSquare.class);
             } catch (ReflectiveOperationException e) { throw new ExceptionInInitializerError(e); }
         }
     }

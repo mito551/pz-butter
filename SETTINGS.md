@@ -649,6 +649,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `modRevival` | modpatch | `true` | overrides | patch for Revival: runs while that mod is enabled. Set -modRevival in overrides to turn it off. |
 | `modGradualStress` | modpatch | `true` | overrides | patch for GradualStress: runs while that mod is enabled. Set -modGradualStress in overrides to turn it off. |
 | `modViewpointPhysicsProps` | modpatch | `true` | overrides | patch for ViewpointPhysicsProps: runs while that mod is enabled. Set -modViewpointPhysicsProps in overrides to turn it off. |
+| `modViewpointVehicleHandling` | modpatch | `true` | overrides | patch for ViewpointVehicleHandling: runs while that mod is enabled. Set -modViewpointVehicleHandling in overrides to turn it off. |
 | `modSizeMatter` | modpatch | `true` | overrides | patch for Size Matters: runs while that mod is enabled. Set -modSizeMatter in overrides to turn it off. |
 
 ### Logs and diagnostics

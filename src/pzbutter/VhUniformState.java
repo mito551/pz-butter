@@ -1,4 +1,4 @@
-package vh.perf;
+package pzbutter;
 
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
@@ -8,13 +8,13 @@ import java.util.Arrays;
  * A copy of a Viewpoint program's uniform value cache (`GlProgram.values`, a `Uniforms` with `float[][] floats` and
  * `Integer[] ints`): every value the program holds. Used only while C1 proves itself.
  */
-public final class UniformState {
+public final class VhUniformState {
     private record Shape(Class<?> program, VarHandle values, VarHandle floats, VarHandle ints) {}
     private record Copy(float[][] floats, Integer[] ints) {}
 
     private static volatile Shape shape;
 
-    private UniformState() {}
+    private VhUniformState() {}
 
     /** The program's values now, or null when it has no such cache. */
     public static Object capture(Object program) {

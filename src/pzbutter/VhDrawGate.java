@@ -1,4 +1,4 @@
-package vh.perf;
+package pzbutter;
 
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
@@ -12,12 +12,12 @@ import java.util.concurrent.ConcurrentHashMap;
  * players included). A draw with neither a structural snapshot nor a soft-body binding only writes the "off" uniforms
  * (zeros); when the previous call on this thread was such a draw on the same program, the call rewrites the same values
  * and is skipped. Proven at runtime: until `check` passes, those calls run and Viewpoint's uniform cache is compared
- * before and after (UniformState); one change switches C1 off. (Variant round 2026-11-26: this holder-class version beat
+ * before and after (VhUniformState); one change switches C1 off. (Variant round 2026-11-26: this holder-class version beat
  * the lazily set handles by ~10 %.)
  */
-public final class DrawGate {
-    public static final Gate gate = new Gate("drawGate");
-    public static final Check check = new Check(gate, 2000);
+public final class VhDrawGate {
+    public static final AddonGate gate = new AddonGate(VhGateConfig.CFG, "drawGate");
+    public static final AddonCheck check = new AddonCheck(gate, 2000);
 
     // ponytail: thread map is never pruned; only the render thread (and short-lived test threads) ever land here
     private static final Map<Thread, Object[]> LAST = new ConcurrentHashMap<>();
@@ -26,7 +26,7 @@ public final class DrawGate {
     public static final int RECHECK = 4096;
     private static int skippable;   // render thread; a lost count only moves the next re-check
 
-    private DrawGate() {}
+    private VhDrawGate() {}
 
     public static boolean skipThis() { return ++skippable % RECHECK != 0; }
 
@@ -39,8 +39,8 @@ public final class DrawGate {
             try {
                 MethodType t = MethodType.methodType(Object.class, Object.class, int.class);
                 MethodHandles.Lookup self = MethodHandles.lookup();
-                Class<?> sr = Gate.cls("wt.immersive.StructuralRender");
-                Class<?> sb = Gate.cls("wt.immersive.SoftBody");
+                Class<?> sr = AddonGate.cls("wt.immersive.StructuralRender");
+                Class<?> sb = AddonGate.cls("wt.immersive.SoftBody");
                 Method ms = sr.getDeclaredMethod("snapshot", Object.class, int.class);
                 Method mb = sb.getDeclaredMethod("binding", Object.class, int.class);
                 SNAP = MethodHandles.privateLookupIn(sr, self).unreflect(ms).asType(t);
@@ -55,7 +55,7 @@ public final class DrawGate {
      * True when the target has no structural snapshot and no soft-body binding for this draw. Must use the target's own
      * lookups: `static synchronized StructuralRender$Snapshot wt.immersive.StructuralRender.snapshot(Object, int)` (public)
      * and `static synchronized SoftBody$Binding wt.immersive.SoftBody.binding(Object, int)` (package-private), resolved by
-     * class name through Gate.cls (the target jar is not on the compile path).
+     * class name through AddonGate.cls (the target jar is not on the compile path).
      */
     public static boolean zero(Object draws, int index) throws Throwable {
         Object s = (Object) H.SNAP.invokeExact(draws, index);
