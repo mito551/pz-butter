@@ -16,7 +16,7 @@ ViewpointInteract.harvest = function(player, object)
 end
 local function player(x, noSquare) return { getPlayerNum = function() return 0 end, getSquare = function() if noSquare then return nil end return { getX = function() return x end, getY = function() return 0 end, getZ = function() return 0 end } end } end
 
-dofile("mod/PZButter_Viewpoint/held/PZB_VP_InteractMemo.lua")
+dofile("tools/held/PZB_VP_InteractMemo.lua")
 events.OnGameStart()
 assert(events.OnTick, "a retry handler is on OnTick")
 events.OnTick()

@@ -11,13 +11,13 @@ source tools/runlib.sh
 Z="$(pz_prefix_z)"
 SAVE="${SAVE:-Sandbox/2026-11-19_23-09-16_crash}"
 BASE="bootSampler=true"
-declare -A PROPS=( [off]="$BASE" [bd]="$BASE bootDirCache=true"                    [zk]="$BASE zbsKeyCacheHours=6" [vp]="$BASE"
+NOVP="overrides=-modViewpoint"   # the Viewpoint patch lives in PZ Butter (on by default); the arms without it turn it off
+declare -A PROPS=( [off]="$BASE $NOVP" [bd]="$BASE $NOVP bootDirCache=true"      [zk]="$BASE $NOVP zbsKeyCacheHours=6" [vp]="$BASE"
                    [all]="$BASE bootDirCache=true zbsKeyCacheHours=6" )
-declare -A MODS=( [vp]="--add-mod PZButter_Viewpoint" [all]="--add-mod PZButter_Viewpoint" )
+declare -A MODS=()
 mkdir -p "$OUT"
 cp -a build/mod/PZButter/. "$Z/mods/PZButter/"
-mkdir -p "$Z/mods/PZButter_Viewpoint" && cp -a build/mod/PZButter_Viewpoint/. "$Z/mods/PZButter_Viewpoint/"
-tools/zbprep.py on PZButter PZButter_Viewpoint
+tools/zbprep.py on PZButter
 trap 'tools/zbprep.py off' EXIT
 
 one() {   # arm outdir

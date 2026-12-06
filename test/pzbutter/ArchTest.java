@@ -269,6 +269,7 @@ public final class ArchTest {
     /** Own-vs-own overlaps, as PatchTable.report prints them (filled from the first real run). */
     static final java.util.Set<String> EXPECTED_OVERLAPS = java.util.Set.of(
         "patches: overlap org.lwjgl.opengl.GL15.glBindBuffer: GlPatches.BindBuffer + GpuPatches.Gl15Bind (one)",
+        "patches: overlap zombie.characters.IsoGameCharacter.setSceneCulled: VpPatches.SceneCulled + ZombiePatches.SceneCulled (both)",
         "patches: overlap se.krka.kahlua.integration.expose.caller.MethodCaller.call: LuaPatches.CallInvoker + UiPatches.JavaCall (one)",
         "patches: overlap zombie.ui.UIElement.update: UiPatches.ElementUpdate + UiPatches.Update (one)",
         "patches: overlap zombie.Lua.LuaEventManager.triggerEvent: LuaPatches.TriggerEvent + SquareDeferPatches.Event2 (one)");

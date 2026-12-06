@@ -319,6 +319,7 @@ modDamnlib MODS MODPATCH role=top
 modKi5 MODS MODPATCH role=top
 modTsarslib MODS MODPATCH role=top
 modSizeMatter MODS MODPATCH role=top
+modViewpoint MODS MODPATCH role=top
 modShelfContents3D MODS MODPATCH role=top
 modXensEnhancedGUIViewpoint MODS MODPATCH role=top
 modViewpointAtmospherics MODS MODPATCH role=top
@@ -963,6 +964,7 @@ vehicleZoneKey SERVER SPEEDUP
         r.key("modViewpointAtmospherics", FLAG, "false", BOTH, false, "modViewpointAtmospherics: patch for ViewpointAtmospherics: held (no measured gain yet, refinery round first); runs while that mod is enabled once on. Set +modViewpointAtmospherics in overrides to turn it on.");
         r.key("modXensEnhancedGUIViewpoint", FLAG, "false", CLIENT, false, "modXensEnhancedGUIViewpoint: patch for XensEnhancedGUIViewpoint: held (no measured gain yet, refinery round first); runs while that mod is enabled once on. Set +modXensEnhancedGUIViewpoint in overrides to turn it on.");
         r.key("modShelfContents3D", FLAG, "true", CLIENT, false, "modShelfContents3D: patch for ShelfContents3D: runs while that mod is enabled. Set -modShelfContents3D in overrides to turn it off.");
+        r.key("modViewpoint", FLAG, "true", CLIENT, false, "modViewpoint: patch for Viewpoint: runs while that mod is enabled. Set -modViewpoint in overrides to turn it off.");
         r.key("modSizeMatter", FLAG, "true", BOTH, false, "modSizeMatter: patch for Size Matters: runs while that mod is enabled. Set -modSizeMatter in overrides to turn it off.");
         r.key("qualityMayLower", FLAG, "true", CLIENT, false, "qualityMayLower: the quality governor may lower blood decals, puddles, skybox and reflections while the frame rate is under target; off keeps every step at your settings (the other governors are unaffected).");
         r.key("pressureLadder", FLAG, "true", CLIENT, false, "pressureLadder: with qualityGovernor, the governors step in one order, cheapest visible loss first: the GPU clock level (gpuPstate) steps up only once the quality tiers are at their last; back up in reverse. Each keeps its own measurements.");

@@ -16,6 +16,7 @@ public final class Targets {
         KI5("damnlib", true, "ki5", "modKi5", true),
         TSARSLIB("tsarslib", true, "tsarslib", "modTsarslib", true),
         SIZEMATTER("SizeMatter", false, "sizematter", "modSizeMatter", false),
+        VIEWPOINT("Viewpoint", true, "viewpoint", "modViewpoint", false),
         SHELFCONTENTS3D("ShelfContents3D", true, "shelfcontents3d", "modShelfContents3D", false),
         XENSENHANCEDGUIVIEWPOINT("XensEnhancedGUI", true, "xensenhancedguiviewpoint", "modXensEnhancedGUIViewpoint", false),
         VIEWPOINTATMOSPHERICS("ViewpointAtmospherics", false, "viewpointatmospherics", "modViewpointAtmospherics", false),
