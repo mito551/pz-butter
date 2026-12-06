@@ -132,6 +132,7 @@ FrameFeedTest.run();
         GlShadowTest.run();
         SmTest.run();
         PrTest.run();
+        RevivalTest.run();
         SepBatchTest.run();
         PostBatchTest.run();
         RewriteChainTest.run();

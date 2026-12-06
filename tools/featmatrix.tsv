@@ -216,7 +216,6 @@ mod:PZButter_KI5	mod			mod optimization	GAP:shim that only turns on the KI5 modu
 mod:PZButter_LivingWorld	mod			mod optimization	S6	LivingWorld,PZButter_LivingWorld	Sandbox/pzb-test-PZButter_LivingWorld	none	NPC driver zombie search; needs NPC drivers on the map	
 mod:PZButter_Mods	mod			mod optimization	GAP:container of the mods: modules; measured per module	PZButter_Mods	Sandbox/pzb-test-PZButter_Mods	none		
 mod:PZButter_QoLCompendium	mod			mod optimization	S3	QoLCompendium,PZButter_QoLCompendium	Sandbox/pzb-test-PZButter_QoLCompendium	none	overlay moodle sampling; always-on HUD	
-mod:PZButter_Revival	mod			mod optimization	S6	JaxeRevival,PZButter_Revival	Sandbox/pzb-test-PZButter_Revival	none	per-zombie update handler	
 mod:PZButter_SizeMatter	mod			mod optimization	S6	SizeMatter,PZButter_SizeMatter	Sandbox/pzb-test-PZButter_SizeMatter	none	zombie body assignment	
 mod:PZButter_TienCoolers	mod			mod optimization	S9	TienCoolers,PZButter_TienCoolers	Sandbox/pzb-test-PZButter_TienCoolers	none	item classification on container walks	
 mod:PZButter_TrippingZombies	mod			mod optimization	S6	TrippingZombies,PZButter_TrippingZombies	Sandbox/pzb-test-PZButter_TrippingZombies	none	per-zombie ModData per tick	

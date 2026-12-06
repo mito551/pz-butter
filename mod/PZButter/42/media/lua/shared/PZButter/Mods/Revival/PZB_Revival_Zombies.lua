@@ -1,4 +1,4 @@
-if not PZButter then return end
+if not (PZButter and PZButter.smooth and PZButter.smooth.revival) then return end
 -- PZ Butter fix for REVIVAL: JR-1. State.lua's per-zombie handler becomes one Java call (RevivalFix.jar).
 -- The event lists take Lua functions only, so the handler is a one-line Lua function that calls the Java method.
 

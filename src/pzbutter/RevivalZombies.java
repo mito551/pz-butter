@@ -1,4 +1,4 @@
-package revivalfix;
+package pzbutter;
 
 import se.krka.kahlua.integration.annotations.LuaMethod;
 import zombie.characters.IsoPlayer;
@@ -6,9 +6,9 @@ import zombie.characters.IsoZombie;
 import zombie.iso.IsoMovingObject;
 import zombie.network.GameServer;
 
-/** JR-1: JaxeRevival's per-zombie OnZombieUpdate handler (State.lua:112-121) in one Lua-to-Java call. */
-public final class Zombies {
-    private Zombies() {}
+/** Was PZButter_Revival. JR-1: JaxeRevival's per-zombie OnZombieUpdate handler (State.lua:112-121) in one Lua-to-Java call. */
+public final class RevivalZombies {
+    private RevivalZombies() {}
 
     private static volatile boolean broken;
 

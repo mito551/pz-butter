@@ -1,5 +1,5 @@
 dofile("test/lua/stubs.lua")
-local F = "mod/PZButter_Revival/42/media/lua/shared/PZB_Revival_Zombies.lua"
+local F = "mod/PZButter/42/media/lua/shared/PZButter/Mods/Revival/PZB_Revival_Zombies.lua"
 local clock = 0
 function getTimestampMs() return clock end
 local function mkEvent()
@@ -21,7 +21,7 @@ local function setup(o)
     Events.OnZombieUpdate.Add(env.orig)
     PZButter = nil; pzbRevivalZombieUpdate = nil; pzbRevivalBroken = nil
     if not o.noPZB then
-        PZButter = { Census = { finish = function() end, route = function(event, match)
+        PZButter = { smooth = { revival = true }, Census = { finish = function() end, route = function(event, match)
             env.routed = env.routed + 1
             assert(event == "OnZombieUpdate")
             if o.routeFails then return nil end
