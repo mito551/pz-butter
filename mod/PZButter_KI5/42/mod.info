@@ -1,7 +1,0 @@
-id=PZButter_KI5
-name=Butter Smooth for KI5 vehicle mods (moved into Butter Smooth Mods)
-description=Kept so saved mod lists and servers still load. It turns on the KI5 module in Butter Smooth Mods. You can remove it and enable Butter Smooth Mods instead.
-modversion=0.1
-versionMin=42.21
-require=\PZButter_Mods,\damnlib
-loadModAfter=damnlib

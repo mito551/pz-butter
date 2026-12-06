@@ -1,7 +1,7 @@
 package pzbutter;
 
 /**
- * Butter Smooth Mods (PZButter_Mods): which supported targets get patched this session. Recomputed every time the mod
+ * Merged mod patches: which supported targets get patched this session. Recomputed every time the mod
  * list can have changed (ZomboidFileSystem.loadMods exit, LuaManager.LoadDirBase entry) and published to Lua as
  * PZButter.smooth. One volatile field per target, so a hot reader pays one field read and no lookup.
  */
@@ -12,47 +12,45 @@ public final class Targets {
      *  (kind MODPATCH, never on the options page; set -mod<Target> in overrides to turn the patch off). A module runs while its
      *  target is enabled and its key is on. */
     public enum Target {
-        DAMNLIB("damnlib", false, "damnlib", "modDamnlib", true),
-        KI5("damnlib", true, "ki5", "modKi5", true),
-        TSARSLIB("tsarslib", true, "tsarslib", "modTsarslib", true),
-        SIZEMATTER("SizeMatter", false, "sizematter", "modSizeMatter", false),
-        VIEWPOINT("Viewpoint", true, "viewpoint", "modViewpoint", false),
-        SHELFCONTENTS3D("ShelfContents3D", true, "shelfcontents3d", "modShelfContents3D", false),
-        XENSENHANCEDGUIVIEWPOINT("XensEnhancedGUI", true, "xensenhancedguiviewpoint", "modXensEnhancedGUIViewpoint", false),
-        VIEWPOINTATMOSPHERICS("ViewpointAtmospherics", false, "viewpointatmospherics", "modViewpointAtmospherics", false),
-        VIEWPOINTVEHICLEHANDLING("ViewpointImmersiveWeathers", true, "viewpointvehiclehandling", "modViewpointVehicleHandling", false),
-        VIEWPOINTPHYSICSPROPS("ViewpointPhysicsProps", true, "viewpointphysicsprops", "modViewpointPhysicsProps", false),
-        GRADUALSTRESS("GradualStress", true, "gradualstress", "modGradualStress", false),
-        REVIVAL("JaxeRevival", true, "revival", "modRevival", false),
-        PRREFRESH("ProjectReflectionsV2", true, "prrefresh", "modProjectReflectionsRefresh", false),
-        PRBACK("ProjectReflectionsV2", true, "prback", "modProjectReflectionsBack", false),
-        VFE("VFExpansion1", false, "vfe", "modVFE", false),
-        PROJECTVIEWPOINTQOL("ProjectViewpointQOL", true, "projectviewpointqol", "modProjectViewpointQOL", false),
-        PROJECTFULLHD("ProjectFullHD", false, "projectfullhd", "modProjectFullHD", false),
-        NEATUIGAMEOPTIONS("NeatUI_GameOptions", true, "neatuigameoptions", "modNeatUIGameOptions", false),
-        MOODLEQUARTERS("moodle_quarters", true, "moodlequarters", "modMoodleQuarters", false),
-        CONVENIENCESTRUCTUREHEALTH("Convenience_StructureHealth", true, "conveniencestructurehealth", "modConvenienceStructureHealth", false),
-        SMBSTEPS("SMB_steps", true, "smbsteps", "modSMBSteps", false),
-        REPAIRABLEWINDOWS("RepairableWindows", false, "repairablewindows", "modRepairableWindows", false),
-        LEGENDARYUTILITYLOOT("LULB42", true, "legendaryutilityloot", "modLegendaryUtilityLoot", false),
-        HORSEMOD("Horse", true, "horsemod", "modHorseMod", false),
-        FLETCHER("Fletcher", true, "fletcher", "modFletcher", false),
-        FITTEDBARRICADES("FittedBarricades", true, "fittedbarricades", "modFittedBarricades", false),
-        VIEWPOINTVISIBLELOOT("ViewpointVisibleLoot", true, "viewpointvisibleloot", "modViewpointVisibleLoot", false),
-        LIVEWATER("batman_LiveWater", true, "livewater", "modLiveWater", false),
-        CONVENIENCELARGEGATES("Convenience_LargeGates", true, "convlargegates", "modConvenienceLargeGates", false),
-        CONVENIENCEDOORLOCKS("Convenience_DoorLocks", true, "convdoorlocks", "modConvenienceDoorLocks", false);
+        DAMNLIB("damnlib", false, "damnlib", "modDamnlib"),
+        KI5("damnlib", true, "ki5", "modKi5"),
+        TSARSLIB("tsarslib", true, "tsarslib", "modTsarslib"),
+        SIZEMATTER("SizeMatter", false, "sizematter", "modSizeMatter"),
+        VIEWPOINT("Viewpoint", true, "viewpoint", "modViewpoint"),
+        SHELFCONTENTS3D("ShelfContents3D", true, "shelfcontents3d", "modShelfContents3D"),
+        XENSENHANCEDGUIVIEWPOINT("XensEnhancedGUI", true, "xensenhancedguiviewpoint", "modXensEnhancedGUIViewpoint"),
+        VIEWPOINTATMOSPHERICS("ViewpointAtmospherics", false, "viewpointatmospherics", "modViewpointAtmospherics"),
+        VIEWPOINTVEHICLEHANDLING("ViewpointImmersiveWeathers", true, "viewpointvehiclehandling", "modViewpointVehicleHandling"),
+        VIEWPOINTPHYSICSPROPS("ViewpointPhysicsProps", true, "viewpointphysicsprops", "modViewpointPhysicsProps"),
+        GRADUALSTRESS("GradualStress", true, "gradualstress", "modGradualStress"),
+        REVIVAL("JaxeRevival", true, "revival", "modRevival"),
+        PRREFRESH("ProjectReflectionsV2", true, "prrefresh", "modProjectReflectionsRefresh"),
+        PRBACK("ProjectReflectionsV2", true, "prback", "modProjectReflectionsBack"),
+        VFE("VFExpansion1", false, "vfe", "modVFE"),
+        PROJECTVIEWPOINTQOL("ProjectViewpointQOL", true, "projectviewpointqol", "modProjectViewpointQOL"),
+        PROJECTFULLHD("ProjectFullHD", false, "projectfullhd", "modProjectFullHD"),
+        NEATUIGAMEOPTIONS("NeatUI_GameOptions", true, "neatuigameoptions", "modNeatUIGameOptions"),
+        MOODLEQUARTERS("moodle_quarters", true, "moodlequarters", "modMoodleQuarters"),
+        CONVENIENCESTRUCTUREHEALTH("Convenience_StructureHealth", true, "conveniencestructurehealth", "modConvenienceStructureHealth"),
+        SMBSTEPS("SMB_steps", true, "smbsteps", "modSMBSteps"),
+        REPAIRABLEWINDOWS("RepairableWindows", false, "repairablewindows", "modRepairableWindows"),
+        LEGENDARYUTILITYLOOT("LULB42", true, "legendaryutilityloot", "modLegendaryUtilityLoot"),
+        HORSEMOD("Horse", true, "horsemod", "modHorseMod"),
+        FLETCHER("Fletcher", true, "fletcher", "modFletcher"),
+        FITTEDBARRICADES("FittedBarricades", true, "fittedbarricades", "modFittedBarricades"),
+        VIEWPOINTVISIBLELOOT("ViewpointVisibleLoot", true, "viewpointvisibleloot", "modViewpointVisibleLoot"),
+        LIVEWATER("batman_LiveWater", true, "livewater", "modLiveWater"),
+        CONVENIENCELARGEGATES("Convenience_LargeGates", true, "convlargegates", "modConvenienceLargeGates"),
+        CONVENIENCEDOORLOCKS("Convenience_DoorLocks", true, "convdoorlocks", "modConvenienceDoorLocks");
 
         final String modId, lua, key;
-        final boolean clientOnly, viaShim;
+        final boolean clientOnly;
 
-        /** viaShim: the module still lives in PZButter_Mods, which must be enabled too; a merged patch lives in PZ Butter itself. */
-        Target(String modId, boolean clientOnly, String lua, String key, boolean viaShim) {
+        Target(String modId, boolean clientOnly, String lua, String key) {
             this.modId = modId;
             this.clientOnly = clientOnly;
             this.lua = lua;
             this.key = key;
-            this.viaShim = viaShim;
         }
     }
 
@@ -72,7 +70,7 @@ public final class Targets {
 
     public static String luaKey(Target t) { return t.lua; }
 
-    /** on = target mod active AND PZButter_Mods active AND the master switch AND the side (client-only modules stay off on a server). */
+    /** on = target mod active AND the master switch AND the side (client-only modules stay off on a server). */
     static synchronized void recompute() {
         ThirdParty.resetActive();
         try {
@@ -100,7 +98,7 @@ public final class Targets {
     }
 
     private static boolean eval(Target t) {
-        if (!Settings.enabled || !ThirdParty.active(t.modId) || t.viaShim && !ThirdParty.active("PZButter_Mods")) return false;
+        if (!Settings.enabled || !ThirdParty.active(t.modId)) return false;
         if (t.clientOnly && Side.server()) return false;
         // TSARSLIB is held for 1.0 (user 2026-11-19): the 2026-11-08 A/B showed no gain; its key defaults off until a refinery round shows one.
         if (!Settings.flag(t.key)) return false;

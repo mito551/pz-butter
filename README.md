@@ -171,9 +171,9 @@ Values can be `true`/`false`, `yes`/`no`, `on`/`off` or `1`/`0`. If the file can
 
 **CI.** Every push builds the mod and runs the self-tests on GitHub Actions; it can also be started by hand (Actions → Build → Run workflow). **Releases.** Bump `modversion` in `mod/PZButter/42/mod.info`, then push a commit to `main` whose message contains `[build]`. GitHub Actions downloads the free Project Zomboid dedicated server (cached) to compile against, builds the mod, runs the self-tests, and publishes a release `v<modversion>` with `PZButter-<modversion>.zip`. Only the newest commit of a push is checked. If that version already has a release, the run fails.
 
-## Butter Smooth Mods
+## Modules for DamnLib, KI5 and TsarsLib
 
-`PZButter_Mods` ("Butter Smooth Mods") holds the fixes that wrap another mod's Lua at run time, one module per target. It requires ZombieBuddy and Butter Smooth Frames. A module loads when its target mod is enabled and stays inactive when it is absent; there is no switch for it (the master switch `enabled` still turns everything off). Changes apply at the next game start or mod-list change. The old `PZButter_<Target>` mods of the modules below stay as empty shims that require `PZButter_Mods`, so saved mod lists and servers keep working; enabling the shim also turns its module on.
+These patches wrap another mod's Lua at run time, one module per target. They are part of PZ Butter: a module runs while its target mod is enabled (hidden keys `modDamnlib`, `modKi5`, `modTsarslib`; `modTsarslib` is off by default). Changes apply at the next game start or mod-list change.
 
 | Module | Target | Side | What it does |
 |---|---|---|---|
@@ -258,17 +258,17 @@ These mods stay as they are. For each one there is a local fix mod, a separate m
 
 | Mod | Author | Workshop | Status | Fix mod |
 |---|---|---|---|---|
-| that DAMN Library | KI5, bikinihorst | [3171167894](https://steamcommunity.com/sharedfiles/filedetails/?id=3171167894) | ships | square index (Butter Smooth Mods, DamnLib module) |
+| that DAMN Library | KI5, bikinihorst | [3171167894](https://steamcommunity.com/sharedfiles/filedetails/?id=3171167894) | ships | square index (PZ Butter, DamnLib module) |
 | that DAMN Library (forced vehicle spawns) | KI5, bikinihorst | [3171167894](https://steamcommunity.com/sharedfiles/filedetails/?id=3171167894) | not shipped: its licence forbids redistributing modified copies | `PZButter_DamnSpawns` (from `DAMNSpawnsPerf`): one native call per streamed square instead of a Lua scan |
-| KI5 vehicle mods | KI5 | several; see DAMN Library | ships | Butter Smooth Mods (KI5 module) runs their `OnPlayerUpdate` handlers together |
-| KI5 Vehicle Performance Patch (Unofficial) | — | [3808100388](https://steamcommunity.com/sharedfiles/filedetails/?id=3808100388) | ships | covers: Butter Smooth Mods KI5 module (DamnLib for its square check); the TsarsLib module is paused |
+| KI5 vehicle mods | KI5 | several; see DAMN Library | ships | PZ Butter (KI5 module) runs their `OnPlayerUpdate` handlers together |
+| KI5 Vehicle Performance Patch (Unofficial) | — | [3808100388](https://steamcommunity.com/sharedfiles/filedetails/?id=3808100388) | ships | covers: PZ Butter KI5 module (DamnLib for its square check); the TsarsLib module is paused |
 | KI5 Performance Patch - Cache Fix | Cyrrp | [3841559119](https://steamcommunity.com/sharedfiles/filedetails/?id=3841559119) | ships | covers: the KI5 module replaces the dispatcher whose caches it bounds |
 | Companion Dogs | Björn, Freylith | [3740052292](https://steamcommunity.com/sharedfiles/filedetails/?id=3740052292) | ships; no gain measured yet, being refined | `PZButter_CompanionDogs` |
 | Cye's Push Doors! | Cye's | [3780683663](https://steamcommunity.com/sharedfiles/filedetails/?id=3780683663) | ships; no gain measured yet, being refined | `PZButter_CyesPushDoors` |
 | Viewpoint | - | [3809306528](https://steamcommunity.com/sharedfiles/filedetails/?id=3809306528) | ships | PZ Butter (`modViewpoint`) covers it, starting with pack paths: a model pack's resolved path is remembered instead of looked up on disk on every call; needs Viewpoint, inactive without it |
 | Evolving Traits World | MusicManiac | [2914075159](https://steamcommunity.com/sharedfiles/filedetails/?id=2914075159) | ships; no gain measured yet, being refined | `PZButter_EvolvingTraitsWorld` |
 | Whose Key Is This? | [MLT]뉴비 까마귀 | [3784348098](https://steamcommunity.com/sharedfiles/filedetails/?id=3784348098) | ships; no gain measured yet, being refined | `PZButter_WhoseKeyIsThis` |
-| Tsar's Common Library B42 | iBrRus, Tchernobill | [3402491515](https://steamcommunity.com/sharedfiles/filedetails/?id=3402491515) | ships; no gain measured yet, being refined | Butter Smooth Mods (TsarsLib module); `PZButter_TsarsLib` is its shim |
+| Tsar's Common Library B42 | iBrRus, Tchernobill | [3402491515](https://steamcommunity.com/sharedfiles/filedetails/?id=3402491515) | ships; no gain measured yet, being refined | PZ Butter (TsarsLib module) |
 | Wind Sway | armaku | [3782670683](https://steamcommunity.com/sharedfiles/filedetails/?id=3782670683) | ships; no gain measured yet, being refined | `PZButter_WindSway` |
 | Xen's Enhanced GUI | Xen | [3819012597](https://steamcommunity.com/sharedfiles/filedetails/?id=3819012597) | in development | `PZButter_XensEnhancedGUI` |
 | Xen's Enhanced GUI with Viewpoint | Xen | [3819012597](https://steamcommunity.com/sharedfiles/filedetails/?id=3819012597) | in development | PZ Butter (`modXensEnhancedGUIViewpoint`, held off until an in-game check) covers its look-at prompt, which current Viewpoint versions leave switched off. Not run in game, not shipped yet. |

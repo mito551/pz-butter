@@ -6,6 +6,6 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 PZ=${PZ:-$HOME/.steam/steam/steamapps/common/ProjectZomboid}
 OUT=$(mktemp -d)
 javac -proc:none -cp "$PZ/projectzomboid.jar" -d "$OUT" "$HERE/BenchKi5.java"
-LUA="$HERE/../../42/media/lua/client/PZButter_KI5"
+LUA="$HERE/../../mod/PZButter/42/media/lua/client/PZButter/Mods/Ki5"
 # Kahlua reads stdlib.lua from the working directory
 cd "$PZ" && java -cp "$OUT:$PZ/projectzomboid.jar:$PZ/*" BenchKi5 "$LUA/Ki5.lua" "$LUA/ki5table.lua" "${1:-50000}"

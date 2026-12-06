@@ -18,7 +18,7 @@ Stubs.setSource(tsarFn, "/mods/modA/tsarlibModDataRequest.lua", 9)
 Events.OnTick.Add(tsarFn)
 local client = false
 function isClient() return client end
-local tsarFile = root .. "/mod/PZButter_Mods/42/media/lua/client/PZButter_Mods/Tsar.lua"
+local tsarFile = root .. "/mod/PZButter/42/media/lua/client/PZButter/Mods/Tsar/Tsar.lua"
 -- flag off: the module does nothing at all
 PZButter.smooth = { tsarslib = false }
 local startsBefore = #Events.OnGameStart.callbacks

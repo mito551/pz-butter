@@ -6,7 +6,6 @@ PZButter_DamnSpawns
 # ProjectALifeNPCs: shelved (target not installed, patches unverified); not part of this release (user, 2026-11-17).
 PZButter_ProjectALifeNPCs
 # No gain in the 2026-11-08 A/B (S6 unless noted): held for 1.0, refinery round first (user, 2026-11-19).
-# TsarsLib: S3 25.0 -> 25.0 ms; its module in PZButter_Mods is held too (Targets.eval).
 # CompanionDogs: within noise (52.0 -> 49.8).
 # CyesPushDoors: no effect.
 # EvolvingTraitsWorld: slightly worse.

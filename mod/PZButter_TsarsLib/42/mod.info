@@ -1,7 +1,0 @@
-id=PZButter_TsarsLib
-name=Butter Smooth for TsarsLib (moved into Butter Smooth Mods)
-description=Kept so saved mod lists and servers still load. It turns on the TsarsLib module in Butter Smooth Mods. You can remove it and enable Butter Smooth Mods instead.
-modversion=0.1
-versionMin=42.21
-require=\PZButter_Mods,\tsarslib
-loadModAfter=tsarslib

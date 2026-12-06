@@ -24,7 +24,7 @@ Events.OnPlayerUpdate.Add(badFn)
 Events.OnPlayerUpdate.Add(neighbourFn)
 
 local now = 0
-dofile(root .. "/mod/PZButter_Mods/42/media/lua/client/PZButter_Mods/Ki5.lua")
+dofile(root .. "/mod/PZButter/42/media/lua/client/PZButter/Mods/Ki5/Ki5.lua")
 -- the game loads Ki5.lua before ki5table.lua ("K" < "k") and before the census finishes
 PZButter.Ki5Table = {
     {id = "modA:sync.lua:1", name = "Sync", kind = "sync", types = {"carA"}, onFoot = "none", last = 4},
@@ -112,7 +112,7 @@ assert(calls.sync == 6, "player 1's seat change flushed player 0's throttle")
 do
     local saved, savedEvents = PZButter, #Events.OnGameStart.callbacks
     PZButter = nil
-    local ok = pcall(dofile, root .. "/mod/PZButter_Mods/42/media/lua/client/PZButter_Mods/Ki5.lua")
+    local ok = pcall(dofile, root .. "/mod/PZButter/42/media/lua/client/PZButter/Mods/Ki5/Ki5.lua")
     assert(ok and PZButter == nil, "Ki5.lua did not return at once without PZButter")
     assert(#Events.OnGameStart.callbacks == savedEvents, "Ki5.lua registered a handler without PZButter")
     PZButter = saved
@@ -121,7 +121,7 @@ end
 -- doubleFileNoDoubleDispatch: the same file loaded again in one env installs nothing more
 do
     local before = #Events.OnGameStart.callbacks
-    dofile(root .. "/mod/PZButter_Mods/42/media/lua/client/PZButter_Mods/Ki5.lua")
+    dofile(root .. "/mod/PZButter/42/media/lua/client/PZButter/Mods/Ki5/Ki5.lua")
     assert(#Events.OnGameStart.callbacks == before, "a second load registered a second install")
     assert(Stubs.count("OnPlayerUpdate", PZButter.Ki5.dispatch) == 1, "one OnPlayerUpdate dispatcher")
 end
@@ -131,7 +131,7 @@ do
     local savedFlag, savedSmooth = _G.PZButterKi5Installed, PZButter.smooth
     _G.PZButterKi5Installed, PZButter.smooth = nil, { ki5 = false }
     local before = #Events.OnGameStart.callbacks
-    dofile(root .. "/mod/PZButter_Mods/42/media/lua/client/PZButter_Mods/Ki5.lua")
+    dofile(root .. "/mod/PZButter/42/media/lua/client/PZButter/Mods/Ki5/Ki5.lua")
     assert(#Events.OnGameStart.callbacks == before and _G.PZButterKi5Installed == nil, "flag off: nothing registered")
     _G.PZButterKi5Installed, PZButter.smooth = savedFlag, savedSmooth
 end

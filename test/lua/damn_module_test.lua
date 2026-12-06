@@ -5,7 +5,7 @@ if root == "" then root = "." end
 dofile(root .. "/test/lua/stubs.lua")
 local unpack = unpack or table.unpack
 
-local MODULE = root .. "/mod/PZButter_Mods/42/media/lua/shared/PZButter_Mods/DamnLib.lua"
+local MODULE = root .. "/mod/PZButter/42/media/lua/shared/PZButter/Mods/DamnLib/DamnLib.lua"
 local FIX = root .. "/mod/PZButter/42/media/lua/shared/PZButter/Fix.lua"
 
 local function newEnv(flag)

@@ -30,9 +30,9 @@ PZButter.findCallback = function(ev, suffix)
     return nil, nil
 end
 
-dofile(root .. "/mod/PZButter_Mods/42/media/lua/client/PZButter_Mods/Ki5.lua")
+dofile(root .. "/mod/PZButter/42/media/lua/client/PZButter/Mods/Ki5/Ki5.lua")
 PZButter.Ki5Table = {}
-dofile(root .. "/mod/PZButter_Mods/42/media/lua/client/PZButter_Mods/ki5names.lua")
+dofile(root .. "/mod/PZButter/42/media/lua/client/PZButter/Mods/Ki5/ki5names.lua")
 for _, cb in ipairs(Events.OnGameStart.callbacks) do cb() end
 for _, cb in ipairs(Events.OnTick.callbacks) do cb() end
 

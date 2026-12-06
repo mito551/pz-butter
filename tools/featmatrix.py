@@ -30,15 +30,6 @@ def shipped_mods(mod_dir):
     for d in sorted(os.listdir(mod_dir)):
         if d.startswith("PZButter_") and d not in uns and os.path.isdir(os.path.join(mod_dir, d)):
             out.add(d)
-    # Butter Smooth Mods modules: one lua file per module, named after the target
-    mods_lua = os.path.join(mod_dir, "PZButter_Mods", "42", "media", "lua")
-    for sub in ("client", "shared"):
-        d = os.path.join(mods_lua, sub, "PZButter_Mods")
-        if os.path.isdir(d):
-            for f in os.listdir(d):
-                n = f[:-4]
-                if f.endswith(".lua") and n not in ("ki5names", "ki5table"):
-                    out.add("mods:" + n)
     return sorted(out)
 
 

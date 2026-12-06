@@ -1,7 +1,0 @@
-id=PZButter_DamnLib
-name=Butter Smooth for DamnLib (moved into Butter Smooth Mods)
-description=Kept so saved mod lists and servers still load. It turns on the DamnLib module in Butter Smooth Mods. You can remove it and enable Butter Smooth Mods instead.
-modversion=0.1
-versionMin=42.21
-require=\PZButter_Mods,\damnlib
-loadModAfter=damnlib

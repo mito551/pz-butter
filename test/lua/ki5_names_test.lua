@@ -21,9 +21,9 @@ Stubs.setSource(RR91.SyncRearWindows, "/mods/modA/rr.lua", 2)
 Stubs.setSource(camWrapper, "/mods/modA/cam.lua", 2)
 Events.OnPlayerUpdate.Add(RR91.SyncRearWindows)
 Events.OnPlayerUpdate.Add(camWrapper)
-dofile(root .. "/mod/PZButter_Mods/42/media/lua/client/PZButter_Mods/Ki5.lua")
+dofile(root .. "/mod/PZButter/42/media/lua/client/PZButter/Mods/Ki5/Ki5.lua")
 PZButter.Ki5Table = {}
-dofile(root .. "/mod/PZButter_Mods/42/media/lua/client/PZButter_Mods/ki5names.lua")
+dofile(root .. "/mod/PZButter/42/media/lua/client/PZButter/Mods/Ki5/ki5names.lua")
 for _, cb in ipairs(Events.OnGameStart.callbacks) do cb() end
 assert(Stubs.count("OnPlayerUpdate", RR91.SyncRearWindows) == 0, "name row: handler not taken off the event")
 assert(Stubs.count("OnPlayerUpdate", camWrapper) == 1, "wrapper: must stay on the event")
