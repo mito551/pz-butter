@@ -1,4 +1,4 @@
-if not PZButter then return end
+if not (PZButter and PZButter.smooth and PZButter.smooth.projectfullhd) then return end
 -- PZ Butter fix for True 3D Items (ProjectFullHD): PFHD-2. A move re-plans the whole move extent:
 -- with the default radii that is 25 chunks re-swept at WORK_PER_TICK, each square costing
 -- getWorldObjects + size, even though only the chunks whose live/not-live answer FLIPPED can change

@@ -1,3 +1,4 @@
+if not (PZButter and PZButter.smooth and PZButter.smooth.moodlequarters) then return end
 -- PZ Butter patch for Moodle Quarters (modopt-24 3.14). updateSlots reads every moodle on every frame. While every
 -- icon sits still it is called every 6th frame; a new or changed moodle is then seen within 6 frames. While
 -- anything slides or wobbles, and after a size change, every frame calls it.

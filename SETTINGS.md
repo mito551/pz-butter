@@ -638,6 +638,12 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `modLegendaryUtilityLoot` | modpatch | `true` | overrides | patch for LegendaryUtilityLoot: runs while that mod is enabled. Set -modLegendaryUtilityLoot in overrides to turn it off. |
 | `modRepairableWindows` | modpatch | `true` | overrides | patch for RepairableWindows: runs while that mod is enabled. Set -modRepairableWindows in overrides to turn it off. |
 | `modSMBSteps` | modpatch | `true` | overrides | patch for SMBSteps: runs while that mod is enabled. Set -modSMBSteps in overrides to turn it off. |
+| `modConvenienceStructureHealth` | modpatch | `true` | overrides | patch for ConvenienceStructureHealth: runs while that mod is enabled. Set -modConvenienceStructureHealth in overrides to turn it off. |
+| `modMoodleQuarters` | modpatch | `true` | overrides | patch for MoodleQuarters: runs while that mod is enabled. Set -modMoodleQuarters in overrides to turn it off. |
+| `modNeatUIGameOptions` | modpatch | `true` | overrides | patch for NeatUIGameOptions: runs while that mod is enabled. Set -modNeatUIGameOptions in overrides to turn it off. |
+| `modProjectFullHD` | modpatch | `true` | overrides | patch for ProjectFullHD: runs while that mod is enabled. Set -modProjectFullHD in overrides to turn it off. |
+| `modProjectViewpointQOL` | modpatch | `true` | overrides | patch for ProjectViewpointQOL: runs while that mod is enabled. Set -modProjectViewpointQOL in overrides to turn it off. |
+| `modVFE` | modpatch | `true` | overrides | patch for VFE: runs while that mod is enabled. Set -modVFE in overrides to turn it off. |
 | `modSizeMatter` | modpatch | `true` | overrides | patch for Size Matters: runs while that mod is enabled. Set -modSizeMatter in overrides to turn it off. |
 
 ### Logs and diagnostics

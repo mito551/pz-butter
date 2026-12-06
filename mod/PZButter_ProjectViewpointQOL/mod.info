@@ -1,6 +1,0 @@
-name=Butter Smooth for Project Viewpoint QOL
-id=PZButter_ProjectViewpointQOL
-versionMin=42.21
-require=\ProjectViewpointQOL
-description=Load-after patch for Project Viewpoint QOL: whether a DayZ-style screen is open is asked at most 20 times a second.
-loadModAfter=ProjectViewpointQOL

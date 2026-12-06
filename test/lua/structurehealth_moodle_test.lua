@@ -8,7 +8,7 @@ local now, scans, hooks = 5000, 0, {}
 function getTimestampMs() return now end
 Events = { OnObjectAdded = { Add = function(f) hooks.added = f end } }
 ConvHealth = { scan = function() scans = scans + 1 return { scans } end }
-dofile(root .. "/mod/PZButter_ConvenienceStructureHealth/42/media/lua/client/PZB_ConvHealth_Scan.lua")
+PZButter = PZButter or {}; PZButter.smooth = { conveniencestructurehealth = true }; dofile(root .. "/mod/PZButter/42/media/lua/client/PZButter/Mods/ConvenienceStructureHealth/PZB_ConvHealth_Scan.lua")
 local px = 10.2
 local player = { getX = function() return px end, getY = function() return 4.5 end, getZ = function() return 0 end }
 local cfg = { Radius = 8 }
@@ -25,7 +25,7 @@ MoodleQuartersUI = { updateSlots = function(self) calls = calls + 1
     local s = self.slots[1]
     if s.pos ~= s.desired then s.pos = s.desired end
 end }
-dofile(root .. "/mod/PZButter_MoodleQuarters/42/media/lua/client/PZB_MoodleQuarters.lua")
+PZButter = PZButter or {}; PZButter.smooth = { moodlequarters = true }; dofile(root .. "/mod/PZButter/42/media/lua/client/PZButter/Mods/MoodleQuarters/PZB_MoodleQuarters.lua")
 local ui = { size = 32, slots = { { shown = true, pos = 5, desired = 0, wobble = 1 } } }
 local function frames(n) for _ = 1, n do MoodleQuartersUI.updateSlots(ui, nil, 1) end end
 frames(10); assert(calls == 10, "wobbling: every frame")

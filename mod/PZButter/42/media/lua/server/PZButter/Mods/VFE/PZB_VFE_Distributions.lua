@@ -1,3 +1,4 @@
+if not (PZButter and PZButter.smooth and PZButter.smooth.vfe) then return end
 -- PZ Butter patch for Vanilla Firearms Expansion (modopt-24 1.4). VFE removes 34 vanilla items from each of its
 -- target tables with 34 calls of the game's RemoveItemFromDistribution, and each call walks the whole table again.
 -- Here the first call for a table notes its item lists and the names in each; every call then runs the game's own

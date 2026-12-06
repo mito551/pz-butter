@@ -1,6 +1,0 @@
-name=Butter Smooth for Convenience Structure Health Bars
-id=PZButter_ConvenienceStructureHealth
-versionMin=42.21
-require=\Convenience_StructureHealth
-description=Load-after patch for Convenience Structure Health Bars: while you stand still it looks for damaged structures once a second instead of several times.
-loadModAfter=Convenience_StructureHealth

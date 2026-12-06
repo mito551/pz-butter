@@ -61,7 +61,7 @@ for seed = 1, 200 do
     local restore
     Events = { OnPostDistributionMerge = { Add = function(fn) restore = fn end, Remove = function() end } }
     print = function() end
-    dofile(root .. "/mod/PZButter_VFE/42/media/lua/server/PZB_VFE_Distributions.lua")
+    PZButter = PZButter or {}; PZButter.smooth = { vfe = true }; dofile(root .. "/mod/PZButter/42/media/lua/server/PZButter/Mods/VFE/PZB_VFE_Distributions.lua")
     print = realPrint
     assert(RemoveItemFromDistribution ~= stock, "swapped")
     local got = world(seed) drive(got)

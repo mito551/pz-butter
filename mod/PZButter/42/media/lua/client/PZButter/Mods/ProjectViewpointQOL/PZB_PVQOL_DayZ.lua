@@ -1,3 +1,4 @@
+if not (PZButter and PZButter.smooth and PZButter.smooth.projectviewpointqol) then return end
 -- PZ Butter patch for Project Viewpoint QOL (modopt-24 3.15). isDayZUiOpen probes several global tables, with a
 -- pcall per probe, and is asked many times a frame. Its answer is kept for 50 ms, with a stock comparison every 32 calls.
 require "ProjectViewpointQOL"

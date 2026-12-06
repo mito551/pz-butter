@@ -4,7 +4,7 @@ dofile("test/lua/stubs.lua")
 -- kept set equals the unpatched plan filtered by "liveAt differs"; the marker never leaks.
 local WORKSHOP = "/home/mitori/.local/share/Steam/steamapps/workshop/content/108600"
 local POLICY = WORKSHOP .. "/3803108123/mods/ProjectFullHD/common/media/lua/shared/ProjectFullHD/ProjectFullHD_Policy.lua"
-local MINE = "mod/PZButter_ProjectFullHD/42/media/lua/shared/PZB_ProjectFullHD_Delta.lua"
+local MINE = "mod/PZButter/42/media/lua/shared/PZButter/Mods/ProjectFullHD/PZB_ProjectFullHD_Delta.lua"
 
 table.newarray = function(...) return { ... } end
 
@@ -22,6 +22,7 @@ local pristine = loadPolicy()
 
 -- the patched policy
 PZButter = PZButter or { handlerCensus = true }
+PZButter.smooth = { projectfullhd = true }
 local patched = loadPolicy()
 assert(patched ~= pristine)
 local prints = {}

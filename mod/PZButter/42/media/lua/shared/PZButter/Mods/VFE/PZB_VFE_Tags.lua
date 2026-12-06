@@ -1,3 +1,4 @@
+if not (PZButter and PZButter.smooth and PZButter.smooth.vfe) then return end
 -- PZ Butter patch for Vanilla Firearms Expansion (modopt-24 3.8). The weapon-light handler asks VFEHasTag for
 -- every inventory item on every player update, and each ask goes into Java. An item's script tags do not change,
 -- so the answer is kept per item and tag. The cache is bounded and emptied when full.

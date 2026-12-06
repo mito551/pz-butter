@@ -1,6 +1,0 @@
-name=Butter Smooth for True 3D Items
-id=PZButter_ProjectFullHD
-versionMin=42.21
-require=\ProjectFullHD,\PZButter
-description=Load-after patch for True 3D Items (ProjectFullHD). Its per-square handler runs only on squares that hold world items, using PZ Butter's shared square mask. Needs PZ Butter.
-loadModAfter=ProjectFullHD

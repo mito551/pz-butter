@@ -1,4 +1,4 @@
-if not PZButter then return end
+if not (PZButter and PZButter.smooth and PZButter.smooth.projectfullhd) then return end
 -- PZ Butter fix for True 3D Items (ProjectFullHD): PFHD-1. Its LoadGridsquare handler decides per square whether
 -- anything is taken; with the Environment option off (its default) a square without world items does nothing there -
 -- the object loop runs only when the mod already holds objects, and freshly loaded objects are never held, and the

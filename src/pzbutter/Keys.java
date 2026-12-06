@@ -319,6 +319,12 @@ modDamnlib MODS MODPATCH role=top
 modKi5 MODS MODPATCH role=top
 modTsarslib MODS MODPATCH role=top
 modSizeMatter MODS MODPATCH role=top
+modVFE MODS MODPATCH role=top
+modProjectViewpointQOL MODS MODPATCH role=top
+modProjectFullHD MODS MODPATCH role=top
+modNeatUIGameOptions MODS MODPATCH role=top
+modMoodleQuarters MODS MODPATCH role=top
+modConvenienceStructureHealth MODS MODPATCH role=top
 modSMBSteps MODS MODPATCH role=top
 modRepairableWindows MODS MODPATCH role=top
 modLegendaryUtilityLoot MODS MODPATCH role=top
@@ -933,6 +939,12 @@ vehicleZoneKey SERVER SPEEDUP
         r.key("modLegendaryUtilityLoot", FLAG, "true", CLIENT, false, "modLegendaryUtilityLoot: patch for LegendaryUtilityLoot: runs while that mod is enabled. Set -modLegendaryUtilityLoot in overrides to turn it off.");
         r.key("modRepairableWindows", FLAG, "true", BOTH, false, "modRepairableWindows: patch for RepairableWindows: runs while that mod is enabled. Set -modRepairableWindows in overrides to turn it off.");
         r.key("modSMBSteps", FLAG, "true", CLIENT, false, "modSMBSteps: patch for SMBSteps: runs while that mod is enabled. Set -modSMBSteps in overrides to turn it off.");
+        r.key("modConvenienceStructureHealth", FLAG, "true", CLIENT, false, "modConvenienceStructureHealth: patch for ConvenienceStructureHealth: runs while that mod is enabled. Set -modConvenienceStructureHealth in overrides to turn it off.");
+        r.key("modMoodleQuarters", FLAG, "true", CLIENT, false, "modMoodleQuarters: patch for MoodleQuarters: runs while that mod is enabled. Set -modMoodleQuarters in overrides to turn it off.");
+        r.key("modNeatUIGameOptions", FLAG, "true", CLIENT, false, "modNeatUIGameOptions: patch for NeatUIGameOptions: runs while that mod is enabled. Set -modNeatUIGameOptions in overrides to turn it off.");
+        r.key("modProjectFullHD", FLAG, "true", BOTH, false, "modProjectFullHD: patch for ProjectFullHD: runs while that mod is enabled. Set -modProjectFullHD in overrides to turn it off.");
+        r.key("modProjectViewpointQOL", FLAG, "true", CLIENT, false, "modProjectViewpointQOL: patch for ProjectViewpointQOL: runs while that mod is enabled. Set -modProjectViewpointQOL in overrides to turn it off.");
+        r.key("modVFE", FLAG, "true", BOTH, false, "modVFE: patch for VFE: runs while that mod is enabled. Set -modVFE in overrides to turn it off.");
         r.key("modSizeMatter", FLAG, "true", BOTH, false, "modSizeMatter: patch for Size Matters: runs while that mod is enabled. Set -modSizeMatter in overrides to turn it off.");
         r.key("qualityMayLower", FLAG, "true", CLIENT, false, "qualityMayLower: the quality governor may lower blood decals, puddles, skybox and reflections while the frame rate is under target; off keeps every step at your settings (the other governors are unaffected).");
         r.key("pressureLadder", FLAG, "true", CLIENT, false, "pressureLadder: with qualityGovernor, the governors step in one order, cheapest visible loss first: the GPU clock level (gpuPstate) steps up only once the quality tiers are at their last; back up in reverse. Each keeps its own measurements.");

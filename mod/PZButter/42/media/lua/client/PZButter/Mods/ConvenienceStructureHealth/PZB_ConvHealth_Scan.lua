@@ -1,3 +1,4 @@
+if not (PZButter and PZButter.smooth and PZButter.smooth.conveniencestructurehealth) then return end
 -- PZ Butter patch for Convenience: Structure Health Bars (modopt-24 3.11). The target walks every square in its
 -- radius on a short timer. While the player stays on one square the last answer is handed back for up to a
 -- second; a new object or a hit on a structure brings the next scan forward. Bars still read health every frame.
