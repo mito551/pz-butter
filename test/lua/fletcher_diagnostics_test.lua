@@ -2,14 +2,14 @@
 local here = debug.getinfo(1, "S").source:sub(2)
 local root = here:match("^(.*)/test/lua/") or "."
 local say = print
-PZButter = {}
+PZButter = { smooth = { fletcher = true } }
 require = function() end
 local runs, order = 0, {}
 local function load_()
     Fletcher = { recipeInputsAtStart = function() runs = runs + 1 order[#order + 1] = "check" end,
         runCompatibilityCheck = function(p) order[#order + 1] = "report " .. p return "r" end }
     print = function() end
-    dofile(root .. "/mod/PZButter_Fletcher/42/media/lua/client/PZB_Fletcher_Diagnostics.lua")
+    dofile(root .. "/mod/PZButter/42/media/lua/client/PZButter/Mods/Fletcher/PZB_Fletcher_Diagnostics.lua")
     print = say
 end
 load_()

@@ -319,6 +319,12 @@ modDamnlib MODS MODPATCH role=top
 modKi5 MODS MODPATCH role=top
 modTsarslib MODS MODPATCH role=top
 modSizeMatter MODS MODPATCH role=top
+modSMBSteps MODS MODPATCH role=top
+modRepairableWindows MODS MODPATCH role=top
+modLegendaryUtilityLoot MODS MODPATCH role=top
+modHorseMod MODS MODPATCH role=top
+modFletcher MODS MODPATCH role=top
+modFittedBarricades MODS MODPATCH role=top
 modViewpointVisibleLoot MODS MODPATCH role=top
 modLiveWater MODS MODPATCH role=top
 modConvenienceLargeGates MODS MODPATCH role=top
@@ -921,6 +927,12 @@ vehicleZoneKey SERVER SPEEDUP
         r.key("modConvenienceLargeGates", FLAG, "true", CLIENT, false, "modConvenienceLargeGates: patch for ConvenienceLargeGates: runs while that mod is enabled. Set -modConvenienceLargeGates in overrides to turn it off.");
         r.key("modLiveWater", FLAG, "true", CLIENT, false, "modLiveWater: patch for LiveWater: runs while that mod is enabled. Set -modLiveWater in overrides to turn it off.");
         r.key("modViewpointVisibleLoot", FLAG, "true", CLIENT, false, "modViewpointVisibleLoot: patch for ViewpointVisibleLoot: runs while that mod is enabled. Set -modViewpointVisibleLoot in overrides to turn it off.");
+        r.key("modFittedBarricades", FLAG, "true", CLIENT, false, "modFittedBarricades: patch for FittedBarricades: runs while that mod is enabled. Set -modFittedBarricades in overrides to turn it off.");
+        r.key("modFletcher", FLAG, "true", CLIENT, false, "modFletcher: patch for Fletcher: runs while that mod is enabled. Set -modFletcher in overrides to turn it off.");
+        r.key("modHorseMod", FLAG, "true", CLIENT, false, "modHorseMod: patch for HorseMod: runs while that mod is enabled. Set -modHorseMod in overrides to turn it off.");
+        r.key("modLegendaryUtilityLoot", FLAG, "true", CLIENT, false, "modLegendaryUtilityLoot: patch for LegendaryUtilityLoot: runs while that mod is enabled. Set -modLegendaryUtilityLoot in overrides to turn it off.");
+        r.key("modRepairableWindows", FLAG, "true", BOTH, false, "modRepairableWindows: patch for RepairableWindows: runs while that mod is enabled. Set -modRepairableWindows in overrides to turn it off.");
+        r.key("modSMBSteps", FLAG, "true", CLIENT, false, "modSMBSteps: patch for SMBSteps: runs while that mod is enabled. Set -modSMBSteps in overrides to turn it off.");
         r.key("modSizeMatter", FLAG, "true", BOTH, false, "modSizeMatter: patch for Size Matters: runs while that mod is enabled. Set -modSizeMatter in overrides to turn it off.");
         r.key("qualityMayLower", FLAG, "true", CLIENT, false, "qualityMayLower: the quality governor may lower blood decals, puddles, skybox and reflections while the frame rate is under target; off keeps every step at your settings (the other governors are unaffected).");
         r.key("pressureLadder", FLAG, "true", CLIENT, false, "pressureLadder: with qualityGovernor, the governors step in one order, cheapest visible loss first: the GPU clock level (gpuPstate) steps up only once the quality tiers are at their last; back up in reverse. Each keeps its own measurements.");

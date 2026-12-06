@@ -4,7 +4,7 @@ function require() end
 local CASES = {
     { patch = "mod/PZButter_PLLootG/42/media/lua/client/PZB_PLLootG_Squares.lua", target = "PLLootG", mask = 72,
       file = "media/lua/server/items/pllootg_knowncompatibilityserver.lua" },
-    { patch = "mod/PZButter_LegendaryUtilityLoot/42/media/lua/client/PZB_LUL_Squares.lua", target = "Legendary Utility Loot", mask = 64,
+    { patch = "mod/PZButter/42/media/lua/client/PZButter/Mods/LegendaryUtilityLoot/PZB_LUL_Squares.lua", target = "Legendary Utility Loot", mask = 64,
       file = "media/lua/shared/lul_fridgebuild.lua" },
 }
 local function setup(c, opt)
@@ -16,12 +16,12 @@ local function setup(c, opt)
     function isServer() return false end
     local handler = function() end
     env.handler = handler
-    PZButter = not opt.noCore and { Census = {
+    PZButter = { smooth = { legendaryutilityloot = true, pllootg = true }, Census = not opt.noCore and {
         finish = function() end,
         routeByFile = function(event, suffix)
             env.routed[#env.routed + 1] = event .. " " .. suffix:lower()
             if not opt.notFound then return handler end
-        end } } or nil
+        end } or nil }
     PZButterSquares = not opt.noSquares and { MASK_WORLD_ITEMS = 8, MASK_CONTAINER = not opt.oldCore and 64 or nil,
         add = function(mask, fn) env.added[#env.added + 1] = { mask = mask, fn = fn } return true end } or nil
     pzbSquareMask = function() return 0 end

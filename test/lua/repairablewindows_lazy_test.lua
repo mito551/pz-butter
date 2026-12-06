@@ -10,6 +10,7 @@ Events.OnLoadedTileDefinitions = {
 }
 dofile(root .. "/mod/PZButter/42/media/lua/shared/PZButter/HandlerCensus.lua")
 local Census = PZButter.Census
+PZButter.smooth = { repairablewindows = true }
 
 local Window = { brokenWindowMap = {} }
 local runs, seen = 0, nil
@@ -18,7 +19,7 @@ Stubs.setSource(populate, "/mods/RepairableWindows/42.13/media/lua/shared/Repair
 Events.OnLoadedTileDefinitions.Add(populate)
 local realRequire = require
 require = function() return Window end
-dofile(root .. "/mod/PZButter_RepairableWindows/42/media/lua/shared/PZB_RepairableWindows.lua")
+dofile(root .. "/mod/PZButter/42/media/lua/shared/PZButter/Mods/RepairableWindows/PZB_RepairableWindows.lua")
 require = realRequire
 
 assert(#callbacks == 1 and callbacks[1] ~= populate, "the target's handler was replaced by ours")

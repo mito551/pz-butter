@@ -1,11 +1,11 @@
 dofile("test/lua/stubs.lua")
-local F = "mod/PZButter_Fletcher/42/media/lua/client/PZB_Fletcher_Squares.lua"
+local F = "mod/PZButter/42/media/lua/client/PZButter/Mods/Fletcher/PZB_Fletcher_Squares.lua"
 local function printed(s) for _, l in ipairs(Stubs.prints) do if l:find(s, 1, true) then return true end end end
 local function setup(o)
     o = o or {}
     local start = { cbs = {} }; start.Add = function(f) start.cbs[#start.cbs + 1] = f end
     Events.OnGameStart = start
-    PZButter = { Census = { finish = function() end, route = function(event, match)
+    PZButter = { smooth = { fletcher = true }, Census = { finish = function() end, route = function(event, match)
         assert(event == "LoadGridsquare")
         if o.routeFails then return nil end
         assert(match({ file = "/m/42/media/lua/client/Fletcher/FletchLookRefresh.lua" }))

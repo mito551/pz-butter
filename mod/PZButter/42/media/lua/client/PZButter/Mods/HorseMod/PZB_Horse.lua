@@ -1,3 +1,4 @@
+if not (PZButter and PZButter.smooth and PZButter.smooth.horsemod) then return end
 -- PZ Butter patch for The Horse Mod (modopt-24 3.16). The target's functions still do the work.
 local function say(text) print("[PZButter_HorseMod] " .. text) end
 

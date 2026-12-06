@@ -632,6 +632,12 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `modConvenienceLargeGates` | modpatch | `true` | overrides | patch for ConvenienceLargeGates: runs while that mod is enabled. Set -modConvenienceLargeGates in overrides to turn it off. |
 | `modLiveWater` | modpatch | `true` | overrides | patch for LiveWater: runs while that mod is enabled. Set -modLiveWater in overrides to turn it off. |
 | `modViewpointVisibleLoot` | modpatch | `true` | overrides | patch for ViewpointVisibleLoot: runs while that mod is enabled. Set -modViewpointVisibleLoot in overrides to turn it off. |
+| `modFittedBarricades` | modpatch | `true` | overrides | patch for FittedBarricades: runs while that mod is enabled. Set -modFittedBarricades in overrides to turn it off. |
+| `modFletcher` | modpatch | `true` | overrides | patch for Fletcher: runs while that mod is enabled. Set -modFletcher in overrides to turn it off. |
+| `modHorseMod` | modpatch | `true` | overrides | patch for HorseMod: runs while that mod is enabled. Set -modHorseMod in overrides to turn it off. |
+| `modLegendaryUtilityLoot` | modpatch | `true` | overrides | patch for LegendaryUtilityLoot: runs while that mod is enabled. Set -modLegendaryUtilityLoot in overrides to turn it off. |
+| `modRepairableWindows` | modpatch | `true` | overrides | patch for RepairableWindows: runs while that mod is enabled. Set -modRepairableWindows in overrides to turn it off. |
+| `modSMBSteps` | modpatch | `true` | overrides | patch for SMBSteps: runs while that mod is enabled. Set -modSMBSteps in overrides to turn it off. |
 | `modSizeMatter` | modpatch | `true` | overrides | patch for Size Matters: runs while that mod is enabled. Set -modSizeMatter in overrides to turn it off. |
 
 ### Logs and diagnostics

@@ -1,4 +1,4 @@
-if not PZButter then return end
+if not (PZButter and PZButter.smooth and PZButter.smooth.fletcher) then return end
 -- PZ Butter fix for Fletcher: G3 adapter. FletchLookRefresh.lua's LoadGridsquare handler returns on squares without world
 -- items; the shared square mask (one Java call for all mods) answers that before Lua is entered.
 Events.OnGameStart.Add(function()

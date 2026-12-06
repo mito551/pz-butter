@@ -1,5 +1,5 @@
 dofile("test/lua/stubs.lua")
-local F = "mod/PZButter_SMBSteps/42/media/lua/client/PZB_SMB_Net.lua"
+local F = "mod/PZButter/42/media/lua/client/PZButter/Mods/SMBSteps/PZB_SMB_Net.lua"
 local function mk() local e = { cbs = {}, removed = {} }
     e.Add = function(f) e.cbs[#e.cbs + 1] = f end
     e.Remove = function(f) e.removed[#e.removed + 1] = f end return e end
@@ -9,6 +9,7 @@ local function setup(client, noApply)
     smbStepsNetSend = function() end
     smbStepsNetApply = (not noApply) and function() end or nil
     PZB_SMB_NetDone = nil
+    PZButter.smooth = { smbsteps = true }
     Stubs.prints = {}
     dofile(F)
 end

@@ -1,4 +1,4 @@
-if not PZButter then return end
+if not (PZButter and PZButter.smooth and PZButter.smooth.fletcher) then return end
 -- PZ Butter patch for Fletcher: Archery Overhaul. Its recipe-input check walks every loot
 -- distribution table at game start (seconds of Lua, ~2.4 s in one profiled run). It is only
 -- read by the compatibility report (F.problems consumers: Diagnostics.lua:148), so it runs

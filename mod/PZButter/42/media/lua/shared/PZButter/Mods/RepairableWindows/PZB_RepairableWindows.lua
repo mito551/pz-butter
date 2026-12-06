@@ -1,4 +1,4 @@
-if not PZButter then return end
+if not (PZButter and PZButter.smooth and PZButter.smooth.repairablewindows) then return end
 -- PZ Butter patch for Repairable Windows (modopt-24 1.5). At every world load the target turns the whole sprite
 -- map into a Lua table to learn which broken sprite belongs to which window. The map is only read when a player
 -- acts on a window, so the target's own handler is kept and run once, at the first lookup that misses.

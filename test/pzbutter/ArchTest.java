@@ -204,7 +204,7 @@ public final class ArchTest {
         java.util.Set<String> bothExpected = new java.util.HashSet<>();   // Plan 39: every unit switch except luaBudget answers on both sides
         for (Unit u : Unit.values()) if (u != Unit.LUABUDGET) bothExpected.add(u.key());
         bothExpected.addAll(java.util.Set.of("enabled", "frameLog", "modCompat", "loaderCpuFixes", "scriptParserFast",
-            "modWatchAsync", "modDamnlib", "modSizeMatter", "handlerCensus", "patchTable", "squareDefer",
+            "modWatchAsync", "modDamnlib", "modSizeMatter", "modRepairableWindows", "handlerCensus", "patchTable", "squareDefer",
             "squareDeferOnFoot", "squareDeferTiming", "luaFastGlobals", "luaPrecompile", "roomSquareIndex",
             "overrides", "frameFeatures", "systemFeatures", "bootFeatures", "luaFeatures", "uiFeatures", "renderFeatures", "entitiesFeatures", "soundFeatures", "worldFeatures", "engineFeatures", "serverFeatures", "modsFeatures"));
         check(Side.bothKeys().equals(bothExpected), "Side BOTH");

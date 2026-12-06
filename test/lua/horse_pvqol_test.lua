@@ -27,8 +27,8 @@ assert(Q.isDayZUiOpen() == false and asks == 4, "a changed answer reaches the ca
 stockAnswer = true
 assert(Q.isDayZUiOpen() == true and asks == 5, "drift permanently restores the stock function")
 
-PZButter = nil
-dofile(root .. "/mod/PZButter_HorseMod/42/media/lua/client/PZB_Horse.lua")
+PZButter = { smooth = { horsemod = true } }
+dofile(root .. "/mod/PZButter/42/media/lua/client/PZButter/Mods/HorseMod/PZB_Horse.lua")
 HorseManager.retrieveNewHorses(); assert(calls == 8, "first sight: a whole pass")
 for _ = 1, 59 do HorseManager.retrieveNewHorses() end
 assert(calls == 8, "unchanged: nothing for 59 ticks")

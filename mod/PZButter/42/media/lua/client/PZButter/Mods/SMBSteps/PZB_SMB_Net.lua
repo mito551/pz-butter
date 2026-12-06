@@ -1,3 +1,4 @@
+if not (PZButter and PZButter.smooth and PZButter.smooth.smbsteps) then return end
 -- PZ Butter fix for SMB Steps: SMB-1. smbStepsNetSend (OnPlayerUpdate) and smbStepsNetApply (OnTick) return at once unless
 -- the game is a multiplayer client, which cannot change during a session. In single player they come off their events.
 local BUILT_FOR = "0.5.0"

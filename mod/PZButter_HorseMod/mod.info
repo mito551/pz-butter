@@ -1,6 +1,0 @@
-name=Butter Smooth for The Horse Mod
-id=PZButter_HorseMod
-versionMin=42.21
-require=\Horse
-description=Load-after patch for The Horse Mod: it looks for new horses when the number of animals changes or once a second, and checks zombie attacks on riders only while you ride.
-loadModAfter=Horse

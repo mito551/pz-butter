@@ -1,6 +1,0 @@
-name=Butter Smooth for Fitted Barricades
-id=PZButter_FittedBarricades
-versionMin=42.21
-require=\FittedBarricades,\PZButter
-description=Load-after patch for Fitted Barricades: its per-square check runs only on squares with a barricade. Needs PZ Butter.
-loadModAfter=FittedBarricades
