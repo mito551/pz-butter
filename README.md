@@ -2,7 +2,7 @@
 
 Butter Smooth Frames is a Project Zomboid Build 42 mod that aims for smoother frames. It is Java code, loaded by [ZombieBuddy](https://github.com/zed-0xff/ZombieBuddy) and patching the game at runtime. 
 
-Butter Smooth Frames covers the work of many performance mods in one: sound, lighting, wall cutaways, weather, zombie updates, vehicles, UI redraws, texture memory and loading. Every feature has its own switch.
+Butter Smooth Frames covers the work of many performance mods in one: sound, lighting, wall cutaways, weather, zombie updates, vehicles, UI redraws, texture memory and loading. Its features are grouped into parts that share the same building blocks, and each part has one switch (listed [below](#what-it-covers)). Bug fixes have no switch and are always on. Patches for other mods turn on by themselves when that mod is enabled.
 
 Two groups of mods are listed below: [mods that inspire Butter Smooth Frames](#mods-that-inspire-butter-smooth-frames) and [mods that get optimizations](#mods-that-get-optimizations).
 
@@ -19,20 +19,64 @@ Two groups of mods are listed below: [mods that inspire Butter Smooth Frames](#m
 
 <sub>Test machine: Intel Core i7-8700K (6 cores, 12 threads) at 3.7 GHz, NVIDIA GeForce RTX 3080, 16 GB RAM, Fedora Linux, Project Zomboid Build 42.21, vanilla game with no other mods. Three runs per setting, median shown.</sub>
 
-## Mechanics it covers
+## What it covers
 
-- Sound: ambience and zombie sound updates, world-sound cleanup, hearing, audio limiter, FMOD slot-exhaustion crash
-- Lighting: light lookups, light switches, lighting thread rate, rebake budgets
-- Walls, roofs and cutaways: cutaway walk, occlusion grid, roof flicker, buildings-in-front scan
-- Weather: rain splashes, weather mask, puddles, fog
-- Trees, chunks and glass: tree cutaway, chunk texture baking and its scheduler, translucent tiles
-- Zombies: model add budget, simulation level of detail, line of sight, culling sort, facing fix
-- Vehicles and driving: idle animation skip, chunk handoff, smooth driving look, glove box fix
-- Frame pacing: frame clock smoothing, input latency, zoom ease
-- UI: windows that did not change are drawn from a recorded draw list; tooltips always run live
-- Lua: a per-frame Lua time budget, throttled mod file writes, log de-duplication; other mods' square and chunk handlers run a little later, nearest first (`squareDefer`, which covers Let Me Drive!'s smoothing; its GC shield is covered by `luaGcNoop`, and its speed limit, zoom cap and handler shedding are not covered)
-- Memory: texture release, persistent vertex buffers, steady VRAM uploads
-- Boot and loading: mod options loading
+Every part below is on by default and has one switch. Switching a part off puts that whole area back to the game's own behaviour. A part may also offer a few choices where you can see or hear a difference (at most three per part). If one feature inside a part fails, it switches itself off and the rest of the part keeps running.
+
+**Rendering**
+
+- **Frame pacing:** an even frame clock, VRR and vsync handling, input read as late as possible, smooth driving look, camera and zoom easing.
+- **Lighting:** light lookups done once per frame, light switches, lighting thread rate, lighting reads spread over cores.
+- **Chunk textures:** chunk texture baking and its scheduler, glass and translucent tiles, a bake budget that follows the GPU's load.
+- **Cutaways, roofs and trees:** the cutaway walk, roof hiding, the buildings-in-front scan, tree cutaway and tree redraws, wind sway detail.
+- **Weather:** rain splashes and rain tiles, the weather mask, puddles, fog.
+- **GPU work:** fewer GPU state changes, batched texture atlases, persistent vertex buffers, steady texture uploads and mipmaps, shader warm-up.
+- **Characters on screen:** animation and skinning work spread over cores, distant and idle zombie animations skipped, model and body caches, the zombie model add budget.
+- **Line of sight:** player and zombie sight checks, occlusion counts, the visibility polygon.
+
+**Simulation**
+
+- **Zombies, animals and vehicles:** level of detail for distant entities, entity updates spread over cores, spawns spread over time, idle vehicle animations skipped.
+- **Faster lookups:** the game's repeated questions (items, body parts, enums, properties, action conditions) answered from a cache.
+- **World streaming:** chunk loading and saving, the chunk handoff while driving, other mods' square and chunk handlers run a little later, nearest first (`squareDefer`, which covers Let Me Drive!'s smoothing; its GC shield is covered by the Lua engine part, and its speed limit, zoom cap and handler shedding are not covered).
+- **Sound:** ambience and zombie sound updates, world-sound cleanup, hearing, the audio limiter, the FMOD slot-exhaustion crash.
+
+**Lua**
+
+- **Lua budget:** a per-frame time budget for mods' Lua, with its own rules file and its own switches (see [SETTINGS.md](SETTINGS.md)).
+- **Lua engine:** a faster Lua interpreter: patterns, event dispatch, Java calls and conversions, table and string handling.
+- **Logs and file writes:** throttled mod file writes, log de-duplication, repeated errors shown once.
+
+**Interface**
+
+- **UI and map:** windows that did not change are drawn from a recorded draw list (tooltips always run live), text width and tooltip caches, faster map streets and visited areas, mod options.
+
+**Loading**
+
+- **Start-up settings:** JIT and class-cache tuning, garbage collector settings applied at launch.
+- **Load from cache:** boot and load work kept on disk between starts (file lists, model and texture paths, compressed textures, shaders).
+- **Load in parallel:** mods, scripts, tile packs, animations and models read and prepared on several cores.
+- **Faster file reading:** faster decoders for scripts, maps, depth maps, PNGs and textures, with texture compression.
+- **Start screens:** shorter logo and loading screens, no click-to-start.
+
+**System**
+
+- **CPU and GPU power:** game threads kept on the right cores, the GPU kept at a steady clock.
+- **Memory:** memory pools and the heap adjusted to the game's use.
+
+**Server**
+
+- **Server and network:** a faster dedicated server and smoother remote vehicles.
+
+**Shared building blocks**
+
+Parts do not repeat each other's work: they share one per-frame time budget, one idle-time queue, one worker pool, one "nearest player" answer per object per frame, one copy of the GPU state, one cache folder and one picture-quality governor. The governor has one choice of its own: whether it may lower picture quality to hold the frame rate.
+
+**Always on (no switch)**
+
+- **Bug fixes:** crash guards (missing models, door toggles, container sends, chat icons, Lua pools, dropped items), the glove box, zombies facing nowhere, blood fade, flies, electricity levels.
+- **Zombie visibility:** the player's vision cone is no longer misleading. Butter Smooth Frames does this itself; the Zombie Visibility Fix mod is not needed, and when it is enabled too, its work is done once, not twice.
+- **Patches for other mods:** they turn on by themselves when their mod is enabled and stay off when it is not. See [mods that get optimizations](#mods-that-get-optimizations).
 
 Every setting is listed in [SETTINGS.md](SETTINGS.md).
 
@@ -60,7 +104,7 @@ If Butter Smooth Frames patches your mod or - god forbid - contains your code - 
 
 - **Loading.** Butter Smooth Frames is a ZombieBuddy preload mod: a Java jar whose patches are applied to the game's classes in memory at start. No game code is copied, modified on disk or decompiled into the jar.
 - **Patches.** Each feature is a small patch on one game method or a few. It either skips work whose result cannot have changed, does the same work with fewer calls, or spreads work over frames under a time budget. A feature that changes output is documented as such in [Settings](#settings).
-- **Switches.** Every feature has a key in `~/Zomboid/PZButter.properties`, read once at start, and a page in Options > Mods. A feature that is off leaves the game's own behaviour in place.
+- **Switches.** Each part has one key in `~/Zomboid/PZButter.properties`, read once at start, and a switch in Options > Mods. A part that is off leaves the game's own behaviour in place.
 - **Lua.** Mod Lua is timed per function. A Lua time budget (`LuaBudget`) can throttle callers that overrun, a retained-UI layer redraws windows from a recorded draw list when nothing they read has changed, and mod file writes can be batched.
 - **Frames.** Frame work is measured every frame (`frames.out`), so a change is judged on frame-time percentiles from a scripted run, not on how the game feels.
 - **Checks.** Each feature must pass the self-tests (`./build.sh`) and an A/B run in the game before it is switched on by default.
@@ -90,7 +134,7 @@ This builds the mod, runs the self-tests, and copies the mod to `~/Zomboid/mods/
 
 ## Settings
 
-The settings file has the master switch `enabled`, one switch per group (`renderFeatures`, `luaFeatures`, ...; `false` puts the whole group back to the game's own behaviour), the trade-offs you may want to pick one by one, and one `overrides` line for everything else (`+id`, `-id`, `id=value`). Every setting, its default and what it changes is listed in [SETTINGS.md](SETTINGS.md). The notes below apply to all of them.
+The settings file has the master switch `enabled`, one switch per part (see [What it covers](#what-it-covers); `false` puts that part back to the game's own behaviour), the few choices each part offers, and one `overrides` line for everything else (`+id`, `-id`, `id=value`), including the switch for each patch of another mod. Every setting, its default and what it changes is listed in [SETTINGS.md](SETTINGS.md). The notes below apply to all of them.
 
 > [!CAUTION]
 > **Read before using `wovenJar` or `aotUnsigned` (both off by default).**

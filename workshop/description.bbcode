@@ -3,7 +3,7 @@
 [img]HEADER_IMAGE_URL[/img]
 
 [h1]PZ Butter[/h1]
-PZ Butter makes Project Zomboid Build 42 run smoother. It is one mod that covers the work of many performance mods: sound, lighting, wall cutaways, weather, zombie updates, vehicles, UI redraws, texture memory and loading. It works out of the box: subscribe, enable, play. Every feature has a switch in Options > Mods, and anything you switch off runs the way the game normally does.
+PZ Butter makes Project Zomboid Build 42 run smoother. It is one mod that covers the work of many performance mods: sound, lighting, wall cutaways, weather, zombie updates, vehicles, UI redraws, texture memory and loading. It works out of the box: subscribe, enable, play. Its features come in about two dozen groups, and each group has one switch in Options > Mods. Anything you switch off runs the way the game normally does.
 
 [h2]How does it compare?[/h2]
 [table]
@@ -18,20 +18,52 @@ PZ Butter makes Project Zomboid Build 42 run smoother. It is one mod that covers
 [i]Test machine: Intel Core i7-8700K (6 cores, 12 threads) at 3.7 GHz, NVIDIA GeForce RTX 3080, 16 GB RAM, Fedora Linux, Project Zomboid Build 42.21, vanilla game with no other mods. Three runs per setting, median shown.[/i]
 
 [h2]What does it address?[/h2]
+Everything below is on by default. Each line is one switch.
+
+[b]Picture[/b]
 [list]
-[*] Sound: ambience and zombie sound updates, world-sound cleanup, hearing, audio limiter, FMOD slot-exhaustion crash
-[*] Lighting: light lookups, light switches, lighting thread rate, rebake budgets
-[*] Walls, roofs and cutaways: cutaway walk, occlusion grid, roof flicker, buildings-in-front scan
-[*] Weather: rain splashes, weather mask, puddles, fog
-[*] Trees, chunks and glass: tree cutaway, chunk texture baking and its scheduler, translucent tiles
-[*] Zombies: model add budget, simulation level of detail, line of sight, culling sort, facing fix
-[*] Vehicles and driving: idle animation skip, chunk handoff, smooth driving look, glove box fix
-[*] Frame pacing: frame clock smoothing, input latency, zoom ease
-[*] UI: windows that did not change are drawn from a recorded draw list, tooltips always run live
-[*] Lua: a per-frame Lua time budget, throttled mod file writes, log de-duplication
-[*] Memory: texture release, persistent vertex buffers, steady VRAM uploads
-[*] Boot and loading: mod options loading
+[*] Frame pacing: even frames, less input lag, smooth camera and zoom
+[*] Lighting
+[*] Chunk textures, glass and see-through tiles
+[*] Cutaways, roofs and trees
+[*] Weather: rain, puddles, fog
+[*] GPU work: fewer wasted graphics calls, steady texture uploads
+[*] Characters on screen: zombie and player animations, distant zombies drawn cheaper
+[*] Line of sight
 [/list]
+
+[b]World[/b]
+[list]
+[*] Zombies, animals and vehicles: far-away things update less often, the rest spread over your CPU cores
+[*] Faster lookups for things the game asks again and again
+[*] World loading while you walk and drive
+[*] Sound
+[/list]
+
+[b]Mods and Lua[/b]
+[list]
+[*] Lua budget: other mods' scripts get a time budget per frame
+[*] A faster Lua engine
+[*] Fewer log and file writes
+[/list]
+
+[b]Menus, loading and system[/b]
+[list]
+[*] UI and map: windows that did not change are not redrawn
+[*] Faster game start: start-up settings, a load cache, loading on several cores, faster file reading, shorter start screens
+[*] CPU and GPU power
+[*] Memory
+[*] Dedicated servers
+[/list]
+
+[b]Always on, no switch[/b]
+[list]
+[*] Bug fixes for crashes and small game bugs
+[*] Zombie visibility: your vision cone no longer lies about what you can see. Built in: you don't need the Zombie Visibility Fix mod.
+[*] Speedups for other mods: they switch on by themselves when you have that mod enabled
+[/list]
+
+One more choice: whether PZ Butter may lower picture quality a little to hold your frame rate.
 
 What it doesn't cover: JVM flags.
 
