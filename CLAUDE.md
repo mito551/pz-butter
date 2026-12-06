@@ -1,5 +1,5 @@
 <!-- claude-reflect: learned rules (saved from the band; edit freely) -->
-Project history, decisions and open questions up to 2026-11-07: read `~/Projects/coding/pz-butter-docs-archive/MAP.md` first (moved out of `docs/` 2026-12-05). Finished docs from before 2026-11-08 live in `~/Projects/coding/pz-butter-docs-archive/` (same relative paths; `.superpowers/sdd/` → `sdd/`).
+Where code lives and what connects to what: the floorplan map (`floorplan/` in the main checkout `~/Projects/coding/pz-butter`; query commands in its `CLAUDE.local.md`). Open work: `docs/TODO.md`. Old history and decisions up to 2026-11-07 only: `~/Projects/coding/pz-butter-docs-archive/MAP.md` (archived 2026-12-05, not kept current), next to the finished docs from before 2026-11-08 (same relative paths; `.superpowers/sdd/` → `sdd/`).
 
 ## Learned rules
 - Implement features only from SPEC.md and the game's bytecode; never read or copy pzopt source code (clean-room requirement).
@@ -13,8 +13,18 @@ Project history, decisions and open questions up to 2026-11-07: read `~/Projects
 - Develop on the pz-42.22 branch, then carry changes to the 42.21 branch excluding 42.22-only changes; ship one version compatible with both.
 - Do not add tickboxes for mod patches; they load automatically when their mod is detected and stay inactive if the mod is absent.
 - Ship a fix as a separate mod whenever possible; edit the target mod in place only when a separate mod cannot work.
-- ABSOLUTELY check off things that were done in TODO.md and add open points to it that are absent
+- ABSOLUTELY check off things that were done in the to-do list and add open points to it that are absent. The list is the hub `docs/TODO.md` plus `docs/todo/*.txt`; follow the hub's routing rules, never start anything under its Parked section, and do not start a `code.txt` task before its `pre:` items are met.
 - Before using the Edit or Write tools on a file, re-read the file and estimate whether the change could damage it.
+- `animFolderMissing looks 13 % better on step_ms, but loading is 8.8 % slower and booting 2.7 % slower.` - perfect candadidate to let the user choose which they would prefer
+- Refer to mods that patch other mods as 'mod patches', 'mod optimizers', or 'mod speedups', never as 'fix-mods'.
+- If beating hits limits a pre-load zb module can't solve, aim for parity; if stuck, have a haiku subagent read the code and guide you.
+- Write plan files as implementation instructions for a weaker model agent, not as audit reports for mod authors.
+- When implementing a task, first locate the source plan document it comes from and use it to decide how and where to implement it.
+- Use the Serena tools for navigating and editing Java code in this repository.
+- Run builds when they will not interfere with currently running tests; do not stop building just because other work is in progress.
+- Do not list or mention shelved mods in user-facing documentation at all.
+- Do not start any build while a test run is in progress.
+- Refine no-gain mod patches or features until they gain speed or proof shows none is possible; drop only if no inspiration mod does better.
 <!-- end claude-reflect -->
 
 ## Low-probability variants (hot path)
@@ -89,3 +99,19 @@ Truncated results state their recovery path in their own output. Re-run a
 command as `rtk bypass <cmd>` only when its result is unusable: empty when
 output was clearly expected, contradicting its exit code, or garbled.
 <!-- /rtk-instructions -->
+
+<!-- agenttrail -->
+## agenttrail plan convention
+Maintain PLAN.md as the living plan. It is read by the project OWNER, not by you — write it for them.
+- nodes are COMPONENTS of the system being built (`## Plain-language name {#id}`), not phases or sprints; keep the map at 5-9 components regardless of repo size — grow tasks, not cards, and split a component only when one agent could no longer own it for a session
+- naming rule: titles are verb-led, plain-language, and CONCRETE — the owner can tell when it is done ("Read alerts out loud", "Watch the repo"). Never engineer-speak ("fs watcher + activity signal") and never vague vibes ("Decide what matters"); put the engineer phrasing on a `tech:` line under the heading
+- tasks inside a component: `- [ ] Plain outcome {#id}`, optional indented `tech:` line beneath; mark a task `[~]` BEFORE you start it and save PLAN.md immediately — this drives the live in-progress view; flip it to `[x]` the moment it completes, `[!]` if stuck (clear once unblocked). Never batch plan updates for the end of the session
+- when you mark a task `[~]`, add an indented `by: <your name>` line under it (claude, codex, cursor, …) and leave it there when done — it is the record of who did what
+- edges under a component heading: `needs: [id, id]` = must come after those components; `links: [id, id]` = interconnected with / talks to
+- `files: [src/audio/**, config.py]` under a component declares which paths it owns — keep it current; it is how the live view knows which component you are really working in, including when you revisit finished work
+- `{#id}`s are stable — never rename, only add or remove nodes
+- if a component's job is storing or distilling KNOWLEDGE (a vault, research notes, learnings) rather than producing the product itself, add an indented `kind: knowledge` line under its heading — the map renders it as a knowledge organ. If a component is a HUMAN step (a person must act — review, approve, post by hand), mark it `kind: human` instead — it renders dashed in its own color so the owner can spot where they enter the loop. A component whose output is an operable artifact (a local console, dashboard, generated page) may add an indented `url:` line — the card becomes clickable and opens it; omit kind:/url: for everything else
+- open tasks carry an indented `from:` line naming their provenance — `from: agent` when YOU are declaring it as your own imminent build intent (the owner corrects these on sight if wrong), `from: roadmap` when it comes from planning documents (durable intent, backloggable); omit when neither
+- new work NEVER creates a component by default: it lands as your session todos plus tasks under the component whose files it touches. Add a NEW component only when the system grows a durable new part. Durable is not a prediction — test it NOW: something else already depends on it (load-bearing), deleting it would change what the product does, you can name a plausible second task for it, and it owns files no component claims. Record the addition under `## decisions`. Time corrects mistakes cheaply: merge a card back into its neighbor if no second change ever comes; promote a task to a card when work keeps clustering in files its siblings never touch. Remove a component only when that part is deleted from the product
+- before ending a session, graduate your plan-worthy completed todos into PLAN.md as `[x]` tasks (with `by:`) — housekeeping todos stay out of the plan
+- record any plan-affecting decision under `## decisions` BEFORE implementing it
