@@ -178,8 +178,8 @@ final class RainInstanced {
         pendingDrawer = null;
         RainTiles.Cells c = pendingCells;
         pendingCells = null;
-        int prevProg = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM), prevVao = GL11.glGetInteger(0x85B5), prevArr = GL11.glGetInteger(GL15.GL_ARRAY_BUFFER_BINDING),
-            prevTex = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D), lastTex = zombie.core.textures.Texture.lastTextureID;
+        int prevProg = GlShadow.readProgram(), prevVao = GL11.glGetInteger(0x85B5), prevArr = GlShadow.readArrayBuffer(),
+            prevTex = GlShadow.readTexture2dActive(), lastTex = zombie.core.textures.Texture.lastTextureID;
         boolean depth = GL11.glIsEnabled(GL11.GL_DEPTH_TEST);
         try {
             int quads = 0;

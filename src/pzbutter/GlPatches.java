@@ -65,17 +65,18 @@ public final class GlPatches {
 
     @Guarded("GlCounts.guard")
     public static void onUniformF(int loc, float a, float b, float c, float d, int n) {
-        if (Threads.render()) GlShadow.uniform(loc, a, b, c, d, n);
+        if (GlShadow.uniforms && Threads.render()) GlShadow.uniform(loc, a, b, c, d, n);
     }
 
     @Guarded("GlCounts.guard")
     public static void onUniformI(int loc, int a, int b, int c, int d, int n) {
-        if (Threads.render()) GlShadow.uniformI(loc, a, b, c, d, n);
+        if (GlShadow.uniforms && Threads.render()) GlShadow.uniformI(loc, a, b, c, d, n);
     }
 
     @Guarded("GlCounts.guard")
     public static void onDeleteBuffer(int id) {
         GlBuffers.deleted(id);
+        if (Threads.render()) GlShadow.bufferDeleted(id);
     }
 
     /** A program link or a context reset: every shadowed value is unknown until set again. Render thread. */

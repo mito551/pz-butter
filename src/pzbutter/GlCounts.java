@@ -55,7 +55,13 @@ public final class GlCounts {
 
     private GlCounts() {}
 
-    static void init() { guard.arm(); if (Settings.flag("gpuPstateCtx") && Settings.flag("gpuPstateFeed")) guard.on = true; }   // gpuPstateFeed reads the counts
+    static void init() {
+        guard.arm();
+        GlShadow.uniforms = guard.on;
+        if (Settings.flag("gpuPstateCtx") && Settings.flag("gpuPstateFeed")) guard.on = true;   // gpuPstateFeed reads the counts
+        if (Settings.flag("fogPass") || Settings.flag("rainTilesInstanced")) guard.on = true;   // their readbacks come from the shadow (Plan 39 C7)
+        GlShadow.check = Settings.flag("devGlStateCheck");
+    }
 
     /** Render thread, at swap end: publishes the deltas since the last swap and the totals. One 2 x N long allocation per frame. */
     static void swap() {

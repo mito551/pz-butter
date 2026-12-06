@@ -129,6 +129,7 @@ FrameFeedTest.run();
         PlayerLosTest.run();
         SkinPreTest.run();
         FrameBatchTest.run();
+        GlShadowTest.run();
         SepBatchTest.run();
         PostBatchTest.run();
         RewriteChainTest.run();

@@ -153,24 +153,24 @@ public final class FogPass {
 
         static boolean draw(zombie.iso.weather.fog.ImprovedFogDrawer d, ByteBuffer rb, int noiseId) {
             int[] vp = new int[4];
-            org.lwjgl.opengl.GL11.glGetIntegerv(org.lwjgl.opengl.GL11.GL_VIEWPORT, vp);
+            GlShadow.readViewport(vp);
             int w = vp[2], h = vp[3];
             if (w <= 0 || h <= 0) return false;
-            int src = org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL30.GL_DRAW_FRAMEBUFFER_BINDING);
+            int src = GlShadow.readDrawFbo();
             saveFbo = src;
-            int srcRead = org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL30.GL_READ_FRAMEBUFFER_BINDING);
+            int srcRead = GlShadow.readReadFbo();
             int pct = scalePct;
             int sw = scaled(w, pct), sh = scaled(h, pct);
             boolean reduce = sw != w || sh != h;
             int n = rb.limit() / RECORD_BYTES;
             if (n <= 0) return true;
 
-            int prevProg = org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL20.GL_CURRENT_PROGRAM);
+            int prevProg = GlShadow.readProgram();
             int prevVao = org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL30.GL_VERTEX_ARRAY_BINDING);
-            int prevArray = org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL15.GL_ARRAY_BUFFER_BINDING);
-            int prevActive = org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL13.GL_ACTIVE_TEXTURE);
+            int prevArray = GlShadow.readArrayBuffer();
+            int prevActive = GlShadow.readActiveTexture();
             int[] prevTex = new int[3];
-            for (int u = 0; u < 3; u++) { org.lwjgl.opengl.GL13.glActiveTexture(org.lwjgl.opengl.GL13.GL_TEXTURE0 + u); prevTex[u] = org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL11.GL_TEXTURE_BINDING_2D); }
+            for (int u = 0; u < 3; u++) { org.lwjgl.opengl.GL13.glActiveTexture(org.lwjgl.opengl.GL13.GL_TEXTURE0 + u); prevTex[u] = GlShadow.readTexture2d(org.lwjgl.opengl.GL13.GL_TEXTURE0 + u - 0x84C0); }
             boolean wasBlend = org.lwjgl.opengl.GL11.glIsEnabled(org.lwjgl.opengl.GL11.GL_BLEND), wasDepth = org.lwjgl.opengl.GL11.glIsEnabled(org.lwjgl.opengl.GL11.GL_DEPTH_TEST);
             boolean wasMask = org.lwjgl.opengl.GL11.glGetBoolean(org.lwjgl.opengl.GL11.GL_DEPTH_WRITEMASK);
             int wasFunc = org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL11.GL_DEPTH_FUNC);
@@ -469,6 +469,7 @@ public final class FogPass {
         private static void freeTargets() {
             for (int t : new int[] {fogTex, copyTex, reducedTex}) if (t != 0) org.lwjgl.opengl.GL11.glDeleteTextures(t);
             for (int f : new int[] {fogFbo, copyFbo, reducedFbo, mergeFbo}) if (f != 0) org.lwjgl.opengl.GL30.glDeleteFramebuffers(f);
+            GlShadow.invalidate();   // a deleted name may have been bound: its binding is gone
             fogTex = copyTex = reducedTex = fogFbo = copyFbo = reducedFbo = mergeFbo = 0;
         }
 
