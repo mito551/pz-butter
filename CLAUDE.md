@@ -1,5 +1,5 @@
 <!-- claude-reflect: learned rules (saved from the band; edit freely) -->
-Project history, decisions and open questions up to 2026-11-07: read `docs/MAP.md` first. Finished docs from before 2026-11-08 live in `~/Projects/coding/pz-butter-docs-archive/` (same relative paths; `.superpowers/sdd/` → `sdd/`).
+Project history, decisions and open questions up to 2026-11-07: read `~/Projects/coding/pz-butter-docs-archive/MAP.md` first (moved out of `docs/` 2026-12-05). Finished docs from before 2026-11-08 live in `~/Projects/coding/pz-butter-docs-archive/` (same relative paths; `.superpowers/sdd/` → `sdd/`).
 
 ## Learned rules
 - Implement features only from SPEC.md and the game's bytecode; never read or copy pzopt source code (clean-room requirement).
