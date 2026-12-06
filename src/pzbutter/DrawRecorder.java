@@ -152,6 +152,8 @@ public final class DrawRecorder {
     // ---- devBakeRecordCheck ----
 
     static long checkedDraws, mismatches;
+    private static final int EXPLAIN_MAX = 8;   // how many differences get a log line each
+    private static int explained;
 
     /**
      * Runs the units serially on this thread, once straight into state and once recorded then spliced in the same order, and
@@ -184,8 +186,20 @@ public final class DrawRecorder {
         splice(st, order);
         int got = st.numSprites - start;
         int bad = got == n ? 0 : 1;
-        for (int i = 0; i < Math.min(n, got); i++)
-            if (!Arrays.deepEquals(stock.get(i), snapshot(st.sprite[start + i], st.style[start + i]))) bad++;
+        if (got != n && explained < EXPLAIN_MAX) { explained++; Log.say("devBakeRecordCheck: draw count differs, straight " + n + " recorded " + got); }
+        for (int i = 0; i < Math.min(n, got); i++) {
+            Object[] a = stock.get(i), b = snapshot(st.sprite[start + i], st.style[start + i]);
+            if (Arrays.deepEquals(a, b)) continue;
+            bad++;
+            if (explained < EXPLAIN_MAX) {
+                explained++;
+                for (int k = 0; k < a.length; k++)
+                    if (!java.util.Objects.deepEquals(a[k], b[k])) {
+                        Log.say("devBakeRecordCheck: draw " + i + " differs in " + (k < FIELDS.size() ? FIELDS.get(k).getName() : "style") + ": straight " + a[k] + " recorded " + b[k]);
+                        break;
+                    }
+            }
+        }
         // the straight run's draws are the ones the game keeps
         for (int i = 0; i < n; i++) { st.numSprites = start + i; st.CheckSpriteSlots(); st.sprite[start + i] = keep[i]; st.style[start + i] = keepStyle[i]; }
         st.numSprites = start + n;
