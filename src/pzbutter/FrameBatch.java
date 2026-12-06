@@ -47,25 +47,35 @@ final class FrameBatch {
     private static final int STRIDE = 8;                        // longs per slot: [range lo<<32|hi, done count, padding]
 
     private static final class Batch {
-        final int n, slots;
-        final IntConsumer task;
+        int n;
+        final int slots;
+        IntConsumer task;
         final java.util.concurrent.atomic.AtomicLongArray a;
         final java.util.concurrent.atomic.AtomicInteger ticket = new java.util.concurrent.atomic.AtomicInteger();
         final java.util.concurrent.atomic.AtomicReference<Throwable> err = new java.util.concurrent.atomic.AtomicReference<>();
         final java.util.concurrent.atomic.AtomicLong supp = new java.util.concurrent.atomic.AtomicLong();
         /** animatorPipeline: workers take indices in queue order from one counter and flag each as it ends; the caller takes none. */
-        final boolean ordered;
+        boolean ordered;
         final java.util.concurrent.atomic.AtomicInteger next = new java.util.concurrent.atomic.AtomicInteger();
-        final java.util.concurrent.atomic.AtomicIntegerArray doneFlags;
+        java.util.concurrent.atomic.AtomicIntegerArray doneFlags;
 
-        Batch(int n, int width, IntConsumer task) { this(n, width, task, false); }
-
-        Batch(int n, int width, IntConsumer task, boolean ordered) {
-            this.n = n; this.slots = width; this.task = task; this.ordered = ordered;
-            doneFlags = ordered ? new java.util.concurrent.atomic.AtomicIntegerArray(n) : null;
+        /** One per pool (audit N-06): the pool runs one batch at a time ({@code busy}), so {@link #reset} reuses it. */
+        Batch(int width) {
+            slots = width;
             a = new java.util.concurrent.atomic.AtomicLongArray(width * STRIDE);
-            if (ordered) return;
-            int w = width - 1, per = n / w, rem = n % w, lo = 0;
+        }
+
+        /** Game thread, before the semaphore release that wakes the workers (that release publishes every field). */
+        void reset(int n, IntConsumer task, boolean ordered) {
+            this.n = n; this.task = task; this.ordered = ordered;
+            for (int i = 0; i < a.length(); i++) a.set(i, 0);
+            ticket.set(0); err.set(null); supp.set(0); next.set(0);
+            if (ordered) {
+                if (doneFlags == null || doneFlags.length() < n) doneFlags = new java.util.concurrent.atomic.AtomicIntegerArray(Math.max(n, 64));
+                else for (int i = 0; i < n; i++) doneFlags.set(i, 0);
+                return;
+            }
+            int w = slots - 1, per = n / w, rem = n % w, lo = 0;
             for (int s = 1; s <= w; s++) {                      // slot 0 is the caller: it owns no range
                 int hi = lo + per + (s <= rem ? 1 : 0);
                 a.set(s * STRIDE, (long) lo << 32 | hi);
@@ -137,6 +147,7 @@ final class FrameBatch {
     private static final java.util.concurrent.atomic.AtomicBoolean busy = new java.util.concurrent.atomic.AtomicBoolean();
     private static Thread[] pool;
     private static volatile boolean stopping;
+    private static Batch shared;                                // made with the pool
     private static Batch cur;                                   // plain: ordered by the semaphore's release/acquire
 
     private static void workerLoop() {
@@ -171,8 +182,29 @@ final class FrameBatch {
             guard.fail(t);
             return;
         }
+        shared = new Batch(ts.length + 1);
         pool = ts;
         guard.on = true;
+    }
+
+    /**
+     * What the chunked per-bucket batches share (ActionBatch, PostBatch, SepBatch): one per-thread context and the chunk loop.
+     * Counters and status lines stay in each class (their text is pinned by tests).
+     */
+    static final class Phase<C> {
+        private final ThreadLocal<C> ctx;
+        Phase(java.util.function.Supplier<C> make) { ctx = ThreadLocal.withInitial(make); }
+
+        /** This thread's context. */
+        C ctx() { return ctx.get(); }
+
+        /** {@code item.accept(ctx, i)} once for each i in [0, n), in chunks of {@code chunk} per pool task; first Throwable rethrown as {@link #run}. */
+        void runChunked(int n, int chunk, java.util.function.ObjIntConsumer<C> item) {
+            run((n + chunk - 1) / chunk, t -> {
+                C c = ctx.get();
+                for (int i = t * chunk, to = Math.min(n, i + chunk); i < to; i++) item.accept(c, i);
+            });
+        }
     }
 
     static int width() { Thread[] p = pool; return p == null ? 1 : p.length + 1; }
@@ -182,7 +214,8 @@ final class FrameBatch {
         if (n < 2 || p == null || !busy.compareAndSet(false, true)) { inline(n, task); return; }
         Throwable first;
         try {
-            Batch b = new Batch(n, p.length + 1, task);
+            Batch b = shared;
+            b.reset(n, task, false);
             cur = b;
             wake.release(p.length);
             b.work(0);
@@ -223,7 +256,8 @@ final class FrameBatch {
     static Pipe startPipe(int n, IntConsumer task) {
         Thread[] p = pool;
         if (n < 1 || p == null || !busy.compareAndSet(false, true)) return null;
-        Batch b = new Batch(n, p.length + 1, task, true);
+        Batch b = shared;
+        b.reset(n, task, true);
         cur = b;
         wake.release(p.length);
         return new Pipe(b);

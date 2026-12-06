@@ -33,11 +33,11 @@ public final class PostBatch {
     public static final RuntimeException BAIL = new Bail();
 
     private static final class Ctx { boolean in; zombie.iso.Vector2 tempo = new zombie.iso.Vector2(); org.joml.Vector2f collide; }
-    private static final ThreadLocal<Ctx> CTX = ThreadLocal.withInitial(Ctx::new);
+    private static final FrameBatch.Phase<Ctx> PHASE = new FrameBatch.Phase<>(Ctx::new);
 
     /** Called by the rewritten movement code before a shared-state call; a no-op anywhere but inside a batch task. */
     public static void hazard() {
-        if (!CTX.get().in) return;
+        if (!PHASE.ctx().in) return;
         if (sampled.get() < SAMPLES) {
             try {
                 StackWalker.getInstance().walk(frames -> frames.skip(1).findFirst())
@@ -56,7 +56,7 @@ public final class PostBatch {
 
     /** In place of the shared static vector that takes the collision result. */
     public static org.joml.Vector2f collideOut() {
-        Ctx c = CTX.get();
+        Ctx c = PHASE.ctx();
         return c.collide != null ? c.collide : (c.collide = new org.joml.Vector2f());
     }
 
@@ -89,9 +89,9 @@ public final class PostBatch {
     static void resetWhyForTest() { sampled.set(0); reasons.clear(); }
 
     /** A batch task of another feature (ActionBatch) marks its thread so that hazard() bails there too. */
-    static void enterTask() { CTX.get().in = true; }
-    static void leaveTask() { CTX.get().in = false; }
-    static boolean inTask() { return CTX.get().in; }
+    static void enterTask() { PHASE.ctx().in = true; }
+    static void leaveTask() { PHASE.ctx().in = false; }
+    static boolean inTask() { return PHASE.ctx().in; }
 
     private static final VarHandle MOD = Game.field(zombie.MovingObjectUpdateSchedulerUpdateBucket.class, "frameMod", int.class);
 
@@ -116,7 +116,7 @@ public final class PostBatch {
 
     /** The movement code's scratch vector: one per thread inside a batch task, the game's own static everywhere else. */
     public static zombie.iso.Vector2 tempo() {
-        Ctx c = CTX.get();
+        Ctx c = PHASE.ctx();
         return c.in || STOCK_TEMPO == null ? c.tempo : (zombie.iso.Vector2) STOCK_TEMPO.get();
     }
 
@@ -201,27 +201,22 @@ public final class PostBatch {
         nz = n;
         final Object[] z = zs;
         final byte[] st = state;
-        int tasks = (n + chunk - 1) / chunk;
         try { setMultiplier(mod); } catch (Throwable ignore) { }   // not under test: GameTime is the game's
         try {
-        FrameBatch.run(tasks, t -> {
-            int to = Math.min(n, (t + 1) * chunk);
-            Ctx c = CTX.get();
-            for (int i = t * chunk; i < to; i++) {
-                a.save(z[i], 0, i);
-                c.in = true;
-                try {
-                    a.move(z[i]);
-                    if (dev) a.save(z[i], 1, i);
-                    st[i] = DONE;
-                } catch (Bail b) {
-                    a.restore(z[i], 0, i);
-                    st[i] = BAILED;
-                } catch (Throwable e) {
-                    a.restore(z[i], 0, i);
-                    st[i] = FAILED;
-                } finally { c.in = false; }
-            }
+        PHASE.runChunked(n, chunk, (c, i) -> {
+            a.save(z[i], 0, i);
+            c.in = true;
+            try {
+                a.move(z[i]);
+                if (dev) a.save(z[i], 1, i);
+                st[i] = DONE;
+            } catch (Bail b) {
+                a.restore(z[i], 0, i);
+                st[i] = BAILED;
+            } catch (Throwable e) {
+                a.restore(z[i], 0, i);
+                st[i] = FAILED;
+            } finally { c.in = false; }
         });
         } finally { try { setMultiplier(1.0f); } catch (Throwable ignore) { } }
         int size = Integer.highestOneBit(Math.max(8, n) * 2 - 1) << 1;

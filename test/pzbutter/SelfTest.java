@@ -128,6 +128,7 @@ FrameFeedTest.run();
         PipeTest.run();
         PlayerLosTest.run();
         SkinPreTest.run();
+        FrameBatchTest.run();
         SepBatchTest.run();
         PostBatchTest.run();
         RewriteChainTest.run();

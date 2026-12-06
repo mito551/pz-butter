@@ -38,7 +38,7 @@ public final class SepBatch {
     private static boolean[] bail = new boolean[256];
     private static Object[] flat = new Object[1024];
     private static int mask, used, nz;
-    private static final ThreadLocal<ArrayList<Object>> tmp = ThreadLocal.withInitial(ArrayList::new);
+    private static final FrameBatch.Phase<ArrayList<Object>> PHASE = new FrameBatch.Phase<>(ArrayList::new);
 
     static void init() {
         boolean wanted = Settings.enabled && Settings.flag("separateParallel");
@@ -103,20 +103,15 @@ public final class SepBatch {
         @SuppressWarnings("unchecked") List<Object>[] out = new List[n];
         final Object[] z = zs;
         final boolean[] b = bail;
-        int tasks = (n + chunk - 1) / chunk;
         try {
-            FrameBatch.run(tasks, t -> {
-                int to = Math.min(n, (t + 1) * chunk);
-                ArrayList<Object> l = tmp.get();
-                for (int i = t * chunk; i < to; i++) {
-                    l.clear();
-                    boolean ok = k.scan(z[i], l);
-                    b[i] = !ok;
-                    out[i] = ok && !l.isEmpty() ? new ArrayList<>(l) : null;
-                }
+            PHASE.runChunked(n, chunk, (l, i) -> {
+                l.clear();
+                boolean ok = k.scan(z[i], l);
+                b[i] = !ok;
+                out[i] = ok && !l.isEmpty() ? new ArrayList<>(l) : null;
             });
         } finally {
-            tmp.get().clear();
+            PHASE.ctx().clear();
         }
         int size = Integer.highestOneBit(Math.max(8, n) * 2 - 1) << 1;
         if (keys.length < size) { keys = new Object[size]; vals = new int[size]; } else Arrays.fill(keys, 0, size, null);

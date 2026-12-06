@@ -51,7 +51,7 @@ public final class ActionBatch {
 
     /** The animator task's own state (per thread). */
     private static final class AnimCtx { boolean on; ArrayList<Object[]> events; }
-    private static final ThreadLocal<AnimCtx> ANIM = ThreadLocal.withInitial(AnimCtx::new);
+    private static final FrameBatch.Phase<AnimCtx> ANIM = new FrameBatch.Phase<>(AnimCtx::new);
     /** A task read an impure callback that has no snapshot. */
     static final class AnimFail extends RuntimeException { AnimFail(String key) { super("impure callback read on an animator task: " + key); } }
     static boolean dev;
@@ -230,21 +230,17 @@ public final class ActionBatch {
             Arrays.fill(state, 0, count, (byte) 0);
             final Object[] c = cs;
             final byte[] st = state;
-            int tasks = (count + chunk - 1) / chunk;
-            FrameBatch.run(tasks, t -> {
-                int to = Math.min(count, (t + 1) * chunk);
-                for (int i = t * chunk; i < to; i++) {
-                    PostBatch.enterTask();
-                    try {
-                        a.eval(c[i]);
-                        if (dev) a.keep(c[i], i);
-                        st[i] = OK;
-                    } catch (PostBatch.Bail b) {
-                        st[i] = BAILED;
-                    } catch (Throwable e) {
-                        st[i] = FAILED;
-                    } finally { PostBatch.leaveTask(); }
-                }
+            ANIM.runChunked(count, chunk, (x, i) -> {
+                PostBatch.enterTask();
+                try {
+                    a.eval(c[i]);
+                    if (dev) a.keep(c[i], i);
+                    st[i] = OK;
+                } catch (PostBatch.Bail b) {
+                    st[i] = BAILED;
+                } catch (Throwable e) {
+                    st[i] = FAILED;
+                } finally { PostBatch.leaveTask(); }
             });
             ran = true;
         } catch (Throwable t) {
@@ -330,7 +326,7 @@ public final class ActionBatch {
             final int total = nw;
             final java.util.function.IntConsumer body = k -> {
                 int i = work[k];
-                AnimCtx c = ANIM.get();
+                AnimCtx c = ANIM.ctx();
                 c.on = true;
                 c.events = ev[i] = new ArrayList<>();
                 PostBatch.enterTask();
@@ -392,7 +388,7 @@ public final class ActionBatch {
 
     /** The callback slots' value getters: on a batch task, a callback that is not a plain read ends the task. */
     public static void callback(Object slot) {
-        if (!PostBatch.inTask() || ANIM.get().on) return;   // an animator task is served by snapshot()
+        if (!PostBatch.inTask() || ANIM.ctx().on) return;   // an animator task is served by snapshot()
         String k = ((zombie.core.skinnedmodel.advancedanimation.AnimationVariableSlot) slot).getKey();
         if (!mayRun(k)) {
             PostBatch.note("callback " + k);
@@ -405,7 +401,7 @@ public final class ActionBatch {
 
     /** AnimationVariableSlotCallback.getValue(): on an animator task, the game thread's snapshot of an impure callback; null runs the callback. */
     public static Object snapshot(Object slot) {
-        AnimCtx c = ANIM.get();
+        AnimCtx c = ANIM.ctx();
         if (!c.on) return null;
         Object v = SNAP.get(slot);
         if (v != null) return v;
@@ -416,7 +412,7 @@ public final class ActionBatch {
 
     /** IsoGameCharacter.OnAnimEvent: on an animator task the call is recorded (true), to be run on the game thread in queue order. */
     public static boolean captureEvent(Object character, Object layer, Object track, Object event) {
-        AnimCtx c = ANIM.get();
+        AnimCtx c = ANIM.ctx();
         if (!c.on || c.events == null) return false;
         c.events.add(new Object[] {character, layer, track, event});
         return true;
