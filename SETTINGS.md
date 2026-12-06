@@ -644,6 +644,8 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `modProjectFullHD` | modpatch | `true` | overrides | patch for ProjectFullHD: runs while that mod is enabled. Set -modProjectFullHD in overrides to turn it off. |
 | `modProjectViewpointQOL` | modpatch | `true` | overrides | patch for ProjectViewpointQOL: runs while that mod is enabled. Set -modProjectViewpointQOL in overrides to turn it off. |
 | `modVFE` | modpatch | `true` | overrides | patch for VFE: runs while that mod is enabled. Set -modVFE in overrides to turn it off. |
+| `modProjectReflectionsRefresh` | modpatch | `false` | overrides | patch for Project Reflections V2: redraws distant reflections at most every second frame. Changes the picture, so it is held until checked by eye. Set +modProjectReflectionsRefresh in overrides to turn it on. |
+| `modProjectReflectionsBack` | modpatch | `false` | overrides | patch for Project Reflections V2: draws one surround cube face per frame. Changes the picture, so it is held until checked by eye. Set +modProjectReflectionsBack in overrides to turn it on. |
 | `modSizeMatter` | modpatch | `true` | overrides | patch for Size Matters: runs while that mod is enabled. Set -modSizeMatter in overrides to turn it off. |
 
 ### Logs and diagnostics

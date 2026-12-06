@@ -295,6 +295,8 @@ PipePatches.RagdollVehicle	entity
 PipePatches.Scheduler	entity
 PipePatches.Separate	entity
 PipePatches.Swallowed	entity
+PrPatches.BackEvery	modProjectReflectionsBack
+PrPatches.RefreshEvery	modProjectReflectionsRefresh
 RuntimePatches.CollectGarbage	luaEngine
 RuntimePatches.LightSync	power,spikeSpans
 ScriptPatches.BucketLoadScripts	lookups

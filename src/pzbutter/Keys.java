@@ -319,6 +319,8 @@ modDamnlib MODS MODPATCH role=top
 modKi5 MODS MODPATCH role=top
 modTsarslib MODS MODPATCH role=top
 modSizeMatter MODS MODPATCH role=top
+modProjectReflectionsRefresh MODS MODPATCH role=top
+modProjectReflectionsBack MODS MODPATCH role=top
 modVFE MODS MODPATCH role=top
 modProjectViewpointQOL MODS MODPATCH role=top
 modProjectFullHD MODS MODPATCH role=top
@@ -945,6 +947,8 @@ vehicleZoneKey SERVER SPEEDUP
         r.key("modProjectFullHD", FLAG, "true", BOTH, false, "modProjectFullHD: patch for ProjectFullHD: runs while that mod is enabled. Set -modProjectFullHD in overrides to turn it off.");
         r.key("modProjectViewpointQOL", FLAG, "true", CLIENT, false, "modProjectViewpointQOL: patch for ProjectViewpointQOL: runs while that mod is enabled. Set -modProjectViewpointQOL in overrides to turn it off.");
         r.key("modVFE", FLAG, "true", BOTH, false, "modVFE: patch for VFE: runs while that mod is enabled. Set -modVFE in overrides to turn it off.");
+        r.key("modProjectReflectionsRefresh", FLAG, "false", CLIENT, false, "modProjectReflectionsRefresh: patch for Project Reflections V2: redraws distant reflections at most every second frame. Changes the picture, so it is held until checked by eye. Set +modProjectReflectionsRefresh in overrides to turn it on.");
+        r.key("modProjectReflectionsBack", FLAG, "false", CLIENT, false, "modProjectReflectionsBack: patch for Project Reflections V2: draws one surround cube face per frame. Changes the picture, so it is held until checked by eye. Set +modProjectReflectionsBack in overrides to turn it on.");
         r.key("modSizeMatter", FLAG, "true", BOTH, false, "modSizeMatter: patch for Size Matters: runs while that mod is enabled. Set -modSizeMatter in overrides to turn it off.");
         r.key("qualityMayLower", FLAG, "true", CLIENT, false, "qualityMayLower: the quality governor may lower blood decals, puddles, skybox and reflections while the frame rate is under target; off keeps every step at your settings (the other governors are unaffected).");
         r.key("pressureLadder", FLAG, "true", CLIENT, false, "pressureLadder: with qualityGovernor, the governors step in one order, cheapest visible loss first: the GPU clock level (gpuPstate) steps up only once the quality tiers are at their last; back up in reverse. Each keeps its own measurements.");

@@ -16,6 +16,8 @@ public final class Targets {
         KI5("damnlib", true, "ki5", "modKi5", true),
         TSARSLIB("tsarslib", true, "tsarslib", "modTsarslib", true),
         SIZEMATTER("SizeMatter", false, "sizematter", "modSizeMatter", false),
+        PRREFRESH("ProjectReflectionsV2", true, "prrefresh", "modProjectReflectionsRefresh", false),
+        PRBACK("ProjectReflectionsV2", true, "prback", "modProjectReflectionsBack", false),
         VFE("VFExpansion1", false, "vfe", "modVFE", false),
         PROJECTVIEWPOINTQOL("ProjectViewpointQOL", true, "projectviewpointqol", "modProjectViewpointQOL", false),
         PROJECTFULLHD("ProjectFullHD", false, "projectfullhd", "modProjectFullHD", false),
@@ -73,9 +75,12 @@ public final class Targets {
             damnLib = now[Target.DAMNLIB.ordinal()];
             ki5 = now[Target.KI5.ordinal()];
             tsarsLib = now[Target.TSARSLIB.ordinal()];
+            PrRates.refreshOn = now[Target.PRREFRESH.ordinal()];
+            PrRates.backOn = now[Target.PRBACK.ordinal()];
         } catch (Throwable t) {
             guard.fail(t);
             damnLib = ki5 = tsarsLib = false;
+            PrRates.refreshOn = PrRates.backOn = false;
             state = NONE;
         }
         // ponytail: cleared on every call (about 5 per Lua reset) rather than diffed; the maps are tiny and the call is cold.
@@ -101,6 +106,7 @@ public final class Targets {
 
     static void resetForTest() {
         damnLib = ki5 = tsarsLib = false;
+        PrRates.refreshOn = PrRates.backOn = false;
         state = NONE;
     }
 }

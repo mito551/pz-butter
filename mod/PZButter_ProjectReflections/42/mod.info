@@ -1,9 +1,0 @@
-name=Butter Smooth for Project Reflections
-id=PZButter_ProjectReflections
-versionMin=42.21
-require=\ZombieBuddy,\ProjectReflectionsV2
-ZBVersionMin=2.3.0
-javaJarFile=media/java/client/PRPerf.jar
-javaPkgName=pr.perf
-description=Mod patch that can make Project Reflections redraw distant reflections and the surround capture less often.
-loadModAfter=ProjectReflectionsV2

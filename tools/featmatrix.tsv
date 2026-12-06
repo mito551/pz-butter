@@ -229,7 +229,6 @@ mods:Ki5	mod			mod optimization	S5	damnlib,PZButter_Mods	Sandbox/pzb-test-Ki5	no
 mods:DamnLib	mod			mod optimization	S4	damnlib,PZButter_Mods	Sandbox/pzb-test-DamnLib	none	spawn-location index on LoadGridsquare	
 mods:Tsar	mod			mod optimization	GAP:held for 1.0 (no gain, mod/UNSHIPPED TsarsLib); MP client only	tsarslib,PZButter_Mods	Sandbox/pzb-test-Tsar	none		
 mod:PZButter_ViewpointVehicleHandling	mod			mod optimization	S5,S6	Viewpoint,ViewpointImmersiveWeathers,PZButter_ViewpointVehicleHandling	Sandbox/pzb-test-PZButter_ViewpointVehicleHandling	none	C1 car-shader skip (S6 horde), C2 occupied sleep, P3 MP sends (MP rig)	
-mod:PZButter_ProjectReflections	mod			mod optimization	S3	Viewpoint,ProjectReflectionsV2,PZButter_ProjectReflections	Sandbox/pzb-test-PZButter_ProjectReflections	none	redraw rate; changes the picture: look check owed	
 mod:PZButter_ViewpointPhysicsProps	mod			mod optimization	S4,S6	Viewpoint,ViewpointPhysicsProps,PZButter_ViewpointPhysicsProps	Sandbox/pzb-test-PZButter_ViewpointPhysicsProps	none	P0 42.22 compat; trail off, lookups memo; bodies>0 needs a prop knocked over	
 mod:PZButter_ViewpointWindSway	mod			mod optimization	S8	Viewpoint,ViewpointWindSway,PZButter_ViewpointWindSway	Sandbox/pzb-test-PZButter_ViewpointWindSway	none	wind sound FMOD skip; windy forest	
 mod:PZButter_ShelfContents3D	mod			mod optimization	S3,S4	ShelfContents3D,PZButter_ShelfContents3D	Sandbox/pzb-test-PZButter_ShelfContents3D	none	shelf hash skip; supermarket shelves in view	
