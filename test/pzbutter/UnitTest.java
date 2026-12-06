@@ -1,0 +1,79 @@
+package pzbutter;
+
+final class UnitTest {
+    static void run() {
+        Settings.legacyLines = false;
+        try {
+            partFollowsUnit();
+            retiredLinesIgnored();
+            fixAlwaysOn();
+            sideStillApplies();
+            partFailureStaysLocal();
+            modCompatForcesUnit();
+            everyKeyHasUnitOrRole();
+        } finally {
+            Settings.legacyLines = true;
+            Side.forTest(false, false);
+            Settings.load(SelfTest.write("enabled=true\n"));
+        }
+    }
+
+    private static void partFollowsUnit() {
+        Settings.load(SelfTest.write("enabled=true\ncutaway=false\n"));
+        assert !Settings.flag("roofHideSpatial") : "unit off: its part is off";
+        assert Settings.flag("lightInfoOncePerFrame") : "another unit is untouched";
+        Settings.load(SelfTest.write("enabled=true\ncutaway=true\n"));
+        assert Settings.flag("roofHideSpatial") : "unit on: its part is on";
+        assert Unit.of("roofHideSpatial") == Unit.CUTAWAY && Unit.CUTAWAY.key().equals("cutaway") && Unit.LUABUDGET.key().equals("luaBudget");
+    }
+
+    private static void retiredLinesIgnored() {
+        Settings.load(SelfTest.write("enabled=true\nroofHideSpatial=false\nbakeFrameBudget=3\n"));
+        assert Settings.flag("roofHideSpatial") : "a part line is ignored while its unit is on";
+        assert Settings.num("bakeFrameBudget") == Integer.parseInt(Keys.BY_NAME.get("bakeFrameBudget").dflt()) : "a param stays its constant";
+    }
+
+    private static void fixAlwaysOn() {
+        Settings.load(SelfTest.write("enabled=true\nelectricityLevelRange=false\n"));
+        assert Settings.flag("electricityLevelRange");
+    }
+
+    private static void sideStillApplies() {
+        Settings.load(SelfTest.write("enabled=true\n"));
+        Side.forTest(true, false);
+        try {
+            assert Settings.flag("cutaway") : "a unit switch answers on the server";
+            assert !Settings.flag("roofHideSpatial") : "a CLIENT part stays off on a server";
+        } finally { Side.forTest(false, false); }
+    }
+
+    private static void partFailureStaysLocal() {
+        Settings.load(SelfTest.write("enabled=true\n"));
+        Guard a = new Guard("roofHideSpatial"), b = new Guard("windGate");
+        a.arm(); b.arm();
+        assert a.on && b.on;
+        java.io.PrintStream saved = System.out;
+        System.setOut(new java.io.PrintStream(java.io.OutputStream.nullOutputStream()));
+        try { for (int i = 0; i < 5; i++) a.fail(new RuntimeException("x")); } finally { System.setOut(saved); }
+        assert !a.on && b.on : "five failures switch off that part only";
+        Guard.ALL.remove(a); Guard.ALL.remove(b);
+    }
+
+    private static void modCompatForcesUnit() {
+        Settings.load(SelfTest.write("enabled=true\n"));
+        Settings.force(java.util.List.of("cutaway"));
+        try {
+            assert !Settings.flag("roofHideSpatial") && !Settings.flag("windGate") == !Settings.flag("windGate");
+            assert Settings.flag("lightInfoOncePerFrame") : "only the forced unit goes off";
+        } finally { Settings.unforce("cutaway"); }
+    }
+
+    private static void everyKeyHasUnitOrRole() {
+        for (Keys.Key k : Keys.BY_NAME.values()) {
+            if (k.kind() != Keys.Kind.SPEEDUP && k.kind() != Keys.Kind.TRADEOFF) continue;
+            if (k.name().equals("luaBudget")) continue;   // the unit switch itself
+            boolean fix = k.role() == Keys.Role.FIX, comp = k.role() == Keys.Role.COMPONENT;
+            assert k.unit() != null || fix || comp || k.role() == Keys.Role.TOP : k.name() + " has no unit or role";
+        }
+    }
+}

@@ -186,7 +186,8 @@ public final class ArchTest {
 
     static void upgradeGolden() throws Exception {
         java.io.File f = SelfTest.write(golden("upgrade-in.properties"));
-        Settings.load(f);
+        Settings.legacyLines = false;   // the golden is what a player's file becomes
+        try { Settings.load(f); } finally { Settings.legacyLines = true; }
         check(java.nio.file.Files.readString(f.toPath()).equals(golden("upgrade-out.properties")), "upgradeGolden");
         Settings.load(SelfTest.write("enabled=true\n"));
     }
@@ -200,10 +201,13 @@ public final class ArchTest {
         check(Side.serverKeys().equals(java.util.Set.of("serverTickLog", "serverLuaSample", "containerSendGuard", "processItemsMerge",
             "serverPrewarm", "serverClassPrewarm", "vehicleZoneKey", "serverCellSpread", "serverNioPool", "serverUdpBuffers",
             "serverPathfinding", "serverSqliteAsyncSave")), "Side SERVER");
-        check(Side.bothKeys().equals(java.util.Set.of("enabled", "frameLog", "modCompat", "loaderCpuFixes", "scriptParserFast",
+        java.util.Set<String> bothExpected = new java.util.HashSet<>();   // Plan 39: every unit switch except luaBudget answers on both sides
+        for (Unit u : Unit.values()) if (u != Unit.LUABUDGET) bothExpected.add(u.key());
+        bothExpected.addAll(java.util.Set.of("enabled", "frameLog", "modCompat", "loaderCpuFixes", "scriptParserFast",
             "modWatchAsync", "handlerCensus", "patchTable", "squareDefer",
             "squareDeferOnFoot", "squareDeferTiming", "luaFastGlobals", "luaPrecompile", "roomSquareIndex",
-            "overrides", "frameFeatures", "systemFeatures", "bootFeatures", "luaFeatures", "uiFeatures", "renderFeatures", "entitiesFeatures", "soundFeatures", "worldFeatures", "engineFeatures", "serverFeatures", "modsFeatures")), "Side BOTH");
+            "overrides", "frameFeatures", "systemFeatures", "bootFeatures", "luaFeatures", "uiFeatures", "renderFeatures", "entitiesFeatures", "soundFeatures", "worldFeatures", "engineFeatures", "serverFeatures", "modsFeatures"));
+        check(Side.bothKeys().equals(bothExpected), "Side BOTH");
     }
 
     static void everyReadKeyIsDeclared() {

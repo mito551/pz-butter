@@ -33,65 +33,62 @@ A held unit of an add-on mod (VehicleHandling `vh`, PhysicsProps `vpp`, WindSway
 | `serverFeatures` | `true` | Server and hosting. false: every setting of this group acts as in the unmodded game. |
 | `modsFeatures` | `true` | Other mods. false: every setting of this group acts as in the unmodded game. |
 | `overrides` | `` | every other setting, as +id (on), -id (off) or id=value, separated by spaces. Example: overrides=+cutawayFast -limiterSleep bakeFrameBudget=4 The ids and what they do are listed in SETTINGS.md. A group switch set to false beats this line. |
-| `lowerCpuMode` | `0` | sleeps after each main, lighting and render pass while the window is behind or the game is paused: 1 = paused or window behind, 2 = only when paused and window behind, 3 = always (frame cap by sleeping 1000/fps - spent - 2 ms), 4 = never. 0 = stock, no sleeping. |
-| `presentPacing` | `off` | each frame's swap is held to a steady time after the game moment it shows (auto: with VRR). Low-lag: the hold is the 95th percentile of how late frames are ready, so only unusually early frames wait. clock: no frame waits; the simulation steps the predicted time between presents instead (changes simulation timing). |
-| `vrr` | `off` | variable refresh (auto: detected from the display driver). |
-| `borderlessFullscreen` | `off` | the borderless window becomes a fullscreen window at the desktop mode (auto: with VRR). |
+| `present` | `true` | unit switch for Present & pacing. false: every part of this unit acts as in the unmodded game. |
 | `vsyncAdaptive` | `true` | swap interval -1, a late frame tears instead of waiting a refresh. |
 | `reflexSleep` | `false` | each frame starts later by the time finished frames would only have waited, never more than the game's own idle time. |
 | `reflexBoost` | `false` | NVIDIA's prefer-maximum-performance while in a world. |
-| `reflexCapFps` | `0` | with vsync, the cap (0: auto, refresh - refresh^2/3600). |
 | `vblankLock` | `false` | with vsync, frames start a measured time before vblank (X11 + NVIDIA). |
-| `zoomEaseMs` | `0` | a mouse-wheel zoom takes this long on a smooth curve at any frame rate (0 = the game's fixed step per frame). |
 | `driveLookSmooth` | `false` | the camera follows its offset at the same speed at every frame rate, and keeps the fraction of the look-ahead (driving, aiming, panning); models, trees, shadows and overlays follow it in fractional pixels, the ground keeps whole pixels. |
 | `cameraScreenPixels` | `false` | zoomed in, the look-ahead that models, trees, shadows and overlays follow moves in whole screen pixels; the ground keeps whole offscreen pixels. |
 | `frameClockSmooth` | `false` | each frame's simulated time is a whole number of frame periods, with the period learned from the frames; the remainder carries and is fed back at most 1 % of a period per frame. Changes simulation timing. |
 | `slackWork` | `false` | at a frame cap, deferred jobs (chunk hand-offs, Lua load steps) run in the parked time before the next step, one at a time while they fit. |
+| `logs` | `true` | unit switch for Logs & file writes. false: every part of this unit acts as in the unmodded game. |
+| `power` | `true` | unit switch for CPU & GPU power. false: every part of this unit acts as in the unmodded game. |
+| `memory` | `true` | unit switch for Memory & GC. false: every part of this unit acts as in the unmodded game. |
 | `gpuPstateCtx` | `false` | AMD on Linux, no root: a stable GPU clock level for this process's own context (the amdgpu context ioctl on the render node), chosen from the p90 of the last second's GPU frame times: up at once above 85 % of the frame interval, down after three calm seconds when the slowdown measured there still fits, a failed step down waits 6, 12 ... 64 seconds. Auto while uncapped, loading or with VRR. The card returns to the driver when the game exits. Off by default. |
 | `softHeapAdaptive` | `false` | moves Java's soft heap limit (SoftMaxHeapSize, used by ZGC and Shenandoah) with loading and with the memory the game keeps in use, never above the maximum heap. A lower limit makes the collector work earlier; it can cost frame time. |
 | `gcForced` | `false` | asks Java for a full memory cleanup at the main menu, after a world loads, and when memory is tight. Each one can freeze the game briefly. |
+| `launch` | `true` | unit switch for Launch flags. false: every part of this unit acts as in the unmodded game. |
+| `loadCache` | `true` | unit switch for Load from cache. false: every part of this unit acts as in the unmodded game. |
+| `loadParallel` | `true` | unit switch for Load in parallel. false: every part of this unit acts as in the unmodded game. |
+| `parsers` | `true` | unit switch for Faster parsers & decoders. false: every part of this unit acts as in the unmodded game. |
+| `bootScreens` | `true` | unit switch for Boot screens. false: every part of this unit acts as in the unmodded game. |
 | `wovenJar` | `false` | !!! WARNING: before removing PZ Butter or ZombieBuddy, turn this off and start the game once, or delete Zomboid/pzbutter/woven/woven.jar. Otherwise the game does not start !!! One launch saves the game classes as ZombieBuddy and PZ Butter change them into Zomboid/pzbutter/woven/woven.jar; with jvmJson, aotCache and aotUnsigned the launcher then loads them from it, so the AOT cache can hold them. A changed game, mod or setting gives a normal start and a new jar. |
 | `luaLoadPrefilter` | `false` | an event handler that takes a map square is not called on a square like one it was seen to do nothing on, while everything it read is unchanged. 1 skip in 64 runs anyway. Needs a restart. |
 | `texCompress` | `true` | textures are BC3-encoded on the file pool instead of compressed on the render thread. Acts only with the game's texture compression on, where the driver compresses to S3TC itself. Needs one restart after a change. |
-| `animFolderMissing` | `true` | the per-mod animation folder walk only runs when the folder exists; a missing AnimSets or actiongroups folder no longer logs a NoSuchFileException with a stack. |
 | `workshopAutoInstall` | `false` | workshopAutoInstall (steam, multiplayer join): the server's workshop confirm screen presses its install button 1.2 s after every required item shows its details, no error showed and the items needing download stay under 3 GB; holding Esc keeps the screen open. |
 | `jvmJson` | `false` | PZ Butter edits the launcher's vmArgs in ProjectZomboid64.json for the next launch (a heap of half the RAM when you set none, plus the flag keys below). Off: it only undoes its own entries. |
-| `jitMode` | `tiered` | tiered = stock; c1play = no C2 compilation after the world starts (fewer compile bursts on 4 cores, about 7 % less fps); c2idle = C2 compiler threads at idle priority (Linux JVM only); auto = c1play at 4 logical cores or fewer. |
 | `noIntroWait` | `false` | the click-to-start prompt of a new game appears as soon as the world is loaded instead of after the 33 s intro (single player). |
 | `noClickToStart` | `false` | the loading screen goes into the world by itself once loading is done, instead of waiting for a click (single player; a new game still waits for the intro unless noIntroWait is on). |
 | `noLoadingScreen` | `false` | while a single-player world loads the screen stays plain black, and the fade-in from black on entry is skipped; the lighting thread runs at 240 fps until the world is lit, three seconds at most. Errors and dialogs still show. |
 | `xmlPathCase` | `false` | native Linux only. When an animation or other XML file names another file in the wrong letter case, PZ Butter looks for the one file that differs only in case. Does nothing under Proton or Windows. |
 | `luaLoadStream` | `false` | a streamed chunk's join (its squares, mod events and loot pass) is cut into square-sized steps that run over the next frames within a time budget; the chunk is not drawn until its last step. Single player; stands down when chunkHandoffSlackWork is on. |
 | `logoSkip` | `true` | the studio logo and attribution screens at game start are skipped. |
+| `luaEngine` | `true` | unit switch for Lua engine. false: every part of this unit acts as in the unmodded game. |
 | `luaBudget` | `true` | the merged LuaBudget mod. Its rules stay in Zomboid/LuaBudget.properties; no rules, no effect. |
 | `luaFileWriteThrottle` | `false` | changes when mod files reach the disk. A heartbeat, pulse, ping or temp-log file opened again within 2 s, or any file rewritten within 0.5 s, is kept in memory and written once the time is up. The last content always reaches the disk, and a mod that reads the file back gets it first. |
 | `errorBoxOff` | `false` | the red on-screen ERROR counter box is not drawn; errors still go to the log. |
 | `luaErrorThrottle` | `false` | changes the log. An error from the same Lua instruction is formatted and printed the first 3 times, then counted with one line every 100; the in-game error counter, popup and error list still get every one. Off in debug mode. |
 | `logDedupe` | `false` | changes the log. A line printed again within 3 s is dropped and counted; one summary line per repeated line every 3 s. |
-| `luaTickHz` | `0` | handlers of OnTick, OnPlayerUpdate and OnTickEvenPaused run at this rate when the frame rate is higher (0 = stock; 60 = about 60 Hz). |
 | `luaZombieLod` | `false` | handlers of OnZombieUpdate run every update only for zombies near a player; zombies on screen get them about 10 times a second and the rest about 4 times, stretched when they cost more than 2 ms a frame. |
+| `ui` | `true` | unit switch for UI, map included. false: every part of this unit acts as in the unmodded game. |
 | `uiRetained` | `false` | a window that read nothing new since its last frame is drawn from its recorded draw list. |
-| `lightSwitchCheckFrames` | `0` | a light switch reuses its power answer for this many frames (0 = stock; 15 = 0.25 s at 60 fps), so a power change shows that late. |
-| `lightingFps` | `0` | the lighting thread's rate, 1 to 120 (0 = leave the game's value); it changes lighting smoothness, not main-frame time. |
-| `gridStackInterval` | `0` | the buildings-in-front scans run every this many frames while you stay put and are not aiming or climbing (0 = stock; 8), so a hide may show a few frames late. |
-| `roofHideDebounceFrames` | `0` | a carport roof's hide or show must hold this many frames before it changes (0 = stock; 8), so it doesn't flicker. |
-| `cutawayRadius` | `0` | cutaway wall checks only reach chunks this close to you (0 = stock; 6); only far zoomed-out views change. |
+| `lighting` | `true` | unit switch for Lighting. false: every part of this unit acts as in the unmodded game. |
+| `bakes` | `true` | unit switch for Chunk textures & bakes. false: every part of this unit acts as in the unmodded game. |
+| `cutaway` | `true` | unit switch for Cutaway, roofs & trees. false: every part of this unit acts as in the unmodded game. |
+| `weather` | `true` | unit switch for Weather effects. false: every part of this unit acts as in the unmodded game. |
+| `gpu` | `true` | unit switch for GPU submission. false: every part of this unit acts as in the unmodded game. |
+| `visibility` | `true` | unit switch for Visibility & occlusion. false: every part of this unit acts as in the unmodded game. |
 | `rainSplashesFast` | `false` | rain splashes start by skipping idle squares with a local random generator; the same odds, with less work per frame. |
 | `weatherFxAuto` | `false` | while frames are limited by the graphics card, rain, snow and fog effects are drawn at half the screen size and stretched back (softer edges); full size again after 3 calm seconds. Off by default: it changes the picture. |
 | `treesInChunkTexture` | `false` | trees that are not fading or cut away are drawn into the chunk textures instead of every frame (the game's own tree bake, switched on). |
 | `driveTreeCutaway` | `true` | true is the game's rule (while driving every tree near the car turns see-through); false uses Build 42.20's rule while driving. |
 | `translucentTilesInChunkTexture` | `false` | fences, railings, signs and wall decorations are drawn into the chunk textures instead of every frame. |
-| `bloodFadeFix` | `false` | blood pushed out of a chunk's 1,000 splats disappears at the next redraw instead of fading over hundreds of redraws. |
-| `bakeMipLevels` | `0` | chunk textures keep only this many detail levels after a redraw (0 = all of them, the game's way; 3 keeps the full one and two smaller, enough for the widest zoom). |
 | `bakeScheduler` | `false` | chunk texture redraws are spread over frames under the budgets below; a waiting texture keeps its last picture. New chunks and object changes never wait. |
 | `qualityGovernor` | `false` | lowers blood decals, puddles, skybox and reflections in steps while the frame rate is under qualityTargetFps, and restores your settings afterwards. Off by default: it changes how the game looks. |
-| `lightingBudget` | `0` | a lighting change refreshes the square light info of at most this many chunks a frame (oldest change first) and the rest follow on the next frames instead of all in one frame; 0 = stock, all at once. 8 is the value to try. |
-| `lightingNewChunkBudget` | `0` | a lighting pass lights at most this many never-lit chunks (nearest the centre first); the others keep waiting for the next pass. A big backlog (a load or a teleport) turns it off until all are lit. 0 = stock, all at once. |
 | `fogMaskCache` | `false` | which squares the heavy fog covers (outdoors, not in a room) is kept per chunk level instead of looked up for every square every frame. After a wall or roof change the fog can lag by fogMaskFrames frames. Needs a restart. |
-| `numberZombiesBlended` | `0` | how many of the most relevant zombies get blended animations (0 = the game's 20; 1 to 64). Fewer looks stiffer and costs less. |
-| `zombieLodFixed3d` | `0` | changes the simulation. At most this many zombies are drawn as 3D models, the rest as flat sprites that update less often, as the game does past 510 (0 = the game's 510; 50 to 510). |
-| `zombieModelAddBudgetUs` | `0` | changes the simulation for a few frames. Microseconds a frame for zombies getting their 3D model; past it they stay sprites a frame longer (0 = no limit, as the game). |
-| `zombieSimLodTiles` | `0` | changes the simulation. Zombies and animals farther than this many tiles from every player update less often, one step more than the game's 30/60/80 (0 = off). |
+| `characters` | `true` | unit switch for Characters on screen. false: every part of this unit acts as in the unmodded game. |
+| `entity` | `true` | unit switch for Entity update. false: every part of this unit acts as in the unmodded game. |
 | `zombieFovAwareness` | `false` | a zombie's sight test rejects targets outside a 90 degree cone around its facing. Changes which zombies notice the player, so it is off by default. |
 | `zombieAnimDistantSkip` | `false` | zombies farther than zombieAnimDistantTiles from every player refill their bone matrices on one of every zombieAnimDistantEvery of their own updates (staggered); movement, events and the animation clock stay stock. A busy zombie (fighting, aimed at, holding or carrying items, its model new) always refills. Changes what you see. Off until the in-game check. |
 | `zombieBoneSkipOffscreen` | `false` | with one local player (split screen: off), zombies off screen refill their bone matrices on one of every zombieBoneSkipOffscreenEvery of their own updates; rules as zombieAnimDistantSkip. Off until the in-game check. |
@@ -103,18 +100,16 @@ A held unit of an add-on mod (VehicleHandling `vh`, PhysicsProps `vpp`, WindSway
 | `zombieSpawnSpread` | `false` | single player; zombies the native population makes real in one step are created oldest first under a per-frame budget instead of all at once, so a horde arriving does not cost one long frame. Zombies near a player are created at once, none waits past 3 s, and the first 3 s after the load are created at once. The same zombies a few frames later; random draws shift in their sequence. Off by default. |
 | `zombieLodDynamic` | `false` | the model cap (up to 510) and the blended-animation count (up to 20) follow one detail level: a median game step over 90 percent of the frame cap's budget lowers it (more the further over) and blocks climbing for 3 seconds, a p90 under 70 percent raises it a small step. Uncapped, the target is zombieLodUncappedFps (0 = stock detail). Off by default. |
 | `zombieFirstSightSprite` | `false` | when a horde comes into view, the clothing composites of its zombies are built a few at a time (0.6 ms of render-thread time a frame, at least one) instead of all in the frame they are first drawn; a zombie that has to wait is not drawn that frame (the game's own not-ready state, no body sprite) and waits at most 250 ms; when the budget cannot clothe all waiting ones in that time, a frame builds the even share that can. A zombie already clothed once does not wait. Off by default. |
-| `soundTickHz` | `0` | ambience and zombie sound parameters refresh at this rate (0 = stock; 60 refreshes them at 60 Hz). |
+| `sound` | `true` | unit switch for Sound. false: every part of this unit acts as in the unmodded game. |
 | `corpseFliesCap` | `false` | flies around corpse piles are counted up to 12, which also lowers corpse sickness next to piles above 12. |
 | `audioLimiter` | `false` | changes what you hear. Loud peaks are held under the ceiling below, using FMOD's own limiter on the master output. |
+| `streaming` | `true` | unit switch for World streaming. false: every part of this unit acts as in the unmodded game. |
 | `squareDefer` | `false` | other mods' chunk and square handlers run a little later, nearest chunk first, under a small per-frame budget, so a fast drive does not turn a run of fresh chunks into one long tick. |
-| `chunkHandoffDivisor` | `0` | joins per frame capped by 1 + queued/divisor (0 = off). |
-| `hotsaveIntervalSec` | `0` | seconds between hot saves of the world's other state (map meta, zones, animals, game time, visited map, entities, and an extra character save), which stock writes on the game thread each time the chunk save queue empties (0 = stock, the default). DANGER after a crash or power loss: changed map areas are still saved as before, so the saved map can be newer than your character. The game still saves the character and vehicles on its own 10-second timer, but stock also saves the character right after the map. An item moved in those seconds between your character and the ground or a container in the world can end up in both places or in neither. The other state can be up to this many seconds older. Saving and quitting normally always write everything. |
-| `vehicleSmooth` | `off` | off, or locked: while frames come evenly (a cap or vsync that holds), the vehicle physics step rate is the smallest multiple of the frame rate that is at least 100 Hz, so every frame has the same number of steps and driving does not judder. Uneven frames and multiplayer keep the game\'s 100 Hz. Bumps from bodies under a moving car are applied once per step, so they grow with the step rate. |
-| `chunkGridWidth` | `0` | how many chunks wide the loaded grid is. 0 keeps the game's own width (at most 19); a number from 5 to 41 is rounded up to odd and may be below stock (less to simulate, light and draw, but the world ends nearer the screen edge when zoomed out); auto is the narrowest grid, never below stock, that covers the screen at the widest zoom. A wider grid loads more chunks. |
 | `centerFirstLoad` | `false` | at a world load the chunks nearest the spawn load first, the loader stops waiting once the 7 x 7 chunks around it are in, and the rest of the grid keeps streaming while you play. Single player only. |
+| `lookups` | `true` | unit switch for Fast lookups. false: every part of this unit acts as in the unmodded game. |
 | `quietLog` | `false` | changes the log. Vanilla lines the game already worked around (font fallback, name sanitising, defaulted helper bone, skipped vehicle script part, a duplicate item id) are not printed; other lines print like before. |
+| `server` | `true` | unit switch for Server & network. false: every part of this unit acts as in the unmodded game. |
 | `hostJvmArgs` | `false` | pass a small jvm.args file (<=4 KB, ASCII, <=16 lines) to the hosted server after the game's -Xms/-Xmx. |
-| `vehicleSendMs` | `150` | Remote vehicles (covers SmoothRide). vehicleSendMs: driver physics send period, 16-150, 150 = stock. vehicleRemoteSmooth: buffer and draw other players' cars smoothly. |
 | `chunkDispatch` | `false` | fix mods that share the square filter get their square handlers once per loaded chunk (one Lua entry per chunk, only the squares a handler wants) instead of once per square. A handler sees a square after its whole chunk has loaded. |
 | `modHookSafety` | `false` | a hook of another installed Java mod that throws an error no longer reaches the game code it runs in: the error is logged once per hook class and that call of the hook does nothing, as if the mod had caught it. Changes what happens when another mod fails, so it is off by default. PZ Butter's own hooks are not touched. |
 | `modProfile` | `custom` | custom uses modCompat and uiRetainedMods as written; performance = modCompat report and uiRetainedMods true; compatibility = modCompat auto and uiRetainedMods false. |
@@ -128,21 +123,22 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 
 | Id | Kind | Default | Where | What it does |
 |---|---|---|---|---|
+| `present` | tradeoff | `true` | line | unit switch for Present & pacing. false: every part of this unit acts as in the unmodded game. |
 | `limiterSleep` | speedup | `true` | overrides | the frame limiter sleeps until 0.2 ms before the frame instead of spinning. |
-| `lowerCpuMode` | tradeoff | `0` | line | sleeps after each main, lighting and render pass while the window is behind or the game is paused: 1 = paused or window behind, 2 = only when paused and window behind, 3 = always (frame cap by sleeping 1000/fps - spent - 2 ms), 4 = never. 0 = stock, no sleeping. |
+| `lowerCpuMode` | tradeoff | `0` | overrides | sleeps after each main, lighting and render pass while the window is behind or the game is paused: 1 = paused or window behind, 2 = only when paused and window behind, 3 = always (frame cap by sleeping 1000/fps - spent - 2 ms), 4 = never. 0 = stock, no sleeping. |
 | `renderIdleWait` | speedup | `false` | overrides | the render thread waits for the next frame instead of spinning. |
-| `presentPacing` | tradeoff | `off` | line | each frame's swap is held to a steady time after the game moment it shows (auto: with VRR). Low-lag: the hold is the 95th percentile of how late frames are ready, so only unusually early frames wait. clock: no frame waits; the simulation steps the predicted time between presents instead (changes simulation timing). |
-| `vrr` | tradeoff | `off` | line | variable refresh (auto: detected from the display driver). |
+| `presentPacing` | tradeoff | `off` | overrides | each frame's swap is held to a steady time after the game moment it shows (auto: with VRR). Low-lag: the hold is the 95th percentile of how late frames are ready, so only unusually early frames wait. clock: no frame waits; the simulation steps the predicted time between presents instead (changes simulation timing). |
+| `vrr` | tradeoff | `off` | overrides | variable refresh (auto: detected from the display driver). |
 | `vrrCap` | tradeoff | `false` | overrides | with VRR, uncapped or above the panel's max caps at refresh - refresh^2/3600. |
-| `borderlessFullscreen` | tradeoff | `off` | line | the borderless window becomes a fullscreen window at the desktop mode (auto: with VRR). |
+| `borderlessFullscreen` | tradeoff | `off` | overrides | the borderless window becomes a fullscreen window at the desktop mode (auto: with VRR). |
 | `vsyncAdaptive` | tradeoff | `true` | line | swap interval -1, a late frame tears instead of waiting a refresh. |
 | `gpuWaitAfterSwap` | speedup | `false` | overrides | with gpuMaxFrames, the render thread waits for the GPU right after a swap instead of before the next one, in short slices, serving the game's input requests meanwhile. |
 | `gpuMaxFrames` | speedup | `2` | overrides | at most this many frames queued for the GPU (0: off). Acts only when the GPU falls behind. |
 | `reflexSleep` | tradeoff | `false` | line | each frame starts later by the time finished frames would only have waited, never more than the game's own idle time. |
 | `reflexBoost` | tradeoff | `false` | line | NVIDIA's prefer-maximum-performance while in a world. |
-| `reflexCapFps` | tradeoff | `0` | line | with vsync, the cap (0: auto, refresh - refresh^2/3600). |
+| `reflexCapFps` | tradeoff | `0` | overrides | with vsync, the cap (0: auto, refresh - refresh^2/3600). |
 | `vblankLock` | tradeoff | `false` | line | with vsync, frames start a measured time before vblank (X11 + NVIDIA). |
-| `zoomEaseMs` | tradeoff | `0` | line | a mouse-wheel zoom takes this long on a smooth curve at any frame rate (0 = the game's fixed step per frame). |
+| `zoomEaseMs` | tradeoff | `0` | overrides | a mouse-wheel zoom takes this long on a smooth curve at any frame rate (0 = the game's fixed step per frame). |
 | `zoomEase` | speedup | `0.25,0.1,0.25,1.0` | overrides | the zoom curve as a cubic Bezier x1,y1,x2,y2 (CSS "ease"); only with zoomEaseMs. |
 | `windowPump` | speedup | `false` | overrides | Windows only. While the game thread holds a frame for 300 ms during the join, a background thread pumps the window's message queue so the window does not turn 'Not Responding'; it ignores close requests during the hold and stops after 6 minutes. Windows untested. Linux and macOS do nothing. |
 | `frameThreads` | speedup | `0` | overrides | width of PZ Butter's frame worker pool for the zombie update on workers. Needs luaWorkerGate and one restart after it changes (0 or 1 = no pool, no class changes). Max 32. |
@@ -169,6 +165,9 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 
 | Id | Kind | Default | Where | What it does |
 |---|---|---|---|---|
+| `logs` | tradeoff | `true` | line | unit switch for Logs & file writes. false: every part of this unit acts as in the unmodded game. |
+| `power` | tradeoff | `true` | line | unit switch for CPU & GPU power. false: every part of this unit acts as in the unmodded game. |
+| `memory` | tradeoff | `true` | line | unit switch for Memory & GC. false: every part of this unit acts as in the unmodded game. |
 | `luaGcNoop` | speedup | `false` | overrides | a mod's collectgarbage no longer forces a full collection. Off by default. |
 | `lightingSyncPark` | speedup | `false` | overrides | the lighting thread parks to its next update instead of yield-spinning. Off by default. |
 | `corePlacement` | speedup | `false` | overrides | latency threads on performance cores on hybrid CPUs. Off by default. |
@@ -187,6 +186,11 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 
 | Id | Kind | Default | Where | What it does |
 |---|---|---|---|---|
+| `launch` | tradeoff | `true` | line | unit switch for Launch flags. false: every part of this unit acts as in the unmodded game. |
+| `loadCache` | tradeoff | `true` | line | unit switch for Load from cache. false: every part of this unit acts as in the unmodded game. |
+| `loadParallel` | tradeoff | `true` | line | unit switch for Load in parallel. false: every part of this unit acts as in the unmodded game. |
+| `parsers` | tradeoff | `true` | line | unit switch for Faster parsers & decoders. false: every part of this unit acts as in the unmodded game. |
+| `bootScreens` | tradeoff | `true` | line | unit switch for Boot screens. false: every part of this unit acts as in the unmodded game. |
 | `mapObjectsFast` | speedup | `false` | overrides | a joining square with no object whose sprite name has an OnNewWithSprite or OnLoadWithSprite callback skips the game's walk over its objects. |
 | `scriptParserParallel` | speedup | `false` | overrides | with scriptParserFast, a few threads read the script files and strip and tokenize them ahead of the game's loading loop; a result is used only for text equal to what the game read. |
 | `demandPrio` | speedup | `true` | overrides | the engine queues every texture at priority 7 and inserts on a strict greater-than, so a menu request lands behind the whole boot backlog; at the menu band 7 becomes 9 (demand) and bulk slices mark it 3; other bands untouched. |
@@ -216,7 +220,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `modelPathCache` | speedup | `false` | overrides | AnimatedModel/PopTemplateManager processModelFileName answers each normalised model path from a cache keyed by the input string. |
 | `animTransformPool` | speedup | `false` | overrides | Matrix4f objects used for model and skin transform sizing come from a pool with an explicit owner, so a released transform is not allocated again. |
 | `enumParseCache` | speedup | `false` | overrides | StringUtils.tryParseEnum and the NetworkVariables fromString methods (ThumpType, WalkType, ZombieState) answer from a hash map of the enum names instead of a throw-caught valueOf or a linear scan; same answer for a name that exists and for one that does not. |
-| `animFolderMissing` | tradeoff | `true` | line | the per-mod animation folder walk only runs when the folder exists; a missing AnimSets or actiongroups folder no longer logs a NoSuchFileException with a stack. |
+| `animFolderMissing` | tradeoff | `true` | overrides | the per-mod animation folder walk only runs when the folder exists; a missing AnimSets or actiongroups folder no longer logs a NoSuchFileException with a stack. |
 | `animFolderScope` | speedup | `false` | overrides | the walk for each animation state folder runs only on roots that listed that state in the same load; roots without it are skipped for that load only (the listing itself verifies each checked folder). |
 | `workshopAutoInstall` | tradeoff | `false` | line | workshopAutoInstall (steam, multiplayer join): the server's workshop confirm screen presses its install button 1.2 s after every required item shows its details, no error showed and the items needing download stay under 3 GB; holding Esc keeps the screen open. |
 | `modScanWalk` | speedup | `false` | overrides | inside loadMod the file list and the relative paths come from one directory walk per root; a root with a link, junction, %, non-ASCII, trailing-dot/space or dot-segment name keeps the game's code. Same list, order and strings. |
@@ -229,7 +233,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `aotCache` | tradeoff | `false` | overrides | a Java AOT cache of one whole session, recorded on one launch and used on the following ones (needs jvmJson). Stays off with foreign AOT flags in the launcher JSON, in harness runs and after a game or mod file changed (it re-records). PZO measured no fps gain; the gain is load time. Replaces the launcher classpath with its jars (-Djava.class.path; the stock '.' would stop the JVM from creating a cache), so it stays off when the game folder holds loose class files or the classpath another directory. The worker preload keeps working: it checks every class it rewrites and turns itself off if the cache kept one from being rewritten. |
 | `aotUnsigned` | tradeoff | `false` | overrides | with aotCache, the launcher starts the game from a copy of projectzomboid.jar without its signature files (made in Zomboid/pzbutter/aot, about 70 MB). The JVM never caches classes of a signed jar, so without this the cache holds only Java's own classes; with it about 80 % of the game's classes come from the cache. The game's own integrity check (zombie.core.IntegrityReport) then reports the jar as unverified in its version string; servers may see that. After a game update the first launch still runs the old copy (it is rebuilt for the next one). Off puts the stock jar back. |
 | `aotNoIndy` | tradeoff | `true` | overrides | with aotCache, record without AOT class linking (-XX:-AOTClassLinking), which keeps the recording JVM from crashing on exit on some Java 25 builds. |
-| `jitMode` | tradeoff | `tiered` | line | tiered = stock; c1play = no C2 compilation after the world starts (fewer compile bursts on 4 cores, about 7 % less fps); c2idle = C2 compiler threads at idle priority (Linux JVM only); auto = c1play at 4 logical cores or fewer. |
+| `jitMode` | tradeoff | `tiered` | overrides | tiered = stock; c1play = no C2 compilation after the world starts (fewer compile bursts on 4 cores, about 7 % less fps); c2idle = C2 compiler threads at idle priority (Linux JVM only); auto = c1play at 4 logical cores or fewer. |
 | `tileJit` | speedup | `true` | overrides | a compiler directive keeps the small compiler on IsoWorld.LoadTileDefinitions, which the big one bails out of (about 12s of OSR compilation); with inlining into it disabled the small compiler finishes in about 4s. |
 | `tileGeoPrefetch` | speedup | `true` | overrides | tileGeometry.txt is parsed on a background thread from the start of boot and awaited where the engine would parse it inline (several megabytes); needs the one-pass script parser. |
 | `worldgenPatternCache` | speedup | `false` | overrides | the world generator's floor placement rules compile each pattern once instead of on every check. |
@@ -278,6 +282,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 
 | Id | Kind | Default | Where | What it does |
 |---|---|---|---|---|
+| `luaEngine` | tradeoff | `true` | line | unit switch for Lua engine. false: every part of this unit acts as in the unmodded game. |
 | `luaBudget` | tradeoff | `true` | line | the merged LuaBudget mod. Its rules stay in Zomboid/LuaBudget.properties; no rules, no effect. |
 | `luaSkipEmpty` | speedup | `true` | overrides | Lua functions with an empty body (function() end) are not called. |
 | `luaBudgetAuto` | tradeoff | `false` | overrides | each mod handler luaAdvise names becomes a rule in LuaBudget.properties (N from its cost), kept current; edited or deleted rules are left alone. |
@@ -301,7 +306,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `luaJavaFast` | speedup | `false` | overrides | a Lua call of a Java method that has run 64 times skips the pooled argument and return objects (plain methods only: fixed arity, as many Lua arguments as parameters); arguments are checked and converted as stock does, and anything stock would report runs stock. |
 | `luaJavaFastNumbers` | speedup | `false` | overrides | with luaJavaFast, a Lua number given to a numeric Java parameter is converted inline when the game's converter manager is seen to give the same answer on a probe set of values (rounding, truncation, NaN, infinities, out-of-range), instead of through the manager's lookups. Off by default. |
 | `luaListWalk` | speedup | `false` | overrides | media/lua folder lists are built with one walk instead of one OS canonical-path query per folder entry; junction-tainted trees keep the game's code. Same list and order. |
-| `luaTickHz` | tradeoff | `0` | line | handlers of OnTick, OnPlayerUpdate and OnTickEvenPaused run at this rate when the frame rate is higher (0 = stock; 60 = about 60 Hz). |
+| `luaTickHz` | tradeoff | `0` | overrides | handlers of OnTick, OnPlayerUpdate and OnTickEvenPaused run at this rate when the frame rate is higher (0 = stock; 60 = about 60 Hz). |
 | `luaTickMaxStaleMs` | tradeoff | `250` | overrides | no spaced handler waits longer than this many milliseconds, whatever the frame rate. |
 | `luaTickModsCapped` | tradeoff | `` | overrides | comma list of mod folders whose handlers are always spaced by luaTickHz, even when cheap or when luaTickScan would keep them. |
 | `luaTickModsEveryFrame` | tradeoff | `` | overrides | comma list of mod folders whose handlers always run every frame. |
@@ -328,6 +333,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 
 | Id | Kind | Default | Where | What it does |
 |---|---|---|---|---|
+| `ui` | tradeoff | `true` | line | unit switch for UI, map included. false: every part of this unit acts as in the unmodded game. |
 | `uiRetained` | tradeoff | `false` | line | a window that read nothing new since its last frame is drawn from its recorded draw list. |
 | `uiWriteCounter` | speedup | `false` | overrides | Lua tables count their value-changing writes (a field added to KahluaTableImpl, needs a restart); with uiRetained, a retained window's replay check skips re-reading the tables whose count has not changed. Off by default. |
 | `uiRetainHandles` | speedup | `false` | overrides | with uiRetained, a retained window's recorded Java getters are called again through a MethodHandle built once per method instead of Method.invoke (same answers, same failure handling). Off by default. |
@@ -360,16 +366,22 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 
 | Id | Kind | Default | Where | What it does |
 |---|---|---|---|---|
+| `lighting` | tradeoff | `true` | line | unit switch for Lighting. false: every part of this unit acts as in the unmodded game. |
+| `bakes` | tradeoff | `true` | line | unit switch for Chunk textures & bakes. false: every part of this unit acts as in the unmodded game. |
+| `cutaway` | tradeoff | `true` | line | unit switch for Cutaway, roofs & trees. false: every part of this unit acts as in the unmodded game. |
+| `weather` | tradeoff | `true` | line | unit switch for Weather effects. false: every part of this unit acts as in the unmodded game. |
+| `gpu` | tradeoff | `true` | line | unit switch for GPU submission. false: every part of this unit acts as in the unmodded game. |
+| `visibility` | tradeoff | `true` | line | unit switch for Visibility & occlusion. false: every part of this unit acts as in the unmodded game. |
 | `occlusionSkipLightingOnly` | speedup | `false` | overrides | the wall occlusion grid is rebuilt only when something other than light changed, so light updates cost less. |
 | `lightInfoOncePerFrame` | speedup | `false` | overrides | a clean square's light is read once per lighting update instead of on every query, so the light lookups cost less. |
-| `lightSwitchCheckFrames` | tradeoff | `0` | line | a light switch reuses its power answer for this many frames (0 = stock; 15 = 0.25 s at 60 fps), so a power change shows that late. |
-| `lightingFps` | tradeoff | `0` | line | the lighting thread's rate, 1 to 120 (0 = leave the game's value); it changes lighting smoothness, not main-frame time. |
-| `gridStackInterval` | tradeoff | `0` | line | the buildings-in-front scans run every this many frames while you stay put and are not aiming or climbing (0 = stock; 8), so a hide may show a few frames late. |
-| `roofHideDebounceFrames` | tradeoff | `0` | line | a carport roof's hide or show must hold this many frames before it changes (0 = stock; 8), so it doesn't flicker. |
+| `lightSwitchCheckFrames` | tradeoff | `0` | overrides | a light switch reuses its power answer for this many frames (0 = stock; 15 = 0.25 s at 60 fps), so a power change shows that late. |
+| `lightingFps` | tradeoff | `0` | overrides | the lighting thread's rate, 1 to 120 (0 = leave the game's value); it changes lighting smoothness, not main-frame time. |
+| `gridStackInterval` | tradeoff | `0` | overrides | the buildings-in-front scans run every this many frames while you stay put and are not aiming or climbing (0 = stock; 8), so a hide may show a few frames late. |
+| `roofHideDebounceFrames` | tradeoff | `0` | overrides | a carport roof's hide or show must hold this many frames before it changes (0 = stock; 8), so it doesn't flicker. |
 | `roofHideSpatial` | speedup | `false` | overrides | with roofHideDebounceFrames, a carport roof changes as soon as you have moved 0.6 tiles past the point where it last agreed, so only jitter at a doorway waits for the frames. |
 | `cutawayInvalidateChanged` | speedup | `false` | overrides | only chunks where a wall's cutaway actually changed are redrawn, so fewer chunks are rebuilt. |
 | `cutawayVisitPrefilter` | speedup | `false` | overrides | walls that cannot cut away are skipped before their squares are checked, so the cutaway pass costs less. |
-| `cutawayRadius` | tradeoff | `0` | line | cutaway wall checks only reach chunks this close to you (0 = stock; 6); only far zoomed-out views change. |
+| `cutawayRadius` | tradeoff | `0` | overrides | cutaway wall checks only reach chunks this close to you (0 = stock; 6); only far zoomed-out views change. |
 | `cutawayFast` | speedup | `true` | overrides | clean chunks reuse their stored cutaway occluder masks instead of testing every square again. |
 | `rainSplashesFast` | tradeoff | `false` | line | rain splashes start by skipping idle squares with a local random generator; the same odds, with less work per frame. |
 | `rainTiles` | speedup | `false` | overrides | rain and snow particles are packed once per frame; the copies for the other screen cells are made on the render thread. |
@@ -384,8 +396,8 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `translucentTilesInChunkTexture` | tradeoff | `false` | line | fences, railings, signs and wall decorations are drawn into the chunk textures instead of every frame. |
 | `glassTilesPerFrame` | tradeoff | `true` | overrides | with translucentTilesInChunkTexture, glass tiles stay per frame so characters behind them stay visible. |
 | `translucentLightsPerFrame` | speedup | `true` | overrides | with translucentTilesInChunkTexture, lit fixtures stay per frame (drawn in, they showed through floors). |
-| `bloodFadeFix` | tradeoff | `false` | line | blood pushed out of a chunk's 1,000 splats disappears at the next redraw instead of fading over hundreds of redraws. |
-| `bakeMipLevels` | tradeoff | `0` | line | chunk textures keep only this many detail levels after a redraw (0 = all of them, the game's way; 3 keeps the full one and two smaller, enough for the widest zoom). |
+| `bloodFadeFix` | tradeoff | `false` | overrides | blood pushed out of a chunk's 1,000 splats disappears at the next redraw instead of fading over hundreds of redraws. |
+| `bakeMipLevels` | tradeoff | `0` | overrides | chunk textures keep only this many detail levels after a redraw (0 = all of them, the game's way; 3 keeps the full one and two smaller, enough for the widest zoom). |
 | `bakeScheduler` | tradeoff | `false` | line | chunk texture redraws are spread over frames under the budgets below; a waiting texture keeps its last picture. New chunks and object changes never wait. |
 | `bakeFrameBudget` | tradeoff | `8` | overrides | with bakeScheduler, the most redraws that may wait their turn in one frame (overdue ones always go). |
 | `bakeBudgetAdaptive` | tradeoff | `false` | overrides | with bakeScheduler, the budget halves after a frame over 90 % of the frame cap's time and grows by one after four frames in a row under 60 %. The frame's time is the longer of the game thread's and the render thread's. |
@@ -435,10 +447,10 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `shaderWarmup` | speedup | `false` | overrides | the model shaders every model script names are built on the render thread while the world loads instead of when the first model of each kind is drawn. |
 | `mipmapArrays` | speedup | `false` | overrides | texture mip levels and the alpha premultiply are computed on plain arrays instead of byte by byte on the native buffers. |
 | `texMipsGpu` | tradeoff | `false` | overrides | with mipsOnLoader, a picture's smaller copies are built on the graphics card instead of the loading thread (OpenGL 4.3). Edges of see-through art stay crisper at a distance; this changes how distant art looks. Textures taken by texCompress keep the loading-thread build. |
-| `lightingBudget` | tradeoff | `0` | line | a lighting change refreshes the square light info of at most this many chunks a frame (oldest change first) and the rest follow on the next frames instead of all in one frame; 0 = stock, all at once. 8 is the value to try. |
+| `lightingBudget` | tradeoff | `0` | overrides | a lighting change refreshes the square light info of at most this many chunks a frame (oldest change first) and the rest follow on the next frames instead of all in one frame; 0 = stock, all at once. 8 is the value to try. |
 | `lightingFlush` | tradeoff | `false` | overrides | with lightingBudget, the chunks still waiting are refreshed just before the next lighting pass, so a fast drive does not leave dark patches; costs the spike back on those frames. |
 | `lightInfoChunkGate` | speedup | `false` | overrides | the per-frame square light refresh skips squares of a chunk level the lighting engine did not change, unless the square has no light info yet; the change list is read once per lighting update. |
-| `lightingNewChunkBudget` | tradeoff | `0` | line | a lighting pass lights at most this many never-lit chunks (nearest the centre first); the others keep waiting for the next pass. A big backlog (a load or a teleport) turns it off until all are lit. 0 = stock, all at once. |
+| `lightingNewChunkBudget` | tradeoff | `0` | overrides | a lighting pass lights at most this many never-lit chunks (nearest the centre first); the others keep waiting for the next pass. A big backlog (a load or a teleport) turns it off until all are lit. 0 = stock, all at once. |
 | `renderChunkTopUp` | speedup | `0` | overrides | keeps this many free render chunks of each of the two sizes the current zoom uses, made a few a frame ahead of need, so a burst of newly visible chunks (a fast drive into new ground) does not pay the texture creation in the frame. 0 = stock; 32 is the value to try. |
 | `translucentOrderCache` | speedup | `false` | overrides | the translucent pass of a chunk level builds its square order from a 64-bit mask of the three input lists instead of merging and sorting them; anything but plain squares of that chunk level runs the game\'s merge and sort. |
 | `treeRebakeLazy` | tradeoff | `false` | overrides | with treesInChunkTexture, a tree that turns see-through or fades only dirties its chunk texture when it leaves the bake; fade starts and ends that do not change whether the bake holds it are skipped, and a tree returning to the bake is drawn per frame until the next check, then the chunk is redrawn once. |
@@ -472,13 +484,15 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 
 | Id | Kind | Default | Where | What it does |
 |---|---|---|---|---|
+| `characters` | tradeoff | `true` | line | unit switch for Characters on screen. false: every part of this unit acts as in the unmodded game. |
+| `entity` | tradeoff | `true` | line | unit switch for Entity update. false: every part of this unit acts as in the unmodded game. |
 | `zombieStride` | tradeoff | `false` | overrides | with luaBudget on and the Tripping Zombies fix mod loaded, that mod's per-zombie handler runs once in 6 of a zombie's own updates; a zombie with a fall, knockdown or unstick pending runs every update. |
 | `animalLosFast` | speedup | `false` | overrides | an animal's sight pass counts the zombies that cannot affect it (it does not flee zombies, or they are more than 10 squares away) and applies them in one step, in order, instead of one call each. |
 | `zeroFacingFix` | speedup | `false` | overrides | a character asked to face a zero-length direction keeps its facing instead of the game stopping with "Forward Direction cannot be zero length vector". |
-| `numberZombiesBlended` | tradeoff | `0` | line | how many of the most relevant zombies get blended animations (0 = the game's 20; 1 to 64). Fewer looks stiffer and costs less. |
-| `zombieLodFixed3d` | tradeoff | `0` | line | changes the simulation. At most this many zombies are drawn as 3D models, the rest as flat sprites that update less often, as the game does past 510 (0 = the game's 510; 50 to 510). |
-| `zombieModelAddBudgetUs` | tradeoff | `0` | line | changes the simulation for a few frames. Microseconds a frame for zombies getting their 3D model; past it they stay sprites a frame longer (0 = no limit, as the game). |
-| `zombieSimLodTiles` | tradeoff | `0` | line | changes the simulation. Zombies and animals farther than this many tiles from every player update less often, one step more than the game's 30/60/80 (0 = off). |
+| `numberZombiesBlended` | tradeoff | `0` | overrides | how many of the most relevant zombies get blended animations (0 = the game's 20; 1 to 64). Fewer looks stiffer and costs less. |
+| `zombieLodFixed3d` | tradeoff | `0` | overrides | changes the simulation. At most this many zombies are drawn as 3D models, the rest as flat sprites that update less often, as the game does past 510 (0 = the game's 510; 50 to 510). |
+| `zombieModelAddBudgetUs` | tradeoff | `0` | overrides | changes the simulation for a few frames. Microseconds a frame for zombies getting their 3D model; past it they stay sprites a frame longer (0 = no limit, as the game). |
+| `zombieSimLodTiles` | tradeoff | `0` | overrides | changes the simulation. Zombies and animals farther than this many tiles from every player update less often, one step more than the game's 30/60/80 (0 = off). |
 | `zombieSimLodSteps` | tradeoff | `1` | overrides | with zombieSimLodTiles, how many extra steps, each at twice the previous distance (1 to 3). |
 | `playerLosFast` | speedup | `true` | overrides | the player's sight pass checks "seen this one before" with a set instead of searching a list; the same answers. |
 | `zombieCullSortFast` | speedup | `true` | overrides | the sort that picks which zombies get 3D models works each zombie's score out once and orders only the 510 that can get one; the same 510 in the same order. |
@@ -541,7 +555,8 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 
 | Id | Kind | Default | Where | What it does |
 |---|---|---|---|---|
-| `soundTickHz` | tradeoff | `0` | line | ambience and zombie sound parameters refresh at this rate (0 = stock; 60 refreshes them at 60 Hz). |
+| `sound` | tradeoff | `true` | line | unit switch for Sound. false: every part of this unit acts as in the unmodded game. |
+| `soundTickHz` | tradeoff | `0` | overrides | ambience and zombie sound parameters refresh at this rate (0 = stock; 60 refreshes them at 60 Hz). |
 | `emitterIdleSkip` | speedup | `false` | overrides | a silent zombie skips its sound parameters and emitter ticks. |
 | `emitterLazyPosition` | speedup | `false` | overrides | with emitterIdleSkip, a silent zombie's sound source is moved to the zombie when a sound starts instead of on every update. |
 | `worldSoundCleanupFast` | speedup | `false` | overrides | world sounds are cleaned up by visiting only the chunks whose sounds expire now, and the same sounds are heard. |
@@ -563,21 +578,22 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 
 | Id | Kind | Default | Where | What it does |
 |---|---|---|---|---|
+| `streaming` | tradeoff | `true` | line | unit switch for World streaming. false: every part of this unit acts as in the unmodded game. |
 | `hotsaveWarmup` | speedup | `false` | overrides | single player; right after the world loads, the map metadata, zone and animal zone serialisers run three times into a throwaway buffer, so the first hot save of the session does not run them cold. |
 | `doorToggleNpeGuard` | speedup | `true` | overrides | a zombie toggling a door no longer throws in the music-intensity call that ends ToggleDoorActual; the toggle and its sync already happened. |
 | `squareDefer` | tradeoff | `false` | line | other mods' chunk and square handlers run a little later, nearest chunk first, under a small per-frame budget, so a fast drive does not turn a run of fresh chunks into one long tick. |
 | `squareDeferOnFoot` | speedup | `true` | overrides | also defer the handlers while on foot. Off runs them as they arrive when the player is not driving. |
 | `gloveBoxFix` | speedup | `false` | overrides | a vehicle whose GloveBox part has no item container no longer throws when adding a key. |
 | `vehicleAnimIdleSkip` | speedup | `true` | overrides | parked car parts skip unchanged animation updates. |
-| `chunkHandoffDivisor` | tradeoff | `0` | line | joins per frame capped by 1 + queued/divisor (0 = off). |
+| `chunkHandoffDivisor` | tradeoff | `0` | overrides | joins per frame capped by 1 + queued/divisor (0 = off). |
 | `chunkHandoffFrameBudgetUs` | speedup | `0` | overrides | budget in microseconds for joins this frame (0 = off). |
 | `handoffRecalcFast` | speedup | `true` | overrides | a joining chunk's squares recompute their properties once per join. |
 | `wake` | speedup | `true` | overrides | the chunk streamer wakes when a chunk job is queued instead of sleeping through it. |
-| `hotsaveIntervalSec` | tradeoff | `0` | line | seconds between hot saves of the world's other state (map meta, zones, animals, game time, visited map, entities, and an extra character save), which stock writes on the game thread each time the chunk save queue empties (0 = stock, the default). DANGER after a crash or power loss: changed map areas are still saved as before, so the saved map can be newer than your character. The game still saves the character and vehicles on its own 10-second timer, but stock also saves the character right after the map. An item moved in those seconds between your character and the ground or a container in the world can end up in both places or in neither. The other state can be up to this many seconds older. Saving and quitting normally always write everything. |
+| `hotsaveIntervalSec` | tradeoff | `0` | overrides | seconds between hot saves of the world's other state (map meta, zones, animals, game time, visited map, entities, and an extra character save), which stock writes on the game thread each time the chunk save queue empties (0 = stock, the default). DANGER after a crash or power loss: changed map areas are still saved as before, so the saved map can be newer than your character. The game still saves the character and vehicles on its own 10-second timer, but stock also saves the character right after the map. An item moved in those seconds between your character and the ground or a container in the world can end up in both places or in neither. The other state can be up to this many seconds older. Saving and quitting normally always write everything. |
 | `hotsaveFlagIntervalSec` | speedup | `0` | overrides | how often changed chunks are queued for a hot save, in seconds (0 = stock 1 s). A crash can lose at least that many seconds of the world, and several times that when many chunks changed (the game writes at most about 10 chunks per hot save). Saving and quitting always write everything. |
 | `hotsaveStaged` | speedup | `false` | overrides | the hot save of the world's other state runs as six steps on six frames instead of one long step (needs the signed preload start). A full save that starts in between first writes the finished steps, then saves everything. |
 | `hotsaveSlack` | tradeoff | `false` | overrides | with a frame cap (needs slackWork), the hot save of the world's other state waits for spare frame time and runs there in one piece; after 2 s without room it runs the stock way. hotsaveStaged takes precedence (needs the signed preload start). |
-| `vehicleSmooth` | tradeoff | `off` | line | off, or locked: while frames come evenly (a cap or vsync that holds), the vehicle physics step rate is the smallest multiple of the frame rate that is at least 100 Hz, so every frame has the same number of steps and driving does not judder. Uneven frames and multiplayer keep the game\'s 100 Hz. Bumps from bodies under a moving car are applied once per step, so they grow with the step rate. |
+| `vehicleSmooth` | tradeoff | `off` | overrides | off, or locked: while frames come evenly (a cap or vsync that holds), the vehicle physics step rate is the smallest multiple of the frame rate that is at least 100 Hz, so every frame has the same number of steps and driving does not judder. Uneven frames and multiplayer keep the game\'s 100 Hz. Bumps from bodies under a moving car are applied once per step, so they grow with the step rate. |
 | `physicsStepHz` | speedup | `0` | overrides | a fixed vehicle physics step rate, 30 to 1000 Hz (0 = the game\'s 100). With vehicleSmooth=locked it is used only while frames are uneven. Single player only. |
 | `vehicleEarlyParse` | speedup | `off` | overrides | vehicleEarlyParse (MP client): off, verify (keep the packet the game dropped and compare it with the server's answer), or on (also parse it early). |
 | `chunkRefill` | speedup | `false` | overrides | chunkRefill (MP client): request a dropped chunk slot again while the player stays in one chunk; at most 6 per pass, one pass every 3 s. |
@@ -585,7 +601,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `nearVehicleGrid` | speedup | `false` | overrides | the nearby-vehicle and siren checks every character makes answer 'none' at once when no chunk around it holds a vehicle, and otherwise look only at the chunks that do (one grid of vehicle chunks per frame). |
 | `vehicleCull` | speedup | `false` | overrides | a zombie's vehicle line-of-sight test walks only the vehicles near enough to its target (one sorted list per frame) and skips one whose bounding circle cannot reach the segment before the exact box test. |
 | `chunkMapFast` | speedup | `false` | overrides | the chunk map's height-range recompute loops over the grid width on each axis instead of the chunk array length (width squared), and the chunk map's square lookup does its index math in one method instead of through helper calls. |
-| `chunkGridWidth` | tradeoff | `0` | line | how many chunks wide the loaded grid is. 0 keeps the game's own width (at most 19); a number from 5 to 41 is rounded up to odd and may be below stock (less to simulate, light and draw, but the world ends nearer the screen edge when zoomed out); auto is the narrowest grid, never below stock, that covers the screen at the widest zoom. A wider grid loads more chunks. |
+| `chunkGridWidth` | tradeoff | `0` | overrides | how many chunks wide the loaded grid is. 0 keeps the game's own width (at most 19); a number from 5 to 41 is rounded up to odd and may be below stock (less to simulate, light and draw, but the world ends nearer the screen edge when zoomed out); auto is the narrowest grid, never below stock, that covers the screen at the widest zoom. A wider grid loads more chunks. |
 | `chunkGridFollowView` | speedup | `false` | overrides | with a grid wider than stock, the grid centre moves north-west by 3 tiles per floor above the ground so the upper corners of the screen stay loaded. |
 | `chunkHandoffSlackWork` | tradeoff | `false` | overrides | under a frame cap with a short chunk queue, streamed chunks are joined to the world one at a time in the frame's spare time instead of inside the frame (needs slackWork). |
 | `chunkHandoffSlackMaxWait` | tradeoff | `6` | overrides | with chunkHandoffSlackWork, a queued chunk that waited this many frames is joined even if it does not fit the spare time. |
@@ -600,6 +616,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 
 | Id | Kind | Default | Where | What it does |
 |---|---|---|---|---|
+| `lookups` | tradeoff | `true` | line | unit switch for Fast lookups. false: every part of this unit acts as in the unmodded game. |
 | `quietLog` | tradeoff | `false` | line | changes the log. Vanilla lines the game already worked around (font fallback, name sanitising, defaulted helper bone, skipped vehicle script part, a duplicate item id) are not printed; other lines print like before. |
 | `profilerThreadMemo` | speedup | `false` | overrides | the game thread's profiler instance is remembered instead of looked up per call. Needs a restart. |
 | `sleepCheckMemo` | speedup | `false` | overrides | "all players asleep" is worked out once per frame. Needs a restart. |
@@ -614,6 +631,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 
 | Id | Kind | Default | Where | What it does |
 |---|---|---|---|---|
+| `server` | tradeoff | `true` | line | unit switch for Server & network. false: every part of this unit acts as in the unmodded game. |
 | `containerSendGuard` | speedup | `true` | overrides | skip sendAddItemToContainer calls that have no character, parent object or world item to send to (stock returns without sending). |
 | `processItemsMerge` | speedup | `false` | overrides | batch adds to a cell's process items in one pass; only batches of 128 or more, never on a multiplayer client. |
 | `serverPrewarm` | speedup | `false` | overrides | first server tick loads the animation sets and action groups the first player, vehicle, zombie and every animal would load. |
@@ -622,7 +640,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `hostJvmArgs` | tradeoff | `false` | line | pass a small jvm.args file (<=4 KB, ASCII, <=16 lines) to the hosted server after the game's -Xms/-Xmx. |
 | `serverCellSpread` | speedup | `false` | overrides | serverCellSpread (server): spread a cell's second-stage load over ticks inside a per-tick budget (at least one chunk per tick); keeps a 120 ms floor near a player. |
 | `serverNioPool` | speedup | `false` | overrides | serverNioPool (server): oversized network packets (>2048 bytes) come back around in a small pool of direct buffers instead of one allocation per packet; the game's own pool covers the common sizes already. |
-| `vehicleSendMs` | tradeoff | `150` | line | Remote vehicles (covers SmoothRide). vehicleSendMs: driver physics send period, 16-150, 150 = stock. vehicleRemoteSmooth: buffer and draw other players' cars smoothly. |
+| `vehicleSendMs` | tradeoff | `150` | overrides | Remote vehicles (covers SmoothRide). vehicleSendMs: driver physics send period, 16-150, 150 = stock. vehicleRemoteSmooth: buffer and draw other players' cars smoothly. |
 
 ### Other mods (switch: `modsFeatures`)
 

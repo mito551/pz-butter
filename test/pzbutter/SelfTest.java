@@ -19,6 +19,7 @@ public final class SelfTest {
         boolean ea = false;
         assert ea = true;
         if (!ea) throw new IllegalStateException("run with -ea");
+        Settings.legacyLines = true;   // Plan 39: tests written before units isolate one feature by its own line; UnitTest turns it off for itself
         settingsDefaultsWritten();
         settingsRead();
         settingsGarbage();
@@ -49,6 +50,7 @@ FrameFeedTest.run();
         frameFailureDisables();   // last: it switches the clock off
         DeliveryTest.run();
         GuardTest.run();
+        UnitTest.run();
         BootScreenTest.run();
         LateGlobalsTest.run();
         CacheDirTest.run();

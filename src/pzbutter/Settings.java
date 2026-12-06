@@ -23,6 +23,9 @@ public final class Settings {
     /** Keys modCompat=auto switched off (ModCompat.init, after load): they answer the stock value whatever the file says. Cleared by load. */
     private static final java.util.Set<String> forcedOff = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
+    /** Test seam (Plan 39): true makes a part, param or fix read its own line again, so tests written before units can isolate one feature. UnitTest runs with it false. */
+    static volatile boolean legacyLines;
+
     public static boolean forced(String key) { return forcedOff.contains(key); }
 
     /** ModCompat's write: these keys answer stock until the next load. */
@@ -138,6 +141,7 @@ public final class Settings {
         boolean changed = false;
         for (String n : p.stringPropertyNames()) {
             Keys.Key k = Keys.BY_NAME.get(n);
+            if (!legacyLines && k != null && Keys.retired(k) && !Keys.visible(k)) { p.remove(n); changed = true; continue; }   // Plan 39: retired lines are not kept
             if (k == null || n.equals("overrides") || Keys.visible(k)) continue;
             String v = p.getProperty(n).trim();
             if (v.chars().anyMatch(Character::isWhitespace)) continue;   // an overrides token cannot hold a space: the line stays
@@ -149,6 +153,7 @@ public final class Settings {
         // a visible key belongs on its own line: an overrides token for it moves there (its own line, if any, is newer and wins)
         for (String n : java.util.List.copyOf(ov.keySet())) {
             Keys.Key k = Keys.BY_NAME.get(n);
+            if (!legacyLines && k != null && Keys.retired(k) && !Keys.visible(k)) { ov.remove(n); changed = true; continue; }
             if (k == null || !Keys.visible(k)) continue;
             String v = ov.remove(n);
             if (!p.containsKey(n)) p.setProperty(n, v);
@@ -288,6 +293,11 @@ public final class Settings {
         if (g == Gate.OFF) return false;
         if (REVISION_GATED.contains(key) && !revisionVerified()) return false;
         if (g == Gate.STOCK) return STOCK_ON.contains(key);
+        Keys.Key k = Keys.BY_NAME.get(key);
+        if (k != null && !legacyLines) {   // Plan 39: a part answers like its unit, a fix is always on; the file's line for either is ignored
+            if (k.role() == Keys.Role.PART) return flag(k.unit().key());
+            if (k.role() == Keys.Role.FIX) return true;
+        }
         Object c = flagMemo.get(key);
         if (c == null) flagMemo.put(key, c = bool(raw(key), ON_BY_DEFAULT.contains(key)));
         return (Boolean) c;
@@ -330,7 +340,9 @@ public final class Settings {
         if (g == Gate.OFF) return dflt;
         if (REVISION_GATED.contains(key) && !revisionVerified()) return dflt;
         int n = dflt;
-        if (g == Gate.LIVE) {
+        Keys.Key k = Keys.BY_NAME.get(key);
+        if (g == Gate.LIVE && !legacyLines && k != null && k.role() == Keys.Role.PARAM && !flag(k.unit().key())) n = Integer.parseInt(k.stockValue());   // unit off: the unmodded value
+        else if (g == Gate.LIVE && (legacyLines || k == null || k.role() != Keys.Role.PARAM)) {   // a param is its constant, whatever the file says
             Object c = numMemo.get(key);
             if (c == null) numMemo.put(key, c = parseNum(raw(key)));
             if (c != ABSENT) n = (Integer) c;
@@ -353,6 +365,8 @@ public final class Settings {
     private static String text(String key, String dflt) {
         if (gate(key) != Gate.LIVE) return dflt;
         if (REVISION_GATED.contains(key) && !revisionVerified()) return dflt;
+        Keys.Key k = Keys.BY_NAME.get(key);
+        if (k != null && !legacyLines && k.role() == Keys.Role.PARAM) return flag(k.unit().key()) ? dflt : k.stockValue();
         Object c = textMemo.get(key);
         if (c == null) textMemo.put(key, c = parseText(raw(key)));
         return c == ABSENT ? dflt : (String) c;

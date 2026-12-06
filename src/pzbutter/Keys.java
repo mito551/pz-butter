@@ -21,14 +21,17 @@ final class Keys {
     /** SPEEDUP: only cost changes. TRADEOFF: the player could notice something besides speed. DIAG: logs and files only. DEV: dev* keys. */
     enum Kind { TOP, SPEEDUP, TRADEOFF, DIAG, DEV }
 
+    /** What a key is to its unit (Plan 39). PART: follows the unit. OPTION: own line (until Task 5). PARAM: constant. FIX: always on. COMPONENT: configures a shared component. TOP: everything else. */
+    enum Role { PART, OPTION, PARAM, FIX, COMPONENT, TOP }
+
     /** doc: the comment lines above the key in the template, joined by newline, without the leading "# "; null: declared, not written. */
     record Key(String name, Type type, String dflt, Where side, boolean stockOn, String doc,
-               Group group, Kind kind, int min, int max, String stock, List<String> needs) {
+               Group group, Kind kind, int min, int max, String stock, List<String> needs, Unit unit, Role role) {
         /** The value at which this key changes nothing compared with the unmodded game. */
         String stockValue() { return type == Type.FLAG ? String.valueOf(stockOn) : stock != null ? stock : dflt; }
     }
 
-    private record Meta(Group group, Kind kind, int min, int max, String stock, List<String> needs) {}
+    private record Meta(Group group, Kind kind, int min, int max, String stock, List<String> needs, Unit unit, Role role) {}
 
     /** Every written key in declaration order (the template and the page group them; this order is kept within a group). */
     static final List<Object> LAYOUT;
@@ -55,178 +58,201 @@ serverFeatures TOP TOP
 modsFeatures TOP TOP
 overrides TOP TOP
 defaultsRev TOP TOP
+present FRAME TRADEOFF
+lighting RENDER TRADEOFF
+bakes RENDER TRADEOFF
+cutaway RENDER TRADEOFF
+weather RENDER TRADEOFF
+gpu RENDER TRADEOFF
+characters ENTITIES TRADEOFF
+visibility RENDER TRADEOFF
+entity ENTITIES TRADEOFF
+lookups ENGINE TRADEOFF
+streaming WORLD TRADEOFF
+sound SOUND TRADEOFF
+luaEngine LUA TRADEOFF
+logs SYSTEM TRADEOFF
+ui UI TRADEOFF
+launch BOOT TRADEOFF
+loadCache BOOT TRADEOFF
+loadParallel BOOT TRADEOFF
+parsers BOOT TRADEOFF
+bootScreens BOOT TRADEOFF
+power SYSTEM TRADEOFF
+memory SYSTEM TRADEOFF
+server SERVER TRADEOFF
 frameLog DIAG DIAG
-limiterSleep FRAME SPEEDUP
-lowerCpuMode FRAME TRADEOFF 0 4
-renderIdleWait FRAME SPEEDUP
-presentPacing FRAME TRADEOFF
-vrr FRAME TRADEOFF
-vrrCap FRAME TRADEOFF needs=vrr
-borderlessFullscreen FRAME TRADEOFF
-vsyncAdaptive FRAME TRADEOFF
-gpuWaitAfterSwap FRAME SPEEDUP needs=gpuMaxFrames
-gpuMaxFrames FRAME SPEEDUP 0 8 stock=0
-reflexSleep FRAME TRADEOFF
-reflexBoost FRAME TRADEOFF
-reflexCapFps FRAME TRADEOFF 0 1000
-vblankLock FRAME TRADEOFF
+limiterSleep FRAME SPEEDUP unit=present role=part
+lowerCpuMode FRAME TRADEOFF 0 4 unit=present role=param
+renderIdleWait FRAME SPEEDUP unit=present role=part
+presentPacing FRAME TRADEOFF unit=present role=param
+vrr FRAME TRADEOFF unit=present role=param
+vrrCap FRAME TRADEOFF needs=vrr unit=present role=option
+borderlessFullscreen FRAME TRADEOFF unit=present role=param
+vsyncAdaptive FRAME TRADEOFF unit=present role=option
+gpuWaitAfterSwap FRAME SPEEDUP needs=gpuMaxFrames unit=present role=part
+gpuMaxFrames FRAME SPEEDUP 0 8 stock=0 unit=present role=param
+reflexSleep FRAME TRADEOFF unit=present role=option
+reflexBoost FRAME TRADEOFF unit=present role=option
+reflexCapFps FRAME TRADEOFF 0 1000 unit=present role=param
+vblankLock FRAME TRADEOFF unit=present role=option
 luaBudget LUA TRADEOFF
-zombieStride ENTITIES TRADEOFF needs=luaBudget
-chunkDispatch MODS TRADEOFF
-luaSkipEmpty LUA SPEEDUP
+zombieStride ENTITIES TRADEOFF needs=luaBudget unit=luabudget role=option
+chunkDispatch MODS TRADEOFF unit=streaming role=option
+luaSkipEmpty LUA SPEEDUP unit=luaengine role=part
 luaTiming DIAG DIAG
 luaAdvise DIAG DIAG
-luaBudgetAuto LUA TRADEOFF needs=luaBudget
+luaBudgetAuto LUA TRADEOFF needs=luaBudget unit=luabudget role=option
 luaBoundary DIAG DIAG
 uiTiming DIAG DIAG
 uiCensus DIAG DIAG
-uiRetained UI TRADEOFF
-uiWriteCounter UI SPEEDUP
-uiRetainHandles UI SPEEDUP needs=uiRetained
-uiQuietEpoch UI SPEEDUP needs=uiWriteCounter,uiRetained
-uiOpaqueBackoff UI SPEEDUP needs=uiRetained
-uiRetainedChildren UI SPEEDUP
-uiRetainedChildCheapUs UI SPEEDUP 0 1000 needs=uiRetainedChildren
-uiRetainedChildLearned UI SPEEDUP needs=uiRetainedChildren
-uiVerify UI SPEEDUP
-uiRetainedMods UI SPEEDUP
-uiRetainExclude UI SPEEDUP
+uiRetained UI TRADEOFF unit=ui role=option
+uiWriteCounter UI SPEEDUP unit=ui role=part
+uiRetainHandles UI SPEEDUP needs=uiRetained unit=ui role=part
+uiQuietEpoch UI SPEEDUP needs=uiWriteCounter,uiRetained unit=ui role=part
+uiOpaqueBackoff UI SPEEDUP needs=uiRetained unit=ui role=part
+uiRetainedChildren UI SPEEDUP unit=ui role=part
+uiRetainedChildCheapUs UI SPEEDUP 0 1000 needs=uiRetainedChildren unit=ui role=param
+uiRetainedChildLearned UI SPEEDUP needs=uiRetainedChildren unit=ui role=part
+uiVerify UI SPEEDUP unit=ui role=part
+uiRetainedMods UI SPEEDUP unit=ui role=part
+uiRetainExclude UI SPEEDUP unit=ui role=param
 uiRetainCheck DIAG DIAG
-luaRawgetFast LUA SPEEDUP
-luaInternConstants LUA SPEEDUP
-luaWorkerGate LUA SPEEDUP
-luaFileWriteThrottle LUA TRADEOFF
-quietLog ENGINE TRADEOFF
-errorBoxOff LUA TRADEOFF
-luaErrorThrottle LUA TRADEOFF
-luaSuperOps LUA SPEEDUP
-luaSuperOpsPairs LUA SPEEDUP needs=luaSuperOps
-mapObjectsFast BOOT SPEEDUP
-hotsaveWarmup WORLD SPEEDUP
-animalLosFast ENTITIES SPEEDUP
-scriptParserParallel BOOT SPEEDUP needs=scriptParserFast
-demandPrio BOOT SPEEDUP
-vehicleWarm BOOT SPEEDUP needs=demandPrio
-queryCache UI SPEEDUP
-luaStringPool LUA SPEEDUP
-wovenJar BOOT TRADEOFF
-wovenJarMods BOOT TRADEOFF needs=wovenJar
-modCallSites MODS SPEEDUP
+luaRawgetFast LUA SPEEDUP unit=luaengine role=part
+luaInternConstants LUA SPEEDUP unit=luaengine role=part
+luaWorkerGate LUA SPEEDUP unit=luaengine role=part
+luaFileWriteThrottle LUA TRADEOFF unit=logs role=option
+quietLog ENGINE TRADEOFF unit=logs role=option
+errorBoxOff LUA TRADEOFF unit=logs role=option
+luaErrorThrottle LUA TRADEOFF unit=logs role=option
+luaSuperOps LUA SPEEDUP unit=luaengine role=part
+luaSuperOpsPairs LUA SPEEDUP needs=luaSuperOps unit=luaengine role=param
+mapObjectsFast BOOT SPEEDUP unit=parsers role=part
+hotsaveWarmup WORLD SPEEDUP unit=streaming role=part
+animalLosFast ENTITIES SPEEDUP unit=visibility role=part
+scriptParserParallel BOOT SPEEDUP needs=scriptParserFast unit=loadparallel role=part
+demandPrio BOOT SPEEDUP unit=loadparallel role=part
+vehicleWarm BOOT SPEEDUP needs=demandPrio unit=loadparallel role=part
+queryCache UI SPEEDUP unit=gpu role=part
+luaStringPool LUA SPEEDUP unit=luaengine role=part
+wovenJar BOOT TRADEOFF unit=launch role=option
+wovenJarMods BOOT TRADEOFF needs=wovenJar unit=launch role=option
+modCallSites MODS SPEEDUP unit=lookups role=option
 modHookSafety MODS TRADEOFF
-aotTraining BOOT TRADEOFF needs=aotCache
+aotTraining BOOT TRADEOFF needs=aotCache unit=launch role=option
 devWovenCheck DEV DEV
-logDedupe LUA TRADEOFF
-luaGcNoop SYSTEM SPEEDUP
-lightingSyncPark SYSTEM SPEEDUP
-corePlacement SYSTEM SPEEDUP
-coreIsolate SYSTEM SPEEDUP
-coreIsolateCores SYSTEM SPEEDUP 1 8 needs=coreIsolate
-coreIsolateClamp SYSTEM SPEEDUP needs=coreIsolate
-coreIsolateL3 SYSTEM SPEEDUP needs=coreIsolate
-gpuPstate SYSTEM SPEEDUP
-gpuPstateCtx SYSTEM TRADEOFF
-workerQosMac SYSTEM SPEEDUP
+logDedupe LUA TRADEOFF unit=logs role=option
+luaGcNoop SYSTEM SPEEDUP unit=luaengine role=part
+lightingSyncPark SYSTEM SPEEDUP unit=power role=part
+corePlacement SYSTEM SPEEDUP unit=power role=part
+coreIsolate SYSTEM SPEEDUP unit=power role=part
+coreIsolateCores SYSTEM SPEEDUP 1 8 needs=coreIsolate unit=power role=param
+coreIsolateClamp SYSTEM SPEEDUP needs=coreIsolate unit=power role=part
+coreIsolateL3 SYSTEM SPEEDUP needs=coreIsolate unit=power role=part
+gpuPstate SYSTEM SPEEDUP unit=power role=part
+gpuPstateCtx SYSTEM TRADEOFF unit=power role=option
+workerQosMac SYSTEM SPEEDUP unit=power role=param
 modProfile MODS TRADEOFF
 modCompat MODS TRADEOFF
-uiTickStagger UI SPEEDUP
-luaFastGlobals LUA SPEEDUP
-uiLuaFast UI SPEEDUP
-modOptionsFast BOOT SPEEDUP
-windSwayAutoTreeDetail MODS SPEEDUP
+uiTickStagger UI SPEEDUP unit=ui role=part
+luaFastGlobals LUA SPEEDUP unit=luaengine role=part
+uiLuaFast UI SPEEDUP unit=ui role=part
+modOptionsFast BOOT SPEEDUP unit=ui role=part
+windSwayAutoTreeDetail MODS SPEEDUP unit=cutaway role=part
 ltpeVirtualInsertion MODS SPEEDUP
-textWidthCache UI SPEEDUP
-mapStreetMemo UI SPEEDUP
-mapStreetCache UI SPEEDUP
-mapVisitedFast UI SPEEDUP
-soundTickHz SOUND TRADEOFF 0 240
-emitterIdleSkip SOUND SPEEDUP
-emitterLazyPosition SOUND SPEEDUP needs=emitterIdleSkip
-worldSoundCleanupFast SOUND SPEEDUP
-hearingHoist SOUND SPEEDUP
-worldSoundFast SOUND SPEEDUP
-soundZoneCache SOUND SPEEDUP
-electricityLevelRange SOUND SPEEDUP
-fliesToggleFix SOUND SPEEDUP
-fmodNullHandleFix SOUND SPEEDUP
-corpseFliesCap SOUND TRADEOFF
-audioLimiter SOUND TRADEOFF
-audioLimiterCeilingDb SOUND TRADEOFF -12 0 needs=audioLimiter
-audioLimiterStereoFold SOUND SPEEDUP
-occlusionSkipLightingOnly RENDER SPEEDUP
-lightInfoOncePerFrame RENDER SPEEDUP
-lightSwitchCheckFrames RENDER TRADEOFF 0 120
-lightingFps RENDER TRADEOFF 0 120
-gridStackInterval RENDER TRADEOFF 0 600
-roofHideDebounceFrames RENDER TRADEOFF 0 600
-roofHideSpatial RENDER SPEEDUP needs=roofHideDebounceFrames
-cutawayInvalidateChanged RENDER SPEEDUP
-cutawayVisitPrefilter RENDER SPEEDUP
-cutawayRadius RENDER TRADEOFF 0 64
-cutawayFast RENDER SPEEDUP
-rainSplashesFast RENDER TRADEOFF
-rainTiles RENDER SPEEDUP
-weatherMaskIdleSkip RENDER SPEEDUP
-weatherFxAuto RENDER TRADEOFF
-puddleEarlyZ RENDER SPEEDUP
-fogEarlyZ RENDER SPEEDUP
-treesInChunkTexture RENDER TRADEOFF
-driveTreeCutaway RENDER TRADEOFF
-treeBakeMaxChunksPerSec RENDER SPEEDUP 0 1000 needs=treesInChunkTexture
-edgeTestFast RENDER SPEEDUP
-translucentTilesInChunkTexture RENDER TRADEOFF
-glassTilesPerFrame RENDER TRADEOFF needs=translucentTilesInChunkTexture
-translucentLightsPerFrame RENDER SPEEDUP needs=translucentTilesInChunkTexture
-bloodFadeFix RENDER TRADEOFF
-bakeMipLevels RENDER TRADEOFF 0 12
-zoomEaseMs FRAME TRADEOFF 0 2000
-zoomEase FRAME SPEEDUP needs=zoomEaseMs
-bakeScheduler RENDER TRADEOFF
-bakeFrameBudget RENDER TRADEOFF 1 256 needs=bakeScheduler
-bakeBudgetAdaptive RENDER TRADEOFF needs=bakeScheduler
-bakeArrivalQuota RENDER TRADEOFF 0 256 needs=bakeScheduler
-bakeDeadlinePct RENDER TRADEOFF 0 100 needs=bakeScheduler
-bakeBudgetPriced RENDER TRADEOFF needs=bakeScheduler
-bakeBudgetFence RENDER TRADEOFF needs=bakeBudgetAdaptive
-occlusionGrantedOnly RENDER TRADEOFF needs=bakeScheduler
-idleBakeBoost RENDER TRADEOFF needs=bakeScheduler
-rebakeBudget RENDER SPEEDUP 0 256 needs=bakeScheduler
-rebakeMaxFrames RENDER TRADEOFF 1 600 needs=bakeScheduler
-lightingRebakeBudget RENDER SPEEDUP 0 256 needs=bakeScheduler
-lightingRebakeMaxFrames RENDER TRADEOFF 1 600 needs=bakeScheduler
-lightingRebakeMs RENDER SPEEDUP 0 10000 needs=bakeScheduler
-lightingStrongDelta RENDER SPEEDUP 0 255 needs=bakeScheduler
-lightingStrongBudget RENDER SPEEDUP 0 256 needs=bakeScheduler
-lightingStrongFrameMs RENDER SPEEDUP 0 1000 needs=bakeScheduler
-lightingGlobalDeltaPct RENDER SPEEDUP 0 100 needs=bakeScheduler
-bloodRebakeCoalesceMs RENDER TRADEOFF 0 10000 needs=bakeScheduler
-zeroFacingFix ENTITIES SPEEDUP
-numberZombiesBlended ENTITIES TRADEOFF 0 64
-zombieLodFixed3d ENTITIES TRADEOFF 0 510
-zombieModelAddBudgetUs ENTITIES TRADEOFF 0 100000
-zombieSimLodTiles ENTITIES TRADEOFF 0 200
-zombieSimLodSteps ENTITIES TRADEOFF 1 3 needs=zombieSimLodTiles
-playerLosFast ENTITIES SPEEDUP
-zombieCullSortFast ENTITIES SPEEDUP
-stateMachineNoIter ENTITIES SPEEDUP
-luaListenerGate LUA SPEEDUP
-luaLoadPrefilter BOOT TRADEOFF
+textWidthCache UI SPEEDUP unit=ui role=part
+mapStreetMemo UI SPEEDUP unit=ui role=part
+mapStreetCache UI SPEEDUP unit=ui role=part
+mapVisitedFast UI SPEEDUP unit=ui role=part
+soundTickHz SOUND TRADEOFF 0 240 unit=sound role=param
+emitterIdleSkip SOUND SPEEDUP unit=sound role=part
+emitterLazyPosition SOUND SPEEDUP needs=emitterIdleSkip unit=sound role=part
+worldSoundCleanupFast SOUND SPEEDUP unit=sound role=part
+hearingHoist SOUND SPEEDUP unit=sound role=part
+worldSoundFast SOUND SPEEDUP unit=sound role=part
+soundZoneCache SOUND SPEEDUP unit=sound role=part
+electricityLevelRange SOUND SPEEDUP unit=fixes role=fix
+fliesToggleFix SOUND SPEEDUP unit=fixes role=fix
+fmodNullHandleFix SOUND SPEEDUP unit=sound role=part
+corpseFliesCap SOUND TRADEOFF unit=sound role=option
+audioLimiter SOUND TRADEOFF unit=sound role=option
+audioLimiterCeilingDb SOUND TRADEOFF -12 0 needs=audioLimiter unit=sound role=param
+audioLimiterStereoFold SOUND SPEEDUP unit=sound role=part
+occlusionSkipLightingOnly RENDER SPEEDUP unit=lighting role=part
+lightInfoOncePerFrame RENDER SPEEDUP unit=lighting role=part
+lightSwitchCheckFrames RENDER TRADEOFF 0 120 unit=lighting role=param
+lightingFps RENDER TRADEOFF 0 120 unit=lighting role=param
+gridStackInterval RENDER TRADEOFF 0 600 unit=cutaway role=param
+roofHideDebounceFrames RENDER TRADEOFF 0 600 unit=cutaway role=param
+roofHideSpatial RENDER SPEEDUP needs=roofHideDebounceFrames unit=cutaway role=part
+cutawayInvalidateChanged RENDER SPEEDUP unit=cutaway role=part
+cutawayVisitPrefilter RENDER SPEEDUP unit=cutaway role=part
+cutawayRadius RENDER TRADEOFF 0 64 unit=cutaway role=param
+cutawayFast RENDER SPEEDUP unit=cutaway role=part
+rainSplashesFast RENDER TRADEOFF unit=weather role=option
+rainTiles RENDER SPEEDUP unit=weather role=part
+weatherMaskIdleSkip RENDER SPEEDUP unit=weather role=part
+weatherFxAuto RENDER TRADEOFF unit=weather role=option
+puddleEarlyZ RENDER SPEEDUP unit=weather role=part
+fogEarlyZ RENDER SPEEDUP unit=weather role=part
+treesInChunkTexture RENDER TRADEOFF unit=cutaway role=option
+driveTreeCutaway RENDER TRADEOFF unit=cutaway role=option
+treeBakeMaxChunksPerSec RENDER SPEEDUP 0 1000 needs=treesInChunkTexture unit=cutaway role=param
+edgeTestFast RENDER SPEEDUP unit=cutaway role=part
+translucentTilesInChunkTexture RENDER TRADEOFF unit=bakes role=option
+glassTilesPerFrame RENDER TRADEOFF needs=translucentTilesInChunkTexture unit=bakes role=option
+translucentLightsPerFrame RENDER SPEEDUP needs=translucentTilesInChunkTexture unit=bakes role=part
+bloodFadeFix RENDER TRADEOFF unit=fixes role=fix
+bakeMipLevels RENDER TRADEOFF 0 12 unit=bakes role=param
+zoomEaseMs FRAME TRADEOFF 0 2000 unit=present role=param
+zoomEase FRAME SPEEDUP needs=zoomEaseMs unit=present role=param
+bakeScheduler RENDER TRADEOFF unit=bakes role=option
+bakeFrameBudget RENDER TRADEOFF 1 256 needs=bakeScheduler unit=bakes role=param
+bakeBudgetAdaptive RENDER TRADEOFF needs=bakeScheduler unit=bakes role=option
+bakeArrivalQuota RENDER TRADEOFF 0 256 needs=bakeScheduler unit=bakes role=param
+bakeDeadlinePct RENDER TRADEOFF 0 100 needs=bakeScheduler unit=bakes role=param
+bakeBudgetPriced RENDER TRADEOFF needs=bakeScheduler unit=bakes role=option
+bakeBudgetFence RENDER TRADEOFF needs=bakeBudgetAdaptive unit=bakes role=option
+occlusionGrantedOnly RENDER TRADEOFF needs=bakeScheduler unit=bakes role=option
+idleBakeBoost RENDER TRADEOFF needs=bakeScheduler unit=bakes role=option
+rebakeBudget RENDER SPEEDUP 0 256 needs=bakeScheduler unit=bakes role=param
+rebakeMaxFrames RENDER TRADEOFF 1 600 needs=bakeScheduler unit=bakes role=param
+lightingRebakeBudget RENDER SPEEDUP 0 256 needs=bakeScheduler unit=lighting role=param
+lightingRebakeMaxFrames RENDER TRADEOFF 1 600 needs=bakeScheduler unit=lighting role=param
+lightingRebakeMs RENDER SPEEDUP 0 10000 needs=bakeScheduler unit=lighting role=param
+lightingStrongDelta RENDER SPEEDUP 0 255 needs=bakeScheduler unit=lighting role=param
+lightingStrongBudget RENDER SPEEDUP 0 256 needs=bakeScheduler unit=lighting role=param
+lightingStrongFrameMs RENDER SPEEDUP 0 1000 needs=bakeScheduler unit=lighting role=param
+lightingGlobalDeltaPct RENDER SPEEDUP 0 100 needs=bakeScheduler unit=lighting role=param
+bloodRebakeCoalesceMs RENDER TRADEOFF 0 10000 needs=bakeScheduler unit=bakes role=param
+zeroFacingFix ENTITIES SPEEDUP unit=fixes role=fix
+numberZombiesBlended ENTITIES TRADEOFF 0 64 unit=characters role=param
+zombieLodFixed3d ENTITIES TRADEOFF 0 510 unit=characters role=param
+zombieModelAddBudgetUs ENTITIES TRADEOFF 0 100000 unit=characters role=param
+zombieSimLodTiles ENTITIES TRADEOFF 0 200 unit=entity role=param
+zombieSimLodSteps ENTITIES TRADEOFF 1 3 needs=zombieSimLodTiles unit=entity role=param
+playerLosFast ENTITIES SPEEDUP unit=visibility role=part
+zombieCullSortFast ENTITIES SPEEDUP unit=characters role=part
+stateMachineNoIter ENTITIES SPEEDUP unit=lookups role=part
+luaListenerGate LUA SPEEDUP unit=luaengine role=part
+luaLoadPrefilter BOOT TRADEOFF unit=luaengine role=option
 devLuaLoadCheck DEV DEV needs=luaLoadPrefilter
-statsNoBox ENTITIES SPEEDUP
-zombieFovAwareness ENTITIES TRADEOFF
-zombieVocalSet ENTITIES SPEEDUP
-indexedHotLoops ENTITIES SPEEDUP
-modReadAhead BOOT SPEEDUP
-modFloorPackCompress BOOT SPEEDUP
-windowPump FRAME SPEEDUP
+statsNoBox ENTITIES SPEEDUP unit=lookups role=part
+zombieFovAwareness ENTITIES TRADEOFF unit=visibility role=option
+zombieVocalSet ENTITIES SPEEDUP unit=sound role=part
+indexedHotLoops ENTITIES SPEEDUP unit=lookups role=part
+modReadAhead BOOT SPEEDUP unit=loadparallel role=part
+modFloorPackCompress BOOT SPEEDUP unit=loadparallel role=part
+windowPump FRAME SPEEDUP unit=present role=part
 entityTiming DIAG DIAG
-frameThreads FRAME SPEEDUP 0 32
-animBonesParallel ENTITIES SPEEDUP
+frameThreads FRAME SPEEDUP 0 32 role=component
+animBonesParallel ENTITIES SPEEDUP unit=characters role=part
 devCensus DEV DEV
-zombieAnimDistantSkip ENTITIES TRADEOFF
-zombieAnimDistantTiles ENTITIES SPEEDUP 1 10000
-zombieAnimDistantEvery ENTITIES SPEEDUP 1 1000
-zombieBoneSkipOffscreen ENTITIES TRADEOFF
-zombieBoneSkipOffscreenEvery ENTITIES TRADEOFF 1 1000 needs=zombieBoneSkipOffscreen
+zombieAnimDistantSkip ENTITIES TRADEOFF unit=characters role=option
+zombieAnimDistantTiles ENTITIES SPEEDUP 1 10000 unit=characters role=param
+zombieAnimDistantEvery ENTITIES SPEEDUP 1 1000 unit=characters role=param
+zombieBoneSkipOffscreen ENTITIES TRADEOFF unit=characters role=option
+zombieBoneSkipOffscreenEvery ENTITIES TRADEOFF 1 1000 needs=zombieBoneSkipOffscreen unit=characters role=param
 devMark DEV DEV
 devMarkKey DEV DEV
 spikeContext DIAG DIAG
@@ -236,9 +262,9 @@ spikeSpans DIAG DIAG
 stallCapture DIAG DIAG
 hitchSampler DIAG DIAG
 bootSampler DIAG DIAG
-zbScanCache BOOT SPEEDUP
-zbsFetchParallel BOOT SPEEDUP
-zbsKeyCacheHours BOOT SPEEDUP 0 6
+zbScanCache BOOT SPEEDUP unit=loadcache role=part
+zbsFetchParallel BOOT SPEEDUP unit=loadparallel role=part
+zbsKeyCacheHours BOOT SPEEDUP 0 6 unit=loadcache role=param
 netStats DIAG DIAG
 stallProbe DIAG DIAG
 devAutoContinue DEV DEV
@@ -257,328 +283,328 @@ devDriveCar DEV DEV
 devDriveKmh DEV DEV 0 10000
 devWeather DEV DEV
 devHour DEV DEV
-persistentVbo RENDER SPEEDUP
-persistentVboSlots RENDER SPEEDUP 1 8 needs=persistentVbo
-persistentVboFrameSync RENDER SPEEDUP
-vboBatchKb RENDER SPEEDUP 0 1792
-vboSizeClasses RENDER SPEEDUP
-vboSizeClassMinKb RENDER SPEEDUP 4 4096 needs=vboSizeClasses
-smartTextureRelease RENDER SPEEDUP
-bakeNoSync RENDER SPEEDUP
+persistentVbo RENDER SPEEDUP unit=gpu role=part
+persistentVboSlots RENDER SPEEDUP 1 8 needs=persistentVbo unit=gpu role=param
+persistentVboFrameSync RENDER SPEEDUP unit=gpu role=part
+vboBatchKb RENDER SPEEDUP 0 1792 unit=gpu role=param
+vboSizeClasses RENDER SPEEDUP unit=gpu role=param
+vboSizeClassMinKb RENDER SPEEDUP 4 4096 needs=vboSizeClasses unit=gpu role=param
+smartTextureRelease RENDER SPEEDUP unit=gpu role=part
+bakeNoSync RENDER SPEEDUP unit=bakes role=part
 bakeNoSyncCheck DIAG DIAG
-bakeNoSyncState RENDER SPEEDUP
-spriteDrawReuse RENDER SPEEDUP
-fboChunkMisc RENDER SPEEDUP
-lightVisionOnce RENDER SPEEDUP
-bakeBudgetGpu RENDER TRADEOFF needs=bakeBudgetAdaptive
+bakeNoSyncState RENDER SPEEDUP unit=bakes role=part
+spriteDrawReuse RENDER SPEEDUP unit=bakes role=part
+fboChunkMisc RENDER SPEEDUP unit=bakes role=part
+lightVisionOnce RENDER SPEEDUP unit=lighting role=part
+bakeBudgetGpu RENDER TRADEOFF needs=bakeBudgetAdaptive unit=bakes role=option
 gpuStats DIAG DIAG
 glCounters DIAG DIAG
 patchTable DIAG DIAG
 gcPauseStream DIAG DIAG
 telemetryLevel DIAG DIAG
-inputLatch FRAME SPEEDUP
-keyboardFresh FRAME SPEEDUP
-frameStartGate FRAME SPEEDUP
-cursorLatch FRAME SPEEDUP
-aimHoldMs FRAME SPEEDUP 0 5000
-skipIdChecks BOOT SPEEDUP
-vboQuadFast RENDER SPEEDUP
-noLoadFade BOOT SPEEDUP
-shaderCache BOOT SPEEDUP
-lotReadFast BOOT SPEEDUP
-qualityGovernor RENDER TRADEOFF
-pressureLadder FRAME TRADEOFF needs=qualityGovernor
-qualityTargetFps RENDER TRADEOFF 30 144 needs=qualityGovernor
-qualityScaleBlood RENDER SPEEDUP
-nullModelGuard RENDER TRADEOFF needs=renderFeatures
-doorToggleNpeGuard WORLD SPEEDUP
-loaderCpuFixes BOOT SPEEDUP
-scriptParserFast BOOT SPEEDUP
-textureBufferMb BOOT SPEEDUP -1 2048 stock=0
-fileThreads BOOT SPEEDUP -1 32 stock=0
-fileInflight BOOT SPEEDUP -1 256 stock=0
-modWatchAsync BOOT SPEEDUP
-texCompress BOOT TRADEOFF
-ecsLookupFast ENTITIES SPEEDUP
-profilerThreadMemo ENGINE SPEEDUP
-puddleDepthFast RENDER SPEEDUP
-squareDefer WORLD TRADEOFF
-squareDeferOnFoot WORLD SPEEDUP
+inputLatch FRAME SPEEDUP unit=present role=part
+keyboardFresh FRAME SPEEDUP unit=present role=part
+frameStartGate FRAME SPEEDUP unit=present role=part
+cursorLatch FRAME SPEEDUP unit=present role=part
+aimHoldMs FRAME SPEEDUP 0 5000 unit=present role=param
+skipIdChecks BOOT SPEEDUP unit=parsers role=part
+vboQuadFast RENDER SPEEDUP unit=gpu role=part
+noLoadFade BOOT SPEEDUP unit=bootscreens role=part
+shaderCache BOOT SPEEDUP unit=loadcache role=part
+lotReadFast BOOT SPEEDUP unit=parsers role=part
+qualityGovernor RENDER TRADEOFF role=component
+pressureLadder FRAME TRADEOFF needs=qualityGovernor role=component
+qualityTargetFps RENDER TRADEOFF 30 144 needs=qualityGovernor role=component
+qualityScaleBlood RENDER SPEEDUP role=component
+nullModelGuard RENDER TRADEOFF needs=renderFeatures unit=fixes role=fix
+doorToggleNpeGuard WORLD SPEEDUP unit=fixes role=fix
+loaderCpuFixes BOOT SPEEDUP unit=fixes role=fix
+scriptParserFast BOOT SPEEDUP unit=parsers role=part
+textureBufferMb BOOT SPEEDUP -1 2048 stock=0 unit=parsers role=param
+fileThreads BOOT SPEEDUP -1 32 stock=0 role=component
+fileInflight BOOT SPEEDUP -1 256 stock=0 role=component
+modWatchAsync BOOT SPEEDUP unit=loadparallel role=part
+texCompress BOOT TRADEOFF unit=parsers role=option
+ecsLookupFast ENTITIES SPEEDUP unit=lookups role=part
+profilerThreadMemo ENGINE SPEEDUP unit=lookups role=part
+puddleDepthFast RENDER SPEEDUP unit=weather role=part
+squareDefer WORLD TRADEOFF unit=streaming role=option
+squareDeferOnFoot WORLD SPEEDUP unit=streaming role=part
 squareDeferTiming DIAG DIAG
-sleepCheckMemo ENGINE SPEEDUP
-gloveBoxFix WORLD SPEEDUP
-vehicleAnimIdleSkip WORLD SPEEDUP
-chunkHandoffDivisor WORLD TRADEOFF 0 100
-chunkHandoffFrameBudgetUs WORLD SPEEDUP 0 100000
-handoffRecalcFast WORLD SPEEDUP
-driveLookSmooth FRAME TRADEOFF
-cameraScreenPixels FRAME TRADEOFF
-wake WORLD SPEEDUP
+sleepCheckMemo ENGINE SPEEDUP unit=present role=part
+gloveBoxFix WORLD SPEEDUP unit=fixes role=fix
+vehicleAnimIdleSkip WORLD SPEEDUP unit=entity role=part
+chunkHandoffDivisor WORLD TRADEOFF 0 100 unit=streaming role=param
+chunkHandoffFrameBudgetUs WORLD SPEEDUP 0 100000 unit=streaming role=param
+handoffRecalcFast WORLD SPEEDUP unit=streaming role=part
+driveLookSmooth FRAME TRADEOFF unit=present role=option
+cameraScreenPixels FRAME TRADEOFF unit=present role=option
+wake WORLD SPEEDUP unit=streaming role=part
 streamTiming DIAG DIAG
 driveTrace DIAG DIAG
-frameClockSmooth FRAME TRADEOFF
-hotsaveIntervalSec WORLD TRADEOFF 0 600
-hotsaveFlagIntervalSec WORLD SPEEDUP 0 600
-hotsaveStaged WORLD SPEEDUP
-hotsaveSlack WORLD TRADEOFF needs=slackWork
-vehicleSmooth WORLD TRADEOFF
-physicsStepHz WORLD SPEEDUP 0 1000
-shadowPrep RENDER SPEEDUP needs=animBonesParallel
-lazyPose ENTITIES SPEEDUP
-poolStatsBatched ENGINE SPEEDUP
+frameClockSmooth FRAME TRADEOFF unit=present role=option
+hotsaveIntervalSec WORLD TRADEOFF 0 600 unit=streaming role=param
+hotsaveFlagIntervalSec WORLD SPEEDUP 0 600 unit=streaming role=param
+hotsaveStaged WORLD SPEEDUP unit=streaming role=part
+hotsaveSlack WORLD TRADEOFF needs=slackWork unit=streaming role=option
+vehicleSmooth WORLD TRADEOFF unit=entity role=param
+physicsStepHz WORLD SPEEDUP 0 1000 unit=entity role=param
+shadowPrep RENDER SPEEDUP needs=animBonesParallel unit=lighting role=part
+lazyPose ENTITIES SPEEDUP unit=characters role=part
+poolStatsBatched ENGINE SPEEDUP unit=memory role=part
 devLightingReadCheck DEV DEV
-lightingReadParallel RENDER SPEEDUP
+lightingReadParallel RENDER SPEEDUP unit=lighting role=part
 handlerCensus DIAG DIAG
 serverTickLog DIAG DIAG
 serverLuaSample DIAG DIAG
-containerSendGuard SERVER SPEEDUP needs=serverFeatures
-processItemsMerge SERVER SPEEDUP
-serverPrewarm SERVER SPEEDUP
-serverClassPrewarm SERVER SPEEDUP
-hostZombieBuddy SERVER SPEEDUP
-hostJvmArgs SERVER TRADEOFF
-vehicleEarlyParse WORLD SPEEDUP
-chunkRefill WORLD SPEEDUP
-zombieDropItemsGuard ENTITIES TRADEOFF needs=entitiesFeatures
-kahluaPoolDoublePut LUA TRADEOFF needs=luaFeatures
-chatIconsRace UI SPEEDUP
-characterTexturePaths BOOT SPEEDUP
-characterMaskLookup ENTITIES SPEEDUP
-modelPathCache BOOT SPEEDUP
-animTransformPool BOOT SPEEDUP
-bodyLocationOnce ENTITIES SPEEDUP
-findItemOnce ENTITIES SPEEDUP needs=entitiesFeatures
-findItemKept ENTITIES SPEEDUP
-findItemMiss ENTITIES SPEEDUP
-luaBreakpointSkip LUA SPEEDUP
-kahluaTableAlloc LUA SPEEDUP
-luaRequireIndex LUA SPEEDUP
-luaCallInvoker LUA SPEEDUP
-luaJavaFast LUA SPEEDUP
-luaJavaFastNumbers LUA SPEEDUP needs=luaJavaFast
-translatorPlainText UI SPEEDUP
-uiElementUpdateSkip UI SPEEDUP
-glBufferBindCache RENDER SPEEDUP
-skinnedUniformSkip RENDER SPEEDUP
-uniformCache RENDER SPEEDUP
-texParamCache RENDER SPEEDUP
-chunkZExtentsFast RENDER SPEEDUP
-enumParseCache BOOT SPEEDUP
-animFolderMissing BOOT TRADEOFF
-animFolderScope BOOT SPEEDUP
-workshopAutoInstall BOOT TRADEOFF
-rightDoubleTap FRAME SPEEDUP
-invTooltipCache UI SPEEDUP
-luaListWalk LUA SPEEDUP
-modScanWalk BOOT SPEEDUP
-bootDirCache BOOT SPEEDUP
-serverCellSpread SERVER SPEEDUP
-serverNioPool SERVER SPEEDUP
-vehicleSendMs SERVER TRADEOFF 16 150
-vehicleRemoteSmooth WORLD SPEEDUP
-slackWork FRAME TRADEOFF
-frameBudgetShared FRAME TRADEOFF needs=slackWork
-luaTickHz LUA TRADEOFF 0 240
-luaTickMaxStaleMs LUA TRADEOFF 16 10000 needs=luaTickHz
-luaTickModsCapped LUA TRADEOFF needs=luaTickHz
-luaTickModsEveryFrame LUA TRADEOFF needs=luaTickHz
-jvmJson BOOT TRADEOFF
-gcMode BOOT TRADEOFF needs=jvmJson
-gcG1Tuned BOOT TRADEOFF needs=gcMode
-gcPauseMs BOOT TRADEOFF 0 1000 needs=gcMode
-jitSteady BOOT TRADEOFF needs=jvmJson
-aotCache BOOT TRADEOFF needs=jvmJson
-aotUnsigned BOOT TRADEOFF needs=aotCache
-aotNoIndy BOOT TRADEOFF needs=aotCache
-jitMode BOOT TRADEOFF
-tileJit BOOT SPEEDUP
-tileGeoPrefetch BOOT SPEEDUP needs=scriptParserFast
-actionGroupCache ENTITIES SPEEDUP
-isLocalFast ENGINE SPEEDUP
-emitterParamSkip SOUND SPEEDUP
-renderLastFast RENDER SPEEDUP
-stateParamMemo ENTITIES SPEEDUP
-luaStringFast LUA SPEEDUP
-ragdollGate ENTITIES SPEEDUP
-boneIndexCache ENTITIES SPEEDUP
-propIdCache ENGINE SPEEDUP
-zombieSpotFast ENTITIES TRADEOFF
-zombieStatsFold ENTITIES SPEEDUP
-nearVehicleGrid WORLD SPEEDUP
-vehicleCull WORLD SPEEDUP
-lookupMemo ENGINE SPEEDUP
-ecsValuesCache ENTITIES SPEEDUP
-propertySurfaceNoAlloc ENGINE SPEEDUP
-chunkMapFast WORLD SPEEDUP
-actionConditionFast ENTITIES SPEEDUP
-separateEdgeCache ENTITIES SPEEDUP
-separateEdgeBits ENTITIES SPEEDUP needs=separateEdgeCache
+containerSendGuard SERVER SPEEDUP needs=serverFeatures unit=fixes role=fix
+processItemsMerge SERVER SPEEDUP unit=server role=part
+serverPrewarm SERVER SPEEDUP unit=server role=part
+serverClassPrewarm SERVER SPEEDUP unit=server role=part
+hostZombieBuddy SERVER SPEEDUP unit=launch role=part
+hostJvmArgs SERVER TRADEOFF unit=launch role=option
+vehicleEarlyParse WORLD SPEEDUP unit=streaming role=param
+chunkRefill WORLD SPEEDUP unit=streaming role=part
+zombieDropItemsGuard ENTITIES TRADEOFF needs=entitiesFeatures unit=fixes role=fix
+kahluaPoolDoublePut LUA TRADEOFF needs=luaFeatures unit=fixes role=fix
+chatIconsRace UI SPEEDUP unit=fixes role=fix
+characterTexturePaths BOOT SPEEDUP unit=loadcache role=part
+characterMaskLookup ENTITIES SPEEDUP unit=characters role=part
+modelPathCache BOOT SPEEDUP unit=loadcache role=part
+animTransformPool BOOT SPEEDUP unit=characters role=part
+bodyLocationOnce ENTITIES SPEEDUP unit=lookups role=part
+findItemOnce ENTITIES SPEEDUP needs=entitiesFeatures unit=lookups role=part
+findItemKept ENTITIES SPEEDUP unit=lookups role=part
+findItemMiss ENTITIES SPEEDUP unit=lookups role=part
+luaBreakpointSkip LUA SPEEDUP unit=luaengine role=part
+kahluaTableAlloc LUA SPEEDUP unit=luaengine role=part
+luaRequireIndex LUA SPEEDUP unit=luaengine role=part
+luaCallInvoker LUA SPEEDUP unit=luaengine role=part
+luaJavaFast LUA SPEEDUP unit=luaengine role=part
+luaJavaFastNumbers LUA SPEEDUP needs=luaJavaFast unit=luaengine role=part
+translatorPlainText UI SPEEDUP unit=ui role=part
+uiElementUpdateSkip UI SPEEDUP unit=ui role=part
+glBufferBindCache RENDER SPEEDUP unit=gpu role=part
+skinnedUniformSkip RENDER SPEEDUP unit=characters role=part
+uniformCache RENDER SPEEDUP unit=gpu role=part
+texParamCache RENDER SPEEDUP unit=gpu role=part
+chunkZExtentsFast RENDER SPEEDUP unit=bakes role=part
+enumParseCache BOOT SPEEDUP unit=lookups role=part
+animFolderMissing BOOT TRADEOFF unit=fixes role=fix
+animFolderScope BOOT SPEEDUP unit=fixes role=fix
+workshopAutoInstall BOOT TRADEOFF unit=bootscreens role=option
+rightDoubleTap FRAME SPEEDUP unit=present role=part
+invTooltipCache UI SPEEDUP unit=ui role=part
+luaListWalk LUA SPEEDUP unit=luaengine role=part
+modScanWalk BOOT SPEEDUP unit=loadparallel role=part
+bootDirCache BOOT SPEEDUP unit=loadcache role=part
+serverCellSpread SERVER SPEEDUP unit=server role=part
+serverNioPool SERVER SPEEDUP unit=server role=part
+vehicleSendMs SERVER TRADEOFF 16 150 unit=server role=param
+vehicleRemoteSmooth WORLD SPEEDUP unit=server role=part
+slackWork FRAME TRADEOFF role=component
+frameBudgetShared FRAME TRADEOFF needs=slackWork role=component
+luaTickHz LUA TRADEOFF 0 240 unit=luabudget role=param
+luaTickMaxStaleMs LUA TRADEOFF 16 10000 needs=luaTickHz unit=luabudget role=param
+luaTickModsCapped LUA TRADEOFF needs=luaTickHz unit=luabudget role=param
+luaTickModsEveryFrame LUA TRADEOFF needs=luaTickHz unit=luabudget role=param
+jvmJson BOOT TRADEOFF unit=launch role=option
+gcMode BOOT TRADEOFF needs=jvmJson unit=launch role=param
+gcG1Tuned BOOT TRADEOFF needs=gcMode unit=launch role=option
+gcPauseMs BOOT TRADEOFF 0 1000 needs=gcMode unit=launch role=param
+jitSteady BOOT TRADEOFF needs=jvmJson unit=launch role=option
+aotCache BOOT TRADEOFF needs=jvmJson unit=launch role=option
+aotUnsigned BOOT TRADEOFF needs=aotCache unit=launch role=option
+aotNoIndy BOOT TRADEOFF needs=aotCache unit=launch role=option
+jitMode BOOT TRADEOFF unit=launch role=param
+tileJit BOOT SPEEDUP unit=launch role=part
+tileGeoPrefetch BOOT SPEEDUP needs=scriptParserFast unit=loadparallel role=part
+actionGroupCache ENTITIES SPEEDUP unit=lookups role=part
+isLocalFast ENGINE SPEEDUP unit=lookups role=part
+emitterParamSkip SOUND SPEEDUP unit=sound role=part
+renderLastFast RENDER SPEEDUP unit=gpu role=part
+stateParamMemo ENTITIES SPEEDUP unit=lookups role=part
+luaStringFast LUA SPEEDUP unit=luaengine role=part
+ragdollGate ENTITIES SPEEDUP unit=entity role=part
+boneIndexCache ENTITIES SPEEDUP unit=lookups role=part
+propIdCache ENGINE SPEEDUP unit=lookups role=part
+zombieSpotFast ENTITIES TRADEOFF unit=visibility role=option
+zombieStatsFold ENTITIES SPEEDUP unit=lookups role=part
+nearVehicleGrid WORLD SPEEDUP unit=streaming role=part
+vehicleCull WORLD SPEEDUP unit=streaming role=part
+lookupMemo ENGINE SPEEDUP unit=lookups role=part
+ecsValuesCache ENTITIES SPEEDUP unit=lookups role=part
+propertySurfaceNoAlloc ENGINE SPEEDUP unit=lookups role=part
+chunkMapFast WORLD SPEEDUP unit=streaming role=part
+actionConditionFast ENTITIES SPEEDUP unit=lookups role=part
+separateEdgeCache ENTITIES SPEEDUP unit=lookups role=part
+separateEdgeBits ENTITIES SPEEDUP needs=separateEdgeCache unit=lookups role=part
 devEdgeBitsCheck DEV DEV
-luaPatternFast LUA SPEEDUP
-luaPatternNoPool LUA SPEEDUP needs=luaPatternFast
-luaPatternSingle LUA SPEEDUP needs=luaPatternFast
-luaEventDispatchFast LUA SPEEDUP
-luaJavaConvertCache LUA SPEEDUP
-luaTickStagger LUA SPEEDUP
-luaTickCostAware LUA SPEEDUP needs=luaTickStagger
-luaTickScan LUA SPEEDUP needs=luaTickHz
-luaTickInputWake LUA SPEEDUP needs=luaTickScan
-luaZombieLod LUA TRADEOFF
-luaZombieCostShare LUA SPEEDUP needs=luaZombieLod
-luaZombieExempt LUA SPEEDUP needs=luaZombieLod
-luaZombieWriters LUA SPEEDUP needs=luaZombieLod
-luaZombieReadSkip LUA SPEEDUP needs=luaZombieLod
-worldgenPatternCache BOOT SPEEDUP
-zoneEdgePrefilter BOOT SPEEDUP
-kidsRoomMemo BOOT SPEEDUP
-voronoiFast BOOT SPEEDUP
-chunkGridWidth WORLD TRADEOFF
-chunkGridFollowView WORLD SPEEDUP
-chunkHandoffSlackWork WORLD TRADEOFF needs=slackWork
-chunkHandoffSlackMaxWait WORLD TRADEOFF 1 600 needs=chunkHandoffSlackWork
-chunkHandoffForceAnyFrame WORLD SPEEDUP needs=chunkHandoffSlackWork
-depthMapFast BOOT SPEEDUP
-pngPaethFast BOOT SPEEDUP
-packIndex BOOT SPEEDUP
-noIntroWait BOOT TRADEOFF
-noClickToStart BOOT TRADEOFF
-bootFileThreads BOOT SPEEDUP -1 64 needs=bootPump
-bootPump BOOT SPEEDUP
-earlyModels BOOT SPEEDUP
-preloadAnimSets BOOT SPEEDUP
-parallelDepthMaps BOOT SPEEDUP
-earlyTilePacks BOOT SPEEDUP
-bodyAtlasPrewarm BOOT SPEEDUP
-fmodAsync SOUND SPEEDUP
-shaderWarmup RENDER SPEEDUP
-noLoadingScreen BOOT TRADEOFF
-itemParamSwitch BOOT SPEEDUP
-mipmapArrays RENDER SPEEDUP
-luaPrecompile BOOT SPEEDUP
-animClipCache BOOT SPEEDUP
-parallel ENGINE SPEEDUP
-workers FRAME SPEEDUP 0 15 needs=parallel
-loadWorkers BOOT SPEEDUP 0 15 needs=parallel
-texCompressDiskCache BOOT SPEEDUP
-texCompressDiskCacheMb BOOT SPEEDUP 64 65536 needs=texCompressDiskCache
-texCompressSkipDecode BOOT SPEEDUP needs=texCompressDiskCache
-mipsOnLoader BOOT SPEEDUP
-texMipsGpu RENDER TRADEOFF needs=mipsOnLoader
+luaPatternFast LUA SPEEDUP unit=luaengine role=part
+luaPatternNoPool LUA SPEEDUP needs=luaPatternFast unit=luaengine role=part
+luaPatternSingle LUA SPEEDUP needs=luaPatternFast unit=luaengine role=part
+luaEventDispatchFast LUA SPEEDUP unit=luaengine role=part
+luaJavaConvertCache LUA SPEEDUP unit=luaengine role=part
+luaTickStagger LUA SPEEDUP unit=luabudget role=part
+luaTickCostAware LUA SPEEDUP needs=luaTickStagger unit=luabudget role=part
+luaTickScan LUA SPEEDUP needs=luaTickHz unit=luabudget role=part
+luaTickInputWake LUA SPEEDUP needs=luaTickScan unit=luabudget role=part
+luaZombieLod LUA TRADEOFF unit=luabudget role=option
+luaZombieCostShare LUA SPEEDUP needs=luaZombieLod unit=luabudget role=part
+luaZombieExempt LUA SPEEDUP needs=luaZombieLod unit=luabudget role=param
+luaZombieWriters LUA SPEEDUP needs=luaZombieLod unit=luabudget role=param
+luaZombieReadSkip LUA SPEEDUP needs=luaZombieLod unit=luabudget role=part
+worldgenPatternCache BOOT SPEEDUP unit=loadcache role=part
+zoneEdgePrefilter BOOT SPEEDUP unit=loadcache role=part
+kidsRoomMemo BOOT SPEEDUP unit=loadcache role=part
+voronoiFast BOOT SPEEDUP unit=parsers role=part
+chunkGridWidth WORLD TRADEOFF unit=streaming role=param
+chunkGridFollowView WORLD SPEEDUP unit=streaming role=part
+chunkHandoffSlackWork WORLD TRADEOFF needs=slackWork unit=streaming role=option
+chunkHandoffSlackMaxWait WORLD TRADEOFF 1 600 needs=chunkHandoffSlackWork unit=streaming role=param
+chunkHandoffForceAnyFrame WORLD SPEEDUP needs=chunkHandoffSlackWork unit=streaming role=part
+depthMapFast BOOT SPEEDUP unit=parsers role=part
+pngPaethFast BOOT SPEEDUP unit=parsers role=part
+packIndex BOOT SPEEDUP unit=loadcache role=part
+noIntroWait BOOT TRADEOFF unit=bootscreens role=option
+noClickToStart BOOT TRADEOFF unit=bootscreens role=option
+bootFileThreads BOOT SPEEDUP -1 64 needs=bootPump role=component
+bootPump BOOT SPEEDUP unit=loadparallel role=part
+earlyModels BOOT SPEEDUP unit=loadparallel role=part
+preloadAnimSets BOOT SPEEDUP unit=loadparallel role=part
+parallelDepthMaps BOOT SPEEDUP unit=loadparallel role=part
+earlyTilePacks BOOT SPEEDUP unit=loadparallel role=part
+bodyAtlasPrewarm BOOT SPEEDUP unit=loadparallel role=part
+fmodAsync SOUND SPEEDUP unit=sound role=part
+shaderWarmup RENDER SPEEDUP unit=gpu role=part
+noLoadingScreen BOOT TRADEOFF unit=bootscreens role=option
+itemParamSwitch BOOT SPEEDUP unit=lookups role=part
+mipmapArrays RENDER SPEEDUP unit=gpu role=part
+luaPrecompile BOOT SPEEDUP unit=luaengine role=part
+animClipCache BOOT SPEEDUP unit=loadcache role=part
+parallel ENGINE SPEEDUP role=component
+workers FRAME SPEEDUP 0 15 needs=parallel role=component
+loadWorkers BOOT SPEEDUP 0 15 needs=parallel role=component
+texCompressDiskCache BOOT SPEEDUP unit=loadcache role=part
+texCompressDiskCacheMb BOOT SPEEDUP 64 65536 needs=texCompressDiskCache unit=loadcache role=param
+texCompressSkipDecode BOOT SPEEDUP needs=texCompressDiskCache unit=parsers role=part
+mipsOnLoader BOOT SPEEDUP unit=parsers role=part
+texMipsGpu RENDER TRADEOFF needs=mipsOnLoader unit=gpu role=option
 devTexMipsGpuCheck DEV DEV needs=texMipsGpu
-meshBufferFree BOOT SPEEDUP
-xmlPathCase BOOT TRADEOFF
-squareFlagsHelper WORLD SPEEDUP
-chunkSaveBulkWrite BOOT SPEEDUP
-tileDefPreload BOOT SPEEDUP
-centerFirstLoad WORLD TRADEOFF
-luaLoadStream BOOT TRADEOFF
-luaLoadBudgetUs BOOT SPEEDUP 0 100000 needs=luaLoadStream
-luaLoadEdgeFirst BOOT TRADEOFF needs=luaLoadStream
+meshBufferFree BOOT SPEEDUP unit=parsers role=part
+xmlPathCase BOOT TRADEOFF unit=loadcache role=option
+squareFlagsHelper WORLD SPEEDUP unit=streaming role=part
+chunkSaveBulkWrite BOOT SPEEDUP unit=streaming role=part
+tileDefPreload BOOT SPEEDUP unit=loadcache role=part
+centerFirstLoad WORLD TRADEOFF unit=streaming role=option
+luaLoadStream BOOT TRADEOFF unit=luaengine role=option
+luaLoadBudgetUs BOOT SPEEDUP 0 100000 needs=luaLoadStream unit=luaengine role=param
+luaLoadEdgeFirst BOOT TRADEOFF needs=luaLoadStream unit=luaengine role=option
 devPhysicsStepLog DEV DEV
 devChunkDump DEV DEV
-lightingBudget RENDER TRADEOFF 0 1000
-lightingFlush RENDER TRADEOFF needs=lightingBudget
-lightInfoChunkGate RENDER SPEEDUP
-lightingNewChunkBudget RENDER TRADEOFF 0 1000
-renderChunkTopUp RENDER SPEEDUP 0 100000
-zoomRetain FRAME SPEEDUP
-translucentOrderCache RENDER SPEEDUP
-handoffLinkDefer WORLD SPEEDUP
+lightingBudget RENDER TRADEOFF 0 1000 unit=lighting role=param
+lightingFlush RENDER TRADEOFF needs=lightingBudget unit=lighting role=option
+lightInfoChunkGate RENDER SPEEDUP unit=lighting role=part
+lightingNewChunkBudget RENDER TRADEOFF 0 1000 unit=lighting role=param
+renderChunkTopUp RENDER SPEEDUP 0 100000 unit=bakes role=param
+zoomRetain FRAME SPEEDUP unit=present role=part
+translucentOrderCache RENDER SPEEDUP unit=bakes role=part
+handoffLinkDefer WORLD SPEEDUP unit=streaming role=part
 devRecalcDeferCheck DEV DEV
-handoffPairMemo WORLD SPEEDUP
+handoffPairMemo WORLD SPEEDUP unit=streaming role=part
 devPairMemoCheck DEV DEV
-handoffBorderBits WORLD SPEEDUP
+handoffBorderBits WORLD SPEEDUP unit=streaming role=part
 devBorderBitsCheck DEV DEV
 devTlOrderCheck DEV DEV
 devLuaOpCensus DEV DEV
-treeRebakeLazy RENDER TRADEOFF needs=treesInChunkTexture
-treeCutawayReach RENDER TRADEOFF needs=treeRebakeLazy,treesInChunkTexture
-treeBakeDirect RENDER SPEEDUP needs=treesInChunkTexture
-stencilMaskProgram RENDER SPEEDUP
-weatherNoGlGet RENDER SPEEDUP
+treeRebakeLazy RENDER TRADEOFF needs=treesInChunkTexture unit=cutaway role=option
+treeCutawayReach RENDER TRADEOFF needs=treeRebakeLazy,treesInChunkTexture unit=cutaway role=option
+treeBakeDirect RENDER SPEEDUP needs=treesInChunkTexture unit=cutaway role=part
+stencilMaskProgram RENDER SPEEDUP unit=gpu role=part
+weatherNoGlGet RENDER SPEEDUP unit=weather role=part
 devGlStateCheck DEV DEV
-puddleCache RENDER SPEEDUP
-puddleCacheFrames RENDER SPEEDUP 1 600 needs=puddleCache
-puddleVbo RENDER SPEEDUP needs=puddleCache
-fogPass RENDER SPEEDUP
-visPolyAsync RENDER SPEEDUP
-occlusionCountParallel RENDER SPEEDUP
+puddleCache RENDER SPEEDUP unit=weather role=part
+puddleCacheFrames RENDER SPEEDUP 1 600 needs=puddleCache unit=weather role=param
+puddleVbo RENDER SPEEDUP needs=puddleCache unit=weather role=part
+fogPass RENDER SPEEDUP unit=weather role=part
+visPolyAsync RENDER SPEEDUP unit=visibility role=part
+occlusionCountParallel RENDER SPEEDUP unit=visibility role=part
 devOcclusionCountCheck DEV DEV
-charDrawPrep RENDER SPEEDUP
-zombieAtlasFast ENTITIES SPEEDUP
-hordeBatch RENDER SPEEDUP
-atlasBatch RENDER SPEEDUP
-atlasBatchFlush RENDER SPEEDUP needs=atlasBatch
-renderPrewarm RENDER SPEEDUP
-renderPrewarmOutlines RENDER SPEEDUP needs=renderPrewarm
-uiDepsKeyIndex UI SPEEDUP needs=uiRetained
-uiAnimate UI SPEEDUP needs=uiRetained
-uiSlack UI TRADEOFF needs=slackWork
-uiSlackBudget UI TRADEOFF needs=uiSlack
-uiMoveReplay UI SPEEDUP needs=uiRetained
-modelLockPerInstance ENTITIES SPEEDUP
-entityUpdateParallel ENTITIES TRADEOFF
-entityUpdatePipeline ENTITIES SPEEDUP needs=entityUpdateParallel
-entityUpdateSafeStates ENTITIES SPEEDUP needs=entityUpdateParallel
-emitterDefer SOUND TRADEOFF needs=entityUpdateParallel
-schedulerClassifyParallel ENTITIES SPEEDUP
-schedulerFillParallel ENTITIES SPEEDUP needs=schedulerClassifyParallel
+charDrawPrep RENDER SPEEDUP unit=characters role=part
+zombieAtlasFast ENTITIES SPEEDUP unit=characters role=part
+hordeBatch RENDER SPEEDUP unit=characters role=part
+atlasBatch RENDER SPEEDUP unit=gpu role=part
+atlasBatchFlush RENDER SPEEDUP needs=atlasBatch unit=gpu role=part
+renderPrewarm RENDER SPEEDUP unit=characters role=part
+renderPrewarmOutlines RENDER SPEEDUP needs=renderPrewarm unit=characters role=part
+uiDepsKeyIndex UI SPEEDUP needs=uiRetained unit=ui role=part
+uiAnimate UI SPEEDUP needs=uiRetained unit=ui role=part
+uiSlack UI TRADEOFF needs=slackWork unit=ui role=option
+uiSlackBudget UI TRADEOFF needs=uiSlack unit=ui role=param
+uiMoveReplay UI SPEEDUP needs=uiRetained unit=ui role=part
+modelLockPerInstance ENTITIES SPEEDUP unit=characters role=part
+entityUpdateParallel ENTITIES TRADEOFF unit=entity role=option
+entityUpdatePipeline ENTITIES SPEEDUP needs=entityUpdateParallel unit=entity role=part
+entityUpdateSafeStates ENTITIES SPEEDUP needs=entityUpdateParallel unit=entity role=part
+emitterDefer SOUND TRADEOFF needs=entityUpdateParallel unit=entity role=option
+schedulerClassifyParallel ENTITIES SPEEDUP unit=entity role=part
+schedulerFillParallel ENTITIES SPEEDUP needs=schedulerClassifyParallel unit=entity role=part
 devSchedCheck DEV DEV
 devSchedFillCheck DEV DEV
-playerLosParallel ENTITIES TRADEOFF
+playerLosParallel ENTITIES TRADEOFF unit=visibility role=option
 devLosCheck DEV DEV
-skinTransformsPrecompute RENDER SPEEDUP needs=animBonesParallel
-separateParallel ENTITIES TRADEOFF
+skinTransformsPrecompute RENDER SPEEDUP needs=animBonesParallel unit=characters role=part
+separateParallel ENTITIES TRADEOFF unit=entity role=option
 devSepCheck DEV DEV
-postupdateParallel ENTITIES SPEEDUP
+postupdateParallel ENTITIES SPEEDUP unit=entity role=part
 devPostupdateCheck DEV DEV
-actionEvalParallel ENTITIES TRADEOFF
+actionEvalParallel ENTITIES TRADEOFF unit=entity role=option
 devActionEvalCheck DEV DEV
-animatorParallel ENTITIES TRADEOFF needs=actionEvalParallel
-windGate BOOT SPEEDUP
+animatorParallel ENTITIES TRADEOFF needs=actionEvalParallel unit=characters role=option
+windGate BOOT SPEEDUP unit=cutaway role=part
 devWind DEV DEV
 devTeleport DEV DEV
-modInfoPrefetch BOOT SPEEDUP
-roomSquareIndex BOOT SPEEDUP
-logoSkip BOOT TRADEOFF
-bootProgress BOOT TRADEOFF needs=bootPump
-textureCap BOOT SPEEDUP 0 8192
-gpuPstateFeed SYSTEM TRADEOFF needs=gpuPstateCtx
-reflexBoostAdaptive FRAME TRADEOFF needs=reflexBoost
-luaJavaFastStubs LUA SPEEDUP needs=luaJavaFastNumbers
-vblankLockFrame FRAME TRADEOFF needs=vblankLock
-texCompressGpu BOOT SPEEDUP needs=texCompress
+modInfoPrefetch BOOT SPEEDUP unit=loadparallel role=part
+roomSquareIndex BOOT SPEEDUP unit=loadcache role=part
+logoSkip BOOT TRADEOFF unit=bootscreens role=option
+bootProgress BOOT TRADEOFF needs=bootPump unit=bootscreens role=option
+textureCap BOOT SPEEDUP 0 8192 unit=parsers role=param
+gpuPstateFeed SYSTEM TRADEOFF needs=gpuPstateCtx unit=power role=option
+reflexBoostAdaptive FRAME TRADEOFF needs=reflexBoost unit=present role=option
+luaJavaFastStubs LUA SPEEDUP needs=luaJavaFastNumbers unit=luaengine role=part
+vblankLockFrame FRAME TRADEOFF needs=vblankLock unit=present role=option
+texCompressGpu BOOT SPEEDUP needs=texCompress unit=parsers role=part
 devTexCompressGpuCheck DEV DEV needs=texCompressGpu
-rainTilesInstanced RENDER SPEEDUP needs=rainTiles
-borderlessBypass FRAME SPEEDUP needs=borderlessFullscreen
-luaIndexCache LUA SPEEDUP
-luaTickSlack LUA TRADEOFF needs=luaTickHz
-zombieSpawnSpread ENTITIES TRADEOFF
-zombieSpawnShells ENTITIES SPEEDUP 0 64 needs=zombieSpawnSpread,slackWork
-burstGovernor FRAME TRADEOFF needs=zombieSpawnSpread
-zombieLodDynamic ENTITIES TRADEOFF
-zombieLodUncappedFps ENTITIES TRADEOFF 0 240 needs=zombieLodDynamic
-zombieLodBand ENTITIES TRADEOFF 0 64 needs=zombieLodDynamic
-zombieLodPriced ENTITIES TRADEOFF needs=zombieLodDynamic
-animatorPipeline ENTITIES SPEEDUP needs=animatorParallel
-zombieFirstSightSprite ENTITIES TRADEOFF
+rainTilesInstanced RENDER SPEEDUP needs=rainTiles unit=weather role=part
+borderlessBypass FRAME SPEEDUP needs=borderlessFullscreen unit=present role=part
+luaIndexCache LUA SPEEDUP unit=luaengine role=part
+luaTickSlack LUA TRADEOFF needs=luaTickHz unit=luabudget role=option
+zombieSpawnSpread ENTITIES TRADEOFF unit=entity role=option
+zombieSpawnShells ENTITIES SPEEDUP 0 64 needs=zombieSpawnSpread,slackWork unit=entity role=param
+burstGovernor FRAME TRADEOFF needs=zombieSpawnSpread unit=present role=option
+zombieLodDynamic ENTITIES TRADEOFF unit=entity role=option
+zombieLodUncappedFps ENTITIES TRADEOFF 0 240 needs=zombieLodDynamic unit=entity role=param
+zombieLodBand ENTITIES TRADEOFF 0 64 needs=zombieLodDynamic unit=entity role=param
+zombieLodPriced ENTITIES TRADEOFF needs=zombieLodDynamic unit=entity role=option
+animatorPipeline ENTITIES SPEEDUP needs=animatorParallel unit=characters role=part
+zombieFirstSightSprite ENTITIES TRADEOFF unit=characters role=option
 devCompositeCensus DEV DEV
-compositeReuse RENDER SPEEDUP
-bodyModelCache RENDER SPEEDUP
-animBatchAsync ENTITIES TRADEOFF needs=animBonesParallel
-skinPalettePrecompute RENDER SPEEDUP needs=skinTransformsPrecompute
-fogDepthInPlace RENDER SPEEDUP needs=fogPass
-fogMaskCache RENDER TRADEOFF
-fogMaskFrames RENDER TRADEOFF 1 600 needs=fogMaskCache
-zombieAnimDistantFarTiles ENTITIES TRADEOFF 0 10000 needs=zombieAnimDistantSkip
-zombieAnimDistantFarEvery ENTITIES TRADEOFF 1 1000 needs=zombieAnimDistantSkip
-zombieAnimDistantUnderLoad ENTITIES TRADEOFF needs=zombieAnimDistantSkip
-zombieAnimDistantChasing ENTITIES TRADEOFF needs=zombieAnimDistantSkip
-qualityVerifySteps RENDER TRADEOFF needs=qualityGovernor
-softHeapAdaptive SYSTEM TRADEOFF
-texCompressLarge BOOT TRADEOFF needs=texCompress
-texCompressBc7 BOOT TRADEOFF needs=texCompress
-gcForced SYSTEM TRADEOFF
+compositeReuse RENDER SPEEDUP unit=bakes role=part
+bodyModelCache RENDER SPEEDUP unit=characters role=part
+animBatchAsync ENTITIES TRADEOFF needs=animBonesParallel unit=characters role=option
+skinPalettePrecompute RENDER SPEEDUP needs=skinTransformsPrecompute unit=characters role=part
+fogDepthInPlace RENDER SPEEDUP needs=fogPass unit=weather role=part
+fogMaskCache RENDER TRADEOFF unit=weather role=option
+fogMaskFrames RENDER TRADEOFF 1 600 needs=fogMaskCache unit=weather role=param
+zombieAnimDistantFarTiles ENTITIES TRADEOFF 0 10000 needs=zombieAnimDistantSkip unit=characters role=param
+zombieAnimDistantFarEvery ENTITIES TRADEOFF 1 1000 needs=zombieAnimDistantSkip unit=characters role=param
+zombieAnimDistantUnderLoad ENTITIES TRADEOFF needs=zombieAnimDistantSkip unit=characters role=option
+zombieAnimDistantChasing ENTITIES TRADEOFF needs=zombieAnimDistantSkip unit=characters role=option
+qualityVerifySteps RENDER TRADEOFF needs=qualityGovernor role=component
+softHeapAdaptive SYSTEM TRADEOFF unit=memory role=option
+texCompressLarge BOOT TRADEOFF needs=texCompress unit=parsers role=option
+texCompressBc7 BOOT TRADEOFF needs=texCompress unit=parsers role=option
+gcForced SYSTEM TRADEOFF unit=launch role=option
 serverPathfinding SERVER SPEEDUP
 serverSqliteAsyncSave SERVER SPEEDUP
 serverUdpBuffers SERVER SPEEDUP
@@ -594,6 +620,8 @@ vehicleZoneKey SERVER SPEEDUP
             int i = 3, min = Integer.MIN_VALUE, max = Integer.MAX_VALUE;
             String stock = null;
             List<String> needs = List.of();
+            Unit unit = null;
+            Role role = Role.TOP;
             if (p.length > 4 && !p[3].contains("=")) {
                 min = Integer.parseInt(p[3]); max = Integer.parseInt(p[4]); i = 5;
                 RANGE.put(p[0], new int[] { min, max });
@@ -601,16 +629,21 @@ vehicleZoneKey SERVER SPEEDUP
             for (; i < p.length; i++) {
                 if (p[i].startsWith("stock=")) stock = p[i].substring(6);
                 else if (p[i].startsWith("needs=")) needs = List.of(p[i].substring(6).split(","));
+                else if (p[i].startsWith("unit=")) { unit = Unit.fromSeed(p[i].substring(5)); if (unit == null && !p[i].equals("unit=fixes")) throw new IllegalStateException("META " + p[0] + ": " + p[i]); }
+                else if (p[i].startsWith("role=")) role = Role.valueOf(p[i].substring(5).toUpperCase());
                 else throw new IllegalStateException("META " + p[0] + ": " + p[i]);
             }
-            METAS.put(p[0], new Meta(Group.valueOf(p[1]), Kind.valueOf(p[2]), min, max, stock, needs));
+            METAS.put(p[0], new Meta(Group.valueOf(p[1]), Kind.valueOf(p[2]), min, max, stock, needs, unit, role));
         }
     }
+
+    /** Plan 39: a part, param or fix has no setting of its own any more (the unit decides, or the constant); a line for it in an old file is dropped. */
+    static boolean retired(Key k) { return k.role() == Role.PART || k.role() == Role.PARAM || k.role() == Role.FIX; }
 
     private static Key make(String n, Type t, String d, Where w, boolean stock, String doc) {
         Meta x = METAS.get(n);
         if (x == null) throw new IllegalStateException("no META row for key " + n);
-        return new Key(n, t, d, w, stock, doc, x.group(), x.kind(), x.min(), x.max(), x.stock(), x.needs());
+        return new Key(n, t, d, w, stock, doc, x.group(), x.kind(), x.min(), x.max(), x.stock(), x.needs(), x.unit(), x.role());
     }
 
     /** What a MODE key accepts, in the order a dropdown lists it. modCompat has its own words; the others are off, on or auto. */
@@ -634,6 +667,10 @@ vehicleZoneKey SERVER SPEEDUP
         for (Group g : Group.values()) {
             String sw = Overrides.groupSwitch(g);
             if (sw != null) r.key(sw, FLAG, "true", BOTH, false, sw + ": " + groupTitle(g) + ". false: every setting of this group acts as in the unmodded game.");
+        }
+        for (Unit u : Unit.values()) {
+            if (u == Unit.LUABUDGET) continue;   // declared below as before; its role changes from part to unit key
+            r.key(u.key(), FLAG, "true", BOTH, false, u.key() + ": unit switch for " + u.title() + ". false: every part of this unit acts as in the unmodded game.");
         }
         r.key("frameLog", FLAG, "false", BOTH, false, "frameLog: one line per frame in Zomboid/pzbutter/frames.out:\n  <epoch ms> <frame no> <ms since the last frame started> <ms in the frame step> <its main-thread CPU ms>\nand per presented frame in present.out, per second in threads.out.");
         r.key("limiterSleep", FLAG, "true", CLIENT, false, "limiterSleep: the frame limiter sleeps until 0.2 ms before the frame instead of spinning.");
@@ -1182,7 +1219,7 @@ vehicleZoneKey SERVER SPEEDUP
 
     /** A key written as its own line in PZButter.properties: top keys and group switches, and trade-offs that are not a parameter of another key. */
     static boolean visible(Key k) {
-        return k.doc() != null && (k.kind() == Kind.TOP || k.kind() == Kind.TRADEOFF && k.needs().isEmpty());
+        return k.doc() != null && !retired(k) && (k.kind() == Kind.TOP || k.kind() == Kind.TRADEOFF && k.needs().isEmpty());
     }
 
     /** What a group's switch covers, as the settings file heading and the options page section say it. */

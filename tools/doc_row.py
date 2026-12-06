@@ -19,7 +19,8 @@ def keys(java):
         p = line.split()
         if p:
             needs = next((x[6:].split(",") for x in p if x.startswith("needs=")), [])
-            meta[p[0]] = (p[1], p[2], needs)
+            role = next((x[5:] for x in p if x.startswith("role=")), "top")
+            meta[p[0]] = (p[1], p[2], needs, role)
     titles = dict(re.findall(r'case (\w+) -> "([^"]+)";', java.split("static String groupTitle", 1)[1].split("\n    }", 1)[0]))
     out = []
     for m in re.finditer(r'r\.key\("(\w+)",\s*(\w+),\s*"([^"]*)",\s*\w+,\s*\w+,\s*((?:"(?:[^"\\]|\\.)*"\s*\+?\s*)+)\)', java):
@@ -29,13 +30,21 @@ def keys(java):
         out.append((n, t, d, text) + meta[n])
     # the group switches are declared in a loop right after defaultsRev
     switches = [(g.lower() + "Features", "FLAG", "true", f"{titles[g]}. false: every setting of this group acts as in the unmodded game.",
-                 "TOP", "TOP", []) for g in GROUPS[1:13]]
+                 "TOP", "TOP", [], "top") for g in GROUPS[1:13]]
+    # the unit switches (Unit.java), declared in a loop before frameLog; luaBudget is declared on its own
+    units = open(os.path.join(ROOT, "src", "pzbutter", "Unit.java")).read()
+    for seed, key, title in re.findall(r'\(\s*"(\w+)",\s*(?:"(\w+)",\s*)?"([^"]+)"\)', units):
+        key = key or seed
+        if key == "luaBudget":
+            continue
+        g, kd, nd, rl = meta[key]
+        switches.append((key, "FLAG", "true", f"unit switch for {title}. false: every part of this unit acts as in the unmodded game.", g, kd, nd, rl))
     i = next(i for i, k in enumerate(out) if k[0] == "defaultsRev") + 1
     return out[:i] + switches + out[i:], titles
 
 
 def visible(k):
-    return k[5] == "TOP" or (k[5] == "TRADEOFF" and not k[6])
+    return k[7] not in ("part", "param", "fix") and (k[5] == "TOP" or (k[5] == "TRADEOFF" and not k[6]))
 
 
 def cell(s):

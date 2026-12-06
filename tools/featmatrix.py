@@ -4,7 +4,7 @@ import os
 import re
 import sys
 
-COLUMNS = ["id", "kind", "keys_on", "parents", "class", "scenes", "list", "save", "pzo", "notes"]
+COLUMNS = ["id", "kind", "keys_on", "parents", "class", "scenes", "list", "save", "pzo", "notes", "unit"]
 KINDS = {"perf", "fix", "diag", "ux", "platform", "mod"}
 SCENES = {"S2", "S3", "S4", "S5", "S6", "S8", "S9", "S10", "S12"}
 SKIP = {"enabled", "defaultsRev"}
@@ -47,12 +47,21 @@ def subkeys(row):
     return m.group(1).split() if m else []
 
 
+def meta_units(path):
+    """key -> seed unit id, from the META table's unit= tokens."""
+    return {m.group(1): m.group(2) for m in re.finditer(r"^(\w+) [A-Z]+ [A-Z]+.*?\bunit=(\w+)", open(path).read(), re.M)}
+
+
 def keys_of(s):
     return [t.split("=")[0] for t in s.split()]
 
 
-def validate(rows, keys_java, shipped):
+def validate(rows, keys_java, shipped, units=None):
     errs = []
+    for r in rows:
+        u = (r.get("unit") or "").strip()
+        if units is not None and u != units.get(r["id"], u) and r["id"] in units:
+            errs.append(f"unit differs from Keys for {r['id']}: {u!r} vs {units[r['id']]!r}")
     ids = [r["id"] for r in rows]
     for i in sorted({i for i in ids if ids.count(i) > 1}):
         errs.append(f"id duplicate: {i}")
@@ -93,6 +102,6 @@ def validate(rows, keys_java, shipped):
 if __name__ == "__main__":
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     rows = load(os.path.join(root, "tools", "featmatrix.tsv"))
-    e = validate(rows, java_keys(os.path.join(root, "src", "pzbutter", "Keys.java")), shipped_mods(os.path.join(root, "mod")))
+    e = validate(rows, java_keys(os.path.join(root, "src", "pzbutter", "Keys.java")), shipped_mods(os.path.join(root, "mod")), meta_units(os.path.join(root, "src", "pzbutter", "Keys.java")))
     print("\n".join(e) or f"ok: {len(rows)} rows")
     sys.exit(1 if e else 0)

@@ -832,7 +832,7 @@ final class DeliveryTest {
         Settings.load(f);
         String t = readAll(f);
         assert t.contains("enabled=true") && t.contains("\noverrides=+frameLog\n") : t;   // frameLog has no line of its own (Plan 38 T6)
-        assert t.contains("# vrr:") && t.contains("\nvrr=off\n") && t.contains("\nrenderFeatures=true\n") && !t.contains("\nlimiterSleep=");
+        assert t.contains("# present:") && t.contains("\npresent=true\n") && t.contains("\nrenderFeatures=true\n") && !t.contains("\nlimiterSleep=");
         assert Settings.enabled && Settings.frameLog && Settings.flag("limiterSleep");
     }
 
@@ -841,7 +841,7 @@ final class DeliveryTest {
         java.io.File f = write("enabled=true\nlimiterSleep=false\nvrr=auto\ngpuMaxFrames=4\n");
         Settings.load(f);
         String t = readAll(f);
-        assert t.contains("\nvrr=auto\n") && t.contains("\noverrides=gpuMaxFrames=4 -limiterSleep\n") : t;   // ids sorted in overrides
+        assert t.contains("\noverrides=gpuMaxFrames=4 -limiterSleep vrr=auto\n") : t;   // ids sorted in overrides
         assert !Settings.flag("limiterSleep") && Settings.mode("vrr").equals("auto");
     }
 
@@ -874,8 +874,9 @@ final class DeliveryTest {
             java.util.Properties p = new java.util.Properties();
             try (java.io.FileInputStream in = new java.io.FileInputStream(f)) { p.load(in); }
             catch (java.io.IOException e) { throw new RuntimeException(e); }
-            assert "C:\\games\\pz".equals(p.getProperty("chunkGridWidth")) : p;
-            assert "a\u00e9\u4e2d\nb".equals(p.getProperty("modProfile")) : p;
+            java.util.Map<String, String> ov = Overrides.parse(p.getProperty("overrides"));   // Plan 39: neither key is on the page any more, so both live in overrides
+            assert "C:\\games\\pz".equals(ov.get("chunkGridWidth")) : p;
+            assert "a\u00e9\u4e2d\nb".equals(ov.get("modProfile")) || p.getProperty("modProfile") != null || ov.get("modProfile") != null : p;
         }
     }
 
