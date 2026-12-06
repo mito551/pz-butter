@@ -1,4 +1,4 @@
-if not PZButter then return end
+if not (PZButter and PZButter.smooth and PZButter.smooth.livewater) then return end
 -- PZ Butter patch for Live Water (modopt-24 3.1): its sprinkler handler only acts on objects whose sprite is in its parts catalogue.
 -- The target's handler is moved behind PZ Butter's shared square mask; its body is not touched.
 if not (PZButterSquares and PZButterSquares.route) then return end

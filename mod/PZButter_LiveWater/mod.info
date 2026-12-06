@@ -1,6 +1,0 @@
-name=Butter Smooth for Live Water
-id=PZButter_LiveWater
-versionMin=42.21
-require=\batman_LiveWater,\PZButter
-description=Load-after patch for Live Water: its sprinkler check runs only on squares with one of its parts. Needs PZ Butter.
-loadModAfter=batman_LiveWater

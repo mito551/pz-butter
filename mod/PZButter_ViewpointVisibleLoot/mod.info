@@ -1,6 +1,0 @@
-name=Butter Smooth for Viewpoint Visible Loot
-id=PZButter_ViewpointVisibleLoot
-versionMin=42.21
-require=\ViewpointVisibleLoot,\PZButter
-description=Load-after patch for Viewpoint Visible Loot: its shelf check runs only on squares with furniture it covers. Needs PZ Butter.
-loadModAfter=ViewpointVisibleLoot

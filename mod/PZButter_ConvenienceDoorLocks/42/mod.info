@@ -1,6 +1,0 @@
-name=Butter Smooth for Convenience Door Locks
-id=PZButter_ConvenienceDoorLocks
-versionMin=42.21
-require=\Convenience_DoorLocks,\PZButter
-description=Load-after patch for Convenience Door Locks: its per-square check runs only on squares with a door. Needs PZ Butter.
-loadModAfter=Convenience_DoorLocks

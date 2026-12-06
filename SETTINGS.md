@@ -628,6 +628,10 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `modDamnlib` | modpatch | `true` | overrides | patch for DAMN Lib: runs while that mod is enabled. Set -modDamnlib in overrides to turn it off. |
 | `modKi5` | modpatch | `true` | overrides | patch for KI5's vehicle mods: runs while that mod is enabled. Set -modKi5 in overrides to turn it off. |
 | `modTsarslib` | modpatch | `false` | overrides | patch for Tsar's Common Library: held (no measured gain yet, refinery round first); runs while that mod is enabled once on. Set +modTsarslib in overrides to turn it on. |
+| `modConvenienceDoorLocks` | modpatch | `true` | overrides | patch for ConvenienceDoorLocks: runs while that mod is enabled. Set -modConvenienceDoorLocks in overrides to turn it off. |
+| `modConvenienceLargeGates` | modpatch | `true` | overrides | patch for ConvenienceLargeGates: runs while that mod is enabled. Set -modConvenienceLargeGates in overrides to turn it off. |
+| `modLiveWater` | modpatch | `true` | overrides | patch for LiveWater: runs while that mod is enabled. Set -modLiveWater in overrides to turn it off. |
+| `modViewpointVisibleLoot` | modpatch | `true` | overrides | patch for ViewpointVisibleLoot: runs while that mod is enabled. Set -modViewpointVisibleLoot in overrides to turn it off. |
 | `modSizeMatter` | modpatch | `true` | overrides | patch for Size Matters: runs while that mod is enabled. Set -modSizeMatter in overrides to turn it off. |
 
 ### Logs and diagnostics

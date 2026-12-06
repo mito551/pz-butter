@@ -15,7 +15,11 @@ public final class Targets {
         DAMNLIB("damnlib", false, "damnlib", "modDamnlib", true),
         KI5("damnlib", true, "ki5", "modKi5", true),
         TSARSLIB("tsarslib", true, "tsarslib", "modTsarslib", true),
-        SIZEMATTER("SizeMatter", false, "sizematter", "modSizeMatter", false);
+        SIZEMATTER("SizeMatter", false, "sizematter", "modSizeMatter", false),
+        VIEWPOINTVISIBLELOOT("ViewpointVisibleLoot", true, "viewpointvisibleloot", "modViewpointVisibleLoot", false),
+        LIVEWATER("batman_LiveWater", true, "livewater", "modLiveWater", false),
+        CONVENIENCELARGEGATES("Convenience_LargeGates", true, "convlargegates", "modConvenienceLargeGates", false),
+        CONVENIENCEDOORLOCKS("Convenience_DoorLocks", true, "convdoorlocks", "modConvenienceDoorLocks", false);
 
         final String modId, lua, key;
         final boolean clientOnly, viaShim;
@@ -33,17 +37,15 @@ public final class Targets {
     /** modCompat=auto forces this off when another Java mod patches BaseVehicle.transmitPartModData (ThirdPartyPatches). */
     static final String KI5_COMPAT = "mod:PZButter_Mods.ki5";
 
-    public static volatile boolean damnLib, ki5, tsarsLib, sizeMatter;
+    public static volatile boolean damnLib, ki5, tsarsLib;
+    /** Every target by ordinal; replaced whole on each recompute. The three fields above are the hot readers' copies. */
+    private static final boolean[] NONE = new boolean[Target.values().length];
+    private static volatile boolean[] state = NONE;
 
     private Targets() {}
 
     public static boolean enabled(Target t) {
-        return switch (t) {
-            case DAMNLIB -> damnLib;
-            case KI5 -> ki5;
-            case TSARSLIB -> tsarsLib;
-            case SIZEMATTER -> sizeMatter;
-        };
+        return state[t.ordinal()];
     }
 
     public static String luaKey(Target t) { return t.lua; }
@@ -51,20 +53,19 @@ public final class Targets {
     /** on = target mod active AND PZButter_Mods active AND the master switch AND the side (client-only modules stay off on a server). */
     static synchronized void recompute() {
         ThirdParty.resetActive();
-        boolean d = false, k = false, s = false, m = false;
         try {
-            d = eval(Target.DAMNLIB);
-            k = eval(Target.KI5);
-            s = eval(Target.TSARSLIB);
-            m = eval(Target.SIZEMATTER);
+            Target[] all = Target.values();
+            boolean[] now = new boolean[all.length];
+            for (Target t : all) now[t.ordinal()] = eval(t);
+            state = now;
+            damnLib = now[Target.DAMNLIB.ordinal()];
+            ki5 = now[Target.KI5.ordinal()];
+            tsarsLib = now[Target.TSARSLIB.ordinal()];
         } catch (Throwable t) {
             guard.fail(t);
-            d = k = s = m = false;
+            damnLib = ki5 = tsarsLib = false;
+            state = NONE;
         }
-        damnLib = d;
-        ki5 = k;
-        tsarsLib = s;
-        sizeMatter = m;
         // ponytail: cleared on every call (about 5 per Lua reset) rather than diffed; the maps are tiny and the call is cold.
         ThirdParty.clearForReload();
         TsarThrottle.reset();
@@ -87,6 +88,7 @@ public final class Targets {
     }
 
     static void resetForTest() {
-        damnLib = ki5 = tsarsLib = sizeMatter = false;
+        damnLib = ki5 = tsarsLib = false;
+        state = NONE;
     }
 }
