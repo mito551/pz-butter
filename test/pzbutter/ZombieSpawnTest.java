@@ -317,6 +317,8 @@ final class ZombieSpawnTest {
     }
 
     public static final class FakeSet { public int pzb$ver; }
+    /** Like the game's AnimationPlayer$SkinTransformData: package-private class, public field (a public lookup cannot bind it: C-195). */
+    static final class HiddenSet { public int pzb$ver; }
 
     /** skinPalettePrecompute: the palette equals the stock stores, the version stamp gates the bulk put, and both rewrites apply to the real classes. */
     static void skinPalette() throws Exception {
@@ -331,6 +333,7 @@ final class ZombieSpawnTest {
         assert java.util.Arrays.equals(SkinPalette.palette(ts), stock.array()) : "palette floats = stock stores";
         boolean on = SkinPalette.on;
         try {
+            SkinPalette.bind(HiddenSet.class);
             SkinPalette.bind(FakeSet.class);
             SkinPalette.on = true;
             var set = new FakeSet();
