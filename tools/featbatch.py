@@ -159,7 +159,33 @@ def run_metrics(run_dir):
     prof = frames.profile(iv, 60.0)
     m.update(fps=1000.0 / prof["mean"], p99=prof["p99"], p99_9=prof["p99.9"], low1_fps=prof["one_pct_low_fps"],
              cpu_ms=sum(cpu) / len(cpu), step_ms=sum(step) / len(step))
+    m.update(present_metrics(run_dir, ws, we))
     return m
+
+
+def present_metrics(run_dir, ws, we):
+    """present_ms / present_fps / present_p99 from present.out (one line per buffer swap), in the scene window; {} without the log.
+    In the 3D view the game ticks at 30 Hz and Viewpoint renders several frames per tick, so frames.out (one line per game frame)
+    misses the renderer: for Viewpoint rows the swap interval is the frame time (C-198)."""
+    iv = []
+    try:
+        with open(os.path.join(run_dir, "present.out")) as f:
+            for line in f:
+                p = line.split()
+                if len(p) < 6:
+                    continue
+                try:
+                    ep, interval = int(p[0]), float(p[2])
+                except ValueError:
+                    continue
+                if ws <= ep <= we and interval > 0:
+                    iv.append(interval)
+    except OSError:
+        return {}
+    if not iv:
+        return {}
+    prof = frames.profile(iv, 60.0)
+    return dict(present_ms=prof["mean"], present_fps=1000.0 / prof["mean"], present_p99=prof["p99"])
 
 
 PATCH_RE = re.compile(r"patch: (\S+) \| (\S+) \| ([^|]*)\| (on|off|yielded|foreign)")
