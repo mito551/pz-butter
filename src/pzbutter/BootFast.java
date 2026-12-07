@@ -418,12 +418,14 @@ public final class BootFast {
         return true;
     }
 
-    public static void mipPremultiply(zombie.core.textures.MipMapLevel level) {
+    /** Always true: the answer only keeps the stock body reachable behind the hook (BootRewrites.mipmaps). */
+    public static boolean mipPremultiply(zombie.core.textures.MipMapLevel level) {
         int n = level.width * level.height * 4;
         byte[] a = scratch(0, n);
         level.getBuffer().get(0, a, 0, n);
         premultiply(a, level.width, level.height);
         level.getBuffer().put(0, a, 0, n);
+        return true;
     }
 
     // ---- E13 itemParamSwitch ----
