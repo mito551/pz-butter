@@ -288,8 +288,12 @@ public final class Settings {
         catch (Throwable t) { return false; }
     }
 
+    /** Bisecting only (C-199): -Dpzbutter.devOff=key1,key2 switches single features off, parts and fixes included. */
+    private static final java.util.Set<String> DEV_OFF =
+        java.util.Set.of(System.getProperty("pzbutter.devOff", "").split(","));
+
     public static boolean flag(String key) {
-        if (!enabled || KNOWN_UNSAFE.contains(key)) return false;
+        if (!enabled || KNOWN_UNSAFE.contains(key) || DEV_OFF.contains(key)) return false;
         Gate g = gate(key);   // side tags live in Side.SERVER / Side.BOTH
         if (g == Gate.OFF) return false;
         if (REVISION_GATED.contains(key) && !revisionVerified()) return false;
