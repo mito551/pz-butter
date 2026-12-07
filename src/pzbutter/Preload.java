@@ -166,12 +166,13 @@ final class Preload {
             }
             if (Settings.enabled && System.getProperty("pzbutter.harness") == null) ZbOrder.install();
             DefDiag.maybeStart(inst);
+            Runnable fast = fast(inst, loaded);   // registered before the worker transformer defines its classes
             var list = WorkerList.load(gameRevision());
             var d = decide(gameRevision(), list, Settings.num("frameThreads"), Settings.flag("luaWorkerGate"),
                     Settings.enabled, ManagementFactory.getRuntimeMXBean().getInputArguments(), inst != null, loaded);
-            if (!d.install()) { reason = d.reason(); state = State.OFF; fast(inst, loaded); return; }
+            if (!d.install()) { reason = d.reason(); state = State.OFF; fast.run(); return; }
             install(inst, list);
-            fast(inst, loaded);   // after the worker transformer: the classes it defines must reach that one too
+            fast.run();
         } catch (Throwable t) {
             reason = "premain: " + t; state = State.OFF;
         } finally {
@@ -179,13 +180,21 @@ final class Preload {
         }
     }
 
-    /** Installs the transformer, defines every listed class, checks the markers. Any path ending OFF has removed the transformer. */
-    private static void fast(Instrumentation inst, Set<String> loaded) {
-        if (!Settings.enabled) return;
-        try { FastTransform.install(inst, loaded); }
-        catch (Throwable t) { try { Log.say("fastTransform install " + t); } catch (Throwable ignored) {} }
+    private static Runnable fast(Instrumentation inst, Set<String> loaded) {
+        if (!Settings.enabled) return () -> {};
+        try {
+            Runnable finish = FastTransform.install(inst, loaded);
+            return () -> {
+                try { finish.run(); }
+                catch (Throwable t) { try { Log.say("fastTransform install " + t); } catch (Throwable ignored) {} }
+            };
+        } catch (Throwable t) {
+            try { Log.say("fastTransform install " + t); } catch (Throwable ignored) {}
+            return () -> {};
+        }
     }
 
+    /** Installs the transformer, defines every listed class, checks the markers. Any path ending OFF has removed the transformer. */
     static void install(Instrumentation inst, WorkerList list) {
         java.lang.instrument.ClassFileTransformer t = null;
         try {
