@@ -111,6 +111,18 @@ public final class DevPatches {
         }
     }
 
+    /** A recording thread dedupes GL state commands against its own copy of the game's cache (DrawRecorder.glSet). */
+    @me.zed_0xff.zombie_buddy.Patch(className = "zombie.core.opengl.IOpenGLState", methodName = "set")
+    @Uses({"devBakeRecordCheck"})
+    public static class RecorderGlState {
+        @me.zed_0xff.zombie_buddy.Patch.OnEnter(skipOn = true)
+        public static boolean enter(@me.zed_0xff.zombie_buddy.Patch.This Object self, @me.zed_0xff.zombie_buddy.Patch.Argument(0) Object value) {
+            if (DrawRecorder.open.get() == 0) return false;
+            try { return DrawRecorder.glSet(self, value); }
+            catch (Throwable t) { DrawRecorder.guard.fail(t); return false; }
+        }
+    }
+
     /**
      * devBakeRecordCheck's unit source (C-005 10.2a): each floor draw of a chunk bake. After the stock call, the same call is made
      * again recorded and spliced, and the two draw lists are compared.
