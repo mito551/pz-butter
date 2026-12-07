@@ -94,7 +94,7 @@ final class Rewrites {
         ALL.add(new R("vehicleCull", ZombieRewrites.ZOMBIE, false, ZombieRewrites::vehicleCull));
         ALL.add(new R("lookupMemo", ZombieRewrites.GUIDTABLE, true, ZombieRewrites::guidMemo));
         ALL.add(new R("lookupMemo", ZombieRewrites.HANDLEPOOL, false, ZombieRewrites::handleMemo));
-        ALL.add(new R("ecsValuesCache", ZombieRewrites.ECSENTITY, true, ZombieRewrites::ecsEntity));
+        ALL.add(new R("ecsValuesCache", ZombieRewrites.ECSENTITY, false, ZombieRewrites::ecsEntity));
         ALL.add(new R("ecsValuesCache", ZombieRewrites.ISOOBJECT, true, ZombieRewrites::ecsObject));
         ALL.add(new R("propertySurfaceNoAlloc", "zombie/core/properties/PropertyContainer", false, ZombieRewrites::surfaceWalk));
         ALL.add(new R("chunkMapFast", "zombie/iso/IsoChunkMap", false, ZombieRewrites::chunkExtents));

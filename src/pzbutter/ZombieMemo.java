@@ -439,6 +439,20 @@ public final class ZombieMemo {
 
     // ---- ecsValuesCache (B9) ----
 
+    /**
+     * What IsoObject gains at its first definition. ECSEntity itself is loaded before premain and so cannot gain methods: its
+     * rewritten bodies come through the two statics below instead.
+     */
+    public interface EcsCached {
+        Object[] pzb$ecsValues();
+        void pzb$ecsChanged();
+    }
+
+    /** The entity's cached values, or null (not an IsoObject we added to): the caller runs the stock loop. */
+    public static Object[] ecsCached(Object entity) { return entity instanceof EcsCached c ? c.pzb$ecsValues() : null; }
+
+    public static void ecsChanged(Object entity) { if (entity instanceof EcsCached c) c.pzb$ecsChanged(); }
+
     /** The map's values in iterator order, as an array (null map: null, so the caller runs the stock path). */
     public static Object[] ecsValues(java.util.Map<?, ?> m) { return m == null ? null : m.values().toArray(); }
 
