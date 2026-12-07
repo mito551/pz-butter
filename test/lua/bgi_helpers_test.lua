@@ -19,7 +19,7 @@ function getSandboxOptions()
     }
 end
 
-dofile(root .. "/mod/PZButter_BetterGeneratorInfo/42.20/media/lua/client/BGI/BGI_Helpers.lua")
+dofile(root .. "/mod/PZButter_BetterGeneratorInfo/42/media/lua/client/BGI/BGI_Helpers.lua")
 local H = BGI.Helpers
 
 local power = 0.5

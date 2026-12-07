@@ -43,6 +43,9 @@ final class KeysMetaTest {
             assert lua.contains("\n\t" + f[1] + " = { \"") : "no page name for " + f[1];
         }
         assert onPage < 100 : "page rows: " + onPage;
+        // user rule 2026-12-07: under 50 option switches that do not depend on another key (an option with needs= is a sub-line of its parent; unit and group switches are not options)
+        long free = Keys.BY_NAME.values().stream().filter(k -> Keys.visible(k) && k.role() == Keys.Role.OPTION && k.needs().isEmpty()).count();
+        assert free < 50 : "independent option switches: " + free;
         // the page shows the master switch, the group switches and trade-off parents only: no dev, diagnostic or parameter key
         java.util.Set<String> page = new java.util.HashSet<>();
         for (String row : Keys.pageRows().split("\n")) { String[] f = row.split("\t"); if (!f[0].equals("title")) page.add(f[1]); }

@@ -116,7 +116,8 @@ public final class Settings {
     static final java.util.Map<Integer, java.util.List<String>> DEFAULT_RESETS = java.util.Map.of(1, java.util.List.of("reflexSleep"),
         2, java.util.List.of("zombieAnimDistantSkip", "zombieBoneSkipOffscreen"),   // 2026-11-19: on by mistake while inert; off until measured
         3, java.util.List.of("cutawayFast"),   // 2026-11-22: on by default (user decision after the S4 screening)
-        4, java.util.List.of("luaRequireIndex"));   // Lugli round: stamped on all mutators, safe to default on
+        4, java.util.List.of("luaRequireIndex"),   // Lugli round: stamped on all mutators, safe to default on
+        5, java.util.List.of("vsyncAdaptive"));   // 2026-12-07: off until re-measured on a real display (D-021: S3 -7.7 %, S6 +37.8 % never re-run)
 
     static void applyDefaultResets(Properties p) {
         int have = 0, top = 0;

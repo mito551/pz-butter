@@ -61,13 +61,13 @@ final class UnitTest {
         Guard.ALL.remove(a); Guard.ALL.remove(b);
     }
 
-    /** persistentVbo and mipmapArrays crashed or faulted the game: the gpu unit being on does not turn them on; overrides still can. */
+    /** persistentVbo and mipmapArrays crashed or faulted the game, inputLatch is unmeasured (D-008): their unit being on does not turn them on; overrides still can. */
     private static void crashersStayOff() {
         Settings.load(SelfTest.write("enabled=true\n"));
-        for (String k : new String[] {"persistentVbo", "mipmapArrays"})
+        for (String k : new String[] {"persistentVbo", "mipmapArrays", "inputLatch"})
             assert !Settings.flag(k) && Settings.flag("uniformCache") : k + " is off by default while its unit is on";
-        Settings.load(SelfTest.write("enabled=true\noverrides=+persistentVbo +mipmapArrays\n"));
-        assert Settings.flag("persistentVbo") && Settings.flag("mipmapArrays") : "an override still turns them on for an investigation";
+        Settings.load(SelfTest.write("enabled=true\noverrides=+persistentVbo +mipmapArrays +inputLatch\n"));
+        assert Settings.flag("persistentVbo") && Settings.flag("mipmapArrays") && Settings.flag("inputLatch") : "an override still turns them on for an investigation";
         Settings.load(SelfTest.write("enabled=true\n"));
     }
 
@@ -104,9 +104,9 @@ final class UnitTest {
     private static void everyKeyHasUnitOrRole() {
         for (Keys.Key k : Keys.BY_NAME.values()) {
             if (k.kind() != Keys.Kind.SPEEDUP && k.kind() != Keys.Kind.TRADEOFF) continue;
-            if (k.name().equals("luaBudget")) continue;   // the unit switch itself
+            if (k.name().equals("luaBudget")) continue;   // the unit switch itself; an option of the fixes group has no unit (it is its own switch)
             boolean fix = k.role() == Keys.Role.FIX, comp = k.role() == Keys.Role.COMPONENT;
-            assert k.unit() != null || fix || comp || k.role() == Keys.Role.TOP : k.name() + " has no unit or role";
+            assert k.unit() != null || fix || comp || k.role() == Keys.Role.TOP || k.role() == Keys.Role.OPTION : k.name() + " has no unit or role";
         }
     }
 }

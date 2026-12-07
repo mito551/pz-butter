@@ -87,15 +87,15 @@ lowerCpuMode FRAME TRADEOFF 0 4 unit=present role=param
 renderIdleWait FRAME SPEEDUP unit=present role=part
 presentPacing FRAME TRADEOFF unit=present role=param
 vrr FRAME TRADEOFF unit=present role=param
-vrrCap FRAME TRADEOFF needs=vrr unit=present role=part
+vrrCap FRAME TRADEOFF needs=vrr unit=present role=option
 borderlessFullscreen FRAME TRADEOFF unit=present role=param
 vsyncAdaptive FRAME TRADEOFF unit=present role=option
 gpuWaitAfterSwap FRAME SPEEDUP needs=gpuMaxFrames unit=present role=part
 gpuMaxFrames FRAME SPEEDUP 0 8 stock=0 unit=present role=param
-reflexSleep FRAME TRADEOFF unit=present role=part
-reflexBoost FRAME TRADEOFF unit=present role=part
+reflexSleep FRAME TRADEOFF unit=present role=option
+reflexBoost FRAME TRADEOFF unit=present role=option
 reflexCapFps FRAME TRADEOFF 0 1000 unit=present role=param
-vblankLock FRAME TRADEOFF unit=present role=part
+vblankLock FRAME TRADEOFF unit=present role=option
 luaBudget LUA TRADEOFF
 zombieStride ENTITIES TRADEOFF needs=luaBudget unit=luabudget role=option
 chunkDispatch MODS TRADEOFF unit=streaming role=part
@@ -134,7 +134,7 @@ demandPrio BOOT SPEEDUP unit=loadparallel role=part
 vehicleWarm BOOT SPEEDUP needs=demandPrio unit=loadparallel role=part
 queryCache UI SPEEDUP unit=gpu role=part
 luaStringPool LUA SPEEDUP unit=luaengine role=part
-wovenJar BOOT TRADEOFF unit=launch role=part
+wovenJar BOOT TRADEOFF unit=launch role=option
 wovenJarMods BOOT TRADEOFF needs=wovenJar unit=launch role=part
 modCallSites MODS SPEEDUP unit=lookups role=part
 modHookSafety MODS TRADEOFF
@@ -283,7 +283,7 @@ devDriveCar DEV DEV
 devDriveKmh DEV DEV 0 10000
 devWeather DEV DEV
 devHour DEV DEV
-persistentVbo RENDER SPEEDUP unit=gpu role=option
+persistentVbo RENDER TRADEOFF unit=gpu role=option
 persistentVboSlots RENDER SPEEDUP 1 8 needs=persistentVbo unit=gpu role=param
 persistentVboFrameSync RENDER SPEEDUP unit=gpu role=part
 vboBatchKb RENDER SPEEDUP 0 1792 unit=gpu role=param
@@ -302,7 +302,7 @@ glCounters DIAG DIAG
 patchTable DIAG DIAG
 gcPauseStream DIAG DIAG
 telemetryLevel DIAG DIAG
-inputLatch FRAME SPEEDUP unit=present role=part
+inputLatch FRAME TRADEOFF unit=present role=option
 keyboardFresh FRAME SPEEDUP unit=present role=part
 frameStartGate FRAME SPEEDUP unit=present role=part
 cursorLatch FRAME SPEEDUP unit=present role=part
@@ -352,7 +352,7 @@ doorToggleNpeGuard WORLD SPEEDUP unit=fixes role=fix
 loaderCpuFixes BOOT SPEEDUP unit=fixes role=fix
 scriptParserFast BOOT SPEEDUP unit=parsers role=part
 textureBufferMb BOOT SPEEDUP -1 2048 stock=0 unit=parsers role=param
-fileThreads BOOT SPEEDUP -1 32 stock=0 role=component
+fileThreads BOOT TRADEOFF -1 32 stock=0 role=component
 fileInflight BOOT SPEEDUP -1 256 stock=0 role=component
 modWatchAsync BOOT SPEEDUP unit=loadparallel role=part
 texCompress BOOT TRADEOFF unit=parsers role=part
@@ -420,14 +420,14 @@ uniformCache RENDER SPEEDUP unit=gpu role=part
 texParamCache RENDER SPEEDUP unit=gpu role=part
 chunkZExtentsFast RENDER SPEEDUP unit=bakes role=part
 enumParseCache BOOT SPEEDUP unit=lookups role=part
-animFolderMissing BOOT TRADEOFF unit=fixes role=fix
-animFolderScope BOOT SPEEDUP unit=fixes role=fix
-workshopAutoInstall BOOT TRADEOFF unit=bootscreens role=part
+animFolderMissing BOOT TRADEOFF unit=fixes role=option
+animFolderScope BOOT TRADEOFF unit=fixes role=option
+workshopAutoInstall BOOT TRADEOFF unit=bootscreens role=option
 rightDoubleTap FRAME SPEEDUP unit=present role=part
 invTooltipCache UI SPEEDUP unit=ui role=part
 luaListWalk LUA SPEEDUP unit=luaengine role=part
 modScanWalk BOOT SPEEDUP unit=loadparallel role=part
-bootDirCache BOOT SPEEDUP unit=loadcache role=part
+bootDirCache BOOT TRADEOFF unit=loadcache role=option
 serverCellSpread SERVER SPEEDUP unit=server role=part
 serverNioPool SERVER SPEEDUP unit=server role=part
 vehicleSendMs SERVER TRADEOFF 16 150 unit=server role=param
@@ -438,12 +438,12 @@ luaTickHz LUA TRADEOFF 0 240 unit=luabudget role=param
 luaTickMaxStaleMs LUA TRADEOFF 16 10000 needs=luaTickHz unit=luabudget role=param
 luaTickModsCapped LUA TRADEOFF needs=luaTickHz unit=luabudget role=param
 luaTickModsEveryFrame LUA TRADEOFF needs=luaTickHz unit=luabudget role=param
-jvmJson BOOT TRADEOFF unit=launch role=part
+jvmJson BOOT TRADEOFF unit=launch role=option
 gcMode BOOT TRADEOFF needs=jvmJson unit=launch role=param
 gcG1Tuned BOOT TRADEOFF needs=gcMode unit=launch role=part
 gcPauseMs BOOT TRADEOFF 0 1000 needs=gcMode unit=launch role=param
 jitSteady BOOT TRADEOFF needs=jvmJson unit=launch role=part
-aotCache BOOT TRADEOFF needs=jvmJson unit=launch role=part
+aotCache BOOT TRADEOFF needs=jvmJson unit=launch role=option
 aotUnsigned BOOT TRADEOFF needs=aotCache unit=launch role=part
 aotNoIndy BOOT TRADEOFF needs=aotCache unit=launch role=part
 jitMode BOOT TRADEOFF unit=launch role=param
@@ -496,7 +496,7 @@ chunkHandoffForceAnyFrame WORLD SPEEDUP needs=chunkHandoffSlackWork unit=streami
 depthMapFast BOOT SPEEDUP unit=parsers role=part
 pngPaethFast BOOT SPEEDUP unit=parsers role=part
 packIndex BOOT SPEEDUP unit=loadcache role=part
-noIntroWait BOOT TRADEOFF unit=bootscreens role=part
+noIntroWait BOOT TRADEOFF unit=bootscreens role=option
 noClickToStart BOOT TRADEOFF unit=bootscreens role=option
 bootFileThreads BOOT SPEEDUP -1 64 needs=bootPump role=component
 bootPump BOOT SPEEDUP unit=loadparallel role=part
@@ -509,7 +509,7 @@ fmodAsync SOUND SPEEDUP unit=sound role=part
 shaderWarmup RENDER SPEEDUP unit=gpu role=part
 noLoadingScreen BOOT TRADEOFF unit=bootscreens role=option
 itemParamSwitch BOOT SPEEDUP unit=lookups role=part
-mipmapArrays RENDER SPEEDUP unit=gpu role=option
+mipmapArrays RENDER TRADEOFF unit=gpu role=option
 luaPrecompile BOOT SPEEDUP unit=luaengine role=part
 animClipCache BOOT SPEEDUP unit=loadcache role=part
 parallel ENGINE SPEEDUP role=component
@@ -547,7 +547,7 @@ handoffBorderBits WORLD SPEEDUP unit=streaming role=part
 devBorderBitsCheck DEV DEV
 devTlOrderCheck DEV DEV
 devLuaOpCensus DEV DEV
-treeRebakeLazy RENDER TRADEOFF needs=treesInChunkTexture unit=cutaway role=part
+treeRebakeLazy RENDER TRADEOFF needs=treesInChunkTexture unit=cutaway role=option
 treeCutawayReach RENDER TRADEOFF needs=treeRebakeLazy,treesInChunkTexture unit=cutaway role=option
 treeBakeDirect RENDER SPEEDUP needs=treesInChunkTexture unit=cutaway role=part
 stencilMaskProgram RENDER SPEEDUP unit=gpu role=part
@@ -597,12 +597,12 @@ devTeleport DEV DEV
 modInfoPrefetch BOOT SPEEDUP unit=loadparallel role=part
 roomSquareIndex BOOT SPEEDUP unit=loadcache role=part
 logoSkip BOOT TRADEOFF unit=bootscreens role=option
-bootProgress BOOT TRADEOFF needs=bootPump unit=bootscreens role=part
+bootProgress BOOT TRADEOFF needs=bootPump unit=bootscreens role=option
 textureCap BOOT SPEEDUP 0 8192 unit=parsers role=param
 gpuPstateFeed SYSTEM TRADEOFF needs=gpuPstateCtx unit=power role=part
-reflexBoostAdaptive FRAME TRADEOFF needs=reflexBoost unit=present role=part
+reflexBoostAdaptive FRAME TRADEOFF needs=reflexBoost unit=present role=option
 luaJavaFastStubs LUA SPEEDUP needs=luaJavaFastNumbers unit=luaengine role=part
-vblankLockFrame FRAME TRADEOFF needs=vblankLock unit=present role=part
+vblankLockFrame FRAME TRADEOFF needs=vblankLock unit=present role=option
 texCompressGpu BOOT SPEEDUP needs=texCompress unit=parsers role=part
 devTexCompressGpuCheck DEV DEV needs=texCompressGpu
 rainTilesInstanced RENDER SPEEDUP needs=rainTiles unit=weather role=part
@@ -634,7 +634,7 @@ qualityVerifySteps RENDER TRADEOFF needs=qualityGovernor role=component
 softHeapAdaptive SYSTEM TRADEOFF unit=memory role=part
 texCompressLarge BOOT TRADEOFF needs=texCompress unit=parsers role=option
 texCompressBc7 BOOT TRADEOFF needs=texCompress unit=parsers role=option
-gcForced SYSTEM TRADEOFF unit=launch role=part
+gcForced SYSTEM TRADEOFF unit=launch role=option
 serverPathfinding SERVER SPEEDUP
 serverSqliteAsyncSave SERVER SPEEDUP
 serverUdpBuffers SERVER SPEEDUP
@@ -692,7 +692,7 @@ vehicleZoneKey SERVER SPEEDUP
         Map<String, Key> m = new LinkedHashMap<>();
         Reg r = new Reg(l, m);
         r.key("enabled", FLAG, "true", BOTH, false, "enabled: master switch. When false every feature below stays off and the game runs stock.");
-        r.key("defaultsRev", NUM, "4", CLIENT, false, "defaultsRev: written by PZ Butter; do not edit.");
+        r.key("defaultsRev", NUM, "5", CLIENT, false, "defaultsRev: written by PZ Butter; do not edit.");
         r.key("overrides", TEXT, "", BOTH, false, "overrides: every other setting, as +id (on), -id (off) or id=value, separated by spaces.\nExample: overrides=+cutawayFast -limiterSleep bakeFrameBudget=4\nThe ids and what they do are listed in SETTINGS.md. A group switch set to false beats this line.");
         for (Group g : Group.values()) {
             String sw = Overrides.groupSwitch(g);
@@ -710,7 +710,7 @@ vehicleZoneKey SERVER SPEEDUP
         r.key("vrr", MODE, "off", CLIENT, false, "vrr: variable refresh (auto: detected from the display driver).");
         r.key("vrrCap", FLAG, "false", CLIENT, false, "vrrCap: with VRR, uncapped or above the panel's max caps at refresh - refresh^2/3600.");
         r.key("borderlessFullscreen", MODE, "off", CLIENT, false, "borderlessFullscreen: the borderless window becomes a fullscreen window at the desktop mode (auto: with VRR).");
-        r.key("vsyncAdaptive", FLAG, "true", CLIENT, false, "vsyncAdaptive: swap interval -1, a late frame tears instead of waiting a refresh.");
+        r.key("vsyncAdaptive", FLAG, "false", CLIENT, false, "vsyncAdaptive: swap interval -1, a late frame tears instead of waiting a refresh.");
         r.key("gpuWaitAfterSwap", FLAG, "false", CLIENT, false, "gpuWaitAfterSwap: with gpuMaxFrames, the render thread waits for the GPU right after a swap instead of before the next one, in short slices, serving the game's input requests meanwhile.");
         r.key("gpuMaxFrames", NUM, "2", CLIENT, false, "gpuMaxFrames: at most this many frames queued for the GPU (0: off). Acts only when the GPU falls behind.");
         r.key("reflexSleep", FLAG, "false", CLIENT, false, "reflexSleep: each frame starts later by the time finished frames would only have waited, never more than the game's own idle time.");
@@ -1118,7 +1118,7 @@ vehicleZoneKey SERVER SPEEDUP
         r.key("depthMapFast", FLAG, "false", CLIENT, false, "depthMapFast: a tile's depth values are read from the decoded page one row at a time instead of one pixel at a time.");
         r.key("pngPaethFast", FLAG, "false", CLIENT, false, "pngPaethFast: PNG decoding unfilters Paeth rows of four-byte pixels with the neighbours in locals, and copies palette images through a 256-entry table, one line at a time.");
         r.key("packIndex", FLAG, "false", CLIENT, false, "packIndex: the end of each page of an old-format texture pack is remembered in a small file in the cache, so later boots seek to it instead of reading the page byte by byte.");
-        r.key("noIntroWait", FLAG, "false", CLIENT, false, "noIntroWait: the click-to-start prompt of a new game appears as soon as the world is loaded instead of after the 33 s intro (single player).");
+        r.key("noIntroWait", FLAG, "true", CLIENT, false, "noIntroWait: the click-to-start prompt of a new game appears as soon as the world is loaded instead of after the 33 s intro (single player).");
         r.key("noClickToStart", FLAG, "false", CLIENT, false, "noClickToStart: the loading screen goes into the world by itself once loading is done, instead of waiting for a click (single player; a new game still waits for the intro unless noIntroWait is on).");
         r.key("bootFileThreads", NUM, "-1", CLIENT, false, "bootFileThreads: with bootPump, how many file loading threads the game has while the pump runs; -1 is cores - 6 (at least 2), 0 leaves the pool alone. Never fewer than it already has.");
         r.key("bootPump", FLAG, "false", CLIENT, false, "bootPump: while the game boots, a background thread hands finished file loads (texture pages, animations) to the game as each finishes (checking at least every 3 ms) instead of waiting for the first frame, with more loading threads and up to 128 files in progress.");
@@ -1219,7 +1219,7 @@ vehicleZoneKey SERVER SPEEDUP
         r.key("modInfoPrefetch", FLAG, "false", CLIENT, false, "modInfoPrefetch: at boot, every mod folder's mod.info and folder paths are read on background threads before the game asks for them one by one; the first few are checked against the game's own result.");
         r.key("roomSquareIndex", FLAG, "false", BOTH, false, "roomSquareIndex: a room answers \"is this square already mine\" from a hash instead of a scan of all its squares, so loading chunks of large buildings stays linear; checked against the scan.");
         r.key("logoSkip", FLAG, "true", CLIENT, false, "logoSkip: the studio logo and attribution screens at game start are skipped.");
-        r.key("bootProgress", FLAG, "false", CLIENT, false, "bootProgress: with bootPump, the window shows a progress line (mods, scripts and Lua files loaded) while the game boots instead of staying blank; at most ten frames a second.");
+        r.key("bootProgress", FLAG, "true", CLIENT, false, "bootProgress: with bootPump, the window shows a progress line (mods, scripts and Lua files loaded) while the game boots instead of staying blank; at most ten frames a second.");
         r.key("textureCap", NUM, "0", CLIENT, false, "textureCap: textures the game limits by its texture size option (items, clothing, vehicles) are scaled down to at most this many pixels on a side, also below the option's lowest value of 256 (0 = off; try 128). Tile packs are not affected. Less video memory and load time for less texture detail.");
         r.key("gpuPstateFeed", FLAG, "false", CLIENT, false, "gpuPstateFeed: with gpuPstateCtx, a feed-forward rung choice: GPU ms is fitted online from the frame's draw and bake counts (recursive least squares on the GPU timer's samples) and the rung goes up as soon as the predicted load of the frame just issued passes 85 % of the frame interval, without waiting for the second's p90. Needs a frame cap. Off by default.");
         r.key("reflexBoostAdaptive", FLAG, "false", CLIENT, false, "reflexBoostAdaptive: with reflexBoost, hold prefer-maximum-performance only while the GPU frame time is above 70 % of the frame interval and release it after 2 s under 50 %, so a menu, a pause or a light scene does not pin the clock. Needs a frame cap. Off by default.");
@@ -1277,9 +1277,9 @@ vehicleZoneKey SERVER SPEEDUP
         void reserved(String n, Where w) { m.put(n, make(n, Type.FLAG, "false", w, false, null)); }
     }
 
-    /** A key written as its own line in PZButter.properties: top keys and group switches, and trade-offs that are not a parameter of another key. */
+    /** A key written as its own line in PZButter.properties: top keys and group switches, trade-offs that are not a parameter of another key, and options (an option with needs= is only in effect while its parent is on, its comment names the parent). */
     static boolean visible(Key k) {
-        return k.doc() != null && !retired(k) && (k.kind() == Kind.TOP || k.kind() == Kind.TRADEOFF && k.needs().isEmpty());
+        return k.doc() != null && !retired(k) && (k.kind() == Kind.TOP || k.kind() == Kind.TRADEOFF && (k.needs().isEmpty() || k.role() == Role.OPTION));
     }
 
     /** What a group's switch covers, as the settings file heading and the options page section say it. */
