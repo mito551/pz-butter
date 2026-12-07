@@ -36,19 +36,46 @@ public final class HordeBatch {
         return ok;
     }
 
-    /** Draws queued by RenderList.DrawQueued and not yet drawn: Reset (the flush) zeroes it, the end of the render state reports what is left. Render thread only. */
+    /**
+     * The game flushes its draw queue (RenderList.DrawQueued entries) once, at the end of FBORenderCell.renderMovingObjects, but draws zombies in other
+     * passes too. Those entries stayed queued past their render state: the game recycled their data (TextureDraw.postRender at the next clearSprites),
+     * the next flush read nulled model instances (NPE in GetTexture), and the throw left ShaderBufferData.currentInstance unreset, so every later frame
+     * overflowed the 128-instance buffer. Queueing is now allowed only inside the window a marker drawer opens at the start of that pass; a draw outside it
+     * is made at once, the way the game draws a model to a card. Render thread, except openWindow.
+     */
+    static volatile boolean windowOpen;
     private static int pending, reported;
 
-    /** RenderList.DrawQueued(slot, data). Never throws. */
-    public static void queued() { pending++; }
+    static final zombie.core.textures.TextureDraw.GenericDrawer OPEN = new zombie.core.textures.TextureDraw.GenericDrawer() {
+        @Override public void render() { windowOpen = true; }
+    };
+
+    /** Game thread, first thing in renderMovingObjects: the draws that follow are flushed by this pass's renderQueued. Never throws. */
+    public static void openWindow() {
+        try { if (on && !broken) zombie.core.SpriteRenderer.instance.drawGeneric(OPEN); } catch (Throwable t) { /* no window: every draw is immediate */ }
+    }
+
+    /** RenderList.DrawQueued(slot, data) advice: true when the draw was made here and the queue is skipped. Never throws. */
+    public static boolean immediate(Object slot, Object data) {
+        try {
+            if (!on || broken) return false;
+            if (windowOpen) { pending++; return false; }
+            zombie.core.rendering.RenderList.DrawImmediate((zombie.core.skinnedmodel.model.ModelSlotRenderData) slot,
+                (zombie.core.skinnedmodel.advancedanimation.AnimatedModel.AnimatedModelInstanceRenderData) data);
+            return true;
+        } catch (Throwable t) { return false; }
+    }
 
     /** RenderList.Reset, after the flush. Never throws. */
-    public static void flushed() { pending = 0; }
+    public static void flushed() { windowOpen = false; pending = 0; }
 
-    /** SpriteRenderer.postRender exit: the state is drawn; draws still queued here were queued after (or without) a flush. Never throws. */
+    /** SpriteRenderer.postRender exit: the state is drawn. A window still open or a draw still queued means the pass never reached its flush: drop them. Never throws. */
     public static void stateEnded() {
         try {
-            if (pending > 0 && reported++ < 40) Log.say("horde batch: " + pending + " queued draws left at the end of a render state, frame " + FrameClock.frameNo);
+            if (!windowOpen && pending == 0) return;
+            if (pending > 0 && reported++ < 10) Log.say("horde batch: " + pending + " queued draws dropped, their pass never flushed, frame " + FrameClock.frameNo);
+            if (pending > 0) zombie.core.rendering.RenderList.Reset();
+            windowOpen = false;
         } catch (Throwable t) { /* never throws */ }
     }
 

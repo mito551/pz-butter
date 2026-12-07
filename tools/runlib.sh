@@ -150,6 +150,13 @@ pz_prefix_z() { echo "$(cd "$PZ_DIR/../.." && pwd)/compatdata/108600/pfx/drive_c
 pz_pids() { if (( ${PROTON:-0} )); then pgrep -f '^S:.*ProjectZomboid64\.exe'; else pgrep -x ProjectZomboid6; fi; }
 # a Linux path as the Windows JVM sees it (wine maps / to Z:)
 pz_winpath() { printf 'Z:%s' "${1//\//\\}"; }
+# A path inside the prefix's own C: drive as C:\..., any other as Z:\.... JFR checks its recording file through the Z: alias of the prefix and fails with
+# "not able to write to file ...: No more files" (Proton update of 2026-12-04, C-177); C: works. Other flags (gc.log, -Xlog) accept either.
+pz_cpath() {
+    local c; c="$(realpath -m "$(cd "$PZ_DIR/../.." && pwd)/compatdata/108600/pfx/drive_c")"
+    local p; p="$(realpath -m "$1")"
+    if [[ "$p" == "$c"/* ]]; then p="${p#"$c"}"; printf 'C:%s' "${p//\//\\}"; else pz_winpath "$1"; fi
+}
 # pz_json_add FILE ARG...: appends JVM arguments to vmArgs (a later duplicate of a -X flag wins in the JVM)
 pz_json_add() {
     local f="$1"; shift

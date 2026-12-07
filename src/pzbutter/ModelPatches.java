@@ -43,12 +43,12 @@ public final class ModelPatches {
         return out;
     }
 
-    /** hordeBatch diagnostic (see HordeBatch.queued): how many queued draws outlive their flush. */
+    /** hordeBatch: a model drawn outside the pass that flushes the queue is drawn at once (see HordeBatch.immediate). */
     @Patch(className = "zombie.core.rendering.RenderList", methodName = "DrawQueued")
     @Uses({"hordeBatch"})
     public static class HordeQueued {
-        @Patch.OnEnter
-        public static void enter() { HordeBatch.queued(); }
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.Argument(0) Object slot, @Patch.Argument(1) Object data) { return HordeBatch.immediate(slot, data); }
     }
 
     @Patch(className = "zombie.core.rendering.RenderList", methodName = "Reset")

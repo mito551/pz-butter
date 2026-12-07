@@ -694,6 +694,19 @@ final class BakeRewrites {
         return out != null && dbg[0] >= 1 && opt[0] >= 1 ? out : null;
     }
 
+    /**
+     * hordeBatch, FBORenderCell.renderMovingObjects(): HordeBatch.openWindow() first. The game flushes its draw queue once, at the end of this pass; a model
+     * drawn anywhere else must not be queued (HordeBatch.immediate), or its data is recycled before the next flush reads it.
+     */
+    static byte[] hordeWindow(byte[] cf, ClassLoader loader) {
+        int[] first = {0};
+        CodeTransform ct = (cb, e) -> {
+            if (first[0]++ == 0) cb.invokestatic(HB, "openWindow", MethodTypeDesc.of(ConstantDescs.CD_void));
+            cb.with(e);
+        };
+        return on(cf, loader, CELL, "renderMovingObjects", "()V", ct);
+    }
+
     // ---- cutawayFast ----
 
     static final String CUT_LEVEL = "zombie/iso/fboRenderChunk/FBORenderCutaways$ChunkLevelData";

@@ -7,7 +7,7 @@ final class HordeBatchTest {
     static void run() {
         platformGate();
         passDirectWhenClosed();
-        queuedSlotWaitsForFlush();
+        queueOnlyInsideTheWindow();
         hordeRewrites();
         atlasAdjacency();
         atlasTailOwed();
@@ -102,28 +102,24 @@ final class HordeBatchTest {
         assert !HordeBatch.swapOn() : "off by default: the game's debug gate answers false";
     }
 
-    /** The queue keeps a slot's data past TextureDraw.postRender: the slot is held until RenderList.Reset, released once, and only when hordeBatch is on. */
-    static void queuedSlotWaitsForFlush() {
-        Object s = new Object(), other = new Object();
-        var old = HordeBatch.release;
-        java.util.List<Object> got = new java.util.ArrayList<>();
-        HordeBatch.release = got::add;
+    /** The game flushes its queue once per frame, at the end of the moving-object pass: a draw is queued only inside the window that pass opens, and a window left open dies with its render state. */
+    static void queueOnlyInsideTheWindow() {
         boolean was = HordeBatch.on;
         try {
-            HordeBatch.on = false;
-            HordeBatch.hold(s);
-            assert !HordeBatch.holds(s) : "off: stock recycling";
             HordeBatch.on = true;
-            HordeBatch.hold(s);
-            assert HordeBatch.holds(s) && !HordeBatch.holds(other) : "queued slot: its postRender is skipped";
-            HordeBatch.releaseHeld();
-            assert got.size() == 1 && got.get(0) == s && !HordeBatch.holds(s) : "released once, after the flush";
-            HordeBatch.releaseHeld();
-            assert got.size() == 1;
-        } finally {
-            HordeBatch.release = old;
-            HordeBatch.on = was;
-        }
+            HordeBatch.flushed();
+            assert !HordeBatch.windowOpen;
+            HordeBatch.OPEN.render();
+            assert HordeBatch.windowOpen && !HordeBatch.immediate(new Object(), new Object()) : "inside the window the draw is queued as the game does";
+            HordeBatch.flushed();
+            assert !HordeBatch.windowOpen : "the flush closes the window";
+            HordeBatch.OPEN.render();
+            HordeBatch.stateEnded();
+            assert !HordeBatch.windowOpen : "a window left open ends with its render state";
+            HordeBatch.on = false;
+            HordeBatch.OPEN.render();
+            assert !HordeBatch.immediate(new Object(), new Object()) : "off: the game's own queue";
+        } finally { HordeBatch.on = was; HordeBatch.flushed(); }
     }
 
     static void hordeRewrites() {
@@ -132,5 +128,8 @@ final class HordeBatchTest {
         assert a != null && ZombieMemoTest.verified(a);
         byte[] z = FastTest.bytes("zombie/characters/IsoZombie.class");
         assert BakeRewrites.hordeSwap(z, cl) == null;
+        byte[] w = BakeRewrites.hordeWindow(FastTest.bytes("zombie/iso/fboRenderChunk/FBORenderCell.class"), cl);
+        assert w != null && ZombieMemoTest.verified(w) : "renderMovingObjects opens the window first";
+        assert BakeRewrites.hordeWindow(z, cl) == null;
     }
 }
