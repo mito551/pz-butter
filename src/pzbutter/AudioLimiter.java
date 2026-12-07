@@ -23,7 +23,7 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
  */
 final class AudioLimiter {
     static volatile boolean on;
-    static volatile int ceilingDb = -2;
+    private static final class Cfg { static final int CEILING_DB = Settings.num("audioLimiterCeilingDb"); }
     static volatile boolean fold;
     private static boolean installed;
     private static Fmod fmod;
@@ -35,7 +35,6 @@ final class AudioLimiter {
 
     static void init() {
         on = Settings.flag("audioLimiter");
-        ceilingDb = Settings.num("audioLimiterCeilingDb");
         fold = Settings.flag("audioLimiterStereoFold");
     }
 
@@ -85,7 +84,7 @@ final class AudioLimiter {
             if (!ok("FMOD_System_CreateDSPByType", (int) f.createDspByType.invokeExact(sys, DSP_TYPE_LIMITER, outDsp))) return;
             MemorySegment dsp = outDsp.get(ADDRESS, 0);
 
-            if (!ok("FMOD_DSP_SetParameterFloat", (int) f.setParameterFloat.invokeExact(dsp, DSP_LIMITER_CEILING, ceiling(ceilingDb)))) return;
+            if (!ok("FMOD_DSP_SetParameterFloat", (int) f.setParameterFloat.invokeExact(dsp, DSP_LIMITER_CEILING, ceiling(Cfg.CEILING_DB)))) return;
 
             String foldState = "off";
             if (fold) {
@@ -104,7 +103,7 @@ final class AudioLimiter {
             }
 
             if (!ok("FMOD_ChannelGroup_AddDSP", (int) f.addDsp.invokeExact(cg, 0, dsp))) return;
-            Log.say("audioLimiter: on, ceiling " + ceilingDb + " dB, stereo fold " + foldState);
+            Log.say("audioLimiter: on, ceiling " + Cfg.CEILING_DB + " dB, stereo fold " + foldState);
         }
     }
 

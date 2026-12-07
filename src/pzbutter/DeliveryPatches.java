@@ -428,7 +428,7 @@ public final class DeliveryPatches {
         bindCaps();
         if (lockFpsField == null || uncappedField == null || vsyncField == null) { Caps.guard.on = false; return 0; }
         return Caps.capFor((int) lockFpsField.get(), (boolean) uncappedField.get(), Caps.refreshHz,
-            Caps.vrrCap && Boolean.TRUE.equals(Vrr.active()), (boolean) vsyncField.get(), Caps.reflex, Caps.reflexCapFps);
+            Caps.vrrCap && Boolean.TRUE.equals(Vrr.active()), (boolean) vsyncField.get(), Caps.reflex, Caps.Cfg.REFLEX_CAP_FPS);
     }
 
     /** PerformanceSettings.getLockFPS exit: the cap the game runs at. */

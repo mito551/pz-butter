@@ -17,7 +17,8 @@ public final class ChunkSlack {
     private ChunkSlack() {}
 
     static volatile boolean on, forceAny;
-    static int backlog = 24, maxWait = 6;
+    static int backlog = 24;
+    private static final class Cfg { static final int MAX_WAIT = Settings.num("chunkHandoffSlackMaxWait"); }
     private static final MethodHandle UPDATE = update();
     private static final IdentityHashMap<Object, Prod> PRODS = new IdentityHashMap<>();
     private static boolean inRun;
@@ -26,7 +27,6 @@ public final class ChunkSlack {
         on = Settings.flag("chunkHandoffSlackWork");
         forceAny = Settings.flag("chunkHandoffForceAnyFrame");
         backlog = 24;
-        maxWait = Settings.num("chunkHandoffSlackMaxWait");
         PRODS.clear();
     }
 
@@ -61,7 +61,7 @@ public final class ChunkSlack {
             if (count <= 0 || !slackNow(zombie.iso.IsoChunk.loadGridSquare.size())) return count;
             Prod p = PRODS.get(map);
             if (p == null) PRODS.put(map, p = new Prod(map));
-            if (p.ageFrames() >= 4 * maxWait) return count;   // the spare time never came (frames over the cap): hand over in the frame
+            if (p.ageFrames() >= 4 * Cfg.MAX_WAIT) return count;   // the spare time never came (frames over the cap): hand over in the frame
             SlackWork.register(p);
             return 0;
         } catch (Throwable t) {
@@ -111,7 +111,7 @@ public final class ChunkSlack {
         }
         @Override public long nextCostNs() { return cost.estimate(squaresOfNext()); }
         @Override public int ageFrames() { return waitingSince < 0 ? 0 : (int) (SlackWork.frame() - waitingSince); }
-        @Override public int maxWaitFrames() { return maxWait; }
+        @Override public int maxWaitFrames() { return Cfg.MAX_WAIT; }
         @Override public boolean forceAnyFrame() { return forceAny; }
         @Override public void runOne() {
             int squares = squaresOfNext();
