@@ -45,9 +45,12 @@ public final class BootProgress {
         if (guard.on) Log.say("bootProgress: " + paints + " frames, " + paintNs / 1_000_000 + " ms painting; mods " + counts[MOD] + ", scripts " + counts[SCRIPT] + ", lua " + counts[LUA]);
     }
 
-    /** Whether a frame is due: the key is on, the boot runs, this is the init thread, and the last frame is old enough. */
-    static boolean due(boolean on, boolean running, boolean initThread, long lastNs, long nowNs) {
-        return on && running && initThread && nowNs - lastNs >= GAP_NS;
+    /**
+     * Whether a frame is due: the key is on, the boot runs, this is the init thread, and the last frame is old enough. Never while
+     * the boot screen (BootScreen) paints on the same thread: two painters alternate full frames and the window flickers.
+     */
+    static boolean due(boolean on, boolean running, boolean initThread, long lastNs, long nowNs, boolean otherScreen) {
+        return on && running && initThread && !otherScreen && nowNs - lastNs >= GAP_NS;
     }
 
     /** The progress line of the counts. */
@@ -61,7 +64,7 @@ public final class BootProgress {
         if (!guard.on) return;
         counts[kind]++;
         long now = System.nanoTime();
-        if (!due(true, running, Thread.currentThread() == initThread, lastNs, now)) return;
+        if (!due(true, running, Thread.currentThread() == initThread, lastNs, now, BootScreen.guard.on)) return;
         lastNs = now;
         BootFast.pumpPause(true);   // no file task runs while the frame is built
         try { paint(); }
