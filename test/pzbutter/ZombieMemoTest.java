@@ -524,8 +524,12 @@ final class ZombieMemoTest {
         byte[] tr = ZombieRewrites.ecsEntity(e, ClassLoader.getSystemClassLoader());
         assert tr != null && verified(tr);
         assert count(tr, "pzbutter/ZombieMemo.ecsVisit") == 1 && count(tr, "pzbutter/ZombieMemo.ecsVisit2") == 1 : "both visit overloads";
-        assert count(tr, "zombie/characters/ecs/ECSEntity.pzb$ecsChanged") == 2 : "after the put and after the remove";
-        assert count(tr, "zombie/characters/ecs/ECSEntity.pzb$ecsValues") == 2 : "one read per visit overload";
+        assert count(tr, "pzbutter/ZombieMemo.ecsChanged") == 2 : "after the put and after the remove";
+        assert count(tr, "pzbutter/ZombieMemo.ecsCached") == 2 : "one read per visit overload";
+        var before = java.lang.classfile.ClassFile.of().parse(e).methods();
+        assert java.lang.classfile.ClassFile.of().parse(tr).methods().size() == before.size() : "loaded before premain: no new members";
+        assert ZombieMemo.ecsCached(new Object()) == null : "not ours: stock loop";
+        ZombieMemo.ecsChanged(new Object());
         assert ZombieRewrites.ecsEntity(tr, ClassLoader.getSystemClassLoader()) == null : "already rewritten";
         byte[] o = FastTest.bytes("zombie/iso/IsoObject.class");
         byte[] ot = ZombieRewrites.ecsObject(o, ClassLoader.getSystemClassLoader());
@@ -694,14 +698,17 @@ final class ZombieMemoTest {
         java.io.File f = SelfTest.write("enabled=true\necsValuesCache=true\n");
         Settings.load(f);
         try {
-            byte[] bytes = FastTest.bytes("zombie/characters/ecs/ECSEntity.class");
+            byte[] bytes = FastTest.bytes("zombie/iso/IsoObject.class");
             FastTransform t = new FastTransform();
-            byte[] first = t.transform(null, ClassLoader.getSystemClassLoader(), "zombie/characters/ecs/ECSEntity", null, null, bytes);
-            assert first != null && count(first, "pzbutter/ZombieMemo.ecsVisit") == 1 : "first definition rewritten";
-            byte[] again = t.transform(null, ClassLoader.getSystemClassLoader(), "zombie/characters/ecs/ECSEntity", Object.class, null, bytes);
-            assert again != null && count(again, "pzbutter/ZombieMemo.ecsVisit") == 1 : "retransform adds the same members again";
-            byte[] never = t.transform(null, ClassLoader.getSystemClassLoader(), "zombie/iso/IsoObject", Object.class, null, FastTest.bytes("zombie/iso/IsoObject.class"));
-            assert never == null : "a class loaded before premain stays unrewritten";
+            byte[] never = t.transform(null, ClassLoader.getSystemClassLoader(), "zombie/iso/IsoObject", Object.class, null, bytes);
+            assert never == null : "a class loaded before premain gains no members";
+            byte[] first = t.transform(null, ClassLoader.getSystemClassLoader(), "zombie/iso/IsoObject", null, null, bytes);
+            assert first != null && count(first, "pzbutter/ZombieMemo.ecsValues") == 1 : "first definition rewritten";
+            byte[] again = t.transform(null, ClassLoader.getSystemClassLoader(), "zombie/iso/IsoObject", Object.class, null, bytes);
+            assert again != null && count(again, "pzbutter/ZombieMemo.ecsValues") == 1 : "retransform adds the same members again";
+            byte[] entity = t.transform(null, ClassLoader.getSystemClassLoader(), "zombie/characters/ecs/ECSEntity", Object.class, null,
+                FastTest.bytes("zombie/characters/ecs/ECSEntity.class"));
+            assert entity != null && count(entity, "pzbutter/ZombieMemo.ecsVisit") == 1 : "loaded before premain: still rewritten";
         } finally { Settings.load(SelfTest.write("enabled=true\n")); }
     }
 

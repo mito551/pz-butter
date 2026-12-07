@@ -619,17 +619,17 @@ final class ZombieRewrites {
     }
 
     static final String ECSENTITY = "zombie/characters/ecs/ECSEntity", ISOOBJECT = "zombie/iso/IsoObject";
-    private static final MethodTypeDesc OBJ_ARRAY = MethodTypeDesc.of(ConstantDescs.CD_Object.arrayType());
 
     /**
-     * B9a: ECSEntity gets two default methods (pzb$ecsValues() = null, pzb$ecsChanged() = no-op); both visitAllComponents overloads
-     * loop over pzb$ecsValues() when it is not null; the two writes to the component map (put in setECSComponent, remove in
-     * removeECSComponent(Class)) call pzb$ecsChanged() right after. Adds methods: needs a signed preload start.
+     * B9a: both ECSEntity.visitAllComponents overloads loop over ZombieMemo.ecsCached(this) when it is not null; the two writes to the
+     * component map (put in setECSComponent, remove in removeECSComponent(Class)) call ZombieMemo.ecsChanged(this) right after.
+     * Method bodies only: the game loads this interface before premain, so it can only be retransformed.
      */
     static byte[] ecsEntity(byte[] classFile, ClassLoader loader) {
         ClassModel m = java.lang.classfile.ClassFile.of().parse(classFile);
         if (!m.thisClass().asInternalName().equals(ECSENTITY)) return null;
-        if (m.methods().stream().anyMatch(x -> x.methodName().equalsString("pzb$ecsValues"))) return null;
+        for (var entry : m.constantPool())
+            if (entry instanceof java.lang.classfile.constantpool.MemberRefEntry r && r.name().equalsString("ecsCached")) return null;
         String visit1 = "(Ljava/lang/Class;Ljava/util/function/Consumer;)V", visit2 = "(Ljava/lang/Class;Ljava/util/function/BiConsumer;Ljava/lang/Object;)V";
         String set = "(Lzombie/characters/ecs/ECSComponent;)V", rem = "(Ljava/lang/Class;)V";
         int found = 0;
@@ -640,14 +640,13 @@ final class ZombieRewrites {
             else if (n.equals("removeECSComponent") && d.equals(rem)) found++;
         }
         if (found != 4) return null;
-        ClassDesc ecs = ClassDesc.of("zombie.characters.ecs.ECSEntity"), memo = ClassDesc.of("pzbutter.ZombieMemo"), cls = ConstantDescs.CD_Class,
+        ClassDesc memo = ClassDesc.of("pzbutter.ZombieMemo"), cls = ConstantDescs.CD_Class,
             cons = ClassDesc.of("java.util.function.Consumer"), bic = ClassDesc.of("java.util.function.BiConsumer");
-        MethodTypeDesc changed = MethodTypeDesc.of(ConstantDescs.CD_void);
         java.util.function.Function<Boolean, CodeTransform> visit = two -> new CodeTransform() {
             @Override public void atStart(java.lang.classfile.CodeBuilder cb) {
                 java.lang.classfile.Label stock = cb.newLabel();
                 int v = cb.allocateLocal(java.lang.classfile.TypeKind.REFERENCE);
-                cb.aload(0).invokeinterface(ecs, "pzb$ecsValues", OBJ_ARRAY).astore(v).aload(v).ifnull(stock).aload(v).aload(1).aload(2);
+                cb.aload(0).invokestatic(memo, "ecsCached", MethodTypeDesc.of(ConstantDescs.CD_Object.arrayType(), ConstantDescs.CD_Object)).astore(v).aload(v).ifnull(stock).aload(v).aload(1).aload(2);
                 if (two) cb.aload(3).invokestatic(memo, "ecsVisit2", MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_Object.arrayType(), cls, bic, ConstantDescs.CD_Object));
                 else cb.invokestatic(memo, "ecsVisit", MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_Object.arrayType(), cls, cons));
                 cb.return_().labelBinding(stock);
@@ -662,7 +661,7 @@ final class ZombieRewrites {
                 }
                 cb.with(e);
                 if (e instanceof InvokeInstruction i && i.owner().asInternalName().equals("java/util/HashMap") && i.name().equalsString(owner)) {
-                    cb.pop().aload(0).invokeinterface(ecs, "pzb$ecsChanged", changed);
+                    cb.pop().aload(0).invokestatic(memo, "ecsChanged", MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_Object));
                     dropPop = true;
                 }
             }
@@ -679,11 +678,7 @@ final class ZombieRewrites {
             }
             cb.with(e);
         };
-        ClassTransform add = ClassTransform.endHandler(cb -> {
-            cb.withMethodBody("pzb$ecsValues", MethodTypeDesc.of(ConstantDescs.CD_Object.arrayType()), java.lang.classfile.ClassFile.ACC_PUBLIC, c -> c.aconst_null().areturn());
-            cb.withMethodBody("pzb$ecsChanged", changed, java.lang.classfile.ClassFile.ACC_PUBLIC, c -> c.return_());
-        });
-        return WorkerTransform.classFile(loader).transformClass(m, body.andThen(add));
+        return WorkerTransform.classFile(loader).transformClass(m, body);
     }
 
     /** B9b: IsoObject keeps the values array (field pzb$ecsV, built on first use) and drops it on pzb$ecsChanged(). Needs a signed preload start. */
@@ -705,7 +700,16 @@ final class ZombieRewrites {
             cb.withMethodBody("pzb$ecsChanged", MethodTypeDesc.of(ConstantDescs.CD_void), java.lang.classfile.ClassFile.ACC_PUBLIC,
                 c -> c.aload(0).aconst_null().putfield(iso, "pzb$ecsV", arr).return_());
         });
-        return WorkerTransform.classFile(loader).transformClass(m, add);
+        ClassDesc cached = ClassDesc.of("pzbutter.ZombieMemo$EcsCached");
+        ClassTransform implement = (cb, e) -> {
+            if (e instanceof java.lang.classfile.Interfaces i) {   // IsoObject has interfaces already (ECSEntity among them)
+                var all = new java.util.ArrayList<ClassDesc>();
+                i.interfaces().forEach(x -> all.add(x.asSymbol()));
+                all.add(cached);
+                cb.withInterfaceSymbols(all);
+            } else cb.with(e);
+        };
+        return WorkerTransform.classFile(loader).transformClass(m, implement.andThen(add));
     }
 
     /**
