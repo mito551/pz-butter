@@ -411,6 +411,54 @@ final class ScratchList {
         return out;
     }
 
+    /** reach() with the first caller of each method (a call chain back to a root), for auditing why a method counts as reached. */
+    static Map<String, String> reachParents(Path jar, List<String> roots) throws IOException {
+        Index ix = new Index(jar);
+        Deque<Ref> todo = new ArrayDeque<>();
+        Set<Ref> seen = new HashSet<>();
+        Map<Ref, Ref> parent = new HashMap<>();
+        Set<String> rootPrefixes = new TreeSet<>();
+        for (String root : roots) {
+            int colon = root.indexOf(':'), dot = root.lastIndexOf('.', colon);
+            String owner = root.substring(0, dot).replace('.', '/');
+            int slash = owner.indexOf('/');
+            rootPrefixes.add(slash < 0 ? owner : owner.substring(0, slash + 1));
+            List<Ref> t = ix.targets(owner, root.substring(dot + 1, colon), root.substring(colon + 1), true, new String[] {""});
+            if (t.isEmpty()) throw new IllegalArgumentException("root not found: " + root);
+            todo.addAll(t);
+        }
+        List<String> walkList = new ArrayList<>(List.of(WALK));
+        walkList.addAll(rootPrefixes);
+        String[] walkAll = walkList.toArray(new String[0]);
+        while (!todo.isEmpty()) {
+            Ref r = todo.poll();
+            if (!seen.add(r)) continue;
+            MethodModel mm = ix.declared(r.owner(), r.name(), r.desc());
+            if (mm == null || mm.code().isEmpty()) continue;
+            String who = r.owner().replace('/', '.') + "." + r.name();
+            for (CodeElement e : mm.code().get()) {
+                if (e instanceof InvokeInstruction i) {
+                    String o = i.owner().asInternalName();
+                    if ((o.equals("java/lang/System") && i.name().equalsString("arraycopy"))
+                        || (o.equals("java/util/Arrays") && !READ_ONLY_ARRAYS.contains(i.name().stringValue())))
+                        { /* marker, no expansion */ }
+                    String pref = null;
+                    int sl = o.indexOf('/');
+                    pref = sl < 0 ? o : o.substring(0, sl + 1);
+                    boolean w = walked(o, WALK) || rootPrefixes.contains(pref);
+                    if (w) for (Ref t : ix.targets(o, i.name().stringValue(), i.type().stringValue(), i.opcode() != Opcode.INVOKESTATIC && i.opcode() != Opcode.INVOKESPECIAL, walkAll)) { todo.add(t); parent.putIfAbsent(t, r); }
+                } else if (e instanceof InvokeDynamicInstruction d) {
+                    for (var arg : d.bootstrapArgs())
+                        if (arg instanceof DirectMethodHandleDesc h && walked(hOwner(h), WALK))
+                            for (Ref t : ix.targets(hOwner(h), h.methodName(), h.invocationType().descriptorString(), false, WALK)) { todo.add(t); parent.putIfAbsent(t, r); }
+                }
+            }
+        }
+        Map<String, String> out = new TreeMap<>();   // method -> the method that first led to it ("" for a root)
+        for (Ref r : seen) { Ref p = parent.get(r); out.put(r.owner().replace('/', '.') + "." + r.name() + ":" + r.desc(), p == null ? "" : p.owner().replace('/', '.') + "." + p.name() + ":" + p.desc()); }
+        return out;
+    }
+
     public static void main(String[] args) throws IOException {
         Path hand = null;
         int i = 0;
