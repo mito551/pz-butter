@@ -44,7 +44,12 @@ public final class SkinPalette {
     private static final Map<Matrix4f[], Entry> byArray = Collections.synchronizedMap(new WeakHashMap<>());
     private static VarHandle VER;
 
-    static void bind(Class<?> set) throws ReflectiveOperationException { VER = MethodHandles.publicLookup().unreflectVarHandle(set.getField("pzb$ver")); }
+    /** The set class is package-private in the game (AnimationPlayer$SkinTransformData), so a public lookup cannot reach its public field: it threw IllegalAccessException and the key stayed off (C-195). */
+    static void bind(Class<?> set) throws ReflectiveOperationException {
+        VarHandle h = Game.field(set, "pzb$ver", int.class);
+        if (h == null) throw new NoSuchFieldException(set.getName() + ".pzb$ver");
+        VER = h;
+    }
 
     static void init() {
         guard.on = Settings.enabled && Settings.flag("skinPalettePrecompute") && SkinPre.guard.on;
@@ -54,7 +59,7 @@ public final class SkinPalette {
         try {
             bind(Class.forName(SET.replace('/', '.'), false, zombie.core.skinnedmodel.animation.AnimationPlayer.class.getClassLoader()));
             on = true;
-        } catch (Throwable t) { guard.on = false; Log.say("skinPalettePrecompute off: the set class has no version field (the rewrite did not apply)"); }
+        } catch (Throwable t) { guard.on = false; Log.say("skinPalettePrecompute off: no usable version field on the set class: " + t); }
     }
 
     /** Worker, after a set was computed: keeps its matrices as palette floats when nothing recomputed it meanwhile. */
