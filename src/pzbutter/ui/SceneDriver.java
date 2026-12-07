@@ -220,6 +220,24 @@ public final class SceneDriver {
         try { unpause("settle start"); } catch (Throwable t) { guard.fail(t); }
         try { spawnPopulationIfNeeded(); } catch (Throwable t) { guard.fail(t); }
         try { applyWeatherOnce(); } catch (Throwable t) { guard.fail(t); }
+        try { if (Settings.flag("devViewpoint")) lua("PZButterDevViewpoint"); } catch (Throwable t) { guard.fail(t); }
+    }
+
+    private static long lastStatesStep = -1;
+
+    /** devStates: one step every 2 s (DevScene.lua swaps which character stats are high). */
+    private static void cycleStates(long sinceMs) {
+        long step = sinceMs / 2000L;
+        if (step == lastStatesStep || !Settings.flag("devStates")) return;
+        lastStatesStep = step;
+        try { lua("PZButterDevStates", (double) step); } catch (Throwable t) { guard.fail(t); }
+    }
+
+    private static void lua(String function, Object... args) {
+        Object f = zombie.Lua.LuaManager.env.rawget(function);
+        if (f == null) { Log.say(function + " is not defined"); return; }
+        Object[] r = zombie.Lua.LuaManager.caller.pcall(zombie.Lua.LuaManager.thread, f, args);
+        if (r.length > 0 && Boolean.FALSE.equals(r[0])) Log.say(function + " failed: " + (r.length > 1 ? r[1] : "?"));
     }
 
     /**
@@ -319,6 +337,7 @@ public final class SceneDriver {
                 if (phase == Phase.WINDOW && action != null) {
                     try { action.frame(nowMs); } catch (Throwable t) { guard.fail(t); }
                 }
+                if (phase == Phase.SETTLE || phase == Phase.WINDOW) cycleStates(since);
                 fireQuitIfNeeded(nowMs);
                 return;
             }

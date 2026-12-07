@@ -50,8 +50,9 @@ public final class Settings {
 
     /** Switches whose stock value is true (they only add a PZ Butter deviation when false): forced off means true. */
     static final java.util.Set<String> STOCK_ON = keysWhere(Keys.Key::stockOn);
-    /** Keys that stay off whatever the file says: zbScanCache, a cache hit crashes the boot (a ZombieBuddy defect, Plan 30 findings 3). Delete when ZombieBuddy is fixed. */
-    static final java.util.Set<String> KNOWN_UNSAFE = java.util.Set.of("zbScanCache");
+    /** Keys that stay off whatever the file says: zbScanCache, a cache hit crashes the boot (a ZombieBuddy defect, Plan 30 findings 3),
+     *  delete when ZombieBuddy is fixed. hordeBatch, the batched draws stretch zombie limbs across the screen (C-197, watched 2026-12-07). */
+    static final java.util.Set<String> KNOWN_UNSAFE = java.util.Set.of("zbScanCache", "hordeBatch");
 
     private Settings() {}
 
@@ -288,8 +289,12 @@ public final class Settings {
         catch (Throwable t) { return false; }
     }
 
+    /** Bisecting only (C-199): -Dpzbutter.devOff=key1,key2 switches single features off, parts and fixes included. */
+    private static final java.util.Set<String> DEV_OFF =
+        java.util.Set.of(System.getProperty("pzbutter.devOff", "").split(","));
+
     public static boolean flag(String key) {
-        if (!enabled || KNOWN_UNSAFE.contains(key)) return false;
+        if (!enabled || KNOWN_UNSAFE.contains(key) || DEV_OFF.contains(key)) return false;
         Gate g = gate(key);   // side tags live in Side.SERVER / Side.BOTH
         if (g == Gate.OFF) return false;
         if (REVISION_GATED.contains(key) && !revisionVerified()) return false;

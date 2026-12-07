@@ -593,6 +593,8 @@ devActionEvalCheck DEV DEV
 animatorParallel ENTITIES TRADEOFF needs=actionEvalParallel unit=characters role=part
 windGate BOOT SPEEDUP unit=cutaway role=part
 devWind DEV DEV
+devViewpoint DEV DEV
+devStates DEV DEV
 devTeleport DEV DEV
 modInfoPrefetch BOOT SPEEDUP unit=loadparallel role=part
 roomSquareIndex BOOT SPEEDUP unit=loadcache role=part
@@ -1214,6 +1216,8 @@ vehicleZoneKey SERVER SPEEDUP
         r.key("animatorParallel", FLAG, "false", CLIENT, false, "animatorParallel: with actionEvalParallel, the animation state machine of each queued zombie (AdvancedAnimator update) runs on the frame workers after every zombie's state change; the animation events it fires are recorded and replayed on the game thread in queue order before the zombie's events are cleared. The two callbacks the vanilla zombie animation sets read that are not plain reads (bHasTarget, shouldSprint) are read on the game thread first. A zombie being grabbed or grabbing keeps the game thread. A task that fails skips that zombie's last piece (as an exception would in stock); five failures switch the key off. Not exact: the animator of a queued zombie runs after the whole loop, not at its place in it. Single player only.");
         r.key("windGate", FLAG, "false", CLIENT, false, "windGate: while the wind is calm, plants and bushes whose sway is at rest are drawn into the chunk textures instead of every frame; the first sway puts them back per frame. Trees are not affected (see treesInChunkTexture).");
         r.key("devWind", TEXT, "off", CLIENT, false, "devWind: wind applied once at settle start (off = nothing; calm = wind intensity 0 held by the admin override; windy = intensity 0.5) (needs devScene).");
+        r.key("devViewpoint", FLAG, "false", CLIENT, false, "devViewpoint: switches into Viewpoint's first-person view at settle start (needs devScene and the Viewpoint mod).");
+        r.key("devStates", FLAG, "false", CLIENT, false, "devStates: swaps hunger, thirst, stress, wetness and other character stats between low and high every 2 s (needs devScene).");
         r.key("devTeleport", TEXT, "off", CLIENT, false, "devTeleport: the player is moved once at settle start to x,y,z world coordinates (off = nothing; for example 10600,9400,0) (needs devScene).");
         r.key("modInfoPrefetch", FLAG, "false", CLIENT, false, "modInfoPrefetch: at boot, every mod folder's mod.info and folder paths are read on background threads before the game asks for them one by one; the first few are checked against the game's own result.");
         r.key("roomSquareIndex", FLAG, "false", BOTH, false, "roomSquareIndex: a room answers \"is this square already mine\" from a hash instead of a scan of all its squares, so loading chunks of large buildings stays linear; checked against the scan.");
