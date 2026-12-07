@@ -186,21 +186,11 @@ Fixes for other mods that are still separate mods ship in the same Workshop item
 | Fix mod | Target | Needs Butter Smooth Frames | What it does |
 |---|---|---|---|
 
-`mod/UNSHIPPED` lists fix mods that are kept in the repository but not packed or installed: `PZButter_DamnSpawns` (damnlib's licence forbids redistributing a modified copy), `PZButter_ProjectALifeNPCs` (shelved; the target is unverified), `PZButter_HybridCombatOverhaul` (shelved) and, for 1.0, every fix mod marked "paused: no measured gain" (see the status list under 'Mods that get optimizations').
+`mod/UNSHIPPED` lists fix mods that are kept in the repository but not packed or installed: `PZButter_DamnSpawns` (damnlib's licence forbids redistributing a modified copy) and, for 1.0, every fix mod marked "paused: no measured gain" (see the status list under 'Mods that get optimizations').
 
-## Recommended JVM flags (optional)
+## JVM flags (optional)
 
-**Recommended:** `-XX:-UseZGC -XX:+UseG1GC -XX:MaxGCPauseMillis=5` (G1 with a 5 ms pause target instead of the bundled JRE's ZGC). In one session of 3 runs per arm (S6, 200 zombies, ZombieBuddy and Butter Smooth Frames only, 2026-11-05) it gave p99 17.0 ms against 20.4 ms, p50 9.6 against 10.8 ms and the 1 % low 51 against 40 fps, and the world loaded in 19 s against 34 s; boot was the same. The p99, p50 and load ranges did not overlap, and an earlier session pointed the same way.
-
-Measured and not recommended:
-
-| Flags | Against the stock ZGC collector |
-|---|---|
-| `-XX:+UseG1GC` (no pause target) | The world loads 17-23 s faster, but the game boots 11-19 s slower. |
-| `-XX:+UseShenandoahGC` | Worse in p50, p99, 1 % low and boot. |
-| `-Xmx4g` | Within noise. |
-
-Boot times on a machine that is already swapping vary by a minute or more, whatever the flags.
+**No flag is recommended yet.** An earlier collector comparison (G1 against the bundled ZGC, Shenandoah, a smaller heap) was measured natively on Build 42.21, before testing moved to Proton, so it is not quoted here. A Proton A/B on Build 42.22 will decide what, if anything, is recommended.
 
 **Let Butter write them (all off by default, need `jvmJson=true`, apply on the next launch):** `gcMode` (`stock`, `g1`, `auto`: G1 only at 4 logical cores or fewer) with `gcG1Tuned` and `gcPauseMs`; `jitSteady` (no speculative recompiles: `-XX:PerMethodTrapLimit=0 -XX:PerBytecodeTrapLimit=0 -XX:-UseTypeSpeculation`); `aotCache` (a Java AOT cache recorded on one launch and used on the next, with `aotNoIndy`, and `aotUnsigned` to start the game from a copy of its jar without the signature files, which lets the cache hold the game's own classes (the JVM never caches a signed jar's); it replaces the stock `.` classpath with the game jar and stays off when the game folder holds loose class files; the worker preload keeps running and checks every class it rewrites). `jitMode` (`tiered`, `c1play`, `c2idle`, `auto`) acts at world start and does not touch the file. A flag you already set yourself wins and Butter adds nothing for it. Before writing, Butter starts the game's own Java once with the new flags as a dry run and drops any edit the JVM refuses; the launcher JSON that last started the game is kept as `ProjectZomboid64.json.pzbutter.good` (the very first original as `.pzbutter.bak`), so if the game ever fails to start after you turned one of these on, copy the `.good` file back over `ProjectZomboid64.json`. Turn a key off and the next launch puts your file back. These cover what PZ Optimization's launcher-flag options inspire.
 
