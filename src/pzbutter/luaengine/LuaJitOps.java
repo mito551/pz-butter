@@ -77,13 +77,14 @@ final class LuaJitOps {
 
     /** The rewritten KahluaThread's public bridges and its private meta_ops table, bound once (static final: C2 folds them). A failure here switches the JIT off through the guard. */
     static final class B {
-        static final MethodHandle BIN_META, MATH;
+        static final MethodHandle BIN_META, COMP_META, MATH;
         static final String[] META_OPS;
         static {
             try {
                 MethodHandles.Lookup pub = MethodHandles.publicLookup();
                 Class<?> vm = KahluaThread.class;
                 BIN_META = pub.findStatic(vm, "pzb$getBinMetaOp", MethodType.methodType(Object.class, KahluaThread.class, Object.class, Object.class, String.class));
+                COMP_META = pub.findStatic(vm, "pzb$getCompMetaOp", MethodType.methodType(Object.class, KahluaThread.class, Object.class, Object.class, String.class));
                 MATH = pub.findStatic(vm, "pzb$primitiveMath", MethodType.methodType(Double.class, KahluaThread.class, Double.class, Double.class, int.class));
                 var f = vm.getDeclaredField("meta_ops");
                 f.setAccessible(true);
@@ -133,4 +134,51 @@ final class LuaJitOps {
     static void DIV(KahluaThread t, LuaCallFrame f, int pc, int a, int b, int c) { arith(t, f, pc, a, b, c, 15); }
     static void MOD(KahluaThread t, LuaCallFrame f, int pc, int a, int b, int c) { arith(t, f, pc, a, b, c, 16); }
     static void POW(KahluaThread t, LuaCallFrame f, int pc, int a, int b, int c) { arith(t, f, pc, a, b, c, 17); }
+
+    /** EQ, LT, LE: stock case 23-25, op = the opcode. True: skip the next instruction (the result equals (A == 0)). */
+    private static boolean compare(KahluaThread t, LuaCallFrame f, int pc, int a, int b, int c, int op) {
+        f.pc = pc + 1;
+        Prototype p = f.closure.prototype;
+        Object rb = rk(f, p, b), rc = rk(f, p, c);
+        boolean cond;
+        if (rb instanceof Double && rc instanceof Double) {
+            double x = KahluaUtil.fromDouble(rb), y = KahluaUtil.fromDouble(rc);
+            cond = op == 23 ? x == y : op == 24 ? x < y : x <= y;
+        } else if (rb instanceof String sb && rc instanceof String sc) {
+            if (op == 23) cond = rb.equals(rc);
+            else { int cmp = sb.compareTo(sc); cond = op == 24 ? cmp < 0 : cmp <= 0; }
+        } else if (rb == rc && op == 23) {
+            cond = true;
+        } else {
+            boolean swapped = false;
+            String name = B.META_OPS[op];
+            try {
+                Object mm = (Object) B.COMP_META.invokeExact(t, rb, rc, name);
+                if (mm == null && op == 25) {
+                    mm = (Object) B.COMP_META.invokeExact(t, rb, rc, "__lt");
+                    Object tmp = rb; rb = rc; rc = tmp;
+                    swapped = true;
+                }
+                if (mm == null && op == 23) {
+                    cond = se.krka.kahlua.stdlib.BaseLib.luaEquals(rb, rc);
+                } else {
+                    if (mm == null) {
+                        t.doStacktraceProper(f);
+                        KahluaUtil.fail(name + " not defined for operand");
+                    }
+                    cond = KahluaUtil.boolEval(t.call(mm, rb, rc, null));
+                }
+            } catch (RuntimeException | Error e) {
+                throw e;
+            } catch (Throwable e) {
+                throw new RuntimeException(e);
+            }
+            if (swapped) cond = !cond;
+        }
+        return cond == (a == 0);
+    }
+
+    static boolean EQ(KahluaThread t, LuaCallFrame f, int pc, int a, int b, int c) { return compare(t, f, pc, a, b, c, 23); }
+    static boolean LT(KahluaThread t, LuaCallFrame f, int pc, int a, int b, int c) { return compare(t, f, pc, a, b, c, 24); }
+    static boolean LE(KahluaThread t, LuaCallFrame f, int pc, int a, int b, int c) { return compare(t, f, pc, a, b, c, 25); }
 }
