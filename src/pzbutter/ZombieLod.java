@@ -119,14 +119,15 @@ final class ZombieLod {
     static void modelCost(long ns, boolean counted) { pricer.cost(ns, counted); }
 
     static boolean dynOn;
-    static int dynMin3d = 100, dynMinBlend = 4, dynUncappedFps;
+    static int dynMin3d = 100, dynMinBlend = 4;
+    private static final class Cfg { static final int UNCAPPED_FPS = Settings.num("zombieLodUncappedFps"); }
     static final Gov gov = new Gov();
     private static long lastDecideNs;
     /** Test seam: the budget in ms of the active cap (0 = none). */
     static java.util.function.DoubleSupplier budgetMs = () -> {
         int fps = PerformanceSettings.getLockFPS();
         boolean uncapped = PerformanceSettings.instance.isFramerateUncapped() || fps <= 0;
-        return uncapped ? (dynUncappedFps > 0 ? 1000.0 / dynUncappedFps : 0) : 1000.0 / fps;
+        return uncapped ? (Cfg.UNCAPPED_FPS > 0 ? 1000.0 / Cfg.UNCAPPED_FPS : 0) : 1000.0 / fps;
     };
 
     static void dynTick(double stepMs, long nowNs) {
@@ -163,7 +164,6 @@ final class ZombieLod {
         dynOn = Settings.enabled && Settings.flag("zombieLodDynamic");
         dynMin3d = 100;
         dynMinBlend = 4;
-        dynUncappedFps = Settings.num("zombieLodUncappedFps");
         gov.level = 1;
         pricedOn = dynOn && Settings.flag("zombieLodPriced");
         bandKey = dynOn ? Settings.num("zombieLodBand") : 0;

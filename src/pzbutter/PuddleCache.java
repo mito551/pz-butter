@@ -18,12 +18,11 @@ public final class PuddleCache {
     private PuddleCache() {}
 
     static volatile boolean on;
-    static int frames = 60;
+    private static final class Cfg { static final int FRAMES = Settings.num("puddleCacheFrames"); }
     private static volatile boolean broken;
 
     static void init() {
         on = Settings.flag("puddleCache");
-        frames = Settings.num("puddleCacheFrames");
     }
 
     // ---- pure ----
@@ -245,7 +244,7 @@ public final class PuddleCache {
      * A failure puts back what was appended, turns the cache off for the session and lets the stock loop run.
      */
     public static boolean render(ArrayList<?> chunks, int player, int maxZ) {
-        if (!on || broken || frames <= 1 || !FastTransform.applied.contains("puddleCache|zombie/iso/fboRenderChunk/FBORenderLevels")) return false;
+        if (!on || broken || Cfg.FRAMES <= 1 || !FastTransform.applied.contains("puddleCache|zombie/iso/fboRenderChunk/FBORenderLevels")) return false;
         Object rd = null;
         try {
             if (!ready) { bind(); if (!ready) { broken = true; return false; } }
@@ -372,7 +371,7 @@ public final class PuddleCache {
             fixed(b, i, (float[]) G_PDNE.get(g), (float[]) G_PDNW.get(g), (float[]) G_PDA.get(g), (float[]) G_PNON.get(g),
                 (float[]) G_X.get(g), (float[]) G_Y.get(g), (int[]) G_COLOR.get(g), (zombie.iso.IsoGridSquare) G_SQUARE.get(g));
         }
-        b.expiry = expiry(frame, frames, wx, wy, z);
+        b.expiry = expiry(frame, Cfg.FRAMES, wx, wy, z);
     }
 
     /** Square i of the batch: its arrays and tile, and the four vertices' fixed slots (0 to 3) in the block. */

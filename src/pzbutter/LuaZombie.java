@@ -16,8 +16,10 @@ public final class LuaZombie {
     public static volatile boolean on;
     private static int near = 12;
     private static long budgetNs = 2_000_000L, hotNs = 1_000_000_000L;
-    private static boolean learn = true;
-    private static String[] exempt = new String[0];
+    private static final class Cfg {
+        static final boolean LEARN = !"off".equalsIgnoreCase(Settings.text("luaZombieWriters"));
+        static final String[] EXEMPT = Arrays.stream(Settings.text("luaZombieExempt").split(",")).map(String::trim).filter(s -> !s.isEmpty()).toArray(String[]::new);
+    }
     /** Mod folders whose OnZombieUpdate handlers need every update (FullBookcases' handler, all of HopOverIt_ZombieTopple). */
     static final String[] KNOWN = {"FullBookcases", "HopOverIt_ZombieTopple"};
     static final int[] BASE_TICKS = {1, 6, 15};   // 60 Hz, 10 Hz, 4 Hz
@@ -30,8 +32,6 @@ public final class LuaZombie {
         budgetNs = 2000 * 1000L;
         hotNs = 1000 * 1_000_000L;
         share = Settings.flag("luaZombieCostShare");
-        learn = !"off".equalsIgnoreCase(Settings.text("luaZombieWriters"));
-        exempt = Arrays.stream(Settings.text("luaZombieExempt").split(",")).map(String::trim).filter(s -> !s.isEmpty()).toArray(String[]::new);
         reset();
     }
 
@@ -163,7 +163,7 @@ public final class LuaZombie {
         if (path == null) return false;
         path = path.replace('\\', '/');
         for (String k : KNOWN) if (path.contains("/" + k + "/")) return true;
-        for (String k : exempt) if (path.contains(k)) return true;
+        for (String k : Cfg.EXEMPT) if (path.contains(k)) return true;
         return false;
     }
 
@@ -182,7 +182,7 @@ public final class LuaZombie {
         if (!on || evTop == 0 || !evZ[evTop - 1] || args == null || args.length != 1 || !(args[0] instanceof zombie.characters.IsoZombie z) || Thread.currentThread() != main) return false;
         H h = handlers.get(fn);
         if (h == null) { h = new H(); h.id = nextId++; h.exempt = isExempt(fn); handlers.put(fn, h); }
-        if (h.exempt || (learn && h.hotUntilNs > frameNs)) return false;
+        if (h.exempt || (Cfg.LEARN && h.hotUntilNs > frameNs)) return false;
         float d = nearestPlayer(z);
         zombie.iso.IsoGridSquare sq = d <= near ? null : z.getCurrentSquare();
         int t = tier(d, sq != null && sq.IsOnScreen(), near);
@@ -193,7 +193,7 @@ public final class LuaZombie {
         int[] periods = share && h.periods != null ? h.periods : periodsNow;
         int q = updatePeriod(periods[t], every);
         if (!due(t, phase % q, frame, periods, every)) return true;
-        pendH = h; pendDepth = depth; pendZ = z; pendStart = System.nanoTime(); pendTier = t; pendSnap = learn ? snap(z) : 0;
+        pendH = h; pendDepth = depth; pendZ = z; pendStart = System.nanoTime(); pendTier = t; pendSnap = Cfg.LEARN ? snap(z) : 0;
         // The handler now runs once in q of the zombie's updates: it sees q updates' worth of game time, as stock's q calls would add up.
         // ponytail: the first call after a hot or exempt spell is scaled by q too, one over-long step per transition.
         if (gt != null && q > 1) { pendPom = gt.perObjectMultiplier; gt.perObjectMultiplier = scaled(pendPom, q); }
@@ -329,7 +329,7 @@ public final class LuaZombie {
         long ran = System.nanoTime() - pendStart;
         deferredNs += ran;
         h.windowNs += ran;
-        if (learn && pendZ instanceof zombie.characters.IsoZombie z && snap(z) != pendSnap) h.hotUntilNs = frameNs + hotNs;
+        if (Cfg.LEARN && pendZ instanceof zombie.characters.IsoZombie z && snap(z) != pendSnap) h.hotUntilNs = frameNs + hotNs;
         pendZ = null;
     }
 }
