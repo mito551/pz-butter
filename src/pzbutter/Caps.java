@@ -9,7 +9,7 @@ package pzbutter;
 final class Caps {
     static final Guard guard = new Guard("frame caps");
     static volatile boolean vrrCap, reflex, adaptive;
-    static volatile int reflexCapFps;
+    static final class Cfg { static final int REFLEX_CAP_FPS = Settings.num("reflexCapFps"); }
     static volatile int refreshHz;             // the window's monitor, read on the render thread
     static volatile int[] monitorRect;         // x, y, w, h of that monitor
 
@@ -18,7 +18,6 @@ final class Caps {
     static void init() {
         vrrCap = Settings.flag("vrrCap");
         reflex = Settings.flag("reflexSleep");
-        reflexCapFps = Settings.num("reflexCapFps");
         adaptive = Settings.flag("vsyncAdaptive");
         guard.on = vrrCap || reflex || adaptive;
     }

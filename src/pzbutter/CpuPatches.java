@@ -20,9 +20,13 @@ public final class CpuPatches {
 
     CpuPatches() {}
 
+    /** lowerCpuMode, read at init: mode() runs after every main, lighting and render pass. */
+    private static volatile int mode;
+
     @Guarded("guard")
     static void init() {
-        guard.on = Settings.num("lowerCpuMode") >= 1 && Settings.num("lowerCpuMode") <= 3;
+        mode = Settings.num("lowerCpuMode");
+        guard.on = mode >= 1 && mode <= 3;
     }
 
     public static java.util.function.BooleanSupplier PAUSED = () -> zombie.GameTime.isGamePaused();
@@ -36,13 +40,7 @@ public final class CpuPatches {
         }
     };
 
-    public static int mode() {
-        try {
-            return Settings.num("lowerCpuMode");
-        } catch (Throwable t) {
-            return 0;
-        }
-    }
+    public static int mode() { return mode; }
 
     private static long deepMs(int thread) {
         return thread == MAIN ? MAIN_DEEP_MS : thread == LIGHT ? LIGHT_DEEP_MS : RENDER_DEEP_MS;

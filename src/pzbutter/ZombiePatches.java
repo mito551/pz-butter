@@ -510,10 +510,10 @@ public final class ZombiePatches {
             if (AnimSkip.distGuard.on) {
                 float best = Nearness.distSq(z, false, localPlayers);
                 boolean found = best != Float.MAX_VALUE;
-                if (found) distantEvery = AnimSkip.distantCadence(best, AnimSkip.distTiles, AnimSkip.distEvery, AnimSkip.farTiles,
-                    AnimSkip.farEvery, AnimSkip.underLoadOn && Quality.underLoad());
+                if (found) distantEvery = AnimSkip.distantCadence(best, AnimSkip.Cfg.DIST_TILES, AnimSkip.Cfg.DIST_EVERY, AnimSkip.Cfg.FAR_TILES,
+                    AnimSkip.Cfg.FAR_EVERY, AnimSkip.underLoadOn && Quality.underLoad());
             }
-            int every = AnimSkip.every(AnimSkip.distGuard.on, AnimSkip.offGuard.on, distantEvery > 0, onScreen, localPlayers, distantEvery, AnimSkip.offEvery);
+            int every = AnimSkip.every(AnimSkip.distGuard.on, AnimSkip.offGuard.on, distantEvery > 0, onScreen, localPlayers, distantEvery, AnimSkip.Cfg.OFF_EVERY);
             if (every == 0) return false;
             if (AnimSkip.busy(stateBusy(z, AnimSkip.chasing && distantEvery > 0), hitTime(z), attachedItems(z), held(z), aimedAt(z), modelFrames(z), every)) return false;
             int id = System.identityHashCode(z) & 0x7fffffff;

@@ -16,8 +16,9 @@ final class GridGate {
     private GridGate() {}
 
     static final int PLAYERS = 4;
-    static int interval;
-    static int roofFrames;
+    private static final class Cfg {
+        static final int INTERVAL = Settings.num("gridStackInterval"), ROOF_FRAMES = Settings.num("roofHideDebounceFrames");
+    }
 
     // per-player state for the scan gate
     private static final boolean[] seen = new boolean[PLAYERS];
@@ -34,11 +35,9 @@ final class GridGate {
     private static boolean spatialOn;
 
     static void init() {
-        interval = Settings.num("gridStackInterval");
-        roofFrames = Settings.num("roofHideDebounceFrames");
         spatialOn = Settings.flag("roofHideSpatial");
-        WorldPatches.gridGuard.on = Settings.enabled && interval > 0;
-        WorldPatches.roofGuard.on = Settings.enabled && roofFrames > 0;
+        WorldPatches.gridGuard.on = Settings.enabled && Settings.num("gridStackInterval") > 0;
+        WorldPatches.roofGuard.on = Settings.enabled && Settings.num("roofHideDebounceFrames") > 0;
     }
 
     /** True when the scan must run for this player now; records the run. Runs every frame when interval is 0 or less. */
@@ -99,7 +98,7 @@ final class GridGate {
         IsoPlayer pl = p < IsoPlayer.players.length ? IsoPlayer.players[p] : null;
         boolean forced = pl != null && (pl.dirtyRecalcGridStack || pl.isAiming() || pl.isClimbing());
         int facing = pl == null ? 0 : Math.round(pl.getDirectionAngle() / 45f);
-        return skipping[p] = !shouldRun(p, frame, sq.getX(), sq.getY(), sq.getZ(), facing, forced, interval);
+        return skipping[p] = !shouldRun(p, frame, sq.getX(), sq.getY(), sq.getZ(), facing, forced, Cfg.INTERVAL);
     }
 
     /** The standing decision for the player being rendered. */
@@ -114,9 +113,9 @@ final class GridGate {
         int p = IsoCamera.frameState.playerIndex;
         if (cell == null || p < 0 || p >= PLAYERS) return;
         boolean raw = cell.occludedByOrphanStructureFlag;
-        if (roofFrames <= 0) { held[p] = raw; pending[p] = false; return; }
+        if (Cfg.ROOF_FRAMES <= 0) { held[p] = raw; pending[p] = false; return; }
         IsoPlayer pl = p < IsoPlayer.players.length ? IsoPlayer.players[p] : null;
-        cell.occludedByOrphanStructureFlag = debounce(p, raw, frame, roofFrames,
+        cell.occludedByOrphanStructureFlag = debounce(p, raw, frame, Cfg.ROOF_FRAMES,
             pl == null ? 0f : pl.getX(), pl == null ? 0f : pl.getY(), spatialOn && pl != null);
     }
 

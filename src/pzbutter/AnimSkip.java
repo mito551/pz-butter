@@ -32,25 +32,21 @@ public final class AnimSkip {
     /** Updates the hook was asked about, eligible or not: zero in the minute line means the hook never ran. */
     public static volatile long asked;
 
-    /** Cadence default / parsed values. */
-    public static volatile int distTiles = 50;
-    public static volatile int distEvery = 4;
-    public static volatile int offEvery = 8;
+    /** Read once, at the first use after init() has armed the guards: static finals the JIT folds. */
+    public static final class Cfg {
+        public static final int DIST_TILES = Settings.num("zombieAnimDistantTiles"), DIST_EVERY = Settings.num("zombieAnimDistantEvery"),
+            FAR_TILES = Settings.num("zombieAnimDistantFarTiles"), FAR_EVERY = Settings.num("zombieAnimDistantFarEvery"),
+            OFF_EVERY = Settings.num("zombieBoneSkipOffscreenEvery");
+    }
 
-    /** zombieAnimDistantFarTiles (0 = no second tier) and its cadence; the two other U2 switches. */
-    public static volatile int farTiles, farEvery = 8;
+    /** The two other U2 switches. */
     public static volatile boolean underLoadOn, chasing;
 
     public static void init() {
         distGuard.arm();
-        distTiles = Settings.num("zombieAnimDistantTiles");
-        distEvery = Settings.num("zombieAnimDistantEvery");
-        farTiles = Settings.num("zombieAnimDistantFarTiles");
-        farEvery = Settings.num("zombieAnimDistantFarEvery");
         underLoadOn = Settings.flag("zombieAnimDistantUnderLoad");
         chasing = Settings.flag("zombieAnimDistantChasing");
         offGuard.arm();
-        offEvery = Settings.num("zombieBoneSkipOffscreenEvery");
     }
 
     /** True when this update skips the matrix fill. Never true when every < 2. tick counts this zombie's own updates. */

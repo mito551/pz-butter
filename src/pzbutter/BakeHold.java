@@ -284,16 +284,24 @@ final class BakeHold {
     static final int PLAYERS = 4;
 
     // numbers (Settings clamps)
-    static int frameBudget = 8, rebakeBudget = 4, rebakeMaxFrames = 3, lightBudget = 8, lightMaxFrames = 30, lightMs = 250;
-    static int strongDelta = 6, strongBudget = 8, strongFrameMs = 9, globalPct = 2, bloodMs = 250;
+    static int frameBudget = 8, rebakeBudget = 4;
+    static int strongDelta = 6, bloodMs = 250;
+    /** Read once, at the first baked frame after init(): static finals the JIT folds. */
+    private static final class Cfg {
+        static final int REBAKE_MAX_FRAMES = Settings.num("rebakeMaxFrames"), LIGHT_BUDGET = Settings.num("lightingRebakeBudget"),
+            LIGHT_MAX_FRAMES = Settings.num("lightingRebakeMaxFrames"), LIGHT_MS = Settings.num("lightingRebakeMs"),
+            STRONG_BUDGET = Settings.num("lightingStrongBudget"), STRONG_FRAME_MS = Settings.num("lightingStrongFrameMs"),
+            GLOBAL_PCT = Settings.num("lightingGlobalDeltaPct"), ARRIVAL_QUOTA = Settings.num("bakeArrivalQuota"),
+            DEADLINE_PCT = Settings.num("bakeDeadlinePct");
+    }
     static boolean adaptiveOn, occlusionGranted;
-    static int arrivalQuota, arrivalMaxFrames = 8, deadlinePct, budgetUs = 2000;
+    static int arrivalMaxFrames = 8, budgetUs = 2000;
     static boolean pricedOn;
     /** Set by the renderOneLevel entry: arrivals are held only once the hook that leaves them out has run. */
     static boolean arrivalHookSeen;
     private static final int[] lastFloor = new int[PLAYERS];
 
-    private static final Budget[] budgets = new Budget[PLAYERS];
+    static final Budget[] budgets = new Budget[PLAYERS];   // package: tests set a frame's caps
     private static final int[] adaptiveTotal = new int[PLAYERS], adaptiveCalm = new int[PLAYERS];
     private static int budgetFloor = 2;
     private static final long[] globalFrame = new long[PLAYERS];   // the frame in which the plan found a global light move
@@ -305,21 +313,12 @@ final class BakeHold {
     static void init() {
         frameBudget = Settings.num("bakeFrameBudget");
         rebakeBudget = Settings.num("rebakeBudget");
-        rebakeMaxFrames = Settings.num("rebakeMaxFrames");
-        lightBudget = Settings.num("lightingRebakeBudget");
-        lightMaxFrames = Settings.num("lightingRebakeMaxFrames");
-        lightMs = Settings.num("lightingRebakeMs");
         strongDelta = Settings.num("lightingStrongDelta");
-        strongBudget = Settings.num("lightingStrongBudget");
-        strongFrameMs = Settings.num("lightingStrongFrameMs");
-        globalPct = Settings.num("lightingGlobalDeltaPct");
         bloodMs = Settings.num("bloodRebakeCoalesceMs");
         adaptiveOn = Settings.flag("bakeBudgetAdaptive");
         budgetFloor = 2;
         occlusionGranted = Settings.flag("occlusionGrantedOnly");
-        arrivalQuota = Settings.num("bakeArrivalQuota");
         arrivalMaxFrames = 8;
-        deadlinePct = Settings.num("bakeDeadlinePct");
         budgetUs = 2000;
         BakePrice.reset();
         java.util.Arrays.fill(lastFloor, Integer.MIN_VALUE);
@@ -588,7 +587,7 @@ final class BakeHold {
         int n = 0, onScreen = 0, lightPairs = 0, deltaPairs = 0;
         double deltaSum = 0;
         int floor = PZMath.fastfloor(fs.camCharacterZ);
-        boolean burst = newFloor(lastFloor, p, floor), holdArrivals = arrivalQuota > 0 && arrivalHookSeen;
+        boolean burst = newFloor(lastFloor, p, floor), holdArrivals = Cfg.ARRIVAL_QUOTA > 0 && arrivalHookSeen;
         for (int i = 0; i < chunks.size(); i++) {
             IsoChunk c = (IsoChunk) chunks.get(i);
             FBORenderLevels levels = c.getRenderLevels(p);
@@ -610,7 +609,7 @@ final class BakeHold {
                     else if (st.light != null) {
                         snapshot(c, levels, lvl, p, cur);
                         if (maxDelta(st.light, cur, SNAP) >= strongDelta) cls = STRONG;
-                        if (globalPct > 0) { deltaSum += meanDelta(st.light, cur, SNAP); deltaPairs++; }
+                        if (Cfg.GLOBAL_PCT > 0) { deltaSum += meanDelta(st.light, cur, SNAP); deltaPairs++; }
                     }
                 }
                 // the new floor's levels all arrive in the frame the floor changes
@@ -627,7 +626,7 @@ final class BakeHold {
                 n++;
             }
         }
-        if (globalMove(lightPairs, onScreen, deltaPairs == 0 ? 0 : deltaSum / deltaPairs, globalPct)) {
+        if (globalMove(lightPairs, onScreen, deltaPairs == 0 ? 0 : deltaSum / deltaPairs, Cfg.GLOBAL_PCT)) {
             globalFrame[p] = frame;
             for (int i = 0; i < n; i++) if (pCls[i] == STRONG) pCls[i] = LIGHT;
         }
@@ -637,8 +636,8 @@ final class BakeHold {
         else b.total = adaptiveTotal[p] = adaptive(adaptiveTotal[p], frameBudget, budgetFloor, GpuTimer.loadMs(FrameClock.stepMs), capMs(), adaptiveCalm, p);
         b.rebake = rebakeBudget;
         if (idleBoostOn) applyBoost(b, now, frame);
-        if (deadlinePct > 0 && lateUpdate((System.nanoTime() - FrameClock.frameStartNs) / 1e6, capMs(), deadlinePct)) b.total = 0;
-        b.arrival = arrivalQuota;
+        if (Cfg.DEADLINE_PCT > 0 && lateUpdate((System.nanoTime() - FrameClock.frameStartNs) / 1e6, capMs(), Cfg.DEADLINE_PCT)) b.total = 0;
+        b.arrival = Cfg.ARRIVAL_QUOTA;
         b.arrivalMaxFrames = arrivalMaxFrames;
         b.us = 0;
         if (pricedOn) {
@@ -650,11 +649,11 @@ final class BakeHold {
                 b.total = 1 << 20;
             }
         }
-        b.strong = strongCap(strongBudget, FrameClock.stepMs, strongFrameMs);
-        b.light = lightBudget;
-        b.rebakeMaxFrames = rebakeMaxFrames;
-        b.lightMaxFrames = lightMaxFrames;
-        b.lightMs = lightMs;
+        b.strong = strongCap(Cfg.STRONG_BUDGET, FrameClock.stepMs, Cfg.STRONG_FRAME_MS);
+        b.light = Cfg.LIGHT_BUDGET;
+        b.rebakeMaxFrames = Cfg.REBAKE_MAX_FRAMES;
+        b.lightMaxFrames = Cfg.LIGHT_MAX_FRAMES;
+        b.lightMs = Cfg.LIGHT_MS;
         b.bloodMs = bloodMs;
         BakeHold.plan(n, pCls, pDist, pHeld, pSince, pLast, now, b, pGrant);
         for (int i = 0; i < n; i++) {

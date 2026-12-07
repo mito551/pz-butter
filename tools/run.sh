@@ -64,11 +64,12 @@ if [[ "$LIST" != "bare" && "$LIST" != "full" && "$LIST" != "save" ]]; then echo 
 case "$FPS" in uncapped|vsync) ;; *[!0-9]*|"") echo "--fps must be uncapped, vsync or a number"; exit 2 ;; *) ;; esac
 
 case "$FPS" in
-    uncapped) FPS_EDITS="uncappedFPS=true vsync=false" ;;
+    # The game's loadOptions turns uncappedFPS=true into a 60 fps cap, so "uncapped" is its highest cap, 244.
+    uncapped) FPS_EDITS="frameRate=244 uncappedFPS=false vsync=false" ;;
     vsync) FPS_EDITS="uncappedFPS=false vsync=true" ;;
     *) FPS_EDITS="frameRate=$FPS uncappedFPS=false vsync=false" ;;
 esac
-FPS_EDITS="$FPS_EDITS $INI_EDITS"
+FPS_EDITS="$FPS_EDITS${INI_EDITS:+ $INI_EDITS}"
 echo "[fps] options.ini: $FPS_EDITS"
 
 # scene presets

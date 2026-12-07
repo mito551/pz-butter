@@ -301,7 +301,7 @@ public final class DeliveryPatches {
             if (timeRightPressed == null) { AimHold.guard.on = false; return stock; }
             boolean[] b = zombie.input.Mouse.buttonDownStates, ui = zombie.input.Mouse.uiCaptured;
             return AimHold.delayed(ui != null && ui.length > 1 && ui[1], b != null && b.length > 1 && b[1],
-                (float) timeRightPressed.get(), AimHold.holdMs);
+                (float) timeRightPressed.get(), AimHold.Cfg.HOLD_MS);
         } catch (Throwable t) { AimHold.guard.fail(t); return stock; }
     }
 
@@ -428,7 +428,7 @@ public final class DeliveryPatches {
         bindCaps();
         if (lockFpsField == null || uncappedField == null || vsyncField == null) { Caps.guard.on = false; return 0; }
         return Caps.capFor((int) lockFpsField.get(), (boolean) uncappedField.get(), Caps.refreshHz,
-            Caps.vrrCap && Boolean.TRUE.equals(Vrr.active()), (boolean) vsyncField.get(), Caps.reflex, Caps.reflexCapFps);
+            Caps.vrrCap && Boolean.TRUE.equals(Vrr.active()), (boolean) vsyncField.get(), Caps.reflex, Caps.Cfg.REFLEX_CAP_FPS);
     }
 
     /** PerformanceSettings.getLockFPS exit: the cap the game runs at. */

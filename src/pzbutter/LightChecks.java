@@ -23,8 +23,9 @@ final class LightChecks {
     /** Every dirty flag except the lighting one (DIRTY_LIGHTING = 32). */
     static final long NON_LIGHT = ~FBORenderChunk.DIRTY_LIGHTING;
 
-    static int switchTtl;
-    static int lightingFps;
+    static final class Cfg {
+        static final int SWITCH_TTL = Settings.num("lightSwitchCheckFrames"), LIGHTING_FPS = Settings.num("lightingFps");
+    }
 
     // private game members, read through handles (null when a member is missing: stock runs)
     private static VarHandle perPlayer, onScreenChunks;
@@ -33,10 +34,8 @@ final class LightChecks {
     static void init() {
         WorldPatches.occlusionGuard.arm();
         WorldPatches.infoGuard.arm();
-        switchTtl = Settings.num("lightSwitchCheckFrames");
-        WorldPatches.switchGuard.on = Settings.enabled && switchTtl > 0;
-        lightingFps = Settings.num("lightingFps");
-        WorldPatches.fpsGuard.on = Settings.enabled && lightingFps > 0;
+        WorldPatches.switchGuard.on = Settings.enabled && Settings.num("lightSwitchCheckFrames") > 0;
+        WorldPatches.fpsGuard.on = Settings.enabled && Settings.num("lightingFps") > 0;
         LightQueue.init();
         LightRead.guard.arm();
         LightRead.check = Settings.flag("devLightingReadCheck");
@@ -188,7 +187,7 @@ final class LightChecks {
 
     /** IngameState.enter exit: sets the lighting thread's rate on every world start (the game clamps it to 1..120). */
     static void applyLightingFps() {
-        if (!applyFps(lightingFps)) return;
-        PerformanceSettings.instance.setLightingFPS(lightingFps);
+        if (!applyFps(Cfg.LIGHTING_FPS)) return;
+        PerformanceSettings.instance.setLightingFPS(Cfg.LIGHTING_FPS);
     }
 }

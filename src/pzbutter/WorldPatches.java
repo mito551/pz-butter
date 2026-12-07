@@ -50,7 +50,7 @@ public final class WorldPatches {
     /** IsoLightSwitch.hasElectricityAround entry: a fresh stored answer, or null (stock runs). */
     public static Boolean onSwitchEnter(Object sw) {
         if (!switchGuard.on || !FrameClock.on) return null;
-        try { return LightChecks.switchMemo(sw, FrameClock.frameNo, LightChecks.switchTtl); }
+        try { return LightChecks.switchMemo(sw, FrameClock.frameNo, LightChecks.Cfg.SWITCH_TTL); }
         catch (Throwable t) { switchGuard.fail(t); return null; }
     }
 
