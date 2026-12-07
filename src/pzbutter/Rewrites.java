@@ -181,6 +181,8 @@ final class Rewrites {
         ALL.add(new R("luaErrorThrottle", LuaErrorThrottle.THREAD, false, LuaErrorThrottle::rewriteThread));
         ALL.add(new R("devLuaOpCensus", LuaErrorThrottle.THREAD, false, LuaOpCensus::rewrite));
         ALL.add(new R("luaSuperOps", LuaErrorThrottle.THREAD, false, LuaSuperOps::rewrite));
+        ALL.add(new R("luaJit", LuaJitRewrite.PROTO, true, LuaJitRewrite::prototype));
+        ALL.add(new R("luaJit", LuaErrorThrottle.THREAD, false, LuaJitRewrite::thread));
         ALL.add(new R("scriptParserParallel", ScriptPrep.MANAGER, false, ScriptPrep::rewrite));
         ALL.add(new R("lazyPose", LazyPose.TRACK, true, LazyPose::rewrite));
         ALL.add(new R("shadowPrep", "zombie/characters/IsoGameCharacter", false, ShadowPrep::rewrite));
