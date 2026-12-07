@@ -36,17 +36,18 @@ public final class LuaSuperOpsBench {
     }
 
     public static void main(String[] a) throws Exception {
-        String arm = a[0], workload = a[1];
+        String arm = a[0], label = arm, workload = a[1];
         int warm = a.length > 2 ? Integer.parseInt(a[2]) : 20, rounds = a.length > 3 ? Integer.parseInt(a[3]) : 9, n = a.length > 4 ? Integer.parseInt(a[4]) : 20_000;
-        if (arm.startsWith("x:")) { System.setProperty("pzb.chain", arm.substring(2)); arm = "woven"; }
-        boolean jit = arm.startsWith("jit"), fused = arm.equals("fused") || arm.equals("jit+fused");
+        boolean xf = arm.startsWith("xf:");   // like x:, but the code is fused too (xf:so is stock plus fused pairs, no gate or throttle)
+        if (arm.startsWith("x:") || xf) { System.setProperty("pzb.chain", arm.substring(xf ? 3 : 2)); arm = "woven"; }
+        boolean jit = arm.startsWith("jit"), fused = xf || arm.equals("fused") || arm.equals("jit+fused");
         System.setProperty("pzb.jit", String.valueOf(jit));
         Woven w = new Woven(!arm.equals("stock"), jit, fused);
         long[] r = (long[]) w.loadClass("pzbutter.LuaSuperOpsBenchRun").getMethod("run", String.class, int.class, int.class, int.class, int.class)
             .invoke(null, workload, fused ? LuaSuperOps.ALL : 0, warm * 1000, rounds, n);
         long[] ns = Arrays.copyOf(r, rounds);
         Arrays.sort(ns);
-        System.out.printf("%s %s median_ms %.2f rounds_ms %s result %d%n", arm, workload, ns[rounds / 2] / 1e6,
+        System.out.printf("%s %s median_ms %.2f rounds_ms %s result %d%n", label, workload, ns[rounds / 2] / 1e6,
             Arrays.stream(Arrays.copyOf(r, rounds)).mapToObj(x -> String.format("%.1f", x / 1e6)).toList(), r[rounds]);
     }
 }
