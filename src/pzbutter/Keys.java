@@ -588,7 +588,7 @@ separateParallel ENTITIES TRADEOFF unit=entity role=part
 devSepCheck DEV DEV
 postupdateParallel ENTITIES SPEEDUP unit=entity role=part
 devPostupdateCheck DEV DEV
-actionEvalParallel ENTITIES TRADEOFF unit=entity role=part
+actionEvalParallel ENTITIES TRADEOFF unit=entity role=option
 devActionEvalCheck DEV DEV
 animatorParallel ENTITIES TRADEOFF needs=actionEvalParallel unit=characters role=part
 windGate BOOT SPEEDUP unit=cutaway role=part
