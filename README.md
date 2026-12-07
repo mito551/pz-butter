@@ -17,7 +17,7 @@ Two groups of mods are listed below: [mods that inspire Butter Smooth Frames](#m
 | Boot | seconds to main menu | TBD | TBD | TBD |
 | Load | seconds to playable | TBD | TBD | TBD |
 
-<sub>Test machine: Intel Core i7-8700K (6 cores, 12 threads) at 3.7 GHz, NVIDIA GeForce RTX 3080, 16 GB RAM, Fedora Linux, Project Zomboid Build 42.21, vanilla game with no other mods. Three runs per setting, median shown.</sub>
+<sub>Test machine: Intel Core i7-8700K (6 cores, 12 threads) at 3.7 GHz, NVIDIA GeForce RTX 3080, 16 GB RAM, Fedora Linux, Project Zomboid Build 42.22 run through Proton, vanilla game with no other mods. Three runs per setting, median shown.</sub>
 
 ## What it covers
 
