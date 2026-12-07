@@ -10,7 +10,7 @@ import java.util.Properties;
 
 /** Zomboid/PZButter.properties. Read once at mod load; any failure leaves every feature off. */
 public final class Settings {
-    static final String VERSION = "0.2";
+    static final String VERSION = "1.0";
 
     static final String DEFAULTS = Keys.template();
 

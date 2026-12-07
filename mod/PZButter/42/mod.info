@@ -1,7 +1,7 @@
 id=PZButter
 name=Butter Smooth Frames
 description=Smoother frames for Build 42. Most features are on by default; switch groups and options in Options > Mods or Zomboid/PZButter.properties.
-modversion=0.2
+modversion=1.0
 versionMin=42.21
 require=\ZombieBuddy
 javaJarFile=media/java/common/PZButter.jar
