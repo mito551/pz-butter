@@ -301,7 +301,7 @@ final class BakeHold {
     static boolean arrivalHookSeen;
     private static final int[] lastFloor = new int[PLAYERS];
 
-    private static final Budget[] budgets = new Budget[PLAYERS];
+    static final Budget[] budgets = new Budget[PLAYERS];   // package: tests set a frame's caps
     private static final int[] adaptiveTotal = new int[PLAYERS], adaptiveCalm = new int[PLAYERS];
     private static int budgetFloor = 2;
     private static final long[] globalFrame = new long[PLAYERS];   // the frame in which the plan found a global light move

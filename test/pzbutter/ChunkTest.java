@@ -904,6 +904,7 @@ final class ChunkTest {
             la.clearDirty(0, 1f); lb.clearDirty(0, 1f);                                  // (stock's endRenderChunkLevel does this after a bake)
             // frame 2, 16 ms later: the plan sees both clean, then the light of one square in each moves a lot (dirt after the plan)
             BakeHold.planChunks(ab, 0, 1f, 2, 10_016);
+            BakeHold.budgets[0].strong = BakeHold.budgets[0].leftStrong = 1;   // the cap under test; a final in game
             a.squares[0][5].getLightInfo(0).r = 0.5f + 40 / 255f;
             b.squares[0][9].getLightInfo(0).g = 0.5f + 40 / 255f;
             la.invalidateLevel(0, 32); lb.invalidateLevel(0, 32);
