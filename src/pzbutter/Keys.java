@@ -125,6 +125,7 @@ quietLog ENGINE TRADEOFF unit=logs role=part
 errorBoxOff LUA TRADEOFF unit=logs role=option
 luaErrorThrottle LUA TRADEOFF unit=logs role=part
 luaSuperOps LUA SPEEDUP unit=luaengine role=part
+luaJit LUA SPEEDUP unit=luaengine role=part
 luaSuperOpsPairs LUA SPEEDUP needs=luaSuperOps unit=luaengine role=param
 mapObjectsFast BOOT SPEEDUP unit=parsers role=part
 hotsaveWarmup WORLD SPEEDUP unit=streaming role=part
@@ -746,6 +747,7 @@ vehicleZoneKey SERVER SPEEDUP
         r.key("errorBoxOff", FLAG, "false", CLIENT, false, "errorBoxOff: the red on-screen ERROR counter box is not drawn; errors still go to the log.");
         r.key("luaErrorThrottle", FLAG, "false", CLIENT, false, "luaErrorThrottle: changes the log. An error from the same Lua instruction is formatted and printed the first 3 times, then counted with one line every 100; the in-game error counter, popup and error list still get every one. Off in debug mode.");
         r.key("luaSuperOps", FLAG, "false", CLIENT, false, "luaSuperOps: the Lua interpreter runs the 14 most frequent instruction pairs (from the devLuaOpCensus count) as one step, which skips one instruction dispatch per pair; results, errors and error lines are the game's. Debug mode and luaLoadPrefilter tracing take the stock path. Off while devLuaOpCensus counts. Off by default.");
+        r.key("luaJit", FLAG, "false", CLIENT, false, "luaJit: Lua functions the interpreter has entered 1,000 times are compiled to Java bytecode on a background thread; results, errors, error lines and coroutines stay the game's. Debug mode and luaLoadPrefilter tracing take the interpreter. Off while devLuaOpCensus counts. Off by default.");
         r.key("luaSuperOpsPairs", TEXT, "all", CLIENT, false, "luaSuperOpsPairs: with luaSuperOps, the pairs to fuse: all, or a comma list of names such as GETTABLE_TEST,TEST_JMP (for bisecting). Unknown names are ignored with one log line.");
         r.key("mapObjectsFast", FLAG, "false", CLIENT, false, "mapObjectsFast: a joining square with no object whose sprite name has an OnNewWithSprite or OnLoadWithSprite callback skips the game's walk over its objects.");
         r.key("hotsaveWarmup", FLAG, "false", CLIENT, false, "hotsaveWarmup: single player; right after the world loads, the map metadata, zone and animal zone serialisers run three times into a throwaway buffer, so the first hot save of the session does not run them cold.");
