@@ -185,7 +185,7 @@ public final class ZoomRetain {
                 int p = zombie.iso.IsoCamera.frameState.playerIndex;
                 if (p >= 0 && p < state.length && has(state[p].pending, c, level)) {
                     var l = c.getRenderLevels(p);
-                    if (!has(state[p].allowed, c, level) && !l.isDirty(level, BakeMisc.URGENT, zoom)) return false;
+                    if (!has(state[p].allowed, c, level) && !l.isDirty(level, BakeMisc.URGENT, zoom) && BakeHold.preamble(m, l, level, zoom)) return false;   // stock's preamble: end follows (C-183)
                     clear(state[p].pending, c, level); clear(state[p].allowed, c, level);
                 }
             }

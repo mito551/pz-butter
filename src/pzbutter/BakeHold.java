@@ -679,6 +679,22 @@ final class BakeHold {
         return gate(mgr, chunk, level, zoom, IsoCamera.frameState.playerIndex, FrameClock.frameNo, nowMs());
     }
 
+    /**
+     * A level that answers "not this frame" without running stock's beginRenderChunkLevel still gets endRenderChunkLevel from renderOneLevel, which reads
+     * the manager's renderChunk, xoff and yoff: run stock's preamble (offsets 0-116) here. False when the level has no texture to show (missing, or made
+     * just now): the caller lets stock begin run and bake it. Without it, end read a null renderChunk (NPE) or the previous level's (C-183).
+     */
+    static boolean preamble(Object mgr, FBORenderLevels levels, int level, float zoom) {
+        FBORenderChunk before = levels.getFBOForLevel(level, zoom);
+        FBORenderChunk rc = levels.getOrCreateFBOForLevel(level, zoom);
+        if (rc != before || rc == null) return false;
+        ((FBORenderChunkManager) mgr).renderChunk = rc;
+        xoffH.set(mgr, rc.w / 2f);
+        yoffH.set(mgr, yoff(rc.getMinLevel(), rc.getTopLevel(), GameFields.pixelsPerLevel(),
+                            FBORenderLevels.extraHeightForJumboTrees(rc.getMinLevel(), rc.getTopLevel())));
+        return true;
+    }
+
     static boolean gate(Object mgr, IsoChunk chunk, int level, float zoom, int p, long frame, long now) {
         if (p < 0 || p >= PLAYERS) return false;
         FBORenderLevels levels = chunk.getRenderLevels(p);
@@ -703,15 +719,7 @@ final class BakeHold {
         }
         boolean held = gateDecision(st, frame, cls, now, b);
         if (held) {
-            FBORenderChunk before = levels.getFBOForLevel(level, zoom);
-            FBORenderChunk rc = levels.getOrCreateFBOForLevel(level, zoom);
-            if (rc == before && rc != null) {   // the stock preamble, offsets 0-116
-                ((FBORenderChunkManager) mgr).renderChunk = rc;
-                xoffH.set(mgr, rc.w / 2f);
-                yoffH.set(mgr, yoff(rc.getMinLevel(), rc.getTopLevel(), GameFields.pixelsPerLevel(),
-                                    FBORenderLevels.extraHeightForJumboTrees(rc.getMinLevel(), rc.getTopLevel())));
-                return true;
-            }
+            if (preamble(mgr, levels, level, zoom)) return true;
             st.held = false;   // the texture was missing or had to be re-made: nothing to show, bake it now
         }
         if (level == levels.getMinLevel(level)) {

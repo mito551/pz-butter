@@ -34,6 +34,7 @@ final class ChunkShimTest {
 
     static void run() {
         heldGatePreambleMatchesStock();
+        zoomRetainWaitingLevelRunsPreamble();
         occlusionCompositionOverChunkList();
         dirtyHolderMapsGuards();
         prepareStaleOnlyWhenPrepared();
@@ -143,6 +144,45 @@ final class ChunkShimTest {
             cam.restore();
             Settings.load(SelfTest.write("enabled=true\n"));
             BakeHold.init();
+        }
+    }
+
+    /** C-183: a level ZoomRetain lets wait answers "not this frame" without stock's begin; renderOneLevel then calls end, which needs renderChunk, xoff and yoff as stock's preamble leaves them. */
+    static void zoomRetainWaitingLevelRunsPreamble() {
+        boolean on = ZoomRetain.on;
+        FBORenderChunkManager mgrWas = FBORenderChunkManager.instance;
+        ChunkTest.Cam cam = ChunkTest.Cam.set(0, 4f, 4f);
+        try {
+            ZoomRetain.on = true;
+            VarHandle xoff = Game.field(FBORenderChunkManager.class, "xoff", float.class);
+            VarHandle yoff = Game.field(FBORenderChunkManager.class, "yoff", float.class);
+            IsoChunk waiting = ChunkTest.holdChunk(0, 0, true), twin = ChunkTest.holdChunk(1, 0, true);
+            for (IsoChunk c : new IsoChunk[] {waiting, twin}) {
+                c.getRenderLevels(0).getOrCreateFBOForLevel(0, 1f).isInit = true;
+                c.getRenderLevels(0).clearDirty(0, 1f);
+            }
+            ZoomRetain.set(ZoomRetain.state[0].pending, waiting, 0);                 // the plan lets this level wait
+            FBORenderChunkManager mine = new FBORenderChunkManager(), stock = new FBORenderChunkManager();
+            assert !ZoomRetain.begin(mine, waiting, 0, 1f, false, false) : "waiting: answers no";
+            assert !stock.beginRenderChunkLevel(twin, 0, 1f, false, false);
+            assert mine.renderChunk != null : "end would read a null renderChunk";
+            assert mine.renderChunk == waiting.getRenderLevels(0).getFBOForLevel(0, 1f);
+            assert (float) xoff.get(mine) == (float) xoff.get(stock) && (float) xoff.get(mine) != 0f;
+            assert (float) yoff.get(mine) == (float) yoff.get(stock);
+            // no texture to show: the level is not held back, stock's begin runs and bakes it
+            IsoChunk bare = ChunkTest.holdChunk(2, 0, false);
+            bare.getRenderLevels(0).freeFBOsForLevel(0);
+            assert bare.getRenderLevels(0).getFBOForLevel(0, 1f) == null;
+            ZoomRetain.set(ZoomRetain.state[0].pending, bare, 0);
+            FBORenderChunkManager third = new FBORenderChunkManager();
+            ZoomRetain.begin(third, bare, 0, 1f, false, false);
+            assert !ZoomRetain.has(ZoomRetain.state[0].pending, bare, 0) : "the wait is over";
+            assert third.renderChunk != null : "stock's begin ran";
+        } finally {
+            ZoomRetain.on = on;
+            ZoomRetain.reset();
+            FBORenderChunkManager.instance = mgrWas;
+            cam.restore();
         }
     }
 
