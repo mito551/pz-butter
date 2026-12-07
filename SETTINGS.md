@@ -748,6 +748,8 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `devPostupdateCheck` | dev | `false` | overrides | diagnostic for postupdateParallel; each worker-moved zombie also runs the stock movement at its turn and the fields are compared (differences are counted in the log). Off by default. |
 | `devActionEvalCheck` | dev | `false` | overrides | diagnostic for actionEvalParallel; the game thread evaluates every queued zombie's transitions as stock as well and the results are compared (differences are counted in the log). Off by default. |
 | `devWind` | dev | `off` | overrides | wind applied once at settle start (off = nothing; calm = wind intensity 0 held by the admin override; windy = intensity 0.5) (needs devScene). |
+| `devViewpoint` | dev | `false` | overrides | switches into Viewpoint's first-person view at settle start (needs devScene and the Viewpoint mod). |
+| `devStates` | dev | `false` | overrides | swaps hunger, thirst, stress, wetness and other character stats between low and high every 2 s (needs devScene). |
 | `devTeleport` | dev | `off` | overrides | the player is moved once at settle start to x,y,z world coordinates (off = nothing; for example 10600,9400,0) (needs devScene). |
 | `devTexCompressGpuCheck` | dev | `false` | overrides | with texCompressGpu, the first 32 levels are read back and compared with the worker encoder's blocks; the first difference switches the GPU encoder off and logs where. Diagnostic. |
 | `devCompositeCensus` | dev | `false` | overrides | diagnostic, changes nothing: counts how often a zombie clothing texture blend repeats an earlier one exactly, and how many hold a random value, in the log. |
