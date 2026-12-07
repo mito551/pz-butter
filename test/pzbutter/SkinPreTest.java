@@ -17,7 +17,20 @@ final class SkinPreTest {
         }
     }
 
+    private record Node(Object transforms, Node next) {}
+
+    /** C-197: the set stamped with a palette is the one that owns the returned array, not the one listed first. */
+    static void owner() {
+        Object a = new Object(), b = new Object(), c = new Object();
+        Node n3 = new Node(c, null), n2 = new Node(b, n3), n1 = new Node(a, n2);
+        assert SkinPre.owner(n1, Node::next, Node::transforms, b) == n2 : "the second node owns b";
+        assert SkinPre.owner(n1, Node::next, Node::transforms, c) == n3 : "the third node owns c";
+        assert SkinPre.owner(n1, Node::next, Node::transforms, new Object()) == null : "an unknown array has no owner";
+        assert SkinPre.owner((Node) null, Node::next, Node::transforms, a) == null : "an empty list has no owner";
+    }
+
     static void run() {
+        owner();
         boolean on = SkinPre.guard.on;
         SkinPre.Pool was = SkinPre.pool;
         try {

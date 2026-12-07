@@ -54,39 +54,48 @@ public final class SkinPre {
         }
     }
 
+    /**
+     * The set whose transforms array is {@code ts}, on the active list from {@code head}. The game's pool hands out the first pooled set with
+     * the right bone count, not the set that was listed for that skinning data, so the set must be found from the array getSkinTransforms
+     * returned: stamping the wrong set let a palette outlive a recompute of the array's real owner (stretched limbs, C-197).
+     */
+    static <S> S owner(S head, java.util.function.UnaryOperator<S> next, java.util.function.Function<S, Object> transforms, Object ts) {
+        for (S sd = head; sd != null; sd = next.apply(sd)) if (transforms.apply(sd) == ts) return sd;
+        return null;
+    }
+
     static final class Real implements Pool {
-        private final VarHandle head, next, skinnedTo;
+        private final VarHandle head, active, next, skinnedTo, transforms;
 
         Real() throws ReflectiveOperationException {
             Class<?> ap = zombie.core.skinnedmodel.animation.AnimationPlayer.class;
             Class<?> std = Class.forName("zombie.core.skinnedmodel.animation.AnimationPlayer$SkinTransformData", false, ap.getClassLoader());
             head = Game.lookup(ap).findVarHandle(ap, "skinTransformDataPool", std);
             MethodHandles.Lookup l = Game.lookup(std);
+            active = Game.lookup(ap).findVarHandle(ap, "skinTransformData", std);
             next = l.findVarHandle(std, "next", std);
+            transforms = l.findVarHandle(std, "transforms", org.lwjgl.util.vector.Matrix4f[].class);
             skinnedTo = l.findVarHandle(std, "skinnedTo", zombie.core.skinnedmodel.model.SkinningData.class);
         }
 
-        private final ThreadLocal<Object[]> setObjs = ThreadLocal.withInitial(() -> new Object[MAX]);
-
         @Override public int sets(Object player, Object[] into) {
             int n = 0;
-            Object[] so = setObjs.get();
             synchronized (player) {   // the same monitor the game's getSkinTransformData takes
                 for (Object sd = head.get((zombie.core.skinnedmodel.animation.AnimationPlayer) player); sd != null && n < into.length; sd = next.get(sd)) {
                     Object to = skinnedTo.get(sd);
-                    if (to != null) { so[n] = sd; into[n++] = to; }
+                    if (to != null) into[n++] = to;
                 }
             }
             return n;
         }
 
         @Override public void compute(Object player, Object skinningData) {
-            var ts = ((zombie.core.skinnedmodel.animation.AnimationPlayer) player).getSkinTransforms((zombie.core.skinnedmodel.model.SkinningData) skinningData);
-            if (SkinPalette.on) {
-                Object[] so = setObjs.get();
-                Object[] w = work.get();
-                for (int i = 0; i < w.length; i++) if (w[i] == skinningData) { SkinPalette.store(so[i], ts); break; }
-            }
+            var p = (zombie.core.skinnedmodel.animation.AnimationPlayer) player;
+            var ts = p.getSkinTransforms((zombie.core.skinnedmodel.model.SkinningData) skinningData);
+            if (!SkinPalette.on) return;
+            Object set;
+            synchronized (player) { set = owner(active.get(p), sd -> next.get(sd), sd -> transforms.get(sd), ts); }
+            if (set != null) SkinPalette.store(set, ts);
         }
     }
 }
