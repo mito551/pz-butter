@@ -12,6 +12,7 @@ final class LuaJitTest {
     static void run() throws Exception {
         rewritesApply();
         everyFunctionCompiles();
+        differential();
         System.out.println("ok luaJit");
     }
 
@@ -74,5 +75,60 @@ final class LuaJitTest {
         }
         check(ok > 0, "something compiled");
         System.out.println("luaJit: " + ok + " corpus prototypes compile and verify, " + declined + " declined");
+    }
+
+    /** Everything outside the JDK loads again here; the interpreter's bytes are rewritten the way the game gets them, with the JIT hooks when asked. */
+    private static final class Woven extends ClassLoader {
+        Woven() { super(ClassLoader.getPlatformClassLoader()); }
+
+        @Override protected Class<?> findClass(String name) throws ClassNotFoundException {
+            String file = name.replace('.', '/') + ".class";
+            try (java.io.InputStream in = ClassLoader.getSystemResourceAsStream(file)) {
+                if (in == null) throw new ClassNotFoundException(name);
+                byte[] b = in.readAllBytes();
+                if (name.equals("se.krka.kahlua.vm.KahluaThread")) {
+                    ClassLoader l = ClassLoader.getSystemClassLoader();
+                    b = LuaErrorThrottle.rewriteThread(LuaLoadGate.rewriteThread(b, l), l);
+                    b = LuaJitRewrite.thread(b, l);
+                } else if (name.equals(LuaJitRewrite.PROTO.replace('/', '.'))) b = LuaJitRewrite.prototype(b, ClassLoader.getSystemClassLoader());
+                return defineClass(name, b, 0, b.length);
+            } catch (java.io.IOException e) { throw new ClassNotFoundException(name, e); }
+        }
+    }
+
+    private static final String[] STATEMENTS = {
+        "r = r + x * y - z", "r = r + x / y + z % 2", "r = r + 2 ^ x", "r = -r + 1", "if x < y then r = r + 1 end", "if x <= z and y ~= z then r = r + 2 end",
+        "if x == 1 then r = r + 3 end", "if not (x > y) then r = r + 4 end", "local s = 'a' .. x if s < 'b' then r = r + 5 end", "for i = 1, 5 do r = r + i end",
+        "for i = 10, 1, -3 do r = r + i end", "for i = 1, 3 do for j = i, 3 do r = r + j end end", "G = (G or 0) + 1 r = r + G", "local a, b = x, y x, y = b, a",
+        "local n = nil if n == nil then r = r + 6 end", "local b = x > 0 r = r + (b and 1 or 2)", "r = r + (x and y or z)", "local t = {} t.a = x r = r + t.a",
+        "local u = 1 local function f() u = u + 1 return u end r = r + f() + f() + u", "r = r + (pcall(function() return nil + 1 end) and 1 or 2)",
+        "local k = 0 while k < 4 do k = k + 1 if k == 2 then r = r + 10 end end", "local k = 0 repeat k = k + 2 until k > 5 r = r + k",
+        "local mt = {__add = function(a, b) return 7 end, __lt = function(a, b) return true end} local o = setmetatable({}, mt) r = r + (o + 1) if o < o then r = r + 1 end",
+        "r = r + (\"10\" + 1)", "local ok, e = pcall(function() local q = {} return q < 1 end) if not ok then r = r + 1 end",
+        "local ok, e = pcall(function() return {} + 1 end) if not ok then r = r + 1 end", "r = r + #\"abc\"", "local v = x == y if v then r = r + 1 end",
+    };
+
+    private static String program(java.util.Random rnd) {
+        StringBuilder sb = new StringBuilder("local x, y, z, r = 1, 2, 3, 0\n");
+        int n = 8 + rnd.nextInt(20);
+        for (int i = 0; i < n; i++) sb.append(STATEMENTS[rnd.nextInt(STATEMENTS.length)]).append('\n');
+        return sb.append("return r, x, y, z").toString();
+    }
+
+    private static void differential() throws Exception {
+        Woven w = new Woven();
+        java.lang.reflect.Method run = w.loadClass("pzbutter.LuaJitProbe").getMethod("run", String.class, boolean.class);
+        java.lang.reflect.Method compiled = w.loadClass("pzbutter.LuaJitProbe").getMethod("compiled");
+        int programs = 0;
+        java.util.List<String> all = new java.util.ArrayList<>(java.util.Arrays.asList(LuaSuperOpsTest.CORPUS));
+        java.util.Random rnd = new java.util.Random(20261207L);
+        for (int i = 0; i < 2000; i++) all.add(program(rnd));
+        for (String src : all) {
+            String a = (String) run.invoke(null, src, false), b = (String) run.invoke(null, src, true);
+            check(a.equals(b), "luaJit differs\n" + src + "\n  stock " + a + "\n  jit   " + b);
+            programs++;
+        }
+        check((int) compiled.invoke(null) > 0, "the JIT compiled something during the differential run");
+        System.out.println("luaJit: " + programs + " programs equal, " + compiled.invoke(null) + " classes compiled");
     }
 }

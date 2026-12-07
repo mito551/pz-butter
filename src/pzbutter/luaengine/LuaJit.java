@@ -53,6 +53,8 @@ public final class LuaJit {
         if (c != null) c.run(t, f);   // an error of the Lua program propagates as the stock case body's would
     }
 
+    static int compiled() { return BY_KEY.size(); }
+
     /** Compile and define now; null (and the prototype marked NEVER) when the compiler declines. */
     static LuaJitCompiled compileNow(Prototype p) {
         try {
