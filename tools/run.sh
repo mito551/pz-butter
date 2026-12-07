@@ -226,6 +226,13 @@ parse_props_string() {
 parse_props_string "enabled=true frameLog=true devAutoContinue=true devSceneQuit=true"
 parse_props_string "$SCENE_PROPS"
 if [[ -n "$PROPS" ]]; then parse_props_string "$PROPS"; fi
+# C-199: since Plan 39 a role=part key follows its unit and a role=fix key is always on, so a line for either is ignored. A test that sets one
+# would run with the feature on and look like a result: stop here. Switch one off for a test with --jvm "-Dpzbutter.devOff=key1,key2".
+for e in "${PROPS_ENTRIES[@]}"; do
+    k="${e%%=*}"
+    role=$(awk -v k="$k" '$1 == k { for (i = 2; i <= NF; i++) if ($i ~ /^role=(part|fix)$/) { sub("role=", "", $i); print $i; exit } }' "$REPO_ROOT/src/pzbutter/Keys.java")
+    [[ -z "$role" ]] || die "--props $e is ignored: $k has role=$role (a part follows its unit, a fix is always on). To switch it off for a test use --jvm \"-Dpzbutter.devOff=$k\""
+done
 
 # walk scenes: S4/S8 take devRoute from tools/routes.txt when --props has none (explicit --props wins)
 case "$SCENE" in
