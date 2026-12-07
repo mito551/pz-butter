@@ -37,6 +37,10 @@ final class LuaJitCompiler {
         spec(0, "MOVE", false, "ab", false);       spec(1, "LOADK", false, "aX", false);       spec(2, "LOADBOOL", false, "abc", true);
         spec(3, "LOADNIL", false, "ab", false);    spec(4, "GETUPVAL", false, "ab", false);    spec(5, "GETGLOBAL", true, "aX", false);
         spec(7, "SETGLOBAL", true, "aX", false);   spec(8, "SETUPVAL", false, "ab", false);
+        spec(6, "GETTABLE", true, "abc", false);   spec(9, "SETTABLE", true, "abc", false);    spec(10, "NEWTABLE", true, "a", false);
+        spec(11, "SELF", true, "abc", false);      spec(20, "LEN", true, "ab", false);         spec(21, "CONCAT", true, "abc", false);
+        spec(33, "TFORLOOP", true, "ac", true);    spec(34, "SETLIST", false, "abc", false);   spec(35, "CLOSE", false, "a", false);
+        spec(36, "CLOSURE", false, "aX", false);   spec(37, "VARARG", false, "ab", false);
         spec(12, "ADD", true, "abc", false);       spec(13, "SUB", true, "abc", false);        spec(14, "MUL", true, "abc", false);
         spec(15, "DIV", true, "abc", false);       spec(16, "MOD", true, "abc", false);        spec(17, "POW", true, "abc", false);
         spec(18, "UNM", true, "ab", false);        spec(19, "NOT", false, "ab", false);
@@ -80,7 +84,7 @@ final class LuaJitCompiler {
             cb.withField("KEY", ConstantDescs.CD_String, fb -> fb.withFlags(ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC | ClassFile.ACC_FINAL).with(ConstantValueAttribute.of(key)));
             cb.withMethodBody("<init>", MethodTypeDesc.of(ConstantDescs.CD_void), ClassFile.ACC_PUBLIC, c0 ->
                 c0.aload(0).invokespecial(ConstantDescs.CD_Object, "<init>", MethodTypeDesc.of(ConstantDescs.CD_void)).return_());
-            cb.withMethodBody("run", MethodTypeDesc.of(ConstantDescs.CD_void, VM, FRAME), ClassFile.ACC_PUBLIC, c0 -> run(c0, code, data, entries));
+            cb.withMethodBody("run", MethodTypeDesc.of(ConstantDescs.CD_void, VM, FRAME), ClassFile.ACC_PUBLIC, c0 -> run(c0, p, code, data, entries));
         });
         return codeLength(bytes) > MAX_CODE ? null : bytes;
     }
@@ -91,7 +95,7 @@ final class LuaJitCompiler {
         return Integer.MAX_VALUE;
     }
 
-    private static void run(CodeBuilder cb, int[] code, boolean[] data, TreeSet<Integer> entries) {
+    private static void run(CodeBuilder cb, Prototype p, int[] code, boolean[] data, TreeSet<Integer> entries) {
         int n = code.length;
         Label[] at = new Label[n + 1];
         for (int i = 0; i <= n; i++) at[i] = cb.newLabel();
@@ -122,9 +126,10 @@ final class LuaJitCompiler {
             cb.invokestatic(OPS, s.name, MethodTypeDesc.ofDescriptor(desc.toString()));
             switch (op) {
                 case 2 -> { cb.pop(); if (c(w) != 0) cb.goto_(at[i + 2]); }                       // LOADBOOL: skip when C != 0
-                case 23, 24, 25, 26, 27 -> cb.ifne(at[i + 2]);                                    // conditional: skip the next instruction
+                case 23, 24, 25, 26, 27, 33 -> cb.ifne(at[i + 2]);                                    // conditional: skip the next instruction
                 case 32 -> jump(cb, i, i + 1 + sbx(w), at);                                       // FORPREP
                 case 31 -> { cb.ifeq(at[i + 1]); jump(cb, i, i + 1 + sbx(w), at); }              // FORLOOP: jump back
+                case 36 -> cb.goto_(at[i + 1 + p.prototypes[bx(w)].numUpvalues]);                // CLOSURE: continue after its pseudo-words
                 default -> { }
             }
         }

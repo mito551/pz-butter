@@ -33,27 +33,59 @@ public final class LuaJit {
         }
     }
 
+    private static final java.util.concurrent.atomic.AtomicInteger QUEUED_N = new java.util.concurrent.atomic.AtomicInteger(), COMPILED_N = new java.util.concurrent.atomic.AtomicInteger(),
+        DECLINED_N = new java.util.concurrent.atomic.AtomicInteger(), FAILED_N = new java.util.concurrent.atomic.AtomicInteger();
+    private static volatile java.util.concurrent.ExecutorService pool;
+    private static volatile boolean summarised;
+
+    /** The interpreter rewrite ran: read the key; the instruction census counts raw opcodes, so it keeps the JIT off. */
+    static void arm() {
+        guard.arm();
+        if (guard.on && Settings.flag("devLuaOpCensus")) guard.on = false;
+    }
+
     /** The luaMainloop hook, after a frame switch reloaded the code array. Only a Lua error from compiled code leaves it. */
     public static void at(KahluaThread t, LuaCallFrame f) {
         LuaJitCompiled c = null;
         try {
+            if (!guard.on || zombie.core.Core.debug || LuaLoadGate.tracing) return;   // the stepper and the tracer see every instruction
             Prototype p = f.closure.prototype;
             Object j = F.JIT.getAcquire(p);
             if (j instanceof LuaJitCompiled k) c = k;
-            else if (j == NEVER) return;
-            else if (f.pc == 0 && testSync) {
+            else if (j == null && f.pc == 0) {
                 int n = (int) F.CALLS.get(p) + 1;
                 F.CALLS.set(p, n);
-                if (n >= threshold) c = compileNow(p);
+                if (n == threshold) {
+                    if (testSync) c = compileNow(p);
+                    else if (F.JIT.compareAndSet(p, null, QUEUED)) queue(p);
+                }
             }
         } catch (Throwable x) {
             try { guard.fail(x); } catch (Throwable ignored) { /* never throws */ }
             return;
         }
-        if (c != null) c.run(t, f);   // an error of the Lua program propagates as the stock case body's would
+        if (c == null) return;
+        try {
+            c.run(t, f);   // an error of the Lua program propagates as the stock case body's would
+        } catch (LinkageError e) {   // the class itself is broken: never use it again, count a failure
+            try { F.JIT.setRelease(f.closure.prototype, NEVER); guard.fail(e); } catch (Throwable ignored) { /* never throws */ }
+            throw new RuntimeException("luaJit internal error", e);
+        }
     }
 
-    static int compiled() { return BY_KEY.size(); }
+    private static void queue(Prototype p) {
+        QUEUED_N.incrementAndGet();
+        java.util.concurrent.ExecutorService x = pool;
+        if (x == null) synchronized (LuaJit.class) { x = pool == null ? (pool = Threads.daemonPool(1, "pzb-luajit", Thread.MIN_PRIORITY)) : pool; }
+        x.execute(() -> compileNow(p));
+    }
+
+    /** One line, once, at world start. */
+    public static void printSummaryOnce() {
+        if (summarised || !guard.on) return;
+        summarised = true;
+        Log.say("luaJit: " + COMPILED_N + " compiled, " + DECLINED_N + " too big, " + QUEUED_N + " queued, " + FAILED_N + " failed");
+    }
 
     /** Compile and define now; null (and the prototype marked NEVER) when the compiler declines. */
     static LuaJitCompiled compileNow(Prototype p) {
@@ -62,15 +94,19 @@ public final class LuaJit {
             LuaJitCompiled c = BY_KEY.get(key);   // two prototypes with the same key share one class
             if (c == null) {
                 byte[] bytes = LuaJitCompiler.compile(p, LuaJitCompiler.className(key));
-                if (bytes == null) { F.JIT.setRelease(p, NEVER); return null; }
+                if (bytes == null) { F.JIT.setRelease(p, NEVER); DECLINED_N.incrementAndGet(); return null; }
                 c = (LuaJitCompiled) MethodHandles.lookup().defineClass(bytes).getDeclaredConstructor().newInstance();
                 BY_KEY.put(key, c);
+                COMPILED_N.incrementAndGet();
             }
             F.JIT.setRelease(p, c);
             return c;
         } catch (Throwable t) {
+            FAILED_N.incrementAndGet();
             try { F.JIT.setRelease(p, NEVER); guard.fail(t); } catch (Throwable ignored) { /* never throws */ }
             return null;
         }
     }
-}
+
+    static int compiled() { return BY_KEY.size(); }
+

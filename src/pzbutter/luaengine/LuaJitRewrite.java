@@ -107,6 +107,7 @@ final class LuaJitRewrite {
             }
         });
         byte[] out = ClassFile.of().transformClass(m, body.andThen(bridges));
+        LuaJit.arm();
         note = "luaMainloop hooks at " + (RELOAD_SITES - 2) + " reload sites, " + BRIDGED.length + " bridges";
         return out;
     }
