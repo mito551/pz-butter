@@ -8,7 +8,7 @@ do
         local n, line = 0, r:readLine()
         while line do n = n + #line; line = r:readLine() end
         r:close()
-        if n ~= 11427 then
+        if n ~= 14745 then
             print("[WKT_Perf] WARNING: WKT_GroundKeys.lua of Whose Key Is This? changed since WKT_Perf was built; regenerate WKT_Perf with tools/build_wkt.py")
         end
     end
@@ -59,6 +59,8 @@ local started = {}
 -- 빈손으로 끝난 마지막 한 바퀴를 어디서 돌았는지. 여기서 움직이지 않는
 -- 동안은 느리게 돕니다.
 local idle = {}
+-- 직전에 불린 시각. 프레임이 얼마나 걸리는지를 여기서 알아냅니다.
+local lastTick = {}
 -- how far each label has faded in, per item
 local fade = {}
 
@@ -66,11 +68,38 @@ local fade = {}
 -- once and the search becomes the clutter it was meant to cut through.
 local MAX_LABELS = 10
 
--- A sweep begins this often and is spread over this many frames. Two sweeps
--- a second is quick enough that walking up to a key feels immediate, and a
--- slice of a few hundred squares is small enough to disappear into a frame.
+--[[
+    한 바퀴를 이 간격으로 시작합니다. 초당 두 바퀴면 걸어가다 열쇠를
+    만났을 때 바로 뜹니다.
+
+    한 프레임에 볼 칸 수는 고정하지 않고, 직전 프레임이 얼마나 걸렸는지를
+    보고 그때그때 정합니다. 목표는 "프레임이 몇 개든 한 바퀴를 0.5초에
+    끝낸다" 입니다.
+
+    고정값으로 두면 프레임이 빠른 사람일수록 손해를 봅니다. 한 조각의
+    크기는 그대로인데 프레임 하나가 짧아지니, 그 조각이 프레임에서 차지하는
+    몫이 커집니다. 300프레임이면 프레임 하나가 3밀리초인데 거기에 120칸을
+    밀어 넣는 셈입니다. 끊김을 제보한 분들이 좋은 PC를 쓰고 있었고
+    Project Viewpoint 의 프레임 상한 해제(최대 540)를 함께 쓰고 있었던 것이
+    우연이 아닙니다. 프로파일러가 "로직 프레임 처리 시간의 72~77%" 라고
+    한 것도 같은 이야기입니다 - 일의 총량이 아니라 프레임 대비 몫입니다.
+
+    프레임 간격에 비례해 나누면 그 몫이 프레임률과 상관없이 일정해집니다.
+    60프레임이면 90칸쯤, 300프레임이면 20칸쯤을 봅니다. 초당 총량은
+    어느 쪽이든 같습니다.
+]]
 local SWEEP_PERIOD_MS = 500
-local SLICES = 8
+
+-- 한 프레임에 볼 칸 수의 아래위 한계. 아래쪽은 프레임이 아주 짧아도
+-- 한 바퀴가 결국 끝나게 하려는 것이고, 위쪽은 프레임이 길게 튀었을 때
+-- 그걸 따라 한 번에 몰아 보지 않게 하려는 것입니다.
+local MIN_SQUARES_PER_FRAME = 8
+local MAX_SQUARES_PER_FRAME = 200
+
+-- 프레임 간격을 잴 때 쓰는 한계. 처음 한 번과, 로딩 등으로 크게 튄
+-- 프레임을 평범한 값으로 눌러 둡니다.
+local FRAME_MS_DEFAULT = 16
+local FRAME_MS_MAX = 100
 
 -- 제자리에 선 채로 직전 한 바퀴가 아무것도 못 찾았을 때의 주기, 그리고
 -- "제자리"로 치는 거리. 서 있는 동안 바닥에 새 열쇠가 생기는 경우는
@@ -127,7 +156,9 @@ local function beginSweep(playerNum, playerObj, radius)
         px = math.floor(wx), py = math.floor(wy), pz = math.floor(playerObj:getZ()),
         radius = radius, limit = radius * radius,
         columns = columns, next = 1,
-        perSlice = math.max(1, math.ceil(#columns / SLICES)),
+        -- 한 바퀴에 볼 칸 수. 원의 넓이입니다. 한 프레임 몫을 정할 때
+        -- 분자로 씁니다.
+        total = math.max(1, math.floor(math.pi * radius * radius)),
         found = {},
     }
 end
@@ -135,15 +166,64 @@ end
 --- Reads one column of the circle. Everything the engine is asked here can
 --- come back nil on unloaded ground; none of it raises, so the one pcall in
 --- the caller is enough.
-local function sweepColumn(sweep, cell, playerNum, published)
-    local dx = sweep.px + sweep.columns[sweep.next] + 0.5 - sweep.wx
+--- 직전 프레임이 몇 밀리초였나. 처음이거나 크게 튀었으면 평범한 값으로
+--- 눌러 둡니다.
+local function frameInterval(playerNum, now)
+    local before = lastTick[playerNum]
+    lastTick[playerNum] = now
+
+    if before == nil then return FRAME_MS_DEFAULT end
+    local delta = now - before
+    if delta <= 0 then return 1 end
+    if delta > FRAME_MS_MAX then return FRAME_MS_MAX end
+    return delta
+end
+
+--- 이번 프레임에 볼 칸 수. 한 바퀴를 SWEEP_PERIOD_MS 안에 끝내도록
+--- 프레임 간격에 비례해 나눕니다.
+local function frameBudget(sweep, frameMs)
+    local want = math.ceil(sweep.total * frameMs / SWEEP_PERIOD_MS)
+    if want < MIN_SQUARES_PER_FRAME then return MIN_SQUARES_PER_FRAME end
+    if want > MAX_SQUARES_PER_FRAME then return MAX_SQUARES_PER_FRAME end
+    return want
+end
+
+--- 이 줄에서 볼 칸이 몇 개인가. 자바를 부르지 않는 순수 계산이라, 줄을
+--- 시작하기 전에 예산이 남았는지 미리 물어보는 데 씁니다.
+---
+--- 원이므로 줄마다 길이가 다릅니다. 가운데가 제일 길고 가장자리는 한두 칸
+--- 입니다. 그래서 "몇 줄"로 끊으면 짐이 들쭉날쭉해집니다.
+local function columnSpan(sweep, index)
+    local dx = sweep.px + sweep.columns[index] + 0.5 - sweep.wx
+    local span = math.floor(math.sqrt(math.max(0, sweep.limit - dx * dx)))
+    return dx, span, span * 2 + 1
+end
+
+--- 한 줄을 예산만큼 봅니다. 예산이 먼저 떨어지면 어디까지 봤는지 적어 두고
+--- 돌아갑니다. 다음 프레임이 거기서 이어 봅니다.
+---
+--- 줄 단위로 끊던 때는 가운데 줄 하나가 반경의 두 배(기본 61칸)라, 예산이
+--- 아무리 작아도 그 줄을 시작한 프레임은 61칸을 다 봐야 했습니다. 프레임이
+--- 짧은 사람에게는 그 한 프레임이 그대로 튐이 됩니다.
+---
+--- 돌려주는 것: 이번에 본 칸 수, 그리고 이 줄을 끝냈는지.
+local function sweepColumn(sweep, cell, playerNum, published, budget)
     local x = sweep.px + sweep.columns[sweep.next]
 
     -- the chord of the circle at this column, so the corners of the square
     -- that encloses it are never visited at all
-    local span = math.floor(math.sqrt(math.max(0, sweep.limit - dx * dx)))
+    local dx, span = columnSpan(sweep, sweep.next)
 
-    for y = sweep.py - span, sweep.py + span do
+    local y = sweep.y or (sweep.py - span)
+    local lastY = sweep.py + span
+
+    local seen = 0
+    while y <= lastY do
+        if seen >= budget then
+            sweep.y = y
+            return seen, false
+        end
+        seen = seen + 1
         local square = cell:getGridSquare(x, y, sweep.pz)
 
         --[[
@@ -181,7 +261,11 @@ local function sweepColumn(sweep, cell, playerNum, published)
                 end
             end
         end
+        y = y + 1
     end
+
+    sweep.y = nil
+    return seen, true
 end
 
 --- Advances the search. Called every frame.
@@ -196,7 +280,7 @@ end
 ---     squares that held any item; every PERF_RECHECK_MS in between only those are read.
 --- Labels are only ever taken off the list when a full sweep ends, as before.
 --- Switches: WKT_PerfPatchConfig.groundRender / .groundClip = false.
-local PERF_FULL_MS, PERF_RECHECK_MS, PERF_MOVE = 4000, 500, 10
+local PERF_FULL_MS, PERF_RECHECK_MS, PERF_MOVE = 2000, 500, 3
 local perf = {}          -- playerNum -> state
 local squareSrc = {}     -- playerNum -> { cell, src, get }
 
