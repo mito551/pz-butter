@@ -139,7 +139,11 @@ final class FastTransform implements ClassFileTransformer {
     private static final String[][] TARGETS = {{"ecsLookupFast", ECS}, {"profilerThreadMemo", PROFILER}, {"sleepCheckMemo", PLAYER}, {"puddleDepthFast", PUDDLE}};
 
     /** Registers the transformer when a key is on and retransforms target classes that loaded before premain. */
-    static void install(java.lang.instrument.Instrumentation inst, Set<String> loaded) {
+    /**
+     * Registers the transformer and returns the second step, which Preload runs after the worker transformer has defined its classes:
+     * those are offered to this transformer because it is already registered; our own targets are defined and retransformed only then.
+     */
+    static Runnable install(java.lang.instrument.Instrumentation inst, Set<String> loaded) {
         boolean any = false;
         for (String[] t : TARGETS) { boolean on = Settings.flag(t[0]); status.put(t[0], on ? "waiting" : "off"); any |= on; }
         boolean sw = Settings.num("lightSwitchCheckFrames") > 0;
@@ -149,10 +153,14 @@ final class FastTransform implements ClassFileTransformer {
         status.put("animBonesParallel", animOn ? "waiting" : "off");
         if (animOn && loaded.contains(ANIM.replace('/', '.'))) { status.put("animBonesParallel", "failed: loaded before premain"); animOn = false; }   // a field can only be added at first definition
         for (Rewrites.R r : Rewrites.ALL) { boolean on = r.enabled(); status.put(r.key(), on ? "waiting" : "off"); any |= on; }
-        if (!(any || sw || animOn) || inst == null) return;
+        if (!(any || sw || animOn) || inst == null) return () -> {};
         var woven = WovenJar.wrap(new FastTransform(), FastTransform::armsOn);
         try { inst.addTransformer(woven, true); }
-        catch (Throwable t) { for (String[] k : TARGETS) if (Settings.flag(k[0])) status.put(k[0], "failed: " + t); if (sw) status.put("lightSwitchCheckFrames", "failed: " + t); if (animOn) status.put("animBonesParallel", "failed: " + t); return; }
+        catch (Throwable t) { for (String[] k : TARGETS) if (Settings.flag(k[0])) status.put(k[0], "failed: " + t); if (sw) status.put("lightSwitchCheckFrames", "failed: " + t); if (animOn) status.put("animBonesParallel", "failed: " + t); return () -> {}; }
+        return () -> finish(inst, loaded, woven);
+    }
+
+    private static void finish(java.lang.instrument.Instrumentation inst, Set<String> loaded, java.lang.instrument.ClassFileTransformer woven) {
         predefine(loaded);   // before any retransform below
         for (String[] k : TARGETS) {
             String dotted = k[1].replace('/', '.');
@@ -175,7 +183,7 @@ final class FastTransform implements ClassFileTransformer {
      * A class first defined while another transformer runs is never offered to this one, so a rewrite that only works at first definition
      * (a field, a synchronized flag) is lost: ZombieBuddy's retransform of IsoGridSquare at Main loads PropertyContainer, and its transform
      * during our own retransforms loads IsoGameCharacter (C-157). So define those targets here, outside any transformer, before the first
-     * retransform. Preload runs install after the worker transformer is registered, so that one is offered them too.
+     * retransform, and only after the worker transformer has defined its classes (defining them earlier would skip its marker field).
      */
     static void predefine(Set<String> loaded) {
         for (Rewrites.R r : Rewrites.ALL) {
