@@ -166,16 +166,12 @@ final class Preload {
             }
             if (Settings.enabled && System.getProperty("pzbutter.harness") == null) ZbOrder.install();
             DefDiag.maybeStart(inst);
-            if (Settings.enabled) {
-                try { FastTransform.install(inst, loaded); }
-                catch (Throwable t) { try { Log.say("fastTransform install " + t); } catch (Throwable ignored) {} }
-            }
             var list = WorkerList.load(gameRevision());
             var d = decide(gameRevision(), list, Settings.num("frameThreads"), Settings.flag("luaWorkerGate"),
                     Settings.enabled, ManagementFactory.getRuntimeMXBean().getInputArguments(), inst != null, loaded);
-            if (!d.install()) { reason = d.reason(); state = State.OFF; if (Settings.enabled) FastTransform.predefine(loaded); return; }
+            if (!d.install()) { reason = d.reason(); state = State.OFF; fast(inst, loaded); return; }
             install(inst, list);
-            if (Settings.enabled) FastTransform.predefine(loaded);
+            fast(inst, loaded);   // after the worker transformer: the classes it defines must reach that one too
         } catch (Throwable t) {
             reason = "premain: " + t; state = State.OFF;
         } finally {
@@ -184,6 +180,12 @@ final class Preload {
     }
 
     /** Installs the transformer, defines every listed class, checks the markers. Any path ending OFF has removed the transformer. */
+    private static void fast(Instrumentation inst, Set<String> loaded) {
+        if (!Settings.enabled) return;
+        try { FastTransform.install(inst, loaded); }
+        catch (Throwable t) { try { Log.say("fastTransform install " + t); } catch (Throwable ignored) {} }
+    }
+
     static void install(Instrumentation inst, WorkerList list) {
         java.lang.instrument.ClassFileTransformer t = null;
         try {

@@ -153,6 +153,7 @@ final class FastTransform implements ClassFileTransformer {
         var woven = WovenJar.wrap(new FastTransform(), FastTransform::armsOn);
         try { inst.addTransformer(woven, true); }
         catch (Throwable t) { for (String[] k : TARGETS) if (Settings.flag(k[0])) status.put(k[0], "failed: " + t); if (sw) status.put("lightSwitchCheckFrames", "failed: " + t); if (animOn) status.put("animBonesParallel", "failed: " + t); return; }
+        predefine(loaded);   // before any retransform below
         for (String[] k : TARGETS) {
             String dotted = k[1].replace('/', '.');
             if (!Settings.flag(k[0]) || !loaded.contains(dotted)) continue;
@@ -171,10 +172,10 @@ final class FastTransform implements ClassFileTransformer {
     }
 
     /**
-     * Called from Preload after the worker transformer has defined its classes (defining them earlier would skip its marker field).
-     * A class first defined while another transformer runs (ZombieBuddy's retransform of IsoGridSquare at Main loads PropertyContainer) is
-     * never offered to this one, so a rewrite that only works at first definition (a field, a synchronized flag) is lost: define those
-     * targets here, in premain, outside any transformer, where this one is offered them (A1: initSurface was left unlocked).
+     * A class first defined while another transformer runs is never offered to this one, so a rewrite that only works at first definition
+     * (a field, a synchronized flag) is lost: ZombieBuddy's retransform of IsoGridSquare at Main loads PropertyContainer, and its transform
+     * during our own retransforms loads IsoGameCharacter (C-157). So define those targets here, outside any transformer, before the first
+     * retransform. Preload runs install after the worker transformer is registered, so that one is offered them too.
      */
     static void predefine(Set<String> loaded) {
         for (Rewrites.R r : Rewrites.ALL) {
