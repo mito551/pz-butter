@@ -154,6 +154,9 @@ final class ChunkShimTest {
         ChunkTest.Cam cam = ChunkTest.Cam.set(0, 4f, 4f);
         try {
             ZoomRetain.on = true;
+            try {   // bakeScheduler off: nothing has resolved BakeHold's handles (the runs said "zoom retain off: ... xoffH is null")
+                for (String n : new String[] {"xoffH", "yoffH"}) field(BakeHold.class, n).set(null, null);
+            } catch (ReflectiveOperationException e) { throw new AssertionError(e); }
             VarHandle xoff = Game.field(FBORenderChunkManager.class, "xoff", float.class);
             VarHandle yoff = Game.field(FBORenderChunkManager.class, "yoff", float.class);
             IsoChunk waiting = ChunkTest.holdChunk(0, 0, true), twin = ChunkTest.holdChunk(1, 0, true);

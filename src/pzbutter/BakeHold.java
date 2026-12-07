@@ -310,6 +310,12 @@ final class BakeHold {
     // private game members, read through handles (FBORenderChunkManager.xoff / yoff are package-private floats)
     private static VarHandle xoffH, yoffH;
 
+    /** Resolves the offset handles once; ZoomRetain's preamble needs them with bakeScheduler off too (C-183 left them null there: zoom retain switched itself off). */
+    private static void handles() {
+        if (xoffH == null) xoffH = Game.field(FBORenderChunkManager.class, "xoff", float.class);
+        if (yoffH == null) yoffH = Game.field(FBORenderChunkManager.class, "yoff", float.class);
+    }
+
     static void init() {
         frameBudget = Settings.num("bakeFrameBudget");
         rebakeBudget = Settings.num("rebakeBudget");
@@ -328,10 +334,7 @@ final class BakeHold {
         java.util.Arrays.fill(globalFrame, -1);
         states.clear();   // position-keyed entries must not leak across runs (the pooled instance never gave that for free)
         boolean want = Settings.flag("bakeScheduler");
-        if (want && xoffH == null) {
-            xoffH = Game.field(FBORenderChunkManager.class, "xoff", float.class);
-            yoffH = Game.field(FBORenderChunkManager.class, "yoff", float.class);
-        }
+        if (want) handles();
         ChunkPatches.holdGuard.on = want && LightChecks.hasChunkHandles() && xoffH != null && yoffH != null;
         if (want && !ChunkPatches.holdGuard.on) Log.say("bakeScheduler off: game members not found");
         GpuTimer.renderMode = ChunkPatches.holdGuard.on && adaptiveOn;
@@ -685,6 +688,8 @@ final class BakeHold {
      * just now): the caller lets stock begin run and bake it. Without it, end read a null renderChunk (NPE) or the previous level's (C-183).
      */
     static boolean preamble(Object mgr, FBORenderLevels levels, int level, float zoom) {
+        handles();
+        if (xoffH == null || yoffH == null) return false;
         FBORenderChunk before = levels.getFBOForLevel(level, zoom);
         FBORenderChunk rc = levels.getOrCreateFBOForLevel(level, zoom);
         if (rc != before || rc == null) return false;
