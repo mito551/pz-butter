@@ -45,9 +45,11 @@ public final class HordeBatch {
      */
     static volatile boolean windowOpen;
     private static int pending, reported;
+    /** C-184: draws queued inside the window (batched) against draws made at once outside it, and frames that opened a window. Counters only; render thread writes, world exit reads. */
+    private static long queuedN, immediateN, windowsN;
 
     static final zombie.core.textures.TextureDraw.GenericDrawer OPEN = new zombie.core.textures.TextureDraw.GenericDrawer() {
-        @Override public void render() { windowOpen = true; }
+        @Override public void render() { windowOpen = true; windowsN++; }
     };
 
     /** Game thread, first thing in renderMovingObjects: the draws that follow are flushed by this pass's renderQueued. Never throws. */
@@ -59,11 +61,22 @@ public final class HordeBatch {
     public static boolean immediate(Object slot, Object data) {
         try {
             if (!on || broken) return false;
-            if (windowOpen) { pending++; return false; }
+            if (windowOpen) { pending++; queuedN++; return false; }
             zombie.core.rendering.RenderList.DrawImmediate((zombie.core.skinnedmodel.model.ModelSlotRenderData) slot,
                 (zombie.core.skinnedmodel.advancedanimation.AnimatedModel.AnimatedModelInstanceRenderData) data);
+            immediateN++;
             return true;
         } catch (Throwable t) { return false; }
+    }
+
+    /** World exit: how many zombie draws were batched and how many were made at once (C-184); then the counters restart. Never throws. */
+    public static void report() {
+        try {
+            long all = queuedN + immediateN;
+            if (all == 0) return;
+            Log.say("horde batch: " + queuedN + " queued (batched) and " + immediateN + " immediate draws, " + (100 * queuedN / all) + " % batched, " + windowsN + " windows");
+            queuedN = immediateN = windowsN = 0;
+        } catch (Throwable t) { /* never throws */ }
     }
 
     /** RenderList.Reset, after the flush. Never throws. */

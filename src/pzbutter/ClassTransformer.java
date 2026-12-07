@@ -17,6 +17,7 @@ abstract class ClassTransformer implements ClassFileTransformer {
         try {
             // a redefine is transformed again (idempotent); a retransform never reaches a non-retransformable transformer
             if (className == null || !className.equals(target)) return null;
+            diag(logName + ": transform called for " + target + (redefining != null ? " (redefine)" : " (first definition)"));
             byte[] out = rewrite(bytes, loader == null ? ClassLoader.getSystemClassLoader() : loader);
             if (out == null) state(false, notFound());
             else state(true, "");
@@ -28,6 +29,11 @@ abstract class ClassTransformer implements ClassFileTransformer {
             try { Log.say(logName + " " + t); } catch (Throwable ignored) {}
             return null;
         }
+    }
+
+    /** C-195: a line in PZButter/transform-diag.txt (appended, never truncated: preload.log is reopened by every write, so it keeps only the last line). */
+    static void diag(String line) {
+        try { java.nio.file.Files.writeString(Dirs.state("transform-diag.txt").toPath(), System.currentTimeMillis() + " " + line + "\n", java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND); } catch (Throwable ignored) {}
     }
 
     /** The rewrite; returns null when the target method or its expected instruction sites are missing. */
