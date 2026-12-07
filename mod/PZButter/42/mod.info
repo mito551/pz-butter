@@ -1,6 +1,6 @@
 id=PZButter
 name=Butter Smooth Frames
-description=Smoother frames for Build 42. Every feature is off until you switch it on in Zomboid/PZButter.properties.
+description=Smoother frames for Build 42. Most features are on by default; switch groups and options in Options > Mods or Zomboid/PZButter.properties.
 modversion=0.2
 versionMin=42.21
 require=\ZombieBuddy
