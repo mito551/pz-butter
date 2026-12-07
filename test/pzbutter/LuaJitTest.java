@@ -13,6 +13,7 @@ final class LuaJitTest {
         rewritesApply();
         everyFunctionCompiles();
         differential();
+        thresholdCounts();
         System.out.println("ok luaJit");
     }
 
@@ -130,5 +131,19 @@ final class LuaJitTest {
         }
         check((int) compiled.invoke(null) > 0, "the JIT compiled something during the differential run");
         System.out.println("luaJit: " + programs + " programs equal, " + compiled.invoke(null) + " classes compiled");
+    }
+
+    /** A function called 999 times is not compiled; the 1000th call compiles it; the result is stock's. */
+    private static void thresholdCounts() throws Exception {
+        String src = "local function f(x) return x + 1 end local r = 0 for i = 1, %d do r = f(r) end return r";
+        for (int n : new int[]{999, 1000}) {
+            Woven w = new Woven();   // a fresh loader: the class cache starts empty
+            Class<?> probe = w.loadClass("pzbutter.LuaJitProbe");
+            String res = (String) probe.getMethod("run", String.class, boolean.class, int.class).invoke(null, src.formatted(n), true, 1000);
+            int compiled = (int) probe.getMethod("compiled").invoke(null);
+            check(res.equals("[" + n + ".0]") || res.contains(n + ""), "result " + res);
+            check(compiled == (n == 1000 ? 1 : 0), n + " calls: " + compiled + " compiled");
+        }
+        System.out.println("luaJit: threshold 1000 counts calls");
     }
 }
