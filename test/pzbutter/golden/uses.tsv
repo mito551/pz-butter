@@ -198,8 +198,6 @@ LoadPatches.LotReadInt	parsers
 LoadPatches.LotReadShort	parsers
 LoadPatches.MaxTextureSize	parsers
 LoadPatches.ParseTokens	parsers
-LoadPatches.ProgressLua	bootScreens
-LoadPatches.ProgressScript	bootScreens
 LoadPatches.ResolveRelativePath	loadCache
 LoadPatches.StripComments	parsers
 LoadPatches.TakeOutTheTrash	parsers
