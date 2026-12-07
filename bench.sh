@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Microbenchmarks. Usage: ./bench.sh [repo dir whose src/ is measured] [parker|stamps|learner|widths|rawget|uislice|readset]
+# Microbenchmarks. Usage: ./bench.sh [repo dir whose src/ is measured] [parker|stamps|learner|widths|uislice|readset]
 # With no unit: the frame clock's per-frame cost (FrameBench).
-# Units: parker | stamps | learner | widths | rawget | soundgate | cutaway | splash | edge | plan | gate | luagate | replay | luafiles | dedupe | scenecull | simlod | spotted | cullsort | globals | statsget | vbosize | vboslots | glrecord | scratch | batch | calm | recalcmemo | bc3 | animskip (DeliveryBench).
+# Units: parker | stamps | learner | widths | soundgate | cutaway | splash | edge | plan | gate | luagate | replay | luafiles | dedupe | scenecull | simlod | spotted | cullsort | globals | statsget | vbosize | vboslots | glrecord | scratch | batch | calm | recalcmemo | bc3 | animskip (DeliveryBench).
 set -euo pipefail
 JDK="${JDK:-/usr/lib/jvm/java-25-openjdk}"
 PZ_GAME="${PZ_GAME:-/home/mitori/.steam/steam/steamapps/common/ProjectZomboid}"

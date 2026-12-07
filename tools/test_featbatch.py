@@ -51,7 +51,6 @@ class FeatBatch(unittest.TestCase):
         off = fb.off_props(os.path.join(ROOT, "src", "pzbutter", "Keys.java"))
         self.assertIn("limiterSleep=false", off)
         self.assertIn("persistentVbo=false", off)
-        self.assertIn("glBufferBindCache=false", off)
         self.assertNotIn("driveTreeCutaway=false", off)   # stock-on: not a feature
         self.assertNotIn("enabled=false", off)
 

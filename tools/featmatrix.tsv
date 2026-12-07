@@ -22,7 +22,6 @@ uiCensus	diag	uiCensus=true	uiTiming=true	diagnostic / dev	S9	bare	Sandbox/pzb-t
 uiRetained	perf	uiRetained=true	uiVerify=true	UI windows, Lua UI	S9	bare	Sandbox/pzb-test-bare	uiRetained	sub-keys: uiVerify uiRetainedMods uiRetainExclude; Plan 3c check owed (Task 4a)	ui
 uiRetainedChildren	perf	uiRetainedChildren=true	uiRetained=true uiVerify=true	UI windows, Lua UI	S9	bare	Sandbox/pzb-test-bare	uiRetainedChildren	Plan 3c	ui
 uiRetainCheck	diag	uiRetainCheck=true uiRetainedChildren=true uiTiming=true		diagnostic / dev	S9	bare	Sandbox/pzb-test-bare	none	shadow check: zero mismatches (Task 4a)	
-luaRawgetFast	perf	luaRawgetFast=true		Lua runtime / general game thread	S3,S6	bare	Sandbox/pzb-test-bare	single-lookup rawget	measured slower than stock before	luaengine
 luaInternConstants	perf	luaInternConstants=true		Lua runtime / general game thread	S3,S6	bare	Sandbox/pzb-test-bare	none	default on	luaengine
 luaWorkerGate	perf	luaWorkerGate=true		Lua runtime / general game thread	S3,S6	bare	Sandbox/pzb-test-bare	luaWorkerGate	enabler for worker features; Plan 7 check (Task 4a)	luaengine
 luaFileWriteThrottle	ux	luaFileWriteThrottle=true		user-facing change	S3	bare	Sandbox/pzb-test-bare	none	changes when mod files reach disk; needs a probe Lua mod (Task 4a); subjective gap	logs
@@ -175,7 +174,6 @@ luaRequireIndex	perf	luaRequireIndex=true		boot / load / asset pipeline	S2	bare	
 luaCallInvoker	perf	luaCallInvoker=true		Lua runtime / general game thread	S3,S6	bare	Sandbox/pzb-test-bare	luaJavaFast		luaengine
 translatorPlainText	perf	translatorPlainText=true		UI windows, Lua UI	S9	bare	Sandbox/pzb-test-bare	none		ui
 uiElementUpdateSkip	perf	uiElementUpdateSkip=true		UI windows, Lua UI	S9	bare	Sandbox/pzb-test-bare	none		ui
-glBufferBindCache	perf	glBufferBindCache=true		GPU buffers, draw submission	GAP:key is ignored by design (the cache made the stock renderer fault the GPU)	bare	Sandbox/pzb-test-bare	none		gpu
 skinnedUniformSkip	perf	skinnedUniformSkip=true		GPU buffers, draw submission	S3,S5,S6	bare	Sandbox/pzb-test-bare	none		characters
 uniformCache	perf	uniformCache=true		GPU buffers, draw submission	S3,S5,S6	bare	Sandbox/pzb-test-bare	none		gpu
 texParamCache	perf	texParamCache=true		GPU buffers, draw submission	S3,S5,S6	bare	Sandbox/pzb-test-bare	none		gpu

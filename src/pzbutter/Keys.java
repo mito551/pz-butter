@@ -118,7 +118,6 @@ uiVerify UI SPEEDUP unit=ui role=part
 uiRetainedMods UI SPEEDUP unit=ui role=part
 uiRetainExclude UI SPEEDUP unit=ui role=param
 uiRetainCheck DIAG DIAG
-luaRawgetFast LUA SPEEDUP unit=luaengine role=part
 luaInternConstants LUA SPEEDUP unit=luaengine role=part
 luaWorkerGate LUA SPEEDUP unit=luaengine role=part
 luaFileWriteThrottle LUA TRADEOFF unit=logs role=part
@@ -415,7 +414,6 @@ luaJavaFast LUA SPEEDUP unit=luaengine role=part
 luaJavaFastNumbers LUA SPEEDUP needs=luaJavaFast unit=luaengine role=part
 translatorPlainText UI SPEEDUP unit=ui role=part
 uiElementUpdateSkip UI SPEEDUP unit=ui role=part
-glBufferBindCache RENDER SPEEDUP unit=gpu role=option
 skinnedUniformSkip RENDER SPEEDUP unit=characters role=part
 uniformCache RENDER SPEEDUP unit=gpu role=part
 texParamCache RENDER SPEEDUP unit=gpu role=part
@@ -740,7 +738,6 @@ vehicleZoneKey SERVER SPEEDUP
         r.key("uiRetainedMods", FLAG, "true", CLIENT, false, "uiRetainedMods: windows from mods are reused too (false: only the game's own windows). With modProfile=custom.");
         r.key("uiRetainExclude", TEXT, "ObjectTooltip,ISToolTip,ISToolTipInv", CLIENT, false, "uiRetainExclude: windows that are always drawn live (Java class name or Lua Type), comma separated.");
         r.key("uiRetainCheck", FLAG, "false", CLIENT, false, "uiRetainCheck: diagnostic; never reuses a window, but compares each draw list it would have reused with the live one and logs differences.");
-        r.key("luaRawgetFast", FLAG, "false", CLIENT, false, "luaRawgetFast: Lua table reads do one hash lookup instead of two (measured slower than stock; off).");
         r.key("luaInternConstants", FLAG, "true", CLIENT, false, "luaInternConstants: string constants of loaded Lua are interned, so table lookups match by identity first.");
         r.key("luaWorkerGate", FLAG, "false", CLIENT, false, "luaWorkerGate: Lua reached from PZ Butter's frame workers waits its turn and runs as the game thread. Needed by the zombie and entity updates on workers (a later version); until then it changes nothing.");
         r.key("luaFileWriteThrottle", FLAG, "false", CLIENT, false, "luaFileWriteThrottle: changes when mod files reach the disk. A heartbeat, pulse, ping or temp-log file opened again within 2 s, or any file rewritten within 0.5 s, is kept in memory and written once the time is up. The last content always reaches the disk, and a mod that reads the file back gets it first.");
@@ -1038,7 +1035,6 @@ vehicleZoneKey SERVER SPEEDUP
         r.key("luaJavaFastNumbers", FLAG, "false", CLIENT, false, "luaJavaFastNumbers: with luaJavaFast, a Lua number given to a numeric Java parameter is converted inline when the game's converter manager is seen to give the same answer on a probe set of values (rounding, truncation, NaN, infinities, out-of-range), instead of through the manager's lookups. Off by default.");
         r.key("translatorPlainText", FLAG, "false", CLIENT, false, "translatorPlainText: translations with no percent sign and no arguments are returned as is;\nthe formatter (and its allocation) only runs for texts that use it.");
         r.key("uiElementUpdateSkip", FLAG, "false", CLIENT, false, "uiElementUpdateSkip: an invisible UI element with no children runs no update tick of its own\nor of Lua (its children still update).");
-        r.key("glBufferBindCache", FLAG, "false", CLIENT, false, "glBufferBindCache: no effect; this setting is ignored. The bind cache made the stock renderer fault the GPU with\npersistentVbo on and measured about 12 % slower.");
         r.key("skinnedUniformSkip", FLAG, "false", CLIENT, false, "skinnedUniformSkip: the skinned-model shader setters skip an upload whose value has not\nchanged since the last one on that shader.");
         r.key("uniformCache", FLAG, "false", CLIENT, false, "uniformCache: a 1f or 1i uniform that already holds the same value on the program skips its\nupload; binding a program clears the memory.");
         r.key("texParamCache", FLAG, "false", CLIENT, false, "texParamCache: texture filters and wrap modes are re-sent only when they change for that\ntexture.");

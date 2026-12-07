@@ -8,7 +8,6 @@ final class GpuTest {
         try { runAll(); }
         catch (Exception | Error e) { throw e; }
         catch (Throwable t) { throw new Exception(t); }
-        bindCache();
         uniformCache();
         texParamCache();
     }
@@ -1272,48 +1271,6 @@ final class GpuTest {
             GpuStats.init();
             assert !GpuStats.guard.on;
         } finally { Settings.load(SelfTest.write("enabled=true\n")); GpuStats.init(); GpuStats.resetForTest(); }
-    }
-
-    // ---- glBufferBindCache: the bound buffer per target is remembered; the same rebind is skipped ----
-
-    static void bindCache() throws Exception {
-        Settings.load(SelfTest.write("enabled=true\n"));
-        GpuPatches.initBindCache();
-        assert !GpuPatches.bcGuard.on : "glBufferBindCache defaults off";
-
-        Settings.load(SelfTest.write("enabled=true\nglBufferBindCache=true\n"));
-        GpuPatches.initBindCache();
-        assert !GpuPatches.bcGuard.on : "the setting is ignored: the cache is dead code until its TODO is done";
-        GpuPatches.bcGuard.on = true;   // the memory itself is still tested
-
-        GpuPatches.bound.clear();
-        assert !GpuPatches.sameBind(34962, 5) : "nothing bound yet";
-        GpuPatches.bindThrough(34962, 5);
-        assert GpuPatches.sameBind(34962, 5) : "the bind is remembered";
-        assert !GpuPatches.sameBind(34962, 6) : "a different buffer binds through";
-        assert !GpuPatches.sameBind(34963, 5) : "targets are separate";
-        GpuPatches.bindThrough(34963, 5);
-        assert !GpuPatches.sameBind(34963, 5) : "the element array binding is VAO state and never cached";
-        GpuPatches.deleted(5);
-        assert !GpuPatches.sameBind(34962, 5) && !GpuPatches.sameBind(34963, 5) : "a delete clears the name everywhere";
-        GpuPatches.bindThrough(34962, 6);
-        GpuPatches.deleted(7);
-        assert GpuPatches.sameBind(34962, 6) : "deleting another name leaves this one";
-
-        // one hook per call chain: GLBufferObject15.glBindBuffer calls GL15.glBindBuffer, so hooking both makes the inner hook
-        // see the outer one's record, skip the real bind, and every GL15-path bind never reaches the driver (the load hung on it)
-        java.util.Set<String> binds = new java.util.HashSet<>();
-        for (Class<?> c : GpuPatches.class.getDeclaredClasses()) {
-            me.zed_0xff.zombie_buddy.Patch p = c.getAnnotation(me.zed_0xff.zombie_buddy.Patch.class);
-            if (p != null && p.methodName().equals("glBindBuffer")) binds.add(p.className());
-        }
-        assert binds.contains("org.lwjgl.opengl.GL15") : "the GL15 bind stays hooked: " + binds;
-        assert !binds.contains("zombie.core.VBO.GLBufferObject15") : "GLBufferObject15.glBindBuffer calls the hooked GL15 bind: " + binds;
-        assert binds.contains("zombie.core.VBO.GLBufferObjectARB") : "the ARB wrapper calls an unhooked function: " + binds;
-
-        Settings.load(SelfTest.write("enabled=true\n"));
-        GpuPatches.initBindCache();
-        assert !GpuPatches.bcGuard.on : "defaults restored";
     }
 
     // ---- uniformCache: 1f/1i uniforms already on the program skip their upload; a program bind clears it ----
