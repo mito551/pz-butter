@@ -513,6 +513,7 @@ ZombiePatches.AnimTwist	characters
 ZombiePatches.CullSortCompare	characters
 ZombiePatches.ForwardDirection	zeroFacingFix
 ZombiePatches.FovGate	visibility
+ZombiePatches.HeadSee	zombieSight
 ZombiePatches.HotSimLevel	lookups
 ZombiePatches.IsLocal	lookups
 ZombiePatches.ModelDrawCost	entity
@@ -523,6 +524,7 @@ ZombiePatches.SchedPost	entityTiming,characters
 ZombiePatches.SchedStart	entityTiming,entity
 ZombiePatches.SchedUpdate	entityTiming,lookups
 ZombiePatches.SimLevel	entity
+ZombiePatches.StairsDraw	zombieSight
 ZombiePatches.StatsGet	lookups
 ZombiePatches.UpdateLos	visibility,entityTiming,devLosCheck
 ZombiePatches.VocalsAdd	sound
