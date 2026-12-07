@@ -86,6 +86,7 @@ public final class LuaSuperOpsBenchRun {
     /** Median ns of one work(n) round, after warming for warmMs; also returns every round. */
     public static long[] run(String workload, int mask, int warmMs, int rounds, int n) throws Exception {
         String src = switch (workload) { case "W1" -> UI; case "W2" -> WORLD; case "W3" -> MIX; default -> throw new IllegalArgumentException(workload); };
+        if (Boolean.getBoolean("pzb.jit")) { LuaJit.testSync = true; LuaJit.threshold = 100; LuaJit.guard.on = true; }
         J2SEPlatform platform = J2SEPlatform.getInstance();
         KahluaTable env = platform.newTable();
         se.krka.kahlua.stdlib.BaseLib.register(env);
