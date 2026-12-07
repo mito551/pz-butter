@@ -31,5 +31,101 @@ public final class LuaJitProbe {
         finally { zombie.core.Core.debug = dbg; }
     }
 
+    public static String selfCheck() {
+        LuaJit.guard.on = true;
+        boolean dbg = zombie.core.Core.debug;
+        zombie.core.Core.debug = false;
+        try { return LuaJit.selfCheck() ? LuaJit.selfCheckResult : "failed: " + LuaJit.selfCheckResult; }
+        finally { zombie.core.Core.debug = dbg; }
+    }
+
     public static int compiled() { return LuaJit.compiled(); }
+
+    private static KahluaThread thread(J2SEPlatform platform, KahluaTable env) {
+        KahluaThread th = new KahluaThread(platform, env);
+        th.debugOwnerThread = Thread.currentThread();
+        return th;
+    }
+
+    private static Prototype chunk(String source) throws Exception {
+        java.io.Reader r = new java.io.StringReader("local function main(...)\n" + source + "\nend\nreturn main()");
+        return org.luaj.kahluafork.compiler.LexState.compile(r.read(), r, "t", "t");
+    }
+
+    /** mode "debug" or "tracing": the observer is on, the JIT is armed with threshold 1; returns the result and leaves compiled() at 0 when nothing ran compiled. */
+    public static String observed(String source, String mode) throws Exception {
+        boolean dbg = zombie.core.Core.debug, tr = LuaLoadGate.tracing;
+        try {
+            zombie.core.Core.debug = mode.equals("debug");
+            LuaLoadGate.tracing = mode.equals("tracing");
+            return run(source, true, 1, mode.equals("debug"));
+        } finally { zombie.core.Core.debug = dbg; LuaLoadGate.tracing = tr; }
+    }
+
+    private static String run(String source, boolean jit, int threshold, boolean keepDebug) throws Exception {
+        if (!keepDebug) return run(source, jit, threshold);
+        J2SEPlatform platform = J2SEPlatform.getInstance();
+        KahluaTable env = platform.newTable();
+        se.krka.kahlua.stdlib.BaseLib.register(env);
+        LuaJit.testSync = jit; LuaJit.threshold = threshold; LuaJit.guard.on = jit;
+        return Arrays.deepToString(thread(platform, env).pcall(new LuaClosure(chunk(source), env), new Object[0]));
+    }
+
+    /** One prototype called 2000 times, alternating between two threads; returns both result strings joined. */
+    public static String twoThreads(boolean jit) throws Exception {
+        J2SEPlatform platform = J2SEPlatform.getInstance();
+        KahluaTable env = platform.newTable();
+        se.krka.kahlua.stdlib.BaseLib.register(env);
+        LuaJit.testSync = jit; LuaJit.threshold = 3; LuaJit.guard.on = jit;
+        boolean dbg = zombie.core.Core.debug;
+        zombie.core.Core.debug = false;
+        try {
+            Prototype p = chunk("local a = ... local s = 0 for i = 1, 5 do s = s + i * (a or 1) end return s");
+            LuaClosure c = new LuaClosure(p, env);
+            KahluaThread t1 = thread(platform, env), t2 = thread(platform, env);
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < 2000; i++) sb.append(Arrays.deepToString((i % 2 == 0 ? t1 : t2).pcall(c, new Object[]{(double) i})));
+            return sb.toString();
+        } finally { zombie.core.Core.debug = dbg; }
+    }
+
+    /** No testSync: after the threshold the background compile installs the function within 2 s. Returns "installed" or the stock results' mismatch. */
+    public static String background() throws Exception {
+        J2SEPlatform platform = J2SEPlatform.getInstance();
+        KahluaTable env = platform.newTable();
+        se.krka.kahlua.stdlib.BaseLib.register(env);
+        LuaJit.testSync = false; LuaJit.threshold = 1000; LuaJit.guard.on = true;
+        boolean dbg = zombie.core.Core.debug;
+        zombie.core.Core.debug = false;
+        try {
+            Prototype outer = chunk("local function f(x) return x + 1 end local r = 0 for i = 1, 1200 do r = f(r) end return r");
+            Prototype f = outer.prototypes[0].prototypes[0];
+            String res = Arrays.deepToString(thread(platform, env).pcall(new LuaClosure(outer, env), new Object[0]));
+            if (!res.contains("1200")) return "wrong result " + res;
+            for (int i = 0; i < 40 && !(LuaJit.F.JIT.getAcquire(f) instanceof LuaJitCompiled); i++) Thread.sleep(50);
+            return LuaJit.F.JIT.getAcquire(f) instanceof LuaJitCompiled ? "installed" : "not installed: " + LuaJit.F.JIT.getAcquire(f);
+        } finally { zombie.core.Core.debug = dbg; }
+    }
+
+    /** Six prototypes whose compiled class throws LinkageError: five calls raise "luaJit internal error" and trip the guard, the sixth runs interpreted. */
+    public static String internalErrors() throws Exception {
+        J2SEPlatform platform = J2SEPlatform.getInstance();
+        KahluaTable env = platform.newTable();
+        se.krka.kahlua.stdlib.BaseLib.register(env);
+        LuaJit.testSync = false; LuaJit.threshold = 1_000_000; LuaJit.guard.on = true; LuaJit.guard.rearm();
+        boolean dbg = zombie.core.Core.debug;
+        zombie.core.Core.debug = false;
+        try {
+            int raised = 0;
+            String sixth = null;
+            for (int k = 0; k < 6; k++) {
+                Prototype outer = chunk("local function g() return " + (k + 1) + " end return g()");
+                if (k < 5) LuaJit.F.JIT.setRelease(outer.prototypes[0].prototypes[0], (LuaJitCompiled) (t, f) -> { throw new LinkageError("boom"); });
+                String r = Arrays.deepToString(thread(platform, env).pcall(new LuaClosure(outer, env), new Object[0]));
+                if (k < 5 && r.contains("luaJit internal error")) raised++;
+                if (k == 5) sixth = r;
+            }
+            return raised + " raised, guard " + (LuaJit.guard.on ? "on" : "off") + ", sixth " + sixth;
+        } finally { zombie.core.Core.debug = dbg; }
+    }
 }

@@ -203,7 +203,7 @@ public final class PairMemo {
     }
 
     static String line() {
-        return check.on ? "devPairMemoCheck: " + checked + " pairs the memo would have skipped, " + differ + " of them differ"
+        return check.on ? "devPairMemoCheck: " + computed + " pairs computed, " + checked + " of them the memo would have skipped, " + differ + " of them differ"
                 : "handoffPairMemo: " + computed + " pairs computed, " + skipped + " skipped";
     }
 

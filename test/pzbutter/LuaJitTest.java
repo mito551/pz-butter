@@ -12,6 +12,12 @@ final class LuaJitTest {
     static void run() throws Exception {
         rewritesApply();
         everyFunctionCompiles();
+        vanillaCompiles();
+        selfCheckAgrees();
+        notEnteredUnderDebugOrTracer();
+        twoThreadsOnePrototype();
+        backgroundInstalls();
+        internalErrorTrips();
         differential();
         thresholdCounts();
         keyStable();
@@ -81,6 +87,83 @@ final class LuaJitTest {
         }
         check(ok > 0, "something compiled");
         System.out.println("luaJit: " + ok + " corpus prototypes compile and verify, " + declined + " declined");
+    }
+
+    /** Every prototype of every vanilla Lua file compiles and verifies, or is declined for size; the ledger numbers are printed (C-172 Task 3). */
+    private static void vanillaCompiles() throws Exception {
+        String g = System.getProperty("pz.game");
+        java.io.File lua = g == null ? null : new java.io.File(g, "media/lua");
+        if (lua == null || !lua.isDirectory()) { System.out.println("luaJit: game Lua not found, vanilla corpus skipped"); return; }
+        java.util.List<java.nio.file.Path> files;
+        try (var walk = java.nio.file.Files.walk(lua.toPath())) { files = walk.filter(f -> f.toString().endsWith(".lua")).toList(); }
+        int[] n = new int[3];   // files compiled, prototypes compiled, prototypes declined
+        long[] bytes = {0};
+        java.util.List<int[]> big = new java.util.ArrayList<>();   // instruction counts of the declined
+        for (var f : files) {
+            se.krka.kahlua.vm.Prototype pr;
+            try { pr = compile(java.nio.file.Files.readString(f, java.nio.charset.StandardCharsets.ISO_8859_1)); } catch (Throwable t) { continue; }
+            n[0]++;
+            vanillaWalk(pr, f.getFileName().toString(), n, bytes, big);
+        }
+        check(n[0] > 1000, "most of the vanilla files compile, got " + n[0]);
+        big.sort((a, b) -> b[0] - a[0]);
+        StringBuilder top = new StringBuilder();
+        for (int i = 0; i < Math.min(5, big.size()); i++) top.append(i == 0 ? "" : ", ").append(big.get(i)[0]);
+        System.out.println("luaJit vanilla: " + n[0] + " files, " + n[1] + " prototypes compiled (" + bytes[0] + " class bytes), " + n[2] + " over MAX_CODE; five largest declined, in instructions: " + top);
+    }
+
+    private static void vanillaWalk(se.krka.kahlua.vm.Prototype p, String what, int[] n, long[] bytes, java.util.List<int[]> big) {
+        byte[] b = LuaJitCompiler.compile(p, LuaJitCompiler.className(LuaJitCompiler.key(p)));
+        if (b == null) { n[2]++; big.add(new int[]{p.code.length}); }
+        else {
+            n[1]++; bytes[0] += b.length;
+            var errs = ClassFile.of().verify(b);
+            check(errs.isEmpty(), what + " does not verify: " + errs);
+        }
+        if (p.prototypes != null) for (var q : p.prototypes) vanillaWalk(q, what, n, bytes, big);
+    }
+
+    private static Class<?> probe() throws Exception { return new Woven().loadClass("pzbutter.LuaJitProbe"); }
+
+    private static void notEnteredUnderDebugOrTracer() throws Exception {
+        String src = "local function f(x) return x + 1 end local r = 0 for i = 1, 20 do r = f(r) end return r";
+        for (String mode : new String[]{"debug", "tracing"}) {
+            Class<?> p = probe();   // a fresh loader: its class map starts empty
+            String stock = (String) p.getMethod("run", String.class, boolean.class).invoke(null, src, false);
+            String got = (String) p.getMethod("observed", String.class, String.class).invoke(null, src, mode);
+            check(stock.equals(got), mode + ": " + got + " vs stock " + stock);
+            check((int) p.getMethod("compiled").invoke(null) == 0, mode + ": nothing compiled");
+        }
+        System.out.println("luaJit: debugger and tracer keep it out");
+    }
+
+    private static void twoThreadsOnePrototype() throws Exception {
+        Class<?> p = probe();
+        String a = (String) p.getMethod("twoThreads", boolean.class).invoke(null, false);
+        String b = (String) p.getMethod("twoThreads", boolean.class).invoke(null, true);
+        check(a.equals(b), "two threads, one prototype: results equal stock");
+        System.out.println("luaJit: two threads on one prototype equal stock");
+    }
+
+    private static void backgroundInstalls() throws Exception {
+        String r = (String) probe().getMethod("background").invoke(null);
+        check(r.equals("installed"), "background compile: " + r);
+        System.out.println("luaJit: background compile installs");
+    }
+
+    private static void internalErrorTrips() throws Exception {
+        String r = (String) probe().getMethod("internalErrors").invoke(null);
+        check(r.startsWith("5 raised, guard off, sixth"), "internal errors: " + r);
+        System.out.println("luaJit: five internal errors trip the guard (" + r + ")");
+    }
+
+    /** The runtime self-check runs its three chunks interpreted and compiled and finds no difference. */
+    private static void selfCheckAgrees() throws Exception {
+        Woven w = new Woven();
+        Class<?> probe = w.loadClass("pzbutter.LuaJitProbe");
+        String res = (String) probe.getMethod("selfCheck").invoke(null);
+        check(res.equals("ok"), "self-check: " + res);
+        System.out.println("luaJit: self-check ok");
     }
 
     /** Everything outside the JDK loads again here; the interpreter's bytes are rewritten the way the game gets them, with the JIT hooks when asked. */

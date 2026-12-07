@@ -77,14 +77,19 @@ final class LuaJitCompiler {
         }
         entries.removeIf(e -> e >= n || data[e]);
         String key = key(p);
-        byte[] bytes = ClassFile.of().build(ClassDesc.ofInternalName(internalName), cb -> {
+        byte[] bytes;
+        try { bytes = ClassFile.of().build(ClassDesc.ofInternalName(internalName), cb -> {
             cb.withFlags(ClassFile.ACC_PUBLIC | ClassFile.ACC_FINAL | ClassFile.ACC_SUPER);
             cb.withInterfaceSymbols(COMPILED);
             cb.withField("KEY", ConstantDescs.CD_String, fb -> fb.withFlags(ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC | ClassFile.ACC_FINAL).with(ConstantValueAttribute.of(key)));
             cb.withMethodBody("<init>", MethodTypeDesc.of(ConstantDescs.CD_void), ClassFile.ACC_PUBLIC, c0 ->
                 c0.aload(0).invokespecial(ConstantDescs.CD_Object, "<init>", MethodTypeDesc.of(ConstantDescs.CD_void)).return_());
             cb.withMethodBody("run", MethodTypeDesc.of(ConstantDescs.CD_void, VM, FRAME), ClassFile.ACC_PUBLIC, c0 -> run(c0, p, code, data, entries));
-        });
+        }); }
+        catch (IllegalArgumentException e) {   // a function whose code does not fit a JVM method (64 KB) is declined like one over MAX_CODE, not counted as a failure
+            if (e.getMessage() != null && e.getMessage().contains("Code length")) return null;
+            throw e;
+        }
         return codeLength(bytes) > MAX_CODE ? null : bytes;
     }
 
