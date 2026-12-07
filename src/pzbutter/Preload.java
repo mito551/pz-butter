@@ -129,8 +129,15 @@ final class Preload {
                     FileTransform.transformReason = "FileSystemImpl loaded before premain";
                 } else {
                     try {
-                        inst.addTransformer(WovenJar.wrap(new FileTransform(), "zombie/fileSystem/FileSystemImpl"::equals), false);
+                        // retransform-capable: the rewrite only changes two constants (no member added), so a class that got defined between the
+                        // snapshot above and this call is retransformed below (C-195: the transformer was never offered FileSystemImpl)
+                        inst.addTransformer(WovenJar.wrap(new FileTransform(), "zombie/fileSystem/FileSystemImpl"::equals), true);
                         FileTransform.transformState = false;   // set by the transform itself when it rewrites the class
+                        for (Class<?> c : inst.getAllLoadedClasses()) {
+                            if (!c.getName().equals("zombie.fileSystem.FileSystemImpl")) continue;
+                            ClassTransformer.diag("fileInflight: FileSystemImpl was defined before the transformer, retransforming");
+                            try { inst.retransformClasses(c); } catch (Throwable t) { ClassTransformer.diag("fileInflight retransform failed: " + t); }
+                        }
                         FileTransform.transformReason = "FileSystemImpl not rewritten (loaded before the transformer?)";
                         try (var log = Preload.log()) {
                             log.begin(System.currentTimeMillis()).text("fileInflight transform installed").end(System.currentTimeMillis());

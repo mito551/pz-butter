@@ -9,7 +9,7 @@ final class ArgWritableTest {
 
     static void run() throws Exception {
         StringBuilder bad = new StringBuilder();
-        try (var files = Files.list(Path.of("src/pzbutter"))) {
+        try (var files = Files.walk(Path.of("src/pzbutter"))) {
             for (Path f : (Iterable<Path>) files.filter(p -> p.toString().endsWith(".java"))::iterator) {
                 String src = Files.readString(f).replaceAll("(?s)/\\*.*?\\*/", " ").replaceAll("//[^\\n]*", " ").replaceAll("\"(?:\\\\.|[^\"\\\\])*+\"", "\"\"");
                 Matcher m = ARG.matcher(src);

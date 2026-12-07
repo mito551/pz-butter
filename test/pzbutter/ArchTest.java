@@ -174,6 +174,16 @@ public final class ArchTest {
         for (String r : reserved) check(!t.contains(r), "RESERVED key now in the template, shrink RESERVED: " + r);
     }
 
+    private static java.util.Set<String> sources;
+
+    /** File names of every source under src/pzbutter, unit folders included. */
+    static java.util.Set<String> sourceNames() throws java.io.IOException {
+        if (sources == null) try (var w = java.nio.file.Files.walk(java.nio.file.Path.of("src/pzbutter"))) {
+            sources = w.map(x -> x.getFileName().toString()).collect(java.util.stream.Collectors.toSet());
+        }
+        return sources;
+    }
+
     static String golden(String name) throws Exception {
         try (java.io.InputStream in = SelfTest.class.getResourceAsStream("golden/" + name)) {
             return new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
@@ -319,7 +329,7 @@ public final class ArchTest {
             for (java.nio.file.Path f : (Iterable<java.nio.file.Path>) files::iterator) {
                 String n = f.getFileName().toString();
                 if (!n.endsWith(".class") || n.contains("$")) continue;
-                if (!java.nio.file.Files.exists(java.nio.file.Path.of("src/pzbutter/" + n.replace(".class", ".java")))) continue;   // test classes share the directory
+                if (!sourceNames().contains(n.replace(".class", ".java"))) continue;   // test classes share the directory
                 Class<?> c = Class.forName("pzbutter." + n.substring(0, n.length() - 6), false, ModCompat.class.getClassLoader());
                 for (Class<?> nested : c.getDeclaredClasses())
                     if (nested.isAnnotationPresent(me.zed_0xff.zombie_buddy.Patch.class))

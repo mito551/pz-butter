@@ -6,7 +6,7 @@ import re
 import sys
 
 here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-files = glob.glob(os.path.join(here, "src", "pzbutter", "*.java"))
+files = glob.glob(os.path.join(here, "src", "pzbutter", "**", "*.java"), recursive=True)
 decl = {}
 for f in files:
     cls = os.path.basename(f)[:-5]
