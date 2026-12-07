@@ -110,3 +110,4 @@ public final class LuaJit {
 
     static int compiled() { return BY_KEY.size(); }
 
+}
