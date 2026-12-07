@@ -45,8 +45,8 @@ final class BakeMisc {
 
     /** Render thread, before stock's glGenerateMipmap: the texture's chain stops at mipLevels - 1. */
     static void mipBeforeGenerate(FBORenderChunk rc) {
-        if (mipLevels <= 0 || rc.tex == null) return;
-        if (!mipApplies(mipLevels, DebugOptions.instance.fboRenderChunk.mipMaps.getValue(), rc.highRes)) return;
+        if (Cfg.MIP_LEVELS <= 0 || rc.tex == null) return;
+        if (!mipApplies(Cfg.MIP_LEVELS, DebugOptions.instance.fboRenderChunk.mipMaps.getValue(), rc.highRes)) return;
         if (!firstTime(rc.tex, rc.tex.getID(), maxLevel(Cfg.MIP_LEVELS))) return;   // a texture parameter lasts as long as the texture
         rc.tex.bind();
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL12.GL_TEXTURE_MAX_LEVEL, maxLevel(Cfg.MIP_LEVELS));
