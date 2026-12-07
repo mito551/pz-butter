@@ -231,7 +231,7 @@ final class LuaSuperOpsTest {
 
     private static final String ITER = "local function iter(s, i) if i < 3 then return i + 1 end end\n";
 
-    private static final String[] CORPUS = {
+    static final String[] CORPUS = {
         // every pair, both outcomes of TEST / EQ / TFORLOOP
         selfCheckChunk(),
         // __index and __eq metamethods (Lua functions: a nested call runs inside a head)

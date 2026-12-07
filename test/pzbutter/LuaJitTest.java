@@ -11,6 +11,7 @@ final class LuaJitTest {
 
     static void run() throws Exception {
         rewritesApply();
+        everyFunctionCompiles();
         System.out.println("ok luaJit");
     }
 
@@ -44,5 +45,34 @@ final class LuaJitTest {
         check(hooks == LuaJitRewrite.RELOAD_SITES - 2, "one hook per covered reload site: " + hooks);
         check(size <= 7_900, "luaMainloop stays within the JIT size limit: " + size);
         System.out.println("luaJit: " + LuaJitRewrite.note + "; luaMainloop " + size + " bytes with the whole chain");
+    }
+
+    private static se.krka.kahlua.vm.Prototype compile(String src) throws java.io.IOException {
+        java.io.Reader r = new java.io.StringReader(src);
+        return org.luaj.kahluafork.compiler.LexState.compile(r.read(), r, "t", "t");
+    }
+
+    private static int[] compileAll(se.krka.kahlua.vm.Prototype p, String what) {
+        int[] counts = {0, 0};   // compiled, declined
+        byte[] b = LuaJitCompiler.compile(p, LuaJitCompiler.className(LuaJitCompiler.key(p)));
+        if (b == null) counts[1]++;
+        else {
+            counts[0]++;
+            var errs = ClassFile.of().verify(b);
+            check(errs.isEmpty(), what + " does not verify: " + errs);
+        }
+        if (p.prototypes != null) for (var q : p.prototypes) { int[] c = compileAll(q, what); counts[0] += c[0]; counts[1] += c[1]; }
+        return counts;
+    }
+
+    /** Task 2: every prototype of the corpus compiles (or is declined for size) and the class verifies. */
+    private static void everyFunctionCompiles() throws Exception {
+        int ok = 0, declined = 0;
+        for (String src : LuaSuperOpsTest.CORPUS) {
+            int[] c = compileAll(compile(src), src.length() > 40 ? src.substring(0, 40) : src);
+            ok += c[0]; declined += c[1];
+        }
+        check(ok > 0, "something compiled");
+        System.out.println("luaJit: " + ok + " corpus prototypes compile and verify, " + declined + " declined");
     }
 }

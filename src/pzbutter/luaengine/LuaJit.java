@@ -18,6 +18,7 @@ public final class LuaJit {
     static final Object QUEUED = new Object();   // pzb$jit value: compile requested
     static final int THRESHOLD = 1000;
     static volatile int threshold = THRESHOLD;   // tests set 1
+    private static final java.util.concurrent.ConcurrentHashMap<String, LuaJitCompiled> BY_KEY = new java.util.concurrent.ConcurrentHashMap<>();
     static volatile boolean testSync;            // tests: compile on the calling thread at the threshold
 
     /** The fields LuaJitRewrite.prototype added; static final so C2 folds the handles. */
@@ -55,10 +56,14 @@ public final class LuaJit {
     /** Compile and define now; null (and the prototype marked NEVER) when the compiler declines. */
     static LuaJitCompiled compileNow(Prototype p) {
         try {
-            String name = LuaJitCompiler.className(LuaJitCompiler.key(p));
-            byte[] bytes = LuaJitCompiler.compile(p, name);
-            if (bytes == null) { F.JIT.setRelease(p, NEVER); return null; }
-            LuaJitCompiled c = (LuaJitCompiled) MethodHandles.lookup().defineClass(bytes).getDeclaredConstructor().newInstance();
+            String key = LuaJitCompiler.key(p);
+            LuaJitCompiled c = BY_KEY.get(key);   // two prototypes with the same key share one class
+            if (c == null) {
+                byte[] bytes = LuaJitCompiler.compile(p, LuaJitCompiler.className(key));
+                if (bytes == null) { F.JIT.setRelease(p, NEVER); return null; }
+                c = (LuaJitCompiled) MethodHandles.lookup().defineClass(bytes).getDeclaredConstructor().newInstance();
+                BY_KEY.put(key, c);
+            }
             F.JIT.setRelease(p, c);
             return c;
         } catch (Throwable t) {
