@@ -1,0 +1,149 @@
+package pzbutter;
+
+import zombie.GameTime;
+import zombie.characters.IsoPlayer;
+import zombie.characters.IsoZombie;
+import zombie.core.textures.ColorInfo;
+import zombie.iso.IsoCell;
+import zombie.iso.IsoGridSquare;
+import zombie.iso.IsoWorld;
+import zombie.iso.LosUtil;
+import zombie.iso.SpriteDetails.IsoFlagType;
+import zombie.iso.SpriteDetails.IsoObjectType;
+
+/**
+ * zombieSight (Plan 40): a zombie that stands exposed on a tile the game marks unseen is still seen. The answer goes into the game's own
+ * IsoZombie.canSeeHeadSquare, so alpha, spotting, panic, music and jump scare stay the game's.
+ */
+public final class ZombieExposure {
+    private ZombieExposure() {}
+
+    /** {@code wall} is true also when either square is missing; its steps are always orthogonal. */
+    interface Grid {
+        boolean wall(int x, int y, int nx, int ny);
+        boolean solid(int x, int y);
+    }
+
+    interface Seen {
+        boolean at(int x, int y);
+    }
+
+    /** No wall edge on the way, and no solid tile before the target's own: one orthogonal step per tile boundary crossed. */
+    static boolean clear(double x1, double y1, double x2, double y2, Grid g) {
+        int x = (int) Math.floor(x1), y = (int) Math.floor(y1), tx = (int) Math.floor(x2), ty = (int) Math.floor(y2);
+        int sx = tx > x ? 1 : -1, sy = ty > y ? 1 : -1;
+        double dx = Math.abs(x2 - x1), dy = Math.abs(y2 - y1);
+        // the line's parameter at the next x and y boundary; an axis whose tile already matches is never stepped again
+        double ax = x == tx ? 0 : (sx > 0 ? x + 1 - x1 : x1 - x) / dx;
+        double ay = y == ty ? 0 : (sy > 0 ? y + 1 - y1 : y1 - y) / dy;
+        for (int n = Math.abs(tx - x) + Math.abs(ty - y); n > 0; n--) {
+            int nx = x, ny = y;
+            if (y == ty || x != tx && ax <= ay) {
+                nx += sx;
+                ax += 1 / dx;
+            } else {
+                ny += sy;
+                ay += 1 / dy;
+            }
+            if (g.wall(x, y, nx, ny)) return false;
+            x = nx;
+            y = ny;
+            if ((x != tx || y != ty) && g.solid(x, y)) return false;
+        }
+        return true;
+    }
+
+    /** One of the 8 neighbours is seen: light, view cone, blindfold and traits stay the game's decision. */
+    static boolean nearSeen(int x, int y, Seen s) {
+        for (int dy = -1; dy <= 1; dy++)
+            for (int dx = -1; dx <= 1; dx++)
+                if ((dx != 0 || dy != 0) && s.at(x + dx, y + dy)) return true;
+        return false;
+    }
+
+    static boolean gate(boolean server, int dz, double distSq, double viewDist) {
+        return !server && dz == 0 && distSq <= viewDist * viewDist;
+    }
+
+    /** The world around one question. One instance, game thread only: no allocation per call. */
+    private static final class View implements Grid, Seen {
+        IsoCell cell;
+        int z, player;
+
+        @Override public boolean at(int x, int y) {
+            IsoGridSquare s = cell.getGridSquare(x, y, z);
+            return s != null && s.isCanSee(player);
+        }
+
+        @Override public boolean wall(int x, int y, int nx, int ny) {
+            IsoGridSquare from = cell.getGridSquare(x, y, z);
+            return from == null || cell.getGridSquare(nx, ny, z) == null
+                || from.testVisionAdjacent(nx - x, ny - y, 0, false, false) == LosUtil.TestResults.Blocked;
+        }
+
+        @Override public boolean solid(int x, int y) {
+            IsoGridSquare s = cell.getGridSquare(x, y, z);
+            return s != null && (s.isSolid() || s.getTree() != null && s.getProperties().has(IsoFlagType.blocksight));
+        }
+    }
+
+    private static final View view = new View();
+
+    /** Cheapest first: only a zombie beside a seen tile casts a ray. */
+    static boolean exposed(IsoZombie z, IsoPlayer p) {
+        if (!Threads.main()) return false;
+        IsoGridSquare s = z.getCurrentSquare();
+        if (s == null) return false;
+        double dx = z.getX() - p.getX(), dy = z.getY() - p.getY();
+        int level = s.getZ();
+        if (!gate(zombie.network.GameServer.server, level - (int) Math.floor(p.getZ()), dx * dx + dy * dy, GameTime.getInstance().getViewDist())) return false;
+        view.cell = IsoWorld.instance.getCell();
+        view.z = level;
+        view.player = p.getPlayerNum();
+        return nearSeen(s.getX(), s.getY(), view) && clear(p.getX(), p.getY(), z.getX(), z.getY(), view);
+    }
+
+    // ---- stairs: the floor above is not drawn while you stand on the lower level ----
+
+    /** Where a stair step leads: north stairs climb toward -y, west stairs toward -x; 1 = the top step, 3 = the bottom one. */
+    static int[] landing(int x, int y, boolean north, int stepsFromTop) {
+        return north ? new int[] {x, y - stepsFromTop} : new int[] {x - stepsFromTop, y};
+    }
+
+    private static final IsoObjectType[] NORTH = {IsoObjectType.stairsTN, IsoObjectType.stairsMN, IsoObjectType.stairsBN};
+    private static final IsoObjectType[] WEST = {IsoObjectType.stairsTW, IsoObjectType.stairsMW, IsoObjectType.stairsBW};
+    private static ColorInfo white;
+    private static int frames;
+
+    /** Game thread, once per player per frame, after the level's objects: draws the zombies around the top of the stairs you are on. */
+    static void stairs(int playerIndex) {
+        IsoPlayer p = IsoPlayer.players[playerIndex];
+        IsoGridSquare on = p == null ? null : p.getCurrentSquare();
+        if (on == null) return;
+        int[] top = null;
+        for (int i = 0; i < 3 && top == null; i++) {
+            if (on.has(NORTH[i])) top = landing(on.getX(), on.getY(), true, i + 1);
+            else if (on.has(WEST[i])) top = landing(on.getX(), on.getY(), false, i + 1);
+        }
+        if (top == null) return;
+        view.cell = IsoWorld.instance.getCell();
+        view.z = on.getZ() + 1;
+        view.player = playerIndex;
+        if (playerIndex == 0) frames++;
+        if (white == null) white = new ColorInfo(1, 1, 1, 1);
+        java.util.ArrayList<IsoZombie> zombies = view.cell.getZombieList();
+        for (int i = 0, n = zombies.size(); i < n; i++) {
+            IsoZombie z = zombies.get(i);
+            IsoGridSquare s = z.getCurrentSquare();
+            if (s == null || s.getZ() != view.z) continue;
+            double dx = z.getX() - (top[0] + 0.5), dy = z.getY() - (top[1] + 0.5);
+            if (dx * dx + dy * dy > 36 || p.getDotWithForwardDirection(z.getX(), z.getY()) <= 0
+                    || !clear(top[0] + 0.5, top[1] + 0.5, z.getX(), z.getY(), view)) continue;
+            ColorInfo light = s.getLightInfo(playerIndex);
+            // ponytail: no fade in or out; add one if the pop is noticeable
+            z.setAlpha(playerIndex, Math.clamp(Math.max(light.r, Math.max(light.g, light.b)), 0f, 1f));
+            z.render(0, 0, 0, white, false, false, null);
+            if (frames % 30 == 0) p.TestZombieSpotPlayer(z);
+        }
+    }
+}

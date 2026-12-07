@@ -225,6 +225,7 @@ lightingStrongFrameMs RENDER SPEEDUP 0 1000 needs=bakeScheduler unit=lighting ro
 lightingGlobalDeltaPct RENDER SPEEDUP 0 100 needs=bakeScheduler unit=lighting role=param
 bloodRebakeCoalesceMs RENDER TRADEOFF 0 10000 needs=bakeScheduler unit=bakes role=param
 zeroFacingFix ENTITIES SPEEDUP unit=fixes role=fix
+zombieSight ENTITIES TRADEOFF unit=fixes role=fix
 numberZombiesBlended ENTITIES TRADEOFF 0 64 unit=characters role=param
 zombieLodFixed3d ENTITIES TRADEOFF 0 510 unit=characters role=param
 zombieModelAddBudgetUs ENTITIES TRADEOFF 0 100000 unit=characters role=param
@@ -846,6 +847,7 @@ vehicleZoneKey SERVER SPEEDUP
         r.key("lightingGlobalDeltaPct", NUM, "2", CLIENT, false, "lightingGlobalDeltaPct: with bakeScheduler, a light change across most of the screen above this % (a flash, a fast dusk) is spread like a slow one (0 = off).");
         r.key("bloodRebakeCoalesceMs", NUM, "250", CLIENT, false, "bloodRebakeCoalesceMs: with bakeScheduler, a texture whose only change is new blood waits this long so several splats share one redraw (0 = at once).");
         r.key("zeroFacingFix", FLAG, "false", CLIENT, false, "zeroFacingFix: a character asked to face a zero-length direction keeps its facing instead of the game stopping with \"Forward Direction cannot be zero length vector\".");
+        r.key("zombieSight", FLAG, "false", CLIENT, false, "zombieSight: a zombie that stands in the open on a tile the game marks unseen, beside a tile you see, is still shown.");
         r.key("numberZombiesBlended", NUM, "0", CLIENT, false, "numberZombiesBlended: how many of the most relevant zombies get blended animations (0 = the game's 20; 1 to 64). Fewer looks stiffer and costs less.");
         r.key("zombieLodFixed3d", NUM, "0", CLIENT, false, "zombieLodFixed3d: changes the simulation. At most this many zombies are drawn as 3D models, the rest as flat sprites that update less often, as the game does past 510 (0 = the game's 510; 50 to 510).");
         r.key("zombieModelAddBudgetUs", NUM, "0", CLIENT, false, "zombieModelAddBudgetUs: changes the simulation for a few frames. Microseconds a frame for zombies getting their 3D model; past it they stay sprites a frame longer (0 = no limit, as the game).");
