@@ -117,9 +117,7 @@ public final class DevPatches {
     public static class RecorderGlState {
         @me.zed_0xff.zombie_buddy.Patch.OnEnter(skipOn = true)
         public static boolean enter(@me.zed_0xff.zombie_buddy.Patch.This Object self, @me.zed_0xff.zombie_buddy.Patch.Argument(0) Object value) {
-            if (DrawRecorder.open.get() == 0) return false;
-            try { return DrawRecorder.glSet(self, value); }
-            catch (Throwable t) { DrawRecorder.guard.fail(t); return false; }
+            return DrawRecorder.glSet(self, value);
         }
     }
 

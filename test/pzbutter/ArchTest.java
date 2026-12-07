@@ -268,7 +268,6 @@ public final class ArchTest {
 
     /** Own-vs-own overlaps, as PatchTable.report prints them (filled from the first real run). */
     static final java.util.Set<String> EXPECTED_OVERLAPS = java.util.Set.of(
-        "patches: overlap org.lwjgl.opengl.GL15.glBindBuffer: GlPatches.BindBuffer + GpuPatches.Gl15Bind (one)",
         "patches: overlap zombie.characters.IsoGameCharacter.setSceneCulled: VpPatches.SceneCulled + ZombiePatches.SceneCulled (both)",
         "patches: overlap se.krka.kahlua.integration.expose.caller.MethodCaller.call: LuaPatches.CallInvoker + UiPatches.JavaCall (one)",
         "patches: overlap zombie.Lua.LuaEventManager.triggerEvent: LuaPatches.TriggerEvent + SquareDeferPatches.Event2 (one)");
@@ -416,8 +415,8 @@ public final class ArchTest {
         check(t.className().equals("se.krka.kahlua.j2se.KahluaTableImpl") && t.methodName().equals("rawget"), "target " + t);
         me.zed_0xff.zombie_buddy.Patch p = LuaPatches.Rawget.class.getAnnotation(me.zed_0xff.zombie_buddy.Patch.class);
         check(p.strictMatch(), "rawget holder must set strictMatch (rawget(int) is another overload)");
-        java.lang.reflect.Method enter = LuaPatches.Rawget.class.getMethod("enter", Object.class, Object.class, Object.class);
-        check(enter.getParameterTypes()[1] == Object.class, "argument 0 binds as Object");
+        java.lang.reflect.Method exit = LuaPatches.Rawget.class.getMethod("exit", Object.class, Object.class, Object.class);
+        check(exit.getParameterTypes()[1] == Object.class, "argument 0 binds as Object");
     }
 
     public static void run() throws Exception {

@@ -181,6 +181,7 @@ public final class DrawRecorder {
      * IOpenGLState.set on a recording thread: the same test the game makes, against this unit's copy of the cache, which the
      * other threads do not write. True when handled here (stock must not run).
      */
+    @Guarded(value = "guard", orElse = "false")
     public static boolean glSet(Object state, Object value) {
         if (open.get() == 0) return false;
         Local l = LOCAL.get();
