@@ -7,13 +7,12 @@ package pzbutter;
  */
 final class AimHold {
     static final Guard guard = new Guard("aimHoldMs");
-    static volatile int holdMs = 150;
+    static final class Cfg { static final int HOLD_MS = Settings.num("aimHoldMs"); }
 
     private AimHold() {}
 
     static void init() {
-        holdMs = Settings.num("aimHoldMs");
-        guard.on = Settings.enabled && holdMs != 150;
+        guard.on = Settings.enabled && Settings.num("aimHoldMs") != 150;
     }
 
     /** As the game's check: not captured by UI, button down, held long enough. */

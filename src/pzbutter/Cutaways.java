@@ -36,7 +36,7 @@ final class Cutaways {
     static final int NORTH = 1, WEST = 2;
 
     static boolean changedOnly, prefilter;
-    static int radius;
+    private static final class Cfg { static final int RADIUS = Settings.num("cutawayRadius"); }
     private static boolean ready;
 
     // private game members, reached through handles (Game.java); null when one is missing
@@ -52,8 +52,7 @@ final class Cutaways {
     static void init() {
         changedOnly = Settings.flag("cutawayInvalidateChanged");
         prefilter = Settings.flag("cutawayVisitPrefilter");
-        radius = Settings.num("cutawayRadius");
-        WorldPatches.cutawayGuard.on = Settings.enabled && (changedOnly || prefilter || radius > 0) && resolveHandles();
+        WorldPatches.cutawayGuard.on = Settings.enabled && (changedOnly || prefilter || Settings.num("cutawayRadius") > 0) && resolveHandles();
         WorldPatches.fastGuard.arm();
     }
 
@@ -207,7 +206,7 @@ final class Cutaways {
                 IsoChunk chunk = (IsoChunk) o;
                 if (camZ < chunk.minLevel || camZ > chunk.maxLevel) continue;
                 if (!chunk.getRenderLevels(p).isOnScreen(camZ)) continue;
-                if (!inRadius(camChunkX, camChunkY, chunk.wx, chunk.wy, radius)) continue;
+                if (!inRadius(camChunkX, camChunkY, chunk.wx, chunk.wy, Cfg.RADIUS)) continue;
                 walls.addAll(chunk.getCutawayDataForLevel(camZ).allWalls);
             }
 
@@ -264,7 +263,7 @@ final class Cutaways {
                 IsoChunk chunk = (IsoChunk) o;
                 if (camZ < chunk.minLevel || camZ > chunk.maxLevel) continue;
                 if (!chunk.getRenderLevels(p).isOnScreen(camZ)) continue;
-                if (!inRadius(camChunkX, camChunkY, chunk.wx, chunk.wy, radius)) continue;
+                if (!inRadius(camChunkX, camChunkY, chunk.wx, chunk.wy, Cfg.RADIUS)) continue;
                 for (Object w : chunk.getCutawayDataForLevel(camZ).exteriorWalls)
                     if (!(boolean) isInRange.invoke(w, p, outOfRange)) setVisited.invoke(w, pd);
             }

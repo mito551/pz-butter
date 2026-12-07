@@ -13,12 +13,11 @@ import zombie.iso.fboRenderChunk.FBORenderChunk;
 final class BakeMisc {
     private BakeMisc() {}
 
-    static int mipLevels;
+    private static final class Cfg { static final int MIP_LEVELS = Settings.num("bakeMipLevels"); }
 
     static void init() {
         ChunkPatches.bloodFadeGuard.arm();
-        mipLevels = Settings.num("bakeMipLevels");
-        ChunkPatches.mipGuard.on = Settings.enabled && mipLevels > 0;
+        ChunkPatches.mipGuard.on = Settings.enabled && Settings.num("bakeMipLevels") > 0;
     }
 
     /** Pushed-out splats still fading are dropped before stock buckets them. */
@@ -48,9 +47,9 @@ final class BakeMisc {
     static void mipBeforeGenerate(FBORenderChunk rc) {
         if (mipLevels <= 0 || rc.tex == null) return;
         if (!mipApplies(mipLevels, DebugOptions.instance.fboRenderChunk.mipMaps.getValue(), rc.highRes)) return;
-        if (!firstTime(rc.tex, rc.tex.getID(), maxLevel(mipLevels))) return;   // a texture parameter lasts as long as the texture
+        if (!firstTime(rc.tex, rc.tex.getID(), maxLevel(Cfg.MIP_LEVELS))) return;   // a texture parameter lasts as long as the texture
         rc.tex.bind();
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL12.GL_TEXTURE_MAX_LEVEL, maxLevel(mipLevels));
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL12.GL_TEXTURE_MAX_LEVEL, maxLevel(Cfg.MIP_LEVELS));
     }
 
     /**

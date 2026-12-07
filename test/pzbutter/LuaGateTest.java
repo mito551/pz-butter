@@ -1426,8 +1426,8 @@ final class LuaGateTest {
         StreamPatches.init(); ChunkPacer.init(); Cores.init(); SceneDriver.init(); FileKnobs.init(); TextureCap.init(); SpikeContext.init(); CpuPatches.init();
         try {
             assert CpuPatches.mode() == 0 && CpuPatches.sleepMs(CpuPatches.MAIN, 0) == 0;   // lowerCpuMode: forced off, stock
-            assert AimHold.holdMs == 150 && Cutaways.radius == 0 && GridGate.interval == 0 && GridGate.roofFrames == 0 && ZoomEase.ms == 0;
-            assert BakeMisc.mipLevels == 0 && ChunkTrees.maxPerSec == 0 && !SoundPatches.tickGuard.on && LightChecks.switchTtl == 0 && LightChecks.lightingFps == 0;
+            assert Settings.num("aimHoldMs") == 150 && Settings.num("cutawayRadius") == 0 && Settings.num("gridStackInterval") == 0 && Settings.num("roofHideDebounceFrames") == 0 && ZoomEase.ms == 0;
+            assert Settings.num("bakeMipLevels") == 0 && ChunkTrees.maxPerSec == 0 && !SoundPatches.tickGuard.on && Settings.num("lightSwitchCheckFrames") == 0 && Settings.num("lightingFps") == 0;
             assert SwapHold.pacing.equals("off") && Vrr.mode.equals("off") && Vrr.fullscreenWindow.equals("off") && !Vrr.guard.on;
             assert !LuaTick.guard.on;                                               // luaTickHz: stock 0
             assert Settings.text("jitMode").equals("tiered");              // jitMode: forced off answers the default

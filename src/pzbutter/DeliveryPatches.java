@@ -301,7 +301,7 @@ public final class DeliveryPatches {
             if (timeRightPressed == null) { AimHold.guard.on = false; return stock; }
             boolean[] b = zombie.input.Mouse.buttonDownStates, ui = zombie.input.Mouse.uiCaptured;
             return AimHold.delayed(ui != null && ui.length > 1 && ui[1], b != null && b.length > 1 && b[1],
-                (float) timeRightPressed.get(), AimHold.holdMs);
+                (float) timeRightPressed.get(), AimHold.Cfg.HOLD_MS);
         } catch (Throwable t) { AimHold.guard.fail(t); return stock; }
     }
 

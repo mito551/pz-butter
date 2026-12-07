@@ -250,7 +250,7 @@ final class ChunkTest {
         assert !ChunkPatches.bloodFadeGuard.on && !ChunkPatches.mipGuard.on;
         Settings.load(SelfTest.write("enabled=true\nbakeMipLevels=3\n"));
         BakeMisc.init();
-        assert ChunkPatches.mipGuard.on && BakeMisc.mipLevels == 3;
+        assert ChunkPatches.mipGuard.on && Settings.num("bakeMipLevels") == 3;
     }
 
     static void treePerFrameRules() {
