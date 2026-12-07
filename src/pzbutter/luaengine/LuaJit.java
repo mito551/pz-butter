@@ -23,12 +23,13 @@ public final class LuaJit {
 
     /** The fields LuaJitRewrite.prototype added; static final so C2 folds the handles. */
     static final class F {
-        static final VarHandle JIT, CALLS;
+        static final VarHandle JIT, CALLS, RESTORE_TOP;
         static {
             try {
                 MethodHandles.Lookup pub = MethodHandles.publicLookup();
                 JIT = pub.unreflectVarHandle(Prototype.class.getField("pzb$jit"));
                 CALLS = pub.unreflectVarHandle(Prototype.class.getField("pzb$calls"));
+                RESTORE_TOP = MethodHandles.privateLookupIn(LuaCallFrame.class, MethodHandles.lookup()).findVarHandle(LuaCallFrame.class, "restoreTop", boolean.class);
             } catch (ReflectiveOperationException e) { throw new ExceptionInInitializerError(e); }
         }
     }
@@ -66,6 +67,8 @@ public final class LuaJit {
         }
         if (c == null) return;
         try {
+            // the stock code right after the hook restores the top after a call that wanted its results counted; compiled code must see it first
+            if ((boolean) F.RESTORE_TOP.get(f)) f.setTop(f.closure.prototype.maxStacksize);
             c.run(t, f);   // an error of the Lua program propagates as the stock case body's would
         } catch (LinkageError e) {   // the class itself is broken: never use it again, count a failure
             try { F.JIT.setRelease(f.closure.prototype, NEVER); guard.fail(e); } catch (Throwable ignored) { /* never throws */ }
