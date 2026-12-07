@@ -35,7 +35,7 @@ public final class LuaJit {
     }
 
     private static final java.util.concurrent.atomic.AtomicInteger QUEUED_N = new java.util.concurrent.atomic.AtomicInteger(), COMPILED_N = new java.util.concurrent.atomic.AtomicInteger(),
-        DECLINED_N = new java.util.concurrent.atomic.AtomicInteger(), FAILED_N = new java.util.concurrent.atomic.AtomicInteger();
+        DECLINED_N = new java.util.concurrent.atomic.AtomicInteger(), CACHED_N = new java.util.concurrent.atomic.AtomicInteger(), FAILED_N = new java.util.concurrent.atomic.AtomicInteger();
     private static volatile java.util.concurrent.ExecutorService pool;
     private static volatile boolean summarised;
 
@@ -87,7 +87,7 @@ public final class LuaJit {
     public static void printSummaryOnce() {
         if (summarised || !guard.on) return;
         summarised = true;
-        Log.say("luaJit: " + COMPILED_N + " compiled, " + DECLINED_N + " too big, " + QUEUED_N + " queued, " + FAILED_N + " failed");
+        Log.say("luaJit: " + COMPILED_N + " compiled, " + CACHED_N + " from cache, " + DECLINED_N + " too big, " + QUEUED_N + " queued, " + FAILED_N + " failed");
     }
 
     /** Compile and define now; null (and the prototype marked NEVER) when the compiler declines. */
@@ -96,11 +96,18 @@ public final class LuaJit {
             String key = LuaJitCompiler.key(p);
             LuaJitCompiled c = BY_KEY.get(key);   // two prototypes with the same key share one class
             if (c == null) {
-                byte[] bytes = LuaJitCompiler.compile(p, LuaJitCompiler.className(key));
-                if (bytes == null) { F.JIT.setRelease(p, NEVER); DECLINED_N.incrementAndGet(); return null; }
-                c = (LuaJitCompiled) MethodHandles.lookup().defineClass(bytes).getDeclaredConstructor().newInstance();
+                LuaJitCache.ensure();
+                c = LuaJitCache.lookup(key);
+                if (c != null) CACHED_N.incrementAndGet();
+                else {
+                    String name = LuaJitCompiler.className(key);
+                    byte[] bytes = LuaJitCompiler.compile(p, name);
+                    if (bytes == null) { F.JIT.setRelease(p, NEVER); DECLINED_N.incrementAndGet(); return null; }
+                    c = (LuaJitCompiled) MethodHandles.lookup().defineClass(bytes).getDeclaredConstructor().newInstance();
+                    LuaJitCache.compiled(name, bytes);
+                    COMPILED_N.incrementAndGet();
+                }
                 BY_KEY.put(key, c);
-                COMPILED_N.incrementAndGet();
             }
             F.JIT.setRelease(p, c);
             return c;

@@ -14,6 +14,11 @@ final class LuaJitTest {
         everyFunctionCompiles();
         differential();
         thresholdCounts();
+        keyStable();
+        cacheRoundTrip();
+        cacheFollowsWovenGeneration();
+        launcherPath();
+        runtimeInWovenJar();
         System.out.println("ok luaJit");
     }
 
@@ -145,5 +150,103 @@ final class LuaJitTest {
             check(compiled == (n == 1000 ? 1 : 0), n + " calls: " + compiled + " compiled");
         }
         System.out.println("luaJit: threshold 1000 counts calls");
+    }
+
+    // ---- Task 6 and 7: the compiled-Lua cache and the woven jar ----
+
+    private static se.krka.kahlua.vm.Prototype fn(int k) throws java.io.IOException {
+        return compile("local function f(a) return a + " + k + " end return f").prototypes[0];
+    }
+
+    private static java.nio.file.Path temp(String name) throws java.io.IOException { return java.nio.file.Files.createTempDirectory(name); }
+
+    /** The same source compiled twice gives the same key; a one-character change in a constant gives another. */
+    private static void keyStable() throws Exception {
+        check(LuaJitCompiler.key(fn(7)).equals(LuaJitCompiler.key(fn(7))), "same source, same key");
+        check(!LuaJitCompiler.key(fn(7)).equals(LuaJitCompiler.key(fn(8))), "a changed constant, another key");
+    }
+
+    /** 60 compiled functions are written to luajit.jar, read back through a loader that has it, and every key is found with its KEY field equal. */
+    private static void cacheRoundTrip() throws Exception {
+        java.nio.file.Path dir = temp("luajit-cache");
+        LuaJitCache.reset();
+        LuaJitCache.keep = true;
+        java.util.List<String> keys = new java.util.ArrayList<>();
+        for (int i = 0; i < 60; i++) {
+            var p = fn(1000 + i);
+            String key = LuaJitCompiler.key(p), name = LuaJitCompiler.className(key);
+            byte[] b = LuaJitCompiler.compile(p, name);
+            check(b != null, "compiles");
+            LuaJitCache.compiled(name, b);
+            keys.add(key);
+        }
+        check(LuaJitCache.save(dir, "abc"), "saved with 60 classes");
+        check(java.nio.file.Files.isRegularFile(dir.resolve("luajit.jar")) && java.nio.file.Files.isRegularFile(dir.resolve("luajit.list")), "both files exist");
+        check(java.nio.file.Files.readAllLines(dir.resolve("luajit.list")).get(0).equals("woven\tabc"), "line 1 names the woven generation");
+        check(!LuaJitCache.save(dir, "abc"), "written once: the jar is frozen");
+        LuaJitCache.reset();
+        try (var cl = new java.net.URLClassLoader(new java.net.URL[] {dir.resolve("luajit.jar").toUri().toURL()}, LuaJitTest.class.getClassLoader())) {
+            LuaJitCache.loader = cl;
+            LuaJitCache.open(dir, "abc");
+            for (String k : keys) check(LuaJitCache.lookup(k) != null, "cache hit for " + k);
+            check(LuaJitCache.hits.get() == 60, "60 hits: " + LuaJitCache.hits.get());
+            check(LuaJitCache.lookup(LuaJitCompiler.key(fn(5))) == null, "a function that was not cached misses");
+        } finally { LuaJitCache.reset(); }
+        // fewer than the minimum is not written
+        LuaJitCache.keep = true;
+        LuaJitCache.compiled("pzbutter/LuaJitLx", new byte[] {1});
+        java.nio.file.Path small = temp("luajit-small");
+        check(!LuaJitCache.save(small, "abc") && !java.nio.file.Files.exists(small.resolve("luajit.jar")), "under 50 classes: nothing written");
+        LuaJitCache.reset();
+    }
+
+    /** A cache of another woven generation is deleted when it is opened, and then misses. */
+    private static void cacheFollowsWovenGeneration() throws Exception {
+        java.nio.file.Path dir = temp("luajit-gen");
+        LuaJitCache.reset();
+        LuaJitCache.keep = true;
+        LuaJitCache.minToSave = 1;
+        var p = fn(77);
+        String key = LuaJitCompiler.key(p), name = LuaJitCompiler.className(key);
+        LuaJitCache.compiled(name, LuaJitCompiler.compile(p, name));
+        check(LuaJitCache.save(dir, "gen1"), "saved");
+        LuaJitCache.reset();
+        LuaJitCache.open(dir, "gen2");
+        check(!java.nio.file.Files.exists(dir.resolve("luajit.jar")) && !java.nio.file.Files.exists(dir.resolve("luajit.list")), "files of another generation are deleted");
+        check(LuaJitCache.lookup(key) == null, "and lookup misses");
+        LuaJitCache.reset();
+    }
+
+    /** The launcher puts luajit.jar on the class path only when both of its files exist. */
+    private static void launcherPath() throws Exception {
+        java.nio.file.Path dir = temp("luajit-launch");
+        check(JvmFlags.luaJitJarFor(dir) == null, "nothing there");
+        java.nio.file.Files.writeString(dir.resolve("luajit.jar"), "x");
+        check(JvmFlags.luaJitJarFor(dir) == null, "no list: left out");
+        java.nio.file.Files.writeString(dir.resolve("luajit.list"), "woven\tx\n");
+        check(dir.resolve("luajit.jar").equals(JvmFlags.luaJitJarFor(dir)), "both files: on the class path");
+    }
+
+    /** The runtime classes (and nested ones) go into the woven jar; the compiler and the rewrite do not. */
+    private static void runtimeInWovenJar() throws Exception {
+        java.nio.file.Path root = java.nio.file.Path.of(LuaJit.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+        java.nio.file.Path tmp = temp("luajit-woven"), own = tmp.resolve("own.jar");
+        try (var out = new java.util.jar.JarOutputStream(java.nio.file.Files.newOutputStream(own));
+             var files = java.nio.file.Files.list(root.resolve("pzbutter"))) {
+            for (java.nio.file.Path f : (Iterable<java.nio.file.Path>) files::iterator)
+                if (f.getFileName().toString().startsWith("LuaJit") && f.toString().endsWith(".class")) {
+                    out.putNextEntry(new java.util.jar.JarEntry("pzbutter/" + f.getFileName()));
+                    out.write(java.nio.file.Files.readAllBytes(f));
+                    out.closeEntry();
+                }
+        }
+        var classes = WovenJar.jitRuntime(own);
+        for (String n : new String[] {"pzbutter/LuaJit", "pzbutter/LuaJitCompiled", "pzbutter/LuaJitOps", "pzbutter/LuaJitCache", "pzbutter/LuaJit$F"})
+            check(classes.containsKey(n), "in the woven jar: " + n + " " + classes.keySet());
+        check(!classes.containsKey("pzbutter/LuaJitCompiler") && !classes.containsKey("pzbutter/LuaJitRewrite"), "the compiler and the rewrite stay out");
+        java.nio.file.Path jar = tmp.resolve("woven.jar"), list = tmp.resolve("woven.txt"), input = tmp.resolve("input.txt");
+        java.nio.file.Files.writeString(input, "x");
+        WovenJar.write(jar, list, classes, java.util.List.of(), java.util.List.of(input), null, input, null);
+        check(WovenJar.read(list).classes().containsAll(classes.keySet()), "the list names them");
     }
 }
