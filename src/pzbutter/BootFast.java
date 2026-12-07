@@ -324,107 +324,85 @@ public final class BootFast {
         try { return zombie.debug.DebugOptions.instance.isoSprite.worldMipmapColors.getValue(); } catch (Throwable t) { return true; }
     };
 
-    private static final ThreadLocal<byte[][]> MIP = ThreadLocal.withInitial(() -> new byte[2][0]);
+    private static final ThreadLocal<byte[][]> MIP = ThreadLocal.withInitial(() -> new byte[3][0]);
 
-    private static int px(byte[] a, int w, int h, int x, int y, int c) {   // stock getPixelClamped
-        x = Math.max(0, Math.min(w - 1, x)); y = Math.max(0, Math.min(h - 1, y));
-        return a[(x + y * w) * 4 + c] & 255;
-    }
+    /** Bytes this thread keeps for the mip work. A test seam. */
+    static int mipScratchBytes() { int n = 0; for (byte[] a : MIP.get()) n += a.length; return n; }
 
-    // TODO: Variant rounds (V-025)
-    /** ImageData.scaleMipLevelMaxAlpha on arrays: a texel with alpha 0 does not count in the average unless transparent colours are preserved. */
-    static void scaleMaxAlpha(byte[] src, int sw, int sh, byte[] dst, int dw, int dh, boolean preserve) {
-        int[] res = new int[4];
-        for (int y = 0; y < dh; y++) for (int x = 0; x < dw; x++) {
-            int cnt;
-            if (preserve || px(src, sw, sh, 2 * x, 2 * y, 3) > 0) {
-                for (int c = 0; c < 4; c++) res[c] = px(src, sw, sh, 2 * x, 2 * y, c);
-                cnt = 1;
-            } else { res[0] = res[1] = res[2] = res[3] = 0; cnt = 0; }
-            cnt += neighbor(src, sw, sh, 2 * x + 1, 2 * y, res);
-            cnt += neighbor(src, sw, sh, 2 * x, 2 * y + 1, res);
-            cnt += neighbor(src, sw, sh, 2 * x + 1, 2 * y + 1, res);
-            if (cnt > 0) for (int c = 0; c < 4; c++) res[c] /= cnt;
-            int o = (x + y * dw) * 4;
-            for (int c = 0; c < 4; c++) dst[o + c] = (byte) (res[c] & 255);
-        }
-    }
-
-    private static int neighbor(byte[] a, int w, int h, int x, int y, int[] res) {   // stock sampleNeighborPixelDiscard
-        if (x < 0 || x >= w || y < 0 || y >= h) return 0;
-        int o = (x + y * w) * 4;
-        if ((a[o + 3] & 255) <= 0) return 0;
-        for (int c = 0; c < 4; c++) res[c] += a[o + c] & 255;
-        return 1;
-    }
-
-    /** ImageData.scaleMipLevelAverage: the plain average of the in-bounds texels of the 2x2 block (alpha included). */
-    static void scaleAverage(byte[] src, int sw, int sh, byte[] dst, int dw, int dh) {
-        int[] res = new int[4];
-        for (int y = 0; y < dh; y++) for (int x = 0; x < dw; x++) {
-            for (int c = 0; c < 4; c++) res[c] = px(src, sw, sh, 2 * x, 2 * y, c);
-            int cnt = 1;
-            cnt += add(src, sw, sh, 2 * x + 1, 2 * y, res);
-            cnt += add(src, sw, sh, 2 * x, 2 * y + 1, res);
-            cnt += add(src, sw, sh, 2 * x + 1, 2 * y + 1, res);
-            for (int c = 0; c < 4; c++) res[c] /= cnt;
-            int o = (x + y * dw) * 4;
-            for (int c = 0; c < 4; c++) dst[o + c] = (byte) (res[c] & 255);
-        }
-    }
-
-    private static int add(byte[] a, int w, int h, int x, int y, int[] res) {   // stock getPixelDiscard
-        if (x < 0 || x >= w || y < 0 || y >= h) return 0;
-        int o = (x + y * w) * 4;
-        for (int c = 0; c < 4; c++) res[c] += a[o + c] & 255;
-        return 1;
-    }
-
-    // TODO: Variant rounds (V-025)
-    /** ImageData.performPreMultipliedAlpha(level): colour * alpha / 255 as the stock float division, in place. */
-    static void premultiply(byte[] a, int w, int h) {
-        for (int i = 0, n = w * h * 4; i < n; i += 4) {
-            int al = a[i + 3] & 255;
-            for (int c = 0; c < 3; c++) a[i + c] = (byte) ((int) ((float) ((a[i + c] & 255) * al) / 255.0f) & 255);
-        }
-    }
-
-    private static byte[] scratch(int slot, int n) {
-        byte[][] s = MIP.get();
+    private static byte[] scratch(byte[][] s, int slot, int n) {
         if (s[slot].length < n) s[slot] = new byte[n];
         return s[slot];
+    }
+
+    // TODO: Variant rounds (V-025)
+    /**
+     * ImageData.scaleMipLevelMaxAlpha, a parent row pair at a time. As stock: the first texel of a 2x2 block is clamped into the parent
+     * (a destination may be larger than half), the other three count only when inside it; texels with alpha 0 do not count, except the
+     * first one when transparent colours are preserved. The plain average of later levels stays the game's: it is faster than arrays.
+     */
+    private static void mipScale(zombie.core.textures.MipMapLevel src, zombie.core.textures.MipMapLevel dst, boolean preserve) {
+        int sw = src.width, sh = src.height, dw = dst.width, dh = dst.height, sr = sw * 4, dr = dw * 4;
+        java.nio.ByteBuffer in = src.getBuffer(), out = dst.getBuffer();
+        byte[][] s = MIP.get();
+        byte[] top = scratch(s, 0, sr), below = scratch(s, 1, sr), row = scratch(s, 2, dr);
+        out.rewind();
+        for (int y = 0; y < dh; y++) {
+            in.get(Math.min(2 * y, sh - 1) * sr, top, 0, sr);
+            boolean two = 2 * y + 1 < sh;
+            if (two) in.get((2 * y + 1) * sr, below, 0, sr);
+            for (int x = 0, o = 0; x < dw; x++, o += 4) {
+                int p = Math.min(2 * x, sw - 1) * 4;
+                int r = 0, g = 0, b = 0, a = 0, n = 0;
+                if (preserve || top[p + 3] != 0) {
+                    r = top[p] & 255; g = top[p + 1] & 255; b = top[p + 2] & 255; a = top[p + 3] & 255; n = 1;
+                }
+                boolean right = 2 * x + 1 < sw;
+                if (right && 2 * y < sh) {   // below the parent (a larger destination) only the clamped first texel counts
+                    int q = (2 * x + 1) * 4;
+                    if (top[q + 3] != 0) { r += top[q] & 255; g += top[q + 1] & 255; b += top[q + 2] & 255; a += top[q + 3] & 255; n++; }
+                }
+                if (two && 2 * x < sw) {
+                    int q = 2 * x * 4;
+                    if (below[q + 3] != 0) { r += below[q] & 255; g += below[q + 1] & 255; b += below[q + 2] & 255; a += below[q + 3] & 255; n++; }
+                }
+                if (two && right) {
+                    int q = (2 * x + 1) * 4;
+                    if (below[q + 3] != 0) { r += below[q] & 255; g += below[q + 1] & 255; b += below[q + 2] & 255; a += below[q + 3] & 255; n++; }
+                }
+                if (n == 4) { r >>= 2; g >>= 2; b >>= 2; a >>= 2; }
+                else if (n > 1) { r /= n; g /= n; b /= n; a /= n; }
+                row[o] = (byte) r; row[o + 1] = (byte) g; row[o + 2] = (byte) b; row[o + 3] = (byte) a;
+            }
+            out.put(y * dr, row, 0, dr);
+        }
     }
 
     /** The hook of scaleMipLevelMaxAlpha: true when done (false: the debug colours are on, stock runs). */
     public static boolean mipMax(boolean preserve, zombie.core.textures.MipMapLevel src, zombie.core.textures.MipMapLevel dst) {
         if (mipDebug.getAsBoolean()) return false;
-        int sn = src.width * src.height * 4, dn = dst.width * dst.height * 4;
-        byte[] s = scratch(0, sn), d = scratch(1, dn);
-        src.getBuffer().get(0, s, 0, sn);
-        scaleMaxAlpha(s, src.width, src.height, d, dst.width, dst.height, preserve);
-        dst.getBuffer().rewind();
-        dst.getBuffer().put(0, d, 0, dn);
+        mipScale(src, dst, preserve);
         return true;
     }
 
-    public static boolean mipAverage(zombie.core.textures.MipMapLevel src, zombie.core.textures.MipMapLevel dst) {
-        if (mipDebug.getAsBoolean()) return false;
-        int sn = src.width * src.height * 4, dn = dst.width * dst.height * 4;
-        byte[] s = scratch(0, sn), d = scratch(1, dn);
-        src.getBuffer().get(0, s, 0, sn);
-        scaleAverage(s, src.width, src.height, d, dst.width, dst.height);
-        dst.getBuffer().rewind();
-        dst.getBuffer().put(0, d, 0, dn);
-        return true;
-    }
+    /** x / 255 rounded down, exact for 0..65025 (every colour * alpha). */
+    private static int div255(int x) { return (x + 1 + (x >> 8)) >> 8; }
 
-    /** Always true: the answer only keeps the stock body reachable behind the hook (BootRewrites.mipmaps). */
+    /** The hook of performPreMultipliedAlpha(level): colour * alpha / 255, rounded down as stock's float division does, a row at a time. */
     public static boolean mipPremultiply(zombie.core.textures.MipMapLevel level) {
-        int n = level.width * level.height * 4;
-        byte[] a = scratch(0, n);
-        level.getBuffer().get(0, a, 0, n);
-        premultiply(a, level.width, level.height);
-        level.getBuffer().put(0, a, 0, n);
+        if (mipDebug.getAsBoolean()) return false;
+        int w = level.width, h = level.height, len = w * 4;
+        java.nio.ByteBuffer buf = level.getBuffer();
+        byte[] row = scratch(MIP.get(), 0, len);
+        for (int y = 0; y < h; y++) {
+            buf.get(y * len, row, 0, len);
+            for (int i = 0; i < len; i += 4) {   // no branch on alpha: it mispredicts on mixed textures
+                int al = row[i + 3] & 255;
+                row[i] = (byte) div255((row[i] & 255) * al);
+                row[i + 1] = (byte) div255((row[i + 1] & 255) * al);
+                row[i + 2] = (byte) div255((row[i + 2] & 255) * al);
+            }
+            buf.put(y * len, row, 0, len);
+        }
         return true;
     }
 
