@@ -71,10 +71,6 @@ public final class LuaPatches {
             try { if (closure instanceof LuaClosure c) LuaFast.internConstants(c.prototype); }
             catch (Throwable t) { /* interning is an optimisation only */ }
         }
-        if (LuaSuperOps.guard.on) {
-            try { if (closure instanceof LuaClosure c) LuaSuperOps.fuseTree(c.prototype); }
-            catch (Throwable t) { LuaSuperOps.guard.fail(t); }
-        }
     }
 
     /** rawget's answer: a table read counts for the open UI element (uiCensus, uiRetained). */

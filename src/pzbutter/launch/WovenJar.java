@@ -150,6 +150,32 @@ public final class WovenJar {
         catch (Exception x) { return false; }
     }
 
+    /** The woven folder while this launch serves the jar, else null (the compiled-Lua cache lives beside it). */
+    static Path servedFolder() { return mode == Mode.SERVE && jar != null ? jar.getParent() : null; }
+
+    /** SHA-256 of the list this launch serves: the compiled-Lua cache is valid for exactly this woven generation. */
+    static String servedListHash() throws Exception { return LuaJitCache.sha256(list); }
+
+    /**
+     * The luaJit runtime classes of this PZ Butter jar, to be saved in the woven jar so the AOT cache can hold them (C-172 Task 6):
+     * LuaJit, LuaJitCompiled, LuaJitOps, LuaJitCache and their nested classes. LuaJitCompiler (Class-File API, cache misses only) and
+     * LuaJitRewrite stay out.
+     */
+    static Map<String, byte[]> jitRuntime(Path ownJar) throws IOException {
+        var out = new java.util.TreeMap<String, byte[]>();
+        try (var j = new JarFile(ownJar.toFile(), false)) {
+            for (var en = j.entries(); en.hasMoreElements(); ) {
+                JarEntry e = en.nextElement();
+                String n = e.getName();
+                if (!n.endsWith(".class") || !n.startsWith("pzbutter/LuaJit")) continue;
+                String base = n.substring(0, n.length() - 6), top = base.contains("$") ? base.substring(0, base.indexOf('$')) : base;
+                if (!java.util.Set.of("pzbutter/LuaJit", "pzbutter/LuaJitCompiled", "pzbutter/LuaJitOps", "pzbutter/LuaJitCache").contains(top)) continue;
+                try (var in = j.getInputStream(e)) { out.put(base, in.readAllBytes()); }
+            }
+        }
+        return out;
+    }
+
     /** The saved jar when the launcher may put it on the class path, else null. */
     static Path usableJar(Path dir) {
         Path j = dir.resolve("woven.jar");
@@ -158,7 +184,7 @@ public final class WovenJar {
 
     /** Only for a jar that is not on this JVM's class path: the JVM opens it again by name ("error in finding JAR file"). */
     private static void discard() {
-        for (Path p : new Path[] {list, jar}) {
+        for (Path p : new Path[] {list, jar, jar.resolveSibling(LuaJitCache.LIST), jar.resolveSibling(LuaJitCache.JAR)}) {   // the compiled-Lua cache goes with its woven generation
             try { Files.deleteIfExists(p); }
             catch (IOException io) { Log.say("wovenJar: " + p.getFileName() + " stays for now: " + io); }
         }
@@ -178,12 +204,13 @@ public final class WovenJar {
         var game = originalsFrom(classPath, separator);
         install.accept(new ClassFileTransformer() {
             @Override public byte[] transform(Module m, ClassLoader l, String name, Class<?> redefining, ProtectionDomain pd, byte[] bytes) {
-                if (redefining != null || name == null || l != ClassLoader.getSystemClassLoader() || !inJar.contains(name)) return null;
+                if (redefining != null || name == null || name.startsWith("pzbutter/") || l != ClassLoader.getSystemClassLoader() || !inJar.contains(name)) return null;   // our own classes have no original
                 byte[] original = game.apply(name);
                 if (original == null) Log.say("wovenJar: no original of " + name);
                 return original;
             }
         });
+        LuaJitCache.discard(jar.getParent());
         try { Files.deleteIfExists(list); }   // never used again; the jar goes once a launch no longer names it
         catch (IOException io) { Log.say("wovenJar: " + io); }
         Log.say("wovenJar: not used, " + why + ". Normal start: " + inJar.size() + " classes get the game's bytes again");
@@ -543,6 +570,10 @@ public final class WovenJar {
         synchronized (collected) { all = new ArrayList<>(collected); }
         Plan plan = plan(all, changed, early);
         Map<String, byte[]> got = capture(inst, plan.classes());
+        if (Settings.flag("luaJit")) {
+            try { got.putAll(jitRuntime(Path.of(WovenJar.class.getProtectionDomain().getCodeSource().getLocation().toURI()))); }
+            catch (Throwable t) { Log.say("wovenJar: the luaJit classes are not saved: " + t); }
+        }
         Set<String> kept = plan(all, changed, early).patches();
         var patches = new ArrayList<String>();
         for (Class<?> c : all) {

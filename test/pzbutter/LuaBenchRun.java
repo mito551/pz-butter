@@ -7,9 +7,9 @@ import se.krka.kahlua.vm.KahluaThread;
 import se.krka.kahlua.vm.LuaClosure;
 import se.krka.kahlua.vm.Prototype;
 
-/** Loaded child-first by LuaSuperOpsBench: runs a workload's work(n) on the interpreter its own loader holds (stock, rewritten, or rewritten and fused). */
-public final class LuaSuperOpsBenchRun {
-    private LuaSuperOpsBenchRun() {}
+/** Loaded child-first by LuaBench: runs a workload's work(n) on the interpreter its own loader holds (stock, rewritten, or rewritten and JIT-compiled). */
+public final class LuaBenchRun {
+    private LuaBenchRun() {}
 
     static final String UI = """
         local Panel = {} Panel.__index = Panel
@@ -84,14 +84,14 @@ public final class LuaSuperOpsBenchRun {
         """;
 
     /** Median ns of one work(n) round, after warming for warmMs; also returns every round. */
-    public static long[] run(String workload, int mask, int warmMs, int rounds, int n) throws Exception {
+    public static long[] run(String workload, int warmMs, int rounds, int n) throws Exception {
         String src = switch (workload) { case "W1" -> UI; case "W2" -> WORLD; case "W3" -> MIX; default -> throw new IllegalArgumentException(workload); };
+        if (Boolean.getBoolean("pzb.jit")) { LuaJit.testSync = true; LuaJit.threshold = 100; LuaJit.guard.on = true; }
         J2SEPlatform platform = J2SEPlatform.getInstance();
         KahluaTable env = platform.newTable();
         se.krka.kahlua.stdlib.BaseLib.register(env);
         java.io.Reader r = new java.io.StringReader(src);
         Prototype p = org.luaj.kahluafork.compiler.LexState.compile(r.read(), r, "bench", "bench");
-        if (mask != 0) LuaSuperOps.fuse(p, mask);
         KahluaThread th = new KahluaThread(platform, env);
         th.debugOwnerThread = Thread.currentThread();
         Object[] ok = th.pcall(new LuaClosure(p, env), new Object[0]);

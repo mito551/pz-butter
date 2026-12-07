@@ -167,7 +167,6 @@ public final class LuaLoadGate {
     /** Woven before the opcode switch of KahluaThread.luaMainloop; frame.pc already points past this instruction. */
     public static void op(int op, LuaCallFrame frame) {
         if (Thread.currentThread() != tracer) return;
-        op = LuaSuperOps.first(op);   // a fused pair runs its first instruction here; the second is traced by the stock loop head
         try {
             LuaClosure c = frame.closure;
             if (rootFrame == null && c == root) rootFrame = frame;
