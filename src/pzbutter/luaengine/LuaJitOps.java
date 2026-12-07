@@ -3,6 +3,8 @@ package pzbutter;
 import se.krka.kahlua.vm.KahluaThread;
 import se.krka.kahlua.vm.KahluaUtil;
 import se.krka.kahlua.vm.LuaCallFrame;
+import se.krka.kahlua.vm.LuaClosure;
+import se.krka.kahlua.vm.KahluaTable;
 import se.krka.kahlua.vm.Prototype;
 import se.krka.kahlua.vm.UpValue;
 import java.lang.invoke.MethodHandle;
@@ -77,7 +79,7 @@ final class LuaJitOps {
 
     /** The rewritten KahluaThread's public bridges and its private meta_ops table, bound once (static final: C2 folds them). A failure here switches the JIT off through the guard. */
     static final class B {
-        static final MethodHandle BIN_META, COMP_META, MATH;
+        static final MethodHandle BIN_META, COMP_META, META, MATH;
         static final String[] META_OPS;
         static {
             try {
@@ -85,6 +87,7 @@ final class LuaJitOps {
                 Class<?> vm = KahluaThread.class;
                 BIN_META = pub.findStatic(vm, "pzb$getBinMetaOp", MethodType.methodType(Object.class, KahluaThread.class, Object.class, Object.class, String.class));
                 COMP_META = pub.findStatic(vm, "pzb$getCompMetaOp", MethodType.methodType(Object.class, KahluaThread.class, Object.class, Object.class, String.class));
+                META = pub.findStatic(vm, "pzb$getMetaOp", MethodType.methodType(Object.class, KahluaThread.class, Object.class, String.class));
                 MATH = pub.findStatic(vm, "pzb$primitiveMath", MethodType.methodType(Double.class, KahluaThread.class, Double.class, Double.class, int.class));
                 var f = vm.getDeclaredField("meta_ops");
                 f.setAccessible(true);
@@ -181,4 +184,63 @@ final class LuaJitOps {
     static boolean EQ(KahluaThread t, LuaCallFrame f, int pc, int a, int b, int c) { return compare(t, f, pc, a, b, c, 23); }
     static boolean LT(KahluaThread t, LuaCallFrame f, int pc, int a, int b, int c) { return compare(t, f, pc, a, b, c, 24); }
     static boolean LE(KahluaThread t, LuaCallFrame f, int pc, int a, int b, int c) { return compare(t, f, pc, a, b, c, 25); }
+
+    static void GETGLOBAL(KahluaThread t, LuaCallFrame f, int pc, int a, int bx) {
+        f.pc = pc + 1;
+        LuaClosure cl = f.closure;
+        f.set(a, t.tableget(cl.env, cl.prototype.constants[bx]));
+    }
+
+    static void SETGLOBAL(KahluaThread t, LuaCallFrame f, int pc, int a, int bx) {
+        f.pc = pc + 1;
+        LuaClosure cl = f.closure;
+        Object v = f.get(a), k = cl.prototype.constants[bx];
+        if (v instanceof LuaClosure lc && k instanceof String) lc.debugName = k.toString();
+        if (se.krka.kahlua.luaj.compiler.LuaCompiler.rewriteEvents) {
+            Object old = cl.env.rawget(k);
+            if (old instanceof KahluaTable && old != v) ((se.krka.kahlua.j2se.KahluaTableImpl) old).setRewriteTable(v);
+        }
+        t.tableSet(cl.env, k, v);
+    }
+
+    static void UNM(KahluaThread t, LuaCallFrame f, int pc, int a, int b) {
+        f.pc = pc + 1;
+        Object v = f.get(b);
+        Double n = KahluaUtil.rawTonumber(v);
+        Object res;
+        if (n != null) res = KahluaUtil.toDouble(-KahluaUtil.fromDouble(n));
+        else {
+            try {
+                Object mm = (Object) B.META.invokeExact(t, v, "__unm");
+                res = t.call(mm, v, null, null);
+            } catch (RuntimeException | Error e) {
+                throw e;
+            } catch (Throwable e) {
+                throw new RuntimeException(e);
+            }
+        }
+        f.set(a, res);
+    }
+
+    /** R(A) -= R(A+2); the compiler emits the jump of sBx. */
+    static void FORPREP(LuaCallFrame f, int pc, int a) {
+        f.pc = pc + 1;
+        double init = KahluaUtil.fromDouble(f.get(a)), step = KahluaUtil.fromDouble(f.get(a + 2));
+        f.set(a, KahluaUtil.toDouble(init - step));
+    }
+
+    /** True: jump back by sBx (the compiler emits it). */
+    static boolean FORLOOP(LuaCallFrame f, int pc, int a) {
+        f.pc = pc + 1;
+        double idx = KahluaUtil.fromDouble(f.get(a)), limit = KahluaUtil.fromDouble(f.get(a + 1)), step = KahluaUtil.fromDouble(f.get(a + 2));
+        idx += step;
+        Double nv = KahluaUtil.toDouble(idx);
+        f.set(a, nv);
+        if (step > 0 ? idx <= limit : idx >= limit) {
+            f.set(a + 3, nv);
+            return true;
+        }
+        f.clearFromIndex(a);
+        return false;
+    }
 }
