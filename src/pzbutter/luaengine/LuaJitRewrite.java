@@ -45,7 +45,7 @@ final class LuaJitRewrite {
         {"setLocalVarToStack", "(Lse/krka/kahlua/vm/LuaCallFrame;I)V"},
     };
 
-    /** The reload sites of luaMainloop: the loop prologue, four inside the catch-all range, and one after the handler. Hooks go into the middle four. */
+    /** The reload sites of luaMainloop: the loop prologue (a Lua function entered from Java), four inside the catch-all range, and one after the handler. Hooks go into all but the last. */
     static final int RELOAD_SITES = 6;
 
     static byte[] prototype(byte[] classFile, ClassLoader loader) {
@@ -79,7 +79,7 @@ final class LuaJitRewrite {
                 cb.with(e);
                 if (e instanceof FieldInstruction f && f.opcode() == Opcode.GETFIELD && f.owner().asInternalName().equals(PROTO) && f.name().equalsString("code")) { afterCode = true; return; }
                 if (e instanceof StoreInstruction s && afterCode && s.slot() == 4 && s.typeKind() == TypeKind.REFERENCE) {
-                    if (site >= 1 && site <= RELOAD_SITES - 2)
+                    if (site <= RELOAD_SITES - 2)
                         cb.aload(0).aload(1).invokestatic(AT, "at", MethodTypeDesc.of(ConstantDescs.CD_void, VM, FRAME));
                     site++;
                 }
@@ -108,7 +108,7 @@ final class LuaJitRewrite {
         });
         byte[] out = ClassFile.of().transformClass(m, body.andThen(bridges));
         LuaJit.arm();
-        note = "luaMainloop hooks at " + (RELOAD_SITES - 2) + " reload sites, " + BRIDGED.length + " bridges";
+        note = "luaMainloop hooks at " + (RELOAD_SITES - 1) + " reload sites, " + BRIDGED.length + " bridges";
         return out;
     }
 

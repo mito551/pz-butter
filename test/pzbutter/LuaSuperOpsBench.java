@@ -24,8 +24,10 @@ public final class LuaSuperOpsBench {
                 byte[] b = in.readAllBytes();
                 if (rewrite && name.equals("se.krka.kahlua.vm.KahluaThread")) {
                     ClassLoader l = ClassLoader.getSystemClassLoader();
-                    b = LuaErrorThrottle.rewriteThread(LuaLoadGate.rewriteThread(b, l), l);
-                    if (fuse || !jit) b = LuaSuperOps.rewrite(b, l);
+                    String c = System.getProperty("pzb.chain", "lg+et+so");   // arms x:<parts>: which rewrites the interpreter gets (lg LuaLoadGate, et ErrorThrottle, so SuperOps)
+                    if (c.contains("lg")) b = LuaLoadGate.rewriteThread(b, l);
+                    if (c.contains("et")) b = LuaErrorThrottle.rewriteThread(b, l);
+                    if (c.contains("so") && (fuse || !jit)) b = LuaSuperOps.rewrite(b, l);
                     if (jit) b = LuaJitRewrite.thread(b, l);
                 } else if (jit && name.equals(LuaJitRewrite.PROTO.replace('/', '.'))) b = LuaJitRewrite.prototype(b, ClassLoader.getSystemClassLoader());
                 return defineClass(name, b, 0, b.length);
@@ -36,6 +38,7 @@ public final class LuaSuperOpsBench {
     public static void main(String[] a) throws Exception {
         String arm = a[0], workload = a[1];
         int warm = a.length > 2 ? Integer.parseInt(a[2]) : 20, rounds = a.length > 3 ? Integer.parseInt(a[3]) : 9, n = a.length > 4 ? Integer.parseInt(a[4]) : 20_000;
+        if (arm.startsWith("x:")) { System.setProperty("pzb.chain", arm.substring(2)); arm = "woven"; }
         boolean jit = arm.startsWith("jit"), fused = arm.equals("fused") || arm.equals("jit+fused");
         System.setProperty("pzb.jit", String.valueOf(jit));
         Woven w = new Woven(!arm.equals("stock"), jit, fused);

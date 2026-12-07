@@ -44,7 +44,7 @@ final class LuaJitTest {
             for (var e : x.code().get())
                 if (e instanceof InvokeInstruction ii && ii.owner().asInternalName().equals("pzbutter/LuaJit") && ii.name().equalsString("at")) hooks++;
         }
-        check(hooks == LuaJitRewrite.RELOAD_SITES - 2, "one hook per covered reload site: " + hooks);
+        check(hooks == LuaJitRewrite.RELOAD_SITES - 1, "one hook per covered reload site: " + hooks);
         check(size <= 7_900, "luaMainloop stays within the JIT size limit: " + size);
         System.out.println("luaJit: " + LuaJitRewrite.note + "; luaMainloop " + size + " bytes with the whole chain");
     }
