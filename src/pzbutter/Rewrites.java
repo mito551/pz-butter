@@ -180,7 +180,6 @@ final class Rewrites {
         ALL.add(new R("luaListenerGate", PipeRewrites.EVENTS, false, ListenerGate::rewrite));   // after the capture, so it comes first
         ALL.add(new R("luaErrorThrottle", LuaErrorThrottle.THREAD, false, LuaErrorThrottle::rewriteThread));
         ALL.add(new R("devLuaOpCensus", LuaErrorThrottle.THREAD, false, LuaOpCensus::rewrite));
-        ALL.add(new R("luaSuperOps", LuaErrorThrottle.THREAD, false, LuaSuperOps::rewrite));
         ALL.add(new R("luaJit", LuaJitRewrite.PROTO, true, LuaJitRewrite::prototype));
         ALL.add(new R("luaJit", LuaErrorThrottle.THREAD, true, LuaJitRewrite::thread));   // adds the pzb$ bridges: first definition only
         ALL.add(new R("scriptParserParallel", ScriptPrep.MANAGER, false, ScriptPrep::rewrite));

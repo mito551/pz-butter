@@ -30,7 +30,7 @@ final class LuaJitTest {
         check(LuaJitRewrite.prototype(p, l) == null, "a second pass over its own output changes nothing");
 
         byte[] stock = FastTest.bytes(LuaJitRewrite.THREAD + ".class");
-        byte[] chain = LuaSuperOps.rewrite(LuaErrorThrottle.rewriteThread(LuaLoadGate.rewriteThread(stock, l), l), l);
+        byte[] chain = LuaErrorThrottle.rewriteThread(LuaLoadGate.rewriteThread(stock, l), l);
         byte[] vm = LuaJitRewrite.thread(chain, l);
         check(vm != null, "thread rewrite: " + LuaJitRewrite.note);
         check(FastTransform.verifyError(vm, l) == null, "the interpreter verifies with the bridges and hooks: " + FastTransform.verifyError(vm, l));
@@ -70,7 +70,7 @@ final class LuaJitTest {
     /** Task 2: every prototype of the corpus compiles (or is declined for size) and the class verifies. */
     private static void everyFunctionCompiles() throws Exception {
         int ok = 0, declined = 0;
-        for (String src : LuaSuperOpsTest.CORPUS) {
+        for (String src : LuaCorpus.CORPUS) {
             int[] c = compileAll(compile(src), src.length() > 40 ? src.substring(0, 40) : src);
             ok += c[0]; declined += c[1];
         }
@@ -121,7 +121,7 @@ final class LuaJitTest {
         java.lang.reflect.Method run = w.loadClass("pzbutter.LuaJitProbe").getMethod("run", String.class, boolean.class);
         java.lang.reflect.Method compiled = w.loadClass("pzbutter.LuaJitProbe").getMethod("compiled");
         int programs = 0;
-        java.util.List<String> all = new java.util.ArrayList<>(java.util.Arrays.asList(LuaSuperOpsTest.CORPUS));
+        java.util.List<String> all = new java.util.ArrayList<>(java.util.Arrays.asList(LuaCorpus.CORPUS));
         java.util.Random rnd = new java.util.Random(20261207L);
         for (int i = 0; i < 2000; i++) all.add(program(rnd));
         for (String src : all) {

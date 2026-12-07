@@ -57,8 +57,7 @@ final class LuaJitCompiler {
 
     /** Class bytes for the prototype, or null when the emitted run() is over MAX_CODE or the code is not what this compiler understands. */
     static byte[] compile(Prototype p, String internalName) {
-        int[] code = new int[p.code.length];
-        for (int i = 0; i < code.length; i++) code[i] = LuaSuperOps.orig(p.code[i]);
+        int[] code = p.code.clone();
         int n = code.length;
         boolean[] data = new boolean[n + 1];
         for (int i = 0; i < n; i++) {
