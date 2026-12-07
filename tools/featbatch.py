@@ -59,11 +59,11 @@ def schedule(ids, reps=3, block=5):
 
 def off_props(keys_java=KEYS_JAVA):
     """Every default-on flag false (a stock-on key stays as the game has it), the non-stock NUM defaults at stock,
-    plus persistentVbo and glBufferBindCache false."""
+    plus persistentVbo false."""
     text = open(keys_java).read()
     keys = [m.group(1) for m in re.finditer(r'r\.key\("(\w+)", FLAG, "true", \w+, (true|false)', text) if m.group(2) == "false"]
     keys = [k for k in keys if k != "enabled"]
-    return " ".join(k + "=false" for k in keys) + " " + NUM_STOCK + " persistentVbo=false glBufferBindCache=false"
+    return " ".join(k + "=false" for k in keys) + " " + NUM_STOCK + " persistentVbo=false"
 
 
 def arm_props(row, off):

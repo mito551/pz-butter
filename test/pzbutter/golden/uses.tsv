@@ -98,6 +98,7 @@ DevPatches.GodModeSet	devScene
 DevPatches.IngameEnter	devScene
 DevPatches.IngameExit	devScene
 DevPatches.KeyDown	devScene
+DevPatches.RecorderGlState	devBakeRecordCheck
 DevPatches.RecorderState	devBakeRecordCheck
 DevPatches.SpeedSet	devScene
 DevPatches.VehicleRemoved	devScene
@@ -156,8 +157,6 @@ GpuPatches.GenRenderbuffers	bakes,bakeNoSyncCheck,gpuStats
 GpuPatches.GenTextures	bakes,bakeNoSyncCheck,gpuStats
 GpuPatches.GetInteger	bakes,bakeNoSyncCheck,gpuStats
 GpuPatches.GetIntegerv	bakes,bakeNoSyncCheck,gpuStats
-GpuPatches.Gl15Bind	gpu
-GpuPatches.Gl15Delete	gpu
 GpuPatches.LinkProgram	bakes,bakeNoSyncCheck,gpuStats
 GpuPatches.RingRender	gpu,gpuStats
 GpuPatches.SmartCalculate	gpu,gpuStats
@@ -170,9 +169,6 @@ GpuPatches.UcInvoke	gpu
 GpuPatches.UcUse	gpu
 GpuPatches.UniformLocation	bakes,bakeNoSyncCheck,gpuStats
 GpuPatches.UseProgram	bakes,bakeNoSyncCheck,gpuStats,glCounters
-GpuPatches.Vbo15Delete	gpu
-GpuPatches.VboArbBind	gpu
-GpuPatches.VboArbDelete	gpu
 GpuPatches.VboFormat	gpu
 GpuPatches.VboMap	gpu,gpuStats
 GpuPatches.VboUnmap	gpu,gpuStats

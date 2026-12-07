@@ -11,6 +11,23 @@ final class DrawRecorderTest {
         recorderOffIsStock();
         threadsKeepApart();
         stateCarried();
+        glCacheCarried();
+    }
+
+    /** The GL state cache copy: a recording thread drops a value its copy holds, and the cache comes back from a snapshot. */
+    static void glCacheCarried() {
+        var mask = zombie.core.opengl.GLState.DepthMask;
+        int i = DrawRecorder.Gl.index(mask);
+        assert i >= 0 && DrawRecorder.Gl.STATES.length > 10 : DrawRecorder.Gl.STATES.length;
+        Object[] saved = DrawRecorder.Gl.snapshot();
+        try {
+            Object[] known = saved.clone();
+            assert saved[i] == null || saved[i] != DrawRecorder.Gl.snapshot()[i] : "a snapshot is a copy";
+            DrawRecorder.Gl.apply(new Object[known.length]);
+            assert DrawRecorder.Gl.snapshot()[i] == null : "dirty stays dirty";
+            assert !DrawRecorder.glSet(mask, new Object()) : "not recording: stock runs";
+        } finally { DrawRecorder.Gl.apply(saved); }
+        assert java.util.Arrays.equals(saved, DrawRecorder.Gl.snapshot()) : "restored";
     }
 
     /** A draw as the game's render code makes it: a slot of the current state, written in place. */

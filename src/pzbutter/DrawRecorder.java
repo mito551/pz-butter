@@ -21,7 +21,9 @@ import zombie.core.textures.TextureDraw;
  * the order the caller names, so the draw list is the one a serial run would have made; postRender entries follow in the same
  * order. The state's own values that every draw bakes in (vertex colours, cutaway textures, wall shader: {@link #STATE}, map
  * ticket 04) are copied from the real state at begin(unit, main) and the last unit's end values go back at splice; a unit
- * that started from other values than a serial run would have given it counts as a state mismatch. devBakeRecordCheck
+ * that started from other values than a serial run would have given it counts as a state mismatch. The game also drops a GL
+ * state command whose value its cache (GLState) already holds, so a recording thread dedupes against its own copy of that
+ * cache ({@link #glSet}), seeded and carried the same way. devBakeRecordCheck
  * compares recorded+spliced with a direct run. Nothing here throws into the game.
  */
 public final class DrawRecorder {
@@ -38,12 +40,73 @@ public final class DrawRecorder {
         SpriteRenderState scratch;
         int unit = -1;
         Object[] start;
+        Object[] gl, glStart;
     }
 
     private static final ThreadLocal<Local> LOCAL = ThreadLocal.withInitial(Local::new);
 
     /** One unit's draws, postRender entries, and its state values at start and end (null when begun without a main state). */
-    private record Segment(TextureDraw[] sprite, Style[] style, TextureDraw[] post, Object[] start, Object[] end) {}
+    private record Segment(TextureDraw[] sprite, Style[] style, TextureDraw[] post, Object[] start, Object[] end,
+                           Object[] glStart, Object[] glEnd) {}
+
+    /** The game's GL state cache: one object per GL state, each with the value it last emitted and a dirty flag. */
+    static final class Gl {
+        static final Object[] STATES;
+        private static final Field CURRENT, DIRTY;
+        private static final java.lang.reflect.Method NEW, EMIT, COPY;
+        static {
+            Object[] s = new Object[0];
+            Field cur = null, dirty = null;
+            java.lang.reflect.Method make = null, emit = null, copy = null;
+            try {
+                Class<?> base = Class.forName("zombie.core.opengl.IOpenGLState"), value = Class.forName("zombie.core.opengl.IOpenGLState$Value");
+                cur = base.getDeclaredField("currentValue");
+                dirty = base.getDeclaredField("dirty");
+                make = base.getDeclaredMethod("defaultValue");
+                emit = base.getDeclaredMethod("Set", value);
+                copy = value.getMethod("set", value);
+                cur.setAccessible(true); dirty.setAccessible(true); make.setAccessible(true); emit.setAccessible(true); copy.setAccessible(true);
+                List<Object> all = new ArrayList<>();
+                for (Field f : Class.forName("zombie.core.opengl.GLState").getFields())
+                    if (base.isAssignableFrom(f.getType())) all.add(f.get(null));
+                s = all.toArray();
+            } catch (Throwable t) {
+                Log.say("devBakeRecordCheck: GL state cache not reachable, not carried: " + t);
+            }
+            STATES = s; CURRENT = cur; DIRTY = dirty; NEW = make; EMIT = emit; COPY = copy;
+        }
+
+        static int index(Object state) {
+            for (int i = 0; i < STATES.length; i++) if (STATES[i] == state) return i;
+            return -1;
+        }
+
+        private static Object copy(Object state, Object v) throws ReflectiveOperationException {
+            Object c = NEW.invoke(state);
+            COPY.invoke(c, v);
+            return c;
+        }
+
+        /** The cache's values; null where the state is dirty (the next set emits whatever it is). */
+        static Object[] snapshot() {
+            Object[] v = new Object[STATES.length];
+            try {
+                for (int i = 0; i < v.length; i++)
+                    if (!DIRTY.getBoolean(STATES[i])) v[i] = copy(STATES[i], CURRENT.get(STATES[i]));
+            } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
+            return v;
+        }
+
+        /** Makes the cache hold v, emitting nothing. */
+        static void apply(Object[] v) {
+            try {
+                for (int i = 0; i < v.length; i++) {
+                    if (v[i] != null) COPY.invoke(CURRENT.get(STATES[i]), v[i]);
+                    DIRTY.setBoolean(STATES[i], v[i] == null);
+                }
+            } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
+        }
+    }
 
     /** GenericSpriteRenderState's private values that render(...) bakes into each draw; written only by their set/clear methods. */
     static final Field[] STATE = stateFields();
@@ -89,6 +152,8 @@ public final class DrawRecorder {
         l.scratch.postRender.clear();
         l.start = null;
         if (main != null) { l.start = values(main); setValues(l.scratch, l.start); }
+        l.glStart = main == null ? null : Gl.snapshot();
+        l.gl = l.glStart == null ? new Object[Gl.STATES.length] : l.glStart.clone();
         l.unit = unit;
         open.incrementAndGet();
     }
@@ -100,7 +165,7 @@ public final class DrawRecorder {
         SpriteRenderState s = l.scratch;
         int n = s.numSprites;
         Segment seg = new Segment(Arrays.copyOf(s.sprite, n), Arrays.copyOf(s.style, n), s.postRender.toArray(new TextureDraw[0]),
-            l.start, l.start == null ? null : values(s));
+            l.start, l.start == null ? null : values(s), l.glStart, l.gl);
         s.postRender.clear();
         Arrays.fill(s.sprite, 0, n, null);   // the segment owns them now: the scratch makes its own next time
         Arrays.fill(s.style, 0, n, null);
@@ -111,6 +176,25 @@ public final class DrawRecorder {
     }
 
     public static boolean active() { return LOCAL.get().unit >= 0; }
+
+    /**
+     * IOpenGLState.set on a recording thread: the same test the game makes, against this unit's copy of the cache, which the
+     * other threads do not write. True when handled here (stock must not run).
+     */
+    @Guarded(value = "guard", orElse = "false")
+    public static boolean glSet(Object state, Object value) {
+        if (open.get() == 0) return false;
+        Local l = LOCAL.get();
+        if (l.unit < 0) return false;
+        int i = Gl.index(state);
+        if (i < 0) return false;
+        if (l.gl[i] != null && value.equals(l.gl[i])) return true;
+        try {
+            l.gl[i] = Gl.copy(state, value);
+            Gl.EMIT.invoke(state, value);
+        } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
+        return true;
+    }
 
     /** The scratch state while this thread records, else null. */
     public static GenericSpriteRenderState state() {
@@ -127,7 +211,7 @@ public final class DrawRecorder {
      */
     public static void splice(Object genericSpriteRenderState, int[] unitOrder) {
         var st = (GenericSpriteRenderState) genericSpriteRenderState;
-        Object[] expect = null;
+        Object[] expect = null, expectGl = null;
         for (int unit : unitOrder) {
             Segment seg = SEGMENTS.remove(unit);
             if (seg == null) continue;
@@ -135,6 +219,11 @@ public final class DrawRecorder {
                 if (expect == null) expect = values(st);
                 if (!Arrays.equals(expect, seg.start)) stateMismatches++;
                 expect = seg.end;
+            }
+            if (seg.glStart != null) {
+                if (expectGl == null) expectGl = Gl.snapshot();
+                if (!Arrays.equals(expectGl, seg.glStart)) stateMismatches++;
+                expectGl = seg.glEnd;
             }
             java.util.Collections.addAll(st.postRender, seg.post);
             for (int i = 0; i < seg.sprite.length; i++) {
@@ -145,6 +234,7 @@ public final class DrawRecorder {
             }
         }
         if (expect != null) setValues(st, expect);
+        if (expectGl != null) Gl.apply(expectGl);
     }
 
     /** Test seam and cleanup: segments of units that were never spliced. */
@@ -161,21 +251,24 @@ public final class DrawRecorder {
     public static int check(Object genericSpriteRenderState, Runnable[] units) {
         var st = (GenericSpriteRenderState) genericSpriteRenderState;
         int start = st.numSprites;
+        Object[] gl = Gl.snapshot();
         for (Runnable u : units) u.run();
-        return compareRerun(st, start, units);
+        return compareRerun(st, start, units, gl);
     }
 
     /**
      * The units already ran straight into state from start on. Takes that list, cuts it back, runs the units again recorded and
      * spliced in order, and compares the two lists. state's list ends as the straight run left it (the recorded copy is dropped).
+     * gl is the GL state cache as it was before the straight run: the rerun must start from it, or it drops commands.
      */
-    static int compareRerun(GenericSpriteRenderState st, int start, Runnable[] units) {
+    static int compareRerun(GenericSpriteRenderState st, int start, Runnable[] units, Object[] gl) {
         int n = st.numSprites - start;
         TextureDraw[] keep = Arrays.copyOfRange(st.sprite, start, start + n);
         Style[] keepStyle = Arrays.copyOfRange(st.style, start, start + n);
         List<Object[]> stock = new ArrayList<>(n);
         for (int i = 0; i < n; i++) stock.add(snapshot(keep[i], keepStyle[i]));
         st.numSprites = start;
+        Gl.apply(gl);
         int[] order = new int[units.length];
         for (int u = 0; u < units.length; u++) {
             order[u] = u;
@@ -217,11 +310,15 @@ public final class DrawRecorder {
     }
 
     private static boolean inCheck;
+    private static Object[] floorGl;
 
     /** OnEnter of renderFloor(IsoGridSquare): where the call's draws begin, or -1 when not checking. */
     public static int floorStart() {
         if (!guard.on || inCheck || active()) return -1;
-        try { return zombie.core.SpriteRenderer.instance.states.getPopulatingActiveState().numSprites; }
+        try {
+            floorGl = Gl.snapshot();
+            return zombie.core.SpriteRenderer.instance.states.getPopulatingActiveState().numSprites;
+        }
         catch (Throwable t) { guard.fail(t); return -1; }
     }
 
@@ -230,7 +327,7 @@ public final class DrawRecorder {
     public static void floorCheck(Object cell, zombie.iso.IsoGridSquare square, int start) {
         var st = zombie.core.SpriteRenderer.instance.states.getPopulatingActiveState();
         inCheck = true;
-        try { compareRerun(st, start, new Runnable[] {() -> ((zombie.iso.fboRenderChunk.FBORenderCell) cell).renderFloor(square)}); }
+        try { compareRerun(st, start, new Runnable[] {() -> ((zombie.iso.fboRenderChunk.FBORenderCell) cell).renderFloor(square)}, floorGl); }
         finally { inCheck = false; }
     }
 

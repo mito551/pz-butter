@@ -10,9 +10,6 @@ final class LuaUiTest {
         luaUiDefaultsOn();
         emptyClosureOnlyBareReturn();
         timingTopTen();
-        rawgetFastSame();
-        rawgetIntRoundTrip();
-        rawgetHookMatchesStock();
         internWalksTree();
         staggerEveryWindowWithin100ms();
         staggerForgetsClosedWindows();
@@ -169,52 +166,6 @@ final class LuaUiTest {
         assert UiTick.size() == 0 : UiTick.size();
     }
 
-    // one get(): a stored value is returned; a missing key says MISS, so the caller asks the metatable as stock
-    // does (stock: !containsKey && metatable != null -> metatable.rawget(key)). rawset(k, null) removes the key,
-    // so a null value means missing.
-    // OWN 7.4: t[1] = "a" reads back "a" through the patched path and through stock rawget(int)
-    static void rawgetIntRoundTrip() {
-        se.krka.kahlua.j2se.KahluaTableImpl t = new se.krka.kahlua.j2se.KahluaTableImpl(new java.util.HashMap<>());
-        t.rawset(1.0, "a");
-        boolean was = LuaFast.rawgetFast, guard = LuaPatches.rawgetGuard.on;
-        LuaFast.rawgetFast = LuaPatches.rawgetGuard.on = true;
-        try {
-            Object fast = LuaPatches.rawgetFast(t, 1.0);
-            assert (fast == LuaPatches.NOT_FAST ? t.rawget((Object) 1.0) : fast).equals("a");
-            assert "a".equals(t.rawget(1));
-        } finally { LuaFast.rawgetFast = was; LuaPatches.rawgetGuard.on = guard; }
-    }
-
-    static void rawgetFastSame() {
-        java.util.HashMap<Object, Object> m = new java.util.HashMap<>();
-        m.put("a", 1.0);
-        assert LuaFast.rawgetFast(m, "a").equals(1.0);
-        assert LuaFast.rawgetFast(m, "b") == LuaFast.MISS && LuaFast.rawgetFast(m, 2.0) == LuaFast.MISS;
-        assert LuaFast.fastAllowed(false, "k", false);
-        assert !LuaFast.fastAllowed(true, "k", false) && !LuaFast.fastAllowed(false, null, false) && !LuaFast.fastAllowed(false, "k", true);
-        assert !LuaFast.fastAllowed(false, 3, false);   // rawget(int) arrives boxed: leave it to stock (it converts to Double)
-    }
-
-    // the hook's answer is the unpatched rawget's: present, missing, missing with a metatable, numeric and boxed-int keys
-    static void rawgetHookMatchesStock() {
-        se.krka.kahlua.j2se.KahluaTableImpl meta = new se.krka.kahlua.j2se.KahluaTableImpl(new java.util.HashMap<>());
-        meta.rawset("inherited", "m");
-        se.krka.kahlua.j2se.KahluaTableImpl t = new se.krka.kahlua.j2se.KahluaTableImpl(new java.util.HashMap<>());
-        t.rawset("a", 1.0);
-        t.rawset(2.0, "two");
-        boolean was = LuaFast.rawgetFast, guard = LuaPatches.rawgetGuard.on;
-        LuaFast.rawgetFast = LuaPatches.rawgetGuard.on = true;
-        try {
-            for (int round = 0; round < 2; round++) {
-                for (Object k : new Object[] {"a", "b", 2.0, 3.0, "inherited", 2}) {
-                    Object fast = LuaPatches.rawgetFast(t, k);
-                    assert fast == LuaPatches.NOT_FAST || java.util.Objects.equals(fast, t.rawget(k)) : k + " " + fast;
-                }
-                t.setMetatable(meta);
-            }
-            assert LuaPatches.rawgetFast(t, "inherited").equals("m") && LuaPatches.rawgetGuard.on;
-        } finally { LuaFast.rawgetFast = was; LuaPatches.rawgetGuard.on = guard; }
-    }
 
     // every String constant in a compiled chunk's prototype tree becomes the interned instance
     static void internWalksTree() {
@@ -239,12 +190,9 @@ final class LuaUiTest {
         for (String k : new String[] {"luaInternConstants", "luaSkipEmpty", "uiTickStagger", "textWidthCache",
                                       "uiLuaFast", "mapStreetMemo", "mapStreetCache", "mapVisitedFast"})
             assert Settings.flag(k) : k;
-        assert !Settings.flag("luaTiming") && !Settings.flag("luaRawgetFast");   // rawget: slower than stock (bench.sh . rawget)
+        assert !Settings.flag("luaTiming");
         UiTick.init(); TextWidths.init(); MapFast.init();   // the hooks' guards are live, not only the flags
         assert UiPatches.tickGuard.on && UiPatches.widthGuard.on && MapPatches.guard.on;
-        Settings.load(SelfTest.write("enabled=true\nluaRawgetFast=true\n"));
-        LuaFast.init();
-        assert LuaPatches.rawgetGuard.on;
         Settings.load(SelfTest.write("enabled=false\n"));
         assert !Settings.flag("luaInternConstants");
     }

@@ -64,6 +64,8 @@ final class BootFastTest {
         mipsByteIdentical();
         premultiplyByteIdentical();
         mipRewrite();
+        mipScratchIsRows();
+        gateRefusesStaleLocals();
         precompileSameAsStock();
         precompileChangedFileMisses();
         precompileCompileErrorFallsBack();
@@ -265,8 +267,7 @@ final class BootFastTest {
         var img = new zombie.core.textures.ImageData(4, 4);
         var cls = zombie.core.textures.ImageData.class;
         var max = cls.getDeclaredMethod("scaleMipLevelMaxAlpha", zombie.core.textures.MipMapLevel.class, zombie.core.textures.MipMapLevel.class, int.class);
-        var avg = cls.getDeclaredMethod("scaleMipLevelAverage", zombie.core.textures.MipMapLevel.class, zombie.core.textures.MipMapLevel.class, int.class);
-        max.setAccessible(true); avg.setAccessible(true);
+        max.setAccessible(true);
         var r = new java.util.Random(12);
         var saved = BootFast.mipDebug;
         BootFast.mipDebug = () -> false;
@@ -282,17 +283,12 @@ final class BootFastTest {
                     var got = new zombie.core.textures.MipMapLevel(dw, dh);
                     assert BootFast.mipMax(preserve, src, got);
                     assert java.util.Arrays.equals(bytes(want), bytes(got)) : "max alpha " + w + "x" + h + " holes " + holes + " preserve " + preserve;
-                    var want2 = new zombie.core.textures.MipMapLevel(dw, dh);
-                    avg.invoke(img, src, want2, 2);
-                    var got2 = new zombie.core.textures.MipMapLevel(dw, dh);
-                    assert BootFast.mipAverage(src, got2);
-                    assert java.util.Arrays.equals(bytes(want2), bytes(got2)) : "average " + w + "x" + h;
                     n++;
                 }
             }
             assert n > 150 : n;
             BootFast.mipDebug = () -> true;
-            assert !BootFast.mipAverage(level(2, 2, r, false), new zombie.core.textures.MipMapLevel(1, 1)) : "the debug colours option keeps the stock loop";
+            assert !BootFast.mipMax(false, level(2, 2, r, false), new zombie.core.textures.MipMapLevel(1, 1)) : "the debug colours option keeps the stock loop";
         } finally { BootFast.mipDebug = saved; }
     }
 
@@ -306,15 +302,108 @@ final class BootFastTest {
             var b = new zombie.core.textures.MipMapLevel(w, h);
             b.getBuffer().put(0, bytes(a));
             pre.invoke(img, a);
-            BootFast.mipPremultiply(b);
+            var saved = BootFast.mipDebug;
+            BootFast.mipDebug = () -> false;
+            try { assert BootFast.mipPremultiply(b); }
+            finally { BootFast.mipDebug = saved; }
             assert java.util.Arrays.equals(bytes(a), bytes(b)) : w + "x" + h;
         }
     }
 
-    static void mipRewrite() {
+    static void mipRewrite() throws Exception {
         var cl = ClassLoader.getSystemClassLoader();
         byte[] t = BootRewrites.mipmaps(FastTest.bytes(BootRewrites.IMAGEDATA + ".class"), cl);
         assert t != null && ZombieMemoTest.verified(t);
+        String refused = DefineCheck.error(BootRewrites.IMAGEDATA, t);
+        assert refused == null : refused;
+        mipChain(DefineCheck.define(BootRewrites.IMAGEDATA, t));
+    }
+
+    /** The shape that crashed the game: a return in front of a copied body leaves a local-variable table naming slots the method no longer has. */
+    static void gateRefusesStaleLocals() {
+        var cl = ClassLoader.getSystemClassLoader();
+        var cf = WorkerTransform.classFile(cl);
+        var model = cf.parse(FastTest.bytes(BootRewrites.IMAGEDATA + ".class"));
+        byte[] bad = cf.transformClass(model, java.lang.classfile.ClassTransform.transformingMethodBodies(
+            mm -> mm.methodName().equalsString("performPreMultipliedAlpha") && mm.methodType().equalsString("(Lzombie/core/textures/MipMapLevel;)V"),
+            new java.lang.classfile.CodeTransform() {
+                @Override public void atStart(java.lang.classfile.CodeBuilder cb) { cb.return_(); }
+                @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) { cb.with(e); }
+            }));
+        assert DefineCheck.error(BootRewrites.IMAGEDATA, bad) != null : "the JVM refuses these bytes";
+        assert FastTransform.verifyError(bad, cl) != null : "the safety check refuses them too";
+        assert FastTransform.verifyError(FastTest.bytes(BootRewrites.IMAGEDATA + ".class"), cl) == null : "and passes the game's own class";
+    }
+
+    /** The rewritten ImageData, loaded for real, against the game's own: both scalers and the premultiply, helper path and stock fallback. */
+    static void mipChain(Class<?> ours) throws Exception {
+        var stock = zombie.core.textures.ImageData.class;
+        var m = zombie.core.textures.MipMapLevel.class;
+        var ctor = ours.getDeclaredConstructor(int.class, int.class);
+        ctor.setAccessible(true);
+        Object a = ctor.newInstance(4, 4), b = new zombie.core.textures.ImageData(4, 4);
+        var saved = BootFast.mipDebug;
+        var r = new java.util.Random(14);
+        try {
+            for (boolean debug : new boolean[] {false, true}) {
+                boolean d = debug;
+                BootFast.mipDebug = () -> d;
+                for (int w : new int[] {1, 2, 3, 5, 17, 33, 256}) for (int h : new int[] {1, 2, 7, 31, 64}) {
+                    // destination sizes: the usual half, and larger ones (hardware sizes), where the first sample is clamped
+                    for (int extra : new int[] {0, 1, 3}) {
+                        int dw = Math.max(1, w >> 1) + extra, dh = Math.max(1, h >> 1) + extra;
+                        for (boolean preserve : new boolean[] {false, true}) {
+                            var src = level(w, h, r, true);
+                            for (String name : new String[] {"scaleMipLevelMaxAlpha", "scaleMipLevelAverage"}) {
+                                var got = new zombie.core.textures.MipMapLevel(dw, dh);
+                                var want = new zombie.core.textures.MipMapLevel(dw, dh);
+                                for (var pair : new Object[][] {{ours, a, got}, {stock, b, want}}) {
+                                    var cls = (Class<?>) pair[0];
+                                    var flag = cls.getDeclaredField("preserveTransparentColor"); flag.setAccessible(true); flag.setBoolean(pair[1], preserve);
+                                    var f = cls.getDeclaredMethod(name, m, m, int.class); f.setAccessible(true);
+                                    f.invoke(pair[1], src, pair[2], 1);
+                                }
+                                assert java.util.Arrays.equals(bytes(want), bytes(got)) : name + " " + w + "x" + h + " -> " + dw + "x" + dh + " preserve " + preserve + " debug " + d;
+                                assert want.getBuffer().position() == got.getBuffer().position() : name + " position";
+                            }
+                        }
+                    }
+                    var x = level(w, h, r, true);
+                    var y = new zombie.core.textures.MipMapLevel(w, h);
+                    y.getBuffer().put(0, bytes(x));
+                    var p1 = ours.getDeclaredMethod("performPreMultipliedAlpha", m); p1.setAccessible(true);
+                    var p2 = stock.getDeclaredMethod("performPreMultipliedAlpha", m); p2.setAccessible(true);
+                    p1.invoke(a, x);
+                    p2.invoke(b, y);
+                    assert java.util.Arrays.equals(bytes(x), bytes(y)) : "premultiply " + w + "x" + h + " debug " + d;
+                    assert x.getBuffer().position() == y.getBuffer().position() : "premultiply position";
+                }
+                // every colour and alpha value
+                var all = new zombie.core.textures.MipMapLevel(256, 256);
+                var same = new zombie.core.textures.MipMapLevel(256, 256);
+                for (int al = 0; al < 256; al++) for (int c = 0; c < 256; c++) {
+                    int o = (al * 256 + c) * 4;
+                    for (var l : new zombie.core.textures.MipMapLevel[] {all, same}) l.getBuffer().put(o, (byte) c).put(o + 1, (byte) (255 - c)).put(o + 2, (byte) c).put(o + 3, (byte) al);
+                }
+                var p1 = ours.getDeclaredMethod("performPreMultipliedAlpha", m); p1.setAccessible(true);
+                var p2 = stock.getDeclaredMethod("performPreMultipliedAlpha", m); p2.setAccessible(true);
+                p1.invoke(a, all);
+                p2.invoke(b, same);
+                assert java.util.Arrays.equals(bytes(all), bytes(same)) : "premultiply all values, debug " + d;
+            }
+        } finally { BootFast.mipDebug = saved; }
+    }
+
+    /** Working memory stays at row size: nothing is kept per whole image. */
+    static void mipScratchIsRows() {
+        var saved = BootFast.mipDebug;
+        BootFast.mipDebug = () -> false;
+        try {
+            var src = new zombie.core.textures.MipMapLevel(512, 512);
+            BootFast.mipMax(false, src, new zombie.core.textures.MipMapLevel(256, 256));
+            BootFast.mipPremultiply(src);
+            assert BootFast.mipScratchBytes() <= 3 * 512 * 4 : BootFast.mipScratchBytes();
+        } finally { BootFast.mipDebug = saved; }
     }
 
     /** The rewritten DoParam against the stock one on a fresh Item each: every instance field equal, or the same exception class. */

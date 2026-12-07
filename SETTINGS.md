@@ -257,7 +257,6 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `luaBudget` | tradeoff | `true` | line | the merged LuaBudget mod. Its rules stay in Zomboid/LuaBudget.properties; no rules, no effect. |
 | `luaSkipEmpty` | speedup | `true` | its unit | Lua functions with an empty body (function() end) are not called. |
 | `luaBudgetAuto` | tradeoff | `false` | its unit | each mod handler luaAdvise names becomes a rule in LuaBudget.properties (N from its cost), kept current; edited or deleted rules are left alone. |
-| `luaRawgetFast` | speedup | `false` | its unit | Lua table reads do one hash lookup instead of two (measured slower than stock; off). |
 | `luaInternConstants` | speedup | `true` | its unit | string constants of loaded Lua are interned, so table lookups match by identity first. |
 | `luaWorkerGate` | speedup | `false` | its unit | Lua reached from PZ Butter's frame workers waits its turn and runs as the game thread. Needed by the zombie and entity updates on workers (a later version); until then it changes nothing. |
 | `luaFileWriteThrottle` | tradeoff | `false` | its unit | changes when mod files reach the disk. A heartbeat, pulse, ping or temp-log file opened again within 2 s, or any file rewritten within 0.5 s, is kept in memory and written once the time is up. The last content always reaches the disk, and a mod that reads the file back gets it first. |
@@ -410,7 +409,6 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `puddleDepthFast` | speedup | `true` | its unit | puddle vertices get their depth from plain arithmetic instead of up to eight thread-local lookups per square; the same values. Needs a restart. |
 | `shadowPrep` | speedup | `false` | its unit | with animBonesParallel, a frame worker computes a zombie\'s shadow size right after its bones, with the game\'s own calculation; the game thread uses it in the same frame while the zombie faces the same way (needs the signed preload start). |
 | `lightingReadParallel` | speedup | `false` | its unit | the per-square light refresh of changed chunks runs on the frame workers, one chunk per task (needs frameThreads 2 or more and the signed preload start). |
-| `glBufferBindCache` | speedup | `false` | overrides | no effect; this setting is ignored. The bind cache made the stock renderer fault the GPU with persistentVbo on and measured about 12 % slower. |
 | `skinnedUniformSkip` | speedup | `false` | its unit | the skinned-model shader setters skip an upload whose value has not changed since the last one on that shader. |
 | `uniformCache` | speedup | `false` | its unit | a 1f or 1i uniform that already holds the same value on the program skips its upload; binding a program clears the memory. |
 | `texParamCache` | speedup | `false` | its unit | texture filters and wrap modes are re-sent only when they change for that texture. |

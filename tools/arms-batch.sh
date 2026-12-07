@@ -16,7 +16,7 @@ import re
 for k,v in re.findall(r'^([A-Za-z0-9]+)=(true|on|auto)$',open('test/pzbutter/golden/defaults.properties').read(),re.M):
     if k!='enabled': print(k+('=false' if v=='true' else '=off'),end=' ')
 PY
-) persistentVbo=false glBufferBindCache=false"
+) persistentVbo=false"
 mkdir -p "$OUT"; cp -p "$ZB_CFG" "$OUT/zb-config.before.json"
 
 # ZombieBuddy loads PZO's preloader when its config lists it, whatever the mod list says: set the config per arm

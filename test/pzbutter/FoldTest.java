@@ -10,9 +10,9 @@ final class FoldTest {
 
     static void run() throws Exception {
         assert !Keys.visible(Keys.BY_NAME.get("renderLastFast")) && !Keys.visible(Keys.BY_NAME.get("bakeFrameBudget"));
-        Properties p = ResolveTest.props("renderLastFast=true\nbakeFrameBudget=8\nluaRawgetFast=false\nfoo=1\n");
+        Properties p = ResolveTest.props("renderLastFast=true\nbakeFrameBudget=8\nfoo=1\n");
         Settings.fold(p);
-        assert p.getProperty("overrides").equals("+renderLastFast") : p;   // 8 and false equal the defaults: not written (Review Focus 1)
+        assert p.getProperty("overrides").equals("+renderLastFast") : p;   // 8 equals the default: not written (Review Focus 1)
         assert !p.containsKey("renderLastFast") && p.getProperty("foo").equals("1");
         p = ResolveTest.props("overrides=-renderLastFast\nrenderLastFast=true\n");   // run.sh --props appends after a written file (Review Focus 2)
         Settings.fold(p);
