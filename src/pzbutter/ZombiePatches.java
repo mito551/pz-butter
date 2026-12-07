@@ -17,6 +17,7 @@ public final class ZombiePatches {
         Features.run("FacingFix", FacingFix::init);
         Features.run("ZombieLod", ZombieLod::init);
         losGuard.arm();
+        sightGuard.arm();
         fovGuard.arm();
         vocalsGuard.arm();
         hotLoopsGuard.arm();
@@ -352,6 +353,40 @@ public final class ZombiePatches {
         @Patch.OnExit
         public static void exit(@Patch.Return(readOnly = false) int ret, @Patch.Local("r") int r) {
             if (r != CullSort.NO_ANSWER) ret = r;
+        }
+    }
+
+    // ---- zombieSight: exposed zombies on unseen tiles are seen (Plan 40) ----
+
+    static final Guard sightGuard = new Guard("zombieSight");
+
+    /** IsoZombie.canSeeHeadSquare answered no: true when the zombie stands exposed all the same. */
+    @Guarded(value = "sightGuard", check = true)
+    public static boolean onHeadSee(zombie.characters.IsoZombie z, zombie.characters.IsoPlayer p) {
+        return ZombieExposure.exposed(z, p);
+    }
+
+    @Patch(className = "zombie.characters.IsoZombie", methodName = "canSeeHeadSquare")
+    @Uses({"zombieSight"})
+    public static class HeadSee {
+        @Patch.OnExit(suppress = Throwable.class)
+        public static void exit(@Patch.This Object self, @Patch.Argument(0) Object player, @Patch.Return(readOnly = false) boolean ret) {
+            if (!ret) ret = ZombiePatches.onHeadSee((zombie.characters.IsoZombie) self, (zombie.characters.IsoPlayer) player);
+        }
+    }
+
+    /** The floor's objects are drawn: add the zombies above the stairs. Off with the same guard. */
+    @Guarded(value = "sightGuard", check = true)
+    public static void onStairsDraw(int playerIndex) {
+        ZombieExposure.stairs(playerIndex);
+    }
+
+    @Patch(className = "zombie.iso.fboRenderChunk.FBORenderCell", methodName = "renderOpaqueObjectsEvent")
+    @Uses({"zombieSight"})
+    public static class StairsDraw {
+        @Patch.OnExit(suppress = Throwable.class)
+        public static void exit(@Patch.Argument(0) int playerIndex) {
+            ZombiePatches.onStairsDraw(playerIndex);
         }
     }
 

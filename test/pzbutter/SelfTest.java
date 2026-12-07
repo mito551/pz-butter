@@ -97,6 +97,7 @@ FrameFeedTest.run();
         ScriptPrepTest.run();
         CostShareTest.run();
         AnimalLosTest.run();
+        ZombieExposureTest.run();
         HotSaveWarmTest.run();
         GridGateScansTest.run();
         ScriptTokensTest.run();
