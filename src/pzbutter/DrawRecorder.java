@@ -278,8 +278,13 @@ public final class DrawRecorder {
         splice(st, order);
         int got = st.numSprites - start;
         int bad = got == n ? 0 : 1;
-        for (int i = 0; i < Math.min(n, got); i++)
-            if (!Arrays.deepEquals(stock.get(i), snapshot(st.sprite[start + i], st.style[start + i]))) bad++;
+        for (int i = 0; i < Math.min(n, got); i++) {
+            Object[] mine = snapshot(st.sprite[start + i], st.style[start + i]);
+            if (Arrays.deepEquals(stock.get(i), mine)) continue;
+            bad++;
+            if (explained < 12) { explained++; Log.say("devBakeRecordCheck: draw " + i + " of " + n + "/" + got + " differs: " + differing(stock.get(i), mine)); }
+        }
+        if (got != n && explained < 24) { explained++; Log.say("devBakeRecordCheck: straight " + n + " draws, recorded " + got); }
         // the straight run's draws are the ones the game keeps
         for (int i = 0; i < n; i++) { st.numSprites = start + i; st.CheckSpriteSlots(); st.sprite[start + i] = keep[i]; st.style[start + i] = keepStyle[i]; }
         st.numSprites = start + n;
@@ -307,6 +312,23 @@ public final class DrawRecorder {
         } catch (IllegalAccessException e) { throw new IllegalStateException(e); }
         v[v.length - 1] = style == null ? null : style.getClass();
         return v;
+    }
+
+    /** The first differing fields are logged (the first dozen draws), so a mismatch count can be traced to a cause. */
+    private static int explained;
+
+    private static String differing(Object[] a, Object[] b) {
+        StringBuilder s = new StringBuilder();
+        for (int i = 0; i < a.length; i++) {
+            if (Arrays.deepEquals(new Object[] {a[i]}, new Object[] {b[i]})) continue;
+            s.append(i < FIELDS.size() ? FIELDS.get(i).getName() : "style").append('=').append(show(a[i])).append('/').append(show(b[i])).append(' ');
+        }
+        return s.toString().trim();
+    }
+
+    private static String show(Object x) {
+        String s = x instanceof float[] f ? Arrays.toString(f) : x instanceof int[] n ? Arrays.toString(n) : String.valueOf(x);
+        return s.length() > 40 ? s.substring(0, 40) : s;
     }
 
     private static boolean inCheck;
