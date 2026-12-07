@@ -36,34 +36,19 @@ public final class HordeBatch {
         return ok;
     }
 
-    /**
-     * The game's queue (RenderList.DrawQueued) keeps the ModelSlotRenderData and its instance data until the flush at the end of renderMovingObjects,
-     * but TextureDraw.postRender recycles that data right after each draw: the flush then read nulled model instances (NPE in GetTexture) and the throw
-     * left ShaderBufferData.currentInstance unreset, so every later frame overflowed the 128-instance buffer. A queued slot's postRender is held back
-     * until RenderList.Reset, after the flush. Render thread only.
-     */
-    private static final java.util.IdentityHashMap<Object, Boolean> held = new java.util.IdentityHashMap<>();
-    static volatile java.util.function.Consumer<Object> release = s -> ((zombie.core.skinnedmodel.model.ModelSlotRenderData) s).postRender();
+    /** Draws queued by RenderList.DrawQueued and not yet drawn: Reset (the flush) zeroes it, the end of the render state reports what is left. Render thread only. */
+    private static int pending, reported;
 
-    /** RenderList.DrawQueued(slot, data): the queue now references the slot. Never throws. */
-    public static void hold(Object slot) {
-        try { if (on && !broken && slot != null) held.put(slot, Boolean.TRUE); } catch (Throwable t) { /* the slot is recycled as stock does */ }
-    }
+    /** RenderList.DrawQueued(slot, data). Never throws. */
+    public static void queued() { pending++; }
 
-    /** ModelSlotRenderData.postRender: true while the queue still references this slot (the stock body is skipped). Never throws. */
-    public static boolean holds(Object slot) {
-        try { return !held.isEmpty() && held.containsKey(slot); } catch (Throwable t) { return false; }
-    }
+    /** RenderList.Reset, after the flush. Never throws. */
+    public static void flushed() { pending = 0; }
 
-    /** RenderList.Reset, the queue is drawn and emptied: every held slot gets its postRender now. Never throws. */
-    public static void releaseHeld() {
+    /** SpriteRenderer.postRender exit: the state is drawn; draws still queued here were queued after (or without) a flush. Never throws. */
+    public static void stateEnded() {
         try {
-            if (held.isEmpty()) return;
-            Object[] all = held.keySet().toArray();
-            held.clear();
-            for (Object s : all) {
-                try { release.accept(s); } catch (Throwable t) { Log.say("horde batch: release failed (" + t + ")"); }
-            }
+            if (pending > 0 && reported++ < 40) Log.say("horde batch: " + pending + " queued draws left at the end of a render state, frame " + FrameClock.frameNo);
         } catch (Throwable t) { /* never throws */ }
     }
 

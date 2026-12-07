@@ -22,6 +22,7 @@ final class AnimTest {
         taskErrorReported();
         flushRunsEachOnceOnThePool();
         asyncFlush();
+        bonesAskingForTheirOwnPlayer();
         ballisticsReaders();
     }
 
@@ -73,6 +74,7 @@ final class AnimTest {
     static final class Fake {
         boolean pending, claimed, eligible = true, boom, skip; volatile java.util.concurrent.CountDownLatch gate; float dt, ranDt; final java.util.concurrent.atomic.AtomicInteger runs = new java.util.concurrent.atomic.AtomicInteger();
         volatile Thread ranOn;
+        volatile Runnable inside;   // runs inside the bone math, as the rewritten accessors the bones call do
     }
 
     static final java.util.List<Object> failures = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
@@ -86,7 +88,7 @@ final class AnimTest {
         public void release(Object p) { Fake f = (Fake) p; synchronized (f) { f.pending = false; f.claimed = false; } }
         public float dt(Object p) { return ((Fake) p).dt; }
         public void dt(Object p, float v) { ((Fake) p).dt = v; }
-        public void bones(Object p, float dt) { Fake f = (Fake) p; var g = f.gate; if (g != null) { try { g.await(); } catch (InterruptedException e) { throw new RuntimeException(e); } } if (f.boom) throw new IllegalStateException("boom"); f.ranDt = dt; f.ranOn = Thread.currentThread(); f.runs.incrementAndGet(); }
+        public void bones(Object p, float dt) { Fake f = (Fake) p; var in = f.inside; if (in != null) in.run(); var g = f.gate; if (g != null) { try { g.await(); } catch (InterruptedException e) { throw new RuntimeException(e); } } if (f.boom) throw new IllegalStateException("boom"); f.ranDt = dt; f.ranOn = Thread.currentThread(); f.runs.incrementAndGet(); }
         public void failed(Object p, Throwable t) { failures.add(p); }
         public boolean skipsThisUpdate(Object p) { return ((Fake) p).skip; }
     };
@@ -201,6 +203,23 @@ final class AnimTest {
     }
 
     /** animBatchAsync: flush returns while a worker is blocked in a zombie's bones; a read of that zombie waits for it (no double compute, no early read); the next begin() joins. */
+    /** C-176: an accessor the bones themselves call touches the player being computed; it must not wait for its own batch entry (it hung every worker for 2 s a call). */
+    static void bonesAskingForTheirOwnPlayer() {
+        setUp(true);
+        AnimBatch.asyncOn = true;
+        try {
+            Fake f = new Fake();
+            f.inside = () -> AnimBatch.touch(f);
+            AnimBatch.begin();
+            assert AnimBatch.defer(f, 0.5f) && f.pending;
+            long t0 = System.nanoTime();
+            AnimBatch.touch(f);
+            long ms = (System.nanoTime() - t0) / 1_000_000;
+            assert f.runs.get() == 1 && !f.pending : "the bones ran once";
+            assert ms < 500 : "the nested touch waited " + ms + " ms for its own player";
+        } finally { AnimBatch.asyncOn = false; tearDown(); }
+    }
+
     static void asyncFlush() throws Exception {
         setUp(true);
         LuaGate.resetForTest(); LuaGate.guard.on = true; LuaGate.claim();

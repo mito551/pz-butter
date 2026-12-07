@@ -130,18 +130,27 @@ public final class AnimBatch {
         }
     }
 
+    /** The player whose bones this thread is computing right now: the rewritten accessors the bones call must not wait for the player they are part of (C-176). */
+    private static final ThreadLocal<Object> computing = new ThreadLocal<>();
+
+    private static void bonesOf(Access a, Object p) throws Throwable {
+        computing.set(p);
+        try { a.bones(p, a.dt(p)); } finally { computing.remove(); }
+    }
+
     public static void touch(Object p) {
         Access a = access;
         if (a == null) return;
         try {
             if (Thread.currentThread() != owner) {          // another thread: only a batch in flight is waited for, a collecting window is not ours to touch
-                if (flying && a.pending(p)) waitDone(a, p);
+                if (flying && a.pending(p) && computing.get() != p) waitDone(a, p);
                 return;
             }
             if (!a.pending(p)) return;
             if (asyncOn) {
+                if (computing.get() == p) return;            // our own bones call an accessor of this player: it is being computed, not waited for
                 if (a.tryClaim(p)) {
-                    try { a.bones(p, a.dt(p)); forced++; }
+                    try { bonesOf(a, p); forced++; }
                     catch (Throwable t) { a.failed(p, t); }
                     finally { a.release(p); }
                 } else waitDone(a, p);                       // a worker holds it: its bones are finished when pending goes down
@@ -168,7 +177,7 @@ public final class AnimBatch {
         try {
             Access a = access;
             if (a == null || !(asyncOn ? a.tryClaim(p) : a.claim(p))) return;   // two queue entries for one player: only one worker runs it
-            try { a.bones(p, a.dt(p)); } finally { if (asyncOn) a.release(p); }
+            try { bonesOf(a, p); } finally { if (asyncOn) a.release(p); }
             SkinPre.after(p);
             ShadowPrep.after(p);
         } catch (Throwable t) {
