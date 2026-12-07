@@ -889,7 +889,6 @@ public final class BootFast {
             pumpWork = hasWork;
             pumpCalls = 0; pumpThrows = 0; pumpPaused = false; pumpOn = true;
             pumpStartNs = System.nanoTime();
-            try { BootProgress.begin(); } catch (Throwable e) { BootProgress.guard.fail(e); }
             pumpDone.drainPermits();
             FileKnobs.pumping = true;
             Thread t = Threads.daemon(BootFast::pumpLoop, "PZButter-boot-pump");
@@ -943,7 +942,6 @@ public final class BootFast {
             FileKnobs.pumping = false;
         }
         try { FileKnobs.bootPool(0); } catch (Throwable e) { FileKnobs.guard.fail(e); }
-        try { BootProgress.end(); } catch (Throwable e) { BootProgress.guard.fail(e); }
         t.interrupt();
         try { t.join(1000); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
         boolean work;
@@ -967,7 +965,6 @@ public final class BootFast {
     static volatile boolean noIntro, noClick;
 
     static void init() {
-        BootProgress.init();
         TextureCap.init();
         noIntro = Settings.flag("noIntroWait");
         noClick = Settings.flag("noClickToStart");

@@ -1,7 +1,7 @@
 -- Frost Revolution governor: S1 pin, S2 frame rate + sentinel, S3 thaw rate, S4 triggers, S5/S6 leaf swaps.
 local here = debug.getinfo(1, "S").source:sub(2)
 local root = here:match("^(.*)/test/lua/") or "."
-local GOV = root .. "/mod/PZButter_FrostRevolution/42/media/lua/shared/PZB_FR_Governor.lua"
+local GOV = root .. "/mod/unshipped/PZButter_FrostRevolution/42/media/lua/shared/PZB_FR_Governor.lua"
 
 local clock, thawCalls, passCalls, stoveBase
 local env

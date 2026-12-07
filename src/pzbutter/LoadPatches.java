@@ -371,22 +371,6 @@ public final class LoadPatches {
         public static boolean enter(@Patch.This Object self) { return BootFast.logoDrawSkipped(self); }
     }
 
-    /** bootProgress: a progress frame while the mods, scripts and Lua files load (boot only; the pump's window gates it). */
-    @Patch(className = "zombie.scripting.ScriptManager", methodName = "LoadFile")
-    @Uses({"bootScreens"})
-    public static class ProgressScript {
-        @Patch.OnExit
-        public static void exit() { BootProgress.tick(BootProgress.SCRIPT); }
-    }
-
-    /** RunLua(String) calls RunLua(String, boolean): only the two-argument overload is counted, once per file. */
-    @Patch(className = "zombie.Lua.LuaManager", methodName = "RunLua", strictMatch = true)
-    @Uses({"bootScreens"})
-    public static class ProgressLua {
-        @Patch.OnExit
-        public static void exit(@Patch.Argument(0) String file, @Patch.Argument(1) boolean flag) { BootProgress.tick(BootProgress.LUA); }
-    }
-
     /** textureCap: the largest texture the game allows is at most the cap (textures the game already limits; tile packs are not flagged). */
     @Patch(className = "zombie.core.Core", methodName = "getMaxTextureSize")
     @Uses({"parsers"})

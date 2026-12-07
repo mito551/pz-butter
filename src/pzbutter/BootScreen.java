@@ -15,7 +15,7 @@ import zombie.ui.TextManager;
 import zombie.ui.UIFont;
 
 /**
- * Boot loading screen (launch to main menu), inspired by the loading screen of Lugli's Fast Loading
+ * Boot loading screen (launch to main menu; the one painter of the boot: the older text-only progress frame was merged into it), inspired by the loading screen of Lugli's Fast Loading
  * (workshop 3787104045, MIT). The game draws one frame (its epilepsy warning) and then loads for tens of seconds with that
  * frame frozen. This draws the game's own stage text, the file or mod being read, a progress bar, and two clocks (since
  * process start, since the stage began).
@@ -140,10 +140,13 @@ public final class BootScreen {
             Core c = Core.getInstance();
             TextManager tm = TextManager.instance;
             if (c == null || tm == null || tm.font == null || SpriteRenderer.instance == null) return;
-            c.StartFrame();
-            c.EndFrame();
-            c.StartFrameUI();
-            try { body(c, tm, now); } finally { c.EndFrameUI(); }
+            BootFast.pumpPause(true);   // no file task runs while the frame is built
+            try {
+                c.StartFrame();
+                c.EndFrame();
+                c.StartFrameUI();
+                try { body(c, tm, now); } finally { c.EndFrameUI(); }
+            } finally { BootFast.pumpPause(false); }
             long end = System.nanoTime();
             nextAt = end + Math.max(MIN_GAP_NS, (end - now) * 20);
         } catch (Throwable t) { guard.fail(t); }

@@ -597,7 +597,6 @@ devTeleport DEV DEV
 modInfoPrefetch BOOT SPEEDUP unit=loadparallel role=part
 roomSquareIndex BOOT SPEEDUP unit=loadcache role=part
 logoSkip BOOT TRADEOFF unit=bootscreens role=option
-bootProgress BOOT TRADEOFF needs=bootPump unit=bootscreens role=option
 textureCap BOOT SPEEDUP 0 8192 unit=parsers role=param
 gpuPstateFeed SYSTEM TRADEOFF needs=gpuPstateCtx unit=power role=part
 reflexBoostAdaptive FRAME TRADEOFF needs=reflexBoost unit=present role=option
@@ -1219,7 +1218,6 @@ vehicleZoneKey SERVER SPEEDUP
         r.key("modInfoPrefetch", FLAG, "false", CLIENT, false, "modInfoPrefetch: at boot, every mod folder's mod.info and folder paths are read on background threads before the game asks for them one by one; the first few are checked against the game's own result.");
         r.key("roomSquareIndex", FLAG, "false", BOTH, false, "roomSquareIndex: a room answers \"is this square already mine\" from a hash instead of a scan of all its squares, so loading chunks of large buildings stays linear; checked against the scan.");
         r.key("logoSkip", FLAG, "true", CLIENT, false, "logoSkip: the studio logo and attribution screens at game start are skipped.");
-        r.key("bootProgress", FLAG, "true", CLIENT, false, "bootProgress: with bootPump, the window shows a progress line (mods, scripts and Lua files loaded) while the game boots instead of staying blank; at most ten frames a second.");
         r.key("textureCap", NUM, "0", CLIENT, false, "textureCap: textures the game limits by its texture size option (items, clothing, vehicles) are scaled down to at most this many pixels on a side, also below the option's lowest value of 256 (0 = off; try 128). Tile packs are not affected. Less video memory and load time for less texture detail.");
         r.key("gpuPstateFeed", FLAG, "false", CLIENT, false, "gpuPstateFeed: with gpuPstateCtx, a feed-forward rung choice: GPU ms is fitted online from the frame's draw and bake counts (recursive least squares on the GPU timer's samples) and the rung goes up as soon as the predicted load of the frame just issued passes 85 % of the frame interval, without waiting for the second's p90. Needs a frame cap. Off by default.");
         r.key("reflexBoostAdaptive", FLAG, "false", CLIENT, false, "reflexBoostAdaptive: with reflexBoost, hold prefer-maximum-performance only while the GPU frame time is above 70 % of the frame interval and release it after 2 s under 50 %, so a menu, a pause or a light scene does not pin the clock. Needs a frame cap. Off by default.");
