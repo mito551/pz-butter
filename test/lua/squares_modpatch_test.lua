@@ -1,9 +1,7 @@
--- Plan 35 Task 3: the PLLootG and Legendary Utility Loot patches move one handler behind the shared square mask.
+-- Plan 35 Task 3: the Legendary Utility Loot patch moves one handler behind the shared square mask (the PLLootG case left with the shelved patch).
 dofile("test/lua/stubs.lua")
 function require() end
 local CASES = {
-    { patch = "mod/PZButter_PLLootG/42/media/lua/client/PZB_PLLootG_Squares.lua", target = "PLLootG", mask = 72,
-      file = "media/lua/server/items/pllootg_knowncompatibilityserver.lua" },
     { patch = "mod/PZButter/42/media/lua/client/PZButter/Mods/LegendaryUtilityLoot/PZB_LUL_Squares.lua", target = "Legendary Utility Loot", mask = 64,
       file = "media/lua/shared/lul_fridgebuild.lua" },
 }
