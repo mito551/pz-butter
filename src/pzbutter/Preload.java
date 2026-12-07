@@ -118,6 +118,7 @@ final class Preload {
                     }
                 }
             }
+            ClassTransformer.diag("fileInflight branch: enabled=" + Settings.enabled + " bootPump=" + Settings.flag("bootPump") + " fileInflight=" + Settings.num("fileInflight") + " FileSystemImpl loaded=" + loaded.contains("zombie.fileSystem.FileSystemImpl"));
             if (Settings.enabled && (Settings.flag("bootPump") || FileKnobs.resolveInflight(Settings.num("fileInflight"), Runtime.getRuntime().availableProcessors()) > 0)) {
                 if (loaded.contains("zombie.fileSystem.FileSystemImpl")) {
                     try (var log = Preload.log()) {
