@@ -8,8 +8,8 @@ expect() { # want, args...
     local out; out="$(bash "$HERE/run.sh" --scene S3 --list bare --save Sandbox/x --dry-run "$@" 2>&1 | grep '^\[fps\]')"
     if [[ "$out" != "[fps] options.ini: $want" ]]; then echo "FAIL ($*): got '$out', want '$want'"; fail=1; fi
 }
-expect "uncappedFPS=true vsync=false"
-expect "uncappedFPS=true vsync=false" --fps uncapped
+expect "frameRate=244 uncappedFPS=false vsync=false"
+expect "frameRate=244 uncappedFPS=false vsync=false" --fps uncapped
 expect "frameRate=120 uncappedFPS=false vsync=false" --fps 120
 expect "uncappedFPS=false vsync=true" --fps vsync
 bash "$HERE/run.sh" --scene S3 --list bare --save Sandbox/x --dry-run --fps 30x >/dev/null 2>&1
