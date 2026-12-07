@@ -594,7 +594,9 @@ final class BootRewrites {
         var maxT = mk.apply("max", cb -> { java.lang.classfile.Label stock = cb.newLabel();
             cb.aload(0).getfield(self, "preserveTransparentColor", ConstantDescs.CD_boolean).aload(1).aload(2)
               .invokestatic(bf, "mipMax", MethodTypeDesc.of(ConstantDescs.CD_boolean, ConstantDescs.CD_boolean, mip, mip)).ifeq(stock).return_().labelBinding(stock); });
-        var preT = mk.apply("pre", cb -> cb.aload(1).invokestatic(bf, "mipPremultiply", MethodTypeDesc.of(ConstantDescs.CD_void, mip)).return_());
+        // stock stays reachable behind the hook: a hook that only returns leaves dead code, max_locals shrinks, and the kept local-variable table makes the JVM refuse the class
+        var preT = mk.apply("pre", cb -> { java.lang.classfile.Label stock = cb.newLabel();
+            cb.aload(1).invokestatic(bf, "mipPremultiply", MethodTypeDesc.of(ConstantDescs.CD_boolean, mip)).ifeq(stock).return_().labelBinding(stock); });
         ClassTransform body = (cb, e) -> {
             if (e instanceof java.lang.classfile.MethodModel mm && mm.code().isPresent()) {
                 String n = mm.methodName().stringValue(), d = mm.methodType().stringValue();

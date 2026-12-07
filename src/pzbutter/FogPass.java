@@ -152,6 +152,8 @@ public final class FogPass {
         private static boolean wasStencil;
 
         private static final int[] vp = new int[4], prevTex = new int[3];   // render thread: refilled on every draw
+        private static final org.joml.Matrix4f mvp = new org.joml.Matrix4f();
+        private static final java.nio.FloatBuffer mvpBuf = org.lwjgl.BufferUtils.createFloatBuffer(16);
 
         static boolean draw(zombie.iso.weather.fog.ImprovedFogDrawer d, ByteBuffer rb, int noiseId) {
             GlShadow.readViewport(vp);
@@ -228,10 +230,9 @@ public final class FogPass {
                 org.lwjgl.opengl.GL11.glEnable(org.lwjgl.opengl.GL11.GL_BLEND);
                 org.lwjgl.opengl.GL14.glBlendFuncSeparate(770, 771, 1, 771);
                 use(fogProg);
-                var mvp = zombie.core.Core.getInstance().projectionMatrixStack.peek().mul(zombie.core.Core.getInstance().modelViewMatrixStack.peek(), new org.joml.Matrix4f());
-                var m = org.lwjgl.BufferUtils.createFloatBuffer(16);
-                mvp.get(m);
-                org.lwjgl.opengl.GL20.glUniformMatrix4fv(loc(fogProg, "ModelViewProjection"), false, m);
+                zombie.core.Core.getInstance().projectionMatrixStack.peek().mul(zombie.core.Core.getInstance().modelViewMatrixStack.peek(), mvp);
+                mvp.get(mvpBuf);   // absolute: the buffer's position does not move
+                org.lwjgl.opengl.GL20.glUniformMatrix4fv(loc(fogProg, "ModelViewProjection"), false, mvpBuf);
                 org.lwjgl.opengl.GL13.glActiveTexture(org.lwjgl.opengl.GL13.GL_TEXTURE0);
                 org.lwjgl.opengl.GL11.glBindTexture(org.lwjgl.opengl.GL11.GL_TEXTURE_2D, noiseId);
                 org.lwjgl.opengl.GL20.glUniform1i(loc(fogProg, "NoiseTexture"), 0);

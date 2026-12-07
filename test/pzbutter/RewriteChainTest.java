@@ -38,8 +38,32 @@ final class RewriteChainTest {
         assert pairs > 0 : "some rewrite targets a worker-listed class";
         assert differ.isEmpty() : "rewrites that differ after WorkerTransform: " + differ;
         membersFlagged(cl);
+        everyRewriteLoads(cl);
         try { linkAccessorsAllHooked(cl); }
         catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
+    }
+
+    /** Every Rewrites.ALL class, after each of its rewrites, is handed to the JVM for real, not only to ClassFile.verify. */
+    static void everyRewriteLoads(ClassLoader cl) {
+        var bad = new ArrayList<String>();
+        int checked = 0;
+        for (String cls : Rewrites.ALL.stream().map(Rewrites.R::cls).distinct().toList()) {
+            if (cl.getResource(cls + ".class") == null) continue;   // a mod's or ZombieBuddy class that is not on the test classpath
+            byte[] bytes = FastTest.bytes(cls + ".class");
+            String stock = DefineCheck.error(cls, bytes);
+            for (Rewrites.R r : Rewrites.forClass(cls)) {
+                byte[] out = r.fn().apply(bytes, cl);
+                if (out == null) continue;
+                bytes = out;
+                checked++;
+                String gate = FastTransform.verifyError(out, cl), jvm = DefineCheck.error(cls, out);
+                if (gate != null) bad.add(r.key() + "|" + cls + " gate: " + gate);
+                // a class whose own stock copy does not link in a side loader (package access) says nothing about the rewrite
+                else if (jvm != null && (stock == null || jvm.startsWith("java.lang.ClassFormatError") || jvm.startsWith("java.lang.VerifyError"))) bad.add(r.key() + "|" + cls + " jvm: " + jvm);
+            }
+        }
+        System.out.println("everyRewriteLoads: " + checked + " rewritten classes checked, " + bad.size() + " refused");
+        assert checked > 50 && bad.isEmpty() : checked + " checked, refused: " + bad;
     }
 
     /** handoffLinkDefer: after the class's whole chain, every method in the game that reads or writes one of a square's ten links

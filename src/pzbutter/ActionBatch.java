@@ -477,12 +477,16 @@ public final class ActionBatch {
                 && !targetReadWrites(z.getTarget());
         }
 
+        // the pool never drops a handle and alloc() takes a global lock, so resolve each key once
+        private static final zombie.core.skinnedmodel.advancedanimation.AnimationVariableHandle[] SNAP_HANDLES = java.util.Arrays.stream(SNAP_KEYS)
+            .map(zombie.core.skinnedmodel.advancedanimation.AnimationVariableHandle::alloc).toArray(zombie.core.skinnedmodel.advancedanimation.AnimationVariableHandle[]::new);
+
         @Override public void snapshot(Object who) {
             zombie.characters.IsoZombie z = (zombie.characters.IsoZombie) who;
             zombie.core.skinnedmodel.animation.AnimationPlayer ap = z.getAnimationPlayer();
             if (ap != null) ap.isReady();   // runs initSkinningData: a changed model is set up here, not in the animator task
-            for (String k : SNAP_KEYS) {
-                zombie.core.skinnedmodel.advancedanimation.IAnimationVariableSlot slot = z.getVariable(zombie.core.skinnedmodel.advancedanimation.AnimationVariableHandle.alloc(k));
+            for (zombie.core.skinnedmodel.advancedanimation.AnimationVariableHandle h : SNAP_HANDLES) {
+                zombie.core.skinnedmodel.advancedanimation.IAnimationVariableSlot slot = z.getVariable(h);
                 if (slot instanceof zombie.core.skinnedmodel.advancedanimation.AnimationVariableSlotCallback<?> cb) {
                     Object v = cb.getValue();   // the slot's own value type; every typed getter reads through it
                     if (v != null) SNAP.put(slot, v);

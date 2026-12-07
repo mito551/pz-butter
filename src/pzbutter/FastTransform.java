@@ -118,8 +118,21 @@ final class FastTransform implements ClassFileTransformer {
     static String verifyError(byte[] cf, ClassLoader l) {
         try {
             var errs = WorkerTransform.classFile(l).verify(cf);
-            return errs.isEmpty() ? null : errs.get(0).getMessage();
+            return errs.isEmpty() ? staleLocals(cf) : errs.get(0).getMessage();
         } catch (Throwable t) { return "verify failed: " + t; }
+    }
+
+    /** ClassFile.verify passes a local-variable table that names a slot past max_locals; the JVM then refuses the whole class. */
+    private static String staleLocals(byte[] cf) {
+        for (var m : java.lang.classfile.ClassFile.of().parse(cf).methods()) {
+            if (!(m.code().orElse(null) instanceof java.lang.classfile.attribute.CodeAttribute code)) continue;
+            int max = code.maxLocals();
+            for (var t : code.findAttributes(java.lang.classfile.Attributes.localVariableTable()))
+                for (var v : t.localVariables())
+                    if (v.slot() + java.lang.classfile.TypeKind.fromDescriptor(v.type().stringValue()).slotSize() > max)
+                        return "local-variable table of " + m.methodName().stringValue() + " names slot " + v.slot() + " of " + max;
+        }
+        return null;
     }
 
     /** Key, class: the rewrites install() knows. */
