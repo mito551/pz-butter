@@ -67,6 +67,12 @@ One more choice: whether PZ Butter may lower picture quality a little to hold yo
 
 What it doesn't cover: JVM flags.
 
+[h2]Read before using wovenJar or aotUnsigned (both off by default)[/h2]
+[list]
+[*] [b]Before you remove PZ Butter or ZombieBuddy with wovenJar on, turn wovenJar off and start the game once. Otherwise the game will not start.[/b] If that happens, delete Zomboid/pzbutter/woven/woven.jar or let Steam verify the game files.
+[*] aotUnsigned starts the game without the game's signature, and the game then reports its jar as unverified. To join servers with the stock game jar, write -aotUnsigned into the overrides line of Zomboid/PZButter.properties and restart the game.
+[/list]
+
 [h2]What's next?[/h2]
 [list]
 [*] A separate Lua speedup mod, if the research shows it works
