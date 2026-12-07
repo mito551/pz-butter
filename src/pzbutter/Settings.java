@@ -50,8 +50,9 @@ public final class Settings {
 
     /** Switches whose stock value is true (they only add a PZ Butter deviation when false): forced off means true. */
     static final java.util.Set<String> STOCK_ON = keysWhere(Keys.Key::stockOn);
-    /** Keys that stay off whatever the file says: zbScanCache, a cache hit crashes the boot (a ZombieBuddy defect, Plan 30 findings 3). Delete when ZombieBuddy is fixed. */
-    static final java.util.Set<String> KNOWN_UNSAFE = java.util.Set.of("zbScanCache");
+    /** Keys that stay off whatever the file says: zbScanCache, a cache hit crashes the boot (a ZombieBuddy defect, Plan 30 findings 3),
+     *  delete when ZombieBuddy is fixed. hordeBatch, the batched draws stretch zombie limbs across the screen (C-197, watched 2026-12-07). */
+    static final java.util.Set<String> KNOWN_UNSAFE = java.util.Set.of("zbScanCache", "hordeBatch");
 
     private Settings() {}
 
