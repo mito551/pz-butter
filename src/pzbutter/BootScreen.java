@@ -140,17 +140,27 @@ public final class BootScreen {
             Core c = Core.getInstance();
             TextManager tm = TextManager.instance;
             if (c == null || tm == null || tm.font == null || SpriteRenderer.instance == null) return;
-            BootFast.pumpPause(true);   // no file task runs while the frame is built
-            try {
+            whilePumpIdle(() -> {
                 c.StartFrame();
                 c.EndFrame();
                 c.StartFrameUI();
                 try { body(c, tm, now); } finally { c.EndFrameUI(); }
-            } finally { BootFast.pumpPause(false); }
+            });
             long end = System.nanoTime();
             nextAt = end + Math.max(MIN_GAP_NS, (end - now) * 20);
         } catch (Throwable t) { guard.fail(t); }
         finally { painting = false; }
+    }
+
+    /**
+     * No file task runs while a frame is built, but a boot step that pumps the file system itself (the depth manager, create(), the font
+     * loop) has already paused the pump, and a frame drawn inside it must not un-pause it: the pump thread would then run beside that
+     * step's own calls ("item.future is null", seen in 1 of 3 boots of build 02712047). So only a pause made here is undone here.
+     */
+    static void whilePumpIdle(Runnable body) {
+        boolean was = BootFast.pumpPaused();
+        if (!was) BootFast.pumpPause(true);
+        try { body.run(); } finally { if (!was) BootFast.pumpPause(false); }
     }
 
     private static void body(Core c, TextManager tm, long now) {

@@ -6,6 +6,7 @@ final class BootFastTest {
     private BootFastTest() {}
 
     static void run() throws Exception {
+        bootScreenKeepsAnOuterPause();
         textureCapDefaultsOff();
         textureCapTable();
         logoSkipDefaultsOn();
@@ -1027,6 +1028,17 @@ final class BootFastTest {
         BootFast.logoGuard.arm();
     }
 
+
+    /** A frame drawn inside a boot step that paused the pump leaves the pump paused; one drawn outside pauses it only for the frame. */
+    static void bootScreenKeepsAnOuterPause() {
+        BootFast.pumpPause(true);
+        boolean[] inside = new boolean[1];
+        BootScreen.whilePumpIdle(() -> inside[0] = BootFast.pumpPaused());
+        assert inside[0] && BootFast.pumpPaused() : "an outer pause stays after the frame";
+        BootFast.pumpPause(false);
+        BootScreen.whilePumpIdle(() -> inside[0] = BootFast.pumpPaused());
+        assert inside[0] && !BootFast.pumpPaused() : "paused for the frame only";
+    }
 
     static void textureCapDefaultsOff() throws Exception {
         Settings.load(SelfTest.write("enabled=true\n"));

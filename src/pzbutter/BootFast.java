@@ -925,6 +925,9 @@ public final class BootFast {
     /** bootFileThreads: -1 is cores - 6, at least 2; 0 leaves the pool alone. */
     static int bootThreads(int raw, int cores) { return raw < 0 ? Math.max(2, cores - 6) : raw; }
 
+    /** Whether the pump is paused now (by a boot step that pumps the file system itself). */
+    public static boolean pumpPaused() { return pumpPaused; }
+
     /** While paused (the main thread loads fonts) no call is in flight when this returns. */
     public static void pumpPause(boolean paused) {
         pumpPaused = paused;
