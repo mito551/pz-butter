@@ -61,10 +61,10 @@ final class UnitTest {
         Guard.ALL.remove(a); Guard.ALL.remove(b);
     }
 
-    /** persistentVbo, mipmapArrays and hordeBatch crashed or faulted the game: the gpu unit being on does not turn them on; overrides still can. */
+    /** persistentVbo and mipmapArrays crashed or faulted the game: the gpu unit being on does not turn them on; overrides still can. */
     private static void crashersStayOff() {
         Settings.load(SelfTest.write("enabled=true\n"));
-        for (String k : new String[] {"persistentVbo", "mipmapArrays", "hordeBatch"})
+        for (String k : new String[] {"persistentVbo", "mipmapArrays"})
             assert !Settings.flag(k) && Settings.flag("uniformCache") : k + " is off by default while its unit is on";
         Settings.load(SelfTest.write("enabled=true\noverrides=+persistentVbo +mipmapArrays\n"));
         assert Settings.flag("persistentVbo") && Settings.flag("mipmapArrays") : "an override still turns them on for an investigation";

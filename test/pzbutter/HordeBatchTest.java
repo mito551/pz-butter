@@ -7,6 +7,7 @@ final class HordeBatchTest {
     static void run() {
         platformGate();
         passDirectWhenClosed();
+        queuedSlotWaitsForFlush();
         hordeRewrites();
         atlasAdjacency();
         atlasTailOwed();
@@ -99,6 +100,30 @@ final class HordeBatchTest {
 
     static void passDirectWhenClosed() {
         assert !HordeBatch.swapOn() : "off by default: the game's debug gate answers false";
+    }
+
+    /** The queue keeps a slot's data past TextureDraw.postRender: the slot is held until RenderList.Reset, released once, and only when hordeBatch is on. */
+    static void queuedSlotWaitsForFlush() {
+        Object s = new Object(), other = new Object();
+        var old = HordeBatch.release;
+        java.util.List<Object> got = new java.util.ArrayList<>();
+        HordeBatch.release = got::add;
+        boolean was = HordeBatch.on;
+        try {
+            HordeBatch.on = false;
+            HordeBatch.hold(s);
+            assert !HordeBatch.holds(s) : "off: stock recycling";
+            HordeBatch.on = true;
+            HordeBatch.hold(s);
+            assert HordeBatch.holds(s) && !HordeBatch.holds(other) : "queued slot: its postRender is skipped";
+            HordeBatch.releaseHeld();
+            assert got.size() == 1 && got.get(0) == s && !HordeBatch.holds(s) : "released once, after the flush";
+            HordeBatch.releaseHeld();
+            assert got.size() == 1;
+        } finally {
+            HordeBatch.release = old;
+            HordeBatch.on = was;
+        }
     }
 
     static void hordeRewrites() {

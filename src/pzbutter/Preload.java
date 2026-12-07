@@ -166,6 +166,7 @@ final class Preload {
             }
             if (Settings.enabled && System.getProperty("pzbutter.harness") == null) ZbOrder.install();
             DefDiag.maybeStart(inst);
+            HangDump.maybeStart();
             Runnable fast = fast(inst, loaded);   // registered before the worker transformer defines its classes
             var list = WorkerList.load(gameRevision());
             var d = decide(gameRevision(), list, Settings.num("frameThreads"), Settings.flag("luaWorkerGate"),

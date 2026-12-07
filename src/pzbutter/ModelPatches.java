@@ -43,6 +43,28 @@ public final class ModelPatches {
         return out;
     }
 
+    /** hordeBatch: RenderList.DrawQueued keeps the slot; its postRender waits for the flush (see HordeBatch.hold). */
+    @Patch(className = "zombie.core.rendering.RenderList", methodName = "DrawQueued")
+    @Uses({"hordeBatch"})
+    public static class HordeHold {
+        @Patch.OnEnter
+        public static void enter(@Patch.Argument(0) Object slot) { HordeBatch.hold(slot); }
+    }
+
+    @Patch(className = "zombie.core.skinnedmodel.model.ModelSlotRenderData", methodName = "postRender")
+    @Uses({"hordeBatch"})
+    public static class HordeKeep {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.This Object self) { return HordeBatch.holds(self); }
+    }
+
+    @Patch(className = "zombie.core.rendering.RenderList", methodName = "Reset")
+    @Uses({"hordeBatch"})
+    public static class HordeFlushed {
+        @Patch.OnExit(suppress = Throwable.class)
+        public static void exit() { HordeBatch.releaseHeld(); }
+    }
+
     @Patch(className = "zombie.core.skinnedmodel.model.ModelSlotRenderData", methodName = "initModelInst")
     @Uses({"nullModelGuard"})
     public static class NullModel {

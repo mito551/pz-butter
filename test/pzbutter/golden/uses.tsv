@@ -264,6 +264,9 @@ ModelPatches.AnimFolder	animFolderMissing
 ModelPatches.AnimModelPath	loadCache
 ModelPatches.AnimScope	animFolderScope
 ModelPatches.AnimSkinning	characters
+ModelPatches.HordeFlushed	hordeBatch
+ModelPatches.HordeHold	hordeBatch
+ModelPatches.HordeKeep	hordeBatch
 ModelPatches.MaskCount	characters
 ModelPatches.MaskFromInt	characters
 ModelPatches.NullModel	nullModelGuard

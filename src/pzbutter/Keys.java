@@ -561,7 +561,7 @@ occlusionCountParallel RENDER SPEEDUP unit=visibility role=part
 devOcclusionCountCheck DEV DEV
 charDrawPrep RENDER SPEEDUP unit=characters role=part
 zombieAtlasFast ENTITIES SPEEDUP unit=characters role=part
-hordeBatch RENDER SPEEDUP unit=characters role=option
+hordeBatch RENDER SPEEDUP unit=characters role=part
 atlasBatch RENDER SPEEDUP unit=gpu role=part
 atlasBatchFlush RENDER SPEEDUP needs=atlasBatch unit=gpu role=part
 renderPrewarm RENDER SPEEDUP unit=characters role=part
