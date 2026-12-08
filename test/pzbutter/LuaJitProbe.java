@@ -35,7 +35,7 @@ public final class LuaJitProbe {
         LuaJit.guard.on = true;
         boolean dbg = zombie.core.Core.debug;
         zombie.core.Core.debug = false;
-        try { return LuaJit.selfCheck() ? LuaJit.selfCheckResult : "failed: " + LuaJit.selfCheckResult; }
+        try { return LuaJit.selfCheck(true) ? LuaJit.selfCheckResult : "failed: " + LuaJit.selfCheckResult; }
         finally { zombie.core.Core.debug = dbg; }
     }
 
