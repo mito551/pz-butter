@@ -18,7 +18,7 @@ import java.util.function.BiFunction;
 final class Rewrites {
     /**
      * Keys that also switch a rewrite on besides its own key: one call-site swap serves both, or a dev check compares at the
-     * same hooks. vehicleSmooth's own value is the word "locked", the one named special case in R.enabled.
+     * same hooks.
      */
     static final Map<String, List<String>> ALSO_BY = Map.ofEntries(
             Map.entry("lightingBudget", List.of("lightInfoChunkGate")),
@@ -38,7 +38,7 @@ final class Rewrites {
 
         boolean enabled() {
             if (cls.equals(BootRewrites.GS)) return Settings.enabled && "true".equalsIgnoreCase(String.valueOf(Settings.raw("luaPrecompile")).trim());   // GameServer is being defined: Settings.flag would resolve Side, which loads GameServer again (the hook checks the key at run time)
-            boolean own = key.equals("vehicleSmooth") ? Settings.enabled && "locked".equalsIgnoreCase(Settings.text(key).trim()) : on(key);
+            boolean own = on(key);
             if (own) return true;
             for (String k : alsoBy) if (on(k)) return true;
             return false;

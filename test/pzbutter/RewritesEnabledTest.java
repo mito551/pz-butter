@@ -18,7 +18,7 @@ final class RewritesEnabledTest {
             case "renderChunkTopUp" -> Settings.enabled && Settings.num(key) > 0;
             case "lightingNewChunkBudget" -> Settings.enabled && Settings.num(key) > 0;
             case "hotsaveStaged" -> Settings.flag(key) || Settings.flag("hotsaveSlack");
-            case "vehicleSmooth" -> Settings.enabled && ("locked".equalsIgnoreCase(Settings.text(key).trim()) || Settings.num("physicsStepHz") > 0) || Settings.flag("devPhysicsStepLog");
+            case "vehicleSmooth" -> Settings.enabled && (Settings.flag(key) || Settings.num("physicsStepHz") > 0) || Settings.flag("devPhysicsStepLog");
             case "handoffLinkDefer" -> Settings.flag(key) || Settings.flag("devRecalcDeferCheck");
             case "handoffPairMemo" -> Settings.flag(key) || Settings.flag("devPairMemoCheck");
             case "handoffBorderBits" -> Settings.flag(key) || Settings.flag("devBorderBitsCheck");
@@ -32,7 +32,7 @@ final class RewritesEnabledTest {
     static String onValue(String k) {
         return switch (Keys.BY_NAME.get(k).type()) {
             case NUM -> "5";
-            case TEXT -> k.equals("vehicleSmooth") ? "locked" : "on";
+            case TEXT -> "on";
             default -> "true";
         };
     }

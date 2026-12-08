@@ -48,7 +48,7 @@ public final class PhysicsStep {
                 logTo(new java.io.BufferedWriter(new java.io.FileWriter(file)));
                 Log.say("devPhysicsStepLog: one line per physics frame in " + file);
             }
-            configure(Settings.text("vehicleSmooth").trim(), Settings.num("physicsStepHz"));
+            configure(Settings.flag("vehicleSmooth") ? "locked" : "off", Settings.num("physicsStepHz"));
             if (!Settings.enabled) guard.on = false;
             Log.say("vehicleSmooth: mode '" + Settings.text("vehicleSmooth").trim() + "', physicsStepHz " + Settings.num("physicsStepHz") + ", locked " + locked + ", guard " + guard.on + ", enabled " + Settings.enabled);
         } catch (Throwable t) {

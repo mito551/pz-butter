@@ -383,7 +383,7 @@ hotsaveIntervalSec WORLD TRADEOFF 0 600 unit=streaming role=param
 hotsaveFlagIntervalSec WORLD SPEEDUP 0 600 unit=streaming role=param
 hotsaveStaged WORLD SPEEDUP unit=streaming role=part
 hotsaveSlack WORLD TRADEOFF needs=slackWork unit=streaming role=part
-vehicleSmooth WORLD TRADEOFF unit=entity role=param
+vehicleSmooth WORLD TRADEOFF unit=entity role=option
 physicsStepHz WORLD SPEEDUP 0 1000 unit=entity role=param
 shadowPrep RENDER SPEEDUP needs=animBonesParallel unit=lighting role=part
 lazyPose ENTITIES SPEEDUP unit=characters role=part
@@ -1016,8 +1016,8 @@ vehicleZoneKey SERVER SPEEDUP
         r.key("hotsaveFlagIntervalSec", NUM, "0", CLIENT, false, "hotsaveFlagIntervalSec: how often changed chunks are queued for a hot save, in seconds (0 = stock 1 s). A crash can lose at least that many seconds of the world, and several times that when many chunks changed (the game writes at most about 10 chunks per hot save). Saving and quitting always write everything.");
         r.key("hotsaveStaged", FLAG, "false", CLIENT, false, "hotsaveStaged: the hot save of the world's other state runs as six steps on six frames instead of one long step (needs the signed preload start). A full save that starts in between first writes the finished steps, then saves everything.");
         r.key("hotsaveSlack", FLAG, "false", CLIENT, false, "hotsaveSlack: with a frame cap (needs slackWork), the hot save of the world's other state waits for spare frame time and runs there in one piece; after 2 s without room it runs the stock way. hotsaveStaged takes precedence (needs the signed preload start).");
-        r.key("vehicleSmooth", TEXT, "off", CLIENT, false, "vehicleSmooth: off, or locked: while frames come evenly (a cap or vsync that holds), the vehicle physics step rate is the smallest multiple of the frame rate that is at least 100 Hz, so every frame has the same number of steps and driving does not judder. Uneven frames and multiplayer keep the game\'s 100 Hz. Bumps from bodies under a moving car are applied once per step, so they grow with the step rate.");
-        r.key("physicsStepHz", NUM, "0", CLIENT, false, "physicsStepHz: a fixed vehicle physics step rate, 30 to 1000 Hz (0 = the game\'s 100). With vehicleSmooth=locked it is used only while frames are uneven. Single player only.");
+        r.key("vehicleSmooth", FLAG, "false", CLIENT, false, "vehicleSmooth: while frames come evenly (a cap or vsync that holds), the vehicle physics step rate is the smallest multiple of the frame rate that is at least 100 Hz, so every frame has the same number of steps and driving does not judder. Uneven frames and multiplayer keep the game\'s 100 Hz. Bumps from bodies under a moving car are applied once per step, so they grow with the step rate.");
+        r.key("physicsStepHz", NUM, "0", CLIENT, false, "physicsStepHz: a fixed vehicle physics step rate, 30 to 1000 Hz (0 = the game\'s 100). With vehicleSmooth it is used only while frames are uneven. Single player only.");
         r.key("shadowPrep", FLAG, "false", CLIENT, false, "shadowPrep: with animBonesParallel, a frame worker computes a zombie\'s shadow size right after its bones, with the game\'s own calculation; the game thread uses it in the same frame while the zombie faces the same way (needs the signed preload start).");
         r.key("lazyPose", FLAG, "false", CLIENT, false, "lazyPose: an animation tick searches no keyframes; a bone\'s keyframe span is found when the bone is first read, by the game\'s own search for that tick\'s time (a zombie without a model reads one or two of its 60 bones). Needs the signed preload start.");
         r.key("poolStatsBatched", FLAG, "false", CLIENT, false, "poolStatsBatched: in single player the game stops counting pooled objects (worker threads contend on those counters; nothing reads them outside multiplayer and the debug animation recorder). Multiplayer and debug mode count as stock. Needs the signed preload start.");
