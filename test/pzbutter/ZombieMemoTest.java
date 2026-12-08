@@ -41,6 +41,7 @@ final class ZombieMemoTest {
         vehicleCullRewrite();
         memoSameAsTree();
         memoClearAndNull();
+        devChecks();
         lookupRewrites();
         ecsVisitOrderMatchesIterator();
         ecsRewrites();
@@ -465,6 +466,32 @@ final class ZombieMemoTest {
             assert java.util.Objects.equals(m.get(counting, k), tree.get(k)) : k;
         assert calls[0] == 4 : "tree asked once per distinct spelling: " + calls[0];
         assert m.get(counting, "Base.Pants") == null && m.get(counting, "Base.Pants") == null : "a miss is remembered as a miss";
+    }
+
+    /** devLookupMemoCheck and devRagdollGateCheck: a hit that disagrees with the table, or a true answer with no controller held, is counted. */
+    static void devChecks() {
+        java.util.TreeMap<String, String> tree = new java.util.TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        tree.put("a", "x");
+        ZombieMemo.StringMemo m = new ZombieMemo.StringMemo();
+        boolean was = ZombieMemo.lookupCheck;
+        ZombieMemo.lookupCheck = true;
+        ZombieMemo.lookupBad = ZombieMemo.lookupChecked = 0;
+        try {
+            assert "x".equals(m.get(tree, "a")) && "x".equals(m.get(tree, "a"));
+            assert ZombieMemo.lookupChecked == 1 && ZombieMemo.lookupBad == 0 : "a hit that agrees is checked, not a difference";
+            tree.put("a", "y");
+            assert "x".equals(m.get(tree, "a")) && ZombieMemo.lookupBad == 1 : "a stale hit is a difference";
+        } finally { ZombieMemo.lookupCheck = was; }
+        boolean ok = ZombieMemo.ragdollWritesOk;
+        ZombieMemo.ragdollWritesOk = true;
+        ZombieMemo.ragdollBad = ZombieMemo.ragdollChecked = 0;
+        try {
+            ZombieMemo.RAGDOLL_LIVE.set(0);
+            ZombieMemo.ragdollVerify(0);
+            assert ZombieMemo.ragdollBad == 0 : "false with no controller agrees";
+            ZombieMemo.ragdollVerify(1);
+            assert ZombieMemo.ragdollBad == 1 && ZombieMemo.ragdollChecked == 2 : "true with no controller is a difference";
+        } finally { ZombieMemo.ragdollWritesOk = ok; }
     }
 
     static void memoClearAndNull() {

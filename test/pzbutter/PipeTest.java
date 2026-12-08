@@ -84,6 +84,7 @@ final class PipeTest {
             soundResultIsPerWorker();
             positionSnapshotStable();
             perBucketMultiplier();
+            devCheckFlagsBigMoves();
             workerThrowLatches();
             luaEventsReplayedInOrder();
             eventCaptureRewrite();
@@ -166,6 +167,28 @@ final class PipeTest {
         assert f.multsSeen.stream().allMatch(m -> m == 8.0f) : "every step, inline or on a task, ran under the bucket's multiplier: " + f.multsSeen;
         assert f.mult == 1.0f : "and the multiplier is 1 again after the join";
         assert f.log.get(0).equals("mult 8.0") && f.log.get(f.log.size() - 1).equals("mult 1.0");
+    }
+
+    /** devEntityUpdateCheck: a step of 100 squares breaks the bound, a step of 1 does not; a zombie queued twice is a violation. */
+    static void devCheckFlagsBigMoves() {
+        boolean was = UpdateBatch.check;
+        UpdateBatch.check = true;
+        try {
+            UpdateBatch.checkBad = 1000;   // past the log limit: the test stays quiet
+            long before = UpdateBatch.checkBad;
+            UpdateBatch.run(objs(1, 1, 1), 4, null, new Fake());   // Fake.step moves 100
+            assert UpdateBatch.checkBad - before == 3 : "three zombies jumped 100 squares: " + (UpdateBatch.checkBad - before);
+            Fake small = new Fake() {
+                @Override public void step(Object o, Object level) { ((int[]) o)[1] += 1; }
+            };
+            before = UpdateBatch.checkBad;
+            UpdateBatch.run(objs(1, 1, 1), 4, null, small);
+            assert UpdateBatch.checkBad == before : "a one-square step is inside the bound";
+            int[] twice = {1, 0, 7};
+            before = UpdateBatch.checkBad;
+            UpdateBatch.run(java.util.List.of(twice, twice), 4, null, small);
+            assert UpdateBatch.checkBad - before == 1 : "the same zombie queued twice is one violation";
+        } finally { UpdateBatch.check = was; }
     }
 
     static void workerThrowLatches() {
@@ -443,7 +466,7 @@ final class PipeTest {
     static void batchInstallsTheStatsHandOff() {
         Rewrites.R row = Rewrites.ALL.stream().filter(r -> r.key().equals("zombieStatsFold")).findFirst().orElseThrow();
         try {
-            Settings.load(SelfTest.write("enabled=true\n"));
+            Settings.load(SelfTest.write("enabled=true\nentityUpdateParallel=false\n"));
             assert !row.enabled() : "both keys off: stock";
             Settings.load(SelfTest.write("enabled=true\nentityUpdateParallel=true\n"));
             assert row.enabled() : "the batch needs the swap with zombieStatsFold off";

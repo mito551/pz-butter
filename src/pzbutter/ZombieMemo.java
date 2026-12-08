@@ -8,7 +8,7 @@ public final class ZombieMemo {
 
     static final Guard isLocalGuard = new Guard("isLocalFast");
 
-    static void init() { isLocalGuard.arm(); paramGuard.arm(); renderGuard.arm(); propGuard.arm(); statsGuard.arm(); nearGuard.arm(); vehicleGuard.arm(); condGuard.arm(); edgeGuard.arm(); }
+    static void init() { lookupCheck = Settings.flag("devLookupMemoCheck"); lookupBad = lookupChecked = 0; ragdollBad = ragdollChecked = 0; isLocalGuard.arm(); paramGuard.arm(); renderGuard.arm(); propGuard.arm(); statsGuard.arm(); nearGuard.arm(); vehicleGuard.arm(); condGuard.arm(); edgeGuard.arm(); }
 
     // ---- actionGroupCache (B1) ----
 
@@ -120,6 +120,17 @@ public final class ZombieMemo {
 
     /** Set once the AnimationPlayer half of ragdollGate is installed: without it the live count is not kept, so the gate stays inert. */
     static volatile boolean ragdollWritesOk;
+
+    /**
+     * devRagdollGateCheck: with the key on the gate does not answer; the stock body runs and each answer it returns is passed here. An answer
+     * of true while no controller is held is a difference (the first 10 are logged).
+     */
+    public static void ragdollVerify(int answer) {
+        ragdollChecked++;
+        if (answer != 0 && ragdollNone() && ragdollBad++ < 10) Log.say("ragdollGate: a ragdoll question answered true while no controller is held");
+    }
+
+    static long ragdollBad, ragdollChecked;
 
     /** 0 = answer false, -1 = run stock. */
     static int ragdollAnswer(int live) { return live == 0 ? 0 : -1; }
@@ -380,13 +391,27 @@ public final class ZombieMemo {
         public String get(java.util.Map<String, String> tree, String k) {
             if (k == null) return tree.get(k);
             Object v = m.get(k);
-            if (v != null) return v == NONE ? null : (String) v;
+            if (v != null) {
+                String r = v == NONE ? null : (String) v;
+                if (lookupCheck) verify(tree, k, r);
+                return r;
+            }
             String r = tree.get(k);
             m.put(k, r == null ? NONE : r);
             return r;
         }
 
         public void clear() { m.clear(); }
+    }
+
+    /** devLookupMemoCheck: a memo hit is compared with the tree's answer; the first 10 differences are logged. */
+    static volatile boolean lookupCheck;
+    static long lookupBad, lookupChecked;
+
+    static void verify(java.util.Map<String, String> tree, String k, String had) {
+        lookupChecked++;
+        String now = tree.get(k);
+        if (!java.util.Objects.equals(now, had) && lookupBad++ < 10) Log.say("lookupMemo: '" + k + "' remembered as " + had + " but the table says " + now);
     }
 
     /** One FileGuidTable's two memos; used on the game thread only (the rewrite sends other threads straight to the tree). */

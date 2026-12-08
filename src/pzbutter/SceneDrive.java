@@ -118,6 +118,8 @@ public final class SceneDrive implements SceneDriver.Action {
         } catch (Throwable t) { SceneDriver.guard.fail(t); SceneDriver.end("no car: " + t); }
     }
 
+    private String lastSteer = "";
+    private long nextSteerLog;
     private long spawnedMs = -1;
     private long speedN;
     private double speedSum;
@@ -168,7 +170,7 @@ public final class SceneDrive implements SceneDriver.Action {
                         Log.say("devScene drive: car not moving: engine " + v.getEngineState() + " running " + v.isEngineRunning()
                             + ", hotwired " + v.isHotwired() + ", speed " + v.getCurrentSpeedKmHour() + ", player's vehicle is it " + (player != null && player.getVehicle() == v)
                             + ", driver " + (player != null && v.isDriver(player)) + ", keyboard " + v.isKeyboardControlled() + ", keys held " + VirtualKeys.heldCount
-                            + " (forward code " + fwdCode + " held " + VirtualKeys.held(fwdCode) + ")" + heldCodes() + controls(v));
+                            + " (forward code " + fwdCode + " held " + VirtualKeys.held(fwdCode) + ")" + heldCodes() + controls(v) + lastSteer);
                     SceneDriver.end("car not moving"); return;
                 }
             } catch (Throwable t) { SceneDriver.guard.fail(t); SceneDriver.end("car not moving"); return; }
@@ -196,7 +198,11 @@ public final class SceneDrive implements SceneDriver.Action {
                     double dy = wy - p.y;
                     targetDeg = Math.toDegrees(Math.atan2(dy, dx));
                 }
-                int bits = steer(driver.heading(vehicle), targetDeg, driver.speed(vehicle), targetKmh);
+                double headDeg = driver.heading(vehicle);
+                int bits = steer(headDeg, targetDeg, driver.speed(vehicle), targetKmh);
+                lastSteer = " | steer: heading " + (int) headDeg + " target " + (int) targetDeg + " waypoint " + index + " (" + wx + "," + wy + ") bits " + bits;
+                long nowS = System.currentTimeMillis();
+                if (nowS >= nextSteerLog) { nextSteerLog = nowS + 2000; Log.say("devScene drive:" + lastSteer + ", speed " + driver.speed(vehicle) + " km/h at " + (p == null ? "?" : (int) p.x + "," + (int) p.y)); }
                 driver.holdForward((bits & FORWARD) != 0);
                 driver.holdLeft((bits & LEFT) != 0);
                 driver.holdRight((bits & RIGHT) != 0);

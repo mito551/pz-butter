@@ -79,6 +79,9 @@ public final class UpdateBatch {
         batching = false;
         failedOnce = false;
         failures = 0;
+        check = guard.on && Settings.flag("devEntityUpdateCheck");
+        checkBad = checked = 0;
+        nextCheckLogNs = 0;
     }
 
     static String status() {
@@ -301,7 +304,11 @@ public final class UpdateBatch {
         } catch (Throwable t) {
             sl[0].failed = sl[0].failed == null ? t : sl[0].failed;
         } finally {
-            try { drain(n, frameMod, a); } finally { batching = false; java.util.Arrays.fill(its, 0, n, null); }
+            try { drain(n, frameMod, a); } finally {
+                batching = false;
+                if (check) { try { verify(n, frameMod, its, a); } catch (Throwable t) { /* dev check only */ } }
+                java.util.Arrays.fill(its, 0, n, null);
+            }
         }
         batches++;
         queued += n;
@@ -309,6 +316,42 @@ public final class UpdateBatch {
         for (int i = 0; i < n && bad == null; i++) bad = sl[i].failed;
         if (bad != null) fail(bad);
     }
+
+    // ---- devEntityUpdateCheck (Stage 3 S3-1): invariants after the join; a serial re-run is not possible (it would act twice) ----
+
+    static boolean check;
+    static long checkBad, checked, nextCheckLogNs;
+    /** The most a zombie may move in one frame step per unit of the bucket's multiplier, in squares (generous: a sprinter covers about a fifth of that). */
+    static final float MAX_STEP = 1.0f;
+
+    /**
+     * Invariants over the n queued entities after their join: none moved further than MAX_STEP x frameMod from the position snapshot taken at
+     * dispatch, and none is queued twice. Returns the number of violations; the first 10 are logged, and one summary line a minute.
+     */
+    static int verify(int n, int frameMod, Object[] its, Access a) {
+        float[] now = new float[3];
+        int bad = 0;
+        java.util.IdentityHashMap<Object, Boolean> seen = new java.util.IdentityHashMap<>();
+        for (int i = 0; i < n; i++) {
+            checked++;
+            if (seen.put(its[i], Boolean.TRUE) != null) { bad++; report("a zombie is queued twice"); continue; }
+            a.position(its[i], now, 0);
+            float dx = now[0] - snapX(i), dy = now[1] - snapY(i);
+            if (Math.abs(dx) > MAX_STEP * frameMod || Math.abs(dy) > MAX_STEP * frameMod || now[2] != snapZ(i) && Math.abs(now[2] - snapZ(i)) > 1.01f) {
+                bad++;
+                report("a zombie moved (" + dx + ", " + dy + ", " + (now[2] - snapZ(i)) + ") in one step at multiplier " + frameMod);
+            }
+        }
+        long t = System.nanoTime();
+        if (nextCheckLogNs == 0) nextCheckLogNs = t + 60_000_000_000L;
+        else if (t >= nextCheckLogNs) {
+            nextCheckLogNs = t + 60_000_000_000L;
+            Log.say("devEntityUpdateCheck: " + checked + " zombie steps checked, " + checkBad + " violations");
+        }
+        return bad;
+    }
+
+    private static void report(String what) { if (checkBad++ < 10) Log.say("devEntityUpdateCheck: " + what); }
 
     /** Ragdoll contacts, then ballistics, then emitters, in queue order under the bucket's multiplier; then the Lua events. */
     private static void drain(int n, int frameMod, Access a) {

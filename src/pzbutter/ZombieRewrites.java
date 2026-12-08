@@ -264,12 +264,18 @@ final class ZombieRewrites {
         if (!m.thisClass().asInternalName().equals("zombie/characters/IsoGameCharacter")) return null;
         java.util.Set<String> names = java.util.Set.of("isRagdoll", "isRagdollSimulationActive", "isFullyRagdolling");
         if (m.methods().stream().filter(x -> names.contains(x.methodName().stringValue()) && x.methodType().equalsString("()Z")).count() != 3) return null;
+        boolean check = Settings.flag("devRagdollGateCheck");   // devRagdollGateCheck: no early answer; each stock answer is verified instead
         CodeTransform ct = new CodeTransform() {
             @Override public void atStart(java.lang.classfile.CodeBuilder cb) {
+                if (check) return;
                 java.lang.classfile.Label go = cb.newLabel();
                 cb.invokestatic(ClassDesc.of("pzbutter.ZombieMemo"), "ragdollNone", MethodTypeDesc.of(ConstantDescs.CD_boolean)).ifeq(go).iconst_0().ireturn().labelBinding(go);
             }
-            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) { cb.with(e); }
+            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) {
+                if (check && e instanceof java.lang.classfile.instruction.ReturnInstruction r && r.opcode() == java.lang.classfile.Opcode.IRETURN)
+                    cb.dup().invokestatic(ClassDesc.of("pzbutter.ZombieMemo"), "ragdollVerify", MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_int));
+                cb.with(e);
+            }
         };
         return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> names.contains(x.methodName().stringValue()) && x.methodType().equalsString("()Z"), ct));

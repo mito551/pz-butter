@@ -26,7 +26,7 @@ final class LuaJitCache {
     private LuaJitCache() {}
 
     static final String JAR = "luajit.jar", LIST = "luajit.list";
-    static volatile int minToSave = 50;
+    static volatile int minToSave = 20;   // R-212: S9 compiles 41-44 classes, so 50 never saved; below 20 a menu-only run would freeze an empty cache
     /** The bytes of every class compiled this session; kept only while the cache may still be written. */
     static volatile boolean keep;
     static final ConcurrentHashMap<String, byte[]> kept = new ConcurrentHashMap<>();
@@ -36,7 +36,7 @@ final class LuaJitCache {
     private static volatile Set<String> names;    // null: not read yet
     private static volatile boolean exitHook;
 
-    static void reset() { names = null; kept.clear(); hits.set(0); keep = false; minToSave = 50; loader = LuaJit.class.getClassLoader(); }
+    static void reset() { names = null; kept.clear(); hits.set(0); keep = false; minToSave = 20; loader = LuaJit.class.getClassLoader(); }
 
     static String sha256(Path file) throws IOException {
         try { return java.util.HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(file))); }
@@ -114,7 +114,8 @@ final class LuaJitCache {
     /** Writes luajit.jar, then luajit.list; once. False when a condition fails. */
     static boolean save(Path folder, String wovenHash) {
         try {
-            if (Files.isRegularFile(folder.resolve(JAR)) || kept.size() < minToSave) return false;
+            if (Files.isRegularFile(folder.resolve(JAR))) return false;
+            if (kept.size() < minToSave) { Log.say("luaJit: cache not saved, " + kept.size() + " classes compiled, need " + minToSave); return false; }
             Path part = folder.resolve(JAR + ".part");
             Files.createDirectories(folder);
             try (var out = new JarOutputStream(Files.newOutputStream(part))) {
