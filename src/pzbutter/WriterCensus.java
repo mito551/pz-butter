@@ -31,6 +31,15 @@ public final class WriterCensus {
     private static final Map<String, LongAdder> WORKER = new ConcurrentHashMap<>(), OTHER = new ConcurrentHashMap<>();
     private static volatile boolean started;
 
+    /**
+     * Listed writers a worker may enter without a race, with the reason (checked against the game's code and our rewrites; R-213, 2026-12-08:
+     * the census counts entries, not writes). A worker hit on any other listed writer is a race to fix.
+     */
+    static final Map<String, String> GUARDED = Map.of(
+        "IsoMovingObject.ensureOnTile", "a hazard call ends the batch task before the cell-list removal (PostRewrites), the rest are the zombie's own fields",
+        "PathfindNative.cancelRequest", "synchronized by the request lock (PipeRewrites.NATIVE_REQUESTS)",
+        "NetworkZombieSimulator.addExtraUpdate", "returns at once outside multiplayer, writes nothing");
+
     private static Map<String, Set<String>> load() {
         Map<String, Set<String>> m = new TreeMap<>();
         try (var in = WriterCensus.class.getResourceAsStream("/pzbutter/census-writers.txt")) {
@@ -73,12 +82,16 @@ public final class WriterCensus {
         TreeMap<String, long[]> rows = new TreeMap<>();
         WORKER.forEach((k, v) -> rows.computeIfAbsent(k, x -> new long[2])[0] = v.sum());
         OTHER.forEach((k, v) -> rows.computeIfAbsent(k, x -> new long[2])[1] = v.sum());
-        int byWorker = 0;
-        for (long[] r : rows.values()) if (r[0] > 0) byWorker++;
-        sb.append("writers listed ").append(total).append(", reached by a frame worker ").append(byWorker).append(", reached only elsewhere ")
+        int byWorker = 0, races = 0;
+        for (var en : rows.entrySet()) if (en.getValue()[0] > 0) { byWorker++; if (!GUARDED.containsKey(en.getKey())) races++; }
+        sb.append("writers listed ").append(total).append(", reached by a frame worker ").append(byWorker).append(" (").append(races).append(" unguarded = races), reached only elsewhere ")
             .append(rows.size() - byWorker).append(", never reached ").append(Math.max(0, total - rows.size())).append('\n');
-        sb.append("# writer | worker hits | other hits (a worker hit is a race to fix; none in a long run = writer-unreached)\n");
-        rows.forEach((k, r) -> sb.append(k).append(" | ").append(r[0]).append(" | ").append(r[1]).append('\n'));
+        sb.append("# writer | worker hits | other hits (an unguarded worker hit is a race to fix; none in a long run = writer-unreached; guarded: reason)\n");
+        rows.forEach((k, r) -> {
+            sb.append(k).append(" | ").append(r[0]).append(" | ").append(r[1]);
+            if (r[0] > 0 && GUARDED.containsKey(k)) sb.append(" | guarded: ").append(GUARDED.get(k));
+            sb.append('\n');
+        });
         return sb.toString();
     }
 

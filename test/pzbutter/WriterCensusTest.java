@@ -23,6 +23,11 @@ final class WriterCensusTest {
         w.join();
         String t = WriterCensus.table();
         check(t.contains("T.worker | 1 | 0") && t.contains("T.main | 0 | 1"), t);
+        Thread g = new Thread(() -> WriterCensus.hit("PathfindNative.cancelRequest"), "PZButter-frame-8");
+        g.start();
+        g.join();
+        t = WriterCensus.table();
+        check(t.contains("PathfindNative.cancelRequest | 1 | 0 | guarded: ") && t.contains("reached by a frame worker 2 (1 unguarded = races)"), t);
         System.out.println("ok writerCensus (" + hooked + " classes hooked)");
     }
 
