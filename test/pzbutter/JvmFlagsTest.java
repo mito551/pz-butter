@@ -250,6 +250,7 @@ final class JvmFlagsTest {
     static void preflightRefusesBadFlags() {
         assert JvmPreflight.ok(List.of("-XX:+UseG1GC", "-XX:MaxGCPauseMillis=5"), List.of()) : "real flags start the VM";
         assert !JvmPreflight.ok(List.of("-XX:+NoSuchFlagAtAll"), List.of()) : "an unknown flag stops the VM";
+        assert JvmPreflight.why.startsWith("exit") && JvmPreflight.why.contains("NoSuchFlagAtAll") : "and the reason says so: " + JvmPreflight.why;
     }
 
     static void preflightSeesAotClasspathDirectory() throws Exception {

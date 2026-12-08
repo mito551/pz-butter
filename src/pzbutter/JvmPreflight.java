@@ -21,11 +21,21 @@ final class JvmPreflight {
 
     public static void main(String[] args) { }
 
+    /** Why the last dry run said no (exit code, timeout, or the child's first output lines); JvmJson logs it. Written on the jvmJson thread. */
+    static volatile String why = "";
+
+    /** The child's first 300 characters of output, for the log. */
+    private static String head(Path out) {
+        try { String t = Files.readString(out).strip(); return t.isEmpty() ? "" : ": " + t.substring(0, Math.min(300, t.length())).replace('\n', ' '); }
+        catch (Throwable t) { return ""; }
+    }
+
     static boolean ok(List<String> flags, List<String> classpath) {
-        Path tmp = null;
+        Path tmp = null, out = null;
+        why = "";
         try {
             Path java = Path.of(System.getProperty("java.home"), "bin", System.getProperty("os.name", "").toLowerCase().contains("win") ? "java.exe" : "java");
-            if (!Files.isRegularFile(java)) return false;
+            if (!Files.isRegularFile(java)) { why = "no java at " + java; return false; }
             List<String> cmd = new ArrayList<>();
             cmd.add(java.toString());
             List<String> cp = new ArrayList<>(classpath);
@@ -39,13 +49,18 @@ final class JvmPreflight {
             cp.add(self.toString());
             cmd.add("-cp"); cmd.add(String.join(File.pathSeparator, cp));
             cmd.add("pzbutter.JvmPreflight");
-            Process p = new ProcessBuilder(cmd).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD)
+            out = Files.createTempFile("pzbutter-preflight", ".out");
+            Process p = new ProcessBuilder(cmd).redirectErrorStream(true).redirectOutput(out.toFile())
                 .directory(new File(System.getProperty("user.dir", "."))).start();
-            if (!p.waitFor(20, TimeUnit.SECONDS)) { p.destroyForcibly(); return false; }
-            return p.exitValue() == 0;
+            if (!p.waitFor(60, TimeUnit.SECONDS)) { p.destroyForcibly(); why = "no exit after 60 s" + head(out); return false; }   // 60 s: the AOT dry run writes a cache at exit (R-212 under Proton)
+            int code = p.exitValue();
+            if (code != 0) why = "exit " + code + head(out);
+            return code == 0;
         } catch (Throwable t) {
+            why = "could not run: " + t;
             return false;
         } finally {
+            if (out != null) { try { Files.deleteIfExists(out); } catch (Exception ignore) { } }
             if (tmp != null) { try { Files.deleteIfExists(tmp); Files.deleteIfExists(tmp.resolveSibling(tmp.getFileName() + ".config")); } catch (Exception ignore) { } }
         }
     }

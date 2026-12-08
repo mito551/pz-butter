@@ -245,7 +245,7 @@ final class JvmJson {
         for (Edit e : edits) {
             if (e.add().isEmpty() || preflight.test(e.add(), cp)) out.add(e);
             else {
-                Log.say("jvmJson: " + e.marker() + " not written, the JVM refused its flags " + e.add());
+                Log.say("jvmJson: " + e.marker() + " not written, the JVM refused its flags " + e.add() + (JvmPreflight.why.isEmpty() ? "" : " (" + JvmPreflight.why + ")"));
                 out.add(new Edit(e.marker(), List.of(), e.playerHas(), null, null));
             }
         }
