@@ -272,8 +272,39 @@ local SCAN_TICKS = 6
 -- every cadence is due - the same "or 0" the original used for a fresh or pooled zombie.
 local tick = 0
 local tzCd, tzBump, tzScan, tzRoll, tzUnstickActive = {}, {}, {}, {}, {}
+
+-- TZ-2 far gate (D-046, user: "less tripping is acceptable"): zombies beyond the
+-- radius (squares, SB.farTripRadius, default 30) from EVERY player skip the trip
+-- simulation. Per-tick work ahead of the gate keeps running: rlKnockOnHit cleanup,
+-- vehicle-unstick easing and staged falls, so a fall in progress always finishes
+-- and no zombie is ever left alwaysKnockedDown. Player positions are cached here
+-- once per tick; any error leaves the previous cache (hooks never throw).
+local tzFarX, tzFarY, tzFarN = {}, {}, 0
 Events.OnTick.Add(function()
     tick = tick + 1
+    pcall(function()
+        local n = 0
+        local online = getOnlinePlayers and getOnlinePlayers() or nil
+        if online then
+            for i = 0, online:size() - 1 do
+                local p = online:get(i)
+                if p and not p:isDead() then
+                    n = n + 1
+                    tzFarX[n], tzFarY[n] = p:getX(), p:getY()
+                end
+            end
+        end
+        if n == 0 and getNumLocalPlayers and getNumLocalPlayers() > 0 then
+            for i = 0, getNumLocalPlayers() - 1 do
+                local p = getLocalPlayer(i)
+                if p and not p:isDead() then
+                    n = n + 1
+                    tzFarX[n], tzFarY[n] = p:getX(), p:getY()
+                end
+            end
+        end
+        tzFarN = n
+    end)
 end)
 
 -- PZ Butter: TZ-2 - with the core key zombieStride on, PZ Butter calls this file's OnZombieUpdate handler once in
@@ -284,6 +315,18 @@ end)
 local tzHot = {}
 local function markHot(z)
     if z and pzbZombieHot and not tzHot[z] then tzHot[z] = true; pzbZombieHot(z, true) end
+end
+
+local function tzFar(zombie)
+    if not (SB and SB.farTrips) or tzFarN == 0 then return false end
+    local r = SB.farRadius
+    local r2 = r * r
+    local x, y = zombie:getX(), zombie:getY()
+    for i = 1, tzFarN do
+        local dx, dy = x - tzFarX[i], y - tzFarY[i]
+        if dx * dx + dy * dy <= r2 then return false end
+    end
+    return true
 end
 
 -- Shoulder-charging: flat chance to put a zombie down when the PLAYER runs into it.
@@ -648,6 +691,13 @@ local function loadSandbox()
         strengthScaling   = (v.strengthScaling == true),    -- default false (opt-in)
         firearmScaling    = (v.firearmScaling == true or v.weaponCaliberScaling == true),     -- default false (opt-in)
         stabilizeRagdollLimbs = (v.stabilizeRagdollLimbs ~= false), -- default true
+
+        -- TZ-2 far gate (D-046, user: "less tripping is acceptable"): zombies
+        -- beyond farTripRadius squares (0 = off) from every player skip the trip
+        -- simulation entirely; cleanup, unstick easing and staged falls keep
+        -- running. SandboxVars override if a defs file ever adds the key.
+        farTrips    = (v.farTrips ~= false),              -- default ON
+        farRadius   = math.max(0, num(v.farTripRadius, 30)),
     }
 
     -- Auto-migration & permanent save override for existing save files where previous defaults were written:
@@ -2460,9 +2510,6 @@ local function onZombieUpdate(zombie)
         tzHot[zombie] = nil
         pzbZombieHot(zombie, false)
     end
-    local cdDue = tzCd[zombie]
-    local cd = (cdDue ~= nil) and math.max(0, cdDue - tick) or 0
-
     -- PZ Butter: TZ-1 - while an unstick is in progress it keeps running every tick as today (the
     -- easing is per-tick motion); otherwise the check rides the scan cadence below
     if tzUnstickActive[zombie] then
@@ -2472,6 +2519,14 @@ local function onZombieUpdate(zombie)
     -- a staged fall or a hit knockdown in progress owns this zombie until it lands
     local pend = pendingFalls[zombie]
     if pend and stepPending(zombie, pend) then return end
+
+    -- TZ-2 far gate: rlKnockOnHit cleanup, unstick easing and staged falls already
+    -- ran above; beyond every player, skip the whole roll/scan simulation (D-046:
+    -- less tripping is acceptable)
+    if tzFar(zombie) then return end
+
+    local cdDue = tzCd[zombie]
+    local cd = (cdDue ~= nil) and math.max(0, cdDue - tick) or 0
 
     -- Cheap gate: a zombie is mid-cadence ~99% of ticks, so for almost every call
     -- we do a few integer decrements and bail. The pricier eligibility checks
@@ -2617,6 +2672,11 @@ local function onCharacterCollide(collider, collidedWith)
     end
 
     if not (instanceof(collider, "IsoZombie") and instanceof(collidedWith, "IsoZombie")) then return end
+
+    -- TZ-2 far gate: collision rolls between zombies beyond every player are
+    -- skipped (D-046); the player shoulder-charge above stays ungated - the player
+    -- is by definition right there
+    if tzFar(collider) then return end
 
     -- Cheap gates before the expensive ones. Two overlapping zombies raise this
     -- every frame, so the bump roll needs its own cadence counter (tzNextBump) -
