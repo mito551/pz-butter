@@ -89,7 +89,7 @@ local function makeEnv(opts)
       end
     }
   end
-  env.CD_PerfPatchConfig = opts.cfg or {}
+  env.CD_PerfPatchConfig = opts.cfg or { nearStride = false } -- mechanics tests run stride-off; D-047 stride tested separately
 
   local CD = {}
   env.CompanionDogs = CD
@@ -470,6 +470,22 @@ local function test_split_screen_uses_cell()
   check("test_split_screen_uses_cell", env.world.calls.chunkMap == 0, "chunk map used with 2 players")
 end
 
+-- D-047 nearStride: M.step runs on odd ticks only; the 600-run forget sweep lands
+-- at call 1200, not call 600 (proves the skip and that the sweep still fires).
+local function test_near_stride_skips_every_second()
+  local env = makeEnv({ serverMode = false, players = 2, cfg = { nearStride = true } })
+  local unwatched = {}
+  env._G.cdWatch = function(d, on) if on == false then unwatched[#unwatched + 1] = d end end
+  local dog = env.makeAnimal(1, 0, 0, 0)
+  env.clock = 1000
+  env.M.zombies(dog, 0, 0, 0, 2)
+  env.clock = 1000 + 11000
+  for _ = 1, 600 do env.M.step() end
+  check("test_near_stride_skips_first_600", #unwatched == 0, "stride did not skip (forgotten too early: " .. #unwatched .. ")")
+  for _ = 1, 600 do env.M.step() end
+  check("test_near_stride_forgets_by_1200", unwatched[1] == dog, "stride broke the forget sweep")
+end
+
 test_zombies_equivalent_to_zsnap_window()
 test_animals_and_feed_square_order()
 test_perception_used_and_safety_net()
@@ -487,6 +503,7 @@ test_perception_truncated_falls_back()
 test_removed_not_dead_filtered()
 test_forget_idle_dogs()
 test_split_screen_uses_cell()
+test_near_stride_skips_every_second()
 
 print(table.concat(results, "\n"))
 print(failures == 0 and "ALL OK" or ("FAILURES: " .. failures))
