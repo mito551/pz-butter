@@ -121,7 +121,20 @@ public final class SceneDrive implements SceneDriver.Action {
     }
 
     private String lastSteer = "";
-    private long nextSteerLog;
+    private long nextSteerLog, nextShotMs;
+
+    /** devSceneShot: zoomed all the way out, the game's own full screenshot (an outside capture is blank on XWayland); never throws. */
+    private static void shot(String why) {
+        try {
+            if (!Settings.flag("devSceneShot")) return;
+            var fbo = zombie.core.Core.getInstance().offscreenBuffer;
+            float z = fbo.getMinZoom();   // smallest zoom value = furthest out
+            fbo.setZoomAndTargetZoom(0, z);
+            String name = "pzb-drive-" + why + "-" + System.currentTimeMillis() / 1000 + ".png";
+            zombie.core.Core.getInstance().TakeFullScreenshot(name);
+            Log.say("devSceneShot: " + name + " (" + why + ") at zoom " + z);
+        } catch (Throwable t) { Log.say("devSceneShot: " + t); }
+    }
     private long spawnedMs = -1;
     private long speedN;
     private double speedSum;
@@ -168,6 +181,7 @@ public final class SceneDrive implements SceneDriver.Action {
             windowChecked = true;
             try {
                 if (!driver.engineRunning(vehicle) || driver.speed(vehicle) <= 1f) {
+                    shot("stopped");
                     if (vehicle instanceof zombie.vehicles.BaseVehicle v)
                         Log.say("devScene drive: car not moving: engine " + v.getEngineState() + " running " + v.isEngineRunning()
                             + ", hotwired " + v.isHotwired() + ", speed " + v.getCurrentSpeedKmHour() + ", player's vehicle is it " + (player != null && player.getVehicle() == v)
@@ -179,6 +193,7 @@ public final class SceneDrive implements SceneDriver.Action {
         }
         try {
             if (player != null && driver.dead(player)) { SceneDriver.end("player dead"); return; }
+            if (windowChecked && nowMs >= nextShotMs) { if (nextShotMs != 0) shot("minute"); nextShotMs = nowMs + 60_000L; }
             if (windowChecked) { // speed over the window after the 5 s start-up, for the scene's summary line
                 float v = driver.speed(vehicle);
                 speedN++; speedSum += v; speedMin = Math.min(speedMin, v); speedMax = Math.max(speedMax, v);

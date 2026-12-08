@@ -144,6 +144,7 @@ public final class PhysicsStep {
         int off = 0;
         for (float d : sorted) if (Math.abs(d - median) > median * 0.1f) off++;
         double rate = 1.0 / median;
+        if (frames % 1800 == 0 && ++watched <= 10) Log.say("vehicleSmooth: median frame " + median * 1000f + " ms, " + off + " of " + WINDOW + " frames over 10 % off, rate taken " + fps);
         int now;
         if (off > WINDOW / 4) now = 0;
         else if (near(rate, fps)) { held = 0; return; }
@@ -153,7 +154,7 @@ public final class PhysicsStep {
         if (++held >= HOLD) { fps = now; held = 0; report(); }
     }
 
-    private static int reports;
+    private static int reports, watched;
 
     private static void report() {
         if (++reports > 20) return;

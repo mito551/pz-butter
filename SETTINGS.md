@@ -719,6 +719,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `devScene` | dev | `off` | overrides | off \| stand \| walk \| drive \| ui \| map. stand keeps the clock only; ui cycles inventory, crafting, character info and a context menu every 5 s; map opens the world map and pans and zooms it. |
 | `devSceneSettle` | dev | `fixed` | overrides | fixed \| auto. auto starts the scene when the frame time is stable and chunks have loaded, with a 60 s timeout (needs devScene). |
 | `devSceneSettleSec` | dev | `20` | overrides | seconds after world ready before scene.start (needs devScene). |
+| `devSceneShot` | dev | `false` | overrides | diagnostic for the drive scene: zooms the camera all the way out and takes the game's own full screenshot (Zomboid/Screenshots) when the car is not moving and once a minute while driving (needs devScene with the drive scene). Default off. |
 | `devSceneSec` | dev | `60` | overrides | seconds from scene.start to scene.end (needs devScene). |
 | `devSceneQuit` | dev | `false` | overrides | quit to desktop 3 s after scene.end (needs devScene). |
 | `devNewSave` | dev | `` | overrides | with devAutoContinue, create a new Sandbox world with this name on the active mod list instead of   pressing Continue (default sandbox settings, unemployed, no traits). Used by tools/newsave.sh. |
