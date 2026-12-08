@@ -68,8 +68,10 @@ public final class SceneDrive implements SceneDriver.Action {
         while (diff < -180) diff += 360;
         int bits = 0;
         if (speedKmh < targetKmh) bits |= FORWARD;
-        if (diff > 10) bits |= LEFT;
-        else if (diff < -10) bits |= RIGHT;
+        // both angles are iso angles (y points down the screen), so they grow clockwise: a target at a larger angle is to the RIGHT.
+        // S5 2026-12-08: LEFT made the heading fall (46 -> 12) while the target stood at 90, i.e. the old sign steered away from it.
+        if (diff > 10) bits |= RIGHT;
+        else if (diff < -10) bits |= LEFT;
         return bits;
     }
 

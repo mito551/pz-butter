@@ -85,6 +85,7 @@ final class PipeTest {
             positionSnapshotStable();
             perBucketMultiplier();
             devCheckFlagsBigMoves();
+            devTimeCountsTheBatch();
             workerThrowLatches();
             luaEventsReplayedInOrder();
             eventCaptureRewrite();
@@ -167,6 +168,18 @@ final class PipeTest {
         assert f.multsSeen.stream().allMatch(m -> m == 8.0f) : "every step, inline or on a task, ran under the bucket's multiplier: " + f.multsSeen;
         assert f.mult == 1.0f : "and the multiplier is 1 again after the join";
         assert f.log.get(0).equals("mult 8.0") && f.log.get(f.log.size() - 1).equals("mult 1.0");
+    }
+
+    /** devEntityUpdateTime: a timed batch adds to the worker, fork-join and replay totals, and the status line shows them. */
+    static void devTimeCountsTheBatch() {
+        boolean was = UpdateBatch.timing;
+        UpdateBatch.timing = true;
+        try {
+            UpdateBatch.taskNs.reset();
+            UpdateBatch.run(objs(0, 1, 1, 0), 1, null, new Fake());
+            assert UpdateBatch.taskNs.sum() > 0 && UpdateBatch.wallNs > 0 : "the batch was timed";
+            assert UpdateBatch.status().contains("in the fork-join") : UpdateBatch.status();
+        } finally { UpdateBatch.timing = was; }
     }
 
     /** devEntityUpdateCheck: a step of 100 squares breaks the bound, a step of 1 does not; a zombie queued twice is a violation. */

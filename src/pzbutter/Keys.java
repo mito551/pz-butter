@@ -564,6 +564,7 @@ devOcclusionCountCheck DEV DEV
 devRagdollGateCheck DEV DEV
 devLookupMemoCheck DEV DEV
 devEntityUpdateCheck DEV DEV
+devEntityUpdateTime DEV DEV
 charDrawPrep RENDER SPEEDUP unit=characters role=part
 zombieAtlasFast ENTITIES SPEEDUP unit=characters role=part
 hordeBatch RENDER SPEEDUP unit=characters role=part
@@ -1191,6 +1192,7 @@ vehicleZoneKey SERVER SPEEDUP
         r.key("devRagdollGateCheck", FLAG, "false", CLIENT, false, "devRagdollGateCheck: diagnostic with ragdollGate; the gate does not answer early, the stock body runs and each answer is checked against the gate's premise (true while no ragdoll controller is held), the first 10 differences are logged.");
         r.key("devLookupMemoCheck", FLAG, "false", CLIENT, false, "devLookupMemoCheck: diagnostic with lookupMemo; each memo hit on the clothing guid/path tables is compared with the table's own answer, the first 10 differences are logged.");
         r.key("devEntityUpdateCheck", FLAG, "false", CLIENT, false, "devEntityUpdateCheck: diagnostic with entityUpdateParallel; after each batch joins, every queued zombie is checked against what it was at dispatch (it moved no further than one square per unit of the bucket multiplier, it is not queued twice); the first 10 violations are logged and one summary line a minute.");
+        r.key("devEntityUpdateTime", FLAG, "false", CLIENT, false, "devEntityUpdateTime: diagnostic with entityUpdateParallel; times the game thread in the zombie fork-join and in the deferred replay, and sums the workers' step time, so the batch's cost can be compared with the work it moved (C-204). The totals are in the entityUpdateParallel status line.");
         r.key("charDrawPrep", FLAG, "false", CLIENT, false, "charDrawPrep: when the moving-object pass begins, the draw data of the on-screen 3D-model zombies (their model lights and the render records of every body, hair and clothing part) is built as one batch on the frame workers instead of one zombie at a time on the game thread; the draw takes the finished data. Needs frameThreads; a failure puts the stock build back from the next frame. Needs a restart.");
         r.key("zombieAtlasFast", FLAG, "false", CLIENT, false, "zombieAtlasFast: a zombie's render and the game's character render are one method (the character render's own body, in place), so the chain from the object loop to the sprite call has one call fewer per zombie; the same tests, writes and sprite call run in the same order. Needs a restart.");
         r.key("hordeBatch", FLAG, "false", CLIENT, false, "hordeBatch: zombie model draws are queued during the moving-object pass and drawn at its end grouped by model, each model drawn at least 10 times in the last frame in one instanced draw with the game's own instanced character shaders (the game's debug-only zombieRenderInstanced pipeline). Draws are no longer in stock order. Needs OpenGL 4.3 (not macOS); if the instanced shaders do not compile the queue draws model by model. Needs a restart.");

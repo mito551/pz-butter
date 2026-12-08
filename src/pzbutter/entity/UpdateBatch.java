@@ -80,6 +80,8 @@ public final class UpdateBatch {
         failedOnce = false;
         failures = 0;
         check = guard.on && Settings.flag("devEntityUpdateCheck");
+        timing = guard.on && Settings.flag("devEntityUpdateTime");
+        taskNs.reset(); wallNs = drainNs = inlineNs = 0;
         checkBad = checked = 0;
         nextCheckLogNs = 0;
     }
@@ -91,7 +93,9 @@ public final class UpdateBatch {
 
     private static String base() {
         return String.format(java.util.Locale.ROOT, "entityUpdateParallel: %d batches, %d zombies on workers, %d inline, %d failures; deferred: %d ragdoll, %d ballistics, %d emitter",
-            batches, queued, inline, failures, ragdollsDeferred, ballisticsDeferred, emittersDeferred);
+            batches, queued, inline, failures, ragdollsDeferred, ballisticsDeferred, emittersDeferred)
+            + (timing && !pipeGuard.on ? String.format(java.util.Locale.ROOT, "; time (game thread): %.1f ms in the fork-join (workers' summed step time %.1f ms), %.1f ms in the deferred replay",
+                wallNs / 1e6, taskNs.sum() / 1e6, drainNs / 1e6) : "");
     }
 
     /** Whether the bucket batches this frame: the key is on, the pool runs, this is the game thread, and the game is single player. */
@@ -293,18 +297,23 @@ public final class UpdateBatch {
         final Object[] its = items;
         final Slot[] sl = slots;
         batching = true;
+        long w0 = timing ? System.nanoTime() : 0;
         try {
             FrameBatch.run(n, i -> {
                 Slot s = sl[i];
                 slot.set(s);
+                long t0 = timing ? System.nanoTime() : 0;
                 try { a.step(its[i], level); }
                 catch (Throwable t) { s.failed = t; }
-                finally { slot.remove(); }
+                finally { slot.remove(); if (timing) taskNs.add(System.nanoTime() - t0); }
             });
         } catch (Throwable t) {
             sl[0].failed = sl[0].failed == null ? t : sl[0].failed;
         } finally {
+            long d0 = 0;
+            if (timing) { d0 = System.nanoTime(); wallNs += d0 - w0; }
             try { drain(n, frameMod, a); } finally {
+                if (timing) drainNs += System.nanoTime() - d0;
                 batching = false;
                 if (check) { try { verify(n, frameMod, its, a); } catch (Throwable t) { /* dev check only */ } }
                 java.util.Arrays.fill(its, 0, n, null);
@@ -321,6 +330,10 @@ public final class UpdateBatch {
 
     static boolean check;
     static long checkBad, checked, nextCheckLogNs;
+    /** devEntityUpdateTime (C-204): task = summed time of the zombie steps (all threads), wall = game thread in FrameBatch.run (work + waiting), drain = the deferred replay. */
+    static boolean timing;
+    static final java.util.concurrent.atomic.LongAdder taskNs = new java.util.concurrent.atomic.LongAdder();
+    static long wallNs, drainNs, inlineNs;   // inlineNs: the game thread's own steps inside a combined frame (pipeline)
     /** The most a zombie may move in one frame step per unit of the bucket's multiplier, in squares (generous: a sprinter covers about a fifth of that). */
     static final float MAX_STEP = 1.0f;
 
@@ -402,7 +415,9 @@ public final class UpdateBatch {
 
     static String pipeStatus() {
         return String.format(java.util.Locale.ROOT, "entityUpdatePipeline: %d combined frames, %d on the flight, %d inline in them, %d frames stock (a player aims or attacks)",
-            combinedFrames, flown, inlineFlown, stockFrames);
+            combinedFrames, flown, inlineFlown, stockFrames)
+            + (timing ? String.format(java.util.Locale.ROOT, "; time (game thread): %.1f ms in the flight frames (%.1f ms of it its own inline steps; workers' summed step time %.1f ms), %.1f ms in the deferred replay",
+                wallNs / 1e6, inlineNs / 1e6, taskNs.sum() / 1e6, drainNs / 1e6) : "");
     }
 
     /** The per-object multiplier the calling thread's update should see: a worker's task value, else GameTime's shared field. Rewritten reads call this. */
@@ -485,18 +500,22 @@ public final class UpdateBatch {
             slot.set(s);
             LuaGate.Worker w = Thread.currentThread() instanceof LuaGate.Worker x ? x : null;
             if (w != null) w.pom = pom[i]; else a.multiplier(pom[i]);   // the game thread running a task (pool busy) uses the shared field
+            long t0 = timing ? System.nanoTime() : 0;
             try { a.step(its[i], lv[i]); }
             catch (Throwable t) { s.failed = t; }
-            finally { if (w != null) w.pom = 0f; slot.remove(); }
+            finally { if (w != null) w.pom = 0f; slot.remove(); if (timing) taskNs.add(System.nanoTime() - t0); }
         };
         FrameBatch.Pipe pipe = null;
         batching = true;
+        long w0 = timing ? System.nanoTime() : 0;
         try {
             if (n > 0) {
                 pipe = FrameBatch.startPipe(n, task);
                 if (pipe == null) FrameBatch.run(n, task);   // the pool is busy: fly the old way, then the inline queue
             }
+            long i0 = timing ? System.nanoTime() : 0;
             for (int k = 0; k < m; k++) { a.multiplier(inlPom[k]); a.step(inl[k], inlLv[k]); inline++; inlineFlown++; }
+            if (timing) inlineNs += System.nanoTime() - i0;
             a.multiplier(1.0f);
             if (pipe != null) pipe.help();   // the workers' tail: tasks nobody has started run here, under the shared field
             a.multiplier(1.0f);
@@ -505,7 +524,9 @@ public final class UpdateBatch {
         } finally {
             try { if (pipe != null) pipe.finish(); }
             catch (Throwable t) { if (n > 0) sl[0].failed = sl[0].failed == null ? t : sl[0].failed; }
-            try { drainCombined(n, pom, a); } finally { batching = false; }
+            long d0 = 0;
+            if (timing) { d0 = System.nanoTime(); wallNs += d0 - w0; }
+            try { drainCombined(n, pom, a); } finally { batching = false; if (timing) drainNs += System.nanoTime() - d0; }
         }
         batches++;
         queued += n;
