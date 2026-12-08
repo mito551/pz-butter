@@ -139,7 +139,7 @@ public final class ChunkPatches {
     public static void onPlan(Object cell, int p) {
         if (SeeThroughBehind.on && p == 0) {
             try { SeeThroughBehind.frame(); }
-            catch (Throwable t) { SeeThroughBehind.on = false; }
+            catch (Throwable t) { SeeThroughBehind.off(t); }
         }
         if (treeRateGuard.on && p == 0) {
             try { ChunkTrees.release(0, System.nanoTime()); }

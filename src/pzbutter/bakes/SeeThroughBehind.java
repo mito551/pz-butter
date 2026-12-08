@@ -24,7 +24,7 @@ final class SeeThroughBehind {
 
     static final int REACH = 2;
     static boolean on;
-    static long rebakes;
+    static long rebakes, frames, nextLogNs;
     private static Set<Long> now = new HashSet<>(), next = new HashSet<>();
 
     static void init() {
@@ -32,6 +32,9 @@ final class SeeThroughBehind {
         now.clear();
         next.clear();
         rebakes = 0;
+        frames = 0;
+        nextLogNs = 0;
+        if (on) Log.say("translucentCharacterGate: on");
     }
 
     static long key(int x, int y, int z) { return ((long) (z & 0xFF) << 48) | ((long) (x & 0xFFFFFF) << 24) | (y & 0xFFFFFF); }
@@ -55,6 +58,10 @@ final class SeeThroughBehind {
         if (!on) return;
         IsoCell cell = IsoWorld.instance == null ? null : IsoWorld.instance.getCell();
         if (cell == null) return;
+        frames++;
+        long ns = System.nanoTime();
+        if (nextLogNs == 0) nextLogNs = ns + 60_000_000_000L;
+        else if (ns >= nextLogNs) { nextLogNs = ns + 60_000_000_000L; Log.say(line()); }
         next.clear();
         for (IsoPlayer p : IsoPlayer.players) if (p != null && !p.isDead()) next.add(key((int) p.getX(), (int) p.getY(), (int) p.getZ()));
         var zs = cell.getZombieList();
@@ -68,6 +75,10 @@ final class SeeThroughBehind {
         now = next;
         next = t;
     }
+
+    static String line() { return "translucentCharacterGate: on, " + rebakes + " re-bakes in " + frames + " frames"; }
+
+    static void off(Throwable t) { on = false; Log.say("translucentCharacterGate: switched off after " + rebakes + " re-bakes in " + frames + " frames: " + t); }
 
     private static void redraw(IsoCell cell, long k) {
         int z = (int) (k >>> 48) & 0xFF, x = (int) (k >>> 24) & 0xFFFFFF, y = (int) k & 0xFFFFFF;

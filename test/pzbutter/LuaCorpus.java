@@ -39,6 +39,14 @@ final class LuaCorpus {
         // a yield in the CALL of SELF_CALL and MOVE_CALL
         "local t = {f = function(self, x) return coroutine.yield(x) end}\nlocal co = coroutine.wrap(function(a) local v = t:f(a) local w = t:f(v + 1) return w end)\nlocal r1 = co(1) local r2 = co(10) local r3 = co(20) return r1, r2, r3",
         "local y = coroutine.yield local co = coroutine.wrap(function(a) local v = y(a) local w = y(v) return w end)\nreturn co(1), co(2), co(3)",
+        // arity: more arguments than parameters, fewer, varargs, and a Lua min/max over them (the game's math.min is a Lua closure called with three arguments)
+        "local function mn(a, b) if a < b then return a end return b end return mn(3, 1, 2), mn(5, 6, 7, 8), pcall(mn, 4)",
+        "local function mn(a, b, c) local m = a if b < m then m = b end if c < m then m = c end return m end return mn(3, 1, 2), mn(9, 8, 7), pcall(mn, 1, 2)",
+        "local function mn(a, ...) local m = a for i = 1, select('#', ...) do local v = select(i, ...) if v < m then m = v end end return m end return mn(3, 1, 2), mn(5), mn(2, 9, 8, 1)",
+        "local function mx(...) local t = {...} local m = t[1] for i = 2, #t do if t[i] > m then m = t[i] end end return m end return mx(3, 1, 2), mx(1), mx(1, 5, 3)",
+        "local function f(a, b, ...) local n = select('#', ...) return a, b, n, ... end local x, y, z = f(1) local p, q, r, s, u = f(1, 2, 3, 4) return x, y, z, p, q, r, s, u",
+        "local function mn(a, b, c) if a < b then if a < c then return a end return c end if b < c then return b end return c end local r = 0 for i = 1, 20 do r = r + mn(i % 7, i % 5, i % 3) end return r",
+        "local function mn(a, b, c) return a < b and (a < c and a or c) or (b < c and b or c) end local t = {} for i = 1, 10 do t[i] = mn(i, 11 - i, 5) end return table.concat(t, ',')",
         // pairs-like loops
         ITER + "local r = 0 for i in iter, nil, 0 do r = r + i end for i in iter, nil, 9 do r = r + 100 end return r",
         // closures made in a loop (CLOSURE pseudo-words)
