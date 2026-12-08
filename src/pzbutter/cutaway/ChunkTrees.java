@@ -212,6 +212,16 @@ final class ChunkTrees {
         long stampNs;                                // set by invalidateTrees; swept when the cap is hit (see release)
     }
 
+    /** F9 treeAppend probe: neighbour level-0 re-bakes caused by an edge tree (followBakes) out of the chunk bakes that released a wait (followKeys); logged once a minute. */
+    static long followBakes, followKeys, nextFollowLogNs;
+
+    static void followLog(long nowNs) {
+        if (nowNs < nextFollowLogNs) return;
+        if (nextFollowLogNs != 0 && followBakes > 0) Log.say("treeFollow: " + followBakes + " neighbour re-bakes from edge trees after " + followKeys + " chunk bakes, in the last minute (what treeAppend would save)");
+        nextFollowLogNs = nowNs + 60_000_000_000L;
+        followBakes = followKeys = 0;
+    }
+
     /** Chunks whose level 0 must be baked again once a marked chunk (the key's position) has baked its own; position keyed. */
     private static final HashMap<Long, Follow> follows = new HashMap<>();
 
@@ -262,15 +272,18 @@ final class ChunkTrees {
         FBORenderLevels levels = chunk.getRenderLevels(p);
         if (level != levels.getMinLevel(level) || BakeHold.slot(level) != BakeHold.slot(0) || !levels.isDirty(level, zoom)) return;
         f.players &= ~(1 << p);
+        followKeys++;
         for (int i = 0; i < f.targets.size(); i++) {
             Target t = f.targets.get(i);
             IsoChunk tc = t.ref.get();
             if (tc == null || t.wx != tc.wx || t.wy != tc.wy) continue;   // the instance was pooled into another position
             FBORenderLevels tl = tc.getRenderLevels(p);
             tl.invalidateLevel(0, FBORenderChunk.DIRTY_TREES);
+            followBakes++;
             if (ChunkPatches.holdGuard.on) BakeHold.state(tc, p, 0).noHold = true;
         }
         if (f.players == 0) follows.remove(key);
+        followLog(System.nanoTime());
     }
 
     /** isTreeRenderedEveryFrame from the tree-bake switch: a tree is per frame only when its chunk is marked. */

@@ -269,6 +269,7 @@ netStats DIAG DIAG
 stallProbe DIAG DIAG
 devAutoContinue DEV DEV
 devBakeRecordCheck DEV DEV
+devTileStartCount DEV DEV
 devScene DEV DEV
 devSceneSettle DEV DEV
 devSceneSettleSec DEV DEV 0 86400
@@ -897,6 +898,7 @@ vehicleZoneKey SERVER SPEEDUP
         r.key("stallProbe", FLAG, "false", CLIENT, false, "stallProbe: diagnostic. A sleeper outside the game threads writes Zomboid/pzbutter/stalls.out when a 2 ms sleep returns\n50 ms or more late, with safepoint, GC and page-fault deltas.");
         r.key("devAutoContinue", FLAG, "false", CLIENT, false, "devAutoContinue: on the main menu, press Continue once per process.");
         r.key("devBakeRecordCheck", FLAG, "false", CLIENT, false, "devBakeRecordCheck: dev check for the per-thread draw recorder. Runs recorded draw units serially both ways (straight, and recorded then spliced in stock order) and logs how many draws differ. Needs a caller that supplies units; off by default.");
+        r.key("devTileStartCount", FLAG, "false", CLIENT, false, "devTileStartCount: diagnostic, changes nothing: counts the per-tile depth shader starts of the tile draws (IsoSprite.startTileDepthShader and startTileDepthShader2) and logs the totals once a minute, to size what tileVertexDepth would save (F12).");
         r.key("devScene", TEXT, "off", CLIENT, false, "devScene: off | stand | walk | drive | ui | map. stand keeps the clock only; ui cycles inventory, crafting, character info and a context menu every 5 s; map opens the world map and pans and zooms it.");
         r.key("devSceneSettle", TEXT, "fixed", CLIENT, false, "devSceneSettle: fixed | auto. auto starts the scene when the frame time is stable and chunks have loaded, with a 60 s timeout (needs devScene).");
         r.key("devSceneSettleSec", NUM, "20", CLIENT, false, "devSceneSettleSec: seconds after world ready before scene.start (needs devScene).");

@@ -715,6 +715,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `devMarkKey` | dev | `F9` | overrides | the key name (resolved with org.lwjglx.input.Keyboard.getKeyIndex). |
 | `devAutoContinue` | dev | `false` | overrides | on the main menu, press Continue once per process. |
 | `devBakeRecordCheck` | dev | `false` | overrides | dev check for the per-thread draw recorder. Runs recorded draw units serially both ways (straight, and recorded then spliced in stock order) and logs how many draws differ. Needs a caller that supplies units; off by default. |
+| `devTileStartCount` | dev | `false` | overrides | diagnostic, changes nothing: counts the per-tile depth shader starts of the tile draws (IsoSprite.startTileDepthShader and startTileDepthShader2) and logs the totals once a minute, to size what tileVertexDepth would save (F12). |
 | `devScene` | dev | `off` | overrides | off \| stand \| walk \| drive \| ui \| map. stand keeps the clock only; ui cycles inventory, crafting, character info and a context menu every 5 s; map opens the world map and pans and zooms it. |
 | `devSceneSettle` | dev | `fixed` | overrides | fixed \| auto. auto starts the scene when the frame time is stable and chunks have loaded, with a 60 s timeout (needs devScene). |
 | `devSceneSettleSec` | dev | `20` | overrides | seconds after world ready before scene.start (needs devScene). |

@@ -102,6 +102,8 @@ DevPatches.RecorderGlState	devBakeRecordCheck
 DevPatches.RecorderState	devBakeRecordCheck
 DevPatches.SpeedSet	devScene
 DevPatches.VehicleRemoved	devScene
+DevPatches.TileStart1	devTileStartCount
+DevPatches.TileStart2	devTileStartCount
 DistributionInsertPatches.AfterParse	ltpeVirtualInsertion
 EnumPatches.ThumpParse	lookups
 EnumPatches.TryParse	lookups

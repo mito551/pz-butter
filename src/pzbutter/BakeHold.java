@@ -659,12 +659,14 @@ final class BakeHold {
         b.lightMs = Cfg.LIGHT_MS;
         b.bloodMs = bloodMs;
         BakeHold.plan(n, pCls, pDist, pHeld, pSince, pLast, now, b, pGrant);
+        grantedLog(now);
         for (int i = 0; i < n; i++) {
             PairState st = pSt[i];
             st.planFrame = frame;
             st.cls = pCls[i];
             st.held = !pGrant[i];
             if (st.held) st.heldFrames++;
+            else if (pCls[i] >= 0 && pCls[i] < granted.length) granted[pCls[i]]++;
             pSt[i] = null;
         }
         if (idleBoostOn) {
@@ -672,6 +674,26 @@ final class BakeHold {
             for (int i = 0; i < n; i++) if (!pGrant[i]) { anyHeld = true; break; }
             noteWaiting(anyHeld, now);
         }
+    }
+
+    /** F9/F11 probe (treeAppend, bloodAppend): level bakes granted per dirt class, logged once a minute while the scheduler runs. */
+    private static final long[] granted = new long[16];
+    private static long nextGrantedLogMs;
+    private static final String[] CLASS_NAMES = {"new", "object", "cutaway", "redraw", "strong", "blood", "light", "arrival"};
+
+    private static void grantedLog(long nowMs) {
+        if (nowMs < nextGrantedLogMs) return;
+        if (nextGrantedLogMs != 0) {
+            StringBuilder sb = new StringBuilder();
+            long total = 0;
+            for (int k = 0; k < granted.length; k++) if (granted[k] > 0) {
+                sb.append(' ').append(k < CLASS_NAMES.length ? CLASS_NAMES[k] : "class" + k).append(' ').append(granted[k]);
+                total += granted[k];
+            }
+            if (total > 0) Log.say("bakeScheduler: level bakes granted in the last minute:" + sb);
+        }
+        nextGrantedLogMs = nowMs + 60_000;
+        java.util.Arrays.fill(granted, 0);
     }
 
     // ---- gate ----

@@ -251,6 +251,8 @@ final class JvmFlagsTest {
         assert JvmPreflight.ok(List.of("-XX:+UseG1GC", "-XX:MaxGCPauseMillis=5"), List.of()) : "real flags start the VM";
         assert !JvmPreflight.ok(List.of("-XX:+NoSuchFlagAtAll"), List.of()) : "an unknown flag stops the VM";
         assert JvmPreflight.why.startsWith("exit") && JvmPreflight.why.contains("NoSuchFlagAtAll") : "and the reason says so: " + JvmPreflight.why;
+        assert !JvmPreflight.looksRefused("OpenJDK 64-Bit Server VM warning: Attempt to get process group affinity failed: Call not implemented") : "a Wine warning is not a refusal";
+        assert JvmPreflight.looksRefused("Error: Could not create the Java Virtual Machine.") : "a start error is";
     }
 
     static void preflightSeesAotClasspathDirectory() throws Exception {

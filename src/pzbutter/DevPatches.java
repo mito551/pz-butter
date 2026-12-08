@@ -140,4 +140,30 @@ public final class DevPatches {
             if (start >= 0) DrawRecorder.floorCheck(self, square, start);
         }
     }
+
+    /** F12 probe (tileVertexDepth): how many per-tile depth shader starts the stock draws make, logged once a minute (devTileStartCount). */
+    public static volatile long tileStarts, tileStartsSeam, nextTileStartLogNs;
+
+    public static void tileStart(boolean second) {
+        if (second) tileStartsSeam++; else tileStarts++;
+        long now = System.nanoTime();
+        if (now < nextTileStartLogNs) return;
+        if (nextTileStartLogNs != 0) Log.say("devTileStartCount: " + tileStarts + " startTileDepthShader and " + tileStartsSeam + " startTileDepthShader2 calls in the last minute (stock: one shader start with four uniforms each)");
+        nextTileStartLogNs = now + 60_000_000_000L;
+        tileStarts = tileStartsSeam = 0;
+    }
+
+    @me.zed_0xff.zombie_buddy.Patch(className = "zombie.iso.sprite.IsoSprite", methodName = "startTileDepthShader")
+    @Uses({"devTileStartCount"})
+    public static class TileStart1 {
+        @me.zed_0xff.zombie_buddy.Patch.OnEnter
+        public static void enter() { tileStart(false); }
+    }
+
+    @me.zed_0xff.zombie_buddy.Patch(className = "zombie.iso.sprite.IsoSprite", methodName = "startTileDepthShader2")
+    @Uses({"devTileStartCount"})
+    public static class TileStart2 {
+        @me.zed_0xff.zombie_buddy.Patch.OnEnter
+        public static void enter() { tileStart(true); }
+    }
 }

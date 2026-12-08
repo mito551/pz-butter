@@ -24,6 +24,16 @@ final class JvmPreflight {
     /** Why the last dry run said no (exit code, timeout, or the child's first output lines); JvmJson logs it. Written on the jvmJson thread. */
     static volatile String why = "";
 
+    private static String text(Path out) {
+        try { return Files.readString(out); } catch (Throwable t) { return ""; }
+    }
+
+    /** Output of a JVM that stopped at its flags: an error line (a warning, such as the Wine affinity one, is not a refusal). */
+    static boolean looksRefused(String o) {
+        String l = o.toLowerCase(java.util.Locale.ROOT);
+        return l.contains("error") || l.contains("unrecognized") || l.contains("invalid") || l.contains("could not") || l.contains("unable to");
+    }
+
     /** The child's first 300 characters of output, for the log. */
     private static String head(Path out) {
         try { String t = Files.readString(out).strip(); return t.isEmpty() ? "" : ": " + t.substring(0, Math.min(300, t.length())).replace('\n', ' '); }
@@ -52,7 +62,15 @@ final class JvmPreflight {
             out = Files.createTempFile("pzbutter-preflight", ".out");
             Process p = new ProcessBuilder(cmd).redirectErrorStream(true).redirectOutput(out.toFile())
                 .directory(new File(System.getProperty("user.dir", "."))).start();
-            if (!p.waitFor(60, TimeUnit.SECONDS)) { p.destroyForcibly(); why = "no exit after 60 s" + head(out); return false; }   // 60 s: the AOT dry run writes a cache at exit (R-212 under Proton)
+            if (!p.waitFor(30, TimeUnit.SECONDS)) {
+                // A JVM that refuses a flag stops within a second. One still alive after 30 s got through flag parsing and is writing its AOT cache at exit
+                // (under Wine that child can hang: R-212, "no exit after 60 s" with only affinity warnings), so it counts as accepted unless it printed an error.
+                p.destroyForcibly();
+                String o = text(out);
+                boolean ok = !looksRefused(o);
+                if (!ok) why = "no exit after 30 s" + head(out);
+                return ok;
+            }
             int code = p.exitValue();
             if (code != 0) why = "exit " + code + head(out);
             return code == 0;
