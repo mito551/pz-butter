@@ -221,3 +221,5 @@ zombie/vehicles/VehiclesDB2$MainThread|setVehicleUnloaded
 zombie/vehicles/VehiclesDB2$MainThread|updateVehicle
 zombie/vehicles/VehiclesDB2$WorldStreamerThread|unloadChunk
 zombie/vehicles/VirtualVehicleManager|removeFromMeta
+se/krka/kahlua/converter/KahluaConverterManager|getJavaCache
+se/krka/kahlua/converter/KahluaConverterManager|createLuaCache
