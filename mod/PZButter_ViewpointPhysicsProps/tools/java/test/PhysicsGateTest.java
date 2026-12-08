@@ -3,6 +3,7 @@ import vpp.perf.*;
 public class PhysicsGateTest {
     public static void main(String[] args) throws Exception {
         checkCounts();
+        gateSwitches();
         targetsResolve(args[0]);
         compatRemaps(args[0]);
         failurePaths();
@@ -23,6 +24,18 @@ public class PhysicsGateTest {
         Gate g2 = new Gate("t2"); Check c2 = new Check(g2, 3);
         c2.observe(true); c2.observe(false); assert !g2.on : "mismatch switches the item off";
         assert !c2.proven();
+    }
+
+    /** C-205a: plain gates are on by default and an explicit =false property turns any item off; held items stay held. */
+    static void gateSwitches() {
+        assert new Gate("gatePlainOn").on : "plain gate on by default";
+        System.setProperty("pzbutter.vpp.gatePlainOff", "false");
+        assert !new Gate("gatePlainOff").on : "explicit false turns a plain gate off";
+        System.setProperty("pzbutter.vpp.gateHeldTrue", "true");
+        assert Gate.held("gateHeldTrue").on : "held on with =true";
+        System.setProperty("pzbutter.vpp.gateHeldFalse", "false");
+        assert !Gate.held("gateHeldFalse").on : "held stays off with =false";
+        assert !Gate.held("gateHeldAbsent").on : "held off without property";
     }
 
     static void zombieGuardPredicts() {

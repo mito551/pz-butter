@@ -6,7 +6,11 @@ public final class Gate {
     public volatile boolean on = true;
     private int fails;
 
-    public Gate(String name) { this.name = name; }
+    /** The A/B isolation knob: an explicit pzbutter.vpp.<name>=false turns any item off (R-227 runs default-on items off this way). */
+    public Gate(String name) {
+        this.name = name;
+        if ("false".equalsIgnoreCase(System.getProperty("pzbutter.vpp." + name, ""))) on = false;
+    }
 
     /** A held item: off unless the JVM property pzbutter.vpp.<name>=true (until its in-game check passes and the property test is dropped). */
     public static Gate held(String name) {
