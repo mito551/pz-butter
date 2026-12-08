@@ -315,7 +315,7 @@ skipIdChecks BOOT SPEEDUP unit=parsers role=part
 vboQuadFast RENDER SPEEDUP unit=gpu role=part
 noLoadFade BOOT SPEEDUP unit=bootscreens role=part
 shaderCache BOOT SPEEDUP unit=loadcache role=part
-shaderBinaryCache BOOT SPEEDUP unit=loadcache role=part
+shaderBinaryCache BOOT TRADEOFF unit=loadcache role=option
 lotReadFast BOOT SPEEDUP unit=parsers role=part
 qualityGovernor RENDER TRADEOFF unit=present role=part
 pressureLadder FRAME TRADEOFF needs=qualityGovernor unit=present role=part
