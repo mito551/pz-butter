@@ -148,9 +148,19 @@ end
 
 local stepCount = 0
 
+local stepN = 0 -- D-047: every-2nd-tick stride for the step pump (CD_PerfPatchConfig.nearStride = false switches it off)
+
+-- Kahlua has no global next()
+local function isEmpty(t)
+    for _ in pairs(t) do return false end
+    return true
+end
+
 --- Advances the sliced walks, sharing SLICE_BUDGET squares fairly between dogs, and
 --- every 600 ticks forgets dogs nobody asked about for FORGET_MS.
 function M.step()
+    stepN = stepN + 1
+    if cfgOn("nearStride") and stepN % 2 == 0 then return end
     stepCount = stepCount + 1
     if stepCount % 600 == 0 then
         local now = getTimestampMs()

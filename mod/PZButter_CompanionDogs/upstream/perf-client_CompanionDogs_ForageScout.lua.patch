@@ -1,0 +1,36 @@
+--- a/client/CompanionDogs_ForageScout.lua
++++ b/client/CompanionDogs_ForageScout.lua
+@@ -1,5 +1,22 @@
++--[[
++    CD_Perf build of Companion Dogs. Same behaviour, much less work per tick.
++    Regenerate with tools/build_cd.py after every update of Companion Dogs.
++]]
++do
++    local m = getModInfoByID and getModInfoByID("CompanionDogs")
++    local v = m and m:getModVersion()
++    if v and v ~= "0.9.2" then
++        print("[CD_Perf] WARNING: Companion Dogs is " .. tostring(v) .. ", this override was built from 0.9.2; regenerate CD_Perf with tools/build_cd.py")
++    end
++end
++
+ CompanionDogs = CompanionDogs or {}
+ local CD = CompanionDogs
++local function cfgOn(key)
++    local c = rawget(_G, "CD_PerfPatchConfig")
++    return not (type(c) == "table" and c[key] == false)
++end
++local halfN = 0 -- D-047: every-2nd-tick gate (CD_PerfPatchConfig.cadenceHalve = false switches it off)
+ 
+ local lastRunMin = {}
+ local lastTarget = {}
+@@ -199,6 +216,10 @@
+ 
+ local function onForageScout(player)
+     if not player or player:isNpc() then return end
++    if cfgOn("cadenceHalve") then
++        halfN = halfN + 1
++        if halfN % 2 == 0 then return end
++    end
+     if not CD.huntEnabled() or not CD.huntForagePointEnabled() then return end
+     local pn = player:getPlayerNum()
+ 

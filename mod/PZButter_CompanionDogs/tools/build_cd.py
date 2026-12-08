@@ -270,6 +270,33 @@ def companion(rep, between):
     return HOOK_HEADER.replace("@VERSION@", built_version())
 
 
-edit("server/CompanionDogs/combat/Threat.lua", threat)
-edit("server/systems/CompanionDogs_Hunting.lua", hunting)
-edit("server/CompanionDogs_Companion.lua", companion)
+HALF_DECL = "local halfN = 0 -- D-047: every-2nd-tick gate (CD_PerfPatchConfig.cadenceHalve = false switches it off)\n"
+HALF_GATE = '''    if cfgOn("cadenceHalve") then
+        halfN = halfN + 1
+        if halfN % 2 == 0 then return end
+    end
+'''
+
+
+def cadence(head_old, head_new):
+    """D-047: halve an upstream event handler's cadence (every 2nd tick), behind
+    CD_PerfPatchConfig.cadenceHalve (default on). Injects the cfgOn helper and the
+    gate counter into the file header, then gates the handler head."""
+    def build(rep, between):
+        rep("CompanionDogs = CompanionDogs or {}\nlocal CD = CompanionDogs\n",
+            "CompanionDogs = CompanionDogs or {}\nlocal CD = CompanionDogs\n" + CFG + HALF_DECL, 1)
+        rep(head_old, head_new, 1)
+        return HOOK_HEADER.replace("@VERSION@", built_version())
+    return build
+
+
+edit("client/CompanionDogs_ForageScout.lua", cadence(
+    "local function onForageScout(player)\n    if not player or player:isNpc() then return end\n",
+    "local function onForageScout(player)\n    if not player or player:isNpc() then return end\n" + HALF_GATE))
+edit("client/CompanionDogs_Bonding.lua", cadence(
+    "local function onPlayerUpdate(player)\n    if not player or player:isNpc() then return end\n",
+    "local function onPlayerUpdate(player)\n    if not player or player:isNpc() then return end\n" + HALF_GATE))
+edit("server/CompanionDogs_Spawn.lua", cadence(
+    "local function drainPendingChunks()\n",
+    "local function drainPendingChunks()\n" + HALF_GATE))
+
