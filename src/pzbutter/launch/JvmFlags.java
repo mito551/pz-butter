@@ -122,7 +122,7 @@ final class JvmFlags {
     }
 
     static boolean aotFlag(String a) {
-        return a.startsWith("-XX:AOT") || a.startsWith("-XX:+AOT") || a.startsWith("-XX:-AOT") || a.startsWith("-XX:SharedArchiveFile") || a.startsWith("-XX:ArchiveClassesAtExit");
+        return a.startsWith("-XX:AOT") || a.startsWith("-XX:+AOT") || a.startsWith("-XX:-AOT") || a.startsWith("-XX:SharedArchiveFile") || a.startsWith("-XX:ArchiveClassesAtExit") || a.startsWith("-Xlog:aot=info:file=");
     }
 
     /** What the launcher json already holds is ours only when the marker is there. */
@@ -148,6 +148,7 @@ final class JvmFlags {
         add.add("-Djava.class.path=" + cp);
         add.add(next == Aot.RECORD ? "-XX:AOTCacheOutput=" + cache : "-XX:AOTCache=" + cache);
         if (noIndy && next == Aot.RECORD) add.add("-XX:-AOTClassLinking");
+        if (next == Aot.RECORD) add.add("-Xlog:aot=info:file=" + cache + ".log");   // why an assembly fails (under Proton client.aot is never written; stdout of the game is empty)
         return new JvmJson.Edit("aot", add, a -> aotFlag(a) || a.startsWith("-Djava.class.path="));
     }
 

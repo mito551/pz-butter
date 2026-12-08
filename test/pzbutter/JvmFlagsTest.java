@@ -130,7 +130,7 @@ final class JvmFlagsTest {
         assert JvmFlags.nextAot(false, false, false, U, true) == L;
         Path c = Path.of("/x/client.aot");
         String cp = "-Djava.class.path=projectzomboid.jar";
-        assert JvmFlags.aotEdit(R, c, true, "projectzomboid.jar").add().equals(List.of(cp, "-XX:AOTCacheOutput=" + c, "-XX:-AOTClassLinking"));
+        assert JvmFlags.aotEdit(R, c, true, "projectzomboid.jar").add().equals(List.of(cp, "-XX:AOTCacheOutput=" + c, "-XX:-AOTClassLinking", "-Xlog:aot=info:file=" + c + ".log"));
         assert JvmFlags.aotEdit(U, c, true, "projectzomboid.jar").add().equals(List.of(cp, "-XX:AOTCache=" + c));
         assert JvmFlags.aotEdit(JvmFlags.Aot.LOOSE, c, true, "projectzomboid.jar").add().isEmpty();
         assert JvmFlags.aotEdit(U, c, true, "x.jar").playerHas().test("-Djava.class.path=mine.jar") : "a player's own classpath override keeps us out";
