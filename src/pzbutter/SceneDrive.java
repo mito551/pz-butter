@@ -68,10 +68,11 @@ public final class SceneDrive implements SceneDriver.Action {
         while (diff < -180) diff += 360;
         int bits = 0;
         if (speedKmh < targetKmh) bits |= FORWARD;
+        // dead band 3 deg (was 10: the car rode 8-12 deg off the target and drifted 20 tiles off the road, 2026-12-08)
         // both angles are iso angles (y points down the screen), so they grow clockwise: a target at a larger angle is to the RIGHT.
         // S5 2026-12-08: LEFT made the heading fall (46 -> 12) while the target stood at 90, i.e. the old sign steered away from it.
-        if (diff > 10) bits |= RIGHT;
-        else if (diff < -10) bits |= LEFT;
+        if (diff > 3) bits |= RIGHT;
+        else if (diff < -3) bits |= LEFT;
         return bits;
     }
 

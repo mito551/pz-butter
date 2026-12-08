@@ -540,7 +540,8 @@ final class DevTest {
         assert SceneDrive.steer(0, 0, 0, 60) == SceneDrive.FORWARD;
         assert SceneDrive.steer(0, 45, 0, 60) == (SceneDrive.FORWARD | SceneDrive.RIGHT);
         assert SceneDrive.steer(0, -45, 0, 60) == (SceneDrive.FORWARD | SceneDrive.LEFT);
-        assert SceneDrive.steer(0, 5, 0, 60) == SceneDrive.FORWARD;
+        assert SceneDrive.steer(0, 2, 0, 60) == SceneDrive.FORWARD;
+        assert SceneDrive.steer(0, 5, 0, 60) == (SceneDrive.FORWARD | SceneDrive.RIGHT);
         assert SceneDrive.steer(0, 0, 100, 60) == 0;
     }
 
