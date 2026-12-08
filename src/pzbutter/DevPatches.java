@@ -166,4 +166,40 @@ public final class DevPatches {
         @me.zed_0xff.zombie_buddy.Patch.OnEnter
         public static void enter() { tileStart(true); }
     }
+
+    /** Shader compile and link time on every thread, logged at most every 20 s (devShaderCompileTime): sizes a compiled-program cache. */
+    static final java.util.concurrent.atomic.AtomicLong compileNs = new java.util.concurrent.atomic.AtomicLong(), linkNs = new java.util.concurrent.atomic.AtomicLong(),
+        compiles = new java.util.concurrent.atomic.AtomicLong(), links = new java.util.concurrent.atomic.AtomicLong();
+    static volatile long nextShaderLogNs;
+
+    public static void shaderDone(boolean link, long start) {
+        try {
+            long now = System.nanoTime();
+            (link ? linkNs : compileNs).addAndGet(now - start);
+            (link ? links : compiles).incrementAndGet();
+            if (now < nextShaderLogNs) return;
+            nextShaderLogNs = now + 20_000_000_000L;
+            Log.say("devShaderCompileTime: " + compiles.get() + " glCompileShader " + compileNs.get() / 1_000_000 + " ms, " + links.get() + " glLinkProgram " + linkNs.get() / 1_000_000 + " ms (on " + Thread.currentThread().getName() + ")");
+        } catch (Throwable t) { /* never throws */ }
+    }
+
+    @me.zed_0xff.zombie_buddy.Patch(className = "org.lwjgl.opengl.GL20", methodName = "glCompileShader")
+    @Uses({"devShaderCompileTime"})
+    public static class ShaderCompile {
+        @me.zed_0xff.zombie_buddy.Patch.OnEnter
+        public static void enter(@me.zed_0xff.zombie_buddy.Patch.Local("start") long start) { start = System.nanoTime(); }
+
+        @me.zed_0xff.zombie_buddy.Patch.OnExit
+        public static void exit(@me.zed_0xff.zombie_buddy.Patch.Local("start") long start) { shaderDone(false, start); }
+    }
+
+    @me.zed_0xff.zombie_buddy.Patch(className = "org.lwjgl.opengl.GL20", methodName = "glLinkProgram")
+    @Uses({"devShaderCompileTime"})
+    public static class ShaderLink {
+        @me.zed_0xff.zombie_buddy.Patch.OnEnter
+        public static void enter(@me.zed_0xff.zombie_buddy.Patch.Local("start") long start) { start = System.nanoTime(); }
+
+        @me.zed_0xff.zombie_buddy.Patch.OnExit
+        public static void exit(@me.zed_0xff.zombie_buddy.Patch.Local("start") long start) { shaderDone(true, start); }
+    }
 }

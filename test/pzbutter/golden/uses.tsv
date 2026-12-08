@@ -104,6 +104,8 @@ DevPatches.SpeedSet	devScene
 DevPatches.VehicleRemoved	devScene
 DevPatches.TileStart1	devTileStartCount
 DevPatches.TileStart2	devTileStartCount
+DevPatches.ShaderCompile	devShaderCompileTime
+DevPatches.ShaderLink	devShaderCompileTime
 DistributionInsertPatches.AfterParse	ltpeVirtualInsertion
 EnumPatches.ThumpParse	lookups
 EnumPatches.TryParse	lookups
