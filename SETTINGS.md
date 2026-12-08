@@ -195,6 +195,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `skipIdChecks` | speedup | `false` | its unit | the building and room ID consistency walks on every continued save run only in debug (they only report mismatches to the debug log). |
 | `noLoadFade` | speedup | `false` | its unit | no 350 ms fade to black between the finished load and the first game frame (not on the first new game of a session). |
 | `shaderCache` | speedup | `false` | its unit | a model whose shader is already built takes it without a render-thread round trip. |
+| `shaderBinaryCache` | speedup | `false` | its unit | the game's and the mods' linked shader programs are kept as the graphics driver's own binaries in Zomboid/cache/pzbutter-programs and loaded in place of the compile and link on the next start (Viewpoint keeps its own the same way). A new driver, a changed shader or any refusal compiles as normal. Ships off until the first in-game check. |
 | `lotReadFast` | speedup | `false` | its unit | lot files' integers are read from the file buffer already in memory; same values, fewer calls. |
 | `loaderCpuFixes` | speedup | always on | fixed | vehicle zones are de-duplicated in one pass (debug string built only when vehicle debug is on), and the load waits for the world streamer in 2 ms steps instead of 100 ms. |
 | `scriptParserFast` | speedup | `true` | its unit | large script texts have their comments stripped in one pass, with the same result. |

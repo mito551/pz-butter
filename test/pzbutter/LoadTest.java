@@ -23,6 +23,7 @@ final class LoadTest {
         pipelineOnlyDuringLoad();
         autoRuleResolves();
         shaderLookupMatchesStock();
+        shaderBinaryCacheFlow();
         shaderCacheOffIsStock();
         shaderCacheFailureFallsBack();
         shaderManagerHandleBinds();
@@ -294,6 +295,55 @@ final class LoadTest {
     }
 
     static class FakeModel { public boolean isStatic; public Object effect; }
+
+    /** shaderBinaryCache C-205: first start compiles and saves, second start loads the binary and never compiles; a refusal compiles. */
+    static void shaderBinaryCacheFlow() throws Exception {
+        java.io.File dir = java.nio.file.Files.createTempDirectory("pzb-programs").toFile();
+        class Fake implements ShaderBinaryCache.Gl {
+            java.util.List<Integer> compiled = new java.util.ArrayList<>();
+            boolean accept = true;
+            public void compile(int s) { compiled.add(s); }
+            public int programi(int p, int pname) { return 1; }
+            public byte[] binary(int p, int[] f) { f[0] = 7; return new byte[] {1, 2, 3}; }
+            public boolean load(int p, int f, byte[] d) { return accept && f == 7 && d.length == 3; }
+            public void retrievable(int p) {}
+            public String driver() { return "drv"; }
+            public boolean usable() { return true; }
+        }
+        Fake g = new Fake();
+        ShaderBinaryCache.gl = g;
+        ShaderBinaryCache.dir = dir;
+        for (int run = 0; run < 3; run++) {
+            ShaderBinaryCache.resetForTest();
+            ShaderBinaryCache.guard.on = true;
+            g.compiled.clear();
+            g.accept = run != 2;
+            ShaderBinaryCache.onShaderSource(5, "void main(){}");
+            ShaderBinaryCache.onShaderSource(6, "void frag(){}");
+            assert ShaderBinaryCache.onCompile(5) && ShaderBinaryCache.onCompile(6) : "deferred";
+            assert ShaderBinaryCache.onShaderi(5, ShaderBinaryCache.COMPILE_STATUS, 0) == 1 : "a deferred shader reads as compiled";
+            ShaderBinaryCache.onBind(9, 0, "vPos");
+            ShaderBinaryCache.onAttach(9, 5);
+            ShaderBinaryCache.onAttach(9, 6);
+            boolean skipped = ShaderBinaryCache.onLink(9);
+            if (run == 0) {
+                assert !skipped && g.compiled.equals(java.util.List.of(5, 6)) : "a miss compiles both: " + g.compiled;
+                ShaderBinaryCache.onLinked(9);
+                for (int i = 0; i < 100 && dir.list() != null && dir.list().length == 0; i++) Thread.sleep(20);
+                assert dir.list().length == 1 : "saved: " + java.util.Arrays.toString(dir.list());
+            } else if (run == 1) {
+                assert skipped && g.compiled.isEmpty() && ShaderBinaryCache.hits == 1 : "a hit loads and never compiles";
+            } else {
+                assert !skipped && ShaderBinaryCache.refused == 1 && g.compiled.size() == 2 : "a refusal compiles as stock";
+                assert dir.list().length == 0 : "the refused file is deleted";
+            }
+        }
+        ShaderBinaryCache.resetForTest();
+        ShaderBinaryCache.guard.on = false;
+        assert !ShaderBinaryCache.onCompile(1) : "off: stock";
+        ShaderBinaryCache.gl = new ShaderBinaryCache.LwjglGl();
+        ShaderBinaryCache.dir = null;
+    }
 
     static void shaderLookupMatchesStock() {
         ShaderReuse.resetForTest();

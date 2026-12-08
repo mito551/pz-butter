@@ -314,6 +314,7 @@ skipIdChecks BOOT SPEEDUP unit=parsers role=part
 vboQuadFast RENDER SPEEDUP unit=gpu role=part
 noLoadFade BOOT SPEEDUP unit=bootscreens role=part
 shaderCache BOOT SPEEDUP unit=loadcache role=part
+shaderBinaryCache BOOT SPEEDUP unit=loadcache role=part
 lotReadFast BOOT SPEEDUP unit=parsers role=part
 qualityGovernor RENDER TRADEOFF unit=present role=part
 pressureLadder FRAME TRADEOFF needs=qualityGovernor unit=present role=part
@@ -945,6 +946,7 @@ vehicleZoneKey SERVER SPEEDUP
         r.key("vboQuadFast", FLAG, "false", CLIENT, false, "vboQuadFast: the game's four-corner shapes (rain, effects) are written to the vertex buffer in one go, with the same bytes. Needs a restart.");
         r.key("noLoadFade", FLAG, "false", CLIENT, false, "noLoadFade: no 350 ms fade to black between the finished load and the first game frame (not on the first new game of a session).");
         r.key("shaderCache", FLAG, "false", CLIENT, false, "shaderCache: a model whose shader is already built takes it without a render-thread round trip.");
+        r.key("shaderBinaryCache", FLAG, "false", CLIENT, false, "shaderBinaryCache: the game's and the mods' linked shader programs are kept as the graphics driver's own binaries in Zomboid/cache/pzbutter-programs and loaded in place of the compile and link on the next start (Viewpoint keeps its own the same way). A new driver, a changed shader or any refusal compiles as normal. Ships off until the first in-game check.");
         r.key("lotReadFast", FLAG, "false", CLIENT, false, "lotReadFast: lot files' integers are read from the file buffer already in memory; same values, fewer calls.");
         r.key("qualityGovernor", FLAG, "true", CLIENT, false, "qualityGovernor: lowers blood decals, puddles, skybox and reflections in steps while the frame rate is under qualityTargetFps, and restores your settings afterwards (see qualityMayLower).");
         r.key("modDamnlib", FLAG, "true", BOTH, false, "modDamnlib: patch for DAMN Lib: runs while that mod is enabled. Set -modDamnlib in overrides to turn it off.");

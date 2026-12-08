@@ -530,3 +530,11 @@ ZombiePatches.StatsGet	lookups
 ZombiePatches.UpdateLos	visibility,entityTiming,devLosCheck
 ZombiePatches.VocalsAdd	sound
 ZombiePatches.VocalsTick	sound
+ShaderBinaryPatches.Source	shaderBinaryCache
+ShaderBinaryPatches.Compile	shaderBinaryCache
+ShaderBinaryPatches.Status	shaderBinaryCache
+ShaderBinaryPatches.Attach	shaderBinaryCache
+ShaderBinaryPatches.Bind	shaderBinaryCache
+ShaderBinaryPatches.Link	shaderBinaryCache
+ShaderBinaryPatches.DeleteShader	shaderBinaryCache
+ShaderBinaryPatches.DeleteProgram	shaderBinaryCache

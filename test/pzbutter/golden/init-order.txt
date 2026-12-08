@@ -103,6 +103,7 @@ QueryCache
 StringPool
 TileJit
 ShaderReuse
+ShaderBinaryCache
 ShaderEdits
 ModelPatches
 ModelPatches.initAnimFolder
