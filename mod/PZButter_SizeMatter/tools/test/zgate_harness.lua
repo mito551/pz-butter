@@ -190,7 +190,8 @@ local function runScenarios(zDefs, ticks, samplerTicks)
     if gw.env.SandboxVarsBumpTick == tick then
       gw.env.SandboxVars.ViewpointSizeMatters.ZombieB = "changed"
     end
-    if samplerTicks and tick % samplerTicks == 0 then fireList(gw.env.Events.OnTick) end
+    -- the game fires OnTick every tick; the sampler's own counter relies on that cadence
+    fireList(gw.env.Events.OnTick)
     for i = 1, #gz do
       if gate then gate(gz[i]) end
       gw.handlers.alife(sz[i]); gw.handlers.morph(sz[i])
@@ -223,14 +224,17 @@ do
   local gw = loadGateEnv(); install(gw)
   local gate = gw.env.Events.OnZombieUpdate[#gw.env.Events.OnZombieUpdate]
   local z = makeZombie("o", false, baseState())
+  local callsAt60
   for tick = 1, 130 do
     if tick == 20 then gw.env.SandboxVars.ViewpointSizeMatters.ZombieB = "bumped" end
-    if tick % 60 == 0 then fireList(gw.env.Events.OnTick) end
+    fireList(gw.env.Events.OnTick) -- every game tick, like the real event
     gate(z)
+    if tick == 60 then callsAt60 = gw.handlers.calls.alife end
   end
-  -- after the bump the snapshot must reset: pzbGen differs -> real runs resume; md fields are
-  -- rewritten identically, so assert on internal counters instead: pzbN restarts at >= 1
-  check("gen bump: snapshot counter resets (no stale skip)", (z.md.VSM_pzbN or -1) >= 1, "pzbN=" .. tostring(z.md.VSM_pzbN))
+  -- observable contract: after a sandbox change the handlers must run again (no stale skip);
+  -- the internal bookkeeping counter is not part of the contract
+  check("gen bump: handlers resume after sandbox change", gw.handlers.calls.alife > (callsAt60 or 0),
+    ("calls %d -> %d"):format(callsAt60 or -1, gw.handlers.calls.alife))
 end
 
 -- profession edge: token changes every call while profile stays nil -> never skipped
@@ -240,13 +244,13 @@ do
   local z = makeZombie("o", false, { s3 = "a", s4 = 0, s5 = 175, s6 = 5, s7 = nil, s8 = nil, s9 = nil, s10 = 1 })
   -- morph stub writes s8 from state; make the "handler" churn the token itself: emulate by
   -- changing state.s8 before each call (the real handler would)
-  local saw = 0
   for tick = 1, 20 do
     z.state.s8 = "tok" .. tick
     gate(z)
-    if z.md.VSM_pzbN == 0 then saw = saw + 1 end
   end
-  check("prof edge: never reaches skip threshold", saw == 20, "zeroed " .. saw .. "/20")
+  -- observable contract: a profession-token zombie is never skipped while its token churns
+  check("prof edge: never skipped while token churns", gw.handlers.calls.morph == 20,
+    "morph calls " .. gw.handlers.calls.morph)
 end
 
 -- route not found (morph): the gate's install registers the found handler raw and no gate
