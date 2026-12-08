@@ -102,8 +102,10 @@ public final class LuaJit {
         }
         if (c == null) return;
         try {
-            // the stock code right after the hook restores the top after a call that wanted its results counted; compiled code must see it first
-            if (f.pc != 0 && (boolean) F.RESTORE_TOP.get(f)) f.setTop(f.closure.prototype.maxStacksize);
+            // the stock code right after the hook restores the top after a call that wanted its results counted; compiled code must see it first,
+            // and it consumes the flag: left set, the stock restore after the hook would run again after compiled code that ends on a call
+            // whose arguments are counted (VARARG, then CALL with B = 0) and cut them off at maxStacksize
+            if (f.pc != 0 && (boolean) F.RESTORE_TOP.get(f)) { f.setTop(f.closure.prototype.maxStacksize); F.RESTORE_TOP.set(f, false); }
             c.run(t, f);   // an error of the Lua program propagates as the stock case body's would
         } catch (LinkageError e) {   // the class itself is broken: never use it again, count a failure
             try { setJit(f.closure.prototype, NEVER); guard.fail(e); } catch (Throwable ignored) { /* never throws */ }
