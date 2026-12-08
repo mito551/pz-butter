@@ -67,9 +67,53 @@ function Damn.feed()
     if line ~= lastSkipLine then print(line) lastSkipLine = line end
 end
 
+-- D-048 (ruled 2026-12-08: throttle it only under 60 fps): damnlib's RestoreFloorZ is registered for
+-- every tick but only acts on a player sitting in one of five open-top vehicles while the game is
+-- unpaused; while paused it returns at once. Under 60 fps run it every 4th tick (restore delay bounded
+-- by 4 ticks); at a healthy frame rate behaviour is stock. The ~1 extra Lua->Java call per tick for the
+-- fps estimate costs ~0.04 ms/s; the skip saves ~0.3 ms/s of a 0.45 ms/s handler.
+-- Frame-time estimate as an exponential moving average; above 1/55 s (fps under ~55, a margin below
+-- the ruled 60 so a locked 60 fps never straddles the line) the every-4th-tick stride turns on and
+-- converges there within ~20 ticks.
+local DT_SLOW = 1 / 55
+local restoreEma = 1 / 60
+local restoreTicks = 0
+local gameTime
+
+function Damn.restoreThrottle()
+    gameTime = gameTime or getGameTime()
+    restoreEma = restoreEma * 0.9 + gameTime:getRealworldSecondsSinceLastUpdate() * 0.1
+    restoreTicks = restoreTicks + 1
+    if not (restoreEma > DT_SLOW) or restoreTicks % 4 == 1 then Damn.restoreOriginal() end
+end
+
+-- Runs at the top of Damn.install so it does not depend on the spawns patch succeeding. Independent of
+-- the event holding the original reference: the origin check makes sure we remove exactly the
+-- registration damnlib made.
+function Damn.installRestoreThrottle()
+    local ds = DAMN and DAMN.DepthSorting
+    local restore = ds and type(ds.RestoreFloorZ) == "function" and ds.RestoreFloorZ
+    if not restore or restore == Damn.restoreThrottle then return end
+    local file = PZButter.Fix.origin(restore)
+    if not (file and file:lower():match("/damn_depthsortingbase%.lua$")) then
+        print("[PZButter_DamnLib] restore throttle off (not DAMN_DepthSortingBase.lua)")
+        return
+    end
+    local ok, err = pcall(function() Events.OnTickEvenPaused.Remove(restore) end)
+    if not ok then
+        print("[PZButter_DamnLib] restore throttle off (no Events.OnTickEvenPaused.Remove: " .. tostring(err) .. ")")
+        return
+    end
+    Damn.restoreOriginal = restore
+    ds.RestoreFloorZ = Damn.restoreThrottle
+    Events.OnTickEvenPaused.Add(Damn.restoreThrottle)
+    print("[PZButter_DamnLib] restore throttle on")
+end
+
 -- Returns true when both functions are ours afterwards, false and untouched otherwise. A function that is already our
 -- wrapper is left alone; one damnlib redefined since (its file ran again) is wrapped again around the new definition.
 function Damn.install()
+    Damn.installRestoreThrottle()
     local spawns = DAMN and DAMN.Spawns
     if not (spawns and type(spawns.checkSquare) == "function"
             and type(spawns.addInternal) == "function") then
