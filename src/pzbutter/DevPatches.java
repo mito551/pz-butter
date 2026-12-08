@@ -202,4 +202,37 @@ public final class DevPatches {
         @me.zed_0xff.zombie_buddy.Patch.OnExit
         public static void exit(@me.zed_0xff.zombie_buddy.Patch.Local("start") long start) { shaderDone(true, start); }
     }
+
+    /** devRunCount (C-216): state-run breaks of the SpriteRenderer by reason; "tex mergeable" = a different Texture object on the same GL texture. */
+    static long runCalls, runBreaks, runTexBreaks, runTexMergeable, nextRunLogNs;
+    static java.lang.invoke.VarHandle curTex0;
+    static boolean curTex0Tried;
+
+    public static void runChecked(Object self, zombie.core.textures.Texture t0, boolean broke) {
+        try {
+            runCalls++;
+            if (broke) {
+                runBreaks++;
+                if (!curTex0Tried) { curTex0Tried = true; curTex0 = Game.field(self.getClass(), "currentTexture0", zombie.core.textures.Texture.class); }
+                var cur = curTex0 == null ? null : (zombie.core.textures.Texture) curTex0.get(self);
+                if (cur != t0) {
+                    runTexBreaks++;
+                    if (cur != null && t0 != null && cur.getTextureId() != null && cur.getTextureId() == t0.getTextureId()) runTexMergeable++;
+                }
+            }
+            long now = System.nanoTime();
+            if (now < nextRunLogNs) return;
+            if (nextRunLogNs != 0) Log.say("devRunCount: " + runCalls + " quads, " + runBreaks + " state runs, " + runTexBreaks + " of them from a changed texture object, " + runTexMergeable + " of those on the same GL texture (mergeable), in the last minute");
+            nextRunLogNs = now + 60_000_000_000L;
+            runCalls = runBreaks = runTexBreaks = runTexMergeable = 0;
+        } catch (Throwable t) { /* never throws */ }
+    }
+
+    @me.zed_0xff.zombie_buddy.Patch(className = "zombie.core.SpriteRenderer$RingBuffer", methodName = "isStateChanged")
+    @Uses({"devRunCount"})
+    public static class RunCount {
+        @me.zed_0xff.zombie_buddy.Patch.OnExit(suppress = Throwable.class)
+        public static void exit(@me.zed_0xff.zombie_buddy.Patch.This Object self, @me.zed_0xff.zombie_buddy.Patch.Argument(3) zombie.core.textures.Texture t0,
+                                @me.zed_0xff.zombie_buddy.Patch.Return boolean broke) { runChecked(self, t0, broke); }
+    }
 }

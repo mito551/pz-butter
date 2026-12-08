@@ -538,3 +538,4 @@ ShaderBinaryPatches.Bind	shaderBinaryCache
 ShaderBinaryPatches.Link	shaderBinaryCache
 ShaderBinaryPatches.DeleteShader	shaderBinaryCache
 ShaderBinaryPatches.DeleteProgram	shaderBinaryCache
+DevPatches.RunCount	devRunCount

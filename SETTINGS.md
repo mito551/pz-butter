@@ -722,6 +722,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `devSceneSettleSec` | dev | `20` | overrides | seconds after world ready before scene.start (needs devScene). |
 | `devSceneShot` | dev | `false` | overrides | diagnostic for the drive scene: zooms the camera all the way out and takes the game's own full screenshot (Zomboid/Screenshots) when the car is not moving and once a minute while driving (needs devScene with the drive scene). Default off. |
 | `devShaderCompileTime` | dev | `false` | overrides | diagnostic, changes nothing: adds up the time of every glCompileShader and glLinkProgram call (game and mods, every thread) and logs the totals every 20 s, to size a compiled-shader cache. Default off. |
+| `devRunCount` | dev | `false` | overrides | diagnostic, changes nothing: counts the SpriteRenderer's quads and state runs (GL draw calls) and how many runs start only because a quad has a different Texture object although it is on the same GL texture, logged once a minute (sizes spriteRunMerge, C-216). Default off. |
 | `devSceneSec` | dev | `60` | overrides | seconds from scene.start to scene.end (needs devScene). |
 | `devSceneQuit` | dev | `false` | overrides | quit to desktop 3 s after scene.end (needs devScene). |
 | `devNewSave` | dev | `` | overrides | with devAutoContinue, create a new Sandbox world with this name on the active mod list instead of   pressing Continue (default sandbox settings, unemployed, no traits). Used by tools/newsave.sh. |
