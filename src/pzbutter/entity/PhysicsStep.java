@@ -50,6 +50,7 @@ public final class PhysicsStep {
             }
             configure(Settings.text("vehicleSmooth").trim(), Settings.num("physicsStepHz"));
             if (!Settings.enabled) guard.on = false;
+            Log.say("vehicleSmooth: mode '" + Settings.text("vehicleSmooth").trim() + "', physicsStepHz " + Settings.num("physicsStepHz") + ", locked " + locked + ", guard " + guard.on + ", enabled " + Settings.enabled);
         } catch (Throwable t) {
             guard.fail(t);
             guard.on = false;
@@ -102,7 +103,10 @@ public final class PhysicsStep {
         }
     }
 
+    private static boolean firstCall;
+
     private static float pick(float delta, float localTime, boolean multiplayer) {
+        if (!firstCall) { firstCall = true; Log.say("vehicleSmooth: first physics frame: guard " + guard.on + ", locked " + locked + ", multiplayer " + multiplayer + ", delta " + delta * 1000f + " ms, thread " + Thread.currentThread().getName()); }
         if (!guard.on || multiplayer) { dt = STOCK_DT; return delta; }
         try {
             if (!locked) { dt = fixedDt; return delta; }

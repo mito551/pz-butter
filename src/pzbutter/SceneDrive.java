@@ -124,17 +124,63 @@ public final class SceneDrive implements SceneDriver.Action {
     private String lastSteer = "";
     private long nextSteerLog, nextShotMs;
 
-    /** devSceneShot: zoomed all the way out, the game's own full screenshot (an outside capture is blank on XWayland); never throws. */
+    private static long shotDueMs;
+    private static String shotName;
+
+    /**
+     * devSceneShot: zooms all the way out now and, 1.5 s later, reads the last finished frame's offscreen buffer on the render thread and
+     * writes it as a PNG in Zomboid/Screenshots. The game's own TakeFullScreenshot reads the front buffer of the window, which is black
+     * here (peer 2026-12-08); never throws.
+     */
     private static void shot(String why) {
         try {
-            if (!Settings.flag("devSceneShot")) return;
+            if (!Settings.flag("devSceneShot") || shotName != null) return;
             var fbo = zombie.core.Core.getInstance().offscreenBuffer;
-            float z = fbo.getMinZoom();   // smallest zoom value = furthest out
+            float z = fbo.getMaxZoom();   // the larger value is further out
             fbo.setZoomAndTargetZoom(0, z);
-            String name = "pzb-drive-" + why + "-" + System.currentTimeMillis() / 1000 + ".png";
-            zombie.core.Core.getInstance().TakeFullScreenshot(name);
-            Log.say("devSceneShot: " + name + " (" + why + ") at zoom " + z);
+            shotName = "pzb-drive-" + why + "-" + System.currentTimeMillis() / 1000 + ".png";
+            shotDueMs = System.currentTimeMillis() + 1500;
+            Log.say("devSceneShot: zoomed out to " + z + " for " + shotName);
         } catch (Throwable t) { Log.say("devSceneShot: " + t); }
+    }
+
+    private static void shotTick() {
+        if (shotName == null || System.currentTimeMillis() < shotDueMs) return;
+        String name = shotName;
+        shotName = null;
+        try {
+            zombie.core.opengl.RenderThread.queueInvokeOnRenderContext(() -> readShot(name));
+        } catch (Throwable t) { Log.say("devSceneShot: " + t); }
+    }
+
+    /** On the render thread: the finished frame's offscreen FBO, read and saved. */
+    private static void readShot(String name) {
+        int previous = 0;
+        boolean bound = false;
+        try {
+            var f = zombie.core.Core.getInstance().offscreenBuffer.fboRendered;
+            if (f == null) { Log.say("devSceneShot: no finished frame yet"); return; }
+            java.lang.reflect.Field idF = f.getClass().getDeclaredField("id");
+            idF.setAccessible(true);
+            int id = idF.getInt(f), w = f.getTexture().getWidth(), h = f.getTexture().getHeight();
+            previous = org.lwjgl.opengl.GL11.glGetInteger(0x8CAA);   // READ_FRAMEBUFFER_BINDING
+            org.lwjgl.opengl.GL30.glBindFramebuffer(0x8CA8, id);      // READ_FRAMEBUFFER
+            bound = true;
+            org.lwjgl.opengl.GL11.glReadBuffer(0x8CE0);               // COLOR_ATTACHMENT0
+            org.lwjgl.opengl.GL11.glPixelStorei(3333, 1);             // PACK_ALIGNMENT
+            try (var img = zombie.core.utils.NativeImage.allocate(w, h)) {
+                org.lwjgl.opengl.GL11.glReadPixels(0, 0, w, h, 6408, 5121, img.pixels());
+                org.lwjgl.opengl.GL30.glBindFramebuffer(0x8CA8, previous);
+                bound = false;
+                String path = new java.io.File(zombie.ZomboidFileSystem.instance.getScreenshotDir() + java.io.File.separator + name).getAbsolutePath();
+                boolean ok = img.writePng(path, true);
+                Log.say("devSceneShot: " + (ok ? "saved " : "FAILED ") + path + " (" + w + "x" + h + ")");
+            }
+        } catch (Throwable t) {
+            Log.say("devSceneShot: " + t);
+        } finally {
+            if (bound) org.lwjgl.opengl.GL30.glBindFramebuffer(0x8CA8, previous);
+        }
     }
     private long spawnedMs = -1;
     private long speedN;
@@ -177,6 +223,7 @@ public final class SceneDrive implements SceneDriver.Action {
     @Override
     public void frame(long nowMs) {
         if (vehicle == null) return;
+        shotTick();
         if (windowStartMs < 0) windowStartMs = nowMs;
         if (!windowChecked && nowMs - windowStartMs >= 5000L) {
             windowChecked = true;
