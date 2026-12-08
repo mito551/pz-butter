@@ -36,7 +36,9 @@ final class TranslucentBake {
     static final int GLASS = 1 << 11, LIGHT = 1 << 12;
     // Plan 33 D2: a floor decal z-fights the puddle overlay once baked; a piece of a multi-square sprite grid shows seams.
     static final int DECAL = 1 << 22, GRID = 1 << 23;
-    private static final int STAY_MASK = FIRE | ANIM | WIND | TREE | FX | WINDOW | DOOR_TRANS | SOLID | CURTAIN | MANNEQUIN | DECAL | GRID;
+    // C-189: a character stands behind the tile (translucentCharacterGate), so it stays in the per-frame layer
+    static final int CHAR_BEHIND = 1 << 24;
+    private static final int STAY_MASK = FIRE | ANIM | WIND | TREE | FX | WINDOW | DOOR_TRANS | SOLID | CURTAIN | MANNEQUIN | DECAL | GRID | CHAR_BEHIND;
 
     // Flags of stock's isObjectRenderLayer_MinusFloor offsets 122-521 (FIRE is shared with the reasons above).
     static final int FLOORISH = 1 << 13, ALWAYS_DRAW = 1 << 14, BUSHLIKE = 1 << 15, FLATTEN = 1 << 16, WEST_ROOF = 1 << 17,
@@ -125,6 +127,7 @@ final class TranslucentBake {
         if (obj.getObjectRenderEffects() != null || obj.getObjectRenderEffectsToApply() != null) r |= FX;
         if (Core.getInstance().getOptionDoWindSpriteEffects() && (obj instanceof IsoTree || obj.getWindRenderEffects() != null)) r |= WIND;
         r |= spriteBits(sprite);
+        if (SeeThroughBehind.holds(obj)) r |= CHAR_BEHIND;
         if (obj instanceof IsoLightSwitch) r |= LIGHT;
         // Plan 33 D2.3: a curtain is always per frame, so glass baked beside one would be ordered by the baked depth instead of by
         // stock's draw order. Holding that glass back keeps stock's order exactly; a depth nudge would need a by-eye amount.

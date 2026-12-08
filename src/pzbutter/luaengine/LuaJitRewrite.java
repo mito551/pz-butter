@@ -19,8 +19,7 @@ import java.lang.constant.ConstantDescs;
 import java.lang.constant.MethodTypeDesc;
 
 /**
- * luaJit (C-172) Task 1: the class rewrites. {@link #prototype} adds {@code pzb$jit} and {@code pzb$calls} to Prototype.
- * {@link #thread} adds a public static bridge to every non-public KahluaThread helper the ported case bodies call, and a
+ * luaJit (C-172) Task 1: the class rewrite (bodies only: KahluaThread and Prototype are defined before our transformer runs, so no member can be added to them). {@link #thread} adds
  * {@code LuaJit.at(thread, frame)} call right after the instruction that reloads the code array at each covered reload
  * site of luaMainloop (the interpreter switches frames there: after a Java call, a call, a tail call, a return).
  * Everything is found by shape, never by offset; a missing shape returns null and sets {@link #note}.
@@ -48,24 +47,14 @@ final class LuaJitRewrite {
     /** The reload sites of luaMainloop: the loop prologue (a Lua function entered from Java), four inside the catch-all range, and one after the handler. Hooks go into all but the last. */
     static final int RELOAD_SITES = 6;
 
-    static byte[] prototype(byte[] classFile, ClassLoader loader) {
-        ClassModel m = ClassFile.of().parse(classFile);
-        if (!m.thisClass().asInternalName().equals(PROTO)) return null;
-        if (m.fields().stream().anyMatch(f -> f.fieldName().equalsString("pzb$jit"))) return null;
-        int flags = ClassFile.ACC_PUBLIC | ClassFile.ACC_TRANSIENT | ClassFile.ACC_SYNTHETIC;
-        return ClassFile.of().transformClass(m, ClassTransform.endHandler(cb -> {
-            cb.withField("pzb$jit", OBJ, flags);
-            cb.withField("pzb$calls", INT, flags);
-        }));
-    }
-
     static byte[] thread(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
         if (!m.thisClass().asInternalName().equals(THREAD)) return null;
-        if (m.methods().stream().anyMatch(x -> x.methodName().equalsString("pzb$getMetaOp"))) return null;
         MethodModel loop = null;
         for (MethodModel x : m.methods()) if (x.methodName().equalsString("luaMainloop") && x.methodType().equalsString("()V") && x.code().isPresent()) loop = x;
         if (loop == null) { note = "not rewritten: no luaMainloop"; return null; }
+        for (CodeElement e : loop.code().get())
+            if (e instanceof java.lang.classfile.instruction.InvokeInstruction iv && iv.owner().asInternalName().equals("pzbutter/LuaJit") && iv.name().equalsString("at")) return null;   // already hooked
         int sites = reloadSites(loop.code().get());
         if (sites != RELOAD_SITES) { note = "not rewritten: " + sites + " code reload sites in luaMainloop, expected " + RELOAD_SITES; return null; }
         for (String[] b : BRIDGED)
@@ -90,25 +79,9 @@ final class LuaJitRewrite {
             if (e instanceof MethodModel mm && mm == target) { cb.transformMethod(mm, MethodTransform.transformingCode(hooks)); return; }
             cb.with(e);
         };
-        ClassTransform bridges = ClassTransform.endHandler(cb -> {
-            for (String[] b : BRIDGED) {
-                MethodTypeDesc helper = MethodTypeDesc.ofDescriptor(b[1]);
-                MethodTypeDesc bridge = helper.insertParameterTypes(0, VM);
-                cb.withMethodBody("pzb$" + b[0], bridge, ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC | ClassFile.ACC_SYNTHETIC, code -> {
-                    int slot = 0;
-                    for (int i = 0; i < bridge.parameterCount(); i++) {
-                        TypeKind k = TypeKind.fromDescriptor(bridge.parameterType(i).descriptorString());
-                        code.loadLocal(k, slot);
-                        slot += k.slotSize();
-                    }
-                    code.invokevirtual(VM, b[0], helper);
-                    code.return_(TypeKind.fromDescriptor(helper.returnType().descriptorString()));
-                });
-            }
-        });
-        byte[] out = ClassFile.of().transformClass(m, body.andThen(bridges));
+        byte[] out = ClassFile.of().transformClass(m, body);
         LuaJit.arm();
-        note = "luaMainloop hooks at " + (RELOAD_SITES - 1) + " reload sites, " + BRIDGED.length + " bridges";
+        note = "luaMainloop hooks at " + (RELOAD_SITES - 1) + " reload sites";
         return out;
     }
 

@@ -43,6 +43,7 @@ final class LightChecks {
         ZoomRetain.init();
         TranslucentOrder.init();
         TreeLazy.init();
+        SeeThroughBehind.init();
         WindGate.init();
         RoomSquares.init();
         CutawayReach.init();

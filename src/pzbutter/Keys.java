@@ -124,7 +124,7 @@ luaFileWriteThrottle LUA TRADEOFF unit=logs role=part
 quietLog ENGINE TRADEOFF unit=logs role=part
 errorBoxOff LUA TRADEOFF unit=logs role=option
 luaErrorThrottle LUA TRADEOFF unit=logs role=part
-luaJit LUA SPEEDUP unit=luaengine role=part
+luaJit LUA TRADEOFF unit=luaengine role=option
 mapObjectsFast BOOT SPEEDUP unit=parsers role=part
 hotsaveWarmup WORLD SPEEDUP unit=streaming role=part
 animalLosFast ENTITIES SPEEDUP unit=visibility role=part
@@ -199,6 +199,7 @@ treeBakeMaxChunksPerSec RENDER SPEEDUP 0 1000 needs=treesInChunkTexture unit=cut
 edgeTestFast RENDER SPEEDUP unit=cutaway role=part
 translucentTilesInChunkTexture RENDER TRADEOFF unit=bakes role=option
 glassTilesPerFrame RENDER TRADEOFF needs=translucentTilesInChunkTexture unit=bakes role=option
+translucentCharacterGate RENDER TRADEOFF needs=translucentTilesInChunkTexture unit=bakes role=option
 translucentLightsPerFrame RENDER SPEEDUP needs=translucentTilesInChunkTexture unit=bakes role=part
 bloodFadeFix RENDER TRADEOFF unit=fixes role=fix
 bakeMipLevels RENDER TRADEOFF 0 12 unit=bakes role=param
@@ -542,6 +543,7 @@ handoffLinkDefer WORLD SPEEDUP unit=streaming role=part
 devRecalcDeferCheck DEV DEV
 handoffPairMemo WORLD SPEEDUP unit=streaming role=part
 devPairMemoCheck DEV DEV
+devWriterCensus DEV DEV
 handoffBorderBits WORLD SPEEDUP unit=streaming role=part
 devBorderBitsCheck DEV DEV
 devTlOrderCheck DEV DEV
@@ -821,6 +823,7 @@ vehicleZoneKey SERVER SPEEDUP
         r.key("edgeTestFast", FLAG, "false", CLIENT, false, "edgeTestFast: the wall, window and door \"is the way blocked\" test is written out directly; the same answers with less work per zombie.");
         r.key("translucentTilesInChunkTexture", FLAG, "false", CLIENT, false, "translucentTilesInChunkTexture: fences, railings, signs and wall decorations are drawn into the chunk textures instead of every frame.");
         r.key("glassTilesPerFrame", FLAG, "true", CLIENT, true, "glassTilesPerFrame: with translucentTilesInChunkTexture, glass tiles stay per frame so characters behind them stay visible.");
+        r.key("translucentCharacterGate", FLAG, "false", CLIENT, false, "translucentCharacterGate: needs translucentTilesInChunkTexture. A see-through tile stays drawn each frame, as in the stock game, while a player or zombie stands behind it (on its square or up to two squares away from the camera), so what it hides stays right; every other see-through tile is drawn into the chunk picture. A walking zombie makes the pictures around it redraw, so this costs speed where many zombies stand near glass or curtains.");
         r.key("translucentLightsPerFrame", FLAG, "true", CLIENT, true, "translucentLightsPerFrame: with translucentTilesInChunkTexture, lit fixtures stay per frame (drawn in, they showed through floors).");
         r.key("bloodFadeFix", FLAG, "false", CLIENT, false, "bloodFadeFix: blood pushed out of a chunk's 1,000 splats disappears at the next redraw instead of fading over hundreds of redraws.");
         r.key("bakeMipLevels", NUM, "0", CLIENT, false, "bakeMipLevels: chunk textures keep only this many detail levels after a redraw (0 = all of them, the game's way; 3 keeps the full one and two smaller, enough for the widest zoom).");
@@ -1164,6 +1167,7 @@ vehicleZoneKey SERVER SPEEDUP
         r.key("devRecalcDeferCheck", FLAG, "false", CLIENT, false, "devRecalcDeferCheck: diagnostic, changes nothing: while a map chunk joins, checks whether putting off the update of each square's neighbour links to the end would give the same links, and logs the count each minute. Slows chunk loading.");
         r.key("handoffPairMemo", FLAG, "false", CLIENT, false, "handoffPairMemo: experimental, not yet run in game: while a map chunk joins, a pair of neighbouring squares whose collision, path and sight results were already computed in this join, with no square around them recalculated since, is not computed again (pairs next to stairs or slopes always are). devPairMemoCheck=true turns this off.");
         r.key("devPairMemoCheck", FLAG, "false", CLIENT, false, "devPairMemoCheck: diagnostic, changes nothing: while a map chunk joins, computes every pair as the game does and logs how many of the pairs handoffPairMemo would have skipped gave different results. Slows chunk loading.");
+        r.key("devWriterCensus", FLAG, "false", CLIENT, false, "devWriterCensus: diagnostic, changes nothing: counts every call of the listed methods that write the entity-update fields the static audit could not clear, split into frame-worker threads and the rest; the table is written to pzbutter/writer-census.txt every 30 seconds and at exit. Slows the game a little; for entityUpdateParallel audits only.");
         r.key("handoffBorderBits", FLAG, "false", CLIENT, false, "handoffBorderBits: experimental, not yet run in game: while a map chunk waits to join, the collision, path and sight results across its edge are computed on another thread from copies of the squares, and used at the join if the squares have not changed.");
         r.key("devBorderBitsCheck", FLAG, "false", CLIENT, false, "devBorderBitsCheck: diagnostic, changes nothing: at a map chunk join the game computes every edge pair as usual and the log counts the pairs whose results differ from the ones handoffBorderBits would have used.");
         r.key("devTlOrderCheck", FLAG, "false", CLIENT, false, "devTlOrderCheck: diagnostic with translucentOrderCache; every mask-built order also recomputes the stock merge and sort and logs (first 10) any difference.");

@@ -127,6 +127,8 @@ local TEXT = {
 	vrrCap = { "Cap just under the refresh rate on VRR panels", "with VRR, uncapped or above the panel's max caps at refresh - refresh^2/3600." },
 	zombieStride = { "Tripping Zombies handler every 6th update", "with luaBudget on and the Tripping Zombies fix mod loaded, that mod's per-zombie handler runs once in 6 of a zombie's own updates; a zombie with a fall, knockdown or unstick pending runs every update." },
 	glassTilesPerFrame = { "Keep glass tiles per frame", "with translucentTilesInChunkTexture, glass tiles stay per frame so characters behind them stay visible." },
+	translucentCharacterGate = { "Redraw see-through tiles near characters", "Needs the chunk-picture option for see-through tiles. A see-through tile stays drawn each frame while a player or zombie stands behind it, so what it hides stays right; every other one is drawn into the chunk picture. Walking zombies make nearby pictures redraw, which costs speed." },
+	luaJit = { "Compile busy Lua functions to Java", "Lua functions the game has run 1,000 times are compiled to Java code on a background thread. Results and errors stay the same. Needs a restart; off by default until it is measured on your list." },
 	persistentVbo = { "Persistently mapped sprite buffers", "the sprite and puddle ring buffers keep persistently mapped storage (OpenGL 4.4) instead of new storage and a map per 64 KB batch." },
 	inputLatch = { "Fresh input poll at frame start", "a fresh input poll when the frame starts." },
 	fileThreads = { "File thread pool width", "width of the file thread pool (0 = stock 2-4; -1 = Lugli's rule: 0 when cores < 6, else cores minus 2, 5-12; raised only, not reverted after the load)." },

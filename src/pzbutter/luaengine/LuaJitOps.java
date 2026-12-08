@@ -77,18 +77,18 @@ final class LuaJitOps {
         return false;
     }
 
-    /** The rewritten KahluaThread's public bridges and its private meta_ops table, bound once (static final: C2 folds them). A failure here switches the JIT off through the guard. */
+    /** KahluaThread's private helpers and its meta_ops table through a private lookup (no member is added to the class: it is defined before our transformer runs), bound once (static final: C2 folds them). A failure here switches the JIT off through the guard. */
     static final class B {
         static final MethodHandle BIN_META, COMP_META, META, MATH;
         static final String[] META_OPS;
         static {
             try {
-                MethodHandles.Lookup pub = MethodHandles.publicLookup();
+                MethodHandles.Lookup pub = MethodHandles.privateLookupIn(KahluaThread.class, MethodHandles.lookup());
                 Class<?> vm = KahluaThread.class;
-                BIN_META = pub.findStatic(vm, "pzb$getBinMetaOp", MethodType.methodType(Object.class, KahluaThread.class, Object.class, Object.class, String.class));
-                COMP_META = pub.findStatic(vm, "pzb$getCompMetaOp", MethodType.methodType(Object.class, KahluaThread.class, Object.class, Object.class, String.class));
-                META = pub.findStatic(vm, "pzb$getMetaOp", MethodType.methodType(Object.class, KahluaThread.class, Object.class, String.class));
-                MATH = pub.findStatic(vm, "pzb$primitiveMath", MethodType.methodType(Double.class, KahluaThread.class, Double.class, Double.class, int.class));
+                BIN_META = pub.findVirtual(vm, "getBinMetaOp", MethodType.methodType(Object.class, Object.class, Object.class, String.class));
+                COMP_META = pub.findVirtual(vm, "getCompMetaOp", MethodType.methodType(Object.class, Object.class, Object.class, String.class));
+                META = pub.findVirtual(vm, "getMetaOp", MethodType.methodType(Object.class, Object.class, String.class));
+                MATH = pub.findVirtual(vm, "primitiveMath", MethodType.methodType(Double.class, Double.class, Double.class, int.class));
                 var f = vm.getDeclaredField("meta_ops");
                 f.setAccessible(true);
                 META_OPS = (String[]) f.get(null);

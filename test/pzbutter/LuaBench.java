@@ -28,7 +28,7 @@ public final class LuaBench {
                     if (c.contains("lg")) b = LuaLoadGate.rewriteThread(b, l);
                     if (c.contains("et")) b = LuaErrorThrottle.rewriteThread(b, l);
                     if (jit) b = LuaJitRewrite.thread(b, l);
-                } else if (jit && name.equals(LuaJitRewrite.PROTO.replace('/', '.'))) b = LuaJitRewrite.prototype(b, ClassLoader.getSystemClassLoader());
+                }
                 return defineClass(name, b, 0, b.length);
             } catch (java.io.IOException e) { throw new ClassNotFoundException(name, e); }
         }

@@ -32,22 +32,14 @@ final class LuaJitTest {
 
     private static void rewritesApply() {
         ClassLoader l = ClassLoader.getSystemClassLoader();
-        byte[] proto = FastTest.bytes(LuaJitRewrite.PROTO + ".class");
-        byte[] p = LuaJitRewrite.prototype(proto, l);
-        check(p != null && FastTransform.verifyError(p, l) == null, "Prototype verifies with the fields");
-        ClassModel pm = ClassFile.of().parse(p);
-        check(pm.fields().stream().anyMatch(f -> f.fieldName().equalsString("pzb$jit") && f.fieldType().equalsString("Ljava/lang/Object;")), "pzb$jit");
-        check(pm.fields().stream().anyMatch(f -> f.fieldName().equalsString("pzb$calls") && f.fieldType().equalsString("I")), "pzb$calls");
-        check(LuaJitRewrite.prototype(p, l) == null, "a second pass over its own output changes nothing");
-
         byte[] stock = FastTest.bytes(LuaJitRewrite.THREAD + ".class");
         byte[] chain = LuaErrorThrottle.rewriteThread(LuaLoadGate.rewriteThread(stock, l), l);
         byte[] vm = LuaJitRewrite.thread(chain, l);
         check(vm != null, "thread rewrite: " + LuaJitRewrite.note);
         check(FastTransform.verifyError(vm, l) == null, "the interpreter verifies with the bridges and hooks: " + FastTransform.verifyError(vm, l));
         ClassModel vmm = ClassFile.of().parse(vm);
-        for (String[] b : LuaJitRewrite.BRIDGED)
-            check(vmm.methods().stream().anyMatch(x -> x.methodName().equalsString("pzb$" + b[0])), "bridge " + b[0]);
+        check(vmm.methods().stream().noneMatch(x -> x.methodName().stringValue().startsWith("pzb$")), "no member is added to KahluaThread (it is defined before our transformer runs)");
+        check(LuaJitRewrite.thread(vm, l) == null, "a second pass over its own output changes nothing");
         int hooks = 0, size = 0;
         for (MethodModel x : vmm.methods()) {
             if (!x.methodName().equalsString("luaMainloop") || x.code().isEmpty()) continue;
@@ -179,7 +171,7 @@ final class LuaJitTest {
                     ClassLoader l = ClassLoader.getSystemClassLoader();
                     b = LuaErrorThrottle.rewriteThread(LuaLoadGate.rewriteThread(b, l), l);
                     b = LuaJitRewrite.thread(b, l);
-                } else if (name.equals(LuaJitRewrite.PROTO.replace('/', '.'))) b = LuaJitRewrite.prototype(b, ClassLoader.getSystemClassLoader());
+                }
                 return defineClass(name, b, 0, b.length);
             } catch (java.io.IOException e) { throw new ClassNotFoundException(name, e); }
         }

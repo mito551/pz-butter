@@ -102,8 +102,8 @@ public final class LuaJitProbe {
             Prototype f = outer.prototypes[0].prototypes[0];
             String res = Arrays.deepToString(thread(platform, env).pcall(new LuaClosure(outer, env), new Object[0]));
             if (!res.contains("1200")) return "wrong result " + res;
-            for (int i = 0; i < 40 && !(LuaJit.F.JIT.getAcquire(f) instanceof LuaJitCompiled); i++) Thread.sleep(50);
-            return LuaJit.F.JIT.getAcquire(f) instanceof LuaJitCompiled ? "installed" : "not installed: " + LuaJit.F.JIT.getAcquire(f);
+            for (int i = 0; i < 40 && !(LuaJit.jit(f) instanceof LuaJitCompiled); i++) Thread.sleep(50);
+            return LuaJit.jit(f) instanceof LuaJitCompiled ? "installed" : "not installed: " + LuaJit.jit(f);
         } finally { zombie.core.Core.debug = dbg; }
     }
 
@@ -120,7 +120,7 @@ public final class LuaJitProbe {
             String sixth = null;
             for (int k = 0; k < 6; k++) {
                 Prototype outer = chunk("local function g() return " + (k + 1) + " end return g()");
-                if (k < 5) LuaJit.F.JIT.setRelease(outer.prototypes[0].prototypes[0], (LuaJitCompiled) (t, f) -> { throw new LinkageError("boom"); });
+                if (k < 5) LuaJit.setJit(outer.prototypes[0].prototypes[0], (LuaJitCompiled) (t, f) -> { throw new LinkageError("boom"); });
                 String r = Arrays.deepToString(thread(platform, env).pcall(new LuaClosure(outer, env), new Object[0]));
                 if (k < 5 && r.contains("luaJit internal error")) raised++;
                 if (k == 5) sixth = r;

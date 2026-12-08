@@ -21,18 +21,52 @@ public final class LuaJit {
     private static final java.util.concurrent.ConcurrentHashMap<String, LuaJitCompiled> BY_KEY = new java.util.concurrent.ConcurrentHashMap<>();
     static volatile boolean testSync;            // tests: compile on the calling thread at the threshold
 
-    /** The fields LuaJitRewrite.prototype added; static final so C2 folds the handles. */
+    /** The private handle to LuaCallFrame.restoreTop; static final so C2 folds it. */
     static final class F {
-        static final VarHandle JIT, CALLS, RESTORE_TOP;
+        static final VarHandle RESTORE_TOP;
         static {
-            try {
-                MethodHandles.Lookup pub = MethodHandles.publicLookup();
-                JIT = pub.unreflectVarHandle(Prototype.class.getField("pzb$jit"));
-                CALLS = pub.unreflectVarHandle(Prototype.class.getField("pzb$calls"));
-                RESTORE_TOP = MethodHandles.privateLookupIn(LuaCallFrame.class, MethodHandles.lookup()).findVarHandle(LuaCallFrame.class, "restoreTop", boolean.class);
-            } catch (ReflectiveOperationException e) { throw new ExceptionInInitializerError(e); }
+            try { RESTORE_TOP = MethodHandles.privateLookupIn(LuaCallFrame.class, MethodHandles.lookup()).findVarHandle(LuaCallFrame.class, "restoreTop", boolean.class); }
+            catch (ReflectiveOperationException e) { throw new ExceptionInInitializerError(e); }
         }
     }
+
+    /**
+     * Per-prototype state (entry count, the compiled class, NEVER or QUEUED) in an open-addressed table keyed by identity: Prototype is
+     * defined before our transformer runs, so no field can be added to it. Slots are claimed with a compare-and-set and never freed (the table
+     * holds its prototypes for the session; when it is full a prototype is simply never compiled).
+     * ponytail: 262,144 slots, probe 24; grow or evict if a mod list calls more Lua functions than that.
+     */
+    static final class T {
+        static final int SIZE = 1 << 18, MASK = SIZE - 1, PROBE = 24;
+        static final java.util.concurrent.atomic.AtomicReferenceArray<Prototype> KEYS = new java.util.concurrent.atomic.AtomicReferenceArray<>(SIZE);
+        static final java.util.concurrent.atomic.AtomicReferenceArray<Object> JIT = new java.util.concurrent.atomic.AtomicReferenceArray<>(SIZE);
+        static final int[] CALLS = new int[SIZE];   // racy increments: the threshold is approximate
+
+        private static int start(Prototype p) { return (System.identityHashCode(p) * 0x9E3779B1) >>> 14 & MASK; }
+
+        /** The slot of p, or -1 when it has none (claim: take a free one). */
+        static int slot(Prototype p, boolean claim) {
+            int i = start(p);
+            for (int n = 0; n < PROBE; n++, i = (i + 1) & MASK) {
+                Prototype k = KEYS.getAcquire(i);
+                if (k == p) return i;
+                if (k == null) {
+                    if (!claim) return -1;
+                    if (KEYS.compareAndSet(i, null, p) || KEYS.getAcquire(i) == p) return i;
+                }
+            }
+            return -1;
+        }
+
+        static void reset() {
+            for (int i = 0; i < SIZE; i++) { KEYS.setRelease(i, null); JIT.setRelease(i, null); CALLS[i] = 0; }
+        }
+    }
+
+    /** The state of p: a LuaJitCompiled, NEVER, QUEUED or null. */
+    static Object jit(Prototype p) { int s = T.slot(p, false); return s < 0 ? null : T.JIT.getAcquire(s); }
+
+    static void setJit(Prototype p, Object v) { int s = T.slot(p, true); if (s >= 0) T.JIT.setRelease(s, v); }
 
     private static final java.util.concurrent.atomic.AtomicInteger QUEUED_N = new java.util.concurrent.atomic.AtomicInteger(), COMPILED_N = new java.util.concurrent.atomic.AtomicInteger(),
         DECLINED_N = new java.util.concurrent.atomic.AtomicInteger(), CACHED_N = new java.util.concurrent.atomic.AtomicInteger(), FAILED_N = new java.util.concurrent.atomic.AtomicInteger();
@@ -51,14 +85,15 @@ public final class LuaJit {
         try {
             if (!guard.on || zombie.core.Core.debug || LuaLoadGate.tracing) return;   // the stepper and the tracer see every instruction
             Prototype p = f.closure.prototype;
-            Object j = F.JIT.getAcquire(p);
+            int s = T.slot(p, f.pc == 0);
+            if (s < 0) return;
+            Object j = T.JIT.getAcquire(s);
             if (j instanceof LuaJitCompiled k) c = k;
             else if (j == null && f.pc == 0) {
-                int n = (int) F.CALLS.get(p) + 1;
-                F.CALLS.set(p, n);
+                int n = ++T.CALLS[s];
                 if (n == threshold) {
                     if (testSync) c = compileNow(p);
-                    else if (F.JIT.compareAndSet(p, null, QUEUED)) queue(p);
+                    else if (T.JIT.compareAndSet(s, null, QUEUED)) queue(p);
                 }
             }
         } catch (Throwable x) {
@@ -71,7 +106,7 @@ public final class LuaJit {
             if (f.pc != 0 && (boolean) F.RESTORE_TOP.get(f)) f.setTop(f.closure.prototype.maxStacksize);
             c.run(t, f);   // an error of the Lua program propagates as the stock case body's would
         } catch (LinkageError e) {   // the class itself is broken: never use it again, count a failure
-            try { F.JIT.setRelease(f.closure.prototype, NEVER); guard.fail(e); } catch (Throwable ignored) { /* never throws */ }
+            try { setJit(f.closure.prototype, NEVER); guard.fail(e); } catch (Throwable ignored) { /* never throws */ }
             throw new RuntimeException("luaJit internal error", e);
         }
     }
@@ -97,25 +132,25 @@ public final class LuaJit {
             LuaJitCompiled c = BY_KEY.get(key);   // two prototypes with the same key share one class
             if (c == null) {
                 selfCheckOnce();
-                if (!guard.on) { F.JIT.setRelease(p, NEVER); return null; }
+                if (!guard.on) { setJit(p, NEVER); return null; }
                 LuaJitCache.ensure();
                 c = LuaJitCache.lookup(key);
                 if (c != null) CACHED_N.incrementAndGet();
                 else {
                     String name = LuaJitCompiler.className(key);
                     byte[] bytes = LuaJitCompiler.compile(p, name);
-                    if (bytes == null) { F.JIT.setRelease(p, NEVER); DECLINED_N.incrementAndGet(); return null; }
+                    if (bytes == null) { setJit(p, NEVER); DECLINED_N.incrementAndGet(); return null; }
                     c = (LuaJitCompiled) MethodHandles.lookup().defineClass(bytes).getDeclaredConstructor().newInstance();
                     LuaJitCache.compiled(name, bytes);
                     COMPILED_N.incrementAndGet();
                 }
                 BY_KEY.put(key, c);
             }
-            F.JIT.setRelease(p, c);
+            setJit(p, c);
             return c;
         } catch (Throwable t) {
             FAILED_N.incrementAndGet();
-            try { F.JIT.setRelease(p, NEVER); guard.fail(t); } catch (Throwable ignored) { /* never throws */ }
+            try { setJit(p, NEVER); guard.fail(t); } catch (Throwable ignored) { /* never throws */ }
             return null;
         }
     }
@@ -137,16 +172,16 @@ public final class LuaJit {
         if (CHECKED.compareAndSet(false, true)) selfCheck();
     }
 
-    /** Runs the chunks interpreted (pzb$jit = NEVER) and compiled; any difference or throw switches the guard off with one log line. */
+    /** Runs the chunks interpreted (state NEVER) and compiled; any difference or throw switches the guard off with one log line. */
     static boolean selfCheck() {
         if (zombie.core.Core.debug || LuaLoadGate.tracing) { selfCheckResult = "skipped (debugger or tracer)"; return true; }
         try {
             for (int i = 0; i < CHECKS.length; i++) {
                 Prototype plain = checkChunk(CHECKS[i]), fast = checkChunk(CHECKS[i]);
-                F.JIT.setRelease(plain.prototypes[0], NEVER);   // the body is entered by a call, which is where the hook sees it
+                setJit(plain.prototypes[0], NEVER);   // the body is entered by a call, which is where the hook sees it
                 LuaJitCompiled c = quiet(fast.prototypes[0]);
                 if (c == null) { selfCheckResult = "declined chunk " + i; Log.say("luaJit off: self-check chunk " + i + " was declined"); guard.off(); return false; }
-                F.JIT.setRelease(fast.prototypes[0], c);
+                setJit(fast.prototypes[0], c);
                 String a = runCheck(plain), b = runCheck(fast);
                 if (!a.equals(b)) {
                     selfCheckResult = "differs in chunk " + i;
