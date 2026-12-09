@@ -35,7 +35,7 @@ if WKT.PerfPatched then return end
 -- is left alone. The number is the file's length in characters without line ends, the same
 -- measure tools/build_wkt.py uses (it prints the current value); update it after re-checking
 -- the functions below against the new file.
-local POINTER_CHARS = 23915
+local POINTER_CHARS = 24456
 do
     local ok, r = pcall(getModFileReader, "WhoseKeyIsThis", "media/lua/client/WKT_Pointer.lua", false)
     if ok and r then
@@ -199,6 +199,21 @@ function WKT_Pointer:refreshTracked()
     -- a lost key ring is followed without being asked, after the trim
     for _, ring in ipairs(WKT.getRingEntries(playerObj)) do
         tracked[#tracked + 1] = ring
+    end
+
+    -- hot-wire targets the player follows (added upstream 2026-12; same rows and fields as the original, after the rings)
+    if WKT.Hotwire ~= nil then
+        local ok, rows = pcall(WKT.Hotwire.entries, playerObj)
+        if ok and rows then
+            for _, row in ipairs(rows) do
+                if row.pointing and row.data then
+                    tracked[#tracked + 1] = {
+                        item = row.hotwire, key = row.hotwire,
+                        name = row.name, data = row.data, color = row.color,
+                    }
+                end
+            end
+        end
     end
 end
 
