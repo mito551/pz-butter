@@ -5,5 +5,5 @@ require=\ZombieBuddy,\XensEnhancedGUI
 ZBVersionMin=2.3.0
 javaJarFile=media/java/client/XEGFix.jar
 javaPkgName=xegfix
-description=Load-after patch for Xen's Enhanced GUI. Early-out on the hotbar key wrapper for non-digit keys (XEG-1), cursor key without string.format (XEG-7), cursor checks every 16th frame (XEG-8), hotbar slot brackets in one Java call (XEG-9).
+description=Load-after patch for Xen's Enhanced GUI. Early-out on the hotbar key wrapper for non-digit keys (XEG-1), cursor key without string.format (XEG-7), cursor checks every 16th frame (XEG-8), hotbar slot brackets in one Java call (XEG-9); the mini health window draws one clean body base plus only the injured, limb-marked or hovered regions instead of every region every frame (XEG-2).
 loadModAfter=XensEnhancedGUI
