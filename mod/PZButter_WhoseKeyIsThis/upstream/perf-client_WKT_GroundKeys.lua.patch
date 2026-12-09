@@ -11,7 +11,7 @@
 +        local n, line = 0, r:readLine()
 +        while line do n = n + #line; line = r:readLine() end
 +        r:close()
-+        if n ~= 11427 then
++        if n ~= 14745 then
 +            print("[WKT_Perf] WARNING: WKT_GroundKeys.lua of Whose Key Is This? changed since WKT_Perf was built; regenerate WKT_Perf with tools/build_wkt.py")
 +        end
 +    end
@@ -20,8 +20,8 @@
  --[[
      Whose Key Is This?  /  이 열쇠는 어디꺼야?
      Keys lying on the ground.
-@@ -168,17 +184,178 @@
-     end
+@@ -252,21 +268,179 @@
+     return seen, true
  end
  
 ---- Advances the search. Called every frame; does a slice of a sweep, or
@@ -39,6 +39,7 @@
 +--- Labels are only ever taken off the list when a full sweep ends, as before.
 +--- Switches: WKT_PerfPatchConfig.groundRender / .groundClip = false.
 +local PERF_FULL_MS, PERF_RECHECK_MS, PERF_MOVE = 2000, 500, 3
++local SLICES = 8        -- frames one Lua full sweep is spread over; upstream dropped its own constant when it moved to a per-frame square budget (2026-12-09)
 +local perf = {}          -- playerNum -> state
 +local squareSrc = {}     -- playerNum -> { cell, src, get }
 +
@@ -187,6 +188,8 @@
 +end
 +
  function Ground.advance(playerNum, playerObj)
+-    -- 쉬는 동안의 시각은 지웁니다. 남겨 두면 다시 켰을 때 그 사이의
+-    -- 공백을 프레임 하나로 읽습니다.
 -    if not WKT.showing(WKT.SHOW_GROUND) then
 +    local jar = jarOn()
 +    -- the render buffer is drained every frame, so it never holds stale objects
@@ -199,19 +202,33 @@
 +    if not WKT.showing(WKT.SHOW_GROUND) or not playerObj or playerObj:isDead() then
          Ground.entries[playerNum] = {}
 -        sweeps[playerNum] = nil
+-        lastTick[playerNum] = nil
 -        return
 -    end
 -    if not playerObj or playerObj:isDead() then
 -        Ground.entries[playerNum] = {}
 -        sweeps[playerNum] = nil
+-        lastTick[playerNum] = nil
 +        perf[playerNum] = nil
          return
      end
  
-@@ -186,78 +363,89 @@
+@@ -274,111 +448,89 @@
      if cell == nil then return end
  
      local now = getTimestampMs()
+-
+-    --[[
+-        프레임 간격은 여기서 잽니다. 아래 관문들보다 먼저입니다.
+-
+-        한 바퀴와 다음 바퀴 사이에는 아무것도 안 하고 돌아가는 프레임이
+-        많습니다. 그 프레임에서 시각을 안 적어 두면, 다음 바퀴의 첫
+-        프레임이 "직전 프레임은 500밀리초였다" 고 읽습니다. 그러면 예산을
+-        한도까지 받아 한 번에 200칸을 몰아 보게 됩니다 - 없애려던 바로
+-        그 튐이 바퀴마다 한 번씩 생깁니다.
+-    ]]
+-    local frameMs = frameInterval(playerNum, now)
+-
 -    local sweep = sweeps[playerNum]
 -
 -    if sweep == nil then
@@ -258,10 +275,31 @@
      local published = Ground.entries[playerNum] or {}
      Ground.entries[playerNum] = published
  
+-    --[[
+-        한 프레임에 볼 칸 수를 못으로 박아 둡니다.
+-
+-        전에는 "한 바퀴를 여덟 번에 나눠서"였는데, 그러면 한 프레임이 지는
+-        짐이 반경에 따라 같이 커집니다. 반경 30이면 한 조각이 350칸쯤 되고
+-        반경 40이면 630칸쯤 됩니다. 끊김을 겪은 분들이 잰 수치가 바로 이
+-        들쭉날쭉함이었습니다 - 평균은 멀쩡한데 한 번씩 튀는 것.
+-
+-        칸 수로 끊으면 반경을 아무리 키워도 한 프레임의 짐은 그대로이고,
+-        한 바퀴 도는 데 걸리는 시간만 길어집니다. 튀지 않습니다.
+-
+-        적어도 한 줄은 봅니다. 그래야 반경이 커도 결국 끝납니다.
+-    ]]
+-    -- 이번 프레임에 볼 칸 수. 프레임이 짧으면 적게, 길면 많이 봅니다.
+-    local budget = frameBudget(sweep, frameMs)
+-
 -    pcall(function()
--        local last = math.min(#sweep.columns, sweep.next + sweep.perSlice - 1)
--        while sweep.next <= last do
--            sweepColumn(sweep, cell, playerNum, published)
+-        local seen = 0
+-        while sweep.next <= #sweep.columns and seen < budget do
+-            local got, finished =
+-                sweepColumn(sweep, cell, playerNum, published, budget - seen)
+-            seen = seen + got
+-            -- 줄을 다 못 봤으면 여기서 멈춥니다. 어디까지 봤는지는 줄 쪽이
+-            -- 적어 두었으니 다음 프레임이 이어 받습니다.
+-            if not finished then break end
 -            sweep.next = sweep.next + 1
 -        end
 -    end)
