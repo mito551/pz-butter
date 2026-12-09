@@ -1,0 +1,6 @@
+name=Butter Smooth for TVRadio ReInvented
+id=PZButter_TVRadio
+versionMin=42.21
+require=\TVRadio_ReInvented
+description=Load-after patch for TVRadio ReInvented. The 16 TV/VHS video textures are no longer all created at game start (about 0.9 s of load time); each is created once on first use instead, when a channel is actually played. Total play behaviour unchanged; only the boot path shrinks.
+loadModAfter=TVRadio_ReInvented
