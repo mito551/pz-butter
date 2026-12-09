@@ -1,3 +1,4 @@
+if not PZButter then return end
 require("JaxeRevival")
 
 -- PZB override (2026-12-09, alloc walk): upstream pin cf37b313 (see upstream/shared/JaxeRevival/Health.lua.sha256).
