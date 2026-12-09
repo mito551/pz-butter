@@ -263,7 +263,7 @@ stallCapture DIAG DIAG
 hitchSampler DIAG DIAG
 bootSampler DIAG DIAG
 zbScanCache BOOT SPEEDUP unit=loadcache role=part
-zbsFetchParallel BOOT SPEEDUP unit=loadparallel role=part
+zbsFetchParallel BOOT SPEEDUP
 zbsKeyCacheHours BOOT SPEEDUP 0 6 unit=loadcache role=param
 netStats DIAG DIAG
 stallProbe DIAG DIAG
@@ -606,6 +606,7 @@ devWind DEV DEV
 devViewpoint DEV DEV
 devStates DEV DEV
 devTeleport DEV DEV
+devWounds DEV DEV
 modInfoPrefetch BOOT SPEEDUP unit=loadparallel role=part
 roomSquareIndex BOOT SPEEDUP unit=loadcache role=part
 logoSkip BOOT TRADEOFF unit=bootscreens role=option
@@ -896,7 +897,7 @@ vehicleZoneKey SERVER SPEEDUP
         r.key("hitchSampler", FLAG, "false", CLIENT, false, "hitchSampler: diagnostic for the frame log. A watchdog outside the frame samples the game and render threads while a\nframe runs far past its recent median, and writes one line per hitch to Zomboid/pzbutter/hitches.out.");
         r.key("bootSampler", FLAG, "false", CLIENT, false, "bootSampler: diagnostic. From premain until the world's first frame (at most 900 s), the main thread's stack is read every 50 ms and written to\nZomboid/pzbutter/bootstacks.out.");
         r.key("zbScanCache", FLAG, "false", CLIENT, false, "zbScanCache: IGNORED, the row cannot be turned on (a hit crashes the boot on the full list, see SETTINGS.md). ZombieBuddy's per-mod class scans are kept on disk, keyed by the SHA-256 of the scanned jars, the package and ZombieBuddy's own jar.\nA hit loads the same classes by name in the same order and repeats the same Lua exposures. Signature checks are untouched.");
-        r.key("zbsFetchParallel", FLAG, "false", CLIENT, false, "zbsFetchParallel: ZombieBuddy reads every Java-mod author's signature keys from Steam at once, up front, instead of one author at a time. Same keys, same checks.");
+        r.key("zbsFetchParallel", FLAG, "false", CLIENT, false, "zbsFetchParallel: ZombieBuddy reads every Java-mod author's signature keys from Steam at once, up front, instead of one author at a time. Same keys, same checks. Off by default: parallel requests draw Steam HTTP 429 and the retries sleep, so a full mod list boots slower and a jar can fail verification (Plan 30, 2026-11-21); on only by overrides=+zbsFetchParallel.");
         r.key("zbsKeyCacheHours", NUM, "0", CLIENT, false, "zbsKeyCacheHours: keeps the signature keys an author's Steam page listed for this many hours (at most 6; 0 = off).\nEvery jar's signature is still checked at every start; only the page download is skipped. A key an author removes stays trusted for at most this long.");
         r.key("netStats", FLAG, "false", CLIENT, false, "netStats: diagnostic. Per-packet-type counts and bytes once a second in Zomboid/pzbutter/net.out (client) or net-server.out (server).");
         r.key("stallProbe", FLAG, "false", CLIENT, false, "stallProbe: diagnostic. A sleeper outside the game threads writes Zomboid/pzbutter/stalls.out when a 2 ms sleep returns\n50 ms or more late, with safepoint, GC and page-fault deltas.");
@@ -1239,6 +1240,7 @@ vehicleZoneKey SERVER SPEEDUP
         r.key("devViewpoint", FLAG, "false", CLIENT, false, "devViewpoint: switches into Viewpoint's first-person view at settle start (needs devScene and the Viewpoint mod).");
         r.key("devStates", FLAG, "false", CLIENT, false, "devStates: swaps hunger, thirst, stress, wetness and other character stats between low and high every 2 s (needs devScene).");
         r.key("devTeleport", TEXT, "off", CLIENT, false, "devTeleport: the player is moved once at settle start to x,y,z world coordinates (off = nothing; for example 10600,9400,0) (needs devScene).");
+        r.key("devWounds", TEXT, "off", CLIENT, false, "devWounds: the player gets a scratch or a cut on the first n body parts (1 to 15) once at settle start, so injury windows have wounds to draw (off = nothing) (needs devScene).");
         r.key("modInfoPrefetch", FLAG, "false", CLIENT, false, "modInfoPrefetch: at boot, every mod folder's mod.info and folder paths are read on background threads before the game asks for them one by one; the first few are checked against the game's own result.");
         r.key("roomSquareIndex", FLAG, "false", BOTH, false, "roomSquareIndex: a room answers \"is this square already mine\" from a hash instead of a scan of all its squares, so loading chunks of large buildings stays linear; checked against the scan.");
         r.key("logoSkip", FLAG, "true", CLIENT, false, "logoSkip: the studio logo and attribution screens at game start are skipped.");

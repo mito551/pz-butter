@@ -14,6 +14,7 @@ public final class LuaAdviceTest {
         modOfPaths();
         adviseThreshold();
         adviseLineFormat();
+        adviseSkipsProfilerWrapper();
         adviseOncePerSession();
         adviseCap();
         boundaryCounts();
@@ -195,6 +196,11 @@ public final class LuaAdviceTest {
         List<String> lines = LuaAdvice.advise(minute, 60, 5, new HashSet<>());
         assert lines.size() == 1 : lines;
         assert lines.get(0).contains("a.lua:1");
+    }
+
+    static void adviseSkipsProfilerWrapper() {
+        List<LuaTiming.Stat> minute = List.of(stat("/x/mods/PeePee/42/media/lua/client/analyzer/performanceprofilercore.lua", 9, "OnTick", 400_000_000L, 60));
+        assert LuaAdvice.advise(minute, 60, 5, new HashSet<>()).isEmpty();
     }
 
     static void adviseLineFormat() {

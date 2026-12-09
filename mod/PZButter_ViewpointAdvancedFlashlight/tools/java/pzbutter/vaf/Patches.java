@@ -1,0 +1,80 @@
+package pzbutter.vaf;
+
+import me.zed_0xff.zombie_buddy.Patch;
+import viewpoint.render.TorchBeam;
+
+/**
+ * Viewpoint 0.1.7 has its own flashlight beam (viewpoint.render.TorchBeams.of builds it for the held light) and removed
+ * the scene fields and shader anchors the stock Advanced Flashlight wrote to. So: the stock mod's scene work and shader
+ * edits are switched off, and its mode and battery drive Viewpoint's beam instead.
+ */
+public final class Patches {
+    private Patches() {}
+
+    private static boolean enabled = true;
+    private static int lastKey = -1;
+
+    /** The held flashlight's beam, as Viewpoint built it; this returns the beam of the current Advanced Flashlight mode. */
+    public static TorchBeam beam(String type, TorchBeam b) {
+        if (!enabled || b == null || !Stock.ready()) return b;
+        try {
+            if (Stock.gunHeld() || Stock.modeCount() <= 1) return b;
+            int mode = Stock.mode();
+            Tune.Mode m = Tune.mode(Stock.eff(mode == 3 ? 1 : mode));
+            float bright = Stock.bcfg("batteryEnabled", 1f) < 0.5f ? 1f
+                : Tune.battery(Stock.battery(), Stock.bcfg("batteryDimAt20", 0.65f), Stock.bcfg("batteryEmptyBrightness", 0.5f));
+            if (mode == 3) bright *= Tune.strobe(System.nanoTime());
+            TorchBeam out = Tune.apply(b, m, bright);
+            // one line per change of mode or battery step (strobe flickers every frame: logged by mode only)
+            int key = mode * 1000 + (mode == 3 ? 0 : Math.round(bright * 20f));
+            if (key != lastKey) {
+                lastKey = key;
+                Log.info(String.format("beam %s mode %d: edge %.1f deg reach %.1f -> %.1f intensity %.2f -> %.2f brightness %.2f",
+                    type, mode, m.edgeDeg(), b.reach(), out.reach(), b.intensity(), out.intensity(), bright));
+            }
+            return out;
+        } catch (Throwable t) {
+            enabled = false;
+            Log.info("mode tuning off after: " + t);
+            return b;
+        }
+    }
+
+    /** True when the stock lights() is replaced (its prelude has run). Public: patch code is inlined into the target class. */
+    public static boolean lights(Object frame) {
+        if (!Stock.ready()) return false;
+        try {
+            Stock.prelude(frame);
+        } catch (Throwable t) {
+            Log.once("prelude", "stock lights prelude failed: " + t);
+        }
+        return true;
+    }
+
+    @Patch(className = "viewpoint.render.TorchBeams", methodName = "of")
+    public static class Of {
+        @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
+        public static void exit(@Patch.Argument(0) String type, @Patch.Return(readOnly = false) TorchBeam ret) {
+            ret = beam(type, ret);
+        }
+    }
+
+    /** The stock per-frame hook: keep its camera probe, config load and Lua hookup, drop the scene-field and diagnostics part. */
+    @Patch(className = Stock.CLASS, methodName = "lights")
+    public static class Lights {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.Argument(0) Object frame) { return lights(frame); }
+    }
+
+    /** The stock shader edits: their anchors are gone in 0.1.7 and the falloff one would change ordinary lamps. */
+    @Patch(className = Stock.CLASS, methodName = "tuneShader")
+    public static class Shader {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter() { return true; }
+
+        @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
+        public static void exit(@Patch.Argument(1) String text, @Patch.Return(readOnly = false) String ret) {
+            ret = text;
+        }
+    }
+}

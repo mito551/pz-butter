@@ -19,6 +19,19 @@ public final class SceneWeather {
         default void wind(float v) {}
         /** Moves the player to world coordinates. */
         default void teleport(int x, int y, int z) {}
+        /** Scratches (and cuts every other one) the first n body parts of the player, so injury UI has something to show. */
+        default int wound(int n) { return 0; }
+    }
+
+    /** devWounds: a number 1..15 = that many body parts get a scratch or a cut; anything else is ignored. Returns the log text, empty for off. */
+    public static String applyWounds(String spec, Weather w) {
+        String k = spec == null ? "off" : spec.trim();
+        if (k.isEmpty() || "off".equalsIgnoreCase(k)) return "";
+        try {
+            int n = Integer.parseInt(k);
+            if (n < 1 || n > 15) return k + " ignored";
+            return "wounds " + w.wound(n);
+        } catch (NumberFormatException e) { return k + " ignored"; }
     }
 
     /** devWind: "calm" = 0, "windy" = 0.5, a number 0..1 = that intensity; anything else is ignored. Returns the log text, empty for off. */
@@ -129,6 +142,17 @@ public final class SceneWeather {
             p.setX(x + 0.5f); p.setY(y + 0.5f); p.setZ(z);
             p.setLastX(x + 0.5f); p.setLastY(y + 0.5f); p.setLastZ(z);
             p.setCurrentSquareFromPosition(x + 0.5f, y + 0.5f, z);
+        }
+
+        public int wound(int n) {
+            zombie.characters.IsoPlayer p = zombie.characters.IsoPlayer.getInstance();
+            if (p == null) return 0;
+            java.util.ArrayList<zombie.characters.BodyDamage.BodyPart> parts = p.getBodyDamage().getBodyParts();
+            int done = 0;
+            for (int i = 0; i < parts.size() && done < n; i++, done++) {
+                if (done % 2 == 0) parts.get(i).setScratched(true, true); else parts.get(i).setCut(true, true);
+            }
+            return done;
         }
 
         public void setHour(int hour) {

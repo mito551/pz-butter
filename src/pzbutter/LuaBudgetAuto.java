@@ -134,7 +134,7 @@ final class LuaBudgetAuto {
             if (!m.matches() || owned(lines, i, m) == null) continue;
             String needle = needleOfValue(m.group(3));
             String folder = needle.substring(0, Math.max(0, needle.indexOf('/')));
-            if (activeFolders.contains(folder)) continue;
+            if (activeFolders.contains(folder) && !LuaAdvice.profilerWrapper(needle)) continue;
             String[] p = parts(m.group(3));
             if (p.length > 2) for (String e : p[2].split(",")) remembered.remove(needle + "|" + e.trim());
             gone.add(0, "rule." + m.group(2));
@@ -142,7 +142,7 @@ final class LuaBudgetAuto {
             i = Math.min(i, lines.size());
         }
         if (gone.isEmpty()) return new Change(text, null);
-        return new Change(String.join("\n", lines), "removed " + String.join(", ", gone) + ": their mod is off");
+        return new Change(String.join("\n", lines), "removed " + String.join(", ", gone) + ": their mod is off or the file is a profiler wrapper");
     }
 
     // ---- files ----

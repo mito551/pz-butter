@@ -27,6 +27,7 @@ public final class LuaBudgetAutoTest {
         deletedStaysGone();
         skipsVanillaAndOneShot();
         prunes();
+        prunesProfilerWrapper();
         files();
     }
 
@@ -114,13 +115,21 @@ public final class LuaBudgetAutoTest {
         assert mem.isEmpty();
     }
 
+    static void prunesProfilerWrapper() {
+        Set<String> mem = new HashSet<>();
+        String w = "mods/PeePee/42/media/lua/client/analyzer/performanceprofilercore.lua";
+        String t = LuaBudgetAuto.upsert(HEAD, w, "OnTick", 2, "x", mem).text();
+        LuaBudgetAuto.Change c = LuaBudgetAuto.prune(t, Set.of("peepee"), mem);
+        assert c.said() != null && !c.text().contains("performanceprofilercore") : c.text();
+    }
+
     static void prunes() {
         Set<String> mem = new HashSet<>();
         String t = up(HEAD, 2, mem).text();
         String kept = LuaBudgetAuto.upsert(t, "mods/Kept/media/lua/k.lua", "OnTick", 2, "x", mem).text();
         assert LuaBudgetAuto.prune(kept, Set.of(), mem).said() == null;          // mod list unknown: nothing goes
         LuaBudgetAuto.Change c = LuaBudgetAuto.prune(kept, Set.of("kept"), mem);
-        assert c.said().equals("removed rule.5: their mod is off") : c.said();
+        assert c.said().equals("removed rule.5: their mod is off or the file is a profiler wrapper") : c.said();
         assert !c.text().contains(N) : c.text();
         assert c.text().startsWith(HEAD) && c.text().contains("rule.6=kept/media/lua/k.lua|2|OnTick") : c.text();
         assert !mem.contains(N + "|OnTick") && mem.contains("kept/media/lua/k.lua|OnTick") : mem;

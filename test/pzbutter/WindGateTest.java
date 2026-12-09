@@ -183,7 +183,10 @@ final class WindGateTest {
             public void setHour(int h) {}
             public void wind(float v) { wind[0] = v; }
             public void teleport(int x, int y, int z) { tp[0] = new int[] {x, y, z}; }
+            public int wound(int n) { return n; }
         };
+        assert SceneWeather.applyWounds("off", w).isEmpty() && SceneWeather.applyWounds("4", w).equals("wounds 4");
+        assert SceneWeather.applyWounds("0", w).endsWith("ignored") && SceneWeather.applyWounds("16", w).endsWith("ignored") && SceneWeather.applyWounds("x", w).endsWith("ignored");
         assert SceneWeather.applyWind("off", w).isEmpty() && wind[0] == -9;
         assert SceneWeather.applyWind("calm", w).equals("wind 0.0") && wind[0] == 0f;
         SceneWeather.applyWind("windy", w);

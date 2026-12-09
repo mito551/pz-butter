@@ -2,8 +2,8 @@
 -- and only skip ticks under 60 fps. Loads damnlib's real DAMN_DepthSortingBase.lua for the behaviour
 -- under test. Run from this directory: lua damnlib_restore_harness.lua
 local HERE = (arg and arg[0] and arg[0]:match("^(.*)/[^/]+$") or ".") .. "/"
-local MOD = HERE .. "../../"
-local DAMNLIB_SRC = MOD .. "42/media/lua/shared/PZButter_Mods/DamnLib.lua"
+local MOD = HERE .. "../../mod/PZButter/"
+local DAMNLIB_SRC = MOD .. "42/media/lua/shared/PZButter/Mods/DamnLib/DamnLib.lua"
 local WORKSHOP = (os.getenv("PZ_WORKSHOP")
   or (os.getenv("HOME") .. "/.steam/steam/steamapps/workshop/content/108600"))
 local DEPTH_SRC = WORKSHOP .. "/3171167894/mods/damnlib/42.20/media/lua/client/Fixes/DAMN_DepthSortingBase.lua"

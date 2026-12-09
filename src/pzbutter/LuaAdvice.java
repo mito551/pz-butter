@@ -16,6 +16,11 @@ final class LuaAdvice {
 
     private LuaAdvice() {}
 
+    /** A profiler's wrapper file (PeePee's performanceprofilercore.lua): every handler it wraps reports under this one path, so a rule for it would throttle all of them. */
+    static boolean profilerWrapper(String path) {
+        return path != null && path.toLowerCase(Locale.ROOT).contains("performanceprofiler");
+    }
+
     /** The mod folder in a handler path, "vanilla" under the game's media/lua, "unknown" otherwise. */
     static String modOf(String path) {
         if (path == null || path.isEmpty()) return "unknown";
@@ -49,7 +54,7 @@ final class LuaAdvice {
         List<LuaTiming.Stat> over = new ArrayList<>();
         for (LuaTiming.Stat st : minute) {
             double msPerSec = st.ns / 1e6 / s;
-            if (msPerSec <= budgetMs) continue;
+            if (msPerSec <= budgetMs || profilerWrapper(st.file)) continue;
             if (alreadyTold.contains(st.file + ":" + st.line + "|" + st.event)) continue;
             over.add(st);
         }

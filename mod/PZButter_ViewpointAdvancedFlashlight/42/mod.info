@@ -1,0 +1,10 @@
+name=Butter Smooth for Viewpoint Advanced Flashlight
+id=PZButter_ViewpointAdvancedFlashlight
+description=Makes Viewpoint Advanced Flashlight work on Viewpoint 0.1.7: its flood / spot / throw / strobe modes and battery dimming now drive Viewpoint's own flashlight beam instead of the shader and scene fields that 0.1.7 removed. Changes nothing without Viewpoint Advanced Flashlight.
+modversion=0.1.0
+versionMin=42.22
+require=\ZombieBuddy,\Viewpoint,\ViewpointAdvancedFlashlight
+ZBVersionMin=2.3.0
+javaJarFile=media/java/client/VafPort.jar
+javaPkgName=pzbutter.vaf
+loadModAfter=ViewpointAdvancedFlashlight

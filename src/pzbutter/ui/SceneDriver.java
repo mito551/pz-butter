@@ -297,6 +297,8 @@ public final class SceneDriver {
         if (!wi.isEmpty()) Log.say("devScene: " + wi);
         String tp = SceneWeather.applyTeleport(Settings.text("devTeleport"), SceneWeather.weather);
         if (!tp.isEmpty()) Log.say("devScene: " + tp);
+        String wd = SceneWeather.applyWounds(Settings.text("devWounds"), SceneWeather.weather);
+        if (!wd.isEmpty()) Log.say("devScene: " + wd);
     }
 
     public static void tick(long nowMs) {
