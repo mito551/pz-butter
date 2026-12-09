@@ -1,0 +1,6 @@
+name=Butter Smooth for Visual Sounds KA
+id=PZButter_VisualSoundsKA
+versionMin=42.21
+require=\VisualSoundsKA
+description=Load-after patch for Visual Sounds KA. Its mod-option reader (SDIGetOption) is called several times per world sound and per frame; the value is now memoized for one second so the option screen changes still apply within a second instead of every call crossing into Java.
+loadModAfter=VisualSoundsKA
