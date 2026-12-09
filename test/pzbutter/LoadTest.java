@@ -578,7 +578,13 @@ final class LoadTest {
             assert geo.length() >= LoadPatches.STRIP_MIN_CHARS;
             assert ScriptComments.strip(geo).equals(zombie.scripting.ScriptParser.stripComments(geo)) : "tileGeometry.txt";
             assert LoadPatches.onScriptComments(geo) != null;          // large: ours
-            assert LoadPatches.onScriptComments("a/*b*/c") == null;    // small: stock
+            Thread was = FrameClock.mainThread;
+            FrameClock.mainThread = Thread.currentThread();
+            try { assert LoadPatches.onScriptComments("a/*b*/c") == null; }   // small, on the main thread: stock
+            finally { FrameClock.mainThread = was; }
+            FrameClock.mainThread = new Thread(() -> {});
+            try { assert "ac".equals(LoadPatches.onScriptComments("a/*b*/c")) : "small, off the main thread: ours (stock's shared buffer races, R-231)"; }
+            finally { FrameClock.mainThread = was; }
         } catch (java.io.IOException e) { throw new RuntimeException(e); }
         ScriptComments.guard.on = false;
         ScriptComments.resetForTest();

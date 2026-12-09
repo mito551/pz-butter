@@ -139,7 +139,9 @@ public final class LoadPatches {
         try {
             String ahead = ScriptPrep.takeStripped(s);
             if (ahead != null) return ahead;
-            if (s.length() < STRIP_MIN_CHARS) return null;
+            // stock strips in one static StringBuilder, so it is only safe on one thread: every other thread (tileGeoPrefetch parses a mod's small
+            // tileGeometry.txt next to the main thread's script load) takes the private-buffer path whatever the size (R-231: StringIndexOutOfBounds)
+            if (s.length() < STRIP_MIN_CHARS && Threads.main()) return null;
             long t0 = System.nanoTime();
             String r = ScriptComments.strip(s);
             ScriptComments.count(System.nanoTime() - t0);
