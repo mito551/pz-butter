@@ -29,6 +29,7 @@ FPS="uncapped"
 INI_EDITS=""   # --ini "key=value ...": more options.ini edits for this run (puddles on for a puddle check); restored by the trap like --fps
 JVM_EXTRA=""
 ADD_MODS=()
+GHOST_MODS=()   # --add-ghost-mod: an id with no folder, to test what the game does with a missing mod (R-261)
 NOJFR=0
 REMOVE_MODS=()
 
@@ -51,13 +52,14 @@ while [[ $# -gt 0 ]]; do
         --jvm) JVM_EXTRA="$2"; shift 2 ;;
         --no-jfr) NOJFR=1; shift ;;
         --add-mod) ADD_MODS+=("$2"); shift 2 ;;
+        --add-ghost-mod) GHOST_MODS+=("$2"); shift 2 ;;
         --remove-mod) REMOVE_MODS+=("$2"); shift 2 ;;
         *) echo "unknown arg: $1"; exit 2 ;;
     esac
 done
 
 if [[ -z "$SCENE" || -z "$LIST" || -z "$SAVE" ]]; then
-    echo "usage: run.sh --scene NAME --list bare|full|save --save MODE/SAVE [--props \"k=v ...\"] [--perf] [--mangohud] [--apitrace] [--renderer nvidia|zink] [--jfr-period MS] [--out DIR] [--fps uncapped|N|vsync] [--ini "key=value ..."] [--dry-run] [--timeout SEC] [--jvm \"...\"] [--add-mod ID]... [--remove-mod ID]..."; exit 2
+    echo "usage: run.sh --scene NAME --list bare|full|save --save MODE/SAVE [--props \"k=v ...\"] [--add-ghost-mod ID] [--perf] [--mangohud] [--apitrace] [--renderer nvidia|zink] [--jfr-period MS] [--out DIR] [--fps uncapped|N|vsync] [--ini "key=value ..."] [--dry-run] [--timeout SEC] [--jvm \"...\"] [--add-mod ID]... [--remove-mod ID]..."; exit 2
 fi
 if [[ "$LIST" != "bare" && "$LIST" != "full" && "$LIST" != "save" ]]; then echo "list must be bare, full or save"; exit 2; fi
 
@@ -377,6 +379,16 @@ for m in "${ADD_MODS[@]}"; do
         echo "[step5b] added $m"
     fi
 done
+# R-261: a listed id that has no folder at all (the game must cope; nothing is checked here on purpose)
+for m in "${GHOST_MODS[@]}"; do
+    if (( DRY )); then
+        echo "+ add ghost mod $m (no folder) to $Z/mods/default.txt and $BENCH_SAVE/mods.txt (dry-run: skipped)"
+    else
+        add_mod "$Z/mods/default.txt" "$m" || die "--add-ghost-mod $m: default.txt edit failed"
+        add_mod "$BENCH_SAVE/mods.txt" "$m" || die "--add-ghost-mod $m: bench mods.txt edit failed"
+        echo "[step5b] added ghost mod $m"
+    fi
+done
 # its twin: an A/B of a local _Perf mod is "list without it" against "list with it"
 for m in "${REMOVE_MODS[@]}"; do
     if (( DRY )); then
@@ -387,7 +399,7 @@ for m in "${REMOVE_MODS[@]}"; do
         echo "[step5b] removed $m"
     fi
 done
-if (( (${#ADD_MODS[@]} || ${#REMOVE_MODS[@]}) && ! DRY )); then cp "$Z/mods/default.txt" "$RUN_DIR/modlist.used.txt" || die "mod list copy failed"; fi
+if (( (${#ADD_MODS[@]} || ${#GHOST_MODS[@]} || ${#REMOVE_MODS[@]}) && ! DRY )); then cp "$Z/mods/default.txt" "$RUN_DIR/modlist.used.txt" || die "mod list copy failed"; fi
 ADDED_MODS="$(IFS=,; echo "${ADD_MODS[*]}")"
 REMOVED_MODS="$(IFS=,; echo "${REMOVE_MODS[*]}")"
 
