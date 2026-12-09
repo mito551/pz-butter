@@ -26,6 +26,20 @@ final class ZombieExposureTest {
         check(java.util.Arrays.equals(ZombieExposure.landing(10, 10, true, 1), new int[] {10, 9}), "top step, north");
         check(java.util.Arrays.equals(ZombieExposure.landing(10, 10, true, 3), new int[] {10, 7}), "bottom step, north");
         check(java.util.Arrays.equals(ZombieExposure.landing(10, 10, false, 2), new int[] {8, 10}), "middle step, west");
+        // devVisCount (C-237): a repeat is the same (tile, level, player) twice in one frame; a new frame starts over
+        long saved = FrameClock.frameStartNs;
+        ZombieExposure.visLookups = ZombieExposure.visRepeats = 0;
+        FrameClock.frameStartNs = 5;
+        ZombieExposure.tally(3, 4, 0, 0);
+        ZombieExposure.tally(3, 4, 0, 0);
+        ZombieExposure.tally(3, 5, 0, 0);
+        check(ZombieExposure.visLookups == 3 && ZombieExposure.visRepeats == 1, "same tile twice in a frame is one repeat");
+        FrameClock.frameStartNs = 6;
+        ZombieExposure.tally(3, 4, 0, 0);
+        ZombieExposure.tally(3, 4, 1, 0);
+        check(ZombieExposure.visRepeats == 1, "a new frame and another level are no repeats");
+        FrameClock.frameStartNs = saved;
+        ZombieExposure.visLookups = ZombieExposure.visRepeats = 0;
     }
 
     private interface Wall { boolean at(int x, int y, int nx, int ny); }

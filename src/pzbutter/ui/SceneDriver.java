@@ -372,6 +372,7 @@ public final class SceneDriver {
                 DevMarks.write(f, DevMarks.line("scene.end", nowMs, null));
                 FastTransform.report("fast at scene end: ");
                 try { DrawRecorder.report(); } catch (Throwable t) { guard.fail(t); }
+                DeliveryPatches.reportInputLatch();   // never throws (C-030, R-196)
                 HordeBatch.report();   // never throws; the harness quits at scene end, before the world-exit report (C-184)
                 scheduleQuit(nowMs);
                 fireQuitIfNeeded(nowMs);

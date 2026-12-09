@@ -221,6 +221,17 @@ public final class DevPatches {
 
     /** devRunCount (C-216): state-run breaks of the SpriteRenderer by reason; "tex mergeable" = a different Texture object on the same GL texture. */
     static long runCalls, runBreaks, runTexBreaks, runTexMergeable, nextRunLogNs;
+
+    /** devRunCount by draw layer (C-238): the outermost layer method on the stack names the layer; 0 = anything else (UI, shadows, models). */
+    static final String[] LAYERS = {"other", "floor", "minusFloor", "items", "corpses", "blood", "translucent", "moving"};
+    static int layer;
+    static final long[] layCalls = new long[8], layBreaks = new long[8], layTexBreaks = new long[8], layMergeable = new long[8];
+
+    public static int layerIn(int l) {
+        try { return layer == 0 && probe("devRunCount") ? (layer = l) : -1; } catch (Throwable t) { return -1; }
+    }
+
+    public static void layerOut(int token) { if (token > 0) layer = 0; }
     static java.lang.invoke.VarHandle curTex0;
     static boolean curTex0Tried;
 
@@ -228,20 +239,30 @@ public final class DevPatches {
         try {
             if (!probe("devRunCount")) return;
             runCalls++;
+            int l = layer;
+            layCalls[l]++;
             if (broke) {
                 runBreaks++;
+                layBreaks[l]++;
                 if (!curTex0Tried) { curTex0Tried = true; curTex0 = Game.field(self.getClass(), "currentTexture0", zombie.core.textures.Texture.class); }
                 var cur = curTex0 == null ? null : (zombie.core.textures.Texture) curTex0.get(self);
                 if (cur != t0) {
                     runTexBreaks++;
-                    if (cur != null && t0 != null && cur.getTextureId() != null && cur.getTextureId() == t0.getTextureId()) runTexMergeable++;
+                    layTexBreaks[l]++;
+                    if (cur != null && t0 != null && cur.getTextureId() != null && cur.getTextureId() == t0.getTextureId()) { runTexMergeable++; layMergeable[l]++; }
                 }
             }
             long now = System.nanoTime();
             if (now < nextRunLogNs) return;
             if (nextRunLogNs != 0) Log.say("devRunCount: " + runCalls + " quads, " + runBreaks + " state runs, " + runTexBreaks + " of them from a changed texture object, " + runTexMergeable + " of those on the same GL texture (mergeable), in the last minute");
+            if (nextRunLogNs != 0) {
+                var sb = new StringBuilder("devRunCount by layer (quads/state runs/changed-texture runs/mergeable):");
+                for (int i = 0; i < LAYERS.length; i++) sb.append(' ').append(LAYERS[i]).append(' ').append(layCalls[i]).append('/').append(layBreaks[i]).append('/').append(layTexBreaks[i]).append('/').append(layMergeable[i]);
+                Log.say(sb.toString());
+            }
             nextRunLogNs = now + 60_000_000_000L;
             runCalls = runBreaks = runTexBreaks = runTexMergeable = 0;
+            java.util.Arrays.fill(layCalls, 0); java.util.Arrays.fill(layBreaks, 0); java.util.Arrays.fill(layTexBreaks, 0); java.util.Arrays.fill(layMergeable, 0);
         } catch (Throwable t) { /* never throws */ }
     }
 
@@ -251,5 +272,85 @@ public final class DevPatches {
         @me.zed_0xff.zombie_buddy.Patch.OnExit(suppress = Throwable.class)
         public static void exit(@me.zed_0xff.zombie_buddy.Patch.This Object self, @me.zed_0xff.zombie_buddy.Patch.Argument(3) zombie.core.textures.Texture t0,
                                 @me.zed_0xff.zombie_buddy.Patch.Return boolean broke) { runChecked(self, t0, broke); }
+    }
+
+    @me.zed_0xff.zombie_buddy.Patch(className = "zombie.iso.fboRenderChunk.FBORenderCell", methodName = "renderFloor")
+    @Uses({"devRunCount"})
+    public static class LayerFloor {
+        @me.zed_0xff.zombie_buddy.Patch.OnEnter
+        public static void enter(@me.zed_0xff.zombie_buddy.Patch.Local("l") int l) { l = DevPatches.layerIn(1); }
+
+        @me.zed_0xff.zombie_buddy.Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
+        public static void exit(@me.zed_0xff.zombie_buddy.Patch.Local("l") int l) { DevPatches.layerOut(l); }
+    }
+
+    @me.zed_0xff.zombie_buddy.Patch(className = "zombie.iso.fboRenderChunk.FBORenderCell", methodName = "renderMinusFloor")
+    @Uses({"devRunCount"})
+    public static class LayerMinusFloor {
+        @me.zed_0xff.zombie_buddy.Patch.OnEnter
+        public static void enter(@me.zed_0xff.zombie_buddy.Patch.Local("l") int l) { l = DevPatches.layerIn(2); }
+
+        @me.zed_0xff.zombie_buddy.Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
+        public static void exit(@me.zed_0xff.zombie_buddy.Patch.Local("l") int l) { DevPatches.layerOut(l); }
+    }
+
+    @me.zed_0xff.zombie_buddy.Patch(className = "zombie.iso.fboRenderChunk.FBORenderCell", methodName = "renderWorldInventoryObjects")
+    @Uses({"devRunCount"})
+    public static class LayerItems {
+        @me.zed_0xff.zombie_buddy.Patch.OnEnter
+        public static void enter(@me.zed_0xff.zombie_buddy.Patch.Local("l") int l) { l = DevPatches.layerIn(3); }
+
+        @me.zed_0xff.zombie_buddy.Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
+        public static void exit(@me.zed_0xff.zombie_buddy.Patch.Local("l") int l) { DevPatches.layerOut(l); }
+    }
+
+    @me.zed_0xff.zombie_buddy.Patch(className = "zombie.iso.fboRenderChunk.FBORenderCell", methodName = "renderCorpses")
+    @Uses({"devRunCount"})
+    public static class LayerCorpses {
+        @me.zed_0xff.zombie_buddy.Patch.OnEnter
+        public static void enter(@me.zed_0xff.zombie_buddy.Patch.Local("l") int l) { l = DevPatches.layerIn(4); }
+
+        @me.zed_0xff.zombie_buddy.Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
+        public static void exit(@me.zed_0xff.zombie_buddy.Patch.Local("l") int l) { DevPatches.layerOut(l); }
+    }
+
+    @me.zed_0xff.zombie_buddy.Patch(className = "zombie.iso.fboRenderChunk.FBORenderCell", methodName = "renderOneLevel_Blood")
+    @Uses({"devRunCount"})
+    public static class LayerBlood {
+        @me.zed_0xff.zombie_buddy.Patch.OnEnter
+        public static void enter(@me.zed_0xff.zombie_buddy.Patch.Local("l") int l) { l = DevPatches.layerIn(5); }
+
+        @me.zed_0xff.zombie_buddy.Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
+        public static void exit(@me.zed_0xff.zombie_buddy.Patch.Local("l") int l) { DevPatches.layerOut(l); }
+    }
+
+    @me.zed_0xff.zombie_buddy.Patch(className = "zombie.iso.fboRenderChunk.FBORenderCell", methodName = "renderTranslucentObjects")
+    @Uses({"devRunCount"})
+    public static class LayerTranslucent {
+        @me.zed_0xff.zombie_buddy.Patch.OnEnter
+        public static void enter(@me.zed_0xff.zombie_buddy.Patch.Local("l") int l) { l = DevPatches.layerIn(6); }
+
+        @me.zed_0xff.zombie_buddy.Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
+        public static void exit(@me.zed_0xff.zombie_buddy.Patch.Local("l") int l) { DevPatches.layerOut(l); }
+    }
+
+    @me.zed_0xff.zombie_buddy.Patch(className = "zombie.iso.fboRenderChunk.FBORenderCell", methodName = "renderTranslucentFloorObjects")
+    @Uses({"devRunCount"})
+    public static class LayerTranslucentFloor {
+        @me.zed_0xff.zombie_buddy.Patch.OnEnter
+        public static void enter(@me.zed_0xff.zombie_buddy.Patch.Local("l") int l) { l = DevPatches.layerIn(6); }
+
+        @me.zed_0xff.zombie_buddy.Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
+        public static void exit(@me.zed_0xff.zombie_buddy.Patch.Local("l") int l) { DevPatches.layerOut(l); }
+    }
+
+    @me.zed_0xff.zombie_buddy.Patch(className = "zombie.iso.fboRenderChunk.FBORenderCell", methodName = "renderMovingObjects")
+    @Uses({"devRunCount"})
+    public static class LayerMoving {
+        @me.zed_0xff.zombie_buddy.Patch.OnEnter
+        public static void enter(@me.zed_0xff.zombie_buddy.Patch.Local("l") int l) { l = DevPatches.layerIn(7); }
+
+        @me.zed_0xff.zombie_buddy.Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
+        public static void exit(@me.zed_0xff.zombie_buddy.Patch.Local("l") int l) { DevPatches.layerOut(l); }
     }
 }

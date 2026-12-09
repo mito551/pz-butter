@@ -129,10 +129,16 @@ final class InputLatch {
 
     /** Game thread only: what the waits cost (the C-030 measurement). */
     static long waits, servedN, timedOut, leftBusy, waitNs;
+    private static boolean reportedEmpty;
 
     /** World exit, game thread: one log line, then the counters restart. */
     static void report() {
-        if (waits == 0) return;
+        if (waits == 0) {   // a run that ends at scene end (the harness quits before the world-exit report) still gets its answer (R-196)
+            if (reportedEmpty || !pzbutter.Settings.flag("inputLatch")) return;
+            reportedEmpty = true;
+            Log.say("inputLatch: 0 waits");
+            return;
+        }
         Log.say("inputLatch: " + waits + " waits, " + servedN + " served, " + leftBusy + " ended by the render thread drawing, " + timedOut
             + " timed out, mean " + (waitNs / waits / 1000) + " us, total " + (waitNs / 1_000_000) + " ms, parks " + parks + ", spin " + (spinNs / 1000) + " us");
         waits = servedN = timedOut = leftBusy = waitNs = parks = 0;

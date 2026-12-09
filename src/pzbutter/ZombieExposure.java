@@ -95,7 +95,7 @@ public final class ZombieExposure {
     private static Boolean visOn;
     private static final int VIS_SLOTS = 4096;
     private static final long[] visKeys = new long[VIS_SLOTS], visFrames = new long[VIS_SLOTS];
-    private static long visLookups, visRepeats, visCalls, visNextLogNs;
+    static long visLookups, visRepeats, visCalls, visNextLogNs;
 
     private static boolean visCount() {
         Boolean b = visOn;
@@ -104,7 +104,7 @@ public final class ZombieExposure {
     }
 
     /** One neighbour lookup: a repeat when the same (tile, level, player) was already looked up this frame (slots collide, so repeats are a lower bound). */
-    private static void tally(int x, int y, int z, int player) {
+    static void tally(int x, int y, int z, int player) {
         try {
             long key = ((((long) x << 20) ^ y) << 8 | (z & 7) << 2 | (player & 3)) + 1;
             int slot = (int) ((key * 0x9E3779B97F4A7C15L) >>> 52);

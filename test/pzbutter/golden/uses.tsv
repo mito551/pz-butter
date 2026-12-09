@@ -541,3 +541,11 @@ ShaderBinaryPatches.Link	shaderBinaryCache
 ShaderBinaryPatches.DeleteShader	shaderBinaryCache
 ShaderBinaryPatches.DeleteProgram	shaderBinaryCache
 DevPatches.RunCount	devRunCount
+DevPatches.LayerFloor	devRunCount
+DevPatches.LayerMinusFloor	devRunCount
+DevPatches.LayerItems	devRunCount
+DevPatches.LayerCorpses	devRunCount
+DevPatches.LayerBlood	devRunCount
+DevPatches.LayerTranslucent	devRunCount
+DevPatches.LayerTranslucentFloor	devRunCount
+DevPatches.LayerMoving	devRunCount
