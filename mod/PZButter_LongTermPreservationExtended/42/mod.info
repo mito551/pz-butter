@@ -2,5 +2,5 @@ name=Butter Smooth for Long Term Preservation Extended
 id=PZButter_LongTermPreservationExtended
 versionMin=42.21
 require=\ZombieBuddy,\LongTermPreservationExtended
-description=Load-after patch for Long Term Preservation Extended: one walk of the distribution tables instead of ten (LTPE-1), identical inserted entries and weights.
+description=Load-after patch for Long Term Preservation Extended: one walk of the distribution tables instead of ten (LTPE-1), identical inserted entries and weights; also overrides SeedDistribution_Tea.lua and SeedDistribution_Oat.lua the same way (LTPE-2), which 42.20 upstream moved out from under the old override file.
 loadModAfter=LongTermPreservationExtended

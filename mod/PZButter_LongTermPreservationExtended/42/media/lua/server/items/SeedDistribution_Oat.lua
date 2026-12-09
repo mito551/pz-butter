@@ -2,12 +2,12 @@ require "Items/SuburbsDistributions"
 require "Items/ProceduralDistributions"
 require "Items/Distributions"
 
--- PZ Butter fix, LTPE-1: same inserted entries and weights as the original, but the ten per-source
+-- PZ Butter fix, LTPE-2: same inserted entries and weights as the original SeedDistribution_Oat.lua, but its ten per-source
 -- recursive walks are collapsed into three (one per root), each mirroring every source->target
 -- pair it handles in a single traversal of that root. A table's path is joined only when a
--- line is logged for it. Derived from LTPESeedPacketLoot.lua;
+-- line is logged for it. Derived from SeedDistribution_Oat.lua (42.20);
 -- if that file changes, this override must be re-checked against the new version.
-local LOG_PREFIX = "[LTP Extended][Seed Loot] "
+local LOG_PREFIX = "[LTP Extended][Oat Loot] "
 
 local OAT_SEED_PACKET = "LTPE.OatBagSeed"
 local OAT_SEED = "LTPE.OatSeed"
