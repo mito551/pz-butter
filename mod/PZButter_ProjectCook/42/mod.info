@@ -1,0 +1,6 @@
+name=Butter Smooth for Project Cook
+id=PZButter_ProjectCook
+versionMin=42.21
+require=\Project_Cook
+description=Load-after patch for Project Cook. The sidebar crafting flyout's texture width and the two Cooking_Off/Cooking_On texture lookups are memoized (the vanilla sidebar size option is still read every frame, so option changes apply immediately); the popup geometry setters keep running so the flyout still tracks the button.
+loadModAfter=Project_Cook
