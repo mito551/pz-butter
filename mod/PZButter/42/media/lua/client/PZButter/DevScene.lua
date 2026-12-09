@@ -12,6 +12,19 @@ function PZButterDevViewpoint()
     print("[PZButter] devViewpoint: first person asked")
 end
 
+-- devWounds scenes (R-234): XEG's mini health window ("bhs") must be open for its draw to be measured; log its state, open it if absent.
+function PZButterDevXegWindow()
+    local MH = XEG and XEG.MiniHealth
+    local L = XEG and XEG.Layout
+    if not (MH and L) then
+        print("[PZButter] devScene: bhs not loaded (XEG absent)")
+        return
+    end
+    local shown = MH.isShown()
+    if not shown and L.show then pcall(L.show, "bhs"); shown = MH.isShown() end
+    print("[PZButter] devScene: bhs visible=" .. tostring(shown))
+end
+
 local STATS = { "HUNGER", "THIRST", "FATIGUE", "ENDURANCE", "STRESS", "PANIC", "BOREDOM", "UNHAPPINESS", "WETNESS", "SICKNESS" }
 
 -- One step of devStates: half the stats high, half low, swapped on the next step, so moodles keep appearing and leaving.

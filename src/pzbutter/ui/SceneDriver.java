@@ -298,7 +298,7 @@ public final class SceneDriver {
         String tp = SceneWeather.applyTeleport(Settings.text("devTeleport"), SceneWeather.weather);
         if (!tp.isEmpty()) Log.say("devScene: " + tp);
         String wd = SceneWeather.applyWounds(Settings.text("devWounds"), SceneWeather.weather);
-        if (!wd.isEmpty()) Log.say("devScene: " + wd);
+        if (!wd.isEmpty()) { Log.say("devScene: " + wd); try { lua("PZButterDevXegWindow"); } catch (Throwable x) { Log.say("devScene: bhs check " + x); } }
     }
 
     public static void tick(long nowMs) {
