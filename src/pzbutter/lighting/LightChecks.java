@@ -14,7 +14,7 @@ import zombie.iso.fboRenderChunk.FBORenderChunk;
 import zombie.iso.fboRenderChunk.FBORenderLevels;
 
 /**
- * Plan 5a lighting checks (Task 1): occlusionSkipLightingOnly, lightInfoOncePerFrame, lightSwitchCheckFrames and
+ * Plan 5a lighting checks (Task 1): occlusionSkipLightingOnly, lightInfoOncePerFrame, lightSwitchCheckMs and
  * lightingFps. The pure cores are tested in WorldTest; the holders in WorldPatches call them.
  */
 final class LightChecks {
@@ -24,7 +24,7 @@ final class LightChecks {
     static final long NON_LIGHT = ~FBORenderChunk.DIRTY_LIGHTING;
 
     static final class Cfg {
-        static final int SWITCH_TTL = Settings.num("lightSwitchCheckFrames"), LIGHTING_FPS = Settings.num("lightingFps");
+        static final int SWITCH_MS = Settings.num("lightSwitchCheckMs"), LIGHTING_FPS = Settings.num("lightingFps");
     }
 
     // private game members, read through handles (null when a member is missing: stock runs)
@@ -34,7 +34,7 @@ final class LightChecks {
     static void init() {
         WorldPatches.occlusionGuard.arm();
         WorldPatches.infoGuard.arm();
-        WorldPatches.switchGuard.on = Settings.enabled && Settings.num("lightSwitchCheckFrames") > 0;
+        WorldPatches.switchGuard.on = Settings.enabled && Settings.num("lightSwitchCheckMs") > 0;
         WorldPatches.fpsGuard.on = Settings.enabled && Settings.num("lightingFps") > 0;
         LightQueue.init();
         LightRead.guard.arm();
@@ -135,7 +135,7 @@ final class LightChecks {
         if (stampClean(tick, counter)) updateTick.set(jni, counter);
     }
 
-    // lightSwitchCheckFrames: the answer per switch, with the frame it was asked on. Weak keys; identity (IsoObject
+    // lightSwitchCheckMs: the answer per switch, with the real time (ms at frame start) it was asked at. Weak keys; identity (IsoObject
     // does not override equals).
     private static final WeakHashMap<Object, long[]> switches = new WeakHashMap<>();
 
@@ -152,7 +152,7 @@ final class LightChecks {
         return elec;
     }
 
-    /** The stored answer when it is younger than ttl frames, else null (ask again). */
+    /** The stored answer when it is younger than ttl (same unit as now: milliseconds in the game), else null (ask again). */
     static Boolean switchMemo(Object sw, long frame, int ttl) {
         var h = elec();
         if (h == null || !(sw instanceof zombie.iso.objects.IsoLightSwitch s)) return mapMemo(sw, frame, ttl);

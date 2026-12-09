@@ -24,7 +24,7 @@ gpuMaxFrames 0 8
 gridStackInterval 0 600
 hotsaveFlagIntervalSec 0 600
 hotsaveIntervalSec 0 600
-lightSwitchCheckFrames 0 120
+lightSwitchCheckMs 0 2000
 lightingBudget 0 1000
 lightingFps 0 120
 lightingGlobalDeltaPct 0 100

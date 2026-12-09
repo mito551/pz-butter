@@ -78,7 +78,7 @@ final class FastTransform implements ClassFileTransformer {
             byte[] out = null;
             if (className.equals(ECS) && Settings.flag("ecsLookupFast")) { key = "ecsLookupFast"; out = ecs(bytes, l); }
             else if (className.equals(PLAYER) && Settings.flag("sleepCheckMemo")) { key = "sleepCheckMemo"; out = sleep(bytes, l); }
-            else if (className.equals(SWITCH) && addsSwitchField(redefining) && Settings.num("lightSwitchCheckFrames") > 0) { key = "lightSwitchCheckFrames"; out = lightSwitch(bytes, l); }
+            else if (className.equals(SWITCH) && addsSwitchField(redefining) && Settings.num("lightSwitchCheckMs") > 0) { key = "lightSwitchCheckMs"; out = lightSwitch(bytes, l); }
             else if (className.equals(ANIM) && addsAnimField(redefining) && Settings.flag("animBonesParallel")) { key = "animBonesParallel"; out = anim(bytes, l); }
             else if (className.equals(PROFILER) && Settings.flag("profilerThreadMemo")) { key = "profilerThreadMemo"; out = profiler(bytes, l); }
             else if (className.equals(PUDDLE) && Settings.flag("puddleDepthFast")) { key = "puddleDepthFast"; out = puddle(bytes, l); }
@@ -146,9 +146,9 @@ final class FastTransform implements ClassFileTransformer {
     static Runnable install(java.lang.instrument.Instrumentation inst, Set<String> loaded) {
         boolean any = false;
         for (String[] t : TARGETS) { boolean on = Settings.flag(t[0]); status.put(t[0], on ? "waiting" : "off"); any |= on; }
-        boolean sw = Settings.num("lightSwitchCheckFrames") > 0;
-        status.put("lightSwitchCheckFrames", sw ? "waiting" : "off");
-        if (sw && loaded.contains(SWITCH.replace('/', '.'))) { status.put("lightSwitchCheckFrames", "failed: loaded before premain"); sw = false; }   // a field can only be added at first definition
+        boolean sw = Settings.num("lightSwitchCheckMs") > 0;
+        status.put("lightSwitchCheckMs", sw ? "waiting" : "off");
+        if (sw && loaded.contains(SWITCH.replace('/', '.'))) { status.put("lightSwitchCheckMs", "failed: loaded before premain"); sw = false; }   // a field can only be added at first definition
         boolean animOn = Settings.flag("animBonesParallel");
         status.put("animBonesParallel", animOn ? "waiting" : "off");
         if (animOn && loaded.contains(ANIM.replace('/', '.'))) { status.put("animBonesParallel", "failed: loaded before premain"); animOn = false; }   // a field can only be added at first definition
@@ -156,7 +156,7 @@ final class FastTransform implements ClassFileTransformer {
         if (!(any || sw || animOn) || inst == null) return () -> {};
         var woven = WovenJar.wrap(new FastTransform(), FastTransform::armsOn);
         try { inst.addTransformer(woven, true); }
-        catch (Throwable t) { for (String[] k : TARGETS) if (Settings.flag(k[0])) status.put(k[0], "failed: " + t); if (sw) status.put("lightSwitchCheckFrames", "failed: " + t); if (animOn) status.put("animBonesParallel", "failed: " + t); return () -> {}; }
+        catch (Throwable t) { for (String[] k : TARGETS) if (Settings.flag(k[0])) status.put(k[0], "failed: " + t); if (sw) status.put("lightSwitchCheckMs", "failed: " + t); if (animOn) status.put("animBonesParallel", "failed: " + t); return () -> {}; }
         return () -> finish(inst, loaded, woven);
     }
 

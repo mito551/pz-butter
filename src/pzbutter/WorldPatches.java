@@ -15,7 +15,7 @@ public final class WorldPatches {
 
     static final Guard occlusionGuard = new Guard("occlusionSkipLightingOnly");
     static final Guard infoGuard = new Guard("lightInfoOncePerFrame");
-    static final Guard switchGuard = new Guard("lightSwitchCheckFrames");
+    static final Guard switchGuard = new Guard("lightSwitchCheckMs");
     static final Guard fpsGuard = new Guard("lightingFps");
     static final Guard gridGuard = new Guard("gridStackInterval");
     static final Guard roofGuard = new Guard("roofHideDebounceFrames");
@@ -50,14 +50,14 @@ public final class WorldPatches {
     /** IsoLightSwitch.hasElectricityAround entry: a fresh stored answer, or null (stock runs). */
     public static Boolean onSwitchEnter(Object sw) {
         if (!switchGuard.on || !FrameClock.on) return null;
-        try { return LightChecks.switchMemo(sw, FrameClock.frameNo, LightChecks.Cfg.SWITCH_TTL); }
+        try { return LightChecks.switchMemo(sw, FrameClock.frameStartNs / 1_000_000L, LightChecks.Cfg.SWITCH_MS); }
         catch (Throwable t) { switchGuard.fail(t); return null; }
     }
 
     /** IsoLightSwitch.hasElectricityAround exit on a miss: stores the answer the stock body computed. */
     public static void onSwitchExit(Object sw, boolean answer) {
         if (!switchGuard.on || !FrameClock.on) return;
-        try { LightChecks.switchStore(sw, FrameClock.frameNo, answer); }
+        try { LightChecks.switchStore(sw, FrameClock.frameStartNs / 1_000_000L, answer); }
         catch (Throwable t) { switchGuard.fail(t); }
     }
 

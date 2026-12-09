@@ -1,6 +1,6 @@
 package pzbutter;
 
-/** Plan 5a world checks (Task 1: occlusionSkipLightingOnly, lightInfoOncePerFrame, lightSwitchCheckFrames, lightingFps). Run from SelfTest.main. */
+/** Plan 5a world checks (Task 1: occlusionSkipLightingOnly, lightInfoOncePerFrame, lightSwitchCheckMs, lightingFps). Run from SelfTest.main. */
 final class WorldTest {
     private WorldTest() {}
 
@@ -371,7 +371,7 @@ final class WorldTest {
         assert LightChecks.applyFps(60) && LightChecks.applyFps(1) && !LightChecks.applyFps(0);
     }
 
-    // an answer is reused for fewer than ttl frames, then asked again; an unknown switch always misses
+    // an answer is reused for fewer than ttl (ms in the game), then asked again; an unknown switch always misses
     static void switchMemoExpires() {
         LightChecks.resetForTest();
         Object sw = new Object();
@@ -388,7 +388,7 @@ final class WorldTest {
                                       "rainSplashesFast", "rainTiles", "weatherMaskIdleSkip", "puddleEarlyZ", "fogEarlyZ"})
             assert !Settings.flag(k) : k;
         assert Settings.flag("cutawayFast");    // on since defaultsRev 3
-        for (String k : new String[] {"lightSwitchCheckFrames", "lightingFps", "gridStackInterval", "roofHideDebounceFrames", "cutawayRadius"})
+        for (String k : new String[] {"lightSwitchCheckMs", "lightingFps", "gridStackInterval", "roofHideDebounceFrames", "cutawayRadius"})
             assert Settings.num(k) == 0 : k;
     }
 
