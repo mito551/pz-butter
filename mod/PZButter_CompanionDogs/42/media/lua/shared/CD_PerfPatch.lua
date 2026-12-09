@@ -22,6 +22,11 @@
 ]]
 
 local cfg = rawget(_G, "CD_PerfPatchConfig") or {}
+-- dev: the marker file Zomboid/Lua/PZButter_cdtiming.on sets cfg.timing (CD-7 handler timing) without editing the config, so a test run can switch it on
+do
+    local okT, tm = pcall(getFileReader, "PZButter_cdtiming.on", false)
+    if okT and tm then pcall(function() tm:close() end) cfg.timing = true end
+end
 local PIN_PERF_OFF   = cfg.pinPerfOff ~= false
 
 pcall(require, "CompanionDogs/Perf")
