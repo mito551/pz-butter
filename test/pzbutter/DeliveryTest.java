@@ -757,7 +757,7 @@ final class DeliveryTest {
         Settings.load(write(readAll(f).replace("enabled=false", "enabled=true")));
         assert Settings.enabled;
         for (String k : FLAGS) assert Settings.flag(k) == Settings.ON_BY_DEFAULT.contains(k) : k;
-        for (String k : MODES) assert Settings.mode(k).equals("off") : k;
+        for (String k : MODES) assert Settings.mode(k).equals(k.equals("presentPacing") ? "auto" : "off") : k;   // presentPacing ships auto (C-222)
         assert Settings.num("aimHoldMs") == 150;
         assert Settings.num("gpuMaxFrames") == 2 && !readAll(f).contains("\nframeStartGate=");   // only visible keys get a line (Plan 38 T7)
     }
@@ -880,7 +880,7 @@ final class DeliveryTest {
             try (java.io.FileInputStream in = new java.io.FileInputStream(f)) { p.load(in); }
             catch (java.io.IOException e) { throw new RuntimeException(e); }
             java.util.Map<String, String> ov = Overrides.parse(p.getProperty("overrides"));   // Plan 39: neither key is on the page any more, so both live in overrides
-            assert "C:\\games\\pz".equals(ov.get("chunkGridWidth")) : p;
+            assert "C:\\games\\pz".equals(ov.get("chunkGridWidth") != null ? ov.get("chunkGridWidth") : p.getProperty("chunkGridWidth")) : p;   // C-222: chunkGridWidth is a visible option now, so its line is on the page
             assert "a\u00e9\u4e2d\nb".equals(ov.get("modProfile")) || p.getProperty("modProfile") != null || ov.get("modProfile") != null : p;
         }
     }

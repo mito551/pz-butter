@@ -239,7 +239,7 @@ final class ModCompat {
         Set<String> lines = new LinkedHashSet<>();
         Set<String> keys = new TreeSet<>();
         for (String[] c : conflicts(ours, theirs)) {
-            String[] held = KEYS.get(c[0]);
+            String[] held = HolderParts.of(c[0], KEYS.get(c[0]));
             if (held == null) held = new String[0];
             String who = c[3].equals("ours") ? "PZ Butter replaces" : c[3].equals("theirs") ? "the other mod replaces" : "both replace";
             lines.add(Log.PREFIX + "modCompat: " + c[2] + " patches " + c[1] + " (" + who + " the game method); PZ Butter " + c[0] + ": "

@@ -212,8 +212,11 @@ final class ChunkTest {
     static void zoomKeyDefaults() {
         Settings.load(SelfTest.write("enabled=true\n"));
         ZoomEase.init();
-        assert !ChunkPatches.zoomGuard.on && ZoomEase.ms == 0;
+        assert ChunkPatches.zoomGuard.on && ZoomEase.ms == 150;   // ships on, 150 ms (C-222)
         assert java.util.Arrays.equals(ZoomEase.curve, new float[] {0.25f, 0.1f, 0.25f, 1.0f});
+        Settings.load(SelfTest.write("enabled=true\nzoomEaseMs=0\n"));
+        ZoomEase.init();
+        assert !ChunkPatches.zoomGuard.on && ZoomEase.ms == 0 : "0 = the game's fixed step";
         Settings.load(SelfTest.write("enabled=true\nzoomEaseMs=300\nzoomEase=0,0,1,1\n"));
         ZoomEase.init();
         assert ZoomEase.ms == 300 && java.util.Arrays.equals(ZoomEase.curve, new float[] {0f, 0f, 1f, 1f});
@@ -278,8 +281,9 @@ final class ChunkTest {
             assert !Settings.flag(k) : k;
         for (String k : new String[] {"driveTreeCutaway", "glassTilesPerFrame", "translucentLightsPerFrame"})
             assert Settings.flag(k) : k;
-        for (String k : new String[] {"treeBakeMaxChunksPerSec", "bakeMipLevels", "zoomEaseMs"})
+        for (String k : new String[] {"treeBakeMaxChunksPerSec", "bakeMipLevels"})
             assert Settings.num(k) == 0 : k;
+        assert Settings.num("zoomEaseMs") == 150 : "zoomEaseMs ships 150 (C-222)";
         ChunkTrees.init();
         assert ChunkPatches.treeBakeGuard.on == false && ChunkPatches.driveCutGuard.on == false;
         Settings.load(SelfTest.write("enabled=true\ndriveTreeCutaway=false\ntreesInChunkTexture=true\n"));

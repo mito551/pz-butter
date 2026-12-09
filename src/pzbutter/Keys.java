@@ -83,18 +83,18 @@ memory SYSTEM TRADEOFF
 server SERVER TRADEOFF
 frameLog DIAG DIAG
 limiterSleep FRAME SPEEDUP unit=present role=part
-lowerCpuMode FRAME TRADEOFF 0 4 unit=present role=param
+lowerCpuMode FRAME TRADEOFF 0 4 stock=0 unit=present role=option
 renderIdleWait FRAME SPEEDUP unit=present role=part
-presentPacing FRAME TRADEOFF unit=present role=param
-vrr FRAME TRADEOFF unit=present role=param
+presentPacing FRAME TRADEOFF stock=off unit=present role=option
+vrr FRAME TRADEOFF needs=present role=component
 vrrCap FRAME TRADEOFF needs=vrr unit=present role=option
-borderlessFullscreen FRAME TRADEOFF unit=present role=param
+borderlessFullscreen FRAME TRADEOFF needs=present role=component
 vsyncAdaptive FRAME TRADEOFF unit=present role=option
 gpuWaitAfterSwap FRAME SPEEDUP needs=gpuMaxFrames unit=present role=part
 gpuMaxFrames FRAME SPEEDUP 0 8 stock=0 unit=present role=param
 reflexSleep FRAME TRADEOFF unit=present role=option
 reflexBoost FRAME TRADEOFF unit=present role=option
-reflexCapFps FRAME TRADEOFF 0 1000 unit=present role=param
+reflexCapFps FRAME TRADEOFF 0 1000 unit=present role=option
 vblankLock FRAME TRADEOFF unit=present role=option
 luaBudget LUA TRADEOFF
 zombieStride ENTITIES TRADEOFF needs=luaBudget unit=luabudget role=option
@@ -162,7 +162,7 @@ textWidthCache UI SPEEDUP unit=ui role=part
 mapStreetMemo UI SPEEDUP unit=ui role=part
 mapStreetCache UI SPEEDUP unit=ui role=part
 mapVisitedFast UI SPEEDUP unit=ui role=part
-soundTickHz SOUND TRADEOFF 0 240 unit=sound role=param
+soundTickHz SOUND TRADEOFF 0 240 stock=0 unit=sound role=option
 emitterIdleSkip SOUND SPEEDUP unit=sound role=part
 emitterLazyPosition SOUND SPEEDUP needs=emitterIdleSkip unit=sound role=part
 worldSoundCleanupFast SOUND SPEEDUP unit=sound role=part
@@ -178,14 +178,14 @@ audioLimiterCeilingDb SOUND TRADEOFF -12 0 needs=audioLimiter unit=sound role=pa
 audioLimiterStereoFold SOUND SPEEDUP unit=sound role=part
 occlusionSkipLightingOnly RENDER SPEEDUP unit=lighting role=part
 lightInfoOncePerFrame RENDER SPEEDUP unit=lighting role=part
-lightSwitchCheckFrames RENDER TRADEOFF 0 120 unit=lighting role=param
-lightingFps RENDER TRADEOFF 0 120 unit=lighting role=param
-gridStackInterval RENDER TRADEOFF 0 600 unit=cutaway role=param
-roofHideDebounceFrames RENDER TRADEOFF 0 600 unit=cutaway role=param
+lightSwitchCheckFrames RENDER TRADEOFF 0 120 stock=0 unit=lighting role=option
+lightingFps RENDER TRADEOFF 0 120 stock=0 unit=lighting role=option
+gridStackInterval RENDER TRADEOFF 0 600 stock=0 unit=cutaway role=option
+roofHideDebounceFrames RENDER TRADEOFF 0 600 stock=0 unit=cutaway role=option
 roofHideSpatial RENDER SPEEDUP needs=roofHideDebounceFrames unit=cutaway role=part
 cutawayInvalidateChanged RENDER SPEEDUP unit=cutaway role=part
 cutawayVisitPrefilter RENDER SPEEDUP unit=cutaway role=part
-cutawayRadius RENDER TRADEOFF 0 64 unit=cutaway role=param
+cutawayRadius RENDER TRADEOFF 0 64 stock=0 unit=cutaway role=option
 cutawayFast RENDER SPEEDUP unit=cutaway role=part
 rainSplashesFast RENDER TRADEOFF unit=weather role=part
 rainTiles RENDER SPEEDUP unit=weather role=part
@@ -202,8 +202,8 @@ glassTilesPerFrame RENDER TRADEOFF needs=translucentTilesInChunkTexture unit=bak
 translucentCharacterGate RENDER TRADEOFF needs=translucentTilesInChunkTexture unit=bakes role=option
 translucentLightsPerFrame RENDER SPEEDUP needs=translucentTilesInChunkTexture unit=bakes role=part
 bloodFadeFix RENDER TRADEOFF unit=fixes role=fix
-bakeMipLevels RENDER TRADEOFF 0 12 unit=bakes role=param
-zoomEaseMs FRAME TRADEOFF 0 2000 unit=present role=param
+bakeMipLevels RENDER TRADEOFF 0 12 stock=0 unit=bakes role=option
+zoomEaseMs FRAME TRADEOFF 0 2000 stock=0 unit=present role=option
 zoomEase FRAME SPEEDUP needs=zoomEaseMs unit=present role=param
 bakeScheduler RENDER TRADEOFF unit=bakes role=option
 bakeFrameBudget RENDER TRADEOFF 1 256 needs=bakeScheduler unit=bakes role=param
@@ -226,10 +226,10 @@ lightingGlobalDeltaPct RENDER SPEEDUP 0 100 needs=bakeScheduler unit=lighting ro
 bloodRebakeCoalesceMs RENDER TRADEOFF 0 10000 needs=bakeScheduler unit=bakes role=param
 zeroFacingFix ENTITIES SPEEDUP unit=fixes role=fix
 zombieSight ENTITIES TRADEOFF unit=fixes role=fix
-numberZombiesBlended ENTITIES TRADEOFF 0 64 unit=characters role=param
-zombieLodFixed3d ENTITIES TRADEOFF 0 510 unit=characters role=param
-zombieModelAddBudgetUs ENTITIES TRADEOFF 0 100000 unit=characters role=param
-zombieSimLodTiles ENTITIES TRADEOFF 0 200 unit=entity role=param
+numberZombiesBlended ENTITIES TRADEOFF 0 64 stock=0 unit=characters role=option
+zombieLodFixed3d ENTITIES TRADEOFF 0 510 stock=0 unit=characters role=option
+zombieModelAddBudgetUs ENTITIES TRADEOFF 0 100000 stock=0 unit=characters role=option
+zombieSimLodTiles ENTITIES TRADEOFF 0 200 stock=0 unit=entity role=option
 zombieSimLodSteps ENTITIES TRADEOFF 1 3 needs=zombieSimLodTiles unit=entity role=param
 playerLosFast ENTITIES SPEEDUP unit=visibility role=part
 zombieCullSortFast ENTITIES SPEEDUP unit=characters role=part
@@ -370,7 +370,7 @@ squareDeferTiming DIAG DIAG
 sleepCheckMemo ENGINE SPEEDUP unit=present role=part
 gloveBoxFix WORLD SPEEDUP unit=fixes role=fix
 vehicleAnimIdleSkip WORLD SPEEDUP unit=entity role=part
-chunkHandoffDivisor WORLD TRADEOFF 0 100 unit=streaming role=param
+chunkHandoffDivisor WORLD TRADEOFF 0 100 stock=0 unit=streaming role=option
 chunkHandoffFrameBudgetUs WORLD SPEEDUP 0 100000 unit=streaming role=param
 handoffRecalcFast WORLD SPEEDUP unit=streaming role=part
 driveLookSmooth FRAME TRADEOFF unit=present role=option
@@ -379,7 +379,7 @@ wake WORLD SPEEDUP unit=streaming role=part
 streamTiming DIAG DIAG
 driveTrace DIAG DIAG
 frameClockSmooth FRAME TRADEOFF unit=present role=part
-hotsaveIntervalSec WORLD TRADEOFF 0 600 unit=streaming role=param
+hotsaveIntervalSec WORLD TRADEOFF 0 600 stock=0 unit=streaming role=option
 hotsaveFlagIntervalSec WORLD SPEEDUP 0 600 unit=streaming role=param
 hotsaveStaged WORLD SPEEDUP unit=streaming role=part
 hotsaveSlack WORLD TRADEOFF needs=slackWork unit=streaming role=part
@@ -439,7 +439,7 @@ vehicleSendMs SERVER TRADEOFF 16 150 unit=server role=param
 vehicleRemoteSmooth WORLD SPEEDUP unit=server role=part
 slackWork FRAME TRADEOFF role=component
 frameBudgetShared FRAME TRADEOFF needs=slackWork unit=present role=part
-luaTickHz LUA TRADEOFF 0 240 unit=luabudget role=param
+luaTickHz LUA TRADEOFF 0 240 stock=0 unit=luabudget role=option
 luaTickMaxStaleMs LUA TRADEOFF 16 10000 needs=luaTickHz unit=luabudget role=param
 luaTickModsCapped LUA TRADEOFF needs=luaTickHz unit=luabudget role=param
 luaTickModsEveryFrame LUA TRADEOFF needs=luaTickHz unit=luabudget role=param
@@ -451,7 +451,7 @@ jitSteady BOOT TRADEOFF needs=jvmJson unit=launch role=part
 aotCache BOOT TRADEOFF needs=jvmJson unit=launch role=option
 aotUnsigned BOOT TRADEOFF needs=aotCache unit=launch role=part
 aotNoIndy BOOT TRADEOFF needs=aotCache unit=launch role=part
-jitMode BOOT TRADEOFF unit=launch role=param
+jitMode BOOT TRADEOFF stock=tiered unit=launch role=option
 tileJit BOOT SPEEDUP unit=launch role=part
 tileGeoPrefetch BOOT SPEEDUP needs=scriptParserFast unit=loadparallel role=part
 actionGroupCache ENTITIES SPEEDUP unit=lookups role=part
@@ -493,7 +493,7 @@ worldgenPatternCache BOOT SPEEDUP unit=loadcache role=part
 zoneEdgePrefilter BOOT SPEEDUP unit=loadcache role=part
 kidsRoomMemo BOOT SPEEDUP unit=loadcache role=part
 voronoiFast BOOT SPEEDUP unit=parsers role=part
-chunkGridWidth WORLD TRADEOFF unit=streaming role=param
+chunkGridWidth WORLD TRADEOFF unit=streaming role=option
 chunkGridFollowView WORLD SPEEDUP unit=streaming role=part
 chunkHandoffSlackWork WORLD TRADEOFF needs=slackWork unit=streaming role=part
 chunkHandoffSlackMaxWait WORLD TRADEOFF 1 600 needs=chunkHandoffSlackWork unit=streaming role=param
@@ -537,10 +537,10 @@ luaLoadBudgetUs BOOT SPEEDUP 0 100000 needs=luaLoadStream unit=luaengine role=pa
 luaLoadEdgeFirst BOOT TRADEOFF needs=luaLoadStream unit=luaengine role=part
 devPhysicsStepLog DEV DEV
 devChunkDump DEV DEV
-lightingBudget RENDER TRADEOFF 0 1000 unit=lighting role=param
+lightingBudget RENDER TRADEOFF 0 1000 stock=0 unit=lighting role=option
 lightingFlush RENDER TRADEOFF needs=lightingBudget unit=lighting role=option
 lightInfoChunkGate RENDER SPEEDUP unit=lighting role=part
-lightingNewChunkBudget RENDER TRADEOFF 0 1000 unit=lighting role=param
+lightingNewChunkBudget RENDER TRADEOFF 0 1000 stock=0 unit=lighting role=option
 renderChunkTopUp RENDER SPEEDUP 0 100000 unit=bakes role=param
 zoomRetain FRAME SPEEDUP unit=present role=part
 translucentOrderCache RENDER SPEEDUP unit=bakes role=part
@@ -716,9 +716,9 @@ vehicleZoneKey SERVER SPEEDUP
         }
         r.key("frameLog", FLAG, "false", BOTH, false, "frameLog: one line per frame in Zomboid/pzbutter/frames.out:\n  <epoch ms> <frame no> <ms since the last frame started> <ms in the frame step> <its main-thread CPU ms>\nand per presented frame in present.out, per second in threads.out.");
         r.key("limiterSleep", FLAG, "true", CLIENT, false, "limiterSleep: the frame limiter sleeps until 0.2 ms before the frame instead of spinning.");
-        r.key("lowerCpuMode", NUM, "0", CLIENT, false, "lowerCpuMode: sleeps after each main, lighting and render pass while the window is behind or the game is\npaused: 1 = paused or window behind, 2 = only when paused and window behind, 3 = always (frame cap by\nsleeping 1000/fps - spent - 2 ms), 4 = never. 0 = stock, no sleeping.");
+        r.key("lowerCpuMode", NUM, "1", CLIENT, false, "lowerCpuMode: sleeps after each main, lighting and render pass while the window is behind or the game is\npaused: 1 = paused or window behind, 2 = only when paused and window behind, 3 = always (frame cap by\nsleeping 1000/fps - spent - 2 ms), 4 = never. 0 = stock, no sleeping.");
         r.key("renderIdleWait", FLAG, "false", CLIENT, false, "renderIdleWait: the render thread waits for the next frame instead of spinning.");
-        r.key("presentPacing", MODE, "off", CLIENT, false, "presentPacing: each frame's swap is held to a steady time after the game moment it shows (auto: with VRR).\nLow-lag: the hold is the 95th percentile of how late frames are ready, so only unusually early frames wait.\nclock: no frame waits; the simulation steps the predicted time between presents instead (changes simulation timing).");
+        r.key("presentPacing", MODE, "auto", CLIENT, false, "presentPacing: each frame's swap is held to a steady time after the game moment it shows (auto: with VRR).\nLow-lag: the hold is the 95th percentile of how late frames are ready, so only unusually early frames wait.\nclock: no frame waits; the simulation steps the predicted time between presents instead (changes simulation timing).");
         r.key("vrr", MODE, "off", CLIENT, false, "vrr: variable refresh (auto: detected from the display driver).");
         r.key("vrrCap", FLAG, "false", CLIENT, false, "vrrCap: with VRR, uncapped or above the panel's max caps at refresh - refresh^2/3600.");
         r.key("borderlessFullscreen", MODE, "off", CLIENT, false, "borderlessFullscreen: the borderless window becomes a fullscreen window at the desktop mode (auto: with VRR).");
@@ -837,7 +837,7 @@ vehicleZoneKey SERVER SPEEDUP
         r.key("translucentLightsPerFrame", FLAG, "true", CLIENT, true, "translucentLightsPerFrame: with translucentTilesInChunkTexture, lit fixtures stay per frame (drawn in, they showed through floors).");
         r.key("bloodFadeFix", FLAG, "false", CLIENT, false, "bloodFadeFix: blood pushed out of a chunk's 1,000 splats disappears at the next redraw instead of fading over hundreds of redraws.");
         r.key("bakeMipLevels", NUM, "0", CLIENT, false, "bakeMipLevels: chunk textures keep only this many detail levels after a redraw (0 = all of them, the game's way; 3 keeps the full one and two smaller, enough for the widest zoom).");
-        r.key("zoomEaseMs", NUM, "0", CLIENT, false, "zoomEaseMs: a mouse-wheel zoom takes this long on a smooth curve at any frame rate (0 = the game's fixed step per frame).");
+        r.key("zoomEaseMs", NUM, "150", CLIENT, false, "zoomEaseMs: a mouse-wheel zoom takes this long on a smooth curve at any frame rate (0 = the game's fixed step per frame).");
         r.key("zoomEase", TEXT, "0.25,0.1,0.25,1.0", CLIENT, false, "zoomEase: the zoom curve as a cubic Bezier x1,y1,x2,y2 (CSS \"ease\"); only with zoomEaseMs.");
         r.key("bakeScheduler", FLAG, "false", CLIENT, false, "bakeScheduler: chunk texture redraws are spread over frames under the budgets below; a waiting texture keeps its last picture. New chunks and object changes never wait.");
         r.key("bakeFrameBudget", NUM, "8", CLIENT, false, "bakeFrameBudget: with bakeScheduler, the most redraws that may wait their turn in one frame (overdue ones always go).");

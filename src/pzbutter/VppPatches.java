@@ -74,6 +74,59 @@ public final class VppPatches {
         }
     }
 
+    /** C-205b: vpp.Props.kind, both overloads (an IsoObject asks through its sprite, a sprite asks directly); only a sprite with a name is memoised. */
+    @Patch(className = "vpp.Props", methodName = "kind")
+    public static class PropsKind {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.Argument(0) Object a, @Patch.Local("m") Object m, @Patch.Local("n") String n) {
+            try {
+                if (!VppKindMemo.gate.on || !(a instanceof zombie.iso.sprite.IsoSprite)) { m = VppKindMemo.MISS; return false; }
+                n = ((zombie.iso.sprite.IsoSprite) a).name;
+                if (n == null) { m = VppKindMemo.MISS; return false; }
+                m = VppKindMemo.kind(a, n);
+                return m != VppKindMemo.MISS && VppKindMemo.check.proven();
+            } catch (Throwable t) { VppKindMemo.gate.fail(t); m = VppKindMemo.MISS; return false; }
+        }
+
+        @Patch.OnExit
+        public static void exit(@Patch.Argument(0) Object a,
+                                @net.bytebuddy.asm.Advice.Return(readOnly = false, typing = net.bytebuddy.implementation.bytecode.assign.Assigner.Typing.DYNAMIC) Object ret,
+                                @Patch.Local("m") Object m, @Patch.Local("n") String n) {
+            try {
+                if (n == null || !VppKindMemo.gate.on) return;
+                if (m != VppKindMemo.MISS && VppKindMemo.check.proven()) { ret = m; return; }
+                if (m != VppKindMemo.MISS) VppKindMemo.check.observe(m == ret);
+                VppKindMemo.putKind(a, n, ret);
+            } catch (Throwable t) { VppKindMemo.gate.fail(t); }
+        }
+    }
+
+    /** C-205b: vpp.Rides.kindOf(IsoSprite). */
+    @Patch(className = "vpp.Rides", methodName = "kindOf")
+    public static class RidesKindOf {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.Argument(0) Object a, @Patch.Local("m") int m, @Patch.Local("n") String n) {
+            try {
+                m = VppKindMemo.RIDE_MISS;
+                if (!VppKindMemo.gate.on || !(a instanceof zombie.iso.sprite.IsoSprite)) return false;
+                n = ((zombie.iso.sprite.IsoSprite) a).name;
+                if (n == null) return false;
+                m = VppKindMemo.ride(a, n);
+                return m != VppKindMemo.RIDE_MISS && VppKindMemo.check.proven();
+            } catch (Throwable t) { VppKindMemo.gate.fail(t); m = VppKindMemo.RIDE_MISS; return false; }
+        }
+
+        @Patch.OnExit
+        public static void exit(@Patch.Argument(0) Object a, @Patch.Return(readOnly = false) int ret, @Patch.Local("m") int m, @Patch.Local("n") String n) {
+            try {
+                if (n == null || !VppKindMemo.gate.on) return;
+                if (m != VppKindMemo.RIDE_MISS && VppKindMemo.check.proven()) { ret = m; return; }
+                if (m != VppKindMemo.RIDE_MISS) VppKindMemo.check.observe(m == ret);
+                VppKindMemo.putRide(a, n, ret);
+            } catch (Throwable t) { VppKindMemo.gate.fail(t); }
+        }
+    }
+
     /** P5 (held) */
     @Patch(className = "vpp.Posed", methodName = "scan")
     public static class PosedScan {

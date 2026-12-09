@@ -223,7 +223,7 @@ parse_props_string() {
         add_prop_entry "$e"
     done
 }
-parse_props_string "enabled=true frameLog=true devAutoContinue=true devSceneQuit=true"
+parse_props_string "enabled=true frameLog=true devAutoContinue=true devSceneQuit=true lowerCpuMode=0"   # lowerCpuMode defaults to 1 (sleeps while the window is behind or the game is paused): a run must not be throttled when its window loses focus
 parse_props_string "$SCENE_PROPS"
 if [[ -n "$PROPS" ]]; then parse_props_string "$PROPS"; fi
 # C-199: since Plan 39 a role=part key follows its unit and a role=fix key is always on, so a line for either is ignored. A test that sets one

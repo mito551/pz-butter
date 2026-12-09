@@ -101,6 +101,7 @@ final class LuaGateTest {
         otherJarsNeverThrows();
         jarsFromKeepsLoadedAndDropsOwn();
         keysTableCoversEveryHolder();
+        holderPartsNarrowTheForce();
         forcedKeysAnswerStock();
         oursReadsEveryHolder();
         autoForcesOnlyConflictingKeys();
@@ -1389,6 +1390,27 @@ final class LuaGateTest {
         assert java.util.Arrays.asList(ModCompat.KEYS.get("LuaPatches.TriggerHook")).equals(java.util.List.of("luaEngine"));
     }
 
+    /** C-230: modCompat=auto forces a holder's part, not its whole unit; every listed part still exists and belongs to a unit the holder names. */
+    static void holderPartsNarrowTheForce() {
+        for (java.util.Map.Entry<String, String[]> e : HolderParts.PARTS.entrySet()) {
+            String[] uses = ModCompat.KEYS.get(e.getKey());
+            assert uses != null : "stale holder " + e.getKey();
+            java.util.List<String> u = java.util.Arrays.asList(uses);
+            for (String k : e.getValue()) {
+                if (k.startsWith("mod:")) { assert u.contains(k) : e.getKey() + " " + k; continue; }
+                Keys.Key key = Keys.BY_NAME.get(k);
+                assert key != null : e.getKey() + " " + k;
+                assert u.contains(k) || (key.unit() != null && u.contains(key.unit().key())) || key.needs().stream().anyMatch(u::contains) : e.getKey() + " part " + k + " is not in a unit the holder names " + u;
+            }
+        }
+        assert java.util.Arrays.equals(HolderParts.of("BootDirPatches.CanonicalAnswer", new String[] {"loadCache"}), new String[] {"bootDirCache"});
+        assert java.util.Arrays.equals(HolderParts.of("No.Such", new String[] {"x"}), new String[] {"x"}) : "an unlisted holder keeps its @Uses";
+        Settings.load(SelfTest.write("enabled=true\n"));
+        Settings.force(java.util.List.of("bootDirCache"));
+        assert !Settings.flag("bootDirCache") && Settings.flag("loadCache") : "a forced part goes stock, its unit stays on";
+        Settings.unforce("bootDirCache");
+    }
+
     /** Keys of the table that are numbers or modes (not switches); every one needs its stock answer checked below. */
     static final java.util.Set<String> VALUE_KEYS = java.util.Set.of("aimHoldMs", "bakeMipLevels", "borderlessFullscreen", "cutawayRadius", "devScene", "gpuMaxFrames",
         "gridStackInterval", "lightSwitchCheckFrames", "lightingFps", "presentPacing", "roofHideDebounceFrames", "soundTickHz", "treeBakeMaxChunksPerSec", "vrr", "zoomEaseMs",
@@ -1472,9 +1494,9 @@ final class LuaGateTest {
         java.util.List<ModCompat.Target> theirs = java.util.List.of(new ModCompat.Target("se.krka.kahlua.integration.LuaCaller", "protectedCallVoid", true, "other.jar"));
         java.util.Set<String> off = ModCompat.apply("auto", ours, theirs, log::add);
         // protectedCallVoid is hooked by LuaPatches.Call only; the other LuaCaller holders stay
-        assert off.equals(new java.util.HashSet<>(java.util.Arrays.asList(ModCompat.KEYS.get("LuaPatches.Call")))) : off;
+        assert off.equals(new java.util.HashSet<>(java.util.Arrays.asList(HolderParts.of("LuaPatches.Call", ModCompat.KEYS.get("LuaPatches.Call"))))) : off;   // C-230: the holder's parts, not the whole unit
         assert log.get(0).startsWith("[PZButter] modCompat: other.jar patches se.krka.kahlua.integration.LuaCaller.protectedCallVoid") && log.get(log.size() - 1).contains("switched off");
-        assert log.get(0).contains("LuaPatches.Call: luaBudget, luaEngine, luaTiming, luaAdvise") && log.get(0).contains("both replace the game method");
+        assert log.get(0).contains("LuaPatches.Call: " + String.join(", ", HolderParts.of("LuaPatches.Call", ModCompat.KEYS.get("LuaPatches.Call")))) && log.get(0).contains("both replace the game method");
         log.clear();
         assert ModCompat.apply("report", ours, theirs, log::add).isEmpty() && log.size() == 1;
         // an observing mod on a method where we only observe: no conflict at all
@@ -1483,7 +1505,7 @@ final class LuaGateTest {
         // a replacing mod on the frame loop switches off what the frame holder drives, nothing else
         log.clear();
         java.util.Set<String> frame = ModCompat.apply("auto", ours, java.util.List.of(new ModCompat.Target("zombie.GameWindow", "frameStep", true, "frame.jar")), log::add);
-        assert frame.equals(new java.util.HashSet<>(java.util.Arrays.asList(ModCompat.KEYS.get("Patches.Frame")))) && !frame.contains("limiterSleep");
+        assert frame.equals(new java.util.HashSet<>(java.util.Arrays.asList(HolderParts.of("Patches.Frame", ModCompat.KEYS.get("Patches.Frame"))))) && !frame.contains("limiterSleep");
     }
 
     /** Plan 32: the Lugli mods patch what windGate, roomSquareIndex, modInfoPrefetch and logoSkip rewrite; report names each pair that is on, auto also answers stock. */

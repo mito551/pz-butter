@@ -57,7 +57,8 @@ public final class AddonGate {
     private final boolean heldOk;
     private int fails;
 
-    public AddonGate(Cfg cfg, String name) { this(cfg, name, true); }
+    /** A default-on item. The A/B isolation knob: an explicit pzbutter.&lt;prefix&gt;.&lt;name&gt;=false turns it off for a run (R-227 measures each win alone). */
+    public AddonGate(Cfg cfg, String name) { this(cfg, name, !"false".equalsIgnoreCase(System.getProperty("pzbutter." + cfg.prefix + "." + name, ""))); }
 
     private AddonGate(Cfg cfg, String name, boolean heldOk) {
         this.cfg = cfg;

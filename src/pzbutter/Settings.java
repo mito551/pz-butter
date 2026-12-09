@@ -348,7 +348,12 @@ public final class Settings {
 
     private static int num(String key, int dflt, int min, int max) {
         Gate g = gate(key);
-        if (g == Gate.OFF) return dflt;
+        if (g != Gate.LIVE) {
+            Keys.Key off = Keys.BY_NAME.get(key);
+            // an option that ships on with an explicit stock value (lowerCpuMode 1, stock 0) answers stock when forced off; every other key answers its default
+            if (off != null && off.role() == Keys.Role.OPTION && off.stock() != null) return Math.max(min, Math.min(max, Integer.parseInt(off.stock())));
+            return dflt;
+        }
         if (REVISION_GATED.contains(key) && !revisionVerified()) return dflt;
         int n = dflt;
         Keys.Key k = Keys.BY_NAME.get(key);
@@ -392,6 +397,7 @@ public final class Settings {
         Object c = modeMemo.get(key);
         if (c == null) {
             String v = raw(key);
+            if (v == null) { Keys.Key k = Keys.BY_NAME.get(key); if (k != null) v = k.dflt(); }   // a key that ships on (presentPacing auto) answers its default when the file has no line
             // presentPacing alone has a fourth value
             modeMemo.put(key, c = key.equals("presentPacing") && v != null && v.trim().equalsIgnoreCase("clock") ? "clock" : parseMode(v));
         }

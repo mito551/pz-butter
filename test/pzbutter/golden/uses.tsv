@@ -481,7 +481,9 @@ VppPatches.IgnoreSquare	modViewpointPhysicsProps
 VppPatches.PosedClaim	modViewpointPhysicsProps
 VppPatches.PosedScan	modViewpointPhysicsProps
 VppPatches.PosedTake	modViewpointPhysicsProps
+VppPatches.PropsKind	modViewpointPhysicsProps
 VppPatches.RenderFollow	modViewpointPhysicsProps
+VppPatches.RidesKindOf	modViewpointPhysicsProps
 VppPatches.StepHeight	modViewpointPhysicsProps
 WindGate.Observe	cutaway
 WorldPatches.BuildingsInFront	cutaway

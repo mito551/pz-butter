@@ -22,7 +22,10 @@ public final class VppTargets {
         new Target(VppBake.gate, "vpp.Posed", "registered", "(Lzombie/iso/IsoObject;)Z"),
         new Target(VppBake.gate, "vpp.Engine", "hidden", "(Lzombie/iso/IsoObject;)Z"),
         new Target(VppBake.gate, "vpp.Props", "kind", "(Lzombie/iso/IsoObject;)Lvpp/Props$Kind;"),
-        new Target(VppBake.gate, "vpp.Rides", "kindOf", "(Lzombie/iso/sprite/IsoSprite;)I"));
+        new Target(VppBake.gate, "vpp.Rides", "kindOf", "(Lzombie/iso/sprite/IsoSprite;)I"),
+        new Target(VppKindMemo.gate, "vpp.Props", "kind", "(Lzombie/iso/sprite/IsoSprite;)Lvpp/Props$Kind;"),
+        new Target(VppKindMemo.gate, "vpp.Props", "kind", "(Lzombie/iso/IsoObject;)Lvpp/Props$Kind;"),
+        new Target(VppKindMemo.gate, "vpp.Rides", "kindOf", "(Lzombie/iso/sprite/IsoSprite;)I"));
 
     /** classBytes: the bytes of a class by dotted name, or null when there is no such class. */
     public static void check(Function<String, byte[]> classBytes) {

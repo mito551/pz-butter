@@ -11,13 +11,16 @@ final class CpuTest {
     private CpuTest() {}
 
     static void run() throws Exception {
-        // Stock: no mode, no sleeps, guard off.
-        Settings.load(SelfTest.write("enabled=true\nlowerCpuMode=garbage\n"));
+        // Stock (lowerCpuMode=0): no mode, no sleeps, guard off. An unreadable value answers the key's default, which ships as 1 (C-222).
+        Settings.load(SelfTest.write("enabled=true\nlowerCpuMode=0\n"));
         CpuPatches.init();
-        assert !CpuPatches.guard.on : "garbage mode is stock";
-        assert CpuPatches.mode() == 0 : "unreadable mode = stock";
+        assert !CpuPatches.guard.on : "0 is stock";
+        assert CpuPatches.mode() == 0 : "mode 0 = stock";
         assert CpuPatches.sleepMs(CpuPatches.MAIN, 0) == 0 : "stock main sleeps nothing";
         assert CpuPatches.sleepMs(CpuPatches.LIGHT, 0) == 0 : "stock light sleeps nothing";
+        Settings.load(SelfTest.write("enabled=true\nlowerCpuMode=garbage\n"));
+        CpuPatches.init();
+        assert CpuPatches.mode() == 1 : "unreadable mode = the default, 1";
 
         CpuPatches.PAUSED = () -> false;
         CpuPatches.ACTIVE = () -> true;
@@ -90,7 +93,7 @@ final class CpuTest {
         CpuPatches.MainPass.exit();
         assert slept[0] == 0 : "guard off: stock";
 
-        Settings.load(SelfTest.write("enabled=true\n"));
+        Settings.load(SelfTest.write("enabled=true\nlowerCpuMode=0\n"));
         CpuPatches.init();
         assert !CpuPatches.guard.on : "stock restored";
         CpuPatches.PAUSED = null;

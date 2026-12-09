@@ -10,7 +10,7 @@ final class VppPhysicsGateTest {
         failurePaths();
         followFailsClosed();
         zombieGuardPredicts();
-        stepMemoKeys();
+        stepMemoKeys(); kindMemoKeys(); isolationKnob();
         scanRateEvery4();
         bakeDecision();
         bakeKeepsHidden();
@@ -45,6 +45,37 @@ final class VppPhysicsGateTest {
         assert VppStepMemo.get(new Object(), 1, 2, 0, .3f) == null : "other character";
         frame[0]++;
         assert VppStepMemo.get(c, 1, 2, 0, .3f) == null : "frame advanced";
+    }
+
+    static void kindMemoKeys() {
+        VppKindMemo.clear();
+        Object sp = new Object(), other = new Object();
+        String n = "props_01_5";
+        assert VppKindMemo.kind(sp, n) == VppKindMemo.MISS : "first ask";
+        VppKindMemo.putKind(sp, n, null);
+        assert VppKindMemo.kind(sp, n) == null : "a null kind is an answer";
+        Object k = new Object();
+        VppKindMemo.putKind(sp, n, k);
+        assert VppKindMemo.kind(sp, n) == k : "same sprite, same name";
+        assert VppKindMemo.kind(sp, new String(n)) == VppKindMemo.MISS : "renamed (other String instance) asks again";
+        assert VppKindMemo.kind(other, n) == VppKindMemo.MISS : "other sprite";
+        assert VppKindMemo.ride(sp, n) == VppKindMemo.RIDE_MISS;
+        VppKindMemo.putRide(sp, n, 0);
+        assert VppKindMemo.ride(sp, n) == 0 : "kind 0 is an answer";
+        VppKindMemo.putRide(sp, n, 7);
+        assert VppKindMemo.ride(sp, n) == 7 && VppKindMemo.kind(sp, n) == k : "the two tables are apart";
+        VppKindMemo.clear();
+    }
+
+    static void isolationKnob() {
+        System.setProperty("pzbutter.vpp.isoT", "false");
+        try {
+            AddonGate g = new AddonGate(VppGateConfig.CFG, "isoT");
+            assert !g.on : "=false turns a default-on item off";
+            VppGateConfig.CFG.resetForTest();
+            assert !g.on : "and it stays off after a reset";
+        } finally { System.clearProperty("pzbutter.vpp.isoT"); }
+        assert new AddonGate(VppGateConfig.CFG, "isoU").on : "no property: on";
     }
 
     static void scanRateEvery4() {
