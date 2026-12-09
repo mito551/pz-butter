@@ -157,13 +157,15 @@ public final class DevPatches {
     }
 
     public static void tileStart(boolean second) {
-        if (!probe("devTileStartCount")) return;
-        if (second) tileStartsSeam++; else tileStarts++;
-        long now = System.nanoTime();
-        if (now < nextTileStartLogNs) return;
-        if (nextTileStartLogNs != 0) Log.say("devTileStartCount: " + tileStarts + " startTileDepthShader and " + tileStartsSeam + " startTileDepthShader2 calls in the last minute (stock: one shader start with four uniforms each)");
-        nextTileStartLogNs = now + 60_000_000_000L;
-        tileStarts = tileStartsSeam = 0;
+        try {
+            if (!probe("devTileStartCount")) return;
+            if (second) tileStartsSeam++; else tileStarts++;
+            long now = System.nanoTime();
+            if (now < nextTileStartLogNs) return;
+            if (nextTileStartLogNs != 0) Log.say("devTileStartCount: " + tileStarts + " startTileDepthShader and " + tileStartsSeam + " startTileDepthShader2 calls in the last minute (stock: one shader start with four uniforms each)");
+            nextTileStartLogNs = now + 60_000_000_000L;
+            tileStarts = tileStartsSeam = 0;
+        } catch (Throwable t) { /* never throws */ }
     }
 
     @me.zed_0xff.zombie_buddy.Patch(className = "zombie.iso.sprite.IsoSprite", methodName = "startTileDepthShader")
