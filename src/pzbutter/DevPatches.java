@@ -144,7 +144,20 @@ public final class DevPatches {
     /** F12 probe (tileVertexDepth): how many per-tile depth shader starts the stock draws make, logged once a minute (devTileStartCount). */
     public static volatile long tileStarts, tileStartsSeam, nextTileStartLogNs;
 
+    /** A dev probe's switch, read once: the advice is applied whatever the key says, so each probe checks first. */
+    private static Boolean tileOn, shaderOn, runOn;
+
+    private static boolean probe(String key) {
+        Boolean b = switch (key) { case "devTileStartCount" -> tileOn; case "devShaderCompileTime" -> shaderOn; default -> runOn; };
+        if (b == null) {
+            b = Settings.flag(key);
+            switch (key) { case "devTileStartCount" -> tileOn = b; case "devShaderCompileTime" -> shaderOn = b; default -> runOn = b; }
+        }
+        return b;
+    }
+
     public static void tileStart(boolean second) {
+        if (!probe("devTileStartCount")) return;
         if (second) tileStartsSeam++; else tileStarts++;
         long now = System.nanoTime();
         if (now < nextTileStartLogNs) return;
@@ -174,6 +187,7 @@ public final class DevPatches {
 
     public static void shaderDone(boolean link, long start) {
         try {
+            if (!probe("devShaderCompileTime")) return;
             long now = System.nanoTime();
             (link ? linkNs : compileNs).addAndGet(now - start);
             (link ? links : compiles).incrementAndGet();
@@ -210,6 +224,7 @@ public final class DevPatches {
 
     public static void runChecked(Object self, zombie.core.textures.Texture t0, boolean broke) {
         try {
+            if (!probe("devRunCount")) return;
             runCalls++;
             if (broke) {
                 runBreaks++;
