@@ -71,6 +71,7 @@ public final class ZombieExposure {
         int z, player;
 
         @Override public boolean at(int x, int y) {
+            if (visCount()) tally(x, y, z, player);
             IsoGridSquare s = cell.getGridSquare(x, y, z);
             return s != null && s.isCanSee(player);
         }
@@ -89,6 +90,41 @@ public final class ZombieExposure {
 
     private static final View view = new View();
 
+    // ---- devVisCount (C-237): would a per-frame cache of the neighbour lookups hit? Counts only; the answers stay the game's. ----
+
+    private static Boolean visOn;
+    private static final int VIS_SLOTS = 4096;
+    private static final long[] visKeys = new long[VIS_SLOTS], visFrames = new long[VIS_SLOTS];
+    private static long visLookups, visRepeats, visCalls, visNextLogNs;
+
+    private static boolean visCount() {
+        Boolean b = visOn;
+        if (b == null) visOn = b = Settings.flag("devVisCount");
+        return b;
+    }
+
+    /** One neighbour lookup: a repeat when the same (tile, level, player) was already looked up this frame (slots collide, so repeats are a lower bound). */
+    private static void tally(int x, int y, int z, int player) {
+        try {
+            long key = ((((long) x << 20) ^ y) << 8 | (z & 7) << 2 | (player & 3)) + 1;
+            int slot = (int) ((key * 0x9E3779B97F4A7C15L) >>> 52);
+            long frame = FrameClock.frameStartNs;
+            visLookups++;
+            if (visFrames[slot] == frame && visKeys[slot] == key) visRepeats++;
+            else { visFrames[slot] = frame; visKeys[slot] = key; }
+        } catch (Throwable t) { /* never throws */ }
+    }
+
+    private static void visReport() {
+        long now = System.nanoTime();
+        if (now < visNextLogNs) return;
+        if (visNextLogNs != 0 && visLookups > 0)
+            Log.say("devVisCount: " + visCalls + " exposed() calls, " + visLookups + " neighbour lookups, " + visRepeats + " repeated within the frame ("
+                + (100 * visRepeats / visLookups) + " %: the most a per-frame cache could save), in the last minute");
+        visNextLogNs = now + 60_000_000_000L;
+        visCalls = visLookups = visRepeats = 0;
+    }
+
     /** Cheapest first: only a zombie beside a seen tile casts a ray. */
     static boolean exposed(IsoZombie z, IsoPlayer p) {
         if (!Threads.main()) return false;
@@ -100,6 +136,7 @@ public final class ZombieExposure {
         view.cell = IsoWorld.instance.getCell();
         view.z = level;
         view.player = p.getPlayerNum();
+        if (visCount()) { visCalls++; visReport(); }
         return nearSeen(s.getX(), s.getY(), view) && clear(p.getX(), p.getY(), z.getX(), z.getY(), view);
     }
 
