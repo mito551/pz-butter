@@ -152,6 +152,9 @@ gpuPstateCtx SYSTEM TRADEOFF unit=power role=part
 workerQosMac SYSTEM SPEEDUP unit=power role=param
 modProfile MODS TRADEOFF
 modCompat MODS TRADEOFF
+lugliCoord MODS MODPATCH role=top
+devLugliSide DEV DEV
+bootScreen BOOT TRADEOFF
 uiTickStagger UI SPEEDUP unit=ui role=part
 luaFastGlobals LUA SPEEDUP unit=luaengine role=part
 uiLuaFast UI SPEEDUP unit=ui role=part
@@ -692,6 +695,7 @@ vehicleZoneKey SERVER SPEEDUP
     static List<String> choices(String key) {
         return switch (key) {
             case "modCompat" -> List.of("off", "report", "auto");
+            case "bootScreen" -> List.of("butter", "lugli");
             case "presentPacing" -> List.of("off", "on", "auto", "clock");
             case "gcMode" -> List.of("stock", "g1", "auto");
             case "jitMode" -> List.of("tiered", "c1play", "c2idle", "auto");
@@ -1281,6 +1285,9 @@ vehicleZoneKey SERVER SPEEDUP
         r.key("texCompressLarge", FLAG, "false", CLIENT, false, "texCompressLarge: with texCompress, textures of at least 512x512 are also compressed when the game would upload them uncompressed (fonts, cursors, UI, icons, masks, noise and lookup tables are left alone). Saves video memory; compression is lossy.");
         r.key("texCompressBc7", FLAG, "false", CLIENT, false, "texCompressBc7: with texCompress, blocks are BC7 instead of BC3: the same memory, finer colour, slower to encode. Needs a graphics card with BPTC. Its blocks are not kept in texCompressDiskCache, and texCompressGpu stays off with it.");
         r.key("gcForced", FLAG, "false", CLIENT, false, "gcForced: asks Java for a full memory cleanup at the main menu, after a world loads, and when memory is tight. Each one can freeze the game briefly.");
+        r.key("lugliCoord", FLAG, "true", CLIENT, false, "lugliCoord: with Lugli Optimizations or Lugli Fast Loading installed, each part both mods have runs on the faster side only (false: no coordination).");
+        r.key("devLugliSide", TEXT, "", CLIENT, false, "devLugliSide: test arms only; comma list cluster=pzb|lugli (P, W, windgate, paeth, parse) overriding the verdict table.");
+        r.key("bootScreen", MODE, "butter", CLIENT, false, "bootScreen: whose loading-screen progress runs while Lugli Fast Loading is also installed (butter: PZ Butter's boot screen; lugli: Lugli's). The dropdown offers butter and lugli; set bootScreen=off in pzbutter.properties to run neither. Shown only while Lugli Fast Loading is installed.");
         r.reserved("serverPathfinding", SERVER);
         r.reserved("serverSqliteAsyncSave", SERVER);
         r.reserved("serverUdpBuffers", SERVER);
@@ -1364,7 +1371,8 @@ vehicleZoneKey SERVER SPEEDUP
             b.append("title\t").append(g).append('\t').append(groupTitle(g)).append('\n');
             b.append("flag\t").append(sw).append('\t').append(g).append('\n');
             for (Key k : visibleIn(g))
-                if (k.kind() == Kind.TRADEOFF && k.type() != Type.TEXT)
+                if (k.name().equals("bootScreen") && !LugliCoord.flInstalled()) continue;
+                else if (k.kind() == Kind.TRADEOFF && k.type() != Type.TEXT)
                     b.append(k.type().name().toLowerCase(java.util.Locale.ROOT)).append('\t').append(k.name()).append('\t').append(g).append('\n');
         }
         return b.toString();

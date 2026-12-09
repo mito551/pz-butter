@@ -1,0 +1,187 @@
+package pzbutter;
+
+import java.util.*;
+import java.util.function.*;
+
+/** LugliCoord: verdict table + wiring math, injected predicates (no real Lugli jars here). */
+final class LugliCoordTest {
+    static void run() throws Exception {
+        tableCoversEveryVerdictRow();
+        pzbRowWritesLugliOff();
+        ourPartOffKeepsLugliOn();
+        lugliRowForcesOurKeys();
+        lateSwitchYieldsOurSide();
+        missingLugliFieldYields();
+        onlyOptimizationsInstalled();
+        clusterOverride();
+        logoAlwaysKept();
+        mipmapArraysYieldsToFastLoading();
+        coordOffDoesNothing();
+        genericScanSkipsLugliJars();
+        forcedPartAnswersStock();
+        bootChoiceMapsProgressRow();
+        pageRowsShowsBootScreenOnlyWithLugli();
+        System.out.println("[test] LugliCoordTest ok");
+    }
+
+    static LugliCoord.Row row(String prop) {
+        for (LugliCoord.Row r : LugliCoord.TABLE) if (r.lugliProp().equals(prop)) return r;
+        throw new AssertionError("no table row for " + prop);
+    }
+
+    static List<String> clusterP = List.of("fastloading.assets", "fastloading.assetcap", "fastloading.assetcapload",
+        "fastloading.demandprio", "fastloading.vehtex");
+    static List<String> clusterPKeys = List.of("fileThreads", "fileInflight", "textureBufferMb", "demandPrio", "vehicleWarm", "bootPump");
+
+    static void tableCoversEveryVerdictRow() {
+        Set<String> props = new TreeSet<>();
+        for (LugliCoord.Row r : LugliCoord.TABLE) props.add(r.lugliProp());
+        List<String> expect = List.of(
+            "lugli.opt.windgate", "lugli.opt.roomindex", "lugli.opt.zextents", "lugli.opt.chunklua",
+            "fastloading.assets", "fastloading.assetcap", "fastloading.assetcapload", "fastloading.demandprio", "fastloading.vehtex",
+            "fastloading.modwalk", "fastloading.luascan", "fastloading.modinfo", "fastloading.progress", "fastloading.logo",
+            "fastloading.dxtprep", "fastloading.pixelprep", "fastloading.paeth", "fastloading.parse",
+            "fastloading.luaindex", "fastloading.luamatch", "fastloading.finditem", "fastloading.querycache",
+            "fastloading.shadercache", "fastloading.tilejit", "fastloading.tilegeom", "fastloading.metaindex",
+            "fastloading.vehiclezones");
+        assert props.equals(new TreeSet<>(expect)) : props;
+        for (LugliCoord.Row r : LugliCoord.TABLE) {
+            assert r.offValue().equals("off") || r.offValue().equals("keep") : r;
+            assert r.mod().equals("opt") == r.lugliProp().startsWith("lugli.opt.") : r;
+            assert !r.ourKeys().isEmpty() || r.winner() == LugliCoord.Side.OFF : r;
+        }
+    }
+
+    static void pzbRowWritesLugliOff() {
+        Map<String, String> w = LugliCoord.premainWrites(Set.of("fl"), k -> k.equals("texCompress"), Map.of());
+        assert w.get("fastloading.dxtprep").equals("off") : w;
+    }
+
+    static void ourPartOffKeepsLugliOn() {
+        Map<String, String> w = LugliCoord.premainWrites(Set.of("fl"), k -> false, Map.of());
+        assert w.equals(Map.of("fastloading.logo", "keep")) : w;
+    }
+
+    static void lugliRowForcesOurKeys() {
+        // LUGLI rows force unconditionally (brief line 13); with lugliPartOn=false only the PZB rows stay silent
+        Set<String> f = LugliCoord.mainForces(Set.of("fl"), k -> false, p -> false, Map.of());
+        assert f.equals(new TreeSet<>(Set.of("fileThreads", "fileInflight", "textureBufferMb", "demandPrio", "vehicleWarm", "bootPump",
+            "modScanWalk", "modReadAhead", "luaListWalk", "modInfoPrefetch", "mipmapArrays"))) : f;
+    }
+
+    static void lateSwitchYieldsOurSide() {
+        // a PZB-winner row whose Lugli part is still on: our keys are forced off, Lugli's runs alone
+        Set<String> f = LugliCoord.mainForces(Set.of("fl"), k -> true, p -> p.equals("lugli.fastloading.DxtPrep.ON"), Map.of());
+        assert f.contains("texCompress") && f.contains("texCompressGpu") && f.contains("texCompressDiskCache") : f;
+    }
+
+    static void missingLugliFieldYields() {
+        // unreadable Lugli field counts as Lugli on: yield (safe side, single work)
+        Set<String> f = LugliCoord.mainForces(Set.of("fl"), k -> true, p -> null, Map.of());
+        assert f.contains("texCompress") : f;
+    }
+
+    static void onlyOptimizationsInstalled() {
+        Map<String, String> w = LugliCoord.premainWrites(Set.of("opt"), k -> true, Map.of());
+        assert w.equals(Map.of("lugli.opt.chunklua", "off", "lugli.opt.roomindex", "off", "lugli.opt.zextents", "off")) : w;
+        Set<String> f = LugliCoord.mainForces(Set.of("opt"), k -> true, p -> false, Map.of());
+        assert f.equals(Set.of("windGate")) : f;
+    }
+
+    static void clusterOverride() {
+        // devLugliSide P=pzb: every cluster-P Lugli part written off, no cluster-P key forced
+        Map<String, String> w = LugliCoord.premainWrites(Set.of("fl"), k -> true, Map.of("P", LugliCoord.Side.PZB));
+        for (String p : clusterP) assert w.get(p).equals("off") : w;
+        Set<String> f = LugliCoord.mainForces(Set.of("fl"), k -> false, p -> false, Map.of("P", LugliCoord.Side.PZB));
+        for (String k : clusterPKeys) assert !f.contains(k) : f;
+        // P=lugli: no cluster-P writes, the cluster's keys are forced
+        w = LugliCoord.premainWrites(Set.of("fl"), k -> true, Map.of("P", LugliCoord.Side.LUGLI));
+        for (String p : clusterP) assert !w.containsKey(p) : w;
+        f = LugliCoord.mainForces(Set.of("fl"), k -> true, p -> false, Map.of("P", LugliCoord.Side.LUGLI));
+        for (String k : clusterPKeys) assert f.contains(k) : f;
+    }
+
+    static void logoAlwaysKept() {
+        Map<String, String> on = LugliCoord.premainWrites(Set.of("fl"), k -> true, Map.of());
+        Map<String, String> off = LugliCoord.premainWrites(Set.of("fl"), k -> false, Map.of());
+        assert on.get("fastloading.logo").equals("keep") && off.get("fastloading.logo").equals("keep") : on + " / " + off;
+        Set<String> f = LugliCoord.mainForces(Set.of("fl"), k -> true, p -> true, Map.of());
+        assert !f.contains("logoSkip") : f;
+    }
+
+    static void mipmapArraysYieldsToFastLoading() {
+        Set<String> f = LugliCoord.mainForces(Set.of("fl"), k -> true, p -> false, Map.of());
+        assert f.contains("mipmapArrays") : f;
+        Map<String, String> w = LugliCoord.premainWrites(Set.of("fl"), k -> true, Map.of());
+        assert !w.containsKey("fastloading.pixelprep") : w;
+    }
+
+    static void coordOffDoesNothing() {
+        boolean saved = Settings.enabled;
+        try {
+            Settings.enabled = false;
+            assert !LugliCoord.coordOn() : "Settings disabled => coordination off";
+            LugliCoord.premain();
+            LugliCoord.main();
+        } finally {
+            Settings.enabled = saved;
+        }
+    }
+
+    static void genericScanSkipsLugliJars() {
+        // Lugli's own classes never reach the generic conflict scan: no overlap with our patch table
+        List<ModCompat.Target> theirs = List.of(
+            new ModCompat.Target("lugli.optimizations.WindGate", "gate", true, "opt.jar"),
+            new ModCompat.Target("lugli.fastloading.AssetThrottle", "throttle", true, "fl.jar"));
+        List<String> log = new ArrayList<>();
+        assert ModCompat.apply("auto", ModCompat.ours(), theirs, log::add).isEmpty() && log.isEmpty() : log;
+    }
+
+    static void forcedPartAnswersStock() {
+        Settings.unforce("fileInflight");
+        Settings.unforce("texCompress");
+        try {
+            Settings.force(Set.of("fileInflight"));
+            assert Settings.num("fileInflight") == 0 : "forced numeric answers the stock value 0, got " + Settings.num("fileInflight");
+            assert Settings.forced("fileInflight");
+            Settings.force(Set.of("texCompress"));
+            assert !Settings.flag("texCompress") : "forced flag answers false";
+        } finally {
+            Settings.unforce("fileInflight");
+        Settings.unforce("texCompress");
+        }
+    }
+
+    static void bootChoiceMapsProgressRow() {
+        String boot = BootScreen.COMPAT;
+        // butter (default): our screen runs -> Lugli's progress written off; late switch forces ours off
+        Map<String, String> w = LugliCoord.premainWrites(Set.of("fl"), k -> k.equals(boot), Map.of());
+        assert w.get("fastloading.progress").equals("off") : w;
+        Set<String> f = LugliCoord.mainForces(Set.of("fl"), k -> k.equals(boot), p -> false, Map.of());
+        assert !f.contains(boot) : f;
+        // lugli: override progress -> LUGLI: no write, our screen forced off
+        Map<String, LugliCoord.Side> lugli = Map.of("progress", LugliCoord.Side.LUGLI);
+        w = LugliCoord.premainWrites(Set.of("fl"), k -> true, lugli);
+        assert !w.containsKey("fastloading.progress") : w;
+        f = LugliCoord.mainForces(Set.of("fl"), k -> true, p -> false, lugli);
+        assert f.contains(boot) : f;
+        // off: override progress -> OFF: always written; main() itself forces the boot screen (wiring, not mainForces)
+        Map<String, LugliCoord.Side> both = Map.of("progress", LugliCoord.Side.OFF);
+        w = LugliCoord.premainWrites(Set.of("fl"), k -> false, both);
+        assert w.get("fastloading.progress").equals("off") : w;
+        f = LugliCoord.mainForces(Set.of("fl"), k -> false, p -> false, both);
+        assert !f.contains(boot) : f;
+    }
+
+    static void pageRowsShowsBootScreenOnlyWithLugli() {
+        Set<String> saved = LugliCoord.installedMemo;
+        try {
+            LugliCoord.installedMemo = Set.of();
+            assert !Keys.pageRows().contains("mode\tbootScreen\t") : "hidden without Lugli Fast Loading";
+            LugliCoord.installedMemo = Set.of("fl");
+            assert Keys.pageRows().contains("mode\tbootScreen\tBOOT") : "shown with Lugli Fast Loading";
+        } finally {
+            LugliCoord.installedMemo = saved;
+        }
+    }
+}

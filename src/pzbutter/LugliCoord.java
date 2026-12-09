@@ -1,0 +1,286 @@
+package pzbutter;
+
+import java.lang.reflect.Field;
+import java.nio.file.DirectoryStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
+import java.util.function.Function;
+import java.util.function.Predicate;
+
+/**
+ * lugliCoord (Plan 41): with Lugli Optimizations or Lugli Fast Loading installed, each part both
+ * mods have runs on the faster side only. premain writes Lugli's switch properties; main (from
+ * ModCompat.init, before any feature init reads its key) forces our keys. Both are no-ops when no
+ * Lugli jar is found or the game revision is not 42.22. Table rows whose verdict is still open
+ * carry a provisional winner (bench/game-run tasks settle it).
+ */
+final class LugliCoord {
+    private LugliCoord() {}
+
+    enum Side { PZB, LUGLI, KEEP, OFF }
+
+    record Row(String mod, String lugliProp, String offValue, String lugliField, List<String> ourKeys, Side winner, String cluster) {}
+
+    static final String OPT_MARKER = "lugli/optimizations/Main.class";
+    static final String FL_MARKER = "lugli/fastloading/Main.class";
+
+    private static List<String> clusterP() {
+        return List.of("fileThreads", "fileInflight", "textureBufferMb", "demandPrio", "vehicleWarm", "bootPump");
+    }
+
+    private static List<String> clusterW() {
+        return List.of("modScanWalk", "modReadAhead", "luaListWalk");
+    }
+
+    /** One row per switched Lugli part; OFF rows (chunklua, logo) only write, never force. */
+    static final List<Row> TABLE = List.of(
+        new Row("opt", "lugli.opt.windgate", "off", "lugli.optimizations.WindGate.ENABLED", List.of("windGate"), Side.LUGLI, "windgate"),
+        new Row("opt", "lugli.opt.roomindex", "off", "lugli.optimizations.RoomSquareIndex.ENABLED", List.of("roomSquareIndex"), Side.PZB, ""),
+        new Row("opt", "lugli.opt.zextents", "off", "lugli.optimizations.ZExtents.ENABLED", List.of("chunkZExtentsFast"), Side.PZB, ""),
+        new Row("opt", "lugli.opt.chunklua", "off", "lugli.optimizations.ChunkLuaSpread.ENABLED", List.of(), Side.OFF, ""),
+        new Row("fl", "fastloading.assets", "off", "lugli.fastloading.AssetThrottle.ON", clusterP(), Side.LUGLI, "P"),
+        new Row("fl", "fastloading.assetcap", "off", "lugli.fastloading.AssetCap.ON", clusterP(), Side.LUGLI, "P"),
+        new Row("fl", "fastloading.assetcapload", "off", "lugli.fastloading.AssetCap.LOAD_SCOPE", clusterP(), Side.LUGLI, "P"),
+        new Row("fl", "fastloading.demandprio", "off", "lugli.fastloading.DemandPriority.ON", clusterP(), Side.LUGLI, "P"),
+        new Row("fl", "fastloading.vehtex", "off", "lugli.fastloading.VehicleTextureWarm.ON", clusterP(), Side.LUGLI, "P"),
+        new Row("fl", "fastloading.modwalk", "off", "lugli.fastloading.ModWalkPrefetch.ON", clusterW(), Side.LUGLI, "W"),
+        new Row("fl", "fastloading.luascan", "off", "lugli.fastloading.LuaScan.ON", clusterW(), Side.LUGLI, "W"),
+        new Row("fl", "fastloading.modinfo", "off", "lugli.fastloading.ModInfoPrefetch.ON", List.of("modInfoPrefetch"), Side.LUGLI, ""),
+        new Row("fl", "fastloading.progress", "off", "lugli.fastloading.BootProgress.ON", List.of(BootScreen.COMPAT), Side.PZB, ""),
+        new Row("fl", "fastloading.logo", "keep", "lugli.fastloading.LogoSkip.KEEP", List.of("logoSkip"), Side.OFF, ""),
+        new Row("fl", "fastloading.dxtprep", "off", "lugli.fastloading.DxtPrep.ON",
+            List.of("texCompress", "texCompressGpu", "texCompressDiskCache"), Side.PZB, ""),
+        new Row("fl", "fastloading.pixelprep", "off", "lugli.fastloading.PixelPrep.ON", List.of("mipmapArrays"), Side.LUGLI, ""),
+        new Row("fl", "fastloading.paeth", "off", "lugli.fastloading.PngPaeth.ON", List.of("pngPaethFast"), Side.PZB, "paeth"),
+        new Row("fl", "fastloading.parse", "off", "lugli.fastloading.ScriptParse.ON", List.of("scriptParserFast"), Side.PZB, "parse"),
+        new Row("fl", "fastloading.luaindex", "off", "lugli.fastloading.LuaLoadedIndex.ON", List.of("luaRequireIndex"), Side.PZB, ""),
+        new Row("fl", "fastloading.luamatch", "off", "lugli.fastloading.LuaMatch.ON", List.of("luaStringPool"), Side.PZB, ""),
+        new Row("fl", "fastloading.finditem", "off", "lugli.fastloading.ItemLookup.ON", List.of("findItemOnce"), Side.PZB, ""),
+        new Row("fl", "fastloading.querycache", "off", "lugli.fastloading.QueryCache.ON", List.of("queryCache"), Side.PZB, ""),
+        new Row("fl", "fastloading.shadercache", "off", "lugli.fastloading.ShaderCache.ON", List.of("shaderCache"), Side.PZB, ""),
+        new Row("fl", "fastloading.tilejit", "off", "lugli.fastloading.TileJit.ON", List.of("tileJit"), Side.PZB, ""),
+        new Row("fl", "fastloading.tilegeom", "off", "lugli.fastloading.TileGeometryPrefetch.ON", List.of("tileGeoPrefetch"), Side.PZB, ""),
+        new Row("fl", "fastloading.metaindex", "off", "lugli.fastloading.MetaGridIndex.ON", List.of("skipIdChecks"), Side.PZB, ""),
+        new Row("fl", "fastloading.vehiclezones", "off", "lugli.fastloading.VehicleZoneDedup.ON", List.of("loaderCpuFixes"), Side.PZB, ""));
+
+    private static final Set<String> NUMERIC = Set.of("fileThreads", "fileInflight", "textureBufferMb");
+
+    /** memoized detected set; package-visible test seam (LugliCoordTest swaps it) */
+    static volatile Set<String> installedMemo;
+
+    /** what premain actually wrote, for main's log line (recomputed when premain did not run) */
+    private static volatile Map<String, String> premainDone;
+
+    static boolean coordOn() {
+        return Settings.enabled && Settings.flag("lugliCoord");
+    }
+
+    static void premain() {
+        try {
+            if (!coordOn()) { Log.say(Log.PREFIX + "lugliCoord: off"); return; }
+            Set<String> inst = installed();
+            installedMemo = inst;
+            if (inst.isEmpty()) { Log.say(Log.PREFIX + "lugliCoord: no Lugli mod detected"); return; }
+            String rev = Preload.gameRevision();
+            if (!"42.22".equals(rev)) { Log.say(Log.PREFIX + "lugliCoord: game revision " + rev + " is not 42.22, skipping"); return; }
+            Map<String, Side> override = overrides();
+            Map<String, String> writes = premainWrites(inst, LugliCoord::ourKeyOn, override);
+            for (Map.Entry<String, String> e : writes.entrySet()) System.setProperty(e.getKey(), e.getValue());
+            premainDone = writes;
+            Log.say(Log.PREFIX + "lugliCoord: " + join(inst) + "; Lugli parts off: " + join(writes.keySet()));
+        } catch (Throwable t) {
+            Log.say(Log.PREFIX + "lugliCoord premain failed: " + t);
+        }
+    }
+
+    static void main() {
+        try {
+            if (!coordOn()) { Log.say(Log.PREFIX + "lugliCoord: off"); return; }
+            Set<String> inst = enabled();
+            if (inst.isEmpty()) { Log.say(Log.PREFIX + "lugliCoord: no Lugli mod loaded"); return; }
+            String rev = Preload.gameRevision();
+            if (!"42.22".equals(rev)) { Log.say(Log.PREFIX + "lugliCoord: game revision " + rev + " is not 42.22, skipping"); return; }
+            Map<String, Side> override = overrides();
+            Set<String> off = mainForces(inst, LugliCoord::ourKeyOn, LugliCoord::partOn, override);
+            if (bootChoice().equals("off")) off.add(BootScreen.COMPAT); // both off: our screen yields too
+            Settings.force(off);
+            Map<String, String> writes = premainDone != null ? premainDone : premainWrites(inst, LugliCoord::ourKeyOn, override);
+            Log.say(Log.PREFIX + "lugliCoord: " + join(inst) + "; Lugli parts off: " + join(writes.keySet()) + "; ours off: " + join(off));
+        } catch (Throwable t) {
+            Log.say(Log.PREFIX + "lugliCoord main failed: " + t);
+        }
+    }
+
+    /** PZB side: write Lugli's off value when at least one of our keys runs; OFF rows always write. */
+    static Map<String, String> premainWrites(Set<String> installed, Predicate<String> ourKeyOn, Map<String, Side> override) {
+        Map<String, String> out = new TreeMap<>();
+        for (Row r : TABLE) {
+            if (!installed.contains(r.mod())) continue;
+            Side side = side(r, override);
+            if (side == Side.LUGLI || side == Side.KEEP) continue;
+            if (side == Side.PZB) {
+                boolean on = false;
+                for (String k : r.ourKeys()) if (ourKeyOn.test(k)) { on = true; break; }
+                if (!on) continue;
+            }
+            out.put(r.lugliProp(), r.offValue());
+        }
+        return out;
+    }
+
+    /** LUGLI rows force their keys; PZB rows whose Lugli part is still on (late switch or unreadable) yield. */
+    static Set<String> mainForces(Set<String> installed, Predicate<String> ourKeyOn,
+            Function<String, Boolean> lugliPartOn, Map<String, Side> override) {
+        Set<String> out = new TreeSet<>();
+        for (Row r : TABLE) {
+            if (!installed.contains(r.mod())) continue;
+            Side side = side(r, override);
+            if (side == Side.LUGLI) {
+                out.addAll(r.ourKeys());
+            } else if (side == Side.PZB) {
+                Boolean on = lugliPartOn.apply(r.lugliField());
+                if (on == null || on.booleanValue()) out.addAll(r.ourKeys());
+            }
+        }
+        return out;
+    }
+
+    /** override by cluster id (P, W, windgate, paeth, parse) or part name (progress), else the table's winner */
+    private static Side side(Row r, Map<String, Side> override) {
+        Side s = override.get(r.cluster());
+        if (s == null) s = override.get(part(r.lugliProp()));
+        return s != null ? s : r.winner();
+    }
+
+    static String part(String prop) {
+        return prop.substring(prop.lastIndexOf('.') + 1);
+    }
+
+    /** devLugliSide pairs first (test arms), then the bootScreen choice for the progress row */
+    private static Map<String, Side> overrides() {
+        Map<String, Side> out = new HashMap<>();
+        String dev = Settings.raw("devLugliSide");
+        if (dev != null) {
+            for (String pair : dev.split(",")) {
+                int eq = pair.indexOf('=');
+                if (eq <= 0) continue;
+                Side s = switch (pair.substring(eq + 1).trim().toLowerCase(Locale.ROOT)) {
+                    case "pzb" -> Side.PZB;
+                    case "lugli" -> Side.LUGLI;
+                    default -> null;
+                };
+                if (s != null) out.put(pair.substring(0, eq).trim(), s);
+            }
+        }
+        String boot = bootChoice();
+        if (boot.equals("lugli")) out.put("progress", Side.LUGLI);
+        else if (boot.equals("off")) out.put("progress", Side.OFF);
+        return out;
+    }
+
+    /** bootScreen is a custom-word MODE key: read raw, unknown or absent answers the default butter */
+    static String bootChoice() {
+        String v = Settings.raw("bootScreen");
+        if (v == null) return "butter";
+        v = v.trim().toLowerCase(Locale.ROOT);
+        return v.equals("lugli") || v.equals("off") ? v : "butter";
+    }
+
+    static boolean ourKeyOn(String key) {
+        if (key.equals(BootScreen.COMPAT)) return !Settings.forced(key);
+        if (NUMERIC.contains(key)) return Settings.num(key) != 0;
+        return Settings.flag(key);
+    }
+
+    /** Reads Lugli's switch field (its jar is on the system classloader); null = unreadable, yield. */
+    static Boolean partOn(String field) {
+        try {
+            int dot = field.lastIndexOf('.');
+            Class<?> c = Class.forName(field.substring(0, dot), false, LugliCoord.class.getClassLoader());
+            Field f = c.getDeclaredField(field.substring(dot + 1));
+            f.setAccessible(true);
+            return (Boolean) f.get(null);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    /** bootScreen row filter for the options page: the setting shows only while Lugli FL is installed/subscribed */
+    static boolean flInstalled() {
+        Set<String> s = installedMemo;
+        if (s == null) { s = installed(); installedMemo = s; }
+        return s.contains("fl");
+    }
+
+    /** subscribed-or-enabled Lugli parts: marker scan over the Workshop copies of both mods (F3) */
+    static Set<String> installed() {
+        Set<String> out = new TreeSet<>();
+        for (Path jar : workshopJars()) {
+            if (ModCompat.jarHas(jar, OPT_MARKER)) out.add("opt");
+            if (ModCompat.jarHas(jar, FL_MARKER)) out.add("fl");
+        }
+        return out;
+    }
+
+    /** parts among the jars the game actually loaded; without a ZB jar list fall back to the detected floor */
+    private static Set<String> enabled() {
+        List<java.nio.file.Path> jars = ModCompat.jarList();
+        if (jars == null) return installedMemo == null ? Set.of() : installedMemo;
+        Set<String> out = new TreeSet<>();
+        for (Path jar : jars) {
+            if (ModCompat.jarHas(jar, OPT_MARKER)) out.add("opt");
+            if (ModCompat.jarHas(jar, FL_MARKER)) out.add("fl");
+        }
+        return out;
+    }
+
+    /**
+     * Jar files of both Lugli mods under the Workshop tree. Over-detection is harmless (writes are
+     * inert without Lugli); under-detection is caught at main by the loaded-jar scan (any version dir).
+     */
+    private static List<Path> workshopJars() {
+        List<Path> out = new ArrayList<>();
+        Path root = workshopRoot();
+        for (String id : new String[] {"3790863696", "3787104045"}) {
+            Path mods = root.resolve(id).resolve("mods");
+            try (DirectoryStream<Path> list = Files.newDirectoryStream(mods)) {
+                for (Path mod : list) {
+                    try (DirectoryStream<Path> jars = Files.newDirectoryStream(mod.resolve("42.20").resolve("media").resolve("java").resolve("client"), "*.jar")) {
+                        for (Path jar : jars) out.add(jar);
+                    } catch (Throwable ignored) {
+                    }
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        return out;
+    }
+
+    /** content/108600 next to our own jar, else the default Steam library location */
+    private static Path workshopRoot() {
+        Path own = ModCompat.ownJar();
+        if (own != null) {
+            for (Path p = own.getParent(); p != null; p = p.getParent()) {
+                if (p.getFileName() != null && p.getFileName().toString().equals("108600")
+                        && p.getParent() != null && p.getParent().getFileName() != null
+                        && p.getParent().getFileName().toString().equals("content")) {
+                    return p;
+                }
+            }
+        }
+        return Path.of(System.getProperty("user.home"), ".local", "share", "Steam", "steamapps", "workshop", "content", "108600");
+    }
+
+    private static String join(Collection<String> xs) {
+        return String.join(",", xs);
+    }
+}

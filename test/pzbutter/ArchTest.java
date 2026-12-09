@@ -146,7 +146,7 @@ public final class ArchTest {
         Settings.force(java.util.List.of("inputLatch", "gpuMaxFrames", "glassTilesPerFrame", "vrr", "corePlacement"));
         check(Settings.forced("inputLatch") && !Settings.flag("inputLatch"), "forced flag");
         check(Settings.flag("glassTilesPerFrame"), "stock-on");
-        check(Settings.num("gpuMaxFrames") == 2, "num");   // forced off answers the Keys default
+        check(Settings.num("gpuMaxFrames") == 0, "num");   // forced off answers the declared stock value (the value at which the key changes nothing)
         check(Settings.mode("vrr").equals("off"), "mode");
         check(Settings.text("corePlacement").equals("false"), "text");
         check(!Settings.forced("frameLog"), "not forced");
