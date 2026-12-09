@@ -47,7 +47,7 @@ OVERRIDES = {
         "client/ETW_ByTimeClient.lua", "shared/TraitSpecific/ETW_Gourmand.lua", "shared/TraitsLogic/ETW_ItemTraits.lua")},
     "PZButter_ExpandedStorage": {"shared/ExpandedStorage/ExpandedStorage.lua": "ExpandedStorage"},
     "PZButter_LivingWorld": {"server/LivingWorld/Driving/Lanes.lua": "LivingWorld", "server/LivingWorld/ZombieGrid.lua": "LivingWorld"},
-    "PZButter_LongTermPreservationExtended": {"server/items/LTPESeedPacketLoot.lua": "LongTermPreservationExtended"},
+    "PZButter_LongTermPreservationExtended": {r: "LongTermPreservationExtended" for r in ("server/items/SeedDistribution_Tea.lua", "server/items/SeedDistribution_Oat.lua")},
     "PZButter_QoLCompendium": {"client/qolc_immersive_overlays.lua": "QoLCompendium"},
     "PZButter_TrippingZombies": {"server/TrippingZombies/TrippingZombies.lua": "TrippingZombies"},
     "PZButter_ViewpointLivingProps": {"client/ViewpointLivingPropsClocks.lua": "ViewpointLivingProps"},
