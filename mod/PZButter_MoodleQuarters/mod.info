@@ -2,5 +2,5 @@ name=Butter Smooth for Moodle Quarters
 id=PZButter_MoodleQuarters
 versionMin=42.21
 require=\moodle_quarters
-description=Load-after patch for Moodle Quarters: while no moodle icon is moving, their slots are worked out every sixth frame instead of every frame.
+description=Load-after patch for Moodle Quarters: the moodle texture-path builders (plate, icon) are memoized per size/kind/level and size/name, so the moodle UI render stops formatting and hashing the same paths every frame; textures themselves are unchanged.
 loadModAfter=moodle_quarters
