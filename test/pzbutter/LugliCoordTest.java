@@ -66,7 +66,7 @@ final class LugliCoordTest {
         // LUGLI rows force unconditionally (brief line 13); with lugliPartOn=false only the PZB rows stay silent
         Set<String> f = LugliCoord.mainForces(Set.of("fl"), k -> false, p -> false, Map.of());
         assert f.equals(new TreeSet<>(Set.of("fileThreads", "fileInflight", "textureBufferMb", "demandPrio", "vehicleWarm", "bootPump",
-            "modScanWalk", "modReadAhead", "luaListWalk", "modInfoPrefetch", "mipmapArrays"))) : f;
+            "modScanWalk", "modReadAhead", "luaListWalk", "modInfoPrefetch", "mipmapArrays", "pngPaethFast"))) : f;
     }
 
     static void lateSwitchYieldsOurSide() {
