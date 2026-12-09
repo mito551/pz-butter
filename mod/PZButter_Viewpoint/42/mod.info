@@ -5,5 +5,5 @@ require=\Viewpoint,\ZombieBuddy
 ZBVersionMin=2.3.0
 javaJarFile=media/java/client/VPPerf.jar
 javaPkgName=vp.perf
-description=Load-after performance build of Viewpoint. For now: a model pack's resolved path is remembered, so the same file is not looked up on disk again on every call. More Viewpoint items join this one mod.
+description=Load-after performance build of Viewpoint. For now: a model pack's resolved path is remembered, so the same file is not looked up on disk again on every call. A pack loaded twice through different path strings re-adds the remembered pack instead of re-reading its manifest (DGVWindows3D re-registers at game start). More Viewpoint items join this one mod.
 loadModAfter=Viewpoint

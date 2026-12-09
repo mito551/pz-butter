@@ -14,12 +14,18 @@ mkdir -p "$OUT" "$JAR_DIR"
 javac --release 25 -cp "$CP" -d "$OUT" $(find "$SRC/vp" -name '*.java' | sort)
 
 if [ "${1:-}" = "test" ]; then
+    # the viewpoint fakes shadow the real classes by classpath order, so they get their own output dir and only PackCacheTest sees them
+    FAKE_OUT="$MOD_DIR/tools/.fake_classes"
+    rm -rf "$FAKE_OUT"
+    mkdir -p "$FAKE_OUT"
+    javac --release 25 -cp "$CP" -d "$FAKE_OUT" $(find "$SRC/testfakes" -name '*.java' | sort)
     TEST_OUT="$MOD_DIR/tools/.test_classes"
     rm -rf "$TEST_OUT"
     mkdir -p "$TEST_OUT"
-    javac --release 25 -cp "$OUT:$CP" -d "$TEST_OUT" $(find "$SRC/test" -name '*.java' | sort)
-    java -ea -cp "$TEST_OUT:$OUT:$CP" MemoTest
+    javac --release 25 -cp "$FAKE_OUT:$OUT:$CP" -d "$TEST_OUT" $(find "$SRC/test" -name '*.java' | sort)
+    java -ea -cp "$FAKE_OUT:$TEST_OUT:$OUT:$CP" MemoTest
     java -ea -cp "$TEST_OUT:$OUT:$CP" GateTest
+    java -ea -cp "$FAKE_OUT:$TEST_OUT:$OUT:$CP" PackCacheTest
     java -ea -cp "$TEST_OUT:$OUT:$CP" VpKnobsTest
     # the shader edit against the installed Viewpoint's own loader (nothing from the jar is kept)
     VP_JAR="${VP_JAR:-$(find "$HOME/.local/share/Steam/steamapps/workshop/content/108600/3809306528" -name Viewpoint.jar 2>/dev/null | head -1)}"

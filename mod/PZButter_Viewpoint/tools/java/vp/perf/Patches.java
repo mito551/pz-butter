@@ -202,4 +202,34 @@ public final class Patches {
         @Patch.OnExit
         public static void exit() { try { LightSplit.end(6); } catch (Throwable t) { LightSplit.gate.fail(t); } }
     }
+
+    /** packCache (default on, -Dpzbutter.vp.packCache=false for the A/B): a pack loaded twice through different
+     *  path strings (DGVWindows3D re-registers at game start via "./package.properties") re-adds the remembered
+     *  Pack instead of re-reading, re-parsing and re-resolving the manifest. */
+    @Patch(className = "viewpoint.packs.ModelPacks", methodName = "load")
+    public static class PacksLoad {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.Argument(0) String name, @Patch.Argument(1) String path, @Patch.Argument(2) Object located, @Patch.Argument(3) boolean legacy) {
+            try { return PackCache.hit(name, located, legacy); }
+            catch (Throwable t) { PackCache.gate.fail(t); return false; }
+        }
+    }
+
+    @Patch(className = "viewpoint.packs.ModelPacks", methodName = "read")
+    public static class PacksRead {
+        @Patch.OnExit
+        public static void exit(@Patch.Argument(0) String name, @Patch.Argument(1) String path, @Patch.Argument(2) Object root, @Patch.Argument(3) Object file, @Patch.Argument(4) Object manifest, @Patch.Return(readOnly = true) Object ret) {
+            try { PackCache.store(name, file, ret); }
+            catch (Throwable t) { PackCache.gate.fail(t); }
+        }
+    }
+
+    @Patch(className = "viewpoint.packs.ModelPacks", methodName = "unregister")
+    public static class PacksUnregister {
+        @Patch.OnEnter
+        public static void enter(@Patch.Argument(0) String name) {
+            try { PackCache.forget(name); }
+            catch (Throwable t) { PackCache.gate.fail(t); }
+        }
+    }
 }
