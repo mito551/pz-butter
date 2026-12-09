@@ -8,6 +8,18 @@ final class BootSamplerTest {
         linesParse();
         framesCapped();
         followsMarkThread();
+        menuMarked();
+    }
+
+    /** Plan 41 Task 4: the main menu places a bootstacks mark, so boot_ab.py can read a menu>world.enter window. */
+    static void menuMarked() throws Exception {
+        var sw = new java.io.StringWriter();
+        BootSampler.openForTest(sw, Thread.currentThread());
+        BootDirPatches.onMainMenu();
+        assert sw.toString().contains(" menu") : "onMainMenu placed no bootstacks mark: " + sw;
+        assert !BootSampler.stoppedForTest() : "the menu mark must not stop the sampler";
+        BootSampler.mark("world.enter");
+        assert BootSampler.stoppedForTest();
     }
 
     /** The loading runs on another thread than premain's: the sample target moves to the thread that places a mark. */

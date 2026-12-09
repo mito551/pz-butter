@@ -9,7 +9,8 @@ import re
 import statistics
 import sys
 
-WINDOWS = ["premain>game.loadMods", "game.loadMods>zb.loadMods", "zb.loadMods>lua.loadDirBase", "lua.loadDirBase>world.enter"]
+WINDOWS = ["premain>game.loadMods", "game.loadMods>zb.loadMods", "zb.loadMods>lua.loadDirBase", "lua.loadDirBase>menu", "menu>world.enter"]
+NAMES = ["premain", "game.loadMods", "zb.loadMods", "lua.loadDirBase", "menu", "world.enter"]
 
 
 def marks(path):
@@ -39,7 +40,7 @@ def differ(path):
 def summarize(root):
     arms = {}
     for arm in sorted(os.listdir(root)):
-        if arm.startswith("cold-") or not os.path.isdir(os.path.join(root, arm)):
+        if arm.startswith("cold-") or arm.startswith("warm-") or not os.path.isdir(os.path.join(root, arm)):
             continue
         runs = sorted(os.path.join(root, arm, r) for r in os.listdir(os.path.join(root, arm)))
         per = {w: [] for w in WINDOWS + ["total"]}
@@ -49,7 +50,7 @@ def summarize(root):
             if "world.enter" not in m:   # the game died before the world: counted, not averaged
                 failed += 1
                 continue
-            names = ["premain", "game.loadMods", "zb.loadMods", "lua.loadDirBase", "world.enter"]
+            names = NAMES
             for i, w in enumerate(WINDOWS):
                 per[w].append((m[names[i + 1]] - m[names[i]]) / 1000)
             per["total"].append(m["world.enter"] / 1000)
@@ -58,7 +59,7 @@ def summarize(root):
         if len(runs) == failed:   # nothing finished yet (or every run died): no row
             continue
         arms[arm] = {"windows": {w: round(statistics.median(v), 3) for w, v in per.items()}, "runs": len(runs) - failed, "failed": failed, "hashes": hs, "differ": d}
-    base = arms.get("off")
+    base = arms.get(os.environ.get("BOOT_AB_BASE", "off"))   # lugli-ab.sh scores against lugli-only
     for a in arms.values():
         a["delta"], a["pct"] = {}, {}
         ids = {l.split()[1] for l in base["hashes"][0] if l.startswith("listhash ")} if base and base["hashes"] else set()
