@@ -9,81 +9,81 @@ Sandbox/pzb-bare-4222 devRoute=20,0;40,0;20,0;0,0
 # R-town: 90 s out and back through town streets (walked its full 90 s on 2026-11-06).
 # R-road: x=13652 south to the divided highway (y 3445-3455), east on the eastbound lane to x~14980, U-turn to the other lane, back west.
 # Built from Muldraugh worldmap.xml road rectangles (cells 45_10, 45_11 and neighbours), ~1.66 km out + return; Task 2 step 5 checks it in game.
-Sandbox/pzb-test-bare devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70
-Sandbox/pzb-test-bare:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309
-Sandbox/pzb-test-DamnLib devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70
-Sandbox/pzb-test-DamnLib:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309
-Sandbox/pzb-test-Ki5 devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70
-Sandbox/pzb-test-Ki5:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309
-Sandbox/pzb-test-PZButter_AuthenticZ devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70
-Sandbox/pzb-test-PZButter_AuthenticZ:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309
-Sandbox/pzb-test-PZButter_BetterGeneratorInfo devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70
-Sandbox/pzb-test-PZButter_BetterGeneratorInfo:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309
-Sandbox/pzb-test-PZButter_ExpandedStorage devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70
-Sandbox/pzb-test-PZButter_ExpandedStorage:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309
-Sandbox/pzb-test-PZButter_Fletcher devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70
-Sandbox/pzb-test-PZButter_Fletcher:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309
-Sandbox/pzb-test-PZButter_GradualStress devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70
-Sandbox/pzb-test-PZButter_GradualStress:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309
-Sandbox/pzb-test-PZButter_HybridCombatOverhaul devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70
-Sandbox/pzb-test-PZButter_HybridCombatOverhaul:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309
-Sandbox/pzb-test-PZButter_LivingWorld devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70
-Sandbox/pzb-test-PZButter_LivingWorld:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309
-Sandbox/pzb-test-PZButter_ProjectFullHD devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70
-Sandbox/pzb-test-PZButter_ProjectFullHD:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309
-Sandbox/pzb-test-PZButter_QoLCompendium devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70
-Sandbox/pzb-test-PZButter_QoLCompendium:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309
-Sandbox/pzb-test-PZButter_Revival devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70
-Sandbox/pzb-test-PZButter_Revival:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309
-Sandbox/pzb-test-PZButter_SMBSteps devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70
-Sandbox/pzb-test-PZButter_SMBSteps:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309
-Sandbox/pzb-test-PZButter_SizeMatter devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70
-Sandbox/pzb-test-PZButter_SizeMatter:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309
-Sandbox/pzb-test-PZButter_SuperGore devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70
-Sandbox/pzb-test-PZButter_SuperGore:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309
-Sandbox/pzb-test-PZButter_TienCoolers devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70
-Sandbox/pzb-test-PZButter_TienCoolers:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309
-Sandbox/pzb-test-PZButter_TrippingZombies devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70
-Sandbox/pzb-test-PZButter_TrippingZombies:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309
-Sandbox/pzb-test-PZButter_Viewpoint devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70
-Sandbox/pzb-test-PZButter_Viewpoint:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309
-Sandbox/pzb-test-PZButter_ViewpointExtendedSupport devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70
-Sandbox/pzb-test-PZButter_ViewpointExtendedSupport:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309
-Sandbox/pzb-test-PZButter_ViewpointLivingProps devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70
-Sandbox/pzb-test-PZButter_ViewpointLivingProps:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309
-Sandbox/pzb-test-PZButter_XensEnhancedGUI devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70
-Sandbox/pzb-test-PZButter_XensEnhancedGUI:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309
-Sandbox/pzb-test-PZButter_ViewpointVehicleHandling devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70
-Sandbox/pzb-test-PZButter_ViewpointVehicleHandling:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309
-Sandbox/pzb-test-PZButter_ProjectReflections devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70
-Sandbox/pzb-test-PZButter_ProjectReflections:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309
-Sandbox/pzb-test-PZButter_ViewpointPhysicsProps devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70
-Sandbox/pzb-test-PZButter_ViewpointPhysicsProps:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309
-Sandbox/pzb-test-PZButter_ViewpointWindSway devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70
-Sandbox/pzb-test-PZButter_ViewpointWindSway:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309
-Sandbox/pzb-test-PZButter_ShelfContents3D devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70
-Sandbox/pzb-test-PZButter_ShelfContents3D:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309
-Sandbox/pzb-test-PZButter_EnhancedWeapons devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70
-Sandbox/pzb-test-PZButter_EnhancedWeapons:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309
-Sandbox/pzb-test-PZButter_FittedBarricades devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70
-Sandbox/pzb-test-PZButter_FittedBarricades:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309
-Sandbox/pzb-test-PZButter_HorseMod devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70
-Sandbox/pzb-test-PZButter_HorseMod:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309
-Sandbox/pzb-test-PZButter_LiveWater devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70
-Sandbox/pzb-test-PZButter_LiveWater:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309
-Sandbox/pzb-test-PZButter_MoodleQuarters devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70
-Sandbox/pzb-test-PZButter_MoodleQuarters:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309
-Sandbox/pzb-test-PZButter_NeatUIGameOptions devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70
-Sandbox/pzb-test-PZButter_NeatUIGameOptions:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309
-Sandbox/pzb-test-PZButter_ProjectViewpointQOL devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70
-Sandbox/pzb-test-PZButter_ProjectViewpointQOL:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309
-Sandbox/pzb-test-PZButter_RepairableWindows devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70
-Sandbox/pzb-test-PZButter_RepairableWindows:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309
-Sandbox/pzb-test-PZButter_VFE devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70
-Sandbox/pzb-test-PZButter_VFE:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309
-Sandbox/pzb-test-PZButter_ViewpointVisibleLoot devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70
-Sandbox/pzb-test-PZButter_ViewpointVisibleLoot:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309
-Sandbox/pzb-test-PZButter_WhoseKeyIsThisLightKeys devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70
-Sandbox/pzb-test-PZButter_WhoseKeyIsThisLightKeys:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309
-Sandbox/pzb-test-PZButter_M24All devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70
-Sandbox/pzb-test-PZButter_M24All:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309
+Sandbox/pzb-test-bare devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70 devTeleport=13652,3136,0
+Sandbox/pzb-test-bare:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309 devTeleport=13652,3136,0
+Sandbox/pzb-test-DamnLib devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70 devTeleport=13652,3136,0
+Sandbox/pzb-test-DamnLib:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309 devTeleport=13652,3136,0
+Sandbox/pzb-test-Ki5 devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70 devTeleport=13652,3136,0
+Sandbox/pzb-test-Ki5:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309 devTeleport=13652,3136,0
+Sandbox/pzb-test-PZButter_AuthenticZ devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70 devTeleport=13652,3136,0
+Sandbox/pzb-test-PZButter_AuthenticZ:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309 devTeleport=13652,3136,0
+Sandbox/pzb-test-PZButter_BetterGeneratorInfo devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70 devTeleport=13652,3136,0
+Sandbox/pzb-test-PZButter_BetterGeneratorInfo:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309 devTeleport=13652,3136,0
+Sandbox/pzb-test-PZButter_ExpandedStorage devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70 devTeleport=13652,3136,0
+Sandbox/pzb-test-PZButter_ExpandedStorage:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309 devTeleport=13652,3136,0
+Sandbox/pzb-test-PZButter_Fletcher devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70 devTeleport=13652,3136,0
+Sandbox/pzb-test-PZButter_Fletcher:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309 devTeleport=13652,3136,0
+Sandbox/pzb-test-PZButter_GradualStress devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70 devTeleport=13652,3136,0
+Sandbox/pzb-test-PZButter_GradualStress:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309 devTeleport=13652,3136,0
+Sandbox/pzb-test-PZButter_HybridCombatOverhaul devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70 devTeleport=13652,3136,0
+Sandbox/pzb-test-PZButter_HybridCombatOverhaul:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309 devTeleport=13652,3136,0
+Sandbox/pzb-test-PZButter_LivingWorld devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70 devTeleport=13652,3136,0
+Sandbox/pzb-test-PZButter_LivingWorld:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309 devTeleport=13652,3136,0
+Sandbox/pzb-test-PZButter_ProjectFullHD devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70 devTeleport=13652,3136,0
+Sandbox/pzb-test-PZButter_ProjectFullHD:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309 devTeleport=13652,3136,0
+Sandbox/pzb-test-PZButter_QoLCompendium devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70 devTeleport=13652,3136,0
+Sandbox/pzb-test-PZButter_QoLCompendium:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309 devTeleport=13652,3136,0
+Sandbox/pzb-test-PZButter_Revival devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70 devTeleport=13652,3136,0
+Sandbox/pzb-test-PZButter_Revival:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309 devTeleport=13652,3136,0
+Sandbox/pzb-test-PZButter_SMBSteps devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70 devTeleport=13652,3136,0
+Sandbox/pzb-test-PZButter_SMBSteps:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309 devTeleport=13652,3136,0
+Sandbox/pzb-test-PZButter_SizeMatter devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70 devTeleport=13652,3136,0
+Sandbox/pzb-test-PZButter_SizeMatter:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309 devTeleport=13652,3136,0
+Sandbox/pzb-test-PZButter_SuperGore devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70 devTeleport=13652,3136,0
+Sandbox/pzb-test-PZButter_SuperGore:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309 devTeleport=13652,3136,0
+Sandbox/pzb-test-PZButter_TienCoolers devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70 devTeleport=13652,3136,0
+Sandbox/pzb-test-PZButter_TienCoolers:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309 devTeleport=13652,3136,0
+Sandbox/pzb-test-PZButter_TrippingZombies devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70 devTeleport=13652,3136,0
+Sandbox/pzb-test-PZButter_TrippingZombies:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309 devTeleport=13652,3136,0
+Sandbox/pzb-test-PZButter_Viewpoint devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70 devTeleport=13652,3136,0
+Sandbox/pzb-test-PZButter_Viewpoint:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309 devTeleport=13652,3136,0
+Sandbox/pzb-test-PZButter_ViewpointExtendedSupport devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70 devTeleport=13652,3136,0
+Sandbox/pzb-test-PZButter_ViewpointExtendedSupport:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309 devTeleport=13652,3136,0
+Sandbox/pzb-test-PZButter_ViewpointLivingProps devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70 devTeleport=13652,3136,0
+Sandbox/pzb-test-PZButter_ViewpointLivingProps:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309 devTeleport=13652,3136,0
+Sandbox/pzb-test-PZButter_XensEnhancedGUI devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70 devTeleport=13652,3136,0
+Sandbox/pzb-test-PZButter_XensEnhancedGUI:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309 devTeleport=13652,3136,0
+Sandbox/pzb-test-PZButter_ViewpointVehicleHandling devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70 devTeleport=13652,3136,0
+Sandbox/pzb-test-PZButter_ViewpointVehicleHandling:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309 devTeleport=13652,3136,0
+Sandbox/pzb-test-PZButter_ProjectReflections devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70 devTeleport=13652,3136,0
+Sandbox/pzb-test-PZButter_ProjectReflections:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309 devTeleport=13652,3136,0
+Sandbox/pzb-test-PZButter_ViewpointPhysicsProps devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70 devTeleport=13652,3136,0
+Sandbox/pzb-test-PZButter_ViewpointPhysicsProps:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309 devTeleport=13652,3136,0
+Sandbox/pzb-test-PZButter_ViewpointWindSway devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70 devTeleport=13652,3136,0
+Sandbox/pzb-test-PZButter_ViewpointWindSway:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309 devTeleport=13652,3136,0
+Sandbox/pzb-test-PZButter_ShelfContents3D devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70 devTeleport=13652,3136,0
+Sandbox/pzb-test-PZButter_ShelfContents3D:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309 devTeleport=13652,3136,0
+Sandbox/pzb-test-PZButter_EnhancedWeapons devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70 devTeleport=13652,3136,0
+Sandbox/pzb-test-PZButter_EnhancedWeapons:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309 devTeleport=13652,3136,0
+Sandbox/pzb-test-PZButter_FittedBarricades devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70 devTeleport=13652,3136,0
+Sandbox/pzb-test-PZButter_FittedBarricades:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309 devTeleport=13652,3136,0
+Sandbox/pzb-test-PZButter_HorseMod devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70 devTeleport=13652,3136,0
+Sandbox/pzb-test-PZButter_HorseMod:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309 devTeleport=13652,3136,0
+Sandbox/pzb-test-PZButter_LiveWater devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70 devTeleport=13652,3136,0
+Sandbox/pzb-test-PZButter_LiveWater:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309 devTeleport=13652,3136,0
+Sandbox/pzb-test-PZButter_MoodleQuarters devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70 devTeleport=13652,3136,0
+Sandbox/pzb-test-PZButter_MoodleQuarters:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309 devTeleport=13652,3136,0
+Sandbox/pzb-test-PZButter_NeatUIGameOptions devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70 devTeleport=13652,3136,0
+Sandbox/pzb-test-PZButter_NeatUIGameOptions:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309 devTeleport=13652,3136,0
+Sandbox/pzb-test-PZButter_ProjectViewpointQOL devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70 devTeleport=13652,3136,0
+Sandbox/pzb-test-PZButter_ProjectViewpointQOL:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309 devTeleport=13652,3136,0
+Sandbox/pzb-test-PZButter_RepairableWindows devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70 devTeleport=13652,3136,0
+Sandbox/pzb-test-PZButter_RepairableWindows:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309 devTeleport=13652,3136,0
+Sandbox/pzb-test-PZButter_VFE devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70 devTeleport=13652,3136,0
+Sandbox/pzb-test-PZButter_VFE:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309 devTeleport=13652,3136,0
+Sandbox/pzb-test-PZButter_ViewpointVisibleLoot devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70 devTeleport=13652,3136,0
+Sandbox/pzb-test-PZButter_ViewpointVisibleLoot:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309 devTeleport=13652,3136,0
+Sandbox/pzb-test-PZButter_WhoseKeyIsThisLightKeys devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70 devTeleport=13652,3136,0
+Sandbox/pzb-test-PZButter_WhoseKeyIsThisLightKeys:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309 devTeleport=13652,3136,0
+Sandbox/pzb-test-PZButter_M24All devRoute=-16,70;17,74;40,129;40,169;37,209;77,209;37,209;40,169;40,129;17,74;-16,70 devTeleport=13652,3136,0
+Sandbox/pzb-test-PZButter_M24All:S5 devRoute=0,194;0,284;38,319;400,319;900,319;1328,319;1343,314;1328,309;900,309;348,309 devTeleport=13652,3136,0

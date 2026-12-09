@@ -234,6 +234,16 @@ for e in "${PROPS_ENTRIES[@]}"; do
     [[ -z "$role" ]] || die "--props $e is ignored: $k has role=$role (a part follows its unit, a fix is always on). To switch it off for a test use --jvm \"-Dpzbutter.devOff=$k\""
 done
 
+# a routes.txt line may carry a third field devTeleport=x,y,z (the route's own start square): added unless --props sets one,
+# so a route does not depend on where the save spawns the player
+route_start() {
+    printf '%s\n' "${PROPS_ENTRIES[@]}" | grep -q '^devTeleport=' && return 0
+    local tp
+    tp="$(grep -v '^#' "$TOOLS/routes.txt" 2>/dev/null | grep -m1 "^[[:space:]]*$1[[:space:]]" | awk '{print $3}')"
+    [[ "$tp" == devTeleport=* ]] && add_prop_entry "$tp"
+    return 0
+}
+
 # walk scenes: S4/S8 take devRoute from tools/routes.txt when --props has none (explicit --props wins)
 case "$SCENE" in
     S4|S8)
@@ -244,6 +254,7 @@ case "$SCENE" in
                 exit 2
             fi
             add_prop_entry "$ROUTE_LINE"
+            route_start "$MODE/$SAVE_NAME"
         fi
         ;;
 esac
@@ -251,7 +262,7 @@ esac
 # the drive scene takes its route from the ":S5" line of the same save when --props has none (optional: no line, no route)
 if [[ "$SCENE" == S5 ]] && ! printf '%s\n' "${PROPS_ENTRIES[@]}" | grep -q '^devRoute='; then
     ROUTE_LINE="$(grep -v '^#' "$TOOLS/routes.txt" 2>/dev/null | grep -m1 "^[[:space:]]*$MODE/$SAVE_NAME:S5[[:space:]]" | awk '{print $2}')"
-    [[ -z "$ROUTE_LINE" ]] || add_prop_entry "$ROUTE_LINE"
+    if [[ -n "$ROUTE_LINE" ]]; then add_prop_entry "$ROUTE_LINE"; route_start "$MODE/$SAVE_NAME:S5"; fi
 fi
 
 PROPS_LINE="${PROPS_ENTRIES[*]}"
