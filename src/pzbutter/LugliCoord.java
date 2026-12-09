@@ -60,7 +60,7 @@ final class LugliCoord {
         new Row("fl", "fastloading.dxtprep", "off", "lugli.fastloading.DxtPrep.ON",
             List.of("texCompress", "texCompressGpu", "texCompressDiskCache"), Side.PZB, ""),
         new Row("fl", "fastloading.pixelprep", "off", "lugli.fastloading.PixelPrep.ON", List.of("mipmapArrays"), Side.LUGLI, ""),
-        new Row("fl", "fastloading.paeth", "off", "lugli.fastloading.PngPaeth.ON", List.of("pngPaethFast"), Side.PZB, "paeth"),
+        new Row("fl", "fastloading.paeth", "off", "lugli.fastloading.PngPaeth.ON", List.of("pngPaethFast"), Side.LUGLI, "paeth"), // B1: Lugli 28-57% faster both rounds (bench logs b1_paeth_r1/r2)
         new Row("fl", "fastloading.parse", "off", "lugli.fastloading.ScriptParse.ON", List.of("scriptParserFast"), Side.PZB, "parse"),
         new Row("fl", "fastloading.luaindex", "off", "lugli.fastloading.LuaLoadedIndex.ON", List.of("luaRequireIndex"), Side.PZB, ""),
         new Row("fl", "fastloading.luamatch", "off", "lugli.fastloading.LuaMatch.ON", List.of("luaStringPool"), Side.PZB, ""),
