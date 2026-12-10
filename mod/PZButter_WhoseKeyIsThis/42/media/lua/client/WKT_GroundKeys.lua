@@ -281,6 +281,7 @@ end
 --- Labels are only ever taken off the list when a full sweep ends, as before.
 --- Switches: WKT_PerfPatchConfig.groundRender / .groundClip = false.
 local PERF_FULL_MS, PERF_RECHECK_MS, PERF_MOVE = 2000, 500, 3
+local SLICES = 8        -- frames one Lua full sweep is spread over; upstream dropped its own constant when it moved to a per-frame square budget (2026-12-09)
 local perf = {}          -- playerNum -> state
 local squareSrc = {}     -- playerNum -> { cell, src, get }
 

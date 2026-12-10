@@ -20,7 +20,7 @@
  --[[
      Whose Key Is This?  /  이 열쇠는 어디꺼야?
      Keys lying on the ground.
-@@ -252,21 +268,178 @@
+@@ -252,21 +268,179 @@
      return seen, true
  end
  
@@ -39,6 +39,7 @@
 +--- Labels are only ever taken off the list when a full sweep ends, as before.
 +--- Switches: WKT_PerfPatchConfig.groundRender / .groundClip = false.
 +local PERF_FULL_MS, PERF_RECHECK_MS, PERF_MOVE = 2000, 500, 3
++local SLICES = 8        -- frames one Lua full sweep is spread over; upstream dropped its own constant when it moved to a per-frame square budget (2026-12-09)
 +local perf = {}          -- playerNum -> state
 +local squareSrc = {}     -- playerNum -> { cell, src, get }
 +
@@ -212,7 +213,7 @@
          return
      end
  
-@@ -274,111 +447,89 @@
+@@ -274,111 +448,89 @@
      if cell == nil then return end
  
      local now = getTimestampMs()
