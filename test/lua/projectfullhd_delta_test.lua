@@ -2,7 +2,7 @@ dofile("test/lua/stubs.lua")
 -- PFHD-2: a move plan keeps only the chunks whose liveAt flipped (the entering and leaving rings);
 -- an unchanged move is empty; radius 0 is empty; policy and periodic plans are never filtered; the
 -- kept set equals the unpatched plan filtered by "liveAt differs"; the marker never leaks.
-local WORKSHOP = "/home/mitori/.local/share/Steam/steamapps/workshop/content/108600"
+local WORKSHOP = os.getenv("PZ_WORKSHOP") or ((os.getenv("HOME") or "") .. "/.steam/steam/steamapps/workshop/content/108600")
 local POLICY = WORKSHOP .. "/3803108123/mods/ProjectFullHD/common/media/lua/shared/ProjectFullHD/ProjectFullHD_Policy.lua"
 local MINE = "mod/PZButter/42/media/lua/shared/PZButter/Mods/ProjectFullHD/PZB_ProjectFullHD_Delta.lua"
 

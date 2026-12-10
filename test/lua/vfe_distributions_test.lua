@@ -1,7 +1,7 @@
 -- modopt-24 1.4: the cached removal gives the tables the game's own function gives, appends included.
 local here = debug.getinfo(1, "S").source:sub(2)
 local root = here:match("^(.*)/test/lua/") or "."
-local GAME = (os.getenv("PZ_GAME") or "/home/mitori/.steam/steam/steamapps/common/ProjectZomboid")
+local GAME = (os.getenv("PZ_GAME") or ((os.getenv("HOME") or "") .. "/.steam/steam/steamapps/common/ProjectZomboid"))
     .. "/media/lua/server/Items/SuburbsDistributions.lua"
 local f = io.open(GAME)
 if not f then print("vfe_distributions_test skipped (game not installed)") return end

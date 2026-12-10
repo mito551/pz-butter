@@ -1,7 +1,7 @@
 -- modopt-24 3.3: the gate answers only what the target would answer without touching anything; clamp is equal.
 local here = debug.getinfo(1, "S").source:sub(2)
 local root = here:match("^(.*)/test/lua/") or "."
-local TARGET = (os.getenv("PZ_WORKSHOP") or "/home/mitori/.steam/steam/steamapps/workshop/content/108600")
+local TARGET = (os.getenv("PZ_WORKSHOP") or ((os.getenv("HOME") or "") .. "/.steam/steam/steamapps/workshop/content/108600"))
     .. "/3777481047/mods/GradualStress/42/media/lua/shared/GradualStress_Config.lua"
 require = function() end
 local say = print

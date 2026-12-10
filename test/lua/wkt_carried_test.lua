@@ -11,7 +11,7 @@ getTimestampMs = function() return clock end
 
 -- real isCarriedBy from the target, so the filter is the target's own
 local WORKSHOP = os.getenv("PZ_WORKSHOP")
-    or "/home/mitori/.local/share/Steam/steamapps/workshop/content/108600"
+    or ((os.getenv("HOME") or "") .. "/.steam/steam/steamapps/workshop/content/108600")
 dofile(WORKSHOP .. "/3784348098/mods/WhoseKeyIsThis/42/media/lua/shared/WKT_Shared.lua")
 
 local inv = {}   -- the player's inventory; the outermost container of carried items

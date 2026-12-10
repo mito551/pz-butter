@@ -1,7 +1,7 @@
 -- modopt-24 1.6: same items written with the cache as by the target's own function; a changed key scans again.
 local here = debug.getinfo(1, "S").source:sub(2)
 local root = here:match("^(.*)/test/lua/") or "."
-local TARGET = (os.getenv("PZ_WORKSHOP") or "/home/mitori/.steam/steam/steamapps/workshop/content/108600")
+local TARGET = (os.getenv("PZ_WORKSHOP") or ((os.getenv("HOME") or "") .. "/.steam/steam/steamapps/workshop/content/108600"))
     .. "/3784348098/mods/WhoseKeyIsThisLightKeys/42/media/lua/shared/WKTL_Weight.lua"
 if not io.open(TARGET) then print("wktl_cache_test skipped (target not installed)") return end
 local say = print

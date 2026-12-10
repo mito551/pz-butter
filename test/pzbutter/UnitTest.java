@@ -96,7 +96,7 @@ final class UnitTest {
         Settings.load(SelfTest.write("enabled=true\n"));
         Settings.force(java.util.List.of("cutaway"));
         try {
-            assert !Settings.flag("roofHideSpatial") && !Settings.flag("windGate") == !Settings.flag("windGate");
+            assert !Settings.flag("roofHideSpatial") && !Settings.flag("windGate") : "forced unit switches off its parts";
             assert Settings.flag("lightInfoOncePerFrame") : "only the forced unit goes off";
         } finally { Settings.unforce("cutaway"); }
     }
