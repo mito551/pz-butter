@@ -15,8 +15,9 @@ final class RewritesEnabledTest {
         if (r.cls().equals(BootRewrites.GS)) return Settings.enabled && "true".equalsIgnoreCase(String.valueOf(Settings.raw("luaPrecompile")).trim());
         return switch (key) {
             case "lightingBudget" -> Settings.enabled && Settings.num("lightingBudget") > 0 || Settings.flag("lightInfoChunkGate");
-            case "renderChunkTopUp" -> Settings.enabled && Settings.num(key) > 0;
-            case "lightingNewChunkBudget" -> Settings.enabled && Settings.num(key) > 0;
+            case "renderChunkTopUp", "lightingNewChunkBudget", "lightSwitchCheckMs" -> Settings.enabled && Settings.num(key) > 0;
+            case "fileInflight" -> Settings.enabled && (Settings.flag("bootPump") || FileKnobs.resolveInflight(Settings.num("fileInflight"), Runtime.getRuntime().availableProcessors()) > 0);
+            case "texCompress" -> Settings.flag("texCompress") || Settings.flag("texCompressDiskCache");
             case "hotsaveStaged" -> Settings.flag(key) || Settings.flag("hotsaveSlack");
             case "vehicleSmooth" -> Settings.enabled && (Settings.flag(key) || Settings.num("physicsStepHz") > 0) || Settings.flag("devPhysicsStepLog");
             case "handoffLinkDefer" -> Settings.flag(key) || Settings.flag("devRecalcDeferCheck");

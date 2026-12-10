@@ -363,8 +363,9 @@ public final class TexDiskCache {
 
     /** File worker, after a load task decoded imageData: mips when its chain is built. */
     public static void prepare(Object imageData, boolean mips) {
-        if (!guard.on || !TexTransform.transformState) return;
+        if (!guard.on) return;
         try {
+            if (!FastTransform.active("texCompress")) return;
             if (!(imageData instanceof ImageData image) || image.data == null) return;
             if (stubs.containsKey(image)) return;
             if (!zombie.core.textures.TextureID.useCompressionOption) return;
@@ -415,8 +416,9 @@ public final class TexDiskCache {
     public static void onGenerateEnter(Object textureId, boolean arg) {
         uploading = null;
         current = null;
-        if (!guard.on || !TexTransform.transformState) return;
+        if (!guard.on) return;
         try {
+            if (!FastTransform.active("texCompress")) return;
             if (driverStore == null) openDriverStore(TexCompress.gl);
             if (prepared.isEmpty() || !(textureId instanceof zombie.core.textures.TextureID texture)) return;
             Object data = Fields.DATA.get(texture);
@@ -663,8 +665,9 @@ public final class TexDiskCache {
      * (the page's key is kept for the upload's record). Reads the page's bytes once to key it; a decode costs far more than that.
      */
     public static Object onPackEnter(Object task) {
-        if (!skipGuard.on || !guard.on || !TexTransform.transformState || !zombie.core.textures.TextureID.useCompressionOption) return null;
+        if (!skipGuard.on || !guard.on) return null;
         try {
+            if (!FastTransform.active("texCompress") || !zombie.core.textures.TextureID.useCompressionOption) return null;
             Store store = driverStore;
             if (store == null || !store.ready() || !firstReplayChecked) return null;
             int flags = TexCompress.reflectFlags(task);

@@ -29,7 +29,9 @@ final class Rewrites {
             Map.entry("handoffBorderBits", List.of("devBorderBitsCheck")),
             Map.entry("separateEdgeBits", List.of("devEdgeBitsCheck")),
             Map.entry("zombieStatsFold", List.of("entityUpdateParallel")),   // the batch's statistics hand-off is this call swap
-            Map.entry("puddleEarlyZ", List.of("fogEarlyZ")));
+            Map.entry("puddleEarlyZ", List.of("fogEarlyZ")),
+            Map.entry("fileInflight", List.of("bootPump")),
+            Map.entry("texCompress", List.of("texCompressDiskCache")));
 
     record R(String key, String cls, boolean addsFields, BiFunction<byte[], ClassLoader, byte[]> fn, List<String> alsoBy) {
         R(String key, String cls, boolean addsFields, BiFunction<byte[], ClassLoader, byte[]> fn) {
@@ -38,6 +40,9 @@ final class Rewrites {
 
         boolean enabled() {
             if (cls.equals(BootRewrites.GS)) return Settings.enabled && "true".equalsIgnoreCase(String.valueOf(Settings.raw("luaPrecompile")).trim());   // GameServer is being defined: Settings.flag would resolve Side, which loads GameServer again (the hook checks the key at run time)
+            if ("fileInflight".equals(key))
+                return Settings.enabled && (Settings.flag("bootPump")
+                    || FileKnobs.resolveInflight(Settings.num("fileInflight"), Runtime.getRuntime().availableProcessors()) > 0);
             boolean own = on(key);
             if (own) return true;
             for (String k : alsoBy) if (on(k)) return true;
@@ -56,6 +61,15 @@ final class Rewrites {
     private Rewrites() {}
 
     static {
+        ALL.add(new R("ecsLookupFast", FastTransform.ECS, false, FastTransform::ecs));
+        ALL.add(new R("profilerThreadMemo", FastTransform.PROFILER, false, FastTransform::profiler));
+        ALL.add(new R("sleepCheckMemo", FastTransform.PLAYER, false, FastTransform::sleep));
+        ALL.add(new R("lightSwitchCheckMs", FastTransform.SWITCH, true, FastTransform::lightSwitch));
+        ALL.add(new R("animBonesParallel", FastTransform.ANIM, true, FastTransform::anim));
+        ALL.add(new R("puddleDepthFast", FastTransform.PUDDLE, false, FastTransform::puddle));
+        ALL.add(new R("wake", FastTransform.WORLD_STREAMER, false, FastTransform::wake));
+        ALL.add(new R("fileInflight", FastTransform.FILE_SYSTEM, false, FastTransform::fileInflight));
+        ALL.add(new R("texCompress", FastTransform.TEXTURE_ID, false, FastTransform::texCompress));
         ALL.add(new R("cutawayFast", BakeRewrites.CUT_LEVEL, true, BakeRewrites::cutawayField));
         ALL.add(new R("entityUpdatePipeline", "zombie/GameTime", false, PipeRewrites::pomReads));
         ALL.add(new R("entityUpdatePipeline", "zombie/characters/IsoZombie", false, PipeRewrites::pomReads));

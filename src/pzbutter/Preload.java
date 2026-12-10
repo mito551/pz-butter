@@ -17,6 +17,16 @@ final class Preload {
 
     static LogSink log() throws java.io.IOException { return new LogSink(Dirs.state("preload.log"), 1 << 20); }
 
+    /** Appends one line to an open premain log without reopening/truncating it; ignores null or I/O errors. */
+    static void note(LogSink log, String msg) {
+        if (log == null) return;
+        try {
+            long now = System.currentTimeMillis();
+            log.begin(now).text(msg).end(now);
+            log.flushBuf();
+        } catch (Throwable ignored) {}
+    }
+
     enum State { ACTIVE, NEEDS_RESTART, OFF }
 
     record Decision(boolean install, String reason) {}
@@ -75,7 +85,7 @@ final class Preload {
         ran = true;
         running = true;
         DevAudit.report("premain");
-        try {
+        try (LogSink log = openLogQuietly()) {
             Settings.load();
             WovenJar.preInit();   // before any transformer or game class
             Training.preInit();   // before ZombieBuddy collects patches: a training run arms the dev scene hooks
@@ -92,95 +102,18 @@ final class Preload {
                     try { Census.installFailure = String.valueOf(t); } catch (Throwable ignored) {}
                 }
             }
-            if (Settings.enabled && Settings.flag("wake")) {
-                if (loaded.contains("zombie.iso.WorldStreamer")) {
-                    try (var log = Preload.log()) {
-                        log.begin(System.currentTimeMillis()).text("wake skipped WorldStreamer loaded before premain").end(System.currentTimeMillis());
-                        log.flushBuf();
-                    } catch (Throwable ignored) {}
-                    StreamWake.transformState = false;
-                    StreamWake.transformReason = "WorldStreamer loaded before premain";
-                } else {
-                    try {
-                        inst.addTransformer(WovenJar.wrap(new WakeTransform(), "zombie/iso/WorldStreamer"::equals), false);
-                        // transformState is set by WakeTransform when WorldStreamer actually loads/rewrites
-                        try (var log = Preload.log()) {
-                            log.begin(System.currentTimeMillis()).text("wake transform installed").end(System.currentTimeMillis());
-                            log.flushBuf();
-                        } catch (Throwable ignored) {}
-                    } catch (Throwable t) {
-                        StreamWake.transformState = false;
-                        StreamWake.transformReason = String.valueOf(t);
-                        try (var log = Preload.log()) {
-                            log.begin(System.currentTimeMillis()).text("wakeTransform " + t).end(System.currentTimeMillis());
-                            log.flushBuf();
-                        } catch (Throwable ignored) {}
-                    }
-                }
-            }
-            ClassTransformer.diag("fileInflight branch: enabled=" + Settings.enabled + " bootPump=" + Settings.flag("bootPump") + " fileInflight=" + Settings.num("fileInflight") + " FileSystemImpl loaded=" + loaded.contains("zombie.fileSystem.FileSystemImpl"));
-            if (Settings.enabled && (Settings.flag("bootPump") || FileKnobs.resolveInflight(Settings.num("fileInflight"), Runtime.getRuntime().availableProcessors()) > 0)) {
-                if (loaded.contains("zombie.fileSystem.FileSystemImpl")) {
-                    try (var log = Preload.log()) {
-                        log.begin(System.currentTimeMillis()).text("fileInflight skipped FileSystemImpl loaded before premain").end(System.currentTimeMillis());
-                        log.flushBuf();
-                    } catch (Throwable ignored) {}
-                    FileTransform.transformState = false;
-                    FileTransform.transformReason = "FileSystemImpl loaded before premain";
-                } else {
-                    try {
-                        // retransform-capable: the rewrite only changes two constants (no member added), so a class that got defined between the
-                        // snapshot above and this call is retransformed below (C-195: the transformer was never offered FileSystemImpl)
-                        inst.addTransformer(WovenJar.wrap(new FileTransform(), "zombie/fileSystem/FileSystemImpl"::equals), true);
-                        FileTransform.transformState = false;   // set by the transform itself when it rewrites the class
-                        for (Class<?> c : inst.getAllLoadedClasses()) {
-                            if (!c.getName().equals("zombie.fileSystem.FileSystemImpl")) continue;
-                            ClassTransformer.diag("fileInflight: FileSystemImpl was defined before the transformer, retransforming");
-                            try { inst.retransformClasses(c); } catch (Throwable t) { ClassTransformer.diag("fileInflight retransform failed: " + t); }
-                        }
-                        FileTransform.transformReason = "FileSystemImpl not rewritten (loaded before the transformer?)";
-                        try (var log = Preload.log()) {
-                            log.begin(System.currentTimeMillis()).text("fileInflight transform installed").end(System.currentTimeMillis());
-                            log.flushBuf();
-                        } catch (Throwable ignored) {}
-                    } catch (Throwable t) {
-                        FileTransform.transformState = false;
-                        FileTransform.transformReason = String.valueOf(t);
-                        try (var log = Preload.log()) {
-                            log.begin(System.currentTimeMillis()).text("fileInflight transform " + t).end(System.currentTimeMillis());
-                            log.flushBuf();
-                        } catch (Throwable ignored) {}
-                    }
-                }
-            }
-            if (Settings.enabled && (Settings.flag("texCompress") || Settings.flag("texCompressDiskCache"))) {   // the cache uses the same upload rewrite
+            if (Settings.enabled && (Settings.flag("texCompress") || Settings.flag("texCompressDiskCache"))) {
                 TexCompress.preInit();
-                try {
-                    TexTransform.transformState = false;   // set by the transform itself when it rewrites the class (at load, or on ZombieBuddy's retransform when TextureID loaded first)
-                    TexTransform.transformReason = "TextureID not rewritten yet";
-                    inst.addTransformer(WovenJar.wrap(new TexTransform(), "zombie/core/textures/TextureID"::equals), true);
-                    try (var log = Preload.log()) {
-                        log.begin(System.currentTimeMillis()).text("texCompress transform registered").end(System.currentTimeMillis());
-                        log.flushBuf();
-                    } catch (Throwable ignored) {}
-                } catch (Throwable t) {
-                    TexTransform.transformState = false;
-                    TexTransform.transformReason = String.valueOf(t);
-                    try (var log = Preload.log()) {
-                        log.begin(System.currentTimeMillis()).text("texCompress transform " + t).end(System.currentTimeMillis());
-                        log.flushBuf();
-                    } catch (Throwable ignored) {}
-                }
             }
             if (Settings.enabled && System.getProperty("pzbutter.harness") == null) ZbOrder.install();
             DefDiag.maybeStart(inst);
             HangDump.maybeStart();
-            Runnable fast = fast(inst, loaded);   // registered before the worker transformer defines its classes
+            Runnable fast = fast(inst, loaded, log);   // registered before the worker transformer defines its classes
             var list = WorkerList.load(gameRevision());
             var d = decide(gameRevision(), list, Settings.num("frameThreads"), Settings.flag("luaWorkerGate"),
                     Settings.enabled, ManagementFactory.getRuntimeMXBean().getInputArguments(), inst != null, loaded);
-            if (!d.install()) { reason = d.reason(); state = State.OFF; fast.run(); return; }
-            install(inst, list);
+            if (!d.install()) { reason = d.reason(); state = State.OFF; note(log, "workers off: " + reason); fast.run(); return; }
+            install(inst, list, log);
             fast.run();
         } catch (Throwable t) {
             reason = "premain: " + t; state = State.OFF;
@@ -189,15 +122,21 @@ final class Preload {
         }
     }
 
-    private static Runnable fast(Instrumentation inst, Set<String> loaded) {
+    private static LogSink openLogQuietly() {
+        try { return Preload.log(); } catch (Throwable ignored) { return null; }
+    }
+
+    private static Runnable fast(Instrumentation inst, Set<String> loaded, LogSink log) {
         if (!Settings.enabled) return () -> {};
         try {
             Runnable finish = FastTransform.install(inst, loaded);
+            note(log, "fastTransform installed (inst=" + (inst != null) + ")");
             return () -> {
                 try { finish.run(); }
                 catch (Throwable t) { try { Log.say("fastTransform install " + t); } catch (Throwable ignored) {} }
             };
         } catch (Throwable t) {
+            note(log, "fastTransform install failed: " + t);
             try { Log.say("fastTransform install " + t); } catch (Throwable ignored) {}
             return () -> {};
         }
@@ -205,10 +144,14 @@ final class Preload {
 
     /** Installs the transformer, defines every listed class, checks the markers. Any path ending OFF has removed the transformer. */
     static void install(Instrumentation inst, WorkerList list) {
+        try (LogSink log = openLogQuietly()) { install(inst, list, log); }
+        catch (Throwable ignored) {}
+    }
+
+    static void install(Instrumentation inst, WorkerList list, LogSink log) {
         java.lang.instrument.ClassFileTransformer t = null;
         try {
             Scratch.init(list);
-            var log = Preload.log();
             t = WovenJar.wrap(new WorkerTransform(list, log), name -> false);   // only bytes: the marker check below reads the loaded class
             var warm = resource(list.classes().get(0));   // warm-up: load the transformer's own classes first (a missing class fails at forName)
             if (warm != null) WorkerTransform.transform(warm, list);

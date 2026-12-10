@@ -1135,7 +1135,7 @@ final class StreamTest {
         try {
             java.io.InputStream in = ClassLoader.getSystemResourceAsStream("zombie/iso/WorldStreamer.class");
             byte[] orig = in.readAllBytes(); in.close();
-            byte[] tr = WakeTransform.transform(orig);
+            byte[] tr = FastTransform.wake(orig, ClassLoader.getSystemClassLoader());
             assert tr != null;
             var cf = java.lang.classfile.ClassFile.of();
             var a = cf.parse(orig); var b = cf.parse(tr);
@@ -1196,7 +1196,7 @@ final class StreamTest {
         try {
             java.io.InputStream in = ClassLoader.getSystemResourceAsStream("java/lang/Object.class");
             byte[] orig = in.readAllBytes(); in.close();
-            assert WakeTransform.transform(orig) == null;
+            assert FastTransform.wake(orig, ClassLoader.getSystemClassLoader()) == null;
         } catch (Exception e) { throw new RuntimeException(e); }
     }
 
