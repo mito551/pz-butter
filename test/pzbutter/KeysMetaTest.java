@@ -55,7 +55,7 @@ final class KeysMetaTest {
         for (Keys.Key k : Keys.BY_NAME.values()) {
             boolean want = (k.name().equals("enabled") || k.name().endsWith("Features") && k.kind() == Keys.Kind.TOP
                 || Keys.visible(k) && k.kind() == Keys.Kind.TRADEOFF && k.type() != Keys.Type.TEXT)
-                && !(k.name().equals("bootScreen") && !LugliCoord.flInstalled());
+                && !(k.name().equals("bootScreen") && !LugliCoord.flInstalled()) && !(k.name().equals("luajitMode") && !LuajitCoord.present());
             assert page.contains(k.name()) == want : k.name() + (want ? " missing from" : " should not be on") + " the page";
         }
     }

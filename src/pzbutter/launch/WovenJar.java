@@ -150,12 +150,6 @@ public final class WovenJar {
         catch (Exception x) { return false; }
     }
 
-    /** The woven folder while this launch serves the jar, else null (the compiled-Lua cache lives beside it). */
-    static Path servedFolder() { return mode == Mode.SERVE && jar != null ? jar.getParent() : null; }
-
-    /** SHA-256 of the list this launch serves: the compiled-Lua cache is valid for exactly this woven generation. */
-    static String servedListHash() throws Exception { return LuaJitCache.sha256(list); }
-
     /**
      * The luaJit runtime classes of this PZ Butter jar, to be saved in the woven jar so the AOT cache can hold them (C-172 Task 6):
      * LuaJit, LuaJitCompiled, LuaJitOps, LuaJitCache and their nested classes. LuaJitCompiler (Class-File API, cache misses only) and
@@ -184,7 +178,7 @@ public final class WovenJar {
 
     /** Only for a jar that is not on this JVM's class path: the JVM opens it again by name ("error in finding JAR file"). */
     private static void discard() {
-        for (Path p : new Path[] {list, jar, jar.resolveSibling(LuaJitCache.LIST), jar.resolveSibling(LuaJitCache.JAR)}) {   // the compiled-Lua cache goes with its woven generation
+        for (Path p : new Path[] {list, jar, jar.resolveSibling(LuaJitCache.LIST), jar.resolveSibling(LuaJitCache.JAR)}) {   // a compiled-Lua cache from before C-261 lived here
             try { Files.deleteIfExists(p); }
             catch (IOException io) { Log.say("wovenJar: " + p.getFileName() + " stays for now: " + io); }
         }
@@ -367,7 +361,9 @@ public final class WovenJar {
             targetOf.put(c.getName(), target);
             if (!p.isAdvice()) delegated.add(target);
         }
-        classes.removeIf(n -> delegated.contains(n) || loadedEarly.contains(n) || n.startsWith("me/zed_0xff/") || n.startsWith("java/") || n.startsWith("jdk/") || n.startsWith("pzbutter/"));
+        boolean luajit = LuajitCoord.guarded();   // H2: pz-luajit swaps these at load and aborts on changed stock bytes
+        classes.removeIf(n -> delegated.contains(n) || loadedEarly.contains(n) || n.startsWith("me/zed_0xff/") || n.startsWith("java/") || n.startsWith("jdk/") || n.startsWith("pzbutter/")
+            || luajit && LuajitCoord.SHADOWED.contains(n));
         var patches = new LinkedHashSet<String>();
         targetOf.forEach((patch, target) -> { if (classes.contains(target)) patches.add(patch); });
         return new Plan(classes, patches);
@@ -388,7 +384,8 @@ public final class WovenJar {
     record Manifest(Set<String> classes, Set<String> patches, Map<Path, String> inputs, Map<Path, String> settings, Path game,
         Map<Path, String> mods, String runtime) {}
 
-    private static String runtime() { return Runtime.version() + " cpus=" + Runtime.getRuntime().availableProcessors(); }
+    /** H2: a jar made with pz-luajit (shadowed classes left out) is not reused without it, nor the other way round. */
+    private static String runtime() { return Runtime.version() + " cpus=" + Runtime.getRuntime().availableProcessors() + (LuajitCoord.guarded() ? " pz-luajit" : ""); }
 
     /** zbConfig: ZombieBuddy's config.json, of which only the preload jars count; null when there is none. */
     static void write(Path jarFile, Path listFile, Map<String, byte[]> classes, java.util.Collection<String> patches, List<Path> inputs, Path settings,
@@ -481,7 +478,7 @@ public final class WovenJar {
     }
 
     /** A jar by its directory (each entry's name, size and CRC: the 140 MB game jar costs milliseconds), another file by its bytes. */
-    private static String hash(Path p) throws Exception {
+    static String hash(Path p) throws Exception {
         var sha = MessageDigest.getInstance("SHA-256");
         try (var zip = new java.util.zip.ZipFile(p.toFile())) {
             zip.stream().forEach(e -> sha.update((e.getName() + "|" + e.getSize() + "|" + e.getCrc() + "\n").getBytes(StandardCharsets.UTF_8)));

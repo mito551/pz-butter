@@ -223,8 +223,8 @@ final class JvmFlags {
         return out;
     }
 
-    /** luajit.jar of this woven folder when both it and luajit.list exist, else null. */
-    static Path luaJitJarFor(Path wovenFolder) { return LuaJitCache.usable(wovenFolder) ? wovenFolder.resolve(LuaJitCache.JAR) : null; }
+    /** luajit.jar of this cache folder when both it and luajit.list exist, else null. */
+    static Path luaJitJarFor(Path folder) { return LuaJitCache.usable(folder) ? folder.resolve(LuaJitCache.JAR) : null; }
 
     /** The woven jar to put first on the class path, or null. Its unsigned classes need the unsigned game copy beside them. */
     static Path wovenFor(boolean wanted, boolean unsigned, Path aotDir) {
@@ -236,6 +236,7 @@ final class JvmFlags {
             boolean on = Settings.flag("aotCache");
             Path cache = aot.dir().resolve("client.aot"), state = cache.resolveSibling("client.aot.state");
             if (!on) return undo("aot");
+            if (LuajitCoord.guardsAot()) { Log.say("aotCache: off while pz-luajit is installed (an AOT argument makes it run stock); luajitMode=off brings it back"); return undo("aot"); }
             if (!knownFlag("AOTCache") || !knownFlag("AOTCacheOutput")) { Log.say("aotCache: this JVM has no AOT cache flags"); return undo("aot"); }
             String cp = aotClasspath(json);
             if (cp == null) { Log.say("aotCache: off, the launcher classpath holds a directory besides '.' (the JVM cannot create an AOT cache with one)"); return undo("aot"); }
@@ -256,7 +257,7 @@ final class JvmFlags {
                 cp = woven + java.io.File.pathSeparator + cp;
                 inputs = Arrays.copyOf(inputs, inputs.length + 1);
                 inputs[inputs.length - 1] = woven;   // a new jar means a new recording
-                Path jitJar = luaJitJarFor(woven.getParent());   // C-172 Task 7: the compiled-Lua cache, right after the woven jar
+                Path jitJar = luaJitJarFor(LuaJitCache.folder());   // C-172 Task 7: the compiled-Lua cache, right after the woven jar (C-261: its own folder)
                 if (jitJar != null) {
                     cp = cp.replaceFirst(java.util.regex.Pattern.quote(woven.toString()), java.util.regex.Matcher.quoteReplacement(woven + java.io.File.pathSeparator + jitJar));
                     inputs = Arrays.copyOf(inputs, inputs.length + 1);

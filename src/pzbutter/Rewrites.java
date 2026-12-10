@@ -38,6 +38,7 @@ final class Rewrites {
 
         boolean enabled() {
             if (cls.equals(BootRewrites.GS)) return Settings.enabled && "true".equalsIgnoreCase(String.valueOf(Settings.raw("luaPrecompile")).trim());   // GameServer is being defined: Settings.flag would resolve Side, which loads GameServer again (the hook checks the key at run time)
+            if (LuajitCoord.skips(cls)) return false;   // H3: pz-luajit swapped this class
             boolean own = on(key);
             if (own) return true;
             for (String k : alsoBy) if (on(k)) return true;

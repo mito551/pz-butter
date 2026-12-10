@@ -329,6 +329,7 @@ final class ModCompat {
     static List<Target> theirs() { return theirsMemo; }
 
     static void init() {
+        LuajitCoord.main();   // before the modCompat=off return: the yield must be forced again after Main's Settings.load
         String m = mode();
         if (m.equals("off")) return;
         try {

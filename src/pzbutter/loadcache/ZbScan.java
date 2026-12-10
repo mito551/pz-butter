@@ -90,12 +90,15 @@ public final class ZbScan {
         return chadFilter(res);
     }
 
-    /** chadCoord: holders that would make a Chad part stand aside are not handed to ZombieBuddy (the cache keeps the full list) */
+    /** chadCoord: holders that would make a Chad part stand aside, and luajitCoord H3: holders on a class pz-luajit swapped, are not handed to ZombieBuddy (the cache keeps the full list) */
     static List<Class<?>> chadFilter(List<Class<?>> in) {
         List<Class<?>> out = new ArrayList<>(in.size());
         for (Class<?> c : in) {
             String n = c.getName();
-            if (!ChadCoord.holderDropped(n.substring(n.lastIndexOf('.') + 1).replace('$', '.'))) out.add(c);
+            if (ChadCoord.holderDropped(n.substring(n.lastIndexOf('.') + 1).replace('$', '.'))) continue;
+            var p = c.getAnnotation(me.zed_0xff.zombie_buddy.Patch.class);
+            if (p != null && LuajitCoord.skips(p.className().replace('.', '/'))) continue;
+            out.add(c);
         }
         return out;
     }
