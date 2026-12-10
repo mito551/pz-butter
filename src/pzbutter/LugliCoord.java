@@ -123,15 +123,19 @@ final class LugliCoord {
     }
 
     /**
-     * C-243 (R-254d, test seam `devLugliSide=boot=lugli`): with Lugli Fast Loading loaded, PZ Butter's whole boot group answers stock.
-     * Off by default until R-254d / R-254e name the key that doubles Lugli's Lua scan (R-254d: bootFeatures=false returns it to Lugli's
-     * own 15 s, every other group switch leaves it at 26-30 s). The boot screen modes keep their own row.
+     * C-243: with Lugli Fast Loading loaded, PZ Butter's {@code loadParallel} unit answers stock BY DEFAULT. R-254e (S2, full list, jar a9123329,
+     * 1 warm-up + 2 rounds): total boot lugli 81.5 s, with PZ Butter 100.5 s (+23.4 %), with loadParallel off 87.5 s (+7.4 %); Lua load phase 14.2 /
+     * 27.1 / 16.1 s and Lugli's directory walk back at its own level, while every other single unit off (cache, parsers, launch) left it at 27-30 s.
+     * `devLugliSide=boot=pzb` keeps the unit (the A/B arm); `boot=lugli` is the old whole-group seam (every BOOT key). The boot screen modes keep their own row.
      */
     static Set<String> bootYield(Set<String> installed, Map<String, Side> override) {
         Set<String> out = new TreeSet<>();
-        if (!installed.contains("fl") || override.get("boot") != Side.LUGLI) return out;
-        for (Keys.Key k : Keys.BY_NAME.values())
-            if (k.group() == Keys.Group.BOOT && !k.name().equals("bootScreen") && !k.name().equals("bootScreens")) out.add(k.name());
+        Side side = override.get("boot");
+        if (!installed.contains("fl") || side == Side.PZB) return out;
+        for (Keys.Key k : Keys.BY_NAME.values()) {
+            if (k.group() != Keys.Group.BOOT || k.name().equals("bootScreen") || k.name().equals("bootScreens")) continue;
+            if (side == Side.LUGLI || k.unit() == Unit.LOAD_PARALLEL) out.add(k.name());
+        }
         return out;
     }
 

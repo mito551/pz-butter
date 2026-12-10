@@ -21,7 +21,20 @@ final class LugliCoordTest {
         forcedPartAnswersStock();
         bootChoiceMapsProgressRow();
         pageRowsShowsBootScreenOnlyWithLugli();
+        bootYieldDefaultsToLoadParallelUnit();
         System.out.println("[test] LugliCoordTest ok");
+    }
+
+    /** C-243 / R-254e: default = the loadParallel unit only; boot=pzb keeps it; boot=lugli = whole boot group; no Fast Loading = nothing. */
+    static void bootYieldDefaultsToLoadParallelUnit() {
+        Set<String> fl = Set.of("fl");
+        Set<String> def = LugliCoord.bootYield(fl, Map.of());
+        assert !def.isEmpty() && def.contains("modScanWalk") && def.contains("bootPump") : "loadParallel keys yield: " + def;
+        for (String k : def) assert Keys.BY_NAME.get(k).unit() == Unit.LOAD_PARALLEL : k + " is not a loadParallel key";
+        assert !def.contains("bootScreen") && !def.contains("bootScreens") : "the boot screen keeps its own row";
+        assert LugliCoord.bootYield(fl, Map.of("boot", LugliCoord.Side.PZB)).isEmpty() : "boot=pzb keeps every key";
+        assert LugliCoord.bootYield(fl, Map.of("boot", LugliCoord.Side.LUGLI)).size() > def.size() : "boot=lugli yields the whole group";
+        assert LugliCoord.bootYield(Set.of("opt"), Map.of()).isEmpty() : "Optimizations alone does not touch the boot group";
     }
 
     static LugliCoord.Row row(String prop) {
