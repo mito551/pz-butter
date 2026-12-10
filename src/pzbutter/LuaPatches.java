@@ -181,8 +181,7 @@ public final class LuaPatches {
             t.rawset("settingDefault", new JavaFunction() {
                 public int call(LuaCallFrame frame, int n) {
                     Object key = n > 0 ? frame.get(0) : null;
-                    Keys.Key k = key instanceof String s ? Keys.BY_NAME.get(s) : null;
-                    frame.push(k != null && "true".equals(k.dflt()));
+                    frame.push(Settings.uiDefaultBool(key instanceof String s ? s : null));
                     return 1;
                 }
             });
@@ -206,17 +205,17 @@ public final class LuaPatches {
                     return 1;
                 }
             });
-            // the options page's rows, one per line (Keys.pageRows): sections, group switches, visible trade-offs
+            // the options page's rows, one per line: sections, group switches, visible trade-offs
             t.rawset("settingRows", new JavaFunction() {
                 public int call(LuaCallFrame frame, int n) {
-                    frame.push(Keys.pageRows());
+                    frame.push(Settings.uiRows());
                     return 1;
                 }
             });
             t.rawset("settingRange", new JavaFunction() {
                 public int call(LuaCallFrame frame, int n) {
                     Object key = n > 0 ? frame.get(0) : null;
-                    int[] r = key instanceof String s ? Keys.RANGE.get(s) : null;
+                    int[] r = Settings.uiRange(key instanceof String s ? s : null);
                     if (r == null) { frame.push(null); return 1; }
                     frame.push(Double.valueOf(r[0]));
                     frame.push(Double.valueOf(r[1]));
@@ -227,16 +226,14 @@ public final class LuaPatches {
             t.rawset("settingDefaultText", new JavaFunction() {
                 public int call(LuaCallFrame frame, int n) {
                     Object key = n > 0 ? frame.get(0) : null;
-                    Keys.Key k = key instanceof String s ? Keys.BY_NAME.get(s) : null;
-                    frame.push(k == null ? null : k.dflt());
+                    frame.push(Settings.uiDefault(key instanceof String s ? s : null));
                     return 1;
                 }
             });
             t.rawset("settingChoices", new JavaFunction() {
                 public int call(LuaCallFrame frame, int n) {
                     Object key = n > 0 ? frame.get(0) : null;
-                    Keys.Key k = key instanceof String s ? Keys.BY_NAME.get(s) : null;
-                    frame.push(k != null && k.type() == Keys.Type.MODE ? String.join(",", Keys.choices(k.name())) : null);
+                    frame.push(Settings.uiChoices(key instanceof String s ? s : null));
                     return 1;
                 }
             });

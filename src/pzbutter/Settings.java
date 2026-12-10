@@ -37,22 +37,22 @@ public final class Settings {
 
     private enum Gate { OFF, STOCK, LIVE }
 
-    /** OFF when the side does not allow the key, STOCK when it is forced off, else LIVE. */
-    private static Gate gate(String key) {
-        assert Keys.BY_NAME.containsKey(key) || key.startsWith("mod:") : "undeclared settings key " + key;
-        if (!Side.allowed(key)) return Gate.OFF;
+    /**
+     * Unified gating across flag/num/text/mode: master switch (unless allowWhenDisabled), DEV_OFF,
+     * knownUnsafe, JVM side, revisionGated, and modCompat forcedOff.
+     */
+    private static Gate gate(String key, Keys.Key k) {
+        assert k != null || key.startsWith("mod:") : "undeclared settings key " + key;
+        if (!enabled && (k == null || !k.allowWhenDisabled())) return Gate.OFF;
+        if (DEV_OFF.contains(key)) return Gate.OFF;
+        if (k != null && k.knownUnsafe()) return Gate.OFF;
+        if (!Side.allowed(key, k)) return Gate.OFF;
+        if (k != null && k.revisionGated() && !revisionVerified()) return Gate.OFF;
         return forcedOff.contains(key) ? Gate.STOCK : Gate.LIVE;
     }
 
-    /** What modProfile sets, whatever the file says for these keys (SPEC 3.10). */
-    static final java.util.Map<String, String> PERFORMANCE = java.util.Map.of("modCompat", "report", "uiRetainedMods", "true");
-    static final java.util.Map<String, String> COMPATIBILITY = java.util.Map.of("modCompat", "auto", "uiRetainedMods", "false");
-
     /** Switches whose stock value is true (they only add a PZ Butter deviation when false): forced off means true. */
     static final java.util.Set<String> STOCK_ON = keysWhere(Keys.Key::stockOn);
-    /** Keys that stay off whatever the file says: zbScanCache, a cache hit crashes the boot (a ZombieBuddy defect, Plan 30 findings 3),
-     *  delete when ZombieBuddy is fixed. hordeBatch, the batched draws stretch zombie limbs across the screen (C-197, watched 2026-12-07). */
-    static final java.util.Set<String> KNOWN_UNSAFE = java.util.Set.of("zbScanCache", "hordeBatch");
 
     private Settings() {}
 
@@ -93,7 +93,6 @@ public final class Settings {
             int bom = bytes.length >= 3 && bytes[0] == (byte) 0xEF && bytes[1] == (byte) 0xBB && bytes[2] == (byte) 0xBF ? 3 : 0;
             p.load(new java.io.ByteArrayInputStream(bytes, bom, bytes.length - bom));   // a UTF-8 mark (Notepad) is not a key
             props = p;
-            flagMemo.clear(); numMemo.clear(); textMemo.clear(); modeMemo.clear();
             fold(p);
             applyDefaultResets(p);
             upgrade(f, p);
@@ -113,19 +112,12 @@ public final class Settings {
         }
     }
 
-    /** Keys whose default changed in revision N: a file older than N loses its stored value once. */
-    static final java.util.Map<Integer, java.util.List<String>> DEFAULT_RESETS = java.util.Map.of(1, java.util.List.of("reflexSleep"),
-        2, java.util.List.of("zombieAnimDistantSkip", "zombieBoneSkipOffscreen"),   // 2026-11-19: on by mistake while inert; off until measured
-        3, java.util.List.of("cutawayFast"),   // 2026-11-22: on by default (user decision after the S4 screening)
-        4, java.util.List.of("luaRequireIndex"),   // Lugli round: stamped on all mutators, safe to default on
-        5, java.util.List.of("vsyncAdaptive"));   // 2026-12-07: off until re-measured on a real display (D-021: S3 -7.7 %, S6 +37.8 % never re-run)
-
     static void applyDefaultResets(Properties p) {
         int have = 0, top = 0;
         try { have = Integer.parseInt(p.getProperty("defaultsRev", "0").trim()); } catch (NumberFormatException e) { }
         java.util.Map<String, String> ov = Overrides.parse(p.getProperty("overrides"));
         boolean ovChanged = false;
-        for (var e : DEFAULT_RESETS.entrySet()) {
+        for (var e : Keys.DEFAULT_RESETS.entrySet()) {
             top = Math.max(top, e.getKey());
             if (e.getKey() > have) for (String k : e.getValue()) { p.remove(k); ovChanged |= ov.remove(k) != null; }
         }
@@ -263,22 +255,12 @@ public final class Settings {
      * Lookup memo: each key's parsed value, filled on first read after a load and cleared by every load that parses and
      * by setFromUi. The master switch, the side gate and forcedOff (ModCompat sets it after load) are checked on every call.
      */
-    private static final java.util.Map<String, Object> flagMemo = new java.util.concurrent.ConcurrentHashMap<>();   // Boolean
-    private static final java.util.Map<String, Object> numMemo = new java.util.concurrent.ConcurrentHashMap<>();    // Integer, or ABSENT
-    private static final java.util.Map<String, Object> textMemo = new java.util.concurrent.ConcurrentHashMap<>();   // String, or ABSENT
-    private static final java.util.Map<String, Object> modeMemo = new java.util.concurrent.ConcurrentHashMap<>();   // String
+    private static final java.util.Map<String, Object> memo = new java.util.concurrent.ConcurrentHashMap<>();
     private static final Object ABSENT = new Object();
     private static volatile File loadedFile;
     private static volatile byte[] loadedBytes;
 
-    private static void clearMemo() { flagMemo.clear(); numMemo.clear(); textMemo.clear(); modeMemo.clear(); }
-
-    /** Body-replacement patches: only verified against the game revision they were built for. */
-    private static final java.util.Set<String> REVISION_GATED = java.util.Set.of(
-        "loaderCpuFixes", "scriptParserFast", "modWatchAsync", "texCompress", "luaSkipEmpty", "uiLuaFast",
-        "worldSoundCleanupFast", "hearingHoist", "worldSoundFast",
-        "cutawayInvalidateChanged", "cutawayVisitPrefilter", "cutawayRadius", "cutawayFast",
-        "edgeTestFast");
+    private static void clearMemo() { memo.clear(); }
 
     /** Verified revisions: both censuses ship in the jar, one per game build. */
     static volatile java.util.Set<String> VERIFIED_REVISIONS =
@@ -294,18 +276,16 @@ public final class Settings {
         java.util.Set.of(System.getProperty("pzbutter.devOff", "").split(","));
 
     public static boolean flag(String key) {
-        if (!enabled || KNOWN_UNSAFE.contains(key) || DEV_OFF.contains(key)) return false;
-        Gate g = gate(key);   // side tags live in Side.SERVER / Side.BOTH
-        if (g == Gate.OFF) return false;
-        if (REVISION_GATED.contains(key) && !revisionVerified()) return false;
-        if (g == Gate.STOCK) return STOCK_ON.contains(key);
         Keys.Key k = Keys.BY_NAME.get(key);
+        Gate g = gate(key, k);
+        if (g == Gate.OFF) return false;
+        if (g == Gate.STOCK) return k != null && k.stockOn();
         if (k != null && !legacyLines) {   // Plan 39: a part answers like its unit, a fix is always on; the file's line for either is ignored
             if (k.role() == Keys.Role.PART) return flag(k.unit().key());
             if (k.role() == Keys.Role.FIX) return true;
         }
-        Object c = flagMemo.get(key);
-        if (c == null) flagMemo.put(key, c = bool(raw(key), ON_BY_DEFAULT.contains(key)));
+        Object c = memo.get(key);
+        if (!(c instanceof Boolean)) memo.put(key, c = bool(raw(key), ON_BY_DEFAULT.contains(key)));
         return (Boolean) c;
     }
 
@@ -325,8 +305,8 @@ public final class Settings {
         String profile = resolved.get("modProfile");   // modsFeatures=false puts the profile back to stock too
         if (profile != null) {
             java.util.Map<String, String> m = switch (profile.trim().toLowerCase(Locale.ROOT)) {
-                case "performance" -> PERFORMANCE;
-                case "compatibility" -> COMPATIBILITY;
+                case "performance" -> Keys.PERFORMANCE;
+                case "compatibility" -> Keys.COMPATIBILITY;
                 default -> null;
             };
             if (m != null && m.containsKey(key)) {
@@ -343,25 +323,19 @@ public final class Settings {
     public static int num(String key) {
         Keys.Key k = Keys.BY_NAME.get(key);
         if (k == null) throw new IllegalArgumentException("unknown settings key " + key);
-        return num(key, Integer.parseInt(k.dflt()), k.min(), k.max());
-    }
-
-    private static int num(String key, int dflt, int min, int max) {
-        Gate g = gate(key);
+        int dflt = Integer.parseInt(k.dflt()), min = k.min(), max = k.max();
+        Gate g = gate(key, k);
         if (g != Gate.LIVE) {
-            Keys.Key off = Keys.BY_NAME.get(key);
-            // an option that ships on with an explicit stock value (lowerCpuMode 1, stock 0) answers stock when forced off; every other key answers its default
-            if (off != null && off.role() == Keys.Role.OPTION && off.stock() != null) return Math.max(min, Math.min(max, Integer.parseInt(off.stock())));
-            return dflt;
+            if (k.role() == Keys.Role.OPTION && k.stock() != null) return Math.max(min, Math.min(max, Integer.parseInt(k.stock())));
+            return Math.max(min, Math.min(max, dflt));
         }
-        if (REVISION_GATED.contains(key) && !revisionVerified()) return dflt;
         int n = dflt;
-        Keys.Key k = Keys.BY_NAME.get(key);
-        if (g == Gate.LIVE && !legacyLines && k != null && k.role() == Keys.Role.PARAM && !flag(k.unit().key())) n = Integer.parseInt(k.stockValue());   // unit off: the unmodded value
-        else if (g == Gate.LIVE && (legacyLines || k == null || k.role() != Keys.Role.PARAM)) {   // a param is its constant, whatever the file says
-            Object c = numMemo.get(key);
-            if (c == null) numMemo.put(key, c = parseNum(raw(key)));
-            if (c != ABSENT) n = (Integer) c;
+        if (!legacyLines && k.role() == Keys.Role.PARAM) {
+            if (!flag(k.unit().key())) n = Integer.parseInt(k.stockValue());
+        } else {
+            Object c = memo.get(key);
+            if (c == null) memo.put(key, c = parseNum(raw(key)));
+            if (c instanceof Integer iv) n = iv;
         }
         return Math.max(min, Math.min(max, n));
     }
@@ -375,16 +349,11 @@ public final class Settings {
     public static String text(String key) {
         Keys.Key k = Keys.BY_NAME.get(key);
         if (k == null) throw new IllegalArgumentException("unknown settings key " + key);
-        return text(key, k.dflt());
-    }
-
-    private static String text(String key, String dflt) {
-        if (gate(key) != Gate.LIVE) return dflt;
-        if (REVISION_GATED.contains(key) && !revisionVerified()) return dflt;
-        Keys.Key k = Keys.BY_NAME.get(key);
-        if (k != null && !legacyLines && k.role() == Keys.Role.PARAM) return flag(k.unit().key()) ? dflt : k.stockValue();
-        Object c = textMemo.get(key);
-        if (c == null) textMemo.put(key, c = parseText(raw(key)));
+        String dflt = k.dflt();
+        if (gate(key, k) != Gate.LIVE) return dflt;
+        if (!legacyLines && k.role() == Keys.Role.PARAM) return flag(k.unit().key()) ? dflt : k.stockValue();
+        Object c = memo.get(key);
+        if (c == null) memo.put(key, c = parseText(raw(key)));
         return c == ABSENT ? dflt : (String) c;
     }
 
@@ -392,14 +361,13 @@ public final class Settings {
 
     /** "off", "on" or "auto"; "off" when the master switch is off or the value is unreadable. */
     public static String mode(String key) {
-        if (!enabled || gate(key) != Gate.LIVE) return "off";
-        if (REVISION_GATED.contains(key) && !revisionVerified()) return "off";
-        Object c = modeMemo.get(key);
+        Keys.Key k = Keys.BY_NAME.get(key);
+        if (gate(key, k) != Gate.LIVE) return "off";
+        Object c = memo.get(key);
         if (c == null) {
             String v = raw(key);
-            if (v == null) { Keys.Key k = Keys.BY_NAME.get(key); if (k != null) v = k.dflt(); }   // a key that ships on (presentPacing auto) answers its default when the file has no line
-            // presentPacing alone has a fourth value
-            modeMemo.put(key, c = key.equals("presentPacing") && v != null && v.trim().equalsIgnoreCase("clock") ? "clock" : parseMode(v));
+            if (v == null && k != null) v = k.dflt();
+            memo.put(key, c = key.equals("presentPacing") && v != null && v.trim().equalsIgnoreCase("clock") ? "clock" : parseMode(v));
         }
         return (String) c;
     }
@@ -423,6 +391,16 @@ public final class Settings {
             default: return dflt;
         }
     }
+
+    /** UI metadata queries so LuaPatches does not reach past Settings into Keys. */
+    static String uiDefault(String key) { Keys.Key k = key == null ? null : Keys.BY_NAME.get(key); return k == null ? null : k.dflt(); }
+    static boolean uiDefaultBool(String key) { return "true".equals(uiDefault(key)); }
+    static int[] uiRange(String key) { return key == null ? null : Keys.RANGE.get(key); }
+    static String uiChoices(String key) {
+        Keys.Key k = key == null ? null : Keys.BY_NAME.get(key);
+        return k != null && k.type() == Keys.Type.MODE ? String.join(",", Keys.choices(k.name())) : null;
+    }
+    static String uiRows() { return Keys.pageRows(); }
 
     /** A boolean key's effective value as "true"/"false" (profile overrides and stock-on forced-offs included); null when the key is not boolean. */
     static String uiBoolean(String key) {

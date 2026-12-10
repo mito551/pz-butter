@@ -164,9 +164,14 @@ public final class ArchTest {
         sub.accept("ON_BY_DEFAULT", Settings.ON_BY_DEFAULT);
         sub.accept("STOCK_ON", Settings.STOCK_ON);
         sub.accept("BOOLEAN_KEYS", Settings.BOOLEAN_KEYS);
+        sub.accept("Keys.REVISION_GATED", Keys.REVISION_GATED);
+        sub.accept("Keys.KNOWN_UNSAFE", Keys.KNOWN_UNSAFE);
+        for (var e : Keys.DEFAULT_RESETS.entrySet()) sub.accept("Keys.DEFAULT_RESETS[" + e.getKey() + "]", e.getValue());
+        sub.accept("Keys.PERFORMANCE", Keys.PERFORMANCE.keySet());
+        sub.accept("Keys.COMPATIBILITY", Keys.COMPATIBILITY.keySet());
         for (String[] ks : ModCompat.KEYS.values()) for (String k : ks) if (!k.startsWith("mod:")) sub.accept("ModCompat.KEYS", java.util.List.of(k));
-        java.util.Set<String> sides = new java.util.HashSet<>(Side.serverKeys());
-        sides.addAll(Side.bothKeys());
+        java.util.Set<String> sides = new java.util.HashSet<>(Keys.keysOn(Keys.Where.SERVER));
+        sides.addAll(Keys.keysOn(Keys.Where.BOTH));
         java.util.Set<String> reserved = new java.util.HashSet<>();
         for (Keys.Key k : Keys.BY_NAME.values()) if (k.doc() == null) reserved.add(k.name());
         sides.removeAll(reserved);
@@ -208,7 +213,7 @@ public final class ArchTest {
         on.remove("enabled");
         check(on.equals(new java.util.TreeSet<>(Settings.ON_BY_DEFAULT)), "ON_BY_DEFAULT derived");
         check(Settings.STOCK_ON.equals(java.util.Set.of("driveTreeCutaway", "glassTilesPerFrame", "translucentLightsPerFrame")), "STOCK_ON");
-        check(Side.serverKeys().equals(java.util.Set.of("serverTickLog", "serverLuaSample", "containerSendGuard", "processItemsMerge",
+        check(Keys.keysOn(Keys.Where.SERVER).equals(java.util.Set.of("serverTickLog", "serverLuaSample", "containerSendGuard", "processItemsMerge",
             "serverPrewarm", "serverClassPrewarm", "vehicleZoneKey", "serverCellSpread", "serverNioPool", "serverUdpBuffers",
             "serverPathfinding", "serverSqliteAsyncSave")), "Side SERVER");
         java.util.Set<String> bothExpected = new java.util.HashSet<>();   // Plan 39: every unit switch except luaBudget answers on both sides
@@ -217,7 +222,7 @@ public final class ArchTest {
             "modWatchAsync", "modDamnlib", "modSizeMatter", "modViewpointAtmospherics", "modVFE", "modProjectFullHD", "modRepairableWindows", "handlerCensus", "patchTable", "squareDefer",
             "squareDeferOnFoot", "squareDeferTiming", "luaFastGlobals", "luaPrecompile", "roomSquareIndex",
             "overrides", "frameFeatures", "systemFeatures", "bootFeatures", "luaFeatures", "uiFeatures", "renderFeatures", "entitiesFeatures", "soundFeatures", "worldFeatures", "engineFeatures", "serverFeatures", "modsFeatures"));
-        check(Side.bothKeys().equals(bothExpected), "Side BOTH");
+        check(Keys.keysOn(Keys.Where.BOTH).equals(bothExpected), "Side BOTH");
     }
 
     static void everyReadKeyIsDeclared() {

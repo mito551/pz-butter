@@ -5,6 +5,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static pzbutter.Keys.Type.*;
 import static pzbutter.Keys.Where.*;
@@ -29,6 +30,44 @@ final class Keys {
                Group group, Kind kind, int min, int max, String stock, List<String> needs, Unit unit, Role role) {
         /** The value at which this key changes nothing compared with the unmodded game. */
         String stockValue() { return type == Type.FLAG ? String.valueOf(stockOn) : stock != null ? stock : dflt; }
+
+        /** Body-replacement patches only enabled on verified game revisions. */
+        boolean revisionGated() { return REVISION_GATED.contains(name); }
+
+        /** Keys forced off regardless of the file until their upstream/visual defect is resolved. */
+        boolean knownUnsafe() { return KNOWN_UNSAFE.contains(name); }
+
+        /** Dev harness and frameLog keys remain readable even when enabled=false (for stock baseline runs). */
+        boolean allowWhenDisabled() { return kind == Kind.DEV || name.equals("frameLog"); }
+    }
+
+    /** Body-replacement patches: only verified against the game revision they were built for. */
+    static final Set<String> REVISION_GATED = Set.of(
+        "loaderCpuFixes", "scriptParserFast", "modWatchAsync", "texCompress", "luaSkipEmpty", "uiLuaFast",
+        "worldSoundCleanupFast", "hearingHoist", "worldSoundFast",
+        "cutawayInvalidateChanged", "cutawayVisitPrefilter", "cutawayRadius", "cutawayFast",
+        "edgeTestFast");
+
+    /** Keys that stay off whatever the file says: zbScanCache (ZB defect, Plan 30), hordeBatch (stretched limbs, C-197). */
+    static final Set<String> KNOWN_UNSAFE = Set.of("zbScanCache", "hordeBatch");
+
+    /** Keys whose default changed in revision N: a file older than N loses its stored value once. */
+    static final Map<Integer, List<String>> DEFAULT_RESETS = Map.of(
+        1, List.of("reflexSleep"),
+        2, List.of("zombieAnimDistantSkip", "zombieBoneSkipOffscreen"),   // 2026-11-19: on by mistake while inert; off until measured
+        3, List.of("cutawayFast"),                                        // 2026-11-22: on by default (user decision after S4 screening)
+        4, List.of("luaRequireIndex"),                                    // Lugli round: stamped on all mutators, safe to default on
+        5, List.of("vsyncAdaptive"));                                     // 2026-12-07: off until re-measured on a real display (D-021)
+
+    /** What modProfile sets, whatever the file says for these keys (SPEC 3.10). */
+    static final Map<String, String> PERFORMANCE = Map.of("modCompat", "report", "uiRetainedMods", "true");
+    static final Map<String, String> COMPATIBILITY = Map.of("modCompat", "auto", "uiRetainedMods", "false");
+
+    /** Every registered key assigned to the given JVM side. */
+    static Set<String> keysOn(Where side) {
+        Set<String> r = new java.util.HashSet<>();
+        for (Key k : BY_NAME.values()) if (k.side() == side) r.add(k.name());
+        return java.util.Collections.unmodifiableSet(r);
     }
 
     private record Meta(Group group, Kind kind, int min, int max, String stock, List<String> needs, Unit unit, Role role) {}
