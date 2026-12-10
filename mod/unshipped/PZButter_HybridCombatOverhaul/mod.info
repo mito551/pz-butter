@@ -1,0 +1,6 @@
+name=Butter Smooth for Hybrid Combat Overhaul
+id=PZButter_HybridCombatOverhaul
+versionMin=42.21
+require=\HybridCombatOverhaul
+description=Load-after patch for Hybrid Combat Overhaul. Looks at the projectile lists before the projectile handlers ask Java for anything.
+loadModAfter=HybridCombatOverhaul

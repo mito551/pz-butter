@@ -1,123 +1,86 @@
-[h1][b]ZOMBIEBUDDY EXTENSIONS IS OPTIONAL. ONLY IF YOU RUN A LOCALLY HOSTED MULTIPLAYER SESSION (NOT DEDICATED SERVER)[/b][/h1]
-
 [img]HEADER_IMAGE_URL[/img]
 
-[h1]PZ Butter[/h1]
-PZ Butter makes Project Zomboid Build 42 run smoother. It is one mod that covers the work of many performance mods: sound, lighting, wall cutaways, weather, zombie updates, vehicles, UI redraws, texture memory and loading. It works out of the box: subscribe, enable, play. Its features come in about two dozen groups, and each group has one switch in Options > Mods. Anything you switch off runs the way the game normally does.
+[h1][color=#ff2b2b]⚠ READ THIS BEFORE YOU INSTALL ⚠[/color][/h1]
+[list]
+[*][b]This mod is early in development and testing.[/b] It was tested to bits for performance and stability, but only in very limited circumstances. Bug reports are welcome, with details about your setup and the error messages. [b][color=#ff2b2b]I WILL IGNORE REPORTS THAT DO NOT INCLUDE DETAILS.[/color][/b]
+[*][b][color=#ff2b2b]If you turned on wovenJar, turn it off and start the game once BEFORE you remove this mod or ZombieBuddy. Otherwise the game will not start.[/color][/b] If that happens, delete [i]Zomboid/pzbutter/woven/woven.jar[/i] or let Steam verify the game files.
+[*][b]While aotUnsigned is on, servers that do not run this mod will reject your connection.[/b]
+[*]To host a co-op game from the menu you also need ZombieBuddy Extensions. Nobody else needs it.
+[/list]
 
-[h2]How does it compare?[/h2]
+[h1]Butter Smooth Frames[/h1]
+Butter Smooth Frames makes Project Zomboid Build 42 run smoother. Does bare minimum to give you the bare maximum! It is one mod that covers the work of many performance mods. It works out of the box: subscribe, enable, play. Its features come in about two dozen groups with one switch each in Options > Mods, and anything you switch off runs the way the game normally does.
+
+[h2]Vanilla vs PZ Optimization vs Butter Smooth Frames[/h2]
 [table]
-[tr][th]Scene[/th][th]Metric[/th][th]Vanilla[/th][th]PZ Optimization[/th][th]PZ Butter[/th][/tr]
-[tr][td]S3 (town walk)[/td][td]p50 frame ms[/td][td]TBD[/td][td]TBD[/td][td]TBD[/td][/tr]
-[tr][td]S3 (town walk)[/td][td]p99 frame ms[/td][td]TBD[/td][td]TBD[/td][td]TBD[/td][/tr]
-[tr][td]S3 (town walk)[/td][td]1% low fps[/td][td]TBD[/td][td]TBD[/td][td]TBD[/td][/tr]
-[tr][td]S6 (horde)[/td][td]p99 frame ms[/td][td]TBD[/td][td]TBD[/td][td]TBD[/td][/tr]
+[tr][th]Scene[/th][th]Metric[/th][th]Vanilla[/th][th]PZ Optimization[/th][th]Butter Smooth Frames[/th][/tr]
+[tr][td]Town walk[/td][td]p50 frame ms[/td][td]TBD[/td][td]TBD[/td][td]TBD[/td][/tr]
+[tr][td]Town walk[/td][td]p99 frame ms[/td][td]TBD[/td][td]TBD[/td][td]TBD[/td][/tr]
+[tr][td]Town walk[/td][td]1% low fps[/td][td]TBD[/td][td]TBD[/td][td]TBD[/td][/tr]
+[tr][td]Horde[/td][td]p99 frame ms[/td][td]TBD[/td][td]TBD[/td][td]TBD[/td][/tr]
 [tr][td]Boot[/td][td]seconds to main menu[/td][td]TBD[/td][td]TBD[/td][td]TBD[/td][/tr]
 [tr][td]Load[/td][td]seconds to playable[/td][td]TBD[/td][td]TBD[/td][td]TBD[/td][/tr]
 [/table]
-[i]Test machine: Intel Core i7-8700K (6 cores, 12 threads) at 3.7 GHz, NVIDIA GeForce RTX 3080, 16 GB RAM, Fedora Linux, Project Zomboid Build 42.22 run through Proton, vanilla game with no other mods. Three runs per setting, median shown.[/i]
+[i]Intel i7-8700K, RTX 3080, 16 GB RAM, Fedora Linux 45, Proton Experimental, Build 42.22, no other mods. Median of three runs.[/i]
 
-[h2]What does it address?[/h2]
-Everything below is on by default. Each line is one switch.
-
-[b]Picture[/b]
+[h2]What does it cover?[/h2]
 [list]
-[*] Frame pacing: even frames, less input lag, smooth camera and zoom
-[*] Lighting
-[*] Chunk textures, glass and see-through tiles
-[*] Cutaways, roofs and trees
-[*] Weather: rain, puddles, fog
-[*] GPU work: fewer wasted graphics calls, steady texture uploads
-[*] Characters on screen: zombie and player animations, distant zombies drawn cheaper
-[*] Line of sight
+[*][b]Picture:[/b] frame pacing, lighting, ground and glass, see-through walls, roofs and trees, rain, puddles and fog, graphics card work, zombie and player animations, line of sight
+[*][b]World:[/b] zombies, animals and vehicles (far-away things update less often), world loading while you walk and drive, sound
+[*][b]Mods and Lua:[/b] a time budget per frame for other mods' scripts, a faster Lua engine, fewer log and file writes
+[*][b]Menus and loading:[/b] windows that did not change are not redrawn, faster game start, memory, CPU and GPU power
+[*][b]Dedicated servers[/b]
+[*][b]Always on:[/b] fixes for crashes and small game bugs, and zombie visibility (your vision cone no longer lies; you don't need the Zombie Visibility Fix mod)
+[/list]
+A few features change what you see or hear a little. Each one says so in its setting.
+
+[h2]Does it speed up other mods?[/h2]
+[b]Built in, on by themselves when you have the mod:[/b] that DAMN Library and KI5 vehicle mods.
+[b]Extra mods in this item[/b] (enable "Butter Smooth for ..." next to the original): Authentic Z, Companion Dogs, Cye's Push Doors, Evolving Traits World, Expanded Storage, Long Term Preservation Extended, QoL Compendium, True Ragdolls & Tripping Zombies, Viewpoint Living Props, Viewpoint Wind Sway, Whose Key Is This?, Wind Sway, Xen's Enhanced GUI. Some are still being tuned. The full list is on GitHub.
+
+[h2]Read this first[/h2]
+[list]
+[*]Do not run it together with other optimizer mods. Their changes overlap and can fight each other. With modCompat set to auto it tries to get out of the way, but that might not work perfectly.
+[*]Results vary from system to system.
+[*]If something looks or behaves wrong, switch that feature off and report it to me, not to the authors of other mods.
+[*]Unsubscribing does not delete everything. Cache files stay in [i]Zomboid/pzbutter[/i] in your user folder; delete it by hand after uninstalling.
 [/list]
 
-[b]World[/b]
+[h2]Optional switches (all off by default)[/h2]
 [list]
-[*] Zombies, animals and vehicles: far-away things update less often, the rest spread over your CPU cores
-[*] Faster lookups for things the game asks again and again
-[*] World loading while you walk and drive
-[*] Sound
-[/list]
-
-[b]Mods and Lua[/b]
-[list]
-[*] Lua budget: other mods' scripts get a time budget per frame
-[*] A faster Lua engine
-[*] Fewer log and file writes
-[/list]
-
-[b]Menus, loading and system[/b]
-[list]
-[*] UI and map: windows that did not change are not redrawn
-[*] Faster game start: start-up settings, a load cache, loading on several cores, faster file reading, shorter start screens
-[*] CPU and GPU power
-[*] Memory
-[*] Dedicated servers
-[/list]
-
-[b]Always on, no switch[/b]
-[list]
-[*] Bug fixes for crashes and small game bugs
-[*] Zombie visibility: your vision cone no longer lies about what you can see. Built in: you don't need the Zombie Visibility Fix mod.
-[*] Speedups for other mods: they switch on by themselves when you have that mod enabled
-[/list]
-
-One more choice: whether PZ Butter may lower picture quality a little to hold your frame rate.
-
-What it doesn't cover: JVM flags (none is recommended yet; the optional launcher-flag switches are off by default).
-
-[h2]Read before using wovenJar or aotUnsigned (both off by default)[/h2]
-[list]
-[*] [b]Before you remove PZ Butter or ZombieBuddy with wovenJar on, turn wovenJar off and start the game once. Otherwise the game will not start.[/b] If that happens, delete Zomboid/pzbutter/woven/woven.jar or let Steam verify the game files.
-[*] aotUnsigned starts the game without the game's signature, and the game then reports its jar as unverified. To join servers with the stock game jar, write -aotUnsigned into the overrides line of Zomboid/PZButter.properties and restart the game.
-[/list]
-
-[h2]What's next?[/h2]
-[list]
-[*] A separate Lua speedup mod, if the research shows it works
-[*] Tailor-made compatibility with Chad's Optimizer
-[*] Further investigation into speeding up mods in general, not tailor-made for any specific mod
-[*] Multiplayer testing
+[*][b]wovenJar:[/b] saves the game's code as this mod changes it, so later boots are faster. See the warning at the top.
+[*][b]AOT cache:[/b] a file Java saves while the game runs, so the next start loads faster. It does not change frame rate. The idea comes from PZ Optimization.
+[*][b]aotUnsigned:[/b] starts the game from a copy of its jar without the signature, which the game reports as unverified. Before joining other servers, write -aotUnsigned into the overrides line of [i]Zomboid/PZButter.properties[/i] and restart.
+[*][b]zbsKeyCacheHours:[/b] remembers mod authors' signing keys for up to 6 hours so ZombieBuddy starts faster. A key an author removes stays trusted that long.
 [/list]
 
 [h2]Why bother?[/h2]
 [list]
-[*] I am feeling really iffy about allegations of stolen code in PZ_Optimization
-[*] I don't like that the two biggest / most well-known optimization mods currently require or suggest outside installation. Even if it's optional. Arguably ZombieBuddy requirement is the same, but at least if you already have it, then nothing extra is required for you.
-[*] I wanted to optimize the mods as well, as long as their authors are okay with that. Since Butter Smooth Frames already runs in Java, might as well move some of your favorite mods in there too, right?
-[*] The absolute fragmentation of optimization mods on the workshop. I have seen the xkcd comic, and yes, there are now 15 competing standards. I hope I offer enough reason for you to pick this one :)
+[*]I am feeling really iffy about allegations of stolen code in PZ_Optimization, so I wanted a way to not use it, hence this mod.
+[*]I don't like that the two best-known optimization mods require or suggest an outside installation, even if optional. ZombieBuddy is arguably the same, but if you already have it, nothing extra is required.
+[*]I wanted to optimize mods as well, as long as their authors are okay with that.
+[*]The fragmentation of optimization mods on the Workshop. I have seen the xkcd comic, and yes, there are now 15 competing standards. I hope I offer enough reason to pick this one :)
 [/list]
 
-[h2]What mods does it speed up?[/h2]
-Each of these gets its own patch inside this item. It switches on by itself when you have that mod enabled, and does nothing when you don't.
+[h2]What's next?[/h2]
 [list]
-[*] Authentic Z
-[*] Better Generator Info
-[*] Companion Dogs
-[*] Cye's Push Doors
-[*] Evolving Traits World
-[*] Expanded Storage
-[*] Long Term Preservation Extended
-[*] Plysken Frost Revolution
-[*] QoL Compendium
-[*] True Ragdolls & Tripping Zombies
-[*] Viewpoint Extended Support
-[*] Viewpoint Living Props
-[*] Viewpoint Wind Sway
-[*] Whose Key Is This?
-[*] Wind Sway
-[*] Xen's Enhanced GUI
+[*]Bug fixes!
+[*]Multiplayer and dedicated server testing
+[*]A separate Lua speedup mod, if the research shows it works
+[*]Compatibility with Chad's Optimizer, and a list of which mods overlap
+[*]Speeding up mods in general, not only specific ones
 [/list]
 
 [h2]For mod authors[/h2]
-If PZ Butter covers or patches your mod and you want that support removed, tell me and I will remove it. If you want the optimized code for your mod to include in your own release, I will give it to you. Contact: comments on this page.
+If this mod patches your mod and you want that removed, or god forbid some of your code made it into mine, tell me in the comments and I will remove it. I would gladly share any code that optimizes your mod so that you can use it on your side.
 
 [h2]How do I install it?[/h2]
-[b]You only need ZombieBuddy.[/b] Nothing else to download, no extra programs, no files to copy.
+[b]You only need ZombieBuddy.[/b] No extra programs, no files to copy.
 [list]
-[*] Project Zomboid Build 42.21 or later.
-[*] ZombieBuddy (a free Workshop mod), subscribed and enabled. On the first start it asks you to approve this mod: approve it and trust the author.
-[*] Enable this mod. It is on by default; fine-tune it in Options > Mods if you like.
+[*]Project Zomboid Build 42.21 or later.
+[*]Subscribe to and enable ZombieBuddy and this mod.
+[*]On the first start ZombieBuddy asks you to approve it: approve and trust the author. I sign my Java packages, so do not trust unsigned ones.
+[*]Restart the game. It takes effect only after approval and a restart.
 [/list]
+
 Source and full settings reference: https://github.com/mito551/pz-butter
