@@ -26,6 +26,7 @@ final class ChadCoord {
     /** part = Chad's switch key, prop = its -Dchad.&lt;prop&gt; id, offFile = the menu's off file in ~/Zomboid, watches = on Chad's stand-aside list (F4) */
     record Row(String part, String prop, String offFile, List<String> ourKeys, Side winner, String scene, boolean watches) {}
 
+    // Guard (2026-12-10): a row forces ONLY the keys that are the real overlap. `pacing` and `zombiegate` were first generated from a method-level union that pulled in the Lua governors and the telemetry hooks (luaBudget, bakeScheduler, soundTickHz...), which would have switched off whole features; `chunkbake`, `microtrims` and `worldfast` are bundles with a provisional verdict below 0.65, so both run (KEEP) until a measured row says otherwise.
     static final List<Row> TABLE = List.of(
         new Row("animfast", "animfast", "chad-animfast.off", List.of("isLocalFast"), Side.KEEP, "S6", false),
         new Row("animlod", "animlod", "chad-animlod.off", List.of("zombieAnimDistantSkip", "zombieBoneSkipOffscreen"), Side.CHAD, "S6", false),
@@ -34,7 +35,7 @@ final class ChadCoord {
         new Row("ao", "ao", "chad-ao.off", List.of("bakeBudgetFence", "bakeBudgetPriced", "bakeMipLevels"), Side.KEEP, "", false),
         new Row("bootfast", "bootfast", "chad-bootfast.off", List.of("bootDirCache", "luaInternConstants"), Side.CHAD, "B", false),
         new Row("bootscan", "bootscan", "chad-bootscan.off", List.of("bootDirCache", "luaFastGlobals", "luaListWalk", "modScanWalk", "uiLuaFast"), Side.CHAD, "B", false),
-        new Row("chunkbake", "chunkbake", "chad-chunkbake.off", List.of("bakeScheduler", "translucentTilesInChunkTexture"), Side.CHAD, "S3", true),
+        new Row("chunkbake", "chunkbake", "chad-chunkbake.off", List.of("bakeScheduler", "translucentTilesInChunkTexture"), Side.KEEP, "S3", true),
         new Row("farlod", "farlod", "chad-farlod.off", List.of("zombieSimLodSteps", "zombieSimLodTiles"), Side.CHAD, "S6", false),
         new Row("fsr", "fsr", "chad-fsr.off", List.of("bakeBudgetFence", "bakeBudgetPriced", "bakeMipLevels"), Side.KEEP, "", false),
         new Row("gridspread", "gridspread", "chad-gridspread.off", List.of("chunkHandoffDivisor", "chunkHandoffFrameBudgetUs"), Side.CHAD, "S3", false),
@@ -53,8 +54,8 @@ final class ChadCoord {
         new Row("luajava", "luajava", "chad-luajava.off", List.of("luaGcNoop", "uiRetained", "uiTickStagger"), Side.KEEP, "S6", false),
         new Row("luaprof", "luaprof", "chad-luaprof.off", List.of("bakeScheduler", "frameStartGate", "gridStackInterval", "hitchSampler", "lightSwitchCheckMs", "logDedupe", "luaBudget", "luaFileWriteThrottle", "luaTickHz", "luaWorkerGate", "luaZombieLod", "mapStreetCache", "mapStreetMemo", "presentPacing", "qualityGovernor", "reflexSleep", "roofHideDebounceFrames", "slackWork", "soundTickHz", "spikeContext", "spikeContextWindowMs", "spikeThresholdMs", "stallProbe", "textWidthCache", "uiRetained"), Side.KEEP, "", false),
         new Row("luawarm", "luawarm", "chad-luawarm.off", List.of("bootDirCache", "luaFastGlobals", "luaInternConstants", "uiLuaFast"), Side.CHAD, "B", false),
-        new Row("microtrims", "microtrims", "chad-microtrims.off", List.of("emitterIdleSkip", "entityUpdateParallel", "indexedHotLoops", "isLocalFast", "propIdCache", "soundTickHz", "statsNoBox"), Side.CHAD, "S6", false),
-        new Row("pacing", "pacing", "chad-pacing.off", List.of("bakeScheduler", "frameStartGate", "gridStackInterval", "hitchSampler", "lightSwitchCheckMs", "limiterSleep", "logDedupe", "lowerCpuMode", "luaBudget", "luaFileWriteThrottle", "luaTickHz", "luaWorkerGate", "luaZombieLod", "mapStreetCache", "mapStreetMemo", "presentPacing", "qualityGovernor", "reflexSleep", "roofHideDebounceFrames", "slackWork", "soundTickHz", "spikeContext", "spikeContextWindowMs", "spikeThresholdMs", "stallProbe", "textWidthCache", "uiRetained"), Side.CHAD, "S3", false),
+        new Row("microtrims", "microtrims", "chad-microtrims.off", List.of("emitterIdleSkip", "entityUpdateParallel", "indexedHotLoops", "isLocalFast", "propIdCache", "soundTickHz", "statsNoBox"), Side.KEEP, "S6", false),
+        new Row("pacing", "pacing", "chad-pacing.off", List.of("frameStartGate", "limiterSleep", "lowerCpuMode", "presentPacing", "reflexSleep", "slackWork"), Side.CHAD, "S3", false),
         new Row("rainfast", "rainfast", "chad-rainfast.off", List.of("rainSplashesFast"), Side.PZB, "", false),
         new Row("resetparse", "resetparse", "chad-resetparse.off", List.of(), Side.CHAD, "B", false),
         new Row("schedpar", "schedpar", "chad-schedpar.off", List.of("indexedHotLoops", "schedulerClassifyParallel", "zombieSimLodSteps", "zombieSimLodTiles"), Side.CHAD, "S6", false),
@@ -70,12 +71,12 @@ final class ChadCoord {
         new Row("vehbones", "vehbones", "chad-vehbones.off", List.of("vehicleAnimIdleSkip"), Side.PZB, "S6", true),
         new Row("vehiclegate", "vehiclegate", "chad-vehiclegate.off", List.of("chunkHandoffDivisor", "chunkHandoffFrameBudgetUs", "handoffBorderBits"), Side.KEEP, "S3", false),
         new Row("weatherfast", "weatherfast", "chad-weatherfast.off", List.of("rainTiles", "rainTilesInstanced"), Side.CHAD, "S3", false),
-        new Row("worldfast", "worldfast", "chad-worldfast.off", List.of("bakeScheduler", "chunkHandoffDivisor", "chunkHandoffFrameBudgetUs", "chunkZExtentsFast", "cutawayInvalidateChanged", "cutawayRadius", "cutawayVisitPrefilter", "gridStackInterval", "handoffBorderBits", "occlusionGrantedOnly", "occlusionSkipLightingOnly", "roofHideDebounceFrames", "roofHideSpatial", "streamTiming", "wake"), Side.CHAD, "S3", false),
+        new Row("worldfast", "worldfast", "chad-worldfast.off", List.of("bakeScheduler", "chunkHandoffDivisor", "chunkHandoffFrameBudgetUs", "chunkZExtentsFast", "cutawayInvalidateChanged", "cutawayRadius", "cutawayVisitPrefilter", "gridStackInterval", "handoffBorderBits", "occlusionGrantedOnly", "occlusionSkipLightingOnly", "roofHideDebounceFrames", "roofHideSpatial", "streamTiming", "wake"), Side.KEEP, "S3", false),
         new Row("worldsound", "worldsound", "chad-worldsound.off", List.of("hearingHoist", "soundTickHz", "soundZoneCache", "worldSoundCleanupFast", "worldSoundFast"), Side.CHAD, "S6", false),
         new Row("zanim", "zanim", "chad-zanim.off", List.of("animBonesParallel", "entityUpdatePipeline", "vehicleAnimIdleSkip", "zombieStatsFold"), Side.CHAD, "S6", false),
         new Row("zcullsort", "zcullsort", "chad-zcullsort.off", List.of("numberZombiesBlended", "zombieCullSortFast", "zombieLodDynamic", "zombieLodFixed3d", "zombieModelAddBudgetUs"), Side.CHAD, "S6", false),
         new Row("zmodelbudget", "zmodelbudget", "chad-zmodelbudget.off", List.of("numberZombiesBlended", "zombieCullSortFast", "zombieLodDynamic", "zombieLodFixed3d", "zombieModelAddBudgetUs"), Side.CHAD, "S6", false),
-        new Row("zombiegate", "zgate", "chad-zgate.off", List.of("luaBudget", "luaBudgetAuto", "luaTickHz", "luaZombieLod"), Side.CHAD, "S6", false));
+        new Row("zombiegate", "zgate", "chad-zgate.off", List.of("luaZombieLod"), Side.CHAD, "S6", false));
 
     /** Our holders (Outer.Inner) that serve only the Chad parts named: dropped when every one of those parts is Chad's and on (E5: they would make Chad stand aside). */
     static final Map<String, String[]> HOLDER_PARTS = Map.of(

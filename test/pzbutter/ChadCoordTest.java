@@ -18,6 +18,7 @@ final class ChadCoordTest {
         allOverride();
         partOverrideBeatsAll();
         jsonUndoWhenAbsent();
+        noWholeFeatureForcedByUnionRows();
         System.out.println("[test] ChadCoordTest ok");
     }
 
@@ -91,6 +92,12 @@ final class ChadCoordTest {
         String json = "{\"vmArgs\":[\"-Xmx1g\",\"-Dpzbutter.chad=-Dchad.rainfast=off\",\"-Dchad.rainfast=off\"]}";
         String out = JvmJson.apply(json, List.of(new JvmJson.Edit("chad", List.of(), v -> false)));
         check(!out.contains("-Dchad.rainfast=off") && !out.contains("pzbutter.chad"), "undo removes exactly our items: " + out);
+    }
+
+    static void noWholeFeatureForcedByUnionRows() {
+        Set<String> forced = ChadCoord.mainForces(ALL_ON, NONE);
+        for (String k : List.of("luaBudget", "luaTickHz", "bakeScheduler", "scriptParserFast", "persistentVbo", "luaBudgetAuto"))
+            check(!forced.contains(k), "must stay on when Chad is present: " + k);
     }
 
     static void check(boolean ok, String msg) {
