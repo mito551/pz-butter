@@ -343,6 +343,7 @@ final class ModCompat {
             theirsMemo = List.copyOf(theirs);
             Set<String> off = new TreeSet<>(apply(m, ours(), theirs, System.out::println));
             LugliCoord.main();
+            ChadCoord.main();
             Settings.force(off);
             Log.say("modCompat=" + m + ": " + jars.size() + " other Java mod" + (jars.size() == 1 ? "" : "s") + " scanned"
                 + (off.isEmpty() ? "" : ", " + off.size() + " key" + (off.size() == 1 ? "" : "s") + " switched off"));

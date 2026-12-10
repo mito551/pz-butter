@@ -1,0 +1,214 @@
+package pzbutter;
+
+import java.lang.management.ManagementFactory;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.function.Predicate;
+
+/**
+ * chadCoord (Plan 42): with Chad Optimizer installed, each part both mods have runs on one side only.
+ * Chad's agent starts before PZ Butter (F1), so our side can only reach it through the launcher JSON for the NEXT
+ * launch ({@code -Dchad.<part>=off}, see {@link #jsonFlags}); this launch's own keys are forced at main. The table
+ * is the Task 2 verdict ledger: PZB = our part stays and Chad's goes off, CHAD = Chad's stays and ours yields,
+ * KEEP = both run. Rows still open carry their provisional side until a run (Task 5) settles them.
+ */
+final class ChadCoord {
+    private ChadCoord() {}
+
+    enum Side { PZB, CHAD, KEEP }
+
+    /** part = Chad's switch key, prop = its -Dchad.&lt;prop&gt; id, offFile = the menu's off file in ~/Zomboid, watches = on Chad's stand-aside list (F4) */
+    record Row(String part, String prop, String offFile, List<String> ourKeys, Side winner, String scene, boolean watches) {}
+
+    static final List<Row> TABLE = List.of(
+        new Row("animfast", "animfast", "chad-animfast.off", List.of("isLocalFast"), Side.KEEP, "S6", false),
+        new Row("animlod", "animlod", "chad-animlod.off", List.of("zombieAnimDistantSkip", "zombieBoneSkipOffscreen"), Side.CHAD, "S6", false),
+        new Row("animpar", "animpar", "chad-animpar.off", List.of("animBonesParallel", "animTransformPool", "vehicleAnimIdleSkip", "zombieAnimDistantSkip", "zombieBoneSkipOffscreen"), Side.CHAD, "S6", false),
+        new Row("animstep", "animstep", "chad-animstep.off", List.of("isLocalFast"), Side.KEEP, "S6", false),
+        new Row("ao", "ao", "chad-ao.off", List.of("bakeBudgetFence", "bakeBudgetPriced", "bakeMipLevels"), Side.KEEP, "", false),
+        new Row("bootfast", "bootfast", "chad-bootfast.off", List.of("bootDirCache", "luaInternConstants"), Side.CHAD, "B", false),
+        new Row("bootscan", "bootscan", "chad-bootscan.off", List.of("bootDirCache", "luaFastGlobals", "luaListWalk", "modScanWalk", "uiLuaFast"), Side.CHAD, "B", false),
+        new Row("chunkbake", "chunkbake", "chad-chunkbake.off", List.of("bakeScheduler", "translucentTilesInChunkTexture"), Side.CHAD, "S3", true),
+        new Row("farlod", "farlod", "chad-farlod.off", List.of("zombieSimLodSteps", "zombieSimLodTiles"), Side.CHAD, "S6", false),
+        new Row("fsr", "fsr", "chad-fsr.off", List.of("bakeBudgetFence", "bakeBudgetPriced", "bakeMipLevels"), Side.KEEP, "", false),
+        new Row("gridspread", "gridspread", "chad-gridspread.off", List.of("chunkHandoffDivisor", "chunkHandoffFrameBudgetUs"), Side.CHAD, "S3", false),
+        new Row("hordebatch", "hordebatch", "chad-hordebatch.off", List.of(), Side.CHAD, "", true),
+        new Row("hottrim", "hottrim", "chad-hottrim.off", List.of("soundTickHz"), Side.CHAD, "S6", false),
+        new Row("impostor", "impostor", "chad-impostor.off", List.of("numberZombiesBlended", "playerLosFast", "playerLosParallel", "zombieCullSortFast", "zombieLodDynamic", "zombieLodFixed3d", "zombieModelAddBudgetUs", "zombieSimLodSteps", "zombieSimLodTiles"), Side.CHAD, "S6", false),
+        new Row("itemlookup", "itemlookup", "chad-itemlookup.off", List.of("findItemKept", "findItemOnce"), Side.CHAD, "B", false),
+        new Row("joinfast2", "joinfast2", "chad-joinfast2.off", List.of("scriptParserFast"), Side.PZB, "", false),
+        new Row("joinfast3", "joinfast3", "chad-joinfast3.off", List.of(), Side.CHAD, "", false),
+        new Row("lightbudget", "lightbudget", "chad-lightbudget.off", List.of("lightVisionOnce"), Side.KEEP, "S3", true),
+        new Row("lightmemo", "lightmemo", "chad-lightmemo.off", List.of("lightVisionOnce"), Side.CHAD, "", false),
+        new Row("lightstamp", "lightstamp", "chad-lightstamp.off", List.of("lightInfoOncePerFrame"), Side.PZB, "", true),
+        new Row("loadhitch", "loadhitch", "chad-loadhitch.off", List.of("meshBufferFree", "mipsOnLoader", "texCompress", "texCompressDiskCache"), Side.PZB, "B", false),
+        new Row("logoskip", "logoskip", "chad-logoskip.off", List.of(), Side.CHAD, "B", false),
+        new Row("luaevfast", "luaevfast", "chad-luaevfast.off", List.of("luaBudget", "luaBudgetAuto", "luaTickHz", "luaWorkerGate", "luaZombieLod", "squareDefer"), Side.KEEP, "S6", false),
+        new Row("luajava", "luajava", "chad-luajava.off", List.of("luaGcNoop", "uiRetained", "uiTickStagger"), Side.KEEP, "S6", false),
+        new Row("luaprof", "luaprof", "chad-luaprof.off", List.of("bakeScheduler", "frameStartGate", "gridStackInterval", "hitchSampler", "lightSwitchCheckMs", "logDedupe", "luaBudget", "luaFileWriteThrottle", "luaTickHz", "luaWorkerGate", "luaZombieLod", "mapStreetCache", "mapStreetMemo", "presentPacing", "qualityGovernor", "reflexSleep", "roofHideDebounceFrames", "slackWork", "soundTickHz", "spikeContext", "spikeContextWindowMs", "spikeThresholdMs", "stallProbe", "textWidthCache", "uiRetained"), Side.KEEP, "", false),
+        new Row("luawarm", "luawarm", "chad-luawarm.off", List.of("bootDirCache", "luaFastGlobals", "luaInternConstants", "uiLuaFast"), Side.CHAD, "B", false),
+        new Row("microtrims", "microtrims", "chad-microtrims.off", List.of("emitterIdleSkip", "entityUpdateParallel", "indexedHotLoops", "isLocalFast", "propIdCache", "soundTickHz", "statsNoBox"), Side.CHAD, "S6", false),
+        new Row("pacing", "pacing", "chad-pacing.off", List.of("bakeScheduler", "frameStartGate", "gridStackInterval", "hitchSampler", "lightSwitchCheckMs", "limiterSleep", "logDedupe", "lowerCpuMode", "luaBudget", "luaFileWriteThrottle", "luaTickHz", "luaWorkerGate", "luaZombieLod", "mapStreetCache", "mapStreetMemo", "presentPacing", "qualityGovernor", "reflexSleep", "roofHideDebounceFrames", "slackWork", "soundTickHz", "spikeContext", "spikeContextWindowMs", "spikeThresholdMs", "stallProbe", "textWidthCache", "uiRetained"), Side.CHAD, "S3", false),
+        new Row("rainfast", "rainfast", "chad-rainfast.off", List.of("rainSplashesFast"), Side.PZB, "", false),
+        new Row("resetparse", "resetparse", "chad-resetparse.off", List.of(), Side.CHAD, "B", false),
+        new Row("schedpar", "schedpar", "chad-schedpar.off", List.of("indexedHotLoops", "schedulerClassifyParallel", "zombieSimLodSteps", "zombieSimLodTiles"), Side.CHAD, "S6", false),
+        new Row("separate", "separate", "chad-separate.off", List.of("entityUpdatePipeline", "separateParallel", "zombieStatsFold"), Side.CHAD, "S6", false),
+        new Row("simsteps", "simsteps", "chad-simsteps.off", List.of("animBonesParallel", "entityUpdatePipeline", "schedulerClassifyParallel", "zombieSimLodSteps", "zombieSimLodTiles", "zombieStatsFold"), Side.KEEP, "S6", false),
+        new Row("smallfixes", "smallfixes", "chad-smallfixes.off", List.of("bodyLocationOnce", "translatorPlainText"), Side.KEEP, "", false),
+        new Row("snowfast", "snowfast", "chad-snowfast.off", List.of("luaBudget", "luaBudgetAuto", "luaTickHz", "luaZombieLod"), Side.KEEP, "S6", false),
+        new Row("srvbook", "srvbook", "chad-srvbook.off", List.of("chunkHandoffDivisor", "chunkHandoffFrameBudgetUs", "hotsaveSlack", "hotsaveStaged"), Side.KEEP, "", false),
+        new Row("texcache", "texcache", "chad-texcache.off", List.of("texCompress", "texCompressDiskCache", "texCompressSkipDecode"), Side.PZB, "B", false),
+        new Row("tiledepth", "tiledepth", "chad-tiledepth.off", List.of("persistentVbo"), Side.KEEP, "S3", false),
+        new Row("uiretain", "uiretain", "chad-uiretain.off", List.of("uiRetained"), Side.CHAD, "S6", true),
+        new Row("vbo", "vbo", "chad-vbo.off", List.of("persistentVbo", "vboBatchKb"), Side.KEEP, "S3", false),
+        new Row("vehbones", "vehbones", "chad-vehbones.off", List.of("vehicleAnimIdleSkip"), Side.PZB, "S6", true),
+        new Row("vehiclegate", "vehiclegate", "chad-vehiclegate.off", List.of("chunkHandoffDivisor", "chunkHandoffFrameBudgetUs", "handoffBorderBits"), Side.KEEP, "S3", false),
+        new Row("weatherfast", "weatherfast", "chad-weatherfast.off", List.of("rainTiles", "rainTilesInstanced"), Side.CHAD, "S3", false),
+        new Row("worldfast", "worldfast", "chad-worldfast.off", List.of("bakeScheduler", "chunkHandoffDivisor", "chunkHandoffFrameBudgetUs", "chunkZExtentsFast", "cutawayInvalidateChanged", "cutawayRadius", "cutawayVisitPrefilter", "gridStackInterval", "handoffBorderBits", "occlusionGrantedOnly", "occlusionSkipLightingOnly", "roofHideDebounceFrames", "roofHideSpatial", "streamTiming", "wake"), Side.CHAD, "S3", false),
+        new Row("worldsound", "worldsound", "chad-worldsound.off", List.of("hearingHoist", "soundTickHz", "soundZoneCache", "worldSoundCleanupFast", "worldSoundFast"), Side.CHAD, "S6", false),
+        new Row("zanim", "zanim", "chad-zanim.off", List.of("animBonesParallel", "entityUpdatePipeline", "vehicleAnimIdleSkip", "zombieStatsFold"), Side.CHAD, "S6", false),
+        new Row("zcullsort", "zcullsort", "chad-zcullsort.off", List.of("numberZombiesBlended", "zombieCullSortFast", "zombieLodDynamic", "zombieLodFixed3d", "zombieModelAddBudgetUs"), Side.CHAD, "S6", false),
+        new Row("zmodelbudget", "zmodelbudget", "chad-zmodelbudget.off", List.of("numberZombiesBlended", "zombieCullSortFast", "zombieLodDynamic", "zombieLodFixed3d", "zombieModelAddBudgetUs"), Side.CHAD, "S6", false),
+        new Row("zombiegate", "zgate", "chad-zgate.off", List.of("luaBudget", "luaBudgetAuto", "luaTickHz", "luaZombieLod"), Side.CHAD, "S6", false));
+
+    /** Our holders (Outer.Inner) that serve only the Chad parts named: dropped when every one of those parts is Chad's and on (E5: they would make Chad stand aside). */
+    static final Map<String, String[]> HOLDER_PARTS = Map.of(
+        "LoadPatches.ParseTokens", new String[] {"joinfast3"},
+        "LightingPatches.VisionMemo", new String[] {"lightmemo"},
+        "LightingPatches.VisionOnce", new String[] {"lightmemo"});
+
+    static boolean coordOn() {
+        return Settings.enabled && Settings.flag("chadCoord");
+    }
+
+    /** F2: ChadBoot is among the JVM arguments, and Chad is not told to stand down. */
+    static boolean present() {
+        try {
+            if ("on".equalsIgnoreCase(System.getProperty("chad.agent.conflict"))) return false;
+            for (String a : ManagementFactory.getRuntimeMXBean().getInputArguments())
+                if (a.startsWith("-javaagent:") && a.contains("chadboot/ChadBoot.jar")) return true;
+        } catch (Throwable ignored) {
+        }
+        return false;
+    }
+
+    /** Chad's part runs this launch: Chad present, not switched off by property, no off file. */
+    static boolean chadOnNow(Row r) {
+        if (!present()) return false;
+        if ("off".equalsIgnoreCase(System.getProperty("chad." + r.prop()))) return false;
+        return !Files.exists(Dirs.zomboid().toPath().resolve(r.offFile()));
+    }
+
+    static Side side(Row r, Map<String, Side> override) {
+        Side s = override.get(r.part());
+        if (s == null) s = override.get("all");
+        return s != null ? s : r.winner();
+    }
+
+    /** our keys forced off this launch: every non-KEEP row whose Chad part runs (never both on, whoever wins) */
+    static Set<String> mainForces(Predicate<Row> chadOn, Map<String, Side> override) {
+        Set<String> out = new TreeSet<>();
+        for (Row r : TABLE) if (side(r, override) != Side.KEEP && chadOn.test(r)) out.addAll(r.ourKeys());
+        return out;
+    }
+
+    /** -Dchad.&lt;prop&gt;=off for the next launch: rows our side wins with one of our keys on */
+    static List<String> jsonFlags(boolean present, Predicate<String> ourKeyOn, Map<String, Side> override) {
+        List<String> out = new ArrayList<>();
+        if (!present) return out;
+        for (Row r : TABLE) {
+            if (side(r, override) != Side.PZB || r.prop().isEmpty()) continue;
+            for (String k : r.ourKeys()) if (ourKeyOn.test(k)) { out.add("-Dchad." + r.prop() + "=off"); break; }
+        }
+        return out;
+    }
+
+    /** holder h is dropped when every part of holderParts.get(h) belongs to a watched row that Chad wins and runs */
+    static Set<String> droppedHolders(Predicate<Row> chadOn, Map<String, Side> override, Map<String, String[]> holderParts) {
+        Set<String> out = new TreeSet<>();
+        for (Map.Entry<String, String[]> e : holderParts.entrySet()) {
+            boolean all = e.getValue().length > 0;
+            for (String p : e.getValue()) {
+                Row r = row(p);
+                if (r == null || !r.watches() || side(r, override) != Side.CHAD || !chadOn.test(r)) { all = false; break; }
+            }
+            if (all) out.add(e.getKey());
+        }
+        return out;
+    }
+
+    static Row row(String part) {
+        for (Row r : TABLE) if (r.part().equals(part)) return r;
+        return null;
+    }
+
+    /** "all=chad" or "all=pzb", then part ids: "all=pzb,animlod=chad" */
+    static Map<String, Side> overrides(String dev) {
+        Map<String, Side> out = new HashMap<>();
+        if (dev == null) return out;
+        for (String pair : dev.split(",")) {
+            int eq = pair.indexOf('=');
+            if (eq <= 0) continue;
+            Side s = switch (pair.substring(eq + 1).trim().toLowerCase(Locale.ROOT)) {
+                case "pzb" -> Side.PZB;
+                case "chad" -> Side.CHAD;
+                case "keep" -> Side.KEEP;
+                default -> null;
+            };
+            if (s != null) out.put(pair.substring(0, eq).trim().toLowerCase(Locale.ROOT), s);
+        }
+        return out;
+    }
+
+    private static boolean ourKeyOn(String key) {
+        return !Settings.forced(key) && (Settings.flag(key) || Settings.num(key) != 0);
+    }
+
+    /** the launcher JSON edit: our -Dchad.*=off items for the next launch (empty = undo); a player's conflict=on adds nothing */
+    static JvmJson.Edit edit() {
+        List<String> add = coordOn() && "42.22".equals(Preload.gameRevision())
+            ? jsonFlags(present(), ChadCoord::ourKeyOn, overrides(Settings.raw("devChadSide"))) : List.of();
+        return new JvmJson.Edit("chad", add, v -> v.startsWith("-Dchad.agent.conflict=on"));
+    }
+
+    /** drop holders at the scan: package-visible for ZbScan */
+    static boolean holderDropped(String outerInner) {
+        Set<String> d = dropped;
+        return d != null && d.contains(outerInner);
+    }
+
+    private static volatile Set<String> dropped;
+
+    /** premain: the patch scan runs before main, so the dropped holders are decided here */
+    static void premain() {
+        try {
+            if (!coordOn() || !present() || !"42.22".equals(Preload.gameRevision())) return;
+            dropped = droppedHolders(ChadCoord::chadOnNow, overrides(Settings.raw("devChadSide")), HOLDER_PARTS);
+        } catch (Throwable t) {
+            Log.say(Log.PREFIX + "chadCoord premain failed: " + t);
+        }
+    }
+
+    static void main() {
+        try {
+            if (!coordOn()) { Log.say(Log.PREFIX + "chadCoord: off"); return; }
+            if (!present()) { Log.say(Log.PREFIX + "chadCoord: no Chad Optimizer"); return; }
+            String rev = Preload.gameRevision();
+            if (!"42.22".equals(rev)) { Log.say(Log.PREFIX + "chadCoord: game revision " + rev + " is not 42.22, skipping"); return; }
+            Map<String, Side> override = overrides(Settings.raw("devChadSide"));
+            Set<String> off = mainForces(ChadCoord::chadOnNow, override);
+            Settings.force(off);
+            dropped = droppedHolders(ChadCoord::chadOnNow, override, HOLDER_PARTS);
+            Log.say(Log.PREFIX + "chadCoord: Chad present; ours off: " + String.join(",", off) + "; next launch Chad off: "
+                + String.join(",", jsonFlags(true, ChadCoord::ourKeyOn, override)) + "; holders dropped: " + String.join(",", dropped));
+        } catch (Throwable t) {
+            Log.say(Log.PREFIX + "chadCoord main failed: " + t);
+        }
+    }
+}
