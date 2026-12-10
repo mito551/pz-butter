@@ -279,24 +279,11 @@ public final class ZbsKeys {
 
     // ---- the real ZombieBuddy ----
 
-    @SuppressWarnings("unchecked")
-    private static List<String> realFetch(Object sid) throws Exception {
-        Method m = me.zed_0xff.zombie_buddy.ZBSVerifier.class.getDeclaredMethod("fetchJavaModZBSHexesFromSteam", sid.getClass());
-        m.setAccessible(true);
-        try { return (List<String>) m.invoke(null, sid); }
-        catch (java.lang.reflect.InvocationTargetException e) { if (e.getCause() instanceof Exception x) throw x; throw e; }
-    }
+    private static List<String> realFetch(Object sid) throws Exception { return ZbAccess.fetchZbsHexes(sid); }
 
     private static Object realVerify(Path jar, Path zbs, String s, Object sid, Map<?, ?> known) throws Throwable {
-        Method m = me.zed_0xff.zombie_buddy.ZBSVerifier.class.getMethod("verify", Path.class, Path.class, String.class, sid == null ? me.zed_0xff.zombie_buddy.SteamWorkshop.SteamID64.class : sid.getClass(), Map.class);
-        try { return m.invoke(null, jar, zbs, s, sid, known); }
-        catch (java.lang.reflect.InvocationTargetException e) { throw e.getCause(); }
+        return ZbAccess.verifyZbs(jar, zbs, s, sid, known);
     }
 
-    private static Object realContext(Iterable<?> items) throws Throwable {
-        Method m = me.zed_0xff.zombie_buddy.Loader.class.getDeclaredMethod("loadZBSContext", Iterable.class);
-        m.setAccessible(true);
-        try { return m.invoke(null, items); }
-        catch (java.lang.reflect.InvocationTargetException e) { throw e.getCause(); }
-    }
+    private static Object realContext(Iterable<?> items) throws Throwable { return ZbAccess.loadZbsContext(items); }
 }

@@ -1,6 +1,6 @@
 ModCompat
 ModCallSites
-PatchTable
+ModCompat.reportPatchTable
 FrameClock
 SpikeContext
 Spans

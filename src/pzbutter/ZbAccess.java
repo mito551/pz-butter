@@ -1,12 +1,25 @@
 package pzbutter;
 
 import java.lang.instrument.Instrumentation;
+import java.lang.invoke.VarHandle;
+import java.lang.reflect.Field;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.BiPredicate;
 
-/** The one place that reads ZombieBuddy's internal Instrumentation field. Null when it is not there. */
+/** The single adapter over ZombieBuddy's internal classes and fields (Loader, Config, PatchTransformer, ModApprovalsStore, ZBSVerifier). */
 final class ZbAccess {
+    private static final String LOADER = "me.zed_0xff.zombie_buddy.Loader";
+
     private ZbAccess() {}
 
-    static Instrumentation instrumentation() { return instrumentation("me.zed_0xff.zombie_buddy.Loader"); }
+    static Instrumentation instrumentation() { return instrumentation(LOADER); }
 
     static Instrumentation instrumentation(String loaderClassName) {
         try {
@@ -84,7 +97,7 @@ final class ZbAccess {
     }
 
     /** The set of mod ids in ZombieBuddy's current mod set, or null when it cannot be read. */
-    static java.util.Set<String> modSet() { return modSet("me.zed_0xff.zombie_buddy.Loader"); }
+    static java.util.Set<String> modSet() { return modSet(LOADER); }
 
     static java.util.Set<String> modSet(String loaderClassName) {
         try {
@@ -97,6 +110,147 @@ final class ZbAccess {
             return out;
         } catch (Throwable t) {
             return null;
+        }
+    }
+
+    /** Loader.g_jarLoadStatus map, or null if unavailable. */
+    static Map<?, ?> jarLoadStatus() { return jarLoadStatus(LOADER); }
+
+    static Map<?, ?> jarLoadStatus(String loaderClassName) {
+        try {
+            Class<?> loader = Class.forName(loaderClassName, false, ZbAccess.class.getClassLoader());
+            VarHandle status = Game.lookup(loader).findStaticVarHandle(loader, "g_jarLoadStatus", Map.class);
+            return (Map<?, ?>) status.get();
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    /** Loader.g_known_jars (every mod jar ZombieBuddy knows). */
+    @SuppressWarnings("unchecked")
+    static Set<Path> knownJars() throws Exception {
+        Field f = me.zed_0xff.zombie_buddy.Loader.class.getDeclaredField("g_known_jars");
+        f.setAccessible(true);
+        return (Set<Path>) f.get(null);
+    }
+
+    /** Active Java mod states from Loader.getActiveJavaMods() + ModFlags.MF_PRELOAD. */
+    @SuppressWarnings("unchecked")
+    static List<ModJars.State> activeJavaMods() throws Exception {
+        Class<?> loader = Class.forName(LOADER, false, ClassLoader.getSystemClassLoader());
+        Method m = loader.getDeclaredMethod("getActiveJavaMods");
+        m.setAccessible(true);
+        int preload = Class.forName("me.zed_0xff.zombie_buddy.ModFlags", false, loader.getClassLoader()).getField("MF_PRELOAD").getInt(null);
+        List<ModJars.State> out = new ArrayList<>();
+        for (Object s : (List<Object>) m.invoke(null)) {
+            Class<?> c = s.getClass();
+            Object flags = accessor(c, "flags").invoke(s);
+            boolean pre = flags != null && (((Number) accessor(flags.getClass(), "value").invoke(flags)).intValue() & preload) != 0;
+            out.add(new ModJars.State((String) accessor(c, "id").invoke(s), (Path) accessor(c, "jarPath").invoke(s),
+                (String) accessor(c, "sha256").invoke(s), (Boolean) accessor(c, "decision").invoke(s), pre));
+        }
+        return out;
+    }
+
+    /** ZombieBuddy's approval store: (mod id, jar hash) approved. Unreadable: nothing approved. */
+    static BiPredicate<String, String> modApprovals() {
+        try {
+            Class<?> store = Class.forName("me.zed_0xff.zombie_buddy.ModApprovalsStore", false, ClassLoader.getSystemClassLoader());
+            Method load = store.getDeclaredMethod("load");
+            load.setAccessible(true);
+            Object data = load.invoke(null);
+            List<?> mods = (List<?>) data.getClass().getField("mods").get(data);
+            Set<String> yes = new java.util.HashSet<>();
+            for (Object e : mods) {
+                Class<?> c = e.getClass();
+                if (c.getField("decision").getBoolean(e)) yes.add(c.getField("id").get(e) + "\t" + c.getField("jarHash").get(e));
+            }
+            return (id, hash) -> yes.contains(id + "\t" + hash);
+        } catch (Throwable t) {
+            Log.say("wovenJarMods: ZombieBuddy's approvals cannot be read, no mod jar is kept: " + t);
+            return (id, hash) -> false;
+        }
+    }
+
+    /** ZombieBuddy Config.jsonPath(). */
+    static Path configJsonPath() throws Exception {
+        Method m = Class.forName("me.zed_0xff.zombie_buddy.Config").getDeclaredMethod("jsonPath");
+        m.setAccessible(true);
+        return (Path) m.invoke(null);
+    }
+
+    /** PatchTransformer.transformPatchClass(Class, Instrumentation, int, boolean). */
+    static Object transformPatchClass(Class<?> c, Instrumentation inst, int verbosity, boolean flag) throws Exception {
+        Method m = Class.forName("me.zed_0xff.zombie_buddy.PatchTransformer", false, ClassLoader.getSystemClassLoader())
+            .getDeclaredMethod("transformPatchClass", Class.class, Instrumentation.class, int.class, boolean.class);
+        m.setAccessible(true);
+        return m.invoke(null, c, inst, verbosity, flag);
+    }
+
+    /** ZBSVerifier.fetchJavaModZBSHexesFromSteam(SteamID64). */
+    @SuppressWarnings("unchecked")
+    static List<String> fetchZbsHexes(Object sid) throws Exception {
+        Method m = me.zed_0xff.zombie_buddy.ZBSVerifier.class.getDeclaredMethod("fetchJavaModZBSHexesFromSteam", sid.getClass());
+        m.setAccessible(true);
+        try { return (List<String>) m.invoke(null, sid); }
+        catch (InvocationTargetException e) { if (e.getCause() instanceof Exception x) throw x; throw e; }
+    }
+
+    /** ZBSVerifier.verify(Path, Path, String, SteamID64, Map). */
+    static Object verifyZbs(Path jar, Path zbs, String s, Object sid, Map<?, ?> known) throws Throwable {
+        Method m = me.zed_0xff.zombie_buddy.ZBSVerifier.class.getMethod("verify", Path.class, Path.class, String.class,
+            sid == null ? me.zed_0xff.zombie_buddy.SteamWorkshop.SteamID64.class : sid.getClass(), Map.class);
+        try { return m.invoke(null, jar, zbs, s, sid, known); }
+        catch (InvocationTargetException e) { throw e.getCause(); }
+    }
+
+    /** Loader.loadZBSContext(Iterable). */
+    static Object loadZbsContext(Iterable<?> items) throws Throwable {
+        Method m = me.zed_0xff.zombie_buddy.Loader.class.getDeclaredMethod("loadZBSContext", Iterable.class);
+        m.setAccessible(true);
+        try { return m.invoke(null, items); }
+        catch (InvocationTargetException e) { throw e.getCause(); }
+    }
+
+    private static Method accessor(Class<?> c, String name) throws NoSuchMethodException {
+        Method m = c.getDeclaredMethod(name);
+        m.setAccessible(true);
+        return m;
+    }
+
+    // ---- -Dpzbutter.patchAudit=true|retransform diagnostic (folded from DevAudit) ----
+
+    private static final String[] AUDIT_CLASSES = {
+        "zombie.vehicles.BaseVehicle", "zombie.core.skinnedmodel.animation.AnimationPlayer", "zombie.util.CappedConcurrentQueue",
+        "zombie.Lua.LuaManager$GlobalObject", "zombie.iso.IsoMetaGrid", "zombie.iso.objects.IsoLightSwitch",
+        "zombie.core.textures.TextureFBO", "zombie.audio.FMODParameter", "zombie.entity.util.TimSort",
+        "zombie.iso.IsoGridSquare", "zombie.characters.IsoPlayer",
+    };
+    private static String auditMode;
+    private static boolean auditRead;
+
+    static void audit(String where) {
+        if (!auditRead) { auditRead = true; auditMode = System.getProperty("pzbutter.patchAudit"); }
+        if (auditMode == null) return;
+        try {
+            Instrumentation inst = instrumentation();
+            if (inst == null) { Log.say("patchAudit " + where + ": no ZombieBuddy Instrumentation"); return; }
+            var loaded = new HashMap<String, Class<?>>();
+            for (Class<?> c : inst.getAllLoadedClasses()) loaded.put(c.getName(), c);
+            for (String name : AUDIT_CLASSES) {
+                Class<?> c = loaded.get(name);
+                Log.say("patchAudit " + where + ": " + name + " loaded=" + (c != null)
+                    + (c == null ? "" : " modifiable=" + inst.isModifiableClass(c) + " loader=" + c.getClassLoader()));
+            }
+            if (!"retransform".equals(auditMode) || !"main".equals(where)) return;
+            for (String name : AUDIT_CLASSES) {
+                Class<?> c = loaded.get(name);
+                if (c == null || !inst.isModifiableClass(c)) continue;
+                try { inst.retransformClasses(c); Log.say("patchAudit retransform " + name + ": ok"); }
+                catch (Throwable t) { Log.say("patchAudit retransform " + name + ": " + t); }
+            }
+        } catch (Throwable t) {
+            Log.say("patchAudit " + where + ": " + t);
         }
     }
 }

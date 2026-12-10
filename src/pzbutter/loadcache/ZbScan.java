@@ -214,9 +214,7 @@ public final class ZbScan {
         try {
             List<Path> cp = new ArrayList<>();
             cp.add(me.zed_0xff.zombie_buddy.Utils.getCurrentJarPath());
-            Field f = me.zed_0xff.zombie_buddy.Loader.class.getDeclaredField("g_known_jars");
-            f.setAccessible(true);
-            Set<Path> known = (Set<Path>) f.get(null);
+            Set<Path> known = ZbAccess.knownJars();
             if (known != null) for (Path p : known) if (!cp.contains(p)) cp.add(p);
             return cp;
         } catch (Exception e) { throw new IllegalStateException(e); }

@@ -176,7 +176,7 @@ public final class SceneDriver {
     }
 
     public static void onWorldReady() {
-        DevAudit.report("world");
+        ZbAccess.audit("world");
         // aotTraining: in any world but its own, the driver (invincibility, weather, input, quit) stays out
         if (Training.overlay("devNewSave") != null
                 && !Training.allowWorld(zombie.core.Core.gameSaveWorld, zombie.network.GameClient.client, zombie.network.GameServer.server)) {

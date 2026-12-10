@@ -52,15 +52,7 @@ public final class VppCompat implements ClassFileTransformer {
         }
     }
 
-    static Instrumentation instrumentation() {
-        try {
-            var f = Class.forName("me.zed_0xff.zombie_buddy.Loader", false, ClassLoader.getSystemClassLoader()).getDeclaredField("g_instrumentation");
-            f.setAccessible(true);
-            return f.get(null) instanceof Instrumentation i ? i : null;
-        } catch (Throwable t) {
-            return null;
-        }
-    }
+    static Instrumentation instrumentation() { return ZbAccess.instrumentation(); }
 
     static boolean target(String internalName) { return internalName.startsWith("vpp/") && !internalName.startsWith("vpp/perf/"); }
 

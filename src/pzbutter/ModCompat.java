@@ -302,9 +302,9 @@ final class ModCompat {
      */
     static List<Path> jarList() {
         try {
-            Class<?> loader = Class.forName("me.zed_0xff.zombie_buddy.Loader", false, ModCompat.class.getClassLoader());
-            VarHandle status = Game.lookup(loader).findStaticVarHandle(loader, "g_jarLoadStatus", Map.class);
-            return jarsFrom((Map<?, ?>) status.get(), ownJar());
+            Map<?, ?> status = ZbAccess.jarLoadStatus();
+            if (status == null) { Log.say("modCompat: no ZombieBuddy jar list"); return null; }
+            return jarsFrom(status, ownJar());
         } catch (Throwable t) {
             Log.say("modCompat: no ZombieBuddy jar list");
             return null;
@@ -359,23 +359,86 @@ final class ModCompat {
 
     static void init() {
         String m = mode();
-        if (m.equals("off")) return;
-        try {
-            List<Path> jars = jarList();
-            if (jars == null) return;
-            List<Target> theirs = new ArrayList<>();
-            for (Path p : jars) {
-                try { theirs.addAll(scanJar(p)); }
-                catch (Throwable t) { Log.say("modCompat: cannot scan " + p.getFileName() + ": " + t); }
+        if (!m.equals("off")) {
+            try {
+                List<Path> jars = jarList();
+                if (jars != null) {
+                    List<Target> theirs = new ArrayList<>();
+                    for (Path p : jars) {
+                        try { theirs.addAll(scanJar(p)); }
+                        catch (Throwable t) { Log.say("modCompat: cannot scan " + p.getFileName() + ": " + t); }
+                    }
+                    theirsMemo = List.copyOf(theirs);
+                    Set<String> off = new TreeSet<>(apply(m, ours(), theirs, System.out::println));
+                    off.addAll(lugli(m, jars, ModCompat::jarHas, Settings::flag, System.out::println));
+                    Settings.force(off);
+                    Log.say("modCompat=" + m + ": " + jars.size() + " other Java mod" + (jars.size() == 1 ? "" : "s") + " scanned"
+                        + (off.isEmpty() ? "" : ", " + off.size() + " key" + (off.size() == 1 ? "" : "s") + " switched off"));
+                }
+            } catch (Throwable t) {
+                Log.say("modCompat failed: " + t);
             }
-            theirsMemo = List.copyOf(theirs);
-            Set<String> off = new TreeSet<>(apply(m, ours(), theirs, System.out::println));
-            off.addAll(lugli(m, jars, ModCompat::jarHas, Settings::flag, System.out::println));
-            Settings.force(off);
-            Log.say("modCompat=" + m + ": " + jars.size() + " other Java mod" + (jars.size() == 1 ? "" : "s") + " scanned"
-                + (off.isEmpty() ? "" : ", " + off.size() + " key" + (off.size() == 1 ? "" : "s") + " switched off"));
-        } catch (Throwable t) {
-            Log.say("modCompat failed: " + t);
         }
+    }
+
+    // ---- Patch table & own-overlap report (folded from PatchTable) ----
+
+    /** yielded: owner key forced off. foreign: another jar replaces stock on the same method. on: owner key active. Else off. */
+    static String patchState(Target t, List<Target> theirs) {
+        String[] keys = t.owner().isEmpty() ? new String[0] : t.owner().split(",");
+        for (String k : keys) if (Settings.forced(k)) return "yielded";
+        for (Target o : theirs)
+            if (o.replaces() && o.className().equals(t.className()) && nameMatches(o.methodName(), t.methodName())) return "foreign";
+        for (String k : keys) if (reads(k)) return "on";
+        return "off";
+    }
+
+    private static boolean reads(String k) {
+        Keys.Key key = Keys.BY_NAME.get(k);
+        if (key == null) return false;
+        return switch (key.type()) {
+            case FLAG -> Settings.flag(k);
+            case NUM -> Settings.num(k) != Integer.parseInt(key.dflt());
+            case MODE -> !Settings.mode(k).equals(key.dflt());
+            case TEXT -> !Settings.text(k).equals(key.dflt());
+        };
+    }
+
+    /** One line per own target, sorted: patch: class.method | mode | owner keys | state. */
+    static List<String> patchTable(List<Target> ours, List<Target> theirs) {
+        TreeSet<String> out = new TreeSet<>();
+        for (Target t : ours)
+            out.add("patch: " + t.className() + "." + t.methodName() + " | " + t.mode() + " | " + t.owner() + " | " + patchState(t, theirs));
+        return new ArrayList<>(out);
+    }
+
+    /** Lines without the prefix: one per unordered pair of own holders on one method where one replaces stock, then the count. */
+    static List<String> patchReport() {
+        List<Target> ours = ours();
+        TreeSet<String> overlaps = new TreeSet<>();
+        for (String[] c : conflicts(ours, ours)) {
+            if (c[0].compareTo(c[2]) >= 0) continue;
+            overlaps.add("patches: overlap " + c[1] + ": " + c[0] + " + " + c[2] + " (" + (c[3].equals("both") ? "both" : "one") + ")");
+        }
+        int on = 0, off = 0, yielded = 0, foreign = 0;
+        List<Target> theirs = theirs();
+        for (Target t : ours) {
+            switch (patchState(t, theirs)) {
+                case "on" -> on++;
+                case "yielded" -> yielded++;
+                case "foreign" -> foreign++;
+                default -> off++;
+            }
+        }
+        List<String> out = new ArrayList<>(overlaps);
+        out.add("patches: " + ours.size() + " targets (" + on + " on, " + off + " off, " + yielded + " yielded, " + foreign + " foreign), " + overlaps.size() + " overlaps");
+        return out;
+    }
+
+    static void reportPatchTable() {
+        try {
+            if (Settings.flag("patchTable")) for (String l : patchTable(ours(), theirs())) Log.say(l);
+            for (String l : patchReport()) Log.say(l);
+        } catch (Throwable ignored) {}
     }
 }

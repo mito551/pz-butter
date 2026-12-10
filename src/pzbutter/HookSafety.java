@@ -43,10 +43,7 @@ public final class HookSafety {
         if (!guard.on || inner.get() || c == null || inst == null || !thirdParty(c)) return null;
         inner.set(true);
         try {
-            var m = Class.forName("me.zed_0xff.zombie_buddy.PatchTransformer", false, ClassLoader.getSystemClassLoader())
-                .getDeclaredMethod("transformPatchClass", Class.class, Instrumentation.class, int.class, boolean.class);
-            m.setAccessible(true);
-            return m.invoke(null, c, new Redefining(inst), verbosity, flag);
+            return ZbAccess.transformPatchClass(c, new Redefining(inst), verbosity, flag);
         } catch (java.lang.reflect.InvocationTargetException e) {
             throw sneaky(e.getCause());   // ZombieBuddy's own failure, as it would have thrown it
         } catch (Throwable t) {

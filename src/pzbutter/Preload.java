@@ -84,7 +84,7 @@ final class Preload {
         if (ran) return;
         ran = true;
         running = true;
-        DevAudit.report("premain");
+        ZbAccess.audit("premain");
         try (LogSink log = openLogQuietly()) {
             Settings.load();
             WovenJar.preInit();   // before any transformer or game class
