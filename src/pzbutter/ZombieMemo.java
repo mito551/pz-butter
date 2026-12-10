@@ -132,6 +132,14 @@ public final class ZombieMemo {
 
     static long ragdollBad, ragdollChecked;
 
+    /** Scene end (C-024): one line per dev check that is on, so "0 differences in N checks" cannot be mistaken for "the check did not run". Never throws. */
+    public static void report() {
+        try {
+            if (Settings.flag("devRagdollGateCheck")) Log.say("devRagdollGateCheck: " + ragdollBad + " differences in " + ragdollChecked + " checks");
+            if (lookupCheck) Log.say("devLookupMemoCheck: " + lookupBad + " differences in " + lookupChecked + " checks");
+        } catch (Throwable ignored) { /* a report must not break the scene end */ }
+    }
+
     /** 0 = answer false, -1 = run stock. */
     static int ragdollAnswer(int live) { return live == 0 ? 0 : -1; }
 
