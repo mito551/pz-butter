@@ -293,8 +293,12 @@ public final class Settings {
     private static final java.util.Set<String> DEV_OFF =
         java.util.Set.of(System.getProperty("pzbutter.devOff", "").split(","));
 
+    /** Watched diagnosis only (C-200): -Dpzbutter.devAllowUnsafe=key lifts one KNOWN_UNSAFE key for that launch; never set by a profile or the options page. */
+    private static final java.util.Set<String> DEV_ALLOW_UNSAFE =
+        java.util.Set.of(System.getProperty("pzbutter.devAllowUnsafe", "").split(","));
+
     public static boolean flag(String key) {
-        if (!enabled || KNOWN_UNSAFE.contains(key) || DEV_OFF.contains(key)) return false;
+        if (!enabled || (KNOWN_UNSAFE.contains(key) && !DEV_ALLOW_UNSAFE.contains(key)) || DEV_OFF.contains(key)) return false;
         Gate g = gate(key);   // side tags live in Side.SERVER / Side.BOTH
         if (g == Gate.OFF) return false;
         if (REVISION_GATED.contains(key) && !revisionVerified()) return false;

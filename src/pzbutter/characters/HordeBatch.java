@@ -18,6 +18,7 @@ public final class HordeBatch {
         on = Settings.flag("hordeBatch") && eligiblePlatform(System.getProperty("os.name", ""));
         threshold = 10;
         glState = 0;
+        dump = Settings.flag("devHordeInstanceDump");
     }
 
     /** The game's instanced shaders are GLSL 4.30 and its flush uses compatibility-profile GL: not on macOS. */
@@ -61,12 +62,33 @@ public final class HordeBatch {
     public static boolean immediate(Object slot, Object data) {
         try {
             if (!on || broken) return false;
-            if (windowOpen) { pending++; queuedN++; return false; }
+            if (windowOpen) { pending++; queuedN++; if (dump) probe(data); return false; }
             zombie.core.rendering.RenderList.DrawImmediate((zombie.core.skinnedmodel.model.ModelSlotRenderData) slot,
                 (zombie.core.skinnedmodel.advancedanimation.AnimatedModel.AnimatedModelInstanceRenderData) data);
             immediateN++;
             return true;
         } catch (Throwable t) { return false; }
+    }
+
+    /**
+     * C-200 devHordeInstanceDump: what the instanced shader reads per queued draw. Its palette is MatrixPalette[60] in world space and `transform` is
+     * unused, so a non-identity xfrm (suspect a) or a palette of more than 60 bones (suspect b) would stretch limbs. Counters only; render thread.
+     */
+    static volatile boolean dump;
+    private static final org.joml.Matrix4f IDENTITY = new org.joml.Matrix4f();
+    private static long probeN, nonIdentityN, over60N;
+    private static int maxBones, shown;
+
+    private static void probe(Object data) {
+        var d = (zombie.core.skinnedmodel.advancedanimation.AnimatedModel.AnimatedModelInstanceRenderData) data;
+        probeN++;
+        int bones = d.matrixPalette == null ? 0 : d.matrixPalette.limit() / 16;
+        if (bones > maxBones) maxBones = bones;
+        if (bones > 60) over60N++;
+        if (!IDENTITY.equals(d.xfrm)) {
+            nonIdentityN++;
+            if (shown++ < 3) Log.say("horde batch dump: xfrm is not identity, " + bones + " bones, " + d.xfrm.toString().replace('\n', ' '));
+        }
     }
 
     /** World exit: how many zombie draws were batched and how many were made at once (C-184); then the counters restart. Never throws. */
@@ -75,7 +97,9 @@ public final class HordeBatch {
             long all = queuedN + immediateN;
             if (all == 0) return;
             Log.say("horde batch: " + queuedN + " queued (batched) and " + immediateN + " immediate draws, " + (100 * queuedN / all) + " % batched, " + windowsN + " windows");
+            if (dump) Log.say("horde batch dump: " + probeN + " queued instances, " + nonIdentityN + " with a non-identity xfrm, " + over60N + " with more than 60 bones, most bones " + maxBones);
             queuedN = immediateN = windowsN = 0;
+            probeN = nonIdentityN = over60N = 0; maxBones = 0; shown = 0;
         } catch (Throwable t) { /* never throws */ }
     }
 
