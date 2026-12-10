@@ -23,6 +23,7 @@ final class LuaJitTest {
         keyStable();
         cacheRoundTrip();
         cacheFollowsWovenGeneration();
+        cacheWithoutWovenJar();
         launcherPath();
         runtimeInWovenJar();
         System.out.println("ok luaJit");
@@ -257,7 +258,7 @@ final class LuaJitTest {
         }
         check(LuaJitCache.save(dir, "abc"), "saved with 60 classes");
         check(java.nio.file.Files.isRegularFile(dir.resolve("luajit.jar")) && java.nio.file.Files.isRegularFile(dir.resolve("luajit.list")), "both files exist");
-        check(java.nio.file.Files.readAllLines(dir.resolve("luajit.list")).get(0).equals("woven\tabc"), "line 1 names the woven generation");
+        check(java.nio.file.Files.readAllLines(dir.resolve("luajit.list")).get(0).equals("gen\tabc"), "line 1 names the generation");
         check(!LuaJitCache.save(dir, "abc"), "written once: the jar is frozen");
         LuaJitCache.reset();
         try (var cl = new java.net.URLClassLoader(new java.net.URL[] {dir.resolve("luajit.jar").toUri().toURL()}, LuaJitTest.class.getClassLoader())) {
@@ -275,7 +276,19 @@ final class LuaJitTest {
         LuaJitCache.reset();
     }
 
-    /** A cache of another woven generation is deleted when it is opened, and then misses. */
+    /** C-261: with no woven jar served the cache still records into its own folder, keyed by a generation. */
+    private static void cacheWithoutWovenJar() throws Exception {
+        LuaJitCache.reset();
+        WovenJar.reset();   // mode OFF: nothing served
+        java.nio.file.Path dir = temp("luajit-nowoven");
+        LuaJitCache.dir = dir;
+        check(LuaJitCache.generation().length() == 64, "a generation without woven.txt");
+        LuaJitCache.ensure();
+        check(LuaJitCache.keep, "no woven jar: compiled classes are kept for the save at exit");
+        LuaJitCache.reset();
+    }
+
+    /** A cache of another generation is deleted when it is opened, and then misses. */
     private static void cacheFollowsWovenGeneration() throws Exception {
         java.nio.file.Path dir = temp("luajit-gen");
         LuaJitCache.reset();

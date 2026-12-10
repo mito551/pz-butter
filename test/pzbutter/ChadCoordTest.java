@@ -1,0 +1,106 @@
+package pzbutter;
+
+import java.util.*;
+import java.util.function.Predicate;
+
+/** ChadCoord: the table and the wiring math, with injected predicates (no Chad jars here). */
+final class ChadCoordTest {
+    static void run() throws Exception {
+        tableKeysAreKnown();
+        chadOnNowForcesOursEvenWhenPzbWins();
+        chadWinRowForcesOurs();
+        pzbRowWritesChadOffFlag();
+        ourPartOffWritesNoFlag();
+        chadAbsentWritesNothing();
+        keepRowDoesNothing();
+        holderDroppedOnlyWhenEveryPartIsChadWon();
+        unwatchedRowKeepsHolder();
+        allOverride();
+        partOverrideBeatsAll();
+        jsonUndoWhenAbsent();
+        noWholeFeatureForcedByUnionRows();
+        System.out.println("[test] ChadCoordTest ok");
+    }
+
+    static ChadCoord.Row row(String part) {
+        ChadCoord.Row r = ChadCoord.row(part);
+        if (r == null) throw new AssertionError("no row " + part);
+        return r;
+    }
+
+    static final Map<String, ChadCoord.Side> NONE = Map.of();
+    static final Predicate<ChadCoord.Row> ALL_ON = r -> true;
+
+    static void tableKeysAreKnown() {
+        Set<String> known = Keys.BY_NAME.keySet();
+        for (ChadCoord.Row r : ChadCoord.TABLE) for (String k : r.ourKeys()) check(known.contains(k), "unknown key " + k + " in row " + r.part());
+        check(ChadCoord.TABLE.size() == 49, "49 rows, got " + ChadCoord.TABLE.size());
+    }
+
+    static void chadOnNowForcesOursEvenWhenPzbWins() {
+        check(ChadCoord.mainForces(ALL_ON, NONE).contains("rainSplashesFast"), "rainfast is PZB's but Chad is still on this launch");
+    }
+
+    static void chadWinRowForcesOurs() {
+        check(ChadCoord.mainForces(ALL_ON, NONE).contains("lightVisionOnce"), "lightmemo is Chad's");
+    }
+
+    static void pzbRowWritesChadOffFlag() {
+        List<String> f = ChadCoord.jsonFlags(true, k -> true, NONE);
+        check(f.contains("-Dchad.rainfast=off") && f.contains("-Dchad.joinfast2=off") && f.contains("-Dchad.lightstamp=off"), "PZB rows: " + f);
+        check(!f.contains("-Dchad.lightmemo=off"), "CHAD row writes no flag");
+    }
+
+    static void ourPartOffWritesNoFlag() {
+        check(!ChadCoord.jsonFlags(true, k -> !k.equals("rainSplashesFast"), NONE).contains("-Dchad.rainfast=off"), "our key off");
+    }
+
+    static void chadAbsentWritesNothing() {
+        check(ChadCoord.jsonFlags(false, k -> true, NONE).isEmpty(), "absent");
+        check(ChadCoord.mainForces(r -> false, NONE).isEmpty(), "Chad off nowhere forces nothing");
+    }
+
+    static void keepRowDoesNothing() {
+        check(!ChadCoord.mainForces(ALL_ON, NONE).contains("telemetryLevel"), "ao is KEEP");
+        check(row("ao").winner() == ChadCoord.Side.KEEP, "ao KEEP");
+    }
+
+    static void holderDroppedOnlyWhenEveryPartIsChadWon() {
+        Map<String, String[]> hp = Map.of("A.B", new String[] {"lightmemo", "lightstamp"}, "C.D", new String[] {"lightmemo"});
+        check(ChadCoord.droppedHolders(ALL_ON, NONE, hp).isEmpty(), "lightmemo is not watched: nothing dropped");
+        Map<String, String[]> w = Map.of("X.Y", new String[] {"hordebatch"}, "X.Z", new String[] {"hordebatch", "lightstamp"});
+        Set<String> d = ChadCoord.droppedHolders(ALL_ON, NONE, w);
+        check(d.equals(Set.of("X.Y")), "only the all-Chad holder drops: " + d);
+    }
+
+    static void unwatchedRowKeepsHolder() {
+        check(ChadCoord.droppedHolders(ALL_ON, NONE, Map.of("A.B", new String[] {"joinfast3"})).isEmpty(), "joinfast3 unwatched");
+    }
+
+    static void allOverride() {
+        Map<String, ChadCoord.Side> o = ChadCoord.overrides("all=pzb");
+        check(ChadCoord.side(row("lightmemo"), o) == ChadCoord.Side.PZB, "all=pzb");
+        check(ChadCoord.jsonFlags(true, k -> true, o).contains("-Dchad.lightmemo=off"), "all=pzb writes lightmemo off");
+    }
+
+    static void partOverrideBeatsAll() {
+        Map<String, ChadCoord.Side> o = ChadCoord.overrides("all=pzb,lightmemo=chad");
+        check(ChadCoord.side(row("lightmemo"), o) == ChadCoord.Side.CHAD && ChadCoord.side(row("rainfast"), o) == ChadCoord.Side.PZB, "part beats all");
+    }
+
+    static void jsonUndoWhenAbsent() {
+        String json = "{\"vmArgs\":[\"-Xmx1g\",\"-Dpzbutter.chad=-Dchad.rainfast=off\",\"-Dchad.rainfast=off\"]}";
+        String out = JvmJson.apply(json, List.of(new JvmJson.Edit("chad", List.of(), v -> false)));
+        check(!out.contains("-Dchad.rainfast=off") && !out.contains("pzbutter.chad"), "undo removes exactly our items: " + out);
+    }
+
+    static void noWholeFeatureForcedByUnionRows() {
+        Set<String> forced = ChadCoord.mainForces(ALL_ON, NONE);
+        for (String k : List.of("luaBudget", "luaTickHz", "bakeScheduler", "scriptParserFast", "persistentVbo", "luaBudgetAuto"))
+            check(!forced.contains(k), "must stay on when Chad is present: " + k);
+    }
+
+    static void check(boolean ok, String msg) {
+        if (!ok) throw new AssertionError(msg);
+    }
+}

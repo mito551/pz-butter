@@ -154,6 +154,11 @@ modProfile MODS TRADEOFF
 modCompat MODS TRADEOFF
 lugliCoord MODS MODPATCH role=top
 devLugliSide DEV DEV
+chadCoord MODS MODPATCH role=top
+devChadSide DEV DEV
+luajitCoord MODS MODPATCH role=top
+luajitMode MODS TRADEOFF
+devLuajitSide DEV DEV
 bootScreen BOOT TRADEOFF
 uiTickStagger UI SPEEDUP unit=ui role=part
 luaFastGlobals LUA SPEEDUP unit=luaengine role=part
@@ -1303,6 +1308,11 @@ vehicleZoneKey SERVER SPEEDUP
         r.key("gcForced", FLAG, "false", CLIENT, false, "gcForced: asks Java for a full memory cleanup at the main menu, after a world loads, and when memory is tight. Each one can freeze the game briefly.");
         r.key("lugliCoord", FLAG, "true", CLIENT, false, "lugliCoord: with Lugli Optimizations or Lugli Fast Loading installed, each part both mods have runs on the faster side only (false: no coordination).");
         r.key("devLugliSide", TEXT, "", CLIENT, false, "devLugliSide: test arms only; comma list cluster=pzb|lugli (P, W, windgate, paeth, parse) overriding the verdict table.");
+        r.key("chadCoord", FLAG, "true", CLIENT, false, "chadCoord: with Chad Optimizer installed, each part both mods have runs on one side only (false: no coordination).");
+        r.key("devChadSide", TEXT, "", CLIENT, false, "devChadSide: test arms only; comma list all=pzb|chad or part=pzb|chad|keep overriding the verdict table.");
+        r.key("luajitCoord", FLAG, "true", CLIENT, false, "luajitCoord: with pz-luajit installed (LuaJIT in place of the game's Lua engine), PZ Butter keeps out of its way: no AOT cache, the woven jar leaves the Lua engine classes out, and while it runs PZ Butter's own Lua engine parts stand aside (false: no coordination).");
+        r.key("luajitMode", MODE, "auto", CLIENT, false, "luajitMode: whether pz-luajit runs (auto and on: it runs; off: PZ Butter switches it off from the next launch through Zomboid/pz-luajit.properties, and PZ Butter's own Lua engine runs instead). Shown only while pz-luajit is installed.");
+        r.key("devLuajitSide", TEXT, "", CLIENT, false, "devLuajitSide: test arms only; pzb keeps PZ Butter's Lua engine keys on while pz-luajit runs (the shadowed classes' hooks stay off).");
         r.key("bootScreen", MODE, "butter", CLIENT, false, "bootScreen: whose loading-screen progress runs while Lugli Fast Loading is also installed (butter: PZ Butter's boot screen; lugli: Lugli's). The dropdown offers butter and lugli; set bootScreen=off in pzbutter.properties to run neither. Shown only while Lugli Fast Loading is installed.");
         r.reserved("serverPathfinding", SERVER);
         r.reserved("serverSqliteAsyncSave", SERVER);
@@ -1387,7 +1397,7 @@ vehicleZoneKey SERVER SPEEDUP
             b.append("title\t").append(g).append('\t').append(groupTitle(g)).append('\n');
             b.append("flag\t").append(sw).append('\t').append(g).append('\n');
             for (Key k : visibleIn(g))
-                if (k.name().equals("bootScreen") && !LugliCoord.flInstalled()) continue;
+                if (k.name().equals("bootScreen") && !LugliCoord.flInstalled() || k.name().equals("luajitMode") && !LuajitCoord.present()) continue;
                 else if (k.kind() == Kind.TRADEOFF && k.type() != Type.TEXT)
                     b.append(k.type().name().toLowerCase(java.util.Locale.ROOT)).append('\t').append(k.name()).append('\t').append(g).append('\n');
         }

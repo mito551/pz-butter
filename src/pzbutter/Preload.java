@@ -77,6 +77,8 @@ final class Preload {
         DevAudit.report("premain");
         try {
             Settings.load();
+            ChadCoord.premain();
+            LuajitCoord.premain();   // forces the yield keys before any rewrite arms
             LugliCoord.premain(); // writes Lugli's fastloading.* off values before any package application
             WovenJar.preInit();   // before any transformer or game class
             Training.preInit();   // before ZombieBuddy collects patches: a training run arms the dev scene hooks

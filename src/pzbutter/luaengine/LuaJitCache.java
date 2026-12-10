@@ -15,11 +15,11 @@ import java.util.jar.JarEntry;
 import java.util.jar.JarOutputStream;
 
 /**
- * luaJit compiled-Lua cache (C-172 Task 7): the classes one session compiled go into {@code luajit.jar} beside the woven jar, and
- * the launcher puts that jar on the class path, so later sessions load them (and the AOT cache can hold them) instead of
- * compiling. Written once, at JVM exit, only when the woven jar is being served and at least {@link #minToSave} classes were
- * compiled; then the jar is frozen until the woven jar is rebuilt. {@code luajit.list} is written last: line 1 is {@code woven
- * <sha256 of woven.txt>}, then one {@code class <internal name>} line per class. A class is used only when its KEY field equals
+ * luaJit compiled-Lua cache (C-172 Task 7, C-261): the classes one session compiled go into {@code Zomboid/pzbutter/luajit/luajit.jar};
+ * later sessions append that jar to the system class path (or the AOT launcher form already put it there, so the AOT cache can
+ * hold them) and load the classes instead of compiling. No woven jar needed. Written once, at JVM exit, when at least
+ * {@link #minToSave} classes were compiled; then the jar is frozen until the generation changes. {@code luajit.list} is written
+ * last: line 1 is {@code gen <generation>}, then one {@code class <internal name>} line per class. A class is used only when its KEY field equals
  * the live key (the key is the SHA-256 of the function's code, constants and shape), so no collision can run wrong code.
  */
 final class LuaJitCache {
@@ -35,8 +35,35 @@ final class LuaJitCache {
     static volatile ClassLoader loader = LuaJit.class.getClassLoader();
     private static volatile Set<String> names;    // null: not read yet
     private static volatile boolean exitHook;
+    /** Test seam: the cache folder; null is Zomboid/pzbutter/luajit. */
+    static volatile Path dir;
 
-    static void reset() { names = null; kept.clear(); hits.set(0); keep = false; minToSave = 20; loader = LuaJit.class.getClassLoader(); }
+    static void reset() { names = null; kept.clear(); hits.set(0); keep = false; minToSave = 20; loader = LuaJit.class.getClassLoader(); dir = null; }
+
+    static Path folder() { Path d = dir; return d != null ? d : Dirs.out("luajit").toPath(); }
+
+    /** Game jar and PZ Butter jar (the compiler's, never the woven copy): either changed, the compiled classes may no longer fit. */
+    // ponytail: no separate compiler format number, our jar's hash covers every compiler change
+    static String generation() throws Exception {
+        String s = "game\t" + jarHash(Path.of(System.getProperty("user.dir", "."), "projectzomboid.jar"))
+            + "\npzbutter\t" + jarHash(ownJar());
+        return java.util.HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(s.getBytes(StandardCharsets.UTF_8)));
+    }
+
+    private static String jarHash(Path p) throws Exception { return p != null && Files.isRegularFile(p) ? WovenJar.hash(p) : "none " + p; }
+
+    private static Path ownJar() throws Exception {
+        var cs = LuaJitCompiler.class.getProtectionDomain().getCodeSource();
+        return cs == null || cs.getLocation() == null ? null : Path.of(cs.getLocation().toURI());
+    }
+
+    /** Puts luajit.jar on the system class path, where our own classes are (the compiled ones call package-private LuaJitOps). */
+    private static void attach(Path jar) throws IOException {
+        if (System.getProperty("java.class.path", "").contains(jar.toString())) return;   // the AOT launcher form put it there
+        var inst = ZbAccess.instrumentation();
+        if (inst == null || loader != ClassLoader.getSystemClassLoader()) throw new IllegalStateException("luajit.jar cannot join the class path of " + loader);
+        inst.appendToSystemClassLoaderSearch(new java.util.jar.JarFile(jar.toFile()));
+    }
 
     static String sha256(Path file) throws IOException {
         try { return java.util.HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(file))); }
@@ -52,14 +79,14 @@ final class LuaJitCache {
         }
     }
 
-    /** Reads the name set for this woven generation; files of another generation are deleted. */
-    static void open(Path folder, String wovenHash) {
+    /** Reads the name set for this generation; files of another generation are deleted. */
+    static void open(Path folder, String gen) {
         Set<String> out = new HashSet<>();
         try {
             Path list = folder.resolve(LIST);
             if (Files.isRegularFile(list)) {
                 List<String> lines = Files.readAllLines(list, StandardCharsets.UTF_8);
-                if (!lines.isEmpty() && lines.get(0).equals("woven\t" + wovenHash)) {
+                if (!lines.isEmpty() && lines.get(0).equals("gen\t" + gen)) {
                     for (int i = 1; i < lines.size(); i++) if (lines.get(i).startsWith("class\t")) out.add(lines.get(i).substring(6));
                 } else discard(folder);
             }
@@ -87,19 +114,22 @@ final class LuaJitCache {
         }
     }
 
-    /** Production: the first use reads the cache of the served woven jar, or (a dump or plain launch) keeps bytes to write one. */
+    /** Production: the first use reads the cache of this generation, or keeps bytes to write one at exit. */
     static void ensure() {
         if (names != null || keep) return;
         synchronized (LuaJitCache.class) {
             if (names != null || keep) return;
             try {
-                Path folder = WovenJar.servedFolder();
-                if (folder == null) { names = Set.of(); return; }
-                String hash = WovenJar.servedListHash();
-                open(folder, hash);
-                if (!Files.isRegularFile(folder.resolve(JAR))) {
+                if (LuajitCoord.active()) { names = Set.of(); return; }   // pz-luajit runs the Lua: no Kahlua prototypes to cache
+                Path folder = folder();
+                String gen = generation();
+                open(folder, gen);
+                if (usable(folder)) attach(folder.resolve(JAR));
+                else {
+                    discard(folder);   // a jar without its list (exit cut short) would block every later save
+                    names = Set.of();
                     keep = true;
-                    if (!exitHook) { exitHook = true; Threads.onExit(() -> save(folder, hash), "pzb-luajit-save"); }
+                    if (!exitHook) { exitHook = true; Threads.onExit(() -> save(folder, gen), "pzb-luajit-save"); }
                 }
             } catch (Throwable t) {
                 names = Set.of();
@@ -112,7 +142,7 @@ final class LuaJitCache {
     static void compiled(String internalName, byte[] bytes) { if (keep) kept.put(internalName, bytes); }
 
     /** Writes luajit.jar, then luajit.list; once. False when a condition fails. */
-    static boolean save(Path folder, String wovenHash) {
+    static boolean save(Path folder, String gen) {
         try {
             if (Files.isRegularFile(folder.resolve(JAR))) return false;
             if (kept.size() < minToSave) { Log.say("luaJit: cache not saved, " + kept.size() + " classes compiled, need " + minToSave); return false; }
@@ -127,7 +157,7 @@ final class LuaJitCache {
             }
             Files.move(part, folder.resolve(JAR), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
             var lines = new ArrayList<String>();
-            lines.add("woven\t" + wovenHash);
+            lines.add("gen\t" + gen);
             for (String c : new java.util.TreeSet<>(kept.keySet())) lines.add("class\t" + c);
             Files.write(folder.resolve(LIST), lines, StandardCharsets.UTF_8);
             Log.say("luaJit: saved " + kept.size() + " compiled classes to " + folder.resolve(JAR));

@@ -128,6 +128,7 @@ A held unit of an add-on mod (VehicleHandling `vh`, PhysicsProps `vpp`, WindSway
 | `modHookSafety` | `false` | a hook of another installed Java mod that throws an error no longer reaches the game code it runs in: the error is logged once per hook class and that call of the hook does nothing, as if the mod had caught it. Changes what happens when another mod fails, so it is off by default. PZ Butter's own hooks are not touched. |
 | `modProfile` | `custom` | custom uses modCompat and uiRetainedMods as written; performance = modCompat report and uiRetainedMods true; compatibility = modCompat auto and uiRetainedMods false. |
 | `modCompat` | `off` | other Java mods that patch a game method PZ Butter replaces, or replace one PZ Butter patches. off; report (list them at start); auto (also switch those PZ Butter features off). |
+| `luajitMode` | `auto` | whether pz-luajit runs (auto and on: it runs; off: PZ Butter switches it off from the next launch through Zomboid/pz-luajit.properties, and PZ Butter's own Lua engine runs instead). Shown only while pz-luajit is installed. |
 
 ## Every setting, by group
 
@@ -701,6 +702,9 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `modViewpoint` | modpatch | `true` | overrides | patch for Viewpoint: runs while that mod is enabled. Set -modViewpoint in overrides to turn it off. |
 | `modSizeMatter` | modpatch | `true` | overrides | patch for Size Matters: runs while that mod is enabled. Set -modSizeMatter in overrides to turn it off. |
 | `lugliCoord` | modpatch | `true` | overrides | with Lugli Optimizations or Lugli Fast Loading installed, each part both mods have runs on the faster side only (false: no coordination). |
+| `chadCoord` | modpatch | `true` | overrides | with Chad Optimizer installed, each part both mods have runs on one side only (false: no coordination). |
+| `luajitCoord` | modpatch | `true` | overrides | with pz-luajit installed (LuaJIT in place of the game's Lua engine), PZ Butter keeps out of its way: no AOT cache, the woven jar leaves the Lua engine classes out, and while it runs PZ Butter's own Lua engine parts stand aside (false: no coordination). |
+| `luajitMode` | tradeoff | `auto` | line | whether pz-luajit runs (auto and on: it runs; off: PZ Butter switches it off from the next launch through Zomboid/pz-luajit.properties, and PZ Butter's own Lua engine runs instead). Shown only while pz-luajit is installed. |
 
 ### Logs and diagnostics
 
@@ -802,4 +806,6 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `devTexCompressGpuCheck` | dev | `false` | overrides | with texCompressGpu, the first 32 levels are read back and compared with the worker encoder's blocks; the first difference switches the GPU encoder off and logs where. Diagnostic. |
 | `devCompositeCensus` | dev | `false` | overrides | diagnostic, changes nothing: counts how often a zombie clothing texture blend repeats an earlier one exactly, and how many hold a random value, in the log. |
 | `devLugliSide` | dev | `` | overrides | test arms only; comma list cluster=pzb\|lugli (P, W, windgate, paeth, parse) overriding the verdict table. |
+| `devChadSide` | dev | `` | overrides | test arms only; comma list all=pzb\|chad or part=pzb\|chad\|keep overriding the verdict table. |
+| `devLuajitSide` | dev | `` | overrides | test arms only; pzb keeps PZ Butter's Lua engine keys on while pz-luajit runs (the shadowed classes' hooks stay off). |
 <!-- keys:end -->

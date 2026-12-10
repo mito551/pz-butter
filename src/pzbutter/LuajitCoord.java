@@ -1,0 +1,118 @@
+package pzbutter;
+
+import java.lang.management.ManagementFactory;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+
+/**
+ * luajitCoord (Plan 43, C-257): pz-luajit (a -javaagent that swaps nine Kahlua VM classes for a LuaJIT bridge) has priority over
+ * PZ Butter. Findings: docs/findings/2026-12-10-pz-luajit-integration.md.
+ * H1: while pz-luajit is installed and wanted, the launcher JSON carries no AOT items of ours (any -XX:AOTCache argument makes it run stock).
+ * H2: the woven jar never saves the nine shadowed classes and its fingerprint names pz-luajit (their final bytes fail its stock-bytes gate).
+ * H3: while pz-luajit is ACTIVE, no @Patch holder or body rewrite of ours touches a shadowed class (they would edit pz-luajit's bodies).
+ * Yield: while it is ACTIVE, the Lua engine keys whose work LuaJIT does (or that read Kahlua bytecode it no longer has) are forced off.
+ * Active, never merely installed: with pz-luajit aborted by a gate or switched off, our engine (luaJit included) runs as the fallback.
+ */
+final class LuajitCoord {
+    private LuajitCoord() {}
+
+    /** pz-luajit's shadow.idx: the stock classes it swaps at load (internal names). */
+    static final Set<String> SHADOWED = Set.of(
+        "se/krka/kahlua/vm/KahluaThread", "se/krka/kahlua/vm/KahluaThread$Entry", "se/krka/kahlua/vm/Coroutine",
+        "se/krka/kahlua/vm/LuaCallFrame", "se/krka/kahlua/vm/LuaClosure", "se/krka/kahlua/vm/Prototype",
+        "se/krka/kahlua/j2se/KahluaTableImpl", "se/krka/kahlua/j2se/J2SEPlatform", "se/krka/kahlua/luaj/compiler/LuaCompiler");
+
+    /** Findings 3, YIELD: pz-luajit does the job in the VM, or the key reads Kahlua closures or bytecode. KEEP keys (luaBudget, luaTick...) stay. */
+    static final List<String> YIELD = List.of("luaJit", "luaPrecompile", "luaInternConstants", "luaSkipEmpty", "luaPatternFast",
+        "luaPatternNoPool", "luaPatternSingle", "luaJavaFastNumbers", "luaJavaFastStubs", "luaRequireIndex", "luaStringPool",
+        "luaFastGlobals", "luaLoadPrefilter", "devLuaLoadCheck", "uiLuaFast");
+
+    static boolean coordOn() {
+        return Settings.enabled && Settings.flag("luajitCoord");
+    }
+
+    /** pz-luajit's agent is on the JVM arguments (or its PreMain left its marker). */
+    static boolean present() {
+        if (System.getProperty("pzluajit.active") != null) return true;
+        try {
+            for (String a : ManagementFactory.getRuntimeMXBean().getInputArguments())
+                if (a.startsWith("-javaagent:") && a.toLowerCase(Locale.ROOT).contains("pz-luajit")) return true;
+        } catch (Throwable ignored) {
+        }
+        return false;
+    }
+
+    /** pz-luajit registered its swap this launch: its PreMain runs before ZombieBuddy's, so the marker is set before ours. */
+    static boolean active() {
+        return "1".equals(System.getProperty("pzluajit.active"));
+    }
+
+    /** H2: the woven jar leaves the shadowed classes out. */
+    static boolean guarded() {
+        return coordOn() && present();
+    }
+
+    /** H1: no AOT items of ours for the next launch. luajitMode=off switches pz-luajit off, so AOT may come back. */
+    // ponytail: a player's own enabled=false in pz-luajit.properties still blocks AOT; read that file here if someone runs that way
+    static boolean guardsAot() {
+        return guarded() && !"off".equals(Settings.mode("luajitMode"));
+    }
+
+    /** H3: a holder or rewrite on this class must not run (internal name, '$' for nested). */
+    static boolean skips(String internalName) {
+        return active() && SHADOWED.contains(internalName) && coordOn();
+    }
+
+    /** Yield table applies: pz-luajit active, coordination on, no devLuajitSide=pzb test arm. */
+    static boolean yields() {
+        return active() && coordOn() && !"pzb".equalsIgnoreCase(String.valueOf(Settings.raw("devLuajitSide")).trim());
+    }
+
+    static void premain() {
+        try {
+            if (yields()) Settings.force(YIELD);
+        } catch (Throwable t) {
+            Log.say(Log.PREFIX + "luajitCoord premain failed: " + t);
+        }
+    }
+
+    /** Main: Settings.load cleared the forced set, so force again; write or take back the kill switch; one log line. */
+    static void main() {
+        try {
+            if (!present()) return;   // silent: most players have no pz-luajit
+            if (!coordOn()) { Log.say(Log.PREFIX + "luajitCoord: off"); return; }
+            if (yields()) Settings.force(YIELD);
+            boolean off = "off".equals(Settings.mode("luajitMode"));
+            Path props = Dirs.zomboid().toPath().resolve("pz-luajit.properties");
+            String was = Files.isRegularFile(props) ? Files.readString(props, StandardCharsets.UTF_8) : "";
+            String now = killSwitch(was, off);
+            if (!now.equals(was)) Files.writeString(props, now, StandardCharsets.UTF_8);
+            Log.say(Log.PREFIX + "luajitCoord: pz-luajit " + (active() ? "active" : "installed, not active (" + System.getProperty("pzluajit.reason", "no marker") + ")")
+                + "; ours off: " + (yields() ? String.join(",", YIELD) : "none")
+                + "; shadowed holders and rewrites " + (active() ? "skipped" : "run") + "; AOT " + (guardsAot() ? "held back" : "allowed")
+                + (off ? "; luajitMode=off: pz-luajit off from the next launch" : ""));
+        } catch (Throwable t) {
+            Log.say(Log.PREFIX + "luajitCoord main failed: " + t);
+        }
+    }
+
+    static final String MARK = "# PZ Butter luajitMode=off: the next line switches pz-luajit off; set luajitMode to auto or on to remove both";
+
+    /** pz-luajit.properties with our block removed, then added at the end when off (Properties: the last enabled= wins). */
+    static String killSwitch(String text, boolean off) {
+        List<String> out = new ArrayList<>();
+        String[] lines = text.split("\r?\n", -1);
+        for (int i = 0; i < lines.length; i++) {
+            if (lines[i].equals(MARK)) { i++; continue; }   // our mark and the enabled=false under it
+            out.add(lines[i]);
+        }
+        while (!out.isEmpty() && out.get(out.size() - 1).isEmpty()) out.remove(out.size() - 1);
+        if (off) { out.add(MARK); out.add("enabled=false"); }
+        return out.isEmpty() ? "" : String.join("\n", out) + "\n";
+    }
+}

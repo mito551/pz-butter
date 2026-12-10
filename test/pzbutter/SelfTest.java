@@ -250,6 +250,8 @@ FrameFeedTest.run();
         TelemetryTest.run();
         GovernorTest.run();
         LugliCoordTest.run();
+        ChadCoordTest.run();
+        LuajitCoordTest.run();
         delete(DIR);
         System.out.println("ok");
     }

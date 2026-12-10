@@ -73,7 +73,7 @@ public final class ZbScan {
             if (!guard.on || pkg == null || loader != null ) return null;   // only the classpath scan (null loader) is keyed
             key = keyOf(pkg);
             List<Class<?>> hit = tryHit(key, hitLoader.get());
-            if (hit != null) { hits.incrementAndGet(); return hit; }
+            if (hit != null) { hits.incrementAndGet(); return chadFilter(hit); }
         } catch (Throwable t) { fail(t); return null; }
         misses.incrementAndGet();
         Entry cap = new Entry(new ArrayList<>(), new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
@@ -87,7 +87,20 @@ public final class ZbScan {
             for (Class<?> c : res) names.add(c.getName());
             write(key, new Entry(names, cap.lua(), cap.globals(), packageClasses(pkg)));
         } catch (Throwable t) { fail(t); }
-        return res;
+        return chadFilter(res);
+    }
+
+    /** chadCoord: holders that would make a Chad part stand aside, and luajitCoord H3: holders on a class pz-luajit swapped, are not handed to ZombieBuddy (the cache keeps the full list) */
+    static List<Class<?>> chadFilter(List<Class<?>> in) {
+        List<Class<?>> out = new ArrayList<>(in.size());
+        for (Class<?> c : in) {
+            String n = c.getName();
+            if (ChadCoord.holderDropped(n.substring(n.lastIndexOf('.') + 1).replace('$', '.'))) continue;
+            var p = c.getAnnotation(me.zed_0xff.zombie_buddy.Patch.class);
+            if (p != null && LuajitCoord.skips(p.className().replace('.', '/'))) continue;
+            out.add(c);
+        }
+        return out;
     }
 
     /** Site Exposer.exposeClass(Class, String): records the call while a scan of ours runs. Never skips. */

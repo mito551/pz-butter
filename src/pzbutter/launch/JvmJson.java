@@ -286,6 +286,7 @@ final class JvmJson {
                 long ram = ((com.sun.management.OperatingSystemMXBean) java.lang.management.ManagementFactory.getOperatingSystemMXBean()).getTotalMemorySize() >> 20;
                 List<Edit> edits = new ArrayList<>();
                 edits.add(heapEdit(ram));
+                edits.add(ChadCoord.edit());
                 for (var s : EDITS) edits.add(s.get());
                 Path file = Path.of(System.getProperty("user.dir", "."), "ProjectZomboid64.json");
                 String json = Files.isRegularFile(file) ? Files.readString(file) : null;
