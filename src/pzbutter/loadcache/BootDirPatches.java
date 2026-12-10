@@ -101,11 +101,20 @@ public final class BootDirPatches {
         @Patch.OnEnter
         public static void enter() {
             BootSampler.mark("lua.loadDirBase");
+            BootDirPatches.luaBegin();
             try { BootDirPatches.onLuaLoad(); } catch (Throwable t) { BootDirs.guard.fail(t); }
         }
 
         @Patch.OnExit
         public static void exit() { BootDirPatches.luaHash(); }
+    }
+
+    /** C-244: every file LuaManager actually runs, in order, while a LoadDirBase is open (the game empties its loadList before LoadDirBase returns). */
+    @Patch(className = "zombie.Lua.LuaManager", methodName = "RunLuaInternal")
+    @Uses({"bootSampler"})
+    public static class LuaRunSeen {
+        @Patch.OnEnter
+        public static void enter(@Patch.Argument(0) String file) { BootDirPatches.luaSeen(file); }
     }
 
     /** The table ends at the main menu: nothing is answered from an older walk while the user changes mods or joins a server. */
@@ -152,16 +161,40 @@ public final class BootDirPatches {
             List<?> list = (List<?>) loadListField.get(self);
             if (list == null) return;
             if (list.size() < hashedUpTo) hashedUpTo = 0;   // ponytail: assumes the list only grows during boot; a reset hashes from 0
-            Log.say("listhash " + id + " " + sha(list.subList(hashedUpTo, list.size())));
+            Log.say("listhash " + id + " " + sha(list.subList(hashedUpTo, list.size())) + " n=" + (list.size() - hashedUpTo));
             hashedUpTo = list.size();
         } catch (Throwable t) { BootSampler.guard.fail(t); }
     }
 
-    /** Dev check: sha256 of LuaManager.loadList at LoadDirBase exit. Only with bootSampler on. */
+    private static final List<String> luaRan = new ArrayList<>();
+    private static final java.util.ArrayDeque<Integer> luaStarts = new java.util.ArrayDeque<>();
+
+    /** LoadDirBase entry (all three overloads nest): remember where this call's files start. */
+    public static void luaBegin() {
+        try {
+            if (!BootSampler.guard.on) return;
+            synchronized (luaRan) { luaStarts.push(luaRan.size()); }
+        } catch (Throwable t) { BootSampler.guard.fail(t); }
+    }
+
+    public static void luaSeen(String file) {
+        try {
+            if (!BootSampler.guard.on) return;
+            synchronized (luaRan) { if (!luaStarts.isEmpty()) luaRan.add(String.valueOf(file)); }
+        } catch (Throwable t) { BootSampler.guard.fail(t); }
+    }
+
+    /** Dev check: sha256 and count of the Lua files this LoadDirBase call ran, in order (C-244: LuaManager.loadList is empty by then). Only with bootSampler on. */
     public static void luaHash() {
         try {
-            if (!BootSampler.guard.on || zombie.Lua.LuaManager.loadList == null) return;
-            Log.say("luahash " + sha(zombie.Lua.LuaManager.loadList));
+            if (!BootSampler.guard.on) return;
+            synchronized (luaRan) {
+                if (luaStarts.isEmpty()) return;
+                int from = luaStarts.pop();
+                List<String> mine = luaRan.subList(Math.min(from, luaRan.size()), luaRan.size());
+                Log.say("luahash " + sha(mine) + " n=" + mine.size());
+                if (luaStarts.isEmpty()) luaRan.clear();
+            }
         } catch (Throwable t) { BootSampler.guard.fail(t); }
     }
 

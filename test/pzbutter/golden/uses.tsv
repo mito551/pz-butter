@@ -16,6 +16,7 @@ BootDirPatches.CanonicalAnswer	loadCache
 BootDirPatches.LoadModHash	bootSampler
 BootDirPatches.LoadModsStart	bootSampler,loadCache
 BootDirPatches.LuaLoadMark	bootSampler,loadCache
+BootDirPatches.LuaRunSeen	bootSampler
 BootDirPatches.MainMenu	loadCache
 BootDirPatches.WorldEnter	bootSampler,loadCache
 BootPatches.Assets	mod:PZButter_Boot.screen

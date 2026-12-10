@@ -64,6 +64,7 @@ def summarize(root):
         ids = {l.split()[1] for l in base["hashes"][0] if l.startswith("listhash ")} if base and base["hashes"] else set()
         # an arm that adds a mod has that mod's listhash line too: compare only the mods the stock arm has (and luahash)
         keep = lambda h: [l for l in h if not l.startswith("listhash ") or l.split()[1] in ids]
+        a["vacuous"] = all(re.search(r" n=0$", l) for h in a["hashes"] for l in h) if any(a["hashes"]) else True
         a["parity"] = base is not None and bool(base["hashes"]) and all(keep(h) == base["hashes"][0] for h in a["hashes"])
         if base:
             for w, v in a["windows"].items():
@@ -78,7 +79,7 @@ def report(root):
     print("arm".ljust(8), "runs", *[c.split(">")[-1][:14].rjust(15) for c in cols], " parity differ failed")
     for arm, a in res.items():
         cells = [f"{a['windows'][c]:7.1f} {a['pct'].get(c, 0):+5.1f}%" for c in cols]
-        print(arm.ljust(8), str(a["runs"]).rjust(4), *cells, "  ", "ok" if a["parity"] else "DIFF", "  ", a["differ"], "  ", a["failed"])
+        print(arm.ljust(8), str(a["runs"]).rjust(4), *cells, "  ", ("VACUOUS" if a.get("vacuous") else "ok" if a["parity"] else "DIFF"), "  ", a["differ"], "  ", a["failed"])
 
 
 if __name__ == "__main__":
