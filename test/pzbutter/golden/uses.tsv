@@ -549,3 +549,4 @@ DevPatches.LayerBlood	devRunCount
 DevPatches.LayerTranslucent	devRunCount
 DevPatches.LayerTranslucentFloor	devRunCount
 DevPatches.LayerMoving	devRunCount
+DevPatches.SpriteNullGuard	devSpriteNullGuard

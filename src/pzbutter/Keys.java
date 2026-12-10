@@ -277,6 +277,7 @@ devSceneSec DEV DEV 0 86400
 devSceneShot DEV DEV
 devShaderCompileTime DEV DEV
 devRunCount DEV DEV
+devSpriteNullGuard DEV DEV
 devVisCount DEV DEV
 devVisCache DEV DEV
 devSceneQuit DEV DEV
@@ -912,6 +913,7 @@ vehicleZoneKey SERVER SPEEDUP
         r.key("devSceneShot", FLAG, "false", CLIENT, false, "devSceneShot: diagnostic for the drive scene: zooms the camera all the way out and takes the game's own full screenshot (Zomboid/Screenshots) when the car is not moving and once a minute while driving (needs devScene with the drive scene). Default off.");
         r.key("devShaderCompileTime", FLAG, "false", CLIENT, false, "devShaderCompileTime: diagnostic, changes nothing: adds up the time of every glCompileShader and glLinkProgram call (game and mods, every thread) and logs the totals every 20 s, to size a compiled-shader cache. Default off.");
         r.key("devRunCount", FLAG, "false", CLIENT, false, "devRunCount: diagnostic, changes nothing: counts the SpriteRenderer's quads and state runs (GL draw calls) and how many runs start only because a quad has a different Texture object although it is on the same GL texture, logged once a minute (sizes spriteRunMerge, C-216). Default off.");
+        r.key("devSpriteNullGuard", FLAG, "false", CLIENT, false, "devSpriteNullGuard: diagnostic (C-242): logs the first null entry of a sprite state's post-render list with its neighbours and drops nulls, so the frame stops repeating its NullPointerException.");
         r.key("devVisCount", FLAG, "false", CLIENT, false, "devVisCount: diagnostic, changes nothing: counts the zombie sight test's neighbour-tile lookups and how many repeat a tile already looked up in the same frame, logged once a minute (sizes a per-frame cache, C-237). Default off.");
         r.key("devVisCache", FLAG, "false", CLIENT, false, "devVisCache: A/B switch for a per-frame answer table in the zombie sight test (C-237 step 2): a tile asked twice in one frame reuses the game's first answer. Default off until the S6 pair shows a gain.");
         r.key("devSceneSec", NUM, "60", CLIENT, false, "devSceneSec: seconds from scene.start to scene.end (needs devScene).");

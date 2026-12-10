@@ -375,4 +375,32 @@ public final class DevPatches {
         @me.zed_0xff.zombie_buddy.Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
         public static void exit(@me.zed_0xff.zombie_buddy.Patch.Local("l") int l) { DevPatches.layerOut(l); }
     }
+
+    /** C-242: the first poisoned (null) entry of a sprite state's postRender list, logged once; nulls are dropped so the frame does not repeat its NPE for ever. */
+    private static Boolean nullGuardOn;
+    private static volatile boolean nullGuardSaid;
+
+    public static void nullGuard(java.util.List<?> l) {
+        try {
+            if (nullGuardOn == null) nullGuardOn = Settings.flag("devSpriteNullGuard");
+            if (!nullGuardOn || l == null) return;
+            int first = -1, n = 0;
+            for (int i = 0; i < l.size(); i++) if (l.get(i) == null) { if (first < 0) first = i; n++; }
+            if (n == 0) return;
+            if (!nullGuardSaid) {
+                nullGuardSaid = true;
+                Log.say(Log.PREFIX + "devSpriteNullGuard: " + n + " null entries in a list of " + l.size() + " (first at " + first + "), thread " + Thread.currentThread().getName()
+                    + ", before " + (first > 0 ? String.valueOf(l.get(first - 1)) : "-") + ", after " + (first + 1 < l.size() ? String.valueOf(l.get(first + 1)) : "-"));
+                new Throwable("devSpriteNullGuard stack").printStackTrace(System.out);
+            }
+            l.removeIf(java.util.Objects::isNull);
+        } catch (Throwable t) { /* diagnostic only */ }
+    }
+
+    @me.zed_0xff.zombie_buddy.Patch(className = "zombie.core.sprite.GenericSpriteRenderState", methodName = "clearSprites")
+    @Uses({"devSpriteNullGuard"})
+    public static class SpriteNullGuard {
+        @me.zed_0xff.zombie_buddy.Patch.OnEnter
+        public static void enter(@me.zed_0xff.zombie_buddy.Patch.Argument(0) java.util.List<?> l) { DevPatches.nullGuard(l); }
+    }
 }
