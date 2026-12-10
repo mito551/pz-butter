@@ -118,7 +118,7 @@ public final class BootDirPatches {
     }
 
     /** The table ends at the main menu: nothing is answered from an older walk while the user changes mods or joins a server. */
-    public static void onMainMenu() { BootDirs.end("menu"); }
+    public static void onMainMenu() { BootSampler.mark("menu"); BootDirs.end("menu"); }
 
     @Patch(className = "zombie.gameStates.MainScreenState", methodName = "enter")
     @Uses({"loadCache"})

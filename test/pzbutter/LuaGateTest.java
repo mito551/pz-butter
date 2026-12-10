@@ -106,7 +106,6 @@ final class LuaGateTest {
         oursReadsEveryHolder();
         autoForcesOnlyConflictingKeys();
         applyOffAndUnknownHolder();
-        lugliOverlaps();
         autoFeedsSettings();
         modCompatInitOffDoesNothing();
         gpuQueueForcedOff();
@@ -1506,24 +1505,6 @@ final class LuaGateTest {
         log.clear();
         java.util.Set<String> frame = ModCompat.apply("auto", ours, java.util.List.of(new ModCompat.Target("zombie.GameWindow", "frameStep", true, "frame.jar")), log::add);
         assert frame.equals(new java.util.HashSet<>(java.util.Arrays.asList(HolderParts.of("Patches.Frame", ModCompat.KEYS.get("Patches.Frame"))))) && !frame.contains("limiterSleep");
-    }
-
-    /** Plan 32: the Lugli mods patch what windGate, roomSquareIndex, modInfoPrefetch and logoSkip rewrite; report names each pair that is on, auto also answers stock. */
-    static void lugliOverlaps() {
-        java.nio.file.Path opt = java.nio.file.Path.of("Optimizations.jar"), fast = java.nio.file.Path.of("FastLoading.jar"), other = java.nio.file.Path.of("Other.jar");
-        java.util.List<java.nio.file.Path> jars = java.util.List.of(opt, fast, other);
-        java.util.function.BiPredicate<java.nio.file.Path, String> has = (j, e) ->
-            j == opt && e.equals("lugli/optimizations/Main.class") || j == fast && e.equals("lugli/fastloading/Main.class");
-        java.util.List<String> log = new java.util.ArrayList<>();
-        assert ModCompat.lugli("off", jars, has, k -> true, log::add).isEmpty() && log.isEmpty() : "off: nothing";
-        java.util.Set<String> r = ModCompat.lugli("report", jars, has, k -> !k.equals("logoSkip"), log::add);
-        assert r.isEmpty() && log.size() == 3 : "report: windGate, roomSquareIndex and modInfoPrefetch are on, logoSkip is not: " + log;
-        assert log.get(0).contains("Lugli - Optimizations") && log.get(0).contains("windGate") && log.get(2).contains("Lugli - Fast Loading") && log.get(2).contains("modInfoPrefetch");
-        log.clear();
-        java.util.Set<String> a = ModCompat.lugli("auto", jars, has, k -> true, log::add);
-        assert a.equals(java.util.Set.of("windGate", "roomSquareIndex", "modInfoPrefetch", "logoSkip")) && log.size() == 5 && log.get(4).contains("switched off") : log;
-        log.clear();
-        assert ModCompat.lugli("auto", java.util.List.of(other), has, k -> true, log::add).isEmpty() && log.isEmpty() : "no Lugli mod: nothing";
     }
 
     static void applyOffAndUnknownHolder() {

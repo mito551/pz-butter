@@ -69,6 +69,7 @@ A held unit of an add-on mod (VehicleHandling `vh`, PhysicsProps `vpp`, WindSway
 | `noClickToStart` | `false` | the loading screen goes into the world by itself once loading is done, instead of waiting for a click (single player; a new game still waits for the intro unless noIntroWait is on). |
 | `noLoadingScreen` | `false` | while a single-player world loads the screen stays plain black, and the fade-in from black on entry is skipped; the lighting thread runs at 240 fps until the world is lit, three seconds at most. Errors and dialogs still show. |
 | `logoSkip` | `true` | the studio logo and attribution screens at game start are skipped. |
+| `bootScreen` | `butter` | whose loading-screen progress runs while Lugli Fast Loading is also installed (butter: PZ Butter's boot screen; lugli: Lugli's). The dropdown offers butter and lugli; set bootScreen=off in pzbutter.properties to run neither. Shown only while Lugli Fast Loading is installed. |
 | `luaEngine` | `true` | unit switch for Lua engine. false: every part of this unit acts as in the unmodded game. |
 | `luaBudget` | `true` | the merged LuaBudget mod. Its rules stay in Zomboid/LuaBudget.properties; no rules, no effect. |
 | `errorBoxOff` | `false` | the red on-screen ERROR counter box is not drawn; errors still go to the log. |
@@ -291,6 +292,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `texCompressGpu` | speedup | `false` | its unit | with texCompress, BC3 blocks are made by a compute shader on the graphics card at upload (OpenGL 4.3) instead of on the file pool threads, and uploaded straight from the buffer it writes to: no read-back, and the pool threads only decode. Levels under 8x8 and drivers without compute use the stock upload. Off by default. |
 | `texCompressLarge` | tradeoff | `false` | overrides | with texCompress, textures of at least 512x512 are also compressed when the game would upload them uncompressed (fonts, cursors, UI, icons, masks, noise and lookup tables are left alone). Saves video memory; compression is lossy. |
 | `texCompressBc7` | tradeoff | `false` | overrides | with texCompress, blocks are BC7 instead of BC3: the same memory, finer colour, slower to encode. Needs a graphics card with BPTC. Its blocks are not kept in texCompressDiskCache, and texCompressGpu stays off with it. |
+| `bootScreen` | tradeoff | `butter` | line | whose loading-screen progress runs while Lugli Fast Loading is also installed (butter: PZ Butter's boot screen; lugli: Lugli's). The dropdown offers butter and lugli; set bootScreen=off in pzbutter.properties to run neither. Shown only while Lugli Fast Loading is installed. |
 
 ### Lua and mod handlers (switch: `luaFeatures`)
 
@@ -698,6 +700,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `modShelfContents3D` | modpatch | `true` | overrides | patch for ShelfContents3D: runs while that mod is enabled. Set -modShelfContents3D in overrides to turn it off. |
 | `modViewpoint` | modpatch | `true` | overrides | patch for Viewpoint: runs while that mod is enabled. Set -modViewpoint in overrides to turn it off. |
 | `modSizeMatter` | modpatch | `true` | overrides | patch for Size Matters: runs while that mod is enabled. Set -modSizeMatter in overrides to turn it off. |
+| `lugliCoord` | modpatch | `true` | overrides | with Lugli Optimizations or Lugli Fast Loading installed, each part both mods have runs on the faster side only (false: no coordination). |
 
 ### Logs and diagnostics
 
@@ -798,4 +801,5 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `devWounds` | dev | `off` | overrides | the player gets a scratch or a cut on the first n body parts (1 to 15) once at settle start, so injury windows have wounds to draw (off = nothing) (needs devScene). |
 | `devTexCompressGpuCheck` | dev | `false` | overrides | with texCompressGpu, the first 32 levels are read back and compared with the worker encoder's blocks; the first difference switches the GPU encoder off and logs where. Diagnostic. |
 | `devCompositeCensus` | dev | `false` | overrides | diagnostic, changes nothing: counts how often a zombie clothing texture blend repeats an earlier one exactly, and how many hold a random value, in the log. |
+| `devLugliSide` | dev | `` | overrides | test arms only; comma list cluster=pzb\|lugli (P, W, windgate, paeth, parse) overriding the verdict table. |
 <!-- keys:end -->

@@ -249,6 +249,7 @@ FrameFeedTest.run();
         GlTest.run();
         TelemetryTest.run();
         GovernorTest.run();
+        LugliCoordTest.run();
         delete(DIR);
         System.out.println("ok");
     }

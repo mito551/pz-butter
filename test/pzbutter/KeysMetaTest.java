@@ -48,11 +48,14 @@ final class KeysMetaTest {
         long free = Keys.BY_NAME.values().stream().filter(k -> Keys.visible(k) && k.role() == Keys.Role.OPTION && k.needs().isEmpty()).count();
         assert free > 0;   // the 50-switch cap was removed with the row cap (user 2026-12-09); see above
         // the page shows the master switch, the group switches and trade-off parents only: no dev, diagnostic or parameter key
+        // bootScreen is the one conditional row: shown only while Lugli Fast Loading is installed (hermetic pin: none)
+        LugliCoord.installedMemo = java.util.Set.of();
         java.util.Set<String> page = new java.util.HashSet<>();
         for (String row : Keys.pageRows().split("\n")) { String[] f = row.split("\t"); if (!f[0].equals("title")) page.add(f[1]); }
         for (Keys.Key k : Keys.BY_NAME.values()) {
-            boolean want = k.name().equals("enabled") || k.name().endsWith("Features") && k.kind() == Keys.Kind.TOP
-                || Keys.visible(k) && k.kind() == Keys.Kind.TRADEOFF && k.type() != Keys.Type.TEXT;
+            boolean want = (k.name().equals("enabled") || k.name().endsWith("Features") && k.kind() == Keys.Kind.TOP
+                || Keys.visible(k) && k.kind() == Keys.Kind.TRADEOFF && k.type() != Keys.Type.TEXT)
+                && !(k.name().equals("bootScreen") && !LugliCoord.flInstalled());
             assert page.contains(k.name()) == want : k.name() + (want ? " missing from" : " should not be on") + " the page";
         }
     }

@@ -354,8 +354,8 @@ public final class Settings {
         Gate g = gate(key);
         if (g != Gate.LIVE) {
             Keys.Key off = Keys.BY_NAME.get(key);
-            // an option that ships on with an explicit stock value (lowerCpuMode 1, stock 0) answers stock when forced off; every other key answers its default
-            if (off != null && off.role() == Keys.Role.OPTION && off.stock() != null) return Math.max(min, Math.min(max, Integer.parseInt(off.stock())));
+            // forced or side-blocked: a key with a declared stock value answers stock (the value at which it changes nothing), so the part really is off; every other key answers its default
+            if (off != null && off.stock() != null) return Math.max(min, Math.min(max, Integer.parseInt(off.stock())));
             return dflt;
         }
         if (REVISION_GATED.contains(key) && !revisionVerified()) return dflt;
