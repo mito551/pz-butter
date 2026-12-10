@@ -5,6 +5,7 @@ import java.lang.invoke.MethodType;
 import java.lang.invoke.VarHandle;
 import java.util.ArrayDeque;
 import java.util.function.Consumer;
+import java.util.function.LongSupplier;
 import java.util.function.Predicate;
 
 import zombie.core.textures.SmartTexture;
@@ -61,15 +62,49 @@ final class SmartRelease {
         catch (Throwable e) { throw new IllegalStateException(e); }
     }
 
-    /** The calculate entry: the old result leaves the object and goes to the pool, unless it is already there. */
+    /**
+     * C-270 (Plan 9 Task 1): with the instanced path on (hordeBatch), {@code RenderList$BaseDrawList.PushData} keeps a character's current
+     * {@code SmartTexture.result} in the static {@code RenderList.UniqueTextures} until the flush at the end of renderMovingObjects. A calculate of
+     * another model in between that gave the old result back at once could see the pool hand it to a third composite while a queued draw still
+     * binds it. So while the instanced path is on, an old result waits {@link #HOLD_NS} (8 frames at the 20 fps the game is not meant to go under)
+     * and is then released unless it went back to the pool by itself (destroy). Without the instanced path no recorded draw outlives calculate
+     * (Shader.startCharacter, ItemModelRenderer.renderModel and ModelInstanceTextureCreator.render read {@code result} where they draw), so release stays immediate.
+     */
+    static final long HOLD_NS = 400_000_000L;
+    static java.util.function.BooleanSupplier instancedOn = () -> HordeBatch.on;
+    static LongSupplier now = System::nanoTime;
+    private record Held(Texture t, long atNs) {}
+    private static final ArrayDeque<Held> held = new ArrayDeque<>();
+    /** Old results given back late, and dropped from the wait because destroy had already given them back. */
+    static long heldReleased, heldDropped;
+
+    /** The calculate entry: the old result leaves the object and goes to the pool (at once, or after the hold), unless it is already there. */
     static void beforeCalculate(SmartTexture st) {
+        long t = now.getAsLong();
+        drainHeld(t);
         synchronized (st) {
             Texture old = st.result;
             if (old == null) return;
             if (pooled.test(old)) { skipped++; return; }
             st.result = null;          // before the release: a throw below never leaves a released texture in result
+            if (instancedOn.getAsBoolean()) { synchronized (held) { held.add(new Held(old, t)); } return; }
             release.accept(old);
             released++;
+        }
+    }
+
+    /** Releases the held results that are at least HOLD_NS old. Where calculate runs (the combiner needs the GL context there). */
+    static void drainHeld(long t) {
+        for (;;) {
+            Held h;
+            synchronized (held) {
+                h = held.peekFirst();
+                if (h == null || t - h.atNs() < HOLD_NS) return;
+                held.pollFirst();
+            }
+            if (pooled.test(h.t())) { heldDropped++; continue; }
+            release.accept(h.t());
+            heldReleased++;
         }
     }
 
@@ -77,7 +112,10 @@ final class SmartRelease {
     static void resetForTest() {
         pooled = SmartRelease::inPool;
         release = t -> TextureCombiner.instance.releaseTexture(t);
-        released = skipped = 0;
+        released = skipped = heldReleased = heldDropped = 0;
+        now = System::nanoTime;
+        instancedOn = () -> HordeBatch.on;
+        synchronized (held) { held.clear(); }
         guard.on = false;
     }
 }

@@ -420,6 +420,7 @@ findItemKept ENTITIES SPEEDUP unit=lookups role=part
 findItemMiss ENTITIES SPEEDUP unit=lookups role=part
 luaBreakpointSkip LUA SPEEDUP unit=luaengine role=part
 fastDebugLua LUA TRADEOFF unit=luaengine role=option
+modClassReadAhead BOOT TRADEOFF unit=loadparallel role=option
 kahluaTableAlloc LUA SPEEDUP unit=luaengine role=part
 luaRequireIndex LUA SPEEDUP unit=luaengine role=part
 luaCallInvoker LUA SPEEDUP unit=luaengine role=part
@@ -1061,6 +1062,7 @@ vehicleZoneKey SERVER SPEEDUP
         r.key("findItemMiss", FLAG, "false", CLIENT, false, "findItemMiss: a name that has no item is answered from a small memory cleared whenever the\ngame reloads its scripts.");
         r.key("luaBreakpointSkip", FLAG, "false", CLIENT, false, "luaBreakpointSkip: the Lua debug-breakpoint checks answer at once while no breakpoint is set\nanywhere; the debugger keeps working once one is.");
         r.key("fastDebugLua", FLAG, "false", CLIENT, false, "fastDebugLua: with -debug only. The Lua interpreter stops running the debugger's per-instruction work (line and local-variable tracking) until a breakpoint is set; mod Lua is much faster in debug. The cost: pause and step buttons do nothing until a breakpoint exists. Without -debug nothing changes.");
+        r.key("modClassReadAhead", FLAG, "false", CLIENT, false, "modClassReadAhead: at the first frame, a background thread reads the Java mods' classes (without starting them) so play finds them loaded. It stops after 15 seconds, 8,000 classes or when free memory falls under 700 MiB, and does not run on a machine with 2 or fewer cores.");
         r.key("kahluaTableAlloc", FLAG, "false", CLIENT, false, "kahluaTableAlloc: Lua table constructors build tables whose backing store is pre-sized,\nso the usual first growth step is gone; iteration order is unchanged.");
         r.key("luaRequireIndex", FLAG, "true", CLIENT, false, "luaRequireIndex: the Lua require list answers contains from a name hash rebuilt when a\nchange of the list shows up in its size.");
         r.key("luaCallInvoker", FLAG, "false", CLIENT, false, "luaCallInvoker: Java methods Lua has called 64 times run through a MethodHandle instead of\nreflection; the arguments, return values and the logged-throw behaviour stay the same.");

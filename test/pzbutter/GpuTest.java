@@ -16,6 +16,7 @@ final class GpuTest {
         plan9KeysDefaults();
         settingsTemplateHasPlan9Keys();
         releaseNullsBeforeRelease();
+        releaseHeldWhileInstanced();
         releaseSkipsTextureAlreadyPooled();
         releaseNothingWhenNullOrOff();
         inPoolReadsCombinerFreeList();
@@ -121,6 +122,47 @@ final class GpuTest {
         SmartRelease.release = t -> { assert st.result == null; got.add(t); };
         GpuPatches.onSmartCalculate(st);
         assert got.size() == 1 && got.get(0) == old && st.result == null && SmartRelease.released == 1;
+        SmartRelease.resetForTest();
+    }
+
+    // C-270: with the instanced path on, an old result waits 400 ms before it goes back to the pool
+    static void releaseHeldWhileInstanced() {
+        SmartRelease.resetForTest(); SmartRelease.guard.on = true;
+        long[] t = {1_000_000_000L};
+        SmartRelease.now = () -> t[0];
+        SmartRelease.instancedOn = () -> true;
+        zombie.core.textures.SmartTexture st = new zombie.core.textures.SmartTexture(), old = new zombie.core.textures.SmartTexture();
+        st.result = old;
+        java.util.List<Object> got = new java.util.ArrayList<>();
+        SmartRelease.pooled = x -> false;
+        SmartRelease.release = got::add;
+        GpuPatches.onSmartCalculate(st);
+        assert got.isEmpty() && st.result == null && SmartRelease.released == 0 : "held, not released at once";
+        t[0] += 399_000_000L;
+        SmartRelease.drainHeld(t[0]);
+        assert got.isEmpty() : "still held at 399 ms";
+        t[0] += 1_000_000L;
+        SmartRelease.drainHeld(t[0]);
+        assert got.size() == 1 && got.get(0) == old && SmartRelease.heldReleased == 1 : "released at 400 ms";
+        // destroy gave it back while it waited: not released again
+        zombie.core.textures.SmartTexture st2 = new zombie.core.textures.SmartTexture(), old2 = new zombie.core.textures.SmartTexture();
+        st2.result = old2;
+        SmartRelease.pooled = x -> false;
+        GpuPatches.onSmartCalculate(st2);
+        SmartRelease.pooled = x -> x == old2;
+        SmartRelease.release = x -> { throw new AssertionError("released twice"); };
+        t[0] += 500_000_000L;
+        SmartRelease.drainHeld(t[0]);
+        assert SmartRelease.heldDropped == 1 : "dropped, already pooled";
+        // the instanced path off: at once, as before
+        SmartRelease.instancedOn = () -> false;
+        zombie.core.textures.SmartTexture st3 = new zombie.core.textures.SmartTexture(), old3 = new zombie.core.textures.SmartTexture();
+        st3.result = old3;
+        SmartRelease.pooled = x -> false;
+        got.clear();
+        SmartRelease.release = got::add;
+        GpuPatches.onSmartCalculate(st3);
+        assert got.size() == 1 && got.get(0) == old3 : "no instanced path: immediate";
         SmartRelease.resetForTest();
     }
 

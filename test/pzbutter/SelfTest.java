@@ -108,6 +108,7 @@ FrameFeedTest.run();
         InvokeQueueStatsTest.run();
         LuaDebugGateTest.run();
         LootTimingTest.run();
+        ClassReadAheadTest.run();
         LuaVmTest.run();
         LuaZombieTest.run();
         StreamFastTest.run();
