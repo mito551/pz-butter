@@ -113,9 +113,13 @@ final class ChadCoord {
     }
 
     /** our keys forced off this launch: every non-KEEP row whose Chad part runs (never both on, whoever wins) */
+    /** Whole features a single overlapping Chad part must not switch off this launch: joinfast2 is the same one-pass comment strip as scriptParserFast (a tie PZ Butter wins), so Chad's part goes off next launch and ours stays on (ChadCoordTest). */
+    static final Set<String> NEVER_FORCED = Set.of("scriptParserFast");
+
     static Set<String> mainForces(Predicate<Row> chadOn, Map<String, Side> override) {
         Set<String> out = new TreeSet<>();
         for (Row r : TABLE) if (side(r, override) != Side.KEEP && chadOn.test(r)) out.addAll(r.ourKeys());
+        out.removeAll(NEVER_FORCED);
         return out;
     }
 

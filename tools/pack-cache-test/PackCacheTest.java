@@ -1,7 +1,6 @@
 import java.nio.file.Files;
 import java.nio.file.Path;
-import vp.perf.Gate;
-import vp.perf.PackCache;
+import pzbutter.PackCache;
 import viewpoint.packs.ModelPacks;
 import viewpoint.packs.PackRoots;
 import viewpoint.render.PackModels;
@@ -48,12 +47,6 @@ public class PackCacheTest {
         // unregister forgets the pair, a later register loads fresh
         PackCache.forget("ModA");
         check("forget drops ModA", PackCache.size() == 1 && !PackCache.hit("ModA", located, false));
-
-        // the A/B isolation knob
-        System.setProperty("pzbutter.vp.cacheDiscTest", "false");
-        check("explicit =false turns a default-on gate off", !new Gate("cacheDiscTest").on);
-        System.setProperty("pzbutter.vp.cacheDiscTest2", "true");
-        check("held with =true stays on", Gate.held("cacheDiscTest2").on);
 
         System.out.println(fails == 0 ? "PackCacheTest ok" : "PackCacheTest FAILED " + fails);
         if (fails > 0) System.exit(1);

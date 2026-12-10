@@ -278,3 +278,14 @@ mod:PZButter_LongTermPreservationExtended	mod			mod optimization	GAP:override pa
 mod:PZButter_WhoseKeyIsThis	mod			mod optimization	GAP:override patch, no run row yet	WhoseKeyIsThis,PZButter_WhoseKeyIsThis	Sandbox/pzb-test-bare	none		
 mod:PZButter_WindSway	mod			mod optimization	GAP:override patch, no run row yet	WindSway,PZButter_WindSway	Sandbox/pzb-test-bare	none		
 mod:PZButter_ViewpointAdvancedFlashlight	mod			mod optimization	GAP:override patch, no run row yet	Viewpoint,PZButter_ViewpointAdvancedFlashlight	Sandbox/pzb-test-bare	none		
+fastDebugLua	perf	fastDebugLua=true		Lua runtime / general game thread	GAP:matters only when the game runs with -debug; A/B owed (C-273)	bare	Sandbox/pzb-test-bare	none		luaengine
+modClassReadAhead	perf	modClassReadAhead=true		boot / load / asset pipeline	GAP:needs the full mod list and a full-list save (C-269)	bare	Sandbox/pzb-test-bare	none		loadparallel
+lugliCoord	platform	lugliCoord=true		mod coordination	GAP:needs the third-party mod installed; coordination is exercised in the R-254 / Plan 42 runs	bare	Sandbox/pzb-test-bare	none	
+chadCoord	platform	chadCoord=true		mod coordination	GAP:needs the third-party mod installed; coordination is exercised in the R-254 / Plan 42 runs	bare	Sandbox/pzb-test-bare	none	
+luajitCoord	platform	luajitCoord=true		mod coordination	GAP:needs the third-party mod installed; coordination is exercised in the R-254 / Plan 42 runs	bare	Sandbox/pzb-test-bare	none	
+luajitMode	platform	luajitMode=on		mod coordination	GAP:needs pz-luajit installed (Plan 43)	bare	Sandbox/pzb-test-bare	none	
+bootScreen	ux	bootScreen=true		boot / load / asset pipeline	GAP:no run row yet	bare	Sandbox/pzb-test-bare	none	
+mod:PZButter_PingItemsFriends	mod			mod optimization	GAP:override patch merged 2026-12-10, no run row yet	PingItemsFriends,PZButter_PingItemsFriends	Sandbox/pzb-test-PZButter_PingItemsFriends	none	
+mod:PZButter_ProjectCook	mod			mod optimization	GAP:override patch merged 2026-12-10, no run row yet	ProjectCook,PZButter_ProjectCook	Sandbox/pzb-test-PZButter_ProjectCook	none	
+mod:PZButter_TVRadio	mod			mod optimization	GAP:override patch merged 2026-12-10, no run row yet	TVRadio,PZButter_TVRadio	Sandbox/pzb-test-PZButter_TVRadio	none	
+mod:PZButter_VisualSoundsKA	mod			mod optimization	GAP:override patch merged 2026-12-10, no run row yet	VisualSoundsKA,PZButter_VisualSoundsKA	Sandbox/pzb-test-PZButter_VisualSoundsKA	none	

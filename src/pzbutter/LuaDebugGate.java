@@ -25,8 +25,10 @@ public final class LuaDebugGate {
     public static boolean bp;
 
     /** After a breakpoint map changed: true while any of the three maps holds an entry. Never throws. */
+    private static final String[] BP_ALL = {"breakpointMap", "breakpointDataMap", "breakpointReadDataMap"};
+
     public static void refresh(Object thread) {
-        try { bp = !LuaPatches.mapsEmpty(thread, LuaPatches.BP_ALL); }
+        try { bp = !KahluaRuntime.mapsEmpty(thread, BP_ALL); }
         catch (Throwable t) { bp = true; }   // unsure: let the debugger run as stock
     }
 

@@ -1,4 +1,4 @@
-package vp.perf;
+package pzbutter;
 
 import java.io.File;
 import java.lang.invoke.MethodHandle;
@@ -20,7 +20,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * up at first use under privateLookupIn (the Gate.staticField pattern).
  */
 public final class PackCache {
-    public static final Gate gate = new Gate("packCache");
+    public static final AddonGate gate = new AddonGate(Addons.VP, "packCache");
 
     private static final ConcurrentHashMap<String, Object> BY_KEY = new ConcurrentHashMap<>();
     private static final ConcurrentHashMap<String, String> BY_NAME = new ConcurrentHashMap<>();

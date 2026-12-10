@@ -551,3 +551,6 @@ DevPatches.LootJoin	devLootTiming
 DevPatches.LootRoll	devLootTiming
 DevPatches.LootSquare	devLootTiming
 DevPatches.LootStory	devLootTiming
+VpPatches.PacksLoad	modViewpoint
+VpPatches.PacksRead	modViewpoint
+VpPatches.PacksUnregister	modViewpoint

@@ -330,7 +330,8 @@ public final class Settings {
         int dflt = Integer.parseInt(k.dflt()), min = k.min(), max = k.max();
         Gate g = gate(key, k);
         if (g != Gate.LIVE) {
-            if (k.role() == Keys.Role.OPTION && k.stock() != null) return Math.max(min, Math.min(max, Integer.parseInt(k.stock())));
+            // forced or side-blocked: a key with a declared stock value answers stock (the value at which it changes nothing), so the part really is off (Lugli/Chad coordination)
+            if (k.stock() != null) return Math.max(min, Math.min(max, Integer.parseInt(k.stock())));
             return Math.max(min, Math.min(max, dflt));
         }
         int n = dflt;

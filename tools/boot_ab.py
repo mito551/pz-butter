@@ -63,16 +63,16 @@ def summarize(root):
             if "world.enter" not in m:   # the game died before the world: counted, not averaged
                 failed += 1
                 continue
-            names = NAMES
             for i, w in enumerate(WINDOWS):
-                per[w].append((m[names[i + 1]] - m[names[i]]) / 1000)
+                if NAMES[i] in m and NAMES[i + 1] in m:   # a run from before the menu mark has no menu windows
+                    per[w].append((m[NAMES[i + 1]] - m[NAMES[i]]) / 1000)
             per["total"].append(m["world.enter"] / 1000)
             console = rundir.RunDir(r).console_lines()
             hs.append(_hashes_lines(console))
             d += _differ_lines(console)
         if len(runs) == failed:   # nothing finished yet (or every run died): no row
             continue
-        arms[arm] = {"windows": {w: round(statistics.median(v), 3) for w, v in per.items()}, "runs": len(runs) - failed, "failed": failed, "hashes": hs, "differ": d}
+        arms[arm] = {"windows": {w: round(statistics.median(v), 3) for w, v in per.items() if v}, "runs": len(runs) - failed, "failed": failed, "hashes": hs, "differ": d}
     base = arms.get(os.environ.get("BOOT_AB_BASE", "off"))   # lugli-ab.sh scores against lugli-only
     for a in arms.values():
         a["delta"], a["pct"] = {}, {}
@@ -90,10 +90,10 @@ def summarize(root):
 
 def report(root):
     res = summarize(root)
-    cols = WINDOWS + ["total"]
+    cols = [c for c in WINDOWS + ["total"] if any(c in a["windows"] for a in res.values())]
     print("arm".ljust(8), "runs", *[c.split(">")[-1][:14].rjust(15) for c in cols], " parity differ failed")
     for arm, a in res.items():
-        cells = [f"{a['windows'][c]:7.1f} {a['pct'].get(c, 0):+5.1f}%" for c in cols]
+        cells = [f"{a['windows'].get(c, 0):7.1f} {a['pct'].get(c, 0):+5.1f}%" for c in cols]
         print(arm.ljust(8), str(a["runs"]).rjust(4), *cells, "  ", ("VACUOUS" if a.get("vacuous") else "ok" if a["parity"] else "DIFF"), "  ", a["differ"], "  ", a["failed"])
 
 
