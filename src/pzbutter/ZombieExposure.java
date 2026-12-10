@@ -105,6 +105,7 @@ public final class ZombieExposure {
 
     // ---- devVisCache (C-237 step 2): the same tile asked twice in one frame is answered from a small table. The game's own answer, kept for the frame. ----
 
+    private static final int VIS_SLOTS = 4096;
     private static Boolean cacheOn;
     private static final long[] cacheKeys = new long[VIS_SLOTS], cacheFrames = new long[VIS_SLOTS];
     private static final boolean[] cacheSeen = new boolean[VIS_SLOTS];
@@ -122,7 +123,6 @@ public final class ZombieExposure {
     static int slot(long key) { return (int) ((key * 0x9E3779B97F4A7C15L) >>> 52); }
 
     private static Boolean visOn;
-    private static final int VIS_SLOTS = 4096;
     private static final long[] visKeys = new long[VIS_SLOTS], visFrames = new long[VIS_SLOTS];
     static long visLookups, visRepeats, visCalls, visNextLogNs;
 
