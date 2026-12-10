@@ -12,6 +12,9 @@ import os
 import re
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import modinfo
+
 ADD = re.compile(r"Events\.OnPlayerUpdate\.Add\(\s*([A-Za-z_][\w.]*)\s*\)")
 FUNC = re.compile(r"^[ \t]*function\s+([A-Za-z_][\w.]*)\s*\(", re.M)  # [ \t]: \s* crossed blank lines, one line early
 WORDS = re.compile(r"[A-Za-z_]\w*|\S")
@@ -78,25 +81,11 @@ def classify(body):
 
 
 def mod_info(directory):
-    path = os.path.join(directory, "mod.info")
-    info = {}
-    try:
-        with open(path, errors="replace") as f:
-            for line in f:
-                k, sep, v = line.strip().partition("=")
-                if sep and not line.lstrip().startswith("#"):
-                    info.setdefault(k.strip(), v.strip())
-    except OSError:
-        pass
-    return info
+    return modinfo.read_dir(directory, first_wins=True)
 
 
 def active_ids(path):
-    try:
-        text = open(path, errors="replace").read()
-    except OSError:
-        return set()
-    return set(re.findall(r"mod\s*=\s*([^,\s}]+)", text))
+    return set(modinfo.active_ids(path))
 
 
 def mod_dirs(root, active):

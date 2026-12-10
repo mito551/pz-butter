@@ -9,6 +9,9 @@ import re
 import statistics
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import rundir
+
 WINDOWS = ["premain>game.loadMods", "game.loadMods>zb.loadMods", "zb.loadMods>lua.loadDirBase", "lua.loadDirBase>world.enter"]
 
 
@@ -16,24 +19,34 @@ def marks(path):
     m = {}
     if not os.path.exists(path):   # a run still in progress
         return m
-    for line in open(path):
+    for line in open(path, encoding="utf-8", errors="replace"):
         if line.startswith("m "):
             _, ms, name = line.split()
             m[name] = int(ms)
     return m
 
 
-def hashes(path):
-    return [re.sub(r"^.*\[PZButter\] ", "", l.rstrip("\n")) for l in open(path, errors="replace") if re.search(r"\[PZButter\] (listhash|luahash) ", l)]
+def _hashes_lines(lines):
+    return [re.sub(r"^.*\[PZButter\] ", "", l.rstrip("\n")) for l in lines if re.search(r"\[PZButter\] (listhash|luahash) ", l)]
 
 
-def differ(path):
+def _differ_lines(lines):
     n = 0
-    for l in open(path, errors="replace"):
+    for l in lines:
         m = re.search(r"bootDirCache: \d+ answers, \d+ verified, (\d+) differ", l)
         if m:
             n += int(m.group(1))
     return n
+
+
+def hashes(path):
+    with open(path, encoding="utf-8", errors="replace") as f:
+        return _hashes_lines(f)
+
+
+def differ(path):
+    with open(path, encoding="utf-8", errors="replace") as f:
+        return _differ_lines(f)
 
 
 def summarize(root):
@@ -53,8 +66,9 @@ def summarize(root):
             for i, w in enumerate(WINDOWS):
                 per[w].append((m[names[i + 1]] - m[names[i]]) / 1000)
             per["total"].append(m["world.enter"] / 1000)
-            hs.append(hashes(os.path.join(r, "console.txt")))
-            d += differ(os.path.join(r, "console.txt"))
+            console = rundir.RunDir(r).console_lines()
+            hs.append(_hashes_lines(console))
+            d += _differ_lines(console)
         if len(runs) == failed:   # nothing finished yet (or every run died): no row
             continue
         arms[arm] = {"windows": {w: round(statistics.median(v), 3) for w, v in per.items()}, "runs": len(runs) - failed, "failed": failed, "hashes": hs, "differ": d}

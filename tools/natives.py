@@ -21,9 +21,10 @@ import shutil
 import subprocess
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import coverage
-import frames
 import owners
+import rundir
 
 PERF = shutil.which("perf") or "perf"
 
@@ -162,20 +163,9 @@ def main(argv=None):
     args = ap.parse_args(argv)
 
     run_dir = args.run_dir
-    marks_path = os.path.join(run_dir, "marks.out")
     try:
-        with open(marks_path, encoding="utf-8", errors="replace") as f:
-            marks = frames.read_marks(f.read().splitlines())
-    except OSError:
-        marks = []
-    try:
-        if args.window == "manual":
-            ws, we, _ = frames.manual_window(marks)
-        else:
-            ws, we = frames.window_bounds(marks, args.window)
-    except SystemExit:
-        ws = we = None
-    if ws is None or we is None:
+        ws, we = rundir.RunDir(run_dir).window(args.window, require_end=True)
+    except ValueError:
         print("no window", file=sys.stderr)
         raise SystemExit(1)
 

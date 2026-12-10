@@ -9,7 +9,11 @@ written once a second by play.sh). Lists every frame interval over --over ms (25
 stalls with memory pressure (psi memory `some` above 5) or swap-free dropping in the --window seconds (5) before them.
 """
 import bisect
+import os
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import rundir
 
 SWAP_DROP_MB = 50   # a fall of swap-free this big in the window counts as swapping
 
@@ -63,7 +67,7 @@ def main(argv):
         return 2
     d = args[0]
     over, window = float(opt.get("over", 250)), float(opt.get("window", 5))
-    frames = read(f"{d}/frames.out", 5)
+    frames = rundir.RunDir(d).frame_rows()
     try:
         host = read(f"{d}/host.log", 7)
     except OSError:

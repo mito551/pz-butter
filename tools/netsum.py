@@ -12,6 +12,9 @@ import argparse
 import os
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import rundir
+
 SLOW_MS = 50.0
 
 
@@ -32,19 +35,8 @@ def parse_net(lines):
 
 
 def parse_frames(lines):
-    """FrameClock lines -> list of (epoch, step_seconds)."""
-    out = []
-    if isinstance(lines, str):
-        lines = lines.splitlines()
-    for line in lines:
-        p = line.split()
-        if len(p) < 4:
-            continue
-        try:
-            out.append((int(p[0]), float(p[3])))
-        except ValueError:
-            continue
-    return out
+    """FrameClock lines -> list of (epoch, step_ms)."""
+    return [(r[0], r[3]) for r in rundir.parse_frame_rows(lines)]
 
 
 def parse_snmp(text):

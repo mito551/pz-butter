@@ -13,7 +13,6 @@ low come from frames.py.
 """
 
 import argparse
-import csv
 import json
 import os
 import re
@@ -22,7 +21,8 @@ import statistics
 import subprocess
 import sys
 
-import frames
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import rundir
 
 # The scene preset in run.sh sets devScene and devSceneSec; --props comes after it and the last key wins.
 BASE_PROPS = "devAutoContinue=true devSceneSettleSec=20"
@@ -48,11 +48,7 @@ def remaining(plan, done):
 
 
 def _marks(run_dir):
-    try:
-        with open(os.path.join(run_dir, "marks.out")) as f:
-            return frames.read_marks(f.read().splitlines())
-    except OSError:
-        return frames.read_marks([])
+    return rundir.RunDir(run_dir).marks()
 
 
 def boot_seconds(marks):
@@ -79,17 +75,13 @@ def game_loading_seconds(console_text):
 
 
 def window_profile(run_dir):
-    marks = _marks(run_dir)
+    rd = rundir.RunDir(run_dir)
     try:
-        ws, we = frames.window_bounds(marks, "scene")
-    except SystemExit:
+        ws, we = rd.window("scene", require_end=True)
+    except ValueError:
         return None
-    if we is None:
-        return None
-    intervals = [iv for (ep, iv) in frames._read_frames([os.path.join(run_dir, "frames.out")]) if ws <= ep <= we]
-    if not intervals:
-        return None
-    return frames.profile(intervals, 60.0)
+    prof = rd.frame_profile((ws, we), 60.0)
+    return prof if prof["count"] else None
 
 
 def _stat(runs, key):
@@ -105,14 +97,9 @@ NOISY_SWAPIN = 5000   # swap-in pages during boot; above it the boot measured th
 def boot_swap(run_dir, marks):
     """(swap-in pages from jvm.start to menu.ready, swap in use at launch in MB) from sysmon.csv; None when absent."""
     start, ready = marks.get("jvm.start"), marks.get("menu.ready")
-    try:
-        with open(os.path.join(run_dir, "sysmon.csv")) as f:
-            rows = list(csv.DictReader(f))
-    except OSError:
-        return (None, None)
     if start is None or ready is None:
         return (None, None)
-    boot = [r for r in rows if start[1] <= int(float(r["epoch_ms"])) <= ready[1] and r.get("pswpin") not in (None, "")]
+    boot = [r for r in rundir.RunDir(run_dir).sysmon_rows(start[1], ready[1]) if r.get("pswpin") not in (None, "")]
     if not boot:
         return (None, None)
     used = boot[0].get("swap_used_mb")
@@ -281,11 +268,7 @@ def main(argv=None):
                            arm.get("run_args", ""))
         marks = _marks(run_dir)
         prof = window_profile(run_dir)
-        try:
-            with open(os.path.join(run_dir, "console.txt")) as f:
-                console = f.read()
-        except OSError:
-            console = ""
+        console = rundir.RunDir(run_dir).console_text()
         swapin, swap_used = boot_swap(run_dir, marks)
         record["done"].append({
             "arm": arm_name,
