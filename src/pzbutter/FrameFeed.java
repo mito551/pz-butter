@@ -29,7 +29,7 @@ public final class FrameFeed {
     private static void close(long nowMs) {
         if (configuredFps < 0) configuredFps = Settings.num("qualityTargetFps");
         FrameWindow.Stats s = FrameWindow.last(Governor.WINDOW_FRAMES);
-        budgetMs = budgetMs(configuredFps, Caps.refreshHz, Quality.capFps());
+        budgetMs = budgetMs(configuredFps, DisplayPolicy.refreshHz, Quality.capFps());
         p50Ms = s.p50Ms();
         p90Ms = s.p90Ms();
         p99Ms = s.p99Ms();

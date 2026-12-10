@@ -5,13 +5,7 @@ import java.lang.invoke.MethodType;
 import java.lang.invoke.VarHandle;
 
 import me.zed_0xff.zombie_buddy.Patch;
-import org.lwjgl.PointerBuffer;
 import org.lwjgl.glfw.GLFW;
-import org.lwjgl.glfw.GLFWNativeGLX;
-import org.lwjgl.glfw.GLFWNativeX11;
-import org.lwjgl.glfw.GLFWVidMode;
-import org.lwjgl.opengl.GL;
-import org.lwjgl.opengl.GLXNVDelayBeforeSwap;
 import org.lwjglx.opengl.Display;
 import zombie.GameWindow;
 import zombie.core.Core;
@@ -39,16 +33,16 @@ public final class DeliveryPatches {
 
     /** GameWindow.mainThreadStep entry (game thread, between frames too). */
     public static void onMainThreadStep() {
-        if (!LimiterSleep.guard.on && !Reflex.sleepGuard.on && !SlackWork.guard.on) return;
+        if (!FramePacer.limiterGuard.on && !FramePacer.reflexSleepGuard.on && !SlackWork.guard.on) return;
         try {
             if (!bound) {   // GameWindow is loaded by now; binding at mod load would load it early
                 currentTime = Game.staticLong(GameWindow.class, "currentTime");
                 accumulator = Game.staticLong(GameWindow.class, "accumulator");
                 bound = true;
             }
-            if (currentTime == null || accumulator == null) { LimiterSleep.guard.on = false; return; }
+            if (currentTime == null || accumulator == null) { FramePacer.limiterGuard.on = false; return; }
             int fps = PerformanceSettings.getLockFPS();
-            if (!LimiterSleep.active(PerformanceSettings.instance.isFramerateUncapped(), fps)) { SlackWork.uncapped(); return; }
+            if (!FramePacer.limiterActive(PerformanceSettings.instance.isFramerateUncapped(), fps)) { SlackWork.uncapped(); return; }
             long period = 1_000_000_000L / fps;
             long now = System.nanoTime();
             if (SlackWork.guard.on) {   // the step deadline is when the accumulator reaches the period
@@ -56,12 +50,12 @@ public final class DeliveryPatches {
                 catch (Throwable t) { SlackWork.guard.fail(t); }
                 now = System.nanoTime();
             }
-            long s = LimiterSleep.sleepNanos(now, (long) currentTime.get(), (long) accumulator.get(),
-                period, LimiterSleep.SPIN_NS);
-            long extra = Reflex.sleepGuard.on ? Reflex.take(s, period) : 0;   // asked while the limiter waits too: that is the free idle
-            if (LimiterSleep.guard.on && s > 0) { LimiterSleep.park(s); return; }
-            if (extra > 0) LimiterSleep.park(Math.min(extra, period));
-        } catch (Throwable t) { LimiterSleep.guard.fail(t); }
+            long s = FramePacer.limiterSleepNanos(now, (long) currentTime.get(), (long) accumulator.get(),
+                period, FramePacer.LIMITER_SPIN_NS);
+            long extra = FramePacer.reflexSleepGuard.on ? FramePacer.takeReflex(s, period) : 0;   // asked while the limiter waits too: that is the free idle
+            if (FramePacer.limiterGuard.on && s > 0) { FramePacer.parkLimiter(s); return; }
+            if (extra > 0) FramePacer.parkLimiter(Math.min(extra, period));
+        } catch (Throwable t) { FramePacer.limiterGuard.fail(t); }
     }
 
     /** GameWindow.frameStep exit (game thread), after FrameClock.exit. */
@@ -90,7 +84,7 @@ public final class DeliveryPatches {
         }
         boolean ok = kbCache != null && mouseCache != null && kbLock != null && mouseLock != null && keyDown != null
             && mouseButtons != null && wheel != null && kbPolling != null && mousePolling != null;
-        if (!ok) InputLatch.guard.on = false;
+        if (!ok) FramePacer.inputGuard.on = false;
         return ok;
     }
 
@@ -102,7 +96,7 @@ public final class DeliveryPatches {
         if (!gateBound) {
             gateBound = true;
             rendererStates = Game.field(SpriteRenderer.class, "states", zombie.core.sprite.SpriteRendererStates.class);
-            if (rendererStates == null) { InputLatch.gate = false; Log.say("frameStartGate off: states field not found"); }
+            if (rendererStates == null) { FramePacer.gate = false; Log.say("frameStartGate off: states field not found"); }
         }
         return rendererStates != null;
     }
@@ -113,7 +107,7 @@ public final class DeliveryPatches {
 
     /** frameStep entry, before FrameClock.enter (game thread): frameStartGate. */
     public static void onFrameGate() {
-        if (!InputLatch.guard.on || !InputLatch.gate) return;
+        if (!FramePacer.inputGuard.on || !FramePacer.gate) return;
         try {
             long want = FrameClock.frameNo, prevStart = FrameClock.frameStartNs;
             if (want <= 0 || prevStart == 0 || !bindGate()) return;
@@ -121,47 +115,47 @@ public final class DeliveryPatches {
             long period = PerformanceSettings.instance.isFramerateUncapped() || fps <= 0
                 ? Math.min(Parker.MAX_NS, (long) (FrameClock.intervalMs * 1e6)) : 1_000_000_000L / fps;
             long w;
-            while ((w = InputLatch.gateWaitNs(System.nanoTime(), readySlotTaken(), prevStart, period)) > 0)
-                InputLatch.waitShown.park(w);
-        } catch (Throwable t) { InputLatch.guard.fail(t); }
+            while ((w = FramePacer.gateWaitNs(System.nanoTime(), readySlotTaken(), prevStart, period)) > 0)
+                FramePacer.parkGate(w);
+        } catch (Throwable t) { FramePacer.inputGuard.fail(t); }
     }
 
     /** frameStep entry, after FrameClock.enter (game thread): the input age of this frame. */
     public static void onFrameStarted() {
-        if (!InputLatch.guard.on || !FrameStamps.guard.on) return;
-        try { FrameStamps.pendingInputAgeNs = InputLatch.ageFrom(lastKeyboardReadPollNs, FrameClock.frameStartNs); }
-        catch (Throwable t) { InputLatch.guard.fail(t); }
+        if (!FramePacer.inputGuard.on || !FrameStamps.guard.on) return;
+        try { FrameStamps.pendingInputAgeNs = FramePacer.ageFrom(lastKeyboardReadPollNs, FrameClock.frameStartNs); }
+        catch (Throwable t) { FramePacer.inputGuard.fail(t); }
     }
 
     /** GameKeyboard.update entry (game thread): keyboardFresh swaps first; remember which state update reads. */
-    @Guarded(value = "InputLatch.guard", check = true)
+    @Guarded(value = "FramePacer.inputGuard", check = true)
     public static void onKeyboardUpdate() {
         if (!bindInput()) return;
         KeyboardStateCache c = (KeyboardStateCache) kbCache.get();
-        if (InputLatch.fresh) c.swap();
-        lastKeyboardReadPollNs = InputLatch.pollTimeOf(c.getState());
+        if (FramePacer.fresh) c.swap();
+        lastKeyboardReadPollNs = FramePacer.pollTimeOf(c.getState());
     }
 
     /** KeyboardStateCache.swap / MouseStateCache.swap entry (game thread): inputLatch's fresh poll, once a frame. */
     public static void onInputSwap() {
-        if (!InputLatch.guard.on || !InputLatch.latch) return;
+        if (!FramePacer.inputGuard.on || !FramePacer.latch) return;
         try {
-            if (!InputLatch.wantPoll(FrameClock.frameNo)) return;
+            if (!FramePacer.wantPoll(FrameClock.frameNo)) return;
             SpriteRenderer.instance.notifyRenderStateQueue();   // wakes a render thread waiting for a frame
-            SwapHold.wakeForRequest();                          // or one sitting in the swap hold
+            FramePacer.wakeSwapHold();                          // or one sitting in the swap hold
             int fps = PerformanceSettings.getLockFPS();
             boolean uncapped = PerformanceSettings.instance.isFramerateUncapped() || fps <= 0;
-            InputLatch.awaitServed(InputLatch.waitBoundNs(uncapped ? 0 : 1_000_000_000L / fps));
-        } catch (Throwable t) { InputLatch.guard.fail(t); }
+            FramePacer.awaitServed(FramePacer.waitBoundNs(uncapped ? 0 : 1_000_000_000L / fps));
+        } catch (Throwable t) { FramePacer.inputGuard.fail(t); }
     }
 
     /** RenderThread.flushInvokeQueue entry (render thread, every loop pass and every wake while waiting). */
     public static void onRenderFlush() {
         if (Cores.guard.on) try { Cores.pinOnce(); } catch (Throwable t) { Cores.guard.fail(t); }
         try {
-            if (!InputLatch.guard.on || !InputLatch.latch || !InputLatch.pending()) return;
+            if (!FramePacer.inputGuard.on || !FramePacer.latch || !FramePacer.pending()) return;
             serveInputRequest();
-        } catch (Throwable t) { InputLatch.guard.fail(t); }
+        } catch (Throwable t) { FramePacer.inputGuard.fail(t); }
     }
 
     /** Render thread: pump events and re-poll keyboard and mouse (merged), then mark the request served. */
@@ -173,50 +167,50 @@ public final class DeliveryPatches {
             synchronized (kbLock.get(kc)) {
                 KeyboardState s = (KeyboardState) kbPolling.invoke(kc);
                 boolean[] a = (boolean[]) keyDown.get(s);
-                boolean again = InputLatch.shouldRepoll(s.wasPolled(), true) && a != null;
+                boolean again = FramePacer.shouldRepoll(s.wasPolled(), true) && a != null;
                 if (again) System.arraycopy(a, 0, keysBefore, 0, Math.min(a.length, keysBefore.length));
                 s.poll();
-                if (again) InputLatch.mergeDown((boolean[]) keyDown.get(s), keysBefore);
+                if (again) FramePacer.mergeDown((boolean[]) keyDown.get(s), keysBefore);
             }
             MouseStateCache mc = (MouseStateCache) mouseCache.get();
             synchronized (mouseLock.get(mc)) {
                 MouseState s = (MouseState) mousePolling.invoke(mc);
                 boolean[] b = (boolean[]) mouseButtons.get(s);
-                boolean again = InputLatch.shouldRepoll(s.wasPolled(), true) && b != null;
+                boolean again = FramePacer.shouldRepoll(s.wasPolled(), true) && b != null;
                 int wheelBefore = (int) wheel.get(s);
                 if (again) System.arraycopy(b, 0, buttonsBefore, 0, Math.min(b.length, buttonsBefore.length));
                 s.poll();
                 if (again) {
-                    InputLatch.mergeDown((boolean[]) mouseButtons.get(s), buttonsBefore);
-                    wheel.set(s, InputLatch.mergeWheel(wheelBefore, (int) wheel.get(s)));
+                    FramePacer.mergeDown((boolean[]) mouseButtons.get(s), buttonsBefore);
+                    wheel.set(s, FramePacer.mergeWheel(wheelBefore, (int) wheel.get(s)));
                 }
             }
-        } catch (Throwable t) { InputLatch.guard.fail(t); }
-        finally { InputLatch.markServed(); }
+        } catch (Throwable t) { FramePacer.inputGuard.fail(t); }
+        finally { FramePacer.markServed(); }
     }
 
     /** KeyboardState.poll entry (render thread): when this state's input was read. */
-    @Guarded(value = "InputLatch.guard", check = true)
+    @Guarded(value = "FramePacer.inputGuard", check = true)
     public static void onKeyboardPolled(Object state) {
-        InputLatch.notePoll(state, System.nanoTime());
+        FramePacer.notePoll(state, System.nanoTime());
     }
 
     /** MainThread.invokeOnMainThread / invokeQueryOnMainThread / queueInvokeOnMainThread entry (any thread). */
-    @Guarded("LimiterSleep.guard")
+    @Guarded("FramePacer.limiterGuard")
     public static void onMainQueue() {
-        LimiterSleep.wake();
+        FramePacer.wakeLimiter();
     }
 
     /** IngameState.enter exit / exit entry (game thread): reflexBoost. */
-    public static void onWorldEnter() { Reflex.enterWorld(); }
+    public static void onWorldEnter() { ReflexBoost.enterWorld(); }
 
     /** One world-exit reset: a throw here must not skip the others (stale per-world state would carry into the next world). */
     private static void quiet(Runnable r) { try { r.run(); } catch (Throwable t) { /* optimisation only */ } }
 
     /** Scene end (the harness quits before the world-exit report): the input latch line, C-030 / R-196. */
-    public static void reportInputLatch() { quiet(InputLatch::report); }
+    public static void reportInputLatch() { quiet(FramePacer::reportInputLatch); }
 
-    public static void onWorldExit() { quiet(ChunkSlack::reset); quiet(DrawRecorder::report); quiet(InputLatch::report); quiet(HordeBatch::report); quiet(LuaZombie::reportReadSkip); quiet(CenterFirst::reset); quiet(JoinSteps::reset); quiet(ChunkDump::reset); quiet(LightQueue::reset); quiet(ZoomRetain::reset); quiet(TreeLazy::reset); quiet(WindGate::reset); quiet(PuddleCache::reset); quiet(RenderPrep::reset); quiet(AtlasBatch::reset); quiet(RenderPrewarm::reset); try { SlackWork.reset(); } catch (Throwable t) { SlackWork.guard.fail(t); } try { Reflex.exitWorld(); } catch (Throwable t) { Reflex.boostGuard.fail(t); } Quality.onMainMenu(); MemoryCare.onWorldExit(); quiet(ChunkSave::report); quiet(PathCase::report); quiet(MeshFree::report); quiet(LoaderMips::report); quiet(TexDiskCache::report); }
+    public static void onWorldExit() { quiet(ChunkSlack::reset); quiet(DrawRecorder::report); quiet(FramePacer::reportInputLatch); quiet(HordeBatch::report); quiet(LuaZombie::reportReadSkip); quiet(CenterFirst::reset); quiet(JoinSteps::reset); quiet(ChunkDump::reset); quiet(LightQueue::reset); quiet(ZoomRetain::reset); quiet(TreeLazy::reset); quiet(WindGate::reset); quiet(PuddleCache::reset); quiet(RenderPrep::reset); quiet(AtlasBatch::reset); quiet(RenderPrewarm::reset); try { SlackWork.reset(); } catch (Throwable t) { SlackWork.guard.fail(t); } try { ReflexBoost.exitWorld(); } catch (Throwable t) { ReflexBoost.guard.fail(t); } Quality.onMainMenu(); MemoryCare.onWorldExit(); quiet(ChunkSave::report); quiet(PathCase::report); quiet(MeshFree::report); quiet(LoaderMips::report); quiet(TexDiskCache::report); }
 
     /** SpriteRenderer.pushFrameDown entry (game thread). */
     @Guarded(value = "FrameStamps.guard", check = true)
@@ -224,27 +218,21 @@ public final class DeliveryPatches {
         FrameStamps.onPush(SpriteRenderer.instance.getPopulatingState());
     }
 
-    /** SpriteRenderer.acquireStateForRendering exit (render thread), with the state it returns. */
+    /** SpriteRenderer.acquireStateForRendering entry (render thread). */
     public static void onAcquireEnter() {
-        try { InputLatch.renderIdle(true); } catch (Throwable t) { InputLatch.guard.fail(t); }
-        if (VblankLock.frameGuard.on && VblankLock.guard.on && !VblankLock.waited) try {
-            VblankLock.waited = true;
-            int hz = Caps.refreshHz;
-            long oml = OmlSync.ok ? OmlSync.lastVblankNs() : 0;
-            long w = VblankLock.frameWaitNs(System.nanoTime(), oml > 0 ? oml : PresentLog.lastSwapEndNs, hz > 0 ? 1_000_000_000L / hz : 0, VblankLock.releaseWindowNs);
-            if (w > 0) SwapHold.waitPrecise(w);
-        } catch (Throwable t) { VblankLock.frameGuard.fail(t); }
+        try { FramePacer.renderIdle(true); } catch (Throwable t) { FramePacer.inputGuard.fail(t); }
+        DisplayPolicy.onAcquireEnter(DeliveryPatches::serveInputRequest);
     }
 
     public static void onAcquire(Object state) {
-        if (state != null) InputLatch.renderIdle(false);   // null: still waiting for a frame, so still idle
+        if (state != null) FramePacer.renderIdle(false);   // null: still waiting for a frame, so still idle
         if (state == null) {
-            if (RenderIdle.guard.on) try { RenderIdle.park(RenderIdle.WAIT_NS); } catch (Throwable t) { RenderIdle.guard.fail(t); }
+            if (FramePacer.renderIdleGuard.on) try { FramePacer.parkRenderIdle(FramePacer.RENDER_IDLE_WAIT_NS); } catch (Throwable t) { FramePacer.renderIdleGuard.fail(t); }
             return;
         }
         if (GpuTimer.renderMode) GpuTimer.renderBegin(System.nanoTime());
-        if (Reflex.sleepGuard.on) try { Reflex.onIssue(); } catch (Throwable t) { Reflex.sleepGuard.fail(t); }
-        if (VblankLock.frameGuard.on) VblankLock.releaseNs = System.nanoTime();
+        if (FramePacer.reflexSleepGuard.on) try { FramePacer.onIssue(); } catch (Throwable t) { FramePacer.reflexSleepGuard.fail(t); }
+        DisplayPolicy.onAcquireGotState();
         if (!FrameStamps.guard.on) return;
         try { FrameStamps.onAcquire(state); }
         catch (Throwable t) { FrameStamps.guard.fail(t); }
@@ -259,10 +247,21 @@ public final class DeliveryPatches {
 
     // ---- cursorLatch, aimHoldMs ----
 
+    static final Guard aimGuard = new Guard("aimHoldMs");
+    private static int aimHoldMs = 150;
     private static int cursorSpritesBefore = -1;
     private static final double[] cursorX = new double[1], cursorY = new double[1];
     private static VarHandle timeRightPressed;
     private static boolean aimBound;
+
+    static void initAimHold() {
+        aimHoldMs = Settings.num("aimHoldMs");
+        aimGuard.on = Settings.enabled && aimHoldMs != 150;
+    }
+
+    static boolean aimDelayed(boolean uiCaptured, boolean rightDown, float heldSeconds, int holdMs) {
+        return !uiCaptured && rightDown && heldSeconds >= holdMs / 1000f;
+    }
 
     /** Mouse.renderCursorTexture entry (game thread). */
     public static void onCursorRecordStart() {
@@ -298,20 +297,20 @@ public final class DeliveryPatches {
 
     /** Mouse.isRightDelay exit: the hold before aiming, from aimHoldMs. */
     public static boolean aimDelay(boolean stock) {
-        if (!AimHold.guard.on) return stock;
+        if (!aimGuard.on) return stock;
         try {
             if (!aimBound) { aimBound = true; timeRightPressed = Game.staticField(zombie.input.Mouse.class, "timeRightPressed", float.class); }
-            if (timeRightPressed == null) { AimHold.guard.on = false; return stock; }
+            if (timeRightPressed == null) { aimGuard.on = false; return stock; }
             boolean[] b = zombie.input.Mouse.buttonDownStates, ui = zombie.input.Mouse.uiCaptured;
-            return AimHold.delayed(ui != null && ui.length > 1 && ui[1], b != null && b.length > 1 && b[1],
-                (float) timeRightPressed.get(), AimHold.Cfg.HOLD_MS);
-        } catch (Throwable t) { AimHold.guard.fail(t); return stock; }
+            return aimDelayed(ui != null && ui.length > 1 && ui[1], b != null && b.length > 1 && b[1],
+                (float) timeRightPressed.get(), aimHoldMs);
+        } catch (Throwable t) { aimGuard.fail(t); return stock; }
     }
 
     /** SpriteRenderer / RenderThread notifyRenderStateQueue exit (any thread). */
     public static void onRenderNotify() {
-        try { RenderIdle.wake(); } catch (Throwable t) { RenderIdle.guard.fail(t); }
-        try { InputLatch.waitShown.wake(); } catch (Throwable t) { InputLatch.guard.fail(t); }
+        try { FramePacer.wakeRenderIdle(); } catch (Throwable t) { FramePacer.renderIdleGuard.fail(t); }
+        try { FramePacer.wakeShown(); } catch (Throwable t) { FramePacer.inputGuard.fail(t); }
     }
 
     /** Display.swapBuffers entry (render thread): GPU queue limit, the hold, then the swap timing. */
@@ -325,29 +324,24 @@ public final class DeliveryPatches {
         GpuPatches.onSwapBegin();
         if (GpuQueue.guard.on) try { GpuQueue.beforeSwap(); } catch (Throwable t) { GpuQueue.guard.fail(t); }
         if (AtlasBatch.flushOn) AtlasBatch.settle();
-        if (SwapHold.guard.on) holdSwap();
-        if (VblankLock.frameGuard.on && VblankLock.releaseNs > 0) try {   // release -> here is what the frame lock has to leave before the flip
-            long p95 = VblankLock.releaseLearner.add(System.nanoTime() - VblankLock.releaseNs, -1);   // -1 until 20 are seen
-            if (p95 > 0) VblankLock.releaseWindowNs = p95 + VblankLock.FRAME_MARGIN_NS;
-            VblankLock.releaseNs = 0;
-        } catch (Throwable t) { VblankLock.frameGuard.fail(t); }
-        if (VblankLock.guard.on) vblankWait();
+        if (FramePacer.swapHoldGuard.on) holdSwap();
+        DisplayPolicy.onSwapStartVblank();
         if (!PresentLog.guard.on) return;
         try { PresentLog.swapStart(); } catch (Throwable t) { PresentLog.guard.fail(t); }
     }
 
-    @Guarded("SwapHold.guard")
+    @Guarded("FramePacer.swapHoldGuard")
     private static void holdSwap() {
-        if (!SwapHold.holding() || FrameStamps.renderFrameNo < 0) return;
+        if (!FramePacer.holding() || FrameStamps.renderFrameNo < 0) return;
         int fps = PerformanceSettings.getLockFPS();
         int cap = PerformanceSettings.instance.isFramerateUncapped() ? 0 : fps;
         if (cap <= 0) return;
         long period = 1_000_000_000L / cap, start = FrameStamps.renderFrameStartNs, now = System.nanoTime();
-        long ready = SwapHold.readySample(start, now);   // stamps this frame; the glFlush below submits the stamp
-        long w = SwapHold.holdWaitNs(now, start, period, cap, SwapHold.learner, SwapHold.config, ready);
+        long ready = FramePacer.readySample(start, now);   // stamps this frame; the glFlush below submits the stamp
+        long w = FramePacer.holdWaitNs(now, start, period, cap, FramePacer.swapLearner, FramePacer.swapConfig, ready);
         if (w > 0) {
             org.lwjgl.opengl.GL11.glFlush();   // the GPU works on the frame while its swap is held
-            SwapHold.waitPrecise(w);
+            FramePacer.waitPrecise(w, DeliveryPatches::serveInputRequest);
         }
     }
 
@@ -362,210 +356,35 @@ public final class DeliveryPatches {
         } catch (Throwable t) { Spans.guard.fail(t); }
         if (Telemetry.guard.on) try { Telemetry.onSwap(); } catch (Throwable t) { Telemetry.guard.fail(t); }
         if (PresentLog.guard.on) try { PresentLog.swapEnd(); } catch (Throwable t) { PresentLog.guard.fail(t); }
-        VblankLock.waited = false;
-        if (Reflex.sleepGuard.on) Reflex.onSwap(PresentLog.lastSwapNs);
-        if (VblankLock.guard.on) {
-            long ewma = Reflex.ewma(VblankLock.smoothedSwapNs, PresentLog.lastSwapNs);
-            VblankLock.smoothedSwapNs = VblankLock.learner.add(PresentLog.lastSwapNs, ewma);   // p95 of the last 120 swaps once 20 are seen
-        }
+        if (FramePacer.reflexSleepGuard.on) FramePacer.onSwap(PresentLog.lastSwapNs);
+        DisplayPolicy.onSwapEndVblank(PresentLog.lastSwapNs);
         if (GpuQueue.guard.on) try { GpuQueue.afterSwap(); } catch (Throwable t) { GpuQueue.guard.fail(t); }
-        if (Caps.guard.on || Vrr.guard.on || Quality.guard.on) updateRefresh();   // the governor's budget needs it too
+        if (DisplayPolicy.capsGuard.on || DisplayPolicy.vrrGuard.on || Quality.guard.on) DisplayPolicy.updateRefresh(System.nanoTime());
         if (RenderPrewarm.on) RenderPrewarm.afterSwap();
         GpuPatches.onSwapDone();
     }
 
-    // ---- vblankLock ----
-
-    private static long glxDisplay, glxDrawable, wglDc;
-    private static boolean vblankChecked, vblankWgl;
-
-    @Guarded("VblankLock.guard")
-    private static void vblankWait() {
-        if (!vblankChecked) {
-            vblankChecked = true;
-            int platform = GLFW.glfwGetPlatform();
-            boolean ext = false;
-            if (platform == GLFW.GLFW_PLATFORM_X11) {
-                long dpy = GLFWNativeX11.glfwGetX11Display();
-                ext = dpy != 0 && GL.createCapabilitiesGLX(dpy).GLX_NV_delay_before_swap;
-                if (ext) { glxDisplay = dpy; glxDrawable = GLFWNativeGLX.glfwGetGLXWindow(Display.getWindow()); if (VblankLock.frameGuard.on) OmlSync.init(dpy, glxDrawable); }
-            } else if (platform == GLFW.GLFW_PLATFORM_WIN32) {   // Proton: Wine's WGL_NV_delay_before_swap
-                ext = GL.createCapabilitiesWGL().WGL_NV_delay_before_swap;
-                wglDc = ext ? org.lwjgl.opengl.WGL.wglGetCurrentDC() : 0;
-                ext = ext && wglDc != 0;
-                vblankWgl = true;
-            }
-            if (!VblankLock.available(ext, platform, GLFW.GLFW_PLATFORM_X11, GLFW.GLFW_PLATFORM_WIN32)) {
-                VblankLock.guard.on = false;
-                Log.say("vblankLock off: needs GLFW on X11 or Win32 and the delay-before-swap extension (GLX_NV / WGL_NV)");
-                return;
-            }
-            Log.say("vblankLock: " + (vblankWgl ? "wglDelayBeforeSwapNV" : "glXDelayBeforeSwapNV"));
-        }
-        if (!vsyncOn()) return;
-        float seconds = VblankLock.seconds(VblankLock.smoothedSwapNs);
-        if (vblankWgl) org.lwjgl.opengl.WGLNVDelayBeforeSwap.wglDelayBeforeSwapNV(wglDc, seconds);
-        else GLXNVDelayBeforeSwap.glXDelayBeforeSwapNV(glxDisplay, glxDrawable, seconds);
-    }
-
-    // ---- caps (Caps) ----
-
-    private static VarHandle lockFpsField, uncappedField, vsyncField;
-    private static volatile boolean capsBound;
-    private static long lastRefreshNs;
-
-    private static void bindCaps() {
-        if (capsBound) return;
-        lockFpsField = Game.staticField(PerformanceSettings.class, "lockFps", int.class);
-        uncappedField = Game.staticField(PerformanceSettings.class, "uncappedFps", boolean.class);
-        vsyncField = Game.staticField(Display.class, "vsyncEnabled", boolean.class);
-        capsBound = true;
-    }
-
-    private static boolean vsyncOn() {
-        bindCaps();
-        return vsyncField != null && (boolean) vsyncField.get();
-    }
-
-    private static int capNow() {
-        bindCaps();
-        if (lockFpsField == null || uncappedField == null || vsyncField == null) { Caps.guard.on = false; return 0; }
-        return Caps.capFor((int) lockFpsField.get(), (boolean) uncappedField.get(), Caps.refreshHz,
-            Caps.vrrCap && Boolean.TRUE.equals(Vrr.active()), (boolean) vsyncField.get(), Caps.reflex, Caps.Cfg.REFLEX_CAP_FPS);
-    }
+    // ---- DisplayPolicy adapters (caps, vsync, borderlessFullscreen) ----
 
     /** PerformanceSettings.getLockFPS exit: the cap the game runs at. */
-    public static int capLockFps(int stock) {
-        if (!Caps.guard.on || Caps.saving) return stock;
-        try { return Caps.overrideFps(stock, capNow(), Caps.saving); }
-        catch (Throwable t) { Caps.guard.fail(t); return stock; }
-    }
+    public static int capLockFps(int stock) { return DisplayPolicy.capLockFps(stock); }
 
-    /** PerformanceSettings.isFramerateUncapped exit: a cap applied by Caps means not uncapped. */
-    public static boolean capUncapped(boolean stock) {
-        if (!Caps.guard.on || !stock || Caps.saving) return stock;
-        try { return Caps.overrideUncapped(stock, capNow(), Caps.saving); }
-        catch (Throwable t) { Caps.guard.fail(t); return stock; }
-    }
+    /** PerformanceSettings.isFramerateUncapped exit: a cap applied by DisplayPolicy means not uncapped. */
+    public static boolean capUncapped(boolean stock) { return DisplayPolicy.capUncapped(stock); }
 
     /** Core.addFakeOptionsForWriting entry / exit: the options file gets the game's own cap. */
-    public static void onOptionsWriteStart() { Caps.saving = true; }
+    public static void onOptionsWriteStart() { DisplayPolicy.saving = true; }
 
-    public static void onOptionsWriteEnd() { Caps.saving = false; }
-
-    /** The status line goes out once; render thread only. */
-    private static boolean vsyncSaid;
+    public static void onOptionsWriteEnd() { DisplayPolicy.saving = false; }
 
     /** Display.setVSyncEnabled exit (the thread with the GL context): vsyncAdaptive. */
-    public static void onVsyncSet(boolean enabled) {
-        if (!Caps.guard.on || !Caps.adaptive) return;
-        try {
-            boolean tear = GLFW.glfwExtensionSupported("GLX_EXT_swap_control_tear") || GLFW.glfwExtensionSupported("WGL_EXT_swap_control_tear");
-            if (enabled && !vsyncSaid) {
-                vsyncSaid = true;
-                Log.say(tear ? "vsyncAdaptive: active, swap interval -1" : "vsyncAdaptive: no swap_control_tear, swap interval stays 1");
-            }
-            if (Caps.swapInterval(enabled, true, tear) == -1) GLFW.glfwSwapInterval(-1);
-        } catch (Throwable t) { Caps.guard.fail(t); }
-    }
-
-    /** Render thread, at most once a second: the refresh rate and rectangle of the window's monitor. */
-    private static void updateRefresh() {
-        long now = System.nanoTime();
-        if (lastRefreshNs != 0 && now - lastRefreshNs < 1_000_000_000L) return;
-        lastRefreshNs = now;
-        try {
-            PointerBuffer mons = GLFW.glfwGetMonitors();
-            if (mons == null) return;
-            int n = mons.remaining();
-            long[] ids = new long[n];
-            int[][] rects = new int[n][];
-            int[] px = new int[1], py = new int[1];
-            for (int i = 0; i < n; i++) {
-                ids[i] = mons.get(mons.position() + i);
-                GLFW.glfwGetMonitorPos(ids[i], px, py);
-                GLFWVidMode v = GLFW.glfwGetVideoMode(ids[i]);
-                rects[i] = v == null ? new int[4] : new int[] {px[0], py[0], v.width(), v.height()};
-            }
-            int i = Caps.monitorAt(rects, Display.getX() + Display.getWidth() / 2, Display.getY() + Display.getHeight() / 2);
-            windowMonitor = i >= 0 ? ids[i] : GLFW.glfwGetPrimaryMonitor();
-            GLFWVidMode v = GLFW.glfwGetVideoMode(windowMonitor);
-            if (v != null) Caps.refreshHz = v.refreshRate();
-            Caps.monitorRect = i >= 0 ? rects[i] : null;
-            if (Vrr.guard.on && refreshCount++ % 5 == 0) {
-                Vrr.update(Caps.monitorRect, Caps.refreshHz);
-                applyFullscreenWindow(Core.getInstance().isFullScreen());
-                replaceOffOrigin();
-            }
-        } catch (Throwable t) { Caps.guard.fail(t); }
-    }
-
-    private static long windowMonitor;
-    private static int refreshCount;
-
-    // ---- borderlessFullscreen (Vrr) ----
+    public static void onVsyncSet(boolean enabled) { DisplayPolicy.onVsyncSet(enabled); }
 
     /** Display.setDisplayModeAndFullscreenInternal exit (render thread). */
-    public static void onDisplayModeSet(boolean fullscreen) {
-        if (GlCounts.guard.on) GlPatches.onInvalidate();
-        if (!Vrr.guard.on) return;
-        try {
-            boolean wanted = Vrr.wantFullscreenWindow(Vrr.fullscreenWindow, Vrr.active(), Display.isBorderlessWindow(), fullscreen);
-            if (Vrr.wantDetach(Vrr.fullscreenWindowApplied, wanted)) detachFullscreenWindow();   // a mode change: back to a plain window first
-        } catch (Throwable t) { Vrr.guard.fail(t); }
-        Vrr.fullscreenWindowApplied = false;
-        bypassSet = false;
-        applyFullscreenWindow(fullscreen);
-    }
-
-    private static final int[] savedRect = new int[4];
-    private static boolean bypassSet;
-
-    private static void detachFullscreenWindow() {
-        long w = Display.getWindow();
-        GLFW.glfwSetWindowMonitor(w, 0L, savedRect[0], savedRect[1], savedRect[2], savedRect[3], GLFW.GLFW_DONT_CARE);
-        GLFW.glfwSetWindowAttrib(w, GLFW.GLFW_AUTO_ICONIFY, GLFW.GLFW_TRUE);
-        Vrr.fullscreenWindowApplied = false;
-        Log.say("borderlessFullscreen: the window is a plain window again");
-    }
-
-    @Guarded("Vrr.guard")
-    private static void applyFullscreenWindow(boolean fullscreen) {
-        if (Vrr.fullscreenWindowApplied
-            || !Vrr.wantFullscreenWindow(Vrr.fullscreenWindow, Vrr.active(), Display.isBorderlessWindow(), fullscreen)) return;
-        long m = windowMonitor != 0 ? windowMonitor : GLFW.glfwGetPrimaryMonitor();
-        GLFWVidMode v = GLFW.glfwGetVideoMode(m);
-        if (v == null) return;
-        // a GLFW fullscreen window iconifies on focus loss by default; a borderless window must not
-        GLFW.glfwSetWindowAttrib(Display.getWindow(), GLFW.GLFW_AUTO_ICONIFY, GLFW.GLFW_FALSE);
-        if (Settings.flag("borderlessBypass") && GLFW.glfwGetPlatform() == GLFW.GLFW_PLATFORM_X11) {   // F7 Beat: no mode switch, only the hint
-            if (!bypassSet) {
-                bypassSet = X11Hint.setBypass(GLFWNativeX11.glfwGetX11Display(), GLFWNativeX11.glfwGetX11Window(Display.getWindow()), true);
-                Log.say(bypassSet ? "borderlessFullscreen: compositor bypass hint set, the window stays a plain borderless window" : "borderlessFullscreen: the bypass hint could not be set");
-            }
-            return;
-        }
-        int[] x = new int[1], y = new int[1], ww = new int[1], hh = new int[1];
-        GLFW.glfwGetWindowPos(Display.getWindow(), x, y);
-        GLFW.glfwGetWindowSize(Display.getWindow(), ww, hh);
-        savedRect[0] = x[0]; savedRect[1] = y[0]; savedRect[2] = ww[0]; savedRect[3] = hh[0];
-        GLFW.glfwSetWindowMonitor(Display.getWindow(), m, 0, 0, v.width(), v.height(), v.refreshRate());
-        Vrr.fullscreenWindowApplied = true;
-        Log.say("borderlessFullscreen: fullscreen window at " + v.width() + "x" + v.height() + "@" + v.refreshRate());
-    }
-
-    /** A borderless window the desktop moved off its monitor's origin goes back to it (rate-limited by updateRefresh's second). */
-    @Guarded("Vrr.guard")
-    private static void replaceOffOrigin() {
-        if (!Vrr.guard.on || Vrr.fullscreenWindowApplied || !Display.isBorderlessWindow() || Caps.monitorRect == null) return;
-        int[] x = new int[1], y = new int[1];
-        GLFW.glfwGetWindowPos(Display.getWindow(), x, y);
-        int[] r = Caps.monitorRect;
-        if (Vrr.offOrigin(x[0], y[0], r[0], r[1])) GLFW.glfwSetWindowPos(Display.getWindow(), r[0], r[1]);
-    }
+    public static void onDisplayModeSet(boolean fullscreen) { DisplayPolicy.onDisplayModeSet(fullscreen); }
 
     /** Display.isFullscreen exit: the window made fullscreen by borderlessFullscreen is still borderless to the game. */
-    public static boolean reportFullscreen(boolean stock) { return stock && !Vrr.fullscreenWindowApplied; }
+    public static boolean reportFullscreen(boolean stock) { return DisplayPolicy.reportFullscreen(stock); }
 
     @Patch(className = "zombie.GameWindow", methodName = "mainThreadStep")
     @Uses({"present", "slackWork"})

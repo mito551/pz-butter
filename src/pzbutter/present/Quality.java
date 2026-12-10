@@ -112,7 +112,7 @@ public final class Quality {
         tracker.adopt(game);
         FrameWindow.Stats fs = FrameWindow.last(Governor.WINDOW_FRAMES);
         if (fs.frames() == 0) return;
-        double budget = Governor.budgetMs(targetFps, Caps.refreshHz, capFps());
+        double budget = Governor.budgetMs(targetFps, DisplayPolicy.refreshHz, capFps());
         int tier = Governor.step(state, fs.p95Ms(), fs.p99Ms(), budget, now);
         if (tier > lastTier && !(PressureLadder.mayLower() && PressureLadder.mayDown("quality")) || tier < lastTier && !PressureLadder.mayUp("quality")) { state.tier = lastTier; return; }
         if (tier == lastTier) return;

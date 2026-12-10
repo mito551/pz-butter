@@ -19,7 +19,7 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
 final class Nvml {
     private Nvml() {}
 
-    static final Reflex.Mode MODE = new Reflex.Mode() {
+    static final ReflexBoost.Mode MODE = new ReflexBoost.Mode() {
         public Integer read() { return readMode(); }
         public boolean write(int mode) { return writeMode(mode); }
         public String name() { return "NVML"; }
