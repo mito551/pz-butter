@@ -375,6 +375,7 @@ public final class SceneDriver {
                 ZombieMemo.report();   // never throws (C-024 dev checks)
                 DeliveryPatches.reportInputLatch();   // never throws (C-030, R-196)
                 InvokeQueueStats.report();   // never throws (C-271)
+                LootTiming.report();         // never throws (C-272)
                 HordeBatch.report();   // never throws; the harness quits at scene end, before the world-exit report (C-184)
                 scheduleQuit(nowMs);
                 fireQuitIfNeeded(nowMs);

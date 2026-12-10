@@ -46,6 +46,11 @@ public final class LootTiming {
         return sb.toString();
     }
 
+    /** Never throws. One line at the end of a scene: the totals, since the once-a-minute line only fires when a timed call happens. */
+    static void report() {
+        try { if (enabled()) Log.say(line()); } catch (Throwable t) { /* diagnostic */ }
+    }
+
     static void resetForTest() {
         on = null;
         nextLogNs = 0;
