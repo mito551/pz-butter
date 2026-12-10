@@ -527,10 +527,10 @@ if [[ -z ${DISPLAY:-} ]]; then
     export DISPLAY=:0
     for a in /run/user/$(id -u)/.mutter-Xwaylandauth.*; do [[ -f $a ]] && export XAUTHORITY=$a; done
 fi
-[[ -z ${WAYLAND_DISPLAY:-} && -S /run/user/$(id -u)/wayland-0 ]] && export WAYLAND_DISPLAY=wayland-0
+[[ -z ${PZB_HEADLESS:-} && -z ${WAYLAND_DISPLAY:-} && -S /run/user/$(id -u)/wayland-0 ]] && export WAYLAND_DISPLAY=wayland-0
 # The game reads the clipboard at start (and ImGui later); a remote-desktop clipboard owner never answers
 # and the game hangs. A local owner answers at once. This empties the clipboard.
-command -v wl-copy >/dev/null 2>&1 && printf ' ' | timeout 5 wl-copy 2>/dev/null
+[[ -z ${PZB_HEADLESS:-} ]] && command -v wl-copy >/dev/null 2>&1 && printf ' ' | timeout 5 wl-copy 2>/dev/null
 # files the game leaves are copied only when this launch wrote them (a game that never starts leaves the last run's)
 LAUNCH_MARK="$RUN_DIR/.launch"; touch "$LAUNCH_MARK"
 echo "[step8] launching: $LAUNCH_LINE"
