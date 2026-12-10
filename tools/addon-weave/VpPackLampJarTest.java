@@ -14,11 +14,11 @@ final class VpPackLampJarTest {
         var load = c.getDeclaredMethod("load", String.class);
         load.setAccessible(true);
         String stock = (String) load.invoke(lib, "iris/mesh_fragment.glsl");
-        VpPackLamp.gate.on = true;
-        String edited = VpPackLamp.patch("iris/mesh_fragment.glsl", stock);
+        VpPatches.PackLamp.gate.on = true;
+        String edited = VpPatches.PackLamp.patch("iris/mesh_fragment.glsl", stock);
         assert !edited.equals(stock) : "the lamp line is not in the loaded piece";
         assert !edited.contains("min(vp_lampField(") && edited.contains("float vp_lampField(") : "only the call goes; the function stays";
-        assert VpPackLamp.patch("iris/mesh_fragment.glsl", edited).equals(edited) : "idempotent";
+        assert VpPatches.PackLamp.patch("iris/mesh_fragment.glsl", edited).equals(edited) : "idempotent";
         System.out.println("PackLampJarTest ok");
     }
 }

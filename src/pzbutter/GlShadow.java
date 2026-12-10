@@ -8,7 +8,7 @@ package pzbutter;
  * until a hook has seen a call since the last invalidate(). A reader that gets UNKNOWN asks the driver once and learns the answer.
  * Blend is tracked, never counted. The hooks run when any reader is on (see GlCounts.init), not only with glCounters.
  */
-final class GlShadow {
+public final class GlShadow {
     private GlShadow() {}
 
     static final int UNKNOWN = Integer.MIN_VALUE;
@@ -190,5 +190,140 @@ final class GlShadow {
 
     static void uniformI(int location, int a, int b, int c, int d, int n) {
         uniform(location, Float.intBitsToFloat(a), Float.intBitsToFloat(b), Float.intBitsToFloat(c), Float.intBitsToFloat(d), n);
+    }
+
+    // ---- uniformCache: 1f/1i uniforms already on the program skip their upload; a program bind clears it ----
+
+    public static final Guard ucGuard = new Guard("uniformCache");
+
+    @Guarded("ucGuard")
+    static void initUc() {
+        ucGuard.arm();
+        if (!ucGuard.on) ucClear();
+    }
+
+    static final java.util.HashMap<Integer, Long> ucF = new java.util.HashMap<>();
+    static final java.util.HashMap<Integer, Long> ucI = new java.util.HashMap<>();
+
+    static void ucClear() {
+        ucF.clear();
+        ucI.clear();
+    }
+
+    /** The glUseProgram advice face: the cache means the CURRENT program only. */
+    @Guarded(value = "ucGuard", check = true)
+    public static void ucUse() {
+        ucClear();
+    }
+
+    /** True when the exact same value is already uploaded at that location. kind: true = 1f, false = 1i. */
+    @Guarded(value = "ucGuard", orElse = "false", check = true)
+    public static boolean ucSame(int location, float v, boolean kind) {
+        java.util.HashMap<Integer, Long> m = kind ? ucF : ucI;
+        long raw = kind ? (long) Float.floatToRawIntBits(v) : (long) v;
+        Long cur = m.get(location);
+        return cur != null && cur.longValue() == raw;
+    }
+
+    @Guarded(value = "ucGuard", check = true)
+    public static void ucThrough(int location, float v, boolean kind) {
+        (kind ? ucF : ucI).put(location, kind ? (long) Float.floatToRawIntBits(v) : (long) v);
+    }
+
+    static java.lang.reflect.Field ucLocation, ucType, ucF1, ucI1;
+
+    static synchronized void ucReflect() throws Exception {
+        if (ucLocation != null) return;
+        Class<?> c = zombie.core.opengl.ShaderUniformSetter.class;
+        ucLocation = c.getDeclaredField("location");
+        ucType = c.getDeclaredField("type");
+        ucF1 = c.getDeclaredField("f1");
+        ucI1 = c.getDeclaredField("i1");
+        for (java.lang.reflect.Field f : new java.lang.reflect.Field[] {ucLocation, ucType, ucF1, ucI1}) f.setAccessible(true);
+    }
+
+    /** The invoke advice face: true = skip the stock body (a 1f/1i already on the program); anything else stocks it. */
+    public static boolean ucInvoke(Object self) {
+        if (!ucGuard.on) return false;
+        try {
+            ucReflect();
+            int ord = ((Enum<?>) ucType.get(self)).ordinal(); // 1 = 1f, 2 = 1i (the game's tableswitch order)
+            if (ord == 1) {
+                int loc = ucLocation.getInt(self);
+                if (ucSame(loc, ucF1.getFloat(self), true)) return true;
+                ucThrough(loc, ucF1.getFloat(self), true);
+                return false;
+            }
+            if (ord == 2) {
+                int loc = ucLocation.getInt(self);
+                if (ucSame(loc, (float) ucI1.getInt(self), false)) return true;
+                ucThrough(loc, (float) ucI1.getInt(self), false);
+                return false;
+            }
+            return false;
+        } catch (Throwable t) {
+            ucGuard.fail(t);
+            return false;
+        }
+    }
+
+    // ---- texParamCache: texture parameters are re-sent only when they change for that texture ----
+
+    public static final Guard tcGuard = new Guard("texParamCache");
+
+    @Guarded("tcGuard")
+    static void initTc2() {
+        tcGuard.arm();
+        if (!tcGuard.on) tcClearAll();
+    }
+
+    static final java.util.HashMap<Long, Integer> tcBound = new java.util.HashMap<>();   // (unit, target) -> name
+    static int tcUnit = 33984;   // GL_TEXTURE0, the GL default
+    static final java.util.HashMap<Long, Integer> tcParams = new java.util.HashMap<>();
+
+    static void tcClearAll() {
+        tcBound.clear();
+        tcParams.clear();
+    }
+
+    @Guarded(value = "tcGuard", check = true)
+    public static void tcBind(int target, int name) {
+        tcBound.put(((long) tcUnit << 32) | target, name);
+    }
+
+    /** Tracked with the key off too, so the unit is right whenever the cache is on. */
+    public static void tcActive(int unit) {
+        try { tcUnit = unit; } catch (Throwable ignored) { }
+    }
+
+    @Guarded(value = "tcGuard", check = true)
+    public static void tcDeleted2(int name) {
+        tcParams.keySet().removeIf(k -> (k >>> 32) == (name & 0xffffffffL));
+    }
+
+    public static boolean tcParam(int name, int target, int pname, int value) {
+        if (!tcGuard.on) return false;
+        long key = ((long) name << 32) | ((long) (pname & 0xffff) << 16) | (target & 0xffff);
+        Integer cur = tcParams.get(key);
+        return cur != null && cur.intValue() == value;
+    }
+
+    public static void tcParamThrough(int name, int target, int pname, int value) {
+        if (!tcGuard.on) return;
+        long key = ((long) name << 32) | ((long) (pname & 0xffff) << 16) | (target & 0xffff);
+        tcParams.put(key, value);
+    }
+
+    /** The param advice face: true = skip the stock send (same value for that texture already sent). */
+    @Guarded(value = "tcGuard", orElse = "false", check = true)
+    public static boolean onParam(int target, int pname, int value) {
+        Integer name = tcBound.get(((long) tcUnit << 32) | target);
+        if (name == null) {
+            tcParams.clear();
+            return false;
+        }
+        if (tcParam(name, target, pname, value)) return true;
+        tcParamThrough(name, target, pname, value);
+        return false;
     }
 }

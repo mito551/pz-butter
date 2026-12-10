@@ -44,7 +44,7 @@ public final class DevPatches {
     public static class GameLoadingUpdate {
         @me.zed_0xff.zombie_buddy.Patch.OnEnter
         public static void enter(@me.zed_0xff.zombie_buddy.Patch.This Object self) {
-            try { SceneDriver.clickToStart(self); } catch (Throwable t) { SceneDriver.autoGuard.fail(t); }
+            try { DevAutoBoot.clickToStart(self); } catch (Throwable t) { DevAutoBoot.guard.fail(t); }
         }
     }
 

@@ -144,12 +144,8 @@ final class WorkerTransform implements ClassFileTransformer {
         return list.scratchIndex(f.owner().asInternalName(), f.name().stringValue(), f.type().stringValue());
     }
 
-    /** Package-private: the stack-map resolver both transforms share. Never loads a class. */
-    static ClassFile classFile(ClassLoader loader) {
-        ClassLoader l = loader != null ? loader : ClassLoader.getSystemClassLoader();
-        return ClassFile.of(ClassFile.ClassHierarchyResolverOption.of(
-            ClassHierarchyResolver.ofResourceParsing(l).orElse(ClassHierarchyResolver.defaultResolver())));
-    }
+    /** Package-private: delegates to FastTransform.classFile (single owner of the stack-map resolver). */
+    static ClassFile classFile(ClassLoader loader) { return FastTransform.classFile(loader); }
 
     /**
      * Is the type of a scratch field public? Read from its class file, never loaded: this runs inside a transformer, and a class

@@ -15,53 +15,41 @@ import os
 import re
 import sys
 
-import frames
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import rundir
 
 CAP_FPS = 60.0
 RISK = {"low": 1, "medium": 2, "high": 4}
+GC_LINE = rundir.GC_PAUSE_RE
 
 
 def _meta(run_dir):
-    meta = {}
-    try:
-        with open(os.path.join(run_dir, "run.opts")) as f:
-            for line in f:
-                line = line.rstrip("\n")
-                if "=" in line and not line.startswith((" ", "#")):
-                    k, v = line.split("=", 1)
-                    meta[k] = v
-    except OSError:
-        pass
-    return meta
+    return rundir.RunDir(run_dir).opts()
 
 
 def _marks(run_dir):
-    try:
-        with open(os.path.join(run_dir, "marks.out")) as f:
-            return frames.read_marks(f.read().splitlines())
-    except OSError:
-        return frames.read_marks([])
+    return rundir.RunDir(run_dir).marks()
 
 
 def _window(run_dir):
     try:
-        return frames.window_bounds(_marks(run_dir), "scene")
-    except SystemExit:
+        return rundir.RunDir(run_dir).window("scene", require_end=True)
+    except ValueError:
         return None
 
 
 def _intervals(run_dir):
-    return frames._read_frames([os.path.join(run_dir, "frames.out")])
+    return rundir.RunDir(run_dir).frames()
 
 
 def _profile(run_dir, ws, we):
-    return frames.profile([iv for (ep, iv) in _intervals(run_dir) if ws <= ep <= we], CAP_FPS)
+    return rundir.RunDir(run_dir).frame_profile((ws, we), CAP_FPS)
 
 
 def _present(run_dir, ws, we):
     rows = []
     try:
-        with open(os.path.join(run_dir, "present.out")) as f:
+        with open(os.path.join(run_dir, "present.out"), encoding="utf-8", errors="replace") as f:
             for line in f:
                 p = line.split()
                 if len(p) < 6:
@@ -76,78 +64,47 @@ def _present(run_dir, ws, we):
     if not rows:
         return None
     return {
-        "interval": frames.profile([r[1] for r in rows]),
-        "render": frames.profile([r[2] for r in rows]),
+        "interval": rundir.profile([r[1] for r in rows]),
+        "render": rundir.profile([r[2] for r in rows]),
     }
 
 
 def _gpu_busy(run_dir, ws, we):
-    try:
-        with open(os.path.join(run_dir, "sysmon.csv")) as f:
-            lines = [l.strip() for l in f if l.strip()]
-    except OSError:
-        return None
-    if not lines:
-        return None
-    head = lines[0].split(",")
-    if "gpu_util" not in head:
-        return None
-    col = head.index("gpu_util")
     vals = []
-    for line in lines[1:]:
-        p = line.split(",")
-        try:
-            ep, v = int(p[0]), float(p[col])
-        except (ValueError, IndexError):
+    for row in rundir.RunDir(run_dir).sysmon_rows(ws, we):
+        raw = row.get("gpu_util")
+        if raw in (None, ""):
             continue
-        if ws <= ep <= we and v >= 0:
+        try:
+            v = float(raw)
+        except ValueError:
+            continue
+        if v >= 0:
             vals.append(v)
     return (sum(vals) / len(vals)) if vals else None
 
 
-GC_LINE = re.compile(r"^(?:\[\d{4}-[^\]]*\])?\[([\d.]+)s\].*?Pause.*?([\d.]+)ms\s*$")  # run.sh adds the time decorator first
-
-
 def _gc(run_dir, ws, we, slow_spans):
     """Pause count and total in the window; the ones overlapping a slow frame, when jvm.start maps uptime to epoch."""
-    jvm_start = None
-    marks = _marks(run_dir)
-    start = marks.epoch("jvm.start")
-    if start is not None:
-        jvm_start = start
-    count = 0
-    total_ms = 0.0
+    parsed = rundir.RunDir(run_dir).gc_events(ws, we)
+    if parsed is None:
+        return None
+    events, mapped = parsed
+    count = len(events)
+    total_ms = sum(dur for _, dur, _ in events)
     slow_count = 0
     slow_ms = 0.0
-    try:
-        with open(os.path.join(run_dir, "gc.log")) as f:
-            for line in f:
-                m = GC_LINE.match(line.rstrip("\n"))
-                if not m:
-                    continue
-                uptime_s, dur_ms = float(m.group(1)), float(m.group(2))
-                if jvm_start is not None:
-                    epoch = jvm_start + int(uptime_s * 1000)
-                    if epoch < ws or epoch > we:
-                        continue
-                count += 1
-                total_ms += dur_ms
-                if jvm_start is not None:
-                    a, b = jvm_start + int(uptime_s * 1000), jvm_start + int((uptime_s + dur_ms / 1000.0) * 1000)
-                    if any(a <= sp_end and b >= sp_start for (sp_start, sp_end) in slow_spans):
-                        slow_count += 1
-                        slow_ms += dur_ms
-    except OSError:
-        return None
-    return {"count": count, "total_ms": total_ms, "slow_count": slow_count, "slow_ms": slow_ms, "mapped": jvm_start is not None}
+    if mapped:
+        for _uptime, dur_ms, epoch in events:
+            a, b = epoch, epoch + int(dur_ms)
+            if any(a <= sp_end and b >= sp_start for (sp_start, sp_end) in slow_spans):
+                slow_count += 1
+                slow_ms += dur_ms
+    return {"count": count, "total_ms": total_ms, "slow_count": slow_count, "slow_ms": slow_ms, "mapped": mapped}
 
 
 def _slow_spans(run_dir):
-    spans = []
-    for (ep, iv) in _intervals(run_dir):
-        if iv > 2.0 * 1000.0 / CAP_FPS:
-            spans.append((ep - int(iv), ep))
-    return spans
+    return rundir.RunDir(run_dir).slow_spans(CAP_FPS)
 
 
 def _json(run_dir, name):

@@ -184,7 +184,7 @@ public final class LuaBudget {
     private static Map<String, String> modDirs() {
         Map<String, String> out = new HashMap<>();
         try {
-            for (String id : ThirdParty.modIds.get()) {
+            for (String id : Targets.modIds.get()) {
                 if (id == null) continue;
                 String clean = id.startsWith("\\") ? id.substring(1) : id;
                 String dir = zombie.ZomboidFileSystem.instance.getModDir(clean);
@@ -214,7 +214,7 @@ public final class LuaBudget {
         String text = shippedText;
         if (text == null) { text = readShipped(); shippedText = text; }
         Set<String> ids = new HashSet<>();
-        try { for (String id : ThirdParty.modIds.get()) if (id != null) ids.add(id.startsWith("\\") ? id.substring(1) : id); }
+        try { for (String id : Targets.modIds.get()) if (id != null) ids.add(id.startsWith("\\") ? id.substring(1) : id); }
         catch (Throwable t) { ids = Set.of(); }   // not readable yet: no shipped rules this session
         shippedRules = parseShipped(text, ids, modDirs());   // init logs the errors
         return shippedRules;

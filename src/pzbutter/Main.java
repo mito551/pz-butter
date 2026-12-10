@@ -2,7 +2,7 @@ package pzbutter;
 
 public class Main {
     public static void main(String[] args) {
-        DevAudit.report("main");
+        ZbAccess.audit("main");
         java.util.Set<String> mods = ZbAccess.modSet();
         if (mods != null && !Preload.inModList(mods)) {
             ModWatch.guard.on = false;   // the one hook premain switches on, before the mod list exists

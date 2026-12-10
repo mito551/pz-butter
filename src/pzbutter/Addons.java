@@ -11,6 +11,34 @@ import java.util.List;
 final class Addons {
     private Addons() {}
 
+    static final AddonGate.Cfg VP = new AddonGate.Cfg("PZ Butter Viewpoint", "vp", "modViewpoint", false, why -> "");
+    static final AddonGate.Cfg SHELF = new AddonGate.Cfg("PZ Butter ShelfContents3D", "shelf", "modShelfContents3D", false, why -> "");
+    static final AddonGate.Cfg XEG = new AddonGate.Cfg("PZ Butter XEG", "xeg", "modXensEnhancedGUIViewpoint", false, why -> "");
+    static final AddonGate.Cfg ATM = new AddonGate.Cfg("PZ Butter ATM", "atm", "modViewpointAtmospherics", true,
+        why -> why.startsWith("mismatch") ? "" : " (target 0.2.19 expected)");
+    static final AddonGate.Cfg VH = new AddonGate.Cfg("PZ Butter VH", "vh", "modViewpointVehicleHandling", true,
+        why -> " (target 0.2.19 expected)");
+    /** The VPP target's modversion, as the off line reports it (set by VppState.start). */
+    static volatile String vppFound = "unknown";
+    static final AddonGate.Cfg VPP = new AddonGate.Cfg("PZ Butter VPP", "vpp", "modViewpointPhysicsProps", true,
+        why -> " (target 3.3.1 expected, found " + vppFound + ")");
+
+    /** A Viewpoint gap unit: held, and stays off while PZViewpointOptimizer is installed. */
+    static AddonGate vpGap(String name) {
+        AddonGate g = AddonGate.held(VP, name);
+        if (g.on && !vpGapOn(true, vpOptimizerPresent())) g.off("PZViewpointOptimizer is installed");
+        return g;
+    }
+
+    /** A Viewpoint gap unit runs only when its switch is set and the optimizer mod is absent. */
+    static boolean vpGapOn(boolean property, boolean optimizer) { return property && !optimizer; }
+
+    /** True when the PZViewpointOptimizer mod is on the classpath. */
+    static boolean vpOptimizerPresent() {
+        try { AddonGate.cls("pz.viewpoint.optimizer.OptimizerConfig"); return true; }
+        catch (ClassNotFoundException e) { return false; }
+    }
+
     private record Entry(Targets.Target target, AddonGate.Cfg cfg, Runnable start, boolean[] started) {}
 
     private static final List<Entry> ENTRIES = new ArrayList<>();
@@ -32,12 +60,11 @@ final class Addons {
     }
 
     static {
-        // one line per merged add-on, added by its merge commit
-        add(Targets.Target.VIEWPOINT, VpGateConfig.CFG, null);
-        add(Targets.Target.SHELFCONTENTS3D, ShelfGateConfig.CFG, null);
-        add(Targets.Target.XENSENHANCEDGUIVIEWPOINT, XegGateConfig.CFG, null);
-        add(Targets.Target.VIEWPOINTATMOSPHERICS, AtmGateConfig.CFG, null);
-        add(Targets.Target.VIEWPOINTVEHICLEHANDLING, VhGateConfig.CFG, null);
-        add(Targets.Target.VIEWPOINTPHYSICSPROPS, VppGateConfig.CFG, () -> VppMain.main(null));
+        add(Targets.Target.VIEWPOINT, VP, null);
+        add(Targets.Target.SHELFCONTENTS3D, SHELF, null);
+        add(Targets.Target.XENSENHANCEDGUIVIEWPOINT, XEG, null);
+        add(Targets.Target.VIEWPOINTATMOSPHERICS, ATM, null);
+        add(Targets.Target.VIEWPOINTVEHICLEHANDLING, VH, null);
+        add(Targets.Target.VIEWPOINTPHYSICSPROPS, VPP, VppState::start);
     }
 }

@@ -166,7 +166,11 @@ class OverrideFreshnessTest(unittest.TestCase):
             f.write(hashlib.sha256(text.encode()).hexdigest() + "\n")
 
     def override(self, quick="lineA\nlineB\n-- PZ Butter: edit\n", built_for=True):
-        lua = {"client/XEG/XEG_QuickAccess.lua": quick, "client/XEG/XEG_Hud.lua": "hud\n"}
+        lua = {
+            "client/XEG/XEG_QuickAccess.lua": quick,
+            "client/XEG/XEG_Hud.lua": "hud\n",
+            "client/XEG/XEG_MiniHealth.lua": "mini\n",
+        }
         if built_for:
             lua["client/XEG/PZB_XEG.lua"] = 'local BUILT_FOR = "1.1.2"\n'
         return make_mod(self.root, "PZButter_XensEnhancedGUI",
@@ -267,9 +271,10 @@ class OverrideFreshnessTest(unittest.TestCase):
         self.target("lineA\nlineB\n")
         d = self.override(built_for=False)
         self.reviewed(d, "lineA\nlineB\n")
-        hud = os.path.join(d, "upstream", "client", "XEG", "XEG_Hud.lua.sha256")
-        with open(hud, "w") as f:
-            f.write(hashlib.sha256(b"hud\n").hexdigest() + "\n")
+        for rel, body in (("XEG_Hud.lua", b"hud\n"), ("XEG_MiniHealth.lua", b"mini\n")):
+            p = os.path.join(d, "upstream", "client", "XEG", rel + ".sha256")
+            with open(p, "w") as f:
+                f.write(hashlib.sha256(body).hexdigest() + "\n")
         self.assertEqual([p for p in fixmods.check(d, install_root=self.install) if "BUILT_FOR" in p], [],
                          "a full-file override whose every file has a reviewed hash is checked by the hash, not by BUILT_FOR")
 

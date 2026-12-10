@@ -14,22 +14,22 @@ final class ShelfWeaveTest {
     }
 
     static void rule() {
-        assert !ShelfCheckGate.skip() : "the first call runs";
-        assert ShelfCheckGate.skip() : "nothing changed: skipped";
-        ShelfCheckGate.mark();
-        assert !ShelfCheckGate.skip() && ShelfCheckGate.skip() : "a change runs it once";
-        long was = ShelfCheckGate.ran;
+        assert !ShelfPatches.skipCheck() : "the first call runs";
+        assert ShelfPatches.skipCheck() : "nothing changed: skipped";
+        ShelfPatches.mark();
+        assert !ShelfPatches.skipCheck() && ShelfPatches.skipCheck() : "a change runs it once";
+        long was = ShelfPatches.ran;
         long start = System.nanoTime();
         while (System.nanoTime() - start < 2_050_000_000L) Thread.onSpinWait();
-        assert !ShelfCheckGate.skip() && ShelfCheckGate.ran == was + 1 : "the backstop runs it after 2 s";
+        assert !ShelfPatches.skipCheck() && ShelfPatches.ran == was + 1 : "the backstop runs it after 2 s";
     }
 
     /** The size-over-distance test: a piece 10 cm wide at 20 m is 0.005; at threshold 0.004 it stays, at 0.006 it goes. Off by default. */
     static void cull() throws Throwable {
-        assert ShelfCullGate.THRESHOLD == 0f : "held: no threshold property, no drops";
-        assert !ShelfCullGate.tooSmallForTest(0.004f, 20, 0, 0, 0.1f, 0, 0);
-        assert ShelfCullGate.tooSmallForTest(0.006f, 20, 0, 0, 0.1f, 0, 0);
-        assert ShelfCullGate.drop(new Object(), new org.joml.Matrix4f()) == -1 : "off: the add runs";
+        assert ShelfPatches.CULL_THRESHOLD == 0f : "held: no threshold property, no drops";
+        assert !ShelfPatches.tooSmall(0.004f, 20, 0, 0, 0.1f, 0, 0);
+        assert ShelfPatches.tooSmall(0.006f, 20, 0, 0, 0.1f, 0, 0);
+        assert ShelfPatches.drop(new Object(), new org.joml.Matrix4f()) == -1 : "off: the add runs";
     }
 
     static void weaves() throws Throwable {

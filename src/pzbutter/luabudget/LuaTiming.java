@@ -41,13 +41,15 @@ final class LuaTiming {
     private static final boolean[] allocSampled = new boolean[MAX_DEPTH];
     private static final Object[] events = new Object[MAX_DEPTH];
     private static int depth, eventDepth;
-    private static long windowStartNs;
+    private static final Window window = new Window(WINDOW_NS);
     private static long lastSeenFrameNo = -1, curFrame = 1, lastSlowPrintMs;
     private static long spanFrameNo = -1, bestSpanNs;
     private static int samples, reads, sampledCalls;
     /** The bean answered -1 in this window: the machine cannot report per-thread allocation, so say n/a, not 0. */
     private static boolean allocUnavailable;
     private static java.util.function.LongSupplier allocReader = AllocGc::allocated;
+    static java.util.function.LongSupplier clock = System::nanoTime, wallClock = System::currentTimeMillis;
+    static java.util.function.Consumer<String> out = System.out::println;
     /** luaAdvise, cached: reading the key costs a couple of hundred nanoseconds and this runs per Lua call. */
     private static volatile boolean advise;
     /** luaBudgetAuto, cached like advise; it switches advise on, since it acts on what advise names. */
@@ -90,7 +92,7 @@ final class LuaTiming {
         int d = depth;
         if (d < MAX_DEPTH) {
             fns[d] = skipped ? null : fn;
-            starts[d] = System.nanoTime();
+            starts[d] = clock.getAsLong();
             // One call in 16 is sampled for allocation; a nested call is never sampled, so its bytes are not counted twice.
             if (!skipped && Telemetry.level >= 3 && d == 0) {
                 boolean sample = (samples++ & 15) == 0;
@@ -124,7 +126,7 @@ final class LuaTiming {
             long before = allocStarts[depth];
             if (before >= 0 && after >= before) allocBytes = (after - before) * 16;
         }
-        long now = System.nanoTime();
+        long now = clock.getAsLong();
         long ns = now - starts[depth];
         if (fn instanceof LuaClosure c && c.prototype != null) {
             record(c.prototype, ns, allocBytes);
@@ -142,8 +144,10 @@ final class LuaTiming {
                 }
             }
         }
-        if (windowStartNs == 0) windowStartNs = now;
-        else if (now - windowStartNs >= WINDOW_NS && depth == 0) report(now);
+        if (depth == 0) {
+            long elapsed = window.ready(now);
+            if (elapsed >= 0) report(now, elapsed);
+        }
     }
 
     private static void record(Prototype p, long ns, long allocBytes) {
@@ -171,7 +175,7 @@ final class LuaTiming {
         if (f == lastSeenFrameNo) return;
         lastSeenFrameNo = f;
         curFrame++;
-        slowFrame(curFrame - 1, FrameClock.intervalMs, System.currentTimeMillis());
+        slowFrame(curFrame - 1, FrameClock.intervalMs, wallClock.getAsLong());
     }
 
     /** At most one slow-frame line a second, unless the frame was over 250 ms. */
@@ -193,7 +197,7 @@ final class LuaTiming {
             Stat s = top.get(i);
             sb.append(String.format(Locale.ROOT, " %s:%d %.1f ms;", s.file, s.line, s.frameNs / 1e6));
         }
-        System.out.println(sb);
+        out.accept(sb.toString());
     }
 
     /** The running Lua handler's closure (deepest non-skipped call), or null outside Lua. No allocation: callers may sit on a hot path. */
@@ -254,21 +258,24 @@ final class LuaTiming {
         depth = 0;
         eventDepth = 0;
         stats.clear();
-        windowStartNs = 0;
+        window.reset();
+        lastSeenFrameNo = FrameClock.frameNo;
+        curFrame = 1;
+        lastSlowPrintMs = 0;
+        clock = System::nanoTime;
+        wallClock = System::currentTimeMillis;
+        out = System.out::println;
         java.util.Arrays.fill(fns, null);
+        java.util.Arrays.fill(events, null);
         java.util.Arrays.fill(allocSampled, false);
         allocReaderForTest(null);
     }
 
-    private static void report(long now) {
-        double seconds = Math.max(1e-9, (now - windowStartNs) / 1e9);
+    private static void report(long now, long elapsedNs) {
+        double seconds = Math.max(1e-9, elapsedNs / 1e9);
         if (guard.on) {
-            List<String> lines = reportLines(stats.values(), now - windowStartNs);
-            for (String l : lines) System.out.println(l);
-            if (Settings.frameLog) {
-                try { LogSink.append(Dirs.out("lua.out"), LogSink.block("# " + System.currentTimeMillis(), lines)); }
-                catch (Throwable t) { guard.fail(t); }
-            }
+            List<String> lines = reportLines(stats.values(), elapsedNs);
+            LogSink.emitReport(lines, Dirs.out("lua.out"), wallClock.getAsLong(), out, guard);
         }
         if (advise) {
             try {
@@ -279,7 +286,7 @@ final class LuaTiming {
             } catch (Throwable t) { guard.fail(t); }
         }
         stats.clear();
-        windowStartNs = now;
+        window.restart(now);
     }
 
     /** The ten handlers with the most time, slowest first. */

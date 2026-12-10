@@ -16,7 +16,7 @@ final class NvmlTest {
     }
 
     static void boostGate() {
-        var g = new Reflex.BoostGate();
+        var g = new ReflexBoost.BoostGate();
         long s = 1_000_000_000L;
         assert !g.next(5, 16.7, 0) : "light scene: no hold";
         assert g.next(14, 16.7, s) : "above 70 %: hold";
@@ -47,8 +47,8 @@ final class NvmlTest {
         }
     }
 
-    static Reflex.Mode fake(String name, Integer read, boolean ok, List<String> log) {
-        return new Reflex.Mode() {
+    static ReflexBoost.Mode fake(String name, Integer read, boolean ok, List<String> log) {
+        return new ReflexBoost.Mode() {
             public Integer read() { log.add(name + ":read"); return read; }
             public boolean write(int m) { log.add(name + ":write" + m); return ok; }
             public String name() { return name; }
@@ -61,25 +61,25 @@ final class NvmlTest {
 
     /** NVML missing: the next backend is used, and the restore goes through the one that read the mode. */
     static void fallbackOrder() throws Exception {
-        var saved = Reflex.modes;
-        boolean was = Reflex.boostGuard.on;
+        var saved = ReflexBoost.modes;
+        boolean was = ReflexBoost.guard.on;
         try {
             List<String> log = java.util.Collections.synchronizedList(new ArrayList<>());
-            Reflex.modes = List.of(fake("A", null, false, log), fake("B", 0, true, log));
-            Reflex.boostGuard.on = true; Reflex.boosted = false;
-            Reflex.enterWorld();
-            waitFor(() -> Reflex.boosted);
-            assert Reflex.boosted && log.equals(List.of("A:read", "B:read", "B:write1")) : "falls through to the second: " + log;
-            Reflex.exitWorld();
+            ReflexBoost.modes = List.of(fake("A", null, false, log), fake("B", 0, true, log));
+            ReflexBoost.guard.on = true; ReflexBoost.boosted = false;
+            ReflexBoost.enterWorld();
+            waitFor(() -> ReflexBoost.boosted);
+            assert ReflexBoost.boosted && log.equals(List.of("A:read", "B:read", "B:write1")) : "falls through to the second: " + log;
+            ReflexBoost.exitWorld();
             // restoreNow clears boosted before it writes the mode back: wait for the write too (C-166: the check raced the write)
-            waitFor(() -> !Reflex.boosted && !log.isEmpty() && log.get(log.size() - 1).equals("B:write0"));
-            assert !Reflex.boosted && log.get(log.size() - 1).equals("B:write0") : "restored through B: " + log;
+            waitFor(() -> !ReflexBoost.boosted && !log.isEmpty() && log.get(log.size() - 1).equals("B:write0"));
+            assert !ReflexBoost.boosted && log.get(log.size() - 1).equals("B:write0") : "restored through B: " + log;
             // no backend reads: the key switches itself off
-            Reflex.modes = List.of(fake("A", null, false, log), fake("B", null, false, log));
-            Reflex.boostGuard.on = true; Reflex.boosted = false;
-            Reflex.enterWorld();
-            waitFor(() -> !Reflex.boostGuard.on);
-            assert !Reflex.boostGuard.on && !Reflex.boosted : "off when nothing reads";
-        } finally { Reflex.modes = saved; Reflex.boostGuard.on = was; Reflex.boosted = false; }
+            ReflexBoost.modes = List.of(fake("A", null, false, log), fake("B", null, false, log));
+            ReflexBoost.guard.on = true; ReflexBoost.boosted = false;
+            ReflexBoost.enterWorld();
+            waitFor(() -> !ReflexBoost.guard.on);
+            assert !ReflexBoost.guard.on && !ReflexBoost.boosted : "off when nothing reads";
+        } finally { ReflexBoost.modes = saved; ReflexBoost.guard.on = was; ReflexBoost.boosted = false; }
     }
 }

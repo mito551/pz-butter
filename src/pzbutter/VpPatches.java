@@ -2,19 +2,143 @@ package pzbutter;
 
 import me.zed_0xff.zombie_buddy.Patch;
 
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.util.Map;
+import java.util.WeakHashMap;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.IntSupplier;
+import java.util.function.LongSupplier;
 
-/** One holder per Viewpoint item. PackPath.real(Path) answered from VpMemo. Every advice body is swallowed on failure: it never reaches Viewpoint's code. */
+/** One holder per Viewpoint item. PackPath.real(Path) answered from Memo. Every advice body is swallowed on failure: it never reaches Viewpoint's code. */
 @Uses({"modViewpoint"})
 @On(Threads.Kind.ANY)
 public final class VpPatches {
     private VpPatches() {}
 
+    /** PackPath.real(Path) memo with 1-in-64 verification. */
+    public static final class Memo {
+        private Memo() {}
+        private record Entry(Path result, AtomicInteger hits) {}
+        private static final ConcurrentHashMap<String, Entry> MAP = new ConcurrentHashMap<>();
+        private static final AtomicLong DIFFER = new AtomicLong();
+        private static final ThreadLocal<String> VERIFYING = new ThreadLocal<>();
+
+        static String key(Path p) { return p.toAbsolutePath().normalize().toString(); }
+
+        public static Path lookup(Path p) {
+            String k = key(p);
+            Entry e = MAP.get(k);
+            if (e == null) return null;
+            if (e.hits().incrementAndGet() % 64 == 0) { VERIFYING.set(k); return null; }
+            return e.result();
+        }
+
+        public static void store(Path p, Path result) {
+            String k = key(p);
+            String v = VERIFYING.get();
+            VERIFYING.remove();
+            Entry old = MAP.get(k);
+            if (old != null && k.equals(v)) {
+                if (!old.result().equals(result)) { DIFFER.incrementAndGet(); MAP.put(k, new Entry(result, old.hits())); }
+                return;
+            }
+            if (Files.exists(Path.of(k), LinkOption.NOFOLLOW_LINKS)) MAP.put(k, new Entry(result, new AtomicInteger()));   // ponytail: one OS call per missed path
+        }
+
+        public static long differ() { return DIFFER.get(); }
+    }
+
+    /** SkeletonPort.read / modelsRead gate: skip when SkeletonSlots.stale == 0. */
+    public static final class SkeletonGate {
+        private SkeletonGate() {}
+        public static final AddonGate gate = new AddonGate(Addons.VP, "vpSkeletonRead");
+        public static volatile IntSupplier stale = SkeletonGate::liveStale;
+        private static java.lang.invoke.MethodHandle staleGet;
+        private static Object slotsObj;
+        private static boolean resolved;
+
+        public static void reset() { gate.on = true; stale = SkeletonGate::liveStale; }
+        public static boolean skip() { return gate.on && stale.getAsInt() == 0; }
+
+        static int liveStale() {
+            try {
+                if (!resolved) {
+                    Class<?> port = AddonGate.cls("viewpoint.sim.SkeletonPort");
+                    Class<?> slots = AddonGate.cls("viewpoint.sim.SkeletonSlots");
+                    slotsObj = AddonGate.staticField(port, "slots", slots).get();
+                    staleGet = AddonGate.field(slots, "stale", int.class).toMethodHandle(java.lang.invoke.VarHandle.AccessMode.GET)
+                        .asType(java.lang.invoke.MethodType.methodType(int.class, Object.class));
+                    resolved = true;
+                }
+                return (int) staleGet.invokeExact(slotsObj);
+            } catch (Throwable t) {
+                gate.off("the SkeletonPort slots are missing: " + t);
+                return 1;
+            }
+        }
+    }
+
+    /** Held: skip ChunkCache.clear during FP.switchView on the same thread. */
+    public static final class KeepChunks {
+        private KeepChunks() {}
+        public static final AddonGate gate = AddonGate.held(Addons.VP, "vpKeepChunks");
+        private static final ThreadLocal<Boolean> SWITCHING = ThreadLocal.withInitial(() -> false);
+        public static void enter() { SWITCHING.set(true); }
+        public static void exit() { SWITCHING.set(false); }
+        public static boolean skipClear() { return gate.on && SWITCHING.get(); }
+        public static boolean enabled() { return gate.on; }
+    }
+
+    /** Held: hold IsoAnimal setSceneCulled(true) for 2 s after un-cull. */
+    public static final class AnimalHold {
+        private AnimalHold() {}
+        public static final AddonGate gate = AddonGate.held(Addons.VP, "animalCullHold");
+        static final long HOLD_MS = 2000;
+        public static volatile LongSupplier clock = System::nanoTime;
+        private static final Map<Object, Long> UNCULLED = java.util.Collections.synchronizedMap(new WeakHashMap<>());
+
+        public static boolean skip(Object animal, boolean culled) {
+            if (!gate.on || animal == null) return false;
+            long now = clock.getAsLong();
+            if (!culled) { UNCULLED.put(animal, now); return false; }
+            Long at = UNCULLED.get(animal);
+            return at != null && (now - at) / 1_000_000 < HOLD_MS;
+        }
+
+        public static boolean enabled() { return gate.on; }
+        public static void forceOn() { gate.on = true; }
+    }
+
+    /** Held: shader-pack mesh_fragment lamp-field edit. */
+    public static final class PackLamp {
+        private PackLamp() {}
+        public static final AddonGate gate = AddonGate.held(Addons.VP, "packLampFix");
+        static final String PIECE = "iris/mesh_fragment.glsl";
+        static final String STOCK = "return min(vp_lampField(i, pos, n), vp_lampShadow(i, pos, n));";
+        static final String EDIT = "return vp_lampShadow(i, pos, n);";
+        private static boolean said;
+
+        public static String patch(String piece, String text) {
+            if (!gate.on || text == null || !PIECE.equals(piece)) return text;
+            int at = text.indexOf(STOCK);
+            boolean once = at >= 0 && text.indexOf(STOCK, at + 1) < 0;
+            if (!said) {
+                said = true;
+                System.out.println("[PZ Butter Viewpoint] packLampFix " + (once ? "on" : "NOT applied: the lamp line changed"));
+            }
+            return once ? text.substring(0, at) + EDIT + text.substring(at + STOCK.length()) : text;
+        }
+    }
+
     @Patch(className = "viewpoint.platform.PackPath", methodName = "real")
     public static class PackPathReal {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(0) Path p, @Patch.Local("r") Path r) {
-            try { r = VpMemo.lookup(p); } catch (Throwable ignored) { r = null; }
+            try { r = Memo.lookup(p); } catch (Throwable ignored) { r = null; }
             return r != null;
         }
 
@@ -22,7 +146,7 @@ public final class VpPatches {
         public static void exit(@Patch.Argument(0) Path p, @Patch.Return(readOnly = false) Path ret, @Patch.Local("r") Path r) {
             try {
                 if (r != null) ret = r;
-                else VpMemo.store(p, ret);
+                else Memo.store(p, ret);
             } catch (Throwable ignored) { }
         }
     }
@@ -64,12 +188,12 @@ public final class VpPatches {
         }
     }
 
-    /** VpSkeletonGate: the per-bone read hooks do nothing when no slot is stale. */
+    /** SkeletonGate: the per-bone read hooks do nothing when no slot is stale. */
     @Patch(className = "viewpoint.sim.SkeletonPort", methodName = "read")
     public static class SkeletonRead {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter() {
-            try { return VpSkeletonGate.skip(); } catch (Throwable t) { VpSkeletonGate.gate.fail(t); return false; }
+            try { return SkeletonGate.skip(); } catch (Throwable t) { SkeletonGate.gate.fail(t); return false; }
         }
     }
 
@@ -77,7 +201,7 @@ public final class VpPatches {
     public static class SkeletonModelsRead {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter() {
-            try { return VpSkeletonGate.skip(); } catch (Throwable t) { VpSkeletonGate.gate.fail(t); return false; }
+            try { return SkeletonGate.skip(); } catch (Throwable t) { SkeletonGate.gate.fail(t); return false; }
         }
     }
 
@@ -95,14 +219,14 @@ public final class VpPatches {
         }
     }
 
-    /** VpKeepChunks (held): FP.switchView marks the thread, ChunkCache.clear checks the mark. */
+    /** KeepChunks (held): FP.switchView marks the thread, ChunkCache.clear checks the mark. */
     @Patch(className = "viewpoint.FP", methodName = "switchView")
     public static class SwitchView {
         @Patch.OnEnter
-        public static void enter() { try { VpKeepChunks.enter(); } catch (Throwable t) { VpKeepChunks.gate.fail(t); } }
+        public static void enter() { try { KeepChunks.enter(); } catch (Throwable t) { KeepChunks.gate.fail(t); } }
 
         @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
-        public static void exit() { try { VpKeepChunks.exit(); } catch (Throwable t) { VpKeepChunks.gate.fail(t); } }
+        public static void exit() { try { KeepChunks.exit(); } catch (Throwable t) { KeepChunks.gate.fail(t); } }
     }
 
     @Patch(className = "viewpoint.world.ChunkCache", methodName = "clear")
@@ -112,7 +236,7 @@ public final class VpPatches {
             VpFboRelease.reset();
             try { VpPoolCaps.reset(); } catch (Throwable t) { VpPoolCaps.gate.fail(t); }
             try { VpDynRes.reset(); } catch (Throwable t) { VpDynRes.gate.fail(t); }
-            try { return VpKeepChunks.skipClear(); } catch (Throwable t) { VpKeepChunks.gate.fail(t); return false; }
+            try { return KeepChunks.skipClear(); } catch (Throwable t) { KeepChunks.gate.fail(t); return false; }
         }
     }
 
@@ -125,14 +249,14 @@ public final class VpPatches {
         }
     }
 
-    /** VpAnimalHold (held): setSceneCulled on an animal. */
+    /** AnimalHold (held): setSceneCulled on an animal. */
     @Patch(className = "zombie.characters.IsoGameCharacter", methodName = "setSceneCulled")
     public static class SceneCulled {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self, @Patch.Argument(0) boolean culled) {
             try {
-                return VpAnimalHold.enabled() && self.getClass().getName().equals("zombie.characters.animals.IsoAnimal") && VpAnimalHold.skip(self, culled);
-            } catch (Throwable t) { VpAnimalHold.gate.fail(t); return false; }
+                return AnimalHold.enabled() && self.getClass().getName().equals("zombie.characters.animals.IsoAnimal") && AnimalHold.skip(self, culled);
+            } catch (Throwable t) { AnimalHold.gate.fail(t); return false; }
         }
     }
 
@@ -140,19 +264,19 @@ public final class VpPatches {
     @Patch(className = "viewpoint.platform.LiveSettings", methodName = "save")
     public static class SettingsSave {
         @Patch.OnEnter
-        public static void enter() { try { VpSwap.restoreAll(); } catch (Throwable t) { } try { VpQuality.beforeSave(); } catch (Throwable t) { VpQuality.gate.fail(t); } try { VpLadders.assistBeforeSave(); } catch (Throwable t) { VpLadders.assistGate.fail(t); } }
+        public static void enter() { try { VpTiers.Swap.restoreAll(); } catch (Throwable t) { } try { VpQuality.beforeSave(); } catch (Throwable t) { VpQuality.gate.fail(t); } try { VpLadders.assistBeforeSave(); } catch (Throwable t) { VpLadders.assistGate.fail(t); } }
 
         @Patch.OnExit(onThrowable = Throwable.class)
         public static void exit() { try { VpQuality.afterSave(); } catch (Throwable t) { VpQuality.gate.fail(t); } try { VpLadders.assistAfterSave(); } catch (Throwable t) { VpLadders.assistGate.fail(t); } }
     }
 
-    /** VpPackLamp (held): the shader-pack mesh piece as Viewpoint's loader returns it. */
+    /** PackLamp (held): the shader-pack mesh piece as Viewpoint's loader returns it. */
     @Patch(className = "viewpoint.render.IrisLibrary", methodName = "load")
     public static class IrisLoad {
         @Patch.OnExit
         public static void exit(@Patch.Argument(0) String piece, @Patch.Return(readOnly = false) String ret) {
-            if (!VpPackLamp.gate.on) return;
-            try { ret = VpPackLamp.patch(piece, ret); } catch (Throwable t) { VpPackLamp.gate.fail(t); }
+            if (!PackLamp.gate.on) return;
+            try { ret = PackLamp.patch(piece, ret); } catch (Throwable t) { PackLamp.gate.fail(t); }
         }
     }
 

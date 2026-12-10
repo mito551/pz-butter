@@ -68,7 +68,7 @@ final class PresentLog {
         lastSwapNs = endNs - startNs;
         lastSwapEndNs = endNs;
         if (FrameStamps.renderFrameNo >= 0) lastPresentedFrameNo = FrameStamps.renderFrameNo;
-        InputLatch.waitShown.wake();
+        FramePacer.wakeShown();
         if (CameraPixels.smoothGuard.on && FrameStamps.renderFrameNo >= 0) CameraPixels.presented(endNs - FrameStamps.renderFrameStartNs);
         LogSink s = present;
         if (s == null || !guard.on) return;

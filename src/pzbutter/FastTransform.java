@@ -1,6 +1,7 @@
 package pzbutter;
 
 import java.lang.classfile.ClassFile;
+import java.lang.classfile.ClassHierarchyResolver;
 import java.lang.classfile.ClassModel;
 import java.lang.classfile.ClassTransform;
 import java.lang.classfile.CodeBuilder;
@@ -9,25 +10,63 @@ import java.lang.classfile.CodeTransform;
 import java.lang.classfile.Label;
 import java.lang.classfile.MethodModel;
 import java.lang.classfile.Opcode;
+import java.lang.classfile.instruction.ConstantInstruction;
 import java.lang.classfile.instruction.InvokeInstruction;
 import java.lang.constant.ClassDesc;
 import java.lang.constant.ConstantDescs;
 import java.lang.constant.MethodTypeDesc;
 import java.lang.instrument.ClassFileTransformer;
+import java.lang.instrument.Instrumentation;
 import java.security.ProtectionDomain;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** Plan 24 Stage C: method-body rewrites of game classes, in memory only. A class of another shape is left untouched. */
+/** Plan 24 Stage C + C-246: single premain bytecode-rewrite driver for every entry in {@link Rewrites#ALL}. */
 final class FastTransform implements ClassFileTransformer {
-    /** Per key: "on", "off" or "failed: <reason>". */
+    /** Seam over {@link Instrumentation} so premain registration and retransform logic can be tested in-process. */
+    interface Registrar {
+        void addTransformer(ClassFileTransformer t, boolean canRetransform);
+        Class<?>[] allLoadedClasses();
+        void retransform(Class<?> c) throws Exception;
+
+        static Registrar of(Instrumentation inst) {
+            if (inst == null) return null;
+            return new Registrar() {
+                @Override public void addTransformer(ClassFileTransformer t, boolean canRetransform) { inst.addTransformer(t, canRetransform); }
+                @Override public Class<?>[] allLoadedClasses() { return inst.getAllLoadedClasses(); }
+                @Override public void retransform(Class<?> c) throws Exception { inst.retransformClasses(c); }
+            };
+        }
+    }
+
+    /** Per key: "on", "off", "waiting", or "failed: <reason>". */
     static final Map<String, String> status = new ConcurrentHashMap<>();
     /** "key|class" of every rewrite that applied (a key spread over several classes uses it to check that all of them did). */
     static final java.util.Set<String> applied = ConcurrentHashMap.newKeySet();
 
     /** "key|class" of each Rewrites entry whose last attempt failed, with its reason. */
     private static final Map<String, String> failures = new ConcurrentHashMap<>();
+
+    static boolean active(String key) { return "on".equals(status.get(key)); }
+
+    static String reason(String key) {
+        String s = status.get(key);
+        return s == null ? "off" : "on".equals(s) ? "" : s;
+    }
+
+    static void setForTest(String key, boolean ok, String why) {
+        failures.keySet().removeIf(id -> id.startsWith(key + "|"));
+        status.put(key, ok ? "on" : (why == null || why.isEmpty() ? "off" : why));
+    }
+
+    /** Stack-map resolver shared across all bytecode transforms. Never loads a class. */
+    static ClassFile classFile(ClassLoader loader) {
+        ClassLoader l = loader != null ? loader : ClassLoader.getSystemClassLoader();
+        return ClassFile.of(ClassFile.ClassHierarchyResolverOption.of(
+            ClassHierarchyResolver.ofResourceParsing(l).orElse(ClassHierarchyResolver.defaultResolver())));
+    }
 
     /** A Rewrites result for one class. A key spread over several classes shows a class's failure until that class applies, not a later class's "on". */
     static void mark(String key, String cls, String result) {
@@ -49,15 +88,16 @@ final class FastTransform implements ClassFileTransformer {
     /** "key|class" of the field-adding rewrites this transformer was called for at a first definition (a class defined inside another transformer's call never gets here). */
     private static final Set<String> SEEN = ConcurrentHashMap.newKeySet();
 
-    private static final String ECS = "zombie/characters/ecs/ECSComponent", PROFILER = "zombie/GameProfiler", PLAYER = "zombie/characters/IsoPlayer", SWITCH = "zombie/iso/objects/IsoLightSwitch", ANIM = "zombie/core/skinnedmodel/animation/AnimationPlayer",
-        PUDDLE = "zombie/iso/IsoPuddles$RenderData", DEPTH = "zombie/iso/IsoDepthHelper";
+    static final String ECS = "zombie/characters/ecs/ECSComponent", PROFILER = "zombie/GameProfiler", PLAYER = "zombie/characters/IsoPlayer",
+        SWITCH = "zombie/iso/objects/IsoLightSwitch", ANIM = "zombie/core/skinnedmodel/animation/AnimationPlayer",
+        PUDDLE = "zombie/iso/IsoPuddles$RenderData", DEPTH = "zombie/iso/IsoDepthHelper",
+        WORLD_STREAMER = "zombie/iso/WorldStreamer", FILE_SYSTEM = "zombie/fileSystem/FileSystemImpl", TEXTURE_ID = "zombie/core/textures/TextureID";
 
     FastTransform() {}
 
     /** The classes this transformer does something for. */
     static boolean armsOn(String name) {
-        return name.equals(ECS) || name.equals(PLAYER) || name.equals(SWITCH) || name.equals(ANIM) || name.equals(PROFILER) || name.equals(PUDDLE)
-            || !Rewrites.forClass(name).isEmpty();
+        return name != null && !Rewrites.forClass(name).isEmpty();
     }
 
     /** One line with every rewrite's state; silent when all keys are off. A rewrite shows "waiting" until its class loads, so a scene logs it again at its end. */
@@ -71,18 +111,10 @@ final class FastTransform implements ClassFileTransformer {
     }
 
     private byte[] transform0(Module module, ClassLoader loader, String className, Class<?> redefining, ProtectionDomain pd, byte[] bytes) {
-        String key = null;
         try {
             if (className == null) return null;
             ClassLoader l = loader == null ? ClassLoader.getSystemClassLoader() : loader;
             byte[] out = null;
-            if (className.equals(ECS) && Settings.flag("ecsLookupFast")) { key = "ecsLookupFast"; out = ecs(bytes, l); }
-            else if (className.equals(PLAYER) && Settings.flag("sleepCheckMemo")) { key = "sleepCheckMemo"; out = sleep(bytes, l); }
-            else if (className.equals(SWITCH) && addsSwitchField(redefining) && Settings.num("lightSwitchCheckMs") > 0) { key = "lightSwitchCheckMs"; out = lightSwitch(bytes, l); }
-            else if (className.equals(ANIM) && addsAnimField(redefining) && Settings.flag("animBonesParallel")) { key = "animBonesParallel"; out = anim(bytes, l); }
-            else if (className.equals(PROFILER) && Settings.flag("profilerThreadMemo")) { key = "profilerThreadMemo"; out = profiler(bytes, l); }
-            else if (className.equals(PUDDLE) && Settings.flag("puddleDepthFast")) { key = "puddleDepthFast"; out = puddle(bytes, l); }
-            if (key != null) status.put(key, out != null ? "on" : "failed: method not found");
             for (Rewrites.R r : Rewrites.forClass(className)) {
                 String id = r.key() + "|" + className;
                 if (!r.enabled()) { if (r.addsFields()) Log.say("fastTransform " + r.key() + " " + className + (redefining == null ? " first definition" : " retransform") + ": rewrite not enabled"); continue; }
@@ -108,7 +140,6 @@ final class FastTransform implements ClassFileTransformer {
             }
             return out;
         } catch (Throwable t) {
-            if (key != null) status.put(key, "failed: " + t);
             try { Log.say("fastTransform " + className + " " + t); } catch (Throwable ignored) {}
             return null;
         }
@@ -135,47 +166,50 @@ final class FastTransform implements ClassFileTransformer {
         return null;
     }
 
-    /** Key, class: the rewrites install() knows. */
-    private static final String[][] TARGETS = {{"ecsLookupFast", ECS}, {"profilerThreadMemo", PROFILER}, {"sleepCheckMemo", PLAYER}, {"puddleDepthFast", PUDDLE}};
-
-    /** Registers the transformer when a key is on and retransforms target classes that loaded before premain. */
     /**
-     * Registers the transformer and returns the second step, which Preload runs after the worker transformer has defined its classes:
+     * Registers the single rewrite transformer and returns the second step, which Preload runs after the worker transformer has defined its classes:
      * those are offered to this transformer because it is already registered; our own targets are defined and retransformed only then.
      */
-    static Runnable install(java.lang.instrument.Instrumentation inst, Set<String> loaded) {
-        boolean any = false;
-        for (String[] t : TARGETS) { boolean on = Settings.flag(t[0]); status.put(t[0], on ? "waiting" : "off"); any |= on; }
-        boolean sw = Settings.num("lightSwitchCheckMs") > 0;
-        status.put("lightSwitchCheckMs", sw ? "waiting" : "off");
-        if (sw && loaded.contains(SWITCH.replace('/', '.'))) { status.put("lightSwitchCheckMs", "failed: loaded before premain"); sw = false; }   // a field can only be added at first definition
-        boolean animOn = Settings.flag("animBonesParallel");
-        status.put("animBonesParallel", animOn ? "waiting" : "off");
-        if (animOn && loaded.contains(ANIM.replace('/', '.'))) { status.put("animBonesParallel", "failed: loaded before premain"); animOn = false; }   // a field can only be added at first definition
-        for (Rewrites.R r : Rewrites.ALL) { boolean on = r.enabled(); status.put(r.key(), on ? "waiting" : "off"); any |= on; }
-        if (!(any || sw || animOn) || inst == null) return () -> {};
-        var woven = WovenJar.wrap(new FastTransform(), FastTransform::armsOn);
-        try { inst.addTransformer(woven, true); }
-        catch (Throwable t) { for (String[] k : TARGETS) if (Settings.flag(k[0])) status.put(k[0], "failed: " + t); if (sw) status.put("lightSwitchCheckMs", "failed: " + t); if (animOn) status.put("animBonesParallel", "failed: " + t); return () -> {}; }
-        return () -> finish(inst, loaded, woven);
+    static Runnable install(Instrumentation inst, Set<String> loaded) {
+        return install(Registrar.of(inst), loaded);
     }
 
-    private static void finish(java.lang.instrument.Instrumentation inst, Set<String> loaded, java.lang.instrument.ClassFileTransformer woven) {
-        predefine(loaded);   // before any retransform below
-        for (String[] k : TARGETS) {
-            String dotted = k[1].replace('/', '.');
-            if (!Settings.flag(k[0]) || !loaded.contains(dotted)) continue;
-            if (WovenJar.keep(k[1])) { WovenJar.arm(woven, k[1]); continue; }
-            try { inst.retransformClasses(Class.forName(dotted, false, ClassLoader.getSystemClassLoader())); }
-            catch (Throwable t) { status.put(k[0], "failed: loaded before premain"); }
+    static Runnable install(Registrar reg, Set<String> loaded) {
+        boolean any = false;
+        for (Rewrites.R r : Rewrites.ALL) {
+            boolean on = r.enabled();
+            if (on || !status.containsKey(r.key())) status.put(r.key(), on ? "waiting" : "off");
+            any |= on;
         }
+        if (!any || reg == null) return () -> {};
+        var woven = WovenJar.wrap(new FastTransform(), FastTransform::armsOn);
+        try { reg.addTransformer(woven, true); }
+        catch (Throwable t) {
+            for (Rewrites.R r : Rewrites.ALL) if (r.enabled()) status.put(r.key(), "failed: " + t);
+            return () -> {};
+        }
+        return () -> finish(reg, loaded, woven);
+    }
+
+    private static void finish(Registrar reg, Set<String> loaded, ClassFileTransformer woven) {
+        predefine(loaded);   // before any retransform below
+        Map<String, Class<?>> live = new HashMap<>();
+        try { for (Class<?> c : reg.allLoadedClasses()) live.put(c.getName(), c); } catch (Throwable ignored) {}
+        Set<String> retransformed = new java.util.HashSet<>();
         for (Rewrites.R r : Rewrites.ALL) {
             String dotted = r.cls().replace('/', '.');
-            if (!r.enabled() || !loaded.contains(dotted)) continue;
+            if (!r.enabled()) continue;
+            boolean alreadyLoaded = loaded.contains(dotted);
+            Class<?> liveCls = live.get(dotted);
+            // Also catch a body-only target defined between the initial loaded snapshot and addTransformer (C-195).
+            if (!alreadyLoaded && (r.addsFields() || liveCls == null || applied.contains(r.key() + "|" + r.cls()))) continue;
             if (WovenJar.keep(r.cls())) { WovenJar.arm(woven, r.cls()); continue; }
             if (r.addsFields()) { mark(r.key(), r.cls(), "failed: loaded before premain"); continue; }
-            try { inst.retransformClasses(Class.forName(dotted, false, ClassLoader.getSystemClassLoader())); }
-            catch (Throwable t) { rejected(r.key(), r.cls(), t); }
+            if (!retransformed.add(dotted)) continue;
+            try {
+                Class<?> c = liveCls != null ? liveCls : Class.forName(dotted, false, ClassLoader.getSystemClassLoader());
+                reg.retransform(c);
+            } catch (Throwable t) { rejected(r.key(), r.cls(), t); }
         }
     }
 
@@ -299,17 +333,6 @@ final class FastTransform implements ClassFileTransformer {
             && f.owner().asInternalName().equals(DEPTH + "$Results") && f.name().equalsString("depthStart") && f.type().equalsString("F");
     }
 
-    /** First definition: add the field. Retransform: only when the live class has it (the JVM rejects a schema change). */
-    static boolean addsSwitchField(Class<?> redefining) {
-        if (redefining == null) return true;
-        try { redefining.getDeclaredField("pzb$elec"); return true; } catch (NoSuchFieldException e) { return false; }
-    }
-
-    static boolean addsAnimField(Class<?> redefining) {
-        if (redefining == null) return true;
-        try { redefining.getDeclaredField("pzb$pending"); return true; } catch (NoSuchFieldException e) { return false; }
-    }
-
     static byte[] lightSwitch(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
         if (!m.thisClass().asInternalName().equals(SWITCH) || m.fields().stream().anyMatch(f -> f.fieldName().equalsString("pzb$elec"))) return null;
@@ -384,7 +407,85 @@ final class FastTransform implements ClassFileTransformer {
             if (e instanceof InvokeInstruction i && i.owner().asInternalName().equals("pzbutter/AnimBatch")) done[0] = true;
             cb.with(e);
         };
-        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> true, t));
+        byte[] out = classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> true, t));
         return sites[0] > 0 && !done[0] ? out : null;
+    }
+
+    /** wake: rewrites Thread.sleep(J)V in WorldStreamer.threadLoop to StreamWake.sleep and calls StreamWake.loopStart at entry. */
+    static byte[] wake(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(WORLD_STREAMER)) return null;
+        java.util.function.Predicate<MethodModel> pred = mm -> mm.methodName().equalsString("threadLoop") && mm.methodType().equalsString("()V");
+        if (m.methods().stream().noneMatch(pred)) return null;
+        ClassDesc sw = ClassDesc.of("pzbutter.StreamWake");
+        MethodTypeDesc sleep = MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_long);
+        MethodTypeDesc loop = MethodTypeDesc.of(ConstantDescs.CD_void);
+        CodeTransform ct = new CodeTransform() {
+            @Override public void atStart(CodeBuilder cb) { cb.invokestatic(sw, "loopStart", loop); }
+            @Override public void accept(CodeBuilder cb, CodeElement e) {
+                if (e instanceof InvokeInstruction inv && inv.opcode() == Opcode.INVOKESTATIC
+                        && inv.owner().asInternalName().equals("java/lang/Thread")
+                        && inv.name().stringValue().equals("sleep") && inv.type().stringValue().equals("(J)V")) {
+                    cb.invokestatic(sw, "sleep", sleep);
+                } else {
+                    cb.with(e);
+                }
+            }
+        };
+        return classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(pred, ct));
+    }
+
+    /** fileInflight: counts the two bipush 16 sites in FileSystemImpl.updateAsyncTransactions. */
+    static int fileInflightSites(MethodModel mm) {
+        int[] n = {0};
+        mm.code().ifPresent(c -> { for (var e : c)
+            if (e instanceof ConstantInstruction ci && ci.opcode() == Opcode.BIPUSH && ci.constantValue() instanceof Integer i && i == 16) n[0]++; });
+        return n[0];
+    }
+
+    /** fileInflight: rewrites the two bipush 16 in-flight limits in FileSystemImpl.updateAsyncTransactions to FileKnobs.inflight(). */
+    static byte[] fileInflight(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(FILE_SYSTEM)) return null;
+        java.util.function.Predicate<MethodModel> pred = mm -> mm.methodName().equalsString("updateAsyncTransactions") && mm.methodType().equalsString("()V");
+        var target = m.methods().stream().filter(pred).findFirst();
+        if (target.isEmpty() || fileInflightSites(target.get()) != 2) return null;
+        ClassDesc fk = ClassDesc.of("pzbutter.FileKnobs");
+        MethodTypeDesc inflight = MethodTypeDesc.of(ConstantDescs.CD_int);
+        CodeTransform ct = (cb, e) -> {
+            if (e instanceof ConstantInstruction ci && ci.opcode() == Opcode.BIPUSH && ci.constantValue() instanceof Integer i && i == 16)
+                cb.invokestatic(fk, "inflight", inflight);
+            else cb.with(e);
+        };
+        return classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(pred, ct));
+    }
+
+    /** texCompress: rewrites TextureID.generateHwId(Z)'s three GL11.glTexImage2D calls to TexCompress.texImage2D. */
+    static byte[] texCompress(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(TEXTURE_ID)) return null;
+        java.util.function.Predicate<MethodModel> pred = mm -> mm.methodName().equalsString("generateHwId") && mm.methodType().equalsString("(Z)V");
+        var target = m.methods().stream().filter(pred).findFirst();
+        if (target.isEmpty()) return null;
+        int[] sites = {0};
+        target.get().code().ifPresent(c -> { for (var e : c)
+            if (e instanceof InvokeInstruction inv && inv.opcode() == Opcode.INVOKESTATIC
+                    && inv.owner().asInternalName().equals("org/lwjgl/opengl/GL11")
+                    && inv.name().stringValue().equals("glTexImage2D")
+                    && inv.type().stringValue().equals("(IIIIIIIILjava/nio/ByteBuffer;)V")) sites[0]++; });
+        if (sites[0] != 3) return null;
+        ClassDesc tc = ClassDesc.of("pzbutter.TexCompress");
+        MethodTypeDesc desc = MethodTypeDesc.ofDescriptor("(IIIIIIIILjava/nio/ByteBuffer;)V");
+        CodeTransform ct = (cb, e) -> {
+            if (e instanceof InvokeInstruction inv && inv.opcode() == Opcode.INVOKESTATIC
+                    && inv.owner().asInternalName().equals("org/lwjgl/opengl/GL11")
+                    && inv.name().stringValue().equals("glTexImage2D")
+                    && inv.type().stringValue().equals("(IIIIIIIILjava/nio/ByteBuffer;)V")) {
+                cb.invokestatic(tc, "texImage2D", desc);
+            } else {
+                cb.with(e);
+            }
+        };
+        return classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(pred, ct));
     }
 }

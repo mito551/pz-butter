@@ -44,7 +44,7 @@ public final class FileKnobs {
             }
             guard.on = textureBufferMb > 0 || fileThreads > 0 || fileInflight > 0;
             if (guard.on) Log.say("filePipeline (world load only): buffer " + (textureBufferMb > 0 ? textureBufferMb + " MB" : "stock")
-                + ", in flight " + (fileInflight > 0 ? fileInflight + (FileTransform.transformState ? "" : " (rewrite off: " + FileTransform.transformReason + ")") : "stock")
+                + ", in flight " + (fileInflight > 0 ? fileInflight + (FastTransform.active("fileInflight") ? "" : " (rewrite off: " + FastTransform.reason("fileInflight") + ")") : "stock")
                 + ", pool " + (fileThreads > 0 ? fileThreads : "stock"));
         } catch (Throwable t) { guard.fail(t); textureBufferMb = 0; fileThreads = 0; fileInflight = 0; guard.on = false; }
     }

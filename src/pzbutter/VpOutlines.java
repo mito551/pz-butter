@@ -9,9 +9,9 @@ import java.lang.invoke.VarHandle;
  * candidate lies outside the frustum, and halve the outline target on weak GPUs. Render thread only.
  */
 public final class VpOutlines {
-    public static final AddonGate pruneGate = VpGates.gap("outlinePrune");
-    public static final AddonGate silhouetteGate = VpGates.gap("silhouetteSkip");
-    public static final AddonGate halfGate = VpGates.gap("outlineHalf");
+    public static final AddonGate pruneGate = Addons.vpGap("outlinePrune");
+    public static final AddonGate silhouetteGate = Addons.vpGap("silhouetteSkip");
+    public static final AddonGate halfGate = Addons.vpGap("outlineHalf");
 
     private static VarHandle valuesField, flagsField, countField, outlinedField, drawsField, plainVp, eyeX, eyeY, eyeZ;
     private static MethodHandle matrixGet;      // Matrix4f.get(float[]), column-major

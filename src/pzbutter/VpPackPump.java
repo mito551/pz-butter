@@ -12,7 +12,7 @@ import static java.lang.invoke.MethodType.methodType;
 /** G4: model pack loading. Wider worker pool, pumped in-flight queue, upload budget, pool ceiling. Held: -Dpzbutter.vp.packLoading=true. Thread: game (pump), render (upload meter). */
 public final class VpPackPump {
     private VpPackPump() {}
-    public static final AddonGate gate = VpGates.gap("packLoading");
+    public static final AddonGate gate = Addons.vpGap("packLoading");
 
     static final long WANTED_MS = 5000;
     private static final int[] WORKERS = {2, 3, 4, 6, 8};
@@ -136,9 +136,9 @@ public final class VpPackPump {
         if (m == null) return ret;
         try {
             m.count++;
-            VpFeed.Window w = VpFeed.window();
+            VpTiers.Feed.Window w = VpTiers.Feed.window();
             double fps = w == null || !(w.budgetMs() > 0) ? 60 : 1000.0 / w.budgetMs();
-            boolean stutter = VpFeed.stutter(w, VpFeed.lastHitchMs(), System.currentTimeMillis());
+            boolean stutter = VpTiers.Feed.stutter(w, VpTiers.Feed.lastHitchMs(), System.currentTimeMillis());
             if (m.count >= 2 && !m.over && (System.nanoTime() - m.startNs > uploadMs(fps, VpTiers.cpu(), stutter) * 1e6
                     || m.placed > uploadBytes(fps, stutter))) m.over = true;
             if (m.over && cached(data)) return 4L << 20;

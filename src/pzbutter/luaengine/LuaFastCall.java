@@ -1,6 +1,5 @@
 package pzbutter;
 
-import java.lang.reflect.Field;
 import java.util.IdentityHashMap;
 import java.util.Map;
 
@@ -31,7 +30,7 @@ public final class LuaFastCall {
         boolean none;
     }
 
-    private record Plan(KahluaConverterManager manager, Class<?> clazz, Class<?>[] types, boolean hasSelf, LuaPatches.Invoker inv,
+    private record Plan(KahluaConverterManager manager, Class<?> clazz, Class<?>[] types, boolean hasSelf, KahluaRuntime.Invoker inv,
                         java.util.function.Function<Object, Object>[] conv, boolean[] bool, LuaStubs.Stub stub) {}
 
     // ---- inline number conversion: only where the invoker's own manager is seen to answer the same ----
@@ -98,20 +97,14 @@ public final class LuaFastCall {
 
     static void reset() { states.clear(); }
 
-    private static Object field(Object o, String name) throws Exception {
-        Field f = LuaJavaInvoker.class.getDeclaredField(name);
-        f.setAccessible(true);
-        return f.get(o);
-    }
-
     /** Null when the invoker is not of the covered shape. */
     private static Plan planOf(LuaJavaInvoker inv) throws Exception {
-        Object caller = field(inv, "caller");
+        Object caller = KahluaRuntime.invokerCaller(inv);
         if (!(caller instanceof MethodCaller mc)) return null;
-        if ((Boolean) field(inv, "hasVarargs") || (Boolean) field(inv, "needsReturnValues")) return null;
-        LuaPatches.Invoker target = LuaPatches.invokerOf(mc);
-        KahluaConverterManager mgr = (KahluaConverterManager) field(inv, "manager");
-        Class<?>[] types = ((Class<?>[]) field(inv, "parameterTypes")).clone();
+        if (KahluaRuntime.invokerHasVarargs(inv) || KahluaRuntime.invokerNeedsReturnValues(inv)) return null;
+        KahluaRuntime.Invoker target = KahluaRuntime.invokerOf(mc);
+        KahluaConverterManager mgr = KahluaRuntime.invokerManager(inv);
+        Class<?>[] types = KahluaRuntime.invokerParameterTypes(inv).clone();
         @SuppressWarnings("unchecked") java.util.function.Function<Object, Object>[] conv = new java.util.function.Function[types.length];
         boolean[] bool = new boolean[types.length];
         if (inlineNumbers) for (int i = 0; i < types.length; i++) {
@@ -128,10 +121,10 @@ public final class LuaFastCall {
                 else if (t == int.class || t == long.class || t == float.class || t == double.class || t == short.class || t == byte.class) { rounding[i] = probeIdx(mgr, t); ok = rounding[i] >= 0; }
                 else { ok = conv[i] == null && !bool[i] && !(Number.class.isAssignableFrom(t) || t == Boolean.class || t == Character.class || t == char.class); rounding[i] = -1; }
             }
-            if (ok) stub = LuaStubs.build(LuaPatches.methodOf(mc), rounding);
+            if (ok) stub = LuaStubs.build(KahluaRuntime.methodOf(mc), rounding);
             if (stub != null) stubbed++;
         }
-        return new Plan(mgr, (Class<?>) field(inv, "clazz"), types, (Boolean) field(inv, "hasSelf"), target, conv, bool, stub);
+        return new Plan(mgr, KahluaRuntime.invokerClazz(inv), types, KahluaRuntime.invokerHasSelf(inv), target, conv, bool, stub);
     }
 
     /** The number of results of the call, or -1 when stock must run it. Never throws. */
@@ -156,7 +149,7 @@ public final class LuaFastCall {
         if (p.stub != null) {
             Object r;
             try { r = p.stub.call(p.hasSelf ? self : p.inv.owner, f, off); }   // FALL comes back before the method ran
-            catch (Throwable t) { LuaPatches.logCallerError(t); return 0; }
+            catch (Throwable t) { KahluaRuntime.logCallerError(t); return 0; }
             if (r == LuaStubs.FALL) return -1;
             return p.inv.hasRet ? f.push(p.manager.fromJavaToLua(r)) : 0;
         }
@@ -182,7 +175,7 @@ public final class LuaFastCall {
         try {
             r = p.inv.apply(recv, a);
         } catch (Throwable t) {
-            LuaPatches.logCallerError(t);
+            KahluaRuntime.logCallerError(t);
             return 0;
         }
         return p.inv.hasRet ? f.push(p.manager.fromJavaToLua(r)) : 0;

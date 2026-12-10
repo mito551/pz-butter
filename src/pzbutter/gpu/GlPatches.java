@@ -86,9 +86,11 @@ public final class GlPatches {
     }
 
     @Patch(className = "org.lwjgl.opengl.GL13", methodName = "glActiveTexture", strictMatch = true)
+    @Uses({"glCounters", "gpu"})
     public static class ActiveTexture {
         @Patch.OnEnter
         public static void enter(@Patch.Argument(0) int a0) {
+            GlShadow.tcActive(a0);
             if (GlCounts.guard.on) GlPatches.onActiveTexture(a0);
         }
     }
@@ -310,9 +312,11 @@ public final class GlPatches {
     }
 
     @Patch(className = "org.lwjgl.opengl.GL11", methodName = "glBindTexture", strictMatch = true)
+    @Uses({"glCounters", "gpu"})
     public static class BindTexture {
         @Patch.OnEnter
         public static void enter(@Patch.Argument(0) int a0, @Patch.Argument(1) int a1) {
+            if (GlShadow.tcGuard.on) GlShadow.tcBind(a0, a1);
             if (GlCounts.guard.on) GlPatches.onBindTexture(a0, a1);
         }
     }
@@ -326,18 +330,30 @@ public final class GlPatches {
     }
 
     @Patch(className = "org.lwjgl.opengl.GL30", methodName = "glBindFramebuffer", strictMatch = true)
+    @Uses({"glCounters", "bakes", "bakeNoSyncCheck", "gpuStats"})
     public static class BindFramebuffer {
         @Patch.OnEnter
         public static void enter(@Patch.Argument(0) int a0, @Patch.Argument(1) int a1) {
             if (GlCounts.guard.on) GlPatches.onBindFramebuffer(a0, a1);
         }
+
+        @Patch.OnExit(suppress = Throwable.class)
+        public static void exit(@Patch.Argument(0) int a0, @Patch.Argument(1) int a1) {
+            if (NoSync.stateGuard.on && NoSync.guard.on) NoSync.onBindFramebuffer(a0, a1);
+        }
     }
 
     @Patch(className = "org.lwjgl.opengl.GL11", methodName = "glViewport", strictMatch = true)
+    @Uses({"glCounters", "bakes", "bakeNoSyncCheck", "gpuStats"})
     public static class Viewport {
         @Patch.OnEnter
         public static void enter(@Patch.Argument(0) int a0, @Patch.Argument(1) int a1, @Patch.Argument(2) int a2, @Patch.Argument(3) int a3) {
             if (GlCounts.guard.on) GlPatches.onViewport(a0, a1, a2, a3);
+        }
+
+        @Patch.OnExit(suppress = Throwable.class)
+        public static void exit(@Patch.Argument(0) int a0, @Patch.Argument(1) int a1, @Patch.Argument(2) int a2, @Patch.Argument(3) int a3) {
+            if (NoSync.stateGuard.on && NoSync.guard.on) NoSync.onViewport(a0, a1, a2, a3);
         }
     }
 
@@ -373,11 +389,28 @@ public final class GlPatches {
         }
     }
 
+    @Patch(className = "org.lwjgl.opengl.GL20", methodName = "glUseProgram", strictMatch = true)
+    @Uses({"glCounters", "gpu", "bakes", "bakeNoSyncCheck", "gpuStats"})
+    public static class UseProgram {
+        @Patch.OnEnter
+        public static void enter(@Patch.Argument(0) int a0) {
+            if (GlShadow.ucGuard.on) GlShadow.ucUse();
+        }
+
+        @Patch.OnExit(suppress = Throwable.class)
+        public static void exit(@Patch.Argument(0) int a0) {
+            if (GlCounts.guard.on) { GlCounts.C[GlCounts.PROGRAM]++; GlPatches.onProgram(a0); }
+            if (NoSync.guard.on) NoSync.onUseProgram(a0);
+        }
+    }
+
     @Patch(className = "org.lwjgl.opengl.GL20", methodName = "glLinkProgram", strictMatch = true)
+    @Uses({"glCounters", "bakes", "bakeNoSyncCheck", "gpuStats"})
     public static class LinkProgram {
         @Patch.OnExit(suppress = Throwable.class)
         public static void exit(@Patch.Argument(0) int a0) {
             if (GlCounts.guard.on) GlPatches.onInvalidate();
+            if (NoSync.guard.on) NoSync.onProgramGone(a0);
         }
     }
 

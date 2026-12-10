@@ -6,7 +6,7 @@ import java.lang.invoke.MethodType;
 
 /** G2: release Viewpoint's idle 2D chunk framebuffers after a wait by VRAM tier, or at once under VRAM pressure. */
 public final class VpFboRelease {
-    static final AddonGate gate = VpGates.gap("fboRelease");
+    static final AddonGate gate = Addons.vpGap("fboRelease");
 
     private static MethodHandle release;
 
@@ -23,7 +23,7 @@ public final class VpFboRelease {
     public static int onUpdate(boolean in3d, int ret) {
         if (!gate.on) return ret;
         try {
-            if (stay.step(in3d, ret, System.currentTimeMillis(), VpTiers.vram(), VpVram.pressure(System.currentTimeMillis()))) {
+            if (stay.step(in3d, ret, System.currentTimeMillis(), VpTiers.vram(), VpTiers.Vram.pressure(System.currentTimeMillis()))) {
                 bind();
                 release.invokeExact();
                 return 0;

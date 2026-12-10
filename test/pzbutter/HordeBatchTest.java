@@ -49,7 +49,7 @@ final class HordeBatchTest {
         assert !AtlasBatch.skip(q1) : "not marked: the stock tail runs";
         AtlasBatch.SKIP_FOR_TEST.add(q2);
         AtlasBatch.begin(q2);   // an early return of q2: the mark is gone with it
-        assert !AtlasBatch.begin(new Object()) || true;
+        assert !AtlasBatch.begin(new Object()) : "early return owes no tail";
         assert !AtlasBatch.SKIP_FOR_TEST.contains(q2) : "no stale mark on a drawer that returned early";
         AtlasBatch.reset();
         AtlasBatch.SKIP_FOR_TEST.add(q1);

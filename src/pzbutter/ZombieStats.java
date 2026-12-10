@@ -19,7 +19,8 @@ final class ZombieStats {
     /** Where the line goes (tests replace it). */
     static Consumer<String> out = System.out::println;
 
-    private static final int CULLS = 0, GRANTS = 1, CAPPED = 2, DEFERRED = 3, SORTS = 4, MISSES = 5, SWAPS = 6, REBUILDS = 7, KEPT = 8, N = 9;
+    private static final int CULLS = 0, GRANTS = 1, CAPPED = 2, DEFERRED = 3, SORTS = 4, MISSES = 5, SWAPS = 6, REBUILDS = 7, KEPT = 8,
+        ZOMBIE_N = 9, ANIM_SKIPPED = 9, ANIM_REBUILT = 10, ANIM_ASKED = 11, N = 12;
 
     private static long[] last = new long[N];
     private static final Window minute = new Window(MINUTE_NS);
@@ -43,6 +44,9 @@ final class ZombieStats {
         s[SWAPS] = ZombiePatches.losSwaps;
         s[REBUILDS] = SpottedStack.rebuilds;
         s[KEPT] = FacingFix.kept;
+        s[ANIM_SKIPPED] = AnimSkip.skipped;
+        s[ANIM_REBUILT] = AnimSkip.rebuilt;
+        s[ANIM_ASKED] = AnimSkip.asked;
         return s;
     }
 
@@ -63,18 +67,15 @@ final class ZombieStats {
         boolean any = false;
         for (int i = 0; i < N; i++) {
             d[i] = Math.max(0, cur[i] - last[i]);
-            any |= d[i] != 0;
+            if (i < ZOMBIE_N) any |= d[i] != 0;
         }
         last = cur;
         if (any) out.accept(line(d));
-        long animSkipped = AnimSkip.skipped;
-        long animTotal = animSkipped + AnimSkip.rebuilt;
+        long animSkipped = d[ANIM_SKIPPED];
+        long animTotal = animSkipped + d[ANIM_REBUILT];
         if (animTotal > 0 || AnimSkip.distGuard.on || AnimSkip.offGuard.on) {
             out.accept(String.format(java.util.Locale.ROOT, Log.PREFIX + "anim skip: %d of %d zombie matrix updates skipped, %d updates asked",
-                animSkipped, animTotal, AnimSkip.asked));
-            AnimSkip.skipped = 0;
-            AnimSkip.rebuilt = 0;
-            AnimSkip.asked = 0;
+                animSkipped, animTotal, d[ANIM_ASKED]));
         }
     }
 

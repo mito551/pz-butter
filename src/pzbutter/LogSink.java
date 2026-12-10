@@ -46,6 +46,15 @@ final class LogSink implements Closeable {
         }
     }
 
+    /** Sends each report line to console and, when frameLog is on, appends a timestamped block to file. */
+    static void emitReport(java.util.List<String> lines, File file, long epochMs, java.util.function.Consumer<String> console, Guard guard) {
+        for (String l : lines) console.accept(l);
+        if (Settings.frameLog && file != null) {
+            try { append(file, block("# " + epochMs, lines)); }
+            catch (Throwable t) { if (guard != null) guard.fail(t); }
+        }
+    }
+
     private FileChannel open() throws IOException {
         return FileChannel.open(file.toPath(), StandardOpenOption.CREATE, StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING);
     }

@@ -1,4 +1,4 @@
-local ORIG = (os.getenv("PZ_WORKSHOP") or "/home/mitori/.local/share/Steam/steamapps/workshop/content/108600")
+local ORIG = (os.getenv("PZ_WORKSHOP") or ((os.getenv("HOME") or "") .. "/.steam/steam/steamapps/workshop/content/108600"))
     .. "/3819012597/mods/XensEnhancedGUI/42/media/lua/client/XEG/XEG_Hud.lua"
 local OVER = "mod/PZButter_XensEnhancedGUI/42/media/lua/client/XEG/XEG_Hud.lua"
 

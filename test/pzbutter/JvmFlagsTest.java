@@ -78,7 +78,8 @@ final class JvmFlagsTest {
         assert out.contains("-XX:G1MixedGCCountTarget=24") && out.contains("-XX:MaxGCPauseMillis=5") : out;
         assert out.indexOf("G1MixedGCCountTarget") < out.lastIndexOf("-Dpzbutter.gctune") : out;
         assert JvmJson.apply(out, g1(true, 0, f -> true)).equals(out) : "stable on the second launch";
-        assert !JvmJson.apply(ZGC, g1(true, 0, f -> false)).contains("UnlockExperimental") || true;
+        String expOnly = JvmJson.apply(ZGC, g1(true, 0, f -> false));
+        assert expOnly.contains("UnlockExperimentalVMOptions") && !expOnly.contains("G1HeapWastePercent") : expOnly;
     }
 
     static void gcPlayerFlagKept() {

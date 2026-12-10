@@ -282,7 +282,7 @@ public final class StreamPatches {
             long sl = StreamWake.sleeps, w = StreamWake.woken;
             StreamWake.sleeps = 0;
             StreamWake.woken = 0;
-            Log.say("wake: " + sl + " streamer sleeps, " + w + " ended early by a queued job" + (StreamWake.transformState ? "" : " (transform off: " + StreamWake.transformReason + ")"));
+            Log.say("wake: " + sl + " streamer sleeps, " + w + " ended early by a queued job" + (StreamWake.transformActive() ? "" : " (transform off: " + StreamWake.transformReason() + ")"));
         }
     }
 }

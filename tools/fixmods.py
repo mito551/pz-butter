@@ -17,6 +17,9 @@ import os
 import re
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import modinfo
+
 MULTI_TARGET = {"PZButter_Mods"}
 NOT_TARGETS = {"ZombieBuddy", "PZButter"}
 GUARD = re.compile(r"^\s*if\s+not\s+\(?\s*PZButter\b.*\breturn\b", re.M)
@@ -59,18 +62,8 @@ OVERRIDES = {
 }
 
 
-def _ids(value):
-    return [v.strip().lstrip("\\").strip() for v in value.split(",") if v.strip().lstrip("\\").strip()]
-
-
-def read_info(path):
-    info = {}
-    with open(path, encoding="utf-8", errors="replace") as f:
-        for line in f:
-            key, sep, value = line.strip().partition("=")
-            if sep:
-                info[key.strip()] = value.strip()
-    return info
+_ids = modinfo.split_ids
+read_info = modinfo.read_info
 
 
 def installed_target_files(install_root, target, rel):

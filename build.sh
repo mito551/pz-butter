@@ -37,6 +37,8 @@ TEST_JAVA=("$JDK/bin/java" -Duser.home="$TEST_HOME" -Djava.io.tmpdir="$TEST_TMP"
 # every hook woven by the real ZombieBuddy onto the game jar (own JVM: it rewrites loaded game classes)
 "${TEST_JAVA[@]}" -ea -Djdk.attach.allowAttachSelf=true -XX:+EnableDynamicAgentLoading -cp "$B/test-classes:$CP" pzbutter.WeaveCheck
 "$HERE"/tools/test_lua.sh
+python3 -m unittest discover -s "$HERE/tools" -p 'test_*.py'
+[[ -d "${PZ_GAME%/common/*}/workshop/content/108600/3809306528" ]] && "$HERE"/tools/addon_weave.sh
 "${TEST_JAVA[@]}" -cp "$B/test-classes:$CP" pzbutter.Dump targets > "$B/targets.tsv"
 python3 "$HERE/tools/check_arm.py"
 python3 "$HERE/tools/doc_row.py" --check || { echo "SETTINGS.md is out of date: run python3 tools/doc_row.py" >&2; exit 1; }
@@ -68,8 +70,6 @@ else
     echo "unsigned (no $ZBS_KEY or SteamID): ZombieBuddy will not preload any JAR in this build"
 fi
 echo "built $B/PZButter.jar"
-
-[[ -n "${PZ_JRE:-}" ]] && "$HERE/harness/preload-check.sh"
 
 if [[ "${1:-}" == "--install" ]]; then
     DEST="$HOME/Zomboid/mods/PZButter"

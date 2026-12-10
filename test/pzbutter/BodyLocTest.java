@@ -45,22 +45,22 @@ public final class BodyLocTest {
         Item plainItem = probe("Plain"); plainItem.clothingItem = null; plainItem.setBodyLocation(belt);
         List<Object> items = new ArrayList<>(List.of(beltItem, equipItem, backItem, plainItem));
 
-        se.krka.kahlua.vm.KahluaTable t = LuaPatches.getAllItemsForBodyLocationOnce("BELT", items);
+        se.krka.kahlua.vm.KahluaTable t = KahluaRuntime.getAllItemsForBodyLocationOnce("BELT", items);
         check("BELT picks body match", "PZButter.BeltOn".equals(t.rawget(1)));
         check("BELT picks equip match", "PZButter.BeltEquip".equals(t.rawget(2)));
         check("BELT count", t.len() == 2);
-        se.krka.kahlua.vm.KahluaTable b = LuaPatches.getAllItemsForBodyLocationOnce("BACK", items);
+        se.krka.kahlua.vm.KahluaTable b = KahluaRuntime.getAllItemsForBodyLocationOnce("BACK", items);
         check("BACK picks only its item", b.len() == 1 && "PZButter.BackOn".equals(b.rawget(1)));
-        se.krka.kahlua.vm.KahluaTable again = LuaPatches.getAllItemsForBodyLocationOnce("BELT", items);
+        se.krka.kahlua.vm.KahluaTable again = KahluaRuntime.getAllItemsForBodyLocationOnce("BELT", items);
         check("call again fresh table same contents", again != t && again.len() == t.len()
             && "PZButter.BeltOn".equals(again.rawget(1)) && "PZButter.BeltEquip".equals(again.rawget(2)));
-        check("null loc empty fresh", LuaPatches.getAllItemsForBodyLocationOnce(null, items).isEmpty());
-        check("blank loc empty", LuaPatches.getAllItemsForBodyLocationOnce("   ", items).isEmpty());
+        check("null loc empty fresh", KahluaRuntime.getAllItemsForBodyLocationOnce(null, items).isEmpty());
+        check("blank loc empty", KahluaRuntime.getAllItemsForBodyLocationOnce("   ", items).isEmpty());
 
         // resolved null identity: with no registry hit, an item whose own body location is null matches.
         Item nullLoc = probe("NullLoc"); nullLoc.clothingItem = "yes"; nullLoc.setBodyLocation(null);
         items.add(nullLoc);
-        se.krka.kahlua.vm.KahluaTable bogus = LuaPatches.getAllItemsForBodyLocationOnce("PZButterNoLocation404", items);
+        se.krka.kahlua.vm.KahluaTable bogus = KahluaRuntime.getAllItemsForBodyLocationOnce("PZButterNoLocation404", items);
         check("resolved-null identity matches null-location and null-equip items", bogus.len() == 4
             && "PZButter.BeltOn".equals(bogus.rawget(1)) && "PZButter.BeltEquip".equals(bogus.rawget(2))
             && "PZButter.BackOn".equals(bogus.rawget(3)) && "PZButter.NullLoc".equals(bogus.rawget(4)));

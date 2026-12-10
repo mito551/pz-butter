@@ -75,7 +75,7 @@ final class VhWeaveTest {
         Prog p = new Prog();
         Object draws = new Object();
         for (int i = 0; i < 2100; i++) u.invokeExact((Object) p, draws, i & 15);
-        assert VhDrawGate.check.proven() && VhDrawGate.gate.on : "proven on unchanged uniforms";
+        assert VhState.DrawGate.check.proven() && VhState.DrawGate.gate.on : "proven on unchanged uniforms";
         int before = p.hasCalls;
         for (int i = 0; i < 100; i++) u.invokeExact((Object) p, draws, i & 15);
         assert p.hasCalls == before : "repeated zero draws skipped: " + (p.hasCalls - before);
@@ -127,16 +127,16 @@ final class VhWeaveTest {
         Class<?> sv = Class.forName("wt.immersive.StructuralVehicles");
         var adv = sv.getDeclaredMethod("advance", double.class);
         adv.setAccessible(true);
-        assert VhOccupiedSleep.scanning == null;
-        VhOccupiedSleep.gate.on = true;
-        try { adv.invoke(null, 0.016); } finally { VhOccupiedSleep.gate.on = false; }
-        assert VhOccupiedSleep.scanning == null : "closed after advance (at wake or on exit)";
+        assert VhState.OccupiedSleep.scanning == null;
+        VhState.OccupiedSleep.gate.on = true;
+        try { adv.invoke(null, 0.016); } finally { VhState.OccupiedSleep.gate.on = false; }
+        assert VhState.OccupiedSleep.scanning == null : "closed after advance (at wake or on exit)";
         Class<?> st = Class.forName("wt.immersive.StructuralTowing");
         var wake = st.getDeclaredMethod("wake", Class.forName("[Lwt.immersive.StructuralVehicles$Rig;"), boolean[].class);
         wake.setAccessible(true);
-        VhOccupiedSleep.scanning = Thread.currentThread();
+        VhState.OccupiedSleep.scanning = Thread.currentThread();
         wake.invoke(null, java.lang.reflect.Array.newInstance(Class.forName("wt.immersive.StructuralVehicles$Rig"), 0), new boolean[0]);
-        assert VhOccupiedSleep.scanning == null : "closed at wake";
+        assert VhState.OccupiedSleep.scanning == null : "closed at wake";
     }
 
     public static class NotACar { public Object getDriver() { return "driver"; } }
@@ -144,10 +144,10 @@ final class VhWeaveTest {
     /** Inside the window, a getDriver read on anything that is not an engine-off BaseVehicle is untouched. */
     static void sleepLeavesOtherCars() throws Throwable {
         var call = Class.forName("wt.immersive.Access").getMethod("call", Object.class, String.class);
-        VhOccupiedSleep.gate.on = true;
-        VhOccupiedSleep.scanning = Thread.currentThread();
+        VhState.OccupiedSleep.gate.on = true;
+        VhState.OccupiedSleep.scanning = Thread.currentThread();
         try { assert "driver".equals(call.invoke(null, new NotACar(), "getDriver")); }
-        finally { VhOccupiedSleep.scanning = null; VhOccupiedSleep.gate.on = false; }
+        finally { VhState.OccupiedSleep.scanning = null; VhState.OccupiedSleep.gate.on = false; }
     }
 
     /**
@@ -166,10 +166,10 @@ final class VhWeaveTest {
         java.lang.reflect.Field uf = Class.forName("sun.misc.Unsafe").getDeclaredField("theUnsafe");
         uf.setAccessible(true);
         Object near = uf.getType().getMethod("allocateInstance", Class.class).invoke(uf.get(null), ec);
-        VhDoorFilter.gate.on = true;
+        VhState.DoorFilter.gate.on = true;
         try {
             long g0 = (long) gen.invoke(null);
-            VhDoorFilter.it.event(false);
+            VhState.DoorFilter.it.event(false);
             bump.invoke(null);
             assert (long) gen.invoke(null) == g0 : "a far door does not move what the vehicle mod reads";
             dirty.invoke(null, near);
@@ -177,7 +177,7 @@ final class VhWeaveTest {
             assert g1 == g0 + 1 : "a door with no square moves it: " + g0 + " -> " + g1;
             bump.invoke(null);
             assert (long) gen.invoke(null) == g1 + 1 : "a bump with no door seen moves it";
-        } finally { VhDoorFilter.gate.on = false; }
+        } finally { VhState.DoorFilter.gate.on = false; }
     }
 
     /** A Prog whose has() lets a binding appear mid-call, as the main thread's capture could between C1's check and the body's own lookup. */

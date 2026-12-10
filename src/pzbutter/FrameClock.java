@@ -18,7 +18,7 @@ public final class FrameClock {
 
     static long logLimit = 50L << 20;
     static LogSink log;   // nullable; close() declares IOException
-    private static long attrMinute = Long.MIN_VALUE;
+    private static final Window attrWindow = new Window(60_000L);
 
     private static final ThreadMXBean MX = mx();
     private static final boolean CPU = MX != null && MX.isCurrentThreadCpuTimeSupported() && MX.isThreadCpuTimeEnabled();
@@ -83,7 +83,7 @@ public final class FrameClock {
                 long now = System.currentTimeMillis();
                 s.begin(now).num(frameNo).ms(intervalNs).ms(stepNs).ms(cpuNs).end(now);
             }
-            GpuOverTarget.tick();
+            GpuTimer.tickOverTarget();
         } catch (Throwable t) { guard.fail(t); }
         try {   // telemetry has its own guard: its faults must not switch the frame clock off
             FrameWindow.add(intervalNs);
@@ -104,9 +104,7 @@ public final class FrameClock {
             long now = System.currentTimeMillis();
             SpikeContext.onFrame(now, frameNo, ns / 1e6);
             if (!Spans.guard.on) return;
-            long minute = now / 60_000L;
-            if (minute != attrMinute) {
-                attrMinute = minute;
+            if (attrWindow.due(now) != Window.NOT_DUE) {
                 for (String line : SpikeAttribution.minuteLines()) {
                     Log.say(line);
                     if (Settings.frameLog) {

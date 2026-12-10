@@ -131,46 +131,8 @@ final class ModJars {
         }
     }
 
-    @SuppressWarnings("unchecked")
-    static List<State> zbStates() throws Exception {
-        Class<?> loader = Class.forName("me.zed_0xff.zombie_buddy.Loader", false, ClassLoader.getSystemClassLoader());
-        var m = loader.getDeclaredMethod("getActiveJavaMods");
-        m.setAccessible(true);
-        int preload = Class.forName("me.zed_0xff.zombie_buddy.ModFlags", false, loader.getClassLoader()).getField("MF_PRELOAD").getInt(null);
-        List<State> out = new ArrayList<>();
-        for (Object s : (List<Object>) m.invoke(null)) {
-            Class<?> c = s.getClass();
-            Object flags = accessor(c, "flags").invoke(s);
-            boolean pre = flags != null && (((Number) accessor(flags.getClass(), "value").invoke(flags)).intValue() & preload) != 0;
-            out.add(new State((String) accessor(c, "id").invoke(s), (Path) accessor(c, "jarPath").invoke(s),
-                (String) accessor(c, "sha256").invoke(s), (Boolean) accessor(c, "decision").invoke(s), pre));
-        }
-        return out;
-    }
+    static List<State> zbStates() throws Exception { return ZbAccess.activeJavaMods(); }
 
     /** ZombieBuddy's approval store, read as it is now: (mod id, jar hash) approved. Unreadable: nothing approved. */
-    static BiPredicate<String, String> zbApprovals() {
-        try {
-            Class<?> store = Class.forName("me.zed_0xff.zombie_buddy.ModApprovalsStore", false, ClassLoader.getSystemClassLoader());
-            var load = store.getDeclaredMethod("load");
-            load.setAccessible(true);
-            Object data = load.invoke(null);
-            List<?> mods = (List<?>) data.getClass().getField("mods").get(data);
-            Set<String> yes = new java.util.HashSet<>();
-            for (Object e : mods) {
-                Class<?> c = e.getClass();
-                if (c.getField("decision").getBoolean(e)) yes.add(c.getField("id").get(e) + "\t" + c.getField("jarHash").get(e));
-            }
-            return (id, hash) -> yes.contains(id + "\t" + hash);
-        } catch (Throwable t) {
-            Log.say("wovenJarMods: ZombieBuddy's approvals cannot be read, no mod jar is kept: " + t);
-            return (id, hash) -> false;
-        }
-    }
-
-    private static java.lang.reflect.Method accessor(Class<?> c, String name) throws NoSuchMethodException {
-        var m = c.getDeclaredMethod(name);
-        m.setAccessible(true);
-        return m;
-    }
+    static BiPredicate<String, String> zbApprovals() { return ZbAccess.modApprovals(); }
 }

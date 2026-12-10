@@ -17,8 +17,8 @@ import java.lang.invoke.VarHandle;
 public final class VpCharacters {
     private VpCharacters() {}
 
-    public static final AddonGate poseGate = AddonGate.held(VpGateConfig.CFG, "poseThin");
-    public static final AddonGate cullGate = AddonGate.held(VpGateConfig.CFG, "speedCull");
+    public static final AddonGate poseGate = AddonGate.held(Addons.VP, "poseThin");
+    public static final AddonGate cullGate = AddonGate.held(Addons.VP, "speedCull");
 
     static final float THIN_TILES = 26, THROTTLE_TILES = 20, FAR_EXTRA = 16, CULL_FLOOR = 55;
     private static final float[] THROTTLE_MULT = {1f, 0.82f, 0.68f};

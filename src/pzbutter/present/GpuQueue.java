@@ -87,19 +87,19 @@ final class GpuQueue {
     private static void waitServingInput(int s) {
         long sync = fences[s];
         if (sync == 0) return;
-        boolean latch = InputLatch.guard.on && InputLatch.latch;
+        boolean latch = FramePacer.inputGuard.on && FramePacer.latch;
         try {
-            if (latch) InputLatch.renderIdle(true);
+            if (latch) FramePacer.renderIdle(true);
             int[] flush = {GL32.GL_SYNC_FLUSH_COMMANDS_BIT};   // only the first slice has to flush
             sliceWait(ns -> {
                 int r = GL32.glClientWaitSync(sync, flush[0], ns);
                 flush[0] = 0;
                 return r != GL32.GL_TIMEOUT_EXPIRED;
             }, SLICE_NS, WAIT_NS, System::nanoTime, () -> {
-                if (latch && InputLatch.pending()) DeliveryPatches.serveInputRequest();
+                if (latch && FramePacer.pending()) DeliveryPatches.serveInputRequest();
             });
         } finally {
-            if (latch) InputLatch.renderIdle(false);
+            if (latch) FramePacer.renderIdle(false);
         }
         GL32.glDeleteSync(sync);
         fences[s] = 0;

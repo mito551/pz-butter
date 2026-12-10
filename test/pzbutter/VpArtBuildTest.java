@@ -2,7 +2,7 @@ package pzbutter;
 
 final class VpArtBuildTest {
   static void run() {
-        VpGateConfig.CFG.resetForTest();
+        Addons.VP.resetForTest();
     // halve: transparent texels do not tint
     VpArtBuild.Rgba two = new VpArtBuild.Rgba(2, 2, new byte[]{
         (byte) 255, 0, 0, (byte) 255,   // red, opaque

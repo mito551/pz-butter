@@ -16,7 +16,7 @@ ItemTag = { KEY_RING = "KEY_RING" }
 ItemType = { KEY_RING = "KEY_RING" }
 ISHotwireVehicle = { complete = function(self) end }   -- wrapped at WKT_Hotwire load
 local WORKSHOP = os.getenv("PZ_WORKSHOP")
-    or "/home/mitori/.local/share/Steam/steamapps/workshop/content/108600"
+    or ((os.getenv("HOME") or "") .. "/.steam/steam/steamapps/workshop/content/108600")
 local WKTDIR = WORKSHOP .. "/3784348098/mods/WhoseKeyIsThis/42/media/lua"
 dofile(WKTDIR .. "/shared/WKT_Shared.lua")
 dofile(WKTDIR .. "/client/WKT_Hotwire.lua")

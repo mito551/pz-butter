@@ -11,6 +11,9 @@ import os
 import re
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import modinfo
+
 KEYWORDS = {
     'and', 'break', 'do', 'else', 'elseif', 'end', 'false', 'for', 'function', 'if', 'in', 'local',
     'nil', 'not', 'or', 'repeat', 'return', 'then', 'true', 'until', 'while',
@@ -407,27 +410,16 @@ def resolve_mod(ident, workshop, local):
 
 def _info_id(path):
     try:
-        with open(path, encoding='utf-8', errors='replace') as f:
-            for line in f:
-                if line.strip().lower().startswith('id='):
-                    return line.split('=', 1)[1].strip()
+        info = modinfo.read_info(path, first_wins=True)
     except OSError:
-        pass
+        return None
+    for k, v in info.items():
+        if k.lower() == 'id':
+            return v
     return None
 
 
-def active_ids(path):
-    """The mod ids of a default.txt-style list file."""
-    ids = []
-    try:
-        with open(path, encoding='utf-8', errors='replace') as f:
-            for line in f:
-                m = re.match(r'\s*mod\s*=\s*([^,]+)', line)
-                if m:
-                    ids.append(m.group(1).strip())
-    except OSError:
-        pass
-    return ids
+active_ids = modinfo.active_ids
 
 
 CREDIT_ID = re.compile(r'\b\d{9,11}\b')

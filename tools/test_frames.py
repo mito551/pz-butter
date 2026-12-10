@@ -24,10 +24,20 @@ class TestFrames(unittest.TestCase):
 
     def test_profile_percentiles(self):
         p = frames.profile(INTERVALS, 60)
+        self.assertEqual(
+            set(p.keys()),
+            {"count", "mean", "p50", "p99", "p99.9", "over_2x_cap", "one_pct_low_fps"},
+        )
         self.assertAlmostEqual(p["p50"], 16.0, places=3)
         self.assertAlmostEqual(p["p99"], 16.0, places=3)  # nearest rank
         self.assertEqual(p["over_2x_cap"], 1)
         self.assertAlmostEqual(p["one_pct_low_fps"], 10.0, places=3)
+
+    def test_window_errors_raise_value_error(self):
+        with self.assertRaises(ValueError):
+            frames.window_bounds(frames.read_marks([]), "scene")
+        with self.assertRaises(ValueError):
+            frames.manual_window(frames.read_marks(["mark w1.start 1000"]))
 
     def test_window_incomplete(self):
         marks = frames.read_marks(["mark scene.start 1000"])

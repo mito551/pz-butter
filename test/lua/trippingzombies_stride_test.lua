@@ -5,7 +5,7 @@ dofile("test/lua/stubs.lua")
 -- one fixed-seed ZombRand; the (zombie, tick, kind) trip sequences must be identical, the bump path
 -- must block while the cooldown runs and open again after, and getModData must leave the per-tick
 -- path (only scan-schedule ticks may read it).
-local WORKSHOP = "/home/mitori/.local/share/Steam/steamapps/workshop/content/108600"
+local WORKSHOP = os.getenv("PZ_WORKSHOP") or ((os.getenv("HOME") or "") .. "/.steam/steam/steamapps/workshop/content/108600")
 local ORIG = WORKSHOP .. "/3746603021/mods/TrippingZombies/42/media/lua/server/TrippingZombies/TrippingZombies.lua"
 local MINE = "mod/PZButter_TrippingZombies/42/media/lua/server/TrippingZombies/TrippingZombies.lua"
 

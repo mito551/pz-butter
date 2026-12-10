@@ -200,7 +200,7 @@ public final class JoinSteps {
             if (q >= BACKLOG_ALL) { deferring = false; lastFrameNs = 0; finishAll(); return count; }   // a world load or a teleport: stock speed
             long now = clock.getAsLong();
             if (!FrameClock.on || FrameClock.frameNo != lastFrameNo || lastFrameNs == 0) {   // split screen calls once per player: one sample a frame
-                if (lastFrameNs != 0 && now - lastFrameNs < 250_000_000L) frameNs = frameNs == 0 ? now - lastFrameNs : Reflex.ewma(frameNs, now - lastFrameNs);
+                if (lastFrameNs != 0 && now - lastFrameNs < 250_000_000L) frameNs = frameNs == 0 ? now - lastFrameNs : FramePacer.ewma(frameNs, now - lastFrameNs);
                 lastFrameNs = now;
                 lastFrameNo = FrameClock.frameNo;
             }
@@ -240,7 +240,7 @@ public final class JoinSteps {
         if (p.active) {   // the method ran to its end (or threw): the chunk is joined
             if (runChunk == c) { long ran = clock.getAsLong() - runStartNs; p.spentNs += ran; p.phase[phaseOf(p.state)] += ran; }
             learnPhases(p);
-            chunkNs = chunkNs == 0 ? p.spentNs : Reflex.ewma(chunkNs, p.spentNs);
+            chunkNs = chunkNs == 0 ? p.spentNs : FramePacer.ewma(chunkNs, p.spentNs);
             parked.remove(c);
             order.remove(c);
             setLoaded.accept(c, true);
@@ -250,7 +250,7 @@ public final class JoinSteps {
     static int phaseOf(int state) { return Math.max(0, Math.min(PHASES - 1, state)); }
 
     private static void learnPhases(Parked p) {
-        for (int k = 0; k < PHASES; k++) if (p.phase[k] > 0) phaseNs[k] = phaseNs[k] == 0 ? p.phase[k] : Reflex.ewma(phaseNs[k], p.phase[k]);
+        for (int k = 0; k < PHASES; k++) if (p.phase[k] > 0) phaseNs[k] = phaseNs[k] == 0 ? p.phase[k] : FramePacer.ewma(phaseNs[k], p.phase[k]);
     }
 
     /** What a chunk parked at p.state still has to do: the rest of its current phase and every later phase, from the learned costs. */

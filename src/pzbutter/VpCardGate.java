@@ -20,7 +20,7 @@ import zombie.iso.objects.IsoDeadBody;
 public final class VpCardGate {
     private VpCardGate() {}
 
-    public static final AddonGate gate = AddonGate.held(VpGateConfig.CFG, "vpCards");
+    public static final AddonGate gate = AddonGate.held(Addons.VP, "vpCards");
 
     public static boolean enabled() { return gate.on; }
 

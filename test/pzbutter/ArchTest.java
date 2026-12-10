@@ -164,9 +164,14 @@ public final class ArchTest {
         sub.accept("ON_BY_DEFAULT", Settings.ON_BY_DEFAULT);
         sub.accept("STOCK_ON", Settings.STOCK_ON);
         sub.accept("BOOLEAN_KEYS", Settings.BOOLEAN_KEYS);
+        sub.accept("Keys.REVISION_GATED", Keys.REVISION_GATED);
+        sub.accept("Keys.KNOWN_UNSAFE", Keys.KNOWN_UNSAFE);
+        for (var e : Keys.DEFAULT_RESETS.entrySet()) sub.accept("Keys.DEFAULT_RESETS[" + e.getKey() + "]", e.getValue());
+        sub.accept("Keys.PERFORMANCE", Keys.PERFORMANCE.keySet());
+        sub.accept("Keys.COMPATIBILITY", Keys.COMPATIBILITY.keySet());
         for (String[] ks : ModCompat.KEYS.values()) for (String k : ks) if (!k.startsWith("mod:")) sub.accept("ModCompat.KEYS", java.util.List.of(k));
-        java.util.Set<String> sides = new java.util.HashSet<>(Side.serverKeys());
-        sides.addAll(Side.bothKeys());
+        java.util.Set<String> sides = new java.util.HashSet<>(Keys.keysOn(Keys.Where.SERVER));
+        sides.addAll(Keys.keysOn(Keys.Where.BOTH));
         java.util.Set<String> reserved = new java.util.HashSet<>();
         for (Keys.Key k : Keys.BY_NAME.values()) if (k.doc() == null) reserved.add(k.name());
         sides.removeAll(reserved);
@@ -208,7 +213,7 @@ public final class ArchTest {
         on.remove("enabled");
         check(on.equals(new java.util.TreeSet<>(Settings.ON_BY_DEFAULT)), "ON_BY_DEFAULT derived");
         check(Settings.STOCK_ON.equals(java.util.Set.of("driveTreeCutaway", "glassTilesPerFrame", "translucentLightsPerFrame")), "STOCK_ON");
-        check(Side.serverKeys().equals(java.util.Set.of("serverTickLog", "serverLuaSample", "containerSendGuard", "processItemsMerge",
+        check(Keys.keysOn(Keys.Where.SERVER).equals(java.util.Set.of("serverTickLog", "serverLuaSample", "containerSendGuard", "processItemsMerge",
             "serverPrewarm", "serverClassPrewarm", "vehicleZoneKey", "serverCellSpread", "serverNioPool", "serverUdpBuffers",
             "serverPathfinding", "serverSqliteAsyncSave")), "Side SERVER");
         java.util.Set<String> bothExpected = new java.util.HashSet<>();   // Plan 39: every unit switch except luaBudget answers on both sides
@@ -217,7 +222,7 @@ public final class ArchTest {
             "modWatchAsync", "modDamnlib", "modSizeMatter", "modViewpointAtmospherics", "modVFE", "modProjectFullHD", "modRepairableWindows", "handlerCensus", "patchTable", "squareDefer",
             "squareDeferOnFoot", "squareDeferTiming", "luaFastGlobals", "luaPrecompile", "roomSquareIndex",
             "overrides", "frameFeatures", "systemFeatures", "bootFeatures", "luaFeatures", "uiFeatures", "renderFeatures", "entitiesFeatures", "soundFeatures", "worldFeatures", "engineFeatures", "serverFeatures", "modsFeatures"));
-        check(Side.bothKeys().equals(bothExpected), "Side BOTH");
+        check(Keys.keysOn(Keys.Where.BOTH).equals(bothExpected), "Side BOTH");
     }
 
     static void everyReadKeyIsDeclared() {
@@ -279,23 +284,21 @@ public final class ArchTest {
     /** Own-vs-own overlaps, as PatchTable.report prints them (filled from the first real run). */
     static final java.util.Set<String> EXPECTED_OVERLAPS = java.util.Set.of(
         "patches: overlap zombie.characters.IsoGameCharacter.setSceneCulled: VpPatches.SceneCulled + ZombiePatches.SceneCulled (both)",
-        "patches: overlap se.krka.kahlua.integration.expose.caller.MethodCaller.call: LuaPatches.CallInvoker + UiPatches.JavaCall (one)",
         "patches: overlap zombie.Lua.LuaEventManager.triggerEvent: LuaPatches.TriggerEvent + SquareDeferPatches.Event2 (one)",
         // shaderBinaryCache replaces glCompileShader and glLinkProgram when it holds the program; the probes and the GL-state tracker only observe
         "patches: overlap org.lwjgl.opengl.GL20.glCompileShader: DevPatches.ShaderCompile + ShaderBinaryPatches.Compile (one)",
         "patches: overlap org.lwjgl.opengl.GL20.glLinkProgram: DevPatches.ShaderLink + ShaderBinaryPatches.Link (one)",
-        "patches: overlap org.lwjgl.opengl.GL20.glLinkProgram: GlPatches.LinkProgram + ShaderBinaryPatches.Link (one)",
-        "patches: overlap org.lwjgl.opengl.GL20.glLinkProgram: GpuPatches.LinkProgram + ShaderBinaryPatches.Link (one)");
+        "patches: overlap org.lwjgl.opengl.GL20.glLinkProgram: GlPatches.LinkProgram + ShaderBinaryPatches.Link (one)");
 
     static void patchTableOverlaps() {
-        java.util.List<String> lines = PatchTable.report();
+        java.util.List<String> lines = ModCompat.patchReport();
         java.util.Set<String> got = new java.util.TreeSet<>();
         for (String l : lines) if (l.startsWith("patches: overlap ")) got.add(l);
         check(got.equals(new java.util.TreeSet<>(EXPECTED_OVERLAPS)), "overlaps differ, got:\n" + String.join("\n", got));
     }
 
     static void patchTableCount() {
-        java.util.List<String> lines = PatchTable.report();
+        java.util.List<String> lines = ModCompat.patchReport();
         String last = lines.get(lines.size() - 1);
         check(last.matches("patches: \\d+ targets \\(\\d+ on, \\d+ off, \\d+ yielded, \\d+ foreign\\), \\d+ overlaps"), "count line: " + last);
         check(last.startsWith("patches: " + ModCompat.ours().size() + " targets"), "N: " + last);
@@ -411,18 +414,38 @@ public final class ArchTest {
         ModCompat.Target theirs = new ModCompat.Target("c.D", "p", true, "x.jar");
         Settings.force(java.util.List.of("frameStartGate"));
         java.util.List<ModCompat.Target> none = java.util.List.of();
-        check(PatchTable.state(on, none).equals("on"), "on " + PatchTable.state(on, none));
-        check(PatchTable.state(off, none).equals("off"), "off");
-        check(PatchTable.state(yielded, none).equals("yielded"), "yielded");
-        check(PatchTable.state(foreign, java.util.List.of(theirs)).equals("foreign"), "foreign");
+        check(ModCompat.patchState(on, none).equals("on"), "on " + ModCompat.patchState(on, none));
+        check(ModCompat.patchState(off, none).equals("off"), "off");
+        check(ModCompat.patchState(yielded, none).equals("yielded"), "yielded");
+        check(ModCompat.patchState(foreign, java.util.List.of(theirs)).equals("foreign"), "foreign");
         Settings.load(SelfTest.write("enabled=true\n"));
     }
 
     static void tableLineFormat() {
         Settings.load(SelfTest.write("enabled=true\ninputLatch=true\n"));
         ModCompat.Target t = new ModCompat.Target("zombie.Foo", "bar", true, "H.X", "skip", "inputLatch");
-        check(PatchTable.table(java.util.List.of(t), java.util.List.of()).equals(java.util.List.of("patch: zombie.Foo.bar | skip | inputLatch | on")), "line");
+        check(ModCompat.patchTable(java.util.List.of(t), java.util.List.of()).equals(java.util.List.of("patch: zombie.Foo.bar | skip | inputLatch | on")), "line");
         Settings.load(SelfTest.write("enabled=true\n"));
+    }
+
+    /** C-247: ZbAccess is the single adapter reflecting on ZombieBuddy internal classes/fields. */
+    static void zbAccessSingleOwner() throws Exception {
+        java.nio.file.Path src = java.nio.file.Path.of("src", "pzbutter");
+        if (!java.nio.file.Files.isDirectory(src)) return;
+        java.util.List<String> bad = new java.util.ArrayList<>();
+        try (var s = java.nio.file.Files.walk(src)) {
+            for (java.nio.file.Path p : s.filter(x -> x.toString().endsWith(".java")).toList()) {
+                if (p.getFileName().toString().equals("ZbAccess.java")) continue;
+                String text = java.nio.file.Files.readString(p);
+                if (text.contains("Class.forName(\"me.zed_0xff.zombie_buddy.")
+                        || text.contains("zombie_buddy.Loader.class.getDeclared")
+                        || text.contains("zombie_buddy.ZBSVerifier.class.getDeclared")
+                        || text.contains("zombie_buddy.ZBSVerifier.class.getMethod(")) {
+                    bad.add(src.relativize(p).toString());
+                }
+            }
+        }
+        check(bad.isEmpty(), "ZombieBuddy reflection outside ZbAccess: " + bad);
     }
 
     static void rawgetOnlyObjectOverload() throws Exception {
@@ -435,6 +458,7 @@ public final class ArchTest {
     }
 
     public static void run() throws Exception {
+        zbAccessSingleOwner();
         stateRules();
         tableLineFormat();
         rawgetOnlyObjectOverload();

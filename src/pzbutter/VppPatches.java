@@ -17,22 +17,22 @@ public final class VppPatches {
     public static class RenderFollow {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(0) Object md, @Patch.Argument(1) int n, @Patch.Argument(2) Object key) {
-            try { return VppFollow.call(md, n, key); } catch (Throwable t) { VppFollow.gate.fail(t); return false; }
+            try { return VppState.Follow.call(md, n, key); } catch (Throwable t) { VppState.Follow.gate.fail(t); return false; }
         }
     }
 
-    /** P3. Until proven the original runs and its answer is compared; "skipped" is carried so a gate change mid-call cannot lose the answer. */
+    /** P3. Until proven the original runs and its answer is compared. */
     @Patch(className = "vpp.RealCollision", methodName = "ignoreSquare")
     public static class IgnoreSquare {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(0) IsoGameCharacter c, @Patch.Local("p") boolean p, @Patch.Local("s") boolean s) {
             try {
-                if (!VppZombieGuard.gate.on) return false;
+                if (!VppState.ZombieGuard.gate.on) return false;
                 boolean player = c instanceof IsoPlayer;
-                p = VppZombieGuard.predicts(player, player && ((IsoPlayer) c).isLocalPlayer());
-                s = p && VppZombieGuard.check.proven();
+                p = VppState.ZombieGuard.predicts(player, player && ((IsoPlayer) c).isLocalPlayer());
+                s = p && VppState.ZombieGuard.check.proven();
                 return s;
-            } catch (Throwable t) { VppZombieGuard.gate.fail(t); return false; }
+            } catch (Throwable t) { VppState.ZombieGuard.gate.fail(t); return false; }
         }
 
         @Patch.OnExit
@@ -40,23 +40,23 @@ public final class VppPatches {
                                 @Patch.Local("p") boolean p, @Patch.Local("s") boolean s) {
             try {
                 if (s) ret = vanilla;
-                else if (p) VppZombieGuard.check.observe(ret == vanilla);
-            } catch (Throwable t) { VppZombieGuard.gate.fail(t); }
+                else if (p) VppState.ZombieGuard.check.observe(ret == vanilla);
+            } catch (Throwable t) { VppState.ZombieGuard.gate.fail(t); }
         }
     }
 
-    /** P4. Only a player whose game value passes the original's own early return can cost anything, so only that is memoised. */
+    /** P4. Only a player whose game value passes the original's own early return is memoised. */
     @Patch(className = "vpp.Steps", methodName = "heightAboveFloor")
     public static class StepHeight {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(0) IsoGameCharacter c, @Patch.Argument(1) float vanilla,
                                     @Patch.Local("v") Float v, @Patch.Local("s") boolean s) {
             try {
-                if (!VppStepMemo.gate.on || !(c instanceof IsoPlayer) || vanilla <= 0.005f) return false;
-                v = VppStepMemo.get(c, c.getX(), c.getY(), c.getZ(), vanilla);
-                s = v != null && VppStepMemo.check.proven();
+                if (!VppState.StepMemo.gate.on || !(c instanceof IsoPlayer) || vanilla <= 0.005f) return false;
+                v = VppState.StepMemo.get(c, c.getX(), c.getY(), c.getZ(), vanilla);
+                s = v != null && VppState.StepMemo.check.proven();
                 return s;
-            } catch (Throwable t) { VppStepMemo.gate.fail(t); return false; }
+            } catch (Throwable t) { VppState.StepMemo.gate.fail(t); return false; }
         }
 
         @Patch.OnExit
@@ -64,28 +64,28 @@ public final class VppPatches {
                                 @Patch.Return(readOnly = false) float ret, @Patch.Local("v") Float v, @Patch.Local("s") boolean s) {
             try {
                 if (s) { ret = v; return; }
-                if (!VppStepMemo.gate.on || !(c instanceof IsoPlayer) || vanilla <= 0.005f) return;
-                if (v != null) VppStepMemo.check.observe(v == ret);
-                VppStepMemo.put(c, c.getX(), c.getY(), c.getZ(), vanilla, ret);
+                if (!VppState.StepMemo.gate.on || !(c instanceof IsoPlayer) || vanilla <= 0.005f) return;
+                if (v != null) VppState.StepMemo.check.observe(v == ret);
+                VppState.StepMemo.put(c, c.getX(), c.getY(), c.getZ(), vanilla, ret);
             } catch (Throwable t) {
-                VppStepMemo.gate.fail(t);
+                VppState.StepMemo.gate.fail(t);
                 if (s) ret = vanilla;
             }
         }
     }
 
-    /** C-205b: vpp.Props.kind, both overloads (an IsoObject asks through its sprite, a sprite asks directly); only a sprite with a name is memoised. */
+    /** C-205b: vpp.Props.kind, both overloads; only a sprite with a name is memoised. */
     @Patch(className = "vpp.Props", methodName = "kind")
     public static class PropsKind {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(0) Object a, @Patch.Local("m") Object m, @Patch.Local("n") String n) {
             try {
-                if (!VppKindMemo.gate.on || !(a instanceof zombie.iso.sprite.IsoSprite)) { m = VppKindMemo.MISS; return false; }
+                if (!VppState.KindMemo.gate.on || !(a instanceof zombie.iso.sprite.IsoSprite)) { m = VppState.KindMemo.MISS; return false; }
                 n = ((zombie.iso.sprite.IsoSprite) a).name;
-                if (n == null) { m = VppKindMemo.MISS; return false; }
-                m = VppKindMemo.kind(a, n);
-                return m != VppKindMemo.MISS && VppKindMemo.check.proven();
-            } catch (Throwable t) { VppKindMemo.gate.fail(t); m = VppKindMemo.MISS; return false; }
+                if (n == null) { m = VppState.KindMemo.MISS; return false; }
+                m = VppState.KindMemo.kind(a, n);
+                return m != VppState.KindMemo.MISS && VppState.KindMemo.check.proven();
+            } catch (Throwable t) { VppState.KindMemo.gate.fail(t); m = VppState.KindMemo.MISS; return false; }
         }
 
         @Patch.OnExit
@@ -93,11 +93,11 @@ public final class VppPatches {
                                 @net.bytebuddy.asm.Advice.Return(readOnly = false, typing = net.bytebuddy.implementation.bytecode.assign.Assigner.Typing.DYNAMIC) Object ret,
                                 @Patch.Local("m") Object m, @Patch.Local("n") String n) {
             try {
-                if (n == null || !VppKindMemo.gate.on) return;
-                if (m != VppKindMemo.MISS && VppKindMemo.check.proven()) { ret = m; return; }
-                if (m != VppKindMemo.MISS) VppKindMemo.check.observe(m == ret);
-                VppKindMemo.putKind(a, n, ret);
-            } catch (Throwable t) { VppKindMemo.gate.fail(t); }
+                if (n == null || !VppState.KindMemo.gate.on) return;
+                if (m != VppState.KindMemo.MISS && VppState.KindMemo.check.proven()) { ret = m; return; }
+                if (m != VppState.KindMemo.MISS) VppState.KindMemo.check.observe(m == ret);
+                VppState.KindMemo.putKind(a, n, ret);
+            } catch (Throwable t) { VppState.KindMemo.gate.fail(t); }
         }
     }
 
@@ -107,23 +107,23 @@ public final class VppPatches {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(0) Object a, @Patch.Local("m") int m, @Patch.Local("n") String n) {
             try {
-                m = VppKindMemo.RIDE_MISS;
-                if (!VppKindMemo.gate.on || !(a instanceof zombie.iso.sprite.IsoSprite)) return false;
+                m = VppState.KindMemo.RIDE_MISS;
+                if (!VppState.KindMemo.gate.on || !(a instanceof zombie.iso.sprite.IsoSprite)) return false;
                 n = ((zombie.iso.sprite.IsoSprite) a).name;
                 if (n == null) return false;
-                m = VppKindMemo.ride(a, n);
-                return m != VppKindMemo.RIDE_MISS && VppKindMemo.check.proven();
-            } catch (Throwable t) { VppKindMemo.gate.fail(t); m = VppKindMemo.RIDE_MISS; return false; }
+                m = VppState.KindMemo.ride(a, n);
+                return m != VppState.KindMemo.RIDE_MISS && VppState.KindMemo.check.proven();
+            } catch (Throwable t) { VppState.KindMemo.gate.fail(t); m = VppState.KindMemo.RIDE_MISS; return false; }
         }
 
         @Patch.OnExit
         public static void exit(@Patch.Argument(0) Object a, @Patch.Return(readOnly = false) int ret, @Patch.Local("m") int m, @Patch.Local("n") String n) {
             try {
-                if (n == null || !VppKindMemo.gate.on) return;
-                if (m != VppKindMemo.RIDE_MISS && VppKindMemo.check.proven()) { ret = m; return; }
-                if (m != VppKindMemo.RIDE_MISS) VppKindMemo.check.observe(m == ret);
-                VppKindMemo.putRide(a, n, ret);
-            } catch (Throwable t) { VppKindMemo.gate.fail(t); }
+                if (n == null || !VppState.KindMemo.gate.on) return;
+                if (m != VppState.KindMemo.RIDE_MISS && VppState.KindMemo.check.proven()) { ret = m; return; }
+                if (m != VppState.KindMemo.RIDE_MISS) VppState.KindMemo.check.observe(m == ret);
+                VppState.KindMemo.putRide(a, n, ret);
+            } catch (Throwable t) { VppState.KindMemo.gate.fail(t); }
         }
     }
 
@@ -132,7 +132,7 @@ public final class VppPatches {
     public static class PosedScan {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter() {
-            try { return VppScanRate.skip(); } catch (Throwable t) { VppScanRate.gate.fail(t); return false; }
+            try { return VppState.ScanRate.skip(); } catch (Throwable t) { VppState.ScanRate.gate.fail(t); return false; }
         }
     }
 
@@ -142,9 +142,9 @@ public final class VppPatches {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(0) Object o, @Patch.Local("baked") boolean baked) {
             try {
-                baked = VppBake.gate.on && o instanceof IsoObject && VppBake.bakeable((IsoObject) o);
+                baked = VppState.Bake.gate.on && o instanceof IsoObject && VppState.Bake.bakeable((IsoObject) o);
                 return baked;
-            } catch (Throwable t) { VppBake.gate.fail(t); return false; }
+            } catch (Throwable t) { VppState.Bake.gate.fail(t); return false; }
         }
 
         @Patch.OnExit
@@ -158,7 +158,7 @@ public final class VppPatches {
     public static class PosedTake {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(0) IsoGridSquare g) {
-            try { return VppBake.gate.on && VppBake.skipSquare(g); } catch (Throwable t) { VppBake.gate.fail(t); return false; }
+            try { return VppState.Bake.gate.on && VppState.Bake.skipSquare(g); } catch (Throwable t) { VppState.Bake.gate.fail(t); return false; }
         }
     }
 }

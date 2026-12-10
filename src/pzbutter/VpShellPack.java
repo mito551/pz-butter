@@ -91,7 +91,7 @@ public final class VpShellPack {
 
     // ---- Task 12: session latch + wiring -----------------------------------------------
 
-    public static final AddonGate gate = VpGates.gap("shellPack");
+    public static final AddonGate gate = Addons.vpGap("shellPack");
     /** 0 = no shells yet, 1 = off for this session, 2 = both shader edits applied. */
     static volatile int state;
     static boolean vertSeen, irisSeen;

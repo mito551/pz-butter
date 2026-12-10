@@ -232,11 +232,11 @@ final class LoadTest {
         try {
             java.io.InputStream in = ClassLoader.getSystemResourceAsStream("zombie/fileSystem/FileSystemImpl.class");
             byte[] orig = in.readAllBytes(); in.close();
-            byte[] tr = FileTransform.transform(orig);
+            byte[] tr = FastTransform.fileInflight(orig, ClassLoader.getSystemClassLoader());
             assert tr != null;
             var cf = java.lang.classfile.ClassFile.of();
             var a = cf.parse(orig); var b = cf.parse(tr);
-            assert FileTransform.sites(a.methods().stream().filter(mm -> mm.methodName().equalsString("updateAsyncTransactions")).findFirst().get()) == 2;   // exactly the two in-flight sites
+            assert FastTransform.fileInflightSites(a.methods().stream().filter(mm -> mm.methodName().equalsString("updateAsyncTransactions")).findFirst().get()) == 2;   // exactly the two in-flight sites
             assert a.methods().size() == b.methods().size();
             for (int k = 0; k < a.methods().size(); k++) {
                 var ma = a.methods().get(k); var mb = b.methods().get(k);
@@ -844,12 +844,12 @@ final class LoadTest {
         };
         assert !TexCompress.decideReady(true) && TexCompress.offReason.equals("key off");
         TexCompress.guard.on = true;
-        TexTransform.transformState = false;
+        FastTransform.setForTest("texCompress", false, "rewrite off");
         assert !TexCompress.decideReady(true) && TexCompress.offReason.equals("rewrite off");
         TexCompress.s3tc = true;
         try { zombie.core.textures.TextureID.useCompressionOption = true; } catch (Throwable t) { }
         assert !TexCompress.wouldCompressImage() && !TexCompress.wouldCompressPack(4);   // the rewrite went away after the decision
-        TexTransform.transformState = true;
+        FastTransform.setForTest("texCompress", true, "");
         assert !TexCompress.decideReady(false) && TexCompress.offReason.equals("no S3TC");
         assert !TexCompress.decideReady(true) && TexCompress.offReason.contains("0x8058") : TexCompress.offReason;   // stored uncompressed (RGBA8)
         fmt[0] = 0x83F3;
@@ -925,7 +925,7 @@ final class LoadTest {
         try {
             java.io.InputStream in = ClassLoader.getSystemResourceAsStream("zombie/core/textures/TextureID.class");
             byte[] orig = in.readAllBytes(); in.close();
-            byte[] tr = TexTransform.transform(orig);
+            byte[] tr = FastTransform.texCompress(orig, ClassLoader.getSystemClassLoader());
             assert tr != null;
             var cf = java.lang.classfile.ClassFile.of();
             var a = cf.parse(orig); var b = cf.parse(tr);

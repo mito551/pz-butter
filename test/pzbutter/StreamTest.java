@@ -852,7 +852,7 @@ final class StreamTest {
         FrameClock.mainThread = Thread.currentThread();
         StreamPatches.streamStarted = false;
         RecalcMemo.guard.on = true;   // only a streaming key on
-        ZombiePatches.onFrameEnd();
+        Patches.onFrameEnd();
         assert StreamPatches.streamStarted;   // reached StreamPatches.tick without entityTiming or zombieStats
         RecalcMemo.resetForTest();
         // every key whose minute line tick() prints must reach it on its own: the six older gate keys off (earlier tests leave some on)
@@ -865,7 +865,7 @@ final class StreamTest {
             boolean was = g.on;
             StreamPatches.streamStarted = false;
             g.on = true;
-            ZombiePatches.onFrameEnd();
+            Patches.onFrameEnd();
             g.on = was;
             assert StreamPatches.streamStarted : g.name + " alone does not reach the minute lines";
         }
@@ -1135,7 +1135,7 @@ final class StreamTest {
         try {
             java.io.InputStream in = ClassLoader.getSystemResourceAsStream("zombie/iso/WorldStreamer.class");
             byte[] orig = in.readAllBytes(); in.close();
-            byte[] tr = WakeTransform.transform(orig);
+            byte[] tr = FastTransform.wake(orig, ClassLoader.getSystemClassLoader());
             assert tr != null;
             var cf = java.lang.classfile.ClassFile.of();
             var a = cf.parse(orig); var b = cf.parse(tr);
@@ -1196,7 +1196,7 @@ final class StreamTest {
         try {
             java.io.InputStream in = ClassLoader.getSystemResourceAsStream("java/lang/Object.class");
             byte[] orig = in.readAllBytes(); in.close();
-            assert WakeTransform.transform(orig) == null;
+            assert FastTransform.wake(orig, ClassLoader.getSystemClassLoader()) == null;
         } catch (Exception e) { throw new RuntimeException(e); }
     }
 

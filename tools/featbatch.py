@@ -20,7 +20,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ab
 import featmatrix
-import frames
+import rundir
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -129,34 +129,20 @@ def score(data, sd_pct, primary="fps"):
 
 def run_metrics(run_dir):
     """The scene window's metrics plus boot and load seconds; frame metrics are None when the run has no scene window."""
-    marks = ab._marks(run_dir)
+    rd = rundir.RunDir(run_dir)
+    marks = rd.marks()
     m = {"boot_s": ab.boot_seconds(marks), "load_s": ab.load_seconds(marks)}
     try:
-        ws, we = frames.window_bounds(marks, "scene")
-    except SystemExit:
+        ws, we = rd.window("scene", require_end=True)
+    except ValueError:
         return m
-    if we is None:
+    rows = [r for r in rd.frame_rows(ws, we) if r[2] > 0]
+    if not rows:
         return m
-    iv, step, cpu = [], [], []
-    try:
-        with open(os.path.join(run_dir, "frames.out")) as f:
-            for line in f:
-                p = line.split()
-                if len(p) < 5:
-                    continue
-                try:
-                    ep, interval, st, c = int(p[0]), float(p[2]), float(p[3]), float(p[4])
-                except ValueError:
-                    continue
-                if ws <= ep <= we and interval > 0:
-                    iv.append(interval)
-                    step.append(st)
-                    cpu.append(c)
-    except OSError:
-        return m
-    if not iv:
-        return m
-    prof = frames.profile(iv, 60.0)
+    iv = [r[2] for r in rows]
+    step = [r[3] for r in rows]
+    cpu = [r[4] for r in rows]
+    prof = rundir.profile(iv, 60.0)
     m.update(fps=1000.0 / prof["mean"], p99=prof["p99"], p99_9=prof["p99.9"], low1_fps=prof["one_pct_low_fps"],
              cpu_ms=sum(cpu) / len(cpu), step_ms=sum(step) / len(step))
     m.update(present_metrics(run_dir, ws, we))
@@ -169,7 +155,7 @@ def present_metrics(run_dir, ws, we):
     misses the renderer: for Viewpoint rows the swap interval is the frame time (C-198)."""
     iv = []
     try:
-        with open(os.path.join(run_dir, "present.out")) as f:
+        with open(os.path.join(run_dir, "present.out"), encoding="utf-8", errors="replace") as f:
             for line in f:
                 p = line.split()
                 if len(p) < 6:
@@ -184,7 +170,7 @@ def present_metrics(run_dir, ws, we):
         return {}
     if not iv:
         return {}
-    prof = frames.profile(iv, 60.0)
+    prof = rundir.profile(iv, 60.0)
     return dict(present_ms=prof["mean"], present_fps=1000.0 / prof["mean"], present_p99=prof["p99"])
 
 
@@ -359,10 +345,7 @@ def _execute(a, rows, sched, meta):
                 if attempt == 2:
                     raise
                 time.sleep(90)
-        try:
-            console = open(os.path.join(run_dir, "console.txt"), errors="replace").read()
-        except OSError:
-            console = ""
+        console = rundir.RunDir(run_dir).console_text()
         keys = [t.split("=")[0] for t in ((row or {}).get("keys_on") or "").split()]
         scan = scan_console(console, keys, [(row or {}).get("id", "").split(":")[-1]] if row else [])
         xid = xid_count(since)

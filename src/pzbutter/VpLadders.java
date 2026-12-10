@@ -9,8 +9,8 @@ import java.lang.invoke.MethodType;
 public final class VpLadders {
     private VpLadders() {}
 
-    public static final AddonGate gate = VpGates.gap("ladders");
-    public static final AddonGate assistGate = VpGates.gap("ladderAssist");
+    public static final AddonGate gate = Addons.vpGap("ladders");
+    public static final AddonGate assistGate = Addons.vpGap("ladderAssist");
 
     private static final State live = new State();
     private static long lastSeen;
@@ -33,7 +33,7 @@ public final class VpLadders {
     }
 
     /** One decision per window. A verified pending step falls through so the next step can follow in the same call. */
-    public static void step(State s, VpFeed.Window w, boolean vramPressure, long nowMs) {
+    public static void step(State s, VpTiers.Feed.Window w, boolean vramPressure, long nowMs) {
         double target = 1000 / w.budgetMs();
         double fps = 1000 / w.p50Ms();
         double frames = w.budgetMs();
@@ -89,27 +89,27 @@ public final class VpLadders {
         s.preP90 = (float) w.p90Ms();
         s.cleanCount = 0;
         switch (w.bound()) {
-            case VpFeed.GPU -> s.gpu = Math.max(0f, s.gpu - (much ? 0.22f : 0.12f));
-            case VpFeed.RCPU -> s.rcpu = Math.max(0f, s.rcpu - (much ? 0.22f : 0.15f));
-            case VpFeed.MAIN -> s.throttle = Math.min(2, s.throttle + 1);
+            case VpTiers.Feed.GPU -> s.gpu = Math.max(0f, s.gpu - (much ? 0.22f : 0.12f));
+            case VpTiers.Feed.RCPU -> s.rcpu = Math.max(0f, s.rcpu - (much ? 0.22f : 0.15f));
+            case VpTiers.Feed.MAIN -> s.throttle = Math.min(2, s.throttle + 1);
             default -> {
                 s.gpu = Math.max(0f, s.gpu - (much ? 0.22f : 0.12f) * 0.7f);
                 s.rcpu = Math.max(0f, s.rcpu - (much ? 0.22f : 0.15f) * 0.7f);
             }
         }
-        s.kind = w.bound() == VpFeed.GPU ? 1 : w.bound() == VpFeed.RCPU ? 2 : w.bound() == VpFeed.MAIN ? 3 : 4;
+        s.kind = w.bound() == VpTiers.Feed.GPU ? 1 : w.bound() == VpTiers.Feed.RCPU ? 2 : w.bound() == VpTiers.Feed.MAIN ? 3 : 4;
     }
 
     /** Rides the LuaTimes.frame hook (game thread). */
     public static void frame() throws Throwable {
         if (!gate.on) return;
-        VpFeed.Window w = VpFeed.window();
+        VpTiers.Feed.Window w = VpTiers.Feed.window();
         if (w == null) return;
         long now = System.currentTimeMillis();
         if (w.atMs() == lastSeen) return;
         lastSeen = w.atMs();
         int was = live.throttle;
-        step(live, w, VpVram.pressure(now), now);
+        step(live, w, VpTiers.Vram.pressure(now), now);
         if (live.throttle != was || live.throttle != appliedThrottle) applyThrottle();
         if (assistGate.on) assist();
     }

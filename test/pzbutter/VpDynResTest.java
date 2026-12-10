@@ -3,19 +3,19 @@ package pzbutter;
 /** Task 15: G5 dynamic resolution controller (pure; spec G5). */
 final class VpDynResTest {
     static void run() throws Exception {
-        VpGateConfig.CFG.resetForTest();
+        Addons.VP.resetForTest();
         // win(gpuMs, p50, maxMs, bound): budget 16.7 ms (60 fps)
         VpDynRes.Controller c = new VpDynRes.Controller();
-        VpFeed.Window hot = win(16.0, 17, 18, VpFeed.GPU);                       // gpu > 0.94 x 16.7
+        VpTiers.Feed.Window hot = win(16.0, 17, 18, VpTiers.Feed.GPU);                       // gpu > 0.94 x 16.7
         VpT.check(c.step(hot, 2, false, 3_000) == 100 && c.step(hot, 2, false, 4_500) == 85, "two hot windows: one tier down");
-        VpT.check(c.step(win(14.0, 15, 16, VpFeed.GPU), 2, false, 6_000) == 85, "verify: gpu 14 <= 0.94 x 16 -> kept");
+        VpT.check(c.step(win(14.0, 15, 16, VpTiers.Feed.GPU), 2, false, 6_000) == 85, "verify: gpu 14 <= 0.94 x 16 -> kept");
         VpDynRes.Controller d = new VpDynRes.Controller();
         d.step(hot, 2, false, 1_000); d.step(hot, 2, false, 2_000);
         VpT.check(d.step(hot, 2, false, 3_000) == 100, "no gain after the step: restored");
         d.step(hot, 2, false, 4_000);
         VpT.check(d.step(hot, 2, false, 5_000) == 100 && d.step(hot, 2, false, 33_001) == 100 && d.step(hot, 2, false, 34_000) == 85, "step-downs blocked 30 s");
         VpDynRes.Controller u = new VpDynRes.Controller(); u.pct = 75;
-        VpFeed.Window cool = win(10.0, 14, 16, VpFeed.GPU);                      // gpu < 0.72 x 16.7, fps 71 > 1.08 x 60, max < 20
+        VpTiers.Feed.Window cool = win(10.0, 14, 16, VpTiers.Feed.GPU);                      // gpu < 0.72 x 16.7, fps 71 > 1.08 x 60, max < 20
         for (int i = 0; i < 5; i++) u.step(cool, 2, false, 1_000 + i * 1_000L);
         VpT.check(u.pct == 75 && u.step(cool, 2, false, 6_000) == 85, "six cool windows: one tier up");
         VpDynRes.Controller f = new VpDynRes.Controller(); f.pct = 75;
@@ -57,8 +57,8 @@ final class VpDynResTest {
         return (sun.misc.Unsafe) f.get(null);
     }
 
-    static VpFeed.Window win(double gpuMs, double p50, double maxMs, int bound) {
-        return new VpFeed.Window(1_000L, 16.7, p50, p50, p50, maxMs, Double.NaN, gpuMs, Double.NaN, bound);
+    static VpTiers.Feed.Window win(double gpuMs, double p50, double maxMs, int bound) {
+        return new VpTiers.Feed.Window(1_000L, 16.7, p50, p50, p50, maxMs, Double.NaN, gpuMs, Double.NaN, bound);
     }
 
     private static String jarArg() { return System.getenv().getOrDefault("VPJAR", ""); }

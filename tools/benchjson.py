@@ -17,42 +17,22 @@ import re
 import statistics
 import sys
 
-import frames
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import rundir
 
 
 def _read_frames(path):
-    rows = []
-    try:
-        with open(path) as f:
-            for line in f:
-                p = line.split()
-                if len(p) < 3:
-                    continue
-                try:
-                    rows.append((int(p[0]), float(p[2])))
-                except ValueError:
-                    continue
-    except OSError:
-        pass
-    return rows
+    return rundir.read_frames([path])
 
 
 def _window(marks):
     for name in ("measure", "scene"):
-        start = None
-        for i, m in enumerate(marks):
-            if m[0] == name + ".start":
-                start = i
-        if start is None:
+        try:
+            start, end = rundir.window_bounds(marks, name)
+        except ValueError:
             continue
-        end = None
-        for m in marks[start + 1:]:
-            if m[0] == name + ".end":
-                end = m[1]
-                break
-        if end is None:
-            continue          # a run that never closed its window is not a window
-        return marks[start][1], end
+        if end is not None:
+            return start, end
     return None, None
 
 
@@ -73,9 +53,9 @@ def frame_stats(rows, start, end):
     slow = max(1, int(math.ceil(n * 0.01)))
     return {
         "n": n,
-        "p50": frames._nearest_rank(vals, 50),
-        "p95": frames._nearest_rank(vals, 95),
-        "p99": frames._nearest_rank(vals, 99),
+        "p50": rundir.nearest_rank(vals, 50),
+        "p95": rundir.nearest_rank(vals, 95),
+        "p99": rundir.nearest_rank(vals, 99),
         "low1": sum(vals[n - slow:]) / slow,
         "max": vals[-1],
     }
@@ -177,15 +157,11 @@ def settings_hash(path, skip=()):
 
 
 def mod_list_hash(path):
-    try:
-        with open(path) as f:
-            for line in f:
-                if line.startswith("chosen_mods="):
-                    ids = sorted(x.strip() for x in line[len("chosen_mods="):].split(",") if x.strip())
-                    return _digest("\n".join(ids))
-    except OSError:
-        pass
-    return None
+    raw = rundir.read_opts(path).get("chosen_mods")
+    if raw is None:
+        return None
+    ids = sorted(x.strip() for x in raw.split(",") if x.strip())
+    return _digest("\n".join(ids))
 
 
 def switches(path):
@@ -218,45 +194,30 @@ def _note_value(marks, name, key):
 
 
 def build(run_dir, label, definition):
-    marks = frames.read_marks(_read_lines(os.path.join(run_dir, "marks.out")))
+    rd = rundir.RunDir(run_dir)
+    marks = rd.marks()
     start, end = _window(marks)
     failure = _failure(marks)
-    rows = _read_frames(os.path.join(run_dir, "frames.out"))
+    rows = rd.frames()
     complete = start is not None and failure is None
     if start is None and rows:
         start, end = rows[0][0], rows[-1][0]
-    text = _read_text(os.path.join(run_dir, "console.txt")) or _read_text(os.path.join(run_dir, "game-stdout.log"))
+    text = rd.console_text(fallback_stdout=True)
     settled = _note_value(marks, "settle.done", "settled")
     sw = switches(definition)
     return {
         "header": header(text),
         "frames": frame_stats(rows, start, end),
-        "telemetry": telemetry(os.path.join(run_dir, "telemetry.csv"), start, end),
+        "telemetry": telemetry(rd.file("telemetry.csv"), start, end),
         "settled": None if settled is None else settled == "true",
         "complete": complete,
         "failure": failure,
         "label": label,
-        "settingsHash": settings_hash(os.path.join(run_dir, "PZButter.properties"), set(sw)),
-        "modListHash": mod_list_hash(os.path.join(run_dir, "run.opts")),
+        "settingsHash": settings_hash(rd.file("PZButter.properties"), set(sw)),
+        "modListHash": mod_list_hash(rd.file("run.opts")),
         "switches": sw,
         "definition": os.path.basename(definition) if definition else None,
     }
-
-
-def _read_lines(path):
-    try:
-        with open(path) as f:
-            return f.readlines()
-    except OSError:
-        return []
-
-
-def _read_text(path):
-    try:
-        with open(path) as f:
-            return f.read()
-    except OSError:
-        return ""
 
 
 def main(argv=None):

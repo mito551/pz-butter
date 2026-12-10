@@ -4,7 +4,7 @@ dofile("test/lua/stubs.lua")
 -- same stub world (chunk A, chunk B, a room spanning both, one on level 1, one far outside); the
 -- (room, chunk) evaluate call sets must be equal, the outside room never evaluated, nothing
 -- registered on a client.
-local WORKSHOP = "/home/mitori/.local/share/Steam/steamapps/workshop/content/108600"
+local WORKSHOP = os.getenv("PZ_WORKSHOP") or ((os.getenv("HOME") or "") .. "/.steam/steam/steamapps/workshop/content/108600")
 local ORIG = WORKSHOP .. "/3461415167/mods/Bicycle/42.20/media/lua/shared/Bicycle/SpawnEngine.lua"
 local MINE = "mod/PZButter_Bicycle/42/media/lua/shared/Bicycle/SpawnEngine.lua"
 

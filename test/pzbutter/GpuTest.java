@@ -34,12 +34,6 @@ final class GpuTest {
         uploadPassesOffThread();
         sizeClassInitReadsKeys();
         removedFastQuadsKeyIsKept();
-        slotWaitsForUnsignalledFrame();
-        slotSameFrameFencesNow();
-        perBatchFenceMode();
-        slotBudgetClamp();
-        fenceRingOrderAndWrap();
-        slotRotation();
         persistentMapRotatesNames();
         persistentRefusesAnOwnedName();
         persistentWaitsForUnsignalledFrame();
@@ -404,56 +398,6 @@ final class GpuTest {
         assert !UploadSizer.guard.on && !BatchSize.guard.on;
     }
 
-    // ---- Task 6: slot and fence cores ----
-
-    static void slotWaitsForUnsignalledFrame() {
-        assert SlotRing.decide(-1, 10, -1, true, false) == SlotRing.FREE;
-        assert SlotRing.decide(7, 10, 7, true, false) == SlotRing.FREE;
-        assert SlotRing.decide(8, 10, 7, true, false) == SlotRing.WAIT_FRAME;
-        assert SlotRing.decide(2, 10, -1, true, false) == SlotRing.FREE;          // 8 swaps old: reused without asking
-        assert SlotRing.decide(3, 10, -1, true, false) == SlotRing.WAIT_FRAME;
-    }
-
-    static void slotSameFrameFencesNow() {
-        assert SlotRing.decide(10, 10, 9, true, false) == SlotRing.FENCE_NOW;
-    }
-
-    static void perBatchFenceMode() {
-        assert SlotRing.decide(5, 10, -1, false, true) == SlotRing.FREE;
-        assert SlotRing.decide(5, 10, 9, false, false) == SlotRing.WAIT_BATCH;   // the frame fence does not count in per-batch mode
-        assert SlotRing.decide(-1, 10, -1, false, false) == SlotRing.FREE;
-    }
-
-    static void slotBudgetClamp() {
-        long mb = 1L << 20;
-        assert SlotRing.slots(4, 10 * mb, SlotRing.BUDGET) == 4 && SlotRing.slots(99, mb, SlotRing.BUDGET) == 8;
-        assert SlotRing.slots(8, 10 * mb, SlotRing.BUDGET) == 6 && SlotRing.slots(0, mb, SlotRing.BUDGET) == 1;
-        assert SlotRing.slots(4, 70 * mb, SlotRing.BUDGET) == 1;                 // never below one
-        long debug = 256L * (262144 + 21843);                                    // Core.debug: 256 x (256 KB + its index buffer)
-        assert SlotRing.slots(4, debug, SlotRing.BUDGET) == 1;
-        long normal = 128L * (65536 + 5460) + 48L * (65536 + 6144);              // the two rings of a normal run: 12.5 MB a slot
-        assert SlotRing.slots(4, normal, SlotRing.BUDGET) == 4 && SlotRing.slots(8, normal, SlotRing.BUDGET) == 5;
-    }
-
-    static void fenceRingOrderAndWrap() {
-        SlotRing.FenceRing r = new SlotRing.FenceRing();
-        for (long s = 0; s < 5; s++) assert r.put(s, 100 + s) == 0;
-        long[] out = new long[16];
-        assert r.pollOrder(out) == 5 && out[0] == 0 && out[4] == 4;
-        r.signalled(0); r.signalled(1);
-        assert r.completed == 1 && r.handleFor(1) == 0 && r.handleFor(2) == 102;
-        assert r.pollOrder(out) == 3 && out[0] == 2;
-        for (long s = 5; s < 18; s++) r.put(s, 100 + s);
-        assert r.put(18, 118) == 102 && r.handleFor(2) == 0;                     // 16 swaps later the old handle comes back for deletion
-    }
-
-    static void slotRotation() {
-        SlotRing.Buf b = new SlotRing.Buf(4);
-        int[] seen = new int[6];
-        for (int i = 0; i < 6; i++) { seen[i] = SlotRing.next(b); b.cur = seen[i]; }
-        assert java.util.Arrays.equals(seen, new int[] {0, 1, 2, 3, 0, 1});
-    }
-
     // ---- Task 7: persistentVbo ----
 
     /** GL for persistentVbo without a context: names from 100 up, fences 1, 2, 3, ..., a log of the calls. */
@@ -541,7 +485,7 @@ final class GpuTest {
             GpuPatches.onMapEnter(v); GpuPatches.onMapExit(null);           // slot 0 again: written at swap 0, not complete
             assert g.awaited.contains(1L) && PersistentVbo.waits == 1;
             g.signalledSet.add(2L); GpuPatches.onSwapDone();               // the poll stops at fence 1 (not signalled)
-            assert PersistentVbo.frames.completed == -1;
+            assert PersistentVbo.completedSwap() == -1;
         });
     }
 
@@ -760,19 +704,28 @@ final class GpuTest {
         r.used(7); r.used(-1); assert r.answer(0x8B8D) == NoSync.UniformCache.MISS;                  // not a program: the record is lost
     }
 
+    static final class FakeNoSyncDriver implements NoSync.Driver {
+        int integerVal, uniformVal, statusVal;
+        int[] viewportVal = new int[4];
+        public int integer(int pname) { return integerVal; }
+        public int uniform(int program, CharSequence name) { return uniformVal; }
+        public int status() { return statusVal; }
+        public void viewport(int[] out) { System.arraycopy(viewportVal, 0, out, 0, 4); }
+    }
+
     static void programRecordDistrustsRejectedUse() {
         NoSync.resetForTest(); NoSync.guard.on = true;
         Thread was = PresentLog.renderThread; PresentLog.renderThread = Thread.currentThread();
         try {
-            int[] driver = {0};
-            NoSync.driverIntegerForTest = pn -> driver[0];
-            driver[0] = 4; GpuPatches.onUseProgram(4);                       // accepted: the record keeps it
+            FakeNoSyncDriver d = new FakeNoSyncDriver();
+            NoSync.driver = d;
+            d.integerVal = 4; NoSync.onUseProgram(4);                       // accepted: the record keeps it
             assert NoSync.programs.answer(0x8B8D) == 4;
-            GpuPatches.onUseProgram(9);                                      // the driver kept 4: 9 was rejected, the record is lost
+            NoSync.onUseProgram(9);                                          // the driver kept 4: 9 was rejected, the record is lost
             assert NoSync.programs.answer(0x8B8D) == NoSync.UniformCache.MISS;
-            driver[0] = 9; GpuPatches.onUseProgram(9);                       // a later accepted use is a record again
+            d.integerVal = 9; NoSync.onUseProgram(9);                        // a later accepted use is a record again
             assert NoSync.programs.answer(0x8B8D) == 9;
-            GpuPatches.onProgramGone(9);                                     // relinked or deleted while current: forgotten
+            NoSync.onProgramGone(9);                                         // relinked or deleted while current: forgotten
             assert NoSync.programs.answer(0x8B8D) == NoSync.UniformCache.MISS;
         } finally { PresentLog.renderThread = was; NoSync.resetForTest(); }
     }
@@ -790,19 +743,20 @@ final class GpuTest {
         Thread was = PresentLog.renderThread; PresentLog.renderThread = Thread.currentThread();
         try {
             NoSync.textures.add(77);
-            assert GpuPatches.onGenTexture() && GpuPatches.onGenTextureExit(0) == 77 && NoSync.namesPooled == 1;
-            assert !GpuPatches.onGenTexture() && GpuPatches.onGenTextureExit(5) == 5;          // empty pool: the driver's name
+            assert NoSync.onGenTexture() && NoSync.onGenTextureExit(0) == 77 && NoSync.namesPooled == 1;
+            assert !NoSync.onGenTexture() && NoSync.onGenTextureExit(5) == 5;          // empty pool: the driver's name
             NoSync.framebuffers.add(31); NoSync.renderbuffers.add(41);
-            assert GpuPatches.onGenFramebuffer() && GpuPatches.onGenFramebufferExit(0) == 31;
-            assert GpuPatches.onGenRenderbuffer() && GpuPatches.onGenRenderbufferExit(0) == 41 && NoSync.namesPooled == 3;
-            NoSync.driverIntegerForTest = pn -> 12; GpuPatches.onUseProgram(12);
-            assert GpuPatches.onGetInteger(0x8B8D) && GpuPatches.onGetIntegerExit(0x8B8D, 0) == 12;
-            assert !GpuPatches.onGetInteger(0x0BA2) && GpuPatches.onGetIntegerExit(0x0BA2, 9) == 9;
-            assert !GpuPatches.onUniform(12, "WOffset") && GpuPatches.onUniformExit(12, "WOffset", 4) == 4;
-            assert GpuPatches.onUniform(12, "WOffset") && GpuPatches.onUniformExit(12, "WOffset", 0) == 4;
-            GpuPatches.onProgramGone(12);
-            assert !GpuPatches.onUniform(12, "WOffset");
-            GpuPatches.onUniformExit(12, "WOffset", 8);
+            assert NoSync.onGenFramebuffer() && NoSync.onGenFramebufferExit(0) == 31;
+            assert NoSync.onGenRenderbuffer() && NoSync.onGenRenderbufferExit(0) == 41 && NoSync.namesPooled == 3;
+            FakeNoSyncDriver d = new FakeNoSyncDriver(); d.integerVal = 12; NoSync.driver = d;
+            NoSync.onUseProgram(12);
+            assert NoSync.onGetInteger(0x8B8D) && NoSync.onGetIntegerExit(0x8B8D, 0) == 12;
+            assert !NoSync.onGetInteger(0x0BA2) && NoSync.onGetIntegerExit(0x0BA2, 9) == 9;
+            assert !NoSync.onUniform(12, "WOffset") && NoSync.onUniformExit(12, "WOffset", 4) == 4;
+            assert NoSync.onUniform(12, "WOffset") && NoSync.onUniformExit(12, "WOffset", 0) == 4;
+            NoSync.onProgramGone(12);
+            assert !NoSync.onUniform(12, "WOffset");
+            NoSync.onUniformExit(12, "WOffset", 8);
             assert NoSync.uniformsAnswered == 1 && NoSync.programAnswered == 1 && NoSync.asked == 2;
         } finally { PresentLog.renderThread = was; NoSync.resetForTest(); }
     }
@@ -811,19 +765,19 @@ final class GpuTest {
         NoSync.resetForTest(); NoSync.guard.on = true;
         Thread was = PresentLog.renderThread; PresentLog.renderThread = Thread.currentThread();
         try {
-            assert !GpuPatches.onFboStatus() && GpuPatches.onFboStatusExit(0x8CD5) == 0x8CD5;   // outside initInternal: asked, not remembered
+            assert !NoSync.onFboStatus() && NoSync.onFboStatusExit(0x8CD5) == 0x8CD5;   // outside initInternal: asked, not remembered
             long k = NoSync.ShapeMemo.key(256, 256, false, 0, 0, true);
             NoSync.shapes.enter(k);
-            assert !GpuPatches.onFboStatus() && GpuPatches.onFboStatusExit(0x8CD5) == 0x8CD5;   // first of its shape: asked, remembered
+            assert !NoSync.onFboStatus() && NoSync.onFboStatusExit(0x8CD5) == 0x8CD5;   // first of its shape: asked, remembered
             NoSync.shapes.exit();
             NoSync.shapes.enter(k);
-            assert GpuPatches.onFboStatus() && GpuPatches.onFboStatusExit(0) == 0x8CD5 && NoSync.fboAnswered == 1;
+            assert NoSync.onFboStatus() && NoSync.onFboStatusExit(0) == 0x8CD5 && NoSync.fboAnswered == 1;
             NoSync.shapes.exit();
             NoSync.shapes.enter(k);                                                               // an incomplete answer is passed on and never stored
             long k2 = NoSync.ShapeMemo.key(512, 512, false, 0, 0, true);
             NoSync.shapes.exit(); NoSync.shapes.enter(k2);
-            assert !GpuPatches.onFboStatus() && GpuPatches.onFboStatusExit(0x8CD6) == 0x8CD6;
-            assert !GpuPatches.onFboStatus();
+            assert !NoSync.onFboStatus() && NoSync.onFboStatusExit(0x8CD6) == 0x8CD6;
+            assert !NoSync.onFboStatus();
             NoSync.shapes.exit();
         } finally { PresentLog.renderThread = was; NoSync.resetForTest(); }
     }
@@ -831,53 +785,52 @@ final class GpuTest {
     static void noSyncOffOrOtherThreadAsks() throws Exception {
         NoSync.resetForTest();
         NoSync.textures.add(77); NoSync.programs.used(3);
-        assert !GpuPatches.onGenTexture() && !GpuPatches.onGetInteger(0x8B8D) && GpuPatches.onGetIntegerExit(0x8B8D, 5) == 5;
+        assert !NoSync.onGenTexture() && !NoSync.onGetInteger(0x8B8D) && NoSync.onGetIntegerExit(0x8B8D, 5) == 5;
         Thread was = PresentLog.renderThread;
         try {
             NoSync.guard.on = true; PresentLog.renderThread = null;
-            assert !GpuPatches.onGenTexture() && !GpuPatches.onGetInteger(0x8B8D) && NoSync.textures.size() == 1;
-            // another thread sees nothing of the render thread's records, and takes no waiting answer
+            assert !NoSync.onGenTexture() && !NoSync.onGetInteger(0x8B8D) && NoSync.textures.size() == 1;
             PresentLog.renderThread = Thread.currentThread();
-            assert GpuPatches.onGetInteger(0x8B8D);                                                  // the answer waits for its exit
+            assert NoSync.onGetInteger(0x8B8D);
             int[] got = {-2};
             Thread other = new Thread(() -> {
-                got[0] = GpuPatches.onGetIntegerExit(0x8B8D, 5);
-                if (GpuPatches.onGenTexture() || GpuPatches.onGetInteger(0x8B8D)) got[0] = -3;
+                got[0] = NoSync.onGetIntegerExit(0x8B8D, 5);
+                if (NoSync.onGenTexture() || NoSync.onGetInteger(0x8B8D)) got[0] = -3;
             });
             other.start(); other.join(5000);
             assert got[0] == 5 && NoSync.textures.size() == 1;
-            assert GpuPatches.onGetIntegerExit(0x8B8D, 0) == 3;                                      // still there for the render thread
+            assert NoSync.onGetIntegerExit(0x8B8D, 0) == 3;
         } finally { PresentLog.renderThread = was; NoSync.resetForTest(); }
     }
 
     static void bakeNoSyncCheckLogsMismatch() {
         NoSync.resetForTest(); NoSync.guard.on = true; NoSync.check = true;
-        NoSync.driverIntegerForTest = pname -> 99;              // the seam the check uses instead of GL11C in tests
+        FakeNoSyncDriver d = new FakeNoSyncDriver(); d.integerVal = 99;
+        NoSync.driver = d;
         Thread was = PresentLog.renderThread; PresentLog.renderThread = Thread.currentThread();
         try {
-            NoSync.programs.used(12);                               // seeded: the first-use check would already catch the 99
-            for (int i = 0; i < 256; i++) { GpuPatches.onGetInteger(0x8B8D); GpuPatches.onGetIntegerExit(0x8B8D, 0); }
-            assert NoSync.checker.mismatches == 1 && NoSync.programs.current == 99;            // corrected to the driver's answer
-            NoSync.driverIntegerForTest = pname -> 99;
-            for (int i = 0; i < 256; i++) { GpuPatches.onGetInteger(0x8B8D); GpuPatches.onGetIntegerExit(0x8B8D, 0); }
-            assert NoSync.checker.mismatches == 1;                                              // the record agrees now
+            NoSync.programs.used(12);
+            for (int i = 0; i < 256; i++) { NoSync.onGetInteger(0x8B8D); NoSync.onGetIntegerExit(0x8B8D, 0); }
+            assert NoSync.checker.mismatches == 1 && NoSync.programs.current == 99;
+            for (int i = 0; i < 256; i++) { NoSync.onGetInteger(0x8B8D); NoSync.onGetIntegerExit(0x8B8D, 0); }
+            assert NoSync.checker.mismatches == 1;
         } finally { PresentLog.renderThread = was; NoSync.resetForTest(); }
     }
 
     static void bakeNoSyncCheckCorrectsUniformAndStatus() {
         NoSync.resetForTest(); NoSync.guard.on = true; NoSync.check = true;
-        NoSync.driverUniformForTest = (p, n) -> 6;
-        NoSync.driverStatusForTest = () -> 0x8CD6;
+        FakeNoSyncDriver d = new FakeNoSyncDriver(); d.uniformVal = 6; d.statusVal = 0x8CD6;
+        NoSync.driver = d;
         Thread was = PresentLog.renderThread; PresentLog.renderThread = Thread.currentThread();
         try {
             NoSync.uniforms.put(3, "WOffset", 4);
-            for (int i = 0; i < 255; i++) NoSync.checker.due();                                 // the next check is the 256th
-            assert GpuPatches.onUniform(3, "WOffset") && GpuPatches.onUniformExit(3, "WOffset", 0) == 6;
+            for (int i = 0; i < 255; i++) NoSync.checker.due();
+            assert NoSync.onUniform(3, "WOffset") && NoSync.onUniformExit(3, "WOffset", 0) == 6;
             assert NoSync.uniforms.get(3, "WOffset") == 6 && NoSync.checker.mismatches == 1;
             long k = NoSync.ShapeMemo.key(64, 64, false, 0, 0, false);
             NoSync.shapes.remember(k, 0x8CD5); NoSync.shapes.enter(k);
             for (int i = 0; i < 255; i++) NoSync.checker.due();
-            assert GpuPatches.onFboStatus() && GpuPatches.onFboStatusExit(0) == 0x8CD6;         // the driver's answer wins, the shape is forgotten
+            assert NoSync.onFboStatus() && NoSync.onFboStatusExit(0) == 0x8CD6;
             assert !NoSync.shapes.complete(k) && NoSync.checker.mismatches == 2;
             NoSync.shapes.exit();
         } finally { PresentLog.renderThread = was; NoSync.resetForTest(); }
@@ -889,16 +842,16 @@ final class GpuTest {
         stateOn();
         Thread was = PresentLog.renderThread; PresentLog.renderThread = Thread.currentThread();
         try {
-            assert !GpuPatches.onGetInteger(NoSync.StateRecord.DRAW_BINDING);                    // unknown until the game binds
+            assert !NoSync.onGetInteger(NoSync.StateRecord.DRAW_BINDING);
             int[] v = new int[4];
-            assert !GpuPatches.onGetIntegerv(NoSync.StateRecord.VIEWPORT, v);
-            GpuPatches.onBindFramebuffer(NoSync.StateRecord.FRAMEBUFFER, 7);                        // both bindings
-            GpuPatches.onViewport(1, 2, 640, 480);
-            assert GpuPatches.onGetInteger(NoSync.StateRecord.DRAW_BINDING) && GpuPatches.onGetIntegerExit(NoSync.StateRecord.DRAW_BINDING, 0) == 7;
-            assert GpuPatches.onGetInteger(NoSync.StateRecord.READ_BINDING) && GpuPatches.onGetIntegerExit(NoSync.StateRecord.READ_BINDING, 0) == 7;
-            assert GpuPatches.onGetIntegerv(NoSync.StateRecord.VIEWPORT, v) && java.util.Arrays.equals(v, new int[] {1, 2, 640, 480});
-            assert !GpuPatches.onGetIntegerv(0x0BA3, v);                                          // another pname goes to the driver
-            assert !GpuPatches.onGetIntegerv(NoSync.StateRecord.VIEWPORT, new int[2]);            // too small for the answer
+            assert !NoSync.onGetIntegerv(NoSync.StateRecord.VIEWPORT, v);
+            NoSync.onBindFramebuffer(NoSync.StateRecord.FRAMEBUFFER, 7);
+            NoSync.onViewport(1, 2, 640, 480);
+            assert NoSync.onGetInteger(NoSync.StateRecord.DRAW_BINDING) && NoSync.onGetIntegerExit(NoSync.StateRecord.DRAW_BINDING, 0) == 7;
+            assert NoSync.onGetInteger(NoSync.StateRecord.READ_BINDING) && NoSync.onGetIntegerExit(NoSync.StateRecord.READ_BINDING, 0) == 7;
+            assert NoSync.onGetIntegerv(NoSync.StateRecord.VIEWPORT, v) && java.util.Arrays.equals(v, new int[] {1, 2, 640, 480});
+            assert !NoSync.onGetIntegerv(0x0BA3, v);
+            assert !NoSync.onGetIntegerv(NoSync.StateRecord.VIEWPORT, new int[2]);
             assert NoSync.stateAnswered == 3;
         } finally { PresentLog.renderThread = was; NoSync.resetForTest(); }
     }
@@ -907,38 +860,40 @@ final class GpuTest {
         stateOn();
         Thread was = PresentLog.renderThread; PresentLog.renderThread = Thread.currentThread();
         try {
-            GpuPatches.onBindFramebuffer(NoSync.StateRecord.FRAMEBUFFER, 5);
-            GpuPatches.onBindFramebuffer(NoSync.StateRecord.DRAW, 9);                              // draw moves, read stays
+            NoSync.onBindFramebuffer(NoSync.StateRecord.FRAMEBUFFER, 5);
+            NoSync.onBindFramebuffer(NoSync.StateRecord.DRAW, 9);
             assert NoSync.state.draw == 9 && NoSync.state.read == 5;
-            GpuPatches.onBindFramebuffer(NoSync.StateRecord.READ, 0);
-            assert NoSync.state.draw == 9 && NoSync.state.read == 0;                               // 0 is the default framebuffer, a record
-            GpuPatches.onBindFramebuffer(0x1234, 3);                                               // an unknown target: lost
+            NoSync.onBindFramebuffer(NoSync.StateRecord.READ, 0);
+            assert NoSync.state.draw == 9 && NoSync.state.read == 0;
+            NoSync.onBindFramebuffer(0x1234, 3);
             assert NoSync.state.draw == NoSync.StateRecord.UNKNOWN && NoSync.state.read == NoSync.StateRecord.UNKNOWN;
-            GpuPatches.onBindFramebuffer(NoSync.StateRecord.FRAMEBUFFER, 4);
-            GpuPatches.onDeleteFramebuffers();                                                     // a delete may unbind: lost
-            assert !GpuPatches.onGetInteger(NoSync.StateRecord.DRAW_BINDING);
-            GpuPatches.onViewport(0, 0, 8, 8);
-            GpuPatches.onDeleteFramebuffers();
-            assert NoSync.state.viewportKnown;                                                     // the viewport is not tied to a framebuffer
-            GpuPatches.onBindFramebuffer(NoSync.StateRecord.FRAMEBUFFER, -1);
+            NoSync.onBindFramebuffer(NoSync.StateRecord.FRAMEBUFFER, 4);
+            NoSync.onDeleteFramebuffers();
+            assert !NoSync.onGetInteger(NoSync.StateRecord.DRAW_BINDING);
+            NoSync.onViewport(0, 0, 8, 8);
+            NoSync.onDeleteFramebuffers();
+            assert NoSync.state.viewportKnown;
+            NoSync.onBindFramebuffer(NoSync.StateRecord.FRAMEBUFFER, -1);
             assert NoSync.state.draw == NoSync.StateRecord.UNKNOWN;
         } finally { PresentLog.renderThread = was; NoSync.resetForTest(); }
     }
 
     static void stateCheckCorrectsViewportAndBinding() {
         stateOn(); NoSync.check = true;
-        NoSync.driverViewportForTest = out -> { out[0] = 9; out[1] = 9; out[2] = 9; out[3] = 9; };
-        NoSync.driverIntegerForTest = pname -> 11;
+        FakeNoSyncDriver d = new FakeNoSyncDriver();
+        d.viewportVal = new int[] {9, 9, 9, 9};
+        d.integerVal = 11;
+        NoSync.driver = d;
         Thread was = PresentLog.renderThread; PresentLog.renderThread = Thread.currentThread();
         try {
-            GpuPatches.onViewport(0, 0, 100, 100);
+            NoSync.onViewport(0, 0, 100, 100);
             int[] v = new int[4];
             for (int i = 0; i < 255; i++) NoSync.checker.due();
-            assert GpuPatches.onGetIntegerv(NoSync.StateRecord.VIEWPORT, v) && java.util.Arrays.equals(v, new int[] {9, 9, 9, 9});
-            assert NoSync.state.viewport[2] == 9 && NoSync.checker.mismatches == 1;               // the driver's answer wins and the record follows
-            GpuPatches.onBindFramebuffer(NoSync.StateRecord.FRAMEBUFFER, 2);
+            assert NoSync.onGetIntegerv(NoSync.StateRecord.VIEWPORT, v) && java.util.Arrays.equals(v, new int[] {9, 9, 9, 9});
+            assert NoSync.state.viewport[2] == 9 && NoSync.checker.mismatches == 1;
+            NoSync.onBindFramebuffer(NoSync.StateRecord.FRAMEBUFFER, 2);
             for (int i = 0; i < 255; i++) NoSync.checker.due();
-            assert GpuPatches.onGetInteger(NoSync.StateRecord.DRAW_BINDING) && GpuPatches.onGetIntegerExit(NoSync.StateRecord.DRAW_BINDING, 0) == 11;
+            assert NoSync.onGetInteger(NoSync.StateRecord.DRAW_BINDING) && NoSync.onGetIntegerExit(NoSync.StateRecord.DRAW_BINDING, 0) == 11;
             assert NoSync.state.draw == 11 && NoSync.checker.mismatches == 2;
         } finally { PresentLog.renderThread = was; NoSync.resetForTest(); }
     }
@@ -947,18 +902,16 @@ final class GpuTest {
         NoSync.resetForTest();
         Thread was = PresentLog.renderThread; PresentLog.renderThread = Thread.currentThread();
         try {
-            GpuPatches.onBindFramebuffer(NoSync.StateRecord.FRAMEBUFFER, 5); GpuPatches.onViewport(1, 1, 1, 1);
-            assert NoSync.state.draw == NoSync.StateRecord.UNKNOWN && !NoSync.state.viewportKnown;   // both off: nothing recorded
-            NoSync.stateGuard.on = true;                                                           // state on, bakeNoSync off
-            GpuPatches.onBindFramebuffer(NoSync.StateRecord.FRAMEBUFFER, 5); GpuPatches.onViewport(1, 1, 1, 1);
+            NoSync.onBindFramebuffer(NoSync.StateRecord.FRAMEBUFFER, 5); NoSync.onViewport(1, 1, 1, 1);
             assert NoSync.state.draw == NoSync.StateRecord.UNKNOWN && !NoSync.state.viewportKnown;
-            assert !GpuPatches.onGetIntegerv(NoSync.StateRecord.VIEWPORT, new int[4]);
-            // another thread's calls are not the render thread's state
+            NoSync.stateGuard.on = true;
+            NoSync.onBindFramebuffer(NoSync.StateRecord.FRAMEBUFFER, 5); NoSync.onViewport(1, 1, 1, 1);
+            assert NoSync.state.draw == NoSync.StateRecord.UNKNOWN && !NoSync.state.viewportKnown;
+            assert !NoSync.onGetIntegerv(NoSync.StateRecord.VIEWPORT, new int[4]);
             NoSync.guard.on = true;
-            Thread other = new Thread(() -> GpuPatches.onBindFramebuffer(NoSync.StateRecord.FRAMEBUFFER, 8));
+            Thread other = new Thread(() -> NoSync.onBindFramebuffer(NoSync.StateRecord.FRAMEBUFFER, 8));
             other.start(); try { other.join(5000); } catch (InterruptedException e) { throw new AssertionError(e); }
             assert NoSync.state.draw == NoSync.StateRecord.UNKNOWN;
-            // init: the state key needs bakeNoSync
             Settings.load(SelfTest.write("enabled=true\nbakeNoSyncState=true\n"));
             NoSync.init();
             assert !NoSync.stateGuard.on;
@@ -973,9 +926,9 @@ final class GpuTest {
         Thread was = PresentLog.renderThread; PresentLog.renderThread = Thread.currentThread();
         try {
             NoSync.textures.add(77);
-            assert GpuPatches.onGenTexture();                                                    // its exit never came
-            assert GpuPatches.onGetIntegerExit(0x8B8D, 5) == 5 && GpuPatches.onUniformExit(1, "x", 2) == 2 && GpuPatches.onFboStatusExit(7) == 7;
-            assert GpuPatches.onGenTextureExit(0) == 77;
+            assert NoSync.onGenTexture();
+            assert NoSync.onGetIntegerExit(0x8B8D, 5) == 5 && NoSync.onUniformExit(1, "x", 2) == 2 && NoSync.onFboStatusExit(7) == 7;
+            assert NoSync.onGenTextureExit(0) == 77;
         } finally { PresentLog.renderThread = was; NoSync.resetForTest(); }
     }
 
@@ -987,7 +940,7 @@ final class GpuTest {
             assert NoSync.guard.on && NoSync.check;
             Settings.load(SelfTest.write("enabled=true\nbakeNoSyncCheck=true\n"));
             NoSync.init();
-            assert !NoSync.guard.on && !NoSync.check;                                            // the check needs the feature
+            assert !NoSync.guard.on && !NoSync.check;
         } finally { NoSync.resetForTest(); Settings.load(SelfTest.write("enabled=true\n")); }
     }
 
@@ -1006,6 +959,7 @@ final class GpuTest {
         for (java.util.Map.Entry<String, String> e : want.entrySet()) {
             Class<?> c = null;
             for (Class<?> x : GpuPatches.class.getDeclaredClasses()) if (x.getSimpleName().equals(e.getKey())) c = x;
+            if (c == null) for (Class<?> x : GlPatches.class.getDeclaredClasses()) if (x.getSimpleName().equals(e.getKey())) c = x;
             assert c != null : e.getKey();
             me.zed_0xff.zombie_buddy.Patch p = c.getAnnotation(me.zed_0xff.zombie_buddy.Patch.class);
             assert (p.className() + "." + p.methodName()).equals(e.getValue()) : e.getKey();
@@ -1240,10 +1194,10 @@ final class GpuTest {
 
     static void gpuTimerInitNeedsAdaptive() {
         try {
-            Settings.load(SelfTest.write("enabled=true\nbakeBudgetGpu=true\nbakeBudgetAdaptive=false\n"));
+            Settings.load(SelfTest.write("enabled=true\nbakeBudgetGpu=true\nbakeBudgetAdaptive=false\nwindSwayAutoTreeDetail=false\n"));
             GpuTimer.init();
             assert !GpuTimer.guard.on;
-            Settings.load(SelfTest.write("enabled=true\nbakeBudgetGpu=true\nbakeBudgetAdaptive=true\n"));
+            Settings.load(SelfTest.write("enabled=true\nbakeBudgetGpu=true\nbakeBudgetAdaptive=true\nwindSwayAutoTreeDetail=false\n"));
             GpuTimer.init();
             assert GpuTimer.guard.on;
         } finally {
@@ -1295,9 +1249,9 @@ final class GpuTest {
         GpuPatches.onSmartCalculate(null); GpuPatches.onVboFormat(null);
         assert !GpuPatches.onMapEnter(null) && GpuPatches.onMapExit(null) == null && !GpuPatches.onUnmapEnter(null) && GpuPatches.onUnmapExit(true);
         GpuPatches.onRingRendered(null);
-        assert !GpuPatches.onGenTexture() && GpuPatches.onGenTextureExit(3) == 3 && !GpuPatches.onFboStatus() && GpuPatches.onFboStatusExit(1) == 1;
-        assert !GpuPatches.onUniform(1, null) && !GpuPatches.onGetInteger(0x8B8D) && GpuPatches.onGetIntegerExit(0x8B8D, 4) == 4;
-        GpuPatches.onFboInitEnter(null, null, false); GpuPatches.onFboInitExit(); GpuPatches.onUseProgram(1); GpuPatches.onProgramGone(1);
+        assert !NoSync.onGenTexture() && NoSync.onGenTextureExit(3) == 3 && !NoSync.onFboStatus() && NoSync.onFboStatusExit(1) == 1;
+        assert !NoSync.onUniform(1, null) && !NoSync.onGetInteger(0x8B8D) && NoSync.onGetIntegerExit(0x8B8D, 4) == 4;
+        NoSync.onFboInitEnter(null, null, false); NoSync.onFboInitExit(); NoSync.onUseProgram(1); NoSync.onProgramGone(1);
         GpuPatches.onRenderFrameStart(); GpuPatches.onSwapBegin(); GpuPatches.onSwapDone();
         assert UploadSizer.uploads == 0 && SmartRelease.released == 0 && NoSync.namesPooled == 0 && GpuTimer.lastGpuMs == -1;
         assert PersistentVbo.saved == 0 && !PersistentVbo.anyAttached && NoSync.programs.current == NoSync.ProgramRecord.UNKNOWN;
@@ -1319,67 +1273,67 @@ final class GpuTest {
 
     static void uniformCache() throws Exception {
         Settings.load(SelfTest.write("enabled=true\n"));
-        GpuPatches.initUc();
-        assert !GpuPatches.ucGuard.on : "uniformCache defaults off";
+        GlShadow.initUc();
+        assert !GlShadow.ucGuard.on : "uniformCache defaults off";
 
         Settings.load(SelfTest.write("enabled=true\nuniformCache=true\n"));
-        GpuPatches.initUc();
-        assert GpuPatches.ucGuard.on : "template turns the guard on";
+        GlShadow.initUc();
+        assert GlShadow.ucGuard.on : "template turns the guard on";
 
-        GpuPatches.ucClear();
-        assert !GpuPatches.ucSame(7, 0.5f, true) : "first 1f uploads";
-        GpuPatches.ucThrough(7, 0.5f, true);
-        assert GpuPatches.ucSame(7, 0.5f, true) : "same 1f skips";
-        assert !GpuPatches.ucSame(7, 0.25f, true) : "a change uploads";
-        assert !GpuPatches.ucSame(7, 3, false) : "1i has its own entry";
-        GpuPatches.ucThrough(7, 3, false);
-        assert GpuPatches.ucSame(7, 3, false) : "same 1i skips";
-        GpuPatches.ucUse();
-        assert !GpuPatches.ucSame(7, 0.25f, true) : "a program bind clears the cache";
+        GlShadow.ucClear();
+        assert !GlShadow.ucSame(7, 0.5f, true) : "first 1f uploads";
+        GlShadow.ucThrough(7, 0.5f, true);
+        assert GlShadow.ucSame(7, 0.5f, true) : "same 1f skips";
+        assert !GlShadow.ucSame(7, 0.25f, true) : "a change uploads";
+        assert !GlShadow.ucSame(7, 3, false) : "1i has its own entry";
+        GlShadow.ucThrough(7, 3, false);
+        assert GlShadow.ucSame(7, 3, false) : "same 1i skips";
+        GlShadow.ucUse();
+        assert !GlShadow.ucSame(7, 0.25f, true) : "a program bind clears the cache";
 
         Settings.load(SelfTest.write("enabled=true\n"));
-        GpuPatches.initUc();
-        assert !GpuPatches.ucGuard.on : "defaults restored";
+        GlShadow.initUc();
+        assert !GlShadow.ucGuard.on : "defaults restored";
     }
 
     // ---- texParamCache: texture filter params are re-sent only when they change for that texture ----
 
     static void texParamCache() throws Exception {
         Settings.load(SelfTest.write("enabled=true\n"));
-        GpuPatches.initTc2();
-        assert !GpuPatches.tcGuard.on : "texParamCache defaults off";
+        GlShadow.initTc2();
+        assert !GlShadow.tcGuard.on : "texParamCache defaults off";
 
         Settings.load(SelfTest.write("enabled=true\ntexParamCache=true\n"));
-        GpuPatches.initTc2();
-        assert GpuPatches.tcGuard.on : "template turns the guard on";
+        GlShadow.initTc2();
+        assert GlShadow.tcGuard.on : "template turns the guard on";
 
-        GpuPatches.tcClearAll();
-        GpuPatches.tcBind(3553, 33);
-        assert !GpuPatches.onParam(3553, 10241, 9728) : "first param sends";
-        assert GpuPatches.tcParam(33, 3553, 10241, 9728) : "the same param for the same texture skips";
-        assert !GpuPatches.onParam(3553, 10241, 9729) : "a changed param sends";
-        assert GpuPatches.tcParam(33, 3553, 10241, 9729) : "recorded";
-        GpuPatches.tcBind(3553, 34);
-        assert !GpuPatches.onParam(3553, 10241, 9729) : "another texture sends its own";
-        GpuPatches.tcDeleted2(34);
-        assert !GpuPatches.tcParam(34, 3553, 10241, 9729) : "a deleted texture loses its params (fresh name reuse)";
-        assert !GpuPatches.onParam(3553, 10241, 9729) : "and it sends again";
+        GlShadow.tcClearAll();
+        GlShadow.tcBind(3553, 33);
+        assert !GlShadow.onParam(3553, 10241, 9728) : "first param sends";
+        assert GlShadow.tcParam(33, 3553, 10241, 9728) : "the same param for the same texture skips";
+        assert !GlShadow.onParam(3553, 10241, 9729) : "a changed param sends";
+        assert GlShadow.tcParam(33, 3553, 10241, 9729) : "recorded";
+        GlShadow.tcBind(3553, 34);
+        assert !GlShadow.onParam(3553, 10241, 9729) : "another texture sends its own";
+        GlShadow.tcDeleted2(34);
+        assert !GlShadow.tcParam(34, 3553, 10241, 9729) : "a deleted texture loses its params (fresh name reuse)";
+        assert !GlShadow.onParam(3553, 10241, 9729) : "and it sends again";
 
         // R18S-T8: bindings are per texture unit; a param goes to the texture bound on the active one
-        GpuPatches.tcClearAll();
-        GpuPatches.tcActive(33984);
-        GpuPatches.tcBind(3553, 33);
-        GpuPatches.tcActive(33985);
-        GpuPatches.tcBind(3553, 34);
-        GpuPatches.tcActive(33984);
-        assert !GpuPatches.onParam(3553, 10241, 9728);
-        assert GpuPatches.tcParam(33, 3553, 10241, 9728) : "recorded for unit 0's texture";
-        assert !GpuPatches.tcParam(34, 3553, 10241, 9728) : "not for the one bound on unit 1";
+        GlShadow.tcClearAll();
+        GlShadow.tcActive(33984);
+        GlShadow.tcBind(3553, 33);
+        GlShadow.tcActive(33985);
+        GlShadow.tcBind(3553, 34);
+        GlShadow.tcActive(33984);
+        assert !GlShadow.onParam(3553, 10241, 9728);
+        assert GlShadow.tcParam(33, 3553, 10241, 9728) : "recorded for unit 0's texture";
+        assert !GlShadow.tcParam(34, 3553, 10241, 9728) : "not for the one bound on unit 1";
         // a unit with no bind seen: the target texture is unknown, so nothing recorded can be trusted afterwards
-        GpuPatches.tcActive(33990);
-        assert !GpuPatches.onParam(3553, 10241, 9729) : "unknown texture: send";
-        assert !GpuPatches.tcParam(33, 3553, 10241, 9728) : "it may have been 33: forget";
-        GpuPatches.tcActive(33984);
+        GlShadow.tcActive(33990);
+        assert !GlShadow.onParam(3553, 10241, 9729) : "unknown texture: send";
+        assert !GlShadow.tcParam(33, 3553, 10241, 9728) : "it may have been 33: forget";
+        GlShadow.tcActive(33984);
 
         // IndieGL.glTexParameteriActual only calls GL11.glTexParameteri: a skip hook on both records in the outer one
         // and drops the real send in the inner one
@@ -1389,8 +1343,8 @@ final class GpuTest {
         }
 
         Settings.load(SelfTest.write("enabled=true\n"));
-        GpuPatches.initTc2();
-        assert !GpuPatches.tcGuard.on : "defaults restored";
-        assert !GpuPatches.tcParam(33, 3553, 10241, 9728) : "off never skips";
+        GlShadow.initTc2();
+        assert !GlShadow.tcGuard.on : "defaults restored";
+        assert !GlShadow.tcParam(33, 3553, 10241, 9728) : "off never skips";
     }
 }

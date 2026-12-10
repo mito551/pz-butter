@@ -27,7 +27,8 @@ import zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import coverage
-import frames
+import modinfo
+import rundir
 
 MODS_LOCAL = os.path.expanduser("~/Zomboid/mods")
 MODS_WORKSHOP = "/home/mitori/.steam/steam/steamapps/workshop/content/108600"
@@ -75,41 +76,12 @@ def _mods_in(root):
     return out
 
 
-def _version_dirs(folder):
-    """Version dirs best first: 42, then 42.x desc, then common, then the folder itself."""
-    def key(v):
-        if v == "42":
-            return (2, 99.0)
-        if re.fullmatch(r"42\.\d+", v):
-            return (2, float(v[3:]))
-        if v == "common":
-            return (1, 0.0)
-        return (0, 0.0)
-
-    vers = []
-    try:
-        names = os.listdir(folder)
-    except OSError:
-        return []
-    for name in names:
-        if os.path.isfile(os.path.join(folder, name, "mod.info")):
-            vers.append(name)
-    vers.sort(key=key, reverse=True)
-    return [os.path.join(folder, v) for v in vers] + ([folder] if os.path.isfile(os.path.join(folder, "mod.info")) else [])
+_version_dirs = modinfo.version_dirs
 
 
 def _mod_info(vdir):
-    path = os.path.join(vdir, "mod.info")
-    try:
-        text = open(path, encoding="utf-8", errors="replace").read()
-    except OSError:
-        return {}
-    out = {}
-    for field in ("id", "name", "javaPkgName", "javaJarFile"):
-        m = re.search(rf"{field}\s*=\s*([^,\n]+)", text)
-        if m:
-            out[field] = m.group(1).strip()
-    return out
+    info = modinfo.read_dir(vdir, first_wins=True)
+    return {k: info[k] for k in ("id", "name", "javaPkgName", "javaJarFile") if k in info}
 
 
 def _jar_packages(jar_path):
@@ -149,12 +121,7 @@ def mod_table(modlist_path, roots, report=None):
     root merge (they are one mod's folders); a mod whose files disagree across
     version dirs takes the best version dir only.
     """
-    ids = []
-    for line in open(modlist_path, encoding="utf-8", errors="replace"):
-        m = re.match(r"\s*mod\s*=\s*([^,]+),", line)
-        if m and m.group(1) not in ids:
-            ids.append(m.group(1))
-    enabled = set(ids)
+    enabled = set(modinfo.active_ids(modlist_path))
     table = {}
     jar_mods = {}
     claimed = {}
@@ -191,11 +158,7 @@ def mod_table(modlist_path, roots, report=None):
 def jar_mod_map(modlist_path, roots):
     """jar file basename -> mod id, for mapping modCompat log lines back to mods."""
     mods = {}
-    ids = set()
-    for line in open(modlist_path, encoding="utf-8", errors="replace"):
-        m = re.match(r"\s*mod\s*=\s*([^,]+),", line)
-        if m:
-            ids.add(m.group(1))
+    ids = set(modinfo.active_ids(modlist_path))
     claimed = set()
     for root in roots:
         for folder in _mods_in(root):
@@ -387,11 +350,7 @@ def _patched(run_dir, jar_mods):
 
 def _slow_spans(run_dir, cap_fps):
     """(start, end) epoch ms spans of frames over 2x the frame cap, from frames.out."""
-    spans = []
-    threshold = 2.0 * 1000.0 / float(cap_fps)
-    path = os.path.join(run_dir, "frames.out")
-    if not os.path.isfile(path):
-        return spans
+    return rundir.RunDir(run_dir).slow_spans(cap_fps)
     for line in open(path, encoding="utf-8", errors="replace"):
         p = line.split()
         if len(p) < 3:
@@ -415,19 +374,9 @@ def main(argv=None):
     args = ap.parse_args(argv)
 
     run_dir = args.run_dir
-    marks_path = os.path.join(run_dir, "marks.out")
     try:
-        marks = frames.read_marks(open(marks_path, encoding="utf-8", errors="replace").read().splitlines())
-    except OSError:
-        marks = []
-    try:
-        if args.window == "manual":
-            ws, we, _ = frames.manual_window(marks)
-        else:
-            ws, we = frames.window_bounds(marks, args.window)
-    except SystemExit:
-        ws = we = None
-    if ws is None or we is None:
+        ws, we = rundir.RunDir(run_dir).window(args.window, require_end=True)
+    except ValueError:
         print("no window", file=sys.stderr)
         raise SystemExit(1)
 

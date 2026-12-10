@@ -24,15 +24,16 @@ final class ZombieLod {
     /** zombieSimLodTiles (0 = off) and zombieSimLodSteps (1 to 3). */
     static int simTiles, simSteps = 1;
 
-    // The cull in progress.
-    static boolean inCull;
-    static Thread cullThread;
-    static int grants, adds, effCap, depth;
+    // The cull in progress (encapsulated: transitions run through enterCull/exitIfOpen/onCulledEnter/onCulledExit).
+    private static boolean inCull;
+    private static Thread cullThread;
+    static int grants, adds, effCap;
+    private static int depth;
     static long addNs;
 
-    /** The setSceneCulled call in flight (set by the enter shim, read and cleared by the exit shim). */
-    static boolean inflightRewrite;
-    static long inflightT0;
+    /** The setSceneCulled call in flight (set by onCulledEnter, read and cleared by onCulledExit). */
+    private static boolean inflightRewrite;
+    private static long inflightT0;
 
     /** Rewrites by the cap and by the budget since start. */
     static long capped, deferred;
@@ -219,7 +220,66 @@ final class ZombieLod {
         inCull = false;
     }
 
-    static void exitCull() { endCull(); }
+    /** Closes a cull opened by the current thread, whatever the keys say now. */
+    static void exitIfOpen() {
+        if (!inCull) return;
+        try {
+            if (Thread.currentThread() == cullThread) endCull();
+        } catch (Throwable t) { cullGuard().fail(t); }
+    }
+
+    /** IsoGameCharacter.setSceneCulled entry transition. */
+    static boolean onCulledEnter(Object self, boolean culled) {
+        if (!inCull) return culled;
+        try {
+            if (Thread.currentThread() != cullThread) return culled;
+            if (depth++ > 0 || culled) return culled;
+            boolean added = ((zombie.characters.IsoGameCharacter) self).isAddedToModelManager();
+            if (decide(false, added)) {
+                inflightRewrite = true;
+                return true;
+            }
+            if (!added && budgetGuard.on) {
+                try { inflightT0 = System.nanoTime(); }
+                catch (Throwable t) { budgetGuard.fail(t); }
+            }
+            return false;
+        } catch (Throwable t) {
+            cullGuard().fail(t);
+            inflightRewrite = false;
+            inflightT0 = 0;
+            return culled;
+        }
+    }
+
+    /** IsoGameCharacter.setSceneCulled exit transition (also on a throw). */
+    static void onCulledExit(Object self) {
+        if (!inCull) return;
+        try {
+            if (Thread.currentThread() != cullThread) return;
+            if (depth > 0 && --depth > 0) return;
+            boolean rewritten = inflightRewrite;
+            long t0 = inflightT0;
+            if (!rewritten && t0 == 0) return;
+            inflightRewrite = false;
+            inflightT0 = 0;
+            if (rewritten) {
+                // stock's culled branch also ends the blend: the call stock would have made past its own limit
+                zombie.characters.IsoGameCharacter c = (zombie.characters.IsoGameCharacter) self;
+                if (c.hasAnimationPlayer()) c.getAnimationPlayer().doBlending = false;
+            } else {
+                // the clock is armed only for a zombie not yet in the model manager, so this is always a first-time add
+                try { granted(false, System.nanoTime() - t0); }
+                catch (Throwable t) { budgetGuard.fail(t); }
+            }
+        } catch (Throwable t) { cullGuard().fail(t); }
+    }
+
+    static boolean inCull() { return inCull; }
+    static Thread cullThread() { return cullThread; }
+    static int depth() { return depth; }
+    static boolean inflightClean() { return !inflightRewrite && inflightT0 == 0; }
+    static void setDepthForTest(int d) { depth = d; }
 
     /** Tempo: the cap never starves the blend budget. 0 stays 0 (no cap). */
     static int effectiveCap(int cap, int blendNow) { return cap <= 0 ? 0 : Math.max(cap, blendNow); }

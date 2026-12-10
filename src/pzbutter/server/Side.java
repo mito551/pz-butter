@@ -1,31 +1,13 @@
 package pzbutter;
 
-import java.lang.invoke.VarHandle;
-
 /**
  * Which side of the game this JVM is. A dedicated or hosted server runs the same jar as a client
  * (media/java/common), so every feature asks here before it reads its key.
  *
  * <p>Read live, not cached at startup: a multiplayer client only sets GameClient.client after the
- * mod has loaded. The static reads use VarHandles so looking at a game class never initialises it.
+ * mod has loaded. The static reads use sun.misc.Unsafe so looking at a game class never initialises it.
  */
 public final class Side {
-    /** Keys that only make sense in the server process. */
-    private static final java.util.Set<String> SERVER = of(Keys.Where.SERVER);
-
-    /** Keys that run on both sides: the master switch, the frame log and the loader fixes. */
-    private static final java.util.Set<String> BOTH = of(Keys.Where.BOTH);
-
-    private static java.util.Set<String> of(Keys.Where w) {
-        java.util.Set<String> r = new java.util.HashSet<>();
-        for (Keys.Key k : Keys.BY_NAME.values()) if (k.side() == w) r.add(k.name());
-        return java.util.Collections.unmodifiableSet(r);
-    }
-
-    static java.util.Set<String> serverKeys() { return SERVER; }
-
-    static java.util.Set<String> bothKeys() { return BOTH; }
-
     private static final java.util.Set<String> told = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     private static volatile boolean testSet, testServer, testMpClient;
@@ -66,8 +48,13 @@ public final class Side {
      * inert on a client; one line says so the first time a suppressed key is asked for.
      */
     public static boolean allowed(String key) {
+        return allowed(key, Keys.BY_NAME.get(key));
+    }
+
+    static boolean allowed(String key, Keys.Key k) {
+        Keys.Where side = k == null ? Keys.Where.CLIENT : k.side();
         boolean server = server();
-        boolean ok = SERVER.contains(key) ? server : BOTH.contains(key) || !server;
+        boolean ok = side == Keys.Where.SERVER ? server : side == Keys.Where.BOTH || !server;
         if (!ok && told.add(key)) Log.say(key + ": off (" + (server ? "server" : "client") + ")");
         return ok;
     }

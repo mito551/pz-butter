@@ -7,6 +7,22 @@ import me.zed_0xff.zombie_buddy.Patch;
 public final class Patches {
     private Patches() {}
 
+    /** Non-zombie frame-end housekeeping (game thread): second-pass retransforms, dev marks/scenes, GC fixes, and streaming stats. */
+    public static void onFrameEnd() {
+        if (ZbAccess.secondPass) ZbAccess.retransformSecondPass();
+        DevMarks.poll();
+        if (SceneDriver.sceneSet()) SceneDriver.tick(System.currentTimeMillis());
+        if (DevAutoBoot.active()) DevAutoBoot.tick();
+        if (RuntimeFixes.gcGuard.on && Threads.main()) {
+            try { RuntimeFixes.tick(System.nanoTime()); }
+            catch (Throwable t) { RuntimeFixes.gcGuard.fail(t); }
+        }
+        if (StreamPatches.wanted() && Threads.main()) {
+            try { StreamPatches.tick(System.nanoTime()); }
+            catch (Throwable t) { Log.say("stream stats failed: " + t); }
+        }
+    }
+
     @Patch(className = "zombie.GameWindow", methodName = "frameStep")
     @On(Threads.Kind.MAIN)
     public static class Frame {
@@ -14,6 +30,6 @@ public final class Patches {
         public static void enter() { LuaPatches.onFrameYield(); DeliveryPatches.onFrameGate(); FrameClock.enter(); DeliveryPatches.onFrameStarted(); LuaBudget.frameStart(); }
 
         @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
-        public static void exit() { FrameClock.exit(); DeliveryPatches.onFrameEnd(); LuaBudget.frameEnd(); LuaBoundary.frameEnd(); LuaPatches.onFrameEndFiles(); Quality.onFrame(); MemoryCare.onFrame(); LogPatches.onFrameEnd(); ZombiePatches.onFrameEnd(); if (LuaZombie.on) try { LuaZombie.frameEnd(System.nanoTime()); } catch (Throwable t) { LuaZombie.on = false; } if (Census.guard.on) Census.frameEnd(System.nanoTime()); }
+        public static void exit() { FrameClock.exit(); DeliveryPatches.onFrameEnd(); LuaBudget.frameEnd(); LuaBoundary.frameEnd(); LuaPatches.onFrameEndFiles(); Quality.onFrame(); MemoryCare.onFrame(); LogPatches.onFrameEnd(); Patches.onFrameEnd(); ZombiePatches.onFrameEnd(); if (LuaZombie.on) try { LuaZombie.frameEnd(System.nanoTime()); } catch (Throwable t) { LuaZombie.on = false; } if (Census.guard.on) Census.frameEnd(System.nanoTime()); }
     }
 }

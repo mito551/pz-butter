@@ -16,9 +16,9 @@ public final class StreamWake {
 
     public static final Guard guard = new Guard("wake");
 
-    /** Whether WakeTransform was installed during premain, and why not. */
-    public static volatile boolean transformState;
-    public static volatile String transformReason = "wake off";
+    /** Whether the wake premain rewrite applied, and why not. */
+    static boolean transformActive() { return FastTransform.active("wake"); }
+    static String transformReason() { return FastTransform.reason("wake"); }
 
     private static volatile Thread streamerThread;
     private static volatile boolean jobQueued;
@@ -38,7 +38,7 @@ public final class StreamWake {
         try {
             guard.on = Settings.enabled && Settings.flag("wake");
             timing = Settings.enabled && Settings.flag("streamTiming");
-            if (guard.on) Log.say("wake: transform " + (transformState ? "active" : "off (" + transformReason + ")"));
+            if (guard.on) Log.say("wake: transform " + (transformActive() ? "active" : "off (" + transformReason() + ")"));
         } catch (Throwable t) { guard.fail(t); guard.on = false; timing = false; }
     }
 

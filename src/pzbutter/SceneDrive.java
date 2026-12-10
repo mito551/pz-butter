@@ -13,10 +13,10 @@ public final class SceneDrive implements SceneDriver.Action {
     public SceneDrive(Driver driver) { this.driver = driver; }
 
     public interface Driver {
-        zombie.characters.IsoPlayer player();
+        Object player();
         // returns spawned vehicle or null
-        Object spawn(zombie.characters.IsoPlayer player, int targetKmh);
-        boolean enter(Object vehicle, zombie.characters.IsoPlayer player);
+        Object spawn(Object player, int targetKmh);
+        boolean enter(Object vehicle, Object player);
         void hotwire(Object vehicle);
         boolean startEngine(Object vehicle);
         boolean engineRunning(Object vehicle);
@@ -29,36 +29,7 @@ public final class SceneDrive implements SceneDriver.Action {
         void holdForward(boolean on);
         void holdLeft(boolean on);
         void holdRight(boolean on);
-        boolean dead(zombie.characters.IsoPlayer player);
-    }
-
-    public static class Fake implements Driver {
-        public zombie.characters.IsoPlayer playerVal = null;
-        public Object vehicle = new Object();
-        public boolean enterOk = true;
-        public boolean engineOk = true;
-        public boolean inWorldOk = true;
-        public boolean engineRunningOk = true;
-        public float speedVal = 0;
-        public float headingVal = 0;
-        public zombie.iso.Vector2 pos = new zombie.iso.Vector2(0, 0);
-        public boolean deadVal = false;
-        public boolean heldF, heldL, heldR;
-        public zombie.characters.IsoPlayer player() { return playerVal; }
-        public Object spawn(zombie.characters.IsoPlayer player, int targetKmh) { return vehicle; }
-        public boolean inWorld(Object vehicle) { return inWorldOk; }
-        public boolean alive(Object vehicle) { return inWorldOk; }
-        public boolean enter(Object vehicle, zombie.characters.IsoPlayer player) { return enterOk; }
-        public void hotwire(Object vehicle) { }
-        public boolean startEngine(Object vehicle) { return engineOk; }
-        public boolean engineRunning(Object vehicle) { return engineRunningOk; }
-        public float speed(Object vehicle) { return speedVal; }
-        public float heading(Object vehicle) { return headingVal; }
-        public zombie.iso.Vector2 position(Object vehicle) { return pos; }
-        public void holdForward(boolean on) { heldF = on; }
-        public void holdLeft(boolean on) { heldL = on; }
-        public void holdRight(boolean on) { heldR = on; }
-        public boolean dead(zombie.characters.IsoPlayer player) { return deadVal; }
+        boolean dead(Object player);
     }
 
     // pure steering decision
@@ -86,7 +57,7 @@ public final class SceneDrive implements SceneDriver.Action {
     private int originX, originY, originZ;
     private int index;
     private boolean hasRoute;
-    private zombie.characters.IsoPlayer player;
+    private Object player;
     private int targetKmh;
     private long windowStartMs = -1;
     private boolean windowChecked;
@@ -99,16 +70,17 @@ public final class SceneDrive implements SceneDriver.Action {
             route = SceneDriver.parseRoute(Settings.text("devRoute"));
             hasRoute = route != null && route.length > 0;
             originX = originY = originZ = 0;
-            if (player != null) {
-                originX = (int) Math.floor(player.getX());
-                originY = (int) Math.floor(player.getY());
-                originZ = (int) Math.floor(player.getZ());
+            int[] orig = SceneDriver.world.playerOrigin();
+            if (orig != null) {
+                originX = orig[0];
+                originY = orig[1];
+                originZ = orig[2];
             }
             index = 0;
 
-            fwdCode = zombie.core.Core.getInstance().getKeyBinding("Forward").keyValue();
-            leftCode = zombie.core.Core.getInstance().getKeyBinding("Left").keyValue();
-            rightCode = zombie.core.Core.getInstance().getKeyBinding("Right").keyValue();
+            fwdCode = SceneDriver.world.keyBinding("Forward");
+            leftCode = SceneDriver.world.keyBinding("Left");
+            rightCode = SceneDriver.world.keyBinding("Right");
 
             if (player == null) { SceneDriver.end("no player"); return; }
 
@@ -200,10 +172,11 @@ public final class SceneDrive implements SceneDriver.Action {
         if (nowMs - spawnedMs < 500 || driver.alive(vehicle)) return; // a new car joins the cell at the end of its first frame
         goneReported = true;
         if (!(vehicle instanceof zombie.vehicles.BaseVehicle v)) return;
+        zombie.characters.IsoPlayer pl = player instanceof zombie.characters.IsoPlayer ip ? ip : null;
         Log.say("devScene drive: car gone " + (nowMs - spawnedMs) + " ms after spawn: square " + v.getSquare()
             + ", chunk " + v.getChunk() + ", in cell " + (v.getCell() != null && v.getCell().getVehicles().contains(v))
             + ", removedFromWorld " + (REMOVED == null ? "?" : (boolean) REMOVED.get(v)) + ", at " + v.getX() + "," + v.getY() + "," + v.getZ()
-            + ", player at " + (player == null ? null : player.getX() + "," + player.getY()));
+            + ", player at " + (pl == null ? null : pl.getX() + "," + pl.getY()));
     }
 
     @Override
@@ -230,11 +203,13 @@ public final class SceneDrive implements SceneDriver.Action {
             try {
                 if (!driver.engineRunning(vehicle) || driver.speed(vehicle) <= 1f) {
                     shot("stopped");
-                    if (vehicle instanceof zombie.vehicles.BaseVehicle v)
+                    if (vehicle instanceof zombie.vehicles.BaseVehicle v) {
+                        zombie.characters.IsoPlayer pl = player instanceof zombie.characters.IsoPlayer ip ? ip : null;
                         Log.say("devScene drive: car not moving: engine " + v.getEngineState() + " running " + v.isEngineRunning()
-                            + ", hotwired " + v.isHotwired() + ", speed " + v.getCurrentSpeedKmHour() + ", player's vehicle is it " + (player != null && player.getVehicle() == v)
-                            + ", driver " + (player != null && v.isDriver(player)) + ", keyboard " + v.isKeyboardControlled() + ", keys held " + VirtualKeys.heldCount
+                            + ", hotwired " + v.isHotwired() + ", speed " + v.getCurrentSpeedKmHour() + ", player's vehicle is it " + (pl != null && pl.getVehicle() == v)
+                            + ", driver " + (pl != null && v.isDriver(pl)) + ", keyboard " + v.isKeyboardControlled() + ", keys held " + VirtualKeys.heldCount
                             + " (forward code " + fwdCode + " held " + VirtualKeys.held(fwdCode) + ")" + heldCodes() + controls(v) + lastSteer);
+                    }
                     SceneDriver.end("car not moving"); return;
                 }
             } catch (Throwable t) { SceneDriver.guard.fail(t); SceneDriver.end("car not moving"); return; }
@@ -308,10 +283,10 @@ public final class SceneDrive implements SceneDriver.Action {
     }
 
     private static final class GameDriver implements Driver {
-        public zombie.characters.IsoPlayer player() { return zombie.characters.IsoPlayer.getInstance(); }
-        public Object spawn(zombie.characters.IsoPlayer player, int targetKmh) {
+        public Object player() { return zombie.characters.IsoPlayer.getInstance(); }
+        public Object spawn(Object playerObj, int targetKmh) {
             try {
-                if (player == null) return null;
+                if (!(playerObj instanceof zombie.characters.IsoPlayer player)) return null;
                 zombie.iso.IsoDirections facing = player.getDir();
                 zombie.iso.IsoCell cell = player.getCell();
                 if (cell == null && zombie.iso.IsoWorld.instance != null) cell = zombie.iso.IsoWorld.instance.getCell();
@@ -373,8 +348,9 @@ public final class SceneDrive implements SceneDriver.Action {
             }
             return seen.size() >= 800;
         }
-        public boolean enter(Object vehicle, zombie.characters.IsoPlayer player) {
+        public boolean enter(Object vehicle, Object playerObj) {
             try {
+                zombie.characters.IsoPlayer player = (zombie.characters.IsoPlayer) playerObj;
                 boolean ok = ((zombie.vehicles.BaseVehicle) vehicle).enter(0, player);
                 // as ISEnterVehicle.perform: the driver sits "inside", so the car controller reads the keys
                 if (ok) ((zombie.vehicles.BaseVehicle) vehicle).setCharacterPosition(player, 0, "inside");
@@ -431,7 +407,7 @@ public final class SceneDrive implements SceneDriver.Action {
             } catch (Throwable t) { SceneDriver.guard.fail(t); return new zombie.iso.Vector2(0, 0); }
         }
         private int code(String name) {
-            try { return zombie.core.Core.getInstance().getKeyBinding(name).keyValue(); }
+            try { return SceneDriver.world.keyBinding(name); }
             catch (Throwable t) { SceneDriver.guard.fail(t); return 0; }
         }
         public void holdForward(boolean on) {
@@ -446,8 +422,8 @@ public final class SceneDrive implements SceneDriver.Action {
             int c = code("Right");
             if (on) VirtualKeys.hold(c); else VirtualKeys.release(c);
         }
-        public boolean dead(zombie.characters.IsoPlayer player) {
-            try { return player == null || player.isDead(); }
+        public boolean dead(Object playerObj) {
+            try { return !(playerObj instanceof zombie.characters.IsoPlayer player) || player.isDead(); }
             catch (Throwable t) { SceneDriver.guard.fail(t); return false; }
         }
     }

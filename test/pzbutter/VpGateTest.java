@@ -3,7 +3,7 @@ package pzbutter;
 
 final class VpGateTest {
     static void run() throws Exception {
-        VpGateConfig.CFG.resetForTest();
+        Addons.VP.resetForTest();
         failurePaths();
         luaGate();
         skeletonGate();
@@ -20,8 +20,8 @@ final class VpGateTest {
     static void check(boolean ok, String what) { assert ok : what; }
 
     static void gapGate() {
-        check(VpGates.gapOn(true, false) && !VpGates.gapOn(true, true) && !VpGates.gapOn(false, false), "gap gate");
-        AddonGate g = new AddonGate(VpGateConfig.CFG, "probe");
+        check(Addons.vpGapOn(true, false) && !Addons.vpGapOn(true, true) && !Addons.vpGapOn(false, false), "gap gate");
+        AddonGate g = new AddonGate(Addons.VP, "probe");
         try { AddonGate.staticField(String.class, "noSuchField", int.class); } catch (ReflectiveOperationException e) { g.off("cannot bind: " + e); }
         check(!g.on, "a missing member turns the unit off without throwing");
     }
@@ -59,15 +59,15 @@ final class VpGateTest {
     static void packLamp() {
         String line = "return min(vp_lampField(i, pos, n), vp_lampShadow(i, pos, n));";
         String text = "a\n  " + line + "\nb\n";
-        assert !VpPackLamp.gate.on : "held without its property";
-        assert VpPackLamp.patch("iris/mesh_fragment.glsl", text) == text : "off: untouched";
-        VpPackLamp.gate.on = true;
-        assert VpPackLamp.patch("iris/mesh_fragment.glsl", text).equals("a\n  return vp_lampShadow(i, pos, n);\nb\n");
-        assert VpPackLamp.patch("iris/far_fragment.glsl", text) == text : "other pieces untouched";
-        assert VpPackLamp.patch("iris/mesh_fragment.glsl", text + text).equals(text + text) : "twice: all or nothing";
-        assert VpPackLamp.patch("iris/mesh_fragment.glsl", "nothing").equals("nothing");
-        assert VpPackLamp.patch("iris/mesh_fragment.glsl", null) == null;
-        VpPackLamp.gate.on = false;
+        assert !VpPatches.PackLamp.gate.on : "held without its property";
+        assert VpPatches.PackLamp.patch("iris/mesh_fragment.glsl", text) == text : "off: untouched";
+        VpPatches.PackLamp.gate.on = true;
+        assert VpPatches.PackLamp.patch("iris/mesh_fragment.glsl", text).equals("a\n  return vp_lampShadow(i, pos, n);\nb\n");
+        assert VpPatches.PackLamp.patch("iris/far_fragment.glsl", text) == text : "other pieces untouched";
+        assert VpPatches.PackLamp.patch("iris/mesh_fragment.glsl", text + text).equals(text + text) : "twice: all or nothing";
+        assert VpPatches.PackLamp.patch("iris/mesh_fragment.glsl", "nothing").equals("nothing");
+        assert VpPatches.PackLamp.patch("iris/mesh_fragment.glsl", null) == null;
+        VpPatches.PackLamp.gate.on = false;
     }
 
     static void luaGate() {
@@ -97,17 +97,17 @@ final class VpGateTest {
         assert !VpLuaGate.idle.getAsBoolean() : "no LuaTimes: not idle";
         assert !VpLuaGate.skip() : "and the item is off, so the original runs";
         VpLuaGate.reset();
-        VpSkeletonGate.reset();
-        assert VpSkeletonGate.stale.getAsInt() != 0 : "no SkeletonPort: not zero";
-        assert !VpSkeletonGate.skip() : "and the item is off";
-        VpSkeletonGate.reset();
+        VpPatches.SkeletonGate.reset();
+        assert VpPatches.SkeletonGate.stale.getAsInt() != 0 : "no SkeletonPort: not zero";
+        assert !VpPatches.SkeletonGate.skip() : "and the item is off";
+        VpPatches.SkeletonGate.reset();
     }
 
     static void skeletonGate() {
-        VpSkeletonGate.stale = () -> 0;
-        assert VpSkeletonGate.skip() : "no stale slot: skip";
-        VpSkeletonGate.stale = () -> 2;
-        assert !VpSkeletonGate.skip() : "stale slots: the original runs";
+        VpPatches.SkeletonGate.stale = () -> 0;
+        assert VpPatches.SkeletonGate.skip() : "no stale slot: skip";
+        VpPatches.SkeletonGate.stale = () -> 2;
+        assert !VpPatches.SkeletonGate.skip() : "stale slots: the original runs";
     }
 
     static void cardGate() {
@@ -118,28 +118,28 @@ final class VpGateTest {
     }
 
     static void animalHold() {
-        assert !VpAnimalHold.enabled() : "held: off by default";
+        assert !VpPatches.AnimalHold.enabled() : "held: off by default";
         Object a = new Object();
-        assert !VpAnimalHold.skip(a, true) : "off: a cull passes";
-        VpAnimalHold.forceOn();
+        assert !VpPatches.AnimalHold.skip(a, true) : "off: a cull passes";
+        VpPatches.AnimalHold.forceOn();
         long[] t = {0};
-        VpAnimalHold.clock = () -> t[0];
-        assert !VpAnimalHold.skip(a, true) : "never un-culled: the cull passes";
-        assert !VpAnimalHold.skip(a, false) : "an un-cull always passes";
+        VpPatches.AnimalHold.clock = () -> t[0];
+        assert !VpPatches.AnimalHold.skip(a, true) : "never un-culled: the cull passes";
+        assert !VpPatches.AnimalHold.skip(a, false) : "an un-cull always passes";
         t[0] = 1_999_000_000L;
-        assert VpAnimalHold.skip(a, true) : "a cull 1999 ms after the un-cull is dropped";
+        assert VpPatches.AnimalHold.skip(a, true) : "a cull 1999 ms after the un-cull is dropped";
         t[0] = 2_001_000_000L;
-        assert !VpAnimalHold.skip(a, true) : "past 2000 ms it passes";
-        assert !VpAnimalHold.skip(new Object(), true) : "another animal is not held";
+        assert !VpPatches.AnimalHold.skip(a, true) : "past 2000 ms it passes";
+        assert !VpPatches.AnimalHold.skip(new Object(), true) : "another animal is not held";
     }
 
     static void keepChunks() {
-        assert !VpKeepChunks.enabled() : "held: off by default";
-        assert !VpKeepChunks.skipClear();
+        assert !VpPatches.KeepChunks.enabled() : "held: off by default";
+        assert !VpPatches.KeepChunks.skipClear();
     }
 
     static void gateFails() {
-        var g = new AddonGate(VpGateConfig.CFG, "t");
+        var g = new AddonGate(Addons.VP, "t");
         for (int i = 0; i < 4; i++) g.fail(new RuntimeException("x"));
         assert g.on : "four failures: still on";
         g.fail(new RuntimeException("x"));

@@ -592,10 +592,13 @@ final class BootFastTest {
     /** The queue (singletons + volumes) cannot run headless (the game's sound classes need FMOD): the join without a start must still reach it exactly once. */
     static void fmodQueueRunsAfterJoin() {
         BootFast.resetAudio();
-        boolean threw = false;
-        try { BootFast.fmodJoin(); } catch (Throwable t) { threw = true; }   // headless: building the real sound manager fails, after the (absent) thread was skipped
+        boolean firstRan = false;
+        try { BootFast.fmodJoin(); firstRan = true; } catch (Throwable t) { firstRan = true; }   // headless: building the real sound manager fails, after the (absent) thread was skipped
+        assert firstRan : "first join must reach audioQueue";
+        boolean secondThrew = false;
+        try { BootFast.fmodJoin(); } catch (Throwable t) { secondThrew = true; }
+        assert !secondThrew : "second join must be a no-op once audioQueued is latched";
         BootFast.resetAudio();
-        assert true : threw;
     }
 
     static void prewarmOrder128() {

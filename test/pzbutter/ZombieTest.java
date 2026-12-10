@@ -191,16 +191,16 @@ final class ZombieTest {
     static void blendCountWritten() {
         ZombieLod.resetForTest(); ZombieLod.blendGuard.on = true; ZombieLod.blended = 10;
         ZombieLod.enterCull();
-        assert zombie.core.PerformanceSettings.numberZombiesBlended == 10 && !ZombieLod.inCull;   // blend alone does not open a cull
-        ZombieLod.exitCull();
+        assert zombie.core.PerformanceSettings.numberZombiesBlended == 10 && !ZombieLod.inCull();   // blend alone does not open a cull
+        ZombieLod.exitIfOpen();
         zombie.core.PerformanceSettings.numberZombiesBlended = 20; ZombieLod.resetForTest();
     }
 
     static void blendZeroWritesNothing() {
         ZombieLod.resetForTest();
         zombie.core.PerformanceSettings.numberZombiesBlended = 20;
-        ZombieLod.enterCull(); ZombieLod.exitCull();
-        assert zombie.core.PerformanceSettings.numberZombiesBlended == 20 && !ZombieLod.inCull;
+        ZombieLod.enterCull(); ZombieLod.exitIfOpen();
+        assert zombie.core.PerformanceSettings.numberZombiesBlended == 20 && !ZombieLod.inCull();
     }
 
     static void lodKeysParse() {
@@ -221,10 +221,10 @@ final class ZombieTest {
         assert !ZombiePatches.onCulledEnter(null, false) && ZombiePatches.onCulledEnter(null, true);   // no cull open: arguments untouched, self never read
         ZombiePatches.onCulledExit(null);
         ZombieLod.capGuard.on = true; ZombieLod.cap = 50; ZombieLod.beginCull(20);
-        ZombieLod.depth = 1;                                                                          // a call made from inside a setSceneCulled
-        assert !ZombiePatches.onCulledEnter(null, false) && ZombieLod.grants == 0 && ZombieLod.depth == 2;
+        ZombieLod.setDepthForTest(1);                                                                 // a call made from inside a setSceneCulled
+        assert !ZombiePatches.onCulledEnter(null, false) && ZombieLod.grants == 0 && ZombieLod.depth() == 2;
         ZombiePatches.onCulledExit(null);
-        assert ZombieLod.depth == 1;
+        assert ZombieLod.depth() == 1;
         ZombieLod.endCull(); ZombieLod.resetForTest();
     }
 
@@ -254,14 +254,14 @@ final class ZombieTest {
             ZombieLod.resetForTest();
             ZombieLod.budgetGuard.on = true; ZombieLod.budgetNs = 500_000;
             ZombiePatches.onCullEnter();
-            assert ZombieLod.inCull;
-            for (int i = 0; i < 5; i++) { ZombieLod.depth = 0; assert !ZombiePatches.onCulledEnter(new Object(), false); }   // not a character: the shim catches
+            assert ZombieLod.inCull();
+            for (int i = 0; i < 5; i++) { ZombieLod.setDepthForTest(0); assert !ZombiePatches.onCulledEnter(new Object(), false); }   // not a character: the shim catches
             assert !ZombieLod.budgetGuard.on && !ZombieLod.capGuard.on : "budget guard charged";
             ZombiePatches.onCullExit();
             ZombieLod.resetForTest();
             ZombieLod.capGuard.on = true; ZombieLod.cap = 50; ZombieLod.budgetGuard.on = true; ZombieLod.budgetNs = 500_000;
             ZombiePatches.onCullEnter();
-            for (int i = 0; i < 5; i++) { ZombieLod.depth = 0; assert !ZombiePatches.onCulledEnter(new Object(), false); }
+            for (int i = 0; i < 5; i++) { ZombieLod.setDepthForTest(0); assert !ZombiePatches.onCulledEnter(new Object(), false); }
             assert !ZombieLod.capGuard.on && ZombieLod.budgetGuard.on : "cap charged first while it is on";
             ZombiePatches.onCullExit();
         } finally { FrameClock.mainThread = saved; ZombieLod.resetForTest(); }
@@ -274,17 +274,17 @@ final class ZombieTest {
         try {
             ZombieLod.resetForTest();
             ZombiePatches.onCullEnter();
-            assert !ZombieLod.inCull;                                                  // every key off: nothing opened
+            assert !ZombieLod.inCull();                                                // every key off: nothing opened
             ZombieLod.capGuard.on = true; ZombieLod.cap = 50;
             FrameClock.mainThread = null;
             ZombiePatches.onCullEnter();
-            assert !ZombieLod.inCull;                                                  // not the game thread
+            assert !ZombieLod.inCull();                                                // not the game thread
             FrameClock.mainThread = Thread.currentThread();
             ZombiePatches.onCullEnter();
-            assert ZombieLod.inCull && ZombieLod.cullThread == Thread.currentThread() && ZombieLod.effCap == 50;
+            assert ZombieLod.inCull() && ZombieLod.cullThread() == Thread.currentThread() && ZombieLod.effCap == 50;
             ZombieLod.capGuard.on = false;                                             // switched off mid-cull: the cull is still closed
             ZombiePatches.onCullExit();
-            assert !ZombieLod.inCull;
+            assert !ZombieLod.inCull();
             ZombiePatches.onCullExit();                                                // no cull open: nothing happens
             ZombieLod.resetForTest();
         } finally { FrameClock.mainThread = saved; ZombieLod.resetForTest(); }
@@ -302,7 +302,7 @@ final class ZombieTest {
             ZombiePatches.onCullExit();                                                // does not close the main thread's cull
         });
         t.start(); t.join(5000);
-        assert !t.isAlive() && !r[0] && r[1] && ZombieLod.grants == 0 && ZombieLod.depth == 0 && ZombieLod.inCull;
+        assert !t.isAlive() && !r[0] && r[1] && ZombieLod.grants == 0 && ZombieLod.depth() == 0 && ZombieLod.inCull();
         ZombieLod.endCull(); ZombieLod.resetForTest();
     }
 
@@ -311,11 +311,11 @@ final class ZombieTest {
         ZombieLod.resetForTest();
         ZombieLod.capGuard.on = true; ZombieLod.cap = 50; ZombieLod.beginCull(20);
         for (int i = 0; i < 100; i++) {
-            assert ZombiePatches.onCulledEnter(null, true) && ZombieLod.depth == 1 : i;
+            assert ZombiePatches.onCulledEnter(null, true) && ZombieLod.depth() == 1 : i;
             ZombiePatches.onCulledExit(null);
-            assert ZombieLod.depth == 0 : i;
+            assert ZombieLod.depth() == 0 : i;
         }
-        assert ZombieLod.grants == 0 && !ZombieLod.inflightRewrite && ZombieLod.inflightT0 == 0;
+        assert ZombieLod.grants == 0 && ZombieLod.inflightClean();
         ZombieLod.endCull(); ZombieLod.resetForTest();
     }
 
@@ -837,7 +837,7 @@ final class ZombieTest {
             assert !t.isAlive() && EntityTiming.samples() == 1;
             // cull and sight timing through their own shims, with every other cull key off
             ZombieLod.resetForTest();
-            ZombiePatches.onCullEnter(); assert !ZombieLod.inCull;
+            ZombiePatches.onCullEnter(); assert !ZombieLod.inCull();
             ZombiePatches.onCullExit();
             ZombiePatches.onLosEnter(null); ZombiePatches.onLosExit();                     // a null player with playerLosFast off is not read
             ZombiePatches.onFrameEnd();
@@ -947,7 +947,10 @@ final class ZombieTest {
             AnimSkip.skipped = 3; AnimSkip.rebuilt = 1; AnimSkip.asked = 9;
             ZombieStats.tick(s + 2 * min);
             assert got.size() == 2 && got.get(1).equals("[PZButter] anim skip: 3 of 4 zombie matrix updates skipped, 9 updates asked") : got;
-            assert AnimSkip.skipped == 0 && AnimSkip.rebuilt == 0 && AnimSkip.asked == 0;
+            assert AnimSkip.skipped == 3 && AnimSkip.rebuilt == 1 && AnimSkip.asked == 9;   // cumulative: not mutated by stats
+            AnimSkip.skipped = 5; AnimSkip.rebuilt = 4; AnimSkip.asked = 14;
+            ZombieStats.tick(s + 3 * min);
+            assert got.size() == 3 && got.get(2).equals("[PZButter] anim skip: 2 of 5 zombie matrix updates skipped, 5 updates asked") : got;
         } finally {
             AnimSkip.distGuard.on = d;
             ZombieStats.resetForTest(); ZombieLod.resetForTest(); CullSort.resetForTest(); FacingFix.resetForTest();

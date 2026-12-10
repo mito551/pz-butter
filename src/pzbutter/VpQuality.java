@@ -16,7 +16,7 @@ import java.util.function.IntConsumer;
 public final class VpQuality {
     private VpQuality() {}
 
-    public static final AddonGate gate = AddonGate.held(VpGateConfig.CFG, "qualityKnobs");
+    public static final AddonGate gate = AddonGate.held(Addons.VP, "qualityKnobs");
 
     private static VpKnobs knobs;
     private static boolean windows;

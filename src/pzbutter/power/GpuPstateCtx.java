@@ -47,7 +47,7 @@ final class GpuPstateCtx {
                 int cap = zombie.core.PerformanceSettings.getLockFPS();
                 boolean uncapped = zombie.core.PerformanceSettings.instance.isFramerateUncapped() || cap <= 0;
                 boolean loading = zombie.gameStates.GameLoadingState.loader != null;
-                int r = g.next(stale ? -1 : PstateGovernor.p90(GpuTimer.ring, now), uncapped ? 0 : 1000.0 / cap, uncapped, loading, Vrr.guard.on);
+                int r = g.next(stale ? -1 : PstateGovernor.p90(GpuTimer.ring, now), uncapped ? 0 : 1000.0 / cap, uncapped, loading, DisplayPolicy.vrrGuard.on);
                 if (r != applied) {
                     if (!ctx.setPstate(r < 0 ? 0 : PstateGovernor.PSTATE[r])) { guard.on = false; Log.say("gpuPstateCtx off: the pstate ioctl was refused"); break; }
                     applied = r;

@@ -16,6 +16,9 @@ import shutil
 import subprocess
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import rundir
+
 
 def _ms(s):
     return int(round(s * 1000))
@@ -23,22 +26,10 @@ def _ms(s):
 
 def window(run_dir):
     """The scene window in epoch ms, or (None, None) when the marks are unusable."""
-    start = end = None
     try:
-        lines = open(os.path.join(run_dir, "marks.out")).read().splitlines()
-    except OSError:
+        return rundir.RunDir(run_dir).window("scene", require_end=True)
+    except ValueError:
         return (None, None)
-    for line in lines:
-        m = re.match(r"mark scene\.(start|end) (\d+)", line)
-        if not m:
-            continue
-        if m[1] == "start":
-            start = int(m[2])
-        else:
-            end = int(m[2])
-    if start is None or end is None:
-        return (None, None)
-    return (start, end)
 
 
 def _epoch_ms_of(iso):
@@ -71,14 +62,10 @@ def gc_stamps(run_dir):
                     first = last
     if first is not None:
         return (first, last)
-    start = None
-    with open(os.path.join(run_dir, "run.opts")) as f:
-        for line in f:
-            if line.startswith("start="):
-                start = _epoch_ms_of(line[6:].strip())
-                break
-    if start is None:
+    start_raw = _opts(run_dir).get("start")
+    if not start_raw:
         raise ValueError("run.opts has no start=")
+    start = _epoch_ms_of(start_raw.strip())
     first = last = None
     with open(os.path.join(run_dir, "gc.log")) as f:
         for line in f:
@@ -164,28 +151,17 @@ def _first_last_epoch_ms(path):
 
 
 def _opts(run_dir):
-    out = {}
-    try:
-        with open(os.path.join(run_dir, "run.opts")) as f:
-            for line in f:
-                k, sep, v = line.rstrip("\n").partition("=")
-                if sep:
-                    out[k] = v
-    except OSError:
-        pass
-    return out
+    return rundir.RunDir(run_dir).opts()
 
 
 def renderer_row(run_dir):
     """A Zink run is valid only when the console names a zink GL renderer."""
-    renderer = _opts(run_dir).get("renderer", "")
-    if renderer != "zink":
+    rd = rundir.RunDir(run_dir)
+    if rd.opts().get("renderer", "") != "zink":
         return None  # nvidia/auto/older runs are unaffected
-    try:
-        text = open(os.path.join(run_dir, "console.txt"), errors="replace").read()
-    except OSError:
+    if not os.path.exists(rd.file("console.txt")):
         return ("renderer", "missing console.txt")
-    for line in text.splitlines():
+    for line in rd.console_lines():
         low = line.lower()
         if "graphicscard:" in low and "zink" in low:
             return ("renderer", "ok")

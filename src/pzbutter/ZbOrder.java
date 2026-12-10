@@ -69,9 +69,7 @@ final class ZbOrder {
     /** ZombieBuddy's own answer (its config_dir agent argument moves the file); nothing is written when it cannot be asked. */
     static void install() {
         try {
-            var m = Class.forName("me.zed_0xff.zombie_buddy.Config").getDeclaredMethod("jsonPath");
-            m.setAccessible(true);
-            run((Path) m.invoke(null));
+            run(ZbAccess.configJsonPath());
         } catch (Throwable t) {
             Log.say("zbOrder: ZombieBuddy's config path unknown: " + t);
         }

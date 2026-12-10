@@ -5,8 +5,10 @@
 """
 import glob
 import os
-import re
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import modinfo
 
 Z = os.environ.get("Z", os.path.expanduser("~/Zomboid"))
 WORKSHOP = os.environ.get("WORKSHOP", os.path.expanduser("~/.steam/steam/steamapps/workshop/content/108600"))
@@ -18,14 +20,12 @@ def installed():
     for root in (os.path.join(Z, "mods"), WORKSHOP):
         for p in glob.glob(os.path.join(root, "**", "mod.info"), recursive=True):
             try:
-                text = open(p, errors="replace").read()
+                info = modinfo.read_info(p, first_wins=True)
             except OSError:
                 continue
-            m = re.search(r"^id=(.+)$", text, re.M)
-            if m:
-                req = re.search(r"^require=(.*)$", text, re.M)
-                out.setdefault(m.group(1).strip(), []).append(
-                    [r.strip().lstrip("\\") for r in (req.group(1).split(",") if req else []) if r.strip()])
+            mid = info.get("id", "").strip()
+            if mid:
+                out.setdefault(mid, []).append(modinfo.split_ids(info.get("require", "")))
     return out
 
 
@@ -55,7 +55,7 @@ def write(path, ids):
 
 def check(path):
     info = installed()
-    listed = [m.strip().lstrip("\\") for m in re.findall(r"^\s*mod\s*=\s*([^,\n]+),", open(path).read(), re.M)]
+    listed = modinfo.active_ids(path)
     bad = [i for i in listed if i not in info]
     for i in listed:
         sets = info.get(i, [[]])

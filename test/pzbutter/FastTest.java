@@ -15,7 +15,7 @@ final class FastTest {
         sleepRewriteKeepsShape();
         lightSwitchGetsOneField();
         lightSwitchCodec();
-        lightSwitchRetransformKeepsField();
+        installRegistrarAndPreloadLog();
         puddleChunkMatchesStock();
         puddleSquareMatchesStock();
         puddleRewritesTwoCalls();
@@ -118,13 +118,45 @@ final class FastTest {
         assert LightChecks.decodeFrame(LightChecks.encode(100, true)) == 100 && LightChecks.encode(0, false) != 0;
     }
 
-    static class HasField { public transient long pzb$elec; }
+    static void installRegistrarAndPreloadLog() throws Exception {
+        // 1. Null Registrar must never throw (replaces the 3 unguarded inst.addTransformer NPEs in Preload).
+        Settings.load(SelfTest.write("enabled=true\nwake=true\ntexCompress=true\n"));
+        Runnable noop = FastTransform.install((FastTransform.Registrar) null, java.util.Set.of());
+        noop.run();
 
-    // a retransform must re-add the field the live class already has (the JVM rejects a schema change), and add none otherwise
-    static void lightSwitchRetransformKeepsField() {
-        assert FastTransform.addsSwitchField(null);
-        assert FastTransform.addsSwitchField(HasField.class);
-        assert !FastTransform.addsSwitchField(Object.class);
+        // 2. Fake Registrar: registers exactly one ClassFileTransformer, rejects already-loaded addsFields targets,
+        //    and retransforms already-loaded body-only targets through one seam.
+        Settings.load(SelfTest.write("enabled=true\nwake=true\nlightSwitchCheckMs=50\n"));
+        java.util.List<java.lang.instrument.ClassFileTransformer> added = new java.util.ArrayList<>();
+        java.util.List<Class<?>> retransformed = new java.util.ArrayList<>();
+        FastTransform.Registrar reg = new FastTransform.Registrar() {
+            @Override public void addTransformer(java.lang.instrument.ClassFileTransformer t, boolean canRetransform) {
+                assert canRetransform : "single premain transformer must be retransform-capable";
+                added.add(t);
+            }
+            @Override public Class<?>[] allLoadedClasses() { return new Class<?>[] { zombie.iso.WorldStreamer.class }; }
+            @Override public void retransform(Class<?> c) { retransformed.add(c); }
+        };
+        java.util.Set<String> loaded = java.util.Set.of("zombie.iso.objects.IsoLightSwitch", "zombie.iso.WorldStreamer");
+        Runnable finish = FastTransform.install(reg, loaded);
+        assert added.size() == 1 : "all single-class rewrites share one transformer: " + added.size();
+        finish.run();
+        assert !FastTransform.active("lightSwitchCheckMs")
+            && FastTransform.reason("lightSwitchCheckMs").contains("loaded before premain")
+            : FastTransform.reason("lightSwitchCheckMs");
+        assert retransformed.contains(zombie.iso.WorldStreamer.class) : retransformed;
+
+        // 3. Single LogSink handle in Preload.note preserves every line (no TRUNCATE_EXISTING between writes).
+        java.io.File logFile = SelfTest.tmp("preload-single.log");
+        logFile.delete();
+        try (LogSink sink = new LogSink(logFile, 1 << 20)) {
+            Preload.note(sink, "first premain line");
+            Preload.note(sink, "second premain line");
+            Preload.note(sink, "third premain line");
+        }
+        String text = java.nio.file.Files.readString(logFile.toPath());
+        assert text.contains("first premain line") && text.contains("second premain line") && text.contains("third premain line") : text;
+        Settings.load(SelfTest.write("enabled=true\n"));
     }
 
     // Plan 27 Task 1: the same floats as the game's own helper

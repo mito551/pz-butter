@@ -132,20 +132,20 @@ public final class TexCompress {
 
     /** Policy + state: is a pack texture (flags bit 4) to be encoded? */
     public static boolean wouldCompressPack(int flags) {
-        if (!guard.on || !s3tc || gpuOn || !TexTransform.transformState) return false;
+        if (!guard.on || !s3tc || gpuOn || !FastTransform.active("texCompress")) return false;
         try { if (!zombie.core.textures.TextureID.useCompressionOption) return false; } catch (Throwable t) { return false; }
         return (flags & 4) != 0;
     }
 
     /** Policy + state: is a plain ImageData to be encoded? (its TextureID's flags are checked at upload) */
     public static boolean wouldCompressImage() {
-        if (!guard.on || !s3tc || gpuOn || !TexTransform.transformState) return false;
+        if (!guard.on || !s3tc || gpuOn || !FastTransform.active("texCompress")) return false;
         try { return zombie.core.textures.TextureID.useCompressionOption; } catch (Throwable t) { return false; }
     }
 
     /** texCompressLarge: the size, flag and name rules of PzvoYield.takes, whatever the game's compression bit says. */
     static boolean wouldCompressLarge(Object image, int flags, String name) {
-        return largeOn && guard.on && s3tc && !gpuOn && TexTransform.transformState && image instanceof zombie.core.textures.ImageData d
+        return largeOn && guard.on && s3tc && !gpuOn && FastTransform.active("texCompress") && image instanceof zombie.core.textures.ImageData d
             && PzvoYield.takes(d.getWidthHW(), d.getHeightHW(), flags, name);
     }
 
@@ -343,7 +343,7 @@ public final class TexCompress {
     static boolean decideReady(boolean caps) {
         try {
             if (!guard.on) { offReason = "key off"; return false; }
-            if (!TexTransform.transformState) { offReason = "rewrite off"; return false; }
+            if (!FastTransform.active("texCompress")) { offReason = "rewrite off"; return false; }
             if (!caps) { offReason = "no S3TC"; return false; }
             drainErrors();
             probedFormat = gl.probeCompressedFormat();
@@ -494,7 +494,7 @@ public final class TexCompress {
             + fallbackPathCount.get() + ", format " + fallbackFormatCount.get() + ", mismatch " + fallbackMismatchCount.get() + ", no entry "
             + fallbackNoEntryCount.get() + "; glGetError " + err + (s3tc ? "" : "; off: " + offReason)
             + (probedFormat != 0 ? "; driver format 0x" + Integer.toHexString(probedFormat) : "") + "; " + calls + " texImage2D calls, rewrite "
-            + (TexTransform.transformState ? "on" : "off: " + TexTransform.transformReason)
+            + (FastTransform.active("texCompress") ? "on" : "off: " + FastTransform.reason("texCompress"))
             + (gpuUploads > 0 ? "; " + gpuUploads + " levels encoded on the GPU" : ""));
     }
 
@@ -506,7 +506,7 @@ public final class TexCompress {
         currentCompressed = firstCompressedDone = smallChecked = mixedLogged = printed = false;
         offReason = "not decided";
         probedFormat = 0;
-        TexTransform.transformState = true;   // tests run without the class rewrite; the gate's own test sets it false
+        FastTransform.setForTest("texCompress", true, "");   // tests run without the class rewrite; the gate's own test sets it false
         firstCompressedError = 0;
         calls = 0;
         encoded.clear();

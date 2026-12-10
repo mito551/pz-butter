@@ -18,12 +18,12 @@ public final class TargetsTest {
     }
 
     private static void list(String... ids) {
-        ThirdParty.modIds = () -> List.of(ids);
+        Targets.modIds = () -> List.of(ids);
         Targets.recompute();
     }
 
     private static void reset() {
-        ThirdParty.resetForTest();
+        ThirdPartyPatches.resetForTest();
         Targets.resetForTest();
         Settings.unforce(Targets.KI5_COMPAT);
         Side.resetForTest();
@@ -97,7 +97,7 @@ public final class TargetsTest {
 
     static void unreadableList() {
         fresh("");
-        ThirdParty.modIds = () -> { throw new IllegalStateException("no file system yet"); };
+        Targets.modIds = () -> { throw new IllegalStateException("no file system yet"); };
         Targets.recompute();
         assert !Targets.ki5 && !Targets.damnLib && !Targets.tsarsLib : "unreadable list: all off, no exception";
     }

@@ -38,7 +38,7 @@ final class PzvoYield {
 
     /** Its mod is active, its atlas compression is on and the GPU can run it. */
     private static boolean probe() {
-        if (broken || !ThirdParty.active("PZViewpointOptimizer")) return false;
+        if (broken || !Targets.active("PZViewpointOptimizer")) return false;
         try {
             if (atlasOn == null) {
                 ClassLoader l = Thread.currentThread().getContextClassLoader();

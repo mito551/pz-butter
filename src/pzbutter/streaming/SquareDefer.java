@@ -411,7 +411,7 @@ public final class SquareDefer {
     @Guarded("guard")
     static void init() {
         world = new GameWorld();
-        lmdActive = () -> ThirdParty.active("LetMeDrive");
+        lmdActive = () -> Targets.active("LetMeDrive");
         rearm();
         mainMenu();
     }

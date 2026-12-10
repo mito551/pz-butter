@@ -131,8 +131,8 @@ final class GlTest {
         check(hits() == h && misses() == m, "blend is tracked, never counted");
     }
 
-    /** The holders the 24a ledger lists for Task 3 plus 24c's ShaderCompile. */
-    static final int HOLDERS = 39;
+    /** The holders the 24a ledger lists for Task 3 plus 24c's ShaderCompile and unified UseProgram. */
+    static final int HOLDERS = 40;
 
     static void glHoldersDeclared() {
         int n = 0;
@@ -142,6 +142,9 @@ final class GlTest {
             check(Threads.of(c) == Threads.Kind.ANY, c + " thread");
             String[] want = c == GlPatches.DeleteBuffers.class ? new String[] {"gpu"}
                     : c == GlPatches.ShaderCompile.class ? new String[] {"spikeSpans"}
+                    : c == GlPatches.ActiveTexture.class || c == GlPatches.BindTexture.class ? new String[] {"glCounters", "gpu"}
+                    : c == GlPatches.BindFramebuffer.class || c == GlPatches.Viewport.class || c == GlPatches.LinkProgram.class ? new String[] {"glCounters", "bakes", "bakeNoSyncCheck", "gpuStats"}
+                    : c == GlPatches.UseProgram.class ? new String[] {"glCounters", "gpu", "bakes", "bakeNoSyncCheck", "gpuStats"}
                     : new String[] {"glCounters"};
             check(java.util.Arrays.equals(ModCompat.keysOf(c), want), c + " keys");
         }
