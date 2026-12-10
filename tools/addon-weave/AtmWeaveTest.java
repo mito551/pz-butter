@@ -67,75 +67,75 @@ final class AtmWeaveTest {
     /** P1 on a woven handler: the second bind of a program in one frame is skipped, a new frame runs it again. */
     static void uniformOnceWoven() throws Throwable {
         MethodHandle clouds = handle("wt.atmospherics.world.Clouds", "use", MethodType.methodType(void.class, Object.class));
-        AtmUniformOnce.gate.on = true;
+        AtmGates.UniformOnce.gate.on = true;
         try {
             Prog p = new Prog();
-            AtmFrame.next();
+            AtmGates.Frame.next();
             clouds.invokeExact((Object) p);
             assert p.names.contains("uImmersiveClouds") : p.names;
             int n = p.names.size();
             clouds.invokeExact((Object) p);
             assert p.names.size() == n : "second bind in the same frame skipped: " + p.names;
-            AtmFrame.next();
+            AtmGates.Frame.next();
             clouds.invokeExact((Object) p);
             assert p.names.size() > n : "new frame uploads again";
-        } finally { AtmUniformOnce.gate.on = false; }
+        } finally { AtmGates.UniformOnce.gate.on = false; }
     }
 
     /** SnowColour.use(Object) calls use(Object, null): only the 2-argument overload is advised, so the real upload runs. */
     static void colourOuterOverloadRuns() throws Throwable {
         MethodHandle one = handle("wt.atmospherics.world.SnowColour", "use", MethodType.methodType(void.class, Object.class));
-        AtmUniformOnce.gate.on = true;
+        AtmGates.UniformOnce.gate.on = true;
         try {
             Prog p = new Prog();
-            AtmFrame.next();
+            AtmGates.Frame.next();
             one.invokeExact((Object) p);
             assert p.names.contains("uImmersiveCover") : "the 2-argument body ran: " + p.names;
             int n = p.names.size();
             one.invokeExact((Object) p);
             assert p.names.size() == n : "second bind skipped: " + p.names;
-        } finally { AtmUniformOnce.gate.on = false; }
+        } finally { AtmGates.UniformOnce.gate.on = false; }
     }
 
     /** P8: the original answers until proven, then the cache does; an unknown name still throws as stock. */
     static void typeCacheWoven() throws Throwable {
         MethodHandle type = handle("wt.atmospherics.world.Access", "type", MethodType.methodType(Class.class, String.class));
         for (int i = 0; i < 5001; i++) assert (Class<?>) type.invokeExact("java.lang.String") == String.class;
-        assert AtmTypeCache.WORLD.check.proven() : "proven after 5000 equal answers";
+        assert AtmGates.TypeCache.WORLD.check.proven() : "proven after 5000 equal answers";
         assert (Class<?>) type.invokeExact("java.lang.String") == String.class : "cached answer through the return value";
         try {
             Class<?> c = (Class<?>) type.invokeExact("no.such.Type");
             assert false : "unknown name returned " + c;
         } catch (ClassNotFoundException expected) { }
-        assert AtmTypeCache.WORLD.gate.on;
+        assert AtmGates.TypeCache.WORLD.gate.on;
     }
 
     /** P10: a non-player's answer is the third argument; after the proof the skip sets it as the return value. */
     static void animCondReturnsResult() throws Throwable {
         MethodHandle ac = handle("wt.atmospherics.world.SnowMotion", "animationCondition",
                 MethodType.methodType(boolean.class, Object.class, Object.class, boolean.class));
-        AtmAnimCond.gate.on = true;
+        AtmGates.AnimCond.gate.on = true;
         try {
             Object chr = new Object();
             for (int i = 0; i < 5001; i++) {
                 boolean r = (i & 1) == 0;
                 assert (boolean) ac.invokeExact((Object) null, chr, r) == r;
             }
-            assert AtmAnimCond.check.proven();
+            assert AtmGates.AnimCond.check.proven();
             assert (boolean) ac.invokeExact((Object) null, chr, true);
             assert !(boolean) ac.invokeExact((Object) null, chr, false);
-        } finally { AtmAnimCond.gate.on = false; }
+        } finally { AtmGates.AnimCond.gate.on = false; }
     }
 
     /** Before Main.start the entry reads no key, so the exit must not mark a capture as recorded. */
     static void captureRecordsNothingBeforeStart() throws Throwable {
         var field = Class.forName("wt.atmospherics.world.Renderer").getDeclaredField("capturedFrame");
         field.setAccessible(true);
-        AtmCaptureGate.gate.on = true;
+        AtmGates.CaptureGate.gate.on = true;
         try {
-            assert !AtmCaptureGate.enter() : "not started: never skip";
-            AtmCaptureGate.exit();
-            assert !AtmCaptureGate.skip(0, 0, 0, 0, field.getLong(null)) : "nothing was recorded";
-        } finally { AtmCaptureGate.gate.on = false; }
+            assert !AtmGates.CaptureGate.enter() : "not started: never skip";
+            AtmGates.CaptureGate.exit();
+            assert !AtmGates.CaptureGate.skip(0, 0, 0, 0, field.getLong(null)) : "nothing was recorded";
+        } finally { AtmGates.CaptureGate.gate.on = false; }
     }
 }

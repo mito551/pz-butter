@@ -5,7 +5,7 @@ import java.nio.charset.StandardCharsets;
 
 final class VpModelCacheTest {
   static void run() throws Exception {
-        VpGateConfig.CFG.resetForTest();
+        Addons.VP.resetForTest();
     VpT.check(VpModelCache.eligible("pack://a/b.png", "/x/models/a.obj") && !VpModelCache.eligible("other://a", "/x/a.obj"), "other schemes are left alone");
     VpT.check(!VpModelCache.eligible("pack://a", "/x/NearVegetation/a.obj") && !VpModelCache.eligible("pack://a", "/x/pvnv/a.obj")
         && !VpModelCache.eligible("pack://a.dds", "/x/a.obj"), "excluded paths and DDS art");

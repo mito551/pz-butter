@@ -14,7 +14,7 @@ import java.nio.charset.StandardCharsets;
 public final class VpGpuCull {
   private VpGpuCull() {}
 
-  public static final AddonGate gate = VpGates.gap("gpuCull");
+  public static final AddonGate gate = Addons.vpGap("gpuCull");
   private static final float[] VIEW_PROJ = new float[16];   // render thread: refilled on each draw
   static final boolean DEBUG = System.getProperty("pzbutter.vp.gpuCullDebug") != null;
 

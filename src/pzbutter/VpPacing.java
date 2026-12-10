@@ -7,7 +7,7 @@ import java.util.Deque;
 
 /** G1 frame pacing (held): Viewpoint's build and far-world work get a share of what the frame has left. */
 public final class VpPacing {
-    public static final AddonGate gate = VpGates.gap("framePacing");
+    public static final AddonGate gate = Addons.vpGap("framePacing");
     static final int STARVE_TICKS = 8;
 
     private static final Tick tick = new Tick();
@@ -16,7 +16,7 @@ public final class VpPacing {
     private static VarHandle budgetField;   // FarWorld.BUDGET (static)
     private static VarHandle numberValue;   // LiveSettings$Number.value (float)
     private static Object owner;            // the BUDGET Number instance, latched on first use
-    private static VpSwap swap;
+    private static VpTiers.Swap swap;
 
     private VpPacing() {}
 
@@ -77,7 +77,7 @@ public final class VpPacing {
     public static long onBuildBudget(int arg0, boolean arg1, long ret) {
         if (!gate.on) return ret;
         try {
-            VpFeed.Window w = VpFeed.window();
+            VpTiers.Feed.Window w = VpTiers.Feed.window();
             if (w == null) return ret;
             long now = System.nanoTime();
             long ns = buildBudgetNs(ret, tick.leftMs(now, w.budgetMs()), arg0, arg1, starved);
@@ -91,15 +91,15 @@ public final class VpPacing {
         if (!gate.on) return;
         try {
             bind();
-            VpFeed.Window w = VpFeed.window();
+            VpTiers.Feed.Window w = VpTiers.Feed.window();
             if (w == null) return;
             if (owner == null) {
                 owner = budgetField.get();
                 if (owner == null) return;   // FarWorld not initialized yet
-                swap = new VpSwap(numberValue, owner);
+                swap = new VpTiers.Swap(numberValue, owner);
             }
             boolean hot = VpLadders.throttle() > 0 || w.p90Ms() > w.budgetMs()
-                || VpFeed.stutter(w, VpFeed.lastHitchMs(), System.currentTimeMillis());
+                || VpTiers.Feed.stutter(w, VpTiers.Feed.lastHitchMs(), System.currentTimeMillis());
             if (hot) swap.write(0.25f);
         } catch (Throwable t) { gate.fail(t); }
     }

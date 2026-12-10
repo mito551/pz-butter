@@ -10,7 +10,7 @@ import java.nio.ByteBuffer;
 public final class VpFloorBc {
   private VpFloorBc() {}
 
-  public static final AddonGate gate = VpGates.gap("floorBc");
+  public static final AddonGate gate = Addons.vpGap("floorBc");
 
   /** BC3 needs the slice sides at least 64 and a multiple of 4; surface arrays only in BC7. */
   public static boolean eligible(int w, int h, boolean surfaceArray, int format) {

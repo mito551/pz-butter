@@ -11,7 +11,7 @@ import java.util.List;
 
 final class VpModelCacheFilesTest {
   static void run() throws Exception {
-        VpGateConfig.CFG.resetForTest();
+        Addons.VP.resetForTest();
     VpT.check(VpModelCacheFiles.xxh64("".getBytes(StandardCharsets.UTF_8)) == 0xEF46DB3751D8E999L
         && VpModelCacheFiles.xxh64("abc".getBytes(StandardCharsets.UTF_8)) == 0x44BC2CF5AD770999L, "xxh64 seed 0 test vectors");
 

@@ -20,7 +20,7 @@ public final class VpLightSplit {
     static final String[] NAMES = {"lamps", "floor plans", "torches", "headlights", "flames", "blood", "daylight"};
     static final long WINDOW_NANOS = 60_000_000_000L;
 
-    public static final AddonGate gate = AddonGate.held(VpGateConfig.CFG, "partsSum");
+    public static final AddonGate gate = AddonGate.held(Addons.VP, "partsSum");
     public static LongSupplier clock = System::nanoTime;
     public static Consumer<String> sink = System.out::println;
 

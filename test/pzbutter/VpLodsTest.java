@@ -4,7 +4,7 @@ import java.util.Arrays;
 
 final class VpLodsTest {
   static void run() {
-        VpGateConfig.CFG.resetForTest();
+        Addons.VP.resetForTest();
     // 40-triangle mesh: all three LODs are lod0 (meshes <= 48 triangles untouched)
     float[] small = grid(5, 4);
     int[] smallIdx = lastIdx;

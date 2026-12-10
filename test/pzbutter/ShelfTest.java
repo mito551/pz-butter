@@ -5,25 +5,25 @@ final class ShelfTest {
     private ShelfTest() {}
 
     static void run() {
-        ShelfGateConfig.CFG.resetForTest();
+        Addons.SHELF.resetForTest();
         long[] now = {10_000_000_000L};
-        var clock = ShelfCheckGate.clock;
+        var clock = ShelfPatches.clock;
         try {
-            ShelfCheckGate.clock = () -> now[0];
-            ShelfCheckGate.mark();
-            assert !ShelfCheckGate.skip() : "the first call runs";
-            assert ShelfCheckGate.skip() : "nothing changed: skipped";
-            ShelfCheckGate.mark();
-            assert !ShelfCheckGate.skip() && ShelfCheckGate.skip() : "a change runs it once";
-            now[0] += ShelfCheckGate.BACKSTOP_NS;
-            assert !ShelfCheckGate.skip() : "the backstop runs it after 2 s";
-            ShelfGateConfig.CFG.refresh(false);
-            assert !ShelfCheckGate.skip() && !ShelfCheckGate.skip() : "switched off: every call runs";
-            assert ShelfCullGate.THRESHOLD == 0f : "held: no threshold property, no drops";
-            assert ShelfCullGate.drop(new Object(), new org.joml.Matrix4f()) == -1 : "off: the add runs";
+            ShelfPatches.clock = () -> now[0];
+            ShelfPatches.mark();
+            assert !ShelfPatches.skipCheck() : "the first call runs";
+            assert ShelfPatches.skipCheck() : "nothing changed: skipped";
+            ShelfPatches.mark();
+            assert !ShelfPatches.skipCheck() && ShelfPatches.skipCheck() : "a change runs it once";
+            now[0] += ShelfPatches.BACKSTOP_NS;
+            assert !ShelfPatches.skipCheck() : "the backstop runs it after 2 s";
+            Addons.SHELF.refresh(false);
+            assert !ShelfPatches.skipCheck() && !ShelfPatches.skipCheck() : "switched off: every call runs";
+            assert ShelfPatches.CULL_THRESHOLD == 0f : "held: no threshold property, no drops";
+            assert ShelfPatches.drop(new Object(), new org.joml.Matrix4f()) == -1 : "off: the add runs";
         } finally {
-            ShelfCheckGate.clock = clock;
-            ShelfGateConfig.CFG.resetForTest();
+            ShelfPatches.clock = clock;
+            Addons.SHELF.resetForTest();
         }
         System.out.println("[ShelfTest] ok");
     }

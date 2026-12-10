@@ -2,6 +2,9 @@ package pzbutter;
 
 /** A feature's on switch and failure count: the 5th failure switches it off with one log line, then runs the trip action. */
 public final class Guard {
+    /** Failures in a row that trip a guard or add-on gate for the session. */
+    static final int TRIP_FAILS = 5;
+
     /** Every guard ever built; Features reads it. */
     static final java.util.List<Guard> ALL = new java.util.concurrent.CopyOnWriteArrayList<>();
 
@@ -36,7 +39,7 @@ public final class Guard {
 
     public void fail(Throwable t) {
         try {
-            if (failures.incrementAndGet() >= 5) {
+            if (failures.incrementAndGet() >= TRIP_FAILS) {
                 synchronized (this) {
                     if (!on) return;
                     Log.say(name + " off after repeated failures: " + t);

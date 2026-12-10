@@ -3,8 +3,13 @@ package pzbutter;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
+import java.lang.invoke.VarHandle;
+import java.util.ArrayList;
+import java.util.List;
 
-/** Hardware tiers 0 (weakest) .. 4, taken once: RAM, VRAM, CPU hardware threads. Values above a threshold step up one tier. */
+/**
+ * Hardware tiers 0 (weakest) .. 4, VRAM pressure, frame-feed snapshot, and reversible float-field swaps for Viewpoint units.
+ */
 public final class VpTiers {
     private VpTiers() {}
 
@@ -57,6 +62,108 @@ public final class VpTiers {
         return Math.max(vramT, 0);
     }
 
-    /** GPU tier = VRAM tier; an unknown VRAM (Intel, Arc) reads as tier 0 — refine from GL_RENDERER only if a tier-0 machine shows a loss. */
+    /** GPU tier = VRAM tier. */
     public static int gpu() { return vram(); }
+
+    /** GPU memory pressure: free below the tier floor, or new texture evictions. Source: viewpoint.platform.VideoMemory. */
+    public static final class Vram {
+        private Vram() {}
+
+        static final int[] FLOORS = {450, 700, 950, 1200, 1500};
+        private static boolean was;
+        private static int lastEvictions = -1;
+        private static MethodHandle freeMiB, evictions;
+
+        public static int floorMib(int vramTier) { return FLOORS[Math.max(0, Math.min(4, vramTier))]; }
+
+        public static boolean pressure(boolean was, int freeMib, int floorMib, int evictionsDelta) {
+            return evictionsDelta > 0 || freeMib < floorMib || (was && freeMib < floorMib + 300);
+        }
+
+        public static boolean pressure(long nowMs) {
+            try { bind(); }
+            catch (Throwable t) { return false; }
+            try {
+                int free = (int) freeMiB.invokeExact();
+                int evicted = (int) evictions.invokeExact();
+                int delta = lastEvictions < 0 ? 0 : Math.max(0, evicted - lastEvictions);
+                lastEvictions = evicted;
+                was = pressure(was, free, floorMib(vram()), delta);
+                return was;
+            } catch (Throwable t) { return false; }
+        }
+
+        static void bind() throws ReflectiveOperationException {
+            if (freeMiB != null) return;
+            Class<?> vm = AddonGate.cls("viewpoint.platform.VideoMemory");
+            MethodHandles.Lookup l = MethodHandles.privateLookupIn(vm, MethodHandles.lookup());
+            freeMiB = l.findStatic(vm, "freeMiB", MethodType.methodType(int.class));
+            evictions = l.findStatic(vm, "evictions", MethodType.methodType(int.class));
+        }
+    }
+
+    /** One float field overridden for a while and restored bit for bit, so Viewpoint's own save still sees the player's value. */
+    public static final class Swap {
+        private static final List<Swap> ALL = new ArrayList<>();
+
+        private final VarHandle field;
+        private final Object owner;
+        private float saved;
+        private boolean active;
+
+        public Swap(VarHandle field, Object owner) {
+            this.field = field;
+            this.owner = owner;
+        }
+
+        public void write(float v) {
+            if (!active) {
+                try { saved = (float) field.get(owner); }
+                catch (Throwable t) { return; }
+                active = true;
+                synchronized (ALL) { ALL.add(this); }
+            }
+            field.set(owner, v);
+        }
+
+        public void restore() {
+            if (!active) return;
+            try { field.set(owner, saved); } catch (Throwable ignored) { }
+            active = false;
+            synchronized (ALL) { ALL.remove(this); }
+        }
+
+        public boolean active() { return active; }
+
+        public static void restoreAll() {
+            synchronized (ALL) {
+                for (int i = ALL.size() - 1; i >= 0; i--) ALL.get(i).restore();
+            }
+        }
+    }
+
+    /** One snapshot of {@link FrameFeed}'s last window for the Viewpoint units. */
+    public static final class Feed {
+        public static final int BALANCED = 0, GPU = 1, MAIN = 2, RCPU = 3;
+
+        public record Window(long atMs, double budgetMs, double p50Ms, double p90Ms, double p99Ms, double maxMs,
+                             double mainMs, double gpuMs, double renderMs, int bound) {}
+
+        private Feed() {}
+
+        public static Window window() {
+            long at = FrameFeed.windowAtMs;
+            if (at == 0) return null;
+            return new Window(at, FrameFeed.budgetMs, FrameFeed.p50Ms, FrameFeed.p90Ms, FrameFeed.p99Ms, FrameFeed.maxMs,
+                FrameFeed.mainMs, FrameFeed.gpuMs, FrameFeed.renderMs, FrameFeed.bound);
+        }
+
+        public static long lastHitchMs() { return FrameFeed.lastHitchMs; }
+
+        public static boolean stutter(Window w, long lastHitchMs, long nowMs) {
+            if (w.maxMs() > 20) return true;
+            if (lastHitchMs > 0 && nowMs - lastHitchMs <= 2500) return true;
+            return w.budgetMs() > 0 && w.p99Ms() > 1.35 * w.budgetMs();
+        }
+    }
 }

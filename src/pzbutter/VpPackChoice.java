@@ -19,8 +19,8 @@ import java.util.Set;
 public final class VpPackChoice {
     private VpPackChoice() {}
 
-    public static final AddonGate ringGate = VpGates.gap("ringGuard");
-    public static final AddonGate toggleGate = VpGates.gap("packToggles");
+    public static final AddonGate ringGate = Addons.vpGap("ringGuard");
+    public static final AddonGate toggleGate = Addons.vpGap("packToggles");
 
     private static final String FILE = "pzbutter/vp-packs.properties";
 

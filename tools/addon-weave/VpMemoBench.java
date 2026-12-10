@@ -25,7 +25,7 @@ final class VpMemoBench {
                 paths[p * 40 + i] = f;
             }
         }
-        for (Path f : paths) if (Files.exists(f)) VpMemo.store(f, f.toAbsolutePath().normalize());   // the memo already holds the existing ones
+        for (Path f : paths) if (Files.exists(f)) VpPatches.Memo.store(f, f.toAbsolutePath().normalize());   // the memo already holds the existing ones
         double[] ms = new double[7];
         long sum = 0;
         for (int run = -2; run < 7; run++) {
@@ -39,8 +39,8 @@ final class VpMemoBench {
                     long acc = 0;
                     for (int i = 0; i < 400_000; i++) {
                         Path p = paths[rnd.nextInt(paths.length)];
-                        Path r = VpMemo.lookup(p);
-                        if (r == null) { r = p.toAbsolutePath().normalize(); VpMemo.store(p, r); }
+                        Path r = VpPatches.Memo.lookup(p);
+                        if (r == null) { r = p.toAbsolutePath().normalize(); VpPatches.Memo.store(p, r); }
                         acc += r.hashCode();
                     }
                     h[id] = acc;
@@ -54,6 +54,6 @@ final class VpMemoBench {
         }
         java.util.Arrays.sort(ms);
         System.out.printf("memo 74 x 40 paths, 2 threads x 400k calls: %8.1f ms (min %.1f, max %.1f)%n", ms[3], ms[0], ms[6]);
-        System.out.println("memo checksum: " + sum + " differ: " + VpMemo.differ());
+        System.out.println("memo checksum: " + sum + " differ: " + VpPatches.Memo.differ());
     }
 }

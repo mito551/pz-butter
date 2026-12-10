@@ -18,7 +18,7 @@ import java.util.Set;
 public final class VpDds {
     private VpDds() {}
 
-    public static final AddonGate gate = VpGates.gap("ddsArt");
+    public static final AddonGate gate = Addons.vpGap("ddsArt");
 
     public record Info(int width, int height, int mips, int dataOffset) {}
 

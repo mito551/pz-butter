@@ -21,7 +21,7 @@ final class VpKnobsTest {
     }
 
     static void run() throws Exception {
-        VpGateConfig.CFG.resetForTest();
+        Addons.VP.resetForTest();
         assert VpKnobs.SPECS.length == 12 : "the far detail row is three settings, plus BUILD_MIN for the throttle: " + VpKnobs.SPECS.length;
         scalingFormula();
         tiersAndExactRestore();

@@ -23,7 +23,7 @@ import java.util.Set;
 public final class VpModelCache {
   private VpModelCache() {}
 
-  public static final AddonGate gate = VpGates.gap("modelCache");
+  public static final AddonGate gate = Addons.vpGap("modelCache");
   private static final int[] STAGING_MIB = {16, 32, 64, 128, 192};
 
   /** Staging cap by RAM tier, at most 96 entries. */
@@ -616,7 +616,7 @@ public final class VpModelCache {
   /** Staging expiry rider (PackLoads.frame hook). */
   public static void tick(long nowMs) {
     if (!gate.on || !bound) return;
-    staging().expire(nowMs, VpVram.pressure(nowMs));
+    staging().expire(nowMs, VpTiers.Vram.pressure(nowMs));
   }
 
   // ---------------------------------------------------------------- arena takeover (ours = ucache keys)

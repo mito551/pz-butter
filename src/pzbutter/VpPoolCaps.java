@@ -9,8 +9,8 @@ import java.lang.invoke.VarHandle;
 public final class VpPoolCaps {
     private VpPoolCaps() {}
 
-    public static final AddonGate gate = VpGates.gap("poolCaps");
-    public static final AddonGate wallGate = VpGates.gap("wallGrowth");
+    public static final AddonGate gate = Addons.vpGap("poolCaps");
+    public static final AddonGate wallGate = Addons.vpGap("wallGrowth");
 
     private static final int[] PACKS = {192, 320, 512, 768, 1024};
     private static final int[] WALLS = {64, 112, 160, 224, 256};
@@ -149,7 +149,7 @@ public final class VpPoolCaps {
             tick++;
             if (!applied) apply();
             if (!wallGate.on || tick % 64 != 0) return;
-            boolean pressure = VpVram.pressure(System.currentTimeMillis());
+            boolean pressure = VpTiers.Vram.pressure(System.currentTimeMillis());
             long capMib = capOf(walls) >> 20, usedMib = (long) used.invokeExact((Object) walls) >> 20;
             long next = wallStepMib(capMib, usedMib, VpTiers.vram(), pressure);
             if (next != capMib) set(walls, next << 20);

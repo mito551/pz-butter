@@ -4,6 +4,7 @@ import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 
 /**
@@ -46,7 +47,7 @@ public final class AddonGate {
         /** Test seam: every item back to its constructed state. */
         public void resetForTest() {
             target = true;
-            for (AddonGate g : gates) { g.on = g.heldOk; g.offByTarget = false; g.fails = 0; }
+            for (AddonGate g : gates) { g.on = g.heldOk; g.offByTarget = false; g.fails.set(0); }
         }
     }
 
@@ -55,7 +56,7 @@ public final class AddonGate {
     public volatile boolean on = true;
     volatile boolean offByTarget;
     private final boolean heldOk;
-    private int fails;
+    private final AtomicInteger fails = new AtomicInteger();
 
     /** A default-on item. The A/B isolation knob: an explicit pzbutter.&lt;prefix&gt;.&lt;name&gt;=false turns it off for a run (R-227 measures each win alone). */
     public AddonGate(Cfg cfg, String name) { this(cfg, name, !"false".equalsIgnoreCase(System.getProperty("pzbutter." + cfg.prefix + "." + name, ""))); }
@@ -90,9 +91,12 @@ public final class AddonGate {
 
     public void fail(Throwable t) {
         if (!on) return;
-        if (++fails >= 5) {
-            on = false;
-            say(String.valueOf(t), cfg.failSuffix);
+        if (fails.incrementAndGet() >= Guard.TRIP_FAILS) {
+            synchronized (this) {
+                if (!on) return;
+                on = false;
+                say(String.valueOf(t), cfg.failSuffix);
+            }
         }
     }
 

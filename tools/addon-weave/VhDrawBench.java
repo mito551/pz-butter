@@ -21,13 +21,13 @@ final class VhDrawBench {
         for (int i = 0; i < 3000; i++) u.invokeExact((Object) p, draws, i & 63);   // prove
         double[] off = new double[RUNS], on = new double[RUNS];
         for (int r = 0; r < RUNS + 2; r++) {
-            VhDrawGate.gate.on = false; double t0 = run(u, p, draws);
-            VhDrawGate.gate.on = true;  double t1 = run(u, p, draws);
+            VhState.DrawGate.gate.on = false; double t0 = run(u, p, draws);
+            VhState.DrawGate.gate.on = true;  double t1 = run(u, p, draws);
             if (r >= 2) { off[r - 2] = t0; on[r - 2] = t1; }
         }
         Arrays.sort(off); Arrays.sort(on);
         System.out.printf("zero draw  original %.1f ns/call (min %.1f max %.1f)   C1 %.1f ns/call (min %.1f max %.1f)   proven=%b%n",
-                off[RUNS / 2], off[0], off[RUNS - 1], on[RUNS / 2], on[0], on[RUNS - 1], VhDrawGate.check.proven());
+                off[RUNS / 2], off[0], off[RUNS - 1], on[RUNS / 2], on[0], on[RUNS - 1], VhState.DrawGate.check.proven());
     }
 
     static double run(MethodHandle u, Object p, Object draws) throws Throwable {

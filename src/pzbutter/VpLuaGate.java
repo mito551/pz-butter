@@ -12,7 +12,7 @@ import java.util.function.BooleanSupplier;
 public final class VpLuaGate {
     private VpLuaGate() {}
 
-    public static final AddonGate gate = new AddonGate(VpGateConfig.CFG, "vpLuaTimes");
+    public static final AddonGate gate = new AddonGate(Addons.VP, "vpLuaTimes");
     /** Frames the timing stays on after the last ask. */
     static final int HOLD = 30;
 

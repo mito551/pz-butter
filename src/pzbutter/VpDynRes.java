@@ -6,7 +6,7 @@ import java.lang.invoke.MethodHandles;
 public final class VpDynRes {
     private VpDynRes() {}
 
-    public static final AddonGate gate = VpGates.gap("dynamicRes");
+    public static final AddonGate gate = Addons.vpGap("dynamicRes");
 
     static final int[] TIERS = {100, 85, 75, 67};
 
@@ -31,14 +31,14 @@ public final class VpDynRes {
         private int prevPct;
         private double prevGpu = Double.NaN, prevMedian;
 
-        int step(VpFeed.Window w, int gpuTier, boolean locked, long nowMs) {
+        int step(VpTiers.Feed.Window w, int gpuTier, boolean locked, long nowMs) {
             if (locked) { pct = 100; pendingVerify = false; return pct; }
             double budget = w.budgetMs();
             double target = 1000.0 / budget;
             double fps = 1000.0 / w.p50Ms();
             double gpu = w.gpuMs();
             boolean gpuOk = !Double.isNaN(gpu);
-            boolean boundGpu = w.bound() == VpFeed.GPU || w.bound() == VpFeed.BALANCED;
+            boolean boundGpu = w.bound() == VpTiers.Feed.GPU || w.bound() == VpTiers.Feed.BALANCED;
             boolean hot = (gpuOk && gpu > 0.94 * budget) || (boundGpu && fps < 0.92 * target);
             boolean cool = (!gpuOk || gpu < 0.72 * budget) && fps > 1.08 * target && w.maxMs() < 20;
             int floor = gpuTier <= 1 ? 67 : 75;
@@ -155,7 +155,7 @@ public final class VpDynRes {
         if (!vanillaOn()) return;
         long now = System.currentTimeMillis();
         if (now < entryMs) return;
-        VpFeed.Window w = VpFeed.window();
+        VpTiers.Feed.Window w = VpTiers.Feed.window();
         if (w == null || w.atMs() == lastSeen) return;
         lastSeen = w.atMs();
         ctrl.step(w, VpTiers.gpu(), locked(iris(), upscaler(), frameGenOn(), !frameGenUnsafe()), now);
