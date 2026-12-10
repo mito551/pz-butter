@@ -236,33 +236,7 @@ public final class PZButterSquares {
         return n;
     }
 
-    public static void run() {
-        assert bits(false, false, false, 0, 0) == 0;
-        assert bits(true, false, false, 0, 0) == MASK_DOOR;
-        assert bits(false, true, false, 0, 0) == MASK_WINDOW;
-        assert bits(false, false, true, 0, 0) == MASK_VEHICLE;
-        assert bits(false, false, false, 1, 0) == MASK_WORLD_ITEMS;
-        assert bits(false, false, false, 0, 3) == MASK_SPECIAL;
-        assert bits(true, true, true, 2, 2) == (MASK_DOOR | MASK_WINDOW | MASK_VEHICLE | MASK_WORLD_ITEMS | MASK_SPECIAL);
-        assert bits(true, false, false, 4, 0) == (MASK_DOOR | MASK_WORLD_ITEMS);
-        assert extraBits(true, false, false) == 0;
-        assert extraBits(true, true, false) == MASK_STATIC_MOVERS && MASK_STATIC_MOVERS == 32;
-        assert extraBits(true, false, true) == MASK_CONTAINER && MASK_CONTAINER == 64;
-        assert extraBits(true, true, true) == 96;
-        assert extraBits(false, false, false) == 96 : "key off: both bits on every square";
-        assert mask(null) == ALL && ALL == 127;
-        assert spriteBits("a") == 0 && all() == ALL;
-        int a = spriteSet("t.one", java.util.List.of("a", "b")), b = spriteSet("t.two", java.util.List.of("b", 7));
-        assert a == 1024 && b == 2048 : a + " " + b;
-        assert spriteBits("a") == a && spriteBits("b") == (a | b) && spriteBits("c") == 0;
-        assert spriteSet("t.one", java.util.List.of("c")) == a : "a name keeps its bit";
-        assert spriteBits("a") == 0 && spriteBits("c") == a && spriteBits("b") == b;
-        assert coordBits(1, 2, 0) == 0;
-        assert setCoords(java.util.Set.of(coordKey(12000, 900, -1))) == MASK_COORD;
-        assert coordBits(12000, 900, -1) == MASK_COORD && coordBits(12000, 900, 0) == 0 && coordBits(900, 12000, -1) == 0;
-        assert type("barricade") == MASK_BARRICADE && type("fireplace") == MASK_FIREPLACE && type("door") == 0;
-        assert chunkSquares(null, -1, null) == 0 : "never throws";
-        assert mask(null) == (ALL | MASK_BARRICADE | MASK_FIREPLACE | MASK_COORD | a | b) : "a failure sets every asked bit";
+    static void resetForTest() {
         setBit.clear(); setNames.clear(); bySprite = Map.of(); coords = Set.of(); typeBits = 0; coordBit = 0;
     }
 }

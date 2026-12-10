@@ -38,7 +38,7 @@ public final class SelfTest {
         FramePhase.run();
 FrameFeedTest.run();
         GetterMemo.run();
-        PZButterSquares.run();
+        SquaresTest.run();
         ChunkSquaresTest.run();
         settingsEntry();
         frameEnd();

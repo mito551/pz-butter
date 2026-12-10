@@ -384,30 +384,34 @@ echo "[mp] client: $CLIENT_LINE"
 CLIENT_PID=$!
 snmp_sample "$RUN/snmp.start"
 # projectzomboid.sh returns at once and leaves the game running: wait for the game process itself (as run.sh does)
-GAME_PID=""
-for _ in $(seq 1 120); do
-    GAME_PID="$(pz_pids | head -1)"
-    [[ -n "$GAME_PID" ]] && break
-    sleep 1
-done
 CLIENT_RC=0
-if [[ -z "$GAME_PID" ]]; then
-    echo "mp.sh: no game process started; see $RUN/client/console.txt" >&2
-    CLIENT_RC=1
+if [[ -n "${MP_CLIENT_CMD:-}" ]]; then
+    wait "$CLIENT_PID" 2>/dev/null || CLIENT_RC=$?
 else
-    deadline=$((SECONDS + TIMEOUT))
-    while kill -0 "$GAME_PID" 2>/dev/null; do
-        if (( SECONDS >= deadline )); then
-            echo "[mp] timeout; stopping game pid $GAME_PID" >&2
-            kill "$GAME_PID" 2>/dev/null || true
-            for _ in $(seq 30); do kill -0 "$GAME_PID" 2>/dev/null || break; sleep 1; done
-            CLIENT_RC=124
-            break
-        fi
+    GAME_PID=""
+    for _ in $(seq 1 120); do
+        GAME_PID="$(pz_pids | head -1)"
+        [[ -n "$GAME_PID" ]] && break
         sleep 1
     done
+    if [[ -z "$GAME_PID" ]]; then
+        echo "mp.sh: no game process started; see $RUN/client/console.txt" >&2
+        CLIENT_RC=1
+    else
+        deadline=$((SECONDS + TIMEOUT))
+        while kill -0 "$GAME_PID" 2>/dev/null; do
+            if (( SECONDS >= deadline )); then
+                echo "[mp] timeout; stopping game pid $GAME_PID" >&2
+                kill "$GAME_PID" 2>/dev/null || true
+                for _ in $(seq 30); do kill -0 "$GAME_PID" 2>/dev/null || break; sleep 1; done
+                CLIENT_RC=124
+                break
+            fi
+            sleep 1
+        done
+    fi
+    wait "$CLIENT_PID" 2>/dev/null
 fi
-wait "$CLIENT_PID" 2>/dev/null
 CLIENT_PID=""
 if (( CLIENT_RC == 124 )); then
     rc=1

@@ -55,7 +55,12 @@ class MpTest(unittest.TestCase):
             "trap 'exit 0' TERM INT\n"
             "while :; do sleep 1; done\n")
         self.client_ok = self.tmp / "client-ok.sh"
-        self.client_ok.write_text("#!/bin/sh\nsleep 0.1\nexit 0\n")
+        self.client_ok.write_text(
+            "#!/bin/sh\n"
+            "sleep 0.1\n"
+            "mkdir -p \"$Z/pzbutter\"\n"
+            "printf '1000 16.0\\n' > \"$Z/pzbutter/frames.out\"\n"
+            "exit 0\n")
         for p in (self.server_ok, self.server_slow, self.client_ok):
             p.chmod(0o755)
 
