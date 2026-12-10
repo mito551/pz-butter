@@ -95,6 +95,7 @@ final class LugliCoord {
             Map<String, Side> override = overrides();
             Map<String, String> writes = premainWrites(inst, LugliCoord::ourKeyOn, override);
             for (Map.Entry<String, String> e : writes.entrySet()) System.setProperty(e.getKey(), e.getValue());
+            Settings.force(bootYield(inst, override)); // the patch scan runs before main
             premainDone = writes;
             Log.say(Log.PREFIX + "lugliCoord: " + join(inst) + "; Lugli parts off: " + join(writes.keySet()));
         } catch (Throwable t) {
@@ -112,12 +113,26 @@ final class LugliCoord {
             Map<String, Side> override = overrides();
             Set<String> off = mainForces(inst, LugliCoord::ourKeyOn, LugliCoord::partOn, override);
             if (bootChoice().equals("off")) off.add(BootScreen.COMPAT); // both off: our screen yields too
+            off.addAll(bootYield(inst, override));
             Settings.force(off);
             Map<String, String> writes = premainDone != null ? premainDone : premainWrites(inst, LugliCoord::ourKeyOn, override);
             Log.say(Log.PREFIX + "lugliCoord: " + join(inst) + "; Lugli parts off: " + join(writes.keySet()) + "; ours off: " + join(off));
         } catch (Throwable t) {
             Log.say(Log.PREFIX + "lugliCoord main failed: " + t);
         }
+    }
+
+    /**
+     * C-243 (R-254d, test seam `devLugliSide=boot=lugli`): with Lugli Fast Loading loaded, PZ Butter's whole boot group answers stock.
+     * Off by default until R-254d / R-254e name the key that doubles Lugli's Lua scan (R-254d: bootFeatures=false returns it to Lugli's
+     * own 15 s, every other group switch leaves it at 26-30 s). The boot screen modes keep their own row.
+     */
+    static Set<String> bootYield(Set<String> installed, Map<String, Side> override) {
+        Set<String> out = new TreeSet<>();
+        if (!installed.contains("fl") || override.get("boot") != Side.LUGLI) return out;
+        for (Keys.Key k : Keys.BY_NAME.values())
+            if (k.group() == Keys.Group.BOOT && !k.name().equals("bootScreen") && !k.name().equals("bootScreens")) out.add(k.name());
+        return out;
     }
 
     /** PZB side: write Lugli's off value when at least one of our keys runs; OFF rows always write. */
