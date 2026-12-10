@@ -65,6 +65,7 @@ LogPatches.initErrorBox
 ZombiePatches
 DevMarks
 SceneDriver
+DevAutoBoot
 RuntimePatches
 Cores
 CoreIsolate

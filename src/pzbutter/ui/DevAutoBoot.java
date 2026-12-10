@@ -1,0 +1,155 @@
+package pzbutter;
+
+import java.lang.invoke.VarHandle;
+
+/**
+ * Dev main-menu automation (devAutoContinue, devNewSave, devJoin, Click to Start, and missing-mod modal):
+ * split from SceneDriver so menu-boot state has its own guard and complete reset.
+ */
+public final class DevAutoBoot {
+    private DevAutoBoot() {}
+
+    public static final Guard guard = new Guard("devAutoContinue");
+
+    private static final VarHandle FORCE_DONE_VH =
+        Game.field(zombie.gameStates.GameLoadingState.class, "forceDone", boolean.class);
+
+    private static volatile boolean autoContinue;
+    private static volatile boolean autoContinued;
+    private static volatile String newSave = "";
+    private static volatile String newSaveAt = "13652,3136,0";
+    private static volatile String join = "";
+    private static boolean joinStarted, joinDone, modsModalAnswered;
+
+    static void init() {
+        autoContinue = Settings.flag("devAutoContinue");
+        guard.on = autoContinue;
+        if (autoContinue) Log.say("devAutoContinue: presses Continue and Click to Start once");
+        newSave = Settings.enabled ? Settings.text("devNewSave").trim() : "";
+        newSaveAt = Settings.text("devNewSaveAt").trim();
+        join = Settings.enabled ? Settings.text("devJoin").trim() : "";
+        if (!newSave.isEmpty() && autoContinue)
+            Log.say("devNewSave: creates Sandbox world " + newSave + " at " + newSaveAt + " instead of Continue");
+    }
+
+    public static boolean active() { return autoContinue; }
+
+    public static void disable() { autoContinue = false; }
+
+    public static void clickToStart(Object self) {
+        if (!autoContinue) return;
+        if (FORCE_DONE_VH == null) return;
+        try { FORCE_DONE_VH.set(self, true); } catch (Throwable t) { guard.fail(t); }
+    }
+
+    public static boolean shouldContinue(boolean menuBuilt, boolean firedBefore) {
+        return menuBuilt && !firedBefore;
+    }
+
+    /**
+     * C-220 / R-261: Continue on a save whose mod list names a mod that is not installed makes vanilla's MainScreen ask
+     * "continue without it?" (checkSavefileModal, Yes/No) and wait for a click. Answers Yes once.
+     */
+    static void answerModsModal() {
+        if (modsModalAnswered || !guard.on || !Threads.main()) return;
+        try {
+            Object ms = zombie.Lua.LuaManager.env.rawget("MainScreen");
+            Object inst = ms instanceof se.krka.kahlua.vm.KahluaTable k ? k.rawget("instance") : null;
+            Object modal = inst instanceof se.krka.kahlua.vm.KahluaTable i ? i.rawget("checkSavefileModal") : null;
+            if (!(modal instanceof se.krka.kahlua.vm.KahluaTable m)) return;
+            Object cls = zombie.Lua.LuaManager.env.rawget("ISModalRichText");
+            Object click = cls instanceof se.krka.kahlua.vm.KahluaTable c ? c.rawget("onClick") : null;
+            Object yes = m.rawget("yes");
+            if (click == null || yes == null) return;
+            modsModalAnswered = true;
+            Log.say("devAutoContinue: the save names a missing mod, answering the continue-without-it dialog with Yes");
+            zombie.Lua.LuaManager.caller.pcall(zombie.Lua.LuaManager.thread, click, m, yes);
+        } catch (Throwable t) { guard.fail(t); }
+    }
+
+    /**
+     * Called every frame from Patches.onFrameEnd (GameWindow.frameStep, menu included). A hook on MainScreenState.update
+     * never installs: that class is the game's entry point and loads before ZombieBuddy patches.
+     */
+    public static void tick() {
+        if (!autoContinue) return;
+        if (joinStarted && !joinDone) { joinTick(); return; }
+        if (autoContinued) { answerModsModal(); return; }
+        if (!guard.on) return;
+        if (!Threads.main()) return;
+        try {
+            Object ms = zombie.Lua.LuaManager.env.rawget("MainScreen");
+            se.krka.kahlua.vm.KahluaTable t = ms instanceof se.krka.kahlua.vm.KahluaTable k ? k : null;
+            boolean menuBuilt = t != null && t.rawget("instance") != null;
+            if (!shouldContinue(menuBuilt, autoContinued)) return;
+            Object inst = menuBuilt ? t.rawget("instance") : null;
+            if (inst instanceof se.krka.kahlua.vm.KahluaTable it) {
+                Object d = it.rawget("delay");
+                if (d instanceof Number n && n.doubleValue() > 0) return;
+            }
+            if (!join.isEmpty()) {
+                Object jf = zombie.Lua.LuaManager.env.rawget("PZButterDevJoin");
+                autoContinued = true;
+                if (jf == null) { Log.say("devJoin off: PZButterDevJoin not loaded"); return; }
+                DevMarks.writeAt("menu.ready", System.currentTimeMillis());
+                joinStarted = true;
+                Object[] r = zombie.Lua.LuaManager.caller.pcall(zombie.Lua.LuaManager.thread, jf, join);
+                if (r == null || r.length == 0 || !Boolean.TRUE.equals(r[0])) {
+                    Log.say("devJoin: failed: " + (r != null && r.length > 1 ? r[1] : "no result"));
+                    joinDone = true;
+                }
+                return;
+            }
+            if (!newSave.isEmpty()) {
+                Object nf = zombie.Lua.LuaManager.env.rawget("PZButterDevNewSave");
+                autoContinued = true;
+                if (nf == null) { Log.say("devNewSave off: PZButterDevNewSave not loaded"); return; }
+                DevMarks.writeAt("menu.ready", System.currentTimeMillis());
+                Object[] r = zombie.Lua.LuaManager.caller.pcall(zombie.Lua.LuaManager.thread, nf, newSave, newSaveAt);
+                if (r == null || r.length == 0 || !Boolean.TRUE.equals(r[0]))
+                    Log.say("devNewSave: failed: " + (r != null && r.length > 1 ? r[1] : "no result"));
+                return;
+            }
+            Object fn = t.rawget("continueLatestSave");
+            Object mode = t.rawget("latestSaveGameMode");
+            Object world = t.rawget("latestSaveWorld");
+            if (mode == null || world == null) {
+                Log.say("devAutoContinue: no latest save");
+                autoContinued = true;
+                return;
+            }
+            if (fn == null) {
+                Log.say("devAutoContinue off: MainScreen.continueLatestSave not found");
+                autoContinued = true;
+                return;
+            }
+            DevMarks.writeAt("menu.ready", System.currentTimeMillis());
+            Object[] r = zombie.Lua.LuaManager.caller.pcall(zombie.Lua.LuaManager.thread, fn, mode, world);
+            if (r == null || r.length == 0 || !Boolean.TRUE.equals(r[0]))
+                Log.say("devAutoContinue: continueLatestSave failed: " + (r != null && r.length > 1 ? r[1] : "no result"));
+            autoContinued = true;
+        } catch (Throwable t) { guard.fail(t); }
+    }
+
+    private static void joinTick() {
+        if (!Threads.main()) return;
+        try {
+            Object tf = zombie.Lua.LuaManager.env.rawget("PZButterDevJoinTick");
+            if (tf == null) { joinDone = true; return; }
+            Object[] r = zombie.Lua.LuaManager.caller.pcall(zombie.Lua.LuaManager.thread, tf);
+            if (r != null && r.length > 1 && Boolean.TRUE.equals(r[0]) && Boolean.TRUE.equals(r[1])) joinDone = true;
+        } catch (Throwable t) { guard.fail(t); joinDone = true; }
+    }
+
+    public static void resetForTest() {
+        guard.on = false;
+        autoContinue = false;
+        autoContinued = false;
+        modsModalAnswered = false;
+        newSave = "";
+        newSaveAt = "13652,3136,0";
+        join = "";
+        joinStarted = false;
+        joinDone = false;
+    }
+}

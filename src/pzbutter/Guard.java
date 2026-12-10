@@ -24,6 +24,8 @@ public final class Guard {
     /** Counts failures from zero again; does not touch {@code on}. */
     public void rearm() { failures.set(0); }
 
+    int failures() { return failures.get(); }
+
     /** Reads the settings key this guard is named after into {@code on}; the answer honours the master switch, side and forced-off. */
     public boolean arm() {
         assert Keys.BY_NAME.containsKey(name) : "guard " + name + " is not a settings key";

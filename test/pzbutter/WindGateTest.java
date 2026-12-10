@@ -176,30 +176,22 @@ final class WindGateTest {
     }
 
     static void devWindAndTeleportParse() {
-        float[] wind = {-9};
-        int[][] tp = {null};
-        SceneWeather.Weather w = new SceneWeather.Weather() {
-            public void storm() {}
-            public void setHour(int h) {}
-            public void wind(float v) { wind[0] = v; }
-            public void teleport(int x, int y, int z) { tp[0] = new int[] {x, y, z}; }
-            public int wound(int n) { return n; }
-        };
-        assert SceneWeather.applyWounds("off", w).isEmpty() && SceneWeather.applyWounds("4", w).equals("wounds 4");
-        assert SceneWeather.applyWounds("0", w).endsWith("ignored") && SceneWeather.applyWounds("16", w).endsWith("ignored") && SceneWeather.applyWounds("x", w).endsWith("ignored");
-        assert SceneWeather.applyWind("off", w).isEmpty() && wind[0] == -9;
-        assert SceneWeather.applyWind("calm", w).equals("wind 0.0") && wind[0] == 0f;
-        SceneWeather.applyWind("windy", w);
-        assert wind[0] == 0.5f;
-        SceneWeather.applyWind("0.25", w);
-        assert wind[0] == 0.25f;
-        wind[0] = -9;
-        assert SceneWeather.applyWind("2", w).endsWith("ignored") && SceneWeather.applyWind("gale", w).endsWith("ignored") && wind[0] == -9;
-        assert SceneWeather.applyTeleport("off", w).isEmpty() && tp[0] == null;
-        assert SceneWeather.applyTeleport("10600,9400,0", w).equals("teleport 10600,9400,0") && tp[0][0] == 10600 && tp[0][1] == 9400 && tp[0][2] == 0;
-        SceneWeather.applyTeleport("5,6", w);
-        assert tp[0][2] == 0;
-        tp[0] = null;
-        assert SceneWeather.applyTeleport("5,x,0", w).endsWith("ignored") && SceneWeather.applyTeleport("1,2,3,4", w).endsWith("ignored") && SceneWeather.applyTeleport("1,2,9", w).endsWith("ignored") && tp[0] == null;
+        SceneFakes.FakeWorld w = new SceneFakes.FakeWorld();
+        assert SceneDriver.applyWounds("off", w).isEmpty() && SceneDriver.applyWounds("4", w).equals("wounds 4");
+        assert SceneDriver.applyWounds("0", w).endsWith("ignored") && SceneDriver.applyWounds("16", w).endsWith("ignored") && SceneDriver.applyWounds("x", w).endsWith("ignored");
+        assert SceneDriver.applyWind("off", w).isEmpty() && w.lastWind == -9f;
+        assert SceneDriver.applyWind("calm", w).equals("wind 0.0") && w.lastWind == 0f;
+        SceneDriver.applyWind("windy", w);
+        assert w.lastWind == 0.5f;
+        SceneDriver.applyWind("0.25", w);
+        assert w.lastWind == 0.25f;
+        w.lastWind = -9f;
+        assert SceneDriver.applyWind("2", w).endsWith("ignored") && SceneDriver.applyWind("gale", w).endsWith("ignored") && w.lastWind == -9f;
+        assert SceneDriver.applyTeleport("off", w).isEmpty() && w.lastTeleport == null;
+        assert SceneDriver.applyTeleport("10600,9400,0", w).equals("teleport 10600,9400,0") && w.lastTeleport[0] == 10600 && w.lastTeleport[1] == 9400 && w.lastTeleport[2] == 0;
+        SceneDriver.applyTeleport("5,6", w);
+        assert w.lastTeleport[2] == 0;
+        w.lastTeleport = null;
+        assert SceneDriver.applyTeleport("5,x,0", w).endsWith("ignored") && SceneDriver.applyTeleport("1,2,3,4", w).endsWith("ignored") && SceneDriver.applyTeleport("1,2,9", w).endsWith("ignored") && w.lastTeleport == null;
     }
 }

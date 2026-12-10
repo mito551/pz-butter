@@ -102,10 +102,10 @@ final class TrainingScene implements SceneDriver.Action {
     private static SceneDriver.Action horde() {
         return new SceneDriver.Action() {
             @Override public void start() {
-                var spawner = new SceneDriver.GameSpawner();
-                int[] c = spawner.centre();
+                SceneWorld w = SceneDriver.world;
+                int[] c = w.playerOrigin();
                 if (c == null) return;
-                for (int[] p : SceneDriver.ringPoints(200, 10, 16, c[0], c[1])) if (!spawner.spawn(p[0], p[1], c[2], p[2])) return;
+                for (int[] p : SceneDriver.ringPoints(200, 10, 16, c[0], c[1])) if (!w.spawnZombies(p[0], p[1], c[2], p[2])) return;
             }
             @Override public void frame(long nowMs) { }
             @Override public void stop() { }

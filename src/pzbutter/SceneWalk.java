@@ -61,25 +61,6 @@ public final class SceneWalk implements SceneDriver.Action {
         return new int[] {px + (int) Math.round((tx - px) * f), py + (int) Math.round((ty - py) * f)};
     }
 
-    public static class Fake implements Walker {
-        private final Result first;
-        public Fake() { this.first = Result.FAILED; }
-        public Fake(Result first) { this.first = first; }
-        private boolean once = false;
-        public double x, y;
-        public int lastX, lastY;
-        public Result lastUpdate() { return first; }
-        public void pathTo(int x, int y, int z) { lastX = x; lastY = y; once = false; }
-        public Result update() {
-            if (!once) { once = true; return first; }
-            return Result.RUNNING;
-        }
-        public void cancel() { }
-        public boolean dead() { return false; }
-        public double x() { return x; }
-        public double y() { return y; }
-    }
-
     private final Walker walker;
     private int[][] route;
     private int originX, originY, originZ;
@@ -119,11 +100,11 @@ public final class SceneWalk implements SceneDriver.Action {
             }
             hasRoute = true;
             originX = originY = originZ = 0;
-            zombie.characters.IsoPlayer p = zombie.characters.IsoPlayer.getInstance();
-            if (p != null) {
-                originX = (int) Math.floor(p.getX());
-                originY = (int) Math.floor(p.getY());
-                originZ = (int) Math.floor(p.getZ());
+            int[] orig = SceneDriver.world.playerOrigin();
+            if (orig != null) {
+                originX = orig[0];
+                originY = orig[1];
+                originZ = orig[2];
             }
             index = 0;
             walked = 0; seenX = Double.NaN; chunks.clear(); reported = false;

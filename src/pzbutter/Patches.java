@@ -12,7 +12,7 @@ public final class Patches {
         if (ZbAccess.secondPass) ZbAccess.retransformSecondPass();
         DevMarks.poll();
         if (SceneDriver.sceneSet()) SceneDriver.tick(System.currentTimeMillis());
-        if (SceneDriver.autoContinue()) SceneDriver.autoContinueTick();
+        if (DevAutoBoot.active()) DevAutoBoot.tick();
         if (RuntimeFixes.gcGuard.on && Threads.main()) {
             try { RuntimeFixes.tick(System.nanoTime()); }
             catch (Throwable t) { RuntimeFixes.gcGuard.fail(t); }
