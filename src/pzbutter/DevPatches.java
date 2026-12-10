@@ -227,6 +227,26 @@ public final class DevPatches {
     static int layer;
     static final long[] layCalls = new long[8], layBreaks = new long[8], layTexBreaks = new long[8], layMergeable = new long[8];
 
+    /** C-240: every 1024th quad outside the layer methods names the first two callers outside the sprite plumbing; the top ones are logged a minute. */
+    static final java.util.HashMap<String, long[]> otherCallers = new java.util.HashMap<>();
+
+    static void sampleOther() {
+        String key = StackWalker.getInstance().walk(st -> st
+            .filter(f -> !f.getClassName().startsWith("zombie.core.SpriteRenderer") && !f.getClassName().startsWith("zombie.core.textures.Texture")
+                && !f.getClassName().startsWith("zombie.core.sprite") && !f.getClassName().startsWith("pzbutter."))
+            .limit(2).map(f -> f.getClassName().substring(f.getClassName().lastIndexOf('.') + 1) + "." + f.getMethodName())
+            .collect(java.util.stream.Collectors.joining(" < ")));
+        otherCallers.computeIfAbsent(key, k -> new long[1])[0]++;
+    }
+
+    static void logOther() {
+        var top = otherCallers.entrySet().stream().sorted((a, b) -> Long.compare(b.getValue()[0], a.getValue()[0])).limit(8).toList();
+        var sb = new StringBuilder("devRunCount other callers (samples of 1 in 1024 quads):");
+        for (var e : top) sb.append("  ").append(e.getValue()[0]).append(' ').append(e.getKey());
+        Log.say(sb.toString());
+        otherCallers.clear();
+    }
+
     public static int layerIn(int l) {
         try { return layer == 0 && probe("devRunCount") ? (layer = l) : -1; } catch (Throwable t) { return -1; }
     }
@@ -241,6 +261,7 @@ public final class DevPatches {
             runCalls++;
             int l = layer;
             layCalls[l]++;
+            if (l == 0 && (layCalls[0] & 1023) == 0) sampleOther();
             if (broke) {
                 runBreaks++;
                 layBreaks[l]++;
@@ -259,6 +280,7 @@ public final class DevPatches {
                 var sb = new StringBuilder("devRunCount by layer (quads/state runs/changed-texture runs/mergeable):");
                 for (int i = 0; i < LAYERS.length; i++) sb.append(' ').append(LAYERS[i]).append(' ').append(layCalls[i]).append('/').append(layBreaks[i]).append('/').append(layTexBreaks[i]).append('/').append(layMergeable[i]);
                 Log.say(sb.toString());
+                logOther();
             }
             nextRunLogNs = now + 60_000_000_000L;
             runCalls = runBreaks = runTexBreaks = runTexMergeable = 0;
