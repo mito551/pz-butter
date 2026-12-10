@@ -303,12 +303,7 @@ final class UiCensus {
 
     /** The Java method's name for a MethodCaller. */
     static String methodName(Object caller) {
-        return ((Method) Caller.METHOD.get((MethodCaller) caller)).getName();
-    }
-
-    /** Bound once by class initialisation, so the census costs nothing until a Java call is seen. */
-    private static final class Caller {
-        static final VarHandle METHOD = Game.field(MethodCaller.class, "method", Method.class);
+        return KahluaRuntime.methodName(caller);
     }
 
     // ---- report ----

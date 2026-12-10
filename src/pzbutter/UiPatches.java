@@ -213,19 +213,6 @@ public final class UiPatches {
     /** UIManager.resize exit (every frame; only a size change counts). */
     public static void onResize() { UiRetain.onResize(); }
 
-    @Patch(className = "se.krka.kahlua.integration.expose.caller.MethodCaller", methodName = "call")
-    @Uses({"uiCensus", "ui", "uiRetainCheck", "luaBoundary", "luaBudget"})
-    @On(Threads.Kind.MAIN)
-    public static class JavaCall {
-        @Patch.OnEnter
-        public static void enter(@Patch.This Object caller, @Patch.Argument(0) Object self, @Patch.Argument(2) Object args) {
-            onJavaCallEnter(caller, self, args);
-        }
-
-        @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
-        public static void exit() { onJavaCallExit(); }
-    }
-
     @Patch(className = "se.krka.kahlua.integration.expose.ReturnValues", methodName = "push")
     @Uses({"uiCensus", "ui", "uiRetainCheck"})
     @On(Threads.Kind.MAIN)

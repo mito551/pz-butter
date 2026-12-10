@@ -148,8 +148,8 @@ final class LuaVmTest {
         var after = calls(tr, "trigger");
         assert before.stream().filter(c -> c.equals("java/util/ArrayList.contains")).count() == 2 : "stock asks contains in both loops";
         assert after.stream().noneMatch(c -> c.equals("java/util/ArrayList.contains")) : after;
-        assert after.stream().filter(c -> c.equals("pzbutter/LuaDispatch.present")).count() == 2 : after;
-        assert after.stream().filter(c -> c.equals("pzbutter/LuaDispatch.area")).count() == 2 && after.stream().noneMatch(c -> c.equals("zombie/GameProfiler.profile")) : after;
+        assert after.stream().filter(c -> c.equals("pzbutter/LuaRewrites.present")).count() == 2 : after;
+        assert after.stream().filter(c -> c.equals("pzbutter/LuaRewrites.area")).count() == 2 && after.stream().noneMatch(c -> c.equals("zombie/GameProfiler.profile")) : after;
         var m = java.lang.classfile.ClassFile.of().parse(tr);
         long indy = m.methods().stream().filter(x -> x.methodName().equalsString("trigger")).flatMap(x -> x.code().get().elementList().stream())
             .filter(e -> e instanceof java.lang.classfile.instruction.InvokeDynamicInstruction).count();
@@ -202,7 +202,7 @@ final class LuaVmTest {
                 case 5 -> { cbs.add(r.nextInt(cbs.size() + 1), c); }
                 default -> { }
             }
-            boolean there = fast ? LuaDispatch.present(cbs, c, i) : cbs.contains(c);
+            boolean there = fast ? LuaRewrites.present(cbs, c, i) : cbs.contains(c);
             if (!there) i--;
             i++;
         }

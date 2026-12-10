@@ -118,11 +118,11 @@ final class BootDirPatchesTest {
         begin(base);
         try {
             zombie.Lua.LuaManager.loadList = new ArrayList<>();
-            LuaPatches.walkFolders(dir.toURI(), dir, zombie.Lua.LuaManager.loadList);
+            KahluaRuntime.walkFolders(dir.toURI(), dir, zombie.Lua.LuaManager.loadList);
             assert zombie.Lua.LuaManager.loadList.equals(stock) : "walkFolders over the table: " + zombie.Lua.LuaManager.loadList + " vs " + stock;
             List<String> only = new ArrayList<>();
-            assert LuaPatches.tableWalkFolders(dir.toURI(), dir, only) && only.equals(stock) : "table-only walk: " + only;
-            assert !LuaPatches.tableWalkFolders(dir.toURI(), base, new ArrayList<>()) : "above every root is stock";
+            assert KahluaRuntime.tableWalkFolders(dir.toURI(), dir, only) && only.equals(stock) : "table-only walk: " + only;
+            assert !KahluaRuntime.tableWalkFolders(dir.toURI(), base, new ArrayList<>()) : "above every root is stock";
         } finally { finish(); }
     }
 
@@ -274,7 +274,7 @@ final class BootDirPatchesTest {
             assert !ModScanPatches.searchFolders(self, new File(base, "mods/a")) : "stock";
             assert ModScanPatches.relFor(new File(base, "mods/a").toURI(), new File(base, "mods/a/mod.info").getPath()) == null;
             assert BootDirPatches.canonical(new File(base, "mods/a"), "media") == null;
-            assert !LuaPatches.tableWalkFolders(new File(base, "mods/a").toURI(), new File(base, "mods/a"), new ArrayList<>());
+            assert !KahluaRuntime.tableWalkFolders(new File(base, "mods/a").toURI(), new File(base, "mods/a"), new ArrayList<>());
         } finally { BootDirs.end(null); }
     }
 }

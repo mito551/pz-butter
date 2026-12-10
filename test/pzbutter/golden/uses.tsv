@@ -212,7 +212,7 @@ LogPatches.PrefixLine	logs
 LogPatches.Writeln	logs
 LuaPatches.BodyLocation	lookups
 LuaPatches.Call	luaBudget,luaEngine,luaTiming,luaAdvise,mod:PZButter_Mods.damnlib
-LuaPatches.CallInvoker	luaEngine
+LuaPatches.CallInvoker	luaEngine,uiCensus,ui,uiRetainCheck,luaBoundary,luaBudget
 LuaPatches.DebugBp	luaEngine
 LuaPatches.FastCall	luaEngine
 LuaPatches.FileInput	logs
@@ -380,7 +380,6 @@ UiPatches.ElementRender	uiTiming,uiCensus,ui,uiRetainCheck
 UiPatches.FontsInit	ui,uiRetainCheck
 UiPatches.ItemIcon	uiCensus,ui,uiRetainCheck
 UiPatches.JavaAnswer	uiCensus,ui,uiRetainCheck
-UiPatches.JavaCall	uiCensus,ui,uiRetainCheck,luaBoundary,luaBudget
 UiPatches.LuaError	ui,uiRetainCheck
 UiPatches.MeasureX	ui
 UiPatches.OptionFbo	ui,uiRetainCheck

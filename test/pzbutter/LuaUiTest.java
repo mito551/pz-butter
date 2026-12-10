@@ -175,10 +175,10 @@ final class LuaUiTest {
         root.constants = new Object[] {new String("render")};
         mid.prototypes = new Prototype[] {leaf};
         root.prototypes = new Prototype[] {mid};
-        LuaFast.internConstants(root);
+        KahluaRuntime.internConstants(root);
         assert leaf.constants[0] == "update" && mid.constants[0] == "update" && mid.constants[1] == "render" && root.constants[0] == "render";
         assert leaf.constants[1].equals(1.0);
-        LuaFast.internConstants(null);   // no throw
+        KahluaRuntime.internConstants(null);   // no throw
     }
 
     // passed in game (Task 9, user 2026-10-21): on by default under the master switch; luaTiming stays off
@@ -205,11 +205,11 @@ final class LuaUiTest {
 
     // compiled by the game's Kahlua: function() end = { 0x0080001e } (RETURN A=0 B=1), whatever the parameters
     static void emptyClosureOnlyBareReturn() {
-        assert LuaFast.isEmpty(proto(0x0080001e));
-        assert !LuaFast.isEmpty(proto(0x00000001, 0x0080001e));                // local y = 1
-        assert !LuaFast.isEmpty(proto(0x0100001e));                            // return with a value (B=2)
-        assert !LuaFast.isEmpty(proto(0x00000001, 0x0100001e, 0x0080001e));    // return 1
-        assert !LuaFast.isEmpty(new Prototype()) && !LuaFast.isEmpty(null);
+        assert KahluaRuntime.isEmpty(proto(0x0080001e));
+        assert !KahluaRuntime.isEmpty(proto(0x00000001, 0x0080001e));                // local y = 1
+        assert !KahluaRuntime.isEmpty(proto(0x0100001e));                            // return with a value (B=2)
+        assert !KahluaRuntime.isEmpty(proto(0x00000001, 0x0100001e, 0x0080001e));    // return 1
+        assert !KahluaRuntime.isEmpty(new Prototype()) && !KahluaRuntime.isEmpty(null);
     }
 
     // twelve handlers: the report keeps the ten slowest (ms per second), slowest first

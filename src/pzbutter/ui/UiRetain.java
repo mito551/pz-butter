@@ -156,9 +156,6 @@ final class UiRetain {
     private static final class F {
         static final VarHandle STENCIL = Game.staticField(UIElement.class, "stencilLevel", int.class);
         static final VarHandle CLIPPED = Game.field(UIElement.class, "renderClippedChildren", boolean.class);
-        static final VarHandle METHOD = Game.field(MethodCaller.class, "method", Method.class);
-        static final VarHandle OWNER = Game.field(MethodCaller.class, "owner", Object.class);
-        static final VarHandle HAS_SELF = Game.field(MethodCaller.class, "hasSelf", boolean.class);
     }
 
     static void init() {
@@ -175,7 +172,7 @@ final class UiRetain {
         excluded.addAll(ALWAYS_LIVE);
         modsToo = Settings.flag("uiRetainedMods");
         boolean ready = true;
-        if (want || diag) ready = F.STENCIL != null && F.CLIPPED != null && F.METHOD != null && F.OWNER != null && F.HAS_SELF != null;
+        if (want || diag) ready = F.STENCIL != null && F.CLIPPED != null && KahluaRuntime.hasCallerHandles();
         if (!ready) Log.say("uiRetained: game members missing; off");
         guard.on = want && ready;
         check.on = diag && ready;
@@ -1615,8 +1612,8 @@ final class UiRetain {
         if (ci == null && !infos.containsKey(caller)) {
             try {
                 MethodCaller mc = (MethodCaller) caller;
-                if (F.METHOD != null && F.OWNER != null && F.HAS_SELF != null)
-                    ci = new CallInfo((Method) F.METHOD.get(mc), F.OWNER.get(mc), (boolean) F.HAS_SELF.get(mc));
+                if (KahluaRuntime.hasCallerHandles())
+                    ci = new CallInfo(KahluaRuntime.method(mc), KahluaRuntime.owner(mc), KahluaRuntime.hasSelf(mc));
             } catch (Throwable t) { ci = null; }
             infos.put(caller, ci);
         }

@@ -8,7 +8,7 @@ import java.lang.constant.ConstantDescs;
 import java.lang.constant.MethodTypeDesc;
 
 /** FastTransform bodies for the Plan 31 Lua VM features. Each returns null for another class shape. */
-final class LuaRewrites {
+public final class LuaRewrites {
     private LuaRewrites() {}
 
     static final String ALLOCS = "se/krka/kahlua/stdlib/StringLib$Allocations";
@@ -69,6 +69,16 @@ final class LuaRewrites {
         return WorkerTransform.classFile(loader).transformClass(m, body);
     }
 
+    /** C3 luaEventDispatchFast helper (folded from LuaDispatch): build profiler label only while profiler runs. */
+    public static zombie.GameProfiler.ProfileArea area(zombie.GameProfiler gp, String name) {
+        return zombie.GameProfiler.isRunning() ? gp.profile("Lua - " + name) : null;
+    }
+
+    /** C3 luaEventDispatchFast helper (folded from LuaDispatch): check the handler's own slot before scanning. */
+    public static boolean present(java.util.ArrayList<?> cbs, Object called, int slot) {
+        return slot < cbs.size() && cbs.get(slot) == called || cbs.contains(called);
+    }
+
     static final String EVENT = "zombie/Lua/Event";
 
     // TODO: Variant rounds (V-004)
@@ -81,7 +91,7 @@ final class LuaRewrites {
         if (!m.thisClass().asInternalName().equals(EVENT)) return null;
         String desc = "(Lse/krka/kahlua/vm/KahluaTable;Lse/krka/kahlua/integration/LuaCaller;[Ljava/lang/Object;)Z";
         if (m.methods().stream().noneMatch(x -> x.methodName().equalsString("trigger") && x.methodType().equalsString(desc))) return null;
-        ClassDesc disp = ClassDesc.of("pzbutter.LuaDispatch"), gp = ClassDesc.of("zombie.GameProfiler"), area = ClassDesc.of("zombie.GameProfiler$ProfileArea"),
+        ClassDesc disp = ClassDesc.of("pzbutter.LuaRewrites"), gp = ClassDesc.of("zombie.GameProfiler"), area = ClassDesc.of("zombie.GameProfiler$ProfileArea"),
             al = ClassDesc.of("java.util.ArrayList");
         int[] seen = {0, 0};
         boolean[] bad = {false};

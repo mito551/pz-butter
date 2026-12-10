@@ -1223,7 +1223,7 @@ final class LuaGateTest {
     static void scanFindsPatchAnnotations() throws Exception {
         java.nio.file.Path jar = SelfTest.tmp("modcompat/other.jar").toPath();
         try (java.util.jar.JarOutputStream out = new java.util.jar.JarOutputStream(java.nio.file.Files.newOutputStream(jar))) {
-            for (Class<?> c : new Class<?>[] {LuaPatches.Call.class, LuaPatches.Trigger.class, LuaFast.class}) {
+            for (Class<?> c : new Class<?>[] {LuaPatches.Call.class, LuaPatches.Trigger.class, KahluaRuntime.class}) {
                 out.putNextEntry(new java.util.jar.JarEntry(c.getName().replace('.', '/') + ".class")); out.write(classBytes(c)); out.closeEntry();
             }
             out.putNextEntry(new java.util.jar.JarEntry("broken/Bad.class")); out.write(new byte[] {1, 2, 3}); out.closeEntry();   // skipped, not fatal
@@ -1272,7 +1272,7 @@ final class LuaGateTest {
                 java.lang.classfile.AnnotationElement.ofBoolean("isAdvice", isAdvice)))));
         assert has(ModCompat.scanClass(fake.apply(false), "f"), "a.B", "m", true, "f");
         assert has(ModCompat.scanClass(fake.apply(true), "f"), "a.B", "m", false, "f");
-        assert ModCompat.scanClass(classBytes(LuaFast.class), "f").isEmpty() && ModCompat.scanClass(new byte[] {1, 2}, "f").isEmpty();
+        assert ModCompat.scanClass(classBytes(KahluaRuntime.class), "f").isEmpty() && ModCompat.scanClass(new byte[] {1, 2}, "f").isEmpty();
     }
 
     static void nameMatchesZbRules() {
@@ -1593,14 +1593,14 @@ final class LuaGateTest {
     /** kahluaPoolDoublePut: put must not stage an object that is already back in the pool. */
     static void kahluaPoolDoublePut() throws Exception {
         se.krka.kahlua.integration.expose.MethodArguments m = new se.krka.kahlua.integration.expose.MethodArguments(2);
-        assert !LuaPatches.isPooled(m) : "fresh object must not look pooled";
+        assert !KahluaRuntime.isPooled(m) : "fresh object must not look pooled";
         se.krka.kahlua.integration.expose.MethodArguments.put(m);
-        assert LuaPatches.isPooled(m) : "a pooled object must be seen by the guard";
+        assert KahluaRuntime.isPooled(m) : "a pooled object must be seen by the guard";
         assert se.krka.kahlua.integration.expose.MethodArguments.get(2) == m : "the pool must hand the object back";
-        assert !LuaPatches.isPooled(m) : "an object taken out must not look pooled";
+        assert !KahluaRuntime.isPooled(m) : "an object taken out must not look pooled";
         Settings.load(SelfTest.write("enabled=true\n"));
-        LuaPatches.initPoolPut();
-        assert LuaPatches.poolGuard.on : "the key must default on";
+        KahluaRuntime.initPoolPut();
+        assert KahluaRuntime.poolGuard.on : "the key must default on";
     }
 
     // ---- luaListWalk: LuaManager.searchFolders answers from one walk (differential vs stock) ----
@@ -1627,27 +1627,27 @@ final class LuaGateTest {
         java.util.List<String> stock = new java.util.ArrayList<>(zombie.Lua.LuaManager.loadList);
 
         zombie.Lua.LuaManager.loadList = new java.util.ArrayList<>();
-        java.util.List<String> out = LuaPatches.walkFolders(dir.toURI(), dir, zombie.Lua.LuaManager.loadList);
+        java.util.List<String> out = KahluaRuntime.walkFolders(dir.toURI(), dir, zombie.Lua.LuaManager.loadList);
         assert out == zombie.Lua.LuaManager.loadList : "walkFolders appends to the list it is given";
         assert out.equals(stock) : "walkFolders must produce the stock list in stock order: " + out + " vs " + stock;
 
         zombie.Lua.LuaManager.loadList = new java.util.ArrayList<>();
-        LuaPatches.walkFolders(dir.toURI(), dir, zombie.Lua.LuaManager.loadList);
+        KahluaRuntime.walkFolders(dir.toURI(), dir, zombie.Lua.LuaManager.loadList);
         assert zombie.Lua.LuaManager.loadList.equals(stock) : "no duplicate adds";
 
-        assert !LuaPatches.walkTainted(dir) : "a plain directory is not junction-tainted";
-        assert LuaPatches.walkTainted(new java.io.File(root.resolve("sym").toString())) :
+        assert !KahluaRuntime.walkTainted(dir) : "a plain directory is not junction-tainted";
+        assert KahluaRuntime.walkTainted(new java.io.File(root.resolve("sym").toString())) :
             "a symlinked directory is junction-tainted and takes the game's code";
 
         zombie.Lua.LuaManager.loadList = null;
         Settings.load(SelfTest.write("enabled=true\n"));
-        LuaPatches.initWalk();
-        assert !LuaPatches.walkGuard.on : "luaListWalk defaults off";
+        KahluaRuntime.initWalk();
+        assert !KahluaRuntime.walkGuard.on : "luaListWalk defaults off";
         Settings.load(SelfTest.write("enabled=true\nluaListWalk=true\n"));
-        LuaPatches.initWalk();
-        assert LuaPatches.walkGuard.on : "the key enables the walk";
+        KahluaRuntime.initWalk();
+        assert KahluaRuntime.walkGuard.on : "the key enables the walk";
         Settings.load(SelfTest.write("enabled=true\n"));
-        LuaPatches.initWalk();
+        KahluaRuntime.initWalk();
     }
 
     // ---- luaBreakpointSkip: the breakpoint machinery answers at once while the maps are empty ----
@@ -1667,8 +1667,8 @@ final class LuaGateTest {
     static void luaBreakpointSkip() throws Exception {
         // default: off
         Settings.load(SelfTest.write("enabled=true\n"));
-        LuaPatches.initBp();
-        assert !LuaPatches.bpGuard.on : "luaBreakpointSkip defaults off";
+        KahluaRuntime.initBp();
+        assert !KahluaRuntime.bpGuard.on : "luaBreakpointSkip defaults off";
 
         Object thread = bareThread();
         setMap(thread, "breakpointMap", new java.util.HashMap<>());
@@ -1677,27 +1677,29 @@ final class LuaGateTest {
 
         // template on: every map empty -> skip; the answer matches stock (stock would answer false too)
         Settings.load(SelfTest.write("enabled=true\nluaBreakpointSkip=true\n"));
-        LuaPatches.initBp();
-        assert LuaPatches.bpGuard.on : "template turns the guard on";
+        KahluaRuntime.initBp();
+        assert KahluaRuntime.bpGuard.on : "template turns the guard on";
         se.krka.kahlua.vm.KahluaThread t = (se.krka.kahlua.vm.KahluaThread) thread;
         assert !t.hasDataBreakpoint(null, null) : "empty maps answer false like stock";
         assert !t.hasReadDataBreakpoint(null, null) : "empty read maps answer false like stock";
-        assert LuaPatches.mapsEmpty(thread, new String[] {"breakpointDataMap"}) : "single-map predicate";
+        assert KahluaRuntime.bpDataEmpty(thread) && KahluaRuntime.bpReadDataEmpty(thread) && KahluaRuntime.bpAllEmpty(thread) : "lock-free VarHandle checks";
+        assert KahluaRuntime.mapsEmpty(thread, new String[] {"breakpointDataMap"}) : "single-map predicate";
 
         // one line breakpoint anywhere re-opens the stock path
         java.util.Map<String, java.util.ArrayList<Long>> lines = new java.util.HashMap<>();
         lines.put("x.lua", new java.util.ArrayList<>(java.util.List.of(3L)));
         setMap(thread, "breakpointMap", lines);
-        assert !LuaPatches.mapsEmpty(thread, new String[] {"breakpointMap", "breakpointDataMap", "breakpointReadDataMap"})
+        assert !KahluaRuntime.bpAllEmpty(thread) : "a configured line breakpoint keeps the stock body";
+        assert !KahluaRuntime.mapsEmpty(thread, new String[] {"breakpointMap", "breakpointDataMap", "breakpointReadDataMap"})
                 : "a configured line breakpoint keeps the stock body";
         assert !t.hasDataBreakpoint(null, null) : "has* answers from its own map still";
 
         // has* predicate is per-method: empty data map + non-empty line map -> data skip still applies
-        assert LuaPatches.mapsEmpty(thread, new String[] {"breakpointDataMap"}) : "data map still empty";
+        assert KahluaRuntime.bpDataEmpty(thread) && KahluaRuntime.mapsEmpty(thread, new String[] {"breakpointDataMap"}) : "data map still empty";
 
         Settings.load(SelfTest.write("enabled=true\n"));
-        LuaPatches.initBp();
-        assert !LuaPatches.bpGuard.on : "defaults restored";
+        KahluaRuntime.initBp();
+        assert !KahluaRuntime.bpGuard.on : "defaults restored";
     }
 
     // ---- kahluaTableAlloc: newTable gives Lua tables a pre-sized backing store ----
@@ -1716,18 +1718,18 @@ final class LuaGateTest {
         se.krka.kahlua.j2se.J2SEPlatform p = se.krka.kahlua.j2se.J2SEPlatform.getInstance();
 
         Settings.load(SelfTest.write("enabled=true\n"));
-        LuaPatches.initTa();
-        assert !LuaPatches.taGuard.on : "kahluaTableAlloc defaults off";
+        KahluaRuntime.initTa();
+        assert !KahluaRuntime.taGuard.on : "kahluaTableAlloc defaults off";
 
         // off: stock table (default-sized backing)
         Object stock = p.newTable();
         assert backingSize(stock) <= 16 : "stock is untouched while off: " + backingSize(stock);
 
         Settings.load(SelfTest.write("enabled=true\nkahluaTableAlloc=true\n"));
-        LuaPatches.initTa();
-        assert LuaPatches.taGuard.on : "template turns the guard on";
+        KahluaRuntime.initTa();
+        assert KahluaRuntime.taGuard.on : "template turns the guard on";
 
-        Object pre = LuaPatches.newTablePresized();
+        Object pre = KahluaRuntime.newTablePresized();
         assert pre instanceof se.krka.kahlua.vm.KahluaTable : "the presized core answers a KahluaTable";
 
         // insertion order parity: both keep the rawset order (LinkedHashMap both sides); the backing is
@@ -1748,18 +1750,18 @@ final class LuaGateTest {
         assert backingSize(ref) <= 16 : "the stock table keeps the default backing: " + backingSize(ref);
 
         Settings.load(SelfTest.write("enabled=true\n"));
-        LuaPatches.initTa();
-        assert !LuaPatches.taGuard.on : "defaults restored";
+        KahluaRuntime.initTa();
+        assert !KahluaRuntime.taGuard.on : "defaults restored";
     }
 
     // ---- luaRequireIndex: the require list answers contains from a name hash rebuilt when its size changes ----
 
     static void luaRequireIndex() throws Exception {
         Settings.load(SelfTest.write("enabled=true\n"));
-        LuaPatches.initLi();
-        assert LuaPatches.liGuard.on : "luaRequireIndex defaults on";
+        KahluaRuntime.initLi();
+        assert KahluaRuntime.liGuard.on : "luaRequireIndex defaults on";
 
-        LuaPatches.IndexList<String> l = new LuaPatches.IndexList<>();
+        KahluaRuntime.IndexList<String> l = new KahluaRuntime.IndexList<>();
         l.add("x.lua");
         l.add("y.lua");
         assert l.contains("x.lua") && l.contains("y.lua") && !l.contains("z.lua") : "hash contains like the list";
@@ -1782,12 +1784,12 @@ final class LuaGateTest {
 
         // the live swap: with the key on, wrapping takes over the list
         Settings.load(SelfTest.write("enabled=true\nluaRequireIndex=true\n"));
-        LuaPatches.initLi();
-        assert LuaPatches.liGuard.on : "template turns the guard on";
+        KahluaRuntime.initLi();
+        assert KahluaRuntime.liGuard.on : "template turns the guard on";
         java.util.List<String> saved = zombie.Lua.LuaManager.loaded;
         try {
             int before = zombie.Lua.LuaManager.loaded.size();
-            LuaPatches.swapLoadedIndex();
+            KahluaRuntime.swapLoadedIndex();
             assert luaLoadedIsIndexed() : "LuaManager.loaded now answers contains from the hash";
             assert zombie.Lua.LuaManager.loaded.size() == before : "contents preserved";
         } finally {
@@ -1795,12 +1797,12 @@ final class LuaGateTest {
         }
 
         Settings.load(SelfTest.write("enabled=true\n"));
-        LuaPatches.initLi();
-        assert LuaPatches.liGuard.on : "defaults restored";
+        KahluaRuntime.initLi();
+        assert KahluaRuntime.liGuard.on : "defaults restored";
     }
 
     static boolean luaLoadedIsIndexed() {
-        return zombie.Lua.LuaManager.loaded instanceof LuaPatches.IndexList;
+        return zombie.Lua.LuaManager.loaded instanceof KahluaRuntime.IndexList;
     }
 
     // ---- luaCallInvoker: after 64 calls of the same MethodCaller, the call goes through a MethodHandle ----
@@ -1845,27 +1847,27 @@ final class LuaGateTest {
 
     static void luaCallInvoker() throws Exception {
         Settings.load(SelfTest.write("enabled=true\n"));
-        LuaPatches.initInv();
-        assert !LuaPatches.invGuard.on : "luaCallInvoker defaults off";
+        KahluaRuntime.initInv();
+        assert !KahluaRuntime.invGuard.on : "luaCallInvoker defaults off";
 
         Settings.load(SelfTest.write("enabled=true\nluaCallInvoker=true\n"));
-        LuaPatches.initInv();
-        assert LuaPatches.invGuard.on : "template turns the guard on";
+        KahluaRuntime.initInv();
+        assert KahluaRuntime.invGuard.on : "template turns the guard on";
 
         // static with primitives: the 64th call switches to the invoker
         se.krka.kahlua.integration.expose.caller.MethodCaller mc = new se.krka.kahlua.integration.expose.caller.MethodCaller(
                 LuaGateTest.class.getMethod("ping", Object.class), null, false);
         for (int i = 0; i < 63; i++) {
-            assert !LuaPatches.callThrough(mc, null, rvPingReturn(), new Object[] {"w" + i}) : "warming up runs stock: " + i;
+            assert !KahluaRuntime.callThrough(mc, null, rvPingReturn(), new Object[] {"w" + i}) : "warming up runs stock: " + i;
         }
         se.krka.kahlua.integration.expose.ReturnValues rv1 = se.krka.kahlua.integration.expose.ReturnValues.get(new se.krka.kahlua.converter.KahluaConverterManager(), nilFrame());
         staticPing = null;
-        assert LuaPatches.callThrough(mc, null, rv1, new Object[] {"42"}) : "the 64th call uses the invoker";
+        assert KahluaRuntime.callThrough(mc, null, rv1, new Object[] {"42"}) : "the 64th call uses the invoker";
         assert staticPing != null && staticPing.equals("42") : "same arguments reach the method";
         assert rvArgs(rv1) == 1 : "the return value is pushed";
         se.krka.kahlua.integration.expose.ReturnValues rv2 = se.krka.kahlua.integration.expose.ReturnValues.get(new se.krka.kahlua.converter.KahluaConverterManager(), nilFrame());
         staticPing = null;
-        assert LuaPatches.callThrough(mc, null, rv2, new Object[] {"43"}) : "the invoker is cached";
+        assert KahluaRuntime.callThrough(mc, null, rv2, new Object[] {"43"}) : "the invoker is cached";
         assert staticPing != null && staticPing.equals("43") : "same arguments again";
         assert rvArgs(rv2) == 1 : "same return value again";
 
@@ -1874,34 +1876,32 @@ final class LuaGateTest {
         se.krka.kahlua.integration.expose.caller.MethodCaller mci = new se.krka.kahlua.integration.expose.caller.MethodCaller(
                 StringBuilder.class.getMethod("append", int.class), null, true);
         for (int i = 0; i < 63; i++) {
-            assert !LuaPatches.callThrough(mci, null, rvNil(), new Object[] {1}) : "instance warms";
+            assert !KahluaRuntime.callThrough(mci, null, rvNil(), new Object[] {1}) : "instance warms";
         }
-        assert LuaPatches.callThrough(mci, sb, rvNil(), new Object[] {7}) : "instance invoker";
+        assert KahluaRuntime.callThrough(mci, sb, rvNil(), new Object[] {7}) : "instance invoker";
         assert sb.toString().equals("7") : "the receiver's own result object comes back";
 
         // a void static: counted, nothing pushed
         se.krka.kahlua.integration.expose.caller.MethodCaller mcv = new se.krka.kahlua.integration.expose.caller.MethodCaller(
                 LuaGateTest.class.getMethod("nopVoid"), null, false);
-        for (int i = 0; i < 64; i++) LuaPatches.callThrough(mcv, null, rvNil(), new Object[0]);
+        for (int i = 0; i < 64; i++) KahluaRuntime.callThrough(mcv, null, rvNil(), new Object[0]);
         int before = voidCount;
         se.krka.kahlua.integration.expose.ReturnValues rv4 = se.krka.kahlua.integration.expose.ReturnValues.get(new se.krka.kahlua.converter.KahluaConverterManager(), nilFrame());
-        assert LuaPatches.callThrough(mcv, null, rv4, new Object[0]) : "void invoker";
+        assert KahluaRuntime.callThrough(mcv, null, rv4, new Object[0]) : "void invoker";
         assert voidCount == before + 1 : "the void method ran";
         assert rvArgs(rv4) == 0 : "a void method pushes nothing";
 
         // a throwing static: the exception is logged and swallowed like stock
         se.krka.kahlua.integration.expose.caller.MethodCaller mct = new se.krka.kahlua.integration.expose.caller.MethodCaller(
                 LuaGateTest.class.getMethod("throwing", String.class), null, false);
-        for (int i = 0; i < 64; i++) LuaPatches.callThrough(mct, null, rvNil(), new Object[] {"5"});
+        for (int i = 0; i < 64; i++) KahluaRuntime.callThrough(mct, null, rvNil(), new Object[] {"5"});
         int tb = throwCount;
         se.krka.kahlua.integration.expose.ReturnValues rv5 = se.krka.kahlua.integration.expose.ReturnValues.get(new se.krka.kahlua.converter.KahluaConverterManager(), nilFrame());
-        assert LuaPatches.callThrough(mct, null, rv5, new Object[] {"not a number"}) : "the throw is swallowed";
+        assert KahluaRuntime.callThrough(mct, null, rv5, new Object[] {"not a number"}) : "the throw is swallowed";
         assert throwCount == tb + 1 : "the method ran and threw";
         assert rvArgs(rv5) == 0 : "nothing pushed after the throw";
 
-        // a variable-arity method (the game's getText(String, Object...)): the Lua arguments arrive packed as {key, Object[]{...}};
-        // the invoker must hand the method the same array as stock, not wrap it a second time (the Mods screen showed
-        // "by [Ljava.lang.Object;@..." for getText("UI_NMM_By", author))
+        // a variable-arity method (the game's getText(String, Object...))
         Object[] packed = new Object[] {"UI_NMM_By", new Object[] {"Xen"}};
         String want = "UI_NMM_By|1|String";
         for (boolean stat : new boolean[] {true, false}) {
@@ -1911,20 +1911,20 @@ final class LuaGateTest {
                     : new se.krka.kahlua.integration.expose.caller.MethodCaller(
                             LuaGateTest.class.getMethod("joinVarInst", String.class, Object[].class), null, true);
             LuaGateTest self = stat ? null : new LuaGateTest();
-            for (int i = 0; i < 64; i++) LuaPatches.callThrough(mcvar, self, rvNil(), packed);
+            for (int i = 0; i < 64; i++) KahluaRuntime.callThrough(mcvar, self, rvNil(), packed);
             for (int i = 0; i < 3; i++) {
                 se.krka.kahlua.integration.expose.ReturnValues rvv = rvFresh();
-                assert LuaPatches.callThrough(mcvar, self, rvv, packed) : "the varargs invoker answers";
+                assert KahluaRuntime.callThrough(mcvar, self, rvv, packed) : "the varargs invoker answers";
                 assert want.equals(rvTop(rvv)) : (stat ? "static" : "instance") + " varargs through the invoker: " + rvTop(rvv);
             }
         }
 
         // guard off answers stock
         Settings.load(SelfTest.write("enabled=true\n"));
-        LuaPatches.initInv();
-        assert !LuaPatches.invGuard.on : "defaults restored";
+        KahluaRuntime.initInv();
+        assert !KahluaRuntime.invGuard.on : "defaults restored";
         staticPing = null;
-        assert !LuaPatches.callThrough(mc, null, rvNil(), new Object[] {9}) : "off is stock";
+        assert !KahluaRuntime.callThrough(mc, null, rvNil(), new Object[] {9}) : "off is stock";
         assert staticPing == null : "off never runs the method here";
     }
 

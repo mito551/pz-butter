@@ -279,7 +279,6 @@ public final class ArchTest {
     /** Own-vs-own overlaps, as PatchTable.report prints them (filled from the first real run). */
     static final java.util.Set<String> EXPECTED_OVERLAPS = java.util.Set.of(
         "patches: overlap zombie.characters.IsoGameCharacter.setSceneCulled: VpPatches.SceneCulled + ZombiePatches.SceneCulled (both)",
-        "patches: overlap se.krka.kahlua.integration.expose.caller.MethodCaller.call: LuaPatches.CallInvoker + UiPatches.JavaCall (one)",
         "patches: overlap zombie.Lua.LuaEventManager.triggerEvent: LuaPatches.TriggerEvent + SquareDeferPatches.Event2 (one)",
         // shaderBinaryCache replaces glCompileShader and glLinkProgram when it holds the program; the probes and the GL-state tracker only observe
         "patches: overlap org.lwjgl.opengl.GL20.glCompileShader: DevPatches.ShaderCompile + ShaderBinaryPatches.Compile (one)",
