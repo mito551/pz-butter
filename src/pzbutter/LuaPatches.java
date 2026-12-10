@@ -249,7 +249,7 @@ public final class LuaPatches {
                 }
             });
             t.rawset("gpuOverTarget", new JavaFunction() {
-                public int call(LuaCallFrame frame, int n) { frame.push(Boolean.valueOf(GpuOverTarget.S.overTarget)); return 1; }
+                public int call(LuaCallFrame frame, int n) { frame.push(Boolean.valueOf(GpuTimer.OVER.overTarget)); return 1; }
             });
             t.rawset("windSwayAutoTreeDetail", Settings.flag("windSwayAutoTreeDetail"));
             t.rawset("smooth", smoothTable());

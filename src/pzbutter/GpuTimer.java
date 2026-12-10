@@ -144,12 +144,46 @@ final class GpuTimer {
     /** Sum of the samples in ms (gpuStats prints the minute's mean). */
     static double sumMs;
 
+    /** WS-2: long-term GPU frame time over target; consumed by PZButter_WindSway for tree-detail auto-tuning. */
+    static final class OverTargetState {
+        public volatile double lastGpuMs = -1;
+        public volatile boolean overTarget;
+    }
+
+    static final OverTargetState OVER = new OverTargetState();
+    static boolean overTargetOn;
+    private static final long OVER_TARGET_MS = 16;
+    private static final long OVER_NANOS = 5_000_000_000L;
+    private static final long RESTORE_NANOS = 10_000_000_000L;
+    private static long overSince = -1, underSince = -1;
+
+    static void tickOverTarget() {
+        if (!overTargetOn) return;
+        double sample = lastGpuMs;
+        OVER.lastGpuMs = sample;
+        if (sample < 0) return;
+        long now = System.nanoTime();
+        if (sample > OVER_TARGET_MS) {
+            if (overSince < 0) overSince = now;
+            underSince = -1;
+            if (now - overSince >= OVER_NANOS) OVER.overTarget = true;
+            return;
+        }
+        if (underSince < 0) underSince = now;
+        overSince = -1;
+        if (now - underSince >= RESTORE_NANOS) OVER.overTarget = false;
+    }
+
     static void init() {
         bakeMode = Settings.flag("bakeBudgetGpu") && Settings.flag("bakeBudgetAdaptive");
         priced = Settings.flag("bakeScheduler") && Settings.flag("bakeBudgetPriced");
+        overTargetOn = Settings.enabled && Settings.flag("windSwayAutoTreeDetail");
+        overSince = underSince = -1;
+        OVER.lastGpuMs = -1;
+        OVER.overTarget = false;
         GpuFeed.on = Settings.flag("gpuPstateCtx") && Settings.flag("gpuPstateFeed");
         GpuFeed.reset();
-        guard.on = bakeMode || priced || Settings.flag("gpuPstate") || Settings.flag("gpuPstateCtx") || (Settings.flag("reflexBoost") && Settings.flag("reflexBoostAdaptive"));
+        guard.on = bakeMode || priced || overTargetOn || Settings.flag("gpuPstate") || Settings.flag("gpuPstateCtx") || (Settings.flag("reflexBoost") && Settings.flag("reflexBoostAdaptive"));
         ids = null;
         bakeIds = null;
         frameNo = 0;
@@ -159,7 +193,10 @@ final class GpuTimer {
         java.util.Arrays.fill(begun, false);
         java.util.Arrays.fill(ended, false);
         if (guard.on) {
-            String why = bakeMode ? (Settings.flag("gpuPstate") ? "bakeBudgetGpu and gpuPstate" : "bakeBudgetGpu") : priced ? "bakeBudgetPriced" : "gpuPstate";
+            String why = bakeMode ? (Settings.flag("gpuPstate") ? "bakeBudgetGpu and gpuPstate" : "bakeBudgetGpu")
+                : priced ? "bakeBudgetPriced"
+                : (Settings.flag("gpuPstate") || Settings.flag("gpuPstateCtx")) ? "gpuPstate"
+                : overTargetOn ? "windSwayAutoTreeDetail" : "reflexBoost";
             Log.say("" + why + " on: GPU frame time from timestamp queries");
         }
     }

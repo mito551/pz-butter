@@ -284,8 +284,7 @@ public final class ArchTest {
         // shaderBinaryCache replaces glCompileShader and glLinkProgram when it holds the program; the probes and the GL-state tracker only observe
         "patches: overlap org.lwjgl.opengl.GL20.glCompileShader: DevPatches.ShaderCompile + ShaderBinaryPatches.Compile (one)",
         "patches: overlap org.lwjgl.opengl.GL20.glLinkProgram: DevPatches.ShaderLink + ShaderBinaryPatches.Link (one)",
-        "patches: overlap org.lwjgl.opengl.GL20.glLinkProgram: GlPatches.LinkProgram + ShaderBinaryPatches.Link (one)",
-        "patches: overlap org.lwjgl.opengl.GL20.glLinkProgram: GpuPatches.LinkProgram + ShaderBinaryPatches.Link (one)");
+        "patches: overlap org.lwjgl.opengl.GL20.glLinkProgram: GlPatches.LinkProgram + ShaderBinaryPatches.Link (one)");
 
     static void patchTableOverlaps() {
         java.util.List<String> lines = ModCompat.patchReport();

@@ -117,7 +117,8 @@ final class PersistentVbo {
     private static boolean detachedAll, batchOk = true, loggedSlow;
     private static long contextId;
     static long swapNo;
-    static SlotRing.FenceRing frames = new SlotRing.FenceRing();
+    private static SlotRing.FenceRing frames = new SlotRing.FenceRing();
+    static long completedSwap() { return frames.completed; }
     private static final long[] pollOut = new long[16];
 
     private static final long SLICE_NS = 50_000_000L, SLOW_NS = 1_000_000_000L;
@@ -422,5 +423,82 @@ final class PersistentVbo {
         wantSlots = 4;
         gl = new LwjglGl();
         giveUpNs = 2_000_000_000L;
+    }
+
+    /** Pure slot/fence bookkeeping for persistentVbo (folded privately from SlotRing). */
+    private static final class SlotRing {
+        private SlotRing() {}
+
+        static final int FREE = 0, WAIT_FRAME = 1, FENCE_NOW = 2, WAIT_BATCH = 3;
+        static final int SAFE_SWAPS = 8;
+        static final long BUDGET = 64L << 20;
+
+        static int decide(long written, long currentSwap, long completedSwap, boolean frameSync, boolean batchSignalled) {
+            if (written < 0) return FREE;
+            if (frameSync) {
+                if (written <= completedSwap || currentSwap - written >= SAFE_SWAPS) return FREE;
+                return written == currentSwap ? FENCE_NOW : WAIT_FRAME;
+            }
+            return batchSignalled ? FREE : WAIT_BATCH;
+        }
+
+        static int slots(int want, long bytesPerSlotAllBuffers, long budgetBytes) {
+            int n = Math.max(1, Math.min(8, want));
+            while (n > 1 && n * bytesPerSlotAllBuffers > budgetBytes) n--;
+            return n;
+        }
+
+        static final class FenceRing {
+            final long[] fence = new long[16];
+            final long[] swapOf = new long[16];
+            long completed = -1;
+            private long latest = -1;
+
+            FenceRing() { java.util.Arrays.fill(swapOf, -1L); }
+
+            long put(long swap, long handle) {
+                int i = (int) (swap & 15);
+                long old = swapOf[i] >= 0 ? fence[i] : 0L;
+                fence[i] = handle;
+                swapOf[i] = swap;
+                if (swap > latest) latest = swap;
+                return old;
+            }
+
+            long handleFor(long swap) {
+                if (swap < 0) return 0L;
+                int i = (int) (swap & 15);
+                return swapOf[i] == swap ? fence[i] : 0L;
+            }
+
+            int pollOrder(long[] out) {
+                int n = 0;
+                for (long s = Math.max(completed + 1, latest - 15); s <= latest && n < out.length; s++)
+                    if (swapOf[(int) (s & 15)] == s) out[n++] = s;
+                return n;
+            }
+
+            void signalled(long swap) {
+                if (swap > completed) completed = swap;
+                int i = (int) (swap & 15);
+                if (swapOf[i] == swap) { swapOf[i] = -1L; fence[i] = 0L; }
+            }
+        }
+
+        static final class Buf {
+            final int slots;
+            final long[] written;
+            final long[] batchFence;
+            int cur = -1;
+
+            Buf(int slots) {
+                this.slots = slots;
+                written = new long[slots];
+                java.util.Arrays.fill(written, -1L);
+                batchFence = new long[slots];
+            }
+        }
+
+        static int next(Buf b) { return (b.cur + 1) % b.slots; }
     }
 }

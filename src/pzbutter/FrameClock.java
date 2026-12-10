@@ -83,7 +83,7 @@ public final class FrameClock {
                 long now = System.currentTimeMillis();
                 s.begin(now).num(frameNo).ms(intervalNs).ms(stepNs).ms(cpuNs).end(now);
             }
-            GpuOverTarget.tick();
+            GpuTimer.tickOverTarget();
         } catch (Throwable t) { guard.fail(t); }
         try {   // telemetry has its own guard: its faults must not switch the frame clock off
             FrameWindow.add(intervalNs);
