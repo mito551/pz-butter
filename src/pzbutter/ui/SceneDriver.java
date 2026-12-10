@@ -138,7 +138,7 @@ public final class SceneDriver {
         prepared = false;
         readyMs = 0;
         quitAtMs = 0;
-        autoContinued = false;
+        autoContinued = false; modsModalAnswered = false;
         newSave = "";
         newSaveAt = "13652,3136,0";
         action = null;
@@ -507,6 +507,30 @@ public final class SceneDriver {
         } catch (Throwable t) { guard.fail(t); }
     }
 
+    private static boolean modsModalAnswered;
+
+    /**
+     * C-220 / R-261: Continue on a save whose mod list names a mod that is not installed makes vanilla's MainScreen ask "continue without
+     * it?" (checkSavefileModal, Yes/No) and wait for a click, so a harness run with a missing mod sits in the menu forever. Answers Yes
+     * through the modal's own click handler, once.
+     */
+    static void answerModsModal() {
+        if (modsModalAnswered || !autoGuard.on || !Threads.main()) return;
+        try {
+            Object ms = zombie.Lua.LuaManager.env.rawget("MainScreen");
+            Object inst = ms instanceof se.krka.kahlua.vm.KahluaTable k ? k.rawget("instance") : null;
+            Object modal = inst instanceof se.krka.kahlua.vm.KahluaTable i ? i.rawget("checkSavefileModal") : null;
+            if (!(modal instanceof se.krka.kahlua.vm.KahluaTable m)) return;
+            Object cls = zombie.Lua.LuaManager.env.rawget("ISModalRichText");
+            Object click = cls instanceof se.krka.kahlua.vm.KahluaTable c ? c.rawget("onClick") : null;
+            Object yes = m.rawget("yes");
+            if (click == null || yes == null) return;
+            modsModalAnswered = true;
+            Log.say("devAutoContinue: the save names a missing mod, answering the continue-without-it dialog with Yes");
+            zombie.Lua.LuaManager.caller.pcall(zombie.Lua.LuaManager.thread, click, m, yes);
+        } catch (Throwable t) { autoGuard.fail(t); }
+    }
+
     public static boolean shouldContinue(boolean menuBuilt, boolean firedBefore) {
         return menuBuilt && !firedBefore;
     }
@@ -518,7 +542,7 @@ public final class SceneDriver {
     public static void autoContinueTick() {
         if (!autoContinue) return;
         if (joinStarted && !joinDone) { joinTick(); return; }
-        if (autoContinued) return;
+        if (autoContinued) { answerModsModal(); return; }
         if (!autoGuard.on) return;
         if (!Threads.main()) return;
         try {
