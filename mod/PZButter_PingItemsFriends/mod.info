@@ -1,0 +1,6 @@
+name=Butter Smooth for Ping Items! Friends!
+id=PZButter_PingItemsFriends
+versionMin=42.21
+require=\PingItemsFriends
+description=Load-after patch for Ping Items! Friends! Its sandbox settings reader is memoized for one second so the per-frame UI render stops rebuilding the settings table every frame; live sandbox changes apply within a second instead of immediately.
+loadModAfter=PingItemsFriends
