@@ -227,14 +227,14 @@ public final class DevPatches {
     static int layer;
     static final long[] layCalls = new long[8], layBreaks = new long[8], layTexBreaks = new long[8], layMergeable = new long[8];
 
-    /** C-240: every 1024th quad outside the layer methods names the first two callers outside the sprite plumbing; the top ones are logged a minute. */
+    /** C-240: every 1024th quad outside the layer methods names the first six callers outside the sprite plumbing; the top ones are logged a minute. */
     static final java.util.HashMap<String, long[]> otherCallers = new java.util.HashMap<>();
 
     static void sampleOther() {
         String key = StackWalker.getInstance().walk(st -> st
             .filter(f -> !f.getClassName().startsWith("zombie.core.SpriteRenderer") && !f.getClassName().startsWith("zombie.core.textures.Texture")
                 && !f.getClassName().startsWith("zombie.core.sprite") && !f.getClassName().startsWith("pzbutter."))
-            .limit(2).map(f -> f.getClassName().substring(f.getClassName().lastIndexOf('.') + 1) + "." + f.getMethodName())
+            .limit(6).map(f -> f.getClassName().substring(f.getClassName().lastIndexOf('.') + 1) + "." + f.getMethodName())
             .collect(java.util.stream.Collectors.joining(" < ")));
         otherCallers.computeIfAbsent(key, k -> new long[1])[0]++;
     }
