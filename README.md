@@ -1,8 +1,10 @@
 # Butter Smooth Frames
 
-Butter Smooth Frames is a Project Zomboid Build 42 mod that aims for smoother frames. It is Java code, loaded by [ZombieBuddy](https://github.com/zed-0xff/ZombieBuddy) and patching the game at runtime. 
+**Does bare minimum to give you the bare maximum!**
 
-Butter Smooth Frames covers the work of many performance mods in one: sound, lighting, wall cutaways, weather, zombie updates, vehicles, UI redraws, texture memory and loading. Its features are grouped into parts that share the same building blocks, and each part has one switch (listed [below](#what-it-covers)). Bug fixes have no switch and are always on. Patches for other mods turn on by themselves when that mod is enabled.
+Butter Smooth Frames is a minimalistic optimizer for Project Zomboid Build 42. It changes what costs you frames and loading time, and leaves the rest of the game alone. It is Java code, loaded by [ZombieBuddy](https://github.com/zed-0xff/ZombieBuddy) and patching the game at runtime.
+
+One mod covers sound, lighting, wall cutaways, weather, zombie updates, vehicles, UI redraws, texture memory and loading. Features that share building blocks form a part, and each part has one switch (listed [below](#what-it-covers)). Bug fixes have no switch and are always on. It installs with the profile my testing found best, and also targets some popular mods (including Project Viewpoint).
 
 Two groups of mods are listed below: [mods that inspire Butter Smooth Frames](#mods-that-inspire-butter-smooth-frames) and [mods that get optimizations](#mods-that-get-optimizations).
 
@@ -17,7 +19,7 @@ Two groups of mods are listed below: [mods that inspire Butter Smooth Frames](#m
 | Boot | seconds to main menu | TBD | TBD | TBD |
 | Load | seconds to playable | TBD | TBD | TBD |
 
-<sub>Test machine: Intel Core i7-8700K (6 cores, 12 threads) at 3.7 GHz, NVIDIA GeForce RTX 3080, 16 GB RAM, Fedora Linux, Project Zomboid Build 42.22 run through Proton, vanilla game with no other mods. Three runs per setting, median shown.</sub>
+<sub>Test machine: Intel Core i7-8700K (6 cores, 12 threads) at 3.7 GHz, NVIDIA GeForce RTX 3080, 16 GB RAM, Fedora Linux 45, Project Zomboid Build 42.22 on Proton Experimental, vanilla game with no other mods. Three runs per setting, median shown.</sub>
 
 ## What it covers
 
@@ -82,7 +84,7 @@ Every setting is listed in [SETTINGS.md](SETTINGS.md).
 
 ## For mod authors
 
-If Butter Smooth Frames patches your mod or - god forbid - contains your code - please let me know and I will remove it. I would gladly share any code that optimizes your mods so that you can integrate on your side, and remove it from my mod. 
+If Butter Smooth Frames patches your mod and you don't want it to, or - god forbid - contains your code - please let me know and I will remove it. I would gladly share any code that optimizes your mods so that you can integrate on your side, and remove it from my mod. 
 
 ## FAQ
 
@@ -92,11 +94,13 @@ If Butter Smooth Frames patches your mod or - god forbid - contains your code - 
 
 **How do I turn one feature off?** Set its key to `false` in `~/Zomboid/PZButter.properties` (read once at start), or use Options > Mods. `enabled=false` turns everything off and the game runs stock.
 
-**Can I run it with PZ Optimization, Tempo or another optimizer?** You can, but their patches can overlap. Set `modCompat=report` to list the overlaps in the console; `auto` switches off the overlapping Butter Smooth Frames patch. The report covers the ZombieBuddy patches only: the class-file rewrites of the PZO-inspired keys are not listed there and `auto` cannot switch them off. One exception: with Lugli - Optimizations or Lugli - Fast Loading installed, `modCompat` names the keys of ours that cover the same code (`windGate`, `roomSquareIndex`, `modInfoPrefetch`, `logoSkip`), and `auto` switches those keys off.
+**Can I run it with PZ Optimization, Tempo or another optimizer?** You can, but you shouldn't: their patches can overlap and conflict. Set `modCompat=report` to list the overlaps in the console; `auto` switches off the overlapping Butter Smooth Frames patch. The report covers the ZombieBuddy patches only: the class-file rewrites of the PZO-inspired keys are not listed there and `auto` cannot switch them off. One exception: with Lugli - Optimizations or Lugli - Fast Loading installed, `modCompat` names the keys of ours that cover the same code (`windGate`, `roomSquareIndex`, `modInfoPrefetch`, `logoSkip`), and `auto` switches those keys off.
 
 **How are the numbers measured?** Every frame is timed (`frames.out`) and each feature is judged by an A/B run of a scripted scene, comparing p50, p99 and 1% low frame times plus boot and load time, not by feel. A feature is on by default only if it is a clear win or the tradeoff holds up in testing.
 
-**Is it a copy of those mods?** No. It is clean-room: written from behaviour descriptions and the game's own bytecode, with none of their code.
+**Is it a copy of those mods?** No. It is clean-room: written from behaviour descriptions and the game's own bytecode, with none of their code. If any code overlaps, that's not intentional.
+
+**How do I remove it?** Unsubscribing does not remove everything. Cache files (woven game classes, the AOT cache) stay under `~/Zomboid/pzbutter/`; delete that folder by hand after uninstalling. If you use `wovenJar`, read the [warning under Settings](#settings) first.
 
 **I wrote a mod you patch. Can I opt out or get the code?** Yes to both. See [For mod authors](#for-mod-authors).
 
@@ -114,6 +118,7 @@ If Butter Smooth Frames patches your mod or - god forbid - contains your code - 
 
 - Project Zomboid Build 42.21 or later.
 - ZombieBuddy, installed and enabled as its own instructions describe.
+- Optional: ZombieBuddy Extensions, for hosting a multiplayer game from the menu.
 
 ## Install from source
 
@@ -139,7 +144,7 @@ The settings file has the master switch `enabled`, one switch per part (see [Wha
 > [!CAUTION]
 > **Read before using `wovenJar` or `aotUnsigned` (both off by default).**
 > 1. **Before you remove PZ Butter or ZombieBuddy with `wovenJar` on, turn `wovenJar` off and start the game once. Otherwise the game will not start.** If that happens, delete `Zomboid/pzbutter/woven/woven.jar` or let Steam verify the game files.
-> 2. **`aotUnsigned` starts the game from a copy of its jar without the signature files, and the game then reports the jar as unverified.** To join servers with the stock game jar, turn `aotUnsigned` off (in-game options, or `PZButter.properties`) and restart. This also keeps the launcher from using `woven.jar`.
+> 2. **`aotUnsigned` starts the game from a copy of its jar without the signature files, and the game then reports the jar as unverified.** To join servers with the stock game jar, turn `aotUnsigned` off (`-aotUnsigned` in the `overrides` line of `PZButter.properties`) and restart. This also keeps the launcher from using `woven.jar`.
 
 Butter Smooth Frames is a ZombieBuddy preload mod. On the first start, ZombieBuddy asks you to approve it; approve it and also choose to trust its author, since ZombieBuddy registers a preload only for a signed jar whose author is trusted. The first start after installing or updating Butter Smooth Frames runs without the preload, so workers are off until one restart. A game update switches workers off (status `revision X != list Y`) until Butter Smooth Frames is updated. Unticking Butter Smooth Frames in the mod list makes it print `[PZButter] not in the active mod list; nothing is switched on` and turn nothing on; ZombieBuddy still keeps it as a preload, so its jar keeps loading at start with every feature off, and to remove it completely you delete or unsubscribe the mod, which lets ZombieBuddy drop a preload whose jar is gone. The console status lines are: `[PZButter] workers: active (...)` means the transform and pool are on; `... needs a restart` means the settings ask for workers but the preload did not run this start; `... off (<reason>)` means workers are off for that reason.
 
@@ -163,13 +168,15 @@ Values can be `true`/`false`, `yes`/`no`, `on`/`off` or `1`/`0`. If the file can
 |---|---|
 | `./build.sh` | Compiles, runs the self-tests (`test/pzbutter/SelfTest.java`) and builds `build/PZButter.jar`. |
 | `./bench.sh` | Microbenchmark of the frame clock's per-frame cost. |
-| `tools/run.sh … --add-mod ID` | One measured run with mod `ID` added to the list and to the save's copy (repeatable). An A/B of a fix mod is `tools/ab.py … --arm-run-args on="--add-mod PZButter_<Target>"`. |
+| `tools/run.sh … --add-mod ID` | One measured run with mod `ID` added to the list and to the save's copy (repeatable). An A/B of a mod patch is `tools/ab.py … --arm-run-args on="--add-mod PZButter_<Target>"`. |
 | `python3 tools/bench.py NAME` | Runs a benchmark definition (default `~/Zomboid/pzbutter/bench/NAME.properties`) for its repeats. `--dry-run` prints the `run.sh` commands instead. A definition names `save`, `label`, `path` (`stand`, `walk:<route>`, `drive:<route>`, `pan:<file>`), `settle` (`auto` or seconds), `warmupSec`, `measureSec`, `repeats`, and optional `spawn`, `hour`, `weather`, `scene`, `list`, `frozen`, `set.<key>=<value>`. Fewer than 5 repeats needs `frozen=true`; multiplayer saves are refused. There is no switch that stops zombies moving, so `frozen=true` is only for saves without zombies. `bench-example.properties` is a commented dense-city walk. |
 | `python3 tools/benchjson.py RUN_DIR --label L` | One JSON per run folder: header from the `run:` console line, frame statistics between `measure.start` and `measure.end`, telemetry medians over the same window, `settled`, hashes of the settings and the mod list, and the definition's switches. |
 | `python3 tools/compare.py A.json… --vs B.json…` | Baseline against candidate: median and range per metric, the delta, a `noise` flag when ranges overlap, and a verdict on p50 and p99. An improvement needs `max(3 %, 2 x the baseline spread)` and a p99 that is not worse; `--require-improvement` exits 1 otherwise. Warnings name differing settings or mod lists and runs that did not settle. |
-| `python3 tools/fixmods.py mod/PZButter_*` | The fix-mod rules (`./build.sh` runs them): the id starts with `PZButter_`, the mod requires and loads after its target, and a mod that requires PZ Butter guards its Lua. |
+| `python3 tools/fixmods.py mod/PZButter_*` | The mod patch rules (`./build.sh` runs them): the id starts with `PZButter_`, the mod requires and loads after its target, and a mod that requires PZ Butter guards its Lua. |
 
 **CI.** Every push builds the mod and runs the self-tests on GitHub Actions; it can also be started by hand (Actions → Build → Run workflow). **Releases.** Bump `modversion` in `mod/PZButter/42/mod.info`, then push a commit to `main` whose message contains `[build]`. GitHub Actions downloads the free Project Zomboid dedicated server (cached) to compile against, builds the mod, runs the self-tests, and publishes a release `v<modversion>` with `PZButter-<modversion>.zip`. Only the newest commit of a push is checked. If that version already has a release, the run fails.
+
+Hopefully it won't need any code changes between versions. It targets B42.22 initially and is backported to 42.21. That would be the real test of whether I can just make a build script for vanilla PZ and leave it up to the community to make new builds.
 
 ## Modules for DamnLib, KI5 and TsarsLib
 
@@ -181,12 +188,9 @@ These patches wrap another mod's Lua at run time, one module per target. They ar
 | KI5 vehicle mods | damnlib (the KI5 vehicles) | client | Runs the recognised `OnPlayerUpdate` handlers of KI5 vehicles and the other mods `tools/ki5scan.py` lists from one dispatcher at the end. It also takes over, by name, the 18 handlers that KI5 Vehicle Performance Patch lists. With KI5 Vehicle Performance Patch 1.0.0 enabled too, the module replaces that mod's dispatcher on the first tick (its caches never let go of a vehicle). With a version it does not know, the module leaves those 18 handlers to it. On foot, handlers whose work needs a vehicle are skipped; a sync-only handler runs at most every 100 ms while the vehicle, type and seat stay the same. While an every-frame handler runs, one `BaseVehicle.transmitPartModData` call per vehicle part passes per 100 ms, and the last state is sent afterwards. Needs `handlerCensus`. |
 | TsarsLib | tsarslib | client | tsarslib counts every tick and, every 100th, asks the server for the other players' animation state, but only on a multiplayer client. Outside a multiplayer client it removes the poll from `OnTick` (in Java; no Lua reads that table on the client). On a multiplayer client it lets one `tsaranimations` request through per 5 minutes. Unresolved before it can ship: an earlier commit (c0fb5b2) found that other players' vehicle animations then go up to 5 minutes stale. Held for 1.0: no measured gain yet. |
 
-Fixes for other mods that are still separate mods ship in the same Workshop item, one per target mod, named `PZButter_<Target>`. Enabling one switches its fix on; there is no setting for it. Each one requires its target mod, so it cannot be enabled without it.
+Mod patches that are still separate mods ship in the same Workshop item, one per target mod, named `PZButter_<Target>`. Enabling one switches its patch on; there is no setting for it. Each one requires its target mod, so it cannot be enabled without it.
 
-| Fix mod | Target | Needs Butter Smooth Frames | What it does |
-|---|---|---|---|
-
-`mod/UNSHIPPED` lists fix mods that are kept in the repository but not packed or installed: `PZButter_DamnSpawns` (damnlib's licence forbids redistributing a modified copy) and, for 1.0, every fix mod marked "paused: no measured gain" (see the status list under 'Mods that get optimizations').
+`mod/UNSHIPPED` lists mod patches that are kept in the repository but not packed or installed: `PZButter_DamnSpawns` (damnlib's licence forbids redistributing a modified copy) and patches held back for now (see the status list under 'Mods that get optimizations').
 
 ## JVM flags (optional)
 
@@ -206,9 +210,9 @@ Butter Smooth Frames is inspired by the mods below and aims to cover what they d
 | [B42] PZ Optimization Preloader | Antikristianos | not stated | [3818209799](https://steamcommunity.com/sharedfiles/filedetails/?id=3818209799) |
 | Undying Optimizer | Mister K | not stated | [3777958977](https://steamcommunity.com/sharedfiles/filedetails/?id=3777958977) |
 | Viewpoint - Smooth Frames | EhChad | MIT | [3816784011](https://steamcommunity.com/sharedfiles/filedetails/?id=3816784011) |
-| Viewpoint Turbo | not stated | not stated | [3812559973](https://steamcommunity.com/sharedfiles/filedetails/?id=3812559973) |
+| Viewpoint Turbo | Fatalitiko | not stated | [3812559973](https://steamcommunity.com/sharedfiles/filedetails/?id=3812559973) |
 | Viewpoint Fixes | zirmango | not stated | [3817842243](https://steamcommunity.com/sharedfiles/filedetails/?id=3817842243) |
-| Viewpoint PZO Eclipse Shader Compatibility | not stated | not stated | [3815225881](https://steamcommunity.com/sharedfiles/filedetails/?id=3815225881) |
+| Viewpoint PZO Eclipse Shader Compatibility | Hesin | not stated | [3815225881](https://steamcommunity.com/sharedfiles/filedetails/?id=3815225881) |
 | VRAM Steady | "VRAM Steady authors" | MIT | [3819844505](https://steamcommunity.com/sharedfiles/filedetails/?id=3819844505) |
 | Character Texture VRAM Leak Fix [ZombieBuddy] | syeon | MIT ([source](https://github.com/OX-nd/SmartTextureLeakFix)) | [3821525282](https://steamcommunity.com/sharedfiles/filedetails/?id=3821525282) |
 | Project Zomboid Optimizer (PZO) - B42 FPS Boost | prop11 | not stated | [3787481250](https://steamcommunity.com/sharedfiles/filedetails/?id=3787481250) |
@@ -239,14 +243,14 @@ The table lists what the project aims to cover; not everything each mod does is 
 
 ## Mods that get optimizations
 
-These mods stay as they are. For each one there is a local fix mod, a separate mod that loads after the target and patches only the named hot spots in the target's Lua (and, where noted, in Java). The status column says where each stands:
+These mods stay as they are. For each one there is a mod patch, either built in or a separate mod that loads after the target and patches only the named hot spots in the target's Lua (and, where noted, in Java). The status column says where each stands:
 
-- **ships**: measured gain, part of 1.0.
+- **ships**: part of 1.0.
+- **ships; no gain measured yet, being refined**: shipped while work on its speed continues.
 - **in development**: built or started, not yet measured.
-- **paused: no measured gain**: the 2026-11 A/B runs (full mod list, 3 runs per arm) showed p99 within noise, so it is not in 1.0; it returns once a refinement round measures a gain.
 - **paused: target unavailable**: the target mod is gone from the Workshop for now.
 
-| Mod | Author | Workshop | Status | Fix mod |
+| Mod | Author | Workshop | Status | Mod patch |
 |---|---|---|---|---|
 | that DAMN Library | KI5, bikinihorst | [3171167894](https://steamcommunity.com/sharedfiles/filedetails/?id=3171167894) | ships | square index (PZ Butter, DamnLib module) |
 | that DAMN Library (forced vehicle spawns) | KI5, bikinihorst | [3171167894](https://steamcommunity.com/sharedfiles/filedetails/?id=3171167894) | not shipped: its licence forbids redistributing modified copies | `PZButter_DamnSpawns` (from `DAMNSpawnsPerf`): one native call per streamed square instead of a Lua scan |
@@ -281,12 +285,11 @@ These mods stay as they are. For each one there is a local fix mod, a separate m
 | Viewpoint Visible Loot | MrCakeguy123 | [3818189653](https://steamcommunity.com/sharedfiles/filedetails/?id=3818189653) | in development | PZ Butter covers it (`modViewpointVisibleLoot`, on while the mod is enabled): shelf check only on squares with furniture it covers. Not run in game. |
 | Moodle Quarters | DahakaMVl | [2854030563](https://steamcommunity.com/sharedfiles/filedetails/?id=2854030563) | in development | PZ Butter covers it (`modMoodleQuarters`, on while the mod is enabled): still moodle icons are updated every sixth frame. Not run in game. |
 | The Horse Mod | Horse team | [3661336777](https://steamcommunity.com/sharedfiles/filedetails/?id=3661336777) | in development | PZ Butter covers it (`modHorseMod`, on while the mod is enabled): horse search when the animal count changes; rider attack check only while mounted. Not run in game. |
-| Project Viewpoint QOL | see Workshop page | [3811256204](https://steamcommunity.com/sharedfiles/filedetails/?id=3811256204) | in development | PZ Butter covers it (`modProjectViewpointQOL`, on while the mod is enabled): the DayZ-screen check is asked at most 20 times a second. Not run in game. |
+| Project Viewpoint QOL | KodeMan | [3811256204](https://steamcommunity.com/sharedfiles/filedetails/?id=3811256204) | in development | PZ Butter covers it (`modProjectViewpointQOL`, on while the mod is enabled): the DayZ-screen check is asked at most 20 times a second. Not run in game. |
 | Size Matters | sweed | [3821185516](https://steamcommunity.com/sharedfiles/filedetails/?id=3821185516) | in development | built into PZ Butter (`modSizeMatter`, on while Size Matters is enabled): skips the body-assignment handlers for zombies whose assignment is settled (single player; built for 0.4.4) |
 | Fletcher: Archery Overhaul | Fletcher team | [3813857786](https://steamcommunity.com/sharedfiles/filedetails/?id=3813857786) | in development | PZ Butter covers it (`modFletcher`, on while the mod is enabled): its square handler runs only on squares with world items, through PZ Butter's shared square mask |
 | Legendary Utility Loot | AkyroHunter | [3839817944](https://steamcommunity.com/sharedfiles/filedetails/?id=3839817944) | in development | PZ Butter covers it (`modLegendaryUtilityLoot`, on while the mod is enabled): its square handler runs only on squares with a container, through PZ Butter's shared square mask (`squareFlagsHelper`; single player) |
 | SMB Steps | SIMBAproduz | [3813489363](https://steamcommunity.com/sharedfiles/filedetails/?id=3813489363) | in development | PZ Butter covers it (`modSMBSteps`, on while the mod is enabled): its two network handlers come off their events in single player |
-| Plysken Frost Revolution | Plysken | [3732755978](https://steamcommunity.com/sharedfiles/filedetails/?id=3732755978) | paused: target shelved | `PZButter_FrostRevolution`: pins the engine's own container temperature, runs its per-frame freeze pass and thaw sweep every Nth frame or minute; its freeze and thaw rules are unchanged |
 | True Ragdolls & Tripping Zombies | turnip | [3746603021](https://steamcommunity.com/sharedfiles/filedetails/?id=3746603021) | in development | `PZButter_TrippingZombies`: cadence counters are kept in memory instead of ModData on every zombie, every tick |
 | Zombie Visibility Fix | wget | [3814073243](https://steamcommunity.com/sharedfiles/filedetails/?id=3814073243) | in development | covered by PZ Butter's own `zombieSight`: zombies standing in the open on tiles the game marks unseen, and at the top of stairs, are drawn; the mod is not needed |
 | True 3D Items | under | [3803108123](https://steamcommunity.com/sharedfiles/filedetails/?id=3803108123) | in development | PZ Butter covers it (`modProjectFullHD`, on while the mod is enabled): its per-square handler runs only on squares that hold world items, through PZ Butter's shared square mask |
