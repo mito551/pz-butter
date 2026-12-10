@@ -276,6 +276,7 @@ devSceneSettleSec DEV DEV 0 86400
 devSceneSec DEV DEV 0 86400
 devSceneShot DEV DEV
 devShaderCompileTime DEV DEV
+devLootTiming DEV DEV
 devRunCount DEV DEV
 devSpriteNullGuard DEV DEV
 devHordeInstanceDump DEV DEV
@@ -418,6 +419,7 @@ findItemOnce ENTITIES SPEEDUP needs=entitiesFeatures unit=lookups role=part
 findItemKept ENTITIES SPEEDUP unit=lookups role=part
 findItemMiss ENTITIES SPEEDUP unit=lookups role=part
 luaBreakpointSkip LUA SPEEDUP unit=luaengine role=part
+fastDebugLua LUA TRADEOFF unit=luaengine role=option
 kahluaTableAlloc LUA SPEEDUP unit=luaengine role=part
 luaRequireIndex LUA SPEEDUP unit=luaengine role=part
 luaCallInvoker LUA SPEEDUP unit=luaengine role=part
@@ -914,6 +916,7 @@ vehicleZoneKey SERVER SPEEDUP
         r.key("devSceneSettleSec", NUM, "20", CLIENT, false, "devSceneSettleSec: seconds after world ready before scene.start (needs devScene).");
         r.key("devSceneShot", FLAG, "false", CLIENT, false, "devSceneShot: diagnostic for the drive scene: zooms the camera all the way out and takes the game's own full screenshot (Zomboid/Screenshots) when the car is not moving and once a minute while driving (needs devScene with the drive scene). Default off.");
         r.key("devShaderCompileTime", FLAG, "false", CLIENT, false, "devShaderCompileTime: diagnostic, changes nothing: adds up the time of every glCompileShader and glLinkProgram call (game and mods, every thread) and logs the totals every 20 s, to size a compiled-shader cache. Default off.");
+        r.key("devLootTiming", FLAG, "false", CLIENT, false, "devLootTiming: diagnostic (C-272, SPEC 6.5 lootTiming): once a minute, one log line with the count and time of a chunk join (doLoadGridsquare), of each square in it (loadGridSquareIfNeeded: its container rolls and its LoadGridsquare Lua event), of the container rolls alone (fillContainer) and of building stories (ChunkLoaded). The rows nest, so they overlap. It decides whether lootDefer is worth building. Nothing changes in the game.");
         r.key("devRunCount", FLAG, "false", CLIENT, false, "devRunCount: diagnostic, changes nothing: counts the SpriteRenderer's quads and state runs (GL draw calls) and how many runs start only because a quad has a different Texture object although it is on the same GL texture, logged once a minute (sizes spriteRunMerge, C-216). Default off.");
         r.key("devSpriteNullGuard", FLAG, "false", CLIENT, false, "devSpriteNullGuard: diagnostic (C-242): logs the first null entry of a sprite state's post-render list with its neighbours and drops nulls, so the frame stops repeating its NullPointerException.");
         r.key("devHordeInstanceDump", FLAG, "false", CLIENT, false, "devHordeInstanceDump: diagnostic (C-200) with hordeBatch lifted by -Dpzbutter.devAllowUnsafe=hordeBatch: counts the queued zombie draws whose model transform is not the identity and those with more than 60 bones (the instanced shader reads MatrixPalette[60] in world space and ignores the transform), logs the first three non-identity transforms, and one summary line per scene end.");
@@ -1057,6 +1060,7 @@ vehicleZoneKey SERVER SPEEDUP
         r.key("findItemKept", FLAG, "false", CLIENT, false, "findItemKept: keeps the item each FindItem name resolves to (an item, or nothing) until the\ngame edits its script tables again (generation counter plus item/module counts).");
         r.key("findItemMiss", FLAG, "false", CLIENT, false, "findItemMiss: a name that has no item is answered from a small memory cleared whenever the\ngame reloads its scripts.");
         r.key("luaBreakpointSkip", FLAG, "false", CLIENT, false, "luaBreakpointSkip: the Lua debug-breakpoint checks answer at once while no breakpoint is set\nanywhere; the debugger keeps working once one is.");
+        r.key("fastDebugLua", FLAG, "false", CLIENT, false, "fastDebugLua: with -debug only. The Lua interpreter stops running the debugger's per-instruction work (line and local-variable tracking) until a breakpoint is set; mod Lua is much faster in debug. The cost: pause and step buttons do nothing until a breakpoint exists. Without -debug nothing changes.");
         r.key("kahluaTableAlloc", FLAG, "false", CLIENT, false, "kahluaTableAlloc: Lua table constructors build tables whose backing store is pre-sized,\nso the usual first growth step is gone; iteration order is unchanged.");
         r.key("luaRequireIndex", FLAG, "true", CLIENT, false, "luaRequireIndex: the Lua require list answers contains from a name hash rebuilt when a\nchange of the list shows up in its size.");
         r.key("luaCallInvoker", FLAG, "false", CLIENT, false, "luaCallInvoker: Java methods Lua has called 64 times run through a MethodHandle instead of\nreflection; the arguments, return values and the logged-throw behaviour stay the same.");

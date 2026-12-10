@@ -199,6 +199,46 @@ public final class DevPatches {
         } catch (Throwable t) { /* never throws */ }
     }
 
+    @me.zed_0xff.zombie_buddy.Patch(className = "zombie.iso.IsoChunk", methodName = "doLoadGridsquare")
+    @Uses({"devLootTiming"})
+    public static class LootJoin {
+        @me.zed_0xff.zombie_buddy.Patch.OnEnter
+        public static void enter(@me.zed_0xff.zombie_buddy.Patch.Local("start") long start) { start = LootTiming.begin(); }
+
+        @me.zed_0xff.zombie_buddy.Patch.OnExit
+        public static void exit(@me.zed_0xff.zombie_buddy.Patch.Local("start") long start) { LootTiming.done(LootTiming.JOIN, start); }
+    }
+
+    @me.zed_0xff.zombie_buddy.Patch(className = "zombie.iso.IsoChunk", methodName = "loadGridSquareIfNeeded")
+    @Uses({"devLootTiming"})
+    public static class LootSquare {
+        @me.zed_0xff.zombie_buddy.Patch.OnEnter
+        public static void enter(@me.zed_0xff.zombie_buddy.Patch.Local("start") long start) { start = LootTiming.begin(); }
+
+        @me.zed_0xff.zombie_buddy.Patch.OnExit
+        public static void exit(@me.zed_0xff.zombie_buddy.Patch.Local("start") long start) { LootTiming.done(LootTiming.SQUARE, start); }
+    }
+
+    @me.zed_0xff.zombie_buddy.Patch(className = "zombie.inventory.ItemPickerJava", methodName = "fillContainer")
+    @Uses({"devLootTiming"})
+    public static class LootRoll {
+        @me.zed_0xff.zombie_buddy.Patch.OnEnter
+        public static void enter(@me.zed_0xff.zombie_buddy.Patch.Local("start") long start) { start = LootTiming.begin(); }
+
+        @me.zed_0xff.zombie_buddy.Patch.OnExit
+        public static void exit(@me.zed_0xff.zombie_buddy.Patch.Local("start") long start) { LootTiming.done(LootTiming.ROLL, start); }
+    }
+
+    @me.zed_0xff.zombie_buddy.Patch(className = "zombie.randomizedWorld.randomizedBuilding.RandomizedBuildingBase", methodName = "ChunkLoaded")
+    @Uses({"devLootTiming"})
+    public static class LootStory {
+        @me.zed_0xff.zombie_buddy.Patch.OnEnter
+        public static void enter(@me.zed_0xff.zombie_buddy.Patch.Local("start") long start) { start = LootTiming.begin(); }
+
+        @me.zed_0xff.zombie_buddy.Patch.OnExit
+        public static void exit(@me.zed_0xff.zombie_buddy.Patch.Local("start") long start) { LootTiming.done(LootTiming.STORY, start); }
+    }
+
     @me.zed_0xff.zombie_buddy.Patch(className = "org.lwjgl.opengl.GL20", methodName = "glCompileShader")
     @Uses({"devShaderCompileTime"})
     public static class ShaderCompile {

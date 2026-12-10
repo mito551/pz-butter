@@ -219,6 +219,8 @@ LogPatches.ErrorBox	logs
 LogPatches.PrefixLine	logs
 LogPatches.Writeln	logs
 LuaPatches.BodyLocation	lookups
+LuaPatches.BpChangeToggled	luaEngine
+LuaPatches.BpToggled	luaEngine
 LuaPatches.Call	luaBudget,luaEngine,luaTiming,luaAdvise,mod:PZButter_Mods.damnlib
 LuaPatches.CallInvoker	luaEngine
 LuaPatches.DebugBp	luaEngine
@@ -552,3 +554,7 @@ DevPatches.LayerTranslucent	devRunCount
 DevPatches.LayerTranslucentFloor	devRunCount
 DevPatches.LayerMoving	devRunCount
 DevPatches.SpriteNullGuard	devSpriteNullGuard
+DevPatches.LootJoin	devLootTiming
+DevPatches.LootRoll	devLootTiming
+DevPatches.LootSquare	devLootTiming
+DevPatches.LootStory	devLootTiming

@@ -787,13 +787,27 @@ public final class LuaPatches {
         }
     }
 
+    // fastDebugLua: the breakpoint maps changed, so LuaDebugGate.bp follows. (luaBreakpointSkip once skipped toggleBreakOnRead while every map was
+    // empty, which made the first read breakpoint impossible to set; the three methods now run as stock and refresh afterwards.)
+    @Patch(className = "se.krka.kahlua.vm.KahluaThread", methodName = "breakpointToggle")
+    @Uses({"luaEngine"})
+    public static class BpToggled {
+        @Patch.OnExit
+        public static void exit(@Patch.This Object self) { LuaDebugGate.refresh(self); }
+    }
+
+    @Patch(className = "se.krka.kahlua.vm.KahluaThread", methodName = "toggleBreakOnChange")
+    @Uses({"luaEngine"})
+    public static class BpChangeToggled {
+        @Patch.OnExit
+        public static void exit(@Patch.This Object self) { LuaDebugGate.refresh(self); }
+    }
+
     @Patch(className = "se.krka.kahlua.vm.KahluaThread", methodName = "toggleBreakOnRead")
     @Uses({"luaEngine"})
     public static class ToggleRead {
-        @Patch.OnEnter(skipOn = true)
-        public static boolean enter(@Patch.This Object self) {
-            return bpAll(self) != null;
-        }
+        @Patch.OnExit
+        public static void exit(@Patch.This Object self) { LuaDebugGate.refresh(self); }
     }
 
     @Patch(className = "se.krka.kahlua.vm.KahluaThread", methodName = "setLocalVarToStack")

@@ -86,6 +86,7 @@ local TEXT = {
 	memory = { "Memory & GC", "Memory and garbage collection handling. Off: stock." },
 	server = { "Server & network", "Faster dedicated server and network work. Off: stock." },
 	luaBudget = { "Merged LuaBudget", "The merged LuaBudget mod: its rules are in the Zomboid folder's LuaBudget.properties file. With no rules, it does nothing." },
+	fastDebugLua = { "Faster Lua in debug mode", "Only when the game runs with -debug. The Lua interpreter skips the debugger's per-instruction work (line and variable tracking) until a breakpoint is set, so mod Lua runs much faster in debug. The pause and step buttons do nothing until a breakpoint exists. Without -debug nothing changes." },
 	luaErrorThrottle = { "Limit repeated Lua errors in the log", "Changes the log. An error from the same mod script line is printed in full the first 3 times, then counted, with one line every 100. The in-game error counter, popup and error list still get every one. Off in debug mode." },
 	luaFeatures = { "Lua and mod handlers: on", "Untick to run every lua and mod handlers setting as in the unmodded game." },
 	luaFileWriteThrottle = { "Batch repeated mod file writes", "Mod files rewritten often, such as heartbeat, ping and temp-log files, are held in memory and written later. Changes when files reach the disk." },
