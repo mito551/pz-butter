@@ -10,6 +10,7 @@ final class LuaUiTest {
         luaUiDefaultsOn();
         emptyClosureOnlyBareReturn();
         timingTopTen();
+        timingEndToEndStackSlowFrameAndReport();
         internWalksTree();
         staggerEveryWindowWithin100ms();
         staggerForgetsClosedWindows();
@@ -224,6 +225,83 @@ final class LuaUiTest {
         assert lines.size() == 10 : lines.size();
         assert lines.get(0).equals("[PZButter] lua:   0.200 ms/s  OnTick               60 calls  media/lua/client/H11.lua:21") : lines.get(0);
         assert lines.get(9).contains("H2.lua:12");
+    }
+
+    // end-to-end LuaTiming stack: eventEnter/Exit, callEnter/Exit (skipped + nested), slowFrame, and 60s window report via injectable clock/sink
+    static void timingEndToEndStackSlowFrameAndReport() {
+        Thread savedMain = FrameClock.mainThread;
+        long savedFrame = FrameClock.frameNo;
+        double savedInterval = FrameClock.intervalMs;
+        boolean savedOn = LuaTiming.guard.on;
+        boolean savedLog = Settings.frameLog;
+        int savedLevel = Telemetry.level;
+        try {
+            FrameClock.mainThread = Thread.currentThread();
+            FrameClock.frameNo = 100;
+            FrameClock.intervalMs = 16.0;
+            Settings.frameLog = false;
+            Telemetry.level = 0;
+            LuaTiming.resetForTest();
+            LuaTiming.guard.on = true;
+            long[] ns = {1_000_000_000L};
+            long[] ms = {10_000L};
+            java.util.List<String> out = new java.util.ArrayList<>();
+            LuaTiming.clock = () -> ns[0];
+            LuaTiming.wallClock = () -> ms[0];
+            LuaTiming.out = out::add;
+
+            se.krka.kahlua.vm.LuaClosure fast = closure("media/lua/client/Fast.lua", 10);
+            se.krka.kahlua.vm.LuaClosure slow = closure("media/lua/client/Slow.lua", 42);
+            zombie.Lua.Event ev = new zombie.Lua.Event("OnTick", 0);
+
+            // Frame 100: event + outer slow call + nested fast call + skipped call
+            LuaTiming.eventEnter(ev);
+            LuaTiming.callEnter(slow, false);
+            ns[0] += 5_000_000L;
+            LuaTiming.callEnter(fast, false);
+            ns[0] += 2_000_000L;
+            LuaTiming.callExit();
+            LuaTiming.callEnter(fast, true);   // skipped: must not record a call
+            ns[0] += 1_000_000L;
+            LuaTiming.callExit();
+            ns[0] += 5_000_000L;
+            LuaTiming.callExit();              // window starts here (depth 0)
+            LuaTiming.eventExit();
+            assert out.isEmpty() : out;
+
+            // Advance to frame 101 with a slow 80 ms previous interval: triggers slowFrame on first Lua activity
+            FrameClock.frameNo = 101;
+            FrameClock.intervalMs = 80.0;
+            ms[0] += 2_000L;
+            LuaTiming.eventEnter(ev);
+            assert out.size() == 1 && out.get(0).contains("lua slow frame 80 ms:") && out.get(0).contains("Slow.lua:42 13.0 ms;") : out;
+
+            // Advance past the 60 s window and exit depth 0: emits minute report ordered slowest first, clears stats
+            ns[0] += 60_000_000_000L;
+            LuaTiming.callEnter(fast, false);
+            ns[0] += 4_000_000L;
+            LuaTiming.callExit();
+            LuaTiming.eventExit();
+            assert out.size() == 3 : out;
+            assert out.get(1).contains("OnTick") && out.get(1).contains("1 calls") && out.get(1).contains("Slow.lua:42") : out;
+            assert out.get(2).contains("OnTick") && out.get(2).contains("2 calls") && out.get(2).contains("Fast.lua:10") : out;
+            assert LuaTiming.statForTest(slow).calls == 0;   // stats cleared after report
+        } finally {
+            LuaTiming.resetForTest();
+            LuaTiming.guard.on = savedOn;
+            Settings.frameLog = savedLog;
+            Telemetry.level = savedLevel;
+            FrameClock.mainThread = savedMain;
+            FrameClock.frameNo = savedFrame;
+            FrameClock.intervalMs = savedInterval;
+        }
+    }
+
+    private static se.krka.kahlua.vm.LuaClosure closure(String file, int line) {
+        Prototype p = new Prototype();
+        p.filename = file;
+        p.lines = new int[] {line};
+        return new se.krka.kahlua.vm.LuaClosure(p, null);
     }
 
     // a window's self time excludes its children; children count only inside their window

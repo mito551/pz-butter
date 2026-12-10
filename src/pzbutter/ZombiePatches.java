@@ -110,11 +110,7 @@ public final class ZombiePatches {
     /** IsoWorld.sceneCullZombies exit (also on a throw): closes a cull this thread opened, whatever the keys say now, then the clock. */
     public static void onCullExit() {
         if (CullSort.active) CullSort.end();
-        if (ZombieLod.inCull) {
-            try {
-                if (Thread.currentThread() == ZombieLod.cullThread) ZombieLod.exitCull();
-            } catch (Throwable t) { ZombieLod.cullGuard().fail(t); }
-        }
+        ZombieLod.exitIfOpen();
         if (EntityTiming.on()) {
             try {
                 if (Threads.main()) EntityTiming.end(EntityTiming.CULL, System.nanoTime());
@@ -128,49 +124,12 @@ public final class ZombiePatches {
      * the cap or the budget becomes true: stock's own culled branch.
      */
     public static boolean onCulledEnter(Object self, boolean culled) {
-        if (!ZombieLod.inCull) return culled;
-        try {
-            if (Thread.currentThread() != ZombieLod.cullThread) return culled;
-            if (ZombieLod.depth++ > 0 || culled) return culled;
-            boolean added = ((zombie.characters.IsoGameCharacter) self).isAddedToModelManager();
-            if (ZombieLod.decide(false, added)) {
-                ZombieLod.inflightRewrite = true;
-                return true;
-            }
-            if (!added && ZombieLod.budgetGuard.on) {
-                try { ZombieLod.inflightT0 = System.nanoTime(); }
-                catch (Throwable t) { ZombieLod.budgetGuard.fail(t); }
-            }
-            return false;
-        } catch (Throwable t) {
-            ZombieLod.cullGuard().fail(t);
-            ZombieLod.inflightRewrite = false;
-            ZombieLod.inflightT0 = 0;
-            return culled;
-        }
+        return ZombieLod.onCulledEnter(self, culled);
     }
 
     /** IsoGameCharacter.setSceneCulled exit (also on a throw): finishes what the entry shim began for the outermost call. */
     public static void onCulledExit(Object self) {
-        if (!ZombieLod.inCull) return;
-        try {
-            if (Thread.currentThread() != ZombieLod.cullThread) return;
-            if (ZombieLod.depth > 0 && --ZombieLod.depth > 0) return;
-            boolean rewritten = ZombieLod.inflightRewrite;
-            long t0 = ZombieLod.inflightT0;
-            if (!rewritten && t0 == 0) return;
-            ZombieLod.inflightRewrite = false;
-            ZombieLod.inflightT0 = 0;
-            if (rewritten) {
-                // stock's culled branch also ends the blend: the call stock would have made past its own limit
-                zombie.characters.IsoGameCharacter c = (zombie.characters.IsoGameCharacter) self;
-                if (c.hasAnimationPlayer()) c.getAnimationPlayer().doBlending = false;
-            } else {
-                // the clock is armed only for a zombie not yet in the model manager, so this is always a first-time add
-                try { ZombieLod.granted(false, System.nanoTime() - t0); }
-                catch (Throwable t) { ZombieLod.budgetGuard.fail(t); }
-            }
-        } catch (Throwable t) { ZombieLod.cullGuard().fail(t); }
+        ZombieLod.onCulledExit(self);
     }
 
     @Patch(className = "zombie.iso.IsoWorld", methodName = "sceneCullZombies")
@@ -442,23 +401,12 @@ public final class ZombiePatches {
     }
 
     /**
-     * GameWindow.frameStep exit (the Frame holder, last): entityTiming stores the frame's phase totals, writes its log line and rolls
+     * GameWindow.frameStep exit (the Frame holder): entityTiming stores the frame's phase totals, writes its log line and rolls
      * its minute; the zombies line (ZombieStats) rolls its own. Game thread only.
      */
     public static void onFrameEnd() {
-        if (ZbAccess.secondPass) ZbAccess.retransformSecondPass();
-        DevMarks.poll();
-        if (SceneDriver.sceneSet()) SceneDriver.tick(System.currentTimeMillis());
-        if (SceneDriver.autoContinue()) SceneDriver.autoContinueTick();
-        if (RuntimeFixes.gcGuard.on) {
-            if (Threads.main()) {
-                try { RuntimeFixes.tick(System.nanoTime()); }
-                catch (Throwable t) { RuntimeFixes.gcGuard.fail(t); }
-            }
-        }
         boolean timing = EntityTiming.on();
-        boolean stream = StreamPatches.wanted();
-        if (!timing && !ZombieStats.guard.on && !stream) return;
+        if (!timing && !ZombieStats.guard.on) return;
         if (!Threads.main()) return;
         long now = System.nanoTime();
         if (timing) {
@@ -468,10 +416,6 @@ public final class ZombiePatches {
         if (ZombieStats.guard.on) {
             try { ZombieStats.tick(now); }
             catch (Throwable t) { ZombieStats.guard.fail(t); }
-        }
-        if (stream) {   // the streaming minute lines (Plan 10): their own gate, not entityTiming's or zombieStats'
-            try { StreamPatches.tick(now); }
-            catch (Throwable t) { Log.say("stream stats failed: " + t); }
         }
     }
 

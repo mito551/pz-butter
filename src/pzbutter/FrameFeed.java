@@ -11,7 +11,7 @@ public final class FrameFeed {
     public static volatile double budgetMs, p50Ms, p90Ms, p99Ms, maxMs, mainMs, gpuMs, renderMs;   // last 1 s window; NaN = unknown
     public static volatile int bound;
 
-    private static long windowStartMs;
+    private static final Window window = new Window(1000L);
     private static double mainSum, gpuSum, renderSum;
     private static int configuredFps = -1;
 
@@ -23,8 +23,7 @@ public final class FrameFeed {
         mainSum += stepNs / 1e6;
         if (GpuTimer.lastGpuMs >= 0) gpuSum += GpuTimer.lastGpuMs;
         if (GpuTimer.lastRenderMs >= 0) renderSum += GpuTimer.lastRenderMs;
-        if (windowStartMs == 0) windowStartMs = nowMs;
-        else if (nowMs - windowStartMs >= 1000) close(nowMs);
+        if (window.due(nowMs) >= 0) close(nowMs);
     }
 
     private static void close(long nowMs) {
@@ -41,11 +40,11 @@ public final class FrameFeed {
         bound = bound(mainMs, gpuMs, renderMs, budgetMs);
         windowAtMs = nowMs;   // last: the reader treats a non-zero atMs as the window being complete
         mainSum = gpuSum = renderSum = 0;
-        windowStartMs = nowMs;
     }
 
     static void resetForTest() {
-        windowAtMs = lastHitchMs = windowStartMs = 0;
+        windowAtMs = lastHitchMs = 0;
+        window.reset();
         budgetMs = p50Ms = p90Ms = p99Ms = maxMs = mainMs = gpuMs = renderMs = Double.NaN;
         bound = 0;
         mainSum = gpuSum = renderSum = 0;

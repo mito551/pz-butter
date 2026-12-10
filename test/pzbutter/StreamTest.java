@@ -852,7 +852,7 @@ final class StreamTest {
         FrameClock.mainThread = Thread.currentThread();
         StreamPatches.streamStarted = false;
         RecalcMemo.guard.on = true;   // only a streaming key on
-        ZombiePatches.onFrameEnd();
+        Patches.onFrameEnd();
         assert StreamPatches.streamStarted;   // reached StreamPatches.tick without entityTiming or zombieStats
         RecalcMemo.resetForTest();
         // every key whose minute line tick() prints must reach it on its own: the six older gate keys off (earlier tests leave some on)
@@ -865,7 +865,7 @@ final class StreamTest {
             boolean was = g.on;
             StreamPatches.streamStarted = false;
             g.on = true;
-            ZombiePatches.onFrameEnd();
+            Patches.onFrameEnd();
             g.on = was;
             assert StreamPatches.streamStarted : g.name + " alone does not reach the minute lines";
         }
