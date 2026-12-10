@@ -62,7 +62,28 @@ public final class Targets {
     private static final boolean[] NONE = new boolean[Target.values().length];
     private static volatile boolean[] state = NONE;
 
+    /** The game's activated mods: LuaManager.GlobalObject.getActivatedMods() returns this same list. Test seam. */
+    static java.util.function.Supplier<java.util.List<String>> modIds = () -> zombie.ZomboidFileSystem.instance.getModIDs();
+    private static volatile java.util.Set<String> activeIds;
+
     private Targets() {}
+
+    /** True when mod {@code modId} is enabled. The list is read once per Lua load (recompute resets it). */
+    public static boolean active(String modId) {
+        java.util.Set<String> ids = activeIds;
+        if (ids == null) {
+            try {
+                ids = new java.util.HashSet<>();
+                for (String id : modIds.get()) if (id != null) ids.add(id.startsWith("\\") ? id.substring(1) : id);
+            } catch (Throwable t) {
+                return false;   // not readable yet (before the file system starts): read again on the next call
+            }
+            activeIds = ids;
+        }
+        return ids.contains(modId);
+    }
+
+    static void resetActive() { activeIds = null; }
 
     public static boolean enabled(Target t) {
         return state[t.ordinal()];
@@ -72,7 +93,7 @@ public final class Targets {
 
     /** on = target mod active AND the master switch AND the side (client-only modules stay off on a server). */
     static synchronized void recompute() {
-        ThirdParty.resetActive();
+        resetActive();
         try {
             Target[] all = Target.values();
             boolean[] now = new boolean[all.length];
@@ -91,14 +112,14 @@ public final class Targets {
             state = NONE;
         }
         // ponytail: cleared on every call (about 5 per Lua reset) rather than diffed; the maps are tiny and the call is cold.
-        ThirdParty.clearForReload();
+        ThirdPartyPatches.clearForReload();
         TsarThrottle.reset();
         DamnGate.clear();
         try { LuaTick.reset(); } catch (Throwable t) { LuaTick.guard.fail(t); }
     }
 
     private static boolean eval(Target t) {
-        if (!Settings.enabled || !ThirdParty.active(t.modId)) return false;
+        if (!Settings.enabled || !active(t.modId)) return false;
         if (t.clientOnly && Side.server()) return false;
         // TSARSLIB is held for 1.0 (user 2026-11-19): the 2026-11-08 A/B showed no gain; its key defaults off until a refinery round shows one.
         if (!Settings.flag(t.key)) return false;
@@ -112,6 +133,8 @@ public final class Targets {
     }
 
     static void resetForTest() {
+        resetActive();
+        modIds = () -> zombie.ZomboidFileSystem.instance.getModIDs();
         damnLib = ki5 = tsarsLib = false;
         PrRates.refreshOn = PrRates.backOn = false;
         state = NONE;

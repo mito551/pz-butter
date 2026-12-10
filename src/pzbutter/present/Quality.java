@@ -35,7 +35,7 @@ public final class Quality {
         journal = Dirs.state("quality-baseline.properties");
         game = new CoreGame();
         tracker = new QualityOptions.Tracker();
-        viewpoint = QualityOptions.viewpointActive(ThirdParty.modIds.get());
+        viewpoint = QualityOptions.viewpointActive(Targets.modIds.get());
         // Not here: this runs at premain, before Core.loadOptions() has read the player's file, so a write now lands on
         // a default Core and is overwritten. The journal is kept and applied when the world starts.
         pending = QualityJournal.readDirty(journal);
@@ -72,7 +72,7 @@ public final class Quality {
                 Log.say("quality: the last session's settings are back");
             }
             startTiers(System.nanoTime() / 1_000_000);
-            viewpoint = QualityOptions.viewpointActive(ThirdParty.modIds.get());
+            viewpoint = QualityOptions.viewpointActive(Targets.modIds.get());
         } catch (Throwable t) { guard.fail(t); }
     }
 

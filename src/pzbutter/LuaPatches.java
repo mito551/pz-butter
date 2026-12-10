@@ -160,13 +160,13 @@ public final class LuaPatches {
             t.rawset("containerSendGuard", Settings.flag("containerSendGuard"));
             t.rawset("handlerCensus", Settings.flag("handlerCensus"));
             t.rawset("ki5EveryStart", new JavaFunction() {
-                public int call(LuaCallFrame frame, int n) { ThirdParty.beginEvery(); return 0; }
+                public int call(LuaCallFrame frame, int n) { ThirdPartyPatches.beginEvery(); return 0; }
             });
             t.rawset("ki5EveryStop", new JavaFunction() {
-                public int call(LuaCallFrame frame, int n) { ThirdParty.endEvery(); return 0; }
+                public int call(LuaCallFrame frame, int n) { ThirdPartyPatches.endEvery(); return 0; }
             });
             t.rawset("ki5Flush", new JavaFunction() {
-                public int call(LuaCallFrame frame, int n) { ThirdParty.flush(); return 0; }
+                public int call(LuaCallFrame frame, int n) { ThirdPartyPatches.flush(); return 0; }
             });
             // the options page's read and write (Plan 19 Task 6); setting(key) -> boolean, setFromUi(key, "true"/"false") -> boolean
             t.rawset("setting", new JavaFunction() {

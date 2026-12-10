@@ -148,8 +148,6 @@ ClockPatches
 WindowPump
 LightChecks
 LightingPatches
-FramePhase
-GetterMemo
 PZButterSquares
 GridGate
 Cutaways
