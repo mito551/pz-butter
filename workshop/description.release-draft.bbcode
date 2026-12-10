@@ -1,0 +1,110 @@
+[h1][b]ZOMBIEBUDDY EXTENSIONS IS OPTIONAL. ONLY IF YOU RUN A LOCALLY HOSTED MULTIPLAYER SESSION (NOT DEDICATED SERVER)[/b][/h1]
+
+[img]HEADER_IMAGE_URL[/img]
+
+[h1]Butter Smooth Frames[/h1]
+Butter Smooth Frames makes Project Zomboid Build 42 run smoother. It is one mod that covers the work of many performance mods: sound, lighting, walls, weather, zombies, vehicles, menus and loading. It works out of the box: subscribe, enable, play. Every feature has a switch in Options > Mods, and every feature you leave off runs the way the game normally does.
+
+This Workshop item has three parts:
+[list]
+[*][b]Butter Smooth Frames[/b]: the main mod, with the optimizations for the game itself.
+[*][b]Butter Smooth Mods[/b]: one add-on that combines speedups for several popular third-party mods. A speedup only turns on when its mod is installed.
+[*][b]Butter Smooth X[/b]: small patches for one specific mod each (X is the mod's name). A patch only works when that mod is installed.
+[/list]
+
+[h2]Vanilla vs PZ Optimization vs Butter Smooth Frames[/h2]
+[table]
+[tr][th]Scene[/th][th]Metric[/th][th]Vanilla[/th][th]PZ Optimization[/th][th]Butter Smooth Frames[/th][/tr]
+[tr][td]S3 (town walk)[/td][td]p50 frame ms[/td][td]TBD[/td][td]TBD[/td][td]TBD[/td][/tr]
+[tr][td]S3 (town walk)[/td][td]p99 frame ms[/td][td]TBD[/td][td]TBD[/td][td]TBD[/td][/tr]
+[tr][td]S3 (town walk)[/td][td]1% low fps[/td][td]TBD[/td][td]TBD[/td][td]TBD[/td][/tr]
+[tr][td]S6 (horde)[/td][td]p99 frame ms[/td][td]TBD[/td][td]TBD[/td][td]TBD[/td][/tr]
+[tr][td]Boot[/td][td]seconds to main menu[/td][td]TBD[/td][td]TBD[/td][td]TBD[/td][/tr]
+[tr][td]Load[/td][td]seconds to playable[/td][td]TBD[/td][td]TBD[/td][td]TBD[/td][/tr]
+[/table]
+[i]Test machine: Intel Core i7-8700K (6 cores, 12 threads) at 3.7 GHz, NVIDIA GeForce RTX 3080, 16 GB RAM, Fedora Linux, Project Zomboid Build 42.21, vanilla game with no other mods. Three runs per setting, median shown.[/i]
+
+[h2]What does it cover?[/h2]
+[list]
+[*] [b]Sound:[/b] ambience, zombie sounds, cleanup of stray sounds, hearing, and a limiter that stops the audio crash when too many sounds play at once
+[*] [b]Lighting:[/b] faster light checks and switches, and lighting updates spread over more frames
+[*] [b]Walls and roofs:[/b] faster see-through walls when you walk into buildings, and less flicker on roofs
+[*] [b]Weather:[/b] rain splashes, puddles and fog cost less to draw
+[*] [b]Trees, ground and glass:[/b] faster tree cut-away, and smoother loading of terrain textures
+[*] [b]Zombies:[/b] fewer zombies are drawn at once when far away, a cheaper way to decide what each zombie can see, and a fix for zombies facing the wrong way
+[*] [b]Vehicles:[/b] less work for parked vehicles, smoother driving, and a fix for the glove box
+[*] [b]Frame pacing:[/b] a smoother frame clock, with no added input delay
+[*] [b]Menus:[/b] windows that did not change are not redrawn every frame
+[*] [b]Lua (mod scripts):[/b] a per-frame time limit so scripts cannot cause long freezes, fewer repeated file writes and log spam
+[*] [b]Memory:[/b] unused textures are released and graphics memory is filled at a steady rate
+[*] [b]Loading:[/b] faster mod options at start, plus a loading screen that shows what is loading
+[/list]
+A few features change what you see or hear a little (for example the audio limiter or how often the lighting updates). Each one says so in its setting, and you can switch it off.
+
+[h2]Read this first[/h2]
+[b]How to use it[/b]
+[list]
+[*] You need ZombieBuddy (a free Workshop mod), subscribed and enabled. On the first start it asks you to approve Butter Smooth Frames: approve it and trust the author.
+[*] Restart the game once after installing or updating. The first start runs without the optimizations.
+[*] Fine-tune or switch off any feature in Options > Mods.
+[/list]
+[b]How not to use it[/b]
+[list]
+[*] Do not run it together with other optimizer mods such as PZ Optimization or Tempo. Their changes overlap and can fight each other. If you must, set modCompat to report or auto in the settings.
+[*] Do not expect a guaranteed speedup. Results depend on your computer and your mod list. Some features help a lot, some barely at all.
+[*] If something looks or behaves wrong, switch that feature off and report it to me, not to the authors of other mods.
+[/list]
+[b]Removing it[/b]
+[list]
+[*] Unsubscribing does not delete everything. Butter Smooth Frames keeps cache files (the rewritten game code and the startup cache) in the [i]Zomboid/pzbutter[/i] folder in your user folder. After uninstalling, delete that folder by hand if you want the space back or if the game acts strangely.
+[/list]
+
+[h2]Read before you turn on woven.jar or the AOT options[/h2]
+Two optional switches save files that other programs can later load. Both are off by default.
+[list]
+[*][b]Cache patched game code (wovenJar):[/b] saves the game's code as Butter Smooth Frames changes it, in [i]Zomboid/pzbutter/woven/woven.jar[/i], and starts later launches from that copy. [b]Before you remove PZ Butter or ZombieBuddy with this on, turn it off and start the game once. Otherwise the game will not start.[/b] If that happens, delete [i]Zomboid/pzbutter/woven/woven.jar[/i], or let Steam verify the game files.
+[*][b]Unsigned startup copy (aotUnsigned):[/b] starts the game from a copy of its jar without the signature files. The game then reports the jar as unverified. To join servers that use the stock game jar, turn this off and restart. Turning it off also stops the launcher from using [i]woven.jar[/i].
+[/list]
+
+[h2]What is the AOT cache?[/h2]
+The AOT cache is a file that Java saves while the game runs, so the next start can load its classes faster. The idea comes from the aotCache option in PZ Optimization. Butter Smooth Frames has its own version, built on the cache feature in Java 25, and it only changes the game's launch settings while its switch is on. The cache file is kept in [i]Zomboid/pzbutter[/i], so it is covered by the cleanup note above. It helps load time only; it does not change how fast frames are drawn.
+
+[h2]Why bother?[/h2]
+[list]
+[*] I am feeling really iffy about allegations of stolen code in PZ_Optimization, so I have chosen to distance myself from that project. This page is a way for you to do the same, if you want to.
+[*] I don't like that the two biggest / most well-known optimization mods currently require or suggest outside installation. Even if it's optional. Arguably ZombieBuddy requirement is the same, but at least if you already have it, then nothing extra is required for you.
+[*] I wanted to optimize the mods as well, as long as their authors are okay with that. Since Butter Smooth Frames already runs in Java, might as well move some of your favorite mods in there too, right?
+[*] The absolute fragmentation of optimization mods on the workshop. I have seen the xkcd comic, and yes, there are now 15 competing standards. I hope I offer enough reason for you to pick this one :)
+[/list]
+
+[h2]Does it speed up other mods?[/h2]
+[b]Butter Smooth Mods[/b] is an add-on that holds speedups for other popular mods. Each one turns on by itself only when its mod is installed:
+[list]
+[*] that DAMN Library: faster check of every loaded map square
+[*] KI5 vehicle mods: their per-frame vehicle scripts run together instead of one by one
+[/list]
+More are in development. The full list, with what each one does, is on GitHub.
+
+[h2]What's next?[/h2]
+[list]
+[*] Project Viewpoint support (waiting for 0.1.7 public release)
+[*] A separate Lua speedup mod, if the research shows it works
+[*] Further refinements and optimizations that did not make it into 1.0
+[*] A compatibility list: which mods overlap with Butter Smooth Frames and what to set for each
+[/list]
+
+[h2]For mod authors[/h2]
+If Butter Smooth Frames covers or patches your mod and you want that support removed, tell me and I will remove it. I would gladly share any code that optimizes your mod so that you can use it on your side. Sometimes I move such code into Java as a ZombieBuddy module, in which case I would like your approval first. That makes the game faster for players who run both ZombieBuddy and your mod, and it frees you from depending on ZombieBuddy.
+
+[h2]How do I install it?[/h2]
+[b]You only need ZombieBuddy.[/b] Nothing else to download, no extra programs, no files to copy.
+[list]
+[*] Project Zomboid Build 42.21 or later.
+[*] ZombieBuddy (a free Workshop mod), subscribed and enabled. On the first start it asks you to approve Butter Smooth Frames: approve it and trust the author. I sign my Java packages, so do not trust unsigned ones. Trusting me as the author makes mod-specific optimizations easier to switch on.
+[*] Enable this mod. It is on by default; fine-tune it in Options > Mods if you like.
+[/list]
+
+[h2]Signing key cache (zbsKeyCacheHours)[/h2]
+This setting is off by default. ZombieBuddy checks each mod's signature against the author's key list on their Steam page. With this set to a number of hours (up to 6), that list is kept for that long, so the page is not downloaded again on every start. Every signature is still checked at every start. A key that an author removes from their page stays trusted for at most that many hours. Leave it off unless boot time matters to you.
+
+Source and full settings reference: https://github.com/mito551/pz-butter

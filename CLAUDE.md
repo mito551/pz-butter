@@ -27,6 +27,9 @@ Where code lives and what connects to what: the floorplan map (`floorplan/` in t
 - Refine no-gain mod patches or features until they gain speed or proof shows none is possible; drop only if no inspiration mod does better.
 - Reuse existing main mod components in mod patch code whenever applicable instead of duplicating them.
 - Merge the component-reusing mod into PZ Butter; activate it only when its mod is present, with a properties override not exposed in options.
+- Do not start builds while a test run is in progress; wait for the test run to finish first.
+- Stop benchmark runs after 3 runs when the gain or loss is obvious, and apply this to all runs.
+- Keep the Lua-to-JVM bytecode compiler enabled when LuaJIT is installed; use LuaJIT to speed up compilation instead.
 <!-- end claude-reflect -->
 
 ## Low-probability variants (hot path)
