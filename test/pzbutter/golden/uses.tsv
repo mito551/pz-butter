@@ -77,6 +77,7 @@ DeliveryPatches.KeyboardPolled	present
 DeliveryPatches.KeyboardSwap	present
 DeliveryPatches.KeyboardUpdate	present
 DeliveryPatches.LockFps	present
+DeliveryPatches.MainFlush	present
 DeliveryPatches.MouseSwap	present
 DeliveryPatches.OptionsWrite	present
 DeliveryPatches.PostRender	present,bakes,power

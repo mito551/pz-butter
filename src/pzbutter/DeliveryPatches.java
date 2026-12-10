@@ -157,6 +157,7 @@ public final class DeliveryPatches {
 
     /** RenderThread.flushInvokeQueue entry (render thread, every loop pass and every wake while waiting). */
     public static void onRenderFlush() {
+        InvokeQueueStats.sample(InvokeQueueStats.RENDER);
         if (Cores.guard.on) try { Cores.pinOnce(); } catch (Throwable t) { Cores.guard.fail(t); }
         try {
             if (!InputLatch.guard.on || !InputLatch.latch || !InputLatch.pending()) return;
@@ -639,6 +640,13 @@ public final class DeliveryPatches {
     public static class RenderFlush {
         @Patch.OnEnter
         public static void enter() { onRenderFlush(); }
+    }
+
+    @Patch(className = "zombie.MainThread", methodName = "flushInvokeQueue")
+    @Uses({"present"})
+    public static class MainFlush {
+        @Patch.OnEnter
+        public static void enter() { InvokeQueueStats.sample(InvokeQueueStats.MAIN); }
     }
 
     @Patch(className = "zombie.input.KeyboardState", methodName = "poll")

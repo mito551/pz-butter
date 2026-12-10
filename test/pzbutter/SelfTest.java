@@ -105,6 +105,7 @@ FrameFeedTest.run();
         ScriptTokensTest.run();
         JvmFlagsTest.run();
         ZombieMemoTest.run();
+        InvokeQueueStatsTest.run();
         LuaVmTest.run();
         LuaZombieTest.run();
         StreamFastTest.run();

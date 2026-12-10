@@ -52,6 +52,7 @@ final class LightChecks {
         PuddleCache.init();
         RenderPrep.init();
         HordeBatch.init();
+        InvokeQueueStats.init();
         AtlasBatch.init();
         RenderPrewarm.init();
         PuddleVbo.init();
