@@ -72,6 +72,17 @@ public final class ZombieExposure {
 
         @Override public boolean at(int x, int y) {
             if (visCount()) tally(x, y, z, player);
+            if (!visCache()) return seen(x, y);
+            long key = key(x, y, z, player);
+            int slot = slot(key);
+            long frame = FrameClock.frameStartNs;
+            if (cacheFrames[slot] == frame && cacheKeys[slot] == key) return cacheSeen[slot];
+            boolean b = seen(x, y);
+            cacheFrames[slot] = frame; cacheKeys[slot] = key; cacheSeen[slot] = b;
+            return b;
+        }
+
+        private boolean seen(int x, int y) {
             IsoGridSquare s = cell.getGridSquare(x, y, z);
             return s != null && s.isCanSee(player);
         }
@@ -92,6 +103,24 @@ public final class ZombieExposure {
 
     // ---- devVisCount (C-237): would a per-frame cache of the neighbour lookups hit? Counts only; the answers stay the game's. ----
 
+    // ---- devVisCache (C-237 step 2): the same tile asked twice in one frame is answered from a small table. The game's own answer, kept for the frame. ----
+
+    private static Boolean cacheOn;
+    private static final long[] cacheKeys = new long[VIS_SLOTS], cacheFrames = new long[VIS_SLOTS];
+    private static final boolean[] cacheSeen = new boolean[VIS_SLOTS];
+
+    private static boolean visCache() {
+        Boolean b = cacheOn;
+        if (b == null) cacheOn = b = Settings.flag("devVisCache");
+        return b;
+    }
+
+    static long key(int x, int y, int z, int player) {
+        return ((((long) x << 20) ^ y) << 8 | (z & 7) << 2 | (player & 3)) + 1;
+    }
+
+    static int slot(long key) { return (int) ((key * 0x9E3779B97F4A7C15L) >>> 52); }
+
     private static Boolean visOn;
     private static final int VIS_SLOTS = 4096;
     private static final long[] visKeys = new long[VIS_SLOTS], visFrames = new long[VIS_SLOTS];
@@ -106,8 +135,8 @@ public final class ZombieExposure {
     /** One neighbour lookup: a repeat when the same (tile, level, player) was already looked up this frame (slots collide, so repeats are a lower bound). */
     static void tally(int x, int y, int z, int player) {
         try {
-            long key = ((((long) x << 20) ^ y) << 8 | (z & 7) << 2 | (player & 3)) + 1;
-            int slot = (int) ((key * 0x9E3779B97F4A7C15L) >>> 52);
+            long key = key(x, y, z, player);
+            int slot = slot(key);
             long frame = FrameClock.frameStartNs;
             visLookups++;
             if (visFrames[slot] == frame && visKeys[slot] == key) visRepeats++;

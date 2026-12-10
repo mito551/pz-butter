@@ -278,6 +278,7 @@ devSceneShot DEV DEV
 devShaderCompileTime DEV DEV
 devRunCount DEV DEV
 devVisCount DEV DEV
+devVisCache DEV DEV
 devSceneQuit DEV DEV
 devNewSave DEV DEV needs=devAutoContinue
 devNewSaveAt DEV DEV
@@ -912,6 +913,7 @@ vehicleZoneKey SERVER SPEEDUP
         r.key("devShaderCompileTime", FLAG, "false", CLIENT, false, "devShaderCompileTime: diagnostic, changes nothing: adds up the time of every glCompileShader and glLinkProgram call (game and mods, every thread) and logs the totals every 20 s, to size a compiled-shader cache. Default off.");
         r.key("devRunCount", FLAG, "false", CLIENT, false, "devRunCount: diagnostic, changes nothing: counts the SpriteRenderer's quads and state runs (GL draw calls) and how many runs start only because a quad has a different Texture object although it is on the same GL texture, logged once a minute (sizes spriteRunMerge, C-216). Default off.");
         r.key("devVisCount", FLAG, "false", CLIENT, false, "devVisCount: diagnostic, changes nothing: counts the zombie sight test's neighbour-tile lookups and how many repeat a tile already looked up in the same frame, logged once a minute (sizes a per-frame cache, C-237). Default off.");
+        r.key("devVisCache", FLAG, "false", CLIENT, false, "devVisCache: A/B switch for a per-frame answer table in the zombie sight test (C-237 step 2): a tile asked twice in one frame reuses the game's first answer. Default off until the S6 pair shows a gain.");
         r.key("devSceneSec", NUM, "60", CLIENT, false, "devSceneSec: seconds from scene.start to scene.end (needs devScene).");
         r.key("devSceneQuit", FLAG, "false", CLIENT, false, "devSceneQuit: quit to desktop 3 s after scene.end (needs devScene).");
         r.key("devNewSave", TEXT, "", CLIENT, false, "devNewSave: with devAutoContinue, create a new Sandbox world with this name on the active mod list instead of\n  pressing Continue (default sandbox settings, unemployed, no traits). Used by tools/newsave.sh.");

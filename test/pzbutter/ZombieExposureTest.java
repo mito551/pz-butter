@@ -40,6 +40,10 @@ final class ZombieExposureTest {
         check(ZombieExposure.visRepeats == 1, "a new frame and another level are no repeats");
         FrameClock.frameStartNs = saved;
         ZombieExposure.visLookups = ZombieExposure.visRepeats = 0;
+        // devVisCache: distinct tile/level/player keys differ, and every slot is inside the table
+        check(ZombieExposure.key(3, 4, 0, 0) != ZombieExposure.key(4, 3, 0, 0) && ZombieExposure.key(3, 4, 0, 0) != ZombieExposure.key(3, 4, 1, 0)
+            && ZombieExposure.key(3, 4, 0, 0) != ZombieExposure.key(3, 4, 0, 1), "cache keys tell tile, level and player apart");
+        for (int i = 0; i < 1000; i++) { int sl = ZombieExposure.slot(ZombieExposure.key(i * 7, i * 13, i & 3, i & 3)); check(sl >= 0 && sl < 4096, "slot in range"); }
     }
 
     private interface Wall { boolean at(int x, int y, int nx, int ny); }
