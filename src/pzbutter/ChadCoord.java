@@ -30,7 +30,7 @@ final class ChadCoord {
     static final List<Row> TABLE = List.of(
         new Row("animfast", "animfast", "chad-animfast.off", List.of("isLocalFast"), Side.KEEP, "S6", false),
         new Row("animlod", "animlod", "chad-animlod.off", List.of("zombieAnimDistantSkip", "zombieBoneSkipOffscreen"), Side.CHAD, "S6", false),
-        new Row("animpar", "animpar", "chad-animpar.off", List.of("animBonesParallel", "animTransformPool", "vehicleAnimIdleSkip", "zombieAnimDistantSkip", "zombieBoneSkipOffscreen"), Side.CHAD, "S6", false),
+        new Row("animpar", "animpar", "chad-animpar.off", List.of("animBonesParallel", "animTransformPool", "zombieAnimDistantSkip", "zombieBoneSkipOffscreen"), Side.CHAD, "S6", false),
         new Row("animstep", "animstep", "chad-animstep.off", List.of("isLocalFast"), Side.KEEP, "S6", false),
         new Row("ao", "ao", "chad-ao.off", List.of("bakeBudgetFence", "bakeBudgetPriced", "bakeMipLevels"), Side.KEEP, "", false),
         new Row("bootfast", "bootfast", "chad-bootfast.off", List.of("bootDirCache", "luaInternConstants"), Side.CHAD, "B", false),
@@ -52,7 +52,7 @@ final class ChadCoord {
         new Row("logoskip", "logoskip", "chad-logoskip.off", List.of(), Side.CHAD, "B", false),
         new Row("luaevfast", "luaevfast", "chad-luaevfast.off", List.of("luaBudget", "luaBudgetAuto", "luaTickHz", "luaWorkerGate", "luaZombieLod", "squareDefer"), Side.KEEP, "S6", false),
         new Row("luajava", "luajava", "chad-luajava.off", List.of("luaGcNoop", "uiRetained", "uiTickStagger"), Side.KEEP, "S6", false),
-        new Row("luaprof", "luaprof", "chad-luaprof.off", List.of("bakeScheduler", "frameStartGate", "gridStackInterval", "hitchSampler", "lightSwitchCheckMs", "logDedupe", "luaBudget", "luaFileWriteThrottle", "luaTickHz", "luaWorkerGate", "luaZombieLod", "mapStreetCache", "mapStreetMemo", "presentPacing", "qualityGovernor", "reflexSleep", "roofHideDebounceFrames", "slackWork", "soundTickHz", "spikeContext", "spikeContextWindowMs", "spikeThresholdMs", "stallProbe", "textWidthCache", "uiRetained"), Side.KEEP, "", false),
+        new Row("luaprof", "luaprof", "chad-luaprof.off", List.of("bakeScheduler", "frameStartGate", "gridStackInterval", "hitchSampler", "logDedupe", "luaBudget", "luaFileWriteThrottle", "luaTickHz", "luaWorkerGate", "luaZombieLod", "mapStreetCache", "mapStreetMemo", "presentPacing", "qualityGovernor", "reflexSleep", "roofHideDebounceFrames", "slackWork", "soundTickHz", "spikeContext", "spikeContextWindowMs", "spikeThresholdMs", "stallProbe", "textWidthCache", "uiRetained"), Side.KEEP, "", false),
         new Row("luawarm", "luawarm", "chad-luawarm.off", List.of("bootDirCache", "luaFastGlobals", "luaInternConstants", "uiLuaFast"), Side.CHAD, "B", false),
         new Row("microtrims", "microtrims", "chad-microtrims.off", List.of("emitterIdleSkip", "entityUpdateParallel", "indexedHotLoops", "isLocalFast", "propIdCache", "soundTickHz", "statsNoBox"), Side.KEEP, "S6", false),
         new Row("pacing", "pacing", "chad-pacing.off", List.of("frameStartGate", "limiterSleep", "lowerCpuMode", "presentPacing", "reflexSleep", "slackWork"), Side.CHAD, "S3", false),
@@ -73,7 +73,7 @@ final class ChadCoord {
         new Row("weatherfast", "weatherfast", "chad-weatherfast.off", List.of("rainTiles", "rainTilesInstanced"), Side.CHAD, "S3", false),
         new Row("worldfast", "worldfast", "chad-worldfast.off", List.of("bakeScheduler", "chunkHandoffDivisor", "chunkHandoffFrameBudgetUs", "chunkZExtentsFast", "cutawayInvalidateChanged", "cutawayRadius", "cutawayVisitPrefilter", "gridStackInterval", "handoffBorderBits", "occlusionGrantedOnly", "occlusionSkipLightingOnly", "roofHideDebounceFrames", "roofHideSpatial", "streamTiming", "wake"), Side.KEEP, "S3", false),
         new Row("worldsound", "worldsound", "chad-worldsound.off", List.of("hearingHoist", "soundTickHz", "soundZoneCache", "worldSoundCleanupFast", "worldSoundFast"), Side.CHAD, "S6", false),
-        new Row("zanim", "zanim", "chad-zanim.off", List.of("animBonesParallel", "entityUpdatePipeline", "vehicleAnimIdleSkip", "zombieStatsFold"), Side.CHAD, "S6", false),
+        new Row("zanim", "zanim", "chad-zanim.off", List.of("animBonesParallel", "entityUpdatePipeline", "zombieStatsFold"), Side.CHAD, "S6", false),
         new Row("zcullsort", "zcullsort", "chad-zcullsort.off", List.of("numberZombiesBlended", "zombieCullSortFast", "zombieLodDynamic", "zombieLodFixed3d", "zombieModelAddBudgetUs"), Side.CHAD, "S6", false),
         new Row("zmodelbudget", "zmodelbudget", "chad-zmodelbudget.off", List.of("numberZombiesBlended", "zombieCullSortFast", "zombieLodDynamic", "zombieLodFixed3d", "zombieModelAddBudgetUs"), Side.CHAD, "S6", false),
         new Row("zombiegate", "zgate", "chad-zgate.off", List.of("luaZombieLod"), Side.CHAD, "S6", false));
