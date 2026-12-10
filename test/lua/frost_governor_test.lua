@@ -2,6 +2,10 @@
 local here = debug.getinfo(1, "S").source:sub(2)
 local root = here:match("^(.*)/test/lua/") or "."
 local GOV = root .. "/mod/unshipped/PZButter_FrostRevolution/42/media/lua/shared/PZB_FR_Governor.lua"
+do -- the mod sits in mod/ until the unshipped move is committed
+    local f = io.open(GOV)
+    if f then f:close() else GOV = root .. "/mod/PZButter_FrostRevolution/42/media/lua/shared/PZB_FR_Governor.lua" end
+end
 
 local clock, thawCalls, passCalls, stoveBase
 local env
