@@ -42,6 +42,7 @@ public final class Settings {
      * knownUnsafe, JVM side, revisionGated, and modCompat forcedOff.
      */
     private static Gate gate(String key, Keys.Key k) {
+        if (track) READ.add(key);
         assert k != null || key.startsWith("mod:") : "undeclared settings key " + key;
         if (!enabled && (k == null || !k.allowWhenDisabled())) return Gate.OFF;
         if (DEV_OFF.contains(key)) return Gate.OFF;
@@ -278,6 +279,35 @@ public final class Settings {
     /** Watched diagnosis only (C-200): -Dpzbutter.devAllowUnsafe=key lifts one KNOWN_UNSAFE key for that launch; never set by a profile or the options page. */
     private static final java.util.Set<String> DEV_ALLOW_UNSAFE =
         java.util.Set.of(System.getProperty("pzbutter.devAllowUnsafe", "").split(","));
+
+    /** C-280: the keys read from process start until the woven jar is decided or saved; the jar depends on exactly these (a key read later changes no class). */
+    private static final java.util.Set<String> READ = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private static volatile boolean track = true;
+
+    /** Stops (false) or restarts (true, empty) the recording of keys read. */
+    static void track(boolean on) { if (on) READ.clear(); track = on; }
+
+    /** The keys read while recording, each with the value it answers now (sorted by key). */
+    static java.util.Map<String, String> readValues() {
+        var out = new java.util.TreeMap<String, String>();
+        for (String key : READ) { String v = effective(key); if (v != null) out.put(key, v); }
+        return out;
+    }
+
+    /** What the key answers now, as text; null for a key outside the registry. */
+    static String effective(String key) {
+        Keys.Key k = Keys.BY_NAME.get(key);
+        if (k == null) return null;
+        boolean t = track; track = false;   // reading the answer is not a read of the part under test
+        try {
+            return switch (k.type()) {
+                case FLAG -> String.valueOf(flag(key));
+                case NUM -> String.valueOf(num(key));
+                case TEXT -> text(key);
+                case MODE -> mode(key);
+            };
+        } finally { track = t; }
+    }
 
     public static boolean flag(String key) {
         Keys.Key k = Keys.BY_NAME.get(key);

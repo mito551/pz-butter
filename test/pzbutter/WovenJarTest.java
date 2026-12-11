@@ -16,6 +16,7 @@ final class WovenJarTest {
         WovenJar.verifyOthers = false;   // the tests feed fake bytes through wrap(); one case turns the check on
         manifestRoundTripAndStaleness();
         onlyTheCheckKeyDoesNotMakeItStale();
+        onlyTheKeysItReadCount();
         modListAndRuntimeCount();
         freshJarIsServed();
         staleJarFallsBackToANormalStart();
@@ -67,6 +68,21 @@ final class WovenJarTest {
             check(WovenJar.stale(m) == null, "only the check key and a comment changed: " + WovenJar.stale(m));
             Files.writeString(settings, "enabled=true\nmapObjectsFast=false\n");
             check(WovenJar.stale(m) != null, "a key that decides a rewrite changed");
+        }
+    }
+
+    /** C-280: a jar made with the keys it read is stale only when one of those answers differently; the rest of the file counts for nothing. */
+    private static void onlyTheKeysItReadCount() throws Exception {
+        try (var t = new Tmp()) {
+            Path settings = t.file("PZButter.properties", "enabled=true\n");
+            String now = Settings.effective("wovenJar");
+            WovenJar.write(t.jar, t.list, Map.of("zombie/A", new byte[] {9}), List.of(), List.of(), settings, t.dir.resolve("game.jar"), null, Map.of("wovenJar", now));
+            var m = WovenJar.read(t.list);
+            check(m.keys().equals(Map.of("wovenJar", now)), "the keys round-trip through the list: " + m.keys());
+            Files.writeString(settings, "enabled=true\nsomeOtherKey=1\n");
+            check(WovenJar.stale(m) == null, "the file changed, the keys did not: " + WovenJar.stale(m));
+            WovenJar.write(t.jar, t.list, Map.of("zombie/A", new byte[] {9}), List.of(), List.of(), settings, t.dir.resolve("game.jar"), null, Map.of("wovenJar", "answered differently"));
+            check(WovenJar.stale(WovenJar.read(t.list)) != null, "a key that answers differently makes it stale");
         }
     }
 

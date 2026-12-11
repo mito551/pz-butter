@@ -86,6 +86,7 @@ public final class WovenJar {
             if (inst != null) for (Class<?> c : inst.getAllLoadedClasses()) loaded.add(c.getName().replace('.', '/'));
             start(Dirs.out("woven").toPath(), System.getProperty("java.class.path", ""), java.io.File.pathSeparator,
                 Settings.enabled && Settings.flag("wovenJar"), loaded, t -> inst.addTransformer(t, false));
+            if (mode != Mode.DUMP) Settings.track(false);   // only a launch that saves needs the keys read
         } catch (Throwable t) {
             Log.say("wovenJar off: " + t);
         }
@@ -382,7 +383,11 @@ public final class WovenJar {
     // ---- the jar and its list ----
 
     record Manifest(Set<String> classes, Set<String> patches, Map<Path, String> inputs, Map<Path, String> settings, Path game,
-        Map<Path, String> mods, String runtime) {}
+        Map<Path, String> mods, String runtime, Map<String, String> keys) {
+        Manifest(Set<String> classes, Set<String> patches, Map<Path, String> inputs, Map<Path, String> settings, Path game, Map<Path, String> mods, String runtime) {
+            this(classes, patches, inputs, settings, game, mods, runtime, Map.of());
+        }
+    }
 
     /** H2: a jar made with pz-luajit (shadowed classes left out) is not reused without it, nor the other way round. */
     private static String runtime() { return Runtime.version() + " cpus=" + Runtime.getRuntime().availableProcessors() + (LuajitCoord.guarded() ? " pz-luajit" : ""); }
@@ -390,6 +395,12 @@ public final class WovenJar {
     /** zbConfig: ZombieBuddy's config.json, of which only the preload jars count; null when there is none. */
     static void write(Path jarFile, Path listFile, Map<String, byte[]> classes, java.util.Collection<String> patches, List<Path> inputs, Path settings,
             Path game, Path zbConfig) throws Exception {
+        write(jarFile, listFile, classes, patches, inputs, settings, game, zbConfig, Map.of());
+    }
+
+    /** keys: the settings the classes depend on with their answers; when given, they replace the whole-file settings hash (C-280: an option no class depends on costs no dump launch). */
+    static void write(Path jarFile, Path listFile, Map<String, byte[]> classes, java.util.Collection<String> patches, List<Path> inputs, Path settings,
+            Path game, Path zbConfig, Map<String, String> keys) throws Exception {
         Files.createDirectories(jarFile.getParent());
         Files.deleteIfExists(listFile);   // no list, no use: written last
         Path part = jarFile.resolveSibling(jarFile.getFileName() + ".part");
@@ -405,7 +416,8 @@ public final class WovenJar {
         lines.add("game\t" + game);
         lines.add("runtime\t" + runtime());
         for (Path p : inputs) lines.add("input\t" + hash(p) + "\t" + p);
-        if (settings != null) lines.add("settings\t" + settingsHash(settings) + "\t" + settings);
+        if (keys.isEmpty() && settings != null) lines.add("settings\t" + settingsHash(settings) + "\t" + settings);
+        keys.forEach((k, v) -> lines.add("key\t" + k + "\t" + v));
         if (zbConfig != null) lines.add("mods\t" + modsHash(zbConfig) + "\t" + zbConfig);
         for (String c : new java.util.TreeSet<>(classes.keySet())) lines.add("class\t" + c);
         for (String p : patches) lines.add("patch\t" + p);
@@ -418,6 +430,7 @@ public final class WovenJar {
         var inputs = new java.util.LinkedHashMap<Path, String>();
         var settings = new java.util.LinkedHashMap<Path, String>();
         var mods = new java.util.LinkedHashMap<Path, String>();
+        var keys = new java.util.TreeMap<String, String>();
         Path game = null;
         String runtime = null;
         for (String line : Files.readAllLines(listFile, StandardCharsets.UTF_8)) {
@@ -428,13 +441,14 @@ public final class WovenJar {
                 case "input" -> inputs.put(Path.of(f[2]), f[1]);
                 case "settings" -> settings.put(Path.of(f[2]), f[1]);
                 case "mods" -> mods.put(Path.of(f[2]), f[1]);
+                case "key" -> keys.put(f[1], f.length > 2 ? f[2] : "");
                 case "class" -> classes.add(f[1]);
                 case "patch" -> patches.add(f[1]);
                 default -> throw new IOException("unknown line: " + line);
             }
         }
         if (game == null || runtime == null || classes.isEmpty()) throw new IOException("incomplete list");
-        return new Manifest(classes, patches, inputs, settings, game, mods, runtime);
+        return new Manifest(classes, patches, inputs, settings, game, mods, runtime, keys);
     }
 
     /** Why the jar no longer matches what it was made from, or null. */
@@ -442,6 +456,7 @@ public final class WovenJar {
         if (!m.runtime().equals(runtime())) return "Java or the core count changed";
         String why = changed(m.inputs(), WovenJar::hash, null);
         if (why == null) why = changed(m.settings(), WovenJar::settingsHash, "the settings changed");
+        if (why == null) for (var e : m.keys().entrySet()) if (!e.getValue().equals(String.valueOf(Settings.effective(e.getKey())))) { why = "setting " + e.getKey() + " changed"; break; }
         if (why == null) why = changed(m.mods(), WovenJar::modsHash, "ZombieBuddy's preload mods changed");
         return why;
     }
@@ -600,7 +615,8 @@ public final class WovenJar {
             if (Files.isRegularFile(p)) inputs.add(p);
         Path zbConfig = Path.of(System.getProperty("user.home", "."), ".zombie_buddy", "config.json");
         write(jar, list, got, patches, new ArrayList<>(inputs), Settings.file() == null ? null : Settings.file().toPath(), game,
-            Files.isRegularFile(zbConfig) ? zbConfig : null);
+            Files.isRegularFile(zbConfig) ? zbConfig : null, Settings.readValues());
+        Settings.track(false);
         Log.say("wovenJar: saved " + got.size() + " of " + plan.classes().size() + " classes and " + patches.size() + " patch classes to " + jar
             + " in " + (System.nanoTime() - t0) / 1_000_000 + " ms");
     }

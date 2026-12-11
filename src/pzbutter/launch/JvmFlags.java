@@ -219,7 +219,9 @@ final class JvmFlags {
         boolean steady = Settings.flag("jitSteady") && Runtime.version().feature() >= 25;
         for (String f : STEADY) if (!knownFlag(name(f))) steady = false;
         out.add(jitSteady(steady));
-        out.add(aot == null || !jvmJson ? undo("aot") : aotStep(json, aot));
+        JvmJson.Edit aotE = aot == null || !jvmJson ? undo("aot") : aotStep(json, aot);
+        if (aotE.add().isEmpty() && aot != null && jvmJson && Settings.flag("wovenJar")) aotE = wovenOnlyStep(json, aot);   // no AOT launch: the woven jar still serves
+        out.add(aotE);
         return out;
     }
 
@@ -229,6 +231,49 @@ final class JvmFlags {
     /** The woven jar to put first on the class path, or null. Its unsigned classes need the unsigned game copy beside them. */
     static Path wovenFor(boolean wanted, boolean unsigned, Path aotDir) {
         return wanted && unsigned ? WovenJar.usableJar(aotDir.resolveSibling("woven")) : null;
+    }
+
+    /**
+     * cp with the woven jar first, then the compiled-Lua cache (C-172 Task 7, C-261: its own folder), and the accepted mod jars last
+     * (Plan 38c M2, where ZombieBuddy appends them). added gets what was put on, in order.
+     */
+    static String wovenClasspath(String cp, Path woven, List<Path> added) {
+        String sep = java.io.File.pathSeparator;
+        added.add(woven);
+        String out = woven + sep + cp;
+        Path jitJar = luaJitJarFor(LuaJitCache.folder());
+        if (jitJar != null) {
+            out = out.replaceFirst(java.util.regex.Pattern.quote(woven.toString()), java.util.regex.Matcher.quoteReplacement(woven + sep + jitJar));
+            added.add(jitJar);
+        }
+        if (Settings.flag("wovenJarMods")) {
+            List<Path> mods = ModJars.forLauncher(woven.getParent());
+            out = ModJars.appendTo(out, mods, sep);
+            added.addAll(mods);
+        }
+        return out;
+    }
+
+    /**
+     * wovenJar without the AOT cache: only the class path changes (the unsigned game copy, the woven jar, the Lua cache, the mod
+     * jars), no AOT flag. The woven jar's classes cannot sit beside a signed game jar, so the unsigned copy is part of this.
+     * An undo-only edit when there is no usable jar yet: that launch saves one.
+     */
+    private static JvmJson.Edit wovenOnlyStep(String json, AotPaths aot) {
+        try {
+            Path woven = WovenJar.usableJar(aot.dir().resolveSibling("woven"));
+            if (woven == null) return undo("aot");
+            String cp = aotClasspath(json);
+            if (cp == null) { Log.say("wovenJar: the launcher leaves it out, the classpath holds a directory besides '.'"); return undo("aot"); }
+            if (looseClasses(aot.installed()[0].getParent())) { Log.say("wovenJar: the launcher leaves it out, the game folder holds loose class files"); return undo("aot"); }
+            Path game = aot.installed()[0], copy = aot.dir().resolve("game-unsigned.jar");
+            if (!UnsignedJar.usable(game, copy, System.getProperty("java.class.path"))) return undo("aot");
+            cp = wovenClasspath(UnsignedJar.swap(cp, game.getFileName().toString(), copy), woven, new ArrayList<>());
+            return new JvmJson.Edit("aot", List.of("-Djava.class.path=" + cp), a -> aotFlag(a) || a.startsWith("-Djava.class.path="));
+        } catch (Throwable ex) {
+            Log.say("wovenJar: launcher left alone: " + ex);
+            return undo("aot");
+        }
     }
 
     private static JvmJson.Edit aotStep(String json, AotPaths aot) {
@@ -254,21 +299,10 @@ final class JvmFlags {
             Path[] inputs = aot.installed();
             Path woven = wovenFor(Settings.flag("wovenJar"), Settings.flag("aotUnsigned"), aot.dir());
             if (woven != null) {
-                cp = woven + java.io.File.pathSeparator + cp;
-                inputs = Arrays.copyOf(inputs, inputs.length + 1);
-                inputs[inputs.length - 1] = woven;   // a new jar means a new recording
-                Path jitJar = luaJitJarFor(LuaJitCache.folder());   // C-172 Task 7: the compiled-Lua cache, right after the woven jar (C-261: its own folder)
-                if (jitJar != null) {
-                    cp = cp.replaceFirst(java.util.regex.Pattern.quote(woven.toString()), java.util.regex.Matcher.quoteReplacement(woven + java.io.File.pathSeparator + jitJar));
-                    inputs = Arrays.copyOf(inputs, inputs.length + 1);
-                    inputs[inputs.length - 1] = jitJar;   // a new cache means a new recording
-                }
-                if (Settings.flag("wovenJarMods")) {   // Plan 38c M2: accepted mod jars after the game, where ZombieBuddy appends them
-                    List<Path> mods = ModJars.forLauncher(woven.getParent());
-                    cp = ModJars.appendTo(cp, mods, java.io.File.pathSeparator);
-                    inputs = Arrays.copyOf(inputs, inputs.length + mods.size());
-                    for (int i = 0; i < mods.size(); i++) inputs[inputs.length - mods.size() + i] = mods.get(i);   // a changed mod list records again
-                }
+                List<Path> added = new ArrayList<>();
+                cp = wovenClasspath(cp, woven, added);
+                inputs = Arrays.copyOf(inputs, inputs.length + added.size());
+                for (int i = 0; i < added.size(); i++) inputs[inputs.length - added.size() + i] = added.get(i);   // a new jar, cache or mod list records again
             } else if (Settings.flag("wovenJar") && !Settings.flag("aotUnsigned")) Log.say("wovenJar: the launcher leaves it out without aotUnsigned");
             String fp = fingerprint(inputs);
             Files.createDirectories(cache.getParent());

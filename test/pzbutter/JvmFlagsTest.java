@@ -23,6 +23,7 @@ final class JvmFlagsTest {
         aotChangedFilesRerecord();
         aotClasspathNeedsJars();
         unsignedCopy();
+        wovenWithoutAot();
         gcWorksOnG1OnlyArrays();
         playerEqualItemSurvivesUndo();
         heapLooksAtWholeFile();
@@ -272,6 +273,16 @@ final class JvmFlagsTest {
             assert !JvmPreflight.ok(List.of("-XX:AOTCacheOutput=/x/y.aot"), List.of(dir.toString())) : "a directory on the classpath: no AOT cache";
             assert JvmPreflight.ok(List.of("-Djava.class.path=" + jar, "-XX:AOTCacheOutput=/x/y.aot"), List.of(dir.toString())) : "our override replaces the launcher classpath";
         } finally { JvmPreflight.selfJar = null; Files.delete(dir.resolve("f.txt")); Files.delete(dir); Files.delete(jar); }
+    }
+
+    /** wovenJar does not need the AOT cache: the class path alone carries the woven jar first, the game copy behind it. */
+    static void wovenWithoutAot() {
+        Path woven = Path.of("woven", "woven.jar");
+        List<Path> added = new java.util.ArrayList<>();
+        String cp = JvmFlags.wovenClasspath("game.jar" + java.io.File.pathSeparator + "other.jar", woven, added);
+        assert cp.startsWith(woven + java.io.File.pathSeparator) : cp;
+        assert cp.endsWith("game.jar" + java.io.File.pathSeparator + "other.jar") : "the launcher's own entries stay, in order: " + cp;
+        assert added.get(0).equals(woven) : added;
     }
 
     static void preflightDropsOnlyTheBadEdit() throws Exception {
