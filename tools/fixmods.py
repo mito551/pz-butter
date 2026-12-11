@@ -52,7 +52,7 @@ OVERRIDES = {
     "PZButter_LivingWorld": {"server/LivingWorld/Driving/Lanes.lua": "LivingWorld", "server/LivingWorld/ZombieGrid.lua": "LivingWorld"},
     "PZButter_LongTermPreservationExtended": {r: "LongTermPreservationExtended" for r in (
         "server/items/SeedDistribution_Tea.lua", "server/items/SeedDistribution_Oat.lua")},
-    "PZButter_QoLCompendium": {"client/qolc_immersive_overlays.lua": "QoLCompendium"},
+    "PZButter_QoLCompendium": {r: "QoLCompendium" for r in ("client/qolc_immersive_overlays.lua", "server/Items/qolc_nutritionist_distributions.lua")},
     "PZButter_TrippingZombies": {"server/TrippingZombies/TrippingZombies.lua": "TrippingZombies"},
     "PZButter_ViewpointLivingProps": {"client/ViewpointLivingPropsClocks.lua": "ViewpointLivingProps"},
     "PZButter_WhoseKeyIsThis": {r: "WhoseKeyIsThis" for r in ("client/WKT_GroundKeys.lua", "client/WKT_InventoryMark.lua")},
