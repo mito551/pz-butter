@@ -38,6 +38,9 @@ final class LuajitCoordTest {
             check(LuajitCoord.present() && !LuajitCoord.active() && !LuajitCoord.skips("se/krka/kahlua/vm/KahluaThread"), "aborted: present, our hooks run");
             System.setProperty("pzluajit.active", "1");
             check(LuajitCoord.active() && !LuajitCoord.skips("zombie/GameTime"), "active: only the nine classes are skipped");
+            check(LuajitCoord.INSTRUMENTS.stream().allMatch(k -> Keys.BY_NAME.containsKey(k)), "every instrument key is declared");
+            System.setProperty("pzluajit.active", "0");
+            check(LuajitCoord.blind().isEmpty(), "not active: no blind-readings suffix");
         } finally {
             if (was == null) System.clearProperty("pzluajit.active"); else System.setProperty("pzluajit.active", was);
         }

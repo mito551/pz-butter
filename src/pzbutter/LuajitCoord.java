@@ -81,6 +81,17 @@ final class LuajitCoord {
         }
     }
 
+    /** C-258: instrumentation that reads Kahlua frames and closures, which pz-luajit's shadow classes do not fill the same way. */
+    static final List<String> INSTRUMENTS = List.of("luaTiming", "luaBoundary", "uiTiming", "devLuaOpCensus", "handlerCensus", "hitchSampler", "luaErrorThrottle");
+
+    /** The log suffix naming the instruments that are on and may read partial or no Lua data while pz-luajit is active; empty otherwise. */
+    static String blind() {
+        if (!active()) return "";
+        var on = new java.util.ArrayList<String>();
+        for (String k : INSTRUMENTS) if (Settings.flag(k)) on.add(k);
+        return on.isEmpty() ? "" : "; Lua readings that may be partial under pz-luajit (frames and closures are its own): " + String.join(",", on);
+    }
+
     /** Main: Settings.load cleared the forced set, so force again; write or take back the kill switch; one log line. */
     static void main() {
         try {
@@ -95,7 +106,8 @@ final class LuajitCoord {
             Log.say(Log.PREFIX + "luajitCoord: pz-luajit " + (active() ? "active" : "installed, not active (" + System.getProperty("pzluajit.reason", "no marker") + ")")
                 + "; ours off: " + (yields() ? String.join(",", YIELD) : "none")
                 + "; shadowed holders and rewrites " + (active() ? "skipped" : "run") + "; AOT " + (guardsAot() ? "held back" : "allowed")
-                + (off ? "; luajitMode=off: pz-luajit off from the next launch" : ""));
+                + (off ? "; luajitMode=off: pz-luajit off from the next launch" : "")
+                + blind());
         } catch (Throwable t) {
             Log.say(Log.PREFIX + "luajitCoord main failed: " + t);
         }
