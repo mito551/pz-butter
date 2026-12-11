@@ -1,7 +1,7 @@
 package zombie.characters;
 
 import se.krka.kahlua.vm.KahluaTable;
-import revivalfix.fakes.FakeTable;
+import pzbutter.fakes.FakeTable;
 import zombie.iso.IsoMovingObject;
 
 /** Fake IsoPlayer; getModData() must match the real descriptor (returns the KahluaTable interface). */

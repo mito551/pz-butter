@@ -1,10 +1,10 @@
-package revivalfix;
+package pzbutter;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
-import revivalfix.fakes.FakeTable;
+import pzbutter.fakes.FakeTable;
 import se.krka.kahlua.vm.KahluaTable;
 import zombie.characters.IsoPlayer;
 import zombie.characters.IsoZombie;
@@ -12,7 +12,7 @@ import zombie.iso.IsoMovingObject;
 import zombie.network.GameServer;
 
 /**
- * Offline evaluator for revivalfix.Zombies.update: runs the REAL Zombies.class (compiled against the
+ * Offline evaluator for pzbutter.RevivalZombies.update: runs the REAL RevivalZombies.class (compiled against the
  * game jar) with fake zombie.* classes shadowing the real ones on the classpath.
  * Mode 1: equivalence checks (assertions). Mode 2: weighted-scenario bench, clock-seeded shuffle.
  */
@@ -46,11 +46,11 @@ public final class FakeZombieBench {
         // keep: player target, flag null / FALSE → target untouched, no clear calls
         IsoZombie k1 = new IsoZombie();
         k1.setTarget(new IsoPlayer(tNull));
-        Zombies.update(k1);
+        RevivalZombies.update(k1);
         assert k1.target != null : "flag null must keep target";
         IsoZombie k2 = new IsoZombie();
         k2.setTarget(new IsoPlayer(tFalse));
-        Zombies.update(k2);
+        RevivalZombies.update(k2);
         assert k2.target != null : "flag FALSE must keep target";
 
         // clear: TRUE flag, string flag, non-player target, no target
@@ -58,34 +58,34 @@ public final class FakeZombieBench {
         IsoZombie c1 = new IsoZombie();
         c1.setTarget(new IsoPlayer(tTrue));
         c1.eatBody = new IsoZombie();
-        Zombies.update(c1);
+        RevivalZombies.update(c1);
         assert c1.target == null && c1.eatBody == null && c1.eatBodyFull : "flag TRUE must clear (both calls)";
         IsoZombie c2 = new IsoZombie();
         c2.setTarget(new IsoPlayer(tStr));
         c2.eatBody = new IsoZombie();
-        Zombies.update(c2);
+        RevivalZombies.update(c2);
         assert c2.target == null && c2.eatBody == null && c2.eatBodyFull : "flag \"x\" must clear (Lua truthiness, both calls)";
         IsoZombie c3 = new IsoZombie();
         c3.setTarget(new IsoZombie());
-        Zombies.update(c3);
+        RevivalZombies.update(c3);
         assert c3.target == null : "zombie target must clear";
         IsoZombie c4 = new IsoZombie();
         c4.eatBody = new IsoZombie();
-        Zombies.update(c4);
+        RevivalZombies.update(c4);
         assert c4.target == null && c4.eatBody == null && c4.eatBodyFull : "no target still runs the clear calls";
 
         // server-side early return: nothing happens
         IsoZombie s1 = new IsoZombie();
         s1.setTarget(new IsoPlayer(tTrue));
         GameServer.server = true;
-        Zombies.update(s1);
+        RevivalZombies.update(s1);
         GameServer.server = false;
         assert s1.target != null : "GameServer.server must early-return";
 
         // non-zombie argument ignored; broken stays false through everything
-        Zombies.update(new Object());
-        Zombies.update(null);
-        assert !Zombies.broken() : "no fake scenario may set broken";
+        RevivalZombies.update(new Object());
+        RevivalZombies.update(null);
+        assert !RevivalZombies.broken() : "no fake scenario may set broken";
 
         System.out.println("equivalence ok");
     }
@@ -127,7 +127,7 @@ public final class FakeZombieBench {
                 }
             }
             long t0 = System.nanoTime();
-            for (IsoZombie z : zs) Zombies.update(z);
+            for (IsoZombie z : zs) RevivalZombies.update(z);
             if (!time) return 0;
             return System.nanoTime() - t0;
         }

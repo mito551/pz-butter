@@ -1,3 +1,4 @@
+-- STALE (2026-12-11): written for the pre-memo gate; the shipped ZombieGate.lua now wraps VSMPolicy/VSMMorphPolicy.assignZombie. Paths are fixed, the stub world still needs Policy modules (see docs/todo/code.txt C-276).
 -- V-041 sealed evaluator for PZB_SM_ZombieGate.lua (the per-zombie-tick gate).
 -- Part 1 equivalence: the gated world must end every tick with the same VSM_* and
 -- ProjectALife* mod-data state as a stock world that calls both handlers every update,
@@ -5,8 +6,8 @@
 -- bump, a-life takeover, profession edge, route not found, version mismatch, no census).
 -- Part 2 benchmark: per-zombie-update microseconds for gate vs stock handlers,
 -- scenarios: stable-heavy, 5 % churn, profession edge. Median of 5 passes.
--- Run from mod/PZButter_SizeMatter/: lua tools/test/zgate_harness.lua
-local FILE = "42/media/lua/client/PZB_SM_ZombieGate.lua"
+-- Run from the repo root: lua test/lua/zgate_harness.lua
+local FILE = "mod/PZButter/42/media/lua/client/PZButter/Mods/SizeMatter/ZombieGate.lua"
 local HEIGHT = "ZomboidTest1_HeightCm_v1"
 
 local results, failures = {}, 0

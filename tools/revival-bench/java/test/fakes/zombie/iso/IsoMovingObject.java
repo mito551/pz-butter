@@ -1,6 +1,6 @@
 package zombie.iso;
 
-/** Fake standing in for the real IsoMovingObject; only what revivalfix.Zombies touches. */
+/** Fake standing in for the real IsoMovingObject; only what pzbutter.Zombies touches. */
 public class IsoMovingObject {
     public IsoMovingObject target;
     public IsoMovingObject eatBody;

@@ -1,4 +1,4 @@
-package revivalfix.fakes;
+package pzbutter.fakes;
 
 import java.lang.reflect.Proxy;
 import java.util.HashMap;
