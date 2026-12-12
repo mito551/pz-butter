@@ -684,7 +684,7 @@ public final class WovenJar {
      * The final bytes of these classes: a transformer registered now runs after every weaver installed so far, and a retransform
      * takes each class through the whole chain again.
      */
-    private static Map<String, byte[]> capture(Instrumentation inst, Set<String> names) throws Exception {
+    static Map<String, byte[]> capture(Instrumentation inst, Set<String> names) throws Exception {
         var got = new ConcurrentHashMap<String, byte[]>();
         ClassFileTransformer last = new ClassFileTransformer() {
             @Override public byte[] transform(Module m, ClassLoader l, String name, Class<?> redefining, ProtectionDomain pd, byte[] bytes) {
@@ -703,9 +703,13 @@ public final class WovenJar {
         }
         inst.addTransformer(last, true);
         try {
-            for (Class<?> c : batch) {
-                try { inst.retransformClasses(c); }
-                catch (Throwable t) { got.remove(c.getName().replace('.', '/')); Log.say("wovenJar: " + c.getName() + " not saved: " + t); }
+            try { inst.retransformClasses(batch.toArray(Class<?>[]::new)); }   // C-294: one JVM call (each walks every loaded class)
+            catch (Throwable all) {
+                got.clear();   // nothing of a refused batch is kept: one by one, as before
+                for (Class<?> c : batch) {
+                    try { inst.retransformClasses(c); }
+                    catch (Throwable t) { got.remove(c.getName().replace('.', '/')); Log.say("wovenJar: " + c.getName() + " not saved: " + t); }
+                }
             }
         } finally { inst.removeTransformer(last); }
         return got;

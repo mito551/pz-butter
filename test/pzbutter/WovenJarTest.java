@@ -40,7 +40,34 @@ final class WovenJarTest {
         updatedModRecapturesOnlyItsClasses();
         mostlyStaleFallsBackWhole();
         rewriteTakesTheOtherNameAndServesNext();
+        captureIsOneCall();
         WovenJar.reset();
+    }
+
+    /** C-294 (5): the save's capture retransforms every class in one JVM call (R-293: 596 calls, 31-61 s); a refused batch goes one by one. */
+    private static void captureIsOneCall() throws Exception {
+        for (boolean refuseBatch : new boolean[] {false, true}) {
+            List<Integer> calls = new ArrayList<>();
+            List<ClassFileTransformer> ts = new ArrayList<>();
+            var fake = (java.lang.instrument.Instrumentation) java.lang.reflect.Proxy.newProxyInstance(WovenJarTest.class.getClassLoader(),
+                new Class<?>[] {java.lang.instrument.Instrumentation.class}, (p, m, args) -> switch (m.getName()) {
+                    case "isModifiableClass" -> true;
+                    case "addTransformer" -> { ts.add((ClassFileTransformer) args[0]); yield null; }
+                    case "removeTransformer" -> ts.remove(args[0]);
+                    case "retransformClasses" -> {
+                        Class<?>[] cs = (Class<?>[]) args[0];
+                        calls.add(cs.length);
+                        if (refuseBatch && cs.length > 1) throw new java.lang.instrument.UnmodifiableClassException("one of them");
+                        for (Class<?> c : cs) for (var t : ts) t.transform(null, c.getClassLoader(), c.getName().replace('.', '/'), c, null, new byte[] {1});
+                        yield null;
+                    }
+                    default -> null;
+                });
+            Map<String, byte[]> got = WovenJar.capture(fake, Set.of("pzbutter/WovenJarTest", "pzbutter/WovenJar", "pzbutter/Settings"));
+            assert got.keySet().equals(Set.of("pzbutter/WovenJarTest", "pzbutter/WovenJar", "pzbutter/Settings")) : got.keySet();
+            assert calls.equals(refuseBatch ? List.of(3, 1, 1, 1) : List.of(3)) : calls;
+            assert ts.isEmpty() : "the capturing transformer is removed";
+        }
     }
 
     // ---- C-292: per-class keys ----
