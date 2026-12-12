@@ -8,13 +8,11 @@ import java.lang.classfile.ClassTransform;
 import java.lang.classfile.attribute.RuntimeVisibleAnnotationsAttribute;
 import java.lang.constant.ClassDesc;
 import java.lang.instrument.ClassDefinition;
-import java.lang.instrument.ClassFileTransformer;
 import java.lang.instrument.Instrumentation;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
-import java.util.jar.JarFile;
 
 /**
  * modHookSafety (Plan 38c M1, off; owner 2026-12-03: "suppress + log"): a ZombieBuddy hook of another installed mod that
@@ -136,10 +134,8 @@ public final class HookSafety {
     private static <T extends Throwable> RuntimeException sneaky(Throwable t) throws T { throw (T) t; }
 
     /** ZombieBuddy's Instrumentation, except that a redefinition of a hook class also carries addSuppress. */
-    static final class Redefining implements Instrumentation {
-        private final Instrumentation d;
-
-        Redefining(Instrumentation d) { this.d = d; }
+    static final class Redefining extends InstrumentationProxy {
+        Redefining(Instrumentation d) { super(d); }
 
         @Override public void redefineClasses(ClassDefinition... defs) throws ClassNotFoundException, java.lang.instrument.UnmodifiableClassException {
             ClassDefinition[] out = new ClassDefinition[defs.length];
@@ -150,23 +146,5 @@ public final class HookSafety {
             }
             d.redefineClasses(out);
         }
-
-        @Override public void addTransformer(ClassFileTransformer t, boolean canRetransform) { d.addTransformer(t, canRetransform); }
-        @Override public void addTransformer(ClassFileTransformer t) { d.addTransformer(t); }
-        @Override public boolean removeTransformer(ClassFileTransformer t) { return d.removeTransformer(t); }
-        @Override public boolean isRetransformClassesSupported() { return d.isRetransformClassesSupported(); }
-        @Override public void retransformClasses(Class<?>... cs) throws java.lang.instrument.UnmodifiableClassException { d.retransformClasses(cs); }
-        @Override public boolean isRedefineClassesSupported() { return d.isRedefineClassesSupported(); }
-        @Override public boolean isModifiableClass(Class<?> c) { return d.isModifiableClass(c); }
-        @Override @SuppressWarnings("rawtypes") public Class[] getAllLoadedClasses() { return d.getAllLoadedClasses(); }
-        @Override @SuppressWarnings("rawtypes") public Class[] getInitiatedClasses(ClassLoader l) { return d.getInitiatedClasses(l); }
-        @Override public long getObjectSize(Object o) { return d.getObjectSize(o); }
-        @Override public void appendToBootstrapClassLoaderSearch(JarFile j) { d.appendToBootstrapClassLoaderSearch(j); }
-        @Override public void appendToSystemClassLoaderSearch(JarFile j) { d.appendToSystemClassLoaderSearch(j); }
-        @Override public boolean isNativeMethodPrefixSupported() { return d.isNativeMethodPrefixSupported(); }
-        @Override public void setNativeMethodPrefix(ClassFileTransformer t, String prefix) { d.setNativeMethodPrefix(t, prefix); }
-        @Override public void redefineModule(Module m, Set<Module> reads, java.util.Map<String, Set<Module>> exports, java.util.Map<String, Set<Module>> opens,
-                                             Set<Class<?>> uses, java.util.Map<Class<?>, List<Class<?>>> provides) { d.redefineModule(m, reads, exports, opens, uses, provides); }
-        @Override public boolean isModifiableModule(Module m) { return d.isModifiableModule(m); }
     }
 }
