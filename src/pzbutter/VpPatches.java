@@ -30,7 +30,7 @@ public final class VpPatches {
 
         static String key(Path p) { return p.toAbsolutePath().normalize().toString(); }
 
-        private static final AtomicLong DERIVED = new AtomicLong();
+        private static final AtomicLong DERIVED = new AtomicLong(), CHECKED = new AtomicLong();
         private static final ThreadLocal<Object[]> CHECK = new ThreadLocal<>();   // {key, derived answer}: stock answers this one, store() compares
 
         public static Path lookup(Path p) {
@@ -66,11 +66,12 @@ public final class VpPatches {
             String k = key(p);
             Object[] check = CHECK.get();
             CHECK.remove();
-            if (check != null && k.equals(check[0]) && !check[1].equals(result)) DIFFER.incrementAndGet();
+            if (check != null && k.equals(check[0])) { CHECKED.incrementAndGet(); if (!check[1].equals(result)) DIFFER.incrementAndGet(); }
             String v = VERIFYING.get();
             VERIFYING.remove();
             Entry old = MAP.get(k);
             if (old != null && k.equals(v)) {
+                CHECKED.incrementAndGet();
                 if (!old.result().equals(result)) { DIFFER.incrementAndGet(); MAP.put(k, new Entry(result, old.hits())); }
                 return;
             }
@@ -82,7 +83,14 @@ public final class VpPatches {
                 MAP.putIfAbsent(parent.toString(), new Entry(result.getParent(), new AtomicInteger()));
         }
 
-        static void reset() { MAP.clear(); DIFFER.set(0); DERIVED.set(0); VERIFYING.remove(); CHECK.remove(); }
+        static void reset() { MAP.clear(); DIFFER.set(0); DERIVED.set(0); CHECKED.set(0); VERIFYING.remove(); CHECK.remove(); }
+
+        /** C-297: what the memo did, logged at the main menu when it answered anything. */
+        public static String report(String why) {
+            String line = "vpPackPath: " + MAP.size() + " paths kept, derived " + DERIVED.get() + ", checked " + CHECKED.get() + " against stock, differ " + DIFFER.get() + " (" + why + ")";
+            if (!MAP.isEmpty()) Log.say(line);
+            return line;
+        }
 
         public static long differ() { return DIFFER.get(); }
     }

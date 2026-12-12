@@ -85,6 +85,7 @@ final class Preload {
         ran = true;
         running = true;
         ZbAccess.audit("premain");
+        Log.holdEarly();   // C-296: replayed at ZombieBuddy's loadMods, the first point whose lines reach the game's log
         try (LogSink log = openLogQuietly()) {
             Settings.load();
             ChadCoord.premain();

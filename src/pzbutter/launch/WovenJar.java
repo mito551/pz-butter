@@ -173,6 +173,7 @@ public final class WovenJar {
             }
             boolean broken = stillMatches(failed), good = !broken && usableJar(dir) != null;
             if (!good) discard();   // off the class path now, so it can go
+            if (good && asked) Log.say("wovenJar: a saved jar is ready and is used once the launcher puts it on the class path (jvmJson writes that at the first frame); this launch starts normally");
             if (!asked || good) return;   // a good jar waits for the launcher edit to put it on the class path
             if (broken) { Log.say("wovenJar: off until a game or mod file or a setting changes (the last jar did not reach a first frame)"); return; }
             Files.deleteIfExists(failed);

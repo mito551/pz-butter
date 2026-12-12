@@ -329,6 +329,7 @@ final class ModCompat {
     static List<Target> theirs() { return theirsMemo; }
 
     static void init() {
+        Log.replayEarly();    // C-296: in case ZombieBuddy's loadMods hook did not run
         LuajitCoord.main();   // before the modCompat=off return: the yield must be forced again after Main's Settings.load
         LugliCoord.main();    // R-294: these sat after the return below; with modCompat=off (the default) neither ever ran
         ChadCoord.main();

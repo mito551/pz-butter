@@ -35,6 +35,26 @@ final class BootIoTest {
         missingFileTimesOut();
         settingsMemoKeepsTypes();
         vpRealFromParentListing();
+        premainLinesReplayed();
+    }
+
+    /** C-296: under Proton nothing printed at premain reaches the game's log (stdout.txt is empty); the lines are held and replayed. */
+    static void premainLinesReplayed() {
+        java.io.PrintStream old = System.out;
+        var buf = new java.io.ByteArrayOutputStream();
+        try {
+            Log.holdEarly();
+            System.setOut(new java.io.PrintStream(java.io.OutputStream.nullOutputStream()));
+            Log.say("wovenJar: a saved jar waits");
+            System.setOut(new java.io.PrintStream(buf, true));
+            Log.replayEarly();
+            Log.replayEarly();   // once only
+            Log.say("later");
+        } finally { System.setOut(old); }
+        String out = buf.toString();
+        assert out.contains("premain: wovenJar: a saved jar waits") : out;
+        assert out.indexOf("premain: wovenJar") == out.lastIndexOf("premain: wovenJar") : "replayed once: " + out;
+        assert !out.contains("premain: later") : "after the replay lines are not held";
     }
 
     /**
@@ -58,6 +78,8 @@ final class BootIoTest {
             assert gone.equals(VpPatches.Memo.lookup(gone)) : "a name the folder does not hold: the folder's real path plus the name, as stock";
             for (int i = 0; i < 200; i++) { var r = VpPatches.Memo.lookup(pack.toPath().resolve("c.txt")); if (r == null) VpPatches.Memo.store(pack.toPath().resolve("c.txt"), pack.toPath().resolve("c.txt").toRealPath()); }
             assert VpPatches.Memo.differ() == 0 : "checked answers match stock";
+            String line = VpPatches.Memo.report("test");
+            assert line.contains("derived 3") && line.contains("checked 3") && line.contains("differ 0") : line;   // b, gone, c; c checked every 64th hit (C-297)
             BootDirs.end("test");
             VpPatches.Memo.reset();
             VpPatches.Memo.store(a, a.toRealPath());

@@ -122,6 +122,7 @@ public final class BootDirPatches {
         BootSampler.mark("menu");
         BootDirs.end("menu");
         try { CanonCache.checkpoint("menu"); } catch (Throwable t) { CanonCache.guard.fail(t); }
+        try { pzbutter.VpPatches.Memo.report("menu"); } catch (Throwable ignored) { }
     }
 
     // ---- bootCanonCache (C-290) ----
