@@ -289,3 +289,4 @@ mod:PZButter_PingItemsFriends	mod			mod optimization	GAP:override patch merged 2
 mod:PZButter_ProjectCook	mod			mod optimization	GAP:override patch merged 2026-12-10, no run row yet	ProjectCook,PZButter_ProjectCook	Sandbox/pzb-test-PZButter_ProjectCook	none	
 mod:PZButter_TVRadio	mod			mod optimization	GAP:override patch merged 2026-12-10, no run row yet	TVRadio,PZButter_TVRadio	Sandbox/pzb-test-PZButter_TVRadio	none	
 mod:PZButter_VisualSoundsKA	mod			mod optimization	GAP:override patch merged 2026-12-10, no run row yet	VisualSoundsKA,PZButter_VisualSoundsKA	Sandbox/pzb-test-PZButter_VisualSoundsKA	none	
+clientLuaUnlisted	fix	clientLuaUnlisted=true		fix / guard (no perf intent)	S6	bare	Sandbox/pzb-test-bare	clientLuaUnlisted	C-267: multiplayer client only; single player must stay inert (MP rig check owed)	fixes
