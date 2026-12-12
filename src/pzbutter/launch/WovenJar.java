@@ -525,6 +525,14 @@ public final class WovenJar {
         return names;
     }
 
+    /** True for a jar the launcher started with; mod jars are appended later and are not listed. */
+    static boolean onClassPath(Path source, String classPath, String separator) {
+        Path want = source.toAbsolutePath().normalize();
+        for (String entry : classPath.split(java.util.regex.Pattern.quote(separator)))
+            if (!entry.isEmpty() && Path.of(entry).toAbsolutePath().normalize().equals(want)) return true;
+        return false;
+    }
+
     /** A mod that hashes the jar the game classes come from. ponytail: Viewpoint is the only one seen; add others here. */
     static boolean gameJarChecked(java.util.stream.Stream<String> loadedClasses) {
         return loadedClasses.anyMatch("viewpoint.Hooks"::equals);
@@ -594,6 +602,14 @@ public final class WovenJar {
         synchronized (collected) { all = new ArrayList<>(collected); }
         Plan plan = plan(all, changed, early);
         Map<String, byte[]> got = capture(inst, plan.classes());
+        // a mod's classes must come from its own jar: a saved copy would be loaded ahead of it, also after the mod updates
+        String launchPath = System.getProperty("java.class.path", "");
+        got.keySet().removeIf(n -> {
+            try {
+                var src = Class.forName(n.replace('/', '.'), false, ClassLoader.getSystemClassLoader()).getProtectionDomain().getCodeSource();
+                return src != null && !onClassPath(Path.of(src.getLocation().toURI()), launchPath, java.io.File.pathSeparator);
+            } catch (Throwable t) { return true; }
+        });
         if (Settings.flag("luaJit")) {
             try { got.putAll(jitRuntime(Path.of(WovenJar.class.getProtectionDomain().getCodeSource().getLocation().toURI()))); }
             catch (Throwable t) { Log.say("wovenJar: the luaJit classes are not saved: " + t); }
