@@ -45,7 +45,9 @@ public final class WovenJar {
     static volatile Mode mode = Mode.OFF;
     /** Serving: the internal names in the jar, and the patch classes that are already inside them. */
     static volatile Set<String> served = Set.of();
-    private static volatile Set<String> savedPatches = Set.of();
+    static volatile Set<String> savedPatches = Set.of();
+    /** Serving (C-292): saved classes whose mod jar changed; they start as without the jar and are saved again at the first frame. */
+    static volatile Set<String> recapture = Set.of();
     private static volatile Path jar, list, serving, failed;
     /** Loaded before our preload: a fallback cannot reach these, so they are never saved. */
     private static volatile Set<String> early = Set.of();
@@ -63,7 +65,7 @@ public final class WovenJar {
     static void reset() {
         mode = Mode.OFF;
         unverified = false;
-        served = savedPatches = early = Set.of();
+        served = savedPatches = early = recapture = Set.of();
         rewoven.clear();
         originals = name -> null;
         changed.clear();
@@ -75,8 +77,28 @@ public final class WovenJar {
 
     /** True when the class path's first entry is the saved jar. */
     static boolean servedBy(String classPath, String separator) {
+        return isWovenName(firstName(classPath, separator));
+    }
+
+    private static String firstName(String classPath, String separator) {
         String first = classPath.split(java.util.regex.Pattern.quote(separator), 2)[0].replace('\\', '/');
-        return first.endsWith("/woven.jar") || first.equals("woven.jar");
+        return first.substring(first.lastIndexOf('/') + 1);
+    }
+
+    /**
+     * C-292: the saved jar takes two names in turn. A launch that saves a few classes again writes the other one, because the JVM keeps
+     * the running jar open (Windows and Wine cannot replace an open file); the next launch deletes the pair it does not run from.
+     */
+    static boolean isWovenName(String fileName) { return fileName.equals("woven.jar") || fileName.equals("woven-2.jar"); }
+
+    private static String otherName(String jarName) { return jarName.equals("woven.jar") ? "woven-2.jar" : "woven.jar"; }
+
+    private static String listName(String jarName) { return jarName.replace(".jar", ".txt"); }
+
+    private static boolean fromWoven(java.security.CodeSource from) {
+        if (from == null || from.getLocation() == null) return false;
+        String p = from.getLocation().getPath();
+        return isWovenName(p.substring(p.lastIndexOf('/') + 1));
     }
 
     /** Premain, before the game's classes load. */
@@ -98,9 +120,10 @@ public final class WovenJar {
      * must be in place before any hook of ours.
      */
     static void start(Path dir, String classPath, String separator, boolean asked, Set<String> loaded, java.util.function.Consumer<ClassFileTransformer> install) {
-        paths(dir);
+        boolean onWoven = servedBy(classPath, separator);
+        paths(dir, onWoven ? firstName(classPath, separator) : "woven.jar");
         early = loaded;
-        boolean onPath = servedBy(classPath, separator) && Files.isRegularFile(jar);   // the JVM skips a missing entry
+        boolean onPath = onWoven && Files.isRegularFile(jar);   // the JVM skips a missing entry
         try {
             boolean died = Files.exists(serving);
             if (died) {
@@ -109,25 +132,40 @@ public final class WovenJar {
                 Files.delete(serving);
             }
             if (onPath) {
+                String other = otherName(jar.getFileName().toString());
+                for (Path p : new Path[] {jar.resolveSibling(listName(other)), jar.resolveSibling(other)}) Files.deleteIfExists(p);   // the JVM runs from this pair
                 Manifest m = null;
+                Set<String> stale = Set.of();
                 String why = !asked ? "the key is off" : died ? "the last launch with it did not reach its first frame" : null;
                 if (why == null) {
                     try { m = read(list); why = stale(m); }
                     catch (Exception x) { why = "its list cannot be read"; }
                 }
+                if (why == null) {
+                    stale = staleClasses(m);
+                    // ponytail: past half, saving them again costs as much as a normal start; a finer bar wants timings
+                    if (stale.size() * 2 > m.classes().size()) why = stale.size() + " of its " + m.classes().size() + " classes changed with their mods";
+                }
                 if (why != null) {
                     fallback(why, classPath, separator, install);
                     return;
                 }
-                originals = originalsFrom(classPath, separator);
-                served = m.classes();
-                savedPatches = m.patches();
+                originals = originalsFrom(withJars(classPath, separator, m.modJars().keySet()), separator);
+                var keep = new java.util.HashSet<>(m.classes());
+                keep.removeAll(stale);
+                served = keep;
+                var patches = new java.util.HashSet<String>();
+                for (String p : m.patches()) { String t = m.targets().get(p); if (t == null || !stale.contains(t)) patches.add(p); }
+                savedPatches = patches;
+                recapture = stale;
+                if (!stale.isEmpty()) handBack(stale, originals, install);
                 Files.writeString(serving, "");
                 mode = Mode.SERVE;
-                Log.say("wovenJar: serving " + served.size() + " classes, leaving out " + savedPatches.size() + " patch classes");
+                Log.say("wovenJar: serving " + served.size() + " classes, leaving out " + savedPatches.size() + " patch classes"
+                    + (stale.isEmpty() ? "" : "; " + stale.size() + " start normally (their mod changed) and are saved again at the first frame"));
                 return;
             }
-            boolean broken = stillMatches(failed), good = !broken && Files.isRegularFile(jar) && stillMatches(list);
+            boolean broken = stillMatches(failed), good = !broken && usableJar(dir) != null;
             if (!good) discard();   // off the class path now, so it can go
             if (!asked || good) return;   // a good jar waits for the launcher edit to put it on the class path
             if (broken) { Log.say("wovenJar: off until a game or mod file or a setting changes (the last jar did not reach a first frame)"); return; }
@@ -140,9 +178,9 @@ public final class WovenJar {
         }
     }
 
-    private static void paths(Path dir) {
-        jar = dir.resolve("woven.jar");
-        list = dir.resolve("woven.txt");
+    private static void paths(Path dir, String jarName) {
+        jar = dir.resolve(jarName);
+        list = dir.resolve(listName(jarName));
         serving = dir.resolve("serving");
         failed = dir.resolve("failed");
     }
@@ -174,13 +212,21 @@ public final class WovenJar {
 
     /** The saved jar when the launcher may put it on the class path, else null. */
     static Path usableJar(Path dir) {
-        Path j = dir.resolve("woven.jar");
-        return Files.isRegularFile(j) && stillMatches(dir.resolve("woven.txt")) && !stillMatches(dir.resolve("failed")) ? j : null;
+        if (stillMatches(dir.resolve("failed"))) return null;
+        Path best = null;
+        for (String n : new String[] {"woven.jar", "woven-2.jar"}) {
+            Path j = dir.resolve(n);
+            try {
+                if (Files.isRegularFile(j) && stillMatches(dir.resolve(listName(n)))
+                        && (best == null || Files.getLastModifiedTime(j).compareTo(Files.getLastModifiedTime(best)) > 0)) best = j;
+            } catch (IOException io) { /* gone meanwhile */ }
+        }
+        return best;
     }
 
     /** Only for a jar that is not on this JVM's class path: the JVM opens it again by name ("error in finding JAR file"). */
     private static void discard() {
-        for (Path p : new Path[] {list, jar, jar.resolveSibling(LuaJitCache.LIST), jar.resolveSibling(LuaJitCache.JAR)}) {   // a compiled-Lua cache from before C-261 lived here
+        for (Path p : new Path[] {list, jar, jar.resolveSibling("woven-2.txt"), jar.resolveSibling("woven-2.jar"), jar.resolveSibling(LuaJitCache.LIST), jar.resolveSibling(LuaJitCache.JAR)}) {   // a compiled-Lua cache from before C-261 lived here
             try { Files.deleteIfExists(p); }
             catch (IOException io) { Log.say("wovenJar: " + p.getFileName() + " stays for now: " + io); }
         }
@@ -198,29 +244,40 @@ public final class WovenJar {
         // dumping leaves these out; one here means the load order moved, and no load hook reaches it
         for (String n : early) if (inJar.contains(n)) Log.say("wovenJar: " + n + " was already loaded from the jar and keeps that copy this launch");
         // mod classes are in woven.jar too: their originals are in the mod jars as they are now
-        var paths = new StringBuilder(classPath);
-        try { for (Path p : read(list).inputs().keySet()) if (p.toString().endsWith(".jar")) paths.append(separator).append(p); }
+        String paths = classPath;
+        try { var m = read(list); var jars = new LinkedHashSet<>(m.inputs().keySet()); jars.addAll(m.modJars().keySet()); paths = withJars(classPath, separator, jars); }
         catch (Exception x) { Log.say("wovenJar: no list, mod classes keep the saved copy: " + x); }   // ponytail: a broken list only
-        var game = originalsFrom(paths.toString(), separator);
-        install.accept(new ClassFileTransformer() {
-            @Override public byte[] transform(Module m, ClassLoader l, String name, Class<?> redefining, ProtectionDomain pd, byte[] bytes) {
-                if (redefining != null || name == null || name.startsWith("pzbutter/") || l != ClassLoader.getSystemClassLoader() || !inJar.contains(name)) return null;   // our own classes have no original
-                byte[] original = game.apply(name);
-                if (original == null) Log.say("wovenJar: no original of " + name);
-                return original;
-            }
-        });
+        handBack(inJar, originalsFrom(paths, separator), install);
         LuaJitCache.discard(jar.getParent());
         try { Files.deleteIfExists(list); }   // never used again; the jar goes once a launch no longer names it
         catch (IOException io) { Log.say("wovenJar: " + io); }
         Log.say("wovenJar: not used, " + why + ". Normal start: " + inJar.size() + " classes get the game's bytes again");
     }
 
+    /** Every class of these as it loads gets the bytes of the jars it came from, not the saved jar's. */
+    private static void handBack(Set<String> names, Function<String, byte[]> game, java.util.function.Consumer<ClassFileTransformer> install) {
+        install.accept(new ClassFileTransformer() {
+            @Override public byte[] transform(Module m, ClassLoader l, String name, Class<?> redefining, ProtectionDomain pd, byte[] bytes) {
+                if (redefining != null || name == null || name.startsWith("pzbutter/") || l != ClassLoader.getSystemClassLoader() || !names.contains(name)) return null;   // our own classes have no original
+                byte[] original = game.apply(name);
+                if (original == null) Log.say("wovenJar: no original of " + name);
+                return original;
+            }
+        });
+    }
+
+    /** The class path with these jars after it. */
+    private static String withJars(String classPath, String separator, java.util.Collection<Path> jars) {
+        var paths = new StringBuilder(classPath);
+        for (Path p : jars) if (p.toString().endsWith(".jar")) paths.append(separator).append(p);
+        return paths.toString();
+    }
+
     /** A class's bytes from the class path's jars other than the saved one, or null. */
     private static Function<String, byte[]> originalsFrom(String classPath, String separator) {
         var jars = new ArrayList<JarFile>();
         for (String entry : classPath.split(java.util.regex.Pattern.quote(separator))) {
-            if (!entry.endsWith(".jar") || entry.replace('\\', '/').endsWith("woven.jar")) continue;
+            if (!entry.endsWith(".jar") || isWovenName(Path.of(entry).getFileName().toString())) continue;
             try { jars.add(new JarFile(Path.of(entry).toFile(), false)); }
             catch (Exception x) { Log.say("wovenJar: " + entry + ": " + x); }
         }
@@ -286,7 +343,7 @@ public final class WovenJar {
     static String checked(String internalName, java.util.function.Supplier<String> verify) {
         if (mode == Mode.SERVE && served.contains(internalName)) return null;
         String error = verify.get();
-        if (error != null && mode == Mode.DUMP) unverified = true;
+        if (error != null && (mode == Mode.DUMP || recapture.contains(internalName))) unverified = true;
         return error;
     }
 
@@ -308,6 +365,7 @@ public final class WovenJar {
                 return all;
             }
             List<Class<?>> left = without(all, savedPatches);
+            if (!recapture.isEmpty()) collected.addAll(left);   // the patch classes of the classes saved again
             rewovenBy(left);
             Log.say("wovenJar: " + pkg + ": " + (all.size() - left.size()) + " of " + all.size() + " patch classes are in the jar");
             return left;
@@ -387,10 +445,14 @@ public final class WovenJar {
 
     // ---- the jar and its list ----
 
+    /**
+     * inputs: what every class depends on (a change sends them all back). modJars and deps (C-292): the mod jars by hash, and for each
+     * class the ones it depends on (its own jar, and the jar of every patch class aimed at it). targets: patch class to its target.
+     */
     record Manifest(Set<String> classes, Set<String> patches, Map<Path, String> inputs, Map<Path, String> settings, Path game,
-        Map<Path, String> mods, String runtime, Map<String, String> keys) {
+        Map<Path, String> mods, String runtime, Map<String, String> keys, Map<Path, String> modJars, Map<String, Set<Path>> deps, Map<String, String> targets) {
         Manifest(Set<String> classes, Set<String> patches, Map<Path, String> inputs, Map<Path, String> settings, Path game, Map<Path, String> mods, String runtime) {
-            this(classes, patches, inputs, settings, game, mods, runtime, Map.of());
+            this(classes, patches, inputs, settings, game, mods, runtime, Map.of(), Map.of(), Map.of(), Map.of());
         }
     }
 
@@ -406,6 +468,14 @@ public final class WovenJar {
     /** keys: the settings the classes depend on with their answers; when given, they replace the whole-file settings hash (C-280: an option no class depends on costs no dump launch). */
     static void write(Path jarFile, Path listFile, Map<String, byte[]> classes, java.util.Collection<String> patches, List<Path> inputs, Path settings,
             Path game, Path zbConfig, Map<String, String> keys) throws Exception {
+        var targets = new java.util.LinkedHashMap<String, String>();
+        for (String p : patches) targets.put(p, null);
+        write(jarFile, listFile, classes, targets, inputs, settings, game, zbConfig, keys, Map.of());
+    }
+
+    /** patches: each patch class with its target (null: not known). deps: per class, the mod jars it depends on (C-292). */
+    static void write(Path jarFile, Path listFile, Map<String, byte[]> classes, Map<String, String> patches, List<Path> inputs, Path settings,
+            Path game, Path zbConfig, Map<String, String> keys, Map<String, Set<Path>> deps) throws Exception {
         Files.createDirectories(jarFile.getParent());
         Files.deleteIfExists(listFile);   // no list, no use: written last
         Path part = jarFile.resolveSibling(jarFile.getFileName() + ".part");
@@ -424,8 +494,16 @@ public final class WovenJar {
         if (keys.isEmpty() && settings != null) lines.add("settings\t" + settingsHash(settings) + "\t" + settings);
         keys.forEach((k, v) -> lines.add("key\t" + k + "\t" + v));
         if (zbConfig != null) lines.add("mods\t" + modsHash(zbConfig) + "\t" + zbConfig);
-        for (String c : new java.util.TreeSet<>(classes.keySet())) lines.add("class\t" + c);
-        for (String p : patches) lines.add("patch\t" + p);
+        var index = new HashMap<Path, Integer>();
+        for (String c : new java.util.TreeSet<>(classes.keySet()))
+            for (Path p : deps.getOrDefault(c, Set.of()))
+                if (!index.containsKey(p)) { index.put(p, index.size()); lines.add("modjar\t" + index.get(p) + "\t" + hash(p) + "\t" + p); }
+        for (String c : new java.util.TreeSet<>(classes.keySet())) {
+            var ids = new java.util.StringJoiner(",");
+            for (Path p : deps.getOrDefault(c, Set.of())) ids.add(String.valueOf(index.get(p)));
+            lines.add("class\t" + c + (ids.length() == 0 ? "" : "\t" + ids));
+        }
+        patches.forEach((p, t) -> lines.add("patch\t" + p + (t == null ? "" : "\t" + t)));
         Files.write(listFile, lines, StandardCharsets.UTF_8);
     }
 
@@ -436,6 +514,10 @@ public final class WovenJar {
         var settings = new java.util.LinkedHashMap<Path, String>();
         var mods = new java.util.LinkedHashMap<Path, String>();
         var keys = new java.util.TreeMap<String, String>();
+        var modJars = new java.util.LinkedHashMap<Path, String>();
+        var byIndex = new HashMap<String, Path>();
+        var deps = new HashMap<String, Set<Path>>();
+        var targets = new HashMap<String, String>();
         Path game = null;
         String runtime = null;
         for (String line : Files.readAllLines(listFile, StandardCharsets.UTF_8)) {
@@ -447,13 +529,21 @@ public final class WovenJar {
                 case "settings" -> settings.put(Path.of(f[2]), f[1]);
                 case "mods" -> mods.put(Path.of(f[2]), f[1]);
                 case "key" -> keys.put(f[1], f.length > 2 ? f[2] : "");
-                case "class" -> classes.add(f[1]);
-                case "patch" -> patches.add(f[1]);
+                case "modjar" -> { Path p = Path.of(f[3]); byIndex.put(f[1], p); modJars.put(p, f[2]); }
+                case "class" -> {
+                    classes.add(f[1]);
+                    if (f.length > 2) {
+                        var d = new java.util.HashSet<Path>();
+                        for (String i : f[2].split(",")) { Path p = byIndex.get(i); if (p == null) throw new IOException("unknown mod jar: " + line); d.add(p); }
+                        deps.put(f[1], d);
+                    }
+                }
+                case "patch" -> { patches.add(f[1]); if (f.length > 2) targets.put(f[1], f[2]); }
                 default -> throw new IOException("unknown line: " + line);
             }
         }
         if (game == null || runtime == null || classes.isEmpty()) throw new IOException("incomplete list");
-        return new Manifest(classes, patches, inputs, settings, game, mods, runtime, keys);
+        return new Manifest(classes, patches, inputs, settings, game, mods, runtime, keys, modJars, deps, targets);
     }
 
     /** Why the jar no longer matches what it was made from, or null. */
@@ -464,6 +554,18 @@ public final class WovenJar {
         if (why == null) for (var e : m.keys().entrySet()) if (!e.getValue().equals(String.valueOf(Settings.effective(e.getKey())))) { why = "setting " + e.getKey() + " changed"; break; }
         if (why == null) why = changed(m.mods(), WovenJar::modsHash, "ZombieBuddy's preload mods changed");
         return why;
+    }
+
+    /** C-292: the classes whose mod jar changed or cannot be read; the rest still serve. */
+    static Set<String> staleClasses(Manifest m) {
+        var bad = new java.util.HashSet<Path>();
+        m.modJars().forEach((p, h) -> {
+            try { if (!hash(p).equals(h)) bad.add(p); }
+            catch (Exception x) { bad.add(p); }
+        });
+        var out = new java.util.TreeSet<String>();
+        if (!bad.isEmpty()) m.deps().forEach((c, ps) -> { for (Path p : ps) if (bad.contains(p)) { out.add(c); break; } });
+        return out;
     }
 
     private interface Hasher { String of(Path p) throws Exception; }
@@ -523,8 +625,7 @@ public final class WovenJar {
         var names = new LinkedHashSet<String>();
         for (Class<?> c : inst.getAllLoadedClasses()) {
             String n = c.getName().replace('.', '/');
-            var from = served.contains(n) ? c.getProtectionDomain().getCodeSource() : null;
-            if (from != null && from.getLocation().getPath().endsWith("woven.jar")) names.add(n);
+            if (served.contains(n) && fromWoven(c.getProtectionDomain().getCodeSource())) names.add(n);
         }
         return names;
     }
@@ -539,7 +640,8 @@ public final class WovenJar {
                 dump(inst);
                 JvmJson.init();   // the launcher edit again: it can now put the jar on the class path
             } else {
-                if (modsChanged) JvmJson.init();   // a new mod jar list for the next launch
+                if (!recapture.isEmpty()) resave(inst);
+                if (modsChanged || !recapture.isEmpty()) JvmJson.init();   // a new mod jar list or a new saved jar for the next launch
                 reachedFirstFrame();
                 if (Settings.flag("devWovenCheck")) verify(inst);   // redefines every served class: never in a launch that records
                 else Log.say("wovenJar: " + fromJar(inst).size() + " classes loaded from the jar (" + served.size() + " in it)");
@@ -592,10 +694,11 @@ public final class WovenJar {
             catch (Throwable t) { Log.say("wovenJar: the luaJit classes are not saved: " + t); }
         }
         Set<String> kept = plan(all, changed, early).patches();
-        var patches = new ArrayList<String>();
+        var patches = new java.util.LinkedHashMap<String, String>();
         for (Class<?> c : all) {
             var p = c.getAnnotation(me.zed_0xff.zombie_buddy.Patch.class);
-            if (p != null && kept.contains(c.getName()) && got.containsKey(p.className().replace('.', '/'))) patches.add(c.getName());
+            String target = p == null ? null : p.className().replace('.', '/');
+            if (p != null && kept.contains(c.getName()) && got.containsKey(target)) patches.put(c.getName(), target);
         }
         Path game = null;
         var inputs = new LinkedHashSet<Path>();
@@ -625,11 +728,107 @@ public final class WovenJar {
         for (Path p : new Path[] {Path.of(System.getProperty("user.dir", "."), "projectzomboid.jar").toAbsolutePath(), Dirs.zomboid().toPath().resolve("mods/default.txt")})
             if (Files.isRegularFile(p)) inputs.add(p);
         Path zbConfig = Path.of(System.getProperty("user.home", "."), ".zombie_buddy", "config.json");
+        var deps = modDeps(got.keySet(), all, java.util.Set.copyOf(inputs));
+        for (var d : deps.values()) inputs.removeAll(d);   // a mod jar sends back only its own classes (C-292)
+        var global = globalJars();
+        synchronized (patchJars) { for (Path p : patchJars) if (!global.contains(p.toAbsolutePath())) inputs.remove(p); }   // patches on unsaved classes weave at every start anyway
         write(jar, list, got, patches, new ArrayList<>(inputs), Settings.file() == null ? null : Settings.file().toPath(), game,
-            Files.isRegularFile(zbConfig) ? zbConfig : null, Settings.readValues());
+            Files.isRegularFile(zbConfig) ? zbConfig : null, Settings.readValues(), deps);
         Settings.track(false);
         Log.say("wovenJar: saved " + got.size() + " of " + plan.classes().size() + " classes and " + patches.size() + " patch classes to " + jar
             + " in " + (System.nanoTime() - t0) / 1_000_000 + " ms");
+    }
+
+    /**
+     * C-292: per saved class, the mod jars its bytes depend on: the jar it came from and the jar of every patch class aimed at it, among
+     * jars: the patch jars and the saved classes' jars this launch found. The game, our jar, ZombieBuddy's and the other class path jars
+     * stay global, as before.
+     */
+    static Map<String, Set<Path>> modDeps(Set<String> saved, List<Class<?>> patchClasses, Set<Path> jars) {
+        var global = globalJars();
+        var out = new HashMap<String, Set<Path>>();
+        java.util.function.BiConsumer<String, Class<?>> add = (name, c) -> {
+            try {
+                var src = c.getProtectionDomain().getCodeSource();
+                if (src == null || src.getLocation() == null) return;
+                Path p = Path.of(src.getLocation().toURI()).toAbsolutePath();
+                if (jars.contains(p) && !global.contains(p) && p.toString().endsWith(".jar")) out.computeIfAbsent(name, k -> new java.util.HashSet<>()).add(p);
+            } catch (Throwable ignored) { }
+        };
+        for (String n : saved) {
+            try { add.accept(n, Class.forName(n.replace('/', '.'), false, ClassLoader.getSystemClassLoader())); }
+            catch (Throwable ignored) { }   // jitRuntime classes: our own jar
+        }
+        for (Class<?> c : patchClasses) {
+            var p = c.getAnnotation(me.zed_0xff.zombie_buddy.Patch.class);
+            if (p != null && saved.contains(p.className().replace('.', '/'))) add.accept(p.className().replace('.', '/'), c);
+        }
+        return out;
+    }
+
+    /** The class path's jars, ours and ZombieBuddy's: a change to any of them sends back every class. */
+    private static Set<Path> globalJars() {
+        var global = new java.util.HashSet<Path>();
+        for (String entry : System.getProperty("java.class.path", "").split(java.util.regex.Pattern.quote(java.io.File.pathSeparator)))
+            if (entry.endsWith(".jar")) global.add(Path.of(entry).toAbsolutePath());
+        try { global.add(Path.of(WovenJar.class.getProtectionDomain().getCodeSource().getLocation().toURI()).toAbsolutePath()); } catch (Throwable ignored) { }
+        try { global.add(Path.of(me.zed_0xff.zombie_buddy.Patch.class.getProtectionDomain().getCodeSource().getLocation().toURI()).toAbsolutePath()); } catch (Throwable ignored) { }
+        return global;
+    }
+
+    /** Serving with stale classes: their final bytes now, saved with the served ones under the other name. */
+    private static void resave(Instrumentation inst) throws Exception {
+        if (unverified) { Log.say("wovenJar: nothing saved again, a rewrite failed the bytecode check (see above)"); return; }
+        long t0 = System.nanoTime();
+        List<Class<?>> all;
+        synchronized (collected) { all = new ArrayList<>(collected); }
+        Map<String, byte[]> got = capture(inst, recapture);
+        var targets = new java.util.LinkedHashMap<String, String>();
+        var jars = new java.util.HashSet<Path>();
+        for (Class<?> c : all) {
+            var p = c.getAnnotation(me.zed_0xff.zombie_buddy.Patch.class);
+            if (p == null || !got.containsKey(p.className().replace('.', '/'))) continue;
+            if (p.isAdvice()) targets.put(c.getName(), p.className().replace('.', '/'));
+            else got.remove(p.className().replace('.', '/'));   // a delegating patch now: the jar cannot carry its set-up
+            try { jars.add(Path.of(c.getProtectionDomain().getCodeSource().getLocation().toURI()).toAbsolutePath()); } catch (Throwable ignored) { }
+        }
+        targets.values().removeIf(t -> !got.containsKey(t));
+        for (String n : got.keySet()) {
+            try { jars.add(Path.of(Class.forName(n.replace('/', '.'), false, ClassLoader.getSystemClassLoader()).getProtectionDomain().getCodeSource().getLocation().toURI()).toAbsolutePath()); }
+            catch (Throwable ignored) { }
+        }
+        Path next = writeNext(got, modDeps(got.keySet(), all, jars), targets);
+        Log.say("wovenJar: saved " + got.size() + " of " + recapture.size() + " changed classes again, with the " + served.size() + " served ones, to " + next
+            + " in " + (System.nanoTime() - t0) / 1_000_000 + " ms");
+    }
+
+    /**
+     * The served classes from the running jar plus these, under the other name, with the running list's global inputs. The running
+     * list goes: this pair is used up. A recaptured class that was not captured is left out, so it starts normally next time.
+     */
+    static Path writeNext(Map<String, byte[]> captured, Map<String, Set<Path>> capturedDeps, Map<String, String> capturedTargets) throws Exception {
+        Manifest m = read(list);
+        var classes = new HashMap<String, byte[]>();
+        try (var j = new JarFile(jar.toFile(), false)) {
+            for (String n : served) {
+                JarEntry e = j.getJarEntry(n + ".class");
+                if (e != null) try (var in = j.getInputStream(e)) { classes.put(n, in.readAllBytes()); }
+            }
+        }
+        classes.putAll(captured);
+        var deps = new HashMap<String, Set<Path>>();
+        for (String n : served) if (m.deps().containsKey(n)) deps.put(n, m.deps().get(n));
+        deps.putAll(capturedDeps);
+        var targets = new java.util.LinkedHashMap<String, String>();
+        for (String p : savedPatches) targets.put(p, m.targets().get(p));
+        targets.putAll(capturedTargets);
+        String name = otherName(jar.getFileName().toString());
+        Path nextJar = jar.resolveSibling(name);
+        write(nextJar, jar.resolveSibling(listName(name)), classes, targets, new ArrayList<>(m.inputs().keySet()),
+            m.settings().isEmpty() ? null : m.settings().keySet().iterator().next(), m.game(),
+            m.mods().isEmpty() ? null : m.mods().keySet().iterator().next(), m.keys(), deps);
+        Files.deleteIfExists(list);
+        return nextJar;
     }
 
     /** Serving: how many classes really came from the jar, and whether any of them now calls more hooks than the jar's copy. */
@@ -644,8 +843,7 @@ public final class WovenJar {
             if (!served.contains(n)) continue;
             loaded++;
             loadedServed.add(n);
-            var from = c.getProtectionDomain().getCodeSource();
-            if (from != null && from.getLocation().getPath().endsWith("woven.jar")) fromJar++;
+            if (fromWoven(c.getProtectionDomain().getCodeSource())) fromJar++;
         }
         Map<String, byte[]> now = capture(inst, loadedServed);
         int twice = 0;
