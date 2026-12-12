@@ -12,6 +12,7 @@ AtmPatches.Tick	modViewpointAtmospherics
 AtmPatches.TreesUse	modViewpointAtmospherics
 AtmPatches.TypeTop	modViewpointAtmospherics
 AtmPatches.TypeWorld	modViewpointAtmospherics
+BootDirPatches.CanonFolder	loadCache
 BootDirPatches.CanonicalAnswer	loadCache
 BootDirPatches.LoadModHash	bootSampler
 BootDirPatches.LoadModsStart	bootSampler,loadCache
