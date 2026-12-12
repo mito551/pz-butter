@@ -51,6 +51,8 @@ public final class FrameClock {
             armed = true;
             frameStartNs = startNs = System.nanoTime();
             FrameBudget.frameStart(startNs);
+            // C-300: a multi-second gap with no player is a state change (boot to menu, the woven save), not a frame: drop it
+            if (havePrev && startNs - prevStartNs > 5_000_000_000L && zombie.characters.IsoPlayer.getInstance() == null) havePrev = false;
             if (havePrev) intervalEnded(startNs);
             if (CPU) startCpu = MX.getCurrentThreadCpuTime();
         } catch (Throwable t) { guard.fail(t); }
