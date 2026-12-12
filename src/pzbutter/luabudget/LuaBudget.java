@@ -171,6 +171,7 @@ public final class LuaBudget {
                 Log.say("LuaBudget: stride rule " + (own ? "left to your own rule (" : "on (") + STRIDE_NEEDLE + ", once in " + STRIDE + ")");
             }
             enabled = !rules.isEmpty();
+            hasCpuRules = computeHasCpuRules(rules);
             Log.say("luaBudget: target " + fps + " fps, " + loaded.size() + " rule(s), " + shipped.rules().size() + " shipped"
                 + (enabled ? "" : ", idle") + (cpuBean == null ? ", no CPU timer, using wall time" : ""));
             for (String e : shipped.errors()) Log.say("luaBudget: " + e);
@@ -319,13 +320,22 @@ public final class LuaBudget {
         shippedLoaded = true;
         shippedRules = parseShipped(text, mods, dirs);
         rules = new ArrayList<>(shippedRules.rules());
+        hasCpuRules = computeHasCpuRules(rules);
     }
 
     static void resetForTest() {
-        enabled = false; mainThread = null; rules = new ArrayList<>(); states.clear();
+        enabled = false; hasCpuRules = false; mainThread = null; rules = new ArrayList<>(); states.clear();
         depth = 0; frameNo = frames = overFrames = lastReportNs = startCpu = 0; emaMs = 0;
         gameMs = 0; clock = () -> gameMs; pathOf = LuaBudget::reflectedPath;
         shippedText = null; shippedLoaded = false; shippedRules = null;
+    }
+
+    /** C-285: true only when at least one rule actually uses CPU-budget pressure (interval-only and always rules need no Wine CPU-time syscall). */
+    private static boolean hasCpuRules;
+
+    private static boolean computeHasCpuRules(List<Rule> rs) {
+        for (Rule r : rs) if (!r.always && r.intervalMs == 0) return true;
+        return false;
     }
 
     private static long cpuNow() {
@@ -338,7 +348,7 @@ public final class LuaBudget {
         try {
             mainThread = Thread.currentThread();
             frameNo++;
-            startCpu = cpuNow();
+            startCpu = hasCpuRules ? cpuNow() : 0L;
             gameMs = readGameMs();   // one clock read per frame, for the interval rules
         } catch (Throwable t) { guard.fail(t); }
     }

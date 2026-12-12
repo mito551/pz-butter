@@ -24,6 +24,7 @@ final class CpuTest {
 
         CpuPatches.PAUSED = () -> false;
         CpuPatches.ACTIVE = () -> true;
+        CpuPatches.LOADING = () -> false;
         CpuPatches.FPS = () -> 0;
         CpuPatches.SLEEP = ms -> {};
 
@@ -41,11 +42,15 @@ final class CpuTest {
         assert CpuPatches.sleepMs(CpuPatches.MAIN, 0) == 1 : "mode 1 active paused main";
         assert CpuPatches.sleepMs(CpuPatches.LIGHT, 0) == 1 : "mode 1 active paused light";
         assert CpuPatches.sleepMs(CpuPatches.RENDER, 0) == 1 : "mode 1 active paused render";
-        // Mode 1, inactive: the deep sleeps, paused or not.
+        // Mode 1, inactive: the deep sleeps, paused or not — except while booting/loading.
         CpuPatches.ACTIVE = () -> false;
         assert CpuPatches.sleepMs(CpuPatches.MAIN, 0) == 32 : "mode 1 inactive main deep";
         assert CpuPatches.sleepMs(CpuPatches.LIGHT, 0) == 100 : "mode 1 inactive light deep";
         assert CpuPatches.sleepMs(CpuPatches.RENDER, 0) == 16 : "mode 1 inactive render deep";
+        CpuPatches.LOADING = () -> true;
+        assert CpuPatches.sleepMs(CpuPatches.MAIN, 0) == 0 : "never sleep while booting/loading";
+        assert CpuPatches.sleepMs(CpuPatches.RENDER, 0) == 0 : "never sleep render while loading";
+        CpuPatches.LOADING = () -> false;
 
         Settings.load(SelfTest.write("enabled=true\nlowerCpuMode=2\n"));
         CpuPatches.init();

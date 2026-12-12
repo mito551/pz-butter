@@ -105,6 +105,7 @@ hitchSampler	diag	hitchSampler=true		diagnostic / dev	S3	bare	Sandbox/pzb-test-b
 bootSampler	diag	bootSampler=true		diagnostic / dev	S2	bare	Sandbox/pzb-test-bare	none	smoke	
 zbScanCache	diag	zbScanCache=true		diagnostic / dev	GAP:key is ignored by design (a hit crashes the boot on the full list)	bare	Sandbox/pzb-test-bare	none		loadcache
 zbsFetchParallel	perf	zbsFetchParallel=true		boot / load / asset pipeline	S2	bare	Sandbox/pzb-test-bare	none	reads author keys from Steam at boot; network dependent: record the noise	loadparallel
+zbRetransformBatch	perf	zbRetransformBatch=true		boot / load / asset pipeline	S2	full	Sandbox/2026-12-11_03-28-28	none	C-283: ZombieBuddy retransforms held during loadMods and done in one call; read RedefineClasses safepoints in gc.log (tools/safepoints.py, R-291)	loadcache
 zbsKeyCacheHours	perf	zbsKeyCacheHours=6		boot / load / asset pipeline	S2	bare	Sandbox/pzb-test-bare	none		loadcache
 netStats	diag	netStats=true		diagnostic / dev	S12	bare	Sandbox/pzb-test-bare	none	smoke: net.out	
 stallProbe	diag	stallProbe=true		diagnostic / dev	S3	bare	Sandbox/pzb-test-bare	none	smoke: stalls.out	
@@ -292,3 +293,17 @@ mod:PZButter_ProjectCook	mod			mod optimization	GAP:override patch merged 2026-1
 mod:PZButter_TVRadio	mod			mod optimization	GAP:override patch merged 2026-12-10, no run row yet	TVRadio,PZButter_TVRadio	Sandbox/pzb-test-PZButter_TVRadio	none	
 mod:PZButter_VisualSoundsKA	mod			mod optimization	GAP:override patch merged 2026-12-10, no run row yet	VisualSoundsKA,PZButter_VisualSoundsKA	Sandbox/pzb-test-PZButter_VisualSoundsKA	none	
 clientLuaUnlisted	fix	clientLuaUnlisted=true		fix / guard (no perf intent)	S6	bare	Sandbox/pzb-test-bare	clientLuaUnlisted	C-267: multiplayer client only; single player must stay inert (MP rig check owed)	fixes
+hostMemGovernor	perf	hostMemGovernor=true		memory / swap prevention	GAP:needs unattended live run under memory pressure	bare	Sandbox/pzb-test-bare	none		memory
+directBufFast	perf	directBufFast=true		boot / load / asset pipeline	GAP:needs unattended live A/B run	bare	Sandbox/pzb-test-bare	none		parsers
+fileQueueFast	perf	fileQueueFast=true		boot / load / asset pipeline	GAP:needs unattended live A/B run	bare	Sandbox/pzb-test-bare	none		loadparallel
+asyncChunkSave	perf	asyncChunkSave=true		chunk streaming / driving	GAP:needs unattended driving A/B run	bare	Sandbox/pzb-test-bare	none		streaming
+chunkPreRead	perf	chunkPreRead=true		chunk streaming / driving	GAP:needs unattended driving A/B run	bare	Sandbox/pzb-test-bare	none		streaming
+drivingJoinFast	perf	drivingJoinFast=true		chunk streaming / driving	GAP:needs unattended driving A/B run	bare	Sandbox/pzb-test-bare	none		streaming
+bootSnapshot	perf	bootSnapshot=true		boot / load / asset pipeline	GAP:needs unattended warm boot A/B run	bare	Sandbox/pzb-test-bare	none		loadcache
+wovenSkipRedone	perf	wovenSkipRedone=true		boot / load / asset pipeline	GAP:needs unattended wovenJar warm boot A/B run	bare	Sandbox/pzb-test-bare	none		launch
+modMegapack	perf	modMegapack=true		boot / load / asset pipeline	GAP:needs unattended warm boot A/B run	bare	Sandbox/pzb-test-bare	none		loadcache
+mipTailStreaming	perf	mipTailStreaming=true		memory / GPU streaming	GAP:needs unattended live run under VRAM/RAM load	bare	Sandbox/pzb-test-bare	none		gpu
+ghostChunk	perf	ghostChunk=true		chunk streaming / driving	GAP:needs unattended high-speed driving A/B run	bare	Sandbox/pzb-test-bare	none		streaming
+kinematicCoast	perf	kinematicCoast=true		entity update / distant zombies	GAP:needs unattended horde scene A/B run	bare	Sandbox/pzb-test-bare	none		entity
+zeroAllocArena	perf	zeroAllocArena=true		memory / GC reduction	GAP:needs unattended live GC telemetry run	bare	Sandbox/pzb-test-bare	none		memory
+bindlessMdi	perf	bindlessMdi=true		GPU draw batching	GAP:needs unattended live run on ARB_bindless_texture GPU	bare	Sandbox/pzb-test-bare	none		gpu

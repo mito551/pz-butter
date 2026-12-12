@@ -40,6 +40,11 @@ public final class FrameClock {
         if (on && Settings.frameLog) openLog(Dirs.out("frames.out"));
     }
 
+    /** C-285: only pay getCurrentThreadCpuTime (a Wine server IPC call under Proton) when a consumer actually reads cpuMs. */
+    private static boolean wantCpu() {
+        return CPU && (log != null || Telemetry.guard.on || Telemetry.jfr);
+    }
+
     public static void enter() {
         if (Cores.guard.on) try { Cores.pinOnce(); } catch (Throwable t) { Cores.guard.fail(t); }
         if (!on) return;
@@ -52,7 +57,7 @@ public final class FrameClock {
             frameStartNs = startNs = System.nanoTime();
             FrameBudget.frameStart(startNs);
             if (havePrev) intervalEnded(startNs);
-            if (CPU) startCpu = MX.getCurrentThreadCpuTime();
+            startCpu = wantCpu() ? MX.getCurrentThreadCpuTime() : -1L;
         } catch (Throwable t) { guard.fail(t); }
     }
 
@@ -62,7 +67,7 @@ public final class FrameClock {
             if (!armed || Thread.currentThread() != mainThread) return;
             armed = false;
             long step = System.nanoTime() - startNs;
-            long cpu = CPU ? MX.getCurrentThreadCpuTime() - startCpu : step;
+            long cpu = startCpu >= 0 ? MX.getCurrentThreadCpuTime() - startCpu : step;
             long interval = havePrev ? startNs - prevStartNs : 0;
             prevStartNs = startNs;
             havePrev = true;
@@ -84,6 +89,12 @@ public final class FrameClock {
                 s.begin(now).num(frameNo).ms(intervalNs).ms(stepNs).ms(cpuNs).end(now);
             }
             GpuTimer.tickOverTarget();
+            HostMemGovernor.tick(frameStartNs);
+            ChunkPreRead.tick(frameStartNs);
+            DrivingJoinFast.flushPendingWake();
+            GhostChunk.drainHydration();
+            ZeroAllocArena.frameEnd();
+            if (frameNo == 120) ModMegapack.scheduleBackgroundBuild();
         } catch (Throwable t) { guard.fail(t); }
         try {   // telemetry has its own guard: its faults must not switch the frame clock off
             FrameWindow.add(intervalNs);

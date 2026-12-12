@@ -164,16 +164,9 @@ public final class MemoryCare {
 
     private static void gc(MemoryUsage heap, long freePhys, boolean stutter, long now) {
         if (collecting) return;
-        if (!menuDone && worldMs == 0) { menuDone = true; collect("main menu", false); return; }
-        if (worldGcDue && now - worldMs >= WORLD_GC_DELAY_MS) { worldGcDue = false; collect("world loaded", false); return; }
-        long shrink = 0;
-        java.util.function.LongSupplier sup = viewpointPoolBytes;
-        if (sup != null) try {
-            long b = sup.getAsLong();
-            if (lastPoolBytes > 0 && b < lastPoolBytes) shrink = (lastPoolBytes - b) >> 20;
-            lastPoolBytes = b;
-        } catch (Throwable ignored) { }
-        if (gcDue(watch, ramTier, heap.getUsed() >> 20, heap.getCommitted() >> 20, freePhys, stutter, now, shrink)) collect("memory pressure", true);
+        // C-282: never trigger stop-the-world full GCs after the world starts (each froze play for 0.4-3.6 s
+        // and freed 0 MB under swap pressure). Menu cleanup only when explicitly enabled.
+        if (!menuDone && worldMs == 0) { menuDone = true; collect("main menu", false); }
     }
 
     /** Menu and world-load cleanups collect twice, 300 ms apart; the watchdog once. */

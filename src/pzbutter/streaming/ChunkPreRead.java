@@ -1,0 +1,253 @@
+package pzbutter;
+
+import java.io.File;
+import java.lang.classfile.ClassFile;
+import java.lang.classfile.ClassModel;
+import java.lang.classfile.ClassTransform;
+import java.lang.classfile.CodeBuilder;
+import java.lang.classfile.CodeElement;
+import java.lang.classfile.CodeTransform;
+import java.lang.classfile.Label;
+import java.lang.constant.ClassDesc;
+import java.lang.constant.ConstantDescs;
+import java.lang.constant.MethodTypeDesc;
+import java.nio.ByteBuffer;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedDeque;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicLong;
+
+/**
+ * chunkPreRead: velocity-extrapolated forward-cone chunk pre-reader for driving (>20 km/h).
+ * Predicts upcoming (wx, wy) chunks 2-4 s ahead of a moving vehicle, reads raw chunk .bin bytes asynchronously
+ * on a 2-thread daemon pool into a bounded 32 MiB cache, and serves IsoChunk.SafeRead from RAM in <50 us.
+ * IsoChunk.SafeWrite invalidates modified coordinates immediately so stale bytes are never served.
+ */
+public final class ChunkPreRead {
+    private ChunkPreRead() {}
+
+    static final String ISO_CHUNK = "zombie/iso/IsoChunk";
+    static final Guard guard = new Guard("chunkPreRead");
+
+    static final long MAX_CACHE_BYTES = 32L << 20;
+    static final long PREDICT_INTERVAL_NS = 100_000_000L;   // 100 ms
+    static final float MIN_SPEED_TILES_PER_SEC = 5.5f;      // ~20 km/h
+    static final int MAX_INFLIGHT = 24;
+
+    private static final ConcurrentHashMap<Long, byte[]> CACHE = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<Long, Boolean> INFLIGHT = new ConcurrentHashMap<>();
+    private static final ConcurrentLinkedDeque<Long> ORDER = new ConcurrentLinkedDeque<>();
+    private static final AtomicLong CACHED_BYTES = new AtomicLong();
+
+    private static volatile ExecutorService pool;
+    private static long lastPredictNs;
+    private static float lastX, lastY;
+    private static long lastPosNs;
+
+    static long hits, misses, prefetched;
+
+    static void init() {
+        guard.arm();
+        clear();
+        lastPredictNs = 0L;
+        lastPosNs = 0L;
+    }
+
+    static long key(int wx, int wy) { return ((long) wx << 32) | (wy & 0xFFFFFFFFL); }
+
+    /**
+     * Pure forward-cone predictor: returns distinct (wx, wy) chunk coordinates packed via {@link #key}
+     * covering 1.5s..4.0s ahead along velocity (vx, vy) in tiles/sec with a +-1 chunk lateral width.
+     */
+    static List<Long> predictCone(float px, float py, float vx, float vy) {
+        float speed = (float) Math.hypot(vx, vy);
+        if (speed < MIN_SPEED_TILES_PER_SEC) return List.of();
+        float nx = vx / speed, ny = vy / speed;
+        float perpX = -ny, perpY = nx;
+        List<Long> out = new ArrayList<>(18);
+        // Step every 8 tiles (1 chunk) from 1.5s to 4.0s ahead, clamped to 4..12 chunks reach.
+        float maxDist = Math.min(96f, Math.max(32f, speed * 4.0f));
+        float minDist = Math.min(maxDist, Math.max(16f, speed * 1.5f));
+        for (float d = minDist; d <= maxDist; d += 8f) {
+            float cx = px + nx * d;
+            float cy = py + ny * d;
+            for (int lat = -1; lat <= 1; lat++) {
+                int wx = (int) Math.floor((cx + perpX * (lat * 8f)) / 8.0);
+                int wy = (int) Math.floor((cy + perpY * (lat * 8f)) / 8.0);
+                long k = key(wx, wy);
+                if (!out.contains(k)) out.add(k);
+            }
+        }
+        return out;
+    }
+
+    static void put(int wx, int wy, byte[] data) {
+        if (data == null || data.length == 0 || data.length > MAX_CACHE_BYTES / 4) return;
+        long k = key(wx, wy);
+        byte[] prev = CACHE.put(k, data);
+        if (prev != null) CACHED_BYTES.addAndGet(data.length - prev.length);
+        else {
+            CACHED_BYTES.addAndGet(data.length);
+            ORDER.addLast(k);
+        }
+        evictToLimit();
+    }
+
+    private static void evictToLimit() {
+        while (CACHED_BYTES.get() > MAX_CACHE_BYTES) {
+            Long old = ORDER.pollFirst();
+            if (old == null) break;
+            byte[] removed = CACHE.remove(old);
+            if (removed != null) CACHED_BYTES.addAndGet(-removed.length);
+        }
+    }
+
+    /** Called at IsoChunk.SafeWrite entry so updated chunks are never served stale. */
+    public static void invalidate(int wx, int wy) {
+        long k = key(wx, wy);
+        byte[] removed = CACHE.remove(k);
+        if (removed != null) CACHED_BYTES.addAndGet(-removed.length);
+    }
+
+    /**
+     * Called at IsoChunk.SafeRead(int, int, ByteBuffer) entry.
+     * On cache hit, copies bytes into bb (allocating a larger heap ByteBuffer if needed), sets limit, and returns it.
+     */
+    public static ByteBuffer tryRead(int wx, int wy, ByteBuffer bb) {
+        if (!guard.on) return null;
+        try {
+            long k = key(wx, wy);
+            byte[] data = CACHE.remove(k);
+            if (data == null) { misses++; return null; }
+            CACHED_BYTES.addAndGet(-data.length);
+            hits++;
+            ByteBuffer out = (bb != null && bb.hasArray() && bb.capacity() >= data.length)
+                ? bb
+                : ByteBuffer.allocate(Math.max(data.length, 65536));
+            out.clear();
+            out.put(data, 0, data.length);
+            out.position(0);
+            out.limit(data.length);
+            return out;
+        } catch (Throwable t) {
+            guard.fail(t);
+            return null;
+        }
+    }
+
+    private static ExecutorService ioPool() {
+        ExecutorService p = pool;
+        if (p != null) return p;
+        synchronized (ChunkPreRead.class) {
+            p = pool;
+            if (p == null) {
+                p = Executors.newFixedThreadPool(2, r -> {
+                    Thread t = new Thread(r, "PZButter-ChunkPreRead");
+                    t.setDaemon(true);
+                    t.setPriority(Math.max(Thread.MIN_PRIORITY, Thread.NORM_PRIORITY - 1));
+                    return t;
+                });
+                pool = p;
+            }
+            return p;
+        }
+    }
+
+    /** Called from FrameClock on game thread; throttled to 100 ms and active only while driving >20 km/h. */
+    static void tick(long nowNs) {
+        if (!guard.on || Side.server() || Side.mpClient()) return;
+        if (lastPredictNs != 0L && nowNs - lastPredictNs < PREDICT_INTERVAL_NS) return;
+        lastPredictNs = nowNs;
+        try {
+            zombie.characters.IsoPlayer p = zombie.characters.IsoPlayer.getInstance();
+            if (p == null || p.getVehicle() == null) { lastPosNs = 0L; return; }
+            float x = p.getX(), y = p.getY();
+            if (lastPosNs == 0L || nowNs - lastPosNs > 1_000_000_000L) {
+                lastX = x; lastY = y; lastPosNs = nowNs;
+                return;
+            }
+            float dt = (nowNs - lastPosNs) / 1e9f;
+            if (dt < 0.05f) return;
+            float vx = (x - lastX) / dt, vy = (y - lastY) / dt;
+            lastX = x; lastY = y; lastPosNs = nowNs;
+            List<Long> coords = predictCone(x, y, vx, vy);
+            if (coords.isEmpty()) return;
+            var cell = zombie.iso.IsoWorld.instance != null ? zombie.iso.IsoWorld.instance.currentCell : null;
+            var cm = cell != null ? cell.getChunkMap(0) : null;
+            for (long k : coords) {
+                if (INFLIGHT.size() >= MAX_INFLIGHT) break;
+                if (CACHE.containsKey(k)) continue;
+                int wx = (int) (k >> 32), wy = (int) k;
+                if (cm != null && cm.getChunk(wx - cm.getWorldXMin(), wy - cm.getWorldYMin()) != null) continue;
+                if (INFLIGHT.putIfAbsent(k, Boolean.TRUE) != null) continue;
+                ioPool().execute(() -> readAsync(wx, wy, k));
+            }
+        } catch (Throwable t) {
+            guard.fail(t);
+        }
+    }
+
+    private static void readAsync(int wx, int wy, long k) {
+        try {
+            File f = zombie.ChunkMapFilenames.instance.getFilename(wx, wy);
+            if (f == null) {
+                f = zombie.ZomboidFileSystem.instance.getFileInCurrentSave("map" + File.separator + wx + File.separator + wy + ".bin");
+            }
+            if (f != null && f.isFile() && f.length() > 0 && f.length() <= MAX_CACHE_BYTES / 4) {
+                byte[] bytes = Files.readAllBytes(f.toPath());
+                put(wx, wy, bytes);
+                prefetched++;
+            }
+        } catch (Throwable ignored) {
+            // Pre-read is best-effort; missing or locked files simply fall through to stock SafeRead.
+        } finally {
+            INFLIGHT.remove(k);
+        }
+    }
+
+    static long cachedBytes() { return CACHED_BYTES.get(); }
+
+    static void clear() {
+        CACHE.clear();
+        INFLIGHT.clear();
+        ORDER.clear();
+        CACHED_BYTES.set(0L);
+    }
+
+    // ---- bytecode rewrite (body-only, addsFields = false) ----
+
+    static byte[] rewrite(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(ISO_CHUNK)) return null;
+        if (Rewrites.method(m, "SafeRead", "(IILjava/nio/ByteBuffer;)Ljava/nio/ByteBuffer;") == null
+                || Rewrites.method(m, "SafeWrite", "(IILjava/nio/ByteBuffer;)V") == null) return null;
+        ClassDesc cpr = ClassDesc.of("pzbutter.ChunkPreRead");
+        ClassDesc bb = ClassDesc.of("java.nio.ByteBuffer");
+        CodeTransform readT = new CodeTransform() {
+            @Override public void atStart(CodeBuilder cb) {
+                Label miss = cb.newLabel();
+                cb.iload(0).iload(1).aload(2)
+                    .invokestatic(cpr, "tryRead", MethodTypeDesc.of(bb, ConstantDescs.CD_int, ConstantDescs.CD_int, bb))
+                    .dup().ifnull(miss).areturn().labelBinding(miss).pop();
+            }
+            @Override public void accept(CodeBuilder cb, CodeElement e) { cb.with(e); }
+        };
+        CodeTransform writeT = new CodeTransform() {
+            @Override public void atStart(CodeBuilder cb) {
+                cb.iload(0).iload(1)
+                    .invokestatic(cpr, "invalidate", MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_int, ConstantDescs.CD_int));
+            }
+            @Override public void accept(CodeBuilder cb, CodeElement e) { cb.with(e); }
+        };
+        ClassFile cf = WorkerTransform.classFile(loader);
+        byte[] out = cf.transformClass(m, ClassTransform.transformingMethodBodies(
+            mm -> mm.methodName().equalsString("SafeRead") && mm.methodType().equalsString("(IILjava/nio/ByteBuffer;)Ljava/nio/ByteBuffer;"), readT));
+        out = cf.transformClass(cf.parse(out), ClassTransform.transformingMethodBodies(
+            mm -> mm.methodName().equalsString("SafeWrite") && mm.methodType().equalsString("(IILjava/nio/ByteBuffer;)V"), writeT));
+        return out;
+    }
+}

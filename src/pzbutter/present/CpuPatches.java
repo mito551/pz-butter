@@ -31,6 +31,14 @@ public final class CpuPatches {
 
     public static java.util.function.BooleanSupplier PAUSED = () -> zombie.GameTime.isGamePaused();
     public static java.util.function.BooleanSupplier ACTIVE = () -> org.lwjglx.opengl.Display.isActive();
+    /** True during boot or world loading: lowerCpuMode must never sleep 32 ms/step while pumping boot assets. */
+    public static java.util.function.BooleanSupplier LOADING = () -> {
+        try {
+            var states = zombie.GameWindow.states;
+            if (states == null || states.current == null) return true;
+            return !(states.current instanceof zombie.gameStates.MainScreenState || states.current instanceof zombie.gameStates.IngameState);
+        } catch (Throwable t) { return false; }
+    };
     public static java.util.function.IntSupplier FPS = () -> zombie.core.PerformanceSettings.getLockFPS();
     public static java.util.function.LongConsumer SLEEP = ms -> {
         try {
@@ -46,10 +54,11 @@ public final class CpuPatches {
         return thread == MAIN ? MAIN_DEEP_MS : thread == LIGHT ? LIGHT_DEEP_MS : RENDER_DEEP_MS;
     }
 
-    /** ms to sleep after one pass; 0 = stock (never). Modes 1/2 never sleep in an active unpaused window. */
+    /** ms to sleep after one pass; 0 = stock (never). Modes 1/2 never sleep in an active unpaused window or while booting/loading. */
     public static long sleepMs(int thread, long spentMs) {
         int m = mode();
         if (m <= 0 || m == 4) return 0;
+        if (LOADING.getAsBoolean()) return 0;
         boolean paused = PAUSED.getAsBoolean();
         boolean active = ACTIVE.getAsBoolean();
         if (!active) {

@@ -78,19 +78,50 @@ public final class BootDirs {
         TreeMap<String, CompletableFuture<Table>> idx = new TreeMap<>();
         ExecutorService ex = Threads.daemonPool(threads, "PZButter bootDirs", Thread.MIN_PRIORITY);
         answers.set(0); verified.set(0); differ.set(0);
-        CompletableFuture<Map<String, Table>> listed = null;
-        if (WineList.guard.on && Wine.detected()) {
-            List<String> paths = new ArrayList<>();
-            for (File r : rootDirs) { String p = abs(r); if (p != null) paths.add(p); }
-            listed = CompletableFuture.supplyAsync(() -> WineList.list(paths), ex);
-        }
+        Map<String, BootSnapshot.SavedRoot> saved = BootSnapshot.guard.on ? BootSnapshot.load(BootSnapshot.defaultPath()) : Map.of();
+        Map<String, BootSnapshot.SavedRoot> toSave = BootSnapshot.guard.on ? new java.util.concurrent.ConcurrentHashMap<>() : null;
+        int snapHits = 0;
+        boolean anyWalked = false;
+        List<String[]> misses = new ArrayList<>();   // {path, key, snapshot fingerprint or null}
         for (File r : rootDirs) {
             String p = abs(r);
             if (p == null) continue;
             String k = key(p);
             if (idx.containsKey(k)) continue;
-            idx.put(k, listed == null ? CompletableFuture.supplyAsync(() -> walk(p, k), ex)
-                : listed.thenApplyAsync(m -> { Table t = m == null ? null : m.get(k); return t != null ? t : walk(p, k); }, ex));
+            String fp = null;
+            if (BootSnapshot.guard.on) {
+                fp = BootSnapshot.fingerprint(Path.of(p), BootSnapshot.workshopAcfPath);
+                BootSnapshot.SavedRoot hit = fp != null ? saved.get(k) : null;
+                if (hit != null && fp.equals(hit.fingerprint()) && !hit.table().tainted) {
+                    idx.put(k, CompletableFuture.completedFuture(hit.table()));
+                    toSave.put(k, hit);
+                    snapHits++;
+                    continue;
+                }
+                anyWalked = true;
+            }
+            idx.put(k, null);   // keeps list order and the duplicate check; filled below
+            misses.add(new String[] {p, k, fp});
+        }
+        CompletableFuture<Map<String, Table>> listed = null;
+        if (WineList.guard.on && Wine.detected() && !misses.isEmpty()) {   // C-291: only the roots the snapshot did not answer
+            List<String> paths = new ArrayList<>();
+            for (String[] m : misses) paths.add(m[0]);
+            listed = CompletableFuture.supplyAsync(() -> WineList.list(paths), ex);
+        }
+        for (String[] m : misses) {
+            String p = m[0], k = m[1], fp = m[2];
+            CompletableFuture<Table> f = listed == null ? CompletableFuture.supplyAsync(() -> walk(p, k), ex)
+                : listed.thenApplyAsync(l -> { Table t = l == null ? null : l.get(k); return t != null ? t : walk(p, k); }, ex);
+            if (toSave != null && fp != null) f = f.thenApply(t -> { if (!t.tainted) toSave.put(k, new BootSnapshot.SavedRoot(k, fp, t)); return t; });
+            idx.put(k, f);
+        }
+        if (BootSnapshot.guard.on && anyWalked && !idx.isEmpty()) {
+            Path snapFile = BootSnapshot.defaultPath();
+            CompletableFuture.allOf(idx.values().toArray(new CompletableFuture<?>[0]))
+                .thenRunAsync(() -> BootSnapshot.save(snapFile, toSave), ex);
+        } else if (snapHits > 0) {
+            Log.say("bootSnapshot: restored " + snapHits + " mod root(s) without walking disk");
         }
         synchronized (BootDirs.class) { pool = ex; roots = idx; }
     }
@@ -101,6 +132,7 @@ public final class BootDirs {
         synchronized (BootDirs.class) { ex = pool; pool = null; roots = null; }
         if (ex != null) ex.shutdownNow();
         if (why != null && (ex != null || answers.get() > 0)) {
+            if (differ.get() > 0 && BootSnapshot.guard.on) BootSnapshot.invalidate();
             try { Log.say("bootDirCache: " + answers.get() + " answers, " + verified.get() + " verified, " + differ.get() + " differ (" + why + ")"); } catch (Throwable ignored) {}
             answers.set(0); verified.set(0); differ.set(0);   // a second end has nothing to report
         }

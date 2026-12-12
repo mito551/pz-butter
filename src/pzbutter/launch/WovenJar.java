@@ -53,6 +53,8 @@ public final class WovenJar {
     private static volatile Set<String> early = Set.of();
     /** Serving: served classes that a patch outside the jar still has to be woven into. */
     private static final Set<String> rewoven = ConcurrentHashMap.newKeySet();
+    /** Serving: true when FastTransform.applied was restored from woven.txt so wrap() can skip redoing FastTransform on originals. */
+    static volatile boolean skipFastRedone;
     /** Serving: what running our transformers on the originals costs, which a finished version would not pay. Summed over threads. */
     static final java.util.concurrent.atomic.AtomicLong redone = new java.util.concurrent.atomic.AtomicLong(), redoNs = new java.util.concurrent.atomic.AtomicLong();
     /** Serving: the game's own bytes of a class, or null. */
@@ -73,6 +75,7 @@ public final class WovenJar {
         patchJars.clear();
         redone.set(0);
         redoNs.set(0);
+        skipFastRedone = false;
     }
 
     /** True when the class path's first entry is the saved jar. */
@@ -159,10 +162,13 @@ public final class WovenJar {
                 savedPatches = patches;
                 recapture = stale;
                 if (!stale.isEmpty()) handBack(stale, originals, install);
+                skipFastRedone = !m.applied().isEmpty() && Settings.flag("wovenSkipRedone");
+                if (skipFastRedone) for (String id : m.applied()) if (!stale.contains(clsOf(id))) FastTransform.applied.add(id);   // the stale classes run FastTransform for real (not served)
                 Files.writeString(serving, "");
                 mode = Mode.SERVE;
                 Log.say("wovenJar: serving " + served.size() + " classes, leaving out " + savedPatches.size() + " patch classes"
-                    + (stale.isEmpty() ? "" : "; " + stale.size() + " start normally (their mod changed) and are saved again at the first frame"));
+                    + (stale.isEmpty() ? "" : "; " + stale.size() + " start normally (their mod changed) and are saved again at the first frame")
+                    + (skipFastRedone ? " (skipping FastTransform redo for " + m.applied().size() + " applied rewrites)" : ""));
                 return;
             }
             boolean broken = stillMatches(failed), good = !broken && usableJar(dir) != null;
@@ -306,6 +312,7 @@ public final class WovenJar {
             @Override public byte[] transform(Module module, ClassLoader loader, String name, Class<?> redefining, ProtectionDomain pd, byte[] bytes)
                     throws java.lang.instrument.IllegalClassFormatException {
                 if (mode == Mode.SERVE && name != null && served.contains(name)) {
+                    if (skipFastRedone && inner instanceof FastTransform) return null;
                     if (!armsOn.test(name)) return null;
                     long t0 = System.nanoTime();
                     byte[] original = originals.apply(name);
@@ -450,9 +457,13 @@ public final class WovenJar {
      * class the ones it depends on (its own jar, and the jar of every patch class aimed at it). targets: patch class to its target.
      */
     record Manifest(Set<String> classes, Set<String> patches, Map<Path, String> inputs, Map<Path, String> settings, Path game,
-        Map<Path, String> mods, String runtime, Map<String, String> keys, Map<Path, String> modJars, Map<String, Set<Path>> deps, Map<String, String> targets) {
+        Map<Path, String> mods, String runtime, Map<String, String> keys, Map<Path, String> modJars, Map<String, Set<Path>> deps, Map<String, String> targets,
+        Set<String> applied) {
+        Manifest(Set<String> classes, Set<String> patches, Map<Path, String> inputs, Map<Path, String> settings, Path game, Map<Path, String> mods, String runtime, Map<String, String> keys) {
+            this(classes, patches, inputs, settings, game, mods, runtime, keys, Map.of(), Map.of(), Map.of(), Set.of());
+        }
         Manifest(Set<String> classes, Set<String> patches, Map<Path, String> inputs, Map<Path, String> settings, Path game, Map<Path, String> mods, String runtime) {
-            this(classes, patches, inputs, settings, game, mods, runtime, Map.of(), Map.of(), Map.of(), Map.of());
+            this(classes, patches, inputs, settings, game, mods, runtime, Map.of());
         }
     }
 
@@ -468,14 +479,19 @@ public final class WovenJar {
     /** keys: the settings the classes depend on with their answers; when given, they replace the whole-file settings hash (C-280: an option no class depends on costs no dump launch). */
     static void write(Path jarFile, Path listFile, Map<String, byte[]> classes, java.util.Collection<String> patches, List<Path> inputs, Path settings,
             Path game, Path zbConfig, Map<String, String> keys) throws Exception {
+        write(jarFile, listFile, classes, patches, inputs, settings, game, zbConfig, keys, Set.of());
+    }
+
+    static void write(Path jarFile, Path listFile, Map<String, byte[]> classes, java.util.Collection<String> patches, List<Path> inputs, Path settings,
+            Path game, Path zbConfig, Map<String, String> keys, Set<String> applied) throws Exception {
         var targets = new java.util.LinkedHashMap<String, String>();
         for (String p : patches) targets.put(p, null);
-        write(jarFile, listFile, classes, targets, inputs, settings, game, zbConfig, keys, Map.of());
+        write(jarFile, listFile, classes, targets, inputs, settings, game, zbConfig, keys, Map.of(), applied);
     }
 
     /** patches: each patch class with its target (null: not known). deps: per class, the mod jars it depends on (C-292). */
     static void write(Path jarFile, Path listFile, Map<String, byte[]> classes, Map<String, String> patches, List<Path> inputs, Path settings,
-            Path game, Path zbConfig, Map<String, String> keys, Map<String, Set<Path>> deps) throws Exception {
+            Path game, Path zbConfig, Map<String, String> keys, Map<String, Set<Path>> deps, Set<String> applied) throws Exception {
         Files.createDirectories(jarFile.getParent());
         Files.deleteIfExists(listFile);   // no list, no use: written last
         Path part = jarFile.resolveSibling(jarFile.getFileName() + ".part");
@@ -504,12 +520,14 @@ public final class WovenJar {
             lines.add("class\t" + c + (ids.length() == 0 ? "" : "\t" + ids));
         }
         patches.forEach((p, t) -> lines.add("patch\t" + p + (t == null ? "" : "\t" + t)));
+        for (String x : new java.util.TreeSet<>(applied)) lines.add("applied\t" + x);
         Files.write(listFile, lines, StandardCharsets.UTF_8);
     }
 
     static Manifest read(Path listFile) throws IOException {
         var classes = new java.util.HashSet<String>();
         var patches = new java.util.HashSet<String>();
+        var applied = new java.util.HashSet<String>();
         var inputs = new java.util.LinkedHashMap<Path, String>();
         var settings = new java.util.LinkedHashMap<Path, String>();
         var mods = new java.util.LinkedHashMap<Path, String>();
@@ -539,11 +557,12 @@ public final class WovenJar {
                     }
                 }
                 case "patch" -> { patches.add(f[1]); if (f.length > 2) targets.put(f[1], f[2]); }
+                case "applied" -> applied.add(f[1]);
                 default -> throw new IOException("unknown line: " + line);
             }
         }
         if (game == null || runtime == null || classes.isEmpty()) throw new IOException("incomplete list");
-        return new Manifest(classes, patches, inputs, settings, game, mods, runtime, keys, modJars, deps, targets);
+        return new Manifest(classes, patches, inputs, settings, game, mods, runtime, keys, modJars, deps, targets, applied);
     }
 
     /** Why the jar no longer matches what it was made from, or null. */
@@ -733,7 +752,7 @@ public final class WovenJar {
         var global = globalJars();
         synchronized (patchJars) { for (Path p : patchJars) if (!global.contains(p.toAbsolutePath())) inputs.remove(p); }   // patches on unsaved classes weave at every start anyway
         write(jar, list, got, patches, new ArrayList<>(inputs), Settings.file() == null ? null : Settings.file().toPath(), game,
-            Files.isRegularFile(zbConfig) ? zbConfig : null, Settings.readValues(), deps);
+            Files.isRegularFile(zbConfig) ? zbConfig : null, Settings.readValues(), deps, FastTransform.applied);
         Settings.track(false);
         Log.say("wovenJar: saved " + got.size() + " of " + plan.classes().size() + " classes and " + patches.size() + " patch classes to " + jar
             + " in " + (System.nanoTime() - t0) / 1_000_000 + " ms");
@@ -826,12 +845,22 @@ public final class WovenJar {
         Path nextJar = jar.resolveSibling(name);
         write(nextJar, jar.resolveSibling(listName(name)), classes, targets, new ArrayList<>(m.inputs().keySet()),
             m.settings().isEmpty() ? null : m.settings().keySet().iterator().next(), m.game(),
-            m.mods().isEmpty() ? null : m.mods().keySet().iterator().next(), m.keys(), deps);
+            m.mods().isEmpty() ? null : m.mods().keySet().iterator().next(), m.keys(), deps, writeApplied(m));
         Files.deleteIfExists(list);
         return nextJar;
     }
 
-    /** Serving: how many classes really came from the jar, and whether any of them now calls more hooks than the jar's copy. */
+    /** The rewrites that applied, for the next list: the running list's, plus this launch's on the classes saved again. */
+    private static Set<String> writeApplied(Manifest m) {
+        var out = new java.util.TreeSet<String>();
+        for (String id : m.applied()) if (!recapture.contains(clsOf(id))) out.add(id);
+        for (String id : FastTransform.applied) if (recapture.contains(clsOf(id))) out.add(id);
+        return out;
+    }
+
+    private static String clsOf(String appliedId) { return appliedId.substring(appliedId.indexOf('|') + 1).replace('.', '/'); }
+
+        /** Serving: how many classes really came from the jar, and whether any of them now calls more hooks than the jar's copy. */
     private static void verify(Instrumentation inst) throws Exception {
         var owners = new java.util.HashSet<String>();
         for (String p : savedPatches) owners.add(p.replace('.', '/'));

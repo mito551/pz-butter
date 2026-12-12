@@ -277,9 +277,9 @@ final class ChunkTest {
     static void plan6aKeysDefaults() {
         Settings.load(SelfTest.write("enabled=true\n"));
         for (String k : new String[] {"treesInChunkTexture", "edgeTestFast", "translucentTilesInChunkTexture", "bloodFadeFix",
-                                      "bakeScheduler", "bakeBudgetAdaptive", "occlusionGrantedOnly"})
+                                      "bakeBudgetAdaptive", "occlusionGrantedOnly"})
             assert !Settings.flag(k) : k;
-        for (String k : new String[] {"driveTreeCutaway", "glassTilesPerFrame", "translucentLightsPerFrame"})
+        for (String k : new String[] {"bakeScheduler", "driveTreeCutaway", "glassTilesPerFrame", "translucentLightsPerFrame"})
             assert Settings.flag(k) : k;
         for (String k : new String[] {"treeBakeMaxChunksPerSec", "bakeMipLevels"})
             assert Settings.num(k) == 0 : k;

@@ -55,7 +55,7 @@ final class WovenJarTest {
         Path a = t.file("a.jar", "A1"), b = t.file("b.jar", "B1");
         WovenJar.write(t.jar, t.list, Map.of("zombie/A", new byte[] {9}, "zombie/B", new byte[] {8}, "zombie/C", new byte[] {6}),
             Map.of("x.PA", "zombie/A", "x.PB", "zombie/B", "x.PC", "zombie/C"), List.of(t.game), null, t.game, null, Map.of(),
-            Map.of("zombie/A", Set.of(a), "zombie/B", Set.of(b), "zombie/C", Set.of(b)));
+            Map.of("zombie/A", Set.of(a), "zombie/B", Set.of(b), "zombie/C", Set.of(b)), Set.of("r1|zombie/A", "r1|zombie/B"));
         return new Path[] {a, b};
     }
 
@@ -126,6 +126,7 @@ final class WovenJarTest {
             check(next.equals(WovenJar.usableJar(t.dir)), "the launcher takes the new one: " + WovenJar.usableJar(t.dir));
             var m = WovenJar.read(t.dir.resolve("woven-2.txt"));
             check(m.deps().get("zombie/A").equals(Set.of(ab[0])) && m.deps().get("zombie/B").equals(Set.of(ab[1])) && m.targets().size() == 3, "keys carried: " + m.deps());
+            check(m.applied().equals(Set.of("r1|zombie/B")), "a served class keeps its applied rewrites, a class saved again takes this launch's: " + m.applied());
             WovenJar.reset();
             t.installed.clear();
             WovenJar.start(t.dir, next + ":" + t.game, ":", true, Set.of(), t.installed::add);
