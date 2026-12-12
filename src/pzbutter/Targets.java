@@ -130,6 +130,29 @@ public final class Targets {
     @Guarded("guard")
     public static void onLoadMods() {
         recompute();
+        loadOwnLuaOnClient();
+    }
+
+    private static volatile long ownLuaAt;
+
+    /**
+     * C-267 (VPMC 7): a multiplayer client loads only the mods its server lists, so a server without PZ Butter would leave out
+     * every file of its Lua (options page, mod patches, dev scene). Load our folder last, after the mods it patches.
+     * ponytail: loadMods(String) calls loadMods(List) and both exits come here, so a second call within 3 s is the same load.
+     */
+    static void loadOwnLuaOnClient() {
+        try {
+            if (!zombie.network.GameClient.client || !Settings.flag("clientLuaUnlisted")) return;
+            long now = System.currentTimeMillis();
+            if (now - ownLuaAt < 3000) return;
+            ownLuaAt = now;
+            var fs = zombie.ZomboidFileSystem.instance;
+            if (fs.getModIDs().contains("PZButter")) return;
+            fs.loadMod("PZButter");
+            Log.say("clientLuaUnlisted: this server does not list PZ Butter, its Lua is loaded for this client");
+        } catch (Throwable t) {
+            Log.say("clientLuaUnlisted failed: " + t);
+        }
     }
 
     static void resetForTest() {

@@ -218,6 +218,7 @@ worldSoundFast SOUND SPEEDUP unit=sound role=part
 soundZoneCache SOUND SPEEDUP unit=sound role=part
 electricityLevelRange SOUND SPEEDUP unit=fixes role=fix
 fliesToggleFix SOUND SPEEDUP unit=fixes role=fix
+clientLuaUnlisted SERVER SPEEDUP unit=fixes role=fix
 fmodNullHandleFix SOUND SPEEDUP unit=sound role=part
 corpseFliesCap SOUND TRADEOFF unit=sound role=option
 audioLimiter SOUND TRADEOFF unit=sound role=option
@@ -861,6 +862,7 @@ vehicleZoneKey SERVER SPEEDUP
         r.key("soundZoneCache", FLAG, "false", CLIENT, false, "soundZoneCache: ambient zone sound levels are reused while you stay on one square, so the zone lookup costs less each frame.");
         r.key("electricityLevelRange", FLAG, "false", CLIENT, false, "electricityLevelRange: the power check scans only the height range of loaded chunks, so the same result comes back with less work.");
         r.key("fliesToggleFix", FLAG, "false", CLIENT, false, "fliesToggleFix: moving between chunks next to an unchanged corpse pile no longer redraws that chunk, which removes a hitch.");
+        r.key("clientLuaUnlisted", FLAG, "false", CLIENT, false, "clientLuaUnlisted: on a multiplayer server whose mod list does not include PZ Butter, the game would leave out all of PZ Butter's Lua (options page, mod patches); this loads its folder for the client anyway, after the mods it patches.");
         r.key("fmodNullHandleFix", FLAG, "false", CLIENT, false, "fmodNullHandleFix: when FMOD is out of event slots, the emitter sound is dropped instead of crashing the game.");
         r.key("corpseFliesCap", FLAG, "false", CLIENT, false, "corpseFliesCap: flies around corpse piles are counted up to 12, which also lowers corpse sickness next to piles above 12.");
         r.key("audioLimiter", FLAG, "false", CLIENT, false, "audioLimiter: changes what you hear. Loud peaks are held under the ceiling below, using FMOD's own limiter on the master output.");
