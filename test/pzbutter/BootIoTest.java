@@ -24,7 +24,8 @@ final class BootIoTest {
         BootDirs.sep = '\\';   // the tables as Wine builds them
         try {
             parseBuildsTablesInWineOrder();
-            nonZeroRcFallsBack();
+            errorNamesRootFallsBack();
+            scriptListsEveryRootInOneFind();
             truncatedRootFallsBack();
             linkTaintsRoot();
             foldedNamesTaintRoot();
@@ -62,10 +63,10 @@ final class BootIoTest {
 
     // ---- C-291 native listing ----
 
-    /** find's records: type, tab, path, NUL; then the root's "rc=N<TAB>root" record. */
+    /** find's records: depth, tab, type, tab, path, NUL; then one "rc=N" record and find's error text. */
     static byte[] listing(String... recs) {
         var sb = new StringBuilder();
-        for (String r : recs) sb.append(r).append('\0');
+        for (String r : recs) sb.append(r).append(r.startsWith("find:") ? "\n" : "\0");
         return sb.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
     }
 
@@ -76,7 +77,7 @@ final class BootIoTest {
     }
 
     static void parseBuildsTablesInWineOrder() {
-        var m = WineList.parse(listing("d\t/dd/z:/m", "f\t/dd/z:/m/c", "d\t/dd/z:/m/A", "f\t/dd/z:/m/A/Z.lua", "f\t/dd/z:/m/A/y.lua", "f\t/dd/z:/m/b.txt", "d\t/dd/z:/m/e", "rc=0\tz:/m"), java.util.List.of("Z:\\m"), "/dd");
+        var m = WineList.parse(listing("0\td\t/dd/z:/m", "1\tf\t/dd/z:/m/c", "1\td\t/dd/z:/m/A", "2\tf\t/dd/z:/m/A/Z.lua", "2\tf\t/dd/z:/m/A/y.lua", "1\tf\t/dd/z:/m/b.txt", "1\td\t/dd/z:/m/e", "rc=0"), java.util.List.of("Z:\\m"), "/dd");
         BootDirs.Table t = m.get("z:/m");
         assert t != null && !t.tainted : m;
         assert "A/ b.txt c e/".equals(names(t.dirs.get("z:/m"))) : names(t.dirs.get("z:/m"));
@@ -85,33 +86,57 @@ final class BootIoTest {
         assert t.dirs.size() == 3 : t.dirs.keySet();
     }
 
-    static void nonZeroRcFallsBack() {
-        var m = WineList.parse(listing("d\t/dd/z:/m", "f\t/dd/z:/m/x", "rc=1\tz:/m", "d\t/dd/z:/n", "rc=0\tz:/n"), java.util.List.of("Z:\\m", "Z:\\n"), "/dd");
-        assert !m.containsKey("z:/m") : "find failed for this root: the Java walk";
-        assert m.containsKey("z:/n") : "the other root is fine";
+    /** One find lists every root: a root its errors name is walked in Java, the others are kept; a failure naming no root drops them all. */
+    static void errorNamesRootFallsBack() {
+        var m = WineList.parse(listing("0\td\t/dd/z:/m", "1\tf\t/dd/z:/m/x", "0\td\t/dd/z:/mods", "rc=1", "find: \u2018/dd/z:/m/x/y\u2019: Permission denied"), java.util.List.of("Z:\\m", "Z:\\mods"), "/dd");
+        assert !m.containsKey("z:/m") : "find failed inside this root: the Java walk";
+        assert m.containsKey("z:/mods") : "a root whose name only starts like it is fine";
+        m = WineList.parse(listing("0\td\t/dd/z:/m", "rc=1", "xargs: something else"), java.util.List.of("Z:\\m"), "/dd");
+        assert m.isEmpty() : "a failure that names no root: every root is walked";
+        m = WineList.parse(listing("0\td\t/dd/z:/n", "rc=1", "find: '/dd/z:/m': No such file or directory"), java.util.List.of("Z:\\m", "Z:\\n"), "/dd");
+        assert m.keySet().equals(java.util.Set.of("z:/n")) : "a missing root: " + m.keySet();
     }
 
     static void truncatedRootFallsBack() {
-        var m = WineList.parse(listing("d\t/dd/z:/m", "f\t/dd/z:/m/x"), java.util.List.of("Z:\\m"), "/dd");
-        assert !m.containsKey("z:/m") : "no rc record: incomplete";
+        var m = WineList.parse(listing("0\td\t/dd/z:/m", "1\tf\t/dd/z:/m/x"), java.util.List.of("Z:\\m"), "/dd");
+        assert m.isEmpty() : "no rc record: incomplete";
     }
 
     static void linkTaintsRoot() {
-        var m = WineList.parse(listing("d\t/dd/z:/m", "l\t/dd/z:/m/x", "rc=0\tz:/m"), java.util.List.of("Z:\\m"), "/dd");
+        var m = WineList.parse(listing("0\td\t/dd/z:/m", "1\tl\t/dd/z:/m/x", "rc=0"), java.util.List.of("Z:\\m"), "/dd");
         assert m.get("z:/m").tainted;
     }
 
     static void foldedNamesTaintRoot() {
-        var m = WineList.parse(listing("d\t/dd/z:/m", "d\t/dd/z:/m/Media", "d\t/dd/z:/m/media", "rc=0\tz:/m"), java.util.List.of("Z:\\m"), "/dd");
+        var m = WineList.parse(listing("0\td\t/dd/z:/m", "1\td\t/dd/z:/m/Media", "1\td\t/dd/z:/m/media", "rc=0"), java.util.List.of("Z:\\m"), "/dd");
         assert m.get("z:/m").tainted;
     }
 
     /** The game's mod folders sit on S: (Steam library) and C: (the prefix user's Zomboid): every drive goes through dosdevices; a UNC root is walked in Java. */
     static void otherDrivesAndUnc() {
         assert WineList.driveRoots(java.util.List.of("\\\\srv\\x", "S:\\st\\m", "C:\\u\\Zomboid\\mods\\A")).equals(java.util.List.of("s:/st/m", "c:/u/Zomboid/mods/A"));
-        var m = WineList.parse(listing("d\t/dd/s:/st/m", "f\t/dd/s:/st/m/x", "rc=0\ts:/st/m"), java.util.List.of("\\\\srv\\x", "S:\\st\\m"), "/dd");
+        var m = WineList.parse(listing("0\td\t/dd/s:/st/m", "1\tf\t/dd/s:/st/m/x", "rc=0"), java.util.List.of("\\\\srv\\x", "S:\\st\\m"), "/dd");
         assert m.keySet().equals(java.util.Set.of("s:/st/m")) : m.keySet();
         assert "x".equals(names(m.get("s:/st/m").dirs.get("s:/st/m")));
+    }
+
+    /** The real script under the host's sh: one find for every root, LD_PRELOAD dropped (Steam's overlay made 350 finds 4x slower). */
+    static void scriptListsEveryRootInOneFind() throws Exception {
+        var dd = java.nio.file.Files.createTempDirectory("wldd");
+        var m1 = java.nio.file.Files.createDirectories(dd.resolve("z:/m/A"));
+        java.nio.file.Files.writeString(m1.resolve("y.lua"), "");
+        java.nio.file.Files.createDirectories(dd.resolve("z:/n"));
+        var tmp = java.nio.file.Files.createTempDirectory("wl");
+        var script = java.nio.file.Files.writeString(tmp.resolve("s.sh"), WineList.SCRIPT);
+        var roots = java.nio.file.Files.writeString(tmp.resolve("r"), "z:/m\nz:/n\nz:/gone\n");
+        var out = tmp.resolve("o.bin");
+        new ProcessBuilder("/bin/sh", script.toString(), roots.toString(), out.toString(), dd.toString())
+            .redirectOutput(ProcessBuilder.Redirect.DISCARD).redirectError(ProcessBuilder.Redirect.DISCARD).start();
+        byte[] got = WineList.await(out, 10_000);
+        assert got != null : "no listing";
+        var m = WineList.parse(got, java.util.List.of("Z:\\m", "Z:\\n", "Z:\\gone"), dd.toString());
+        assert m.keySet().equals(java.util.Set.of("z:/m", "z:/n")) : m.keySet();
+        assert "y.lua".equals(names(m.get("z:/m").dirs.get("z:/m/a"))) : m.get("z:/m").dirs;
     }
 
     static void missingFileTimesOut() throws Exception {

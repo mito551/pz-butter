@@ -25,11 +25,17 @@ public final class WineList {
     public static final Guard guard = new Guard("bootNativeList");
     static volatile long timeoutMs = 8000;
 
-    private static final String SCRIPT = String.join("\n",
-        "while IFS= read -r r; do",
-        "  find -H \"$3/$r\" -printf '%y\\t%p\\0' 2>/dev/null",
-        "  printf 'rc=%s\\t%s\\0' \"$?\" \"$r\"",
-        "done < \"$1\" > \"$2.tmp\"",
+    /**
+     * One find for every root (xargs), not one per root: each process the game starts carries Steam's overlay preload and the runtime's
+     * library path; 350 finds took 20-70 s in game (R-293) against 2 s from a shell. Records: depth, type, path; then "rc=N" and
+     * find's error text, which names any root it could not list whole.
+     */
+    static final String SCRIPT = String.join("\n",
+        "unset LD_PRELOAD",
+        "while IFS= read -r r; do printf '%s/%s\\0' \"$3\" \"$r\"; done < \"$1\" | xargs -0 sh -c 'find -H \"$@\" -printf \"%d\\\\t%y\\\\t%p\\\\0\"' sh > \"$2.tmp\" 2> \"$2.err\"",
+        "printf 'rc=%s\\0' \"$?\" >> \"$2.tmp\"",
+        "cat \"$2.err\" >> \"$2.tmp\"",
+        "rm -f \"$2.err\"",
         "mv \"$2.tmp\" \"$2\"", "");
 
     /** The roots find can list, in drive form ({@code s:/steamapps/...}, below dosdevices); a UNC root is left to the Java walk. */
@@ -85,50 +91,44 @@ public final class WineList {
 
     /**
      * The listing as tables, keyed like BootDirs (the Wine path of each root). find printed paths as {@code <dd>/<drive form>/...};
-     * the rc record names the drive form. Roots without an "rc=0" record are left out.
+     * a depth-0 record starts a root. A root its errors name is left out; so is every root when find failed without naming one,
+     * or when the "rc=" record is missing (the listing stopped).
      */
     static Map<String, BootDirs.Table> parse(byte[] listing, List<String> winRoots, String dd) {
         var byDrive = new HashMap<String, String>();
         for (String w : winRoots) { String d = Wine.driveForm(w); if (d != null) byDrive.put(d, w); }
-        String unixRoot = null, winRoot = null;
-        var out = new HashMap<String, BootDirs.Table>();
+        var done = new LinkedHashMap<String, BootDirs.Table>();   // unix root -> table
         String text = new String(listing, StandardCharsets.UTF_8);
-        String root = null;
+        String unixRoot = null, winRoot = null;
         BootDirs.Table t = null;
         Map<String, List<BootDirs.Entry>> dirs = null;
         Map<String, HashSet<String>> keys = null;
-        int start = 0;
+        int start = 0, rc = -1;
+        String errors = "";
         for (int end; (end = text.indexOf('\0', start)) >= 0; start = end + 1) {
             String rec = text.substring(start, end);
-            int tab = rec.indexOf('\t');
-            if (tab < 0) { root = null; continue; }
-            String head = rec.substring(0, tab), path = rec.substring(tab + 1);
-            if (head.startsWith("rc=")) {
-                String w = byDrive.get(path);
-                if (w != null && w.equals(winRoot) && head.equals("rc=0") && t != null) {
-                    if (!t.tainted) for (var e : dirs.entrySet()) {
-                        e.getValue().sort((a, b) -> a.name().toUpperCase(Locale.ROOT).compareTo(b.name().toUpperCase(Locale.ROOT)));
-                        t.dirs.put(e.getKey(), e.getValue().toArray(new BootDirs.Entry[0]));
-                    }
-                    if (t.tainted) t.dirs.clear();
-                    out.put(BootDirs.key(w), t);
-                }
-                root = null;
-                continue;
+            if (rec.startsWith("rc=")) {
+                finish(done, unixRoot, winRoot, t, dirs);
+                unixRoot = null;
+                try { rc = Integer.parseInt(rec.substring(3)); } catch (NumberFormatException x) { rc = -1; }
+                errors = text.substring(end + 1);
+                break;
             }
-            if (root == null) {   // a root's first record is the root itself
-                root = path;
+            int a = rec.indexOf('\t'), b = a < 0 ? -1 : rec.indexOf('\t', a + 1);
+            if (b < 0) { t = null; unixRoot = null; continue; }   // not a record of ours: this root is not kept
+            String depth = rec.substring(0, a), head = rec.substring(a + 1, b), path = rec.substring(b + 1);
+            if (depth.equals("0")) {   // a new root
+                finish(done, unixRoot, winRoot, t, dirs);
                 unixRoot = path;
                 winRoot = path.startsWith(dd + "/") ? byDrive.get(path.substring(dd.length() + 1)) : null;
-                if (winRoot == null) { t = new BootDirs.Table(); t.tainted = true; dirs = new LinkedHashMap<>(); keys = new HashMap<>(); continue; }
                 t = new BootDirs.Table();
                 dirs = new LinkedHashMap<>();
                 keys = new HashMap<>();
-                if (!head.equals("d")) t.tainted = true;
+                if (winRoot == null || !head.equals("d")) t.tainted = true;
                 else dirs.put(BootDirs.key(winRoot), new ArrayList<>());
                 continue;
             }
-            if (t.tainted) continue;
+            if (t == null || t.tainted) continue;
             if (!path.startsWith(unixRoot + "/")) { t.tainted = true; continue; }
             String win = winRoot + path.substring(unixRoot.length()).replace('/', '\\');
             int slash = win.lastIndexOf('\\');
@@ -141,7 +141,37 @@ public final class WineList {
             es.add(new BootDirs.Entry(name, dir));
             if (dir) dirs.put(BootDirs.key(win), new ArrayList<>());
         }
+        var out = new HashMap<String, BootDirs.Table>();
+        if (rc < 0) return out;   // no rc record: the listing stopped
+        boolean named = false;
+        for (String r : done.keySet()) if (names(errors, r)) named = true;
+        for (String d : byDrive.keySet()) if (names(errors, dd + "/" + d)) named = true;
+        if (rc != 0 && !named) return out;   // failed, and it does not say where
+        for (var e : done.entrySet()) {
+            if (names(errors, e.getKey())) continue;
+            String w = byDrive.get(e.getKey().substring(dd.length() + 1));
+            out.put(BootDirs.key(w), e.getValue());
+        }
         return out;
+    }
+
+    private static void finish(Map<String, BootDirs.Table> done, String unixRoot, String winRoot, BootDirs.Table t, Map<String, List<BootDirs.Entry>> dirs) {
+        if (unixRoot == null || winRoot == null || t == null) return;
+        if (!t.tainted) for (var e : dirs.entrySet()) {
+            e.getValue().sort((a, b) -> a.name().toUpperCase(Locale.ROOT).compareTo(b.name().toUpperCase(Locale.ROOT)));
+            t.dirs.put(e.getKey(), e.getValue().toArray(new BootDirs.Entry[0]));
+        }
+        if (t.tainted) t.dirs.clear();
+        done.put(unixRoot, t);
+    }
+
+    /** True when find's error text names this path or one below it ("z:/m" is not named by an error about "z:/mods"). */
+    static boolean names(String errors, String unixPath) {
+        for (int i = errors.indexOf(unixPath); i >= 0; i = errors.indexOf(unixPath, i + 1)) {
+            int after = i + unixPath.length();
+            if (after == errors.length() || "/'\u2019\":\n".indexOf(errors.charAt(after)) >= 0) return true;
+        }
+        return false;
     }
 
     private static boolean okName(String name) {
