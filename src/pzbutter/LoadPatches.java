@@ -247,7 +247,7 @@ public final class LoadPatches {
     @Uses({"parsers", "loadCache"})
     public static class FileTaskLoadImageDataCall {
         @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
-        public static void exit(@Patch.This Object self, @Patch.Return Object ret) {
+        public static void exit(@Patch.This Object self, @Patch.Return(readOnly = false) Object ret) {
             boolean mips = false;
             try { if (TexCompress.yields(ret, 0, TexCompress.imageName(self))) return; }
             catch (Throwable t) { TexCompress.guard.fail(t); }
@@ -257,6 +257,8 @@ public final class LoadPatches {
             catch (Throwable t) { TexCompress.guard.fail(t); }
             try { TexDiskCache.prepare(ret, mips); }
             catch (Throwable t) { TexDiskCache.guard.fail(t); }
+            try { Object small = LoaderMips.shrinkLate(ret); if (small != null) ret = small; }
+            catch (Throwable t) { LoaderMips.guard.fail(t); }
         }
     }
 

@@ -19,6 +19,7 @@ final class LoaderMipsTest {
             mipPathPredicate();
             sameBytesAsRenderThread();
             oversizeLeftStock();
+            shrinkLateIsLimitMaxSize();
             limitOnlyWithLimitFlags();
             noFlagsNoBuild();
             mapCleared();
@@ -91,6 +92,22 @@ final class LoaderMipsTest {
         LoaderMips.remember("big.png", 64 | 128);
         assert !LoaderMips.onImageExit(task("big.png"), d);
         assert !built(d) && java.util.Arrays.equals(before, bytes(d.getData()));
+    }
+
+    /** C-298: the loader-side shrink is the first level that fits, same bytes as that level of an untouched copy. */
+    static void shrinkLateIsLimitMaxSize() throws Exception {
+        IntUnaryOperator prev = LoaderMips.maxSize;
+        LoaderMips.maxSize = flags -> 64;
+        try {
+            ImageData d = decode(png(256)), ref = decode(png(256));
+            LoaderMips.remember("shrink.png", 64 | 128);
+            assert !LoaderMips.onImageExit(task("shrink.png"), d);
+            ImageData out = (ImageData) LoaderMips.shrinkLate(d);
+            assert out != null && out.getWidth() == 64 && out.getHeight() == 64 && out.alphaPaddingDone;
+            ref.preserveTransparentColor = true;
+            assert java.util.Arrays.equals(bytes(out.getData()), bytes(ref.getMipMapData(2)));
+            assert LoaderMips.shrinkLate(out) == null : "nothing set aside the second time";
+        } finally { LoaderMips.maxSize = prev; }
     }
 
     static void limitOnlyWithLimitFlags() throws Exception {

@@ -533,6 +533,9 @@ public final class TexDiskCache {
     private static final String SRC_SUFFIX = ".pzbs";
 
     /** The images made without a decode: their pixel buffers are placeholders, so nothing but the cached upload may read them. */
+    /** C-298: true when the disk cache holds state keyed on this image (its buffers must stay). */
+    static boolean tracked(Object image) { return prepared.containsKey(image) || stubs.containsKey(image); }
+
     private static final Map<Object, Boolean> stubs = Collections.synchronizedMap(new WeakHashMap<>());
     /** A pack task to the key of the page it read, until its decode finished; then the image to the key, until its upload. */
     private static final Map<Object, Long> srcByTask = Collections.synchronizedMap(new WeakHashMap<>());

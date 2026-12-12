@@ -96,6 +96,7 @@ public final class LoaderMips {
             int max = maxSize.applyAsInt(flags);
             if (image.getWidth() > max || image.getHeight() > max) {
                 oversize.incrementAndGet();
+                shrinkFlags.set(flags);   // C-298: LoaderMips.shrinkLate builds TextureID.limitMaxSize's result, after the other loader steps
                 return false;
             }
         }
@@ -108,8 +109,41 @@ public final class LoaderMips {
         return true;
     }
 
+    private static final ThreadLocal<Integer> shrinkFlags = new ThreadLocal<>();
+    private static final AtomicLong shrunk = new AtomicLong();
+
+    /**
+     * C-298: the last loader step of an oversize image. Builds what TextureID.limitMaxSize builds on the game thread (same
+     * steps, bytes and flags, read from the bytecode): the first level that fits the limit, copied into a new ImageData with
+     * alphaPaddingDone, the old one disposed. The game's own limitMaxSize then finds it small enough and leaves it alone.
+     * Returns the new image, or null when there is nothing to replace.
+     */
+    @Guarded(value = "guard", orElse = "null", check = true)
+    public static Object shrinkLate(Object image) {
+        Integer flags = shrinkFlags.get();
+        if (flags == null) return null;
+        shrinkFlags.remove();
+        if (!(image instanceof ImageData src) || src.data == null) return null;
+        if (TexCompress.encoded.containsKey(src) || TexDiskCache.tracked(src)) return null;   // their state is keyed on this image and its buffers
+        int max = maxSize.applyAsInt(flags);
+        if (src.getWidth() <= max && src.getHeight() <= max) return null;
+        src.preserveTransparentColor = true;
+        zombie.core.textures.MipMapLevel level = src.getData();
+        int i = 0;
+        while (level.width > max || level.height > max) level = src.getMipMapData(++i);
+        zombie.core.utils.WrappedBuffer buf = zombie.core.utils.DirectBufferAllocator.allocate(level.getBuffer().capacity());
+        level.getBuffer().rewind();
+        buf.getBuffer().put(level.getBuffer());
+        buf.getBuffer().rewind();
+        ImageData out = new ImageData(src.getWidth() >> i, src.getHeight() >> i, buf);
+        out.alphaPaddingDone = true;
+        src.dispose();
+        shrunk.incrementAndGet();
+        return out;
+    }
+
     static String stats() {
-        return "mipsOnLoader: built " + built.get() + ", not mip path " + notMipPath.get() + ", oversize " + oversize.get() + ", no flags " + noFlags.get();
+        return "mipsOnLoader: built " + built.get() + ", not mip path " + notMipPath.get() + ", oversize " + oversize.get() + ", no flags " + noFlags.get() + ", shrunk on loader " + shrunk.get();
     }
 
     /** At world exit: the applied line, once a load was looked at. */
@@ -119,5 +153,6 @@ public final class LoaderMips {
 
     static void resetForTest() {
         pending.clear();
+        shrinkFlags.remove();
     }
 }
