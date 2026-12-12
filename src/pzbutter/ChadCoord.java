@@ -90,7 +90,11 @@ final class ChadCoord {
     }
 
     /** F2: ChadBoot is among the JVM arguments, and Chad is not told to stand down. */
+    /** Test seam: null = read the JVM arguments. */
+    static volatile Boolean presentForTest;
+
     static boolean present() {
+        if (presentForTest != null) return presentForTest;
         try {
             if ("on".equalsIgnoreCase(System.getProperty("chad.agent.conflict"))) return false;
             for (String a : ManagementFactory.getRuntimeMXBean().getInputArguments())
@@ -195,7 +199,9 @@ final class ChadCoord {
     static void premain() {
         try {
             if (!coordOn() || !present() || !"42.22".equals(Preload.gameVersion())) return;
-            dropped = droppedHolders(ChadCoord::chadOnNow, overrides(Settings.raw("devChadSide")), HOLDER_PARTS);
+            Map<String, Side> override = overrides(Settings.raw("devChadSide"));
+            Settings.force(mainForces(ChadCoord::chadOnNow, override));   // R-295: before FastTransform rewrites (a key forced later leaves the rewrite in, and every retransform fails)
+            dropped = droppedHolders(ChadCoord::chadOnNow, override, HOLDER_PARTS);
         } catch (Throwable t) {
             Log.say(Log.PREFIX + "chadCoord premain failed: " + t);
         }

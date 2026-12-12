@@ -23,6 +23,7 @@ final class LugliCoordTest {
         pageRowsShowsBootScreenOnlyWithLugli();
         bootYieldDefaultsToLoadParallelUnit();
         gameVersionIsMajorMinor();
+        premainForcesLugliRows();
         workshopRootFromTheGameFolder();
         coordinationRunsWithModCompatOff();
         System.out.println("[test] LugliCoordTest ok");
@@ -157,6 +158,27 @@ final class LugliCoordTest {
         java.nio.file.Path ownWs = ws.resolve("3611111111/mods/PZButter/42/media/java/PZButter.jar");
         assert LugliCoord.workshopRoot(ownWs, "/elsewhere", "/nowhere").equals(ws) : "the own jar's Workshop copy comes first";
         assert LugliCoord.workshopRoot(null, "/elsewhere", "/home/u").equals(java.nio.file.Path.of("/home/u/.local/share/Steam/steamapps/workshop/content/108600"));
+    }
+
+    /** R-295: keys of rows Lugli wins are forced at premain (before rewrites); rows PZ Butter wins wait for main. */
+    static void premainForcesLugliRows() {
+        Set<String> saved = LugliCoord.installedMemo;
+        boolean en = Settings.enabled, wasW = Settings.forced("windGate"), wasR = Settings.forced("roomSquareIndex");
+        try {
+            Settings.enabled = true;
+            LugliCoord.installedMemo = Set.of("opt");
+            Settings.unforce("windGate");
+            Settings.unforce("roomSquareIndex");
+            LugliCoord.premain();
+            assert Settings.forced("windGate") : "windgate is Lugli's: ours off at premain";
+            assert !Settings.forced("roomSquareIndex") : "roomindex is ours: Lugli's part was switched off instead";
+        } finally {
+            for (LugliCoord.Row r : LugliCoord.TABLE) System.clearProperty(r.lugliProp());
+            LugliCoord.installedMemo = saved;
+            Settings.enabled = en;
+            if (!wasW) Settings.unforce("windGate");
+            if (!wasR) Settings.unforce("roomSquareIndex");
+        }
     }
 
     /** R-294: the coordination checked "42.22" against GitVersion.REVISION, a git hash: it never ran. The installed game is 42.22. */

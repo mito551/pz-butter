@@ -87,7 +87,7 @@ final class LugliCoord {
     static void premain() {
         try {
             if (!coordOn()) { Log.say(Log.PREFIX + "lugliCoord: off"); return; }
-            Set<String> inst = installed();
+            Set<String> inst = installedMemo != null ? installedMemo : installed();   // memo: a test seam (null at a real premain)
             installedMemo = inst;
             if (inst.isEmpty()) { Log.say(Log.PREFIX + "lugliCoord: no Lugli mod detected"); return; }
             String rev = Preload.gameVersion();
@@ -96,6 +96,7 @@ final class LugliCoord {
             Map<String, String> writes = premainWrites(inst, LugliCoord::ourKeyOn, override);
             for (Map.Entry<String, String> e : writes.entrySet()) System.setProperty(e.getKey(), e.getValue());
             Settings.force(bootYield(inst, override)); // the patch scan runs before main
+            Settings.force(mainForces(inst, LugliCoord::ourKeyOn, field -> false, override));   // R-295: Lugli's rows before any rewrite; ours wait for main (Lugli's switch is read there)
             premainDone = writes;
             Log.say(Log.PREFIX + "lugliCoord: " + join(inst) + "; Lugli parts off: " + join(writes.keySet()));
         } catch (Throwable t) {

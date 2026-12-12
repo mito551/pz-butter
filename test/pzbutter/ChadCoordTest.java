@@ -6,6 +6,7 @@ import java.util.function.Predicate;
 /** ChadCoord: the table and the wiring math, with injected predicates (no Chad jars here). */
 final class ChadCoordTest {
     static void run() throws Exception {
+        premainForcesBeforeRewrites();
         tableKeysAreKnown();
         chadOnNowForcesOursEvenWhenPzbWins();
         chadWinRowForcesOurs();
@@ -35,6 +36,26 @@ final class ChadCoordTest {
         Set<String> known = Keys.BY_NAME.keySet();
         for (ChadCoord.Row r : ChadCoord.TABLE) for (String k : r.ourKeys()) check(known.contains(k), "unknown key " + k + " in row " + r.part());
         check(ChadCoord.TABLE.size() == 50, "50 rows, got " + ChadCoord.TABLE.size());
+    }
+
+    /**
+     * R-295: chadCoord forced animBonesParallel and playerLosFast off at main, after premain had rewritten AnimationPlayer and
+     * IsoMovingObject with them on: every later retransform tried to change those classes' shape and failed (zbRetransformBatch
+     * fell back one by one, 18.6 s; wovenJar's capture 44.5 s). The forced keys must be in place at premain.
+     */
+    static void premainForcesBeforeRewrites() {
+        boolean en = Settings.enabled, was = Settings.forced("animBonesParallel");
+        try {
+            Settings.enabled = true;
+            ChadCoord.presentForTest = true;
+            Settings.unforce("animBonesParallel");
+            ChadCoord.premain();
+            check(Settings.forced("animBonesParallel"), "Chad's parts force ours at premain, before FastTransform rewrites");
+        } finally {
+            ChadCoord.presentForTest = null;
+            Settings.enabled = en;
+            if (!was) Settings.unforce("animBonesParallel");
+        }
     }
 
     static void chadOnNowForcesOursEvenWhenPzbWins() {
