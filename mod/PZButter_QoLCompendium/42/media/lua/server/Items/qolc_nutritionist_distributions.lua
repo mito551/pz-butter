@@ -17,11 +17,16 @@
 --// OnPreDistributionMerge here rather than at file scope, so it runs after the game has
 --// finished building the tables and after any other mod has added its own.
 --//
+--// Only before 42.23. That build put a nutrition magazine of its own into the same sort of
+--// places, so from then on this one is left out of the tables and vanilla's is the one to
+--// find. Copies already in the world still teach. The tables are rebuilt on every load, so
+--// an existing save stops finding new ones as soon as the game updates.
+--//
 --// Server side, so the tables are built once and authoritatively. Switched from the
 --// sandbox page rather than mod options, because loot balance has to match across a
 --// multiplayer session.
 --//
---// The seeding itself is unconditional, and the switch is handed to qolc_loot_switch.
+--// Beyond that the seeding is unconditional, and the switch is handed to qolc_loot_switch.
 --// It has to be: the sandbox options are not read from the save until after all three
 --// merge events have fired, so a test here reads our own declared default rather than
 --// the player's answer. That file has the whole story.
@@ -138,6 +143,10 @@ end
 --// Connections
 local function OnPreDistributionMerge()
 	if not ProceduralDistributions or not ProceduralDistributions.list then return end
+
+	-- Unlike the sandbox switch, this can be asked here: the item scripts are read while the
+	-- game starts, long before a world is built
+	if QolcVanillaTeachesNutrition() then return end
 	local List = ProceduralDistributions.list
 
 	local Key = Fingerprint(List)

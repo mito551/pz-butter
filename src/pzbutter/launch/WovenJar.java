@@ -10,6 +10,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.ProtectionDomain;
+import java.util.Arrays;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HexFormat;
@@ -524,11 +525,22 @@ public final class WovenJar {
         return names;
     }
 
+    /** A mod that hashes the jar the game classes come from. ponytail: Viewpoint is the only one seen; add others here. */
+    static boolean gameJarChecked(java.util.stream.Stream<String> loadedClasses) {
+        return loadedClasses.anyMatch("viewpoint.Hooks"::equals);
+    }
+
     /** Main thread, once every mod's patches are in: saves the classes, or reports the served ones. */
     static void atFirstFrame() {
         if (mode != Mode.DUMP && mode != Mode.SERVE) return;
         try {
             Instrumentation inst = ZbAccess.instrumentation();
+            if (gameJarChecked(Arrays.stream(inst.getAllLoadedClasses()).map(Class::getName))) {
+                // without its list the next launch is a normal one, and then the launcher edit drops the jar
+                Files.deleteIfExists(list);
+                Log.say("wovenJar: off with Viewpoint: it accepts only the game's own jar (first person stays off while the classes come from woven.jar)");
+                return;
+            }
             boolean modsChanged = Settings.flag("wovenJarMods") && jar != null && ModJars.record(jar.getParent());   // Plan 38c M2
             if (mode == Mode.DUMP) {
                 dump(inst);
