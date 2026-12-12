@@ -711,6 +711,12 @@ chunkPreRead WORLD SPEEDUP unit=streaming role=part
 drivingJoinFast WORLD SPEEDUP unit=streaming role=part
 bootSnapshot BOOT SPEEDUP unit=loadcache role=part
 wovenSkipRedone BOOT SPEEDUP unit=launch role=part
+modMegapack BOOT SPEEDUP unit=loadcache role=part
+mipTailStreaming RENDER TRADEOFF unit=gpu role=option
+ghostChunk WORLD TRADEOFF unit=streaming role=option
+kinematicCoast ENTITIES TRADEOFF unit=entity role=option
+zeroAllocArena SYSTEM SPEEDUP unit=memory role=part
+bindlessMdi RENDER TRADEOFF unit=gpu role=option
 texCompressLarge BOOT TRADEOFF needs=texCompress unit=parsers role=option
 texCompressBc7 BOOT TRADEOFF needs=texCompress unit=parsers role=option
 gcForced SYSTEM TRADEOFF unit=launch role=option
@@ -1364,6 +1370,12 @@ vehicleZoneKey SERVER SPEEDUP
         r.key("drivingJoinFast", FLAG, "true", CLIENT, false, "drivingJoinFast: throttles redundant dirtyRecalcGridStackTime resets and coalesces PolygonalMap2 pathfinder wakeups while driving outdoors above 30 km/h.");
         r.key("bootSnapshot", FLAG, "true", CLIENT, false, "bootSnapshot: persists walked BootDirs mod directory tables keyed by a fast root/workshop fingerprint so warm boots skip walking disk trees.");
         r.key("wovenSkipRedone", FLAG, "true", CLIENT, false, "wovenSkipRedone: records applied FastTransform keys in woven.txt and skips redoing FastTransform on original game bytes when serving from woven.jar.");
+        r.key("modMegapack", FLAG, "true", CLIENT, false, "modMegapack: memory-maps a single sorted content-addressed archive (mods.pzbpack) of mod .lua/.txt/.xml files to eliminate tens of thousands of Wine/Proton file-open syscalls on warm boots.");
+        r.key("mipTailStreaming", FLAG, "true", CLIENT, false, "mipTailStreaming: tracks large (>=512 px) non-UI world/mod textures by last-bound frame, demoting cold textures under host memory pressure and asynchronously reloading them on next bind.");
+        r.key("ghostChunk", FLAG, "true", CLIENT, false, "ghostChunk: two-phase chunk streaming while driving above 25 km/h; keeps visual shell immediate while deferring simulation hydration (stories, animals, grass, blood) for off-corridor chunks and discarding it if unloaded before approached.");
+        r.key("kinematicCoast", FLAG, "true", CLIENT, false, "kinematicCoast: smoothly dead-reckons distant (>12 tiles) calm open-space zombies across collision-free horizons (4-20 frames), skipping full AI/state-machine ticks until horizon ends or player approaches.");
+        r.key("zeroAllocArena", FLAG, "true", CLIENT, false, "zeroAllocArena: thread-local frame-resetting scratch arena for short-lived per-frame temporary arrays to reduce young-generation GC churn.");
+        r.key("bindlessMdi", FLAG, "true", CLIENT, false, "bindlessMdi: GPU-driven translucent tile batching via GL_ARB_bindless_texture + GL_ARB_multi_draw_indirect + persistent buffer storage (OpenGL 4.4+; auto-disables cleanly on unsupported drivers).");
         r.key("texCompressLarge", FLAG, "false", CLIENT, false, "texCompressLarge: with texCompress, textures of at least 512x512 are also compressed when the game would upload them uncompressed (fonts, cursors, UI, icons, masks, noise and lookup tables are left alone). Saves video memory; compression is lossy.");
         r.key("texCompressBc7", FLAG, "false", CLIENT, false, "texCompressBc7: with texCompress, blocks are BC7 instead of BC3: the same memory, finer colour, slower to encode. Needs a graphics card with BPTC. Its blocks are not kept in texCompressDiskCache, and texCompressGpu stays off with it.");
         r.key("gcForced", FLAG, "false", CLIENT, false, "gcForced: asks Java for a full memory cleanup at the main menu, after a world loads, and when memory is tight. Each one can freeze the game briefly.");

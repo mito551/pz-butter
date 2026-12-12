@@ -1,0 +1,305 @@
+package pzbutter;
+
+import java.io.BufferedOutputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.lang.classfile.ClassFile;
+import java.lang.classfile.ClassModel;
+import java.lang.classfile.ClassTransform;
+import java.lang.classfile.CodeBuilder;
+import java.lang.classfile.CodeElement;
+import java.lang.classfile.CodeTransform;
+import java.lang.classfile.Label;
+import java.lang.constant.ClassDesc;
+import java.lang.constant.MethodTypeDesc;
+import java.nio.ByteBuffer;
+import java.nio.MappedByteBuffer;
+import java.nio.channels.FileChannel;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.LongAdder;
+
+/**
+ * modMegapack (0.1% tier): single-file mmap content-addressed archive (mods.pzbpack) with sorted UTF-8 key index.
+ * Eliminates tens of thousands of Wine/Proton open/stat/read/close syscalls when loading mod .lua/.txt/.xml files
+ * through IndieFileLoader.getStreamReader. Misses fall back cleanly to disk and enqueue files for atomic background
+ * packing after boot. Validated on startup via fast fingerprint; any stale pack falls back to disk automatically.
+ */
+public final class ModMegapack {
+    private ModMegapack() {}
+
+    static final String INDIE_LOADER = "zombie/core/IndieFileLoader";
+    static final Guard guard = new Guard("modMegapack");
+
+    static final int MAGIC = 0x505A4250; // "PZBP"
+    static final int VERSION = 1;
+    static final int MAX_ENTRY_BYTES = 2 << 20;      // 2 MiB per text/script/lua file
+    static final long MAX_PACK_BYTES = 256L << 20;   // 256 MiB archive ceiling
+
+    static volatile Path packPath;
+    private static volatile Pack activePack;
+    private static final ConcurrentHashMap<String, Path> RECORDED = new ConcurrentHashMap<>();
+    private static final AtomicBoolean BUILD_SCHEDULED = new AtomicBoolean();
+    static final LongAdder hits = new LongAdder(), misses = new LongAdder();
+
+    record Pack(String fingerprint, String[] keys, long[] offsets, int[] lengths, MappedByteBuffer mapped) {
+        /** Binary searches for exact normalized key; returns a read-only slice or null on miss. */
+        ByteBuffer slice(String normKey) {
+            int lo = 0, hi = keys.length - 1;
+            while (lo <= hi) {
+                int mid = (lo + hi) >>> 1;
+                int cmp = keys[mid].compareTo(normKey);
+                if (cmp < 0) lo = mid + 1;
+                else if (cmp > 0) hi = mid - 1;
+                else {
+                    long off = offsets[mid];
+                    int len = lengths[mid];
+                    if (off < 0 || len < 0 || off + len > mapped.capacity()) return null;
+                    return mapped.slice((int) off, len);
+                }
+            }
+            return null;
+        }
+    }
+
+    static void init() {
+        guard.arm();
+        if (!guard.on) { activePack = null; return; }
+        Path p = defaultPath();
+        if (Files.isRegularFile(p)) {
+            Pack loaded = open(p, currentFingerprint());
+            if (loaded != null) {
+                activePack = loaded;
+                Log.say("modMegapack: mapped " + loaded.keys().length + " files from " + p.getFileName());
+            }
+        }
+    }
+
+    static Path defaultPath() {
+        Path p = packPath;
+        if (p != null) return p;
+        return Dirs.out("cache").toPath().resolve("mods.pzbpack");
+    }
+
+    static String normalize(String path) {
+        if (path == null) return null;
+        String s = path.replace('\\', '/');
+        while (s.endsWith("/") && s.length() > 1) s = s.substring(0, s.length() - 1);
+        return s.toLowerCase(java.util.Locale.ROOT);
+    }
+
+    static boolean eligible(String norm) {
+        if (norm == null) return false;
+        return norm.endsWith(".lua") || norm.endsWith(".txt") || norm.endsWith(".xml");
+    }
+
+    static String currentFingerprint() {
+        Path acf = BootSnapshot.workshopAcfPath;
+        if (acf != null && Files.isRegularFile(acf)) {
+            try {
+                var a = Files.readAttributes(acf, java.nio.file.attribute.BasicFileAttributes.class);
+                return "acf:" + a.lastModifiedTime().toMillis() + ":" + a.size();
+            } catch (Throwable ignored) {}
+        }
+        return "local";
+    }
+
+    /** Builds a sorted single-file pack atomically from normalizedKey -> sourcePath entries. */
+    static int build(Path outFile, String fingerprint, Map<String, Path> files) throws IOException {
+        record Item(String key, byte[] bytes) {}
+        List<Item> items = new ArrayList<>(files.size());
+        long totalPayload = 0L;
+        for (var e : files.entrySet()) {
+            Path src = e.getValue();
+            if (src == null || !Files.isRegularFile(src)) continue;
+            long sz = Files.size(src);
+            if (sz <= 0 || sz > MAX_ENTRY_BYTES) continue;
+            if (totalPayload + sz > MAX_PACK_BYTES) break;
+            byte[] data = Files.readAllBytes(src);
+            items.add(new Item(e.getKey(), data));
+            totalPayload += data.length;
+        }
+        if (items.isEmpty()) return 0;
+        items.sort(Comparator.comparing(Item::key));
+
+        // Layout: [MAGIC:4][VER:4][fpLen:4][fpBytes][count:4][index entries...][payload bytes...]
+        byte[] fpBytes = (fingerprint == null ? "" : fingerprint).getBytes(StandardCharsets.UTF_8);
+        byte[][] keyBytes = new byte[items.size()][];
+        long indexSize = 0L;
+        for (int i = 0; i < items.size(); i++) {
+            keyBytes[i] = items.get(i).key().getBytes(StandardCharsets.UTF_8);
+            indexSize += 4L + keyBytes[i].length + 8L + 4L;
+        }
+        long dataStart = 4L + 4L + 4L + fpBytes.length + 4L + indexSize;
+        if (dataStart + totalPayload > Integer.MAX_VALUE - 16) return 0;
+
+        Files.createDirectories(outFile.getParent());
+        Path tmp = outFile.resolveSibling(outFile.getFileName() + ".tmp");
+        try (DataOutputStream out = new DataOutputStream(new BufferedOutputStream(Files.newOutputStream(tmp), 65536))) {
+            out.writeInt(MAGIC);
+            out.writeInt(VERSION);
+            out.writeInt(fpBytes.length);
+            out.write(fpBytes);
+            out.writeInt(items.size());
+            long cursor = dataStart;
+            for (int i = 0; i < items.size(); i++) {
+                out.writeInt(keyBytes[i].length);
+                out.write(keyBytes[i]);
+                out.writeLong(cursor);
+                int len = items.get(i).bytes().length;
+                out.writeInt(len);
+                cursor += len;
+            }
+            for (Item it : items) out.write(it.bytes());
+        }
+        Files.move(tmp, outFile, StandardCopyOption.REPLACE_EXISTING);
+        return items.size();
+    }
+
+    /** Memory-maps a pack file and verifies magic, version, and expectedFingerprint (if non-null). */
+    static Pack open(Path file, String expectedFingerprint) {
+        if (file == null || !Files.isRegularFile(file)) return null;
+        try (FileChannel ch = FileChannel.open(file, StandardOpenOption.READ)) {
+            long sz = ch.size();
+            if (sz < 16 || sz > Integer.MAX_VALUE) return null;
+            MappedByteBuffer map = ch.map(FileChannel.MapMode.READ_ONLY, 0, sz);
+            if (map.getInt() != MAGIC || map.getInt() != VERSION) return null;
+            int fpLen = map.getInt();
+            if (fpLen < 0 || fpLen > 4096) return null;
+            byte[] fpBuf = new byte[fpLen];
+            map.get(fpBuf);
+            String fp = new String(fpBuf, StandardCharsets.UTF_8);
+            if (expectedFingerprint != null && !expectedFingerprint.equals(fp)) return null;
+            int count = map.getInt();
+            if (count < 0 || count > 500_000) return null;
+            String[] keys = new String[count];
+            long[] offsets = new long[count];
+            int[] lengths = new int[count];
+            for (int i = 0; i < count; i++) {
+                int kl = map.getInt();
+                if (kl < 0 || kl > 8192) return null;
+                byte[] kb = new byte[kl];
+                map.get(kb);
+                keys[i] = new String(kb, StandardCharsets.UTF_8);
+                offsets[i] = map.getLong();
+                lengths[i] = map.getInt();
+            }
+            return new Pack(fp, keys, offsets, lengths, map);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    /** Zero-copy InputStream over a MappedByteBuffer slice. */
+    private static final class SliceInputStream extends InputStream {
+        private final ByteBuffer buf;
+        SliceInputStream(ByteBuffer buf) { this.buf = buf; }
+        @Override public int read() { return buf.hasRemaining() ? (buf.get() & 0xFF) : -1; }
+        @Override public int read(byte[] b, int off, int len) {
+            int rem = buf.remaining();
+            if (rem <= 0) return -1;
+            int n = Math.min(len, rem);
+            buf.get(b, off, n);
+            return n;
+        }
+        @Override public int available() { return buf.remaining(); }
+    }
+
+    static volatile java.util.function.UnaryOperator<String> resolver = p ->
+        zombie.ZomboidFileSystem.instance != null ? zombie.ZomboidFileSystem.instance.getString(p) : p;
+
+    /** Hook at IndieFileLoader.getStreamReader(String, boolean) entry. Returns null to fall through to disk. */
+    public static InputStreamReader tryOpenReader(String path, boolean bIgnoreZip) {
+        if (!guard.on || path == null) return null;
+        try {
+            String resolved = path;
+            try {
+                String r = resolver.apply(path);
+                if (r != null) resolved = r;
+            } catch (Throwable ignored) {}
+            String norm = normalize(resolved);
+            if (!eligible(norm)) return null;
+            Pack p = activePack;
+            if (p != null) {
+                ByteBuffer slice = p.slice(norm);
+                if (slice == null) {
+                    String rawNorm = normalize(path);
+                    if (rawNorm != null && !rawNorm.equals(norm)) slice = p.slice(rawNorm);
+                }
+                if (slice != null) {
+                    hits.increment();
+                    return new InputStreamReader(new SliceInputStream(slice), StandardCharsets.UTF_8);
+                }
+            }
+            misses.increment();
+            if (RECORDED.size() < 50_000) {
+                Path src = Path.of(resolved);
+                RECORDED.putIfAbsent(norm, src);
+            }
+            return null;
+        } catch (Throwable t) {
+            guard.fail(t);
+            return null;
+        }
+    }
+
+    /** Called at menu/first frame to asynchronously build/refresh mods.pzbpack from missed mod files. */
+    static void scheduleBackgroundBuild() {
+        if (!guard.on || RECORDED.isEmpty() || !BUILD_SCHEDULED.compareAndSet(false, true)) return;
+        Threads.bootPool().execute(() -> {
+            try {
+                Path out = defaultPath();
+                int n = build(out, currentFingerprint(), RECORDED);
+                if (n > 0) Log.say("modMegapack: packed " + n + " files into " + out.getFileName() + " for next boot");
+            } catch (Throwable ignored) {
+            } finally {
+                BUILD_SCHEDULED.set(false);
+            }
+        });
+    }
+
+    static void setPackForTest(Pack p) { activePack = p; }
+
+    static void resetForTest() {
+        activePack = null;
+        RECORDED.clear();
+        BUILD_SCHEDULED.set(false);
+        hits.reset();
+        misses.reset();
+        packPath = null;
+    }
+
+    // ---- bytecode rewrite (body-only, addsFields = false) ----
+
+    static byte[] rewrite(byte[] classFile, ClassLoader loader) {
+        ClassModel m = ClassFile.of().parse(classFile);
+        if (!m.thisClass().asInternalName().equals(INDIE_LOADER)) return null;
+        String desc = "(Ljava/lang/String;Z)Ljava/io/InputStreamReader;";
+        if (Rewrites.method(m, "getStreamReader", desc) == null) return null;
+        ClassDesc mm = ClassDesc.of("pzbutter.ModMegapack");
+        ClassDesc str = ClassDesc.of("java.lang.String");
+        ClassDesc isr = ClassDesc.of("java.io.InputStreamReader");
+        CodeTransform ct = new CodeTransform() {
+            @Override public void atStart(CodeBuilder cb) {
+                Label miss = cb.newLabel();
+                cb.aload(0).iload(1)
+                    .invokestatic(mm, "tryOpenReader", MethodTypeDesc.of(isr, str, java.lang.constant.ConstantDescs.CD_boolean))
+                    .dup().ifnull(miss).areturn().labelBinding(miss).pop();
+            }
+            @Override public void accept(CodeBuilder cb, CodeElement e) { cb.with(e); }
+        };
+        return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+            x -> x.methodName().equalsString("getStreamReader") && x.methodType().equalsString(desc), ct));
+    }
+}

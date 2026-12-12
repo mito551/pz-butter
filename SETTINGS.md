@@ -102,6 +102,8 @@ A held unit of an add-on mod (VehicleHandling `vh`, PhysicsProps `vpp`, WindSway
 | `mipmapArrays` | `false` | texture mip levels and the alpha premultiply are computed on plain arrays instead of byte by byte on the native buffers. |
 | `lightingBudget` | `0` | a lighting change refreshes the square light info of at most this many chunks a frame (oldest change first) and the rest follow on the next frames instead of all in one frame; 0 = stock, all at once. 8 is the value to try. |
 | `lightingNewChunkBudget` | `0` | a lighting pass lights at most this many never-lit chunks (nearest the centre first); the others keep waiting for the next pass. A big backlog (a load or a teleport) turns it off until all are lit. 0 = stock, all at once. |
+| `mipTailStreaming` | `true` | tracks large (>=512 px) non-UI world/mod textures by last-bound frame, demoting cold textures under host memory pressure and asynchronously reloading them on next bind. |
+| `bindlessMdi` | `true` | GPU-driven translucent tile batching via GL_ARB_bindless_texture + GL_ARB_multi_draw_indirect + persistent buffer storage (OpenGL 4.4+; auto-disables cleanly on unsupported drivers). |
 | `characters` | `true` | unit switch for Characters on screen. false: every part of this unit acts as in the unmodded game. |
 | `entity` | `true` | unit switch for Entity update. false: every part of this unit acts as in the unmodded game. |
 | `numberZombiesBlended` | `0` | how many of the most relevant zombies get blended animations (0 = the game's 20; 1 to 64). Fewer looks stiffer and costs less. |
@@ -114,6 +116,7 @@ A held unit of an add-on mod (VehicleHandling `vh`, PhysicsProps `vpp`, WindSway
 | `zombieSpawnSpread` | `false` | single player; zombies the native population makes real in one step are created oldest first under a per-frame budget instead of all at once, so a horde arriving does not cost one long frame. Zombies near a player are created at once, none waits past 3 s, and the first 3 s after the load are created at once. The same zombies a few frames later; random draws shift in their sequence. Off by default. |
 | `zombieLodDynamic` | `false` | the model cap (up to 510) and the blended-animation count (up to 20) follow one detail level: a median game step over 90 percent of the frame cap's budget lowers it (more the further over) and blocks climbing for 3 seconds, a p90 under 70 percent raises it a small step. Uncapped, the target is zombieLodUncappedFps (0 = stock detail). Off by default. |
 | `zombieFirstSightSprite` | `false` | when a horde comes into view, the clothing composites of its zombies are built a few at a time (0.6 ms of render-thread time a frame, at least one) instead of all in the frame they are first drawn; a zombie that has to wait is not drawn that frame (the game's own not-ready state, no body sprite) and waits at most 250 ms; when the budget cannot clothe all waiting ones in that time, a frame builds the even share that can. A zombie already clothed once does not wait. Off by default. |
+| `kinematicCoast` | `true` | smoothly dead-reckons distant (>12 tiles) calm open-space zombies across collision-free horizons (4-20 frames), skipping full AI/state-machine ticks until horizon ends or player approaches. |
 | `sound` | `true` | unit switch for Sound. false: every part of this unit acts as in the unmodded game. |
 | `soundTickHz` | `0` | ambience and zombie sound parameters refresh at this rate (0 = stock; 60 refreshes them at 60 Hz). |
 | `corpseFliesCap` | `false` | flies around corpse piles are counted up to 12, which also lowers corpse sickness next to piles above 12. |
@@ -125,6 +128,7 @@ A held unit of an add-on mod (VehicleHandling `vh`, PhysicsProps `vpp`, WindSway
 | `vehicleSmooth` | `false` | while frames come evenly (a cap or vsync that holds), the vehicle physics step rate is the smallest multiple of the frame rate that is at least 100 Hz, so every frame has the same number of steps and driving does not judder. Uneven frames and multiplayer keep the game\'s 100 Hz. Bumps from bodies under a moving car are applied once per step, so they grow with the step rate. |
 | `chunkGridWidth` | `0` | how many chunks wide the loaded grid is. 0 keeps the game's own width (at most 19); a number from 5 to 41 is rounded up to odd and may be below stock (less to simulate, light and draw, but the world ends nearer the screen edge when zoomed out); auto is the narrowest grid, never below stock, that covers the screen at the widest zoom. A wider grid loads more chunks. |
 | `centerFirstLoad` | `true` | at a world load the chunks nearest the spawn load first, the loader stops waiting once the 7 x 7 chunks around it are in, and the rest of the grid keeps streaming while you play. Single player only. |
+| `ghostChunk` | `true` | two-phase chunk streaming while driving above 25 km/h; keeps visual shell immediate while deferring simulation hydration (stories, animals, grass, blood) for off-corridor chunks and discarding it if unloaded before approached. |
 | `lookups` | `true` | unit switch for Fast lookups. false: every part of this unit acts as in the unmodded game. |
 | `server` | `true` | unit switch for Server & network. false: every part of this unit acts as in the unmodded game. |
 | `modHookSafety` | `false` | a hook of another installed Java mod that throws an error no longer reaches the game code it runs in: the error is logged once per hook class and that call of the hook does nothing, as if the mod had caught it. Changes what happens when another mod fails, so it is off by default. PZ Butter's own hooks are not touched. |
@@ -198,6 +202,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `gpuPstateFeed` | tradeoff | `false` | its unit | with gpuPstateCtx, a feed-forward rung choice: GPU ms is fitted online from the frame's draw and bake counts (recursive least squares on the GPU timer's samples) and the rung goes up as soon as the predicted load of the frame just issued passes 85 % of the frame interval, without waiting for the second's p90. Needs a frame cap. Off by default. |
 | `softHeapAdaptive` | tradeoff | `false` | its unit | moves Java's soft heap limit (SoftMaxHeapSize, used by ZGC and Shenandoah) with loading and with the memory the game keeps in use, never above the maximum heap. A lower limit makes the collector work earlier; it can cost frame time. |
 | `hostMemGovernor` | speedup | `true` | its unit | reads Linux/Proton /proc/meminfo and memory PSI every 500 ms; when host available RAM tightens, trims off-heap texture decode caps and direct buffer slabs without calling System.gc(). |
+| `zeroAllocArena` | speedup | `true` | its unit | thread-local frame-resetting scratch arena for short-lived per-frame temporary arrays to reduce young-generation GC churn. |
 | `gcForced` | tradeoff | `false` | line | asks Java for a full memory cleanup at the main menu, after a world loads, and when memory is tight. Each one can freeze the game briefly. |
 
 ### Game start and world load (switch: `bootFeatures`)
@@ -299,6 +304,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `fileQueueFast` | speedup | `true` | its unit | replaces FileSystemImpl's O(N^2) priority-sorted ArrayList pending queue with O(1) 10-band priority FIFO buckets. |
 | `bootSnapshot` | speedup | `true` | its unit | persists walked BootDirs mod directory tables keyed by a fast root/workshop fingerprint so warm boots skip walking disk trees. |
 | `wovenSkipRedone` | speedup | `true` | its unit | records applied FastTransform keys in woven.txt and skips redoing FastTransform on original game bytes when serving from woven.jar. |
+| `modMegapack` | speedup | `true` | its unit | memory-maps a single sorted content-addressed archive (mods.pzbpack) of mod .lua/.txt/.xml files to eliminate tens of thousands of Wine/Proton file-open syscalls on warm boots. |
 | `texCompressLarge` | tradeoff | `false` | overrides | with texCompress, textures of at least 512x512 are also compressed when the game would upload them uncompressed (fonts, cursors, UI, icons, masks, noise and lookup tables are left alone). Saves video memory; compression is lossy. |
 | `texCompressBc7` | tradeoff | `false` | overrides | with texCompress, blocks are BC7 instead of BC3: the same memory, finer colour, slower to encode. Needs a graphics card with BPTC. Its blocks are not kept in texCompressDiskCache, and texCompressGpu stays off with it. |
 | `bootScreen` | tradeoff | `butter` | line | whose loading-screen progress runs while Lugli Fast Loading is also installed (butter: PZ Butter's boot screen; lugli: Lugli's). The dropdown offers butter and lugli; set bootScreen=off in pzbutter.properties to run neither. Shown only while Lugli Fast Loading is installed. |
@@ -504,6 +510,8 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `fogMaskCache` | tradeoff | `false` | its unit | which squares the heavy fog covers (outdoors, not in a room) is kept per chunk level instead of looked up for every square every frame. After a wall or roof change the fog can lag by fogMaskFrames frames. Needs a restart. |
 | `fogMaskFrames` | tradeoff | `30` | fixed | with fogMaskCache, a kept answer is looked up again after this many frames (1 to 600). |
 | `qualityVerifySteps` | tradeoff | `false` | overrides | with qualityGovernor, each step down is judged on the frames that follow it; one that does not cut the slow frames (p95 by 5 % or p99 by 10 %) is undone and no further step is tried for 30 s, then 120 s. A weak first step can then keep the stronger later ones from being reached. |
+| `mipTailStreaming` | tradeoff | `true` | line | tracks large (>=512 px) non-UI world/mod textures by last-bound frame, demoting cold textures under host memory pressure and asynchronously reloading them on next bind. |
+| `bindlessMdi` | tradeoff | `true` | line | GPU-driven translucent tile batching via GL_ARB_bindless_texture + GL_ARB_multi_draw_indirect + persistent buffer storage (OpenGL 4.4+; auto-disables cleanly on unsupported drivers). |
 
 ### Zombies, characters and animals (switch: `entitiesFeatures`)
 
@@ -576,6 +584,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `zombieAnimDistantFarEvery` | tradeoff | `8` | fixed | the update interval past zombieAnimDistantFarTiles. |
 | `zombieAnimDistantUnderLoad` | tradeoff | `false` | its unit | while qualityGovernor has the quality lowered, the distant distances move 6 tiles closer (not below 18) and the intervals grow by half. |
 | `zombieAnimDistantChasing` | tradeoff | `false` | overrides | distant zombies that are chasing or thumping may skip too; attacking, hit, highlighted and aimed-at ones never do. You may see far chasers move less smoothly. |
+| `kinematicCoast` | tradeoff | `true` | line | smoothly dead-reckons distant (>12 tiles) calm open-space zombies across collision-free horizons (4-20 frames), skipping full AI/state-machine ticks until horizon ends or player approaches. |
 
 ### Sound (switch: `soundFeatures`)
 
@@ -640,6 +649,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `asyncChunkSave` | speedup | `true` | its unit | offloads unloaded chunk disk saves from WorldStreamer onto a dedicated background writer thread so saving behind a driving car never stalls loading chunks ahead. |
 | `chunkPreRead` | speedup | `true` | its unit | predicts upcoming chunk coordinates 1.5-4 s ahead of a moving vehicle and pre-reads chunk files on background I/O threads into a bounded 32 MiB RAM cache. |
 | `drivingJoinFast` | speedup | `true` | its unit | throttles redundant dirtyRecalcGridStackTime resets and coalesces PolygonalMap2 pathfinder wakeups while driving outdoors above 30 km/h. |
+| `ghostChunk` | tradeoff | `true` | line | two-phase chunk streaming while driving above 25 km/h; keeps visual shell immediate while deferring simulation hydration (stories, animals, grass, blood) for off-corridor chunks and discarding it if unloaded before approached. |
 
 ### Engine internals (switch: `engineFeatures`)
 

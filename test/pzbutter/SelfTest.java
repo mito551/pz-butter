@@ -255,6 +255,12 @@ public final class SelfTest {
         ChunkPreReadTest.run();
         DrivingJoinFastTest.run();
         BootSnapshotTest.run();
+        ModMegapackTest.run();
+        MipTailStreamingTest.run();
+        GhostChunkTest.run();
+        KinematicCoastTest.run();
+        ZeroAllocArenaTest.run();
+        BindlessMdiTest.run();
         delete(DIR);
         System.out.println("ok");
     }
