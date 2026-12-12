@@ -27,25 +27,26 @@ public final class WineList {
 
     private static final String SCRIPT = String.join("\n",
         "while IFS= read -r r; do",
-        "  find \"$r\" -printf '%y\\t%p\\0' 2>/dev/null",
+        "  find -H \"$3/$r\" -printf '%y\\t%p\\0' 2>/dev/null",
         "  printf 'rc=%s\\t%s\\0' \"$?\" \"$r\"",
         "done < \"$1\" > \"$2.tmp\"",
         "mv \"$2.tmp\" \"$2\"", "");
 
-    /** The roots find can list (Z: paths without a quote or a line break), as Unix paths. */
-    static List<String> unixRoots(List<String> winRoots) {
+    /** The roots find can list, in drive form ({@code s:/steamapps/...}, below dosdevices); a UNC root is left to the Java walk. */
+    static List<String> driveRoots(List<String> winRoots) {
         var out = new ArrayList<String>();
         for (String w : winRoots) {
-            String u = Wine.unixPath(w);
-            if (u != null && u.indexOf('\n') < 0 && !out.contains(u)) out.add(u);
+            String d = Wine.driveForm(w);
+            if (d != null && !out.contains(d)) out.add(d);
         }
         return out;
     }
 
     /** The tables find made, by BootDirs key of the root; a root missing from the map is left to the Java walk. Null: none listed. */
     static Map<String, BootDirs.Table> list(List<String> winRoots) {
-        List<String> roots = unixRoots(winRoots);
-        if (roots.isEmpty()) return null;
+        List<String> roots = driveRoots(winRoots);
+        String dd = Wine.dosdevices();
+        if (roots.isEmpty() || dd == null) return null;
         String tag = "pzbutter-list-" + ProcessHandle.current().pid() + "-" + System.nanoTime();
         Path script = Path.of(Wine.winPath("/tmp/" + tag + ".sh")), rootsFile = Path.of(Wine.winPath("/tmp/" + tag + ".roots"));
         Path out = Path.of(Wine.winPath("/tmp/" + tag + ".bin"));
@@ -54,14 +55,14 @@ public final class WineList {
             Files.writeString(rootsFile, String.join("\n", roots) + "\n", StandardCharsets.UTF_8);
             long t0 = System.nanoTime();
             try {
-                new ProcessBuilder(Wine.winPath("/bin/sh"), "/tmp/" + tag + ".sh", "/tmp/" + tag + ".roots", "/tmp/" + tag + ".bin")
+                new ProcessBuilder(Wine.winPath("/bin/sh"), "/tmp/" + tag + ".sh", "/tmp/" + tag + ".roots", "/tmp/" + tag + ".bin", dd)
                     .redirectInput(ProcessBuilder.Redirect.from(new File("NUL")))
                     .redirectOutput(ProcessBuilder.Redirect.DISCARD).redirectError(ProcessBuilder.Redirect.DISCARD)
                     .start();   // never waited on: Wine has no handle for it (waitFor throws)
             } catch (java.io.IOException ignored) {}
             byte[] got = await(out, timeoutMs);
             if (got == null) { Log.say("bootNativeList: no listing after " + timeoutMs + " ms: the Java walk"); return null; }
-            var m = parse(got, winRoots);
+            var m = parse(got, winRoots, dd);
             Log.say("bootNativeList: " + m.size() + " of " + roots.size() + " roots listed in " + (System.nanoTime() - t0) / 1_000_000 + " ms (" + got.length / 1024 + " KiB)");
             return m;
         } catch (Throwable t) {
@@ -82,10 +83,14 @@ public final class WineList {
         return Files.readAllBytes(out);
     }
 
-    /** The listing as tables, keyed like BootDirs (the Wine path of each root). Roots without an "rc=0" record are left out. */
-    static Map<String, BootDirs.Table> parse(byte[] listing, List<String> winRoots) {
-        var byUnix = new HashMap<String, String>();
-        for (String w : winRoots) { String u = Wine.unixPath(w); if (u != null) byUnix.put(u, w); }
+    /**
+     * The listing as tables, keyed like BootDirs (the Wine path of each root). find printed paths as {@code <dd>/<drive form>/...};
+     * the rc record names the drive form. Roots without an "rc=0" record are left out.
+     */
+    static Map<String, BootDirs.Table> parse(byte[] listing, List<String> winRoots, String dd) {
+        var byDrive = new HashMap<String, String>();
+        for (String w : winRoots) { String d = Wine.driveForm(w); if (d != null) byDrive.put(d, w); }
+        String unixRoot = null, winRoot = null;
         var out = new HashMap<String, BootDirs.Table>();
         String text = new String(listing, StandardCharsets.UTF_8);
         String root = null;
@@ -99,8 +104,8 @@ public final class WineList {
             if (tab < 0) { root = null; continue; }
             String head = rec.substring(0, tab), path = rec.substring(tab + 1);
             if (head.startsWith("rc=")) {
-                String w = byUnix.get(path);
-                if (path.equals(root) && head.equals("rc=0") && w != null && t != null) {
+                String w = byDrive.get(path);
+                if (w != null && w.equals(winRoot) && head.equals("rc=0") && t != null) {
                     if (!t.tainted) for (var e : dirs.entrySet()) {
                         e.getValue().sort((a, b) -> a.name().toUpperCase(Locale.ROOT).compareTo(b.name().toUpperCase(Locale.ROOT)));
                         t.dirs.put(e.getKey(), e.getValue().toArray(new BootDirs.Entry[0]));
@@ -113,23 +118,28 @@ public final class WineList {
             }
             if (root == null) {   // a root's first record is the root itself
                 root = path;
+                unixRoot = path;
+                winRoot = path.startsWith(dd + "/") ? byDrive.get(path.substring(dd.length() + 1)) : null;
+                if (winRoot == null) { t = new BootDirs.Table(); t.tainted = true; dirs = new LinkedHashMap<>(); keys = new HashMap<>(); continue; }
                 t = new BootDirs.Table();
                 dirs = new LinkedHashMap<>();
                 keys = new HashMap<>();
                 if (!head.equals("d")) t.tainted = true;
-                else dirs.put(BootDirs.key(Wine.winPath(path)), new ArrayList<>());
+                else dirs.put(BootDirs.key(winRoot), new ArrayList<>());
                 continue;
             }
             if (t.tainted) continue;
-            int slash = path.lastIndexOf('/');
-            String parent = path.substring(0, slash), name = path.substring(slash + 1);
+            if (!path.startsWith(unixRoot + "/")) { t.tainted = true; continue; }
+            String win = winRoot + path.substring(unixRoot.length()).replace('/', '\\');
+            int slash = win.lastIndexOf('\\');
+            String parent = win.substring(0, slash), name = win.substring(slash + 1);
             boolean dir = head.equals("d");
             if (!(dir || head.equals("f")) || !okName(name)) { t.tainted = true; continue; }
-            String pk = BootDirs.key(Wine.winPath(parent));
+            String pk = BootDirs.key(parent);
             List<BootDirs.Entry> es = dirs.get(pk);
             if (es == null || !keys.computeIfAbsent(pk, k -> new HashSet<>()).add(BootDirs.key(name))) { t.tainted = true; continue; }   // folded names, or an entry outside a listed folder
             es.add(new BootDirs.Entry(name, dir));
-            if (dir) dirs.put(BootDirs.key(Wine.winPath(path)), new ArrayList<>());
+            if (dir) dirs.put(BootDirs.key(win), new ArrayList<>());
         }
         return out;
     }

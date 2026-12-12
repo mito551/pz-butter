@@ -5,9 +5,9 @@ final class BootIoTest {
     private BootIoTest() {}
 
     static void run() throws Exception {
-        unixPathMapsZ();
-        unixPathRejectsOtherDrivesAndQuotes();
-        winPathRoundTrips();
+        driveFormMapsEveryDrive();
+        driveFormRejectsUncAndLineBreaks();
+        dosdevicesFromEnv();
         assert !Wine.detected() : "not Wine on the build host";
         CanonCache.wineOnly = false;
         try {
@@ -28,7 +28,7 @@ final class BootIoTest {
             truncatedRootFallsBack();
             linkTaintsRoot();
             foldedNamesTaintRoot();
-            nonZRootWalksInJava();
+            otherDrivesAndUnc();
         } finally { BootDirs.sep = sep; }
         missingFileTimesOut();
     }
@@ -49,7 +49,7 @@ final class BootIoTest {
     }
 
     static void parseBuildsTablesInWineOrder() {
-        var m = WineList.parse(listing("d\t/m", "f\t/m/c", "d\t/m/A", "f\t/m/A/Z.lua", "f\t/m/A/y.lua", "f\t/m/b.txt", "d\t/m/e", "rc=0\t/m"), java.util.List.of("Z:\\m"));
+        var m = WineList.parse(listing("d\t/dd/z:/m", "f\t/dd/z:/m/c", "d\t/dd/z:/m/A", "f\t/dd/z:/m/A/Z.lua", "f\t/dd/z:/m/A/y.lua", "f\t/dd/z:/m/b.txt", "d\t/dd/z:/m/e", "rc=0\tz:/m"), java.util.List.of("Z:\\m"), "/dd");
         BootDirs.Table t = m.get("z:/m");
         assert t != null && !t.tainted : m;
         assert "A/ b.txt c e/".equals(names(t.dirs.get("z:/m"))) : names(t.dirs.get("z:/m"));
@@ -59,30 +59,32 @@ final class BootIoTest {
     }
 
     static void nonZeroRcFallsBack() {
-        var m = WineList.parse(listing("d\t/m", "f\t/m/x", "rc=1\t/m", "d\t/n", "rc=0\t/n"), java.util.List.of("Z:\\m", "Z:\\n"));
+        var m = WineList.parse(listing("d\t/dd/z:/m", "f\t/dd/z:/m/x", "rc=1\tz:/m", "d\t/dd/z:/n", "rc=0\tz:/n"), java.util.List.of("Z:\\m", "Z:\\n"), "/dd");
         assert !m.containsKey("z:/m") : "find failed for this root: the Java walk";
         assert m.containsKey("z:/n") : "the other root is fine";
     }
 
     static void truncatedRootFallsBack() {
-        var m = WineList.parse(listing("d\t/m", "f\t/m/x"), java.util.List.of("Z:\\m"));
+        var m = WineList.parse(listing("d\t/dd/z:/m", "f\t/dd/z:/m/x"), java.util.List.of("Z:\\m"), "/dd");
         assert !m.containsKey("z:/m") : "no rc record: incomplete";
     }
 
     static void linkTaintsRoot() {
-        var m = WineList.parse(listing("d\t/m", "l\t/m/x", "rc=0\t/m"), java.util.List.of("Z:\\m"));
+        var m = WineList.parse(listing("d\t/dd/z:/m", "l\t/dd/z:/m/x", "rc=0\tz:/m"), java.util.List.of("Z:\\m"), "/dd");
         assert m.get("z:/m").tainted;
     }
 
     static void foldedNamesTaintRoot() {
-        var m = WineList.parse(listing("d\t/m", "d\t/m/Media", "d\t/m/media", "rc=0\t/m"), java.util.List.of("Z:\\m"));
+        var m = WineList.parse(listing("d\t/dd/z:/m", "d\t/dd/z:/m/Media", "d\t/dd/z:/m/media", "rc=0\tz:/m"), java.util.List.of("Z:\\m"), "/dd");
         assert m.get("z:/m").tainted;
     }
 
-    static void nonZRootWalksInJava() {
-        assert WineList.unixRoots(java.util.List.of("C:\\x", "Z:\\m")).equals(java.util.List.of("/m")) : WineList.unixRoots(java.util.List.of("C:\\x", "Z:\\m"));
-        var m = WineList.parse(listing("d\t/m", "rc=0\t/m"), java.util.List.of("C:\\x", "Z:\\m"));
-        assert !m.containsKey("c:/x") && m.containsKey("z:/m");
+    /** The game's mod folders sit on S: (Steam library) and C: (the prefix user's Zomboid): every drive goes through dosdevices; a UNC root is walked in Java. */
+    static void otherDrivesAndUnc() {
+        assert WineList.driveRoots(java.util.List.of("\\\\srv\\x", "S:\\st\\m", "C:\\u\\Zomboid\\mods\\A")).equals(java.util.List.of("s:/st/m", "c:/u/Zomboid/mods/A"));
+        var m = WineList.parse(listing("d\t/dd/s:/st/m", "f\t/dd/s:/st/m/x", "rc=0\ts:/st/m"), java.util.List.of("\\\\srv\\x", "S:\\st\\m"), "/dd");
+        assert m.keySet().equals(java.util.Set.of("s:/st/m")) : m.keySet();
+        assert "x".equals(names(m.get("s:/st/m").dirs.get("s:/st/m")));
     }
 
     static void missingFileTimesOut() throws Exception {
@@ -200,21 +202,22 @@ final class BootIoTest {
         assert !BootDirPatches.canonFill(new zombie.ZomboidFileSystem.PZFolder(), t.leaf()) : "off: the game's code runs";
     }
 
-    static void unixPathMapsZ() {
-        assert "/home/u/a b".equals(Wine.unixPath("Z:\\home\\u\\a b")) : Wine.unixPath("Z:\\home\\u\\a b");
-        assert "/home".equals(Wine.unixPath("z:\\home"));
-        assert "/".equals(Wine.unixPath("Z:\\"));
+    static void driveFormMapsEveryDrive() {
+        assert "s:/steamapps/w x".equals(Wine.driveForm("S:\\steamapps\\w x")) : Wine.driveForm("S:\\steamapps\\w x");
+        assert "z:/home".equals(Wine.driveForm("z:\\home"));
+        assert "c:/users/it's".equals(Wine.driveForm("C:\\users\\it's")) : "no shell quoting: the path travels in a file";
     }
 
-    static void unixPathRejectsOtherDrivesAndQuotes() {
-        assert Wine.unixPath("C:\\users\\steamuser") == null;
-        assert Wine.unixPath("Z:\\home\\it's") == null : "a quote would break the shell line";
-        assert Wine.unixPath("\\\\server\\share") == null;
-        assert Wine.unixPath(null) == null;
+    static void driveFormRejectsUncAndLineBreaks() {
+        assert Wine.driveForm("\\\\server\\share") == null;
+        assert Wine.driveForm("Z:\\a\nb") == null;
+        assert Wine.driveForm("Z:") == null;
+        assert Wine.driveForm(null) == null;
     }
 
-    static void winPathRoundTrips() {
-        assert "Z:\\home\\u\\x".equals(Wine.winPath("/home/u/x"));
-        assert "/home/u/x".equals(Wine.unixPath(Wine.winPath("/home/u/x")));
+    static void dosdevicesFromEnv() {
+        assert "/p/dosdevices".equals(Wine.dosdevices(java.util.Map.of("WINEPREFIX", "/p", "STEAM_COMPAT_DATA_PATH", "/c")::get));
+        assert "/c/pfx/dosdevices".equals(Wine.dosdevices(java.util.Map.of("STEAM_COMPAT_DATA_PATH", "/c")::get));
+        assert Wine.dosdevices(java.util.Map.<String, String>of()::get) == null;
     }
 }
