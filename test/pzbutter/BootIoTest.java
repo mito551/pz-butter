@@ -20,6 +20,76 @@ final class BootIoTest {
             fieldsMatchStock();
             guardOffIsStock();
         } finally { CanonCache.wineOnly = true; CanonCache.reset(); }
+        char sep = BootDirs.sep;
+        BootDirs.sep = '\\';   // the tables as Wine builds them
+        try {
+            parseBuildsTablesInWineOrder();
+            nonZeroRcFallsBack();
+            truncatedRootFallsBack();
+            linkTaintsRoot();
+            foldedNamesTaintRoot();
+            nonZRootWalksInJava();
+        } finally { BootDirs.sep = sep; }
+        missingFileTimesOut();
+    }
+
+    // ---- C-291 native listing ----
+
+    /** find's records: type, tab, path, NUL; then the root's "rc=N<TAB>root" record. */
+    static byte[] listing(String... recs) {
+        var sb = new StringBuilder();
+        for (String r : recs) sb.append(r).append('\0');
+        return sb.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+    }
+
+    static String names(BootDirs.Entry[] es) {
+        var sb = new StringBuilder();
+        for (BootDirs.Entry e : es) sb.append(e.name()).append(e.dir() ? "/ " : " ");
+        return sb.toString().trim();
+    }
+
+    static void parseBuildsTablesInWineOrder() {
+        var m = WineList.parse(listing("d\t/m", "f\t/m/c", "d\t/m/A", "f\t/m/A/Z.lua", "f\t/m/A/y.lua", "f\t/m/b.txt", "d\t/m/e", "rc=0\t/m"), java.util.List.of("Z:\\m"));
+        BootDirs.Table t = m.get("z:/m");
+        assert t != null && !t.tainted : m;
+        assert "A/ b.txt c e/".equals(names(t.dirs.get("z:/m"))) : names(t.dirs.get("z:/m"));
+        assert "y.lua Z.lua".equals(names(t.dirs.get("z:/m/a"))) : names(t.dirs.get("z:/m/a"));
+        assert t.dirs.get("z:/m/e").length == 0 : "an empty folder is in the table";
+        assert t.dirs.size() == 3 : t.dirs.keySet();
+    }
+
+    static void nonZeroRcFallsBack() {
+        var m = WineList.parse(listing("d\t/m", "f\t/m/x", "rc=1\t/m", "d\t/n", "rc=0\t/n"), java.util.List.of("Z:\\m", "Z:\\n"));
+        assert !m.containsKey("z:/m") : "find failed for this root: the Java walk";
+        assert m.containsKey("z:/n") : "the other root is fine";
+    }
+
+    static void truncatedRootFallsBack() {
+        var m = WineList.parse(listing("d\t/m", "f\t/m/x"), java.util.List.of("Z:\\m"));
+        assert !m.containsKey("z:/m") : "no rc record: incomplete";
+    }
+
+    static void linkTaintsRoot() {
+        var m = WineList.parse(listing("d\t/m", "l\t/m/x", "rc=0\t/m"), java.util.List.of("Z:\\m"));
+        assert m.get("z:/m").tainted;
+    }
+
+    static void foldedNamesTaintRoot() {
+        var m = WineList.parse(listing("d\t/m", "d\t/m/Media", "d\t/m/media", "rc=0\t/m"), java.util.List.of("Z:\\m"));
+        assert m.get("z:/m").tainted;
+    }
+
+    static void nonZRootWalksInJava() {
+        assert WineList.unixRoots(java.util.List.of("C:\\x", "Z:\\m")).equals(java.util.List.of("/m")) : WineList.unixRoots(java.util.List.of("C:\\x", "Z:\\m"));
+        var m = WineList.parse(listing("d\t/m", "rc=0\t/m"), java.util.List.of("C:\\x", "Z:\\m"));
+        assert !m.containsKey("c:/x") && m.containsKey("z:/m");
+    }
+
+    static void missingFileTimesOut() throws Exception {
+        var p = java.nio.file.Files.createTempDirectory("wl").resolve("never");
+        long t0 = System.nanoTime();
+        assert WineList.await(p, 50) == null;
+        assert (System.nanoTime() - t0) / 1_000_000 < 2000 : "gives up near the timeout";
     }
 
     // ---- C-290 canonical-path cache ----

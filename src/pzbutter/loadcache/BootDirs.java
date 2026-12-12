@@ -55,7 +55,7 @@ public final class BootDirs {
     // ---- keys ----
 
     /** The path as a table key: no trailing slash, '/' separators, ASCII-lowercased on a backslash system. */
-    private static String key(String abs) {
+    static String key(String abs) {
         String p = sep == '\\' ? abs.replace('\\', '/') : abs;
         while (p.length() > 1 && p.endsWith("/")) p = p.substring(0, p.length() - 1);
         if (sep != '\\') return p;
@@ -68,19 +68,29 @@ public final class BootDirs {
 
     // ---- start / end ----
 
-    /** One walk per root, in list order, on {@code threads} daemon min-priority workers. */
+    /**
+     * One walk per root, in list order, on {@code threads} daemon min-priority workers. With bootNativeList under Wine, one
+     * Linux find lists every root first (C-291); a root it did not list is walked here as before.
+     */
     @Guarded("guard")
     public static void start(List<File> rootDirs, int threads) {
         end(null);
         TreeMap<String, CompletableFuture<Table>> idx = new TreeMap<>();
         ExecutorService ex = Threads.daemonPool(threads, "PZButter bootDirs", Thread.MIN_PRIORITY);
         answers.set(0); verified.set(0); differ.set(0);
+        CompletableFuture<Map<String, Table>> listed = null;
+        if (WineList.guard.on && Wine.detected()) {
+            List<String> paths = new ArrayList<>();
+            for (File r : rootDirs) { String p = abs(r); if (p != null) paths.add(p); }
+            listed = CompletableFuture.supplyAsync(() -> WineList.list(paths), ex);
+        }
         for (File r : rootDirs) {
             String p = abs(r);
             if (p == null) continue;
             String k = key(p);
             if (idx.containsKey(k)) continue;
-            idx.put(k, CompletableFuture.supplyAsync(() -> walk(p, k), ex));
+            idx.put(k, listed == null ? CompletableFuture.supplyAsync(() -> walk(p, k), ex)
+                : listed.thenApplyAsync(m -> { Table t = m == null ? null : m.get(k); return t != null ? t : walk(p, k); }, ex));
         }
         synchronized (BootDirs.class) { pool = ex; roots = idx; }
     }

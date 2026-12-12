@@ -36,6 +36,8 @@ public final class ModScanPatches {
         floorGuard.arm();
         ModInfoPrefetch.guard.arm();
         BootDirs.guard.arm();
+        CanonCache.guard.arm();
+        WineList.guard.arm();
     }
 
     // ---- loadMod window ----

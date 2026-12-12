@@ -125,7 +125,7 @@ final class ZbTransform implements ClassFileTransformer {
     /** Adds the transformer when a site's key is on, then retransforms the site classes that are already loaded, in one batch. */
     static void install(Instrumentation inst) {
         boolean any = false;
-        try { ZbScan.guard.arm(); ZbsKeys.arm(); BootDirs.guard.arm(); HookSafety.guard.arm(); } catch (Throwable t) { Log.say("zbs keys arm " + t); }
+        try { ZbScan.guard.arm(); ZbsKeys.arm(); BootDirs.guard.arm(); CanonCache.guard.arm(); WineList.guard.arm(); HookSafety.guard.arm(); } catch (Throwable t) { Log.say("zbs keys arm " + t); }
         for (Site s : SITES) { boolean on = armed(s.key()); status.put(s.id(), on ? "waiting" : "off"); any |= on; }
         if (!any || inst == null) return;
         try { inst.addTransformer(new ZbTransform(SITES), true); }
