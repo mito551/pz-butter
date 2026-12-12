@@ -413,6 +413,7 @@ VpPatches.ArtRead	modViewpoint
 VpPatches.ArtSize	modViewpoint
 VpPatches.BloodSnapshot	modViewpoint
 VpPatches.BuildBudget	modViewpoint
+VpPatches.BuildPinJar	modViewpoint
 VpPatches.CacheKeepEnter	modViewpoint
 VpPatches.CacheUpdateEnter	modViewpoint
 VpPatches.CardsInto	modViewpoint

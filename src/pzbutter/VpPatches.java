@@ -2,6 +2,7 @@ package pzbutter;
 
 import me.zed_0xff.zombie_buddy.Patch;
 
+import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
@@ -131,6 +132,27 @@ public final class VpPatches {
                 System.out.println("[PZ Butter Viewpoint] packLampFix " + (once ? "on" : "NOT applied: the lamp line changed"));
             }
             return once ? text.substring(0, at) + EDIT + text.substring(at + STOCK.length()) : text;
+        }
+    }
+
+    /**
+     * Viewpoint pins the game build by hashing the jar Core was loaded from. Served from our woven jar (or the unsigned
+     * copy under it), that is our file, not the game's: answer with the installed game jar it was made from, so the
+     * pin still checks the real game. A game jar newer than our copy is left to fail the pin.
+     */
+    public static File pinJar(File from, File installed) {
+        String n = from.getName();
+        File dir = from.getParentFile();
+        boolean ours = dir != null && (n.equals("woven.jar") && dir.getName().equals("woven") || n.equals("game-unsigned.jar") && dir.getName().equals("aot"));
+        return ours && installed.isFile() && installed.lastModified() <= from.lastModified() ? installed : from;
+    }
+
+    @Patch(className = "viewpoint.platform.BuildPin", methodName = "gameJar")
+    public static class BuildPinJar {
+        @Patch.OnExit
+        public static void exit(@Patch.Return(readOnly = false) File ret) {
+            try { ret = pinJar(ret, new File(System.getProperty("user.dir", "."), "projectzomboid.jar")); }
+            catch (Throwable ignored) { }
         }
     }
 

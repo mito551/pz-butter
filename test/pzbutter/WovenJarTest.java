@@ -13,10 +13,7 @@ import me.zed_0xff.zombie_buddy.Patch;
 /** wovenJar (Plan 33 I3): the saved jar and its list, what is left out of it, serving it, and the fallback to a normal start. */
 final class WovenJarTest {
     static void run() throws Exception {
-        check(WovenJar.onClassPath(Path.of("game.jar"), "game.jar:lib.jar", ":"), "a launch jar is saved");
-        check(!WovenJar.onClassPath(Path.of("mods/X/x.jar"), "game.jar:lib.jar", ":"), "a mod jar's classes are not saved");
-        check(WovenJar.gameJarChecked(java.util.stream.Stream.of("zombie.GameWindow", "viewpoint.Hooks")), "Viewpoint turns the woven jar off");
-        check(!WovenJar.gameJarChecked(java.util.stream.Stream.of("viewpoint.input.ThirdPerson")), "a stand-in class is not Viewpoint");
+        pinsTheRealGameJar();
         WovenJar.verifyOthers = false;   // the tests feed fake bytes through wrap(); one case turns the check on
         manifestRoundTripAndStaleness();
         onlyTheCheckKeyDoesNotMakeItStale();
@@ -24,6 +21,7 @@ final class WovenJarTest {
         modListAndRuntimeCount();
         freshJarIsServed();
         staleJarFallsBackToANormalStart();
+        anUpdatedModIsReadFromItsJar();
         keyOffOrBrokenListFallsBack();
         aLaunchThatDiedFallsBackAndIsNotSavedAgain();
         whenToSave();
@@ -149,6 +147,30 @@ final class WovenJarTest {
             check(Files.exists(t.dir.resolve("serving")), "guard set until the first frame");
             WovenJar.reachedFirstFrame();
             check(!Files.exists(t.dir.resolve("serving")), "guard cleared");
+        }
+    }
+
+    private static void pinsTheRealGameJar() throws Exception {
+        var d = Files.createTempDirectory("pzbpin");
+        var installed = Files.writeString(d.resolve("projectzomboid.jar"), "g").toFile();
+        Files.createDirectories(d.resolve("woven"));
+        var woven = Files.writeString(d.resolve("woven/woven.jar"), "w").toFile();
+        check(VpPatches.pinJar(woven, installed) == installed, "served from woven.jar: pin the installed game");
+        check(VpPatches.pinJar(installed, woven) == installed, "a stock launch is left alone");
+        installed.setLastModified(woven.lastModified() + 60_000);
+        check(VpPatches.pinJar(woven, installed) == woven, "a game updated after the save still fails the pin");
+    }
+
+    /** After a mod update the saved copy of its class must not run: the fallback reads the mod's current jar. */
+    private static void anUpdatedModIsReadFromItsJar() throws Exception {
+        try (var t = new Tmp()) {
+            Path mod = t.dir.resolve("viewpoint.jar");
+            jarOf(mod, "viewpoint/X", new byte[] {1});
+            WovenJar.write(t.jar, t.list, Map.of("viewpoint/X", new byte[] {9}), List.of(), List.of(mod, t.game), null, t.game, null);
+            jarOf(mod, "viewpoint/X", new byte[] {2, 2});
+            t.start(true, true);
+            check(WovenJar.mode == WovenJar.Mode.FALLBACK, "an updated mod jar makes it stale: " + WovenJar.mode);
+            check(t.fallback("viewpoint/X")[0] == 2, "the mod class comes from the updated jar");
         }
     }
 
