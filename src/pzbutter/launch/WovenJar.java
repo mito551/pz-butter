@@ -354,8 +354,18 @@ public final class WovenJar {
         return error;
     }
 
-    /** Site PatchEngine.collectPatches. With the trial off this is the scan cache's hook, as before. */
+    /** Site PatchEngine.collectPatches: the list below, its patch classes prepared in one step with zbPatchBatch (C-294). */
+    @SuppressWarnings("unchecked")
     public static Object patches(String pkg, ClassLoader loader) {
+        Object r = patchList(pkg, loader);
+        if (ZbScan.inScan() || !pzbutter.PatchBatch.on()) return r;
+        if (r == null) r = ZbScan.scan(pkg, loader);   // the scan's own exceptions are ZombieBuddy's, unchanged
+        pzbutter.PatchBatch.prepare((List<Class<?>>) r);
+        return r;
+    }
+
+    /** With the trial off this is the scan cache's hook, as before. */
+    static Object patchList(String pkg, ClassLoader loader) {
         if (mode == Mode.OFF || mode == Mode.FALLBACK) return ZbScan.patches(pkg, loader);
         if (ZbScan.inScan()) return null;
         List<Class<?>> all = ZbScan.scan(pkg, loader);   // the scan's own exceptions are ZombieBuddy's, unchanged

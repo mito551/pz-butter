@@ -188,6 +188,7 @@ public final class SelfTest {
         ZbTransformTest.run();
         BootIoTest.run();
         RetransformBatchTest.run();
+        PatchBatchTest.run();
         BootSamplerTest.run();
         BootDirsTest.run();
         BootDirPatchesTest.run();

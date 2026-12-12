@@ -196,6 +196,14 @@ final class ZbAccess {
         return (Path) m.invoke(null);
     }
 
+    /** The flag PatchEngine.applyPatches gives transformPatchClass for this class: true for delegation; null without @Patch. */
+    @SuppressWarnings("unchecked")
+    static Boolean patchDelegates(Class<?> c) throws Exception {
+        Class<?> patch = Class.forName("me.zed_0xff.zombie_buddy.Patch", false, ClassLoader.getSystemClassLoader());
+        Object a = c.getAnnotation((Class<java.lang.annotation.Annotation>) patch);
+        return a == null ? null : !(Boolean) patch.getMethod("isAdvice").invoke(a);
+    }
+
     /** PatchTransformer.transformPatchClass(Class, Instrumentation, int, boolean). */
     static Object transformPatchClass(Class<?> c, Instrumentation inst, int verbosity, boolean flag) throws Exception {
         Method m = Class.forName("me.zed_0xff.zombie_buddy.PatchTransformer", false, ClassLoader.getSystemClassLoader())

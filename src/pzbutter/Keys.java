@@ -494,6 +494,7 @@ modScanWalk BOOT SPEEDUP unit=loadparallel role=part
 bootDirCache BOOT TRADEOFF unit=loadcache role=option
 bootCanonCache BOOT TRADEOFF unit=loadcache role=option
 bootNativeList BOOT TRADEOFF unit=loadcache role=option
+zbPatchBatch BOOT TRADEOFF unit=loadcache role=option
 serverCellSpread SERVER SPEEDUP unit=server role=part
 serverNioPool SERVER SPEEDUP unit=server role=part
 vehicleSendMs SERVER TRADEOFF 16 150 unit=server role=param
@@ -1155,6 +1156,7 @@ vehicleZoneKey SERVER SPEEDUP
         r.key("bootDirCache", FLAG, "true", CLIENT, false, "bootDirCache: during boot, worker threads list every active mod folder once and the game's folder, path and attribute questions are answered from that list.\nPaths with links, junctions, %, non-ASCII, trailing dot or space take the game's code. Same lists, order and strings. Ends when the world loads.");
         r.key("bootCanonCache", FLAG, "false", CLIENT, false, "bootCanonCache: under Proton/Wine, the full paths of mod folders the game works out at boot are kept between boots and reused while those folders are unchanged (each one costs ~3 ms under Wine). Windows: no effect.");
         r.key("bootNativeList", FLAG, "false", CLIENT, false, "bootNativeList: under Proton/Wine, bootDirCache's list of the mod folders comes from one Linux 'find' run instead of thousands of Wine file calls (Wine handles those one at a time). A folder it cannot list is listed the normal way. Windows: no effect. Needs bootDirCache.");
+        r.key("zbPatchBatch", FLAG, "false", CLIENT, false, "zbPatchBatch: ZombieBuddy prepares each Java mod's patch classes one at a time, each a stop-the-world step that grows with the number of loaded classes; this prepares every patch class of a mod in one step. Same patches, same final classes.");
         r.key("serverCellSpread", FLAG, "false", SERVER, false, "serverCellSpread (server): spread a cell's second-stage load over ticks inside a per-tick budget (at least one chunk per tick); keeps a 120 ms floor near a player.");
         r.key("serverNioPool", FLAG, "false", SERVER, false, "serverNioPool (server): oversized network packets (>2048 bytes) come back around in a small pool of direct buffers instead of one allocation per packet; the game's own pool covers the common sizes already.");
         r.key("vehicleSendMs", NUM, "150", CLIENT, false, "Remote vehicles (covers SmoothRide). vehicleSendMs: driver physics send period, 16-150, 150 = stock. vehicleRemoteSmooth: buffer and draw other players' cars smoothly.");
