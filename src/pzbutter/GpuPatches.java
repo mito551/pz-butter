@@ -136,6 +136,10 @@ public final class GpuPatches {
     }
 
     public static void onSwapDone() {
+        if (ShaderBinaryCache.guard.on) {
+            try { ShaderBinaryCache.drainPendingSaves(); }
+            catch (Throwable t) { ShaderBinaryCache.guard.fail(t); }
+        }
         if (PersistentVbo.anyAttached) {
             try { PersistentVbo.onSwap(); }
             catch (Throwable t) { PersistentVbo.guard.fail(t); }

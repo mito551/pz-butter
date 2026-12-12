@@ -258,8 +258,10 @@ final class JvmJson {
         return a.startsWith("-Xmx") || a.startsWith("-Xms") || a.startsWith("-XX:MaxRAMPercentage") || a.startsWith("-XX:InitialRAMPercentage");
     }
 
+    /** C-286: on <= 16 GiB RAM machines, half of RAM (~8 GiB) plus off-heap buffers + Proton/GL pushes the host into swap; cap at min(5120, ram/3). */
     static Edit heapEdit(long ramMb) {
-        return new Edit("heap", List.of("-Xmx" + ramMb / 2 + "m"), JvmJson::heapPlayerHas);
+        long target = ramMb <= 17_408 ? Math.max(2048, Math.min(5120, ramMb / 3)) : ramMb / 2;
+        return new Edit("heap", List.of("-Xmx" + target + "m"), JvmJson::heapPlayerHas);
     }
 
     private static final List<java.util.function.Supplier<Edit>> EDITS = new java.util.concurrent.CopyOnWriteArrayList<>();

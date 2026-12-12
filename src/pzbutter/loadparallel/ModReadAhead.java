@@ -33,8 +33,8 @@ public final class ModReadAhead {
     /** Shared cross-thread budget: bytes read so far. */
     public static final AtomicLong budget = new AtomicLong();
 
-    /** Test seam: the default launches and starts; the test captures instead. */
-    public static volatile Consumer<Thread> LAUNCH = Thread::start;
+    /** Test seam: when null (default), submits to the bounded Threads.bootPool() instead of spawning 1 thread per mod (328+ threads!). */
+    public static volatile Consumer<Thread> LAUNCH = null;
 
     static final Set<String> warmed = Collections.synchronizedSet(new HashSet<>());
 
@@ -45,9 +45,14 @@ public final class ModReadAhead {
         try {
             if (budget.get() >= BUDGET) return;
             if (!warmed.add(dir.getPath())) return;
-            Thread t = Threads.daemon(() -> warmDir(dir), "pzbutter-modReadAhead");
-            t.setPriority(Thread.MIN_PRIORITY);
-            LAUNCH.accept(t);
+            Consumer<Thread> custom = LAUNCH;
+            if (custom != null) {
+                Thread t = Threads.daemon(() -> warmDir(dir), "pzbutter-modReadAhead");
+                t.setPriority(Thread.MIN_PRIORITY);
+                custom.accept(t);
+            } else {
+                Threads.bootPool().execute(() -> warmDir(dir));
+            }
         } catch (Throwable t) { guard.fail(t); }
     }
 

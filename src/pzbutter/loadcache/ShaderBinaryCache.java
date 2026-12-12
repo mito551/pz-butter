@@ -46,6 +46,13 @@ public final class ShaderBinaryCache {
     private static final Map<Integer, List<Integer>> attached = new ConcurrentHashMap<>();
     private static final Map<Integer, StringBuffer> binds = new ConcurrentHashMap<>();
     private static final Map<Integer, String> saving = new ConcurrentHashMap<>();
+    /** F-009: programs waiting DEFER_FRAMES after glLinkProgram before harvesting binary, so driver parallel shader compilers never block synchronously on link. */
+    private static final java.util.concurrent.ConcurrentLinkedQueue<PendingSave> pendingSaves = new java.util.concurrent.ConcurrentLinkedQueue<>();
+    static final int DEFER_FRAMES = 6;
+    /** Test seam: false lets tests exercise immediate harvest; true (default in-game) defers harvest by DEFER_FRAMES swaps. */
+    static volatile boolean deferHarvest = true;
+    private static long renderFrames;
+    private record PendingSave(int program, String key, long dueFrame) {}
     private static final ThreadLocal<Boolean> inside = ThreadLocal.withInitial(() -> false);
     static volatile int hits, misses, refused, deferred;
     private static boolean printed, usableChecked, usableResult;
@@ -104,7 +111,10 @@ public final class ShaderBinaryCache {
     }
 
     public static void onDeleteProgram(int program) {
-        try { attached.remove(program); binds.remove(program); saving.remove(program); } catch (Throwable t) { guard.fail(t); }
+        try {
+            attached.remove(program); binds.remove(program); saving.remove(program);
+            pendingSaves.removeIf(p -> p.program == program);
+        } catch (Throwable t) { guard.fail(t); }
     }
 
     /** True skips the stock link: the program came from the cache. */
@@ -129,10 +139,29 @@ public final class ShaderBinaryCache {
         }
     }
 
-    /** After the stock link: a good one is kept. */
+    /** After the stock link: queue binary harvest for DEFER_FRAMES later so driver background shader compilation finishes asynchronously (F-009). */
     public static void onLinked(int program) {
         String key = saving.remove(program);
         if (key == null) return;
+        if (!deferHarvest) { harvestOne(program, key); return; }
+        pendingSaves.add(new PendingSave(program, key, renderFrames + DEFER_FRAMES));
+    }
+
+    /** Render thread (called once per swap from GpuPatches.onSwapDone): harvests at most 2 matured program binaries per frame so no frame stalls. */
+    public static void drainPendingSaves() {
+        renderFrames++;
+        if (!guard.on || pendingSaves.isEmpty()) return;
+        int done = 0;
+        while (done < 2) {
+            PendingSave head = pendingSaves.peek();
+            if (head == null || head.dueFrame > renderFrames) break;
+            if (pendingSaves.poll() == null) break;
+            harvestOne(head.program, head.key);
+            done++;
+        }
+    }
+
+    private static void harvestOne(int program, String key) {
         try {
             if (gl.programi(program, LINK_STATUS) != 1) return;
             int[] format = new int[1];
@@ -214,8 +243,9 @@ public final class ShaderBinaryCache {
     }
 
     static void resetForTest() {
-        src.clear(); pending.clear(); attached.clear(); binds.clear(); saving.clear();
+        src.clear(); pending.clear(); attached.clear(); binds.clear(); saving.clear(); pendingSaves.clear();
         hits = misses = refused = deferred = 0;
+        renderFrames = 0;
         printed = false; usableChecked = false; usableResult = false;
     }
 

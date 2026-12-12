@@ -29,8 +29,15 @@ final class FrameBatch {
 
     private static int pending;                                 // width to start at the first frame after the claim
 
+    /** Auto-clamps default frameThreads (2) to 0 on <= 4 logical cores so low-core CPUs don't oversubscribe; explicit > 2 is respected. */
+    static int effectiveThreads(int raw, int cores) {
+        if (raw <= 1) return 0;
+        if (cores < 6 && raw == 2 && Settings.raw("frameThreads") == null) return 0;
+        return raw;
+    }
+
     static void init() {
-        int w = Settings.enabled ? Settings.num("frameThreads") : 0;
+        int w = Settings.enabled ? effectiveThreads(Settings.num("frameThreads"), Runtime.getRuntime().availableProcessors()) : 0;
         pending = w > 1 && Preload.active() && LuaGate.guard.on ? w : 0;
         guard.on = false;
     }

@@ -153,25 +153,52 @@ public final class KahluaRuntime {
         walkGuard.arm();
     }
 
-    /** Same list and order as stock searchFolders; symlink/junction entries walk the game's code. */
+    /** Same list and order as stock searchFolders; single Files.walkFileTree pass eliminates per-file Wine lstat/stat/toURI syscalls. */
     public static List<String> walkFolders(java.net.URI uri, java.io.File dir, List<String> out) throws Exception {
-        int d = BootDirs.isDir(dir.getAbsolutePath());
-        if (d >= 0 ? d == 1 : dir.isDirectory()) {
-            String[] names = BootDirs.list(dir);
-            if (names == null) names = dir.list();
-            if (names == null) return out;
-            String base = dir.getAbsolutePath();
-            java.nio.file.Path basePath = dir.toPath();
-            for (String name : names) {
-                java.nio.file.Path childPath = basePath.resolve(name);
-                java.io.File child = new java.io.File(base + java.io.File.separator + name);
-                if (BootDirs.isDir(child.getAbsolutePath()) < 0 && java.nio.file.Files.isSymbolicLink(childPath)) zombie.Lua.LuaManager.searchFolders(uri, child);
-                else walkFolders(uri, child, out);
-            }
-        } else if (dir.getAbsolutePath().toLowerCase().endsWith(".lua")) {
-            String rel = zombie.ZomboidFileSystem.instance.getRelativeFile(uri, dir.getAbsolutePath());
-            out.add(rel.toLowerCase(java.util.Locale.ENGLISH));
+        if (BootDirs.guard.on && tableWalkFolders(uri, dir, out)) return out;
+        java.nio.file.Path root = dir.toPath();
+        java.nio.file.attribute.BasicFileAttributes rootAttr;
+        try {
+            rootAttr = java.nio.file.Files.readAttributes(root, java.nio.file.attribute.BasicFileAttributes.class, java.nio.file.LinkOption.NOFOLLOW_LINKS);
+        } catch (java.io.IOException e) {
+            return out;
         }
+        if (rootAttr.isSymbolicLink()) {
+            zombie.Lua.LuaManager.searchFolders(uri, dir);
+            return out;
+        }
+        if (!rootAttr.isDirectory()) {
+            String abs = dir.getAbsolutePath();
+            if (abs.toLowerCase(java.util.Locale.ENGLISH).endsWith(".lua")) {
+                out.add(zombie.ZomboidFileSystem.instance.getRelativeFile(uri, abs).toLowerCase(java.util.Locale.ENGLISH));
+            }
+            return out;
+        }
+        java.nio.file.Files.walkFileTree(root, new java.nio.file.SimpleFileVisitor<>() {
+            @Override public java.nio.file.FileVisitResult preVisitDirectory(java.nio.file.Path d, java.nio.file.attribute.BasicFileAttributes attrs) throws java.io.IOException {
+                if (attrs.isSymbolicLink()) {
+                    try { zombie.Lua.LuaManager.searchFolders(uri, d.toFile()); } catch (Exception e) { throw new java.io.IOException(e); }
+                    return java.nio.file.FileVisitResult.SKIP_SUBTREE;
+                }
+                return java.nio.file.FileVisitResult.CONTINUE;
+            }
+            @Override public java.nio.file.FileVisitResult visitFile(java.nio.file.Path f, java.nio.file.attribute.BasicFileAttributes attrs) throws java.io.IOException {
+                if (attrs.isSymbolicLink()) {
+                    try { zombie.Lua.LuaManager.searchFolders(uri, f.toFile()); } catch (Exception e) { throw new java.io.IOException(e); }
+                    return java.nio.file.FileVisitResult.CONTINUE;
+                }
+                String name = f.getFileName() == null ? "" : f.getFileName().toString();
+                if (name.length() > 4 && name.regionMatches(true, name.length() - 4, ".lua", 0, 4)) {
+                    String abs = f.toAbsolutePath().toString();
+                    String rel = zombie.ZomboidFileSystem.instance.getRelativeFile(uri, abs);
+                    out.add(rel.toLowerCase(java.util.Locale.ENGLISH));
+                }
+                return java.nio.file.FileVisitResult.CONTINUE;
+            }
+            @Override public java.nio.file.FileVisitResult visitFileFailed(java.nio.file.Path f, java.io.IOException exc) {
+                return java.nio.file.FileVisitResult.CONTINUE;
+            }
+        });
         return out;
     }
 
