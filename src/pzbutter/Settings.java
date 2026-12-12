@@ -257,11 +257,14 @@ public final class Settings {
      * by setFromUi. The master switch, the side gate and forcedOff (ModCompat sets it after load) are checked on every call.
      */
     private static final java.util.Map<String, Object> memo = new java.util.concurrent.ConcurrentHashMap<>();
+    /** C-293: one memo per getter. A shared slot let a flag() read of a text or mode key leave a Boolean that text()/mode() then cast to String. */
+    private static final java.util.Map<String, Object> memoNum = new java.util.concurrent.ConcurrentHashMap<>(),
+        memoText = new java.util.concurrent.ConcurrentHashMap<>(), memoMode = new java.util.concurrent.ConcurrentHashMap<>();
     private static final Object ABSENT = new Object();
     private static volatile File loadedFile;
     private static volatile byte[] loadedBytes;
 
-    private static void clearMemo() { memo.clear(); }
+    private static void clearMemo() { memo.clear(); memoNum.clear(); memoText.clear(); memoMode.clear(); }
 
     /** Verified revisions: both censuses ship in the jar, one per game build. */
     static volatile java.util.Set<String> VERIFIED_REVISIONS =
@@ -368,8 +371,8 @@ public final class Settings {
         if (!legacyLines && k.role() == Keys.Role.PARAM) {
             if (!flag(k.unit().key())) n = Integer.parseInt(k.stockValue());
         } else {
-            Object c = memo.get(key);
-            if (c == null) memo.put(key, c = parseNum(raw(key)));
+            Object c = memoNum.get(key);
+            if (c == null) memoNum.put(key, c = parseNum(raw(key)));
             if (c instanceof Integer iv) n = iv;
         }
         return Math.max(min, Math.min(max, n));
@@ -387,8 +390,8 @@ public final class Settings {
         String dflt = k.dflt();
         if (gate(key, k) != Gate.LIVE) return dflt;
         if (!legacyLines && k.role() == Keys.Role.PARAM) return flag(k.unit().key()) ? dflt : k.stockValue();
-        Object c = memo.get(key);
-        if (c == null) memo.put(key, c = parseText(raw(key)));
+        Object c = memoText.get(key);
+        if (c == null) memoText.put(key, c = parseText(raw(key)));
         return c == ABSENT ? dflt : (String) c;
     }
 
@@ -398,11 +401,11 @@ public final class Settings {
     public static String mode(String key) {
         Keys.Key k = Keys.BY_NAME.get(key);
         if (gate(key, k) != Gate.LIVE) return "off";
-        Object c = memo.get(key);
+        Object c = memoMode.get(key);
         if (c == null) {
             String v = raw(key);
             if (v == null && k != null) v = k.dflt();
-            memo.put(key, c = key.equals("presentPacing") && v != null && v.trim().equalsIgnoreCase("clock") ? "clock" : parseMode(v));
+            memoMode.put(key, c = key.equals("presentPacing") && v != null && v.trim().equalsIgnoreCase("clock") ? "clock" : parseMode(v));
         }
         return (String) c;
     }

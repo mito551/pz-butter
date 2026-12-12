@@ -31,6 +31,33 @@ final class BootIoTest {
             otherDrivesAndUnc();
         } finally { BootDirs.sep = sep; }
         missingFileTimesOut();
+        settingsMemoKeepsTypes();
+    }
+
+    /**
+     * C-293: Settings keeps one memo slot per key name. A flag() read of a text, mode or number key left a Boolean there; the
+     * next text()/mode() read cast it to String (wovenJar's save died on it every launch: "Boolean cannot be cast to String")
+     * and num() answered its default. Each getter must answer as if the other had never run.
+     */
+    static void settingsMemoKeepsTypes() {
+        String props = "enabled=true\n";
+        String mode = null, text = null, num = null;
+        for (Keys.Key k : Keys.BY_NAME.values()) {
+            if (mode == null && k.type() == Keys.Type.MODE) { mode = k.name(); props += mode + "=on\n"; }
+            if (text == null && k.type() == Keys.Type.TEXT) { text = k.name(); props += text + "=x1\n"; }
+            if (num == null && k.type() == Keys.Type.NUM && k.role() != Keys.Role.PARAM) num = k.name();
+        }
+        assert mode != null && text != null && num != null;
+        java.io.File f = SelfTest.write(props);
+        Settings.load(f);
+        String m0 = Settings.mode(mode), t0 = Settings.text(text);
+        String n0 = Settings.effective(num);
+        Settings.load(SelfTest.write(props + "#\n"));   // a load that parses clears the memo
+        Settings.flag(mode); Settings.flag(text); Settings.flag(num);
+        assert m0.equals(Settings.mode(mode)) : mode;
+        assert t0.equals(Settings.text(text)) : text;
+        assert n0.equals(Settings.effective(num)) : num;
+        Settings.load(SelfTest.write("enabled=true\n"));
     }
 
     // ---- C-291 native listing ----
