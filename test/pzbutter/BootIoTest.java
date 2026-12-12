@@ -34,6 +34,35 @@ final class BootIoTest {
         } finally { BootDirs.sep = sep; }
         missingFileTimesOut();
         settingsMemoKeepsTypes();
+        vpRealFromParentListing();
+    }
+
+    /**
+     * C-294 (1): Viewpoint's PackPath.real resolves every pack file through toRealPath (~62 s of Wine calls in R-293). With
+     * bootDirCache's listing, a file's real path is its folder's real path plus the listed name; one stock answer teaches the folder.
+     */
+    static void vpRealFromParentListing() throws Exception {
+        java.io.File root = java.nio.file.Files.createTempDirectory("vpreal").toFile().getCanonicalFile();
+        java.io.File pack = new java.io.File(root, "media/viewpoint/pack");
+        assert pack.mkdirs();
+        for (String n : new String[] {"a.txt", "b.txt", "c.txt"}) java.nio.file.Files.writeString(new java.io.File(pack, n).toPath(), "x");
+        BootDirs.guard.on = true;
+        VpPatches.Memo.reset();
+        BootDirs.start(java.util.List.of(root), 1);
+        try {
+            assert BootDirs.awaitAll(5000);
+            java.nio.file.Path a = pack.toPath().resolve("a.txt"), b = pack.toPath().resolve("b.txt"), gone = pack.toPath().resolve("gone.txt");
+            assert VpPatches.Memo.lookup(b) == null : "nothing known yet: stock";
+            VpPatches.Memo.store(a, a.toRealPath());   // the stock answer for a; teaches the folder
+            assert b.toRealPath().equals(VpPatches.Memo.lookup(b)) : VpPatches.Memo.lookup(b);
+            assert gone.equals(VpPatches.Memo.lookup(gone)) : "a name the folder does not hold: the folder's real path plus the name, as stock";
+            for (int i = 0; i < 200; i++) { var r = VpPatches.Memo.lookup(pack.toPath().resolve("c.txt")); if (r == null) VpPatches.Memo.store(pack.toPath().resolve("c.txt"), pack.toPath().resolve("c.txt").toRealPath()); }
+            assert VpPatches.Memo.differ() == 0 : "checked answers match stock";
+            BootDirs.end("test");
+            VpPatches.Memo.reset();
+            VpPatches.Memo.store(a, a.toRealPath());
+            assert VpPatches.Memo.lookup(b) == null : "no listing after the boot: stock";
+        } finally { BootDirs.end("test"); BootDirs.guard.on = false; VpPatches.Memo.reset(); }
     }
 
     /**

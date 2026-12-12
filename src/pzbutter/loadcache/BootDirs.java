@@ -228,6 +228,20 @@ public final class BootDirs {
         return out;
     }
 
+    /** The name as the listed folder spells it on disk; "" when the folder is listed and holds no such name; null: take stock. */
+    @Guarded(value = "guard", orElse = "null")
+    public static String diskName(String folderAbs, String name) {
+        if (!guard.on || folderAbs == null || name == null || !new File(folderAbs).isAbsolute()) return null;
+        String k = key(folderAbs);
+        Table t = tableFor(k);
+        if (t == null) return null;
+        Entry[] es = t.dirs.get(k);
+        if (es == null) return null;
+        String nk = key(name);
+        for (Entry e : es) if (key(e.name()).equals(nk)) return e.name();
+        return okNameStr(name) && !name.equals(".") && !name.equals("..") ? "" : null;
+    }
+
     private static boolean okNameStr(String name) {
         try { return ModScanPatches.okName(Path.of(name)); } catch (java.nio.file.InvalidPathException e) { return false; }
     }
