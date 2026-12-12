@@ -209,6 +209,45 @@ final class Preload {
         return r;
     }
 
+    private static volatile String version;
+
+    /**
+     * The game's version as "major.minor" (42.22), from zombie/core/Core.class's static gameVersion = new GameVersion(major, minor, ...),
+     * read as bytes so the class is never loaded. "" on failure (not cached). REVISION above is a git hash, not this.
+     */
+    static String gameVersion() {
+        String v = version;
+        if (v != null) return v;
+        v = readVersion();
+        if (!v.isEmpty()) version = v;
+        return v;
+    }
+
+    private static String readVersion() {
+        try (var in = ClassLoader.getSystemResourceAsStream("zombie/core/Core.class")) {
+            var cls = ClassFile.of().parse(in.readAllBytes());
+            for (var m : cls.methods()) {
+                if (!m.methodName().equalsString("<clinit>") || m.code().isEmpty()) continue;
+                java.util.List<Integer> ints = new java.util.ArrayList<>();
+                boolean inNew = false;
+                for (var e : m.code().get()) {
+                    if (e instanceof java.lang.classfile.instruction.NewObjectInstruction n) {
+                        inNew = n.className().asInternalName().equals("zombie/core/GameVersion");
+                        ints.clear();
+                    } else if (inNew && e instanceof java.lang.classfile.instruction.ConstantInstruction c && c.constantValue() instanceof Integer i) {
+                        ints.add(i);
+                    } else if (e instanceof java.lang.classfile.instruction.FieldInstruction f && f.opcode() == java.lang.classfile.Opcode.PUTSTATIC) {
+                        if (inNew && f.name().equalsString("gameVersion") && ints.size() >= 2) return ints.get(0) + "." + ints.get(1);
+                        inNew = false;
+                    }
+                }
+            }
+            return "";
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
     private static String readRevision() {
         try (var in = ClassLoader.getSystemResourceAsStream("zombie/GitVersion.class")) {
             var cls = ClassFile.of().parse(in.readAllBytes());

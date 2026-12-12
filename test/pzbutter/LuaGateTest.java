@@ -1540,7 +1540,7 @@ final class LuaGateTest {
         LuaTiming.init();
     }
 
-    /** off (the shipped default) does nothing and prints nothing; a failing scan never throws. */
+    /** off (the shipped default) scans nothing and forces nothing headless; only the Lugli/Chad coordination speaks (R-294: it must run with off too); a failing scan never throws. */
     static void modCompatInitOffDoesNothing() {
         java.io.PrintStream out = System.out;
         java.io.ByteArrayOutputStream cap = new java.io.ByteArrayOutputStream();
@@ -1548,7 +1548,7 @@ final class LuaGateTest {
             System.setOut(new java.io.PrintStream(cap, true));
             Settings.load(SelfTest.write("enabled=true\n"));
             ModCompat.init();
-            assert cap.size() == 0 && Settings.forcedSnapshot().isEmpty();
+            assert !cap.toString().contains("modCompat") && cap.toString().contains("lugliCoord:") && Settings.forcedSnapshot().isEmpty() : cap;
             Settings.load(SelfTest.write("enabled=true\nmodCompat=auto\n"));
             ModCompat.init();                                                       // headless: ZB's list is empty, nothing to scan, nothing forced
             assert Settings.forcedSnapshot().isEmpty();

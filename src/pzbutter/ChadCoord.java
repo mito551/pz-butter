@@ -178,7 +178,7 @@ final class ChadCoord {
 
     /** the launcher JSON edit: our -Dchad.*=off items for the next launch (empty = undo); a player's conflict=on adds nothing */
     static JvmJson.Edit edit() {
-        List<String> add = coordOn() && "42.22".equals(Preload.gameRevision())
+        List<String> add = coordOn() && "42.22".equals(Preload.gameVersion())
             ? jsonFlags(present(), ChadCoord::ourKeyOn, overrides(Settings.raw("devChadSide"))) : List.of();
         return new JvmJson.Edit("chad", add, v -> v.startsWith("-Dchad.agent.conflict=on"));
     }
@@ -194,7 +194,7 @@ final class ChadCoord {
     /** premain: the patch scan runs before main, so the dropped holders are decided here */
     static void premain() {
         try {
-            if (!coordOn() || !present() || !"42.22".equals(Preload.gameRevision())) return;
+            if (!coordOn() || !present() || !"42.22".equals(Preload.gameVersion())) return;
             dropped = droppedHolders(ChadCoord::chadOnNow, overrides(Settings.raw("devChadSide")), HOLDER_PARTS);
         } catch (Throwable t) {
             Log.say(Log.PREFIX + "chadCoord premain failed: " + t);
@@ -205,8 +205,8 @@ final class ChadCoord {
         try {
             if (!coordOn()) { Log.say(Log.PREFIX + "chadCoord: off"); return; }
             if (!present()) { Log.say(Log.PREFIX + "chadCoord: no Chad Optimizer"); return; }
-            String rev = Preload.gameRevision();
-            if (!"42.22".equals(rev)) { Log.say(Log.PREFIX + "chadCoord: game revision " + rev + " is not 42.22, skipping"); return; }
+            String rev = Preload.gameVersion();
+            if (!"42.22".equals(rev)) { Log.say(Log.PREFIX + "chadCoord: game version " + rev + " is not 42.22, skipping"); return; }
             Map<String, Side> override = overrides(Settings.raw("devChadSide"));
             Set<String> off = mainForces(ChadCoord::chadOnNow, override);
             Settings.force(off);
