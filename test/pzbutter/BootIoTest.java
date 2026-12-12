@@ -14,6 +14,7 @@ final class BootIoTest {
             recordSaveLoadHits();
             touchedParentMisses();
             renamedAncestorMisses();
+            churnAboveParentStillHits();
             unknownPathMisses();
             corruptFileIgnored();
             saveDropsUnused();
@@ -191,9 +192,20 @@ final class BootIoTest {
         recordOne(t);
         CanonCache.save(t.file());
         java.io.File a = new java.io.File(t.root(), "a");
-        assert a.setLastModified(a.lastModified() + 5000) : "stands in for a rename inside a (its time changes, B's does not)";
+        assert a.renameTo(new java.io.File(t.root(), "a2")) && new java.io.File(t.root(), "a").mkdirs();   // a new, empty "a" where the old one was
         nextBoot(t);
-        assert CanonCache.hit(t.leaf().getPath() + "/.") == null : "a changed ancestor two levels up: stock";
+        assert CanonCache.hit(t.leaf().getPath() + "/.") == null : "a renamed ancestor two levels up: the folder is gone, stock";
+    }
+
+    /** R-293: Steam and the game write into steamapps and Zomboid all the time; that churn above the parent must not make every entry miss. */
+    static void churnAboveParentStillHits() throws Exception {
+        Tree t = tree();
+        recordOne(t);
+        CanonCache.save(t.file());
+        java.io.File a = new java.io.File(t.root(), "a");
+        assert a.setLastModified(a.lastModified() + 5000) && t.root().setLastModified(t.root().lastModified() + 5000);
+        nextBoot(t);
+        assert CanonCache.hit(t.leaf().getPath() + "/.") != null : "files coming and going two levels up: still a hit";
     }
 
     static void unknownPathMisses() throws Exception {

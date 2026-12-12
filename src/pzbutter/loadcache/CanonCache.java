@@ -67,17 +67,14 @@ public final class CanonCache {
     private static long time(String dir) { return times.computeIfAbsent(dir, d -> new File(d).lastModified()); }
 
     /**
-     * One number for the times of every folder above {@code canon} (the file system root left out).
-     * ponytail: a folder above that changes every boot (files created or deleted in it) makes its entries miss every boot; per-name checks only if R-293 shows a low hit rate.
+     * The times of {@code canon} itself and its parent folder. A rename inside either changes one of them; a renamed folder further up
+     * takes the path away (a missing path's time is 0). Not every folder above: Steam and the game write into steamapps and Zomboid on
+     * every launch, which made all 4306 entries miss in R-293.
+     * ponytail: a case-only rename further up keeps the stale case (Wine finds the path either way); rare, and only a string's case.
      */
     static long stamp(String canon) {
-        long h = 17;
-        int n = 0;
-        for (File d = new File(canon).getParentFile(); d != null && d.getParentFile() != null; d = d.getParentFile()) {
-            h = h * 1_000_003L + time(d.getPath());
-            n++;
-        }
-        return h * 31 + n;
+        File f = new File(canon), p = f.getParentFile();
+        return (time(f.getPath()) * 1_000_003L + (p == null ? 0 : time(p.getPath()))) * 31 + 2;
     }
 
     /** The recorded answer for this absolute path while its folders are unchanged, else null. */
