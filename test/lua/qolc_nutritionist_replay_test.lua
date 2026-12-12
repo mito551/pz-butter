@@ -4,11 +4,13 @@ local root = here:match("^(.*)/test/lua/") or "."
 local SRC = root .. "/mod/PZButter_QoLCompendium/42/media/lua/server/Items/qolc_nutritionist_distributions.lua"
 
 local files = {}
+local vanillaTeaches = false
 local function mkEnv(rooms, mods)
     local handlers = {}
     local env = {
         require = function() end, print = function() end,
         QolcLootSwitch = { Withhold = function() end },
+        QolcVanillaTeachesNutrition = function() return vanillaTeaches end,
         ProceduralDistributions = { list = rooms },
         Events = { OnPreDistributionMerge = { Add = function(f) handlers[#handlers + 1] = f end } },
         getCore = function() return { getVersionNumber = function() return "42.22" end } end,
@@ -58,5 +60,9 @@ check("room count changed: rescan finds D", r3.D.items[3] == "QolcNutritionistMa
 local r4 = rooms()
 mkEnv(r4, { "ModA" })()
 check("mod list changed: rescan, same answer", r4.A.items[6] == 1 and r4.C.items[6] == 0.75)
+vanillaTeaches = true
+local r5 = rooms()
+mkEnv(r5, { "ModA", "ModB" })()
+check("game has its own magazine (42.23): nothing added, record not replayed", #r5.A.items == 4 and #r5.C.items == 4)
 if fails > 0 then os.exit(1) end
 print("ALL OK")

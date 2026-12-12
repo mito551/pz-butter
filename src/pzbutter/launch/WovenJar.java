@@ -10,6 +10,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.ProtectionDomain;
+import java.util.Arrays;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HexFormat;
@@ -524,11 +525,30 @@ public final class WovenJar {
         return names;
     }
 
+    /** True for a jar the launcher started with; mod jars are appended later and are not listed. */
+    static boolean onClassPath(Path source, String classPath, String separator) {
+        Path want = source.toAbsolutePath().normalize();
+        for (String entry : classPath.split(java.util.regex.Pattern.quote(separator)))
+            if (!entry.isEmpty() && Path.of(entry).toAbsolutePath().normalize().equals(want)) return true;
+        return false;
+    }
+
+    /** A mod that hashes the jar the game classes come from. ponytail: Viewpoint is the only one seen; add others here. */
+    static boolean gameJarChecked(java.util.stream.Stream<String> loadedClasses) {
+        return loadedClasses.anyMatch("viewpoint.Hooks"::equals);
+    }
+
     /** Main thread, once every mod's patches are in: saves the classes, or reports the served ones. */
     static void atFirstFrame() {
         if (mode != Mode.DUMP && mode != Mode.SERVE) return;
         try {
             Instrumentation inst = ZbAccess.instrumentation();
+            if (gameJarChecked(Arrays.stream(inst.getAllLoadedClasses()).map(Class::getName))) {
+                // without its list the next launch is a normal one, and then the launcher edit drops the jar
+                Files.deleteIfExists(list);
+                Log.say("wovenJar: off with Viewpoint: it accepts only the game's own jar (first person stays off while the classes come from woven.jar)");
+                return;
+            }
             boolean modsChanged = Settings.flag("wovenJarMods") && jar != null && ModJars.record(jar.getParent());   // Plan 38c M2
             if (mode == Mode.DUMP) {
                 dump(inst);
@@ -582,6 +602,14 @@ public final class WovenJar {
         synchronized (collected) { all = new ArrayList<>(collected); }
         Plan plan = plan(all, changed, early);
         Map<String, byte[]> got = capture(inst, plan.classes());
+        // a mod's classes must come from its own jar: a saved copy would be loaded ahead of it, also after the mod updates
+        String launchPath = System.getProperty("java.class.path", "");
+        got.keySet().removeIf(n -> {
+            try {
+                var src = Class.forName(n.replace('/', '.'), false, ClassLoader.getSystemClassLoader()).getProtectionDomain().getCodeSource();
+                return src != null && !onClassPath(Path.of(src.getLocation().toURI()), launchPath, java.io.File.pathSeparator);
+            } catch (Throwable t) { return true; }
+        });
         if (Settings.flag("luaJit")) {
             try { got.putAll(jitRuntime(Path.of(WovenJar.class.getProtectionDomain().getCodeSource().getLocation().toURI()))); }
             catch (Throwable t) { Log.say("wovenJar: the luaJit classes are not saved: " + t); }

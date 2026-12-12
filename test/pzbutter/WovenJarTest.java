@@ -13,6 +13,10 @@ import me.zed_0xff.zombie_buddy.Patch;
 /** wovenJar (Plan 33 I3): the saved jar and its list, what is left out of it, serving it, and the fallback to a normal start. */
 final class WovenJarTest {
     static void run() throws Exception {
+        check(WovenJar.onClassPath(Path.of("game.jar"), "game.jar:lib.jar", ":"), "a launch jar is saved");
+        check(!WovenJar.onClassPath(Path.of("mods/X/x.jar"), "game.jar:lib.jar", ":"), "a mod jar's classes are not saved");
+        check(WovenJar.gameJarChecked(java.util.stream.Stream.of("zombie.GameWindow", "viewpoint.Hooks")), "Viewpoint turns the woven jar off");
+        check(!WovenJar.gameJarChecked(java.util.stream.Stream.of("viewpoint.input.ThirdPerson")), "a stand-in class is not Viewpoint");
         WovenJar.verifyOthers = false;   // the tests feed fake bytes through wrap(); one case turns the check on
         manifestRoundTripAndStaleness();
         onlyTheCheckKeyDoesNotMakeItStale();
