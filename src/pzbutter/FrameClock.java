@@ -89,6 +89,9 @@ public final class FrameClock {
                 s.begin(now).num(frameNo).ms(intervalNs).ms(stepNs).ms(cpuNs).end(now);
             }
             GpuTimer.tickOverTarget();
+            HostMemGovernor.tick(frameStartNs);
+            ChunkPreRead.tick(frameStartNs);
+            DrivingJoinFast.flushPendingWake();
         } catch (Throwable t) { guard.fail(t); }
         try {   // telemetry has its own guard: its faults must not switch the frame clock off
             FrameWindow.add(intervalNs);

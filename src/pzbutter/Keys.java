@@ -703,6 +703,14 @@ zombieAnimDistantUnderLoad ENTITIES TRADEOFF needs=zombieAnimDistantSkip unit=ch
 zombieAnimDistantChasing ENTITIES TRADEOFF needs=zombieAnimDistantSkip unit=characters role=option
 qualityVerifySteps RENDER TRADEOFF needs=qualityGovernor role=component
 softHeapAdaptive SYSTEM TRADEOFF unit=memory role=part
+hostMemGovernor SYSTEM SPEEDUP unit=memory role=part
+directBufFast BOOT SPEEDUP unit=parsers role=part
+fileQueueFast BOOT SPEEDUP unit=loadparallel role=part
+asyncChunkSave WORLD SPEEDUP unit=streaming role=part
+chunkPreRead WORLD SPEEDUP unit=streaming role=part
+drivingJoinFast WORLD SPEEDUP unit=streaming role=part
+bootSnapshot BOOT SPEEDUP unit=loadcache role=part
+wovenSkipRedone BOOT SPEEDUP unit=launch role=part
 texCompressLarge BOOT TRADEOFF needs=texCompress unit=parsers role=option
 texCompressBc7 BOOT TRADEOFF needs=texCompress unit=parsers role=option
 gcForced SYSTEM TRADEOFF unit=launch role=option
@@ -1348,6 +1356,14 @@ vehicleZoneKey SERVER SPEEDUP
         r.key("zombieAnimDistantChasing", FLAG, "false", CLIENT, false, "zombieAnimDistantChasing: distant zombies that are chasing or thumping may skip too; attacking, hit, highlighted and aimed-at ones never do. You may see far chasers move less smoothly.");
         r.key("qualityVerifySteps", FLAG, "false", CLIENT, false, "qualityVerifySteps: with qualityGovernor, each step down is judged on the frames that follow it; one that does not cut the slow frames (p95 by 5 % or p99 by 10 %) is undone and no further step is tried for 30 s, then 120 s. A weak first step can then keep the stronger later ones from being reached.");
         r.key("softHeapAdaptive", FLAG, "false", CLIENT, false, "softHeapAdaptive: moves Java's soft heap limit (SoftMaxHeapSize, used by ZGC and Shenandoah) with loading and with the memory the game keeps in use, never above the maximum heap. A lower limit makes the collector work earlier; it can cost frame time.");
+        r.key("hostMemGovernor", FLAG, "true", CLIENT, false, "hostMemGovernor: reads Linux/Proton /proc/meminfo and memory PSI every 500 ms; when host available RAM tightens, trims off-heap texture decode caps and direct buffer slabs without calling System.gc().");
+        r.key("directBufFast", FLAG, "true", CLIENT, false, "directBufFast: replaces DirectBufferAllocator's global lock and O(N) ArrayList scan with a lock-free power-of-two native slab pool and O(1) live-byte accounting.");
+        r.key("fileQueueFast", FLAG, "true", CLIENT, false, "fileQueueFast: replaces FileSystemImpl's O(N^2) priority-sorted ArrayList pending queue with O(1) 10-band priority FIFO buckets.");
+        r.key("asyncChunkSave", FLAG, "true", CLIENT, false, "asyncChunkSave: offloads unloaded chunk disk saves from WorldStreamer onto a dedicated background writer thread so saving behind a driving car never stalls loading chunks ahead.");
+        r.key("chunkPreRead", FLAG, "true", CLIENT, false, "chunkPreRead: predicts upcoming chunk coordinates 1.5-4 s ahead of a moving vehicle and pre-reads chunk files on background I/O threads into a bounded 32 MiB RAM cache.");
+        r.key("drivingJoinFast", FLAG, "true", CLIENT, false, "drivingJoinFast: throttles redundant dirtyRecalcGridStackTime resets and coalesces PolygonalMap2 pathfinder wakeups while driving outdoors above 30 km/h.");
+        r.key("bootSnapshot", FLAG, "true", CLIENT, false, "bootSnapshot: persists walked BootDirs mod directory tables keyed by a fast root/workshop fingerprint so warm boots skip walking disk trees.");
+        r.key("wovenSkipRedone", FLAG, "true", CLIENT, false, "wovenSkipRedone: records applied FastTransform keys in woven.txt and skips redoing FastTransform on original game bytes when serving from woven.jar.");
         r.key("texCompressLarge", FLAG, "false", CLIENT, false, "texCompressLarge: with texCompress, textures of at least 512x512 are also compressed when the game would upload them uncompressed (fonts, cursors, UI, icons, masks, noise and lookup tables are left alone). Saves video memory; compression is lossy.");
         r.key("texCompressBc7", FLAG, "false", CLIENT, false, "texCompressBc7: with texCompress, blocks are BC7 instead of BC3: the same memory, finer colour, slower to encode. Needs a graphics card with BPTC. Its blocks are not kept in texCompressDiskCache, and texCompressGpu stays off with it.");
         r.key("gcForced", FLAG, "false", CLIENT, false, "gcForced: asks Java for a full memory cleanup at the main menu, after a world loads, and when memory is tight. Each one can freeze the game briefly.");

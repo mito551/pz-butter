@@ -286,6 +286,14 @@ final class Rewrites {
         for (String c : EcsFast.SITE_CLASSES) ALL.add(new R("ecsLookupFast", c, false, EcsFast::rewrite));
         ALL.add(new R("lightingReadParallel", LightRead.SQUARE, false, LightRead::rewriteSquare));
         ALL.add(new R("lightingReadParallel", LightRead.CELL, false, LightRead::rewriteLoop));
+        ALL.add(new R("directBufFast", DirectBufFast.ALLOCATOR, false, DirectBufFast::rewriteAllocator));
+        ALL.add(new R("directBufFast", DirectBufFast.WRAPPED, false, DirectBufFast::rewriteWrapped));
+        ALL.add(new R("fileQueueFast", FileQueueFast.FS_IMPL, false, FileQueueFast::rewrite));
+        ALL.add(new R("asyncChunkSave", AsyncChunkSave.WORLD_STREAMER, false, AsyncChunkSave::rewriteStreamer));
+        ALL.add(new R("asyncChunkSave", AsyncChunkSave.CHUNK_SAVE, false, AsyncChunkSave::rewriteSaveWorker));
+        ALL.add(new R("chunkPreRead", ChunkPreRead.ISO_CHUNK, false, ChunkPreRead::rewrite));
+        ALL.add(new R("drivingJoinFast", DrivingJoinFast.CHUNK_MAP, false, DrivingJoinFast::rewriteChunkMap));
+        ALL.add(new R("drivingJoinFast", DrivingJoinFast.POLY_MAP, false, DrivingJoinFast::rewritePolyMap));
     }
 
     /** Rewrites keyed by class name so each transformed class pays a map lookup, not a scan of ALL (207 entries). */

@@ -197,6 +197,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `workerQosMac` | speedup | `off` | fixed | macOS QoS class for the frame workers. Off by default. |
 | `gpuPstateFeed` | tradeoff | `false` | its unit | with gpuPstateCtx, a feed-forward rung choice: GPU ms is fitted online from the frame's draw and bake counts (recursive least squares on the GPU timer's samples) and the rung goes up as soon as the predicted load of the frame just issued passes 85 % of the frame interval, without waiting for the second's p90. Needs a frame cap. Off by default. |
 | `softHeapAdaptive` | tradeoff | `false` | its unit | moves Java's soft heap limit (SoftMaxHeapSize, used by ZGC and Shenandoah) with loading and with the memory the game keeps in use, never above the maximum heap. A lower limit makes the collector work earlier; it can cost frame time. |
+| `hostMemGovernor` | speedup | `true` | its unit | reads Linux/Proton /proc/meminfo and memory PSI every 500 ms; when host available RAM tightens, trims off-heap texture decode caps and direct buffer slabs without calling System.gc(). |
 | `gcForced` | tradeoff | `false` | line | asks Java for a full memory cleanup at the main menu, after a world loads, and when memory is tight. Each one can freeze the game briefly. |
 
 ### Game start and world load (switch: `bootFeatures`)
@@ -294,6 +295,10 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `logoSkip` | tradeoff | `true` | line | the studio logo and attribution screens at game start are skipped. |
 | `textureCap` | speedup | `0` | fixed | textures the game limits by its texture size option (items, clothing, vehicles) are scaled down to at most this many pixels on a side, also below the option's lowest value of 256 (0 = off; try 128). Tile packs are not affected. Less video memory and load time for less texture detail. |
 | `texCompressGpu` | speedup | `false` | its unit | with texCompress, BC3 blocks are made by a compute shader on the graphics card at upload (OpenGL 4.3) instead of on the file pool threads, and uploaded straight from the buffer it writes to: no read-back, and the pool threads only decode. Levels under 8x8 and drivers without compute use the stock upload. Off by default. |
+| `directBufFast` | speedup | `true` | its unit | replaces DirectBufferAllocator's global lock and O(N) ArrayList scan with a lock-free power-of-two native slab pool and O(1) live-byte accounting. |
+| `fileQueueFast` | speedup | `true` | its unit | replaces FileSystemImpl's O(N^2) priority-sorted ArrayList pending queue with O(1) 10-band priority FIFO buckets. |
+| `bootSnapshot` | speedup | `true` | its unit | persists walked BootDirs mod directory tables keyed by a fast root/workshop fingerprint so warm boots skip walking disk trees. |
+| `wovenSkipRedone` | speedup | `true` | its unit | records applied FastTransform keys in woven.txt and skips redoing FastTransform on original game bytes when serving from woven.jar. |
 | `texCompressLarge` | tradeoff | `false` | overrides | with texCompress, textures of at least 512x512 are also compressed when the game would upload them uncompressed (fonts, cursors, UI, icons, masks, noise and lookup tables are left alone). Saves video memory; compression is lossy. |
 | `texCompressBc7` | tradeoff | `false` | overrides | with texCompress, blocks are BC7 instead of BC3: the same memory, finer colour, slower to encode. Needs a graphics card with BPTC. Its blocks are not kept in texCompressDiskCache, and texCompressGpu stays off with it. |
 | `bootScreen` | tradeoff | `butter` | line | whose loading-screen progress runs while Lugli Fast Loading is also installed (butter: PZ Butter's boot screen; lugli: Lugli's). The dropdown offers butter and lugli; set bootScreen=off in pzbutter.properties to run neither. Shown only while Lugli Fast Loading is installed. |
@@ -632,6 +637,9 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `handoffLinkDefer` | speedup | `false` | its unit | experimental, not yet run in game: while a map chunk joins, the update of each square's links to its neighbours is put off and run once, before anything reads or writes them and when the chunk is done. devRecalcDeferCheck=true turns this off. |
 | `handoffPairMemo` | speedup | `false` | its unit | experimental, not yet run in game: while a map chunk joins, a pair of neighbouring squares whose collision, path and sight results were already computed in this join, with no square around them recalculated since, is not computed again (pairs next to stairs or slopes always are). devPairMemoCheck=true turns this off. |
 | `handoffBorderBits` | speedup | `false` | overrides | experimental, not yet run in game: while a map chunk waits to join, the collision, path and sight results across its edge are computed on another thread from copies of the squares, and used at the join if the squares have not changed. |
+| `asyncChunkSave` | speedup | `true` | its unit | offloads unloaded chunk disk saves from WorldStreamer onto a dedicated background writer thread so saving behind a driving car never stalls loading chunks ahead. |
+| `chunkPreRead` | speedup | `true` | its unit | predicts upcoming chunk coordinates 1.5-4 s ahead of a moving vehicle and pre-reads chunk files on background I/O threads into a bounded 32 MiB RAM cache. |
+| `drivingJoinFast` | speedup | `true` | its unit | throttles redundant dirtyRecalcGridStackTime resets and coalesces PolygonalMap2 pathfinder wakeups while driving outdoors above 30 km/h. |
 
 ### Engine internals (switch: `engineFeatures`)
 

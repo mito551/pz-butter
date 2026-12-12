@@ -166,3 +166,10 @@ MeshFree
 LoaderMips
 TexDiskCache
 DrawRecorder
+DirectBufFast
+FileQueueFast
+HostMemGovernor
+AsyncChunkSave
+ChunkPreRead
+DrivingJoinFast
+BootSnapshot
