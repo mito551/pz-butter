@@ -173,6 +173,8 @@ public final class MemoryCare {
             if (lastPoolBytes > 0 && b < lastPoolBytes) shrink = (lastPoolBytes - b) >> 20;
             lastPoolBytes = b;
         } catch (Throwable ignored) { }
+        // C-282: no watchdog collection once a world runs: a stop-the-world full GC of 0.4-2.8 s mid-play freed nothing (committed unchanged)
+        if (worldMs != 0) return;
         if (gcDue(watch, ramTier, heap.getUsed() >> 20, heap.getCommitted() >> 20, freePhys, stutter, now, shrink)) collect("memory pressure", true);
     }
 
