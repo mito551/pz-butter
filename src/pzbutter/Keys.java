@@ -312,6 +312,7 @@ hitchSampler DIAG DIAG
 bootSampler DIAG DIAG
 zbScanCache BOOT SPEEDUP unit=loadcache role=part
 zbsFetchParallel BOOT SPEEDUP
+zbRetransformBatch BOOT SPEEDUP
 zbsKeyCacheHours BOOT SPEEDUP 0 6 unit=loadcache role=param
 netStats DIAG DIAG
 stallProbe DIAG DIAG
@@ -956,6 +957,7 @@ vehicleZoneKey SERVER SPEEDUP
         r.key("bootSampler", FLAG, "false", CLIENT, false, "bootSampler: diagnostic. From premain until the world's first frame (at most 900 s), the main thread's stack is read every 50 ms and written to\nZomboid/pzbutter/bootstacks.out.");
         r.key("zbScanCache", FLAG, "false", CLIENT, false, "zbScanCache: IGNORED, the row cannot be turned on (a hit crashes the boot on the full list, see SETTINGS.md). ZombieBuddy's per-mod class scans are kept on disk, keyed by the SHA-256 of the scanned jars, the package and ZombieBuddy's own jar.\nA hit loads the same classes by name in the same order and repeats the same Lua exposures. Signature checks are untouched.");
         r.key("zbsFetchParallel", FLAG, "false", CLIENT, false, "zbsFetchParallel: ZombieBuddy reads every Java-mod author's signature keys from Steam at once, up front, instead of one author at a time. Same keys, same checks. Off by default: parallel requests draw Steam HTTP 429 and the retries sleep, so a full mod list boots slower and a jar can fail verification (Plan 30, 2026-11-21); on only by overrides=+zbsFetchParallel.");
+        r.key("zbRetransformBatch", FLAG, "false", CLIENT, false, "zbRetransformBatch: while ZombieBuddy loads Java mods, their requests to re-patch already loaded game classes are collected and done in one go at the end, instead of one stop-the-world pause per mod and class. Same patches, same final classes. Off until measured.");
         r.key("zbsKeyCacheHours", NUM, "0", CLIENT, false, "zbsKeyCacheHours: keeps the signature keys an author's Steam page listed for this many hours (at most 6; 0 = off).\nEvery jar's signature is still checked at every start; only the page download is skipped. A key an author removes stays trusted for at most this long.");
         r.key("netStats", FLAG, "false", CLIENT, false, "netStats: diagnostic. Per-packet-type counts and bytes once a second in Zomboid/pzbutter/net.out (client) or net-server.out (server).");
         r.key("stallProbe", FLAG, "false", CLIENT, false, "stallProbe: diagnostic. A sleeper outside the game threads writes Zomboid/pzbutter/stalls.out when a 2 ms sleep returns\n50 ms or more late, with safepoint, GC and page-fault deltas.");
