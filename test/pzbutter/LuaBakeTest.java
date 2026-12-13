@@ -40,7 +40,7 @@ final class LuaBakeTest {
         Prototype root = LuaJitTest.compile(src.toString());
         List<Prototype> all = LuaBake.flatten(root);
         int made = LuaBake.run(all, 100);
-        check(made == 4, "four small functions compile, got " + made);
+        check(made == 5, "the main chunk and four small functions compile, got " + made);
         check(LuaBake.run(all, 100) == 0, "a second pass compiles nothing");
         check(LuaJitCache.wasDeclined(LuaJitCompiler.key(all.get(5))), "the big function is recorded as declined");
         LuaJitCache.reset();
