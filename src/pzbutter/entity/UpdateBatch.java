@@ -126,6 +126,13 @@ public final class UpdateBatch {
         check = guard.on && Settings.flag("devEntityUpdateCheck");
         timing = guard.on && Settings.flag("devEntityUpdateTime");
         beTiming = Settings.flag("devEntityBE");
+        eventTiming = Settings.flag("devEntityEvents");
+        if (eventStats != null) eventStats.clear();
+        eventCalls.reset(); eventNs.reset();
+        waitTiming = Settings.flag("devEntityWait");
+        waitFrames = 0;
+        waitStartNs.reset(); waitInlineNs.reset(); waitHelpNs.reset(); waitTailNs.reset(); waitTaskNs.reset();
+        firstStart = 0;
         taskNs.reset(); wallNs = drainNs = inlineNs = 0;
         beBallNs.reset(); beEmNs.reset(); beBallCalls.reset(); beEmCalls.reset();
         checkBad = checked = 0;
@@ -380,6 +387,54 @@ public final class UpdateBatch {
     static boolean timing;
     static final java.util.concurrent.atomic.LongAdder taskNs = new java.util.concurrent.atomic.LongAdder();
     static long wallNs, drainNs, inlineNs;   // inlineNs: the game thread's own steps inside a combined frame (pipeline)
+    /** devEntityEvents: per-event fire counts and ns at the replay fire (game thread). Fires may nest (a Lua handler firing another event), so a nested fire is counted inside its parent's span too. */
+    static boolean eventTiming;
+    static final java.util.concurrent.atomic.LongAdder eventCalls = new java.util.concurrent.atomic.LongAdder();
+    static final java.util.concurrent.atomic.LongAdder eventNs = new java.util.concurrent.atomic.LongAdder();
+    /** Per event name {calls, ns}; fires and the drain are the game thread, so a plain map is fine. */
+    static java.util.HashMap<String, long[]> eventStats;
+    /** devEntityWait: pipeline flight decomposition per pipe frame (game thread): dispatch -> first task start, inline, help, help end -> finish, workers' summed step. */
+    static boolean waitTiming;
+    static long waitFrames;
+    static final java.util.concurrent.atomic.LongAdder waitStartNs = new java.util.concurrent.atomic.LongAdder();
+    static final java.util.concurrent.atomic.LongAdder waitInlineNs = new java.util.concurrent.atomic.LongAdder();
+    static final java.util.concurrent.atomic.LongAdder waitHelpNs = new java.util.concurrent.atomic.LongAdder();
+    static final java.util.concurrent.atomic.LongAdder waitTailNs = new java.util.concurrent.atomic.LongAdder();
+    static final java.util.concurrent.atomic.LongAdder waitTaskNs = new java.util.concurrent.atomic.LongAdder();
+    /** First task start stamp of the current pipe frame, 0 until one runs. A lost race only picks a slightly later start. */
+    static volatile long firstStart;
+
+    static void eventFire(String name, long ns) {
+        eventCalls.increment();
+        eventNs.add(ns);
+        if (eventStats == null) eventStats = new java.util.HashMap<>();
+        long[] s = eventStats.get(name);
+        if (s == null) { s = new long[2]; eventStats.put(name, s); }
+        s[0]++; s[1] += ns;
+    }
+
+    /** Total fires and ns, then the top 16 event names by fire time as name=calls/ms. */
+    static String eventStatus() {
+        long calls = eventCalls.sum();
+        if (calls == 0) return "";
+        StringBuilder b = new StringBuilder(256);
+        b.append(String.format(java.util.Locale.ROOT, "devEntityEvents: %d events, %.1f ms in the fires", calls, eventNs.sum() / 1e6));
+        eventStats.entrySet().stream()
+            .sorted((x, y) -> Long.compare(y.getValue()[1], x.getValue()[1]))
+            .limit(16)
+            .forEach(e -> b.append(String.format(java.util.Locale.ROOT, "; %s=%d/%.1fms", e.getKey(), e.getValue()[0], e.getValue()[1] / 1e6)));
+        if (eventStats.size() > 16) b.append("; ...");
+        return b.toString();
+    }
+
+    static String waitStatus() {
+        long f = waitFrames;
+        if (f == 0) return "";
+        return String.format(java.util.Locale.ROOT,
+            "devEntityWait: %d pipe frames; dispatch->first task start %.3f ms, inline %.1f ms, help %.1f ms, help->finish %.3f ms, workers' summed step %.1f ms",
+            f, waitStartNs.sum() / f / 1e6, waitInlineNs.sum() / f / 1e6, waitHelpNs.sum() / f / 1e6,
+            waitTailNs.sum() / f / 1e6, waitTaskNs.sum() / f / 1e6);
+    }
     /** The most a zombie may move in one frame step per unit of the bucket's multiplier, in squares (generous: a sprinter covers about a fifth of that). */
     static final float MAX_STEP = 1.0f;
 
@@ -607,30 +662,50 @@ public final class UpdateBatch {
             slot.set(s);
             LuaGate.Worker w = Thread.currentThread() instanceof LuaGate.Worker x ? x : null;
             if (w != null) w.pom = pom[i]; else a.multiplier(pom[i]);   // the game thread running a task (pool busy) uses the shared field
-            long t0 = timing ? System.nanoTime() : 0;
+            if (waitTiming && firstStart == 0) firstStart = System.nanoTime();
+            long t0 = timing || waitTiming ? System.nanoTime() : 0;
             try { a.step(its[i], lv[i]); }
             catch (Throwable t) { s.failed = t; }
-            finally { if (w != null) w.pom = 0f; slot.remove(); if (timing) taskNs.add(System.nanoTime() - t0); }
+            finally {
+                if (w != null) w.pom = 0f;
+                slot.remove();
+                long t1 = System.nanoTime();
+                if (timing) taskNs.add(t1 - t0);
+                if (waitTiming) waitTaskNs.add(t1 - t0);
+            }
         };
         FrameBatch.Pipe pipe = null;
         batching = true;
         long w0 = timing ? System.nanoTime() : 0;
+        long disp = waitTiming ? System.nanoTime() : 0;
+        if (waitTiming) firstStart = 0;
+        long h1 = 0;
         try {
             if (n > 0) {
                 pipe = FrameBatch.startPipe(n, task);
                 if (pipe == null) FrameBatch.run(n, task);   // the pool is busy: fly the old way, then the inline queue
             }
-            long i0 = timing ? System.nanoTime() : 0;
+            long i0 = timing || waitTiming ? System.nanoTime() : 0;
             for (int k = 0; k < m; k++) { a.multiplier(inlPom[k]); a.step(inl[k], inlLv[k]); inline++; inlineFlown++; }
-            if (timing) inlineNs += System.nanoTime() - i0;
+            long i1 = System.nanoTime();
+            if (timing) inlineNs += i1 - i0;
+            if (waitTiming) waitInlineNs.add(i1 - i0);
             a.multiplier(1.0f);
+            long h0 = waitTiming ? System.nanoTime() : 0;
             if (pipe != null) pipe.help();   // the workers' tail: tasks nobody has started run here, under the shared field
+            h1 = waitTiming ? System.nanoTime() : 0;
+            if (waitTiming) waitHelpNs.add(h1 - h0);
             a.multiplier(1.0f);
         } catch (Throwable t) {
             sl[0].failed = sl[0].failed == null ? t : sl[0].failed;
         } finally {
             try { if (pipe != null) pipe.finish(); }
             catch (Throwable t) { if (n > 0) sl[0].failed = sl[0].failed == null ? t : sl[0].failed; }
+            if (waitTiming && pipe != null) {
+                if (firstStart != 0) waitStartNs.add(firstStart - disp);
+                if (h1 != 0) waitTailNs.add(System.nanoTime() - h1);
+                waitFrames++;
+            }
             long d0 = 0;
             if (timing) { d0 = System.nanoTime(); wallNs += d0 - w0; }
             try { drainCombined(n, pom, a); } finally { batching = false; if (timing) drainNs += System.nanoTime() - d0; }
@@ -802,6 +877,14 @@ public final class UpdateBatch {
         }
 
         public void fire(Object[] c) {
+            if (UpdateBatch.eventTiming) {
+                long t0 = System.nanoTime();
+                fireStock(c);
+                UpdateBatch.eventFire((String) c[0], System.nanoTime() - t0);
+            } else fireStock(c);
+        }
+
+        private static void fireStock(Object[] c) {
             String e = (String) c[0];
             switch (c.length) {
                 case 1 -> zombie.Lua.LuaEventManager.triggerEvent(e);

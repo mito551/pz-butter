@@ -342,6 +342,8 @@ final class LuaGate {
             if (AnimBatch.deferred > 0) Log.say(AnimBatch.status());
             if (UpdateBatch.batches > 0) Log.say(UpdateBatch.status());
             if (UpdateBatch.beTiming && (UpdateBatch.beBallCalls.sum() > 0 || UpdateBatch.beEmCalls.sum() > 0)) Log.say(UpdateBatch.beStatus());
+            if (UpdateBatch.eventCalls.sum() > 0) Log.say(UpdateBatch.eventStatus());
+            if (UpdateBatch.waitFrames > 0) Log.say(UpdateBatch.waitStatus());
             if (PipeBatch.frames > 0) Log.say(PipeBatch.status());
             if (PlayerLos.passes > 0) Log.say(PlayerLos.status());
             if (SkinPre.players.sum() > 0) Log.say(SkinPre.status());
