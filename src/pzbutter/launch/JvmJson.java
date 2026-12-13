@@ -145,7 +145,7 @@ final class JvmJson {
                 val.remove(j); raw.remove(j); changed = true;
                 List<String> items = List.of(v.substring((isWas ? was : e.markerPrefix()).length()).split(","));
                 if (isWas) { for (String x : items) if (!x.isEmpty()) { val.add(x); raw.add(quote(x)); } }
-                else for (int q = val.size() - 1; q >= 0; q--) if (items.contains(val.get(q))) { val.remove(q); raw.remove(q); }
+                else for (int q = val.size() - 1; q >= 0; q--) if (listed(items, val.get(q))) { val.remove(q); raw.remove(q); }
                 j = Math.min(j, val.size());
             }
         }
@@ -167,12 +167,24 @@ final class JvmJson {
             for (String a2 : e.add()) if (!val.contains(a2)) added.add(a2);   // an equal item of the player's stays theirs: not added, not listed, never undone
             if (added.isEmpty()) continue;
             for (String a2 : added) { val.add(a2); raw.add(quote(a2)); }
-            String mk = e.markerPrefix() + String.join(",", added);
+            String mk = e.markerPrefix() + String.join(",", added.stream().map(JvmJson::shortKey).toList());
             val.add(mk); raw.add(quote(mk));
             changed = true;
         }
         if (!changed) return body;
         return raw.isEmpty() ? "" : lead + String.join(sep, raw) + tail;
+    }
+
+    /** A long item (the class path) is listed in its marker by its first 40 characters, not copied: the copy doubled the command line. */
+    private static final int LONG_ITEM = 200, KEY_LEN = 40;
+
+    static String shortKey(String item) {
+        return item.length() > LONG_ITEM && !item.substring(0, KEY_LEN).contains(",") ? "@" + item.substring(0, KEY_LEN) : item;
+    }
+
+    private static boolean listed(List<String> items, String v) {
+        if (items.contains(v)) return true;
+        return v.length() > LONG_ITEM && items.contains(shortKey(v));
     }
 
     // ---- file ----

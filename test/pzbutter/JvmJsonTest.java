@@ -32,6 +32,9 @@ final class JvmJsonTest {
         List<JvmJson.Edit> kept = JvmJson.sized(base, List.of(JIT, big));
         String out = JvmJson.apply(base, kept);
         assert JvmJson.cmdLineChars(out) <= JvmJson.CMDLINE_LIMIT && !out.contains("java.class.path") && out.contains("-XX:+Foo") : "only the big edit is dropped";
+        String once = JvmJson.apply(base, List.of(big));
+        assert JvmJson.cmdLineChars(once) < 2 * big.add().get(0).length() + 400 : "the marker no longer repeats the value";
+        assert JvmJson.apply(once, List.of(new JvmJson.Edit("aot", List.of(), a -> false))).equals(base) : "undo removes the long item by its short key";
         assert JvmJson.sized(base, List.of(JIT)).size() == 1 && JvmJson.apply(base, JvmJson.sized(base, List.of(JIT))).contains("-XX:+Foo") : "small edits stay";
     }
 
