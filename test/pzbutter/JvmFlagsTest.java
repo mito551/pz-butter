@@ -23,6 +23,8 @@ final class JvmFlagsTest {
         aotChangedFilesRerecord();
         aotClasspathNeedsJars();
         unsignedCopy();
+        cleanManifestDropsDigestsKeepsHeaders();
+        usableRebuildsV1Stamp();
         wovenWithoutAot();
         gcWorksOnG1OnlyArrays();
         playerEqualItemSurvivesUndo();
@@ -204,6 +206,29 @@ final class JvmFlagsTest {
             assert !Files.exists(dst.resolveSibling("game-unsigned.jar.tmp"));
             Files.writeString(src, "not a zip");
             assert !UnsignedJar.usable(src, dst, null) : "a broken jar is no copy";
+        } finally {
+            try (var w = Files.walk(d)) { w.sorted(java.util.Comparator.reverseOrder()).forEach(p -> p.toFile().delete()); }
+        }
+    }
+
+    static void cleanManifestDropsDigestsKeepsHeaders() throws Exception {
+        StringBuilder m = new StringBuilder("Manifest-Version: 1.0\r\nMain-Class: zombie.GameWindow\r\nMulti-Release: true\r\n\r\n");
+        for (int i = 0; i < 1000; i++) m.append("Name: zombie/C").append(i).append(".class\r\nSHA-256-Digest: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\r\n\r\n");
+        String out = new String(UnsignedJar.cleanManifest(m.toString().getBytes()));
+        assert out.length() < 256 && out.contains("Main-Class: zombie.GameWindow") && out.contains("Multi-Release: true") && !out.contains("Digest") : out;
+        assert new String(UnsignedJar.cleanManifest("junk".getBytes())).startsWith("Manifest-Version: 1.0") : "unparsable";
+    }
+
+    static void usableRebuildsV1Stamp() throws Exception {
+        Path d = Files.createTempDirectory("unsigv1");
+        try {
+            Path src = d.resolve("g.jar"), dst = d.resolve("game-unsigned.jar");
+            writeJar(src, "one");
+            Files.copy(src, dst);
+            Files.writeString(d.resolve("game-unsigned.jar.src"), JvmFlags.fingerprint(src));   // the old stamp form
+            assert UnsignedJar.usable(src, dst, null);
+            assert Files.readString(d.resolve("game-unsigned.jar.src")).startsWith("v2|") : "rebuilt";
+            assert jarNames(dst).equals(List.of("META-INF/MANIFEST.MF", "a/B.class")) : jarNames(dst);
         } finally {
             try (var w = Files.walk(d)) { w.sorted(java.util.Comparator.reverseOrder()).forEach(p -> p.toFile().delete()); }
         }
