@@ -254,14 +254,31 @@ final class JvmJson {
 
     // ---- the heap rule ----
 
+    /** C-303: the game's own launcher file ships this heap; the full mod list ran out of it (2026-12-13). It is the game's value, not the player's: replaced, kept in the .was marker. */
+    static final String STOCK_HEAP = "-Xmx3072m";
+
     static boolean heapPlayerHas(String a) {
-        return a.startsWith("-Xmx") || a.startsWith("-Xms") || a.startsWith("-XX:MaxRAMPercentage") || a.startsWith("-XX:InitialRAMPercentage");
+        return !a.equals(STOCK_HEAP) && (a.startsWith("-Xmx") || a.startsWith("-Xms") || a.startsWith("-XX:MaxRAMPercentage") || a.startsWith("-XX:InitialRAMPercentage"));
     }
 
     /** C-286: on <= 16 GiB RAM machines, half of RAM (~8 GiB) plus off-heap buffers + Proton/GL pushes the host into swap; cap at min(5120, ram/3). */
+    static long heapMb(long ramMb) { return ramMb <= 17_408 ? Math.max(2048, Math.min(5120, ramMb / 3)) : ramMb / 2; }
+
     static Edit heapEdit(long ramMb) {
-        long target = ramMb <= 17_408 ? Math.max(2048, Math.min(5120, ramMb / 3)) : ramMb / 2;
-        return new Edit("heap", List.of("-Xmx" + target + "m"), JvmJson::heapPlayerHas);
+        long target = heapMb(ramMb);
+        return new Edit("heap", List.of("-Xmx" + target + "m"), JvmJson::heapPlayerHas, null, STOCK_HEAP::equals);
+    }
+
+    // ---- the collector, with Viewpoint ----
+
+    /**
+     * C-304: Viewpoint swaps the stock -XX:+UseZGC (the game's Windows 10 array) for -XX:+UseShenandoahGC by rewriting this file
+     * and closing the game, and refuses once we have touched the file since start (2026-12-13: the click did nothing, the next
+     * launch closed). With Viewpoint installed we make the same swap ourselves: no prompt, no forced quit. Without it, undone.
+     */
+    static Edit collectorEdit(boolean viewpoint) {
+        return new Edit("collector", viewpoint ? List.of("-XX:+UseShenandoahGC") : List.of(), a -> false,
+            "-XX:+UseZGC"::equals, a -> a.equals("-XX:+UseZGC") || a.contains("ZGenerational"));
     }
 
     private static final List<java.util.function.Supplier<Edit>> EDITS = new java.util.concurrent.CopyOnWriteArrayList<>();
@@ -288,7 +305,12 @@ final class JvmJson {
                 long ram = ((com.sun.management.OperatingSystemMXBean) java.lang.management.ManagementFactory.getOperatingSystemMXBean()).getTotalMemorySize() >> 20;
                 List<Edit> edits = new ArrayList<>();
                 edits.add(heapEdit(ram));
+                long max = Runtime.getRuntime().maxMemory() >> 20, want = heapMb(ram);
+                if (on && max < want - 256)   // C-303: the 14:39 crash ran on the stock 3 GB and never said so
+                    Log.say("jvmJson: this launch runs on a " + max + " MB heap, under the " + want + " MB this machine should get; a large mod list can run out of memory"
+                        + " before the next launch picks up the launcher file (unless the player's own -Xmx keeps it)");
                 edits.add(ChadCoord.edit());
+                edits.add(collectorEdit(pzbutter.Main.classPresent("viewpoint.platform.Collector")));
                 for (var s : EDITS) edits.add(s.get());
                 Path file = Path.of(System.getProperty("user.dir", "."), "ProjectZomboid64.json");
                 String json = Files.isRegularFile(file) ? Files.readString(file) : null;
