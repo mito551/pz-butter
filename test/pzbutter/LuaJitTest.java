@@ -21,6 +21,7 @@ final class LuaJitTest {
         differential();
         thresholdCounts();
         keyStable();
+        keyIgnoresLineInfo();
         cacheRoundTrip();
         cacheFollowsWovenGeneration();
         cacheWithoutWovenJar();
@@ -240,6 +241,15 @@ final class LuaJitTest {
     private static void keyStable() throws Exception {
         check(LuaJitCompiler.key(fn(7)).equals(LuaJitCompiler.key(fn(7))), "same source, same key");
         check(!LuaJitCompiler.key(fn(7)).equals(LuaJitCompiler.key(fn(8))), "a changed constant, another key");
+    }
+
+    /** Plan lua-bake-cache task 1: two functions that differ only in line numbers share a key, and then the compiler must give the same class bytes. */
+    private static void keyIgnoresLineInfo() throws Exception {
+        var a = compile("local function f(a) return a + 1 end return f").prototypes[0];
+        var b = compile("\n\n\nlocal function f(a)\n\n return a + 1\n end return f").prototypes[0];
+        check(LuaJitCompiler.key(a).equals(LuaJitCompiler.key(b)), "line numbers are not in the key");
+        check(java.util.Arrays.equals(LuaJitCompiler.compile(a, "pzbutter/LuaJitLx"), LuaJitCompiler.compile(b, "pzbutter/LuaJitLx")),
+            "equal keys give equal class bytes, so the class never reads line info");
     }
 
     /** 60 compiled functions are written to luajit.jar, read back through a loader that has it, and every key is found with its KEY field equal. */
