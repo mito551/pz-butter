@@ -37,6 +37,7 @@ lightingStrongDelta 0 255
 lightingStrongFrameMs 0 1000
 loadWorkers 0 15
 lowerCpuMode 0 4
+luaJitCachedThreshold 1 1000
 luaLoadBudgetUs 0 100000
 luaTickHz 0 240
 luaTickMaxStaleMs 16 10000
@@ -68,8 +69,8 @@ zombieAnimDistantFarEvery 1 1000
 zombieAnimDistantFarTiles 0 10000
 zombieAnimDistantTiles 1 10000
 zombieBoneSkipOffscreenEvery 1 1000
-zombieLodFixed3d 0 510
 zombieLodBand 0 64
+zombieLodFixed3d 0 510
 zombieLodUncappedFps 0 240
 zombieModelAddBudgetUs 0 100000
 zombieSimLodSteps 1 3
