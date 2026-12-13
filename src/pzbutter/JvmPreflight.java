@@ -52,6 +52,7 @@ final class JvmPreflight {
             for (String f : flags) {
                 if (f.startsWith("-Djava.class.path=")) { cp = new ArrayList<>(List.of(f.substring(18).split(Pattern.quote(File.pathSeparator)))); continue; }   // the override replaces the launcher's, as in the real launch
                 if (f.startsWith("-XX:AOTCacheOutput=")) { if (tmp == null) tmp = Files.createTempFile("pzbutter-preflight", ".aot"); Files.deleteIfExists(tmp); cmd.add("-XX:AOTCacheOutput=" + tmp); }
+                else if (f.startsWith("-XX:AOTConfiguration=")) { if (tmp == null) tmp = Files.createTempFile("pzbutter-preflight", ".aot"); cmd.add("-XX:AOTConfiguration=" + tmp + ".config"); }
                 else if (f.startsWith("-XX:AOTCache=")) continue;   // a use launch with a missing file is only a warning; nothing to prove
                 else cmd.add(f);
             }
@@ -62,13 +63,13 @@ final class JvmPreflight {
             out = Files.createTempFile("pzbutter-preflight", ".out");
             Process p = new ProcessBuilder(cmd).redirectErrorStream(true).redirectOutput(out.toFile())
                 .directory(new File(System.getProperty("user.dir", "."))).start();
-            if (!p.waitFor(30, TimeUnit.SECONDS)) {
-                // A JVM that refuses a flag stops within a second. One still alive after 30 s got through flag parsing and is writing its AOT cache at exit
+            if (!p.waitFor(15, TimeUnit.SECONDS)) {
+                // A JVM that refuses a flag stops within a second. One still alive after 15 s got through flag parsing and is writing its AOT cache at exit
                 // (under Wine that child can hang: R-212, "no exit after 60 s" with only affinity warnings), so it counts as accepted unless it printed an error.
                 p.destroyForcibly();
                 String o = text(out);
                 boolean ok = !looksRefused(o);
-                if (!ok) why = "no exit after 30 s" + head(out);
+                if (!ok) why = "no exit after 15 s" + head(out);
                 return ok;
             }
             int code = p.exitValue();

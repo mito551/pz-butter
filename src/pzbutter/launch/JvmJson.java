@@ -32,25 +32,41 @@ final class JvmJson {
     // ---- pure edit ----
 
     /**
-     * The heap edit looks at the whole file: a player's -Xmx in the top-level array must keep us out of the nested per-platform arrays
-     * too (they may be appended after it and would override it). Our own heap items, listed in the marker, do not count.
+     * The heap and AOT edits look at the whole file: a player's -Xmx (or classpath, or AOT flag) in the top-level array must keep us out of the nested per-platform arrays
+     * too (they may be appended after it and would override it). Our own items, listed in the marker, do not count.
      */
     private static List<Edit> heapGlobal(String json, List<Edit> edits) {
         List<String> all = new ArrayList<>(), ours = new ArrayList<>();
         java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"((?:[^\"\\\\]++|\\\\.)*+)\"").matcher(json);
         while (m.find()) all.add(unescape(m.group(1)));
         for (Edit e : edits) {
-            if (!e.marker().equals("heap")) continue;
+            if (!global(e)) continue;
             for (String v : all) if (v.startsWith(e.markerPrefix())) ours.addAll(List.of(v.substring(e.markerPrefix().length()).split(",")));
         }
         List<Edit> out = new ArrayList<>(edits.size());
         for (Edit e : edits) {
             boolean player = false;
-            if (e.marker().equals("heap") && !e.add().isEmpty())
-                for (String v : all) if (!ours.contains(v) && !v.startsWith("-Dpzbutter.") && e.playerHas().test(v)) { player = true; break; }
-            out.add(player ? new Edit(e.marker(), List.of(), e.playerHas(), null, null) : e);
+            if (global(e) && !e.add().isEmpty())
+                for (String v : all) if (!listed(ours, v) && !v.startsWith("-Dpzbutter.") && e.playerHas().test(v)) { player = true; break; }
+            out.add(player ? undoOnly(e) : e);
         }
         return out;
+    }
+
+    private static boolean global(Edit e) { return e.marker().equals("heap") || e.marker().equals("aot"); }
+
+    private static Edit undoOnly(Edit e) { return new Edit(e.marker(), List.of(), e.playerHas(), null, null); }
+
+    /** True when position k of the file is directly in the outer object, not inside a platform's own block. */
+    private static boolean topLevel(String s, int k) {
+        int depth = 0;
+        for (int i = 0; i < k; i++) {
+            char c = s.charAt(i);
+            if (c == '"') i = stringEnd(s, i);
+            else if (c == '{') depth++;
+            else if (c == '}') depth--;
+        }
+        return depth == 1;
     }
 
     static String apply(String json, List<Edit> edits) {
@@ -67,7 +83,9 @@ final class JvmJson {
             while (i < json.length() && Character.isWhitespace(json.charAt(i))) i++;
             if (i >= json.length() || json.charAt(i) != '[') throw new IllegalArgumentException("vmArgs is not an array");
             int end = arrayEnd(json, i);
-            out.append(json, pos, i + 1).append(editArray(json.substring(i + 1, end), edits));
+            // AOT flags and the classpath go into the top array only: the launcher appends the platform's array to it
+            List<Edit> here = topLevel(json, k) ? edits : edits.stream().map(e -> e.marker().equals("aot") ? undoOnly(e) : e).toList();
+            out.append(json, pos, i + 1).append(editArray(json.substring(i + 1, end), here));
             pos = end;
         }
         out.append(json, pos, json.length());

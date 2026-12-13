@@ -25,7 +25,7 @@ final class JvmJsonTest {
 
     /** 2026-12-13: a 7.8 KB class path, written as item and marker into the top and the platform array, passed 32767 characters: no start. */
     static void jsonBigEditKeptOffTheCommandLine() {
-        String cp = "-Djava.class.path=" + "C:\\mods\\x.jar;".repeat(1500);
+        String cp = "-Djava.class.path=" + "C:\\mods\\x.jar;".repeat(2500);
         JvmJson.Edit big = new JvmJson.Edit("aot", List.of(cp), a -> a.startsWith("-Djava.class.path="));
         String base = "{\n\t\"vmArgs\": [\n\t\t\"-Xmx4g\"\n\t],\n\t\"w\": { \"vmArgs\": [ \"-XX:+UseG1GC\" ] }\n}\n";
         assert JvmJson.cmdLineChars(JvmJson.apply(base, List.of(big))) > JvmJson.CMDLINE_LIMIT : "the case is big enough to matter";

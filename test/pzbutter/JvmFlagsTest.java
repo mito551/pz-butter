@@ -135,7 +135,7 @@ final class JvmFlagsTest {
         assert JvmFlags.nextAot(false, false, false, U, true) == L;
         Path c = Path.of("/x/client.aot");
         String cp = "-Djava.class.path=projectzomboid.jar";
-        assert JvmFlags.aotEdit(R, c, true, "projectzomboid.jar").add().equals(List.of(cp, "-XX:AOTCacheOutput=" + c, "-XX:-AOTClassLinking", "-Xlog:aot=info:file=" + c + ".log"));
+        assert JvmFlags.aotEdit(R, c, true, "projectzomboid.jar").add().equals(List.of(cp, "-XX:AOTCacheOutput=" + c, "-XX:-AOTClassLinking", "-Xlog:aot=info:file=" + c + ".%p.log"));
         assert JvmFlags.aotEdit(U, c, true, "projectzomboid.jar").add().equals(List.of(cp, "-XX:AOTCache=" + c));
         assert JvmFlags.aotEdit(JvmFlags.Aot.LOOSE, c, true, "projectzomboid.jar").add().isEmpty();
         assert JvmFlags.aotEdit(U, c, true, "x.jar").playerHas().test("-Djava.class.path=mine.jar") : "a player's own classpath override keeps us out";
@@ -305,6 +305,7 @@ final class JvmFlagsTest {
         JvmPreflight.selfJar = jar;
         try {
             assert JvmPreflight.ok(List.of("-XX:AOTCacheOutput=/x/y.aot"), List.of()) : "jar only: a cache can be made";
+            assert JvmPreflight.ok(List.of("-XX:AOTMode=record", "-XX:AOTConfiguration=/x/no/such/dir/y.config"), List.of()) : "two-step record: the dry run writes its own config file " + JvmPreflight.why;
             assert !JvmPreflight.ok(List.of("-XX:AOTCacheOutput=/x/y.aot"), List.of(dir.toString())) : "a directory on the classpath: no AOT cache";
             assert JvmPreflight.ok(List.of("-Djava.class.path=" + jar, "-XX:AOTCacheOutput=/x/y.aot"), List.of(dir.toString())) : "our override replaces the launcher classpath";
         } finally { JvmPreflight.selfJar = null; Files.delete(dir.resolve("f.txt")); Files.delete(dir); Files.delete(jar); }
