@@ -590,6 +590,7 @@ fi
 
 # step 9 wait
 echo "[step9] waiting for game exit"
+ZB_CHECKS=0; ZB_REJECTED=0
 DEADLINE=""
 if [[ -n "$TIMEOUT" ]]; then
     DEADLINE=$(( $(date +%s) + TIMEOUT ))
@@ -604,6 +605,19 @@ while kill -0 "$GAME_PID_ACTUAL" 2>/dev/null; do
         for _ in $(seq 30); do pz_pids >/dev/null 2>&1 || break; sleep 1; done
         TIMED_OUT=1
         break
+    fi
+    # C-307: ZombieBuddy rejected the jars (Steam answered HTTP 429 to its signature check): the game idles at the menu, so end the run now and mark it void
+    if (( ZB_CHECKS < 150 )); then
+        ZB_CHECKS=$((ZB_CHECKS + 1))
+        if [[ "$Z/console.txt" -nt "$LAUNCH_MARK" ]] && grep -q 'ZBS verification invalid' "$Z/console.txt" 2>/dev/null; then
+            echo "[step9] ZombieBuddy rejected a jar (ZBS verification invalid): void run, killing game pid $GAME_PID_ACTUAL"
+            ZB_REJECTED=1
+            kill "$GAME_PID_ACTUAL" 2>/dev/null || true
+            for _ in $(seq 30); do kill -0 "$GAME_PID_ACTUAL" 2>/dev/null || break; sleep 1; done
+            kill -0 "$GAME_PID_ACTUAL" 2>/dev/null && kill -9 "$GAME_PID_ACTUAL" 2>/dev/null || true
+            for _ in $(seq 30); do pz_pids >/dev/null 2>&1 || break; sleep 1; done
+            break
+        fi
     fi
     sleep 2
 done
@@ -660,6 +674,11 @@ EOF
 if [[ "$SCENE" == "S7" ]]; then WINDOW_HINT="w1"; else WINDOW_HINT="scene"; fi
 echo "[step12] profile with:"
 echo "  python3 $TOOLS/frames.py $RUN_DIR/frames.out --marks $RUN_DIR/marks.out --window $WINDOW_HINT"
+if (( ZB_REJECTED )); then
+    echo "run VOID: ZombieBuddy rejected jars (ZBS verification invalid; usually Steam HTTP 429): $RUN_DIR"
+    echo "result=void (ZBS verification invalid)" >> "$RUN_DIR/run.opts"
+    exit 4
+fi
 if [[ $SCENE != S7 ]] && ! grep -q "^mark scene.start " "$RUN_DIR/marks.out" 2>/dev/null; then
     echo "run FAILED: no scene.start mark (see $RUN_DIR/game-stdout.log and console.txt): $RUN_DIR"
     echo "result=failed (no scene.start)" >> "$RUN_DIR/run.opts"
