@@ -14,6 +14,9 @@ final class KeysMetaTest {
             assert (k.kind() == Keys.Kind.DEV) == (k.group() == Keys.Group.DEV) : k.name();
             assert (k.kind() == Keys.Kind.DIAG) == (k.group() == Keys.Group.DIAG) : k.name();
             for (String n : k.needs()) assert Keys.BY_NAME.containsKey(n) : k.name() + " needs " + n;
+            // C-222: a param is a constant (Settings.text / num / mode ignore the file for it): a settable TRADEOFF must be an option
+            if (k.kind() == Keys.Kind.TRADEOFF && k.role() == Keys.Role.PARAM)
+                assert !k.needs().isEmpty() && k.type() != Keys.Type.MODE && k.type() != Keys.Type.TEXT : k.name() + " is a TRADEOFF param that nothing can set";
         }
         assert Keys.BY_NAME.get("enabled").kind() == Keys.Kind.TOP;
         assert Keys.BY_NAME.get("treesInChunkTexture").kind() == Keys.Kind.TRADEOFF;

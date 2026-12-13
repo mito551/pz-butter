@@ -506,8 +506,8 @@ slackWork FRAME TRADEOFF role=component
 frameBudgetShared FRAME TRADEOFF needs=slackWork unit=present role=part
 luaTickHz LUA TRADEOFF 0 240 stock=0 unit=luabudget role=option
 luaTickMaxStaleMs LUA TRADEOFF 16 10000 needs=luaTickHz unit=luabudget role=param
-luaTickModsCapped LUA TRADEOFF needs=luaTickHz unit=luabudget role=param
-luaTickModsEveryFrame LUA TRADEOFF needs=luaTickHz unit=luabudget role=param
+luaTickModsCapped LUA TRADEOFF needs=luaTickHz unit=luabudget role=option
+luaTickModsEveryFrame LUA TRADEOFF needs=luaTickHz unit=luabudget role=option
 jvmJson BOOT TRADEOFF unit=launch role=option
 gcMode BOOT TRADEOFF needs=jvmJson unit=launch role=option
 gcG1Tuned BOOT TRADEOFF needs=gcMode unit=launch role=part
@@ -645,7 +645,7 @@ renderPrewarmOutlines RENDER SPEEDUP needs=renderPrewarm unit=characters role=pa
 uiDepsKeyIndex UI SPEEDUP needs=uiRetained unit=ui role=part
 uiAnimate UI SPEEDUP needs=uiRetained unit=ui role=part
 uiSlack UI TRADEOFF needs=slackWork unit=ui role=option
-uiSlackBudget UI TRADEOFF needs=uiSlack unit=ui role=param
+uiSlackBudget UI TRADEOFF needs=uiSlack unit=ui role=option
 uiMoveReplay UI SPEEDUP needs=uiRetained unit=ui role=part
 modelLockPerInstance ENTITIES SPEEDUP unit=characters role=part
 entityUpdateParallel ENTITIES TRADEOFF unit=entity role=option
