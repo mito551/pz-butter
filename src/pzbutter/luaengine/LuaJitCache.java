@@ -52,7 +52,7 @@ final class LuaJitCache {
         return WovenJar.servedBy(System.getProperty("java.class.path", ""), java.io.File.pathSeparator) && Files.isRegularFile(woven().resolve("woven.txt"));
     }
 
-    static void reset() { wovenDir = null; names = null; kept.clear(); declinedKeys.clear(); hits.set(0); keep = false; minToSave = 20; minNew = 20; loader = LuaJit.class.getClassLoader(); dir = null; }
+    static void reset() { wovenDir = null; names = null; kept.clear(); keptBytes.set(0); declinedKeys.clear(); hits.set(0); keep = false; minToSave = 20; minNew = 20; loader = LuaJit.class.getClassLoader(); dir = null; }
 
     static Path folder() { Path d = dir; return d != null ? d : Dirs.out("luajit").toPath(); }
 
@@ -177,7 +177,9 @@ final class LuaJitCache {
     static boolean wasDeclined(String key) { return declinedKeys.contains(key); }
 
     /** Called when a class is compiled. */
-    static void compiled(String internalName, byte[] bytes) { if (keep) kept.put(internalName, bytes); }
+    static final java.util.concurrent.atomic.AtomicLong keptBytes = new java.util.concurrent.atomic.AtomicLong();
+
+    static void compiled(String internalName, byte[] bytes) { if (keep && kept.put(internalName, bytes) == null) keptBytes.addAndGet(bytes.length); }
 
     /**
      * Writes luajit.jar, then luajit.list. An existing jar of this generation is read first and the new classes are added to it, so

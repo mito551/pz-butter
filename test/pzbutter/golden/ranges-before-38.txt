@@ -37,6 +37,7 @@ lightingStrongDelta 0 255
 lightingStrongFrameMs 0 1000
 loadWorkers 0 15
 lowerCpuMode 0 4
+luaBakeMaxMb 1 512
 luaJitCachedThreshold 1 1000
 luaLoadBudgetUs 0 100000
 luaTickHz 0 240

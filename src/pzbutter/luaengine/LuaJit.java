@@ -65,6 +65,9 @@ public final class LuaJit {
     }
 
     /** The state of p: a LuaJitCompiled, NEVER, QUEUED or null. */
+    /** How many times the interpreter entered p this session (approximate, 0 = never or no slot). */
+    static int entries(Prototype p) { int s = T.slot(p, false); return s < 0 ? 0 : T.CALLS[s]; }
+
     static Object jit(Prototype p) { int s = T.slot(p, false); return s < 0 ? null : T.JIT.getAcquire(s); }
 
     static void setJit(Prototype p, Object v) { int s = T.slot(p, true); if (s >= 0) T.JIT.setRelease(s, v); }

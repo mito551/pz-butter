@@ -165,6 +165,7 @@ errorBoxOff LUA TRADEOFF unit=logs role=option
 luaErrorThrottle LUA TRADEOFF unit=logs role=part
 luaJit LUA TRADEOFF unit=luaengine role=option
 luaBake LUA TRADEOFF needs=luaJit unit=luaengine role=part
+luaBakeMaxMb LUA TRADEOFF 1 512 stock=16 needs=luaBake unit=luaengine role=param
 luaJitCachedThreshold LUA TRADEOFF 1 1000 stock=1000 needs=luaJit unit=luaengine role=param
 mapObjectsFast BOOT SPEEDUP unit=parsers role=part
 hotsaveWarmup WORLD SPEEDUP unit=streaming role=part
@@ -816,7 +817,8 @@ vehicleZoneKey SERVER SPEEDUP
         r.key("quietLog", FLAG, "false", CLIENT, false, "quietLog: changes the log. Vanilla lines the game already worked around (font fallback, name sanitising, defaulted helper bone, skipped vehicle script part, a duplicate item id) are not printed; other lines print like before.");
         r.key("errorBoxOff", FLAG, "false", CLIENT, false, "errorBoxOff: the red on-screen ERROR counter box is not drawn; errors still go to the log.");
         r.key("luaErrorThrottle", FLAG, "false", CLIENT, false, "luaErrorThrottle: changes the log. An error from the same Lua instruction is formatted and printed the first 3 times, then counted with one line every 100; the in-game error counter, popup and error list still get every one. Off in debug mode.");
-        r.key("luaBake", FLAG, "false", CLIENT, false, "luaBake: after the world starts, a low-priority thread compiles every Lua function the luaJit compiler accepts (not only the ones entered 1,000 times) and adds the classes to the luaJit cache, so later launches find them there. Costs CPU for a while after the first launch with a new mod list. Needs luaJit. Off while pz-luajit runs.");
+        r.key("luaBake", FLAG, "false", CLIENT, false, "luaBake: after the world starts, a low-priority thread compiles every Lua function the luaJit compiler accepts (not only the ones entered 1,000 times) and adds the classes to the luaJit cache, so later launches find them there. Costs CPU for a while after the first launch with a new mod list. Only functions the game entered, most entered first, up to luaBakeMaxMb. Needs luaJit. Off while pz-luajit runs.");
+        r.key("luaBakeMaxMb", NUM, "16", CLIENT, false, "luaBakeMaxMb: luaBake stops once the classes it compiled this session pass this many megabytes (most entered functions first; a function the game never entered is left alone). Later sessions add more. Needs luaBake.");
         r.key("luaJitCachedThreshold", NUM, "1000", CLIENT, false, "luaJitCachedThreshold: a Lua function whose compiled class is already in the luaJit cache installs it at this many entries instead of 1,000 (1 = at the first entry; costs one hash of the function). Lower values start fast code sooner and load more classes. Needs luaJit.");
         r.key("luaJit", FLAG, "false", CLIENT, false, "luaJit: Lua functions the interpreter has entered 1,000 times are compiled to Java bytecode on a background thread; results, errors, error lines and coroutines stay the game's. Debug mode and luaLoadPrefilter tracing take the interpreter. Off while devLuaOpCensus counts. Off by default.");
         r.key("mapObjectsFast", FLAG, "false", CLIENT, false, "mapObjectsFast: a joining square with no object whose sprite name has an OnNewWithSprite or OnLoadWithSprite callback skips the game's walk over its objects.");

@@ -62,20 +62,28 @@ final class LuaBake {
             try {
                 List<Prototype> all = new ArrayList<>();
                 for (Prototype r : roots()) all.addAll(flatten(r));
-                int n = run(all, 20);
-                Log.say("luaBake: " + n + " functions compiled from " + all.size());
+                long cap = (long) Settings.num("luaBakeMaxMb") << 20;
+                int n = run(all, 20, cap <= 0 ? 16L << 20 : cap, 1);
+                Log.say("luaBake: " + n + " functions compiled from " + all.size() + ", " + (LuaJitCache.keptBytes.get() >> 10) + " KB");
             } catch (Throwable x) { Log.say("luaBake: " + x); }
         }, "pzb-luabake");
         t.setPriority(Thread.MIN_PRIORITY);
         t.start();
     }
 
-    /** Compiles each function once; pauses 5 ms after every perTick compiles. Returns how many classes it made. */
-    static int run(List<Prototype> all, int perTick) throws InterruptedException {
+    /**
+     * Compiles the functions entered at least minEntries times this session, most entered first, until the classes of this session pass maxBytes;
+     * pauses 5 ms after every perTick compiles. Returns how many classes it made. A function nobody called costs a class load for nothing,
+     * and a mod list's later sessions add the functions they enter (the cache grows).
+     */
+    static int run(List<Prototype> all, int perTick, long maxBytes, int minEntries) throws InterruptedException {
+        List<Prototype> todo = new ArrayList<>();
+        for (Prototype p : all) if (LuaJit.entries(p) >= minEntries && LuaJit.jit(p) == null) todo.add(p);
+        todo.sort((a, b) -> Integer.compare(LuaJit.entries(b), LuaJit.entries(a)));
         int made = 0, sinceSleep = 0;
-        for (Prototype p : all) {
-            if (LuaJit.jit(p) != null) continue;
-            if (LuaJitCache.wasDeclined(LuaJitCompiler.key(p))) continue;
+        for (Prototype p : todo) {
+            if (LuaJitCache.keptBytes.get() >= maxBytes) break;
+            if (LuaJit.jit(p) != null || LuaJitCache.wasDeclined(LuaJitCompiler.key(p))) continue;
             if (LuaJit.compileNow(p) != null) {
                 made++;
                 if (++sinceSleep >= perTick) { sinceSleep = 0; Thread.sleep(5); }

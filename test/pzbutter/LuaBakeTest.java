@@ -9,6 +9,7 @@ final class LuaBakeTest {
     static void run() throws Exception {
         collectKeepsEachRootOnce();
         bakeCompilesEveryFunctionOnce();
+        bakeKeepsToTheCapAndTheEnteredFirst();
         System.out.println("ok luaBake");
     }
 
@@ -39,10 +40,35 @@ final class LuaBakeTest {
         src.append("return t end return f0");
         Prototype root = LuaJitTest.compile(src.toString());
         List<Prototype> all = LuaBake.flatten(root);
-        int made = LuaBake.run(all, 100);
+        int made = LuaBake.run(all, 100, Long.MAX_VALUE, 0);
         check(made == 5, "the main chunk and four small functions compile, got " + made);
-        check(LuaBake.run(all, 100) == 0, "a second pass compiles nothing");
+        check(LuaBake.run(all, 100, Long.MAX_VALUE, 0) == 0, "a second pass compiles nothing");
         check(LuaJitCache.wasDeclined(LuaJitCompiler.key(all.get(5))), "the big function is recorded as declined");
+        LuaJitCache.reset();
+        LuaJit.T.reset();
+    }
+
+    /** Only entered functions, most entered first, and no more classes once the byte cap is passed. */
+    private static void bakeKeepsToTheCapAndTheEnteredFirst() throws Exception {
+        java.nio.file.Path dir = java.nio.file.Files.createTempDirectory("luabake-cap");
+        LuaJitCache.reset();
+        LuaJitCache.dir = dir;
+        LuaJit.T.reset();
+        LuaBake.reset();
+        Prototype root = LuaJitTest.compile("local function a(x) return x + 4001 end local function b(x) return x + 4002 end local function c(x) return x + 4003 end return a");
+        List<Prototype> all = LuaBake.flatten(root);   // root, a, b, c
+        LuaJit.T.CALLS[LuaJit.T.slot(all.get(2), true)] = 50;   // b is the most entered
+        LuaJit.T.CALLS[LuaJit.T.slot(all.get(1), true)] = 5;    // a next; c never
+        check(LuaBake.run(all, 100, Long.MAX_VALUE, 1) == 2, "only the two entered functions compile");
+        check(LuaJit.jit(all.get(3)) == null, "c, never entered, stays interpreted");
+        LuaJitCache.reset();
+        LuaJit.T.reset();
+        LuaJitCache.dir = dir;
+        Prototype root2 = LuaJitTest.compile("local function a(x) return x + 5001 end local function b(x) return x + 5002 end local function c(x) return x + 5003 end return a");
+        List<Prototype> all2 = LuaBake.flatten(root2);
+        for (int i = 1; i <= 3; i++) LuaJit.T.CALLS[LuaJit.T.slot(all2.get(i), true)] = 10 * i;
+        check(LuaBake.run(all2, 100, 1, 1) == 1, "a cap of one byte stops after the first class: " + LuaJitCache.keptBytes.get());
+        check(LuaJit.jit(all2.get(3)) != null && LuaJit.jit(all2.get(1)) == null, "the most entered function (c) went first");
         LuaJitCache.reset();
         LuaJit.T.reset();
     }
