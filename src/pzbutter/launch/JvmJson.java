@@ -322,12 +322,14 @@ final class JvmJson {
     // ---- the collector, with Viewpoint ----
 
     /**
-     * C-304: Viewpoint swaps the stock -XX:+UseZGC (the game's Windows 10 array) for -XX:+UseShenandoahGC by rewriting this file
-     * and closing the game, and refuses once we have touched the file since start (2026-12-13: the click did nothing, the next
-     * launch closed). With Viewpoint installed we make the same swap ourselves: no prompt, no forced quit. Without it, undone.
+     * C-304: Viewpoint's memory window wants the stock -XX:+UseZGC (the game's Windows 10 array) gone and swaps it for Shenandoah by
+     * rewriting this file and closing the game (and refuses once we touched the file: 2026-12-13 the click did nothing, the next launch
+     * closed). With Viewpoint installed we swap it ourselves, no prompt and no forced quit, to G1 and not Shenandoah: on the 16 GB test
+     * machine Shenandoah never finished a full-list world load (R-299-S8, R-302-S4-off hit the 900 s timeout, swap grew 11 GB) and the
+     * user plays on G1 without trouble; Viewpoint only asks "not ZGC". Without Viewpoint, undone (an older Shenandoah entry of ours too).
      */
     static Edit collectorEdit(boolean viewpoint) {
-        return new Edit("collector", viewpoint ? List.of("-XX:+UseShenandoahGC") : List.of(), a -> false,
+        return new Edit("collector", viewpoint ? List.of("-XX:+UseG1GC") : List.of(), a -> false,
             "-XX:+UseZGC"::equals, a -> a.equals("-XX:+UseZGC") || a.contains("ZGenerational"));
     }
 

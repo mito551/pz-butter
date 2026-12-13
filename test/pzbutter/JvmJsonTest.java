@@ -17,6 +17,7 @@ final class JvmJsonTest {
         jsonHeapPlayerEditKept();
         jsonStockHeapReplaced();
         gcModeG1BeatsTheViewpointSwap();
+        oldShenandoahEntryMovesToG1();
         jsonCollectorForViewpoint();
         jsonUnchangedNoWrite();
         jsonAtomicBackupOnce();
@@ -85,7 +86,7 @@ final class JvmJsonTest {
     /** C-304: with Viewpoint installed we make its ZGC -> Shenandoah swap ourselves (Viewpoint's own swap closes the game, and refuses once we touched the file). */
     static void jsonCollectorForViewpoint() {
         String out = JvmJson.apply(STOCK, List.of(JvmJson.collectorEdit(true)));
-        assert !out.contains("\"-XX:+UseZGC\"") && count(out, "\"-XX:+UseShenandoahGC\"") == 1 : "only the ZGC array switches: " + out;
+        assert !out.contains("\"-XX:+UseZGC\"") && !out.contains("Shenandoah") && count(out, "\"-XX:+UseG1GC\"") == 2 : "only the ZGC array switches, to G1: " + out;
         assert out.contains("\"6.1\": {\"vmArgs\": [\"-XX:+UseG1GC\"]}") : "the G1 array is left alone: " + out;
         assert out.contains("\"-Dpzbutter.collector.was=-XX:+UseZGC\"") : "kept for the undo: " + out;
         assert JvmJson.apply(out, List.of(JvmJson.collectorEdit(true))).equals(out) : "idempotent";
@@ -96,9 +97,20 @@ final class JvmJsonTest {
         assert JvmJson.apply(g1, List.of(JvmJson.collectorEdit(true))).equals(g1) : "no ZGC: nothing to swap";
     }
 
+    /** A launcher file our earlier build swapped to Shenandoah is moved to G1 by the next launch with Viewpoint installed. */
+    static void oldShenandoahEntryMovesToG1() {
+        JvmJson.Edit old = new JvmJson.Edit("collector", List.of("-XX:+UseShenandoahGC"), a -> false, "-XX:+UseZGC"::equals, a -> a.equals("-XX:+UseZGC") || a.contains("ZGenerational"));
+        String shen = JvmJson.apply(STOCK, List.of(old));
+        assert shen.contains("Shenandoah") : shen;
+        String out = JvmJson.apply(shen, List.of(JvmJson.collectorEdit(true)));
+        assert !out.contains("Shenandoah") && !out.contains("\"-XX:+UseZGC\"") && count(out, "\"-XX:+UseG1GC\"") == 2 : out;
+        assert JvmJson.apply(out, List.of(JvmJson.collectorEdit(false))).contains("\"-XX:+UseZGC\"") : "undo brings ZGC back";
+    }
+
     /** gcMode=g1 beats Viewpoint's Shenandoah swap: from a launcher file that already holds Shenandoah, the next launch ends on G1 alone. */
     static void gcModeG1BeatsTheViewpointSwap() {
-        String shen = JvmJson.apply(STOCK, List.of(JvmJson.collectorEdit(true)));
+        JvmJson.Edit old = new JvmJson.Edit("collector", List.of("-XX:+UseShenandoahGC"), a -> false, "-XX:+UseZGC"::equals, a -> a.equals("-XX:+UseZGC") || a.contains("ZGenerational"));
+        String shen = JvmJson.apply(STOCK, List.of(old));
         List<JvmJson.Edit> edits = new java.util.ArrayList<>();
         edits.add(JvmJson.collectorEdit(false));   // JvmJson.init: Viewpoint present but G1 wanted
         edits.addAll(JvmFlags.gcEdits("g1", 8, 4, false, 0, 25, f -> true));
