@@ -22,6 +22,7 @@ final class LuaJitTest {
         thresholdCounts();
         keyStable();
         keyIgnoresLineInfo();
+        cachedThresholdLoadsEarly();
         saveMergesSessions();
         saveBelowMinNewKeepsJar();
         interruptedSaveKeepsOldCache();
@@ -254,6 +255,17 @@ final class LuaJitTest {
         check(LuaJitCompiler.key(a).equals(LuaJitCompiler.key(b)), "line numbers are not in the key");
         check(java.util.Arrays.equals(LuaJitCompiler.compile(a, "pzbutter/LuaJitLx"), LuaJitCompiler.compile(b, "pzbutter/LuaJitLx")),
             "equal keys give equal class bytes, so the class never reads line info");
+    }
+
+    /** Plan lua-bake-cache task 5: a listed class installs at the cached threshold; an unlisted one waits for 1,000 entries. */
+    private static void cachedThresholdLoadsEarly() throws Exception {
+        for (boolean listed : new boolean[] {true, false}) {
+            Woven w = new Woven();
+            Class<?> probe = w.loadClass("pzbutter.LuaJitProbe");
+            int n = (int) probe.getMethod("cachedEarly", boolean.class, int.class).invoke(null, listed, 5);
+            check(listed ? n >= 1 : n == 0, "listed=" + listed + ": " + n + " compiled");
+        }
+        System.out.println("luaJit: cached threshold installs a listed class early");
     }
 
     private static String addClass(int k) throws Exception {

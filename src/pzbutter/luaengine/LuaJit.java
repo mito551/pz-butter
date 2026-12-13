@@ -17,6 +17,7 @@ public final class LuaJit {
     static final Object NEVER = new Object();    // pzb$jit value: never compile this prototype
     static final Object QUEUED = new Object();   // pzb$jit value: compile requested
     static final int THRESHOLD = 1000;
+    static volatile int cachedThreshold = THRESHOLD;   // entries after which a class that is already cached installs; luaJitCachedThreshold
     static volatile int threshold = THRESHOLD;   // tests set 1
     private static final java.util.concurrent.ConcurrentHashMap<String, LuaJitCompiled> BY_KEY = new java.util.concurrent.ConcurrentHashMap<>();
     static volatile boolean testSync;            // tests: compile on the calling thread at the threshold
@@ -77,6 +78,9 @@ public final class LuaJit {
     static void arm() {
         guard.arm();
         if (guard.on && Settings.flag("devLuaOpCensus")) guard.on = false;
+        int ct = Settings.num("luaJitCachedThreshold");
+        cachedThreshold = ct <= 0 ? THRESHOLD : Math.min(THRESHOLD, ct);
+        if (guard.on && cachedThreshold < threshold) LuaJitCache.ensure();   // reads the cache list here, not on the first Lua call
     }
 
     /** The luaMainloop hook, after a frame switch reloaded the code array. Only a Lua error from compiled code leaves it. */
@@ -91,7 +95,8 @@ public final class LuaJit {
             if (j instanceof LuaJitCompiled k) c = k;
             else if (j == null && f.pc == 0) {
                 int n = ++T.CALLS[s];
-                if (n == threshold) {
+                if (n == cachedThreshold && n < threshold && LuaJitCache.has(LuaJitCompiler.key(p))) c = compileNow(p);   // a class that is already in the cache installs early
+                else if (n == threshold) {
                     if (testSync) c = compileNow(p);
                     else if (T.JIT.compareAndSet(s, null, QUEUED)) queue(p);
                 }

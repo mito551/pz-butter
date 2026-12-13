@@ -39,6 +39,31 @@ public final class LuaJitProbe {
         finally { zombie.core.Core.debug = dbg; }
     }
 
+    /** Plan lua-bake-cache task 5: the cache list names every function of the program (listed) or none; the loop calls f ten times. Returns compiled(). */
+    public static int cachedEarly(boolean listed, int cachedThreshold) throws Exception {
+        J2SEPlatform platform = J2SEPlatform.getInstance();
+        KahluaTable env = platform.newTable();
+        se.krka.kahlua.stdlib.BaseLib.register(env);
+        Prototype p = chunk("local function f(x) return x + 1 end local r = 0 for i = 1, 10 do r = f(r) end return r");
+        java.nio.file.Path dir = java.nio.file.Files.createTempDirectory("luajit-early");
+        java.util.List<String> lines = new java.util.ArrayList<>(java.util.List.of("gen\tg"));
+        if (listed) for (Prototype q : LuaBake.flatten(p)) lines.add("class\t" + LuaJitCompiler.className(LuaJitCompiler.key(q)));
+        java.nio.file.Files.write(dir.resolve("luajit.list"), lines);
+        LuaJitCache.reset();
+        LuaJitCache.dir = dir;
+        LuaJitCache.open(dir, "g");
+        LuaJit.testSync = true;
+        LuaJit.threshold = 1000;
+        LuaJit.cachedThreshold = cachedThreshold;
+        LuaJit.guard.on = true;
+        KahluaThread th = thread(platform, env);
+        boolean dbg = zombie.core.Core.debug;
+        zombie.core.Core.debug = false;
+        try { th.pcall(new LuaClosure(p, env), new Object[0]); }
+        finally { zombie.core.Core.debug = dbg; LuaJit.cachedThreshold = LuaJit.THRESHOLD; }
+        return LuaJit.compiled();
+    }
+
     public static int compiled() { return LuaJit.compiled(); }
 
     private static KahluaThread thread(J2SEPlatform platform, KahluaTable env) {

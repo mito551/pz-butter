@@ -147,6 +147,12 @@ final class LuaJitCache {
         }
     }
 
+    /** The cache of this generation holds the class for this key (listed, not yet loaded). */
+    static boolean has(String key) {
+        Set<String> n = names;
+        return n != null && n.contains(LuaJitCompiler.className(key));
+    }
+
     static void declined(String key) { declinedKeys.add(key); }
 
     static boolean wasDeclined(String key) { return declinedKeys.contains(key); }
