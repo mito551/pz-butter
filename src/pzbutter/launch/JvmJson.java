@@ -37,7 +37,7 @@ final class JvmJson {
      */
     private static List<Edit> heapGlobal(String json, List<Edit> edits) {
         List<String> all = new ArrayList<>(), ours = new ArrayList<>();
-        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"((?:[^\"\\\\]|\\\\.)*)\"").matcher(json);
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"((?:[^\"\\\\]++|\\\\.)*+)\"").matcher(json);
         while (m.find()) all.add(unescape(m.group(1)));
         for (Edit e : edits) {
             if (!e.marker().equals("heap")) continue;
@@ -259,7 +259,7 @@ final class JvmJson {
             int k = json.indexOf("\"vmArgs\"", pos);
             if (k < 0) break;
             int i = json.indexOf('[', k), end = arrayEnd(json, i), n = 0;
-            java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"((?:[^\"\\\\]|\\\\.)*)\"").matcher(json.substring(i + 1, end));
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"((?:[^\"\\\\]++|\\\\.)*+)\"").matcher(json.substring(i + 1, end));
             while (m.find()) n += unescape(m.group(1)).length() + 3;
             sizes.add(n);
             pos = end;
