@@ -8,6 +8,7 @@ final class LugliCoordTest {
     static void run() throws Exception {
         tableCoversEveryVerdictRow();
         pzbRowWritesLugliOff();
+        bootProgressOffReachesTheLauncher();
         ourPartOffKeepsLugliOn();
         lugliRowForcesOurKeys();
         lateSwitchYieldsOurSide();
@@ -68,6 +69,13 @@ final class LugliCoordTest {
     static void pzbRowWritesLugliOff() {
         Map<String, String> w = LugliCoord.premainWrites(Set.of("fl"), k -> k.equals("texCompress"), Map.of());
         assert w.get("fastloading.dxtprep").equals("off") : w;
+    }
+
+    static void bootProgressOffReachesTheLauncher() {
+        assert LugliCoord.jsonFlags(true, "butter", true).equals(List.of("-Dfastloading.progress=off"));
+        assert LugliCoord.jsonFlags(true, "off", false).size() == 1;
+        assert LugliCoord.jsonFlags(true, "lugli", true).isEmpty() && LugliCoord.jsonFlags(false, "butter", true).isEmpty();
+        assert LugliCoord.jsonFlags(true, "butter", false).isEmpty();
     }
 
     static void ourPartOffKeepsLugliOn() {

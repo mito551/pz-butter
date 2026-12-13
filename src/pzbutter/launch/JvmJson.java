@@ -337,6 +337,7 @@ final class JvmJson {
                 List<Edit> edits = new ArrayList<>();
                 edits.add(heapEdit(ram));
                 edits.add(ChadCoord.edit());
+                edits.add(LugliCoord.edit());
                 for (var s : EDITS) edits.add(s.get());
                 Path file = Path.of(System.getProperty("user.dir", "."), "ProjectZomboid64.json");
                 String json = Files.isRegularFile(file) ? Files.readString(file) : null;

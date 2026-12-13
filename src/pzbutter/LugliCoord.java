@@ -206,6 +206,21 @@ final class LugliCoord {
         return out;
     }
 
+    /**
+     * Lugli reads BootProgress.ON once, when its class loads, at the game's first loading text: before our premain runs. A property written at
+     * premain is too late and its screen then draws the whole boot. So the off value also goes to the launcher JSON (-D at JVM start) for the next launch.
+     */
+    static List<String> jsonFlags(boolean flInstalled, String choice, boolean screenOn) {
+        boolean yield = choice.equals("off") || (choice.equals("butter") && screenOn);
+        return flInstalled && yield ? List.of("-Dfastloading.progress=off") : List.of();
+    }
+
+    static JvmJson.Edit edit() {
+        List<String> add = coordOn() && "42.22".equals(Preload.gameRevision())
+            ? jsonFlags(installed().contains("fl"), bootChoice(), Settings.flag("bootScreens")) : List.of();
+        return new JvmJson.Edit("lugliboot", add, v -> v.startsWith("-Dfastloading.progress="));
+    }
+
     /** bootScreen is a custom-word MODE key: read raw, unknown or absent answers the default butter */
     static String bootChoice() {
         String v = Settings.raw("bootScreen");
