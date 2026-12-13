@@ -211,7 +211,7 @@ final class JvmJson {
             String old = Files.readString(file), nu = apply(old, edits);
             if (System.getProperty("pzbutter.harness") == null && ours(old, edits)) keepGood(file, old);
             if (nu == old) return false;
-            nu = apply(old, checked(old, edits));
+            nu = apply(old, sized(old, checked(old, edits)));
             if (nu.equals(old)) return false;
             writeAtomic(file, nu);
             Log.say("jvmJson: wrote " + file.getFileName() + " for the next launch");
@@ -234,6 +234,44 @@ final class JvmJson {
             Path good = file.resolveSibling(file.getFileName() + ".pzbutter.good");
             if (!Files.isRegularFile(good) || !Files.readString(good).equals(text)) Files.writeString(good, text);
         } catch (IOException | RuntimeException e) { Log.say("jvmJson: last known good copy failed: " + e); }
+    }
+
+    /** Windows refuses a command line over 32,767 characters, and the launcher joins the top vmArgs with the platform's: stay well under. */
+    static final int CMDLINE_LIMIT = 28_000;
+
+    /** Characters the vmArgs of the top array plus the longest nested one put on the command line (each item quoted, one space). */
+    static int cmdLineChars(String json) {
+        java.util.List<Integer> sizes = new ArrayList<>();
+        int pos = 0;
+        while (true) {
+            int k = json.indexOf("\"vmArgs\"", pos);
+            if (k < 0) break;
+            int i = json.indexOf('[', k), end = arrayEnd(json, i), n = 0;
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"((?:[^\"\\\\]|\\\\.)*)\"").matcher(json.substring(i + 1, end));
+            while (m.find()) n += unescape(m.group(1)).length() + 3;
+            sizes.add(n);
+            pos = end;
+        }
+        if (sizes.isEmpty()) return 0;
+        return sizes.get(0) + sizes.subList(1, sizes.size()).stream().mapToInt(Integer::intValue).max().orElse(0);
+    }
+
+    /** An edit that would push the command line over the limit is dropped, biggest first (the woven class path, 2026-12-13: no start). */
+    static List<Edit> sized(String json, List<Edit> edits) {
+        List<Edit> cur = edits;
+        while (cmdLineChars(apply(json, cur)) > CMDLINE_LIMIT) {
+            int big = -1, bigLen = 0;
+            for (int i = 0; i < cur.size(); i++) {
+                int len = cur.get(i).add().stream().mapToInt(String::length).sum();
+                if (len > bigLen) { big = i; bigLen = len; }
+            }
+            if (big < 0) break;
+            Edit e = cur.get(big);
+            Log.say("jvmJson: " + e.marker() + " not written, the launcher command line would pass " + CMDLINE_LIMIT + " characters (Windows refuses 32767): " + bigLen + " characters for it");
+            cur = new ArrayList<>(cur);
+            cur.set(big, new Edit(e.marker(), List.of(), e.playerHas(), null, null));
+        }
+        return cur;
     }
 
     /** Edits whose flags a dry run refuses become undo-only. One run for all of them; one per edit only when that fails. */
