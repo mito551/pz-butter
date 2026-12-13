@@ -26,6 +26,7 @@ final class JvmFlagsTest {
         wovenWithoutAot();
         gcWorksOnG1OnlyArrays();
         playerEqualItemSurvivesUndo();
+        explicitGcWrittenOnce();
         heapLooksAtWholeFile();
         flagsKnownToThisJvm();
         preflightRefusesBadFlags();
@@ -232,6 +233,15 @@ final class JvmFlagsTest {
         assert on.split("\"-XX:\\+IgnoreUnrecognizedVMOptions\"").length == 2 : "not added twice: " + on;
         String off = JvmJson.apply(on, JvmFlags.gcEdits("stock", 8, 4, false, 0, 25, f -> true));
         assert off.contains("\"-XX:+IgnoreUnrecognizedVMOptions\"") && off.contains("\"-XX:+UseZGC\"") && !off.contains("pzbutter") : off;
+    }
+
+    static void explicitGcWrittenOnce() {
+        String base = "{\n\t\"vmArgs\": [\n\t\t\"-XX:+UseZGC\"\n\t]\n}\n";
+        String on = JvmJson.apply(base, List.of(JvmFlags.explicitGc(true)));
+        assert on.contains("\"-XX:+ExplicitGCInvokesConcurrent\"") && JvmJson.apply(on, List.of(JvmFlags.explicitGc(true))).equals(on) : on;
+        assert JvmJson.apply(on, List.of(JvmFlags.explicitGc(false))).equals(base) : "undone";
+        String player = base.replace("UseZGC", "DisableExplicitGC");
+        assert JvmJson.apply(player, List.of(JvmFlags.explicitGc(true))).equals(player) : "the player's own choice stays";
     }
 
     static void heapLooksAtWholeFile() {

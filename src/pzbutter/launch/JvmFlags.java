@@ -93,6 +93,12 @@ final class JvmFlags {
         return new JvmJson.Edit("jit", on ? STEADY : List.of(), a -> names.contains(name(a)));
     }
 
+    /** Any System.gc (a mod's collectgarbage, gcForced) starts a concurrent cycle instead of a stop-the-world full collection. */
+    static JvmJson.Edit explicitGc(boolean on) {
+        return new JvmJson.Edit("explicitgc", on ? List.of("-XX:+ExplicitGCInvokesConcurrent") : List.of(),
+            a -> a.contains("ExplicitGCInvokesConcurrent") || a.endsWith("DisableExplicitGC"));
+    }
+
     // ---- aotCache ----
 
     enum Aot { LOOSE, RECORD, USE }
@@ -219,6 +225,7 @@ final class JvmFlags {
         boolean steady = Settings.flag("jitSteady") && Runtime.version().feature() >= 25;
         for (String f : STEADY) if (!knownFlag(name(f))) steady = false;
         out.add(jitSteady(steady));
+        out.add(explicitGc(jvmJson));
         JvmJson.Edit aotE = aot == null || !jvmJson ? undo("aot") : aotStep(json, aot);
         if (aotE.add().isEmpty() && aot != null && jvmJson && Settings.flag("wovenJar")) aotE = wovenOnlyStep(json, aot);   // no AOT launch: the woven jar still serves
         out.add(aotE);
