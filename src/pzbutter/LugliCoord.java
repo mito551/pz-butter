@@ -217,8 +217,13 @@ final class LugliCoord {
     }
 
     static JvmJson.Edit edit() {
-        List<String> add = coordOn() && "42.22".equals(Preload.gameRevision())
-            ? jsonFlags(installed().contains("fl"), bootChoice(), Settings.flag("bootScreens")) : List.of();
+        boolean coord = coordOn(), rev = "42.22".equals(Preload.gameRevision());
+        boolean fl = coord && rev && installed().contains("fl");
+        String choice = bootChoice();
+        boolean screen = Settings.flag("bootScreens");
+        List<String> add = coord && rev ? jsonFlags(fl, choice, screen) : List.of();
+        Log.say(Log.PREFIX + "lugliCoord: launcher boot-screen flag " + (add.isEmpty() ? "not written" : "written")
+            + " (coord " + coord + ", 42.22 " + rev + ", Lugli FL " + fl + ", bootScreen " + choice + ", bootScreens " + screen + ")");
         return new JvmJson.Edit("lugliboot", add, v -> v.startsWith("-Dfastloading.progress="));
     }
 

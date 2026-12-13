@@ -361,7 +361,9 @@ final class JvmJson {
                         + " before the next launch picks up the launcher file (unless the player's own -Xmx keeps it)");
                 edits.add(ChadCoord.edit());
                 edits.add(LugliCoord.edit());
-                edits.add(collectorEdit(pzbutter.Main.classPresent("viewpoint.platform.Collector")));
+                // the player's gcMode wins: with G1 wanted the gc edit turns ZGC into G1, so Viewpoint's Shenandoah swap stays out of its way
+                boolean g1 = JvmFlags.wantG1(Settings.text("gcMode"), Runtime.getRuntime().availableProcessors(), 4);
+                edits.add(collectorEdit(pzbutter.Main.classPresent("viewpoint.platform.Collector") && !g1));
                 for (var s : EDITS) edits.add(s.get());
                 Path file = Path.of(System.getProperty("user.dir", "."), "ProjectZomboid64.json");
                 String json = Files.isRegularFile(file) ? Files.readString(file) : null;

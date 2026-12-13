@@ -16,6 +16,7 @@ final class JvmJsonTest {
         jsonHeapOnlyWhenAbsent();
         jsonHeapPlayerEditKept();
         jsonStockHeapReplaced();
+        gcModeG1BeatsTheViewpointSwap();
         jsonCollectorForViewpoint();
         jsonUnchangedNoWrite();
         jsonAtomicBackupOnce();
@@ -93,6 +94,16 @@ final class JvmJsonTest {
         assert JvmJson.apply(STOCK, List.of(JvmJson.collectorEdit(false))) == STOCK : "no Viewpoint: untouched";
         String g1 = STOCK.replace("-XX:+UseZGC", "-XX:+UseG1GC");
         assert JvmJson.apply(g1, List.of(JvmJson.collectorEdit(true))).equals(g1) : "no ZGC: nothing to swap";
+    }
+
+    /** gcMode=g1 beats Viewpoint's Shenandoah swap: from a launcher file that already holds Shenandoah, the next launch ends on G1 alone. */
+    static void gcModeG1BeatsTheViewpointSwap() {
+        String shen = JvmJson.apply(STOCK, List.of(JvmJson.collectorEdit(true)));
+        List<JvmJson.Edit> edits = new java.util.ArrayList<>();
+        edits.add(JvmJson.collectorEdit(false));   // JvmJson.init: Viewpoint present but G1 wanted
+        edits.addAll(JvmFlags.gcEdits("g1", 8, 4, false, 0, 25, f -> true));
+        String out = JvmJson.apply(shen, edits);
+        assert !out.contains("Shenandoah") && !out.contains("\"-XX:+UseZGC\"") && count(out, "\"-XX:+UseG1GC\"") >= 2 : out;
     }
 
     static void jsonHeapPlayerEditKept() {
