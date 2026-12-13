@@ -67,6 +67,7 @@ public final class LuaPatches {
 
     /** The Kahlua compiler's load methods exit: intern the new chunk's string constants. */
     public static void onCompiled(Object closure) {
+        LuaBake.collect(closure);
         if (KahluaRuntime.internConstants) {
             try { if (closure instanceof LuaClosure c) KahluaRuntime.internConstants(c.prototype); }
             catch (Throwable t) { /* interning is an optimisation only */ }

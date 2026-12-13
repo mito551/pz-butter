@@ -22,6 +22,10 @@ final class LuaJitTest {
         thresholdCounts();
         keyStable();
         keyIgnoresLineInfo();
+        saveMergesSessions();
+        saveBelowMinNewKeepsJar();
+        interruptedSaveKeepsOldCache();
+        declinedKeysSurvive();
         cacheRoundTrip();
         cacheFollowsWovenGeneration();
         cacheWithoutWovenJar();
@@ -54,7 +58,7 @@ final class LuaJitTest {
         System.out.println("luaJit: " + LuaJitRewrite.note + "; luaMainloop " + size + " bytes with the whole chain");
     }
 
-    private static se.krka.kahlua.vm.Prototype compile(String src) throws java.io.IOException {
+    static se.krka.kahlua.vm.Prototype compile(String src) throws java.io.IOException {
         java.io.Reader r = new java.io.StringReader(src);
         return org.luaj.kahluafork.compiler.LexState.compile(r.read(), r, "t", "t");
     }
@@ -250,6 +254,70 @@ final class LuaJitTest {
         check(LuaJitCompiler.key(a).equals(LuaJitCompiler.key(b)), "line numbers are not in the key");
         check(java.util.Arrays.equals(LuaJitCompiler.compile(a, "pzbutter/LuaJitLx"), LuaJitCompiler.compile(b, "pzbutter/LuaJitLx")),
             "equal keys give equal class bytes, so the class never reads line info");
+    }
+
+    private static String addClass(int k) throws Exception {
+        var p = fn(k);
+        String name = LuaJitCompiler.className(LuaJitCompiler.key(p));
+        LuaJitCache.compiled(name, LuaJitCompiler.compile(p, name));
+        return name;
+    }
+
+    private static java.util.Set<String> jarClasses(java.nio.file.Path jar) throws Exception {
+        java.util.Set<String> out = new java.util.TreeSet<>();
+        try (var jf = new java.util.jar.JarFile(jar.toFile())) {
+            for (var e = jf.entries(); e.hasMoreElements();) { String n = e.nextElement().getName(); if (n.endsWith(".class")) out.add(n.substring(0, n.length() - 6)); }
+        }
+        return out;
+    }
+
+    /** Plan lua-bake-cache task 3: a second session with other functions adds to the jar of the first. */
+    private static void saveMergesSessions() throws Exception {
+        java.nio.file.Path dir = temp("luajit-merge");
+        LuaJitCache.reset(); LuaJitCache.keep = true; LuaJitCache.minToSave = 1;
+        String a = addClass(2001), b = addClass(2002);
+        check(LuaJitCache.save(dir, "g"), "first save");
+        LuaJitCache.reset(); LuaJitCache.keep = true; LuaJitCache.minNew = 1;
+        String b2 = addClass(2002), c = addClass(2003);
+        check(LuaJitCache.save(dir, "g"), "second save adds one new class");
+        check(jarClasses(dir.resolve("luajit.jar")).equals(new java.util.TreeSet<>(java.util.List.of(a, b2, c))), "the jar holds the union");
+        check(java.nio.file.Files.readAllLines(dir.resolve("luajit.list")).contains("class\t" + a), "the list names the first session's class");
+    }
+
+    private static void saveBelowMinNewKeepsJar() throws Exception {
+        java.nio.file.Path dir = temp("luajit-minnew");
+        LuaJitCache.reset(); LuaJitCache.keep = true; LuaJitCache.minToSave = 1;
+        addClass(2011);
+        check(LuaJitCache.save(dir, "g"), "first save");
+        byte[] before = java.nio.file.Files.readAllBytes(dir.resolve("luajit.jar"));
+        LuaJitCache.reset(); LuaJitCache.keep = true;   // minNew 20
+        addClass(2012);
+        check(!LuaJitCache.save(dir, "g"), "one new class is below minNew");
+        check(java.util.Arrays.equals(before, java.nio.file.Files.readAllBytes(dir.resolve("luajit.jar"))), "the jar is unchanged");
+    }
+
+    private static void interruptedSaveKeepsOldCache() throws Exception {
+        java.nio.file.Path dir = temp("luajit-cut");
+        LuaJitCache.reset(); LuaJitCache.keep = true; LuaJitCache.minToSave = 1;
+        String a = addClass(2021);
+        check(LuaJitCache.save(dir, "g"), "first save");
+        LuaJitCache.reset(); LuaJitCache.keep = true; LuaJitCache.minNew = 1;
+        addClass(2022);
+        java.nio.file.Files.createDirectory(dir.resolve("luajit.jar.part"));   // the new jar cannot be written
+        check(!LuaJitCache.save(dir, "g"), "the cut-short save reports false");
+        check(LuaJitCache.usable(dir) && jarClasses(dir.resolve("luajit.jar")).equals(java.util.Set.of(a)), "the old pair still stands");
+    }
+
+    private static void declinedKeysSurvive() throws Exception {
+        java.nio.file.Path dir = temp("luajit-declined");
+        LuaJitCache.reset(); LuaJitCache.keep = true; LuaJitCache.minToSave = 1;
+        addClass(2031);
+        LuaJitCache.declined("k1");
+        check(LuaJitCache.save(dir, "g"), "saved");
+        LuaJitCache.reset();
+        check(!LuaJitCache.wasDeclined("k1"), "reset forgets it");
+        LuaJitCache.open(dir, "g");
+        check(LuaJitCache.wasDeclined("k1"), "the list brings it back");
     }
 
     /** 60 compiled functions are written to luajit.jar, read back through a loader that has it, and every key is found with its KEY field equal. */

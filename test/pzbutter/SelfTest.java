@@ -83,6 +83,7 @@ public final class SelfTest {
         LuaErrorThrottleTest.run();
         LuaOpCensusTest.run();
         LuaJitTest.run();
+        LuaBakeTest.run();
         WriterCensusTest.run();
         SeeThroughBehindTest.run();
         MapGateTest.run();

@@ -125,6 +125,7 @@ public final class LuaJit {
         if (summarised || !guard.on) return;
         summarised = true;
         selfCheckOnce();   // here, on the game thread with the loading done: the check must not run beside the game's own Lua load (C-172, 2026-12-08)
+        LuaBake.start();
         Log.say("luaJit: self-check " + selfCheckResult + "; " + COMPILED_N + " compiled, " + CACHED_N + " from cache, " + DECLINED_N + " too big, " + QUEUED_N + " queued, " + FAILED_N + " failed");
     }
 
@@ -135,12 +136,13 @@ public final class LuaJit {
             LuaJitCompiled c = BY_KEY.get(key);   // two prototypes with the same key share one class
             if (c == null) {
                 LuaJitCache.ensure();
+                if (LuaJitCache.wasDeclined(key)) { setJit(p, NEVER); return null; }
                 c = LuaJitCache.lookup(key);
                 if (c != null) CACHED_N.incrementAndGet();
                 else {
                     String name = LuaJitCompiler.className(key);
                     byte[] bytes = LuaJitCompiler.compile(p, name);
-                    if (bytes == null) { setJit(p, NEVER); DECLINED_N.incrementAndGet(); return null; }
+                    if (bytes == null) { setJit(p, NEVER); LuaJitCache.declined(key); DECLINED_N.incrementAndGet(); return null; }
                     c = (LuaJitCompiled) MethodHandles.lookup().defineClass(bytes).getDeclaredConstructor().newInstance();
                     LuaJitCache.compiled(name, bytes);
                     COMPILED_N.incrementAndGet();

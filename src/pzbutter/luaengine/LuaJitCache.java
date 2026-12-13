@@ -26,6 +26,10 @@ final class LuaJitCache {
     private LuaJitCache() {}
 
     static final String JAR = "luajit.jar", LIST = "luajit.list";
+    /** A save into an existing jar needs this many classes the jar does not hold yet (every save makes the AOT cache record again). */
+    static volatile int minNew = 20;
+    /** Keys the compiler declined (too big or not understood): this generation and this session. Never retried. */
+    private static final Set<String> declinedKeys = ConcurrentHashMap.newKeySet();
     static volatile int minToSave = 20;   // R-212: S9 compiles 41-44 classes, so 50 never saved; below 20 a menu-only run would freeze an empty cache
     /** The bytes of every class compiled this session; kept only while the cache may still be written. */
     static volatile boolean keep;
@@ -38,7 +42,7 @@ final class LuaJitCache {
     /** Test seam: the cache folder; null is Zomboid/pzbutter/luajit. */
     static volatile Path dir;
 
-    static void reset() { names = null; kept.clear(); hits.set(0); keep = false; minToSave = 20; loader = LuaJit.class.getClassLoader(); dir = null; }
+    static void reset() { names = null; kept.clear(); declinedKeys.clear(); hits.set(0); keep = false; minToSave = 20; minNew = 20; loader = LuaJit.class.getClassLoader(); dir = null; }
 
     static Path folder() { Path d = dir; return d != null ? d : Dirs.out("luajit").toPath(); }
 
@@ -87,7 +91,11 @@ final class LuaJitCache {
             if (Files.isRegularFile(list)) {
                 List<String> lines = Files.readAllLines(list, StandardCharsets.UTF_8);
                 if (!lines.isEmpty() && lines.get(0).equals("gen\t" + gen)) {
-                    for (int i = 1; i < lines.size(); i++) if (lines.get(i).startsWith("class\t")) out.add(lines.get(i).substring(6));
+                    for (int i = 1; i < lines.size(); i++) {
+                        String l = lines.get(i);
+                        if (l.startsWith("class\t")) out.add(l.substring(6));
+                        else if (l.startsWith("declined\t")) declinedKeys.add(l.substring(9));
+                    }
                 } else discard(folder);
             }
         } catch (IOException | RuntimeException e) {
@@ -124,13 +132,14 @@ final class LuaJitCache {
                 Path folder = folder();
                 String gen = generation();
                 open(folder, gen);
-                if (usable(folder)) attach(folder.resolve(JAR));
+                boolean have = usable(folder);
+                if (have) attach(folder.resolve(JAR));
                 else {
                     discard(folder);   // a jar without its list (exit cut short) would block every later save
                     names = Set.of();
-                    keep = true;
-                    if (!exitHook) { exitHook = true; Threads.onExit(() -> save(folder, gen), "pzb-luajit-save"); }
                 }
+                keep = true;   // a cache that exists still grows: save merges what this session compiled
+                if (!exitHook) { exitHook = true; Threads.onExit(() -> save(folder, gen), "pzb-luajit-save"); }
             } catch (Throwable t) {
                 names = Set.of();
                 Log.say("luaJit: no cache this launch: " + t);
@@ -138,29 +147,54 @@ final class LuaJitCache {
         }
     }
 
+    static void declined(String key) { declinedKeys.add(key); }
+
+    static boolean wasDeclined(String key) { return declinedKeys.contains(key); }
+
     /** Called when a class is compiled. */
     static void compiled(String internalName, byte[] bytes) { if (keep) kept.put(internalName, bytes); }
 
-    /** Writes luajit.jar, then luajit.list; once. False when a condition fails. */
+    /**
+     * Writes luajit.jar, then luajit.list. An existing jar of this generation is read first and the new classes are added to it, so
+     * sessions with other mod lists add theirs; it is rewritten only when at least {@link #minNew} classes are new. A cut-short write
+     * leaves the old pair in place (the jar moves in whole; the list is written last).
+     */
     static boolean save(Path folder, String gen) {
         try {
-            if (Files.isRegularFile(folder.resolve(JAR))) return false;
-            if (kept.size() < minToSave) { Log.say("luaJit: cache not saved, " + kept.size() + " classes compiled, need " + minToSave); return false; }
+            Path jar = folder.resolve(JAR);
+            java.util.TreeMap<String, byte[]> all = new java.util.TreeMap<>();
+            boolean had = usable(folder);
+            if (had) {
+                try (var jf = new java.util.jar.JarFile(jar.toFile())) {
+                    for (var en = jf.entries(); en.hasMoreElements();) {
+                        JarEntry e = en.nextElement();
+                        if (!e.getName().endsWith(".class")) continue;
+                        try (var in = jf.getInputStream(e)) { all.put(e.getName().substring(0, e.getName().length() - 6), in.readAllBytes()); }
+                    }
+                }
+            }
+            int added = 0;
+            for (var e : kept.entrySet()) if (all.put(e.getKey(), e.getValue()) == null) added++;
+            if (had ? added < minNew : kept.size() < minToSave) {
+                Log.say("luaJit: cache not saved, " + added + " new of " + kept.size() + " compiled, need " + (had ? minNew : minToSave));
+                return false;
+            }
             Path part = folder.resolve(JAR + ".part");
             Files.createDirectories(folder);
             try (var out = new JarOutputStream(Files.newOutputStream(part))) {
-                for (var e : new java.util.TreeMap<>(kept).entrySet()) {
+                for (var e : all.entrySet()) {
                     out.putNextEntry(new JarEntry(e.getKey() + ".class"));
                     out.write(e.getValue());
                     out.closeEntry();
                 }
             }
-            Files.move(part, folder.resolve(JAR), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            Files.move(part, jar, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
             var lines = new ArrayList<String>();
             lines.add("gen\t" + gen);
-            for (String c : new java.util.TreeSet<>(kept.keySet())) lines.add("class\t" + c);
+            for (String c : all.keySet()) lines.add("class\t" + c);
+            for (String k : new java.util.TreeSet<>(declinedKeys)) lines.add("declined\t" + k);
             Files.write(folder.resolve(LIST), lines, StandardCharsets.UTF_8);
-            Log.say("luaJit: saved " + kept.size() + " compiled classes to " + folder.resolve(JAR));
+            Log.say("luaJit: saved " + all.size() + " compiled classes (" + added + " new) to " + jar);
             return true;
         } catch (Throwable t) {
             Log.say("luaJit: the cache was not saved: " + t);
