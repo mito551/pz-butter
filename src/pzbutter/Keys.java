@@ -166,7 +166,7 @@ quietLog ENGINE TRADEOFF unit=logs role=part
 errorBoxOff LUA TRADEOFF unit=logs role=option
 luaErrorThrottle LUA TRADEOFF unit=logs role=part
 luaJit LUA TRADEOFF unit=luaengine role=option
-luaBake LUA TRADEOFF needs=luaJit unit=luaengine role=part
+luaBake LUA TRADEOFF needs=luaJit unit=luaengine role=option
 luaBakeMaxMb LUA TRADEOFF 1 512 stock=16 needs=luaBake unit=luaengine role=param
 luaJitCachedThreshold LUA TRADEOFF 1 1000 stock=1000 needs=luaJit unit=luaengine role=param
 mapObjectsFast BOOT SPEEDUP unit=parsers role=part
