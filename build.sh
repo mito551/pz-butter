@@ -1,6 +1,16 @@
 #!/usr/bin/env bash
 # Build PZButter.jar and the mod folder into build/. --install copies the mod into ~/Zomboid/mods/PZButter.
+# --quick skips every test and check (compile, guard weave, jar, sign): for trying a change, not for committing it.
 set -euo pipefail
+QUICK=0 INSTALL=0
+for a in "$@"; do
+    case "$a" in
+        --quick) QUICK=1 ;;
+        --install) INSTALL=1 ;;
+        test) ;;   # the default already tests
+        *) echo "usage: build.sh [--quick] [--install]" >&2; exit 2 ;;
+    esac
+done
 JDK="${JDK:-/usr/lib/jvm/java-25-openjdk}"
 # Windows layout: the jars sit in the game root. First library that holds the game.
 for d in /home/mitori/.steam/steam /home/mitori/Samsung/SteamLibrary; do
@@ -18,20 +28,21 @@ if grep -rn '"Zomboid/' "$HERE/src" --include='*.java' | grep -v '/Dirs.java:'; 
 rm -rf "$B/classes" "$B/test-classes" "$B/mod"
 mapfile -t SRC < <(find "$HERE/src" -name '*.java')
 "$JDK/bin/javac" --release 25 -cp "$CP" -d "$B/classes" "${SRC[@]}"
+WOVEN=("$B/classes")
+mkdir -p "$B/classes/pzbutter"
+cp "$HERE"/src/pzbutter/workers-*.txt "$B/classes/pzbutter/"
+cp "$HERE"/src/pzbutter/census-*.txt "$B/classes/pzbutter/"
+cp "$HERE"/src/pzbutter/*.comp "$B/classes/pzbutter/"
+cp "$HERE"/mod/PZButter/42/media/pzbutter/lua-rules.txt "$B/classes/pzbutter/"
+if (( ! QUICK )); then
 "$JDK/bin/javac" --release 25 -cp "$B/classes:$CP" -d "$B/test-classes" $(find "$HERE/test" -name '*.java')
 cp -r "$B/classes/." "$B/test-classes/"   # sources compile once; tests only add to them
+WOVEN+=("$B/test-classes")
+fi
 # Plan 38b D2: @Guarded methods get their guard check and catch-all woven in, in both outputs (tests run what ships)
-"$JDK/bin/java" "$HERE/tools/GuardWeave.java" "$CP" "$B/classes" "$B/test-classes"
+"$JDK/bin/java" "$HERE/tools/GuardWeave.java" "$CP" "${WOVEN[@]}"
+if (( QUICK )); then echo "quick build: tests and checks skipped"; else
 "$JDK/bin/java" "$HERE/tools/Footprints.java" --selftest   # Plan 38b F1 (the full table: tools/footprints.sh, offline)
-mkdir -p "$B/classes/pzbutter" "$B/test-classes/pzbutter"
-cp "$HERE"/src/pzbutter/workers-*.txt "$B/classes/pzbutter/"
-cp "$HERE"/src/pzbutter/workers-*.txt "$B/test-classes/pzbutter/"
-cp "$HERE"/src/pzbutter/census-*.txt "$B/classes/pzbutter/"
-cp "$HERE"/src/pzbutter/census-*.txt "$B/test-classes/pzbutter/"
-cp "$HERE"/src/pzbutter/*.comp "$B/classes/pzbutter/"
-cp "$HERE"/src/pzbutter/*.comp "$B/test-classes/pzbutter/"
-cp "$HERE"/mod/PZButter/42/media/pzbutter/lua-rules.txt "$B/classes/pzbutter/"
-cp "$HERE"/mod/PZButter/42/media/pzbutter/lua-rules.txt "$B/test-classes/pzbutter/"
 mkdir -p "$B/test-classes/pzbutter/golden" && cp "$HERE"/test/pzbutter/golden/* "$B/test-classes/pzbutter/golden/"
 # tests get their own home: SceneDriver/DevMarks tests wrote 21 world.ready marks into a live run's ~/Zomboid/pzbutter/marks.out
 TEST_TMP="${TMPDIR:-/tmp}/pzbutter-build.$$"   # all lowercase, not mktemp: BootDirPatchesTest looks up lowercased paths
@@ -55,6 +66,7 @@ WORKSHOP="${PZ_GAME%/common/*}/workshop/content/108600"   # full-file overrides 
 [[ -d "$WORKSHOP" ]] && INSTALL_ARGS=(--install "$WORKSHOP")
 (( ${#FIXMODS[@]} == 0 )) || python3 "$HERE/tools/fixmods.py" "${INSTALL_ARGS[@]}" "${FIXMODS[@]}"
 "$HERE"/tools/test_workshop.sh
+fi
 
 printf 'ZB-Preload: true\n' > "$B/MANIFEST.MF"
 "$JDK/bin/jar" --create --file "$B/PZButter.jar" --manifest "$B/MANIFEST.MF" -C "$B/classes" .
@@ -62,7 +74,7 @@ for c in Dirs Log; do "$JDK/bin/jar" tf "$B/PZButter.jar" | grep -qx "pzbutter/$
 cp -r "$HERE/mod" "$B/mod"
 # fix-mod advice is inlined into game classes: anything non-public it touches is an IllegalAccessError in game (2026-11-27)
 mapfile -t FIXJARS < <(find "$B/mod" -path '*/PZButter_*' -name '*.jar' | sort)
-(( ${#FIXJARS[@]} == 0 )) || python3 "$HERE/tools/advice_access.py" "${FIXJARS[@]}"
+(( QUICK || ${#FIXJARS[@]} == 0 )) || python3 "$HERE/tools/advice_access.py" "${FIXJARS[@]}"
 mkdir -p "$B/mod/PZButter/42/media/java/common"
 cp "$B/PZButter.jar" "$B/mod/PZButter/42/media/java/common/"
 # ZombieBuddy signature (.zbs beside every jar in the build, unshipped fix mods included): ZB preloads only signed jars of trusted authors. Key and SteamID stay outside the repo.
@@ -77,7 +89,7 @@ else
 fi
 echo "built $B/PZButter.jar"
 
-if [[ "${1:-}" == "--install" ]]; then
+if (( INSTALL )); then
     DEST="$HOME/Zomboid/mods/PZButter"
     if [[ -e "$DEST" && ! -e "$DEST/.pzbutter-build" ]]; then
         echo "$DEST exists and was not installed by build.sh; not touching it" >&2; exit 1
