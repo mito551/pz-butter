@@ -42,7 +42,17 @@ final class LuaJitCache {
     /** Test seam: the cache folder; null is Zomboid/pzbutter/luajit. */
     static volatile Path dir;
 
-    static void reset() { names = null; kept.clear(); declinedKeys.clear(); hits.set(0); keep = false; minToSave = 20; minNew = 20; loader = LuaJit.class.getClassLoader(); dir = null; }
+    /** Test seam: the woven jar's folder; null is Zomboid/pzbutter/woven. */
+    static volatile Path wovenDir;
+
+    private static Path woven() { Path d = wovenDir; return d != null ? d : Dirs.out("woven").toPath(); }
+
+    /** The woven jar is first on this launch's class path and has its list: the compiled classes live in it (plan lua-bake-cache task 6). */
+    static boolean wovenServes() {
+        return WovenJar.servedBy(System.getProperty("java.class.path", ""), java.io.File.pathSeparator) && Files.isRegularFile(woven().resolve("woven.txt"));
+    }
+
+    static void reset() { wovenDir = null; names = null; kept.clear(); declinedKeys.clear(); hits.set(0); keep = false; minToSave = 20; minNew = 20; loader = LuaJit.class.getClassLoader(); dir = null; }
 
     static Path folder() { Path d = dir; return d != null ? d : Dirs.out("luajit").toPath(); }
 
@@ -132,6 +142,15 @@ final class LuaJitCache {
                 Path folder = folder();
                 String gen = generation();
                 open(folder, gen);
+                if (wovenServes()) {
+                    open(folder, gen);   // declined keys; a luajit.jar of another generation goes
+                    Set<String> all = new HashSet<>(names);
+                    all.addAll(WovenJar.luaClasses(woven().resolve("woven.txt")));
+                    names = all;
+                    keep = true;
+                    if (!exitHook) { exitHook = true; Threads.onExit(() -> save(folder, gen), "pzb-luajit-save"); }
+                    return;
+                }
                 boolean have = usable(folder);
                 if (have) attach(folder.resolve(JAR));
                 else {
@@ -167,6 +186,7 @@ final class LuaJitCache {
      */
     static boolean save(Path folder, String gen) {
         try {
+            if (wovenServes()) return saveWoven(folder, gen);
             Path jar = folder.resolve(JAR);
             java.util.TreeMap<String, byte[]> all = new java.util.TreeMap<>();
             boolean had = usable(folder);
@@ -206,5 +226,23 @@ final class LuaJitCache {
             Log.say("luaJit: the cache was not saved: " + t);
             return false;
         }
+    }
+
+    /** The woven jar carries the classes; luajit.list keeps only the generation and the declined keys. */
+    private static boolean saveWoven(Path folder, String gen) throws Exception {
+        Path wl = woven().resolve("woven.txt");
+        Set<String> old = WovenJar.luaClasses(wl);
+        int added = 0;
+        for (String k : kept.keySet()) if (!old.contains(k)) added++;
+        int need = old.isEmpty() ? minToSave : minNew;
+        if (added < need) { Log.say("luaJit: woven cache not grown, " + added + " new, need " + need); return false; }
+        WovenJar.addLuaClasses(woven().resolve("woven.jar"), wl, new java.util.TreeMap<>(kept));
+        var lines = new ArrayList<String>();
+        lines.add("gen\t" + gen);
+        for (String k : new java.util.TreeSet<>(declinedKeys)) lines.add("declined\t" + k);
+        Files.createDirectories(folder);
+        Files.write(folder.resolve(LIST), lines, StandardCharsets.UTF_8);
+        Log.say("luaJit: " + added + " compiled classes added to " + woven().resolve("woven.jar"));
+        return true;
     }
 }

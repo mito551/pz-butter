@@ -429,6 +429,47 @@ public final class WovenJar {
         Files.write(listFile, lines, StandardCharsets.UTF_8);
     }
 
+    /** Plan lua-bake-cache task 6: the compiled-Lua classes this jar carries (their own `lua` list lines). */
+    static Set<String> luaClasses(Path listFile) throws IOException {
+        Set<String> out = new java.util.TreeSet<>();
+        if (!Files.isRegularFile(listFile)) return out;
+        for (String line : Files.readAllLines(listFile, StandardCharsets.UTF_8)) if (line.startsWith("lua\t")) out.add(line.substring(4));
+        return out;
+    }
+
+    /**
+     * Adds compiled-Lua classes (internal name to bytes) to the jar and names them in the list. The list is deleted first and written last, so a
+     * cut-short rewrite leaves a jar without a list, which the next launch discards (a normal start).
+     */
+    static void addLuaClasses(Path jarFile, Path listFile, Map<String, byte[]> add) throws Exception {
+        Map<String, byte[]> all = new TreeMap<>();
+        try (var jf = new JarFile(jarFile.toFile(), false)) {
+            for (var en = jf.entries(); en.hasMoreElements();) {
+                JarEntry e = en.nextElement();
+                if (!e.getName().endsWith(".class")) continue;
+                try (var in = jf.getInputStream(e)) { all.put(e.getName().substring(0, e.getName().length() - 6), in.readAllBytes()); }
+            }
+        }
+        List<String> old = Files.readAllLines(listFile, StandardCharsets.UTF_8);
+        Set<String> lua = luaClasses(listFile);
+        lua.addAll(add.keySet());
+        all.putAll(add);
+        Files.delete(listFile);
+        Path part = jarFile.resolveSibling(jarFile.getFileName() + ".part");
+        try (var out = new JarOutputStream(Files.newOutputStream(part))) {
+            for (var e : all.entrySet()) {
+                out.putNextEntry(new JarEntry(e.getKey() + ".class"));
+                out.write(e.getValue());
+                out.closeEntry();
+            }
+        }
+        Files.move(part, jarFile, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        var lines = new ArrayList<String>();
+        for (String l : old) if (!l.startsWith("lua\t")) lines.add(l);
+        for (String c : lua) lines.add("lua\t" + c);
+        Files.write(listFile, lines, StandardCharsets.UTF_8);
+    }
+
     static Manifest read(Path listFile) throws IOException {
         var classes = new java.util.HashSet<String>();
         var patches = new java.util.HashSet<String>();
@@ -449,6 +490,7 @@ public final class WovenJar {
                 case "key" -> keys.put(f[1], f.length > 2 ? f[2] : "");
                 case "class" -> classes.add(f[1]);
                 case "patch" -> patches.add(f[1]);
+                case "lua" -> { }   // compiled-Lua classes of the luaJit cache: not game classes, never served as such
                 default -> throw new IOException("unknown line: " + line);
             }
         }

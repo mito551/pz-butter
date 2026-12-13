@@ -16,6 +16,7 @@ final class WovenJarTest {
         pinsTheRealGameJar();
         WovenJar.verifyOthers = false;   // the tests feed fake bytes through wrap(); one case turns the check on
         manifestRoundTripAndStaleness();
+        wovenJarCarriesLuaClasses();
         onlyTheCheckKeyDoesNotMakeItStale();
         onlyTheKeysItReadCount();
         modListAndRuntimeCount();
@@ -35,6 +36,23 @@ final class WovenJarTest {
         weaversRunOnTheOriginalAndAreDiscarded();
         hookCallsCounted();
         WovenJar.reset();
+    }
+
+    /** Plan lua-bake-cache task 6: Lua classes join the jar under `lua` list lines; the manifest still reads, serves only game classes, and stays fresh. */
+    private static void wovenJarCarriesLuaClasses() throws Exception {
+        Path dir = Files.createTempDirectory("pzbwoven-lua");
+        Path input = Files.write(dir.resolve("in.jar"), new byte[] {1, 2, 3});
+        Path jar = dir.resolve("woven.jar"), list = dir.resolve("woven.txt");
+        WovenJar.write(jar, list, Map.of("zombie/A", new byte[] {9}), List.of(), List.of(input), null, input, null);
+        WovenJar.addLuaClasses(jar, list, Map.of("pzbutter/LuaJitLaaaa", new byte[] {5}));
+        WovenJar.addLuaClasses(jar, list, Map.of("pzbutter/LuaJitLbbbb", new byte[] {6}));
+        check(WovenJar.luaClasses(list).equals(Set.of("pzbutter/LuaJitLaaaa", "pzbutter/LuaJitLbbbb")), "both Lua classes are named");
+        var m = WovenJar.read(list);
+        check(m.classes().equals(Set.of("zombie/A")), "only the game class is served: " + m.classes());
+        check(WovenJar.stale(m) == null, "still fresh");
+        try (var z = new java.util.jar.JarFile(jar.toFile())) {
+            check(z.getEntry("zombie/A.class") != null && z.getEntry("pzbutter/LuaJitLaaaa.class") != null && z.getEntry("pzbutter/LuaJitLbbbb.class") != null, "all three entries");
+        }
     }
 
     private static void manifestRoundTripAndStaleness() throws Exception {
