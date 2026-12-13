@@ -4,7 +4,7 @@
 # Equivalent + bench in one process: java pzbutter.FakeZombieBench
 set -e
 cd "$(dirname "$0")/../.."   # repo root
-PZ=${PZ:-$HOME/.steam/steam/steamapps/common/ProjectZomboid}
+PZ=${PZ:-$(python3 "$(dirname "${BASH_SOURCE[0]}")/../pzdir.py")}
 OUT=$(mktemp -d)
 ZOM=$(mktemp -d)
 trap 'rm -rf "$OUT" "$ZOM"' EXIT

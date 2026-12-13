@@ -4,7 +4,7 @@
 # SRC (tools/java), OUT and TEST_OUT (fresh temporary folders, removed on exit). Each script keeps its own build and test lines.
 set -eo pipefail   # no -u: the older scripts read "$1" with no argument given
 MOD_DIR="$(cd "$(dirname "${BASH_SOURCE[1]}")/.." && pwd)"
-PZ_GAME="${PZ_GAME:-${PZ:-$HOME/.steam/steam/steamapps/common/ProjectZomboid}}"
+PZ_GAME="${PZ_GAME:-${PZ:-$(python3 "$(dirname "${BASH_SOURCE[0]}")/pzdir.py")}}"
 PZ="$PZ_GAME"
 CP="$PZ_GAME/projectzomboid.jar:$PZ_GAME/ZombieBuddy.jar"
 SRC="$MOD_DIR/tools/java"

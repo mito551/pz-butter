@@ -3,7 +3,7 @@
 # Viewpoint jar. Run ./build.sh first. Usage: tools/pack_cache_test.sh
 set -uo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
-PZ_GAME="${PZ_GAME:-$HOME/.steam/steam/steamapps/common/ProjectZomboid}"
+PZ_GAME="${PZ_GAME:-$(python3 "$(dirname "${BASH_SOURCE[0]}")/pzdir.py")}"
 B="$HERE/build"
 [ -d "$B/classes" ] || { echo "pack_cache_test: run ./build.sh first" >&2; exit 2; }
 CP="$PZ_GAME/projectzomboid.jar:$PZ_GAME/ZombieBuddy.jar"

@@ -6,7 +6,7 @@ CASE="${1:?usage: [NOPROF=1] play.sh sm|smp|smb}"
 HERE="$(cd "$(dirname "$0")" && pwd -P)"
 TOOLS=~/Projects/coding/pz-butter-wt/runs-plan36/tools
 source "$TOOLS/runlib.sh"
-PZ_DIR="$HOME/.steam/steam/steamapps/common/ProjectZomboid"; Z="$HOME/Zomboid"; PROTON=1
+PZ_DIR="$(python3 "$(dirname "${BASH_SOURCE[0]}")/../pzdir.py")"; Z="$HOME/Zomboid"; PROTON=1
 RUN_DIR="$HERE/play-$CASE${NOPROF:+-noprof}-$(date +%m%d-%H%M%S)"; BAK="$RUN_DIR/.backup"
 # C-152: host state once a second into $1: <epoch ms> <MemAvailable MB> <SwapFree MB> <psi memory some avg10> <psi memory full avg10>
 # <psi io some avg10> <load1>, to line a long frame up against the host (join on the epoch ms of the frame log)

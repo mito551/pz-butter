@@ -5,9 +5,10 @@
   zbprep.py off        restore config.json from the backup (approvals stay: they are hashes of our own builds)
 Only mod ids starting with PZButter are approved. The backups are taken once and kept until `off`: after an interrupted run, run `off` first.
 PZ_DIR defaults to the Steam library under ~/.steam."""
+import pzdir
 import hashlib, json, os, shutil, sys
 
-PZ = os.environ.get("PZ_DIR", os.path.expanduser("~/.steam/steam/steamapps/common/ProjectZomboid"))
+PZ = os.environ.get("PZ_DIR") or pzdir.game()
 USER = os.path.join(os.path.dirname(os.path.dirname(PZ)), "compatdata/108600/pfx/drive_c/users/steamuser")
 ZB = os.path.join(USER, ".zombie_buddy")
 CFG, APPR = os.path.join(ZB, "config.json"), os.path.join(ZB, "mod_approvals.json")

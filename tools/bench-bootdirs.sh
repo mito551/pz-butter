@@ -2,7 +2,7 @@
 # BootDirs microbenchmark (Plan 30). Usage: tools/bench-bootdirs.sh [repo dir whose src/ is measured]
 set -euo pipefail
 JDK="${JDK:-/usr/lib/jvm/java-25-openjdk}"
-PZ_GAME="${PZ_GAME:-$HOME/.steam/steam/steamapps/common/ProjectZomboid}"
+PZ_GAME="${PZ_GAME:-$(python3 "$(dirname "${BASH_SOURCE[0]}")/pzdir.py")}"
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 R="$(cd "${1:-$HERE}" && pwd)"
 CP="$PZ_GAME/projectzomboid.jar:$PZ_GAME/ZombieBuddy.jar"

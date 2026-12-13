@@ -15,6 +15,7 @@ Prints owner | share of the thread | share of slow-frame samples (>2x the
 frame cap, from frames.out) | allocation share, and writes owners.json into
 the run folder.
 """
+import pzdir
 import argparse
 import datetime
 import json
@@ -31,7 +32,7 @@ import modinfo
 import rundir
 
 MODS_LOCAL = os.path.expanduser("~/Zomboid/mods")
-MODS_WORKSHOP = "/home/mitori/.steam/steam/steamapps/workshop/content/108600"
+MODS_WORKSHOP = pzdir.workshop()
 JFR = shutil.which("jfr") or "/usr/lib/jvm/java-25-openjdk/bin/jfr"
 
 # JNI stub classes (Task 1 item 6): class prefix -> native library.

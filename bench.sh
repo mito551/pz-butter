@@ -4,7 +4,7 @@
 # Units: parker | stamps | learner | widths | soundgate | cutaway | splash | edge | plan | gate | luagate | replay | luafiles | dedupe | scenecull | simlod | spotted | cullsort | globals | statsget | vbosize | vboslots | glrecord | scratch | batch | calm | recalcmemo | bc3 | animskip (DeliveryBench); standalone: luglipaeth | lugliparse (Plan 41, Lugli's FL jar on the CP for these two only).
 set -euo pipefail
 JDK="${JDK:-/usr/lib/jvm/java-25-openjdk}"
-PZ_GAME="${PZ_GAME:-/home/mitori/.steam/steam/steamapps/common/ProjectZomboid}"
+PZ_GAME="${PZ_GAME:-$(python3 "$(dirname "${BASH_SOURCE[0]}")/tools/pzdir.py")}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 R="$(cd "${1:-$HERE}" && pwd)"
 CP="$PZ_GAME/projectzomboid.jar:$PZ_GAME/ZombieBuddy.jar"
@@ -24,7 +24,7 @@ if [[ "${2:-}" == roomsquares || "${2:-}" == windgate ]]; then   # Plan 32: stan
     "$JDK/bin/java" -cp "$O:$CP" pzbutter.$B; exit
 fi
 if [[ "${2:-}" == luglipaeth || "${2:-}" == lugliparse ]]; then   # Plan 41: Lugli comparison benches
-    LUGLI="$HOME/.local/share/Steam/steamapps/workshop/content/108600/3787104045/mods/Lugli_FastLoading/42.20/media/java/client/FastLoading.jar"
+    LUGLI="$(python3 "$(dirname "${BASH_SOURCE[0]}")/tools/pzdir.py" workshop)/3787104045/mods/Lugli_FastLoading/42.20/media/java/client/FastLoading.jar"
     B=LugliPaethBench; [[ "$2" == lugliparse ]] && B=LugliParseBench
     "$JDK/bin/javac" --release 25 -nowarn -cp "$CP:$LUGLI" -d "$O" "${SRC[@]}" "$HERE"/bench/pzbutter/$B.java
     "$JDK/bin/java" "$HERE/tools/GuardWeave.java" "$CP" "$O" >/dev/null   # bench what ships: @Guarded methods woven (Plan 38b D2)
