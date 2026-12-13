@@ -90,11 +90,14 @@ public final class PipePatches {
 
     /** IsoGameCharacter.updateBallisticsTarget (private): physicsDefer queues it on a batch task. Forced on with entityUpdateParallel. */
     @Patch(className = "zombie.characters.IsoGameCharacter", methodName = "updateBallisticsTarget", strictMatch = true)
-    @Uses({"entity"})
+    @Uses({"entity", "devEntityBE"})
     @On(Threads.Kind.ANY)
     public static class Ballistics {
         @Patch.OnEnter(skipOn = true)
-        public static boolean enter(@Patch.This Object self) { return UpdateBatch.deferBallistics(self); }
+        public static boolean enter(@Patch.This Object self) { UpdateBatch.beBallEnter(); return UpdateBatch.deferBallistics(self); }
+
+        @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
+        public static void exit() { UpdateBatch.beBallExit(); }
     }
 
     /** RagdollController.vehicleCollision: physicsDefer queues the contact test on a batch task. */

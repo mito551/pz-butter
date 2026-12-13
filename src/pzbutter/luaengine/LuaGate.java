@@ -341,6 +341,7 @@ final class LuaGate {
             if (gatedCalls != lastCalls || strays != lastStrays) System.out.println(statLine(elapsed));
             if (AnimBatch.deferred > 0) Log.say(AnimBatch.status());
             if (UpdateBatch.batches > 0) Log.say(UpdateBatch.status());
+            if (UpdateBatch.beTiming && (UpdateBatch.beBallCalls.sum() > 0 || UpdateBatch.beEmCalls.sum() > 0)) Log.say(UpdateBatch.beStatus());
             if (PipeBatch.frames > 0) Log.say(PipeBatch.status());
             if (PlayerLos.passes > 0) Log.say(PlayerLos.status());
             if (SkinPre.players.sum() > 0) Log.say(SkinPre.status());

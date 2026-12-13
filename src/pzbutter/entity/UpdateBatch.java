@@ -125,7 +125,9 @@ public final class UpdateBatch {
         failures = 0;
         check = guard.on && Settings.flag("devEntityUpdateCheck");
         timing = guard.on && Settings.flag("devEntityUpdateTime");
+        beTiming = Settings.flag("devEntityBE");
         taskNs.reset(); wallNs = drainNs = inlineNs = 0;
+        beBallNs.reset(); beEmNs.reset(); beBallCalls.reset(); beEmCalls.reset();
         checkBad = checked = 0;
         nextCheckLogNs = 0;
     }
@@ -409,6 +411,41 @@ public final class UpdateBatch {
     }
 
     private static void report(String what) { if (checkBad++ < 10) Log.say("devEntityUpdateCheck: " + what); }
+
+    // ---- devEntityBE: wall time of the stock ballistics/emitter bodies on the game thread, stock OFF path and the deferred replay
+    // both, so the replay's drain cost can be netted against the same work without the batch (F-001) ----
+
+    static boolean beTiming;
+    static final java.util.concurrent.atomic.LongAdder beBallNs = new java.util.concurrent.atomic.LongAdder(),
+            beEmNs = new java.util.concurrent.atomic.LongAdder(), beBallCalls = new java.util.concurrent.atomic.LongAdder(),
+            beEmCalls = new java.util.concurrent.atomic.LongAdder();
+    /** Enter stamp of the innermost timed body on this thread, 0 = none. Worker threads stamp too but their exits discard the
+     * sample (capturing); a nested body hides its parent's span, so nesting slightly undercounts (rare; accepted). */
+    private static final ThreadLocal<Long> beT0 = ThreadLocal.withInitial(() -> 0L);
+
+    public static void beBallEnter() { if (beTiming) beT0.set(System.nanoTime()); }
+
+    public static void beEmEnter() { if (beTiming) beT0.set(System.nanoTime()); }
+
+    public static void beBallExit() {
+        if (!beTiming) return;
+        long t0 = beT0.get();
+        beT0.set(0L);
+        if (t0 != 0 && Threads.main()) { beBallNs.add(System.nanoTime() - t0); beBallCalls.increment(); }
+    }
+
+    public static void beEmExit() {
+        if (!beTiming) return;
+        long t0 = beT0.get();
+        beT0.set(0L);
+        if (t0 != 0 && Threads.main()) { beEmNs.add(System.nanoTime() - t0); beEmCalls.increment(); }
+    }
+
+    static String beStatus() {
+        return String.format(java.util.Locale.ROOT,
+            "devEntityBE: %.1f ms ballistics in %d calls, %.1f ms emitter in %d calls (game thread, since start)",
+            beBallNs.sum() / 1e6, beBallCalls.sum(), beEmNs.sum() / 1e6, beEmCalls.sum());
+    }
 
     /** Ragdoll contacts, then ballistics, then emitters, in queue order under the bucket's multiplier; then the Lua events. */
     private static void drain(int n, int frameMod, Access a) {

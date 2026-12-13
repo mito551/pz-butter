@@ -308,7 +308,7 @@ Patches.Frame	luaEngine,logs,luaBudget,luaBoundary,luaTiming,present,bakes,light
 Patches.ServerGameTick	luaEngine,logs,luaBudget,luaBoundary,luaTiming,present,bakes,lighting,cutaway,sound,ui,uiTiming,uiCensus,uiRetainCheck,entityTiming,spikeContext,spikeThresholdMs,spikeContextWindowMs,hitchSampler,stallProbe,qualityGovernor,slackWork,lootDefer
 PathPatches.BehaviorUpdate	spikeSpans
 PathPatches.NativeSearch	spikeSpans
-PipePatches.Ballistics	entity
+PipePatches.Ballistics	entity,devEntityBE
 PipePatches.Bucket	entity,devSepCheck
 PipePatches.Move	entity,devPostupdateCheck
 PipePatches.PostBucket	entity,devActionEvalCheck,characters
@@ -351,7 +351,7 @@ SoundPatches.AddSound	sound
 SoundPatches.AmbientWallsUpdate	sound
 SoundPatches.BiggestSoundZomb	sound
 SoundPatches.Electricity	electricityLevelRange
-SoundPatches.EmitterIdle	sound,entity
+SoundPatches.EmitterIdle	sound,entity,devEntityBE
 SoundPatches.EventInstance	sound
 SoundPatches.FishNoise	sound
 SoundPatches.FliesSet	fliesToggleFix

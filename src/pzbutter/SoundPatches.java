@@ -223,10 +223,13 @@ public final class SoundPatches {
     }
 
     @Patch(className = "zombie.characters.IsoGameCharacter", methodName = "updateEmitter")
-    @Uses({"sound", "entity"})
+    @Uses({"sound", "entity", "devEntityBE"})
     public static class EmitterIdle {
         @Patch.OnEnter(skipOn = true)
-        public static boolean enter(@Patch.This Object self) { return onEmitter(self); }
+        public static boolean enter(@Patch.This Object self) { UpdateBatch.beEmEnter(); return onEmitter(self); }
+
+        @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
+        public static void exit() { UpdateBatch.beEmExit(); }
     }
 
     @Patch(className = "zombie.WorldSoundManager", methodName = "update")
