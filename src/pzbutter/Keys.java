@@ -500,7 +500,7 @@ bootNativeList BOOT TRADEOFF unit=loadcache role=option
 zbPatchBatch BOOT TRADEOFF unit=loadcache role=option
 serverCellSpread SERVER SPEEDUP unit=server role=part
 serverNioPool SERVER SPEEDUP unit=server role=part
-vehicleSendMs SERVER TRADEOFF 16 150 unit=server role=param
+vehicleSendMs SERVER TRADEOFF 16 150 unit=server role=option
 vehicleRemoteSmooth WORLD SPEEDUP unit=server role=part
 slackWork FRAME TRADEOFF role=component
 frameBudgetShared FRAME TRADEOFF needs=slackWork unit=present role=part
@@ -509,7 +509,7 @@ luaTickMaxStaleMs LUA TRADEOFF 16 10000 needs=luaTickHz unit=luabudget role=para
 luaTickModsCapped LUA TRADEOFF needs=luaTickHz unit=luabudget role=param
 luaTickModsEveryFrame LUA TRADEOFF needs=luaTickHz unit=luabudget role=param
 jvmJson BOOT TRADEOFF unit=launch role=option
-gcMode BOOT TRADEOFF needs=jvmJson unit=launch role=param
+gcMode BOOT TRADEOFF needs=jvmJson unit=launch role=option
 gcG1Tuned BOOT TRADEOFF needs=gcMode unit=launch role=part
 gcPauseMs BOOT TRADEOFF 0 1000 needs=gcMode unit=launch role=param
 jitSteady BOOT TRADEOFF needs=jvmJson unit=launch role=part
