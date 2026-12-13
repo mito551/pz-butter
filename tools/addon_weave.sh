@@ -19,13 +19,12 @@ trap 'rm -rf "$OUT"' EXIT
 javac --release 25 -proc:none -nowarn -cp "$B/classes:$B/test-classes:$CP" -d "$OUT" "$HERE"/tools/addon-weave/*.java || exit 1
 tests=("$@")
 [ ${#tests[@]} -gt 0 ] || for f in "$HERE"/tools/addon-weave/*Test.java; do tests+=("$(basename "$f" .java)"); done
-fail=0
-for t in "${tests[@]}"; do
+# one JVM per test, 4 at a time
+export OUT B CP
+printf '%s\n' "${tests[@]}" | xargs -P4 -I{} bash -c '
     if java -ea -Djdk.attach.allowAttachSelf=true -XX:+EnableDynamicAgentLoading --sun-misc-unsafe-memory-access=allow \
-        -cp "$OUT:$B/classes:$B/test-classes:$CP" "pzbutter.$t" >"$OUT/$t.log" 2>&1; then
-        echo "ok   $t"
+        -cp "$OUT:$B/classes:$B/test-classes:$CP" pzbutter.{} >"$OUT/{}.log" 2>&1; then
+        echo "ok   {}"
     else
-        echo "FAIL $t"; grep -m4 -E 'Exception|Error|^\s+at pzbutter' "$OUT/$t.log"; fail=1
-    fi
-done
-exit $fail
+        echo "FAIL {}"; grep -m4 -E "Exception|Error|^\s+at pzbutter" "$OUT/{}.log"; exit 1
+    fi'

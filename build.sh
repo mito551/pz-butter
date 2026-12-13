@@ -2,7 +2,12 @@
 # Build PZButter.jar and the mod folder into build/. --install copies the mod into ~/Zomboid/mods/PZButter.
 set -euo pipefail
 JDK="${JDK:-/usr/lib/jvm/java-25-openjdk}"
-PZ_GAME="${PZ_GAME:-/home/mitori/.steam/steam/steamapps/common/ProjectZomboid}"   # Windows layout: the jars sit in the game root
+# Windows layout: the jars sit in the game root. First library that holds the game.
+for d in /home/mitori/.steam/steam /home/mitori/Samsung/SteamLibrary; do
+    [[ -z "${PZ_GAME:-}" && -f "$d/steamapps/common/ProjectZomboid/projectzomboid.jar" ]] && PZ_GAME="$d/steamapps/common/ProjectZomboid"
+done
+PZ_GAME="${PZ_GAME:?set PZ_GAME to the game folder}"
+export PZ_GAME
 HERE="$(cd "$(dirname "$0")" && pwd)"
 B="$HERE/build"
 CP="$PZ_GAME/projectzomboid.jar:$PZ_GAME/ZombieBuddy.jar${PZ_EXTRA_CP:+:$PZ_EXTRA_CP}"   # PZ_EXTRA_CP: more game jars (CI)
@@ -13,7 +18,8 @@ if grep -rn '"Zomboid/' "$HERE/src" --include='*.java' | grep -v '/Dirs.java:'; 
 rm -rf "$B/classes" "$B/test-classes" "$B/mod"
 mapfile -t SRC < <(find "$HERE/src" -name '*.java')
 "$JDK/bin/javac" --release 25 -cp "$CP" -d "$B/classes" "${SRC[@]}"
-"$JDK/bin/javac" --release 25 -cp "$CP" -d "$B/test-classes" "${SRC[@]}" $(find "$HERE/test" -name '*.java')
+"$JDK/bin/javac" --release 25 -cp "$B/classes:$CP" -d "$B/test-classes" $(find "$HERE/test" -name '*.java')
+cp -r "$B/classes/." "$B/test-classes/"   # sources compile once; tests only add to them
 # Plan 38b D2: @Guarded methods get their guard check and catch-all woven in, in both outputs (tests run what ships)
 "$JDK/bin/java" "$HERE/tools/GuardWeave.java" "$CP" "$B/classes" "$B/test-classes"
 "$JDK/bin/java" "$HERE/tools/Footprints.java" --selftest   # Plan 38b F1 (the full table: tools/footprints.sh, offline)
