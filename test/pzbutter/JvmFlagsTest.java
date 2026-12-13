@@ -67,7 +67,10 @@ final class JvmFlagsTest {
 
     static void gcTunedOnlyKnownFlags() {
         List<String> t = JvmFlags.tunedSet(25, f -> !f.equals("SweeperThreshold"), 0);
-        assert t.contains("-XX:MaxGCPauseMillis=5") && !t.contains("-XX:SweeperThreshold=50") && t.contains("-XX:G1HeapWastePercent=10") : t;
+        assert t.contains("-XX:MaxGCPauseMillis=12") && t.contains("-XX:G1PeriodicGCInterval=30000") && !t.contains("-XX:SweeperThreshold=50") && t.contains("-XX:G1HeapWastePercent=10") : t;
+        JvmJson.Edit safe = JvmFlags.gcSafetyEdit(true, 25, f -> true);
+        assert safe.add().contains("-XX:+ExplicitGCInvokesConcurrent") && safe.add().contains("-XX:+UseCompactObjectHeaders") : safe.add();
+        assert !JvmFlags.gcSafetyEdit(true, 21, f -> true).add().contains("-XX:+UseCompactObjectHeaders") : "COH is JDK 25+";
         assert t.indexOf("-XX:+UnlockExperimentalVMOptions") < t.indexOf("-XX:G1NewSizePercent=2") && t.get(0).equals("-XX:+IgnoreUnrecognizedVMOptions") : t;
         assert JvmFlags.tunedSet(21, f -> true, 0).isEmpty() : "other releases get the plain switch";
         // A locked experimental flag is invisible to the diagnostic bean: on the running Java 25, every tuned flag must survive.
@@ -75,9 +78,9 @@ final class JvmFlagsTest {
             List<String> real = JvmFlags.tunedSet(25, JvmFlags::knownFlag, 0);
             for (String f : JvmFlags.TUNED) assert real.contains(f) : "dropped on the real JVM: " + f + " in " + real;
         }
-        assert !JvmFlags.tunedSet(25, f -> true, 7).contains("-XX:MaxGCPauseMillis=5") : "gcPauseMs set: the plain edit carries the pause";
+        assert !JvmFlags.tunedSet(25, f -> true, 7).contains("-XX:MaxGCPauseMillis=12") : "gcPauseMs set: the plain edit carries the pause";
         String out = JvmJson.apply(ZGC, g1(true, 0, f -> true));
-        assert out.contains("-XX:G1MixedGCCountTarget=24") && out.contains("-XX:MaxGCPauseMillis=5") : out;
+        assert out.contains("-XX:G1MixedGCCountTarget=24") && out.contains("-XX:MaxGCPauseMillis=12") : out;
         assert out.indexOf("G1MixedGCCountTarget") < out.lastIndexOf("-Dpzbutter.gctune") : out;
         assert JvmJson.apply(out, g1(true, 0, f -> true)).equals(out) : "stable on the second launch";
         String expOnly = JvmJson.apply(ZGC, g1(true, 0, f -> false));
@@ -224,7 +227,7 @@ final class JvmFlagsTest {
         assert JvmJson.apply(stockWin, g1(true, 0, f -> true)).equals(stockWin) : "G1 with the player's own pause target: nothing to add";
         String bare = stockWin.replace(",\n\t\t\"-XX:MaxGCPauseMillis=5\"", "");
         String out = JvmJson.apply(bare, g1(true, 0, f -> true));
-        assert out.contains("G1MixedGCCountTarget") && out.contains("MaxGCPauseMillis=5") : "an array that already selects G1 gets the tuned set: " + out;
+        assert out.contains("G1MixedGCCountTarget") && out.contains("MaxGCPauseMillis=12") : "an array that already selects G1 gets the tuned set: " + out;
     }
 
     static void playerEqualItemSurvivesUndo() {

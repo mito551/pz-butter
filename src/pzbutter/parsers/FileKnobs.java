@@ -27,10 +27,24 @@ public final class FileKnobs {
     static volatile boolean inLoad;
     private static boolean poolPrinted;
 
+    /** Dynamic cap override from HostMemGovernor when host MemAvailable is tight (0 = no override). */
+    static volatile int dynamicCapMb;
+
+    static void setDynamicCapMb(int mb) { dynamicCapMb = Math.max(0, mb); }
+
+    private static long totalPhysicalRamBytes() {
+        try {
+            var os = java.lang.management.ManagementFactory.getOperatingSystemMXBean();
+            if (os instanceof com.sun.management.OperatingSystemMXBean sun) return sun.getTotalMemorySize();
+        } catch (Throwable ignored) {}
+        return 32L << 30;
+    }
+
     /** Parses the keys (-1 = auto). Nothing changes until the world load starts. */
     static void init() {
         guard.on = false;
         textureBufferMb = 0;
+        dynamicCapMb = 0;
         fileThreads = 0;
         fileInflight = 0;
         try {
@@ -39,7 +53,7 @@ public final class FileKnobs {
                 // a key forced off by modCompat answers stock (Settings.num would give the call-site default)
                 int tb = Settings.forced("textureBufferMb") ? 0 : Settings.num("textureBufferMb");
                 fileThreads = resolveThreads(Settings.num("fileThreads"), cores);
-                textureBufferMb = resolveBuffer(tb, Runtime.getRuntime().maxMemory());
+                textureBufferMb = resolveBuffer(tb, Runtime.getRuntime().maxMemory(), totalPhysicalRamBytes());
                 fileInflight = resolveInflight(Settings.num("fileInflight"), cores);
             }
             guard.on = textureBufferMb > 0 || fileThreads > 0 || fileInflight > 0;
@@ -54,16 +68,20 @@ public final class FileKnobs {
      * (##budget, independent of the pool). 0: stock. Other values: as set.
      */
     static int resolveThreads(int raw, int cores) { return raw < 0 ? autoThreads(cores) : raw; }
-    static int resolveInflight(int raw, int cores) { int v = raw < 0 ? (autoThreads(cores) > 0 ? 64 : 0) : raw; return v <= 0 ? 0 : Math.max(4, v); }
+    static int resolveInflight(int raw, int cores) { int v = raw < 0 ? (autoThreads(cores) > 0 ? 256 : 0) : raw; return v <= 0 ? 0 : Math.max(4, v); }
 
     /**
-     * -1 (auto): Lugli's measured rule (heap/4 under a 4 GB heap, else heap/2; 64 MB..2048 MB — the
-     * wait dropped from 433.7 s to ~40 s on a 300+ mod list). 0: stock. Above 2048 allowed (the
-     * ceiling itself is testable), never below 64 MB.
+     * -1 (auto): Lugli's measured rule (heap/4 under a 4 GB heap, else heap/2; 64 MB..2048 MB), capped to 512 MB on hosts
+     * with <= 16 GiB physical RAM (C-286: 2048 MB of off-heap decoded textures + 5.5 GiB heap + Proton causes swap thrashing).
      */
     static int resolveBuffer(int raw, long maxHeapBytes) {
+        return resolveBuffer(raw, maxHeapBytes, 32L << 30);
+    }
+
+    static int resolveBuffer(int raw, long maxHeapBytes, long totalRamBytes) {
         if (raw == 0) return 0;   // 0 = stock: not floored to the 64 MB minimum (forced off answers stock)
-        long b = raw < 0 ? Math.min(maxHeapBytes < 4L << 30 ? maxHeapBytes / 4 : maxHeapBytes / 2, 2048L << 20) : raw << 20;
+        long autoCap = totalRamBytes > 0 && totalRamBytes <= (17L << 30) ? (512L << 20) : (2048L << 20);
+        long b = raw < 0 ? Math.min(maxHeapBytes < 4L << 30 ? maxHeapBytes / 4 : maxHeapBytes / 2, autoCap) : (long) raw << 20;
         if (b < 64L << 20) b = 64L << 20;
         return (int) Math.min(Integer.MAX_VALUE >> 1, b >> 20);
     }
@@ -120,7 +138,10 @@ public final class FileKnobs {
     public static long liveBytes() { return live(); }
 
     public static long bufferCapBytes() {
-        return textureBufferMb <= 0 ? 52428800L : (long) textureBufferMb * 1024L * 1024L;
+        int mb = textureBufferMb;
+        int dyn = dynamicCapMb;
+        if (dyn > 0 && (mb <= 0 || dyn < mb)) mb = dyn;
+        return mb <= 0 ? 52428800L : (long) mb * 1024L * 1024L;
     }
 
     /** Live bytes read at most every 20 ms: getBytesAllocated takes the allocator's global monitor, which contends with render uploads. */
@@ -182,6 +203,7 @@ public final class FileKnobs {
     static void resetForTest() {
         guard.on = false;
         textureBufferMb = 0;
+        dynamicCapMb = 0;
         fileThreads = 0;
         fileInflight = 0;
         inLoad = false;

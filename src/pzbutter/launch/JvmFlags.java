@@ -36,7 +36,7 @@ final class JvmFlags {
 
     static final List<String> TUNED = List.of("-XX:G1NewSizePercent=2", "-XX:G1MaxNewSizePercent=4", "-XX:MaxTenuringThreshold=0", "-XX:-G1UseAdaptiveIHOP",
         "-XX:InitiatingHeapOccupancyPercent=70", "-XX:G1MixedGCCountTarget=24", "-XX:G1MixedGCLiveThresholdPercent=50", "-XX:G1HeapWastePercent=10",
-        "-XX:ReservedCodeCacheSize=512m", "-XX:SweeperThreshold=50");
+        "-XX:G1PeriodicGCInterval=30000", "-XX:ReservedCodeCacheSize=512m", "-XX:SweeperThreshold=50");
     private static final List<String> EXPERIMENTAL = List.of("G1NewSizePercent", "G1MaxNewSizePercent", "G1MixedGCLiveThresholdPercent");   // {experimental} in Java 25's PrintFlagsFinal
 
     /**
@@ -47,7 +47,7 @@ final class JvmFlags {
         if (javaRelease != 25) return List.of();
         List<String> out = new ArrayList<>();
         boolean experimental = false;
-        if (pauseMs == 0) out.add("-XX:MaxGCPauseMillis=5");
+        if (pauseMs == 0) out.add("-XX:MaxGCPauseMillis=12");
         for (String f : TUNED) {
             if (!known.test(name(f)) && !EXPERIMENTAL.contains(name(f))) continue;   // a locked experimental flag is invisible to the diagnostic bean; Java 25 has both
             if (EXPERIMENTAL.contains(name(f))) experimental = true;
@@ -212,6 +212,15 @@ final class JvmFlags {
 
     private static JvmJson.Edit undo(String m) { return new JvmJson.Edit(m, List.of(), a -> false); }
 
+    /** C-282 / C-286: concurrent explicit GC (stops mod collectgarbage full-GC freezes) and JDK 25 compact object headers (~10-15% smaller live heap). */
+    static JvmJson.Edit gcSafetyEdit(boolean on, int javaRelease, Predicate<String> known) {
+        if (!on) return new JvmJson.Edit("gcsafe", List.of(), a -> false);
+        List<String> flags = new ArrayList<>();
+        if (known.test("ExplicitGCInvokesConcurrent")) flags.add("-XX:+ExplicitGCInvokesConcurrent");
+        if (javaRelease >= 25 && known.test("UseCompactObjectHeaders")) flags.add("-XX:+UseCompactObjectHeaders");
+        return new JvmJson.Edit("gcsafe", flags, a -> name(a).equals("ExplicitGCInvokesConcurrent") || name(a).equals("UseCompactObjectHeaders"));
+    }
+
     /**
      * The feature edits for this launch (JvmJson runs them after the heap edit). A key off, jvmJson off or a failure gives an undo-only
      * edit, so nothing a later run wrote stays behind.
@@ -222,6 +231,9 @@ final class JvmFlags {
             out.addAll(gcEdits(Settings.text("gcMode"), Runtime.getRuntime().availableProcessors(), 4,
                 Settings.flag("gcG1Tuned"), Settings.num("gcPauseMs"), Runtime.version().feature(), JvmFlags::knownFlag));
         } catch (Throwable t) { Log.say("gcMode: " + t); out.addAll(List.of(undo("gc"), undo("gcpause"), undo("gctune"))); }
+        try {
+            out.add(gcSafetyEdit(jvmJson, Runtime.version().feature(), JvmFlags::knownFlag));
+        } catch (Throwable t) { out.add(undo("gcsafe")); }
         boolean steady = Settings.flag("jitSteady") && Runtime.version().feature() >= 25;
         for (String f : STEADY) if (!knownFlag(name(f))) steady = false;
         out.add(jitSteady(steady));

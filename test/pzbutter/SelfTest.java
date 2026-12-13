@@ -187,6 +187,7 @@ public final class SelfTest {
         FastTest.run();
         AnimTest.run();
         ZbTransformTest.run();
+        RetransformBatchTest.run();
         BootSamplerTest.run();
         BootDirsTest.run();
         BootDirPatchesTest.run();
@@ -248,6 +249,19 @@ public final class SelfTest {
         LugliCoordTest.run();
         ChadCoordTest.run();
         LuajitCoordTest.run();
+        DirectBufFastTest.run();
+        FileQueueFastTest.run();
+        HostMemGovernorTest.run();
+        AsyncChunkSaveTest.run();
+        ChunkPreReadTest.run();
+        DrivingJoinFastTest.run();
+        BootSnapshotTest.run();
+        ModMegapackTest.run();
+        MipTailStreamingTest.run();
+        GhostChunkTest.run();
+        KinematicCoastTest.run();
+        ZeroAllocArenaTest.run();
+        BindlessMdiTest.run();
         delete(DIR);
         System.out.println("ok");
     }

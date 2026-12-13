@@ -205,7 +205,7 @@ final class LoadTest {
             && FileKnobs.resolveThreads(-1, 6) == 5 && FileKnobs.resolveThreads(-1, 4) == 0;
         assert FileKnobs.resolveBuffer(-1, 3L << 30) == 768 && FileKnobs.resolveBuffer(-1, 8L << 30) == 2048 && FileKnobs.resolveBuffer(-1, 2L << 30) == 512;
         assert FileKnobs.resolveBuffer(0, 8L << 30) == 0 && FileKnobs.resolveBuffer(128, 8L << 30) == 128 && FileKnobs.resolveBuffer(5, 8L << 30) == 64;
-        assert FileKnobs.resolveInflight(-1, 12) == 64 && FileKnobs.resolveInflight(-1, 4) == 0;
+        assert FileKnobs.resolveInflight(-1, 12) == 256 && FileKnobs.resolveInflight(-1, 4) == 0;
         assert FileKnobs.resolveInflight(32, 4) == 32 && FileKnobs.resolveInflight(0, 12) == 0 && FileKnobs.resolveInflight(2, 12) == 4;
         assert FileKnobs.resolveThreads(6, 4) == 6;
     }
@@ -329,8 +329,9 @@ final class LoadTest {
             if (run == 0) {
                 assert !skipped && g.compiled.equals(java.util.List.of(5, 6)) : "a miss compiles both: " + g.compiled;
                 ShaderBinaryCache.onLinked(9);
+                for (int f = 0; f <= ShaderBinaryCache.DEFER_FRAMES; f++) ShaderBinaryCache.drainPendingSaves();
                 for (int i = 0; i < 100 && dir.list() != null && dir.list().length == 0; i++) Thread.sleep(20);
-                assert dir.list().length == 1 : "saved: " + java.util.Arrays.toString(dir.list());
+                assert dir.list().length == 1 : "saved after deferred harvest: " + java.util.Arrays.toString(dir.list());
             } else if (run == 1) {
                 assert skipped && g.compiled.isEmpty() && ShaderBinaryCache.hits == 1 : "a hit loads and never compiles";
             } else {

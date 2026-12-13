@@ -162,6 +162,10 @@ local TEXT = {
 	zombieSimLodTiles = { "Update zombies less beyond this distance", "Changes the simulation. Zombies and animals farther than this many tiles from every player update less often, one step more than the game's 30/60/80 steps (0 = off)." },
 	zombieSpotFast = { "Stop early when a zombie cannot spot", "A zombie whose spot chance is already zero skips the rest of the modifier chain, the vehicle test and the random roll (one fewer draw from the shared generator)." },
 	zoomEaseMs = { "Smooth zoom duration (ms)", "A mouse-wheel zoom takes this many milliseconds on a smooth curve at any frame rate (0 = the game's fixed step per frame)." },
+	mipTailStreaming = { "Stream large world textures on demand", "Tracks large non-UI world and mod textures by last-bound frame, demoting cold textures under host memory pressure and reloading them asynchronously on next bind." },
+	ghostChunk = { "Two-phase chunk streaming while driving", "While driving above 25 km/h, keeps the visual shell immediate and defers simulation hydration (stories, animals, grass, blood) for off-corridor chunks, discarding it if unloaded before approached." },
+	kinematicCoast = { "Kinematic coasting for distant open-space zombies", "Smoothly dead-reckons distant calm open-space zombies across collision-free horizons (4-20 frames), skipping full state-machine ticks until the horizon ends or a player approaches." },
+	bindlessMdi = { "GPU-driven bindless multi-draw batching", "Batches translucent tile draws using GL_ARB_bindless_texture and multi-draw indirect on OpenGL 4.4+ drivers (auto-disables cleanly on unsupported drivers)." },
 }
 
 -- Each tooltip: what it does, its default, then when the change applies.

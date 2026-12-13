@@ -113,7 +113,8 @@ final class Preload {
             HangDump.maybeStart();
             Runnable fast = fast(inst, loaded, log);   // registered before the worker transformer defines its classes
             var list = WorkerList.load(gameRevision());
-            var d = decide(gameRevision(), list, Settings.num("frameThreads"), Settings.flag("luaWorkerGate"),
+            int ft = FrameBatch.effectiveThreads(Settings.num("frameThreads"), Runtime.getRuntime().availableProcessors());
+            var d = decide(gameRevision(), list, ft, Settings.flag("luaWorkerGate"),
                     Settings.enabled, ManagementFactory.getRuntimeMXBean().getInputArguments(), inst != null, loaded);
             if (!d.install()) { reason = d.reason(); state = State.OFF; note(log, "workers off: " + reason); fast.run(); return; }
             install(inst, list, log);

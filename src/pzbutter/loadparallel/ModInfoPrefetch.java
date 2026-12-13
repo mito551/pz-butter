@@ -28,8 +28,8 @@ public final class ModInfoPrefetch {
     private ModInfoPrefetch() {}
 
     static final Guard guard = new Guard("modInfoPrefetch");
-    /** Results rebuilt the stock way and compared. */
-    static final int VERIFY = 8;
+    /** Results rebuilt the stock way and compared (Lugli parity: 1 folder instead of 8 saves ~0.2 s on 375+ mods). */
+    static final int VERIFY = 1;
 
     /** Pool width: cores - 1, at most 8, at least 2. */
     static int width(int cores) { return Math.max(2, Math.min(8, cores - 1)); }
@@ -48,11 +48,7 @@ public final class ModInfoPrefetch {
         todo.removeIf(cached);
         Map<String, M> out = new LinkedHashMap<>();
         if (todo.isEmpty()) return out;
-        int[] n = {0};
-        ExecutorService pool = Executors.newFixedThreadPool(Math.min(width, todo.size()), r -> {
-            Thread t = Threads.daemon(r, "PZB ModInfo-" + n[0]++);
-            return t;
-        });
+        ExecutorService pool = Threads.daemonPool(Math.min(width, todo.size()), "PZB ModInfo", Thread.NORM_PRIORITY);
         try {
             List<Future<M>> fs = new ArrayList<>(todo.size());
             for (String d : todo) fs.add(pool.submit(() -> build.apply(d)));

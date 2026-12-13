@@ -24,7 +24,7 @@ public final class FrameClock {
     private static final boolean CPU = MX != null && MX.isCurrentThreadCpuTimeSupported() && MX.isThreadCpuTimeEnabled();
 
     private static long startNs, startCpu, prevStartNs;
-    private static boolean armed, havePrev, wantCpu;
+    private static boolean armed, havePrev;
     static final Guard guard = new Guard("frame clock", () -> { on = false; closeLog(); });
 
     private FrameClock() {}
@@ -38,6 +38,11 @@ public final class FrameClock {
         on = Settings.enabled;
         guard.on = on;
         if (on && Settings.frameLog) openLog(Dirs.out("frames.out"));
+    }
+
+    /** C-285: only pay getCurrentThreadCpuTime (a Wine server IPC call under Proton) when a consumer actually reads cpuMs. */
+    private static boolean wantCpu() {
+        return CPU && (log != null || Telemetry.guard.on || Telemetry.jfr);
     }
 
     public static void enter() {
@@ -54,8 +59,7 @@ public final class FrameClock {
             // C-300: a multi-second gap with no player is a state change (boot to menu, the woven save), not a frame: drop it
             if (havePrev && startNs - prevStartNs > 5_000_000_000L && zombie.characters.IsoPlayer.getInstance() == null) havePrev = false;
             if (havePrev) intervalEnded(startNs);
-            wantCpu = CPU && (log != null || Telemetry.guard.on || Telemetry.jfr);   // C-285: a CPU-time read is a server call under Wine; only with a reader
-            if (wantCpu) startCpu = MX.getCurrentThreadCpuTime();
+            startCpu = wantCpu() ? MX.getCurrentThreadCpuTime() : -1L;
         } catch (Throwable t) { guard.fail(t); }
     }
 
@@ -65,7 +69,7 @@ public final class FrameClock {
             if (!armed || Thread.currentThread() != mainThread) return;
             armed = false;
             long step = System.nanoTime() - startNs;
-            long cpu = wantCpu ? MX.getCurrentThreadCpuTime() - startCpu : step;
+            long cpu = startCpu >= 0 ? MX.getCurrentThreadCpuTime() - startCpu : step;
             long interval = havePrev ? startNs - prevStartNs : 0;
             prevStartNs = startNs;
             havePrev = true;
@@ -87,6 +91,12 @@ public final class FrameClock {
                 s.begin(now).num(frameNo).ms(intervalNs).ms(stepNs).ms(cpuNs).end(now);
             }
             GpuTimer.tickOverTarget();
+            HostMemGovernor.tick(frameStartNs);
+            ChunkPreRead.tick(frameStartNs);
+            DrivingJoinFast.flushPendingWake();
+            GhostChunk.drainHydration();
+            ZeroAllocArena.frameEnd();
+            if (frameNo == 120) ModMegapack.scheduleBackgroundBuild();
         } catch (Throwable t) { guard.fail(t); }
         try {   // telemetry has its own guard: its faults must not switch the frame clock off
             FrameWindow.add(intervalNs);

@@ -56,6 +56,7 @@ final class ChadCoord {
         new Row("luawarm", "luawarm", "chad-luawarm.off", List.of("bootDirCache", "luaFastGlobals", "luaInternConstants", "uiLuaFast"), Side.CHAD, "B", false),
         new Row("microtrims", "microtrims", "chad-microtrims.off", List.of("emitterIdleSkip", "entityUpdateParallel", "indexedHotLoops", "isLocalFast", "propIdCache", "soundTickHz", "statsNoBox"), Side.KEEP, "S6", false),
         new Row("pacing", "pacing", "chad-pacing.off", List.of("frameStartGate", "limiterSleep", "lowerCpuMode", "presentPacing", "reflexSleep", "slackWork"), Side.CHAD, "S3", false),
+        new Row("perfreport", "perfreport", "chad-perfreport.off", List.of(), Side.PZB, "", false),   // C-284: Chad's freeze-report ThreadDump safepoints add 261-4842 ms to freezes
         new Row("rainfast", "rainfast", "chad-rainfast.off", List.of("rainSplashesFast"), Side.PZB, "", false),
         new Row("resetparse", "resetparse", "chad-resetparse.off", List.of(), Side.CHAD, "B", false),
         new Row("schedpar", "schedpar", "chad-schedpar.off", List.of("indexedHotLoops", "schedulerClassifyParallel", "zombieSimLodSteps", "zombieSimLodTiles"), Side.CHAD, "S6", false),

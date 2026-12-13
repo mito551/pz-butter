@@ -25,9 +25,25 @@ final class ZbAccess {
         try {
             var f = Class.forName(loaderClassName, false, ClassLoader.getSystemClassLoader()).getDeclaredField("g_instrumentation");
             f.setAccessible(true);
-            return f.get(null) instanceof Instrumentation i ? i : null;
+            Object v = f.get(null);
+            if (v instanceof RetransformBatch.Deferring dd) return dd.d;   // zbRetransformBatch's window: PZ Butter's own calls act at once
+            return v instanceof Instrumentation i ? i : null;
         } catch (Throwable t) {
             return null;
+        }
+    }
+
+    /** zbRetransformBatch: puts {@code i} into ZombieBuddy's Loader.g_instrumentation. False when that fails. */
+    static boolean setInstrumentation(Instrumentation i) { return setInstrumentation(LOADER, i); }
+
+    static boolean setInstrumentation(String loaderClassName, Instrumentation i) {
+        try {
+            var f = Class.forName(loaderClassName, false, ClassLoader.getSystemClassLoader()).getDeclaredField("g_instrumentation");
+            f.setAccessible(true);
+            f.set(null, i);
+            return true;
+        } catch (Throwable t) {
+            return false;
         }
     }
 

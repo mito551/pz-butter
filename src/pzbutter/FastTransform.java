@@ -145,12 +145,31 @@ final class FastTransform implements ClassFileTransformer {
         }
     }
 
+    /** Per-bytecode SHA-256 verification cache (C-283 follow-up): avoids re-running ClassFile.verify on repeated retransforms. */
+    private static final Map<String, String> VERIFY_CACHE = new ConcurrentHashMap<>();
+    private static final String VERIFY_OK = "";
+
+    private static String verifyKey(byte[] cf) {
+        try {
+            var md = java.security.MessageDigest.getInstance("SHA-256");
+            return java.util.HexFormat.of().formatHex(md.digest(cf));
+        } catch (Throwable t) { return null; }
+    }
+
     /** The first verifier error of a rewritten class, or null when it verifies (a bad local slot would otherwise show as a VerifyError when the class links, and the game would not boot). */
     static String verifyError(byte[] cf, ClassLoader l) {
+        String key = verifyKey(cf);
+        if (key != null) {
+            String cached = VERIFY_CACHE.get(key);
+            if (cached != null) return cached.isEmpty() ? null : cached;
+        }
+        String res;
         try {
             var errs = WorkerTransform.classFile(l).verify(cf);
-            return errs.isEmpty() ? staleLocals(cf) : errs.get(0).getMessage();
-        } catch (Throwable t) { return "verify failed: " + t; }
+            res = errs.isEmpty() ? staleLocals(cf) : errs.get(0).getMessage();
+        } catch (Throwable t) { res = "verify failed: " + t; }
+        if (key != null && VERIFY_CACHE.size() < 4096) VERIFY_CACHE.put(key, res == null ? VERIFY_OK : res);
+        return res;
     }
 
     /** ClassFile.verify passes a local-variable table that names a slot past max_locals; the JVM then refuses the whole class. */

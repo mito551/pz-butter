@@ -183,7 +183,20 @@ row("JvmJson", JvmJson::init),
         row("MeshFree", () -> MeshFree.guard.arm()),
         row("LoaderMips", () -> LoaderMips.guard.arm()),
         row("TexDiskCache", TexDiskCache::init),
-        row("DrawRecorder", DrawRecorder::init));
+        row("DrawRecorder", DrawRecorder::init),
+        row("DirectBufFast", DirectBufFast::init),
+        row("FileQueueFast", FileQueueFast::init),
+        row("HostMemGovernor", HostMemGovernor::init),
+        row("AsyncChunkSave", AsyncChunkSave::init),
+        row("ChunkPreRead", ChunkPreRead::init),
+        row("DrivingJoinFast", DrivingJoinFast::init),
+        row("BootSnapshot", BootSnapshot::init),
+        row("ModMegapack", ModMegapack::init),
+        row("MipTailStreaming", MipTailStreaming::init),
+        row("GhostChunk", GhostChunk::init),
+        row("KinematicCoast", KinematicCoast::init),
+        row("ZeroAllocArena", ZeroAllocArena::init),
+        row("BindlessMdi", BindlessMdi::init));
 
     /** Runs one init; on a Throwable logs one line and switches off every guard this call turned on. */
     static boolean run(String name, Runnable init) {

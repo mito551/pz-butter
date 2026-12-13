@@ -57,7 +57,9 @@ final class Keys {
         2, List.of("zombieAnimDistantSkip", "zombieBoneSkipOffscreen"),   // 2026-11-19: on by mistake while inert; off until measured
         3, List.of("cutawayFast"),                                        // 2026-11-22: on by default (user decision after S4 screening)
         4, List.of("luaRequireIndex"),                                    // Lugli round: stamped on all mutators, safe to default on
-        5, List.of("vsyncAdaptive"));                                     // 2026-12-07: off until re-measured on a real display (D-021)
+        5, List.of("vsyncAdaptive"),                                      // 2026-12-07: off until re-measured on a real display (D-021)
+        6, List.of("frameStartGate", "zbRetransformBatch", "bootDirCache", "squareDefer", "chunkHandoffDivisor",
+            "chunkHandoffFrameBudgetUs", "bakeScheduler", "hotsaveIntervalSec", "centerFirstLoad", "frameThreads"));
 
     /** What modProfile sets, whatever the file says for these keys (SPEC 3.10). */
     static final Map<String, String> PERFORMANCE = Map.of("modCompat", "report", "uiRetainedMods", "true");
@@ -145,12 +147,12 @@ luaBudgetAuto LUA TRADEOFF needs=luaBudget unit=luabudget role=part
 luaBoundary DIAG DIAG
 uiTiming DIAG DIAG
 uiCensus DIAG DIAG
-uiRetained UI TRADEOFF unit=ui role=part
-uiWriteCounter UI SPEEDUP unit=ui role=part
+uiRetained UI TRADEOFF unit=ui role=option
+uiWriteCounter UI SPEEDUP unit=ui role=option
 uiRetainHandles UI SPEEDUP needs=uiRetained unit=ui role=part
-uiQuietEpoch UI SPEEDUP needs=uiWriteCounter,uiRetained unit=ui role=part
+uiQuietEpoch UI SPEEDUP needs=uiWriteCounter,uiRetained unit=ui role=option
 uiOpaqueBackoff UI SPEEDUP needs=uiRetained unit=ui role=part
-uiRetainedChildren UI SPEEDUP unit=ui role=part
+uiRetainedChildren UI SPEEDUP unit=ui role=option
 uiRetainedChildCheapUs UI SPEEDUP 0 1000 needs=uiRetainedChildren unit=ui role=param
 uiRetainedChildLearned UI SPEEDUP needs=uiRetainedChildren unit=ui role=part
 uiVerify UI SPEEDUP unit=ui role=part
@@ -286,7 +288,7 @@ playerLosFast ENTITIES SPEEDUP unit=visibility role=part
 zombieCullSortFast ENTITIES SPEEDUP unit=characters role=part
 stateMachineNoIter ENTITIES SPEEDUP unit=lookups role=part
 luaListenerGate LUA SPEEDUP unit=luaengine role=part
-luaLoadPrefilter BOOT TRADEOFF unit=luaengine role=part
+luaLoadPrefilter BOOT TRADEOFF unit=luaengine role=option
 devLuaLoadCheck DEV DEV needs=luaLoadPrefilter
 statsNoBox ENTITIES SPEEDUP unit=lookups role=part
 zombieFovAwareness ENTITIES TRADEOFF unit=visibility role=option
@@ -294,9 +296,9 @@ zombieVocalSet ENTITIES SPEEDUP unit=sound role=part
 indexedHotLoops ENTITIES SPEEDUP unit=lookups role=part
 modReadAhead BOOT SPEEDUP unit=loadparallel role=part
 modFloorPackCompress BOOT SPEEDUP unit=loadparallel role=part
-windowPump FRAME SPEEDUP unit=present role=part
+windowPump FRAME SPEEDUP unit=present role=option
 entityTiming DIAG DIAG
-frameThreads FRAME SPEEDUP 0 32 role=component
+frameThreads FRAME SPEEDUP 0 32 stock=0 role=component
 animBonesParallel ENTITIES SPEEDUP unit=characters role=part
 devCensus DEV DEV
 zombieAnimDistantSkip ENTITIES TRADEOFF unit=characters role=option
@@ -315,6 +317,7 @@ hitchSampler DIAG DIAG
 bootSampler DIAG DIAG
 zbScanCache BOOT SPEEDUP unit=loadcache role=part
 zbsFetchParallel BOOT SPEEDUP
+zbRetransformBatch BOOT SPEEDUP unit=loadcache role=option
 zbsKeyCacheHours BOOT SPEEDUP 0 6 unit=loadcache role=param
 netStats DIAG DIAG
 stallProbe DIAG DIAG
@@ -365,7 +368,7 @@ gcPauseStream DIAG DIAG
 telemetryLevel DIAG DIAG
 inputLatch FRAME TRADEOFF unit=present role=option
 keyboardFresh FRAME SPEEDUP unit=present role=part
-frameStartGate FRAME SPEEDUP unit=present role=part
+frameStartGate FRAME SPEEDUP unit=present role=option
 cursorLatch FRAME SPEEDUP unit=present role=part
 aimHoldMs FRAME SPEEDUP 0 5000 unit=present role=param
 skipIdChecks BOOT SPEEDUP unit=parsers role=part
@@ -428,7 +431,7 @@ sleepCheckMemo ENGINE SPEEDUP unit=present role=part
 gloveBoxFix WORLD SPEEDUP unit=fixes role=fix
 vehicleAnimIdleSkip WORLD SPEEDUP unit=entity role=part
 chunkHandoffDivisor WORLD TRADEOFF 0 100 stock=0 unit=streaming role=option
-chunkHandoffFrameBudgetUs WORLD SPEEDUP 0 100000 unit=streaming role=param
+chunkHandoffFrameBudgetUs WORLD SPEEDUP 0 100000 stock=0 unit=streaming role=param
 handoffRecalcFast WORLD SPEEDUP unit=streaming role=part
 driveLookSmooth FRAME TRADEOFF unit=present role=option
 cameraScreenPixels FRAME TRADEOFF unit=present role=option
@@ -532,7 +535,7 @@ propertySurfaceNoAlloc ENGINE SPEEDUP unit=lookups role=part
 chunkMapFast WORLD SPEEDUP unit=streaming role=part
 actionConditionFast ENTITIES SPEEDUP unit=lookups role=part
 separateEdgeCache ENTITIES SPEEDUP unit=lookups role=part
-separateEdgeBits ENTITIES SPEEDUP needs=separateEdgeCache unit=lookups role=part
+separateEdgeBits ENTITIES SPEEDUP needs=separateEdgeCache unit=lookups role=option
 devEdgeBitsCheck DEV DEV
 luaPatternFast LUA SPEEDUP unit=luaengine role=part
 luaPatternNoPool LUA SPEEDUP needs=luaPatternFast unit=luaengine role=part
@@ -574,7 +577,7 @@ shaderWarmup RENDER SPEEDUP unit=gpu role=part
 noLoadingScreen BOOT TRADEOFF unit=bootscreens role=option
 itemParamSwitch BOOT SPEEDUP unit=lookups role=part
 mipmapArrays RENDER TRADEOFF unit=gpu role=option
-luaPrecompile BOOT SPEEDUP unit=luaengine role=part
+luaPrecompile BOOT SPEEDUP unit=luaengine role=option
 animClipCache BOOT SPEEDUP unit=loadcache role=part
 parallel ENGINE SPEEDUP role=component
 workers FRAME SPEEDUP 0 15 needs=parallel role=component
@@ -608,7 +611,7 @@ devRecalcDeferCheck DEV DEV
 handoffPairMemo WORLD SPEEDUP unit=streaming role=part
 devPairMemoCheck DEV DEV
 devWriterCensus DEV DEV
-handoffBorderBits WORLD SPEEDUP unit=streaming role=part
+handoffBorderBits WORLD SPEEDUP unit=streaming role=option
 devBorderBitsCheck DEV DEV
 devTlOrderCheck DEV DEV
 devLuaOpCensus DEV DEV
@@ -621,7 +624,7 @@ devGlStateCheck DEV DEV
 puddleCache RENDER SPEEDUP unit=weather role=part
 puddleCacheFrames RENDER SPEEDUP 1 600 needs=puddleCache unit=weather role=param
 puddleVbo RENDER SPEEDUP needs=puddleCache unit=weather role=part
-fogPass RENDER SPEEDUP unit=weather role=part
+fogPass RENDER SPEEDUP unit=weather role=option
 visPolyAsync RENDER SPEEDUP unit=visibility role=part
 occlusionCountParallel RENDER SPEEDUP unit=visibility role=part
 devOcclusionCountCheck DEV DEV
@@ -676,7 +679,7 @@ luaJavaFastStubs LUA SPEEDUP needs=luaJavaFastNumbers unit=luaengine role=part
 vblankLockFrame FRAME TRADEOFF needs=vblankLock unit=present role=option
 texCompressGpu BOOT SPEEDUP needs=texCompress unit=parsers role=part
 devTexCompressGpuCheck DEV DEV needs=texCompressGpu
-rainTilesInstanced RENDER SPEEDUP needs=rainTiles unit=weather role=part
+rainTilesInstanced RENDER SPEEDUP needs=rainTiles unit=weather role=option
 borderlessBypass FRAME SPEEDUP needs=borderlessFullscreen unit=present role=part
 luaIndexCache LUA SPEEDUP unit=luaengine role=part
 luaTickSlack LUA TRADEOFF needs=luaTickHz unit=luabudget role=part
@@ -703,6 +706,20 @@ zombieAnimDistantUnderLoad ENTITIES TRADEOFF needs=zombieAnimDistantSkip unit=ch
 zombieAnimDistantChasing ENTITIES TRADEOFF needs=zombieAnimDistantSkip unit=characters role=option
 qualityVerifySteps RENDER TRADEOFF needs=qualityGovernor role=component
 softHeapAdaptive SYSTEM TRADEOFF unit=memory role=part
+hostMemGovernor SYSTEM SPEEDUP unit=memory role=part
+directBufFast BOOT SPEEDUP unit=parsers role=part
+fileQueueFast BOOT SPEEDUP unit=loadparallel role=part
+asyncChunkSave WORLD SPEEDUP unit=streaming role=part
+chunkPreRead WORLD SPEEDUP unit=streaming role=part
+drivingJoinFast WORLD SPEEDUP unit=streaming role=part
+bootSnapshot BOOT SPEEDUP unit=loadcache role=part
+wovenSkipRedone BOOT SPEEDUP unit=launch role=part
+modMegapack BOOT SPEEDUP unit=loadcache role=part
+mipTailStreaming RENDER TRADEOFF unit=gpu role=option
+ghostChunk WORLD TRADEOFF unit=streaming role=option
+kinematicCoast ENTITIES TRADEOFF unit=entity role=option
+zeroAllocArena SYSTEM SPEEDUP unit=memory role=part
+bindlessMdi RENDER TRADEOFF unit=gpu role=option
 texCompressLarge BOOT TRADEOFF needs=texCompress unit=parsers role=option
 texCompressBc7 BOOT TRADEOFF needs=texCompress unit=parsers role=option
 gcForced SYSTEM TRADEOFF unit=launch role=option
@@ -764,7 +781,7 @@ vehicleZoneKey SERVER SPEEDUP
         Map<String, Key> m = new LinkedHashMap<>();
         Reg r = new Reg(l, m);
         r.key("enabled", FLAG, "true", BOTH, false, "enabled: master switch. When false every feature below stays off and the game runs stock.");
-        r.key("defaultsRev", NUM, "5", CLIENT, false, "defaultsRev: written by PZ Butter; do not edit.");
+        r.key("defaultsRev", NUM, "6", CLIENT, false, "defaultsRev: written by PZ Butter; do not edit.");
         r.key("overrides", TEXT, "", BOTH, false, "overrides: every other setting, as +id (on), -id (off) or id=value, separated by spaces.\nExample: overrides=+cutawayFast -limiterSleep bakeFrameBudget=4\nThe ids and what they do are listed in SETTINGS.md. A group switch set to false beats this line.");
         for (Group g : Group.values()) {
             String sw = Overrides.groupSwitch(g);
@@ -903,7 +920,7 @@ vehicleZoneKey SERVER SPEEDUP
         r.key("bakeMipLevels", NUM, "0", CLIENT, false, "bakeMipLevels: chunk textures keep only this many detail levels after a redraw (0 = all of them, the game's way; 3 keeps the full one and two smaller, enough for the widest zoom).");
         r.key("zoomEaseMs", NUM, "150", CLIENT, false, "zoomEaseMs: a mouse-wheel zoom takes this long on a smooth curve at any frame rate (0 = the game's fixed step per frame).");
         r.key("zoomEase", TEXT, "0.25,0.1,0.25,1.0", CLIENT, false, "zoomEase: the zoom curve as a cubic Bezier x1,y1,x2,y2 (CSS \"ease\"); only with zoomEaseMs.");
-        r.key("bakeScheduler", FLAG, "false", CLIENT, false, "bakeScheduler: chunk texture redraws are spread over frames under the budgets below; a waiting texture keeps its last picture. New chunks and object changes never wait.");
+        r.key("bakeScheduler", FLAG, "true", CLIENT, false, "bakeScheduler: chunk texture redraws are spread over frames under the budgets below; a waiting texture keeps its last picture. New chunks and object changes never wait.");
         r.key("bakeFrameBudget", NUM, "8", CLIENT, false, "bakeFrameBudget: with bakeScheduler, the most redraws that may wait their turn in one frame (overdue ones always go).");
         r.key("bakeBudgetAdaptive", FLAG, "false", CLIENT, false, "bakeBudgetAdaptive: with bakeScheduler, the budget halves after a frame over 90 % of the frame cap's time and grows by one after four frames in a row under 60 %. The frame's time is the longer of the game thread's and the render thread's.");
         r.key("bakeArrivalQuota", NUM, "0", CLIENT, false, "bakeArrivalQuota: with bakeScheduler, how many never-drawn map levels are drawn for the first time per frame, lowest floor first (0 = no limit; 1 to 256). A waiting level is not shown yet, so new areas can appear a few frames late. All levels of a floor you move to are drawn at once.");
@@ -943,7 +960,7 @@ vehicleZoneKey SERVER SPEEDUP
         r.key("modFloorPackCompress", FLAG, "false", CLIENT, false, "modFloorPackCompress: with the texture-compression option on, mod floor packs (.floor) keep their compression bit (they upload BC3, not raw RGBA; texCompress does the encoding). Boot time rises while the pages compress.");
         r.key("windowPump", FLAG, "false", CLIENT, false, "windowPump: Windows only. While the game thread holds a frame for 300 ms during the join, a background thread pumps the window's message queue so the window does not turn 'Not Responding'; it ignores close requests during the hold and stops after 6 minutes. Windows untested. Linux and macOS do nothing.");
         r.key("entityTiming", FLAG, "false", CLIENT, false, "entityTiming: diagnostic; once a minute, the time per frame of the zombie update phases goes to the console (and entity.out with frameLog).");
-        r.key("frameThreads", NUM, "0", CLIENT, false, "frameThreads: width of PZ Butter's frame worker pool for the zombie update on workers. Needs luaWorkerGate and one restart after it changes (0 or 1 = no pool, no class changes). Max 32.");
+        r.key("frameThreads", NUM, "2", CLIENT, false, "frameThreads: width of PZ Butter's frame worker pool for parallel frame passes (0 or 1 = no pool; auto-off below 6 logical cores). Needs luaWorkerGate and one restart after it changes. Max 32.");
         r.key("animBonesParallel", FLAG, "false", CLIENT, false, "animBonesParallel: the zombies' bone math runs on PZ Butter's frame workers at the end of the post-update loop. Needs luaWorkerGate, frameThreads of 2 or more, and a restart.");
         r.key("devCensus", FLAG, "false", CLIENT, false, "devCensus: diagnostic for the zombie-update work; counts, in play, which game calls a calm zombie's update reaches (Zomboid/pzbutter/census.out once a minute). Needs the preload (one restart). Off by default.");
         r.key("zombieAnimDistantSkip", FLAG, "false", CLIENT, false, "zombieAnimDistantSkip: zombies farther than zombieAnimDistantTiles from every player refill their bone matrices on one of every zombieAnimDistantEvery of their own updates (staggered); movement, events and the animation clock stay stock. A busy zombie (fighting, aimed at, holding or carrying items, its model new) always refills. Changes what you see. Off until the in-game check.");
@@ -962,6 +979,7 @@ vehicleZoneKey SERVER SPEEDUP
         r.key("bootSampler", FLAG, "false", CLIENT, false, "bootSampler: diagnostic. From premain until the world's first frame (at most 900 s), the main thread's stack is read every 50 ms and written to\nZomboid/pzbutter/bootstacks.out.");
         r.key("zbScanCache", FLAG, "false", CLIENT, false, "zbScanCache: IGNORED, the row cannot be turned on (a hit crashes the boot on the full list, see SETTINGS.md). ZombieBuddy's per-mod class scans are kept on disk, keyed by the SHA-256 of the scanned jars, the package and ZombieBuddy's own jar.\nA hit loads the same classes by name in the same order and repeats the same Lua exposures. Signature checks are untouched.");
         r.key("zbsFetchParallel", FLAG, "false", CLIENT, false, "zbsFetchParallel: ZombieBuddy reads every Java-mod author's signature keys from Steam at once, up front, instead of one author at a time. Same keys, same checks. Off by default: parallel requests draw Steam HTTP 429 and the retries sleep, so a full mod list boots slower and a jar can fail verification (Plan 30, 2026-11-21); on only by overrides=+zbsFetchParallel.");
+        r.key("zbRetransformBatch", FLAG, "true", CLIENT, false, "zbRetransformBatch: while ZombieBuddy loads Java mods, their requests to re-patch already loaded game classes are collected and done in one go at the end, instead of one stop-the-world pause per mod and class. Same patches, same final classes.");
         r.key("zbsKeyCacheHours", NUM, "0", CLIENT, false, "zbsKeyCacheHours: keeps the signature keys an author's Steam page listed for this many hours (at most 6; 0 = off).\nEvery jar's signature is still checked at every start; only the page download is skipped. A key an author removes stays trusted for at most this long.");
         r.key("netStats", FLAG, "false", CLIENT, false, "netStats: diagnostic. Per-packet-type counts and bytes once a second in Zomboid/pzbutter/net.out (client) or net-server.out (server).");
         r.key("stallProbe", FLAG, "false", CLIENT, false, "stallProbe: diagnostic. A sleeper outside the game threads writes Zomboid/pzbutter/stalls.out when a 2 ms sleep returns\n50 ms or more late, with safepoint, GC and page-fault deltas.");
@@ -1012,7 +1030,7 @@ vehicleZoneKey SERVER SPEEDUP
         r.key("telemetryLevel", TEXT, "off", CLIENT, false, "telemetryLevel: once a minute one console line (and telemetry.csv) says whether the game is CPU- or GPU-bound, what each thread allocated, what the GC did and the host memory. off, light, full or deep; light and above switch glCounters on. A diagnostic.");
         r.key("inputLatch", FLAG, "false", CLIENT, false, "inputLatch: a fresh input poll when the frame starts.");
         r.key("keyboardFresh", FLAG, "true", CLIENT, false, "keyboardFresh: the keyboard is read from the poll this frame swapped in.");
-        r.key("frameStartGate", FLAG, "true", CLIENT, false, "frameStartGate: wait for the render thread before reading input.");
+        r.key("frameStartGate", FLAG, "false", CLIENT, false, "frameStartGate: wait for the render thread before reading input.");
         r.key("cursorLatch", FLAG, "false", CLIENT, false, "cursorLatch: the cursor is moved to the newest pointer position just before the frame is drawn.");
         r.key("aimHoldMs", NUM, "150", CLIENT, false, "aimHoldMs: right-button hold before aiming starts.");
         r.key("skipIdChecks", FLAG, "false", CLIENT, false, "skipIdChecks: the building and room ID consistency walks on every continued save run only in debug (they only report mismatches to the debug log).");
@@ -1068,14 +1086,14 @@ vehicleZoneKey SERVER SPEEDUP
         r.key("ecsLookupFast", FLAG, "false", CLIENT, false, "ecsLookupFast: each character keeps its state machine component in a field, component lookups for a fixed class find its slot once, and the component class lookup is remembered per class. Needs a restart.");
         r.key("profilerThreadMemo", FLAG, "false", CLIENT, false, "profilerThreadMemo: the game thread's profiler instance is remembered instead of looked up per call. Needs a restart.");
         r.key("puddleDepthFast", FLAG, "true", CLIENT, false, "puddleDepthFast: puddle vertices get their depth from plain arithmetic instead of up to eight thread-local lookups per square; the same values. Needs a restart.");
-        r.key("squareDefer", FLAG, "false", BOTH, false, "squareDefer: other mods' chunk and square handlers run a little later, nearest chunk first, under a small per-frame budget, so a fast drive does not turn a run of fresh chunks into one long tick.");
+        r.key("squareDefer", FLAG, "true", BOTH, false, "squareDefer: other mods' chunk and square handlers run a little later, nearest chunk first, under a small per-frame budget, so a fast drive does not turn a run of fresh chunks into one long tick.");
         r.key("squareDeferOnFoot", FLAG, "true", BOTH, false, "squareDeferOnFoot: also defer the handlers while on foot. Off runs them as they arrive when the player is not driving.");
         r.key("squareDeferTiming", FLAG, "false", BOTH, false, "squareDeferTiming: a line a minute with the deferred squares, the drain and the stalls.");
         r.key("sleepCheckMemo", FLAG, "false", CLIENT, false, "sleepCheckMemo: \"all players asleep\" is worked out once per frame. Needs a restart.");
         r.key("gloveBoxFix", FLAG, "false", CLIENT, false, "gloveBoxFix: a vehicle whose GloveBox part has no item container no longer throws when adding a key.");
         r.key("vehicleAnimIdleSkip", FLAG, "true", CLIENT, false, "vehicleAnimIdleSkip: parked car parts skip unchanged animation updates.");
-        r.key("chunkHandoffDivisor", NUM, "0", CLIENT, false, "chunkHandoffDivisor: joins per frame capped by 1 + queued/divisor (0 = off).");
-        r.key("chunkHandoffFrameBudgetUs", NUM, "0", CLIENT, false, "chunkHandoffFrameBudgetUs: budget in microseconds for joins this frame (0 = off).");
+        r.key("chunkHandoffDivisor", NUM, "5", CLIENT, false, "chunkHandoffDivisor: joins per frame capped by 1 + queued/divisor (0 = off).");
+        r.key("chunkHandoffFrameBudgetUs", NUM, "3000", CLIENT, false, "chunkHandoffFrameBudgetUs: budget in microseconds for joins this frame (0 = off).");
         r.key("handoffRecalcFast", FLAG, "true", CLIENT, false, "handoffRecalcFast: a joining chunk's squares recompute their properties once per join.");
         r.key("driveLookSmooth", FLAG, "false", CLIENT, false, "driveLookSmooth: the camera follows its offset at the same speed at every frame rate, and keeps the fraction of the look-ahead (driving, aiming, panning); models, trees, shadows and overlays follow it in fractional pixels, the ground keeps whole pixels.");
         r.key("cameraScreenPixels", FLAG, "false", CLIENT, false, "cameraScreenPixels: zoomed in, the look-ahead that models, trees, shadows and overlays follow moves in whole screen pixels; the ground keeps whole offscreen pixels.");
@@ -1083,7 +1101,7 @@ vehicleZoneKey SERVER SPEEDUP
         r.key("streamTiming", FLAG, "false", CLIENT, false, "streamTiming: records chunk streamer add-to-pickup latency (diagnostic).");
         r.key("driveTrace", FLAG, "false", CLIENT, false, "driveTrace: diagnostic; writes a per-frame CSV of car, player and camera values while driving.");
         r.key("frameClockSmooth", FLAG, "false", CLIENT, false, "frameClockSmooth: each frame's simulated time is a whole number of frame periods, with the period learned from the frames; the remainder carries and is fed back at most 1 % of a period per frame. Changes simulation timing.");
-        r.key("hotsaveIntervalSec", NUM, "0", CLIENT, false, "hotsaveIntervalSec: seconds between hot saves of the world's other state (map meta, zones, animals, game time, visited map, entities, and an extra character save), which stock writes on the game thread each time the chunk save queue empties (0 = stock, the default). DANGER after a crash or power loss: changed map areas are still saved as before, so the saved map can be newer than your character. The game still saves the character and vehicles on its own 10-second timer, but stock also saves the character right after the map. An item moved in those seconds between your character and the ground or a container in the world can end up in both places or in neither. The other state can be up to this many seconds older. Saving and quitting normally always write everything.");
+        r.key("hotsaveIntervalSec", NUM, "45", CLIENT, false, "hotsaveIntervalSec: seconds between hot saves of the world's other state (map meta, zones, animals, game time, visited map, entities, and an extra character save), which stock writes on the game thread each time the chunk save queue empties (0 = stock). DANGER after a crash or power loss: changed map areas are still saved as before, so the saved map can be newer than your character. The game still saves the character and vehicles on its own 10-second timer, but stock also saves the character right after the map. An item moved in those seconds between your character and the ground or a container in the world can end up in both places or in neither. The other state can be up to this many seconds older. Saving and quitting normally always write everything.");
         r.key("hotsaveFlagIntervalSec", NUM, "0", CLIENT, false, "hotsaveFlagIntervalSec: how often changed chunks are queued for a hot save, in seconds (0 = stock 1 s). A crash can lose at least that many seconds of the world, and several times that when many chunks changed (the game writes at most about 10 chunks per hot save). Saving and quitting always write everything.");
         r.key("hotsaveStaged", FLAG, "false", CLIENT, false, "hotsaveStaged: the hot save of the world's other state runs as six steps on six frames instead of one long step (needs the signed preload start). A full save that starts in between first writes the finished steps, then saves everything.");
         r.key("hotsaveSlack", FLAG, "false", CLIENT, false, "hotsaveSlack: with a frame cap (needs slackWork), the hot save of the world's other state waits for spare frame time and runs there in one piece; after 2 s without room it runs the stock way. hotsaveStaged takes precedence (needs the signed preload start).");
@@ -1138,7 +1156,7 @@ vehicleZoneKey SERVER SPEEDUP
         r.key("invTooltipCache", FLAG, "false", CLIENT, false, "invTooltipCache: the inventory tooltip's measure pass is answered from a 250 ms cache; the\ndraw pass stays live. Off until the tooltip re-layout is needed.");
         r.key("luaListWalk", FLAG, "false", CLIENT, false, "luaListWalk: media/lua folder lists are built with one walk instead of one OS canonical-path\nquery per folder entry; junction-tainted trees keep the game's code. Same list and order.");
         r.key("modScanWalk", FLAG, "false", CLIENT, false, "modScanWalk: inside loadMod the file list and the relative paths come from one directory walk per\nroot; a root with a link, junction, %, non-ASCII, trailing-dot/space or dot-segment name keeps the\ngame's code. Same list, order and strings.");
-        r.key("bootDirCache", FLAG, "false", CLIENT, false, "bootDirCache: during boot, worker threads list every active mod folder once and the game's folder, path and attribute questions are answered from that list.\nPaths with links, junctions, %, non-ASCII, trailing dot or space take the game's code. Same lists, order and strings. Ends when the world loads.");
+        r.key("bootDirCache", FLAG, "true", CLIENT, false, "bootDirCache: during boot, worker threads list every active mod folder once and the game's folder, path and attribute questions are answered from that list.\nPaths with links, junctions, %, non-ASCII, trailing dot or space take the game's code. Same lists, order and strings. Ends when the world loads.");
         r.key("serverCellSpread", FLAG, "false", SERVER, false, "serverCellSpread (server): spread a cell's second-stage load over ticks inside a per-tick budget (at least one chunk per tick); keeps a 120 ms floor near a player.");
         r.key("serverNioPool", FLAG, "false", SERVER, false, "serverNioPool (server): oversized network packets (>2048 bytes) come back around in a small pool of direct buffers instead of one allocation per packet; the game's own pool covers the common sizes already.");
         r.key("vehicleSendMs", NUM, "150", CLIENT, false, "Remote vehicles (covers SmoothRide). vehicleSendMs: driver physics send period, 16-150, 150 = stock. vehicleRemoteSmooth: buffer and draw other players' cars smoothly.");
@@ -1237,7 +1255,7 @@ vehicleZoneKey SERVER SPEEDUP
         r.key("squareFlagsHelper", FLAG, "false", CLIENT, false, "squareFlagsHelper: PZ Butter's shared square filter also answers whether a loaded square has a container or a resting object (a corpse), so mod handlers that only care about those skip every other square.");
         r.key("chunkSaveBulkWrite", FLAG, "false", CLIENT, false, "chunkSaveBulkWrite: each autosave data file (animals, visited map, game time and the like) is written with one call instead of one byte at a time. The file is the same.");
         r.key("tileDefPreload", FLAG, "false", CLIENT, false, "tileDefPreload: while the main menu is up, the game's and the mods' tile definitions are parsed on a background thread; the world load then skips that step (about 0.6 s). Used once per boot, only when the mod list and language are unchanged. Not in debug mode or multiplayer.");
-        r.key("centerFirstLoad", FLAG, "false", CLIENT, false, "centerFirstLoad: at a world load the chunks nearest the spawn load first, the loader stops waiting once the 7 x 7 chunks around it are in, and the rest of the grid keeps streaming while you play. Single player only.");
+        r.key("centerFirstLoad", FLAG, "true", CLIENT, false, "centerFirstLoad: at a world load the chunks nearest the spawn load first, the loader stops waiting once the 7 x 7 chunks around it are in, and the rest of the grid keeps streaming while you play. Single player only.");
         r.key("luaLoadStream", FLAG, "false", CLIENT, false, "luaLoadStream: a streamed chunk's join (its squares, mod events and loot pass) is cut into square-sized steps that run over the next frames within a time budget; the chunk is not drawn until its last step. Single player; stands down when chunkHandoffSlackWork is on.");
         r.key("luaLoadBudgetUs", NUM, "0", CLIENT, false, "luaLoadBudgetUs: with luaLoadStream, the least microseconds of join work per frame (0 = 1500); more when chunks queue up.");
         r.key("luaLoadEdgeFirst", FLAG, "false", CLIENT, false, "luaLoadEdgeFirst: with luaLoadStream, the waiting chunk to resume next is the one ahead of the player, in the direction of travel, nearest the screen edge (a distance of 24 tiles), those behind last; standing still keeps the arrival order. Off by default.");
@@ -1350,6 +1368,20 @@ vehicleZoneKey SERVER SPEEDUP
         r.key("zombieAnimDistantChasing", FLAG, "false", CLIENT, false, "zombieAnimDistantChasing: distant zombies that are chasing or thumping may skip too; attacking, hit, highlighted and aimed-at ones never do. You may see far chasers move less smoothly.");
         r.key("qualityVerifySteps", FLAG, "false", CLIENT, false, "qualityVerifySteps: with qualityGovernor, each step down is judged on the frames that follow it; one that does not cut the slow frames (p95 by 5 % or p99 by 10 %) is undone and no further step is tried for 30 s, then 120 s. A weak first step can then keep the stronger later ones from being reached.");
         r.key("softHeapAdaptive", FLAG, "false", CLIENT, false, "softHeapAdaptive: moves Java's soft heap limit (SoftMaxHeapSize, used by ZGC and Shenandoah) with loading and with the memory the game keeps in use, never above the maximum heap. A lower limit makes the collector work earlier; it can cost frame time.");
+        r.key("hostMemGovernor", FLAG, "true", CLIENT, false, "hostMemGovernor: reads Linux/Proton /proc/meminfo and memory PSI every 500 ms; when host available RAM tightens, trims off-heap texture decode caps and direct buffer slabs without calling System.gc().");
+        r.key("directBufFast", FLAG, "true", CLIENT, false, "directBufFast: replaces DirectBufferAllocator's global lock and O(N) ArrayList scan with a lock-free power-of-two native slab pool and O(1) live-byte accounting.");
+        r.key("fileQueueFast", FLAG, "true", CLIENT, false, "fileQueueFast: replaces FileSystemImpl's O(N^2) priority-sorted ArrayList pending queue with O(1) 10-band priority FIFO buckets.");
+        r.key("asyncChunkSave", FLAG, "true", CLIENT, false, "asyncChunkSave: offloads unloaded chunk disk saves from WorldStreamer onto a dedicated background writer thread so saving behind a driving car never stalls loading chunks ahead.");
+        r.key("chunkPreRead", FLAG, "true", CLIENT, false, "chunkPreRead: predicts upcoming chunk coordinates 1.5-4 s ahead of a moving vehicle and pre-reads chunk files on background I/O threads into a bounded 32 MiB RAM cache.");
+        r.key("drivingJoinFast", FLAG, "true", CLIENT, false, "drivingJoinFast: throttles redundant dirtyRecalcGridStackTime resets and coalesces PolygonalMap2 pathfinder wakeups while driving outdoors above 30 km/h.");
+        r.key("bootSnapshot", FLAG, "true", CLIENT, false, "bootSnapshot: persists walked BootDirs mod directory tables keyed by a fast root/workshop fingerprint so warm boots skip walking disk trees.");
+        r.key("wovenSkipRedone", FLAG, "true", CLIENT, false, "wovenSkipRedone: records applied FastTransform keys in woven.txt and skips redoing FastTransform on original game bytes when serving from woven.jar.");
+        r.key("modMegapack", FLAG, "true", CLIENT, false, "modMegapack: memory-maps a single sorted content-addressed archive (mods.pzbpack) of mod .lua/.txt/.xml files to eliminate tens of thousands of Wine/Proton file-open syscalls on warm boots.");
+        r.key("mipTailStreaming", FLAG, "true", CLIENT, false, "mipTailStreaming: tracks large (>=512 px) non-UI world/mod textures by last-bound frame, demoting cold textures under host memory pressure and asynchronously reloading them on next bind.");
+        r.key("ghostChunk", FLAG, "true", CLIENT, false, "ghostChunk: two-phase chunk streaming while driving above 25 km/h; keeps visual shell immediate while deferring simulation hydration (stories, animals, grass, blood) for off-corridor chunks and discarding it if unloaded before approached.");
+        r.key("kinematicCoast", FLAG, "true", CLIENT, false, "kinematicCoast: smoothly dead-reckons distant (>12 tiles) calm open-space zombies across collision-free horizons (4-20 frames), skipping full AI/state-machine ticks until horizon ends or player approaches.");
+        r.key("zeroAllocArena", FLAG, "true", CLIENT, false, "zeroAllocArena: thread-local frame-resetting scratch arena for short-lived per-frame temporary arrays to reduce young-generation GC churn.");
+        r.key("bindlessMdi", FLAG, "true", CLIENT, false, "bindlessMdi: GPU-driven translucent tile batching via GL_ARB_bindless_texture + GL_ARB_multi_draw_indirect + persistent buffer storage (OpenGL 4.4+; auto-disables cleanly on unsupported drivers).");
         r.key("texCompressLarge", FLAG, "false", CLIENT, false, "texCompressLarge: with texCompress, textures of at least 512x512 are also compressed when the game would upload them uncompressed (fonts, cursors, UI, icons, masks, noise and lookup tables are left alone). Saves video memory; compression is lossy.");
         r.key("texCompressBc7", FLAG, "false", CLIENT, false, "texCompressBc7: with texCompress, blocks are BC7 instead of BC3: the same memory, finer colour, slower to encode. Needs a graphics card with BPTC. Its blocks are not kept in texCompressDiskCache, and texCompressGpu stays off with it.");
         r.key("gcForced", FLAG, "false", CLIENT, false, "gcForced: asks Java for a full memory cleanup at the main menu, after a world loads, and when memory is tight. Each one can freeze the game briefly.");

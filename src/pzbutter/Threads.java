@@ -26,6 +26,24 @@ public final class Threads {
         assert PresentLog.renderThread == null || render() : who + " off the render thread";
     }
 
+    /** Shared bounded boot pool (audit N-08): caps concurrent boot I/O across ModReadAhead/ModInfoPrefetch so Wine wineserver and 6-core CPUs aren't oversubscribed. */
+    private static volatile java.util.concurrent.ExecutorService bootPool;
+
+    static java.util.concurrent.ExecutorService bootPool() {
+        java.util.concurrent.ExecutorService p = bootPool;
+        if (p == null || p.isShutdown()) {
+            synchronized (Threads.class) {
+                p = bootPool;
+                if (p == null || p.isShutdown()) {
+                    int cores = Runtime.getRuntime().availableProcessors();
+                    int w = Math.max(2, Math.min(6, cores / 2));
+                    bootPool = p = daemonPool(w, "PZButter-boot", Thread.NORM_PRIORITY - 1);
+                }
+            }
+        }
+        return p;
+    }
+
     /** A fixed daemon pool whose threads carry the PZ Butter name and the given priority. */
     static java.util.concurrent.ExecutorService daemonPool(int n, String name, int priority) {
         return java.util.concurrent.Executors.newFixedThreadPool(Math.max(1, n), r -> {

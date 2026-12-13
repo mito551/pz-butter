@@ -567,6 +567,7 @@ final class StreamTest {
 
     static void pacingOffIsStock() {
         ChunkPacer.resetForTest();
+        Settings.load(SelfTest.write("enabled=true\ndefaultsRev=6\nchunkHandoffDivisor=0\nchunkHandoffFrameBudgetUs=0\n"));
         ChunkPacer.init();
         assert !ChunkPacer.guard.on;
         assert !ChunkPacer.onPoll(new Object());
@@ -580,8 +581,8 @@ final class StreamTest {
         String t = "";
         try { t = java.nio.file.Files.readString(f.toPath()); }
         catch (java.io.IOException e) { throw new RuntimeException(e); }
-        assert SelfTest.dflt("chunkHandoffDivisor=0") : t;
-        assert SelfTest.dflt("chunkHandoffFrameBudgetUs=0") : t;
+        assert SelfTest.dflt("chunkHandoffDivisor=5") : t;
+        assert SelfTest.dflt("chunkHandoffFrameBudgetUs=3000") : t;
     }
 
     static void recalcTests() throws Throwable {
@@ -918,9 +919,14 @@ final class StreamTest {
         assert StreamPatches.hotsaveMs(0) == 1_000L;
         assert StreamPatches.hotsaveMs(30) == 30_000L;
         assert StreamPatches.hotsaveMs(9999) == 600_000L;
+        Settings.load(SelfTest.write("enabled=true\ndefaultsRev=6\nhotsaveIntervalSec=0\n"));
         StreamPatches.hotsaveGuard.on = false;
         StreamPatches.init();
         assert !StreamPatches.hotsaveGuard.on;
+        Settings.load(SelfTest.write("enabled=true\n"));
+        StreamPatches.init();
+        assert StreamPatches.hotsaveGuard.on;
+        StreamPatches.hotsaveGuard.on = false;
     }
 
     static void ancillaryGate() {
@@ -945,7 +951,7 @@ final class StreamTest {
         String t = "";
         try { t = java.nio.file.Files.readString(f.toPath()); }
         catch (java.io.IOException e) { throw new RuntimeException(e); }
-        assert SelfTest.dflt("hotsaveIntervalSec=0") : t;
+        assert SelfTest.dflt("hotsaveIntervalSec=45") : t;
         assert SelfTest.dflt("hotsaveFlagIntervalSec=0") : t;
     }
 

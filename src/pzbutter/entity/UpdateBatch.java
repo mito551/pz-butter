@@ -32,15 +32,59 @@ public final class UpdateBatch {
     /** The running task's capture slot (null on any thread outside a task). */
     static final ThreadLocal<Slot> slot = new ThreadLocal<>();
 
-    /** What one task defers. Lists are made on first use and kept with the slot across frames. */
+    /** What one task defers. Flat pre-allocated arrays avoid per-call lambda closures and megamorphic dispatch (F-001). */
     static final class Slot {
         int order;
+        // Flat SoA arrays for the three hot concrete deferrals (zero lambda allocation)
+        Object[] emitterChars;
+        int emitterN;
+        Object[] ballisticsChars;
+        int ballisticsN;
+        Object[] ragdollCtrls, ragdollZombies, ragdollVehicles;
+        int ragdollN;
+        // Generic fallback lists (deferStat and legacy defer(kind, Runnable) tests)
         ArrayList<Runnable> ragdolls, ballistics, emitters;
         Throwable failed;
 
         void reset(int order) { this.order = order; failed = null; }
-        void clear() { if (ragdolls != null) ragdolls.clear(); if (ballistics != null) ballistics.clear(); if (emitters != null) emitters.clear(); }
-        boolean any() { return notEmpty(ragdolls) || notEmpty(ballistics) || notEmpty(emitters); }
+        void clear() {
+            if (emitterN > 0) { java.util.Arrays.fill(emitterChars, 0, emitterN, null); emitterN = 0; }
+            if (ballisticsN > 0) { java.util.Arrays.fill(ballisticsChars, 0, ballisticsN, null); ballisticsN = 0; }
+            if (ragdollN > 0) {
+                java.util.Arrays.fill(ragdollCtrls, 0, ragdollN, null);
+                java.util.Arrays.fill(ragdollZombies, 0, ragdollN, null);
+                java.util.Arrays.fill(ragdollVehicles, 0, ragdollN, null);
+                ragdollN = 0;
+            }
+            if (ragdolls != null) ragdolls.clear();
+            if (ballistics != null) ballistics.clear();
+            if (emitters != null) emitters.clear();
+        }
+        void addEmitter(Object ch) {
+            if (emitterChars == null) emitterChars = new Object[2];
+            else if (emitterN == emitterChars.length) emitterChars = java.util.Arrays.copyOf(emitterChars, emitterN << 1);
+            emitterChars[emitterN++] = ch;
+        }
+        void addBallistics(Object ch) {
+            if (ballisticsChars == null) ballisticsChars = new Object[2];
+            else if (ballisticsN == ballisticsChars.length) ballisticsChars = java.util.Arrays.copyOf(ballisticsChars, ballisticsN << 1);
+            ballisticsChars[ballisticsN++] = ch;
+        }
+        void addRagdoll(Object ctrl, Object zombie, Object vehicle) {
+            if (ragdollCtrls == null) { ragdollCtrls = new Object[2]; ragdollZombies = new Object[2]; ragdollVehicles = new Object[2]; }
+            else if (ragdollN == ragdollCtrls.length) {
+                int cap = ragdollN << 1;
+                ragdollCtrls = java.util.Arrays.copyOf(ragdollCtrls, cap);
+                ragdollZombies = java.util.Arrays.copyOf(ragdollZombies, cap);
+                ragdollVehicles = java.util.Arrays.copyOf(ragdollVehicles, cap);
+            }
+            ragdollCtrls[ragdollN] = ctrl; ragdollZombies[ragdollN] = zombie; ragdollVehicles[ragdollN] = vehicle;
+            ragdollN++;
+        }
+        boolean any() {
+            return emitterN > 0 || ballisticsN > 0 || ragdollN > 0
+                || notEmpty(ragdolls) || notEmpty(ballistics) || notEmpty(emitters);
+        }
         private static boolean notEmpty(ArrayList<Runnable> l) { return l != null && !l.isEmpty(); }
     }
 
@@ -369,14 +413,40 @@ public final class UpdateBatch {
     /** Ragdoll contacts, then ballistics, then emitters, in queue order under the bucket's multiplier; then the Lua events. */
     private static void drain(int n, int frameMod, Access a) {
         try {
-            for (int i = 0; i < n; i++) runAll(slots[i].ragdolls);
-            for (int i = 0; i < n; i++) runAll(slots[i].ballistics);
-            for (int i = 0; i < n; i++) runAll(slots[i].emitters);
+            for (int i = 0; i < n; i++) drainRagdolls(slots[i]);
+            for (int i = 0; i < n; i++) drainBallistics(slots[i]);
+            for (int i = 0; i < n; i++) drainEmitters(slots[i]);
         } finally {
             for (int i = 0; i < n; i++) slots[i].clear();
             batching = false;
             LuaReplay.replay(a::fire);
         }
+    }
+
+    private static void drainRagdolls(Slot s) {
+        for (int j = 0; j < s.ragdollN; j++) {
+            try {
+                ((zombie.core.physics.RagdollController) s.ragdollCtrls[j])
+                    .vehicleCollision((zombie.characters.IsoZombie) s.ragdollZombies[j], (zombie.vehicles.BaseVehicle) s.ragdollVehicles[j]);
+            } catch (Throwable t) { fail(t); }
+        }
+        runAll(s.ragdolls);
+    }
+
+    private static void drainBallistics(Slot s) {
+        for (int j = 0; j < s.ballisticsN; j++) {
+            try { BALLISTICS_CALL.invoke((zombie.characters.IsoGameCharacter) s.ballisticsChars[j]); }
+            catch (Throwable t) { fail(t); }
+        }
+        runAll(s.ballistics);
+    }
+
+    private static void drainEmitters(Slot s) {
+        for (int j = 0; j < s.emitterN; j++) {
+            try { ((zombie.characters.IsoGameCharacter) s.emitterChars[j]).updateEmitter(); }
+            catch (Throwable t) { fail(t); }
+        }
+        runAll(s.emitters);
     }
 
     private static void runAll(ArrayList<Runnable> l) {
@@ -539,9 +609,18 @@ public final class UpdateBatch {
     /** Ragdoll contacts, then ballistics, then emitters, in queue order, each slot under its own bucket's multiplier; then the Lua events likewise. */
     private static void drainCombined(int n, float[] pom, Access a) {
         try {
-            for (int i = 0; i < n; i++) { a.multiplier(pom[i]); runAll(slots[i].ragdolls); }
-            for (int i = 0; i < n; i++) { a.multiplier(pom[i]); runAll(slots[i].ballistics); }
-            for (int i = 0; i < n; i++) { a.multiplier(pom[i]); runAll(slots[i].emitters); }
+            for (int i = 0; i < n; i++) {
+                Slot s = slots[i];
+                if (s.ragdollN > 0 || (s.ragdolls != null && !s.ragdolls.isEmpty())) { a.multiplier(pom[i]); drainRagdolls(s); }
+            }
+            for (int i = 0; i < n; i++) {
+                Slot s = slots[i];
+                if (s.ballisticsN > 0 || (s.ballistics != null && !s.ballistics.isEmpty())) { a.multiplier(pom[i]); drainBallistics(s); }
+            }
+            for (int i = 0; i < n; i++) {
+                Slot s = slots[i];
+                if (s.emitterN > 0 || (s.emitters != null && !s.emitters.isEmpty())) { a.multiplier(pom[i]); drainEmitters(s); }
+            }
         } finally {
             for (int i = 0; i < n; i++) slots[i].clear();
             batching = false;
@@ -585,36 +664,48 @@ public final class UpdateBatch {
     /** IsoGameCharacter.updateBallisticsTarget entry: true when the call was queued on the task's slot (the stock body is skipped). */
     public static boolean deferBallistics(Object character) {
         try {
-            if (!capturing()) return false;
-            boolean q = defer(BALLISTICS, () -> {
-                try { BALLISTICS_CALL.invoke((zombie.characters.IsoGameCharacter) character); }
-                catch (Throwable t) { throw t instanceof RuntimeException r ? r : new RuntimeException(t); }
-            });
-            if (q) ballisticsDeferred++;
-            return q;
+            if (!batching) return false;
+            Slot s = slot.get();
+            if (s == null) return false;
+            s.addBallistics(character);
+            ballisticsDeferred++;
+            return true;
         } catch (Throwable t) { return false; }
     }
 
     /** RagdollController.vehicleCollision entry: true when the contact test was queued on the task's slot. */
     public static boolean deferRagdollVehicle(Object controller, Object zombie, Object vehicle) {
         try {
-            if (!capturing()) return false;
-            boolean q = defer(RAGDOLL, () -> ((zombie.core.physics.RagdollController) controller)
-                .vehicleCollision((zombie.characters.IsoZombie) zombie, (zombie.vehicles.BaseVehicle) vehicle));
-            if (q) ragdollsDeferred++;
-            return q;
+            if (!batching) return false;
+            Slot s = slot.get();
+            if (s == null) return false;
+            s.addRagdoll(controller, zombie, vehicle);
+            ragdollsDeferred++;
+            return true;
         } catch (Throwable t) { return false; }
     }
 
     // ---- emitterDefer (K3): a task's emitter update runs at the join, in queue order, under the bucket's multiplier ----
 
-    /** IsoGameCharacter.updateEmitter entry, after the idle skip: true when the character was queued on the task's slot. */
+    static long emittersFiltered;
+
+    /** IsoGameCharacter.updateEmitter entry, after the idle skip: true when handled (silent-filtered or queued on the task's slot). */
     public static boolean deferEmitter(Object character) {
         try {
-            if (!emitterOn || !capturing()) return false;
-            boolean q = defer(EMITTER, () -> ((zombie.characters.IsoGameCharacter) character).updateEmitter());
-            if (q) emittersDeferred++;
-            return q;
+            if (!emitterOn || !batching) return false;
+            Slot s = slot.get();
+            if (s == null) return false;
+            // Pre-filter silent non-listener emitters on the worker thread: avoids queueing ~85% of calm zombies onto game-thread replay.
+            if (character instanceof zombie.characters.IsoZombie z) {
+                var em = z.getEmitter();
+                if (em != null && em.isClear() && !em.hasSoundsToStart()) {
+                    emittersFiltered++;
+                    return true;
+                }
+            }
+            s.addEmitter(character);
+            emittersDeferred++;
+            return true;
         } catch (Throwable t) { return false; }
     }
 

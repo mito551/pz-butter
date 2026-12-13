@@ -75,12 +75,41 @@ public final class BootDirs {
         TreeMap<String, CompletableFuture<Table>> idx = new TreeMap<>();
         ExecutorService ex = Threads.daemonPool(threads, "PZButter bootDirs", Thread.MIN_PRIORITY);
         answers.set(0); verified.set(0); differ.set(0);
+        Map<String, BootSnapshot.SavedRoot> saved = BootSnapshot.guard.on ? BootSnapshot.load(BootSnapshot.defaultPath()) : Map.of();
+        Map<String, BootSnapshot.SavedRoot> toSave = BootSnapshot.guard.on ? new java.util.concurrent.ConcurrentHashMap<>() : null;
+        int snapHits = 0;
+        boolean anyWalked = false;
         for (File r : rootDirs) {
             String p = abs(r);
             if (p == null) continue;
             String k = key(p);
             if (idx.containsKey(k)) continue;
+            if (BootSnapshot.guard.on) {
+                String fp = BootSnapshot.fingerprint(Path.of(p), BootSnapshot.workshopAcfPath);
+                BootSnapshot.SavedRoot hit = fp != null ? saved.get(k) : null;
+                if (hit != null && fp.equals(hit.fingerprint()) && !hit.table().tainted) {
+                    idx.put(k, CompletableFuture.completedFuture(hit.table()));
+                    toSave.put(k, hit);
+                    snapHits++;
+                    continue;
+                }
+                anyWalked = true;
+                final String finalFp = fp;
+                idx.put(k, CompletableFuture.supplyAsync(() -> {
+                    Table t = walk(p, k);
+                    if (finalFp != null && !t.tainted) toSave.put(k, new BootSnapshot.SavedRoot(k, finalFp, t));
+                    return t;
+                }, ex));
+                continue;
+            }
             idx.put(k, CompletableFuture.supplyAsync(() -> walk(p, k), ex));
+        }
+        if (BootSnapshot.guard.on && anyWalked && !idx.isEmpty()) {
+            Path snapFile = BootSnapshot.defaultPath();
+            CompletableFuture.allOf(idx.values().toArray(new CompletableFuture<?>[0]))
+                .thenRunAsync(() -> BootSnapshot.save(snapFile, toSave), ex);
+        } else if (snapHits > 0) {
+            Log.say("bootSnapshot: restored " + snapHits + " mod root(s) without walking disk");
         }
         synchronized (BootDirs.class) { pool = ex; roots = idx; }
     }
@@ -91,6 +120,7 @@ public final class BootDirs {
         synchronized (BootDirs.class) { ex = pool; pool = null; roots = null; }
         if (ex != null) ex.shutdownNow();
         if (why != null && (ex != null || answers.get() > 0)) {
+            if (differ.get() > 0 && BootSnapshot.guard.on) BootSnapshot.invalidate();
             try { Log.say("bootDirCache: " + answers.get() + " answers, " + verified.get() + " verified, " + differ.get() + " differ (" + why + ")"); } catch (Throwable ignored) {}
             answers.set(0); verified.set(0); differ.set(0);   // a second end has nothing to report
         }
