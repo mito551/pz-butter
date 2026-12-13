@@ -6,7 +6,7 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 OUT="${1:?out dir}"; REPS="${2:-3}"
-export PZ_DIR="${PZ_DIR:-$HOME/.steam/steam/steamapps/common/ProjectZomboid}"
+export PZ_DIR="${PZ_DIR:-$(python3 "$(dirname "${BASH_SOURCE[0]}")/pzdir.py")}"
 source tools/runlib.sh
 Z="$(pz_prefix_z)"
 SAVE="${SAVE:-Sandbox/2026-11-19_23-09-16_crash}"

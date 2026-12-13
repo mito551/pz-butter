@@ -35,6 +35,13 @@ final class WovenJarTest {
         patchClassesFilteredWhenServed();
         weaversRunOnTheOriginalAndAreDiscarded();
         hookCallsCounted();
+        bothNamesAreWoven();
+        manifestKeepsClassDeps();
+        oldListReadsWithoutDeps();
+        updatedModRecapturesOnlyItsClasses();
+        mostlyStaleFallsBackWhole();
+        rewriteTakesTheOtherNameAndServesNext();
+        captureIsOneCall();
         WovenJar.reset();
     }
 
@@ -52,6 +59,124 @@ final class WovenJarTest {
         check(WovenJar.stale(m) == null, "still fresh");
         try (var z = new java.util.jar.JarFile(jar.toFile())) {
             check(z.getEntry("zombie/A.class") != null && z.getEntry("pzbutter/LuaJitLaaaa.class") != null && z.getEntry("pzbutter/LuaJitLbbbb.class") != null, "all three entries");
+        }
+    }
+
+    /** C-294 (5): the save's capture retransforms every class in one JVM call (R-293: 596 calls, 31-61 s); a refused batch goes one by one. */
+    private static void captureIsOneCall() throws Exception {
+        for (boolean refuseBatch : new boolean[] {false, true}) {
+            List<Integer> calls = new ArrayList<>();
+            List<ClassFileTransformer> ts = new ArrayList<>();
+            var fake = (java.lang.instrument.Instrumentation) java.lang.reflect.Proxy.newProxyInstance(WovenJarTest.class.getClassLoader(),
+                new Class<?>[] {java.lang.instrument.Instrumentation.class}, (p, m, args) -> switch (m.getName()) {
+                    case "isModifiableClass" -> true;
+                    case "addTransformer" -> { ts.add((ClassFileTransformer) args[0]); yield null; }
+                    case "removeTransformer" -> ts.remove(args[0]);
+                    case "retransformClasses" -> {
+                        Class<?>[] cs = (Class<?>[]) args[0];
+                        calls.add(cs.length);
+                        if (refuseBatch && cs.length > 1) throw new java.lang.instrument.UnmodifiableClassException("one of them");
+                        for (Class<?> c : cs) for (var t : ts) t.transform(null, c.getClassLoader(), c.getName().replace('.', '/'), c, null, new byte[] {1});
+                        yield null;
+                    }
+                    default -> null;
+                });
+            Map<String, byte[]> got = WovenJar.capture(fake, Set.of("pzbutter/WovenJarTest", "pzbutter/WovenJar", "pzbutter/Settings"));
+            assert got.keySet().equals(Set.of("pzbutter/WovenJarTest", "pzbutter/WovenJar", "pzbutter/Settings")) : got.keySet();
+            assert calls.equals(refuseBatch ? List.of(3, 1, 1, 1) : List.of(3)) : calls;
+            assert ts.isEmpty() : "the capturing transformer is removed";
+        }
+    }
+
+    // ---- C-292: per-class keys ----
+
+    private static void bothNamesAreWoven() {
+        check(WovenJar.isWovenName("woven.jar") && WovenJar.isWovenName("woven-2.jar") && !WovenJar.isWovenName("woven-3.jar"), "names");
+        check(WovenJar.servedBy("/z/woven-2.jar:/g/game.jar", ":"), "the second name is served too");
+    }
+
+    /** zombie/A patched from a.jar, zombie/B and zombie/C from b.jar; the game jar holds zombie/A (byte 5). */
+    private static Path[] threeClasses(Tmp t) throws Exception {
+        Path a = t.file("a.jar", "A1"), b = t.file("b.jar", "B1");
+        WovenJar.write(t.jar, t.list, Map.of("zombie/A", new byte[] {9}, "zombie/B", new byte[] {8}, "zombie/C", new byte[] {6}),
+            Map.of("x.PA", "zombie/A", "x.PB", "zombie/B", "x.PC", "zombie/C"), List.of(t.game), null, t.game, null, Map.of(),
+            Map.of("zombie/A", Set.of(a), "zombie/B", Set.of(b), "zombie/C", Set.of(b)), Set.of("r1|zombie/A", "r1|zombie/B"));
+        return new Path[] {a, b};
+    }
+
+    private static void manifestKeepsClassDeps() throws Exception {
+        try (var t = new Tmp()) {
+            Path[] ab = threeClasses(t);
+            var m = WovenJar.read(t.list);
+            check(m.deps().get("zombie/A").equals(Set.of(ab[0])) && m.deps().get("zombie/C").equals(Set.of(ab[1])), "deps: " + m.deps());
+            check(m.targets().equals(Map.of("x.PA", "zombie/A", "x.PB", "zombie/B", "x.PC", "zombie/C")), "targets: " + m.targets());
+            check(WovenJar.stale(m) == null && WovenJar.staleClasses(m).isEmpty(), "fresh");
+            Files.writeString(ab[0], "A2");
+            check(WovenJar.stale(m) == null, "a mod jar is not a global input");
+            check(WovenJar.staleClasses(m).equals(Set.of("zombie/A")), "only what a.jar patches: " + WovenJar.staleClasses(m));
+            Files.delete(ab[1]);
+            check(WovenJar.staleClasses(m).equals(Set.of("zombie/A", "zombie/B", "zombie/C")), "an unreadable jar makes its classes stale");
+        }
+    }
+
+    private static void oldListReadsWithoutDeps() throws Exception {
+        try (var t = new Tmp()) {
+            Path input = t.save();
+            var m = WovenJar.read(t.list);
+            check(m.deps().isEmpty() && m.targets().isEmpty() && WovenJar.staleClasses(m).isEmpty(), "an old list has no per-class keys");
+            Files.writeString(input, "v2");
+            check(WovenJar.stale(m) != null, "its mod jars stay global inputs");
+        }
+    }
+
+    private static void updatedModRecapturesOnlyItsClasses() throws Exception {
+        try (var t = new Tmp()) {
+            Path[] ab = threeClasses(t);
+            Files.writeString(ab[0], "A2");
+            t.start(true, true);
+            check(WovenJar.mode == WovenJar.Mode.SERVE, "partial serving: " + WovenJar.mode);
+            check(WovenJar.served.equals(Set.of("zombie/B", "zombie/C")), "served: " + WovenJar.served);
+            check(WovenJar.recapture.equals(Set.of("zombie/A")), "recapture: " + WovenJar.recapture);
+            check(WovenJar.savedPatches.equals(Set.of("x.PB", "x.PC")), "x.PA is woven again by ZombieBuddy: " + WovenJar.savedPatches);
+            check(t.installed.size() == 1 && t.fallback("zombie/A")[0] == 5 && t.fallback("zombie/B") == null, "only the stale class gets the game's bytes");
+            check(Files.exists(t.list), "the list stays: the jar is still in use");
+            check(WovenJar.checked("zombie/B", () -> null) == null && !WovenJar.unverified, "served: no check");
+            WovenJar.checked("zombie/A", () -> "bad");
+            check(WovenJar.unverified, "a failed check on a class saved again stops the save");
+        }
+    }
+
+    private static void mostlyStaleFallsBackWhole() throws Exception {
+        try (var t = new Tmp()) {
+            Path[] ab = threeClasses(t);
+            Files.writeString(ab[1], "B2");
+            t.start(true, true);
+            check(WovenJar.mode == WovenJar.Mode.FALLBACK, "two of three stale: a normal start, as before: " + WovenJar.mode);
+        }
+    }
+
+    private static void rewriteTakesTheOtherNameAndServesNext() throws Exception {
+        try (var t = new Tmp()) {
+            Path[] ab = threeClasses(t);
+            Files.writeString(ab[0], "A2");
+            t.start(true, true);
+            Path next = WovenJar.writeNext(Map.of("zombie/A", new byte[] {7}), Map.of("zombie/A", Set.of(ab[0])), Map.of("x.PA", "zombie/A"));
+            check(next.equals(t.dir.resolve("woven-2.jar")), "the other name: " + next);
+            WovenJar.reachedFirstFrame();   // as atFirstFrame does right after the save
+            try (var j = new java.util.jar.JarFile(next.toFile())) {
+                check(j.getInputStream(j.getJarEntry("zombie/A.class")).read() == 7 && j.getInputStream(j.getJarEntry("zombie/B.class")).read() == 8
+                    && j.getInputStream(j.getJarEntry("zombie/C.class")).read() == 6, "the recaptured class and the served ones");
+            }
+            check(!Files.exists(t.list) && Files.exists(t.jar), "the running pair loses its list, the jar stays while the JVM runs from it");
+            check(next.equals(WovenJar.usableJar(t.dir)), "the launcher takes the new one: " + WovenJar.usableJar(t.dir));
+            var m = WovenJar.read(t.dir.resolve("woven-2.txt"));
+            check(m.deps().get("zombie/A").equals(Set.of(ab[0])) && m.deps().get("zombie/B").equals(Set.of(ab[1])) && m.targets().size() == 3, "keys carried: " + m.deps());
+            check(m.applied().equals(Set.of("r1|zombie/B")), "a served class keeps its applied rewrites, a class saved again takes this launch's: " + m.applied());
+            WovenJar.reset();
+            t.installed.clear();
+            WovenJar.start(t.dir, next + ":" + t.game, ":", true, Set.of(), t.installed::add);
+            check(WovenJar.mode == WovenJar.Mode.SERVE && WovenJar.served.size() == 3 && WovenJar.recapture.isEmpty(), "the next launch serves all: " + WovenJar.served);
+            check(!Files.exists(t.jar), "and drops the old jar");
         }
     }
 
@@ -174,6 +299,8 @@ final class WovenJarTest {
         Files.createDirectories(d.resolve("woven"));
         var woven = Files.writeString(d.resolve("woven/woven.jar"), "w").toFile();
         check(VpPatches.pinJar(woven, installed) == installed, "served from woven.jar: pin the installed game");
+        var woven2 = Files.writeString(d.resolve("woven/woven-2.jar"), "w").toFile();
+        check(VpPatches.pinJar(woven2, installed) == installed, "the second name too (C-292)");
         check(VpPatches.pinJar(installed, woven) == installed, "a stock launch is left alone");
         installed.setLastModified(woven.lastModified() + 60_000);
         check(VpPatches.pinJar(woven, installed) == woven, "a game updated after the save still fails the pin");

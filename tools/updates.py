@@ -5,12 +5,13 @@ usage: tools/updates.py [WORKSHOP_DIR]      (default: the Steam Workshop folder 
 status: current (installed file hash is a reviewed one) | STALE (differs: rebase the copy and its checksum) | not installed (target absent, unchecked)
 Paste the output into the "Mods" section of docs/todo/updates.txt with the date. Read-only.
 """
+import pzdir
 import hashlib, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import fixmods
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DEFAULT = os.path.expanduser("~/.local/share/Steam/steamapps/workshop/content/108600")
+DEFAULT = pzdir.workshop()
 
 
 def rows(root):

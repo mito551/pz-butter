@@ -3,8 +3,8 @@
 # Workshop mods). Run ./build.sh first. Usage: tools/addon_weave.sh [TestName...]
 set -uo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
-PZ_GAME="${PZ_GAME:-$HOME/.steam/steam/steamapps/common/ProjectZomboid}"
-W="${PZ_WORKSHOP:-$HOME/.steam/steam/steamapps/workshop/content/108600}"
+PZ_GAME="${PZ_GAME:-$(python3 "$(dirname "${BASH_SOURCE[0]}")/pzdir.py")}"
+W="${PZ_WORKSHOP:-$(python3 "$(dirname "${BASH_SOURCE[0]}")/pzdir.py" workshop)}"
 B="$HERE/build"
 [ -d "$B/classes" ] && [ -d "$B/test-classes" ] || { echo "addon_weave: run ./build.sh first" >&2; exit 2; }
 JARS=""

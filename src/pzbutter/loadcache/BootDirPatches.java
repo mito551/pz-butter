@@ -118,7 +118,58 @@ public final class BootDirPatches {
     }
 
     /** The table ends at the main menu: nothing is answered from an older walk while the user changes mods or joins a server. */
-    public static void onMainMenu() { BootSampler.mark("menu"); BootDirs.end("menu"); }
+    public static void onMainMenu() {
+        BootSampler.mark("menu");
+        BootDirs.end("menu");
+        try { CanonCache.checkpoint("menu"); } catch (Throwable t) { CanonCache.guard.fail(t); }
+        try { pzbutter.VpPatches.Memo.report("menu"); } catch (Throwable ignored) { }
+    }
+
+    // ---- bootCanonCache (C-290) ----
+
+    /** PZFolder.set(File) from the cache: true when the four fields are filled (the game's code is skipped). */
+    @Guarded(value = "CanonCache.guard", orElse = "false")
+    public static boolean canonFill(zombie.ZomboidFileSystem.PZFolder p, File f) {
+        if (!CanonCache.on() || p == null || f == null) return false;
+        try {
+            CanonCache.ensureLoaded();
+            File abs = f.getAbsoluteFile();
+            CanonCache.Hit h = CanonCache.hit(abs.getPath());
+            if (h == null) return false;
+            var canonUri = new java.net.URI(h.canonUri());
+            var lowerUri = new java.net.URI(h.lowerUri());
+            p.absoluteFile = abs;
+            p.canonicalFile = new File(h.canon());
+            p.canonicalUri = canonUri;
+            p.lowercaseUri = lowerUri;
+            return true;
+        } catch (Throwable t) { CanonCache.guard.fail(t); return false; }
+    }
+
+    /** After the game's own set(): remember what it computed. */
+    @Guarded("CanonCache.guard")
+    public static void canonSeen(zombie.ZomboidFileSystem.PZFolder p) {
+        if (!CanonCache.on() || p == null || p.absoluteFile == null || p.canonicalFile == null || p.canonicalUri == null || p.lowercaseUri == null) return;
+        try {
+            CanonCache.ensureLoaded();
+            CanonCache.record(p.absoluteFile.getPath(), p.canonicalFile.getPath(), p.canonicalUri.toString(), p.lowercaseUri.toString());
+        } catch (Throwable t) { CanonCache.guard.fail(t); }
+    }
+
+    @Patch(className = "zombie.ZomboidFileSystem$PZFolder", methodName = "set", strictMatch = true)
+    @Uses({"loadCache"})
+    public static class CanonFolder {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.This zombie.ZomboidFileSystem.PZFolder self, @Patch.Argument(0) File f, @Patch.Local("hit") boolean hit) {
+            hit = BootDirPatches.canonFill(self, f);
+            return hit;
+        }
+
+        @Patch.OnExit
+        public static void exit(@Patch.This zombie.ZomboidFileSystem.PZFolder self, @Patch.Local("hit") boolean hit) {
+            if (!hit) BootDirPatches.canonSeen(self);
+        }
+    }
 
     @Patch(className = "zombie.gameStates.MainScreenState", methodName = "enter")
     @Uses({"loadCache"})
@@ -139,6 +190,7 @@ public final class BootDirPatches {
                 ZbScan.report();
                 ZbsKeys.report();
                 BootDirs.end("world");
+                CanonCache.checkpoint("world");
             } catch (Throwable t) { BootDirs.guard.fail(t); }
         }
     }

@@ -3,6 +3,7 @@
     python3 tools/modlist.py write OUT ID...   write a default.txt with ZombieBuddy, PZButter, the ids and every require= of them
     python3 tools/modlist.py check LIST        every listed mod and its requirements installed? exit 1 and name the missing ones
 """
+import pzdir
 import glob
 import os
 import sys
@@ -11,7 +12,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import modinfo
 
 Z = os.environ.get("Z", os.path.expanduser("~/Zomboid"))
-WORKSHOP = os.environ.get("WORKSHOP", os.path.expanduser("~/.steam/steam/steamapps/workshop/content/108600"))
+WORKSHOP = os.environ.get("WORKSHOP") or pzdir.workshop()
 
 
 def installed():

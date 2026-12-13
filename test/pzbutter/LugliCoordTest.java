@@ -23,6 +23,10 @@ final class LugliCoordTest {
         bootChoiceMapsProgressRow();
         pageRowsShowsBootScreenOnlyWithLugli();
         bootYieldDefaultsToLoadParallelUnit();
+        gameVersionIsMajorMinor();
+        premainForcesLugliRows();
+        workshopRootFromTheGameFolder();
+        coordinationRunsWithModCompatOff();
         System.out.println("[test] LugliCoordTest ok");
     }
 
@@ -147,6 +151,65 @@ final class LugliCoordTest {
         } finally {
             Settings.enabled = saved;
         }
+    }
+
+    /**
+     * R-294: PZ Butter installed under Zomboid/mods (not the Workshop) found no Lugli jar: its own jar has no content/108600
+     * above it, and under Proton user.home is C:\\users\\steamuser. The game's folder sits in the same Steam library.
+     */
+    static void workshopRootFromTheGameFolder() throws Exception {
+        java.nio.file.Path lib = java.nio.file.Files.createTempDirectory("lib");
+        java.nio.file.Path game = java.nio.file.Files.createDirectories(lib.resolve("steamapps/common/ProjectZomboid"));
+        java.nio.file.Path ws = java.nio.file.Files.createDirectories(lib.resolve("steamapps/workshop/content/108600"));
+        java.nio.file.Path ownLocal = java.nio.file.Files.createDirectories(lib.resolve("Zomboid/mods/PZButter/42/media/java")).resolve("PZButter.jar");
+        assert LugliCoord.workshopRoot(ownLocal, game.toString(), "/nowhere").equals(ws) : LugliCoord.workshopRoot(ownLocal, game.toString(), "/nowhere");
+        java.nio.file.Path ownWs = ws.resolve("3611111111/mods/PZButter/42/media/java/PZButter.jar");
+        assert LugliCoord.workshopRoot(ownWs, "/elsewhere", "/nowhere").equals(ws) : "the own jar's Workshop copy comes first";
+        assert LugliCoord.workshopRoot(null, "/elsewhere", "/home/u").equals(java.nio.file.Path.of("/home/u/.local/share/Steam/steamapps/workshop/content/108600"));
+    }
+
+    /** R-295: keys of rows Lugli wins are forced at premain (before rewrites); rows PZ Butter wins wait for main. */
+    static void premainForcesLugliRows() {
+        Set<String> saved = LugliCoord.installedMemo;
+        boolean en = Settings.enabled, wasW = Settings.forced("windGate"), wasR = Settings.forced("roomSquareIndex");
+        try {
+            Settings.enabled = true;
+            LugliCoord.installedMemo = Set.of("opt");
+            Settings.unforce("windGate");
+            Settings.unforce("roomSquareIndex");
+            LugliCoord.premain();
+            assert Settings.forced("windGate") : "windgate is Lugli's: ours off at premain";
+            assert !Settings.forced("roomSquareIndex") : "roomindex is ours: Lugli's part was switched off instead";
+        } finally {
+            for (LugliCoord.Row r : LugliCoord.TABLE) System.clearProperty(r.lugliProp());
+            LugliCoord.installedMemo = saved;
+            Settings.enabled = en;
+            if (!wasW) Settings.unforce("windGate");
+            if (!wasR) Settings.unforce("roomSquareIndex");
+        }
+    }
+
+    /** R-294: the coordination checked "42.22" against GitVersion.REVISION, a git hash: it never ran. The installed game is 42.22. */
+    static void gameVersionIsMajorMinor() {
+        assert Preload.gameVersion().equals("42.22") : Preload.gameVersion();
+    }
+
+    /** R-294: modCompat=off (the default) returned before LugliCoord.main and ChadCoord.main, so neither ever ran for anyone. */
+    static void coordinationRunsWithModCompatOff() {
+        boolean en = Settings.enabled;
+        java.io.PrintStream old = System.out;
+        var buf = new java.io.ByteArrayOutputStream();
+        try {
+            Settings.enabled = true;
+            assert ModCompat.mode().equals("off");
+            System.setOut(new java.io.PrintStream(buf, true));
+            ModCompat.init();
+        } finally {
+            System.setOut(old);
+            Settings.enabled = en;
+        }
+        String out = buf.toString();
+        assert out.contains("lugliCoord:") && out.contains("chadCoord:") : "both coordinations run with modCompat=off: " + out;
     }
 
     static void genericScanSkipsLugliJars() {

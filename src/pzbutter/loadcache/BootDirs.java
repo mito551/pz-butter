@@ -55,7 +55,7 @@ public final class BootDirs {
     // ---- keys ----
 
     /** The path as a table key: no trailing slash, '/' separators, ASCII-lowercased on a backslash system. */
-    private static String key(String abs) {
+    static String key(String abs) {
         String p = sep == '\\' ? abs.replace('\\', '/') : abs;
         while (p.length() > 1 && p.endsWith("/")) p = p.substring(0, p.length() - 1);
         if (sep != '\\') return p;
@@ -68,7 +68,10 @@ public final class BootDirs {
 
     // ---- start / end ----
 
-    /** One walk per root, in list order, on {@code threads} daemon min-priority workers. */
+    /**
+     * One walk per root, in list order, on {@code threads} daemon min-priority workers. With bootNativeList under Wine, one
+     * Linux find lists every root first (C-291); a root it did not list is walked here as before.
+     */
     @Guarded("guard")
     public static void start(List<File> rootDirs, int threads) {
         end(null);
@@ -79,13 +82,15 @@ public final class BootDirs {
         Map<String, BootSnapshot.SavedRoot> toSave = BootSnapshot.guard.on ? new java.util.concurrent.ConcurrentHashMap<>() : null;
         int snapHits = 0;
         boolean anyWalked = false;
+        List<String[]> misses = new ArrayList<>();   // {path, key, snapshot fingerprint or null}
         for (File r : rootDirs) {
             String p = abs(r);
             if (p == null) continue;
             String k = key(p);
             if (idx.containsKey(k)) continue;
+            String fp = null;
             if (BootSnapshot.guard.on) {
-                String fp = BootSnapshot.fingerprint(Path.of(p), BootSnapshot.workshopAcfPath);
+                fp = BootSnapshot.fingerprint(Path.of(p), BootSnapshot.workshopAcfPath);
                 BootSnapshot.SavedRoot hit = fp != null ? saved.get(k) : null;
                 if (hit != null && fp.equals(hit.fingerprint()) && !hit.table().tainted) {
                     idx.put(k, CompletableFuture.completedFuture(hit.table()));
@@ -94,15 +99,22 @@ public final class BootDirs {
                     continue;
                 }
                 anyWalked = true;
-                final String finalFp = fp;
-                idx.put(k, CompletableFuture.supplyAsync(() -> {
-                    Table t = walk(p, k);
-                    if (finalFp != null && !t.tainted) toSave.put(k, new BootSnapshot.SavedRoot(k, finalFp, t));
-                    return t;
-                }, ex));
-                continue;
             }
-            idx.put(k, CompletableFuture.supplyAsync(() -> walk(p, k), ex));
+            idx.put(k, null);   // keeps list order and the duplicate check; filled below
+            misses.add(new String[] {p, k, fp});
+        }
+        CompletableFuture<Map<String, Table>> listed = null;
+        if (WineList.guard.on && Wine.detected() && !misses.isEmpty()) {   // C-291: only the roots the snapshot did not answer
+            List<String> paths = new ArrayList<>();
+            for (String[] m : misses) paths.add(m[0]);
+            listed = CompletableFuture.supplyAsync(() -> WineList.list(paths), ex);
+        }
+        for (String[] m : misses) {
+            String p = m[0], k = m[1], fp = m[2];
+            CompletableFuture<Table> f = listed == null ? CompletableFuture.supplyAsync(() -> walk(p, k), ex)
+                : listed.thenApplyAsync(l -> { Table t = l == null ? null : l.get(k); return t != null ? t : walk(p, k); }, ex);
+            if (toSave != null && fp != null) f = f.thenApply(t -> { if (!t.tainted) toSave.put(k, new BootSnapshot.SavedRoot(k, fp, t)); return t; });
+            idx.put(k, f);
         }
         if (BootSnapshot.guard.on && anyWalked && !idx.isEmpty()) {
             Path snapFile = BootSnapshot.defaultPath();
@@ -214,6 +226,20 @@ public final class BootDirs {
             if (!Arrays.equals(os, out)) { differ.incrementAndGet(); return os == null ? null : os; }
         }
         return out;
+    }
+
+    /** The name as the listed folder spells it on disk; "" when the folder is listed and holds no such name; null: take stock. */
+    @Guarded(value = "guard", orElse = "null")
+    public static String diskName(String folderAbs, String name) {
+        if (!guard.on || folderAbs == null || name == null || !new File(folderAbs).isAbsolute()) return null;
+        String k = key(folderAbs);
+        Table t = tableFor(k);
+        if (t == null) return null;
+        Entry[] es = t.dirs.get(k);
+        if (es == null) return null;
+        String nk = key(name);
+        for (Entry e : es) if (key(e.name()).equals(nk)) return e.name();
+        return okNameStr(name) && !name.equals(".") && !name.equals("..") ? "" : null;
     }
 
     private static boolean okNameStr(String name) {

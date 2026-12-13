@@ -87,15 +87,16 @@ final class LugliCoord {
     static void premain() {
         try {
             if (!coordOn()) { Log.say(Log.PREFIX + "lugliCoord: off"); return; }
-            Set<String> inst = installed();
+            Set<String> inst = installedMemo != null ? installedMemo : installed();   // memo: a test seam (null at a real premain)
             installedMemo = inst;
             if (inst.isEmpty()) { Log.say(Log.PREFIX + "lugliCoord: no Lugli mod detected"); return; }
-            String rev = Preload.gameRevision();
-            if (!"42.22".equals(rev)) { Log.say(Log.PREFIX + "lugliCoord: game revision " + rev + " is not 42.22, skipping"); return; }
+            String rev = Preload.gameVersion();
+            if (!"42.22".equals(rev)) { Log.say(Log.PREFIX + "lugliCoord: game version " + rev + " is not 42.22, skipping"); return; }
             Map<String, Side> override = overrides();
             Map<String, String> writes = premainWrites(inst, LugliCoord::ourKeyOn, override);
             for (Map.Entry<String, String> e : writes.entrySet()) System.setProperty(e.getKey(), e.getValue());
             Settings.force(bootYield(inst, override)); // the patch scan runs before main
+            Settings.force(mainForces(inst, LugliCoord::ourKeyOn, field -> false, override));   // R-295: Lugli's rows before any rewrite; ours wait for main (Lugli's switch is read there)
             premainDone = writes;
             Log.say(Log.PREFIX + "lugliCoord: " + join(inst) + "; Lugli parts off: " + join(writes.keySet()));
         } catch (Throwable t) {
@@ -108,8 +109,8 @@ final class LugliCoord {
             if (!coordOn()) { Log.say(Log.PREFIX + "lugliCoord: off"); return; }
             Set<String> inst = enabled();
             if (inst.isEmpty()) { Log.say(Log.PREFIX + "lugliCoord: no Lugli mod loaded"); return; }
-            String rev = Preload.gameRevision();
-            if (!"42.22".equals(rev)) { Log.say(Log.PREFIX + "lugliCoord: game revision " + rev + " is not 42.22, skipping"); return; }
+            String rev = Preload.gameVersion();
+            if (!"42.22".equals(rev)) { Log.say(Log.PREFIX + "lugliCoord: game version " + rev + " is not 42.22, skipping"); return; }
             Map<String, Side> override = overrides();
             Set<String> off = mainForces(inst, LugliCoord::ourKeyOn, LugliCoord::partOn, override);
             if (bootChoice().equals("off")) off.add(BootScreen.COMPAT); // both off: our screen yields too
@@ -299,9 +300,15 @@ final class LugliCoord {
         return out;
     }
 
-    /** content/108600 next to our own jar, else the default Steam library location */
     private static Path workshopRoot() {
-        Path own = ModCompat.ownJar();
+        return workshopRoot(ModCompat.ownJar(), System.getProperty("user.dir", ""), System.getProperty("user.home", ""));
+    }
+
+    /**
+     * content/108600 above our own jar; else the one in the game's Steam library (user.dir is steamapps/common/ProjectZomboid:
+     * PZ Butter under Zomboid/mods, and under Proton user.home is C:\\users\\steamuser, R-294); else the default Linux location.
+     */
+    static Path workshopRoot(Path own, String userDir, String userHome) {
         if (own != null) {
             for (Path p = own.getParent(); p != null; p = p.getParent()) {
                 if (p.getFileName() != null && p.getFileName().toString().equals("108600")
@@ -311,7 +318,13 @@ final class LugliCoord {
                 }
             }
         }
-        return Path.of(System.getProperty("user.home"), ".local", "share", "Steam", "steamapps", "workshop", "content", "108600");
+        try {
+            Path steamapps = Path.of(userDir).toAbsolutePath().getParent().getParent();
+            Path ws = steamapps.resolve("workshop").resolve("content").resolve("108600");
+            if (steamapps.getFileName() != null && steamapps.getFileName().toString().equalsIgnoreCase("steamapps") && Files.isDirectory(ws)) return ws;
+        } catch (Throwable ignored) {
+        }
+        return Path.of(userHome, ".local", "share", "Steam", "steamapps", "workshop", "content", "108600");
     }
 
     private static String join(Collection<String> xs) {

@@ -188,6 +188,9 @@ invTooltipCache	perf	invTooltipCache=true		UI windows, Lua UI	S9	bare	Sandbox/pz
 luaListWalk	perf	luaListWalk=true		boot / load / asset pipeline	S2	bare	Sandbox/pzb-test-bare	none		luaengine
 modScanWalk	perf	modScanWalk=true		boot / load / asset pipeline	S2	bare	Sandbox/pzb-test-bare	none		loadparallel
 bootDirCache	perf	bootDirCache=true		boot / load / asset pipeline	S2	bare	Sandbox/pzb-test-bare	none		loadcache
+bootCanonCache	perf	bootCanonCache=true		boot / load / asset pipeline	S2	full	Sandbox/2026-12-11_03-28-28	none	C-290: Proton only; second launch is the warm one; read the bootCanonCache hits/misses line (R-293)	loadcache
+bootNativeList	perf	bootDirCache=true bootNativeList=true		boot / load / asset pipeline	S2	full	Sandbox/2026-12-11_03-28-28	none	C-291: Proton only; read the bootNativeList roots/ms line and bootDirCache differ (must stay 0) (R-293)	loadcache
+zbPatchBatch	perf	zbPatchBatch=true		boot / load / asset pipeline	S2	full	Sandbox/2026-12-12_15-44-18	none	C-294: read the zbPatchBatch "N patch classes in one redefine, M ms" lines; boot marks zb.loadMods / menu vs off	loadcache
 modReadAhead	perf	modReadAhead=true		boot / load / asset pipeline	S2	bare	Sandbox/pzb-test-bare	none	join-time scan; also touches the first load	loadparallel
 modFloorPackCompress	perf	modFloorPackCompress=true		boot / load / asset pipeline	S2	bare	Sandbox/pzb-test-bare	none	needs the game's texture-compression option on	loadparallel
 windowPump	platform	windowPump=true		platform not present here	GAP:Windows only	bare	Sandbox/pzb-test-bare	none		present

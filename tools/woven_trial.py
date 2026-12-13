@@ -11,10 +11,11 @@
 
 For measured runs only (players get the same through aotCache). Every launch of a series uses wovenJar=true; the saving one needs no edit.
 """
+import pzdir
 import argparse, json, pathlib, re, shutil, sys, tempfile, zipfile
 
 HOME = pathlib.Path.home()
-GAME = HOME / '.steam/steam/steamapps/common/ProjectZomboid'
+GAME = pathlib.Path(pzdir.game())
 ZOMBOID = HOME / '.steam/steam/steamapps/compatdata/108600/pfx/drive_c/users/steamuser/Zomboid'
 WIN_WOVEN = r'C:\users\steamuser\Zomboid\pzbutter\woven'
 DROPPED = ('-Djava.class.path=', '-XX:AOTCache', '-XX:AOTMode', '-XX:AOTConfiguration', '-XX:+AOTClassLinking',

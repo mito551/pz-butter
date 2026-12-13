@@ -329,7 +329,10 @@ final class ModCompat {
     static List<Target> theirs() { return theirsMemo; }
 
     static void init() {
+        Log.replayEarly();    // C-296: in case ZombieBuddy's loadMods hook did not run
         LuajitCoord.main();   // before the modCompat=off return: the yield must be forced again after Main's Settings.load
+        LugliCoord.main();    // R-294: these sat after the return below; with modCompat=off (the default) neither ever ran
+        ChadCoord.main();
         String m = mode();
         if (m.equals("off")) return;
         try {
@@ -343,8 +346,6 @@ final class ModCompat {
             }
             theirsMemo = List.copyOf(theirs);
             Set<String> off = new TreeSet<>(apply(m, ours(), theirs, System.out::println));
-            LugliCoord.main();
-            ChadCoord.main();
             Settings.force(off);
             Log.say("modCompat=" + m + ": " + jars.size() + " other Java mod" + (jars.size() == 1 ? "" : "s") + " scanned"
                 + (off.isEmpty() ? "" : ", " + off.size() + " key" + (off.size() == 1 ? "" : "s") + " switched off"));

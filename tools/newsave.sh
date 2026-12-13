@@ -11,7 +11,7 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 TOOLS="$SCRIPT_DIR"
 # shellcheck source=tools/runlib.sh
 source "$TOOLS/runlib.sh"
-PZ_DIR="${PZ_DIR:-/home/mitori/.steam/steam/steamapps/common/ProjectZomboid}"
+PZ_DIR="${PZ_DIR:-$(python3 "$(dirname "${BASH_SOURCE[0]}")/pzdir.py")}"
 WORKSHOP="${WORKSHOP:-$(dirname "$(dirname "$PZ_DIR")")/workshop/content/108600}"
 PROTON=0
 if pz_detect_proton; then PROTON=1; Z="${Z:-$(pz_prefix_z)}"; fi

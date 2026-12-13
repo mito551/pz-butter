@@ -3,7 +3,7 @@
 # usage: [CLASSES=dir] tools/lsbench.sh [warmSeconds] [rounds] [n]    (CLASSES defaults to build/test-classes from ./build.sh)
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
-PZ="${PZ_GAME:-/home/mitori/.steam/steam/steamapps/common/ProjectZomboid}"
+PZ="${PZ_GAME:-$(python3 "$(dirname "${BASH_SOURCE[0]}")/pzdir.py")}"
 CP="${CLASSES:-$HERE/build/test-classes}:$PZ/projectzomboid.jar:$PZ/ZombieBuddy.jar"
 for rep in 1 2 3; do
   for w in W1 W2 W3; do

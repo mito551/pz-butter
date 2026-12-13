@@ -12,12 +12,7 @@ for a in "$@"; do
     esac
 done
 JDK="${JDK:-/usr/lib/jvm/java-25-openjdk}"
-# Windows layout: the jars sit in the game root. First library that holds the game.
-for d in /home/mitori/.steam/steam /home/mitori/Samsung/SteamLibrary; do
-    [[ -z "${PZ_GAME:-}" && -f "$d/steamapps/common/ProjectZomboid/projectzomboid.jar" ]] && PZ_GAME="$d/steamapps/common/ProjectZomboid"
-done
-PZ_GAME="${PZ_GAME:?set PZ_GAME to the game folder}"
-export PZ_GAME
+export PZ_GAME="${PZ_GAME:-$(python3 "$(dirname "${BASH_SOURCE[0]}")/tools/pzdir.py")}"   # Windows layout: the jars sit in the game root
 HERE="$(cd "$(dirname "$0")" && pwd)"
 B="$HERE/build"
 CP="$PZ_GAME/projectzomboid.jar:$PZ_GAME/ZombieBuddy.jar${PZ_EXTRA_CP:+:$PZ_EXTRA_CP}"   # PZ_EXTRA_CP: more game jars (CI)

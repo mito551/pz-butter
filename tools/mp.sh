@@ -11,7 +11,7 @@ TOOLS="$SCRIPT_DIR"
 # shellcheck source=tools/runlib.sh
 source "$TOOLS/runlib.sh"
 
-PZ_DIR="${PZ_DIR:-/home/mitori/.steam/steam/steamapps/common/ProjectZomboid}"
+PZ_DIR="${PZ_DIR:-$(python3 "$(dirname "${BASH_SOURCE[0]}")/pzdir.py")}"
 GAME_DIR="$PZ_DIR"
 if [[ ! -f "$GAME_DIR/start-server.sh" && -f "$PZ_DIR/projectzomboid/start-server.sh" ]]; then
     GAME_DIR="$PZ_DIR/projectzomboid"

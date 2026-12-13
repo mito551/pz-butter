@@ -30,24 +30,66 @@ public final class VpPatches {
 
         static String key(Path p) { return p.toAbsolutePath().normalize().toString(); }
 
+        private static final AtomicLong DERIVED = new AtomicLong(), CHECKED = new AtomicLong();
+        private static final ThreadLocal<Object[]> CHECK = new ThreadLocal<>();   // {key, derived answer}: stock answers this one, store() compares
+
         public static Path lookup(Path p) {
             String k = key(p);
             Entry e = MAP.get(k);
-            if (e == null) return null;
-            if (e.hits().incrementAndGet() % 64 == 0) { VERIFYING.set(k); return null; }
-            return e.result();
+            if (e != null) {
+                if (e.hits().incrementAndGet() % 64 == 0) { VERIFYING.set(k); return null; }
+                return e.result();
+            }
+            Path d = derive(k);
+            if (d == null) return null;
+            if (DERIVED.incrementAndGet() % 64 == 0) { CHECK.set(new Object[] {k, d}); return null; }
+            MAP.put(k, new Entry(d, new AtomicInteger()));
+            return d;
+        }
+
+        /**
+         * C-294: the folder's real path (known) plus the name bootDirCache listed for it; a name the folder does not hold keeps its
+         * spelling, as stock (the folder is then the nearest existing path). Null: take stock.
+         * ponytail: BootDirs.diskName scans the folder's entries per call; a name index if a pack folder holds tens of thousands
+         */
+        static Path derive(String k) {
+            Path path = Path.of(k), parent = path.getParent(), name = path.getFileName();
+            if (parent == null || name == null) return null;
+            Entry pe = MAP.get(parent.toString());
+            if (pe == null) return null;
+            String disk = BootDirs.diskName(parent.toString(), name.toString());
+            if (disk == null) return null;
+            return pe.result().resolve(disk.isEmpty() ? name.toString() : disk).normalize();
         }
 
         public static void store(Path p, Path result) {
             String k = key(p);
+            Object[] check = CHECK.get();
+            CHECK.remove();
+            if (check != null && k.equals(check[0])) { CHECKED.incrementAndGet(); if (!check[1].equals(result)) DIFFER.incrementAndGet(); }
             String v = VERIFYING.get();
             VERIFYING.remove();
             Entry old = MAP.get(k);
             if (old != null && k.equals(v)) {
+                CHECKED.incrementAndGet();
                 if (!old.result().equals(result)) { DIFFER.incrementAndGet(); MAP.put(k, new Entry(result, old.hits())); }
                 return;
             }
-            if (Files.exists(Path.of(k), LinkOption.NOFOLLOW_LINKS)) MAP.put(k, new Entry(result, new AtomicInteger()));   // ponytail: one OS call per missed path
+            if (result == null || !Files.exists(Path.of(k), LinkOption.NOFOLLOW_LINKS)) return;   // ponytail: one OS call per missed path
+            MAP.put(k, new Entry(result, new AtomicInteger()));
+            // inside a clean bootDirCache root (no links), the folder's real path is the parent of this one: its other names derive from it
+            Path parent = Path.of(k).getParent();
+            if (parent != null && result.getParent() != null && BootDirs.isDir(k) >= 0 && BootDirs.isDir(parent.toString()) == 1)
+                MAP.putIfAbsent(parent.toString(), new Entry(result.getParent(), new AtomicInteger()));
+        }
+
+        static void reset() { MAP.clear(); DIFFER.set(0); DERIVED.set(0); CHECKED.set(0); VERIFYING.remove(); CHECK.remove(); }
+
+        /** C-297: what the memo did, logged at the main menu when it answered anything. */
+        public static String report(String why) {
+            String line = "vpPackPath: " + MAP.size() + " paths kept, derived " + DERIVED.get() + ", checked " + CHECKED.get() + " against stock, differ " + DIFFER.get() + " (" + why + ")";
+            if (!MAP.isEmpty()) Log.say(line);
+            return line;
         }
 
         public static long differ() { return DIFFER.get(); }
@@ -143,7 +185,7 @@ public final class VpPatches {
     public static File pinJar(File from, File installed) {
         String n = from.getName();
         File dir = from.getParentFile();
-        boolean ours = dir != null && (n.equals("woven.jar") && dir.getName().equals("woven") || n.equals("game-unsigned.jar") && dir.getName().equals("aot"));
+        boolean ours = dir != null && (WovenJar.isWovenName(n) && dir.getName().equals("woven") || n.equals("game-unsigned.jar") && dir.getName().equals("aot"));
         return ours && installed.isFile() && installed.lastModified() <= from.lastModified() ? installed : from;
     }
 

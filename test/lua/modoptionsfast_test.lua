@@ -36,6 +36,10 @@ local function vanilla()
     PZAPI.ModOptions.Data = {}
     PZAPI.ModOptions.Dict = {}
     PZAPI.ModOptions.OtherOptions = {}
+    function PZAPI.ModOptions:save()   -- stock shape and order (save before load): writes the ini through getFileWriter (the save test swaps that)
+        local w = getFileWriter("modOptions.ini", true, false)
+        w:close()
+    end
     function PZAPI.ModOptions:load()
         local other = {}
         for _, line in ipairs(ini) do

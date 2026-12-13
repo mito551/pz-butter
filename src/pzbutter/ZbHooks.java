@@ -15,6 +15,7 @@ public final class ZbHooks {
      */
     public static boolean loadModsEnter(List<String> ids) {
         if (RetransformBatch.inner()) return false;
+        try { Log.replayEarly(); } catch (Throwable ignored) {}
         try {
             loadModsAt = System.currentTimeMillis();
             BootSampler.mark("zb.loadMods");

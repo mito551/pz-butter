@@ -5,7 +5,7 @@
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 JDK="${JDK:-/usr/lib/jvm/java-25-openjdk}"
-PZ_GAME="${PZ_GAME:-/home/mitori/.steam/steam/steamapps/common/ProjectZomboid}"
+PZ_GAME="${PZ_GAME:-$(python3 "$(dirname "${BASH_SOURCE[0]}")/pzdir.py")}"
 mkdir -p "$HERE/build"
 awk -F'\t' 'NF >= 3 { print $1 "." $2 $3 }' "$HERE/tools/targets.tsv" > "$HERE/build/footprint-methods.txt"
 "$JDK/bin/java" "$HERE/tools/Footprints.java" "$PZ_GAME/projectzomboid.jar" "$HERE/build/footprint-methods.txt" > "$HERE/build/footprints.tsv"

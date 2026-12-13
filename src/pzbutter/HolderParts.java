@@ -12,6 +12,7 @@ final class HolderParts {
 
     static final Map<String, String[]> PARTS = Map.ofEntries(
         Map.entry("BootDirPatches.CanonicalAnswer", new String[] {"bootDirCache"}),
+        Map.entry("BootDirPatches.CanonFolder", new String[] {"bootCanonCache"}),
         Map.entry("BootDirPatches.LoadModsStart", new String[] {"bootSampler", "bootDirCache"}),
         Map.entry("BootDirPatches.LuaLoadMark", new String[] {"bootSampler", "bootDirCache"}),
         Map.entry("BootDirPatches.MainMenu", new String[] {"bootDirCache"}),

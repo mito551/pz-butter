@@ -15,6 +15,8 @@ final class JvmJsonTest {
         jsonUndoRemovesOnlyOwn();
         jsonHeapOnlyWhenAbsent();
         jsonHeapPlayerEditKept();
+        jsonStockHeapReplaced();
+        jsonCollectorForViewpoint();
         jsonUnchangedNoWrite();
         jsonAtomicBackupOnce();
         jsonRenameRefusedWritesInPlace();
@@ -60,6 +62,37 @@ final class JvmJsonTest {
         assert JvmJson.apply(out, List.of(undo)).equals(BASE) : "back to the original";
         String withPlayer = BASE.replace("\"-XX:+UseZGC\"", "\"-XX:+Foo\"");   // the player's own copy, no marker: untouched
         assert JvmJson.apply(withPlayer, List.of(undo)) == withPlayer : "player's own flag kept";
+    }
+
+    /** C-303: the game's own launcher file ships -Xmx3072m; the full mod list ran out of heap on it (2026-12-13). It is the game's value, not the player's. */
+    static final String STOCK = "{\"mainClass\": \"zombie/gameStates/MainScreenState\", \"classpath\": [\".\", \"projectzomboid.jar\"], \"vmArgs\": [\"-Djava.awt.headless=true\", \"-Xmx3072m\", \"-Dzomboid.steam=1\"], "
+        + "\"windows\": {\"6.1\": {\"vmArgs\": [\"-XX:+UseG1GC\"]}, \"10.0.17134\": {\"vmArgs\": [\"-XX:+UseZGC\"]}}}";
+
+    static void jsonStockHeapReplaced() {
+        String out = JvmJson.apply(STOCK, List.of(JvmJson.heapEdit(15883)));
+        assert !out.contains("\"-Xmx3072m\"") : "the stock heap goes: " + out;
+        assert out.contains("\"-Dpzbutter.heap.was=-Xmx3072m\"") : "kept for the undo: " + out;
+        assert count(out, "\"-Xmx5120m\"") == 3 : "ours in every array: " + out;
+        assert JvmJson.apply(out, List.of(JvmJson.heapEdit(15883))).equals(out) : "idempotent";
+        JvmJson.Edit undo = new JvmJson.Edit("heap", List.of(), JvmJson::heapPlayerHas);
+        String off = JvmJson.apply(out, List.of(undo));   // the .was restore appends: order differs, meaning does not
+        assert count(off, "\"-Xmx3072m\"") == 1 && !off.contains("pzbutter") && !off.contains("5120") : "jvmJson off gives the stock heap back: " + off;
+        String player = STOCK.replace("-Xmx3072m", "-Xmx4096m");
+        assert JvmJson.apply(player, List.of(JvmJson.heapEdit(15883))).equals(player) : "any other -Xmx is the player's";
+    }
+
+    /** C-304: with Viewpoint installed we make its ZGC -> Shenandoah swap ourselves (Viewpoint's own swap closes the game, and refuses once we touched the file). */
+    static void jsonCollectorForViewpoint() {
+        String out = JvmJson.apply(STOCK, List.of(JvmJson.collectorEdit(true)));
+        assert !out.contains("\"-XX:+UseZGC\"") && count(out, "\"-XX:+UseShenandoahGC\"") == 1 : "only the ZGC array switches: " + out;
+        assert out.contains("\"6.1\": {\"vmArgs\": [\"-XX:+UseG1GC\"]}") : "the G1 array is left alone: " + out;
+        assert out.contains("\"-Dpzbutter.collector.was=-XX:+UseZGC\"") : "kept for the undo: " + out;
+        assert JvmJson.apply(out, List.of(JvmJson.collectorEdit(true))).equals(out) : "idempotent";
+        String gone = JvmJson.apply(out, List.of(JvmJson.collectorEdit(false)));
+        assert count(gone, "\"-XX:+UseZGC\"") == 1 && !gone.contains("Shenandoah") && !gone.contains("pzbutter") : "Viewpoint gone: ZGC back: " + gone;
+        assert JvmJson.apply(STOCK, List.of(JvmJson.collectorEdit(false))) == STOCK : "no Viewpoint: untouched";
+        String g1 = STOCK.replace("-XX:+UseZGC", "-XX:+UseG1GC");
+        assert JvmJson.apply(g1, List.of(JvmJson.collectorEdit(true))).equals(g1) : "no ZGC: nothing to swap";
     }
 
     static void jsonHeapPlayerEditKept() {

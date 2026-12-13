@@ -6,6 +6,7 @@
 Each block of up to 5 features runs B f1..f5 B f5..f1 B f1..f5 B (4 baselines, 3 runs per feature); one json is written after
 every run and a rerun resumes. Every arm starts from the all-off props, then the row's parents, then its keys_on.
 """
+import pzdir
 import argparse
 import json
 import math
@@ -204,7 +205,7 @@ def xid_count(since):
         return -1
 
 
-LAUNCHER = os.path.join(os.path.expanduser("~"), ".steam/steam/steamapps/common/ProjectZomboid/ProjectZomboid64.json")
+LAUNCHER = os.path.join(pzdir.game(), "ProjectZomboid64.json")
 
 
 def write_whole(path, text):
