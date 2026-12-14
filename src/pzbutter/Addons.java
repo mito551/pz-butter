@@ -13,6 +13,7 @@ final class Addons {
 
     static final AddonGate.Cfg VP = new AddonGate.Cfg("PZ Butter Viewpoint", "vp", "modViewpoint", false, why -> "");
     static final AddonGate.Cfg SHELF = new AddonGate.Cfg("PZ Butter ShelfContents3D", "shelf", "modShelfContents3D", false, why -> "");
+    static final AddonGate.Cfg KJEW = new AddonGate.Cfg("PZ Butter KJEW", "kjew", "modKJEveryWall3D", true, why -> " (target 0.8.7 expected)");
     static final AddonGate.Cfg XEG = new AddonGate.Cfg("PZ Butter XEG", "xeg", "modXensEnhancedGUIViewpoint", false, why -> "");
     static final AddonGate.Cfg ATM = new AddonGate.Cfg("PZ Butter ATM", "atm", "modViewpointAtmospherics", true,
         why -> why.startsWith("mismatch") ? "" : " (target 0.2.19 expected)");
@@ -62,6 +63,7 @@ final class Addons {
     static {
         add(Targets.Target.VIEWPOINT, VP, null);
         add(Targets.Target.SHELFCONTENTS3D, SHELF, null);
+        add(Targets.Target.KJEVERYWALL3D, KJEW, null);
         add(Targets.Target.XENSENHANCEDGUIVIEWPOINT, XEG, null);
         add(Targets.Target.VIEWPOINTATMOSPHERICS, ATM, null);
         add(Targets.Target.VIEWPOINTVEHICLEHANDLING, VH, null);

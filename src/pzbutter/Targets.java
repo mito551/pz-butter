@@ -42,7 +42,8 @@ public final class Targets {
         LIVEWATER("batman_LiveWater", true, "livewater", "modLiveWater"),
         CONVENIENCELARGEGATES("Convenience_LargeGates", true, "convlargegates", "modConvenienceLargeGates"),
         CONVENIENCEDOORLOCKS("Convenience_DoorLocks", true, "convdoorlocks", "modConvenienceDoorLocks"),
-        BETTERGENERATORINFO("BetterGeneratorInfo", true, "bettergeneratorinfo", "modBetterGeneratorInfo");
+        BETTERGENERATORINFO("BetterGeneratorInfo", true, "bettergeneratorinfo", "modBetterGeneratorInfo"),
+        KJEVERYWALL3D("KJEveryWall3D", true, "kjeverywall3d", "modKJEveryWall3D");
 
         final String modId, lua, key;
         final boolean clientOnly;

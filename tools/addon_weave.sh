@@ -8,7 +8,7 @@ W="${PZ_WORKSHOP:-$(python3 "$(dirname "${BASH_SOURCE[0]}")/pzdir.py" workshop)}
 B="$HERE/build"
 [ -d "$B/classes" ] && [ -d "$B/test-classes" ] || { echo "addon_weave: run ./build.sh first" >&2; exit 2; }
 JARS=""
-for j in 3809306528/Viewpoint 3828905319/ShelfContents3D 3819012597/XEGCamera 3843942344/ViewpointAtmospherics \
+for j in 3809306528/Viewpoint 3828905319/ShelfContents3D 3847503398/KJEveryWall3D 3819012597/XEGCamera 3843942344/ViewpointAtmospherics \
          3822754688/ViewpointImmersiveWeathers; do
     f=$(find "$W/${j%/*}" -name "${j#*/}.jar" 2>/dev/null | head -1)
     [ -n "$f" ] && JARS="$JARS:$f" || echo "addon_weave: ${j#*/}.jar not installed" >&2

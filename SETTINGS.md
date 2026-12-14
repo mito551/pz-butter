@@ -732,6 +732,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `modViewpointVehicleHandling` | modpatch | `true` | overrides | patch for ViewpointVehicleHandling: runs while that mod is enabled. Set -modViewpointVehicleHandling in overrides to turn it off. |
 | `modViewpointAtmospherics` | modpatch | `false` | overrides | patch for ViewpointAtmospherics: held (no measured gain yet, refinery round first); runs while that mod is enabled once on. Set +modViewpointAtmospherics in overrides to turn it on. |
 | `modXensEnhancedGUIViewpoint` | modpatch | `false` | overrides | patch for XensEnhancedGUIViewpoint: held (no measured gain yet, refinery round first); runs while that mod is enabled once on. Set +modXensEnhancedGUIViewpoint in overrides to turn it on. |
+| `modKJEveryWall3D` | modpatch | `true` | overrides | patch for KJ Every Wall 3D: runs while that mod is enabled. Set -modKJEveryWall3D in overrides to turn it off. |
 | `modShelfContents3D` | modpatch | `true` | overrides | patch for ShelfContents3D: runs while that mod is enabled. Set -modShelfContents3D in overrides to turn it off. |
 | `modViewpoint` | modpatch | `true` | overrides | patch for Viewpoint: runs while that mod is enabled. Set -modViewpoint in overrides to turn it off. |
 | `modSizeMatter` | modpatch | `true` | overrides | patch for Size Matters: runs while that mod is enabled. Set -modSizeMatter in overrides to turn it off. |
