@@ -1046,8 +1046,7 @@ final class ChunkTest {
     static void treeMarksFollowArrivalRate() {
         zombie.iso.fboRenderChunk.FBORenderChunkManager mgrWas = zombie.iso.fboRenderChunk.FBORenderChunkManager.instance;
         zombie.iso.fboRenderChunk.FBORenderChunkManager.instance = new zombie.iso.fboRenderChunk.FBORenderChunkManager();
-        boolean fboWas = zombie.core.PerformanceSettings.fboRenderChunk;
-        zombie.core.PerformanceSettings.fboRenderChunk = true;                       // invalidateRenderChunkLevel does nothing without it
+        boolean fboWas = true;   // 42.23 has no such flag: the render-chunk path is always on
         Cam cam = Cam.set(0, IsoCamera.frameState.camCharacterX, IsoCamera.frameState.camCharacterY);
         try {
             Settings.load(SelfTest.write("enabled=true\ntreesInChunkTexture=true\ntreeBakeMaxChunksPerSec=2\n"));
@@ -1100,7 +1099,6 @@ final class ChunkTest {
             ChunkTrees.release(0, 5_200_000_000L);
             assert !ChunkTrees.isMarked(gone) && !gone.getRenderLevels(0).isDirty(0, 4096L, 1f);
         } finally {
-            zombie.core.PerformanceSettings.fboRenderChunk = fboWas;
             zombie.iso.fboRenderChunk.FBORenderChunkManager.instance = mgrWas;
             cam.restore();
             Settings.load(SelfTest.write("enabled=true\n"));
@@ -1131,8 +1129,7 @@ final class ChunkTest {
      * layer the first one sets), per player. A tree elsewhere asks nothing.
      */
     static void treeReleaseReachesRenderSquareChunks() {
-        boolean fboWas = zombie.core.PerformanceSettings.fboRenderChunk;
-        zombie.core.PerformanceSettings.fboRenderChunk = true;
+        boolean fboWas = true;   // 42.23 has no such flag: the render-chunk path is always on
         try {
             ChunkTrees.init();
             Corner k = Corner.make(0, 0);
@@ -1168,7 +1165,6 @@ final class ChunkTest {
             ChunkTrees.baking(a, 0, 1f, 0);
             assert a.getRenderLevels(0).isDirty(0, 4096L, 1f) && !south.getRenderLevels(0).isDirty(0, 1f) && !east.getRenderLevels(0).isDirty(0, 1f);
         } finally {
-            zombie.core.PerformanceSettings.fboRenderChunk = fboWas;
             ChunkTrees.init();
         }
     }
@@ -1194,11 +1190,10 @@ final class ChunkTest {
      */
     static void treeFollowUpBakesAfterTheMarkedChunk() {
         boolean clock = FrameClock.on;
-        boolean fboWas = zombie.core.PerformanceSettings.fboRenderChunk;
+        boolean fboWas = true;   // 42.23 has no such flag: the render-chunk path is always on
         zombie.iso.fboRenderChunk.FBORenderChunkManager mgrWas = zombie.iso.fboRenderChunk.FBORenderChunkManager.instance;
         zombie.iso.fboRenderChunk.FBORenderChunkManager mgr = new zombie.iso.fboRenderChunk.FBORenderChunkManager();
         zombie.iso.fboRenderChunk.FBORenderChunkManager.instance = mgr;
-        zombie.core.PerformanceSettings.fboRenderChunk = true;
         Cam cam = Cam.set(0, 4f, 4f);
         try {
             FrameClock.on = true;
@@ -1248,7 +1243,6 @@ final class ChunkTest {
             assert k3.south().getRenderLevels(0).isDirty(0, 4096L, 1f) && BakeHold.peek(k3.south(), 0, 0) == null;
         } finally {
             FrameClock.on = clock;
-            zombie.core.PerformanceSettings.fboRenderChunk = fboWas;
             zombie.iso.fboRenderChunk.FBORenderChunkManager.instance = mgrWas;
             ChunkPatches.holdGuard.on = false;
             cam.restore();
@@ -1292,8 +1286,7 @@ final class ChunkTest {
 
     /** Split screen: a marked chunk that only player 1 sees is re-baked for its trees; one that nobody sees is just unmarked. */
     static void treeReleaseSeesAnyPlayersScreen() {
-        boolean fboWas = zombie.core.PerformanceSettings.fboRenderChunk;
-        zombie.core.PerformanceSettings.fboRenderChunk = true;
+        boolean fboWas = true;   // 42.23 has no such flag: the render-chunk path is always on
         try {
             Settings.load(SelfTest.write("enabled=true\ntreesInChunkTexture=true\ntreeBakeMaxChunksPerSec=1\n"));
             ChunkTrees.init();
@@ -1314,7 +1307,6 @@ final class ChunkTest {
             assert p1.getRenderLevels(0).isDirty(0, 4096L, 1f) : "seen by player 1 only: re-baked";
             assert !nobody.getRenderLevels(0).isDirty(0, 4096L, 1f) : "seen by nobody: only unmarked";
         } finally {
-            zombie.core.PerformanceSettings.fboRenderChunk = fboWas;
             Settings.load(SelfTest.write("enabled=true\n"));
             ChunkTrees.init();
         }

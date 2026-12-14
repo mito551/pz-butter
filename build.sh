@@ -15,7 +15,9 @@ JDK="${JDK:-/usr/lib/jvm/java-25-openjdk}"
 export PZ_GAME="${PZ_GAME:-$(python3 "$(dirname "${BASH_SOURCE[0]}")/tools/pzdir.py")}"   # Windows layout: the jars sit in the game root
 HERE="$(cd "$(dirname "$0")" && pwd)"
 B="$HERE/build"
-CP="$PZ_GAME/projectzomboid.jar:$PZ_GAME/ZombieBuddy.jar${PZ_EXTRA_CP:+:$PZ_EXTRA_CP}"   # PZ_EXTRA_CP: more game jars (CI)
+ZB_JAR="${ZB_JAR:-$(python3 "$(dirname "${BASH_SOURCE[0]}")/tools/pzdir.py" zb)}"   # next to the game jar, or in the Steam root (Linux layout)
+export ZB_JAR
+CP="$PZ_GAME/projectzomboid.jar:$ZB_JAR${PZ_EXTRA_CP:+:$PZ_EXTRA_CP}"   # PZ_EXTRA_CP: more game jars (CI)
 
 # Plan 23: one owner for the console prefix
 if grep -rn '"\[PZButter\]' "$HERE/src" --include='*.java' | grep -v '/Log.java:'; then echo "use Log" >&2; exit 1; fi
@@ -107,7 +109,7 @@ ZBS_KEY="${PZB_ZBS_KEY:-$HOME/.config/pz-butter/zbs-ed25519.key}"
 ZBS_ID="${PZB_ZBS_STEAMID:-$(cat "$HOME/.config/pz-butter/zbs-steamid" 2>/dev/null || true)}"   # set -e: a missing file must not end the build (CI has no key)
 if [[ -f "$ZBS_KEY" && -n "$ZBS_ID" ]]; then
     while IFS= read -r jar; do
-        "$JDK/bin/java" -cp "$PZ_GAME/ZombieBuddy.jar" "$HERE/tools/ZbsSign.java" sign "$ZBS_KEY" "$ZBS_ID" "$jar"
+        "$JDK/bin/java" -cp "$ZB_JAR" "$HERE/tools/ZbsSign.java" sign "$ZBS_KEY" "$ZBS_ID" "$jar"
     done < <(find "$B/mod" -name '*.jar' | sort)
 else
     echo "unsigned (no $ZBS_KEY or SteamID): ZombieBuddy will not preload any JAR in this build"

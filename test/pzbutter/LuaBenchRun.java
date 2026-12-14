@@ -91,7 +91,7 @@ public final class LuaBenchRun {
         KahluaTable env = platform.newTable();
         se.krka.kahlua.stdlib.BaseLib.register(env);
         java.io.Reader r = new java.io.StringReader(src);
-        Prototype p = org.luaj.kahluafork.compiler.LexState.compile(r.read(), r, "bench", "bench");
+        Prototype p = org.luaj.kahluafork.compiler.LexState.compile(r.read(), r, "bench", "bench", se.krka.kahlua.vm.ChunkOrigin.NONE);
         KahluaThread th = new KahluaThread(platform, env);
         th.debugOwnerThread = Thread.currentThread();
         Object[] ok = th.pcall(new LuaClosure(p, env), new Object[0]);

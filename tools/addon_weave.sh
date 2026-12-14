@@ -13,7 +13,8 @@ for j in 3809306528/Viewpoint 3828905319/ShelfContents3D 3847503398/KJEveryWall3
     f=$(find "$W/${j%/*}" -name "${j#*/}.jar" 2>/dev/null | head -1)
     [ -n "$f" ] && JARS="$JARS:$f" || echo "addon_weave: ${j#*/}.jar not installed" >&2
 done
-CP="$PZ_GAME/projectzomboid.jar:$PZ_GAME/ZombieBuddy.jar$JARS"
+ZB_JAR="${ZB_JAR:-$(python3 "$(dirname "${BASH_SOURCE[0]}")/pzdir.py" zb)}"
+CP="$PZ_GAME/projectzomboid.jar:$ZB_JAR$JARS"
 OUT="$(mktemp -d)"
 trap 'rm -rf "$OUT"' EXIT
 javac --release 25 -proc:none -nowarn -cp "$B/classes:$B/test-classes:$CP" -d "$OUT" "$HERE"/tools/addon-weave/*.java || exit 1

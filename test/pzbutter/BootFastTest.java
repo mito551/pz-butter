@@ -155,7 +155,7 @@ final class BootFastTest {
 
     private static String dump(se.krka.kahlua.vm.Prototype p) {
         var sb = new StringBuilder();
-        sb.append(p.name).append('|').append(p.file).append('|').append(p.filename).append('|').append(p.numParams).append('|').append(p.isVararg).append('|').append(p.maxStacksize).append('|').append(p.numUpvalues);
+        sb.append(p.name).append('|').append(GameCompat.shortName(p)).append('|').append(GameCompat.fullName(p)).append('|').append(p.numParams).append('|').append(p.isVararg).append('|').append(p.maxStacksize).append('|').append(p.numUpvalues);
         sb.append('|').append(java.util.Arrays.toString(p.code)).append('|').append(java.util.Arrays.toString(p.lines)).append('|').append(java.util.Arrays.deepToString(p.constants)).append('|').append(java.util.Arrays.toString(p.locvars));
         for (var c : p.prototypes) sb.append('{').append(dump(c)).append('}');
         return sb.toString();
@@ -178,8 +178,8 @@ final class BootFastTest {
         Thread.sleep(300);
         for (int i = 0; i < LUA.length; i++) {
             String name = "chunk" + i + ".lua";
-            var stock = org.luaj.kahluafork.compiler.LexState.compile(new java.io.StringReader(LUA[i]).read(), new java.io.StringReader(LUA[i].isEmpty() ? "" : LUA[i].substring(1)), name, null);
-            var fast = BootFast.precompiledLoad(new java.io.StringReader(LUA[i]), name, null, null).prototype;
+            var stock = org.luaj.kahluafork.compiler.LexState.compile(new java.io.StringReader(LUA[i]).read(), new java.io.StringReader(LUA[i].isEmpty() ? "" : LUA[i].substring(1, se.krka.kahlua.vm.ChunkOrigin.NONE)), name, null);
+            var fast = BootFast.precompiledLoad(new java.io.StringReader(LUA[i]), name, null, null, se.krka.kahlua.vm.ChunkOrigin.NONE).prototype;
             assert dump(stock).equals(dump(fast)) : "chunk " + i;
         }
         assert BootFast.precompileStats().startsWith(LUA.length + " hits") : BootFast.precompileStats();
@@ -192,7 +192,7 @@ final class BootFastTest {
         java.nio.file.Files.writeString(f, "return 1");
         BootFast.precompileFiles(java.util.List.of(f.toFile()));
         Thread.sleep(300);
-        var p = BootFast.precompiledLoad(new java.io.StringReader("return 2"), "a.lua", null, null).prototype;
+        var p = BootFast.precompiledLoad(new java.io.StringReader("return 2"), "a.lua", null, null, se.krka.kahlua.vm.ChunkOrigin.NONE).prototype;
         assert java.util.Arrays.deepToString(p.constants).contains("2") : "the changed text is compiled as it is: " + java.util.Arrays.deepToString(p.constants);
         assert BootFast.precompileStats().startsWith("0 hits") : BootFast.precompileStats();
     }
@@ -205,8 +205,8 @@ final class BootFastTest {
         BootFast.precompileFiles(java.util.List.of(f.toFile()));
         Thread.sleep(300);
         String stock, fast;
-        try { org.luaj.kahluafork.compiler.LexState.compile('l', new java.io.StringReader("ocal = = 1"), "bad.lua", null); stock = "no error"; } catch (Exception e) { stock = e.getClass().getName() + ": " + e.getMessage(); }
-        try { BootFast.precompiledLoad(new java.io.StringReader("local = = 1"), "bad.lua", null, null); fast = "no error"; } catch (Exception e) { fast = e.getClass().getName() + ": " + e.getMessage(); }
+        try { org.luaj.kahluafork.compiler.LexState.compile('l', new java.io.StringReader("ocal = = 1"), "bad.lua", null, se.krka.kahlua.vm.ChunkOrigin.NONE); stock = "no error"; } catch (Exception e) { stock = e.getClass().getName() + ": " + e.getMessage(); }
+        try { BootFast.precompiledLoad(new java.io.StringReader("local = = 1"), "bad.lua", null, null, se.krka.kahlua.vm.ChunkOrigin.NONE); fast = "no error"; } catch (Exception e) { fast = e.getClass().getName() + ": " + e.getMessage(); }
         assert stock.equals(fast) && !stock.equals("no error") : stock + " / " + fast;
     }
 
@@ -217,11 +217,11 @@ final class BootFastTest {
         java.nio.file.Files.writeString(f, "return 'same'");
         BootFast.precompileFiles(java.util.List.of(f.toFile()));
         Thread.sleep(300);
-        BootFast.precompiledLoad(new java.io.StringReader("return 'same'"), "other.lua", null, null);   // another chunk name: a miss
+        BootFast.precompiledLoad(new java.io.StringReader("return 'same'"), "other.lua", null, null, se.krka.kahlua.vm.ChunkOrigin.NONE);   // another chunk name: a miss
         assert BootFast.precompileStats().startsWith("0 hits") : BootFast.precompileStats();
-        BootFast.precompiledLoad(new java.io.StringReader("return 'same'"), "k.lua", null, null);
+        BootFast.precompiledLoad(new java.io.StringReader("return 'same'"), "k.lua", null, null, se.krka.kahlua.vm.ChunkOrigin.NONE);
         assert BootFast.precompileStats().startsWith("1 hits") : BootFast.precompileStats();
-        BootFast.precompiledLoad(new java.io.StringReader("return 'same'"), "k.lua", null, null);
+        BootFast.precompiledLoad(new java.io.StringReader("return 'same'"), "k.lua", null, null, se.krka.kahlua.vm.ChunkOrigin.NONE);
         assert BootFast.precompileStats().startsWith("1 hits") : "a prototype is used once";
     }
 
