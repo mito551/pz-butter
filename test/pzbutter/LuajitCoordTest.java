@@ -10,7 +10,21 @@ final class LuajitCoordTest {
         killSwitchRoundTrip();
         inactiveSkipsNothing();
         wovenPlanLeavesShadowedOutOnlyWithLuajit();
+        shadowIndexMatch();
         System.out.println("[test] LuajitCoordTest ok");
+    }
+
+    /** C-327: the idx-vs-game check that decides whether pz-luajit's swap can run on this game. */
+    static void shadowIndexMatch() throws Exception {
+        byte[] a = "alpha".getBytes(), b = "beta".getBytes();
+        var md = java.security.MessageDigest.getInstance("SHA-256");
+        String ha = java.util.HexFormat.of().formatHex(md.digest(a)), hb = java.util.HexFormat.of().formatHex(md.digest(b));
+        var idx = LuajitCoord.parseIndex("x/A " + ha + "\r\nx/B " + hb + "\n\n");
+        check(idx.size() == 2, "two idx lines: " + idx);
+        java.util.function.Function<String, byte[]> game = n -> n.equals("x/A") ? a : b;
+        check(LuajitCoord.mismatch(idx, game) == null, "same bytes match");
+        check("x/B".equals(LuajitCoord.mismatch(idx, n -> n.equals("x/A") ? a : "changed".getBytes())), "changed class named");
+        check("x/A".equals(LuajitCoord.mismatch(idx, n -> null)), "missing class named");
     }
 
     static void yieldKeysAreKnown() {

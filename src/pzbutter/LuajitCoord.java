@@ -54,7 +54,67 @@ final class LuajitCoord {
 
     /** H2: the woven jar leaves the shadowed classes out. */
     static boolean guarded() {
-        return coordOn() && present();
+        return coordOn() && present() && (active() || shadowMatches());
+    }
+
+    private static Boolean matches;   // C-327: one answer per launch
+
+    /**
+     * C-327: pz-luajit's gate would let its swap run only when the game's nine stock classes still hash as its shadow.idx says. A jar built for
+     * another game build aborts at load (the game runs stock), so holding AOT and the woven classes back for it costs for nothing.
+     * Unreadable jar or index: true (the old behaviour, hold back).
+     */
+    static boolean shadowMatches() {
+        if (matches != null) return matches;
+        boolean r = true;
+        try {
+            String jar = agentJar();
+            if (jar != null) {
+                try (java.util.zip.ZipFile z = new java.util.zip.ZipFile(jar)) {
+                    var e = z.getEntry("shadow.idx");
+                    if (e != null) {
+                        String bad = mismatch(parseIndex(new String(z.getInputStream(e).readAllBytes(), StandardCharsets.UTF_8)), LuajitCoord::stockBytes);
+                        if (bad != null) { Log.say(Log.PREFIX + "luajitCoord: pz-luajit's shadow.idx does not match this game (" + bad + "): it will run stock, so AOT and the woven classes are not held back"); r = false; }
+                    }
+                }
+            }
+        } catch (Throwable t) { /* keep true */ }
+        return matches = r;
+    }
+
+    private static String agentJar() {
+        for (String a : ManagementFactory.getRuntimeMXBean().getInputArguments()) {
+            if (!a.startsWith("-javaagent:") || !a.toLowerCase(Locale.ROOT).contains("pz-luajit")) continue;
+            String p = a.substring("-javaagent:".length());
+            int eq = p.indexOf(".jar=");
+            return eq >= 0 ? p.substring(0, eq + 4) : p;
+        }
+        return null;
+    }
+
+    private static byte[] stockBytes(String internalName) {
+        try (var in = ClassLoader.getSystemResourceAsStream(internalName + ".class")) { return in == null ? null : in.readAllBytes(); }
+        catch (java.io.IOException e) { return null; }
+    }
+
+    static java.util.Map<String, String> parseIndex(String text) {
+        var m = new java.util.LinkedHashMap<String, String>();
+        for (String l : text.split("\r?\n")) {
+            String[] f = l.trim().split("\\s+");
+            if (f.length == 2) m.put(f[0], f[1]);
+        }
+        return m;
+    }
+
+    /** The first class whose stock bytes are missing or hash differently from the index; null when all match. */
+    static String mismatch(java.util.Map<String, String> index, java.util.function.Function<String, byte[]> stock) throws Exception {
+        for (var e : index.entrySet()) {
+            byte[] b = stock.apply(e.getKey());
+            if (b == null) return e.getKey();
+            var md = java.security.MessageDigest.getInstance("SHA-256");
+            if (!java.util.HexFormat.of().formatHex(md.digest(b)).equalsIgnoreCase(e.getValue())) return e.getKey();
+        }
+        return null;
     }
 
     /** H1: no AOT items of ours for the next launch. luajitMode=off switches pz-luajit off, so AOT may come back. */
