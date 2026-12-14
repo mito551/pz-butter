@@ -169,7 +169,7 @@ final class Preload {
                 catch (Throwable e) { miss = e; }
                 if (miss != null) {
                     try { inst.removeTransformer(t); } catch (Throwable ignored) {}
-                    reason = String.valueOf(miss); state = State.OFF;
+                    reason = c + ": " + miss; state = State.OFF;   // names the class: the bare NoSuchFieldException hid which one was loaded untouched (C-328)
                     return;
                 }
             }
