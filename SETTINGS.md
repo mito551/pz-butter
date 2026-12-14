@@ -322,6 +322,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 |---|---|---|---|---|
 | `luaEngine` | tradeoff | `true` | line | unit switch for Lua engine. false: every part of this unit acts as in the unmodded game. |
 | `luaBudget` | tradeoff | `true` | line | the merged LuaBudget mod. Its rules stay in Zomboid/LuaBudget.properties; no rules, no effect. |
+| `luaBudgetFps` | tradeoff | `0` | overrides | the frame rate luaBudget aims to keep, 10 to 240; 0 uses targetFps from Zomboid/LuaBudget.properties. A rule with an fps of its own keeps it. Applies within a second, no restart. Higher aims higher: rules start skipping handlers sooner. |
 | `luaSkipEmpty` | speedup | `true` | its unit | Lua functions with an empty body (function() end) are not called. |
 | `luaBudgetAuto` | tradeoff | `false` | its unit | each mod handler luaAdvise names becomes a rule in LuaBudget.properties (N from its cost), kept current; edited or deleted rules are left alone. |
 | `luaInternConstants` | speedup | `true` | its unit | string constants of loaded Lua are interned, so table lookups match by identity first. |
