@@ -79,12 +79,20 @@ final class BakeRewrites {
         return out != null && free[0] == 2 && ret[0] == 1 ? out : null;
     }
 
-    /** zoomRetain (2/2), renderOneLevel: its first freeFBOsForLevel (the off-screen early exit) and its beginRenderChunkLevel call. */
+    /**
+     * zoomRetain (2/2), renderOneLevel: its first freeFBOsForLevel (the off-screen early exit) and its beginRenderChunkLevel call. 42.23 dropped
+     * the IsoCell$PerPlayerRender parameter, so the int after it moved from local 4 to local 3: both shapes are tried.
+     */
     static byte[] zoomLevel(byte[] cf, ClassLoader loader) {
+        byte[] out = zoomLevel(cf, loader, "(Lzombie/iso/IsoChunk;IIJLzombie/core/opengl/Shader;Lzombie/core/opengl/Shader;)V", 3);
+        return out != null ? out : zoomLevel(cf, loader, "(Lzombie/iso/IsoChunk;ILzombie/iso/IsoCell$PerPlayerRender;IJLzombie/core/opengl/Shader;Lzombie/core/opengl/Shader;)V", 4);
+    }
+
+    private static byte[] zoomLevel(byte[] cf, ClassLoader loader, String desc, int intSlot) {
         int[] free = {0}, begin = {0};
         CodeTransform ct = (cb, e) -> {
             if (call(e, "zombie/iso/fboRenderChunk/FBORenderLevels", "freeFBOsForLevel")) {
-                cb.aload(1); cb.iload(4);
+                cb.aload(1); cb.iload(intSlot);
                 cb.invokestatic(ZR, free[0]++ == 0 ? "release" : "drop", MethodTypeDesc.of(ConstantDescs.CD_void, LEVELS, ConstantDescs.CD_int, CHUNK, ConstantDescs.CD_int));
                 return;
             }
@@ -95,7 +103,7 @@ final class BakeRewrites {
             }
             cb.with(e);
         };
-        byte[] out = on(cf, loader, CELL, "renderOneLevel", "(Lzombie/iso/IsoChunk;ILzombie/iso/IsoCell$PerPlayerRender;IJLzombie/core/opengl/Shader;Lzombie/core/opengl/Shader;)V", ct);
+        byte[] out = on(cf, loader, CELL, "renderOneLevel", desc, ct);
         return out != null && free[0] == 2 && begin[0] == 1 ? out : null;
     }
 
