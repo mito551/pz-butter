@@ -135,7 +135,7 @@ final class UiTiming {
     private static String fileOf(Object fn) {
         if (!(fn instanceof LuaClosure c) || c.prototype == null) return null;
         Prototype p = c.prototype;
-        return p.filename != null ? p.filename : p.file;
+        return GameCompat.fullName(p) != null ? GameCompat.fullName(p) : GameCompat.shortName(p);
     }
 
     /** "Type (file)": the Lua Type or the Java class, and the source file of the window's Lua render. */

@@ -206,7 +206,7 @@ public final class PlayerLos {
                 return KNOWN | (l.bCouldSee() ? COULD : 0) | (l.bCanSee() ? CAN : 0);
             }
             int lpi = (int) pidx.get(j);
-            if (lpi == -1 || !zombie.core.PerformanceSettings.fboRenderChunk) return 0;
+            if (lpi == -1 || !GameCompat.fboRenderChunk()) return 0;
             if (sq.chunk != null) {
                 int c = ((int[]) counter.get())[lpi];
                 if (c != -1 && (int) tick.get(j) != c && zombie.iso.LightingJNI.getSquareDirty(lpi, sq.x, sq.y, sq.z + 32)) return 0;

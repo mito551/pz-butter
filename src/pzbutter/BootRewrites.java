@@ -531,13 +531,13 @@ final class BootRewrites {
 
     static final String LUACOMP = "se/krka/kahlua/luaj/compiler/LuaCompiler";
 
-    /** E11 luaPrecompile (1/2): the private loadis(Reader, name, src, env) is BootFast.precompiledLoad. */
+    /** E11 luaPrecompile (1/2): the private loadis(Reader, name, src, env, origin) is BootFast.precompiledLoad (42.23: the trailing ChunkOrigin). */
     static byte[] precompileLoad(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
         if (!m.thisClass().asInternalName().equals(LUACOMP)) return null;
         ClassDesc bf = ClassDesc.of("pzbutter.BootFast"), rd = ClassDesc.of("java.io.Reader"), tab = ClassDesc.of("se.krka.kahlua.vm.KahluaTable"), clo = ClassDesc.of("se.krka.kahlua.vm.LuaClosure");
-        return FastTransform.replaceBody(m, loader, "loadis", "(Ljava/io/Reader;Ljava/lang/String;Ljava/lang/String;Lse/krka/kahlua/vm/KahluaTable;)Lse/krka/kahlua/vm/LuaClosure;", cb -> cb
-            .aload(0).aload(1).aload(2).aload(3).invokestatic(bf, "precompiledLoad", MethodTypeDesc.of(clo, rd, ConstantDescs.CD_String, ConstantDescs.CD_String, tab)).areturn());
+        return FastTransform.replaceBody(m, loader, "loadis", "(Ljava/io/Reader;Ljava/lang/String;Ljava/lang/String;Lse/krka/kahlua/vm/KahluaTable;Lse/krka/kahlua/vm/ChunkOrigin;)Lse/krka/kahlua/vm/LuaClosure;", cb -> cb
+            .aload(0).aload(1).aload(2).aload(3).aload(4).invokestatic(bf, "precompiledLoad", MethodTypeDesc.of(clo, rd, ConstantDescs.CD_String, ConstantDescs.CD_String, tab, ClassDesc.of("se.krka.kahlua.vm.ChunkOrigin"))).areturn());
     }
 
     /** E11 (2/2): GameWindow.init starts the compile jobs right after loadModPackFiles. */

@@ -156,7 +156,7 @@ final class RainTiles {
 
     /** Game thread: pack the particles at origin and remember the grid; true skips stock's cell loop. */
     static boolean pack(zombie.iso.weather.fx.ParticleRectangle rect) {
-        if (!zombie.core.PerformanceSettings.fboRenderChunk) return false;
+        if (!GameCompat.fboRenderChunk()) return false;
         if ((boolean) fxDebugBounds.get()) return false;
         if (fxInstance.get() == null) return false;
         int id = (int) rectId.get(rect);

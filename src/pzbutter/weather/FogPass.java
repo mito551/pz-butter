@@ -114,7 +114,7 @@ public final class FogPass {
     public static boolean render(zombie.iso.weather.fog.ImprovedFogDrawer d) {
         if (!on || broken) return false;
         try {
-            if (!zombie.core.PerformanceSettings.fboRenderChunk || !bind()) return false;
+            if (!GameCompat.fboRenderChunk() || !bind()) return false;
             ByteBuffer rb = (ByteBuffer) F_BUF.get(d);
             if (rb.position() != 0 || rb.limit() < RECORD_BYTES) return false;
             var noise = zombie.iso.weather.fog.ImprovedFog.getNoiseTexture();

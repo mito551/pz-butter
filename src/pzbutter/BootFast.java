@@ -178,9 +178,9 @@ public final class BootFast {
     }
 
     /** Compiles the characters as the game does: the first character read, the rest streamed into LexState.compile. */
-    static se.krka.kahlua.vm.Prototype preCompile(char[] text, int len, String name, String src) throws java.io.IOException {
+    static se.krka.kahlua.vm.Prototype preCompile(char[] text, int len, String name, String src, se.krka.kahlua.vm.ChunkOrigin origin) throws java.io.IOException {
         java.io.Reader r = new java.io.CharArrayReader(text, 0, len);
-        return org.luaj.kahluafork.compiler.LexState.compile(r.read(), r, name, src);
+        return org.luaj.kahluafork.compiler.LexState.compile(r.read(), r, name, src, origin);
     }
 
     static char[] readAll(java.io.Reader r, int[] len) throws java.io.IOException {
@@ -207,7 +207,7 @@ public final class BootFast {
                 char[] text = new String(java.nio.file.Files.readAllBytes(f.toPath()), java.nio.charset.StandardCharsets.UTF_8).toCharArray();
                 String name = f.getName();
                 PRE_KEYS.put(f, preKey(name, text, text.length));
-                return preCompile(text, text.length, name, null);
+                return preCompile(text, text.length, name, null, se.krka.kahlua.vm.ChunkOrigin.NONE);   // the origin of the real load is stamped on when it is used
             });
             preSubmit(f, task);
         }
@@ -228,8 +228,8 @@ public final class BootFast {
         });
     }
 
-    /** LuaCompiler.loadis(Reader, name, src, env): the cached prototype for these characters, or the same compile the game does. */
-    public static se.krka.kahlua.vm.LuaClosure precompiledLoad(java.io.Reader r, String name, String src, se.krka.kahlua.vm.KahluaTable env) throws java.io.IOException {
+    /** LuaCompiler.loadis(Reader, name, src, env, origin): the cached prototype for these characters, or the same compile the game does. */
+    public static se.krka.kahlua.vm.LuaClosure precompiledLoad(java.io.Reader r, String name, String src, se.krka.kahlua.vm.KahluaTable env, se.krka.kahlua.vm.ChunkOrigin origin) throws java.io.IOException {
         int[] len = new int[1];
         char[] text = readAll(r, len);
         se.krka.kahlua.vm.Prototype p = null;
@@ -237,17 +237,16 @@ public final class BootFast {
             var f = PRE.remove(preKey(name, text, len[0]));
             if (f != null) { p = f.get(); preHits.incrementAndGet(); } else preMisses.incrementAndGet();
         } catch (Throwable t) { p = null; }
-        if (p == null) p = preCompile(text, len[0], name, src);
-        else stampFiles(p, org.luaj.kahluafork.compiler.FuncState.currentFile, org.luaj.kahluafork.compiler.FuncState.currentfullFile);
+        if (p == null) p = preCompile(text, len[0], name, src, origin);
+        else stampOrigin(p, origin);
         return new se.krka.kahlua.vm.LuaClosure(p, env);
     }
 
-    /** A worker-compiled prototype carries the compiler file statics of its own thread (null, or another file's): give the tree the ones RunLuaInternal set for this load. Stock LuaEventManager.reroute NPEs on a null filename. */
-    static void stampFiles(se.krka.kahlua.vm.Prototype p, String file, String fullFile) {
-        if (p == null || fullFile == null) return;
-        p.file = file;
-        p.filename = fullFile;
-        if (p.prototypes != null) for (se.krka.kahlua.vm.Prototype q : p.prototypes) stampFiles(q, file, fullFile);
+    /** A worker-compiled prototype carries no origin (42.23 passes it to the compiler): give the whole tree the one the load came with. Stock LuaEventManager.reroute reads the file name of every callback. */
+    static void stampOrigin(se.krka.kahlua.vm.Prototype p, se.krka.kahlua.vm.ChunkOrigin origin) {
+        if (p == null || origin == null) return;
+        p.origin = origin;
+        if (p.prototypes != null) for (se.krka.kahlua.vm.Prototype q : p.prototypes) stampOrigin(q, origin);
     }
 
     /** The game's media folders, then every lua file under lua/{shared,client,server} and every maps folder's objects.lua. */

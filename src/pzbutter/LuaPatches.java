@@ -260,7 +260,7 @@ public final class LuaPatches {
                         if (!(ev instanceof String) || !(suffix instanceof String)) { frame.push(null); frame.push(null); return 2; }
                         se.krka.kahlua.vm.LuaClosure c = Callbacks.find((String) ev, (String) suffix);
                         frame.push(c);
-                        frame.push(c == null ? null : Callbacks.sha256(c.prototype.filename));
+                        frame.push(c == null ? null : Callbacks.sha256(GameCompat.fullName(c.prototype)));
                         return 2;
                     } catch (Throwable x) { frame.push(null); frame.push(null); return 2; }
                 }
@@ -287,7 +287,7 @@ public final class LuaPatches {
                     try {
                         se.krka.kahlua.vm.LuaClosure c = Callbacks.find("LoadGridsquare", "damn_spawns.lua");
                         if (c == null) { frame.push(false); frame.push("no handler"); return 2; }
-                        String sha = Callbacks.sha256(c.prototype.filename);
+                        String sha = Callbacks.sha256(GameCompat.fullName(c.prototype));
                         if (!DamnGate.KNOWN_SHA.equals(sha)) { frame.push(false); frame.push("unknown file " + sha); return 2; }
                         DamnGate.bind(c);
                         frame.push(true); frame.push("bound");

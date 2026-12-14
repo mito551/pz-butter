@@ -429,7 +429,7 @@ public final class RenderPrep {
         try {
             charFinish();
             if (!charOn || charBroken || FrameBatch.width() <= 1 || !charApplied()) return;
-            if (zombie.core.PerformanceSettings.fboRenderChunk == false || zombie.network.GameServer.server || zombie.iso.fboRenderChunk.FBORenderCell.instance.renderDebugChunkState) return;
+            if (!GameCompat.fboRenderChunk() || zombie.network.GameServer.server || zombie.iso.fboRenderChunk.FBORenderCell.instance.renderDebugChunkState) return;
             if (!charBound) {
                 var cl = Game.lookup(zombie.iso.fboRenderChunk.FBORenderCell.class);
                 shouldRender = cl.findVirtual(zombie.iso.fboRenderChunk.FBORenderCell.class, "shouldRenderSquare", MethodType.methodType(boolean.class, zombie.iso.IsoGridSquare.class))

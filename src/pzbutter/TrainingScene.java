@@ -39,7 +39,7 @@ final class TrainingScene implements SceneDriver.Action {
         SceneDriver.Action[] actions = {new SceneWalk(), lua("PZButterTrainingDrop"), lua("PZButterTrainingCraft"), new SceneDrive(), horde()};
         var steps = new java.util.ArrayList<Step>();
         for (int i = 0; i < NAMES.length; i++) steps.add(new Step(NAMES[i], LEAD_MS[i], RUN_MS[i], actions[i]));
-        return new TrainingScene(steps, () -> Training.ourWorld(zombie.core.Core.gameSaveWorld, zombie.network.GameClient.client, zombie.network.GameServer.server),
+        return new TrainingScene(steps, () -> Training.ourWorld(GameCompat.saveWorld(), zombie.network.GameClient.client, zombie.network.GameServer.server),
             SceneDriver::end);
     }
 

@@ -43,7 +43,7 @@ public final class Callbacks {
             zombie.Lua.LuaEventManager.getEvents(new ArrayList<>(), m);
             zombie.Lua.Event ev = m.get(event);
             if (ev == null) return null;
-            int i = pick(ev.callbacks.stream().<String>map(c -> c.prototype == null ? null : c.prototype.filename).toList(), suffix);
+            int i = pick(ev.callbacks.stream().<String>map(c -> GameCompat.fullName(c.prototype)).toList(), suffix);
             return i < 0 ? null : ev.callbacks.get(i);
         } catch (Throwable t) { return null; }
     }

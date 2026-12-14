@@ -139,7 +139,7 @@ final class LuaTiming {
                 if (ns >= bestSpanNs) {
                     bestSpanNs = ns;
                     Prototype p = c.prototype;
-                    String file = p.filename != null ? p.filename : p.file != null ? p.file : "?";
+                    String file = GameCompat.label(p);
                     Spans.label(Spans.LUA, file + ":" + (p.lines != null && p.lines.length > 0 ? p.lines[0] : 0));
                 }
             }
@@ -155,7 +155,7 @@ final class LuaTiming {
         if (s == null) {
             Object ev = eventDepth > 0 && eventDepth <= MAX_DEPTH ? events[eventDepth - 1] : null;
             String name = ev instanceof Event e ? e.name : "-";
-            String file = p.filename != null ? p.filename : p.file != null ? p.file : "?";
+            String file = GameCompat.label(p);
             stats.put(p, s = new Stat(file, p.lines != null && p.lines.length > 0 ? p.lines[0] : 0, name));
         }
         s.ns += ns;
@@ -212,7 +212,7 @@ final class LuaTiming {
     static String functionName(Object closure) {
         if (closure instanceof LuaClosure c && c.prototype != null) {
             Prototype p = c.prototype;
-            String file = p.filename != null ? p.filename : p.file != null ? p.file : "?";
+            String file = GameCompat.label(p);
             return file + ":" + (p.lines != null && p.lines.length > 0 ? p.lines[0] : 0);
         }
         return "-";

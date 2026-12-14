@@ -223,7 +223,7 @@ public final class LuaJit {
 
     private static Prototype checkChunk(String src) throws java.io.IOException {
         java.io.Reader r = new java.io.StringReader("local function main(...)\n" + src + "\nend\nreturn main()");
-        return org.luaj.kahluafork.compiler.LexState.compile(r.read(), r, "selfcheck", "selfcheck");
+        return org.luaj.kahluafork.compiler.LexState.compile(r.read(), r, "selfcheck", "selfcheck", se.krka.kahlua.vm.ChunkOrigin.NONE);
     }
 
     /** Compiles and defines without the cache, the counters or the key map's owners: a check class is not the game's. */

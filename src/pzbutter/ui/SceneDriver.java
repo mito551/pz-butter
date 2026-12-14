@@ -113,7 +113,7 @@ public final class SceneDriver {
     public static void onWorldReady() {
         ZbAccess.audit("world");
         if (Training.overlay("devNewSave") != null
-                && !Training.allowWorld(zombie.core.Core.gameSaveWorld, zombie.network.GameClient.client, zombie.network.GameServer.server)) {
+                && !Training.allowWorld(GameCompat.saveWorld(), zombie.network.GameClient.client, zombie.network.GameServer.server)) {
             guard.on = false;
             sceneSet = false;
             DevAutoBoot.disable();
@@ -179,7 +179,7 @@ public final class SceneDriver {
             f.setAccessible(true);
             f.setBoolean(p, true);
         }
-        try { p.setGodMod(true, true); } catch (Throwable t) { Log.say("devScene: god mode " + t); }
+        try { GameCompat.godMode(p, true); } catch (Throwable t) { Log.say("devScene: god mode " + t); }
         if (!p.isGodMod()) {
             java.lang.reflect.Field cf = zombie.characters.PlayerCheats.class.getDeclaredField("cheats");
             cf.setAccessible(true);
