@@ -61,6 +61,7 @@ job_heavy() { tj -ea -Dpz.game="$PZ_GAME" -cp "$B/test-classes:$CP" pzbutter.Sel
 job_weavecheck() { tj -ea -Djdk.attach.allowAttachSelf=true -XX:+EnableDynamicAgentLoading -cp "$B/test-classes:$CP" pzbutter.WeaveCheck; }
 job_light() {
     "$HERE"/tools/test_lua.sh || return 1
+    "$HERE"/tools/test_casefs.sh || return 1
     python3 -m unittest discover -s "$HERE/tools" -p 'test_*.py' || return 1
     tj -cp "$B/test-classes:$CP" pzbutter.Dump targets > "$B/targets.tsv" || return 1
     python3 "$HERE/tools/check_arm.py" || return 1
@@ -88,6 +89,10 @@ done
 fi
 
 echo "[build] all tests and checks done at ${SECONDS}s"
+# Linux native: the case-insensitive file name shim (C-319), used with LD_PRELOAD (docs: tools/native/casefs.c); not part of the mod
+if [[ "$(uname -s)" == Linux ]] && command -v gcc >/dev/null 2>&1; then
+    mkdir -p "$B/native" && gcc -shared -fPIC -O2 -o "$B/native/casefs.so" "$HERE/tools/native/casefs.c" && echo "built $B/native/casefs.so"
+fi
 printf 'ZB-Preload: true\n' > "$B/MANIFEST.MF"
 "$JDK/bin/jar" --create --file "$B/PZButter.jar" --manifest "$B/MANIFEST.MF" -C "$B/classes" .
 for c in Dirs Log; do "$JDK/bin/jar" tf "$B/PZButter.jar" | grep -qx "pzbutter/$c.class" || { echo "PZButter.jar lacks $c (Preload needs it)" >&2; exit 1; }; done
