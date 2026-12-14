@@ -209,7 +209,7 @@ patchTable	diag	patchTable=true		diagnostic / dev	S3	bare	Sandbox/pzb-test-bare	
 gcPauseStream	diag	gcPauseStream=true		diagnostic / dev	S3	bare	Sandbox/pzb-test-bare	none	smoke	
 telemetryLevel	diag	telemetryLevel=light		diagnostic / dev	S3	bare	Sandbox/pzb-test-bare	none	smoke: telemetry.csv	
 mod:PZButter_AuthenticZ	mod			mod optimization	S3	Authentic Z - Current,PZButter_AuthenticZ	Sandbox/pzb-test-PZButter_AuthenticZ	none	glowstick ground-light scan + hotbar visibility; a glowstick on the ground may be absent: check handler calls	
-mod:PZButter_BetterGeneratorInfo	mod			mod optimization	S4	BetterGeneratorInfo,PZButter_BetterGeneratorInfo	Sandbox/pzb-test-PZButter_BetterGeneratorInfo	none	electricity check / edge rebuilds; no generator in a fresh save: likely void	
+modBetterGeneratorInfo	perf	modBetterGeneratorInfo=true	handlerCensus=true	mod optimization	S4	BetterGeneratorInfo	Sandbox/pzb-test-PZButter_BetterGeneratorInfo	none	merged into PZ Butter (was PZButter_BetterGeneratorInfo); off arm = overrides -modBetterGeneratorInfo; square check routed by the special-objects mask, fuel factor wrap; generators in the scene needed	
 mod:PZButter_ExpandedStorage	mod			mod optimization	S4	ExpandedStorage,PZButter_ExpandedStorage	Sandbox/pzb-test-PZButter_ExpandedStorage	none	per-square container capacity scan	
 mod:PZButter_HybridCombatOverhaul	mod			mod optimization	S3	HybridCombatOverhaul,PZButter_HybridCombatOverhaul	Sandbox/pzb-test-PZButter_HybridCombatOverhaul	none	projectile lists per tick	
 mod:PZButter_LivingWorld	mod			mod optimization	S6	LivingWorld,PZButter_LivingWorld	Sandbox/pzb-test-PZButter_LivingWorld	none	NPC driver zombie search; needs NPC drivers on the map	

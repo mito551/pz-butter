@@ -41,7 +41,8 @@ public final class Targets {
         VIEWPOINTVISIBLELOOT("ViewpointVisibleLoot", true, "viewpointvisibleloot", "modViewpointVisibleLoot"),
         LIVEWATER("batman_LiveWater", true, "livewater", "modLiveWater"),
         CONVENIENCELARGEGATES("Convenience_LargeGates", true, "convlargegates", "modConvenienceLargeGates"),
-        CONVENIENCEDOORLOCKS("Convenience_DoorLocks", true, "convdoorlocks", "modConvenienceDoorLocks");
+        CONVENIENCEDOORLOCKS("Convenience_DoorLocks", true, "convdoorlocks", "modConvenienceDoorLocks"),
+        BETTERGENERATORINFO("BetterGeneratorInfo", true, "bettergeneratorinfo", "modBetterGeneratorInfo");
 
         final String modId, lua, key;
         final boolean clientOnly;

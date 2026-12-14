@@ -36,9 +36,6 @@ OVERRIDES = {
         "client/AuthenticZ_HotbarVisibility.lua", "server/AuthenticZ_Glowstick.lua")},
     "PZButter_Bicycle": {"shared/Bicycle/SpawnEngine.lua": "Bicycle"},
     "PZButter_TrippingZombies": {"server/TrippingZombies/TrippingZombies.lua": "TrippingZombies"},
-    "PZButter_BetterGeneratorInfo": {r: "Better Generator Info" for r in (
-        "client/BGI.lua", "client/BGI/BGI_FuelGauge.lua", "client/BGI/BGI_Helpers.lua", "client/BGI/BGI_Options.lua",
-        "client/BGI/BGI_PowerRange.lua", "client/BGI/BGI_PreviewRange.lua")},
     "PZButter_CyesPushDoors": {r: "CyesPushDoors" for r in (
         "client/CyesPushDoors_ModOptions.lua", "shared/CyesPushDoors/Hook.lua")},
     "PZButter_DamnSpawns": {"server/DAMN_Spawns.lua": "damnlib"},
