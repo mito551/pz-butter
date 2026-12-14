@@ -292,7 +292,7 @@ final class LuaJitTest {
         LuaJitCache.reset(); LuaJitCache.keep = true; LuaJitCache.minNew = 1;
         String b2 = addClass(2002), c = addClass(2003);
         check(LuaJitCache.save(dir, "g"), "second save adds one new class");
-        check(jarClasses(dir.resolve("luajit.jar")).equals(new java.util.TreeSet<>(java.util.List.of(a, b2, c))), "the jar holds the union");
+        check(jarClasses(LuaJitCache.jarOf(dir)).equals(new java.util.TreeSet<>(java.util.List.of(a, b2, c))), "the jar holds the union");
         check(java.nio.file.Files.readAllLines(dir.resolve("luajit.list")).contains("class\t" + a), "the list names the first session's class");
     }
 
@@ -301,11 +301,11 @@ final class LuaJitTest {
         LuaJitCache.reset(); LuaJitCache.keep = true; LuaJitCache.minToSave = 1;
         addClass(2011);
         check(LuaJitCache.save(dir, "g"), "first save");
-        byte[] before = java.nio.file.Files.readAllBytes(dir.resolve("luajit.jar"));
+        byte[] before = java.nio.file.Files.readAllBytes(LuaJitCache.jarOf(dir));
         LuaJitCache.reset(); LuaJitCache.keep = true;   // minNew 20
         addClass(2012);
         check(!LuaJitCache.save(dir, "g"), "one new class is below minNew");
-        check(java.util.Arrays.equals(before, java.nio.file.Files.readAllBytes(dir.resolve("luajit.jar"))), "the jar is unchanged");
+        check(java.util.Arrays.equals(before, java.nio.file.Files.readAllBytes(LuaJitCache.jarOf(dir))), "the jar is unchanged");
     }
 
     private static void interruptedSaveKeepsOldCache() throws Exception {
@@ -315,9 +315,9 @@ final class LuaJitTest {
         check(LuaJitCache.save(dir, "g"), "first save");
         LuaJitCache.reset(); LuaJitCache.keep = true; LuaJitCache.minNew = 1;
         addClass(2022);
-        java.nio.file.Files.createDirectory(dir.resolve("luajit.jar.part"));   // the new jar cannot be written
+        java.nio.file.Files.createDirectory(dir.resolve((LuaJitCache.jarOf(dir).getFileName().toString().equals("luajit.jar") ? "luajit-2.jar" : "luajit.jar") + ".part"));   // the new jar cannot be written
         check(!LuaJitCache.save(dir, "g"), "the cut-short save reports false");
-        check(LuaJitCache.usable(dir) && jarClasses(dir.resolve("luajit.jar")).equals(java.util.Set.of(a)), "the old pair still stands");
+        check(LuaJitCache.usable(dir) && jarClasses(LuaJitCache.jarOf(dir)).equals(java.util.Set.of(a)), "the old pair still stands");
     }
 
     private static void declinedKeysSurvive() throws Exception {
@@ -347,11 +347,11 @@ final class LuaJitTest {
             keys.add(key);
         }
         check(LuaJitCache.save(dir, "abc"), "saved with 60 classes");
-        check(java.nio.file.Files.isRegularFile(dir.resolve("luajit.jar")) && java.nio.file.Files.isRegularFile(dir.resolve("luajit.list")), "both files exist");
+        check(java.nio.file.Files.isRegularFile(LuaJitCache.jarOf(dir)) && java.nio.file.Files.isRegularFile(dir.resolve("luajit.list")), "both files exist");
         check(java.nio.file.Files.readAllLines(dir.resolve("luajit.list")).get(0).equals("gen\tabc"), "line 1 names the generation");
         check(!LuaJitCache.save(dir, "abc"), "written once: the jar is frozen");
         LuaJitCache.reset();
-        try (var cl = new java.net.URLClassLoader(new java.net.URL[] {dir.resolve("luajit.jar").toUri().toURL()}, LuaJitTest.class.getClassLoader())) {
+        try (var cl = new java.net.URLClassLoader(new java.net.URL[] {LuaJitCache.jarOf(dir).toUri().toURL()}, LuaJitTest.class.getClassLoader())) {
             LuaJitCache.loader = cl;
             LuaJitCache.open(dir, "abc");
             for (String k : keys) check(LuaJitCache.lookup(k) != null, "cache hit for " + k);
@@ -362,7 +362,7 @@ final class LuaJitTest {
         LuaJitCache.keep = true;
         LuaJitCache.compiled("pzbutter/LuaJitLx", new byte[] {1});
         java.nio.file.Path small = temp("luajit-small");
-        check(!LuaJitCache.save(small, "abc") && !java.nio.file.Files.exists(small.resolve("luajit.jar")), "under 50 classes: nothing written");
+        check(!LuaJitCache.save(small, "abc") && !java.nio.file.Files.exists(LuaJitCache.jarOf(small)), "under 50 classes: nothing written");
         LuaJitCache.reset();
     }
 
@@ -390,7 +390,7 @@ final class LuaJitTest {
         check(LuaJitCache.save(dir, "gen1"), "saved");
         LuaJitCache.reset();
         LuaJitCache.open(dir, "gen2");
-        check(!java.nio.file.Files.exists(dir.resolve("luajit.jar")) && !java.nio.file.Files.exists(dir.resolve("luajit.list")), "files of another generation are deleted");
+        check(!java.nio.file.Files.exists(LuaJitCache.jarOf(dir)) && !java.nio.file.Files.exists(dir.resolve("luajit.list")), "files of another generation are deleted");
         check(LuaJitCache.lookup(key) == null, "and lookup misses");
         LuaJitCache.reset();
     }
