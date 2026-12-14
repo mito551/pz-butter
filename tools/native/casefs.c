@@ -31,6 +31,16 @@ static int logfd = -1;
 static pthread_once_t once = PTHREAD_ONCE_INIT;
 static __thread int busy;
 
+/* paths found to have no match: a program probes the same missing files again and again (the game does, by the thousand), so each is looked
+ * up once. Only the retry is skipped: the real call always runs first, so a file that appears later under its exact name is still found. */
+#define NEG_SLOTS (1u << 16)
+static unsigned long long neg[NEG_SLOTS];
+static unsigned long long hash_path(const char *s) {
+    unsigned long long h = 1469598103934665603ULL;
+    for (; *s; s++) h = (h ^ (unsigned char)*s) * 1099511628211ULL;
+    return h | 1;
+}
+
 static void init(void) {
     const char *r = getenv("PZB_CASEFS_ROOTS");
     if (!r || !*r) return;
@@ -132,6 +142,8 @@ static int fix_path(int dirfd, const char *path, char *out, size_t outn) {
         if (snprintf(abs, sizeof abs, "%s/%s", base, path) >= (int)sizeof abs) goto done;
     }
     if (!under_roots(abs)) goto done;
+    unsigned long long h = hash_path(abs);
+    if (__atomic_load_n(&neg[h & (NEG_SLOTS - 1)], __ATOMIC_RELAXED) == h) goto done;
     cur[0] = 0;
     for (const char *p = abs; *p;) {
         while (*p == '/') p++;
@@ -149,7 +161,7 @@ static int fix_path(int dirfd, const char *path, char *out, size_t outn) {
         if (real_lstat64(cur, &st) == 0) continue;
         cur[len] = 0;
         char hit[NAME_MAX + 1];
-        if (match(len ? cur : "/", comp, hit, sizeof hit) != 1) goto done;
+        if (match(len ? cur : "/", comp, hit, sizeof hit) != 1) { __atomic_store_n(&neg[h & (NEG_SLOTS - 1)], h, __ATOMIC_RELAXED); goto done; }
         snprintf(cur + len, sizeof cur - len, "/%s", hit);
     }
     if (cur[0] && strcmp(cur, abs) && strlen(cur) < outn) {
