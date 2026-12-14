@@ -29,6 +29,7 @@ BootPatches.Stage	mod:PZButter_Boot.screen
 BootPatches.Token	mod:PZButter_Boot.screen
 BootPatches.Warning	mod:PZButter_Boot.screen
 CameraPatches.Update	present,driveTrace
+CaseFs.Inside	modViewpoint
 CensusPatches.FrameStep	devCensus
 CensusPatches.PreEnd	devCensus
 CensusPatches.PreStart	devCensus
