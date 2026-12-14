@@ -134,7 +134,6 @@ local TEXT = {
 	luaBakeMaxMb = { "Size cap of the Lua compile pass (MB)", "The compile pass after the world starts stops once its classes pass this many megabytes (most used functions first). Needs the compile pass." },
 	luaJitCachedThreshold = { "Entries before a cached Lua class installs", "A Lua function whose compiled class is already cached installs it after this many entries instead of 1,000. 1 = at the first entry. Needs the compile option." },
 	gcMode = { "Garbage collector for the next launch", "stock = the launcher's own, g1 = G1 in every launcher entry that selects ZGC (also stops Viewpoint's memory-manager window), auto = G1 only at 4 logical cores or fewer. Needs the launcher-file option. Applies on the next launch." },
-	vehicleSendMs = { "Vehicle update send interval (ms)", "How often a server sends vehicle updates (150 = stock). Lower is smoother and costs bandwidth. Server only." },
 	luaTickModsCapped = { "Lua tick: mods to slow down", "Mod ids (comma separated) whose handlers luaTickHz may run less often. Needs the Lua tick rate option." },
 	luaTickModsEveryFrame = { "Lua tick: mods that always run", "Mod ids (comma separated) whose handlers always run every frame. Needs the Lua tick rate option." },
 	uiSlackBudget = { "UI slack budget", "room = the plain frame-time room, ema = the room from the average base work of the game step. Needs the UI slack option." },
