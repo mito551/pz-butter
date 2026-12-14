@@ -141,6 +141,7 @@ public final class SelfTest {
         VhGateTest.run();
         AtmGateTest.run();
         ShelfTest.run();
+        KjewTest.run();
         VpMemoTest.run();
         VpGateTest.run();
         VpKnobsTest.run();

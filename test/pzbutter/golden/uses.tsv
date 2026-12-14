@@ -175,6 +175,7 @@ GpuPatches.VboFormat	gpu
 GpuPatches.VboMap	gpu,gpuStats
 GpuPatches.VboUnmap	gpu,gpuStats
 HostPatches.Args	launch
+KjewPatches.Close	modKJEveryWall3D
 LateGlobals.BeforeLuaDir	mod:PZButter_Boot.lateGlobals
 LightingPatches.ReadParallel	lighting
 LightingPatches.VisionMemo	lighting

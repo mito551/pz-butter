@@ -41,7 +41,8 @@ public final class Targets {
         VIEWPOINTVISIBLELOOT("ViewpointVisibleLoot", true, "viewpointvisibleloot", "modViewpointVisibleLoot"),
         LIVEWATER("batman_LiveWater", true, "livewater", "modLiveWater"),
         CONVENIENCELARGEGATES("Convenience_LargeGates", true, "convlargegates", "modConvenienceLargeGates"),
-        CONVENIENCEDOORLOCKS("Convenience_DoorLocks", true, "convdoorlocks", "modConvenienceDoorLocks");
+        CONVENIENCEDOORLOCKS("Convenience_DoorLocks", true, "convdoorlocks", "modConvenienceDoorLocks"),
+        KJEVERYWALL3D("KJEveryWall3D", true, "kjeverywall3d", "modKJEveryWall3D");
 
         final String modId, lua, key;
         final boolean clientOnly;
