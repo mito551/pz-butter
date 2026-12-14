@@ -148,13 +148,18 @@ final class JvmFlags {
     }
 
     /** cp: the jar-only classpath that replaces the launcher's (the JVM takes the last -Djava.class.path). */
-    static JvmJson.Edit aotEdit(Aot next, Path cache, boolean noIndy, String cp) {
+    static JvmJson.Edit aotEdit(Aot next, Path cache, boolean noIndy, String cp) { return aotEdit(next, cache, noIndy, cp, false); }
+
+    static JvmJson.Edit aotEdit(Aot next, Path cache, boolean noIndy, String cp, boolean twoStep) {
         if (next == Aot.LOOSE) return new JvmJson.Edit("aot", List.of(), a -> false);
         List<String> add = new ArrayList<>();
         add.add("-Djava.class.path=" + cp);
-        add.add(next == Aot.RECORD ? "-XX:AOTCacheOutput=" + cache : "-XX:AOTCache=" + cache);
+        if (next == Aot.USE) add.add("-XX:AOTCache=" + cache);
+        else if (twoStep) { add.add("-XX:AOTMode=record"); add.add("-XX:AOTConfiguration=" + cache + ".config"); }
+        else add.add("-XX:AOTCacheOutput=" + cache);
         if (noIndy && next == Aot.RECORD) add.add("-XX:-AOTClassLinking");
-        if (next == Aot.RECORD) add.add("-Xlog:aot=info:file=" + cache + ".log");   // why an assembly fails (under Proton client.aot is never written; stdout of the game is empty)
+        // why an assembly fails (stdout of the game is empty under Proton). %p: two JVMs on one log name cannot rotate it on Windows
+        if (next == Aot.RECORD) add.add("-Xlog:aot=info:file=" + cache + (twoStep ? ".record" : "") + ".%p.log");
         return new JvmJson.Edit("aot", add, a -> aotFlag(a) || a.startsWith("-Djava.class.path="));
     }
 
@@ -312,7 +317,7 @@ final class JvmFlags {
             }
             Aot running = Aot.LOOSE;
             for (String a : java.lang.management.ManagementFactory.getRuntimeMXBean().getInputArguments()) {
-                if (a.startsWith("-XX:AOTCacheOutput=")) running = Aot.RECORD;
+                if (a.startsWith("-XX:AOTCacheOutput=") || a.equals("-XX:AOTMode=record")) running = Aot.RECORD;
                 else if (a.startsWith("-XX:AOTCache=") && running == Aot.LOOSE) running = Aot.USE;
             }
             Path[] inputs = aot.installed();
@@ -333,6 +338,14 @@ final class JvmFlags {
             tries = countRecord(tries, running);
             boolean fileOk = Files.isRegularFile(cache) && tries >= 0 && Files.isRegularFile(state) && Files.readString(state).startsWith(fp);
             boolean ok = cacheGood(fileOk, running, running == Aot.USE ? sharingOn() : null);
+            boolean twoStep = Settings.flag("aotTwoStep"), pending = false;
+            if (twoStep && running == Aot.RECORD) AotAssemble.armOnExit(cache.getParent());
+            else if (twoStep && !Files.isRegularFile(cache) && Files.isRegularFile(state) && Files.readString(state).startsWith(fp) && AotAssemble.pending(cache.getParent())) {
+                AotAssemble.assembleIfPending(cache.getParent());
+                pending = true;   // the next launch uses it; recording again now would throw this recording away
+            }
+            if (twoStep && java.lang.management.ManagementFactory.getGarbageCollectorMXBeans().stream().anyMatch(b -> b.getName().contains("ZGC")))
+                Log.say("aotCache: ZGC leaves the archived heap and the method profiles out of the cache; gcMode=g1 gives the full gain");
             if (fileOk && !ok) Log.say("aotCache: this launch ran without the cache (the JVM rejected it), recording again");
             ok = usableWhileTraining(ok, Settings.flag("aotTraining"), running);
             if (ok && running == Aot.USE) tries = 0;
@@ -340,7 +353,7 @@ final class JvmFlags {
             if (!ok) { try { Files.deleteIfExists(cache); } catch (java.io.IOException io) { /* mapped on Windows: the next loose launch deletes it */ } }
             if (tries >= MAX_RECORDS) { Log.say("aotCache: " + tries + " record launches gave no usable cache (no normal exit, or the JVM rejected it each time); off until a game file changes"); return undo("aot"); }
             // the woven jar's fallback cannot reach classes that AOT class linking loads before our preload
-            return aotEdit(nextAot(true, foreignAot(json), System.getProperty("pzbutter.harness") != null, running, ok), cache, Settings.flag("aotNoIndy") || woven != null, cp);
+            return aotEdit(nextAot(true, foreignAot(json), System.getProperty("pzbutter.harness") != null, running, ok || pending), cache, Settings.flag("aotNoIndy") || woven != null, cp, twoStep);
         } catch (Throwable ex) {
             Log.say("aotCache: left alone: " + ex);
             return undo("aot");

@@ -23,6 +23,8 @@ final class JvmFlagsTest {
         aotChangedFilesRerecord();
         aotClasspathNeedsJars();
         unsignedCopy();
+        cleanManifestDropsDigestsKeepsHeaders();
+        usableRebuildsV1Stamp();
         wovenWithoutAot();
         wovenNeedsModJars();
         gcWorksOnG1OnlyArrays();
@@ -137,7 +139,7 @@ final class JvmFlagsTest {
         assert JvmFlags.nextAot(false, false, false, U, true) == L;
         Path c = Path.of("/x/client.aot");
         String cp = "-Djava.class.path=projectzomboid.jar";
-        assert JvmFlags.aotEdit(R, c, true, "projectzomboid.jar").add().equals(List.of(cp, "-XX:AOTCacheOutput=" + c, "-XX:-AOTClassLinking", "-Xlog:aot=info:file=" + c + ".log"));
+        assert JvmFlags.aotEdit(R, c, true, "projectzomboid.jar").add().equals(List.of(cp, "-XX:AOTCacheOutput=" + c, "-XX:-AOTClassLinking", "-Xlog:aot=info:file=" + c + ".%p.log"));
         assert JvmFlags.aotEdit(U, c, true, "projectzomboid.jar").add().equals(List.of(cp, "-XX:AOTCache=" + c));
         assert JvmFlags.aotEdit(JvmFlags.Aot.LOOSE, c, true, "projectzomboid.jar").add().isEmpty();
         assert JvmFlags.aotEdit(U, c, true, "x.jar").playerHas().test("-Djava.class.path=mine.jar") : "a player's own classpath override keeps us out";
@@ -208,6 +210,29 @@ final class JvmFlagsTest {
             assert !Files.exists(dst.resolveSibling("game-unsigned.jar.tmp"));
             Files.writeString(src, "not a zip");
             assert !UnsignedJar.usable(src, dst, null) : "a broken jar is no copy";
+        } finally {
+            try (var w = Files.walk(d)) { w.sorted(java.util.Comparator.reverseOrder()).forEach(p -> p.toFile().delete()); }
+        }
+    }
+
+    static void cleanManifestDropsDigestsKeepsHeaders() throws Exception {
+        StringBuilder m = new StringBuilder("Manifest-Version: 1.0\r\nMain-Class: zombie.GameWindow\r\nMulti-Release: true\r\n\r\n");
+        for (int i = 0; i < 1000; i++) m.append("Name: zombie/C").append(i).append(".class\r\nSHA-256-Digest: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\r\n\r\n");
+        String out = new String(UnsignedJar.cleanManifest(m.toString().getBytes()));
+        assert out.length() < 256 && out.contains("Main-Class: zombie.GameWindow") && out.contains("Multi-Release: true") && !out.contains("Digest") : out;
+        assert new String(UnsignedJar.cleanManifest("junk".getBytes())).startsWith("Manifest-Version: 1.0") : "unparsable";
+    }
+
+    static void usableRebuildsV1Stamp() throws Exception {
+        Path d = Files.createTempDirectory("unsigv1");
+        try {
+            Path src = d.resolve("g.jar"), dst = d.resolve("game-unsigned.jar");
+            writeJar(src, "one");
+            Files.copy(src, dst);
+            Files.writeString(d.resolve("game-unsigned.jar.src"), JvmFlags.fingerprint(src));   // the old stamp form
+            assert UnsignedJar.usable(src, dst, null);
+            assert Files.readString(d.resolve("game-unsigned.jar.src")).startsWith("v2|") : "rebuilt";
+            assert jarNames(dst).equals(List.of("META-INF/MANIFEST.MF", "a/B.class")) : jarNames(dst);
         } finally {
             try (var w = Files.walk(d)) { w.sorted(java.util.Comparator.reverseOrder()).forEach(p -> p.toFile().delete()); }
         }
@@ -284,6 +309,7 @@ final class JvmFlagsTest {
         JvmPreflight.selfJar = jar;
         try {
             assert JvmPreflight.ok(List.of("-XX:AOTCacheOutput=/x/y.aot"), List.of()) : "jar only: a cache can be made";
+            assert JvmPreflight.ok(List.of("-XX:AOTMode=record", "-XX:AOTConfiguration=/x/no/such/dir/y.config"), List.of()) : "two-step record: the dry run writes its own config file " + JvmPreflight.why;
             assert !JvmPreflight.ok(List.of("-XX:AOTCacheOutput=/x/y.aot"), List.of(dir.toString())) : "a directory on the classpath: no AOT cache";
             assert JvmPreflight.ok(List.of("-Djava.class.path=" + jar, "-XX:AOTCacheOutput=/x/y.aot"), List.of(dir.toString())) : "our override replaces the launcher classpath";
         } finally { JvmPreflight.selfJar = null; Files.delete(dir.resolve("f.txt")); Files.delete(dir); Files.delete(jar); }

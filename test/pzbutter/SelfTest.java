@@ -116,6 +116,7 @@ public final class SelfTest {
         GridGateScansTest.run();
         ScriptTokensTest.run();
         JvmFlagsTest.run();
+        AotAssembleTest.run();
         ZombieMemoTest.run();
         InvokeQueueStatsTest.run();
         LuaDebugGateTest.run();

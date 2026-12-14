@@ -30,10 +30,27 @@ final class UnsignedJar {
         return String.join(File.pathSeparator, out);
     }
 
+    /** Main-section headers only: the signed jar's 3 MB of per-entry digests stall HotSpot's AOT manifest parser for about 46 s. */
+    static byte[] cleanManifest(byte[] raw) {
+        var dst = new java.util.jar.Manifest();
+        try {
+            dst.getMainAttributes().putAll(new java.util.jar.Manifest(new java.io.ByteArrayInputStream(raw)).getMainAttributes());
+        } catch (java.io.IOException e) {
+            Log.say("aotCache: the game jar's manifest does not parse, replaced: " + e);
+        }
+        dst.getMainAttributes().putIfAbsent(java.util.jar.Attributes.Name.MANIFEST_VERSION, "1.0");   // without it write() drops every header
+        var out = new java.io.ByteArrayOutputStream();
+        try { dst.write(out); } catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
+        return out.toByteArray();
+    }
+
+    /** v2: the manifest is cleaned too, so a copy made before that is rebuilt. */
+    private static String stampValue(Path src) { return "v2|" + JvmFlags.fingerprint(src); }
+
     private static Path stamp(Path copy) { return copy.resolveSibling(copy.getFileName() + ".src"); }
 
     private static boolean built(Path src, Path copy) throws java.io.IOException {
-        return Files.isRegularFile(copy) && Files.isRegularFile(stamp(copy)) && Files.readString(stamp(copy)).equals(JvmFlags.fingerprint(src));
+        return Files.isRegularFile(copy) && Files.isRegularFile(stamp(copy)) && Files.readString(stamp(copy)).equals(stampValue(src));
     }
 
     /**
@@ -55,9 +72,11 @@ final class UnsignedJar {
                 List<Path> sig = new ArrayList<>();
                 try (var s = Files.list(fs.getPath("META-INF"))) { s.filter(p -> isSignatureFile("META-INF/" + p.getFileName())).forEach(sig::add); }
                 for (Path p : sig) Files.delete(p);
+                Path mf = fs.getPath("META-INF/MANIFEST.MF");
+                if (Files.isRegularFile(mf)) Files.write(mf, cleanManifest(Files.readAllBytes(mf)));
             }
             Files.move(tmp, copy, StandardCopyOption.REPLACE_EXISTING);
-            Files.writeString(stamp(copy), JvmFlags.fingerprint(src));
+            Files.writeString(stamp(copy), stampValue(src));
             Log.say("aotCache: unsigned copy of the game jar made");
             return true;
         } catch (Throwable t) {
