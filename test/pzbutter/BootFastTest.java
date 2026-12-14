@@ -178,7 +178,7 @@ final class BootFastTest {
         Thread.sleep(300);
         for (int i = 0; i < LUA.length; i++) {
             String name = "chunk" + i + ".lua";
-            var stock = org.luaj.kahluafork.compiler.LexState.compile(new java.io.StringReader(LUA[i]).read(), new java.io.StringReader(LUA[i].isEmpty() ? "" : LUA[i].substring(1, se.krka.kahlua.vm.ChunkOrigin.NONE)), name, null);
+            var stock = org.luaj.kahluafork.compiler.LexState.compile(new java.io.StringReader(LUA[i]).read(), new java.io.StringReader(LUA[i].isEmpty() ? "" : LUA[i].substring(1)), name, null, se.krka.kahlua.vm.ChunkOrigin.NONE);
             var fast = BootFast.precompiledLoad(new java.io.StringReader(LUA[i]), name, null, null, se.krka.kahlua.vm.ChunkOrigin.NONE).prototype;
             assert dump(stock).equals(dump(fast)) : "chunk " + i;
         }

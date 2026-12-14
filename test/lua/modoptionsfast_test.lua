@@ -17,6 +17,12 @@ function getFileReader(name, create)
     local i = 0
     return { readLine = function() i = i + 1; return ini[i] end, close = function() end }
 end
+-- 42.23: vanilla's load reads the ini through GameFile.MOD_OPTIONS:lines() (a Java list) and iter(); getFileReader is the 42.22 way
+local useGameFile = true
+GameFile = { MOD_OPTIONS = {
+    lines = function() reads = reads + 1; local out = {} for i, l in ipairs(ini) do out[i] = l end return out end,
+    writer = function() return { write = function() end, close = function() end } end } }
+function iter(t) local i = 0 return function() i = i + 1; if t[i] ~= nil then return i, t[i] end end end
 luautils = { split = function(s, sep)
     local out = {}
     for piece in (s .. sep):gmatch("(.-)" .. sep:gsub("%p", "%%%0")) do out[#out + 1] = piece end
@@ -186,6 +192,13 @@ end
 local want = sequence(fresh(nil))
 local got = sequence(fresh(true))
 assert(got == want, "parity with vanilla load:\n" .. want .. "\n" .. got)
+
+-- the 42.22 way: no GameFile, the fast load reads the ini through getFileReader and gives the same result
+local keepGameFile = GameFile
+GameFile = nil
+local got2 = sequence(fresh(true))
+assert(got2 == got, "fast load through getFileReader (no GameFile):\n" .. got .. "\n" .. got2)
+GameFile = keepGameFile
 
 print = Stubs.realPrint
 print("modoptionsfast_test: ok")

@@ -42,6 +42,10 @@ local lines = nil   -- { {raw = line, t = split fields}, ... } read once per Lua
 local function readLines()
     stats.reads = stats.reads + 1
     local out = {}
+    if GameFile and GameFile.MOD_OPTIONS then   -- 42.23: vanilla reads the ini through GameFile; so do we
+        for _, line in iter(GameFile.MOD_OPTIONS:lines()) do out[#out + 1] = { raw = line, t = luautils.split(line, "|") } end
+        return out
+    end
     local file = getFileReader("ModOptions.ini", true)
     if not file then return out end
     while true do

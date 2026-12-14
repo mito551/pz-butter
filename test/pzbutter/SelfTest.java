@@ -349,7 +349,7 @@ public final class SelfTest {
             assert Settings.flag("texCompress") : "42.21 revision (the test jar) is verified";
             Settings.VERIFIED_REVISIONS = java.util.Set.of();
             assert !Settings.flag("texCompress") : "an unverified revision keeps the gate closed";
-            Settings.VERIFIED_REVISIONS = java.util.Set.of("4a0e9546ec", "3d39148846");
+            Settings.VERIFIED_REVISIONS = java.util.Set.of("4a0e9546ec", "3d39148846", "bda9fe80f6");
             assert Settings.flag("texCompress") : "42.21 and 42.22 are both verified";
         } finally {
             Settings.VERIFIED_REVISIONS = saved;
