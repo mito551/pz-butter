@@ -736,6 +736,7 @@ public final class UpdateBatch {
         private static boolean ok(zombie.characters.IsoZombie z) {
             try {
                 if (z.isFakeDead() || z.getBallisticsTarget() != null || z.isFalling() || !stateAllowed(z.getCurrentState())) return false;
+                if (LimbsCoord.owns(z)) return false;
                 if (!safeStates) {
                     boolean gl = false, gd = false;
                     var g = z.getGrappleable();

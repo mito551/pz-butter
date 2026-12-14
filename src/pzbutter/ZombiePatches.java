@@ -479,6 +479,7 @@ public final class ZombiePatches {
                 (zombie.core.skinnedmodel.animation.AnimationPlayer) self;
             if (ap.parentPlayer != null || ap.isBoneTransformsNeedFirstFrame()) return false;
             if (!(ap.getIsoGameCharacter() instanceof zombie.characters.IsoZombie z)) return false;
+            if (LimbsCoord.owns(z)) return false;
             int localPlayers = zombie.characters.IsoPlayer.numPlayers;
             boolean onScreen = true;
             if (AnimSkip.offGuard.on && localPlayers == 1) {
