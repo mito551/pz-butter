@@ -127,6 +127,7 @@ local TEXT = {
 	vblankLock = { "Start frames just before vblank", "With vsync, frames start a measured time before the screen refresh. Tested on X11 with NVIDIA." },
 	vsyncAdaptive = { "Adaptive vsync", "When a frame is late, it tears instead of waiting a full refresh." },
 	vrrCap = { "Cap just under the refresh rate on VRR panels", "with VRR, uncapped or above the panel's max caps at refresh - refresh^2/3600." },
+	luaBudgetFps = { "Frame rate target for the Lua skipping", "The frame rate the merged LuaBudget aims to keep (10 to 240). When the game thread's work per frame goes over 1000 divided by this, its rules start skipping handlers. 0 uses targetFps from LuaBudget.properties. A rule with its own fps keeps it. Applies within a second, no restart." },
 	zombieStride = { "Tripping Zombies handler every 6th update", "with luaBudget on and the Tripping Zombies fix mod loaded, that mod's per-zombie handler runs once in 6 of a zombie's own updates; a zombie with a fall, knockdown or unstick pending runs every update." },
 	glassTilesPerFrame = { "Keep glass tiles per frame", "with translucentTilesInChunkTexture, glass tiles stay per frame so characters behind them stay visible." },
 	translucentCharacterGate = { "Redraw see-through tiles near characters", "Needs the chunk-picture option for see-through tiles. A see-through tile stays drawn each frame while a player or zombie stands behind it, so what it hides stays right; every other one is drawn into the chunk picture. Walking zombies make nearby pictures redraw, which costs speed." },
@@ -213,6 +214,9 @@ local function numbersOnly(option, signed, lo)
 	})
 end
 
+-- keys the game reads again while it runs (no restart)
+local LIVE = { luaBudgetFps = true }
+
 -- The page's rows come from Java (Keys.pageRows), in page order: a section title per group, its switch, its trade-offs.
 local rows = {}
 for line in string.gmatch(PZButter.settingRows and PZButter.settingRows() or "", "[^\n]+") do
@@ -227,7 +231,7 @@ for line in string.gmatch(PZButter.settingRows and PZButter.settingRows() or "",
 		if lo then
 			local t = TEXT[key] or { key, key }
 			rows[#rows + 1] = { kind = "num", key = key, label = t[1] .. string.format(" [%d to %d]", lo, hi), lo = lo, hi = hi,
-				tip = t[2] .. " Default: " .. PZButter.settingDefaultText(key) .. ". Restart to apply." }
+				tip = t[2] .. " Default: " .. PZButter.settingDefaultText(key) .. (LIVE[key] and "" or ". Restart to apply.") }
 		end
 	elseif kind == "mode" and PZButter.settingChoices then
 		local choices = PZButter.settingChoices(key)

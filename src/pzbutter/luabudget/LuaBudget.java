@@ -32,7 +32,8 @@ public final class LuaBudget {
         final String needle;       // lower-case, '/' separated part of the Lua file path
         final int every;           // run a handler (or entity) once every N frames while over
         final String[] events;
-        final double budgetMs;
+        volatile double budgetMs;   // retarget() changes it live
+        boolean ownFps;             // a rule with its own fps keeps it
         final String modId;        // a shipped rule's mod; null for a user rule
         final long intervalMs;     // > 0: skip until this much game time has passed (no frame pressure needed)
         boolean over, off;
@@ -150,6 +151,8 @@ public final class LuaBudget {
             Properties p = new Properties();
             try (FileInputStream in = new FileInputStream(f)) { p.load(in); }
             double fps = fps(p.getProperty("targetFps", "40"), 40);
+            fileFps = fps;
+            appliedFps = -1;
             List<Rule> loaded = new ArrayList<>();
             for (String k : new TreeSet<>(p.stringPropertyNames())) {
                 if (!k.startsWith("rule.")) continue;
@@ -291,6 +294,7 @@ public final class LuaBudget {
         boolean always = parts.length > 3 && parts[3].trim().equalsIgnoreCase("always");
         double fps = parts.length > 3 && !always ? fps(parts[3], defaultFps) : defaultFps;
         Rule r = new Rule(needle, every, events, fps, null, 0);
+        r.ownFps = parts.length > 3 && !always;
         if (always) {
             for (String e : events) if (!ENTITY_EVENTS.contains(e)) throw new IllegalArgumentException("always needs entity events");
             r.always = r.over = true;
@@ -353,9 +357,23 @@ public final class LuaBudget {
         } catch (Throwable t) { guard.fail(t); }
     }
 
+    /** The file's targetFps, and the target the rules run at now (luaBudgetFps from the options page, 0 = the file's). */
+    private static double fileFps = 40, appliedFps = -1;
+
+    /** Rules without an fps of their own aim at this frame rate from now on. */
+    static void retarget(double fps) {
+        appliedFps = fps;
+        for (Rule r : rules) if (!r.ownFps && !r.always && r.intervalMs == 0) r.budgetMs = 1000.0 / fps;
+    }
+
     public static void frameEnd() {
         if (!enabled || Thread.currentThread() != mainThread || startCpu == 0) return;
         try {
+            if (frameNo % 60 == 0) {   // once a second: the options page can change the target without a restart
+                int set = Settings.num("luaBudgetFps");
+                double want = set > 0 ? fps(Integer.toString(set), fileFps) : fileFps;
+                if (want != appliedFps) { boolean changed = appliedFps >= 0; retarget(want); if (changed) Log.say("luaBudget: target " + want + " fps, from the options page"); }
+            }
             long now = System.nanoTime();
             double ms = Math.max(0, Math.min(250, (cpuNow() - startCpu) / 1e6)); // one long hitch must not pin us over
             startCpu = 0;

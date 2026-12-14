@@ -12,6 +12,7 @@ public final class LuaBudgetTest {
 
     public static void run() {
         luaBudgetParse();
+        luaBudgetRetarget();
         duplicateLuaBudgetRefused();
         duplicateLuaBudgetSeenLate();
         shippedParse();
@@ -207,6 +208,16 @@ public final class LuaBudgetTest {
             try (FileWriter w = new FileWriter(f)) { w.write(text); }
             return f;
         } catch (IOException e) { throw new RuntimeException(e); }
+    }
+
+    // luaBudgetFps: retarget moves the rules that follow targetFps, not the one with an fps of its own, nor the always rule
+    static void luaBudgetRetarget() {
+        LuaBudget.Rule a = LuaBudget.parse("a.lua|3|OnTick", 40), own = LuaBudget.parse("b.lua|3|OnTick|60", 40), al = LuaBudget.parse("c.lua|6|OnZombieUpdate|always", 40);
+        LuaBudget.rules = new java.util.ArrayList<>(java.util.List.of(a, own, al));
+        LuaBudget.retarget(100);
+        if (Math.abs(a.budgetMs - 10.0) > 1e-9) throw new AssertionError("a follows the new target: " + a.budgetMs);
+        if (Math.abs(own.budgetMs - 1000.0 / 60) > 1e-9) throw new AssertionError("own fps kept: " + own.budgetMs);
+        LuaBudget.rules = new java.util.ArrayList<>();
     }
 
     // LuaBudget's rule syntax, unchanged by the merge

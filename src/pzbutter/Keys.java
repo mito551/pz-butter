@@ -139,6 +139,7 @@ reflexCapFps FRAME TRADEOFF 0 1000 unit=present role=option
 vblankLock FRAME TRADEOFF unit=present role=option
 luaBudget LUA TRADEOFF
 zombieStride ENTITIES TRADEOFF needs=luaBudget unit=luabudget role=option
+luaBudgetFps LUA TRADEOFF 0 240 needs=luaBudget unit=luabudget role=option
 chunkDispatch MODS TRADEOFF unit=streaming role=part
 luaSkipEmpty LUA SPEEDUP unit=luaengine role=part
 luaTiming DIAG DIAG
@@ -810,6 +811,7 @@ vehicleZoneKey SERVER SPEEDUP
         r.key("reflexCapFps", NUM, "0", CLIENT, false, "reflexCapFps: with vsync, the cap (0: auto, refresh - refresh^2/3600).");
         r.key("vblankLock", FLAG, "false", CLIENT, false, "vblankLock: with vsync, frames start a measured time before vblank (X11 + NVIDIA).");
         r.key("luaBudget", FLAG, "true", CLIENT, false, "luaBudget: the merged LuaBudget mod. Its rules stay in Zomboid/LuaBudget.properties; no rules, no effect.");
+        r.key("luaBudgetFps", NUM, "0", CLIENT, false, "luaBudgetFps: the frame rate luaBudget aims to keep, 10 to 240; 0 uses targetFps from Zomboid/LuaBudget.properties. A rule with an fps of its own keeps it. Applies within a second, no restart. Higher aims higher: rules start skipping handlers sooner.")
         r.key("zombieStride", FLAG, "false", CLIENT, false, "zombieStride: with luaBudget on and the Tripping Zombies fix mod loaded, that mod's per-zombie handler runs once in 6 of a zombie's own updates; a zombie with a fall, knockdown or unstick pending runs every update.");
         r.key("chunkDispatch", FLAG, "false", CLIENT, false, "chunkDispatch: fix mods that share the square filter get their square handlers once per loaded chunk (one Lua entry per chunk, only the squares a handler wants) instead of once per square. A handler sees a square after its whole chunk has loaded.");
         r.key("luaSkipEmpty", FLAG, "true", CLIENT, false, "luaSkipEmpty: Lua functions with an empty body (function() end) are not called.");
