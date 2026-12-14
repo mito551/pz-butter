@@ -49,13 +49,14 @@ export TMPDIR="$TEST_TMP"   # python and shell tests; java ignores TMPDIR, so ea
 JOBS="$TEST_TMP/jobs"; mkdir "$JOBS"
 JOB_NAMES=() JOB_PIDS=()
 tj() { "$JDK/bin/java" -Duser.home="$TEST_TMP/$JOB/home" -Djava.io.tmpdir="$TEST_TMP/$JOB/tmp" "$@"; }   # test JVM of the running job
-job() {   # job <name> <function>: names are lowercase (BootDirPatchesTest looks up lowercased paths)
-    local n="$1" f="$2"
+job() {   # job <name> <function> [args]: names are lowercase (BootDirPatchesTest looks up lowercased paths)
+    local n="$1" f="$2"; shift 2
     mkdir -p "$TEST_TMP/$n/home" "$TEST_TMP/$n/tmp"
-    ( JOB="$n"; export TMPDIR="$TEST_TMP/$n/tmp"; SECONDS=0; rc=0; "$f" || rc=$?; echo "[build] $n: ${SECONDS}s"; exit $rc ) >"$JOBS/$n.log" 2>&1 &
+    ( JOB="$n"; export TMPDIR="$TEST_TMP/$n/tmp"; SECONDS=0; rc=0; "$f" "$@" || rc=$?; echo "[build] $n: ${SECONDS}s"; exit $rc ) >"$JOBS/$n.log" 2>&1 &
     JOB_NAMES+=("$n") JOB_PIDS+=($!)
 }
-job_selftest() { tj -ea -Dpz.game="$PZ_GAME" -cp "$B/test-classes:$CP" pzbutter.SelfTest; }
+job_selftest() { tj -ea -Dpz.game="$PZ_GAME" -cp "$B/test-classes:$CP" pzbutter.SelfTest --skip-heavy; }
+job_heavy() { tj -ea -Dpz.game="$PZ_GAME" -cp "$B/test-classes:$CP" pzbutter.SelfTest "$1"; }   # SelfTest.HEAVY: the slow classes, one JVM each
 # every hook woven by the real ZombieBuddy onto the game jar (own JVM: it rewrites loaded game classes)
 job_weavecheck() { tj -ea -Djdk.attach.allowAttachSelf=true -XX:+EnableDynamicAgentLoading -cp "$B/test-classes:$CP" pzbutter.WeaveCheck; }
 job_light() {
@@ -72,6 +73,9 @@ job_light() {
     "$HERE"/tools/test_workshop.sh
 }
 job selftest job_selftest
+mkdir -p "$TEST_TMP/list/home" "$TEST_TMP/list/tmp"; JOB=list
+HEAVY_LIST=$(tj -ea -cp "$B/test-classes:$CP" pzbutter.SelfTest --heavy); [[ -n "$HEAVY_LIST" ]] || { echo "SelfTest --heavy printed no names" >&2; exit 1; }
+for t in $HEAVY_LIST; do job "selftest-${t,,}" job_heavy "$t"; done
 job weavecheck job_weavecheck
 job light job_light
 fail=0

@@ -15,11 +15,27 @@ public final class SelfTest {
         catch (IOException e) { throw new RuntimeException(e); }
     }
 
+    /**
+     * The slowest test classes (53 of the 80 seconds of the whole run). build.sh runs everything else with --skip-heavy and each of these in its
+     * own JVM at the same time (SelfTest <Class>); without arguments this runs them all in one JVM, as before. --heavy prints the names.
+     */
+    static final String[] HEAVY = {"LuaJitTest", "WovenJarTest", "LuaVmTest", "PipeTest", "RewriteChainTest"};
+
     public static void main(String[] args) throws Exception {
         boolean ea = false;
         assert ea = true;
         if (!ea) throw new IllegalStateException("run with -ea");
-        Settings.legacyLines = true;   // Plan 39: tests written before units isolate one feature by its own line; UnitTest turns it off for itself
+        if (args.length == 1 && args[0].equals("--heavy")) { System.out.println(String.join(" ", HEAVY)); return; }
+        Settings.legacyLines = true;
+        if (args.length == 1 && !args[0].startsWith("--")) {   // one heavy class on its own
+            if (!java.util.Arrays.asList(HEAVY).contains(args[0])) throw new IllegalArgumentException("not a heavy test: " + args[0]);
+            var m = Class.forName("pzbutter." + args[0]).getDeclaredMethod("run");
+            m.setAccessible(true);
+            m.invoke(null);
+            System.out.println("[SelfTest] " + args[0] + " ok");
+            return;
+        }
+        boolean skipHeavy = args.length == 1 && args[0].equals("--skip-heavy");   // Plan 39: tests written before units isolate one feature by its own line; UnitTest turns it off for itself
         settingsDefaultsWritten();
         settingsRead();
         settingsGarbage();
@@ -82,12 +98,12 @@ public final class SelfTest {
         LuaLoadGateTest.run();
         LuaErrorThrottleTest.run();
         LuaOpCensusTest.run();
-        LuaJitTest.run();
+        if (!skipHeavy) LuaJitTest.run();
         LuaBakeTest.run();
         WriterCensusTest.run();
         SeeThroughBehindTest.run();
         MapGateTest.run();
-        WovenJarTest.run();
+        if (!skipHeavy) WovenJarTest.run();
         TrainingTest.run();
         GpuSliceTest.run();
         BootPumpWideTest.run();
@@ -105,7 +121,7 @@ public final class SelfTest {
         LuaDebugGateTest.run();
         LootTimingTest.run();
         ClassReadAheadTest.run();
-        LuaVmTest.run();
+        if (!skipHeavy) LuaVmTest.run();
         LuaZombieTest.run();
         StreamFastTest.run();
         RecalcPoolTest.run();
@@ -128,7 +144,7 @@ public final class SelfTest {
         LuaBudgetAutoTest.run();
         LuaUiTest.run();
         UiRetainTest.run();
-        PipeTest.run();
+        if (!skipHeavy) PipeTest.run();
         PlayerLosTest.run();
         SkinPreTest.run();
         FrameBatchTest.run();
@@ -152,7 +168,7 @@ public final class SelfTest {
         VpModelCacheTest.run();
         SepBatchTest.run();
         PostBatchTest.run();
-        RewriteChainTest.run();
+        if (!skipHeavy) RewriteChainTest.run();
         CallbackPurityTest.run();
         ActionBatchTest.run();
         SoundTest.run();
