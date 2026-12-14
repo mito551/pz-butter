@@ -8,7 +8,7 @@ do
         local n, line = 0, r:readLine()
         while line do n = n + #line; line = r:readLine() end
         r:close()
-        if n ~= 7881 then
+        if n ~= 8385 then
             print("[WKT_Perf] WARNING: WKT_InventoryMark.lua of Whose Key Is This? changed since WKT_Perf was built; regenerate WKT_Perf with tools/build_wkt.py")
         end
     end
@@ -57,8 +57,9 @@ local function refresh()
     if now < nextRefresh then return end
     nextRefresh = now + 1000
 
-    marked = {}
-    markedNames = {}
+    -- 초마다 새 테이블을 만들던 자리입니다. 비워서 다시 씁니다.
+    for key in pairs(marked) do marked[key] = nil end
+    for key in pairs(markedNames) do markedNames[key] = nil end
     colourCache = {}
     anyMarked = false
 
@@ -228,22 +229,37 @@ end
 if WKT.claimPatch("ISInventoryPane.render") then
 local origPaneRender = ISInventoryPane.render
 
+--[[
+    글자 색을 바꿔 그리는 함수. 한 번만 만들어 두고 계속 씁니다.
+
+    render 안에 두고 있었습니다. 그러면 인벤토리를 열어 두고 추적 중인
+    열쇠가 하나라도 있는 동안 프레임마다 클로저가 새로 만들어졌다
+    버려집니다. 인벤토리는 켜 두고 다니는 창이라 그 시간이 깁니다.
+
+    원래 함수는 클로저로 품는 대신 그릴 때 요소에 얹어 두고 꺼내 씁니다.
+    다른 모드가 그려 주던 것을 가로챘을 수도 있어서, 클래스 것을 미리
+    붙들지 않고 그때그때 self 에서 읽습니다.
+]]
+local function markedDrawText(element, text, x, y, r, g, b, a, font)
+    local colour = colourFor(text)
+    if colour then r, g, b = colour.r, colour.g, colour.b end
+    return element.WKT_drawText(element, text, x, y, r, g, b, a, font)
+end
+
 function ISInventoryPane:render()
     refresh()
     if not anyMarked then
         return origPaneRender(self)
     end
 
-    local origDrawText = self.drawText
-    self.drawText = function(element, text, x, y, r, g, b, a, font)
-        local colour = colourFor(text)
-        if colour then r, g, b = colour.r, colour.g, colour.b end
-        return origDrawText(element, text, x, y, r, g, b, a, font)
-    end
+    -- 인스턴스에는 없는 것이 보통이라, 여기서 읽으면 클래스 것이 잡힙니다.
+    self.WKT_drawText = self.drawText
+    self.drawText = markedDrawText
 
     local ok, err = pcall(origPaneRender, self)
 
     self.drawText = nil  -- back to the class method
+    self.WKT_drawText = nil
     if not ok then error(err) end
 end
 

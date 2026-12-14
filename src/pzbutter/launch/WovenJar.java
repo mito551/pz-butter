@@ -217,6 +217,16 @@ public final class WovenJar {
         return out;
     }
 
+    /**
+     * C-309: true when the saved jar holds classes that came from, or are patched by, mod jars (its manifest lists them). Those classes
+     * call into the mod jar (viewpoint.Hooks into viewpoint.Compat), so the jars must be on the launcher class path whatever
+     * wovenJarMods says; without them launch 2 dies at the menu with NoClassDefFoundError.
+     */
+    static boolean needsModJars(Path jarFile) {
+        try { return !read(jarFile.resolveSibling(listName(jarFile.getFileName().toString()))).modJars().isEmpty(); }
+        catch (Throwable t) { return false; }
+    }
+
     /** The saved jar when the launcher may put it on the class path, else null. */
     static Path usableJar(Path dir) {
         if (stillMatches(dir.resolve("failed"))) return null;
@@ -711,7 +721,7 @@ public final class WovenJar {
         if (mode != Mode.DUMP && mode != Mode.SERVE) return;
         try {
             Instrumentation inst = ZbAccess.instrumentation();
-            boolean modsChanged = Settings.flag("wovenJarMods") && jar != null && ModJars.record(jar.getParent());   // Plan 38c M2
+            boolean modsChanged = jar != null && (Settings.flag("wovenJarMods") || needsModJars(jar)) && ModJars.record(jar.getParent());   // Plan 38c M2
             if (mode == Mode.DUMP) {
                 dump(inst);
                 JvmJson.init();   // the launcher edit again: it can now put the jar on the class path
@@ -740,14 +750,17 @@ public final class WovenJar {
             }
         };
         var batch = new ArrayList<Class<?>>();
+        var missing = new ArrayList<String>();
         for (String n : names) {
             try {
                 Class<?> c = Class.forName(n.replace('/', '.'), false, ClassLoader.getSystemClassLoader());
                 if (inst.isModifiableClass(c)) batch.add(c);
             } catch (Throwable t) {
-                Log.say("wovenJar: " + n + " not saved: " + t);
+                missing.add(n);
             }
         }
+        if (!missing.isEmpty())   // C-309: one line, not one per class (mod classes the system loader cannot see)
+            Log.say("wovenJar: " + missing.size() + " classes not saved, the system class loader cannot load them: " + String.join(", ", missing.subList(0, Math.min(5, missing.size()))) + (missing.size() > 5 ? ", ..." : ""));
         inst.addTransformer(last, true);
         try {
             try { inst.retransformClasses(batch.toArray(Class<?>[]::new)); }   // C-294: one JVM call (each walks every loaded class)

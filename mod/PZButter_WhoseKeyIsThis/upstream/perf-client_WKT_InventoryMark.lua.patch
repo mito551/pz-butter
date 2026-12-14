@@ -11,7 +11,7 @@
 +        local n, line = 0, r:readLine()
 +        while line do n = n + #line; line = r:readLine() end
 +        r:close()
-+        if n ~= 7881 then
++        if n ~= 8385 then
 +            print("[WKT_Perf] WARNING: WKT_InventoryMark.lua of Whose Key Is This? changed since WKT_Perf was built; regenerate WKT_Perf with tools/build_wkt.py")
 +        end
 +    end
@@ -28,15 +28,15 @@
  local anyMarked = false
  local nextRefresh = 0
  
-@@ -42,6 +59,7 @@
- 
-     marked = {}
-     markedNames = {}
+@@ -43,6 +60,7 @@
+     -- 초마다 새 테이블을 만들던 자리입니다. 비워서 다시 씁니다.
+     for key in pairs(marked) do marked[key] = nil end
+     for key in pairs(markedNames) do markedNames[key] = nil end
 +    colourCache = {}
      anyMarked = false
  
      if not WKT.isEnabled() then return end
-@@ -124,11 +142,27 @@
+@@ -125,11 +143,27 @@
  
  --- The star itself. Drawn after whatever the button normally draws.
  local function drawStar(button)
@@ -69,7 +69,7 @@
  
      starTex = starTex or getTexture("media/ui/FavoriteStar.png")
      if starTex == nil then return end
-@@ -173,11 +207,21 @@
+@@ -174,11 +208,21 @@
  
  local function colourFor(text)
      if type(text) ~= "string" then return nil end

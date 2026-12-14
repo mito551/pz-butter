@@ -265,7 +265,7 @@ final class JvmFlags {
             out = out.replaceFirst(java.util.regex.Pattern.quote(woven.toString()), java.util.regex.Matcher.quoteReplacement(woven + sep + jitJar));
             added.add(jitJar);
         }
-        if (Settings.flag("wovenJarMods")) {
+        if (Settings.flag("wovenJarMods") || WovenJar.needsModJars(woven)) {   // C-309: a jar with mod classes in it needs the mod jars
             List<Path> mods = ModJars.forLauncher(woven.getParent());
             out = ModJars.appendTo(out, mods, sep);
             added.addAll(mods);

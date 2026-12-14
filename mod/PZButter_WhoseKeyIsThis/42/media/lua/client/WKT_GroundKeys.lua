@@ -8,7 +8,7 @@ do
         local n, line = 0, r:readLine()
         while line do n = n + #line; line = r:readLine() end
         r:close()
-        if n ~= 14745 then
+        if n ~= 19322 then
             print("[WKT_Perf] WARNING: WKT_GroundKeys.lua of Whose Key Is This? changed since WKT_Perf was built; regenerate WKT_Perf with tools/build_wkt.py")
         end
     end
@@ -52,13 +52,18 @@ local Ground = WKT.Ground
 -- keyed by player number, since split screen has a viewport each
 Ground.entries = {}
 
--- sweep in progress, per player
+-- 플레이어마다 한 바퀴를 담아 두는 그릇. 버리지 않고 비워서 다시 씁니다.
 local sweeps = {}
+-- 그 그릇이 지금 도는 중인지. 비어 있으면 쉬는 중입니다.
+local active = {}
 -- when the last sweep for a player began
 local started = {}
--- 빈손으로 끝난 마지막 한 바퀴를 어디서 돌았는지. 여기서 움직이지 않는
--- 동안은 느리게 돕니다.
+-- 마지막 한 바퀴를 어디서 돌았는지. 여기서 움직이지 않는 동안은 아예
+-- 돌지 않습니다.
 local idle = {}
+-- 목록이 빈 플레이어에게 돌려줄 테이블. 부를 때마다 새로 만들면 매 프레임
+-- 쓰레기가 하나씩 생깁니다. 읽기만 하는 자리라 하나를 같이 씁니다.
+local NOTHING = {}
 -- 직전에 불린 시각. 프레임이 얼마나 걸리는지를 여기서 알아냅니다.
 local lastTick = {}
 -- how far each label has faded in, per item
@@ -104,8 +109,38 @@ local FRAME_MS_MAX = 100
 -- 제자리에 선 채로 직전 한 바퀴가 아무것도 못 찾았을 때의 주기, 그리고
 -- "제자리"로 치는 거리. 서 있는 동안 바닥에 새 열쇠가 생기는 경우는
 -- 멀티에서 남이 떨구는 것 정도이고, 그때 글자가 최대 이만큼 늦게 뜹니다.
-local IDLE_PERIOD_MS = 2000
-local IDLE_MOVE = 1
+--[[
+    다음 한 바퀴를 돌기 전에 이만큼은 움직여야 합니다. 모드 옵션에서
+    정하고, 기본값은 네 칸입니다.
+
+    한 칸이었는데 네 칸으로 올렸습니다. 시간만으로 끊으면 걸어가는 동안
+    초당 두 바퀴를 꼬박 도는데, 그 사이 움직인 거리는 한두 칸이라 직전
+    바퀴와 결과가 거의 같습니다. 같은 답을 다시 구하는 셈입니다.
+
+    놓치는 것은 없습니다. 한 바퀴는 언제나 원 전체를 보고, 네 칸을 움직이면
+    원도 네 칸 따라옵니다. 반경 20에서 열쇠는 20칸 밖에서 처음 들어오므로,
+    네 칸 늦게 알아도 아직 16칸 거리입니다.
+
+    본체의 건물/차량 탐색도 같은 기본값(4칸)을 쓰지만 그쪽은 고정입니다.
+    자물쇠를 찾는 반경이 10칸이라, 그보다 크게 두면 사이에 낀 문을
+    놓칩니다.
+
+    그리고 시간 관문(SWEEP_PERIOD_MS)은 그대로 둡니다. 거리만으로 끊으면
+    차를 탔을 때 거꾸로 더 자주 돕니다 - 초당 스무 칸씩 움직이니까요.
+    둘을 같이 걸어야 걷든 달리든 차를 타든 위아래가 다 막힙니다.
+]]
+local DEFAULT_SWEEP_MOVE = 4
+
+local function sweepMove()
+    local tiles = tonumber(WKT.mopt("GroundScanMove", DEFAULT_SWEEP_MOVE))
+    if tiles == nil or tiles < 1 then return DEFAULT_SWEEP_MOVE end
+    return tiles
+end
+
+-- 탐색 반경 기본값. 비용은 반경의 제곱에 비례합니다 - 30이면 한 바퀴가
+-- 2,800칸, 20이면 1,250칸입니다. 성능 제보가 이어져 30에서 내렸습니다.
+-- 슬라이더는 그대로라 원하는 사람은 다시 올릴 수 있습니다.
+local DEFAULT_RADIUS = 20
 
 -- A label fades in over this long, and fades out over the last few tiles of
 -- the search range. Between them a key never pops in or out - which matters
@@ -118,7 +153,25 @@ local EDGE_TILES = 6
 --- What the last sweep found for this player. Never nil, so callers can
 --- just count it.
 function Ground.get(playerNum)
-    return Ground.entries[playerNum] or {}
+    return Ground.entries[playerNum] or NOTHING
+end
+
+--[[
+    "지금 바로 한 바퀴 돌아라."
+
+    쉬는 자리를 지웁니다. 다음 프레임에 시간 관문(0.5초)만 지나면 바로
+    돕니다.
+
+    서 있는 동안 아예 돌지 않게 해 두었더니, 제자리에서 열쇠를 떨궜을 때
+    네 칸을 걸어야 글자가 떴습니다. 바닥이 바뀌는 순간을 아는 쪽에서
+    알려 주면 될 일이라, 아래에서 아이템이 오갈 때 이걸 부릅니다.
+]]
+function Ground.invalidate(playerNum)
+    if playerNum ~= nil then
+        idle[playerNum] = nil
+        return
+    end
+    for num in pairs(idle) do idle[num] = nil end
 end
 
 local function makeEntry(worldObj, item, dist)
@@ -139,28 +192,55 @@ local function alreadyListed(list, item)
     return false
 end
 
---- Starts a sweep, remembering where the character stood when it began.
+--[[
+    줄 순서표. 반경마다 하나만 만들어 두고 계속 씁니다.
+
+    바퀴마다 새로 만들고 있었습니다. 반경 30이면 61칸짜리 테이블을 초당 두
+    개씩 만들어 버리는 셈이고, 내용은 매번 똑같습니다. 반경은 설정에서나
+    바뀌는 값이라 한 번 만들어 두면 됩니다.
+]]
+local columnOrder = {}
+
+local function columnsFor(radius)
+    local cached = columnOrder[radius]
+    if cached ~= nil then return cached end
+
+    -- 자기가 선 줄부터, 그다음은 좌우로 번갈아 바깥으로. 가까운 바닥이
+    -- 첫 조각에 읽힙니다.
+    local columns = { 0 }
+    for d = 1, radius do
+        columns[#columns + 1] = d
+        columns[#columns + 1] = -d
+    end
+
+    columnOrder[radius] = columns
+    return columns
+end
+
+--- 한 바퀴를 담아 두는 그릇. 플레이어마다 하나씩 두고 다시 씁니다.
 local function beginSweep(playerNum, playerObj, radius)
     local wx, wy = playerObj:getX(), playerObj:getY()
 
-    -- column order: the character's own column first, then outwards on
-    -- alternate sides, so the nearest ground is read in the first slice
-    local columns = { 0 }
-    for d = 1, radius do
-        table.insert(columns, d)
-        table.insert(columns, -d)
+    local sweep = sweeps[playerNum]
+    if sweep == nil then
+        sweep = { found = {} }
+        sweeps[playerNum] = sweep
+    else
+        -- 찾은 것 목록은 비워서 다시 씁니다. 새 테이블을 만들지 않습니다.
+        local found = sweep.found
+        for i = #found, 1, -1 do found[i] = nil end
     end
 
-    return {
-        wx = wx, wy = wy,
-        px = math.floor(wx), py = math.floor(wy), pz = math.floor(playerObj:getZ()),
-        radius = radius, limit = radius * radius,
-        columns = columns, next = 1,
-        -- 한 바퀴에 볼 칸 수. 원의 넓이입니다. 한 프레임 몫을 정할 때
-        -- 분자로 씁니다.
-        total = math.max(1, math.floor(math.pi * radius * radius)),
-        found = {},
-    }
+    sweep.wx, sweep.wy = wx, wy
+    sweep.px, sweep.py = math.floor(wx), math.floor(wy)
+    sweep.pz = math.floor(playerObj:getZ())
+    sweep.radius, sweep.limit = radius, radius * radius
+    sweep.columns, sweep.next, sweep.y = columnsFor(radius), 1, nil
+    -- 한 바퀴에 볼 칸 수. 원의 넓이입니다. 한 프레임 몫을 정할 때
+    -- 분자로 씁니다.
+    sweep.total = math.max(1, math.floor(math.pi * radius * radius))
+
+    return sweep
 end
 
 --- Reads one column of the circle. Everything the engine is asked here can
@@ -266,6 +346,41 @@ local function sweepColumn(sweep, cell, playerNum, published, budget)
 
     sweep.y = nil
     return seen, true
+end
+
+--[[
+    한 조각을 봅니다. pcall 에 건네려고 바깥에 꺼내 두었습니다.
+
+    안에서 pcall(function() ... end) 로 감싸고 있었는데, 그러면 프레임마다
+    클로저가 하나씩 새로 만들어졌다 버려집니다. 540프레임이면 초당 540개
+    입니다. "아무것도 안 하는데 메모리를 먹는다"는 제보가 이런 것들입니다.
+]]
+local function runSlice(sweep, cell, playerNum, published, budget)
+    local seen = 0
+    while sweep.next <= #sweep.columns and seen < budget do
+        local got, finished =
+            sweepColumn(sweep, cell, playerNum, published, budget - seen)
+        seen = seen + got
+        -- 줄을 다 못 봤으면 여기서 멈춥니다. 어디까지 봤는지는 줄 쪽이
+        -- 적어 두었으니 다음 프레임이 이어 받습니다.
+        if not finished then break end
+        sweep.next = sweep.next + 1
+    end
+end
+
+--- 거리 비교. table.sort 에 넘길 때마다 새로 만들지 않으려고 꺼내 뒀습니다.
+local function byDistance(a, b)
+    return a.dist < b.dist
+end
+
+--- 쉬는 상태로 되돌립니다. 테이블은 버리지 않고 비워서 다시 씁니다.
+local function clearEntries(playerNum)
+    local list = Ground.entries[playerNum]
+    if list == nil then
+        Ground.entries[playerNum] = {}
+    else
+        for i = #list, 1, -1 do list[i] = nil end
+    end
 end
 
 --- Advances the search. Called every frame.
@@ -548,7 +663,7 @@ function Ground.draw(ui, playerNum, ox, oy, w, h, tilePx, fontHeight)
     local playerObj = getSpecificPlayer(playerNum)
     if playerObj == nil then return end
 
-    local range = math.max(1, WKT.mopt("GroundKeyRadius", 30))
+    local range = math.max(1, WKT.mopt("GroundKeyRadius", DEFAULT_RADIUS))
     local px, py = playerObj:getX(), playerObj:getY()
     local now = getTimestampMs()
 
@@ -584,4 +699,55 @@ function Ground.draw(ui, playerNum, ox, oy, w, h, tilePx, fontHeight)
             end
         end
     end
+end
+
+---------------------------------------------------------------------------
+-- 바닥이 바뀌는 순간
+--
+-- 아이템이 바닥으로 내려가거나 바닥에서 올라오는 길은 결국 이 한 곳으로
+-- 모입니다. 맥락 메뉴로 버리든, 끌어다 놓든, 주워 담든 마찬가지입니다.
+-- 바닐라가 그릇의 종류를 "floor" 라고 적어 두기 때문에 그것만 보면 됩니다.
+--
+-- 여기서 알려 주므로, 제자리에 서서 열쇠를 떨궈도 글자가 바로 뜹니다.
+---------------------------------------------------------------------------
+
+if WKT.claimPatch("ISInventoryTransferAction.perform") then
+local origPerform = ISInventoryTransferAction.perform
+
+function ISInventoryTransferAction:perform()
+    -- 옮기는 일이 먼저입니다. 끝난 뒤에 알려야 새 자리가 읽힙니다.
+    local result = origPerform(self)
+
+    pcall(function()
+        local src = self.srcContainer and self.srcContainer:getType()
+        local dst = self.destContainer and self.destContainer:getType()
+
+        --[[
+            옮긴 것이 열쇠일 때만 한 바퀴를 겁니다. 망치를 버렸다고 돌아
+            봐야 바닥 글자에 바뀔 것이 없습니다.
+
+            가방을 통째로 내려놓는 경우는 걸리지 않는데, 그래도 됩니다.
+            바닥에 놓인 것은 가방이지 열쇠가 아니라서 어차피 글자가 뜨지
+            않습니다.
+        ]]
+        --[[
+            내가 버린 열쇠는 글자를 띄우지 않습니다. 알고 버린 것이니까요.
+            그 판단은 "이미 챙김" 표식이 하고, 그 표식은 지우지 않습니다.
+
+            그래도 한 바퀴는 겁니다. 내가 버린 것 말고 그 자리에 있던 다른
+            열쇠가 보일 수 있고, 주운 쪽이라면 목록에서 빠져야 합니다.
+        ]]
+        if (src == "floor" or dst == "floor")
+            and WKT.isKeyItem(self.item) then
+            Ground.invalidate()
+        end
+
+        -- 바닥이 아니어도 가방 사정은 바뀌었습니다. 상자에서 열쇠를 꺼내는
+        -- 일이 여기를 지나가므로, 신원 확인 스캔도 깨워 둡니다.
+        WKT.pokeDiscovery()
+    end)
+
+    return result
+end
+
 end
