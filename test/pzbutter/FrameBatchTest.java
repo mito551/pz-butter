@@ -37,6 +37,17 @@ final class FrameBatchTest {
             AtomicIntegerArray again = new AtomicIntegerArray(6);
             FrameBatch.run(6, i -> again.incrementAndGet(i));
             for (int i = 0; i < 6; i++) assert again.get(i) == 1 : "plain batch after an ordered one";
+
+            int[] ended = {0};
+            var hold = new java.util.concurrent.CountDownLatch(1);
+            var left = FrameBatch.startPipe(2, i -> { try { hold.await(); } catch (InterruptedException e) { throw new AssertionError(e); } });
+            left.behind(() -> { ended[0]++; left.finish(); });
+            assert FrameBatch.startPipe(4, i -> {}) == null && ended[0] == 0 : "a flight still running keeps the pool, and nobody waits for it";
+            hold.countDown();
+            Thread.sleep(200);                                             // both tasks end
+            var next = FrameBatch.startPipe(4, i -> {});
+            assert next != null && ended[0] == 1 : "a finished flight left behind is ended by the next batch: ended " + ended[0];
+            next.finish();
         } finally {
             FrameBatch.stopForTest();
             LuaGate.resetForTest();

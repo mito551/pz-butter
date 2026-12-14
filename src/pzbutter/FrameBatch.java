@@ -221,7 +221,18 @@ public final class FrameBatch {
 
     static int width() { Thread[] p = pool; return p == null ? 1 : p.length + 1; }
 
+    private static volatile Pipe behind;
+
+    /** Frees the pool from a finished flight left behind (animBatchAsync holds one from post-update to post-update). Never waits. */
+    private static void reclaim() {
+        Pipe p = behind;
+        if (p == null || p.owner != Thread.currentThread() || !p.b.done()) return;
+        behind = null;
+        p.end.run();
+    }
+
     public static void run(int n, IntConsumer task) {
+        reclaim();
         Thread[] p = pool;
         if (n < 2 || p == null || !busy.compareAndSet(false, true)) { inline(n, task); return; }
         Throwable first;
@@ -242,7 +253,16 @@ public final class FrameBatch {
     /** A running ordered batch: await(k) returns once task k ended; finish() waits for the rest and frees the pool. */
     static final class Pipe {
         private final Batch b;
+        private Runnable end;
+        private Thread owner;
         private Pipe(Batch b) { this.b = b; }
+
+        /** This flight runs behind its caller: the next batch this thread asks for ends it with {@code end}, once every task is done. */
+        void behind(Runnable end) {
+            this.end = end;
+            owner = Thread.currentThread();
+            FrameBatch.behind = this;
+        }
 
         void await(int k) {
             if (b.doneFlags.get(k) == 0) LuaGate.awaitYielding(() -> b.doneFlags.get(k) != 0);
@@ -254,6 +274,7 @@ public final class FrameBatch {
 
         void finish() {
             Throwable first;
+            if (FrameBatch.behind == this) FrameBatch.behind = null;
             try {
                 if (!b.done()) LuaGate.awaitYielding(b::done);
                 cur = null;
@@ -266,6 +287,7 @@ public final class FrameBatch {
 
     /** Starts n tasks on the workers in queue order and returns at once; null when the pool is not free (the caller runs the batch the old way). */
     static Pipe startPipe(int n, IntConsumer task) {
+        reclaim();
         Thread[] p = pool;
         if (n < 1 || p == null || !busy.compareAndSet(false, true)) return null;
         Batch b = shared;
@@ -291,6 +313,7 @@ public final class FrameBatch {
     }
 
     static void stopForTest() throws InterruptedException {
+        behind = null;
         Thread[] p = pool;
         pool = null;
         guard.on = false;
