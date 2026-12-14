@@ -18,6 +18,7 @@ final class JvmJsonTest {
         jsonStockHeapReplaced();
         gcModeG1BeatsTheViewpointSwap();
         oldShenandoahEntryMovesToG1();
+        viewpointsOwnShenandoahMovesToG1();
         jsonCollectorForViewpoint();
         jsonUnchangedNoWrite();
         jsonAtomicBackupOnce();
@@ -105,6 +106,16 @@ final class JvmJsonTest {
         String out = JvmJson.apply(shen, List.of(JvmJson.collectorEdit(true)));
         assert !out.contains("Shenandoah") && !out.contains("\"-XX:+UseZGC\"") && count(out, "\"-XX:+UseG1GC\"") == 2 : out;
         assert JvmJson.apply(out, List.of(JvmJson.collectorEdit(false))).contains("\"-XX:+UseZGC\"") : "undo brings ZGC back";
+    }
+
+    /** Viewpoint wrote Shenandoah itself (its own click-swap, no marker of ours): the next launch moves it to G1, and undo gives it back. */
+    static void viewpointsOwnShenandoahMovesToG1() {
+        String vp = STOCK.replace("-XX:+UseZGC", "-XX:+UseShenandoahGC");
+        String out = JvmJson.apply(vp, List.of(JvmJson.collectorEdit(true)));
+        assert !out.contains("Shenandoah") && !out.contains("\"-XX:+UseZGC\"") && count(out, "\"-XX:+UseG1GC\"") == 2 : out;
+        assert JvmJson.apply(out, List.of(JvmJson.collectorEdit(true))).equals(out) : "idempotent";
+        assert JvmJson.apply(vp, List.of(JvmJson.collectorEdit(false))).equals(vp) : "no Viewpoint: its Shenandoah stays";
+        assert JvmJson.apply(out, List.of(JvmJson.collectorEdit(false))).contains("UseShenandoahGC") : "undo gives Viewpoint's entry back";
     }
 
     /** gcMode=g1 beats Viewpoint's Shenandoah swap: from a launcher file that already holds Shenandoah, the next launch ends on G1 alone. */

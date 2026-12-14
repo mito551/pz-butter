@@ -217,7 +217,7 @@ final class LugliCoord {
     }
 
     static JvmJson.Edit edit() {
-        boolean coord = coordOn(), rev = "42.22".equals(Preload.gameRevision());
+        boolean coord = coordOn(), rev = "42.22".equals(Preload.gameVersion());   // gameRevision() is a git hash
         boolean fl = coord && rev && installed().contains("fl");
         String choice = bootChoice();
         boolean screen = Settings.flag("bootScreens");

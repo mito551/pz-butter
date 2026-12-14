@@ -329,8 +329,10 @@ final class JvmJson {
      * user plays on G1 without trouble; Viewpoint only asks "not ZGC". Without Viewpoint, undone (an older Shenandoah entry of ours too).
      */
     static Edit collectorEdit(boolean viewpoint) {
+        // Viewpoint's own click-swap may have written Shenandoah before we ever ran (no marker of ours): that entry goes to G1 too
         return new Edit("collector", viewpoint ? List.of("-XX:+UseG1GC") : List.of(), a -> false,
-            "-XX:+UseZGC"::equals, a -> a.equals("-XX:+UseZGC") || a.contains("ZGenerational"));
+            a -> a.equals("-XX:+UseZGC") || a.equals("-XX:+UseShenandoahGC"),
+            a -> a.equals("-XX:+UseZGC") || a.equals("-XX:+UseShenandoahGC") || a.contains("ZGenerational"));
     }
 
     private static final List<java.util.function.Supplier<Edit>> EDITS = new java.util.concurrent.CopyOnWriteArrayList<>();
