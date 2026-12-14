@@ -98,6 +98,8 @@ public final class CacheDir {
             Path kf = d.resolve("build.key");
             String have = Files.isRegularFile(kf) ? Files.readString(kf) : null;
             if (!key.equals(have)) {
+                // C-321: which part of the key changed (game revision or jar hash, 12 characters each) and where the jar came from
+                Log.say("cache " + sub + " emptied: build key " + brief(have) + " -> " + brief(key) + (have == null ? " (first use)" : "") + ", jar " + jarPath());
                 try (Stream<Path> s = Files.list(d)) {
                     for (Path p : (Iterable<Path>) s::iterator) deleteTree(p);
                 }
@@ -113,6 +115,17 @@ public final class CacheDir {
     private static void deleteTree(Path p) throws IOException {
         if (Files.isDirectory(p)) try (Stream<Path> s = Files.list(p)) { for (Path c : (Iterable<Path>) s::iterator) deleteTree(c); }
         Files.deleteIfExists(p);
+    }
+
+    private static String brief(String k) {
+        if (k == null) return "none";
+        int i = k.indexOf(':');
+        return i < 0 ? k : k.substring(0, i) + ":" + k.substring(i + 1, Math.min(k.length(), i + 13));
+    }
+
+    private static String jarPath() {
+        try { return String.valueOf(CacheDir.class.getProtectionDomain().getCodeSource().getLocation()); }
+        catch (Throwable t) { return "unknown"; }
     }
 
     private static synchronized String key() {
