@@ -3,7 +3,7 @@ package pzbutter;
 import java.lang.reflect.Method;
 import java.util.Arrays;
 
-/** C-312 / V-044: the installed Reveals.close (not woven) against KjewPatches.close, median of 15 runs after 30 warm-ups. */
+/** C-312 / V-044: the installed Reveals.close (not woven) against KjewPatches.close, median of 15 runs after 3000 warm-ups. */
 final class KjewCloseBench {
     public static void main(String[] args) throws Throwable {
         Method close = null;
@@ -26,7 +26,7 @@ final class KjewCloseBench {
     interface Call { Object go() throws Throwable; }
 
     static double median(Call c) throws Throwable {
-        for (int i = 0; i < 30; i++) c.go();
+        for (int i = 0; i < 3000; i++) c.go();
         double[] t = new double[15];
         for (int i = 0; i < t.length; i++) {
             long t0 = System.nanoTime();

@@ -60,7 +60,7 @@ public final class KjewPatches {
     }
 
     /** The target's entry: null runs the original, a boolean[] is our result (the original is skipped), a Check runs both. */
-    static Object enter(boolean[] grid, int r) {
+    public static Object enter(boolean[] grid, int r) {
         try {
             if (!GATE.on || grid == null || grid.length != CELLS || r < 0 || r > MAX_R) return null;
             long n = calls.getAndIncrement();
@@ -74,7 +74,7 @@ public final class KjewPatches {
     }
 
     /** The target's exit: ret is the original's result (null when it was skipped), f what enter returned. */
-    static boolean[] exit(boolean[] ret, Object f) {
+    public static boolean[] exit(boolean[] ret, Object f) {
         try {
             if (f instanceof boolean[] ours) return ours;
             if (!(f instanceof Check c) || ret == null) return ret;
