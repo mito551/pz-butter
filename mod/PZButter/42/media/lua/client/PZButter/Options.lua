@@ -51,7 +51,6 @@ local TEXT = {
 	jvmJson = { "Let PZ Butter edit the launcher file", "Writes Java start options into ProjectZomboid64.json for the next start. If that file has no memory limit of its own, it sets one of half your RAM. Unticking removes only the entries PZ Butter added, at once." },
 	lightSwitchCheckMs = { "Light switch power check interval", "A light switch reuses its power answer for this many milliseconds (0 = stock; 250 is a quarter second at any frame rate), so a power change shows that late." },
 	lightingBudget = { "Light updates per frame (map pieces)", "A lighting change refreshes the light info of at most this many map chunks a frame (oldest change first), and the rest follow on later frames instead of all in one frame; 0 = stock, all at once. 8 is the value to try." },
-	lightingFps = { "Lighting update rate", "How many times a second the lighting updates (0 = leave the game's value). It changes how smooth the lighting is, not the frame time." },
 	lightingNewChunkBudget = { "New map pieces lit per pass", "A lighting pass lights at most this many never-lit map chunks (nearest the centre first); the others wait for the next pass. A big backlog (a load or a teleport) turns the limit off until all are lit. 0 = stock, all at once." },
 	logDedupe = { "Drop repeated log lines", "A line printed again within 3 seconds is dropped and counted, and one summary line is printed every 3 seconds. Changes the log." },
 	logoSkip = { "Skip the start logos", "The studio logos and the credits screen at game start are skipped." },

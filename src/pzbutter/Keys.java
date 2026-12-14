@@ -233,7 +233,6 @@ audioLimiterStereoFold SOUND SPEEDUP unit=sound role=part
 occlusionSkipLightingOnly RENDER SPEEDUP unit=lighting role=part
 lightInfoOncePerFrame RENDER SPEEDUP unit=lighting role=part
 lightSwitchCheckMs RENDER TRADEOFF 0 2000 stock=0 unit=lighting role=option
-lightingFps RENDER TRADEOFF 0 120 stock=0 unit=lighting role=option
 gridStackInterval RENDER TRADEOFF 0 600 stock=0 unit=cutaway role=option
 roofHideDebounceFrames RENDER TRADEOFF 0 600 stock=0 unit=cutaway role=option
 roofHideSpatial RENDER SPEEDUP needs=roofHideDebounceFrames unit=cutaway role=part
@@ -899,7 +898,6 @@ vehicleZoneKey SERVER SPEEDUP
         r.key("occlusionSkipLightingOnly", FLAG, "false", CLIENT, false, "occlusionSkipLightingOnly: the wall occlusion grid is rebuilt only when something other than light changed, so light updates cost less.");
         r.key("lightInfoOncePerFrame", FLAG, "false", CLIENT, false, "lightInfoOncePerFrame: a clean square's light is read once per lighting update instead of on every query, so the light lookups cost less.");
         r.key("lightSwitchCheckMs", NUM, "0", CLIENT, false, "lightSwitchCheckMs: a light switch reuses its power answer for this many milliseconds of real time (0 = stock; 250 = a quarter second at any frame rate), so a power change shows that late.");
-        r.key("lightingFps", NUM, "0", CLIENT, false, "lightingFps: the lighting thread's rate, 1 to 120 (0 = leave the game's value); it changes lighting smoothness, not main-frame time.");
         r.key("gridStackInterval", NUM, "0", CLIENT, false, "gridStackInterval: the buildings-in-front scans run every this many frames while you stay put and are not aiming or climbing (0 = stock; 8), so a hide may show a few frames late.");
         r.key("roofHideDebounceFrames", NUM, "0", CLIENT, false, "roofHideDebounceFrames: a carport roof's hide or show must hold this many frames before it changes (0 = stock; 8), so it doesn't flicker.");
         r.key("roofHideSpatial", FLAG, "false", CLIENT, false, "roofHideSpatial: with roofHideDebounceFrames, a carport roof changes as soon as you have moved 0.6 tiles past the point where it last agreed, so only jitter at a doorway waits for the frames.");

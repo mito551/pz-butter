@@ -90,7 +90,6 @@ A held unit of an add-on mod (VehicleHandling `vh`, PhysicsProps `vpp`, WindSway
 | `gpu` | `true` | unit switch for GPU submission. false: every part of this unit acts as in the unmodded game. |
 | `visibility` | `true` | unit switch for Visibility & occlusion. false: every part of this unit acts as in the unmodded game. |
 | `lightSwitchCheckMs` | `0` | a light switch reuses its power answer for this many milliseconds of real time (0 = stock; 250 = a quarter second at any frame rate), so a power change shows that late. |
-| `lightingFps` | `0` | the lighting thread's rate, 1 to 120 (0 = leave the game's value); it changes lighting smoothness, not main-frame time. |
 | `gridStackInterval` | `0` | the buildings-in-front scans run every this many frames while you stay put and are not aiming or climbing (0 = stock; 8), so a hide may show a few frames late. |
 | `roofHideDebounceFrames` | `0` | a carport roof's hide or show must hold this many frames before it changes (0 = stock; 8), so it doesn't flicker. |
 | `cutawayRadius` | `0` | cutaway wall checks only reach chunks this close to you (0 = stock; 6); only far zoomed-out views change. |
@@ -416,7 +415,6 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `occlusionSkipLightingOnly` | speedup | `false` | its unit | the wall occlusion grid is rebuilt only when something other than light changed, so light updates cost less. |
 | `lightInfoOncePerFrame` | speedup | `false` | its unit | a clean square's light is read once per lighting update instead of on every query, so the light lookups cost less. |
 | `lightSwitchCheckMs` | tradeoff | `0` | line | a light switch reuses its power answer for this many milliseconds of real time (0 = stock; 250 = a quarter second at any frame rate), so a power change shows that late. |
-| `lightingFps` | tradeoff | `0` | line | the lighting thread's rate, 1 to 120 (0 = leave the game's value); it changes lighting smoothness, not main-frame time. |
 | `gridStackInterval` | tradeoff | `0` | line | the buildings-in-front scans run every this many frames while you stay put and are not aiming or climbing (0 = stock; 8), so a hide may show a few frames late. |
 | `roofHideDebounceFrames` | tradeoff | `0` | line | a carport roof's hide or show must hold this many frames before it changes (0 = stock; 8), so it doesn't flicker. |
 | `roofHideSpatial` | speedup | `false` | its unit | with roofHideDebounceFrames, a carport roof changes as soon as you have moved 0.6 tiles past the point where it last agreed, so only jitter at a doorway waits for the frames. |

@@ -20,7 +20,7 @@ PZButter = {
     -- Keys.pageRows as Java sends it (Plan 38 T7): a section title, the group switch, then the group's trade-offs
     settingRows = function() return table.concat({
         "flag\tenabled\tTOP", "title\tFRAME\tFrame delivery and pacing", "flag\tframeFeatures\tFRAME", "mode\tpresentPacing\tFRAME",
-        "mode\tvrr\tFRAME", "title\tRENDER\tRendering", "flag\trenderFeatures\tRENDER", "num\tlightingFps\tRENDER",
+        "mode\tvrr\tFRAME", "title\tRENDER\tRendering", "flag\trenderFeatures\tRENDER", "num\tlightSwitchCheckMs\tRENDER",
         "flag\ttreesInChunkTexture\tRENDER", "title\tSOUND\tSound", "flag\tsoundFeatures\tSOUND", "flag\taudioLimiter\tSOUND",
         "num\taudioLimiterCeilingDb\tSOUND", "title\tMODS\tOther mods", "flag\tmodsFeatures\tMODS", "mode\tmodCompat\tMODS" }, "\n") end,
     setting = function() return false end,
@@ -75,9 +75,9 @@ end
 assert(find(ticks, "enabled").tip:find("Default: on.", 1, true), "enabled defaults on")
 assert(find(ticks, "treesInChunkTexture").tip:find("Default: off.", 1, true), "treesInChunkTexture defaults off")
 assert(find(ticks, "devScene") == nil and find(nums, "devPopulation") == nil, "dev keys are not on the page")
-assert(find(nums, "lightingFps").label:find(" [0 to 100]", 1, true), "range in the name")
+assert(find(nums, "lightSwitchCheckMs").label:find(" [0 to 100]", 1, true), "range in the name")
 assert(find(nums, "audioLimiterCeilingDb").label:find(" [-12 to 0]", 1, true), "negative range in the name")
-assert(not find(nums, "lightingFps").tip:find("Range", 1, true), "range is not in the tooltip")
+assert(not find(nums, "lightSwitchCheckMs").tip:find("Range", 1, true), "range is not in the tooltip")
 
 -- a dropdown lists Java's choices and starts on the stored one
 local mod = find(combos, "modCompat")
@@ -92,7 +92,7 @@ local function box(text)
     function b:setOnlyNumbers() self.only = true end
     return b
 end
-local plain, signed = find(nums, "lightingFps"), find(nums, "audioLimiterCeilingDb")
+local plain, signed = find(nums, "lightSwitchCheckMs"), find(nums, "audioLimiterCeilingDb")
 local b1, b2 = box("a1-2b"), box("-1x2-")
 plain.element = b1
 signed.element = b2
@@ -106,7 +106,7 @@ assert(b2.text == "53", "inner minus dropped: " .. b2.text)
 
 -- Apply writes through Java and shows what Java kept (clamped)
 plain:onChangeApply("250")
-assert(stored.lightingFps == 100 and b1.text == "100", "clamped to the range: " .. tostring(b1.text))
+assert(stored.lightSwitchCheckMs == 100 and b1.text == "100", "clamped to the range: " .. tostring(b1.text))
 signed:onChangeApply("-40")
 assert(stored.audioLimiterCeilingDb == -12 and b2.text == "-12", "clamped below: " .. tostring(b2.text))
 print("options_text_test: ok")

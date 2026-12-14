@@ -16,7 +16,6 @@ public final class WorldPatches {
     static final Guard occlusionGuard = new Guard("occlusionSkipLightingOnly");
     static final Guard infoGuard = new Guard("lightInfoOncePerFrame");
     static final Guard switchGuard = new Guard("lightSwitchCheckMs");
-    static final Guard fpsGuard = new Guard("lightingFps");
     static final Guard gridGuard = new Guard("gridStackInterval");
     static final Guard roofGuard = new Guard("roofHideDebounceFrames");
     static final Guard cutawayGuard = new Guard("cutawayVisit");
@@ -59,12 +58,6 @@ public final class WorldPatches {
         if (!switchGuard.on || !FrameClock.on) return;
         try { LightChecks.switchStore(sw, FrameClock.frameStartNs / 1_000_000L, answer); }
         catch (Throwable t) { switchGuard.fail(t); }
-    }
-
-    /** IngameState.enter exit: applies lightingFps once. */
-    @Guarded(value = "fpsGuard", check = true)
-    public static void onIngameEnter() {
-        LightChecks.applyLightingFps();
     }
 
     @Patch(className = "zombie.iso.fboRenderChunk.FBORenderCell", methodName = "hasAnyDirtyChunkTextures")
@@ -283,13 +276,6 @@ public final class WorldPatches {
         public static void exit(@Patch.Argument(0) int p, @Patch.Argument(1) IsoChunk chunk, @Patch.Local("s") Object s) {
             if (s == null) onChunkPrepared(p, chunk);
         }
-    }
-
-    @Patch(className = "zombie.gameStates.IngameState", methodName = "enter")
-    @Uses({"lighting"})
-    public static class IngameEnter {
-        @Patch.OnExit
-        public static void exit() { onIngameEnter(); }
     }
 
     /** IsoChunkLevel.updateRainSplashes entry: true when the rewrite ran (stock skipped); false runs stock. */

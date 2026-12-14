@@ -90,7 +90,7 @@ If Butter Smooth Frames patches your mod and you don't want it to, or - god forb
 
 **Do I need anything besides ZombieBuddy?** No. Butter Smooth Frames is a Java preload mod that ZombieBuddy loads. On the first start ZombieBuddy asks you to approve it; approve it and trust the author, since ZombieBuddy registers a preload only for a signed, trusted author.
 
-**What does it change in the game?** It patches game methods in memory; no game files are modified. Most features return the same result with less work. The ones that change what you see or hear (for example `audioLimiter`, `lightingFps`, `cutawayRadius`) say so in [SETTINGS.md](SETTINGS.md).
+**What does it change in the game?** It patches game methods in memory; no game files are modified. Most features return the same result with less work. The ones that change what you see or hear (for example `audioLimiter`, `cutawayRadius`) say so in [SETTINGS.md](SETTINGS.md).
 
 **How do I turn one feature off?** Set its key to `false` in `~/Zomboid/PZButter.properties` (read once at start), or use Options > Mods. `enabled=false` turns everything off and the game runs stock.
 

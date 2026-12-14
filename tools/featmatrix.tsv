@@ -59,7 +59,6 @@ audioLimiter	ux	audioLimiter=true		user-facing change	S6	bare	Sandbox/pzb-test-b
 occlusionSkipLightingOnly	perf	occlusionSkipLightingOnly=true		lighting, weather, rain, fog, puddles	S8	bare	Sandbox/pzb-test-bare	occlusionSkipLightingOnly		lighting
 lightInfoOncePerFrame	perf	lightInfoOncePerFrame=true		lighting, weather, rain, fog, puddles	S8,S3	bare	Sandbox/pzb-test-bare	lightInfoOncePerFrame		lighting
 lightSwitchCheckMs	perf	lightSwitchCheckMs=15		lighting, weather, rain, fog, puddles	S4	bare	Sandbox/pzb-test-bare	lightSwitchCheckMs	S4 has light switches in view; Plan 5a check (Task 4a)	lighting
-lightingFps	ux	lightingFps=30		user-facing change	S8	bare	Sandbox/pzb-test-bare	none	changes lighting smoothness; subjective gap	lighting
 gridStackInterval	perf	gridStackInterval=8		chunk textures, bakes, cutaway, trees	S4	bare	Sandbox/pzb-test-bare	gridStackInterval		cutaway
 roofHideDebounceFrames	perf	roofHideDebounceFrames=8		chunk textures, bakes, cutaway, trees	S4	bare	Sandbox/pzb-test-bare	none		cutaway
 cutawayInvalidateChanged	perf	cutawayInvalidateChanged=true		chunk textures, bakes, cutaway, trees	S4,S5	bare	Sandbox/pzb-test-bare	cutawayInvalidateChanged		cutaway

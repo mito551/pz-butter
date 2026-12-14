@@ -14,8 +14,8 @@ import zombie.iso.fboRenderChunk.FBORenderChunk;
 import zombie.iso.fboRenderChunk.FBORenderLevels;
 
 /**
- * Plan 5a lighting checks (Task 1): occlusionSkipLightingOnly, lightInfoOncePerFrame, lightSwitchCheckMs and
- * lightingFps. The pure cores are tested in WorldTest; the holders in WorldPatches call them.
+ * Plan 5a lighting checks (Task 1): occlusionSkipLightingOnly, lightInfoOncePerFrame and
+ * lightSwitchCheckMs. The pure cores are tested in WorldTest; the holders in WorldPatches call them.
  */
 final class LightChecks {
     private LightChecks() {}
@@ -24,7 +24,7 @@ final class LightChecks {
     static final long NON_LIGHT = ~FBORenderChunk.DIRTY_LIGHTING;
 
     static final class Cfg {
-        static final int SWITCH_MS = Settings.num("lightSwitchCheckMs"), LIGHTING_FPS = Settings.num("lightingFps");
+        static final int SWITCH_MS = Settings.num("lightSwitchCheckMs");
     }
 
     // private game members, read through handles (null when a member is missing: stock runs)
@@ -35,7 +35,6 @@ final class LightChecks {
         WorldPatches.occlusionGuard.arm();
         WorldPatches.infoGuard.arm();
         WorldPatches.switchGuard.on = Settings.enabled && Settings.num("lightSwitchCheckMs") > 0;
-        WorldPatches.fpsGuard.on = Settings.enabled && Settings.num("lightingFps") > 0;
         LightQueue.init();
         LightRead.guard.arm();
         LightRead.check = Settings.flag("devLightingReadCheck");
@@ -183,13 +182,4 @@ final class LightChecks {
     }
 
     static synchronized void resetForTest() { switches.clear(); }
-
-    /** Whether lightingFps is applied at this world start: only a rate above 0 (0 leaves the game's value). */
-    static boolean applyFps(int n) { return n > 0; }
-
-    /** IngameState.enter exit: sets the lighting thread's rate on every world start (the game clamps it to 1..120). */
-    static void applyLightingFps() {
-        if (!applyFps(Cfg.LIGHTING_FPS)) return;
-        PerformanceSettings.instance.setLightingFPS(Cfg.LIGHTING_FPS);
-    }
 }

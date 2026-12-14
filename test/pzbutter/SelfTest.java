@@ -401,14 +401,14 @@ public final class SelfTest {
 
     // the page's number write: digits are clamped to Keys.RANGE and stored; anything else keeps the old value and the file
     static void setValueFromUiNumber() {
-        File f = write("enabled=true\nlightingFps=30\n");
+        File f = write("enabled=true\nsoundTickHz=30\n");
         Settings.load(f);
-        assert "30".equals(Settings.uiValue("lightingFps"));
-        assert "120".equals(Settings.setValueFromUi("lightingFps", "9999999999999999999999")) : "past long, above the range";
-        assert "120".equals(Settings.raw("lightingFps")) && read(f).contains("lightingFps=120");
-        assert "0".equals(Settings.setValueFromUi("lightingFps", " -5 ")) : "below the range, trimmed";
+        assert "30".equals(Settings.uiValue("soundTickHz"));
+        assert "240".equals(Settings.setValueFromUi("soundTickHz", "9999999999999999999999")) : "past long, above the range";
+        assert "240".equals(Settings.raw("soundTickHz")) && read(f).contains("soundTickHz=240");
+        assert "0".equals(Settings.setValueFromUi("soundTickHz", " -5 ")) : "below the range, trimmed";
         String before = read(f);
-        assert "0".equals(Settings.setValueFromUi("lightingFps", "abc")) && before.equals(read(f)) : "garbage keeps the old value";
+        assert "0".equals(Settings.setValueFromUi("soundTickHz", "abc")) && before.equals(read(f)) : "garbage keeps the old value";
         assert "-12".equals(Settings.setValueFromUi("audioLimiterCeilingDb", "-40")) : "a range below zero";
         assert Settings.uiValue("uiTiming") == null : "a boolean key is not a number or mode key";
     }

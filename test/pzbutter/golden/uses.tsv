@@ -491,7 +491,6 @@ WorldPatches.CutawayVisit	cutaway
 WorldPatches.DirtyChunks	lighting,bakes
 WorldPatches.DoorNpe	doorToggleNpeGuard
 WorldPatches.HiddenLevels	cutaway
-WorldPatches.IngameEnter	lighting
 WorldPatches.LightInfoStamp	lighting
 WorldPatches.OccluderReplay	cutaway
 WorldPatches.PointsOfInterest	cutaway
