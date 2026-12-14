@@ -547,7 +547,10 @@ public final class WovenJar {
      * Adds compiled-Lua classes (internal name to bytes) to the jar and names them in the list. The list is deleted first and written last, so a
      * cut-short rewrite leaves a jar without a list, which the next launch discards (a normal start).
      */
-    static void addLuaClasses(Path jarFile, Path listFile, Map<String, byte[]> add) throws Exception {
+    static void addLuaClasses(Path jarFile, Path listFile, Map<String, byte[]> add) throws Exception { addLuaClasses(jarFile, listFile, add, false); }
+
+    /** dropOld: the compiled classes already in the jar come from another generation of the compiler; they go, only add stays. */
+    static void addLuaClasses(Path jarFile, Path listFile, Map<String, byte[]> add, boolean dropOld) throws Exception {
         Map<String, byte[]> all = new TreeMap<>();
         try (var jf = new JarFile(jarFile.toFile(), false)) {
             for (var en = jf.entries(); en.hasMoreElements();) {
@@ -558,6 +561,7 @@ public final class WovenJar {
         }
         List<String> old = Files.readAllLines(listFile, StandardCharsets.UTF_8);
         Set<String> lua = luaClasses(listFile);
+        if (dropOld) { all.keySet().removeAll(lua); lua.clear(); }
         lua.addAll(add.keySet());
         all.putAll(add);
         Files.delete(listFile);

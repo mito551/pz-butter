@@ -57,6 +57,12 @@ final class WovenJarTest {
         var m = WovenJar.read(list);
         check(m.classes().equals(Set.of("zombie/A")), "only the game class is served: " + m.classes());
         check(WovenJar.stale(m) == null, "still fresh");
+        WovenJar.addLuaClasses(jar, list, Map.of("pzbutter/LuaJitLcccc", new byte[] {7}), true);
+        check(WovenJar.luaClasses(list).equals(Set.of("pzbutter/LuaJitLcccc")), "dropOld: only the new compiler generation's class stays");
+        try (var z = new java.util.jar.JarFile(jar.toFile())) {
+            check(z.getEntry("pzbutter/LuaJitLaaaa.class") == null && z.getEntry("pzbutter/LuaJitLcccc.class") != null && z.getEntry("zombie/A.class") != null, "the game class stays, the old Lua classes are gone");
+        }
+        WovenJar.addLuaClasses(jar, list, Map.of("pzbutter/LuaJitLaaaa", new byte[] {5}, "pzbutter/LuaJitLbbbb", new byte[] {6}));
         try (var z = new java.util.jar.JarFile(jar.toFile())) {
             check(z.getEntry("zombie/A.class") != null && z.getEntry("pzbutter/LuaJitLaaaa.class") != null && z.getEntry("pzbutter/LuaJitLbbbb.class") != null, "all three entries");
         }
