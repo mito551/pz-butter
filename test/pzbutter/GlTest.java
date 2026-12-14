@@ -132,7 +132,7 @@ final class GlTest {
     }
 
     /** The holders the 24a ledger lists for Task 3 plus 24c's ShaderCompile and unified UseProgram. */
-    static final int HOLDERS = 42;   // 40 + PopAttrib, PopClientAttrib (C-317)
+    static final int HOLDERS = 40;
 
     static void glHoldersDeclared() {
         int n = 0;

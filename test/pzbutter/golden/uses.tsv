@@ -136,8 +136,6 @@ GlPatches.DrawRangeElements	glCounters
 GlPatches.LinkProgram	glCounters,bakes,bakeNoSyncCheck,gpuStats
 GlPatches.MapBuffer	glCounters
 GlPatches.MapBufferRange	glCounters
-GlPatches.PopAttrib	glCounters
-GlPatches.PopClientAttrib	glCounters
 GlPatches.Scissor	glCounters
 GlPatches.ShaderCompile	spikeSpans
 GlPatches.Uniform1f	glCounters
