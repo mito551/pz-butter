@@ -35,9 +35,8 @@ final class EdgeTest {
     /** One leaf (wall, window or door) on one facing of one square. */
     private interface Facing { boolean test(IsoGridSquare sq, GridSquareEdgeFacingDirection dir); }
 
-    private static final Facing WALL = (sq, dir) ->
-        sq.hasProperty(dir == GridSquareEdgeFacingDirection.NORTH_SOUTH ? IsoFlagType.collideN : IsoFlagType.collideW)
-            && !sq.isWindow(dir);
+    // stock's own leaf: 42.22 read it as "collide flag and not isWindow(dir)", 42.23 as "collide flag and not isWindowFrame(dir)" (C-320), so call it
+    private static final Facing WALL = (sq, dir) -> sq.isWall(dir);
 
     // the object list is read through GridObjects: PZArrayList (backing array) on the early builds, a plain List on later ones
     private static final Facing WINDOW = (sq, dir) -> {

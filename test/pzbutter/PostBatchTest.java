@@ -112,7 +112,7 @@ final class PostBatchTest {
                 prevHazard = e instanceof InvokeInstruction i && i.name().equalsString("hazard");
             }
         }
-        assert cellWrites >= 1 && cellWrites == guarded : "every write of the cell's lightUpdateCount in DoCollide follows a hazard call: " + cellWrites + " " + guarded;
+        assert cellWrites == guarded : "(42.23 has none: the field is gone) every write of the cell's lightUpdateCount in DoCollide follows a hazard call: " + cellWrites + " " + guarded;
         assert PostRewrites.move(out, cl) == null : "not twice";
         assert PostRewrites.move(FastTest.bytes("zombie/characters/IsoZombie.class"), cl) == null : "only IsoMovingObject";
     }

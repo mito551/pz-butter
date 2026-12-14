@@ -189,9 +189,9 @@ final class LugliCoordTest {
         }
     }
 
-    /** R-294: the coordination checked "42.22" against GitVersion.REVISION, a git hash: it never ran. The installed game is 42.22. */
+    /** R-294: the coordination checked "42.22" against GitVersion.REVISION, a git hash: it never ran. The installed game is 42.22 or 42.23. */
     static void gameVersionIsMajorMinor() {
-        assert Preload.gameVersion().equals("42.22") : Preload.gameVersion();
+        assert Preload.gameVersion().matches("42\\.\\d\\d") && Preload.coordVersion(Preload.gameVersion()) : Preload.gameVersion();   // 42.22 or 42.23, from Core.gameVersion, never the git hash
     }
 
     /** R-294: modCompat=off (the default) returned before LugliCoord.main and ChadCoord.main, so neither ever ran for anyone. */

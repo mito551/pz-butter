@@ -216,6 +216,9 @@ final class Preload {
      * The game's version as "major.minor" (42.22), from zombie/core/Core.class's static gameVersion = new GameVersion(major, minor, ...),
      * read as bytes so the class is never loaded. "" on failure (not cached). REVISION above is a git hash, not this.
      */
+    /** The game versions Chad's and Lugli's part tables were checked against (C-320: 42.23 joins 42.22; the tables are about the mods, the version is their proxy). */
+    static boolean coordVersion(String v) { return "42.22".equals(v) || "42.23".equals(v); }
+
     static String gameVersion() {
         String v = version;
         if (v != null) return v;

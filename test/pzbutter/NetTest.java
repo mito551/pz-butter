@@ -21,7 +21,8 @@ public final class NetTest {
         Field f = zombie.core.random.RandAbstract.class.getDeclaredField("rand");
         f.setAccessible(true);
         f.set(zombie.core.random.RandStandard.INSTANCE, new java.util.Random());
-        zombie.core.random.RandAbstract.class.getMethod("init").invoke(zombie.core.random.RandStandard.INSTANCE);
+        try { zombie.core.random.RandAbstract.class.getMethod("init").invoke(zombie.core.random.RandStandard.INSTANCE); }   // 42.22 only: 42.23 builds the Random in the constructor
+        catch (NoSuchMethodException none) { }
     }
 
     public static void run() throws Exception {

@@ -91,7 +91,7 @@ final class LugliCoord {
             installedMemo = inst;
             if (inst.isEmpty()) { Log.say(Log.PREFIX + "lugliCoord: no Lugli mod detected"); return; }
             String rev = Preload.gameVersion();
-            if (!"42.22".equals(rev)) { Log.say(Log.PREFIX + "lugliCoord: game version " + rev + " is not 42.22, skipping"); return; }
+            if (!Preload.coordVersion(rev)) { Log.say(Log.PREFIX + "lugliCoord: game version " + rev + " is not 42.22 or 42.23, skipping"); return; }
             Map<String, Side> override = overrides();
             Map<String, String> writes = premainWrites(inst, LugliCoord::ourKeyOn, override);
             for (Map.Entry<String, String> e : writes.entrySet()) System.setProperty(e.getKey(), e.getValue());
@@ -110,7 +110,7 @@ final class LugliCoord {
             Set<String> inst = enabled();
             if (inst.isEmpty()) { Log.say(Log.PREFIX + "lugliCoord: no Lugli mod loaded"); return; }
             String rev = Preload.gameVersion();
-            if (!"42.22".equals(rev)) { Log.say(Log.PREFIX + "lugliCoord: game version " + rev + " is not 42.22, skipping"); return; }
+            if (!Preload.coordVersion(rev)) { Log.say(Log.PREFIX + "lugliCoord: game version " + rev + " is not 42.22 or 42.23, skipping"); return; }
             Map<String, Side> override = overrides();
             Set<String> off = mainForces(inst, LugliCoord::ourKeyOn, LugliCoord::partOn, override);
             if (bootChoice().equals("off")) off.add(BootScreen.COMPAT); // both off: our screen yields too
@@ -217,7 +217,7 @@ final class LugliCoord {
     }
 
     static JvmJson.Edit edit() {
-        boolean coord = coordOn(), rev = "42.22".equals(Preload.gameVersion());   // gameRevision() is a git hash
+        boolean coord = coordOn(), rev = Preload.coordVersion(Preload.gameVersion());   // gameRevision() is a git hash
         boolean fl = coord && rev && installed().contains("fl");
         String choice = bootChoice();
         boolean screen = Settings.flag("bootScreens");
