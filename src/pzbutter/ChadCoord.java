@@ -97,11 +97,22 @@ final class ChadCoord {
         if (presentForTest != null) return presentForTest;
         try {
             if ("on".equalsIgnoreCase(System.getProperty("chad.agent.conflict"))) return false;
+            if (engineInactive(System::getProperty)) return false;
             for (String a : ManagementFactory.getRuntimeMXBean().getInputArguments())
                 if (a.startsWith("-javaagent:") && a.contains("chadboot/ChadBoot.jar")) return true;
         } catch (Throwable ignored) {
         }
         return false;
+    }
+
+    /**
+     * C-318: the -javaagent argument is there but Chad's engine did not start (native Linux, 2026-12-14: boot.properties pointed at a
+     * Wine path, so the payload was "missing"). The agent then leaves chad.advisor.inactive=true and none of the properties a running engine
+     * sets (chad.agents.owner, ...). Without a running engine nothing of ours may stand aside for it. Only the observed negative signal
+     * counts: a Chad version that renames it behaves as before.
+     */
+    static boolean engineInactive(java.util.function.UnaryOperator<String> prop) {
+        return "true".equalsIgnoreCase(prop.apply("chad.advisor.inactive"));
     }
 
     /** Chad's part runs this launch: Chad present, not switched off by property, no off file. */

@@ -20,7 +20,22 @@ final class ChadCoordTest {
         partOverrideBeatsAll();
         jsonUndoWhenAbsent();
         noWholeFeatureForcedByUnionRows();
+        inactiveEngineIsNotPresent();
         System.out.println("[test] ChadCoordTest ok");
+    }
+
+    /** C-318: Chad's agent on the command line but its engine refused to start: ChadCoord must not call Chad present. */
+    static void inactiveEngineIsNotPresent() {
+        assert ChadCoord.engineInactive(k -> k.equals("chad.advisor.inactive") ? "true" : null) : "the refused-start mark";
+        assert !ChadCoord.engineInactive(k -> null) : "no mark: unchanged behaviour";
+        assert !ChadCoord.engineInactive(k -> k.equals("chad.advisor.inactive") ? "false" : "x") : "explicitly active";
+        String was = System.getProperty("chad.advisor.inactive");
+        try {
+            System.setProperty("chad.advisor.inactive", "true");
+            assert !ChadCoord.present() : "inactive engine is not present";
+        } finally {
+            if (was == null) System.clearProperty("chad.advisor.inactive"); else System.setProperty("chad.advisor.inactive", was);
+        }
     }
 
     static ChadCoord.Row row(String part) {
