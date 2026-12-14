@@ -11,7 +11,7 @@
 +        local n, line = 0, r:readLine()
 +        while line do n = n + #line; line = r:readLine() end
 +        r:close()
-+        if n ~= 14745 then
++        if n ~= 19322 then
 +            print("[WKT_Perf] WARNING: WKT_GroundKeys.lua of Whose Key Is This? changed since WKT_Perf was built; regenerate WKT_Perf with tools/build_wkt.py")
 +        end
 +    end
@@ -20,8 +20,8 @@
  --[[
      Whose Key Is This?  /  이 열쇠는 어디꺼야?
      Keys lying on the ground.
-@@ -252,21 +268,179 @@
-     return seen, true
+@@ -367,21 +383,179 @@
+     end
  end
  
 ---- Advances the search. Called every frame; does a slice of a sweep, or
@@ -191,6 +191,15 @@
 -    -- 쉬는 동안의 시각은 지웁니다. 남겨 두면 다시 켰을 때 그 사이의
 -    -- 공백을 프레임 하나로 읽습니다.
 -    if not WKT.showing(WKT.SHOW_GROUND) then
+-        clearEntries(playerNum)
+-        active[playerNum] = nil
+-        lastTick[playerNum] = nil
+-        return
+-    end
+-    if not playerObj or playerObj:isDead() then
+-        clearEntries(playerNum)
+-        active[playerNum] = nil
+-        lastTick[playerNum] = nil
 +    local jar = jarOn()
 +    -- the render buffer is drained every frame, so it never holds stale objects
 +    local drained = nil
@@ -200,20 +209,12 @@
 +    end
 +
 +    if not WKT.showing(WKT.SHOW_GROUND) or not playerObj or playerObj:isDead() then
-         Ground.entries[playerNum] = {}
--        sweeps[playerNum] = nil
--        lastTick[playerNum] = nil
--        return
--    end
--    if not playerObj or playerObj:isDead() then
--        Ground.entries[playerNum] = {}
--        sweeps[playerNum] = nil
--        lastTick[playerNum] = nil
++        Ground.entries[playerNum] = {}
 +        perf[playerNum] = nil
          return
      end
  
-@@ -274,111 +448,89 @@
+@@ -389,119 +563,89 @@
      if cell == nil then return end
  
      local now = getTimestampMs()
@@ -231,37 +232,28 @@
 -
 -    local sweep = sweeps[playerNum]
 -
--    if sweep == nil then
+-    if not active[playerNum] then
 -        --[[
--            제자리에 선 채로 직전 한 바퀴가 빈손이었다면 천천히 돕니다.
+-            관문이 둘입니다. 둘 다 통과해야 한 바퀴를 돕니다.
 -
--            초당 두 바퀴가 필요한 이유는 걸어가다 열쇠를 만났을 때 바로
--            떠야 하기 때문인데, 서 있는 동안에는 만날 일이 없습니다. 한 칸만
--            움직여도 곧바로 원래 속도로 돌아옵니다.
+-            하나, 지난 바퀴를 돈 자리에서 네 칸은 움직였어야 합니다. 서
+-            있으면 영영 돌지 않습니다 - 새 세이브에 들어가 5분을 가만히
+-            있었는데도 뭔가 하고 있더라는 제보가 있었고, 맞는 말입니다.
+-            서 있는 동안 바닥이 바뀔 일이 없습니다.
+-
+-            둘, 지난 바퀴를 시작한 지 0.5초는 지났어야 합니다. 차를 탔을
+-            때를 막는 관문입니다.
+-
+-            서 있는 채로 옆에 열쇠가 새로 생기는 경우(멀티에서 남이
+-            떨구거나)는 움직여야 보입니다. 가만히 서서 계속 도는 쪽보다
+-            낫다는 판단입니다.
 -        ]]
--        local wait = SWEEP_PERIOD_MS
 -        local rest = idle[playerNum]
 -        if rest ~= nil then
+-            local move = sweepMove()
 -            local dx = playerObj:getX() - rest.x
 -            local dy = playerObj:getY() - rest.y
--            if dx * dx + dy * dy < IDLE_MOVE * IDLE_MOVE then
--                wait = IDLE_PERIOD_MS
--            end
--        end
--
--        if started[playerNum] and now - started[playerNum] < wait then
--            return
--        end
--        local radius = math.floor(WKT.mopt("GroundKeyRadius", 30))
--        if radius < 1 then
--            Ground.entries[playerNum] = {}
--            return
--        end
--        sweep = beginSweep(playerNum, playerObj, radius)
--        sweeps[playerNum] = sweep
--        started[playerNum] = now
--    end
--
+-            if dx * dx + dy * dy < move * move then
 +    local radius = math.floor(WKT.mopt("GroundKeyRadius", 30))
 +    if radius < 1 then
 +        Ground.entries[playerNum] = {}
@@ -272,53 +264,9 @@
 +    local wx, wy = playerObj:getX(), playerObj:getY()
 +    local pz = math.floor(playerObj:getZ())
 +    local zoom = getCore():getZoom(playerNum)
-     local published = Ground.entries[playerNum] or {}
-     Ground.entries[playerNum] = published
- 
--    --[[
--        한 프레임에 볼 칸 수를 못으로 박아 둡니다.
--
--        전에는 "한 바퀴를 여덟 번에 나눠서"였는데, 그러면 한 프레임이 지는
--        짐이 반경에 따라 같이 커집니다. 반경 30이면 한 조각이 350칸쯤 되고
--        반경 40이면 630칸쯤 됩니다. 끊김을 겪은 분들이 잰 수치가 바로 이
--        들쭉날쭉함이었습니다 - 평균은 멀쩡한데 한 번씩 튀는 것.
--
--        칸 수로 끊으면 반경을 아무리 키워도 한 프레임의 짐은 그대로이고,
--        한 바퀴 도는 데 걸리는 시간만 길어집니다. 튀지 않습니다.
--
--        적어도 한 줄은 봅니다. 그래야 반경이 커도 결국 끝납니다.
--    ]]
--    -- 이번 프레임에 볼 칸 수. 프레임이 짧으면 적게, 길면 많이 봅니다.
--    local budget = frameBudget(sweep, frameMs)
--
--    pcall(function()
--        local seen = 0
--        while sweep.next <= #sweep.columns and seen < budget do
--            local got, finished =
--                sweepColumn(sweep, cell, playerNum, published, budget - seen)
--            seen = seen + got
--            -- 줄을 다 못 봤으면 여기서 멈춥니다. 어디까지 봤는지는 줄 쪽이
--            -- 적어 두었으니 다음 프레임이 이어 받습니다.
--            if not finished then break end
--            sweep.next = sweep.next + 1
--        end
--    end)
--
--    if sweep.next > #sweep.columns then
--        -- Sweep over: this is the only moment anything is taken off the
--        -- list, so a key that was missed for a frame never blinks.
--        table.sort(sweep.found, function(a, b) return a.dist < b.dist end)
--        local kept = {}
--        for i = 1, math.min(#sweep.found, MAX_LABELS) do
--            table.insert(kept, sweep.found[i])
--        end
--        Ground.entries[playerNum] = kept
--        sweeps[playerNum] = nil
--
--        -- 빈손으로 끝났으면 그 자리를 적어 둡니다. 여기서 움직이지 않는
--        -- 동안은 다음 바퀴를 느리게 돕니다.
--        if #sweep.found == 0 then
--            idle[playerNum] = { x = sweep.wx, y = sweep.wy }
++    local published = Ground.entries[playerNum] or {}
++    Ground.entries[playerNum] = published
++
 +    local st = perf[playerNum]
 +    local due = st == nil or st.fullAt == nil or now - st.fullAt >= PERF_FULL_MS or st.radius ~= radius or st.pz ~= pz
 +        or math.abs(wx - st.wx) >= PERF_MOVE or math.abs(wy - st.wy) >= PERF_MOVE
@@ -339,24 +287,82 @@
 +                end
 +                publish(playerNum, found)
 +                perf[playerNum] = { fullAt = now, wx = wx, wy = wy, pz = pz, radius = radius, zoom = zoom }
-+                return
-+            end
+                 return
+             end
+-        end
+-
+-        if started[playerNum] and now - started[playerNum] < SWEEP_PERIOD_MS then
 +            -- the native sweep failed: fall through to the Lua one
-         else
--            idle[playerNum] = nil
++        else
+             return
+         end
+-        local radius = math.floor(WKT.mopt("GroundKeyRadius", DEFAULT_RADIUS))
+-        if radius < 1 then
+-            clearEntries(playerNum)
+-            return
+-        end
+-        sweep = beginSweep(playerNum, playerObj, radius)
+-        active[playerNum] = true
+-        started[playerNum] = now
+-    end
+-
+-    local published = Ground.entries[playerNum] or {}
+-    Ground.entries[playerNum] = published
+-
+-    --[[
+-        한 프레임에 볼 칸 수를 못으로 박아 둡니다.
+-
+-        전에는 "한 바퀴를 여덟 번에 나눠서"였는데, 그러면 한 프레임이 지는
+-        짐이 반경에 따라 같이 커집니다. 반경 30이면 한 조각이 350칸쯤 되고
+-        반경 40이면 630칸쯤 됩니다. 끊김을 겪은 분들이 잰 수치가 바로 이
+-        들쭉날쭉함이었습니다 - 평균은 멀쩡한데 한 번씩 튀는 것.
+-
+-        칸 수로 끊으면 반경을 아무리 키워도 한 프레임의 짐은 그대로이고,
+-        한 바퀴 도는 데 걸리는 시간만 길어집니다. 튀지 않습니다.
+-
+-        적어도 한 줄은 봅니다. 그래야 반경이 커도 결국 끝납니다.
+-    ]]
+-    -- 이번 프레임에 볼 칸 수. 프레임이 짧으면 적게, 길면 많이 봅니다.
+-    local budget = frameBudget(sweep, frameMs)
+-
+-    pcall(runSlice, sweep, cell, playerNum, published, budget)
+-
+-    if sweep.next > #sweep.columns then
+-        -- Sweep over: this is the only moment anything is taken off the
+-        -- list, so a key that was missed for a frame never blinks.
+-        table.sort(sweep.found, byDistance)
+-
+-        -- 목록은 제자리에서 고쳐 씁니다. 바퀴마다 새 테이블을 만들던 자리.
+-        local keep = math.min(#sweep.found, MAX_LABELS)
+-        for i = 1, keep do published[i] = sweep.found[i] end
+-        for i = #published, keep + 1, -1 do published[i] = nil end
+-
+-        active[playerNum] = nil
+-
+-        -- 끝난 자리를 적어 둡니다. 여기서 움직이지 않는 동안은 돌지
+-        -- 않습니다. 찾은 게 있든 없든 마찬가지입니다 - 목록은 이미 맞는
+-        -- 상태이고, 서 있는 동안 바뀔 일이 없습니다.
+-        local rest = idle[playerNum]
+-        if rest == nil then
+-            idle[playerNum] = { x = sweep.wx, y = sweep.wy }
+-        else
+-            rest.x, rest.y = sweep.wx, sweep.wy
 -        end
 -
 -        -- The fade states are keyed by item, so they are pruned to whatever
 -        -- is still on the list. Otherwise the table would keep a reference
 -        -- to every key seen this session, and a key you walked away from and
 -        -- came back to would reappear at full strength rather than fading.
--        local live = {}
--        for _, entry in ipairs(kept) do
--            live[entry.item] = fade[entry.item]
--        end
--        fade = live
-+            return
-+        end
+-        --
+-        -- 여기도 테이블을 새로 만들지 않고 제자리에서 지웁니다. 목록에
+-        -- 없는 열쇠만 떨어냅니다.
+-        for item in pairs(fade) do
+-            local stillThere = false
+-            for i = 1, keep do
+-                if published[i].item == item then
+-                    stillThere = true
+-                    break
+-                end
 +    end
 +
 +    local sweep = st and st.sweep
@@ -385,7 +391,9 @@
 +            while sweep.next <= last do
 +                perfColumn(sweep, playerNum, published)
 +                sweep.next = sweep.next + 1
-+            end
+             end
+-            if not stillThere then fade[item] = nil end
+-        end
 +        end)
 +        if not ok or sweep.next > #sweep.columns then
 +            publish(playerNum, sweep.found)

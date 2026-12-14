@@ -82,8 +82,9 @@ def inventory(rep, between):
     # colourFor memoises into colourCache; reset whenever refresh() rebuilds markedNames
     rep("local markedNames = {}  -- display name -> {r, g, b}\n",
         "local markedNames = {}  -- display name -> {r, g, b}\nlocal colourCache = {}  -- text -> colour|false\n")
-    rep("    marked = {}\n    markedNames = {}\n    anyMarked = false\n",
-        "    marked = {}\n    markedNames = {}\n    colourCache = {}\n    anyMarked = false\n")
+    # upstream (2026-12-14) now empties both tables in place; the colour cache is reset next to them
+    rep("    for key in pairs(markedNames) do markedNames[key] = nil end\n    anyMarked = false\n",
+        "    for key in pairs(markedNames) do markedNames[key] = nil end\n    colourCache = {}\n    anyMarked = false\n")
 
     old_colourFor = """local function colourFor(text)
     if type(text) ~= "string" then return nil end
