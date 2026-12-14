@@ -25,7 +25,7 @@ import java.util.jar.JarOutputStream;
 final class LuaJitCache {
     private LuaJitCache() {}
 
-    static final String JAR = "luajit.jar", LIST = "luajit.list";
+    static final String JAR = "luajit.jar", JAR2 = "luajit-2.jar", LIST = "luajit.list";
     /** A save into an existing jar needs this many classes the jar does not hold yet (every save makes the AOT cache record again). */
     static volatile int minNew = 20;
     /** Keys the compiler declined (too big or not understood): this generation and this session. Never retried. */
@@ -97,10 +97,20 @@ final class LuaJitCache {
     }
 
     /** Both files exist: the launcher may put the jar on the class path. */
-    static boolean usable(Path folder) { return Files.isRegularFile(folder.resolve(JAR)) && Files.isRegularFile(folder.resolve(LIST)); }
+    static boolean usable(Path folder) { return Files.isRegularFile(jarOf(folder)) && Files.isRegularFile(folder.resolve(LIST)); }
+
+    /** The jar luajit.list names (a "jar" line), else luajit.jar. A launch holds its jar open, and Windows will not replace an open file, so a save writes the other name. */
+    static Path jarOf(Path folder) {
+        try {
+            for (String l : Files.readAllLines(folder.resolve(LIST), StandardCharsets.UTF_8)) {
+                if (l.startsWith("jar\t")) { String n = l.substring(4); if (n.equals(JAR) || n.equals(JAR2)) return folder.resolve(n); }
+            }
+        } catch (IOException | RuntimeException e) { /* no list: the plain name */ }
+        return folder.resolve(JAR);
+    }
 
     static void discard(Path folder) {
-        for (String f : new String[] {LIST, JAR}) {
+        for (String f : new String[] {LIST, JAR, JAR2}) {
             try { Files.deleteIfExists(folder.resolve(f)); } catch (IOException e) { Log.say("luaJit: " + f + " stays for now: " + e); }
         }
     }
@@ -170,7 +180,7 @@ final class LuaJitCache {
                     return;
                 }
                 boolean have = usable(folder);
-                if (have) attach(folder.resolve(JAR));
+                if (have) attach(jarOf(folder));
                 else {
                     discard(folder);   // a jar without its list (exit cut short) would block every later save
                     names = Set.of();
@@ -207,11 +217,12 @@ final class LuaJitCache {
     static boolean save(Path folder, String gen) {
         try {
             if (wovenServes()) return saveWoven(folder, gen);
-            Path jar = folder.resolve(JAR);
+            Path cur = jarOf(folder);
+            Path jar = folder.resolve(cur.getFileName().toString().equals(JAR) ? JAR2 : JAR);   // the one this launch does not hold open
             java.util.TreeMap<String, byte[]> all = new java.util.TreeMap<>();
             boolean had = usable(folder);
             if (had) {
-                try (var jf = new java.util.jar.JarFile(jar.toFile())) {
+                try (var jf = new java.util.jar.JarFile(cur.toFile())) {
                     for (var en = jf.entries(); en.hasMoreElements();) {
                         JarEntry e = en.nextElement();
                         if (!e.getName().endsWith(".class")) continue;
@@ -225,7 +236,7 @@ final class LuaJitCache {
                 Log.say("luaJit: cache not saved, " + added + " new of " + kept.size() + " compiled, need " + (had ? minNew : minToSave));
                 return false;
             }
-            Path part = folder.resolve(JAR + ".part");
+            Path part = folder.resolve(jar.getFileName() + ".part");
             Files.createDirectories(folder);
             try (var out = new JarOutputStream(Files.newOutputStream(part))) {
                 for (var e : all.entrySet()) {
@@ -237,6 +248,7 @@ final class LuaJitCache {
             Files.move(part, jar, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
             var lines = new ArrayList<String>();
             lines.add("gen\t" + gen);
+            lines.add("jar\t" + jar.getFileName());
             for (String c : all.keySet()) lines.add("class\t" + c);
             for (String k : new java.util.TreeSet<>(declinedKeys)) lines.add("declined\t" + k);
             Files.write(folder.resolve(LIST), lines, StandardCharsets.UTF_8);

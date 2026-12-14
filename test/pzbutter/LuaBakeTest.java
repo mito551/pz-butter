@@ -7,10 +7,30 @@ final class LuaBakeTest {
     private LuaBakeTest() {}
 
     static void run() throws Exception {
+        saveAlternatesTheJar();
         collectKeepsEachRootOnce();
         bakeCompilesEveryFunctionOnce();
         bakeKeepsToTheCapAndTheEnteredFirst();
         System.out.println("ok luaBake");
+    }
+
+    /** Windows will not replace the jar a launch holds open: every save writes the other name and the list names it. */
+    private static void saveAlternatesTheJar() throws Exception {
+        java.nio.file.Path dir = java.nio.file.Files.createTempDirectory("luabake-alt");
+        LuaJitCache.reset();
+        LuaJitCache.dir = dir;
+        for (int i = 0; i < 3; i++) LuaJitCache.kept.put("pzbutter/luaengine/Fake" + i, new byte[] {1});
+        LuaJitCache.minToSave = 1;
+        check(LuaJitCache.save(dir, "g1"), "first save");
+        check(LuaJitCache.jarOf(dir).getFileName().toString().equals(LuaJitCache.JAR2), "the first save of a fresh folder writes luajit-2.jar: " + LuaJitCache.jarOf(dir));
+        try (var hold = new java.util.zip.ZipFile(LuaJitCache.jarOf(dir).toFile())) {   // open, as a running launch has it
+            LuaJitCache.minNew = 1;
+            LuaJitCache.kept.put("pzbutter/luaengine/Fake9", new byte[] {2});
+            check(LuaJitCache.save(dir, "g1"), "second save while the jar is open");
+        }
+        check(LuaJitCache.jarOf(dir).getFileName().toString().equals(LuaJitCache.JAR), "the second save goes back to luajit.jar");
+        check(LuaJitCache.usable(dir), "the pair is usable");
+        LuaJitCache.reset();
     }
 
     private static void check(boolean ok, String what) { if (!ok) throw new AssertionError(what); }

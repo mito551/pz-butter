@@ -245,7 +245,7 @@ final class JvmFlags {
     }
 
     /** luajit.jar of this cache folder when both it and luajit.list exist, else null. */
-    static Path luaJitJarFor(Path folder) { return LuaJitCache.usable(folder) ? folder.resolve(LuaJitCache.JAR) : null; }
+    static Path luaJitJarFor(Path folder) { return LuaJitCache.usable(folder) ? LuaJitCache.jarOf(folder) : null; }
 
     /** The woven jar to put first on the class path, or null. Its unsigned classes need the unsigned game copy beside them. */
     static Path wovenFor(boolean wanted, boolean unsigned, Path aotDir) {

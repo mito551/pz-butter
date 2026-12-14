@@ -233,7 +233,7 @@ public final class WovenJar {
 
     /** Only for a jar that is not on this JVM's class path: the JVM opens it again by name ("error in finding JAR file"). */
     private static void discard() {
-        for (Path p : new Path[] {list, jar, jar.resolveSibling("woven-2.txt"), jar.resolveSibling("woven-2.jar"), jar.resolveSibling(LuaJitCache.LIST), jar.resolveSibling(LuaJitCache.JAR)}) {   // a compiled-Lua cache from before C-261 lived here
+        for (Path p : new Path[] {list, jar, jar.resolveSibling("woven-2.txt"), jar.resolveSibling("woven-2.jar"), jar.resolveSibling(LuaJitCache.LIST), jar.resolveSibling(LuaJitCache.JAR), jar.resolveSibling(LuaJitCache.JAR2)}) {   // a compiled-Lua cache from before C-261 lived here
             try { Files.deleteIfExists(p); }
             catch (IOException io) { Log.say("wovenJar: " + p.getFileName() + " stays for now: " + io); }
         }
