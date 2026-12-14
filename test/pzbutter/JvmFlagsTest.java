@@ -24,6 +24,7 @@ final class JvmFlagsTest {
         aotClasspathNeedsJars();
         unsignedCopy();
         wovenWithoutAot();
+        wovenNeedsModJars();
         gcWorksOnG1OnlyArrays();
         playerEqualItemSurvivesUndo();
         explicitGcWrittenOnce();
@@ -296,6 +297,19 @@ final class JvmFlagsTest {
         assert cp.startsWith(woven + java.io.File.pathSeparator) : cp;
         assert cp.endsWith("game.jar" + java.io.File.pathSeparator + "other.jar") : "the launcher's own entries stay, in order: " + cp;
         assert added.get(0).equals(woven) : added;
+    }
+
+    /** C-309: a saved jar whose manifest lists a mod jar needs that jar on the class path, wovenJarMods or not. */
+    static void wovenNeedsModJars() throws Exception {
+        Path dir = Files.createTempDirectory("woven309");
+        try {
+            Path jar = dir.resolve("woven.jar"), list = dir.resolve("woven.txt");
+            assert !WovenJar.needsModJars(jar) : "no manifest: no mod jars";
+            Files.writeString(list, "game\tg.jar\nruntime\tr\nclass\ta/B\n");
+            assert !WovenJar.needsModJars(jar) : "game classes only";
+            Files.writeString(list, "game\tg.jar\nruntime\tr\nmodjar\t0\tdeadbeef\t/m/Mod.jar\nclass\ta/B\t0\n");
+            assert WovenJar.needsModJars(jar) : "a class that depends on a mod jar";
+        } finally { Files.deleteIfExists(dir.resolve("woven.txt")); Files.deleteIfExists(dir); }
     }
 
     static void preflightDropsOnlyTheBadEdit() throws Exception {
