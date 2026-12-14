@@ -6,7 +6,27 @@ final class GlShadowTest {
 
     private static final int TEX0 = 0x84C0, TEX_2D = 0x0DE1, ARRAY = 0x8892, FRAMEBUFFER = 0x8D40, DRAW = 0x8CA9, READ = 0x8CA8;
 
+    /** C-317: a pop (glPopAttrib, glPopClientAttrib) restores bindings and the viewport with no bind call: the shadow says UNKNOWN again. */
+    static void popInvalidates() {
+        boolean wasOn = GlCounts.guard.on;
+        try {
+            GlCounts.guard.on = true;
+            GlShadow.resetForTest();
+            GlShadow.program(7); GlShadow.buffer(ARRAY, 5); GlShadow.viewport(0, 0, 800, 600); GlShadow.framebuffer(FRAMEBUFFER, 3);
+            assert GlShadow.program() == 7 && GlShadow.arrayBuffer() == 5 && GlShadow.drawFbo() == 3 && GlShadow.viewport(new int[4]) : "fed";
+            GlShadow.popped();
+            assert GlShadow.program() == GlShadow.UNKNOWN && GlShadow.arrayBuffer() == GlShadow.UNKNOWN && GlShadow.drawFbo() == GlShadow.UNKNOWN
+                && !GlShadow.viewport(new int[4]) : "after a pop nothing known survives";
+            GlShadow.buffer(ARRAY, 6);
+            assert GlShadow.arrayBuffer() == 6 : "and the shadow feeds again";
+        } finally {
+            GlCounts.guard.on = wasOn;
+            GlShadow.resetForTest();
+        }
+    }
+
     static void run() {
+        popInvalidates();
         boolean wasOn = GlCounts.guard.on;
         GlShadow.Driver saved = GlShadow.driver;
         int[] asked = {0};

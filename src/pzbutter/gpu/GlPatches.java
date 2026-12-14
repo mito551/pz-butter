@@ -59,6 +59,11 @@ public final class GlPatches {
     }
 
     @Guarded("GlCounts.guard")
+    public static void onPop() {
+        if (Threads.render()) GlShadow.popped();
+    }
+
+    @Guarded("GlCounts.guard")
     public static void onProgram(int id) {
         if (Threads.render()) GlShadow.program(id);
     }
@@ -340,6 +345,25 @@ public final class GlPatches {
         @Patch.OnExit(suppress = Throwable.class)
         public static void exit(@Patch.Argument(0) int a0, @Patch.Argument(1) int a1) {
             if (NoSync.stateGuard.on && NoSync.guard.on) NoSync.onBindFramebuffer(a0, a1);
+        }
+    }
+
+    /** C-317: a pop restores state with no bind call: the shadow forgets what it knew. */
+    @Patch(className = "org.lwjgl.opengl.GL11", methodName = "glPopAttrib", strictMatch = true)
+    @Uses({"glCounters"})
+    public static class PopAttrib {
+        @Patch.OnEnter
+        public static void enter() {
+            if (GlCounts.guard.on) GlPatches.onPop();
+        }
+    }
+
+    @Patch(className = "org.lwjgl.opengl.GL11", methodName = "glPopClientAttrib", strictMatch = true)
+    @Uses({"glCounters"})
+    public static class PopClientAttrib {
+        @Patch.OnEnter
+        public static void enter() {
+            if (GlCounts.guard.on) GlPatches.onPop();
         }
     }
 
