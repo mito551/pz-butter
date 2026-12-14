@@ -709,6 +709,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `modTsarslib` | modpatch | `false` | overrides | patch for Tsar's Common Library: held (no measured gain yet, refinery round first); runs while that mod is enabled once on. Set +modTsarslib in overrides to turn it on. |
 | `modConvenienceDoorLocks` | modpatch | `true` | overrides | patch for ConvenienceDoorLocks: runs while that mod is enabled. Set -modConvenienceDoorLocks in overrides to turn it off. |
 | `modConvenienceLargeGates` | modpatch | `true` | overrides | patch for ConvenienceLargeGates: runs while that mod is enabled. Set -modConvenienceLargeGates in overrides to turn it off. |
+| `modBetterGeneratorInfo` | modpatch | `true` | overrides | patch for BetterGeneratorInfo: runs while that mod is enabled. Set -modBetterGeneratorInfo in overrides to turn it off. |
 | `modLiveWater` | modpatch | `true` | overrides | patch for LiveWater: runs while that mod is enabled. Set -modLiveWater in overrides to turn it off. |
 | `modViewpointVisibleLoot` | modpatch | `true` | overrides | patch for ViewpointVisibleLoot: runs while that mod is enabled. Set -modViewpointVisibleLoot in overrides to turn it off. |
 | `modFittedBarricades` | modpatch | `true` | overrides | patch for FittedBarricades: runs while that mod is enabled. Set -modFittedBarricades in overrides to turn it off. |
