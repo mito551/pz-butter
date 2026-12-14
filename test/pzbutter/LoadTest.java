@@ -301,9 +301,11 @@ final class LoadTest {
         java.io.File dir = java.nio.file.Files.createTempDirectory("pzb-programs").toFile();
         class Fake implements ShaderBinaryCache.Gl {
             java.util.List<Integer> compiled = new java.util.ArrayList<>();
-            boolean accept = true;
+            boolean accept = true, ready = true;
+            int statusReads;
+            public boolean done(int p) { return ready; }
             public void compile(int s) { compiled.add(s); }
-            public int programi(int p, int pname) { return 1; }
+            public int programi(int p, int pname) { statusReads++; return 1; }
             public byte[] binary(int p, int[] f) { f[0] = 7; return new byte[] {1, 2, 3}; }
             public boolean load(int p, int f, byte[] d) { return accept && f == 7 && d.length == 3; }
             public void retrievable(int p) {}
@@ -329,6 +331,11 @@ final class LoadTest {
             if (run == 0) {
                 assert !skipped && g.compiled.equals(java.util.List.of(5, 6)) : "a miss compiles both: " + g.compiled;
                 ShaderBinaryCache.onLinked(9);
+                g.ready = false;   // driver still compiling on its own threads: reading the link status now would block the frame
+                g.statusReads = 0;
+                for (int f = 0; f < 3 * ShaderBinaryCache.DEFER_FRAMES; f++) ShaderBinaryCache.drainPendingSaves();
+                assert g.statusReads == 0 : "no blocking read while the driver is busy: " + g.statusReads;
+                g.ready = true;
                 for (int f = 0; f <= ShaderBinaryCache.DEFER_FRAMES; f++) ShaderBinaryCache.drainPendingSaves();
                 for (int i = 0; i < 100 && dir.list() != null && dir.list().length == 0; i++) Thread.sleep(20);
                 assert dir.list().length == 1 : "saved after deferred harvest: " + java.util.Arrays.toString(dir.list());
