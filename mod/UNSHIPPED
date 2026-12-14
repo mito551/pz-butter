@@ -29,3 +29,5 @@ PZButter_ViewpointExtendedSupport
 # PLLootG, EnhancedWeapons: shelved and dropped (owner 2026-12-06)
 PZButter_PLLootG
 PZButter_EnhancedWeapons
+# WhoseKeyIsThis: shelved (user, 2026-12-14): its main patch (WKT_PerfPatch, the Pointer render) is off against the current upstream, the only A/B was worse (51.8 -> 62.2, 2026-11-08), and three upstream updates (12-07, 12-09, 12-14) each stopped the build. No further work. The folder and its Lua tests stay in mod/ until someone un-shelves it.
+PZButter_WhoseKeyIsThis
