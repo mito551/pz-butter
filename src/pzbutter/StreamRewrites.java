@@ -115,6 +115,11 @@ final class StreamRewrites {
      * D4 chunkGridFollowView: ProcessChunkPos moves the target x and y north and west by StreamFast.followShift(z) after the driving
      * look-ahead and before the division by 8 (the branch target of its first null check on the player).
      */
+    private static void floor(java.lang.classfile.CodeBuilder cb) {
+        cb.aload(1).invokevirtual(ClassDesc.of("zombie.characters.IsoGameCharacter"), "getZ", MethodTypeDesc.of(ConstantDescs.CD_float))
+          .invokestatic(ClassDesc.of("zombie.core.math.PZMath"), "fastfloor", MethodTypeDesc.of(ConstantDescs.CD_int, ConstantDescs.CD_float));
+    }
+
     static byte[] followView(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
         if (!m.thisClass().asInternalName().equals(CHUNKMAP)) return null;
@@ -128,8 +133,9 @@ final class StreamRewrites {
                 cb.with(e);
                 if (target != null && e instanceof java.lang.classfile.instruction.LabelTarget lt && lt.label() == target && seen[0] == 0) {
                     seen[0]++;
-                    cb.fload(2).iload(4).invokestatic(sf, "followShift", shift).i2f().fsub().fstore(2)
-                      .fload(3).iload(4).invokestatic(sf, "followShift", shift).i2f().fsub().fstore(3);
+                    // the player's floor, read here: 42.22 kept it in local 4, 42.23 no longer reads it in this method (local 4 is another int there)
+                    cb.fload(2); floor(cb); cb.invokestatic(sf, "followShift", shift).i2f().fsub().fstore(2)
+                      .fload(3); floor(cb); cb.invokestatic(sf, "followShift", shift).i2f().fsub().fstore(3);
                 }
             }
         };

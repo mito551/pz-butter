@@ -465,8 +465,27 @@ final class ScratchList {
         if (args.length >= 2 && args[0].equals("--hand")) { hand = Path.of(args[1]); i = 2; }
         if (args.length - i < 3) { System.err.println("usage: ScratchList [--hand <list file>] <jar> <revision> <owner.name:desc>..."); System.exit(2); }
         List<String> out = new ArrayList<>(run(Path.of(args[i]), List.of(args).subList(i + 2, args.length), args[i + 1]));
-        if (hand != null) out.addAll(handSection(hand));
+        if (hand != null) out.addAll(renumberFresh(handSection(hand), out));
         System.out.print(String.join("\n", out) + "\n");
+    }
+
+    /**
+     * The hand section's `fresh <k> ...` and `scratch <k> ...` lines get the slot numbers after the highest one the generator just used: the numbers are only
+     * identifiers (WorkerList wants every k once, in order), and a new game build moves the generated ones (C-320: 42.23 reached 134).
+     */
+    static List<String> renumberFresh(List<String> hand, List<String> generated) {
+        int next = 0;
+        for (String g : generated) {
+            String[] p = g.strip().split("\\s+");
+            if (p.length > 1 && (p[0].equals("scratch") || p[0].equals("fresh")) && p[1].matches("\\d+")) next = Math.max(next, Integer.parseInt(p[1]) + 1);
+        }
+        List<String> out = new ArrayList<>();
+        for (String raw : hand) {
+            String[] p = raw.strip().split("\\s+", 3);
+            if (p.length == 3 && (p[0].equals("fresh") || p[0].equals("scratch")) && p[1].matches("\\d+")) out.add(p[0] + " " + next++ + " " + p[2]);
+            else out.add(raw);
+        }
+        return out;
     }
 
     /** The lines of the file's `# hand begin`..`# hand end` section, inclusive (empty if none). */
