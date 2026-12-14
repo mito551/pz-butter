@@ -292,7 +292,6 @@ final class HolderParts {
         Map.entry("WorldPatches.CutawayVisit", new String[] {"cutawayInvalidateChanged", "cutawayVisitPrefilter", "cutawayRadius"}),
         Map.entry("WorldPatches.DirtyChunks", new String[] {"occlusionSkipLightingOnly", "occlusionGrantedOnly", "bakeScheduler"}),
         Map.entry("WorldPatches.HiddenLevels", new String[] {"gridStackInterval"}),
-        Map.entry("WorldPatches.IngameEnter", new String[] {"lightingFps"}),
         Map.entry("WorldPatches.LightInfoStamp", new String[] {"lightInfoOncePerFrame"}),
         Map.entry("WorldPatches.OccluderReplay", new String[] {"cutawayFast"}),
         Map.entry("WorldPatches.PointsOfInterest", new String[] {"gridStackInterval"}),

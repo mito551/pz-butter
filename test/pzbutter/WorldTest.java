@@ -1,13 +1,12 @@
 package pzbutter;
 
-/** Plan 5a world checks (Task 1: occlusionSkipLightingOnly, lightInfoOncePerFrame, lightSwitchCheckMs, lightingFps). Run from SelfTest.main. */
+/** Plan 5a world checks (Task 1: occlusionSkipLightingOnly, lightInfoOncePerFrame, lightSwitchCheckMs). Run from SelfTest.main. */
 final class WorldTest {
     private WorldTest() {}
 
     static void run() {
         occlusionIgnoresLightingOnlyDirt();
         stampOnlyNewCounter();
-        fpsAppliedOnlyAboveZero();
         switchMemoExpires();
         plan5aKeysOffByDefault();
         puddleFragDepthRemoved();
@@ -366,11 +365,6 @@ final class WorldTest {
         assert !LightChecks.stampClean(-1, 6);   // never had lighting data: stock invalidates the level first, so no stamp
     }
 
-    // lightingFps is applied at every world start when above 0, never when 0
-    static void fpsAppliedOnlyAboveZero() {
-        assert LightChecks.applyFps(60) && LightChecks.applyFps(1) && !LightChecks.applyFps(0);
-    }
-
     // an answer is reused for fewer than ttl (ms in the game), then asked again; an unknown switch always misses
     static void switchMemoExpires() {
         LightChecks.resetForTest();
@@ -388,7 +382,7 @@ final class WorldTest {
                                       "rainSplashesFast", "rainTiles", "weatherMaskIdleSkip", "puddleEarlyZ", "fogEarlyZ"})
             assert !Settings.flag(k) : k;
         assert Settings.flag("cutawayFast");    // on since defaultsRev 3
-        for (String k : new String[] {"lightSwitchCheckMs", "lightingFps", "gridStackInterval", "roofHideDebounceFrames", "cutawayRadius"})
+        for (String k : new String[] {"lightSwitchCheckMs", "gridStackInterval", "roofHideDebounceFrames", "cutawayRadius"})
             assert Settings.num(k) == 0 : k;
     }
 

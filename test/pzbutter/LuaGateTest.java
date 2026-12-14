@@ -1412,7 +1412,7 @@ final class LuaGateTest {
 
     /** Keys of the table that are numbers or modes (not switches); every one needs its stock answer checked below. */
     static final java.util.Set<String> VALUE_KEYS = java.util.Set.of("aimHoldMs", "bakeMipLevels", "borderlessFullscreen", "cutawayRadius", "devScene", "gpuMaxFrames",
-        "gridStackInterval", "lightSwitchCheckMs", "lightingFps", "presentPacing", "roofHideDebounceFrames", "soundTickHz", "treeBakeMaxChunksPerSec", "vrr", "zoomEaseMs",
+        "gridStackInterval", "lightSwitchCheckMs", "presentPacing", "roofHideDebounceFrames", "soundTickHz", "treeBakeMaxChunksPerSec", "vrr", "zoomEaseMs",
         "numberZombiesBlended", "zombieLodFixed3d", "zombieModelAddBudgetUs", "zombieSimLodTiles", "zombieSimLodSteps", "vboBatchKb", "vboSizeClasses",
         "hotsaveIntervalSec", "hotsaveFlagIntervalSec", "chunkHandoffDivisor", "chunkHandoffFrameBudgetUs", "textureBufferMb", "textureCap", "spikeThresholdMs", "spikeContextWindowMs",
         "vehicleEarlyParse", "vehicleSendMs", "lowerCpuMode", "telemetryLevel", "luaTickHz", "jitMode");
@@ -1436,7 +1436,7 @@ final class LuaGateTest {
         for (String k : all) if (!values.contains(k)) assert !Settings.flag(k) == !Settings.STOCK_ON.contains(k) : k;
         // the numbers and modes, through the features' own init, with values in the file that are not stock
         Settings.load(SelfTest.write("enabled=true\naimHoldMs=999\ncutawayRadius=9\ngridStackInterval=9\nroofHideDebounceFrames=9\nzoomEaseMs=9\n"
-            + "bakeMipLevels=9\ntreeBakeMaxChunksPerSec=9\nsoundTickHz=9\nluaTickHz=9\njitMode=c1play\nlightSwitchCheckMs=9\nlightingFps=9\npresentPacing=on\nvrr=on\nborderlessFullscreen=on\n"
+            + "bakeMipLevels=9\ntreeBakeMaxChunksPerSec=9\nsoundTickHz=9\nluaTickHz=9\njitMode=c1play\nlightSwitchCheckMs=9\npresentPacing=on\nvrr=on\nborderlessFullscreen=on\n"
             + "numberZombiesBlended=9\nzombieLodFixed3d=99\nzombieModelAddBudgetUs=9\nzombieSimLodTiles=9\nzombieSimLodSteps=3\nvboBatchKb=512\nvboSizeClasses=orphan\npersistentVbo=true\nbakeNoSync=true\nbakeNoSyncCheck=true\nbakeBudgetGpu=true\nbakeBudgetAdaptive=true\ntextureBufferMb=256\ntextureCap=1024\nspikeThresholdMs=999\nspikeContextWindowMs=999\nvehicleSendMs=33\nlowerCpuMode=9\n"));
         Settings.force(VALUE_KEYS);
         Settings.force(java.util.List.of("bakeNoSync")); Settings.force(java.util.List.of("bakeNoSyncCheck"));
@@ -1448,7 +1448,7 @@ final class LuaGateTest {
         try {
             assert CpuPatches.mode() == 0 && CpuPatches.sleepMs(CpuPatches.MAIN, 0) == 0;   // lowerCpuMode: forced off, stock
             assert Settings.num("aimHoldMs") == 150 && Settings.num("cutawayRadius") == 0 && Settings.num("gridStackInterval") == 0 && Settings.num("roofHideDebounceFrames") == 0 && ZoomEase.ms == 0;
-            assert Settings.num("bakeMipLevels") == 0 && ChunkTrees.maxPerSec == 0 && !SoundPatches.tickGuard.on && Settings.num("lightSwitchCheckMs") == 0 && Settings.num("lightingFps") == 0;
+            assert Settings.num("bakeMipLevels") == 0 && ChunkTrees.maxPerSec == 0 && !SoundPatches.tickGuard.on && Settings.num("lightSwitchCheckMs") == 0;
             assert FramePacer.pacing.equals("off") && DisplayPolicy.vrrMode.equals("off") && DisplayPolicy.fullscreenWindow.equals("off") && !DisplayPolicy.vrrGuard.on;
             assert !LuaTick.guard.on;                                               // luaTickHz: stock 0
             assert Settings.text("jitMode").equals("tiered");              // jitMode: forced off answers the default
