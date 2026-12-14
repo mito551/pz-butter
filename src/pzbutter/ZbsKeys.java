@@ -32,6 +32,7 @@ public final class ZbsKeys {
 
     static final Guard par = new Guard("zbsFetchParallel"), cache = new Guard("zbsKeyCacheHours");
     static final int POOL = 4, MAX_HOURS = 6;   // 8 at once drew HTTP 429 from Steam
+    static volatile boolean allowParallel;   // test seam: zbsFetchParallel itself stays retired
     static volatile long pauseMs = 1000;   // test seam: the pause before a failed fetch is tried again
 
     interface Fetcher { List<String> fetch(Object sid) throws Exception; }
@@ -65,6 +66,9 @@ public final class ZbsKeys {
     /** Reads the two keys into the guards (premain). */
     static void arm() {
         par.arm();
+        // 2026-12-14: the parallel prefetch is retired. Steam answers its profile requests with HTTP 429 (4 to 8 jars "ZBS verification invalid", the
+        // approval dialog, a menu that is never reached, R-211-S4 and the user's own launches); the sequential stock fetch does not. Tests only.
+        if (!allowParallel) par.on = false;
         cache.on = Settings.enabled && hours() > 0;
     }
 

@@ -10,8 +10,18 @@ import java.util.concurrent.atomic.AtomicInteger;
 final class ZbsKeysTest {
     private ZbsKeysTest() {}
 
+    /** 2026-12-14: zbsFetchParallel=true in the file no longer arms the prefetch (Steam answered it with HTTP 429). */
+    private static void parallelStaysRetired() throws Exception {
+        Settings.load(SelfTest.write("enabled=true\nzbsFetchParallel=true\n"));
+        ZbsKeys.allowParallel = false;
+        ZbsKeys.arm();
+        if (ZbsKeys.par.on) throw new AssertionError("the parallel prefetch is retired");
+        Settings.load(SelfTest.write("enabled=true\n"));
+    }
+
     static void run() throws Exception {
         clampSix();
+        parallelStaysRetired();
         emptyNeverCached();
         failureNeverCached();
         expiresAfterHours();
@@ -43,6 +53,7 @@ final class ZbsKeysTest {
             file = File.createTempFile("zbskeys", ".txt");
             file.delete();
             Settings.load(SelfTest.write("enabled=true\nzbsKeyCacheHours=" + hours + "\nzbsFetchParallel=true\n"));
+            ZbsKeys.allowParallel = true;
             ZbsKeys.arm();
             ZbsKeys.cacheFile = () -> file;
             ZbsKeys.zbSha = () -> "zbA";
@@ -74,6 +85,7 @@ final class ZbsKeysTest {
             ZbsKeys.restoreSeams();
             file.delete();
             Settings.load(SelfTest.write("enabled=true\n"));
+            ZbsKeys.allowParallel = false;
             ZbsKeys.arm();
         }
     }
