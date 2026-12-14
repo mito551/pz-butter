@@ -143,6 +143,7 @@ luaBudgetFps LUA TRADEOFF 0 240 needs=luaBudget unit=luabudget role=option
 chunkDispatch MODS TRADEOFF unit=streaming role=part
 luaSkipEmpty LUA SPEEDUP unit=luaengine role=part
 luaTiming DIAG DIAG
+luaTimingTop DIAG DIAG 1 2000 needs=luaTiming
 luaAdvise DIAG DIAG
 luaBudgetAuto LUA TRADEOFF needs=luaBudget unit=luabudget role=part
 luaBoundary DIAG DIAG
@@ -818,6 +819,7 @@ vehicleZoneKey SERVER SPEEDUP
         r.key("chunkDispatch", FLAG, "false", CLIENT, false, "chunkDispatch: fix mods that share the square filter get their square handlers once per loaded chunk (one Lua entry per chunk, only the squares a handler wants) instead of once per square. A handler sees a square after its whole chunk has loaded.");
         r.key("luaSkipEmpty", FLAG, "true", CLIENT, false, "luaSkipEmpty: Lua functions with an empty body (function() end) are not called.");
         r.key("luaTiming", FLAG, "false", CLIENT, false, "luaTiming: once a minute, the ten slowest Lua event handlers to the console (and lua.out with frameLog).");
+        r.key("luaTimingTop", NUM, "10", CLIENT, false, "luaTimingTop: how many Lua event handlers luaTiming lists each minute (the slowest first). Raise it (200) to size every mod's handlers, not just the top ten.");
         r.key("luaAdvise", FLAG, "false", CLIENT, false, "luaAdvise: once a minute, name each Lua handler that costs more than 5 ms per second of Lua time, once per session (advice only).");
         r.key("luaBudgetAuto", FLAG, "false", CLIENT, false, "luaBudgetAuto: each mod handler luaAdvise names becomes a rule in LuaBudget.properties (N from its cost), kept current; edited or deleted rules are left alone.");
         r.key("luaBoundary", FLAG, "false", CLIENT, false, "luaBoundary: diagnostic at telemetryLevel=deep. Counts every Java method called from Lua, and how often the same one is called twice in a frame, once a minute. Off by default.");

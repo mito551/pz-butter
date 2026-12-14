@@ -225,6 +225,9 @@ final class LuaUiTest {
         assert lines.size() == 10 : lines.size();
         assert lines.get(0).equals("[PZButter] lua:   0.200 ms/s  OnTick               60 calls  media/lua/client/H11.lua:21") : lines.get(0);
         assert lines.get(9).contains("H2.lua:12");
+        // luaTimingTop raises the cut: all twelve, then a limit of 3
+        assert LuaTiming.reportLines(java.util.Arrays.asList(s), 60_000_000_000L, 200).size() == 12;
+        assert LuaTiming.reportLines(java.util.Arrays.asList(s), 60_000_000_000L, 3).size() == 3;
     }
 
     // end-to-end LuaTiming stack: eventEnter/Exit, callEnter/Exit (skipped + nested), slowFrame, and 60s window report via injectable clock/sink

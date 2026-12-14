@@ -274,7 +274,7 @@ final class LuaTiming {
     private static void report(long now, long elapsedNs) {
         double seconds = Math.max(1e-9, elapsedNs / 1e9);
         if (guard.on) {
-            List<String> lines = reportLines(stats.values(), elapsedNs);
+            List<String> lines = reportLines(stats.values(), elapsedNs, Math.max(1, Settings.num("luaTimingTop")));
             LogSink.emitReport(lines, Dirs.out("lua.out"), wallClock.getAsLong(), out, guard);
         }
         if (advise) {
@@ -290,12 +290,15 @@ final class LuaTiming {
     }
 
     /** The ten handlers with the most time, slowest first. */
-    static List<String> reportLines(Collection<Stat> all, long elapsedNs) {
+    static List<String> reportLines(Collection<Stat> all, long elapsedNs) { return reportLines(all, elapsedNs, 10); }
+
+    /** The {@code limit} handlers with the most time, slowest first. */
+    static List<String> reportLines(Collection<Stat> all, long elapsedNs, int limit) {
         List<Stat> sorted = new ArrayList<>(all);
         sorted.sort((a, b) -> Long.compare(b.ns, a.ns));
         List<String> out = new ArrayList<>();
         double seconds = Math.max(1e-9, elapsedNs / 1e9);
-        for (int i = 0; i < Math.min(10, sorted.size()); i++) {
+        for (int i = 0; i < Math.min(limit, sorted.size()); i++) {
             Stat s = sorted.get(i);
             String line = String.format(Locale.ROOT, Log.PREFIX + "lua: %7.3f ms/s  %-16s %6d calls  %s:%d",
                 s.ns / 1e6 / seconds, s.event, s.calls, s.file, s.line);

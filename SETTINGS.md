@@ -746,6 +746,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 |---|---|---|---|---|
 | `frameLog` | diag | `false` | overrides | one line per frame in Zomboid/pzbutter/frames.out:   <epoch ms> <frame no> <ms since the last frame started> <ms in the frame step> <its main-thread CPU ms> and per presented frame in present.out, per second in threads.out. |
 | `luaTiming` | diag | `false` | overrides | once a minute, the ten slowest Lua event handlers to the console (and lua.out with frameLog). |
+| `luaTimingTop` | diag | `10` | overrides | how many Lua event handlers luaTiming lists each minute (the slowest first). Raise it (200) to size every mod's handlers, not just the top ten. |
 | `luaAdvise` | diag | `false` | overrides | once a minute, name each Lua handler that costs more than 5 ms per second of Lua time, once per session (advice only). |
 | `luaBoundary` | diag | `false` | overrides | diagnostic at telemetryLevel=deep. Counts every Java method called from Lua, and how often the same one is called twice in a frame, once a minute. Off by default. |
 | `uiTiming` | diag | `false` | overrides | once a minute, the UI's time per frame and the 15 slowest windows go to the console and ui.out (diagnostic). |
