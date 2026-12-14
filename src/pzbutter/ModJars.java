@@ -100,11 +100,17 @@ final class ModJars {
 
     static Path file(Path wovenDir) { return wovenDir.resolve("mods.txt"); }
 
+    /** The mods whose jars ZombieBuddy accepted this launch, as seen at the first frame; the exit-time launcher edit asks it (ZombieBuddy's own set is not readable that late: every jar was left out). */
+    private static volatile Set<String> activeAtRecord;
+
     /** First frame: record the accepted jars in load order. True when the list changed (the launcher edit runs again). */
     static boolean record(Path wovenDir) {
         try {
             List<String> order = new ArrayList<>(zombie.ZomboidFileSystem.instance.getModIDs());
             List<Entry> now = ordered(zbStates(), order, ModJars::sha256);
+            Set<String> ids = new java.util.HashSet<>();
+            for (Entry e : now) ids.add(e.id());
+            activeAtRecord = ids;
             Path f = file(wovenDir);
             if (now.equals(read(f))) return false;
             write(f, now);
@@ -120,7 +126,9 @@ final class ModJars {
     static List<Path> forLauncher(Path wovenDir) {
         try {
             List<String> dropped = new ArrayList<>();
-            List<Entry> ok = recheck(read(file(wovenDir)), ZbAccess.modSet(), zbApprovals(), ModJars::sha256, dropped);
+            Set<String> act = activeAtRecord != null ? activeAtRecord : ZbAccess.modSet();
+            Log.say("wovenJarMods: active mods read from " + (activeAtRecord != null ? "the first frame" : "ZombieBuddy") + ": " + (act == null ? "unreadable" : act.size() + " ids"));
+            List<Entry> ok = recheck(read(file(wovenDir)), act, zbApprovals(), ModJars::sha256, dropped);
             for (String d : dropped) Log.say("wovenJarMods: left out " + d);
             List<Path> out = new ArrayList<>();
             for (Entry e : ok) out.add(e.jar());
