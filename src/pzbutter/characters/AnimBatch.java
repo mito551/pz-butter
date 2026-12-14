@@ -72,7 +72,8 @@ public final class AnimBatch {
             public boolean eligible(Object p) {
                 AnimationPlayer a = (AnimationPlayer) p;
                 return a.parentPlayer == null && a.getRagdollController() == null && !a.isRecording()
-                    && a.getIsoGameCharacter() instanceof zombie.characters.IsoZombie;
+                    && a.getIsoGameCharacter() instanceof zombie.characters.IsoZombie
+                    && !LimbsCoord.owns(a.getIsoGameCharacter());
             }
             public boolean pending(Object p) { return (boolean) pending.get((AnimationPlayer) p); }
             public void pending(Object p, boolean v) { pending.set((AnimationPlayer) p, v); }

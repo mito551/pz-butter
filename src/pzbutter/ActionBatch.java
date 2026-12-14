@@ -181,7 +181,7 @@ public final class ActionBatch {
     public static boolean queue(Object character) {
         justQueued = null;
         try {
-            if (!collecting || !Threads.main() || !(character instanceof zombie.characters.IsoZombie)) return false;
+            if (!collecting || !Threads.main() || !(character instanceof zombie.characters.IsoZombie) || LimbsCoord.owns(character)) return false;
             Access a = access;
             Object c = a.context(character);
             if (c == null) return false;

@@ -267,6 +267,7 @@ public final class SelfTest {
         GovernorTest.run();
         LugliCoordTest.run();
         ChadCoordTest.run();
+        LimbsCoordTest.run();
         LuajitCoordTest.run();
         DirectBufFastTest.run();
         FileQueueFastTest.run();
