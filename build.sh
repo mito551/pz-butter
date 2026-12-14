@@ -36,6 +36,7 @@ WOVEN+=("$B/test-classes")
 fi
 # Plan 38b D2: @Guarded methods get their guard check and catch-all woven in, in both outputs (tests run what ships)
 "$JDK/bin/java" "$HERE/tools/GuardWeave.java" "$CP" "${WOVEN[@]}"
+echo "[build] compile and guard weave: ${SECONDS}s"
 if (( QUICK )); then echo "quick build: tests and checks skipped"; else
 "$JDK/bin/java" "$HERE/tools/Footprints.java" --selftest   # Plan 38b F1 (the full table: tools/footprints.sh, offline)
 mkdir -p "$B/test-classes/pzbutter/golden" && cp "$HERE"/test/pzbutter/golden/* "$B/test-classes/pzbutter/golden/"
@@ -43,26 +44,46 @@ mkdir -p "$B/test-classes/pzbutter/golden" && cp "$HERE"/test/pzbutter/golden/* 
 TEST_TMP="${TMPDIR:-/tmp}/pzbutter-build.$$"   # all lowercase, not mktemp: BootDirPatchesTest looks up lowercased paths
 mkdir -m 700 "$TEST_TMP"; trap 'rm -rf "$TEST_TMP"' EXIT   # trap only after mkdir succeeds: never delete a folder this run did not make
 export TMPDIR="$TEST_TMP"   # python and shell tests; java ignores TMPDIR, so each run below sets java.io.tmpdir
-TEST_HOME="$TEST_TMP/home"; mkdir "$TEST_HOME"
-TEST_JAVA=("$JDK/bin/java" -Duser.home="$TEST_HOME" -Djava.io.tmpdir="$TEST_TMP")
-"${TEST_JAVA[@]}" -ea -Dpz.game="$PZ_GAME" -cp "$B/test-classes:$CP" pzbutter.SelfTest
+# The independent test phases run at the same time (SelfTest, the game-jar weave check, and the light checks), each with its own
+# home and temp folder; their output is printed in a fixed order afterwards. A phase's time is its last line: "[build] <name>: Ns".
+JOBS="$TEST_TMP/jobs"; mkdir "$JOBS"
+JOB_NAMES=() JOB_PIDS=()
+tj() { "$JDK/bin/java" -Duser.home="$TEST_TMP/$JOB/home" -Djava.io.tmpdir="$TEST_TMP/$JOB/tmp" "$@"; }   # test JVM of the running job
+job() {   # job <name> <function>: names are lowercase (BootDirPatchesTest looks up lowercased paths)
+    local n="$1" f="$2"
+    mkdir -p "$TEST_TMP/$n/home" "$TEST_TMP/$n/tmp"
+    ( JOB="$n"; export TMPDIR="$TEST_TMP/$n/tmp"; SECONDS=0; rc=0; "$f" || rc=$?; echo "[build] $n: ${SECONDS}s"; exit $rc ) >"$JOBS/$n.log" 2>&1 &
+    JOB_NAMES+=("$n") JOB_PIDS+=($!)
+}
+job_selftest() { tj -ea -Dpz.game="$PZ_GAME" -cp "$B/test-classes:$CP" pzbutter.SelfTest; }
 # every hook woven by the real ZombieBuddy onto the game jar (own JVM: it rewrites loaded game classes)
-"${TEST_JAVA[@]}" -ea -Djdk.attach.allowAttachSelf=true -XX:+EnableDynamicAgentLoading -cp "$B/test-classes:$CP" pzbutter.WeaveCheck
-"$HERE"/tools/test_lua.sh
-python3 -m unittest discover -s "$HERE/tools" -p 'test_*.py'
-[[ -d "${PZ_GAME%/common/*}/workshop/content/108600/3809306528" ]] && "$HERE"/tools/addon_weave.sh
-"${TEST_JAVA[@]}" -cp "$B/test-classes:$CP" pzbutter.Dump targets > "$B/targets.tsv"
-python3 "$HERE/tools/check_arm.py"
-python3 "$HERE/tools/doc_row.py" --check || { echo "SETTINGS.md is out of date: run python3 tools/doc_row.py" >&2; exit 1; }
-# fix mods (Plan 17): every mod/PZButter_<Target>, shipped or not, must pass the package rules
-mapfile -t FIXMODS < <(find "$HERE/mod" -mindepth 1 -maxdepth 1 -type d -name 'PZButter_*' | sort)
-INSTALL_ARGS=()
-WORKSHOP="${PZ_GAME%/common/*}/workshop/content/108600"   # full-file overrides are checked against the installed targets (Plan 18 B-D8-9)
-[[ -d "$WORKSHOP" ]] && INSTALL_ARGS=(--install "$WORKSHOP")
-(( ${#FIXMODS[@]} == 0 )) || python3 "$HERE/tools/fixmods.py" "${INSTALL_ARGS[@]}" "${FIXMODS[@]}"
-"$HERE"/tools/test_workshop.sh
+job_weavecheck() { tj -ea -Djdk.attach.allowAttachSelf=true -XX:+EnableDynamicAgentLoading -cp "$B/test-classes:$CP" pzbutter.WeaveCheck; }
+job_light() {
+    "$HERE"/tools/test_lua.sh || return 1
+    python3 -m unittest discover -s "$HERE/tools" -p 'test_*.py' || return 1
+    tj -cp "$B/test-classes:$CP" pzbutter.Dump targets > "$B/targets.tsv" || return 1
+    python3 "$HERE/tools/check_arm.py" || return 1
+    python3 "$HERE/tools/doc_row.py" --check || { echo "SETTINGS.md is out of date: run python3 tools/doc_row.py" >&2; return 1; }
+    # fix mods (Plan 17): every mod/PZButter_<Target>, shipped or not, must pass the package rules
+    local fm=() inst=() ws="${PZ_GAME%/common/*}/workshop/content/108600"   # full-file overrides are checked against the installed targets (Plan 18 B-D8-9)
+    mapfile -t fm < <(find "$HERE/mod" -mindepth 1 -maxdepth 1 -type d -name 'PZButter_*' | sort)
+    [[ -d "$ws" ]] && inst=(--install "$ws")
+    (( ${#fm[@]} == 0 )) || python3 "$HERE/tools/fixmods.py" "${inst[@]}" "${fm[@]}" || return 1
+    "$HERE"/tools/test_workshop.sh
+}
+job selftest job_selftest
+job weavecheck job_weavecheck
+job light job_light
+fail=0
+for i in "${!JOB_NAMES[@]}"; do
+    wait "${JOB_PIDS[$i]}" || fail=1
+    cat "$JOBS/${JOB_NAMES[$i]}.log"
+done
+(( fail == 0 )) || { echo "build: a test phase failed (see above)" >&2; exit 1; }
+[[ -d "${PZ_GAME%/common/*}/workshop/content/108600/3809306528" ]] && { t=$SECONDS; "$HERE"/tools/addon_weave.sh; echo "[build] addon_weave: $((SECONDS - t))s"; }
 fi
 
+echo "[build] all tests and checks done at ${SECONDS}s"
 printf 'ZB-Preload: true\n' > "$B/MANIFEST.MF"
 "$JDK/bin/jar" --create --file "$B/PZButter.jar" --manifest "$B/MANIFEST.MF" -C "$B/classes" .
 for c in Dirs Log; do "$JDK/bin/jar" tf "$B/PZButter.jar" | grep -qx "pzbutter/$c.class" || { echo "PZButter.jar lacks $c (Preload needs it)" >&2; exit 1; }; done
