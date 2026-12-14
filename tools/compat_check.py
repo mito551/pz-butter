@@ -12,7 +12,8 @@ chad = open(f'{src}/ChadCoord.java').read()
 rows = []
 for m in re.finditer(r'new Row\("(\w+)", "(\w+)", "[^"]*", List\.of\(([^)]*)\), Side\.(\w+), "(\w*)", (true|false)\)', chad):
     rows.append(dict(part=m[1], keys=re.findall(r'"(\w+)"', m[3]), side=m[4], scene=m[5], watches=m[6] == 'true'))
-if len(rows) != 49: errs.append(f'ChadCoord: parsed {len(rows)} rows, expected 49')
+declared = len(re.findall(r'new Row\("', chad))
+if len(rows) != declared: errs.append(f'ChadCoord: parsed {len(rows)} of {declared} rows (the row pattern no longer matches one)')
 by = collections.defaultdict(list)
 for r in rows:
     for k in r['keys']:
