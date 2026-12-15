@@ -57,6 +57,7 @@ final class LuaFiles {
 
     static void init() {
         guard.arm();
+        if (guard.on && GameCompat.hasModStorage()) { Log.say("luaFileWriteThrottle: off, this game keeps each mod's files in ModStorage (its own folder and name rules)"); guard.off(); }
         cacheDir = zombie.Lua.LuaManager::getLuaCacheDir;
         if (guard.on) Threads.onExit(LuaFiles::flushAll, "PZButter-luafiles");
     }

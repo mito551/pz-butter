@@ -22,6 +22,22 @@ public final class GameCompat {
         return FBO == null || (boolean) FBO.get();
     }
 
+    /**
+     * 42.23 sends every mod's file calls (getFileWriter/Reader/Input/Output) through {@code zombie.Lua.ModStorage}: a per-mod folder, name
+     * checks, forbidden extensions, the legacy-folder fallback. A patch that works out the file's place itself (luaFileWriteThrottle) would
+     * write to the wrong folder there, so it stays off on a game that has the class.
+     */
+    public static boolean hasModStorage() {
+        return MOD_STORAGE;
+    }
+
+    private static final boolean MOD_STORAGE = classPresent("zombie.Lua.ModStorage");
+
+    private static boolean classPresent(String name) {
+        try { Class.forName(name, false, ClassLoader.getSystemClassLoader()); return true; }
+        catch (Throwable t) { return false; }
+    }
+
     /** Core.gameSaveWorld: a public field in 42.22, a private field behind gameSaveWorld() in 42.23. */
     private static final MethodHandle SAVE_WORLD = findSaveWorld();
 
