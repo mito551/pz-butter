@@ -764,6 +764,9 @@ hordeFast ENTITIES TRADEOFF needs=hordeSched unit=horde role=option
 hordeSee ENTITIES TRADEOFF needs=hordeSched unit=horde role=option
 hordeTouch ENTITIES TRADEOFF needs=hordeSched unit=horde role=option
 hordePush ENTITIES TRADEOFF needs=hordeSched unit=horde role=option
+hordeTurn RENDER TRADEOFF needs=hordeRender unit=horde role=option
+hordeThin RENDER TRADEOFF needs=hordeRender unit=horde role=option
+hordeFirst RENDER TRADEOFF needs=hordeRender unit=horde role=option
 """;
     private static final Map<String, Meta> METAS = new LinkedHashMap<>();
     /** The accepted range of each NUM key that has one (defaultsRev excepted), from META. */
@@ -1467,6 +1470,9 @@ hordePush ENTITIES TRADEOFF needs=hordeSched unit=horde role=option
         r.key("hordeSee", FLAG, "true", CLIENT, false, "hordeSee: with hordeSched, a square's could-see/can-see answer is kept until the lighting or the square changes.");
         r.key("hordeTouch", FLAG, "true", CLIENT, false, "hordeTouch: with hordeSched, zombie touches with players, animals and pushable items are checked against a per-frame list instead of every object.");
         r.key("hordePush", FLAG, "true", CLIENT, false, "hordePush: with hordeSched, pushes between zombies run by elapsed time, not per frame, so the crowd spreads at the same pace at any frame rate.");
+        r.key("hordeTurn", FLAG, "true", CLIENT, false, "hordeTurn: with hordeRender, an impostor's picture is re-baked at once when its model has turned too far; off, the turn arrives with the next scheduled bake.");
+        r.key("hordeThin", FLAG, "true", CLIENT, false, "hordeThin: with hordeRender, a model's lights are recomputed once per half second while its picture stays the same.");
+        r.key("hordeFirst", FLAG, "true", CLIENT, false, "hordeFirst: with hordeRender, zombies with no picture yet are ordered by distance, nearest first.");
         r.reserved("serverPathfinding", SERVER);
         r.reserved("serverSqliteAsyncSave", SERVER);
         r.reserved("serverUdpBuffers", SERVER);

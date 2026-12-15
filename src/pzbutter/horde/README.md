@@ -60,5 +60,12 @@ The map below is filled in as the port's stages land.
 | Prep.java | anim/Prep.java |
 | Draw.java | anim/Draw.java |
 | HordeAnimPatches.java | anim/AnimModule.java + Act.patch + Prep.patch |
+| Crowd.java | render/Crowd.java |
+| CrowdDrawer.java | render/CrowdDrawer.java |
+| Atlas.java | render/Atlas.java |
+| Page.java | render/Page.java |
+| Slot.java | render/Slot.java |
+| Job.java | render/Job.java |
+| Lazy.java | render/Lazy.java |
+| HordeRenderPatches.java | render/RenderModule.java |
 | (not ported: Pool.java — pz-butter's FrameBatch pool runs the batches; Smooth/Diag/Why/Hid/Check/Slow — dev and diagnostics layers) | |
-| (later stages land here) | render, perf |

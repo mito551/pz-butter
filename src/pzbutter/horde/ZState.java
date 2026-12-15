@@ -61,6 +61,12 @@ public final class ZState {
         return n;
     }
 
+    /** The zombie's slot's current content, without creating one (null while the engine is off). */
+    public static Object peek(Object zombie) {
+        Field f = field;
+        return zombie == null || f == null ? null : f.get(zombie);
+    }
+
     /** Drops a zombie's state (resetForReuse). */
     public static void clear(Object zombie) {
         Field f = field;
