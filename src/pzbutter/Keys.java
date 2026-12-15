@@ -59,7 +59,8 @@ final class Keys {
         4, List.of("luaRequireIndex"),                                    // Lugli round: stamped on all mutators, safe to default on
         5, List.of("vsyncAdaptive"),                                      // 2026-12-07: off until re-measured on a real display (D-021)
         6, List.of("frameStartGate", "zbRetransformBatch", "bootDirCache", "squareDefer", "chunkHandoffDivisor",
-            "chunkHandoffFrameBudgetUs", "bakeScheduler", "hotsaveIntervalSec", "centerFirstLoad", "frameThreads"));
+            "chunkHandoffFrameBudgetUs", "bakeScheduler", "hotsaveIntervalSec", "centerFirstLoad", "frameThreads"),
+        7, List.of("zbPatchBatch"));                                      // 2026-12-15: on by default since C-294; files written while it was off kept "false"
 
     /** What modProfile sets, whatever the file says for these keys (SPEC 3.10). */
     static final Map<String, String> PERFORMANCE = Map.of("modCompat", "report", "uiRetainedMods", "true");
@@ -788,7 +789,7 @@ vehicleZoneKey SERVER SPEEDUP
         Map<String, Key> m = new LinkedHashMap<>();
         Reg r = new Reg(l, m);
         r.key("enabled", FLAG, "true", BOTH, false, "enabled: master switch. When false every feature below stays off and the game runs stock.");
-        r.key("defaultsRev", NUM, "6", CLIENT, false, "defaultsRev: written by PZ Butter; do not edit.");
+        r.key("defaultsRev", NUM, "7", CLIENT, false, "defaultsRev: written by PZ Butter; do not edit.");
         r.key("overrides", TEXT, "", BOTH, false, "overrides: every other setting, as +id (on), -id (off) or id=value, separated by spaces.\nExample: overrides=+cutawayFast -limiterSleep bakeFrameBudget=4\nThe ids and what they do are listed in SETTINGS.md. A group switch set to false beats this line.");
         for (Group g : Group.values()) {
             String sw = Overrides.groupSwitch(g);
