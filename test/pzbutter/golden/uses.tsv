@@ -32,6 +32,7 @@ CameraPatches.Update	present,driveTrace
 CaseFs.Inside	modViewpoint
 VpRawget.Get	modViewpoint
 VpRawget.Skip	modViewpoint
+VpLightNeighbour.Neighbour	modViewpoint
 CensusPatches.FrameStep	devCensus
 CensusPatches.PreEnd	devCensus
 CensusPatches.PreStart	devCensus

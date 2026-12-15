@@ -47,7 +47,7 @@ final class ModCompat {
     }
 
     /** The classes whose nested classes are PZ Butter's holders. */
-    static final Class<?>[] OUTERS = {SmPatchesModels.class, VpPatches.class, XegPatches.class, ShelfPatches.class, KjewPatches.class, CaseFs.class, VpRawget.class, AtmPatches.class, VhPatches.class, VppPatches.class, PrPatches.class, Patches.class, DeliveryPatches.class, LuaPatches.class, CorePatches.class, ScriptPatches.class, EnumPatches.class, UiPatches.class, MapPatches.class,
+    static final Class<?>[] OUTERS = {SmPatchesModels.class, VpPatches.class, XegPatches.class, ShelfPatches.class, KjewPatches.class, CaseFs.class, VpRawget.class, VpLightNeighbour.class, AtmPatches.class, VhPatches.class, VppPatches.class, PrPatches.class, Patches.class, DeliveryPatches.class, LuaPatches.class, CorePatches.class, ScriptPatches.class, EnumPatches.class, UiPatches.class, MapPatches.class,
         TexPatches.class,
         CharacterTexPatches.class,
         SoundPatches.class, WorldPatches.class, ChunkPatches.class, LogPatches.class, ZombiePatches.class, GpuPatches.class, CensusPatches.class,
