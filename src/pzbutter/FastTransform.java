@@ -63,9 +63,28 @@ final class FastTransform implements ClassFileTransformer {
 
     /** Stack-map resolver shared across all bytecode transforms. Never loads a class. */
     static ClassFile classFile(ClassLoader loader) {
-        ClassLoader l = loader != null ? loader : ClassLoader.getSystemClassLoader();
         return ClassFile.of(ClassFile.ClassHierarchyResolverOption.of(
-            ClassHierarchyResolver.ofResourceParsing(l).orElse(ClassHierarchyResolver.defaultResolver())));
+            loader == null || loader == ClassLoader.getSystemClassLoader() ? SYSTEM_HIERARCHY : hierarchy(loader)));
+    }
+
+    private static ClassHierarchyResolver hierarchy(ClassLoader l) {
+        return ClassHierarchyResolver.ofResourceParsing(l).orElse(ClassHierarchyResolver.defaultResolver());
+    }
+
+    /**
+     * The game's loader, remembered for the whole run: ofResourceParsing keeps nothing, so every stack map and every verify opened and
+     * parsed the same class files again. Only found classes are kept (not the JDK's cached(), which keeps misses too): a class that is
+     * missing now can come with a mod jar that joins the class path later.
+     */
+    private static final ClassHierarchyResolver SYSTEM_HIERARCHY = keepFound(hierarchy(ClassLoader.getSystemClassLoader()));
+
+    static ClassHierarchyResolver keepFound(ClassHierarchyResolver from) {
+        Map<ClassDesc, ClassHierarchyResolver.ClassHierarchyInfo> found = new ConcurrentHashMap<>();
+        return c -> {
+            var info = found.get(c);
+            if (info == null && (info = from.getClassInfo(c)) != null) found.put(c, info);
+            return info;
+        };
     }
 
     /** A Rewrites result for one class. A key spread over several classes shows a class's failure until that class applies, not a later class's "on". */

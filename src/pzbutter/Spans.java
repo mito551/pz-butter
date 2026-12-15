@@ -8,8 +8,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicLongArray;
 
 /**
- * Frame-local time spans. The main thread packs up to 256 spans per frame into one {@code long[]} of
- * stride-3 triples; each producer thread owns a 1024-slot ring drained by the main thread.
+ * Frame-local time spans. The main thread keeps up to 256 spans per frame in fixed arrays; each producer thread owns a 1024-slot ring drained by the main thread.
  */
 public final class Spans {
     public static final Guard guard = new Guard("spikeSpans");
@@ -23,8 +22,9 @@ public final class Spans {
     private static final int RING_CAP = 1024;
     private static final int RING_MASK = RING_CAP - 1;
 
-    // main thread: (category, start, end) triples, stride 3
-    private static final long[] frame = new long[FRAME_CAP * 3];
+    // main thread: one span per index
+    private static final int[] cats = new int[FRAME_CAP];
+    private static final long[] starts = new long[FRAME_CAP], ends = new long[FRAME_CAP];
     private static int count;
     private static int overflow;
     private static final long[] overflowNs = new long[N];
@@ -48,10 +48,9 @@ public final class Spans {
         if (!guard.on || category < 0 || category >= N) return;   // called from hooks: never throws
         int i = count;
         if (i < FRAME_CAP) {
-            int b = i * 3;
-            frame[b] = category;
-            frame[b + 1] = startNs;
-            frame[b + 2] = endNs;
+            cats[i] = category;
+            starts[i] = startNs;
+            ends[i] = endNs;
             count = i + 1;
         } else {
             overflow++;
@@ -114,19 +113,9 @@ public final class Spans {
         Arrays.fill(labels, null);
     }
 
+    /** Main thread: the live arrays, not copies (this runs every measured frame). Good until the next add, label or resetFrame; only the first count() entries of the span arrays are this frame's. */
     static FrameView frameView() {
-        int n = count;
-        int[] cats = new int[n];
-        long[] starts = new long[n];
-        long[] ends = new long[n];
-        for (int i = 0; i < n; i++) {
-            int b = i * 3;
-            cats[i] = (int) frame[b];
-            starts[i] = frame[b + 1];
-            ends[i] = frame[b + 2];
-        }
-        return new FrameView(n, cats, starts, ends, overflow, overflowNs.clone(), overflowCounts.clone(),
-                dropped.get(), labels.clone());
+        return new FrameView(count, cats, starts, ends, overflow, overflowNs, overflowCounts, dropped.get(), labels);
     }
 
     static long droppedForTest() { return dropped.get(); }

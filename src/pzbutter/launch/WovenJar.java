@@ -112,9 +112,10 @@ public final class WovenJar {
             if (inst != null) for (Class<?> c : inst.getAllLoadedClasses()) loaded.add(c.getName().replace('.', '/'));
             start(Dirs.out("woven").toPath(), System.getProperty("java.class.path", ""), java.io.File.pathSeparator,
                 Settings.enabled && Settings.flag("wovenJar"), loaded, t -> inst.addTransformer(t, false));
-            if (mode != Mode.DUMP) Settings.track(false);   // only a launch that saves needs the keys read
         } catch (Throwable t) {
             Log.say("wovenJar off: " + t);
+        } finally {
+            if (mode != Mode.DUMP) Settings.track(false);   // only a launch that saves needs the keys read
         }
     }
 

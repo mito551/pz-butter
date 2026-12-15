@@ -66,6 +66,7 @@ final class BootFastTest {
         mipScratchIsRows();
         gateRefusesStaleLocals();
         verifyOkRemembered();
+        hierarchyKeepsFoundOnly();
         precompileSameAsStock();
         precompileChangedFileMisses();
         precompileCompileErrorFallsBack();
@@ -347,6 +348,20 @@ final class BootFastTest {
             FastTransform.resetVerifyCaches();
             java.nio.file.Files.deleteIfExists(f);
         }
+    }
+
+    /** A found class is looked up once; a miss is asked again, because a mod jar can join the class path later. */
+    static void hierarchyKeepsFoundOnly() {
+        var known = java.lang.constant.ClassDesc.of("a.Known");
+        var late = java.lang.constant.ClassDesc.of("a.Late");
+        var info = java.lang.classfile.ClassHierarchyResolver.ClassHierarchyInfo.ofClass(java.lang.constant.ConstantDescs.CD_Object);
+        int[] asked = new int[1];
+        boolean[] joined = new boolean[1];
+        var r = FastTransform.keepFound(c -> { asked[0]++; return c.equals(known) || joined[0] ? info : null; });
+        assert r.getClassInfo(known) == info && r.getClassInfo(known) == info && asked[0] == 1 : "found once: " + asked[0];
+        assert r.getClassInfo(late) == null : "missing now";
+        joined[0] = true;
+        assert r.getClassInfo(late) == info : "found after its jar joined";
     }
 
     static void gateRefusesStaleLocals() {
