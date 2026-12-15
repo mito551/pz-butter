@@ -29,7 +29,8 @@ public final class HordeKeysTest {
 
     private static void defaults() throws java.io.IOException {
         load("enabled=true\ndefaultsRev=2\n");
-        assert Settings.flag("horde") : "master on by default (Full)";
+        assert !Settings.flag("horde") : "master off by default until the in-game check on 42.23";
+        load("enabled=true\ndefaultsRev=2\nhorde=true\n");
         for (String m : new String[]{"hordeSched", "hordeAnim", "hordeRender", "hordePerf", "hordeTune"})
             assert Settings.flag(m) : m + " on by default";
         for (String r : new String[]{"hordeNear", "hordeFar", "hordeGibs", "hordeMdl", "hordeHzLow"})
@@ -43,14 +44,16 @@ public final class HordeKeysTest {
     }
 
     private static void aliasResolution() throws java.io.IOException {
-        load("enabled=true\ndefaultsRev=2\nentityUpdatePipeline=false\nhordeSched=true\n");
+        load("enabled=true\ndefaultsRev=2\nhorde=true\nentityUpdatePipeline=false\nhordeSched=true\n");
         assert Settings.hordeArmed("hordeSched") : "an explicit module key wins over an explicit old key";
-        load("enabled=true\ndefaultsRev=2\nzombieAnimDistantSkip=true\n");
+        load("enabled=true\ndefaultsRev=2\nhorde=true\nzombieAnimDistantSkip=true\n");
         assert Settings.hordeArmed("hordeAnim") : "an explicitly set old key arms the module";
-        load("enabled=true\ndefaultsRev=2\nentityUpdateParallel=false\n");
+        load("enabled=true\ndefaultsRev=2\nhorde=true\nentityUpdateParallel=false\n");
         assert !Settings.hordeArmed("hordeSched") : "an explicitly set old key false keeps the module off";
+        load("enabled=true\ndefaultsRev=2\nhorde=true\n");
+        assert Settings.hordeArmed("hordeSched") : "no explicit module key: the module default (on under the master)";
         load("enabled=true\ndefaultsRev=2\n");
-        assert Settings.hordeArmed("hordeSched") : "no explicit key: the module default";
+        assert !Settings.hordeArmed("hordeSched") : "master off by default: nothing armed";
     }
 
     private static void templateLines() {
