@@ -47,7 +47,7 @@ public final class HordeKeysTest {
         assert Settings.hordeArmed("hordeSched") : "an explicit module key wins over an explicit old key";
         load("enabled=true\ndefaultsRev=2\nzombieAnimDistantSkip=true\n");
         assert Settings.hordeArmed("hordeAnim") : "an explicitly set old key arms the module";
-        load("enabled=true\ndefaultsRev=2\nentityUpdatePipeline=false\n");
+        load("enabled=true\ndefaultsRev=2\nentityUpdateParallel=false\n");
         assert !Settings.hordeArmed("hordeSched") : "an explicitly set old key false keeps the module off";
         load("enabled=true\ndefaultsRev=2\n");
         assert Settings.hordeArmed("hordeSched") : "no explicit key: the module default";

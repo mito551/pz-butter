@@ -348,14 +348,21 @@ public final class Settings {
     /** A horde module's gate: the master switch, then the module key — unless the player set that key's old pz-butter key explicitly, which then governs (an explicit horde key always wins). */
     public static boolean hordeArmed(String module) {
         if (!flag("horde")) return false;
-        if (raw(module) != null) return flag(module);
+        if (explicit(module)) return flag(module);
         List<String> aliases = HORDE_ALIASES.get(module);
         if (aliases != null)
             for (String a : aliases) {
                 String v = raw(a);
-                if (v != null) return bool(v, true);
+                if (v != null && explicit(a)) return bool(v, true);
             }
         return flag(module);
+    }
+
+    /** The player's file names the key: its own line or a token of the overrides line (resolved defaults do not count). */
+    static boolean explicit(String key) {
+        if (Training.overlay(key) != null) return true;
+        if (props.getProperty(key) != null) return true;
+        return Overrides.parse(props.getProperty("overrides")).containsKey(key);
     }
 
     /** A token of the overrides line that no registry key owns (an add-on item such as vpp.bake): "true" for +id, "false" for -id, else null. */
