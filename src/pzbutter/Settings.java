@@ -336,6 +336,27 @@ public final class Settings {
         return (Boolean) c;
     }
 
+    /** Old pz-butter keys that a horde module replaces; an explicitly set one governs its module (hordeArmed). */
+    private static final java.util.Map<String, java.util.List<String>> HORDE_ALIASES = java.util.Map.of(
+        "hordeSched", java.util.List.of("entityUpdateParallel", "entityUpdatePipeline", "schedulerClassifyParallel", "playerLosParallel"),
+        "hordeAnim", java.util.List.of("animBonesParallel", "animBatchAsync", "zombieAnimDistantSkip", "zombieBoneSkipOffscreen", "lazyPose", "skinTransformsPrecompute"),
+        "hordeRender", java.util.List.of("atlasBatch", "atlasBatchFlush", "hordeBatch"),
+        "hordePanels", java.util.List.of("uiRetained", "uiRetainHandles"),
+        "hordeBlood", java.util.List.of("bloodRebakeCoalesceMs"));
+
+    /** A horde module's gate: the master switch, then the module key — unless the player set that key's old pz-butter key explicitly, which then governs (an explicit horde key always wins). */
+    public static boolean hordeArmed(String module) {
+        if (!flag("horde")) return false;
+        if (raw(module) != null) return flag(module);
+        List<String> aliases = HORDE_ALIASES.get(module);
+        if (aliases != null)
+            for (String a : aliases) {
+                String v = raw(a);
+                if (v != null) return bool(v, true);
+            }
+        return flag(module);
+    }
+
     /** A token of the overrides line that no registry key owns (an add-on item such as vpp.bake): "true" for +id, "false" for -id, else null. */
     static String overrideValue(String id) {
         return Overrides.parse(props.getProperty("overrides")).get(id);

@@ -217,6 +217,7 @@ public final class SelfTest {
         ZbScanTest.run();
         ZbsKeysTest.run();
         KeysMetaTest.run();
+        HordeKeysTest.run();
         RewritesEnabledTest.run();
         OverridesTest.run();
         ResolveTest.run();

@@ -737,6 +737,27 @@ serverPathfinding SERVER SPEEDUP
 serverSqliteAsyncSave SERVER SPEEDUP
 serverUdpBuffers SERVER SPEEDUP
 vehicleZoneKey SERVER SPEEDUP
+horde TOP TOP
+hordeSched ENTITIES TRADEOFF unit=horde role=option
+hordeAnim ENTITIES TRADEOFF unit=horde role=option
+hordeRender RENDER TRADEOFF unit=horde role=option
+hordePerf LUA TRADEOFF unit=horde role=option
+hordeTune ENTITIES TRADEOFF unit=horde role=option
+hordePanels LUA TRADEOFF needs=hordePerf unit=horde role=option
+hordeCars ENTITIES TRADEOFF needs=hordePerf unit=horde role=option
+hordeMask RENDER TRADEOFF needs=hordePerf unit=horde role=option
+hordeTab UI TRADEOFF needs=hordePerf unit=horde role=option
+hordeBlood RENDER TRADEOFF needs=hordePerf unit=horde role=option
+hordeDolls RENDER TRADEOFF needs=hordePerf unit=horde role=option
+hordeMips BOOT TRADEOFF needs=hordePerf unit=horde role=option
+hordeBeasts ENTITIES TRADEOFF needs=hordePerf unit=horde role=option
+hordeEarly RENDER TRADEOFF needs=hordePerf unit=horde role=option
+hordeAtlas RENDER TRADEOFF needs=hordeRender unit=horde role=option
+hordeNear ENTITIES TRADEOFF needs=hordeSched unit=horde role=option
+hordeFar ENTITIES TRADEOFF needs=hordeSched unit=horde role=option
+hordeGibs ENTITIES TRADEOFF needs=hordeSched unit=horde role=option
+hordeMdl RENDER TRADEOFF needs=hordeRender unit=horde role=option
+hordeHzLow ENTITIES TRADEOFF needs=hordeSched unit=horde role=option
 """;
     private static final Map<String, Meta> METAS = new LinkedHashMap<>();
     /** The accepted range of each NUM key that has one (defaultsRev excepted), from META. */
@@ -1412,6 +1433,28 @@ vehicleZoneKey SERVER SPEEDUP
         r.key("luajitMode", MODE, "auto", CLIENT, false, "luajitMode: whether pz-luajit runs (auto and on: it runs; off: PZ Butter switches it off from the next launch through Zomboid/pz-luajit.properties, and PZ Butter's own Lua engine runs instead). Shown only while pz-luajit is installed.");
         r.key("devLuajitSide", TEXT, "", CLIENT, false, "devLuajitSide: test arms only; pzb keeps PZ Butter's Lua engine keys on while pz-luajit runs (the shadowed classes' hooks stay off).");
         r.key("bootScreen", MODE, "butter", CLIENT, false, "bootScreen: whose loading-screen progress runs while Lugli Fast Loading is also installed (butter: PZ Butter's boot screen; lugli: Lugli's). The dropdown offers butter and lugli; set bootScreen=off in pzbutter.properties to run neither. Shown only while Lugli Fast Loading is installed.");
+        // horde: the pz-horde crowd engine (adapted under its MIT licence; see src/pzbutter/horde/README.md).
+        r.key("horde", FLAG, "true", CLIENT, false, "horde: the crowd engine (adapted from pz-horde, holydrug, MIT): adaptive zombie scheduling, shared bone work, an impostor atlas for far zombies and per-frame savings, on by default. false: every horde part acts as in the unmodded game.");
+        r.key("hordeSched", FLAG, "true", CLIENT, false, "hordeSched: with horde, the adaptive crowd scheduler: per-zombie update periods, ranks and budgets, and the fast separate and sight paths. Replaces entityUpdateParallel, entityUpdatePipeline, schedulerClassifyParallel and playerLosParallel; set one of those explicitly to arm or disarm this module instead.");
+        r.key("hordeAnim", FLAG, "true", CLIENT, false, "hordeAnim: with horde, the shared bone work: one pose pass per animation with the pose cache, clips, slow-motion and skip paths. Replaces animBonesParallel, animBatchAsync, zombieAnimDistantSkip, zombieBoneSkipOffscreen, lazyPose and skinTransformsPrecompute; set one of those explicitly to arm or disarm this module instead.");
+        r.key("hordeRender", FLAG, "true", CLIENT, false, "hordeRender: with horde, zombies on screen draw from a premultiplied impostor atlas instead of their full models when the atlas can keep up, depth-sorted, with shadow and flicker safeguards. Replaces hordeBatch, atlasBatch and atlasBatchFlush.");
+        r.key("hordePerf", FLAG, "true", CLIENT, false, "hordePerf: with horde, the per-frame savings: retained HUD panels, vehicle animation skip, the weather mask, UI frame throttling, blood splat batching, mannequin and mipmap handling.");
+        r.key("hordeTune", FLAG, "true", CLIENT, false, "hordeTune: with horde, the scheduler's tuning: the update budget levels and the negative-feedback periods.");
+        r.key("hordePanels", FLAG, "true", CLIENT, false, "hordePanels: with hordePerf, HUD panels that drew nothing new since their last frame are drawn from their recorded draw list. Replaces uiRetained.");
+        r.key("hordeCars", FLAG, "true", CLIENT, false, "hordeCars: with hordePerf, idle vehicles skip their animation-player update.");
+        r.key("hordeMask", FLAG, "true", CLIENT, false, "hordeMask: with hordePerf, the weather fx mask draws only when its frame changed.");
+        r.key("hordeTab", FLAG, "true", CLIENT, false, "hordeTab: with hordePerf, the game's own UI frame throttle runs with the crowd engine's budget.");
+        r.key("hordeBlood", FLAG, "true", CLIENT, false, "hordeBlood: with hordePerf, blood splats dirty their chunk texture once per frame and render from the game's own path after one redraw. Replaces bloodRebakeCoalesceMs.");
+        r.key("hordeDolls", FLAG, "true", CLIENT, false, "hordeDolls: with hordePerf, mannequin (clothing doll) model data is set once per draw.");
+        r.key("hordeMips", FLAG, "true", CLIENT, false, "hordeMips: with hordePerf, texture loads ask for their mipmaps once, at the level the atlas keeps.");
+        r.key("hordeBeasts", FLAG, "true", CLIENT, false, "hordeBeasts: with hordePerf, animals reuse the zombie atlas pages.");
+        r.key("hordeEarly", FLAG, "true", CLIENT, false, "hordeEarly: with hordePerf, texture pages are requested before their first draw needs them.");
+        r.key("hordeAtlas", FLAG, "true", CLIENT, false, "hordeAtlas: with hordeRender, the impostor atlas is on; false draws every zombie as its model.");
+        r.key("hordeNear", FLAG, "false", CLIENT, false, "hordeNear: RAW: with hordeSched, the nearest zombies keep the game's own detail path. pz-horde ships this off; turning it on trades fidelity for speed.");
+        r.key("hordeFar", FLAG, "false", CLIENT, false, "hordeFar: RAW: with hordeSched, far zombies take the lowest detail path. pz-horde ships this off.");
+        r.key("hordeGibs", FLAG, "false", CLIENT, false, "hordeGibs: RAW: with hordeSched, gib (physics-object) postupdate is skipped for far zombies. pz-horde ships this off.");
+        r.key("hordeMdl", FLAG, "false", CLIENT, false, "hordeMdl: RAW: with hordeRender, impostors draw with no model pass at all, even close up. pz-horde ships this off.");
+        r.key("hordeHzLow", FLAG, "false", CLIENT, false, "hordeHzLow: RAW: with hordeSched, the pose rate of the farthest visible tier drops to its floor. pz-horde ships this off.");
         r.reserved("serverPathfinding", SERVER);
         r.reserved("serverSqliteAsyncSave", SERVER);
         r.reserved("serverUdpBuffers", SERVER);
@@ -1489,6 +1532,7 @@ vehicleZoneKey SERVER SPEEDUP
      */
     static String pageRows() {
         StringBuilder b = new StringBuilder("flag\tenabled\tTOP\n");
+        b.append("flag\thorde\tTOP\n");   // the crowd engine's one options-page switch; its sub-keys stay in the properties file
         for (Group g : Group.values()) {
             String sw = Overrides.groupSwitch(g);
             if (sw == null) continue;
@@ -1496,6 +1540,7 @@ vehicleZoneKey SERVER SPEEDUP
             b.append("flag\t").append(sw).append('\t').append(g).append('\n');
             for (Key k : visibleIn(g))
                 if (k.name().equals("bootScreen") && !LugliCoord.flInstalled() || k.name().equals("luajitMode") && !LuajitCoord.present()) continue;
+                else if (k.name().startsWith("horde") && !k.name().equals("horde")) continue;   // horde sub-keys: properties only
                 else if (k.kind() == Kind.TRADEOFF && k.type() != Type.TEXT)
                     b.append(k.type().name().toLowerCase(java.util.Locale.ROOT)).append('\t').append(k.name()).append('\t').append(g).append('\n');
         }
