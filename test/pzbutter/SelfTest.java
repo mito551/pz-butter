@@ -120,6 +120,7 @@ public final class SelfTest {
         ZombieMemoTest.run();
         InvokeQueueStatsTest.run();
         LuaDebugGateTest.run();
+        GlPopsTest.run();
         LootTimingTest.run();
         ClassReadAheadTest.run();
         LootDeferTest.run();

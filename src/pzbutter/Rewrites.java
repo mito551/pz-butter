@@ -31,7 +31,8 @@ final class Rewrites {
             Map.entry("zombieStatsFold", List.of("entityUpdateParallel")),   // the batch's statistics hand-off is this call swap
             Map.entry("puddleEarlyZ", List.of("fogEarlyZ")),
             Map.entry("fileInflight", List.of("bootPump")),
-            Map.entry("texCompress", List.of("texCompressDiskCache")));
+            Map.entry("texCompress", List.of("texCompressDiskCache")),
+            Map.entry("glCounters", List.of("fogPass", "rainTilesInstanced")));   // C-317: whoever feeds the GL shadow
 
     record R(String key, String cls, boolean addsFields, BiFunction<byte[], ClassLoader, byte[]> fn, List<String> alsoBy) {
         R(String key, String cls, boolean addsFields, BiFunction<byte[], ClassLoader, byte[]> fn) {
@@ -63,6 +64,7 @@ final class Rewrites {
 
     static {
         ALL.add(new R("ecsLookupFast", FastTransform.ECS, false, FastTransform::ecs));
+        for (String c : GlPops.CLASSES) ALL.add(new R("glCounters", c, false, GlPops::rewrite));   // C-317
         ALL.add(new R("profilerThreadMemo", FastTransform.PROFILER, false, FastTransform::profiler));
         ALL.add(new R("sleepCheckMemo", FastTransform.PLAYER, false, FastTransform::sleep));
         ALL.add(new R("lightSwitchCheckMs", FastTransform.SWITCH, true, FastTransform::lightSwitch));
