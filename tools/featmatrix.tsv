@@ -14,7 +14,7 @@ reflexBoost	platform	reflexBoost=true		frame pacing / delivery	S3,S6	bare	Sandbo
 vblankLock	platform	vblankLock=true		frame pacing / delivery	GAP:X11 + NVIDIA + vsync only; Proton window system differs; vsync pass is Task 7	bare	Sandbox/pzb-test-bare	none	sub-keys: reflexCapFps; try in S3v if Task 7 allows	present
 luaBudget	perf	luaBudget=true		Lua runtime / general game thread	GAP:no rules file in the test setup, so no effect (LuaBudget.properties rules needed)	bare	Sandbox/pzb-test-bare	none	sub-keys: zombieStride luaBudgetFps luaBudgetAuto luaTickHz luaTickMaxStaleMs luaTickModsCapped luaTickModsEveryFrame luaTickStagger luaTickCostAware luaTickScan luaTickInputWake luaZombieLod luaZombieCostShare luaZombieExempt luaZombieWriters luaZombieReadSkip luaTickSlack	
 luaSkipEmpty	perf	luaSkipEmpty=true		Lua runtime / general game thread	S3,S6	bare	Sandbox/pzb-test-bare	luaEventSkipEmpty	default on	luaengine
-luaTiming	diag	luaTiming=true		diagnostic / dev	S3	bare	Sandbox/pzb-test-bare	none	smoke: lua.out	
+luaTiming	diag	luaTiming=true		diagnostic / dev	S3	bare	Sandbox/pzb-test-bare	none	smoke: lua.out; sub-keys: luaTimingTop	
 luaAdvise	diag	luaAdvise=true		diagnostic / dev	S3	bare	Sandbox/pzb-test-bare	none	smoke: console advice line	
 luaBoundary	diag	luaBoundary=true	telemetryLevel=deep	diagnostic / dev	S3	bare	Sandbox/pzb-test-bare	none	smoke	
 uiTiming	diag	uiTiming=true		diagnostic / dev	S9	bare	Sandbox/pzb-test-bare	none	smoke: ui.out; also used in both arms of S9	

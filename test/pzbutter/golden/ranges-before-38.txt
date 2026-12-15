@@ -78,3 +78,4 @@ zombieSimLodTiles 0 200
 zombieSpawnShells 0 64
 zoomEaseMs 0 2000
 luaBudgetFps 0 240
+luaTimingTop 1 2000
