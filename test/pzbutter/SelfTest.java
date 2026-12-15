@@ -122,6 +122,7 @@ public final class SelfTest {
         LuaDebugGateTest.run();
         LootTimingTest.run();
         ClassReadAheadTest.run();
+        LootDeferTest.run();
         if (!skipHeavy) LuaVmTest.run();
         LuaZombieTest.run();
         StreamFastTest.run();

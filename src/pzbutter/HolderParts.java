@@ -216,7 +216,7 @@ final class HolderParts {
         Map.entry("MpClientPatches.VehicleParse", new String[] {"vehicleRemoteSmooth"}),
         Map.entry("MpClientPatches.VehiclePose", new String[] {"vehicleRemoteSmooth"}),
         Map.entry("MpClientPatches.VehicleSend", new String[] {"vehicleSendMs"}),
-        Map.entry("Patches.Frame", new String[] {"luaWorkerGate", "luaFileWriteThrottle", "logDedupe", "luaBudget", "luaBoundary", "luaTiming", "frameStartGate", "presentPacing", "reflexSleep", "bakeScheduler", "lightSwitchCheckMs", "gridStackInterval", "roofHideDebounceFrames", "soundTickHz", "mapStreetMemo", "mapStreetCache", "textWidthCache", "uiTiming", "uiCensus", "uiRetained", "uiRetainCheck", "entityTiming", "spikeContext", "spikeThresholdMs", "spikeContextWindowMs", "hitchSampler", "stallProbe", "qualityGovernor", "slackWork", "luaTickHz", "luaZombieLod"}),
+        Map.entry("Patches.Frame", new String[] {"luaWorkerGate", "luaFileWriteThrottle", "logDedupe", "luaBudget", "luaBoundary", "luaTiming", "frameStartGate", "presentPacing", "reflexSleep", "bakeScheduler", "lightSwitchCheckMs", "gridStackInterval", "roofHideDebounceFrames", "soundTickHz", "mapStreetMemo", "mapStreetCache", "textWidthCache", "uiTiming", "uiCensus", "uiRetained", "uiRetainCheck", "entityTiming", "spikeContext", "spikeThresholdMs", "spikeContextWindowMs", "hitchSampler", "stallProbe", "qualityGovernor", "slackWork", "luaTickHz", "luaZombieLod", "lootDefer"}),
         Map.entry("PipePatches.Ballistics", new String[] {"entityUpdateParallel"}),
         Map.entry("PipePatches.Bucket", new String[] {"entityUpdateParallel", "entityUpdatePipeline", "separateParallel", "devSepCheck"}),
         Map.entry("PipePatches.Move", new String[] {"postupdateParallel", "devPostupdateCheck"}),

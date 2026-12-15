@@ -284,6 +284,7 @@ mod:PZButter_WindSway	mod			mod optimization	GAP:override patch, no run row yet	
 mod:PZButter_ViewpointAdvancedFlashlight	mod			mod optimization	GAP:override patch, no run row yet	Viewpoint,PZButter_ViewpointAdvancedFlashlight	Sandbox/pzb-test-bare	none		
 fastDebugLua	perf	fastDebugLua=true		Lua runtime / general game thread	GAP:matters only when the game runs with -debug; A/B owed (C-273)	bare	Sandbox/pzb-test-bare	none		luaengine
 modClassReadAhead	perf	modClassReadAhead=true		boot / load / asset pipeline	GAP:needs the full mod list and a full-list save (C-269)	bare	Sandbox/pzb-test-bare	none		loadparallel
+lootDefer	perf	lootDefer=true devLootTiming=true		world / chunk streaming	GAP:needs a full-list run with devLootTiming read first (C-272)	bare	Sandbox/pzb-test-bare	none	sub-keys: lootDeferNear	streaming
 lugliCoord	platform	lugliCoord=true		mod coordination	GAP:needs the third-party mod installed; coordination is exercised in the R-254 / Plan 42 runs	bare	Sandbox/pzb-test-bare	none	
 chadCoord	platform	chadCoord=true		mod coordination	GAP:needs the third-party mod installed; coordination is exercised in the R-254 / Plan 42 runs	bare	Sandbox/pzb-test-bare	none	
 luajitCoord	platform	luajitCoord=true		mod coordination	GAP:needs the third-party mod installed; coordination is exercised in the R-254 / Plan 42 runs	bare	Sandbox/pzb-test-bare	none	

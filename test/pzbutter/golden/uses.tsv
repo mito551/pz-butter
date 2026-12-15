@@ -551,7 +551,7 @@ DevPatches.LayerTranslucentFloor	devRunCount
 DevPatches.LayerMoving	devRunCount
 DevPatches.SpriteNullGuard	devSpriteNullGuard
 DevPatches.LootJoin	devLootTiming
-DevPatches.LootRoll	devLootTiming
+DevPatches.LootRoll	devLootTiming,lootDefer
 DevPatches.LootSquare	devLootTiming
 DevPatches.LootStory	devLootTiming
 VpPatches.PacksLoad	modViewpoint

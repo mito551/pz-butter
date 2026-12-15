@@ -220,10 +220,15 @@ public final class DevPatches {
     }
 
     @me.zed_0xff.zombie_buddy.Patch(className = "zombie.inventory.ItemPickerJava", methodName = "fillContainer")
-    @Uses({"devLootTiming"})
+    @Uses({"devLootTiming", "lootDefer"})
     public static class LootRoll {
-        @me.zed_0xff.zombie_buddy.Patch.OnEnter
-        public static void enter(@me.zed_0xff.zombie_buddy.Patch.Local("start") long start) { start = LootTiming.begin(); }
+        /** True = skip the stock roll: lootDefer queued it for a later frame (C-272); devLootTiming times whatever runs. */
+        @me.zed_0xff.zombie_buddy.Patch.OnEnter(skipOn = true)
+        public static boolean enter(@me.zed_0xff.zombie_buddy.Patch.Local("start") long start,
+                                    @me.zed_0xff.zombie_buddy.Patch.Argument(0) Object container, @me.zed_0xff.zombie_buddy.Patch.Argument(1) Object player) {
+            start = LootTiming.begin();
+            return LootDefer.defer(container, player);
+        }
 
         @me.zed_0xff.zombie_buddy.Patch.OnExit
         public static void exit(@me.zed_0xff.zombie_buddy.Patch.Local("start") long start) { LootTiming.done(LootTiming.ROLL, start); }

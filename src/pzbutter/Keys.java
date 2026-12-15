@@ -599,6 +599,8 @@ meshBufferFree BOOT SPEEDUP unit=parsers role=part
 xmlPathCase BOOT TRADEOFF unit=loadcache role=part
 squareFlagsHelper WORLD SPEEDUP unit=streaming role=part
 chunkSaveBulkWrite BOOT SPEEDUP unit=streaming role=part
+lootDefer WORLD TRADEOFF unit=streaming role=option
+lootDeferNear WORLD TRADEOFF 1 400 stock=40 needs=lootDefer unit=streaming role=option
 tileDefPreload BOOT SPEEDUP unit=loadcache role=part
 centerFirstLoad WORLD TRADEOFF unit=streaming role=option
 luaLoadStream BOOT TRADEOFF unit=luaengine role=part
@@ -1000,6 +1002,8 @@ vehicleZoneKey SERVER SPEEDUP
         r.key("devSceneShot", FLAG, "false", CLIENT, false, "devSceneShot: diagnostic for the drive scene: zooms the camera all the way out and takes the game's own full screenshot (Zomboid/Screenshots) when the car is not moving and once a minute while driving (needs devScene with the drive scene). Default off.");
         r.key("devShaderCompileTime", FLAG, "false", CLIENT, false, "devShaderCompileTime: diagnostic, changes nothing: adds up the time of every glCompileShader and glLinkProgram call (game and mods, every thread) and logs the totals every 20 s, to size a compiled-shader cache. Default off.");
         r.key("devLootTiming", FLAG, "false", CLIENT, false, "devLootTiming: diagnostic (C-272, SPEC 6.5 lootTiming): once a minute, one log line with the count and time of a chunk join (doLoadGridsquare), of each square in it (loadGridSquareIfNeeded: its container rolls and its LoadGridsquare Lua event), of the container rolls alone (fillContainer) and of building stories (ChunkLoaded). The rows nest, so they overlap. It decides whether lootDefer is worth building. Nothing changes in the game.");
+        r.key("lootDefer", FLAG, "false", CLIENT, false, "lootDefer: a joined chunk's container loot is rolled from the spare time of later frames instead of all at the join, for containers far from every local player. Containers near a player, and everything on a server or a multiplayer client, roll at the join as stock. A far container that a player comes near rolls at once. Changes when loot appears (the same rolls, later, so the random numbers fall in a different order): a simulation change, off by default. devLootTiming shows what the join spends on loot.");
+        r.key("lootDeferNear", NUM, "40", CLIENT, false, "lootDeferNear: containers within this many tiles of a local player always roll at the chunk join, and a deferred container that comes this close rolls at once. Needs lootDefer.");
         r.key("devRunCount", FLAG, "false", CLIENT, false, "devRunCount: diagnostic, changes nothing: counts the SpriteRenderer's quads and state runs (GL draw calls) and how many runs start only because a quad has a different Texture object although it is on the same GL texture, logged once a minute (sizes spriteRunMerge, C-216). Default off.");
         r.key("devSpriteNullGuard", FLAG, "false", CLIENT, false, "devSpriteNullGuard: diagnostic (C-242): logs the first null entry of a sprite state's post-render list with its neighbours and drops nulls, so the frame stops repeating its NullPointerException.");
         r.key("devHordeInstanceDump", FLAG, "false", CLIENT, false, "devHordeInstanceDump: diagnostic (C-200) with hordeBatch lifted by -Dpzbutter.devAllowUnsafe=hordeBatch: counts the queued zombie draws whose model transform is not the identity and those with more than 60 bones (the instanced shader reads MatrixPalette[60] in world space and ignores the transform), logs the first three non-identity transforms, and one summary line per scene end.");
