@@ -185,11 +185,16 @@ final class ZbAccess {
             }
             // A mod the store has never heard of is one ZombieBuddy let in by its ZBS signature (R-310 native: four signed mods had no
             // stored decision and still loaded); only a mod with a stored decision for another hash, or a "no", counts as not approved.
-            return (id, hash) -> yes.contains(id + "\t" + hash) || !decided.contains(id);
+            return approvalFrom(yes, decided);
         } catch (Throwable t) {
             Log.say("wovenJarMods: ZombieBuddy's approvals cannot be read, no mod jar is kept: " + t);
             return (id, hash) -> false;
         }
+    }
+
+    /** yes holds "id\thash" pairs, decided every id with a stored decision. */
+    static BiPredicate<String, String> approvalFrom(Set<String> yes, Set<String> decided) {
+        return (id, hash) -> yes.contains(id + "\t" + hash) || !decided.contains(id);
     }
 
     /** ZombieBuddy Config.jsonPath(). */
