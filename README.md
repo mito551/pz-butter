@@ -202,7 +202,7 @@ If you want to try flags yourself, put them in the Steam launch options before `
 
 ## Mods that inspire Butter Smooth Frames
 
-Butter Smooth Frames is inspired by the mods below and aims to cover what they do, in one mod. It is a clean-room project: it contains none of their code. It is written from behaviour descriptions of each mod and from the game's own bytecode.
+Butter Smooth Frames is inspired by the mods below and aims to cover what they do, in one mod. It is a clean-room project: it contains none of their code — with one exception. pz-horde is MIT-licensed, and its crowd engine is adapted directly into this mod with its licence notice preserved ([see the notice](src/pzbutter/horde/README.md)). The rest is written from behaviour descriptions of each mod and from the game's own bytecode.
 
 | Mod | Author | Licence | Workshop |
 |---|---|---|---|
@@ -234,6 +234,7 @@ Butter Smooth Frames is inspired by the mods below and aims to cover what they d
 | Vehicle Smooth Guard | DarylMasterGG | all rights reserved (no reupload or redistribution of modified versions) | [3793962698](https://steamcommunity.com/sharedfiles/filedetails/?id=3793962698) |
 | Let Me Drive! | under | not stated | [3805307651](https://steamcommunity.com/sharedfiles/filedetails/?id=3805307651) |
 | Lua Budget | mito551 | not stated | not on the Workshop; merged into Butter Smooth Frames (its rules stay in `Zomboid/LuaBudget.properties`; remove the LuaBudget mod from the mod list) |
+| [pz-horde](https://github.com/holydrug/pz-horde) | holydrug | MIT ([source](https://github.com/holydrug/pz-horde)) | not on the Workshop; its crowd engine is covered by Butter Smooth Frames' horde parts, adapted from its source with the MIT notice preserved (see the note above) |
 
 The table lists what the project aims to cover; not everything each mod does is covered yet. The Viewpoint add-ons above need the Viewpoint mod itself ([3809306528](https://steamcommunity.com/sharedfiles/filedetails/?id=3809306528)). Butter Smooth Frames covers what the add-ons do, not Viewpoint.
 

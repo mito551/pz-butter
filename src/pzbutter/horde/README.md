@@ -1,0 +1,47 @@
+# pz-horde code in Butter Smooth Frames
+
+The crowd engine in this folder (`pzbutter.horde`) is adapted directly from
+[pz-horde](https://github.com/holydrug/pz-horde) by holydrug, under the MIT
+licence, and redistributed here under Butter Smooth Frames' GPLv3. The MIT
+notice below is preserved and pz-horde is credited in the project README and
+in the mod's description.
+
+pz-horde ships as its own `-javaagent`; the code here runs through
+ZombieBuddy's preload and Butter Smooth Frames' patch pipeline instead, and
+its switches live in `Zomboid/PZButter.properties` and Options > Mods. The
+agent, patcher and switch layers of the original are not ported.
+
+## Licence
+
+```
+MIT License
+
+Copyright (c) 2026 holydrug
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+## File map
+
+Every file carries the header `// Adapted from pz-horde (MIT License, Copyright (c) 2026 holydrug).`
+The map below is filled in as the port's stages land.
+
+| here | from pz-horde |
+|---|---|
+| (added as stages land) | |
