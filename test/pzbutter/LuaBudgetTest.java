@@ -21,6 +21,7 @@ public final class LuaBudgetTest {
         ruleErrorDisablesRule();
         userRuleWins();
         strideRule();
+        quietRule();
         strideKey();
         LuaBudget.resetForTest();
     }
@@ -180,6 +181,38 @@ public final class LuaBudgetTest {
             LuaBudget.zombieHot(null, true);   // never throws
             LuaBudget.pathOf = o -> "/mods/Other/x.lua";
             for (int i = 0; i < 12; i++) assert !LuaBudget.shouldSkip(new Object(), a) : "another file is left alone";
+        } finally { LuaBudget.pathOf = wasPath; LuaBudget.resetForTest(); }
+    }
+
+    // TZ-4: while Lua says a collider is quiet, its OnCharacterCollide call is skipped, then it runs again
+    static void quietRule() {
+        LuaBudget.Rule r = new LuaBudget.Rule("trippingzombies.lua", 6, new String[] { "OnZombieUpdate", "OnCharacterCollide" }, 40, null, 0);
+        r.always = r.over = true;
+        LuaBudget.resetForTest();
+        LuaBudget.rules = new java.util.ArrayList<>(java.util.List.of(r));
+        LuaBudget.shippedText = ""; LuaBudget.shippedLoaded = true; LuaBudget.shippedRules = LuaBudget.parseShipped("", java.util.Set.of());
+        LuaBudget.enabled = true;
+        LuaBudget.oldModChecked = true;
+        LuaBudget.frameStart();
+        LuaBudget.eventEnter(new Event("OnCharacterCollide"));
+        var wasPath = LuaBudget.pathOf;
+        try {
+            LuaBudget.pathOf = o -> "/mods/PZButter_TrippingZombies/42/media/lua/server/TrippingZombies/TrippingZombies.lua";
+            Object z = new Object(), other = new Object(), fn = new Object(), player = new Object();
+            Object[] a = { z, other }, b = { other, z }, p = { player, z };
+            assert !LuaBudget.shouldSkip(fn, a) : "not quiet: runs";
+            LuaBudget.zombieQuiet(z, 3);
+            assert LuaBudget.shouldSkip(fn, a) : "quiet: skipped";
+            assert !LuaBudget.shouldSkip(fn, b) : "only the collider is quiet";
+            assert !LuaBudget.shouldSkip(fn, p) : "a player collider is never skipped";
+            LuaBudget.frameStart(); LuaBudget.frameStart();
+            assert LuaBudget.shouldSkip(fn, a) : "2 frames on: still quiet";
+            LuaBudget.frameStart();
+            assert !LuaBudget.shouldSkip(fn, a) : "3 frames on: runs again";
+            LuaBudget.zombieQuiet(z, 0.9);   // rounds down: never late
+            assert !LuaBudget.shouldSkip(fn, a) : "under one frame: no skip";
+            LuaBudget.zombieQuiet(null, 5);  // never throws
+            assert !LuaBudget.shouldSkip(fn, new Object[0]) : "no entity: runs";
         } finally { LuaBudget.pathOf = wasPath; LuaBudget.resetForTest(); }
     }
 

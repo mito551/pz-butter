@@ -272,6 +272,11 @@ local SCAN_TICKS = 6
 -- every cadence is due - the same "or 0" the original used for a fresh or pooled zombie.
 local tick = 0
 local tzCd, tzBump, tzScan, tzRoll, tzUnstickActive = {}, {}, {}, {}, {}
+-- PZ Butter: TZ-4 - tell PZ Butter (pzbZombieQuiet, core key zombieStride) that this zombie's OnCharacterCollide
+-- handler returns at the stamp checks until `due`, so it can skip the Lua call itself. Absent function = no skip.
+local function tzQuiet(z, due)
+    if pzbZombieQuiet then pzbZombieQuiet(z, due - tick) end
+end
 
 -- TZ-2 far gate (D-046, user: "less tripping is acceptable"): zombies beyond the
 -- radius (squares, SB.farTripRadius, default 30) from EVERY player skip the trip
@@ -1999,6 +2004,7 @@ local function stepPending(zombie, p)
         fall(zombie, p.side, ragdoll, p.kind, p.isShot, true)
         -- PZ Butter: TZ-1 - stamp instead of ModData
         tzCd[zombie] = tick + TICK_MAX + ZombRand(TICK_MIN, TICK_MAX + 1)
+        tzQuiet(zombie, tzCd[zombie])
         return true
     end
 
@@ -2089,6 +2095,7 @@ local function trip(zombie, speedType, overObstacle, glancing)
         zombie:setBumpType(ZombRand(2) == 0 and "left" or "right")
         -- PZ Butter: TZ-1 - stamp instead of ModData
         tzCd[zombie] = tick + TICK_MAX + ZombRand(TICK_MIN, TICK_MAX + 1)
+        tzQuiet(zombie, tzCd[zombie])
         return
     end
 
@@ -2204,6 +2211,7 @@ local function trip(zombie, speedType, overObstacle, glancing)
     -- roughly covers the time spent down.
     -- PZ Butter: TZ-1 - stamp instead of ModData
     tzCd[zombie] = tick + TICK_MAX + ZombRand(TICK_MIN, TICK_MAX + 1)
+    tzQuiet(zombie, tzCd[zombie])
 end
 
 --=============================================================================
@@ -2655,6 +2663,7 @@ local function onPlayerBump(player, zombie)
     if not canTrip(zombie, true) then return end
 
     tzBump[zombie] = tick + ZombRand(TICK_MIN, TICK_MAX + 1)
+    tzQuiet(zombie, tzBump[zombie])
     if ZombRand(100) >= chance then return end
 
     if zombie.setBumpType then zombie:setBumpType("") end
@@ -2713,6 +2722,7 @@ local function onCharacterCollide(collider, collidedWith)
 
     -- PZ Butter: TZ-1 - stamp write instead of ModData
     tzBump[collider] = tick + ZombRand(TICK_MIN, TICK_MAX + 1)
+    tzQuiet(collider, tzBump[collider])
     if ZombRand(100) < chance * mult then
         trip(collider, speedType, false, glancing)
     end

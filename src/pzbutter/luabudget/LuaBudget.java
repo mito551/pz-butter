@@ -61,7 +61,7 @@ public final class LuaBudget {
     }
 
     // Per-frame events whose first argument is the entity being updated.
-    private static final Set<String> ENTITY_EVENTS = new HashSet<>(Arrays.asList("OnZombieUpdate", "OnPlayerUpdate"));
+    private static final Set<String> ENTITY_EVENTS = new HashSet<>(Arrays.asList("OnZombieUpdate", "OnPlayerUpdate", "OnCharacterCollide"));
     // Only these may be skipped. One-shot events (OnGameStart, OnSave, OnCreatePlayer...) must always run.
     static final Set<String> ALLOWED = new HashSet<>(Arrays.asList(
         "OnTick", "OnTickEvenPaused", "OnPlayerUpdate", "OnZombieUpdate"));
@@ -71,6 +71,20 @@ public final class LuaBudget {
     /** The built-in rule zombieStride adds: Tripping Zombies' handler runs once in STRIDE of a zombie's own updates. */
     static final String STRIDE_NEEDLE = "trippingzombies.lua";
     static final int STRIDE = 6;
+
+    /** TZ-4: zombie -> last frame (frameNo) up to which Tripping Zombies' collide handler would return at its first stamp check. Main thread only. */
+    private static final Map<Object, long[]> quietUntil = new WeakHashMap<>();
+
+    /** Lua: pzbZombieQuiet(zombie, frames) - the collide handler would return for this zombie for the next {@code frames} frames. Never throws. */
+    @se.krka.kahlua.integration.annotations.LuaMethod(name = "pzbZombieQuiet", global = true)
+    public static void zombieQuiet(Object zombie, double frames) {
+        try {
+            if (zombie == null || Thread.currentThread() != mainThread) return;
+            long until = frameNo + (long) Math.floor(frames);   // floor: expire early, never late
+            long[] u = quietUntil.get(zombie);
+            if (u == null) quietUntil.put(zombie, new long[] { until }); else if (until > u[0]) u[0] = until;
+        } catch (Throwable t) { /* never throws into Lua */ }
+    }
 
     /** Lua: pzbZombieHot(zombie, true) while something pending needs this zombie's handler every update. Never throws. */
     @se.krka.kahlua.integration.annotations.LuaMethod(name = "pzbZombieHot", global = true)
@@ -167,7 +181,7 @@ public final class LuaBudget {
             rules = new ArrayList<>(loaded);
             for (Rule r : shipped.rules()) if (!userMatches(loaded, r)) rules.add(r);
             if (Settings.flag("zombieStride")) {
-                Rule st = new Rule(STRIDE_NEEDLE, STRIDE, new String[] { "OnZombieUpdate" }, fps, null, 0);
+                Rule st = new Rule(STRIDE_NEEDLE, STRIDE, new String[] { "OnZombieUpdate", "OnCharacterCollide" }, fps, null, 0);   // collide: TZ-4 quiet skip
                 st.always = st.over = true;
                 boolean own = userMatches(loaded, st);
                 if (!own) rules.add(st);
@@ -420,7 +434,7 @@ public final class LuaBudget {
             if (r.intervalMs > 0) return interval(r, s, entity);
             if (!r.over) return false;
             r.eligible++;
-            if (r.always) return always(r, s, entity);
+            if (r.always) return "OnCharacterCollide".equals(ev) ? quiet(r, entity) : always(r, s, entity);
             long[] last = null;
             if (entity != null) { last = s.entities.get(entity); if (last == null) { last = new long[] { frameNo - r.every }; s.entities.put(entity, last); } }
             long prev = last != null ? last[0] : s.lastFrame;
@@ -436,6 +450,15 @@ public final class LuaBudget {
             Log.say("luaBudget: rule " + (r.modId != null ? r.modId + " " + r.needle : r.needle) + " off after an error: " + t);
             return false;
         }
+    }
+
+    /** A quiet rule: the collider is a zombie whose handler would return at its stamp check, so the Lua call is skipped. */
+    private static boolean quiet(Rule r, Object entity) {
+        if (entity == null) return false;
+        long[] u = quietUntil.get(entity);
+        if (u == null || frameNo >= u[0]) return false;
+        r.skipped++;
+        return true;
     }
 
     /** A stride rule: a hot entity (or a call with none) always runs; any other runs once in r.every of its own updates. */
