@@ -2666,27 +2666,33 @@ local function onCharacterCollide(collider, collidedWith)
     if not SB.enabled or SB.compatibilityOnly then return end
 
 
-    -- player shoulder-charging a zombie
-    if instanceof(collidedWith, "IsoZombie") and instanceof(collider, "IsoPlayer") then
-        return onPlayerBump(collider, collidedWith)
-    end
+    -- PZ Butter: TZ-3 - stamp keys are zombies only, so a live stamp on the collider means every branch below
+    -- would return: skip the instanceof/getX/getY crossings for the common crowd-contact event
+    -- PZ Butter: TZ-1 - stamp reads instead of ModData
+    local cdDue, bumpDue = tzCd[collider], tzBump[collider]
+    if cdDue ~= nil and tick < cdDue then return end   -- still recovering from a trip
+    if bumpDue ~= nil and tick < bumpDue then return end   -- rolled too recently
 
-    if not (instanceof(collider, "IsoZombie") and instanceof(collidedWith, "IsoZombie")) then return end
+    -- PZ Butter: TZ-3 - zombie-vs-zombie is the common pair, test it first (2 crossings instead of 4)
+    if instanceof(collider, "IsoZombie") then
+        if not instanceof(collidedWith, "IsoZombie") then return end
+    else
+        -- player shoulder-charging a zombie
+        if instanceof(collider, "IsoPlayer") and instanceof(collidedWith, "IsoZombie") then
+            return onPlayerBump(collider, collidedWith)
+        end
+        return
+    end
 
     -- TZ-2 far gate: collision rolls between zombies beyond every player are
     -- skipped (D-046); the player shoulder-charge above stays ungated - the player
     -- is by definition right there
     if tzFar(collider) then return end
 
-    -- Cheap gates before the expensive ones. Two overlapping zombies raise this
-    -- every frame, so the bump roll needs its own cadence counter (tzNextBump) -
-    -- without one, a zombie in a crowd would roll dozens of times a second and any
-    -- non-zero chance would become a certainty. tzNextBump is ticked down in
-    -- onZombieUpdate; tzCooldown is the shared post-trip refractory window.
-    -- PZ Butter: TZ-1 - stamp reads instead of ModData
-    local cdDue, bumpDue = tzCd[collider], tzBump[collider]
-    if cdDue ~= nil and tick < cdDue then return end   -- still recovering from a trip
-    if bumpDue ~= nil and tick < bumpDue then return end   -- rolled too recently
+    -- Two overlapping zombies raise this every frame, so the bump roll needs its own
+    -- cadence counter (tzNextBump) - without one, a zombie in a crowd would roll dozens
+    -- of times a second and any non-zero chance would become a certainty. tzCooldown
+    -- is the shared post-trip refractory window (both stamps are checked above).
 
     local speedType = speedBucket(collider)
 
