@@ -177,12 +177,15 @@ final class ZbAccess {
             load.setAccessible(true);
             Object data = load.invoke(null);
             List<?> mods = (List<?>) data.getClass().getField("mods").get(data);
-            Set<String> yes = new java.util.HashSet<>();
+            Set<String> yes = new java.util.HashSet<>(), decided = new java.util.HashSet<>();
             for (Object e : mods) {
                 Class<?> c = e.getClass();
+                decided.add(String.valueOf(c.getField("id").get(e)));
                 if (c.getField("decision").getBoolean(e)) yes.add(c.getField("id").get(e) + "\t" + c.getField("jarHash").get(e));
             }
-            return (id, hash) -> yes.contains(id + "\t" + hash);
+            // A mod the store has never heard of is one ZombieBuddy let in by its ZBS signature (R-310 native: four signed mods had no
+            // stored decision and still loaded); only a mod with a stored decision for another hash, or a "no", counts as not approved.
+            return (id, hash) -> yes.contains(id + "\t" + hash) || !decided.contains(id);
         } catch (Throwable t) {
             Log.say("wovenJarMods: ZombieBuddy's approvals cannot be read, no mod jar is kept: " + t);
             return (id, hash) -> false;
