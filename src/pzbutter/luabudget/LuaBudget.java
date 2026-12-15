@@ -72,17 +72,19 @@ public final class LuaBudget {
     static final String STRIDE_NEEDLE = "trippingzombies.lua";
     static final int STRIDE = 6;
 
-    /** TZ-4: zombie -> last frame (frameNo) up to which Tripping Zombies' collide handler would return at its first stamp check. Main thread only. */
-    private static final Map<Object, long[]> quietUntil = new WeakHashMap<>();
+    /** Per zombie (V-027 B): [0] quiet deadline frame (wrap-safe int), [1] stride counter (MIN_VALUE = not started). Weak keys, main thread only. */
+    private static final Map<Object, int[]> cells = new WeakHashMap<>();
 
     /** Lua: pzbZombieQuiet(zombie, frames) - the collide handler would return for this zombie for the next {@code frames} frames. Never throws. */
     @se.krka.kahlua.integration.annotations.LuaMethod(name = "pzbZombieQuiet", global = true)
     public static void zombieQuiet(Object zombie, double frames) {
         try {
-            if (zombie == null || Thread.currentThread() != mainThread) return;
-            long until = frameNo + (long) Math.floor(frames);   // floor: expire early, never late
-            long[] u = quietUntil.get(zombie);
-            if (u == null) quietUntil.put(zombie, new long[] { until }); else if (until > u[0]) u[0] = until;
+            if (zombie == null) return;
+            int fn = (int) frameNo;
+            int want = fn + (int) Math.floor(Math.min(Math.max(frames, 0), 1 << 30));   // floor: expire early, never late; NaN -> 0
+            int[] c = cells.get(zombie);
+            if (c == null) { c = new int[] { fn, Integer.MIN_VALUE }; cells.put(zombie, c); }
+            if ((int) (want - c[0]) > 0) c[0] = want;
         } catch (Throwable t) { /* never throws into Lua */ }
     }
 
@@ -455,18 +457,22 @@ public final class LuaBudget {
     /** A quiet rule: the collider is a zombie whose handler would return at its stamp check, so the Lua call is skipped. */
     private static boolean quiet(Rule r, Object entity) {
         if (entity == null) return false;
-        long[] u = quietUntil.get(entity);
-        if (u == null || frameNo >= u[0]) return false;
+        int[] c = cells.get(entity);
+        if (c == null || (int) (c[0] - (int) frameNo) <= 0) return false;
         r.skipped++;
         return true;
     }
 
     /** A stride rule: a hot entity (or a call with none) always runs; any other runs once in r.every of its own updates. */
     private static boolean always(Rule r, State s, Object entity) {
-        if (entity == null || hot.contains(entity)) return false;
-        long[] last = s.entities.get(entity);
-        if (last == null) { last = new long[] { Math.floorMod(System.identityHashCode(entity), r.every) }; s.entities.put(entity, last); }   // spread, so the zombies of a pass do not all run on one update
-        if (last[0]++ % r.every == 0) return false;
+        if (entity == null) return false;
+        int[] c = cells.get(entity);
+        if (c == null) { c = new int[] { (int) frameNo, Integer.MIN_VALUE }; cells.put(entity, c); }
+        if (c[1] == Integer.MIN_VALUE) c[1] = Math.floorMod(System.identityHashCode(entity), r.every);   // spread, so a pass does not run all on one update
+        int n = c[1];
+        c[1] = n == Integer.MAX_VALUE ? 0 : n + 1;
+        if (hot.contains(entity)) return false;
+        if (Math.floorMod(n, r.every) == 0) return false;
         r.skipped++;
         return true;
     }
