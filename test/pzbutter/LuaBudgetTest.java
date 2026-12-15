@@ -187,7 +187,7 @@ public final class LuaBudgetTest {
     // TZ-4: while Lua says a collider is quiet, its OnCharacterCollide call is skipped, then it runs again
     static void quietRule() {
         LuaBudget.Rule r = new LuaBudget.Rule("trippingzombies.lua", 6, new String[] { "OnZombieUpdate", "OnCharacterCollide" }, 40, null, 0);
-        r.always = r.over = true;
+        r.always = r.over = r.stride = true;
         LuaBudget.resetForTest();
         LuaBudget.rules = new java.util.ArrayList<>(java.util.List.of(r));
         LuaBudget.shippedText = ""; LuaBudget.shippedLoaded = true; LuaBudget.shippedRules = LuaBudget.parseShipped("", java.util.Set.of());
@@ -225,12 +225,12 @@ public final class LuaBudgetTest {
             LuaBudget.resetForTest();
             LuaBudget.shippedText = ""; LuaBudget.shippedLoaded = true; LuaBudget.shippedRules = LuaBudget.parseShipped("", java.util.Set.of());
             LuaBudget.init(file("targetFps=40\n"));
-            assert LuaBudget.isEnabled() && LuaBudget.rules.size() == 1 && LuaBudget.rules.get(0).always : "stride on: one always rule";
+            assert LuaBudget.isEnabled() && LuaBudget.rules.size() == 1 && LuaBudget.rules.get(0).always && LuaBudget.rules.get(0).stride : "stride on: one always rule that strides";
             Settings.load(file("enabled=true\nluaBudget=true\nzombieStride=false\n"));
             LuaBudget.resetForTest();
             LuaBudget.shippedText = ""; LuaBudget.shippedLoaded = true; LuaBudget.shippedRules = LuaBudget.parseShipped("", java.util.Set.of());
             LuaBudget.init(file("targetFps=40\n"));
-            assert !LuaBudget.isEnabled() : "stride off: idle";
+            assert LuaBudget.isEnabled() && LuaBudget.rules.size() == 1 && LuaBudget.rules.get(0).always && !LuaBudget.rules.get(0).stride : "stride off: the collide quiet rule only";
         } finally { LuaBudget.oldMod = was; LuaBudget.resetForTest(); }
     }
 

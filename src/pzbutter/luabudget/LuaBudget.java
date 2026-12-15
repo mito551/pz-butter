@@ -39,6 +39,8 @@ public final class LuaBudget {
         boolean over, off;
         /** zombieStride: always over; an entity event runs once in {@code every} of the entity's own updates, a hot entity every time. */
         boolean always;
+        /** zombieStride on: the always rule also strides OnZombieUpdate; off, only the behaviour-identical collide quiet skip runs. */
+        boolean stride;
         long flippedNs;
         long eligible, skipped;
         Rule(String needle, int every, String[] events, double fps, String modId, long intervalMs) {
@@ -182,12 +184,13 @@ public final class LuaBudget {
             Shipped shipped = shipped();
             rules = new ArrayList<>(loaded);
             for (Rule r : shipped.rules()) if (!userMatches(loaded, r)) rules.add(r);
-            if (Settings.flag("zombieStride")) {
-                Rule st = new Rule(STRIDE_NEEDLE, STRIDE, new String[] { "OnZombieUpdate", "OnCharacterCollide" }, fps, null, 0);   // collide: TZ-4 quiet skip
+            {
+                Rule st = new Rule(STRIDE_NEEDLE, STRIDE, new String[] { "OnZombieUpdate", "OnCharacterCollide" }, fps, null, 0);   // collide: TZ-4 quiet skip, always on (same behaviour)
                 st.always = st.over = true;
+                st.stride = Settings.flag("zombieStride");
                 boolean own = userMatches(loaded, st);
                 if (!own) rules.add(st);
-                Log.say("LuaBudget: stride rule " + (own ? "left to your own rule (" : "on (") + STRIDE_NEEDLE + ", once in " + STRIDE + ")");
+                Log.say("LuaBudget: Tripping Zombies rule " + (own ? "left to your own rule (" : "on (") + STRIDE_NEEDLE + ", collide quiet skip" + (st.stride ? ", stride once in " + STRIDE : "") + ")");
             }
             enabled = !rules.isEmpty();
             hasCpuRules = computeHasCpuRules(rules);
@@ -313,7 +316,7 @@ public final class LuaBudget {
         r.ownFps = parts.length > 3 && !always;
         if (always) {
             for (String e : events) if (!ENTITY_EVENTS.contains(e)) throw new IllegalArgumentException("always needs entity events");
-            r.always = r.over = true;
+            r.always = r.over = r.stride = true;
         }
         return r;
     }
@@ -465,7 +468,7 @@ public final class LuaBudget {
 
     /** A stride rule: a hot entity (or a call with none) always runs; any other runs once in r.every of its own updates. */
     private static boolean always(Rule r, State s, Object entity) {
-        if (entity == null) return false;
+        if (entity == null || !r.stride) return false;
         int[] c = cells.get(entity);
         if (c == null) { c = new int[] { (int) frameNo, Integer.MIN_VALUE }; cells.put(entity, c); }
         if (c[1] == Integer.MIN_VALUE) c[1] = Math.floorMod(System.identityHashCode(entity), r.every);   // spread, so a pass does not run all on one update
