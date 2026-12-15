@@ -49,9 +49,9 @@ final class ModJarsTest {
 
         assert ModJars.appendTo("w.jar:game.jar", List.of(c, b), ":").equals("w.jar:game.jar:" + c + ":" + b);   // after the game
         assert ModJars.read(dir.resolve("absent.txt")).isEmpty();
-        // R-310 native: an id the store never decided (ZBS-signed) is approved; a stored "no" or another hash is not
-        var ap = ZbAccess.approvalFrom(Set.of("yesMod\th1"), Set.of("yesMod", "noMod"));
-        assert ap.test("yesMod", "h1") && ap.test("signedMod", "any") && !ap.test("yesMod", "h2") && !ap.test("noMod", "h1");
+        // R-310 native: a signed mod's jar has no stored decision (the store holds other hashes of the id): approved; only a stored "no" for this jar is not
+        var ap = ZbAccess.approvalFrom(Set.of("noMod\th1"));
+        assert ap.test("signedMod", "any") && ap.test("noMod", "h2") && !ap.test("noMod", "h1");
         System.out.println("[ModJarsTest] ok");
     }
 }
