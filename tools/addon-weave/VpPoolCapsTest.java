@@ -4,6 +4,7 @@ import java.lang.invoke.VarHandle;
 
 final class VpPoolCapsTest {
     public static void main(String[] args) throws Exception {
+        VpT.check(VpPoolCaps.trimmed(320, true) == 240 && VpPoolCaps.trimmed(320, false) == 320 && VpPoolCaps.trimmed(64, true) == 64 && VpPoolCaps.trimmed(80, true) == 64 && VpPoolCaps.trimmed(96, true) == 72, "CPU pool trim: a quarter, never under 64 MiB");
         VpT.check(VpPoolCaps.capMib("PACKS", 0, 0) == 192 && VpPoolCaps.capMib("PACKS", 4, 4) == 1024, "PACKS by VRAM tier");
         VpT.check(VpPoolCaps.capMib("WALLS", 0, 1) == 112 && VpPoolCaps.capMib("WALLS", 3, 2) == 224 && VpPoolCaps.capMib("WALLS", 3, 3) == 256 && VpPoolCaps.capMib("WALLS", 2, 2) == 160, "WALLS by VRAM tier; 224/256 with RAM >= 3 and VRAM >= 2");
         VpT.check(VpPoolCaps.capMib("SHELL", 0, 0) == 96 && VpPoolCaps.capMib("SHELL", 2, 0) == 256 && VpPoolCaps.capMib("SHELL", 3, 0) == 0, "SHELL by RAM tier, 0 = unlimited");

@@ -1,0 +1,86 @@
+package pzbutter;
+
+import java.lang.invoke.VarHandle;
+import java.util.ArrayDeque;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import me.zed_0xff.zombie_buddy.Patch;
+
+/**
+ * ZF 12.1 (C-263): Viewpoint's {@code ChunkBuilds.installCooked(long)} drains every cooked chunk mesh in one frame, with no limit, while the build
+ * stage ({@code buildQueued}) has a budget. Advice cannot redirect the poll inside the method, so the limit is applied to what the method can see:
+ * before it runs, every cooked mesh is moved to a private line (oldest first) and only as many go back to Viewpoint's queue as fit the budget,
+ * counted from the measured time per install. The rest wait for later frames, in order. Budget per frame: 5 ms with 48 or more waiting, else 3 ms;
+ * at least one mesh per frame. Whatever is not drained is installed as before by the same method, so nothing about a mesh changes except when.
+ * Held (off): {@code overrides=+vp.meshBudget}; the A/B decides (frame p99 while chunks stream in).
+ */
+@Uses({"modViewpoint"})
+@On(Threads.Kind.ANY)
+public final class VpMeshBudget {
+    private VpMeshBudget() {}
+
+    public static final AddonGate GATE = AddonGate.held(Addons.VP, "meshBudget");
+
+    static final long SMALL_NS = 3_000_000L, BIG_NS = 5_000_000L;
+    static final int BIG_AT = 48;
+    static final ArrayDeque<Object> held = new ArrayDeque<>();
+    /** Smoothed time of one install; the first guess is a millisecond. */
+    static double avgNs = 1_000_000;
+    private static long t0;
+    private static int given;
+    private static ConcurrentLinkedQueue<Object> queue;
+    private static boolean tried;
+    /** Frames that left meshes waiting, and meshes installed, for the log line. */
+    static long deferredFrames, installed;
+
+    /** Moves everything to {@code held}, hands back as many as {@code avg} allows in {@code budgetNs}; returns how many went back. */
+    static int shape(ConcurrentLinkedQueue<Object> q, ArrayDeque<Object> held, double avg, boolean all) {
+        Object o;
+        while ((o = q.poll()) != null) held.add(o);
+        int size = held.size();
+        int n = all ? size : (int) Math.max(1, Math.min(size, (size >= BIG_AT ? BIG_NS : SMALL_NS) / Math.max(avg, 1)));
+        for (int i = 0; i < n; i++) q.add(held.poll());
+        return n;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static ConcurrentLinkedQueue<Object> queue() {
+        if (!tried) {
+            tried = true;
+            try {
+                VarHandle vh = AddonGate.staticField(AddonGate.cls("viewpoint.world.ChunkBuilds"), "COOKED", ConcurrentLinkedQueue.class);
+                queue = (ConcurrentLinkedQueue<Object>) vh.get();
+            } catch (Throwable t) { GATE.fail(t); }
+        }
+        return queue;
+    }
+
+    public static void before() {
+        try {
+            ConcurrentLinkedQueue<Object> q = queue();
+            if (q == null) return;
+            if (!GATE.on) { if (!held.isEmpty()) shape(q, held, avgNs, true); given = 0; return; }   // switched off while meshes wait: give them all back
+            given = shape(q, held, avgNs, false);
+            if (!held.isEmpty()) deferredFrames++;
+            t0 = System.nanoTime();
+        } catch (Throwable t) { GATE.fail(t); given = 0; }
+    }
+
+    public static void after() {
+        try {
+            if (given <= 0) return;
+            double per = (System.nanoTime() - t0) / (double) given;
+            avgNs = avgNs * 0.8 + per * 0.2;
+            installed += given;
+            given = 0;
+        } catch (Throwable t) { GATE.fail(t); }
+    }
+
+    @Patch(className = "viewpoint.world.ChunkBuilds", methodName = "installCooked")
+    public static class Install {
+        @Patch.OnEnter
+        public static void enter() { VpMeshBudget.before(); }
+
+        @Patch.OnExit
+        public static void exit() { VpMeshBudget.after(); }
+    }
+}

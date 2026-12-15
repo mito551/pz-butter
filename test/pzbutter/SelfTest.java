@@ -121,6 +121,7 @@ public final class SelfTest {
         InvokeQueueStatsTest.run();
         LuaDebugGateTest.run();
         GlPopsTest.run();
+        VpMeshBudgetTest.run();
         LootTimingTest.run();
         ClassReadAheadTest.run();
         LootDeferTest.run();

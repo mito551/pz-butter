@@ -39,6 +39,11 @@ public final class VpPoolCaps {
         }
     }
 
+    /** ZF 13.2: while the host is short of memory (HostMemGovernor TIGHT or CRITICAL) the CPU pool's cap loses a quarter, down to 64 MiB, and comes back when it recovers. */
+    static int trimmed(int mib, boolean trim) { return trim && mib > 64 ? Math.max(64, mib - mib / 4) : mib; }
+
+    private static volatile boolean trim, retrim, listening;
+
     static int tier(int t) { return Math.max(0, Math.min(4, t)); }
 
     static long wallStepMib(long cap, long used, int vramTier, boolean pressure) {
@@ -111,8 +116,10 @@ public final class VpPoolCaps {
             }
             int ram = VpTiers.ram(), vram = VpTiers.vram();
             for (int i = 0; i < pools.length; i++) {
-                int mib = capMib(keyOf(pools[i]), ram, vram);
+                String key = keyOf(pools[i]);
+                int mib = capMib(key, ram, vram);
                 if (mib == 0) continue;
+                if ("CPU".equals(key)) mib = trimmed(mib, trim);
                 set(pools[i], mib << 20);
             }
             applied = true;
@@ -124,6 +131,15 @@ public final class VpPoolCaps {
     private static void set(Object p, long target) throws Throwable {
         limitVH.set(p, target);
         raisedVH.set(p, Math.max(0, target - (long) chosen.invokeExact((Object) p)));
+    }
+
+    private static synchronized void retrimCpu() throws Throwable {
+        int ram = VpTiers.ram(), vram = VpTiers.vram();
+        for (Object p : all()) {
+            if (!"CPU".equals(keyOf(p))) continue;
+            int mib = capMib("CPU", ram, vram);
+            if (mib != 0) set(p, (long) trimmed(mib, trim) << 20);
+        }
     }
 
     public static synchronized void reset() {
@@ -147,7 +163,9 @@ public final class VpPoolCaps {
         try {
             ensureBound();
             tick++;
+            if (!listening) { listening = true; HostMemGovernor.addListener(l -> { boolean t = l != HostMemGovernor.Level.NORMAL; if (t != trim) { trim = t; retrim = true; } }); }
             if (!applied) apply();
+            else if (retrim) { retrim = false; retrimCpu(); }
             if (!wallGate.on || tick % 64 != 0) return;
             boolean pressure = VpTiers.Vram.pressure(System.currentTimeMillis());
             long capMib = capOf(walls) >> 20, usedMib = (long) used.invokeExact((Object) walls) >> 20;

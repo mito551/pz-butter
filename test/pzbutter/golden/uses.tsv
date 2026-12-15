@@ -33,6 +33,7 @@ CaseFs.Inside	modViewpoint
 VpRawget.Get	modViewpoint
 VpRawget.Skip	modViewpoint
 VpLightNeighbour.Neighbour	modViewpoint
+VpMeshBudget.Install	modViewpoint
 CensusPatches.FrameStep	devCensus
 CensusPatches.PreEnd	devCensus
 CensusPatches.PreStart	devCensus
