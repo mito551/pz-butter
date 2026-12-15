@@ -2531,6 +2531,11 @@ local function onZombieUpdate(zombie)
     -- TZ-2 far gate: rlKnockOnHit cleanup, unstick easing and staged falls already
     -- ran above; beyond every player, skip the whole roll/scan simulation (D-046:
     -- less tripping is acceptable)
+    -- PZ Butter: TZ-4 - the cadence gates are plain stamp reads: when neither the scan nor the roll is due
+    -- the rest of this handler does nothing, so the far check (2 Java calls) only runs when one is
+    local scanDue, rollDue = tzScan[zombie], tzRoll[zombie]
+    local scanNow = scanDue == nil or tick >= scanDue
+    if not scanNow and rollDue ~= nil and tick < rollDue then return end
     if tzFar(zombie) then return end
 
     local cdDue = tzCd[zombie]
@@ -2545,8 +2550,7 @@ local function onZombieUpdate(zombie)
     -- canTrip() only runs once an obstacle is genuinely underfoot.
     -- PZ Butter: TZ-1 - the scan cadence is a stamp; the ModData read the scans need happens
     -- here, once per SCAN_TICKS, instead of every tick
-    local scanDue = tzScan[zombie]
-    if scanDue == nil or tick >= scanDue then
+    if scanNow then
         tzScan[zombie] = tick + SCAN_TICKS
         local md = zombie:getModData()
 
@@ -2604,7 +2608,6 @@ local function onZombieUpdate(zombie)
     end
 
     -- PZ Butter: TZ-1 - the roll cadence is a stamp; no write while it runs
-    local rollDue = tzRoll[zombie]
     if rollDue ~= nil and tick < rollDue then return end
 
     -- window elapsed: set the next one now (so an ineligible zombie backs off and

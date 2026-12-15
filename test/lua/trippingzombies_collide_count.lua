@@ -88,6 +88,7 @@ local SCENARIOS = {
 
 local function run(path, sc)
     CROSS = {}
+    ZUPD, ZEV = {}, 0
     freshGlobals(4)
     loadFile(path)
     fire("OnGameStart")
@@ -97,7 +98,11 @@ local function run(path, sc)
     for t = 1, sc.ticks do
         TICKNO = t
         fire("OnTick")
+        local zb = {}
+        for k, v in pairs(CROSS) do zb[k] = v end
         for i = 1, sc.n do fire("OnZombieUpdate", zs[i]) end
+        for k, v in pairs(CROSS) do ZUPD[k] = (ZUPD[k] or 0) + v - (zb[k] or 0) end
+        ZEV = (ZEV or 0) + sc.n
         local before = {}
         for k, v in pairs(CROSS) do before[k] = v end
         for p = 1, sc.pairs do
@@ -107,16 +112,26 @@ local function run(path, sc)
         COLLIDE = COLLIDE or {}
         for k, v in pairs(CROSS) do COLLIDE[k] = (COLLIDE[k] or 0) + v - (before[k] or 0) end
     end
+    local zper, ztot = {}, 0
+    for k, v in pairs(ZUPD) do zper[k] = v / ZEV; ztot = ztot + v end
+    local zperEvent = ztot / ZEV
+    ZUPD, ZEV = {}, 0
     local per, total = {}, 0
     for k, v in pairs(COLLIDE) do per[k] = v / events; total = total + v end
     COLLIDE = nil
-    return { per = per, perEvent = total / events, events = events, trips = TRIPS }
+    return { zper = zper, zperEvent = zperEvent, per = per, perEvent = total / events, events = events, trips = TRIPS }
 end
 
 for _, sc in ipairs(SCENARIOS) do
     local o, m = run(ORIG, sc), run(MINE, sc)
     Stubs.realPrint(string.format("%-11s crossings/collide: orig %.2f  mine %.2f   trips orig %d mine %d (events %d)",
         sc.name, o.perEvent, m.perEvent, o.trips, m.trips, o.events))
+    Stubs.realPrint(string.format("    OnZombieUpdate crossings/update: orig %.2f  mine %.2f (every update, no stride in this harness)", o.zperEvent, m.zperEvent))
+    for _, k in ipairs({ "getModData", "getX", "getY", "isDead", "getTimestampMs", "getVariableBoolean", "instanceof", "ZombRand" }) do
+        if (m.zper[k] or 0) > 0.001 or (o.zper[k] or 0) > 0.001 then
+            Stubs.realPrint(string.format("    update %-18s mine %.2f  orig %.2f", k, m.zper[k] or 0, o.zper[k] or 0))
+        end
+    end
     local names = {}
     for k in pairs(m.per) do names[#names + 1] = k end
     table.sort(names, function(a, b) return m.per[a] > m.per[b] end)
