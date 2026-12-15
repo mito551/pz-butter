@@ -300,6 +300,7 @@ final class Rewrites {
         ALL.add(new R("mipTailStreaming", MipTailStreaming.TEXTURE_ID, false, MipTailStreaming::rewrite));
         ALL.add(new R("ghostChunk", GhostChunk.ISO_CHUNK, false, GhostChunk::rewrite));
         ALL.add(new R("kinematicCoast", KinematicCoast.ISO_ZOMBIE, false, KinematicCoast::rewrite));
+        ALL.add(new R("hordeZState", pzbutter.horde.HordeRewrites.ZOMBIE, true, pzbutter.horde.HordeRewrites::hordeField));
     }
 
     /** Rewrites keyed by class name so each transformed class pays a map lookup, not a scan of ALL (207 entries). */

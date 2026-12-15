@@ -218,6 +218,7 @@ public final class SelfTest {
         ZbsKeysTest.run();
         KeysMetaTest.run();
         HordeKeysTest.run();
+        HordeCoreTest.run();
         RewritesEnabledTest.run();
         OverridesTest.run();
         ResolveTest.run();

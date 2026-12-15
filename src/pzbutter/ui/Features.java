@@ -16,6 +16,7 @@ final class Features {
 
     static final List<Feature> ALL = List.of(
         row("ModCompat", ModCompat::init),
+        row("HordeCore", pzbutter.horde.HordeCore::init, "ModCompat"),
         row("ModCallSites", ModCallSites::init),   // Plan 38c M4: before mod jars load (ZombieBuddy loads the non-preload ones at game start)
         row("ModCompat.reportPatchTable", ModCompat::reportPatchTable),
         row("FrameClock", FrameClock::init),

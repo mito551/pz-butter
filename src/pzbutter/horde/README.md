@@ -44,4 +44,8 @@ The map below is filled in as the port's stages land.
 
 | here | from pz-horde |
 |---|---|
-| (added as stages land) | |
+| ZState.java | core/Z.java |
+| HordeCore.java | core/CoreHooks.java + core/World.java + core/Frame.java |
+| HordeCorePatches.java | core/CoreModule.java (hooks; the raw field add is below) |
+| HordeRewrites.java | core/CoreModule.java (the `horde$` field add, as a FastTransform rewrite) |
+| (later stages land here) | sched, anim, render, perf |
