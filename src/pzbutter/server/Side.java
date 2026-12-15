@@ -12,7 +12,7 @@ public final class Side {
 
     private static volatile boolean testSet, testServer, testMpClient;
     private static volatile boolean serverResolved, clientResolved;
-    private static volatile java.lang.reflect.Field serverFlag, clientFlag;
+    private static volatile Slot serverFlag, clientFlag;
 
     private Side() {}
 
@@ -73,7 +73,7 @@ public final class Side {
         told.clear();
     }
 
-    private static java.lang.reflect.Field serverHandle() {
+    private static Slot serverHandle() {
         if (!serverResolved) {
             serverFlag = flag("zombie.network.GameServer", "server");
             serverResolved = true;
@@ -81,7 +81,7 @@ public final class Side {
         return serverFlag;
     }
 
-    private static java.lang.reflect.Field clientHandle() {
+    private static Slot clientHandle() {
         if (!clientResolved) {
             clientFlag = flag("zombie.network.GameClient", "client");
             clientResolved = true;
@@ -89,7 +89,10 @@ public final class Side {
         return clientFlag;
     }
 
-    // Static field handles kept as java.lang.reflect.Field (resolved without initialising the owner),
+    /** Where a static field lives. Looked up once: both Unsafe lookups are native calls, and every Settings read comes through here. */
+    private record Slot(Object base, long offset) {}
+
+    // The slots are resolved without initialising the owner,
     // and read through Unsafe so the owning class is never initialised by the read itself.
     private static final sun.misc.Unsafe UNSAFE;
     static {
@@ -102,23 +105,19 @@ public final class Side {
         UNSAFE = u;
     }
 
-    private static java.lang.reflect.Field flag(String className, String field) {
+    private static Slot flag(String className, String field) {
         try {
             Class<?> c = Class.forName(className, false, Side.class.getClassLoader());
             java.lang.reflect.Field f = c.getDeclaredField(field);
-            f.setAccessible(true);
-            return f;
+            return new Slot(UNSAFE.staticFieldBase(f), UNSAFE.staticFieldOffset(f));
         } catch (Throwable t) {
             return null;
         }
     }
 
-    private static boolean read(java.lang.reflect.Field f) {
-        if (f == null || UNSAFE == null) return false;
-        try {
-            long off = UNSAFE.staticFieldOffset(f);
-            Object base = UNSAFE.staticFieldBase(f);
-            return UNSAFE.getBoolean(base, off);
-        } catch (Throwable t) { return false; }
+    private static boolean read(Slot s) {
+        if (s == null) return false;
+        try { return UNSAFE.getBoolean(s.base, s.offset); }
+        catch (Throwable t) { return false; }
     }
 }

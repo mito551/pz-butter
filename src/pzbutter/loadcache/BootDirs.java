@@ -36,6 +36,21 @@ public final class BootDirs {
     static final class Table {
         final Map<String, Entry[]> dirs = new HashMap<>();
         boolean tainted;
+        /** Folder key -> (entry key -> entry), built at a large folder's first name lookup: a folder walk asks isDir for every child. */
+        private final Map<String, Map<String, Entry>> byName = new java.util.concurrent.ConcurrentHashMap<>();
+
+        /** The entry of the listed folder {@code dir} whose key is {@code name}, or null. */
+        Entry find(String dir, Entry[] es, String name) {
+            if (es.length <= 16) {
+                for (Entry e : es) if (key(e.name()).equals(name)) return e;
+                return null;
+            }
+            return byName.computeIfAbsent(dir, d -> {
+                Map<String, Entry> m = HashMap.newHashMap(es.length);
+                for (Entry e : es) m.putIfAbsent(key(e.name()), e);
+                return m;
+            }).get(name);
+        }
     }
 
     /** Test seams. sep: File.separatorChar; holdWalk: a walk waits on it before completing. */
@@ -237,8 +252,8 @@ public final class BootDirs {
         if (t == null) return null;
         Entry[] es = t.dirs.get(k);
         if (es == null) return null;
-        String nk = key(name);
-        for (Entry e : es) if (key(e.name()).equals(nk)) return e.name();
+        Entry hit = t.find(k, es, key(name));
+        if (hit != null) return hit.name();
         return okNameStr(name) && !name.equals(".") && !name.equals("..") ? "" : null;
     }
 
@@ -257,11 +272,12 @@ public final class BootDirs {
         if (t.dirs.containsKey(k)) r = 1;
         else {
             int slash = k.lastIndexOf('/');
-            Entry[] parent = slash > 0 ? t.dirs.get(k.substring(0, slash)) : null;
+            String pk = slash > 0 ? k.substring(0, slash) : null;
+            Entry[] parent = pk != null ? t.dirs.get(pk) : null;
             if (parent == null) return -1;
             String name = k.substring(slash + 1);
-            r = -1;
-            for (Entry e : parent) if (key(e.name()).equals(name)) { r = e.dir() ? 1 : 0; break; }
+            Entry hit = t.find(pk, parent, name);
+            r = hit == null ? -1 : hit.dir() ? 1 : 0;
             if (r < 0) {
                 if (sep != '\\' || !okNameStr(name)) return -1;   // no exact entry on a case-sensitive system, or a name Windows would strip or resolve: stock
                 r = 0;

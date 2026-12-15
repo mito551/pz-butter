@@ -54,6 +54,26 @@ final class ModCallSitesTest {
             Settings.load(SelfTest.write("enabled=true\n"));
             ModCallSites.guard.arm();
         }
+        atmoLightOpens();
         System.out.println("[ModCallSitesTest] ok");
+    }
+
+    /** AtmoLightAccess: a package-private class and its callable methods become public, private ones stay private, other classes are left alone. */
+    static void atmoLightOpens() {
+        var v = java.lang.constant.MethodTypeDesc.of(java.lang.constant.ConstantDescs.CD_void);
+        int st = java.lang.classfile.ClassFile.ACC_STATIC, priv = java.lang.classfile.ClassFile.ACC_PRIVATE, pub = java.lang.classfile.ClassFile.ACC_PUBLIC;
+        byte[] in = java.lang.classfile.ClassFile.of().build(java.lang.constant.ClassDesc.of("atmolight.DustPass"), cb -> cb
+            .withFlags(java.lang.classfile.ClassFile.ACC_FINAL | java.lang.classfile.ClassFile.ACC_SUPER)
+            .withMethodBody("upload", v, st, c -> c.return_())
+            .withMethodBody("own", v, st | priv, c -> c.return_()));
+        byte[] out = new AtmoLightAccess().transform(null, null, "atmolight/DustPass", null, null, in);
+        var m = java.lang.classfile.ClassFile.of().parse(out);
+        assert (m.flags().flagsMask() & pub) != 0 : "class public";
+        for (var mm : m.methods()) {
+            int f = mm.flags().flagsMask();
+            assert mm.methodName().equalsString("own") ? f == (st | priv) : f == (st | pub) : mm.methodName() + " " + f;
+            assert mm.code().isPresent();
+        }
+        assert new AtmoLightAccess().transform(null, null, "atmolight/Other", null, null, in) == null;
     }
 }

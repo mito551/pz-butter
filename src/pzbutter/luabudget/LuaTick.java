@@ -521,23 +521,17 @@ final class LuaTick {
         Load l = load(slot);
         Arrays.fill(l.tag, -1);
         int n = spacing();
-        int[] idx = new int[count];
+        long[] heaviest = new long[count];   // (2^40 - cost) << 20 | index: ascending is heaviest first, equal costs by index
         int m = 0;
         for (int i = 0; i < flags.length; i++) {
             long k = tab[3 * i];
             if (k == EMPTY || (int) (k >>> 20) != slot || (flags[i] & (PINNED | EVERY | FORCED)) != 0 || (flags[i] & MEASURED) == 0 || tab[3 * i + 2] < cheapNs) continue;
             if (dueFrame[i] <= frame) { l.book(Math.max(dueFrame[i], frame), weight(i)); continue; }   // runs this frame: keeps its place
-            idx[m++] = i;
+            heaviest[m++] = (costAware ? (1L << 40) - Math.min(tab[3 * i + 2], 1L << 40) : 0) << 20 | i;
         }
-        final int[] order = Arrays.copyOf(idx, m);
-        if (costAware) {
-            Integer[] boxed = new Integer[m];
-            for (int j = 0; j < m; j++) boxed[j] = order[j];
-            Arrays.sort(boxed, (a, b) -> Long.compare(tab[3 * b + 2], tab[3 * a + 2]));
-            for (int j = 0; j < m; j++) order[j] = boxed[j];
-        }
+        Arrays.sort(heaviest, 0, m);
         for (int j = 0; j < m; j++) {
-            int i = order[j];
+            int i = (int) (heaviest[j] & 0xFFFFF);
             long k = tab[3 * i];
             long last = tab[3 * i + 1];
             long lo = Math.max(frame + 1, last + n - n / 2);   // never sooner or later than a normal placement allows

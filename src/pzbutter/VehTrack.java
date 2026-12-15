@@ -334,13 +334,14 @@ public final class VehTrack {
         boolean curve = spanMs > 0 && spanMs < HERMITE_MAX_SPAN_MS
             && horizSpeed(a) < HERMITE_SPEED_LIMIT && horizSpeed(b) < HERMITE_SPEED_LIMIT;
         if (curve) {
-            float chord = (float) Math.hypot(b[0] - a[0], b[2] - a[2]);
-            float limit = Math.max(HERMITE_DEV_M, HERMITE_DEV_FRAC * chord);
+            float cx = b[0] - a[0], cz = b[2] - a[2];
+            // squared: the larger of HERMITE_DEV_M and HERMITE_DEV_FRAC of the chord
+            float limit2 = Math.max(HERMITE_DEV_M * HERMITE_DEV_M, HERMITE_DEV_FRAC * HERMITE_DEV_FRAC * (cx * cx + cz * cz));
             for (int k = 1; k <= 7 && curve; k++) {
                 float u = k / 8f;
                 float dx = hermite(a[0], a[7] * span, b[0], b[7] * span, u) - (a[0] + (b[0] - a[0]) * u);
                 float dz = hermite(a[2], a[9] * span, b[2], b[9] * span, u) - (a[2] + (b[2] - a[2]) * u);
-                if (Math.hypot(dx, dz) > limit) curve = false;
+                if (dx * dx + dz * dz > limit2) curve = false;
             }
         }
         if (curve) {
@@ -490,7 +491,7 @@ public final class VehTrack {
         float mag = len(offX, offY, offZ);
         float omega = 2000f / CORRECTION_MS;
         if (mag > 1e-6f) {
-            float cap = SPEED_CAP_FRAC * (float) Math.hypot(raw[7], raw[9]) + SPEED_CAP_CONST;
+            float cap = SPEED_CAP_FRAC * horizSpeed(raw) + SPEED_CAP_CONST;
             omega = Math.min(omega, cap * (float) Math.E / mag);   // a spring released from rest peaks at omega*mag/e
         }
         omega = Math.max(OMEGA_FLOOR, omega);
@@ -580,7 +581,7 @@ public final class VehTrack {
     }
     private static float dist(float[] a, float[] b) { return len(a[0] - b[0], a[1] - b[1], a[2] - b[2]); }
     private static float len(float x, float y, float z) { return (float) Math.sqrt(x * x + y * y + z * z); }
-    private static float horizSpeed(float[] d) { return (float) Math.hypot(d[7], d[9]); }
+    private static float horizSpeed(float[] d) { return (float) Math.sqrt(d[7] * d[7] + d[9] * d[9]); }
     private static float wrap(float a) {
         while (a > Math.PI) a -= (float) (2 * Math.PI);
         while (a < -Math.PI) a += (float) (2 * Math.PI);

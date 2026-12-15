@@ -19,7 +19,7 @@ A held unit of an add-on mod (VehicleHandling `vh`, PhysicsProps `vpp`, WindSway
 | Key | Default | What it does |
 |---|---|---|
 | `enabled` | `true` | master switch. When false every feature below stays off and the game runs stock. |
-| `defaultsRev` | `6` | written by PZ Butter; do not edit. |
+| `defaultsRev` | `7` | written by PZ Butter; do not edit. |
 | `frameFeatures` | `true` | Frame delivery and pacing. false: every setting of this group acts as in the unmodded game. |
 | `systemFeatures` | `true` | CPU, GPU and memory. false: every setting of this group acts as in the unmodded game. |
 | `bootFeatures` | `true` | Game start and world load. false: every setting of this group acts as in the unmodded game. |

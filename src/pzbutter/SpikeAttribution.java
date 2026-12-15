@@ -16,7 +16,9 @@ final class SpikeAttribution {
     private static final int LINES_PER_MINUTE = 30;
 
     /** Off-thread spans that have not finished, or have not been counted yet. */
-    private static final List<Spans.Span> carry = new ArrayList<>();
+    private static List<Spans.Span> carry = new ArrayList<>(), nextCarry = new ArrayList<>();
+    /** This frame's ms per category; the last Result points at it. */
+    private static final double[] byCategory = new double[Spans.N];
 
     private static long minuteNo = Long.MIN_VALUE;
     private static int linesThisMinute;
@@ -35,7 +37,7 @@ final class SpikeAttribution {
     private static int floorOverride = -1;
     private static int factorOverride = -1;
 
-    /** Per-frame answer, for tests and for the caller that prints it. */
+    /** A spike frame's answer, for tests; null after a frame that was no spike. */
     record Result(long frameNo, double frameMs, int[] top, double[] topMs, String[] topLabels,
             double[] byCategory, double unexplainedMs, boolean spike) {}
 
@@ -45,8 +47,7 @@ final class SpikeAttribution {
 
     /** Main thread, once per frame interval: [startNs, endNs] decides the spike and takes the spans. Ends the span collection. */
     static void frame(long startNs, long endNs, long epochMs, long frameNo) {
-        Spans.FrameView view = Spans.frameView();
-        Spans.resetFrame();
+        Spans.FrameView view = Spans.frameView();   // live arrays: reset at the end
         try {
             long minute = epochMs / 60_000L;
             if (minute != minuteNo) {
@@ -62,14 +63,15 @@ final class SpikeAttribution {
             }
 
             double frameMs = (endNs - startNs) / 1e6;
-            double[] byCategory = new double[Spans.N];
+            java.util.Arrays.fill(byCategory, 0);
             for (int i = 0; i < view.count(); i++) {
                 long overlap = overlap(startNs, endNs, view.starts()[i], view.ends()[i]);
                 if (overlap > 0) byCategory[view.categories()[i]] += overlap / 1e6;
             }
             for (int c = 0; c < Spans.N; c++) byCategory[c] += view.overflowNs()[c] / 1e6;
 
-            List<Spans.Span> next = new ArrayList<>(carry.size() + 8);
+            List<Spans.Span> next = nextCarry;
+            next.clear();
             for (Spans.Span s : carry) {
                 long overlap = overlap(startNs, endNs, s.startNs(), s.endNs());
                 if (overlap > 0) byCategory[s.category()] += overlap / 1e6;
@@ -80,8 +82,8 @@ final class SpikeAttribution {
                 if (overlap > 0) byCategory[s.category()] += overlap / 1e6;
                 if (s.endNs() > endNs) next.add(new Spans.Span(s.category(), Math.max(s.startNs(), endNs), s.endNs()));
             }
-            carry.clear();
-            carry.addAll(next);
+            nextCarry = carry;
+            carry = next;
 
             long frameStartEpoch = epochMs - Math.round(frameMs);
             for (AllocGc.GcEvent e : AllocGc.eventsBetween(frameStartEpoch, epochMs)) {
@@ -95,16 +97,16 @@ final class SpikeAttribution {
             droppedSum += view.dropped() - lastDropped;
             lastDropped = view.dropped();
 
-            int floor = floorOverride >= 0 ? floorOverride : Settings.num("spikeThresholdMs");
+            int floor = floorOverride >= 0 ? floorOverride : SpikeContext.thresholdMs;
             int factor = factorOverride >= 0 ? factorOverride : 3;
             // the median (a copy and sort of 300 frames) only once the frame is past the floor: below it no median makes a spike
             boolean spike = frameMs > floor
                     && isSpike(frameMs, Double.isNaN(medianOverride) ? FrameWindow.last(300).p50Ms() : medianOverride, floor, factor);
 
-            int[] top = new int[TOP];
-            double[] topMs = new double[TOP];
-            String[] topLabels = new String[TOP];
             if (spike) {
+                int[] top = new int[TOP];
+                double[] topMs = new double[TOP];
+                String[] topLabels = new String[TOP];
                 top3(byCategory, top, topMs);
                 String[] labels = view.labels();
                 for (int i = 0; i < TOP; i++) {
@@ -129,10 +131,12 @@ final class SpikeAttribution {
                     emit(line);
                 }
             } else {
-                last = new Result(frameNo, frameMs, top, topMs, topLabels, byCategory, Math.max(0, frameMs), false);
+                last = null;
             }
         } catch (Throwable t) {
             Spans.guard.fail(t);
+        } finally {
+            Spans.resetFrame();
         }
     }
 

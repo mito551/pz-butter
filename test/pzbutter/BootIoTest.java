@@ -30,6 +30,7 @@ final class BootIoTest {
             truncatedRootFallsBack();
             linkTaintsRoot();
             foldedNamesTaintRoot();
+            largeFolderLookups();
             otherDrivesAndUnc();
         } finally { BootDirs.sep = sep; }
         missingFileTimesOut();
@@ -120,6 +121,18 @@ final class BootIoTest {
         var sb = new StringBuilder();
         for (String r : recs) sb.append(r).append(r.startsWith("find:") ? "\n" : "\0");
         return sb.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+    }
+
+    /** A folder above the scan limit answers from its name index exactly as a small one answers from the scan. */
+    static void largeFolderLookups() {
+        for (int n : new int[] {3, 16, 17, 400}) {
+            BootDirs.Table t = new BootDirs.Table();
+            BootDirs.Entry[] es = new BootDirs.Entry[n];
+            for (int i = 0; i < n; i++) es[i] = new BootDirs.Entry("File" + i + ".TXT", i % 2 == 1);
+            t.dirs.put("z:/m", es);
+            for (int i = 0; i < n; i++) assert t.find("z:/m", es, "file" + i + ".txt") == es[i] : n + " " + i;
+            assert t.find("z:/m", es, "file" + n + ".txt") == null && t.find("z:/m", es, "File0.TXT") == null : "keys are folded, unknown names miss: " + n;
+        }
     }
 
     static String names(BootDirs.Entry[] es) {
