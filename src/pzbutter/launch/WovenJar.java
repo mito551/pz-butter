@@ -655,7 +655,7 @@ public final class WovenJar {
         if (!m.runtime().equals(runtime())) return "Java or the core count changed";
         String why = changed(m.inputs(), WovenJar::hash, null);
         if (why == null) why = changed(m.settings(), WovenJar::settingsHash, "the settings changed");
-        if (why == null) for (var e : m.keys().entrySet()) if (!e.getValue().equals(String.valueOf(Settings.effective(e.getKey())))) { why = "setting " + e.getKey() + " changed"; break; }
+        if (why == null) for (var e : m.keys().entrySet()) if (!e.getValue().equals(String.valueOf(Settings.effective(e.getKey()))) && !e.getValue().equals(String.valueOf(Settings.effectiveUnforced(e.getKey())))) { why = "setting " + e.getKey() + " changed"; break; }
         if (why == null) why = changed(m.mods(), WovenJar::modsHash, "ZombieBuddy's preload mods changed");
         return why;
     }
