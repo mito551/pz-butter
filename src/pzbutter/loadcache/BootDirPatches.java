@@ -127,9 +127,27 @@ public final class BootDirPatches {
 
     // ---- bootCanonCache (C-290) ----
 
+    /*
+     * PZFolder is typed Object in every signature below. ZombieBuddy's patch scan reads each holder's method signatures
+     * (Class.getDeclaredMethods), which loads the game classes they name. A PZFolder loaded that early is retransformed for
+     * CanonFolder inside ZombieBuddy's premain, and that retransform loads its nest host ZomboidFileSystem inside the
+     * transformation: ByteBuddy does not transform a class loaded there, so ZombieBuddy's own loadMods patch never landed
+     * on 42.23 and no Java mod loaded. The four fields are reached by reflection, resolved once.
+     */
+    private static Field fAbs, fCanon, fCanonUri, fLowerUri;
+
+    private static void canonFields(Object p) throws ReflectiveOperationException {
+        if (fLowerUri != null) return;
+        Class<?> c = p.getClass();
+        fAbs = c.getField("absoluteFile");
+        fCanon = c.getField("canonicalFile");
+        fCanonUri = c.getField("canonicalUri");
+        fLowerUri = c.getField("lowercaseUri");   // last: it marks the four as resolved
+    }
+
     /** PZFolder.set(File) from the cache: true when the four fields are filled (the game's code is skipped). */
     @Guarded(value = "CanonCache.guard", orElse = "false")
-    public static boolean canonFill(zombie.ZomboidFileSystem.PZFolder p, File f) {
+    public static boolean canonFill(Object p, File f) {
         if (!CanonCache.on() || p == null || f == null) return false;
         try {
             CanonCache.ensureLoaded();
@@ -138,21 +156,26 @@ public final class BootDirPatches {
             if (h == null) return false;
             var canonUri = new java.net.URI(h.canonUri());
             var lowerUri = new java.net.URI(h.lowerUri());
-            p.absoluteFile = abs;
-            p.canonicalFile = new File(h.canon());
-            p.canonicalUri = canonUri;
-            p.lowercaseUri = lowerUri;
+            canonFields(p);
+            fAbs.set(p, abs);
+            fCanon.set(p, new File(h.canon()));
+            fCanonUri.set(p, canonUri);
+            fLowerUri.set(p, lowerUri);
             return true;
         } catch (Throwable t) { CanonCache.guard.fail(t); return false; }
     }
 
     /** After the game's own set(): remember what it computed. */
     @Guarded("CanonCache.guard")
-    public static void canonSeen(zombie.ZomboidFileSystem.PZFolder p) {
-        if (!CanonCache.on() || p == null || p.absoluteFile == null || p.canonicalFile == null || p.canonicalUri == null || p.lowercaseUri == null) return;
+    public static void canonSeen(Object p) {
+        if (!CanonCache.on() || p == null) return;
         try {
+            canonFields(p);
+            File abs = (File) fAbs.get(p), canon = (File) fCanon.get(p);
+            Object canonUri = fCanonUri.get(p), lowerUri = fLowerUri.get(p);
+            if (abs == null || canon == null || canonUri == null || lowerUri == null) return;
             CanonCache.ensureLoaded();
-            CanonCache.record(p.absoluteFile.getPath(), p.canonicalFile.getPath(), p.canonicalUri.toString(), p.lowercaseUri.toString());
+            CanonCache.record(abs.getPath(), canon.getPath(), canonUri.toString(), lowerUri.toString());
         } catch (Throwable t) { CanonCache.guard.fail(t); }
     }
 
@@ -160,13 +183,13 @@ public final class BootDirPatches {
     @Uses({"loadCache"})
     public static class CanonFolder {
         @Patch.OnEnter(skipOn = true)
-        public static boolean enter(@Patch.This zombie.ZomboidFileSystem.PZFolder self, @Patch.Argument(0) File f, @Patch.Local("hit") boolean hit) {
+        public static boolean enter(@Patch.This Object self, @Patch.Argument(0) File f, @Patch.Local("hit") boolean hit) {
             hit = BootDirPatches.canonFill(self, f);
             return hit;
         }
 
         @Patch.OnExit
-        public static void exit(@Patch.This zombie.ZomboidFileSystem.PZFolder self, @Patch.Local("hit") boolean hit) {
+        public static void exit(@Patch.This Object self, @Patch.Local("hit") boolean hit) {
             if (!hit) BootDirPatches.canonSeen(self);
         }
     }

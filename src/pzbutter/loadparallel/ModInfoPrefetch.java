@@ -73,12 +73,29 @@ public final class ModInfoPrefetch {
             && sameFolder(a.animSetsFile, b.animSetsFile) && sameFolder(a.animsXFile, b.animsXFile);
     }
 
-    private static boolean sameFolder(ZomboidFileSystem.PZModFolder a, ZomboidFileSystem.PZModFolder b) {
-        return samePz(a.common, b.common) && samePz(a.version, b.version);
+    /*
+     * PZModFolder and PZFolder are typed Object here: ZombieBuddy's patch scan reads every class's method signatures and loads
+     * the types they name. A PZFolder loaded that early is retransformed for bootCanonCache's patch inside ZombieBuddy's premain,
+     * which loads its nest host ZomboidFileSystem inside the transformation, and ByteBuddy then skips ZombieBuddy's own
+     * loadMods patch on it (42.23: no Java mod loads). The fields are read by reflection, resolved once.
+     */
+    private static java.lang.reflect.Field fCommon, fVersion, fCanon, fLower;
+
+    private static boolean sameFolder(Object a, Object b) {
+        try {
+            if (fLower == null) {
+                Class<?> mf = a.getClass(), pf = mf.getField("common").getType();
+                fCommon = mf.getField("common");
+                fVersion = mf.getField("version");
+                fCanon = pf.getField("canonicalFile");
+                fLower = pf.getField("lowercaseUri");   // last: it marks the four as resolved
+            }
+            return samePz(fCommon.get(a), fCommon.get(b)) && samePz(fVersion.get(a), fVersion.get(b));
+        } catch (Throwable t) { return false; }   // not provably the same: the caller then does the full read
     }
 
-    private static boolean samePz(ZomboidFileSystem.PZFolder a, ZomboidFileSystem.PZFolder b) {
-        return Objects.equals(a.canonicalFile, b.canonicalFile) && Objects.equals(a.lowercaseUri, b.lowercaseUri);
+    private static boolean samePz(Object a, Object b) throws ReflectiveOperationException {
+        return Objects.equals(fCanon.get(a), fCanon.get(b)) && Objects.equals(fLower.get(a), fLower.get(b));
     }
 
     private static VarHandle mapH;
