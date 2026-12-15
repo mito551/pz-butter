@@ -157,6 +157,16 @@ final class Preload {
         java.lang.instrument.ClassFileTransformer t = null;
         try {
             Scratch.init(list);
+            // C-328: a listed class that is already loaded cannot get its fields any more (a retransform may not change the schema); name them
+            java.util.Set<String> want = new java.util.HashSet<>(list.classes());
+            java.util.List<String> early = new java.util.ArrayList<>();
+            for (Class<?> k : inst.getAllLoadedClasses()) if (want.contains(k.getName())) early.add(k.getName());
+            if (!early.isEmpty()) {
+                java.util.Collections.sort(early);
+                reason = "already loaded before the transformer: " + early.size() + " of " + want.size() + " (" + String.join(", ", early.subList(0, Math.min(5, early.size()))) + (early.size() > 5 ? ", ..." : "") + ")";
+                state = State.OFF;
+                return;
+            }
             t = WovenJar.wrap(new WorkerTransform(list, log), name -> false);   // only bytes: the marker check below reads the loaded class
             var warm = resource(list.classes().get(0));   // warm-up: load the transformer's own classes first (a missing class fails at forName)
             if (warm != null) WorkerTransform.transform(warm, list);
@@ -169,7 +179,7 @@ final class Preload {
                 catch (Throwable e) { miss = e; }
                 if (miss != null) {
                     try { inst.removeTransformer(t); } catch (Throwable ignored) {}
-                    reason = String.valueOf(miss); state = State.OFF;
+                    reason = c + ": " + miss; state = State.OFF;
                     return;
                 }
             }
