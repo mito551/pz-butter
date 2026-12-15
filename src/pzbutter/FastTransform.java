@@ -163,14 +163,43 @@ final class FastTransform implements ClassFileTransformer {
             String cached = VERIFY_CACHE.get(key);
             if (cached != null) return cached.isEmpty() ? null : cached;
         }
+        if (key != null && okOnDisk().contains(key)) { VERIFY_CACHE.put(key, VERIFY_OK); return null; }   // C-330: verified OK by an earlier launch of this build
         String res;
         try {
             var errs = WorkerTransform.classFile(l).verify(cf);
             res = errs.isEmpty() ? staleLocals(cf) : errs.get(0).getMessage();
         } catch (Throwable t) { res = "verify failed: " + t; }
         if (key != null && VERIFY_CACHE.size() < 4096) VERIFY_CACHE.put(key, res == null ? VERIFY_OK : res);
+        if (key != null && res == null) rememberOk(key);
         return res;
     }
+
+    /** C-330: where the SHA-256s of rewritten classes that verified OK are kept between launches (emptied with the build: game revision or jar). Test seam. */
+    static java.util.function.Supplier<java.nio.file.Path> okFile = () -> { java.nio.file.Path d = CacheDir.of("verify"); return d == null ? null : d.resolve("ok.txt"); };
+    private static java.util.Set<String> okDisk;
+
+    private static synchronized java.util.Set<String> okOnDisk() {
+        if (okDisk == null) {
+            java.util.Set<String> set = ConcurrentHashMap.newKeySet();
+            try {
+                java.nio.file.Path f = okFile.get();
+                if (f != null && java.nio.file.Files.isRegularFile(f)) set.addAll(java.nio.file.Files.readAllLines(f));
+            } catch (Throwable ignored) { }
+            okDisk = set;
+        }
+        return okDisk;
+    }
+
+    private static synchronized void rememberOk(String key) {
+        if (!okOnDisk().add(key)) return;
+        try {
+            java.nio.file.Path f = okFile.get();
+            if (f != null) java.nio.file.Files.writeString(f, key + "\n", java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+        } catch (Throwable ignored) { }
+    }
+
+    /** Test seam: forget the loaded disk set and the memory cache. */
+    static synchronized void resetVerifyCaches() { okDisk = null; VERIFY_CACHE.clear(); }
 
     /** ClassFile.verify passes a local-variable table that names a slot past max_locals; the JVM then refuses the whole class. */
     private static String staleLocals(byte[] cf) {

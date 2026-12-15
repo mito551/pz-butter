@@ -65,6 +65,7 @@ final class BootFastTest {
         mipRewrite();
         mipScratchIsRows();
         gateRefusesStaleLocals();
+        verifyOkRemembered();
         precompileSameAsStock();
         precompileChangedFileMisses();
         precompileCompileErrorFallsBack();
@@ -319,6 +320,35 @@ final class BootFastTest {
     }
 
     /** The shape that crashed the game: a return in front of a copied body leaves a local-variable table naming slots the method no longer has. */
+    /** C-330: a class that verified OK is remembered by its SHA-256 between launches (the disk file), so the next launch skips the verifier. */
+    static void verifyOkRemembered() throws Exception {
+        var cl = ClassLoader.getSystemClassLoader();
+        byte[] good = FastTest.bytes(BootRewrites.IMAGEDATA + ".class");
+        java.nio.file.Path f = java.nio.file.Files.createTempFile("verify-ok", ".txt");
+        java.nio.file.Files.delete(f);
+        var saved = FastTransform.okFile;
+        try {
+            FastTransform.okFile = () -> f;
+            FastTransform.resetVerifyCaches();
+            assert FastTransform.verifyError(good, cl) == null : "good class verifies";
+            String hash = java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(good));
+            assert java.nio.file.Files.readAllLines(f).equals(java.util.List.of(hash)) : "its hash was written";
+            FastTransform.resetVerifyCaches();
+            assert FastTransform.verifyError(good, cl) == null && java.nio.file.Files.readAllLines(f).size() == 1 : "a second launch reads it, writes nothing";
+            // proof that the file is consulted: a hash listed there is trusted without running the verifier
+            byte[] other = good.clone();
+            other[other.length - 1] ^= 1;   // not a valid class any more; never verified
+            String h2 = java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(other));
+            java.nio.file.Files.writeString(f, h2 + "\n", java.nio.file.StandardOpenOption.APPEND);
+            FastTransform.resetVerifyCaches();
+            assert FastTransform.verifyError(other, cl) == null : "a listed hash skips the verifier";
+        } finally {
+            FastTransform.okFile = saved;
+            FastTransform.resetVerifyCaches();
+            java.nio.file.Files.deleteIfExists(f);
+        }
+    }
+
     static void gateRefusesStaleLocals() {
         var cl = ClassLoader.getSystemClassLoader();
         var cf = WorkerTransform.classFile(cl);
