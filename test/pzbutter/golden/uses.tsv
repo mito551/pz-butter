@@ -302,7 +302,7 @@ NetStatsPatches.ClientReceive	netStats
 NetStatsPatches.PacketSend	netStats
 NetStatsPatches.PacketSent	netStats
 NetStatsPatches.ServerReceive	netStats
-Patches.Frame	luaEngine,logs,luaBudget,luaBoundary,luaTiming,present,bakes,lighting,cutaway,sound,ui,uiTiming,uiCensus,uiRetainCheck,entityTiming,spikeContext,spikeThresholdMs,spikeContextWindowMs,hitchSampler,stallProbe,qualityGovernor,slackWork
+Patches.Frame	luaEngine,logs,luaBudget,luaBoundary,luaTiming,present,bakes,lighting,cutaway,sound,ui,uiTiming,uiCensus,uiRetainCheck,entityTiming,spikeContext,spikeThresholdMs,spikeContextWindowMs,hitchSampler,stallProbe,qualityGovernor,slackWork,lootDefer
 PathPatches.BehaviorUpdate	spikeSpans
 PathPatches.NativeSearch	spikeSpans
 PipePatches.Ballistics	entity
