@@ -254,7 +254,7 @@ final class JvmFlags {
 
     /** The woven jar to put first on the class path, or null. Its unsigned classes need the unsigned game copy beside them. */
     static Path wovenFor(boolean wanted, boolean unsigned, Path aotDir) {
-        return wanted && unsigned ? WovenJar.usableJar(aotDir.resolveSibling("woven")) : null;
+        return wanted && unsigned ? WovenJar.usableWithMods(aotDir.resolveSibling("woven")) : null;
     }
 
     /**
@@ -285,7 +285,7 @@ final class JvmFlags {
      */
     private static JvmJson.Edit wovenOnlyStep(String json, AotPaths aot) {
         try {
-            Path woven = WovenJar.usableJar(aot.dir().resolveSibling("woven"));
+            Path woven = WovenJar.usableWithMods(aot.dir().resolveSibling("woven"));
             if (woven == null) return undo("aot");
             String cp = aotClasspath(json);
             if (cp == null) { Log.say("wovenJar: the launcher leaves it out, the classpath holds a directory besides '.'"); return undo("aot"); }

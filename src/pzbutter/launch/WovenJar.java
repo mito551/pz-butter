@@ -241,6 +241,24 @@ public final class WovenJar {
         return best;
     }
 
+    /**
+     * C-309 follow-up (R-310 native, 2026-12-15): usableJar, but only when every mod jar the saved classes call into is still allowed
+     * on the launcher (same hash, mod active, approved). A woven class with a mod's advice inlined (ZomboidFileSystem with Build42ConsoleFixes)
+     * dies with NoClassDefFoundError when that jar is left out, so the launch runs without the woven jar (and saves a fresh one).
+     */
+    static Path usableWithMods(Path dir) {
+        Path j = usableJar(dir);
+        if (j == null) return null;
+        try {
+            var need = read(j.resolveSibling(listName(j.getFileName().toString()))).modJars().keySet();
+            if (need.isEmpty()) return j;
+            var have = new LinkedHashSet<>(ModJars.forLauncher(dir));
+            for (Path p : need)
+                if (!have.contains(p)) { Log.say("wovenJar: not used, its classes need " + p.getFileName() + ", which the launcher leaves out"); return null; }
+            return j;
+        } catch (Throwable t) { return null; }
+    }
+
     /** Only for a jar that is not on this JVM's class path: the JVM opens it again by name ("error in finding JAR file"). */
     private static void discard() {
         for (Path p : new Path[] {list, jar, jar.resolveSibling("woven-2.txt"), jar.resolveSibling("woven-2.jar"), jar.resolveSibling(LuaJitCache.LIST), jar.resolveSibling(LuaJitCache.JAR), jar.resolveSibling(LuaJitCache.JAR2)}) {   // a compiled-Lua cache from before C-261 lived here
