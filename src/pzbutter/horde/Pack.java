@@ -14,7 +14,7 @@ import org.lwjgl.opengl.GL15;
 import org.lwjgl.opengl.GL20;
 import zombie.GameTime;
 import zombie.core.Color;
-import zombie.core.ColorInfo;
+import zombie.core.textures.ColorInfo;
 import zombie.core.PerformanceSettings;
 import zombie.core.ShaderHelper;
 import zombie.core.opengl.RenderThread;
@@ -22,6 +22,7 @@ import zombie.core.sprite.GenericSpriteRenderState;import zombie.core.textures.T
 import zombie.core.textures.TextureDraw;
 import zombie.debug.DebugOptions;
 import zombie.iso.IsoCamera;
+import zombie.iso.IsoFloorBloodSplat;
 import zombie.iso.IsoChunk;
 import zombie.iso.IsoDirections;
 import zombie.iso.IsoGridSquare;

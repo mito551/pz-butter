@@ -309,6 +309,8 @@ final class Rewrites {
         ALL.add(new R("hordePerf", "zombie/iso/fboRenderChunk/FBORenderCell", false, pzbutter.horde.HordePerfRewrites::bloodSplatCall));
         ALL.add(new R("hordePerf", "zombie/iso/objects/IsoMannequin", false, pzbutter.horde.HordePerfRewrites::mannequinRender));
         ALL.add(new R("hordeTab", "se/krka/kahlua/j2se/KahluaTableImpl", false, pzbutter.horde.HordePerfRewrites::kahluaTable));
+        for (var e : pzbutter.horde.HordeOpen.plan().entrySet())
+            ALL.add(new R("hordeOpen", e.getKey(), true, (bytes, l) -> pzbutter.horde.HordeOpen.widen(e.getKey(), e.getValue(), bytes, l)));
     }
 
     /** Rewrites keyed by class name so each transformed class pays a map lookup, not a scan of ALL (207 entries). */

@@ -4,6 +4,7 @@ package pzbutter.horde;
 import java.util.Arrays;
 import java.util.IdentityHashMap;
 import zombie.core.skinnedmodel.advancedanimation.AnimatedModel;
+import zombie.core.skinnedmodel.model.ModelInstance;
 import zombie.core.skinnedmodel.visual.BaseVisual;
 import zombie.core.skinnedmodel.visual.HumanVisual;
 import zombie.core.skinnedmodel.visual.ItemVisual;

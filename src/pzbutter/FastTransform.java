@@ -24,7 +24,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /** Plan 24 Stage C + C-246: single premain bytecode-rewrite driver for every entry in {@link Rewrites#ALL}. */
-final class FastTransform implements ClassFileTransformer {
+public final class FastTransform implements ClassFileTransformer {
     /** Seam over {@link Instrumentation} so premain registration and retransform logic can be tested in-process. */
     interface Registrar {
         void addTransformer(ClassFileTransformer t, boolean canRetransform);

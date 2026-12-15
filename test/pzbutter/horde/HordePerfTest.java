@@ -8,12 +8,12 @@ import java.lang.constant.ConstantDescs;
 import java.lang.constant.MethodTypeDesc;
 
 /** horde perf: the fingerprint table, the epoch bump, Pack's float modulo, the KahluaTableImpl rawget patch's shape, the guard trip. */
-final class HordePerfTest {
-    static void run() throws Exception {
+public final class HordePerfTest {
+    public static void run() throws Exception {
         try { runAll(); } catch (Exception e) { throw e; } catch (Throwable t) { throw new AssertionError(t); }
     }
 
-    static void runAll() throws Exception {
+    static void runAll() throws Throwable {
         knownKinds();
         epochBump();
         packMod();

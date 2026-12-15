@@ -1,7 +1,7 @@
 package pzbutter;
 
 /** Plan 24 Stage C: body rewrites by FastTransform and the helpers they call. */
-final class FastTest {
+public final class FastTest {
     private FastTest() {}
 
     static void run() throws Exception {

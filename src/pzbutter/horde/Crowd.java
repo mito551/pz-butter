@@ -4,17 +4,17 @@ package pzbutter.horde;
 import java.util.ArrayList;
 import org.joml.Vector3f;
 import zombie.ai.states.FakeDeadZombieState;
-import zombie.characters.IsoMovingObject;
+import zombie.iso.IsoMovingObject;
 import zombie.characters.IsoPlayer;
 import zombie.characters.IsoZombie;
 import zombie.core.Core;
-import zombie.core.ColorInfo;
+import zombie.core.textures.ColorInfo;
 import zombie.core.opengl.RenderThread;
 import zombie.core.skinnedmodel.ModelManager;
 import zombie.core.skinnedmodel.animation.AnimationPlayer;
 import zombie.core.skinnedmodel.model.ModelInstance;
 import zombie.core.textures.Texture;
-import zombie.core.Vector2;
+import zombie.iso.Vector2;
 import zombie.debug.DebugOptions;
 import zombie.iso.*;
 import zombie.iso.fboRenderChunk.FBORenderCell;
@@ -41,6 +41,7 @@ public final class Crowd {
     public static long gameNs;
     static final ArrayList<Page> pages = new ArrayList<>();
     private static boolean turn, first, thin; private static long now; static int due, lateDue, turned;
+    static boolean first() { return first; }
     private static Object world; private static int sweep;
     private static IsoZombie[] cz = new IsoZombie[1024]; private static Slot[] cs = new Slot[1024]; private static int[] score = new int[1024]; private static int nc;
     private static final int[] dist = new int[512];

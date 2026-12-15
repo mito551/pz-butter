@@ -4,6 +4,7 @@ package pzbutter.horde;
 import java.lang.classfile.ClassFile;
 import java.lang.classfile.ClassModel;
 import java.lang.classfile.ClassTransform;
+import java.lang.classfile.Opcode;
 import java.lang.classfile.instruction.InvokeInstruction;
 import java.lang.constant.ClassDesc;
 import java.lang.constant.MethodTypeDesc;
@@ -34,10 +35,10 @@ public final class HordePerfRewrites {
             byte[] out = pzbutter.WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
                 x -> x.methodName().equalsString(s.method()) && x.code().isPresent(),
                 (b, e) -> {
-                    if (e instanceof InvokeInstruction i && i.name().stringValue().equals(s.calleeName()) && !i.isStatic()) {
+                    if (e instanceof InvokeInstruction i && i.name().stringValue().equals(s.calleeName()) && i.opcode() != Opcode.INVOKESTATIC) {
                         // (receiver, args...) -> static(receiver, args...), the return type stays
-                        ClassDesc recv = i.owner().asClassDesc();
-                        MethodTypeDesc mt = i.methodType();
+                        ClassDesc recv = ClassDesc.ofInternalName(i.owner().asInternalName());
+                        MethodTypeDesc mt = i.typeSymbol();
                         List<ClassDesc> ps = new ArrayList<>();
                         ps.add(recv);
                         for (int k = 0; k < mt.parameterCount(); k++) ps.add(mt.parameterType(k));

@@ -2,10 +2,11 @@ package pzbutter.horde;
 
 // Adapted from pz-horde (MIT License, Copyright (c) 2026 holydrug).
 import java.util.ArrayList;
-import zombie.core.ColorInfo;
+import zombie.core.textures.ColorInfo;
 import zombie.core.sprite.GenericSpriteRenderState;
 import zombie.core.textures.Texture;
 import zombie.iso.IsoChunk;
+import zombie.iso.IsoFloorBloodSplat;
 import zombie.iso.IsoDirections;
 import zombie.iso.IsoUtils;
 import zombie.iso.fboRenderChunk.FBORenderChunkManager;

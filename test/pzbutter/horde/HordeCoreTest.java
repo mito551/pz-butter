@@ -3,10 +3,11 @@ package pzbutter.horde;
 import java.lang.classfile.ClassFile;
 import java.lang.constant.ClassDesc;
 import java.util.IdentityHashMap;
+import pzbutter.FastTest;
 
 /** horde core glue: the field-add rewrite's shape, the per-zombie state cache, the degrade without the field, the guard trip. */
-final class HordeCoreTest {
-    static void run() throws Exception {
+public final class HordeCoreTest {
+    public static void run() throws Exception {
         try { runAll(); } catch (Exception e) { throw e; } catch (Throwable t) { throw new AssertionError(t); }
     }
 

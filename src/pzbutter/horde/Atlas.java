@@ -22,7 +22,7 @@ import zombie.core.skinnedmodel.model.ModelInstance;
 import zombie.core.skinnedmodel.model.ModelInstanceRenderData;
 import zombie.core.skinnedmodel.model.ModelInstanceRenderDataList;
 import zombie.core.skinnedmodel.model.ModelSlotRenderData;
-import zombie.core.skinnedmodel.model.SmartTexture;
+import zombie.core.textures.SmartTexture;
 import zombie.core.skinnedmodel.model.VertexBufferObject;
 import zombie.core.skinnedmodel.shader.Shader;
 import zombie.core.textures.Texture;

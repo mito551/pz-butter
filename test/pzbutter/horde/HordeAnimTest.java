@@ -1,8 +1,8 @@
 package pzbutter.horde;
 
 /** horde animation: pose interpolation from a flat clip, the matrix helpers, the palette cache's four slots, the guard trip. */
-final class HordeAnimTest {
-    static void run() throws Exception {
+public final class HordeAnimTest {
+    public static void run() throws Exception {
         try { runAll(); } catch (Exception e) { throw e; } catch (Throwable t) { throw new AssertionError(t); }
     }
 
@@ -55,7 +55,7 @@ final class HordeAnimTest {
     /** pal(): four slots, the least recently used is dropped, cycles leave no growth. */
     private static void paletteCache() {
         Bones.St s = new Bones.St();
-        s.ver = 3; s.flat = true; s.m = new float[60 * 12];
+        s.ver = 3; s.flat = true;
         Clips.Skin[] k = new Clips.Skin[6];
         for (int i = 0; i < k.length; i++) {
             k[i] = new Clips.Skin();

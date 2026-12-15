@@ -21,7 +21,7 @@ import java.security.ProtectionDomain;
  * {@code Scratch.get(k)} plus a checkcast, the list's `field` lines are added, and a marker int constant carries the list's
  * text hash. Loads no class and runs no game code; any failure leaves the class untouched.
  */
-final class WorkerTransform implements ClassFileTransformer {
+public final class WorkerTransform implements ClassFileTransformer {
     static final String MARKER = "pzbutter$w";
     private static final ClassDesc SCRATCH = ClassDesc.of("pzbutter.Scratch");
     private static final MethodTypeDesc GET = MethodTypeDesc.of(ConstantDescs.CD_Object, ConstantDescs.CD_int);
@@ -145,7 +145,7 @@ final class WorkerTransform implements ClassFileTransformer {
     }
 
     /** Package-private: delegates to FastTransform.classFile (single owner of the stack-map resolver). */
-    static ClassFile classFile(ClassLoader loader) { return FastTransform.classFile(loader); }
+    public static ClassFile classFile(ClassLoader loader) { return FastTransform.classFile(loader); }
 
     /**
      * Is the type of a scratch field public? Read from its class file, never loaded: this runs inside a transformer, and a class

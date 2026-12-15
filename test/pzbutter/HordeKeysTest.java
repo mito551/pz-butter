@@ -1,7 +1,7 @@
 package pzbutter;
 
 /** horde keys: Full defaults (master and the five modules on, RAW bits off), alias resolution, one template line per key. */
-final class HordeKeysTest {
+public final class HordeKeysTest {
     static void run() throws Exception {
         try { runAll(); } catch (Exception e) { throw e; } catch (Throwable t) { throw new AssertionError(t); }
     }

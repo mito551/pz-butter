@@ -758,6 +758,7 @@ hordeFar ENTITIES TRADEOFF needs=hordeSched unit=horde role=option
 hordeGibs ENTITIES TRADEOFF needs=hordeSched unit=horde role=option
 hordeMdl RENDER TRADEOFF needs=hordeRender unit=horde role=option
 hordeHzLow ENTITIES TRADEOFF needs=hordeSched unit=horde role=option
+hordeOpen TOP TRADEOFF needs=horde unit=horde role=part
 hordePose ENTITIES TRADEOFF needs=hordeSched unit=horde role=option
 hordeGlide ENTITIES TRADEOFF needs=hordeSched unit=horde role=option
 hordeFast ENTITIES TRADEOFF needs=hordeSched unit=horde role=option

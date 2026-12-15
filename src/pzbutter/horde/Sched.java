@@ -6,6 +6,8 @@ import java.util.Arrays;
 import zombie.Lua.LuaEventManager;
 import zombie.ai.State;
 import zombie.ai.states.*;
+import zombie.CollisionManager;
+import zombie.GameTime;
 import zombie.UpdateSchedulerSimulationLevel;
 import zombie.MovingObjectUpdateScheduler;
 import zombie.MovingObjectUpdateSchedulerUpdateBucket;
@@ -21,7 +23,8 @@ import zombie.iso.objects.IsoZombieGiblets;
 import zombie.network.GameClient;
 import zombie.network.GameServer;
 import zombie.popman.NetworkZombieSimulator;
-import zombie.popman.VirtualZombieManager;
+import zombie.VirtualZombieManager;
+import zombie.vehicles.AttackVehicleState;
 import zombie.vehicles.BaseVehicle;
 
 /** Which zombies run this frame and where they are drawn. All on the game thread, without allocation. */
@@ -99,7 +102,7 @@ public final class Sched {
         try { scan(l); } catch (Throwable t) { guard.fail(t); on = false; scan = false; }
     }
 
-    static volatile boolean schedOn, renderOn, animOn, perfOn; static int opt;
+    public static volatile boolean schedOn, renderOn, animOn, perfOn; static int opt;
 
     static void gates() {
         schedOn = pzbutter.Settings.hordeArmed("hordeSched");

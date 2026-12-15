@@ -2,10 +2,14 @@ package pzbutter.horde;
 
 import java.lang.classfile.ClassFile;
 import java.lang.classfile.instruction.InvokeInstruction;
+import pzbutter.FastTest;
+import pzbutter.FastTransform;
+import pzbutter.Settings;
+import pzbutter.SelfTest;
 
 /** horde scheduler: the pure planning parts (bins, pose periods, the table, Tune's set, the level map) and the ecs swap's shape. */
-final class HordeSchedTest {
-    static void run() throws Exception {
+public final class HordeSchedTest {
+    public static void run() throws Exception {
         try { runAll(); } catch (Exception e) { throw e; } catch (Throwable t) { throw new AssertionError(t); }
     }
 

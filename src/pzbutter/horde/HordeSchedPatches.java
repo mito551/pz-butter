@@ -101,15 +101,15 @@ public final class HordeSchedPatches {
         public static boolean enter(@Patch.This Object self, @Patch.Argument(0) Object c) {
             if (!Sched.on) return false;
             try {
-                Boolean cheap = Sched.spot((IsoPlayer) self, c);
+                Boolean cheap = Sched.spot((IsoPlayer) self, (IsoMovingObject) c);
                 if (cheap != null) return cheap.booleanValue();
-                return !Sched.spotDue((IsoPlayer) self, c);   // the original body runs under our time step; exit restores
+                return !Sched.spotDue((IsoPlayer) self, (IsoMovingObject) c);   // the original body runs under our time step; exit restores
             } catch (Throwable t) { Sched.guard.fail(t); return false; }
         }
 
         @Patch.OnExit
         public static void exit(@Patch.This Object self, @Patch.Argument(0) Object c) {
-            try { Sched.spotExit((IsoPlayer) self, c); } catch (Throwable t) { Sched.guard.fail(t); }
+            try { Sched.spotExit((IsoPlayer) self, (IsoMovingObject) c); } catch (Throwable t) { Sched.guard.fail(t); }
         }
     }
 

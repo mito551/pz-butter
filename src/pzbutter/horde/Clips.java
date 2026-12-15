@@ -1,6 +1,7 @@
 package pzbutter.horde;
 
 // Adapted from pz-horde (MIT License, Copyright (c) 2026 holydrug).
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.IdentityHashMap;
 import org.lwjgl.util.vector.Matrix4f;

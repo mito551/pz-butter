@@ -84,8 +84,8 @@ public final class Panels {
         } catch (Throwable t) { Events.guard.fail(t); e.render(); return; }
         n0 = s.numSprites; int lv = UIElement.stencilLevel; boolean dirty = p.state;
         if (dirty) GLState.startFrame();
-        float ms = UIManager.uiRenderIntervalMS, t0 = System.nanoTime();
-        if (p.ep >= 0 && p.seen > p.hot && now > p.at) UIManager.uiRenderIntervalMS = Math.min(1000, Math.max(ms, (now - p.at) / 1_000_000));
+        long ms = UIManager.uiRenderIntervalMS, t0 = System.nanoTime();
+        if (p.ep >= 0 && p.seen > p.hot && now > p.at) UIManager.uiRenderIntervalMS = Math.min(1000L, Math.max(ms, (now - p.at) / 1_000_000L));
         p.hot = frame;
         try { e.render(); } finally { UIManager.uiRenderIntervalMS = ms; }
         try { p.real++; p.ms += (System.nanoTime() - t0) / 1e6; rec(u, p, s, n0, lv, dirty); } catch (Throwable t) { p.ok = false; Events.guard.fail(t); }

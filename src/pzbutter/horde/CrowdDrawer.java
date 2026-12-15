@@ -19,7 +19,7 @@ import org.lwjgl.opengl.GL31;
 import org.lwjgl.opengl.GL33;
 import zombie.core.Core;
 import zombie.core.opengl.GLStateRenderThread;
-import zombie.core.opengl.ShaderHelper;
+import zombie.core.ShaderHelper;
 import zombie.core.skinnedmodel.ModelManager;
 import zombie.core.skinnedmodel.model.ModelSlotRenderData;
 import zombie.core.skinnedmodel.model.VertexBufferObject;
@@ -96,7 +96,7 @@ final class CrowdDrawer extends TextureDraw.GenericDrawer {
     /** Layout by pages with a depth sort (far to near) and the handover to the render thread. */
     void submit() {
         if (n == 0 && ns == 0 && jobs == 0 && trash.isEmpty()) { pool.add(this); return; }
-        first = Crowd.first; if (first && jobs > 1) firsts();
+        first = Crowd.first(); if (first && jobs > 1) firsts();
         camX = IsoCamera.frameState.camCharacterX; camY = IsoCamera.frameState.camCharacterY; runs = 0;
         for (int i = 0; i < n; i++) { Page p = qp[i]; if (p.n++ == 0) { p.at = use.size(); use.add(p); } }
         if (use.size() > off.length) { int m = use.size() * 2; off = new int[m]; cnt = new int[m]; run = new Page[m]; }

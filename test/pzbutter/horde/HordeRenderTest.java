@@ -1,8 +1,8 @@
 package pzbutter.horde;
 
 /** horde render: page packing and the 5-frame slot retirement, the Job race guard, the guard trip. */
-final class HordeRenderTest {
-    static void run() throws Exception {
+public final class HordeRenderTest {
+    public static void run() throws Exception {
         try { runAll(); } catch (Exception e) { throw e; } catch (Throwable t) { throw new AssertionError(t); }
     }
 

@@ -3,6 +3,7 @@ package pzbutter.horde;
 // Adapted from pz-horde (MIT License, Copyright (c) 2026 holydrug).
 import java.util.concurrent.Future;
 import zombie.core.skinnedmodel.ModelManager;
+import zombie.core.skinnedmodel.model.ModelInstance;
 import zombie.core.skinnedmodel.model.ModelSlotRenderData;
 
 /** One picture's update order. The bones are copied on the game's prepare thread; the render thread draws. */
