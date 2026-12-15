@@ -319,11 +319,28 @@ public final class LuaPatches {
     @Uses({"luaBudget", "luaTiming", "luaAdvise"})
     @On(Threads.Kind.MAIN)
     public static class Trigger {
-        @Patch.OnEnter
-        public static void enter(@Patch.This Object event) { onTriggerEnter(event); }
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.This Object event, @Patch.Argument(0) Object env, @Patch.Argument(1) Object caller,
+                                    @Patch.Argument(2) Object args, @Patch.Local("r") Boolean r) {
+            onTriggerEnter(event);
+            // the horde event filters (pz-horde Events): one hook, both behaviors (Ruling T7)
+            if (pzbutter.horde.Sched.perfOn) {
+                try {
+                    Boolean done = pzbutter.horde.Events.trigger((zombie.Lua.Event) event,
+                        env instanceof se.krka.kahlua.vm.KahluaTable t ? t : null,
+                        caller instanceof se.krka.kahlua.integration.LuaCaller lc ? lc : null,
+                        args instanceof Object[] a ? a : null);
+                    if (done != null) { r = done; return true; }
+                } catch (Throwable t) { LuaBudget.guard.fail(t); }
+            }
+            return false;   // the stock body runs, the budget's timing keeps counting
+        }
 
         @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
-        public static void exit() { onTriggerExit(); }
+        public static void exit(@Patch.Return(readOnly = false) boolean ret, @Patch.Local("r") Boolean r) {
+            if (r != null) ret = r.booleanValue();
+            onTriggerExit();
+        }
     }
 
     // ---- luaWorkerGate: the Lua token (Task 3) ----

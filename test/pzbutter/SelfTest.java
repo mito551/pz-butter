@@ -222,6 +222,7 @@ public final class SelfTest {
         pzbutter.horde.HordeSchedTest.run();
         pzbutter.horde.HordeAnimTest.run();
         pzbutter.horde.HordeRenderTest.run();
+        pzbutter.horde.HordePerfTest.run();
         RewritesEnabledTest.run();
         OverridesTest.run();
         ResolveTest.run();

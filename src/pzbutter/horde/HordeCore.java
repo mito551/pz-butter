@@ -16,6 +16,9 @@ public final class HordeCore {
     /** The frame count the scheduler's own startFrame ticks; sched and render read it for lastFrame and due. */
     public static int frame;
 
+    /** Grows whenever the horde gates change: consumers drop their caches (Panels, the weather mask). */
+    public static volatile int epoch;
+
     private record Bye(String module, Runnable r) {}
     private static final List<Bye> BYE = new ArrayList<>();
 

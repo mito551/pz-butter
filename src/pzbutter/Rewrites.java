@@ -302,6 +302,13 @@ final class Rewrites {
         ALL.add(new R("kinematicCoast", KinematicCoast.ISO_ZOMBIE, false, KinematicCoast::rewrite));
         ALL.add(new R("hordeZState", pzbutter.horde.HordeRewrites.ZOMBIE, true, pzbutter.horde.HordeRewrites::hordeField));
         ALL.add(new R("hordeSched", pzbutter.horde.HordeSchedRewrites.MOVING, false, pzbutter.horde.HordeSchedRewrites::ecsSwap));
+        ALL.add(new R("hordePerf", "zombie/core/Core", false, pzbutter.horde.HordePerfRewrites::coreStartFrameUI));
+        ALL.add(new R("hordePerf", "zombie/core/Core", false, pzbutter.horde.HordePerfRewrites::coreEndFrameUI));
+        ALL.add(new R("hordePerf", "zombie/ui/UIManager", false, pzbutter.horde.HordePerfRewrites::uiManagerRender));
+        ALL.add(new R("hordePerf", "zombie/iso/IsoChunk", false, pzbutter.horde.HordePerfRewrites::chunkBloodSplat));
+        ALL.add(new R("hordePerf", "zombie/iso/fboRenderChunk/FBORenderCell", false, pzbutter.horde.HordePerfRewrites::bloodSplatCall));
+        ALL.add(new R("hordePerf", "zombie/iso/objects/IsoMannequin", false, pzbutter.horde.HordePerfRewrites::mannequinRender));
+        ALL.add(new R("hordeTab", "se/krka/kahlua/j2se/KahluaTableImpl", false, pzbutter.horde.HordePerfRewrites::kahluaTable));
     }
 
     /** Rewrites keyed by class name so each transformed class pays a map lookup, not a scan of ALL (207 entries). */

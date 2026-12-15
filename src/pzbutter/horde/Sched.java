@@ -117,6 +117,7 @@ public final class Sched {
         if (pzbutter.Settings.flag("hordeHzLow")) o |= HZL;
         if (pzbutter.Settings.flag("hordeNear")) o |= SN;
         if (pzbutter.Settings.flag("hordeFar")) o |= SF;
+        if (o != opt) HordeCore.epoch++;
         opt = o;
     }
 

@@ -68,4 +68,17 @@ The map below is filled in as the port's stages land.
 | Job.java | render/Job.java |
 | Lazy.java | render/Lazy.java |
 | HordeRenderPatches.java | render/RenderModule.java |
-| (not ported: Pool.java — pz-butter's FrameBatch pool runs the batches; Smooth/Diag/Why/Hid/Check/Slow — dev and diagnostics layers) | |
+| Events.java | perf/Events.java (the tick/cloth/loot/eyes/scan bits not ported; merged into LuaPatches' Trigger hook) |
+| Filter.java, Known.java | perf/Filter.java, perf/Known.java |
+| Ui.java | perf/Ui.java |
+| Panels.java | perf/Panels.java |
+| Cars.java | perf/Cars.java |
+| Mask.java | perf/Mask.java |
+| Blood.java | perf/Blood.java |
+| Pack.java | perf/Pack.java |
+| Dolls.java | perf/Dolls.java |
+| Early.java | perf/Early.java |
+| Tab.java | perf/Tab.java |
+| HordePerfPatches.java | perf/PerfModule.java (holders) |
+| HordePerfRewrites.java | perf/PerfModule.java (the call swaps) + Tab.patch |
+| (not ported: Pool.java — pz-butter's FrameBatch pool runs the batches; Smooth/Diag/Why/Hid/Check/Slow — dev and diagnostics layers; Spike/Stat/Cloth/Loot/Scan/Eyes — the perf module's mod-specific throttles beyond the event filters) | |

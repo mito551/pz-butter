@@ -1,0 +1,85 @@
+package pzbutter.horde;
+
+// Adapted from pz-horde (MIT License, Copyright (c) 2026 holydrug).
+import java.util.ArrayList;
+import java.util.Arrays;
+import pzbutter.Guard;
+import se.krka.kahlua.integration.LuaCaller;
+import se.krka.kahlua.vm.KahluaTable;
+import se.krka.kahlua.vm.LuaClosure;
+import se.krka.kahlua.vm.Prototype;
+import zombie.Lua.Event;
+import zombie.Lua.LuaManager;
+import zombie.core.logger.ExceptionLogger;
+
+/**
+ * The replacement of Event.trigger. For OnZombieUpdate and OnCharacterCollide the handler's own early exit runs in Java before the
+ * call; an unknown handler is always called. The empty-callbacks events answer false without the game's loop. The PerfModule's
+ * tick/cloth/loot/eyes/scan bits are not ported; the blood flush keeps its OnTick.
+ */
+public final class Events {
+    private Events() {}
+
+    static final Guard guard = new Guard("hordePerf");
+
+    static final class Slot { LuaClosure[] c = new LuaClosure[0]; Filter[] f = new Filter[0]; }
+
+    static final Slot ZU = new Slot(), CC = new Slot(), CU = new Slot();
+
+    /** null - not our case (the game's own body answers); TRUE/FALSE - handled, the stock answer. */
+    public static Boolean trigger(Event e, KahluaTable env, LuaCaller caller, Object[] a) {
+        boolean on = Sched.perfOn;
+        if ((Blood.waiting > 0 || Blood.drawn > 0) && "OnTick".equals(e.name)) try { Blood.flush(!pzbutter.Settings.flag("hordeBlood")); } catch (Throwable t) { Blood.clear(); guard.fail(t); }
+        if (!on) return null;
+        ArrayList<LuaClosure> cb = e.callbacks;
+        if (cb.isEmpty()) return Boolean.FALSE;   // nothing to call, the stock answer
+        Slot s = a == null ? null : a.length == 1 ? ("OnZombieUpdate".equals(e.name) ? ZU : "OnClothingUpdated".equals(e.name) ? CU : null)
+            : a.length == 2 && "OnCharacterCollide".equals(e.name) ? CC : null;
+        if (s == null) return null;
+        Object p0 = a[0], p1 = s == CC ? a[1] : null;
+        for (int n = 0; n < cb.size(); n++) {
+            LuaClosure c = cb.get(n);
+            if (s != null) {
+                Filter f = s.c.length > n && s.c[n] == c ? s.f[n] : bind(s, n, c);
+                boolean need = true;
+                if (f != null) try { need = f.need(p0, p1); } catch (Throwable t) { guard.fail(t); }
+                if (!need) { filtered++; continue; }
+            }
+            called++;
+            call(caller, c, a);
+            if (n >= cb.size() || cb.get(n) != c) { if (!cb.contains(c)) n--; }
+        }
+        return Boolean.TRUE;
+    }
+
+    static void call(LuaCaller caller, LuaClosure c, Object[] a) {
+        try { caller.protectedCallVoid(LuaManager.thread, c, a); } catch (Exception x) { ExceptionLogger.logException(x); }
+    }
+
+    static Filter bind(Slot s, int n, LuaClosure c) {
+        if (s.c.length <= n) { s.c = Arrays.copyOf(s.c, n + 8); s.f = Arrays.copyOf(s.f, n + 8); }
+        Filter f = null; String h = "?";
+        try { h = Long.toHexString(hash(c.prototype)); f = Filter.make(h, c); } catch (Throwable t) { guard.fail(t); }
+        s.c[n] = c; s.f[n] = f;
+        pzbutter.Log.say("horde perf: " + src(c) + " " + h + (f == null ? " - no filter" : " - filter " + f.name));
+        return f;
+    }
+
+    static String src(LuaClosure c) {
+        Prototype p = c.prototype;
+        String o = String.valueOf(p.origin == null ? null : p.origin.filename());
+        return (p.origin == null ? "" : p.origin.modId() + " ") + o.substring(o.replace('\\', '/').lastIndexOf('/') + 1) + ":" + (p.lines == null || p.lines.length == 0 ? 0 : p.lines[0]);
+    }
+
+    /** The body's fingerprint: code, constants, nested functions. No paths or line numbers. */
+    public static long hash(Prototype p) {
+        long h = 1125899906842597L;
+        for (int x : p.code) h = h * 31 + x;
+        for (Object k : p.constants) h = h * 31 + (k == null ? 7 : k.hashCode());
+        h = h * 31 + p.numUpvalues; h = h * 31 + p.numParams;
+        if (p.prototypes != null) for (Prototype q : p.prototypes) h = h * 31 + hash(q);
+        return h;
+    }
+
+    public static long filtered, called;
+}

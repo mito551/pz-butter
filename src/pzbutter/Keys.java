@@ -767,6 +767,7 @@ hordePush ENTITIES TRADEOFF needs=hordeSched unit=horde role=option
 hordeTurn RENDER TRADEOFF needs=hordeRender unit=horde role=option
 hordeThin RENDER TRADEOFF needs=hordeRender unit=horde role=option
 hordeFirst RENDER TRADEOFF needs=hordeRender unit=horde role=option
+hordePack RENDER TRADEOFF needs=hordeBlood unit=horde role=option
 """;
     private static final Map<String, Meta> METAS = new LinkedHashMap<>();
     /** The accepted range of each NUM key that has one (defaultsRev excepted), from META. */
@@ -1473,6 +1474,7 @@ hordeFirst RENDER TRADEOFF needs=hordeRender unit=horde role=option
         r.key("hordeTurn", FLAG, "true", CLIENT, false, "hordeTurn: with hordeRender, an impostor's picture is re-baked at once when its model has turned too far; off, the turn arrives with the next scheduled bake.");
         r.key("hordeThin", FLAG, "true", CLIENT, false, "hordeThin: with hordeRender, a model's lights are recomputed once per half second while its picture stays the same.");
         r.key("hordeFirst", FLAG, "true", CLIENT, false, "hordeFirst: with hordeRender, zombies with no picture yet are ordered by distance, nearest first.");
+        r.key("hordePack", FLAG, "true", CLIENT, false, "hordePack: with hordeBlood, a chunk redraw's blood splats after the first are drawn in one batch in the same shader state.");
         r.reserved("serverPathfinding", SERVER);
         r.reserved("serverSqliteAsyncSave", SERVER);
         r.reserved("serverUdpBuffers", SERVER);
