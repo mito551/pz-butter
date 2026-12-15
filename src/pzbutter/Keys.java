@@ -758,6 +758,12 @@ hordeFar ENTITIES TRADEOFF needs=hordeSched unit=horde role=option
 hordeGibs ENTITIES TRADEOFF needs=hordeSched unit=horde role=option
 hordeMdl RENDER TRADEOFF needs=hordeRender unit=horde role=option
 hordeHzLow ENTITIES TRADEOFF needs=hordeSched unit=horde role=option
+hordePose ENTITIES TRADEOFF needs=hordeSched unit=horde role=option
+hordeGlide ENTITIES TRADEOFF needs=hordeSched unit=horde role=option
+hordeFast ENTITIES TRADEOFF needs=hordeSched unit=horde role=option
+hordeSee ENTITIES TRADEOFF needs=hordeSched unit=horde role=option
+hordeTouch ENTITIES TRADEOFF needs=hordeSched unit=horde role=option
+hordePush ENTITIES TRADEOFF needs=hordeSched unit=horde role=option
 """;
     private static final Map<String, Meta> METAS = new LinkedHashMap<>();
     /** The accepted range of each NUM key that has one (defaultsRev excepted), from META. */
@@ -1455,6 +1461,12 @@ hordeHzLow ENTITIES TRADEOFF needs=hordeSched unit=horde role=option
         r.key("hordeGibs", FLAG, "false", CLIENT, false, "hordeGibs: RAW: with hordeSched, gib (physics-object) postupdate is skipped for far zombies. pz-horde ships this off.");
         r.key("hordeMdl", FLAG, "false", CLIENT, false, "hordeMdl: RAW: with hordeRender, impostors draw with no model pass at all, even close up. pz-horde ships this off.");
         r.key("hordeHzLow", FLAG, "false", CLIENT, false, "hordeHzLow: RAW: with hordeSched, the pose rate of the farthest visible tier drops to its floor. pz-horde ships this off.");
+        r.key("hordePose", FLAG, "true", CLIENT, false, "hordePose: with hordeSched, visible zombies get new poses at their tier's rate (15/10/5 per second); off, every pose runs in its zombie's update.");
+        r.key("hordeGlide", FLAG, "true", CLIENT, false, "hordeGlide: with hordeSched, a zombie's step accumulated over its update period glides to its place instead of jumping.");
+        r.key("hordeFast", FLAG, "true", CLIENT, false, "hordeFast: with horde, the game's per-call questions (state-machine component, remote/local, vehicle between) answer from the scheduler's cache instead of a map lookup.");
+        r.key("hordeSee", FLAG, "true", CLIENT, false, "hordeSee: with hordeSched, a square's could-see/can-see answer is kept until the lighting or the square changes.");
+        r.key("hordeTouch", FLAG, "true", CLIENT, false, "hordeTouch: with hordeSched, zombie touches with players, animals and pushable items are checked against a per-frame list instead of every object.");
+        r.key("hordePush", FLAG, "true", CLIENT, false, "hordePush: with hordeSched, pushes between zombies run by elapsed time, not per frame, so the crowd spreads at the same pace at any frame rate.");
         r.reserved("serverPathfinding", SERVER);
         r.reserved("serverSqliteAsyncSave", SERVER);
         r.reserved("serverUdpBuffers", SERVER);

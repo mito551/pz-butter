@@ -48,4 +48,9 @@ The map below is filled in as the port's stages land.
 | HordeCore.java | core/CoreHooks.java + core/World.java + core/Frame.java |
 | HordeCorePatches.java | core/CoreModule.java (hooks; the raw field add is below) |
 | HordeRewrites.java | core/CoreModule.java (the `horde$` field add, as a FastTransform rewrite) |
-| (later stages land here) | sched, anim, render, perf |
+| Sched.java | sched/Sched.java |
+| Tune.java | sched/Tune.java + core/Cfg.java |
+| Fast.java | sched/Fast.java |
+| HordeSchedPatches.java | sched/SchedModule.java |
+| HordeSchedRewrites.java | sched/SchedModule.java (the getECSComponent call-site swap, as a FastTransform rewrite) |
+| (later stages land here) | anim, render, perf |

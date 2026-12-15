@@ -24,8 +24,13 @@ public final class HordeCorePatches {
     public static class StartFrame {
         @Patch.OnEnter
         public static void enter(@Patch.This Object self) {
-            if (!pzbutter.Settings.hordeArmed("hordeSched")) return;
-            try { HordeCore.startFrame(self); } catch (Throwable t) { HordeCore.guard.fail(t); }
+            // one hook for both consumers (SchedModule and CoreModule both headed this method in pz-horde)
+            if (pzbutter.Settings.hordeArmed("hordeSched")) {
+                try { Sched.start(self); } catch (Throwable t) { HordeCore.guard.fail(t); }
+            }
+            if (pzbutter.Settings.hordeArmed("horde")) {
+                try { HordeCore.startFrame(self); } catch (Throwable t) { HordeCore.guard.fail(t); }
+            }
         }
     }
 

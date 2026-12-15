@@ -291,7 +291,7 @@ final class FastTest {
             })));
     }
 
-    static byte[] bytes(String res) {
+    public static byte[] bytes(String res) {
         try (var in = ClassLoader.getSystemResourceAsStream(res)) { return in.readAllBytes(); }
         catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
     }

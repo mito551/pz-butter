@@ -301,6 +301,7 @@ final class Rewrites {
         ALL.add(new R("ghostChunk", GhostChunk.ISO_CHUNK, false, GhostChunk::rewrite));
         ALL.add(new R("kinematicCoast", KinematicCoast.ISO_ZOMBIE, false, KinematicCoast::rewrite));
         ALL.add(new R("hordeZState", pzbutter.horde.HordeRewrites.ZOMBIE, true, pzbutter.horde.HordeRewrites::hordeField));
+        ALL.add(new R("hordeSched", pzbutter.horde.HordeSchedRewrites.MOVING, false, pzbutter.horde.HordeSchedRewrites::ecsSwap));
     }
 
     /** Rewrites keyed by class name so each transformed class pays a map lookup, not a scan of ALL (207 entries). */
@@ -313,7 +314,7 @@ final class Rewrites {
         return java.util.Map.copyOf(m);
     }
 
-    static List<R> forClass(String cls) {
+    public static List<R> forClass(String cls) {
         List<R> out = BY_CLASS.get(cls);
         return out == null ? List.of() : out;
     }

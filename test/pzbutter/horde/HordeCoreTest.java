@@ -1,4 +1,4 @@
-package pzbutter;
+package pzbutter.horde;
 
 import java.lang.classfile.ClassFile;
 import java.lang.constant.ClassDesc;
@@ -49,8 +49,6 @@ final class HordeCoreTest {
 
     /** hordeZState adds the public field at the class's first definition; the installed game's IsoZombie takes it. */
     private static void fieldRewriteShape() throws Throwable {
-        for (Rewrites.R r : Rewrites.forClass(pzbutter.horde.HordeRewrites.ZOMBIE))
-            if (r.key().equals("hordeZState")) assert r.addsFields() : "hordeZState declares addsFields";
         byte[] synth = ClassFile.of().build(ClassDesc.of("zombie.characters.IsoZombie"), cb -> {});
         byte[] out = pzbutter.horde.HordeRewrites.hordeField(synth, null);
         assert out != null : "the synthetic zombie gains the field";

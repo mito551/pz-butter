@@ -11,6 +11,18 @@ final class HordeKeysTest {
         masterSwitch();
         aliasResolution();
         templateLines();
+        rewriteEntries();
+    }
+
+    /** The horde rewrite entries are keyed on real settings keys; the field add declares itself. */
+    private static void rewriteEntries() {
+        boolean field = false, ecs = false;
+        for (Rewrites.R r : Rewrites.forClass("zombie/characters/IsoZombie")) {
+            if (r.key().equals("hordeZState")) { field = true; assert r.addsFields() : "hordeZState declares addsFields"; }
+        }
+        for (Rewrites.R r : Rewrites.forClass("zombie/iso/IsoMovingObject")) if (r.key().equals("hordeSched")) ecs = true;
+        assert field : "hordeZState registered";
+        assert ecs : "the separate() ecs swap registered";
     }
 
     private static void load(String props) throws java.io.IOException { Settings.load(SelfTest.write(props)); }
