@@ -24,13 +24,15 @@ public final class PipePatches {
     @On(Threads.Kind.MAIN)
     public static class Bucket {
         @Patch.OnEnter(skipOn = true)
-        public static boolean enter(@Patch.This Object self, @Patch.Argument(0) int frame) {
+        public static boolean enter(@Patch.This Object self, @Patch.Argument(0) int frame, @Patch.Local("h") boolean h) {
+            h = pzbutter.horde.HordeHooks.update(self, frame);   // the horde scheduler runs the bucket's frame itself (one patch per method)
+            if (h) return true;
             SepBatch.prepare(self, frame);
             return UpdateBatch.onBucket(self, frame);
         }
 
         @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
-        public static void exit() { SepBatch.finish(); }
+        public static void exit(@Patch.Local("h") boolean h) { if (!h) SepBatch.finish(); }
     }
 
     /**
@@ -53,11 +55,16 @@ public final class PipePatches {
     @Uses({"entity", "devActionEvalCheck", "characters"})
     @On(Threads.Kind.MAIN)
     public static class PostBucket {
-        @Patch.OnEnter
-        public static void enter(@Patch.This Object self, @Patch.Argument(0) int frame) { PostBatch.prepare(self, frame); ActionBatch.begin(self); }
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.This Object self, @Patch.Argument(0) int frame, @Patch.Local("h") boolean h) {
+            h = pzbutter.horde.HordeHooks.postupdate(self, frame);   // the horde scheduler's post-update replaces the bucket's (one patch per method)
+            if (h) return true;
+            PostBatch.prepare(self, frame); ActionBatch.begin(self);
+            return false;
+        }
 
         @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
-        public static void exit() { ActionBatch.flush(); PostBatch.finish(); }
+        public static void exit(@Patch.Local("h") boolean h) { if (h) return; ActionBatch.flush(); PostBatch.finish(); }
     }
 
     /** IsoMovingObject.postupdate (the movement body): skipped for a zombie whose movement a worker already did. */
@@ -78,7 +85,7 @@ public final class PipePatches {
     @On(Threads.Kind.ANY)
     public static class Separate {
         @Patch.OnEnter(skipOn = true)
-        public static boolean enter(@Patch.This Object self) { return SepBatch.onSeparate(self); }
+        public static boolean enter(@Patch.This Object self) { return pzbutter.horde.HordeHooks.separate(self) || SepBatch.onSeparate(self); }
     }
 
     /** IsoGameCharacter.updateBallisticsTarget (private): physicsDefer queues it on a batch task. Forced on with entityUpdateParallel. */

@@ -44,18 +44,22 @@ public final class HordeSchedTest {
         assert pzbutter.horde.Sched.posePeriod(100f, 5, 3) >= 2 : "the tier minimum holds";
     }
 
-    /** table: the zombie's state does not allow a longer period, and a fast one does not skip a square. */
+    /** table (pz-horde's rule, unchanged): a period never exceeds the frames the zombie has moved, a fast one is halved until it cannot skip a square (0.75 squares), and never goes under 2. */
     private static void tableGuard() {
         pzbutter.horde.Sched.S s = new pzbutter.horde.Sched.S();
-        s.moved = 0; s.v = 0f;
+        s.moved = 8; s.v = 0f;
         assert pzbutter.horde.Sched.table(s, 8) == 8;
         s.moved = 4;
-        assert pzbutter.horde.Sched.table(s, 8) == 4;
-        s.moved = 0; s.v = 1f;   // a fast zombie: 8 frames * 1 sq/frame > 0.75 -> halved to 4, then 2 (floor)
+        assert pzbutter.horde.Sched.table(s, 8) == 4 : "capped by the moved count";
+        s.moved = 0;
+        assert pzbutter.horde.Sched.table(s, 8) == 2 : "a zombie that has not moved: the floor";
+        s.moved = 8; s.v = 1f;   // 8 frames * 1 sq/frame > 0.75 -> halved to 4, then 2 (floor)
         assert pzbutter.horde.Sched.table(s, 8) == 2;
-        s.moved = 0; s.v = 0.2f;
+        s.moved = 8; s.v = 0.05f;   // 8 * 0.05 = 0.4: no skip, the period stays
         assert pzbutter.horde.Sched.table(s, 8) == 8;
-        s.moved = 0; s.v = 0.2f;
+        s.moved = 8; s.v = 0.1f;    // 8 * 0.1 = 0.8 > 0.75 -> 4; 4 * 0.1 = 0.4 stays
+        assert pzbutter.horde.Sched.table(s, 8) == 4;
+        s.moved = 8; s.v = 0.05f;
         assert pzbutter.horde.Sched.table(s, 1) == 2 : "never below 2";
     }
 

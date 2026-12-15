@@ -23,7 +23,7 @@ public final class LoadPatches {
     @Uses({"streaming"})
     public static class WorldInit {
         @Patch.OnExit
-        public static void exit() { HotSaveWarm.onWorldInit(); }
+        public static void exit(@Patch.This Object self) { HotSaveWarm.onWorldInit(); pzbutter.horde.HordeHooks.earlyBeasts(self); }
     }
 
     @Patch(className = "zombie.buildingRooms.BuildingRoomsEditor", methodName = "checkBuildingAndRoomIDs")
@@ -78,7 +78,8 @@ public final class LoadPatches {
     @Uses({"parsers"})
     public static class TextureStartLoading {
         @Patch.OnEnter
-        public static void enter(@Patch.Argument(0) Object asset) {
+        public static void enter(@Patch.This Object self, @Patch.Argument(0) Object asset) {
+            pzbutter.horde.HordeHooks.earlyAsk(self, asset);   // the horde early ask (one patch per method)
             try { LoaderMips.onStartLoading(asset); }
             catch (Throwable t) { LoaderMips.guard.fail(t); }
         }
@@ -248,6 +249,7 @@ public final class LoadPatches {
     public static class FileTaskLoadImageDataCall {
         @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
         public static void exit(@Patch.This Object self, @Patch.Return(readOnly = false) Object ret) {
+            ret = pzbutter.horde.HordeHooks.earlyMips(ret, self);   // the horde early mip step first (one patch per method)
             boolean mips = false;
             try { if (TexCompress.yields(ret, 0, TexCompress.imageName(self))) return; }
             catch (Throwable t) { TexCompress.guard.fail(t); }

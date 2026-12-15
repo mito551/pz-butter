@@ -535,6 +535,9 @@ public final class DeliveryPatches {
     public static class WorldExit {
         @Patch.OnEnter
         public static void enter() { onWorldExit(); }
+
+        @Patch.OnExit
+        public static void exit(@Patch.This Object self) { pzbutter.horde.HordeCorePatches.worldExit(self); }
     }
 
     @Patch(className = "zombie.core.Core", methodName = "addFakeOptionsForWriting")

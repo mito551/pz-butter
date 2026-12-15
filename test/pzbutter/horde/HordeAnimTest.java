@@ -16,8 +16,8 @@ public final class HordeAnimTest {
     /** pose(): before the first frame, between frames (interpolated), past the last; a one-frame bone is constant. */
     private static void clipPose() {
         Clips.Clip c = new Clips.Clip();   // bone 0: frames at t=0 (pos 1,0,0) and t=1 (pos 2,0,0); bone 1: one frame at t=0.5
-        c.at[0] = 0; c.at[1] = 2; c.at[2] = 2;
-        c.t = new float[]{0f, 1f};
+        c.at[0] = 0; c.at[1] = 2; c.at[2] = 3;
+        c.t = new float[]{0f, 1f, 0.5f};
         c.v = new float[]{1f, 0f, 0f, 0f, 0f, 0f, 1f, 2f, 0f, 0f, 0f, 0f, 0f, 1f, 5f, 0f, 0f, 0f, 0f, 0f, 1f};
         float[] d = new float[8];
         Bones.pose(c, 0, -0.5f, true, d, null);        // before the span: the first frame
@@ -36,7 +36,7 @@ public final class HordeAnimTest {
     private static void matrixHelpers() {
         float[] m = new float[12];
         // a quarter turn about Z: x -> y
-        double s = Math.sin(Math.PI / 4) / Math.sqrt(2), c = Math.cos(Math.PI / 4);
+        double s = Math.sin(Math.PI / 4), c = Math.cos(Math.PI / 4);   // unit quaternion (0,0,sin 45,cos 45): 90 degrees about Z
         M.rot(0f, 0f, (float) s, (float) c, m, 0);
         assert Math.abs(m[4] - 1f) < 1e-4f && Math.abs(m[0]) < 1e-4f : "quarter turn about Z maps x to y";
         float[] a = {1, 0, 0, 5, 0, 1, 0, 0, 0, 0, 1, 0}, b = {1, 0, 0, 2, 0, 1, 0, 3, 0, 0, 1, 0}, d = new float[12];
@@ -46,10 +46,10 @@ public final class HordeAnimTest {
         assert M.inv(b, 0, iv, 0) : "invertible";
         float[] id = new float[12];
         M.mul(b, 0, iv, 0, id, 0);
-        assert Math.abs(id[0] - 1) < 1e-5f && Math.abs(id[7] - 1) < 1e-5f && Math.abs(id[3]) < 1e-5f : "b*inv(b)=1";
+        assert Math.abs(id[0] - 1) < 1e-5f && Math.abs(id[5] - 1) < 1e-5f && Math.abs(id[10] - 1) < 1e-5f && Math.abs(id[3]) < 1e-5f && Math.abs(id[7]) < 1e-5f && Math.abs(id[11]) < 1e-5f : "b*inv(b)=1";
         float[] e = {0, 0, 0, 1, 0, 0.6f, 0, 0.8f, 0, 0, 0, 0}, q = new float[4];
         M.slerp(e, 0, e, 4, 0.5f, q, 0);   // identity slerped halfway to a 73-degree yaw
-        assert Math.abs(q[0]) < 1e-5f && Math.abs(q[3] - 1f) < 1e-4f : "slerp from identity keeps the unit weight";
+        assert Math.abs(q[0]) < 1e-5f && Math.abs(q[1] - 0.316228f) < 1e-4f && Math.abs(q[3] - 0.948683f) < 1e-4f : "slerp from identity to (0,.6,0,.8) halfway is (0,.3162,0,.9487): " + java.util.Arrays.toString(q);
     }
 
     /** pal(): four slots, the least recently used is dropped, cycles leave no growth. */
@@ -63,14 +63,16 @@ public final class HordeAnimTest {
             k[i].map = new int[]{0}; k[i].off = new float[12];
         }
         long made0 = Prep.made, ready0 = Prep.ready;
+        HordeCore.frame = 100;
         float[] p1 = Prep.pal(s, k[0]);
         assert p1 != null && p1.length == 16 : "one bone, one palette";
         assert Prep.made == made0 + 1 : "first use fills";
         float[] again = Prep.pal(s, k[0]);
         assert again == p1 && Prep.made == made0 + 1 && Prep.ready == ready0 + 1 : "the same skeleton answers ready, no fill";
-        for (int i = 1; i <= 4; i++) Prep.pal(s, k[i]);       // the four slots fill
+        for (int i = 1; i <= 4; i++) { HordeCore.frame++; Prep.pal(s, k[i]); }       // the four slots fill (the least recently used goes: the frame counter orders them)
+        HordeCore.frame++;
         assert Prep.pal(s, k[0]) != null;
-        for (int cycle = 0; cycle < 20; cycle++) for (Clips.Skin x : k) Prep.pal(s, x);
+        for (int cycle = 0; cycle < 20; cycle++) for (Clips.Skin x : k) { HordeCore.frame++; Prep.pal(s, x); }
         int total = 0;
         for (int j = 0; j < 4; j++) if (s.pal[j] != null) total++;
         assert total == 4 : "the cache stays four slots over cycles, not " + total;

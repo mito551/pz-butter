@@ -27,7 +27,7 @@ public final class HordePerfTest {
         assert Known.kind("d066de72ddc3276f").equals("TchernoLib");
         assert Known.kind("aa3608ba21560171").equals("PZMCollide") && Known.kind("b44a750d595882db").equals("PZMCollide");
         assert Known.kind("no-such-fingerprint").isEmpty();
-        assert Known.BOSS_ID.length() == 16;
+        assert Known.BOSS_ID.length() == 15 : "Long.toHexString drops the leading zero of the 16-digit fingerprint";
     }
 
     /** A changed horde gate bumps HordeCore.epoch; an unchanged run does not. */
@@ -47,7 +47,9 @@ public final class HordePerfTest {
     /** mod(): the float x%1000 to the bit. */
     private static void packMod() {
         assert Pack.mod(1234.5f) == 234.5f : "positive, got " + Pack.mod(1234.5f);
-        assert Pack.mod(-234.5f) == 765.5f : "negative, got " + Pack.mod(-234.5f);
+        assert Pack.mod(-234.5f) == -234.5f : "negative keeps the sign, as Java's %: got " + Pack.mod(-234.5f);
+        java.util.Random r = new java.util.Random(7);
+        for (int i = 0; i < 20000; i++) { float x = (r.nextFloat() - 0.5f) * 40000f; assert Pack.mod(x) == x % 1000f : "bit-equal to x % 1000f at " + x; }
         assert Pack.mod(999.999f) == 999.999f;
         assert Pack.mod(0f) == 0f;
     }

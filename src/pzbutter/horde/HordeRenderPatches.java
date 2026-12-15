@@ -11,15 +11,6 @@ import zombie.iso.fboRenderChunk.FBORenderShadows;
 public final class HordeRenderPatches {
     private HordeRenderPatches() {}
 
-    @Patch(className = "zombie.iso.fboRenderChunk.FBORenderCell", methodName = "renderMovingObjects")
-    public static class RenderMovingObjects {
-        @Patch.OnEnter(skipOn = true)
-        public static boolean enter(@Patch.This Object self) {
-            if (!Sched.renderOn) return false;
-            try { return Crowd.renderMovingObjects((FBORenderCell) self); }
-            catch (Throwable t) { Crowd.guard.fail(t); return false; }
-        }
-    }
 
     @Patch(className = "zombie.core.textures.TextureDraw", methodName = "drawModel")
     public static class DrawModel {

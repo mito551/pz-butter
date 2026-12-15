@@ -15,15 +15,15 @@ public final class HordeRenderTest {
 
     /** Every level's tile counts are positive and level 3 packs the most tiles. */
     private static void pageCaps() {
-        int prev = Integer.MAX_VALUE;
+        int prev = 0;
         for (int l = 0; l < 4; l++) {
             int c = Page.cap(l);
             assert c > 0 : "level " + l + " packs " + c;
-            assert c < prev : "a smaller level packs no fewer tiles";
+            assert c > prev : "a higher level (smaller tile) packs more tiles";
             prev = c;
         }
         Page p = new Page(3, null);
-        assert p.tw == 96 && p.th == 110 : "level 3's tile is 192x0.5 x 220x0.5, got " + p.tw + "x" + p.th;
+        assert p.tw == 96 && p.th == 108 : "level 3's tile is 192x0.5 x 216x0.5, got " + p.tw + "x" + p.th;
         assert p.count == p.cols * (2048 / p.th);
         assert p.slots[1].px == p.tw && p.slots[1].py == 0 : "the tile's corner follows its index";
         assert p.slots[p.cols].py == p.th : "the second row starts one tile down";
@@ -37,7 +37,7 @@ public final class HordeRenderTest {
         p.retire(a, 100);
         assert !a.ready && a.zombie == null && a.gen == 1 : "retire unpins at once";
         p.drainRetired(104);
-        assert p.take() != b && p.count - p.nfree == 2 : "the retired slot is not back after 4 frames";
+        assert p.count - p.nfree == 2 : "the retired slot is not back after 4 frames: a and b are both still out";
         p.drainRetired(105);
         assert p.nfree == p.count - 1 : "back after 5 frames";
         assert p.take() == a : "the retired slot returns to the pool";

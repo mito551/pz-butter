@@ -16,22 +16,6 @@ import zombie.iso.IsoWorld;
 public final class HordeSchedPatches {
     private HordeSchedPatches() {}
 
-    @Patch(className = "zombie.MovingObjectUpdateScheduler", methodName = "getUpdateSchedulerSimulationLevelForObject")
-    public static class Level {
-        @Patch.OnEnter(skipOn = true)
-        public static boolean enter(@Patch.This Object self, @Patch.Argument(0) Object o, @Patch.Argument(1) float fps,
-                                    @Patch.Local("r") Object r) {
-            if (!Sched.scan) return false;
-            try { Object ans = Sched.level(self, o, fps); if (ans == null) return false; r = ans; return true; }
-            catch (Throwable t) { Sched.guard.fail(t); return false; }
-        }
-
-        @Patch.OnExit
-        public static void exit(@Patch.Return(readOnly = false) zombie.UpdateSchedulerSimulationLevel ret,
-                                @Patch.Local("r") Object r) {
-            if (r != null) ret = (zombie.UpdateSchedulerSimulationLevel) r;
-        }
-    }
 
     @Patch(className = "zombie.MovingObjectUpdateScheduler", methodName = "removeObject")
     public static class Removed {
@@ -50,50 +34,10 @@ public final class HordeSchedPatches {
         }
     }
 
-    @Patch(className = "zombie.MovingObjectUpdateSchedulerUpdateBucket", methodName = "update")
-    public static class Update {
-        @Patch.OnEnter(skipOn = true)
-        public static boolean enter(@Patch.This Object self, @Patch.Argument(0) int frame) {
-            if (!Sched.on) return false;
-            try { return Sched.update(self, frame); } catch (Throwable t) { Sched.guard.fail(t); return false; }
-        }
-    }
 
-    @Patch(className = "zombie.MovingObjectUpdateSchedulerUpdateBucket", methodName = "postupdate")
-    public static class Postupdate {
-        @Patch.OnEnter(skipOn = true)
-        public static boolean enter(@Patch.This Object self, @Patch.Argument(0) int frame) {
-            if (!Sched.on) return false;
-            try { return Sched.postupdate(self, frame); } catch (Throwable t) { Sched.guard.fail(t); return false; }
-        }
-    }
 
-    @Patch(className = "zombie.iso.IsoWorld", methodName = "sceneCullZombies")
-    public static class Cull {
-        @Patch.OnEnter(skipOn = true)
-        public static boolean enter(@Patch.This Object self) {
-            if (!Sched.on) return false;
-            try { return Sched.cull((IsoWorld) self); } catch (Throwable t) { Sched.guard.fail(t); return false; }
-        }
-    }
 
-    @Patch(className = "zombie.iso.IsoMovingObject", methodName = "separate")
-    public static class Separate {
-        @Patch.OnEnter(skipOn = true)
-        public static boolean enter(@Patch.This Object self) {
-            if (!Sched.on) return false;
-            try { return Sched.separate((IsoMovingObject) self); } catch (Throwable t) { Sched.guard.fail(t); return false; }
-        }
-    }
 
-    @Patch(className = "zombie.characters.IsoPlayer", methodName = "updateLOS")
-    public static class Los {
-        @Patch.OnEnter(skipOn = true)
-        public static boolean enter(@Patch.This Object self) {
-            if (!Sched.on) return false;
-            try { return Sched.los((IsoPlayer) self); } catch (Throwable t) { Sched.guard.fail(t); return false; }
-        }
-    }
 
     @Patch(className = "zombie.characters.IsoPlayer", methodName = "TestZombieSpotPlayer")
     public static class Spot {
@@ -178,20 +122,6 @@ public final class HordeSchedPatches {
         }
     }
 
-    @Patch(className = "zombie.characters.IsoGameCharacter", methodName = "isLocal")
-    public static class Local {
-        @Patch.OnEnter(skipOn = true)
-        public static boolean enter(@Patch.This Object self, @Patch.Local("v") Boolean v) {
-            if (!Fast.on()) return false;
-            try { v = Fast.local((IsoGameCharacter) self); return v != null; }
-            catch (Throwable t) { Sched.guard.fail(t); return false; }
-        }
-
-        @Patch.OnExit
-        public static void exit(@Patch.Return(readOnly = false) boolean ret, @Patch.Local("v") Boolean v) {
-            if (v != null) ret = v.booleanValue();
-        }
-    }
 
     @Patch(className = "zombie.characters.IsoZombie", methodName = "getOwner")
     public static class Owner {
@@ -239,21 +169,6 @@ public final class HordeSchedPatches {
         }
     }
 
-    @Patch(className = "zombie.ai.StateMachine", methodName = "getMinimumSimulationLevel")
-    public static class MinSimLevel {
-        @Patch.OnEnter(skipOn = true)
-        public static boolean enter(@Patch.This Object self, @Patch.Local("r") Object r) {
-            if (!Fast.on()) return false;
-            try { r = Fast.minSimLevel((zombie.ai.StateMachine) self); return r != null; }
-            catch (Throwable t) { Sched.guard.fail(t); return false; }
-        }
-
-        @Patch.OnExit
-        public static void exit(@Patch.Return(readOnly = false) zombie.UpdateSchedulerSimulationLevel ret,
-                                @Patch.Local("r") Object r) {
-            if (r != null) ret = (zombie.UpdateSchedulerSimulationLevel) r;
-        }
-    }
 
     @Patch(className = "zombie.characters.IsoZombie", methodName = "isSolidForSeparate")
     public static class SolidForSeparate {

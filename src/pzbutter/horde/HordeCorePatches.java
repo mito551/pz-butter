@@ -20,29 +20,12 @@ public final class HordeCorePatches {
         }
     }
 
-    @Patch(className = "zombie.MovingObjectUpdateScheduler", methodName = "startFrame")
-    public static class StartFrame {
-        @Patch.OnEnter
-        public static void enter(@Patch.This Object self) {
-            // one hook for both consumers (SchedModule and CoreModule both headed this method in pz-horde)
-            if (pzbutter.Settings.hordeArmed("horde") || pzbutter.Settings.hordeArmed("hordeSched")) {
-                try { Sched.gates(); } catch (Throwable t) { HordeCore.guard.fail(t); }
-            }
-            if (pzbutter.Settings.hordeArmed("hordeSched")) {
-                try { Sched.start(self); } catch (Throwable t) { HordeCore.guard.fail(t); }
-            }
-            if (pzbutter.Settings.hordeArmed("horde")) {
-                try { HordeCore.startFrame(self); } catch (Throwable t) { HordeCore.guard.fail(t); }
-            }
-        }
-    }
 
-    @Patch(className = "zombie.gameStates.IngameState", methodName = "exit")
-    public static class WorldExit {
-        @Patch.OnExit
-        public static void exit(@Patch.This Object self) {
+    /** IngameState.exit is hooked once, by DeliveryPatches.WorldExit (ZombieBuddy takes one patch per method); its exit advice calls this. */
+    public static void worldExit(Object self) {
+        try {
             if (!pzbutter.Settings.hordeArmed("horde")) return;
-            try { HordeCore.exit(self); } catch (Throwable t) { HordeCore.guard.fail(t); }
-        }
+            HordeCore.exit(self);
+        } catch (Throwable t) { HordeCore.guard.fail(t); }
     }
 }

@@ -202,8 +202,13 @@ public final class ChunkPatches {
     @Patch(className = "zombie.iso.fboRenderChunk.FBORenderCell", methodName = "renderOneLevel_Blood")
     @Uses({"bloodFadeFix"})
     public static class BloodBake {
-        @Patch.OnEnter
-        public static void enter(@Patch.Argument(0) IsoChunk chunk) { onBloodBake(chunk); }
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.This Object self, @Patch.Argument(0) IsoChunk chunk, @Patch.Argument(1) int z, @Patch.Argument(2) int x0,
+                                    @Patch.Argument(3) int y0, @Patch.Argument(4) int x1, @Patch.Argument(5) int y1) {
+            if (pzbutter.horde.HordeHooks.packChunk(self, chunk, z, x0, y0, x1, y1)) return true;   // the horde pack drew the blood (one patch per method)
+            onBloodBake(chunk);
+            return false;
+        }
     }
 
     /**

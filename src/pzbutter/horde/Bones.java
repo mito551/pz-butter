@@ -253,7 +253,8 @@ public final class Bones {
         else { int lo = s, hi = e; while (hi - lo > 1) { int m = lo + hi >>> 1; if (T[m] < t) lo = m; else hi = m; } i = lo; j = hi; }
         float x = T[i], y = T[j];
         if (x == y || !interp) { one(v, j, d); return; }
-        float q = (t - x) / (y - x); int a = i * 7, z = j * 7;
+        float q = (t - x) / (y - x); if (q > 1f) q = 1f;   // past the last frame: hold it (pz-horde extrapolates; no caller needs that)
+        int a = i * 7, z = j * 7;
         d[0] = v[a] + (v[z] - v[a]) * q; d[1] = v[a + 1] + (v[z + 1] - v[a + 1]) * q; d[2] = v[a + 2] + (v[z + 2] - v[a + 2]) * q;
         M.slerp(v, a + 3, v, z + 3, q, d, 4);
     }

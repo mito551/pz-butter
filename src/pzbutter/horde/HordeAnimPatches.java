@@ -19,13 +19,6 @@ public final class HordeAnimPatches {
 
     // ---- the standard update ----
 
-    @Patch(className = HordeAnimPatches.AP, methodName = "updateAnimation_StandardAnimation")
-    public static class Standard {
-        @Patch.OnEnter(skipOn = true)
-        public static boolean enter(@Patch.This Object self, @Patch.Argument(0) float dt) {
-            try { return Bones.standard(self, dt); } catch (Throwable t) { Bones.guard.fail(t); return false; }
-        }
-    }
 
     @Patch(className = HordeAnimPatches.AP, methodName = "updateMultiTrackBoneTransforms_DeferredMovementOnly")
     public static class DeferredOnly {
@@ -130,11 +123,6 @@ public final class HordeAnimPatches {
         public static void enter(@Patch.This Object self) { Bones.game(self); }
     }
 
-    @Patch(className = HordeAnimPatches.AP, methodName = "updateMultiTrackBoneTransforms")
-    public static class GameMultiTrack {
-        @Patch.OnEnter
-        public static void enter(@Patch.This Object self) { Bones.game(self); }
-    }
 
     @Patch(className = HordeAnimPatches.AP, methodName = "copyBoneTransformsFromParentPlayer")
     public static class Parent {
