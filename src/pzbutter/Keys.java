@@ -738,37 +738,38 @@ serverSqliteAsyncSave SERVER SPEEDUP
 serverUdpBuffers SERVER SPEEDUP
 vehicleZoneKey SERVER SPEEDUP
 horde TOP TOP
-hordeSched ENTITIES TRADEOFF unit=horde role=option
-hordeAnim ENTITIES TRADEOFF unit=horde role=option
-hordeRender RENDER TRADEOFF unit=horde role=option
-hordePerf LUA TRADEOFF unit=horde role=option
-hordeTune ENTITIES TRADEOFF unit=horde role=option
-hordePanels LUA TRADEOFF needs=hordePerf unit=horde role=option
-hordeCars ENTITIES TRADEOFF needs=hordePerf unit=horde role=option
-hordeMask RENDER TRADEOFF needs=hordePerf unit=horde role=option
-hordeTab UI TRADEOFF needs=hordePerf unit=horde role=option
-hordeBlood RENDER TRADEOFF needs=hordePerf unit=horde role=option
-hordeDolls RENDER TRADEOFF needs=hordePerf unit=horde role=option
-hordeMips BOOT TRADEOFF needs=hordePerf unit=horde role=option
-hordeBeasts ENTITIES TRADEOFF needs=hordePerf unit=horde role=option
-hordeEarly RENDER TRADEOFF needs=hordePerf unit=horde role=option
-hordeAtlas RENDER TRADEOFF needs=hordeRender unit=horde role=option
-hordeNear ENTITIES TRADEOFF needs=hordeSched unit=horde role=option
-hordeFar ENTITIES TRADEOFF needs=hordeSched unit=horde role=option
-hordeGibs ENTITIES TRADEOFF needs=hordeSched unit=horde role=option
-hordeMdl RENDER TRADEOFF needs=hordeRender unit=horde role=option
-hordeHzLow ENTITIES TRADEOFF needs=hordeSched unit=horde role=option
-hordeOpen TOP TRADEOFF needs=horde unit=horde role=part
-hordePose ENTITIES TRADEOFF needs=hordeSched unit=horde role=option
-hordeGlide ENTITIES TRADEOFF needs=hordeSched unit=horde role=option
-hordeFast ENTITIES TRADEOFF needs=hordeSched unit=horde role=option
-hordeSee ENTITIES TRADEOFF needs=hordeSched unit=horde role=option
-hordeTouch ENTITIES TRADEOFF needs=hordeSched unit=horde role=option
-hordePush ENTITIES TRADEOFF needs=hordeSched unit=horde role=option
-hordeTurn RENDER TRADEOFF needs=hordeRender unit=horde role=option
-hordeThin RENDER TRADEOFF needs=hordeRender unit=horde role=option
-hordeFirst RENDER TRADEOFF needs=hordeRender unit=horde role=option
-hordePack RENDER TRADEOFF needs=hordeBlood unit=horde role=option
+hordeSched ENTITIES TRADEOFF role=option
+hordeAnim ENTITIES TRADEOFF role=option
+hordeRender RENDER TRADEOFF role=option
+hordePerf LUA TRADEOFF role=option
+hordeTune ENTITIES TRADEOFF role=option
+hordePanels LUA TRADEOFF needs=hordePerf role=option
+hordeCars ENTITIES TRADEOFF needs=hordePerf role=option
+hordeMask RENDER TRADEOFF needs=hordePerf role=option
+hordeTab UI TRADEOFF needs=hordePerf role=option
+hordeBlood RENDER TRADEOFF needs=hordePerf role=option
+hordeDolls RENDER TRADEOFF needs=hordePerf role=option
+hordeMips BOOT TRADEOFF needs=hordePerf role=option
+hordeBeasts ENTITIES TRADEOFF needs=hordePerf role=option
+hordeEarly RENDER TRADEOFF needs=hordePerf role=option
+hordeAtlas RENDER TRADEOFF needs=hordeRender role=option
+hordeNear ENTITIES TRADEOFF needs=hordeSched role=option
+hordeFar ENTITIES TRADEOFF needs=hordeSched role=option
+hordeGibs ENTITIES TRADEOFF needs=hordeSched role=option
+hordeMdl RENDER TRADEOFF needs=hordeRender role=option
+hordeHzLow ENTITIES TRADEOFF needs=hordeSched role=option
+hordeOpen TOP TRADEOFF needs=horde role=option
+hordeZState TOP TRADEOFF needs=horde role=option
+hordePose ENTITIES TRADEOFF needs=hordeSched role=option
+hordeGlide ENTITIES TRADEOFF needs=hordeSched role=option
+hordeFast ENTITIES TRADEOFF needs=hordeSched role=option
+hordeSee ENTITIES TRADEOFF needs=hordeSched role=option
+hordeTouch ENTITIES TRADEOFF needs=hordeSched role=option
+hordePush ENTITIES TRADEOFF needs=hordeSched role=option
+hordeTurn RENDER TRADEOFF needs=hordeRender role=option
+hordeThin RENDER TRADEOFF needs=hordeRender role=option
+hordeFirst RENDER TRADEOFF needs=hordeRender role=option
+hordePack RENDER TRADEOFF needs=hordeBlood role=option
 """;
     private static final Map<String, Meta> METAS = new LinkedHashMap<>();
     /** The accepted range of each NUM key that has one (defaultsRev excepted), from META. */
@@ -1447,6 +1448,8 @@ hordePack RENDER TRADEOFF needs=hordeBlood unit=horde role=option
         // horde: the pz-horde crowd engine (adapted under its MIT licence; see src/pzbutter/horde/README.md).
         r.key("horde", FLAG, "true", CLIENT, false, "horde: the crowd engine (adapted from pz-horde, holydrug, MIT): adaptive zombie scheduling, shared bone work, an impostor atlas for far zombies and per-frame savings, on by default. false: every horde part acts as in the unmodded game.");
         r.key("hordeSched", FLAG, "true", CLIENT, false, "hordeSched: with horde, the adaptive crowd scheduler: per-zombie update periods, ranks and budgets, and the fast separate and sight paths. Replaces entityUpdateParallel, entityUpdatePipeline, schedulerClassifyParallel and playerLosParallel; set one of those explicitly to arm or disarm this module instead.");
+        r.key("hordeOpen", FLAG, "true", CLIENT, false, "hordeOpen: with horde, opens the game members the horde code touches (access widening at the first class definition). Off only when the widening did not install.");
+        r.key("hordeZState", FLAG, "true", CLIENT, false, "hordeZState: with horde, adds the per-zombie state slot (IsoZombie.horde$) the scheduler and atlas write to. Off when the class shape did not match.");
         r.key("hordeAnim", FLAG, "true", CLIENT, false, "hordeAnim: with horde, the shared bone work: one pose pass per animation with the pose cache, clips, slow-motion and skip paths. Replaces animBonesParallel, animBatchAsync, zombieAnimDistantSkip, zombieBoneSkipOffscreen, lazyPose and skinTransformsPrecompute; set one of those explicitly to arm or disarm this module instead.");
         r.key("hordeRender", FLAG, "true", CLIENT, false, "hordeRender: with horde, zombies on screen draw from a premultiplied impostor atlas instead of their full models when the atlas can keep up, depth-sorted, with shadow and flicker safeguards. Replaces hordeBatch, atlasBatch and atlasBatchFlush.");
         r.key("hordePerf", FLAG, "true", CLIENT, false, "hordePerf: with horde, the per-frame savings: retained HUD panels, vehicle animation skip, the weather mask, UI frame throttling, blood splat batching, mannequin and mipmap handling.");

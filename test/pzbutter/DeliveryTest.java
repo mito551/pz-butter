@@ -681,11 +681,16 @@ final class DeliveryTest {
         for (java.lang.classfile.MethodModel mm : m.methods()) {
             if (mm.methodName().stringValue().equals("<init>")) continue;
             mm.code().ifPresent(code -> code.forEach(e -> {
-                String owner = null, name = null; boolean field = false;
-                if (e instanceof java.lang.classfile.instruction.InvokeInstruction i) { owner = i.owner().asInternalName(); name = i.name().stringValue(); }
+                String owner = null, name = null, desc = null; boolean field = false;
+                if (e instanceof java.lang.classfile.instruction.InvokeInstruction i) { owner = i.owner().asInternalName(); name = i.name().stringValue(); desc = i.type().stringValue(); }
                 else if (e instanceof java.lang.classfile.instruction.FieldInstruction f) { owner = f.owner().asInternalName(); name = f.name().stringValue(); field = true; }
                 if (owner == null || owner.startsWith("java/")) return;
-                if (!isPublic(owner.replace('/', '.'), name, field)) bad.add(c.getSimpleName() + "." + mm.methodName() + " -> " + owner + "." + name);
+                if (!isPublic(owner.replace('/', '.'), name, field)) {
+                    // the horde code touches widened members by design: HordeOpen applies pzbutter/horde-open.txt
+                    // at the game's first class definition, so a ref on that list is legal
+                    if (widened(owner, name, field, desc)) return;
+                    bad.add(c.getSimpleName() + "." + mm.methodName() + " -> " + owner + "." + name);
+                }
             }));
         }
         // R18S-B2: advice with OnEnter(skipOn=true) must return boolean — void cannot skip,
@@ -697,8 +702,39 @@ final class DeliveryTest {
         }
     }
 
-    static boolean isPublic(String cls, String name, boolean field) {
+    /** pzbutter/horde-open.txt (tools/HordeStub open): the members HordeOpen widens at the game's first class definition. */
+    static final java.util.Set<String> OPEN_CLASSES = new java.util.HashSet<>(), OPEN_FIELDS = new java.util.HashSet<>(), OPEN_METHODS = new java.util.HashSet<>();
+    static {
+        try (java.io.InputStream in = DeliveryTest.class.getResourceAsStream("/pzbutter/horde-open.txt")) {
+            if (in != null) for (String s : new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).split("\n")) {
+                if (s.isBlank()) continue;
+                String[] a = s.trim().split(" ", 3);
+                if (a[0].equals("C")) OPEN_CLASSES.add(a[1]);
+                else if (a[0].equals("M")) OPEN_METHODS.add(a[1] + " " + a[2]);
+                else OPEN_FIELDS.add(a[1] + " " + a[2]);
+            }
+        } catch (java.io.IOException e) { throw new RuntimeException(e); }
+    }
+
+    /** True when a member ref is covered by the horde widening list, walking the owner's ancestors. */
+    static boolean widened(String ownerInternal, String name, boolean field, String desc) {
         try {
+            java.util.ArrayDeque<Class<?>> q = new java.util.ArrayDeque<>();
+            q.add(Class.forName(ownerInternal.replace('/', '.'), false, DeliveryTest.class.getClassLoader()));
+            while (!q.isEmpty()) {
+                Class<?> k = q.poll();
+                String in = k.getName().replace('.', '/');
+                if (field ? OPEN_FIELDS.contains(in + " " + name) : OPEN_METHODS.contains(in + " " + name + " " + desc)) return true;
+                if (OPEN_CLASSES.contains(in)) return true;   // package-private class opened: its public members are reachable
+                Class<?> s = k.getSuperclass();
+                if (s != null) q.add(s);
+                for (Class<?> i : k.getInterfaces()) q.add(i);
+            }
+        } catch (ReflectiveOperationException | LinkageError e) { /* no type info: not widened */ }
+        return false;
+    }
+
+    static boolean isPublic(String cls, String name, boolean field) {        try {
             Class<?> k = Class.forName(cls, false, DeliveryTest.class.getClassLoader());
             if (!java.lang.reflect.Modifier.isPublic(k.getModifiers())) return false;
             if (field) {

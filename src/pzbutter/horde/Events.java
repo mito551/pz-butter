@@ -27,6 +27,17 @@ public final class Events {
     static final Slot ZU = new Slot(), CC = new Slot(), CU = new Slot();
 
     /** null - not our case (the game's own body answers); TRUE/FALSE - handled, the stock answer. */
+    /** The holder's entry: perfOn checked and every Throwable caught here, so the inlined advice touches only public members. */
+    public static Boolean stock(Object event, Object env, Object caller, Object args) {
+        if (!Sched.perfOn) return null;
+        try {
+            return trigger((zombie.Lua.Event) event,
+                env instanceof se.krka.kahlua.vm.KahluaTable t ? t : null,
+                caller instanceof se.krka.kahlua.integration.LuaCaller lc ? lc : null,
+                args instanceof Object[] a ? a : null);
+        } catch (Throwable t) { guard.fail(t); return null; }
+    }
+
     public static Boolean trigger(Event e, KahluaTable env, LuaCaller caller, Object[] a) {
         boolean on = Sched.perfOn;
         if ((Blood.waiting > 0 || Blood.drawn > 0) && "OnTick".equals(e.name)) try { Blood.flush(!pzbutter.Settings.flag("hordeBlood")); } catch (Throwable t) { Blood.clear(); guard.fail(t); }

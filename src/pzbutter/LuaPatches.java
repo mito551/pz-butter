@@ -323,16 +323,10 @@ public final class LuaPatches {
         public static boolean enter(@Patch.This Object event, @Patch.Argument(0) Object env, @Patch.Argument(1) Object caller,
                                     @Patch.Argument(2) Object args, @Patch.Local("r") Boolean r) {
             onTriggerEnter(event);
-            // the horde event filters (pz-horde Events): one hook, both behaviors (Ruling T7)
-            if (pzbutter.horde.Sched.perfOn) {
-                try {
-                    Boolean done = pzbutter.horde.Events.trigger((zombie.Lua.Event) event,
-                        env instanceof se.krka.kahlua.vm.KahluaTable t ? t : null,
-                        caller instanceof se.krka.kahlua.integration.LuaCaller lc ? lc : null,
-                        args instanceof Object[] a ? a : null);
-                    if (done != null) { r = done; return true; }
-                } catch (Throwable t) { LuaBudget.guard.fail(t); }
-            }
+            // the horde event filters (pz-horde Events): one hook, both behaviors (Ruling T7); the shim gates and catches,
+            // so the inlined advice touches only public members
+            Boolean done = pzbutter.horde.Events.stock(event, env, caller, args);
+            if (done != null) { r = done; return true; }
             return false;   // the stock body runs, the budget's timing keeps counting
         }
 

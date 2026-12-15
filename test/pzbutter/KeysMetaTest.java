@@ -56,9 +56,11 @@ final class KeysMetaTest {
         java.util.Set<String> page = new java.util.HashSet<>();
         for (String row : Keys.pageRows().split("\n")) { String[] f = row.split("\t"); if (!f[0].equals("title")) page.add(f[1]); }
         for (Keys.Key k : Keys.BY_NAME.values()) {
-            boolean want = (k.name().equals("enabled") || k.name().endsWith("Features") && k.kind() == Keys.Kind.TOP
+            boolean want = (k.name().equals("enabled") || k.name().equals("horde")   // horde: the one mod-options switch of the crowd engine (Ruling T2)
+                || k.name().endsWith("Features") && k.kind() == Keys.Kind.TOP
                 || Keys.visible(k) && k.kind() == Keys.Kind.TRADEOFF && k.type() != Keys.Type.TEXT)
-                && !(k.name().equals("bootScreen") && !LugliCoord.flInstalled()) && !(k.name().equals("luajitMode") && !LuajitCoord.present());
+                && !(k.name().equals("bootScreen") && !LugliCoord.flInstalled()) && !(k.name().equals("luajitMode") && !LuajitCoord.present())
+                && !(k.name().startsWith("horde") && !k.name().equals("horde"));   // horde sub-keys: properties only (Ruling T2)
             assert page.contains(k.name()) == want : k.name() + (want ? " missing from" : " should not be on") + " the page";
         }
     }

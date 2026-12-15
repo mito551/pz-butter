@@ -64,7 +64,7 @@ public final class HordeKeysTest {
 
     private static int occurrences(String s, String k) {
         int n = 0, i = 0;
-        while ((i = s.indexOf(k, i)) >= 0) { n++; i += k.length(); }
+        while ((i = s.indexOf(k + "=", i)) >= 0) { n++; i += k.length(); }
         return n;
     }
 }
