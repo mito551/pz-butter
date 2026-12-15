@@ -520,6 +520,10 @@ fi
 if [[ -f "$Z/pzbutter/marks.out" ]]; then
     mv "$Z/pzbutter/marks.out" "$BAK/marks.out.prev" || die "marks move failed"
 fi
+# lua.out is appended forever (C-331: a run's copy held 20,800 lines from 2026-11-13 on): start every launch with an empty one
+if [[ -f "$Z/pzbutter/lua.out" ]]; then
+    mv "$Z/pzbutter/lua.out" "$BAK/lua.out.prev" || die "lua.out move failed"
+fi
 
 # step 8 launch
 # A shell outside the desktop session (ssh, an agent) has no display: use the session's Xwayland :0.
