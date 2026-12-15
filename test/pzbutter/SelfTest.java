@@ -220,6 +220,7 @@ public final class SelfTest {
         HordeKeysTest.run();
         pzbutter.horde.HordeCoreTest.run();
         pzbutter.horde.HordeSchedTest.run();
+        pzbutter.horde.HordeAnimTest.run();
         RewritesEnabledTest.run();
         OverridesTest.run();
         ResolveTest.run();

@@ -18,6 +18,7 @@ final class Features {
         row("ModCompat", ModCompat::init),
         row("HordeCore", pzbutter.horde.HordeCore::init, "ModCompat"),
         row("HordeSched", pzbutter.horde.Sched::init, "HordeCore"),
+        row("HordeAnim", pzbutter.horde.Bones::init, "HordeCore"),
         row("ModCallSites", ModCallSites::init),   // Plan 38c M4: before mod jars load (ZombieBuddy loads the non-preload ones at game start)
         row("ModCompat.reportPatchTable", ModCompat::reportPatchTable),
         row("FrameClock", FrameClock::init),

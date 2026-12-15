@@ -53,4 +53,12 @@ The map below is filled in as the port's stages land.
 | Fast.java | sched/Fast.java |
 | HordeSchedPatches.java | sched/SchedModule.java |
 | HordeSchedRewrites.java | sched/SchedModule.java (the getECSComponent call-site swap, as a FastTransform rewrite) |
-| (later stages land here) | anim, render, perf |
+| Bones.java | anim/Bones.java |
+| Clips.java | anim/Clips.java |
+| M.java | anim/M.java |
+| Act.java | anim/Act.java |
+| Prep.java | anim/Prep.java |
+| Draw.java | anim/Draw.java |
+| HordeAnimPatches.java | anim/AnimModule.java + Act.patch + Prep.patch |
+| (not ported: Pool.java — pz-butter's FrameBatch pool runs the batches; Smooth/Diag/Why/Hid/Check/Slow — dev and diagnostics layers) | |
+| (later stages land here) | render, perf |

@@ -25,6 +25,9 @@ public final class HordeCorePatches {
         @Patch.OnEnter
         public static void enter(@Patch.This Object self) {
             // one hook for both consumers (SchedModule and CoreModule both headed this method in pz-horde)
+            if (pzbutter.Settings.hordeArmed("horde") || pzbutter.Settings.hordeArmed("hordeSched")) {
+                try { Sched.gates(); } catch (Throwable t) { HordeCore.guard.fail(t); }
+            }
             if (pzbutter.Settings.hordeArmed("hordeSched")) {
                 try { Sched.start(self); } catch (Throwable t) { HordeCore.guard.fail(t); }
             }
