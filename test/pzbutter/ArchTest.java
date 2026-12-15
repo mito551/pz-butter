@@ -351,6 +351,29 @@ public final class ArchTest {
         throw new AssertionError("no target " + where);
     }
 
+    /** Review Focus 5: no game class+method is claimed by two armed holders — horde vs pzbutter, and within horde. */
+    static void hordeNoDuplicateTargets() throws Exception {
+        Class<?>[] horde = {pzbutter.horde.HordeCorePatches.class, pzbutter.horde.HordeSchedPatches.class,
+            pzbutter.horde.HordeAnimPatches.class, pzbutter.horde.HordeRenderPatches.class, pzbutter.horde.HordePerfPatches.class};
+        java.util.Map<String, String> hordeSeen = new java.util.HashMap<>();
+        for (Class<?> outer : horde)
+            for (Class<?> c : outer.getDeclaredClasses()) {
+                me.zed_0xff.zombie_buddy.Patch p = c.getAnnotation(me.zed_0xff.zombie_buddy.Patch.class);
+                if (p == null) continue;
+                String k = p.className() + "." + p.methodName();
+                check(hordeSeen.put(k, outer.getSimpleName() + "." + c.getSimpleName()) == null, "two horde holders claim " + k);
+            }
+        for (Class<?> outer : ModCompat.OUTERS)
+            for (Class<?> c : outer.getDeclaredClasses()) {
+                me.zed_0xff.zombie_buddy.Patch p = c.getAnnotation(me.zed_0xff.zombie_buddy.Patch.class);
+                if (p == null) continue;
+                String k = p.className() + "." + p.methodName();
+                String h = hordeSeen.get(k);
+                check(h == null, "horde holder " + h + " and " + outer.getSimpleName() + "." + c.getSimpleName()
+                    + " both claim " + k + ": one hook must own it");
+            }
+    }
+
     static void targetModes() {
         ModCompat.Target skip = target("ZombiePatches.ForwardDirection");
         check(skip.mode().equals("skip") && skip.replaces(), "ForwardDirection " + skip);
@@ -468,6 +491,7 @@ public final class ArchTest {
         armRejectsNonKey();
         deliveryWrongThreadIsNoop();
         targetModes();
+        hordeNoDuplicateTargets();
         usesMatchGolden();
         outersCoverEveryPatchFile();
         patchTableOverlaps();
