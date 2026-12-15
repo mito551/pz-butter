@@ -22,6 +22,7 @@ public final class LuaBudgetTest {
         userRuleWins();
         strideRule();
         quietRule();
+        quietBesideUserRule();
         strideKey();
         LuaBudget.resetForTest();
     }
@@ -182,6 +183,29 @@ public final class LuaBudgetTest {
             LuaBudget.pathOf = o -> "/mods/Other/x.lua";
             for (int i = 0; i < 12; i++) assert !LuaBudget.shouldSkip(new Object(), a) : "another file is left alone";
         } finally { LuaBudget.pathOf = wasPath; LuaBudget.resetForTest(); }
+    }
+
+    // TZ-4: a user rule on the same file (the auto-written OnZombieUpdate one) must not switch the collide quiet skip off
+    static void quietBesideUserRule() {
+        LuaBudget.resetForTest();
+        LuaBudget.Rule u = LuaBudget.parse("pzbutter_trippingzombies/42/media/lua/server/trippingzombies/trippingzombies.lua|3|OnZombieUpdate", 40);
+        LuaBudget.rules = new java.util.ArrayList<>(java.util.List.of(u));
+        LuaBudget.quietRule = new LuaBudget.Rule("trippingzombies.lua", 6, new String[] { "OnCharacterCollide" }, 40, null, 0);
+        LuaBudget.quietRule.always = LuaBudget.quietRule.over = true;
+        LuaBudget.shippedText = ""; LuaBudget.shippedLoaded = true; LuaBudget.shippedRules = LuaBudget.parseShipped("", java.util.Set.of());
+        LuaBudget.enabled = true;
+        LuaBudget.oldModChecked = true;
+        LuaBudget.frameStart();
+        LuaBudget.eventEnter(new Event("OnCharacterCollide"));
+        var wasPath = LuaBudget.pathOf;
+        try {
+            LuaBudget.pathOf = o -> "/Zomboid/mods/PZButter_TrippingZombies/42/media/lua/server/TrippingZombies/TrippingZombies.lua";
+            Object z = new Object(), other = new Object(), fn = new Object();
+            Object[] a = { z, other };
+            assert !LuaBudget.shouldSkip(fn, a) : "not quiet: runs";
+            LuaBudget.zombieQuiet(z, 3);
+            assert LuaBudget.shouldSkip(fn, a) : "quiet beside a user rule: skipped";
+        } finally { LuaBudget.pathOf = wasPath; LuaBudget.eventExit(); LuaBudget.resetForTest(); }
     }
 
     // TZ-4: while Lua says a collider is quiet, its OnCharacterCollide call is skipped, then it runs again

@@ -56,6 +56,7 @@ public final class LuaBudget {
     /** Per handler closure. Holds no reference to the closure, so the weak key can be collected. */
     static final class State {
         final Rule rule;                                  // null = handler isn't covered by any rule
+        Rule q;                                           // quietRule when this handler is the Tripping Zombies one and a user rule owns the rest
         long lastFrame, lastMs = Long.MIN_VALUE;
         final WeakHashMap<Object, long[]> entities = new WeakHashMap<>(); // per zombie/player
         final WeakHashMap<Object, Long> entityMs = new WeakHashMap<>();   // interval rules: per zombie/player
@@ -73,6 +74,9 @@ public final class LuaBudget {
     /** The built-in rule zombieStride adds: Tripping Zombies' handler runs once in STRIDE of a zombie's own updates. */
     static final String STRIDE_NEEDLE = "trippingzombies.lua";
     static final int STRIDE = 6;
+
+    /** Collide quiet skip kept alongside a user rule that matches Tripping Zombies (the user rule covers other events). Null when unused. */
+    static Rule quietRule;
 
     /** Per zombie (V-027 B): [0] quiet deadline frame (wrap-safe int), [1] stride counter (MIN_VALUE = not started). Weak keys, main thread only. */
     private static final Map<Object, int[]> cells = new WeakHashMap<>();
@@ -183,6 +187,7 @@ public final class LuaBudget {
             } catch (Throwable t) { cpuBean = null; }
             Shipped shipped = shipped();
             rules = new ArrayList<>(loaded);
+            quietRule = null;
             for (Rule r : shipped.rules()) if (!userMatches(loaded, r)) rules.add(r);
             {
                 Rule st = new Rule(STRIDE_NEEDLE, STRIDE, new String[] { "OnZombieUpdate", "OnCharacterCollide" }, fps, null, 0);   // collide: TZ-4 quiet skip, always on (same behaviour)
@@ -190,7 +195,8 @@ public final class LuaBudget {
                 st.stride = Settings.flag("zombieStride");
                 boolean own = userMatches(loaded, st);
                 if (!own) rules.add(st);
-                Log.say("LuaBudget: Tripping Zombies rule " + (own ? "left to your own rule (" : "on (") + STRIDE_NEEDLE + ", collide quiet skip" + (st.stride ? ", stride once in " + STRIDE : "") + ")");
+                else { quietRule = new Rule(STRIDE_NEEDLE, STRIDE, new String[] { "OnCharacterCollide" }, fps, null, 0); quietRule.always = quietRule.over = true; }
+                Log.say("LuaBudget: Tripping Zombies rule " + (own ? "kept beside your own rule (" : "on (") + STRIDE_NEEDLE + ", collide quiet skip" + (st.stride ? ", stride once in " + STRIDE : "") + ")");
             }
             enabled = !rules.isEmpty();
             hasCpuRules = computeHasCpuRules(rules);
@@ -350,7 +356,7 @@ public final class LuaBudget {
         enabled = false; hasCpuRules = false; mainThread = null; rules = new ArrayList<>(); states.clear();
         depth = 0; frameNo = frames = overFrames = lastReportNs = startCpu = 0; emaMs = 0;
         gameMs = 0; clock = () -> gameMs; pathOf = LuaBudget::reflectedPath;
-        shippedText = null; shippedLoaded = false; shippedRules = null;
+        shippedText = null; shippedLoaded = false; shippedRules = null; quietRule = null;
     }
 
     /** C-285: true only when at least one rule actually uses CPU-budget pressure (interval-only and always rules need no Wine CPU-time syscall). */
@@ -428,11 +434,13 @@ public final class LuaBudget {
         if (!oldModChecked) { oldModChecked = true; if (oldModPresent()) return false; }
         if (depth == 0 || Thread.currentThread() != mainThread) return false;
         State s = states.get(fn);
-        if (s == null) { s = new State(lookup(fn), frameNo); states.put(fn, s); }
+        if (s == null) { s = new State(lookup(fn), frameNo); if (quietRule != null) s.q = lookupQuiet(fn); states.put(fn, s); }
         Rule r = s.rule;
-        if (r == null || r.off) return false;
+        if (r == null ? s.q == null : r.off) return false;
         String ev;
         try { ev = eventName(); } catch (Throwable t) { guard.fail(t); return false; }
+        if ((r == null || !r.allows(ev)) && s.q != null && "OnCharacterCollide".equals(ev)) r = s.q;
+        if (r == null || r.off) return false;
         if (!r.allows(ev)) return false;
         try {
             Object entity = ENTITY_EVENTS.contains(ev) && args != null && args.length > 0 ? args[0] : null;
@@ -506,6 +514,11 @@ public final class LuaBudget {
             if (path.contains(r.needle)) return r;
         }
         return null;
+    }
+
+    private static Rule lookupQuiet(Object fn) {
+        try { String raw = pathOf.apply(fn); return raw != null && raw.replace('\\', '/').toLowerCase(Locale.ROOT).contains(quietRule.needle) ? quietRule : null; }
+        catch (Throwable t) { return null; }
     }
 
     /** The file path of a Lua handler closure, or null for anything else. */
