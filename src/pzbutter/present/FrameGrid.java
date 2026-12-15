@@ -1,6 +1,5 @@
 package pzbutter;
 
-// TODO: Variant rounds (V-017)
 /**
  * Frame clock snapped to the frame grid (SPEC Plan 10b Task 6, frameClockSmooth).
  * Each frame within 20 % of a whole number of grid periods steps exactly that many; any other frame keeps its measured time. The
@@ -39,26 +38,33 @@ public final class FrameGrid {
     static boolean predict;
     private static double predicted;
 
-    // TODO: Variant rounds (V-017)
     /** A frame with no grid to snap to: step the predicted interval plus at most 1 % feedback; an outlier keeps its measured time. */
     private static float predictStep(float stockMultiplier) {
         double dt = stockMultiplier / 60.0;
         if (predicted == 0) predicted = dt;
-        double off = dt - predicted, half = 0.5 * predicted;
-        predicted += Math.max(-half, Math.min(half, off)) / 16;   // clamped: one hitch moves it 3 %, a lasting change is still learned
-        if (Math.abs(off) > half) {
+        double off = dt - predicted;
+        double half = 0.5 * predicted;
+        boolean far = Math.abs(off) > half;
+        predicted += clampSym(off, half) / 16;
+        if (far) {
             record(stockMultiplier, stockMultiplier);
             return stockMultiplier;
         }
         double limit = 0.01 * predicted;
-        double step = predicted + Math.max(-limit, Math.min(limit, PHASE * carry));
-        carry += dt - step;
-        if (Math.abs(carry) > 2 * predicted) { step = Math.max(0.5 * predicted, step + carry); carry = 0.0; }
+        double step = predicted + clampSym(PHASE * carry, limit);
+        carry = carry + (dt - step);
+        if (Math.abs(carry) > 2 * predicted) {
+            step = Math.max(0.5 * predicted, step + carry);
+            carry = 0;
+        }
         float result = (float) Math.min(5.0, 60.0 * step);
         record(stockMultiplier, result);
         maxCarryMs = Math.max(maxCarryMs, (float) (Math.abs(carry) * 1000.0));
         return result;
     }
+
+    /** Symmetric clamp to [-h, h] as a nested ternary; never throws (Math.clamp throws when h is negative). */
+    private static double clampSym(double x, double h) { return x > h ? h : x < -h ? -h : x; }
 
     /** Grid period in nanoseconds. 0 means no grid (stock). */
     public static long periodNs(boolean vsync, boolean vrrActive, int refreshHz, boolean uncapped, int lockFps) {

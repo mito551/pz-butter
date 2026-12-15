@@ -333,46 +333,64 @@ public final class BootFast {
         return s[slot];
     }
 
-    // TODO: Variant rounds (V-025)
+    /** Reciprocals for n = 0..4 counted texels: (s * RECIP[n]) >>> 16 is s / n for every s up to 4 * 255. */
+    private static final int[] RECIP = {0, 65536, 32768, 21846, 16384};
+
+    /** R, G, B and A of one little-endian RGBA texel, each in its own 16-bit lane (R lowest). */
+    private static long lanes(int v) {
+        long x = v & 0xFFFFFFFFL;
+        return (x & 0xFF) | ((x & 0xFF00) << 8) | ((x & 0xFF0000) << 16) | ((x >>> 24) << 48);
+    }
+
     /**
-     * ImageData.scaleMipLevelMaxAlpha, a parent row pair at a time. As stock: the first texel of a 2x2 block is clamped into the parent
+     * ImageData.scaleMipLevelMaxAlpha, one dst texel at a time from its parent texels. As stock: the first texel of a 2x2 block is clamped into the parent
      * (a destination may be larger than half), the other three count only when inside it; texels with alpha 0 do not count, except the
      * first one when transparent colours are preserved. The plain average of later levels stays the game's: it is faster than arrays.
      */
     private static void mipScale(zombie.core.textures.MipMapLevel src, zombie.core.textures.MipMapLevel dst, boolean preserve) {
-        int sw = src.width, sh = src.height, dw = dst.width, dh = dst.height, sr = sw * 4, dr = dw * 4;
-        java.nio.ByteBuffer in = src.getBuffer(), out = dst.getBuffer();
-        byte[][] s = MIP.get();
-        byte[] top = scratch(s, 0, sr), below = scratch(s, 1, sr), row = scratch(s, 2, dr);
+        final int sw = src.width, sh = src.height, dw = dst.width, dh = dst.height;
+        final int stride = sw * 4;
+        final java.nio.ByteBuffer rd = src.getBuffer().duplicate().order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        final java.nio.ByteBuffer out = dst.getBuffer();
         out.rewind();
+        final java.nio.IntBuffer ow = out.duplicate().order(java.nio.ByteOrder.LITTLE_ENDIAN).asIntBuffer();
         for (int y = 0; y < dh; y++) {
-            in.get(Math.min(2 * y, sh - 1) * sr, top, 0, sr);
-            boolean two = 2 * y + 1 < sh;
-            if (two) in.get((2 * y + 1) * sr, below, 0, sr);
-            for (int x = 0, o = 0; x < dw; x++, o += 4) {
-                int p = Math.min(2 * x, sw - 1) * 4;
-                int r = 0, g = 0, b = 0, a = 0, n = 0;
-                if (preserve || top[p + 3] != 0) {
-                    r = top[p] & 255; g = top[p + 1] & 255; b = top[p + 2] & 255; a = top[p + 3] & 255; n = 1;
+            final int sy = 2 * y;
+            final int r0 = Math.min(sy, sh - 1) * stride;   // first and right: the clamped row
+            final int r1 = (sy + 1) * stride;                // below and diagonal: only read when sy + 1 < sh
+            final boolean right = sy < sh, below = sy + 1 < sh;
+            final int base = y * dw;
+            for (int x = 0; x < dw; x++) {
+                final int sx = 2 * x;
+                long sum = 0;
+                int n = 0;
+                if (right && sx + 1 < sw) {
+                    long p = rd.getLong(r0 + sx * 4);   // first and right in one read
+                    int first = (int) p, rt = (int) (p >>> 32);
+                    if (preserve || (first >>> 24) != 0) { sum += lanes(first); n++; }
+                    if ((rt >>> 24) != 0) { sum += lanes(rt); n++; }
+                } else {
+                    int first = rd.getInt(r0 + Math.min(sx, sw - 1) * 4);
+                    if (preserve || (first >>> 24) != 0) { sum += lanes(first); n++; }
                 }
-                boolean right = 2 * x + 1 < sw;
-                if (right && 2 * y < sh) {   // below the parent (a larger destination) only the clamped first texel counts
-                    int q = (2 * x + 1) * 4;
-                    if (top[q + 3] != 0) { r += top[q] & 255; g += top[q + 1] & 255; b += top[q + 2] & 255; a += top[q + 3] & 255; n++; }
+                if (below && sx < sw) {
+                    if (sx + 1 < sw) {
+                        long p = rd.getLong(r1 + sx * 4);   // below and diagonal in one read
+                        int bl = (int) p, dg = (int) (p >>> 32);
+                        if ((bl >>> 24) != 0) { sum += lanes(bl); n++; }
+                        if ((dg >>> 24) != 0) { sum += lanes(dg); n++; }
+                    } else {
+                        int bl = rd.getInt(r1 + sx * 4);
+                        if ((bl >>> 24) != 0) { sum += lanes(bl); n++; }
+                    }
                 }
-                if (two && 2 * x < sw) {
-                    int q = 2 * x * 4;
-                    if (below[q + 3] != 0) { r += below[q] & 255; g += below[q + 1] & 255; b += below[q + 2] & 255; a += below[q + 3] & 255; n++; }
-                }
-                if (two && right) {
-                    int q = (2 * x + 1) * 4;
-                    if (below[q + 3] != 0) { r += below[q] & 255; g += below[q + 1] & 255; b += below[q + 2] & 255; a += below[q + 3] & 255; n++; }
-                }
-                if (n == 4) { r >>= 2; g >>= 2; b >>= 2; a >>= 2; }
-                else if (n > 1) { r /= n; g /= n; b /= n; a /= n; }
-                row[o] = (byte) r; row[o + 1] = (byte) g; row[o + 2] = (byte) b; row[o + 3] = (byte) a;
+                int m = RECIP[n];
+                int r = ((((int) sum) & 0xFFFF) * m) >>> 16;
+                int g = ((((int) (sum >>> 16)) & 0xFFFF) * m) >>> 16;
+                int b = ((((int) (sum >>> 32)) & 0xFFFF) * m) >>> 16;
+                int a = ((((int) (sum >>> 48)) & 0xFFFF) * m) >>> 16;
+                ow.put(base + x, r | g << 8 | b << 16 | a << 24);
             }
-            out.put(y * dr, row, 0, dr);
         }
     }
 

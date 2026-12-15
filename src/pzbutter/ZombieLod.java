@@ -75,7 +75,6 @@ final class ZombieLod {
         int blended(int minBlend) { return (int) Math.round(minBlend + level * (20 - minBlend)); }
     }
 
-    // TODO: Variant rounds (V-019)
     /**
      * zombieLodPriced (the plan's Beat): price the zombies, not the frame. The game-thread work each modelled zombie costs a frame is
      * measured (its model slot update and its draw data), so the cap is solved for directly: the models there are plus what the unused
@@ -83,31 +82,65 @@ final class ZombieLod {
      * the way each second, which stays stable while a model's true cost is under four times the measured one.
      */
     static final class Pricer {
-        private final double[] win = new double[120];
-        private int frames;
-        private long modelNs, models;
+        private static final int WIN = 120;
+        private final double[] win = new double[WIN];      // newest step at the end
+        private final double[] scratch = new double[WIN];
+        private int frames;     // frame() calls since the last restart
+        private long totalNs;   // measured model work since the last restart
+        private long models;    // counted modelled zombies since the last restart
 
-        void frame(double stepMs) { win[frames++ % win.length] = stepMs; }
+        void frame(double stepMs) {
+            System.arraycopy(win, 1, win, 0, WIN - 1);
+            win[WIN - 1] = stepMs;
+            frames++;
+        }
 
         /** counted: this call stands for one modelled zombie in this frame (a second kind of work on the same zombie does not). */
         void cost(long ns, boolean counted) {
-            modelNs += ns;
+            totalNs += ns;
             if (counted) models++;
         }
 
         /** The new cap, or -1 when the window held too little to price a model. */
         int decide(double budgetMs, int cap, int min3d) {
-            int k = Math.min(frames, win.length);
-            if (k < 20 || models < k || modelNs <= 0 || budgetMs <= 0) return -1;
-            double[] a = java.util.Arrays.copyOf(win, k);
-            java.util.Arrays.sort(a);
-            double price = modelNs / 1e6 / models, now = (double) models / frames;
-            double target = now + (Gov.DOWN * budgetMs - a[k / 2]) / price;
+            if (frames < 20 || models < frames || totalNs <= 0 || budgetMs <= 0) return -1;
+            int k = Math.min(frames, WIN);
+            double price = (totalNs / 1e6) / models;
+            double now = (double) models / frames;
+            System.arraycopy(win, WIN - k, scratch, 0, k);
+            double median = select(scratch, 0, k - 1, k / 2);
+            double target = now + (Gov.DOWN * budgetMs - median) / price;
             target = Math.max(min3d, Math.min(510, target));
+            reset();
+            if (Math.abs(target - cap) <= 1) return (int) Math.round(target);
+            return (int) Math.round(cap + (target - cap) / 2.0);
+        }
+
+        private void reset() {
             frames = 0;
-            modelNs = models = 0;
-            int next = (int) Math.round(cap + (target - cap) * 0.5);
-            return Math.abs(target - next) <= 1 ? (int) Math.round(target) : next;
+            totalNs = 0;
+            models = 0;
+        }
+
+        /** Hoare quickselect: the value of rank kth within a[lo..hi] (inclusive), reordering the array. */
+        private static double select(double[] a, int lo, int hi, int kth) {
+            while (lo < hi) {
+                double pivot = a[(lo + hi) >>> 1];
+                int i = lo, j = hi;
+                while (i <= j) {
+                    while (a[i] < pivot) i++;
+                    while (a[j] > pivot) j--;
+                    if (i <= j) {
+                        double t = a[i]; a[i] = a[j]; a[j] = t;
+                        i++;
+                        j--;
+                    }
+                }
+                if (kth <= j) hi = j;
+                else if (kth >= i) lo = i;
+                else return a[kth];
+            }
+            return a[kth];
         }
     }
 
@@ -286,7 +319,6 @@ final class ZombieLod {
     /** Tempo: the cap never starves the blend budget. 0 stays 0 (no cap). */
     static int effectiveCap(int cap, int blendNow) { return cap <= 0 ? 0 : Math.max(cap, blendNow); }
 
-    // TODO: Variant rounds (V-026)
     /**
      * The stock call {@code setSceneCulled(culled)} of the cull loop for a zombie ({@code added}: it is already in the model manager).
      * Returns true when a grant must become a culled call. Culled calls are stock's own and pass uncounted.

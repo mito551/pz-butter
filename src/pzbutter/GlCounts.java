@@ -1,6 +1,8 @@
 package pzbutter;
 
-// TODO: Variant rounds (V-001)
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.VarHandle;
+
 /**
  * Per-frame GL call counters (OWN 2.4). Advice bumps {@link #C} directly; the render thread publishes the frame's deltas
  * and the running totals at swap. Increments are not atomic by design (OWN rule 4): the GL context has one owner at a time
@@ -46,12 +48,28 @@ public final class GlCounts {
     /** The live counters. */
     public static final long[] C = new long[N];
 
-    /** One publication: the frame's deltas and the totals at the same moment. Never written after it is published. */
-    private record Snap(long[] last, long[] total) {}
+    /** One published pair: this frame's deltas and the running totals. Never mutated after publication. */
+    private static final class Snap {
+        final long[] last;
+        final long[] total;
 
-    private static volatile Snap snap = new Snap(new long[N], new long[N]);
-    private static final long[] prev = new long[N], now = new long[N];   // render thread only
-    private static final long[] running = new long[N];
+        Snap(long[] last, long[] total) {
+            this.last = last;
+            this.total = total;
+        }
+    }
+
+    private static final long[] PREV = new long[N];
+    private static Snap pub = new Snap(new long[N], new long[N]);
+    private static final VarHandle PUB;
+
+    static {
+        try {
+            PUB = MethodHandles.lookup().findStaticVarHandle(GlCounts.class, "pub", Snap.class);
+        } catch (ReflectiveOperationException e) {
+            throw new ExceptionInInitializerError(e);
+        }
+    }
 
     private GlCounts() {}
 
@@ -65,20 +83,19 @@ public final class GlCounts {
 
     /** Render thread, at swap end: publishes the deltas since the last swap and the totals. One 2 x N long allocation per frame. */
     static void swap() {
-        System.arraycopy(C, 0, now, 0, N);
-        long[] d = new long[N], t = new long[N];
-        for (int i = 0; i < N; i++) {
-            d[i] = now[i] - prev[i];
-            running[i] += d[i];
-            t[i] = running[i];
-            prev[i] = now[i];
-        }
-        snap = new Snap(d, t);
+        long[] cur = C;
+        long[] tot = new long[N];
+        long[] last = new long[N];
+        System.arraycopy(cur, 0, tot, 0, N);
+        long[] prev = PREV;
+        for (int i = 0; i < N; i++) last[i] = cur[i] - prev[i];
+        System.arraycopy(cur, 0, prev, 0, N);
+        PUB.setRelease(new Snap(last, tot));
     }
 
     /** The most recently published per-frame deltas; the caller must not write to it. */
-    static long[] last() { return snap.last; }
+    static long[] last() { return ((Snap) PUB.getAcquire()).last; }
 
     /** Running totals since start, published at the same moment as {@link #last()}. */
-    static long[] total() { return snap.total; }
+    static long[] total() { return ((Snap) PUB.getAcquire()).total; }
 }
