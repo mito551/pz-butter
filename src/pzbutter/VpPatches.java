@@ -50,7 +50,6 @@ public final class VpPatches {
         /**
          * C-294: the folder's real path (known) plus the name bootDirCache listed for it; a name the folder does not hold keeps its
          * spelling, as stock (the folder is then the nearest existing path). Null: take stock.
-         * ponytail: BootDirs.diskName scans the folder's entries per call; a name index if a pack folder holds tens of thousands
          */
         static Path derive(String k) {
             Path path = Path.of(k), parent = path.getParent(), name = path.getFileName();
