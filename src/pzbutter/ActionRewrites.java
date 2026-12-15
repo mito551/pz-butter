@@ -8,7 +8,12 @@ import java.lang.classfile.CodeElement;
 import java.lang.classfile.CodeTransform;
 import java.lang.classfile.Label;
 import java.lang.classfile.MethodModel;
+import java.lang.classfile.instruction.BranchInstruction;
 import java.lang.classfile.instruction.ExceptionCatch;
+import java.lang.classfile.instruction.LabelTarget;
+import java.lang.classfile.instruction.LookupSwitchInstruction;
+import java.lang.classfile.instruction.SwitchCase;
+import java.lang.classfile.instruction.TableSwitchInstruction;
 import java.lang.classfile.instruction.InvokeInstruction;
 import java.lang.classfile.instruction.LoadInstruction;
 import java.lang.constant.ClassDesc;
@@ -87,6 +92,23 @@ final class ActionRewrites {
         return new int[] {a, anim, b};
     }
 
+    /**
+     * True when no branch among the elements [from, to) jumps to a label bound outside that range. The split cuts the body into
+     * pieces that become separate methods; a branch over a cut point leaves its target unbound ("branch target out of bytecode
+     * range", C-324), so such a body is refused once, before any rewriting.
+     */
+    static boolean closed(List<CodeElement> els, int from, int to) {
+        java.util.Set<Label> bound = new java.util.HashSet<>();
+        for (int i = from; i < to; i++) if (els.get(i) instanceof LabelTarget t) bound.add(t.label());
+        for (int i = from; i < to; i++) {
+            CodeElement e = els.get(i);
+            if (e instanceof BranchInstruction b && !bound.contains(b.target())) return false;
+            if (e instanceof LookupSwitchInstruction l && (!bound.contains(l.defaultTarget()) || l.cases().stream().map(SwitchCase::target).anyMatch(t -> !bound.contains(t)))) return false;
+            if (e instanceof TableSwitchInstruction l && (!bound.contains(l.defaultTarget()) || l.cases().stream().map(SwitchCase::target).anyMatch(t -> !bound.contains(t)))) return false;
+        }
+        return true;
+    }
+
     /** A method made of the elements [from, to) of the original body; the debug tables are dropped, a return ends it when asked. */
     private static CodeTransform range(int from, int to, boolean addReturn, boolean rereadPlayer, boolean catches) {
         return new CodeTransform() {
@@ -116,6 +138,7 @@ final class ActionRewrites {
         int[] c = cuts(els);
         if (c == null) return null;
         int at = c[0], anim = c[1], last = c[2], end = els.size();
+        if (!closed(els, 0, at) || !closed(els, at, anim) || !closed(els, anim, last) || !closed(els, last, end)) return null;   // C-324: a branch over a cut point
         ClassFile cf = WorkerTransform.classFile(loader);
         MethodTypeDesc v = MethodTypeDesc.of(ConstantDescs.CD_void);
         ClassDesc igc = ClassDesc.of("zombie.characters.IsoGameCharacter");

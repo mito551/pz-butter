@@ -50,6 +50,7 @@ final class ActionBatchTest {
     }
 
     static void run() throws Exception {
+        branchOverCut();
         pureSetUsesSlotKeys();
         everyUnsafeAnimationValueIsSnapshotted();
         corpseTargetStaysOnTheGameThread();
@@ -291,6 +292,22 @@ final class ActionBatchTest {
         assert !ActionBatch.targetReadWrites(null) && !ActionBatch.targetReadWrites(target) : "a live target is a plain read";
         target.reanimatedCorpse = target;
         assert ActionBatch.targetReadWrites(target) : "reading bHasTarget with this target calls setTarget(null)";
+    }
+
+    /** C-324: a branch over a cut point makes the range unsafe to split (its target would be unbound in the piece). */
+    static void branchOverCut() throws Exception {
+        byte[] cls = ClassFile.of().build(java.lang.constant.ClassDesc.of("t.Branchy"), cb -> cb.withMethod("m", java.lang.constant.MethodTypeDesc.of(java.lang.constant.ConstantDescs.CD_void), ClassFile.ACC_STATIC,
+            mb -> mb.withCode(code -> {
+                java.lang.classfile.Label skip = code.newLabel();
+                code.iconst_0().ifeq(skip).nop().labelBinding(skip).return_();
+            })));
+        var m = ClassFile.of().parse(cls).methods().get(0);
+        List<java.lang.classfile.CodeElement> els = m.code().get().elementList();
+        int nop = -1;
+        for (int i = 0; i < els.size(); i++) if (els.get(i) instanceof java.lang.classfile.instruction.NopInstruction) nop = i;
+        assert nop > 0;
+        assert ActionRewrites.closed(els, 0, els.size()) : "whole body: every target bound inside";
+        assert !ActionRewrites.closed(els, 0, nop + 1) : "cut between the branch and its label: refused";
     }
 
     static void batch() throws Exception {
