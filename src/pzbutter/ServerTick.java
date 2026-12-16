@@ -54,7 +54,7 @@ public final class ServerTick {
         }
         if (Settings.flag("serverLuaSample")) {
             luaGuard.on = true;
-            HitchSampler.initServer(Thread.currentThread());
+            HitchSampler.initServer(Thread.currentThread());   // @dev
         }
     }
 

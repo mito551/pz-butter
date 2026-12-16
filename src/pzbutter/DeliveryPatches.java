@@ -59,7 +59,7 @@ public final class DeliveryPatches {
     }
 
     /** GameWindow.frameStep exit (game thread), after FrameClock.exit. */
-    public static void onFrameEnd() { ChunkDump.tick(); PresentLog.tick(); SlackWork.frameEnd(); LootDefer.tick(); if (LuaTick.guard.on) try { LuaTick.frameEnd(System.nanoTime()); } catch (Throwable t) { LuaTick.guard.fail(t); } }
+    public static void onFrameEnd() { /*@dev*/ ChunkDump.tick(); /*@end*/ PresentLog.tick(); SlackWork.frameEnd(); LootDefer.tick(); if (LuaTick.guard.on) try { LuaTick.frameEnd(System.nanoTime()); } catch (Throwable t) { LuaTick.guard.fail(t); } }
 
     // ---- input (InputLatch) ----
 
@@ -151,7 +151,7 @@ public final class DeliveryPatches {
 
     /** RenderThread.flushInvokeQueue entry (render thread, every loop pass and every wake while waiting). */
     public static void onRenderFlush() {
-        InvokeQueueStats.sample(InvokeQueueStats.RENDER);
+        InvokeQueueStats.sample(InvokeQueueStats.RENDER);   // @dev
         if (Cores.guard.on) try { Cores.pinOnce(); } catch (Throwable t) { Cores.guard.fail(t); }
         try {
             if (!FramePacer.inputGuard.on || !FramePacer.latch || !FramePacer.pending()) return;
@@ -211,7 +211,7 @@ public final class DeliveryPatches {
     /** Scene end (the harness quits before the world-exit report): the input latch line, C-030 / R-196. */
     public static void reportInputLatch() { quiet(FramePacer::reportInputLatch); }
 
-    public static void onWorldExit() { quiet(ChunkSlack::reset); quiet(DrawRecorder::report); quiet(FramePacer::reportInputLatch); quiet(HordeBatch::report); quiet(LuaZombie::reportReadSkip); quiet(CenterFirst::reset); quiet(JoinSteps::reset); quiet(ChunkDump::reset); quiet(LightQueue::reset); quiet(ZoomRetain::reset); quiet(TreeLazy::reset); quiet(WindGate::reset); quiet(PuddleCache::reset); quiet(RenderPrep::reset); quiet(AtlasBatch::reset); quiet(RenderPrewarm::reset); try { SlackWork.reset(); } catch (Throwable t) { SlackWork.guard.fail(t); } try { ReflexBoost.exitWorld(); } catch (Throwable t) { ReflexBoost.guard.fail(t); } Quality.onMainMenu(); MemoryCare.onWorldExit(); quiet(ChunkSave::report); quiet(PathCase::report); quiet(MeshFree::report); quiet(LoaderMips::report); quiet(TexDiskCache::report); }
+    public static void onWorldExit() { quiet(ChunkSlack::reset); quiet(DrawRecorder::report); quiet(FramePacer::reportInputLatch); quiet(HordeBatch::report); quiet(LuaZombie::reportReadSkip); quiet(CenterFirst::reset); quiet(JoinSteps::reset); /*@dev*/ quiet(ChunkDump::reset); /*@end*/ quiet(LightQueue::reset); quiet(ZoomRetain::reset); quiet(TreeLazy::reset); quiet(WindGate::reset); quiet(PuddleCache::reset); quiet(RenderPrep::reset); quiet(AtlasBatch::reset); quiet(RenderPrewarm::reset); try { SlackWork.reset(); } catch (Throwable t) { SlackWork.guard.fail(t); } try { ReflexBoost.exitWorld(); } catch (Throwable t) { ReflexBoost.guard.fail(t); } Quality.onMainMenu(); MemoryCare.onWorldExit(); quiet(ChunkSave::report); quiet(PathCase::report); quiet(MeshFree::report); quiet(LoaderMips::report); quiet(TexDiskCache::report); }
 
     /** SpriteRenderer.pushFrameDown entry (game thread). */
     @Guarded(value = "FrameStamps.guard", check = true)
@@ -465,7 +465,7 @@ public final class DeliveryPatches {
     @Uses({"present"})
     public static class MainFlush {
         @Patch.OnEnter
-        public static void enter() { InvokeQueueStats.sample(InvokeQueueStats.MAIN); }
+        public static void enter() { InvokeQueueStats.sample(InvokeQueueStats.MAIN); }   // @dev
     }
 
     @Patch(className = "zombie.input.KeyboardState", methodName = "poll")
@@ -634,7 +634,7 @@ public final class DeliveryPatches {
     public static class CompositeBlend {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(0) Object commands, @Patch.Local("r") zombie.core.textures.Texture r) {
-            CompositeCensus.before(commands);
+            CompositeCensus.before(commands);   // @dev
             r = (zombie.core.textures.Texture) CompositeReuse.serve(commands);
             return r != null;
         }
@@ -642,7 +642,7 @@ public final class DeliveryPatches {
         @Patch.OnExit(suppress = Throwable.class)
         public static void exit(@Patch.Return(readOnly = false) zombie.core.textures.Texture ret, @Patch.Local("r") zombie.core.textures.Texture r) {
             if (r != null) { ret = r; return; }
-            CompositeCensus.after(ret);
+            CompositeCensus.after(ret);   // @dev
             CompositeReuse.built(ret);
         }
     }
