@@ -235,6 +235,8 @@ final class ZombieLod {
             if (Thread.currentThread() != cullThread) return culled;
             if (depth++ > 0 || culled) return culled;
             boolean added = ((zombie.characters.IsoGameCharacter) self).isAddedToModelManager();
+            // a body Project Real Limbs owns keeps its model: a culled one gets no bone pass and falls back to the game's ragdoll
+            if (self instanceof zombie.characters.IsoZombie && LimbsCoord.owns(self)) { grants++; return false; }
             if (decide(false, added)) {
                 inflightRewrite = true;
                 return true;
