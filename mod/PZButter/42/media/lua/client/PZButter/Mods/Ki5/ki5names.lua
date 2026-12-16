@@ -18,7 +18,7 @@ PZButter.Ki5Names = {
     {name="B700.stahp", owner="B700", fn="stahp", kind="sync", types={"87fordB700school"}, onFoot="none"},
     {name="DEF89.WindshieldVents", owner="DEF89", fn="WindshieldVents", kind="sync", types={"89defender"}, onFoot="none"},
     {name="STP85.SideVent", owner="STP85", fn="SideVent", kind="sync", types={"85chevyStepVan"}, onFoot="none"},
-    {name="OLD84.pvFixFallback", owner="OLD84", fn="pvFixFallback", kind="sync", types={"84oldsmobile98"}, onFoot="none"},
-    {name="DEV84.pvFixFallback", owner="DEV84", fn="pvFixFallback", kind="sync", types={"84cadillacDeVille"}, onFoot="none"},
-    {name="ELE84.pvFixFallback", owner="ELE84", fn="pvFixFallback", kind="sync", types={"84buickElectra"}, onFoot="none"},
+    {name="OLD84.pvFixFallback", owner="OLD84", fn="pvFixFallback", kind="sync", ms=250, types={"84oldsmobile98"}, onFoot="none"},
+    {name="DEV84.pvFixFallback", owner="DEV84", fn="pvFixFallback", kind="sync", ms=250, types={"84cadillacDeVille"}, onFoot="none"},
+    {name="ELE84.pvFixFallback", owner="ELE84", fn="pvFixFallback", kind="sync", ms=250, types={"84buickElectra"}, onFoot="none"},
 }

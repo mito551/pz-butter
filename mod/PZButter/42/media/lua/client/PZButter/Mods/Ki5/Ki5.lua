@@ -13,7 +13,7 @@ PZButter.Ki5 = Ki5
 -- read at install: "Ki5.lua" loads before "ki5table.lua" and "ki5names.lua" (byte order puts K before k)
 local rows = {}
 local names = {}
-local syncMs = 100   -- shortest gap between two sync calls while the vehicle, type and seat stay the same
+local syncMs = 100   -- shortest gap between two sync calls while the vehicle, type and seat stay the same (a row's ms overrides it)
 Ki5.now = getTimestampMs
 
 local function normalize(path)
@@ -39,9 +39,32 @@ local function match_row(entry, mod, file, line, last)
     return actual == file or actual:sub(-(#file + 1)) == "/" .. file
 end
 
+-- the table's file with a leading version folder ("42.13/", "common/") cut off: a mod update or another
+-- game version moves the file between those folders
+local function bare(file)
+    return (file:gsub("^42[%d%.]*/", ""):gsub("^common/", ""))
+end
+
+-- A row whose name is a global "Owner.Function" is found by that name, so a mod update that shifts lines
+-- or folders keeps the takeover. The census entry must still be the one registration of that function and
+-- lie in the row's file, so a foreign global of the same name is left alone.
+local function resolve_name(row, file)
+    local owner, name = tostring(row.name):match("^([%w_]+)%.([%w_]+)$")
+    local t = owner and _G[owner]
+    local fn = type(t) == "table" and t[name] or nil
+    if type(fn) ~= "function" or not file then return nil end
+    local want = bare(file)
+    return PZButter.Census.route("OnPlayerUpdate", function(e)
+        local actual = normalize(e.file)
+        return e.fn == fn and actual ~= nil and (actual == want or actual:sub(-(#want + 1)) == "/" .. want)
+    end)
+end
+
 local function resolve(row)
     local mod, file, line = parse_id(row.id)
     if not mod then return nil end
+    local fn = resolve_name(row, file)
+    if fn then return fn end
     return PZButter.Census.route("OnPlayerUpdate", function(e)
         return match_row(e, mod, file, line, tonumber(row.last))
     end)
@@ -87,7 +110,7 @@ local function build(veh, vtype, seat)
             end
         end
         if ok then
-            local node = {h = h, sync = row.kind == "sync", e = errRec(tkey, h)}
+            local node = {h = h, sync = row.kind == "sync", ms = row.ms or syncMs, e = errRec(tkey, h)}
             tail.nxt = node
             tail = node
         end
@@ -118,7 +141,7 @@ function Ki5.dispatch(player)
         local e = node.e
         if now >= e.till then
             local last = node.last
-            if not (node.sync and last and now - last < syncMs) then
+            if not (node.sync and last and now - last < node.ms) then
                 if node.sync then node.last = now end
                 local h = node.h
                 local ok, err = pcall(h.fn, player)
@@ -208,7 +231,7 @@ function Ki5.install()
     for _, row in ipairs(rows) do
         -- an "unchecked" row is no verified vehicle handler; taking it over (the resolve below)
         -- would change other mods' stock behaviour (pausing a foreign handler on its errors)
-        if row.kind ~= "unchecked" and not (defer and named[row.name]) then
+        if row.kind ~= "unchecked" and not by_name[row.name] and not (defer and named[row.name]) then
             local fn = resolve(row)
             if fn then add(row, fn) end
         end
