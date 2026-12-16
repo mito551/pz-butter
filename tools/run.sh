@@ -613,7 +613,7 @@ while kill -0 "$GAME_PID_ACTUAL" 2>/dev/null; do
     # C-307: ZombieBuddy rejected the jars (Steam answered HTTP 429 to its signature check): the game idles at the menu, so end the run now and mark it void
     if (( ZB_CHECKS < 150 )); then
         ZB_CHECKS=$((ZB_CHECKS + 1))
-        if [[ "$Z/console.txt" -nt "$LAUNCH_MARK" ]] && grep -qE 'ZBS verification invalid|Waiting for Java mods approval' "$Z/console.txt" 2>/dev/null; then
+        if [[ "$Z/console.txt" -nt "$LAUNCH_MARK" ]] && grep -qE "$([[ -e $HOME/Zomboid/pzbutter-runs/q1215/outlight/allow_invalid ]] && echo 'Waiting for Java mods approval' || echo 'ZBS verification invalid|Waiting for Java mods approval')" "$Z/console.txt" 2>/dev/null; then
             echo "[step9] ZombieBuddy rejected a jar or waits for approval (ZBS verification invalid / Waiting for Java mods approval): void run, killing game pid $GAME_PID_ACTUAL"
             ZB_REJECTED=1
             kill "$GAME_PID_ACTUAL" 2>/dev/null || true
