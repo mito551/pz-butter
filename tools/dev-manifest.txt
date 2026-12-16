@@ -59,3 +59,11 @@ key patchTable
 key squareDeferTiming
 key stallProbe
 key streamTiming
+class DrawRecorder.java
+class LootTiming.java
+key devBakeRecordCheck
+key devTileStartCount
+key devShaderCompileTime
+key devRunCount
+key devSpriteNullGuard
+key devLootTiming

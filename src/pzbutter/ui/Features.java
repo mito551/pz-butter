@@ -188,7 +188,7 @@ row("JvmJson", JvmJson::init),
         row("MeshFree", () -> MeshFree.guard.arm()),
         row("LoaderMips", () -> LoaderMips.guard.arm()),
         row("TexDiskCache", TexDiskCache::init),
-        row("DrawRecorder", DrawRecorder::init),
+        row("DrawRecorder", DrawRecorder::init),   // @dev
         row("DirectBufFast", DirectBufFast::init),
         row("FileQueueFast", FileQueueFast::init),
         row("HostMemGovernor", HostMemGovernor::init),
