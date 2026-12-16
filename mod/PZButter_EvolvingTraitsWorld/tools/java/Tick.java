@@ -1,6 +1,10 @@
 package etw.perf;
 
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.LinkedHashMap;
 import me.zed_0xff.zombie_buddy.Patch;
 import se.krka.kahlua.integration.annotations.LuaMethod;
@@ -134,7 +138,7 @@ public final class Tick {
         }
         Handler[] hs = handlers;
         if (hs.length == 0) return;
-        ArrayList<IsoPlayer> online = null;
+        List<IsoPlayer> online = null;
         IsoPlayer local = null;
         boolean localResolved = false;
         for (Handler h : hs) {
@@ -167,10 +171,30 @@ public final class Tick {
         else LuaManager.caller.protectedCallVoid(LuaManager.thread, fn, arg);
     }
 
+    /**
+     * getOnlinePlayers() returns ArrayList on 42.22 and List on 42.23. The JVM links a call by its full
+     * descriptor, so a direct call built against one game version throws NoSuchMethodError on the other;
+     * the handle is looked up by name and adapted to List.
+     */
+    private static final MethodHandle ONLINE = onlineHandle();
+
+    private static MethodHandle onlineHandle() {
+        try {
+            return MethodHandles.publicLookup().unreflect(LuaManager.GlobalObject.class.getMethod("getOnlinePlayers"))
+                .asType(MethodType.methodType(List.class));
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            System.out.println("[ETW_Perf] getOnlinePlayers not found, single-player list only: " + e);
+            return null;
+        }
+    }
+
     /** Same list as ETW_CommonFunctions.playersList(): online players, or the local player in SP. */
-    private static ArrayList<IsoPlayer> players() {
-        ArrayList<IsoPlayer> list = LuaManager.GlobalObject.getOnlinePlayers();
-        if (!list.isEmpty()) return list;
+    @SuppressWarnings("unchecked")
+    private static List<IsoPlayer> players() {
+        try {
+            List<IsoPlayer> list = ONLINE == null ? null : (List<IsoPlayer>) (List<?>) ONLINE.invokeExact();
+            if (list != null && !list.isEmpty()) return list;
+        } catch (Throwable t) { /* fall through to the local player */ }
         IsoPlayer p = IsoPlayer.getInstance();
         ArrayList<IsoPlayer> one = new ArrayList<>(1);
         if (p != null) one.add(p);

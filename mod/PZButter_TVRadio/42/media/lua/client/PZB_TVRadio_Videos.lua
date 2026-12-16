@@ -1,7 +1,12 @@
--- PZ Butter patch for TVRadio ReInvented (boot class, 2026-12-10): upstream initVideos
+-- PZ Butter patch for TVRadio ReInvented (boot class, 2026-12-10; client folder + 42.23 paths 2026-12-16): upstream initVideos
 -- creates all 16 TV/VHS VideoTextures eagerly at OnGameStart (modprofile: 907 ms | 1 call).
 -- The videos table is only consumed at channel play (self.videos[name]); make it lazy so
 -- boot pays nothing and each video is created the first time a channel actually plays it.
+-- This file is in client/ on purpose: upstream defines RWMMergedTV in its client folder, so a shared/ file
+-- ran before it and found nothing to patch.
+-- 42.23 rejects upstream's "../../../../workshop/..." path ("Invalid prefix found") but finds a bare file name
+-- in every mod's media/videos folder itself; 42.22 only takes the "../" path. The bare name is tried first,
+-- the "../" path when that gives nothing, and the one that worked is kept.
 local P = "../../../../workshop/content/108600/3420581050/mods/TVRadio Reinvented/42/media/videos/"
 
 local PATHS = {
@@ -29,13 +34,28 @@ end
 if _G.PZBTVRadioVideos then return end
 _G.PZBTVRadioVideos = true
 
+local mode   -- "bare" or "rel", set by the first video that loads
+
+local function create(key, path)
+    if mode ~= "rel" then
+        local ok, tex = pcall(VideoTexture.getOrCreate, key .. ".bik", 160, 120, false)
+        if ok and tex then mode = "bare" return tex end
+    end
+    if mode ~= "bare" then
+        local ok, tex = pcall(VideoTexture.getOrCreate, path, 160, 120, false)
+        if ok and tex then mode = "rel" return tex end
+    end
+    return nil
+end
+
 local lazy = setmetatable({}, {
     __index = function(t, name)
         -- upstream keys include the .bik extension; PATHS keys are the bare names
-        local path = PATHS[name] or (type(name) == "string" and name:sub(-4) == ".bik" and PATHS[name:sub(1, -5)] or nil)
+        local key = type(name) == "string" and (name:sub(-4) == ".bik" and name:sub(1, -5) or name) or nil
+        local path = key and PATHS[key]
         if not path then return nil end
-        local tex = VideoTexture.getOrCreate(path, 160, 120, false)
-        rawset(t, name, tex)
+        local tex = create(key, path)
+        if tex then rawset(t, name, tex) end
         return tex
     end,
 })
