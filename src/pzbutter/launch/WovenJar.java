@@ -651,12 +651,25 @@ public final class WovenJar {
         return new Manifest(classes, patches, inputs, settings, game, mods, runtime, keys, modJars, deps, targets, applied);
     }
 
+    /** The keys the coordinators (Lugli, Chad) may switch off at main, after this premain check. */
+    private static Set<String> coordinatedLater() {
+        return Settings.coordinatedKeys();
+    }
+
     /** Why the jar no longer matches what it was made from, or null. */
     static String stale(Manifest m) {
         if (!m.runtime().equals(runtime())) return "Java or the core count changed";
         String why = changed(m.inputs(), WovenJar::hash, null);
         if (why == null) why = changed(m.settings(), WovenJar::settingsHash, "the settings changed");
-        if (why == null) for (var e : m.keys().entrySet()) if (!e.getValue().equals(String.valueOf(Settings.effective(e.getKey()))) && !e.getValue().equals(String.valueOf(Settings.effectiveUnforced(e.getKey())))) { why = "setting " + e.getKey() + " changed"; break; }
+        if (why == null) {
+            var later = coordinatedLater();
+            for (var e : m.keys().entrySet()) {
+                // R-310b (2026-12-17): LugliCoord.main and ChadCoord force their keys off after premain, so the dump at the first frame
+                // saved "false" where this premain check still reads "true" (findItemOnce); both sides reach the same answer by the first frame
+                if (e.getValue().equals("false") && later.contains(e.getKey())) continue;
+                if (!e.getValue().equals(String.valueOf(Settings.effective(e.getKey()))) && !e.getValue().equals(String.valueOf(Settings.effectiveUnforced(e.getKey())))) { why = "setting " + e.getKey() + " changed"; break; }
+            }
+        }
         if (why == null) why = changed(m.mods(), WovenJar::modsHash, "ZombieBuddy's preload mods changed");
         return why;
     }
