@@ -64,7 +64,7 @@ public final class SceneDriver {
         else if ("drive".equalsIgnoreCase(scene)) action = new SceneDrive();
         else if ("pan".equalsIgnoreCase(scene)) action = new ScenePan();
         else if ("training".equalsIgnoreCase(scene)) action = TrainingScene.game();
-        else if ("ui".equalsIgnoreCase(scene) || "map".equalsIgnoreCase(scene)) action = new SceneUi(scene.toLowerCase());
+        else if ("ui".equalsIgnoreCase(scene) || "map".equalsIgnoreCase(scene) || "horse".equalsIgnoreCase(scene)) action = new SceneUi(scene.toLowerCase());
     }
 
     public static Phase phase() { return phase; }

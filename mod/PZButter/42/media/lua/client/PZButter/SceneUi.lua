@@ -14,6 +14,11 @@ local function press(internal)
 end
 
 local function closeUi()
+    local m = MainScreen and MainScreen.instance
+    if m and m.mainOptions and m.mainOptions:isVisible() then
+        m.mainOptions:setVisible(false)
+        m:setVisible(false)
+    end
     local e = equipped()
     if e.inventory and e.inventory:getIsVisible() then press("INVENTORY") end
     if e.infopanel and e.infopanel:isVisible() then press("HEALTH") end
@@ -22,6 +27,27 @@ local function closeUi()
         local ok, ctx = pcall(ISContextMenu.get, 0, 0, 0)
         if ok and ctx and ctx.closeAll then ctx:closeAll() end
     end
+end
+
+local horse
+local function mountHorse()
+    local p = getPlayer()
+    if not p then error("no player") end
+    local Riding = require("HorseMod/Riding")
+    if Riding.getMount(p) then return true end
+    local q = ISTimedActionQueue.getTimedActionQueue(p)
+    if horse and q and q.queue and #q.queue > 0 then return true end -- still walking up to it
+    if not horse then
+        local sq = p:getSquare()
+        local def = AnimalDefinitions.getDef("mare")
+        horse = addAnimal(getCell(), sq:getX() + 1, sq:getY(), sq:getZ(), "mare", def:getBreeds():get(0), false)
+        horse:addToWorld()
+        return true
+    end
+    local pos = require("HorseMod/mounting/MountingUtility").getNearestMountPosition(p, horse, 5)
+    if not pos then error("no mount position") end
+    require("HorseMod/Mounting").mountHorse(p, horse, pos)
+    return true
 end
 
 local function openView(view)
@@ -50,6 +76,12 @@ local function openView(view)
         if not ctx then error("no context menu") end
         ctx:setVisible(true)
         return true
+    elseif view == "options" then
+        local m = MainScreen.instance
+        m:setVisible(true)
+        m.mainOptions:toUI()
+        m.mainOptions:setVisible(true)
+        return m.mainOptions:isVisible()
     end
     error("unknown ui view " .. tostring(view))
 end
@@ -91,6 +123,7 @@ function PZButterSceneUi(kind, view)
             return true
         end
         if kind == "map" then return mapView(view) end
+        if kind == "horse" then return view == "close" or mountHorse() end
         return openView(view)
     end)
     if not ok then return false, tostring(r) end
