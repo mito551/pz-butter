@@ -1231,7 +1231,7 @@ final class LuaGateTest {
         java.util.List<ModCompat.Target> t = ModCompat.scanJar(jar);
         assert t.size() == 2 : t;                                                   // LuaFast has no @Patch
         assert has(t, "se.krka.kahlua.integration.LuaCaller", "protectedCallVoid", true, "other.jar");
-        assert has(t, "zombie.Lua.Event", "trigger", false, "other.jar");
+        assert has(t, "zombie.Lua.Event", "trigger", true, "other.jar");   // the horde merge (Ruling T7): skipOn + the r writeback classify as replace
     }
 
     @me.zed_0xff.zombie_buddy.Patch(className = "a.B", methodName = "m")
@@ -1482,7 +1482,7 @@ final class LuaGateTest {
         java.util.List<ModCompat.Target> ours = ModCompat.ours();
         assert ours.size() == ModCompat.KEYS.size() : ours.size() + " vs " + ModCompat.KEYS.size();
         assert has(ours, "se.krka.kahlua.integration.LuaCaller", "protectedCallVoid", true, "LuaPatches.Call");
-        assert has(ours, "zombie.Lua.Event", "trigger", false, "LuaPatches.Trigger");
+        assert has(ours, "zombie.Lua.Event", "trigger", true, "LuaPatches.Trigger");
         assert has(ours, "zombie.GameWindow", "frameStep", false, "Patches.Frame");
         for (ModCompat.Target t : ours) assert ModCompat.KEYS.containsKey(t.where()) : t;
     }
@@ -1500,7 +1500,7 @@ final class LuaGateTest {
         assert ModCompat.apply("report", ours, theirs, log::add).isEmpty() && log.size() == 1;
         // an observing mod on a method where we only observe: no conflict at all
         log.clear();
-        assert ModCompat.apply("auto", ours, java.util.List.of(new ModCompat.Target("zombie.Lua.Event", "trigger", false, "obs.jar")), log::add).isEmpty() && log.isEmpty();
+        assert ModCompat.apply("auto", ours, java.util.List.of(new ModCompat.Target("zombie.ZomboidFileSystem", "loadMods", false, "obs.jar")), log::add).isEmpty() && log.isEmpty();
         // a replacing mod on the frame loop switches off what the frame holder drives, nothing else
         log.clear();
         java.util.Set<String> frame = ModCompat.apply("auto", ours, java.util.List.of(new ModCompat.Target("zombie.GameWindow", "frameStep", true, "frame.jar")), log::add);

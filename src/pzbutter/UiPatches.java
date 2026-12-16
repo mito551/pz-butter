@@ -250,7 +250,7 @@ public final class UiPatches {
     @On(Threads.Kind.MAIN)
     public static class UiRender {
         @Patch.OnEnter
-        public static void enter() { onUiRenderEnter(); }
+        public static void enter() { pzbutter.horde.HordeHooks.uiStart(); onUiRenderEnter(); }
 
         @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
         public static void exit() { onUiRenderExit(); }

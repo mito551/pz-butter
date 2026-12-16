@@ -288,7 +288,9 @@ public final class ArchTest {
         // shaderBinaryCache replaces glCompileShader and glLinkProgram when it holds the program; the probes and the GL-state tracker only observe
         "patches: overlap org.lwjgl.opengl.GL20.glCompileShader: DevPatches.ShaderCompile + ShaderBinaryPatches.Compile (one)",
         "patches: overlap org.lwjgl.opengl.GL20.glLinkProgram: DevPatches.ShaderLink + ShaderBinaryPatches.Link (one)",
-        "patches: overlap org.lwjgl.opengl.GL20.glLinkProgram: GlPatches.LinkProgram + ShaderBinaryPatches.Link (one)");
+        "patches: overlap org.lwjgl.opengl.GL20.glLinkProgram: GlPatches.LinkProgram + ShaderBinaryPatches.Link (one)",
+        // the horde crowd's blood pack can replace renderOneLevel_Blood (it is folded into BloodBake); the run-count layer probe only observes
+        "patches: overlap zombie.iso.fboRenderChunk.FBORenderCell.renderOneLevel_Blood: ChunkPatches.BloodBake + DevPatches.LayerBlood (one)");
 
     static void patchTableOverlaps() {
         java.util.List<String> lines = ModCompat.patchReport();
@@ -349,6 +351,29 @@ public final class ArchTest {
     static ModCompat.Target target(String where) {
         for (ModCompat.Target t : ModCompat.ours()) if (t.where().equals(where)) return t;
         throw new AssertionError("no target " + where);
+    }
+
+    /** Review Focus 5: no game class+method is claimed by two armed holders — horde vs pzbutter, and within horde. */
+    static void hordeNoDuplicateTargets() throws Exception {
+        Class<?>[] horde = {pzbutter.horde.HordeCorePatches.class, pzbutter.horde.HordeSchedPatches.class,
+            pzbutter.horde.HordeAnimPatches.class, pzbutter.horde.HordeRenderPatches.class, pzbutter.horde.HordePerfPatches.class};
+        java.util.Map<String, String> hordeSeen = new java.util.HashMap<>();
+        for (Class<?> outer : horde)
+            for (Class<?> c : outer.getDeclaredClasses()) {
+                me.zed_0xff.zombie_buddy.Patch p = c.getAnnotation(me.zed_0xff.zombie_buddy.Patch.class);
+                if (p == null) continue;
+                String k = p.className() + "." + p.methodName();
+                check(hordeSeen.put(k, outer.getSimpleName() + "." + c.getSimpleName()) == null, "two horde holders claim " + k);
+            }
+        for (Class<?> outer : ModCompat.OUTERS)
+            for (Class<?> c : outer.getDeclaredClasses()) {
+                me.zed_0xff.zombie_buddy.Patch p = c.getAnnotation(me.zed_0xff.zombie_buddy.Patch.class);
+                if (p == null) continue;
+                String k = p.className() + "." + p.methodName();
+                String h = hordeSeen.get(k);
+                check(h == null, "horde holder " + h + " and " + outer.getSimpleName() + "." + c.getSimpleName()
+                    + " both claim " + k + ": one hook must own it");
+            }
     }
 
     static void targetModes() {
@@ -468,6 +493,7 @@ public final class ArchTest {
         armRejectsNonKey();
         deliveryWrongThreadIsNoop();
         targetModes();
+        hordeNoDuplicateTargets();
         usesMatchGolden();
         outersCoverEveryPatchFile();
         patchTableOverlaps();

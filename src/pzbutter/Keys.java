@@ -48,8 +48,8 @@ final class Keys {
         "cutawayInvalidateChanged", "cutawayVisitPrefilter", "cutawayRadius", "cutawayFast",
         "edgeTestFast");
 
-    /** Keys that stay off whatever the file says: zbScanCache (ZB defect, Plan 30), hordeBatch (stretched limbs, C-197). */
-    static final Set<String> KNOWN_UNSAFE = Set.of("zbScanCache", "hordeBatch");
+    /** Keys that stay off whatever the file says: zbScanCache (ZB defect, Plan 30). */
+    static final Set<String> KNOWN_UNSAFE = Set.of("zbScanCache");   // hordeBatch now runs through the horde atlas (Crowd), no longer unsafe
 
     /** Keys whose default changed in revision N: a file older than N loses its stored value once. */
     static final Map<Integer, List<String>> DEFAULT_RESETS = Map.of(
@@ -737,6 +737,39 @@ serverPathfinding SERVER SPEEDUP
 serverSqliteAsyncSave SERVER SPEEDUP
 serverUdpBuffers SERVER SPEEDUP
 vehicleZoneKey SERVER SPEEDUP
+horde TOP TOP
+hordeSched ENTITIES TRADEOFF role=option
+hordeAnim ENTITIES TRADEOFF role=option
+hordeRender RENDER TRADEOFF role=option
+hordePerf LUA TRADEOFF role=option
+hordeTune ENTITIES TRADEOFF role=option
+hordePanels LUA TRADEOFF needs=hordePerf role=option
+hordeCars ENTITIES TRADEOFF needs=hordePerf role=option
+hordeMask RENDER TRADEOFF needs=hordePerf role=option
+hordeTab UI TRADEOFF needs=hordePerf role=option
+hordeBlood RENDER TRADEOFF needs=hordePerf role=option
+hordeDolls RENDER TRADEOFF needs=hordePerf role=option
+hordeMips BOOT TRADEOFF needs=hordePerf role=option
+hordeBeasts ENTITIES TRADEOFF needs=hordePerf role=option
+hordeEarly RENDER TRADEOFF needs=hordePerf role=option
+hordeAtlas RENDER TRADEOFF needs=hordeRender role=option
+hordeNear ENTITIES TRADEOFF needs=hordeSched role=option
+hordeFar ENTITIES TRADEOFF needs=hordeSched role=option
+hordeGibs ENTITIES TRADEOFF needs=hordeSched role=option
+hordeMdl RENDER TRADEOFF needs=hordeRender role=option
+hordeHzLow ENTITIES TRADEOFF needs=hordeSched role=option
+hordeOpen TOP TRADEOFF needs=horde role=option
+hordeZState TOP TRADEOFF needs=horde role=option
+hordePose ENTITIES TRADEOFF needs=hordeSched role=option
+hordeGlide ENTITIES TRADEOFF needs=hordeSched role=option
+hordeFast ENTITIES TRADEOFF needs=hordeSched role=option
+hordeSee ENTITIES TRADEOFF needs=hordeSched role=option
+hordeTouch ENTITIES TRADEOFF needs=hordeSched role=option
+hordePush ENTITIES TRADEOFF needs=hordeSched role=option
+hordeTurn RENDER TRADEOFF needs=hordeRender role=option
+hordeThin RENDER TRADEOFF needs=hordeRender role=option
+hordeFirst RENDER TRADEOFF needs=hordeRender role=option
+hordePack RENDER TRADEOFF needs=hordeBlood role=option
 """;
     private static final Map<String, Meta> METAS = new LinkedHashMap<>();
     /** The accepted range of each NUM key that has one (defaultsRev excepted), from META. */
@@ -828,7 +861,7 @@ vehicleZoneKey SERVER SPEEDUP
         r.key("luaBoundary", FLAG, "false", CLIENT, false, "luaBoundary: diagnostic at telemetryLevel=deep. Counts every Java method called from Lua, and how often the same one is called twice in a frame, once a minute. Off by default.");
         r.key("uiTiming", FLAG, "false", CLIENT, false, "uiTiming: once a minute, the UI's time per frame and the 15 slowest windows go to the console and ui.out (diagnostic).");
         r.key("uiCensus", FLAG, "false", CLIENT, false, "uiCensus: diagnostic; with uiTiming on, also counts what each UI window reads per frame and how often it read the same values twice in a row.");
-        r.key("uiRetained", FLAG, "false", CLIENT, false, "uiRetained: a window that read nothing new since its last frame is drawn from its recorded draw list.");
+        r.key("uiRetained", FLAG, "false", CLIENT, false, "uiRetained: alias of hordePanels (the crowd engine's retained HUD panels). Set true to arm hordePanels instead of its default. Was: a window that read nothing new since its last frame is drawn from its recorded draw list.");
         r.key("uiWriteCounter", FLAG, "false", CLIENT, false, "uiWriteCounter: Lua tables count their value-changing writes (a field added to KahluaTableImpl, needs a restart); with uiRetained, a retained window's replay check skips re-reading the tables whose count has not changed. Off by default.");
         r.key("uiRetainHandles", FLAG, "false", CLIENT, false, "uiRetainHandles: with uiRetained, a retained window's recorded Java getters are called again through a MethodHandle built once per method instead of Method.invoke (same answers, same failure handling). Off by default.");
         r.key("uiQuietEpoch", FLAG, "false", CLIENT, false, "uiQuietEpoch: with uiWriteCounter and uiRetained, every value-changing write to a table a retained window read moves one global counter, and a window whose reads were all verified at the current count is not verified again until it moves. Off by default.");
@@ -949,7 +982,7 @@ vehicleZoneKey SERVER SPEEDUP
         r.key("lightingStrongBudget", NUM, "8", CLIENT, false, "lightingStrongBudget: with bakeScheduler, strong-light redraws a frame (0 = only bakeFrameBudget limits them).");
         r.key("lightingStrongFrameMs", NUM, "9", CLIENT, false, "lightingStrongFrameMs: with bakeScheduler, a frame step longer than this halves the next frame's strong-light redraws.");
         r.key("lightingGlobalDeltaPct", NUM, "2", CLIENT, false, "lightingGlobalDeltaPct: with bakeScheduler, a light change across most of the screen above this % (a flash, a fast dusk) is spread like a slow one (0 = off).");
-        r.key("bloodRebakeCoalesceMs", NUM, "250", CLIENT, false, "bloodRebakeCoalesceMs: with bakeScheduler, a texture whose only change is new blood waits this long so several splats share one redraw (0 = at once).");
+        r.key("bloodRebakeCoalesceMs", NUM, "250", CLIENT, false, "bloodRebakeCoalesceMs: alias of hordeBlood (the crowd engine's blood batching). Set explicitly to arm or disarm hordeBlood instead of its default. Was: with bakeScheduler, a texture whose only change is new blood waits this long so several splats share one redraw (0 = at once).");
         r.key("zeroFacingFix", FLAG, "false", CLIENT, false, "zeroFacingFix: a character asked to face a zero-length direction keeps its facing instead of the game stopping with \"Forward Direction cannot be zero length vector\".");
         r.key("zombieSight", FLAG, "false", CLIENT, false, "zombieSight: a zombie that stands in the open on a tile the game marks unseen, beside a tile you see, is still shown.");
         r.key("numberZombiesBlended", NUM, "0", CLIENT, false, "numberZombiesBlended: how many of the most relevant zombies get blended animations (0 = the game's 20; 1 to 64). Fewer looks stiffer and costs less.");
@@ -1315,8 +1348,8 @@ vehicleZoneKey SERVER SPEEDUP
         r.key("devEntityUpdateTime", FLAG, "false", CLIENT, false, "devEntityUpdateTime: diagnostic with entityUpdateParallel; times the game thread in the zombie fork-join and in the deferred replay, and sums the workers' step time, so the batch's cost can be compared with the work it moved (C-204). The totals are in the entityUpdateParallel status line.");
         r.key("charDrawPrep", FLAG, "false", CLIENT, false, "charDrawPrep: when the moving-object pass begins, the draw data of the on-screen 3D-model zombies (their model lights and the render records of every body, hair and clothing part) is built as one batch on the frame workers instead of one zombie at a time on the game thread; the draw takes the finished data. Needs frameThreads; a failure puts the stock build back from the next frame. Needs a restart.");
         r.key("zombieAtlasFast", FLAG, "false", CLIENT, false, "zombieAtlasFast: a zombie's render and the game's character render are one method (the character render's own body, in place), so the chain from the object loop to the sprite call has one call fewer per zombie; the same tests, writes and sprite call run in the same order. Needs a restart.");
-        r.key("hordeBatch", FLAG, "false", CLIENT, false, "hordeBatch: zombie model draws are queued during the moving-object pass and drawn at its end grouped by model, each model drawn at least 10 times in the last frame in one instanced draw with the game's own instanced character shaders (the game's debug-only zombieRenderInstanced pipeline). Draws are no longer in stock order. Needs OpenGL 4.3 (not macOS); if the instanced shaders do not compile the queue draws model by model. Needs a restart.");
-        r.key("atlasBatch", FLAG, "false", CLIENT, false, "atlasBatch: far zombies drawn as body-atlas quads that follow each other directly in the draw list share one GL tail (unbind, program 0, re-issue the cached state) instead of paying it after every quad; the quads, their state and their order are unchanged. Needs a restart.");
+        r.key("hordeBatch", FLAG, "false", CLIENT, false, "hordeBatch: alias of hordeRender (the crowd atlas draws far zombies from its impostor pages). Set true to arm hordeRender. Was: zombie model draws are queued during the moving-object pass and drawn at its end grouped by model, each model drawn at least 10 times in the last frame in one instanced draw with the game's own instanced character shaders (the game's debug-only zombieRenderInstanced pipeline). Draws are no longer in stock order. Needs OpenGL 4.3 (not macOS); if the instanced shaders do not compile the queue draws model by model. Needs a restart.");
+        r.key("atlasBatch", FLAG, "false", CLIENT, false, "atlasBatch: alias of hordeRender. Set true to arm hordeRender. Was: far zombies drawn as body-atlas quads that follow each other directly in the draw list share one GL tail (unbind, program 0, re-issue the cached state) instead of paying it after every quad; the quads, their state and their order are unchanged. Needs a restart.");
         r.key("atlasBatchFlush", FLAG, "false", CLIENT, false, "atlasBatchFlush: with atlasBatch, a far zombie whose next command is a zombie of the same body atlas also leaves its VBORenderer run queued, and one flush draws the whole run of them (one buffer upload instead of one per zombie). Anything that returns early, and the swap, flush what is queued. Off by default.");
         r.key("renderPrewarm", FLAG, "false", CLIENT, false, "renderPrewarm: once per session, on the first frame with a world, the render thread creates what the first horde frame would create lazily: the instanced character shader (with hordeBatch) and the far-zombie atlas shader (with atlasBatch), so the first zombies do not cost a hitch. Needs a restart.");
         r.key("renderPrewarmOutlines", FLAG, "false", CLIENT, false, "renderPrewarmOutlines: with renderPrewarm, the character outline pass's three screen-sized framebuffers are also created at that first frame.");
@@ -1326,7 +1359,7 @@ vehicleZoneKey SERVER SPEEDUP
         r.key("uiSlackBudget", TEXT, "room", CLIENT, false, "uiSlackBudget: room | ema. With uiSlack: room (default) gives hover redraws the plain time left before the frame cap; ema gives them the cap budget less the smoothed game step and UI overhead (uncapped: a fifth of the smoothed game step less the overhead), and none until a step was timed.");
         r.key("uiMoveReplay", FLAG, "false", CLIENT, false, "uiMoveReplay: with uiRetained, a dragged window (and, with uiRetainedChildren, each panel inside it) that learned its picture is the same wherever it sits is drawn from its record shifted by the move instead of redrawn.");
         r.key("modelLockPerInstance", FLAG, "false", CLIENT, false, "modelLockPerInstance: every 3D model instance gets its own lock object instead of the one shared string every instance used. Only the model slot update takes it, so it matters once the animator runs on frame workers; with the stock single thread nothing changes. Needs a restart.");
-        r.key("entityUpdateParallel", FLAG, "true", CLIENT, false, "entityUpdateParallel: the calm zombies of each update bucket run their update (simulation level, pre-update, frame step, update) on PZ Butter's frame workers, one zombie per task, and the game thread waits for them. Players, animals, vehicles, physics objects and dead bodies stay on the game thread. Lua events fired on a worker are replayed on the game thread in queue order. A worker that throws switches the key off for the session. Needs frameThreads of 2 or more, luaWorkerGate and a restart; the census gate passed (R-213: no unguarded worker write in S6 or the S4 walk).");
+        r.key("entityUpdateParallel", FLAG, "false", CLIENT, false, "entityUpdateParallel: alias of hordeSched (the crowd scheduler). Off by default: horde runs the zombie updates. Set true to arm hordeSched instead of its default. Was: the calm zombies of each update bucket run their update (simulation level, pre-update, frame step, update) on PZ Butter's frame workers, one zombie per task, and the game thread waits for them. Players, animals, vehicles, physics objects and dead bodies stay on the game thread. Lua events fired on a worker are replayed on the game thread in queue order. A worker that throws switches the key off for the session. Needs frameThreads of 2 or more, luaWorkerGate and a restart; the census gate passed (R-213: no unguarded worker write in S6 or the S4 walk).");
         r.key("entityUpdatePipeline", FLAG, "false", CLIENT, false, "entityUpdatePipeline: with entityUpdateParallel, all the update buckets of a frame queue their work and fly as one batch: the calm zombies run on the workers while the game thread runs the players, vehicles and other zombies, each under its own bucket's update multiplier; the join and the deferred calls follow in queue order. A frame in which a player aims or attacks runs as before. A calm zombie of an early bucket now sees the others as they were at the start of the frame. Off by default until measured.");
         r.key("entityUpdateSafeStates", FLAG, "true", CLIENT, false, "entityUpdateSafeStates: with entityUpdateParallel, only calm zombies (idle, walking toward, sitting; no target; no player within 12 squares; not ragdolled, falling, burning, grappled or fake-dead; no ballistics target) run on workers. Off: every zombie except grappled, grappling and reanimated-player ones. A path finding zombie always stays on the game thread.");
         r.key("emitterDefer", FLAG, "true", CLIENT, false, "emitterDefer: with entityUpdateParallel, the sound-emitter update of a zombie updated on a worker (parameters, position, tick) runs on the game thread after the join, in queue order, so workers do not wait on the sound engine's locks. Nothing happens without entityUpdateParallel. With this off, entityUpdateParallel stays off.");
@@ -1412,6 +1445,40 @@ vehicleZoneKey SERVER SPEEDUP
         r.key("luajitMode", MODE, "auto", CLIENT, false, "luajitMode: whether pz-luajit runs (auto and on: it runs; off: PZ Butter switches it off from the next launch through Zomboid/pz-luajit.properties, and PZ Butter's own Lua engine runs instead). Shown only while pz-luajit is installed.");
         r.key("devLuajitSide", TEXT, "", CLIENT, false, "devLuajitSide: test arms only; pzb keeps PZ Butter's Lua engine keys on while pz-luajit runs (the shadowed classes' hooks stay off).");
         r.key("bootScreen", MODE, "butter", CLIENT, false, "bootScreen: whose loading-screen progress runs while Lugli Fast Loading is also installed (butter: PZ Butter's boot screen; lugli: Lugli's). The dropdown offers butter and lugli; set bootScreen=off in pzbutter.properties to run neither. Shown only while Lugli Fast Loading is installed.");
+        // horde: the pz-horde crowd engine (adapted under its MIT licence; see src/pzbutter/horde/README.md).
+        r.key("horde", FLAG, "false", CLIENT, false, "horde: the crowd engine (adapted from pz-horde, holydrug, MIT): adaptive zombie scheduling, shared bone work, an impostor atlas for far zombies and per-frame savings. Off until its in-game check has run on Build 42.23; true switches all its parts on (each has its own key below). false: every horde part acts as in the unmodded game.");
+        r.key("hordeSched", FLAG, "true", CLIENT, false, "hordeSched: with horde, the adaptive crowd scheduler: per-zombie update periods, ranks and budgets, and the fast separate and sight paths. Replaces entityUpdateParallel, entityUpdatePipeline, schedulerClassifyParallel and playerLosParallel; set one of those explicitly to arm or disarm this module instead.");
+        r.key("hordeOpen", FLAG, "true", CLIENT, false, "hordeOpen: with horde, opens the game members the horde code touches (access widening at the first class definition). Off only when the widening did not install.");
+        r.key("hordeZState", FLAG, "true", CLIENT, false, "hordeZState: with horde, adds the per-zombie state slot (IsoZombie.horde$) the scheduler and atlas write to. Off when the class shape did not match.");
+        r.key("hordeAnim", FLAG, "true", CLIENT, false, "hordeAnim: with horde, the shared bone work: one pose pass per animation with the pose cache, clips, slow-motion and skip paths. Replaces animBonesParallel, animBatchAsync, zombieAnimDistantSkip, zombieBoneSkipOffscreen, lazyPose and skinTransformsPrecompute; set one of those explicitly to arm or disarm this module instead.");
+        r.key("hordeRender", FLAG, "true", CLIENT, false, "hordeRender: with horde, zombies on screen draw from a premultiplied impostor atlas instead of their full models when the atlas can keep up, depth-sorted, with shadow and flicker safeguards. Replaces hordeBatch, atlasBatch and atlasBatchFlush.");
+        r.key("hordePerf", FLAG, "true", CLIENT, false, "hordePerf: with horde, the per-frame savings: retained HUD panels, vehicle animation skip, the weather mask, UI frame throttling, blood splat batching, mannequin and mipmap handling.");
+        r.key("hordeTune", FLAG, "true", CLIENT, false, "hordeTune: with horde, the scheduler's tuning: the update budget levels and the negative-feedback periods.");
+        r.key("hordePanels", FLAG, "true", CLIENT, false, "hordePanels: with hordePerf, HUD panels that drew nothing new since their last frame are drawn from their recorded draw list. Replaces uiRetained.");
+        r.key("hordeCars", FLAG, "true", CLIENT, false, "hordeCars: with hordePerf, idle vehicles skip their animation-player update.");
+        r.key("hordeMask", FLAG, "true", CLIENT, false, "hordeMask: with hordePerf, the weather fx mask draws only when its frame changed.");
+        r.key("hordeTab", FLAG, "true", CLIENT, false, "hordeTab: with hordePerf, the game's own UI frame throttle runs with the crowd engine's budget.");
+        r.key("hordeBlood", FLAG, "true", CLIENT, false, "hordeBlood: with hordePerf, blood splats dirty their chunk texture once per frame and render from the game's own path after one redraw. Replaces bloodRebakeCoalesceMs.");
+        r.key("hordeDolls", FLAG, "true", CLIENT, false, "hordeDolls: with hordePerf, mannequin (clothing doll) model data is set once per draw.");
+        r.key("hordeMips", FLAG, "true", CLIENT, false, "hordeMips: with hordePerf, texture loads ask for their mipmaps once, at the level the atlas keeps.");
+        r.key("hordeBeasts", FLAG, "true", CLIENT, false, "hordeBeasts: with hordePerf, animals reuse the zombie atlas pages.");
+        r.key("hordeEarly", FLAG, "true", CLIENT, false, "hordeEarly: with hordePerf, texture pages are requested before their first draw needs them.");
+        r.key("hordeAtlas", FLAG, "true", CLIENT, false, "hordeAtlas: with hordeRender, the impostor atlas is on; false draws every zombie as its model.");
+        r.key("hordeNear", FLAG, "false", CLIENT, false, "hordeNear: RAW: with hordeSched, the nearest zombies keep the game's own detail path. pz-horde ships this off; turning it on trades fidelity for speed.");
+        r.key("hordeFar", FLAG, "false", CLIENT, false, "hordeFar: RAW: with hordeSched, far zombies take the lowest detail path. pz-horde ships this off.");
+        r.key("hordeGibs", FLAG, "false", CLIENT, false, "hordeGibs: RAW: with hordeSched, gib (physics-object) postupdate is skipped for far zombies. pz-horde ships this off.");
+        r.key("hordeMdl", FLAG, "false", CLIENT, false, "hordeMdl: RAW: with hordeRender, impostors draw with no model pass at all, even close up. pz-horde ships this off.");
+        r.key("hordeHzLow", FLAG, "false", CLIENT, false, "hordeHzLow: RAW: with hordeSched, the pose rate of the farthest visible tier drops to its floor. pz-horde ships this off.");
+        r.key("hordePose", FLAG, "true", CLIENT, false, "hordePose: with hordeSched, visible zombies get new poses at their tier's rate (15/10/5 per second); off, every pose runs in its zombie's update.");
+        r.key("hordeGlide", FLAG, "true", CLIENT, false, "hordeGlide: with hordeSched, a zombie's step accumulated over its update period glides to its place instead of jumping.");
+        r.key("hordeFast", FLAG, "true", CLIENT, false, "hordeFast: with horde, the game's per-call questions (state-machine component, remote/local, vehicle between) answer from the scheduler's cache instead of a map lookup.");
+        r.key("hordeSee", FLAG, "true", CLIENT, false, "hordeSee: with hordeSched, a square's could-see/can-see answer is kept until the lighting or the square changes.");
+        r.key("hordeTouch", FLAG, "true", CLIENT, false, "hordeTouch: with hordeSched, zombie touches with players, animals and pushable items are checked against a per-frame list instead of every object.");
+        r.key("hordePush", FLAG, "true", CLIENT, false, "hordePush: with hordeSched, pushes between zombies run by elapsed time, not per frame, so the crowd spreads at the same pace at any frame rate.");
+        r.key("hordeTurn", FLAG, "true", CLIENT, false, "hordeTurn: with hordeRender, an impostor's picture is re-baked at once when its model has turned too far; off, the turn arrives with the next scheduled bake.");
+        r.key("hordeThin", FLAG, "true", CLIENT, false, "hordeThin: with hordeRender, a model's lights are recomputed once per half second while its picture stays the same.");
+        r.key("hordeFirst", FLAG, "true", CLIENT, false, "hordeFirst: with hordeRender, zombies with no picture yet are ordered by distance, nearest first.");
+        r.key("hordePack", FLAG, "true", CLIENT, false, "hordePack: with hordeBlood, a chunk redraw's blood splats after the first are drawn in one batch in the same shader state.");
         r.reserved("serverPathfinding", SERVER);
         r.reserved("serverSqliteAsyncSave", SERVER);
         r.reserved("serverUdpBuffers", SERVER);
@@ -1489,6 +1556,7 @@ vehicleZoneKey SERVER SPEEDUP
      */
     static String pageRows() {
         StringBuilder b = new StringBuilder("flag\tenabled\tTOP\n");
+        b.append("flag\thorde\tTOP\n");   // the crowd engine's one options-page switch; its sub-keys stay in the properties file
         for (Group g : Group.values()) {
             String sw = Overrides.groupSwitch(g);
             if (sw == null) continue;
@@ -1496,6 +1564,7 @@ vehicleZoneKey SERVER SPEEDUP
             b.append("flag\t").append(sw).append('\t').append(g).append('\n');
             for (Key k : visibleIn(g))
                 if (k.name().equals("bootScreen") && !LugliCoord.flInstalled() || k.name().equals("luajitMode") && !LuajitCoord.present()) continue;
+                else if (k.name().startsWith("horde") && !k.name().equals("horde")) continue;   // horde sub-keys: properties only
                 else if (k.kind() == Kind.TRADEOFF && k.type() != Type.TEXT)
                     b.append(k.type().name().toLowerCase(java.util.Locale.ROOT)).append('\t').append(k.name()).append('\t').append(g).append('\n');
         }

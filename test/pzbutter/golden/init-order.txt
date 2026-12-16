@@ -1,4 +1,9 @@
 ModCompat
+HordeCore
+HordeSched
+HordeAnim
+HordeRender
+HordePerf
 ModCallSites
 ModCompat.reportPatchTable
 FrameClock

@@ -1,7 +1,7 @@
 package pzbutter;
 
 /** Plan 24 Stage C: body rewrites by FastTransform and the helpers they call. */
-final class FastTest {
+public final class FastTest {
     private FastTest() {}
 
     static void run() throws Exception {
@@ -291,7 +291,7 @@ final class FastTest {
             })));
     }
 
-    static byte[] bytes(String res) {
+    public static byte[] bytes(String res) {
         try (var in = ClassLoader.getSystemResourceAsStream(res)) { return in.readAllBytes(); }
         catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
     }

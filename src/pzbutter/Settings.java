@@ -5,6 +5,7 @@ import java.io.FileWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
 import java.util.Properties;
 
@@ -334,6 +335,34 @@ public final class Settings {
         Object c = memo.get(key);
         if (!(c instanceof Boolean)) memo.put(key, c = bool(raw(key), ON_BY_DEFAULT.contains(key)));
         return (Boolean) c;
+    }
+
+    /** Old pz-butter keys that a horde module replaces; an explicitly set one governs its module (hordeArmed). */
+    private static final java.util.Map<String, java.util.List<String>> HORDE_ALIASES = java.util.Map.of(
+        "hordeSched", java.util.List.of("entityUpdateParallel", "entityUpdatePipeline", "schedulerClassifyParallel", "playerLosParallel"),
+        "hordeAnim", java.util.List.of("animBonesParallel", "animBatchAsync", "zombieAnimDistantSkip", "zombieBoneSkipOffscreen", "lazyPose", "skinTransformsPrecompute"),
+        "hordeRender", java.util.List.of("atlasBatch", "atlasBatchFlush", "hordeBatch"),
+        "hordePanels", java.util.List.of("uiRetained", "uiRetainHandles"),
+        "hordeBlood", java.util.List.of("bloodRebakeCoalesceMs"));
+
+    /** A horde module's gate: the master switch, then the module key — unless the player set that key's old pz-butter key explicitly, which then governs (an explicit horde key always wins). */
+    public static boolean hordeArmed(String module) {
+        if (!flag("horde")) return false;
+        if (explicit(module)) return flag(module);
+        List<String> aliases = HORDE_ALIASES.get(module);
+        if (aliases != null)
+            for (String a : aliases) {
+                String v = raw(a);
+                if (v != null && explicit(a)) return bool(v, true);
+            }
+        return flag(module);
+    }
+
+    /** The player's file names the key: its own line or a token of the overrides line (resolved defaults do not count). */
+    static boolean explicit(String key) {
+        if (Training.overlay(key) != null) return true;
+        if (props.getProperty(key) != null) return true;
+        return Overrides.parse(props.getProperty("overrides")).containsKey(key);
     }
 
     /** A token of the overrides line that no registry key owns (an add-on item such as vpp.bake): "true" for +id, "false" for -id, else null. */

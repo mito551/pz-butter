@@ -319,11 +319,22 @@ public final class LuaPatches {
     @Uses({"luaBudget", "luaTiming", "luaAdvise"})
     @On(Threads.Kind.MAIN)
     public static class Trigger {
-        @Patch.OnEnter
-        public static void enter(@Patch.This Object event) { onTriggerEnter(event); }
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.This Object event, @Patch.Argument(0) Object env, @Patch.Argument(1) Object caller,
+                                    @Patch.Argument(2) Object args, @Patch.Local("r") Boolean r) {
+            onTriggerEnter(event);
+            // the horde event filters (pz-horde Events): one hook, both behaviors (Ruling T7); the shim gates and catches,
+            // so the inlined advice touches only public members
+            Boolean done = pzbutter.horde.Events.stock(event, env, caller, args);
+            if (done != null) { r = done; return true; }
+            return false;   // the stock body runs, the budget's timing keeps counting
+        }
 
         @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
-        public static void exit() { onTriggerExit(); }
+        public static void exit(@Patch.Return(readOnly = false) boolean ret, @Patch.Local("r") Boolean r) {
+            if (r != null) ret = r.booleanValue();
+            onTriggerExit();
+        }
     }
 
     // ---- luaWorkerGate: the Lua token (Task 3) ----

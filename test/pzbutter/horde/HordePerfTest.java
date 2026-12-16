@@ -1,0 +1,109 @@
+package pzbutter.horde;
+
+import java.lang.classfile.ClassFile;
+import java.lang.classfile.CodeElement;
+import java.lang.classfile.instruction.InvokeInstruction;
+import java.lang.constant.ClassDesc;
+import java.lang.constant.ConstantDescs;
+import java.lang.constant.MethodTypeDesc;
+
+/** horde perf: the fingerprint table, the epoch bump, Pack's float modulo, the KahluaTableImpl rawget patch's shape, the guard trip. */
+public final class HordePerfTest {
+    public static void run() throws Exception {
+        try { runAll(); } catch (Exception e) { throw e; } catch (Throwable t) { throw new AssertionError(t); }
+    }
+
+    static void runAll() throws Throwable {
+        knownKinds();
+        epochBump();
+        packMod();
+        tabPatchShape();
+        guardTrips();
+        swapsResolve();
+    }
+
+    /** The fingerprint -> filter-name table, spot checks. */
+    private static void knownKinds() {
+        assert Known.kind("cb97a75650945c6f").equals("CombatText");
+        assert Known.kind("d066de72ddc3276f").equals("TchernoLib");
+        assert Known.kind("aa3608ba21560171").equals("PZMCollide") && Known.kind("b44a750d595882db").equals("PZMCollide");
+        assert Known.kind("no-such-fingerprint").isEmpty();
+        assert Known.BOSS_ID.length() == 15 : "Long.toHexString drops the leading zero of the 16-digit fingerprint";
+    }
+
+    /** A changed horde gate bumps HordeCore.epoch; an unchanged run does not. */
+    private static void epochBump() throws Exception {
+        pzbutter.Settings.load(pzbutter.SelfTest.write("enabled=true\ndefaultsRev=2\n"));
+        Sched.gates();
+        int e = HordeCore.epoch;
+        Sched.gates();
+        assert HordeCore.epoch == e : "an unchanged gate run does not bump";
+        pzbutter.Settings.load(pzbutter.SelfTest.write("enabled=true\ndefaultsRev=2\nhordeNear=true\n"));
+        Sched.gates();
+        assert HordeCore.epoch == e + 1 : "a changed gate bumps the epoch";
+        pzbutter.Settings.load(pzbutter.SelfTest.write("enabled=true\ndefaultsRev=2\n"));
+        Sched.gates();
+    }
+
+    /** mod(): the float x%1000 to the bit. */
+    private static void packMod() {
+        assert Pack.mod(1234.5f) == 234.5f : "positive, got " + Pack.mod(1234.5f);
+        assert Pack.mod(-234.5f) == -234.5f : "negative keeps the sign, as Java's %: got " + Pack.mod(-234.5f);
+        java.util.Random r = new java.util.Random(7);
+        for (int i = 0; i < 20000; i++) { float x = (r.nextFloat() - 0.5f) * 40000f; assert Pack.mod(x) == x % 1000f : "bit-equal to x % 1000f at " + x; }
+        assert Pack.mod(999.999f) == 999.999f;
+        assert Pack.mod(0f) == 0f;
+    }
+
+    /** The rawget(Object)Object prologue on a synthetic KahluaTableImpl answers Tab.get first. */
+    private static void tabPatchShape() throws Throwable {
+        ClassDesc impl = ClassDesc.of("se.krka.kahlua.j2se.KahluaTableImpl");
+        byte[] synth = ClassFile.of().build(impl, cb -> cb.withMethod("rawget",
+            MethodTypeDesc.of(ConstantDescs.CD_Object, ConstantDescs.CD_Object),
+            ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC,
+            mb -> mb.withCode(c -> { c.aconst_null().areturn(); })));
+        byte[] out = Tab.patch(synth, null);
+        assert out != null : "the synthetic table takes the patch";
+        boolean swapped = false;
+        for (var m : ClassFile.of().parse(out).methods())
+            if (m.methodName().equalsString("rawget") && m.code().isPresent())
+                for (CodeElement e : m.code().get())
+                    if (e instanceof InvokeInstruction i && i.owner().asInternalName().equals("pzbutter/horde/Tab")
+                        && i.name().stringValue().equals("get") && i.opcode() == java.lang.classfile.Opcode.INVOKESTATIC) swapped = true;
+        assert swapped : "the rawget body starts with Tab.get";
+        assert Tab.patch(pzbutter.FastTest.bytes("zombie/GameWindow.class"), null) == null : "another class";
+        assert Tab.patch(pzbutter.FastTest.bytes("se/krka/kahlua/j2se/KahluaTableImpl.class"), null) != null
+            : "the installed game's KahluaTableImpl has the expected rawget";
+    }
+
+    private static void guardTrips() {
+        Events.guard.arm();
+        for (int i = 0; i < 5; i++) Events.guard.fail(new RuntimeException(i + " boom"));
+        assert !Events.guard.on : "five failures switch the perf module off";
+    }
+
+    /** Every call a swap produces must name a method that exists on its target (a NoSuchMethodError in the render path otherwise):
+     *  UIManager.render also calls FadeInfo.render and ObjectTooltip.render, which Panels.element(UIElementInterface) cannot take. */
+    private static void swapsResolve() throws Throwable {
+        for (HordePerfRewrites.Swap s : HordePerfRewrites.SWAPS) {
+            byte[] cf;
+            try (java.io.InputStream in = ClassLoader.getSystemResourceAsStream(s.cls() + ".class")) {
+                if (in == null) continue; // game jar not on this classpath
+                cf = in.readAllBytes();
+            }
+            byte[] out = HordePerfRewrites.swap(cf, ClassLoader.getSystemClassLoader(), s);
+            assert out != null : "swap finds a call in " + s.cls() + "." + s.method();
+            java.util.Set<String> have = new java.util.HashSet<>();
+            for (java.lang.reflect.Method m : Class.forName(s.target()).getDeclaredMethods())
+                if (m.getName().equals(s.targetName()) && java.lang.reflect.Modifier.isStatic(m.getModifiers()))
+                    have.add(java.lang.invoke.MethodType.methodType(m.getReturnType(), m.getParameterTypes()).descriptorString());
+            int[] n = {0};
+            for (var me : ClassFile.of().parse(out).methods())
+                me.code().ifPresent(c -> { for (var e : c) if (e instanceof InvokeInstruction i && i.owner().asInternalName().equals(s.target().replace('.', '/')) && i.name().equalsString(s.targetName())) {
+                    n[0]++;
+                    assert have.contains(i.type().stringValue()) : s.cls() + "." + s.method() + " calls " + s.target() + "." + s.targetName() + i.type().stringValue() + ", target has " + have;
+                } });
+            assert n[0] > 0;
+        }
+    }
+}

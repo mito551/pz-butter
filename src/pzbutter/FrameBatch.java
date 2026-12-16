@@ -18,7 +18,7 @@ import java.util.function.IntConsumer;
  * <li>{@link #width}: 1 without a pool. {@link #stopForTest}: stops and joins the threads, no pool afterwards.</li>
  * </ul>
  */
-final class FrameBatch {
+public final class FrameBatch {
     private FrameBatch() {}
 
     /** On while the pool exists. */
@@ -221,7 +221,7 @@ final class FrameBatch {
 
     static int width() { Thread[] p = pool; return p == null ? 1 : p.length + 1; }
 
-    static void run(int n, IntConsumer task) {
+    public static void run(int n, IntConsumer task) {
         Thread[] p = pool;
         if (n < 2 || p == null || !busy.compareAndSet(false, true)) { inline(n, task); return; }
         Throwable first;

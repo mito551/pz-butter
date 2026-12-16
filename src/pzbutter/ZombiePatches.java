@@ -136,11 +136,16 @@ public final class ZombiePatches {
     @Uses({"characters", "entity", "entityTiming"})
     @On(Threads.Kind.MAIN)
     public static class SceneCull {
-        @Patch.OnEnter
-        public static void enter() { ZombiePatches.onCullEnter(); }
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.This Object self, @Patch.Local("h") boolean h) {
+            h = pzbutter.horde.HordeHooks.cull(self);   // the horde scheduler's cull replaces the game's (one patch per method)
+            if (h) return true;
+            ZombiePatches.onCullEnter();
+            return false;
+        }
 
         @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
-        public static void exit() { ZombiePatches.onCullExit(); }
+        public static void exit(@Patch.Local("h") boolean h) { if (!h) ZombiePatches.onCullExit(); }
     }
 
     /** The only overload; IsoMovingObject.setSceneCulled is a different class and is not hooked. */
@@ -227,10 +232,18 @@ public final class ZombiePatches {
     @Uses({"entity"})
     @On(Threads.Kind.MAIN)
     public static class SimLevel {
+        /** The horde scheduler's level first (ZombieBuddy takes one patch per method); a null answer leaves the game's. */
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.This Object s, @Patch.Argument(0) Object obj, @Patch.Argument(1) float fps, @Patch.Local("hr") Object hr) {
+            hr = pzbutter.horde.HordeHooks.level(s, obj, fps);
+            return hr != null;
+        }
+
         @Patch.OnExit
         public static void exit(@Patch.This Object s, @Patch.Argument(0) Object obj,
-                                @Patch.Return(readOnly = false) zombie.UpdateSchedulerSimulationLevel ret) {
-            ret = ZombiePatches.onSimLevel(s, obj, ret);
+                                @Patch.Return(readOnly = false) zombie.UpdateSchedulerSimulationLevel ret, @Patch.Local("hr") Object hr) {
+            if (hr != null) ret = (zombie.UpdateSchedulerSimulationLevel) hr;
+            else ret = ZombiePatches.onSimLevel(s, obj, ret);
         }
     }
 
@@ -278,11 +291,16 @@ public final class ZombiePatches {
     @Uses({"visibility", "entityTiming", "devLosCheck"})
     @On(Threads.Kind.MAIN)
     public static class UpdateLos {
-        @Patch.OnEnter
-        public static void enter(@Patch.This Object self) { ZombiePatches.onLosEnter(self); PlayerLos.prepare(self); }
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.This Object self, @Patch.Local("h") boolean h) {
+            h = pzbutter.horde.HordeHooks.los(self);   // the horde scheduler's sight pass replaces the game's (one patch per method)
+            if (h) return true;
+            ZombiePatches.onLosEnter(self); PlayerLos.prepare(self);
+            return false;
+        }
 
         @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
-        public static void exit() { PlayerLos.finish(); ZombiePatches.onLosExit(); }
+        public static void exit(@Patch.Local("h") boolean h) { if (h) return; PlayerLos.finish(); ZombiePatches.onLosExit(); }
     }
 
     // ---- zombieCullSortFast: the 3D-model sort ----
@@ -426,7 +444,7 @@ public final class ZombiePatches {
     public static class SchedStart {
         /** True when schedulerClassifyParallel did the frame's start (the stock body is skipped; the timing still brackets it). */
         @Patch.OnEnter(skipOn = true)
-        public static boolean enter(@Patch.This Object self) { ZombiePatches.onSchedEnter(EntityTiming.CLASSIFY); return PipeBatch.onStartFrame(self); }
+        public static boolean enter(@Patch.This Object self) { pzbutter.horde.HordeHooks.startFrame(self); ZombiePatches.onSchedEnter(EntityTiming.CLASSIFY); return PipeBatch.onStartFrame(self); }
 
         @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
         public static void exit() { ZombiePatches.onSchedExit(EntityTiming.CLASSIFY); }
@@ -554,11 +572,16 @@ public final class ZombiePatches {
     @Uses({"characters"})
     @On(Threads.Kind.MAIN)
     public static class AnimStandard {
-        @Patch.OnEnter
-        public static void enter(@Patch.This Object self) { ZombiePatches.onAnimEnter(self, FrameClock.frameNo); }
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.This Object self, @Patch.Argument(0) float dt, @Patch.Local("h") boolean h) {
+            h = pzbutter.horde.HordeHooks.standard(self, dt);   // the horde's flat bone pass replaces the game's (one patch per method)
+            if (h) return true;
+            ZombiePatches.onAnimEnter(self, FrameClock.frameNo);
+            return false;
+        }
 
         @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
-        public static void exit(@Patch.This Object self) { ZombiePatches.onAnimExit(self); }
+        public static void exit(@Patch.This Object self, @Patch.Local("h") boolean h) { if (!h) ZombiePatches.onAnimExit(self); }
     }
 
     /**
@@ -574,7 +597,7 @@ public final class ZombiePatches {
 
     @Patch(className = "zombie.core.skinnedmodel.animation.AnimationPlayer", methodName = "updateMultiTrackBoneTransforms")
     @Uses({"characters"})
-    public static class AnimMultiTrackBones { @Patch.OnEnter(skipOn = true) public static boolean enter(@Patch.This Object self) { return ZombiePatches.onMultiTrackBones(self); } }
+    public static class AnimMultiTrackBones { @Patch.OnEnter(skipOn = true) public static boolean enter(@Patch.This Object self) { pzbutter.horde.HordeHooks.game(self); return ZombiePatches.onMultiTrackBones(self); } }
 
     @Patch(className = "zombie.core.skinnedmodel.animation.AnimationPlayer", methodName = "updateTwistBone")
     @Uses({"characters"})
@@ -716,6 +739,8 @@ public final class ZombiePatches {
     public static class HotSimLevel {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self, @Patch.Local("r") Object r) {
+            r = pzbutter.horde.HordeHooks.minSimLevel(self);   // the horde fast table first (one patch per method)
+            if (r != null) return true;
             if (!hotLoopsGuard.on) return false;
             try {
                 r = simLevel(self);
@@ -745,14 +770,17 @@ public final class ZombiePatches {
     @Uses({"lookups"})
     public static class IsLocal {
         @Patch.OnEnter(skipOn = true)
-        public static boolean enter(@Patch.Local("v") boolean v) {
+        public static boolean enter(@Patch.This Object self, @Patch.Local("v") boolean v, @Patch.Local("hv") Boolean hv) {
+            hv = pzbutter.horde.HordeHooks.local(self);   // the horde fast table first (one patch per method)
+            if (hv != null) return true;
             v = onIsLocal();
             return v;
         }
 
         @Patch.OnExit
-        public static void exit(@Patch.Return(readOnly = false) boolean ret, @Patch.Local("v") boolean v) {
-            if (v) ret = true;
+        public static void exit(@Patch.Return(readOnly = false) boolean ret, @Patch.Local("v") boolean v, @Patch.Local("hv") Boolean hv) {
+            if (hv != null) ret = hv.booleanValue();
+            else if (v) ret = true;
         }
     }
 

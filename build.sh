@@ -23,8 +23,12 @@ CP="$PZ_GAME/projectzomboid.jar:$ZB_JAR${PZ_EXTRA_CP:+:$PZ_EXTRA_CP}"   # PZ_EXT
 if grep -rn '"\[PZButter\]' "$HERE/src" --include='*.java' | grep -v '/Log.java:'; then echo "use Log" >&2; exit 1; fi
 if grep -rn '"Zomboid/' "$HERE/src" --include='*.java' | grep -v '/Dirs.java:'; then echo "use Dirs" >&2; exit 1; fi
 rm -rf "$B/classes" "$B/test-classes" "$B/mod"
+# pz-horde port: the horde code compiles against a widened stub jar (every member public, tools/HordeStub.java)
+# and touches those members at runtime through HordeOpen, which FastTransform applies at first class definition.
+"$JDK/bin/java" "$HERE/tools/HordeStub.java" stub "$PZ_GAME/projectzomboid.jar" "$B/pz-open.jar"
 mapfile -t SRC < <(find "$HERE/src" -name '*.java')
-"$JDK/bin/javac" --release 25 -cp "$CP" -d "$B/classes" "${SRC[@]}"
+"$JDK/bin/javac" --release 25 -cp "$B/pz-open.jar:$ZB_JAR" -d "$B/classes" "${SRC[@]}"
+"$JDK/bin/java" "$HERE/tools/HordeStub.java" open "$PZ_GAME/projectzomboid.jar" "$B/classes" "$B/classes/pzbutter/horde-open.txt"
 WOVEN=("$B/classes")
 mkdir -p "$B/classes/pzbutter"
 cp "$HERE"/src/pzbutter/workers-*.txt "$B/classes/pzbutter/"

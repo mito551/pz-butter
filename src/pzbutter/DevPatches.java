@@ -414,8 +414,12 @@ public final class DevPatches {
     @me.zed_0xff.zombie_buddy.Patch(className = "zombie.iso.fboRenderChunk.FBORenderCell", methodName = "renderMovingObjects")
     @Uses({"devRunCount"})
     public static class LayerMoving {
-        @me.zed_0xff.zombie_buddy.Patch.OnEnter
-        public static void enter(@me.zed_0xff.zombie_buddy.Patch.Local("l") int l) { l = DevPatches.layerIn(7); }
+        /** The horde crowd's pass first (one patch per method): its answer skips the game's; the layer counter brackets either. */
+        @me.zed_0xff.zombie_buddy.Patch.OnEnter(skipOn = true)
+        public static boolean enter(@me.zed_0xff.zombie_buddy.Patch.This Object self, @me.zed_0xff.zombie_buddy.Patch.Local("l") int l) {
+            l = DevPatches.layerIn(7);
+            return pzbutter.horde.HordeHooks.renderMoving(self);
+        }
 
         @me.zed_0xff.zombie_buddy.Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
         public static void exit(@me.zed_0xff.zombie_buddy.Patch.Local("l") int l) { DevPatches.layerOut(l); }

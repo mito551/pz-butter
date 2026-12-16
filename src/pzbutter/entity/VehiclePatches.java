@@ -89,14 +89,17 @@ public final class VehiclePatches {
     @Patch(className = "zombie.vehicles.BaseVehicle", methodName = "updateAnimationPlayer")
     @Uses({"entity"})
     public static class UpdateAnimationPlayer {
-        @Patch.OnEnter
-        public static void enter(Object player, Object part) {
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.This Object self, @Patch.Argument(0) Object player, @Patch.Argument(1) Object part, @Patch.Local("h") boolean h) {
+            h = pzbutter.horde.HordeHooks.carsUpdate(self, player, part);   // the horde skips a standing part's bones (one patch per method)
+            if (h) return true;
             VehiclePatches.onAnimPartEnter(player, part);
+            return false;
         }
 
         @Patch.OnExit(onThrowable = Throwable.class)
-        public static void exit() {
-            VehiclePatches.onAnimPartExit();
+        public static void exit(@Patch.Local("h") boolean h) {
+            if (!h) VehiclePatches.onAnimPartExit();
         }
     }
 

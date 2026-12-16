@@ -43,6 +43,7 @@ local TEXT = {
 	errorBoxOff = { "Hide the red error counter", "Hides the red on-screen error counter. Errors are still written to the log." },
 	frameClockSmooth = { "Smooth game clock steps", "Each frame's simulated time is a whole number of frame periods, and the remainder carries over. Changes simulation timing slightly." },
 	frameFeatures = { "Frame delivery and pacing: on", "Untick to run every frame delivery and pacing setting as in the unmodded game." },
+	horde = { "Crowd engine (horde)", "The crowd engine adapted from pz-horde (MIT, holydrug): adaptive zombie scheduling, shared bone work, an impostor atlas for far zombies and per-frame savings. Its modules and options are in Zomboid/PZButter.properties." },
 	gcForced = { "Force memory cleanups", "Asks for a full memory cleanup at the main menu, after loading and when memory is tight. Each one can freeze the game briefly." },
 	gridStackInterval = { "Front building check interval", "The scan for buildings in front of you runs every this many frames while you stay put (0 = stock; 8), so a hide may show a few frames late." },
 	hostJvmArgs = { "Hosted game: extra Java options file", "Gives a hosted server an optional jvm.args file of extra Java settings: at most 4 KB, plain ASCII, at most 16 lines. It is applied after the game's own memory settings (-Xms and -Xmx)." },

@@ -24,7 +24,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /** Plan 24 Stage C + C-246: single premain bytecode-rewrite driver for every entry in {@link Rewrites#ALL}. */
-final class FastTransform implements ClassFileTransformer {
+public final class FastTransform implements ClassFileTransformer {
     /** Seam over {@link Instrumentation} so premain registration and retransform logic can be tested in-process. */
     interface Registrar {
         void addTransformer(ClassFileTransformer t, boolean canRetransform);
@@ -176,7 +176,7 @@ final class FastTransform implements ClassFileTransformer {
     }
 
     /** The first verifier error of a rewritten class, or null when it verifies (a bad local slot would otherwise show as a VerifyError when the class links, and the game would not boot). */
-    static String verifyError(byte[] cf, ClassLoader l) {
+    public static String verifyError(byte[] cf, ClassLoader l) {
         String key = verifyKey(cf);
         if (key != null) {
             String cached = VERIFY_CACHE.get(key);

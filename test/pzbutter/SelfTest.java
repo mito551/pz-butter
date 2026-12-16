@@ -218,6 +218,12 @@ public final class SelfTest {
         ZbScanTest.run();
         ZbsKeysTest.run();
         KeysMetaTest.run();
+        HordeKeysTest.run();
+        pzbutter.horde.HordeCoreTest.run();
+        pzbutter.horde.HordeSchedTest.run();
+        pzbutter.horde.HordeAnimTest.run();
+        pzbutter.horde.HordeRenderTest.run();
+        pzbutter.horde.HordePerfTest.run();
         RewritesEnabledTest.run();
         OverridesTest.run();
         ResolveTest.run();
@@ -314,7 +320,7 @@ public final class SelfTest {
         return k != null && k.dflt().equals(kv.substring(e + 1));
     }
 
-    static File write(String text) {
+    public static File write(String text) {
         File f = tmp("s" + System.nanoTime() + ".properties");
         try (FileWriter w = new FileWriter(f)) { w.write(text); }
         catch (IOException e) { throw new RuntimeException(e); }
