@@ -1,6 +1,6 @@
--- CD-12: the corpse-repair square handler routes through PZButterSquares' shared
--- static-movers bit (MASK_STATIC_MOVERS = 32) when the core knows it; with the old
--- core (bits 1/2/4 only), no PZButterSquares, or no handler, nothing changes.
+-- CD-12: the corpse-repair LoadGridsquare handler is removed once the Java per-chunk scan has run
+-- (cdCorpseScanRan), stays registered without it, and nothing happens without Companion Dogs.
+-- (Rewritten 2026-12-17: the old test covered the PZButterSquares static-movers routing CD-12 replaced.)
 dofile("test/lua/stubs.lua")
 local PATCH = "mod/PZButter_CompanionDogs/42/media/lua/server/PZB_CD_CorpseSquares.lua"
 function require() end
@@ -8,73 +8,39 @@ function require() end
 local function clear()
     local cbs = Events.LoadGridsquare.callbacks
     for i = #cbs, 1, -1 do cbs[i] = nil end
-    return cbs
+    local gs = Events.OnGameStart.callbacks
+    for i = #gs, 1, -1 do gs[i] = nil end
 end
-
-local function hasOffLine()
-    for _, line in ipairs(Stubs.prints) do
-        if line:find("corpse repair routing off", 1, true) then return true end
-    end
+local function printed(text)
+    for _, line in ipairs(Stubs.prints) do if line:find(text, 1, true) then return true end end
     return false
 end
+local function start() for _, cb in ipairs(Events.OnGameStart.callbacks) do cb() end end
 
--- (1) no PZButterSquares at all -> the handler stays registered
+-- (1) no Companion Dogs: nothing registered, one line says why
+clear()
+CompanionDogs = nil
+dofile(PATCH)
+assert(printed("corpse scan off (CompanionDogs not loaded)"), "staying off is logged")
+assert(#Events.OnGameStart.callbacks == 0, "no Companion Dogs: no start handler")
+
+-- (2) the Java scan did not run: the Lua handler stays
+clear()
 local handler = function() end
 CompanionDogs = { repairRagdollCorpses = handler }
 Events.LoadGridsquare.Add(handler)
+cdCorpseScanRan = function() return false end
 dofile(PATCH)
-assert(Stubs.count("LoadGridsquare", handler) == 1, "no PZButterSquares: nothing changes")
-assert(hasOffLine(), "staying off is logged")
+start()
+assert(Stubs.count("LoadGridsquare", handler) == 1, "scan did not run: handler stays")
+assert(printed("corpse scan off (Java scan did not run)"), "fallback is logged")
 
--- (2) the old core (no static-movers bit) -> the handler stays registered
-local recorded = {}
-local function freshCore(withBit)
-    local S = {
-        MASK_DOOR = 1, MASK_WINDOW = 2, MASK_VEHICLE = 4,
-        handlers = {},
-        add = function(mask, fn) recorded[#recorded + 1] = { mask = mask, fn = fn } end,
-    }
-    if withBit then S.MASK_STATIC_MOVERS = 32 end
-    return S
-end
+-- (3) the Java scan ran: the Lua handler goes
 clear()
-CompanionDogs = { repairRagdollCorpses = handler }
 Events.LoadGridsquare.Add(handler)
-recorded = {}
-PZButterSquares = freshCore(false)
+cdCorpseScanRan = function() return true end
 dofile(PATCH)
-assert(Stubs.count("LoadGridsquare", handler) == 1 and #recorded == 0,
-    "old core: the handler stays on Events.LoadGridsquare")
-
--- (3) routing is off (82ffaa8a: PZButterSquares routing measured +1.6 ms/s): even a core that knows bit 32 leaves the
--- handler on Events.LoadGridsquare and registers nothing
-clear()
-CompanionDogs = { repairRagdollCorpses = handler }
-Events.LoadGridsquare.Add(handler)
-recorded = {}
-PZButterSquares = freshCore(true)
-dofile(PATCH)
-assert(Stubs.count("LoadGridsquare", handler) == 1 and #recorded == 0,
-    "routing off: the handler stays on Events.LoadGridsquare")
-
--- (4) the routing contract: the handler runs only for squares with static movers
-local ran = 0
-local routed = function(sq) ran = ran + 1 end
-recorded = { { mask = 32, fn = routed } }
-local function fire(sq)
-    local m = sq.hasStaticMovers and 32 or 0
-    for _, h in ipairs(recorded) do
-        if h.mask % 64 >= 32 and m % 64 >= 32 then h.fn(sq) end
-    end
-end
-fire({ hasStaticMovers = false })
-assert(ran == 0, "not called for a square without the bit")
-fire({ hasStaticMovers = true })
-assert(ran == 1, "called for a square with the bit")
-
--- (5) no handler (an MP client) -> nothing changes, nothing throws
-CompanionDogs = {}
-recorded = {}
-dofile(PATCH)
-assert(#recorded == 0, "no handler: nothing is registered")
-Stubs.realPrint("ok")
+start()
+assert(Stubs.count("LoadGridsquare", handler) == 0, "scan ran: handler removed")
+assert(printed("corpse scan on (Java, per chunk)"), "success is logged")
+print("cd_corpsesquares_test: ok")
