@@ -6,6 +6,10 @@ import pzbutter.MemoryCare.Phase;
 final class MemoryCareTest {
     static void run() {
         check(MemoryCare.tier(8192) == 0 && MemoryCare.tier(16384) == 2 && MemoryCare.tier(32768) == 3 && MemoryCare.tier(65536) == 4, "RAM tiers");
+        check(MemoryCare.softHeapSupported(java.util.List.of("ZGC Cycles", "ZGC Pauses")), "ZGC reads the soft limit");
+        check(MemoryCare.softHeapSupported(java.util.List.of("ZGC Minor Cycles", "ZGC Major Pauses")), "generational ZGC too");
+        check(MemoryCare.softHeapSupported(java.util.List.of("Shenandoah Pauses", "Shenandoah Cycles")), "Shenandoah too");
+        check(!MemoryCare.softHeapSupported(java.util.List.of("G1 Young Generation", "G1 Concurrent GC", "G1 Old Generation")), "G1 ignores it");
         check(MemoryCare.softTargetMb(Phase.BOOT, 2, 0, 16384, false, false, 0) == 3072, "boot limit");
         check(MemoryCare.softTargetMb(Phase.LOADED, 2, 0, 16384, false, false, 3072) == 4096, "load raises it");
         check(MemoryCare.softTargetMb(Phase.STEADY, 2, 3000, 16384, false, false, 0) == 5118, "steady: live x 1.45 + headroom");

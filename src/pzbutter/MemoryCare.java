@@ -136,9 +136,24 @@ public final class MemoryCare {
         if (gcGuard.on) try { gc(heap, freePhys, stutter, now); } catch (Throwable t) { gcGuard.fail(t); }
     }
 
+    /** SoftMaxHeapSize is read by ZGC and Shenandoah only; G1 (what Viewpoint's memory window asks for, C-304) ignores it. */
+    static boolean softHeapSupported(java.util.List<String> collectorNames) {
+        for (String n : collectorNames) if (n.startsWith("ZGC") || n.startsWith("Shenandoah")) return true;
+        return false;
+    }
+
     private static void soft(MemoryUsage heap, long freePhys, boolean stutter, long now) {
         long max = heap.getMax() >> 20;
         if (max <= 0) return;
+        if (applied == 0) {   // C-341: on G1 the limit does nothing, so none is set and the log does not claim one
+            var names = new java.util.ArrayList<String>();
+            for (var b : ManagementFactory.getGarbageCollectorMXBeans()) names.add(b.getName());
+            if (!softHeapSupported(names)) {
+                softGuard.on = false;
+                Log.say("softHeapAdaptive: off, the collector is " + String.join(", ", names) + " and only ZGC or Shenandoah read the soft heap limit");
+                return;
+            }
+        }
         Phase phase = worldMs == 0 ? Phase.BOOT : now - worldMs < LOAD_WINDOW_MS ? Phase.LOADED : Phase.STEADY;
         long live = liveMb();
         long want = softTargetMb(phase, ramTier, live > 0 ? live : heap.getUsed() >> 20, max, stutter,
