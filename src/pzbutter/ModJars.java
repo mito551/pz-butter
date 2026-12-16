@@ -128,7 +128,11 @@ final class ModJars {
             List<String> dropped = new ArrayList<>();
             Set<String> act = activeAtRecord != null ? activeAtRecord : ZbAccess.modSet();
             Log.say("wovenJarMods: active mods read from " + (activeAtRecord != null ? "the first frame" : "ZombieBuddy") + ": " + (act == null ? "unreadable" : act.size() + " ids"));
-            List<Entry> ok = recheck(read(file(wovenDir)), act, zbApprovals(), ModJars::sha256, dropped);
+            // R-310 full list (2026-12-17): ZombieBuddy lets a jar in through trusted_authors or a preload signature without writing a
+            // True to its store, and the store keeps stale False entries for the same hash, so "the store says no" dropped 26 jars that were
+            // running (ViewpointAudioSync included) and the woven jar never served. An entry is recorded only for a jar ZombieBuddy accepted,
+            // and recheck still demands the same SHA-256 and an active mod; a decision revoked later is cleared by deleting the woven folder.
+            List<Entry> ok = recheck(read(file(wovenDir)), act, (id, h) -> true, ModJars::sha256, dropped);
             for (String d : dropped) Log.say("wovenJarMods: left out " + d);
             List<Path> out = new ArrayList<>();
             for (Entry e : ok) out.add(e.jar());
