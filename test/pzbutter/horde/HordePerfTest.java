@@ -19,6 +19,7 @@ public final class HordePerfTest {
         packMod();
         tabPatchShape();
         guardTrips();
+        swapsResolve();
     }
 
     /** The fingerprint -> filter-name table, spot checks. */
@@ -79,5 +80,30 @@ public final class HordePerfTest {
         Events.guard.arm();
         for (int i = 0; i < 5; i++) Events.guard.fail(new RuntimeException(i + " boom"));
         assert !Events.guard.on : "five failures switch the perf module off";
+    }
+
+    /** Every call a swap produces must name a method that exists on its target (a NoSuchMethodError in the render path otherwise):
+     *  UIManager.render also calls FadeInfo.render and ObjectTooltip.render, which Panels.element(UIElementInterface) cannot take. */
+    private static void swapsResolve() throws Throwable {
+        for (HordePerfRewrites.Swap s : HordePerfRewrites.SWAPS) {
+            byte[] cf;
+            try (java.io.InputStream in = ClassLoader.getSystemResourceAsStream(s.cls() + ".class")) {
+                if (in == null) continue; // game jar not on this classpath
+                cf = in.readAllBytes();
+            }
+            byte[] out = HordePerfRewrites.swap(cf, ClassLoader.getSystemClassLoader(), s);
+            assert out != null : "swap finds a call in " + s.cls() + "." + s.method();
+            java.util.Set<String> have = new java.util.HashSet<>();
+            for (java.lang.reflect.Method m : Class.forName(s.target()).getDeclaredMethods())
+                if (m.getName().equals(s.targetName()) && java.lang.reflect.Modifier.isStatic(m.getModifiers()))
+                    have.add(java.lang.invoke.MethodType.methodType(m.getReturnType(), m.getParameterTypes()).descriptorString());
+            int[] n = {0};
+            for (var me : ClassFile.of().parse(out).methods())
+                me.code().ifPresent(c -> { for (var e : c) if (e instanceof InvokeInstruction i && i.owner().asInternalName().equals(s.target().replace('.', '/')) && i.name().equalsString(s.targetName())) {
+                    n[0]++;
+                    assert have.contains(i.type().stringValue()) : s.cls() + "." + s.method() + " calls " + s.target() + "." + s.targetName() + i.type().stringValue() + ", target has " + have;
+                } });
+            assert n[0] > 0;
+        }
     }
 }

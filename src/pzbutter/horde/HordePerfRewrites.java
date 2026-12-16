@@ -17,12 +17,15 @@ public final class HordePerfRewrites {
     private HordePerfRewrites() {}
 
     /** One swap: in owner.method, each call to calleeName goes to target.targetName. */
-    record Swap(String cls, String method, String calleeName, String target, String targetName) {}
+    record Swap(String cls, String method, String calleeName, String target, String targetName, String owner) {
+        Swap(String cls, String method, String calleeName, String target, String targetName) { this(cls, method, calleeName, target, targetName, null); }
+    }
 
     static final List<Swap> SWAPS = List.of(
         new Swap("zombie/core/Core", "StartFrameUI", "getOptionUIRenderFPS", "pzbutter.horde.Ui", "fps"),
         new Swap("zombie/core/Core", "EndFrameUI", "getOptionUIRenderFPS", "pzbutter.horde.Ui", "fps"),
-        new Swap("zombie/ui/UIManager", "render", "render", "pzbutter.horde.Panels", "element"),
+        // only the UIElementInterface calls: UIManager.render also calls FadeInfo.render and ObjectTooltip.render, which Panels.element(UIElementInterface) cannot take
+        new Swap("zombie/ui/UIManager", "render", "render", "pzbutter.horde.Panels", "element", "zombie/ui/UIElementInterface"),
         new Swap("zombie/iso/IsoChunk", "addBloodSplat", "invalidateRenderChunkLevel", "pzbutter.horde.Blood", "dirty"),
         new Swap("zombie/iso/fboRenderChunk/FBORenderCell", "renderOneLevel_Blood", "renderBloodSplat", "pzbutter.horde.Blood", "splat"),
         new Swap("zombie/iso/objects/IsoMannequin", "render", "setModelData", "pzbutter.horde.Dolls", "set"));
@@ -35,7 +38,8 @@ public final class HordePerfRewrites {
             byte[] out = pzbutter.WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
                 x -> x.methodName().equalsString(s.method()) && x.code().isPresent(),
                 (b, e) -> {
-                    if (e instanceof InvokeInstruction i && i.name().stringValue().equals(s.calleeName()) && i.opcode() != Opcode.INVOKESTATIC) {
+                    if (e instanceof InvokeInstruction i && i.name().stringValue().equals(s.calleeName()) && i.opcode() != Opcode.INVOKESTATIC
+                        && (s.owner() == null || i.owner().asInternalName().equals(s.owner()))) {
                         // (receiver, args...) -> static(receiver, args...), the return type stays
                         ClassDesc recv = ClassDesc.ofInternalName(i.owner().asInternalName());
                         MethodTypeDesc mt = i.typeSymbol();
