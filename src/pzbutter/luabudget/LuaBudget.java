@@ -39,6 +39,8 @@ public final class LuaBudget {
         boolean over, off;
         /** zombieStride: always over; an entity event runs once in {@code every} of the entity's own updates, a hot entity every time. */
         boolean always;
+        /** zombieStride on: the always rule also strides OnZombieUpdate; off, only the behaviour-identical collide quiet skip runs. */
+        boolean stride;
         long flippedNs;
         long eligible, skipped;
         Rule(String needle, int every, String[] events, double fps, String modId, long intervalMs) {
@@ -54,6 +56,7 @@ public final class LuaBudget {
     /** Per handler closure. Holds no reference to the closure, so the weak key can be collected. */
     static final class State {
         final Rule rule;                                  // null = handler isn't covered by any rule
+        Rule q;                                           // quietRule when this handler is the Tripping Zombies one and a user rule owns the rest
         long lastFrame, lastMs = Long.MIN_VALUE;
         final WeakHashMap<Object, long[]> entities = new WeakHashMap<>(); // per zombie/player
         final WeakHashMap<Object, Long> entityMs = new WeakHashMap<>();   // interval rules: per zombie/player
@@ -61,7 +64,7 @@ public final class LuaBudget {
     }
 
     // Per-frame events whose first argument is the entity being updated.
-    private static final Set<String> ENTITY_EVENTS = new HashSet<>(Arrays.asList("OnZombieUpdate", "OnPlayerUpdate"));
+    private static final Set<String> ENTITY_EVENTS = new HashSet<>(Arrays.asList("OnZombieUpdate", "OnPlayerUpdate", "OnCharacterCollide"));
     // Only these may be skipped. One-shot events (OnGameStart, OnSave, OnCreatePlayer...) must always run.
     static final Set<String> ALLOWED = new HashSet<>(Arrays.asList(
         "OnTick", "OnTickEvenPaused", "OnPlayerUpdate", "OnZombieUpdate"));
@@ -71,6 +74,25 @@ public final class LuaBudget {
     /** The built-in rule zombieStride adds: Tripping Zombies' handler runs once in STRIDE of a zombie's own updates. */
     static final String STRIDE_NEEDLE = "trippingzombies.lua";
     static final int STRIDE = 6;
+
+    /** Collide quiet skip kept alongside a user rule that matches Tripping Zombies (the user rule covers other events). Null when unused. */
+    static Rule quietRule;
+
+    /** Per zombie (V-027 B): [0] quiet deadline frame (wrap-safe int), [1] stride counter (MIN_VALUE = not started). Weak keys, main thread only. */
+    private static final Map<Object, int[]> cells = new WeakHashMap<>();
+
+    /** Lua: pzbZombieQuiet(zombie, frames) - the collide handler would return for this zombie for the next {@code frames} frames. Never throws. */
+    @se.krka.kahlua.integration.annotations.LuaMethod(name = "pzbZombieQuiet", global = true)
+    public static void zombieQuiet(Object zombie, double frames) {
+        try {
+            if (zombie == null) return;
+            int fn = (int) frameNo;
+            int want = fn + (int) Math.floor(Math.min(Math.max(frames, 0), 1 << 30));   // floor: expire early, never late; NaN -> 0
+            int[] c = cells.get(zombie);
+            if (c == null) { c = new int[] { fn, Integer.MIN_VALUE }; cells.put(zombie, c); }
+            if ((int) (want - c[0]) > 0) c[0] = want;
+        } catch (Throwable t) { /* never throws into Lua */ }
+    }
 
     /** Lua: pzbZombieHot(zombie, true) while something pending needs this zombie's handler every update. Never throws. */
     @se.krka.kahlua.integration.annotations.LuaMethod(name = "pzbZombieHot", global = true)
@@ -165,13 +187,16 @@ public final class LuaBudget {
             } catch (Throwable t) { cpuBean = null; }
             Shipped shipped = shipped();
             rules = new ArrayList<>(loaded);
+            quietRule = null;
             for (Rule r : shipped.rules()) if (!userMatches(loaded, r)) rules.add(r);
-            if (Settings.flag("zombieStride")) {
-                Rule st = new Rule(STRIDE_NEEDLE, STRIDE, new String[] { "OnZombieUpdate" }, fps, null, 0);
+            {
+                Rule st = new Rule(STRIDE_NEEDLE, STRIDE, new String[] { "OnZombieUpdate", "OnCharacterCollide" }, fps, null, 0);   // collide: TZ-4 quiet skip, always on (same behaviour)
                 st.always = st.over = true;
+                st.stride = Settings.flag("zombieStride");
                 boolean own = userMatches(loaded, st);
                 if (!own) rules.add(st);
-                Log.say("LuaBudget: stride rule " + (own ? "left to your own rule (" : "on (") + STRIDE_NEEDLE + ", once in " + STRIDE + ")");
+                else { quietRule = new Rule(STRIDE_NEEDLE, STRIDE, new String[] { "OnCharacterCollide" }, fps, null, 0); quietRule.always = quietRule.over = true; }
+                Log.say("LuaBudget: Tripping Zombies rule " + (own ? "kept beside your own rule (" : "on (") + STRIDE_NEEDLE + ", collide quiet skip" + (st.stride ? ", stride once in " + STRIDE : "") + ")");
             }
             enabled = !rules.isEmpty();
             hasCpuRules = computeHasCpuRules(rules);
@@ -297,7 +322,7 @@ public final class LuaBudget {
         r.ownFps = parts.length > 3 && !always;
         if (always) {
             for (String e : events) if (!ENTITY_EVENTS.contains(e)) throw new IllegalArgumentException("always needs entity events");
-            r.always = r.over = true;
+            r.always = r.over = r.stride = true;
         }
         return r;
     }
@@ -331,7 +356,7 @@ public final class LuaBudget {
         enabled = false; hasCpuRules = false; mainThread = null; rules = new ArrayList<>(); states.clear();
         depth = 0; frameNo = frames = overFrames = lastReportNs = startCpu = 0; emaMs = 0;
         gameMs = 0; clock = () -> gameMs; pathOf = LuaBudget::reflectedPath;
-        shippedText = null; shippedLoaded = false; shippedRules = null;
+        shippedText = null; shippedLoaded = false; shippedRules = null; quietRule = null;
     }
 
     /** C-285: true only when at least one rule actually uses CPU-budget pressure (interval-only and always rules need no Wine CPU-time syscall). */
@@ -409,18 +434,20 @@ public final class LuaBudget {
         if (!oldModChecked) { oldModChecked = true; if (oldModPresent()) return false; }
         if (depth == 0 || Thread.currentThread() != mainThread) return false;
         State s = states.get(fn);
-        if (s == null) { s = new State(lookup(fn), frameNo); states.put(fn, s); }
+        if (s == null) { s = new State(lookup(fn), frameNo); if (quietRule != null) s.q = lookupQuiet(fn); states.put(fn, s); }
         Rule r = s.rule;
-        if (r == null || r.off) return false;
+        if (r == null ? s.q == null : r.off) return false;
         String ev;
         try { ev = eventName(); } catch (Throwable t) { guard.fail(t); return false; }
+        if ((r == null || !r.allows(ev)) && s.q != null && "OnCharacterCollide".equals(ev)) r = s.q;
+        if (r == null || r.off) return false;
         if (!r.allows(ev)) return false;
         try {
             Object entity = ENTITY_EVENTS.contains(ev) && args != null && args.length > 0 ? args[0] : null;
             if (r.intervalMs > 0) return interval(r, s, entity);
             if (!r.over) return false;
             r.eligible++;
-            if (r.always) return always(r, s, entity);
+            if (r.always) return "OnCharacterCollide".equals(ev) ? quiet(r, entity) : always(r, s, entity);
             long[] last = null;
             if (entity != null) { last = s.entities.get(entity); if (last == null) { last = new long[] { frameNo - r.every }; s.entities.put(entity, last); } }
             long prev = last != null ? last[0] : s.lastFrame;
@@ -438,12 +465,25 @@ public final class LuaBudget {
         }
     }
 
+    /** A quiet rule: the collider is a zombie whose handler would return at its stamp check, so the Lua call is skipped. */
+    private static boolean quiet(Rule r, Object entity) {
+        if (entity == null) return false;
+        int[] c = cells.get(entity);
+        if (c == null || (int) (c[0] - (int) frameNo) <= 0) return false;
+        r.skipped++;
+        return true;
+    }
+
     /** A stride rule: a hot entity (or a call with none) always runs; any other runs once in r.every of its own updates. */
     private static boolean always(Rule r, State s, Object entity) {
-        if (entity == null || hot.contains(entity)) return false;
-        long[] last = s.entities.get(entity);
-        if (last == null) { last = new long[] { Math.floorMod(System.identityHashCode(entity), r.every) }; s.entities.put(entity, last); }   // spread, so the zombies of a pass do not all run on one update
-        if (last[0]++ % r.every == 0) return false;
+        if (entity == null || !r.stride) return false;
+        int[] c = cells.get(entity);
+        if (c == null) { c = new int[] { (int) frameNo, Integer.MIN_VALUE }; cells.put(entity, c); }
+        if (c[1] == Integer.MIN_VALUE) c[1] = Math.floorMod(System.identityHashCode(entity), r.every);   // spread, so a pass does not run all on one update
+        int n = c[1];
+        c[1] = n == Integer.MAX_VALUE ? 0 : n + 1;
+        if (hot.contains(entity)) return false;
+        if (Math.floorMod(n, r.every) == 0) return false;
         r.skipped++;
         return true;
     }
@@ -476,6 +516,11 @@ public final class LuaBudget {
         return null;
     }
 
+    private static Rule lookupQuiet(Object fn) {
+        try { String raw = pathOf.apply(fn); return raw != null && raw.replace('\\', '/').toLowerCase(Locale.ROOT).contains(quietRule.needle) ? quietRule : null; }
+        catch (Throwable t) { return null; }
+    }
+
     /** The file path of a Lua handler closure, or null for anything else. */
     private static String reflectedPath(Object fn) {
         try {
@@ -505,6 +550,10 @@ public final class LuaBudget {
         for (Rule r : rules) {
             sb.append(" ").append(r.needle).append(": skipped ").append(r.skipped).append("/").append(r.eligible).append(";");
             r.eligible = r.skipped = 0;
+        }
+        if (quietRule != null) {
+            sb.append(" collide quiet: skipped ").append(quietRule.skipped).append("/").append(quietRule.eligible).append(";");
+            quietRule.eligible = quietRule.skipped = 0;
         }
         System.out.println(sb);
         frames = overFrames = 0;

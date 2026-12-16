@@ -272,6 +272,11 @@ local SCAN_TICKS = 6
 -- every cadence is due - the same "or 0" the original used for a fresh or pooled zombie.
 local tick = 0
 local tzCd, tzBump, tzScan, tzRoll, tzUnstickActive = {}, {}, {}, {}, {}
+-- PZ Butter: TZ-4 - tell PZ Butter (pzbZombieQuiet, core key zombieStride) that this zombie's OnCharacterCollide
+-- handler returns at the stamp checks until `due`, so it can skip the Lua call itself. Absent function = no skip.
+local function tzQuiet(z, due)
+    if pzbZombieQuiet then pzbZombieQuiet(z, due - tick) end
+end
 
 -- TZ-2 far gate (D-046, user: "less tripping is acceptable"): zombies beyond the
 -- radius (squares, SB.farTripRadius, default 30) from EVERY player skip the trip
@@ -1999,6 +2004,7 @@ local function stepPending(zombie, p)
         fall(zombie, p.side, ragdoll, p.kind, p.isShot, true)
         -- PZ Butter: TZ-1 - stamp instead of ModData
         tzCd[zombie] = tick + TICK_MAX + ZombRand(TICK_MIN, TICK_MAX + 1)
+        tzQuiet(zombie, tzCd[zombie])
         return true
     end
 
@@ -2089,6 +2095,7 @@ local function trip(zombie, speedType, overObstacle, glancing)
         zombie:setBumpType(ZombRand(2) == 0 and "left" or "right")
         -- PZ Butter: TZ-1 - stamp instead of ModData
         tzCd[zombie] = tick + TICK_MAX + ZombRand(TICK_MIN, TICK_MAX + 1)
+        tzQuiet(zombie, tzCd[zombie])
         return
     end
 
@@ -2204,6 +2211,7 @@ local function trip(zombie, speedType, overObstacle, glancing)
     -- roughly covers the time spent down.
     -- PZ Butter: TZ-1 - stamp instead of ModData
     tzCd[zombie] = tick + TICK_MAX + ZombRand(TICK_MIN, TICK_MAX + 1)
+    tzQuiet(zombie, tzCd[zombie])
 end
 
 --=============================================================================
@@ -2523,6 +2531,11 @@ local function onZombieUpdate(zombie)
     -- TZ-2 far gate: rlKnockOnHit cleanup, unstick easing and staged falls already
     -- ran above; beyond every player, skip the whole roll/scan simulation (D-046:
     -- less tripping is acceptable)
+    -- PZ Butter: TZ-4 - the cadence gates are plain stamp reads: when neither the scan nor the roll is due
+    -- the rest of this handler does nothing, so the far check (2 Java calls) only runs when one is
+    local scanDue, rollDue = tzScan[zombie], tzRoll[zombie]
+    local scanNow = scanDue == nil or tick >= scanDue
+    if not scanNow and rollDue ~= nil and tick < rollDue then return end
     if tzFar(zombie) then return end
 
     local cdDue = tzCd[zombie]
@@ -2537,8 +2550,7 @@ local function onZombieUpdate(zombie)
     -- canTrip() only runs once an obstacle is genuinely underfoot.
     -- PZ Butter: TZ-1 - the scan cadence is a stamp; the ModData read the scans need happens
     -- here, once per SCAN_TICKS, instead of every tick
-    local scanDue = tzScan[zombie]
-    if scanDue == nil or tick >= scanDue then
+    if scanNow then
         tzScan[zombie] = tick + SCAN_TICKS
         local md = zombie:getModData()
 
@@ -2596,7 +2608,6 @@ local function onZombieUpdate(zombie)
     end
 
     -- PZ Butter: TZ-1 - the roll cadence is a stamp; no write while it runs
-    local rollDue = tzRoll[zombie]
     if rollDue ~= nil and tick < rollDue then return end
 
     -- window elapsed: set the next one now (so an ineligible zombie backs off and
@@ -2655,38 +2666,47 @@ local function onPlayerBump(player, zombie)
     if not canTrip(zombie, true) then return end
 
     tzBump[zombie] = tick + ZombRand(TICK_MIN, TICK_MAX + 1)
+    tzQuiet(zombie, tzBump[zombie])
     if ZombRand(100) >= chance then return end
 
     if zombie.setBumpType then zombie:setBumpType("") end
     trip(zombie, speedBucket(zombie), false, false)
 end
 
+local tzWhy -- exit path of the last collide event (dev counters below)
 local function onCharacterCollide(collider, collidedWith)
     if not SB then loadSandbox() end
-    if not SB.enabled or SB.compatibilityOnly then return end
+    if not SB.enabled or SB.compatibilityOnly then tzWhy = "off" return end
 
 
-    -- player shoulder-charging a zombie
-    if instanceof(collidedWith, "IsoZombie") and instanceof(collider, "IsoPlayer") then
-        return onPlayerBump(collider, collidedWith)
+    -- PZ Butter: TZ-3 - stamp keys are zombies only, so a live stamp on the collider means every branch below
+    -- would return: skip the instanceof/getX/getY crossings for the common crowd-contact event
+    -- PZ Butter: TZ-1 - stamp reads instead of ModData
+    local cdDue, bumpDue = tzCd[collider], tzBump[collider]
+    if cdDue ~= nil and tick < cdDue then tzWhy = "cooldown" return end   -- still recovering from a trip
+    if bumpDue ~= nil and tick < bumpDue then tzWhy = "waiting" return end   -- rolled too recently
+
+    -- PZ Butter: TZ-3 - zombie-vs-zombie is the common pair, test it first (2 crossings instead of 4)
+    if instanceof(collider, "IsoZombie") then
+        if not instanceof(collidedWith, "IsoZombie") then tzWhy = "other" return end
+    else
+        -- player shoulder-charging a zombie
+        if instanceof(collider, "IsoPlayer") and instanceof(collidedWith, "IsoZombie") then
+            tzWhy = "player" return onPlayerBump(collider, collidedWith)
+        end
+        tzWhy = "other"
+        return
     end
-
-    if not (instanceof(collider, "IsoZombie") and instanceof(collidedWith, "IsoZombie")) then return end
 
     -- TZ-2 far gate: collision rolls between zombies beyond every player are
     -- skipped (D-046); the player shoulder-charge above stays ungated - the player
     -- is by definition right there
-    if tzFar(collider) then return end
+    if tzFar(collider) then tzWhy = "far" return end
 
-    -- Cheap gates before the expensive ones. Two overlapping zombies raise this
-    -- every frame, so the bump roll needs its own cadence counter (tzNextBump) -
-    -- without one, a zombie in a crowd would roll dozens of times a second and any
-    -- non-zero chance would become a certainty. tzNextBump is ticked down in
-    -- onZombieUpdate; tzCooldown is the shared post-trip refractory window.
-    -- PZ Butter: TZ-1 - stamp reads instead of ModData
-    local cdDue, bumpDue = tzCd[collider], tzBump[collider]
-    if cdDue ~= nil and tick < cdDue then return end   -- still recovering from a trip
-    if bumpDue ~= nil and tick < bumpDue then return end   -- rolled too recently
+    -- Two overlapping zombies raise this every frame, so the bump roll needs its own
+    -- cadence counter (tzNextBump) - without one, a zombie in a crowd would roll dozens
+    -- of times a second and any non-zero chance would become a certainty. tzCooldown
+    -- is the shared post-trip refractory window (both stamps are checked above).
 
     local speedType = speedBucket(collider)
 
@@ -2695,9 +2715,9 @@ local function onCharacterCollide(collider, collidedWith)
     -- onZombieUpdate instead, because the engine doesn't raise a collision
     -- against a prone body.
     local chance = SB.collision[speedType]
-    if chance <= 0 then return end
+    if chance <= 0 then tzWhy = "nochance" return end
 
-    if not canTrip(collider) then return end
+    if not canTrip(collider) then tzWhy = "cantrip" return end
 
     -- Scale the configured chance by how hard the bump actually landed, so a horde
     -- all running the same way doesn't constantly faceplant off shoulder contact.
@@ -2707,8 +2727,37 @@ local function onCharacterCollide(collider, collidedWith)
 
     -- PZ Butter: TZ-1 - stamp write instead of ModData
     tzBump[collider] = tick + ZombRand(TICK_MIN, TICK_MAX + 1)
+    tzQuiet(collider, tzBump[collider])
+    tzWhy = "rolled"
     if ZombRand(100) < chance * mult then
+        tzWhy = "tripped"
         trip(collider, speedType, false, glancing)
+    end
+end
+
+-- PZ Butter: TZ-collide dev counters. With Zomboid/Lua/PZButter_tzpaths.on present, the handler is timed and every
+-- 5000 events one line gives, per exit path, calls/total ms. getTimestampMs is whole ms: sums are unbiased.
+local tzCollide = onCharacterCollide
+do
+    local ok, f = pcall(getFileReader, "PZButter_tzpaths.on", false)
+    if ok and f then
+        pcall(function() f:close() end)
+        local n, cnt, ms = 0, {}, {}
+        tzCollide = function(collider, collidedWith)
+            tzWhy = "?"
+            local t = getTimestampMs()
+            onCharacterCollide(collider, collidedWith)
+            local k = tzWhy
+            cnt[k] = (cnt[k] or 0) + 1
+            ms[k] = (ms[k] or 0) + (getTimestampMs() - t)
+            n = n + 1
+            if n % 5000 == 0 then
+                local line = "[PZButter_TrippingZombies] tzpaths"
+                for why, c in pairs(cnt) do line = line .. " " .. why .. " " .. c .. "/" .. ms[why] .. "ms" end
+                print(line)
+                cnt, ms = {}, {}
+            end
+        end
     end
 end
 
@@ -2871,7 +2920,7 @@ Events.OnGameStart.Add(loadSandbox)
 Events.EveryHours.Add(loadSandbox)        -- pick up live sandbox edits
 Events.EveryOneMinute.Add(prunePending)
 Events.OnZombieUpdate.Add(onZombieUpdate)
-Events.OnCharacterCollide.Add(onCharacterCollide)
+Events.OnCharacterCollide.Add(tzCollide)
 Events.OnHitZombie.Add(onHitZombie)
 Events.OnZombieDead.Add(onZombieDead)
 Events.OnClientCommand.Add(onClientCommand)
