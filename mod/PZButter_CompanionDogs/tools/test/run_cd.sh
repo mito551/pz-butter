@@ -8,6 +8,7 @@ TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
 lua tools/test/cd_override_harness.lua || FAIL=1
+lua tools/test/corpse_harness.lua || FAIL=1
 
 # a changed original must stop the build (control: the unchanged copy builds)
 mkdir -p "$TMP/m/42/media"
