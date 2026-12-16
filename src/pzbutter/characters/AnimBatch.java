@@ -197,7 +197,7 @@ public final class AnimBatch {
                 inflightQ = Arrays.copyOf(queue, count);
                 final Object[] q = inflightQ;
                 inflight = FrameBatch.startPipe(count, i -> runOne(q[i]));
-                if (inflight != null) { flying = true; Arrays.fill(queue, 0, count, null); count = 0; return; }
+                if (inflight != null) { inflight.behind(AnimBatch::join); flying = true; Arrays.fill(queue, 0, count, null); count = 0; return; }
             } catch (Throwable t) { problem = t; }
         }
         try {

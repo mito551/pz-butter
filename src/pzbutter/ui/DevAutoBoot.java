@@ -20,6 +20,8 @@ public final class DevAutoBoot {
     private static volatile String newSaveAt = "13652,3136,0";
     private static volatile String join = "";
     private static boolean joinStarted, joinDone, modsModalAnswered;
+    private static Object lastModal;
+    private static int modalsAnswered;
 
     static void init() {
         autoContinue = Settings.flag("devAutoContinue");
@@ -48,20 +50,23 @@ public final class DevAutoBoot {
 
     /**
      * C-220 / R-261: Continue on a save whose mod list names a mod that is not installed makes vanilla's MainScreen ask
-     * "continue without it?" (checkSavefileModal, Yes/No) and wait for a click. Answers Yes once.
+     * "continue without it?" (checkSavefileModal, Yes/No) and wait for a click; a save from an older game build then gets a
+     * second "convert this save?" dialog in the same slot. Answers each new dialog with Yes, up to three.
      */
     static void answerModsModal() {
-        if (modsModalAnswered || !guard.on || !Threads.main()) return;
+        if (modalsAnswered >= 3 || !guard.on || !Threads.main()) return;
         try {
             Object ms = zombie.Lua.LuaManager.env.rawget("MainScreen");
             Object inst = ms instanceof se.krka.kahlua.vm.KahluaTable k ? k.rawget("instance") : null;
             Object modal = inst instanceof se.krka.kahlua.vm.KahluaTable i ? i.rawget("checkSavefileModal") : null;
-            if (!(modal instanceof se.krka.kahlua.vm.KahluaTable m)) return;
+            if (!(modal instanceof se.krka.kahlua.vm.KahluaTable m) || m == lastModal) return;
             Object cls = zombie.Lua.LuaManager.env.rawget("ISModalRichText");
             Object click = cls instanceof se.krka.kahlua.vm.KahluaTable c ? c.rawget("onClick") : null;
             Object yes = m.rawget("yes");
             if (click == null || yes == null) return;
             modsModalAnswered = true;
+            lastModal = m;
+            modalsAnswered++;
             Log.say("devAutoContinue: the save names a missing mod, answering the continue-without-it dialog with Yes");
             zombie.Lua.LuaManager.caller.pcall(zombie.Lua.LuaManager.thread, click, m, yes);
         } catch (Throwable t) { guard.fail(t); }
@@ -146,6 +151,8 @@ public final class DevAutoBoot {
         autoContinue = false;
         autoContinued = false;
         modsModalAnswered = false;
+        lastModal = null;
+        modalsAnswered = 0;
         newSave = "";
         newSaveAt = "13652,3136,0";
         join = "";

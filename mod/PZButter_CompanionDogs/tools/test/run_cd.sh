@@ -8,6 +8,8 @@ TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
 lua tools/test/cd_override_harness.lua || FAIL=1
+lua tools/test/corpse_harness.lua || FAIL=1
+lua tools/test/chunkdefs_harness.lua || FAIL=1
 
 # a changed original must stop the build (control: the unchanged copy builds)
 mkdir -p "$TMP/m/42/media"
@@ -16,7 +18,7 @@ cp "$ORIG/../../mod.info" "$TMP/m/42/mod.info"
 if ! python3 -I tools/build_cd.py "$TMP/m/42/media/lua" "$TMP/dst" >/dev/null 2>&1; then
   echo "FAIL test_build_asserts_on_changed_original (control build failed)"; FAIL=1
 fi
-sed -i 's/CD.perfCount("sq.wildanimals"/CD.perfCount("sq.wildanimalsX"/' "$TMP/m/42/media/lua/server/systems/CompanionDogs_Hunting.lua"
+sed -i 's/local function drainPendingChunks()/local function drainPendingChunksX()/' "$TMP/m/42/media/lua/server/CompanionDogs_Spawn.lua"
 if python3 -I tools/build_cd.py "$TMP/m/42/media/lua" "$TMP/dst2" 2>&1 | grep -q AssertionError; then
   echo "PASS test_build_asserts_on_changed_original"
 else

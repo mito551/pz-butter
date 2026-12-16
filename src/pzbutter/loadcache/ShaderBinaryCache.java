@@ -29,6 +29,8 @@ public final class ShaderBinaryCache {
     /** The GL calls, behind a seam so the state machine runs without a context. */
     interface Gl {
         void compile(int shader);
+        /** False while the driver's own threads still compile or link it; asking anything else then blocks. */
+        boolean done(int program);
         int programi(int program, int pname);
         /** {format, bytes...} of the linked program; null when the driver gives none. */
         byte[] binary(int program, int[] format);
@@ -156,6 +158,9 @@ public final class ShaderBinaryCache {
             PendingSave head = pendingSaves.peek();
             if (head == null || head.dueFrame > renderFrames) break;
             if (pendingSaves.poll() == null) break;
+            try {
+                if (!gl.done(head.program)) { pendingSaves.add(new PendingSave(head.program, head.key, renderFrames + DEFER_FRAMES)); continue; }
+            } catch (Throwable t) { guard.fail(t); return; }
             harvestOne(head.program, head.key);
             done++;
         }
@@ -252,6 +257,11 @@ public final class ShaderBinaryCache {
     /** The real context. */
     static final class LwjglGl implements Gl {
         @Override public void compile(int shader) { org.lwjgl.opengl.GL20.glCompileShader(shader); }
+        @Override public boolean done(int program) {
+            var c = org.lwjgl.opengl.GL.getCapabilities();
+            if (!c.GL_ARB_parallel_shader_compile && !c.GL_KHR_parallel_shader_compile) return true;
+            return org.lwjgl.opengl.GL20.glGetProgrami(program, 0x91B1) != 0;   // COMPLETION_STATUS
+        }
         @Override public int programi(int program, int pname) { return org.lwjgl.opengl.GL20.glGetProgrami(program, pname); }
         @Override public byte[] binary(int program, int[] format) {
             int len = org.lwjgl.opengl.GL20.glGetProgrami(program, 0x8741);   // GL_PROGRAM_BINARY_LENGTH
