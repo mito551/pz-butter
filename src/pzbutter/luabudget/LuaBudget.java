@@ -551,6 +551,10 @@ public final class LuaBudget {
             sb.append(" ").append(r.needle).append(": skipped ").append(r.skipped).append("/").append(r.eligible).append(";");
             r.eligible = r.skipped = 0;
         }
+        if (quietRule != null) {
+            sb.append(" collide quiet: skipped ").append(quietRule.skipped).append("/").append(quietRule.eligible).append(";");
+            quietRule.eligible = quietRule.skipped = 0;
+        }
         System.out.println(sb);
         frames = overFrames = 0;
     }
