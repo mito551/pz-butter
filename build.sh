@@ -1,14 +1,17 @@
 #!/usr/bin/env bash
 # Build PZButter.jar and the mod folder into build/. --install copies the mod into ~/Zomboid/mods/PZButter.
 # --quick skips every test and check (compile, guard weave, jar, sign): for trying a change, not for committing it.
+# --dev ships the full jar (developer and harness code included, the tests' own tree); without it the jar is the lean user build:
+# tools/devsplit.py strips what tools/dev-manifest.txt names, the stripped tree is compiled and guard-woven again, and that is what ships (C-346).
 set -euo pipefail
-QUICK=0 INSTALL=0
+QUICK=0 INSTALL=0 DEV=0
 for a in "$@"; do
     case "$a" in
         --quick) QUICK=1 ;;
         --install) INSTALL=1 ;;
+        --dev) DEV=1 ;;
         test) ;;   # the default already tests
-        *) echo "usage: build.sh [--quick] [--install]" >&2; exit 2 ;;
+        *) echo "usage: build.sh [--quick] [--dev] [--install]" >&2; exit 2 ;;
     esac
 done
 JDK="${JDK:-/usr/lib/jvm/java-25-openjdk}"
@@ -99,8 +102,24 @@ echo "[build] all tests and checks done at ${SECONDS}s"
 if [[ "$(uname -s)" == Linux ]] && command -v gcc >/dev/null 2>&1; then
     mkdir -p "$B/native" && gcc -shared -fPIC -O2 -o "$B/native/casefs.so" "$HERE/tools/native/casefs.c" && echo "built $B/native/casefs.so"
 fi
+JARCLASSES="$B/classes"
+if (( ! DEV )); then
+    # C-346: the lean tree. The tests above ran on the full tree; what ships is the stripped tree, compiled and guard-woven on its own.
+    t=$SECONDS
+    rm -rf "$B/lean-classes"
+    python3 "$HERE/tools/devsplit.py" "$HERE/src" "$B/lean-src"
+    mapfile -t LSRC < <(find "$B/lean-src" -name '*.java')
+    "$JDK/bin/javac" --release 25 -cp "$B/pz-open.jar:$ZB_JAR" -d "$B/lean-classes" "${LSRC[@]}"
+    "$JDK/bin/java" "$HERE/tools/HordeStub.java" open "$PZ_GAME/projectzomboid.jar" "$B/lean-classes" "$B/lean-classes/pzbutter/horde-open.txt"
+    cp "$HERE"/src/pzbutter/workers-*.txt "$HERE"/src/pzbutter/census-*.txt "$HERE"/src/pzbutter/*.comp "$B/lean-classes/pzbutter/"
+    cp "$HERE/mod/PZButter/42/media/pzbutter/lua-rules.txt" "$B/lean-classes/pzbutter/"
+    "$JDK/bin/java" "$HERE/tools/GuardWeave.java" "$CP" "$B/lean-classes"
+    JARCLASSES="$B/lean-classes"
+    echo "[build] lean tree compile and guard weave: $((SECONDS - t))s"
+fi
+echo "$( ((DEV)) && echo dev || echo lean )" > "$B/build-kind"
 printf 'ZB-Preload: true\n' > "$B/MANIFEST.MF"
-"$JDK/bin/jar" --create --file "$B/PZButter.jar" --manifest "$B/MANIFEST.MF" -C "$B/classes" .
+"$JDK/bin/jar" --create --file "$B/PZButter.jar" --manifest "$B/MANIFEST.MF" -C "$JARCLASSES" .
 for c in Dirs Log; do "$JDK/bin/jar" tf "$B/PZButter.jar" | grep -qx "pzbutter/$c.class" || { echo "PZButter.jar lacks $c (Preload needs it)" >&2; exit 1; }; done
 cp -r "$HERE/mod" "$B/mod"
 # fix-mod advice is inlined into game classes: anything non-public it touches is an IllegalAccessError in game (2026-11-27)
@@ -127,8 +146,8 @@ if (( INSTALL )); then
     fi
     rm -rf "$DEST"
     cp -r "$B/mod/PZButter" "$DEST"
-    touch "$DEST/.pzbutter-build"
-    echo "installed $DEST"
+    cp "$B/build-kind" "$DEST/.pzbutter-build"   # lean or dev
+    echo "installed $DEST ($(cat "$B/build-kind") build)"
     # fix mods go beside it; enabling one in the game is its switch (mod/UNSHIPPED ones stay out)
     while IFS= read -r fm; do
         FDEST="$HOME/Zomboid/mods/$(basename "$fm")"
