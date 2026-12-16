@@ -296,7 +296,58 @@ edit("client/CompanionDogs_ForageScout.lua", cadence(
 edit("client/CompanionDogs_Bonding.lua", cadence(
     "local function onPlayerUpdate(player)\n    if not player or player:isNpc() then return end\n",
     "local function onPlayerUpdate(player)\n    if not player or player:isNpc() then return end\n" + HALF_GATE))
-edit("server/CompanionDogs_Spawn.lua", cadence(
-    "local function drainPendingChunks()\n",
-    "local function drainPendingChunks()\n" + HALF_GATE))
+# CD-13: the 64-square building walk runs in Java (cd.perf.ChunkDefs) when the jar is loaded.
+DETECT = """local function detectChunk(chunk)
+    local buckets, pending, anyBuilding, seen, live = {}, nil, false, {}, 0
+    local function take(def)
+        local key = def:getX()..","..def:getY()..","..def:getX2()..","..def:getY2()
+        if seen[key] then return end
+        seen[key] = true
+        local hit = classifyPeek(key)
+        if hit == nil then
+            pending = pending or {}
+            pending[key] = def
+        else
+            for i = 1, #hit do
+                local cname = hit[i]
+                buckets[cname] = buckets[cname] or {}
+                buckets[cname][key] = def
+                anyBuilding = true
+            end
+        end
+    end
+    if cdChunkDefs then
+        local found = cdChunkDefs(chunk) -- { live squares, distinct BuildingDefs... }
+        live = found[1]
+        local i = 2
+        while found[i] do
+            take(found[i])
+            i = i + 1
+        end
+    else
+        for ly = 0, 7 do
+            for lx = 0, 7 do
+                local sq = chunk:getGridSquare(lx, ly, 0)
+                if sq then
+                    live = live + 1
+                    local b = sq:getBuilding()
+                    local def = b and b:getDef()
+                    if def then take(def) end
+                end
+            end
+        end
+    end
+    return buckets, pending, anyBuilding, live
+end
+
+"""
+
+
+def spawn(rep, between):
+    between("local function detectChunk(chunk)\n", "local function resolveChunk(", DETECT)
+    return cadence("local function drainPendingChunks()\n",
+                   "local function drainPendingChunks()\n" + HALF_GATE)(rep, between)
+
+
+edit("server/CompanionDogs_Spawn.lua", spawn)
 
