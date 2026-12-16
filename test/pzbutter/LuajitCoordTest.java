@@ -9,6 +9,7 @@ final class LuajitCoordTest {
         yieldKeysAreKnown();
         killSwitchRoundTrip();
         inactiveSkipsNothing();
+        switchesDoNotUnguard();
         wovenPlanLeavesShadowedOutOnlyWithLuajit();
         shadowIndexMatch();
         System.out.println("[test] LuajitCoordTest ok");
@@ -41,6 +42,21 @@ final class LuajitCoordTest {
         check(LuajitCoord.killSwitch("enabled=false\n", false).equals("enabled=false\n"), "a player's own enabled=false stays");
         check(LuajitCoord.killSwitch("", false).isEmpty(), "no file, nothing written");
         check(LuajitCoord.killSwitch("a=1\r\n" + LuajitCoord.MARK + "\r\nenabled=false\r\n", false).equals("a=1\n"), "CRLF file");
+    }
+
+    /** 12-16: modsFeatures=false switched the guard off, hordeTab read a field pz-luajit's table lacks, and its verifier halted the game. */
+    static void switchesDoNotUnguard() throws Exception {
+        String was = System.getProperty("pzluajit.active");
+        try {
+            System.setProperty("pzluajit.active", "1");
+            Settings.load(SelfTest.write("enabled=true\nmodsFeatures=false\n"));
+            check(LuajitCoord.coordOn() && LuajitCoord.skips("se/krka/kahlua/j2se/KahluaTableImpl"), "modsFeatures=false keeps the guard");
+            Settings.load(SelfTest.write("enabled=true\nluajitCoord=false\n"));
+            check(LuajitCoord.skips("se/krka/kahlua/j2se/KahluaTableImpl"), "no switch opens pz-luajit's classes");
+        } finally {
+            if (was == null) System.clearProperty("pzluajit.active"); else System.setProperty("pzluajit.active", was);
+            Settings.load(SelfTest.write("enabled=true\n"));
+        }
     }
 
     static void inactiveSkipsNothing() {

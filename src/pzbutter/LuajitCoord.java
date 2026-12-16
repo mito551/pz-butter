@@ -32,8 +32,9 @@ final class LuajitCoord {
         "luaPatternNoPool", "luaPatternSingle", "luaJavaFastNumbers", "luaJavaFastStubs", "luaRequireIndex", "luaStringPool",
         "luaFastGlobals", "luaLoadPrefilter", "devLuaLoadCheck", "uiLuaFast");
 
+    /** modsFeatures=false reads luajitCoord as stock (it is filed under the mod patches), but staying off pz-luajit's classes is no patch. */
     static boolean coordOn() {
-        return Settings.enabled && Settings.flag("luajitCoord");
+        return Settings.enabled && (Settings.flag("luajitCoord") || !Settings.flag("modsFeatures"));
     }
 
     /** pz-luajit's agent is on the JVM arguments (or its PreMain left its marker). */
@@ -125,7 +126,7 @@ final class LuajitCoord {
 
     /** H3: a holder or rewrite on this class must not run (internal name, '$' for nested). */
     static boolean skips(String internalName) {
-        return active() && SHADOWED.contains(internalName) && coordOn();
+        return active() && SHADOWED.contains(internalName);   // no switch: our edits of its classes halt the game
     }
 
     /** Yield table applies: pz-luajit active, coordination on, no devLuajitSide=pzb test arm. */
