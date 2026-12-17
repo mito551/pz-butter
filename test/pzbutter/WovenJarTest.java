@@ -432,10 +432,11 @@ final class WovenJarTest {
 
             String served = child(t, agent, "-XX:-AOTClassLinking", "-XX:AOTCacheOutput=" + cache);
             check(served.contains("who=woven") && Files.isRegularFile(cache), "served, and recorded: " + served);
-            check(served.contains("all=game"), "getResources lists the game's class file too: " + served);
-            check(served.contains("res=game"), "the resource is the game's class file, not the woven one: " + served);
+            // the recording launch leaves BuiltinClassLoader alone (a redefined JDK class cannot be archived): a class file read as a resource is the woven one there
+            check(served.contains("res=woven"), "the recording launch does not redirect resources: " + served);
             String cached = child(t, agent, "-XX:AOTCache=" + cache, "-Xlog:class+load:file=" + log);
             check(cached.contains("who=woven"), "served from the cache: " + cached);
+            check(cached.contains("res=game") && cached.contains("all=game"), "a class file read as a resource, by getResource and getResources, is the game's: " + cached);
             check(Files.readString(log).contains("wv.W source: shared objects file"), "the cache holds the served class");
 
             Files.writeString(input, "v2");   // the jar itself is unchanged, so the JVM still accepts the cache

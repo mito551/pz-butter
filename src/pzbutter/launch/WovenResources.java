@@ -44,10 +44,14 @@ final class WovenResources {
                 else originals.add(Path.of(entry).toAbsolutePath());
             }
             if (!woven || inst == null) return;
+            // a JDK class that was redefined cannot be archived: the recording launch would lose BuiltinClassLoader and write no AOT file at all
+            for (String arg : java.lang.management.ManagementFactory.getRuntimeMXBean().getInputArguments())
+                if (arg.startsWith("-XX:AOTCacheOutput=") || arg.equals("-XX:AOTMode=record")) return;
             var files = new ConcurrentHashMap<Path, JarFile>();
             System.getProperties().put(KEY, (BiFunction<String, Object, Object>) (name, v) -> v instanceof URL u ? redirect(name, u, originals, files) : v instanceof java.util.Enumeration<?> en ? redirectAll(name, en, originals, files) : v);
             inst.addTransformer(new Patch(), true);
             inst.retransformClasses(Class.forName(TARGET.replace('/', '.')));
+            Log.say("wovenJar: class files read as resources come from " + originals.size() + " original jar(s), not the woven one");
         } catch (Throwable t) {
             System.getProperties().remove(KEY);
             Log.say("wovenJar: class files are read from the jar as resources: " + t);
@@ -84,28 +88,30 @@ final class WovenResources {
     /** findResource(String) and findResources(String) return through the property's function. */
     static byte[] patch(byte[] bytes) {
         ClassFile cf = ClassFile.of();
+        // one pass per method: two body transforms chained with andThen leave the class unchanged
+        byte[] one = cf.transformClass(cf.parse(bytes), viaProperty("findResource", "(Ljava/lang/String;)Ljava/net/URL;", ClassDesc.of("java.net.URL")));
+        return cf.transformClass(cf.parse(one), viaProperty("findResources", "(Ljava/lang/String;)Ljava/util/Enumeration;", ClassDesc.of("java.util.Enumeration")));
+    }
+
+    private static ClassTransform viaProperty(String method, String desc, ClassDesc ret) {
         ClassDesc props = ClassDesc.of("java.util.Properties"), obj = ClassDesc.of("java.lang.Object"), fn = ClassDesc.of("java.util.function.BiFunction"),
             sys = ClassDesc.of("java.lang.System");
-        return cf.transformClass(cf.parse(bytes), ClassTransform.transformingMethodBodies(
-            m -> (m.methodName().equalsString("findResource") && m.methodType().equalsString("(Ljava/lang/String;)Ljava/net/URL;"))
-                || (m.methodName().equalsString("findResources") && m.methodType().equalsString("(Ljava/lang/String;)Ljava/util/Enumeration;")),
-            (cb, e) -> {
-                if (e instanceof ReturnInstruction r && r.opcode() == Opcode.ARETURN) {
-                    ClassDesc ret = cb.methodInfo().methodTypeSymbol().returnType();
-                    int found = cb.allocateLocal(java.lang.classfile.TypeKind.REFERENCE);
-                    cb.astore(found)
-                      .invokestatic(sys, "getProperties", MethodTypeDesc.of(props))
-                      .ldc(KEY)
-                      .invokevirtual(props, "get", MethodTypeDesc.of(obj, obj))
-                      .checkcast(fn)
-                      .aload(1).aload(found)
-                      .invokeinterface(fn, "apply", MethodTypeDesc.of(obj, obj, obj))
-                      .checkcast(ret)
-                      .areturn();
-                } else {
-                    cb.with(e);
-                }
-            }));
+        return ClassTransform.transformingMethodBodies(m -> m.methodName().equalsString(method) && m.methodType().equalsString(desc), (cb, e) -> {
+            if (e instanceof ReturnInstruction r && r.opcode() == Opcode.ARETURN) {
+                int found = cb.allocateLocal(java.lang.classfile.TypeKind.REFERENCE);
+                cb.astore(found)
+                  .invokestatic(sys, "getProperties", MethodTypeDesc.of(props))
+                  .ldc(KEY)
+                  .invokevirtual(props, "get", MethodTypeDesc.of(obj, obj))
+                  .checkcast(fn)
+                  .aload(1).aload(found)
+                  .invokeinterface(fn, "apply", MethodTypeDesc.of(obj, obj, obj))
+                  .checkcast(ret)
+                  .areturn();
+            } else {
+                cb.with(e);
+            }
+        });
     }
 
     private static final class Patch implements ClassFileTransformer {

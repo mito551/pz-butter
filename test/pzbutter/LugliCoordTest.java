@@ -202,6 +202,7 @@ final class LugliCoordTest {
         var buf = new java.io.ByteArrayOutputStream();
         try {
             Settings.enabled = true;
+            Settings.load(SelfTest.write("enabled=true\nmodCompat=off\n"));
             assert ModCompat.mode().equals("off");
             System.setOut(new java.io.PrintStream(buf, true));
             ModCompat.init();
