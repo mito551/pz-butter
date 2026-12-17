@@ -31,12 +31,16 @@ public final class LosZones {
         return out;
     }
 
-    /** Reads to the end with the stream's own readLine (as Lua's input:readLine() does). Never throws: an error ends the read. */
-    @SuppressWarnings("deprecation")
+    /**
+     * Reads to the end, splitting lines as the stream's own readLine does (Lua's input:readLine(): \n, \r or \r\n; one char per
+     * byte, ISO-8859-1). The game's stream is an unbuffered DataInputStream(FileInputStream), so readLine costs a read() call
+     * per byte (6.2 s for the 3.8 MB base map in R-LOSZ); the BufferedReader reads 8 KB at a time. Never throws: an error ends the read.
+     */
     static List<String> keep(DataInputStream in, int[] total) {
         List<String> kept = new ArrayList<>(8192);
         try {
-            for (String line; (line = in.readLine()) != null; ) {
+            java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.ISO_8859_1), 1 << 16);
+            for (String line; (line = r.readLine()) != null; ) {
                 total[0]++;
                 for (String k : KINDS) {
                     if (line.contains(k)) { kept.add(line); break; }
