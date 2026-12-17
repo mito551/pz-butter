@@ -138,7 +138,7 @@ final class Rewrites {
         ALL.add(new R("handoffLinkDefer", RecalcDefer.MOVING, false, RecalcDefer::movingObject));
         ALL.add(new R("handoffLinkDefer", RecalcDefer.CHARACTER, false, RecalcDefer::character));
         // C-191: hit counters on the writers of the 240 unverified entity-update fields (dev census)
-        for (String cls : WriterCensus.LIST.keySet()) ALL.add(new R("devWriterCensus", cls, false, WriterCensus::rewrite));
+        for (String cls : WriterCensus.LIST.keySet()) ALL.add(new R("devWriterCensus", cls, false, WriterCensus::rewrite));   // @dev
         // E4 step 3: a pair's collide, path and vision bits computed once per join window (PairMemo)
         ALL.add(new R("handoffPairMemo", PairMemo.SQUARE, false, PairMemo::rewrite));
         // E4 Beat: a joining chunk's edge pairs computed ahead on a worker from copies (BorderBits)
@@ -199,7 +199,7 @@ final class Rewrites {
         ALL.add(new R("luaListenerGate", PipeRewrites.EVENTS, false, ListenerGate::rewrite));   // after the capture, so it comes first
         ALL.add(new R("luaErrorThrottle", LuaErrorThrottle.THREAD, false, LuaErrorThrottle::rewriteThread));
         ALL.add(new R("fastDebugLua", "se/krka/kahlua/vm/KahluaThread", false, LuaDebugGate::rewrite));
-        ALL.add(new R("devLuaOpCensus", LuaErrorThrottle.THREAD, false, LuaOpCensus::rewrite));
+        ALL.add(new R("devLuaOpCensus", LuaErrorThrottle.THREAD, false, LuaOpCensus::rewrite));   // @dev
         ALL.add(new R("luaJit", LuaErrorThrottle.THREAD, false, LuaJitRewrite::thread));   // the luaMainloop hooks only: a body rewrite, so a retransform works
         ALL.add(new R("scriptParserParallel", ScriptPrep.MANAGER, false, ScriptPrep::rewrite));
         ALL.add(new R("lazyPose", LazyPose.TRACK, true, LazyPose::rewrite));

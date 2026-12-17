@@ -73,3 +73,5 @@ class CensusPatches.java
 class CensusSites.java
 class CensusTransform.java
 key devCensus
+class WriterCensus.java
+class LuaOpCensus.java
