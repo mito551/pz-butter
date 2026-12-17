@@ -302,7 +302,7 @@ public final class SceneDriver {
                 ? autoPhase(autoSettled, windowStartMs, nowMs, sceneSec)
                 : phaseAt(since, settleSec, sceneSec);
             if (next == phase) {
-                if (phase == Phase.SETTLE) try { unpause("settle"); } catch (Throwable t) { guard.fail(t); }
+                if (phase == Phase.SETTLE || phase == Phase.WINDOW) try { unpause(phase == Phase.SETTLE ? "settle" : "scene"); } catch (Throwable t) { guard.fail(t); }
                 if (phase == Phase.SETTLE && settleAuto && autoSettleTick(nowMs)) {
                     startWindow(nowMs);
                     fireQuitIfNeeded(nowMs);
