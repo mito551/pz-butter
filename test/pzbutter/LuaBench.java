@@ -6,7 +6,7 @@ import java.util.Arrays;
 /**
  * Lua interpreter and JIT microbenchmark (the offline decision signal; the in-game A/B only has to show "no loss").
  * Run (after ./build.sh): java -cp build/test-classes:$PZ/projectzomboid.jar:$PZ/ZombieBuddy.jar pzbutter.LuaBench <arm> <workload> [warmSeconds] [rounds] [n]
- * arm: stock (the game's interpreter), woven (rewritten: LuaLoadGate and LuaErrorThrottle), x:<parts> (woven with only some of the rewrites: lg, et), jit (luaJit). workload: W1 UI-like, W2 world-like, W3 census mix.
+ * arm: stock (the game's interpreter), woven (rewritten: LuaLoadGate and LuaErrorThrottle), x:<parts> (woven with only some of the rewrites: lg, et), jit (luaJit). workload: W1 UI-like, W2 world-like, W3 census mix, W2i W2 with calls inlined, WC call shapes (reference 306567 at n=20000).
  * One JVM per arm and workload (no shared JIT profile); tools/ljbench.sh runs the arms alternately, 3 JVMs each.
  * Prints: arm workload median_ms rounds... result. Run only while no game runs: it uses every core's worth of JIT threads.
  */

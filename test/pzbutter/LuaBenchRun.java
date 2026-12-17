@@ -106,9 +106,38 @@ public final class LuaBenchRun {
         end
         """;
 
+    /** Call-shape check and bench (hunt-luacall): missing/extra args, varargs, multiple returns, tail calls, recursion, closures, __call, methods, pcall error. Reference (luajit): work(20000) = 306567. */
+    static final String CALLS = """
+        local function two(a, b) return a, b end
+        local function opt(a, b, c) if c == nil then return a + (b or 0) end return a + b + c end
+        local function va(...) local n = select('#', ...) local a = ... return n + (a or 0) end
+        local function tail(k, acc) if k == 0 then return acc end return tail(k - 1, acc + k) end
+        local function fib(k) if k < 2 then return k end return fib(k - 1) + fib(k - 2) end
+        local function mk(i) local u = i return function(d) u = u + d return u end end
+        local Callable = setmetatable({}, {__call = function(self, x) return x * 2 end})
+        local Obj = {} Obj.__index = Obj
+        function Obj:get(x) return self.v + x end
+        local o = setmetatable({v = 3}, Obj)
+        local function bad(x) if x % 7 == 0 then error("seven") end return x end
+        function work(n)
+            local s = 0
+            for k = 1, n do
+                local a, b = two(k, 1) s = s + a - b
+                s = s + opt(k) + opt(k, 2) + opt(k, 2, 3) + opt(1, 2, 3, 4)
+                s = s + va() + va(k) + va(k, nil, 3) + va(two(k, 2))
+                s = s + tail(10, 0) + fib(6)
+                local f = mk(k) s = s + f(1) + f(2)
+                s = s + Callable(k) + o:get(k)
+                local ok, v = pcall(bad, k) if ok then s = s + v else s = s + 1 end
+                s = s % 1000003
+            end
+            return s
+        end
+        """;
+
     /** Median ns of one work(n) round, after warming for warmMs; also returns every round. */
     public static long[] run(String workload, int warmMs, int rounds, int n) throws Exception {
-        String src = switch (workload) { case "W1" -> UI; case "W2" -> WORLD; case "W3" -> MIX; case "W2i" -> WORLD_INLINED; default -> throw new IllegalArgumentException(workload); };
+        String src = switch (workload) { case "W1" -> UI; case "W2" -> WORLD; case "W3" -> MIX; case "W2i" -> WORLD_INLINED; case "WC" -> CALLS; default -> throw new IllegalArgumentException(workload); };
         if (Boolean.getBoolean("pzb.jit")) { LuaJit.testSync = true; LuaJit.threshold = 100; LuaJit.guard.on = true; }
         J2SEPlatform platform = J2SEPlatform.getInstance();
         KahluaTable env = platform.newTable();
