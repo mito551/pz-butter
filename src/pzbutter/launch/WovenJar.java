@@ -283,6 +283,7 @@ public final class WovenJar {
         String paths = classPath;
         try { var m = read(list); var jars = new LinkedHashSet<>(m.inputs().keySet()); jars.addAll(m.modJars().keySet()); paths = withJars(classPath, separator, jars); }
         catch (Exception x) { Log.say("wovenJar: no list, mod classes keep the saved copy: " + x); }   // ponytail: a broken list only
+        fallbackNames = inJar;
         handBack(inJar, originalsFrom(paths, separator), install);
         LuaJitCache.discard(jar.getParent());
         try { Files.deleteIfExists(list); }   // never used again; the jar goes once a launch no longer names it
@@ -291,12 +292,17 @@ public final class WovenJar {
     }
 
     /** Every class of these as it loads gets the bytes of the jars it came from, not the saved jar's. */
+    /** C-348 diagnosis: the classes the hand-back hook replaced, and those the saved jar holds (fallback launches). */
+    private static final Set<String> handed = ConcurrentHashMap.newKeySet();
+    private static volatile Set<String> fallbackNames = Set.of();
+
     private static void handBack(Set<String> names, Function<String, byte[]> game, java.util.function.Consumer<ClassFileTransformer> install) {
         install.accept(new ClassFileTransformer() {
             @Override public byte[] transform(Module m, ClassLoader l, String name, Class<?> redefining, ProtectionDomain pd, byte[] bytes) {
                 if (redefining != null || name == null || name.startsWith("pzbutter/") || l != ClassLoader.getSystemClassLoader() || !names.contains(name)) return null;   // our own classes have no original
                 byte[] original = game.apply(name);
                 if (original == null) Log.say("wovenJar: no original of " + name);
+                else handed.add(name);
                 return original;
             }
         });
@@ -748,8 +754,26 @@ public final class WovenJar {
         return names;
     }
 
+    /** C-348: which classes of the discarded jar are loaded from it without having been handed back. One line, first 12 named. */
+    private static void diagnoseFallback() {
+        try {
+            Instrumentation inst = ZbAccess.instrumentation();
+            var miss = new ArrayList<String>();
+            int fromJarN = 0;
+            for (Class<?> c : inst.getAllLoadedClasses()) {
+                String n = c.getName().replace('.', '/');
+                if (!fallbackNames.contains(n) || !fromWoven(c.getProtectionDomain().getCodeSource())) continue;
+                fromJarN++;
+                if (!handed.contains(n) && !n.startsWith("pzbutter/")) miss.add(n);
+            }
+            Log.say("wovenJar: discard launch, " + handed.size() + " classes handed back, " + fromJarN + " loaded from the jar, " + miss.size() + " of them never handed back"
+                + (miss.isEmpty() ? "" : ": " + String.join(", ", miss.subList(0, Math.min(12, miss.size())))));
+        } catch (Throwable t) { Log.say("wovenJar: diagnosis " + t); }
+    }
+
     /** Main thread, once every mod's patches are in: saves the classes, or reports the served ones. */
     static void atFirstFrame() {
+        if (mode == Mode.FALLBACK) { diagnoseFallback(); return; }
         if (mode != Mode.DUMP && mode != Mode.SERVE) return;
         try {
             Instrumentation inst = ZbAccess.instrumentation();
