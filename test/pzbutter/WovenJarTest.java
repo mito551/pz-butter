@@ -432,6 +432,7 @@ final class WovenJarTest {
 
             String served = child(t, agent, "-XX:-AOTClassLinking", "-XX:AOTCacheOutput=" + cache);
             check(served.contains("who=woven") && Files.isRegularFile(cache), "served, and recorded: " + served);
+            check(served.contains("res=game"), "the resource is the game's class file, not the woven one: " + served);
             String cached = child(t, agent, "-XX:AOTCache=" + cache, "-Xlog:class+load:file=" + log);
             check(cached.contains("who=woven"), "served from the cache: " + cached);
             check(Files.readString(log).contains("wv.W source: shared objects file"), "the cache holds the served class");
@@ -478,6 +479,7 @@ final class WovenJarTest {
         public static void premain(String dir, java.lang.instrument.Instrumentation i) {
             inst = i;
             WovenJar.start(Path.of(dir), System.getProperty("java.class.path"), java.io.File.pathSeparator, true, Set.of(), t -> i.addTransformer(t, false));
+            WovenResources.install(i, System.getProperty("java.class.path"), java.io.File.pathSeparator);
         }
     }
 
@@ -485,6 +487,9 @@ final class WovenJarTest {
         public static void main(String[] args) throws Exception {
             Class<?> w = Class.forName("wv.W");
             System.out.println("who=" + w.getMethod("who").invoke(null));
+            try (var in = Child.class.getClassLoader().getResourceAsStream("wv/W.class")) {   // a mod that reads a class file as a resource
+                System.out.println("res=" + (in == null ? "none" : new String(in.readAllBytes(), java.nio.charset.StandardCharsets.ISO_8859_1).contains("game") ? "game" : "woven"));
+            }
             if (Boolean.getBoolean("again")) {   // never while recording: a redefined class is not cached
                 Agent.inst.retransformClasses(w);
                 System.out.println("who=" + w.getMethod("who").invoke(null));

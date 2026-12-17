@@ -112,6 +112,7 @@ public final class WovenJar {
             if (inst != null) for (Class<?> c : inst.getAllLoadedClasses()) loaded.add(c.getName().replace('.', '/'));
             start(Dirs.out("woven").toPath(), System.getProperty("java.class.path", ""), java.io.File.pathSeparator,
                 Settings.enabled && Settings.flag("wovenJar"), loaded, t -> inst.addTransformer(t, false));
+            WovenResources.install(inst, System.getProperty("java.class.path", ""), java.io.File.pathSeparator);   // a class file read as a resource is the jar's own, not the woven one
         } catch (Throwable t) {
             Log.say("wovenJar off: " + t);
         } finally {
