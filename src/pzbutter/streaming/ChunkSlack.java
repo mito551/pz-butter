@@ -17,7 +17,11 @@ public final class ChunkSlack {
     private ChunkSlack() {}
 
     static volatile boolean on, forceAny;
-    static int backlog = 24;
+    /** Backlog threshold override; 0 = max(12, 3 x the chunk grid width), 24 at the default width 8 (C-365). */
+    static int backlog = 0;
+    static java.util.function.IntSupplier gridWidth = () -> zombie.iso.IsoChunkMap.chunkGridWidth;
+    static int thresholdFor(int width) { return Math.max(12, 3 * width); }
+    static int threshold() { return backlog > 0 ? backlog : thresholdFor(gridWidth.getAsInt()); }
     private static final class Cfg { static final int MAX_WAIT = Settings.num("chunkHandoffSlackMaxWait"); }
     private static final MethodHandle UPDATE = update();
     private static final IdentityHashMap<Object, Prod> PRODS = new IdentityHashMap<>();
@@ -26,7 +30,7 @@ public final class ChunkSlack {
     static void init() {
         on = Settings.flag("chunkHandoffSlackWork");
         forceAny = Settings.flag("chunkHandoffForceAnyFrame");
-        backlog = 24;
+        backlog = 0;
         PRODS.clear();
     }
 
@@ -41,7 +45,7 @@ public final class ChunkSlack {
 
     /** True when the slack path takes over now: a cap is on, single player, and fewer than the backlog threshold wait. */
     static boolean slackNow(int queued) {
-        return on && SlackWork.active() && queued < backlog && ready.getAsBoolean();
+        return on && SlackWork.active() && queued < threshold() && ready.getAsBoolean();
     }
 
     /** The hand-over handle was found and this is single player. A test seam: the game's network classes do not initialise headless. */
