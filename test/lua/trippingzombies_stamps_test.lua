@@ -201,4 +201,30 @@ fire("OnZombieUpdate", old)
 assert(old.md.tzCooldown == nil and old.md.tzNextBump == nil and old.md.tzNextScan == nil
     and old.md.tzNextRoll == nil, "pre-TZ-1 counters left in the zombie's ModData")
 
+-- a refusal (canTrip says no) is remembered for 6 ticks: a crowd raises the event every frame and the full check is
+-- some 20 engine crossings. Once the zombie becomes eligible it rolls within those 6 ticks.
+freshGlobals(true)
+loadFile(MINE)
+fire("OnGameStart")
+local still, other = makeZombie(1), makeZombie(2, -0.05)
+local checks, moving = 0, false
+still.isDead = function() checks = checks + 1 return false end
+still.isMoving = function() return moving end
+for t = 1, 60 do
+    TICKNO = t
+    fire("OnTick")
+    fire("OnCharacterCollide", still, other)
+end
+assert(checks >= 9 and checks <= 11, "refused zombie re-checked every 6 ticks, got " .. checks .. " checks in 60")
+moving = true
+ZombRand = function() return 0 end   -- every roll trips, so a trip proves the roll happened
+for t = 61, 66 do
+    TICKNO = t
+    fire("OnTick")
+    fire("OnCharacterCollide", still, other)
+end
+local rolled = false
+for _, e in ipairs(TRIP_LOG) do if e:sub(1, 2) == "1:" then rolled = true end end
+assert(rolled, "an eligible zombie rolls within 6 ticks")
+
 Stubs.realPrint("ok")
