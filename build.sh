@@ -111,7 +111,7 @@ if (( ! DEV )); then
     mapfile -t LSRC < <(find "$B/lean-src" -name '*.java')
     "$JDK/bin/javac" --release 25 -cp "$B/pz-open.jar:$ZB_JAR" -d "$B/lean-classes" "${LSRC[@]}"
     "$JDK/bin/java" "$HERE/tools/HordeStub.java" open "$PZ_GAME/projectzomboid.jar" "$B/lean-classes" "$B/lean-classes/pzbutter/horde-open.txt"
-    cp "$HERE"/src/pzbutter/workers-*.txt "$HERE"/src/pzbutter/census-*.txt "$HERE"/src/pzbutter/*.comp "$B/lean-classes/pzbutter/"
+    cp "$HERE"/src/pzbutter/workers-*.txt "$HERE"/src/pzbutter/census-writers.txt "$HERE"/src/pzbutter/*.comp "$B/lean-classes/pzbutter/"
     cp "$HERE/mod/PZButter/42/media/pzbutter/lua-rules.txt" "$B/lean-classes/pzbutter/"
     "$JDK/bin/java" "$HERE/tools/GuardWeave.java" "$CP" "$B/lean-classes"
     JARCLASSES="$B/lean-classes"

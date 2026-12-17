@@ -102,12 +102,12 @@ final class Preload {
             var inst = ZbAccess.instrumentation();
             var loaded = new HashSet<String>();
             if (inst != null) for (Class<?> c : inst.getAllLoadedClasses()) loaded.add(c.getName());   // before anything else loads
-            if (Settings.flag("devCensus")) {
+            if (Settings.flag("devCensus")) {   // @dev-begin
                 try { Census.install(inst); }
                 catch (Throwable t) {
                     try { Census.installFailure = String.valueOf(t); } catch (Throwable ignored) {}
                 }
-            }
+            }   // @dev-end
             if (Settings.enabled && (Settings.flag("texCompress") || Settings.flag("texCompressDiskCache"))) {
                 TexCompress.preInit();
             }

@@ -68,3 +68,8 @@ key devShaderCompileTime
 key devRunCount
 key devSpriteNullGuard
 key devLootTiming
+class Census.java
+class CensusPatches.java
+class CensusSites.java
+class CensusTransform.java
+key devCensus
