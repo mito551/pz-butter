@@ -468,6 +468,7 @@ VpPatches.PackPathReal	modViewpoint
 VpPatches.PackPut	modViewpoint
 VpPatches.PackUploadEnter	modViewpoint
 VpPatches.PackUploadExit	modViewpoint
+VpPatches.PackPlaceMeter	modViewpoint
 VpPatches.RebindExit	modViewpoint
 VpPatches.RingGuard	modViewpoint
 VpPatches.SceneCulled	modViewpoint

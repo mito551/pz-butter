@@ -479,6 +479,15 @@ public final class VpPatches {
         }
     }
 
+    @Patch(className = "viewpoint.render.PackArena", methodName = "place")
+    public static class PackPlaceMeter {
+        @Patch.OnEnter
+        public static void enter(@Patch.Local("t") long t) { try { t = VpPackMeter.enter(); } catch (Throwable e) { } }
+
+        @Patch.OnExit
+        public static void exit(@Patch.Local("t") long t) { VpPackMeter.exit(t); }
+    }
+
     @Patch(className = "viewpoint.world.ChunkBuilds", methodName = "buildBudget")
     public static class ArrivalBudget {
         @Patch.OnExit
