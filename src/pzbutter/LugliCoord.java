@@ -58,7 +58,7 @@ final class LugliCoord {
         new Row("fl", "fastloading.progress", "off", "lugli.fastloading.BootProgress.ON", List.of(BootScreen.COMPAT), Side.PZB, ""),
         new Row("fl", "fastloading.logo", "keep", "lugli.fastloading.LogoSkip.KEEP", List.of("logoSkip"), Side.OFF, ""),
         new Row("fl", "fastloading.dxtprep", "off", "lugli.fastloading.DxtPrep.ON",
-            List.of("texCompress", "texCompressGpu", "texCompressDiskCache"), Side.PZB, ""),
+            List.of("texCompress", "texCompressGpu", "texCompressDiskCache"), Side.LUGLI, ""), // C-368: R-266 S6, handing it to ours cost ~60 s of world load (ours encoded 4 textures, the driver compressed the rest)
         new Row("fl", "fastloading.pixelprep", "off", "lugli.fastloading.PixelPrep.ON", List.of("mipmapArrays"), Side.LUGLI, ""),
         new Row("fl", "fastloading.paeth", "off", "lugli.fastloading.PngPaeth.ON", List.of("pngPaethFast"), Side.LUGLI, "paeth"), // B1: Lugli 28-57% faster both rounds (bench logs b1_paeth_r1/r2)
         new Row("fl", "fastloading.parse", "off", "lugli.fastloading.ScriptParse.ON", List.of("scriptParserFast"), Side.PZB, "parse"),

@@ -71,8 +71,8 @@ final class LugliCoordTest {
     }
 
     static void pzbRowWritesLugliOff() {
-        Map<String, String> w = LugliCoord.premainWrites(Set.of("fl"), k -> k.equals("texCompress"), Map.of());
-        assert w.get("fastloading.dxtprep").equals("off") : w;
+        Map<String, String> w = LugliCoord.premainWrites(Set.of("fl"), k -> k.equals("findItemOnce"), Map.of());
+        assert w.get("fastloading.finditem").equals("off") : w;
     }
 
     static void bootProgressOffReachesTheLauncher() {
@@ -91,19 +91,20 @@ final class LugliCoordTest {
         // LUGLI rows force unconditionally (brief line 13); with lugliPartOn=false only the PZB rows stay silent
         Set<String> f = LugliCoord.mainForces(Set.of("fl"), k -> false, p -> false, Map.of());
         assert f.equals(new TreeSet<>(Set.of("fileThreads", "fileInflight", "textureBufferMb", "demandPrio", "vehicleWarm", "bootPump",
-            "modScanWalk", "modReadAhead", "luaListWalk", "modInfoPrefetch", "mipmapArrays", "pngPaethFast"))) : f;
+            "modScanWalk", "modReadAhead", "luaListWalk", "modInfoPrefetch", "mipmapArrays", "pngPaethFast",
+            "texCompress", "texCompressGpu", "texCompressDiskCache"))) : f;
     }
 
     static void lateSwitchYieldsOurSide() {
         // a PZB-winner row whose Lugli part is still on: our keys are forced off, Lugli's runs alone
-        Set<String> f = LugliCoord.mainForces(Set.of("fl"), k -> true, p -> p.equals("lugli.fastloading.DxtPrep.ON"), Map.of());
-        assert f.contains("texCompress") && f.contains("texCompressGpu") && f.contains("texCompressDiskCache") : f;
+        Set<String> f = LugliCoord.mainForces(Set.of("fl"), k -> true, p -> p.equals("lugli.fastloading.ItemLookup.ON"), Map.of());
+        assert f.contains("findItemOnce") : f;
     }
 
     static void missingLugliFieldYields() {
         // unreadable Lugli field counts as Lugli on: yield (safe side, single work)
         Set<String> f = LugliCoord.mainForces(Set.of("fl"), k -> true, p -> null, Map.of());
-        assert f.contains("texCompress") : f;
+        assert f.contains("findItemOnce") : f;
     }
 
     static void onlyOptimizationsInstalled() {
