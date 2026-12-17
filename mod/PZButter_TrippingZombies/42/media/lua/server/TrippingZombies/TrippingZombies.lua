@@ -273,10 +273,28 @@ local SCAN_TICKS = 6
 local tick = 0
 local tzCd, tzBump, tzScan, tzRoll, tzUnstickActive = {}, {}, {}, {}, {}
 local tzNo = {}   -- TZ-6: collider refused by canTrip, not asked again until this tick
+-- TZ-6: half a second in ticks. A tick is a frame on a client (measured once a second); a server ticks at its tick rate.
+local refuseTicks, rateMs, rateTick = 6, nil, 0
+local function onServer() return isServer ~= nil and isServer() end
+local function updateRefuseTicks()
+    if onServer() then
+        local ok, rate = pcall(function() return getPerformance():getFramerate() end)
+        refuseTicks = (ok and type(rate) == "number" and rate >= 2) and math.floor(rate / 2) or 5
+        return
+    end
+    local now = getTimestampMs()
+    if not rateMs then
+        rateMs, rateTick = now, tick
+    elseif now - rateMs >= 1000 then
+        refuseTicks = math.max(1, math.floor((tick - rateTick) * 500 / (now - rateMs) + 0.5))
+        rateMs, rateTick = now, tick
+    end
+end
 -- PZ Butter: TZ-4 - tell PZ Butter (pzbZombieQuiet, core key zombieStride) that this zombie's OnCharacterCollide
 -- handler returns at the stamp checks until `due`, so it can skip the Lua call itself. Absent function = no skip.
 local function tzQuiet(z, due)
-    if pzbZombieQuiet then pzbZombieQuiet(z, due - tick) end
+    -- the skip counts frames of the game window's loop, which a dedicated server never runs: it would not expire there
+    if pzbZombieQuiet and not onServer() then pzbZombieQuiet(z, due - tick) end
 end
 
 -- TZ-2 far gate (D-046, user: "less tripping is acceptable"): zombies beyond the
@@ -288,6 +306,7 @@ end
 local tzFarX, tzFarY, tzFarN = {}, {}, 0
 Events.OnTick.Add(function()
     tick = tick + 1
+    updateRefuseTicks()
     pcall(function()
         local n = 0
         local online = getOnlinePlayers and getOnlinePlayers() or nil
@@ -2721,11 +2740,11 @@ local function onCharacterCollide(collider, collidedWith)
     if chance <= 0 then tzWhy = "nochance" return end
 
     -- PZ Butter: TZ-6 - a refusal leaves no cadence stamp in the original, so a crowd re-ran canTrip (some 20 engine
-    -- crossings, ~74 us) on every collision event: 96 % of this handler's time in a horde. Ask again after SCAN_TICKS.
-    -- ponytail: a zombie becoming eligible can roll up to SCAN_TICKS late; lower the number if that is ever visible.
+    -- crossings, ~74 us) on every collision event: 96 % of this handler's time in a horde. Ask again after half a second.
+    -- ponytail: a zombie becoming eligible can roll up to 0.5 s late, and a shorter brush refused at first gets no roll.
     if not canTrip(collider) then
         tzWhy = "cantrip"
-        tzNo[collider] = tick + SCAN_TICKS
+        tzNo[collider] = tick + refuseTicks
         tzQuiet(collider, tzNo[collider])
         return
     end
