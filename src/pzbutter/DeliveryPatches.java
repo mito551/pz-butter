@@ -461,12 +461,12 @@ public final class DeliveryPatches {
         public static void enter() { onRenderFlush(); }
     }
 
-    @Patch(className = "zombie.MainThread", methodName = "flushInvokeQueue")
+    @Patch(className = "zombie.MainThread", methodName = "flushInvokeQueue")   // @dev-begin
     @Uses({"present"})
     public static class MainFlush {
         @Patch.OnEnter
-        public static void enter() { InvokeQueueStats.sample(InvokeQueueStats.MAIN); }   // @dev
-    }
+        public static void enter() { InvokeQueueStats.sample(InvokeQueueStats.MAIN); }
+    }   // @dev-end
 
     @Patch(className = "zombie.input.KeyboardState", methodName = "poll")
     @Uses({"present"})
