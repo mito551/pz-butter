@@ -120,7 +120,7 @@ final class LuaGateTest {
         // the written template itself, master on: every Plan 7 key at its shipped value
         Settings.load(SelfTest.write(Settings.render(new java.util.Properties()).replace("\nenabled=false\n", "\nenabled=true\n")));
         for (String k : new String[] {"luaWorkerGate", "luaFileWriteThrottle", "logDedupe", "quietLog", "errorBoxOff", "fboChunkMisc", "lightVisionOnce", "idleBakeBoost", "zombieFovAwareness", "characterTexturePaths", "characterMaskLookup", "modelPathCache", "animTransformPool", "indexedHotLoops", "modReadAhead", "modFloorPackCompress", "windowPump", "serverNioPool"}) assert !Settings.flag(k) : k;
-        assert Settings.text("modProfile").equals("custom") && Settings.text("modCompat").equals("off");
+        assert Settings.text("modProfile").equals("custom") && Settings.text("modCompat").equals("report");
         assert Settings.flag("uiRetainedMods");
     }
 
