@@ -255,7 +255,7 @@ assert(gap == "10", "client at 20 fps re-checks every 10 ticks, got " .. gap)
 gap, rolled, quiets = refusals(true, 20, 50)           -- server set to 20 ticks a second
 assert(gap == "10", "server at tick rate 20 re-checks every 10 ticks, got " .. gap)
 assert(rolled, "server: rolls within half a second")
-assert(quiets == 0, "a server has no frame loop, so the quiet skip would never expire: not used there")
+assert(quiets > 0, "a server uses the quiet skip too")
 gap = refusals(true, 10, 250)                          -- lagging server: the setting decides, not the clock
 assert(gap == "5", "server at tick rate 10 re-checks every 5 ticks, got " .. gap)
 

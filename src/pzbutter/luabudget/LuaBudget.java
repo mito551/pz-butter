@@ -353,7 +353,7 @@ public final class LuaBudget {
     }
 
     static void resetForTest() {
-        enabled = false; hasCpuRules = false; mainThread = null; rules = new ArrayList<>(); states.clear();
+        server = false; enabled = false; hasCpuRules = false; mainThread = null; rules = new ArrayList<>(); states.clear();
         depth = 0; frameNo = frames = overFrames = lastReportNs = startCpu = 0; emaMs = 0;
         gameMs = 0; clock = () -> gameMs; pathOf = LuaBudget::reflectedPath;
         shippedText = null; shippedLoaded = false; shippedRules = null; quietRule = null;
@@ -370,6 +370,16 @@ public final class LuaBudget {
     private static long cpuNow() {
         try { return cpuBean != null ? cpuBean.getCurrentThreadCpuTime() : System.nanoTime(); }
         catch (Throwable t) { return System.nanoTime(); }
+    }
+
+    /** A dedicated server has no frame loop, so its game tick counts the quiet deadlines. Only the collide quiet skip applies there. */
+    private static boolean server;
+
+    public static void serverTick() {
+        if (!enabled) return;
+        server = true;
+        mainThread = Thread.currentThread();
+        frameNo++;
     }
 
     public static void frameStart() {
@@ -442,6 +452,7 @@ public final class LuaBudget {
         if ((r == null || !r.allows(ev)) && s.q != null && "OnCharacterCollide".equals(ev)) r = s.q;
         if (r == null || r.off) return false;
         if (!r.allows(ev)) return false;
+        if (server && !(r.always && "OnCharacterCollide".equals(ev))) return false;
         try {
             Object entity = ENTITY_EVENTS.contains(ev) && args != null && args.length > 0 ? args[0] : null;
             if (r.intervalMs > 0) return interval(r, s, entity);

@@ -293,8 +293,8 @@ end
 -- PZ Butter: TZ-4 - tell PZ Butter (pzbZombieQuiet, core key zombieStride) that this zombie's OnCharacterCollide
 -- handler returns at the stamp checks until `due`, so it can skip the Lua call itself. Absent function = no skip.
 local function tzQuiet(z, due)
-    -- the skip counts frames of the game window's loop, which a dedicated server never runs: it would not expire there
-    if pzbZombieQuiet and not onServer() then pzbZombieQuiet(z, due - tick) end
+    -- `due - tick` is in ticks: the Java side counts frames on a client and game ticks on a dedicated server
+    if pzbZombieQuiet then pzbZombieQuiet(z, due - tick) end
 end
 
 -- TZ-2 far gate (D-046, user: "less tripping is acceptable"): zombies beyond the
