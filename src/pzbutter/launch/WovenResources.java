@@ -25,7 +25,7 @@ import java.util.jar.JarFile;
  * loading itself does not go through findResource, so the woven class is still the one that runs.
  *
  * The patch is a few instructions in BuiltinClassLoader.findResource(String): the result goes through a BiFunction kept in a system
- * property (java.base cannot see our classes). Not covered: findResources (getResources) still lists the woven entry.
+ * property (java.base cannot see our classes). findResources(String) (getResources) goes through the same function, entry by entry.
  */
 final class WovenResources {
     private WovenResources() {}
@@ -45,7 +45,7 @@ final class WovenResources {
             }
             if (!woven || inst == null) return;
             var files = new ConcurrentHashMap<Path, JarFile>();
-            System.getProperties().put(KEY, (BiFunction<String, URL, URL>) (name, url) -> redirect(name, url, originals, files));
+            System.getProperties().put(KEY, (BiFunction<String, Object, Object>) (name, v) -> v instanceof URL u ? redirect(name, u, originals, files) : v instanceof java.util.Enumeration<?> en ? redirectAll(name, en, originals, files) : v);
             inst.addTransformer(new Patch(), true);
             inst.retransformClasses(Class.forName(TARGET.replace('/', '.')));
         } catch (Throwable t) {
@@ -74,15 +74,24 @@ final class WovenResources {
         return url;
     }
 
-    /** findResource(String) returns through the property's function. */
+    /** The enumeration findResources answers with, each URL as {@link #redirect} would give it. */
+    static java.util.Enumeration<URL> redirectAll(String name, java.util.Enumeration<?> en, List<Path> originals, ConcurrentHashMap<Path, JarFile> files) {
+        var out = new java.util.LinkedHashMap<String, URL>();   // the woven entry and the original now name one URL: list it once, as without the jar
+        while (en.hasMoreElements()) { URL u = redirect(name, (URL) en.nextElement(), originals, files); out.putIfAbsent(u.toExternalForm(), u); }
+        return java.util.Collections.enumeration(out.values());
+    }
+
+    /** findResource(String) and findResources(String) return through the property's function. */
     static byte[] patch(byte[] bytes) {
         ClassFile cf = ClassFile.of();
         ClassDesc props = ClassDesc.of("java.util.Properties"), obj = ClassDesc.of("java.lang.Object"), fn = ClassDesc.of("java.util.function.BiFunction"),
-            url = ClassDesc.of("java.net.URL"), sys = ClassDesc.of("java.lang.System");
+            sys = ClassDesc.of("java.lang.System");
         return cf.transformClass(cf.parse(bytes), ClassTransform.transformingMethodBodies(
-            m -> m.methodName().equalsString("findResource") && m.methodType().equalsString("(Ljava/lang/String;)Ljava/net/URL;"),
+            m -> (m.methodName().equalsString("findResource") && m.methodType().equalsString("(Ljava/lang/String;)Ljava/net/URL;"))
+                || (m.methodName().equalsString("findResources") && m.methodType().equalsString("(Ljava/lang/String;)Ljava/util/Enumeration;")),
             (cb, e) -> {
                 if (e instanceof ReturnInstruction r && r.opcode() == Opcode.ARETURN) {
+                    ClassDesc ret = cb.methodInfo().methodTypeSymbol().returnType();
                     int found = cb.allocateLocal(java.lang.classfile.TypeKind.REFERENCE);
                     cb.astore(found)
                       .invokestatic(sys, "getProperties", MethodTypeDesc.of(props))
@@ -91,7 +100,7 @@ final class WovenResources {
                       .checkcast(fn)
                       .aload(1).aload(found)
                       .invokeinterface(fn, "apply", MethodTypeDesc.of(obj, obj, obj))
-                      .checkcast(url)
+                      .checkcast(ret)
                       .areturn();
                 } else {
                     cb.with(e);
