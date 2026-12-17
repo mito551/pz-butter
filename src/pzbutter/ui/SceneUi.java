@@ -10,6 +10,7 @@ public final class SceneUi implements SceneDriver.Action {
     public interface Lua { Object[] call(String fn, Object... args); }
 
     static final String[] UI_CYCLE = {"inventory", "crafting", "character", "menu", "options"};
+    static final String[] HOP_CYCLE = {"hop"};       // every step: jump 60 tiles on, so new chunks load
     static final String[] HORSE_CYCLE = {"mount"};   // every step: still mounted, else spawn and mount
     static final String[] MAP_CYCLE = {"open", "panN", "panE", "panS", "panW", "zoomIn", "zoomOut"};
     static final long STEP_MS = 5000;
@@ -40,7 +41,7 @@ public final class SceneUi implements SceneDriver.Action {
 
     int failed() { return failed; }
 
-    private String[] cycle() { return "map".equals(kind) ? MAP_CYCLE : "horse".equals(kind) ? HORSE_CYCLE : UI_CYCLE; }
+    private String[] cycle() { return "map".equals(kind) ? MAP_CYCLE : "horse".equals(kind) ? HORSE_CYCLE : "hop".equals(kind) ? HOP_CYCLE : UI_CYCLE; }
 
     public void start() {
         startMs = 0;

@@ -29,6 +29,18 @@ local function closeUi()
     end
 end
 
+local hops = 0
+local DIRS = { { 1, 0 }, { 0, 1 }, { -1, 0 }, { 0, -1 } }
+local function hop() -- square loop, 10 jumps a side: each jump loads new chunks
+    local p = getPlayer()
+    if not p then return false end
+    local d = DIRS[math.floor(hops / 10) % 4 + 1]
+    hops = hops + 1
+    p:setGhostMode(true)
+    p:teleportTo(math.floor(p:getX()) + d[1] * 60, math.floor(p:getY()) + d[2] * 60, 0)
+    return true
+end
+
 local horse
 local function mountHorse()
     local p = getPlayer()
@@ -123,6 +135,7 @@ function PZButterSceneUi(kind, view)
             return true
         end
         if kind == "map" then return mapView(view) end
+        if kind == "hop" then return view == "close" or hop() end
         if kind == "horse" then return view == "close" or mountHorse() end
         return openView(view)
     end)

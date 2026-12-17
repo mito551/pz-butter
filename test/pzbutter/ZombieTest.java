@@ -881,7 +881,7 @@ final class ZombieTest {
         String src = java.nio.file.Files.readString(new java.io.File(System.getProperty("user.dir"), "src/pzbutter/Patches.java").toPath());
         int exit = src.indexOf("public static void exit()");
         assert exit > 0 && src.indexOf("ZombiePatches.onFrameEnd();", exit) > 0;
-        String line = src.substring(exit, src.indexOf('\n', exit));
+        String line = src.substring(exit, src.indexOf('\n', exit)).replace("/*@dev*/ ", "").replace(" /*@end*/", "");   // lean-build markers
         assert line.trim().endsWith("if (Census.guard.on) Census.frameEnd(System.nanoTime()); }") : line;
     }
 

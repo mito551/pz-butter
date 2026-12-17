@@ -2,6 +2,7 @@
 -- inventory looking for an untagged journal on every tick. The three are taken off OnTick and run together from one
 -- governor: every tick for the first BURST ticks of a character (the mod's clock settle counts 30 calls), then once
 -- every EVERY_MS (a time, not a tick count: OnTick follows the frame rate). Their bodies are not touched.
+if not PZButter then return end
 require "PZButter/HandlerCensus"
 
 local SUFFIX = "media/lua/client/thisisyourlife/tiylsurvivorjournal.lua"
