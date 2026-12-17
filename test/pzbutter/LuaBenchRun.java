@@ -56,6 +56,29 @@ public final class LuaBenchRun {
         end
         """;
 
+    /** Cheat-ladder probe (hunt-luajit): WORLD with pick() and dist() inlined by hand; same result as W2. jit on W2i vs W2 sizes the gain of compiled calls. */
+    static final String WORLD_INLINED = """
+        Cfg = {zombies = {max = 100, speed = {walk = 1, run = 2}}, flags = {night = false, rain = true}}
+        function work(n)
+            local zs = {}
+            for i = 1, 40 do zs[i] = {x = i, y = i * 2, state = (i % 2 == 0) and "idle" or "chase", target = nil, info = {hp = 10, mod = {a = 1}}} end
+            local s = 0
+            for k = 1, n do
+                for i = 1, 40 do
+                    local z = zs[i]
+                    local o = zs[(i % 40) + 1]
+                    if z.info.hp == 10 then
+                        if z.state == "idle" then s = s + Cfg.zombies.speed.walk else s = s + Cfg.zombies.speed.run end
+                    end
+                    if z.info.mod.a == 1 and not Cfg.flags.night then s = s + (z.x - o.x + z.y - o.y) end
+                    if Cfg.flags.rain then s = s + 1 end
+                    if z.target then s = s - 1 end
+                end
+            end
+            return s
+        end
+        """;
+
     static final String MIX = """
         K = {k = 4}
         local t = {a = 1, b = {c = 2, d = {e = 3}}, n = false, s = 's'}
@@ -85,7 +108,7 @@ public final class LuaBenchRun {
 
     /** Median ns of one work(n) round, after warming for warmMs; also returns every round. */
     public static long[] run(String workload, int warmMs, int rounds, int n) throws Exception {
-        String src = switch (workload) { case "W1" -> UI; case "W2" -> WORLD; case "W3" -> MIX; default -> throw new IllegalArgumentException(workload); };
+        String src = switch (workload) { case "W1" -> UI; case "W2" -> WORLD; case "W3" -> MIX; case "W2i" -> WORLD_INLINED; default -> throw new IllegalArgumentException(workload); };
         if (Boolean.getBoolean("pzb.jit")) { LuaJit.testSync = true; LuaJit.threshold = 100; LuaJit.guard.on = true; }
         J2SEPlatform platform = J2SEPlatform.getInstance();
         KahluaTable env = platform.newTable();
