@@ -479,6 +479,12 @@ public final class VpPatches {
         }
     }
 
+    @Patch(className = "viewpoint.world.ChunkBuilds", methodName = "buildBudget")
+    public static class ArrivalBudget {
+        @Patch.OnExit
+        public static void exit(@Patch.Return(readOnly = false) long ret) { ret = VpArrival.onBuildBudget(ret); }
+    }
+
     /** VpPacing (held): the far-world budget shrinks while the frame is hot, restored on exit. */
     @Patch(className = "viewpoint.far.FarWorld", methodName = "update")
     public static class FarBudget {

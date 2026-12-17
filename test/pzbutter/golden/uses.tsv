@@ -416,6 +416,7 @@ VhPatches.SleepDriver	modViewpointVehicleHandling
 VhPatches.SleepScanClose	modViewpointVehicleHandling
 VhPatches.SleepScanOpen	modViewpointVehicleHandling
 VhPatches.Uniforms	modViewpointVehicleHandling
+VpPatches.ArrivalBudget	modViewpoint
 VpPatches.ArtDecode	modViewpoint
 VpPatches.ArtRead	modViewpoint
 VpPatches.ArtSize	modViewpoint
