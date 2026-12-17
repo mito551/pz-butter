@@ -1,0 +1,6 @@
+name=Butter Smooth for Last Ones Standing
+id=PZButter_LastOnesStanding
+versionMin=42.21
+require=\LastOnesStanding1993
+description=Fix for Last Ones Standing: its record sweep calls a pairs iterator by hand, which fails under LuaJIT (pz-luajit): the sweep errored every few frames and never ran. Its code is not copied or changed; the sweep function gets a pairs that works that way.
+loadModAfter=LastOnesStanding1993

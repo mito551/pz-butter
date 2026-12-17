@@ -251,14 +251,24 @@ local function scanNear()
     for _, dz in ipairs(levels) do
         local z = sq:getZ() + dz
         if z >= -32 and z <= 31 then
-            for dx = -R, R do
-                for dy = -R, R do
-                    local s = cell:getGridSquare(sq:getX() + dx, sq:getY() + dy, z)
-                    if s then
-                        local objs = s:getObjects()
-                        for i = 0, objs:size() - 1 do
-                            local o = objs:get(i)
-                            if not tracked[o] and instanceof(o, "IsoLightSwitch") and switchId(o) then tracked[o] = true end
+            if vlpFind then   -- PZ Butter: VLP-3 - the walk runs in Java; Lua sees only the light switches
+                local found = vlpFind(sq:getX() - R, sq:getY() - R, sq:getX() + R, sq:getY() + R, z, "switch")
+                local i = 1
+                while found[i] do
+                    local o = found[i]
+                    if not tracked[o] and switchId(o) then tracked[o] = true end
+                    i = i + 1
+                end
+            else
+                for dx = -R, R do
+                    for dy = -R, R do
+                        local s = cell:getGridSquare(sq:getX() + dx, sq:getY() + dy, z)
+                        if s then
+                            local objs = s:getObjects()
+                            for i = 0, objs:size() - 1 do
+                                local o = objs:get(i)
+                                if not tracked[o] and instanceof(o, "IsoLightSwitch") and switchId(o) then tracked[o] = true end
+                            end
                         end
                     end
                 end
