@@ -1,11 +1,11 @@
 -- PZ Butter fix for This Is Your Life: TIYLSurvivorJournal.lua puts three functions on OnTick. One walks the whole
 -- inventory looking for an untagged journal on every tick. The three are taken off OnTick and run together from one
--- governor: every tick for the first BURST ticks of a character (the mod's clock settle counts 30 calls), then one
--- tick in EVERY. Their bodies are not touched.
+-- governor: every tick for the first BURST ticks of a character (the mod's clock settle counts 30 calls), then once
+-- every EVERY_MS (a time, not a tick count: OnTick follows the frame rate). Their bodies are not touched.
 require "PZButter/HandlerCensus"
 
 local SUFFIX = "media/lua/client/thisisyourlife/tiylsurvivorjournal.lua"
-local BURST, EVERY = 60, 30
+local BURST, EVERY_MS = 60, 1000
 
 Events.OnGameStart.Add(function()
     local C = PZButter and PZButter.Census
@@ -14,32 +14,33 @@ Events.OnGameStart.Add(function()
         return
     end
     C.finish()
-    local handlers = {}
+    local handlers, missed = {}, nil
     for _ = 1, 8 do
         local taken = false
-        local fn = C.route("OnTick", function(entry)
+        local fn, why = C.route("OnTick", function(entry)
             local file = entry.file and entry.file:gsub("\\", "/"):lower()
             if taken or not file or file:sub(-#SUFFIX) ~= SUFFIX then return false end
             taken = true
             return true
         end)
-        if not fn then break end
+        if not fn then missed = why break end
         handlers[#handlers + 1] = fn
     end
     if #handlers == 0 then
-        print("[PZButter_ThisIsYourLife] journal governor off (handlers not found)")
+        print("[PZButter_ThisIsYourLife] journal governor off (handlers not found: " .. tostring(missed) .. ")")
         return
     end
 
-    local age, wait, warned = 0, 0, false
+    local age, last, warned = 0, 0, false
     Events.OnCreatePlayer.Add(function() age = 0 end)
     Events.OnTick.Add(function()
         if age < BURST then
             age = age + 1
+            last = getTimestampMs()
         else
-            wait = wait + 1
-            if wait < EVERY then return end
-            wait = 0
+            local now = getTimestampMs()
+            if now - last < EVERY_MS then return end
+            last = now
         end
         for i = 1, #handlers do
             local ok, err = pcall(handlers[i])

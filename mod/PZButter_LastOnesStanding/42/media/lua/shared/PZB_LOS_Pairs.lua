@@ -1,5 +1,5 @@
--- PZ Butter fix for Last Ones Standing: it calls pairs() iterators by hand (`it = pairs(t); it()`), which Kahlua
--- rejects ("table expected, got no value"). The affected functions get a pairs whose iterator needs no argument;
+-- PZ Butter fix for Last Ones Standing: it calls pairs() iterators by hand (`it = pairs(t); it()`), which works in the
+-- game's own Lua but not under LuaJIT (pz-luajit): "table expected, got no value". The affected functions get a pairs whose iterator needs no argument;
 -- their bodies are not touched. This file covers LOS.walker: it runs after LOS_Core and before the server files
 -- that build their walkers, and a closure takes the environment of the function that made it.
 require "LastOnesStanding/LOS_Core"

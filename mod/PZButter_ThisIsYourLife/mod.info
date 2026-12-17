@@ -2,5 +2,5 @@ name=Butter Smooth for This Is Your Life
 id=PZButter_ThisIsYourLife
 versionMin=42.21
 require=\PZButter,\ThisIsYourLife
-description=Load-after patch for This Is Your Life. Its three per-tick journal handlers (one walks the whole inventory) run every tick for the first two seconds of a character and about once a second after that. A journal that needs granting or adopting can appear up to a second later.
+description=Load-after patch for This Is Your Life. Its three per-tick journal handlers (one walks the whole inventory) run every tick for the first two seconds of a character and once a second after that. A journal that needs granting or adopting can appear up to a second later.
 loadModAfter=ThisIsYourLife,PZButter
