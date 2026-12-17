@@ -2,5 +2,5 @@ name=Butter Smooth for True Ragdolls & Tripping Zombies
 id=PZButter_TrippingZombies
 versionMin=42.21
 require=\TrippingZombies
-description=Load-after patch for True Ragdolls & Tripping Zombies. Cadence counters become tick stamps in memory, so the per-tick ModData reads and writes on every zombie disappear.
+description=Load-after patch for True Ragdolls & Tripping Zombies. Cadence counters become tick stamps in memory, so the per-tick ModData reads and writes on every zombie disappear. The trip check after a bump also runs far less often. Trade-off: a zombie that could not trip is checked again only after half a second, so zombies trip somewhat less often.
 loadModAfter=TrippingZombies
