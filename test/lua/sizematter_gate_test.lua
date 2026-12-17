@@ -16,7 +16,7 @@ local function setup(o)
     Events.OnGameStart, Events.OnZombieUpdate, Events.OnTick = mkEvent(), mkEvent(), mkEvent()
     function isClient() return o.mp or false end
     function isServer() return false end
-    function getModInfoByID() return { getModVersion = function() return o.version or "0.4.4" end } end
+    function getModInfoByID() return { getModVersion = function() return o.version or "0.4.4.1" end } end
     SandboxVars = { ViewpointSizeMatters = { ZombiesEnabled = true, ZombieMaxBodyShape = 3 } }
     local env = { log = {}, prof = false, md = {}, id = 5, female = false }
     env.mutate = nil

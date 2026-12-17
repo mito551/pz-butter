@@ -54,7 +54,7 @@ PZButter = { smooth = { sizematter = true }, Census = { routeByFile = routeByFil
 
 function isClient() return false end
 function isServer() return false end
-function getModInfoByID() return { getModVersion = function() return "0.4.4" end } end
+function getModInfoByID() return { getModVersion = function() return "0.4.4.1" end } end
 local tombOn = false
 function getActivatedMods() return { contains = function(_, id) return id == "TombBody" and tombOn end } end
 

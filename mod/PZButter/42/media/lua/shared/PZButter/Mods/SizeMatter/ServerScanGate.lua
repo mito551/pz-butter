@@ -1,10 +1,10 @@
--- PZ Butter fix for Size Matters 0.4.4 (SM-1 server half). VSMServer's scan asks
+-- PZ Butter fix for Size Matters 0.4.4 and 0.4.4.1 (SM-1 server half). VSMServer's scan asks
 -- P.assignZombie and Morph.assignZombie for every managed zombie once a second; the
 -- two assignments are deterministic, so each zombie is stamped in its modData and the
 if not (PZButter and PZButter.smooth and PZButter.smooth.sizematter) then return end
 -- calls are skipped once two consecutive runs changed nothing under the same sandbox
 -- generation. A-Life-owned zombies always run. Single player and dedicated servers.
-local BUILT_FOR = "0.4.4"
+local BUILT_FOR = { ["0.4.4"] = true, ["0.4.4.1"] = true }
 
 if PZButter and PZButter.smServerGate then return end
 PZButter = PZButter or {}
@@ -18,8 +18,8 @@ if not (okP and type(P) == "table" and type(P.assignZombie) == "function"
 end
 local info = getModInfoByID and getModInfoByID("SizeMatter")
 local v = info and info:getModVersion()
-if v ~= BUILT_FOR then
-    print("[PZButter sizeMatter] server scan gate off (Size Matters is " .. tostring(v) .. ", built for " .. BUILT_FOR .. ")")
+if not BUILT_FOR[v] then
+    print("[PZButter sizeMatter] server scan gate off (Size Matters is " .. tostring(v) .. ", built for 0.4.4.1)")
     return
 end
 
@@ -32,6 +32,7 @@ local op, om = P.assignZombie, Morph.assignZombie
 -- ever shows.
 local gen = 0
 local lastSig = nil
+local profOn = false
 local function signature()
     local sv = SandboxVars and SandboxVars.ViewpointSizeMatters
     local parts = {}
@@ -47,6 +48,7 @@ local function signature()
     parts[#parts + 1] = "perf=" .. tostring(okPerf and type(perf) == "table" and perf.enabled and perf.enabled() or false)
     local okProf, prof = pcall(require, "VSMZombieProfession")
     parts[#parts + 1] = "prof=" .. tostring(okProf and type(prof) == "table" and prof.enabled and prof.enabled() or false)
+    profOn = okProf and type(prof) == "table" and prof.enabled and prof.enabled() or false
     return table.concat(parts, "|")
 end
 local function sample()
@@ -67,12 +69,12 @@ end)
 -- before the run with what the run left behind; two unchanged runs under one gen let
 -- the call be skipped. A-Life ownership is a stamped field: a zombie handed to A-Life
 -- (or handed back) is re-run at once.
-local function gate(orig, prefix, readFields, N, skipValue)
+local function gate(orig, prefix, readFields, N, skipValue, pending)
     return function(z)
         local okm, md = pcall(z.getModData, z)
         if not okm or type(md) ~= "table" then return orig(z) end
         -- A-Life zombies always run: their height is not one of the stamped fields
-        if md.ProjectALifeOwned == true or md.ProjectALifeActor == true then return orig(z) end
+        if md.ProjectALifeOwned == true or md.ProjectALifeActor == true or (pending and pending(md)) then return orig(z) end
         local genKey, nKey = prefix .. "Gen", prefix .. "N"
         if md[genKey] == gen then
             local same = (md[prefix .. "N"] or 0) >= 2
@@ -130,6 +132,8 @@ local function mField(i, z, md)
 end
 
 P.assignZombie = gate(op, "VSM_pzbA", pField, 9, function(md) return md[HEIGHT] end)
-Morph.assignZombie = gate(om, "VSM_pzbB", mField, 9, function() return nil end)
+Morph.assignZombie = gate(om, "VSM_pzbB", mField, 9, function() return nil end,
+    -- the profession is resolved some time after the zombie appears; unchanged answers until then mean "not yet"
+    function(md) return profOn and md.VSM_ProfessionMorphToken == nil end)
 PZButter.smServerGate = true
 print("[PZButter sizeMatter] server scan gate on")

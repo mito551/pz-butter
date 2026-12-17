@@ -1,9 +1,9 @@
 if not (PZButter and PZButter.smooth and PZButter.smooth.sizematter) then return end
--- PZ Butter fix for Size Matters 0.4.4: SM-1 and SM-2. VSMPolicy.assignZombie (height) and VSMMorphPolicy.assignZombie (body)
+-- PZ Butter fix for Size Matters 0.4.4 and 0.4.4.1: SM-1 and SM-2. VSMPolicy.assignZombie (height) and VSMMorphPolicy.assignZombie (body)
 -- are wrapped in a memo that skips a zombie once two consecutive real runs changed nothing, so every caller is covered (the
 -- per-update handler and the once-a-second scan). The A-Life and morph handlers are replaced by one gate that goes straight to
 -- the memo (SM-3 below: the model handler is skipped while it has nothing to do). The stamps live in the zombie's mod data: Kahlua has no weak tables. Single player only.
-local BUILT_FOR = "0.4.4"
+local BUILT_FOR = { ["0.4.4"] = true, ["0.4.4.1"] = true }
 
 Events.OnGameStart.Add(function()
     local C = PZButter.Census
@@ -11,8 +11,8 @@ Events.OnGameStart.Add(function()
     if isClient() or isServer() then print("[PZButter sizeMatter] zombie gate off (multiplayer)") return end
     local info = getModInfoByID and getModInfoByID("SizeMatter")
     local v = info and info:getModVersion()
-    if v ~= BUILT_FOR then
-        print("[PZButter sizeMatter] zombie gate off (Size Matters is " .. tostring(v) .. ", built for " .. BUILT_FOR .. ")")
+    if not BUILT_FOR[v] then
+        print("[PZButter sizeMatter] zombie gate off (Size Matters is " .. tostring(v) .. ", built for 0.4.4.1)")
         return
     end
     if PZButter.smGate then return end

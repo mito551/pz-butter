@@ -49,7 +49,8 @@ modules.VSMMorphPolicy = {
     end,
 }
 modules.VSMZombiePerformance = { enabled = function() return perfOn end }
-modules.VSMZombieProfession = { enabled = function() return false end }
+local profOn = false
+modules.VSMZombieProfession = { enabled = function() return profOn end }
 
 SandboxVars = { ViewpointSizeMatters = { ZombieHeight = true, NPCFoo = 1 } }
 
@@ -58,7 +59,7 @@ Events = {
     OnGameStart = { Add = function() end },
 }
 
-function getModInfoByID() return { getModVersion = function() return "0.4.4" end } end
+function getModInfoByID() return { getModVersion = function() return "0.4.4.1" end } end
 
 PZButter = { smooth = { sizematter = true } }
 
@@ -120,5 +121,16 @@ assert(P.assignZombie(bare) == nil, "perf-off zombie answers nil again")
 assert(pp == 11, "confirm run after one unchanged answer: " .. pp)
 assert(P.assignZombie(bare) == nil, "perf-off zombie answers nil a third time")
 assert(pp == 11, "perf-off unchanged zombie is skipped: " .. pp)
+
+-- profession shapes on: until the mod has resolved the zombie's profession it must be asked again
+profOn = true
+for _ = 1, 60 do tickFn() end
+local waiting = mkZ(7001, false)
+local before = mp
+for _ = 1, 5 do Morph.assignZombie(waiting) end
+assert(mp == before + 5, "an unresolved profession is never skipped: " .. (mp - before))
+waiting.md.VSM_ProfessionMorphToken = "7001:M"
+for _ = 1, 5 do Morph.assignZombie(waiting) end
+assert(mp == before + 7, "resolved: confirm, then skip: " .. (mp - before))
 
 Stubs.realPrint("ok")

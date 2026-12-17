@@ -1,4 +1,4 @@
--- PZ Butter fix for Size Matters 0.4.4. Two census takeovers, single player only:
+-- PZ Butter fix for Size Matters 0.4.4 and 0.4.4.1. Two census takeovers, single player only:
 --  1. VSMModOrderGuard + VSMVersionWarning answer OnPreUIDraw for the whole session; the
 if not (PZButter and PZButter.smooth and PZButter.smooth.sizematter) then return end
 --     guard only matters while the mod selector exists and the warning is a one-shot.
@@ -8,7 +8,7 @@ if not (PZButter and PZButter.smooth and PZButter.smooth.sizematter) then return
 --     absent (state.enabled can only be true with TombBody); when it is present the
 --     routed handler runs unchanged. The TombBody answer is sampled every 60 ticks,
 --     so installing or removing TombBody is noticed up to a second late.
-local BUILT_FOR = "0.4.4"
+local BUILT_FOR = { ["0.4.4"] = true, ["0.4.4.1"] = true }
 
 Events.OnGameStart.Add(function()
     local C = PZButter and PZButter.Census
@@ -16,8 +16,8 @@ Events.OnGameStart.Add(function()
     if isClient() or isServer() then print("[PZButter sizeMatter] census gates off (multiplayer)") return end
     local info = getModInfoByID and getModInfoByID("SizeMatter")
     local v = info and info:getModVersion()
-    if v ~= BUILT_FOR then
-        print("[PZButter sizeMatter] census gates off (Size Matters is " .. tostring(v) .. ", built for " .. BUILT_FOR .. ")")
+    if not BUILT_FOR[v] then
+        print("[PZButter sizeMatter] census gates off (Size Matters is " .. tostring(v) .. ", built for 0.4.4.1)")
         return
     end
     C.finish()
