@@ -25,7 +25,7 @@ public final class Patches {
 
     /** Dedicated server: once per server tick (the client's counter is Frame below). */
     @Patch(className = "zombie.gameStates.IngameState", methodName = "update")
-    @On(Threads.Kind.MAIN)
+    @On(Threads.Kind.ANY)   // the server tick thread is its main thread; Threads.main() is the client's render-owner check
     public static class ServerGameTick {
         @Patch.OnEnter
         public static void enter() { if (zombie.network.GameServer.server) LuaBudget.serverTick(); }
