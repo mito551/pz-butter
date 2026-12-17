@@ -315,3 +315,5 @@ hordeAnim	perf	hordeAnim=true	horde	horde bone pose cache / animation batch	GAP:
 hordeRender	perf	hordeRender=true	horde	horde impostor atlas (Crowd)	GAP:needs unattended horde A/B run	bare	Sandbox/pzb-test-bare	none	sub-keys: hordeAtlas hordeMdl hordeTurn hordeThin hordeFirst	
 hordePerf	perf	hordePerf=true	horde	horde misc perf (panels, cars, blood, events)	GAP:needs unattended horde A/B run	bare	Sandbox/pzb-test-bare	none	sub-keys: hordePanels hordeCars hordeMask hordeTab hordeBlood hordeDolls hordeMips hordeBeasts hordeEarly hordePack	
 hordeTune	perf	hordeTune=true	horde	horde adaptive tuning (Tune)	GAP:needs unattended horde A/B run	bare	Sandbox/pzb-test-bare	none		
+mod:PZButter_LastOnesStanding	mod			mod optimization	GAP:new patch, one q1217 run row	LastOnesStanding1993,PZButter_LastOnesStanding	Sandbox/pzb-test-bare	none		
+mod:PZButter_ThisIsYourLife	mod			mod optimization	GAP:new patch, one q1217 run row	ThisIsYourLife,PZButter_ThisIsYourLife	Sandbox/pzb-test-bare	none		
