@@ -38,6 +38,10 @@ final class StreamFastTest {
 
     static void handoffSlackOnlyWhenCapped() {
         ChunkSlack.on = true;
+        assert ChunkSlack.thresholdFor(5) == 15 && ChunkSlack.thresholdFor(8) == 24 && ChunkSlack.thresholdFor(13) == 39 && ChunkSlack.thresholdFor(2) == 12 : "C-365: max(12, 3 x width)";
+        ChunkSlack.backlog = 0;
+        ChunkSlack.gridWidth = () -> 8;
+        assert ChunkSlack.threshold() == 24;
         ChunkSlack.backlog = 24;
         SlackWork.uncapped();
         assert !ChunkSlack.slackNow(3) : "inert uncapped";

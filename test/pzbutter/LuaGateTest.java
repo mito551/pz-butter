@@ -120,13 +120,13 @@ final class LuaGateTest {
         // the written template itself, master on: every Plan 7 key at its shipped value
         Settings.load(SelfTest.write(Settings.render(new java.util.Properties()).replace("\nenabled=false\n", "\nenabled=true\n")));
         for (String k : new String[] {"luaWorkerGate", "luaFileWriteThrottle", "logDedupe", "quietLog", "errorBoxOff", "fboChunkMisc", "lightVisionOnce", "idleBakeBoost", "zombieFovAwareness", "characterTexturePaths", "characterMaskLookup", "modelPathCache", "animTransformPool", "indexedHotLoops", "modReadAhead", "modFloorPackCompress", "windowPump", "serverNioPool"}) assert !Settings.flag(k) : k;
-        assert Settings.text("modProfile").equals("custom") && Settings.text("modCompat").equals("off");
+        assert Settings.text("modProfile").equals("custom") && Settings.text("modCompat").equals("report");
         assert Settings.flag("uiRetainedMods");
     }
 
     static void settingsTemplateHasPlan7Keys() {
         String t = Settings.render(new java.util.Properties());
-        for (String k : new String[] {"luaWorkerGate=false", "luaFileWriteThrottle=false", "logDedupe=false", "quietLog=false", "errorBoxOff=false", "fboChunkMisc=false", "lightVisionOnce=false", "idleBakeBoost=false", "zombieFovAwareness=false", "characterTexturePaths=false", "characterMaskLookup=false", "modelPathCache=false", "animTransformPool=false", "zombieVocalSet=true", "indexedHotLoops=false", "modReadAhead=false", "modFloorPackCompress=false", "windowPump=false", "serverNioPool=false", "modProfile=custom", "modCompat=off"})
+        for (String k : new String[] {"luaWorkerGate=false", "luaFileWriteThrottle=false", "logDedupe=false", "quietLog=false", "errorBoxOff=false", "fboChunkMisc=false", "lightVisionOnce=false", "idleBakeBoost=false", "zombieFovAwareness=false", "characterTexturePaths=false", "characterMaskLookup=false", "modelPathCache=false", "animTransformPool=false", "zombieVocalSet=true", "indexedHotLoops=false", "modReadAhead=false", "modFloorPackCompress=false", "windowPump=false", "serverNioPool=false", "modProfile=custom", "modCompat=report"})
             assert SelfTest.dflt(k) : k;
     }
 
@@ -1309,8 +1309,8 @@ final class LuaGateTest {
         assert ModCompat.mode().equals("report");
         Settings.load(SelfTest.write("enabled=true\nmodCompat=bogus\n"));
         assert ModCompat.mode().equals("off");
-        Settings.load(SelfTest.write("enabled=true\n"));                                          // shipped defaults: no scan
-        assert ModCompat.mode().equals("off");
+        Settings.load(SelfTest.write("enabled=true\n"));                                          // shipped defaults: report only
+        assert ModCompat.mode().equals("report");
         Settings.load(SelfTest.write("enabled=false\nmodProfile=performance\n"));
         assert ModCompat.mode().equals("off");
     }
@@ -1540,13 +1540,13 @@ final class LuaGateTest {
         LuaTiming.init();
     }
 
-    /** off (the shipped default) scans nothing and forces nothing headless; only the Lugli/Chad coordination speaks (R-294: it must run with off too); a failing scan never throws. */
+    /** off (a player's choice; the default is report) scans nothing and forces nothing headless; only the Lugli/Chad coordination speaks (R-294: it must run with off too); a failing scan never throws. */
     static void modCompatInitOffDoesNothing() {
         java.io.PrintStream out = System.out;
         java.io.ByteArrayOutputStream cap = new java.io.ByteArrayOutputStream();
         try {
             System.setOut(new java.io.PrintStream(cap, true));
-            Settings.load(SelfTest.write("enabled=true\n"));
+            Settings.load(SelfTest.write("enabled=true\nmodCompat=off\n"));
             ModCompat.init();
             assert !cap.toString().contains("modCompat") && cap.toString().contains("lugliCoord:") && Settings.forcedSnapshot().isEmpty() : cap;
             Settings.load(SelfTest.write("enabled=true\nmodCompat=auto\n"));

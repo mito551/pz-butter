@@ -506,6 +506,7 @@ serverCellSpread SERVER SPEEDUP unit=server role=part
 serverNioPool SERVER SPEEDUP unit=server role=part
 vehicleSendMs SERVER TRADEOFF 16 150 unit=server role=option
 vehicleRemoteSmooth WORLD SPEEDUP unit=server role=part
+vehicleRemoteMode WORLD TRADEOFF needs=vehicleRemoteSmooth unit=server role=option
 slackWork FRAME TRADEOFF role=component
 frameBudgetShared FRAME TRADEOFF needs=slackWork unit=present role=part
 luaTickHz LUA TRADEOFF 0 240 stock=0 unit=luabudget role=option
@@ -573,6 +574,7 @@ pngPaethFast BOOT SPEEDUP unit=parsers role=part
 packIndex BOOT SPEEDUP unit=loadcache role=part
 noIntroWait BOOT TRADEOFF unit=bootscreens role=option
 noClickToStart BOOT TRADEOFF unit=bootscreens role=option
+fastRejoin BOOT TRADEOFF unit=bootscreens role=option
 bootFileThreads BOOT SPEEDUP -1 64 needs=bootPump role=component
 bootPump BOOT SPEEDUP unit=loadparallel role=part
 earlyModels BOOT SPEEDUP unit=loadparallel role=part
@@ -910,7 +912,7 @@ hordePack RENDER TRADEOFF needs=hordeBlood role=option
         r.key("gpuPstateCtx", FLAG, "false", CLIENT, false, "gpuPstateCtx: AMD on Linux, no root: a stable GPU clock level for this process's own context (the amdgpu context ioctl on the render node), chosen from the p90 of the last second's GPU frame times: up at once above 85 % of the frame interval, down after three calm seconds when the slowdown measured there still fits, a failed step down waits 6, 12 ... 64 seconds. Auto while uncapped, loading or with VRR. The card returns to the driver when the game exits. Off by default.");
         r.key("workerQosMac", TEXT, "off", CLIENT, false, "workerQosMac: macOS QoS class for the frame workers. Off by default.");
         r.key("modProfile", TEXT, "custom", CLIENT, false, "modProfile: custom uses modCompat and uiRetainedMods as written; performance = modCompat report and uiRetainedMods true; compatibility = modCompat auto and uiRetainedMods false.");
-        r.key("modCompat", MODE, "off", BOTH, false, "modCompat: other Java mods that patch a game method PZ Butter replaces, or replace one PZ Butter patches. off; report (list them at start); auto (also switch those PZ Butter features off).");
+        r.key("modCompat", MODE, "report", BOTH, false, "modCompat: other Java mods that patch a game method PZ Butter replaces, or replace one PZ Butter patches. off; report (list them at start); auto (also switch those PZ Butter features off).");
         r.key("uiTickStagger", FLAG, "true", CLIENT, false, "uiTickStagger: each window runs its 10-per-second Lua update in its own slot instead of all in one frame.");
         r.key("luaFastGlobals", FLAG, "false", BOTH, false, "luaFastGlobals: getGameTime(), getPlayer(), getCore() and the other singleton getters (and GameTime.getInstance()) called from Lua skip the reflective invoker. Same objects as stock.");
         r.key("uiLuaFast", FLAG, "true", CLIENT, false, "uiLuaFast: the inventory item list skips its second drawing pass when nothing is dragged.");
@@ -1212,6 +1214,7 @@ hordePack RENDER TRADEOFF needs=hordeBlood role=option
         r.key("serverNioPool", FLAG, "false", SERVER, false, "serverNioPool (server): oversized network packets (>2048 bytes) come back around in a small pool of direct buffers instead of one allocation per packet; the game's own pool covers the common sizes already.");
         r.key("vehicleSendMs", NUM, "150", CLIENT, false, "Remote vehicles (covers SmoothRide). vehicleSendMs: driver physics send period, 16-150, 150 = stock. vehicleRemoteSmooth: buffer and draw other players' cars smoothly.");
         r.key("vehicleRemoteSmooth", FLAG, "false", CLIENT, false, "");
+        r.key("vehicleRemoteMode", TEXT, "balanced", CLIENT, false, "vehicleRemoteMode: with vehicleRemoteSmooth, how far behind other players' cars are drawn: smooth (more delay, fewest corrections), balanced, or realtime (least delay, most prediction).");
         r.key("slackWork", FLAG, "false", CLIENT, false, "slackWork: at a frame cap, deferred jobs (chunk hand-offs, Lua load steps) run in the parked time before the next step, one at a time while they fit.");
         r.key("frameBudgetShared", FLAG, "false", CLIENT, false, "frameBudgetShared: with slackWork (a frame cap), chunk hand-offs, new zombie models, zombie spawns and deferred mod square handlers also stop for the frame when the next one no longer fits the time left before the cap, instead of each assuming the whole frame is theirs (each keeps its own budget too; the first of a frame always runs). Off until a frame-log A/B sets a default.");
         r.key("luaTickHz", NUM, "0", CLIENT, false, "luaTickHz: handlers of OnTick, OnPlayerUpdate and OnTickEvenPaused run at this rate when the frame rate is higher (0 = stock; 60 = about 60 Hz).");
@@ -1279,6 +1282,7 @@ hordePack RENDER TRADEOFF needs=hordeBlood role=option
         r.key("packIndex", FLAG, "false", CLIENT, false, "packIndex: the end of each page of an old-format texture pack is remembered in a small file in the cache, so later boots seek to it instead of reading the page byte by byte.");
         r.key("noIntroWait", FLAG, "true", CLIENT, false, "noIntroWait: the click-to-start prompt of a new game appears as soon as the world is loaded instead of after the 33 s intro (single player).");
         r.key("noClickToStart", FLAG, "false", CLIENT, false, "noClickToStart: the loading screen goes into the world by itself once loading is done, instead of waiting for a click (single player; a new game still waits for the intro unless noIntroWait is on).");
+        r.key("fastRejoin", FLAG, "false", CLIENT, false, "fastRejoin: joining a server, the loading screen goes into the world by itself once loading is done, like noClickToStart does in single player. Hold Esc as the prompt comes up to keep the click prompt.");
         r.key("bootFileThreads", NUM, "-1", CLIENT, false, "bootFileThreads: with bootPump, how many file loading threads the game has while the pump runs; -1 is cores - 6 (at least 2), 0 leaves the pool alone. Never fewer than it already has.");
         r.key("bootPump", FLAG, "false", CLIENT, false, "bootPump: while the game boots, a background thread hands finished file loads (texture pages, animations) to the game as each finishes (checking at least every 3 ms) instead of waiting for the first frame, with more loading threads and up to 128 files in progress.");
         r.key("earlyModels", FLAG, "false", CLIENT, false, "earlyModels: the 3D model manager starts right after the scripts load, so the animation imports run during the Lua load instead of after it.");

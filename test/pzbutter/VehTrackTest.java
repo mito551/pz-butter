@@ -4,8 +4,19 @@ package pzbutter;
 final class VehTrackTest {
     private VehTrackTest() {}
 
+    /** C-364: the three SmoothRide presets; anything else is balanced. */
+    static void modePresets() {
+        VehTrack.mode("smooth");
+        assert VehTrack.latPerc == 0.95f && VehTrack.gapMult == 1.25f && VehTrack.marginMs == 15f;
+        VehTrack.mode("REALTIME");
+        assert VehTrack.latPerc == 0.50f && VehTrack.gapMult == 0f && VehTrack.marginMs == 0f;
+        VehTrack.mode("nonsense");
+        assert VehTrack.latPerc == 0.85f && VehTrack.gapMult == 0.6f && VehTrack.marginMs == 10f;
+    }
+
     static void run() {
         retimeOnly150();
+        modePresets();
         hermiteFallsBack();
         teleportEmpties();
         lateSampleInOrder();

@@ -75,6 +75,7 @@ public final class RemoteVehicles {
     public static void frameEnter() {
         frame++;
         keyOn = Settings.flag("vehicleRemoteSmooth");
+        VehTrack.mode(Settings.text("vehicleRemoteMode"));
         sendMs = Settings.enabled ? Settings.num("vehicleSendMs") : 150;
         if (!keyOn && sendMs >= 150) return;
         if (!online()) return;

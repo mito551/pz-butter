@@ -112,6 +112,7 @@ public final class WovenJar {
             if (inst != null) for (Class<?> c : inst.getAllLoadedClasses()) loaded.add(c.getName().replace('.', '/'));
             start(Dirs.out("woven").toPath(), System.getProperty("java.class.path", ""), java.io.File.pathSeparator,
                 Settings.enabled && Settings.flag("wovenJar"), loaded, t -> inst.addTransformer(t, false));
+            WovenResources.install(inst, System.getProperty("java.class.path", ""), java.io.File.pathSeparator);   // a class file read as a resource is the jar's own, not the woven one
         } catch (Throwable t) {
             Log.say("wovenJar off: " + t);
         } finally {
@@ -759,15 +760,17 @@ public final class WovenJar {
         try {
             Instrumentation inst = ZbAccess.instrumentation();
             var miss = new ArrayList<String>();
+            var loaders = new TreeMap<String, Integer>();
             int fromJarN = 0;
             for (Class<?> c : inst.getAllLoadedClasses()) {
                 String n = c.getName().replace('.', '/');
                 if (!fallbackNames.contains(n) || !fromWoven(c.getProtectionDomain().getCodeSource())) continue;
                 fromJarN++;
-                if (!handed.contains(n) && !n.startsWith("pzbutter/")) miss.add(n);
+                if (!handed.contains(n) && !n.startsWith("pzbutter/")) { miss.add(n); loaders.merge(c.getClassLoader() == null ? "boot" : c.getClassLoader().getClass().getName(), 1, Integer::sum); }
             }
             Log.say("wovenJar: discard launch, " + handed.size() + " classes handed back, " + fromJarN + " loaded from the jar, " + miss.size() + " of them never handed back"
-                + (miss.isEmpty() ? "" : ": " + String.join(", ", miss.subList(0, Math.min(12, miss.size())))));
+                + (miss.isEmpty() ? "" : " by loader " + loaders + ": " + String.join(", ", miss.subList(0, Math.min(12, miss.size())))));
+            if (miss.size() > 12) Log.say("wovenJar: discard launch, the other never handed back: " + String.join(", ", miss.subList(12, miss.size())));
         } catch (Throwable t) { Log.say("wovenJar: diagnosis " + t); }
     }
 

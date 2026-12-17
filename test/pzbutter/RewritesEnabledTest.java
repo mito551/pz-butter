@@ -25,6 +25,7 @@ final class RewritesEnabledTest {
             case "handoffBorderBits" -> Settings.flag(key) || Settings.flag("devBorderBitsCheck");
             case "separateEdgeBits" -> Settings.flag(key) || Settings.flag("devEdgeBitsCheck");
             case "zombieStatsFold" -> Settings.flag(key) || Settings.flag("entityUpdateParallel");
+            case "noClickToStart" -> Settings.flag(key) || Settings.flag("fastRejoin");
             case "puddleEarlyZ" -> Settings.flag("puddleEarlyZ") || Settings.flag("fogEarlyZ");
             case "glCounters" -> Settings.flag(key) || Settings.flag("fogPass") || Settings.flag("rainTilesInstanced");
             default -> Settings.flag(key);

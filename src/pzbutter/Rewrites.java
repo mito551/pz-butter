@@ -22,6 +22,7 @@ final class Rewrites {
      */
     static final Map<String, List<String>> ALSO_BY = Map.ofEntries(
             Map.entry("lightingBudget", List.of("lightInfoChunkGate")),
+            Map.entry("noClickToStart", List.of("fastRejoin")),   // C-353: the same early continue, also on a multiplayer client
             Map.entry("hotsaveStaged", List.of("hotsaveSlack")),
             Map.entry("vehicleSmooth", List.of("physicsStepHz", "devPhysicsStepLog")),
             Map.entry("handoffLinkDefer", List.of("devRecalcDeferCheck")),

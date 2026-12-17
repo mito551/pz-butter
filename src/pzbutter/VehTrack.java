@@ -37,7 +37,21 @@ public final class VehTrack {
     static final float CORR_VEL_CAP = 30f, SNAP_DISTANCE = 50f, ROT_RESET_DEG = 60f, ROT_CORR_RATE = 1.2f;
     static final float COUNT_STEP_M = 0.06f, COUNT_STEP_DEG = 1.5f;
     static final float MIN_DELAY = 20f, MAX_DELAY = 700f, INITIAL_DELAY = 120f;
-    static final float LAT_PERC = 0.85f, GAP_MULT = 0.6f, MARGIN_MS = 10f, RAW_GAP_FALLBACK = 50f;
+    static final float RAW_GAP_FALLBACK = 50f;
+    /** The delay target's three numbers: latency percentile, share of the median packet gap, margin in ms. Set by {@link #mode}. */
+    static float latPerc = 0.85f, gapMult = 0.6f, marginMs = 10f;
+
+    /** vehicleRemoteMode: SmoothRide's three presets (MIT), balanced by default. */
+    private static String lastMode;
+    static void mode(String m) {
+        if (m == lastMode) return;   // frameEnter passes the same String every frame
+        lastMode = m;
+        switch (m == null ? "" : m.toLowerCase(java.util.Locale.ROOT)) {
+            case "smooth" -> { latPerc = 0.95f; gapMult = 1.25f; marginMs = 15f; }
+            case "realtime" -> { latPerc = 0.50f; gapMult = 0f; marginMs = 0f; }
+            default -> { latPerc = 0.85f; gapMult = 0.6f; marginMs = 10f; }
+        }
+    }
     static final float RATE_TIME_MS = 700f, SHRINK_RATE = 0.06f, GROW_RATE = 0.15f, RATE_CHANGE_PER_S = 0.3f;
     static final long HITCH_SILENCE_MS = 250, BURST_MS = 60, STALE_MS = 40;
     static final float HITCH_FACTOR = 4f;
@@ -216,7 +230,7 @@ public final class VehTrack {
         hasArrival = true;
         lastArrival = arrivalMs;
         if (senderMs > lastStamp) lastStamp = senderMs;
-        float target = latN < 4 ? INITIAL_DELAY : percentile(latR, latN, LAT_PERC) + GAP_MULT * medianGap() + MARGIN_MS;
+        float target = latN < 4 ? INITIAL_DELAY : percentile(latR, latN, latPerc) + gapMult * medianGap() + marginMs;
         delayTarget = Math.max(MIN_DELAY, Math.min(MAX_DELAY, target));
     }
 
