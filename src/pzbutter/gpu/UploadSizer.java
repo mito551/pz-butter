@@ -2,7 +2,7 @@ package pzbutter;
 
 import java.lang.invoke.VarHandle;
 import java.nio.ByteBuffer;
-import java.util.IdentityHashMap;
+import java.util.WeakHashMap;
 import java.util.Locale;
 
 /**
@@ -80,7 +80,7 @@ final class UploadSizer {
     static Uploader gl = LWJGL;
 
     /** Per buffer object: [capacity, id it was made for]. */
-    private static final IdentityHashMap<Object, long[]> state = new IdentityHashMap<>();
+    private static final WeakHashMap<Object, long[]> state = new WeakHashMap<>();   // the game's VBO has no equals(): identity, and a destroyed one is dropped (C-350)
 
     static long uploads, bytes, reallocs, passed;
 
