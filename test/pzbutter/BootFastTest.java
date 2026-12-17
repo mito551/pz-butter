@@ -874,6 +874,14 @@ final class BootFastTest {
     }
 
     static void autoContinueTable() {
+        var savedMp = BootFast.mp; var savedEsc = BootFast.escHeld;
+        BootFast.fastRejoin = true; BootFast.mp = () -> true; BootFast.escHeld = () -> false;
+        assert BootFast.autoContinueNow(true, false, 0, false) : "C-353: fastRejoin continues on an MP client";
+        BootFast.escHeld = () -> true;
+        assert !BootFast.autoContinueNow(true, false, 0, false) : "C-353: Esc held keeps the prompt";
+        BootFast.fastRejoin = false;
+        assert !BootFast.autoContinueNow(true, false, 0, false) : "C-353: off, an MP client waits for the click";
+        BootFast.mp = savedMp; BootFast.escHeld = savedEsc;
         // enabled, playerCreated, newGame, introTime, tutorial, noIntroWait, mp
         assert BootFast.autoContinue(true, true, false, 0, false, false, false) : "a continued game goes straight in";
         assert !BootFast.autoContinue(true, true, true, 5, false, false, false) : "a new game waits for the intro";

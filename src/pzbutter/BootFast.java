@@ -970,6 +970,7 @@ public final class BootFast {
         TextureCap.init();
         noIntro = Settings.flag("noIntroWait");
         noClick = Settings.flag("noClickToStart");
+        fastRejoin = Settings.flag("fastRejoin");
         noLoad = Settings.flag("noLoadingScreen");
         prewarmPerFrame = 2;
         prewarmDelay = 60;
@@ -997,8 +998,14 @@ public final class BootFast {
     }
 
     public static boolean autoContinueNow(boolean playerCreated, boolean newGame, float introTime, boolean tutorial) {
-        return autoContinue(noClick, playerCreated, newGame, introTime, tutorial, noIntro, multiplayer());
+        boolean mp = multiplayer();
+        if (fastRejoin && mp && !escHeld.getAsBoolean()) return autoContinue(true, playerCreated, newGame, introTime, tutorial, noIntro, false);   // C-353
+        return autoContinue(noClick, playerCreated, newGame, introTime, tutorial, noIntro, mp);
     }
+
+    /** C-353 fastRejoin: the same early continue on a multiplayer client; holding Esc as the prompt comes up keeps the click prompt. */
+    static volatile boolean fastRejoin;
+    static java.util.function.BooleanSupplier escHeld = () -> zombie.input.GameKeyboard.isKeyDownRaw(org.lwjglx.input.Keyboard.KEY_ESCAPE);
 
     // ---- Plan 32 logoSkip ----
 
