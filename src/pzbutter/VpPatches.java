@@ -475,7 +475,7 @@ public final class VpPatches {
         @Patch.OnExit
         public static void exit(@Patch.Argument(0) int arg0, @Patch.Argument(1) boolean arg1,
                                 @Patch.Return(readOnly = false) long ret) {
-            ret = VpPacing.onBuildBudget(arg0, arg1, ret);
+            ret = VpArrival.onBuildBudget(VpPacing.onBuildBudget(arg0, arg1, ret));   // C-355 raises what pacing left; one patch per method
         }
     }
 
@@ -486,12 +486,6 @@ public final class VpPatches {
 
         @Patch.OnExit
         public static void exit(@Patch.Local("t") long t) { VpPackMeter.exit(t); }
-    }
-
-    @Patch(className = "viewpoint.world.ChunkBuilds", methodName = "buildBudget")
-    public static class ArrivalBudget {
-        @Patch.OnExit
-        public static void exit(@Patch.Return(readOnly = false) long ret) { ret = VpArrival.onBuildBudget(ret); }
     }
 
     /** VpPacing (held): the far-world budget shrinks while the frame is hot, restored on exit. */
