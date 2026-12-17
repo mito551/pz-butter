@@ -41,7 +41,7 @@ public final class LuaBench {
         boolean jit = arm.startsWith("jit");
         System.setProperty("pzb.jit", String.valueOf(jit));
         Woven w = new Woven(!arm.equals("stock"), jit);
-        long[] r = (long[]) w.loadClass("pzbutter.LuaBenchRun").getMethod("run", String.class, int.class, int.class, int.class, int.class)
+        long[] r = (long[]) w.loadClass("pzbutter.LuaBenchRun").getMethod("run", String.class, int.class, int.class, int.class)
             .invoke(null, workload, warm * 1000, rounds, n);
         long[] ns = Arrays.copyOf(r, rounds);
         Arrays.sort(ns);
