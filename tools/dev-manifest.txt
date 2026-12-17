@@ -1,7 +1,8 @@
 # C-346 dev/harness manifest: what ./build.sh (lean) removes. 'class' paths are relative to src/pzbutter.
 # Kept on purpose: luaBudgetAuto, luaTiming, luaAdvise, handlerCensus (and what they need).
 # Also kept: the scene driver family and its keys (devScene*, devNewSave, devAutoContinue, devRoute, ...): aotTraining (launch/Training.java) runs on it.
-# Round 2 (entangled with production call sites): frameLog, telemetryLevel + Telemetry, stallCapture, glCounters, gcPauseStream, spikeSpans, spikeContext,
+# Stays (shared with production, checked 2026-12-17): UiTiming/UiCensus/LuaBoundary (UiRetain uses UiTiming.nameOf/typeOf/windowFile), the scene family.
+# Round 2b (entangled with production call sites, not yet analysed): frameLog, telemetryLevel + Telemetry, stallCapture, glCounters, gcPauseStream, spikeSpans, spikeContext,
 # serverTickLog, serverLuaSample, luaTimingTop, entityTiming/EntityTiming, uiTiming/UiTiming, uiCensus/UiCensus, luaBoundary/LuaBoundary, DevPatches probe hooks.
 
 class ChunkDump.java
