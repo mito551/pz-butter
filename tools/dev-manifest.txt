@@ -1,0 +1,77 @@
+# C-346 dev/harness manifest: what ./build.sh (lean) removes. 'class' paths are relative to src/pzbutter.
+# Kept on purpose: luaBudgetAuto, luaTiming, luaAdvise, handlerCensus (and what they need).
+# Also kept: the scene driver family and its keys (devScene*, devNewSave, devAutoContinue, devRoute, ...): aotTraining (launch/Training.java) runs on it.
+# Stays (shared with production, checked 2026-12-17): UiTiming/UiCensus/LuaBoundary (UiRetain uses UiTiming.nameOf/typeOf/windowFile), the scene family.
+# Round 2b (entangled with production call sites, not yet analysed): frameLog, telemetryLevel + Telemetry, stallCapture, glCounters, gcPauseStream, spikeSpans, spikeContext,
+# serverTickLog, serverLuaSample, luaTimingTop, entityTiming/EntityTiming, uiTiming/UiTiming, uiCensus/UiCensus, luaBoundary/LuaBoundary, DevPatches probe hooks.
+
+class ChunkDump.java
+class CompositeCensus.java
+class InvokeQueueStats.java
+class StallProbe.java
+class GpuStats.java
+class HitchSampler.java
+class DriveTrace.java
+class server/NetStats.java
+class NetStatsPatches.java
+class BootSampler.java
+key bakeNoSyncCheck
+key bootSampler
+key case
+key devActionEvalCheck
+key devBorderBitsCheck
+key devChadSide
+key devChunkDump
+key devCompositeCensus
+key devEdgeBitsCheck
+key devEntityUpdateCheck
+key devEntityUpdateTime
+key devGlStateCheck
+key devHordeInstanceDump
+key devInvokeQueueStats
+key devLightingReadCheck
+key devLookupMemoCheck
+key devLosCheck
+key devLuajitSide
+key devLuaLoadCheck
+key devLuaOpCensus
+key devLugliSide
+key devOcclusionCountCheck
+key devPairMemoCheck
+key devPhysicsStepLog
+key devPostupdateCheck
+key devRagdollGateCheck
+key devRecalcDeferCheck
+key devSchedCheck
+key devSchedFillCheck
+key devSepCheck
+key devTexCompressGpuCheck
+key devTexMipsGpuCheck
+key devTlOrderCheck
+key devVisCache
+key devVisCount
+key devWovenCheck
+key devWriterCensus
+key driveTrace
+key gpuStats
+key hitchSampler
+key netStats
+key patchTable
+key squareDeferTiming
+key stallProbe
+key streamTiming
+class DrawRecorder.java
+class LootTiming.java
+key devBakeRecordCheck
+key devTileStartCount
+key devShaderCompileTime
+key devRunCount
+key devSpriteNullGuard
+key devLootTiming
+class Census.java
+class CensusPatches.java
+class CensusSites.java
+class CensusTransform.java
+key devCensus
+class WriterCensus.java
+class LuaOpCensus.java

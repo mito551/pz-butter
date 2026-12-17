@@ -243,9 +243,13 @@ public final class FastTransform implements ClassFileTransformer {
 
     static Runnable install(Registrar reg, Set<String> loaded) {
         boolean any = false;
+        // wovenJar serving (wovenSkipRedone): the served classes already hold these rewrites and FastTransform is not run on them again, so the
+        // status would stay "waiting" for good (R-310 bake L3: 89 features "waiting", active() false); WovenJar put their ids in applied
+        var servedKeys = new java.util.HashSet<String>();
+        for (String id : applied) { int bar = id.indexOf('|'); if (bar > 0) servedKeys.add(id.substring(0, bar)); }
         for (Rewrites.R r : Rewrites.ALL) {
             boolean on = r.enabled();
-            if (on || !status.containsKey(r.key())) status.put(r.key(), on ? "waiting" : "off");
+            if (on || !status.containsKey(r.key())) status.put(r.key(), on ? (servedKeys.contains(r.key()) ? "on" : "waiting") : "off");
             any |= on;
         }
         if (!any || reg == null) return () -> {};

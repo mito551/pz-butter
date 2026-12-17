@@ -20,7 +20,7 @@ public final class GpuPatches {
         Features.run("NoSync", NoSync::init);
         Features.run("GpuTimer", GpuTimer::init);
         Features.run("EarlyZ", EarlyZ::init);
-        Features.run("GpuStats", GpuStats::init);
+        Features.run("GpuStats", GpuStats::init);   // @dev
         initSpriteReuse();
     }
 
@@ -148,10 +148,10 @@ public final class GpuPatches {
             try { PersistentVbo.onSwap(); }
             catch (Throwable t) { PersistentVbo.guard.fail(t); }
         }
-        if (GpuStats.guard.on) {
+        if (GpuStats.guard.on) {   // @dev-begin
             try { GpuStats.tick(); }
             catch (Throwable t) { GpuStats.guard.fail(t); }
-        }
+        }   // @dev-end
     }
 
     @Patch(className = "zombie.core.VBO.GLVertexBufferObject", methodName = "map", strictMatch = true)

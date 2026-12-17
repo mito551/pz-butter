@@ -38,7 +38,7 @@ public final class CameraPatches {
     }
 
     public static void onEnter(Object self) {
-        if (DriveTrace.guard.on) DriveTrace.record(self);
+        if (DriveTrace.guard.on) DriveTrace.record(self);   // @dev
     }
 
     public static void onExit(Object self) {
@@ -61,6 +61,6 @@ public final class CameraPatches {
         bound = false;
         xfH = yfH = null;
         CameraPixels.forgetTimes();
-        DriveTrace.resetForTest();
+        DriveTrace.resetForTest();   // @dev
     }
 }

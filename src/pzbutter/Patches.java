@@ -30,6 +30,6 @@ public final class Patches {
         public static void enter() { LuaPatches.onFrameYield(); DeliveryPatches.onFrameGate(); FrameClock.enter(); DeliveryPatches.onFrameStarted(); LuaBudget.frameStart(); }
 
         @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
-        public static void exit() { FrameClock.exit(); DeliveryPatches.onFrameEnd(); LuaBudget.frameEnd(); LuaBoundary.frameEnd(); LuaPatches.onFrameEndFiles(); Quality.onFrame(); MemoryCare.onFrame(); LogPatches.onFrameEnd(); Patches.onFrameEnd(); ZombiePatches.onFrameEnd(); if (LuaZombie.on) try { LuaZombie.frameEnd(System.nanoTime()); } catch (Throwable t) { LuaZombie.on = false; } if (Census.guard.on) Census.frameEnd(System.nanoTime()); }
+        public static void exit() { FrameClock.exit(); DeliveryPatches.onFrameEnd(); LuaBudget.frameEnd(); LuaBoundary.frameEnd(); LuaPatches.onFrameEndFiles(); Quality.onFrame(); MemoryCare.onFrame(); LogPatches.onFrameEnd(); Patches.onFrameEnd(); ZombiePatches.onFrameEnd(); if (LuaZombie.on) try { LuaZombie.frameEnd(System.nanoTime()); } catch (Throwable t) { LuaZombie.on = false; } /*@dev*/ if (Census.guard.on) Census.frameEnd(System.nanoTime()); /*@end*/ }
     }
 }

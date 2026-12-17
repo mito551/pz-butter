@@ -1,11 +1,16 @@
 package cd.perf;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import me.zed_0xff.zombie_buddy.Patch;
 import se.krka.kahlua.integration.annotations.LuaMethod;
 import se.krka.kahlua.vm.KahluaTable;
 import zombie.Lua.LuaManager;
 import zombie.iso.IsoChunk;
 import zombie.iso.IsoGridSquare;
+import zombie.iso.IsoMovingObject;
+import zombie.iso.objects.IsoDeadBody;
 
 /**
  * CD-12: Companion Dogs repairs ragdoll dog corpses from Events.LoadGridsquare, one Lua call per
@@ -30,12 +35,28 @@ public final class CorpseScan {
                 for (int i = 0; i < 64; i++) {
                     IsoGridSquare sq = chunk.getGridSquare(i & 7, i >> 3, z);
                     if (sq != null && !sq.getStaticMovingObjects().isEmpty()) {
-                        LuaManager.caller.protectedCallVoid(LuaManager.thread, repair, sq);
+                        repair(sq, repair);
                     }
                 }
             }
         }
         ran = true;
+    }
+
+    // The Lua handler ran on LoadGridsquare, before the engine's addToWorld, so a body it took off the square was never
+    // registered. This runs after addToWorld: removeFromWorld undoes the corpse count, flies sound and object id.
+    private static void repair(IsoGridSquare sq, Object repair) {
+        List<IsoMovingObject> had = new ArrayList<>(sq.getStaticMovingObjects());
+        LuaManager.caller.protectedCallVoid(LuaManager.thread, repair, sq);
+        for (IsoMovingObject o : gone(had, sq.getStaticMovingObjects())) {
+            if (o instanceof IsoDeadBody body) body.removeFromWorld();
+        }
+    }
+
+    public static <T> List<T> gone(List<T> had, List<T> left) {
+        List<T> out = new ArrayList<>(had);
+        out.removeAll(left);
+        return out;
     }
 
     @Patch(className = "zombie.iso.IsoChunk", methodName = "doLoadGridsquare")

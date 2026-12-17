@@ -396,19 +396,17 @@ local function adopt(o)
     if info and o:getContainer() then tracked[o] = { info[1], info[2], n } end
 end
 
+local function lookObject(o)
+    if tracked[o] then return end
+    pcall(adopt, o)
+    if tracked[o] then               -- newly found: show its contents right away
+        pcall(sync, o, viewState())
+    end
+end
+
 local function look(sq)
     local objs = sq:getObjects()
-    local st = nil
-    for i = 0, objs:size() - 1 do
-        local o = objs:get(i)
-        if not tracked[o] then
-            pcall(adopt, o)
-            if tracked[o] then               -- newly found: show its contents right away
-                if st == nil then st = viewState() end
-                pcall(sync, o, st)
-            end
-        end
-    end
+    for i = 0, objs:size() - 1 do lookObject(objs:get(i)) end
 end
 
 -- the strip of ground around the player is walked one row at a time
@@ -424,9 +422,18 @@ local function step()
     for _ = 1, ROWS_PER_STEP do
         local dy = (rowIdx % side) - AREA
         rowIdx = rowIdx + 1
-        for dx = -AREA, AREA do
-            local s = cell:getGridSquare(px + dx, py + dy, pz)
-            if s then look(s) end
+        if vlpFind then   -- PZ Butter: VLP-3 - the walk runs in Java; Lua sees only objects with a sprite in SPR
+            local found = vlpFind(px - AREA, py + dy, px + AREA, py + dy, pz, SPR)
+            local i = 1
+            while found[i] do
+                lookObject(found[i])
+                i = i + 1
+            end
+        else
+            for dx = -AREA, AREA do
+                local s = cell:getGridSquare(px + dx, py + dy, pz)
+                if s then look(s) end
+            end
         end
     end
 end

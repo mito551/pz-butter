@@ -97,7 +97,7 @@ public final class DevPatches {
         }
     }
 
-    /** The recorder's scratch state stands in for the populating state on a thread that is recording (DrawRecorder). */
+    /** The recorder's scratch state stands in for the populating state on a thread that is recording (DrawRecorder). */   // @dev-begin
     @me.zed_0xff.zombie_buddy.Patch(className = "zombie.core.sprite.SpriteRendererStates", methodName = "getPopulatingActiveState")
     @Uses({"devBakeRecordCheck"})
     public static class RecorderState {
@@ -139,9 +139,9 @@ public final class DevPatches {
                                 @me.zed_0xff.zombie_buddy.Patch.Local("start") int start) {
             if (start >= 0) DrawRecorder.floorCheck(self, square, start);
         }
-    }
+    }   // @dev-end
 
-    /** F12 probe (tileVertexDepth): how many per-tile depth shader starts the stock draws make, logged once a minute (devTileStartCount). */
+    /** F12 probe (tileVertexDepth): how many per-tile depth shader starts the stock draws make, logged once a minute (devTileStartCount). */   // @dev-begin
     public static volatile long tileStarts, tileStartsSeam, nextTileStartLogNs;
 
     /** A dev probe's switch, read once: the advice is applied whatever the key says, so each probe checks first. */
@@ -197,9 +197,9 @@ public final class DevPatches {
             nextShaderLogNs = now + 20_000_000_000L;
             Log.say("devShaderCompileTime: " + compiles.get() + " glCompileShader " + compileNs.get() / 1_000_000 + " ms, " + links.get() + " glLinkProgram " + linkNs.get() / 1_000_000 + " ms (on " + Thread.currentThread().getName() + ")");
         } catch (Throwable t) { /* never throws */ }
-    }
+    }   // @dev-end
 
-    @me.zed_0xff.zombie_buddy.Patch(className = "zombie.iso.IsoChunk", methodName = "doLoadGridsquare")
+    @me.zed_0xff.zombie_buddy.Patch(className = "zombie.iso.IsoChunk", methodName = "doLoadGridsquare")   // @dev-begin
     @Uses({"devLootTiming"})
     public static class LootJoin {
         @me.zed_0xff.zombie_buddy.Patch.OnEnter
@@ -217,7 +217,7 @@ public final class DevPatches {
 
         @me.zed_0xff.zombie_buddy.Patch.OnExit
         public static void exit(@me.zed_0xff.zombie_buddy.Patch.Local("start") long start) { LootTiming.done(LootTiming.SQUARE, start); }
-    }
+    }   // @dev-end
 
     @me.zed_0xff.zombie_buddy.Patch(className = "zombie.inventory.ItemPickerJava", methodName = "fillContainer")
     @Uses({"devLootTiming", "lootDefer"})
@@ -226,15 +226,15 @@ public final class DevPatches {
         @me.zed_0xff.zombie_buddy.Patch.OnEnter(skipOn = true)
         public static boolean enter(@me.zed_0xff.zombie_buddy.Patch.Local("start") long start,
                                     @me.zed_0xff.zombie_buddy.Patch.Argument(0) Object container, @me.zed_0xff.zombie_buddy.Patch.Argument(1) Object player) {
-            start = LootTiming.begin();
+            start = LootTiming.begin();   // @dev
             return LootDefer.defer(container, player);
         }
 
-        @me.zed_0xff.zombie_buddy.Patch.OnExit
-        public static void exit(@me.zed_0xff.zombie_buddy.Patch.Local("start") long start) { LootTiming.done(LootTiming.ROLL, start); }
+        @me.zed_0xff.zombie_buddy.Patch.OnExit   // @dev-begin
+        public static void exit(@me.zed_0xff.zombie_buddy.Patch.Local("start") long start) { LootTiming.done(LootTiming.ROLL, start); }   // @dev-end
     }
 
-    @me.zed_0xff.zombie_buddy.Patch(className = "zombie.randomizedWorld.randomizedBuilding.RandomizedBuildingBase", methodName = "ChunkLoaded")
+    @me.zed_0xff.zombie_buddy.Patch(className = "zombie.randomizedWorld.randomizedBuilding.RandomizedBuildingBase", methodName = "ChunkLoaded")   // @dev-begin
     @Uses({"devLootTiming"})
     public static class LootStory {
         @me.zed_0xff.zombie_buddy.Patch.OnEnter
@@ -262,9 +262,9 @@ public final class DevPatches {
 
         @me.zed_0xff.zombie_buddy.Patch.OnExit
         public static void exit(@me.zed_0xff.zombie_buddy.Patch.Local("start") long start) { shaderDone(true, start); }
-    }
+    }   // @dev-end
 
-    /** devRunCount (C-216): state-run breaks of the SpriteRenderer by reason; "tex mergeable" = a different Texture object on the same GL texture. */
+    /** devRunCount (C-216): state-run breaks of the SpriteRenderer by reason; "tex mergeable" = a different Texture object on the same GL texture. */   // @dev-begin
     static long runCalls, runBreaks, runTexBreaks, runTexMergeable, nextRunLogNs;
 
     /** devRunCount by draw layer (C-238): the outermost layer method on the stack names the layer; 0 = anything else (UI, shadows, models). */
@@ -451,5 +451,5 @@ public final class DevPatches {
     public static class SpriteNullGuard {
         @me.zed_0xff.zombie_buddy.Patch.OnEnter
         public static void enter(@me.zed_0xff.zombie_buddy.Patch.Argument(0) java.util.List<?> l) { DevPatches.nullGuard(l); }
-    }
+    }   // @dev-end
 }
