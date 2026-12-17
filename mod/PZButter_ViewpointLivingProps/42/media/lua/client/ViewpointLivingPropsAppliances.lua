@@ -430,6 +430,16 @@ local function scanNear()
     lastSqX, lastSqY, lastSqZ, lastScanAt = sq:getX(), sq:getY(), sq:getZ(), now
     local cell = getCell()
     local R = 12
+    if vlpFind then   -- PZ Butter: VLP-3 - the walk runs in Java; Lua sees only stoves, fireplaces and barbecues
+        local found = vlpFind(sq:getX() - R, sq:getY() - R, sq:getX() + R, sq:getY() + R, sq:getZ(), "appliance")
+        local i = 1
+        while found[i] do
+            local o = found[i]
+            if not tracked[o] and (instanceof(o, "IsoStove") or litName(o)) then tracked[o] = true end
+            i = i + 1
+        end
+        return
+    end
     for dx = -R, R do
         for dy = -R, R do
             local s = cell:getGridSquare(sq:getX() + dx, sq:getY() + dy, sq:getZ())

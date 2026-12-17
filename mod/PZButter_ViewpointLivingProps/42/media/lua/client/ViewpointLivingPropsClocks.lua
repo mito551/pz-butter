@@ -302,6 +302,18 @@ local scanFloor = 0
 -- (a clock hung or a chunk loaded while standing still).
 local RESCAN_MS = 5000
 local walked = {}             -- floor z -> { x, y, pz = player square at the last walk, at = ms }
+local function adoptClock(o)
+    if tracked[o] then return end
+    local spr = o:getSprite()
+    local n = spr and spr:getName()
+    local code = n and CLOCKS[n]
+    if code then
+        tracked[o] = { code = code }
+        -- left over from a save made while the hands were hung on it: take them off (they are put back right away if Viewpoint's view is on)
+        pcall(clean, o)
+    end
+end
+
 local function scanNear()
     local p = getPlayer()
     if not p then return end
@@ -319,24 +331,22 @@ local function scanNear()
     if w and w.x == x and w.y == y and w.pz == pz and now - w.at < RESCAN_MS then return end
     if not w then w = {} walked[z] = w end
     w.x, w.y, w.pz, w.at = x, y, pz, now
+    -- PZ Butter: VLP-3 - the square walk runs in Java (vlpfix.Find) when the jar is loaded
+    if vlpFind then
+        local found = vlpFind(x - RANGE, y - RANGE, x + RANGE, y + RANGE, z, CLOCKS)
+        local i = 1
+        while found[i] do
+            adoptClock(found[i])
+            i = i + 1
+        end
+        return
+    end
     for dx = -RANGE, RANGE do
         for dy = -RANGE, RANGE do
-            local s = cell:getGridSquare(sq:getX() + dx, sq:getY() + dy, z)
+            local s = cell:getGridSquare(x + dx, y + dy, z)
             if s then
                 local objs = s:getObjects()
-                for i = 0, objs:size() - 1 do
-                    local o = objs:get(i)
-                    if not tracked[o] then
-                        local spr = o:getSprite()
-                        local n = spr and spr:getName()
-                        local code = n and CLOCKS[n]
-                        if code then
-                            tracked[o] = { code = code }
-                            -- left over from a save made while the hands were hung on it: take them off (they are put back right away if Viewpoint's view is on)
-                            pcall(clean, o)
-                        end
-                    end
-                end
+                for i = 0, objs:size() - 1 do adoptClock(objs:get(i)) end
             end
         end
     end

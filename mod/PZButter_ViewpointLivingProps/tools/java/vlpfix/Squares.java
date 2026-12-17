@@ -35,7 +35,7 @@ public final class Squares {
     }
 
     @SuppressWarnings("unchecked")
-    private static List<IsoObject> objectsOf(IsoGridSquare square) {
+    static List<IsoObject> objectsOf(IsoGridSquare square) {
         try {
             return (List<IsoObject>) (Object) OBJECTS.invokeExact(square);
         } catch (RuntimeException | Error e) {
