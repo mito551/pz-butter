@@ -201,4 +201,62 @@ fire("OnZombieUpdate", old)
 assert(old.md.tzCooldown == nil and old.md.tzNextBump == nil and old.md.tzNextScan == nil
     and old.md.tzNextRoll == nil, "pre-TZ-1 counters left in the zombie's ModData")
 
+-- a refusal (canTrip says no) is remembered for half a second: a crowd raises the event every frame and the full
+-- check is some 20 engine crossings. Single player and clients: 0.5 s of frames; server: tick rate / 2.
+local function refusals(server, rate, msPerTick)
+    freshGlobals(true)
+    getTimestampMs = function() return TICKNO * msPerTick end
+    isServer = function() return server end
+    getPerformance = function() return { getFramerate = function() return rate end } end
+    local quiets = 0
+    pzbZombieQuiet = function() quiets = quiets + 1 end
+    loadFile(MINE)
+    fire("OnGameStart")
+    local still, other = makeZombie(1), makeZombie(2, -0.05)
+    local checks, moving, last, gaps = 0, false, nil, {}
+    still.isDead = function()
+        checks = checks + 1
+        if last then gaps[TICKNO - last] = true end
+        last = TICKNO
+        return false
+    end
+    still.isMoving = function() return moving end
+    local t = 0
+    local function step(n)
+        for _ = 1, n do
+            t = t + 1
+            TICKNO = t
+            fire("OnTick")
+            fire("OnCharacterCollide", still, other)
+        end
+    end
+    step(3 * math.floor(1000 / msPerTick))
+    last, gaps = nil, {}
+    step(200)
+    local list = {}
+    for g in pairs(gaps) do list[#list + 1] = g end
+    local refusedQuiets = quiets
+    moving = true
+    local zr = ZombRand
+    ZombRand = function() return 0 end   -- every roll trips, so a trip proves the roll happened
+    step(math.floor(500 / msPerTick) + 1)
+    ZombRand = zr
+    local rolled = false
+    for _, e in ipairs(TRIP_LOG) do if e:sub(1, 2) == "1:" then rolled = true end end
+    pzbZombieQuiet, isServer, getPerformance = nil, nil, nil
+    return table.concat(list, ","), rolled, refusedQuiets
+end
+local gap, rolled, quiets = refusals(false, 10, 10)   -- 100 fps client
+assert(gap == "50", "client at 100 fps re-checks every 50 ticks, got " .. gap)
+assert(rolled, "an eligible zombie rolls within half a second")
+assert(quiets > 0, "the client tells the quiet skip")
+gap = refusals(false, 10, 50)                          -- 20 fps client
+assert(gap == "10", "client at 20 fps re-checks every 10 ticks, got " .. gap)
+gap, rolled, quiets = refusals(true, 20, 50)           -- server set to 20 ticks a second
+assert(gap == "10", "server at tick rate 20 re-checks every 10 ticks, got " .. gap)
+assert(rolled, "server: rolls within half a second")
+assert(quiets > 0, "a server uses the quiet skip too")
+gap = refusals(true, 10, 250)                          -- lagging server: the setting decides, not the clock
+assert(gap == "5", "server at tick rate 10 re-checks every 5 ticks, got " .. gap)
+
 Stubs.realPrint("ok")

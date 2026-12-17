@@ -272,9 +272,28 @@ local SCAN_TICKS = 6
 -- every cadence is due - the same "or 0" the original used for a fresh or pooled zombie.
 local tick = 0
 local tzCd, tzBump, tzScan, tzRoll, tzUnstickActive = {}, {}, {}, {}, {}
+local tzNo = {}   -- TZ-6: collider refused by canTrip, not asked again until this tick
+-- TZ-6: half a second in ticks. A tick is a frame on a client (measured once a second); a server ticks at its tick rate.
+local refuseTicks, rateMs, rateTick = 6, nil, 0
+local function onServer() return isServer ~= nil and isServer() end
+local function updateRefuseTicks()
+    if onServer() then
+        local ok, rate = pcall(function() return getPerformance():getFramerate() end)
+        refuseTicks = (ok and type(rate) == "number" and rate >= 2) and math.floor(rate / 2) or 5
+        return
+    end
+    local now = getTimestampMs()
+    if not rateMs then
+        rateMs, rateTick = now, tick
+    elseif now - rateMs >= 1000 then
+        refuseTicks = math.max(1, math.floor((tick - rateTick) * 500 / (now - rateMs) + 0.5))
+        rateMs, rateTick = now, tick
+    end
+end
 -- PZ Butter: TZ-4 - tell PZ Butter (pzbZombieQuiet, core key zombieStride) that this zombie's OnCharacterCollide
 -- handler returns at the stamp checks until `due`, so it can skip the Lua call itself. Absent function = no skip.
 local function tzQuiet(z, due)
+    -- `due - tick` is in ticks: the Java side counts frames on a client and game ticks on a dedicated server
     if pzbZombieQuiet then pzbZombieQuiet(z, due - tick) end
 end
 
@@ -287,6 +306,7 @@ end
 local tzFarX, tzFarY, tzFarN = {}, {}, 0
 Events.OnTick.Add(function()
     tick = tick + 1
+    updateRefuseTicks()
     pcall(function()
         local n = 0
         local online = getOnlinePlayers and getOnlinePlayers() or nil
@@ -2685,6 +2705,8 @@ local function onCharacterCollide(collider, collidedWith)
     local cdDue, bumpDue = tzCd[collider], tzBump[collider]
     if cdDue ~= nil and tick < cdDue then tzWhy = "cooldown" return end   -- still recovering from a trip
     if bumpDue ~= nil and tick < bumpDue then tzWhy = "waiting" return end   -- rolled too recently
+    local noDue = tzNo[collider]
+    if noDue ~= nil and tick < noDue then tzWhy = "refused" return end
 
     -- PZ Butter: TZ-3 - zombie-vs-zombie is the common pair, test it first (2 crossings instead of 4)
     if instanceof(collider, "IsoZombie") then
@@ -2717,7 +2739,15 @@ local function onCharacterCollide(collider, collidedWith)
     local chance = SB.collision[speedType]
     if chance <= 0 then tzWhy = "nochance" return end
 
-    if not canTrip(collider) then tzWhy = "cantrip" return end
+    -- PZ Butter: TZ-6 - a refusal leaves no cadence stamp in the original, so a crowd re-ran canTrip (some 20 engine
+    -- crossings, ~74 us) on every collision event: 96 % of this handler's time in a horde. Ask again after half a second.
+    -- ponytail: a zombie becoming eligible can roll up to 0.5 s late, and a shorter brush refused at first gets no roll.
+    if not canTrip(collider) then
+        tzWhy = "cantrip"
+        tzNo[collider] = tick + refuseTicks
+        tzQuiet(collider, tzNo[collider])
+        return
+    end
 
     -- Scale the configured chance by how hard the bump actually landed, so a horde
     -- all running the same way doesn't constantly faceplant off shoulder contact.
@@ -2856,8 +2886,8 @@ end
 local function onZombieDead(zombie)
     if not zombie then return end
     -- PZ Butter: TZ-1 - release the cadence stamps with the body
-    tzCd[zombie], tzBump[zombie], tzScan[zombie], tzRoll[zombie], tzUnstickActive[zombie]
-        = nil, nil, nil, nil, nil
+    tzNo[zombie], tzCd[zombie], tzBump[zombie], tzScan[zombie], tzRoll[zombie], tzUnstickActive[zombie]
+        = nil, nil, nil, nil, nil, nil
     if tzHot[zombie] then tzHot[zombie] = nil; pzbZombieHot(zombie, false) end   -- PZ Butter: TZ-2
     local killer = (zombie.getAttackedBy and zombie:getAttackedBy()) or nil
     local wpn = killer and killer.getPrimaryHandItem and killer:getPrimaryHandItem()

@@ -190,6 +190,14 @@ public final class SceneDriver {
         Log.say("devScene: player invincible " + p.isInvincible() + ", god mode " + p.isGodMod());
     }
 
+    /** For the "nothing moves" logs of the walk and drive scenes: is the world clock running? */
+    public static String clock() {
+        try {
+            zombie.ui.SpeedControls sc = zombie.ui.UIManager.getSpeedControls();
+            return ", gameSpeed " + (sc == null ? "?" : sc.getCurrentGameSpeed()) + ", worldHours " + zombie.GameTime.getInstance().getWorldAgeHours();
+        } catch (Throwable t) { return ", clock: " + t; }
+    }
+
     private static void unpause(String when) {
         zombie.ui.SpeedControls sc = zombie.ui.UIManager.getSpeedControls();
         if (sc == null || sc.getCurrentGameSpeed() != 0) return;
@@ -294,7 +302,7 @@ public final class SceneDriver {
                 ? autoPhase(autoSettled, windowStartMs, nowMs, sceneSec)
                 : phaseAt(since, settleSec, sceneSec);
             if (next == phase) {
-                if (phase == Phase.SETTLE) try { unpause("settle"); } catch (Throwable t) { guard.fail(t); }
+                if (phase == Phase.SETTLE || phase == Phase.WINDOW) try { unpause(phase == Phase.SETTLE ? "settle" : "scene"); } catch (Throwable t) { guard.fail(t); }
                 if (phase == Phase.SETTLE && settleAuto && autoSettleTick(nowMs)) {
                     startWindow(nowMs);
                     fireQuitIfNeeded(nowMs);

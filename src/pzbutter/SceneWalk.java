@@ -136,7 +136,7 @@ public final class SceneWalk implements SceneDriver.Action {
                     fails++;
                     System.out.println(String.format(java.util.Locale.ROOT, Log.PREFIX + "devScene walk: path failed at %.1f,%.1f to %d,%d, leg %d/%d to %d,%d (%d in a row)%s",
                         walker.x(), walker.y(), lastX, lastY, index + 1, route.length, originX + route[index][0], originY + route[index][1], fails,
-                        walker.where(lastX, lastY, originZ)));
+                        walker.where(lastX, lastY, originZ) + SceneDriver.clock()));
                     if (fails >= MAX_FAILS) { SceneDriver.end("path failed"); return; }
                 } else fails = 0;
                 hopLen = HOP_TILES;

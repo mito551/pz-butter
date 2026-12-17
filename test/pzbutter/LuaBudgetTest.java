@@ -23,6 +23,7 @@ public final class LuaBudgetTest {
         strideRule();
         quietRule();
         quietBesideUserRule();
+        serverQuietOnly();
         strideKey();
         LuaBudget.resetForTest();
     }
@@ -205,6 +206,32 @@ public final class LuaBudgetTest {
             assert !LuaBudget.shouldSkip(fn, a) : "not quiet: runs";
             LuaBudget.zombieQuiet(z, 3);
             assert LuaBudget.shouldSkip(fn, a) : "quiet beside a user rule: skipped";
+        } finally { LuaBudget.pathOf = wasPath; LuaBudget.eventExit(); LuaBudget.resetForTest(); }
+    }
+
+    // a dedicated server has no frame loop: its own tick drives the collide quiet skip, and nothing else applies there
+    static void serverQuietOnly() {
+        LuaBudget.Rule r = new LuaBudget.Rule("trippingzombies.lua", 6, new String[] { "OnZombieUpdate", "OnCharacterCollide" }, 40, null, 0);
+        r.always = r.over = r.stride = true;
+        LuaBudget.resetForTest();
+        LuaBudget.rules = new java.util.ArrayList<>(java.util.List.of(r));
+        LuaBudget.shippedText = ""; LuaBudget.shippedLoaded = true; LuaBudget.shippedRules = LuaBudget.parseShipped("", java.util.Set.of());
+        LuaBudget.enabled = true;
+        LuaBudget.oldModChecked = true;
+        var wasPath = LuaBudget.pathOf;
+        try {
+            LuaBudget.pathOf = o -> "/mods/PZButter_TrippingZombies/42/media/lua/server/TrippingZombies/TrippingZombies.lua";
+            Object z = new Object(), fn = new Object();
+            Object[] a = { z, new Object() };
+            LuaBudget.serverTick();
+            LuaBudget.eventEnter(new Event("OnCharacterCollide"));
+            LuaBudget.zombieQuiet(z, 2);
+            assert LuaBudget.shouldSkip(fn, a) : "server: quiet collider skipped";
+            LuaBudget.serverTick(); LuaBudget.serverTick();
+            assert !LuaBudget.shouldSkip(fn, a) : "server: runs again after 2 server ticks";
+            LuaBudget.eventExit();
+            LuaBudget.eventEnter(new Event("OnZombieUpdate"));
+            for (int i = 0; i < 12; i++) assert !LuaBudget.shouldSkip(fn, a) : "server: the stride and other rules stay off";
         } finally { LuaBudget.pathOf = wasPath; LuaBudget.eventExit(); LuaBudget.resetForTest(); }
     }
 
