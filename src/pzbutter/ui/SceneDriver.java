@@ -194,8 +194,19 @@ public final class SceneDriver {
     public static String clock() {
         try {
             zombie.ui.SpeedControls sc = zombie.ui.UIManager.getSpeedControls();
-            return ", gameSpeed " + (sc == null ? "?" : sc.getCurrentGameSpeed()) + ", worldHours " + zombie.GameTime.getInstance().getWorldAgeHours();
+            return ", gameSpeed " + (sc == null ? "?" : sc.getCurrentGameSpeed()) + ", worldHours " + zombie.GameTime.getInstance().getWorldAgeHours() + player();
         } catch (Throwable t) { return ", clock: " + t; }
+    }
+
+    /** The player's footing for the same logs: z, state, falling, and whether its square has a solid floor. */
+    private static String player() {
+        try {
+            zombie.characters.IsoPlayer p = zombie.characters.IsoPlayer.getInstance();
+            if (p == null) return ", player null";
+            zombie.iso.IsoGridSquare q = p.getCurrentSquare();
+            return ", player z " + p.getZ() + " state " + (p.getCurrentState() == null ? null : p.getCurrentState().getClass().getSimpleName()) + " falling " + p.isFalling()
+                + " fallTime " + p.getFallTime() + ", square " + (q == null ? "null" : "solidFloor " + q.isSolidFloor() + " floor " + (q.getFloor() != null));
+        } catch (Throwable t) { return ", player: " + t; }
     }
 
     private static void unpause(String when) {
