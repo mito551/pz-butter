@@ -768,7 +768,7 @@ public final class WovenJar {
                 if (!handed.contains(n) && !n.startsWith("pzbutter/")) { miss.add(n); loaders.merge(c.getClassLoader() == null ? "boot" : c.getClassLoader().getClass().getName(), 1, Integer::sum); }
             }
             Log.say("wovenJar: discard launch, " + handed.size() + " classes handed back, " + fromJarN + " loaded from the jar, " + miss.size() + " of them never handed back"
-                + (miss.isEmpty() ? "" : " by loader " + loaders + ": " + String.join(", ", miss.subList(0, Math.min(12, miss.size()))));
+                + (miss.isEmpty() ? "" : " by loader " + loaders + ": " + String.join(", ", miss.subList(0, Math.min(12, miss.size())))));
             if (miss.size() > 12) Log.say("wovenJar: discard launch, the other never handed back: " + String.join(", ", miss.subList(12, miss.size())));
         } catch (Throwable t) { Log.say("wovenJar: diagnosis " + t); }
     }
