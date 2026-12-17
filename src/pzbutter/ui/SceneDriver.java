@@ -190,6 +190,14 @@ public final class SceneDriver {
         Log.say("devScene: player invincible " + p.isInvincible() + ", god mode " + p.isGodMod());
     }
 
+    /** For the "nothing moves" logs of the walk and drive scenes: is the world clock running? */
+    public static String clock() {
+        try {
+            zombie.ui.SpeedControls sc = zombie.ui.UIManager.getSpeedControls();
+            return ", gameSpeed " + (sc == null ? "?" : sc.getCurrentGameSpeed()) + ", worldHours " + zombie.GameTime.getInstance().getWorldAgeHours();
+        } catch (Throwable t) { return ", clock: " + t; }
+    }
+
     private static void unpause(String when) {
         zombie.ui.SpeedControls sc = zombie.ui.UIManager.getSpeedControls();
         if (sc == null || sc.getCurrentGameSpeed() != 0) return;

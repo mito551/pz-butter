@@ -274,7 +274,7 @@ public final class SceneDrive implements SceneDriver.Action {
             zombie.core.physics.CarController c = v.getController();
             if (c == null || c.clientControls == null) return ", controller null";
             zombie.core.physics.CarController.ClientControls k = c.clientControls;
-            return ", clientControls forward " + k.forward + " backward " + k.backward + " brake " + k.brake + " forceBrake " + k.forceBrake + " steering " + k.steering + ", gasPedal " + c.isGasPedalPressed() + ", engineForce " + c.engineForce + ", brakingForce " + c.brakingForce + ", isBraking " + v.isBraking() + ", mass " + v.getMass() + ", isActive " + v.isActive + ", engineWorking " + v.isEngineWorking() + ", maxSpeed " + v.getMaxSpeed() + ", brakeSpeedBetweenUpdate " + v.getBrakeSpeedBetweenUpdate() + ", gear " + v.getTransmissionNumberLetter() + ", handbrake " + handBrake(v) + ", at " + v.getX() + "," + v.getY() + "," + v.getZ();
+            return ", clientControls forward " + k.forward + " backward " + k.backward + " brake " + k.brake + " forceBrake " + k.forceBrake + " steering " + k.steering + ", gasPedal " + c.isGasPedalPressed() + ", engineForce " + c.engineForce + ", brakingForce " + c.brakingForce + ", isBraking " + v.isBraking() + ", mass " + v.getMass() + ", isActive " + v.isActive + ", engineWorking " + v.isEngineWorking() + ", maxSpeed " + v.getMaxSpeed() + ", brakeSpeedBetweenUpdate " + v.getBrakeSpeedBetweenUpdate() + ", gear " + v.getTransmissionNumberLetter() + ", handbrake " + handBrake(v) + pzbutter.ui.SceneDriver.clock() + ", at " + v.getX() + "," + v.getY() + "," + v.getZ();
         } catch (Throwable t) { return ", controls: " + t; }
     }
 
