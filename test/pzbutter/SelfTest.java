@@ -111,6 +111,7 @@ public final class SelfTest {
         ScriptPrepTest.run();
         CostShareTest.run();
         AnimalLosTest.run();
+        LosZonesTest.run();
         ZombieExposureTest.run();
         HotSaveWarmTest.run();
         GridGateScansTest.run();
