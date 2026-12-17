@@ -225,19 +225,24 @@ public final class BootDirPatches {
         public static void exit(@Patch.This Object self, @Patch.Argument(0) String id) { BootDirPatches.listHash(self, id); }
     }
 
-    private static Field loadListField;
-    private static int hashedUpTo;
+    private static final java.util.Set<String> hashedEntries = new java.util.HashSet<>();
 
-    /** Dev check: sha256 of the loadList entries this mod added (list order), one log line per mod. Only with bootSampler on. */
+    /**
+     * Dev check: sha256 of the file-map entries this mod added (sorted), one log line per mod. Only with bootSampler on. C-244: the game
+     * clears loadList at the start and the end of loadMod, so the old loadList hash was always n=0 (R-297 2026-12-17, vacuous parity);
+     * activeFileMap is where loadMod puts the files a mod adds.
+     */
     public static void listHash(Object self, String id) {
         try {
             if (!BootSampler.guard.on) return;
-            if (loadListField == null) { loadListField = self.getClass().getDeclaredField("loadList"); loadListField.setAccessible(true); }
-            List<?> list = (List<?>) loadListField.get(self);
-            if (list == null) return;
-            if (list.size() < hashedUpTo) hashedUpTo = 0;   // ponytail: assumes the list only grows during boot; a reset hashes from 0
-            Log.say("listhash " + id + " " + sha(list.subList(hashedUpTo, list.size())) + " n=" + (list.size() - hashedUpTo));
-            hashedUpTo = list.size();
+            java.util.Map<?, ?> map = ((zombie.ZomboidFileSystem) self).activeFileMap;
+            var fresh = new ArrayList<String>();
+            for (var e : map.entrySet()) {
+                String k = e.getKey() + "=" + e.getValue();
+                if (hashedEntries.add(k)) fresh.add(k);
+            }
+            java.util.Collections.sort(fresh);
+            Log.say("listhash " + id + " " + sha(fresh) + " n=" + fresh.size());
         } catch (Throwable t) { BootSampler.guard.fail(t); }
     }
 
