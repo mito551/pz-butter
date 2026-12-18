@@ -29,6 +29,7 @@ public final class LuaBench {
                     if (c.contains("et")) b = LuaErrorThrottle.rewriteThread(b, l);
                     if (jit) b = LuaJitRewrite.thread(b, l);
                 }
+                b = LuaCallProbe.apply(name, b);   // -Dpzb.probe=...: F-015 cheat probes, empty by default
                 return defineClass(name, b, 0, b.length);
             } catch (java.io.IOException e) { throw new ClassNotFoundException(name, e); }
         }
