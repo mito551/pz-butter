@@ -61,7 +61,10 @@ public final class ShaderBinaryCache {
 
     static void init() {
         guard.arm();
-        if (guard.on) dir = new File(Dirs.zomboid(), "cache/pzbutter-programs");
+        if (!guard.on) return;
+        dir = new File(Dirs.zomboid(), "cache/pzbutter-shaders");
+        File old = new File(Dirs.zomboid(), "cache/pzbutter-programs");   // the folder's name before 2026-12-18: keep its binaries
+        if (old.isDirectory() && !dir.exists()) old.renameTo(dir);
     }
 
     private static boolean active() {
