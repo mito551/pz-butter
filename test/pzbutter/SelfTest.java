@@ -126,6 +126,7 @@ public final class SelfTest {
         LootTimingTest.run();
         ClassReadAheadTest.run();
         LootDeferTest.run();
+        ImmersiveProbeTest.run();
         if (!skipHeavy) LuaVmTest.run();
         LuaZombieTest.run();
         StreamFastTest.run();

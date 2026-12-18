@@ -75,3 +75,5 @@ class CensusTransform.java
 key devCensus
 class WriterCensus.java
 class LuaOpCensus.java
+class ImmersiveProbe.java
+key devImmersiveProbe
