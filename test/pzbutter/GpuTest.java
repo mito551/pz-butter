@@ -1318,6 +1318,15 @@ final class GpuTest {
         GlShadow.tcDeleted2(34);
         assert !GlShadow.tcParam(34, 3553, 10241, 9729) : "a deleted texture loses its params (fresh name reuse)";
         assert !GlShadow.onParam(3553, 10241, 9729) : "and it sends again";
+        // C-376: TextureID frees names through glDeleteTextures(IntBuffer); a reused name kept its old params, its filter was
+        // never set, and the new chunk texture drew stale or empty
+        GlShadow.tcBind(3553, 35);
+        GlShadow.onParam(3553, 10241, 9729);
+        java.nio.IntBuffer freed = java.nio.IntBuffer.wrap(new int[] {7, 35});
+        freed.position(1);
+        GpuPatches.TcDeleteBuf.enter(freed);
+        assert !GlShadow.tcParam(35, 3553, 10241, 9729) : "a name freed through the IntBuffer overload loses its params";
+        assert freed.position() == 1 : "the caller's buffer is left as it was";
 
         // R18S-T8: bindings are per texture unit; a param goes to the texture bound on the active one
         GlShadow.tcClearAll();

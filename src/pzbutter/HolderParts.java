@@ -103,6 +103,7 @@ final class HolderParts {
         Map.entry("GpuPatches.SmartCalculate", new String[] {"smartTextureRelease", "gpuStats"}),
         Map.entry("GpuPatches.SpriteReuse", new String[] {"spriteDrawReuse"}),
         Map.entry("GpuPatches.TcDelete", new String[] {"texParamCache"}),
+        Map.entry("GpuPatches.TcDeleteBuf", new String[] {"texParamCache"}),
         Map.entry("GpuPatches.TcParam", new String[] {"texParamCache"}),
         Map.entry("GpuPatches.UcInvoke", new String[] {"uniformCache"}),
         Map.entry("GpuPatches.UniformLocation", new String[] {"bakeNoSync", "bakeNoSyncCheck", "gpuStats"}),

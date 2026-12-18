@@ -173,6 +173,7 @@ GpuPatches.RingRender	gpu,gpuStats
 GpuPatches.SmartCalculate	gpu,gpuStats
 GpuPatches.SpriteReuse	bakes
 GpuPatches.TcDelete	gpu
+GpuPatches.TcDeleteBuf	gpu
 GpuPatches.TcParam	gpu
 GpuPatches.UcInvoke	gpu
 GpuPatches.UniformLocation	bakes,bakeNoSyncCheck,gpuStats

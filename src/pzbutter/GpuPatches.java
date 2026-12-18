@@ -310,6 +310,19 @@ public final class GpuPatches {
         }
     }
 
+    /** TextureID and RenderThread free names through the IntBuffer overload (C-376: missed, a reused name kept its old params). */
+    @Patch(className = "org.lwjgl.opengl.GL11", methodName = "glDeleteTextures", strictMatch = true)
+    @Uses({"gpu"})
+    public static class TcDeleteBuf {
+        @Patch.OnEnter
+        public static void enter(@Patch.Argument(0) java.nio.IntBuffer names) {
+            if (GlShadow.tcGuard.on && names != null) {
+                try { for (int i = names.position(); i < names.limit(); i++) GlShadow.tcDeleted2(names.get(i)); }
+                catch (Throwable t) { GlShadow.tcGuard.fail(t); }
+            }
+        }
+    }
+
     // ---- spriteDrawReuse ----
 
     public static final Guard spriteReuseGuard = new Guard("spriteDrawReuse");
