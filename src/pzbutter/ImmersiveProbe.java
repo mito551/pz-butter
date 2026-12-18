@@ -18,6 +18,8 @@ public final class ImmersiveProbe {
     private static boolean ready, failed;
     private static long windowStart, frames, rigSum, awakeSum, awakeNoDriverSum, resetDriver, resetNoDriver, substeps, framesWithSteps;
     private static double pending;
+    private static long drivenQuiet, drivenNeutral, drivenParked;   // frames, per driven rig
+    private static final long[] engine = new long[zombie.vehicles.BaseVehicle.engineStateTypes.values().length];
 
     static String line(long frames, long rigSum, long awakeSum, long awakeNoDriverSum, long resetDriver, long resetNoDriver, long substeps, long framesWithSteps) {
         double f = Math.max(1, frames);
@@ -61,6 +63,14 @@ public final class ImmersiveProbe {
                 if (r == null) continue;
                 rigSum++;
                 boolean driver = car.get(r) instanceof BaseVehicle v && v.getDriver() != null;
+                if (driver && car.get(r) instanceof BaseVehicle dv) {
+                    engine[dv.getEngineState().ordinal()]++;
+                    if (VhState.OccupiedSleep.parked(dv.getCurrentSpeedKmHour())) drivenParked++;
+                    var c = dv.getController();
+                    var k = c == null ? null : c.clientControls;
+                    if (k == null || VhState.OccupiedSleep.neutral(k.steering, k.forward, k.backward, k.brake, k.shift)) drivenNeutral++;
+                    if (VhState.OccupiedSleep.quiet(dv)) drivenQuiet++;
+                }
                 if (aw[i]) { awakeSum++; any++; if (!driver) awakeNoDriverSum++; }
                 if ((double) idle.get(r) == 0) { if (driver) resetDriver++; else resetNoDriver++; }
             }
@@ -73,6 +83,11 @@ public final class ImmersiveProbe {
             }
             if (now - windowStart >= WINDOW_NS) {
                 Log.say(line(frames, rigSum, awakeSum, awakeNoDriverSum, resetDriver, resetNoDriver, substeps, framesWithSteps));
+                StringBuilder e = new StringBuilder();
+                for (var t : zombie.vehicles.BaseVehicle.engineStateTypes.values()) if (engine[t.ordinal()] > 0) e.append(t).append('=').append(engine[t.ordinal()]).append(' ');
+                Log.say("immersiveProbe: driven rigs, frames by engine state " + e + "; parked (<1 km/h) " + drivenParked + ", neutral controls " + drivenNeutral + ", quiet by the sleep rule " + drivenQuiet);
+                drivenQuiet = drivenNeutral = drivenParked = 0;
+                java.util.Arrays.fill(engine, 0);
                 windowStart = now;
                 frames = rigSum = awakeSum = awakeNoDriverSum = resetDriver = resetNoDriver = substeps = framesWithSteps = 0;
             }

@@ -149,6 +149,12 @@ final class VhGateTest {
         assert !VhState.OccupiedSleep.neutral(0f, false, true, false, false) : "reverse";
         assert !VhState.OccupiedSleep.neutral(0f, false, false, true, false) : "brake";
         assert !VhState.OccupiedSleep.neutral(0f, false, false, false, true) : "handbrake key";
+        var st = zombie.vehicles.BaseVehicle.engineStateTypes.class;
+        for (var e : st.getEnumConstants()) {
+            boolean settled = e.name().equals("Idle") || e.name().equals("Running");
+            assert VhState.OccupiedSleep.engineSettled(e) == settled : "engine state " + e;
+        }
+        assert VhState.OccupiedSleep.parked(0f) && VhState.OccupiedSleep.parked(-0.9f) && !VhState.OccupiedSleep.parked(1f) && !VhState.OccupiedSleep.parked(12f) : "parked is under 1 km/h either way";
     }
 
     /** C4: the generation the vehicle mod reads moves unless every raw bump is a door far from all rigs. */
