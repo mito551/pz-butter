@@ -29,6 +29,7 @@ final class ChunkTest {
         edgeKeyOffByDefault();
         edgeAnswersMatchStock();
         occlusionGrantedOnlyStaysOff();
+        bakeSchedulerDefaultsOff();
         bakeableOnlyFlagReason();
         glassAndLightRules();
         minusFloorRestOrder();
@@ -138,9 +139,22 @@ final class ChunkTest {
     static void occlusionGrantedOnlyStaysOff() {
         Settings.legacyLines = false;   // a player's file: parts answer like their unit
         try {
-            Settings.load(SelfTest.write("enabled=true\nbakes=true\n"));
-            assert Settings.flag("bakes") && Settings.flag("bakeScheduler") : "bakes unit and scheduler on, as the shipped file has them";
+            Settings.load(SelfTest.write("enabled=true\ndefaultsRev=" + Keys.BY_NAME.get("defaultsRev").dflt() + "\nbakes=true\nbakeScheduler=true\n"));
+            assert Settings.flag("bakes") && Settings.flag("bakeScheduler") : "bakes unit and scheduler on";
             assert !Settings.flag("occlusionGrantedOnly") : "occlusionGrantedOnly is forced off even with its unit on";
+        } finally { Settings.legacyLines = true; }
+    }
+
+    /** C-376 launch 15 vs 16: with bakeScheduler on, chunks redrew visibly too rarely; its gain never held. Off by default, still a switch. */
+    static void bakeSchedulerDefaultsOff() {
+        Settings.legacyLines = false;
+        try {
+            Settings.load(SelfTest.write("enabled=true\nbakes=true\n"));
+            assert !Settings.flag("bakeScheduler") : "off in a new file";
+            Settings.load(SelfTest.write("enabled=true\ndefaultsRev=7\nbakes=true\nbakeScheduler=true\n"));
+            assert !Settings.flag("bakeScheduler") : "the defaults reset turns an old file's true off";
+            Settings.load(SelfTest.write("enabled=true\ndefaultsRev=8\nbakes=true\nbakeScheduler=true\n"));
+            assert Settings.flag("bakeScheduler") : "a choice made after the reset stays";
         } finally { Settings.legacyLines = true; }
     }
 
@@ -288,9 +302,9 @@ final class ChunkTest {
     static void plan6aKeysDefaults() {
         Settings.load(SelfTest.write("enabled=true\n"));
         for (String k : new String[] {"treesInChunkTexture", "edgeTestFast", "translucentTilesInChunkTexture", "bloodFadeFix",
-                                      "bakeBudgetAdaptive", "occlusionGrantedOnly"})
+                                      "bakeBudgetAdaptive", "occlusionGrantedOnly", "bakeScheduler"})
             assert !Settings.flag(k) : k;
-        for (String k : new String[] {"bakeScheduler", "driveTreeCutaway", "glassTilesPerFrame", "translucentLightsPerFrame"})
+        for (String k : new String[] {"driveTreeCutaway", "glassTilesPerFrame", "translucentLightsPerFrame"})
             assert Settings.flag(k) : k;
         for (String k : new String[] {"treeBakeMaxChunksPerSec", "bakeMipLevels"})
             assert Settings.num(k) == 0 : k;
@@ -790,7 +804,7 @@ final class ChunkTest {
         Cam cam = Cam.set(0, 4f, 4f);
         try {
             FrameClock.on = true;
-            Settings.load(SelfTest.write("enabled=true\nbakeScheduler=true\nbakeFrameBudget=1\nrebakeBudget=0\nrebakeMaxFrames=3\n"));
+            Settings.load(SelfTest.write("enabled=true\ndefaultsRev=8\nbakeScheduler=true\nbakeFrameBudget=1\nrebakeBudget=0\nrebakeMaxFrames=3\n"));
             LightChecks.init();
             BakeHold.init();
             assert ChunkPatches.holdGuard.on : "handles must resolve headless";
@@ -855,7 +869,7 @@ final class ChunkTest {
         Cam cam = Cam.set(0, 4f, 4f);
         try {
             FrameClock.on = true;
-            Settings.load(SelfTest.write("enabled=true\nbakeScheduler=true\nlightingStrongDelta=6\nlightingGlobalDeltaPct=2\nlightingRebakeMs=250\n"));
+            Settings.load(SelfTest.write("enabled=true\ndefaultsRev=8\nbakeScheduler=true\nlightingStrongDelta=6\nlightingGlobalDeltaPct=2\nlightingRebakeMs=250\n"));
             BakeHold.init();
             IsoChunk a = holdChunk(0, 0, true), b = holdChunk(1, 0, true);
             zombie.iso.fboRenderChunk.FBORenderLevels la = a.getRenderLevels(0), lb = b.getRenderLevels(0);
@@ -880,7 +894,7 @@ final class ChunkTest {
             BakeHold.planChunks(chunks, 0, 1f, 4, 10_048);
             assert BakeHold.peek(a, 0, 0).cls == BakeHold.LIGHT && BakeHold.peek(b, 0, 0).cls == BakeHold.LIGHT : "global move";
             // strong delta 0: every light-only pair is strong
-            Settings.load(SelfTest.write("enabled=true\nbakeScheduler=true\nlightingStrongDelta=0\n"));
+            Settings.load(SelfTest.write("enabled=true\ndefaultsRev=8\nbakeScheduler=true\nlightingStrongDelta=0\n"));
             BakeHold.init();
             BakeHold.planChunks(chunks, 0, 1f, 5, 10_064);
             assert BakeHold.peek(a, 0, 0).cls == BakeHold.STRONG;
@@ -905,7 +919,7 @@ final class ChunkTest {
         Cam cam = Cam.set(0, 4f, 4f);
         try {
             FrameClock.on = true;
-            Settings.load(SelfTest.write("enabled=true\nbakeScheduler=true\nlightingStrongDelta=6\nlightingRebakeMs=250\nlightingStrongBudget=1\n"));
+            Settings.load(SelfTest.write("enabled=true\ndefaultsRev=8\nbakeScheduler=true\nlightingStrongDelta=6\nlightingRebakeMs=250\nlightingStrongBudget=1\n"));
             BakeHold.init();
             IsoChunk a = holdChunk(0, 0, true), b = holdChunk(1, 0, true);
             zombie.iso.fboRenderChunk.FBORenderLevels la = a.getRenderLevels(0), lb = b.getRenderLevels(0);
@@ -1206,7 +1220,7 @@ final class ChunkTest {
         Cam cam = Cam.set(0, 4f, 4f);
         try {
             FrameClock.on = true;
-            Settings.load(SelfTest.write("enabled=true\nbakeScheduler=true\ntreesInChunkTexture=true\ntreeBakeMaxChunksPerSec=2\nrebakeBudget=1\nrebakeMaxFrames=9\nbakeFrameBudget=8\n"));
+            Settings.load(SelfTest.write("enabled=true\ndefaultsRev=8\nbakeScheduler=true\ntreesInChunkTexture=true\ntreeBakeMaxChunksPerSec=2\nrebakeBudget=1\nrebakeMaxFrames=9\nbakeFrameBudget=8\n"));
             BakeHold.init();
             ChunkTrees.init();
             assert ChunkPatches.holdGuard.on;

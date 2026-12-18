@@ -61,7 +61,8 @@ final class Keys {
         5, List.of("vsyncAdaptive"),                                      // 2026-12-07: off until re-measured on a real display (D-021)
         6, List.of("frameStartGate", "zbRetransformBatch", "bootDirCache", "squareDefer", "chunkHandoffDivisor",
             "chunkHandoffFrameBudgetUs", "bakeScheduler", "hotsaveIntervalSec", "centerFirstLoad", "frameThreads"),
-        7, List.of("zbPatchBatch"));                                      // 2026-12-15: on by default since C-294; files written while it was off kept "false"
+        7, List.of("zbPatchBatch"),                                       // 2026-12-15: on by default since C-294; files written while it was off kept "false"
+        8, List.of("bakeScheduler"));                                     // 2026-12-18 C-376: off by default, chunks redrew visibly too rarely
 
     /** What modProfile sets, whatever the file says for these keys (SPEC 3.10). */
     static final Map<String, String> PERFORMANCE = Map.of("modCompat", "report", "uiRetainedMods", "true");
@@ -836,7 +837,7 @@ hordePack RENDER TRADEOFF needs=hordeBlood role=option
         Map<String, Key> m = new LinkedHashMap<>();
         Reg r = new Reg(l, m);
         r.key("enabled", FLAG, "true", BOTH, false, "enabled: master switch. When false every feature below stays off and the game runs stock.");
-        r.key("defaultsRev", NUM, "7", CLIENT, false, "defaultsRev: written by PZ Butter; do not edit.");
+        r.key("defaultsRev", NUM, "8", CLIENT, false, "defaultsRev: written by PZ Butter; do not edit.");
         r.key("overrides", TEXT, "", BOTH, false, "overrides: every other setting, as +id (on), -id (off) or id=value, separated by spaces.\nExample: overrides=+cutawayFast -limiterSleep bakeFrameBudget=4\nThe ids and what they do are listed in SETTINGS.md. A group switch set to false beats this line.");
         for (Group g : Group.values()) {
             String sw = Overrides.groupSwitch(g);
@@ -976,7 +977,7 @@ hordePack RENDER TRADEOFF needs=hordeBlood role=option
         r.key("bakeMipLevels", NUM, "0", CLIENT, false, "bakeMipLevels: chunk textures keep only this many detail levels after a redraw (0 = all of them, the game's way; 3 keeps the full one and two smaller, enough for the widest zoom).");
         r.key("zoomEaseMs", NUM, "150", CLIENT, false, "zoomEaseMs: a mouse-wheel zoom takes this long on a smooth curve at any frame rate (0 = the game's fixed step per frame).");
         r.key("zoomEase", TEXT, "0.25,0.1,0.25,1.0", CLIENT, false, "zoomEase: the zoom curve as a cubic Bezier x1,y1,x2,y2 (CSS \"ease\"); only with zoomEaseMs.");
-        r.key("bakeScheduler", FLAG, "true", CLIENT, false, "bakeScheduler: chunk texture redraws are spread over frames under the budgets below; a waiting texture keeps its last picture. New chunks and object changes never wait.");
+        r.key("bakeScheduler", FLAG, "false", CLIENT, false, "bakeScheduler: chunk texture redraws are spread over frames under the budgets below; a waiting texture keeps its last picture. New chunks and object changes never wait.");
         r.key("bakeFrameBudget", NUM, "8", CLIENT, false, "bakeFrameBudget: with bakeScheduler, the most redraws that may wait their turn in one frame (overdue ones always go).");
         r.key("bakeBudgetAdaptive", FLAG, "false", CLIENT, false, "bakeBudgetAdaptive: with bakeScheduler, the budget halves after a frame over 90 % of the frame cap's time and grows by one after four frames in a row under 60 %. The frame's time is the longer of the game thread's and the render thread's.");
         r.key("bakeArrivalQuota", NUM, "0", CLIENT, false, "bakeArrivalQuota: with bakeScheduler, how many never-drawn map levels are drawn for the first time per frame, lowest floor first (0 = no limit; 1 to 256). A waiting level is not shown yet, so new areas can appear a few frames late. All levels of a floor you move to are drawn at once.");

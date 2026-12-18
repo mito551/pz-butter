@@ -19,7 +19,7 @@ A held unit of an add-on mod (VehicleHandling `vh`, PhysicsProps `vpp`, WindSway
 | Key | Default | What it does |
 |---|---|---|
 | `enabled` | `true` | master switch. When false every feature below stays off and the game runs stock. |
-| `defaultsRev` | `7` | written by PZ Butter; do not edit. |
+| `defaultsRev` | `8` | written by PZ Butter; do not edit. |
 | `frameFeatures` | `true` | Frame delivery and pacing. false: every setting of this group acts as in the unmodded game. |
 | `systemFeatures` | `true` | CPU, GPU and memory. false: every setting of this group acts as in the unmodded game. |
 | `bootFeatures` | `true` | Game start and world load. false: every setting of this group acts as in the unmodded game. |
@@ -100,7 +100,7 @@ A held unit of an add-on mod (VehicleHandling `vh`, PhysicsProps `vpp`, WindSway
 | `driveTreeCutaway` | `true` | true is the game's rule (while driving every tree near the car turns see-through); false uses Build 42.20's rule while driving. |
 | `translucentTilesInChunkTexture` | `false` | fences, railings, signs and wall decorations are drawn into the chunk textures instead of every frame. |
 | `bakeMipLevels` | `0` | chunk textures keep only this many detail levels after a redraw (0 = all of them, the game's way; 3 keeps the full one and two smaller, enough for the widest zoom). |
-| `bakeScheduler` | `true` | chunk texture redraws are spread over frames under the budgets below; a waiting texture keeps its last picture. New chunks and object changes never wait. |
+| `bakeScheduler` | `false` | chunk texture redraws are spread over frames under the budgets below; a waiting texture keeps its last picture. New chunks and object changes never wait. |
 | `persistentVbo` | `false` | the sprite and puddle ring buffers keep persistently mapped storage (OpenGL 4.4) instead of new storage and a map per 64 KB batch. |
 | `qualityMayLower` | `true` | the quality governor may lower blood decals, puddles, skybox and reflections while the frame rate is under target; off keeps every step at your settings (the other governors are unaffected). |
 | `mipmapArrays` | `false` | texture mip levels and the alpha premultiply are computed on plain arrays instead of byte by byte on the native buffers. |
@@ -452,7 +452,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `translucentLightsPerFrame` | speedup | `true` | its unit | with translucentTilesInChunkTexture, lit fixtures stay per frame (drawn in, they showed through floors). |
 | `bloodFadeFix` | tradeoff | always on | fixed | blood pushed out of a chunk's 1,000 splats disappears at the next redraw instead of fading over hundreds of redraws. |
 | `bakeMipLevels` | tradeoff | `0` | line | chunk textures keep only this many detail levels after a redraw (0 = all of them, the game's way; 3 keeps the full one and two smaller, enough for the widest zoom). |
-| `bakeScheduler` | tradeoff | `true` | line | chunk texture redraws are spread over frames under the budgets below; a waiting texture keeps its last picture. New chunks and object changes never wait. |
+| `bakeScheduler` | tradeoff | `false` | line | chunk texture redraws are spread over frames under the budgets below; a waiting texture keeps its last picture. New chunks and object changes never wait. |
 | `bakeFrameBudget` | tradeoff | `8` | fixed | with bakeScheduler, the most redraws that may wait their turn in one frame (overdue ones always go). |
 | `bakeBudgetAdaptive` | tradeoff | `false` | its unit | with bakeScheduler, the budget halves after a frame over 90 % of the frame cap's time and grows by one after four frames in a row under 60 %. The frame's time is the longer of the game thread's and the render thread's. |
 | `bakeArrivalQuota` | tradeoff | `0` | fixed | with bakeScheduler, how many never-drawn map levels are drawn for the first time per frame, lowest floor first (0 = no limit; 1 to 256). A waiting level is not shown yet, so new areas can appear a few frames late. All levels of a floor you move to are drawn at once. |

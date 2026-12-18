@@ -106,7 +106,7 @@ final class ChunkShimTest {
         ChunkTest.Cam cam = ChunkTest.Cam.set(0, 4f, 4f);
         try {
             FrameClock.on = true;
-            Settings.load(SelfTest.write("enabled=true\nbakeScheduler=true\n"));
+            Settings.load(SelfTest.write("enabled=true\ndefaultsRev=8\nbakeScheduler=true\n"));
             LightChecks.init();
             BakeHold.init();
             assert ChunkPatches.holdGuard.on;
