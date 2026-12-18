@@ -54,7 +54,7 @@ public final class Settings {
         if (track) READ.add(key);
         assert k != null || key.startsWith("mod:") : "undeclared settings key " + key;
         if (!enabled && (k == null || !k.allowWhenDisabled())) return Gate.OFF;
-        if (DEV_OFF.contains(key)) return Gate.OFF;
+        if (DEV_OFF.contains(key) || liveOff.contains(key)) return Gate.OFF;
         if (k != null && k.knownUnsafe() && !DEV_ALLOW_UNSAFE.contains(key)) return Gate.OFF;
         if (!Side.allowed(key, k)) return Gate.OFF;
         if (k != null && k.revisionGated() && !revisionVerified()) return Gate.OFF;
@@ -287,6 +287,12 @@ public final class Settings {
     /** Bisecting only (C-199): -Dpzbutter.devOff=key1,key2 switches single features off, parts and fixes included. */
     private static final java.util.Set<String> DEV_OFF =
         java.util.Set.of(System.getProperty("pzbutter.devOff", "").split(","));
+
+    /** Measuring only (DevToggle): keys switched off for one segment of a scene; replaced whole, never edited in place. */
+    private static volatile java.util.Set<String> liveOff = java.util.Set.of();
+
+    /** DevToggle: the keys that read as off from now on (empty set = none); the memo is dropped so every read sees it. */
+    static void liveOff(java.util.Set<String> keys) { liveOff = keys; clearMemo(); }
 
     /** Watched diagnosis only (C-200): -Dpzbutter.devAllowUnsafe=key lifts one KNOWN_UNSAFE key for that launch; never set by a profile or the options page. */
     private static final java.util.Set<String> DEV_ALLOW_UNSAFE =

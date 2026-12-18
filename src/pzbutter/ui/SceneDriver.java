@@ -328,6 +328,7 @@ public final class SceneDriver {
                     try { action.frame(nowMs); } catch (Throwable t) { guard.fail(t); }
                 }
                 if (phase == Phase.SETTLE || phase == Phase.WINDOW) { cycleStates(since); holdZoom(nowMs); }
+                if (phase == Phase.WINDOW) pzbutter.DevToggle.sceneTick(nowMs - windowStartMs, nowMs, world.marksFile());   // never throws
                 fireQuitIfNeeded(nowMs);
                 return;
             }
@@ -352,6 +353,7 @@ public final class SceneDriver {
             }
             if (next == Phase.DONE) {
                 phase = Phase.DONE;
+                pzbutter.DevToggle.sceneEnd();   // never throws: every toggled key back on before the end reports
                 if (action != null) try { action.stop(); } catch (Throwable t) { guard.fail(t); }
                 try { VirtualKeys.releaseAll(); } catch (Throwable t) { guard.fail(t); }
                 Path f = world.marksFile();
@@ -501,6 +503,7 @@ public final class SceneDriver {
         try {
             if (action != null && phase == Phase.WINDOW) try { action.stop(); } catch (Throwable t) { guard.fail(t); }
             try { VirtualKeys.releaseAll(); } catch (Throwable t) { guard.fail(t); }
+            pzbutter.DevToggle.sceneEnd();   // never throws
             phase = Phase.DONE;
             Path f = world.marksFile();
             DevMarks.write(f, DevMarks.line("measure.end", nowMs, "failed: " + reason));
