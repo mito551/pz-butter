@@ -2,7 +2,7 @@ package pzbutter;
 
 /**
  * C-361 meter (held, hidden switch {@code vp.packMeter}): how often Viewpoint's PackArena.place runs (per placed model: two native allocs, two
- * glBufferSubData, two frees) and what it costs on the render thread. A log line every 200 calls. Decides whether grow-only scratch buffers are worth it.
+ * glBufferSubData, two frees) and what it costs on the render thread. A log line at calls 1, 10, 50 and then every 200. Decides whether grow-only scratch buffers are worth it.
  */
 public final class VpPackMeter {
     public static final AddonGate gate = Addons.vpGap("packMeter");
@@ -18,7 +18,7 @@ public final class VpPackMeter {
             calls++;
             totalNs += ns;
             if (ns > maxNs) maxNs = ns;
-            if (calls - lastCalls >= 200) {
+            if (calls == 1 || calls == 10 || calls == 50 || calls - lastCalls >= 200) {
                 lastCalls = calls;
                 Log.say("vpPackPlace: " + calls + " calls, " + totalNs / 1_000_000 + " ms total, avg " + totalNs / calls / 1000 + " us, max " + maxNs / 1000 + " us");
             }
