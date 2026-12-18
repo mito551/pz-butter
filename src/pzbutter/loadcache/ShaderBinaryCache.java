@@ -57,6 +57,12 @@ public final class ShaderBinaryCache {
     private record PendingSave(int program, String key, long dueFrame) {}
     private static final ThreadLocal<Boolean> inside = ThreadLocal.withInitial(() -> false);
     static volatile int hits, misses, refused, deferred;
+    /** F-009 timers (render thread): our part of each link, the driver's own link after it, each deferred harvest; slow = calls of ours over SLOW_NS. */
+    static final long SLOW_NS = 100_000_000L;
+    static volatile int slow, linkSlow;
+    static volatile long oursNs, oursMaxNs, linkNs, linkMaxNs, harvestNs, harvestMaxNs;
+    private static int lastProgram = -1;
+    private static long lastEnd;
     private static boolean printed, usableChecked, usableResult;
 
     static void init() {
@@ -124,6 +130,21 @@ public final class ShaderBinaryCache {
 
     /** True skips the stock link: the program came from the cache. */
     public static boolean onLink(int program) {
+        long t0 = System.nanoTime();
+        boolean hit = false;
+        try { return hit = link(program); }
+        finally { timed(program, hit ? "from the cache" : "compile and key", t0); }
+    }
+
+    private static void timed(int program, String what, long t0) {
+        long now = System.nanoTime(), d = now - t0;
+        oursNs += d;
+        if (d > oursMaxNs) oursMaxNs = d;
+        if (d >= SLOW_NS) { slow++; Log.say("shaderBinaryCache: program " + program + " " + what + " held the render thread " + d / 1_000_000 + " ms"); }
+        lastProgram = program; lastEnd = now;
+    }
+
+    private static boolean link(int program) {
         try {
             if (inside.get() || !active()) return false;
             List<Integer> shaders = attached.get(program);
@@ -146,6 +167,13 @@ public final class ShaderBinaryCache {
 
     /** After the stock link: queue binary harvest for DEFER_FRAMES later so driver background shader compilation finishes asynchronously (F-009). */
     public static void onLinked(int program) {
+        if (program == lastProgram) {
+            long d = System.nanoTime() - lastEnd;
+            linkNs += d;
+            if (d > linkMaxNs) linkMaxNs = d;
+            if (d >= SLOW_NS) { linkSlow++; Log.say("shaderBinaryCache: the driver's link of program " + program + " took " + d / 1_000_000 + " ms"); }
+            lastProgram = -1;
+        }
         String key = saving.remove(program);
         if (key == null) return;
         if (!deferHarvest) { harvestOne(program, key); return; }
@@ -170,6 +198,17 @@ public final class ShaderBinaryCache {
     }
 
     private static void harvestOne(int program, String key) {
+        long t0 = System.nanoTime();
+        try { harvest(program, key); }
+        finally {
+            long d = System.nanoTime() - t0;
+            harvestNs += d;
+            if (d > harvestMaxNs) harvestMaxNs = d;
+            if (d >= SLOW_NS) { slow++; Log.say("shaderBinaryCache: saving program " + program + " held the render thread " + d / 1_000_000 + " ms"); }
+        }
+    }
+
+    private static void harvest(int program, String key) {
         try {
             if (gl.programi(program, LINK_STATUS) != 1) return;
             int[] format = new int[1];
@@ -247,12 +286,16 @@ public final class ShaderBinaryCache {
     public static void printSummaryOnce() {
         if (printed || !guard.on) return;
         printed = true;
-        Log.say("shaderBinaryCache: " + hits + " programs from the cache, " + misses + " compiled and saved, " + refused + " refused, " + deferred + " compiles deferred");
+        Log.say("shaderBinaryCache: " + hits + " programs from the cache, " + misses + " compiled and saved, " + refused + " refused, " + deferred + " compiles deferred"
+            + "; render thread: ours " + oursNs / 1_000_000 + " ms (max " + oursMaxNs / 1_000_000 + "), saves " + harvestNs / 1_000_000
+            + " ms (max " + harvestMaxNs / 1_000_000 + "), driver links " + linkNs / 1_000_000 + " ms (max " + linkMaxNs / 1_000_000 + "), "
+            + slow + " calls of ours over " + SLOW_NS / 1_000_000 + " ms, " + linkSlow + " driver links over it");
     }
 
     static void resetForTest() {
         src.clear(); pending.clear(); attached.clear(); binds.clear(); saving.clear(); pendingSaves.clear();
         hits = misses = refused = deferred = 0;
+        slow = linkSlow = 0; oursNs = oursMaxNs = linkNs = linkMaxNs = harvestNs = harvestMaxNs = 0; lastProgram = -1;
         renderFrames = 0;
         printed = false; usableChecked = false; usableResult = false;
     }

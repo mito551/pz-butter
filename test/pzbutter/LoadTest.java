@@ -307,7 +307,11 @@ final class LoadTest {
             public void compile(int s) { compiled.add(s); }
             public int programi(int p, int pname) { statusReads++; return 1; }
             public byte[] binary(int p, int[] f) { f[0] = 7; return new byte[] {1, 2, 3}; }
-            public boolean load(int p, int f, byte[] d) { return accept && f == 7 && d.length == 3; }
+            long loadSleepMs;
+            public boolean load(int p, int f, byte[] d) {
+                try { Thread.sleep(loadSleepMs); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+                return accept && f == 7 && d.length == 3;
+            }
             public void retrievable(int p) {}
             public String driver() { return "drv"; }
             public boolean usable() { return true; }
@@ -320,6 +324,7 @@ final class LoadTest {
             ShaderBinaryCache.guard.on = true;
             g.compiled.clear();
             g.accept = run != 2;
+            g.loadSleepMs = run == 1 ? 120 : 0;   // F-009: a hit that holds the render thread 120 ms
             ShaderBinaryCache.onShaderSource(5, "void main(){}");
             ShaderBinaryCache.onShaderSource(6, "void frag(){}");
             assert ShaderBinaryCache.onCompile(5) && ShaderBinaryCache.onCompile(6) : "deferred";
@@ -339,8 +344,10 @@ final class LoadTest {
                 for (int f = 0; f <= ShaderBinaryCache.DEFER_FRAMES; f++) ShaderBinaryCache.drainPendingSaves();
                 for (int i = 0; i < 100 && dir.list() != null && dir.list().length == 0; i++) Thread.sleep(20);
                 assert dir.list().length == 1 : "saved after deferred harvest: " + java.util.Arrays.toString(dir.list());
+                assert ShaderBinaryCache.slow == 0 : "fast calls are not slow";
             } else if (run == 1) {
                 assert skipped && g.compiled.isEmpty() && ShaderBinaryCache.hits == 1 : "a hit loads and never compiles";
+                assert ShaderBinaryCache.slow == 1 && ShaderBinaryCache.oursMaxNs >= 100_000_000L : "a 120 ms hit is counted as slow: " + ShaderBinaryCache.slow;
             } else {
                 assert !skipped && ShaderBinaryCache.refused == 1 && g.compiled.size() == 2 : "a refusal compiles as stock";
                 assert dir.list().length == 0 : "the refused file is deleted";
