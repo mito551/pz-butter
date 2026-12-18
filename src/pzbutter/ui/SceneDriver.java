@@ -327,7 +327,7 @@ public final class SceneDriver {
                 if (phase == Phase.WINDOW && action != null) {
                     try { action.frame(nowMs); } catch (Throwable t) { guard.fail(t); }
                 }
-                if (phase == Phase.SETTLE || phase == Phase.WINDOW) cycleStates(since);
+                if (phase == Phase.SETTLE || phase == Phase.WINDOW) { cycleStates(since); holdZoom(nowMs); }
                 fireQuitIfNeeded(nowMs);
                 return;
             }
@@ -372,6 +372,28 @@ public final class SceneDriver {
             phase = next;
             fireQuitIfNeeded(nowMs);
         } catch (Throwable t) { guard.fail(t); }
+    }
+
+    private static long nextZoomMs;
+    private static float zoomLogged = -1;
+
+    /**
+     * devZoom (C-371): "max" or a zoom level; every second of the settle and the scene, local player 0's camera zoom is put back to it,
+     * so the frame log measures the far-zoom case (persistentVbo, cutawayRadius, bakeMipLevels). The level is clamped to the game's own
+     * range (getMaxZoom is the farthest out). Never throws.
+     */
+    private static void holdZoom(long nowMs) {
+        if (nowMs < nextZoomMs) return;
+        nextZoomMs = nowMs + 1000;
+        try {
+            String v = Settings.text("devZoom");
+            if (v == null || v.isBlank()) return;
+            var fbo = zombie.core.Core.getInstance().offscreenBuffer;
+            float z = "max".equalsIgnoreCase(v.trim()) ? fbo.getMaxZoom() : Float.parseFloat(v.trim());
+            z = Math.max(fbo.getMinZoom(), Math.min(fbo.getMaxZoom(), z));
+            fbo.setZoomAndTargetZoom(0, z);
+            if (z != zoomLogged) { zoomLogged = z; Log.say("devZoom: camera zoom held at " + z + " (game range " + fbo.getMinZoom() + " to " + fbo.getMaxZoom() + ")"); }
+        } catch (Throwable t) { nextZoomMs = Long.MAX_VALUE; Log.say("devZoom: " + t); }
     }
 
     private static void startWindow(long nowMs) {
