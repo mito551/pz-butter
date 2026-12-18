@@ -92,13 +92,13 @@ final class GpuTest {
         for (String k : PLAN9_FLAGS) assert !Settings.flag(k) : k;
         assert Settings.flag("persistentVboFrameSync");
         assert Settings.num("persistentVboSlots") == 4 && Settings.num("vboBatchKb") == 0;
-        assert Settings.num("vboSizeClassMinKb") == 64 && Settings.text("vboSizeClasses").equals("off");
+        assert Settings.num("vboSizeClassMinKb") == 64 && Settings.text("vboSizeClasses").equals("orphan");
     }
 
     static void settingsTemplateHasPlan9Keys() {
         String t = Settings.render(new java.util.Properties());
         for (String k : new String[] {"persistentVbo=false", "persistentVboSlots=4", "persistentVboFrameSync=true", "vboBatchKb=0",
-                "vboSizeClasses=off", "vboSizeClassMinKb=64", "smartTextureRelease=false", "bakeNoSync=false",
+                "vboSizeClasses=orphan", "vboSizeClassMinKb=64", "smartTextureRelease=false", "bakeNoSync=false",
                 "bakeNoSyncCheck=false", "bakeBudgetGpu=false", "gpuStats=false"})
             assert SelfTest.dflt(k) : k;
         assert Keys.BY_NAME.get("persistentVboFrameSync").doc().startsWith("persistentVboFrameSync: acts only with persistentVbo");
