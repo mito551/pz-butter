@@ -493,7 +493,7 @@ VppPatches.RidesKindOf	modViewpointPhysicsProps
 VppPatches.StepHeight	modViewpointPhysicsProps
 WindGate.Observe	cutaway
 WorldPatches.BuildingsInFront	cutaway
-WorldPatches.ChunkPrepared	cutaway,bakes
+WorldPatches.ChunkPrepared	cutaway
 WorldPatches.CutawayVisit	cutaway
 WorldPatches.DirtyChunks	lighting,bakes
 WorldPatches.DoorNpe	doorToggleNpeGuard
