@@ -10,7 +10,7 @@ import zombie.vehicles.BaseVehicle;
  * (idle == 0; with a driver or without one) and an estimate of the substeps run (the mod's own loop: pending = min(pending + dt, 0.04), one
  * 1/600 s step each while pending >= 1/600, when any rig is awake). One log line per 10 s. Changes nothing; never throws.
  */
-final class ImmersiveProbe {
+public final class ImmersiveProbe {
     private ImmersiveProbe() {}
 
     private static final long WINDOW_NS = 10_000_000_000L;
@@ -46,7 +46,7 @@ final class ImmersiveProbe {
     }
 
     /** advance's exit (any thread that calls it; the game thread). */
-    static void after(double dt) {
+    public static void after(double dt) {
         if (failed || !Settings.flag("devImmersiveProbe") || !init()) return;
         try {
             Object[] rs = (Object[]) rigs.getVolatile();
