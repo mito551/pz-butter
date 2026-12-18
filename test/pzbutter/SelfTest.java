@@ -121,6 +121,7 @@ public final class SelfTest {
         ZombieMemoTest.run();
         InvokeQueueStatsTest.run();
         LuaDebugGateTest.run();
+        LuaFrameKeepTest.run();
         GlPopsTest.run();
         VpMeshBudgetTest.run();
         LootTimingTest.run();
