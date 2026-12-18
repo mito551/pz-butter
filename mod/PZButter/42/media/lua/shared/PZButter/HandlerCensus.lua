@@ -55,6 +55,27 @@ local function source(fn)
     return file, line
 end
 
+-- C-374: another mod (the Performance Profiler) may wrap Events.<Name>.Add on top of ours and hand us its own
+-- wrapper, whose file is that mod's. Then the handler's file is the first file on the call stack below the
+-- wrapping Add's frames. nil when no foreign Add sits on top, or without call-stack functions (pz-luajit).
+local SELF = "handlercensus.lua"
+local function registrant(name)
+    local ev = Events and Events[name]
+    local wrapFile = normalize((source(ev and ev.Add)))
+    if not wrapFile or wrapFile:sub(-#SELF) == SELF then return nil end
+    local co = getCurrentCoroutine and getCurrentCoroutine()
+    if not co then return nil end
+    local passed = false
+    for i = getCallframeTop(co) - 1, 0, -1 do
+        local f = normalize(getFilenameOfCallframe(getCoroutineCallframeStack(co, i)))
+        if f and f:sub(-#SELF) ~= SELF then
+            if f == wrapFile then passed = true
+            elseif passed then return f end
+        end
+    end
+    return nil
+end
+
 local function record_add(name, fn)
     local st = state[name]
     if not st then
@@ -71,6 +92,8 @@ local function record_add(name, fn)
         return
     end
     local file, line = source(fn)
+    local ok, reg = pcall(registrant, name)
+    if ok and reg then file, line = reg, nil end
     entry = { fn = fn, file = file, line = line, count = 1, owner = nil }
     st.by_fn[fn] = entry
     st.entries[#st.entries + 1] = entry
