@@ -21,8 +21,8 @@ import zombie.iso.fboRenderChunk.FBORenderLevels;
  * budget plan, the gate-time decision for one pair, the adaptive budget, the strong-light cap, the global-move test and
  * the light delta (tested in ChunkTest). The per-pair state and the shims the holders in ChunkPatches call follow it.
  *
- * <p>Order in a frame (research "Design available to advice"): plan (before the stock prepare step) -> prepare (skipped for
- * a held pair) -> cutaways -> occlusion (counts granted pairs only) -> lighting -> the bake gate (held pair: the stock
+ * <p>Order in a frame (research "Design available to advice"): plan (before the stock prepare step) -> prepare (every pair,
+ * held ones too) -> cutaways -> occlusion (counts granted pairs only) -> lighting -> the bake gate (held pair: the stock
  * preamble is run here and the level answers "not this frame", so stock composites its previous texture).
  */
 final class BakeHold {
@@ -402,11 +402,11 @@ final class BakeHold {
         return held;
     }
 
-    /** A held pair is not prepared (its square flags and light cache stay as they were). */
-    static boolean skipPrepare(PairState st, long frame) { return st.planFrame == frame && st.held; }
+    /** The pair waits this frame (its plan held it). Its prepare still runs (C-376). */
+    static boolean waits(PairState st, long frame) { return st.planFrame == frame && st.held; }
 
     /** The occlusion check does not count a pair that waits this frame. */
-    static boolean countsForOcclusion(PairState st, long frame) { return !skipPrepare(st, frame); }
+    static boolean countsForOcclusion(PairState st, long frame) { return !waits(st, frame); }
 
     /** A pair is baked this frame: its wait is over. */
     static void granted(PairState st, long nowMs) {
@@ -771,22 +771,11 @@ final class BakeHold {
 
     // ---- prepare, occlusion ----
 
-    /** FBORenderCell.prepareChunkForUpdating entry: true = the pair waits this frame, so its prepare is skipped. */
-    static boolean prepareHeld(int p, IsoChunk chunk, int level) {
-        return FrameClock.on && prepareHeld(p, chunk, level, FrameClock.frameNo);
-    }
-
-    static boolean prepareHeld(int p, IsoChunk chunk, int level, long frame) {
-        if (chunk == null || p < 0 || p >= PLAYERS) return false;
-        PairState st = peek(chunk, p, level);
-        return st != null && skipPrepare(st, frame);
-    }
-
     /** FBORenderCell.renderOneLevel entry: true = this level has no texture and waits, so nothing of it is drawn this frame. */
     static boolean arrivalHeld(IsoChunk chunk, int p, int level, long frame) {
         if (chunk == null || p < 0 || p >= PLAYERS) return false;
         PairState st = peek(chunk, p, level);
-        return st != null && st.cls == ARRIVAL && skipPrepare(st, frame);
+        return st != null && st.cls == ARRIVAL && waits(st, frame);
     }
 
     /** bakeBudgetPriced: a pair's main-thread bake starts (at its lowest level) with this many sprites recorded this frame. */

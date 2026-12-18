@@ -688,9 +688,9 @@ final class ChunkTest {
     static void preparedOnlyWhenGranted() {
         BakeHold.PairState st = new BakeHold.PairState();
         st.planFrame = 5; st.held = true;
-        assert BakeHold.skipPrepare(st, 5) && !BakeHold.skipPrepare(st, 6);         // a stale plan never skips
+        assert BakeHold.waits(st, 5) && !BakeHold.waits(st, 6);         // a stale plan never skips
         st.held = false;
-        assert !BakeHold.skipPrepare(st, 5);
+        assert !BakeHold.waits(st, 5);
     }
 
     static void occlusionCountsGrantedOnly() {
@@ -796,7 +796,6 @@ final class ChunkTest {
             assert !BakeHold.gate(mgr, near, 0, 1f, 0, 100, 1000);
             assert BakeHold.peek(near, 0, 0).lastBakeMs == 1000;                             // a grant is recorded at the pair's min level
             assert !BakeHold.gate(mgr, near, 1, 1f, 0, 100, 1000);
-            assert BakeHold.prepareHeld(0, far, 0, 100) && !BakeHold.prepareHeld(0, near, 0, 100) && !BakeHold.prepareHeld(0, far, 0, 101);
             assert !BakeHold.countsLevel(far, 0, 0, 100) && !BakeHold.countsLevel(far, 0, 1, 100) && BakeHold.countsLevel(near, 0, 0, 100);
             // a held pair is bounded: held for rebakeMaxFrames plans, then granted even with the budget spent
             BakeHold.planChunks(chunks, 0, 1f, 101, 1016);
@@ -805,7 +804,6 @@ final class ChunkTest {
             BakeHold.planChunks(chunks, 0, 1f, 103, 1048);
             assert !BakeHold.peek(far, 0, 0).held : "overdue pair goes";
             assert !BakeHold.gate(mgr, far, 0, 1f, 0, 103, 1048) && BakeHold.peek(far, 0, 0).heldFrames == 0;
-            assert !BakeHold.prepareHeld(0, far, 0, 103);
             // clean levels reset their hold
             lf.clearDirty(0, 1f);
             BakeHold.planChunks(chunks, 0, 1f, 104, 1064);

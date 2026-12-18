@@ -37,7 +37,7 @@ final class ChunkShimTest {
         zoomRetainWaitingLevelRunsPreamble();
         occlusionCompositionOverChunkList();
         dirtyHolderMapsGuards();
-        prepareStaleOnlyWhenPrepared();
+        prepareAlwaysMarksStale();
         translucentLayerShim();
         translucentTreeMatchesStock();
         zoomEaseHooks();
@@ -273,8 +273,8 @@ final class ChunkShimTest {
         }
     }
 
-    /** ChunkPrepared: a held pair is not prepared and its cutaway masks stay fresh; a prepared chunk's masks go stale. */
-    static void prepareStaleOnlyWhenPrepared() {
+    /** ChunkPrepared: every prepare runs, a held pair's too (C-376: skipping it made objects flicker); it marks the chunk's masks stale for that player. */
+    static void prepareAlwaysMarksStale() {
         boolean fastWas = WorldPatches.fastGuard.on, holdWas = ChunkPatches.holdGuard.on, clock = FrameClock.on;
         long frameNo = FrameClock.frameNo;
         IsoChunk c = ChunkTest.holdChunk(0, 0, true);
@@ -286,27 +286,10 @@ final class ChunkShimTest {
             ChunkPatches.holdGuard.on = true;
             FrameClock.on = true; FrameClock.frameNo = 60;
             BakeHold.PairState st = BakeHold.state(c, 0, 0);
-            // held this frame: the advice skips the body (true) and its exit sees the marker, so nothing goes stale
-            st.planFrame = 60; st.held = true;
-            f.fresh = 1;
-            boolean skipped = WorldPatches.ChunkPrepared.enter(0, c, 0, null);
-            assert skipped : "a held pair is not prepared";
-            WorldPatches.ChunkPrepared.exit(0, c, skipped ? Boolean.TRUE : null);
-            assert f.fresh == 1 : "not prepared: the stored masks are still current";
-            // not held: the body runs, and the exit marks the chunk's levels stale for that player only
-            st.held = false;
-            skipped = WorldPatches.ChunkPrepared.enter(0, c, 0, null);
-            assert !skipped;
+            st.planFrame = 60; st.held = true;   // held this frame: prepared all the same
             f.fresh = 0b11;
-            WorldPatches.ChunkPrepared.exit(0, c, skipped ? Boolean.TRUE : null);
+            WorldPatches.ChunkPrepared.exit(0, c);
             assert f.fresh == 0b10 : "prepared: player 0 stale, player 1 untouched";
-            // another frame: the old hold does not carry over
-            st.held = true; f.fresh = 1;
-            FrameClock.frameNo = 61;
-            skipped = WorldPatches.ChunkPrepared.enter(0, c, 0, null);
-            assert !skipped;
-            WorldPatches.ChunkPrepared.exit(0, c, null);
-            assert f.fresh == 0;
         } finally {
             Cutaways.fastTable.remove(d);
             WorldPatches.fastGuard.on = fastWas;

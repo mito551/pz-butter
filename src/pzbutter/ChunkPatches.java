@@ -172,12 +172,6 @@ public final class ChunkPatches {
         return held;
     }
 
-    /** FBORenderCell.prepareChunkForUpdating entry (holder in WorldPatches): true when the pair waits this frame. */
-    @Guarded(value = "holdGuard", orElse = "false", check = true)
-    public static boolean onPrepareEnter(int p, IsoChunk chunk, int level) {
-        return BakeHold.prepareHeld(p, chunk, level);
-    }
-
     /** FBORenderCell.renderOneLevel entry: true leaves out a never-drawn level that waits for its place in bakeArrivalQuota. */
     public static boolean onLevelDraw(IsoChunk chunk, int level) {
         if (!holdGuard.on || !FrameClock.on) return false;

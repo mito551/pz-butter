@@ -259,23 +259,14 @@ public final class WorldPatches {
     }
 
     /**
-     * FBORenderCell.prepareChunkForUpdating: a pair the bake-hold planner holds this frame is not prepared (enter skips
-     * the body); a prepared chunk's stored masks are stale for that player (exit, only when the body ran).
+     * FBORenderCell.prepareChunkForUpdating exit: the chunk's stored masks are stale for that player. Every prepare runs,
+     * a held pair's too: skipping it left the pair's square flags and light cache behind its world and objects flickered (C-376).
      */
     @Patch(className = "zombie.iso.fboRenderChunk.FBORenderCell", methodName = "prepareChunkForUpdating")
-    @Uses({"cutaway", "bakes"})
+    @Uses({"cutaway"})
     public static class ChunkPrepared {
-        @Patch.OnEnter(skipOn = true)
-        public static boolean enter(@Patch.Argument(0) int p, @Patch.Argument(1) IsoChunk chunk, @Patch.Argument(2) int level,
-                                    @Patch.Local("s") Object s) {
-            s = ChunkPatches.onPrepareEnter(p, chunk, level) ? Boolean.TRUE : null;
-            return s != null;
-        }
-
         @Patch.OnExit
-        public static void exit(@Patch.Argument(0) int p, @Patch.Argument(1) IsoChunk chunk, @Patch.Local("s") Object s) {
-            if (s == null) onChunkPrepared(p, chunk);
-        }
+        public static void exit(@Patch.Argument(0) int p, @Patch.Argument(1) IsoChunk chunk) { onChunkPrepared(p, chunk); }
     }
 
     /** IsoChunkLevel.updateRainSplashes entry: true when the rewrite ran (stock skipped); false runs stock. */

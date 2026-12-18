@@ -288,7 +288,7 @@ final class HolderParts {
         Map.entry("VehiclePatches.UpdateAnimationPlayer", new String[] {"vehicleAnimIdleSkip"}),
         Map.entry("WindGate.Observe", new String[] {"windGate"}),
         Map.entry("WorldPatches.BuildingsInFront", new String[] {"gridStackInterval", "roofHideDebounceFrames", "roofHideSpatial"}),
-        Map.entry("WorldPatches.ChunkPrepared", new String[] {"cutawayFast", "bakeScheduler"}),
+        Map.entry("WorldPatches.ChunkPrepared", new String[] {"cutawayFast"}),
         Map.entry("WorldPatches.CutawayVisit", new String[] {"cutawayInvalidateChanged", "cutawayVisitPrefilter", "cutawayRadius"}),
         Map.entry("WorldPatches.DirtyChunks", new String[] {"occlusionSkipLightingOnly", "occlusionGrantedOnly", "bakeScheduler"}),
         Map.entry("WorldPatches.HiddenLevels", new String[] {"gridStackInterval"}),
