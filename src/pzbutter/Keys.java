@@ -339,6 +339,7 @@ devHordeInstanceDump DEV DEV
 devInvokeQueueStats DEV DEV
 devVisCount DEV DEV
 devVisCache DEV DEV
+devZoom DEV DEV
 devSceneQuit DEV DEV
 devNewSave DEV DEV needs=devAutoContinue
 devNewSaveAt DEV DEV
@@ -1050,6 +1051,7 @@ hordePack RENDER TRADEOFF needs=hordeBlood role=option
         r.key("devVisCount", FLAG, "false", CLIENT, false, "devVisCount: diagnostic, changes nothing: counts the zombie sight test's neighbour-tile lookups and how many repeat a tile already looked up in the same frame, logged once a minute (sizes a per-frame cache, C-237). Default off.");
         r.key("devVisCache", FLAG, "false", CLIENT, false, "devVisCache: A/B switch for a per-frame answer table in the zombie sight test (C-237 step 2): a tile asked twice in one frame reuses the game's first answer. Default off until the S6 pair shows a gain.");
         r.key("devSceneSec", NUM, "60", CLIENT, false, "devSceneSec: seconds from scene.start to scene.end (needs devScene).");
+        r.key("devZoom", TEXT, "", CLIENT, false, "devZoom: with devScene, hold local player 0's camera zoom at max (the farthest the game allows) or at a zoom level, clamped to the game's range, once the settle starts (C-371). Empty: the player's own zoom. For measuring far-zoom parts (persistentVbo, cutawayRadius, bakeMipLevels).");
         r.key("devSceneQuit", FLAG, "false", CLIENT, false, "devSceneQuit: quit to desktop 3 s after scene.end (needs devScene).");
         r.key("devNewSave", TEXT, "", CLIENT, false, "devNewSave: with devAutoContinue, create a new Sandbox world with this name on the active mod list instead of\n  pressing Continue (default sandbox settings, unemployed, no traits). Used by tools/newsave.sh.");
         r.key("devNewSaveAt", TEXT, "13652,3136,0", CLIENT, false, "devNewSaveAt: where the new world's player starts, x,y,z in squares.");

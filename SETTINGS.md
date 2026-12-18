@@ -841,6 +841,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `devVisCount` | dev | `false` | overrides | diagnostic, changes nothing: counts the zombie sight test's neighbour-tile lookups and how many repeat a tile already looked up in the same frame, logged once a minute (sizes a per-frame cache, C-237). Default off. |
 | `devVisCache` | dev | `false` | overrides | A/B switch for a per-frame answer table in the zombie sight test (C-237 step 2): a tile asked twice in one frame reuses the game's first answer. Default off until the S6 pair shows a gain. |
 | `devSceneSec` | dev | `60` | overrides | seconds from scene.start to scene.end (needs devScene). |
+| `devZoom` | dev | `` | overrides | with devScene, hold local player 0's camera zoom at max (the farthest the game allows) or at a zoom level, clamped to the game's range, once the settle starts (C-371). Empty: the player's own zoom. For measuring far-zoom parts (persistentVbo, cutawayRadius, bakeMipLevels). |
 | `devSceneQuit` | dev | `false` | overrides | quit to desktop 3 s after scene.end (needs devScene). |
 | `devNewSave` | dev | `` | overrides | with devAutoContinue, create a new Sandbox world with this name on the active mod list instead of   pressing Continue (default sandbox settings, unemployed, no traits). Used by tools/newsave.sh. |
 | `devNewSaveAt` | dev | `13652,3136,0` | overrides | where the new world's player starts, x,y,z in squares. |
