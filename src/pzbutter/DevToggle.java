@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Measuring only: -Dpzbutter.devToggle=key1,key2 switches each key off and on inside one scene, so one launch compares several
+ * Measuring only: -Dpzbutter.devToggle=key1,key2+key3 switches each entry (a key, or keys joined by + as one group) off and on inside one scene, so one launch compares several
  * keys without launch-to-launch noise. Per key four segments of -Dpzbutter.devTogglePeriodSec (default 20): on, off, off, on;
  * then the next key, round and round until the scene ends. A switch flips the guards named after the key and makes Settings
  * read the key as off; every switch writes a "toggle" mark, so the frame log can be split. Only features that check a guard or
@@ -50,7 +50,7 @@ public final class DevToggle {
                 List<String> k = parse(System.getProperty("pzbutter.devToggle", ""));
                 if (k.isEmpty()) return;
                 live = new DevToggle(k, Integer.getInteger("pzbutter.devTogglePeriodSec", 20) * 1000L, marks);
-                for (String key : k) {
+                for (String entry : k) for (String key : entry.split("\\+")) {
                     if (!Keys.BY_NAME.containsKey(key)) Log.say("devToggle: " + key + " is not a settings key; ignored");
                     else if (Guard.ALL.stream().noneMatch(g -> g.name.equals(key))) Log.say("devToggle: " + key + " has no guard; only its Settings reads follow");
                 }
@@ -80,11 +80,12 @@ public final class DevToggle {
 
     void restore() { if (off != null) switchOn(System.currentTimeMillis()); }
 
-    private void switchOff(String key, long nowMs) {
-        off = key;
-        for (Guard g : Guard.ALL) if (g.name.equals(key)) { was.put(g, g.on); g.on = false; }
-        Settings.liveOff(java.util.Set.of(key));
-        mark(key + ".off", nowMs);
+    private void switchOff(String entry, long nowMs) {
+        off = entry;
+        java.util.Set<String> group = java.util.Set.of(entry.split("\\+"));
+        for (Guard g : Guard.ALL) if (group.contains(g.name)) { was.put(g, g.on); g.on = false; }
+        Settings.liveOff(group);
+        mark(entry + ".off", nowMs);
     }
 
     private void switchOn(long nowMs) {

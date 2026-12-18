@@ -40,6 +40,15 @@ final class DevToggleTest {
         t.tick(1000);
         t.tick(3000);
         check(!tripped.on, "a guard that was off before the switch stays off");
+        Settings.load(SelfTest.write("enabled=true\ninputLatch=true\ntreesInChunkTexture=true\n"));
+        Guard u = new Guard("treesInChunkTexture");
+        u.on = true;
+        DevToggle grp = new DevToggle(List.of("inputLatch+treesInChunkTexture"), 1000, null);
+        grp.tick(1000);
+        check(!g.on && !u.on && !Settings.flag("inputLatch") && !Settings.flag("treesInChunkTexture"), "a + group switches every key off together");
+        grp.tick(3000);
+        check(g.on && u.on && Settings.flag("inputLatch") && Settings.flag("treesInChunkTexture"), "and back on together");
+        Guard.ALL.remove(u);
         Guard.ALL.remove(g);
         Guard.ALL.remove(tripped);
     }
