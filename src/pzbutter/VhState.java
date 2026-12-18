@@ -36,7 +36,7 @@ public final class VhState {
         }
     }
 
-    /** C2 (held): allow parked rigs with idle engine and neutral driver controls to sleep. */
+    /** C2 (held): allow parked rigs (engine off or running steadily, speed under 1 km/h) with neutral driver controls to sleep. */
     public static final class OccupiedSleep {
         public static final AddonGate gate = AddonGate.held(Addons.VH, "occupiedSleep");
         public static Thread scanning;
@@ -51,8 +51,16 @@ public final class VhState {
             return steering == 0f && !forward && !backward && !brake && !handbrake;
         }
 
+        /** C-372 task 2d: off (Idle) or running steadily; starting, stalling and shutting down still wake the rig. */
+        public static boolean engineSettled(BaseVehicle.engineStateTypes st) {
+            return st == BaseVehicle.engineStateTypes.Idle || st == BaseVehicle.engineStateTypes.Running;
+        }
+
+        /** Parked: under 1 km/h. The mod's own sleep test (every node under 0.035) still has the last word. */
+        public static boolean parked(float kmh) { return Math.abs(kmh) < 1f; }
+
         public static boolean quiet(Object car) {
-            if (!(car instanceof BaseVehicle v) || v.getEngineState() != BaseVehicle.engineStateTypes.Idle) return false;
+            if (!(car instanceof BaseVehicle v) || !engineSettled(v.getEngineState()) || !parked(v.getCurrentSpeedKmHour())) return false;
             zombie.core.physics.CarController c = v.getController();
             if (c == null) return true;
             zombie.core.physics.CarController.ClientControls k = c.clientControls;
