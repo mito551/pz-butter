@@ -356,7 +356,7 @@ persistentVbo RENDER TRADEOFF unit=gpu role=option
 persistentVboSlots RENDER SPEEDUP 1 8 needs=persistentVbo unit=gpu role=param
 persistentVboFrameSync RENDER SPEEDUP unit=gpu role=part
 vboBatchKb RENDER SPEEDUP 0 1792 unit=gpu role=param
-vboSizeClasses RENDER SPEEDUP unit=gpu role=param
+vboSizeClasses RENDER SPEEDUP stock=off unit=gpu role=param
 vboSizeClassMinKb RENDER SPEEDUP 4 4096 needs=vboSizeClasses unit=gpu role=param
 smartTextureRelease RENDER SPEEDUP unit=gpu role=part
 bakeNoSync RENDER SPEEDUP unit=bakes role=part

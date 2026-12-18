@@ -395,7 +395,7 @@ final class GpuTest {
         GpuPatches.init();
         Settings.load(SelfTest.write("enabled=true\n"));
         GpuPatches.init();
-        assert !UploadSizer.guard.on && !BatchSize.guard.on;
+        assert !BatchSize.guard.on;   // UploadSizer is on by default since 2026-12-18 (vboSizeClasses=orphan): not this test's concern
     }
 
     // ---- Task 7: persistentVbo ----

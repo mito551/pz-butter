@@ -9,9 +9,15 @@ import se.krka.kahlua.vm.KahluaThread;
 
 /** Loaded child-first by LuaDebugGateTest, so it and the rewritten interpreter are one loader's classes. */
 public final class LuaDebugProbe {
-    public static Object run(String source) throws Exception {
+    public static Object run(String source) throws Exception { return run(source, false); }
+
+    /** With the base library (pcall, error ...), for scripts that unwind frames through an error. */
+    public static Object runWithLibs(String source) throws Exception { return run(source, true); }
+
+    private static Object run(String source, boolean libs) throws Exception {
         J2SEPlatform platform = J2SEPlatform.getInstance();
         KahluaTable env = platform.newTable();
+        if (libs) se.krka.kahlua.stdlib.BaseLib.register(env);
         KahluaThread thread = new KahluaThread(platform, env);
         thread.debugOwnerThread = Thread.currentThread();
         LuaCaller caller = new LuaCaller(new KahluaConverterManager());

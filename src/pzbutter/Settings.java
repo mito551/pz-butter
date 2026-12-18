@@ -435,7 +435,7 @@ public final class Settings {
         Keys.Key k = Keys.BY_NAME.get(key);
         if (k == null) throw new IllegalArgumentException("unknown settings key " + key);
         String dflt = k.dflt();
-        if (gate(key, k) != Gate.LIVE) return dflt;
+        if (gate(key, k) != Gate.LIVE) return k.stock() != null ? k.stock() : dflt;   // forced or side-blocked: the declared stock value, as num()
         if (!legacyLines && k.role() == Keys.Role.PARAM) return flag(k.unit().key()) ? dflt : k.stockValue();
         Object c = memoText.get(key);
         if (c == null) memoText.put(key, c = parseText(raw(key)));

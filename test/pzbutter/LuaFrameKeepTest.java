@@ -34,7 +34,7 @@ final class LuaFrameKeepTest {
 
     private static void runsRealLua() throws Exception {
         // recursion pushes and pops many frames; the pcall'd error unwinds frames through the same path
-        Object r = new Woven().loadClass("pzbutter.LuaDebugProbe").getMethod("run", String.class).invoke(null,
+        Object r = new Woven().loadClass("pzbutter.LuaDebugProbe").getMethod("runWithLibs", String.class).invoke(null,
             "local function f(n) if n == 0 then return 0 end return n + f(n - 1) end "
             + "local s = 0 for i = 1, 50 do s = s + f(20) end "
             + "local ok = pcall(function() local function g(d) if d == 0 then error('x') end return g(d - 1) end return g(10) end) "
