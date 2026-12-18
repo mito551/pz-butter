@@ -6,6 +6,7 @@ final class HordeBatchTest {
 
     static void run() {
         platformGate();
+        instancedSwapStaysOff();
         passDirectWhenClosed();
         queueOnlyInsideTheWindow();
         hordeRewrites();
@@ -91,6 +92,17 @@ final class HordeBatchTest {
         assert b != null && ZombieMemoTest.verified(b);
         byte[] z = FastTest.bytes("zombie/characters/IsoZombie.class");
         assert BakeRewrites.atlasQueue(z, cl) == null && BakeRewrites.atlasRender(z, cl) == null;
+    }
+
+    /** C-376: the game's debug instanced shader drew characters' blood black (launch 6); the swap stays off even with its unit on. */
+    static void instancedSwapStaysOff() {
+        Settings.legacyLines = false;   // a player's file: parts answer like their unit
+        try {
+            Settings.load(SelfTest.write("enabled=true\ncharacters=true\n"));
+            assert Settings.flag("characters") : "the characters unit is on";
+            HordeBatch.init();
+            assert !HordeBatch.on : "hordeBatch (the instanced swap) is forced off";
+        } finally { Settings.legacyLines = true; }
     }
 
     static void platformGate() {
