@@ -479,15 +479,6 @@ public final class VpPatches {
         }
     }
 
-    @Patch(className = "viewpoint.render.PackArena", methodName = "place")
-    public static class PackPlaceMeter {
-        @Patch.OnEnter
-        public static void enter(@Patch.Local("t") long t) { try { t = VpPackMeter.enter(); } catch (Throwable e) { } }
-
-        @Patch.OnExit
-        public static void exit(@Patch.Local("t") long t) { VpPackMeter.exit(t); }
-    }
-
     /** VpPacing (held): the far-world budget shrinks while the frame is hot, restored on exit. */
     @Patch(className = "viewpoint.far.FarWorld", methodName = "update")
     public static class FarBudget {
