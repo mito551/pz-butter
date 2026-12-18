@@ -414,6 +414,7 @@ modLiveWater MODS MODPATCH role=top
 modConvenienceLargeGates MODS MODPATCH role=top
 modBetterGeneratorInfo MODS MODPATCH role=top
 modConvenienceDoorLocks MODS MODPATCH role=top
+modSMBQOL MODS MODPATCH role=top
 qualityTargetFps RENDER TRADEOFF 30 144 needs=qualityGovernor role=component
 qualityScaleBlood RENDER SPEEDUP role=component
 nullModelGuard RENDER TRADEOFF needs=renderFeatures unit=fixes role=fix
@@ -647,6 +648,7 @@ devEntityUpdateTime DEV DEV
 devEntityBE DEV DEV
 devEntityEvents DEV DEV
 devEntityWait DEV DEV
+devEntityReasons DEV DEV
 charDrawPrep RENDER SPEEDUP unit=characters role=part
 zombieAtlasFast ENTITIES SPEEDUP unit=characters role=part
 hordeBatch RENDER SPEEDUP unit=characters role=part
@@ -1095,6 +1097,7 @@ hordePack RENDER TRADEOFF needs=hordeBlood role=option
         r.key("modKi5", FLAG, "true", CLIENT, false, "modKi5: patch for KI5's vehicle mods: runs while that mod is enabled. Set -modKi5 in overrides to turn it off.");
         r.key("modTsarslib", FLAG, "false", CLIENT, false, "modTsarslib: patch for Tsar's Common Library: held (no measured gain yet, refinery round first); runs while that mod is enabled once on. Set +modTsarslib in overrides to turn it on.");
         r.key("modConvenienceDoorLocks", FLAG, "true", CLIENT, false, "modConvenienceDoorLocks: patch for ConvenienceDoorLocks: runs while that mod is enabled. Set -modConvenienceDoorLocks in overrides to turn it off.");
+        r.key("modSMBQOL", FLAG, "true", CLIENT, false, "modSMBQOL: patch for SMBQOL: runs while that mod is enabled. Set -modSMBQOL in overrides to turn it off.");
         r.key("modConvenienceLargeGates", FLAG, "true", CLIENT, false, "modConvenienceLargeGates: patch for ConvenienceLargeGates: runs while that mod is enabled. Set -modConvenienceLargeGates in overrides to turn it off.");
         r.key("modBetterGeneratorInfo", FLAG, "true", CLIENT, false, "modBetterGeneratorInfo: patch for BetterGeneratorInfo: runs while that mod is enabled. Set -modBetterGeneratorInfo in overrides to turn it off.");
         r.key("modLiveWater", FLAG, "true", CLIENT, false, "modLiveWater: patch for LiveWater: runs while that mod is enabled. Set -modLiveWater in overrides to turn it off.");
@@ -1356,6 +1359,7 @@ hordePack RENDER TRADEOFF needs=hordeBlood role=option
         r.key("devEntityBE", FLAG, "false", CLIENT, false, "devEntityBE: diagnostic with entityUpdateParallel; times the stock ballistics and emitter bodies on the game thread, the stock OFF path and the deferred replay both, so the replay's drain cost can be netted against the same work without the batch (F-001). Totals are in the devEntityBE status line.");
         r.key("devEntityEvents", FLAG, "false", CLIENT, false, "devEntityEvents: diagnostic with entityUpdateParallel; counts the replayed Lua events by name and times each fire on the game thread (drain side), so the in-game events-per-frame and the fire work per event name are known (F-001 Lua-replay hunt, R-307). Top 16 names are in the devEntityEvents status line.");
         r.key("devEntityWait", FLAG, "false", CLIENT, false, "devEntityWait: diagnostic with entityUpdatePipeline; splits the game thread's flight into dispatch to first task start, inline steps, help, help to finish, and the workers' summed step time, so the wait tail's 2.1 ms per frame is attributable (F-001 Lua-replay hunt, R-307). Averages are in the devEntityWait status line.");
+        r.key("devEntityReasons", FLAG, "false", CLIENT, false, "devEntityReasons: diagnostic with entityUpdateParallel; counts, for every zombie the batch classifies, the first reason it stays on the game thread (fake dead, ballistics, falling, path finding, limbs, grapple, or the calm fact that failed) and logs the shares with the other status lines.");
         r.key("charDrawPrep", FLAG, "false", CLIENT, false, "charDrawPrep: when the moving-object pass begins, the draw data of the on-screen 3D-model zombies (their model lights and the render records of every body, hair and clothing part) is built as one batch on the frame workers instead of one zombie at a time on the game thread; the draw takes the finished data. Needs frameThreads; a failure puts the stock build back from the next frame. Needs a restart.");
         r.key("zombieAtlasFast", FLAG, "false", CLIENT, false, "zombieAtlasFast: a zombie's render and the game's character render are one method (the character render's own body, in place), so the chain from the object loop to the sprite call has one call fewer per zombie; the same tests, writes and sprite call run in the same order. Needs a restart.");
         r.key("hordeBatch", FLAG, "false", CLIENT, false, "hordeBatch: alias of hordeRender (the crowd atlas draws far zombies from its impostor pages). Set true to arm hordeRender. Was: zombie model draws are queued during the moving-object pass and drawn at its end grouped by model, each model drawn at least 10 times in the last frame in one instanced draw with the game's own instanced character shaders (the game's debug-only zombieRenderInstanced pipeline). Draws are no longer in stock order. Needs OpenGL 4.3 (not macOS); if the instanced shaders do not compile the queue draws model by model. Needs a restart.");

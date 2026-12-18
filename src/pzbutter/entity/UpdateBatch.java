@@ -130,6 +130,7 @@ public final class UpdateBatch {
         if (eventStats != null) eventStats.clear();
         eventCalls.reset(); eventNs.reset();
         waitTiming = Settings.flag("devEntityWait");
+        reasons = guard.on && Settings.flag("devEntityReasons") ? new long[R_CALM + Calm.REASONS.length] : null;
         waitFrames = 0;
         waitStartNs.reset(); waitInlineNs.reset(); waitHelpNs.reset(); waitTailNs.reset(); waitTaskNs.reset();
         firstStart = 0;
@@ -424,6 +425,25 @@ public final class UpdateBatch {
             .limit(16)
             .forEach(e -> b.append(String.format(java.util.Locale.ROOT, "; %s=%d/%.1fms", e.getKey(), e.getValue()[0], e.getValue()[1] / 1e6)));
         if (eventStats.size() > 16) b.append("; ...");
+        return b.toString();
+    }
+
+    // ---- devEntityReasons (F-001): why each zombie stays inline; index 0 = batched ----
+    static final int R_FAKEDEAD = 1, R_BALLISTICS = 2, R_FALLING = 3, R_PATHFIND = 4, R_LIMBS = 5, R_GRAPPLE = 6, R_THREW = 7, R_CALM = 8;
+    static final String[] R_NAMES = {"batched", "fakeDead", "ballistics", "falling", "pathFind", "limbs", "grapple", "threw"};
+    /** Counts by reason (R_CALM + Calm.reason for the calm facts); null while the key is off. Game thread only. */
+    static long[] reasons;
+
+    static String reasonName(int i) { return i < R_CALM ? R_NAMES[i] : "calm." + Calm.REASONS[i - R_CALM]; }
+
+    static String reasonStatus() {
+        long[] r = reasons;
+        if (r == null) return "";
+        long total = 0;
+        for (long v : r) total += v;
+        if (total == 0) return "";
+        StringBuilder b = new StringBuilder("devEntityReasons: ").append(total).append(" zombie classifications");
+        for (int i = 0; i < r.length; i++) if (r[i] > 0) b.append(String.format(java.util.Locale.ROOT, "; %s %.1f %%", reasonName(i), 100.0 * r[i] / total));
         return b.toString();
     }
 
@@ -846,6 +866,7 @@ public final class UpdateBatch {
         }
 
         private static boolean ok(zombie.characters.IsoZombie z) {
+            if (reasons != null) return okCounted(z);
             try {
                 if (z.isFakeDead() || z.getBallisticsTarget() != null || z.isFalling() || !stateAllowed(z.getCurrentState())) return false;
                 if (LimbsCoord.owns(z)) return false;
@@ -857,6 +878,29 @@ public final class UpdateBatch {
                 }
                 return calmOk(Calm.of(z));
             } catch (Throwable t) { return false; }
+        }
+
+        /** devEntityReasons: the same filter, counting the first reason a zombie stays inline (game thread only). */
+        private static boolean okCounted(zombie.characters.IsoZombie z) {
+            int r;
+            try {
+                if (z.isFakeDead()) r = R_FAKEDEAD;
+                else if (z.getBallisticsTarget() != null) r = R_BALLISTICS;
+                else if (z.isFalling()) r = R_FALLING;
+                else if (!stateAllowed(z.getCurrentState())) r = R_PATHFIND;
+                else if (LimbsCoord.owns(z)) r = R_LIMBS;
+                else if (!safeStates) {
+                    boolean gl = false, gd = false;
+                    var g = z.getGrappleable();
+                    if (g != null) { gl = g.isGrappling(); gd = g.isBeingGrappled(); }
+                    r = looseOk(gd, gl, z.isReanimatedPlayer()) ? 0 : R_GRAPPLE;
+                } else {
+                    int c = Calm.reason(Calm.of(z));
+                    r = c == 0 ? 0 : R_CALM + c;
+                }
+            } catch (Throwable t) { r = R_THREW; }
+            reasons[r]++;
+            return r == 0;
         }
 
         public void step(Object o, Object level) {

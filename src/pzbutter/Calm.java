@@ -17,13 +17,30 @@ final class Calm {
                  boolean grappled, boolean onFloor, boolean knockedDown, boolean crawling, boolean attacking,
                  float nearestPlayerDist) {}
 
-    static boolean test(Facts f) {
-        if (!f.zombie()) return false;
-        if (f.dead() || f.fakeDead() || f.hasTarget() || f.inVehicle() || f.onFire() || f.ragdoll()
-                || f.thumping() || f.grappling() || f.grappled() || f.onFloor() || f.knockedDown()
-                || f.crawling() || f.attacking()) return false;
-        if (!f.stateOk()) return false;
-        return f.nearestPlayerDist() > 12.0f;
+    static boolean test(Facts f) { return reason(f) == 0; }
+
+    /** Names for {@link #reason}; index 0 = calm. */
+    static final String[] REASONS = {"calm", "notZombie", "dead", "fakeDead", "target", "vehicle", "fire", "ragdoll", "thump",
+            "grappling", "grappled", "floor", "knockedDown", "crawling", "attacking", "state", "player12"};
+
+    /** The first fact that keeps the zombie off the calm list, as an index into {@link #REASONS}; 0 when calm. */
+    static int reason(Facts f) {
+        if (!f.zombie()) return 1;
+        if (f.dead()) return 2;
+        if (f.fakeDead()) return 3;
+        if (f.hasTarget()) return 4;
+        if (f.inVehicle()) return 5;
+        if (f.onFire()) return 6;
+        if (f.ragdoll()) return 7;
+        if (f.thumping()) return 8;
+        if (f.grappling()) return 9;
+        if (f.grappled()) return 10;
+        if (f.onFloor()) return 11;
+        if (f.knockedDown()) return 12;
+        if (f.crawling()) return 13;
+        if (f.attacking()) return 14;
+        if (!f.stateOk()) return 15;
+        return f.nearestPlayerDist() > 12.0f ? 0 : 16;
     }
 
     static Facts of(Object movingObject) {
