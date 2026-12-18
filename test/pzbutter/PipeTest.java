@@ -151,6 +151,12 @@ final class PipeTest {
         assert !UpdateBatch.calmOk(new Calm.Facts(true, false, false, true, true, false, false, false, false, false, false, false, false, false, false, 20f)) : "a target";
         assert !UpdateBatch.calmOk(new Calm.Facts(true, false, false, true, false, false, true, false, false, false, false, false, false, false, false, 20f)) : "burning";
         assert !UpdateBatch.calmOk(new Calm.Facts(true, false, false, true, false, false, false, true, false, false, false, false, false, false, false, 20f)) : "ragdolled";
+        // devEntityReasons: the first failing fact names the reason; 0 = calm
+        assert Calm.reason(calm) == 0;
+        assert Calm.REASONS[Calm.reason(new Calm.Facts(true, false, false, true, true, false, false, false, false, false, false, false, false, false, false, 11f))].equals("target") : "target before player";
+        assert Calm.REASONS[Calm.reason(new Calm.Facts(true, false, false, true, false, false, false, false, false, false, false, false, false, false, false, 11.9f))].equals("player12");
+        assert Calm.REASONS[Calm.reason(new Calm.Facts(true, false, false, false, false, false, false, false, false, false, false, false, false, false, false, 20f))].equals("state");
+        assert Calm.REASONS[Calm.reason(new Calm.Facts(true, false, false, true, false, false, false, false, false, false, false, false, false, false, true, 20f))].equals("attacking");
         assert UpdateBatch.looseOk(false, false, false) && !UpdateBatch.looseOk(true, false, false) && !UpdateBatch.looseOk(false, true, false) && !UpdateBatch.looseOk(false, false, true);
     }
 
