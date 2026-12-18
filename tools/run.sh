@@ -49,7 +49,7 @@ while [[ $# -gt 0 ]]; do
         --fps) FPS="$2"; shift 2 ;;
         --ini) INI_EDITS="$2"; shift 2 ;;
         --timeout) TIMEOUT="$2"; TIMEOUT_SET=1; shift 2 ;;
-        --jvm) JVM_EXTRA="$2"; shift 2 ;;
+        --jvm) JVM_EXTRA="${JVM_EXTRA:+$JVM_EXTRA }$2"; shift 2 ;;   # repeatable: values are appended
         --no-jfr) NOJFR=1; shift ;;
         --add-mod) ADD_MODS+=("$2"); shift 2 ;;
         --add-ghost-mod) GHOST_MODS+=("$2"); shift 2 ;;
