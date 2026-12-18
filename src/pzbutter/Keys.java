@@ -290,6 +290,7 @@ playerLosFast ENTITIES SPEEDUP unit=visibility role=part
 zombieCullSortFast ENTITIES SPEEDUP unit=characters role=part
 stateMachineNoIter ENTITIES SPEEDUP unit=lookups role=part
 luaListenerGate LUA SPEEDUP unit=luaengine role=part
+luaFrameKeep LUA SPEEDUP unit=luaengine role=part
 luaLoadPrefilter BOOT TRADEOFF unit=luaengine role=option
 devLuaLoadCheck DEV DEV needs=luaLoadPrefilter
 statsNoBox ENTITIES SPEEDUP unit=lookups role=part
@@ -1003,6 +1004,7 @@ hordePack RENDER TRADEOFF needs=hordeBlood role=option
         r.key("zombieCullSortFast", FLAG, "true", CLIENT, false, "zombieCullSortFast: the sort that picks which zombies get 3D models works each zombie's score out once and orders only the 510 that can get one; the same 510 in the same order.");
         r.key("stateMachineNoIter", FLAG, "false", CLIENT, false, "stateMachineNoIter: the lowest update level a zombie\'s states allow is found by walking them by index, without an iterator object for every zombie every frame. Needs a restart.");
         r.key("luaListenerGate", FLAG, "false", CLIENT, false, "luaListenerGate: a Lua event with no listener returns before its arguments are packed, and during parallel entity updates before it is recorded. Needs a restart.");
+        r.key("luaFrameKeep", FLAG, "false", CLIENT, false, "luaFrameKeep: when a Lua function returns, the interpreter no longer clears the finished call's slot; the slot is overwritten on the next call anyway. About 15 % less time per Lua-to-Lua call in the offline benchmark. Needs a restart.");
         r.key("luaLoadPrefilter", FLAG, "false", CLIENT, false, "luaLoadPrefilter: an event handler that takes a map square is not called on a square like one it was seen to do nothing on, while everything it read is unchanged. 1 skip in 64 runs anyway. Needs a restart.");
         r.key("devLuaLoadCheck", FLAG, "false", CLIENT, false, "devLuaLoadCheck: with luaLoadPrefilter, every handler still runs; a call that would have been skipped and had an effect is logged. Needs a restart.");
         r.key("statsNoBox", FLAG, "false", CLIENT, false, "statsNoBox: character stat reads skip a throwaway object per read; the same values.");
