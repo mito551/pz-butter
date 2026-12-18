@@ -226,7 +226,7 @@ modDamnlib	perf	modDamnlib=true	handlerCensus=true	mod optimization	S4	damnlib	S
 modKi5	perf	modKi5=true	handlerCensus=true	mod optimization	S5	damnlib	Sandbox/pzb-test-Ki5	none	merged into PZ Butter; off arm = overrides -modKi5; KI5 vehicle handlers on OnPlayerUpdate; needs handlerCensus=true (default); off arm = Butter Smooth Mods removed	
 modTsarslib	perf	modTsarslib=true	handlerCensus=true	mod optimization	GAP:held for 1.0 (no gain, mod/UNSHIPPED TsarsLib); MP client only	tsarslib	Sandbox/pzb-test-Tsar	none	merged into PZ Butter; off arm = overrides -modTsarslib	
 modConvenienceDoorLocks	perf	modConvenienceDoorLocks=true	handlerCensus=true	mod optimization	GAP:no old row to take the scene from	ConvenienceDoorLocks	Sandbox/pzb-test-bare	none	merged into PZ Butter	
-modSMBQOL	perf	modSMBQOL=true	handlerCensus=true	mod optimization	GAP:no old row to take the scene from	SMB_QOL	Sandbox/pzb-test-bare
+modSMBQOL	perf	modSMBQOL=true	handlerCensus=true	mod optimization	GAP:no old row to take the scene from	SMB_QOL	Sandbox/pzb-test-bare	none	merged into PZ Butter	
 modConvenienceLargeGates	perf	modConvenienceLargeGates=true	handlerCensus=true	mod optimization	GAP:no old row to take the scene from	ConvenienceLargeGates	Sandbox/pzb-test-bare	none	merged into PZ Butter	
 modLiveWater	perf	modLiveWater=true	handlerCensus=true	mod optimization	S3	batman_LiveWater	Sandbox/pzb-test-PZButter_LiveWater	none	merged into PZ Butter; off arm = overrides -modLiveWater; squares route (modopt-24)	
 modViewpointVisibleLoot	perf	modViewpointVisibleLoot=true	handlerCensus=true	mod optimization	S3	ViewpointVisibleLoot	Sandbox/pzb-test-PZButter_ViewpointVisibleLoot	none	merged into PZ Butter; off arm = overrides -modViewpointVisibleLoot; squares route (modopt-24)	
