@@ -142,7 +142,7 @@ local TEXT = {
 	luaTickModsCapped = { "Lua tick: mods to slow down", "Mod ids (comma separated) whose handlers luaTickHz may run less often. Needs the Lua tick rate option." },
 	luaTickModsEveryFrame = { "Lua tick: mods that always run", "Mod ids (comma separated) whose handlers always run every frame. Needs the Lua tick rate option." },
 	uiSlackBudget = { "UI slack budget", "room = the plain frame-time room, ema = the room from the average base work of the game step. Needs the UI slack option." },
-	luaJit = { "Compile busy Lua functions to Java", "Lua functions the game has run 1,000 times are compiled to Java code on a background thread. Results and errors stay the same. Needs a restart. Off by default: in tests the middle frame took 42.3 and 43.7 ms with it on, 37.9 and 40.5 ms off." },
+	luaJit = { "Compile busy Lua functions to Java", "Lua functions the game has run 1,000 times are compiled to Java code on a background thread. Results and errors stay the same. Needs a restart. Off by default: in tests Lua cost the same share of CPU with it on or off (no gain)." },
 	persistentVbo = { "Persistently mapped sprite buffers", "the sprite and puddle ring buffers keep persistently mapped storage (OpenGL 4.4) instead of new storage and a map per 64 KB batch." },
 	inputLatch = { "Fresh input poll at frame start", "Reads keyboard, mouse and controllers again when a frame starts, not right after the previous frame was shown, so input is newer when the frame uses it. Costs about 0.6 % of frame time in tests; the latency gain is not measured yet." },
 	fileThreads = { "File thread pool width", "width of the file thread pool (0 = stock 2-4; -1 = Lugli's rule: 0 when cores < 6, else cores minus 2, 5-12; raised only, not reverted after the load)." },
