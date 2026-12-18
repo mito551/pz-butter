@@ -49,7 +49,8 @@ final class Keys {
         "edgeTestFast");
 
     /** Keys that stay off whatever the file says: zbScanCache (ZB defect, Plan 30). */
-    static final Set<String> KNOWN_UNSAFE = Set.of("zbScanCache");   // hordeBatch now runs through the horde atlas (Crowd), no longer unsafe
+    static final Set<String> KNOWN_UNSAFE = Set.of("zbScanCache",   // hordeBatch now runs through the horde atlas (Crowd), no longer unsafe
+            "occlusionGrantedOnly");   // C-376: held pairs out of the occlusion recount left stale zero counts; levels drew empty and flickered
 
     /** Keys whose default changed in revision N: a file older than N loses its stored value once. */
     static final Map<Integer, List<String>> DEFAULT_RESETS = Map.of(

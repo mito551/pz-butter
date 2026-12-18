@@ -459,7 +459,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `bakeDeadlinePct` | tradeoff | `0` | fixed | with bakeScheduler and a frame cap, when the frame's work before the redraws already took more than this percent of the frame's time, only redraws that cannot wait are done (0 = off; 1 to 100). |
 | `bakeBudgetPriced` | tradeoff | `false` | its unit | with bakeScheduler, once the graphics card's speed is measured, the redraws that can wait share a time budget (2 ms of graphics-card time a frame) priced by each map level's size, instead of a fixed number of redraws. |
 | `bakeBudgetFence` | tradeoff | `false` | its unit | with bakeBudgetAdaptive, the budget follows whether the graphics card finished the last frame's bakes before the next frame was shown, instead of frame times, so a slow game step does not lower it. |
-| `occlusionGrantedOnly` | tradeoff | `false` | its unit | with bakeScheduler, the hidden-behind-buildings check ignores textures that wait this frame. |
+| `occlusionGrantedOnly` | tradeoff | `false` | forced off | with bakeScheduler, the hidden-behind-buildings check ignores textures that wait this frame. Forced off: it made chunks draw empty and flicker. |
 | `idleBakeBoost` | tradeoff | `false` | its unit | while the player stands still and bakes wait, the frame's bake budget grows by a few pairs until the waits stop, the player acts, or 45 s pass (then a 30 s rest). |
 | `rebakeBudget` | speedup | `4` | fixed | with bakeScheduler, cutaway, tree and redraw redraws a frame (0 = only bakeFrameBudget limits them). |
 | `rebakeMaxFrames` | tradeoff | `3` | fixed | with bakeScheduler, the longest a cutaway, tree or redraw redraw waits, in frames. |

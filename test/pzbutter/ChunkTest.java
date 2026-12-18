@@ -28,6 +28,7 @@ final class ChunkTest {
         smallKeysOffByDefault();
         edgeKeyOffByDefault();
         edgeAnswersMatchStock();
+        occlusionGrantedOnlyStaysOff();
         bakeableOnlyFlagReason();
         glassAndLightRules();
         minusFloorRestOrder();
@@ -131,6 +132,16 @@ final class ChunkTest {
         assert TranslucentBake.minusFloorRest(TranslucentBake.WEST_ROOF, 5, 5);
         assert !TranslucentBake.minusFloorRest(TranslucentBake.WINDOWISH, 0, 0);
         assert !TranslucentBake.minusFloorRest(TranslucentBake.CLIMBING_NOT_SOLIDFLOOR | TranslucentBake.WINDOWISH, 0, 0);
+    }
+
+    /** C-376: held pairs left out of the occlusion recount kept stale zero counts; levels drew empty and flickered (launch 11 vs 14). */
+    static void occlusionGrantedOnlyStaysOff() {
+        Settings.legacyLines = false;   // a player's file: parts answer like their unit
+        try {
+            Settings.load(SelfTest.write("enabled=true\nbakes=true\n"));
+            assert Settings.flag("bakes") && Settings.flag("bakeScheduler") : "bakes unit and scheduler on, as the shipped file has them";
+            assert !Settings.flag("occlusionGrantedOnly") : "occlusionGrantedOnly is forced off even with its unit on";
+        } finally { Settings.legacyLines = true; }
     }
 
     static void translucentKeysDefaults() {
