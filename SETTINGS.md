@@ -748,6 +748,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `modKi5` | modpatch | `true` | overrides | patch for KI5's vehicle mods: runs while that mod is enabled. Set -modKi5 in overrides to turn it off. |
 | `modTsarslib` | modpatch | `false` | overrides | patch for Tsar's Common Library: held (no measured gain yet, refinery round first); runs while that mod is enabled once on. Set +modTsarslib in overrides to turn it on. |
 | `modConvenienceDoorLocks` | modpatch | `true` | overrides | patch for ConvenienceDoorLocks: runs while that mod is enabled. Set -modConvenienceDoorLocks in overrides to turn it off. |
+| `modSMBQOL` | modpatch | `true` | overrides | patch for SMBQOL: runs while that mod is enabled. Set -modSMBQOL in overrides to turn it off. |
 | `modConvenienceLargeGates` | modpatch | `true` | overrides | patch for ConvenienceLargeGates: runs while that mod is enabled. Set -modConvenienceLargeGates in overrides to turn it off. |
 | `modBetterGeneratorInfo` | modpatch | `true` | overrides | patch for BetterGeneratorInfo: runs while that mod is enabled. Set -modBetterGeneratorInfo in overrides to turn it off. |
 | `modLiveWater` | modpatch | `true` | overrides | patch for LiveWater: runs while that mod is enabled. Set -modLiveWater in overrides to turn it off. |
