@@ -414,6 +414,7 @@ modLiveWater MODS MODPATCH role=top
 modConvenienceLargeGates MODS MODPATCH role=top
 modBetterGeneratorInfo MODS MODPATCH role=top
 modConvenienceDoorLocks MODS MODPATCH role=top
+modSMBQOL MODS MODPATCH role=top
 qualityTargetFps RENDER TRADEOFF 30 144 needs=qualityGovernor role=component
 qualityScaleBlood RENDER SPEEDUP role=component
 nullModelGuard RENDER TRADEOFF needs=renderFeatures unit=fixes role=fix
@@ -1095,6 +1096,7 @@ hordePack RENDER TRADEOFF needs=hordeBlood role=option
         r.key("modKi5", FLAG, "true", CLIENT, false, "modKi5: patch for KI5's vehicle mods: runs while that mod is enabled. Set -modKi5 in overrides to turn it off.");
         r.key("modTsarslib", FLAG, "false", CLIENT, false, "modTsarslib: patch for Tsar's Common Library: held (no measured gain yet, refinery round first); runs while that mod is enabled once on. Set +modTsarslib in overrides to turn it on.");
         r.key("modConvenienceDoorLocks", FLAG, "true", CLIENT, false, "modConvenienceDoorLocks: patch for ConvenienceDoorLocks: runs while that mod is enabled. Set -modConvenienceDoorLocks in overrides to turn it off.");
+        r.key("modSMBQOL", FLAG, "true", CLIENT, false, "modSMBQOL: patch for SMBQOL: runs while that mod is enabled. Set -modSMBQOL in overrides to turn it off.");
         r.key("modConvenienceLargeGates", FLAG, "true", CLIENT, false, "modConvenienceLargeGates: patch for ConvenienceLargeGates: runs while that mod is enabled. Set -modConvenienceLargeGates in overrides to turn it off.");
         r.key("modBetterGeneratorInfo", FLAG, "true", CLIENT, false, "modBetterGeneratorInfo: patch for BetterGeneratorInfo: runs while that mod is enabled. Set -modBetterGeneratorInfo in overrides to turn it off.");
         r.key("modLiveWater", FLAG, "true", CLIENT, false, "modLiveWater: patch for LiveWater: runs while that mod is enabled. Set -modLiveWater in overrides to turn it off.");

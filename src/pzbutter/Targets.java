@@ -43,6 +43,7 @@ public final class Targets {
         CONVENIENCELARGEGATES("Convenience_LargeGates", true, "convlargegates", "modConvenienceLargeGates"),
         CONVENIENCEDOORLOCKS("Convenience_DoorLocks", true, "convdoorlocks", "modConvenienceDoorLocks"),
         BETTERGENERATORINFO("BetterGeneratorInfo", true, "bettergeneratorinfo", "modBetterGeneratorInfo"),
+        SMBQOL("SMB_QOL", true, "smbqol", "modSMBQOL"),
         KJEVERYWALL3D("KJEveryWall3D", true, "kjeverywall3d", "modKJEveryWall3D");
 
         final String modId, lua, key;
