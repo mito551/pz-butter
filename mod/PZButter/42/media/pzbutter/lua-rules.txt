@@ -5,10 +5,12 @@
 #   interval 0: skip under frame pressure every other frame, like a user rule with every=2.
 #   interval > 0: a call runs at most once per that much game time, frame pressure or not.
 #     Game time runs faster than the real clock (60x at the default day length).
+#   always:N instead of an interval (entity events only, N 2-60): a handler runs once in N of a zombie's own updates;
+#     a new zombie's first update always runs.
 #   events: comma separated, only OnTick, OnTickEvenPaused, OnPlayerUpdate, OnZombieUpdate.
 #
 # Each rule needs a checklist entry in SETTINGS.md before it ships: what it refreshes, and why
 # skipping it cannot change what the player gets.
 #
-# No rules ship yet. A candidate needs: a handler that only refreshes (never accumulates), a
-# measured cost worth the delay, and a play test that shows no difference.
+HotscoNewBody|hnbheadcomponents/naturalzombies.lua|OnZombieUpdate|always:6|modHNB: own 1 s timer per zombie
+HotscoNewBody|hnbheadcomponents/chestbridgeoverlay.lua|OnZombieUpdate|always:6|modHNB: own 2 s timer per zombie

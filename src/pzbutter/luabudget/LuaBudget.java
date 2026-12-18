@@ -285,10 +285,22 @@ public final class LuaBudget {
                 if (needle.isEmpty()) throw new IllegalArgumentException("empty path");
                 String[] events = Arrays.stream(p[2].split(",")).map(String::trim).toArray(String[]::new);
                 for (String e : events) if (!ALLOWED.contains(e)) throw new IllegalArgumentException("event " + e + " can't be skipped");
-                long interval = Long.parseLong(p[3].trim());
-                if (interval < 0) throw new IllegalArgumentException("interval must be 0 or more");
+                String f4 = p[3].trim();
+                boolean stride = f4.regionMatches(true, 0, "always:", 0, 7);
+                int every = 2;
+                long interval = 0;
+                if (stride) {
+                    every = Integer.parseInt(f4.substring(7).trim());
+                    if (every < 2 || every > 60) throw new IllegalArgumentException("every must be 2-60");
+                    for (String e : events) if (!ENTITY_EVENTS.contains(e)) throw new IllegalArgumentException("always needs entity events");
+                } else {
+                    interval = Long.parseLong(f4);
+                    if (interval < 0) throw new IllegalArgumentException("interval must be 0 or more");
+                }
                 if (!activeMods.contains(modId)) continue;
-                Rule rule = new Rule(needle, 2, events, 40, modId, interval);
+                if (p.length > 4 && p[4].trim().startsWith("modHNB:") && !Settings.flag("modHNB")) continue;   // the switch for the shipped HNB lines
+                Rule rule = new Rule(needle, every, events, 40, modId, interval);
+                if (stride) rule.always = rule.over = rule.stride = true;
                 // A handler path carries the mod's folder, not its id, so a rule without a folder can never match.
                 rule.modDir = dirs.get(modId);
                 if (rule.modDir == null) { errors.add("rules line " + (i + 1) + ": no folder for mod " + modId); continue; }
@@ -489,11 +501,12 @@ public final class LuaBudget {
     private static boolean always(Rule r, State s, Object entity) {
         if (entity == null || !r.stride) return false;
         int[] c = cells.get(entity);
-        if (c == null) { c = new int[] { (int) frameNo, Integer.MIN_VALUE }; cells.put(entity, c); }
+        boolean first = c == null;
+        if (first) { c = new int[] { (int) frameNo, Integer.MIN_VALUE }; cells.put(entity, c); }
         if (c[1] == Integer.MIN_VALUE) c[1] = Math.floorMod(System.identityHashCode(entity), r.every);   // spread, so a pass does not run all on one update
         int n = c[1];
         c[1] = n == Integer.MAX_VALUE ? 0 : n + 1;
-        if (hot.contains(entity)) return false;
+        if (first || hot.contains(entity)) return false;   // a new entity's first update always runs
         if (Math.floorMod(n, r.every) == 0) return false;
         r.skipped++;
         return true;

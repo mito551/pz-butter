@@ -16,6 +16,8 @@ public final class LuaBudgetTest {
         duplicateLuaBudgetRefused();
         duplicateLuaBudgetSeenLate();
         shippedParse();
+        shippedStride();
+        firstUpdateRuns();
         shippedRuleNeedsItsMod();
         intervalUsesGameTime();
         ruleErrorDisablesRule();
@@ -148,6 +150,42 @@ public final class LuaBudgetTest {
         } finally { LuaBudget.pathOf = wasPath; }
     }
 
+    // `always:N` in a shipped line is a per-zombie stride; bad N and non-entity events are errors, a numeric line is unchanged
+    static void shippedStride() {
+        java.util.Set<String> on = java.util.Set.of("HotscoNewBody");
+        java.util.Map<String, String> dirs = java.util.Map.of("HotscoNewBody", "HotscoNewBody");
+        LuaBudget.Shipped s = LuaBudget.parseShipped("HotscoNewBody|hnbheadcomponents/naturalzombies.lua|OnZombieUpdate|always:6|note", on, dirs);
+        assert s.errors().isEmpty() && s.rules().size() == 1 : s.errors();
+        LuaBudget.Rule r = s.rules().get(0);
+        assert r.every == 6 && r.always && r.over && r.stride && r.intervalMs == 0 && r.modId.equals("HotscoNewBody");
+        for (String bad : new String[] { "always:1", "always:61", "always:x" })
+            assert LuaBudget.parseShipped("HotscoNewBody|a.lua|OnZombieUpdate|" + bad + "|n", on, dirs).errors().size() == 1 : bad;
+        LuaBudget.Shipped t = LuaBudget.parseShipped("HotscoNewBody|a.lua|OnTick|always:6|n", on, dirs);
+        assert t.rules().isEmpty() && t.errors().get(0).contains("always needs entity events") : t.errors();
+        assert LuaBudget.parseShipped("HotscoNewBody|a.lua|OnTick|100|n", on, dirs).rules().get(0).intervalMs == 100;
+    }
+
+    // a fresh zombie's first stride call always runs, whatever its hash slot; the next 5 follow the slot
+    static void firstUpdateRuns() {
+        LuaBudget.resetForTest();
+        for (int k = 0; k < 24; k++) {
+            LuaBudget.Rule r = new LuaBudget.Rule("x.lua", 6, new String[] { "OnZombieUpdate" }, 40, null, 0);
+            r.always = r.over = r.stride = true;
+            LuaBudget.rules = new java.util.ArrayList<>(java.util.List.of(r));
+            LuaBudget.shippedText = ""; LuaBudget.shippedLoaded = true; LuaBudget.shippedRules = LuaBudget.parseShipped("", java.util.Set.of());
+            LuaBudget.enabled = true; LuaBudget.oldModChecked = true;
+            LuaBudget.frameStart();
+            LuaBudget.eventEnter(new Event("OnZombieUpdate"));
+            var wasPath = LuaBudget.pathOf;
+            try {
+                LuaBudget.pathOf = o -> "/mods/M/x.lua";
+                Object[] a = { new Object() };
+                Object fn = new Object();
+                assert !LuaBudget.shouldSkip(fn, a) : "first update runs";
+            } finally { LuaBudget.pathOf = wasPath; LuaBudget.resetForTest(); }
+        }
+    }
+
     // zombieStride: an "always" rule runs a zombie's handler once in N of its own updates, a hot zombie every time
     static void strideRule() {
         LuaBudget.Rule r = LuaBudget.parse("trippingzombies.lua|6|OnZombieUpdate|always", 40);
@@ -169,7 +207,7 @@ public final class LuaBudgetTest {
             Object fn = new Object();   // one closure, one zombie: 60 updates, 10 runs
             int ran = 0;
             for (int i = 0; i < 60; i++) if (!LuaBudget.shouldSkip(fn, a)) ran++;
-            assert ran == 10 : "once in 6: " + ran;
+            assert ran == 10 || ran == 11 : "once in 6 (+ the first update): " + ran;
             LuaBudget.zombieHot(z, true);
             for (int i = 0; i < 12; i++) assert !LuaBudget.shouldSkip(fn, a) : "a hot zombie runs every update";
             LuaBudget.zombieHot(z, false);
@@ -179,7 +217,7 @@ public final class LuaBudgetTest {
             assert !LuaBudget.shouldSkip(fn, new Object[0]) : "no entity: runs";
             ran = 0;
             for (int i = 0; i < 60; i++) if (!LuaBudget.shouldSkip(fn, b)) ran++;
-            assert ran == 10 : "each zombie has its own count: " + ran;
+            assert ran == 10 || ran == 11 : "each zombie has its own count: " + ran;
             LuaBudget.zombieHot(null, true);   // never throws
             LuaBudget.pathOf = o -> "/mods/Other/x.lua";
             for (int i = 0; i < 12; i++) assert !LuaBudget.shouldSkip(new Object(), a) : "another file is left alone";
