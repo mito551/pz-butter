@@ -319,22 +319,28 @@ final class LoadTest {
         Fake g = new Fake();
         ShaderBinaryCache.gl = g;
         ShaderBinaryCache.dir = dir;
+        java.util.function.IntSupplier bins = () -> { String[] l = dir.list((d, n) -> n.endsWith(".bin")); return l == null ? 0 : l.length; };
         for (int run = 0; run < 3; run++) {
             ShaderBinaryCache.resetForTest();
+            ShaderBinaryCache.loadIndex();   // each run is a new start: only what the index file holds is known
             ShaderBinaryCache.guard.on = true;
             g.compiled.clear();
             g.accept = run != 2;
             g.loadSleepMs = run == 1 ? 120 : 0;   // F-009: a hit that holds the render thread 120 ms
             ShaderBinaryCache.onShaderSource(5, "void main(){}");
             ShaderBinaryCache.onShaderSource(6, "void frag(){}");
-            assert ShaderBinaryCache.onCompile(5) && ShaderBinaryCache.onCompile(6) : "deferred";
-            assert ShaderBinaryCache.onShaderi(5, ShaderBinaryCache.COMPILE_STATUS, 0) == 1 : "a deferred shader reads as compiled";
+            boolean d5 = ShaderBinaryCache.onCompile(5), d6 = ShaderBinaryCache.onCompile(6);
+            if (run == 0) assert !d5 && !d6 : "cold (VPCOLD): a source no saved program holds compiles as stock, at once";
+            else {
+                assert d5 && d6 : "a source a saved program holds is deferred";
+                assert ShaderBinaryCache.onShaderi(5, ShaderBinaryCache.COMPILE_STATUS, 0) == 1 : "a deferred shader reads as compiled";
+            }
             ShaderBinaryCache.onBind(9, 0, "vPos");
             ShaderBinaryCache.onAttach(9, 5);
             ShaderBinaryCache.onAttach(9, 6);
             boolean skipped = ShaderBinaryCache.onLink(9);
             if (run == 0) {
-                assert !skipped && g.compiled.equals(java.util.List.of(5, 6)) : "a miss compiles both: " + g.compiled;
+                assert !skipped && g.compiled.isEmpty() : "a cold miss left the compiles to stock: " + g.compiled;
                 ShaderBinaryCache.onLinked(9);
                 g.ready = false;   // driver still compiling on its own threads: reading the link status now would block the frame
                 g.statusReads = 0;
@@ -342,15 +348,15 @@ final class LoadTest {
                 assert g.statusReads == 0 : "no blocking read while the driver is busy: " + g.statusReads;
                 g.ready = true;
                 for (int f = 0; f <= ShaderBinaryCache.DEFER_FRAMES; f++) ShaderBinaryCache.drainPendingSaves();
-                for (int i = 0; i < 100 && dir.list() != null && dir.list().length == 0; i++) Thread.sleep(20);
-                assert dir.list().length == 1 : "saved after deferred harvest: " + java.util.Arrays.toString(dir.list());
+                for (int i = 0; i < 100 && !new java.io.File(dir, "sources.idx").isFile(); i++) Thread.sleep(20);
+                assert bins.getAsInt() == 1 && new java.io.File(dir, "sources.idx").isFile() : "saved after deferred harvest, with the index: " + java.util.Arrays.toString(dir.list());
                 assert ShaderBinaryCache.slow == 0 : "fast calls are not slow";
             } else if (run == 1) {
                 assert skipped && g.compiled.isEmpty() && ShaderBinaryCache.hits == 1 : "a hit loads and never compiles";
                 assert ShaderBinaryCache.slow == 1 && ShaderBinaryCache.oursMaxNs >= 100_000_000L : "a 120 ms hit is counted as slow: " + ShaderBinaryCache.slow;
             } else {
                 assert !skipped && ShaderBinaryCache.refused == 1 && g.compiled.size() == 2 : "a refusal compiles as stock";
-                assert dir.list().length == 0 : "the refused file is deleted";
+                assert bins.getAsInt() == 0 : "the refused file is deleted";
             }
         }
         ShaderBinaryCache.resetForTest();

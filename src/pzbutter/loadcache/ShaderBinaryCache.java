@@ -14,8 +14,9 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * shaderBinaryCache (C-205): a linked GL program is kept as the driver's own binary, keyed by every attached shader's source,
  * the attribute bindings and the driver, and loaded in place of the compile and link on the next start. Any miss, refusal or
- * failure compiles and links as stock. Compiles are deferred until glLinkProgram (the compile status reads as good meanwhile),
- * so a hit skips the compile too. Viewpoint keeps its own programs the same way; this covers the game's and every other mod's.
+ * failure compiles and links as stock. A compile whose source a saved program holds (sources.idx) is deferred until
+ * glLinkProgram (the compile status reads as good meanwhile), so a hit skips the compile too; any other compile runs at once,
+ * as stock (VPCOLD 2026-12-19: deferring every compile on a cold cache cost +65 s of loading). Viewpoint keeps its own programs the same way; this covers the game's and every other mod's.
  */
 public final class ShaderBinaryCache {
     private ShaderBinaryCache() {}
@@ -48,6 +49,10 @@ public final class ShaderBinaryCache {
     private static final Map<Integer, List<Integer>> attached = new ConcurrentHashMap<>();
     private static final Map<Integer, StringBuffer> binds = new ConcurrentHashMap<>();
     private static final Map<Integer, String> saving = new ConcurrentHashMap<>();
+    /** String.hashCode of every shader source in a program we linked or loaded; persisted as sources.idx. A collision only defers one compile. */
+    private static final Set<Integer> known = ConcurrentHashMap.newKeySet();
+    /** VPCOLD probe (remove once decided): -Dpzbutter.devOff=sbcHint skips PROGRAM_BINARY_RETRIEVABLE_HINT, to test whether it slows a cold link. */
+    private static final boolean NO_HINT = java.util.Arrays.asList(System.getProperty("pzbutter.devOff", "").split(",")).contains("sbcHint");
     /** F-009: programs waiting DEFER_FRAMES after glLinkProgram before harvesting binary, so driver parallel shader compilers never block synchronously on link. */
     private static final java.util.concurrent.ConcurrentLinkedQueue<PendingSave> pendingSaves = new java.util.concurrent.ConcurrentLinkedQueue<>();
     static final int DEFER_FRAMES = 6;
@@ -71,6 +76,16 @@ public final class ShaderBinaryCache {
         dir = new File(Dirs.zomboid(), "cache/pzbutter-shaders");
         File old = new File(Dirs.zomboid(), "cache/pzbutter-programs");   // the folder's name before 2026-12-18: keep its binaries
         if (old.isDirectory() && !dir.exists()) old.renameTo(dir);
+        loadIndex();
+    }
+
+    static void loadIndex() {
+        try {
+            File f = new File(dir, "sources.idx");
+            if (!f.isFile()) return;
+            ByteBuffer b = ByteBuffer.wrap(Files.readAllBytes(f.toPath()));
+            while (b.remaining() >= 4) known.add(b.getInt());
+        } catch (Throwable t) { known.clear(); }   // unreadable: compile as stock, hits still load
     }
 
     private static boolean active() {
@@ -92,7 +107,9 @@ public final class ShaderBinaryCache {
     /** True skips the stock compile: the shader waits for glLinkProgram. */
     public static boolean onCompile(int shader) {
         try {
-            if (inside.get() || !active() || !src.containsKey(shader)) return false;
+            if (inside.get() || !active()) return false;
+            String t = src.get(shader);
+            if (t == null || !known.contains(t.hashCode())) return false;
             pending.add(shader);
             deferred++;
             return true;
@@ -150,13 +167,14 @@ public final class ShaderBinaryCache {
             List<Integer> shaders = attached.get(program);
             if (shaders == null || shaders.isEmpty()) return false;
             String key = key(program, shaders);
+            if (key != null) for (int s : shaders) known.add(src.get(s).hashCode());
             if (key != null && hitFor(program, key)) {
                 pending.removeAll(shaders);
                 hits++;
                 return true;
             }
             realize(shaders);
-            if (key != null) { gl.retrievable(program); saving.put(program, key); }
+            if (key != null) { if (!NO_HINT) gl.retrievable(program); saving.put(program, key); }
             return false;
         } catch (Throwable t) {
             guard.fail(t);
@@ -270,6 +288,12 @@ public final class ShaderBinaryCache {
                 b.putInt(MAGIC).putInt(format).putInt(data.length).put(data);
                 Files.write(tmp.toPath(), b.array());
                 Files.move(tmp.toPath(), out.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                Integer[] hs = known.toArray(new Integer[0]);   // ponytail: whole index rewritten per save (a few KB); racing writers lose at most a deferral
+                ByteBuffer ib = ByteBuffer.allocate(4 * hs.length);
+                for (Integer h : hs) ib.putInt(h);
+                File itmp = new File(dir, "sources." + key + ".tmp");
+                Files.write(itmp.toPath(), ib.array());
+                Files.move(itmp.toPath(), new File(dir, "sources.idx").toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
             } catch (Throwable ex) { /* a missed save only costs the next start a compile */ }
         }, "pzb-shader-cache-write");
         t.setDaemon(true);
@@ -293,7 +317,7 @@ public final class ShaderBinaryCache {
     }
 
     static void resetForTest() {
-        src.clear(); pending.clear(); attached.clear(); binds.clear(); saving.clear(); pendingSaves.clear();
+        src.clear(); pending.clear(); attached.clear(); binds.clear(); saving.clear(); pendingSaves.clear(); known.clear();
         hits = misses = refused = deferred = 0;
         slow = linkSlow = 0; oursNs = oursMaxNs = linkNs = linkMaxNs = harvestNs = harvestMaxNs = 0; lastProgram = -1;
         renderFrames = 0;
