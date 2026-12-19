@@ -32,6 +32,13 @@ public class TuneCheck {
         check(Math.abs((Float) battery.invoke(null, 0.2f, 0.65f, 0.5f) - 0.65f) < 1e-5f, "20% = dimAt20");
         check(Math.abs((Float) battery.invoke(null, 0f, 0.65f, 0.5f) - 0.5f) < 1e-5f, "empty");
         check((Float) battery.invoke(null, -1f, 0.65f, 0.5f) == 1f, "unknown battery = full");
+        // C-379: a tuning field Viewpoint removed answers with a float sink that takes the stock writes (spot object or class)
+        var sink = pzbutter.vaf.Patches.missing("flashCos");
+        check(sink != null && sink.getType() == float.class, "sink is a float field");
+        sink.setFloat(new Object(), 0.9f);
+        check(sink.getFloat(null) == 0.9f, "sink takes a write aimed at a spot object");
+        sink.setFloat(null, 0.5f);
+        check(pzbutter.vaf.Patches.sink == 0.5f, "sink takes a static write");
         System.out.println("TuneCheck ok");
     }
 

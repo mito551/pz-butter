@@ -51,6 +51,47 @@ public final class Patches {
         return true;
     }
 
+    /** Where tuning writes to fields Viewpoint 0.1.7 no longer has go. Public: patch code is inlined into the target class. */
+    public static float sink;
+
+    /**
+     * The stock applyConfig writes each tuning key to a Viewpoint field; for a field 0.1.7 removed (flashCos, flashStrength,
+     * flashRange, flashHot, flashIntensity) the lookup throws, and the stock mod then deletes that key from its config, so
+     * effFor, which beam() reads, loses the per-mode cone, reach and strength. A missing field answers with the sink instead.
+     */
+    public static java.lang.reflect.Field missing(String name) {
+        try {
+            Log.once("sink-" + name, "tuning key " + name + ": Viewpoint has no such field any more, kept for the beam modes");
+            return Patches.class.getField("sink");
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    @Patch(className = Stock.CLASS, methodName = "sf")
+    public static class SpotField {
+        @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
+        public static void exit(@Patch.Argument(1) String name, @Patch.Thrown(readOnly = false) Throwable thrown,
+                                @Patch.Return(readOnly = false) java.lang.reflect.Field ret) {
+            if (thrown instanceof NoSuchFieldException) {
+                java.lang.reflect.Field f = missing(name);
+                if (f != null) { ret = f; thrown = null; }
+            }
+        }
+    }
+
+    @Patch(className = Stock.CLASS, methodName = "tf")
+    public static class StaticField {
+        @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
+        public static void exit(@Patch.Argument(1) String name, @Patch.Thrown(readOnly = false) Throwable thrown,
+                                @Patch.Return(readOnly = false) java.lang.reflect.Field ret) {
+            if (thrown instanceof NoSuchFieldException) {
+                java.lang.reflect.Field f = missing(name);
+                if (f != null) { ret = f; thrown = null; }
+            }
+        }
+    }
+
     @Patch(className = "viewpoint.render.TorchBeams", methodName = "of")
     public static class Of {
         @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
