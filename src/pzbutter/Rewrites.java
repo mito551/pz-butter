@@ -33,7 +33,7 @@ final class Rewrites {
             Map.entry("puddleEarlyZ", List.of("fogEarlyZ")),
             Map.entry("fileInflight", List.of("bootPump")),
             Map.entry("texCompress", List.of("texCompressDiskCache")),
-            Map.entry("glCounters", List.of("fogPass", "rainTilesInstanced")));   // C-317: whoever feeds the GL shadow
+            Map.entry("glCounters", List.of("fogPass", "rainTilesInstanced", "bakeNoSyncState", "texParamCache")));   // C-317: whoever feeds or reads shadowed GL state
 
     record R(String key, String cls, boolean addsFields, BiFunction<byte[], ClassLoader, byte[]> fn, List<String> alsoBy) {
         R(String key, String cls, boolean addsFields, BiFunction<byte[], ClassLoader, byte[]> fn) {

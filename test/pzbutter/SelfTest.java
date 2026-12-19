@@ -283,6 +283,7 @@ public final class SelfTest {
         LugliCoordTest.run();
         ChadCoordTest.run();
         LimbsCoordTest.run();
+        RealWaterCoordTest.run();
         LuajitCoordTest.run();
         DirectBufFastTest.run();
         FileQueueFastTest.run();

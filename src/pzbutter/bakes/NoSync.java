@@ -364,6 +364,13 @@ public final class NoSync {
         catch (Throwable t) { stateGuard.fail(t); }
     }
 
+    /** glPopAttrib / glPopClientAttrib can restore viewport and bindings without calling glViewport/glBindFramebuffer. */
+    public static void onPopAttrib() {
+        if (!stateGuard.on || !guard.on || !GpuPatches.glThread()) return;
+        try { state.forget(); }
+        catch (Throwable t) { stateGuard.fail(t); }
+    }
+
     public static boolean onGetIntegerv(int pname, int[] out) {
         if (pname != StateRecord.VIEWPORT || !stateGuard.on || !guard.on || !GpuPatches.glThread()) return false;
         try {

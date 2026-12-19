@@ -27,7 +27,7 @@ final class RewritesEnabledTest {
             case "zombieStatsFold" -> Settings.flag(key) || Settings.flag("entityUpdateParallel");
             case "noClickToStart" -> Settings.flag(key) || Settings.flag("fastRejoin");
             case "puddleEarlyZ" -> Settings.flag("puddleEarlyZ") || Settings.flag("fogEarlyZ");
-            case "glCounters" -> Settings.flag(key) || Settings.flag("fogPass") || Settings.flag("rainTilesInstanced");
+            case "glCounters" -> Settings.flag(key) || Settings.flag("fogPass") || Settings.flag("rainTilesInstanced") || Settings.flag("bakeNoSyncState") || Settings.flag("texParamCache");
             default -> Settings.flag(key);
         };
     }
@@ -56,7 +56,7 @@ final class RewritesEnabledTest {
             ks.addAll(r.alsoBy());
             if (r.cls().equals(BootRewrites.GS)) ks.add("luaPrecompile");
             List<String> l = new ArrayList<>(ks);
-            assert l.size() <= 3 : r.key();
+            assert l.size() <= 5 : r.key();
             for (boolean enabled : new boolean[] {true, false})
                 for (int bits = 0; bits < 1 << l.size(); bits++) {
                     StringBuilder p = new StringBuilder("enabled=" + enabled + "\n");
