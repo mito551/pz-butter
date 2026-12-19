@@ -97,7 +97,6 @@ local TEXT = {
 	luaLoadPrefilter = { "Skip map handlers with nothing to do", "An event handler that takes a map square is not called on a square like one it was seen to do nothing on, while everything it read is unchanged. 1 skip in 64 runs anyway. Needs a restart." },
 	luaLoadStream = { "Add new map pieces in small steps", "A streamed chunk's join (its squares, mod events and loot pass) is cut into square-sized steps that run over the next frames within a time budget; the chunk is not drawn until its last step." },
 	luaTickHz = { "Throttled Lua update rate", "Mod script update handlers run this many times a second when the frame rate is higher (0 = stock; 60 = about 60 times a second)." },
-	luaZombieLod = { "Run zombie Lua less often when far away", "Handlers of OnZombieUpdate run every update only for zombies near a player; zombies on screen get them about 10 times a second and the rest about 4 times, stretched when they cost more than luaZombieBudgetUs a frame." },
 	modCompat = { "Conflicts with other Java mods", "Other Java mods that patch a game method PZ Butter replaces, or replace one PZ Butter patches. off; report (list them at start); auto (also switch those PZ Butter features off)." },
 	modsFeatures = { "Other mods: on", "Untick to run every other mods setting as in the unmodded game." },
 	noClickToStart = { "Start the game without a click", "The loading screen goes into the world by itself once loading is done, instead of waiting for a click (single player; a new game still waits for the intro unless noIntroWait is on)." },
