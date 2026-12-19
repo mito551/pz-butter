@@ -563,7 +563,7 @@ luaTickStagger LUA SPEEDUP unit=luabudget role=part
 luaTickCostAware LUA SPEEDUP needs=luaTickStagger unit=luabudget role=part
 luaTickScan LUA SPEEDUP needs=luaTickHz unit=luabudget role=part
 luaTickInputWake LUA SPEEDUP needs=luaTickScan unit=luabudget role=part
-luaZombieLod LUA TRADEOFF unit=luabudget role=option
+luaZombieLod LUA TRADEOFF needs=luaBudget unit=luabudget role=param
 luaZombieCostShare LUA SPEEDUP needs=luaZombieLod unit=luabudget role=part
 luaZombieExempt LUA SPEEDUP needs=luaZombieLod unit=luabudget role=param
 luaZombieWriters LUA SPEEDUP needs=luaZombieLod unit=luabudget role=param
