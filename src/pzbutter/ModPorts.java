@@ -19,7 +19,8 @@ import java.security.ProtectionDomain;
  * As a mod class loads, each such use becomes a {@link GameCompat} call with the same stack effect:
  * <ul>
  *   <li>C-378 {@code getfield Prototype.filename} -> {@code GameCompat.fullName(Prototype)} (TrippingZombiesRealLimbs' Skully's bridge);</li>
- *   <li>C-380 {@code invokestatic IsoPlayer.getPlayers()} -> {@code GameCompat.players()} (Viewpoint Physics Props' chair-facing seats).</li>
+ *   <li>C-380 {@code invokestatic IsoPlayer.getPlayers()ArrayList} -> {@code GameCompat.players()} (42.23 returns List: NoSuchMethodError in
+ *       Viewpoint Physics Props' chair-facing seats).</li>
  * </ul>
  * A rule is active only when the running game jar lacks its member.
  */
@@ -34,18 +35,18 @@ public final class ModPorts implements ClassFileTransformer {
     private static final MethodTypeDesc PLAYERS = MethodTypeDesc.ofDescriptor("()Ljava/util/ArrayList;");
 
     // read from the class files, not by reflection: premain must not load game classes before ZombieBuddy patches them
-    static boolean fileRule = !has(PROTO, "filename", false);
-    static boolean playersRule = !has(PLAYER, "getPlayers", true);
+    static boolean fileRule = !has(PROTO, "filename", "Ljava/lang/String;", false);
+    static boolean playersRule = !has(PLAYER, "getPlayers", "()Ljava/util/ArrayList;", true);   // 42.23 kept the name, returns List
 
     private static byte[] ascii(String s) { return s.getBytes(StandardCharsets.US_ASCII); }
 
-    /** True when the game's class file declares the member, or cannot be read (then the rule stays off). */
-    static boolean has(String internal, String name, boolean method) {
+    /** True when the game's class file declares the member with this descriptor, or cannot be read (then the rule stays off). */
+    static boolean has(String internal, String name, String desc, boolean method) {
         try (var in = ClassLoader.getSystemResourceAsStream(internal + ".class")) {
             if (in == null) return true;
             ClassModel m = ClassFile.of().parse(in.readAllBytes());
-            return method ? m.methods().stream().anyMatch(x -> x.methodName().equalsString(name))
-                : m.fields().stream().anyMatch(x -> x.fieldName().equalsString(name));
+            return method ? m.methods().stream().anyMatch(x -> x.methodName().equalsString(name) && x.methodType().equalsString(desc))
+                : m.fields().stream().anyMatch(x -> x.fieldName().equalsString(name) && x.fieldType().equalsString(desc));
         } catch (Throwable t) { return true; }
     }
 

@@ -12,8 +12,9 @@ final class ModPortsTest {
 
     static void run() throws Exception {
         assert ModPorts.fileRule : "the 42.23 jar keeps the file name in Prototype.origin";
-        assert ModPorts.playersRule : "the 42.23 jar has no IsoPlayer.getPlayers()";
-        assert ModPorts.has(ModPorts.PLAYER, "getPlayer", true) && ModPorts.has(ModPorts.PROTO, "origin", false) : "the class-file check finds present members";
+        assert ModPorts.playersRule : "the 42.23 jar has no IsoPlayer.getPlayers() returning ArrayList";
+        assert ModPorts.has(ModPorts.PLAYER, "getPlayers", "()Ljava/util/List;", true) : "42.23 kept the name with a List return";
+        assert ModPorts.has(ModPorts.PROTO, "origin", "Lse/krka/kahlua/vm/ChunkOrigin;", false) : "the class-file check finds present members";
 
         // C-378: getfield Prototype.filename
         byte[] out = ModPorts.rewrite(fileClass("test/OldMod", ModPorts.PROTO));
