@@ -50,8 +50,6 @@ public final class DemandPrio {
     /** Bulk slices set this around their work so their textures queue at band 3. */
     public static void bulk(boolean on) { bulk = on; }
 
-    static boolean isBulk() { return bulk; }
-
     /** The menu's Lua heartbeat (MenuBeat.lua, every OnFETick). */
     @LuaMethod(name = "pzbMenuBeat", global = true)
     public static void menuBeat() { menuBeatAt = clockMs.getAsLong(); }

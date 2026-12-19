@@ -198,16 +198,6 @@ final class Preload {
         try (var in = ClassLoader.getSystemResourceAsStream(cls.replace('.', '/') + ".class")) { return in == null ? null : in.readAllBytes(); }
     }
 
-    /** The loaded class declares the marker (only WorkerTransform adds it). getDeclaredField does not initialise the class. */
-    static boolean hasMarker(String cls, ClassLoader loader) {
-        try {
-            Class.forName(cls, false, loader).getDeclaredField(WorkerTransform.MARKER);
-            return true;
-        } catch (Throwable e) {
-            return false;
-        }
-    }
-
     private static Decision no(String why) { return new Decision(false, why); }
 
     /** The game's REVISION from zombie/GitVersion.class, read as bytes so the class is never loaded. "" on failure.

@@ -30,6 +30,10 @@ Where code lives and what connects to what: the floorplan map (`floorplan/` in t
 - Do not start builds while a test run is in progress; wait for the test run to finish first.
 - Stop benchmark runs after 3 runs when the gain or loss is obvious, and apply this to all runs.
 - Keep the Lua-to-JVM bytecode compiler enabled when LuaJIT is installed; use LuaJIT to speed up compilation instead.
+- In refinement.txt, log only slow-feature entries as refinements; do not record bugs there.
+- When woken by a ping and a run has unblocked coding, proceed with that coding work.
+- Do not run A/B comparisons of pz-butter features against stock; reuse existing stock baseline data and test only with the feature enabled (mod patches excluded).
+- Do not put investigation findings in code.txt unless they relate directly to a coding task in that row; record them in a separate file.
 <!-- end claude-reflect -->
 
 ## Low-probability variants (hot path)

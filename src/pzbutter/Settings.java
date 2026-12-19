@@ -233,10 +233,7 @@ public final class Settings {
     }
 
     private static boolean plain(String s) {
-        for (int i = 0; i < s.length(); i++) {
-            char c = s.charAt(i);
-            if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '.' || c == ',' || c == '-')) return false;
-        }
+        for (int i = 0; i < s.length(); i++) if (!plainChar(s.charAt(i))) return false;
         return true;
     }
 

@@ -169,7 +169,7 @@ public final class BootFast {
 
     private static final java.util.concurrent.ConcurrentHashMap<String, java.util.concurrent.Future<se.krka.kahlua.vm.Prototype>> PRE = new java.util.concurrent.ConcurrentHashMap<>();
     private static java.util.concurrent.ExecutorService prePool;
-    private static final java.util.concurrent.atomic.AtomicInteger preHits = new java.util.concurrent.atomic.AtomicInteger(), preMisses = new java.util.concurrent.atomic.AtomicInteger(), preNotReady = new java.util.concurrent.atomic.AtomicInteger();
+    private static final java.util.concurrent.atomic.AtomicInteger preHits = new java.util.concurrent.atomic.AtomicInteger(), preMisses = new java.util.concurrent.atomic.AtomicInteger();
 
     /** Chunk name, length and two 64-bit hashes over the characters: a changed file or another name is another key. */
     static String preKey(String name, char[] text, int len) {
@@ -746,8 +746,6 @@ public final class BootFast {
     static boolean claim(Object textures, String name) {
         synchronized (CLAIMED) { return CLAIMED.computeIfAbsent(textures, k -> new java.util.HashSet<>()).add(name); }
     }
-
-    static void forgetClaims(Object textures) { synchronized (CLAIMED) { CLAIMED.remove(textures); } }
 
     private static final class Depth {
         final java.lang.invoke.VarHandle tilesets;

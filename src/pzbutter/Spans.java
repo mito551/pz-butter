@@ -79,8 +79,6 @@ public final class Spans {
         if (guard.on && category >= 0 && category < labels.length) labels[category] = label;
     }
 
-    static String labelOf(int category) { return labels[category]; }
-
     /** Render thread: a render frame that uploaded more than 4 MiB. */
     public static void upload(long bytes, long startNs, long endNs) {
         if (guard.on && bytes > 4L * 1024 * 1024) addOff(GL_UPLOAD, startNs, endNs);

@@ -26,7 +26,6 @@ final class JvmJson {
     record Edit(String marker, List<String> add, Predicate<String> playerHas, Predicate<String> requires, Predicate<String> removes) {
         Edit(String marker, List<String> add, Predicate<String> playerHas) { this(marker, add, playerHas, null, null); }
         String markerPrefix() { return "-Dpzbutter." + marker + "="; }
-        String markerItem() { return markerPrefix() + String.join(",", add); }
     }
 
     // ---- pure edit ----

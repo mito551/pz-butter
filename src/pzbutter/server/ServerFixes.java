@@ -91,8 +91,6 @@ public final class ServerFixes {
         }
     }
 
-    static void resetPrewarmForTest() { prewarmed = false; }
-
     /** Animset names the first player, vehicle, zombie and animal of the server's life would load. */
     public static List<String> prewarmNames() {
         Set<String> names = new LinkedHashSet<>();

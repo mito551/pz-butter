@@ -27,14 +27,11 @@ public enum Unit {
     public String key() { return key; }
     String title() { return title; }
 
-    private static final Map<String, Unit> BY_SEED = new HashMap<>(), BY_KEY = new HashMap<>();
-    static { for (Unit u : values()) { BY_SEED.put(u.seed, u); BY_KEY.put(u.key, u); } }
+    private static final Map<String, Unit> BY_SEED = new HashMap<>();
+    static { for (Unit u : values()) BY_SEED.put(u.seed, u); }
 
     /** The unit named by a seed-table id (Keys META unit=...), or null. */
     static Unit fromSeed(String id) { return BY_SEED.get(id); }
-
-    /** The unit whose switch is this key, or null. */
-    static Unit ofUnitKey(String key) { return BY_KEY.get(key); }
 
     /** The unit of a part, option, param or fix key, or null. */
     public static Unit of(String key) {

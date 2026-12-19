@@ -36,12 +36,6 @@ public final class VpPacing {
         return Math.min((long) (ms * 1e6), viewpointNs);
     }
 
-    /** How many cooked installs Viewpoint may apply this call: the time left, in Viewpoint's own scale. */
-    static int installsAllowed(double leftMs, boolean stutter) {
-        double ms = leftMs * (stutter ? 0.48 / 0.62 : 1);
-        return ms >= 4 ? 6 : ms >= 2.5 ? 2 : ms >= 1.2 ? 1 : 0;
-    }
-
     /** A main-thread tick: at most one every 2 ms. */
     static final class Tick {
         private long lastNs = Long.MIN_VALUE;
@@ -59,10 +53,6 @@ public final class VpPacing {
 
     static <T> void hold(Deque<T> q, int allowed, ArrayDeque<T> held) {
         while (q.size() > allowed) held.addFirst(q.pollLast());
-    }
-
-    static <T> void putBack(Deque<T> q, ArrayDeque<T> held) {
-        while (!held.isEmpty()) q.offerFirst(held.removeLast());
     }
 
     // ---- hook side ----
