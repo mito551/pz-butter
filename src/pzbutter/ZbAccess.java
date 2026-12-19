@@ -53,11 +53,14 @@ final class ZbAccess {
      * install (2026-10-28/31: BaseVehicle, AnimationPlayer, LuaManager$GlobalObject and others; which ones varies run to run).
      * A JVM retransform runs ZombieBuddy's transformer on them again. Returns how many classes were retransformed.
      */
-    static int retransformLoadedTargets() {
+    static int retransformLoadedTargets() { return retransformLoadedTargets(null); }
+
+    /** As above, limited to {@code only} when it is not null (enabled=false: just the dev harness's frame hook). */
+    static int retransformLoadedTargets(java.util.Set<String> only) {
         Instrumentation inst = instrumentation();
         if (inst == null) return -1;
         var targets = new java.util.HashSet<String>();
-        for (ModCompat.Target t : ModCompat.ours()) targets.add(t.className());
+        for (ModCompat.Target t : ModCompat.ours()) if (only == null || only.contains(t.className())) targets.add(t.className());
         retransformTargets = targets;
         return retransform(inst);
     }

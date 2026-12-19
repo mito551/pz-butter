@@ -1,6 +1,9 @@
 package pzbutter;
 
 public class Main {
+    /** enabled=false: the early-loaded classes whose patches the dev harness needs (Patches.Frame drives onFrameEnd). */
+    static final java.util.Set<String> HARNESS_CLASSES = java.util.Set.of("zombie.GameWindow");
+
     public static void main(String[] args) {
         ZbAccess.audit("main");
         java.util.Set<String> mods = ZbAccess.modSet();
@@ -15,6 +18,11 @@ public class Main {
             int n = ZbAccess.retransformLoadedTargets();
             Log.say("patches: " + (n < 0 ? "no ZombieBuddy Instrumentation, early classes may stay unpatched"
                 : "re-applied to " + n + " classes loaded before ZombieBuddy patched them (" + (System.nanoTime() - t0) / 1_000_000 + " ms)"));
+        } else if (Settings.flag("devAutoContinue") || Settings.frameLog) {
+            // C-383: stock comparison arms still need the frame hook (auto-continue, scene marks, frames.out);
+            // GameWindow loads before ZombieBuddy patches, so re-apply that one class and leave the rest stock.
+            int n = ZbAccess.retransformLoadedTargets(HARNESS_CLASSES);
+            Log.say("patches: enabled=false, dev harness frame hook re-applied to " + n + " class" + (n == 1 ? "" : "es"));
         }
         Features.start(Features.ALL);
     }
