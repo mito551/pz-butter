@@ -102,6 +102,8 @@ final class Preload {
             catch (Throwable t) { try { Log.say("glPops install " + t); } catch (Throwable ignored) {} }
             try { RealWaterCoord.install(ZbAccess.instrumentation()); }
             catch (Throwable t) { try { Log.say("realWater install " + t); } catch (Throwable ignored) {} }
+            try { ModPorts.install(ZbAccess.instrumentation()); }
+            catch (Throwable t) { try { Log.say("modPorts install " + t); } catch (Throwable ignored) {} }
             ModWatch.preInit();   // the boot's mod-folder walk (getAllModFolders) runs before Main
             var inst = ZbAccess.instrumentation();
             var loaded = new HashSet<String>();

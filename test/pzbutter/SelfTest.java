@@ -284,6 +284,7 @@ public final class SelfTest {
         ChadCoordTest.run();
         LimbsCoordTest.run();
         RealWaterCoordTest.run();
+        ModPortsTest.run();
         LuajitCoordTest.run();
         DirectBufFastTest.run();
         FileQueueFastTest.run();
