@@ -586,18 +586,10 @@ public final class LuaBudget {
     }
 
     /** The file path of a Lua handler closure, or null for anything else. */
-    private static String reflectedPath(Object fn) {
-        try {
-            if (!fn.getClass().getName().equals("se.krka.kahlua.vm.LuaClosure")) return null;
-            Object p = fn.getClass().getField("prototype").get(fn);
-            if (p == null) return null;
-            return str(p, "filename") + "|" + str(p, "file");
-        } catch (ReflectiveOperationException e) { return null; }
-    }
-
-    private static String str(Object o, String field) throws ReflectiveOperationException {
-        Object v = o.getClass().getField(field).get(o);
-        return v == null ? "" : v.toString();
+    static String reflectedPath(Object fn) {
+        if (!(fn instanceof se.krka.kahlua.vm.LuaClosure c) || c.prototype == null) return null;
+        String full = GameCompat.fullName(c.prototype), file = GameCompat.shortName(c.prototype);   // 42.23: Prototype.origin
+        return (full == null ? "" : full) + "|" + (file == null ? "" : file);
     }
 
     private static String eventName() throws ReflectiveOperationException {

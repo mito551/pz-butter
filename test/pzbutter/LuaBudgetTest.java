@@ -28,7 +28,19 @@ public final class LuaBudgetTest {
         serverQuietOnly();
         strideKey();
         shippedRefresh();
+        realPathReads();
         LuaBudget.resetForTest();
+    }
+
+    // 42.23 keeps a chunk's file names in Prototype.origin; the old reflective read of Prototype.filename/file found
+    // nothing there, so every rule matched no handler on 42.23 (LBPROBE: 930,846 of 931,015 calls "no rule")
+    static void realPathReads() {
+        se.krka.kahlua.vm.Prototype p = new se.krka.kahlua.vm.Prototype();
+        p.origin = new se.krka.kahlua.vm.ChunkOrigin("TrippingZombies.lua", "/m/PZButter_TrippingZombies/42/media/lua/server/TrippingZombies/TrippingZombies.lua", "PZButter_TrippingZombies");
+        String path = LuaBudget.reflectedPath(new se.krka.kahlua.vm.LuaClosure(p, null));
+        assert path != null && path.toLowerCase(java.util.Locale.ROOT).contains("trippingzombies/trippingzombies.lua") : path;
+        assert LuaBudget.reflectedPath("not a closure") == null;
+        LuaBudget.reflectedPath(new se.krka.kahlua.vm.LuaClosure(new se.krka.kahlua.vm.Prototype(), null));   // no origin: answers, never throws
     }
 
     // init runs inside the mod loader, before the game fills its mod list (every run logged "0 shipped"):
