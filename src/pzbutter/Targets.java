@@ -119,6 +119,7 @@ public final class Targets {
         TsarThrottle.reset();
         DamnGate.clear();
         try { LuaTick.reset(); } catch (Throwable t) { LuaTick.guard.fail(t); }
+        LuaBudget.refreshShipped();   // the mod list exists now; at LuaBudget.init (inside the mod loader) it did not
     }
 
     private static boolean eval(Target t) {

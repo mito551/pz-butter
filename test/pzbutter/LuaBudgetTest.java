@@ -27,7 +27,27 @@ public final class LuaBudgetTest {
         quietBesideUserRule();
         serverQuietOnly();
         strideKey();
+        shippedRefresh();
         LuaBudget.resetForTest();
+    }
+
+    // init runs inside the mod loader, before the game fills its mod list (every run logged "0 shipped"):
+    // the Lua load matches the shipped lines again, without duplicates, and drops them when the mod goes
+    static void shippedRefresh() {
+        String text = "HotscoNewBody|hnbheadcomponents/naturalzombies.lua|OnZombieUpdate|always:6|note";
+        java.util.Set<String> on = java.util.Set.of("HotscoNewBody");
+        java.util.Map<String, String> dirs = java.util.Map.of("HotscoNewBody", "HotscoNewBody");
+        LuaBudget.loadShippedForTest(text, java.util.Set.of(), java.util.Map.of());
+        assert LuaBudget.rules.isEmpty();
+        LuaBudget.refreshShipped(on, dirs);
+        assert LuaBudget.rules.size() == 1 && LuaBudget.isEnabled() : LuaBudget.rules;
+        LuaBudget.refreshShipped(on, dirs);
+        assert LuaBudget.rules.size() == 1 : LuaBudget.rules;
+        LuaBudget.refreshShipped(java.util.Set.of(), java.util.Map.of());
+        assert LuaBudget.rules.isEmpty() && !LuaBudget.isEnabled();
+        LuaBudget.resetForTest();
+        LuaBudget.refreshShipped(on, dirs);   // init never built a list (luaBudget off): nothing turns on
+        assert LuaBudget.rules.isEmpty() && !LuaBudget.isEnabled();
     }
 
     /** An event object with the field the budget reads its name from. */

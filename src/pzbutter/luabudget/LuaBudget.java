@@ -144,7 +144,10 @@ public final class LuaBudget {
     private static Field nameField;
     private static long frameNo, frames, overFrames, lastReportNs, startCpu;
     private static double emaMs;
-    static final Guard guard = new Guard("luaBudget", () -> enabled = false);
+    static final Guard guard = new Guard("luaBudget", () -> enabled = configured = false);
+    /** True once init built the rule list; refreshShipped only rebuilds a built list. */
+    private static boolean configured;
+    private static List<Rule> userRules = List.of();
     private static ThreadMXBean cpuBean;
 
     private LuaBudget() {}
@@ -162,7 +165,7 @@ public final class LuaBudget {
     public static void init() { init(new File(Dirs.zomboid(), "LuaBudget.properties")); }
 
     static void init(File f) {
-        enabled = false;
+        enabled = configured = false;
         if (!Settings.flag("luaBudget")) return;
         guard.on = true;
         oldModChecked = false;
@@ -200,6 +203,8 @@ public final class LuaBudget {
             }
             enabled = !rules.isEmpty();
             hasCpuRules = computeHasCpuRules(rules);
+            userRules = loaded;
+            configured = true;
             Log.say("luaBudget: target " + fps + " fps, " + loaded.size() + " rule(s), " + shipped.rules().size() + " shipped"
                 + (enabled ? "" : ", idle") + (cpuBean == null ? ", no CPU timer, using wall time" : ""));
             for (String e : shipped.errors()) Log.say("luaBudget: " + e);
@@ -247,6 +252,39 @@ public final class LuaBudget {
         catch (Throwable t) { ids = Set.of(); }   // not readable yet: no shipped rules this session
         shippedRules = parseShipped(text, ids, modDirs());   // init logs the errors
         return shippedRules;
+    }
+
+    /** Targets.recompute (each Lua load). init runs inside the mod loader, before the game fills its mod list, so
+     *  the shipped rules are matched again against the list the game has now. Never throws. */
+    public static void refreshShipped() {
+        if (!configured) return;
+        Set<String> ids = new HashSet<>();
+        try { for (String id : Targets.modIds.get()) if (id != null) ids.add(id.startsWith("\\") ? id.substring(1) : id); }
+        catch (Throwable t) { return; }
+        refreshShipped(ids, modDirs());
+    }
+
+    static void refreshShipped(Set<String> ids, Map<String, String> dirs) {
+        try {
+            if (!configured) return;
+            String text = shippedText;
+            if (text == null) { text = readShipped(); shippedText = text; }
+            Shipped s = parseShipped(text, ids, dirs);
+            int before = shippedRules == null ? 0 : shippedRules.rules().size();
+            List<Rule> next = new ArrayList<>();
+            for (Rule r : rules) if (r.modId == null) next.add(r);   // user rules and the Tripping Zombies rule stay
+            for (Rule r : s.rules()) if (!userMatches(userRules, r)) next.add(r);
+            shippedRules = s;
+            shippedLoaded = true;
+            rules = next;
+            states.clear();   // each handler looks its rule up again
+            enabled = !next.isEmpty();
+            hasCpuRules = computeHasCpuRules(next);
+            if (s.rules().size() != before) {
+                Log.say("luaBudget: " + s.rules().size() + " shipped (mod list read at Lua load)");
+                for (String e : s.errors()) Log.say("luaBudget: " + e);
+            }
+        } catch (Throwable t) { guard.fail(t); }
     }
 
     /** The rules file in the mod folder beside the jar, else the copy inside it; "" when neither is readable. */
@@ -362,9 +400,11 @@ public final class LuaBudget {
         shippedRules = parseShipped(text, mods, dirs);
         rules = new ArrayList<>(shippedRules.rules());
         hasCpuRules = computeHasCpuRules(rules);
+        configured = true;
     }
 
     static void resetForTest() {
+        configured = false; userRules = List.of();
         server = false; enabled = false; hasCpuRules = false; mainThread = null; rules = new ArrayList<>(); states.clear();
         depth = 0; frameNo = frames = overFrames = lastReportNs = startCpu = 0; emaMs = 0;
         gameMs = 0; clock = () -> gameMs; pathOf = LuaBudget::reflectedPath;
