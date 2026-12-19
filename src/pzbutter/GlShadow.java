@@ -43,8 +43,12 @@ public final class GlShadow {
         if (++epoch == 0) { java.util.Arrays.fill(ugen, 0); epoch = 1; }   // clear by epoch; a wrap clears for real
     }
 
-    /** C-317: glPopAttrib and glPopClientAttrib restore bindings, viewport and more with no bind call, so nothing known before survives. */
-    static void popped() { invalidate(); }
+    /** C-317: glPopAttrib and glPopClientAttrib restore bindings, texture params, viewport and more with no bind call, so nothing known before survives. */
+    static void popped() {
+        invalidate();
+        tcClearAll();
+        tcUnit = UNKNOWN;
+    }
 
     static void program(int id) { count(program == id); program = id; }
 

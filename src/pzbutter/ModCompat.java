@@ -155,39 +155,67 @@ final class ModCompat {
         return -1;
     }
 
+    /** Results of scanning one third-party mod jar: its @Patch targets and any classes calling glPopAttrib/glPopClientAttrib. */
+    record JarScan(List<Target> targets, List<String> glPopClasses) {}
+
     /** scanClass over every class entry of a jar; an entry that does not parse is skipped. */
     static List<Target> scanJar(Path jar) throws IOException {
+        return scanJarAll(jar).targets();
+    }
+
+    /** Single-pass jar scan collecting both @Patch targets and non-patch classes that call glPopAttrib/glPopClientAttrib. */
+    static JarScan scanJarAll(Path jar) throws IOException {
         List<Target> out = new ArrayList<>();
+        Set<String> pops = new TreeSet<>();
         String where = String.valueOf(jar.getFileName());
         try (ZipFile z = new ZipFile(jar.toFile())) {
             for (var en = z.entries(); en.hasMoreElements(); ) {
                 ZipEntry e = en.nextElement();
-                if (e.isDirectory() || !e.getName().endsWith(".class")) continue;
-                try (InputStream in = z.getInputStream(e)) { out.addAll(scanClass(in.readAllBytes(), where)); }
+                String name = e.getName();
+                if (e.isDirectory() || !name.endsWith(".class")) continue;
+                try (InputStream in = z.getInputStream(e)) {
+                    byte[] bytes = in.readAllBytes();
+                    out.addAll(scanClass(bytes, where));
+                    if (GlPops.callsPop(bytes)) pops.add(name.substring(0, name.length() - 6).replace('/', '.'));
+                }
                 catch (RuntimeException | LinkageError bad) { /* a class this parser cannot read patches nothing we can see */ }
             }
         }
-        return out;
+        return new JarScan(out, List.copyOf(pops));
+    }
+
+    /** pzbutter.horde holders (outside OUTERS/KEYS so golden uses.tsv stays untouched, but still checked for mod overlaps). */
+    private static final Class<?>[] HORDE_OUTERS = {
+        pzbutter.horde.HordeCorePatches.class, pzbutter.horde.HordeSchedPatches.class,
+        pzbutter.horde.HordeAnimPatches.class, pzbutter.horde.HordeRenderPatches.class,
+        pzbutter.horde.HordePerfPatches.class};
+
+    private static volatile List<Target> hordeOursMemo;
+
+    static List<Target> hordeOurs() {
+        List<Target> m = hordeOursMemo;
+        if (m == null) hordeOursMemo = m = List.copyOf(scanOuters(HORDE_OUTERS, false));
+        return m;
     }
 
     /** PZ Butter's own holders, from the class files of the nested classes of OUTERS. */
     private static volatile List<Target> oursMemo;
 
-    static void resetOursForTest() { oursMemo = null; }
+    static void resetOursForTest() { oursMemo = null; hordeOursMemo = null; }
 
     /** Computed once: the holder scan reads about 300 class files. */
     static List<Target> ours() {
         List<Target> m = oursMemo;
-        if (m == null) oursMemo = m = List.copyOf(scanOurs());
+        if (m == null) oursMemo = m = List.copyOf(scanOuters(OUTERS, true));
         return m;
     }
 
-    private static List<Target> scanOurs() {
+    private static List<Target> scanOuters(Class<?>[] outers, boolean withOwner) {
         List<Target> out = new ArrayList<>();
-        for (Class<?> outer : OUTERS)
+        for (Class<?> outer : outers)
             for (Class<?> c : outer.getDeclaredClasses()) {
                 try {
-                    String owner = String.join(",", keysOf(c));
+                    String owner = withOwner ? String.join(",", keysOf(c)) : "";
                     for (Target t : scanClass(classBytes(c), outer.getSimpleName() + "." + c.getSimpleName()))
                         out.add(new Target(t.className(), t.methodName(), t.replaces(), t.where(), t.mode(), owner));
                 }
@@ -250,6 +278,52 @@ final class ModCompat {
         if (!mode.equals("auto")) return Set.of();
         if (!keys.isEmpty()) log.accept(Log.PREFIX + "modCompat: switched off " + String.join(", ", keys) + " (modCompat=auto)");
         return keys;
+    }
+
+    /** {theirWhere, class.method, replaces|observes, rewriteKeys} for each third-party @Patch targeting a class in Rewrites.ALL. */
+    static List<String[]> rewriteConflicts(List<Rewrites.R> rewrites, List<Target> theirs) {
+        Map<String, Set<String>> byClass = new java.util.HashMap<>();
+        for (Rewrites.R r : rewrites) {
+            if ("hordeOpen".equals(r.key())) continue;   // visibility widening only, no method-body change
+            byClass.computeIfAbsent(r.cls().replace('/', '.'), k -> new TreeSet<>()).add(r.key());
+        }
+        List<String[]> out = new ArrayList<>();
+        for (Target t : theirs) {
+            Set<String> keys = byClass.get(t.className());
+            if (keys == null || keys.isEmpty()) continue;
+            out.add(new String[] {t.where(), t.className() + "." + t.methodName(), t.replaces() ? "replaces" : "observes", String.join(", ", keys)});
+        }
+        return out;
+    }
+
+    /** Reports third-party @Patch targets on classes rewritten by Rewrites.ALL (report-only: FastTransform already ran in premain). */
+    static void reportRewrites(String mode, List<Rewrites.R> rewrites, List<Target> theirs, Consumer<String> log) {
+        if (!mode.equals("report") && !mode.equals("auto")) return;
+        Set<String> lines = new LinkedHashSet<>();
+        for (String[] c : rewriteConflicts(rewrites, theirs))
+            lines.add(Log.PREFIX + "modCompat: " + c[0] + " patches " + c[1] + " (" + c[2] + " on class rewritten by PZ Butter): " + c[3]);
+        lines.forEach(log);
+    }
+
+    /** Reports third-party @Patch overlaps against pzbutter.horde holders (report-only). */
+    static void reportHorde(String mode, List<Target> horde, List<Target> theirs, Consumer<String> log) {
+        if (!mode.equals("report") && !mode.equals("auto")) return;
+        Set<String> lines = new LinkedHashSet<>();
+        for (String[] c : conflicts(horde, theirs)) {
+            String who = c[3].equals("ours") ? "PZ Butter replaces" : c[3].equals("theirs") ? "the other mod replaces" : "both replace";
+            lines.add(Log.PREFIX + "modCompat: " + c[2] + " patches " + c[1] + " (" + who + " the game method); PZ Butter " + c[0] + ": horde");
+        }
+        lines.forEach(log);
+    }
+
+    /** Reports third-party jars whose bytecode calls glPopAttrib/glPopClientAttrib (handled at load by GlPops). */
+    static void reportGlPops(String mode, Map<String, List<String>> popsByJar, Consumer<String> log) {
+        if (!mode.equals("report") && !mode.equals("auto")) return;
+        for (var e : popsByJar.entrySet()) {
+            if (e.getValue().isEmpty()) continue;
+            log.accept(Log.PREFIX + "modCompat: " + e.getKey() + " calls glPopAttrib/glPopClientAttrib in "
+                + String.join(", ", e.getValue()) + " (GL state shadow invalidated by GlPops)");
+        }
     }
 
     static boolean jarHas(Path jar, String entry) {
@@ -339,13 +413,21 @@ final class ModCompat {
             List<Path> jars = jarList();
             if (jars == null) return;
             List<Target> theirs = new ArrayList<>();
+            Map<String, List<String>> glPops = new java.util.LinkedHashMap<>();
             for (Path p : jars) {
                 if (jarHas(p, LugliCoord.OPT_MARKER) || jarHas(p, LugliCoord.FL_MARKER)) continue;
-                try { theirs.addAll(scanJar(p)); }
+                try {
+                    JarScan scan = scanJarAll(p);
+                    theirs.addAll(scan.targets());
+                    if (!scan.glPopClasses().isEmpty()) glPops.put(String.valueOf(p.getFileName()), scan.glPopClasses());
+                }
                 catch (Throwable t) { Log.say("modCompat: cannot scan " + p.getFileName() + ": " + t); }
             }
             theirsMemo = List.copyOf(theirs);
             Set<String> off = new TreeSet<>(apply(m, ours(), theirs, System.out::println));
+            reportHorde(m, hordeOurs(), theirs, System.out::println);
+            reportRewrites(m, Rewrites.ALL, theirs, System.out::println);
+            reportGlPops(m, glPops, System.out::println);
             Settings.force(off);
             Log.say("modCompat=" + m + ": " + jars.size() + " other Java mod" + (jars.size() == 1 ? "" : "s") + " scanned"
                 + (off.isEmpty() ? "" : ", " + off.size() + " key" + (off.size() == 1 ? "" : "s") + " switched off"));

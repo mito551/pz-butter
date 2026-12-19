@@ -58,13 +58,17 @@ public final class HordeBatch {
         try { if (on && !broken) zombie.core.SpriteRenderer.instance.drawGeneric(OPEN); } catch (Throwable t) { /* no window: every draw is immediate */ }
     }
 
+    /** Immediate draw dispatch; tests swap it to verify routing without a GL context. */
+    static java.util.function.BiConsumer<Object, Object> drawImmediate = (s, d) ->
+        zombie.core.rendering.RenderList.DrawImmediate((zombie.core.skinnedmodel.model.ModelSlotRenderData) s,
+            (zombie.core.skinnedmodel.advancedanimation.AnimatedModel.AnimatedModelInstanceRenderData) d);
+
     /** RenderList.DrawQueued(slot, data) advice: true when the draw was made here and the queue is skipped. Never throws. */
     public static boolean immediate(Object slot, Object data) {
         try {
             if (!on || broken) return false;
-            if (windowOpen) { pending++; queuedN++; if (dump) probe(data); return false; }
-            zombie.core.rendering.RenderList.DrawImmediate((zombie.core.skinnedmodel.model.ModelSlotRenderData) slot,
-                (zombie.core.skinnedmodel.advancedanimation.AnimatedModel.AnimatedModelInstanceRenderData) data);
+            if (windowOpen && !RealWaterCoord.immediate(slot)) { pending++; queuedN++; if (dump) probe(data); return false; }
+            drawImmediate.accept(slot, data);
             immediateN++;
             return true;
         } catch (Throwable t) { return false; }
