@@ -79,6 +79,11 @@ public final class GameCompat {
         }
     }
 
+    /** What 42.22's IsoPlayer.getPlayers() returned (gone in 42.23): a fresh list of the local player slots, empty ones as null. */
+    public static java.util.ArrayList<zombie.characters.IsoPlayer> players() {
+        return new java.util.ArrayList<>(java.util.Arrays.asList(zombie.characters.IsoPlayer.players));
+    }
+
     /** The chunk's full file name (what ChunkOrigin.filename() holds in 42.23, Prototype.filename in 42.22), or null. */
     public static String fullName(Prototype p) {
         return p == null || p.origin == null ? null : p.origin.filename();

@@ -6,6 +6,7 @@ import java.lang.classfile.CodeBuilder;
 import java.lang.classfile.CodeElement;
 import java.lang.classfile.CodeTransform;
 import java.lang.classfile.instruction.FieldInstruction;
+import java.lang.classfile.instruction.InvokeInstruction;
 import java.lang.constant.ClassDesc;
 import java.lang.constant.MethodTypeDesc;
 import java.lang.instrument.ClassFileTransformer;
@@ -14,27 +15,44 @@ import java.nio.charset.StandardCharsets;
 import java.security.ProtectionDomain;
 
 /**
- * C-378: outdated mods compiled against 42.22 read {@code Prototype.filename}, which 42.23 moved into {@code Prototype.origin}
- * (NoSuchFieldError at the read; TrippingZombiesRealLimbs' Skully's bridge goes OFF). As a mod class loads, each such read
- * becomes {@link GameCompat#fullName}: same stack effect (a Prototype in, its file name out). Nothing happens on a game jar
- * that still has the field.
+ * Outdated mods compiled against 42.22 touch members 42.23 removed, and fail with NoSuchFieldError/NoSuchMethodError at that line.
+ * As a mod class loads, each such use becomes a {@link GameCompat} call with the same stack effect:
+ * <ul>
+ *   <li>C-378 {@code getfield Prototype.filename} -> {@code GameCompat.fullName(Prototype)} (TrippingZombiesRealLimbs' Skully's bridge);</li>
+ *   <li>C-380 {@code invokestatic IsoPlayer.getPlayers()} -> {@code GameCompat.players()} (Viewpoint Physics Props' chair-facing seats).</li>
+ * </ul>
+ * A rule is active only when the running game jar lacks its member.
  */
 public final class ModPorts implements ClassFileTransformer {
     private ModPorts() {}
 
     static final String PROTO = "se/krka/kahlua/vm/Prototype";
-    private static final byte[] NAME_ASCII = "filename".getBytes(StandardCharsets.US_ASCII);
-    private static final byte[] PROTO_ASCII = PROTO.getBytes(StandardCharsets.US_ASCII);
+    static final String PLAYER = "zombie/characters/IsoPlayer";
+    private static final byte[] FILENAME = ascii("filename"), PROTO_ASCII = ascii(PROTO), GET_PLAYERS = ascii("getPlayers");
+    private static final ClassDesc COMPAT = ClassDesc.ofInternalName("pzbutter/GameCompat");
+    private static final MethodTypeDesc FULL_NAME = MethodTypeDesc.ofDescriptor("(L" + PROTO + ";)Ljava/lang/String;");
+    private static final MethodTypeDesc PLAYERS = MethodTypeDesc.ofDescriptor("()Ljava/util/ArrayList;");
+
+    // read from the class files, not by reflection: premain must not load game classes before ZombieBuddy patches them
+    static boolean fileRule = !has(PROTO, "filename", false);
+    static boolean playersRule = !has(PLAYER, "getPlayers", true);
+
+    private static byte[] ascii(String s) { return s.getBytes(StandardCharsets.US_ASCII); }
+
+    /** True when the game's class file declares the member, or cannot be read (then the rule stays off). */
+    static boolean has(String internal, String name, boolean method) {
+        try (var in = ClassLoader.getSystemResourceAsStream(internal + ".class")) {
+            if (in == null) return true;
+            ClassModel m = ClassFile.of().parse(in.readAllBytes());
+            return method ? m.methods().stream().anyMatch(x -> x.methodName().equalsString(name))
+                : m.fields().stream().anyMatch(x -> x.fieldName().equalsString(name));
+        } catch (Throwable t) { return true; }
+    }
 
     /** Premain, before any mod jar loads. */
     static void install(Instrumentation inst) {
-        if (inst == null || !Settings.enabled || hasField()) return;
+        if (inst == null || !Settings.enabled || !(fileRule || playersRule)) return;
         inst.addTransformer(new ModPorts(), false);
-    }
-
-    static boolean hasField() {
-        try { se.krka.kahlua.vm.Prototype.class.getField("filename"); return true; }
-        catch (NoSuchFieldException e) { return false; }
     }
 
     @Override public byte[] transform(Module module, ClassLoader loader, String name, Class<?> redefining, ProtectionDomain pd, byte[] bytes) {
@@ -45,7 +63,7 @@ public final class ModPorts implements ClassFileTransformer {
             if (out == null) return null;
             String bad = FastTransform.verifyError(out, l);
             if (bad != null) { Log.say("modPorts: " + name + " does not verify, left stock: " + bad); return null; }
-            Log.say("modPorts: " + name + " reads Prototype.filename (gone in 42.23): now through Prototype.origin");
+            Log.say("modPorts: " + name + " used a member 42.23 removed: now answered by GameCompat");
             return out;
         } catch (Throwable t) {
             Log.say("modPorts: " + name + " left stock: " + t);
@@ -54,7 +72,7 @@ public final class ModPorts implements ClassFileTransformer {
     }
 
     private static boolean mentions(byte[] b) {
-        return b != null && indexOf(b, NAME_ASCII) >= 0 && indexOf(b, PROTO_ASCII) >= 0;
+        return b != null && (fileRule && indexOf(b, FILENAME) >= 0 && indexOf(b, PROTO_ASCII) >= 0 || playersRule && indexOf(b, GET_PLAYERS) >= 0);
     }
 
     private static int indexOf(byte[] hay, byte[] needle) {
@@ -66,21 +84,24 @@ public final class ModPorts implements ClassFileTransformer {
         return -1;
     }
 
-    static boolean isRead(CodeElement e) {
+    static boolean isFileRead(CodeElement e) {
         return e instanceof FieldInstruction f && f.opcode() == java.lang.classfile.Opcode.GETFIELD
-            && f.owner().asInternalName().equals(PROTO) && f.name().equalsString("filename")
-            && f.type().equalsString("Ljava/lang/String;");
+            && f.owner().asInternalName().equals(PROTO) && f.name().equalsString("filename") && f.type().equalsString("Ljava/lang/String;");
     }
 
-    /** The class with every {@code getfield Prototype.filename} replaced, or null when it has none. */
+    static boolean isPlayersCall(CodeElement e) {
+        return e instanceof InvokeInstruction i && i.opcode() == java.lang.classfile.Opcode.INVOKESTATIC
+            && i.owner().asInternalName().equals(PLAYER) && i.name().equalsString("getPlayers") && i.type().equalsString("()Ljava/util/ArrayList;");
+    }
+
+    /** The class with each active rule's uses replaced, or null when it has none. */
     static byte[] rewrite(byte[] bytes) {
         ClassFile cf = ClassFile.of();
         ClassModel m = cf.parse(bytes);
-        ClassDesc self = ClassDesc.ofInternalName("pzbutter/GameCompat");
-        MethodTypeDesc t = MethodTypeDesc.ofDescriptor("(L" + PROTO + ";)Ljava/lang/String;");
         int[] sites = {0};
         CodeTransform ct = (CodeBuilder cb, CodeElement e) -> {
-            if (isRead(e)) { sites[0]++; cb.invokestatic(self, "fullName", t); }
+            if (fileRule && isFileRead(e)) { sites[0]++; cb.invokestatic(COMPAT, "fullName", FULL_NAME); }
+            else if (playersRule && isPlayersCall(e)) { sites[0]++; cb.invokestatic(COMPAT, "players", PLAYERS); }
             else cb.with(e);
         };
         byte[] out = cf.transformClass(m, java.lang.classfile.ClassTransform.transformingMethodBodies(ct));
