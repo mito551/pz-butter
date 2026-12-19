@@ -231,6 +231,25 @@ public final class VpPatches {
         }
     }
 
+    /**
+     * C-381: Viewpoint's UiBetween.run throws "the played state's index is being filled" when the render state it was handed is the
+     * one the game is filling now: the main thread recycled it as the populating state before the between-step ran (Viewpoint's own
+     * race, early frames). Skip that one between-step instead of crashing; the next played state brings the next one.
+     */
+    @Patch(className = "viewpoint.UiBetween", methodName = "run")
+    public static class UiBetweenRace {
+        public static final AtomicInteger skipped = new AtomicInteger();
+
+        @Patch.OnEnter(skipOn = true)
+        public static boolean enter(@Patch.Argument(0) zombie.core.sprite.SpriteRenderState st) {
+            try {
+                if (st == null || st.index != zombie.core.SpriteRenderer.instance.states.getPopulating().index) return false;
+                if (skipped.getAndIncrement() == 0) Log.say("Viewpoint: skipped a UI between-step whose render state is being filled (C-381 race; was a crash)");
+                return true;
+            } catch (Throwable t) { return false; }
+        }
+    }
+
     @Patch(className = "viewpoint.game.LuaTimes", methodName = "frame")
     public static class LuaFrame {
         @Patch.OnEnter

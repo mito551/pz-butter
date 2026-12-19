@@ -484,6 +484,7 @@ VpPatches.SkeletonModelsRead	modViewpoint
 VpPatches.SkeletonRead	modViewpoint
 VpPatches.SwitchView	modViewpoint
 VpPatches.TorchesSnapshot	modViewpoint
+VpPatches.UiBetweenRace	modViewpoint
 VppPatches.IgnoreSquare	modViewpointPhysicsProps
 VppPatches.PosedClaim	modViewpointPhysicsProps
 VppPatches.PosedScan	modViewpointPhysicsProps
