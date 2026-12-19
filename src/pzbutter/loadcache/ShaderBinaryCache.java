@@ -51,8 +51,6 @@ public final class ShaderBinaryCache {
     private static final Map<Integer, String> saving = new ConcurrentHashMap<>();
     /** String.hashCode of every shader source in a program we linked or loaded; persisted as sources.idx. A collision only defers one compile. */
     private static final Set<Integer> known = ConcurrentHashMap.newKeySet();
-    /** VPCOLD probe (remove once decided): -Dpzbutter.devOff=sbcHint skips PROGRAM_BINARY_RETRIEVABLE_HINT, to test whether it slows a cold link. */
-    private static final boolean NO_HINT = java.util.Arrays.asList(System.getProperty("pzbutter.devOff", "").split(",")).contains("sbcHint");
     /** F-009: programs waiting DEFER_FRAMES after glLinkProgram before harvesting binary, so driver parallel shader compilers never block synchronously on link. */
     private static final java.util.concurrent.ConcurrentLinkedQueue<PendingSave> pendingSaves = new java.util.concurrent.ConcurrentLinkedQueue<>();
     static final int DEFER_FRAMES = 6;
@@ -174,7 +172,7 @@ public final class ShaderBinaryCache {
                 return true;
             }
             realize(shaders);
-            if (key != null) { if (!NO_HINT) gl.retrievable(program); saving.put(program, key); }
+            if (key != null) { gl.retrievable(program); saving.put(program, key); }
             return false;
         } catch (Throwable t) {
             guard.fail(t);
