@@ -111,6 +111,7 @@ final class PipeTest {
             batchNeedsEmitterDefer();
             moverBatchesRefusePlayerLosFast();
             pipelineFlight();
+            pipelineDevCheck();
             pipelinePomRewrite();
         } finally { UpdateBatch.guard.on = on; UpdateBatch.access = null; UpdateBatch.batching = false; LuaReplay.clear(); }
     }
@@ -378,6 +379,27 @@ final class PipeTest {
         assert !UpdateBatch.guard.on : "a throwing task latches entityUpdateParallel off";
         UpdateBatch.guard.on = on;
         UpdateBatch.failures = 0;
+    }
+
+    /** C-382: devEntityUpdateCheck also checks the zombies flown on the pipeline path, bounded by the largest bucket multiplier. */
+    static void pipelineDevCheck() {
+        boolean was = UpdateBatch.check;
+        UpdateBatch.check = true;
+        try {
+            UpdateBatch.checkBad = 1000;   // past the log limit: the test stays quiet
+            long before = UpdateBatch.checkBad, seen = UpdateBatch.checked;
+            UpdateBatch.fly(new Fake(), 2, new Object[] {new int[] {1, 0, 0}, new int[] {1, 1, 1}}, new Object[2], new float[] {1f, 4f},
+                0, new Object[0], new Object[0], new float[0]);   // Fake.step moves 100
+            assert UpdateBatch.checked - seen == 2 : "both flown zombies are checked: " + (UpdateBatch.checked - seen);
+            assert UpdateBatch.checkBad - before == 2 : "two zombies jumped 100 squares: " + (UpdateBatch.checkBad - before);
+            Fake small = new Fake() {
+                @Override public void step(Object o, Object level) { ((int[]) o)[1] += 3; }
+            };
+            before = UpdateBatch.checkBad;
+            UpdateBatch.fly(small, 2, new Object[] {new int[] {1, 0, 0}, new int[] {1, 1, 1}}, new Object[2], new float[] {4f, 4f},
+                0, new Object[0], new Object[0], new float[0]);
+            assert UpdateBatch.checkBad == before : "three squares at multiplier 4 is inside the bound";
+        } finally { UpdateBatch.check = was; }
     }
 
     /** The pom rewrite: no read of the shared field is left in the three classes, each calls UpdateBatch.pom, and the classes verify. */

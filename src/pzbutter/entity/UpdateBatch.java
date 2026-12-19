@@ -730,6 +730,11 @@ public final class UpdateBatch {
             if (timing) { d0 = System.nanoTime(); wallNs += d0 - w0; }
             try { drainCombined(n, pom, a); } finally { batching = false; if (timing) drainNs += System.nanoTime() - d0; }
         }
+        if (check && n > 0) {   // C-382: the flown zombies get the same check as the per-bucket path, bounded by the largest multiplier
+            float most = 1f;
+            for (int i = 0; i < n; i++) most = Math.max(most, pom[i]);
+            try { verify(n, (int) Math.ceil(most), its, a); } catch (Throwable t) { /* dev check only */ }
+        }
         batches++;
         queued += n;
         flown += n;
