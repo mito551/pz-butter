@@ -52,21 +52,16 @@ public final class RegionWorkerFast {
 
     /** Null unless the class has exactly one of each anchor, so a changed game runs stock. */
     static byte[] rewrite(byte[] bytes, ClassLoader loader) {
-        ClassModel m = ClassFile.of().parse(bytes);
-        if (!m.thisClass().asInternalName().equals(CLS)) return null;
-        int in = 0, out = 0, alive = 0;
-        for (var mm : m.methods()) if (mm.code().isPresent()) for (var e : mm.code().get().elementList()) {
-            if (isIn(e)) in++; else if (isOut(e)) out++; else if (isAlive(e)) alive++;
-        }
-        if (in != 1 || out != 1 || alive != 1) return null;
+        ClassModel m = Rewrites.parseAs(bytes, CLS);
+        if (m == null || Rewrites.count(m, RegionWorkerFast::isIn) != 1 || Rewrites.count(m, RegionWorkerFast::isOut) != 1
+            || Rewrites.count(m, RegionWorkerFast::isAlive) != 1) return null;
         ClassDesc me = ClassDesc.of("pzbutter.RegionWorkerFast");
         ClassDesc ins = ClassDesc.of("java.io.InputStream"), outs = ClassDesc.of("java.io.OutputStream");
-        CodeTransform ct = (cb, e) -> {
+        return Rewrites.apply(m, loader, null, (cb, e) -> {
             if (isIn(e)) cb.invokestatic(me, "bufIn", MethodTypeDesc.of(ins, ins)).with(e);
             else if (isOut(e)) cb.invokestatic(me, "bufOut", MethodTypeDesc.of(outs, outs)).with(e);
             else if (isAlive(e)) cb.invokestatic(me, "alive", MethodTypeDesc.of(ConstantDescs.CD_boolean, ClassDesc.of("java.lang.Thread")));
             else cb.with(e);
-        };
-        return FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(ct));
+        });
     }
 }

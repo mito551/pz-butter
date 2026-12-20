@@ -45,9 +45,8 @@ public final class RegionLeakFixes {
 
     /** Null when the anchor (one save call, popped at once) is not there, so a changed game runs stock. */
     static byte[] rewrite(byte[] bytes, ClassLoader loader) {
-        ClassModel m = ClassFile.of().parse(bytes);
-        if (!m.thisClass().asInternalName().equals(CLS)) return null;
-        var mm = Rewrites.method(m, METHOD, "()V");
+        ClassModel m = Rewrites.parseAs(bytes, CLS);
+        var mm = m == null ? null : Rewrites.method(m, METHOD, "()V");
         if (mm == null || mm.code().isEmpty()) return null;
         var els = mm.code().get().elementList();
         int n = 0;
@@ -71,8 +70,7 @@ public final class RegionLeakFixes {
                 cb.with(e);
             }
         };
-        return FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
-            x -> x.methodName().equalsString(METHOD) && x.methodType().equalsString("()V"), ct));
+        return Rewrites.apply(m, loader, x -> x.methodName().equalsString(METHOD) && x.methodType().equalsString("()V"), ct);
     }
 
     static void resetForTest() {

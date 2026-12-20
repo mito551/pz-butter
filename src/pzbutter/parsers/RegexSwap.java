@@ -39,13 +39,10 @@ public final class RegexSwap {
 
     /** Null when the class has no replaceAll call (changed game). */
     static byte[] rewrite(byte[] bytes, ClassLoader loader) {
-        ClassModel m = ClassFile.of().parse(bytes);
-        if (!m.thisClass().asInternalName().equals(CLS)) return null;
-        boolean any = m.methods().stream().anyMatch(mm -> mm.code().isPresent() && mm.code().get().elementList().stream().anyMatch(RegexSwap::isReplaceAll));
-        if (!any) return null;
+        ClassModel m = Rewrites.parseAs(bytes, CLS);
+        if (m == null || Rewrites.count(m, RegexSwap::isReplaceAll) == 0) return null;
         ClassDesc me = ClassDesc.of("pzbutter.RegexSwap");
         MethodTypeDesc t = MethodTypeDesc.of(ConstantDescs.CD_String, ConstantDescs.CD_String, ConstantDescs.CD_String, ConstantDescs.CD_String);
-        CodeTransform ct = (cb, e) -> { if (isReplaceAll(e)) cb.invokestatic(me, "replaceAll", t); else cb.with(e); };
-        return FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(ct));
+        return Rewrites.apply(m, loader, null, (cb, e) -> { if (isReplaceAll(e)) cb.invokestatic(me, "replaceAll", t); else cb.with(e); });
     }
 }

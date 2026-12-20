@@ -340,4 +340,22 @@ final class Rewrites {
             .filter(x -> x.methodName().equalsString(name) && x.methodType().equalsString(desc))
             .findFirst().orElse(null);
     }
+
+    /** The parsed class when its internal name is {@code cls}, else null (a rewrite's first line: wrong class means stock). */
+    static ClassModel parseAs(byte[] bytes, String cls) {
+        ClassModel m = java.lang.classfile.ClassFile.of().parse(bytes);
+        return m.thisClass().asInternalName().equals(cls) ? m : null;
+    }
+
+    /** How many code elements in the whole class satisfy {@code anchor}: a rewrite proceeds only on the exact count it expects. */
+    static int count(ClassModel m, java.util.function.Predicate<java.lang.classfile.CodeElement> anchor) {
+        int n = 0;
+        for (MethodModel mm : m.methods()) if (mm.code().isPresent()) for (var e : mm.code().get().elementList()) if (anchor.test(e)) n++;
+        return n;
+    }
+
+    /** The class with {@code ct} applied to every method body {@code which} accepts (null: all). */
+    static byte[] apply(ClassModel m, ClassLoader loader, java.util.function.Predicate<MethodModel> which, java.lang.classfile.CodeTransform ct) {
+        return FastTransform.classFile(loader).transformClass(m, java.lang.classfile.ClassTransform.transformingMethodBodies(which == null ? x -> true : which, ct));
+    }
 }

@@ -95,9 +95,8 @@ public final class ServerLeakFixes {
 
     /** sendLargeArea wipes the static buffer pool every other player's chunk requests draw from: that getstatic + clear pair is removed. Null if not exactly one. */
     static byte[] stripFreeBuffersClear(byte[] bytes, ClassLoader loader) {
-        var m = java.lang.classfile.ClassFile.of().parse(bytes);
-        if (!m.thisClass().asInternalName().equals(WORKER)) return null;
-        var mm = Rewrites.method(m, "sendLargeArea", "(Lzombie/network/ClientChunkRequest;)V");
+        var m = Rewrites.parseAs(bytes, WORKER);
+        var mm = m == null ? null : Rewrites.method(m, "sendLargeArea", "(Lzombie/network/ClientChunkRequest;)V");
         if (mm == null || mm.code().isEmpty()) return null;
         var els = mm.code().get().elementList();
         int n = 0;
@@ -115,8 +114,7 @@ public final class ServerLeakFixes {
                 cb.with(e);
             }
         };
-        return FastTransform.classFile(loader).transformClass(m, java.lang.classfile.ClassTransform.transformingMethodBodies(
-            x -> x.methodName().equalsString("sendLargeArea"), ct));
+        return Rewrites.apply(m, loader, x -> x.methodName().equalsString("sendLargeArea"), ct);
     }
 
     static void resetForTest() { guard.rearm(); }
