@@ -36,6 +36,7 @@ public final class Act {
     }
 
     /** Keeps the game's lookup answer (the holder's OnExit). */
+    @pzbutter.Guarded("guard")
     public static void learn(String n, AnimationVariableHandle h) {
         if (h == null || names.size() >= 20000) return;
         names.putIfAbsent(n, h);

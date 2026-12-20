@@ -31,7 +31,7 @@ import zombie.vehicles.BaseVehicle;
 public final class Sched {
     private Sched() {}
 
-    static final pzbutter.Guard guard = new pzbutter.Guard("hordeSched");
+    public static final pzbutter.Guard guard = new pzbutter.Guard("hordeSched");
 
     /** sched's own data about a zombie (ZState.s). */
     static final class S {
@@ -53,7 +53,7 @@ public final class Sched {
     static final int POSE = 1, GLIDE = 2, FAST = 4, SEE = 8, TOUCH = 16, PUSHES = 32, GIBS = 64, HZL = 128, SN = 256, SF = 512;
 
     // ---- frame state ----
-    static volatile boolean on, scan; static int now; static double clock; static float dt = 1; static float frameMs = 16;
+    public static volatile boolean on, scan; static int now; static double clock; static float dt = 1; static float frameMs = 16;
     static IsoZombie[] due = new IsoZombie[1024]; static int dueN, ranN;
     static final int RING = 64; static final int[] load = new int[RING];
     static final int BINS = 512; static final int[] hAll = new int[BINS + 1], hVis = new int[BINS + 1];

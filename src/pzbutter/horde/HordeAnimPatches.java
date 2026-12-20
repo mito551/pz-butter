@@ -11,6 +11,8 @@ import zombie.core.skinnedmodel.animation.AnimationPlayer;
  * below). Every "ensure" hook only needs the player, so one holder per game method answers for all of its overloads. A holder
  * whose answer is false lets the game's own body run unchanged; each shim catches its own Throwable into Bones.guard.
  */
+@pzbutter.Uses({"hordeAnim"})
+@pzbutter.On(pzbutter.Threads.Kind.ANY)
 public final class HordeAnimPatches {
     private HordeAnimPatches() {}
 
@@ -222,17 +224,17 @@ public final class HordeAnimPatches {
     @Patch(className = HordeAnimPatches.RD, methodName = "init")
     public static class Init {
         @Patch.OnEnter(skipOn = true)
-        public static boolean enter(@Patch.This Object self, @Patch.Local("r") Object r) {
+        public static boolean enter(@Patch.This Object self, @Patch.Local("r") zombie.core.skinnedmodel.advancedanimation.AnimatedModel.AnimatedModelInstanceRenderData r) {
             try {
                 Boolean own = Prep.init(self);
                 if (own == null || !own.booleanValue()) return false;
-                r = self;
+                r = (zombie.core.skinnedmodel.advancedanimation.AnimatedModel.AnimatedModelInstanceRenderData) self;
                 return true;
             } catch (Throwable t) { Bones.guard.fail(t); return false; }
         }
 
         @Patch.OnExit
-        public static void exit(@Patch.Return(readOnly = false) Object ret, @Patch.Local("r") Object r) {
+        public static void exit(@Patch.Return(readOnly = false) zombie.core.skinnedmodel.advancedanimation.AnimatedModel.AnimatedModelInstanceRenderData ret, @Patch.Local("r") zombie.core.skinnedmodel.advancedanimation.AnimatedModel.AnimatedModelInstanceRenderData r) {
             if (r != null) ret = r;
         }
     }

@@ -8,6 +8,6 @@ import java.lang.annotation.Target;
 /** The thread a patch holder's advice runs on. On an outer class it is the default for its holders that carry none. */
 @Retention(RetentionPolicy.RUNTIME)
 @Target(ElementType.TYPE)
-@interface On {
+public @interface On {
     Threads.Kind value();
 }

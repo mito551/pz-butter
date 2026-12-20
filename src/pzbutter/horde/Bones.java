@@ -22,7 +22,7 @@ import zombie.core.skinnedmodel.model.ModelInstance;
 public final class Bones {
     private Bones() {}
 
-    static final pzbutter.Guard guard = new pzbutter.Guard("hordeAnim");
+    public static final pzbutter.Guard guard = new pzbutter.Guard("hordeAnim");
     static final int MT = 32;
 
     static final class St {
@@ -167,6 +167,7 @@ public final class Bones {
     // ---- when to compute ----
 
     /** Before any read of the bones. */
+    @pzbutter.Guarded("guard")
     public static void ensure(Object o) {
         AnimationPlayer p = (AnimationPlayer) o;
         if (!(p.character instanceof IsoZombie z)) return;
@@ -210,6 +211,7 @@ public final class Bones {
     }
 
     /** The bones were reset or returned to the pool: nothing deferred is needed. */
+    @pzbutter.Guarded("guard")
     public static void drop(Object o) {
         AnimationPlayer p = (AnimationPlayer) o;
         St s = get(p);
@@ -217,13 +219,9 @@ public final class Bones {
     }
 
     /** The game rewrites the matrices now. */
+    @pzbutter.Guarded("guard")
     public static void game(Object o) { ensure(o); St s = get((AnimationPlayer) o); if (s != null) s.flat = false; }
-    public static void gameF(Object o, float dt) { game(o); }
-    public static void game3(Object o, Object a, float b, float c) { game(o); }
-    public static void game2(Object o, Object a, Object b) { game(o); }
-    public static void ensureI(Object o, int i) { ensure(o); }
-    public static void ensureIO(Object o, int i, Object r) { ensure(o); }
-    public static void ensureO(Object o, Object r) { ensure(o); }
+    @pzbutter.Guarded("guard")
     public static void parent(Object o) { AnimationPlayer p = (AnimationPlayer) o; if (p.parentPlayer != null) ensure(p.parentPlayer); }
 
     /** Out of frame the game needs only the tracks' weights and the offset; nobody reads the offset's bone. */

@@ -25,7 +25,7 @@ public final class Fast {
     private Fast() {}
 
     /** The fast bit and its module gates, read by the frame (Sched.gates). */
-    static boolean on() { return (Sched.schedOn || Sched.perfOn || Sched.animOn) && (Sched.opt & Sched.FAST) != 0; }
+    public static boolean on() { return (Sched.schedOn || Sched.perfOn || Sched.animOn) && (Sched.opt & Sched.FAST) != 0; }
 
     private static Sched.S s(Object o) { return on() && o instanceof IsoZombie z ? Sched.s(ZState.of(z)) : null; }
 

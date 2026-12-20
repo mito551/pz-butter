@@ -53,11 +53,11 @@ public final class WeaveCheck {
         PrintStream cap = new PrintStream(buf, true);
         System.setOut(cap);
         System.setErr(cap);
-        try { me.zed_0xff.zombie_buddy.PatchEngine.applyPatches("pzbutter", loader); }
+        try { me.zed_0xff.zombie_buddy.PatchEngine.applyPatches("pzbutter", loader); me.zed_0xff.zombie_buddy.PatchEngine.applyPatches("pzbutter.horde", loader); }   // ZombieBuddy reads one package per call
         finally { System.setOut(out); System.setErr(err); }
         String log = buf.toString();
         log.lines().filter(l -> l.contains("[!]") && ABSENT.stream().noneMatch(l::contains)).distinct().forEach(bad::add);
-        for (String t : targets) if (!log.contains("Transformed: " + t + " ")) bad.add("not woven: " + t);
+        for (String t : targets) if (!log.contains("Transformed: " + t + " ")) bad.add("not woven: " + t + log.lines().filter(l -> l.contains(t.substring(t.lastIndexOf('.') + 1))).limit(3).map(l -> "\n    " + l).reduce("", String::concat));
         if (!bad.isEmpty()) throw new AssertionError("weave problems (" + bad.size() + "):\n" + String.join("\n", bad));
         if (holders < 300) throw new AssertionError("only " + holders + " holders seen: ModCompat.OUTERS no longer covers the hooks");
         System.out.println("WeaveCheck ok: " + holders + " holders on " + targets.size() + " game classes");

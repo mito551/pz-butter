@@ -55,7 +55,8 @@ final class ModCompat {
         ServerPatches.class, HostPatches.class, MpClientPatches.class, NetStatsPatches.class, ThirdPartyPatches.class, TsarPatches.class,
         DistributionInsertPatches.class, ModelPatches.class, ModScanPatches.class, BootDirPatches.class, LightingPatches.class, BootPatches.class,
         CpuPatches.class, GlPatches.class, TelemetryPatches.class, PathPatches.class, SquareDeferPatches.class, PipePatches.class, WindGate.class,
-        LateGlobals.class};
+        LateGlobals.class,
+        pzbutter.horde.HordeCorePatches.class, pzbutter.horde.HordeSchedPatches.class, pzbutter.horde.HordeAnimPatches.class, pzbutter.horde.HordeRenderPatches.class, pzbutter.horde.HordePerfPatches.class};
 
     private static final String PATCH = "Lme/zed_0xff/zombie_buddy/Patch;";
     private static final String ON_ENTER = "Lme/zed_0xff/zombie_buddy/Patch$OnEnter;";
@@ -184,38 +185,24 @@ final class ModCompat {
         return new JarScan(out, List.copyOf(pops));
     }
 
-    /** pzbutter.horde holders (outside OUTERS/KEYS, but still checked for mod overlaps). */
-    private static final Class<?>[] HORDE_OUTERS = {
-        pzbutter.horde.HordeCorePatches.class, pzbutter.horde.HordeSchedPatches.class,
-        pzbutter.horde.HordeAnimPatches.class, pzbutter.horde.HordeRenderPatches.class,
-        pzbutter.horde.HordePerfPatches.class};
-
-    private static volatile List<Target> hordeOursMemo;
-
-    static List<Target> hordeOurs() {
-        List<Target> m = hordeOursMemo;
-        if (m == null) hordeOursMemo = m = List.copyOf(scanOuters(HORDE_OUTERS, false));
-        return m;
-    }
-
     /** PZ Butter's own holders, from the class files of the nested classes of OUTERS. */
     private static volatile List<Target> oursMemo;
 
-    static void resetOursForTest() { oursMemo = null; hordeOursMemo = null; }
+    static void resetOursForTest() { oursMemo = null; }
 
     /** Computed once: the holder scan reads about 300 class files. */
     static List<Target> ours() {
         List<Target> m = oursMemo;
-        if (m == null) oursMemo = m = List.copyOf(scanOuters(OUTERS, true));
+        if (m == null) oursMemo = m = List.copyOf(scanOuters(OUTERS));
         return m;
     }
 
-    private static List<Target> scanOuters(Class<?>[] outers, boolean withOwner) {
+    private static List<Target> scanOuters(Class<?>[] outers) {
         List<Target> out = new ArrayList<>();
         for (Class<?> outer : outers)
             for (Class<?> c : outer.getDeclaredClasses()) {
                 try {
-                    String owner = withOwner ? String.join(",", keysOf(c)) : "";
+                    String owner = String.join(",", keysOf(c));
                     for (Target t : scanClass(classBytes(c), outer.getSimpleName() + "." + c.getSimpleName()))
                         out.add(new Target(t.className(), t.methodName(), t.replaces(), t.where(), t.mode(), owner));
                 }
@@ -302,17 +289,6 @@ final class ModCompat {
         Set<String> lines = new LinkedHashSet<>();
         for (String[] c : rewriteConflicts(rewrites, theirs))
             lines.add(Log.PREFIX + "modCompat: " + c[0] + " patches " + c[1] + " (" + c[2] + " on class rewritten by PZ Butter): " + c[3]);
-        lines.forEach(log);
-    }
-
-    /** Reports third-party @Patch overlaps against pzbutter.horde holders (report-only). */
-    static void reportHorde(String mode, List<Target> horde, List<Target> theirs, Consumer<String> log) {
-        if (!mode.equals("report") && !mode.equals("auto")) return;
-        Set<String> lines = new LinkedHashSet<>();
-        for (String[] c : conflicts(horde, theirs)) {
-            String who = c[3].equals("ours") ? "PZ Butter replaces" : c[3].equals("theirs") ? "the other mod replaces" : "both replace";
-            lines.add(Log.PREFIX + "modCompat: " + c[2] + " patches " + c[1] + " (" + who + " the game method); PZ Butter " + c[0] + ": horde");
-        }
         lines.forEach(log);
     }
 
@@ -417,7 +393,6 @@ final class ModCompat {
             }
             theirsMemo = List.copyOf(theirs);
             Set<String> off = new TreeSet<>(apply(m, ours(), theirs, System.out::println));
-            reportHorde(m, hordeOurs(), theirs, System.out::println);
             reportRewrites(m, Rewrites.ALL, theirs, System.out::println);
             reportGlPops(m, glPops, System.out::println);
             Settings.force(off);

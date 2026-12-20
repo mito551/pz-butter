@@ -326,12 +326,13 @@ public final class ArchTest {
     static void outersCoverEveryPatchFile() throws Exception {
         java.nio.file.Path dir = java.nio.file.Path.of(ModCompat.class.getResource("ModCompat.class").toURI()).getParent();
         java.util.Set<Class<?>> outers = new java.util.HashSet<>(java.util.Arrays.asList(ModCompat.OUTERS));
-        try (java.util.stream.Stream<java.nio.file.Path> files = java.nio.file.Files.list(dir)) {
+        try (java.util.stream.Stream<java.nio.file.Path> files = java.nio.file.Files.walk(dir)) {   // subpackages (horde) too: none escapes OUTERS
             for (java.nio.file.Path f : (Iterable<java.nio.file.Path>) files::iterator) {
                 String n = f.getFileName().toString();
                 if (!n.endsWith(".class") || n.contains("$")) continue;
                 if (!sourceNames().contains(n.replace(".class", ".java"))) continue;   // test classes share the directory
-                Class<?> c = Class.forName("pzbutter." + n.substring(0, n.length() - 6), false, ModCompat.class.getClassLoader());
+                String rel = dir.relativize(f).toString().replace(java.io.File.separatorChar, '.');
+                Class<?> c = Class.forName("pzbutter." + rel.substring(0, rel.length() - 6), false, ModCompat.class.getClassLoader());
                 for (Class<?> nested : c.getDeclaredClasses())
                     if (nested.isAnnotationPresent(me.zed_0xff.zombie_buddy.Patch.class))
                         check(outers.contains(c), n + " has a @Patch holder but is not in ModCompat.OUTERS");
@@ -342,29 +343,6 @@ public final class ArchTest {
     static ModCompat.Target target(String where) {
         for (ModCompat.Target t : ModCompat.ours()) if (t.where().equals(where)) return t;
         throw new AssertionError("no target " + where);
-    }
-
-    /** Review Focus 5: no game class+method is claimed by two armed holders — horde vs pzbutter, and within horde. */
-    static void hordeNoDuplicateTargets() throws Exception {
-        Class<?>[] horde = {pzbutter.horde.HordeCorePatches.class, pzbutter.horde.HordeSchedPatches.class,
-            pzbutter.horde.HordeAnimPatches.class, pzbutter.horde.HordeRenderPatches.class, pzbutter.horde.HordePerfPatches.class};
-        java.util.Map<String, String> hordeSeen = new java.util.HashMap<>();
-        for (Class<?> outer : horde)
-            for (Class<?> c : outer.getDeclaredClasses()) {
-                me.zed_0xff.zombie_buddy.Patch p = c.getAnnotation(me.zed_0xff.zombie_buddy.Patch.class);
-                if (p == null) continue;
-                String k = p.className() + "." + p.methodName();
-                check(hordeSeen.put(k, outer.getSimpleName() + "." + c.getSimpleName()) == null, "two horde holders claim " + k);
-            }
-        for (Class<?> outer : ModCompat.OUTERS)
-            for (Class<?> c : outer.getDeclaredClasses()) {
-                me.zed_0xff.zombie_buddy.Patch p = c.getAnnotation(me.zed_0xff.zombie_buddy.Patch.class);
-                if (p == null) continue;
-                String k = p.className() + "." + p.methodName();
-                String h = hordeSeen.get(k);
-                check(h == null, "horde holder " + h + " and " + outer.getSimpleName() + "." + c.getSimpleName()
-                    + " both claim " + k + ": one hook must own it");
-            }
     }
 
     static void targetModes() {
@@ -507,7 +485,6 @@ public final class ArchTest {
         armRejectsNonKey();
         deliveryWrongThreadIsNoop();
         targetModes();
-        hordeNoDuplicateTargets();
         keysOfReadsOwnOrOuter();
         outersCoverEveryPatchFile();
         patchTableOverlaps();

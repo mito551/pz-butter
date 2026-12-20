@@ -8,6 +8,8 @@ import me.zed_0xff.zombie_buddy.Patch;
  * holder is one call into a shim that catches its own Throwable and answers its key first (pzbutter's On/Uses annotations are
  * package-private, so the gate lives in the shim; SpriteRenderer's ret hooks are pz-butter's GpuTimer already).
  */
+@pzbutter.Uses({"horde"})
+@pzbutter.On(pzbutter.Threads.Kind.ANY)
 public final class HordeCorePatches {
     private HordeCorePatches() {}
 
@@ -15,8 +17,7 @@ public final class HordeCorePatches {
     public static class Reuse {
         @Patch.OnEnter
         public static void enter(@Patch.This Object self) {
-            if (!pzbutter.Settings.hordeArmed("horde")) return;
-            try { HordeCore.reuse(self); } catch (Throwable t) { HordeCore.guard.fail(t); }
+            try { if (!pzbutter.Settings.hordeArmed("horde")) return; HordeCore.reuse(self); } catch (Throwable t) { HordeCore.guard.fail(t); }
         }
     }
 

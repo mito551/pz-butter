@@ -11,7 +11,7 @@ import java.util.List;
 public final class HordeCore {
     private HordeCore() {}
 
-    static final pzbutter.Guard guard = new pzbutter.Guard("horde");
+    public static final pzbutter.Guard guard = new pzbutter.Guard("horde");
 
     /** The frame count the scheduler's own startFrame ticks; sched and render read it for lastFrame and due. */
     public static int frame;

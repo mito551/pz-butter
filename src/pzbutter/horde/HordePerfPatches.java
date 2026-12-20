@@ -10,6 +10,8 @@ import zombie.iso.IsoWorld;
  * Event.trigger replacement in LuaPatches' Trigger holder). A false answer runs the game's own body; every shim catches into
  * Events.guard.
  */
+@pzbutter.Uses({"hordePerf", "hordeMask"})
+@pzbutter.On(pzbutter.Threads.Kind.ANY)
 public final class HordePerfPatches {
     private HordePerfPatches() {}
 
@@ -23,7 +25,7 @@ public final class HordePerfPatches {
     @Patch(className = "zombie.core.Core", methodName = "StartFrameUI")
     public static class StartFrameUI {
         @Patch.OnExit
-        public static void exit(@Patch.Return(readOnly = false) boolean ret, @Patch.Argument(0) Object c) {
+        public static void exit(@Patch.Return(readOnly = false) boolean ret, @Patch.This Object c) {
             if (!Sched.perfOn) return;
             try { if (Ui.begin(ret, (Core) c)) ret = true; } catch (Throwable t) { Events.guard.fail(t); }
         }
@@ -47,13 +49,12 @@ public final class HordePerfPatches {
     @Patch(className = "zombie.iso.weather.fx.WeatherFxMask", methodName = "drawFxMask")
     public static class MaskDraw {
         @Patch.OnEnter(skipOn = true)
-        public static boolean enter(@Patch.This Object self, @Patch.Argument(0) int p) {
-            if (!Sched.perfOn || !pzbutter.Settings.flag("hordeMask")) return false;
-            try { return Mask.draw(p).booleanValue(); } catch (Throwable t) { Events.guard.fail(t); return false; }
+        public static boolean enter(@Patch.Argument(0) int p) {
+            try { return Sched.perfOn && pzbutter.Settings.flag("hordeMask") && Mask.draw(p).booleanValue(); } catch (Throwable t) { Events.guard.fail(t); return false; }
         }
 
         @Patch.OnExit
-        public static void exit(@Patch.This Object self, @Patch.Argument(0) int p) {
+        public static void exit(@Patch.Argument(0) int p) {
             if (!Sched.perfOn) return;
             try { Mask.drawn(p); } catch (Throwable t) { Events.guard.fail(t); }
         }

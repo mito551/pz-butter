@@ -20,7 +20,7 @@ import zombie.core.logger.ExceptionLogger;
 public final class Events {
     private Events() {}
 
-    static final Guard guard = new Guard("hordePerf");
+    public static final Guard guard = new Guard("hordePerf");
 
     static final class Slot { LuaClosure[] c = new LuaClosure[0]; Filter[] f = new Filter[0]; }
 

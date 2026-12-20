@@ -11,12 +11,12 @@ import java.lang.annotation.Target;
  * with {@code check}, the method first returns {@code orElse} while the guard is off. Same bytecode shape as the
  * hand-written {@code if (!g.on) return x; try { ... } catch (Throwable t) { g.fail(t); return x; }}.
  *
- * value: the Guard field, "field" (this class) or "Class.field" / "Outer.Inner.field" (package pzbutter).
+ * value: the Guard field, "field" (this class) or "Class.field" / "Outer.Inner.field" (this class's package first, then pzbutter).
  * orElse: "" (void, or false / 0 / null by return type), a literal (true, false, null, an int), or a static field of this class.
  */
 @Retention(RetentionPolicy.CLASS)
 @Target(ElementType.METHOD)
-@interface Guarded {
+public @interface Guarded {
     String value();
 
     String orElse() default "";

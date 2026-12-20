@@ -13,6 +13,8 @@ import zombie.iso.IsoWorld;
  * getECSComponent call-site swap inside separate() is a FastTransform rewrite). When a hook has no answer it returns false and
  * the game's own body runs unchanged; every shim catches its own Throwable into Sched.guard.
  */
+@pzbutter.Uses({"horde", "hordeSched"})
+@pzbutter.On(pzbutter.Threads.Kind.ANY)
 public final class HordeSchedPatches {
     private HordeSchedPatches() {}
 
@@ -95,14 +97,14 @@ public final class HordeSchedPatches {
     @Patch(className = "zombie.characters.IsoGameCharacter", methodName = "getStateMachineComponent")
     public static class Sm {
         @Patch.OnEnter(skipOn = true)
-        public static boolean enter(@Patch.This Object self, @Patch.Local("r") Object r) {
+        public static boolean enter(@Patch.This Object self, @Patch.Local("r") zombie.characters.component.StateMachineComponent r) {
             if (!Fast.on()) return false;
             try { r = Fast.sm((IsoGameCharacter) self); return r != null; }
             catch (Throwable t) { Sched.guard.fail(t); return false; }
         }
 
         @Patch.OnExit
-        public static void exit(@Patch.Return(readOnly = false) Object ret, @Patch.Local("r") Object r) {
+        public static void exit(@Patch.Return(readOnly = false) zombie.characters.component.StateMachineComponent ret, @Patch.Local("r") zombie.characters.component.StateMachineComponent r) {
             if (r != null) ret = r;
         }
     }
@@ -126,14 +128,14 @@ public final class HordeSchedPatches {
     @Patch(className = "zombie.characters.IsoZombie", methodName = "getOwner")
     public static class Owner {
         @Patch.OnEnter(skipOn = true)
-        public static boolean enter(@Patch.This Object self, @Patch.Local("r") Object r) {
+        public static boolean enter(@Patch.This Object self, @Patch.Local("r") zombie.core.raknet.UdpConnection r) {
             if (!Fast.on()) return false;
             try { r = Fast.owner((IsoZombie) self); return r != null; }
             catch (Throwable t) { Sched.guard.fail(t); return false; }
         }
 
         @Patch.OnExit
-        public static void exit(@Patch.Return(readOnly = false) Object ret, @Patch.Local("r") Object r) {
+        public static void exit(@Patch.Return(readOnly = false) zombie.core.raknet.UdpConnection ret, @Patch.Local("r") zombie.core.raknet.UdpConnection r) {
             if (r != null) ret = r;
         }
     }
@@ -141,14 +143,14 @@ public final class HordeSchedPatches {
     @Patch(className = "zombie.characters.IsoZombie", methodName = "getNetworkCharacterAI", strictMatch = true)
     public static class Ai {
         @Patch.OnEnter(skipOn = true)
-        public static boolean enter(@Patch.This Object self, @Patch.Local("r") Object r) {
+        public static boolean enter(@Patch.This Object self, @Patch.Local("r") zombie.characters.NetworkZombieAI r) {
             if (!Fast.on()) return false;
             try { r = Fast.ai((IsoZombie) self); return r != null; }
             catch (Throwable t) { Sched.guard.fail(t); return false; }
         }
 
         @Patch.OnExit
-        public static void exit(@Patch.Return(readOnly = false) Object ret, @Patch.Local("r") Object r) {
+        public static void exit(@Patch.Return(readOnly = false) zombie.characters.NetworkZombieAI ret, @Patch.Local("r") zombie.characters.NetworkZombieAI r) {
             if (r != null) ret = r;
         }
     }

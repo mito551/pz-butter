@@ -32,7 +32,7 @@ import zombie.iso.objects.ShadowParams;
 public final class Crowd {
     private Crowd() {}
 
-    static final pzbutter.Guard guard = new pzbutter.Guard("hordeRender");
+    public static final pzbutter.Guard guard = new pzbutter.Guard("hordeRender");
 
     public static volatile int budget = 20, maxPages = 12;
     static final float TILE_MS = 1.4f;

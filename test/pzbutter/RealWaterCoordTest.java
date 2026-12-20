@@ -222,9 +222,10 @@ final class RealWaterCoordTest {
         assert lines.isEmpty() : "off emits nothing";
 
         // 2. pzbutter.horde @Patch overlap detection
-        assert !ModCompat.hordeOurs().isEmpty() : "horde holders discovered";
+        assert ModCompat.ours().stream().anyMatch(t -> t.where().startsWith("HordeRenderPatches.")) : "horde holders are among ours";
         List<ModCompat.Target> hordeHit = List.of(new ModCompat.Target("zombie.iso.fboRenderChunk.FBORenderShadows", "addShadow", false, "RealWater.jar"));
-        ModCompat.reportHorde("report", ModCompat.hordeOurs(), hordeHit, lines::add);
+        lines.clear();
+        ModCompat.apply("report", ModCompat.ours(), hordeHit, lines::add);
         assert lines.size() == 1 && lines.get(0).contains("HordeRenderPatches.AddShadow") : lines;
 
         // 3. Jar-wide glPopAttrib scan (including non-@Patch helper classes)

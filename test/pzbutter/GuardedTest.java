@@ -46,6 +46,7 @@ final class GuardedTest {
         assert g.on;                                         // 4 failures so far
         plain(true);
         assert !g.on : "the 5th failure switches the guard off";
+        pzbutter.horde.PkgGuardTest.run();
         System.out.println("[GuardedTest] ok");
     }
 }

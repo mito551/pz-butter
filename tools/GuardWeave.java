@@ -40,7 +40,7 @@ public final class GuardWeave {
 
     public static void main(String[] a) throws Exception {
         List<URL> urls = new ArrayList<>();
-        for (String p : a[0].split(":")) if (!p.isBlank()) urls.add(Path.of(p).toUri().toURL());
+        for (String p : a[0].split(java.io.File.pathSeparator)) if (!p.isBlank()) urls.add(Path.of(p).toUri().toURL());
         for (int i = 1; i < a.length; i++) urls.add(Path.of(a[i]).toUri().toURL());
         ClassLoader cl = new URLClassLoader(urls.toArray(URL[]::new), GuardWeave.class.getClassLoader());
         ClassFile cf = ClassFile.of(ClassFile.ClassHierarchyResolverOption.of(
@@ -61,7 +61,7 @@ public final class GuardWeave {
                         Spec sp = spec(mm);
                         try {
                             if (mm.code().isEmpty()) throw new IllegalStateException("abstract or native: nothing to weave");
-                            Target t = target(cm, sp.guard());
+                            Target t = target(cm, sp.guard(), cl);
                             checkField(cf, cl, cm, t.owner(), t.field(), GUARD, "guard");
                             checkOrElse(cm, mm.methodTypeSymbol().returnType(), sp.orElse());
                             cb.withMethod(mm.methodName(), mm.methodType(), mm.flags().flagsMask(), mb -> {
@@ -82,6 +82,10 @@ public final class GuardWeave {
                         }
                     } else cb.with(ce);
                 });
+                if (err[0] == null) {
+                    var verify = cf.verify(out);   // a woven class must still verify (the weave must never make the game fail to load it)
+                    if (!verify.isEmpty()) err[0] = cm.thisClass().asInternalName() + ": woven class does not verify: " + verify.get(0).getMessage();
+                }
                 if (err[0] != null) { System.err.println("GuardWeave: " + err[0]); bad++; continue; }
                 Files.write(f, out);
                 woven += n[0];
@@ -144,11 +148,18 @@ public final class GuardWeave {
         throw new IllegalStateException("orElse " + v + ": no such field in " + cm.thisClass().asInternalName());
     }
 
-    /** "guard" (this class) or "A.guard" / "A.B.guard" (pzbutter.A, pzbutter.A$B). */
-    static Target target(ClassModel cm, String g) {
+    /**
+     * "guard" (this class) or "A.guard" / "A.B.guard": the class is looked up in this class's own package first (pzbutter.horde code
+     * names its own Guards), then in pzbutter (pzbutter.A, pzbutter.A$B).
+     */
+    static Target target(ClassModel cm, String g, ClassLoader cl) {
         int dot = g.lastIndexOf('.');
         if (dot < 0) return new Target(cm.thisClass().asSymbol(), g);
-        return new Target(ClassDesc.of("pzbutter." + g.substring(0, dot).replace('.', '$')), g.substring(dot + 1));
+        String cls = g.substring(0, dot).replace('.', '$');
+        String pkg = cm.thisClass().asSymbol().packageName();
+        if (!pkg.isEmpty() && !pkg.equals("pzbutter") && cl.getResource((pkg + "." + cls).replace('.', '/') + ".class") != null)
+            return new Target(ClassDesc.of(pkg + "." + cls), g.substring(dot + 1));
+        return new Target(ClassDesc.of("pzbutter." + cls), g.substring(dot + 1));
     }
 
     static void weave(CodeBuilder c, CodeModel code, ClassModel cm, MethodModel mm, Target t, Spec sp) {
