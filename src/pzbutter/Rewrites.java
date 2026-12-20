@@ -67,6 +67,7 @@ final class Rewrites {
         ALL.add(new R("serverDisconnectLeakFix", ServerLeakFixes.WORKER, false, ServerLeakFixes::stripFreeBuffersClear));
         ALL.add(new R("regionWorkerFast", RegionWorkerFast.CLS, false, RegionWorkerFast::rewrite));
         for (String c : ScriptTokenHeader.CLASSES) ALL.add(new R("scriptHeaderFast", c, false, (b, l) -> ScriptTokenHeader.rewrite(b, l, c)));
+        ALL.add(new R("basementsFast", BasementsFast.CLS, false, BasementsFast::rewrite));
         ALL.add(new R("natureFindFast", NatureFind.CLS, false, NatureFind::rewrite));
         ALL.add(new R("cutawayNoRegex", RegexSwap.CLS, false, RegexSwap::rewrite));
         ALL.add(new R("regionJobLeakFix", RegionLeakFixes.CLS, false, RegionLeakFixes::rewrite));

@@ -39,8 +39,8 @@ public final class RegionWorkerFast {
         return t.isAlive();
     }
 
-    private static boolean isIn(CodeElement e) { return init(e, "java/io/DataInputStream", "(Ljava/io/InputStream;)V"); }
-    private static boolean isOut(CodeElement e) { return init(e, "java/io/DataOutputStream", "(Ljava/io/OutputStream;)V"); }
+    static boolean isIn(CodeElement e) { return init(e, "java/io/DataInputStream", "(Ljava/io/InputStream;)V"); }
+    static boolean isOut(CodeElement e) { return init(e, "java/io/DataOutputStream", "(Ljava/io/OutputStream;)V"); }
     private static boolean init(CodeElement e, String owner, String desc) {
         return e instanceof InvokeInstruction i && i.opcode() == Opcode.INVOKESPECIAL && i.owner().asInternalName().equals(owner)
             && i.name().equalsString("<init>") && i.type().equalsString(desc);

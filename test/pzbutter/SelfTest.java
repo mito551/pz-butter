@@ -269,6 +269,7 @@ public final class SelfTest {
         NatureFindTest.run();
         ScriptTokenHeaderTest.run();
         MetaGridBoundsTest.run();
+        BasementsFastTest.run();
         RegionWorkerFastTest.run();
         GpuPstateTest.run();
         SideTest.run();
