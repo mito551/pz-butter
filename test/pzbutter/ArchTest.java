@@ -215,7 +215,7 @@ public final class ArchTest {
         check(Settings.STOCK_ON.equals(java.util.Set.of("driveTreeCutaway", "glassTilesPerFrame", "translucentLightsPerFrame")), "STOCK_ON");
         check(Keys.keysOn(Keys.Where.SERVER).equals(java.util.Set.of("serverTickLog", "serverLuaSample", "containerSendGuard", "processItemsMerge",
             "serverPrewarm", "serverClassPrewarm", "vehicleZoneKey", "serverCellSpread", "serverNioPool", "serverUdpBuffers",
-            "serverPathfinding", "serverSqliteAsyncSave")), "Side SERVER");
+            "serverPathfinding", "serverSqliteAsyncSave", "serverDisconnectLeakFix")), "Side SERVER");
         java.util.Set<String> bothExpected = new java.util.HashSet<>();   // Plan 39: every unit switch except luaBudget answers on both sides
         for (Unit u : Unit.values()) if (u != Unit.LUABUDGET) bothExpected.add(u.key());
         bothExpected.addAll(java.util.Set.of("enabled", "frameLog", "modCompat", "loaderCpuFixes", "scriptParserFast",

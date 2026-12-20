@@ -778,6 +778,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | Id | Kind | Default | Where | What it does |
 |---|---|---|---|---|
 | `server` | tradeoff | `true` | line | unit switch for Server & network. false: every part of this unit acts as in the unmodded game. |
+| `serverDisconnectLeakFix` | speedup | always on | fixed | serverDisconnectLeakFix (server): a player who disconnects is removed from the zombie ownership, request and send tables, the animal extra-update table and the trading data, and finished trades are dropped; stock keeps them, and everything they point to, until the server stops. |
 | `clientLuaUnlisted` | speedup | always on | fixed | on a multiplayer server whose mod list does not include PZ Butter, the game would leave out all of PZ Butter's Lua (options page, mod patches); this loads its folder for the client anyway, after the mods it patches. |
 | `containerSendGuard` | speedup | always on | fixed | skip sendAddItemToContainer calls that have no character, parent object or world item to send to (stock returns without sending). |
 | `processItemsMerge` | speedup | `false` | its unit | batch adds to a cell's process items in one pass; only batches of 128 or more, never on a multiplayer client. |

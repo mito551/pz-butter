@@ -203,7 +203,8 @@ row("JvmJson", JvmJson::init),
         row("ZeroAllocArena", ZeroAllocArena::init),
         row("BindlessMdi", BindlessMdi::init),
         row("NativeLeakFixes", NativeLeakFixes::init),
-        row("WorldExitCleanup", WorldExitCleanup::init));
+        row("WorldExitCleanup", WorldExitCleanup::init),
+        row("ServerLeakFixes", ServerLeakFixes::init));
 
     /** Runs one init; on a Throwable logs one line and switches off every guard this call turned on. */
     static boolean run(String name, Runnable init) {

@@ -261,6 +261,7 @@ public final class SelfTest {
         NativeLeakTest.run();
         RegionLeakTest.run();
         WorldExitCleanupTest.run();
+        ServerLeakTest.run();
         GpuPstateTest.run();
         SideTest.run();
         ServerTest.run();
