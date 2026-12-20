@@ -6,25 +6,21 @@ import java.nio.file.Path;
 import java.security.ProtectionDomain;
 import java.util.List;
 import java.util.Set;
-import java.util.function.BiFunction;
 import java.util.function.Predicate;
 
 /**
- * modCallSites (Plan 38c M4, off): PZ Butter's call-site rewrites that are valid in any caller, applied inside installed Java
- * mods' classes as they load. R0 (2026-12-03): of the 194 rewrite functions in Rewrites.ALL only EcsFast.rewrite
- * (ecsLookupFast: a component lookup with a class literal becomes one cached call) swaps a call wherever it occurs; the others
+ * The mod-jar half of ecsLookupFast (was the key modCallSites, merged 2026-12-20): the component-lookup rewrite is also applied inside
+ * installed Java mods' classes as they load. R0 (2026-12-03): of the 194 rewrite functions in Rewrites.ALL only EcsFast.rewrite
+ * (a component lookup with a class literal becomes one cached call) swaps a call wherever it occurs; the others
  * change a game method's own body or are patches on the game method, which a mod calling that method already gets.
- * <p>Each swap runs only while its own key is on; only classes from a jar ZombieBuddy put on the class path (never ours);
- * a result that does not verify leaves the class stock with one line. One line per mod jar the first time it changes.
+ * <p>Runs only while ecsLookupFast is on (a test can switch just this pass off with -Dpzbutter.noModCallSites=true); only classes
+ * from a jar ZombieBuddy put on the class path (never ours); a result that does not verify leaves the class stock with one line.
+ * One line per mod jar the first time it changes.
  */
 final class ModCallSites {
     private ModCallSites() {}
 
-    static final Guard guard = new Guard("modCallSites");
-
-    record Swap(String key, BiFunction<byte[], ClassLoader, byte[]> fn) {}
-
-    static final List<Swap> SWAPS = List.of(new Swap("ecsLookupFast", EcsFast::rewrite));
+    static final Guard guard = new Guard("ecsLookupFast");
 
     /** Is this jar a mod jar ZombieBuddy loaded (and not PZ Butter's own)? A seam: the test swaps it. */
     static volatile Predicate<Path> modJar = ModCallSites::realModJar;
@@ -33,6 +29,7 @@ final class ModCallSites {
 
     static void init() {
         guard.arm();
+        if (Boolean.getBoolean("pzbutter.noModCallSites")) guard.on = false;   // a test switch for this pass alone; the key covers the game's classes too
         if (!guard.on) return;
         Instrumentation inst = ZbAccess.instrumentation();
         if (inst == null) { Log.say("modCallSites: no Instrumentation, off"); guard.on = false; return; }
@@ -48,18 +45,12 @@ final class ModCallSites {
     static byte[] transform(ClassLoader l, String name, ProtectionDomain pd, byte[] bytes) {
         Path jar = name == null ? null : jarOf(pd);
         if (jar == null || !modJar.test(jar)) return null;
-        byte[] cur = bytes;
-        for (Swap s : SWAPS) {
-            if (!Settings.flag(s.key())) continue;
-            byte[] out = s.fn().apply(cur, l);
-            if (out == null) continue;
-            String bad = FastTransform.verifyError(out, l);
-            if (bad != null) { Log.say("modCallSites: " + name + " left stock (" + s.key() + " does not verify: " + bad + ")"); return null; }
-            cur = out;
-        }
-        if (cur == bytes) return null;
+        byte[] out = EcsFast.rewrite(bytes, l);
+        if (out == null) return null;
+        String bad = FastTransform.verifyError(out, l);
+        if (bad != null) { Log.say("modCallSites: " + name + " left stock (ecsLookupFast does not verify: " + bad + ")"); return null; }
         if (announced.add(jar.getFileName().toString())) Log.say("modCallSites: rewriting call sites in " + jar.getFileName() + " (first: " + name + ")");
-        return cur;
+        return out;
     }
 
     /** The jar a class comes from, or null (no code source, not a file). */

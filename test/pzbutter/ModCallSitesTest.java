@@ -9,7 +9,7 @@ import java.nio.file.Path;
 import java.security.CodeSource;
 import java.security.ProtectionDomain;
 
-/** Plan 38c M4: a mod's own component lookup gets the same rewrite as the game's, only from a mod jar and only with both keys on. */
+/** Plan 38c M4: a mod's own component lookup gets the same rewrite as the game's, only from a mod jar and only with ecsLookupFast on. */
 final class ModCallSitesTest {
     private ModCallSitesTest() {}
 
@@ -34,7 +34,7 @@ final class ModCallSitesTest {
             ClassLoader l = ModCallSitesTest.class.getClassLoader();
             byte[] in = modClass();
             ModCallSites.modJar = p -> p.getFileName().toString().equals("some-mod.jar");
-            Settings.load(SelfTest.write("enabled=true\noverrides=+modCallSites +ecsLookupFast\n"));
+            Settings.load(SelfTest.write("enabled=true\noverrides=+ecsLookupFast\n"));
             ModCallSites.guard.arm();
             byte[] out = ModCallSites.transform(l, "t/ModUser", pd, in);
             assert out != null && hasIndy(out) && !hasIndy(in) : "the mod's lookup becomes the cached call";
@@ -42,12 +42,9 @@ final class ModCallSitesTest {
             ModCallSites.modJar = p -> false;
             assert ModCallSites.transform(l, "t/ModUser", pd, in) == null : "not a mod jar: untouched";
             ModCallSites.modJar = p -> true;
-            Settings.load(SelfTest.write("enabled=true\noverrides=+modCallSites\n"));
+            Settings.load(SelfTest.write("enabled=true\noverrides=-ecsLookupFast\n"));
             ModCallSites.guard.arm();
-            assert ModCallSites.transform(l, "t/ModUser", pd, in) == null : "ecsLookupFast off: its swap does not run";
-            Settings.load(SelfTest.write("enabled=true\noverrides=+ecsLookupFast\n"));
-            ModCallSites.guard.arm();
-            assert ModCallSites.transform(l, "t/ModUser", pd, in) == null : "modCallSites off: nothing runs";
+            assert ModCallSites.transform(l, "t/ModUser", pd, in) == null : "ecsLookupFast off: the pass does not run";
             assert ModCallSites.transform(l, "t/ModUser", null, in) == null;
         } finally {
             ModCallSites.modJar = seam;
