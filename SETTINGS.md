@@ -252,6 +252,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `power` | tradeoff | `true` | line | unit switch for CPU & GPU power. false: every part of this unit acts as in the unmodded game. |
 | `memory` | tradeoff | `true` | line | unit switch for Memory & GC. false: every part of this unit acts as in the unmodded game. |
 | `nativeShaderLeakFix` | speedup | always on | fixed | a model shader property block keeps the buffer the allocator returns when it grows (the stock code drops it and uses freed memory), allocates instead of resizing nothing, and frees its native buffer when collected; a plain shader buffer frees its native memory on release. Fixes a native leak and a possible crash; nothing changes in play. |
+| `worldExitCleanupFix` | speedup | always on | fixed | leaving a world empties the static lists and maps the game fills while playing (floor and shadow squares, bodies, fishing and trading state, zones, vehicle cache) so their contents can be freed; a second world starts from the same empty state a fresh launch has. |
 | `luaGcNoop` | speedup | `false` | its unit | a mod's collectgarbage no longer forces a full collection. Off by default. |
 | `lightingSyncPark` | speedup | `false` | its unit | the lighting thread parks to its next update instead of yield-spinning. Off by default. |
 | `corePlacement` | speedup | `false` | its unit | latency threads on performance cores on hybrid CPUs. Off by default. |

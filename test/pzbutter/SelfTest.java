@@ -260,6 +260,7 @@ public final class SelfTest {
         SmallPartsTest.run();
         NativeLeakTest.run();
         RegionLeakTest.run();
+        WorldExitCleanupTest.run();
         GpuPstateTest.run();
         SideTest.run();
         ServerTest.run();

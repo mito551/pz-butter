@@ -537,13 +537,13 @@ public final class DeliveryPatches {
     }
 
     @Patch(className = "zombie.gameStates.IngameState", methodName = "exit")
-    @Uses({"present", "qualityGovernor", "slackWork", "memory", "launch", "horde"})
+    @Uses({"present", "qualityGovernor", "slackWork", "memory", "launch", "horde", "worldExitCleanupFix"})
     public static class WorldExit {
         @Patch.OnEnter
         public static void enter() { onWorldExit(); }
 
         @Patch.OnExit
-        public static void exit(@Patch.This Object self) { pzbutter.horde.HordeCorePatches.worldExit(self); }
+        public static void exit(@Patch.This Object self) { pzbutter.horde.HordeCorePatches.worldExit(self); WorldExitCleanup.onWorldExit(); }
     }
 
     @Patch(className = "zombie.core.Core", methodName = "addFakeOptionsForWriting")
