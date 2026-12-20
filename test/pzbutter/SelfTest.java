@@ -263,6 +263,7 @@ public final class SelfTest {
         WorldExitCleanupTest.run();
         ServerLeakTest.run();
         FboPoolTrimTest.run();
+        RenderPoolFixesTest.run();
         GpuPstateTest.run();
         SideTest.run();
         ServerTest.run();

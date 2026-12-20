@@ -188,3 +188,4 @@ NativeLeakFixes
 WorldExitCleanup
 ServerLeakFixes
 FboPoolTrim
+RenderPoolFixes
