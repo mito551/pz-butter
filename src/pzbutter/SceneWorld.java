@@ -31,6 +31,21 @@ public interface SceneWorld {
     default void teleport(int x, int y, int z) {}
     default int wound(int n) { return 0; }
 
+    // ---- Lua, player, clock, camera (the seam the driver used to bypass) ----
+    /** Calls the global Lua function; a missing one is logged, a Lua failure is logged. */
+    default void callLua(String fn, Object... args) {}
+    /** Makes the local player invincible and god-mode; the cheat set to remember when god mode did not take, else null. */
+    default Object protectPlayer() { return null; }
+    /** Sets the game speed to 1 when the game is paused. */
+    default void unpause(String when) {}
+    /** The camera's {min, max} zoom, or null when there is no camera. */
+    default float[] zoomRange() { return null; }
+    default void setZoom(int playerIndex, float zoom) {}
+    /** For the "nothing moves" logs: game speed, world hours and the player's footing. */
+    default String clockSummary() { return ""; }
+    /** True in a client or a server: the dev scenes never run in a shared world. */
+    default boolean isMultiplayer() { return false; }
+
     /** Production adapter backed by the live PZ game world. */
     SceneWorld LIVE = new SceneWorld() {
         @Override public void quit() { zombie.core.Core.getInstance().quitToDesktop(); }
@@ -109,6 +124,70 @@ public interface SceneWorld {
             }
             return done;
         }
+
+
+        @Override public void callLua(String function, Object... args) {
+            Object f = zombie.Lua.LuaManager.env.rawget(function);
+            if (f == null) { Log.say(function + " is not defined"); return; }
+            Object[] r = zombie.Lua.LuaManager.caller.pcall(zombie.Lua.LuaManager.thread, f, args);
+            if (r.length > 0 && Boolean.FALSE.equals(r[0])) Log.say(function + " failed: " + (r.length > 1 ? r[1] : "?"));
+        }
+
+        @Override public Object protectPlayer() {
+            zombie.characters.IsoPlayer p = zombie.characters.IsoPlayer.getInstance();
+            if (p == null) return null;
+            try {
+                p.setInvincible(true);
+                if (!p.isInvincible()) {
+                    java.lang.reflect.Field f = zombie.characters.IsoGameCharacter.class.getDeclaredField("invincible");
+                    f.setAccessible(true);
+                    f.setBoolean(p, true);
+                }
+                try { GameCompat.godMode(p, true); } catch (Throwable t) { Log.say("devScene: god mode " + t); }
+                if (!p.isGodMod()) {
+                    java.lang.reflect.Field cf = zombie.characters.PlayerCheats.class.getDeclaredField("cheats");
+                    cf.setAccessible(true);
+                    @SuppressWarnings("unchecked") java.util.EnumSet<zombie.characters.CheatType> set = (java.util.EnumSet<zombie.characters.CheatType>) cf.get(p.getCheats());
+                    set.add(zombie.characters.CheatType.GOD_MODE);
+                }
+            } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
+            Log.say("devScene: player invincible " + p.isInvincible() + ", god mode " + p.isGodMod());
+            return p.isGodMod() ? null : p.getCheats();
+        }
+
+        @Override public void unpause(String when) {
+            zombie.ui.SpeedControls sc = zombie.ui.UIManager.getSpeedControls();
+            if (sc == null || sc.getCurrentGameSpeed() != 0) return;
+            sc.SetCurrentGameSpeed(1);
+            Log.say("devScene: game was paused at " + when + "; speed set to 1");
+        }
+
+        @Override public float[] zoomRange() {
+            var fbo = zombie.core.Core.getInstance().offscreenBuffer;
+            return fbo == null ? null : new float[] {fbo.getMinZoom(), fbo.getMaxZoom()};
+        }
+
+        @Override public void setZoom(int playerIndex, float zoom) { zombie.core.Core.getInstance().offscreenBuffer.setZoomAndTargetZoom(playerIndex, zoom); }
+
+        @Override public String clockSummary() {
+            try {
+                zombie.ui.SpeedControls sc = zombie.ui.UIManager.getSpeedControls();
+                return ", gameSpeed " + (sc == null ? "?" : sc.getCurrentGameSpeed()) + ", worldHours " + zombie.GameTime.getInstance().getWorldAgeHours() + player();
+            } catch (Throwable t) { return ", clock: " + t; }
+        }
+
+        /** The player's footing for the same logs: z, state, falling, and whether its square has a solid floor. */
+        private String player() {
+            try {
+                zombie.characters.IsoPlayer p = zombie.characters.IsoPlayer.getInstance();
+                if (p == null) return ", player null";
+                zombie.iso.IsoGridSquare q = p.getCurrentSquare();
+                return ", player z " + p.getZ() + " state " + (p.getCurrentState() == null ? null : p.getCurrentState().getClass().getSimpleName()) + " falling " + p.isFalling()
+                    + " fallTime " + p.getFallTime() + ", square " + (q == null ? "null" : "solidFloor " + q.isSolidFloor() + " floor " + (q.getFloor() != null));
+            } catch (Throwable t) { return ", player: " + t; }
+        }
+
+        @Override public boolean isMultiplayer() { return zombie.network.GameClient.client || zombie.network.GameServer.server; }
 
         @Override public void setHour(int hour) {
             zombie.GameTime gt = zombie.GameTime.getInstance();

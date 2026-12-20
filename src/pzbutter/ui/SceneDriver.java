@@ -27,38 +27,33 @@ public final class SceneDriver {
     public static volatile SceneWorld world = SceneWorld.LIVE;
 
     public static volatile Action action;
-    public static volatile boolean devSceneQuit;
-    public static volatile int populationSpawnCount;
-    /** The scene player's cheat set: PlayerCheats.isSet answers true for GOD_MODE on this object only (DevPatches.GodModeSet). */
-    public static volatile Object godCheats;
 
-    private static volatile Phase phase = Phase.IDLE;
-    private static volatile boolean worldReady;
-    private static volatile boolean sceneSet;
-    private static volatile boolean populationSpawned;
-    private static volatile boolean weatherApplied;
-    private static volatile boolean prepared;
-    private static volatile long readyMs;
-    private static volatile long quitAtMs;
-    private static int settleSec = 20;
-    private static int sceneSec = 60;
-    private static boolean settleAuto;
-    private static boolean autoSettled;
-    private static long autoStartAtMs;
-    private static long windowStartMs;
-    private static long lastSettleCheckMs;
-    private static long stableSec;
-    private static long lastStatesStep = -1;
+    /** Every per-run mutable value; resetForTest() replaces the whole object, so a field cannot be left behind. */
+    private static final class RunState {
+        volatile Phase phase = Phase.IDLE;
+        volatile boolean worldReady, sceneSet, populationSpawned, weatherApplied, prepared, devSceneQuit;
+        volatile long readyMs, quitAtMs;
+        volatile int populationSpawnCount;
+        /** The scene player's cheat set, when god mode did not take. */
+        volatile Object godCheats;
+        int settleSec = 20, sceneSec = 60;
+        boolean settleAuto, autoSettled;
+        long autoStartAtMs, windowStartMs, lastSettleCheckMs, stableSec, lastStatesStep = -1, nextZoomMs;
+        float zoomLogged = -1;
+    }
+
+    private static volatile RunState state = new RunState();
+
 
     static void init() {
         guard.on = Settings.enabled && !"off".equalsIgnoreCase(Settings.text("devScene"));
-        sceneSet = guard.on;
-        devSceneQuit = Settings.flag("devSceneQuit");
-        settleSec = Settings.num("devSceneSettleSec");
-        sceneSec = Math.max(1, Settings.num("devSceneSec"));
-        settleAuto = "auto".equalsIgnoreCase(Settings.text("devSceneSettle"));
+        state.sceneSet = guard.on;
+        state.devSceneQuit = Settings.flag("devSceneQuit");
+        state.settleSec = Settings.num("devSceneSettleSec");
+        state.sceneSec = Math.max(1, Settings.num("devSceneSec"));
+        state.settleAuto = "auto".equalsIgnoreCase(Settings.text("devSceneSettle"));
         if (!guard.on) return;
-        Log.say("devScene: " + Settings.text("devScene") + " settle=" + settleSec + " scene=" + sceneSec);
+        Log.say("devScene: " + Settings.text("devScene") + " settle=" + state.settleSec + " scene=" + state.sceneSec);
         String scene = Settings.text("devScene");
         if ("walk".equalsIgnoreCase(scene)) action = new SceneWalk();
         else if ("drive".equalsIgnoreCase(scene)) action = new SceneDrive();
@@ -67,35 +62,20 @@ public final class SceneDriver {
         else if ("ui".equalsIgnoreCase(scene) || "map".equalsIgnoreCase(scene) || "horse".equalsIgnoreCase(scene) || "hop".equalsIgnoreCase(scene)) action = new SceneUi(scene.toLowerCase());
     }
 
-    public static Phase phase() { return phase; }
-    public static boolean sceneSet() { return sceneSet; }
+    public static Phase phase() { return state.phase; }
+    public static boolean sceneSet() { return state.sceneSet; }
 
     public static void resetForTest() {
         guard.on = false;
         guard.rearm();
-        phase = Phase.IDLE;
-        worldReady = false;
-        sceneSet = false;
-        populationSpawned = false;
-        weatherApplied = false;
-        prepared = false;
-        readyMs = 0;
-        quitAtMs = 0;
+        state = new RunState();
         world = SceneWorld.LIVE;
         action = null;
-        populationSpawnCount = 0;
-        settleSec = 20;
-        sceneSec = 60;
-        settleAuto = false;
-        autoSettled = false;
-        autoStartAtMs = 0;
-        windowStartMs = 0;
-        lastSettleCheckMs = 0;
-        stableSec = 0;
-        lastStatesStep = -1;
-        devSceneQuit = false;
         DevAutoBoot.resetForTest();
     }
+
+    /** The scene player's cheat set: PlayerCheats.isSet answers true for GOD_MODE on this object only (DevPatches.GodModeSet). */
+    public static Object godCheats() { return state.godCheats; }
 
     static Phase autoPhase(boolean settled, long winStartMs, long nowMs, double sSec) {
         if (!settled || winStartMs == 0) return Phase.SETTLE;
@@ -113,43 +93,43 @@ public final class SceneDriver {
     public static void onWorldReady() {
         ZbAccess.audit("world");
         if (Training.overlay("devNewSave") != null
-                && !Training.allowWorld(GameCompat.saveWorld(), zombie.network.GameClient.client, zombie.network.GameServer.server)) {
+                && !Training.allowWorld(GameCompat.saveWorld(), world.isMultiplayer(), false)) {
             guard.on = false;
-            sceneSet = false;
+            state.sceneSet = false;
             DevAutoBoot.disable();
-            devSceneQuit = false;
+            state.devSceneQuit = false;
             return;
         }
         DevMarks.writeAt("world.ready", System.currentTimeMillis());
         try {
-            if (action != null && phase != Phase.IDLE && phase != Phase.DONE) {
+            if (action != null && state.phase != Phase.IDLE && state.phase != Phase.DONE) {
                 try { action.stop(); } catch (Throwable t) { guard.fail(t); }
             }
             try { VirtualKeys.releaseAll(); } catch (Throwable t) { guard.fail(t); }
-            phase = Phase.IDLE;
-            worldReady = true;
-            populationSpawned = false;
-            weatherApplied = false;
-            prepared = false;
-            readyMs = 0;
-            quitAtMs = 0;
+            state.phase = Phase.IDLE;
+            state.worldReady = true;
+            state.populationSpawned = false;
+            state.weatherApplied = false;
+            state.prepared = false;
+            state.readyMs = 0;
+            state.quitAtMs = 0;
         } catch (Throwable t) { guard.fail(t); }
     }
 
     @Guarded("guard")
     public static void onWorldExit() {
-        if (sceneSet && worldReady && phase != Phase.IDLE && phase != Phase.DONE) end("left world");
-        worldReady = false;
+        if (state.sceneSet && state.worldReady && state.phase != Phase.IDLE && state.phase != Phase.DONE) end("left world");
+        state.worldReady = false;
     }
 
     private static void prepareAction(long nowMs) {
-        prepared = true;
+        state.prepared = true;
         if (action == null) return;
         try { action.prepare(); } catch (Throwable t) { guard.fail(t); end("prepare failed", nowMs); }
     }
 
     private static void settleStart() {
-        try { protectPlayer(); } catch (Throwable t) { guard.fail(t); }
+        try { state.godCheats = world.protectPlayer(); } catch (Throwable t) { guard.fail(t); }
         try { unpause("settle start"); } catch (Throwable t) { guard.fail(t); }
         try { spawnPopulationIfNeeded(); } catch (Throwable t) { guard.fail(t); }
         try { applyWeatherOnce(); } catch (Throwable t) { guard.fail(t); }
@@ -158,63 +138,17 @@ public final class SceneDriver {
 
     private static void cycleStates(long sinceMs) {
         long step = sinceMs / 2000L;
-        if (step == lastStatesStep || !Settings.flag("devStates")) return;
-        lastStatesStep = step;
+        if (step == state.lastStatesStep || !Settings.flag("devStates")) return;
+        state.lastStatesStep = step;
         try { lua("PZButterDevStates", (double) step); } catch (Throwable t) { guard.fail(t); }
     }
 
-    private static void lua(String function, Object... args) {
-        Object f = zombie.Lua.LuaManager.env.rawget(function);
-        if (f == null) { Log.say(function + " is not defined"); return; }
-        Object[] r = zombie.Lua.LuaManager.caller.pcall(zombie.Lua.LuaManager.thread, f, args);
-        if (r.length > 0 && Boolean.FALSE.equals(r[0])) Log.say(function + " failed: " + (r.length > 1 ? r[1] : "?"));
-    }
-
-    private static void protectPlayer() throws ReflectiveOperationException {
-        zombie.characters.IsoPlayer p = zombie.characters.IsoPlayer.getInstance();
-        if (p == null) return;
-        p.setInvincible(true);
-        if (!p.isInvincible()) {
-            java.lang.reflect.Field f = zombie.characters.IsoGameCharacter.class.getDeclaredField("invincible");
-            f.setAccessible(true);
-            f.setBoolean(p, true);
-        }
-        try { GameCompat.godMode(p, true); } catch (Throwable t) { Log.say("devScene: god mode " + t); }
-        if (!p.isGodMod()) {
-            java.lang.reflect.Field cf = zombie.characters.PlayerCheats.class.getDeclaredField("cheats");
-            cf.setAccessible(true);
-            @SuppressWarnings("unchecked") java.util.EnumSet<zombie.characters.CheatType> set = (java.util.EnumSet<zombie.characters.CheatType>) cf.get(p.getCheats());
-            set.add(zombie.characters.CheatType.GOD_MODE);
-        }
-        if (!p.isGodMod()) godCheats = p.getCheats();
-        Log.say("devScene: player invincible " + p.isInvincible() + ", god mode " + p.isGodMod());
-    }
-
     /** For the "nothing moves" logs of the walk and drive scenes: is the world clock running? */
-    public static String clock() {
-        try {
-            zombie.ui.SpeedControls sc = zombie.ui.UIManager.getSpeedControls();
-            return ", gameSpeed " + (sc == null ? "?" : sc.getCurrentGameSpeed()) + ", worldHours " + zombie.GameTime.getInstance().getWorldAgeHours() + player();
-        } catch (Throwable t) { return ", clock: " + t; }
-    }
+    public static String clock() { return world.clockSummary(); }
 
-    /** The player's footing for the same logs: z, state, falling, and whether its square has a solid floor. */
-    private static String player() {
-        try {
-            zombie.characters.IsoPlayer p = zombie.characters.IsoPlayer.getInstance();
-            if (p == null) return ", player null";
-            zombie.iso.IsoGridSquare q = p.getCurrentSquare();
-            return ", player z " + p.getZ() + " state " + (p.getCurrentState() == null ? null : p.getCurrentState().getClass().getSimpleName()) + " falling " + p.isFalling()
-                + " fallTime " + p.getFallTime() + ", square " + (q == null ? "null" : "solidFloor " + q.isSolidFloor() + " floor " + (q.getFloor() != null));
-        } catch (Throwable t) { return ", player: " + t; }
-    }
+    private static void lua(String function, Object... args) { world.callLua(function, args); }
 
-    private static void unpause(String when) {
-        zombie.ui.SpeedControls sc = zombie.ui.UIManager.getSpeedControls();
-        if (sc == null || sc.getCurrentGameSpeed() != 0) return;
-        sc.SetCurrentGameSpeed(1);
-        Log.say("devScene: game was paused at " + when + "; speed set to 1");
-    }
+    private static void unpause(String when) { world.unpause(when); }
 
     // ---- Weather, wind, teleport, wounds (folded from SceneWeather) ----
 
@@ -282,8 +216,8 @@ public final class SceneDriver {
     }
 
     private static void applyWeatherOnce() {
-        if (weatherApplied) return;
-        weatherApplied = true;
+        if (state.weatherApplied) return;
+        state.weatherApplied = true;
         SceneWorld w = world;
         String kind = Settings.text("devWeather");
         int hour;
@@ -300,59 +234,59 @@ public final class SceneDriver {
     }
 
     public static void tick(long nowMs) {
-        if (!sceneSet || !worldReady || !Threads.main()) return;
+        if (!state.sceneSet || !state.worldReady || !Threads.main()) return;
         if (!guard.on) {
-            if (phase == Phase.SETTLE || phase == Phase.WINDOW) end("devScene off after failures", nowMs);
+            if (state.phase == Phase.SETTLE || state.phase == Phase.WINDOW) end("devScene off after failures", nowMs);
             fireQuitIfNeeded(nowMs);
             return;
         }
         try {
-            if (readyMs == 0) readyMs = nowMs;
-            long since = Math.max(0, nowMs - readyMs);
-            Phase next = settleAuto
-                ? autoPhase(autoSettled, windowStartMs, nowMs, sceneSec)
-                : phaseAt(since, settleSec, sceneSec);
-            if (next == phase) {
-                if (phase == Phase.SETTLE || phase == Phase.WINDOW) try { unpause(phase == Phase.SETTLE ? "settle" : "scene"); } catch (Throwable t) { guard.fail(t); }
-                if (phase == Phase.SETTLE && settleAuto && autoSettleTick(nowMs)) {
+            if (state.readyMs == 0) state.readyMs = nowMs;
+            long since = Math.max(0, nowMs - state.readyMs);
+            Phase next = state.settleAuto
+                ? autoPhase(state.autoSettled, state.windowStartMs, nowMs, state.sceneSec)
+                : phaseAt(since, state.settleSec, state.sceneSec);
+            if (next == state.phase) {
+                if (state.phase == Phase.SETTLE || state.phase == Phase.WINDOW) try { unpause(state.phase == Phase.SETTLE ? "settle" : "scene"); } catch (Throwable t) { guard.fail(t); }
+                if (state.phase == Phase.SETTLE && state.settleAuto && autoSettleTick(nowMs)) {
                     startWindow(nowMs);
                     fireQuitIfNeeded(nowMs);
                     return;
-                } else if (!settleAuto && phase == Phase.SETTLE && !prepared && since >= (long) settleSec * 500L) {
+                } else if (!state.settleAuto && state.phase == Phase.SETTLE && !state.prepared && since >= (long) state.settleSec * 500L) {
                     prepareAction(nowMs);
-                    if (phase == Phase.DONE) { fireQuitIfNeeded(nowMs); return; }
-                } else if (phase == Phase.SETTLE && prepared && action != null) {
+                    if (state.phase == Phase.DONE) { fireQuitIfNeeded(nowMs); return; }
+                } else if (state.phase == Phase.SETTLE && state.prepared && action != null) {
                     try { action.settleFrame(nowMs); } catch (Throwable t) { guard.fail(t); }
                 }
-                if (phase == Phase.WINDOW && action != null) {
+                if (state.phase == Phase.WINDOW && action != null) {
                     try { action.frame(nowMs); } catch (Throwable t) { guard.fail(t); }
                 }
-                if (phase == Phase.SETTLE || phase == Phase.WINDOW) { cycleStates(since); holdZoom(nowMs); }
-                if (phase == Phase.WINDOW) pzbutter.DevToggle.sceneTick(nowMs - windowStartMs, nowMs, world.marksFile());   // never throws
+                if (state.phase == Phase.SETTLE || state.phase == Phase.WINDOW) { cycleStates(since); holdZoom(nowMs); }
+                if (state.phase == Phase.WINDOW) pzbutter.DevToggle.sceneTick(nowMs - state.windowStartMs, nowMs, world.marksFile());   // never throws
                 fireQuitIfNeeded(nowMs);
                 return;
             }
-            if (phase == Phase.DONE) {
+            if (state.phase == Phase.DONE) {
                 fireQuitIfNeeded(nowMs);
                 return;
             }
-            if (phase == Phase.IDLE && next == Phase.SETTLE) {
-                phase = Phase.SETTLE;
+            if (state.phase == Phase.IDLE && next == Phase.SETTLE) {
+                state.phase = Phase.SETTLE;
                 settleStart();
                 fireQuitIfNeeded(nowMs);
                 return;
             }
             if (next == Phase.WINDOW) {
-                if (phase == Phase.IDLE) {
+                if (state.phase == Phase.IDLE) {
                     settleStart();
-                    if (phase == Phase.DONE) { fireQuitIfNeeded(nowMs); return; }
+                    if (state.phase == Phase.DONE) { fireQuitIfNeeded(nowMs); return; }
                 }
                 startWindow(nowMs);
                 fireQuitIfNeeded(nowMs);
                 return;
             }
             if (next == Phase.DONE) {
-                phase = Phase.DONE;
+                state.phase = Phase.DONE;
                 pzbutter.DevToggle.sceneEnd();   // never throws: every toggled key back on before the end reports
                 if (action != null) try { action.stop(); } catch (Throwable t) { guard.fail(t); }
                 try { VirtualKeys.releaseAll(); } catch (Throwable t) { guard.fail(t); }
@@ -371,13 +305,10 @@ public final class SceneDriver {
                 fireQuitIfNeeded(nowMs);
                 return;
             }
-            phase = next;
+            state.phase = next;
             fireQuitIfNeeded(nowMs);
         } catch (Throwable t) { guard.fail(t); }
     }
-
-    private static long nextZoomMs;
-    private static float zoomLogged = -1;
 
     /**
      * devZoom (C-371): "max" or a zoom level; every second of the settle and the scene, local player 0's camera zoom is put back to it,
@@ -385,26 +316,27 @@ public final class SceneDriver {
      * range (getMaxZoom is the farthest out). Never throws.
      */
     private static void holdZoom(long nowMs) {
-        if (nowMs < nextZoomMs) return;
-        nextZoomMs = nowMs + 1000;
+        if (nowMs < state.nextZoomMs) return;
+        state.nextZoomMs = nowMs + 1000;
         try {
             String v = Settings.text("devZoom");
             if (v == null || v.isBlank()) return;
-            var fbo = zombie.core.Core.getInstance().offscreenBuffer;
-            float z = "max".equalsIgnoreCase(v.trim()) ? fbo.getMaxZoom() : Float.parseFloat(v.trim());
-            z = Math.max(fbo.getMinZoom(), Math.min(fbo.getMaxZoom(), z));
-            fbo.setZoomAndTargetZoom(0, z);
-            if (z != zoomLogged) { zoomLogged = z; Log.say("devZoom: camera zoom held at " + z + " (game range " + fbo.getMinZoom() + " to " + fbo.getMaxZoom() + ")"); }
-        } catch (Throwable t) { nextZoomMs = Long.MAX_VALUE; Log.say("devZoom: " + t); }
+            float[] range = world.zoomRange();
+            if (range == null) return;
+            float z = "max".equalsIgnoreCase(v.trim()) ? range[1] : Float.parseFloat(v.trim());
+            z = Math.max(range[0], Math.min(range[1], z));
+            world.setZoom(0, z);
+            if (z != state.zoomLogged) { state.zoomLogged = z; Log.say("devZoom: camera zoom held at " + z + " (game range " + range[0] + " to " + range[1] + ")"); }
+        } catch (Throwable t) { state.nextZoomMs = Long.MAX_VALUE; Log.say("devZoom: " + t); }
     }
 
     private static void startWindow(long nowMs) {
-        if (!prepared) {
+        if (!state.prepared) {
             prepareAction(nowMs);
-            if (phase == Phase.DONE) return;
+            if (state.phase == Phase.DONE) return;
         }
-        phase = Phase.WINDOW;
-        windowStartMs = nowMs;
+        state.phase = Phase.WINDOW;
+        state.windowStartMs = nowMs;
         try { unpause("scene start"); } catch (Throwable t) { guard.fail(t); }
         Path f = world.marksFile();
         DevMarks.write(f, DevMarks.line("measure.start", nowMs, null));
@@ -413,20 +345,20 @@ public final class SceneDriver {
     }
 
     private static boolean autoSettleTick(long nowMs) {
-        if (autoStartAtMs > 0) return nowMs >= autoStartAtMs;
-        if (lastSettleCheckMs == 0) lastSettleCheckMs = nowMs;
-        if (nowMs - lastSettleCheckMs < 1000) return false;
-        lastSettleCheckMs = nowMs;
+        if (state.autoStartAtMs > 0) return nowMs >= state.autoStartAtMs;
+        if (state.lastSettleCheckMs == 0) state.lastSettleCheckMs = nowMs;
+        if (nowMs - state.lastSettleCheckMs < 1000) return false;
+        state.lastSettleCheckMs = nowMs;
         boolean stable = Settle.stable(FrameWindow.last(300));
         boolean empty = ChunkPacer.queueEmpty();
-        stableSec = stable && empty ? stableSec + 1 : 0;
-        double waited = (nowMs - readyMs) / 1000.0;
-        int r = Settle.step(empty, stable, stableSec, waited);
+        state.stableSec = stable && empty ? state.stableSec + 1 : 0;
+        double waited = (nowMs - state.readyMs) / 1000.0;
+        int r = Settle.step(empty, stable, state.stableSec, waited);
         if (r == Settle.WAIT) return false;
-        autoSettled = true;
+        state.autoSettled = true;
         DevMarks.write("settle.done", "settled=" + (r == Settle.SETTLED) + " after=" + Math.round(waited));
         prepareAction(nowMs);
-        autoStartAtMs = nowMs + 1000;
+        state.autoStartAtMs = nowMs + 1000;
         return false;
     }
 
@@ -457,8 +389,8 @@ public final class SceneDriver {
     }
 
     static void spawnPopulationIfNeeded() {
-        if (populationSpawned) return;
-        populationSpawned = true;
+        if (state.populationSpawned) return;
+        state.populationSpawned = true;
         int count = Settings.num("devPopulation");
         if (count <= 0) return;
         SceneWorld w = world;
@@ -472,11 +404,11 @@ public final class SceneDriver {
             try {
                 boolean ok = w.spawnZombies(pt[0], pt[1], cz, pt[2]);
                 if (!ok) { guard.fail(new RuntimeException("devPopulation spawn failed")); failed = true; break; }
-                populationSpawnCount += pt[2];
+                state.populationSpawnCount += pt[2];
             } catch (Throwable t) { guard.fail(t); failed = true; break; }
         }
         if (failed) { SceneDriver.end("population spawn failed"); return; }
-        Log.say("devPopulation: spawned " + populationSpawnCount + " zombies");
+        Log.say("devPopulation: spawned " + state.populationSpawnCount + " zombies");
     }
 
     public static int[][] ringPoints(int count, int perPoint, int radius, int cx, int cy) {
@@ -499,12 +431,12 @@ public final class SceneDriver {
 
     /** Package-private seam: one timestamp drives both the scene.end mark and the quit base. */
     static void end(String reason, long nowMs) {
-        if (phase == Phase.DONE) return;
+        if (state.phase == Phase.DONE) return;
         try {
-            if (action != null && phase == Phase.WINDOW) try { action.stop(); } catch (Throwable t) { guard.fail(t); }
+            if (action != null && state.phase == Phase.WINDOW) try { action.stop(); } catch (Throwable t) { guard.fail(t); }
             try { VirtualKeys.releaseAll(); } catch (Throwable t) { guard.fail(t); }
             pzbutter.DevToggle.sceneEnd();   // never throws
-            phase = Phase.DONE;
+            state.phase = Phase.DONE;
             Path f = world.marksFile();
             DevMarks.write(f, DevMarks.line("measure.end", nowMs, "failed: " + reason));
             DevMarks.write(f, DevMarks.line("scene.end", nowMs, "failed: " + reason));
@@ -513,13 +445,13 @@ public final class SceneDriver {
     }
 
     private static void scheduleQuit(long eventNowMs) {
-        if (!devSceneQuit) return;
-        quitAtMs = eventNowMs + 3000L;
+        if (!state.devSceneQuit) return;
+        state.quitAtMs = eventNowMs + 3000L;
     }
 
     private static void fireQuitIfNeeded(long nowMs) {
-        if (quitAtMs == 0 || nowMs < quitAtMs) return;
-        quitAtMs = 0;
+        if (state.quitAtMs == 0 || nowMs < state.quitAtMs) return;
+        state.quitAtMs = 0;
         try { VirtualKeys.releaseAll(); } catch (Throwable t) { guard.fail(t); }
         try { world.quit(); } catch (Throwable t) { guard.fail(t); }
     }

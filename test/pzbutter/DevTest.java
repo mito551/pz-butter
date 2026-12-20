@@ -8,6 +8,7 @@ final class DevTest {
 
     static void run() throws Exception {
         markNames();
+        sceneWorldSeam();
         markLine();
         markWriteAppends();
         devOffNothing();
@@ -219,6 +220,47 @@ final class DevTest {
         SceneDriver.tick(1_000 + 80_000); // DONE now writes nothing
         int after = java.nio.file.Files.readAllLines(f).size();
         assert after == before : after;
+        Settings.load(SelfTest.write("enabled=true\n"));
+        SceneDriver.resetForTest();
+    }
+
+    /** Arch Task 11: zoom, unpause and protectPlayer go through SceneWorld, with no guard failures, and a reset leaves no state behind. */
+    static void sceneWorldSeam() throws Exception {
+        for (String devZoom : new String[] {"max", "1.5"}) {
+            Settings.load(SelfTest.write("enabled=true\ndevScene=stand\ndevZoom=" + devZoom + "\n"));
+            SceneDriver.resetForTest();
+            SceneDriver.init();
+            SceneFakes.FakeWorld fw = new SceneFakes.FakeWorld(SelfTest.tmp("scene/seam.out").toPath());
+            fw.zoom = new float[] {0.5f, 2.5f};
+            SceneDriver.world = fw;
+            SceneDriver.onWorldReady();
+            SceneDriver.tick(1000);
+            SceneDriver.tick(2500);
+            assert fw.zoomSets >= 1 && fw.lastZoom == (devZoom.equals("max") ? 2.5f : 1.5f) : devZoom + " " + fw.zoomSets + " " + fw.lastZoom;
+            assert fw.protects >= 1 && fw.unpauses >= 1 : "protectPlayer " + fw.protects + ", unpause " + fw.unpauses;
+            assert SceneDriver.guard.on : "no guard failure on the fake seam";
+            assert SceneDriver.clock().equals(", fake clock");
+        }
+        // a failing camera stops the hold; a reset then runs clean again (nextZoomMs and zoomLogged are part of the reset)
+        Settings.load(SelfTest.write("enabled=true\ndevScene=stand\ndevZoom=max\n"));
+        SceneDriver.resetForTest();
+        SceneDriver.init();
+        SceneFakes.FakeWorld bad = new SceneFakes.FakeWorld(SelfTest.tmp("scene/seam2.out").toPath());
+        bad.zoomFails = true;
+        SceneDriver.world = bad;
+        SceneDriver.onWorldReady();
+        SceneDriver.tick(1000);
+        SceneDriver.tick(5000);
+        assert bad.zoomSets == 0;
+        SceneDriver.resetForTest();
+        SceneDriver.init();
+        SceneFakes.FakeWorld ok = new SceneFakes.FakeWorld(SelfTest.tmp("scene/seam3.out").toPath());
+        ok.zoom = new float[] {0.5f, 2.5f};
+        SceneDriver.world = ok;
+        SceneDriver.onWorldReady();
+        SceneDriver.tick(1000);
+        SceneDriver.tick(2500);
+        assert ok.zoomSets >= 1 : "the reset cleared the stopped zoom hold";
         Settings.load(SelfTest.write("enabled=true\n"));
         SceneDriver.resetForTest();
     }

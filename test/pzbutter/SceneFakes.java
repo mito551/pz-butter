@@ -29,6 +29,18 @@ final class SceneFakes {
         @Override public void wind(float v) { lastWind = v; }
         @Override public void teleport(int x, int y, int z) { lastTeleport = new int[] {x, y, z}; }
         @Override public int wound(int n) { return n; }
+
+        // the seam the driver used to bypass (Arch Task 11)
+        float[] zoom;   // null: no camera
+        boolean zoomFails;
+        int zoomSets, protects, unpauses, luas;
+        float lastZoom = -1f;
+        @Override public void callLua(String fn, Object... args) { luas++; }
+        @Override public Object protectPlayer() { protects++; return null; }
+        @Override public void unpause(String when) { unpauses++; }
+        @Override public float[] zoomRange() { if (zoomFails) throw new IllegalStateException("no camera"); return zoom; }
+        @Override public void setZoom(int player, float z) { zoomSets++; lastZoom = z; }
+        @Override public String clockSummary() { return ", fake clock"; }
     }
 
     static class FakeWalk implements SceneWalk.Walker {

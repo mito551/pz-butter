@@ -92,7 +92,7 @@ public final class DevPatches {
         public static void exit(@me.zed_0xff.zombie_buddy.Patch.This Object self,
                                 @me.zed_0xff.zombie_buddy.Patch.Argument(0) Object cheat,
                                 @me.zed_0xff.zombie_buddy.Patch.Return(readOnly = false) boolean ret) {
-            if (ret || self != SceneDriver.godCheats) return;
+            if (ret || self != SceneDriver.godCheats()) return;
             if (cheat == zombie.characters.CheatType.GOD_MODE) ret = true;
         }
     }
