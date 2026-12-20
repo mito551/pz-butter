@@ -66,6 +66,7 @@ final class Rewrites {
     static {
         ALL.add(new R("serverDisconnectLeakFix", ServerLeakFixes.WORKER, false, ServerLeakFixes::stripFreeBuffersClear));
         ALL.add(new R("regionWorkerFast", RegionWorkerFast.CLS, false, RegionWorkerFast::rewrite));
+        ALL.add(new R("natureFindFast", NatureFind.CLS, false, NatureFind::rewrite));
         ALL.add(new R("cutawayNoRegex", RegexSwap.CLS, false, RegexSwap::rewrite));
         ALL.add(new R("regionJobLeakFix", RegionLeakFixes.CLS, false, RegionLeakFixes::rewrite));
         ALL.add(new R("ecsLookupFast", FastTransform.ECS, false, FastTransform::ecs));

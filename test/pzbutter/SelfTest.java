@@ -266,6 +266,7 @@ public final class SelfTest {
         RenderPoolFixesTest.run();
         ProcessItemsFastTest.run();
         RegexSwapTest.run();
+        NatureFindTest.run();
         RegionWorkerFastTest.run();
         GpuPstateTest.run();
         SideTest.run();
