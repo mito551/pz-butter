@@ -775,6 +775,7 @@ final class DeliveryTest {
 
     // the render thread sees the stamps of the state it acquired, not of the newest push
     static void stampsRoundTrip() {
+        boolean gOn = FrameStamps.guard.on; FrameStamps.guard.on = true;   // onAcquire(Object) answers nothing while its guard is off
         Object a = new Object(), b = new Object();
         FrameClock.frameNo = 6; FrameClock.frameStartNs = 10_000_000L; FrameStamps.pendingInputAgeNs = 2_000_000L;
         FrameStamps.onPush(a);
@@ -785,6 +786,7 @@ final class DeliveryTest {
             && FrameStamps.renderInputAgeNs == 2_000_000L;
         FrameStamps.onAcquire(b);
         assert FrameStamps.renderFrameNo == 8 && FrameStamps.renderFrameStartNs == 26_000_000L;
+        FrameStamps.guard.on = gOn;
     }
 
     // Plan 33 F4: how long a handed-over frame waited for the render thread, and reflexSleep counts it as slack
@@ -821,12 +823,15 @@ final class DeliveryTest {
     }
 
     static void stampsUnknownState() {
+        boolean gOn = FrameStamps.guard.on; FrameStamps.guard.on = true;   // onAcquire(Object) answers nothing while its guard is off
         FrameStamps.onAcquire(new Object());
         assert FrameStamps.renderFrameNo == -1 && FrameStamps.renderFrameStartNs == 0;
+        FrameStamps.guard.on = gOn;
     }
 
     // two swaps: the second line has the interval since the first, the time since its frame started, the swap time
     static void presentLineFormat() {
+        boolean gOn = FrameStamps.guard.on; FrameStamps.guard.on = true;   // onAcquire(Object) answers nothing while its guard is off
         java.io.File dir = SelfTest.tmp("present/x").getParentFile();
         PresentLog.openLogs(dir);
         Object a = new Object();
@@ -842,6 +847,7 @@ final class DeliveryTest {
         assert lines[0].equals("1000 -1 0.000 0.000 2.500 0.000") : lines[0];
         assert lines[1].equals("1017 7 14.500 8.000 1.000 1.250") : lines[1];
         assert PresentLog.lastSwapEndNs == 18_000_000L && PresentLog.lastSwapNs == 1_000_000L;
+        FrameStamps.guard.on = gOn;
     }
 
     // one second: game thread 500 ms of CPU, render thread 250 ms

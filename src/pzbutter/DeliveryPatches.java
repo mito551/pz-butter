@@ -227,17 +227,18 @@ public final class DeliveryPatches {
 
     public static void onAcquire(Object state) {
         if (state != null) FramePacer.renderIdle(false);   // null: still waiting for a frame, so still idle
-        if (state == null) {
-            if (FramePacer.renderIdleGuard.on) try { FramePacer.parkRenderIdle(FramePacer.RENDER_IDLE_WAIT_NS); } catch (Throwable t) { FramePacer.renderIdleGuard.fail(t); }
-            return;
-        }
+        if (state == null) { parkIdle(); return; }
         if (GpuTimer.renderMode) GpuTimer.renderBegin(System.nanoTime());
-        if (FramePacer.reflexSleepGuard.on) try { FramePacer.onIssue(); } catch (Throwable t) { FramePacer.reflexSleepGuard.fail(t); }
+        issue();
         DisplayPolicy.onAcquireGotState();
-        if (!FrameStamps.guard.on) return;
-        try { FrameStamps.onAcquire(state); }
-        catch (Throwable t) { FrameStamps.guard.fail(t); }
+        FrameStamps.onAcquire(state);
     }
+
+    @Guarded(value = "FramePacer.renderIdleGuard", check = true)
+    private static void parkIdle() { FramePacer.parkRenderIdle(FramePacer.RENDER_IDLE_WAIT_NS); }
+
+    @Guarded(value = "FramePacer.reflexSleepGuard", check = true)
+    private static void issue() { FramePacer.onIssue(); }
 
     /** SpriteRenderer.postRender entry (render thread): the cursor move. */
     public static void onPostRenderStart() {
@@ -348,20 +349,26 @@ public final class DeliveryPatches {
     /** Display.swapBuffers exit (render thread). */
     public static void onSwapEnd() {
         if (!Threads.render()) return;
-        if (GlCounts.guard.on) try { GlCounts.swap(); GlStats.tick(); GlShadow.invalidate(); } catch (Throwable t) { GlCounts.guard.fail(t); }
-        if (Spans.guard.on) try {
-            long[] c = GlCounts.last();
-            long bytes = c[GlCounts.BUFDATA_BYTES] + c[GlCounts.SUBDATA_BYTES] + c[GlCounts.MAP_BYTES];
-            Spans.upload(bytes, FrameStamps.renderFrameStartNs, System.nanoTime());
-        } catch (Throwable t) { Spans.guard.fail(t); }
-        if (Telemetry.guard.on) try { Telemetry.onSwap(); } catch (Throwable t) { Telemetry.guard.fail(t); }
-        if (PresentLog.guard.on) try { PresentLog.swapEnd(); } catch (Throwable t) { PresentLog.guard.fail(t); }
+        glSwap();
+        spanUpload();
+        Telemetry.onSwap();
+        PresentLog.swapEnd();
         if (FramePacer.reflexSleepGuard.on) FramePacer.onSwap(PresentLog.lastSwapNs);
         DisplayPolicy.onSwapEndVblank(PresentLog.lastSwapNs);
-        if (GpuQueue.guard.on) try { GpuQueue.afterSwap(); } catch (Throwable t) { GpuQueue.guard.fail(t); }
+        GpuQueue.afterSwap();
         if (DisplayPolicy.capsGuard.on || DisplayPolicy.vrrGuard.on || Quality.guard.on) DisplayPolicy.updateRefresh(System.nanoTime());
         if (RenderPrewarm.on) RenderPrewarm.afterSwap();
         GpuPatches.onSwapDone();
+    }
+
+    @Guarded(value = "GlCounts.guard", check = true)
+    private static void glSwap() { GlCounts.swap(); GlStats.tick(); GlShadow.invalidate(); }
+
+    @Guarded(value = "Spans.guard", check = true)
+    private static void spanUpload() {
+        long[] c = GlCounts.last();
+        long bytes = c[GlCounts.BUFDATA_BYTES] + c[GlCounts.SUBDATA_BYTES] + c[GlCounts.MAP_BYTES];
+        Spans.upload(bytes, FrameStamps.renderFrameStartNs, System.nanoTime());
     }
 
     // ---- DisplayPolicy adapters (caps, vsync, borderlessFullscreen) ----

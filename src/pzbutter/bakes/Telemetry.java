@@ -92,6 +92,7 @@ final class Telemetry {
     private static volatile boolean glRead;
 
     /** Render thread, every swap while telemetry is on: reads the GL strings once. */
+    @Guarded(value = "guard", check = true)
     static void onSwap() {
         if (glRead) return;
         glRead = true;

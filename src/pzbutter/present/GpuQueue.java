@@ -59,6 +59,7 @@ final class GpuQueue {
     }
 
     /** After the swap. */
+    @Guarded(value = "guard", check = true)
     static void afterSwap() {
         if (fences == null) return;
         int s = slot(swapNo, maxFrames);

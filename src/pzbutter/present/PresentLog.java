@@ -51,6 +51,7 @@ final class PresentLog {
         swapStartNs = System.nanoTime();
     }
 
+    @Guarded(value = "guard", check = true)
     static void swapEnd() {
         if (!isRenderThread() || swapStartNs == 0) return;
         present(swapStartNs, System.nanoTime(), System.currentTimeMillis());

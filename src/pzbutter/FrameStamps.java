@@ -51,6 +51,7 @@ final class FrameStamps {
     }
 
     /** Render thread only. */
+    @Guarded(value = "guard", check = true)
     static void onAcquire(Object s) { onAcquire(s, System.nanoTime()); }
 
     static void onAcquire(Object s, long nowNs) {
