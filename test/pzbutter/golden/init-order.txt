@@ -187,3 +187,4 @@ BindlessMdi
 NativeLeakFixes
 WorldExitCleanup
 ServerLeakFixes
+FboPoolTrim

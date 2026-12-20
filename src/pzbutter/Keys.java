@@ -172,6 +172,7 @@ nativeShaderLeakFix SYSTEM SPEEDUP unit=memory role=fix
 regionJobLeakFix WORLD SPEEDUP unit=streaming role=fix
 worldExitCleanupFix SYSTEM SPEEDUP unit=memory role=fix
 serverDisconnectLeakFix SERVER SPEEDUP unit=server role=fix
+fboPoolTrimFix RENDER SPEEDUP unit=bakes role=fix
 luaStringPool LUA SPEEDUP unit=luaengine role=part
 wovenJar BOOT TRADEOFF unit=launch role=option
 wovenJarMods BOOT TRADEOFF needs=wovenJar unit=launch role=part
@@ -912,6 +913,7 @@ hordePack RENDER TRADEOFF needs=hordeBlood role=option
         r.key("regionJobLeakFix", FLAG, "true", CLIENT, false, "regionJobLeakFix: single player; the region worker hands each saved chunk-update job back to the engine's pool instead of dropping it, which stock leaks a 64 KB buffer per region update. Servers are untouched.");
         r.key("worldExitCleanupFix", FLAG, "true", CLIENT, false, "worldExitCleanupFix: leaving a world empties the static lists and maps the game fills while playing (floor and shadow squares, bodies, fishing and trading state, zones, vehicle cache) so their contents can be freed; a second world starts from the same empty state a fresh launch has.");
         r.key("serverDisconnectLeakFix", FLAG, "true", SERVER, false, "serverDisconnectLeakFix (server): a player who disconnects is removed from the zombie ownership, request and send tables, the animal extra-update table and the trading data, and finished trades are dropped; stock keeps them, and everything they point to, until the server stops.");
+        r.key("fboPoolTrimFix", FLAG, "true", CLIENT, false, "fboPoolTrimFix: the chunk framebuffer pool no longer stays at its peak size; chunks unused for ten seconds of frames are freed, two per second, keeping two per height, so video memory drops after a busy area and the next request builds a fresh one like an empty pool does.");
         r.key("luaStringPool", FLAG, "true", CLIENT, false, "luaStringPool: Lua pattern matching (string.find/match/gmatch/gsub) clones its string pointers as plain objects instead of passing them through the engine's synchronized pool, until the game reaches play; loading only.");
         r.key("wovenJar", FLAG, "false", CLIENT, false, "wovenJar: !!! WARNING: before removing PZ Butter or ZombieBuddy, turn this off and start the game once, or delete Zomboid/pzbutter/woven/woven.jar. Otherwise the game does not start !!! One launch saves the game classes as ZombieBuddy and PZ Butter change them into Zomboid/pzbutter/woven/woven.jar; with jvmJson, aotCache and aotUnsigned the launcher then loads them from it, so the AOT cache can hold them. A changed game, mod or setting gives a normal start and a new jar.");
         r.key("wovenJarMods", FLAG, "false", CLIENT, false, "wovenJarMods: with wovenJar, the jars of installed Java mods that ZombieBuddy accepted last session also go on the launcher class path (after the game), so the startup cache can hold their classes too. At every start each jar is checked again (the same file, the mod still active, ZombieBuddy's approval still given); one that fails is left out and is gone from the class path at the next launch. Off by default.");

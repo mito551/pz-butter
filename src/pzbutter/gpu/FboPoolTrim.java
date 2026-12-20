@@ -1,0 +1,81 @@
+package pzbutter;
+
+import java.util.ArrayList;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
+import me.zed_0xff.zombie_buddy.Patch;
+
+/**
+ * fboPoolTrimFix (audit M-07): FBORenderChunkManager keeps every pooled chunk of each height bucket, with its 6-24 MiB
+ * framebuffer, until the world resets, so the pool stays at its peak. Chunks idle in the pool for 600 frames are destroyed,
+ * at most 2 per second, keeping 2 per bucket. A destroyed chunk leaves the pool, so the next request builds a fresh one
+ * as stock does when the bucket is empty. TextureFBO.destroy() runs its GL calls on the render context.
+ */
+@On(Threads.Kind.ANY)
+public final class FboPoolTrim {
+    public static final Guard guard = new Guard("fboPoolTrimFix");
+
+    static final int IDLE_FRAMES = 600, MIN_KEEP_PER_BUCKET = 2, MAX_DESTROYS_PER_TICK = 2, TICK_FRAMES = 60;
+
+    /** Frame a chunk was first seen in the pool; only pooled chunks are in it. */
+    static final IdentityHashMap<Object, Long> seen = new IdentityHashMap<>();
+    static long lastTick = Long.MIN_VALUE, lastSeenFrame = Long.MIN_VALUE;
+
+    @Guarded("guard")
+    public static void init() { guard.arm(); WorldExitCleanup.register(FboPoolTrim::clear); }
+
+    static void clear() { seen.clear(); lastTick = lastSeenFrame = Long.MIN_VALUE; }
+
+    /** Notes which pooled chunks are new at {@code frame} and forgets those that left the pool (reused). */
+    static <T> void touch(Map<Integer, ? extends List<T>> store, long frame) {
+        java.util.Set<Object> live = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
+        for (List<T> l : store.values()) for (T c : l) { live.add(c); seen.putIfAbsent(c, frame); }
+        seen.keySet().retainAll(live);
+    }
+
+    /** Destroys up to MAX_DESTROYS_PER_TICK idle chunks beyond the keep floor, oldest first. Returns how many. */
+    static <T> int trim(Map<Integer, ? extends List<T>> store, long frame, Consumer<T> destroy) {
+        int n = 0;
+        for (List<T> l : store.values()) {
+            while (n < MAX_DESTROYS_PER_TICK && l.size() > MIN_KEEP_PER_BUCKET) {
+                T oldest = null; long at = Long.MAX_VALUE;
+                for (T c : l) { Long f = seen.get(c); if (f != null && f < at) { at = f; oldest = c; } }
+                if (oldest == null || frame - at < IDLE_FRAMES) break;
+                l.remove(oldest);   // identity: the list holds the chunk objects themselves
+                seen.remove(oldest);
+                destroy.accept(oldest);
+                n++;
+            }
+        }
+        return n;
+    }
+
+    /** FBORenderChunkManager.recycle exit (game thread). */
+    @Guarded("guard")
+    @SuppressWarnings("unchecked")
+    public static void onRecycle(Object manager) {
+        long f = FrameClock.frameNo;
+        if (f == lastSeenFrame) return;
+        lastSeenFrame = f;
+        Map<Integer, ArrayList<zombie.iso.fboRenderChunk.FBORenderChunk>> store;
+        try {
+            var fld = manager.getClass().getDeclaredField("sizeChunkStore");
+            fld.setAccessible(true);
+            store = (Map<Integer, ArrayList<zombie.iso.fboRenderChunk.FBORenderChunk>>) fld.get(manager);
+        } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
+        touch(store, f);
+        if (f - lastTick >= TICK_FRAMES) {
+            lastTick = f;
+            trim(store, f, c -> { if (c.fbo != null) { c.fbo.destroy(); c.fbo = null; } });
+        }
+    }
+
+    @Patch(className = "zombie.iso.fboRenderChunk.FBORenderChunkManager", methodName = "recycle")
+    @Uses({"fboPoolTrimFix"})
+    public static class Recycle {
+        @Patch.OnExit(suppress = Throwable.class)
+        public static void exit(@Patch.This Object self) { FboPoolTrim.onRecycle(self); }
+    }
+}

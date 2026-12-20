@@ -480,6 +480,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `weather` | tradeoff | `true` | line | unit switch for Weather effects. false: every part of this unit acts as in the unmodded game. |
 | `gpu` | tradeoff | `true` | line | unit switch for GPU submission. false: every part of this unit acts as in the unmodded game. |
 | `visibility` | tradeoff | `true` | line | unit switch for Visibility & occlusion. false: every part of this unit acts as in the unmodded game. |
+| `fboPoolTrimFix` | speedup | always on | fixed | the chunk framebuffer pool no longer stays at its peak size; chunks unused for ten seconds of frames are freed, two per second, keeping two per height, so video memory drops after a busy area and the next request builds a fresh one like an empty pool does. |
 | `occlusionSkipLightingOnly` | speedup | `false` | its unit | the wall occlusion grid is rebuilt only when something other than light changed, so light updates cost less. |
 | `lightInfoOncePerFrame` | speedup | `false` | its unit | a clean square's light is read once per lighting update instead of on every query, so the light lookups cost less. |
 | `lightSwitchCheckMs` | tradeoff | `0` | line | a light switch reuses its power answer for this many milliseconds of real time (0 = stock; 250 = a quarter second at any frame rate), so a power change shows that late. |
