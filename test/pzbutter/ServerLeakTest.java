@@ -11,10 +11,12 @@ import java.lang.ref.WeakReference;
 public final class ServerLeakTest {
     record Nz(Object connection) {}
 
-    static void run() {
+    static void run() throws Exception {
         disconnectPurgesAllConnectionMapsAndPlayerData();
         doubleDisconnectAndNullAreIdempotent();
         manyCyclesLeaveNothingStronglyHeld();
+        workerExitEndsDeflater();
+        sendLargeAreaRewriteRemovesGlobalPoolClear();
         System.out.println("ServerLeakTest ok");
     }
 
@@ -52,5 +54,29 @@ public final class ServerLeakTest {
         assert a.isEmpty() && players.isEmpty() && nz.isEmpty();
         for (int i = 0; i < 20 && refs.stream().anyMatch(r -> r.get() != null); i++) { System.gc(); try { Thread.sleep(20); } catch (InterruptedException e) { break; } }
         assert refs.stream().allMatch(r -> r.get() == null);
+    }
+
+    static final class Worker { final java.util.zip.Deflater compressor = new java.util.zip.Deflater(); }
+
+    static void workerExitEndsDeflater() {
+        Worker w = new Worker();
+        ServerLeakFixes.endWorkerDeflater(w);
+        boolean threw = false;
+        try { w.compressor.deflate(new byte[8]); } catch (IllegalStateException e) { threw = true; }   // JDK 25: "Deflater has been closed"
+        assert threw;
+        ServerLeakFixes.endWorkerDeflater(w);   // twice: no throw
+    }
+
+    static void sendLargeAreaRewriteRemovesGlobalPoolClear() throws Exception {
+        byte[] in;
+        try (var s = ClassLoader.getSystemResourceAsStream(ServerLeakFixes.WORKER + ".class")) { in = s.readAllBytes(); }
+        byte[] out = ServerLeakFixes.stripFreeBuffersClear(in, ClassLoader.getSystemClassLoader());
+        assert out != null;
+        var m = java.lang.classfile.ClassFile.of().parse(out);
+        for (var mm : m.methods()) if (mm.methodName().equalsString("sendLargeArea"))
+            for (var e : mm.code().get().elementList())
+                assert !(e instanceof java.lang.classfile.instruction.FieldInstruction f && f.name().equalsString("freeBuffers")) : "pool still touched";
+        assert ServerLeakFixes.stripFreeBuffersClear(out, ClassLoader.getSystemClassLoader()) == null;   // already stripped
+        assert ServerLeakFixes.stripFreeBuffersClear(in, ClassLoader.getSystemClassLoader()) != null;
     }
 }

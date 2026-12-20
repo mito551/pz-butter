@@ -83,6 +83,51 @@ public final class ServerLeakFixes {
         if (get("zombie.core.TradingManager", "finalisedTradings", tradingManager) instanceof Collection<?> c && !c.isEmpty()) c.clear();
     }
 
+    /** PlayerDownloadServer.WorkerThread.run exit (normal or thrown): the worker's Deflater holds native zlib memory until end(). */
+    @Guarded("guard")
+    public static void endWorkerDeflater(Object worker) {
+        if (get(worker.getClass(), "compressor", worker) instanceof java.util.zip.Deflater d) d.end();
+    }
+
+    static final String WORKER = "zombie/network/PlayerDownloadServer$WorkerThread";
+    private static final String QUEUE = "zombie/network/ClientChunkRequest";
+
+    private static boolean isPoolGet(java.lang.classfile.CodeElement e) {
+        return e instanceof java.lang.classfile.instruction.FieldInstruction f && f.opcode() == java.lang.classfile.Opcode.GETSTATIC
+            && f.owner().asInternalName().equals(QUEUE) && f.name().equalsString("freeBuffers");
+    }
+
+    private static boolean isClear(java.lang.classfile.CodeElement e) {
+        return e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.name().equalsString("clear")
+            && i.owner().asInternalName().equals("java/util/concurrent/ConcurrentLinkedQueue");
+    }
+
+    /** sendLargeArea wipes the static buffer pool every other player's chunk requests draw from: that getstatic + clear pair is removed. Null if not exactly one. */
+    static byte[] stripFreeBuffersClear(byte[] bytes, ClassLoader loader) {
+        var m = java.lang.classfile.ClassFile.of().parse(bytes);
+        if (!m.thisClass().asInternalName().equals(WORKER)) return null;
+        var mm = Rewrites.method(m, "sendLargeArea", "(Lzombie/network/ClientChunkRequest;)V");
+        if (mm == null || mm.code().isEmpty()) return null;
+        var els = mm.code().get().elementList();
+        int n = 0;
+        for (int i = 0; i + 1 < els.size(); i++) if (isPoolGet(els.get(i)) && isClear(els.get(i + 1))) n++;
+        if (n != 1) return null;
+        java.lang.classfile.CodeTransform ct = new java.lang.classfile.CodeTransform() {
+            java.lang.classfile.CodeElement held;
+            @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) {
+                if (held != null) {
+                    java.lang.classfile.CodeElement h = held; held = null;
+                    if (isClear(e)) return;          // the pair is dropped
+                    cb.with(h);
+                }
+                if (isPoolGet(e)) { held = e; return; }
+                cb.with(e);
+            }
+        };
+        return FastTransform.classFile(loader).transformClass(m, java.lang.classfile.ClassTransform.transformingMethodBodies(
+            x -> x.methodName().equalsString("sendLargeArea"), ct));
+    }
+
     static void resetForTest() { guard.rearm(); }
 
     @Patch(className = "zombie.network.GameServer", methodName = "disconnect")
@@ -97,6 +142,13 @@ public final class ServerLeakFixes {
     public static class DisconnectPlayer {
         @Patch.OnExit(suppress = Throwable.class)
         public static void exit(@Patch.Argument(0) Object player) { ServerLeakFixes.onPlayerDisconnect(player); }
+    }
+
+    @Patch(className = "zombie.network.PlayerDownloadServer$WorkerThread", methodName = "run")
+    @Uses({"serverDisconnectLeakFix"})
+    public static class WorkerRun {
+        @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
+        public static void exit(@Patch.This Object self) { ServerLeakFixes.endWorkerDeflater(self); }
     }
 
     @Patch(className = "zombie.core.TradingManager", methodName = "update")
