@@ -61,13 +61,13 @@ final class UnitTest {
         Guard.ALL.remove(a); Guard.ALL.remove(b);
     }
 
-    /** persistentVbo and mipmapArrays crashed or faulted the game, inputLatch is unmeasured (D-008): their unit being on does not turn them on; overrides still can. */
+    /** mipmapArrays crashed the game, inputLatch is unmeasured (D-008): their unit being on does not turn them on; overrides still can. */
     private static void crashersStayOff() {
         Settings.load(SelfTest.write("enabled=true\n"));
-        for (String k : new String[] {"persistentVbo", "mipmapArrays", "inputLatch"})
+        for (String k : new String[] {"mipmapArrays", "inputLatch"})
             assert !Settings.flag(k) && Settings.flag("uniformCache") : k + " is off by default while its unit is on";
-        Settings.load(SelfTest.write("enabled=true\noverrides=+persistentVbo +mipmapArrays +inputLatch\n"));
-        assert Settings.flag("persistentVbo") && Settings.flag("mipmapArrays") && Settings.flag("inputLatch") : "an override still turns them on for an investigation";
+        Settings.load(SelfTest.write("enabled=true\noverrides=+mipmapArrays +inputLatch\n"));
+        assert Settings.flag("mipmapArrays") && Settings.flag("inputLatch") : "an override still turns them on for an investigation";
         Settings.load(SelfTest.write("enabled=true\n"));
     }
 

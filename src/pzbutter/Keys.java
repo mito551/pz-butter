@@ -182,7 +182,6 @@ regionWorkerFast WORLD SPEEDUP unit=streaming role=part
 luaStringPool LUA SPEEDUP unit=luaengine role=part
 wovenJar BOOT TRADEOFF unit=launch role=option
 wovenJarMods BOOT TRADEOFF needs=wovenJar unit=launch role=part
-modCallSites MODS SPEEDUP unit=lookups role=part
 modHookSafety MODS TRADEOFF
 aotTraining BOOT TRADEOFF needs=aotCache unit=launch role=part
 devWovenCheck DEV DEV
@@ -352,9 +351,6 @@ devDriveCar DEV DEV
 devDriveKmh DEV DEV 0 10000
 devWeather DEV DEV
 devHour DEV DEV
-persistentVbo RENDER TRADEOFF unit=gpu role=option
-persistentVboSlots RENDER SPEEDUP 1 8 needs=persistentVbo unit=gpu role=param
-persistentVboFrameSync RENDER SPEEDUP unit=gpu role=part
 vboBatchKb RENDER SPEEDUP 0 1792 unit=gpu role=param
 vboSizeClasses RENDER SPEEDUP stock=off unit=gpu role=param
 vboSizeClassMinKb RENDER SPEEDUP 4 4096 needs=vboSizeClasses unit=gpu role=param
@@ -505,7 +501,7 @@ rightDoubleTap FRAME SPEEDUP unit=present role=part
 invTooltipCache UI SPEEDUP unit=ui role=part
 luaListWalk LUA SPEEDUP unit=luaengine role=part
 modScanWalk BOOT SPEEDUP unit=loadparallel role=part
-bootDirCache BOOT TRADEOFF unit=loadcache role=option reset=6
+bootDirCache BOOT TRADEOFF unit=loadcache role=option reset=6,9
 bootCanonCache BOOT TRADEOFF unit=loadcache role=option
 bootNativeList BOOT TRADEOFF unit=loadcache role=option
 zbPatchBatch BOOT SPEEDUP unit=loadcache role=option reset=7
@@ -850,7 +846,7 @@ hordePack RENDER TRADEOFF needs=hordeBlood role=option
         Map<String, Key> m = new LinkedHashMap<>();
         Reg r = new Reg(l, m);
         r.key("enabled", FLAG, "true", BOTH, false, "enabled: master switch. When false every feature below stays off and the game runs stock.");
-        r.key("defaultsRev", NUM, "8", CLIENT, false, "defaultsRev: written by PZ Butter; do not edit.");
+        r.key("defaultsRev", NUM, "9", CLIENT, false, "defaultsRev: written by PZ Butter; do not edit.");
         r.key("overrides", TEXT, "", BOTH, false, "overrides: every other setting, as +id (on), -id (off) or id=value, separated by spaces.\nExample: overrides=+cutawayFast -limiterSleep bakeFrameBudget=4\nThe ids and what they do are listed in SETTINGS.md. A group switch set to false beats this line.");
         for (Group g : Group.values()) {
             String sw = Overrides.groupSwitch(g);
@@ -933,7 +929,6 @@ hordePack RENDER TRADEOFF needs=hordeBlood role=option
         r.key("luaStringPool", FLAG, "true", CLIENT, false, "luaStringPool: Lua pattern matching (string.find/match/gmatch/gsub) clones its string pointers as plain objects instead of passing them through the engine's synchronized pool, until the game reaches play; loading only.");
         r.key("wovenJar", FLAG, "false", CLIENT, false, "wovenJar: !!! WARNING: before removing PZ Butter or ZombieBuddy, turn this off and start the game once, or delete Zomboid/pzbutter/woven/woven.jar. Otherwise the game does not start !!! One launch saves the game classes as ZombieBuddy and PZ Butter change them into Zomboid/pzbutter/woven/woven.jar; with jvmJson, aotCache and aotUnsigned the launcher then loads them from it, so the AOT cache can hold them. A changed game, mod or setting gives a normal start and a new jar.");
         r.key("wovenJarMods", FLAG, "false", CLIENT, false, "wovenJarMods: with wovenJar, the jars of installed Java mods that ZombieBuddy accepted last session also go on the launcher class path (after the game), so the startup cache can hold their classes too. At every start each jar is checked again (the same file, the mod still active, ZombieBuddy's approval still given); one that fails is left out and is gone from the class path at the next launch. Off by default.");
-        r.key("modCallSites", FLAG, "false", CLIENT, false, "modCallSites: PZ Butter's call-site speedups that are valid in any caller (today ecsLookupFast's component lookup) are also applied inside installed Java mods' classes as they load, each only while its own key is on. A class whose rewrite does not verify stays as its mod wrote it. Off by default.");
         r.key("modHookSafety", FLAG, "false", CLIENT, false, "modHookSafety: a hook of another installed Java mod that throws an error no longer reaches the game code it runs in: the error is logged once per hook class and that call of the hook does nothing, as if the mod had caught it. Changes what happens when another mod fails, so it is off by default. PZ Butter's own hooks are not touched.");
         r.key("aotTraining", FLAG, "false", CLIENT, false, "aotTraining: once, with jvmJson and aotCache. The next launch that records the AOT cache creates a new world (PZButterTraining-...), walks, drops an item so the game saves, crafts, drives a spawned car and meets a horde in it for about 4 minutes, then quits; the cache then holds profiles of play. It opens none of your saves, acts in no other world and puts Continue back; the new world stays in your load list. Do not press anything during the run. The key turns itself off when the run starts.");
         r.key("devWovenCheck", FLAG, "false", CLIENT, false, "devWovenCheck: in a launch served from woven.jar, compares the hook calls of every served class with the jar's copy at the first frame. It redefines those classes, so such a launch caches none of them.");
@@ -1086,7 +1081,7 @@ hordePack RENDER TRADEOFF needs=hordeBlood role=option
         r.key("devImmersiveProbe", FLAG, "false", CLIENT, false, "devImmersiveProbe: diagnostic, changes nothing: with Viewpoint Immersive Weathers loaded, logs every 10 s how many car rigs there are, how many are awake (with and without a driver), how often a rig's idle timer was reset and an estimate of the solver substeps per frame (C-372, F-019).");
         r.key("devVisCache", FLAG, "false", CLIENT, false, "devVisCache: A/B switch for a per-frame answer table in the zombie sight test (C-237 step 2): a tile asked twice in one frame reuses the game's first answer. Default off until the S6 pair shows a gain.");
         r.key("devSceneSec", NUM, "60", CLIENT, false, "devSceneSec: seconds from scene.start to scene.end (needs devScene).");
-        r.key("devZoom", TEXT, "", CLIENT, false, "devZoom: with devScene, hold local player 0's camera zoom at max (the farthest the game allows) or at a zoom level, clamped to the game's range, once the settle starts (C-371). Empty: the player's own zoom. For measuring far-zoom parts (persistentVbo, cutawayRadius, bakeMipLevels).");
+        r.key("devZoom", TEXT, "", CLIENT, false, "devZoom: with devScene, hold local player 0's camera zoom at max (the farthest the game allows) or at a zoom level, clamped to the game's range, once the settle starts (C-371). Empty: the player's own zoom. For measuring far-zoom parts (cutawayRadius, bakeMipLevels).");
         r.key("devSceneQuit", FLAG, "false", CLIENT, false, "devSceneQuit: quit to desktop 3 s after scene.end (needs devScene).");
         r.key("devNewSave", TEXT, "", CLIENT, false, "devNewSave: with devAutoContinue, create a new Sandbox world with this name on the active mod list instead of\n  pressing Continue (default sandbox settings, unemployed, no traits). Used by tools/newsave.sh.");
         r.key("devNewSaveAt", TEXT, "13652,3136,0", CLIENT, false, "devNewSaveAt: where the new world's player starts, x,y,z in squares.");
@@ -1097,9 +1092,6 @@ hordePack RENDER TRADEOFF needs=hordeBlood role=option
         r.key("devDriveKmh", NUM, "60", CLIENT, false, "devDriveKmh: target speed for devScene=drive.");
         r.key("devWeather", TEXT, "off", CLIENT, false, "devWeather: weather applied once at settle start (off = nothing; storm = the game's own debug storm trigger; fog = fog intensity held at 1; puddles = puddle size and wet ground held at 1, so puddles form at once) (needs devScene).");
         r.key("devHour", TEXT, "-1", CLIENT, false, "devHour: hour of day set once at settle start (-1 = leave it; 0-23; anything else is ignored) (needs devScene).");
-        r.key("persistentVbo", FLAG, "false", CLIENT, false, "persistentVbo: the sprite and puddle ring buffers keep persistently mapped storage (OpenGL 4.4) instead of new storage and a map per 64 KB batch.");
-        r.key("persistentVboSlots", NUM, "4", CLIENT, false, "persistentVboSlots: with persistentVbo, storages per buffer, used in turn (1 to 8; fewer when the rings would pass 64 MB).");
-        r.key("persistentVboFrameSync", FLAG, "true", CLIENT, false, "persistentVboFrameSync: acts only with persistentVbo. One fence per frame decides when a storage can be written again (false: one fence per batch).");
         r.key("vboBatchKb", NUM, "0", CLIENT, false, "vboBatchKb: batch size in KB of the drawer for lines, shapes, the map, fog and rain (0 = the game's 4; 8 to 1792).");
         r.key("vboSizeClasses", TEXT, "orphan", CLIENT, false, "vboSizeClasses: that drawer's uploads go into storage of a few fixed sizes, orphan or subdata, instead of new storage of the exact size each time (off = the game's way). orphan in a 12-minute zombie horde: median frame 1.4 % and 2.4 % shorter, slowest 1 % of frames 4.2 % and 0.8 % shorter (two launches each, 2026-12-17/18).");
         r.key("vboSizeClassMinKb", NUM, "64", CLIENT, false, "vboSizeClassMinKb: with vboSizeClasses, the smallest storage size in KB (4 to 4096, rounded down to a power of two).");
@@ -1248,7 +1240,7 @@ hordePack RENDER TRADEOFF needs=hordeBlood role=option
         r.key("invTooltipCache", FLAG, "false", CLIENT, false, "invTooltipCache: the inventory tooltip's measure pass is answered from a 250 ms cache; the\ndraw pass stays live. Off until the tooltip re-layout is needed.");
         r.key("luaListWalk", FLAG, "false", CLIENT, false, "luaListWalk: media/lua folder lists are built with one walk instead of one OS canonical-path\nquery per folder entry; junction-tainted trees keep the game's code. Same list and order.");
         r.key("modScanWalk", FLAG, "false", CLIENT, false, "modScanWalk: inside loadMod the file list and the relative paths come from one directory walk per\nroot; a root with a link, junction, %, non-ASCII, trailing-dot/space or dot-segment name keeps the\ngame's code. Same list, order and strings.");
-        r.key("bootDirCache", FLAG, "true", CLIENT, false, "bootDirCache: during boot, worker threads list every active mod folder once and the game's folder, path and attribute questions are answered from that list.\nPaths with links, junctions, %, non-ASCII, trailing dot or space take the game's code. Same lists, order and strings. Ends when the world loads.");
+        r.key("bootDirCache", FLAG, "false", CLIENT, false, "bootDirCache: during boot, worker threads list every active mod folder once and the game's folder, path and attribute questions are answered from that list.\nPaths with links, junctions, %, non-ASCII, trailing dot or space take the game's code. Same lists, order and strings. Ends when the world loads.");
         r.key("bootCanonCache", FLAG, "false", CLIENT, false, "bootCanonCache: under Proton/Wine, the full paths of mod folders the game works out at boot are kept between boots and reused while those folders are unchanged (each one costs ~3 ms under Wine). Windows: no effect.");
         r.key("bootNativeList", FLAG, "false", CLIENT, false, "bootNativeList: under Proton/Wine, bootDirCache's list of the mod folders comes from one Linux 'find' run instead of thousands of Wine file calls (Wine handles those one at a time). A folder it cannot list is listed the normal way. Windows: no effect. Needs bootDirCache.");
         r.key("zbPatchBatch", FLAG, "true", CLIENT, false, "zbPatchBatch: ZombieBuddy prepares each Java mod's patch classes one at a time, each a stop-the-world step that grows with the number of loaded classes; this prepares every patch class of a mod in one step. Same patches, same final classes.");

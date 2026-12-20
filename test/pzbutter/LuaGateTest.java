@@ -1445,13 +1445,12 @@ final class LuaGateTest {
         // the numbers and modes, through the features' own init, with values in the file that are not stock
         Settings.load(SelfTest.write("enabled=true\naimHoldMs=999\ncutawayRadius=9\ngridStackInterval=9\nroofHideDebounceFrames=9\nzoomEaseMs=9\n"
             + "bakeMipLevels=9\ntreeBakeMaxChunksPerSec=9\nsoundTickHz=9\nluaTickHz=9\njitMode=c1play\nlightSwitchCheckMs=9\npresentPacing=on\nvrr=on\nborderlessFullscreen=on\n"
-            + "numberZombiesBlended=9\nzombieLodFixed3d=99\nzombieModelAddBudgetUs=9\nzombieSimLodTiles=9\nzombieSimLodSteps=3\nvboBatchKb=512\nvboSizeClasses=orphan\npersistentVbo=true\nbakeNoSync=true\nbakeNoSyncCheck=true\nbakeBudgetGpu=true\nbakeBudgetAdaptive=true\ntextureBufferMb=256\ntextureCap=1024\nspikeThresholdMs=999\nspikeContextWindowMs=999\nvehicleSendMs=33\nlowerCpuMode=9\n"));
+            + "numberZombiesBlended=9\nzombieLodFixed3d=99\nzombieModelAddBudgetUs=9\nzombieSimLodTiles=9\nzombieSimLodSteps=3\nvboBatchKb=512\nvboSizeClasses=orphan\nbakeNoSync=true\nbakeNoSyncCheck=true\nbakeBudgetGpu=true\nbakeBudgetAdaptive=true\ntextureBufferMb=256\ntextureCap=1024\nspikeThresholdMs=999\nspikeContextWindowMs=999\nvehicleSendMs=33\nlowerCpuMode=9\n"));
         Settings.force(VALUE_KEYS);
         Settings.force(java.util.List.of("bakeNoSync")); Settings.force(java.util.List.of("bakeNoSyncCheck"));
         Settings.force(java.util.List.of("bakeBudgetGpu", "windSwayAutoTreeDetail"));
-        Settings.force(java.util.List.of("persistentVbo"));                                   // a switch, forced like the table's others (load cleared them)
         DeliveryPatches.initAimHold(); Cutaways.init(); GridGate.init(); ZoomEase.init(); BakeMisc.init(); ChunkTrees.init(); SoundTick.init(); LuaTick.init();
-        LightChecks.init(); FramePacer.init(); DisplayPolicy.init(); ZombieLod.init(); BatchSize.init(); UploadSizer.init(); PersistentVbo.init(); NoSync.init(); GpuTimer.init();
+        LightChecks.init(); FramePacer.init(); DisplayPolicy.init(); ZombieLod.init(); BatchSize.init(); UploadSizer.init(); NoSync.init(); GpuTimer.init();
         StreamPatches.init(); ChunkPacer.init(); Cores.init(); SceneDriver.init(); FileKnobs.init(); TextureCap.init(); SpikeContext.init(); CpuPatches.init();
         try {
             assert CpuPatches.mode() == 0 && CpuPatches.sleepMs(CpuPatches.MAIN, 0) == 0;   // lowerCpuMode: forced off, stock
@@ -1467,7 +1466,6 @@ final class LuaGateTest {
             assert ZombieLod.simTiles == 0 && ZombieLod.simSteps == 1 && !ZombieLod.simGuard.on;
             assert BatchSize.kb == 0 && !BatchSize.guard.on;                       // vboBatchKb: stock 4 KB, nothing installed
             assert UploadSizer.mode == 0 && !UploadSizer.guard.on;                  // vboSizeClasses: the game's upload
-            assert !PersistentVbo.guard.on;                                         // persistentVbo: the game's map and unmap
             assert !NoSync.guard.on && !NoSync.check;                               // bakeNoSync: the driver answers
             assert !StreamPatches.hotsaveGuard.on;                                  // hotsaveIntervalSec: stock 0
             assert !ChunkPacer.guard.on;                                            // chunk pacing off when both keys 0
@@ -1481,7 +1479,7 @@ final class LuaGateTest {
         } finally {
             Settings.load(SelfTest.write("enabled=true\n"));                         // back to the shipped values for the features that follow
             DeliveryPatches.initAimHold(); Cutaways.init(); GridGate.init(); ZoomEase.init(); BakeMisc.init(); ChunkTrees.init(); SoundTick.init();
-            LightChecks.init(); FramePacer.init(); DisplayPolicy.init(); ZombieLod.init(); BatchSize.init(); UploadSizer.init(); PersistentVbo.init(); NoSync.init(); GpuTimer.init(); SceneDriver.init();
+            LightChecks.init(); FramePacer.init(); DisplayPolicy.init(); ZombieLod.init(); BatchSize.init(); UploadSizer.init(); NoSync.init(); GpuTimer.init(); SceneDriver.init();
             SpikeContext.init();
         }
     }

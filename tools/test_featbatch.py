@@ -50,7 +50,6 @@ class FeatBatch(unittest.TestCase):
     def test_off_props_from_keys(self):
         off = fb.off_props(os.path.join(ROOT, "build", "keys.tsv"))
         self.assertIn("limiterSleep=false", off)
-        self.assertIn("persistentVbo=false", off)
         self.assertNotIn("driveTreeCutaway=false", off)   # stock-on: not a feature
         self.assertNotIn("enabled=false", off)
         # the NUM keys whose default is not stock are set to stock, from Keys (the four the old hard-coded list named, and the ones it missed)

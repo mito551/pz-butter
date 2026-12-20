@@ -4,7 +4,7 @@ import me.zed_0xff.zombie_buddy.Patch;
 
 /**
  * Plan 9 hooks (sprite buffers and GPU): thin {@code @Patch} adapters delegating to {@link UploadSizer}, {@link SmartRelease},
- * {@link BatchSize}, {@link PersistentVbo}, {@link NoSync}, {@link GlShadow}, and {@link GpuTimer}. Shared LWJGL state hooks
+ * {@link BatchSize}, {@link NoSync}, {@link GlShadow}, and {@link GpuTimer}. Shared LWJGL state hooks
  * ({@code glUseProgram}, {@code glLinkProgram}, {@code glActiveTexture}, {@code glBindTexture}, {@code glBindFramebuffer},
  * {@code glViewport}) live once in {@link GlPatches}.
  */
@@ -16,7 +16,6 @@ public final class GpuPatches {
         Features.run("SmartRelease", SmartRelease::init);
         Features.run("BatchSize", BatchSize::init);
         Features.run("UploadSizer", UploadSizer::init);
-        Features.run("PersistentVbo", PersistentVbo::init);
         Features.run("NoSync", NoSync::init);
         Features.run("GpuTimer", GpuTimer::init);
         Features.run("EarlyZ", EarlyZ::init);
@@ -73,51 +72,6 @@ public final class GpuPatches {
         public static void exit(@Patch.This Object self) { GpuPatches.onVboFormat(self); }
     }
 
-    // ---- persistentVbo ----
-
-    public static boolean onMapEnter(Object self) {
-        if (!PersistentVbo.guard.on && !PersistentVbo.anyAttached) return false;
-        if (!glThread()) return false;
-        try {
-            java.nio.ByteBuffer b = PersistentVbo.map(self);
-            if (b == null) return false;
-            PersistentVbo.pending = b;
-            return true;
-        } catch (Throwable t) {
-            PersistentVbo.guard.fail(t);
-            PersistentVbo.failover(self);
-            return false;
-        }
-    }
-
-    public static java.nio.ByteBuffer onMapExit(java.nio.ByteBuffer ret) {
-        java.nio.ByteBuffer p = PersistentVbo.pending;
-        if (p == null || !glThread()) return ret;
-        PersistentVbo.pending = null;
-        return p;
-    }
-
-    public static boolean onUnmapEnter(Object self) {
-        if (!PersistentVbo.anyAttached || !glThread()) return false;
-        try {
-            if (!PersistentVbo.unmap(self)) return false;
-            PersistentVbo.unmapSkipped = true;
-            return true;
-        } catch (Throwable t) { PersistentVbo.guard.fail(t); return false; }
-    }
-
-    public static boolean onUnmapExit(boolean ret) {
-        if (!PersistentVbo.unmapSkipped || !glThread()) return ret;
-        PersistentVbo.unmapSkipped = false;
-        return true;
-    }
-
-    public static void onRingRendered(Object ring) {
-        if (!PersistentVbo.anyAttached || PersistentVbo.frameSync || ring == null || !glThread()) return;
-        try { PersistentVbo.afterRingRender(ring); }
-        catch (Throwable t) { PersistentVbo.guard.fail(t); PersistentVbo.batchFailed(); }
-    }
-
     public static void onRenderFrameStart() {
         if (!GpuTimer.guard.on || !glThread()) return;
         try { GpuTimer.frameBegin(); }
@@ -144,41 +98,10 @@ public final class GpuPatches {
             try { MipTailStreaming.drainRenderStep(); }
             catch (Throwable t) { MipTailStreaming.guard.fail(t); }
         }
-        if (PersistentVbo.anyAttached) {
-            try { PersistentVbo.onSwap(); }
-            catch (Throwable t) { PersistentVbo.guard.fail(t); }
-        }
         if (GpuStats.guard.on) {   // @dev-begin
             try { GpuStats.tick(); }
             catch (Throwable t) { GpuStats.guard.fail(t); }
         }   // @dev-end
-    }
-
-    @Patch(className = "zombie.core.VBO.GLVertexBufferObject", methodName = "map", strictMatch = true)
-    @Uses({"gpu", "gpuStats"})
-    public static class VboMap {
-        @Patch.OnEnter(skipOn = true)
-        public static boolean enter(@Patch.This Object self) { return GpuPatches.onMapEnter(self); }
-
-        @Patch.OnExit(suppress = Throwable.class)
-        public static void exit(@Patch.Return(readOnly = false) java.nio.ByteBuffer ret) { ret = GpuPatches.onMapExit(ret); }
-    }
-
-    @Patch(className = "zombie.core.VBO.GLVertexBufferObject", methodName = "unmap")
-    @Uses({"gpu", "gpuStats"})
-    public static class VboUnmap {
-        @Patch.OnEnter(skipOn = true)
-        public static boolean enter(@Patch.This Object self) { return GpuPatches.onUnmapEnter(self); }
-
-        @Patch.OnExit(suppress = Throwable.class)
-        public static void exit(@Patch.Return(readOnly = false) boolean ret) { ret = GpuPatches.onUnmapExit(ret); }
-    }
-
-    @Patch(className = "zombie.core.SpriteRenderer$RingBuffer", methodName = "render")
-    @Uses({"gpu", "gpuStats"})
-    public static class RingRender {
-        @Patch.OnExit(suppress = Throwable.class)
-        public static void exit(@Patch.This Object self) { GpuPatches.onRingRendered(self); }
     }
 
     // ---- bakeNoSync, bakeNoSyncCheck (logic in NoSync; shared LWJGL state hooks live in GlPatches) ----

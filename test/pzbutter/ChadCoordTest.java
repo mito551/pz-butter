@@ -58,7 +58,7 @@ final class ChadCoordTest {
     static void tableKeysAreKnown() {
         Set<String> known = Keys.BY_NAME.keySet();
         for (ChadCoord.Row r : ChadCoord.TABLE) for (String k : r.ourKeys()) check(known.contains(k), "unknown key " + k + " in row " + r.part());
-        check(ChadCoord.TABLE.size() == 50, "50 rows, got " + ChadCoord.TABLE.size());
+        check(ChadCoord.TABLE.size() == 49, "49 rows, got " + ChadCoord.TABLE.size());
     }
 
     /**
@@ -140,7 +140,7 @@ final class ChadCoordTest {
 
     static void noWholeFeatureForcedByUnionRows() {
         Set<String> forced = ChadCoord.mainForces(ALL_ON, NONE);
-        for (String k : List.of("luaBudget", "luaTickHz", "bakeScheduler", "scriptParserFast", "persistentVbo", "luaBudgetAuto"))
+        for (String k : List.of("luaBudget", "luaTickHz", "bakeScheduler", "scriptParserFast", "luaBudgetAuto"))
             check(!forced.contains(k), "must stay on when Chad is present: " + k);
     }
 
