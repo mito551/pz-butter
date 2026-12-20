@@ -177,6 +177,7 @@ renderPoolLeakFix RENDER SPEEDUP unit=gpu role=fix
 processItemsFast ENTITIES SPEEDUP unit=entity role=part
 cutawayNoRegex WORLD SPEEDUP unit=parsers role=part
 natureFindFast WORLD SPEEDUP unit=parsers role=part
+scriptHeaderFast BOOT SPEEDUP unit=parsers role=part
 regionWorkerFast WORLD SPEEDUP unit=streaming role=part
 luaStringPool LUA SPEEDUP unit=luaengine role=part
 wovenJar BOOT TRADEOFF unit=launch role=option
@@ -921,6 +922,7 @@ hordePack RENDER TRADEOFF needs=hordeBlood role=option
         r.key("fboPoolTrimFix", FLAG, "true", CLIENT, false, "fboPoolTrimFix: the chunk framebuffer pool no longer stays at its peak size; chunks unused for ten seconds of frames are freed, two per second, keeping two per height, so video memory drops after a busy area and the next request builds a fresh one like an empty pool does.");
         r.key("renderPoolLeakFix", FLAG, "true", CLIENT, false, "renderPoolLeakFix: the model render pool lets go of the last frame's model data when you leave a world, and the throwaway body description built for each corpse draw gives its bone transforms back to the pool instead of dropping them; saves allocation churn and a little memory, nothing changes on screen.");
         r.key("processItemsFast", FLAG, "false", CLIENT, false, "processItemsFast: the cell's item-removal step, which runs twice a frame, is skipped when no item is waiting to be removed; stock walks every item in the world each time just to remove nothing.");
+        r.key("scriptHeaderFast", FLAG, "false", CLIENT, false, "scriptHeaderFast: while the game reads its script files, the part of each block in front of the first brace is cut out with a plain character search instead of a text pattern that is compiled for every block; same text comes out, boot is a little shorter.");
         r.key("natureFindFast", FLAG, "false", CLIENT, false, "natureFindFast: finding the grass or tile type of a square while a chunk loads is a plain loop instead of building a stream, a closure and an Optional for every grass tile; same type is found.");
         r.key("cutawayNoRegex", FLAG, "false", CLIENT, false, "cutawayNoRegex: the cutaway drawing of medical and roof tiles reads the number at the end of a tile name with a plain string search instead of compiling a text pattern every time; same number comes out.");
         r.key("regionWorkerFast", FLAG, "false", CLIENT, false, "regionWorkerFast: the region worker reads and writes its header file through a buffer (one system call instead of one per byte), and stopping it waits for the thread to end instead of spinning a core.");
