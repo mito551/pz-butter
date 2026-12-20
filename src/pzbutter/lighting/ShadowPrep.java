@@ -98,7 +98,7 @@ public final class ShadowPrep {
             }
             @Override public void accept(CodeBuilder cb, CodeElement e) { cb.with(e); }
         };
-        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+        byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("calculateShadowParams")
                 && x.methodType().equalsString("(Lzombie/iso/objects/ShadowParams;)Lzombie/iso/objects/ShadowParams;"), head));
         if (seen[0] != 1) return null;

@@ -96,14 +96,7 @@ final class Preload {
             BootSampler.start(Thread.currentThread());
             try { ZbTransform.install(ZbAccess.instrumentation()); }
             catch (Throwable t) { try { Log.say("zbTransform install " + t); } catch (Throwable ignored) {} }
-            try { AtmoLightAccess.install(ZbAccess.instrumentation()); }
-            catch (Throwable t) { try { Log.say("atmosphericLight install " + t); } catch (Throwable ignored) {} }
-            try { GlPops.install(ZbAccess.instrumentation()); }
-            catch (Throwable t) { try { Log.say("glPops install " + t); } catch (Throwable ignored) {} }
-            try { RealWaterCoord.install(ZbAccess.instrumentation()); }
-            catch (Throwable t) { try { Log.say("realWater install " + t); } catch (Throwable ignored) {} }
-            try { ModPorts.install(ZbAccess.instrumentation()); }
-            catch (Throwable t) { try { Log.say("modPorts install " + t); } catch (Throwable ignored) {} }
+            ModPremain.install(FastTransform.Registrar.of(ZbAccess.instrumentation()));   // Atmospheric Light, GL pops, Real Water, mod ports: one transformer
             ModWatch.preInit();   // the boot's mod-folder walk (getAllModFolders) runs before Main
             var inst = ZbAccess.instrumentation();
             var loaded = new HashSet<String>();

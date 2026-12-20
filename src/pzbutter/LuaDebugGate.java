@@ -49,7 +49,7 @@ public final class LuaDebugGate {
                 cb.with(e);
             }
         };
-        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+        byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             mm -> mm.methodName().equalsString("luaMainloop") && mm.methodType().equalsString("()V"), ct));
         return sites[0] == SITES ? out : null;   // another game version: leave the loop alone
     }

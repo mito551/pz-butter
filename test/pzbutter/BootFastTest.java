@@ -366,7 +366,7 @@ final class BootFastTest {
 
     static void gateRefusesStaleLocals() {
         var cl = ClassLoader.getSystemClassLoader();
-        var cf = WorkerTransform.classFile(cl);
+        var cf = FastTransform.classFile(cl);
         var model = cf.parse(FastTest.bytes(BootRewrites.IMAGEDATA + ".class"));
         byte[] bad = cf.transformClass(model, java.lang.classfile.ClassTransform.transformingMethodBodies(
             mm -> mm.methodName().equalsString("performPreMultipliedAlpha") && mm.methodType().equalsString("(Lzombie/core/textures/MipMapLevel;)V"),

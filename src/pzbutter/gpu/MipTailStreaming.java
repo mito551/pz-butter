@@ -231,7 +231,7 @@ public final class MipTailStreaming {
             }
             @Override public void accept(CodeBuilder cb, CodeElement e) { cb.with(e); }
         };
-        ClassFile cf = WorkerTransform.classFile(loader);
+        ClassFile cf = FastTransform.classFile(loader);
         byte[] out = cf.transformClass(m, ClassTransform.transformingMethodBodies(
             mm -> mm.methodName().equalsString("createTexture") && mm.methodType().equalsString("(Z)V"), createT));
         out = cf.transformClass(cf.parse(out), ClassTransform.transformingMethodBodies(

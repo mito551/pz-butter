@@ -99,7 +99,7 @@ public final class CondFast {
         ClassDesc self = ClassDesc.ofInternalName(REFERENCE), pkg = ClassDesc.of("zombie.core.skinnedmodel.advancedanimation.AnimationVariableHandle"),
             source = ClassDesc.of("zombie.core.skinnedmodel.advancedanimation.IAnimationVariableSource"),
             slot = ClassDesc.of("zombie.core.skinnedmodel.advancedanimation.IAnimationVariableSlot");
-        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+        byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("getVariable") && x.methodType().equalsString(GET), new CodeTransform() {
                 @Override public void atStart(CodeBuilder cb) {
                     var have = cb.newLabel();
@@ -116,7 +116,7 @@ public final class CondFast {
                 }
                 @Override public void accept(CodeBuilder cb, CodeElement e) { cb.with(e); }
             }));
-        return WorkerTransform.classFile(loader).transformClass(ClassFile.of().parse(out), ClassTransform.endHandler(cb ->
+        return FastTransform.classFile(loader).transformClass(ClassFile.of().parse(out), ClassTransform.endHandler(cb ->
             cb.withField("pzb$how", ConstantDescs.CD_Object, ClassFile.ACC_PUBLIC | ClassFile.ACC_TRANSIENT | ClassFile.ACC_SYNTHETIC)));
     }
 
@@ -131,7 +131,7 @@ public final class CondFast {
         ClassDesc self = ClassDesc.ofInternalName(CONDITION), context = ClassDesc.of("zombie.characters.action.ActionContext"),
             animatable = ClassDesc.of("zombie.core.skinnedmodel.advancedanimation.IAnimatable"),
             source = ClassDesc.of("zombie.core.skinnedmodel.advancedanimation.IAnimationVariableSource");
-        return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+        return FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("passes") && x.methodType().equalsString(PASSES), new CodeTransform() {
                 @Override public void atStart(CodeBuilder cb) {
                     var stock = cb.newLabel();

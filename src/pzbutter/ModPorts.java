@@ -9,10 +9,6 @@ import java.lang.classfile.instruction.FieldInstruction;
 import java.lang.classfile.instruction.InvokeInstruction;
 import java.lang.constant.ClassDesc;
 import java.lang.constant.MethodTypeDesc;
-import java.lang.instrument.ClassFileTransformer;
-import java.lang.instrument.Instrumentation;
-import java.nio.charset.StandardCharsets;
-import java.security.ProtectionDomain;
 
 /**
  * Outdated mods compiled against 42.22 touch members 42.23 removed, and fail with NoSuchFieldError/NoSuchMethodError at that line.
@@ -24,12 +20,12 @@ import java.security.ProtectionDomain;
  * </ul>
  * A rule is active only when the running game jar lacks its member.
  */
-public final class ModPorts implements ClassFileTransformer {
+public final class ModPorts {
     private ModPorts() {}
 
     static final String PROTO = "se/krka/kahlua/vm/Prototype";
     static final String PLAYER = "zombie/characters/IsoPlayer";
-    private static final byte[] FILENAME = ascii("filename"), PROTO_ASCII = ascii(PROTO), GET_PLAYERS = ascii("getPlayers");
+    private static final byte[] FILENAME = ModPremain.ascii("filename"), PROTO_ASCII = ModPremain.ascii(PROTO), GET_PLAYERS = ModPremain.ascii("getPlayers");
     private static final ClassDesc COMPAT = ClassDesc.ofInternalName("pzbutter/GameCompat");
     private static final MethodTypeDesc FULL_NAME = MethodTypeDesc.ofDescriptor("(L" + PROTO + ";)Ljava/lang/String;");
     private static final MethodTypeDesc PLAYERS = MethodTypeDesc.ofDescriptor("()Ljava/util/ArrayList;");
@@ -38,9 +34,7 @@ public final class ModPorts implements ClassFileTransformer {
     static boolean fileRule = !has(PROTO, "filename", "Ljava/lang/String;", false);
     static boolean playersRule = !has(PLAYER, "getPlayers", "()Ljava/util/ArrayList;", true);   // 42.23 kept the name, returns List
 
-    private static byte[] ascii(String s) { return s.getBytes(StandardCharsets.US_ASCII); }
-
-    /** True when the game's class file declares the member with this descriptor, or cannot be read (then the rule stays off). */
+        /** True when the game's class file declares the member with this descriptor, or cannot be read (then the rule stays off). */
     static boolean has(String internal, String name, String desc, boolean method) {
         try (var in = ClassLoader.getSystemResourceAsStream(internal + ".class")) {
             if (in == null) return true;
@@ -50,39 +44,18 @@ public final class ModPorts implements ClassFileTransformer {
         } catch (Throwable t) { return true; }
     }
 
-    /** Premain, before any mod jar loads. */
-    static void install(Instrumentation inst) {
-        if (inst == null || !Settings.enabled || !(fileRule || playersRule)) return;
-        inst.addTransformer(new ModPorts(), false);
-    }
-
-    @Override public byte[] transform(Module module, ClassLoader loader, String name, Class<?> redefining, ProtectionDomain pd, byte[] bytes) {
-        if (redefining != null || !GlPops.modClass(name) || !mentions(bytes)) return null;
-        try {
-            ClassLoader l = loader == null ? ClassLoader.getSystemClassLoader() : loader;
+    static final ModPremain.Rule RULE = new ModPremain.Rule() {
+        @Override public String tag() { return "modPorts"; }
+        @Override public byte[] apply(String name, byte[] bytes, ClassLoader loader) {
+            if (!ModPremain.isModClass(name) || !mentions(bytes)) return null;
             byte[] out = rewrite(bytes);
-            if (out == null) return null;
-            String bad = FastTransform.verifyError(out, l);
-            if (bad != null) { Log.say("modPorts: " + name + " does not verify, left stock: " + bad); return null; }
-            Log.say("modPorts: " + name + " used a member 42.23 removed: now answered by GameCompat");
+            if (out != null) Log.say("modPorts: " + name + " used a member 42.23 removed: now answered by GameCompat");
             return out;
-        } catch (Throwable t) {
-            Log.say("modPorts: " + name + " left stock: " + t);
-            return null;
         }
-    }
+    };
 
     private static boolean mentions(byte[] b) {
-        return b != null && (fileRule && indexOf(b, FILENAME) >= 0 && indexOf(b, PROTO_ASCII) >= 0 || playersRule && indexOf(b, GET_PLAYERS) >= 0);
-    }
-
-    private static int indexOf(byte[] hay, byte[] needle) {
-        outer:
-        for (int i = 0, last = hay.length - needle.length; i <= last; i++) {
-            for (int j = 0; j < needle.length; j++) if (hay[i + j] != needle[j]) continue outer;
-            return i;
-        }
-        return -1;
+        return fileRule && ModPremain.containsAscii(b, FILENAME) && ModPremain.containsAscii(b, PROTO_ASCII) || playersRule && ModPremain.containsAscii(b, GET_PLAYERS);
     }
 
     static boolean isFileRead(CodeElement e) {

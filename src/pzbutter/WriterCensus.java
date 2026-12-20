@@ -108,7 +108,7 @@ public final class WriterCensus {
         Set<String> names = LIST.get(cls);
         if (names == null) return null;
         int[] done = new int[1];
-        byte[] out = WorkerTransform.classFile(loader).transformClass(model, (cb, e) -> {
+        byte[] out = FastTransform.classFile(loader).transformClass(model, (cb, e) -> {
             if (e instanceof MethodModel mm && mm.code().isPresent() && names.contains(mm.methodName().stringValue())) {
                 String who = cls.substring(cls.lastIndexOf('/') + 1) + "." + mm.methodName().stringValue();
                 cb.transformMethod(mm, (mb, el) -> {

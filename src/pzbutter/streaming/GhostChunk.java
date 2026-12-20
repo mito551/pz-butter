@@ -224,7 +224,7 @@ public final class GhostChunk {
             }
             @Override public void accept(CodeBuilder cb, CodeElement e) { cb.with(e); }
         };
-        ClassFile cf = WorkerTransform.classFile(loader);
+        ClassFile cf = FastTransform.classFile(loader);
         byte[] out = cf.transformClass(m, ClassTransform.transformingMethodBodies(
             mm -> mm.methodName().equalsString("doLoadGridsquare") && mm.methodType().equalsString("()V"), loadT));
         out = cf.transformClass(cf.parse(out), ClassTransform.transformingMethodBodies(

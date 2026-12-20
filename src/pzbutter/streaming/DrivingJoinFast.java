@@ -141,7 +141,7 @@ public final class DrivingJoinFast {
                 cb.invokestatic(djf, "setDirtyRecalc", MethodTypeDesc.of(ConstantDescs.CD_void, player, ConstantDescs.CD_float));
             } else cb.with(e);
         };
-        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+        byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             mm -> mm.methodName().equalsString("updateInternal") && mm.methodType().equalsString("()V"), ct));
         return hits[0] == 1 ? out : null;
     }
@@ -160,7 +160,7 @@ public final class DrivingJoinFast {
                 cb.invokestatic(djf, "wakePathfind", MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_Object));
             } else cb.with(e);
         };
-        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+        byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             mm -> mm.methodName().equalsString("addChunkToWorld") && mm.methodType().equalsString("(Lzombie/iso/IsoChunk;)V"), ct));
         return hits[0] == 1 ? out : null;
     }

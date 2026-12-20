@@ -96,7 +96,7 @@ final class CensusTransform implements ClassFileTransformer {
         }
 
         ClassLoader l = ClassLoader.getSystemClassLoader();
-        ClassFile cf = WorkerTransform.classFile(l);
+        ClassFile cf = FastTransform.classFile(l);
 
         List<CensusSites.Site>[] currentSites = new List[1];
         int[] curOff = {0};

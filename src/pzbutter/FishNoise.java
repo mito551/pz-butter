@@ -125,7 +125,7 @@ public final class FishNoise {
                 .anyMatch(e -> e instanceof InvokeInstruction i && i.name().equalsString("changed"))) return null;
         ClassDesc self = ClassDesc.of("pzbutter.FishNoise");
         MethodTypeDesc none = MethodTypeDesc.of(ConstantDescs.CD_void);
-        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethods(
+        byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethods(
             x -> CHANGES.contains(x.methodName().stringValue()),
             (mb, me) -> {
                 if (me instanceof java.lang.classfile.CodeModel code) mb.transformCode(code, new CodeTransform() {
@@ -134,7 +134,7 @@ public final class FishNoise {
                 });
                 else mb.with(me);
             }));
-        return WorkerTransform.classFile(loader).transformClass(ClassFile.of().parse(out), ClassTransform.transformingMethodBodies(
+        return FastTransform.classFile(loader).transformClass(ClassFile.of().parse(out), ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("updateFishingData"), (cb, e) -> {
                 cb.with(e);
                 if (isExpiry(e)) cb.invokestatic(self, "changed", none);

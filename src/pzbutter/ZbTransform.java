@@ -118,7 +118,7 @@ final class ZbTransform implements ClassFileTransformer {
             }
             @Override public void accept(CodeBuilder cb, CodeElement e) { cb.with(e); }
         };
-        return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+        return FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString(s.method()) && x.methodType().equalsString(s.desc()), ct));
     }
 

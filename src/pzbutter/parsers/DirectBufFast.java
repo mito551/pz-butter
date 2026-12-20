@@ -224,7 +224,7 @@ public final class DirectBufFast {
             }
             @Override public void accept(CodeBuilder cb, CodeElement e) { cb.with(e); }
         };
-        ClassFile cf = WorkerTransform.classFile(loader);
+        ClassFile cf = FastTransform.classFile(loader);
         byte[] out = cf.transformClass(m, ClassTransform.transformingMethodBodies(
             mm -> mm.methodName().equalsString("allocate") && mm.methodType().equalsString("(I)Lzombie/core/utils/WrappedBuffer;"), allocT));
         out = cf.transformClass(cf.parse(out), ClassTransform.transformingMethodBodies(
@@ -267,7 +267,7 @@ public final class DirectBufFast {
             }
             cb.with(e);
         };
-        ClassFile cf = WorkerTransform.classFile(loader);
+        ClassFile cf = FastTransform.classFile(loader);
         byte[] out = cf.transformClass(m, ClassTransform.transformingMethodBodies(
             mm -> mm.methodName().equalsString("<init>") && mm.methodType().equalsString("(I)V"), initT));
         out = cf.transformClass(cf.parse(out), ClassTransform.transformingMethodBodies(

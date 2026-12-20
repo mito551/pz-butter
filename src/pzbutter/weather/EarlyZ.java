@@ -52,7 +52,7 @@ public final class EarlyZ {
                     MethodTypeDesc.ofDescriptor("(Ljava/lang/String;Lzombie/core/opengl/ShaderUnit;)Ljava/lang/String;"));
             }
         };
-        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+        byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("compile") && x.methodType().equalsString("()Z"), ct));
         return hits[0] == 1 ? out : null;
     }

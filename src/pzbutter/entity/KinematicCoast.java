@@ -171,7 +171,7 @@ public final class KinematicCoast {
             }
             @Override public void accept(CodeBuilder cb, CodeElement e) { cb.with(e); }
         };
-        return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+        return FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             mm -> mm.methodName().equalsString("update") && mm.methodType().equalsString("()V"), ct));
     }
 }

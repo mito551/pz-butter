@@ -136,7 +136,7 @@ final class PipeRewrites {
                     seen.add(f.name().stringValue());
                 }
             };
-            byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(t));
+            byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(t));
             return seen.equals(fields.keySet()) ? out : null;
         } catch (Throwable t) {
             return null;
@@ -190,7 +190,7 @@ final class PipeRewrites {
                         mb -> mm.forEach(el -> { if (!(el instanceof java.lang.classfile.AccessFlags)) mb.with(el); }));
                 } else cb.with(e);
             };
-            byte[] out = WorkerTransform.classFile(loader).transformClass(m, t);
+            byte[] out = FastTransform.classFile(loader).transformClass(m, t);
             return n[0] == methods.size() ? out : null;
         } catch (Throwable t) {
             return null;
@@ -242,7 +242,7 @@ final class PipeRewrites {
                     }));
                 } else cb.with(e);
             };
-            byte[] out = WorkerTransform.classFile(loader).transformClass(m, t);
+            byte[] out = FastTransform.classFile(loader).transformClass(m, t);
             return n[0] == 9 ? out : null;
         } catch (Throwable t) {
             return null;
@@ -264,7 +264,7 @@ final class PipeRewrites {
                 cb.invokestatic(ClassDesc.of("pzbutter.UpdateBatch"), "pom", MethodTypeDesc.of(ConstantDescs.CD_float, ClassDesc.of("zombie.GameTime")));
             } else cb.with(e);
         };
-        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(ct));
+        byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(ct));
         return found[0] > 0 ? out : null;
     }
 }

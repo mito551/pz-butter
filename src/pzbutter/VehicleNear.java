@@ -180,7 +180,7 @@ public final class VehicleNear {
                 else cb.with(e);
             }
         });
-        return WorkerTransform.classFile(loader).transformClass(m, java.lang.classfile.ClassTransform.transformingMethodBodies(
+        return FastTransform.classFile(loader).transformClass(m, java.lang.classfile.ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("isVehicleBetween") && x.methodType().equalsString("(FFF)Z"), ct));
     }
 

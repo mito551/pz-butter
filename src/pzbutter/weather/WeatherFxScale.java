@@ -122,7 +122,7 @@ public final class WeatherFxScale {
             }
             cb.with(e);
         };
-        var cf = WorkerTransform.classFile(loader);   // two passes: a chained pair of method-body transforms dropped the first
+        var cf = FastTransform.classFile(loader);   // two passes: a chained pair of method-body transforms dropped the first
         byte[] one = cf.transformClass(m, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("checkFbos"), fbos));
         return cf.transformClass(cf.parse(one), ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("drawFxLayered"), layered));
     }

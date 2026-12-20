@@ -86,7 +86,7 @@ public final class WorldSounds {
             }
         }
         if (sites != 1) return null;
-        return WorkerTransform.classFile(loader).transformClass(m, java.lang.classfile.ClassTransform.transformingMethodBodies(
+        return FastTransform.classFile(loader).transformClass(m, java.lang.classfile.ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("addSound"),
             java.lang.classfile.CodeTransform.ofStateful(() -> new java.lang.classfile.CodeTransform() {
                 boolean chunkList;

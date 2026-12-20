@@ -54,7 +54,7 @@ public final class ListenerGate {
         if (!m.thisClass().asInternalName().equals(PipeRewrites.EVENTS)) return null;
         if (m.methods().stream().noneMatch(PipeRewrites::plainTrigger)) return null;
         guard.arm();   // the rewrite runs only when the key is on
-        return WorkerTransform.classFile(loader).transformClass(m, java.lang.classfile.ClassTransform.transformingMethods(
+        return FastTransform.classFile(loader).transformClass(m, java.lang.classfile.ClassTransform.transformingMethods(
             PipeRewrites::plainTrigger, (mb, me) -> {
                 if (me instanceof java.lang.classfile.CodeModel code) mb.transformCode(code, new CodeTransform() {
                     @Override public void atStart(CodeBuilder cb) {

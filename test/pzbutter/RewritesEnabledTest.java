@@ -5,31 +5,22 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
-/** Plan 38 Task 3: R.enabled() from ALSO_BY data answers as the hand-written switch did, for every on/off combination. */
+/** R.enabled() answers its contract for every on/off combination of its own key and its alsoBy keys (Arch Task 10: no hand mirror). */
 final class RewritesEnabledTest {
     private RewritesEnabledTest() {}
 
-    // the switch as it stood before Plan 38 T3 (num reads already in their one-argument form, T2)
-    static boolean oldEnabled(Rewrites.R r) {
-        String key = r.key();
+    /**
+     * The contract of R.enabled(): GameServer's rewrite follows luaPrecompile alone; fileInflight follows
+     * bootPump or a resolved inflight number; every other rewrite follows its own key or any of its alsoBy keys.
+     */
+    static boolean expected(Rewrites.R r) {
         if (r.cls().equals(BootRewrites.GS)) return Settings.enabled && "true".equalsIgnoreCase(String.valueOf(Settings.raw("luaPrecompile")).trim());
-        return switch (key) {
-            case "lightingBudget" -> Settings.enabled && Settings.num("lightingBudget") > 0 || Settings.flag("lightInfoChunkGate");
-            case "renderChunkTopUp", "lightingNewChunkBudget", "lightSwitchCheckMs" -> Settings.enabled && Settings.num(key) > 0;
-            case "fileInflight" -> Settings.enabled && (Settings.flag("bootPump") || FileKnobs.resolveInflight(Settings.num("fileInflight"), Runtime.getRuntime().availableProcessors()) > 0);
-            case "texCompress" -> Settings.flag("texCompress") || Settings.flag("texCompressDiskCache");
-            case "hotsaveStaged" -> Settings.flag(key) || Settings.flag("hotsaveSlack");
-            case "vehicleSmooth" -> Settings.enabled && (Settings.flag(key) || Settings.num("physicsStepHz") > 0) || Settings.flag("devPhysicsStepLog");
-            case "handoffLinkDefer" -> Settings.flag(key) || Settings.flag("devRecalcDeferCheck");
-            case "handoffPairMemo" -> Settings.flag(key) || Settings.flag("devPairMemoCheck");
-            case "handoffBorderBits" -> Settings.flag(key) || Settings.flag("devBorderBitsCheck");
-            case "separateEdgeBits" -> Settings.flag(key) || Settings.flag("devEdgeBitsCheck");
-            case "zombieStatsFold" -> Settings.flag(key) || Settings.flag("entityUpdateParallel");
-            case "noClickToStart" -> Settings.flag(key) || Settings.flag("fastRejoin");
-            case "puddleEarlyZ" -> Settings.flag("puddleEarlyZ") || Settings.flag("fogEarlyZ");
-            case "glCounters" -> Settings.flag(key) || Settings.flag("fogPass") || Settings.flag("rainTilesInstanced") || Settings.flag("bakeNoSyncState") || Settings.flag("texParamCache");
-            default -> Settings.flag(key);
-        };
+        if (LuajitCoord.skips(r.cls())) return false;
+        if (r.key().equals("fileInflight"))
+            return Settings.enabled && (Settings.flag("bootPump") || FileKnobs.resolveInflight(Settings.num("fileInflight"), Runtime.getRuntime().availableProcessors()) > 0);
+        if (Settings.flag(r.key())) return true;
+        for (String k : r.alsoBy()) if (Settings.flag(k) || Keys.BY_NAME.get(k).type() == Keys.Type.NUM && Settings.num(k) > 0) return true;
+        return r.key().length() > 0 && Keys.BY_NAME.get(r.key()).type() == Keys.Type.NUM && Settings.num(r.key()) > 0;
     }
 
     static String onValue(String k) {
@@ -51,6 +42,8 @@ final class RewritesEnabledTest {
     static void run() {
         int compared = 0;
         for (Rewrites.R r : Rewrites.ALL) {
+            assert Keys.BY_NAME.containsKey(r.key()) : "unknown key " + r.key();
+            for (String k : r.alsoBy()) assert Keys.BY_NAME.containsKey(k) : r.key() + " alsoBy unknown key " + k;
             Set<String> ks = new LinkedHashSet<>();
             ks.add(r.key());
             ks.addAll(r.alsoBy());
@@ -62,9 +55,15 @@ final class RewritesEnabledTest {
                     StringBuilder p = new StringBuilder("enabled=" + enabled + "\n");
                     for (int i = 0; i < l.size(); i++) p.append(l.get(i)).append('=').append((bits >> i & 1) != 0 ? onValue(l.get(i)) : offValue(l.get(i))).append('\n');
                     Settings.load(SelfTest.write(p.toString()));
-                    assert r.enabled() == oldEnabled(r) : r.key() + " " + r.cls() + " " + p;
+                    assert r.enabled() == expected(r) : r.key() + " " + r.cls() + " " + p;
                     compared++;
                 }
+        }
+        // the class-conflict report names the alsoBy keys too (fastRejoin on GameLoadingState, fogPass on a game class that pops)
+        for (Rewrites.R r : Rewrites.ALL) {
+            if (r.alsoBy().isEmpty() || r.key().equals("hordeOpen")) continue;
+            var hit = ModCompat.rewriteConflicts(Rewrites.ALL, List.of(new ModCompat.Target(r.cls().replace('/', '.'), "m", true, "Other.jar", "replace", "")));
+            assert hit.size() == 1 && r.alsoBy().stream().allMatch(k -> hit.get(0)[3].contains(k)) : r.key() + " " + hit.stream().map(java.util.Arrays::toString).toList();
         }
         Settings.load(SelfTest.write("enabled=true\nrenderChunkTopUp=3\n"));
         assert Rewrites.on("renderChunkTopUp") && !Rewrites.on("propIdCache");   // a flag that is off by default (cutawayFast is on by default since defaultsRev 3)

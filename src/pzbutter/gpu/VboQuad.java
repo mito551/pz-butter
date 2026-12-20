@@ -105,7 +105,7 @@ public final class VboQuad {
         var floats = Collections.nCopies(24, ConstantDescs.CD_float);
         var params = new java.util.ArrayList<ClassDesc>(floats);
         params.add(0, ConstantDescs.CD_Object);
-        return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethods(
+        return FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethods(
             x -> x.methodName().equalsString("addQuad") && x.methodType().equalsString(DESC), (mb, me) -> {
                 if (me instanceof java.lang.classfile.CodeModel code) mb.transformCode(code, new CodeTransform() {
                     @Override public void atStart(CodeBuilder cb) {

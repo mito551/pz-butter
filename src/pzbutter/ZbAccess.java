@@ -15,7 +15,14 @@ import java.util.function.BiPredicate;
 
 /** The single adapter over ZombieBuddy's internal classes and fields (Loader, Config, PatchTransformer, ModApprovalsStore, ZBSVerifier). */
 final class ZbAccess {
-    private static final String LOADER = "me.zed_0xff.zombie_buddy.Loader";
+    static final String LOADER = "me.zed_0xff.zombie_buddy.Loader";
+
+    /** ZombieBuddy's Loader.loadMods(List), made accessible: the one place RetransformBatch's window reaches it. */
+    static java.lang.reflect.Method loadModsMethod(String loaderClassName) throws ReflectiveOperationException {
+        java.lang.reflect.Method m = Class.forName(loaderClassName, false, ClassLoader.getSystemClassLoader()).getDeclaredMethod("loadMods", java.util.List.class);
+        m.setAccessible(true);
+        return m;
+    }
 
     private ZbAccess() {}
 

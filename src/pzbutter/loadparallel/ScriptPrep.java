@@ -120,7 +120,7 @@ public final class ScriptPrep {
                 }
             }
         };
-        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("loadScripts"), ct));
+        byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("loadScripts"), ct));
         if (seen[0] != 1 || seen[1] < 1) return null;
         guard.arm();   // the rewrite runs only when the key is on
         return out;

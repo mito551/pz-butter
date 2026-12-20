@@ -31,7 +31,7 @@ final class ZombieRewrites {
             if (!isGetActionGroup(e)) { cb.with(e); return; }
             cb.invokestatic(memo, "actionGroup", MethodTypeDesc.of(ConstantDescs.CD_Object, ConstantDescs.CD_String)).checkcast(ag);
         };
-        return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(ct));
+        return FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(ct));
     }
 
     private static boolean isParamUpdate(java.lang.classfile.CodeElement e) {
@@ -80,7 +80,7 @@ final class ZombieRewrites {
             }
             cb.with(e);
         };
-        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+        byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("addSound") && x.methodType().equalsString(desc), ct));
         return hits[0] == 1 ? out : null;
     }
@@ -124,7 +124,7 @@ final class ZombieRewrites {
             if (!isParamUpdate(e)) { cb.with(e); return; }
             cb.aload(0).invokestatic(ClassDesc.of("pzbutter.ZombiePatches"), "onParams", MethodTypeDesc.of(ConstantDescs.CD_void, list, chr));
         };
-        return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+        return FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("updateEmitter") && x.methodType().equalsString("()V"), ct));
     }
 
@@ -148,7 +148,7 @@ final class ZombieRewrites {
                 cb.invokestatic(ClassDesc.of("pzbutter.ZombieMemo"), "renderLastSafe", MethodTypeDesc.of(ConstantDescs.CD_boolean)).ifne(br.target());
             }
         };
-        return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+        return FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("renderlast") && x.methodType().equalsString("()V"), ct));
     }
 
@@ -198,7 +198,7 @@ final class ZombieRewrites {
                     .aload(2).areturn();
             });
         });
-        return WorkerTransform.classFile(loader).transformClass(m, add);
+        return FastTransform.classFile(loader).transformClass(m, add);
     }
 
     static final String CHARACTER = "zombie/characters/IsoGameCharacter";
@@ -229,7 +229,7 @@ final class ZombieRewrites {
               .aload(1).areturn();
         });
         if (body == null) return null;
-        return WorkerTransform.classFile(loader).transformClass(java.lang.classfile.ClassFile.of().parse(body), ClassTransform.endHandler(cb ->
+        return FastTransform.classFile(loader).transformClass(java.lang.classfile.ClassFile.of().parse(body), ClassTransform.endHandler(cb ->
             cb.withField("pzb$sm", sm, java.lang.classfile.ClassFile.ACC_PUBLIC | java.lang.classfile.ClassFile.ACC_TRANSIENT | java.lang.classfile.ClassFile.ACC_SYNTHETIC)));
     }
 
@@ -253,7 +253,7 @@ final class ZombieRewrites {
                 .invokestatic(ClassDesc.of("pzbutter.ZombieMemo"), "ragdollChanged", MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_Object, ConstantDescs.CD_Object));
             cb.with(e);
         };
-        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(ct));
+        byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(ct));
         ZombieMemo.ragdollWritesOk = out != null;
         return out;
     }
@@ -277,7 +277,7 @@ final class ZombieRewrites {
                 cb.with(e);
             }
         };
-        return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+        return FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> names.contains(x.methodName().stringValue()) && x.methodType().equalsString("()Z"), ct));
     }
 
@@ -306,7 +306,7 @@ final class ZombieRewrites {
             x -> x.methodName().equalsString("getSkinningBoneIndex") && x.methodType().equalsString("(Ljava/lang/String;I)I"), ct);
         ClassTransform field = ClassTransform.endHandler(cb -> cb.withField("pzb$bone", bone,
             java.lang.classfile.ClassFile.ACC_PUBLIC | java.lang.classfile.ClassFile.ACC_TRANSIENT | java.lang.classfile.ClassFile.ACC_SYNTHETIC));
-        return WorkerTransform.classFile(loader).transformClass(m, body.andThen(field));
+        return FastTransform.classFile(loader).transformClass(m, body.andThen(field));
     }
 
     /** B17: PropertyContainer.get/has(IsoPropertyType) ask ZombieMemo.propId(type) for the id instead of the alias map's name table. */
@@ -417,7 +417,7 @@ final class ZombieRewrites {
                 cb.iload(2).ifne(sk).fload(5).fconst_0().fcmpl().ifne(sk).goto_(zero[0]).labelBinding(sk);
             }
         };
-        return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+        return FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("spottedNew") && x.methodType().equalsString("(Lzombie/iso/IsoMovingObject;Z)V"), ct));
     }
 
@@ -452,7 +452,7 @@ final class ZombieRewrites {
             cb.invokestatic(ClassDesc.of("pzbutter.ZombiePatches"), "statsInc",
                 MethodTypeDesc.of(ConstantDescs.CD_void, mgr, ty, ca, ConstantDescs.CD_String, ConstantDescs.CD_float));
         };
-        return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+        return FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("updateMovementStatistics"), ct));
     }
 
@@ -496,8 +496,8 @@ final class ZombieRewrites {
                     chunkOrGrid(cb, e);
                 }
             }));
-        byte[] first = WorkerTransform.classFile(loader).transformClass(m, a);   // one pass per method: a second body transform in a chain restores the first
-        return WorkerTransform.classFile(loader).transformClass(java.lang.classfile.ClassFile.of().parse(first), b);
+        byte[] first = FastTransform.classFile(loader).transformClass(m, a);   // one pass per method: a second body transform in a chain restores the first
+        return FastTransform.classFile(loader).transformClass(java.lang.classfile.ClassFile.of().parse(first), b);
     }
 
     /** The loops' {@code IsoCell.getChunk} goes through the frame's vehicle grid (B6); everything else is copied. */
@@ -547,7 +547,7 @@ final class ZombieRewrites {
                 }
             }
         });
-        byte[] culled = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+        byte[] culled = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("isVehicleBetween"), ct));
         byte[] near = VehicleNear.rewrite(culled, loader);   // B5; an unknown walk keeps the circle test alone
         return near != null ? near : culled;
@@ -595,7 +595,7 @@ final class ZombieRewrites {
         };
         ClassTransform field = ClassTransform.endHandler(cb -> cb.withField("pzb$memo", guid,
             java.lang.classfile.ClassFile.ACC_PUBLIC | java.lang.classfile.ClassFile.ACC_TRANSIENT | java.lang.classfile.ClassFile.ACC_SYNTHETIC));
-        return WorkerTransform.classFile(loader).transformClass(m, body.andThen(field));
+        return FastTransform.classFile(loader).transformClass(m, body.andThen(field));
     }
 
     static final String HANDLEPOOL = "zombie/core/skinnedmodel/advancedanimation/AnimationVariableHandlePool";
@@ -620,7 +620,7 @@ final class ZombieRewrites {
                 cb.with(e);
             }
         };
-        return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+        return FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("getOrCreate"), ct));
     }
 
@@ -684,7 +684,7 @@ final class ZombieRewrites {
             }
             cb.with(e);
         };
-        return WorkerTransform.classFile(loader).transformClass(m, body);
+        return FastTransform.classFile(loader).transformClass(m, body);
     }
 
     /** B9b: IsoObject keeps the values array (field pzb$ecsV, built on first use) and drops it on pzb$ecsChanged(). Needs a signed preload start. */
@@ -715,7 +715,7 @@ final class ZombieRewrites {
                 cb.withInterfaceSymbols(all);
             } else cb.with(e);
         };
-        return WorkerTransform.classFile(loader).transformClass(m, implement.andThen(add));
+        return FastTransform.classFile(loader).transformClass(m, implement.andThen(add));
     }
 
     /**
@@ -748,7 +748,7 @@ final class ZombieRewrites {
                 .invokevirtual(pc, "lambda$initSurface$0", MethodTypeDesc.of(ConstantDescs.CD_boolean, ConstantDescs.CD_short, ConstantDescs.CD_short)).ifne(head)
                 .labelBinding(end).iconst_1();
         };
-        return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+        return FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("initSurface"), ct));
     }
 
@@ -774,7 +774,7 @@ final class ZombieRewrites {
                 cb.with(e);
             }
         };
-        return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+        return FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("calculateZExtentsForChunkMap"), ct));
     }
 
@@ -796,7 +796,7 @@ final class ZombieRewrites {
                 "chunkMapSquareToChunkMapChunkXY", "chunkMapSquareToChunkMapChunkXY", "getChunk", "chunkMapSquareToChunkSquareXY",
                 "chunkMapSquareToChunkSquareXY", "getGridSquare"))) return null;
         ClassDesc map = ClassDesc.of("zombie.iso.IsoChunkMap"), chunk = ClassDesc.of("zombie.iso.IsoChunk"), sq = ClassDesc.of("zombie.iso.IsoGridSquare");
-        return WorkerTransform.classFile(loader).transformClass(m, (cl, el) -> {
+        return FastTransform.classFile(loader).transformClass(m, (cl, el) -> {
             if (!(el instanceof java.lang.classfile.MethodModel x && x.methodName().equalsString("getGridSquareDirect") && x.methodType().equalsString(desc))) { cl.with(el); return; }
             cl.withMethodBody(x.methodName(), x.methodType(), x.flags().flagsMask(), cb -> {
                 var none = cb.newLabel(); var bufferB = cb.newLabel(); var picked = cb.newLabel();
@@ -840,7 +840,7 @@ final class ZombieRewrites {
             if (!blocked.test(e)) { cb.with(e); return; }
             cb.invokestatic(ClassDesc.of("pzbutter.ZombiePatches"), "blockedTo", MethodTypeDesc.of(ConstantDescs.CD_boolean, sq, sq));
         };
-        return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+        return FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("separate"), ct));
     }
 
@@ -867,7 +867,7 @@ final class ZombieRewrites {
             else if (get.test(e) || is.test(e)) cb.invokestatic(los, "canSee", t);
             else cb.with(e);
         };
-        return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+        return FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("updateLOS") && x.methodType().equalsString("()V"), ct));
     }
 

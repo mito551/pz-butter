@@ -139,7 +139,7 @@ final class ActionRewrites {
         if (c == null) return null;
         int at = c[0], anim = c[1], last = c[2], end = els.size();
         if (!closed(els, 0, at) || !closed(els, at, anim) || !closed(els, anim, last) || !closed(els, last, end)) return null;   // C-324: a branch over a cut point
-        ClassFile cf = WorkerTransform.classFile(loader);
+        ClassFile cf = FastTransform.classFile(loader);
         MethodTypeDesc v = MethodTypeDesc.of(ConstantDescs.CD_void);
         ClassDesc igc = ClassDesc.of("zombie.characters.IsoGameCharacter");
         int flags = ClassFile.ACC_PUBLIC | ClassFile.ACC_SYNTHETIC;
@@ -209,7 +209,7 @@ final class ActionRewrites {
             }
             @Override public void accept(CodeBuilder cb, CodeElement e) { cb.with(e); }
         };
-        return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+        return FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("OnAnimEvent") && x.methodType().stringValue().equals(d), first));
     }
 
@@ -219,7 +219,7 @@ final class ActionRewrites {
         String self = "zombie/core/skinnedmodel/advancedanimation/LiveAnimNode";
         if (!m.thisClass().asInternalName().equals(self) || Rewrites.method(m, "generateId", "()V") == null || Rewrites.method(m, "pzb$nextId", "()I") != null) return null;
         ClassDesc live = ClassDesc.of("zombie.core.skinnedmodel.advancedanimation.LiveAnimNode");
-        ClassFile cf = WorkerTransform.classFile(loader);
+        ClassFile cf = FastTransform.classFile(loader);
         byte[] one = cf.transformClass(m, ClassTransform.endHandler(cb -> cb.withMethod("pzb$nextId", MethodTypeDesc.of(ConstantDescs.CD_int),
             ClassFile.ACC_PRIVATE | ClassFile.ACC_STATIC | ClassFile.ACC_SYNCHRONIZED | ClassFile.ACC_SYNTHETIC,
             mb -> mb.withCode(code -> code.getstatic(live, "globalIdGenerator", ConstantDescs.CD_int).dup().iconst_1().iadd()
@@ -246,7 +246,7 @@ final class ActionRewrites {
             }
             @Override public void accept(CodeBuilder cb, CodeElement e) { cb.with(e); }
         };
-        return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+        return FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("getValue") && x.methodType().equalsString("()Ljava/lang/Object;"), first));
     }
 
@@ -258,7 +258,7 @@ final class ActionRewrites {
             || m.fields().stream().noneMatch(f -> f.fieldName().equalsString("actionStateContainer"))) return null;
         if (upd.code().get().elementList().stream().anyMatch(e -> e instanceof InvokeInstruction i && i.owner().asSymbol().equals(AB) && i.name().equalsString("stamped"))) return null;   // not twice
         ClassDesc ctx = ClassDesc.of("zombie.characters.action.ActionContext"), cont = ClassDesc.of("zombie.characters.action.ActionStateContainer");
-        ClassFile cf = WorkerTransform.classFile(loader);
+        ClassFile cf = FastTransform.classFile(loader);
         // no added member (the evaluation half is ActionBatch.Real.eval): the class may have loaded before premain, and a retransform cannot add one
         CodeTransform stamp = new CodeTransform() {
             @Override public void atStart(CodeBuilder cb) {
@@ -284,7 +284,7 @@ final class ActionRewrites {
             @Override public void atStart(CodeBuilder cb) { cb.aload(0).invokestatic(AB, "callback", MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_Object)); }
             @Override public void accept(CodeBuilder cb, CodeElement e) { cb.with(e); }
         };
-        return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(target::test, first));
+        return FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(target::test, first));
     }
 
     static byte[] luaCall(byte[] classFile, ClassLoader loader) {
@@ -294,7 +294,7 @@ final class ActionRewrites {
             @Override public void atStart(CodeBuilder cb) { cb.invokestatic(PB, "hazard", MethodTypeDesc.of(ConstantDescs.CD_void)); }
             @Override public void accept(CodeBuilder cb, CodeElement e) { cb.with(e); }
         };
-        return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+        return FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("passes") && x.methodType().stringValue().endsWith(")Z"), first));
     }
 }

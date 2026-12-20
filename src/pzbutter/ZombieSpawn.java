@@ -224,7 +224,7 @@ public final class ZombieSpawn {
             }
             cb.with(e);
         };
-        byte[] out = WorkerTransform.classFile(loader).transformClass(m, body);
+        byte[] out = FastTransform.classFile(loader).transformClass(m, body);
         return seen[0] == 1 && seen[1] == 1 && seen[2] == 1 ? out : null;
     }
 }

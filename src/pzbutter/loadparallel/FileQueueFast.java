@@ -282,7 +282,7 @@ public final class FileQueueFast {
             }
             @Override public void accept(CodeBuilder cb, CodeElement e) { cb.with(e); }
         };
-        ClassFile cf = WorkerTransform.classFile(loader);
+        ClassFile cf = FastTransform.classFile(loader);
         byte[] out = cf.transformClass(m, ClassTransform.transformingMethodBodies(
             mm -> mm.methodName().equalsString("updateAsyncTransactions") && mm.methodType().equalsString("()V"), updT));
         out = cf.transformClass(cf.parse(out), ClassTransform.transformingMethodBodies(

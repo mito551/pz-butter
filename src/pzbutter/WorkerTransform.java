@@ -76,7 +76,7 @@ public final class WorkerTransform implements ClassFileTransformer {
                         return null;
         }
 
-        ClassFile cf = classFile(l);
+        ClassFile cf = FastTransform.classFile(l);
         ClassTransform bodies = ClassTransform.transformingMethodBodies(mm -> !mm.methodName().equalsString("<clinit>"), (b, e) -> {
             if (e instanceof FieldInstruction f && scratchK(f, list) >= 0) {
                 b.loadConstant(scratchK(f, list)).invokestatic(SCRATCH, "get", GET).checkcast(ClassDesc.ofDescriptor(f.type().stringValue()));
@@ -143,9 +143,6 @@ public final class WorkerTransform implements ClassFileTransformer {
         if (f.opcode() != Opcode.GETSTATIC) return -1;
         return list.scratchIndex(f.owner().asInternalName(), f.name().stringValue(), f.type().stringValue());
     }
-
-    /** Package-private: delegates to FastTransform.classFile (single owner of the stack-map resolver). */
-    public static ClassFile classFile(ClassLoader loader) { return FastTransform.classFile(loader); }
 
     /**
      * Is the type of a scratch field public? Read from its class file, never loaded: this runs inside a transformer, and a class

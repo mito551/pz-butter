@@ -105,7 +105,7 @@ public final class CameraPixels {
         if (!m.thisClass().asInternalName().equals("zombie/iso/IsoUtils")) return null;
         var self = java.lang.constant.ClassDesc.of("pzbutter.CameraPixels");
         int[] seen = {0};
-        byte[] out = WorkerTransform.classFile(loader).transformClass(m, java.lang.classfile.ClassTransform.transformingMethodBodies(
+        byte[] out = FastTransform.classFile(loader).transformClass(m, java.lang.classfile.ClassTransform.transformingMethodBodies(
             x -> (x.methodName().equalsString("XToIso") || x.methodName().equalsString("YToIso")) && x.methodType().equalsString("(IFFF)F"), (cb, e) -> {
                 if (e instanceof java.lang.classfile.instruction.InvokeInstruction i && i.owner().asInternalName().equals("zombie/iso/IsoCamera")
                         && (i.name().equalsString("getOffX") || i.name().equalsString("getOffY")) && i.type().equalsString("(I)F")) {
@@ -131,7 +131,7 @@ public final class CameraPixels {
         if (!m.thisClass().asInternalName().equals(CAMERA)) return null;
         var self = java.lang.constant.ClassDesc.of("pzbutter.CameraPixels");
         int[] seen = {0};
-        byte[] out = WorkerTransform.classFile(loader).transformClass(m, java.lang.classfile.ClassTransform.transformingMethodBodies(
+        byte[] out = FastTransform.classFile(loader).transformClass(m, java.lang.classfile.ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("update") && x.methodType().equalsString("()V"), (cb, e) -> {
                 if (seen[0] < 2 && e instanceof java.lang.classfile.instruction.ConstantInstruction c && c.constantValue() instanceof Float v && v == STOCK_FOLLOW) {
                     if (seen[0]++ == 0) cb.aload(0).getfield(java.lang.constant.ClassDesc.ofInternalName(CAMERA), "playerIndex", java.lang.constant.ConstantDescs.CD_int)

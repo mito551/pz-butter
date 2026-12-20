@@ -272,7 +272,9 @@ final class ModCompat {
         Map<String, Set<String>> byClass = new java.util.HashMap<>();
         for (Rewrites.R r : rewrites) {
             if ("hordeOpen".equals(r.key())) continue;   // visibility widening only, no method-body change
-            byClass.computeIfAbsent(r.cls().replace('/', '.'), k -> new TreeSet<>()).add(r.key());
+            Set<String> ks = byClass.computeIfAbsent(r.cls().replace('/', '.'), k -> new TreeSet<>());
+            ks.add(r.key());
+            ks.addAll(r.alsoBy());   // a rewrite another key switches on is still a rewrite of the class
         }
         List<String[]> out = new ArrayList<>();
         for (Target t : theirs) {

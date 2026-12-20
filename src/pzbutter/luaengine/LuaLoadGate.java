@@ -375,7 +375,7 @@ public final class LuaLoadGate {
                 cb.invokestatic(GATE, "callJava", MethodTypeDesc.of(ConstantDescs.CD_int, ClassDesc.of("se.krka.kahlua.vm.JavaFunction"), FRAME, ConstantDescs.CD_int));
             } else cb.with(e);
         });
-        ClassFile cf = WorkerTransform.classFile(loader);
+        ClassFile cf = FastTransform.classFile(loader);
         byte[] out = cf.transformClass(cf.parse(cf.transformClass(m, ops)), java);
         return sites[0] == 1 && sites[1] == 1 ? out : null;
     }
@@ -385,7 +385,7 @@ public final class LuaLoadGate {
         ClassModel m = ClassFile.of().parse(classFile);
         if (!m.thisClass().asInternalName().equals(LuaRewrites.EVENT)) return null;
         int[] sites = new int[1];
-        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+        byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             mm -> mm.methodName().equalsString("trigger"), (cb, e) -> {
                 if (e instanceof InvokeInstruction i && i.owner().asInternalName().equals("se/krka/kahlua/integration/LuaCaller") && i.name().equalsString("protectedCallVoid")
                     && i.type().equalsString("(Lse/krka/kahlua/vm/KahluaThread;Ljava/lang/Object;[Ljava/lang/Object;)V")) {

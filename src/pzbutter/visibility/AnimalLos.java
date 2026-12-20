@@ -114,7 +114,7 @@ public final class AnimalLos {
                 cb.with(e);
             }
         };
-        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+        byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("updateLOS") && x.methodType().equalsString("()V"), ct));
         if (seen[0] != 1 || seen[1] != 2 || seen[2] != 1) return null;
         guard.arm();   // the rewrite runs only when the key is on

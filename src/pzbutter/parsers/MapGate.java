@@ -107,7 +107,7 @@ public final class MapGate {
         if (!m.thisClass().asInternalName().equals(OBJECTS)) return null;
         ClassDesc self = ClassDesc.of("pzbutter.MapGate"), square = ClassDesc.of("zombie.iso.IsoGridSquare");
         int[] sites = new int[3];
-        byte[] out = WorkerTransform.classFile(loader).transformClass(m, (cb, ce) -> {
+        byte[] out = FastTransform.classFile(loader).transformClass(m, (cb, ce) -> {
             if (!(ce instanceof java.lang.classfile.MethodModel me)) { cb.with(ce); return; }
             String name = me.methodName().stringValue();
             int which = name.equals("newGridSquare") ? NEW : name.equals("loadGridSquare") ? LOAD : 0;
@@ -145,7 +145,7 @@ public final class MapGate {
         var names = new ArrayList<ClassDesc>();
         m.interfaces().stream().map(ClassEntry::asSymbol).forEach(names::add);
         names.add(ClassDesc.of("pzbutter.MapStamp"));
-        return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.ofStateful(() -> new ClassTransform() {
+        return FastTransform.classFile(loader).transformClass(m, ClassTransform.ofStateful(() -> new ClassTransform() {
             @Override public void accept(ClassBuilder cb, ClassElement e) {
                 if (!(e instanceof Interfaces)) cb.with(e);
             }

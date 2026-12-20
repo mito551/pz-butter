@@ -45,7 +45,7 @@ final class StreamRewrites {
                 cb.with(e);
             }
         };
-        return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+        return FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("isKidsRoom") && x.methodType().equalsString("()Z"), ct));
     }
 
@@ -83,7 +83,7 @@ final class StreamRewrites {
             }
             cb.with(e);
         };
-        byte[] out = WorkerTransform.classFile(loader).transformClass(m, body);
+        byte[] out = FastTransform.classFile(loader).transformClass(m, body);
         return seen[0] == 2 ? out : null;
     }
 
@@ -106,7 +106,7 @@ final class StreamRewrites {
                 } else if (!(e instanceof java.lang.classfile.PseudoInstruction)) after19 = false;
             }
         };
-        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+        byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("CalcChunkWidth") && x.methodType().equalsString("()V"), ct));
         return seen[0] == 1 ? out : null;
     }
@@ -139,7 +139,7 @@ final class StreamRewrites {
                 }
             }
         };
-        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+        byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("ProcessChunkPos") && x.methodType().equalsString("(Lzombie/characters/IsoGameCharacter;)V"), ct));
         return seen[0] == 1 ? out : null;
     }
@@ -174,7 +174,7 @@ final class StreamRewrites {
                 }
             }
         };
-        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+        byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("updateInternal") && x.methodType().equalsString("()V"), ct));
         return seen[0] == 2 ? out : null;
     }
@@ -208,7 +208,7 @@ final class StreamRewrites {
                 if (phase == 1 && e instanceof java.lang.classfile.instruction.IncrementInstruction i && i.slot() == 6 && i.constant() == 1) phase = 2;
             }
         };
-        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+        byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("evaluateCellNoise") && x.methodType().equalsString("(II)[D"), ct));
         return seen[0] == 1 ? out : null;
     }
@@ -257,7 +257,7 @@ final class StreamRewrites {
             }
         };
         try {
-            byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+            byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
                 x -> x.methodName().equalsString("loadInWorldStreamerThread") && x.methodType().equalsString("()V"), ct));
             return seen[0] == 1 && seen[1] == 4 ? out : null;
         } catch (RuntimeException ex) {
@@ -326,7 +326,7 @@ final class StreamRewrites {
             cb.with(e);
         };
         try {
-            byte[] out = WorkerTransform.classFile(loader).transformClass(m, body);
+            byte[] out = FastTransform.classFile(loader).transformClass(m, body);
             return seen[0] == 1 && seen[1] == 1 && seen[2] >= 1 && seen[3] == 1 ? out : null;
         } catch (RuntimeException ex) {
             return null;
@@ -353,7 +353,7 @@ final class StreamRewrites {
                 cb.with(e);
             }
         };
-        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+        byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("init") && x.methodType().stringValue().startsWith("()V"), ct));
         return seen[0] == 1 && seen[1] == 1 ? out : null;
     }
@@ -372,7 +372,7 @@ final class StreamRewrites {
                 cb.with(e);
             }
         };
-        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+        byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("init") && x.methodType().equalsString("()V"), ct));
         return seen[0] == 1 ? out : null;
     }
@@ -398,7 +398,7 @@ final class StreamRewrites {
             }
             @Override public void atEnd(java.lang.classfile.CodeBuilder cb) { if (pending != null) { cb.with(pending); pending = null; } }
         };
-        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+        byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("processAllLoadGridSquare") && x.methodType().equalsString("()V"), ct));
         return seen[0] == 2 ? out : null;
     }
@@ -418,7 +418,7 @@ final class StreamRewrites {
                 cb.with(e);
             }
         };
-        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+        byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("update") && x.methodType().equalsString("()V"), ct));
         return seen[0] == 1 ? out : null;
     }
@@ -536,7 +536,7 @@ final class StreamRewrites {
                     }
                 }
             };
-            return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+            return FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
                 x -> x.methodName().equalsString(method) && x.methodType().equalsString(desc), ct));
         } catch (RuntimeException ex) {
             return null;
@@ -556,7 +556,7 @@ final class StreamRewrites {
             @Override public void atStart(java.lang.classfile.CodeBuilder cb) { cb.aload(0).invokestatic(js, "finishNow", MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_Object)); seen[0]++; }
             @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) { cb.with(e); }
         };
-        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> {
+        byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> {
             String n = x.methodName().stringValue(), d = x.methodType().stringValue();
             return n.equals("removeFromWorld") && d.equals("()V") || n.equals("resetForStore") && d.equals("()V") || n.equals("Save") && (d.equals("(Z)V") || d.startsWith("(Ljava/nio/ByteBuffer;"));
         }, ct));
@@ -573,7 +573,7 @@ final class StreamRewrites {
             @Override public void atStart(java.lang.classfile.CodeBuilder cb) { cb.invokestatic(js, "loadAll", MethodTypeDesc.of(ConstantDescs.CD_void)); seen[0]++; }
             @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) { cb.with(e); }
         };
-        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+        byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("processAllLoadGridSquare") && x.methodType().equalsString("()V"), ct));
         return seen[0] == 1 ? out : null;
     }

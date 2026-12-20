@@ -244,7 +244,7 @@ public final class LightRead {
         }
         if (rooms == 0 || meta == 0 || scratch == 0) return null;
         var read = scratchRead();
-        return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+        return FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> !x.methodName().equalsString("<clinit>"),
             (CodeBuilder cb, CodeElement e) -> {
                 boolean scratchDone = read.at(e);
@@ -283,7 +283,7 @@ public final class LightRead {
         long sites = m.methods().stream().filter(x -> x.methodName().equalsString("updateChunkLevelLighting")).flatMap(x -> x.code().stream())
             .flatMap(c -> c.elementList().stream()).filter(e -> e instanceof InvokeInstruction i && isCache(i)).count();
         if (sites != 1) return null;
-        return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+        return FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("updateChunkLevelLighting"),
             (CodeBuilder cb, CodeElement e) -> {
                 if (e instanceof InvokeInstruction i && isCache(i)) cb.invokestatic(SELF, "cache", MethodTypeDesc.of(ConstantDescs.CD_void, ISQ));

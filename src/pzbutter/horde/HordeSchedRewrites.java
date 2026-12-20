@@ -25,7 +25,7 @@ public final class HordeSchedRewrites {
             MethodTypeDesc ecs = MethodTypeDesc.of(
                 ClassDesc.of("zombie.characters.ecs.ECSComponent"),
                 ClassDesc.of("zombie.iso.IsoMovingObject"), ClassDesc.of("java.lang.Class"));
-            byte[] out = pzbutter.WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+            byte[] out = pzbutter.FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
                 x -> x.methodName().equalsString("separate") && x.code().isPresent(),
                 (b, e) -> {
                     if (e instanceof InvokeInstruction i && i.name().stringValue().equals("getECSComponent")

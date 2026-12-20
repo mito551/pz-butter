@@ -100,7 +100,7 @@ public final class BodyModel {
             cb.with(e);
         };
         ClassTransform field = ClassTransform.endHandler(cb -> cb.withField("pzb$bm", ConstantDescs.CD_Object, ClassFile.ACC_PUBLIC | ClassFile.ACC_TRANSIENT | ClassFile.ACC_SYNTHETIC));
-        byte[] out = WorkerTransform.classFile(loader).transformClass(m, body.andThen(field));
+        byte[] out = FastTransform.classFile(loader).transformClass(m, body.andThen(field));
         return swapped[0] == 1 ? out : null;
     }
 
@@ -124,7 +124,7 @@ public final class BodyModel {
             }
             cb.with(e);
         };
-        return WorkerTransform.classFile(loader).transformClass(m, body);
+        return FastTransform.classFile(loader).transformClass(m, body);
     }
 
     static byte[] desc(byte[] c, ClassLoader l) { return bumpAtStart(c, l, "zombie/characters/SurvivorDesc", Set.of("load", "setCharacterGender", "setFemale")); }

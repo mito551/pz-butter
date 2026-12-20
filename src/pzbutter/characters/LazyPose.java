@@ -73,7 +73,7 @@ public final class LazyPose {
                 }
             }));
         };
-        byte[] done = WorkerTransform.classFile(loader).transformClass(m, bodies.andThen(ClassTransform.endHandler(LazyPose::members)));
+        byte[] done = FastTransform.classFile(loader).transformClass(m, bodies.andThen(ClassTransform.endHandler(LazyPose::members)));
         guard.arm();   // the rewrite runs only when the key is on
         return done;
     }

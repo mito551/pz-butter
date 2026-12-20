@@ -23,7 +23,7 @@ import java.util.function.Function;
  *       {@code RwWet.shown} are routed to {@code RenderList.DrawImmediate}.</li>
  * </ol>
  */
-public final class RealWaterCoord implements ClassFileTransformer {
+public final class RealWaterCoord {
     static final String RW_WORLD = "com/realwater/RwWorld";
     static final String RW_DEPTH = "com/realwater/RwDepth";
 
@@ -31,25 +31,16 @@ public final class RealWaterCoord implements ClassFileTransformer {
         RW_WORLD, Map.of("ashore", "(Lzombie/characters/IsoZombie;)V", "stand", "(F)V"),
         RW_DEPTH, Map.of("small", "(Lzombie/iso/IsoCell;II)Z"));
 
-    /** Premain, before any mod jar loads: changing ACC_SYNCHRONIZED requires first definition. */
-    static void install(Instrumentation inst) {
-        if (inst == null || !Settings.enabled || "false".equals(Settings.overrideValue("rw.sync"))) return;
-        inst.addTransformer(new RealWaterCoord(), false);
-    }
-
-    @Override public byte[] transform(Module module, ClassLoader loader, String name, Class<?> redefining, ProtectionDomain pd, byte[] bytes) {
-        if (redefining != null || name == null) return null;
-        Map<String, String> methods = SYNC_TARGETS.get(name);
-        if (methods == null) return null;
-        try {
+    static final ModPremain.Rule RULE = new ModPremain.Rule() {
+        @Override public String tag() { return "realWater"; }
+        @Override public byte[] apply(String name, byte[] bytes, ClassLoader loader) {
+            Map<String, String> methods = SYNC_TARGETS.get(name);
+            if (methods == null) return null;
             byte[] out = synchronize(bytes, methods);
             if (out != null) Log.say("realWater: synchronized " + name + " (" + String.join(", ", methods.keySet()) + ")");
             return out;
-        } catch (Throwable t) {
-            Log.say("realWater: " + name + " left as it is: " + t);
-            return null;
         }
-    }
+    };
 
     /** Adds ACC_SYNCHRONIZED to matching methods; code untouched. Null if none matched. */
     static byte[] synchronize(byte[] bytes, Map<String, String> methods) {

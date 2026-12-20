@@ -19,7 +19,42 @@ import java.util.Set;
 final class PreloadSafetyTest {
     private PreloadSafetyTest() {}
 
+    /** Arch Task 10: ModPremain rejects a rule's corrupt output, gates the GL-pop pass on the game pass's keys, registers once. */
+    static void modPremain() {
+        var logged = new ArrayList<String>();
+        ModPremain.Rule corrupt = new ModPremain.Rule() {
+            @Override public String tag() { return "test"; }
+            @Override public byte[] apply(String name, byte[] bytes, ClassLoader loader) { return new byte[] {1, 2, 3, 4}; }
+        };
+        ModPremain bad = new ModPremain(List.of(corrupt), logged::add);
+        byte[] in = {9, 9, 9};
+        assert bad.transform(null, null, "com/mod/X", null, null, in) == null : "a rule's corrupt output is rejected";
+        assert logged.size() == 1 && logged.get(0).contains("left stock") : logged;
+
+        var keys = new java.util.TreeSet<String>();
+        for (Rewrites.R r : Rewrites.ALL) if (java.util.Arrays.asList(GlPops.CLASSES).contains(r.cls())) { keys.add(r.key()); keys.addAll(r.alsoBy()); }
+        StringBuilder off = new StringBuilder("enabled=true\n");
+        for (String k : keys) off.append(k).append('=').append(RewritesEnabledTest.offValue(k)).append('\n');
+        Settings.load(SelfTest.write(off.toString()));
+        assert !GlPops.wanted() : "all five consumers off: the mod-class pass stays off";
+        Settings.load(SelfTest.write(off + "glCounters=true\n"));
+        assert GlPops.wanted();
+
+        var added = new ArrayList<java.lang.instrument.ClassFileTransformer>();
+        FastTransform.Registrar reg = new FastTransform.Registrar() {
+            @Override public void addTransformer(java.lang.instrument.ClassFileTransformer t, boolean r) { added.add(t); }
+            @Override public Class<?>[] allLoadedClasses() { return new Class<?>[0]; }
+            @Override public void retransform(Class<?> c) { }
+        };
+        ModPremain.install(null);   // no instrumentation: nothing, no throw
+        Settings.load(SelfTest.write("enabled=true\n"));
+        ModPremain.install(reg);
+        assert added.size() == 1 : "one transformer for every mod-class rule: " + added.size();
+        Settings.load(SelfTest.write("enabled=true\n"));
+    }
+
     static void run() throws Exception {
+        modPremain();
         assert annotatedPacketSetting(Class.forName("zombie.network.packets.vehicle.VehicleFullUpdatePacket", false,
             PreloadSafetyTest.class.getClassLoader())) : "check must see the annotation";
         Path root = Path.of(PreloadSafetyTest.class.getProtectionDomain().getCodeSource().getLocation().toURI());

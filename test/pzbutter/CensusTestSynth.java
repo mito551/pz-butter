@@ -84,7 +84,7 @@ final class CensusTestSynth {
     }
 
     static List<java.lang.VerifyError> verifyResolved(byte[] bytes) {
-        return WorkerTransform.classFile(ClassLoader.getSystemClassLoader()).verify(bytes);
+        return FastTransform.classFile(ClassLoader.getSystemClassLoader()).verify(bytes);
     }
 
     static Path jar(Path p) throws IOException {

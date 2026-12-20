@@ -100,24 +100,15 @@ final class RealWaterCoordTest {
         byte[] clientPopMod = buildClassCallingPop("com/realwater/FakeSpray", "glPopClientAttrib");
         byte[] plainMod = buildPlainClass("com/realwater/FakePlain");
         assert GlPops.callsPop(popMod) && GlPops.callsPop(clientPopMod) && !GlPops.callsPop(plainMod);
-        assert GlPops.modClass("com/realwater/RwLake") && !GlPops.modClass("zombie/core/Core") && !GlPops.modClass("pzbutter/GlPops");
+        assert ModPremain.isModClass("com/realwater/RwLake") && !ModPremain.isModClass("zombie/core/Core") && !ModPremain.isModClass("pzbutter/GlPops");
 
-        GlPops transformer = new GlPopsInstance().make();
+        ModPremain transformer = new ModPremain(List.of(GlPops.RULE), l -> { });
         ClassLoader cl = ClassLoader.getSystemClassLoader();
         byte[] out = transformer.transform(null, cl, "com/realwater/FakeLake", null, null, popMod);
         assert out != null && !GlPops.callsPop(out) && FastTransform.verifyError(out, cl) == null : "mod class rewritten and verified";
         assert transformer.transform(null, cl, "com/realwater/FakePlain", null, null, plainMod) == null : "no pop -> null";
         assert transformer.transform(null, cl, "zombie/core/Core", null, null, popMod) == null : "game classes skipped by mod transformer";
         assert transformer.transform(null, cl, "com/realwater/FakeLake", Object.class, null, popMod) == null : "retransform skipped";
-    }
-
-    /** Instantiates GlPops via reflection (private constructor) to test its ClassFileTransformer directly. */
-    private static final class GlPopsInstance {
-        GlPops make() throws Exception {
-            var c = GlPops.class.getDeclaredConstructor();
-            c.setAccessible(true);
-            return c.newInstance();
-        }
     }
 
     private static void realWaterSyncRewrite() {
@@ -133,7 +124,7 @@ final class RealWaterCoordTest {
             cb.withMethodBody("water", MethodTypeDesc.of(ConstantDescs.CD_boolean), ClassFile.ACC_STATIC, c -> c.iconst_0().ireturn());
         });
 
-        RealWaterCoord t = new RealWaterCoord();
+        ModPremain t = new ModPremain(List.of(RealWaterCoord.RULE), l -> { });
         ClassLoader cl = ClassLoader.getSystemClassLoader();
         byte[] outWorld = t.transform(null, cl, RealWaterCoord.RW_WORLD, null, null, rwWorld);
         assert outWorld != null && FastTransform.verifyError(outWorld, cl) == null : "RwWorld verifies";

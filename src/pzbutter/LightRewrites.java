@@ -29,7 +29,7 @@ final class LightRewrites {
     private static byte[] run(byte[] classFile, ClassLoader loader, String cls, String method, String desc, CodeTransform ct) {
         ClassModel m = ClassFile.of().parse(classFile);
         if (!m.thisClass().asInternalName().equals(cls)) return null;
-        return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+        return FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString(method) && x.methodType().equalsString(desc), ct));
     }
 

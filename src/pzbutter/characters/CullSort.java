@@ -216,7 +216,7 @@ public final class CullSort {
         }
         if (sortCalls != 1 || !cut) return null;
         var list = java.lang.constant.ClassDesc.of("java.util.List");
-        return WorkerTransform.classFile(loader).transformClass(m, java.lang.classfile.ClassTransform.transformingMethodBodies(
+        return FastTransform.classFile(loader).transformClass(m, java.lang.classfile.ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("sceneCullZombies"),
             (b, e) -> {
                 if (isSort(e)) b.invokestatic(java.lang.constant.ClassDesc.of("pzbutter.CullSort"), "sort",

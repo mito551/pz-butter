@@ -111,7 +111,7 @@ public final class SkinPalette {
             cb.with(e);
         };
         ClassTransform field = ClassTransform.endHandler(cb -> cb.withField("pzb$ver", ConstantDescs.CD_int, ClassFile.ACC_PUBLIC | ClassFile.ACC_TRANSIENT | ClassFile.ACC_SYNTHETIC));
-        byte[] out = WorkerTransform.classFile(loader).transformClass(m, body.andThen(field));
+        byte[] out = FastTransform.classFile(loader).transformClass(m, body.andThen(field));
         return found[0] ? out : null;
     }
 
@@ -160,6 +160,6 @@ public final class SkinPalette {
             if (e instanceof MethodModel m2 && m2.methodName().equalsString("initMatrixPalette") && m2.code().isPresent()) { cb.transformMethod(m2, MethodTransform.transformingCode(t)); return; }
             cb.with(e);
         };
-        return WorkerTransform.classFile(loader).transformClass(m, body);
+        return FastTransform.classFile(loader).transformClass(m, body);
     }
 }

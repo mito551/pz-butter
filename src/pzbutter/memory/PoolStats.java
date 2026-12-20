@@ -37,7 +37,7 @@ public final class PoolStats {
         if (!m.thisClass().asInternalName().equals(OWNER)) return null;
         if (m.methods().stream().filter(x -> counting(x.methodName().stringValue()) && x.code().isPresent()).count() != 2) return null;
         guard.arm();   // the rewrite runs only when the key is on
-        return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethods(
+        return FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethods(
             x -> counting(x.methodName().stringValue()),
             (mb, me) -> {
                 if (me instanceof java.lang.classfile.CodeModel code) mb.transformCode(code, new CodeTransform() {

@@ -66,7 +66,7 @@ public final class LuaRewrites {
             }
             cb.with(e);
         };
-        return WorkerTransform.classFile(loader).transformClass(m, body);
+        return FastTransform.classFile(loader).transformClass(m, body);
     }
 
     /** C3 luaEventDispatchFast helper (folded from LuaDispatch): build profiler label only while profiler runs. */
@@ -135,7 +135,7 @@ public final class LuaRewrites {
                 cb.with(e);
             }
         };
-        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+        byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("trigger") && x.methodType().equalsString(desc), ct));
         return seen[0] == 2 && seen[1] == 2 && !bad[0] ? out : null;   // anything but the two stock loops: leave the class alone
     }
@@ -155,7 +155,7 @@ public final class LuaRewrites {
                 cb.invokestatic(conv, "toLua", MethodTypeDesc.of(ConstantDescs.CD_Object, mgr, ConstantDescs.CD_Object));
             } else cb.with(e);
         };
-        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+        byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("push") && x.methodType().equalsString("(Ljava/lang/Object;)Lse/krka/kahlua/integration/expose/ReturnValues;"), ct));
         return seen[0] == 1 ? out : null;
     }
@@ -174,7 +174,7 @@ public final class LuaRewrites {
                 cb.with(e);
             }
         };
-        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+        byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("addJavaConverter") && x.methodType().equalsString(desc), ct));
         if (out != null) LuaConvert.armed = true;
         return out;
@@ -221,7 +221,7 @@ public final class LuaRewrites {
         };
         ClassTransform field = ClassTransform.endHandler(cb -> cb.withField("pzb$meta", ConstantDescs.CD_int, ClassFile.ACC_PUBLIC | ClassFile.ACC_SYNTHETIC)
             .withField("pzb$icache", ConstantDescs.CD_Object, ClassFile.ACC_PUBLIC | ClassFile.ACC_SYNTHETIC));
-        byte[] out = WorkerTransform.classFile(loader).transformClass(m, body.andThen(field));
+        byte[] out = FastTransform.classFile(loader).transformClass(m, body.andThen(field));
         return done[0] && done[1] ? out : null;
     }
 
@@ -278,7 +278,7 @@ public final class LuaRewrites {
         };
         ClassTransform field = ClassTransform.endHandler(cb -> cb.withField("pzb$writes", ConstantDescs.CD_int, ClassFile.ACC_PUBLIC | ClassFile.ACC_SYNTHETIC)
             .withField("pzb$watched", ConstantDescs.CD_int, ClassFile.ACC_PUBLIC | ClassFile.ACC_SYNTHETIC));
-        byte[] out = WorkerTransform.classFile(loader).transformClass(m, body.andThen(field));
+        byte[] out = FastTransform.classFile(loader).transformClass(m, body.andThen(field));
         return seen[0] > 0 && seen[1] > 0 ? out : null;   // a class with no put or no remove in rawset has another shape
     }
 
@@ -311,7 +311,7 @@ public final class LuaRewrites {
             }
             cb.with(e);
         };
-        byte[] out = WorkerTransform.classFile(loader).transformClass(m, body);
+        byte[] out = FastTransform.classFile(loader).transformClass(m, body);
         return hits[0] >= 2 ? out : null;
     }
 }

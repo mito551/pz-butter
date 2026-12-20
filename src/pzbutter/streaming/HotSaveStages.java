@@ -122,7 +122,7 @@ public final class HotSaveStages {
             }
         }
         if (sites != 1 || !saves.equals(STOCK_SAVES)) return null;
-        return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+        return FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("HotsaveAncilliarySystems"),
             (CodeBuilder cb, CodeElement e) -> {
                 if (e instanceof InvokeInstruction i && isStockInvoke(i))

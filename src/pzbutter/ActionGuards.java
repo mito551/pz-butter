@@ -150,7 +150,7 @@ final class ActionGuards {
             }
             cb.with(e);
         };
-        byte[] out = WorkerTransform.classFile(loader).transformClass(m, t);
+        byte[] out = FastTransform.classFile(loader).transformClass(m, t);
         return n[0] >= expect && hit.size() == entries.size() ? out : null;
     }
 }

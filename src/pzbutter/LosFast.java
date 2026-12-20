@@ -114,7 +114,7 @@ public final class LosFast {
                 cb.with(e);
             }
         });
-        return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+        return FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("updateLOS") && x.methodType().equalsString("()V"), ct));
     }
 
@@ -135,7 +135,7 @@ public final class LosFast {
         ClassModel m = ClassFile.of().parse(classFile);
         if (!m.thisClass().asInternalName().equals(ZOMBIE)) return null;
         if (m.methods().stream().flatMap(x -> x.code().stream()).flatMap(c -> c.elementList().stream()).noneMatch(LosFast::isSneak)) return null;
-        return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies((cb, e) -> {
+        return FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies((cb, e) -> {
             if (isSneak(e)) cb.invokestatic(SELF, "sneakSpotMod", MethodTypeDesc.of(ConstantDescs.CD_float, ClassDesc.of("zombie.characters.IsoGameCharacter")));
             else cb.with(e);
         }));
@@ -150,7 +150,7 @@ public final class LosFast {
         var names = new ArrayList<ClassDesc>();
         m.interfaces().stream().map(ClassEntry::asSymbol).forEach(names::add);
         names.add(ClassDesc.of("pzbutter.Stamped"));
-        return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.ofStateful(() -> new ClassTransform() {
+        return FastTransform.classFile(loader).transformClass(m, ClassTransform.ofStateful(() -> new ClassTransform() {
             @Override public void accept(ClassBuilder cb, ClassElement e) {
                 if (!(e instanceof Interfaces)) cb.with(e);
             }

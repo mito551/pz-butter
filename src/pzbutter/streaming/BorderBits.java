@@ -449,7 +449,7 @@ public final class BorderBits {
                 for (var e : mm.code().get())
                     if (e instanceof InvokeInstruction i && i.owner().asInternalName().equals("pzbutter/BorderBits")) return null;
         boolean[] done = new boolean[1];
-        byte[] out = WorkerTransform.classFile(loader).transformClass(model, (cb, e) -> {
+        byte[] out = FastTransform.classFile(loader).transformClass(model, (cb, e) -> {
             if (e instanceof MethodModel mm && mm.code().isPresent()) {
                 boolean pair = name.equals(CHUNK) && mm.methodName().equalsString("RecalcAllWithNeighbour")
                         && mm.methodType().stringValue().equals("(Lzombie/iso/IsoGridSquare;Lzombie/iso/IsoDirections;I)V") && sixCalls(mm.code().get());

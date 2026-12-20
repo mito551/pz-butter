@@ -64,7 +64,7 @@ public final class LoaderWait {
             }
         }
         if (sites != 1) return null;
-        return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(CodeTransform.ofStateful(() -> new CodeTransform() {
+        return FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(CodeTransform.ofStateful(() -> new CodeTransform() {
             boolean afterBusy;
             @Override public void accept(java.lang.classfile.CodeBuilder cb, CodeElement e) {
                 if (isBusyTest(e)) afterBusy = true;
@@ -102,7 +102,7 @@ public final class LoaderWait {
         var all = m.methods().stream().flatMap(x -> x.code().stream()).flatMap(c -> c.elementList().stream()).toList();
         if (all.stream().noneMatch(LoaderWait::isTake)) return null;
         if (all.stream().anyMatch(e -> e instanceof InvokeInstruction i && i.owner().asInternalName().equals("pzbutter/LoaderWait"))) return null;
-        return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies((cb, e) -> {
+        return FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies((cb, e) -> {
             cb.with(e);
             if (isTake(e)) cb.invokestatic(SELF, "wake", MethodTypeDesc.of(ConstantDescs.CD_void));
         }));

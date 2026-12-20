@@ -238,7 +238,7 @@ public final class ChunkPreRead {
             }
             @Override public void accept(CodeBuilder cb, CodeElement e) { cb.with(e); }
         };
-        ClassFile cf = WorkerTransform.classFile(loader);
+        ClassFile cf = FastTransform.classFile(loader);
         byte[] out = cf.transformClass(m, ClassTransform.transformingMethodBodies(
             mm -> mm.methodName().equalsString("SafeRead") && mm.methodType().equalsString("(IILjava/nio/ByteBuffer;)Ljava/nio/ByteBuffer;"), readT));
         out = cf.transformClass(cf.parse(out), ClassTransform.transformingMethodBodies(

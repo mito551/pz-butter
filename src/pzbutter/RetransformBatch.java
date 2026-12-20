@@ -25,10 +25,8 @@ final class RetransformBatch {
     /** True while this thread runs a window's body. */
     static boolean inner() { return inner.get(); }
 
-    private static final String LOADER = "me.zed_0xff.zombie_buddy.Loader";
-
     /** ZbHooks.loadModsEnter: true when we ran ZombieBuddy's loadMods ourselves (skip its body); false: its own body runs. */
-    static boolean aroundLoadMods(java.util.List<String> ids) { return aroundLoadMods(LOADER, ids); }
+    static boolean aroundLoadMods(java.util.List<String> ids) { return aroundLoadMods(ZbAccess.LOADER, ids); }
 
     static boolean aroundLoadMods(String loaderClassName, java.util.List<String> ids) {
         if (!guard.on || inner()) return false;   // inner: the prefix again, from our own call below
@@ -37,8 +35,7 @@ final class RetransformBatch {
         try {
             real = ZbAccess.instrumentation(loaderClassName);
             if (real == null) return false;
-            m = Class.forName(loaderClassName, false, ClassLoader.getSystemClassLoader()).getDeclaredMethod("loadMods", java.util.List.class);
-            m.setAccessible(true);
+            m = ZbAccess.loadModsMethod(loaderClassName);
         } catch (Throwable t) { guard.fail(t); return false; }
         boolean[] ran = {false};
         try {

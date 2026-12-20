@@ -269,7 +269,7 @@ final class ZombieMemoTest {
 
     /** The class-file verifier finds no error in the rewritten class (the JVM would refuse it at load otherwise). */
     static boolean verified(byte[] cls) {
-        var errs = WorkerTransform.classFile(ClassLoader.getSystemClassLoader()).verify(cls);
+        var errs = FastTransform.classFile(ClassLoader.getSystemClassLoader()).verify(cls);
         if (!errs.isEmpty()) System.out.println("verify: " + errs.get(0).getMessage());
         return errs.isEmpty();
     }

@@ -195,7 +195,7 @@ public final class LuaErrorThrottle {
         ClassModel m = ClassFile.of().parse(classFile);
         if (!m.thisClass().asInternalName().equals(owner)) return null;
         guard.arm();   // the rewrite runs only when the key is on
-        return WorkerTransform.classFile(loader).transformClass(m, (cb, ce) -> {
+        return FastTransform.classFile(loader).transformClass(m, (cb, ce) -> {
             if (ce instanceof MethodModel me && which.test(me)) cb.transformMethod(me, (mb, e) -> {
                 if (e instanceof java.lang.classfile.CodeModel code) mb.transformCode(code, how.apply(me));
                 else mb.with(e);

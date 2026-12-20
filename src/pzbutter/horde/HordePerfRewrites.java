@@ -35,7 +35,7 @@ public final class HordePerfRewrites {
             ClassModel m = ClassFile.of().parse(cf);
             if (!m.thisClass().asInternalName().equals(s.cls())) return null;
             int[] n = {0};
-            byte[] out = pzbutter.WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+            byte[] out = pzbutter.FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
                 x -> x.methodName().equalsString(s.method()) && x.code().isPresent(),
                 (b, e) -> {
                     if (e instanceof InvokeInstruction i && i.name().stringValue().equals(s.calleeName()) && i.opcode() != Opcode.INVOKESTATIC

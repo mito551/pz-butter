@@ -29,7 +29,7 @@ final class ModPortsTest {
         Object list = load("test.OldSeat", out).getMethod("list").invoke(null);
         assert list instanceof java.util.ArrayList<?> l && l.size() == zombie.characters.IsoPlayer.players.length : "one entry per local slot, as 42.22: " + list;
 
-        assert GlPops.modClass("trippingzombies/reallimbs/Skullys") && GlPops.modClass("vpp/Seat") && !GlPops.modClass("zombie/Lua/LuaManager");
+        assert ModPremain.isModClass("trippingzombies/reallimbs/Skullys") && ModPremain.isModClass("vpp/Seat") && !ModPremain.isModClass("zombie/Lua/LuaManager");
         System.out.println("ModPortsTest ok");
     }
 

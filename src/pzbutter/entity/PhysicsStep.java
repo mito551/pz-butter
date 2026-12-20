@@ -193,7 +193,7 @@ public final class PhysicsStep {
         if (steps != 6 || millis != 1 || deltas != 1) return null;
         ClassDesc self = ClassDesc.of("zombie.core.physics.WorldSimulation");
         ClassDesc me = ClassDesc.of("pzbutter.PhysicsStep");
-        return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+        return FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("updatePhysic"),
             (CodeBuilder cb, CodeElement e) -> {
                 if (constant(e, STOCK_DT)) cb.invokestatic(me, "dt", MethodTypeDesc.of(ConstantDescs.CD_float));

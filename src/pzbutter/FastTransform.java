@@ -62,7 +62,7 @@ public final class FastTransform implements ClassFileTransformer {
     }
 
     /** Stack-map resolver shared across all bytecode transforms. Never loads a class. */
-    static ClassFile classFile(ClassLoader loader) {
+    public static ClassFile classFile(ClassLoader loader) {
         return ClassFile.of(ClassFile.ClassHierarchyResolverOption.of(
             loader == null || loader == ClassLoader.getSystemClassLoader() ? SYSTEM_HIERARCHY : hierarchy(loader)));
     }
@@ -185,7 +185,7 @@ public final class FastTransform implements ClassFileTransformer {
         if (key != null && okOnDisk().contains(key)) { VERIFY_CACHE.put(key, VERIFY_OK); return null; }   // C-330: verified OK by an earlier launch of this build
         String res;
         try {
-            var errs = WorkerTransform.classFile(l).verify(cf);
+            var errs = FastTransform.classFile(l).verify(cf);
             res = errs.isEmpty() ? staleLocals(cf) : errs.get(0).getMessage();
         } catch (Throwable t) { res = "verify failed: " + t; }
         if (key != null && VERIFY_CACHE.size() < 4096) VERIFY_CACHE.put(key, res == null ? VERIFY_OK : res);
@@ -314,7 +314,7 @@ public final class FastTransform implements ClassFileTransformer {
             @Override public void atStart(CodeBuilder cb) { emit.accept(cb); }
             @Override public void accept(CodeBuilder cb, CodeElement e) {}
         };
-        return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+        return FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             mm -> mm.methodName().equalsString(name) && mm.methodType().equalsString(desc), ct));
     }
 
@@ -330,7 +330,7 @@ public final class FastTransform implements ClassFileTransformer {
                 MethodTypeDesc.of(ConstantDescs.CD_Object, ClassDesc.of("java.lang.ThreadLocal")));
             else cb.with(e);
         };
-        return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+        return FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("getInstance") && x.methodType().equalsString("()Lzombie/GameProfiler;"), ct));
     }
 
@@ -355,7 +355,7 @@ public final class FastTransform implements ClassFileTransformer {
                 cb.with(e);
             }
         };
-        return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+        return FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("allPlayersAsleep") && x.methodType().equalsString("()Z"), ct));
     }
 
@@ -395,7 +395,7 @@ public final class FastTransform implements ClassFileTransformer {
             else if (i == ch) cb.invokestatic(helper, "chunk", chDesc);
             else if (i != sqf && i != chf) cb.with(e);
         };
-        return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+        return FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("addSquare") && x.methodType().equalsString(desc), ct));
     }
 
@@ -407,7 +407,7 @@ public final class FastTransform implements ClassFileTransformer {
     static byte[] lightSwitch(byte[] classFile, ClassLoader loader) {
         ClassModel m = ClassFile.of().parse(classFile);
         if (!m.thisClass().asInternalName().equals(SWITCH) || m.fields().stream().anyMatch(f -> f.fieldName().equalsString("pzb$elec"))) return null;
-        return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.endHandler(cb ->
+        return FastTransform.classFile(loader).transformClass(m, ClassTransform.endHandler(cb ->
             cb.withField("pzb$elec", ConstantDescs.CD_long, ClassFile.ACC_PUBLIC | ClassFile.ACC_TRANSIENT | ClassFile.ACC_SYNTHETIC)));
     }
 
@@ -455,7 +455,7 @@ public final class FastTransform implements ClassFileTransformer {
             cb.withMethodBody("pzb$bones", standard, ClassFile.ACC_PUBLIC | ClassFile.ACC_SYNTHETIC,
                 code -> code.aload(0).fload(1).invokevirtual(ap, "updateAnimation_StandardAnimation", standard).return_());
         });
-        ClassFile cf = WorkerTransform.classFile(loader);
+        ClassFile cf = FastTransform.classFile(loader);
         byte[] out = cf.transformClass(m, bodies.andThen(members));
         // Separate pass: a second method-body transform in the same chain would restore the original updateInternal.
         return cf.transformClass(cf.parse(out), guards);

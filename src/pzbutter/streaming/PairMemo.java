@@ -235,7 +235,7 @@ public final class PairMemo {
         var model = ClassFile.of().parse(cf);
         if (!model.thisClass().asInternalName().equals(SQUARE)) return null;
         int[] done = new int[2];   // overloads rewritten whole; RecalcProperties hooked
-        byte[] out = WorkerTransform.classFile(loader).transformClass(model, (cb, e) -> {
+        byte[] out = FastTransform.classFile(loader).transformClass(model, (cb, e) -> {
             if (e instanceof MethodModel mm && mm.code().isPresent()) {
                 String type = mm.methodType().stringValue();
                 boolean two = mm.methodName().equalsString("ReCalculateAll") && type.equals(PAIR);

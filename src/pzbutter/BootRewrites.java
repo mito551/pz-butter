@@ -39,7 +39,7 @@ final class BootRewrites {
             }
             boolean prevInc7;
         };
-        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+        byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("load") && x.methodType().equalsString("([FLjava/nio/ByteBuffer;III)V"), ct));
         return seen[0] == 1 ? out : null;
     }
@@ -90,7 +90,7 @@ final class BootRewrites {
             }
             cb.with(e);
         };
-        byte[] out = WorkerTransform.classFile(loader).transformClass(m, body);
+        byte[] out = FastTransform.classFile(loader).transformClass(m, body);
         return seen[0] == 1 && seen[1] == 1 && seen[2] == 1 ? out : null;
     }
 
@@ -109,7 +109,7 @@ final class BootRewrites {
                 }
             }
         };
-        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("initShared") && x.methodType().equalsString("()V"), ct));
+        byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("initShared") && x.methodType().equalsString("()V"), ct));
         return seen[0] == 1 ? out : null;
     }
 
@@ -150,7 +150,7 @@ final class BootRewrites {
             }
             cb.with(e);
         };
-        byte[] out = WorkerTransform.classFile(loader).transformClass(m, body);
+        byte[] out = FastTransform.classFile(loader).transformClass(m, body);
         return seen[0] == 8 && seen[1] == 3 && seen[2] == 1 ? out : null;
     }
 
@@ -168,7 +168,7 @@ final class BootRewrites {
             }
             @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) { cb.with(e); }
         };
-        return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("finishedLoadTask") && x.methodType().equalsString("()V"), ct));
+        return FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("finishedLoadTask") && x.methodType().equalsString("()V"), ct));
     }
 
     /** E4 (4/4): IsoWorld.init opens the window before the first sprite-manager dispose and closes it after registerFakeJumboTree. */
@@ -191,7 +191,7 @@ final class BootRewrites {
                 }
             }
         };
-        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+        byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("init") && x.methodType().equalsString("()V"), ct));
         return seen[0] == 1 && seen[1] == 1 ? out : null;
     }
@@ -214,7 +214,7 @@ final class BootRewrites {
                 cb.with(e);
             }
         };
-        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("renderInternal") && x.methodType().equalsString("()V"), ct));
+        byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("renderInternal") && x.methodType().equalsString("()V"), ct));
         return seen[0] == 1 ? out : null;
     }
 
@@ -259,7 +259,7 @@ final class BootRewrites {
                 cb.with(e);
             }
         };
-        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("mainThreadInit") && x.methodType().equalsString("()V"), ct));
+        byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("mainThreadInit") && x.methodType().equalsString("()V"), ct));
         return seen[0] == 1 && seen[1] == 3 && seen[2] == 4 ? out : null;
     }
 
@@ -279,7 +279,7 @@ final class BootRewrites {
                 cb.with(e);
             }
         };
-        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("initShared") && x.methodType().equalsString("()V"), ct));
+        byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("initShared") && x.methodType().equalsString("()V"), ct));
         return seen[0] == 1 ? out : null;
     }
 
@@ -298,7 +298,7 @@ final class BootRewrites {
                 }
             }
         };
-        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("initShared") && x.methodType().equalsString("()V"), ct));
+        byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("initShared") && x.methodType().equalsString("()V"), ct));
         return seen[0] == 1 ? out : null;
     }
 
@@ -317,7 +317,7 @@ final class BootRewrites {
                 }
             }
         };
-        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("enter") && x.methodType().equalsString("()V"), ct));
+        byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("enter") && x.methodType().equalsString("()V"), ct));
         return seen[0] == 1 ? out : null;
     }
 
@@ -375,7 +375,7 @@ final class BootRewrites {
                 }
             }
         };
-        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("render") && x.methodType().equalsString("()V"), ct));
+        byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("render") && x.methodType().equalsString("()V"), ct));
         return seen[0] == 1 ? out : null;
     }
 
@@ -403,7 +403,7 @@ final class BootRewrites {
                 seen[1]++;
             }
         };
-        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("exit") && x.methodType().equalsString("()V"), ct));
+        byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("exit") && x.methodType().equalsString("()V"), ct));
         return seen[0] == 1 && seen[1] == 1 ? out : null;
     }
 
@@ -420,7 +420,7 @@ final class BootRewrites {
                 cb.with(e);
             }
         };
-        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("enter") && x.methodType().equalsString("()V"), ct));
+        byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("enter") && x.methodType().equalsString("()V"), ct));
         return seen[0] == 1 ? out : null;
     }
 
@@ -438,7 +438,7 @@ final class BootRewrites {
                 cb.invokestatic(bf, "submit", MethodTypeDesc.of(future, service, runnable));
             } else cb.with(e);
         };
-        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> true, ct));
+        byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> true, ct));
         return seen[0] == 1 ? out : null;
     }
 
@@ -469,7 +469,7 @@ final class BootRewrites {
                 cb.with(e);
             }
         };
-        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("update") && x.methodType().equalsString("()V"), ct));
+        byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("update") && x.methodType().equalsString("()V"), ct));
         return seen[0] == 1 && seen[1] == 1 && seen[2] == 1 ? out : null;
     }
 
@@ -487,7 +487,7 @@ final class BootRewrites {
                 }
             }
         };
-        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("logic") && x.methodType().equalsString("()V"), ct));
+        byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("logic") && x.methodType().equalsString("()V"), ct));
         return seen[0] == 1 ? out : null;
     }
 
@@ -525,7 +525,7 @@ final class BootRewrites {
             }
             cb.with(e);
         };
-        byte[] out = WorkerTransform.classFile(loader).transformClass(m, body);
+        byte[] out = FastTransform.classFile(loader).transformClass(m, body);
         return seen[0] == 2 && seen[1] >= 2 ? out : null;
     }
 
@@ -554,7 +554,7 @@ final class BootRewrites {
                 }
             }
         };
-        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("init") && x.methodType().equalsString("()V"), ct));
+        byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("init") && x.methodType().equalsString("()V"), ct));
         return seen[0] == 1 ? out : null;
     }
 
@@ -574,7 +574,7 @@ final class BootRewrites {
                 }
             }
         };
-        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("doMinimumInit") && x.methodType().equalsString("()V"), ct));
+        byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("doMinimumInit") && x.methodType().equalsString("()V"), ct));
         return seen[0] == 1 ? out : null;
     }
 
@@ -606,7 +606,7 @@ final class BootRewrites {
             }
             cb.with(e);
         };
-        byte[] out = WorkerTransform.classFile(loader).transformClass(m, body);
+        byte[] out = FastTransform.classFile(loader).transformClass(m, body);
         return seen[0] == 2 ? out : null;
     }
 
@@ -693,7 +693,7 @@ final class BootRewrites {
             }
             cb.with(e);
         };
-        byte[] out = WorkerTransform.classFile(loader).transformClass(m, t);
+        byte[] out = FastTransform.classFile(loader).transformClass(m, t);
         if (state[1] != n) return null;
         BootFast.paramInit(simpleJoined, complexJoined);   // the table comes from this class's own bytecode, in the JVM the game runs in
         return out;
@@ -711,7 +711,7 @@ final class BootRewrites {
             @Override public void atStart(java.lang.classfile.CodeBuilder cb) { cb.invokestatic(bf, "shaderWarmup", MethodTypeDesc.of(ConstantDescs.CD_void)); }
             @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) { cb.with(e); }
         };
-        return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("enter") && x.methodType().equalsString("()V"), ct));
+        return FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("enter") && x.methodType().equalsString("()V"), ct));
     }
 
     /** E3 (2/3): GameLoadingState.enter joins the boot preload first, exit the animal preload (Plan 35 Task 2). */
@@ -730,7 +730,7 @@ final class BootRewrites {
             @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) { cb.with(e); }
         };
         if (m.methods().stream().noneMatch(x -> x.methodName().equalsString(method) && x.methodType().equalsString("()V"))) return null;
-        return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString(method) && x.methodType().equalsString("()V"), ct));
+        return FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString(method) && x.methodType().equalsString("()V"), ct));
     }
 
     static final String ANIMSET = "zombie/core/skinnedmodel/advancedanimation/AnimationSet";
@@ -748,7 +748,7 @@ final class BootRewrites {
             }
             cb.with(e);
         };
-        byte[] out = WorkerTransform.classFile(loader).transformClass(m, t);
+        byte[] out = FastTransform.classFile(loader).transformClass(m, t);
         if (seen[0] == 1) BootFast.animLocked = true;
         return seen[0] == 1 ? out : null;
     }
@@ -807,7 +807,7 @@ final class BootRewrites {
                 state = 0;
             }
         };
-        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+        byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("render") && x.methodType().equalsString("()V"), ct));
         return seen[0] == 1 ? out : null;
     }
@@ -835,7 +835,7 @@ final class BootRewrites {
                 cb.with(e);
             }
         };
-        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+        byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("update") && x.methodType().equalsString("()Lzombie/gameStates/GameStateMachine$StateAction;"), ct));
         return seen[0] == 1 ? out : null;
     }
@@ -899,7 +899,7 @@ final class BootRewrites {
             }
             cb.with(e);
         };
-        byte[] out = WorkerTransform.classFile(loader).transformClass(m, body);
+        byte[] out = FastTransform.classFile(loader).transformClass(m, body);
         return seen[0] == 1 && seen[1] == 1 ? out : null;
     }
 
@@ -917,7 +917,7 @@ final class BootRewrites {
             }
             @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) { cb.with(e); }
         };
-        return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+        return FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("unfilterPaeth") && x.methodType().equalsString("([B[B)V"), ct));
     }
 
@@ -935,7 +935,7 @@ final class BootRewrites {
             }
             @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) { cb.with(e); }
         };
-        return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+        return FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("copyPALtoRGBA") && x.methodType().equalsString("(Ljava/nio/ByteBuffer;[B)V"), ct));
     }
 
@@ -992,7 +992,7 @@ final class BootRewrites {
             cb.with(e);
         };
         try {
-            byte[] out = WorkerTransform.classFile(loader).transformClass(m, body);
+            byte[] out = FastTransform.classFile(loader).transformClass(m, body);
             return seen[0] == 1 && seen[1] == 1 && seen[2] == 1 && seen[3] == 1 ? out : null;
         } catch (RuntimeException ex) {
             return null;
@@ -1014,7 +1014,7 @@ final class BootRewrites {
                 cb.with(e);
             }
         };
-        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+        byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("AddSprite") && x.methodType().equalsString("(Ljava/lang/String;I)Lzombie/iso/sprite/IsoSprite;"), ct));
         return seen[0] == 1 ? out : null;
     }
@@ -1029,7 +1029,7 @@ final class BootRewrites {
             @Override public void atStart(java.lang.classfile.CodeBuilder cb) { cb.invokestatic(td, "bindSome", MethodTypeDesc.of(ConstantDescs.CD_void)); seen[0]++; }
             @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) { cb.with(e); }
         };
-        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+        byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("update") && x.methodType().stringValue().startsWith("()"), ct));
         return seen[0] == 1 ? out : null;
     }
@@ -1044,7 +1044,7 @@ final class BootRewrites {
             @Override public void atStart(java.lang.classfile.CodeBuilder cb) { cb.invokestatic(td, "start", MethodTypeDesc.of(ConstantDescs.CD_void)); seen[0]++; }
             @Override public void accept(java.lang.classfile.CodeBuilder cb, java.lang.classfile.CodeElement e) { cb.with(e); }
         };
-        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+        byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             x -> x.methodName().equalsString("enter") && x.methodType().equalsString("()V"), ct));
         return seen[0] == 1 ? out : null;
     }

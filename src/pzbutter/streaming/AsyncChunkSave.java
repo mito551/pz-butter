@@ -167,7 +167,7 @@ public final class AsyncChunkSave {
                 cb.invokestatic(acs, "onStreamerUpdate", MethodTypeDesc.of(ConstantDescs.CD_void, csw, ic));
             } else cb.with(e);
         };
-        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+        byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             mm -> mm.methodName().equalsString("threadLoop") && mm.methodType().equalsString("()V"), ct));
         return hits[0] == 1 ? out : null;
     }
@@ -185,7 +185,7 @@ public final class AsyncChunkSave {
             }
             @Override public void accept(CodeBuilder cb, CodeElement e) { cb.with(e); }
         };
-        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+        byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             mm -> mm.methodName().equalsString("SaveNow"), ct));
         return hits[0] >= 1 ? out : null;
     }

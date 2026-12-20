@@ -124,7 +124,7 @@ public final class EcsFast {
                 else cb.with(e);
             }
         });
-        return WorkerTransform.classFile(loader).transformClass(m, java.lang.classfile.ClassTransform.transformingMethodBodies(ct));
+        return FastTransform.classFile(loader).transformClass(m, java.lang.classfile.ClassTransform.transformingMethodBodies(ct));
     }
 
     private static ClassDesc literal(CodeElement e) {

@@ -243,7 +243,7 @@ public final class RecalcDefer {
         var model = ClassFile.of().parse(cf);
         if (!model.thisClass().asInternalName().equals(cls)) return null;
         int[] n = {0};
-        byte[] out = WorkerTransform.classFile(loader).transformClass(model, (cb, e) -> {
+        byte[] out = FastTransform.classFile(loader).transformClass(model, (cb, e) -> {
             if (e instanceof MethodModel mm && mm.code().isPresent()) {
                 for (Hook h : hooks) {
                     if (!mm.methodName().equalsString(h.name()) || !mm.methodType().equalsString(h.desc())) continue;

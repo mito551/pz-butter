@@ -66,7 +66,7 @@ final class ModCallSitesTest {
             .withFlags(java.lang.classfile.ClassFile.ACC_FINAL | java.lang.classfile.ClassFile.ACC_SUPER)
             .withMethodBody("upload", v, st, c -> c.return_())
             .withMethodBody("own", v, st | priv, c -> c.return_()));
-        byte[] out = new AtmoLightAccess().transform(null, null, "atmolight/DustPass", null, null, in);
+        byte[] out = new ModPremain(java.util.List.of(AtmoLightAccess.RULE), l -> { }).transform(null, null, "atmolight/DustPass", null, null, in);
         var m = java.lang.classfile.ClassFile.of().parse(out);
         assert (m.flags().flagsMask() & pub) != 0 : "class public";
         for (var mm : m.methods()) {
@@ -74,6 +74,6 @@ final class ModCallSitesTest {
             assert mm.methodName().equalsString("own") ? f == (st | priv) : f == (st | pub) : mm.methodName() + " " + f;
             assert mm.code().isPresent();
         }
-        assert new AtmoLightAccess().transform(null, null, "atmolight/Other", null, null, in) == null;
+        assert new ModPremain(java.util.List.of(AtmoLightAccess.RULE), l -> { }).transform(null, null, "atmolight/Other", null, null, in) == null;
     }
 }

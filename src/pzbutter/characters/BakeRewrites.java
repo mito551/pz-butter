@@ -19,7 +19,7 @@ final class BakeRewrites {
         try {
             ClassModel m = ClassFile.of().parse(cf);
             if (!m.thisClass().asInternalName().equals(cls)) return null;
-            return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+            return FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
                 x -> x.methodName().equalsString(method) && x.methodType().equalsString(desc), ct));
         } catch (Throwable t) { if (System.getProperty("pzb.dbg") != null) t.printStackTrace();
             return null;
@@ -452,7 +452,7 @@ final class BakeRewrites {
                 }
                 cb.with(e);
             };
-            byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(ct));
+            byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(ct));
             return n[0] == 2 ? out : null;
         } catch (Throwable t) {
             return null;
@@ -739,7 +739,7 @@ final class BakeRewrites {
     static byte[] cutawayField(byte[] classFile, ClassLoader loader) {
         ClassModel m = java.lang.classfile.ClassFile.of().parse(classFile);
         if (!m.thisClass().asInternalName().equals(CUT_LEVEL) || m.fields().stream().anyMatch(f -> f.fieldName().equalsString("pzb$cut"))) return null;
-        return WorkerTransform.classFile(loader).transformClass(m, ClassTransform.endHandler(cb ->
+        return FastTransform.classFile(loader).transformClass(m, ClassTransform.endHandler(cb ->
             cb.withField("pzb$cut", ConstantDescs.CD_Object, java.lang.classfile.ClassFile.ACC_PUBLIC | java.lang.classfile.ClassFile.ACC_TRANSIENT | java.lang.classfile.ClassFile.ACC_SYNTHETIC)));
     }
 

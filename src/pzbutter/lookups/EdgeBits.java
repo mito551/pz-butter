@@ -113,7 +113,7 @@ public final class EdgeBits {
             };
             cb.transformMethod(mm, java.lang.classfile.MethodTransform.transformingCode(ct));
         };
-        return WorkerTransform.classFile(loader).transformClass(m, all);
+        return FastTransform.classFile(loader).transformClass(m, all);
     }
 
     private static boolean watched(java.lang.classfile.CodeElement e) {

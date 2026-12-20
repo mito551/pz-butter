@@ -72,7 +72,7 @@ final class RoomRewrites {
         try {
             ClassModel m = ClassFile.of().parse(cf);
             if (!m.thisClass().asInternalName().equals(ROOM)) return null;
-            byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("<init>"), ct));
+            byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(x -> x.methodName().equalsString("<init>"), ct));
             return hits[0] == 1 ? out : null;
         } catch (Throwable t) {
             return null;

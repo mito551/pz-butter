@@ -76,7 +76,7 @@ final class PostRewrites {
         if (post == null || collide == null || hit == null || ensure == null || post.code().isEmpty()) return null;
         // with frame workers on, WorkerTransform has already made tempo per-thread (Scratch.get): that read stays as it is
         if (!new WorkerTransform.StaticRead(IMO, "tempo", "Lzombie/iso/Vector2;").in(post)) return null;
-        ClassFile cf = WorkerTransform.classFile(loader);
+        ClassFile cf = FastTransform.classFile(loader);
         MethodTypeDesc v = MethodTypeDesc.of(ConstantDescs.CD_void);
         // pass 1: the copy (the original postupdate is untouched)
         byte[] one = cf.transformClass(m, ClassTransform.endHandler(cb -> cb.withMethod(MOVE, v, ClassFile.ACC_PUBLIC | ClassFile.ACC_SYNTHETIC,
@@ -101,7 +101,7 @@ final class PostRewrites {
         if (!m.thisClass().asInternalName().equals(CWO)) return null;
         int[] n = {0};
         ClassDesc pb = ClassDesc.of(PB);
-        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies((cb, e) -> {
+        byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies((cb, e) -> {
             if (e instanceof InvokeInstruction i && i.name().equalsString("getPolyPlusRadius")) {
                 n[0]++;
                 cb.invokestatic(pb, "hazard", MethodTypeDesc.of(ConstantDescs.CD_void));

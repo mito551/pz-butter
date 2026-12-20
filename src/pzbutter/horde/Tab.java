@@ -28,7 +28,7 @@ public final class Tab {
             var T = java.lang.constant.ClassDesc.of("se.krka.kahlua.j2se.KahluaTableImpl");
             var get = java.lang.constant.MethodTypeDesc.of(O, T, O);
             int[] n = {0};
-            return pzbutter.WorkerTransform.classFile(loader).transformClass(m, java.lang.classfile.ClassTransform.transformingMethodBodies(
+            return pzbutter.FastTransform.classFile(loader).transformClass(m, java.lang.classfile.ClassTransform.transformingMethodBodies(
                 x -> x.methodName().equalsString("rawget") && x.methodType().equalsString("(Ljava/lang/Object;)Ljava/lang/Object;"),
                 java.lang.classfile.CodeTransform.ofStateful(() -> new java.lang.classfile.CodeTransform() {
                     public void atStart(java.lang.classfile.CodeBuilder c) {

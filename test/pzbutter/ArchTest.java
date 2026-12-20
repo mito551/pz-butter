@@ -429,9 +429,10 @@ public final class ArchTest {
         java.util.List<String> bad = new java.util.ArrayList<>();
         try (var s = java.nio.file.Files.walk(src)) {
             for (java.nio.file.Path p : s.filter(x -> x.toString().endsWith(".java")).toList()) {
-                if (p.getFileName().toString().equals("ZbAccess.java")) continue;
+                if (p.getFileName().toString().equals("ZbAccess.java") || p.getFileName().toString().equals("ZbTransform.java")) continue;   // ZbTransform names the ZombieBuddy classes it patches (bytecode sites, no reflection)
                 String text = java.nio.file.Files.readString(p);
-                if (text.contains("Class.forName(\"me.zed_0xff.zombie_buddy.")
+                if (text.contains("\"me.zed_0xff.zombie_buddy.")
+                        || text.contains("Class.forName(\"me.zed_0xff.zombie_buddy.")
                         || text.contains("zombie_buddy.Loader.class.getDeclared")
                         || text.contains("zombie_buddy.ZBSVerifier.class.getDeclared")
                         || text.contains("zombie_buddy.ZBSVerifier.class.getMethod(")) {

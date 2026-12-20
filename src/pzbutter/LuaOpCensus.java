@@ -98,7 +98,7 @@ public final class LuaOpCensus {
                 cb.with(e);
             }
         };
-        byte[] out = WorkerTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
+        byte[] out = FastTransform.classFile(loader).transformClass(m, ClassTransform.transformingMethodBodies(
             mm -> mm.methodName().equalsString("luaMainloop") && mm.methodType().equalsString("()V"), ct));
         if (sites[0] != 1) return null;
         writeAtExit();
