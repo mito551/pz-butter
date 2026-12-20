@@ -117,26 +117,21 @@ public final class ChunkPreRead {
      * Called at IsoChunk.SafeRead(int, int, ByteBuffer) entry.
      * On cache hit, copies bytes into bb (allocating a larger heap ByteBuffer if needed), sets limit, and returns it.
      */
+    @Guarded(value = "guard", orElse = "null", check = true)
     public static ByteBuffer tryRead(int wx, int wy, ByteBuffer bb) {
-        if (!guard.on) return null;
-        try {
-            long k = key(wx, wy);
-            byte[] data = CACHE.remove(k);
-            if (data == null) { misses++; return null; }
-            CACHED_BYTES.addAndGet(-data.length);
-            hits++;
-            ByteBuffer out = (bb != null && bb.hasArray() && bb.capacity() >= data.length)
-                ? bb
-                : ByteBuffer.allocate(Math.max(data.length, 65536));
-            out.clear();
-            out.put(data, 0, data.length);
-            out.position(0);
-            out.limit(data.length);
-            return out;
-        } catch (Throwable t) {
-            guard.fail(t);
-            return null;
-        }
+        long k = key(wx, wy);
+        byte[] data = CACHE.remove(k);
+        if (data == null) { misses++; return null; }
+        CACHED_BYTES.addAndGet(-data.length);
+        hits++;
+        ByteBuffer out = (bb != null && bb.hasArray() && bb.capacity() >= data.length)
+            ? bb
+            : ByteBuffer.allocate(Math.max(data.length, 65536));
+        out.clear();
+        out.put(data, 0, data.length);
+        out.position(0);
+        out.limit(data.length);
+        return out;
     }
 
     private static ExecutorService ioPool() {

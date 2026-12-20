@@ -84,14 +84,9 @@ public final class DirectBufFast {
 
     // ---- hooks called from rewritten DirectBufferAllocator & WrappedBuffer ----
 
+    @Guarded(value = "guard", orElse = "null", check = true)
     public static zombie.core.utils.WrappedBuffer tryAllocate(int size) {
-        if (!guard.on) return null;
-        try {
-            return new zombie.core.utils.WrappedBuffer(size);
-        } catch (Throwable t) {
-            guard.fail(t);
-            return null;
-        }
+        return new zombie.core.utils.WrappedBuffer(size);
     }
 
     public static boolean skipDestroy() {

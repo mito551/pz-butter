@@ -362,28 +362,24 @@ public final class TexDiskCache {
     private static ByteBuffer readBuffer;
 
     /** File worker, after a load task decoded imageData: mips when its chain is built. */
+    @Guarded(value = "guard", check = true)
     public static void prepare(Object imageData, boolean mips) {
-        if (!guard.on) return;
-        try {
-            if (!FastTransform.active("texCompress")) return;
-            if (!(imageData instanceof ImageData image) || image.data == null) return;
-            if (stubs.containsKey(image)) return;
-            if (!zombie.core.textures.TextureID.useCompressionOption) return;
-            if (TexCompress.encoded.containsKey(image)) return;   // texCompress's blocks serve it
-            int count = mips ? image.getMipMapCount() : 1;
-            if (count <= 0) return;
-            Key[] keys = new Key[count];
-            ByteBuffer[] buffers = new ByteBuffer[count];
-            for (int i = 0; i < count; i++) {
-                MipMapLevel level = mips ? image.getMipMapData(i) : image.data;
-                buffers[i] = level.getBuffer();
-                keys[i] = Key.of(buffers[i], level.width, level.height, i);
-                keysMade.incrementAndGet();
-            }
-            prepared.put(image, preload(mips, keys, buffers));
-        } catch (Throwable t) {
-            guard.fail(t);
+        if (!FastTransform.active("texCompress")) return;
+        if (!(imageData instanceof ImageData image) || image.data == null) return;
+        if (stubs.containsKey(image)) return;
+        if (!zombie.core.textures.TextureID.useCompressionOption) return;
+        if (TexCompress.encoded.containsKey(image)) return;   // texCompress's blocks serve it
+        int count = mips ? image.getMipMapCount() : 1;
+        if (count <= 0) return;
+        Key[] keys = new Key[count];
+        ByteBuffer[] buffers = new ByteBuffer[count];
+        for (int i = 0; i < count; i++) {
+            MipMapLevel level = mips ? image.getMipMapData(i) : image.data;
+            buffers[i] = level.getBuffer();
+            keys[i] = Key.of(buffers[i], level.width, level.height, i);
+            keysMade.incrementAndGet();
         }
+        prepared.put(image, preload(mips, keys, buffers));
     }
 
     /** Every level's payload, or none: when one is missing, or the memory cap has no room for all. */
