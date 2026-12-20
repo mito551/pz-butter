@@ -10,9 +10,40 @@ import java.lang.classfile.instruction.NewObjectInstruction;
 final class PipeTest {
     private PipeTest() {}
 
+    /** Arch Task 13: four threads defer into their own slots at once; every count lands (no shared increment to lose updates). */
+    static void deferCountersAreRaceFree() throws Exception {
+        final int threads = 4, each = 50_000;
+        boolean emitterWas = UpdateBatch.emitterOn;
+        UpdateBatch.emitterOn = true;
+        UpdateBatch.batching = true;
+        UpdateBatch.Slot[] slots = new UpdateBatch.Slot[threads];
+        Thread[] ts = new Thread[threads];
+        try {
+            for (int t = 0; t < threads; t++) {
+                UpdateBatch.Slot sl = slots[t] = new UpdateBatch.Slot();
+                sl.reset(t);
+                ts[t] = new Thread(() -> {
+                    UpdateBatch.slot.set(sl);
+                    for (int i = 0; i < each; i++) {
+                        UpdateBatch.deferBallistics(new Object());
+                        UpdateBatch.deferRagdollVehicle(new Object(), new Object(), new Object());
+                        UpdateBatch.deferEmitter(new Object());
+                    }
+                    UpdateBatch.slot.remove();
+                });
+                ts[t].start();
+            }
+            for (Thread t : ts) t.join();
+        } finally { UpdateBatch.batching = false; UpdateBatch.emitterOn = emitterWas; }
+        long b = 0, r = 0, e = 0;
+        for (UpdateBatch.Slot sl : slots) { b += sl.ballisticsCount; r += sl.ragdollsCount; e += sl.emittersCount; }
+        assert b == (long) threads * each && r == b && e == b : b + " " + r + " " + e;
+    }
+
     static void run() throws Exception {
         modelLockTests();
         updateBatchTests();
+        deferCountersAreRaceFree();
         schedTests();
         System.out.println("PipeTest ok");
     }

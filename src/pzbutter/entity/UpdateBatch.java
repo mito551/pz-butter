@@ -45,9 +45,12 @@ public final class UpdateBatch {
         // Generic fallback lists (deferStat and legacy defer(kind, Runnable) tests)
         ArrayList<Runnable> ragdolls, ballistics, emitters;
         Throwable failed;
+        /** Deferrals counted by the owning task thread only; the game thread adds them into the totals at the drain (no shared increment). */
+        int ballisticsCount, ragdollsCount, emittersCount, emittersFilteredCount;
 
-        void reset(int order) { this.order = order; failed = null; }
+        void reset(int order) { this.order = order; failed = null; ballisticsCount = ragdollsCount = emittersCount = emittersFilteredCount = 0; }
         void clear() {
+            ballisticsCount = ragdollsCount = emittersCount = emittersFilteredCount = 0;
             if (emitterN > 0) { java.util.Arrays.fill(emitterChars, 0, emitterN, null); emitterN = 0; }
             if (ballisticsN > 0) { java.util.Arrays.fill(ballisticsChars, 0, ballisticsN, null); ballisticsN = 0; }
             if (ragdollN > 0) {
@@ -366,7 +369,7 @@ public final class UpdateBatch {
         } finally {
             long d0 = 0;
             if (timing) { d0 = System.nanoTime(); wallNs += d0 - w0; }
-            try { drain(n, frameMod, a); } finally {
+            try { drain(n, null, a); } finally {
                 if (timing) drainNs += System.nanoTime() - d0;
                 batching = false;
                 if (check) { try { verify(n, frameMod, its, a); } catch (Throwable t) { /* dev check only */ } }
@@ -522,16 +525,36 @@ public final class UpdateBatch {
             beBallNs.sum() / 1e6, beBallCalls.sum(), beEmNs.sum() / 1e6, beEmCalls.sum());
     }
 
-    /** Ragdoll contacts, then ballistics, then emitters, in queue order under the bucket's multiplier; then the Lua events. */
-    private static void drain(int n, int frameMod, Access a) {
+    /**
+     * Ragdoll contacts, then ballistics, then emitters, in queue order; then the Lua events. pom null: the per-bucket path, whose
+     * multiplier is already set. Else each slot runs under its own bucket's multiplier (pom[i]), the events likewise.
+     */
+    private static void drain(int n, float[] pom, Access a) {
+        for (int i = 0; i < n; i++) {   // the task threads' own counts, summed here on the game thread
+            Slot s = slots[i];
+            ragdollsDeferred += s.ragdollsCount; ballisticsDeferred += s.ballisticsCount; emittersDeferred += s.emittersCount; emittersFiltered += s.emittersFilteredCount;
+        }
         try {
-            for (int i = 0; i < n; i++) drainRagdolls(slots[i]);
-            for (int i = 0; i < n; i++) drainBallistics(slots[i]);
-            for (int i = 0; i < n; i++) drainEmitters(slots[i]);
+            for (int i = 0; i < n; i++) {
+                Slot s = slots[i];
+                if (s.ragdollN > 0 || (s.ragdolls != null && !s.ragdolls.isEmpty())) { if (pom != null) a.multiplier(pom[i]); drainRagdolls(s); }
+            }
+            for (int i = 0; i < n; i++) {
+                Slot s = slots[i];
+                if (s.ballisticsN > 0 || (s.ballistics != null && !s.ballistics.isEmpty())) { if (pom != null) a.multiplier(pom[i]); drainBallistics(s); }
+            }
+            for (int i = 0; i < n; i++) {
+                Slot s = slots[i];
+                if (s.emitterN > 0 || (s.emitters != null && !s.emitters.isEmpty())) { if (pom != null) a.multiplier(pom[i]); drainEmitters(s); }
+            }
         } finally {
             for (int i = 0; i < n; i++) slots[i].clear();
             batching = false;
-            LuaReplay.replay(a::fire);
+            if (pom == null) LuaReplay.replay(a::fire);
+            else {
+                LuaReplay.replay(c -> { int k = LuaReplay.current; if (k >= 0 && k < n) a.multiplier(pom[k]); a.fire(c); });
+                a.multiplier(1.0f);
+            }
         }
     }
 
@@ -728,7 +751,7 @@ public final class UpdateBatch {
             }
             long d0 = 0;
             if (timing) { d0 = System.nanoTime(); wallNs += d0 - w0; }
-            try { drainCombined(n, pom, a); } finally { batching = false; if (timing) drainNs += System.nanoTime() - d0; }
+            try { drain(n, pom, a); } finally { batching = false; if (timing) drainNs += System.nanoTime() - d0; }
         }
         if (check && n > 0) {   // C-382: the flown zombies get the same check as the per-bucket path, bounded by the largest multiplier
             float most = 1f;
@@ -741,29 +764,6 @@ public final class UpdateBatch {
         Throwable bad = null;
         for (int i = 0; i < n && bad == null; i++) bad = sl[i].failed;
         if (bad != null) fail(bad);
-    }
-
-    /** Ragdoll contacts, then ballistics, then emitters, in queue order, each slot under its own bucket's multiplier; then the Lua events likewise. */
-    private static void drainCombined(int n, float[] pom, Access a) {
-        try {
-            for (int i = 0; i < n; i++) {
-                Slot s = slots[i];
-                if (s.ragdollN > 0 || (s.ragdolls != null && !s.ragdolls.isEmpty())) { a.multiplier(pom[i]); drainRagdolls(s); }
-            }
-            for (int i = 0; i < n; i++) {
-                Slot s = slots[i];
-                if (s.ballisticsN > 0 || (s.ballistics != null && !s.ballistics.isEmpty())) { a.multiplier(pom[i]); drainBallistics(s); }
-            }
-            for (int i = 0; i < n; i++) {
-                Slot s = slots[i];
-                if (s.emitterN > 0 || (s.emitters != null && !s.emitters.isEmpty())) { a.multiplier(pom[i]); drainEmitters(s); }
-            }
-        } finally {
-            for (int i = 0; i < n; i++) slots[i].clear();
-            batching = false;
-            LuaReplay.replay(c -> { int k = LuaReplay.current; if (k >= 0 && k < n) a.multiplier(pom[k]); a.fire(c); });
-            a.multiplier(1.0f);
-        }
     }
 
     // ---- capture (events and deferred calls on a task thread) ----
@@ -805,7 +805,7 @@ public final class UpdateBatch {
             Slot s = slot.get();
             if (s == null) return false;
             s.addBallistics(character);
-            ballisticsDeferred++;
+            s.ballisticsCount++;
             return true;
         } catch (Throwable t) { return false; }
     }
@@ -817,7 +817,7 @@ public final class UpdateBatch {
             Slot s = slot.get();
             if (s == null) return false;
             s.addRagdoll(controller, zombie, vehicle);
-            ragdollsDeferred++;
+            s.ragdollsCount++;
             return true;
         } catch (Throwable t) { return false; }
     }
@@ -836,12 +836,12 @@ public final class UpdateBatch {
             if (character instanceof zombie.characters.IsoZombie z) {
                 var em = z.getEmitter();
                 if (em != null && em.isClear() && !em.hasSoundsToStart()) {
-                    emittersFiltered++;
+                    s.emittersFilteredCount++;
                     return true;
                 }
             }
             s.addEmitter(character);
-            emittersDeferred++;
+            s.emittersCount++;
             return true;
         } catch (Throwable t) { return false; }
     }
