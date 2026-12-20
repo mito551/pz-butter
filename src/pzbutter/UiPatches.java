@@ -246,7 +246,7 @@ public final class UiPatches {
     }
 
     @Patch(className = "zombie.ui.UIManager", methodName = "render")
-    @Uses({"uiTiming", "ui", "uiRetainCheck"})
+    @Uses({"uiTiming", "ui", "uiRetainCheck", "hordePanels", "hordePerf", "spikeSpans"})
     @On(Threads.Kind.MAIN)
     public static class UiRender {
         @Patch.OnEnter
@@ -257,7 +257,7 @@ public final class UiPatches {
     }
 
     @Patch(className = "zombie.ui.UIElement", methodName = "render")
-    @Uses({"uiTiming", "uiCensus", "ui", "uiRetainCheck"})
+    @Uses({"uiTiming", "uiCensus", "ui", "uiRetainCheck", "spikeSpans"})
     @On(Threads.Kind.MAIN)
     public static class ElementRender {
         @Patch.OnEnter(skipOn = true)

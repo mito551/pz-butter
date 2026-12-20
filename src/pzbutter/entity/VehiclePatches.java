@@ -87,7 +87,7 @@ public final class VehiclePatches {
     }
 
     @Patch(className = "zombie.vehicles.BaseVehicle", methodName = "updateAnimationPlayer")
-    @Uses({"entity"})
+    @Uses({"entity", "hordeCars", "hordePerf"})
     public static class UpdateAnimationPlayer {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self, @Patch.Argument(0) Object player, @Patch.Argument(1) Object part, @Patch.Local("h") boolean h) {

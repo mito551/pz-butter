@@ -14,31 +14,35 @@ public final class BootPatches {
 
     /** The game's stage text: "Loading Mods", the Lua, scripts and clothing lines, models and animations, and so on. */
     @Patch(className = "zombie.GameWindow", methodName = "DoLoadingText")
+    @Uses({"bootScreen"})
     public static class Stage {
         @Patch.OnEnter
         public static void enter(@Patch.Argument(0) String text) { BootScreen.stage(text); }
     }
 
     @Patch(className = "zombie.GameWindow", methodName = "doEpilepsyWarningText")
+    @Uses({"bootScreen"})
     public static class Warning {
         @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
         public static void exit() { BootScreen.warned(); }
     }
 
     @Patch(className = "zombie.ZomboidFileSystem", methodName = "loadMod")
-    @Uses({BootScreen.COMPAT, "bootScreens"})
+    @Uses({"bootScreens", "bootScreen"})
     public static class Mod {
         @Patch.OnEnter
         public static void enter(@Patch.Argument(0) String id) { BootScreen.file(id); }
     }
 
     @Patch(className = "zombie.Lua.LuaManager", methodName = "RunLua")
+    @Uses({"bootScreen"})
     public static class Lua {
         @Patch.OnEnter
         public static void enter(@Patch.Argument(0) String path) { BootScreen.file(path); }
     }
 
     @Patch(className = "zombie.scripting.ScriptManager", methodName = "LoadFile")
+    @Uses({"bootScreen"})
     public static class Script {
         @Patch.OnEnter
         public static void enter(@Patch.Argument(1) String path) { BootScreen.file(path); }
@@ -46,6 +50,7 @@ public final class BootPatches {
 
     /** One call per script block: thousands of calls, so the fast path is one volatile read and one nanoTime. */
     @Patch(className = "zombie.scripting.ScriptManager", methodName = "CreateFromToken")
+    @Uses({"bootScreen"})
     public static class Token {
         @Patch.OnEnter
         public static void enter() { BootScreen.pulse(); }
@@ -53,6 +58,7 @@ public final class BootPatches {
 
     /** The main thread's wait for texture and model loads. */
     @Patch(className = "zombie.fileSystem.FileSystemImpl", methodName = "updateAsyncTransactions")
+    @Uses({"bootScreen"})
     public static class Assets {
         @Patch.OnEnter
         public static void enter() { BootScreen.pulse(); }
@@ -60,6 +66,7 @@ public final class BootPatches {
 
     /** Boot is over: the screen retires and saves this boot's stage offsets. */
     @Patch(className = "zombie.gameStates.MainScreenState", methodName = "enter")
+    @Uses({"bootScreen"})
     public static class Menu {
         @Patch.OnEnter
         public static void enter() { BootScreen.retire(); }

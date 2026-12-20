@@ -142,7 +142,7 @@ public final class StreamPatches {
     }
 
     @Patch(className = "zombie.iso.WorldStreamer", methodName = "DoChunkAlways")
-    @Uses({"streamTiming"})
+    @Uses({"streamTiming", "wake"})
     public static class WakePickup {
         @Patch.OnEnter
         public static void enter() { try { StreamWake.pickup(); } catch (Throwable t) { StreamWake.guard.fail(t); } }

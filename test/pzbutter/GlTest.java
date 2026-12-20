@@ -140,7 +140,7 @@ final class GlTest {
             if (!c.isAnnotationPresent(me.zed_0xff.zombie_buddy.Patch.class)) continue;
             n++;
             check(Threads.of(c) == Threads.Kind.ANY, c + " thread");
-            String[] want = c == GlPatches.DeleteBuffers.class ? new String[] {"gpu"}
+            String[] want = c == GlPatches.DeleteBuffers.class ? new String[] {"gpu", "glCounters"}
                     : c == GlPatches.ShaderCompile.class ? new String[] {"spikeSpans"}
                     : c == GlPatches.ActiveTexture.class || c == GlPatches.BindTexture.class ? new String[] {"glCounters", "gpu"}
                     : c == GlPatches.BindFramebuffer.class || c == GlPatches.Viewport.class || c == GlPatches.LinkProgram.class ? new String[] {"glCounters", "bakes", "bakeNoSyncCheck", "gpuStats"}

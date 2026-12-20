@@ -1389,21 +1389,24 @@ final class LuaGateTest {
         assert java.util.Arrays.asList(ModCompat.KEYS.get("LuaPatches.TriggerHook")).equals(java.util.List.of("luaEngine"));
     }
 
-    /** C-230: modCompat=auto forces a holder's part, not its whole unit; every listed part still exists and belongs to a unit the holder names. */
+    /** C-230 / Arch Task 5: modCompat=auto forces the parts a holder's bytecode reads, not its whole unit, for every holder (HolderKeys replaced the hand table). */
     static void holderPartsNarrowTheForce() {
-        for (java.util.Map.Entry<String, String[]> e : HolderParts.PARTS.entrySet()) {
-            String[] uses = ModCompat.KEYS.get(e.getKey());
-            assert uses != null : "stale holder " + e.getKey();
-            java.util.List<String> u = java.util.Arrays.asList(uses);
-            for (String k : e.getValue()) {
+        java.util.Set<String> bake = new java.util.HashSet<>(java.util.Arrays.asList(HolderKeys.narrow("ChunkPatches.BakeGate", ModCompat.KEYS.get("ChunkPatches.BakeGate"))));
+        assert bake.contains("bakeScheduler") && !bake.contains("bakes") : "a multi-part holder narrows to its real parts: " + bake;
+        int narrowed = 0;
+        for (var e : ModCompat.KEYS.entrySet()) {
+            java.util.List<String> u = java.util.Arrays.asList(e.getValue());
+            String[] n = HolderKeys.narrow(e.getKey(), e.getValue());
+            for (String k : n) {
                 if (k.startsWith("mod:")) { assert u.contains(k) : e.getKey() + " " + k; continue; }
                 Keys.Key key = Keys.BY_NAME.get(k);
                 assert key != null : e.getKey() + " " + k;
-                assert u.contains(k) || (key.unit() != null && u.contains(key.unit().key())) || key.needs().stream().anyMatch(u::contains) : e.getKey() + " part " + k + " is not in a unit the holder names " + u;
+                assert u.contains(k) || (key.unit() != null && u.contains(key.unit().key())) : e.getKey() + " narrowed to " + k + ", which its @Uses " + u + " does not cover";
             }
+            if (!java.util.Arrays.equals(n, e.getValue())) narrowed++;
         }
-        assert java.util.Arrays.equals(HolderParts.of("BootDirPatches.CanonicalAnswer", new String[] {"loadCache"}), new String[] {"bootDirCache"});
-        assert java.util.Arrays.equals(HolderParts.of("No.Such", new String[] {"x"}), new String[] {"x"}) : "an unlisted holder keeps its @Uses";
+        assert narrowed > 100 : "holders narrowed " + narrowed + " (the old hand table covered 317)";
+        assert java.util.Arrays.equals(HolderKeys.narrow("No.Such", new String[] {"x"}), new String[] {"x"}) : "an unknown holder keeps its @Uses";
         Settings.load(SelfTest.write("enabled=true\n"));
         Settings.force(java.util.List.of("bootDirCache"));
         assert !Settings.flag("bootDirCache") && Settings.flag("loadCache") : "a forced part goes stock, its unit stays on";
@@ -1431,9 +1434,14 @@ final class LuaGateTest {
             String v = Keys.BY_NAME.get(k).dflt();
             if (!v.equals("true") && !v.equals("false")) values.add(k);
         }
-        assert values.equals(java.util.Set.of("devScene", "spikeContextWindowMs", "spikeThresholdMs", "telemetryLevel")) : "a number or mode key joined or left the table (Plan 39: holders name units): " + values;   // the other value keys are checked below by forcing VALUE_KEYS themselves
+        assert values.equals(java.util.Set.of("bootScreen", "devScene", "devZoom", "frameThreads", "hotsaveIntervalSec", "lootDeferNear", "luaTickHz", "luaTimingTop", "spikeContextWindowMs", "spikeThresholdMs", "telemetryLevel", "vrr", "workers")) : "a number or mode key joined or left the table (Plan 39: holders name units; HolderKeys adds the parts their bytecode reads): " + values;   // the other value keys are checked below by forcing VALUE_KEYS themselves
         Settings.force(all);
         for (String k : all) if (!values.contains(k)) assert !Settings.flag(k) == !Settings.STOCK_ON.contains(k) : k;
+        for (String k : values) {   // forced: a NUM key answers its stock value (clamped), a MODE key its stock word
+            Keys.Key key = Keys.BY_NAME.get(k);
+            if (key.type() == Keys.Type.NUM) assert Settings.num(k) == Math.max(key.min(), Math.min(key.max(), Integer.parseInt(key.stockValue()))) : "forced " + k + " answers " + Settings.num(k);
+            if (key.type() == Keys.Type.MODE) assert Settings.mode(k).equals(key.stockValue()) : "forced " + k + " answers " + Settings.mode(k);
+        }
         // the numbers and modes, through the features' own init, with values in the file that are not stock
         Settings.load(SelfTest.write("enabled=true\naimHoldMs=999\ncutawayRadius=9\ngridStackInterval=9\nroofHideDebounceFrames=9\nzoomEaseMs=9\n"
             + "bakeMipLevels=9\ntreeBakeMaxChunksPerSec=9\nsoundTickHz=9\nluaTickHz=9\njitMode=c1play\nlightSwitchCheckMs=9\npresentPacing=on\nvrr=on\nborderlessFullscreen=on\n"
@@ -1493,9 +1501,9 @@ final class LuaGateTest {
         java.util.List<ModCompat.Target> theirs = java.util.List.of(new ModCompat.Target("se.krka.kahlua.integration.LuaCaller", "protectedCallVoid", true, "other.jar"));
         java.util.Set<String> off = ModCompat.apply("auto", ours, theirs, log::add);
         // protectedCallVoid is hooked by LuaPatches.Call only; the other LuaCaller holders stay
-        assert off.equals(new java.util.HashSet<>(java.util.Arrays.asList(HolderParts.of("LuaPatches.Call", ModCompat.KEYS.get("LuaPatches.Call"))))) : off;   // C-230: the holder's parts, not the whole unit
+        assert off.equals(new java.util.HashSet<>(java.util.Arrays.asList(HolderKeys.narrow("LuaPatches.Call", ModCompat.KEYS.get("LuaPatches.Call"))))) : off;   // C-230: the holder's parts, not the whole unit
         assert log.get(0).startsWith("[PZButter] modCompat: other.jar patches se.krka.kahlua.integration.LuaCaller.protectedCallVoid") && log.get(log.size() - 1).contains("switched off");
-        assert log.get(0).contains("LuaPatches.Call: " + String.join(", ", HolderParts.of("LuaPatches.Call", ModCompat.KEYS.get("LuaPatches.Call")))) && log.get(0).contains("both replace the game method");
+        assert log.get(0).contains("LuaPatches.Call: " + String.join(", ", HolderKeys.narrow("LuaPatches.Call", ModCompat.KEYS.get("LuaPatches.Call")))) && log.get(0).contains("both replace the game method");
         log.clear();
         assert ModCompat.apply("report", ours, theirs, log::add).isEmpty() && log.size() == 1;
         // an observing mod on a method where we only observe: no conflict at all
@@ -1504,7 +1512,7 @@ final class LuaGateTest {
         // a replacing mod on the frame loop switches off what the frame holder drives, nothing else
         log.clear();
         java.util.Set<String> frame = ModCompat.apply("auto", ours, java.util.List.of(new ModCompat.Target("zombie.GameWindow", "frameStep", true, "frame.jar")), log::add);
-        assert frame.equals(new java.util.HashSet<>(java.util.Arrays.asList(HolderParts.of("Patches.Frame", ModCompat.KEYS.get("Patches.Frame"))))) && !frame.contains("limiterSleep");
+        assert frame.equals(new java.util.HashSet<>(java.util.Arrays.asList(HolderKeys.narrow("Patches.Frame", ModCompat.KEYS.get("Patches.Frame"))))) && !frame.contains("limiterSleep");
     }
 
     static void applyOffAndUnknownHolder() {
@@ -1532,7 +1540,7 @@ final class LuaGateTest {
         assert Settings.flag("luaTiming") && Settings.flag("luaSkipEmpty");
         Settings.force(ModCompat.apply("auto", ModCompat.ours(),
             java.util.List.of(new ModCompat.Target("se.krka.kahlua.integration.LuaCaller", "protectedCallVoid", true, "other.jar")), s -> { }));
-        assert !Settings.flag("luaTiming") && !Settings.flag("luaSkipEmpty") && !Settings.flag("luaBudget") && !Settings.flag("luaWorkerGate");
+        assert !Settings.flag("luaTiming") && !Settings.flag("luaBudget") && !Settings.flag("luaWorkerGate");   // the parts the Call holder reads; luaSkipEmpty is reached through a rewrite, not by this holder (the hand table of C-230 listed it)
         assert Settings.flag("limiterSleep") && Settings.enabled;                   // unrelated keys and the master switch stay
         LuaTiming.init();
         assert !LuaTiming.guard.on;

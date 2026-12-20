@@ -33,6 +33,7 @@ public final class Patches {
 
     @Patch(className = "zombie.GameWindow", methodName = "frameStep")
     @On(Threads.Kind.MAIN)
+    @Uses({"luaEngine", "logs", "luaBudget", "luaBoundary", "luaTiming", "present", "bakes", "lighting", "cutaway", "sound", "ui", "uiTiming", "uiCensus", "uiRetainCheck", "entityTiming", "spikeContext", "spikeThresholdMs", "spikeContextWindowMs", "hitchSampler", "stallProbe", "qualityGovernor", "slackWork", "lootDefer", "animatorParallel", "chunkPreRead", "corePlacement", "devAutoContinue", "devBakeRecordCheck", "devBorderBitsCheck", "devCensus", "devMark", "devPairMemoCheck", "devRagdollGateCheck", "devRecalcDeferCheck", "devScene", "devStates", "devViewpoint", "devWovenCheck", "devZoom", "entityUpdatePipeline", "frameThreads", "gcForced", "ghostChunk", "glCounters", "handoffBorderBits", "handoffLinkDefer", "handoffPairMemo", "handoffRecalcFast", "hostMemGovernor", "hotsaveIntervalSec", "hotsaveSlack", "hotsaveStaged", "lootDeferNear", "modClassReadAhead", "modMegapack", "parallel", "softHeapAdaptive", "spikeSpans", "stallCapture", "telemetryLevel", "vehicleAnimIdleSkip", "wake", "workers", "wovenJarMods", "zeroAllocArena", "zombieAnimDistantSkip", "zombieBoneSkipOffscreen"})
     public static class Frame {
         @Patch.OnEnter
         public static void enter() { LuaPatches.onFrameYield(); DeliveryPatches.onFrameGate(); FrameClock.enter(); DeliveryPatches.onFrameStarted(); LuaBudget.frameStart(); }

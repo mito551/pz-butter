@@ -6,7 +6,7 @@ public final class DevPatches {
     private DevPatches() {}
 
     @me.zed_0xff.zombie_buddy.Patch(className = "zombie.gameStates.IngameState", methodName = "enter")
-    @Uses({"devScene"})
+    @Uses({"devScene", "devMark"})
     public static class IngameEnter {
         @me.zed_0xff.zombie_buddy.Patch.OnEnter
         public static void enter() {
@@ -220,7 +220,7 @@ public final class DevPatches {
     }   // @dev-end
 
     @me.zed_0xff.zombie_buddy.Patch(className = "zombie.inventory.ItemPickerJava", methodName = "fillContainer")
-    @Uses({"devLootTiming", "lootDefer"})
+    @Uses({"devLootTiming", "lootDefer", "lootDeferNear"})
     public static class LootRoll {
         /** True = skip the stock roll: lootDefer queued it for a later frame (C-272); devLootTiming times whatever runs. */
         @me.zed_0xff.zombie_buddy.Patch.OnEnter(skipOn = true)
@@ -412,7 +412,7 @@ public final class DevPatches {
     }
 
     @me.zed_0xff.zombie_buddy.Patch(className = "zombie.iso.fboRenderChunk.FBORenderCell", methodName = "renderMovingObjects")
-    @Uses({"devRunCount"})
+    @Uses({"devRunCount", "hordeAtlas", "hordeFirst", "hordeMdl", "hordeRender", "hordeThin", "hordeTurn"})
     public static class LayerMoving {
         /** The horde crowd's pass first (one patch per method): its answer skips the game's; the layer counter brackets either. */
         @me.zed_0xff.zombie_buddy.Patch.OnEnter(skipOn = true)

@@ -20,7 +20,7 @@ public final class LoadPatches {
     }
 
     @Patch(className = "zombie.iso.IsoWorld", methodName = "init")
-    @Uses({"streaming"})
+    @Uses({"streaming", "hordePerf"})
     public static class WorldInit {
         @Patch.OnExit
         public static void exit(@Patch.This Object self) { HotSaveWarm.onWorldInit(); pzbutter.horde.HordeHooks.earlyBeasts(self); }
@@ -48,7 +48,7 @@ public final class LoadPatches {
     }
 
     @Patch(className = "zombie.gameStates.GameLoadingState", methodName = "exit")
-    @Uses({"bootScreens", "loadCache", "parsers", "qualityGovernor", "launch", "memory", "luaEngine"})
+    @Uses({"bootScreens", "loadCache", "parsers", "qualityGovernor", "launch", "memory", "luaEngine", "modWatchAsync"})
     public static class GameLoadingExit {
         @Patch.OnEnter
         public static void enter() { LoadFixes.loadExitEnter(); }
@@ -75,7 +75,7 @@ public final class LoadPatches {
     }
 
     @Patch(className = "zombie.core.textures.TextureIDAssetManager", methodName = "startLoading")
-    @Uses({"parsers"})
+    @Uses({"parsers", "hordePerf"})
     public static class TextureStartLoading {
         @Patch.OnEnter
         public static void enter(@Patch.This Object self, @Patch.Argument(0) Object asset) {
@@ -245,7 +245,7 @@ public final class LoadPatches {
     }
 
     @Patch(className = "zombie.asset.FileTask_LoadImageData", methodName = "call")
-    @Uses({"parsers", "loadCache"})
+    @Uses({"parsers", "loadCache", "devTexMipsGpuCheck", "hordePerf"})
     public static class FileTaskLoadImageDataCall {
         @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
         public static void exit(@Patch.This Object self, @Patch.Return(readOnly = false) Object ret) {
@@ -321,7 +321,7 @@ public final class LoadPatches {
     }
 
     @Patch(className = "zombie.core.textures.TextureID", methodName = "generateHwId")
-    @Uses({"parsers", "spikeSpans", "loadCache"})
+    @Uses({"parsers", "spikeSpans", "loadCache", "texMipsGpu"})
     public static class TextureIDGenerateHwId {
         @Patch.OnEnter
         public static void enter(@Patch.This Object self, @Patch.Argument(0) boolean arg) {
@@ -387,7 +387,7 @@ public final class LoadPatches {
 
     /** tileGeoPrefetch: started from initShared, the first point the mod tree is resolvable. */
     @Patch(className = "zombie.GameWindow", methodName = "initShared")
-    @Uses({"loadParallel"})
+    @Uses({"loadParallel", "scriptParserFast"})
     public static class TileGeoStart {
         @Patch.OnEnter public static void enter() { TileGeo.start(); }
     }

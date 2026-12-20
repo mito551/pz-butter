@@ -194,7 +194,7 @@ public final class ChunkPatches {
      * them until they re-bake. That fits the key: a pushed-out splat disappears at the next redraw.
      */
     @Patch(className = "zombie.iso.fboRenderChunk.FBORenderCell", methodName = "renderOneLevel_Blood")
-    @Uses({"bloodFadeFix"})
+    @Uses({"bloodFadeFix", "hordeBlood", "hordePack", "hordePerf"})
     public static class BloodBake {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self, @Patch.Argument(0) IsoChunk chunk, @Patch.Argument(1) int z, @Patch.Argument(2) int x0,

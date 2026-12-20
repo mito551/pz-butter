@@ -276,6 +276,7 @@ public final class SelfTest {
         PreloadSafetyTest.run();
         VehTrackTest.run();
         ArchTest.run();
+        UsesScanTest.run();
         HookShapeTest.run();
         GlTest.run();
         TelemetryTest.run();

@@ -198,6 +198,7 @@ public final class VpPatches {
     }
 
     @Patch(className = "viewpoint.platform.PackPath", methodName = "real")
+    @Uses({"modViewpoint", "bootDirCache"})
     public static class PackPathReal {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(0) Path p, @Patch.Local("r") Path r) {
@@ -807,6 +808,7 @@ public final class VpPatches {
     }
 
     @Patch(className = "viewpoint.render.PackDraws", methodName = "multiDraw")
+    @Uses({"modViewpoint", "glCounters"})
     public static class GpuCullDispatch {
         @Patch.OnEnter
         public static void enter(@Patch.Argument(0) Object program, @Patch.Argument(1) long runOffset, @Patch.Argument(2) long cmdOffset) {
@@ -904,6 +906,7 @@ public final class VpPatches {
 
     /** FloorBaker.copy (floorBc): the bake's mips are BC3-encoded on the GPU into layer index % 32. */
     @Patch(className = "viewpoint.render.FloorBaker", methodName = "copy")
+    @Uses({"modViewpoint", "glCounters"})
     public static class FloorCopy {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.Argument(0) int arrayTex, @Patch.Argument(1) int srcTex, @Patch.Argument(2) Object slices, @Patch.Argument(3) int index) {

@@ -5,7 +5,7 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Prints what the Plan 23 golden files pin. Usage: Dump defaults | uses | upgrade FILE. */
+/** Prints what the Plan 23 golden files pin. Usage: Dump defaults | keys | coord | settings [--check] | targets | upgrade FILE. */
 public final class Dump {
     public static void main(String[] a) throws Exception {
         switch (a[0]) {
@@ -15,12 +15,6 @@ public final class Dump {
                 Settings.load(f);
                 System.out.print(Files.readString(f.toPath()));
                 f.delete();
-            }
-            case "uses" -> {
-                List<String> lines = new ArrayList<>();
-                ModCompat.KEYS.forEach((h, ks) -> lines.add(h + "\t" + String.join(",", ks)));
-                java.util.Collections.sort(lines);
-                for (String l : lines) System.out.println(l);
             }
             case "keys" -> {   // every registered key: name type dflt side stockOn group kind role unit(seed) stock needs min max skip(1 = a group or unit switch, or a key that is declared but not written)
                 java.util.Set<String> loop = new java.util.HashSet<>();

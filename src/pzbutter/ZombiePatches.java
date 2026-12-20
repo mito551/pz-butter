@@ -133,7 +133,7 @@ public final class ZombiePatches {
     }
 
     @Patch(className = "zombie.iso.IsoWorld", methodName = "sceneCullZombies")
-    @Uses({"characters", "entity", "entityTiming"})
+    @Uses({"characters", "entity", "entityTiming", "hordeSched", "spikeSpans"})
     @On(Threads.Kind.MAIN)
     public static class SceneCull {
         @Patch.OnEnter(skipOn = true)
@@ -229,7 +229,7 @@ public final class ZombiePatches {
 
     /** The private classifier; no onThrowable, so its own exception passes unchanged. */
     @Patch(className = "zombie.MovingObjectUpdateScheduler", methodName = "getUpdateSchedulerSimulationLevelForObject")
-    @Uses({"entity"})
+    @Uses({"entity", "hordeSched"})
     @On(Threads.Kind.MAIN)
     public static class SimLevel {
         /** The horde scheduler's level first (ZombieBuddy takes one patch per method); a null answer leaves the game's. */
@@ -288,7 +288,7 @@ public final class ZombiePatches {
 
     /** IsoAnimal declares its own updateLOS, so only IsoPlayer's body is instrumented. */
     @Patch(className = "zombie.characters.IsoPlayer", methodName = "updateLOS")
-    @Uses({"visibility", "entityTiming", "devLosCheck"})
+    @Uses({"visibility", "entityTiming", "devLosCheck", "hordeSched", "spikeSpans"})
     @On(Threads.Kind.MAIN)
     public static class UpdateLos {
         @Patch.OnEnter(skipOn = true)
@@ -344,7 +344,7 @@ public final class ZombiePatches {
     }
 
     @Patch(className = "zombie.characters.IsoZombie", methodName = "canSeeHeadSquare")
-    @Uses({"zombieSight"})
+    @Uses({"zombieSight", "devVisCount"})
     public static class HeadSee {
         @Patch.OnExit(suppress = Throwable.class)
         public static void exit(@Patch.This Object self, @Patch.Argument(0) Object player, @Patch.Return(readOnly = false) boolean ret) {
@@ -439,7 +439,7 @@ public final class ZombiePatches {
 
     /** MovingObjectUpdateScheduler.startFrame: sorts every object into its update tier (the classify phase). */
     @Patch(className = "zombie.MovingObjectUpdateScheduler", methodName = "startFrame")
-    @Uses({"entityTiming", "entity"})
+    @Uses({"entityTiming", "entity", "horde", "hordeAnim", "hordeFar", "hordeFast", "hordeGibs", "hordeGlide", "hordeHzLow", "hordeNear", "hordePerf", "hordePose", "hordePush", "hordeRender", "hordeSched", "hordeSee", "hordeTouch", "hordeTune", "spikeSpans"})
     @On(Threads.Kind.MAIN)
     public static class SchedStart {
         /** True when schedulerClassifyParallel did the frame's start (the stock body is skipped; the timing still brackets it). */
@@ -452,7 +452,7 @@ public final class ZombiePatches {
 
     /** MovingObjectUpdateScheduler.update: the four-step update of every due object. */
     @Patch(className = "zombie.MovingObjectUpdateScheduler", methodName = "update")
-    @Uses({"entityTiming", "lookups"})
+    @Uses({"entityTiming", "lookups", "spikeSpans"})
     @On(Threads.Kind.MAIN)
     public static class SchedUpdate {
         @Patch.OnEnter
@@ -464,7 +464,7 @@ public final class ZombiePatches {
 
     /** MovingObjectUpdateScheduler.postupdate: movement commit and animation of every due object. */
     @Patch(className = "zombie.MovingObjectUpdateScheduler", methodName = "postupdate")
-    @Uses({"entityTiming", "characters"})
+    @Uses({"entityTiming", "characters", "frameThreads", "spikeSpans"})
     @On(Threads.Kind.MAIN)
     public static class SchedPost {
         @Patch.OnEnter
@@ -569,7 +569,7 @@ public final class ZombiePatches {
     }
 
     @Patch(className = "zombie.core.skinnedmodel.animation.AnimationPlayer", methodName = "updateAnimation_StandardAnimation")
-    @Uses({"characters"})
+    @Uses({"characters", "hordeAnim", "qualityGovernor"})
     @On(Threads.Kind.MAIN)
     public static class AnimStandard {
         @Patch.OnEnter(skipOn = true)
@@ -596,7 +596,7 @@ public final class ZombiePatches {
     }
 
     @Patch(className = "zombie.core.skinnedmodel.animation.AnimationPlayer", methodName = "updateMultiTrackBoneTransforms")
-    @Uses({"characters"})
+    @Uses({"characters", "hordeAnim"})
     public static class AnimMultiTrackBones { @Patch.OnEnter(skipOn = true) public static boolean enter(@Patch.This Object self) { pzbutter.horde.HordeHooks.game(self); return ZombiePatches.onMultiTrackBones(self); } }
 
     @Patch(className = "zombie.core.skinnedmodel.animation.AnimationPlayer", methodName = "updateTwistBone")
@@ -735,7 +735,7 @@ public final class ZombiePatches {
     }
 
     @Patch(className = "zombie.ai.StateMachine", methodName = "getMinimumSimulationLevel")
-    @Uses({"lookups"})
+    @Uses({"lookups", "hordeSched"})
     public static class HotSimLevel {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self, @Patch.Local("r") Object r) {
@@ -767,7 +767,7 @@ public final class ZombiePatches {
     }
 
     @Patch(className = "zombie.characters.IsoGameCharacter", methodName = "isLocal")
-    @Uses({"lookups"})
+    @Uses({"lookups", "hordeSched"})
     public static class IsLocal {
         @Patch.OnEnter(skipOn = true)
         public static boolean enter(@Patch.This Object self, @Patch.Local("v") boolean v, @Patch.Local("hv") Boolean hv) {

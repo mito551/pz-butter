@@ -43,6 +43,7 @@ public final class TelemetryPatches {
 
     @Patch(className = "zombie.core.SpriteRenderer", methodName = "buildStateDrawBuffer")
     @On(Threads.Kind.RENDER)
+    @Uses({"telemetryLevel", "spikeSpans", "bakeBudgetGpu"})
     public static class WorldBuild {
         @Patch.OnEnter
         public static void enter() { onWorldBuild(); }

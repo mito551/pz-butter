@@ -455,7 +455,7 @@ public final class DeliveryPatches {
     }
 
     @Patch(className = "zombie.core.opengl.RenderThread", methodName = "flushInvokeQueue")
-    @Uses({"present"})
+    @Uses({"present", "corePlacement"})
     public static class RenderFlush {
         @Patch.OnEnter
         public static void enter() { onRenderFlush(); }
@@ -493,7 +493,7 @@ public final class DeliveryPatches {
     }
 
     @Patch(className = "zombie.core.SpriteRenderer", methodName = "postRender")
-    @Uses({"present", "bakes", "power"})
+    @Uses({"present", "bakes", "power", "telemetryLevel"})
     public static class PostRender {
         @Patch.OnEnter
         public static void enter() { onPostRenderStart(); }
@@ -531,7 +531,7 @@ public final class DeliveryPatches {
     }
 
     @Patch(className = "zombie.gameStates.IngameState", methodName = "exit")
-    @Uses({"present", "qualityGovernor", "slackWork", "memory", "launch"})
+    @Uses({"present", "qualityGovernor", "slackWork", "memory", "launch", "horde"})
     public static class WorldExit {
         @Patch.OnEnter
         public static void enter() { onWorldExit(); }
@@ -572,7 +572,7 @@ public final class DeliveryPatches {
     }
 
     @Patch(className = "org.lwjglx.opengl.Display", methodName = "setDisplayModeAndFullscreenInternal")
-    @Uses({"present", "glCounters"})
+    @Uses({"present", "glCounters", "vrr"})
     public static class DisplayModeSet {
         @Patch.OnExit(onThrowable = Throwable.class, suppress = Throwable.class)
         public static void exit(@Patch.Argument(1) boolean fullscreen) { onDisplayModeSet(fullscreen); }
@@ -586,7 +586,7 @@ public final class DeliveryPatches {
     }
 
     @Patch(className = "org.lwjglx.opengl.Display", methodName = "swapBuffers")
-    @Uses({"present", "gpu", "bakes", "power", "glCounters", "telemetryLevel", "spikeSpans", "characters"})
+    @Uses({"present", "gpu", "bakes", "power", "glCounters", "telemetryLevel", "spikeSpans", "characters", "gpuStats", "shaderBinaryCache", "vrr"})
     @On(Threads.Kind.RENDER)
     public static class Swap {
         @Patch.OnEnter

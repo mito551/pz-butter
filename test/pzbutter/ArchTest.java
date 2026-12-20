@@ -315,16 +315,7 @@ public final class ArchTest {
         check(ms < 250, "ours() cold took " + ms + " ms");
     }
 
-    static void usesMatchGolden() throws Exception {
-        java.util.Map<String, java.util.Set<String>> want = new java.util.HashMap<>();
-        for (String line : golden("uses.tsv").split("\n")) {
-            String[] p = line.split("\t");
-            want.put(p[0], new java.util.HashSet<>(java.util.Arrays.asList(p[1].split(","))));
-        }
-        java.util.Map<String, java.util.Set<String>> got = new java.util.HashMap<>();
-        ModCompat.KEYS.forEach((h, ks) -> got.put(h, new java.util.HashSet<>(java.util.Arrays.asList(ks))));
-        check(got.equals(want), "usesMatchGolden: " + got.keySet().stream().filter(k -> !got.get(k).equals(want.get(k))).toList()
-            + " / missing " + want.keySet().stream().filter(k -> !got.containsKey(k)).toList());
+    static void keysOfReadsOwnOrOuter() {
         // keysOf reads the holder's own @Uses, else its outer's
         for (Class<?> outer : ModCompat.OUTERS)
             for (Class<?> c : outer.getDeclaredClasses())
@@ -517,7 +508,7 @@ public final class ArchTest {
         deliveryWrongThreadIsNoop();
         targetModes();
         hordeNoDuplicateTargets();
-        usesMatchGolden();
+        keysOfReadsOwnOrOuter();
         outersCoverEveryPatchFile();
         patchTableOverlaps();
         patchTableCount();

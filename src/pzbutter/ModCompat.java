@@ -184,7 +184,7 @@ final class ModCompat {
         return new JarScan(out, List.copyOf(pops));
     }
 
-    /** pzbutter.horde holders (outside OUTERS/KEYS so golden uses.tsv stays untouched, but still checked for mod overlaps). */
+    /** pzbutter.horde holders (outside OUTERS/KEYS, but still checked for mod overlaps). */
     private static final Class<?>[] HORDE_OUTERS = {
         pzbutter.horde.HordeCorePatches.class, pzbutter.horde.HordeSchedPatches.class,
         pzbutter.horde.HordeAnimPatches.class, pzbutter.horde.HordeRenderPatches.class,
@@ -267,7 +267,7 @@ final class ModCompat {
         Set<String> lines = new LinkedHashSet<>();
         Set<String> keys = new TreeSet<>();
         for (String[] c : conflicts(ours, theirs)) {
-            String[] held = HolderParts.of(c[0], KEYS.get(c[0]));
+            String[] held = HolderKeys.narrow(c[0], KEYS.get(c[0]));   // the parts the bytecode reads, read now: only a conflict pays for it
             if (held == null) held = new String[0];
             String who = c[3].equals("ours") ? "PZ Butter replaces" : c[3].equals("theirs") ? "the other mod replaces" : "both replace";
             lines.add(Log.PREFIX + "modCompat: " + c[2] + " patches " + c[1] + " (" + who + " the game method); PZ Butter " + c[0] + ": "

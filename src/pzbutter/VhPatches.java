@@ -49,6 +49,7 @@ public final class VhPatches {
 
     /** C2 (held): the sleep scan window opens at advance entry ... */
     @Patch(className = "wt.immersive.StructuralVehicles", methodName = "advance")
+    @Uses({"modViewpointVehicleHandling", "devImmersiveProbe"})
     public static class SleepScanOpen {
         @Patch.OnEnter
         public static void enter() {

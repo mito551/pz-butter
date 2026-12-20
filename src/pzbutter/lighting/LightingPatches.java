@@ -132,7 +132,7 @@ public final class LightingPatches {
     }
 
     @Patch(className = "zombie.iso.fboRenderChunk.FBORenderCell", methodName = "updateChunkLighting")
-    @Uses({"lighting"})
+    @Uses({"lighting", "frameThreads"})
     public static class ReadParallel {
         @Patch.OnEnter
         public static void enter() {

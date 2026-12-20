@@ -20,7 +20,7 @@ public final class PipePatches {
 
     /** MovingObjectUpdateSchedulerUpdateBucket.update(int): entityUpdateParallel runs the bucket's frame itself. */
     @Patch(className = "zombie.MovingObjectUpdateSchedulerUpdateBucket", methodName = "update", strictMatch = true)
-    @Uses({"entity", "devSepCheck"})
+    @Uses({"entity", "devSepCheck", "hordeSched"})
     @On(Threads.Kind.MAIN)
     public static class Bucket {
         @Patch.OnEnter(skipOn = true)
@@ -52,7 +52,7 @@ public final class PipePatches {
 
     /** The zombie post-update bucket: postupdateParallel runs the zombies' movement on the workers before the loop. */
     @Patch(className = "zombie.MovingObjectUpdateSchedulerUpdateBucket", methodName = "postupdate", strictMatch = true)
-    @Uses({"entity", "devActionEvalCheck", "characters"})
+    @Uses({"entity", "devActionEvalCheck", "characters", "hordeSched"})
     @On(Threads.Kind.MAIN)
     public static class PostBucket {
         @Patch.OnEnter(skipOn = true)
@@ -81,7 +81,7 @@ public final class PipePatches {
 
     /** IsoMovingObject.separate(): separateParallel replays a zombie's push-apart from the list the workers made. */
     @Patch(className = "zombie.iso.IsoMovingObject", methodName = "separate", strictMatch = true)
-    @Uses({"entity"})
+    @Uses({"entity", "hordeSched"})
     @On(Threads.Kind.ANY)
     public static class Separate {
         @Patch.OnEnter(skipOn = true)

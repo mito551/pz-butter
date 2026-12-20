@@ -195,7 +195,7 @@ public final class BootDirPatches {
     }
 
     @Patch(className = "zombie.gameStates.MainScreenState", methodName = "enter")
-    @Uses({"loadCache"})
+    @Uses({"loadCache", "bootSampler"})
     public static class MainMenu {
         @Patch.OnEnter
         public static void enter() {
