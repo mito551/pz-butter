@@ -116,6 +116,7 @@ aimHoldMs	ux	aimHoldMs=150		user-facing change	S3	bare	Sandbox/pzb-test-bare	non
 skipIdChecks	perf	skipIdChecks=true		boot / load / asset pipeline	S2	bare	Sandbox/pzb-test-bare	none	Plan 10a/11a (Task 4a)	parsers
 noLoadFade	perf	noLoadFade=true		boot / load / asset pipeline	S2	bare	Sandbox/pzb-test-bare	noLoadingScreen	Plan 10a/11a	bootscreens
 shaderCache	perf	shaderCache=true		boot / load / asset pipeline	S2,S6	bare	Sandbox/pzb-test-bare	none		loadcache
+metaGridBounds	perf	metaGridBounds=true		boot / load / asset pipeline	S2,S6	bare	Sandbox/pzb-test-bare	none		loadcache
 lotReadFast	perf	lotReadFast=true		boot / load / asset pipeline	S2,S4	bare	Sandbox/pzb-test-bare	none		parsers
 qualityGovernor	perf	qualityGovernor=true qualityTargetFps=144		frame pacing / delivery	S6	bare	Sandbox/pzb-test-bare	none	sub-keys: qualityTargetFps qualityScaleBlood; target set above the uncapped fps so it acts; lowers visuals by design	present
 nullModelGuard	fix	nullModelGuard=true		fix / guard (no perf intent)	S6	bare	Sandbox/pzb-test-bare	none	default on	fixes

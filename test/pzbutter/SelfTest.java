@@ -268,6 +268,7 @@ public final class SelfTest {
         RegexSwapTest.run();
         NatureFindTest.run();
         ScriptTokenHeaderTest.run();
+        MetaGridBoundsTest.run();
         RegionWorkerFastTest.run();
         GpuPstateTest.run();
         SideTest.run();

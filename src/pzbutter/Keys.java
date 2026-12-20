@@ -380,6 +380,7 @@ skipIdChecks BOOT SPEEDUP unit=parsers role=part
 vboQuadFast RENDER SPEEDUP unit=gpu role=part
 noLoadFade BOOT SPEEDUP unit=bootscreens role=part
 shaderCache BOOT SPEEDUP unit=loadcache role=part
+metaGridBounds BOOT SPEEDUP unit=loadcache role=part
 shaderBinaryCache BOOT TRADEOFF unit=loadcache role=option
 lotReadFast BOOT SPEEDUP unit=parsers role=part
 qualityGovernor RENDER TRADEOFF unit=present role=part
@@ -921,6 +922,7 @@ hordePack RENDER TRADEOFF needs=hordeBlood role=option
         r.key("serverDisconnectLeakFix", FLAG, "true", SERVER, false, "serverDisconnectLeakFix (server): a player who disconnects is removed from the zombie ownership, request and send tables, the animal extra-update table and the trading data, and finished trades are dropped; stock keeps them, and everything they point to, until the server stops.");
         r.key("fboPoolTrimFix", FLAG, "true", CLIENT, false, "fboPoolTrimFix: the chunk framebuffer pool no longer stays at its peak size; chunks unused for ten seconds of frames are freed, two per second, keeping two per height, so video memory drops after a busy area and the next request builds a fresh one like an empty pool does.");
         r.key("renderPoolLeakFix", FLAG, "true", CLIENT, false, "renderPoolLeakFix: the model render pool lets go of the last frame's model data when you leave a world, and the throwaway body description built for each corpse draw gives its bone transforms back to the pool instead of dropping them; saves allocation churn and a little memory, nothing changes on screen.");
+        r.key("metaGridBounds", FLAG, "false", CLIENT, false, "metaGridBounds: while the world map loads, the 8 loader threads skip every cell outside the area the map folders cover instead of looking up a header name for each of the 250,000 cells of the widened grid; the same cells load.");
         r.key("processItemsFast", FLAG, "false", CLIENT, false, "processItemsFast: the cell's item-removal step, which runs twice a frame, is skipped when no item is waiting to be removed; stock walks every item in the world each time just to remove nothing.");
         r.key("scriptHeaderFast", FLAG, "false", CLIENT, false, "scriptHeaderFast: while the game reads its script files, the part of each block in front of the first brace is cut out with a plain character search instead of a text pattern that is compiled for every block; same text comes out, boot is a little shorter.");
         r.key("natureFindFast", FLAG, "false", CLIENT, false, "natureFindFast: finding the grass or tile type of a square while a chunk loads is a plain loop instead of building a stream, a closure and an Optional for every grass tile; same type is found.");
