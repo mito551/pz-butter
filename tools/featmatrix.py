@@ -17,8 +17,14 @@ def load(path):
     return rows[1:] if rows and rows[0]["id"] == "id" else rows
 
 
+def _rows(path):
+    """build/keys.tsv (Dump keys): name type dflt side stockOn group kind role unit stock needs min max skip."""
+    return [l.rstrip("\n").split("\t") for l in open(path)]
+
+
 def java_keys(path):
-    return re.findall(r'r\.key\("(\w+)"', open(path).read())
+    """Every key Keys registers on its own line (not the group and unit switches, which come from loops, nor the declared-but-unwritten ones)."""
+    return [c[0] for c in _rows(path) if c[13] == "0"]
 
 
 def shipped_mods(mod_dir):
@@ -39,8 +45,8 @@ def subkeys(row):
 
 
 def meta_units(path):
-    """key -> seed unit id, from the META table's unit= tokens."""
-    return {m.group(1): m.group(2) for m in re.finditer(r"^(\w+) [A-Z]+ [A-Z]+.*?\bunit=(\w+)", open(path).read(), re.M)}
+    """key -> seed unit id (the META unit= tokens), from build/keys.tsv."""
+    return {c[0]: c[8] for c in _rows(path) if c[8]}
 
 
 def keys_of(s):
@@ -93,6 +99,6 @@ def validate(rows, keys_java, shipped, units=None):
 if __name__ == "__main__":
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     rows = load(os.path.join(root, "tools", "featmatrix.tsv"))
-    e = validate(rows, java_keys(os.path.join(root, "src", "pzbutter", "Keys.java")), shipped_mods(os.path.join(root, "mod")), meta_units(os.path.join(root, "src", "pzbutter", "Keys.java")))
+    e = validate(rows, java_keys(os.path.join(root, "build", "keys.tsv")), shipped_mods(os.path.join(root, "mod")), meta_units(os.path.join(root, "build", "keys.tsv")))
     print("\n".join(e) or f"ok: {len(rows)} rows")
     sys.exit(1 if e else 0)

@@ -71,8 +71,11 @@ job_weavecheck() { tj -ea -Djdk.attach.allowAttachSelf=true -XX:+EnableDynamicAg
 job_light() {
     "$HERE"/tools/test_lua.sh || return 1
     "$HERE"/tools/test_casefs.sh || return 1
-    python3 -m unittest discover -s "$HERE/tools" -p 'test_*.py' || return 1
+    # the Python tools read these, never Java source: every key, the coordination tables' sides, the patch targets
+    tj -cp "$B/test-classes:$CP" pzbutter.Dump keys > "$B/keys.tsv" || return 1
+    tj -cp "$B/test-classes:$CP" pzbutter.Dump coord > "$B/coord-sides.tsv" || return 1
     tj -cp "$B/test-classes:$CP" pzbutter.Dump targets > "$B/targets.tsv" || return 1
+    python3 -m unittest discover -s "$HERE/tools" -p 'test_*.py' || return 1
     python3 "$HERE/tools/check_arm.py" || return 1
     (cd "$HERE" && tj -cp "$B/test-classes:$CP" pzbutter.Dump settings --check) || { echo "SETTINGS.md is out of date: run tools/settings_md.sh" >&2; return 1; }
     # fix mods (Plan 17): every mod/PZButter_<Target>, shipped or not, must pass the package rules
@@ -107,7 +110,7 @@ if (( ! DEV )); then
     # C-346: the lean tree. The tests above ran on the full tree; what ships is the stripped tree, compiled and guard-woven on its own.
     t=$SECONDS
     rm -rf "$B/lean-classes"
-    python3 "$HERE/tools/devsplit.py" "$HERE/src" "$B/lean-src"
+    python3 "$HERE/tools/devsplit.py" "$HERE/src" "$B/lean-src" "$B/keys.tsv"
     mapfile -t LSRC < <(find "$B/lean-src" -name '*.java')
     "$JDK/bin/javac" --release 25 -cp "$B/pz-open.jar:$ZB_JAR" -d "$B/lean-classes" "${LSRC[@]}"
     "$JDK/bin/java" "$HERE/tools/HordeStub.java" open "$PZ_GAME/projectzomboid.jar" "$B/lean-classes" "$B/lean-classes/pzbutter/horde-open.txt"

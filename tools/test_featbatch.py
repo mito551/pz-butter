@@ -48,11 +48,16 @@ class FeatBatch(unittest.TestCase):
         self.assertEqual(fb.mod_run_args({"id": "x", "kind": "perf"}, "B"), [])
 
     def test_off_props_from_keys(self):
-        off = fb.off_props(os.path.join(ROOT, "src", "pzbutter", "Keys.java"))
+        off = fb.off_props(os.path.join(ROOT, "build", "keys.tsv"))
         self.assertIn("limiterSleep=false", off)
         self.assertIn("persistentVbo=false", off)
         self.assertNotIn("driveTreeCutaway=false", off)   # stock-on: not a feature
         self.assertNotIn("enabled=false", off)
+        # the NUM keys whose default is not stock are set to stock, from Keys (the four the old hard-coded list named, and the ones it missed)
+        for kv in ("gpuMaxFrames=0", "fileThreads=0", "fileInflight=0", "textureBufferMb=0", "frameThreads=0", "lowerCpuMode=0"):
+            self.assertIn(kv, off.split())
+        self.assertNotIn("luaBudgetFeatures=false", off)   # group and unit switches stay on
+        self.assertNotIn("presentFeatures=false", off)
 
     def test_reps_needed(self):
         self.assertEqual(fb.reps_needed(1.0), 3)

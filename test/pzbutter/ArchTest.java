@@ -482,8 +482,31 @@ public final class ArchTest {
         check(exit.getParameterTypes()[1] == Object.class, "argument 0 binds as Object");
     }
 
+    /** Arch Task 4 (Review Focus 7): the coordination tables name only real Keys and never force a Key off for one side while another row needs it (replaces tools/compat_check.py). */
+    static void coordTablesConsistent() {
+        java.util.function.BiConsumer<String, String> known = (who, k) -> { assert k.startsWith("mod:") || Keys.BY_NAME.containsKey(k) : who + ": unknown key " + k; };
+        java.util.Map<String, java.util.Set<ChadCoord.Side>> sides = new java.util.HashMap<>();
+        java.util.Set<String> parts = new java.util.HashSet<>();
+        for (ChadCoord.Row r : ChadCoord.TABLE) {
+            parts.add(r.part());
+            for (String k : r.ourKeys()) { known.accept("ChadCoord " + r.part(), k); sides.computeIfAbsent(k, x -> new java.util.HashSet<>()).add(r.winner()); }
+        }
+        for (var e : sides.entrySet())
+            assert !(e.getValue().contains(ChadCoord.Side.CHAD) && e.getValue().contains(ChadCoord.Side.PZB)) : "key " + e.getKey() + " is forced off by a CHAD row and needed by a PZB row";
+        for (var e : ChadCoord.HOLDER_PARTS.entrySet())
+            for (String p : e.getValue()) assert parts.contains(p) : "HOLDER_PARTS " + e.getKey() + ": unknown part " + p;
+        assert LugliCoord.TABLE.size() == 27 : "LugliCoord rows " + LugliCoord.TABLE.size();
+        for (LugliCoord.Row r : LugliCoord.TABLE) {
+            assert r.ourKeys().stream().distinct().count() == r.ourKeys().size() : r.lugliProp() + ": duplicate key";
+            for (String k : r.ourKeys()) known.accept("LugliCoord " + r.lugliProp(), k);
+        }
+        for (String k : LuajitCoord.YIELD) known.accept("LuajitCoord.YIELD", k);
+        for (String k : LuajitCoord.INSTRUMENTS) known.accept("LuajitCoord.INSTRUMENTS", k);
+    }
+
     public static void run() throws Exception {
         zbAccessSingleOwner();
+        coordTablesConsistent();
         stateRules();
         tableLineFormat();
         rawgetOnlyObjectOverload();

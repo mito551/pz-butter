@@ -17,7 +17,6 @@ class NetStatsPatches.java
 class BootSampler.java
 key bakeNoSyncCheck
 key bootSampler
-key case
 key devActionEvalCheck
 key devBorderBitsCheck
 key devChadSide
@@ -77,3 +76,33 @@ class WriterCensus.java
 class LuaOpCensus.java
 class ImmersiveProbe.java
 key devImmersiveProbe
+key devEntityBE
+key devEntityEvents
+key devEntityReasons
+key devEntityWait
+
+# Kind.DEV keys kept in the lean tree on purpose: the scene driver and what aotTraining and the harness runs use.
+keep devMark
+keep devMarkKey
+keep devAutoContinue
+keep devScene
+keep devSceneSettle
+keep devSceneSettleSec
+keep devSceneShot
+keep devSceneSec
+keep devZoom
+keep devSceneQuit
+keep devNewSave
+keep devNewSaveAt
+keep devJoin
+keep devPopulation
+keep devRoute
+keep devDriveCar
+keep devDriveKmh
+keep devWeather
+keep devHour
+keep devWind
+keep devViewpoint
+keep devStates
+keep devTeleport
+keep devWounds

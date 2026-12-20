@@ -26,6 +26,8 @@ public enum Unit {
     /** The unit's settings key (lower camel name; LUABUDGET keeps the existing luaBudget). */
     public String key() { return key; }
     String title() { return title; }
+    /** The id the META unit= tokens and the feature matrix use. */
+    String seed() { return seed; }
 
     private static final Map<String, Unit> BY_SEED = new HashMap<>();
     static { for (Unit u : values()) BY_SEED.put(u.seed, u); }

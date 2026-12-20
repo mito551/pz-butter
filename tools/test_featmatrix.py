@@ -8,7 +8,7 @@ import featmatrix as fm
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TSV = os.path.join(ROOT, "tools", "featmatrix.tsv")
-KEYS_JAVA = os.path.join(ROOT, "src", "pzbutter", "Keys.java")
+KEYS_JAVA = os.path.join(ROOT, "build", "keys.tsv")
 MODS = os.path.join(ROOT, "mod")
 
 

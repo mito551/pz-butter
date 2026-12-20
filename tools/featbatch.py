@@ -25,15 +25,13 @@ import rundir
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-KEYS_JAVA = os.path.join(ROOT, "src", "pzbutter", "Keys.java")
+KEYS_TSV = os.path.join(ROOT, "build", "keys.tsv")   # Dump keys, written by build.sh: name type dflt side stockOn group kind role unit stock needs min max skip
 RUN_SH = os.path.join(HERE, "run.sh")
 # every run: settle, clear noon (S8 overrides both), a patch table in the console to tell a missing patch from no gain
 COMMON = "devSceneSettleSec=20 devWeather=off devHour=12 patchTable=true defaultsRev=99"  # 99: no one-time default resets (they dropped zombieAnimDistantSkip/zombieBoneSkipOffscreen from the run props)
 SCENE_OVERRIDES = {"S8": "devWeather=storm devHour=22"}
 HIGHER = {"fps", "low1_fps"}
 METRICS = ["fps", "p99", "p99_9", "low1_fps", "cpu_ms", "step_ms", "boot_s", "load_s"]
-# NUM keys whose default is not stock: the all-off arm sets stock
-NUM_STOCK = "gpuMaxFrames=0 fileThreads=0 fileInflight=0 textureBufferMb=0"
 
 
 def plan_runs(ids, reps=3, block=5):
@@ -58,13 +56,20 @@ def schedule(ids, reps=3, block=5):
     return out
 
 
-def off_props(keys_java=KEYS_JAVA):
-    """Every default-on flag false (a stock-on key stays as the game has it), the non-stock NUM defaults at stock,
-    plus persistentVbo false."""
-    text = open(keys_java).read()
-    keys = [m.group(1) for m in re.finditer(r'r\.key\("(\w+)", FLAG, "true", \w+, (true|false)', text) if m.group(2) == "false"]
-    keys = [k for k in keys if k != "enabled"]
-    return " ".join(k + "=false" for k in keys) + " " + NUM_STOCK + " persistentVbo=false"
+def off_props(keys_tsv=KEYS_TSV):
+    """Every default-on flag false (a stock-on key stays as the game has it; group and unit switches stay on), every NUM key whose
+    default is not its stock value at stock, plus persistentVbo false. From build/keys.tsv."""
+    flags, nums = [], []
+    for line in open(keys_tsv):
+        c = line.rstrip("\n").split("\t")
+        name, typ, dflt, stock_on, stock, skip = c[0], c[1], c[2], c[4], c[9], c[13]
+        if skip == "1" or name == "enabled":
+            continue
+        if typ == "FLAG" and dflt == "true" and stock_on == "false":
+            flags.append(name + "=false")
+        elif typ == "NUM" and stock != dflt:
+            nums.append(name + "=" + stock)
+    return " ".join(flags + nums) + " persistentVbo=false"
 
 
 def arm_props(row, off):

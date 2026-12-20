@@ -14,12 +14,14 @@ ROOT = Path(__file__).resolve().parent.parent
 BASELINE_ZB_ERRORS = {"viewpoint.interact.LootTargets"}   # a known Viewpoint addon error, present without PZ Butter's help
 
 
-def table_sides(src=None):
-    """part -> 'LUGLI' | 'PZB' | 'OFF' | 'KEEP' from LugliCoord.TABLE (default sides; devLugliSide pairings change them per run)."""
-    text = (src or (ROOT / "src/pzbutter/LugliCoord.java")).read_text()
+def table_sides(path=None):
+    """part -> 'LUGLI' | 'PZB' | 'OFF' | 'KEEP' for every LugliCoord.TABLE row (default sides; devLugliSide pairings change them per run),
+    from build/coord-sides.tsv (Dump coord, written by build.sh)."""
     out = {}
-    for m in re.finditer(r'new Row\("(?:opt|fl)", "(?:fastloading|lugli\.opt)\.(\w+)", "[^"]*", "[^"]*", List\.of\([^)]*\), Side\.(\w+)', text):
-        out[m[1]] = m[2]
+    for line in (path or ROOT / "build" / "coord-sides.tsv").read_text().splitlines():
+        who, part, side = line.split("\t")
+        if who == "lugli":
+            out[part] = side
     return out
 
 

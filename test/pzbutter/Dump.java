@@ -22,9 +22,18 @@ public final class Dump {
                 java.util.Collections.sort(lines);
                 for (String l : lines) System.out.println(l);
             }
-            case "keys" -> {
+            case "keys" -> {   // every registered key: name type dflt side stockOn group kind role unit(seed) stock needs min max skip(1 = a group or unit switch, or a key that is declared but not written)
+                java.util.Set<String> loop = new java.util.HashSet<>();
+                for (Keys.Group g : Keys.Group.values()) if (Overrides.groupSwitch(g) != null) loop.add(Overrides.groupSwitch(g));
+                for (Unit u : Unit.values()) if (u != Unit.LUABUDGET) loop.add(u.key());   // luaBudget is declared on its own
                 for (Keys.Key k : Keys.BY_NAME.values())
-                    if (k.doc() != null) System.out.println(k.name() + "\t" + k.type() + "\t" + k.dflt() + "\t" + k.side() + "\t" + k.stockOn());
+                    System.out.println(String.join("\t", k.name(), k.type().name(), k.dflt(), k.side().name(), String.valueOf(k.stockOn()), k.group().name(), k.kind().name(),
+                        k.role().name().toLowerCase(), k.unit() == null ? "" : k.unit().seed(), k.stockValue(), String.join(",", k.needs()),
+                        String.valueOf(k.min()), String.valueOf(k.max()), loop.contains(k.name()) || k.doc() == null ? "1" : "0"));
+            }
+            case "coord" -> {   // the coordination tables' default sides: chad|lugli, part, SIDE
+                for (ChadCoord.Row r : ChadCoord.TABLE) System.out.println("chad\t" + r.part() + "\t" + r.winner());
+                for (LugliCoord.Row r : LugliCoord.TABLE) System.out.println("lugli\t" + r.lugliProp().substring(r.lugliProp().lastIndexOf('.') + 1) + "\t" + r.winner());
             }
             case "settings" -> {   // Dump settings [--check]: SETTINGS.md from Keys; --check writes nothing and exits 1 when it is stale
                 java.nio.file.Path md = java.nio.file.Path.of("SETTINGS.md");

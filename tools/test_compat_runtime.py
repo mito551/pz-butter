@@ -31,6 +31,12 @@ class CompatRuntime(unittest.TestCase):
     def test_real_table_has_all_three_sides(self):
         self.assertEqual({"LUGLI", "PZB", "OFF"}, set(c.table_sides().values()))
 
+    def test_real_table_has_every_row(self):
+        sides = c.table_sides()
+        self.assertEqual(27, len(sides), sorted(sides))   # the cluster rows (assets) and the multi-line row (dxtprep) included
+        self.assertIn("assets", sides)
+        self.assertIn("dxtprep", sides)
+
 
 if __name__ == "__main__":
     unittest.main()
