@@ -176,6 +176,7 @@ fboPoolTrimFix RENDER SPEEDUP unit=bakes role=fix
 renderPoolLeakFix RENDER SPEEDUP unit=gpu role=fix
 processItemsFast ENTITIES SPEEDUP unit=entity role=part
 cutawayNoRegex WORLD SPEEDUP unit=parsers role=part
+regionWorkerFast WORLD SPEEDUP unit=streaming role=part
 luaStringPool LUA SPEEDUP unit=luaengine role=part
 wovenJar BOOT TRADEOFF unit=launch role=option
 wovenJarMods BOOT TRADEOFF needs=wovenJar unit=launch role=part
@@ -920,6 +921,7 @@ hordePack RENDER TRADEOFF needs=hordeBlood role=option
         r.key("renderPoolLeakFix", FLAG, "true", CLIENT, false, "renderPoolLeakFix: the model render pool lets go of the last frame's model data when you leave a world, and the throwaway body description built for each corpse draw gives its bone transforms back to the pool instead of dropping them; saves allocation churn and a little memory, nothing changes on screen.");
         r.key("processItemsFast", FLAG, "false", CLIENT, false, "processItemsFast: the cell's item-removal step, which runs twice a frame, is skipped when no item is waiting to be removed; stock walks every item in the world each time just to remove nothing.");
         r.key("cutawayNoRegex", FLAG, "false", CLIENT, false, "cutawayNoRegex: the cutaway drawing of medical and roof tiles reads the number at the end of a tile name with a plain string search instead of compiling a text pattern every time; same number comes out.");
+        r.key("regionWorkerFast", FLAG, "false", CLIENT, false, "regionWorkerFast: the region worker reads and writes its header file through a buffer (one system call instead of one per byte), and stopping it waits for the thread to end instead of spinning a core.");
         r.key("luaStringPool", FLAG, "true", CLIENT, false, "luaStringPool: Lua pattern matching (string.find/match/gmatch/gsub) clones its string pointers as plain objects instead of passing them through the engine's synchronized pool, until the game reaches play; loading only.");
         r.key("wovenJar", FLAG, "false", CLIENT, false, "wovenJar: !!! WARNING: before removing PZ Butter or ZombieBuddy, turn this off and start the game once, or delete Zomboid/pzbutter/woven/woven.jar. Otherwise the game does not start !!! One launch saves the game classes as ZombieBuddy and PZ Butter change them into Zomboid/pzbutter/woven/woven.jar; with jvmJson, aotCache and aotUnsigned the launcher then loads them from it, so the AOT cache can hold them. A changed game, mod or setting gives a normal start and a new jar.");
         r.key("wovenJarMods", FLAG, "false", CLIENT, false, "wovenJarMods: with wovenJar, the jars of installed Java mods that ZombieBuddy accepted last session also go on the launcher class path (after the game), so the startup cache can hold their classes too. At every start each jar is checked again (the same file, the mod still active, ZombieBuddy's approval still given); one that fails is left out and is gone from the class path at the next launch. Off by default.");
