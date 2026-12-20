@@ -22,11 +22,19 @@ public final class FboPoolTrim {
     /** Frame a chunk was first seen in the pool; only pooled chunks are in it. */
     static final IdentityHashMap<Object, Long> seen = new IdentityHashMap<>();
     static long lastTick = Long.MIN_VALUE, lastSeenFrame = Long.MIN_VALUE;
+    /** Chunks kept per bucket: the floor, or more while renderChunkTopUp wants more free ones. */
+    static int keep = MIN_KEEP_PER_BUCKET;
+    private static java.lang.invoke.VarHandle STORE;
 
     @Guarded("guard")
-    public static void init() { guard.arm(); WorldExitCleanup.register(FboPoolTrim::clear); }
+    public static void init() {
+        STORE = Game.field(zombie.iso.fboRenderChunk.FBORenderChunkManager.class, "sizeChunkStore", java.util.HashMap.class);   // the same field RenderTopUp binds
+        if (STORE == null) return;
+        guard.arm();
+        WorldExitCleanup.register(FboPoolTrim::clear);
+    }
 
-    static void clear() { seen.clear(); lastTick = lastSeenFrame = Long.MIN_VALUE; }
+    static void clear() { seen.clear(); lastTick = lastSeenFrame = Long.MIN_VALUE; keep = MIN_KEEP_PER_BUCKET; }
 
     /** Notes which pooled chunks are new at {@code frame} and forgets those that left the pool (reused). */
     static <T> void touch(Map<Integer, ? extends List<T>> store, long frame) {
@@ -39,7 +47,7 @@ public final class FboPoolTrim {
     static <T> int trim(Map<Integer, ? extends List<T>> store, long frame, Consumer<T> destroy) {
         int n = 0;
         for (List<T> l : store.values()) {
-            while (n < MAX_DESTROYS_PER_TICK && l.size() > MIN_KEEP_PER_BUCKET) {
+            while (n < MAX_DESTROYS_PER_TICK && l.size() > keep) {
                 T oldest = null; long at = Long.MAX_VALUE;
                 for (T c : l) { Long f = seen.get(c); if (f != null && f < at) { at = f; oldest = c; } }
                 if (oldest == null || frame - at < IDLE_FRAMES) break;
@@ -59,10 +67,11 @@ public final class FboPoolTrim {
         long f = FrameClock.frameNo;
         if (f == lastSeenFrame) return;
         lastSeenFrame = f;
-        var store = (Map<Integer, ArrayList<zombie.iso.fboRenderChunk.FBORenderChunk>>) Game.peek(manager.getClass(), "sizeChunkStore", manager);
+        var store = (Map<Integer, ArrayList<zombie.iso.fboRenderChunk.FBORenderChunk>>) STORE.get(manager);
         touch(store, f);
         if (f - lastTick >= TICK_FRAMES) {
             lastTick = f;
+            keep = Math.max(MIN_KEEP_PER_BUCKET, RenderTopUp.target);   // renderChunkTopUp keeps that many free per size: do not destroy what it made
             trim(store, f, c -> { if (c.fbo != null) { c.fbo.destroy(); c.fbo = null; } });
         }
     }

@@ -18,6 +18,7 @@ public final class FboPoolTrimTest {
     static void run() {
         keepsFloorAndTrimsOnlyIdleExcess();
         reusedChunkResetsIdleAge();
+        topUpFloorRaisesKeep();
         System.out.println("FboPoolTrimTest ok");
     }
 
@@ -48,6 +49,18 @@ public final class FboPoolTrimTest {
             List<Object> gone = new ArrayList<>();
             FboPoolTrim.trim(s, 700, gone::add);
             assert !gone.contains(kept) && gone.size() == 2;
+        } finally { FboPoolTrim.clear(); }
+    }
+
+    /** renderChunkTopUp wants N free chunks per size: the trim must leave N, not 2. */
+    static void topUpFloorRaisesKeep() {
+        FboPoolTrim.clear();
+        try {
+            var s = store(20);
+            FboPoolTrim.touch(s, 0);
+            FboPoolTrim.keep = 6;
+            while (FboPoolTrim.trim(s, 5000, c -> { }) > 0) { }
+            assert s.get(7).size() == 6;
         } finally { FboPoolTrim.clear(); }
     }
 }
