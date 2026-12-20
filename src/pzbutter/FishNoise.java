@@ -81,6 +81,7 @@ public final class FishNoise {
         chum = (TLongObjectHashMap<?>) field("chumPoints").get(null);
         disabled = (TLongIntHashMap) field("noiseFishPointDisabler").get(null);
         bound = true;
+        WorldExitCleanup.register(() -> { synchronized (FishNoise.class) { lastRun = Long.MIN_VALUE; } });
     }
 
     private static Field field(String name) throws ReflectiveOperationException {
@@ -135,10 +136,32 @@ public final class FishNoise {
                 else mb.with(me);
             }));
         return FastTransform.classFile(loader).transformClass(ClassFile.of().parse(out), ClassTransform.transformingMethodBodies(
-            x -> x.methodName().equalsString("updateFishingData"), (cb, e) -> {
-                cb.with(e);
-                if (isExpiry(e)) cb.invokestatic(self, "changed", none);
+            x -> x.methodName().equalsString("updateFishingData"), new CodeTransform() {
+                // minute gate: every expiry in it is minute-granular, so a second run in the same minute removes nothing
+                @Override public void atStart(CodeBuilder cb) {
+                    cb.aload(0).invokestatic(self, "due", MethodTypeDesc.of(ConstantDescs.CD_boolean, ClassDesc.of("zombie.iso.FishSchoolManager")))
+                      .ifThen(java.lang.classfile.Opcode.IFEQ, b -> b.return_());
+                }
+                @Override public void accept(CodeBuilder cb, CodeElement e) {
+                    cb.with(e);
+                    if (isExpiry(e)) cb.invokestatic(self, "changed", none);
+                }
             }));
+    }
+
+    private static long lastRun = Long.MIN_VALUE;
+
+    /** The minute of the last updateFishingData run that was let through; cleared at world exit. */
+    static synchronized boolean newMinute(long now) {
+        if (now == lastRun) return false;
+        lastRun = now;
+        return true;
+    }
+
+    /** updateFishingData entry (rewritten in): false when this game minute's run is already done. Any failure runs the game's. */
+    public static boolean due(FishSchoolManager m) {
+        try { bind(); return newMinute((int) clock.invokeExact(m)); }
+        catch (Throwable t) { return true; }
     }
 
     private static boolean isExpiry(CodeElement e) {

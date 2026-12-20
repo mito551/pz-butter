@@ -702,7 +702,7 @@ Kind: speedup (only cost changes), trade-off (you could notice something besides
 | `emitterLazyPosition` | speedup | `false` | its unit | with emitterIdleSkip, a silent zombie's sound source is moved to the zombie when a sound starts instead of on every update. |
 | `worldSoundCleanupFast` | speedup | `false` | its unit | world sounds are cleaned up by visiting only the chunks whose sounds expire now, and the same sounds are heard. |
 | `hearingHoist` | speedup | `false` | its unit | zombies pick the loudest sound they hear with less repeated work, and the same sound is picked. |
-| `worldSoundFast` | speedup | `false` | its unit | fish scaring is worked out once per game minute for each sound position, so repeated sounds cost less. |
+| `worldSoundFast` | speedup | `false` | its unit | fish scaring is worked out once per game minute for each sound position, so repeated sounds cost less, and the fish data (expired scares, chum, idle zones) is refreshed once per game minute instead of every frame. |
 | `soundZoneCache` | speedup | `false` | its unit | ambient zone sound levels are reused while you stay on one square, so the zone lookup costs less each frame. |
 | `electricityLevelRange` | speedup | always on | fixed | the power check scans only the height range of loaded chunks, so the same result comes back with less work. |
 | `fliesToggleFix` | speedup | always on | fixed | moving between chunks next to an unchanged corpse pile no longer redraws that chunk, which removes a hitch. |

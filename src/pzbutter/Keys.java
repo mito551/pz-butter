@@ -957,7 +957,7 @@ hordePack RENDER TRADEOFF needs=hordeBlood role=option
         r.key("emitterLazyPosition", FLAG, "false", CLIENT, false, "emitterLazyPosition: with emitterIdleSkip, a silent zombie's sound source is moved to the zombie when a sound starts instead of on every update.");
         r.key("worldSoundCleanupFast", FLAG, "false", CLIENT, false, "worldSoundCleanupFast: world sounds are cleaned up by visiting only the chunks whose sounds expire now, and the same sounds are heard.");
         r.key("hearingHoist", FLAG, "false", CLIENT, false, "hearingHoist: zombies pick the loudest sound they hear with less repeated work, and the same sound is picked.");
-        r.key("worldSoundFast", FLAG, "false", CLIENT, false, "worldSoundFast: fish scaring is worked out once per game minute for each sound position, so repeated sounds cost less.");
+        r.key("worldSoundFast", FLAG, "false", CLIENT, false, "worldSoundFast: fish scaring is worked out once per game minute for each sound position, so repeated sounds cost less, and the fish data (expired scares, chum, idle zones) is refreshed once per game minute instead of every frame.");
         r.key("soundZoneCache", FLAG, "false", CLIENT, false, "soundZoneCache: ambient zone sound levels are reused while you stay on one square, so the zone lookup costs less each frame.");
         r.key("electricityLevelRange", FLAG, "false", CLIENT, false, "electricityLevelRange: the power check scans only the height range of loaded chunks, so the same result comes back with less work.");
         r.key("fliesToggleFix", FLAG, "false", CLIENT, false, "fliesToggleFix: moving between chunks next to an unchanged corpse pile no longer redraws that chunk, which removes a hitch.");

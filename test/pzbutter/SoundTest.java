@@ -21,6 +21,8 @@ final class SoundTest {
         hearingAttenuationMatchesStockConstants();
         hearingAttenuationExactValues();
         fishMemoOncePerMinute();
+        fishUpdateGate();
+        fishRewriteGatesUpdate();
         fishRewrite();
         try { fishWalkIsStock(); } catch (RuntimeException | Error e) { throw e; } catch (Throwable t) { throw new AssertionError(t); }
         addSoundClampBounds();
@@ -298,6 +300,29 @@ final class SoundTest {
         // hand-computed from stock: ratio = 100 / 50^2 = 0.04; other room x1.2; one outdoors x1.2 x1.4
         assert Math.abs(WorldSounds.attenuation(10, 0, 0, 0, 0, 0, 50f, true, true, false) - 0.96f) < 1e-4f;
         assert Math.abs(WorldSounds.attenuation(10, 0, 0, 0, 0, 0, 50f, true, false, true) - 0.9328f) < 1e-4f;
+    }
+
+    /** updateFishingData's minute gate: one run per game minute, again when the minute moves (either way). */
+    static void fishUpdateGate() {
+        assert FishNoise.newMinute(1000);
+        assert !FishNoise.newMinute(1000);
+        assert FishNoise.newMinute(1001);
+        assert FishNoise.newMinute(1000) : "a clock set back runs again";
+        assert FishNoise.newMinute(Long.MIN_VALUE + 1);
+    }
+
+    /** The rewritten class opens updateFishingData with the gate call and still verifies. */
+    static void fishRewriteGatesUpdate() throws Exception {
+        byte[] in;
+        try (var s = ClassLoader.getSystemResourceAsStream(FishNoise.OWNER + ".class")) { in = s.readAllBytes(); }
+        byte[] out = FishNoise.rewrite(in, ClassLoader.getSystemClassLoader());
+        assert out != null;
+        var cm = java.lang.classfile.ClassFile.of().parse(out);
+        var up = cm.methods().stream().filter(x -> x.methodName().equalsString("updateFishingData")).findFirst().get();
+        var els = up.code().get().elementList().stream().filter(e -> e instanceof java.lang.classfile.Instruction).toList();
+        assert els.get(0) instanceof java.lang.classfile.instruction.LoadInstruction;
+        assert els.get(1) instanceof java.lang.classfile.instruction.InvokeInstruction i && i.name().equalsString("due");
+        assert java.lang.classfile.ClassFile.of().verify(out).isEmpty() : java.lang.classfile.ClassFile.of().verify(out);
     }
 
     static void fishMemoOncePerMinute() {
