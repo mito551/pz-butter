@@ -259,6 +259,7 @@ public final class SelfTest {
         VehicleWarmTest.run();
         SmallPartsTest.run();
         NativeLeakTest.run();
+        RegionLeakTest.run();
         GpuPstateTest.run();
         SideTest.run();
         ServerTest.run();

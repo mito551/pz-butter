@@ -64,6 +64,7 @@ final class Rewrites {
     private Rewrites() {}
 
     static {
+        ALL.add(new R("regionJobLeakFix", RegionLeakFixes.CLS, false, RegionLeakFixes::rewrite));
         ALL.add(new R("ecsLookupFast", FastTransform.ECS, false, FastTransform::ecs));
         for (String c : GlPops.CLASSES) ALL.add(new R("glCounters", c, false, GlPops::rewrite));   // C-317
         ALL.add(new R("profilerThreadMemo", FastTransform.PROFILER, false, FastTransform::profiler));
