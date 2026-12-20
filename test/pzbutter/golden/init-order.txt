@@ -189,3 +189,4 @@ WorldExitCleanup
 ServerLeakFixes
 FboPoolTrim
 RenderPoolFixes
+ProcessItemsFast
