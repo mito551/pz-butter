@@ -42,7 +42,6 @@ luaLoadBudgetUs 0 100000
 luaTickHz 0 240
 luaTickMaxStaleMs 16 10000
 numberZombiesBlended 0 64
-persistentVboSlots 1 8
 physicsStepHz 0 1000
 puddleCacheFrames 1 600
 qualityTargetFps 30 144

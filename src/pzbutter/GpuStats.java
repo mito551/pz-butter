@@ -19,8 +19,8 @@ final class GpuStats {
     static java.util.function.Consumer<String> out = System.out::println;
     static java.util.function.Consumer<String> file = GpuStats::appendToFile;
 
-    private static final int SAVED = 0, WAITS = 1, STALLS = 2, UPLOADS = 3, BYTES = 4, REALLOCS = 5, PASSED = 6, RELEASED = 7, SKIPPED = 8,
-        NAMES = 9, FBO = 10, UNIFORM = 11, SHADER = 12, MISMATCH = 13, SAMPLES = 14, STATE = 15, N = 16;
+    private static final int UPLOADS = 0, BYTES = 1, REALLOCS = 2, PASSED = 3, RELEASED = 4, SKIPPED = 5,
+        NAMES = 6, FBO = 7, UNIFORM = 8, SHADER = 9, MISMATCH = 10, SAMPLES = 11, STATE = 12, N = 13;
 
     private static long[] last = new long[N];
     private static double lastSumMs;
@@ -35,7 +35,6 @@ final class GpuStats {
 
     private static long[] snapshot() {
         long[] s = new long[N];
-        s[SAVED] = PersistentVbo.saved; s[WAITS] = PersistentVbo.waits; s[STALLS] = PersistentVbo.stalls;
         s[UPLOADS] = UploadSizer.uploads; s[BYTES] = UploadSizer.bytes; s[REALLOCS] = UploadSizer.reallocs; s[PASSED] = UploadSizer.passed;
         s[RELEASED] = SmartRelease.released; s[SKIPPED] = SmartRelease.skipped;
         s[NAMES] = NoSync.namesPooled; s[FBO] = NoSync.fboAnswered; s[UNIFORM] = NoSync.uniformsAnswered; s[SHADER] = NoSync.programAnswered;
@@ -53,15 +52,11 @@ final class GpuStats {
         double ms = GpuTimer.sumMs - lastSumMs;
         last = cur;
         lastSumMs = GpuTimer.sumMs;
-        boolean vbo = PersistentVbo.guard.on || cur[SAVED] != 0 || cur[WAITS] != 0;
         boolean up = UploadSizer.guard.on || cur[UPLOADS] != 0;
         boolean rel = SmartRelease.guard.on || cur[RELEASED] != 0 || cur[SKIPPED] != 0;
         boolean ns = NoSync.guard.on || cur[NAMES] + cur[FBO] + cur[UNIFORM] + cur[SHADER] != 0;
         boolean gpu = GpuTimer.guard.on || cur[SAMPLES] != 0;
-        StringBuilder b = new StringBuilder(Log.PREFIX + "gpu: maps ");
-        if (vbo) b.append(d[SAVED]).append(" saved, ").append(d[WAITS]).append(" waits, ").append(d[STALLS]).append(" stalls, slots ").append(PersistentVbo.slotCount);
-        else b.append('-');
-        b.append("; uploads ");
+        StringBuilder b = new StringBuilder(Log.PREFIX + "gpu: uploads ");
         if (up) b.append(d[UPLOADS]).append(" (").append(Fmt.f1(d[BYTES] / 1048576.0)).append(" MiB, ")
             .append(d[REALLOCS]).append(" storage changes, ").append(d[PASSED]).append(" left to stock)");
         else b.append('-');

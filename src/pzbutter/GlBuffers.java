@@ -1,8 +1,8 @@
 package pzbutter;
 
 /**
- * Which upload strategy owns each GL buffer name (OWN 7.3): the first feature to claim an id keeps it. persistentVbo gives a buffer
- * immutable storage, which the game's glBufferData (and vboSizeClasses' re-specification) would turn into a GL error. Render thread
+ * Which upload strategy owns each GL buffer name (OWN 7.3): the first feature to claim an id keeps it. a buffer with
+ * immutable storage would turn the game's glBufferData (and vboSizeClasses' re-specification) into a GL error. Render thread
  * only; ids are small ints, the table doubles as needed.
  */
 final class GlBuffers {

@@ -58,7 +58,7 @@ def schedule(ids, reps=3, block=5):
 
 def off_props(keys_tsv=KEYS_TSV):
     """Every default-on flag false (a stock-on key stays as the game has it; group and unit switches stay on), every NUM key whose
-    default is not its stock value at stock, plus persistentVbo false. From build/keys.tsv."""
+    default is not its stock value at stock From build/keys.tsv."""
     flags, nums = [], []
     for line in open(keys_tsv):
         c = line.rstrip("\n").split("\t")
@@ -69,7 +69,7 @@ def off_props(keys_tsv=KEYS_TSV):
             flags.append(name + "=false")
         elif typ == "NUM" and stock != dflt:
             nums.append(name + "=" + stock)
-    return " ".join(flags + nums) + " persistentVbo=false"
+    return " ".join(flags + nums)
 
 
 def arm_props(row, off):

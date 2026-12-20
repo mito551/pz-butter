@@ -312,7 +312,7 @@ public final class SceneDriver {
 
     /**
      * devZoom (C-371): "max" or a zoom level; every second of the settle and the scene, local player 0's camera zoom is put back to it,
-     * so the frame log measures the far-zoom case (persistentVbo, cutawayRadius, bakeMipLevels). The level is clamped to the game's own
+     * so the frame log measures the far-zoom case (cutawayRadius, bakeMipLevels). The level is clamped to the game's own
      * range (getMaxZoom is the farthest out). Never throws.
      */
     private static void holdZoom(long nowMs) {

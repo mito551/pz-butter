@@ -193,7 +193,6 @@ zbPatchBatch	perf	zbPatchBatch=true		boot / load / asset pipeline	S2	full	Sandbo
 modReadAhead	perf	modReadAhead=true		boot / load / asset pipeline	S2	bare	Sandbox/pzb-test-bare	none	join-time scan; also touches the first load	loadparallel
 modFloorPackCompress	perf	modFloorPackCompress=true		boot / load / asset pipeline	S2	bare	Sandbox/pzb-test-bare	none	needs the game's texture-compression option on	loadparallel
 windowPump	platform	windowPump=true		platform not present here	GAP:Windows only	bare	Sandbox/pzb-test-bare	none		present
-persistentVbo	perf	persistentVbo=true		GPU buffers, draw submission	S3,S5,S6	bare	Sandbox/pzb-test-bare	persistentVbo	sub-keys: persistentVboSlots persistentVboFrameSync; faulted on Proton before: Xid check mandatory	gpu
 vboBatchKb	perf	vboBatchKb=1024		GPU buffers, draw submission	S3,S5,S6	bare	Sandbox/pzb-test-bare	vboBatchKb		gpu
 vboSizeClasses	perf	vboSizeClasses=orphan vboBatchKb=1024		GPU buffers, draw submission	S3,S5,S6	bare	Sandbox/pzb-test-bare	none	sub-keys: vboSizeClassMinKb; also arm `subdata`	gpu
 smartTextureRelease	perf	smartTextureRelease=true		GPU buffers, draw submission	S6	bare	Sandbox/pzb-test-bare	none	10 min fight with clothing changes, VRAM sampled (Task 4a)	gpu

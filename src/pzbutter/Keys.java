@@ -340,9 +340,6 @@ devDriveCar DEV DEV
 devDriveKmh DEV DEV 0 10000
 devWeather DEV DEV
 devHour DEV DEV
-persistentVbo RENDER TRADEOFF unit=gpu role=option
-persistentVboSlots RENDER SPEEDUP 1 8 needs=persistentVbo unit=gpu role=param
-persistentVboFrameSync RENDER SPEEDUP unit=gpu role=part
 vboBatchKb RENDER SPEEDUP 0 1792 unit=gpu role=param
 vboSizeClasses RENDER SPEEDUP stock=off unit=gpu role=param
 vboSizeClassMinKb RENDER SPEEDUP 4 4096 needs=vboSizeClasses unit=gpu role=param
@@ -1058,7 +1055,7 @@ hordePack RENDER TRADEOFF needs=hordeBlood role=option
         r.key("devImmersiveProbe", FLAG, "false", CLIENT, false, "devImmersiveProbe: diagnostic, changes nothing: with Viewpoint Immersive Weathers loaded, logs every 10 s how many car rigs there are, how many are awake (with and without a driver), how often a rig's idle timer was reset and an estimate of the solver substeps per frame (C-372, F-019).");
         r.key("devVisCache", FLAG, "false", CLIENT, false, "devVisCache: A/B switch for a per-frame answer table in the zombie sight test (C-237 step 2): a tile asked twice in one frame reuses the game's first answer. Default off until the S6 pair shows a gain.");
         r.key("devSceneSec", NUM, "60", CLIENT, false, "devSceneSec: seconds from scene.start to scene.end (needs devScene).");
-        r.key("devZoom", TEXT, "", CLIENT, false, "devZoom: with devScene, hold local player 0's camera zoom at max (the farthest the game allows) or at a zoom level, clamped to the game's range, once the settle starts (C-371). Empty: the player's own zoom. For measuring far-zoom parts (persistentVbo, cutawayRadius, bakeMipLevels).");
+        r.key("devZoom", TEXT, "", CLIENT, false, "devZoom: with devScene, hold local player 0's camera zoom at max (the farthest the game allows) or at a zoom level, clamped to the game's range, once the settle starts (C-371). Empty: the player's own zoom. For measuring far-zoom parts (cutawayRadius, bakeMipLevels).");
         r.key("devSceneQuit", FLAG, "false", CLIENT, false, "devSceneQuit: quit to desktop 3 s after scene.end (needs devScene).");
         r.key("devNewSave", TEXT, "", CLIENT, false, "devNewSave: with devAutoContinue, create a new Sandbox world with this name on the active mod list instead of\n  pressing Continue (default sandbox settings, unemployed, no traits). Used by tools/newsave.sh.");
         r.key("devNewSaveAt", TEXT, "13652,3136,0", CLIENT, false, "devNewSaveAt: where the new world's player starts, x,y,z in squares.");
@@ -1069,9 +1066,6 @@ hordePack RENDER TRADEOFF needs=hordeBlood role=option
         r.key("devDriveKmh", NUM, "60", CLIENT, false, "devDriveKmh: target speed for devScene=drive.");
         r.key("devWeather", TEXT, "off", CLIENT, false, "devWeather: weather applied once at settle start (off = nothing; storm = the game's own debug storm trigger; fog = fog intensity held at 1; puddles = puddle size and wet ground held at 1, so puddles form at once) (needs devScene).");
         r.key("devHour", TEXT, "-1", CLIENT, false, "devHour: hour of day set once at settle start (-1 = leave it; 0-23; anything else is ignored) (needs devScene).");
-        r.key("persistentVbo", FLAG, "false", CLIENT, false, "persistentVbo: the sprite and puddle ring buffers keep persistently mapped storage (OpenGL 4.4) instead of new storage and a map per 64 KB batch.");
-        r.key("persistentVboSlots", NUM, "4", CLIENT, false, "persistentVboSlots: with persistentVbo, storages per buffer, used in turn (1 to 8; fewer when the rings would pass 64 MB).");
-        r.key("persistentVboFrameSync", FLAG, "true", CLIENT, false, "persistentVboFrameSync: acts only with persistentVbo. One fence per frame decides when a storage can be written again (false: one fence per batch).");
         r.key("vboBatchKb", NUM, "0", CLIENT, false, "vboBatchKb: batch size in KB of the drawer for lines, shapes, the map, fog and rain (0 = the game's 4; 8 to 1792).");
         r.key("vboSizeClasses", TEXT, "orphan", CLIENT, false, "vboSizeClasses: that drawer's uploads go into storage of a few fixed sizes, orphan or subdata, instead of new storage of the exact size each time (off = the game's way). orphan in a 12-minute zombie horde: median frame 1.4 % and 2.4 % shorter, slowest 1 % of frames 4.2 % and 0.8 % shorter (two launches each, 2026-12-17/18).");
         r.key("vboSizeClassMinKb", NUM, "64", CLIENT, false, "vboSizeClassMinKb: with vboSizeClasses, the smallest storage size in KB (4 to 4096, rounded down to a power of two).");
