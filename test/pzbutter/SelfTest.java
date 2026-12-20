@@ -258,6 +258,7 @@ public final class SelfTest {
         DemandPrioTest.run();
         VehicleWarmTest.run();
         SmallPartsTest.run();
+        NativeLeakTest.run();
         GpuPstateTest.run();
         SideTest.run();
         ServerTest.run();
