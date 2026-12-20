@@ -265,6 +265,7 @@ public final class SelfTest {
         FboPoolTrimTest.run();
         RenderPoolFixesTest.run();
         ProcessItemsFastTest.run();
+        RegexSwapTest.run();
         GpuPstateTest.run();
         SideTest.run();
         ServerTest.run();
